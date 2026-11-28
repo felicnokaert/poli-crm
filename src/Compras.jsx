@@ -53,7 +53,7 @@ export default function Compras({ supabase = null }) {
       <section className="panel">
         <span className="eyebrow">Compras</span>
         <h2>Qué se termina</h2>
-        <p className="muted small">Lo que se vendió en los últimos 6 meses contra el stock de Contabilium (V. Domínico + Mar del Plata{when ? `, actualizado ${when}` : ""}). Los días son cuánto alcanza al ritmo de venta; «Para 60 días» es cuánto faltaría para cubrir dos meses. Solo avisa: no pide nada.</p>
+        <p className="muted small">Lo que se vendió en los últimos 6 meses contra el stock de Contabilium (V. Domínico + Mar del Plata{when ? `, actualizado ${when}` : ""}). Los días son cuánto alcanza al ritmo de venta; «Para 60 días» es cuánto faltaría para cubrir dos meses. Solo avisa: no pide nada. «Negativo en Contabilium» = allá se descuenta lo vendido pero no se carga lo que entra (pasa con los químicos de V. Domínico): ese número no sirve para reponer; mirá el conteo en Logística → Stock. Mano de obra, aplicaciones e impuestos no aparecen.</p>
         <div className="metric-grid purchasing-counts">
           {STATES.map(([id, label]) => (
             <button key={id} type="button" className={`metric-card purchasing-state is-${id}${status === id ? " selected" : ""}`} onClick={() => setStatus(status === id ? "" : id)}>
@@ -77,8 +77,8 @@ export default function Compras({ supabase = null }) {
                 <td data-label="V. Domínico" className="num">{qty(row.vd)}</td>
                 <td data-label="MDQ" className="num">{qty(row.mdq)}</td>
                 <td data-label="Vende por mes" className="num">{qty(row.perMonth)}<br /><span className="muted small">{usd(row.usd6)} en 6 m</span></td>
-                <td data-label="Alcanza" className="num"><span className={`purchasing-chip is-${row.state}`}>{row.state === "sin-stock" ? "Sin stock" : `${row.days} ${row.days === 1 ? "día" : "días"}`}</span></td>
-                <td data-label="Para 60 días" className="num">{row.suggest ? qty(row.suggest) : "—"}</td>
+                <td data-label="Alcanza" className="num"><span className={`purchasing-chip is-${row.state}`}>{row.state === "negativo" ? "Revisar" : row.state === "sin-stock" ? "Sin stock" : `${row.days} ${row.days === 1 ? "día" : "días"}`}</span></td>
+                <td data-label="Para 60 días" className="num">{row.state === "negativo" ? <span className="muted small">—</span> : row.suggest ? qty(row.suggest) : "—"}</td>
               </tr>
             ))}</tbody>
           </table></div>

@@ -47,7 +47,7 @@ test('sin depósitos visibles termina y lo deja dicho', async () => {
   const store = memoryStore();
   const result = await syncStock({ key: 'POLIPLAST' }, env, http, store, { deadline: Date.now() + 5000, pause: 0, retryWait: 0 });
   assert.equal(result.done, true);
-  assert.deepEqual(store.detail.companies.POLIPLAST.depots, []);
+  assert.deepEqual(store.detail.companies.POLIPLAST.depots, ['SIN DEPÓSITO (stock general)']);
   assert.deepEqual(depotsFrom({ Items: [{ ID: 7, Nombre: 'X' }] }), [{ id: 7, name: 'X', active: true }]);
 });
 
@@ -65,4 +65,21 @@ test('ante un 429 de Contabilium espera y reintenta', async () => {
   assert.equal(result.error, null);
   assert.equal(result.done, true);
   assert.equal(store.detail.companies.POLIPLAST.items.A.d.vd, 2);
+});
+
+test('empresa sin depósitos: toma el stock general de cada producto (d.gen) por páginas', async () => {
+  const http = async (url) => {
+    if (url.endsWith('/token')) return json({ access_token: 'T' });
+    if (url.includes('getDepositos')) return json([]);
+    const page = new URL(url).searchParams.get('page');
+    if (page === '1') return json({ Items: [{ Codigo: 'pm248136', Nombre: 'O-RING', Stock: 159 }, { Codigo: '', Stock: 3 }], TotalPage: 1 });
+    return json({ Items: [] });
+  };
+  const store = memoryStore();
+  const result = await syncStock({ key: 'POLIPLAST' }, env, http, store, { deadline: Date.now() + 5000, pause: 0, retryWait: 0 });
+  assert.equal(result.done, true);
+  assert.equal(store.detail.companies.POLIPLAST.items.PM248136.d.gen, 159);
+  const { stockMap, stockLabel } = await import('../src/quote-stock.mjs');
+  const { map } = stockMap(store.detail);
+  assert.equal(stockLabel(map.get('PM248136')).text, 'Stock: 159 sin depósito');
 });

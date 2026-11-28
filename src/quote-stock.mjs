@@ -9,10 +9,12 @@ export function stockMap(detail = {}) {
     if (company?.at && company.at > at) at = company.at;
     for (const [code, item] of Object.entries(company?.items || {})) {
       const key = normCode(code);
-      const current = map.get(key) || { vd: null, mdq: null };
+      const current = map.get(key) || { vd: null, mdq: null, gen: null };
       const d = item?.d || {};
       if (typeof d.vd === 'number') current.vd = (current.vd || 0) + d.vd;
       if (typeof d.mdq === 'number') current.mdq = (current.mdq || 0) + d.mdq;
+      // gen = stock general de una empresa sin depósitos en Contabilium (POLIPLAST, 28/11).
+      if (typeof d.gen === 'number') current.gen = (current.gen || 0) + d.gen;
       map.set(key, current);
     }
   }
@@ -23,11 +25,15 @@ const qty = (value) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1
 
 /** «Stock: 12 VD · 3 MDQ», «Sin stock» o null si no hay dato de ese código. */
 export function stockLabel(stock) {
-  if (!stock || (stock.vd == null && stock.mdq == null)) return null;
+  if (!stock || (stock.vd == null && stock.mdq == null && stock.gen == null)) return null;
   const vd = stock.vd || 0;
   const mdq = stock.mdq || 0;
-  if (vd <= 0 && mdq <= 0) return { text: 'Sin stock', tone: 'none' };
-  return { text: `Stock: ${qty(vd)} VD · ${qty(mdq)} MDQ`, tone: 'ok' };
+  const gen = stock.gen || 0;
+  if (vd <= 0 && mdq <= 0 && gen <= 0) return { text: 'Sin stock', tone: 'none' };
+  const parts = [];
+  if (stock.vd != null || stock.mdq != null) parts.push(`${qty(vd)} VD · ${qty(mdq)} MDQ`);
+  if (gen > 0) parts.push(`${qty(gen)} sin depósito`);
+  return { text: `Stock: ${parts.join(' · ')}`, tone: 'ok' };
 }
 
 export async function loadStock(supabase) {

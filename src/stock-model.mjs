@@ -102,10 +102,10 @@ export function contabiliumByCode(detail = {}) {
   const out = new Map();
   for (const company of Object.values(detail?.companies || {})) {
     for (const [code, item] of Object.entries(company?.items || {})) {
-      const current = out.get(normCode(code)) || { vd: null, mdq: null, total: null };
+      const current = out.get(normCode(code)) || { vd: null, mdq: null, gen: null, total: null };
       const depots = item?.d || {};
       const add = (a, b) => (b == null ? a : (a || 0) + Number(b));
-      out.set(normCode(code), { vd: add(current.vd, depots.vd), mdq: add(current.mdq, depots.mdq), total: add(current.total, item?.t) });
+      out.set(normCode(code), { vd: add(current.vd, depots.vd), mdq: add(current.mdq, depots.mdq), gen: add(current.gen, depots.gen), total: add(current.total, item?.t) });
     }
   }
   return out;

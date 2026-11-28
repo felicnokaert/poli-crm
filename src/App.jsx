@@ -51,6 +51,7 @@ const MapaCobertura = lazyNamed(() => import("./MapaCobertura"), "MapaCobertura"
 const LOGISTICS_NATIVE = new Set(["dosificado", "conteo", "etiquetas"]);
 const Facturacion = lazyNamed(() => import("./Facturacion.jsx"), "default");
 const Compras = lazyNamed(() => import("./Compras.jsx"), "default");
+const RecibosNativo = lazyNamed(() => import("./RecibosNativo.jsx"), "default");
 const EntregasNativa = lazyNamed(() => import("./EntregasNativa"), "default");
 const DosificadoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "DosificadoNativo");
 const ConteoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "ConteoNativo");
@@ -120,7 +121,6 @@ import { useRapypClients } from "./hooks/useRapypClients";
 import { useClientActions } from "./hooks/useClientActions";
 import { AppSidebar, NAV_GROUPS, NAV_ITEMS } from "./AppSidebar.jsx";
 import { FUTURE_MODULES, PREVIEW_ROLE_KEY } from "./poliplast-app-plan.mjs";
-import { RecibosHub } from "./RecibosHub.jsx";
 import { accessAllows } from "./team-access.mjs";
 import { useMyAccess, useTeamStore } from "./team-store.js";
 import { TeamAccess } from "./TeamAccess.jsx";
@@ -810,7 +810,7 @@ export default function App() {
         {view === "dosificado" && <Suspense fallback={<Splash text="Cargando dosificado…" />}><DosificadoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={String(session?.user?.user_metadata?.full_name || "")} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "conteo" && <Suspense fallback={<Splash text="Cargando conteo…" />}><ConteoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={String(session?.user?.user_metadata?.full_name || "")} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "etiquetas" && <Suspense fallback={<Splash text="Cargando etiquetas…" />}><EtiquetasNativa access={previewAccess} who={isExpedition ? expeditionWho : null} me={String(session?.user?.user_metadata?.full_name || "")} email={signedEmail} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
-        {view === "recibos" && !demo && <RecibosHub access={previewAccess} />}
+        {view === "recibos" && !demo && <Suspense fallback={<Splash text="Cargando recibos…" />}><RecibosNativo access={previewAccess} /></Suspense>}
         {view === "facturacion" && !demo && <Suspense fallback={<Splash text="Cargando facturación…" />}><Facturacion supabase={onlineConfigured && session ? supabase : null} access={previewAccess} /></Suspense>}
         {view === "compras" && !demo && <Suspense fallback={<Splash text="Cargando compras…" />}><Compras supabase={onlineConfigured && session ? supabase : null} /></Suspense>}
         {(view === "facturacion" || view === "compras") && demo && <DemoModule key={view} id={view} access={previewAccess} />}

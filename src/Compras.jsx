@@ -8,6 +8,7 @@ import { STATES, runningOut, stateLabel } from "./purchasing.mjs";
 import PurchaseOrders, { useOrders } from "./PurchaseOrders.jsx";
 import { incomingByCode } from "./purchase-orders.mjs";
 import { normCode } from "./quote-stock.mjs";
+import { accessAllows } from "./team-access.mjs";
 
 const qty = (value) => (value == null ? "—" : new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 }).format(value));
 const usd = (value) => `USD ${Math.round(Number(value) || 0).toLocaleString("es-AR")}`;
@@ -95,16 +96,18 @@ function RunningOut({ supabase = null, incoming = new Map() }) {
 
 // Compras (28/11): órdenes de compra (qué estamos por recibir) y «Qué se termina» (lo que se vende contra el stock,
 // descontando lo que ya está en camino).
-export default function Compras({ supabase = null, who = "" }) {
-  const [tab, setTab] = useState("ordenes");
+export default function Compras({ supabase = null, who = "", access = null }) {
+  const canOrders = !access || accessAllows(access, "compras", "Órdenes de compra");
+  const canRunning = !access || accessAllows(access, "compras", "Qué se termina");
+  const [tab, setTab] = useState(canOrders ? "ordenes" : "termina");
   const orders = useOrders(supabase);
   const incoming = useMemo(() => incomingByCode(orders[0].orders, orders[0].items), [orders[0]]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!supabase) return <section className="panel"><p className="muted">Compras necesita la conexión en línea.</p></section>;
   return (
     <div className="content-stack">
       <div className="segmented" role="tablist" aria-label="Compras">
-        <button type="button" role="tab" aria-selected={tab === "ordenes"} className={tab === "ordenes" ? "selected" : ""} onClick={() => setTab("ordenes")}>Órdenes de compra</button>
-        <button type="button" role="tab" aria-selected={tab === "termina"} className={tab === "termina" ? "selected" : ""} onClick={() => setTab("termina")}>Qué se termina</button>
+        {canOrders && <button type="button" role="tab" aria-selected={tab === "ordenes"} className={tab === "ordenes" ? "selected" : ""} onClick={() => setTab("ordenes")}>Órdenes de compra</button>}
+        {canRunning && <button type="button" role="tab" aria-selected={tab === "termina"} className={tab === "termina" ? "selected" : ""} onClick={() => setTab("termina")}>Qué se termina</button>}
       </div>
       {tab === "ordenes" ? <PurchaseOrders supabase={supabase} who={who} data={orders} /> : <RunningOut supabase={supabase} incoming={incoming} />}
     </div>

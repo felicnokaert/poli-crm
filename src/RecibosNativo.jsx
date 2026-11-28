@@ -178,22 +178,24 @@ function Pagos() {
 }
 
 export default function RecibosNativo({ access = null }) {
-  const [tab, setTab] = useState("resumen");
-  const links = RECIBOS_LINKS.filter(([name]) => !access || accessAllows(access, "recibos", name));
+  const tabs = TABS.filter(([, text]) => !access || accessAllows(access, "recibos", text));
+  const [tab, setTab] = useState(() => tabs[0]?.[0] || "resumen");
+  const showLinks = !access || accessAllows(access, "recibos", "Accesos a PoliRecibos");
+  const links = RECIBOS_LINKS;
   return (
     <div className="content-stack recibos-nativo">
       <section className="panel">
         <span className="eyebrow">Administración</span>
         <h2>Recibos</h2>
         <div className="segmented" role="tablist" aria-label="Recibos">
-          {TABS.map(([id, text]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "selected" : ""} onClick={() => setTab(id)}>{text}</button>)}
+          {tabs.map(([id, text]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "selected" : ""} onClick={() => setTab(id)}>{text}</button>)}
         </div>
         {tab === "resumen" && <Resumen />}
         {tab === "cheques" && <Cheques />}
         {tab === "cajas" && <Cajas />}
         {tab === "pagos" && <Pagos />}
       </section>
-      <details className="panel recibos-acciones">
+      {showLinks && <details className="panel recibos-acciones">
         <summary>Cargar comprobantes, armar la cobranza o emitir recibos</summary>
         <p className="muted small">Por ahora esas acciones se hacen en PoliRecibos (se abre en otra pestaña, con tu mail de la empresa). Se van a ir pasando a la app.</p>
         <div className="recibos-grid">
@@ -204,7 +206,7 @@ export default function RecibosNativo({ access = null }) {
             </a>
           ))}
         </div>
-      </details>
+      </details>}
     </div>
   );
 }

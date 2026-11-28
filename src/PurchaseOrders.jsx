@@ -1,0 +1,279 @@
+// Compras → Órdenes de compra (28/11, Felipe): qué estamos por recibir, si está pagada, si llegó, demora, desde dónde
+// sale y por dónde viene. Al recibir, pregunta si se suma al conteo del depósito (app de conteo). Pago y llegada van
+// por separado: a veces se paga y no llega.
+import { useEffect, useMemo, useState } from "react";
+import { PackageCheck, Plus, Search, Trash2, X } from "lucide-react";
+import { searchVariants } from "./QuoteBuilder.jsx";
+import { Pager, usePaged } from "./Pager.jsx";
+import { DEPOTS, ORDER_STATUSES, depotLabel, isOpen, orderFlags, orderProgress, orderTotal, statusLabel } from "./purchase-orders.mjs";
+import { addItem, createOrder, listEvents, listOrders, loadLatestCounts, receive, removeItem, updateItem, updateOrder } from "./purchase-store.js";
+import { normCode } from "./quote-stock.mjs";
+
+const qty = (value) => new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 }).format(Number(value) || 0);
+const money = (value, currency) => (currency === "ARS" ? `$ ${Math.round(Number(value) || 0).toLocaleString("es-AR")}` : `USD ${(Number(value) || 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+const day = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}/${String(iso).slice(2, 4)}` : "—");
+const plain = (value) => String(value || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const VIEWS = [["abiertas", "Abiertas"], ["atrasadas", "Atrasadas"], ["pagadas", "Pagadas sin recibir"], ["todas", "Todas"]];
+const EVENT_TEXT = { creada: "Creó la orden", editada: "Editó", recibida: "Recibió mercadería" };
+
+export function useOrders(supabase) {
+  const [state, setState] = useState({ orders: [], items: [], loading: true, error: "" });
+  const reload = async () => {
+    try { const data = await listOrders(supabase); setState({ ...data, loading: false, error: "" }); }
+    catch (failure) { setState((current) => ({ ...current, loading: false, error: failure.message || String(failure) })); }
+  };
+  useEffect(() => { if (supabase) reload(); }, [supabase]); // eslint-disable-line react-hooks/exhaustive-deps
+  return [state, setState, reload];
+}
+
+export default function PurchaseOrders({ supabase, who = "", data }) {
+  const [state, setState, reload] = data;
+  const [view, setView] = useState("abiertas");
+  const [text, setText] = useState("");
+  const [openId, setOpenId] = useState("");
+  const [message, setMessage] = useState("");
+  const itemsOf = (id) => state.items.filter((item) => item.order_id === id);
+  const flagged = useMemo(() => state.orders.map((order) => ({ order, flags: orderFlags(order), items: state.items.filter((item) => item.order_id === order.id) })), [state]);
+  const counts = useMemo(() => ({
+    abiertas: flagged.filter(({ order }) => isOpen(order)).length,
+    atrasadas: flagged.filter(({ flags }) => flags.some((flag) => flag.id === "atrasada")).length,
+    pagadas: flagged.filter(({ flags }) => flags.some((flag) => flag.id === "pagada-sin-recibir")).length,
+    todas: flagged.length,
+  }), [flagged]);
+  const list = useMemo(() => {
+    const words = plain(text.trim());
+    return flagged.filter(({ order, flags, items }) => (view === "todas" || (view === "abiertas" && isOpen(order)) || (view === "atrasadas" && flags.some((flag) => flag.id === "atrasada")) || (view === "pagadas" && flags.some((flag) => flag.id === "pagada-sin-recibir")))
+      && (!words || plain(`${order.number} ${order.supplier} ${order.origin} ${order.carrier} ${items.map((item) => `${item.sku} ${item.name}`).join(" ")}`).includes(words)))
+      .sort((a, b) => String(a.order.eta || "9999").localeCompare(String(b.order.eta || "9999")));
+  }, [flagged, view, text]);
+  const paged = usePaged(list, 20, `${view}|${text}`);
+  const newOrder = async () => {
+    try {
+      const order = await createOrder(supabase, { status: "borrador", depot: "vd" });
+      setState((current) => ({ ...current, orders: [order, ...current.orders] }));
+      setView("abiertas"); setOpenId(order.id); setMessage("");
+    } catch (failure) { setMessage(`No se pudo crear: ${failure.message || failure}`); }
+  };
+  const replaceOrder = (order) => setState((current) => ({ ...current, orders: current.orders.map((row) => (row.id === order.id ? order : row)) }));
+  const replaceItems = (orderId, items) => setState((current) => ({ ...current, items: [...current.items.filter((item) => item.order_id !== orderId), ...items] }));
+
+  return (
+    <section className="panel purchase-orders">
+      <div className="purchase-head">
+        <div>
+          <h2>Órdenes de compra</h2>
+          <p className="muted small">Lo que pedimos a proveedores: si está pagada, cuándo llega, desde dónde sale y por dónde viene. Al recibir, se puede sumar al conteo del depósito.</p>
+        </div>
+        <button type="button" className="primary" onClick={newOrder}><Plus size={16} /> Nueva orden</button>
+      </div>
+      <div className="metric-grid purchasing-counts">
+        {VIEWS.map(([id, label]) => (
+          <button key={id} type="button" className={`metric-card purchasing-state${id === "atrasadas" && counts[id] ? " is-critico" : ""}${view === id ? " selected" : ""}`} onClick={() => setView(id)}>
+            <span>{label}</span><strong>{counts[id] || 0}</strong>
+          </button>
+        ))}
+      </div>
+      <div className="billing-filters">
+        <label className="search"><Search size={15} /><input value={text} onChange={(event) => setText(event.target.value)} placeholder="Proveedor, número, producto, transporte" aria-label="Buscar orden" /></label>
+      </div>
+      {state.error ? <p className="form-notice">No se pudo leer: {state.error}</p> : state.loading ? <p className="muted">Cargando…</p> : list.length === 0 ? (
+        <p className="muted">{state.orders.length ? "No hay órdenes con ese filtro." : "Todavía no hay órdenes de compra. Tocá «Nueva orden» para cargar la primera."}</p>
+      ) : (
+        <ul className="purchase-list">
+          {paged.rows.map(({ order, flags, items }) => {
+            const progress = orderProgress(items);
+            const open = openId === order.id;
+            return (
+              <li key={order.id} className={open ? "is-open" : ""}>
+                <button type="button" className="purchase-row" onClick={() => setOpenId(open ? "" : order.id)} aria-expanded={open}>
+                  <span className="purchase-main"><strong>{order.supplier || "Sin proveedor"}</strong><span className="muted small">{order.number} · {depotLabel(order.depot)}{order.origin ? ` · desde ${order.origin}` : ""}{order.carrier ? ` · por ${order.carrier}` : ""}</span></span>
+                  <span className="purchase-meta">
+                    <span className={`purchase-status st-${order.status}`}>{statusLabel(order.status)}</span>
+                    {order.paid ? <span className="purchasing-chip is-ok">Pagada</span> : <span className="purchasing-chip">Sin pagar</span>}
+                    {flags.filter((flag) => flag.id !== "pagada-sin-recibir").map((flag) => <span key={flag.id} className={`purchasing-chip ${flag.tone === "danger" ? "is-sin-stock" : "is-bajo"}`}>{flag.text}</span>)}
+                  </span>
+                  <span className="purchase-eta small">{order.eta ? `Llega ${day(order.eta)}` : "Sin fecha"}<br /><span className="muted">{items.length} producto{items.length === 1 ? "" : "s"}{progress.ordered ? ` · ${progress.pct} % recibido` : ""}</span></span>
+                </button>
+                {open && <OrderDetail supabase={supabase} who={who} order={order} items={itemsOf(order.id)} onOrder={replaceOrder} onItems={(rows) => replaceItems(order.id, rows)} onReload={reload} />}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {list.length > 20 && <Pager paged={paged} label="órdenes" />}
+      {message && <p className="form-notice">{message}</p>}
+    </section>
+  );
+}
+
+function OrderDetail({ supabase, who, order, items, onOrder, onItems, onReload }) {
+  const [draft, setDraft] = useState(order);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [search, setSearch] = useState("");
+  const [results, setResults] = useState([]);
+  const [events, setEvents] = useState(null);
+  const [receiving, setReceiving] = useState(false);
+  useEffect(() => { setDraft(order); }, [order]);
+  useEffect(() => { listEvents(supabase, order.id).then(setEvents).catch(() => setEvents([])); }, [supabase, order.id, order.updated_at]);
+  useEffect(() => {
+    if (search.trim().length < 2) { setResults([]); return undefined; }
+    let alive = true;
+    const timer = setTimeout(() => searchVariants(supabase, search).then((rows) => { if (alive) setResults(rows); }).catch(() => {}), 350);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [supabase, search]);
+  const set = (key) => (event) => setDraft((current) => ({ ...current, [key]: event.target.type === "checkbox" ? event.target.checked : event.target.value }));
+  const dirty = ["supplier", "company", "depot", "status", "paid", "paid_at", "payment_ref", "invoice_ref", "ordered_at", "eta", "origin", "carrier", "tracking", "currency", "notes"].some((key) => String(draft[key] ?? "") !== String(order[key] ?? ""));
+  const save = async () => {
+    setSaving(true); setMessage("");
+    try {
+      const next = { ...draft };
+      if (next.paid && !next.paid_at) next.paid_at = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+      onOrder(await updateOrder(supabase, order.id, next, order));
+      setMessage("Guardado.");
+    } catch (failure) { setMessage(`No se pudo guardar: ${failure.message || failure}`); }
+    setSaving(false);
+  };
+  const add = async (variant) => {
+    setSearch(""); setResults([]);
+    try { onItems([...items, await addItem(supabase, order.id, { sku: variant.sku, name: variant.name, unit: variant.unit || "", quantity: 1 })]); }
+    catch (failure) { setMessage(`No se pudo sumar: ${failure.message || failure}`); }
+  };
+  const addFree = async () => {
+    const name = window.prompt("Producto que no está en el catálogo (nombre):");
+    if (!name || !name.trim()) return;
+    try { onItems([...items, await addItem(supabase, order.id, { name: name.trim(), quantity: 1 })]); }
+    catch (failure) { setMessage(`No se pudo sumar: ${failure.message || failure}`); }
+  };
+  const changeItem = async (item, change) => {
+    try { const row = await updateItem(supabase, item.id, change); onItems(items.map((current) => (current.id === item.id ? row : current))); }
+    catch (failure) { setMessage(`No se pudo cambiar: ${failure.message || failure}`); }
+  };
+  const dropItem = async (item) => {
+    if (Number(item.received_qty) > 0) { setMessage("Ese producto ya tiene mercadería recibida: no se puede sacar."); return; }
+    try { await removeItem(supabase, item.id); onItems(items.filter((current) => current.id !== item.id)); }
+    catch (failure) { setMessage(`No se pudo sacar: ${failure.message || failure}`); }
+  };
+  const total = orderTotal(items);
+  const pending = items.some((item) => (Number(item.quantity) || 0) > (Number(item.received_qty) || 0));
+  return (
+    <div className="purchase-detail">
+      <div className="purchase-form">
+        <label>Proveedor<input value={draft.supplier || ""} onChange={set("supplier")} placeholder="Nombre del proveedor" /></label>
+        <label>Empresa que compra<input value={draft.company || ""} onChange={set("company")} placeholder="POLIPLAST, POLIOCHO…" /></label>
+        <label>Depósito destino<select value={draft.depot} onChange={set("depot")}>{DEPOTS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+        <label>Estado<select value={draft.status} onChange={set("status")}>{ORDER_STATUSES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+        <label>Fecha del pedido<input type="date" value={draft.ordered_at || ""} onChange={set("ordered_at")} /></label>
+        <label>Llega aprox.<input type="date" value={draft.eta || ""} onChange={set("eta")} /></label>
+        <label>Sale desde<input value={draft.origin || ""} onChange={set("origin")} placeholder="Ciudad, país o depósito del proveedor" /></label>
+        <label>Viene por<input value={draft.carrier || ""} onChange={set("carrier")} placeholder="Transporte, expreso, contenedor…" /></label>
+        <label>Seguimiento<input value={draft.tracking || ""} onChange={set("tracking")} placeholder="Guía, número de contenedor…" /></label>
+        <label>Factura del proveedor<input value={draft.invoice_ref || ""} onChange={set("invoice_ref")} placeholder="Número de comprobante" /></label>
+        <label className="purchase-paid"><input type="checkbox" checked={Boolean(draft.paid)} onChange={set("paid")} /> Pagada</label>
+        {draft.paid && <label>Fecha de pago<input type="date" value={draft.paid_at || ""} onChange={set("paid_at")} /></label>}
+        {draft.paid && <label>Referencia del pago<input value={draft.payment_ref || ""} onChange={set("payment_ref")} placeholder="Transferencia, cheque…" /></label>}
+        <label>Moneda<select value={draft.currency} onChange={set("currency")}><option value="USD">USD</option><option value="ARS">Pesos</option></select></label>
+        <label className="span-all">Notas<textarea rows={2} value={draft.notes || ""} onChange={set("notes")} /></label>
+      </div>
+      <div className="purchase-actions">
+        <button type="button" className="primary" disabled={!dirty || saving} onClick={save}>{saving ? "Guardando…" : "Guardar cambios"}</button>
+        {items.length > 0 && pending && order.status !== "cancelada" && <button type="button" className="secondary" onClick={() => setReceiving(true)}><PackageCheck size={16} /> Recibir mercadería</button>}
+      </div>
+
+      <h4>Productos</h4>
+      {items.length === 0 ? <p className="muted small">Sumá los productos de la orden.</p> : (
+        <div className="table-scroll"><table className="billing-table">
+          <thead><tr><th>Producto</th><th className="num">Pedido</th><th>Unidad</th><th className="num">Costo c/u</th><th className="num">Recibido</th><th></th></tr></thead>
+          <tbody>{items.map((item) => (
+            <tr key={item.id}>
+              <td data-label="Producto"><strong>{item.name || item.sku}</strong>{item.sku ? <><br /><span className="muted small">{item.sku}</span></> : null}{item.added_to_count ? <><br /><span className="purchasing-chip is-ok">Sumado al conteo</span></> : null}</td>
+              <td data-label="Pedido" className="num"><input className="purchase-num" type="number" min="0" step="any" defaultValue={item.quantity} onBlur={(event) => Number(event.target.value) !== Number(item.quantity) && changeItem(item, { quantity: event.target.value })} aria-label="Cantidad pedida" /></td>
+              <td data-label="Unidad"><input className="purchase-unit" defaultValue={item.unit} placeholder="unidad, kg, tambor" onBlur={(event) => event.target.value !== item.unit && changeItem(item, { unit: event.target.value })} aria-label="Unidad" /></td>
+              <td data-label="Costo c/u" className="num"><input className="purchase-num" type="number" min="0" step="any" defaultValue={item.unit_cost ?? ""} placeholder="—" onBlur={(event) => String(event.target.value) !== String(item.unit_cost ?? "") && changeItem(item, { unit_cost: event.target.value })} aria-label="Costo unitario" /></td>
+              <td data-label="Recibido" className="num">{qty(item.received_qty)} / {qty(item.quantity)}</td>
+              <td><button type="button" className="ghost" aria-label={`Sacar ${item.name}`} onClick={() => dropItem(item)}><Trash2 size={15} /></button></td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
+      {total > 0 && <p className="small"><b>Total {money(total, draft.currency)}</b> <span className="muted">(sin impuestos, según costos cargados)</span></p>}
+      <div className="quote-search purchase-search">
+        <Search size={16} />
+        <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Sumar producto del catálogo (nombre o SKU)" aria-label="Sumar producto" />
+        <button type="button" className="ghost small" onClick={addFree}>Otro producto</button>
+      </div>
+      {results.length > 0 && <ul className="quote-results">{results.map((variant) => <li key={variant.id}><button type="button" onClick={() => add(variant)}><strong>{variant.name}</strong><span className="muted small">{variant.sku || "sin SKU"}</span></button></li>)}</ul>}
+
+      <h4>Historial</h4>
+      {events === null ? <p className="muted small">Cargando…</p> : events.length === 0 ? <p className="muted small">Sin movimientos.</p> : (
+        <ul className="purchase-events small">{events.map((row) => (
+          <li key={row.id}><span className="muted">{new Date(row.at).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span> · {row.by_email?.split("@")[0] || "—"}: {EVENT_TEXT[row.kind] || row.kind}
+            {row.kind === "editada" && row.detail?.estado ? ` → ${statusLabel(row.detail.estado)}` : ""}{row.kind === "editada" && row.detail?.pagada ? " (marcó pagada)" : ""}
+            {row.kind === "recibida" ? ` (${(row.detail?.renglones || []).map((item) => `${qty(item.qty)} ${item.sku}`).join(", ")})${row.detail?.conteo ? ` · sumado al conteo de ${depotLabel(row.detail.conteo.deposito)}` : ""}` : ""}
+          </li>
+        ))}</ul>
+      )}
+      {message && <p className="muted small" role="status">{message}</p>}
+      {receiving && <ReceiveDialog supabase={supabase} who={who} order={order} items={items} onClose={() => setReceiving(false)} onDone={(result) => { onOrder(result.order); onItems(result.items); setReceiving(false); setMessage(result.counted ? `Recibido y sumado al conteo de ${depotLabel(order.depot)} (${result.counted} productos).` : "Recibido."); onReload(); }} />}
+    </div>
+  );
+}
+
+function ReceiveDialog({ supabase, who, order, items, onClose, onDone }) {
+  const pendingItems = items.filter((item) => (Number(item.quantity) || 0) > (Number(item.received_qty) || 0));
+  const [amounts, setAmounts] = useState(() => Object.fromEntries(pendingItems.map((item) => [item.id, String((Number(item.quantity) || 0) - (Number(item.received_qty) || 0))])));
+  const canCount = order.depot === "vd" || order.depot === "mdq";
+  const [toCount, setToCount] = useState(canCount);
+  const [countAmounts, setCountAmounts] = useState({});
+  const [latest, setLatest] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => { if (canCount) loadLatestCounts(order.depot).then(setLatest).catch(() => setLatest([])); }, [order.depot, canCount]);
+  const lastOf = (sku) => (latest || []).find((row) => normCode(row.sku) === normCode(sku)) || null;
+  const confirm = async () => {
+    setBusy(true); setError("");
+    try {
+      const receptions = pendingItems.map((item) => ({ item, qty: Number(amounts[item.id]) || 0 }));
+      const adds = toCount ? pendingItems.filter((item) => item.sku).map((item) => {
+        const last = lastOf(item.sku);
+        const value = countAmounts[item.id] ?? (last && last.unit && item.unit && plain(last.unit) !== plain(item.unit) ? "" : amounts[item.id]);
+        return { sku: item.sku, name: item.name, qty: Number(value) || 0, unit: last?.unit || item.unit };
+      }) : [];
+      onDone(await receive(supabase, order, items, receptions, adds, who));
+    } catch (failure) { setError(failure.message || String(failure)); setBusy(false); }
+  };
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Recibir mercadería">
+      <div className="modal purchase-receive">
+        <div className="purchase-head"><h3>Recibir mercadería · {order.supplier || order.number}</h3><button type="button" className="ghost" onClick={onClose} aria-label="Cerrar"><X size={18} /></button></div>
+        <p className="muted small">Poné lo que llegó ahora (si falta algo, queda «Recibida en parte»).</p>
+        <div className="table-scroll"><table className="billing-table">
+          <thead><tr><th>Producto</th><th className="num">Llegó</th>{toCount && <th className="num">Suma al conteo</th>}</tr></thead>
+          <tbody>{pendingItems.map((item) => {
+            const last = lastOf(item.sku);
+            const differentUnit = last && last.unit && item.unit && plain(last.unit) !== plain(item.unit);
+            return (
+              <tr key={item.id}>
+                <td data-label="Producto"><strong>{item.name || item.sku}</strong><br /><span className="muted small">Pedido {qty(item.quantity)} {item.unit} · recibido {qty(item.received_qty)}</span></td>
+                <td data-label="Llegó" className="num"><input className="purchase-num" type="number" min="0" step="any" value={amounts[item.id] ?? ""} onChange={(event) => setAmounts((current) => ({ ...current, [item.id]: event.target.value }))} aria-label={`Llegó de ${item.name}`} /> <span className="muted small">{item.unit}</span></td>
+                {toCount && <td data-label="Suma al conteo" className="num">{item.sku ? <>
+                  <input className="purchase-num" type="number" min="0" step="any" value={countAmounts[item.id] ?? (differentUnit ? "" : amounts[item.id] ?? "")} onChange={(event) => setCountAmounts((current) => ({ ...current, [item.id]: event.target.value }))} aria-label={`Sumar al conteo ${item.name}`} /> <span className="muted small">{last?.unit || item.unit}</span>
+                  <br /><span className="muted small">{latest === null ? "Leyendo conteo…" : last ? `Último conteo: ${qty(last.count)} ${last.unit}` : "Sin conteo previo"}</span>
+                  {differentUnit && <><br /><span className="quote-warn small">El conteo va en {last.unit}: poné cuántos {last.unit} son.</span></>}
+                </> : <span className="muted small">Sin SKU: no se suma</span>}</td>}
+              </tr>
+            );
+          })}</tbody>
+        </table></div>
+        {canCount ? (
+          <label className="purchase-paid"><input type="checkbox" checked={toCount} onChange={(event) => setToCount(event.target.checked)} /> ¿Sumamos esto al stock de conteo de <b>{depotLabel(order.depot)}</b>? (queda como «Recepción de compra», con tu nombre y la hora)</label>
+        ) : <p className="muted small">El depósito «Otro» no tiene conteo: solo se marca como recibido.</p>}
+        {error && <p className="form-notice">No se pudo guardar: {error}</p>}
+        <div className="purchase-actions">
+          <button type="button" className="primary" disabled={busy} onClick={confirm}>{busy ? "Guardando…" : "Confirmar recepción"}</button>
+          <button type="button" className="secondary" onClick={onClose}>Cancelar</button>
+        </div>
+      </div>
+    </div>
+  );
+}

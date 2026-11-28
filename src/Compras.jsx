@@ -5,11 +5,14 @@ import { Search } from "lucide-react";
 import { Pager, usePaged } from "./Pager.jsx";
 import { loadStock } from "./quote-stock.mjs";
 import { STATES, runningOut, stateLabel } from "./purchasing.mjs";
+import PurchaseOrders, { useOrders } from "./PurchaseOrders.jsx";
+import { incomingByCode } from "./purchase-orders.mjs";
+import { normCode } from "./quote-stock.mjs";
 
 const qty = (value) => (value == null ? "—" : new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 }).format(value));
 const usd = (value) => `USD ${Math.round(Number(value) || 0).toLocaleString("es-AR")}`;
 
-export default function Compras({ supabase = null }) {
+function RunningOut({ supabase = null, incoming = new Map() }) {
   const [state, setState] = useState({ sales: [], stock: { map: new Map(), at: "" }, loading: true, error: "" });
   const [text, setText] = useState("");
   const [status, setStatus] = useState("urgente");
@@ -69,7 +72,7 @@ export default function Compras({ supabase = null }) {
         </div>
         {state.error ? <p className="form-notice">No se pudo leer: {state.error}</p> : state.loading ? <p className="muted">Cruzando ventas y stock…</p> : filtered.length === 0 ? <p className="muted">Nada con esos filtros.</p> : (
           <div className="table-scroll"><table className="billing-table">
-            <thead><tr><th scope="col">Producto</th><th scope="col">Rubro</th><th scope="col" className="num">V. Domínico</th><th scope="col" className="num">MDQ</th><th scope="col" className="num">Vende por mes</th><th scope="col" className="num">Alcanza</th><th scope="col" className="num">Para 60 días</th></tr></thead>
+            <thead><tr><th scope="col">Producto</th><th scope="col">Rubro</th><th scope="col" className="num">V. Domínico</th><th scope="col" className="num">MDQ</th><th scope="col" className="num">Vende por mes</th><th scope="col" className="num">Alcanza</th><th scope="col" className="num">En camino</th><th scope="col" className="num">Para 60 días</th></tr></thead>
             <tbody>{paged.rows.map((row) => (
               <tr key={row.code}>
                 <td data-label="Producto"><strong>{row.code}</strong>{row.name ? <><br /><span className="muted small">{row.name}</span></> : null}</td>
@@ -78,17 +81,32 @@ export default function Compras({ supabase = null }) {
                 <td data-label="MDQ" className="num">{qty(row.mdq)}</td>
                 <td data-label="Vende por mes" className="num">{qty(row.perMonth)}<br /><span className="muted small">{usd(row.usd6)} en 6 m</span></td>
                 <td data-label="Alcanza" className="num"><span className={`purchasing-chip is-${row.state}`}>{row.state === "negativo" ? "Revisar" : row.state === "sin-stock" ? "Sin stock" : `${row.days} ${row.days === 1 ? "día" : "días"}`}</span></td>
-                <td data-label="Para 60 días" className="num">{row.state === "negativo" ? <span className="muted small">—</span> : row.suggest ? qty(row.suggest) : "—"}</td>
+                {(() => { const coming = incoming.get(normCode(row.code)); return <td data-label="En camino" className="num">{coming ? <>{qty(coming.qty)}<br /><span className="muted small">{coming.orders.join(", ")}{coming.eta ? ` · ${coming.eta.slice(8, 10)}/${coming.eta.slice(5, 7)}` : ""}</span></> : "—"}</td>; })()}
+                {(() => { const coming = incoming.get(normCode(row.code))?.qty || 0; const left = Math.max(0, row.suggest - coming); return <td data-label="Para 60 días" className="num">{row.state === "negativo" ? <span className="muted small">—</span> : left ? qty(left) : row.suggest ? <span className="muted small">cubierto</span> : "—"}</td>; })()}
               </tr>
             ))}</tbody>
           </table></div>
         )}
         <Pager paged={paged} label="productos" />
       </section>
-      <section className="panel">
-        <h3>Proveedores y pedidos</h3>
-        <p className="muted small">Para sugerir a quién comprarle y armar el pedido hace falta saber qué proveedor vende cada producto. Cuando esa lista exista (se puede empezar por los de esta tabla), esta sección suma «Proveedores sugeridos» y «Pedidos y negociación», siempre con aprobación de una persona.</p>
-      </section>
+    </div>
+  );
+}
+
+// Compras (28/11): órdenes de compra (qué estamos por recibir) y «Qué se termina» (lo que se vende contra el stock,
+// descontando lo que ya está en camino).
+export default function Compras({ supabase = null, who = "" }) {
+  const [tab, setTab] = useState("ordenes");
+  const orders = useOrders(supabase);
+  const incoming = useMemo(() => incomingByCode(orders[0].orders, orders[0].items), [orders[0]]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!supabase) return <section className="panel"><p className="muted">Compras necesita la conexión en línea.</p></section>;
+  return (
+    <div className="content-stack">
+      <div className="segmented" role="tablist" aria-label="Compras">
+        <button type="button" role="tab" aria-selected={tab === "ordenes"} className={tab === "ordenes" ? "selected" : ""} onClick={() => setTab("ordenes")}>Órdenes de compra</button>
+        <button type="button" role="tab" aria-selected={tab === "termina"} className={tab === "termina" ? "selected" : ""} onClick={() => setTab("termina")}>Qué se termina</button>
+      </div>
+      {tab === "ordenes" ? <PurchaseOrders supabase={supabase} who={who} data={orders} /> : <RunningOut supabase={supabase} incoming={incoming} />}
     </div>
   );
 }

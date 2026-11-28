@@ -23,7 +23,8 @@ export function Pager({ paged, label = "", top = false }) {
     }
   };
   return (
-    <nav className="pager" aria-label="Páginas">
+    // 28/11: div y no <nav>: los estilos globales de nav (menú lateral) apilaban los botones.
+    <div className="pager" role="navigation" aria-label="Páginas">
       <span className="pager-info small muted">Mostrando {paged.from}–{paged.to} de {paged.total}{label ? ` ${label}` : ""}</span>
       <div className="pager-buttons">
         <button type="button" className="pager-btn" disabled={paged.page <= 1} onClick={() => go(paged.page - 1)} aria-label="Página anterior"><ChevronLeft size={15} /></button>
@@ -32,6 +33,6 @@ export function Pager({ paged, label = "", top = false }) {
           : <button key={item} type="button" className={`pager-btn${item === paged.page ? " is-current" : ""}`} aria-current={item === paged.page ? "page" : undefined} onClick={() => go(item)}>{item}</button>)}
         <button type="button" className="pager-btn" disabled={paged.page >= paged.pages} onClick={() => go(paged.page + 1)} aria-label="Página siguiente"><ChevronRight size={15} /></button>
       </div>
-    </nav>
+    </div>
   );
 }

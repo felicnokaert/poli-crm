@@ -2298,3 +2298,5 @@ th.nowrap, td.nowrap { white-space: nowrap; }
   .quote-print-bar { display: none !important; }
   .quote-print { max-width: none; border-radius: 0; padding: 0; }
 }
+.quote-templates { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
+.quote-template { display: inline-flex; align-items: center; gap: 2px; }

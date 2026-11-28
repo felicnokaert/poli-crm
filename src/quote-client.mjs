@@ -96,13 +96,28 @@ export function boughtTogether(rows = [], currentCodes = [], { max = 5, minTimes
   return [...counts.values()].filter((item) => item.times >= minTimes).sort((a, b) => b.times - a.times).slice(0, max);
 }
 
-export async function loadClientHistory(supabase, name) {
-  const word = searchWord(name);
-  if (!word) return null;
+// Primero por CUIT (ficha del cliente en la cartera → contabilium_clientes → sus comprobantes); si no hay CUIT o no
+// aparece, por el nombre (la palabra más larga, y todas las palabras tienen que estar en el nombre facturado).
+export async function loadClientHistory(supabase, name, { cuit = '' } = {}) {
   const since = new Date(Date.now() - 730 * DAY).toISOString().slice(0, 10);
-  const { data, error } = await supabase.from('contabilium_comprobantes').select('id,company,tipo,numero,fecha,cliente,saldo').ilike('cliente', `%${word}%`).gte('fecha', since).order('fecha', { ascending: false }).limit(300);
-  if (error) throw error;
-  const mine = (data || []).filter((row) => sameClient(name, row.cliente));
+  const columns = 'id,company,tipo,numero,fecha,cliente,cliente_id,saldo';
+  let mine = [];
+  const doc = String(cuit || '').replace(/\D/g, '');
+  if (doc.length >= 7) {
+    const { data: ids } = await supabase.from('contabilium_clientes').select('company,id').eq('cuit', doc).limit(20);
+    for (const company of [...new Set((ids || []).map((row) => row.company))]) {
+      const clientIds = ids.filter((row) => row.company === company).map((row) => String(row.id));
+      const { data } = await supabase.from('contabilium_comprobantes').select(columns).eq('company', company).in('cliente_id', clientIds).gte('fecha', since).order('fecha', { ascending: false }).limit(300);
+      mine.push(...(data || []));
+    }
+  }
+  if (!mine.length) {
+    const word = searchWord(name);
+    if (!word) return doc.length >= 7 ? clientHistory([], []) : null;
+    const { data, error } = await supabase.from('contabilium_comprobantes').select(columns).ilike('cliente', `%${word}%`).gte('fecha', since).order('fecha', { ascending: false }).limit(300);
+    if (error) throw error;
+    mine = (data || []).filter((row) => sameClient(name, row.cliente));
+  }
   const ids = mine.filter((row) => isInvoice(row.tipo)).map((row) => String(row.id)).slice(0, 150);
   let items = [];
   if (ids.length) {

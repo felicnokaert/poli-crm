@@ -48,7 +48,6 @@ const lazyNamed = (loader, name) => (LAZY_LOADERS.push(loader), lazy(async () =>
 }));
 const TechnicalDocumentsAdmin = lazyNamed(() => import("./TechnicalDocuments"), "TechnicalDocumentsAdmin");
 const MapaCobertura = lazyNamed(() => import("./MapaCobertura"), "MapaCobertura");
-const CotizadorFrame = lazyNamed(() => import("./CotizadorFrame"), "CotizadorFrame");
 const LOGISTICS_NATIVE = new Set(["dosificado", "conteo", "etiquetas"]);
 const Facturacion = lazyNamed(() => import("./Facturacion.jsx"), "default");
 const Compras = lazyNamed(() => import("./Compras.jsx"), "default");
@@ -1046,7 +1045,8 @@ export default function App() {
             />
           </Suspense>
         )}
-        {view === "quoter" && previewSite && (
+        {/* 28/11 (Felipe: «ponelo en producción»): el cotizador es nativo para todos (antes, iframe del cotizador aparte). */}
+        {view === "quoter" && (
           <QuoteBuilder
             supabase={onlineConfigured && session ? supabase : null}
             clients={data.clients}
@@ -1059,11 +1059,6 @@ export default function App() {
             onCloseFollowUp={(number) => setData((current) => ({ ...current, tasks: (current.tasks || []).map((task) => (task.source === "quote-followup" && task.quoteNumber === number && !task.done ? { ...task, done: true, completedAt: new Date().toISOString(), updatedAt: new Date().toISOString() } : task)) }))}
             onQuoted={(clientId) => setData((current) => ({ ...current, clients: current.clients.map((client) => (client.id === clientId ? { ...client, lastQuotedAt: today(), updatedAt: new Date().toISOString() } : client)) }))}
           />
-        )}
-        {view === "quoter" && !previewSite && (
-          <Suspense fallback={<Splash text="Cargando cotizador…" />}>
-            <CotizadorFrame session={session} client={quoterClient} />
-          </Suspense>
         )}
         {/* 28/11 (Felipe: «una sola app, no una adentro de otra»): Entregas es una pantalla NATIVA (sin iframe). */}
         {view === "entregas" && !demo && (

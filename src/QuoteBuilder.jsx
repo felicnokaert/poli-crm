@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { Copy, Search, Trash2 } from "lucide-react";
+import { Copy, Plus, Printer, Search, Trash2, X } from "lucide-react";
 import { currentListPrices } from "./assistant-prices.mjs";
 import { PriceAdmin } from "./PriceAdmin.jsx";
+import { COTIZADOR_URL } from "./app-shared.jsx";
 import { PriceCalculator, usePricingState } from "./PricingEngine.jsx";
 import { loadDollar } from "./product-hub-data.js";
 import { loadStock, normCode, stockLabel } from "./quote-stock.mjs";
 import { MODES, ars, channelRefs, lineTotals, pickRow, quoteTotals, rarePrice, usd, whatsappText, wholesaleWarnings } from "./quote-model.mjs";
+import { loadBoughtTogether, loadClientHistory } from "./quote-client.mjs";
+import { loadRules, ruleRows } from "./quote-rules.mjs";
+import { deleteTemplate, readTemplates, saveTemplate, templateFrom } from "./quote-templates.mjs";
 import { STATUSES, linesFromItems, listQuotes, quoteNumber, quoteRow, saveQuote, setQuoteStatus } from "./quote-store.js";
 
 // Poliplast App (26/11): el cotizador adentro de la app, con el diseño de la app. Lee el catálogo y las listas de
@@ -17,14 +21,14 @@ const plain = (value) => String(value || "").normalize("NFD").replace(/[̀-ͯ]/g
 export async function searchVariants(supabase, text) {
   const words = plain(text).split(/[^a-z0-9.-]+/).filter((word) => word.length > 1).slice(0, 3);
   if (!words.length) return [];
-  let query = supabase.from("catalog_variants").select("id,sku,name,product_id,unit").eq("active", true);
+  let query = supabase.from("catalog_variants").select("id,sku,name,product_id,unit,attributes").eq("active", true);
   for (const word of words) query = query.or(`name.ilike.%${word}%,sku.ilike.%${word}%`);
   let { data: variants } = await query.limit(20);
   if (!variants?.length) {
     let products = supabase.from("catalog_products").select("id");
     for (const word of words) products = products.ilike("name", `%${word}%`);
     const { data } = await products.limit(10);
-    if (data?.length) ({ data: variants } = await supabase.from("catalog_variants").select("id,sku,name,product_id,unit").eq("active", true).in("product_id", data.map((row) => row.id)).limit(20));
+    if (data?.length) ({ data: variants } = await supabase.from("catalog_variants").select("id,sku,name,product_id,unit,attributes").eq("active", true).in("product_id", data.map((row) => row.id)).limit(20));
   }
   if (!variants?.length) return [];
   const { data: products } = await supabase.from("catalog_products").select("id,name,brand,family").in("id", [...new Set(variants.map((variant) => variant.product_id))]);
@@ -67,6 +71,11 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
   const [copied, setCopied] = useState(false);
   const [message, setMessage] = useState("");
   const [stock, setStock] = useState({ map: new Map(), at: "" });
+  const [history12, setHistory12] = useState(null); // lo que compró el cliente (Contabilium)
+  const [together, setTogether] = useState([]);
+  const [preview, setPreview] = useState(false);
+  const [rules, setRules] = useState([]);
+  const [templates, setTemplates] = useState(() => readTemplates());
 
   useEffect(() => {
     if (!supabase) return;
@@ -75,6 +84,7 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
     supabase.from("wholesale_order_policies").select("brand,threshold_net_usd,mix_products,active").then(({ data }) => setPolicies(data || []));
     loadDollar().then(setDollar);
     loadStock(supabase).then(setStock);
+    loadRules(supabase).then(setRules);
   }, [supabase]);
 
   useEffect(() => {
@@ -85,9 +95,27 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
     return () => { alive = false; clearTimeout(timer); };
   }, [supabase, text]);
 
+  const chosenCuit = useMemo(() => clients.find((item) => plain(item.company) === plain(client))?.cuit || "", [clients, client]);
+  // Lo que ya compró el cliente (copia de Contabilium), cuando se deja de escribir el nombre.
+  useEffect(() => {
+    if (!supabase || client.trim().length < 4) { setHistory12(null); return undefined; }
+    let alive = true;
+    const timer = setTimeout(() => loadClientHistory(supabase, client, { cuit: chosenCuit }).then((data) => { if (alive) setHistory12(data); }).catch(() => { if (alive) setHistory12(null); }), 700);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [supabase, client, chosenCuit]);
+  const lineCodes = lines.map((line) => line.sku).filter(Boolean).join("|");
+  useEffect(() => {
+    if (!supabase || !lineCodes) { setTogether([]); return undefined; }
+    let alive = true;
+    const timer = setTimeout(() => loadBoughtTogether(supabase, lineCodes.split("|")).then((rows) => { if (alive) setTogether(rows); }).catch(() => { if (alive) setTogether([]); }), 600);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [supabase, lineCodes]);
+
   // El modo de cada renglón sigue al general hasta que se cambie a mano en el renglón.
   // Una cotización guardada abre con el precio congelado (el del momento) hasta «Actualizar precios de hoy».
-  const priced = useMemo(() => lines.map((line) => ({ ...line, row: line.frozenRow || pickRow(line.rows, line.mode, line.quantity) })), [lines]);
+  // Reglas comerciales por cantidad (commercial_rules) antes que la lista, como el cotizador de siempre.
+  const byRule = useMemo(() => ruleRows(lines, rules, { rate: dollar?.rate || 0 }), [lines, rules, dollar]);
+  const priced = useMemo(() => lines.map((line) => ({ ...line, row: line.frozenRow || byRule.get(line.key) || pickRow(line.rows, line.mode, line.quantity) })), [lines, byRule]);
   const frozen = lines.some((line) => line.frozenRow);
   const payment = payments.find((item) => item.id === paymentId) || null;
   const totals = quoteTotals(priced, { payment });
@@ -101,6 +129,31 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
     const data = await loadLineData(supabase, variant, lists);
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...data, loading: false } : line)));
   };
+  // Sumar un producto por su código (desde lo que compró el cliente o lo que se suele comprar junto).
+  const addByCode = async (code) => {
+    const rows = await searchVariants(supabase, code);
+    const exact = rows.find((row) => normCode(row.sku) === normCode(code));
+    if (exact || rows[0]) add(exact || rows[0]);
+    else setMessage(`El código ${code} no está en el catálogo del cotizador.`);
+  };
+  // Plantillas: un grupo de productos con cantidades; los precios se toman del día al cargarla.
+  const applyTemplate = async (id) => {
+    const template = templates.find((item) => item.id === id);
+    if (!template) return;
+    const stamp = Date.now();
+    const fresh = template.items.map((item, index) => ({ ...item, key: `${item.id}-${stamp}-${index}`, mode: item.mode || mode, rows: [], loading: true }));
+    setLines((current) => [...current, ...fresh]);
+    const data = await Promise.all(fresh.map((line) => loadLineData(supabase, line, lists).catch(() => ({ rows: [] }))));
+    setLines((current) => current.map((line) => { const at = fresh.findIndex((item) => item.key === line.key); return at < 0 ? line : { ...line, ...data[at], loading: false }; }));
+    setMessage(`Plantilla «${template.name}» cargada con los precios de hoy.`);
+  };
+  const keepTemplate = () => {
+    const name = window.prompt("Nombre de la plantilla (por ejemplo «Kit techo 100 m²»):");
+    if (!name || !name.trim()) return;
+    setTemplates(saveTemplate(templateFrom(name, lines)));
+    setMessage(`Plantilla «${name.trim()}» guardada en este navegador.`);
+  };
+  const dropTemplate = (id) => { if (window.confirm("¿Borrar esta plantilla?")) setTemplates(deleteTemplate(id)); };
   const update = (key, change) => setLines((current) => current.map((line) => (line.key === key ? { ...line, ...change, ...("quantity" in change || "mode" in change ? { frozenRow: null } : {}) } : line)));
   const changeMode = (value) => { setMode(value); setLines((current) => current.map((line) => ({ ...line, mode: value }))); };
 
@@ -229,6 +282,17 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
             <select value={validDays} onChange={(event) => setValidDays(Number(event.target.value))}>{[3, 7, 15, 30].map((days) => <option key={days} value={days}>{days} días</option>)}</select>
           </label>
         </div>
+        {templates.length > 0 && (
+          <div className="quote-templates">
+            <span className="muted small">Plantillas:</span>
+            {templates.map((item) => (
+              <span key={item.id} className="quote-template">
+                <button type="button" className="secondary" onClick={() => applyTemplate(item.id)}>{item.name} <span className="muted small">· {item.items.length}</span></button>
+                <button type="button" className="ghost" aria-label={`Borrar plantilla ${item.name}`} onClick={() => dropTemplate(item.id)}><X size={14} /></button>
+              </span>
+            ))}
+          </div>
+        )}
         <div className="quote-search">
           <Search size={18} />
           <input value={text} onChange={(event) => setText(event.target.value)} placeholder="Buscá un producto por nombre o SKU (ej. 618, PU-46, balde 10)" aria-label="Buscar producto" />
@@ -242,6 +306,8 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
           </ul>
         )}
       </section>
+
+      {history12 && <ClientHistory data={history12} onAdd={addByCode} />}
 
       {priced.length === 0 ? (
         <section className="panel quote-empty"><p className="muted">Buscá un producto para empezar. Los precios salen de las listas vigentes en dólares (las mismas del cotizador de siempre).</p></section>
@@ -280,6 +346,14 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
         </section>
       )}
 
+      {together.length > 0 && (
+        <section className="panel quote-together">
+          <h3>Se suele comprar junto</h3>
+          <p className="muted small">En las facturas del último año donde salió alguno de estos productos.</p>
+          <div className="quote-chips">{together.map((item) => <button key={item.code} type="button" className="secondary" onClick={() => addByCode(item.code)}><Plus size={14} /> {item.name || item.code} <span className="muted small">· {item.times} veces</span></button>)}</div>
+        </section>
+      )}
+
       {warnings.map((warning) => (
         <p key={warning.brand} className="demo-msg quote-warn" role="status">Mayorista {warning.brand}: el mínimo es {usd(warning.min)} neto y vas {usd(warning.net)} (faltan {usd(warning.missing)}). Si no se llega, va a precio minorista.</p>
       ))}
@@ -295,11 +369,87 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
         <div className="quote-actions">
           <button type="button" className="primary" disabled={busy} onClick={copy}><Copy size={16} /> {copied ? "Copiado ✓" : "Copiar para WhatsApp"}</button>
           <button type="button" className="secondary" disabled={busy} onClick={() => persist(saved?.status || "borrador")}>{busy ? "Guardando…" : "Guardar"}</button>
+          <button type="button" className="secondary" onClick={keepTemplate}>Guardar como plantilla</button>
+          <button type="button" className="secondary" onClick={() => setPreview(true)}><Printer size={16} /> Imprimir o PDF</button>
           <button type="button" className="secondary" onClick={markQuoted}>Coticé hoy</button>
           <button type="button" className="secondary" onClick={startNew}>Empezar otra</button>
         </div>
       )}
       {message && <p className="muted small" role="status">{message}</p>}
+      {isAdmin && <p className="muted small">¿Algo no coincide? Para comparar, el cotizador anterior sigue en <a href={COTIZADOR_URL} target="_blank" rel="noreferrer">otra pestaña</a>.</p>}
+      {preview && <QuotePrint client={client} lines={priced} totals={totals} dollar={dollar} payment={payment} validDays={validDays} seller={sellerName} number={saved?.number || ""} onClose={() => setPreview(false)} />}
+    </div>
+  );
+}
+
+const shortDay = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}` : "—");
+
+// Lo que compró el cliente según Contabilium (solo lectura). Sin datos no se muestra.
+export function ClientHistory({ data, onAdd }) {
+  if (!data.found) return <section className="panel quote-client"><p className="muted small">Este nombre no aparece en las facturas de Contabilium de los últimos 2 años.</p></section>;
+  return (
+    <section className="panel quote-client">
+      <h3>Lo que ya sabemos de {data.names[0] || "este cliente"}</h3>
+      <div className="quote-client-facts small">
+        <span>Última compra <b>{shortDay(data.lastPurchase)}</b></span>
+        <span>Compras en 12 meses <b>{data.purchases12}</b></span>
+        <span>Facturado 12 meses <b>{usd(data.usd12)}</b> <span className="muted">neto</span></span>
+        {data.saldo > 0 && <span className="quote-warn">Saldo pendiente <b>{ars(data.saldo)}</b></span>}
+        {data.lastQuote && <span>Última cotización en Contabilium <b>{shortDay(data.lastQuote)}</b></span>}
+        <span className="muted">{data.companies.join(", ")}</span>
+      </div>
+      {data.products.length > 0 && (
+        <>
+          <p className="muted small">Lo que más compró (tocá para sumarlo):</p>
+          <div className="quote-chips">{data.products.map((item) => <button key={item.code} type="button" className="secondary" onClick={() => onAdd(item.code)}><Plus size={14} /> {item.name || item.code} <span className="muted small">· {item.times} vez{item.times === 1 ? "" : "es"}, última {shortDay(item.last)}</span></button>)}</div>
+        </>
+      )}
+    </section>
+  );
+}
+
+// Vista para imprimir o guardar en PDF (el navegador ofrece «Guardar como PDF»). Siempre en claro.
+export function QuotePrint({ client, lines, totals, dollar, payment, validDays, seller, number, onClose }) {
+  const today = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+  return (
+    <div className="quote-print-layer" role="dialog" aria-modal="true" aria-label="Vista para imprimir">
+      <div className="quote-print-bar">
+        <button type="button" className="primary" onClick={() => window.print()}><Printer size={16} /> Imprimir o guardar PDF</button>
+        <button type="button" className="secondary" onClick={onClose}><X size={16} /> Cerrar</button>
+      </div>
+      <article className="quote-print">
+        <header>
+          <img src="/poliplast-logo.png" alt="Grupo Poliplast" onError={(event) => { event.currentTarget.style.display = "none"; }} />
+          <div>
+            <h1>Cotización{number ? ` ${number}` : ""}</h1>
+            <p>Fecha {shortDay(today)} · válida por {validDays} días</p>
+            {client && <p>Cliente: <b>{client}</b></p>}
+          </div>
+        </header>
+        <table>
+          <thead><tr><th>Producto</th><th>Cant.</th><th>Precio c/u</th><th>Subtotal</th></tr></thead>
+          <tbody>
+            {lines.filter((line) => line.row).map((line) => (
+              <tr key={line.key}>
+                <td><div className="quote-print-product">{line.photo ? <img src={line.photo} alt="" /> : null}<span><b>{line.name}</b>{line.sku ? <small> {line.sku}</small> : null}</span></div></td>
+                <td>{line.quantity}</td>
+                <td>{usd(line.row.gross)}</td>
+                <td>{usd(lineTotals(line).gross)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="quote-print-totals">
+          <p>Neto {usd(totals.net)} + IVA {usd(totals.vat)}</p>
+          <p className="quote-print-total">Total {usd(totals.gross)}</p>
+          {dollar?.rate ? <p>Equivale a {ars(totals.gross * dollar.rate)} al dólar BNA {ars(dollar.rate)}</p> : null}
+          {payment?.name ? <p>Forma de pago: {payment.name}{payment.customer_text ? ` (${payment.customer_text})` : ""}</p> : null}
+        </div>
+        <footer>
+          <p>Precios en dólares, IVA incluido, válidos por {validDays} días y sujetos a stock.</p>
+          {seller ? <p>{seller} · Grupo Poliplast</p> : <p>Grupo Poliplast</p>}
+        </footer>
+      </article>
     </div>
   );
 }

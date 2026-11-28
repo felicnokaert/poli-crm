@@ -49,7 +49,7 @@ export function itemRows(quoteId, lines = []) {
     currency: line.row.currency === "ARS" ? "ARS" : "USD",
     vat_rate: Number.isFinite(line.row.vat) ? line.row.vat : 0.21,
     price_source: line.row.list || "",
-    line_snapshot: { mode: line.mode, row: line.row, rows: line.rows || [], photo: line.photo || "", refs: line.refs || null },
+    line_snapshot: { mode: line.mode, row: line.row, rows: line.rows || [], photo: line.photo || "", refs: line.refs || null, attributes: line.attributes || null },
   }));
 }
 
@@ -70,6 +70,7 @@ export function linesFromItems(items = []) {
     frozenRow: item.line_snapshot?.row || null,
     photo: item.line_snapshot?.photo || "",
     refs: item.line_snapshot?.refs || null,
+    attributes: item.line_snapshot?.attributes || null,
     loading: false,
   }));
 }

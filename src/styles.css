@@ -2266,3 +2266,37 @@ th.nowrap, td.nowrap { white-space: nowrap; }
   .billing-table .num { text-align: left; }
 }
 .stock-missing { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+
+/* Cotizador nativo (28/11): lo que compró el cliente, se suele comprar junto y vista para imprimir/PDF */
+.quote-client h3, .quote-together h3 { margin: 0 0 6px; font-size: 15px; }
+.quote-client-facts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 8px; }
+.quote-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.quote-chips button { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; text-align: left; white-space: normal; }
+.quote-print-layer { position: fixed; inset: 0; z-index: 200; overflow: auto; background: rgba(20, 20, 24, .55); padding: 16px; }
+.quote-print-bar { display: flex; gap: 8px; justify-content: center; margin: 0 auto 12px; max-width: 800px; }
+.quote-print { max-width: 800px; margin: 0 auto; background: #fff; color: #1d1d1f; border-radius: 12px; padding: 28px; font-size: 14px; }
+.quote-print header { display: flex; gap: 18px; align-items: flex-start; border-bottom: 3px solid #ed1c24; padding-bottom: 14px; margin-bottom: 14px; }
+.quote-print header img { width: 120px; height: auto; }
+.quote-print h1 { margin: 0 0 4px; font-size: 22px; }
+.quote-print header p { margin: 2px 0; }
+.quote-print table { width: 100%; border-collapse: collapse; }
+.quote-print th, .quote-print td { padding: 8px 6px; border-bottom: 1px solid #e5e5e7; text-align: left; vertical-align: middle; }
+.quote-print th:not(:first-child), .quote-print td:not(:first-child) { text-align: right; white-space: nowrap; }
+.quote-print-product { display: flex; gap: 10px; align-items: center; }
+.quote-print td img { width: 44px; height: 44px; object-fit: contain; border-radius: 6px; }
+.quote-print td small { color: #6b6c70; }
+.quote-print-totals { text-align: right; margin-top: 12px; }
+.quote-print-totals p { margin: 3px 0; }
+.quote-print-total { font-size: 20px; font-weight: 800; color: #ed1c24; }
+.quote-print footer { margin-top: 18px; padding-top: 10px; border-top: 1px solid #e5e5e7; color: #6b6c70; font-size: 12px; }
+@media (max-width: 640px) { .quote-print { padding: 16px; } .quote-print header img { width: 80px; } .quote-print td img { display: none; } }
+@media print {
+  @page { margin: 14mm; }
+  body * { visibility: hidden !important; }
+  .quote-print-layer, .quote-print-layer * { visibility: visible !important; }
+  .quote-print-layer { position: absolute; inset: 0; background: #fff; padding: 0; overflow: visible; }
+  .quote-print-bar { display: none !important; }
+  .quote-print { max-width: none; border-radius: 0; padding: 0; }
+}
+.quote-templates { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
+.quote-template { display: inline-flex; align-items: center; gap: 2px; }

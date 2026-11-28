@@ -81,3 +81,8 @@
 /* Inicio como widgets (27/11): la barra de edición queda oscura en los dos temas, un poco más clara que el fondo. */
 :root[data-theme="dark"] .home-edit-bar { background: #2b2b30; color: #fff; border: 1px solid rgba(255, 255, 255, .08); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .home-edit-bar { background: #2b2b30; color: #fff; border: 1px solid rgba(255, 255, 255, .08); } }
+
+/* La cotización para imprimir o PDF va siempre en claro (es lo que recibe el cliente). */
+:root[data-theme="dark"] .quote-print, :root:not([data-theme="light"]) .quote-print { background: #fff !important; color: #1d1d1f !important; }
+:root[data-theme="dark"] .quote-print-total, :root:not([data-theme="light"]) .quote-print-total { color: #ed1c24 !important; }
+:root[data-theme="dark"] .quote-print-layer, :root:not([data-theme="light"]) .quote-print-layer { background: rgba(20, 20, 24, .7) !important; }

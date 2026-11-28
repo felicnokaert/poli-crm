@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { conteoDb } from './conteo-db.js';
 import { useConfirm } from '../ConfirmDialog.jsx';
 import { usePaged, Pager } from '../Pager.jsx';
+import { FAMILIAS_QUIMICAS } from './catalogoApps.mjs';
 import { getPersona, getDeposito, setDeposito as setDepositoCompartido, setIdentidad } from './identidad.js';
 import './dosificado.css';
 
@@ -1184,7 +1185,6 @@ function MovimientoModal({ catalogo, cfg, depInicial, avisar, onCerrar, onGuarda
 }
 
 /* ---------------- importar / exportar kits y productos (CSV) ---------------- */
-const FAMILIAS_QUIMICAS = [/^KT-(420|560|618|619|628|710|740)-/, /^KT-GC\d/, /^KT-R29-/, /^KT-REPOXI-/, /^KT-KRYPTON-/, /^KT-PM778-/, /^KIT-4KG-FV/, /^RE-608-/, /^RD-130-/, /^SL-/, /^DP-/, /^MEK-/, /^MH1001/, /^MONOMERO/, /^ADHEPLAST-/, /^DM-010530/, /^KR-IMPERMAX/, /^KR-IMPRIMACION/, /^PG-F/, /^PG-SET/];
 const ENVASE_RE = /^(BL|BT|B5C|B2\.|B\d|BAL|BIDON|\d{2}X\d{2}X\d{2}|BOLSA|JERINGA|LIJA|POTE|PC-|SG-|DL-|JE|GU|PAR|PS-|TAPA|PM\d|JUNTA|CAJA|MEZCLADOR|VASOMEDIDOR|TELA|FV-)/i;
 const ENVASE_NOM_RE = /BALDE|BOTELLA|BIDON|BIDÓN|CAJA|BOLSA|POTE|JERINGA|LIJA|GUANTE|TAPA|ENVASE|PINCEL|ROLLO|MEZCLADOR|VASO MEDIDOR|TELA|PISTOLA|DILUYENTE DE LIMPIEZA|FIBRA DE/i;
 

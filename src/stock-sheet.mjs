@@ -43,7 +43,8 @@ export function salesIndex(rows = []) {
 
 // catalog: [{ sku, name, family, subfamily }] (activas) · products: pivotStock(...) (contados) · cb: contabiliumIndex(...)
 // · sales: salesIndex(...) o null si todavía no hay ventas por producto.
-export function buildSheet({ catalog = [], products = [], cb = new Map(), sales = null } = {}) {
+// · apps (28/11): { conteo: Set de SKU de la app de conteo, dosif: Set de Dosificado, esQuimico(sku) } o null si no se leyeron.
+export function buildSheet({ catalog = [], products = [], cb = new Map(), sales = null, apps = null } = {}) {
   const rows = new Map();
   for (const item of catalog) {
     const key = normCode(item.sku);
@@ -73,6 +74,8 @@ export function buildSheet({ catalog = [], products = [], cb = new Map(), sales 
       cbTotal: item?.total ?? null,
       lastAt: ats.pop() || '',
       status: status === 'sin-conteo' || !status ? 'sin-conteo' : status,
+      inConteo: apps?.conteo ? row.counted || apps.conteo.has(key) : null,
+      inDosif: apps?.dosif && apps.esQuimico?.(row.sku) ? apps.dosif.has(key) : null,
     };
   });
 }
@@ -121,7 +124,9 @@ export function filterSheet(rows = [], { query = '', company = '', family = '', 
     if (status === 'falta' && !(row.status === 'sin' || row.status === 'poco')) return false;
     if (status === 'obsoleto' && !(row.sales12 != null && row.sales12 <= 0)) return false;
     if (status === 'vende' && !(row.sales12 > 0)) return false;
-    if (status && !['falta', 'obsoleto', 'vende'].includes(status) && row.status !== status) return false;
+    if (status === 'falta-conteo' && !(row.inCatalog && row.inConteo === false)) return false;
+    if (status === 'falta-dosif' && !(row.inCatalog && row.inDosif === false)) return false;
+    if (status && !['falta', 'obsoleto', 'vende', 'falta-conteo', 'falta-dosif'].includes(status) && row.status !== status) return false;
     if (!words.length) return true;
     const text = plain(`${row.sku} ${row.name} ${row.family} ${row.subfamily} ${row.countCategory || ''}`);
     return words.every((word) => text.includes(word));

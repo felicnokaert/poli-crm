@@ -2314,3 +2314,31 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 .recibos-saldo { font-size: 20px; font-weight: 800; }
 .recibos-saldo.is-negative { color: var(--color-danger-text, #a33a2f); }
 .recibos-acciones summary { cursor: pointer; font-weight: 700; }
+/* Compras → Órdenes de compra (28/11) */
+.purchase-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.purchase-head h2, .purchase-head h3 { margin: 0 0 4px; }
+.purchase-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.purchase-list > li { border: 1px solid var(--color-border, #e3e3e5); border-radius: 12px; overflow: hidden; }
+.purchase-list > li.is-open { border-color: var(--brand-red, #ed1c24); }
+.purchase-row { width: 100%; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.4fr) minmax(0, .8fr); gap: 10px; align-items: center; text-align: left; padding: 10px 12px; background: transparent; border: 0; color: inherit; cursor: pointer; font: inherit; }
+.purchase-main { display: grid; gap: 2px; min-width: 0; }
+.purchase-meta { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.purchase-eta { text-align: right; }
+.purchase-status { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 700; background: #efeff0; color: #4a4b4e; }
+.purchase-status.st-en_camino { background: #e6effb; color: #1f4f8f; }
+.purchase-status.st-pedida { background: #fff4dc; color: #8a5a12; }
+.purchase-status.st-recibida, .purchase-status.st-recibida_parcial { background: #e7f3ec; color: #22684a; }
+.purchase-status.st-cancelada { background: #f2f2f3; color: #8a8b8f; text-decoration: line-through; }
+.purchase-detail { padding: 12px; border-top: 1px solid var(--color-border, #e3e3e5); display: grid; gap: 8px; }
+.purchase-detail h4 { margin: 8px 0 0; }
+.purchase-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 12px; }
+.purchase-form label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; color: var(--color-text-gray, #6b6c70); }
+.purchase-form .span-all { grid-column: 1 / -1; }
+.purchase-paid { display: flex !important; align-items: center; gap: 6px; font-size: 13px; }
+.purchase-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.purchase-num { width: 90px; text-align: right; }
+.purchase-unit { width: 110px; }
+.purchase-search { margin-top: 4px; }
+.purchase-events { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.purchase-receive { width: min(820px, 100%); }
+@media (max-width: 760px) { .purchase-row { grid-template-columns: 1fr; } .purchase-eta { text-align: left; } }

@@ -1,0 +1,92 @@
+// Compras → Órdenes de compra (28/11). Lógica pura: estados, atrasos, avance de la recepción, lo que está en camino
+// por código y los renglones que se suman al conteo del depósito cuando llega la mercadería.
+import { normCode } from './quote-stock.mjs';
+
+export const ORDER_STATUSES = [
+  ['borrador', 'Borrador'], ['pedida', 'Pedida'], ['en_camino', 'En camino'],
+  ['recibida_parcial', 'Recibida en parte'], ['recibida', 'Recibida'], ['cancelada', 'Cancelada'],
+];
+export const DEPOTS = [['vd', 'Villa Domínico'], ['mdq', 'Mar del Plata'], ['otro', 'Otro']];
+// Depósitos de la app de conteo (ids de la base de conteo).
+export const COUNT_DEPOTS = { vd: { id: 'dep-mtkk777i', name: 'Villa Dominico' }, mdq: { id: 'mardel', name: 'Mar del Plata' } };
+export const statusLabel = (id) => ORDER_STATUSES.find(([key]) => key === id)?.[1] || id;
+export const depotLabel = (id) => DEPOTS.find(([key]) => key === id)?.[1] || id;
+const OPEN = new Set(['borrador', 'pedida', 'en_camino', 'recibida_parcial']);
+export const isOpen = (order) => OPEN.has(order?.status);
+
+const arDay = (now = Date.now()) => new Date(now - 3 * 3600000).toISOString().slice(0, 10);
+
+/** Avisos de una orden: atrasada (pasó la fecha estimada sin recibir), pagada sin recibir, recibida sin pagar. */
+export function orderFlags(order = {}, now = Date.now()) {
+  const today = arDay(now);
+  const flags = [];
+  const open = isOpen(order) && order.status !== 'borrador';
+  if (open && order.eta && order.eta < today) {
+    const days = Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${order.eta}T12:00:00Z`)) / 86400000);
+    flags.push({ id: 'atrasada', text: `Atrasada ${days} ${days === 1 ? 'día' : 'días'}`, tone: 'danger' });
+  }
+  if (order.paid && open) flags.push({ id: 'pagada-sin-recibir', text: 'Pagada, sin recibir', tone: 'warn' });
+  if (!order.paid && (order.status === 'recibida' || order.status === 'recibida_parcial')) flags.push({ id: 'sin-pagar', text: 'Recibida, sin pagar', tone: 'warn' });
+  return flags;
+}
+
+export function orderProgress(items = []) {
+  const ordered = items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+  const received = items.reduce((sum, item) => sum + Math.min(Number(item.received_qty) || 0, Number(item.quantity) || 0), 0);
+  return { ordered, received, pct: ordered ? Math.round((received / ordered) * 100) : 0 };
+}
+
+export function orderTotal(items = []) {
+  return items.reduce((sum, item) => sum + (Number(item.unit_cost) || 0) * (Number(item.quantity) || 0), 0);
+}
+
+/** Lo que está por llegar, por código (órdenes abiertas, cantidad pedida menos recibida). */
+export function incomingByCode(orders = [], items = []) {
+  const open = new Map(orders.filter((order) => isOpen(order) && order.status !== 'borrador').map((order) => [order.id, order]));
+  const out = new Map();
+  for (const item of items) {
+    const order = open.get(item.order_id);
+    const code = normCode(item.sku);
+    if (!order || !code) continue;
+    const pending = Math.max(0, (Number(item.quantity) || 0) - (Number(item.received_qty) || 0));
+    if (!pending) continue;
+    const current = out.get(code) || { qty: 0, orders: [], eta: '' };
+    current.qty += pending;
+    current.orders.push(order.number);
+    if (order.eta && (!current.eta || order.eta < current.eta)) current.eta = order.eta;
+    out.set(code, current);
+  }
+  return out;
+}
+
+/** Estado después de recibir: todo recibido → recibida; algo → recibida_parcial. */
+export function statusAfterReception(items = []) {
+  const { ordered, received } = orderProgress(items);
+  if (ordered > 0 && received >= ordered) return 'recibida';
+  return received > 0 ? 'recibida_parcial' : null;
+}
+
+/**
+ * Renglones para la app de conteo (log del día): suman lo recibido al último conteo de ese depósito.
+ * latest: [{ sku, depId, count, unit, cap, category, name }] (latestCounts de stock-model).
+ * additions: [{ sku, name, qty, unit }] en la unidad del conteo.
+ */
+export function countEntries(additions = [], latest = [], { depot = 'vd', who = '', now = Date.now() } = {}) {
+  const target = COUNT_DEPOTS[depot];
+  if (!target) return [];
+  const stamp = new Date(now - 3 * 3600000).toISOString();
+  const fecha = `${Number(stamp.slice(8, 10))}/${Number(stamp.slice(5, 7))}/${stamp.slice(0, 4)}`;
+  const hora = stamp.slice(11, 16);
+  const byCode = new Map(latest.filter((row) => row.depId === target.id).map((row) => [normCode(row.sku), row]));
+  return additions.filter((item) => Number(item.qty) > 0 && item.sku).map((item) => {
+    const prev = byCode.get(normCode(item.sku));
+    const base = Number(prev?.count) || 0;
+    return {
+      fecha, hora, contador: who ? `Recepción de compra (${who})` : 'Recepción de compra', depId: target.id, depNombre: target.name,
+      sku: prev?.sku || item.sku, nombre: prev?.name || item.name || item.sku, unidad: prev?.unit || item.unit || '', cap: prev?.cap || '',
+      catNombre: prev?.category || '', subNombre: '', cant: base + Number(item.qty), modo: 'sumar', recepcion: true,
+    };
+  });
+}
+
+export const countLogKey = (depot, who, now = Date.now()) => `log:${COUNT_DEPOTS[depot]?.id}:${who ? `Recepción de compra (${who})` : 'Recepción de compra'}:${arDay(now)}`;

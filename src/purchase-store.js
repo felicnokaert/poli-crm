@@ -1,0 +1,107 @@
+// Compras → Órdenes de compra: lectura y escritura (tablas purchase_orders, purchase_order_items, purchase_order_events
+// en la base de la app) y la suma al conteo (base de la app de conteo, kv_store, mismo formato de log que la app de conteo).
+import { conteoDb } from "./logistica/conteo-db.js";
+import { latestCounts } from "./stock-model.mjs";
+import { COUNT_DEPOTS, countEntries, countLogKey, statusAfterReception } from "./purchase-orders.mjs";
+
+const ORDER_FIELDS = ["supplier", "company", "depot", "status", "paid", "paid_at", "payment_ref", "invoice_ref", "ordered_at", "eta", "origin", "carrier", "tracking", "currency", "notes"];
+
+export async function listOrders(supabase, limit = 200) {
+  const { data: orders, error } = await supabase.from("purchase_orders").select("*").order("updated_at", { ascending: false }).limit(limit);
+  if (error) throw error;
+  if (!orders?.length) return { orders: [], items: [] };
+  const { data: items, error: itemsError } = await supabase.from("purchase_order_items").select("*").in("order_id", orders.map((order) => order.id)).order("created_at");
+  if (itemsError) throw itemsError;
+  return { orders, items: items || [] };
+}
+
+export async function listEvents(supabase, orderId) {
+  const { data } = await supabase.from("purchase_order_events").select("*").eq("order_id", orderId).order("at", { ascending: false }).limit(50);
+  return data || [];
+}
+
+const event = (supabase, orderId, kind, detail = {}) => supabase.from("purchase_order_events").insert({ order_id: orderId, kind, detail });
+
+export async function createOrder(supabase, fields = {}) {
+  const row = Object.fromEntries(ORDER_FIELDS.filter((key) => key in fields).map((key) => [key, fields[key]]));
+  const { data, error } = await supabase.from("purchase_orders").insert(row).select("*").single();
+  if (error) throw error;
+  await event(supabase, data.id, "creada", {});
+  return data;
+}
+
+export async function updateOrder(supabase, id, changes = {}, before = {}) {
+  const row = Object.fromEntries(ORDER_FIELDS.filter((key) => key in changes).map((key) => [key, changes[key] === "" && /_at$|^eta$/.test(key) ? null : changes[key]]));
+  row.updated_at = new Date().toISOString();
+  const { data, error } = await supabase.from("purchase_orders").update(row).eq("id", id).select("*").single();
+  if (error) throw error;
+  const changed = Object.keys(row).filter((key) => key !== "updated_at" && String(before[key] ?? "") !== String(row[key] ?? ""));
+  if (changed.length) await event(supabase, id, "editada", { campos: changed, estado: row.status !== before.status ? row.status : undefined, pagada: row.paid !== before.paid ? row.paid : undefined });
+  return data;
+}
+
+export async function addItem(supabase, orderId, item) {
+  const { data, error } = await supabase.from("purchase_order_items").insert({ order_id: orderId, sku: item.sku || "", name: item.name || "", unit: item.unit || "", quantity: Number(item.quantity) || 1, unit_cost: item.unit_cost == null || item.unit_cost === "" ? null : Number(item.unit_cost) }).select("*").single();
+  if (error) throw error;
+  return data;
+}
+
+export async function updateItem(supabase, id, changes) {
+  const row = {};
+  if ("quantity" in changes) row.quantity = Math.max(0, Number(changes.quantity) || 0);
+  if ("unit_cost" in changes) row.unit_cost = changes.unit_cost === "" || changes.unit_cost == null ? null : Number(changes.unit_cost);
+  if ("unit" in changes) row.unit = String(changes.unit || "");
+  const { data, error } = await supabase.from("purchase_order_items").update(row).eq("id", id).select("*").single();
+  if (error) throw error;
+  return data;
+}
+
+export async function removeItem(supabase, id) {
+  const { error } = await supabase.from("purchase_order_items").delete().eq("id", id);
+  if (error) throw error;
+}
+
+/** Último conteo de cada SKU por depósito (logs de la app de conteo). */
+export async function loadLatestCounts(depot) {
+  const target = COUNT_DEPOTS[depot];
+  if (!target) return [];
+  const { data, error } = await conteoDb().from("kv_store").select("key,value").like("key", `log:${target.id}:%`);
+  if (error) throw error;
+  return latestCounts(data || []);
+}
+
+async function appendCountLog(key, rows) {
+  const db = conteoDb();
+  const { data } = await db.from("kv_store").select("value").eq("key", key).maybeSingle();
+  const day = Array.isArray(data?.value) ? data.value : [];
+  const { error } = await db.from("kv_store").upsert({ key, value: [...day, ...rows], updated_at: new Date().toISOString() });
+  if (error) throw error;
+}
+
+/**
+ * Recibir mercadería: receptions = [{ item, qty }] (cantidad que llegó ahora, en la unidad de la orden);
+ * toCount = [{ sku, name, qty, unit }] (lo que se suma al conteo, en la unidad del conteo) o [] si no se suma.
+ */
+export async function receive(supabase, order, items, receptions = [], toCount = [], who = "") {
+  const updated = [];
+  for (const { item, qty } of receptions) {
+    if (!(Number(qty) > 0)) continue;
+    const next = (Number(item.received_qty) || 0) + Number(qty);
+    const { data, error } = await supabase.from("purchase_order_items").update({ received_qty: next, added_to_count: item.added_to_count || toCount.some((row) => row.sku === item.sku) }).eq("id", item.id).select("*").single();
+    if (error) throw error;
+    updated.push(data);
+  }
+  const merged = items.map((item) => updated.find((row) => row.id === item.id) || item);
+  const status = statusAfterReception(merged);
+  let counted = 0;
+  if (toCount.length && COUNT_DEPOTS[order.depot]) {
+    const latest = await loadLatestCounts(order.depot);
+    const rows = countEntries(toCount, latest, { depot: order.depot, who });
+    if (rows.length) { await appendCountLog(countLogKey(order.depot, who), rows); counted = rows.length; }
+  }
+  const changes = { updated_at: new Date().toISOString(), ...(status ? { status } : {}) };
+  const { data: saved, error } = await supabase.from("purchase_orders").update(changes).eq("id", order.id).select("*").single();
+  if (error) throw error;
+  await event(supabase, order.id, "recibida", { renglones: receptions.filter((row) => Number(row.qty) > 0).map((row) => ({ sku: row.item.sku, qty: Number(row.qty) })), conteo: counted ? { deposito: order.depot, renglones: counted } : null });
+  return { order: saved, items: merged, counted };
+}

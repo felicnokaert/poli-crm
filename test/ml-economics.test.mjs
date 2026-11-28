@@ -64,3 +64,24 @@ test('stock y ganancia: reposición, lo que queda y contra la lista', () => {
   assert.ok(asksMlEconomics('cuánto nos queda de ganancia en mercado libre'));
   assert.ok(!asksMlEconomics('cuanto rinde el easyspray'));
 });
+
+test('28/11: la lista en USD se pasa a pesos con el dólar y un margen absurdo pide revisar el costo', async () => {
+  const { economicsView, listInPesos } = await import('../src/ml-economics-view.mjs');
+  const items = [{ id: 'A', status: 'active', seller_id: 1, title: 'A', price: 12100 }, { id: 'B', status: 'active', seller_id: 1, title: 'B', price: 12100 }];
+  const economics = [
+    { id: 'A', units_30d: 10, revenue_30d: 121000, fees_30d: 0, shipping_per_unit: 0, unit_cost: 5000 },
+    { id: 'B', units_30d: 10, revenue_30d: 121000, fees_30d: 0, shipping_per_unit: 0, unit_cost: 8 },
+  ];
+  const listPrices = { 'SKU-A': { gross: 10, currency: 'USD' } };
+  const skus = { A: 'SKU-A' };
+  const sinDolar = economicsView({ items, economics, listPrices, skus });
+  assert.equal(sinDolar.rows[0].list, null);
+  const view = economicsView({ items, economics, listPrices, skus, dollar: { rate: 1500 } });
+  const a = view.rows.find((row) => row.item.id === 'A');
+  assert.equal(a.list.gross, 15000);
+  assert.equal(a.list.usd, 10);
+  assert.equal(a.vsList, -19.3);
+  assert.equal(a.checkCost, false);
+  assert.equal(view.rows.find((row) => row.item.id === 'B').checkCost, true);
+  assert.equal(listInPesos({ gross: 100, currency: 'ARS' }, null).gross, 100);
+});

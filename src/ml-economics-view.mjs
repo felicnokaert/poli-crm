@@ -8,7 +8,17 @@ import { plain } from './knowledge-search.mjs';
 export const RESTOCK_DAYS = 15;
 const round = (value) => Math.round(value * 100) / 100;
 
-export function economicsView({ items = [], economics = [], listPrices = {}, skus = {}, seller = '', vat = 0.21 } = {}) {
+// 28/11: la lista del cotizador está en USD y ML en pesos: se pasa a pesos con el dólar BNA (/api/dolar).
+// Sin dólar, una lista en USD no se compara (antes daba «-99 %»). Un margen de más de 300 % o menos de -100 %
+// casi siempre es un costo cargado en dólares o por pack: se marca «revisar costo» y no entra en los totales.
+export const MARGIN_CHECK = { high: 300, low: -100 };
+export function listInPesos(list, dollar) {
+  if (!list || !(list.gross > 0)) return null;
+  if (list.currency === 'USD') return dollar?.rate > 0 ? { ...list, gross: round(list.gross * dollar.rate), usd: list.gross, rate: dollar.rate } : null;
+  return list;
+}
+
+export function economicsView({ items = [], economics = [], listPrices = {}, skus = {}, seller = '', vat = 0.21, dollar = null } = {}) {
   const byId = new Map(economics.map((row) => [String(row.id), row]));
   const rows = [];
   for (const item of items) {
@@ -23,7 +33,7 @@ export function economicsView({ items = [], economics = [], listPrices = {}, sku
     const shipping = e?.shipping_per_unit == null ? null : Number(e.shipping_per_unit);
     const net = unitPrice != null && feePerUnit != null ? unitPrice - feePerUnit - (shipping || 0) : null;
     const sku = skus[item.id] || '';
-    const list = sku ? listPrices[sku] || null : null;
+    const list = sku ? listInPesos(listPrices[sku] || null, dollar) : null;
     const cost = e?.unit_cost == null ? null : Number(e.unit_cost);
     const netWithoutVat = net == null ? null : net / (1 + vat);
     rows.push({
@@ -42,6 +52,10 @@ export function economicsView({ items = [], economics = [], listPrices = {}, sku
       marginPct: netWithoutVat != null && cost != null && netWithoutVat > 0 ? Math.round(((netWithoutVat - cost) / netWithoutVat) * 1000) / 10 : null,
       revenue: units ? Number(e.revenue_30d) : 0,
     });
+  }
+  for (const row of rows) {
+    const markup = row.margin != null && row.cost > 0 ? (row.margin / row.cost) * 100 : null;
+    row.checkCost = row.marginPct != null && ((markup != null && markup > MARGIN_CHECK.high) || row.marginPct < MARGIN_CHECK.low);
   }
   const restock = rows.filter((row) => row.restock).sort((a, b) => (a.daysLeft ?? -1) - (b.daysLeft ?? -1) || b.units - a.units);
   const selling = rows.filter((row) => row.units > 0).sort((a, b) => b.revenue - a.revenue);
@@ -68,6 +82,6 @@ export function economicsContext(view, nickname = {}, { max = 8 } = {}) {
   const lines = [`STOCK Y GANANCIA EN MERCADO LIBRE (ventas de 30 días; precios finales con IVA; comisión real de cada venta; envío de una venta de muestra): facturado ${money(view.totals.revenue)}, comisiones ${money(view.totals.fees)}, envíos ${money(view.totals.shipping)} (${view.totals.withShipping} de ${view.totals.selling} con envío medido), queda ${money(view.totals.net)}.`];
   if (view.restock.length) lines.push('- Para reponer (el stock alcanza 15 días o menos al ritmo de venta):', ...view.restock.slice(0, max).map((row) => `  · ${name(row)}: ${row.restock === 'sin stock' ? 'SIN STOCK' : `stock ${row.stock}, alcanza ${row.restock}`}, vende ${row.perDay}/día`));
   if (view.belowList.length) lines.push('- En ML queda menos que el precio de lista del cotizador:', ...view.belowList.slice(0, max).map((row) => `  · ${name(row)}: queda ${money(row.net)} por unidad (${row.netPct} % del precio) contra lista ${money(row.list.gross)} (${row.vsList} %)`));
-  lines.push('- Las que más facturan:', ...view.selling.slice(0, 5).map((row) => `  · ${name(row)}: ${row.units} u., queda ${money(row.net)} por unidad (comisión ${row.feePct ?? '—'} %${row.shipping != null ? `, envío ${money(row.shipping)}` : ''})${row.margin != null ? `, margen ${money(row.margin)} + IVA (${row.marginPct} %)` : ''}`));
+  lines.push('- Las que más facturan:', ...view.selling.slice(0, 5).map((row) => `  · ${name(row)}: ${row.units} u., queda ${money(row.net)} por unidad (comisión ${row.feePct ?? '—'} %${row.shipping != null ? `, envío ${money(row.shipping)}` : ''})${row.margin != null && !row.checkCost ? `, margen ${money(row.margin)} + IVA (${row.marginPct} %)` : ''}`));
   return lines.join('\n');
 }

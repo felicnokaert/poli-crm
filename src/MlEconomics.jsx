@@ -4,12 +4,13 @@ import { ExternalLink } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
 import { RESTOCK_DAYS, economicsView } from "./ml-economics-view.mjs";
 import { loadEconomics } from "./ml-economics-data.js";
+import { loadDollar } from "./product-hub-data.js";
+import { Pager, usePaged } from "./Pager.jsx";
 
 // Ventas → Mercado Libre → "Stock y ganancia" (23/10): qué reponer y cuánto queda de cada venta después de
 // Mercado Libre, contra el precio de lista del cotizador. Solo lee ML; el costo por unidad lo carga Felipe.
 const money = (value) => (typeof value === "number" ? `$ ${Math.round(value).toLocaleString("es-AR")}` : "—");
 const pct = (value) => (value == null ? "—" : `${value.toLocaleString("es-AR")} %`);
-const SHOW = 30;
 
 function Title({ item, nickname }) {
   return <><a href={item.permalink} target="_blank" rel="noreferrer">{String(item.title || item.id).slice(0, 60)} <ExternalLink size={11} /></a><div className="small"><AccountTag name={nickname[item.seller_id] || "cuenta"} /></div></>;
@@ -35,15 +36,15 @@ function CostCell({ row, isAdmin, session, onSaved }) {
 
 export function MlEconomics({ supabase, session, isAdmin, items = [], seller = "", nickname = {} }) {
   const [state, setState] = useState({ status: "loading", economics: [], skus: {}, listPrices: {} });
-  const [shown, setShown] = useState(SHOW);
   useEffect(() => {
     let alive = true;
-    loadEconomics(supabase)
-      .then((data) => { if (alive) setState({ status: "ready", ...data }); })
+    Promise.all([loadEconomics(supabase), loadDollar()])
+      .then(([data, dollar]) => { if (alive) setState({ status: "ready", ...data, dollar }); })
       .catch((error) => { if (alive) setState({ status: /ml_item_economics|does not exist|schema cache/i.test(String(error?.message || "")) ? "missing" : "error", economics: [], skus: {}, listPrices: {} }); });
     return () => { alive = false; };
   }, [supabase]);
-  const view = useMemo(() => economicsView({ items, economics: state.economics, listPrices: state.listPrices, skus: state.skus, seller }), [items, state, seller]);
+  const view = useMemo(() => economicsView({ items, economics: state.economics, listPrices: state.listPrices, skus: state.skus, seller, dollar: state.dollar }), [items, state, seller]);
+  const paged = usePaged(view.selling, 25, seller);
   function onSaved(id, cost) { setState((current) => ({ ...current, economics: current.economics.some((row) => row.id === id) ? current.economics.map((row) => (row.id === id ? { ...row, unit_cost: cost } : row)) : [...current.economics, { id, unit_cost: cost }] })); }
 
   if (state.status === "loading") return <p className="muted" role="status">Calculando stock y ganancia…</p>;
@@ -72,11 +73,11 @@ export function MlEconomics({ supabase, session, isAdmin, items = [], seller = "
       </section>
 
       <section className="panel">
-        <div className="panel-head"><div><h2>Ganancia por publicación ({view.selling.length})</h2><p className="muted small">Lo que queda por unidad después de comisión y envío, contra el precio de lista vigente del cotizador (por SKU, lista minorista desde 1 unidad). Si cargás el costo por unidad (+ IVA), se calcula el margen + IVA.</p></div></div>
+        <div className="panel-head"><div><h2>Ganancia por publicación ({view.selling.length})</h2><p className="muted small">Lo que queda por unidad después de comisión y envío, contra el precio de lista vigente del cotizador (por SKU, lista minorista desde 1 unidad; la lista en dólares se pasa a pesos con el dólar BNA{state.dollar ? ` de hoy, $ ${state.dollar.rate.toLocaleString("es-AR")}` : ", que hoy no se pudo leer"}). Si cargás el costo por unidad (+ IVA), se calcula el margen + IVA.</p></div></div>
         {view.selling.length === 0 ? <p className="muted">Sin ventas en 30 días.</p> : (
           <div className="table-scroll"><table className="sales-history-table">
             <thead><tr><th>Publicación</th><th>Vendidas</th><th>Precio</th><th>Comisión</th><th>Envío</th><th>Queda</th><th>Lista</th><th>Costo</th><th>Margen + IVA</th></tr></thead>
-            <tbody>{view.selling.slice(0, shown).map((row) => (
+            <tbody>{paged.rows.map((row) => (
               <tr key={row.item.id}>
                 <td><Title item={row.item} nickname={nickname} /></td>
                 <td>{row.units}</td>
@@ -84,14 +85,14 @@ export function MlEconomics({ supabase, session, isAdmin, items = [], seller = "
                 <td>{money(row.feePerUnit)}<div className="muted small">{pct(row.feePct)}</div></td>
                 <td>{row.shipping == null ? <span className="muted small">sin medir</span> : money(row.shipping)}</td>
                 <td><strong>{money(row.net)}</strong><div className="muted small">{pct(row.netPct)}</div></td>
-                <td>{row.list ? <>{money(row.list.gross)}<div className={`small ${row.vsList < 0 ? "ml-below" : "muted"}`}>{row.vsList > 0 ? "+" : ""}{pct(row.vsList)}</div></> : <span className="muted small">{row.sku ? "sin precio" : "sin SKU"}</span>}</td>
+                <td>{row.list ? <>{money(row.list.gross)}{row.list.usd != null && <div className="muted small">USD {row.list.usd.toLocaleString("es-AR")}</div>}<div className={`small ${row.vsList < 0 ? "ml-below" : "muted"}`}>{row.vsList > 0 ? "+" : ""}{pct(row.vsList)}</div></> : <span className="muted small">{row.sku ? (state.listPrices[row.sku] ? "sin dólar del día" : "sin precio") : "sin SKU"}</span>}</td>
                 <td><CostCell row={row} isAdmin={isAdmin} session={session} onSaved={onSaved} /></td>
-                <td>{row.margin == null ? "—" : <>{money(row.margin)}<div className="muted small">{pct(row.marginPct)}</div></>}</td>
+                <td>{row.margin == null ? "—" : row.checkCost ? <span className="ml-below small" title="Un margen así casi siempre es un costo cargado en dólares o por pack. Cargalo en pesos, + IVA, por unidad.">Revisar costo</span> : <>{money(row.margin)}<div className="muted small">{pct(row.marginPct)}</div></>}</td>
               </tr>
             ))}</tbody>
           </table></div>
         )}
-        {view.selling.length > shown && <button type="button" className="secondary" onClick={() => setShown((count) => count + SHOW)}>Ver {Math.min(SHOW, view.selling.length - shown)} más ({shown} de {view.selling.length})</button>}
+        <Pager paged={paged} label="publicaciones" />
       </section>
     </div>
   );

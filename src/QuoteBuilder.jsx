@@ -9,7 +9,7 @@ import { loadStock, normCode, stockLabel } from "./quote-stock.mjs";
 import { MODES, ars, channelRefs, lineTotals, pickRow, quoteTotals, rarePrice, usd, whatsappText, wholesaleWarnings } from "./quote-model.mjs";
 import { loadBoughtTogether, loadClientHistory } from "./quote-client.mjs";
 import { loadRules, ruleRows } from "./quote-rules.mjs";
-import { deleteTemplate, readTemplates, saveTemplate, templateFrom } from "./quote-templates.mjs";
+import { deleteShared, deleteTemplate, loadShared, readTemplates, saveShared, templateFrom } from "./quote-templates.mjs";
 import { STATUSES, linesFromItems, listQuotes, quoteNumber, quoteRow, saveQuote, setQuoteStatus } from "./quote-store.js";
 
 // Poliplast App (26/11): el cotizador adentro de la app, con el diseño de la app. Lee el catálogo y las listas de
@@ -75,7 +75,9 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
   const [together, setTogether] = useState([]);
   const [preview, setPreview] = useState(false);
   const [rules, setRules] = useState([]);
-  const [templates, setTemplates] = useState(() => readTemplates());
+  const [localTemplates, setLocalTemplates] = useState(() => readTemplates()); // viejas, solo en este navegador
+  const [shared, setShared] = useState([]);
+  const templates = useMemo(() => [...shared, ...localTemplates.map((item) => ({ ...item, mine: true, shared: false }))], [shared, localTemplates]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -85,6 +87,7 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
     loadDollar().then(setDollar);
     loadStock(supabase).then(setStock);
     loadRules(supabase).then(setRules);
+    loadShared(supabase, userId).then((rows) => { if (rows) setShared(rows); });
   }, [supabase]);
 
   useEffect(() => {
@@ -147,13 +150,28 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
     setLines((current) => current.map((line) => { const at = fresh.findIndex((item) => item.key === line.key); return at < 0 ? line : { ...line, ...data[at], loading: false }; }));
     setMessage(`Plantilla «${template.name}» cargada con los precios de hoy.`);
   };
-  const keepTemplate = () => {
-    const name = window.prompt("Nombre de la plantilla (por ejemplo «Kit techo 100 m²»):");
-    if (!name || !name.trim()) return;
-    setTemplates(saveTemplate(templateFrom(name, lines)));
-    setMessage(`Plantilla «${name.trim()}» guardada en este navegador.`);
+  // Se guardan compartidas (todo el equipo las ve). Las viejas del navegador se pueden «Compartir».
+  const shareTemplate = async (template) => {
+    try {
+      const saved = await saveShared(supabase, template);
+      setShared((current) => [...current, saved].sort((a, b) => a.name.localeCompare(b.name)));
+      return saved;
+    } catch (failure) { setMessage(`No se pudo guardar la plantilla: ${failure.message || failure}`); return null; }
   };
-  const dropTemplate = (id) => { if (window.confirm("¿Borrar esta plantilla?")) setTemplates(deleteTemplate(id)); };
+  const keepTemplate = async () => {
+    const name = window.prompt("Nombre de la plantilla (por ejemplo «Kit techo 100 m²»). La va a ver todo el equipo:");
+    if (!name || !name.trim()) return;
+    if (await shareTemplate(templateFrom(name, lines))) setMessage(`Plantilla «${name.trim()}» guardada para todo el equipo.`);
+  };
+  const moveLocal = async (template) => {
+    if (await shareTemplate(template)) { setLocalTemplates(deleteTemplate(template.id)); setMessage(`«${template.name}» ahora la ve todo el equipo.`); }
+  };
+  const dropTemplate = async (template) => {
+    if (!window.confirm(`¿Borrar la plantilla «${template.name}»${template.shared ? " para todo el equipo" : ""}?`)) return;
+    if (!template.shared) { setLocalTemplates(deleteTemplate(template.id)); return; }
+    try { await deleteShared(supabase, template.id); setShared((current) => current.filter((item) => item.id !== template.id)); }
+    catch (failure) { setMessage(`No se pudo borrar: ${failure.message || failure}`); }
+  };
   const update = (key, change) => setLines((current) => current.map((line) => (line.key === key ? { ...line, ...change, ...("quantity" in change || "mode" in change ? { frozenRow: null } : {}) } : line)));
   const changeMode = (value) => { setMode(value); setLines((current) => current.map((line) => ({ ...line, mode: value }))); };
 
@@ -287,8 +305,9 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
             <span className="muted small">Plantillas:</span>
             {templates.map((item) => (
               <span key={item.id} className="quote-template">
-                <button type="button" className="secondary" onClick={() => applyTemplate(item.id)}>{item.name} <span className="muted small">· {item.items.length}</span></button>
-                <button type="button" className="ghost" aria-label={`Borrar plantilla ${item.name}`} onClick={() => dropTemplate(item.id)}><X size={14} /></button>
+                <button type="button" className="secondary" title={item.shared ? `De ${item.by || "el equipo"}` : "Solo en este navegador"} onClick={() => applyTemplate(item.id)}>{item.name} <span className="muted small">· {item.items.length}{item.shared ? "" : " · solo acá"}</span></button>
+                {!item.shared && <button type="button" className="ghost small" onClick={() => moveLocal(item)}>Compartir</button>}
+                {(item.mine || isAdmin) && <button type="button" className="ghost" aria-label={`Borrar plantilla ${item.name}`} onClick={() => dropTemplate(item)}><X size={14} /></button>}
               </span>
             ))}
           </div>

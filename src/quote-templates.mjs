@@ -24,3 +24,25 @@ export function deleteTemplate(id, storage = globalThis.localStorage) {
   try { storage?.setItem(KEY, JSON.stringify(next)); } catch { /* idem */ }
   return next;
 }
+
+// Compartidas (28/11, tabla quote_templates: la lee todo el equipo, borra quien la creó o un administrador).
+export const sharedFromRow = (row = {}) => ({ id: row.id, name: row.name, items: Array.isArray(row.items) ? row.items : [], at: row.updated_at || row.created_at, by: row.created_by_email || '', mine: false, shared: true, owner: row.created_by });
+
+export async function loadShared(supabase, userId = '') {
+  try {
+    const { data, error } = await supabase.from('quote_templates').select('id,name,items,created_by,created_by_email,created_at,updated_at').order('name').limit(200);
+    if (error) throw error;
+    return (data || []).map((row) => ({ ...sharedFromRow(row), mine: Boolean(userId) && row.created_by === userId }));
+  } catch { return null; }
+}
+
+export async function saveShared(supabase, template) {
+  const { data, error } = await supabase.from('quote_templates').insert({ name: template.name, items: template.items }).select('id,name,items,created_by,created_by_email,created_at,updated_at').single();
+  if (error) throw error;
+  return { ...sharedFromRow(data), mine: true };
+}
+
+export async function deleteShared(supabase, id) {
+  const { error } = await supabase.from('quote_templates').delete().eq('id', id);
+  if (error) throw error;
+}

@@ -17,3 +17,11 @@ test('plantillas: guarda sin precios, reemplaza por nombre y borra', () => {
   assert.equal(deleteTemplate(readTemplates(storage)[0].id, storage).length, 0);
   assert.deepEqual(readTemplates({ getItem: () => { throw new Error('x'); } }), []);
 });
+
+import { sharedFromRow } from '../src/quote-templates.mjs';
+test('plantillas compartidas: fila de la base → plantilla', () => {
+  const t = sharedFromRow({ id: 'x', name: 'Techo', items: [{ id: 'v1', quantity: 3 }], created_by_email: 'yo@x', created_at: '2026-11-28' });
+  assert.equal(t.shared, true);
+  assert.equal(t.items.length, 1);
+  assert.equal(sharedFromRow({ items: null }).items.length, 0);
+});

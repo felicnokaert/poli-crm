@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Copy, Plus, Printer, Search, Trash2, X } from "lucide-react";
 import { currentListPrices } from "./assistant-prices.mjs";
 import { PriceAdmin } from "./PriceAdmin.jsx";
+import { COTIZADOR_URL } from "./app-shared.jsx";
 import { PriceCalculator, usePricingState } from "./PricingEngine.jsx";
 import { loadDollar } from "./product-hub-data.js";
 import { loadStock, normCode, stockLabel } from "./quote-stock.mjs";
@@ -375,6 +376,7 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
         </div>
       )}
       {message && <p className="muted small" role="status">{message}</p>}
+      {isAdmin && <p className="muted small">¿Algo no coincide? Para comparar, el cotizador anterior sigue en <a href={COTIZADOR_URL} target="_blank" rel="noreferrer">otra pestaña</a>.</p>}
       {preview && <QuotePrint client={client} lines={priced} totals={totals} dollar={dollar} payment={payment} validDays={validDays} seller={sellerName} number={saved?.number || ""} onClose={() => setPreview(false)} />}
     </div>
   );

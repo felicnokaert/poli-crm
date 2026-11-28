@@ -17,16 +17,17 @@ export function contabiliumIndex(detail = {}) {
   for (const [company, data] of Object.entries(detail?.companies || {})) {
     for (const [code, item] of Object.entries(data?.items || {})) {
       const key = normCode(code);
-      const current = out.get(key) || { vd: null, mdq: null, companies: [], name: '' };
+      const current = out.get(key) || { vd: null, mdq: null, gen: null, companies: [], name: '' };
       const depots = item?.d || {};
       if (depots.vd != null) current.vd = (current.vd || 0) + Number(depots.vd);
       if (depots.mdq != null) current.mdq = (current.mdq || 0) + Number(depots.mdq);
+      if (depots.gen != null) current.gen = (current.gen || 0) + Number(depots.gen);
       if (!current.companies.includes(company)) current.companies.push(company);
       if (!current.name && item?.n) current.name = item.n;
       out.set(key, current);
     }
   }
-  for (const value of out.values()) value.total = value.vd == null && value.mdq == null ? null : (value.vd || 0) + (value.mdq || 0);
+  for (const value of out.values()) value.total = value.vd == null && value.mdq == null && value.gen == null ? null : (value.vd || 0) + (value.mdq || 0) + (value.gen || 0);
   return out;
 }
 
@@ -43,7 +44,8 @@ export function salesIndex(rows = []) {
 
 // catalog: [{ sku, name, family, subfamily }] (activas) · products: pivotStock(...) (contados) · cb: contabiliumIndex(...)
 // · sales: salesIndex(...) o null si todavía no hay ventas por producto.
-export function buildSheet({ catalog = [], products = [], cb = new Map(), sales = null } = {}) {
+// · apps (28/11): { conteo: Set de SKU de la app de conteo, dosif: Set de Dosificado, esQuimico(sku) } o null si no se leyeron.
+export function buildSheet({ catalog = [], products = [], cb = new Map(), sales = null, apps = null } = {}) {
   const rows = new Map();
   for (const item of catalog) {
     const key = normCode(item.sku);
@@ -70,9 +72,12 @@ export function buildSheet({ catalog = [], products = [], cb = new Map(), sales 
       companies: item?.companies || [],
       cbVd: item?.vd ?? null,
       cbMdq: item?.mdq ?? null,
+      cbGen: item?.gen ?? null,
       cbTotal: item?.total ?? null,
       lastAt: ats.pop() || '',
       status: status === 'sin-conteo' || !status ? 'sin-conteo' : status,
+      inConteo: apps?.conteo ? row.counted || apps.conteo.has(key) : null,
+      inDosif: apps?.dosif && apps.esQuimico?.(row.sku) ? apps.dosif.has(key) : null,
     };
   });
 }
@@ -90,7 +95,7 @@ export function reviewList(cb = new Map(), sheet = [], sales = null) {
     if (!item.total && !(sale && sale.u12 > 0)) continue;
     const name = sale?.name || item.name || '';
     if (name && isNotProduct(name)) continue;
-    out.push({ sku: code, name, companies: item.companies, cbVd: item.vd, cbMdq: item.mdq, cbTotal: item.total, sales12: sale ? sale.u12 : null, lastSale: sale?.last || '' });
+    out.push({ sku: code, name, companies: item.companies, cbVd: item.vd, cbMdq: item.mdq, cbGen: item.gen ?? null, cbTotal: item.total, sales12: sale ? sale.u12 : null, lastSale: sale?.last || '' });
   }
   return out.sort((a, b) => (b.sales12 ?? -1) - (a.sales12 ?? -1) || Math.abs(b.cbTotal || 0) - Math.abs(a.cbTotal || 0));
 }
@@ -121,7 +126,9 @@ export function filterSheet(rows = [], { query = '', company = '', family = '', 
     if (status === 'falta' && !(row.status === 'sin' || row.status === 'poco')) return false;
     if (status === 'obsoleto' && !(row.sales12 != null && row.sales12 <= 0)) return false;
     if (status === 'vende' && !(row.sales12 > 0)) return false;
-    if (status && !['falta', 'obsoleto', 'vende'].includes(status) && row.status !== status) return false;
+    if (status === 'falta-conteo' && !(row.inCatalog && row.inConteo === false)) return false;
+    if (status === 'falta-dosif' && !(row.inCatalog && row.inDosif === false)) return false;
+    if (status && !['falta', 'obsoleto', 'vende', 'falta-conteo', 'falta-dosif'].includes(status) && row.status !== status) return false;
     if (!words.length) return true;
     const text = plain(`${row.sku} ${row.name} ${row.family} ${row.subfamily} ${row.countCategory || ''}`);
     return words.every((word) => text.includes(word));

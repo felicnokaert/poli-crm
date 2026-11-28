@@ -4,6 +4,7 @@ import { adjustCsv, adjustList, contabiliumByCode, countInfo, dosifiedSince, lat
 import { adminFetch } from "./admin-api.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
 import { buildSheet, contabiliumIndex, facets, filterSheet, paginate, reviewList, salesIndex, sortSheet } from "./stock-sheet.mjs";
+import { conteoSkus, dosifSkus, esQuimico, faltantes, faltantesCsv } from "./logistica/catalogoApps.mjs";
 
 // Stock en una sola hoja (Felipe 27/11): una fila por producto con el último conteo de Villa Domínico y de Mar del Plata
 // (app de conteo, tal como se contó) y el stock de Contabilium de cada depósito. Solo lee.
@@ -59,8 +60,11 @@ function CountCell({ cell, label }) {
   );
 }
 
-function CbCell({ value, label, loaded }) {
-  return <span data-label={label} className={value == null ? "muted" : ""}>{value == null ? (loaded ? "sin dato" : "—") : qty(value)}</span>;
+// extra: stock general de una empresa sin depósitos en Contabilium (POLIPLAST): va aparte, no se suma a un depósito.
+function CbCell({ value, label, loaded, extra = null }) {
+  const more = extra ? <span className="muted small"> · {qty(extra)} sin depósito</span> : null;
+  if (value == null) return <span data-label={label} className={more ? "" : "muted"}>{more ? <>—{more}</> : (loaded ? "sin dato" : "—")}</span>;
+  return <span data-label={label}>{qty(value)}{more}</span>;
 }
 
 export function StockView({ supabase = null, isAdmin = false }) {
@@ -74,6 +78,7 @@ export function StockView({ supabase = null, isAdmin = false }) {
   const [salesRows, setSalesRows] = useState(null);
   const [view, setView] = useState("hoja");
   const [cbBusy, setCbBusy] = useState("");
+  const [apps, setApps] = useState(null);
 
   useEffect(() => {
     let alive = true;
@@ -84,6 +89,19 @@ export function StockView({ supabase = null, isAdmin = false }) {
     ]).then(([logs, planillas, lineas]) => {
       if (alive) setData({ rows: stockNow(latestCounts(logs), dosifiedSince(planillas, lineas)) });
     }).catch((error) => { if (alive) setData({ rows: [], error: `No se pudo leer la app de conteo (${error.message}).` }); });
+    return () => { alive = false; };
+  }, []);
+
+  // 28/11 (Felipe: «todos los productos en catálogo, conteo, dosificado y stock»): qué SKU tienen la app de conteo y Dosificado.
+  useEffect(() => {
+    let alive = true;
+    Promise.all([
+      get("kv_store?select=value&key=eq.catalogo:base"),
+      get("kv_store?select=value&key=eq.catalogo_extra"),
+      get("dosif_catalogo?select=sku,activo&limit=10000"),
+    ]).then(([base, extra, dosif]) => {
+      if (alive) setApps({ conteo: conteoSkus(base?.[0]?.value, extra?.[0]?.value), dosif: dosifSkus(dosif), esQuimico });
+    }).catch(() => { if (alive) setApps(null); });
     return () => { alive = false; };
   }, []);
 
@@ -125,7 +143,10 @@ export function StockView({ supabase = null, isAdmin = false }) {
   const cbIndex = useMemo(() => contabiliumIndex(cb.detail || {}), [cb.detail]);
   const sales = useMemo(() => (salesRows ? salesIndex(salesRows) : null), [salesRows]);
   const COLUMNS = sales ? [...BASE_COLUMNS.slice(0, 8), ...SALES_COLUMNS, BASE_COLUMNS[8]] : BASE_COLUMNS;
-  const sheet = useMemo(() => buildSheet({ catalog: catalog.rows, products, cb: cbIndex, sales }), [catalog.rows, products, cbIndex, sales]);
+  const sheet = useMemo(() => buildSheet({ catalog: catalog.rows, products, cb: cbIndex, sales, apps }), [catalog.rows, products, cbIndex, sales, apps]);
+  const missing = useMemo(() => faltantes(sheet), [sheet]);
+  const missingConteo = missing.filter((row) => row.falta.includes("Conteo")).length;
+  const missingDosif = missing.filter((row) => row.falta.includes("Dosificado")).length;
   const review = useMemo(() => reviewList(cbIndex, sheet, sales), [cbIndex, sheet, sales]);
   const reviewPaged = usePaged(review, 25, view);
   const facet = useMemo(() => facets(sheet), [sheet]);
@@ -140,6 +161,12 @@ export function StockView({ supabase = null, isAdmin = false }) {
   const downloadAdjust = () => {
     const url = URL.createObjectURL(new Blob([adjustCsv(adjust.rows)], { type: "text/csv;charset=utf-8" }));
     const link = Object.assign(document.createElement("a"), { href: url, download: `para-ajustar-${new Date().toISOString().slice(0, 10)}.csv` });
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+  const downloadMissing = () => {
+    const url = URL.createObjectURL(new Blob([faltantesCsv(missing)], { type: "text/csv;charset=utf-8" }));
+    const link = Object.assign(document.createElement("a"), { href: url, download: `faltan-en-conteo-y-dosificado-${new Date().toISOString().slice(0, 10)}.csv` });
     link.click();
     URL.revokeObjectURL(url);
   };
@@ -197,7 +224,7 @@ export function StockView({ supabase = null, isAdmin = false }) {
                   <span><strong>{row.sku}</strong>{row.name ? <><br /><span className="muted small">{row.name}</span></> : null}</span>
                   <span data-label="Empresa" className="small">{row.companies.map(companyName).join(", ")}</span>
                   <span data-label="V. Domínico" style={row.cbVd < 0 ? { color: "var(--color-danger-text)" } : undefined}>{row.cbVd == null ? "—" : qty(row.cbVd)}</span>
-                  <span data-label="MDQ" style={row.cbMdq < 0 ? { color: "var(--color-danger-text)" } : undefined}>{row.cbMdq == null ? "—" : qty(row.cbMdq)}</span>
+                  <span data-label="MDQ" style={row.cbMdq < 0 ? { color: "var(--color-danger-text)" } : undefined}>{row.cbMdq == null ? "—" : qty(row.cbMdq)}{row.cbGen ? <span className="muted small"> · {qty(row.cbGen)} sin depósito</span> : null}</span>
                   {sales ? <><span data-label="Ventas 12 m">{row.sales12 == null ? "—" : qty(row.sales12)}</span><span data-label="Última venta" className="small">{row.lastSale ? shortDate(row.lastSale) + "/" + row.lastSale.slice(2, 4) : "—"}</span></> : null}
                 </div>
               ))}
@@ -209,13 +236,21 @@ export function StockView({ supabase = null, isAdmin = false }) {
       ) : null}
       {cbHasDepots && view !== "hoja" ? null : <>
       <p className="muted small">{catalog.loaded ? `${inCatalog} productos del catálogo activo` : "Leyendo el catálogo…"}{countedTotal ? ` · ${countedTotal} con conteo` : ""}{sheet.length - inCatalog > 0 ? ` · ${sheet.length - inCatalog} ${sheet.length - inCatalog === 1 ? "contado que no está" : "contados que no están"} en el catálogo` : ""}.</p>
+      {apps && catalog.loaded && missing.length ? (
+        <p className="small stock-missing">
+          <strong>{missingConteo}</strong> del catálogo no están en la app de conteo{missingDosif ? <> y <strong>{missingDosif}</strong> químicos no están en Dosificado</> : null}: no se pueden contar ni dosificar.{" "}
+          <button type="button" className="ghost" onClick={() => setFilter("status", "falta-conteo")}>Ver los de Conteo</button>{" "}
+          {missingDosif ? <><button type="button" className="ghost" onClick={() => setFilter("status", "falta-dosif")}>Ver los de Dosificado</button>{" "}</> : null}
+          <button type="button" className="secondary" onClick={downloadMissing}>Descargar la lista para Diego</button>
+        </p>
+      ) : null}
       {catalog.error ? <p className="form-notice">{catalog.error}</p> : null}
       <div className="list-toolbar stock-filters">
         <label className="search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar producto o SKU (ej. 618, iso, balde)" aria-label="Buscar en el stock" /></label>
         <select value={filters.company} onChange={(event) => setFilter("company", event.target.value)} aria-label="Empresa"><option value="">Todas las empresas</option>{facet.companies.map((key) => <option key={key} value={key}>{companyName(key)}</option>)}</select>
         <select value={filters.family} onChange={(event) => setFilter("family", event.target.value)} aria-label="Familia"><option value="">Todas las familias</option>{facet.families.map((name) => <option key={name} value={name}>{name}</option>)}</select>
         {filters.family && facet.subfamilies(filters.family).length ? <select value={filters.subfamily} onChange={(event) => setFilter("subfamily", event.target.value)} aria-label="Subfamilia"><option value="">Todas las subfamilias</option>{facet.subfamilies(filters.family).map((name) => <option key={name} value={name}>{name}</option>)}</select> : null}
-        <select value={filters.status} onChange={(event) => setFilter("status", event.target.value)} aria-label="Estado"><option value="">Todos los estados</option><option value="falta">Sin stock o con poco</option><option value="hay">Hay</option><option value="poco">Queda poco</option><option value="sin">Sin stock</option><option value="sin-conteo">Sin conteo</option>{sales ? <><option value="vende">Con ventas en 12 meses</option><option value="obsoleto">Sin ventas en 12 meses (obsoleto)</option></> : null}</select>
+        <select value={filters.status} onChange={(event) => setFilter("status", event.target.value)} aria-label="Estado"><option value="">Todos los estados</option><option value="falta">Sin stock o con poco</option><option value="hay">Hay</option><option value="poco">Queda poco</option><option value="sin">Sin stock</option><option value="sin-conteo">Sin conteo</option>{apps ? <><option value="falta-conteo">Falta en la app de conteo</option><option value="falta-dosif">Falta en Dosificado (químicos)</option></> : null}{sales ? <><option value="vende">Con ventas en 12 meses</option><option value="obsoleto">Sin ventas en 12 meses (obsoleto)</option></> : null}</select>
         <select className="stock-sort-select" value={`${sort.key}:${sort.dir}`} onChange={(event) => { const [key, dir] = event.target.value.split(":"); setSort({ key, dir }); }} aria-label="Ordenar por">{COLUMNS.flatMap(([key, label]) => [<option key={`${key}a`} value={`${key}:asc`}>Ordenar: {label} ▲</option>, <option key={`${key}d`} value={`${key}:desc`}>Ordenar: {label} ▼</option>])}</select>
       </div>
       {!data ? <p className="muted">Leyendo los conteos…</p> : data.error ? <p className="form-notice">{data.error}</p> : filtered.length === 0 ? <p className="muted">No hay productos con ese filtro.</p> : (
@@ -232,13 +267,13 @@ export function StockView({ supabase = null, isAdmin = false }) {
             const [label, tone] = STATUS[row.status] || STATUS["sin-conteo"];
             return (
               <div className={`stock-row stock-row-sheet${sales ? " with-sales" : ""}`} role="row" key={row.sku}>
-                <span><strong>{row.name}</strong><br /><span className="muted small">{row.sku}</span></span>
+                <span><strong>{row.name}</strong><br /><span className="muted small">{row.sku}</span>{row.inCatalog && row.inConteo === false ? <> <span className="badge warn">Falta en Conteo</span></> : null}{row.inCatalog && row.inDosif === false ? <> <span className="badge warn">Falta en Dosificado</span></> : null}</span>
                 <span data-label="Familia" className="small">{row.family || "—"}{row.subfamily ? <span className="muted"> · {row.subfamily}</span> : null}</span>
                 <span data-label="Empresa" className="small">{row.companies.length ? row.companies.map(companyName).join(", ") : <span className="muted">—</span>}</span>
                 <CountCell cell={row.vd} label="V. Domínico (conteo)" />
                 <CountCell cell={row.mdq} label="MDQ (conteo)" />
                 <CbCell value={row.cbVd} label="V. Domínico (Contabilium)" loaded={cb.loaded} />
-                <CbCell value={row.cbMdq} label="MDQ (Contabilium)" loaded={cb.loaded} />
+                <CbCell value={row.cbMdq} label="MDQ (Contabilium)" loaded={cb.loaded} extra={row.cbGen} />
                 <span data-label="Último conteo" className="small">{shortDate(row.lastAt)}</span>
                 {sales ? <span data-label="Ventas 12 m" className={row.sales12 > 0 ? "" : "muted"}>{qty(row.sales12 || 0)}{row.sales6 ? <span className="muted small"> · 6 m: {qty(row.sales6)}</span> : null}</span> : null}
                 {sales ? <span data-label="Última venta" className="small">{row.lastSale ? shortDate(row.lastSale) + "/" + row.lastSale.slice(2, 4) : "—"}</span> : null}

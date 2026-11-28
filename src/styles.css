@@ -2265,3 +2265,4 @@ th.nowrap, td.nowrap { white-space: nowrap; }
   .billing-table td:first-child::before { display: none; }
   .billing-table .num { text-align: left; }
 }
+.stock-missing { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }

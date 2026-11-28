@@ -20,7 +20,7 @@ const products = [
 
 test('Stock: Contabilium por código suma las empresas y guarda en cuáles está', () => {
   const cb = contabiliumIndex(detail);
-  assert.deepEqual(cb.get('SP-618'), { vd: 880, mdq: 220, companies: ['POLIOCHO', 'FOAMFACTORY'], name: '', total: 1100 });
+  assert.deepEqual(cb.get('SP-618'), { vd: 880, mdq: 220, gen: null, companies: ['POLIOCHO', 'FOAMFACTORY'], name: '', total: 1100 });
   assert.equal(cb.get('BLBL-20-1').mdq, null);
 });
 

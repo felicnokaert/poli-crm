@@ -8,7 +8,7 @@ export const normCode = (code = '') => String(code).trim().toUpperCase().replace
 const plain = (text = '') => String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
 // Nombres que no son productos (cuando hay nombre): impuestos, fletes, envíos, cheques, gastos, servicios…
-const NOT_PRODUCT = /\b(impuesto|imp\.? interno|flete|envio|envios|cheque|no sirve|gasto|gastos|percepcion|retencion iibb|interes|intereses|recargo|sena|anticipo|redondeo|bonificacion)\b|\(carrozados?\)/;
+const NOT_PRODUCT = /\b(mano de obra|aplicacion|aplicado|servicio|instalacion|impuesto|imp\.? interno|flete|envio|envios|cheque|no sirve|gasto|gastos|percepcion|retencion iibb|interes|intereses|recargo|sena|anticipo|redondeo|bonificacion)\b|\(carrozados?\)/;
 export const isNotProduct = (name = '') => NOT_PRODUCT.test(plain(name));
 
 // detail de crm_system_status «contabilium-stock» → mapa CODIGO → { vd, mdq, total, companies: [...] }.

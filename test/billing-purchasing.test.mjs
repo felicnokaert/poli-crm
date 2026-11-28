@@ -46,3 +46,10 @@ test('compras: cobertura en días y sugerido para 60 días', () => {
   assert.equal(rows[2].state, 'ok');
   assert.equal(coverageState(20), 'bajo');
 });
+
+import { runningOut as runningOut2 } from '../src/purchasing.mjs';
+test('compras: negativo en Contabilium aparte y sin servicios', () => {
+  const stock = new Map([['ISO', { vd: -36505, mdq: 1750 }], ['MO', { vd: 0 }], ['A', { vd: 0 }]]);
+  const rows = runningOut2([{ codigo: 'ISO', nombre: 'ISO PM TAMBOR', unidades_6m: 1000 }, { codigo: 'MO', nombre: 'MANO DE OBRA X KG APLICADO', unidades_6m: 50 }, { codigo: 'A', nombre: 'BALDE', unidades_6m: 10 }], stock);
+  assert.deepEqual(rows.map((r) => [r.code, r.state]), [['A', 'sin-stock'], ['ISO', 'negativo']]);
+});

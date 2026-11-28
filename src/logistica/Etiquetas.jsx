@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { conteoDb } from './conteo-db.js';
 import { useConfirm } from '../ConfirmDialog.jsx';
 import { usePaged, Pager } from '../Pager.jsx';
+import { extraerEnvio, pareceEnvioML } from './etiquetasCodigo.mjs';
 import { getPersona, getDeposito, adminDeApp, setIdentidad, personaDeLaApp, elegirPersona } from './identidad.js';
 import './dosificado.css';
 import './etiquetas.css';
@@ -38,14 +39,7 @@ const hhmm = (iso) => { const d = new Date(iso); return pad(d.getHours()) + ':' 
 const lsGet = (k, fb) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch (e) { return fb; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sin storage */ } };
 
-/* El QR trae {"id":"48485907441","t":"lm"}; el código de barras trae solo el número. */
-export function extraerEnvio(texto) {
-  const t = String(texto || '').trim();
-  if (!t) return null;
-  const valido = (x) => x.length >= 9 && x.length <= 14; // un envío de ML tiene ~11 dígitos; otros códigos de la etiqueta son más largos
-  if (t.startsWith('{')) { try { const j = JSON.parse(t); if (j && j.id && /^\d+$/.test(String(j.id)) && valido(String(j.id))) return String(j.id); } catch (e) { /* sigue */ } }
-  return (t.match(/\d+/g) || []).find(valido) || null;
-}
+export { extraerEnvio } from './etiquetasCodigo.mjs';
 
 export async function crm(body) {
   const { data, error } = await supabase.functions.invoke('etiquetas-crm', { body });
@@ -177,6 +171,8 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
       if (s.cancelled && !confirmaCancelado) return { tipo: 'pide-cancelado', envio, datos: s, origen };
       return guardar(envio, s, origen, s.cancelled ? 'cancelado' : 'preparado', at);
     }
+    // el sistema no lo conoce y no tiene forma de envío: la cámara leyó otro código de la etiqueta (no se guarda)
+    if (!pareceEnvioML(envio)) return { tipo: 'error', msg: 'Ese código no es el número de envío. Escaneá el código de barras grande de la etiqueta (11 números).' };
     // etiqueta nueva que el sistema todavía no tiene: se acepta igual y queda marcada
     return guardar(envio, null, origen, 'preparado', at);
   }, [por, porId, guardar]);

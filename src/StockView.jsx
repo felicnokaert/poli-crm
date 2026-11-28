@@ -59,8 +59,11 @@ function CountCell({ cell, label }) {
   );
 }
 
-function CbCell({ value, label, loaded }) {
-  return <span data-label={label} className={value == null ? "muted" : ""}>{value == null ? (loaded ? "sin dato" : "—") : qty(value)}</span>;
+// extra: stock general de una empresa sin depósitos en Contabilium (POLIPLAST): va aparte, no se suma a un depósito.
+function CbCell({ value, label, loaded, extra = null }) {
+  const more = extra ? <span className="muted small"> · {qty(extra)} sin depósito</span> : null;
+  if (value == null) return <span data-label={label} className={more ? "" : "muted"}>{more ? <>—{more}</> : (loaded ? "sin dato" : "—")}</span>;
+  return <span data-label={label}>{qty(value)}{more}</span>;
 }
 
 export function StockView({ supabase = null, isAdmin = false }) {
@@ -197,7 +200,7 @@ export function StockView({ supabase = null, isAdmin = false }) {
                   <span><strong>{row.sku}</strong>{row.name ? <><br /><span className="muted small">{row.name}</span></> : null}</span>
                   <span data-label="Empresa" className="small">{row.companies.map(companyName).join(", ")}</span>
                   <span data-label="V. Domínico" style={row.cbVd < 0 ? { color: "var(--color-danger-text)" } : undefined}>{row.cbVd == null ? "—" : qty(row.cbVd)}</span>
-                  <span data-label="MDQ" style={row.cbMdq < 0 ? { color: "var(--color-danger-text)" } : undefined}>{row.cbMdq == null ? "—" : qty(row.cbMdq)}</span>
+                  <span data-label="MDQ" style={row.cbMdq < 0 ? { color: "var(--color-danger-text)" } : undefined}>{row.cbMdq == null ? "—" : qty(row.cbMdq)}{row.cbGen ? <span className="muted small"> · {qty(row.cbGen)} sin depósito</span> : null}</span>
                   {sales ? <><span data-label="Ventas 12 m">{row.sales12 == null ? "—" : qty(row.sales12)}</span><span data-label="Última venta" className="small">{row.lastSale ? shortDate(row.lastSale) + "/" + row.lastSale.slice(2, 4) : "—"}</span></> : null}
                 </div>
               ))}
@@ -238,7 +241,7 @@ export function StockView({ supabase = null, isAdmin = false }) {
                 <CountCell cell={row.vd} label="V. Domínico (conteo)" />
                 <CountCell cell={row.mdq} label="MDQ (conteo)" />
                 <CbCell value={row.cbVd} label="V. Domínico (Contabilium)" loaded={cb.loaded} />
-                <CbCell value={row.cbMdq} label="MDQ (Contabilium)" loaded={cb.loaded} />
+                <CbCell value={row.cbMdq} label="MDQ (Contabilium)" loaded={cb.loaded} extra={row.cbGen} />
                 <span data-label="Último conteo" className="small">{shortDate(row.lastAt)}</span>
                 {sales ? <span data-label="Ventas 12 m" className={row.sales12 > 0 ? "" : "muted"}>{qty(row.sales12 || 0)}{row.sales6 ? <span className="muted small"> · 6 m: {qty(row.sales6)}</span> : null}</span> : null}
                 {sales ? <span data-label="Última venta" className="small">{row.lastSale ? shortDate(row.lastSale) + "/" + row.lastSale.slice(2, 4) : "—"}</span> : null}

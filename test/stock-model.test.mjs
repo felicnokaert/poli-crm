@@ -89,7 +89,7 @@ test('Contabilium: concepto con stock por depósito, tolerante con los nombres',
   assert.deepEqual(row, { code: 'IF-1517', name: 'ISO', total: 5, depots: { vd: 3, mdq: 2 } });
   assert.equal(stockFromConcept({ Nombre: 'sin código' }), null);
   const map = contabiliumByCode({ companies: { POLIPLAST: { items: { 'IF-1517': { n: 'ISO', t: 5, d: { vd: 3 } } } } } });
-  assert.deepEqual(map.get('IF-1517'), { vd: 3, mdq: null, total: 5 });
+  assert.deepEqual(map.get('IF-1517'), { vd: 3, mdq: null, gen: null, total: 5 });
 });
 
 import { adjustList, adjustCsv, countedUnits } from '../src/stock-model.mjs';

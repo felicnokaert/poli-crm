@@ -22,7 +22,7 @@ export function runningOut(sales = [], stock = new Map()) {
     if (units6 <= 0) continue;
     const s = stock.get(normCode(sale.codigo));
     if (!s) continue; // sin dato de stock de ese código: no se puede decir nada
-    const total = (s.vd || 0) + (s.mdq || 0);
+    const total = (s.vd || 0) + (s.mdq || 0) + (s.gen || 0);
     const perDay = units6 / 182;
     const days = total <= 0 ? 0 : Math.round(total / perDay);
     rows.push({

@@ -36,5 +36,16 @@ export async function loadEconomics(supabase) {
   } catch {
     // Sin catálogo se muestra igual, sin la comparación con la lista.
   }
-  return { economics, skus, listPrices };
+  // 29/11: costos del SKU (última compra o Contabilium) en USD, para cuando la publicación no tiene costo cargado a mano.
+  const productCosts = {};
+  try {
+    const wanted = [...new Set(Object.values(skus))];
+    for (let index = 0; index < wanted.length; index += 150) {
+      const { data } = await supabase.from("product_costs").select("sku,cost,currency,source").in("sku", wanted.slice(index, index + 150));
+      for (const row of data || []) productCosts[normSku(row.sku)] = row.currency === "ARS" ? { ars: Number(row.cost), source: row.source } : { usd: Number(row.cost), source: row.source };
+    }
+  } catch {
+    // Sin la tabla de costos sigue con lo cargado a mano.
+  }
+  return { economics, skus, listPrices, productCosts };
 }

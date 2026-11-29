@@ -3,6 +3,7 @@
 import { conteoDb } from "./logistica/conteo-db.js";
 import { latestCounts } from "./stock-model.mjs";
 import { COUNT_DEPOTS, countEntries, countLogKey, statusAfterReception } from "./purchase-orders.mjs";
+import { purchaseCostRow } from "./product-costs.mjs";
 
 const ORDER_FIELDS = ["supplier", "company", "depot", "status", "paid", "paid_at", "payment_ref", "invoice_ref", "ordered_at", "eta", "origin", "carrier", "tracking", "currency", "notes"];
 
@@ -92,6 +93,9 @@ export async function receive(supabase, order, items, receptions = [], toCount =
     updated.push(data);
   }
   const merged = items.map((item) => updated.find((row) => row.id === item.id) || item);
+  // 29/11: el costo de lo que llegó pasa a ser el costo del SKU (la última compra manda sobre Contabilium).
+  const costRows = updated.map((item) => purchaseCostRow(item, order, who)).filter(Boolean);
+  if (costRows.length) await supabase.from("product_costs").upsert(costRows, { onConflict: "sku" }).then(() => {}, () => {});
   const status = statusAfterReception(merged);
   let counted = 0;
   if (toCount.length && COUNT_DEPOTS[order.depot]) {

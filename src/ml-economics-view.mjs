@@ -18,7 +18,8 @@ export function listInPesos(list, dollar) {
   return list;
 }
 
-export function economicsView({ items = [], economics = [], listPrices = {}, skus = {}, seller = '', vat = 0.21, dollar = null } = {}) {
+// productCosts (29/11): costo en USD por SKU de product_costs (compra > Contabilium) para cuando no hay costo cargado a mano.
+export function economicsView({ items = [], economics = [], listPrices = {}, skus = {}, seller = '', vat = 0.21, dollar = null, productCosts = {} } = {}) {
   const byId = new Map(economics.map((row) => [String(row.id), row]));
   const rows = [];
   for (const item of items) {
@@ -34,7 +35,9 @@ export function economicsView({ items = [], economics = [], listPrices = {}, sku
     const net = unitPrice != null && feePerUnit != null ? unitPrice - feePerUnit - (shipping || 0) : null;
     const sku = skus[item.id] || '';
     const list = sku ? listInPesos(listPrices[sku] || null, dollar) : null;
-    const cost = e?.unit_cost == null ? null : Number(e.unit_cost);
+    const fallback = sku && e?.unit_cost == null ? productCosts[sku] : null;
+    const cost = e?.unit_cost != null ? Number(e.unit_cost) : fallback?.ars != null ? round(fallback.ars) : fallback?.usd != null && dollar?.rate > 0 ? round(fallback.usd * dollar.rate) : null;
+    const costSource = e?.unit_cost != null ? 'manual' : fallback && cost != null ? fallback.source : null;
     const netWithoutVat = net == null ? null : net / (1 + vat);
     rows.push({
       item, sku, units, perDay: round(perDay), stock, daysLeft,
@@ -47,7 +50,7 @@ export function economicsView({ items = [], economics = [], listPrices = {}, sku
       netPct: net != null && unitPrice ? Math.round((net / unitPrice) * 1000) / 10 : null,
       list,
       vsList: net != null && list?.gross ? Math.round(((net - list.gross) / list.gross) * 1000) / 10 : null,
-      cost,
+      cost, costSource,
       margin: netWithoutVat != null && cost != null ? round(netWithoutVat - cost) : null,
       marginPct: netWithoutVat != null && cost != null && netWithoutVat > 0 ? Math.round(((netWithoutVat - cost) / netWithoutVat) * 1000) / 10 : null,
       revenue: units ? Number(e.revenue_30d) : 0,

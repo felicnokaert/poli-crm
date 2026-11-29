@@ -76,7 +76,7 @@ export function ProductHub({ supabase, isAdmin = false, userEmail = "" }) {
       {tabs}
       {tab === "ranking" && <ProductRanking supabase={supabase} isAdmin={isAdmin} />}
       {tab === "canales" && <ProductChannels supabase={supabase} />}
-      {tab === "costos" && <ProductCosts supabase={supabase} />}
+      {tab === "costos" && <ProductCosts supabase={supabase} isAdmin={isAdmin} />}
       {tab === "catalogo" && <>
         <MlCatalogLink supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} />
         {isAdmin && (

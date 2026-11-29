@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { conteoDb } from "./logistica/conteo-db.js";
+import { adminFetch } from "./admin-api.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
 import { SOURCE_LABEL, costIndex, kitCost } from "./product-costs.mjs";
 import { loadDollar } from "./product-hub-data.js";
@@ -24,7 +25,8 @@ async function readAll(build) {
   return out;
 }
 
-export function ProductCosts({ supabase }) {
+export function ProductCosts({ supabase, isAdmin = false }) {
+  const [pulling, setPulling] = useState("");
   const [state, setState] = useState({ loading: true, costs: [], kits: [], rate: 0, error: "" });
   const [tab, setTab] = useState("skus");
   const [text, setText] = useState("");
@@ -60,6 +62,19 @@ export function ProductCosts({ supabase }) {
       <span className="eyebrow">Productos</span>
       <h2>Costos y kits</h2>
       <p className="muted small">El costo de cada SKU en un solo lugar: si llegó por una orden de compra con costo, manda esa (la última); si no, el de Contabilium (se copia todas las madrugadas). Los kits que se arman en Dosificado se calculan con sus componentes por kilo{state.rate ? `; lo que está en pesos se pasa al dólar BNA ${ars(state.rate)}` : ""}.</p>
+      {isAdmin && <p className="small"><button type="button" className="secondary" disabled={pulling === "…"} onClick={async () => {
+        setPulling("…");
+        let total = 0;
+        for (let round = 0; round < 12; round += 1) {
+          const response = await adminFetch({ action: "contabilium", op: "costs" }).catch(() => null);
+          const body = await response?.json().catch(() => ({}));
+          if (!response?.ok) { setPulling(`No se pudo: ${body?.error || "sin respuesta"}`); return; }
+          total += body.saved || 0;
+          setPulling(`Leyendo… ${total} costos`);
+          if (body.done) break;
+        }
+        setPulling(`Listo: ${total} costos leídos. Recargá la pantalla para verlos.`);
+      }}>Traer costos de Contabilium ahora</button> {pulling && pulling !== "…" ? <span className="muted">{pulling}</span> : pulling ? <span className="muted">Leyendo…</span> : null}</p>}
       <div className="segmented" role="tablist" aria-label="Costos">
         <button type="button" role="tab" aria-selected={tab === "skus"} className={tab === "skus" ? "selected" : ""} onClick={() => setTab("skus")}>Por SKU <span className="muted">{state.costs.length}</span></button>
         <button type="button" role="tab" aria-selected={tab === "kits"} className={tab === "kits" ? "selected" : ""} onClick={() => setTab("kits")}>Kits de Dosificado <span className="muted">{kitsReady}/{state.kits.length}</span></button>

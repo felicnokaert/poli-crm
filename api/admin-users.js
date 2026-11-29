@@ -12,7 +12,7 @@ import { technicalAdmin } from '../lib/technical-admin.mjs';
 import { listClientErrors, logClientError } from '../lib/error-log.mjs';
 import { mercadoLibreAccountCron, mercadoLibreAdmin, mercadoLibreAdsCron, mercadoLibreCron, mercadoLibreMarketCron, mercadoLibreClipsCron, mercadoLibreSalesCron } from '../lib/mercadolibre.mjs';
 import { runIntegrationCron } from '../lib/integration-crons.mjs';
-import { contabiliumAdmin, contabiliumCron, contabiliumMlCron, contabiliumStockCron } from '../lib/contabilium.mjs';
+import { contabiliumAdmin, contabiliumCron, contabiliumMlCron, contabiliumStockCron, contabiliumCostsCron } from '../lib/contabilium.mjs';
 import { contabiliumItemsAdmin, contabiliumItemsCron } from '../lib/contabilium-items.mjs';
 import { assistantAi } from '../lib/assistant-ai.mjs';
 import { appReportsAdmin } from '../lib/app-reports.mjs';
@@ -80,6 +80,9 @@ const CRONS = {
   'contabilium-stock-1': contabiliumStockCron,
   'contabilium-stock-2': contabiliumStockCron,
   'contabilium-stock-3': contabiliumStockCron,
+  // 29/11: costos por SKU (CostoInterno) → product_costs, dos pasadas de madrugada.
+  'contabilium-costos-1': contabiliumCostsCron,
+  'contabilium-costos-2': contabiliumCostsCron,
   shopify: shopifyCron,
   alertas: alertsCron,
   'trello-plan': trelloPlanCron,

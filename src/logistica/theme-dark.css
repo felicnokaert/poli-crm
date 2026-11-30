@@ -93,6 +93,8 @@
 :root[data-theme="dark"] .etq-tc-top span { background: #26262a; }
 :root[data-theme="dark"] .etq-tc-ok { background: #1c1c1f; }
 :root[data-theme="dark"] .etq-tc-ahora { background: #1c1c1f; }
+:root[data-theme="dark"] .logi-dosif .etq-tc-mal { background: #1c1c1f; }
+:root[data-theme="dark"] .logi-dosif .etq-tc-prox .etq-tc-top span { background: #26262a; }
 :root[data-theme="dark"] .logi-error { color: #b4b5b9; }
 :root[data-theme="dark"] .dz-eyebrow { color: #b4b5b9; }
 :root[data-theme="dark"] .dz-alerta { color: #b4b5b9; }
@@ -195,6 +197,7 @@
 :root[data-theme="dark"] .etq-tc-pend.mal { color: #b4b5b9; }
 :root[data-theme="dark"] .etq-equipo th { color: #b4b5b9; }
 :root[data-theme="dark"] .etq-equipo small { color: #b4b5b9; }
+:root[data-theme="dark"] .logi-dosif .etq-tc-prox .etq-tc-top span { color: #b4b5b9; }
 :root[data-theme="dark"] .logi-conteo .spinner { border-color: rgba(255,255,255,0.16); }
 :root[data-theme="dark"] .logi-conteo .hdr { border-color: rgba(255,255,255,0.11); }
 :root[data-theme="dark"] .logi-conteo .sesionbar { border-color: rgba(255,255,255,0.12); }
@@ -316,6 +319,8 @@
   :root:not([data-theme="light"]) .etq-tc-top span { background: #26262a; }
   :root:not([data-theme="light"]) .etq-tc-ok { background: #1c1c1f; }
   :root:not([data-theme="light"]) .etq-tc-ahora { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .logi-dosif .etq-tc-mal { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .logi-dosif .etq-tc-prox .etq-tc-top span { background: #26262a; }
   :root:not([data-theme="light"]) .logi-error { color: #b4b5b9; }
   :root:not([data-theme="light"]) .dz-eyebrow { color: #b4b5b9; }
   :root:not([data-theme="light"]) .dz-alerta { color: #b4b5b9; }
@@ -418,6 +423,7 @@
   :root:not([data-theme="light"]) .etq-tc-pend.mal { color: #b4b5b9; }
   :root:not([data-theme="light"]) .etq-equipo th { color: #b4b5b9; }
   :root:not([data-theme="light"]) .etq-equipo small { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .logi-dosif .etq-tc-prox .etq-tc-top span { color: #b4b5b9; }
   :root:not([data-theme="light"]) .logi-conteo .spinner { border-color: rgba(255,255,255,0.16); }
   :root:not([data-theme="light"]) .logi-conteo .hdr { border-color: rgba(255,255,255,0.11); }
   :root:not([data-theme="light"]) .logi-conteo .sesionbar { border-color: rgba(255,255,255,0.12); }

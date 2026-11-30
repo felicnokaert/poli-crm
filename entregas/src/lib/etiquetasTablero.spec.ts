@@ -19,4 +19,17 @@ describe('etiquetas del tablero', () => {
     expect(armarEtq([{ id: 'a' }, { id: 'b', dispatch_by: iso(3) }], [], ahora).pendientes.map((s) => s.id)).toEqual(['b', 'a'])
     expect(limite(null, ahora)).toBeNull()
   })
+  it('por depósito: Mar del Plata no lista las etiquetas de ML (las despacha Villa Domínico)', () => {
+    const envios = [{ id: '1', account: 'POLIPLAST SRL', dispatch_by: iso(3) }, { id: '2', account: 'FOAMFACTORY', dispatch_by: iso(4) }]
+    const esc = [{ envio: '9', creado: new Date(ahora - 3600000).toISOString(), deposito: 'Villa Domínico' }, { envio: '8', creado: new Date(ahora - 3600000).toISOString(), deposito: 'Mar del Plata' }]
+    const mdq = armarEtq(envios, esc, ahora, 'Mar del Plata')
+    expect(mdq.pendientes).toEqual([])
+    expect(mdq.despachaOtro).toBe('Villa Domínico')
+    expect(mdq.escaneadasHoy).toBe(1)
+    const vd = armarEtq(envios, esc, ahora, 'Villa Dominico')
+    expect(vd.pendientes.map((s) => s.id)).toEqual(['1', '2'])
+    expect(vd.despachaOtro).toBeUndefined()
+    expect(vd.escaneadasHoy).toBe(1)
+    expect(armarEtq(envios, esc, ahora).pendientes.length).toBe(2) // sin depósito (o «todos»): todas
+  })
 })

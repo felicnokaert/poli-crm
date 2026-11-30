@@ -64,3 +64,43 @@ export function verProductividad(search, admin) {
   let q; try { q = new URLSearchParams(search || ''); } catch (e) { q = new URLSearchParams(); }
   return q.get('marco') === 'poliplast' ? q.get('productividad') === '1' : !!admin;
 }
+
+/** 30/11 (Felipe): «el corte de las 8 son las etiquetas que llegaron desde el corte anterior hasta las 8:00, y se preparan de
+ *  8:00 a 9:59; el de las 10 = lo que llegó de 8:00 a 10:00», y así. Cada etiqueta va al corte por su HORA DE LLEGADA
+ *  (date_created del envío en Mercado Libre), no por la hora en que se escaneó.
+ *  escaneos: etq_escaneos de hoy y días anteriores · pendientes: lo que el CRM dice que falta ({id, date_created, lines}) ·
+ *  llegadas: Map envío → date_created de lo ya escaneado (si falta, se usa la hora de escaneo: la franja en que se preparó).
+ *  Estado por corte: 'pendiente' (antes de su hora: todavía llegan), 'preparacion' (de su hora al corte siguiente) y
+ *  'cerrado' (pasó la franja, o se escaneó todo). */
+export function cortesPorLlegada(escaneos, cortes, ahora = new Date(), pendientes = null, llegadas = new Map()) {
+  const a = partesAR(ahora);
+  const horas = [...new Set((cortes || []).map(Number))].filter((h) => h >= 0 && h <= 23).sort((x, y) => x - y);
+  const hoyIni = new Date(a.fecha + 'T00:00:00-03:00').getTime();
+  const inst = (h) => hoyIni + h * 3600000;
+  const ahoraMs = ahora.getTime();
+  const lineasU = (lineas) => (lineas || []).reduce((s, l) => s + (Number(l.qty) || 0), 0);
+  // a qué corte va una etiqueta que llegó en el instante t: el primero cuya hora es >= t; si llegó después del último, «después»
+  const porLlegada = (t) => { const i = horas.findIndex((h) => t <= inst(h)); return i === -1 ? 'despues' : i; };
+  // sin hora de llegada: la franja de preparación en que se escaneó (el último corte cuya hora ya había pasado)
+  const porEscaneo = (t) => { let i = 0; horas.forEach((h, k) => { if (t >= inst(h)) i = k; }); return i; };
+  const tarj = horas.map((h, i) => ({ hora: h, envios: 0, unidades: 0, escaneadas: 0, pendientes: 0, fin: i + 1 < horas.length ? inst(horas[i + 1]) : inst(h) + 2 * 3600000 }));
+  const despues = { envios: 0, unidades: 0, escaneadas: 0, pendientes: 0 };
+  const sumar = (k, u, escaneada) => { const d = k === 'despues' ? despues : tarj[k]; if (!d) return; d.envios++; d.unidades += u; if (escaneada) d.escaneadas++; else d.pendientes++; };
+  const deHoy = (escaneos || []).filter((e) => valido(e) && new Date(e.creado).getTime() >= hoyIni);
+  deHoy.forEach((e) => {
+    const lleg = llegadas.get(String(e.envio));
+    const t = lleg ? Date.parse(lleg) : NaN;
+    sumar(Number.isFinite(t) ? porLlegada(t) : porEscaneo(new Date(e.creado).getTime()), lineasU(e.lineas), true);
+  });
+  (pendientes || []).forEach((s) => {
+    const t = Date.parse(s.date_created);
+    sumar(Number.isFinite(t) ? porLlegada(t) : 0, lineasU(s.lines), false);
+  });
+  const tarjetas = tarj.map((d, i) => {
+    const desde = inst(d.hora);
+    const completo = d.envios > 0 && d.pendientes === 0;
+    const estado = ahoraMs < desde ? 'pendiente' : ahoraMs >= d.fin || (completo && ahoraMs >= desde) ? 'cerrado' : 'preparacion';
+    return { ...d, estado, completo, sabePendientes: pendientes !== null, fin: undefined };
+  });
+  return { tarjetas, despues };
+}

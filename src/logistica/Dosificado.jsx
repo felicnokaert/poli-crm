@@ -710,16 +710,24 @@ function Registros({ avisar, cfg, admin, adminSes }) {
     finally { setExportando(false); }
   }
 
+  // 30/11 (Felipe): borrar líneas o planillas solo administradores / jefe de depósito. En el servidor lo frena dosif_borrar
+  // (docs/conteo-db/20261130_dosif_borrar_solo_admin.sql); mientras no esté instalada, se borra como antes.
+  async function borrarRegistro(tipo, id) {
+    if (!admin || !adminSes) return false;
+    const { data, error: e } = await supabase.rpc('dosif_borrar', { p_nombre: adminSes.nombre, p_pin: adminSes.pin, p_tipo: tipo, p_id: id });
+    if (!e) return data === true;
+    if (!/PGRST202|42883|Could not find the function|does not exist/i.test(String(e.code || '') + ' ' + String(e.message || ''))) return false;
+    const { data: del, error: err } = await supabase.from(tipo === 'linea' ? 'dosif_lineas' : 'dosif_planillas').delete().eq('id', id).select('id');
+    return !err && !!del && del.length > 0;
+  }
   async function eliminarLinea(f) {
     if (!await confirm('¿Eliminar esta línea (' + f.sku + ')? No se puede deshacer.')) return;
-    const { data: del, error: err } = await supabase.from('dosif_lineas').delete().eq('id', f.id).select('id');
-    if (err || !del || !del.length) { avisar('No se pudo eliminar.', true); cargar(); return; }
+    if (!await borrarRegistro('linea', f.id)) { avisar('No se pudo eliminar.', true); cargar(); return; }
     setVer(null); avisar('Línea eliminada.'); cargar();
   }
   async function eliminarPlanilla(f) {
     if (!await confirm('¿Eliminar TODA la planilla (' + f.deposito + ', ' + fechaAR(f.fecha) + ', ' + f.operario + ') con todas sus líneas? No se puede deshacer.')) return;
-    const { data: del, error: err } = await supabase.from('dosif_planillas').delete().eq('id', f.planillaId).select('id');
-    if (err || !del || !del.length) { avisar('No se pudo eliminar.', true); cargar(); return; }
+    if (!await borrarRegistro('planilla', f.planillaId)) { avisar('No se pudo eliminar.', true); cargar(); return; }
     setVer(null); avisar('Planilla eliminada.'); cargar();
   }
 
@@ -805,8 +813,8 @@ function Registros({ avisar, cfg, admin, adminSes }) {
             <div className="dz-consumo"><b>{fmt(ver.cant)}</b> {ver.tipo === 'kit' ? 'kits' : 'unidades'}</div>
             {ver.tipo === 'kit' && <div className="dz-receta">{(ver.componentes || []).map((c, i) => <span key={i}>{c.descripcion} <b>{qTxt(n0(c.kg) * ver.cant, c)}</b></span>)}</div>}
             <button type="button" className="dz-btn dz-secondary" onClick={() => setVer(null)}>Cerrar</button>
-            <button type="button" className="dz-btn dz-secondary dz-peligro" onClick={() => eliminarLinea(ver)}>Eliminar esta línea</button>
-            <button type="button" className="dz-btn dz-secondary dz-peligro" onClick={() => eliminarPlanilla(ver)}>Eliminar toda la planilla</button>
+            {admin && adminSes && <button type="button" className="dz-btn dz-secondary dz-peligro" onClick={() => eliminarLinea(ver)}>Eliminar esta línea</button>}
+            {admin && adminSes && <button type="button" className="dz-btn dz-secondary dz-peligro" onClick={() => eliminarPlanilla(ver)}>Eliminar toda la planilla</button>}
           </div>
         </div>
       )}
@@ -1094,7 +1102,7 @@ function Resumen({ avisar, cfg, catalogo, admin }) {
                   <div key={u.k} className="dz-lm-row">
                     <div className="dz-lm-top"><span><span className={u.tipo === 'Dosificado' ? 'dz-badge' : 'dz-tipo'}>{u.tipo}</span> <span className="dz-sku">{u.sku}</span></span><b className={'dz-lm-num ' + (u.signo < 0 ? 'dz-neg' : 'dz-pos')}>{u.signo < 0 ? '−' : '+'}{fmt(u.cant)}</b></div>
                     <div className="dz-lm-desc">{u.descripcion}{u.nota ? ' · ' + u.nota : ''}</div>
-                    <div className="dz-lm-meta">{fechaAR(u.fecha).slice(0, 5)} {String(u.hora).slice(0, 5)} · {u.quien || '—'} · {u.deposito}{u.id ? <button type="button" className="dz-link dz-link-chico" onClick={() => quitarMov(u)}>Quitar</button> : null}</div>
+                    <div className="dz-lm-meta">{fechaAR(u.fecha).slice(0, 5)} {String(u.hora).slice(0, 5)} · {u.quien || '—'} · {u.deposito}{admin && u.id ? <button type="button" className="dz-link dz-link-chico" onClick={() => quitarMov(u)}>Quitar</button> : null}</div>
                   </div>
                 ))}
               </div>
@@ -1110,7 +1118,7 @@ function Resumen({ avisar, cfg, catalogo, admin }) {
                         <td>{u.deposito}</td><td className="dz-sku">{u.sku}</td>
                         <td className="dz-td-desc" title={u.descripcion + (u.nota ? ' · ' + u.nota : '')}>{u.descripcion}{u.nota ? <span className="dz-muted"> · {u.nota}</span> : null}</td>
                         <td className={'dz-num dz-strong ' + (u.signo < 0 ? 'dz-neg' : 'dz-pos')}>{u.signo < 0 ? '−' : '+'}{fmt(u.cant)}</td><td>{u.quien}</td>
-                        <td>{u.id ? <button type="button" className="dz-link" onClick={() => quitarMov(u)}>Quitar</button> : null}</td>
+                        <td>{admin && u.id ? <button type="button" className="dz-link" onClick={() => quitarMov(u)}>Quitar</button> : null}</td>
                       </tr>
                     ))}
                   </tbody>

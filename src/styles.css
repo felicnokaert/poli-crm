@@ -1852,6 +1852,10 @@ main .metric:hover, main .channel-card:hover, main .unit-card:hover, main .histo
 .maqueta-frame.is-loading iframe { opacity: 0; }
 .maqueta-frame iframe { transition: opacity 220ms ease; }
 .notif-toggle-read { border: 0; background: transparent; color: var(--color-text-gray); font-size: 12.5px; cursor: pointer; padding: 4px; justify-self: center; text-decoration: underline; }
+.notif-prefs { display: grid; gap: 6px; padding: 4px 2px; }
+.notif-prefs .check-row { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.notif-prefs-sub { padding-left: 24px; }
+.notif-prefs-sub select { margin-left: 6px; }
 /* Poliplast App (26/11, Felipe: «que no haya que bajar tanto»): densidad compacta en toda la app. Se achican los
    espacios, las cajas y los números grandes; los textos chicos quedan igual. */
 .app-shell.densa main { padding: 18px 26px 40px; }

@@ -51,7 +51,7 @@ export async function loadLineData(supabase, variant, lists) {
   return { rows: entry?.rows || [], photo: photo.data?.[0]?.url || "", refs: channelRefs(variant.sku, { mlItems: ml.data || [], shopVariants: shop.data || [] }) };
 }
 
-export function QuoteBuilder({ supabase, userId = "", clients = [], initialClient = null, sellerName = "", onQuoted = null, onFollowUp = null, onCloseFollowUp = null, isAdmin = false, who = "" }) {
+export function QuoteBuilder({ supabase, userId = "", clients = [], initialClient = null, sellerName = "", onQuoted = null, onFollowUp = null, onCloseFollowUp = null, isAdmin = false, canPrices = isAdmin, who = "" }) {
   const [screen, setScreen] = useState("nueva");
   const [saved, setSaved] = useState(null); // { id, number, status }
   const [history, setHistory] = useState(null);
@@ -242,10 +242,10 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
       <button type="button" role="tab" aria-selected={screen === "nueva"} className={screen === "nueva" ? "selected" : ""} onClick={() => setScreen("nueva")}>{saved ? `Cotización ${saved.number}` : "Nueva cotización"}</button>
       <button type="button" role="tab" aria-selected={screen === "historial"} className={screen === "historial" ? "selected" : ""} onClick={() => { setScreen("historial"); loadHistory(); }}>Mis cotizaciones</button>
       <button type="button" role="tab" aria-selected={screen === "calcular"} className={screen === "calcular" ? "selected" : ""} onClick={() => setScreen("calcular")}>Calcular precio</button>
-      {isAdmin && <button type="button" role="tab" aria-selected={screen === "precios"} className={screen === "precios" ? "selected" : ""} onClick={() => setScreen("precios")}>Precios y condiciones</button>}
+      {canPrices && <button type="button" role="tab" aria-selected={screen === "precios"} className={screen === "precios" ? "selected" : ""} onClick={() => setScreen("precios")}>Precios y condiciones</button>}
     </div>
   );
-  if (screen === "precios" && isAdmin) return <div className="quote-builder content-stack">{tabs}<PriceAdmin supabase={supabase} who={who} clients={clients} /></div>;
+  if (screen === "precios" && canPrices) return <div className="quote-builder content-stack">{tabs}<PriceAdmin supabase={supabase} who={who} clients={clients} /></div>;
   if (screen === "calcular") return <div className="quote-builder content-stack">{tabs}<CalculatorScreen supabase={supabase} clients={clients} /></div>;
   if (screen === "historial") return (
     <div className="quote-builder content-stack">

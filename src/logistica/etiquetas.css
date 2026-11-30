@@ -178,3 +178,10 @@
 .logi-dosif .etq-tc-mal .etq-tc-top span{background:#d97706;color:#fff}
 .logi-dosif .etq-tc-prox{opacity:1}
 .logi-dosif .etq-tc-prox .etq-tc-top span{background:#e9e9ec;color:#5c5d60}
+/* 30/11 (Felipe: «los boxes de cortes de hoy están medio corridos a la izquierda»): contenido centrado, como «Hoy». */
+.logi-dosif .etq-tc{align-items:center;text-align:center}
+.logi-dosif .etq-tc-top{flex-direction:column;justify-content:center;gap:6px;width:100%}
+.logi-dosif .etq-tc-top b{font-size:20px}
+.logi-dosif .etq-tc-num{justify-content:center;gap:28px}
+.logi-dosif .etq-tc-num > div{display:flex;flex-direction:column;align-items:center}
+.logi-dosif .etq-tc .etq-barra{width:100%}

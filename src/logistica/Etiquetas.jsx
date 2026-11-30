@@ -620,13 +620,16 @@ function Tablero({ cortes, admin }) {
         <div className="dz-muted etq-tc-ayuda">Cada corte junta las etiquetas que llegaron hasta su hora y se preparan hasta el corte siguiente.</div>
         <div className="etq-tcortes">
           {cl.tarjetas.map((t) => {
-            const [cls, txt] = ETQ[t.estado];
+            // 30/11 (Felipe: «sale primero verde y después amarilla»): sin la lista de pendientes no se sabe si faltó algo,
+            // así que un corte pasado no se pinta «✓ Cerrado» en verde hasta saberlo.
+            const sinSaber = t.estado === 'cerrado' && !t.sabePendientes;
+            const [cls, txt] = sinSaber ? ['etq-tc-prox', 'Cerrado'] : ETQ[t.estado];
             const fin = t.estado === 'cerrado' && t.pendientes ? 'etq-tc-mal' : '';
             return (
               <div key={t.hora} className={'etq-tc ' + cls + (fin ? ' ' + fin : '')}>
-                <div className="etq-tc-top"><b>{pad(t.hora)}:00</b><span>{t.estado === 'cerrado' ? (t.pendientes ? 'Cerrado con faltantes' : '✓ Cerrado') : txt}</span></div>
+                <div className="etq-tc-top"><b>{pad(t.hora)}:00</b><span>{t.estado === 'cerrado' && !sinSaber ? (t.pendientes ? 'Cerrado con faltantes' : '✓ Cerrado') : txt}</span></div>
                 <div className="etq-tc-num"><div><b>{t.envios}</b><span>{t.envios === 1 ? 'etiqueta' : 'etiquetas'}</span></div><div><b>{t.unidades}</b><span>{t.unidades === 1 ? 'unidad' : 'unidades'}</span></div></div>
-                {t.envios > 0 && <div className="etq-barra chica"><i style={{ width: Math.round((100 * t.escaneadas) / t.envios) + '%' }} className={t.pendientes ? '' : 'ok'} /></div>}
+                {t.envios > 0 && <div className="etq-barra chica"><i style={{ width: Math.round((100 * t.escaneadas) / t.envios) + '%' }} className={t.pendientes || !t.sabePendientes ? '' : 'ok'} /></div>}
                 <div className={'etq-tc-pend' + (t.pendientes ? ' mal' : '')}>{!t.envios ? 'Sin etiquetas' : !t.sabePendientes ? t.escaneadas + ' escaneadas' : t.pendientes ? 'Faltan ' + t.pendientes + ' · ' + t.escaneadas + ' escaneadas' : '✓ Todo escaneado'}</div>
               </div>
             );

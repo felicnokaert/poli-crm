@@ -69,3 +69,11 @@ test('Entregas parciales: remito sin CUIT se cruza por razón social y prefiere 
   assert.equal(fa.sugerido, 0);
   assert.equal(fb.sugerido, 3); // mismo punto de venta (0003) aunque sea la más nueva
 });
+
+test('Entregas parciales: el impuesto interno de las COT no es mercadería', async () => {
+  const { conciliar } = await import('../src/entregas-parciales.mjs');
+  const facturas = [{ id: 'c', numero: 'COT 0003-00000923', fecha: '2026-11-10', cuit: '20-1', cliente: 'X', tipo: 'COT', lineas: [{ sku: 'PU-46', cantidad: 2 }, { sku: 'IMPINTERNO', nombre: 'IMPUESTO INTERNO', cantidad: 1 }, { sku: 'IMP.INT', nombre: 'IMPUESTO INTERNO', cantidad: 1 }] }];
+  const { clientes } = conciliar({ facturas, remitos: [] });
+  assert.deepEqual(clientes[0].facturas[0].lineas.map((l) => l.sku), ['PU-46']);
+  assert.equal(clientes[0].facturas[0].estado, 'pendiente');
+});

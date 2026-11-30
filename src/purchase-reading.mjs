@@ -3,7 +3,7 @@
 // nombre) para que nunca se guarde un costo con un código ajeno al catálogo.
 import { normCode } from './quote-stock.mjs';
 
-export const KIND_LABEL = { orden_compra: 'Orden de compra', factura: 'Factura', remito: 'Remito', presupuesto: 'Presupuesto', otro: 'Documento' };
+export const KIND_LABEL = { orden_compra: 'Orden de compra (nuestra)', factura: 'Factura', remito: 'Remito', presupuesto: 'Presupuesto', otro: 'Documento' };
 
 /** Une cada renglón con el catálogo (variants = [{sku,name,unit}]). */
 export function matchItems(items = [], variants = [], codeMap = new Map()) {
@@ -20,7 +20,7 @@ export function matchItems(items = [], variants = [], codeMap = new Map()) {
 export function draftFromReading(reading = {}, items = [], { file = '' } = {}) {
   const kind = KIND_LABEL[reading.kind] || KIND_LABEL.otro;
   const ref = reading.number ? `${kind} ${reading.number}` : kind;
-  const notes = [`Leída con IA${file ? ` de «${file}»` : ''}: ${ref}${reading.cuit ? ` · CUIT ${reading.cuit}` : ''}.`, reading.total != null ? `Total del documento: ${reading.total}.` : '', reading.notes || ''].filter(Boolean).join(' ').slice(0, 1000);
+  const notes = [`Leída con IA${file ? ` de «${file}»` : ''}: ${ref}${reading.cuit ? ` · CUIT ${reading.cuit}` : ''}.`, reading.total != null ? `Total del documento: ${reading.total}.` : '', reading.terms ? `Condiciones: ${reading.terms}.` : '', reading.notes || ''].filter(Boolean).join(' ').slice(0, 1000);
   const order = {
     status: 'borrador',
     depot: 'vd',

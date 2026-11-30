@@ -15,13 +15,14 @@ process.stdin.on('end', () => {
   // Solo para este repo (las subidas se hacen desde la carpeta principal).
   const dir = process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd();
   rmSync(join(dir, 'test', '.jsx-cache'), { recursive: true, force: true });
-  for (const [label, cmd] of [['tests', 'npm test'], ['compilación', 'npm run build']]) {
+  // 30/11: también la prueba de humo (abre la app armada; frenó el error «Cannot access 'P' before initialization»).
+  for (const [label, cmd] of [['tests', 'npm test'], ['compilación', 'npm run build'], ['prueba de la app armada', 'node scripts/smoke-app.mjs']]) {
     try {
       execSync(cmd, { cwd: dir, stdio: 'pipe', timeout: 480000, maxBuffer: 64 * 1024 * 1024 });
     } catch (failure) {
       const out = `${failure.stdout || ''}\n${failure.stderr || ''}`;
-      const tail = out.split('\n').filter((line) => /^\s*✖|^ℹ fail\b|error during build|\[vite\]/i.test(line)).slice(0, 20).join('\n');
-      process.stderr.write(`Subida frenada: fallaron los ${label} (${cmd}).\n${tail || out.slice(-2000)}\n`);
+      const tail = out.split('\n').filter((line) => /^\s*✖|^ℹ fail\b|error during build|\[vite\]|smoke-app|^- /i.test(line)).slice(0, 20).join('\n');
+      process.stderr.write(`Subida frenada: falló: ${label} (${cmd}).\n${tail || out.slice(-2000)}\n`);
       process.exit(2);
     }
   }

@@ -56,3 +56,9 @@ test('draftFromReading: solo los SKU del catálogo quedan con SKU', () => {
   assert.equal(rows[1].quantity, 1);
   assert.equal(rows[1].unit_cost, null);
 });
+
+test('Compras sumado a mano a un rol que no lo trae (Diego, depósito)', () => {
+  assert.equal(canUseCompras({ known: true, role: 'deposito', denied: new Set(), granted: new Set() }), false);
+  assert.equal(canUseCompras({ known: true, role: 'deposito', denied: new Set(), granted: new Set(['compras']) }), true);
+  assert.equal(canUseCompras({ known: true, role: 'administrativo', denied: new Set(['compras']), granted: new Set() }), false);
+});

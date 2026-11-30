@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, UserX, Users } from "lucide-react";
 import { useConfirm } from "./ConfirmDialog";
-import { MODULES, accessChange, deniedSet, moduleKey } from "./module-access.mjs";
+import { NAV_GROUPS } from "./AppSidebar.jsx";
+import { AccessTree } from "./AccessTree.jsx";
+import { changesCount, overrideChanges, overridesFromRows } from "./team-access.mjs";
+import { ROLES } from "./poliplast-app-plan.mjs";
 
 const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—");
 const DAY = 86400000;
@@ -12,6 +15,7 @@ export function AdminUsers({ supabase, session, adminEmails = [] }) {
   const confirm = useConfirm();
   const [users, setUsers] = useState(null);
   const [rows, setRows] = useState([]);
+  const [roles, setRoles] = useState({});
   const [open, setOpen] = useState("");
   const [message, setMessage] = useState("");
   const [busyId, setBusyId] = useState("");
@@ -24,12 +28,16 @@ export function AdminUsers({ supabase, session, adminEmails = [] }) {
       const access = await supabase.from("module_access").select("email, module, allowed");
       if (access.error) setMessage("Falta crear la tabla de permisos (module_access): pedile a Claude que la aplique.");
       else setRows(access.data || []);
+      const roleRows = await supabase.from("app_user_roles").select("email, role");
+      if (!roleRows.error) setRoles(Object.fromEntries((roleRows.data || []).map((row) => [String(row.email).toLowerCase(), row.role])));
     }
   }
   useEffect(() => { load(); }, []);
 
   const isAdmin = (user) => adminEmails.includes(String(user.email || "").toLowerCase());
-  const deniedOf = (email) => deniedSet(rows.filter((row) => String(row.email).toLowerCase() === String(email).toLowerCase()));
+  const lower = (email) => String(email || "").toLowerCase();
+  // Lo mismo que Configuración → Equipo y cuentas: rol + lo sumado o sacado a mano (module_access true/false).
+  const personOf = (user) => ({ email: lower(user.email), role: roles[lower(user.email)] || "", overrides: overridesFromRows(rows.filter((row) => lower(row.email) === lower(user.email))) });
   const summary = useMemo(() => {
     const list = users || [];
     const now = Date.now();
@@ -63,36 +71,46 @@ export function AdminUsers({ supabase, session, adminEmails = [] }) {
   }
 
   // El tilde cambia al instante; si el servidor lo rechaza se vuelve atrás y se avisa.
-  function apply(email, key, allowed) {
-    setRows((current) => {
-      const rest = current.filter((row) => !(String(row.email).toLowerCase() === email && row.module === key));
-      return allowed ? rest : [...rest, { email, module: key, allowed: false }];
-    });
-  }
-  async function toggle(user, key, allowed) {
-    const email = String(user.email).toLowerCase();
-    setMessage("");
-    apply(email, key, allowed);
-    const change = accessChange(email, key, allowed);
-    const result = allowed
-      ? await supabase.from("module_access").delete().eq("email", email).eq("module", key)
-      : await supabase.from("module_access").upsert(change.row, { onConflict: "email,module" });
-    if (result.error) { apply(email, key, !allowed); setMessage("No se pudo guardar el cambio; quedó como estaba."); }
-  }
-  async function resetAccess(user) {
-    const email = String(user.email).toLowerCase();
+  async function saveAccess(user, next) {
+    const email = lower(user.email);
     const before = rows;
-    setRows((current) => current.filter((row) => String(row.email).toLowerCase() !== email));
-    const result = await supabase.from("module_access").delete().eq("email", email);
-    if (result.error) { setRows(before); setMessage("No se pudo restablecer; quedó como estaba."); }
+    const { upserts, deletes } = overrideChanges(personOf(user).overrides, next.overrides);
+    setMessage("");
+    setRows([...rows.filter((row) => lower(row.email) !== email), ...Object.entries(next.overrides).map(([module, allowed]) => ({ email, module, allowed }))]);
+    try {
+      if (upserts.length) {
+        const { error } = await supabase.from("module_access").upsert(upserts.map((row) => ({ email, ...row, updated_at: new Date().toISOString() })), { onConflict: "email,module" });
+        if (error) throw error;
+      }
+      if (deletes.length) {
+        const { error } = await supabase.from("module_access").delete().eq("email", email).in("module", deletes);
+        if (error) throw error;
+      }
+    } catch {
+      setRows(before);
+      setMessage("No se pudo guardar el cambio; quedó como estaba.");
+    }
   }
+  const resetAccess = (user) => saveAccess(user, { ...personOf(user), overrides: {} });
 
-  const box = (user, key, label, parentDenied = false) => (
-    <label key={key} className="check-row">
-      <input type="checkbox" checked={!deniedOf(user.email).has(key) && !parentDenied} disabled={parentDenied} onChange={(event) => toggle(user, key, event.target.checked)} />
-      {label}
-    </label>
-  );
+  // Perfil (rol) de cada persona: Comercial, Jefe de depósito, Expedición, Administrativo o Administrador.
+  // Cambiar el perfil borra lo sumado o sacado a mano (arranca limpio de lo del perfil), igual que en Configuración.
+  async function changeRole(user, role) {
+    const email = lower(user.email);
+    const person = personOf(user);
+    if (role === person.role) return;
+    if (changesCount(person) > 0) {
+      const ok = await confirm({ title: "Cambiar el perfil", message: `${user.name || email} tiene ${changesCount(person)} cambio(s) hechos a mano en «Qué ve». Al cambiar el perfil se borran y ve lo del perfil nuevo. ¿Seguro?`, confirmLabel: "Cambiar perfil" });
+      if (!ok) return;
+    }
+    const beforeRoles = roles;
+    setRoles({ ...roles, [email]: role });
+    setMessage("");
+    const { error } = await supabase.from("app_user_roles").upsert({ email, role, full_name: user.name || "", updated_at: new Date().toISOString() }, { onConflict: "email" });
+    if (error) { setRoles(beforeRoles); setMessage("No se pudo guardar el perfil; quedó como estaba."); return; }
+    if (changesCount(person) > 0) await saveAccess(user, { ...person, role, overrides: {} });
+    setMessage(`${user.name || email} ahora es ${ROLES.find((item) => item.id === role)?.label}.`);
+  }
 
   return (
     <section className="panel">
@@ -100,7 +118,7 @@ export function AdminUsers({ supabase, session, adminEmails = [] }) {
         <div>
           <span className="eyebrow">Solo para Felipe</span>
           <h2><Users size={18} /> Equipo y cuentas {users ? `(${users.length})` : ""}</h2>
-          <p>Quién se registró en la app y qué ve cada persona. En "Qué ve" destildás lo que no tiene que ver (Perfil y Datos siempre se ven). Esto oculta pantallas y pestañas; los datos delicados además los protege la base.</p>
+          <p>Quién se registró en la app y qué ve cada persona. En "Qué ve" tildás o destildás módulos y submódulos, ordenados por familia como en el menú . Cada persona tiene un perfil (Comercial, Jefe de depósito, Expedición, Administrativo o Administrador) y arranca viendo lo de ese perfil; los módulos nuevos arrancan apagados. Ojo: el perfil «Administrador» ve todos los módulos, pero las funciones de administrador de verdad (Precios y condiciones, borrar usuarios, conexiones, Por revisar) siguen siendo solo de Felipe y Yuliani. Esto oculta pantallas y pestañas; los datos delicados además los protege la base.</p>
         </div>
       </div>
       {message && <div className="system-message">{message}</div>}
@@ -118,7 +136,9 @@ export function AdminUsers({ supabase, session, adminEmails = [] }) {
         <div className="admin-users">
           {users.map((user) => {
             const admin = isAdmin(user);
-            const hidden = admin ? 0 : deniedOf(user.email).size;
+            const person = personOf(user);
+            const changes = admin ? 0 : changesCount(person);
+            const roleLabel = ROLES.find((role) => role.id === person.role)?.label;
             const expanded = open === user.id && !admin;
             return (
               <article key={user.id} className="admin-user-card">
@@ -130,8 +150,12 @@ export function AdminUsers({ supabase, session, adminEmails = [] }) {
                   </div>
                   {admin ? <span className="pill ok">Administrador</span> : (
                     <div className="admin-user-actions">
+                      <select aria-label={`Perfil de ${user.name || user.email}`} value={person.role} onChange={(event) => changeRole(user, event.target.value)}>
+                        {!person.role && <option value="">Sin perfil (ve todo menos lo nuevo)</option>}
+                        {ROLES.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}
+                      </select>
                       <button type="button" className="secondary" aria-expanded={expanded} onClick={() => setOpen(expanded ? "" : user.id)}>
-                        {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Qué ve{hidden ? ` (${hidden} oculto${hidden === 1 ? "" : "s"})` : " (todo)"}
+                        {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Qué ve{changes ? ` (${changes} cambio${changes === 1 ? "" : "s"} a mano)` : " (lo del perfil)"}
                       </button>
                       <button type="button" className="secondary" disabled={busyId === user.id} onClick={() => remove(user)}><UserX size={14} /> Borrar</button>
                     </div>
@@ -139,19 +163,8 @@ export function AdminUsers({ supabase, session, adminEmails = [] }) {
                 </div>
                 {expanded && (
                   <div className="admin-user-access">
-                    <div className="module-access-grid">
-                      {MODULES.map((module) => (
-                        <div key={module.id} className="module-access-item">
-                          {box(user, module.id, module.label)}
-                          {module.children && (
-                            <div className="module-access-children">
-                              {module.children.map(([child, label]) => box(user, moduleKey(module.id, child), label, deniedOf(user.email).has(module.id)))}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                    {hidden > 0 && <button type="button" className="ghost" onClick={() => resetAccess(user)}>Restablecer: que vea todo</button>}
+                    <AccessTree person={person} groups={NAV_GROUPS} onChange={(next) => saveAccess(user, next)} />
+                    {changes > 0 && <button type="button" className="ghost" onClick={() => resetAccess(user)}>{roleLabel ? `Volver a lo del rol (${roleLabel})` : "Restablecer: sin cambios a mano"}</button>}
                   </div>
                 )}
               </article>

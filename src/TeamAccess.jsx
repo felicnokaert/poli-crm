@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ROLES } from "./poliplast-app-plan.mjs";
-import { accessAllows, changesCount, moduleTree, newPerson, setRole, toggleAccess } from "./team-access.mjs";
+import { changesCount, newPerson, setRole } from "./team-access.mjs";
+import { AccessTree } from "./AccessTree.jsx";
 
 // Poliplast App (prueba, 25/11): Equipo y cuentas. Felipe (administrador) crea cuentas con mail y rol, y a cada
 // persona le suma o le saca módulos y submódulos. En la prueba se guarda en este navegador.
@@ -8,7 +9,6 @@ export function TeamAccess({ team, onChange, groups, onViewAs, rolesTable = true
   const [open, setOpen] = useState("");
   const [form, setForm] = useState({ email: "", name: "", role: "comercial" });
   const [message, setMessage] = useState("");
-  const tree = moduleTree(groups);
   const commit = async (next) => {
     const result = await onChange(next);
     if (result && !result.ok) setMessage(`No se guardó: ${result.error}`);
@@ -58,27 +58,8 @@ export function TeamAccess({ team, onChange, groups, onViewAs, rolesTable = true
                 </div>
               </div>
               {isOpen && (
-                <div className="team-access-modules">
-                  {tree.map(([group, items]) => (
-                    <fieldset key={group}>
-                      <legend>{group}</legend>
-                      {items.map((item) => {
-                        const on = accessAllows(person, item.id);
-                        return (
-                          <div key={item.id} className="team-access-module">
-                            <label><input type="checkbox" checked={on} onChange={() => update(person.email, (current) => toggleAccess(current, item.id))} /> {item.label}</label>
-                            {on && item.children.length > 0 && (
-                              <div className="team-access-children">
-                                {item.children.map((child) => (
-                                  <label key={child}><input type="checkbox" checked={accessAllows(person, item.id, child)} onChange={() => update(person.email, (current) => toggleAccess(current, item.id, child))} /> {child}</label>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </fieldset>
-                  ))}
+                <div>
+                  <AccessTree person={person} groups={groups} onChange={(next) => update(person.email, () => next)} />
                   {changes > 0 && <button type="button" className="secondary" onClick={() => update(person.email, (current) => setRole(current, current.role))}>Volver a lo del rol</button>}
                 </div>
               )}

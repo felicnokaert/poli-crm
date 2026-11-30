@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Info, Search } from "lucide-react";
 import { adjustCsv, adjustList, contabiliumByCode, countInfo, dosifiedSince, latestCounts, pivotStock, searchStock, stockNow } from "./stock-model.mjs";
 import { adminFetch } from "./admin-api.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
-import { buildSheet, contabiliumIndex, facets, filterSheet, paginate, reviewList, salesIndex, sortSheet } from "./stock-sheet.mjs";
+import { buildSheet, contabiliumIndex, facets, filterSheet, paginate, reviewList, salesIndex, sortSheet, ventasEn } from "./stock-sheet.mjs";
 import { conteoSkus, dosifSkus, esQuimico, faltantes, faltantesCsv } from "./logistica/catalogoApps.mjs";
 
 // Stock en una sola hoja (Felipe 27/11): una fila por producto con el último conteo de Villa Domínico y de Mar del Plata
@@ -27,12 +27,22 @@ async function readCatalog(supabase) {
   }
   return out;
 }
-// Ventas por producto (vista del CRM armada desde los renglones de Contabilium). Si todavía no existe, la hoja sigue sin ventas.
-async function readSales(supabase) {
+async function readSalesViejo(supabase) {
   const out = [];
   for (let from = 0; from < 50000; from += 1000) {
     const { data, error } = await supabase.from("contabilium_ventas_por_codigo").select("codigo,nombre,unidades_6m,unidades_12m,ultima_venta").range(from, from + 999);
     if (error) return null;
+    out.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  return out.length ? out : null;
+}
+// Ventas por producto (vista del CRM armada desde los renglones de Contabilium). Si todavía no existe, la hoja sigue sin ventas.
+async function readSales(supabase) {
+  const out = [];
+  for (let from = 0; from < 50000; from += 1000) {
+    const { data, error } = await supabase.from("contabilium_ventas_por_codigo").select("codigo,nombre,unidades_1m,unidades_3m,unidades_6m,unidades_12m,ultima_venta").range(from, from + 999);
+    if (error) return from === 0 ? readSalesViejo(supabase) : null;
     out.push(...(data || []));
     if (!data || data.length < 1000) break;
   }
@@ -43,7 +53,9 @@ const companyName = (key) => COMPANY[key] || key;
 const shortDate = (at) => (at ? `${at.slice(8, 10)}/${at.slice(5, 7)}` : "—");
 const PAGE = 30;
 const BASE_COLUMNS = [["name", "Producto"], ["family", "Familia"], ["companies", "Empresa"], ["vd", "V. Domínico (conteo)"], ["mdq", "MDQ (conteo)"], ["cbVd", "V. Domínico (Contabilium)"], ["cbMdq", "MDQ (Contabilium)"], ["lastAt", "Último conteo"], ["status", "Estado"]];
-const SALES_COLUMNS = [["sales12", "Ventas 12 m"], ["lastSale", "Última venta"]];
+const SALES_COLUMNS = [["ventas", "Ventas"], ["lastSale", "Última venta"]];
+// 30/11 (Felipe): «Ventas» con un período arriba: 1, 3, 6 o 12 meses.
+const MESES = [1, 3, 6, 12];
 
 const qty = (value) => Number(value).toLocaleString("es-AR", { maximumFractionDigits: 1 });
 const STATUS = { hay: ["Hay", "ok"], poco: ["Queda poco", "warn"], sin: ["Sin stock", "danger"], "sin-conteo": ["Sin conteo", ""] };
@@ -73,6 +85,7 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null 
   const [cb, setCb] = useState({ map: new Map(), at: "", loaded: false });
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState({ company: "", family: "", subfamily: "", status: "" });
+  const [meses, setMeses] = useState(12);
   const [sort, setSort] = useState({ key: "name", dir: "asc" });
   const [page, setPage] = useState(1);
   const [catalog, setCatalog] = useState({ rows: [], loaded: false, error: "" });
@@ -128,8 +141,16 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null 
   const refreshCb = async () => {
     setCbBusy("Leyendo Contabilium…");
     try {
-      for (let round = 0; round < 12; round += 1) {
-        const response = await adminFetch({ action: "contabilium", op: "stock", company: "POLIPLAST" });
+      for (let round = 0, cortes = 0; round < 12; round += 1) {
+        // 30/11 (Felipe: «No se pudo: Failed to fetch»): cada pasada tarda ~40 s y en el celular la conexión a veces se corta;
+        // lo leído ya quedó guardado, así que se reintenta la pasada (hasta 3 cortes) en vez de abandonar.
+        let response;
+        try { response = await adminFetch({ action: "contabilium", op: "stock", company: "POLIPLAST" }); }
+        catch (error) {
+          cortes += 1;
+          if (cortes > 3) { setCbBusy("Se cortó la conexión varias veces. Lo que ya se leyó quedó guardado: tocá «Traer stock de Contabilium» de nuevo para seguir."); await loadCb(); return; }
+          setCbBusy(`Leyendo Contabilium… (se cortó la conexión, reintento ${cortes} de 3)`); round -= 1; continue;
+        }
         const body = await response.json().catch(() => ({}));
         if (!response.ok || body.error) { setCbBusy(`No se pudo: ${body.error || `HTTP ${response.status}`}`); return; }
         setCbBusy(`Leyendo Contabilium… ${body.products || 0} productos`);
@@ -151,7 +172,7 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null 
   const review = useMemo(() => reviewList(cbIndex, sheet, sales), [cbIndex, sheet, sales]);
   const reviewPaged = usePaged(review, 25, view);
   const facet = useMemo(() => facets(sheet), [sheet]);
-  const filtered = useMemo(() => sortSheet(filterSheet(sheet, { query, ...filters }), sort.key, sort.dir), [sheet, query, filters, sort]);
+  const filtered = useMemo(() => sortSheet(filterSheet(sheet, { query, ...filters, meses }).map((row) => ({ ...row, ventasSel: ventasEn(row, meses) })), sort.key, sort.dir), [sheet, query, filters, sort, meses]);
   const paged = paginate(filtered, page, PAGE);
   useEffect(() => { setPage(1); }, [query, filters, sort]);
   const setFilter = (key, value) => setFilters((current) => ({ ...current, [key]: value, ...(key === "family" ? { subfamily: "" } : {}) }));
@@ -253,7 +274,8 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null 
         <select value={filters.company} onChange={(event) => setFilter("company", event.target.value)} aria-label="Empresa"><option value="">Todas las empresas</option>{facet.companies.map((key) => <option key={key} value={key}>{companyName(key)}</option>)}</select>
         <select value={filters.family} onChange={(event) => setFilter("family", event.target.value)} aria-label="Familia"><option value="">Todas las familias</option>{facet.families.map((name) => <option key={name} value={name}>{name}</option>)}</select>
         {filters.family && facet.subfamilies(filters.family).length ? <select value={filters.subfamily} onChange={(event) => setFilter("subfamily", event.target.value)} aria-label="Subfamilia"><option value="">Todas las subfamilias</option>{facet.subfamilies(filters.family).map((name) => <option key={name} value={name}>{name}</option>)}</select> : null}
-        <select value={filters.status} onChange={(event) => setFilter("status", event.target.value)} aria-label="Estado"><option value="">Todos los estados</option><option value="falta">Sin stock o con poco</option><option value="hay">Hay</option><option value="poco">Queda poco</option><option value="sin">Sin stock</option><option value="sin-conteo">Sin conteo</option>{apps ? <><option value="falta-conteo">Falta en la app de conteo</option><option value="falta-dosif">Falta en Dosificado (químicos)</option></> : null}{sales ? <><option value="vende">Con ventas en 12 meses</option><option value="obsoleto">Sin ventas en 12 meses (obsoleto)</option></> : null}</select>
+        <select value={filters.status} onChange={(event) => setFilter("status", event.target.value)} aria-label="Estado"><option value="">Todos los estados</option><option value="falta">Sin stock o con poco</option><option value="hay">Hay</option><option value="poco">Queda poco</option><option value="sin">Sin stock</option><option value="sin-conteo">Sin conteo</option>{apps ? <><option value="falta-conteo">Falta en la app de conteo</option><option value="falta-dosif">Falta en Dosificado (químicos)</option></> : null}{sales ? <><option value="vende">Con ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option><option value="obsoleto">Sin ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option></> : null}</select>
+        {sales ? <div className="segmented stock-meses" role="group" aria-label="Ventas de los últimos">{MESES.map((m) => <button key={m} type="button" className={meses === m ? "selected" : ""} aria-pressed={meses === m} onClick={() => setMeses(m)}>Ventas {m === 1 ? "1 mes" : `${m} meses`}</button>)}</div> : null}
         <select className="stock-sort-select" value={`${sort.key}:${sort.dir}`} onChange={(event) => { const [key, dir] = event.target.value.split(":"); setSort({ key, dir }); }} aria-label="Ordenar por">{COLUMNS.flatMap(([key, label]) => [<option key={`${key}a`} value={`${key}:asc`}>Ordenar: {label} ▲</option>, <option key={`${key}d`} value={`${key}:desc`}>Ordenar: {label} ▼</option>])}</select>
       </div>
       {!data ? <p className="muted">Leyendo los conteos…</p> : data.error ? <p className="form-notice">{data.error}</p> : filtered.length === 0 ? <p className="muted">No hay productos con ese filtro.</p> : (
@@ -278,7 +300,7 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null 
                 <CbCell value={row.cbVd} label="V. Domínico (Contabilium)" loaded={cb.loaded} />
                 <CbCell value={row.cbMdq} label="MDQ (Contabilium)" loaded={cb.loaded} extra={row.cbGen} />
                 <span data-label="Último conteo" className="small">{shortDate(row.lastAt)}</span>
-                {sales ? <span data-label="Ventas 12 m" className={row.sales12 > 0 ? "" : "muted"}>{qty(row.sales12 || 0)}{row.sales6 ? <span className="muted small"> · 6 m: {qty(row.sales6)}</span> : null}</span> : null}
+                {sales ? <span data-label={`Ventas ${meses === 1 ? "1 mes" : meses + " meses"}`} className={row.ventasSel > 0 ? "" : "muted"}>{row.ventasSel == null ? "—" : qty(row.ventasSel)}</span> : null}
                 {sales ? <span data-label="Última venta" className="small">{row.lastSale ? shortDate(row.lastSale) + "/" + row.lastSale.slice(2, 4) : "—"}</span> : null}
                 <span data-label="Estado"><span className={`badge ${tone}`}>{label}</span></span>
               </div>

@@ -37,7 +37,7 @@ export function salesIndex(rows = []) {
   for (const row of rows) {
     const key = normCode(row.codigo);
     if (!key) continue;
-    out.set(key, { u6: Number(row.unidades_6m) || 0, u12: Number(row.unidades_12m) || 0, last: row.ultima_venta || '', name: row.nombre || '' });
+    out.set(key, { u1: Number(row.unidades_1m) || 0, u3: Number(row.unidades_3m) || 0, u6: Number(row.unidades_6m) || 0, u12: Number(row.unidades_12m) || 0, last: row.ultima_venta || '', name: row.nombre || '' });
   }
   return out;
 }
@@ -62,8 +62,9 @@ export function buildSheet({ catalog = [], products = [], cb = new Map(), sales 
     const item = cb.get(key);
     const ats = [row.vd?.at, row.mdq?.at].filter(Boolean).sort();
     const status = row.counted ? row.countStatus : 'sin-conteo';
-    const sale = sales ? sales.get(key) || { u6: 0, u12: 0, last: '' } : null;
+    const sale = sales ? sales.get(key) || { u1: 0, u3: 0, u6: 0, u12: 0, last: '' } : null;
     return {
+      ventas: sale ? { 1: sale.u1 || 0, 3: sale.u3 || 0, 6: sale.u6, 12: sale.u12 } : null,
       sales6: sale ? sale.u6 : null,
       sales12: sale ? sale.u12 : null,
       lastSale: sale ? sale.last : '',
@@ -112,20 +113,23 @@ const SORTERS = {
   cbMdq: (row) => row.cbMdq,
   lastAt: (row) => row.lastAt || null,
   sales12: (row) => row.sales12,
+  ventas: (row) => row.ventasSel ?? row.sales12,
   lastSale: (row) => row.lastSale || null,
   status: (row) => STATUS_ORDER[row.status] ?? 9,
 };
 export const SORT_KEYS = Object.keys(SORTERS);
 
-export function filterSheet(rows = [], { query = '', company = '', family = '', subfamily = '', status = '' } = {}) {
+/** 30/11 (Felipe): «Ventas» con el período elegido (1, 3, 6 o 12 meses): meses decide «con ventas» y «sin ventas». */
+export const ventasEn = (row, meses = 12) => (row.ventas ? row.ventas[meses] ?? null : meses === 12 ? row.sales12 ?? null : null);
+export function filterSheet(rows = [], { query = '', company = '', family = '', subfamily = '', status = '', meses = 12 } = {}) {
   const words = plain(query).split(/\s+/).filter(Boolean);
   return rows.filter((row) => {
     if (company && !row.companies.includes(company)) return false;
     if (family && row.family !== family) return false;
     if (subfamily && row.subfamily !== subfamily) return false;
     if (status === 'falta' && !(row.status === 'sin' || row.status === 'poco')) return false;
-    if (status === 'obsoleto' && !(row.sales12 != null && row.sales12 <= 0)) return false;
-    if (status === 'vende' && !(row.sales12 > 0)) return false;
+    if (status === 'obsoleto' && !(ventasEn(row, meses) != null && ventasEn(row, meses) <= 0)) return false;
+    if (status === 'vende' && !(ventasEn(row, meses) > 0)) return false;
     if (status === 'falta-conteo' && !(row.inCatalog && row.inConteo === false)) return false;
     if (status === 'falta-dosif' && !(row.inCatalog && row.inDosif === false)) return false;
     if (status && !['falta', 'obsoleto', 'vende', 'falta-conteo', 'falta-dosif'].includes(status) && row.status !== status) return false;

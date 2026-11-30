@@ -102,7 +102,8 @@ export function ImprovementCenter({ supabase, session = null, isAdmin, onOpen })
       <div className="ml-pane">
         <section className="panel">
           <div className="panel-head"><div><span className="eyebrow">Para vender más</span><h2>Centro de mejoras</h2>
-            <p className="muted small">Lo que hay que arreglar en Mercado Libre y Shopify, de lo más urgente a lo menos. Cada vez que corregís algo allá, acá baja el número. {isAdmin ? "Se guarda una foto por día para ver el avance." : ""}</p></div></div>
+            <p className="muted small">La única lista de lo que hay que arreglar en Mercado Libre y Shopify, de lo más urgente a lo menos. «Ver cuáles» abre el detalle en cada canal. Cada vez que corregís algo allá, acá baja el número. {isAdmin ? "Se guarda una foto por día para ver el avance." : ""}</p></div></div>
+          <button type="button" className="secondary" onClick={() => { openIssue("ml", "calidad-ml"); onOpen("mercadolibre"); }}>Detalle por publicación de Mercado Libre (calidad, experiencia y visitas sin ventas)</button>
           <div className="ic-health-grid">
             {ml && <Health channel="ml" data={ml} history={history} today={today} />}
             {shopify ? <Health channel="shopify" data={shopify} history={history} today={today} /> : <article className="ic-health ic-shopify"><div className="ic-health-head"><span className="chan-tag chan-shopify">Shopify</span></div><p className="muted small">Sin datos: conectá Shopify y tocá “Actualizar ahora” en Canales online → Shopify.</p></article>}

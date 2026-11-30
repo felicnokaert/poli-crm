@@ -11,7 +11,7 @@ const fake = (tables, error) => ({
   from: (table) => { const chain = { select: () => chain, order: () => chain, range: () => Promise.resolve(error ? { data: null, error } : { data: tables[table] || [], error: null }) }; return chain; },
 });
 
-test('Shopify: con datos muestra el resumen y "Ver cuáles" lleva a Productos filtrados', async () => {
+test('Shopify: con datos muestra el resumen y, abierto desde Mejoras con un problema, los productos filtrados', async () => {
   const supabase = fake({
     shopify_products: [{ id: 'p1', title: 'Balde plástico 20 L', status: 'ACTIVE', vendor: 'Grupo Poliplast', product_type: 'Baldes', tags: '', description_length: 0, seo_title: '', seo_description: '', media_count: 1, total_inventory: 10, synced_at: '2026-10-24T09:00:00Z', online_url: '' }],
     shopify_variants: [{ id: 'v1', product_id: 'p1', sku: 'BA-20', price: 10000, inventory_quantity: 10, options: [] }],
@@ -19,10 +19,13 @@ test('Shopify: con datos muestra el resumen y "Ver cuáles" lleva a Productos fi
   });
   render(React.createElement(ShopifyBoard, { supabase, isAdmin: false }));
   await waitFor(() => screen.getByText('Productos activos'));
-  assert.ok(screen.getAllByText(/Sin descripción/).length > 0);
-  fireEvent.click(screen.getAllByText('Ver cuáles')[0]);
+  assert.ok(screen.getByText(/Productos → Mejoras/));
+  cleanup();
+  sessionStorage.setItem('poliplast-open-shopify', 'sin_descripcion');
+  render(React.createElement(ShopifyBoard, { supabase, isAdmin: false }));
   await waitFor(() => screen.getByLabelText('Buscar producto'));
   assert.ok(screen.getByText('Balde plástico 20 L'));
+  assert.ok(screen.getAllByText(/Sin descripción/).length > 0);
 });
 
 test('Shopify: sin tablas o sin datos explica cómo conectarlo (solo el admin ve los pasos)', async () => {

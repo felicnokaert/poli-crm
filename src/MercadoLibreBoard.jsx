@@ -191,7 +191,7 @@ function Summary({ accounts, metricsBySeller, seller, items, nickname, permalink
             </div>
           </div>
           <div className={`ml-chart-layout ${stacked.length ? "has-accounts" : ""}`}>
-            <DailyChart days={stats.series} metric={metric} currency={currency} stacks={stacked} tone={seller && perAccount[0] ? perAccount[0].tone : ""} />
+            <DailyChart days={stats.series} metric={metric} currency={currency} stacks={stacked} tone={seller && perAccount[0] ? perAccount[0].tone : ""} previous={stats.previousSeries} periodLabel={period === 7 ? "semana anterior" : `${period} días anteriores`} />
             {stacked.length > 0 && (
               <aside className="ml-by-account" aria-label="Por cuenta">
                 <span className="eyebrow">Por cuenta · {CHART_METRICS.find(([key]) => key === metric)?.[1].toLowerCase()}</span>

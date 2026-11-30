@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Bell, CheckCheck } from "lucide-react";
+import { Bell, CheckCheck, Settings2 } from "lucide-react";
+import { NOTIFY_GROUPS } from "./notification-prefs.mjs";
 
 // Poliplast App (26/11): campanita con una ventanita. Nada salta solo: el número chico avisa, y al tocar se ve la
 // lista. «Para hacer» y «Novedades»; tocar una lleva a la pantalla y la marca leída; «Marcar todo como leído».
-export function NotificationBell({ items = [], read = [], onRead, onNavigate }) {
+export function NotificationBell({ items = [], read = [], onRead, onNavigate, prefs = null, onPrefs = null }) {
+  const [editing, setEditing] = useState(false);
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState("action");
   const [showRead, setShowRead] = useState(false);
@@ -33,6 +35,23 @@ export function NotificationBell({ items = [], read = [], onRead, onNavigate }) 
             <strong>Notificaciones</strong>
             <button type="button" className="notif-readall" disabled={!unread.length} onClick={() => onRead(unread.map((item) => item.id))}><CheckCheck size={15} /> Marcar todo como leído</button>
           </div>
+          {onPrefs && prefs && <button type="button" className="notif-toggle-read" aria-expanded={editing} onClick={() => setEditing((value) => !value)}><Settings2 size={14} /> {editing ? "Listo" : "Qué quiero recibir"}</button>}
+          {editing && onPrefs && prefs ? (
+            <div className="notif-prefs">
+              {NOTIFY_GROUPS.map(([key, label]) => (
+                <label key={key} className="check-row"><input type="checkbox" checked={!prefs.off.includes(key)} onChange={(event) => onPrefs({ ...prefs, off: event.target.checked ? prefs.off.filter((item) => item !== key) : [...prefs.off, key] })} /> {label}</label>
+              ))}
+              {!prefs.off.includes("Entregas") && (
+                <label className="check-row notif-prefs-sub">De Entregas:
+                  <select value={prefs.entregas} onChange={(event) => onPrefs({ ...prefs, entregas: event.target.value })}>
+                    <option value="mios">solo mis pedidos</option>
+                    <option value="todos">todos los pedidos</option>
+                  </select>
+                </label>
+              )}
+              <p className="muted small">Lo elegís vos y vale solo para tu cuenta.</p>
+            </div>
+          ) : <>
           <div className="segmented notif-tabs" role="tablist">
             <button type="button" role="tab" aria-selected={tab === "action"} className={tab === "action" ? "selected" : ""} onClick={() => setTab("action")}>Para hacer{count("action") ? ` · ${count("action")}` : ""}</button>
             <button type="button" role="tab" aria-selected={tab === "info"} className={tab === "info" ? "selected" : ""} onClick={() => setTab("info")}>Novedades{count("info") ? ` · ${count("info")}` : ""}</button>
@@ -50,6 +69,7 @@ export function NotificationBell({ items = [], read = [], onRead, onNavigate }) 
             </ul>
           )}
           <button type="button" className="notif-toggle-read" onClick={() => setShowRead((value) => !value)}>{showRead ? "Ocultar las leídas" : "Ver también las leídas"}</button>
+          </>}
         </div>
       )}
     </div>

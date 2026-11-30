@@ -135,3 +135,9 @@ mueve stock. Pasa que el cliente factura 2 y retira 1: queda 1 pendiente. El sis
 - TODO nativo en Poliplast App (Dosificado, Conteo, Etiquetas, Entregas, Recibos, Cotizador): sin apps adentro.
 - Recibos: la app lee el DIARIO real en vivo (sin subir archivos) y avisa lo que está en uno y no en el otro.
 - Contabilium siempre al día: sincronización frecuente de todo lo que se usa (comprobantes, stock, costos, cobranza).
+
+## Lo que Contabilium no deja leer (30/11) y el plan B
+Prueba real de la API (cron contabilium-api-probe): solo responde /api/proveedores/search; presupuestos, compras, órdenes de compra, remitos y pagos dan 404. Queda la idea pendiente (si Contabilium abre esas rutas, se conectan):
+- Cotizador ↔ presupuestos de Contabilium (hoy solo se ven las COT que vienen en comprobantes).
+- Compras ↔ compras/facturas de proveedor de Contabilium.
+Plan B HECHO: Compras → «Leer documento del proveedor» (src/ReadSupplierDoc.jsx, lib/purchase-reader.mjs, action 'purchase-read'): se sube el PDF o la foto de una orden de compra, factura, remito o presupuesto del proveedor, la IA (claude-sonnet-5-5, PURCHASE_READER_MODEL lo cambia) saca proveedor, CUIT, número, fecha, moneda y renglones, y queda una orden en BORRADOR para revisar. Solo los códigos que coinciden con el catálogo quedan como SKU (el resto entra sin SKU, con el código del proveedor en el nombre). No suma stock ni costo hasta recibirla. Archivo hasta 3 MB (las fotos se achican a 2000 px).

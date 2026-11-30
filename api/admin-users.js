@@ -3,6 +3,7 @@ import { trelloPlanAdmin, trelloPlanCron } from '../lib/trello-plan.mjs';
 import { deleteUser, isAdminEmail } from '../lib/admin-users.mjs';
 import { authenticatedCorporateUser } from '../lib/corporate-auth.mjs';
 import { recibosAdmin } from '../lib/recibos-api.mjs';
+import { purchaseReadAdmin } from '../lib/purchase-reader.mjs';
 import { whatsappAutoAdmin } from '../lib/whatsapp-autoreply.mjs';
 import { automationPauseAdmin } from '../lib/automation-pause.mjs';
 import { trainingAdmin, trainingCron } from '../lib/ai-training.mjs';
@@ -140,6 +141,7 @@ export default async function handler(request, response) {
     : action === 'trello-plan' ? await trelloPlanAdmin(request)
     : action === 'pricing-engine' ? await pricingEngineAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'recibos' ? await recibosAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser })
+    : action === 'purchase-read' ? await purchaseReadAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser })
     : action === 'company-days' ? await companyDaysAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'whatsapp-auto' ? await whatsappAutoAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'automation-pause' ? await automationPauseAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })

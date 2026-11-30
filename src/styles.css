@@ -2317,6 +2317,9 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 /* Compras → Órdenes de compra (28/11) */
 .purchase-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .purchase-head h2, .purchase-head h3 { margin: 0 0 4px; }
+.purchase-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.purchase-read { margin: 12px 0; border: 1px dashed var(--color-border, #d6d6d6); }
+.purchase-read-file { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; margin: 4px 0 8px; }
 .purchase-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
 .purchase-list > li { border: 1px solid var(--color-border, #e3e3e5); border-radius: 12px; overflow: hidden; }
 .purchase-list > li.is-open { border-color: var(--brand-red, #ed1c24); }

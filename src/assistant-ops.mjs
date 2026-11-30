@@ -1,9 +1,9 @@
-// El asistente y las alertas del día (24/10): "qué hay que atender hoy", pedidos sin despachar, carritos abandonados,
+// El asistente y las alertas del día (24/10): "qué hay que atender hoy", pedidos sin despachar,
 // Shopify y TACoS. Lee lo que ya dejó el servidor en crm_alerts (no calcula nada nuevo) y se lo pasa a la IA como contexto.
 import { SEVERITY_LABEL, groupAlerts } from './crm-alerts.mjs';
 import { plain } from './knowledge-search.mjs';
 
-const ASK = /\b(atender|atencion|alertas?|urgente\w*|pendientes? de hoy|plan del dia|sin despachar|sin entregar|retiros?|carritos?|abandonad\w*|shopify|tienda online|tacos|publicidad|ads|embudo|pedidos? (atrasad\w*|pendientes?))\b/;
+const ASK = /\b(atender|atencion|alertas?|urgente\w*|pendientes? de hoy|plan del dia|sin despachar|sin entregar|retiros?|shopify|tienda online|tacos|publicidad|ads|embudo|pedidos? (atrasad\w*|pendientes?))\b/;
 export const asksOps = (query) => ASK.test(plain(query));
 const TACOS = /\b(tacos|publicidad|ads|inversion en publicidad|gaste en publicidad|gastamos en publicidad)\b/;
 export const asksTacos = (query) => TACOS.test(plain(query));

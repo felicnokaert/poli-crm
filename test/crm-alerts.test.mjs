@@ -32,7 +32,7 @@ test('alertas: pedidos atrasados, carritos, precio en cero, caída de ventas, st
   assert.ok(high.includes('shopify-caida'));
   assert.ok(high.includes('ml-stock'));
   assert.ok(high.includes('integracion'));
-  assert.equal(list.find((alert) => alert.type === 'shopify-carritos').severity, 'media');
+  assert.equal(list.find((alert) => alert.type === 'shopify-carritos'), undefined, 'sin aviso de carritos (30/11)');
   assert.equal(list[0].severity, 'alta'); // ordenadas por gravedad
 });
 

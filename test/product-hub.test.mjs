@@ -53,7 +53,7 @@ test('avisos: precio raro, catálogo perdido, calidad básica, Shopify más caro
   assert.ok(chica.alerts.some((alert) => alert.key === 'precio-raro' && alert.text.startsWith('⚠ Precio raro')));
   const resina = rows.find((row) => row.sku === 'RE-608-1');
   const keys = resina.alerts.map((alert) => alert.key);
-  assert.ok(keys.includes('catalogo') && keys.includes('calidad') && keys.includes('shopify-caro'));
+  assert.ok(keys.includes('catalogo') && keys.includes('calidad') && keys.includes('shopify-regla'));
   assert.ok(!keys.includes('precio-raro'));
   assert.ok(rows.find((row) => row.sku === 'TIM-W-MINI-NG').alerts.some((alert) => alert.key === 'no-cotizador'));
 });

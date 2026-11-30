@@ -12,9 +12,9 @@ import { Camara, crm } from './Etiquetas.jsx';
    2) Se escanea la etiqueta de vuelta (Correo Argentino, OCA, Full Pack…) y la app trae la devolución de ML: cuenta, comprador, motivo y productos.
    3) Por producto: cuántos llegaron y en qué estado (Buen estado · Mal estado/dañado · Incompleto). Si no está bien: qué tiene + foto.
    4) Todo bien y completo → OK. Si no → «A revisar», lo toma Ventas ecommerce (Brenda y Yuliani), que la marca resuelta.
-   Mientras el CRM no tenga la consulta de devoluciones, hay ETIQUETAS DE PRUEBA con datos simulados (se guardan marcadas como prueba). */
+   30/11 (Felipe): ya hay devoluciones reales; se sacaron las etiquetas de prueba. */
 
-import { motivoML, ESTADOS_DEV, TXT_ESTADO, TRANSPORTES, VENTAS_ECOMMERCE, DEMO, numeroEtiqueta, resultadoDev, faltaDev } from './devolucionesLogica.mjs';
+import { motivoML, ESTADOS_DEV, TXT_ESTADO, TRANSPORTES, VENTAS_ECOMMERCE, numeroEtiqueta, resultadoDev, faltaDev } from './devolucionesLogica.mjs';
 
 async function cargarDev() {
   const desde = new Date(Date.now() - 45 * 86400000).toISOString();
@@ -65,12 +65,9 @@ export default function Devoluciones({ avisar }) {
     setBuscando(true); setAviso(null);
     const r = await crm({ ruta: 'devolucion', id: n });
     setBuscando(false); setCamara(false);
-    const demo = DEMO[n];
     if (r && r.ok && r.conectado && r.encontrada && r.devolucion) {
       const d = r.devolucion;
       setCarga({ etiqueta: n, origen: 'ml', leido: origen, transportista: d.carrier || d.transportista || '', cuenta: d.account || d.cuenta || '', comprador: d.buyer || d.comprador || '', motivo: motivoML(d.reason || d.motivo || ''), devolucion_ml: String(d.claim_id || d.id || d.return_id || ''), lineas: (d.lines || d.lineas || []).map((l) => ({ ...lineaNueva(), sku: l.sku || '', descripcion: l.description || l.descripcion || '', esperado: Number(l.qty || l.cantidad || 1), recibido: Number(l.qty || l.cantidad || 1) })), fotos: [], nota: '', prueba: false });
-    } else if (demo) {
-      setCarga({ etiqueta: n, origen: 'ml', leido: origen, ...demo, lineas: demo.lineas.map((l) => ({ ...lineaNueva(), ...l, recibido: l.esperado })), fotos: [], nota: '', prueba: true });
     } else {
       // no está en ML (o el CRM todavía no tiene la consulta): se carga a mano y va a revisar
       setCarga({ etiqueta: n, origen: 'otra', leido: origen, transportista: '', cuenta: '', comprador: '', motivo: '', devolucion_ml: '', lineas: [lineaNueva()], fotos: [], nota: '', prueba: false,
@@ -103,11 +100,6 @@ export default function Devoluciones({ avisar }) {
         </form>
         <button type="button" className="dz-link dev-sin" disabled={!por} onClick={() => setCarga({ etiqueta: '', origen: 'otra', leido: 'manual', transportista: '', cuenta: '', comprador: '', motivo: '', devolucion_ml: '', lineas: [lineaNueva()], fotos: [], nota: '', prueba: false, explicacion: 'Sin etiqueta de Mercado Libre: cargá lo que llegó. Queda «A revisar» para Ventas ecommerce.' })}>No tiene etiqueta / no la encuentro</button>
         {aviso && <div className={'etq-res ' + (aviso.tipo === 'ok' ? 'ok' : aviso.tipo === 'err' ? 'err' : 'warn')} role="status" onClick={() => setAviso(null)}><div className="etq-res-tit">{aviso.texto}</div></div>}
-        <details className="dev-demo">
-          <summary>Etiquetas de prueba (datos simulados)</summary>
-          <div className="dz-muted">Para practicar: tocá una. Se guarda marcada como PRUEBA y no cuenta en los reportes.</div>
-          <div className="dz-chips">{Object.entries(DEMO).map(([n, d]) => <button type="button" key={n} className="dz-chip" disabled={!por || buscando} onClick={() => buscar(n, 'prueba')}>{d.transportista} · {n}</button>)}</div>
-        </details>
       </div>
 
       <div className="dev-filtros" role="tablist">

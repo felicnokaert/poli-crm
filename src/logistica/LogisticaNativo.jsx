@@ -50,7 +50,7 @@ export function ConteoNativo({ access = null, who = null, me = "", getFirma = nu
   return <Conteo persona={persona} deposito={deposito} admin={puedeAdmin ? admin : null} />;
 }
 
-const ETQ_TABS = { escanear: "Escanear", pendientes: "Pendientes", historial: "Hecho", devoluciones: "Devoluciones", cortes: "Cortes" };
+const ETQ_TABS = { escanear: "Escanear", pendientes: "Pendientes", historial: "Hecho", devoluciones: "Devoluciones", cortes: "Cortes", historico: "Histórico" };
 
 // 28/11 (Felipe): «Mails enviados a Diego» solo en la sesión de Diego (los últimos 10).
 const MAIL_DIEGO = "diegoraul@grupopoliplast.com.ar";

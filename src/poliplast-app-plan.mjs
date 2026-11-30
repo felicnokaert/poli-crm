@@ -5,7 +5,8 @@
 // Submódulos de cada módulo (los que ya existen como pestañas y los nuevos).
 // Permisos que arrancan APAGADOS para todos (Felipe 27/11): se le habilitan a mano a quien corresponda en
 // «Qué ve cada persona». «Productividad del equipo» (dentro de Etiquetas → Cortes) es solo para Diego.
-export const OPT_IN = new Set(['etiquetas.productividad-del-equipo']);
+// 30/11: «Entregas parciales» (Facturación) arranca oculta: la ve Felipe y él la habilita a quien corresponda.
+export const OPT_IN = new Set(['etiquetas.productividad-del-equipo', 'facturacion.entregas-parciales']);
 // No son pestañas propias: solo permisos (se ven dentro de otra pestaña).
 export const PERMISSION_ONLY = new Set(['etiquetas.productividad-del-equipo']);
 
@@ -26,7 +27,7 @@ export const SUBMODULES = {
   conteo: ['Categorías', 'Administración'],
   dosificado: ['Cargar', 'Kits', 'Registros', 'Resumen'],
   recibos: ['Resumen', 'Cheques', 'Cajas', 'Pagos', 'Accesos a PoliRecibos'],
-  facturacion: ['Comprobantes (Contabilium)', 'Saldos', 'Notas de crédito'],
+  facturacion: ['Comprobantes (Contabilium)', 'Saldos', 'Notas de crédito', 'Entregas parciales'],
   compras: ['Órdenes de compra', 'Qué se termina'],
   tasks: ['Tareas', 'Rutina / Cierre del día', 'Calendario', 'Automatizaciones'],
   academy: ['Productos', 'Práctica', 'Competencia', 'Equipo'],

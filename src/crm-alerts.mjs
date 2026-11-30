@@ -3,7 +3,7 @@
 // Solo avisa: no cambia nada en ningún canal. Reglas de autonomía de Felipe: precios, pausas y activaciones se aprueban a mano.
 import { buildAlerts as mlSummaryAlerts, latestBySeller } from './ml-summary.mjs';
 import { boardRows, periodTotals, summarize, issueLabel } from './shopify-board.mjs';
-import { pendingOrders, recoverList } from './shopify-operation.mjs';
+import { pendingOrders } from './shopify-operation.mjs';
 import { priceCross, priceSummary } from './shopify-prices.mjs';
 import { integrationsStatus, needsAttention } from './integrations-status.mjs';
 import { evaluate, HEALTH_SOURCES, ageText } from './data-health.mjs';
@@ -45,7 +45,7 @@ function shopifyAlerts({ products, variants, orders, checkouts, days, now, mlIte
     out.push({
       type: 'shopify-precio-ml', entity_id: '', source: 'shopify', severity: prices.toChangeActive >= 10 ? 'media' : 'baja',
       title: `${prices.toChangeActive} variantes activas de Shopify fuera de la regla de precio (ML −10 %)`,
-      detail: `${prices.lower} para bajar y ${prices.raise} para subir. La propuesta está en Shopify → Precios vs ML.`, link: { view: 'shopify', tab: 'precios' },
+      detail: `${prices.lower} para bajar y ${prices.raise} para subir. Se ven en Canales online → Productos, filtro «Shopify fuera de la regla».`, link: { view: 'productos', filter: 'shopify-regla' },
     });
   }
   for (const order of pendingOrders(orders, now)) {
@@ -57,15 +57,7 @@ function shopifyAlerts({ products, variants, orders, checkouts, days, now, mlIte
       link: { view: 'shopify', tab: 'operacion' },
     });
   }
-  const recover = recoverList(checkouts, 999);
-  if (recover.length) {
-    const total = recover.reduce((sum, item) => sum + (Number(item.total) || 0), 0);
-    out.push({
-      type: 'shopify-carritos', entity_id: '', source: 'shopify', severity: total >= 100000 ? 'media' : 'baja',
-      title: `${recover.length} carrito${recover.length === 1 ? '' : 's'} abandonado${recover.length === 1 ? '' : 's'} por ${money(total)}`,
-      detail: 'Son compras que se frenaron al pagar. Conviene recuperar las más grandes.', link: { view: 'shopify', tab: 'operacion' },
-    });
-  }
+  // 30/11 (Felipe): sin aviso de carritos abandonados (no trae datos del comprador).
   const rows = boardRows(products, variants);
   const counts = summarize(rows).issueCounts;
   const rules = [['precio_cero', 'alta'], ['stock_cero', 'media'], ['sku_repetido', 'media'], ['sin_foto', 'baja'], ['sin_descripcion', 'baja'], ['sin_peso', 'baja']];

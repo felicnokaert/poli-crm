@@ -57,7 +57,7 @@ test('asistente: "cuantas cotizaciones se cierran" no busca precios de lista', (
 });
 
 test('asistente: alertas, Shopify y TACoS salen de las alertas del CRM', () => {
-  for (const query of ['que hay que atender hoy', 'tenemos pedidos sin despachar en shopify', 'cuantos carritos abandonados hay', 'cual es mi tacos', 'cuanto gaste en publicidad este mes']) assert.ok(asksOps(query), query);
+  for (const query of ['que hay que atender hoy', 'tenemos pedidos sin despachar en shopify', 'cual es mi tacos', 'cuanto gaste en publicidad este mes']) assert.ok(asksOps(query), query);
   assert.ok(asksTacos('cual es mi tacos'));
   assert.ok(!asksOps('cuanto rinde el balde de poxiplast'));
   const now = Date.parse('2026-10-24T15:00:00Z');

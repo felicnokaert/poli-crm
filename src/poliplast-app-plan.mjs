@@ -18,7 +18,7 @@ export const SUBMODULES = {
   clients: ['Empresas', 'Contactos'],
   map: ['Ventas', 'Prospectos', 'Aplicadores (RAPYP)'],
   mercadolibre: ['Resumen', 'Publicaciones', 'Mercado (competencia y tendencias)', 'Dinero (stock, ganancia y publicidad)'],
-  shopify: ['Resumen', 'Qué mejorar', 'Productos', 'Precios vs ML', 'Faltan en Shopify', 'Operación', 'Ordenar catálogo'],
+  shopify: ['Resumen', 'Qué mejorar', 'Faltan en Shopify', 'Operación', 'Ordenar catálogo'],
   productos: ['Por SKU: cotizador, ML y Shopify', 'Costos y kits'],
   mejoras: ['Qué atender hoy', 'Lista de mejoras'],
   stock: ['Stock hoy (conteo − dosificado)'],

@@ -92,7 +92,8 @@ export function ProductHub({ supabase, isAdmin = false, userEmail = "" }) {
 
 function ProductChannels({ supabase }) {
   const [state, setState] = useState({ status: "loading", rows: [], dollar: null });
-  const [filter, setFilter] = useState("todos");
+  // Desde «Qué atender hoy» se abre ya filtrado (ej. Shopify fuera de la regla).
+  const [filter, setFilter] = useState(() => { try { const key = sessionStorage.getItem("poliplast-open-productos"); sessionStorage.removeItem("poliplast-open-productos"); return key || "todos"; } catch { return "todos"; } });
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState("");
 

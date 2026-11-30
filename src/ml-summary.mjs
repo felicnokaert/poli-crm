@@ -74,7 +74,7 @@ export function periodStats(days = [], length = 30) {
   const previous = before.length === length ? totals(before) : null;
   current.conversion = current.visits ? current.orders / current.visits : null;
   if (previous) previous.conversion = previous.visits ? previous.orders / previous.visits : null;
-  return { series, current, previous };
+  return { series, current, previous, previousSeries: before.length === length ? before : [] };
 }
 
 // Cambio contra el período anterior (0,25 = +25 %). Sin dato anterior (o anterior en 0) no se compara.
@@ -108,4 +108,12 @@ export function buildAlerts({ metricsBySeller = {}, items = [], nickname = {} } 
   const noDescription = active.filter((item) => issuesOf(item).some((issue) => issue.key === 'sin-descripcion'));
   if (noDescription.length) alerts.push({ level: 'tip', key: 'desc', text: `${noDescription.length} activa${noDescription.length === 1 ? '' : 's'} sin descripción`, detail: 'La descripción responde dudas antes de que pregunten.', issue: 'sin-descripcion' });
   return alerts;
+}
+
+// Un tope «redondo» para el eje (1, 2, 2,5 o 5 por potencia de 10) así las marcas son números fáciles de leer.
+export function niceMax(value) {
+  if (!(value > 0)) return 1;
+  const power = 10 ** Math.floor(Math.log10(value));
+  const step = [1, 2, 2.5, 5, 10].find((candidate) => candidate * power >= value);
+  return step * power;
 }

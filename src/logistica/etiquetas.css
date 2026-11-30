@@ -185,3 +185,26 @@
 .logi-dosif .etq-tc-num{justify-content:center;gap:28px}
 .logi-dosif .etq-tc-num > div{display:flex;flex-direction:column;align-items:center}
 .logi-dosif .etq-tc .etq-barra{width:100%}
+/* 30/11 (Diego): «Hasta la colecta/Flex» y «Total del día» a la derecha de los cortes; todas parejas en una fila. */
+.etq-tcortes{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+@media (max-width:640px){.etq-tcortes{grid-template-columns:repeat(2,minmax(0,1fr))}.etq-tcortes .etq-tc-total{grid-column:1/-1}}
+.logi-dosif .etq-tc-num{gap:18px}
+.etq-tc-sub{font-size:11.5px;color:#5c5d60;margin-top:-2px}
+.etq-tc-total{border-color:#242424;background:#f6f6f7}
+.etq-tc-total .etq-tc-top span{background:#242424;color:#fff}
+.etq-despacho{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px}
+.etq-desp-item{display:flex;align-items:center;gap:8px;font-size:14px}
+.etq-desp-item .dz-inp{width:auto;min-width:96px}
+/* Histórico: tabla como la planilla de Diego; en celular se desliza de costado dentro de su caja */
+.etq-hist-per{margin-top:8px}
+.etq-hist-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -4px 10px;padding:0 4px}
+.etq-hist{border-collapse:collapse;font-size:13px;min-width:100%;white-space:nowrap}
+.etq-hist th,.etq-hist td{padding:6px 8px;border:1px solid #e5e5e5;text-align:center}
+.etq-hist th{background:#f4f4f5;font-weight:700;font-size:12px}
+.etq-hist td:first-child{text-align:left}
+.etq-hist .etq-h-t{background:#f6f6f7}
+.etq-hist tfoot td{font-weight:700;background:#f4f4f5}
+:root[data-theme="dark"] .etq-tc-total{background:#1c1c1f;border-color:#8a8a8f}
+:root[data-theme="dark"] .etq-hist th,:root[data-theme="dark"] .etq-hist tfoot td,:root[data-theme="dark"] .etq-hist .etq-h-t{background:#26262a}
+:root[data-theme="dark"] .etq-hist th,:root[data-theme="dark"] .etq-hist td{border-color:#333}
+.etq-barra.chica i.ok{background:#1f9d55}

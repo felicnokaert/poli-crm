@@ -1,4 +1,5 @@
 import { alertsAdmin, alertsCron } from '../lib/crm-alerts.mjs';
+import { devolucionesCron } from '../lib/devoluciones-aviso.mjs';
 import { trelloPlanAdmin, trelloPlanCron } from '../lib/trello-plan.mjs';
 import { deleteUser, isAdminEmail } from '../lib/admin-users.mjs';
 import { authenticatedCorporateUser } from '../lib/corporate-auth.mjs';
@@ -89,6 +90,10 @@ const CRONS = {
   'contabilium-costos-1': contabiliumCostsCron,
   'contabilium-costos-2': contabiliumCostsCron,
   shopify: shopifyCron,
+  // 30/11: devoluciones de ML «A revisar» (base de conteo) → mail a Yuliani y Brenda, 3 veces por día hábil.
+  'devoluciones-1': devolucionesCron,
+  'devoluciones-2': devolucionesCron,
+  'devoluciones-3': devolucionesCron,
   alertas: alertsCron,
   'trello-plan': trelloPlanCron,
   'gmail-envios': gmailAutoSendCron,

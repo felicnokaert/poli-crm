@@ -196,7 +196,15 @@ export function alertsFor(row) {
     if (listing.stock === 0 && listing.units30 > 0) alerts.push({ key: 'sin-stock', level: 'alta', text: `Sin stock en ${listing.account} y vendió ${listing.units30} en 30 días.` });
   }
   const shop = row.shopify.find((variant) => variant.active);
-  if (shop && main?.price && shop.price > main.price) alerts.push({ key: 'shopify-caro', level: 'media', text: `Shopify ($ ${shop.price.toLocaleString('es-AR')}) está más caro que Mercado Libre ($ ${main.price.toLocaleString('es-AR')}); la regla es ML − 10 %.` });
+  // 30/11: lo que hacía Shopify → Precios vs ML. Regla de Felipe: Shopify = ML − 10 % (± 2 %), con el precio de ML tachado.
+  if (shop && main?.price > 0 && shop.price > 0) {
+    const target = Math.round(main.price * 0.9);
+    const diff = (shop.price - target) / target;
+    const money = (value) => `$ ${Math.round(value).toLocaleString('es-AR')}`;
+    if (Math.abs(diff) > 0.5) alerts.push({ key: 'shopify-regla', level: 'media', text: `Shopify (${money(shop.price)}) y Mercado Libre (${money(main.price)}) son muy distintos: revisá a mano (puede ser otro pack con el mismo SKU).` });
+    else if (Math.abs(diff) > 0.02) alerts.push({ key: 'shopify-regla', level: 'media', text: `Shopify ${diff > 0 ? 'más caro' : 'más barato'} que la regla: ${money(shop.price)}; con ML − 10 % sería ${money(target)} (tachado ${money(main.price)}).` });
+    else if (shop.compareAt == null || Math.round(shop.compareAt) !== Math.round(main.price)) alerts.push({ key: 'shopify-regla', level: 'baja', text: `Precio bien, pero falta el tachado: poné ${money(main.price)} como precio de comparación en Shopify.` });
+  }
   if (!row.inQuoter && (row.ml.length || row.shopify.length)) alerts.push({ key: 'no-cotizador', level: 'baja', text: 'Se vende pero no está en el cotizador (falta cargarlo con su precio de lista).' });
   if (row.inQuoter && !row.photo) alerts.push({ key: 'sin-foto', level: 'baja', text: 'Sin foto en el cotizador.' });
   return alerts;
@@ -235,6 +243,7 @@ export const HUB_FILTERS = [
   ['catalogo', 'Perdiendo catálogo'],
   ['tendencia', 'En tendencia o en alza'],
   ['no-cotizador', 'No están en el cotizador'],
+  ['shopify-regla', 'Shopify fuera de la regla'],
 ];
 
 export function filterHub(rows, { filter = 'todos', query = '' } = {}) {

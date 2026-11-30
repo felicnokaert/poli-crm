@@ -10,8 +10,7 @@ import { DailyChart } from "./DailyChart.jsx";
 import { skuCleanup, skuCleanupCsv } from "./ml-sku-cleanup.mjs";
 import { DraftButton } from "./ShopifyDrafts.jsx";
 import { DECISION_LABEL, filterMissing, draftSpecs, missingFromShopify, missingReviewCsv, shopifyImportCsv } from "./shopify-missing.mjs";
-import { PRICE_STATES, DISCOUNT, filterPriceRows, priceCross, priceProposalCsv, priceSummary, promoChange } from "./shopify-prices.mjs";
-import { PICKUP_LIMIT_DAYS, SHIP_LIMIT_HOURS, operationSummary, pendingOrders, recoverList, weeklyFunnel } from "./shopify-operation.mjs";
+import { PICKUP_LIMIT_DAYS, SHIP_LIMIT_HOURS, operationSummary, pendingOrders } from "./shopify-operation.mjs";
 
 // Ventas → Shopify (24/10, etapas 1 y 2): espejo de SOLO LECTURA de la tienda. Resumen, "Qué mejorar" (lo que le falta a cada
 // producto) y Productos. No cambia nada en Shopify; las propuestas de precios y de variantes vienen en otras etapas.
@@ -20,7 +19,9 @@ const number = (value) => (typeof value === "number" ? value.toLocaleString("es-
 const argentinaToday = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
 const when = (iso) => (iso ? new Date(iso).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "nunca");
 const MISSING = /shopify_|does not exist|schema cache/i;
-const TABS = [["resumen", "Resumen"], ["mejorar", "Qué mejorar"], ["productos", "Productos"], ["precios", "Precios vs ML"], ["faltan", "Faltan en Shopify"], ["operacion", "Operación"], ["ordenar", "Ordenar catálogo"]];
+// 30/11 (Felipe): «Productos» y «Precios vs ML» se fusionaron en Canales online → Productos (por SKU).
+// 30/11: «Qué mejorar» también pasó a Productos → Mejoras (una sola lista); el detalle de un problema se abre acá.
+const TABS = [["resumen", "Resumen"], ["faltan", "Faltan en Shopify"], ["operacion", "Operación"], ["ordenar", "Ordenar catálogo"]];
 
 async function readAll(query) {
   const rows = [];
@@ -88,25 +89,6 @@ function Setup({ status, isAdmin }) {
           <li>Volvé a publicar la app (Redeploy) para que tome las variables y tocá “Actualizar ahora”. La app canjea esas credenciales por un token de 24 horas y lo renueva solo.</li>
         </ol>
       )}
-    </section>
-  );
-}
-
-function Issues({ rows, onPick }) {
-  const stats = useMemo(() => summarize(rows), [rows]);
-  return (
-    <section className="panel">
-      <div className="panel-head"><div><span className="eyebrow">Recomendaciones · nada se cambia solo</span><h2>Qué mejorar en la tienda</h2></div></div>
-      <ul className="ml-alerts">
-        {SHOPIFY_ISSUES.map(([key, label, why]) => (
-          <li key={key} className={stats.issueCounts[key] > 0 && ["sin_descripcion", "stock_cero", "sin_foto", "sku_repetido", "precio_cero"].includes(key) ? "is-urgent" : ""}>
-            <TriangleAlert size={16} />
-            <span><strong>{stats.issueCounts[key]} {stats.issueCounts[key] === 1 ? "producto" : "productos"} · {label}</strong><small className="muted"> · {why}</small></span>
-            {stats.issueCounts[key] > 0 && <button type="button" className="secondary" onClick={() => onPick(key)}>Ver cuáles</button>}
-          </li>
-        ))}
-      </ul>
-      <p className="muted small">Se cuentan solo los productos activos (los borradores y archivados no entran). \"Activo con stock 0\" no cuenta los que siguen vendiendo sin stock.</p>
     </section>
   );
 }
@@ -209,20 +191,17 @@ function Organize({ products, variants, session }) {
 const pct = (value) => (value == null ? "—" : `${Math.round(value * 100)} %`);
 const shortDay = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("es-AR", { day: "numeric", month: "short" });
 
-function Operation({ orders, checkouts }) {
+// 30/11 (Felipe): sin carritos abandonados ni embudo (Shopify no da datos del comprador: no sirve para recuperar).
+function Operation({ orders }) {
   const now = Date.now();
   const pending = useMemo(() => pendingOrders(orders, now), [orders]);
-  const recover = useMemo(() => recoverList(checkouts), [checkouts]);
-  const funnel = useMemo(() => weeklyFunnel(orders, checkouts), [orders, checkouts]);
-  const summary = operationSummary(orders, checkouts, now);
-  const totalRecover = recover.reduce((sum, item) => sum + (Number(item.total) || 0), 0);
-  if (orders.length === 0 && checkouts.length === 0) return <Empty title="Todavía no hay pedidos ni carritos" text="Se copian en la próxima actualización de Shopify (Actualizar ahora). Si la llave no tiene permiso para leer pedidos, aparecen vacíos." />;
+  const summary = operationSummary(orders, [], now);
+  if (orders.length === 0) return <Empty title="Todavía no hay pedidos" text="Se copian en la próxima actualización de Shopify (Actualizar ahora). Si la llave no tiene permiso para leer pedidos, aparecen vacíos." />;
   return (
     <div className="content-stack">
       <section className="metric-grid ml-metric-grid">
         <article className={`metric-card ${summary.shipping ? "is-urgent" : ""}`}><Truck size={20} /><span>Envíos sin despachar</span><strong>{summary.shipping}</strong><small className="muted">pagos hace más de {SHIP_LIMIT_HOURS} h</small></article>
         <article className={`metric-card ${summary.pickups ? "is-urgent" : ""}`}><PackageCheck size={20} /><span>Retiros sin retirar</span><strong>{summary.pickups}</strong><small className="muted">hace más de {PICKUP_LIMIT_DAYS} días</small></article>
-        <article className="metric-card"><ShoppingBag size={20} /><span>Carritos para recuperar</span><strong>{summary.abandoned}</strong><small className="muted">{money(totalRecover)}</small></article>
       </section>
       <section className="panel">
         <div className="panel-head"><div><span className="eyebrow">Plata parada · reputación</span><h2>Pedidos para atender</h2></div></div>
@@ -234,87 +213,10 @@ function Operation({ orders, checkouts }) {
           </ul>
         )}
       </section>
-      <section className="panel">
-        <div className="panel-head"><div><span className="eyebrow">Dónde se cae la compra</span><h2>Pagos iniciados contra compras, por semana</h2></div></div>
-        <div className="table-scroll"><table className="sales-history-table">
-          <thead><tr><th>Semana del</th><th>Iniciaron el pago</th><th>Compraron</th><th>Se cayeron</th><th>Compra</th><th>Facturado</th></tr></thead>
-          <tbody>{funnel.map((row) => <tr key={row.week}><td data-label="Semana del">{shortDay(row.week)}{row.partial ? <small className="muted"> (en curso)</small> : null}</td><td data-label="Iniciaron">{row.started}</td><td data-label="Compraron">{row.orders}</td><td data-label="Se cayeron">{row.abandoned}</td><td data-label="Compra"><strong>{pct(row.rate)}</strong></td><td data-label="Facturado">{money(row.amount)}</td></tr>)}</tbody>
-        </table></div>
-        <p className="muted small">Shopify no entrega por API las visitas ni los "agregó al carrito": el embudo arranca cuando la persona empieza a pagar (carritos abandonados + pedidos pagos). Los carritos repetidos por robots o recargas se cuentan una vez.</p>
-      </section>
-      <section className="panel">
-        <div className="panel-head"><div><span className="eyebrow">Recupero diario</span><h2>Carritos abandonados</h2></div></div>
-        {recover.length === 0 ? <p className="muted small">No hay carritos con monto para recuperar.</p> : (
-          <ul className="ml-alerts">
-            {recover.map((item) => (
-              <li key={item.id}><ShoppingBag size={16} /><span><strong>{money(item.total)} · {(item.items || []).map((line) => `${line.title}${line.quantity > 1 ? ` ×${line.quantity}` : ""}`).join(", ") || "sin detalle"}</strong><small className="muted"> · {shortDay(item.created_at.slice(0, 10))}</small></span></li>
-            ))}
-          </ul>
-        )}
-        <p className="muted small">No se guardan datos del comprador: para contactar a alguien, buscá el carrito en el administrador de Shopify (Pedidos → Carritos abandonados).</p>
-      </section>
     </div>
   );
 }
 
-function Prices({ products, variants, mlItems }) {
-  const rows = useMemo(() => priceCross({ products, variants, mlItems }), [products, variants, mlItems]);
-  const summary = useMemo(() => priceSummary(rows), [rows]);
-  const [state, setState] = useState("");
-  const [query, setQuery] = useState("");
-  const [activeOnly, setActiveOnly] = useState(true);
-  const shown = useMemo(() => filterPriceRows(rows, { state, query, activeOnly }), [rows, state, query, activeOnly]);
-  const paged = usePaged(shown, 25, [state, query, activeOnly].join("|"));
-  if (!mlItems.length) return <Empty title="Faltan las publicaciones de Mercado Libre" text="Para cruzar precios hace falta tener copiadas las publicaciones de Mercado Libre (Más → Datos → Mercado Libre → Actualizar todo)." />;
-  const pct = (value) => (value == null ? "—" : `${value > 0 ? "+" : ""}${Math.round(value * 100)} %`);
-  const chips = [["", "Todas"], ["alinear_bajar", "Para bajar"], ["alinear_subir", "Para subir"], ["ok", "Dentro de la regla"], ["revisar", "Revisar"], ["ml_inactiva", "ML inactiva"], ["sin_ml", "Sin ML"], ["sin_sku", "Sin SKU"], ["sin_precio", "Sin precio"]];
-  const countOf = (key) => rows.filter((row) => (!activeOnly || row.status === "ACTIVE") && (!key || row.state === key)).length;
-  return (
-    <div className="content-stack">
-      <section className="metric-grid ml-metric-grid">
-        <article className="metric-card"><Wallet size={20} /><span>Con precio de ML</span><strong>{number(summary.matched)}</strong><small className="muted">de {number(summary.total)} variantes</small></article>
-        <article className={`metric-card ${summary.toChangeActive ? "is-urgent" : ""}`}><TriangleAlert size={20} /><span>Para ajustar (activos)</span><strong>{number(summary.toChangeActive)}</strong><small className="muted">{summary.lower} bajar · {summary.raise} subir</small></article>
-        <article className="metric-card"><PackageCheck size={20} /><span>Dentro de la regla</span><strong>{number(summary.ok)}</strong><small className="muted">±2 % del objetivo</small></article>
-      </section>
-      <section className="panel">
-        <div className="panel-head">
-          <div><span className="eyebrow">Regla: precio de Shopify = precio de Mercado Libre − {Math.round(DISCOUNT * 100)} %</span><h2>Precios contra Mercado Libre</h2></div>
-          <label className="ml-search"><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por producto o SKU…" aria-label="Buscar" /></label>
-        </div>
-        <p className="muted small">Se cruza por SKU con la publicación activa que más vendió. Es solo una propuesta: no se cambia ningún precio en la tienda. Revisá el CSV y decidime cuáles aplicar (escribir en Shopify necesita tu aprobación y otro permiso).</p>
-        <div className="ml-tabs ml-filter-tabs" role="tablist" aria-label="Estado del precio">
-          {chips.map(([key, label]) => <button key={key || "todas"} type="button" role="tab" aria-selected={state === key} className={state === key ? "selected" : ""} onClick={() => setState(key)}>{label} ({countOf(key)})</button>)}
-        </div>
-        <div className="ml-toolbar">
-          <label className="small check-row"><input type="checkbox" checked={activeOnly} onChange={(event) => setActiveOnly(event.target.checked)} /> Solo productos activos</label>
-          <button type="button" className="ghost" onClick={() => downloadText(`shopify-precios-vs-ml-${argentinaToday()}.csv`, priceProposalCsv(shown))}>Descargar propuesta con promo ({shown.filter(promoChange).length})</button>
-        </div>
-        {shown.length === 0 ? <Empty title="Nada para mostrar" text="Probá con otro filtro." /> : (
-          <div className="table-scroll"><table className="sales-history-table ml-board-table">
-            <thead><tr><th>Producto</th><th>Estado</th><th>Shopify</th><th>ML</th><th>Objetivo</th><th>Dif.</th><th>Propuesta</th></tr></thead>
-            <tbody>{paged.rows.map((row) => {
-              const [label, tone] = PRICE_STATES[row.state];
-              return (
-                <tr key={row.variantId}>
-                  <td><strong>{row.title}</strong>{row.variantTitle ? <small className="muted"> · {row.variantTitle}</small> : null}<div className="muted small">{row.sku || "sin SKU"}{row.status !== "ACTIVE" ? ` · ${statusLabel(row.status)}` : ""}</div></td>
-                  <td data-label="Estado"><span className={`badge ${tone}`}>{label}</span></td>
-                  <td data-label="Shopify">{row.shopify > 0 ? money(row.shopify) : "—"}</td>
-                  <td data-label="ML">{row.ml && row.ml.price > 0 ? (row.ml.permalink ? <a href={row.ml.permalink} target="_blank" rel="noreferrer">{money(row.ml.price)}</a> : money(row.ml.price)) : "—"}{row.ml?.listings > 1 ? <small className="muted"> ({row.ml.listings} publicaciones)</small> : null}</td>
-                  <td data-label="Objetivo">{row.target != null ? money(row.target) : "—"}</td>
-                  <td data-label="Dif.">{pct(row.diff)}</td>
-                  <td data-label="Propuesta">{row.proposal != null ? <strong>{row.state === "alinear_bajar" ? "Bajar a " : "Subir a "}{money(row.proposal)}</strong> : "—"}</td>
-                </tr>
-              );
-            })}</tbody>
-          </table></div>
-        )}
-        <Pager paged={paged} label="variantes" />
-      </section>
-    </div>
-  );
-}
-
-// Lo que se vende en Mercado Libre y no está en la tienda: propuesta completa para revisar y, si se quiere, importar como BORRADOR.
 function Missing({ supabase, products, variants, session }) {
   const [full, setFull] = useState({ status: "loading", items: [] });
   const [query, setQuery] = useState("");
@@ -481,9 +383,10 @@ export function ShopifyBoard({ supabase, session, isAdmin, hiddenTabs = null, em
   // Desde el Centro de mejoras se abre directo en Productos con el problema elegido.
   const opened = useMemo(() => { try { const key = sessionStorage.getItem("poliplast-open-shopify"); sessionStorage.removeItem("poliplast-open-shopify"); return key || ""; } catch { return ""; } }, []);
   const openedTab = opened.startsWith("tab:") ? opened.slice(4) : "";
-  const [pickedTab, setTab] = useState(openedTab || (opened ? "productos" : "resumen"));
+  // «productos» y «precios» ya no son pestañas (30/11): un problema elegido se ve dentro de «Qué mejorar».
+  const [pickedTab, setTab] = useState(openedTab && !["productos", "precios"].includes(openedTab) ? openedTab : (opened && !openedTab ? "mejorar" : openedTab ? "mejorar" : "resumen"));
   const allowedTabs = TABS.filter(([key]) => canSee(email, hiddenTabs, "shopify", key));
-  const tab = allowedTabs.some(([key]) => key === pickedTab) ? pickedTab : allowedTabs[0]?.[0] || "";
+  const tab = pickedTab === "mejorar" && canSee(email, hiddenTabs, "shopify", "mejorar") ? "mejorar" : allowedTabs.some(([key]) => key === pickedTab) ? pickedTab : allowedTabs[0]?.[0] || "";
   const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -519,7 +422,6 @@ export function ShopifyBoard({ supabase, session, isAdmin, hiddenTabs = null, em
     setBusy(false);
   }
 
-  function pick(key) { setIssue(key); setTab("productos"); }
 
   return (
     <div className="content-stack ml-board shopify-board">
@@ -563,14 +465,12 @@ export function ShopifyBoard({ supabase, session, isAdmin, hiddenTabs = null, em
             </section>
             {data.days.length === 0 && <p className="muted small">Todavía no hay pedidos guardados: si la llave no tiene el permiso <code>read_orders</code>, aparecen en cero.</p>}
             <p className="muted small">Últimos 30 días: {number(month.current.orders)} pedidos · {money(month.current.amount)} (pedidos no cancelados, con IVA incluido tal cual los cobra Shopify).</p>
-            <Issues rows={rows} onPick={pick} />
+            <p className="muted small">Lo que hay que arreglar en la tienda está en Canales online → Productos → Mejoras.</p>
           </>
         )}
-        {data.status === "ready" && data.products.length > 0 && tab === "mejorar" && <Issues rows={rows} onPick={pick} />}
-        {data.status === "ready" && data.products.length > 0 && tab === "productos" && <Products rows={rows} issue={issue} setIssue={setIssue} />}
-        {data.status === "ready" && data.products.length > 0 && tab === "precios" && <Prices products={data.products} variants={data.variants} mlItems={data.mlItems || []} />}
+        {data.status === "ready" && data.products.length > 0 && tab === "mejorar" && <Products rows={rows} issue={issue} setIssue={setIssue} />}
         {data.status === "ready" && data.products.length > 0 && tab === "faltan" && <Missing supabase={supabase} products={data.products} variants={data.variants} session={session} />}
-        {data.status === "ready" && data.products.length > 0 && tab === "operacion" && <Operation orders={data.orders || []} checkouts={data.checkouts || []} />}
+        {data.status === "ready" && data.products.length > 0 && tab === "operacion" && <Operation orders={data.orders || []} />}
         {data.status === "ready" && data.products.length > 0 && tab === "ordenar" && <Organize products={data.products} variants={data.variants} session={session} />}
       </div>
     </div>

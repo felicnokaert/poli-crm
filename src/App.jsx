@@ -51,6 +51,7 @@ const MapaCobertura = lazyNamed(() => import("./MapaCobertura"), "MapaCobertura"
 const LOGISTICS_NATIVE = new Set(["dosificado", "conteo", "etiquetas"]);
 const Facturacion = lazyNamed(() => import("./Facturacion.jsx"), "default");
 const Compras = lazyNamed(() => import("./Compras.jsx"), "default");
+const RunningOutPanel = lazyNamed(() => import("./Compras.jsx"), "RunningOutPanel");
 const RecibosNativo = lazyNamed(() => import("./RecibosNativo.jsx"), "default");
 const EntregasNativa = lazyNamed(() => import("./EntregasNativa"), "default");
 const DosificadoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "DosificadoNativo");
@@ -82,7 +83,7 @@ import { makeRequestsApi } from "./prospect-requests.mjs";
 import { planTasks } from "./trello-plan-import.mjs";
 import { applyTrelloUpdates } from "./trello-json-import.mjs";
 import { mlCallbackParams } from "./ml-callback.mjs";
-import { isChannelAdmin } from "./user-channels.mjs";
+import { isChannelAdmin, noteMyRole } from "./user-channels.mjs";
 import { readTheme } from "./theme.mjs";
 import { canSeeRapypMap, ownsFelipeTools } from "./personal-tools.mjs";
 const Sales = lazy(() => import("./Sales"));
@@ -133,6 +134,8 @@ import { AppReports, ReportProblem } from "./ReportProblem.jsx";
 import { NotificationBell } from "./NotificationBell.jsx";
 import { buildNotifications } from "./notifications.mjs";
 import { useOpsAlerts } from "./hooks/useOpsAlerts.js";
+import { useEntregasEvents } from "./hooks/useEntregasEvents.js";
+import { applyPrefs, cleanPrefs, entregasNews } from "./notification-prefs.mjs";
 import { adminFetch } from "./admin-api.mjs";
 import { EntregasEmbed } from "./MaquetaFrame.jsx";
 import { ExpeditionChip, ExpeditionGate, readExpeditionWho, saveExpeditionWho, useExpeditionOperators } from "./ExpeditionGate.jsx";
@@ -224,10 +227,12 @@ export default function App() {
   const [previewRole, setPreviewRole] = useState(() => { try { return localStorage.getItem(PREVIEW_ROLE_KEY) || "admin"; } catch { return "admin"; } });
   // Equipo y cuentas (prueba): roles y módulos de cada persona, guardados en este navegador.
   const signedEmail = session?.user?.email || "";
+  const myAccess = useMyAccess({ online: Boolean(onlineConfigured && session), supabase, email: signedEmail });
+  // 30/11: el perfil «Administrador» (Equipo y cuentas) también es administrador en toda la app.
+  noteMyRole(signedEmail, myAccess.role);
   const isAdminUser = !onlineConfigured || isChannelAdmin(signedEmail);
   const teamStore = useTeamStore({ online: Boolean(onlineConfigured && session), supabase, isAdmin: isAdminUser });
   const team = teamStore.team;
-  const myAccess = useMyAccess({ online: Boolean(onlineConfigured && session), supabase, email: signedEmail });
   const accessFor = (value) => {
     if (String(value).startsWith("person:")) return team.find((person) => `person:${person.email}` === value) || { role: "comercial" };
     return { role: value || "admin", overrides: {} };
@@ -250,6 +255,17 @@ export default function App() {
   // Si a esta cuenta le quitaron la pantalla (por permiso o por su rol), cae en la primera que sí puede ver.
   const viewAllowed = (id) => canSeeModule(signedEmail, deniedModules, id) && accessAllows(previewAccess, id);
   const view = viewAllowed(pickedView) ? pickedView : (viewAllowed("dashboard") ? "dashboard" : firstAllowedView(signedEmail, deniedModules));
+  // 30/11: Base técnica vive dentro de Academia (pestaña «Fichas técnicas») y el Centro de mejoras dentro de
+  // Productos (pestaña «Mejoras»); los enlaces viejos llevan ahí.
+  useEffect(() => {
+    if (pickedView === "techdocs") {
+      try { sessionStorage.setItem("poliplast-academy-section", "technical"); } catch { /* abre Academia igual */ }
+      setView("academy");
+    } else if (pickedView === "mejoras") {
+      try { sessionStorage.setItem("poliplast-productos-tab", "mejoras"); } catch { /* abre Productos igual */ }
+      setView("productos");
+    }
+  }, [pickedView]);
   useEffect(() => { try { sessionStorage.setItem(VIEW_KEY, view); } catch { /* sin almacenamiento */ } }, [view]);
   // Cuenta de expedición (compartida): antes de usar la app se elige quién es y el depósito.
   // 30/11 (Felipe): «¿Quién sos?» SOLO para la cuenta compartida de expedición; el resto firma con su nombre (o el de su mail).
@@ -276,7 +292,10 @@ export default function App() {
   }, [session, isAdminUser]);
   // Clientes de la cartera sin mail (27/11): el conteo va en la pestaña y en la campanita.
   const clientsWithoutEmail = useMemo(() => myClientsWithoutEmail(data.clients || []).length, [data.clients]);
-  const notificationItems = useMemo(() => buildNotifications({ tasks: data.tasks || [], alerts: opsAlerts || [], reports: teamReports, noEmail: clientsWithoutEmail, today: today(), allows: (module) => accessAllows(previewAccess, module) }), [data.tasks, opsAlerts, teamReports, previewAccess, clientsWithoutEmail]);
+  // 30/11: cada uno elige qué avisos recibe (data.notificationPrefs); de Entregas, sus pedidos o todos.
+  const notifyPrefs = useMemo(() => cleanPrefs(data.notificationPrefs), [data.notificationPrefs]);
+  const entregasEvents = useEntregasEvents(onlineConfigured && session ? supabase : null, accessAllows(previewAccess, "entregas") && !notifyPrefs.off.includes("Entregas"));
+  const notificationItems = useMemo(() => applyPrefs(buildNotifications({ tasks: data.tasks || [], alerts: opsAlerts || [], reports: teamReports, noEmail: clientsWithoutEmail, today: today(), allows: (module) => accessAllows(previewAccess, module), extra: entregasNews(entregasEvents, { email: signedEmail, userId: session?.user?.id || "", scope: notifyPrefs.entregas }) }), notifyPrefs), [data.tasks, opsAlerts, teamReports, previewAccess, clientsWithoutEmail, entregasEvents, signedEmail, notifyPrefs]);
   const markNotificationsRead = useCallback((ids) => setData((current) => ({ ...current, notificationsRead: [...new Set([...(current.notificationsRead || []), ...ids])].slice(-600) })), []);
   const setHomeLayout = useCallback((layout) => setData((current) => ({ ...current, homeLayout: layout })), []);
   const [mapTab, setMapTab] = useState("aplicadores");
@@ -799,7 +818,7 @@ export default function App() {
           onOpenPalette={() => setShowPalette(true)}
           onOpenShortcuts={() => setShowShortcutsHelp(true)}
           onReport={() => setShowReport(true)}
-          notifications={<NotificationBell items={notificationItems} read={data.notificationsRead || EMPTY_ARRAY} onRead={markNotificationsRead} onNavigate={(item) => { if (item.taskId) setSelectedTaskId(item.taskId); else { if (item.clientsTab) setClientsTab(item.clientsTab); setView(item.view); } }} />}
+          notifications={<NotificationBell items={notificationItems} prefs={notifyPrefs} onPrefs={(next) => setData((current) => ({ ...current, notificationPrefs: cleanPrefs(next) }))} read={data.notificationsRead || EMPTY_ARRAY} onRead={markNotificationsRead} onNavigate={(item) => { if (item.taskId) setSelectedTaskId(item.taskId); else { if (item.clientsTab) setClientsTab(item.clientsTab); setView(item.view); } }} />}
           profileLabel={data.profileName || session?.user?.email || ""}
           onLogConversation={LOG_CONVERSATION_VIEWS.includes(view) ? () => setShowForm(true) : null}
         />
@@ -1024,15 +1043,10 @@ export default function App() {
             <MercadoLibreBoard hiddenTabs={deniedModules} email={session?.user?.email} supabase={supabase} session={session} isAdmin={isChannelAdmin(session?.user?.email)} canSeeAds={isFelipeTools} ads={data.mlAds || {}} onAdsChange={(next) => setData((current) => ({ ...current, mlAds: next }))} />
           </Suspense>
         )}
-        {view === "stock" && <StockView supabase={onlineConfigured && session ? supabase : null} isAdmin={isAdminUser} />}
+        {view === "stock" && <StockView supabase={onlineConfigured && session ? supabase : null} isAdmin={isAdminUser} runningOut={onlineConfigured && session && (isAdminUser || accessAllows(myAccess, "compras")) ? <Suspense fallback={<p className="muted">Cargando…</p>}><RunningOutPanel supabase={supabase} /></Suspense> : null} />}
         {view === "productos" && (
           <Suspense fallback={<Splash text="Cargando Productos…" />}>
-            <ProductHub supabase={supabase} isAdmin={isChannelAdmin(session?.user?.email)} userEmail={session?.user?.email || ""} />
-          </Suspense>
-        )}
-        {view === "mejoras" && (
-          <Suspense fallback={<Splash text="Cargando el Centro de mejoras…" />}>
-            <ImprovementCenter supabase={supabase} session={session} isAdmin={isChannelAdmin(session?.user?.email)} onOpen={setView} />
+            <ProductHub supabase={supabase} isAdmin={isChannelAdmin(session?.user?.email)} userEmail={session?.user?.email || ""} improvements={viewAllowed("mejoras") && accessAllows(previewAccess, "productos", "Mejoras") ? <Suspense fallback={<Splash text="Cargando mejoras…" />}><ImprovementCenter supabase={supabase} session={session} isAdmin={isChannelAdmin(session?.user?.email)} onOpen={setView} /></Suspense> : null} />
           </Suspense>
         )}
         {view === "shopify" && (
@@ -1049,6 +1063,7 @@ export default function App() {
               setData={setData}
               supabase={supabase}
               userEmail={session?.user?.email}
+              technical={viewAllowed("techdocs") && accessAllows(previewAccess, "academy", "Fichas técnicas") ? <Suspense fallback={<Splash text="Cargando fichas técnicas…" />}><TechnicalDocumentsAdmin session={session} /></Suspense> : null}
             />
           </Suspense>
         )}
@@ -1061,6 +1076,7 @@ export default function App() {
             sellerName={data.profileName || ""}
             userId={session?.user?.id || ""}
             isAdmin={isAdminUser}
+            canPrices={isAdminUser || accessAllows(myAccess, "quoter", "Precios y condiciones")}
             who={String(session?.user?.email || "")}
             onFollowUp={({ number, client }) => setData((current) => ({ ...current, tasks: [...(current.tasks || []), { ...blankTask(), id: crypto.randomUUID(), company: client || "Sin empresa", clientId: (current.clients || []).find((item) => String(item.company || "").toLowerCase() === String(client || "").toLowerCase())?.id || "", title: `Seguimiento de cotización ${number}${client ? ` · ${client}` : ""}`, dueDate: businessDaysFromToday(2), priority: "Media", source: "quote-followup", quoteNumber: number, done: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }] }))}
             onCloseFollowUp={(number) => setData((current) => ({ ...current, tasks: (current.tasks || []).map((task) => (task.source === "quote-followup" && task.quoteNumber === number && !task.done ? { ...task, done: true, completedAt: new Date().toISOString(), updatedAt: new Date().toISOString() } : task)) }))}
@@ -1087,11 +1103,6 @@ export default function App() {
               {shownMapTab === "prospectos" && <MapaCobertura key="prospectos" modo="prospectos" prospects={data.prospects || []} clients={[]} onSetClientType={setClientType} onApplyLocations={applyClientLocations} userEmail={session?.user?.email} />}
             </Suspense>
           </>
-        )}
-        {view === "techdocs" && (
-          <Suspense fallback={<Splash text="Cargando base técnica…" />}>
-            <TechnicalDocumentsAdmin session={session} />
-          </Suspense>
         )}
         {view === "profile" && (
           <Suspense fallback={<Splash text="Cargando perfil…" />}>

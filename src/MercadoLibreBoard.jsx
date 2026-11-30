@@ -191,7 +191,7 @@ function Summary({ accounts, metricsBySeller, seller, items, nickname, permalink
             </div>
           </div>
           <div className={`ml-chart-layout ${stacked.length ? "has-accounts" : ""}`}>
-            <DailyChart days={stats.series} metric={metric} currency={currency} stacks={stacked} tone={seller && perAccount[0] ? perAccount[0].tone : ""} />
+            <DailyChart days={stats.series} metric={metric} currency={currency} stacks={stacked} tone={seller && perAccount[0] ? perAccount[0].tone : ""} previous={stats.previousSeries} periodLabel={period === 7 ? "semana anterior" : `${period} días anteriores`} />
             {stacked.length > 0 && (
               <aside className="ml-by-account" aria-label="Por cuenta">
                 <span className="eyebrow">Por cuenta · {CHART_METRICS.find(([key]) => key === metric)?.[1].toLowerCase()}</span>
@@ -429,7 +429,9 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
   // 24/10: 8 pestañas eran demasiadas; se agrupan en 4 (Felipe: "organizarlo mejor").
   const tabGroups = [
     ["resumen", "Resumen", ["resumen"]],
-    ["publicaciones", "Publicaciones", ["publicaciones", "mejorar"]],
+    // 30/11 (Felipe: «una sola lista de mejoras»): «Qué mejorar» ya no es subpestaña; la lista está en
+    // Canales online → Productos → Mejoras y desde ahí se abre este detalle por publicación.
+    ["publicaciones", "Publicaciones", ["publicaciones", ...(pickedTab === "mejorar" ? ["mejorar"] : [])]],
     ["mercado", "Mercado", ["competencia", "tendencias"]],
     ["dinero", "Dinero", ["stock", ...(canSeeAds ? ["publicidad"] : [])]],
   ].filter(([key]) => canSee(email, hiddenTabs, "mercadolibre", key));
@@ -470,6 +472,7 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
       {items && items.length > 0 && tab === "resumen" && (
         <Summary ads={ads} canSeeAds={canSeeAds} accounts={accounts} metricsBySeller={metricsBySeller} seller={seller} items={items} nickname={nickname} permalinks={permalinks} onIssue={showIssue} isAdmin={isAdmin} session={session} supabase={supabase} onReload={() => setReload((value) => value + 1)} />
       )}
+      {items && items.length > 0 && tab === "mejorar" && <p className="muted small">Detalle por publicación de la lista de Productos → Mejoras. <button type="button" className="secondary" onClick={() => setTab("publicaciones")}>Ver todas las publicaciones</button></p>}
       {items && items.length > 0 && tab === "mejorar" && isAdmin && session && <MlFixPanel session={session} nickname={nickname} />}
       {items && items.length > 0 && tab === "mejorar" && <MlImprove supabase={supabase} items={items} seller={seller} nickname={nickname} />}
       {items && items.length > 0 && tab === "stock" && <MlEconomics supabase={supabase} session={session} isAdmin={isAdmin} items={items} seller={seller} nickname={nickname} />}

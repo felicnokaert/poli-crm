@@ -1,4 +1,4 @@
-import { Boxes, Building2, Calculator, ChevronRight, Menu, X, ClipboardList, Database, FileCheck2, GraduationCap, Inbox, LayoutDashboard, ListChecks, MapPin, MessageCircle, ReceiptText, Search, ShoppingBag, Store, Truck, UserCog, Tags, PackageSearch, FlaskConical, Receipt, FileText, ShoppingCart, Map as MapIcon, Users, MessageSquareWarning, PanelLeftClose, PanelLeftOpen, Warehouse } from "lucide-react";
+import { Boxes, Building2, Calculator, ChevronRight, Menu, X, ClipboardList, Database, GraduationCap, Inbox, LayoutDashboard, MapPin, MessageCircle, ReceiptText, Search, ShoppingBag, Store, Truck, UserCog, Tags, PackageSearch, FlaskConical, Receipt, FileText, ShoppingCart, Map as MapIcon, Users, MessageSquareWarning, PanelLeftClose, PanelLeftOpen, Warehouse } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { onlineConfigured } from "./online";
@@ -29,7 +29,6 @@ export const NAV_GROUPS = [
     ["mercadolibre", "Mercado Libre", Store],
     ["shopify", "Shopify", ShoppingBag],
     ["productos", "Productos", Boxes],
-    ["mejoras", "Centro de mejoras", ListChecks],
   ]],
   ["Logística", [
     ["stock", "Stock", Warehouse],
@@ -46,7 +45,6 @@ export const NAV_GROUPS = [
   ["Equipo", [
     ["tasks", "Tareas", ClipboardList],
     ["academy", "Academia", GraduationCap],
-    ["techdocs", "Base técnica", FileCheck2],
   ]],
   ["Configuración", [
     ["plan", "Cómo queda la app", MapIcon],

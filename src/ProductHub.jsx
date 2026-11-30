@@ -61,19 +61,22 @@ function Detail({ row }) {
 // 28/11 (Felipe: «Catálogo ↔ Mercado Libre es repetitivo, habría que hacer una fusión»): el cruce catálogo ↔ ML (fotos,
 // SKU, descripción) pasa de Base técnica a Productos. «Subir fotos» queda adentro, plegado, solo para lo que no está
 // publicado en ningún canal (las fotos de lo publicado salen de las publicaciones).
-export function ProductHub({ supabase, isAdmin = false, userEmail = "" }) {
-  const [tab, setTab] = useState("canales");
+// 30/11 (Felipe): el Centro de mejoras es la pestaña «Mejoras» de Productos (un módulo menos).
+export function ProductHub({ supabase, isAdmin = false, userEmail = "", improvements = null }) {
+  const [tab, setTab] = useState(() => { try { const key = sessionStorage.getItem("poliplast-productos-tab"); sessionStorage.removeItem("poliplast-productos-tab"); return key === "mejoras" && improvements ? key : "canales"; } catch { return "canales"; } });
   const tabs = (
     <div className="segmented ph-tabs" role="tablist" aria-label="Productos">
       <button type="button" role="tab" aria-selected={tab === "canales"} className={tab === "canales" ? "selected" : ""} onClick={() => setTab("canales")}>Por canal</button>
       <button type="button" role="tab" aria-selected={tab === "ranking"} className={tab === "ranking" ? "selected" : ""} onClick={() => setTab("ranking")}>Ranking de ventas</button>
       <button type="button" role="tab" aria-selected={tab === "costos"} className={tab === "costos" ? "selected" : ""} onClick={() => setTab("costos")}>Costos y kits</button>
       <button type="button" role="tab" aria-selected={tab === "catalogo"} className={tab === "catalogo" ? "selected" : ""} onClick={() => setTab("catalogo")}>Catálogo y fotos</button>
+      {improvements ? <button type="button" role="tab" aria-selected={tab === "mejoras"} className={tab === "mejoras" ? "selected" : ""} onClick={() => setTab("mejoras")}>Mejoras</button> : null}
     </div>
   );
   return (
     <div className="content-stack">
       {tabs}
+      {tab === "mejoras" && improvements}
       {tab === "ranking" && <ProductRanking supabase={supabase} isAdmin={isAdmin} />}
       {tab === "canales" && <ProductChannels supabase={supabase} />}
       {tab === "costos" && <ProductCosts supabase={supabase} isAdmin={isAdmin} />}
@@ -92,7 +95,8 @@ export function ProductHub({ supabase, isAdmin = false, userEmail = "" }) {
 
 function ProductChannels({ supabase }) {
   const [state, setState] = useState({ status: "loading", rows: [], dollar: null });
-  const [filter, setFilter] = useState("todos");
+  // Desde «Qué atender hoy» se abre ya filtrado (ej. Shopify fuera de la regla).
+  const [filter, setFilter] = useState(() => { try { const key = sessionStorage.getItem("poliplast-open-productos"); sessionStorage.removeItem("poliplast-open-productos"); return key || "todos"; } catch { return "todos"; } });
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState("");
 

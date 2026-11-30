@@ -46,3 +46,46 @@ export function catalogContext(view, { max = 12 } = {}) {
   }
   return lines.join('\n');
 }
+
+// 30/11 (pedido del chat de Poliplast App): filtros por cuenta, estado y texto para «Catálogo: quién gana».
+export function filterCatalog(rows = [], { account = '', state = '', text = '' } = {}) {
+  const query = String(text || '').trim().toLowerCase();
+  return rows.filter((row) => (!account || String(row.seller_id) === String(account))
+    && (!state || (state === 'pierdo' ? row.state.order <= 1 : row.status === state))
+    && (!query || `${row.product_name} ${row.item_id} ${row.winner || ''}`.toLowerCase().includes(query)));
+}
+
+// Todas las ofertas de un mismo producto de catálogo, lado a lado y de la más barata a la más cara: las nuestras
+// (de todas las cuentas que lo publican) y las de otros vendedores que guardó la revisión del catálogo.
+export function catalogOffers(row, catalogRows = [], competitors = [], { nickname = {} } = {}) {
+  if (!row) return { offers: [], oursCount: 0 };
+  const siblings = row.product_id ? catalogRows.filter((entry) => entry.product_id === row.product_id) : [row];
+  const ourIds = new Set(siblings.map((entry) => entry.item_id));
+  const offers = siblings.map((entry) => ({
+    id: entry.item_id,
+    ours: true,
+    who: nickname[entry.seller_id] || `cuenta ${entry.seller_id}`,
+    price: entry.our_price == null ? null : Number(entry.our_price),
+    permalink: entry.permalink || '',
+    winner: entry.status === 'winning' || (entry.winner_item_id && entry.winner_item_id === entry.item_id),
+  }));
+  const seen = new Set(offers.map((offer) => offer.id));
+  for (const item of competitors) {
+    if (!ourIds.has(item.our_item_id) || seen.has(item.id) || item.added_by !== 'catalogo') continue;
+    seen.add(item.id);
+    offers.push({
+      id: item.id,
+      ours: false,
+      who: item.seller_nickname || item.competitor_name || `vendedor ${item.seller_id || ''}`.trim(),
+      price: item.price == null ? null : Number(item.price),
+      permalink: item.permalink || '',
+      freeShipping: Boolean(item.free_shipping),
+      full: item.logistic_type === 'fulfillment',
+      winner: siblings.some((entry) => entry.winner_item_id && entry.winner_item_id === item.id),
+    });
+  }
+  offers.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
+  const cheapest = offers.find((offer) => offer.price != null)?.price ?? null;
+  for (const offer of offers) offer.vsCheapest = cheapest && offer.price != null ? Math.round(((offer.price - cheapest) / cheapest) * 1000) / 10 : null;
+  return { offers, oursCount: siblings.length };
+}

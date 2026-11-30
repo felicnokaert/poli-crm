@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { conteoDb } from './conteo-db.js';
 import { useConfirm } from '../ConfirmDialog.jsx';
 import { usePaged, Pager } from '../Pager.jsx';
@@ -7,7 +7,7 @@ import { getPersona, getDeposito, adminDeApp, setIdentidad, personaDeLaApp, eleg
 import './dosificado.css';
 import './etiquetas.css';
 import Devoluciones from './Devoluciones.jsx';
-import { cortesDeHoy, cortesPorLlegada, equipo } from './tableroCortes.mjs';
+import { cortesDeHoy, cortesPorLlegada, equipo, despachoDe, historicoCortes, sumaHistorico } from './tableroCortes.mjs';
 
 // Etiquetas NATIVA de Poliplast App (28/11, Felipe: «una sola app, como Contabilium»). Es la misma pantalla de la app de conteo
 // (poliplast-app src/Etiquetas.jsx), con la misma base (etq_*) y la misma lógica: escáner con cámara, pendientes de Mercado
@@ -113,7 +113,7 @@ function Publicaciones({ lineas }) {
   );
 }
 
-const TABS_ETQ = [['escanear', 'Escanear'], ['pendientes', 'Pendientes'], ['historial', 'Hecho'], ['devoluciones', 'Devoluciones'], ['cortes', 'Cortes']];
+const TABS_ETQ = [['escanear', 'Escanear'], ['pendientes', 'Pendientes'], ['historial', 'Hecho'], ['devoluciones', 'Devoluciones'], ['cortes', 'Cortes'], ['historico', 'Histórico']];
 
 /** Props: persona y deposito (quién sos de la app), admin ({nombre, pin} de la sesión de la app o null), productividad (permiso), tabs (ids permitidos). */
 export default function Etiquetas({ persona = '', deposito = '', admin: adminApp = null, productividad = false, tabs = null, verMails = false }) {
@@ -287,6 +287,7 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
           {tab === 'pendientes' && <Pendientes porId={porId} escaneos={escaneos} avisar={avisar} />}
           {tab === 'devoluciones' && <Devoluciones avisar={avisar} />}
           {tab === 'cortes' && <Cortes admin={admin} avisar={avisar} verMails={verMails} />}
+          {tab === 'historico' && <Historico />}
           {tab === 'historial' &&<Historial por={por} canceladas={canceladas} escaneos={escaneos} admin={admin} recargar={recargar} avisar={avisar} escanear={escanear} />}
         </div>
       </div>
@@ -566,8 +567,27 @@ const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', '
 const ESTADOS = { '': 'Normal', con: 'Con corte', sin: 'Sin corte', feriado: 'Feriado' };
 const SIGUIENTE = { '': 'con', con: 'sin', sin: 'feriado', feriado: '' };
 
+/* Una tarjeta de «Cortes de hoy». 30/11 (Felipe: «sale primero verde y después amarilla»): sin la lista de pendientes no se
+   sabe si faltó algo, así que un corte pasado no se pinta «✓ Cerrado» en verde hasta saberlo. */
+const ETQ_TC = { cerrado: ['etq-tc-ok', 'Cerrado'], preparacion: ['etq-tc-ahora', 'En preparación'], pendiente: ['etq-tc-prox', 'Pendiente'], total: ['etq-tc-total', ''] };
+function TarjetaCorte({ t, titulo, sub = '', total = false }) {
+  const sinSaber = t.estado === 'cerrado' && !t.sabePendientes;
+  const [cls, txt] = sinSaber ? ['etq-tc-prox', 'Cerrado'] : ETQ_TC[t.estado];
+  const fin = t.estado === 'cerrado' && t.pendientes ? 'etq-tc-mal' : '';
+  const chip = total ? (t.sabePendientes ? (t.pendientes ? 'Faltan ' + t.pendientes : '✓ Todo escaneado') : 'Hoy') : t.estado === 'cerrado' && !sinSaber ? (t.pendientes ? 'Cerrado con faltantes' : '✓ Cerrado') : txt;
+  return (
+    <div className={'etq-tc ' + cls + (fin ? ' ' + fin : '')}>
+      <div className="etq-tc-top"><b>{titulo}</b><span>{chip}</span></div>
+      {sub ? <div className="etq-tc-sub">{sub}</div> : null}
+      <div className="etq-tc-num"><div><b>{t.envios}</b><span>{t.envios === 1 ? 'etiqueta' : 'etiquetas'}</span></div><div><b>{t.unidades}</b><span>{t.unidades === 1 ? 'unidad' : 'unidades'}</span></div></div>
+      {t.envios > 0 && <div className="etq-barra chica"><i style={{ width: Math.round((100 * t.escaneadas) / t.envios) + '%' }} className={t.pendientes || !t.sabePendientes ? '' : 'ok'} /></div>}
+      <div className={'etq-tc-pend' + (t.pendientes ? ' mal' : '')}>{!t.envios ? 'Sin etiquetas' : !t.sabePendientes ? t.escaneadas + ' escaneadas' : t.pendientes ? 'Faltan ' + t.pendientes + ' · ' + t.escaneadas + ' escaneadas' : '✓ Todo escaneado'}</div>
+    </div>
+  );
+}
+
 /* 27/11 (idea de la reunión de Diego): «Cortes de hoy» con colores y «Productividad del equipo». Lo ven todos; se actualiza solo cada minuto. */
-function Tablero({ cortes, admin }) {
+function Tablero({ cortes, admin, despacho = null }) {
   const [esc, setEsc] = useState(null);
   const [pend, setPend] = useState(null);
   const [pendLista, setPendLista] = useState(null);
@@ -591,7 +611,10 @@ function Tablero({ cortes, admin }) {
     for (let i = 0; i < sinDato.length; i += 50) {
       const q = await crm({ ruta: 'lookup', ids: sinDato.slice(i, i + 50) });
       if (!q || !q.ok) break;
-      (q.shipments || []).forEach((x) => { if (x.found) guardarLlegada(x.id, x.date_created); });
+      const nuevas = [];
+      (q.shipments || []).forEach((x) => { if (x.found) { guardarLlegada(x.id, x.date_created); if (x.date_created) nuevas.push({ envio: String(x.id), llegada: x.date_created }); } });
+      // 30/11: se guarda también en la base (para el Histórico y el archivo de seguimiento); si la función no existe, sigue igual
+      if (nuevas.length) { try { await supabase.rpc('etq_guardar_llegadas', { p_items: nuevas }); } catch { /* sin la función todavía */ } }
     }
     // todo junto: un solo cambio en pantalla (si la lista de pendientes falló, queda la anterior)
     setEsc(lista); setAhora(new Date()); setLleg((n) => n + 1);
@@ -600,9 +623,8 @@ function Tablero({ cortes, admin }) {
   useEffect(() => { cargar(); const t = setInterval(cargar, 60000); return () => clearInterval(t); }, [cargar]);
   if (!esc) return <div className="dz-panel"><div className="dz-muted">Cargando el tablero…</div></div>;
   const c = cortesDeHoy(esc, cortes, ahora, pend);
-  const cl = cortesPorLlegada(esc, cortes, ahora, pendLista, llegadas);
+  const cl = cortesPorLlegada(esc, cortes, ahora, pendLista, llegadas, despacho);
   const eq = equipo(esc, ahora);
-  const ETQ = { cerrado: ['etq-tc-ok', 'Cerrado'], preparacion: ['etq-tc-ahora', 'En preparación'], pendiente: ['etq-tc-prox', 'Pendiente'] };
   return (
     <>
       <div className="dz-panel">
@@ -619,23 +641,11 @@ function Tablero({ cortes, admin }) {
         <div className="dz-label">Cortes de hoy</div>
         <div className="dz-muted etq-tc-ayuda">Cada corte junta las etiquetas que llegaron hasta su hora y se preparan hasta el corte siguiente.</div>
         <div className="etq-tcortes">
-          {cl.tarjetas.map((t) => {
-            // 30/11 (Felipe: «sale primero verde y después amarilla»): sin la lista de pendientes no se sabe si faltó algo,
-            // así que un corte pasado no se pinta «✓ Cerrado» en verde hasta saberlo.
-            const sinSaber = t.estado === 'cerrado' && !t.sabePendientes;
-            const [cls, txt] = sinSaber ? ['etq-tc-prox', 'Cerrado'] : ETQ[t.estado];
-            const fin = t.estado === 'cerrado' && t.pendientes ? 'etq-tc-mal' : '';
-            return (
-              <div key={t.hora} className={'etq-tc ' + cls + (fin ? ' ' + fin : '')}>
-                <div className="etq-tc-top"><b>{pad(t.hora)}:00</b><span>{t.estado === 'cerrado' && !sinSaber ? (t.pendientes ? 'Cerrado con faltantes' : '✓ Cerrado') : txt}</span></div>
-                <div className="etq-tc-num"><div><b>{t.envios}</b><span>{t.envios === 1 ? 'etiqueta' : 'etiquetas'}</span></div><div><b>{t.unidades}</b><span>{t.unidades === 1 ? 'unidad' : 'unidades'}</span></div></div>
-                {t.envios > 0 && <div className="etq-barra chica"><i style={{ width: Math.round((100 * t.escaneadas) / t.envios) + '%' }} className={t.pendientes || !t.sabePendientes ? '' : 'ok'} /></div>}
-                <div className={'etq-tc-pend' + (t.pendientes ? ' mal' : '')}>{!t.envios ? 'Sin etiquetas' : !t.sabePendientes ? t.escaneadas + ' escaneadas' : t.pendientes ? 'Faltan ' + t.pendientes + ' · ' + t.escaneadas + ' escaneadas' : '✓ Todo escaneado'}</div>
-              </div>
-            );
-          })}
+          {cl.tarjetas.map((t) => <TarjetaCorte key={t.hora} t={t} titulo={pad(t.hora) + ':00'} />)}
+          {cl.tramo && <TarjetaCorte t={cl.tramo} titulo={'Hasta ' + pad(Math.max(cl.tramo.colecta, cl.tramo.flex)) + ':00'} sub={'Colecta ' + pad(cl.tramo.colecta) + ':00 · Flex ' + pad(cl.tramo.flex) + ':00'} />}
+          <TarjetaCorte t={{ ...cl.total, estado: 'total' }} titulo="Total del día" total />
         </div>
-        {cl.despues.envios > 0 && <div className="dz-muted">Llegaron después del último corte: <b>{cl.despues.envios}</b> etiquetas ({cl.despues.unidades} unidades) · van al primer corte de mañana.</div>}
+        {cl.despues.envios > 0 && <div className="dz-muted">Llegaron después {cl.tramo ? 'de la Flex' : 'del último corte'}: <b>{cl.despues.envios}</b> etiquetas ({cl.despues.unidades} unidades) · van al primer corte del próximo día hábil.</div>}
       </div>
       {/* 27/11 (Felipe): productividad por persona, nunca para operarios (ver verProductividad en tableroCortes.mjs) */}
       {VER_PRODUCTIVIDAD && <div className="dz-panel">
@@ -658,6 +668,85 @@ function Tablero({ cortes, admin }) {
     </>
   );
 }
+/* ---------------- 30/11 (Diego): «Histórico» de cortes, como su planilla: por día, cada corte (etiquetas y unidades), el
+   último tramo (hasta la colecta/Flex), totales del día y % de cada corte; abajo la suma del período. Por hora de LLEGADA
+   (etq_escaneos.llegada); si un escaneo viejo no la tiene, cuenta por hora de escaneo. ---------------- */
+const DIAS_SEM = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+const hoyAR = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
+const masDias = (f, n) => { const d = new Date(f + 'T12:00:00-03:00'); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }); };
+function periodoHist(id) {
+  const h = hoyAR(); const dow = new Date(h + 'T12:00:00-03:00').getDay(); const lunes = masDias(h, -((dow + 6) % 7));
+  if (id === 'semana') return [lunes, h];
+  if (id === 'pasada') return [masDias(lunes, -7), masDias(lunes, -1)];
+  if (id === 'mes') return [h.slice(0, 8) + '01', h];
+  const ini = new Date(h.slice(0, 8) + '01T12:00:00-03:00'); ini.setMonth(ini.getMonth() - 1);
+  const p = ini.toLocaleDateString('en-CA'); return [p, masDias(h.slice(0, 8) + '01', -1)];
+}
+function Historico() {
+  const [per, setPer] = useState('semana');
+  const [datos, setDatos] = useState(null);
+  useEffect(() => {
+    let vivo = true; setDatos(null);
+    (async () => {
+      const [desde, hasta] = periodoHist(per);
+      const { data: cfg } = await supabase.from('etq_config').select('key,value').in('key', ['cortes', 'despacho']);
+      const c = {}; (cfg || []).forEach((r) => { c[r.key] = r.value; });
+      const cortes = Array.isArray(c.cortes) ? c.cortes : [8, 10, 12];
+      const ini = new Date(masDias(desde, -4) + 'T00:00:00-03:00').toISOString(); const fin = new Date(masDias(hasta, 2) + 'T00:00:00-03:00').toISOString();
+      let filas = [];
+      for (let from = 0; from < 20000; from += 1000) {
+        let r = await supabase.from('etq_escaneos').select('envio,creado,estado,lineas,llegada').gte('creado', ini).lt('creado', fin).order('creado').range(from, from + 999);
+        if (r.error) r = await supabase.from('etq_escaneos').select('envio,creado,estado,lineas').gte('creado', ini).lt('creado', fin).order('creado').range(from, from + 999); // antes de la columna llegada
+        filas = filas.concat(r.data || []);
+        if (!r.data || r.data.length < 1000) break;
+      }
+      const dias = historicoCortes(filas, cortes, despachoDe(c.despacho), desde, hasta);
+      if (vivo) setDatos({ cortes, despacho: despachoDe(c.despacho), dias, suma: sumaHistorico(dias, cortes), sinLlegada: filas.filter((e) => !e.llegada).length, n: filas.length });
+    })().catch(() => { if (vivo) setDatos({ error: true }); });
+    return () => { vivo = false; };
+  }, [per]);
+  const csv = () => {
+    const { cortes, dias, suma } = datos;
+    const cab = ['Día', 'Fecha', ...cortes.flatMap((h) => [pad(h) + ':00 etiquetas', pad(h) + ':00 unidades']), 'Último tramo etiquetas', 'Último tramo unidades', 'Total etiquetas', 'Total unidades', ...cortes.map((h) => '% ' + pad(h) + ':00'), '% último tramo'];
+    const fila = (d, dia, fecha) => [dia, fecha, ...d.cortes.flatMap((x) => [x.envios, x.unidades]), d.ultimo.envios, d.ultimo.unidades, d.total.envios, d.total.unidades, ...d.pct.map((x) => x + '%'), d.pctUltimo + '%'];
+    const out = [cab, ...dias.map((d) => fila(d, DIAS_SEM[d.dow], d.fecha.split('-').reverse().join('/'))), fila(suma, 'Total', '')].map((r) => r.join(';')).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + out], { type: 'text/csv;charset=utf-8' })); a.download = 'historico-cortes-' + per + '.csv'; a.click();
+  };
+  return (
+    <div className="dz-wrap etq-pad0">
+      <div className="dz-panel">
+        <div className="dz-label">Histórico de cortes</div>
+        <div className="dz-muted">Etiquetas escaneadas por corte según la hora en que llegaron. «Último tramo» = lo que llegó después del último corte y salió con la colecta o la Flex.</div>
+        <div className="dz-chips etq-hist-per">{[['semana', 'Esta semana'], ['pasada', 'Semana pasada'], ['mes', 'Este mes'], ['mespasado', 'Mes pasado']].map(([id, l]) => <button type="button" key={id} className={'dz-chip' + (per === id ? ' on' : '')} onClick={() => setPer(id)}>{l}</button>)}</div>
+      </div>
+      <div className="dz-panel">
+        {!datos ? <div className="dz-muted">Cargando…</div> : datos.error ? <div className="dz-muted">No se pudo leer el histórico.</div> : !datos.dias.length ? <div className="dz-muted">No hay escaneos en este período.</div> : (
+          <>
+            <div className="etq-hist-scroll">
+              <table className="etq-hist">
+                <thead>
+                  <tr><th rowSpan={2}>Día</th>{datos.cortes.map((h) => <th key={h} colSpan={2} className="etq-h-c">{pad(h)}:00</th>)}<th colSpan={2} className="etq-h-c">Último tramo</th><th colSpan={2} className="etq-h-t">Totales</th><th colSpan={datos.cortes.length + 1} className="etq-h-c">Porcentajes</th></tr>
+                  <tr>{[...datos.cortes, 'u'].map((h) => <Fragment key={h}><th>Etiq.</th><th>Unid.</th></Fragment>)}<th>Etiq.</th><th>Unid.</th>{datos.cortes.map((h) => <th key={h}>{pad(h)}</th>)}<th>Últ.</th></tr>
+                </thead>
+                <tbody>
+                  {datos.dias.map((d) => (
+                    <tr key={d.fecha}><td><b>{DIAS_SEM[d.dow]}</b> {d.fecha.slice(8)}/{d.fecha.slice(5, 7)}</td>{d.cortes.map((x) => <Fragment key={x.hora}><td>{x.envios}</td><td>{x.unidades}</td></Fragment>)}<td>{d.ultimo.envios}</td><td>{d.ultimo.unidades}</td><td className="etq-h-t"><b>{d.total.envios}</b></td><td className="etq-h-t"><b>{d.total.unidades}</b></td>{d.pct.map((x, i) => <td key={i}>{x}%</td>)}<td>{d.pctUltimo}%</td></tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr><td><b>Total</b></td>{datos.suma.cortes.map((x) => <Fragment key={x.hora}><td>{x.envios}</td><td>{x.unidades}</td></Fragment>)}<td>{datos.suma.ultimo.envios}</td><td>{datos.suma.ultimo.unidades}</td><td className="etq-h-t"><b>{datos.suma.total.envios}</b></td><td className="etq-h-t"><b>{datos.suma.total.unidades}</b></td>{datos.suma.pct.map((x, i) => <td key={i}>{x}%</td>)}<td>{datos.suma.pctUltimo}%</td></tr>
+                </tfoot>
+              </table>
+            </div>
+            {datos.sinLlegada > 0 && <div className="dz-muted">{datos.sinLlegada} de {datos.n} escaneos todavía no tienen la hora de llegada guardada: cuentan por la hora en que se escanearon.</div>}
+            <button type="button" className="dz-btn dz-secondary" onClick={csv}>Descargar (Excel)</button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const iso = (y, m, d) => y + '-' + pad(m + 1) + '-' + pad(d);
 
 function Cortes({ admin, avisar, verMails = false }) {
@@ -665,12 +754,14 @@ function Cortes({ admin, avisar, verMails = false }) {
   const [cal, setCal] = useState({});
   const [mes, setMes] = useState(() => { const h = new Date(); return { y: h.getFullYear(), m: h.getMonth() }; });
   const [nuevo, setNuevo] = useState('');
+  const [despacho, setDespacho] = useState(() => despachoDe(null));
 
   useEffect(() => {
     supabase.from('etq_config').select('key,value').then(({ data }) => {
       const c = {}; (data || []).forEach((r) => { c[r.key] = r.value; });
       setCortes(Array.isArray(c.cortes) ? c.cortes : [8, 10, 12]);
       setCal(c.calendario && typeof c.calendario === 'object' ? c.calendario : {});
+      setDespacho(despachoDe(c.despacho));
     });
   }, []);
 
@@ -708,7 +799,8 @@ function Cortes({ admin, avisar, verMails = false }) {
   };
 
   if (!cortes) return <div className="dz-centro-bloque"><Splash texto="Cargando cortes" /></div>;
-  const tablero = <Tablero cortes={cortes} admin={admin} />;
+  const tablero = <Tablero cortes={cortes} admin={admin} despacho={despacho} />;
+  const cambiarDespacho = (k, v) => { const h = Number(v); if (!Number.isInteger(h) || h < 0 || h > 23) return; guardar('despacho', { ...despacho, [k]: h }, despacho, setDespacho); };
   const primero = new Date(mes.y, mes.m, 1);
   const offset = (primero.getDay() + 6) % 7; // semana desde el lunes
   const dias = new Date(mes.y, mes.m + 1, 0).getDate();
@@ -728,6 +820,22 @@ function Cortes({ admin, avisar, verMails = false }) {
             <button type="button" className="dz-btn dz-secondary etq-ok" onClick={agregarCorte}>Agregar</button>
           </div>
         )}
+      </div>
+      {/* 30/11 (Diego): colecta 13:00 y Flex 14:00, editables. Lo que llega después del último corte se prepara hasta esa hora y sale hoy. */}
+      <div className="dz-panel">
+        <div className="dz-label">Horario de despacho</div>
+        <div className="dz-muted">Lo que llega después del último corte se prepara hasta que pasa la colecta o la Flex y sale ese mismo día; lo que llega después, al primer corte del día siguiente.</div>
+        <div className="etq-despacho">
+          {[['colecta', 'Colecta'], ['flex', 'Flex']].map(([k, l]) => (
+            <label key={k} className="etq-desp-item"><span>{l}</span>
+              {admin ? (
+                <select className="dz-inp" value={despacho[k]} aria-label={'Hora de ' + l} onChange={(e) => cambiarDespacho(k, e.target.value)}>
+                  {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{pad(h)}:00</option>)}
+                </select>
+              ) : <b>{pad(despacho[k])}:00</b>}
+            </label>
+          ))}
+        </div>
       </div>
       <div className="dz-panel">
         <div className="etq-cal-top">

@@ -1,0 +1,54 @@
+// Qué avisos recibe cada uno (30/11, Felipe: «que cada uno elija QUÉ quiere recibir; lo personal es de cada uno y lo
+// compartido es de todos, pero a Brenda le interesan SUS pedidos de Entregas, no los de otro»). Se guarda en el espacio
+// de cada persona (data.notificationPrefs = { off: [grupos], entregas: 'mios' | 'todos' }).
+export const NOTIFY_GROUPS = [
+  ['Tareas', 'Mis tareas vencidas o de hoy'],
+  ['Entregas', 'Novedades de Entregas (estado, guía, remito firmado, comentarios)'],
+  ['Alertas', 'Alertas de Mercado Libre, Shopify y del sistema'],
+  ['Avisos del equipo', 'Lo que el equipo avisa desde la app'],
+  ['Clientes', 'Clientes de mi cartera sin mail'],
+];
+
+export function cleanPrefs(prefs = {}) {
+  const groups = new Set(NOTIFY_GROUPS.map(([key]) => key));
+  return {
+    off: [...new Set((Array.isArray(prefs?.off) ? prefs.off : []).filter((key) => groups.has(key)))],
+    entregas: prefs?.entregas === 'todos' ? 'todos' : 'mios',
+  };
+}
+
+export function applyPrefs(items = [], prefs = {}) {
+  const off = new Set(cleanPrefs(prefs).off);
+  return items.filter((item) => !off.has(item.group));
+}
+
+const STATE_TEXT = { cargado: 'se cargó', impreso: 'se imprimió el remito', despachado: 'salió (despachado)', entregado: 'se entregó', bloqueado: 'quedó bloqueado', incidencia: 'tiene una incidencia', cancelado: 'se canceló' };
+const FILE_TEXT = { guia: 'subieron la guía', remito_firmado: 'subieron el remito firmado', remito: 'subieron el remito', comprobante: 'subieron el comprobante' };
+
+// Novedades de Entregas: de MIS pedidos o de todos, sin lo que hice yo mismo. 30/11 (Felipe): «mío» = el que cargué
+// yo (created_by) o el que figura a mi nombre como vendedor.
+// events = [{ id, tipo, a_estado, datos, created_at, user_email, operador, pedido: { codigo, cliente, vendedor_email } }]
+export function entregasNews(events = [], { email = '', userId = '', scope = 'mios' } = {}) {
+  const me = String(email || '').toLowerCase();
+  const items = [];
+  for (const event of events) {
+    const pedido = event?.pedido;
+    if (!pedido) continue;
+    const mine = (userId && pedido.created_by === userId) || (me && String(pedido.vendedor_email || '').toLowerCase() === me);
+    if (scope !== 'todos' && !mine) continue;
+    if (me && String(event.user_email || '').toLowerCase() === me && !event.operador) continue;
+    let what = '';
+    if (event.tipo === 'estado') what = STATE_TEXT[event.a_estado] || (event.a_estado ? `pasó a ${event.a_estado}` : '');
+    else if (event.tipo === 'archivo' && event.datos?.accion !== 'borro') what = FILE_TEXT[event.datos?.tipo] || 'subieron un archivo';
+    else if (event.tipo === 'comentario') what = 'tiene un comentario nuevo';
+    if (!what) continue;
+    const who = event.operador || String(event.user_email || '').split('@')[0];
+    items.push({
+      id: `entrega:${event.id}`, kind: ['bloqueado', 'incidencia'].includes(event.a_estado) || event.tipo === 'comentario' ? 'action' : 'info',
+      group: 'Entregas', view: 'entregas',
+      title: `${pedido.codigo ? `#${pedido.codigo} ` : ''}${pedido.cliente || 'Pedido'}: ${what}`,
+      detail: who ? `por ${who}` : '', at: String(event.created_at || '').slice(0, 10), weight: event.a_estado === 'incidencia' || event.a_estado === 'bloqueado' ? 2 : 0,
+    });
+  }
+  return items;
+}

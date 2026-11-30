@@ -1,5 +1,5 @@
-// Compras → «Leer documento del proveedor»: se sube el PDF o una foto de una orden de compra, factura, remito o
-// presupuesto de un proveedor, la IA lo lee en el servidor y queda una orden de compra en BORRADOR para revisar.
+// Compras → «Leer documento del proveedor»: se sube el PDF o una foto del presupuesto (con sus condiciones), factura
+// o remito de un proveedor (30/11: la orden de compra la emitimos nosotros), la IA lo lee en el servidor y queda una orden de compra en BORRADOR para revisar.
 import { useState } from "react";
 import { FileUp, X } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
@@ -79,7 +79,7 @@ export default function ReadSupplierDoc({ supabase, onCreated, onClose }) {
   return (
     <div className="panel purchase-read" role="region" aria-label="Leer documento del proveedor">
       <div className="purchase-head">
-        <div><h3>Leer documento del proveedor</h3><p className="muted small">Subí el PDF o una foto de una orden de compra, factura, remito o presupuesto del proveedor. La IA lo lee y queda una orden en <strong>borrador</strong> para revisar: no se suma stock ni costo hasta que la recibas.</p></div>
+        <div><h3>Leer documento del proveedor</h3><p className="muted small">Subí el PDF o una foto del <strong>presupuesto</strong> del proveedor (con sus condiciones), su factura o su remito. La IA lo lee y arma <strong>nuestra</strong> orden de compra en <strong>borrador</strong> para revisar: no se suma stock ni costo hasta que la recibas.</p></div>
         <button type="button" className="secondary" onClick={onClose} aria-label="Cerrar"><X size={16} /></button>
       </div>
       <label className="secondary purchase-read-file"><FileUp size={16} /> Elegir PDF o foto<input type="file" accept="application/pdf,image/*" hidden disabled={Boolean(state.busy)} onChange={(event) => { read(event.target.files?.[0]); event.target.value = ""; }} /></label>
@@ -88,6 +88,7 @@ export default function ReadSupplierDoc({ supabase, onCreated, onClose }) {
       {reading && !state.busy && (
         <>
           <p className="small"><strong>{KIND_LABEL[reading.kind] || "Documento"}{reading.number ? ` ${reading.number}` : ""}</strong> · {reading.supplier || "sin proveedor"}{reading.cuit ? ` · CUIT ${reading.cuit}` : ""}{reading.date ? ` · ${reading.date.split("-").reverse().join("/")}` : ""} · {reading.currency}{reading.total != null ? ` · total ${reading.total.toLocaleString("es-AR")}` : ""}</p>
+          {reading.terms && <p className="small"><strong>Condiciones del proveedor:</strong> {reading.terms}</p>}
           {reading.notes && <p className="muted small">Nota de la IA: {reading.notes}</p>}
           {state.items.length === 0 ? <p className="muted">No encontró productos en el documento.</p> : (
             <div className="table-scroll"><table className="billing-table">

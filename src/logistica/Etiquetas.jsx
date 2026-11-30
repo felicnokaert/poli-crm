@@ -7,7 +7,7 @@ import { getPersona, getDeposito, adminDeApp, setIdentidad, personaDeLaApp, eleg
 import './dosificado.css';
 import './etiquetas.css';
 import Devoluciones from './Devoluciones.jsx';
-import { cortesDeHoy, equipo } from './tableroCortes.mjs';
+import { cortesDeHoy, cortesPorLlegada, equipo } from './tableroCortes.mjs';
 
 // Etiquetas NATIVA de Poliplast App (28/11, Felipe: «una sola app, como Contabilium»). Es la misma pantalla de la app de conteo
 // (poliplast-app src/Etiquetas.jsx), con la misma base (etq_*) y la misma lógica: escáner con cámara, pendientes de Mercado
@@ -40,6 +40,16 @@ const lsGet = (k, fb) => { try { const v = localStorage.getItem(k); return v ? J
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sin storage */ } };
 
 export { extraerEnvio } from './etiquetasCodigo.mjs';
+
+// 30/11: hora de LLEGADA de cada envío (date_created de Mercado Libre), para repartirlos en los cortes. Se guarda al escanear
+// y, para lo que falte, se le pide al CRM una sola vez; queda en este celular (las últimas 800).
+const LS_LLEG = 'etq_llegadas';
+const llegadas = new Map(Object.entries(lsGet(LS_LLEG, {}) || {}));
+function guardarLlegada(id, iso) {
+  if (!id || !iso || llegadas.get(String(id)) === iso) return;
+  llegadas.set(String(id), iso);
+  lsSet(LS_LLEG, Object.fromEntries([...llegadas].slice(-800)));
+}
 
 export async function crm(body) {
   const { data, error } = await supabase.functions.invoke('etiquetas-crm', { body });
@@ -167,6 +177,7 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
     }
     const s = (r.shipments || [])[0];
     if (s && s.found) {
+      guardarLlegada(envio, s.date_created);
       if (s.full) return { tipo: 'full', envio, lineas: s.lines };
       if (s.cancelled && !confirmaCancelado) return { tipo: 'pide-cancelado', envio, datos: s, origen };
       return guardar(envio, s, origen, s.cancelled ? 'cancelado' : 'preparado', at);
@@ -559,20 +570,36 @@ const SIGUIENTE = { '': 'con', con: 'sin', sin: 'feriado', feriado: '' };
 function Tablero({ cortes, admin }) {
   const [esc, setEsc] = useState(null);
   const [pend, setPend] = useState(null);
+  const [pendLista, setPendLista] = useState(null);
+  const [, setLleg] = useState(0);
   const [ahora, setAhora] = useState(() => new Date());
   const cargar = useCallback(async () => {
     const desde = new Date(Date.now() - 8 * 86400000).toISOString();
-    const { data } = await supabase.from('etq_escaneos').select('envio,por,creado,estado,lineas').gte('creado', desde).order('creado', { ascending: false }).limit(5000);
+    const { data } = await supabase.from('etq_escaneos').select('envio,por,creado,estado,lineas,aviso').gte('creado', desde).order('creado', { ascending: false }).limit(5000);
     const lista = data || [];
     setEsc(lista); setAhora(new Date());
     const r = await crm({ ruta: 'pending' });
-    if (r && r.ok) { const hechos = new Set(lista.map((e) => e.envio)); setPend((r.shipments || []).filter((x) => !x.full && !x.cancelled && !hechos.has(x.id)).length); }
+    if (r && r.ok) {
+      const hechos = new Set(lista.map((e) => e.envio));
+      const faltan = (r.shipments || []).filter((x) => !x.full && !x.cancelled && !hechos.has(x.id));
+      setPend(faltan.length); setPendLista(faltan);
+    }
+    // hora de llegada de lo escaneado hoy que todavía no se sabe (de a 50, hasta 150 por vuelta)
+    const hoy0 = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }) + 'T00:00:00-03:00').getTime();
+    const sinDato = lista.filter((e) => e.estado !== 'cancelado' && e.aviso !== 'sin_datos' && new Date(e.creado).getTime() >= hoy0 && !llegadas.has(String(e.envio))).map((e) => e.envio).slice(0, 150);
+    for (let i = 0; i < sinDato.length; i += 50) {
+      const q = await crm({ ruta: 'lookup', ids: sinDato.slice(i, i + 50) });
+      if (!q || !q.ok) break;
+      (q.shipments || []).forEach((x) => { if (x.found) guardarLlegada(x.id, x.date_created); });
+    }
+    if (sinDato.length) setLleg((n) => n + 1);
   }, []);
   useEffect(() => { cargar(); const t = setInterval(cargar, 60000); return () => clearInterval(t); }, [cargar]);
   if (!esc) return <div className="dz-panel"><div className="dz-muted">Cargando el tablero…</div></div>;
   const c = cortesDeHoy(esc, cortes, ahora, pend);
+  const cl = cortesPorLlegada(esc, cortes, ahora, pendLista, llegadas);
   const eq = equipo(esc, ahora);
-  const ETQ = { cerrado: ['etq-tc-ok', '✓ Cerrado'], ahora: ['etq-tc-ahora', '● En preparación'], proximo: ['etq-tc-prox', 'Próximo'] };
+  const ETQ = { cerrado: ['etq-tc-ok', 'Cerrado'], preparacion: ['etq-tc-ahora', 'En preparación'], pendiente: ['etq-tc-prox', 'Pendiente'] };
   return (
     <>
       <div className="dz-panel">
@@ -587,16 +614,22 @@ function Tablero({ cortes, admin }) {
       </div>
       <div className="dz-panel">
         <div className="dz-label">Cortes de hoy</div>
+        <div className="dz-muted etq-tc-ayuda">Cada corte junta las etiquetas que llegaron hasta su hora y se preparan hasta el corte siguiente.</div>
         <div className="etq-tcortes">
-          {c.tarjetas.map((t) => (
-            <div key={t.hora} className={'etq-tc ' + ETQ[t.estado][0]}>
-              <div className="etq-tc-top"><b>Corte {pad(t.hora)}:00</b><span>{ETQ[t.estado][1]}</span></div>
-              <div className="etq-tc-num"><div><b>{t.envios}</b><span>etiquetas</span></div><div><b>{t.unidades}</b><span>unidades</span></div></div>
-              {t.estado === 'ahora' && t.pendientes !== null && <div className={'etq-tc-pend' + (t.pendientes ? ' mal' : '')}>{t.pendientes ? '⏳ ' + t.pendientes + ' sin escanear' : '✓ Nada pendiente'}</div>}
-            </div>
-          ))}
-          {c.despues.envios > 0 && <div className="etq-tc etq-tc-prox"><div className="etq-tc-top"><b>Después del último corte</b></div><div className="etq-tc-num"><div><b>{c.despues.envios}</b><span>etiquetas</span></div><div><b>{c.despues.unidades}</b><span>unidades</span></div></div></div>}
+          {cl.tarjetas.map((t) => {
+            const [cls, txt] = ETQ[t.estado];
+            const fin = t.estado === 'cerrado' && t.pendientes ? 'etq-tc-mal' : '';
+            return (
+              <div key={t.hora} className={'etq-tc ' + cls + (fin ? ' ' + fin : '')}>
+                <div className="etq-tc-top"><b>{pad(t.hora)}:00</b><span>{t.estado === 'cerrado' ? (t.pendientes ? 'Cerrado con faltantes' : '✓ Cerrado') : txt}</span></div>
+                <div className="etq-tc-num"><div><b>{t.envios}</b><span>{t.envios === 1 ? 'etiqueta' : 'etiquetas'}</span></div><div><b>{t.unidades}</b><span>{t.unidades === 1 ? 'unidad' : 'unidades'}</span></div></div>
+                {t.envios > 0 && <div className="etq-barra chica"><i style={{ width: Math.round((100 * t.escaneadas) / t.envios) + '%' }} className={t.pendientes ? '' : 'ok'} /></div>}
+                <div className={'etq-tc-pend' + (t.pendientes ? ' mal' : '')}>{!t.envios ? 'Sin etiquetas' : !t.sabePendientes ? t.escaneadas + ' escaneadas' : t.pendientes ? 'Faltan ' + t.pendientes + ' · ' + t.escaneadas + ' escaneadas' : '✓ Todo escaneado'}</div>
+              </div>
+            );
+          })}
         </div>
+        {cl.despues.envios > 0 && <div className="dz-muted">Llegaron después del último corte: <b>{cl.despues.envios}</b> etiquetas ({cl.despues.unidades} unidades) · van al primer corte de mañana.</div>}
       </div>
       {/* 27/11 (Felipe): productividad por persona, nunca para operarios (ver verProductividad en tableroCortes.mjs) */}
       {VER_PRODUCTIVIDAD && <div className="dz-panel">

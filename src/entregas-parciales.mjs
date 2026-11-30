@@ -1,13 +1,14 @@
-// Entregas parciales (30/11, Felipe; hoja de ruta pa-entregas-parciales): cuánto de cada factura ya se entregó.
-// Lógica pura (se prueba en test/entregas-parciales.test.mjs). Datos:
-//  · facturas: renglones de contabilium_items (FC*, canal directo) con el CUIT del cliente (contabilium_clientes).
-//  · entregas: pedidos de Entregas (entregas_pedidos) despachados o entregados, con su CUIT e items del remito.
-// No hay número que una remito y factura (numeraciones distintas): se cruza por CUIT y producto, lo más viejo primero.
-// Las notas de crédito del mismo cliente y producto cuentan como «no hay que entregar» (descuentan de lo más viejo).
+// Entregas parciales (30/11, Felipe): conciliación entre lo que el cliente PAGÓ (factura) y lo que SE LLEVÓ (remito).
+// «El cruce da una recomendación, pero casi que es a mano»: no importa la fecha (puede retirar en una semana o un mes).
+// La hacen Ventas / Administración; Expedición no la ve. Contabilium no asocia remito con factura, así que:
+//   · la app SUGIERE qué remito compensa qué factura (mismo cliente por CUIT y mismo producto, lo más viejo primero),
+//   · una persona CONFIRMA (o corrige) la compensación,
+//   · alertas: remito sin factura · factura con mercadería pendiente de retirar.
+// Lógica pura (test/entregas-parciales.test.mjs). Datos: renglones de contabilium_items (facturas y notas de crédito, canal directo) con el
+// CUIT del cliente, y remitos de Entregas (entregas_pedidos: cuit + items leídos del PDF).
 
-export const normSku = (s = '') => String(s).toUpperCase().replace(/[\s.]/g, '').replace(/,/g, '.');
+export const normSku = (s = '') => String(s).toUpperCase().replace(/\s/g, '').replace(/,/g, '.'); // sin espacios; el punto se respeta (1.6 ≠ 16)
 export const normCuit = (s = '') => String(s).replace(/\D/g, '');
-const ESTADOS_ENTREGADO = new Set(['despachado', 'entregado']);
 
 /** Qué producto de los facturados al cliente es cada renglón del remito (el texto del remito viene desordenado:
  *  a veces el código trae la cantidad y el SKU está en la descripción). Gana el SKU más largo que aparezca en el texto. */
@@ -17,45 +18,63 @@ export function skuDeRenglon(item = {}, skusCliente = []) {
   return candidatos[0] || null;
 }
 
-/** facturas: [{ id, numero, fecha, cuit, cliente, tipo, lineas: [{ sku, cantidad, nombre }] }] (tipo FC* o NC*)
- *  pedidos: [{ codigo, cuit, estado, fecha, items: [{ codigo, cantidad, descripcion }] }]
- *  hoy: 'AAAA-MM-DD' · diasRojo: días sin entregar para pasar a rojo.
- *  Devuelve { facturas: [{ ..., lineas: [{ sku, facturado, entregado, pendiente }], facturado, entregado, pendiente, estado }],
- *  sinFactura: renglones entregados que no encontraron factura }. estado: 'completa' | 'parcial' | 'sin-entregar' | 'atrasada'. */
-export function entregasParciales({ facturas = [], pedidos = [], hoy = '', diasRojo = 3 } = {}) {
-  const porCliente = new Map();
-  const grupo = (cuit) => { const k = normCuit(cuit); if (!porCliente.has(k)) porCliente.set(k, { fc: [], nc: [], ped: [] }); return porCliente.get(k); };
-  facturas.forEach((f) => { if (!normCuit(f.cuit)) return; (String(f.tipo || '').startsWith('NC') ? grupo(f.cuit).nc : grupo(f.cuit).fc).push(f); });
-  pedidos.filter((p) => ESTADOS_ENTREGADO.has(p.estado)).forEach((p) => { if (normCuit(p.cuit)) grupo(p.cuit).ped.push(p); });
-  const out = []; const sinFactura = [];
-  for (const [, g] of porCliente) {
-    const fcs = g.fc.slice().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || String(a.numero).localeCompare(String(b.numero)));
-    const lineas = fcs.flatMap((f) => (f.lineas || []).map((l) => ({ f, sku: normSku(l.sku), nombre: l.nombre || l.sku, facturado: Number(l.cantidad) || 0, entregado: 0 })));
+/** facturas: [{ id, numero, fecha, cuit, cliente, tipo (FC… o NC…), lineas: [{ sku, cantidad, nombre }] }]
+ *  remitos: [{ id, numero, fecha, cuit, cliente, items: [{ codigo, cantidad, descripcion }] }]
+ *  vinculos: compensaciones confirmadas a mano [{ factura_id, remito_id, sku, cantidad }].
+ *  Devuelve clientes: [{ cuit, cliente, facturas: [...], remitos: [...], pendiente, sinFactura }] y totales para las alertas.
+ *  Por renglón de factura: facturado, confirmado (vinculos), sugerido (propuesta automática), pendiente (lo que falta retirar).
+ *  Estado de factura: 'compensada' (todo confirmado) · 'por-confirmar' (cubierta con sugerencias) · 'parcial' · 'pendiente'.
+ *  Estado de remito: 'compensado' · 'por-confirmar' · 'sin-factura' (algo o todo sin factura que lo cubra). */
+export function conciliar({ facturas = [], remitos = [], vinculos = [] } = {}) {
+  const grupos = new Map();
+  const g = (cuit, cliente) => { const k = normCuit(cuit); if (!grupos.has(k)) grupos.set(k, { cuit: k, cliente: cliente || '', fc: [], nc: [], rem: [] }); const x = grupos.get(k); if (!x.cliente && cliente) x.cliente = cliente; return x; };
+  facturas.forEach((f) => { if (!normCuit(f.cuit)) return; (String(f.tipo || '').startsWith('NC') ? g(f.cuit, f.cliente).nc : g(f.cuit, f.cliente).fc).push(f); });
+  remitos.forEach((r) => { if (normCuit(r.cuit)) g(r.cuit, r.cliente).rem.push(r); });
+  const conf = vinculos.map((v) => ({ ...v, sku: normSku(v.sku), cantidad: Number(v.cantidad) || 0 }));
+  const clientes = [];
+  for (const x of grupos.values()) {
+    const porFecha = (a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')) || String(a.numero || '').localeCompare(String(b.numero || ''));
+    const fcs = x.fc.slice().sort(porFecha);
+    const lineas = fcs.flatMap((f) => (f.lineas || []).map((l) => ({ factura: f.id, sku: normSku(l.sku), nombre: l.nombre || l.sku, facturado: Number(l.cantidad) || 0, confirmado: 0, sugerido: 0, nc: 0, sugerencias: [] })));
     const skus = [...new Set(lineas.map((l) => l.sku))];
-    // repartir una cantidad entre los renglones de ese producto, lo más viejo primero
-    const repartir = (sku, cant, origen) => {
-      let resto = cant;
-      for (const l of lineas) { if (resto <= 0) break; if (l.sku !== sku) continue; const falta = l.facturado - l.entregado; if (falta <= 0) continue; const usa = Math.min(falta, resto); l.entregado += usa; resto -= usa; }
-      if (resto > 0 && origen) sinFactura.push({ ...origen, sku, cantidad: resto });
-    };
-    g.nc.forEach((nc) => (nc.lineas || []).forEach((l) => repartir(normSku(l.sku), Math.abs(Number(l.cantidad) || 0), null)));
-    g.ped.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))).forEach((p) => (p.items || []).forEach((it) => {
-      const sku = skuDeRenglon(it, skus);
-      const cant = Number(it.cantidad) || 0;
-      if (!sku) { if (cant && !/descuento/i.test(it.codigo || '')) sinFactura.push({ pedido: p.codigo, cuit: p.cuit, texto: `${it.codigo || ''} ${it.descripcion || ''}`.trim(), cantidad: cant }); return; }
-      repartir(sku, cant, { pedido: p.codigo, cuit: p.cuit });
-    }));
-    for (const f of fcs) {
-      const ls = lineas.filter((l) => l.f === f).map((l) => ({ sku: l.sku, nombre: l.nombre, facturado: l.facturado, entregado: l.entregado, pendiente: Math.max(0, l.facturado - l.entregado) }));
-      const facturado = ls.reduce((s, l) => s + l.facturado, 0); const entregado = ls.reduce((s, l) => s + l.entregado, 0);
-      const dias = hoy && f.fecha ? Math.round((Date.parse(hoy) - Date.parse(String(f.fecha).slice(0, 10))) / 86400000) : 0;
-      const estado = entregado >= facturado ? 'completa' : entregado > 0 ? 'parcial' : dias > diasRojo ? 'atrasada' : 'sin-entregar';
-      out.push({ id: f.id, numero: f.numero, fecha: f.fecha, cliente: f.cliente, cuit: normCuit(f.cuit), company: f.company, lineas: ls, facturado, entregado, pendiente: Math.max(0, facturado - entregado), estado, dias });
-    }
+    // renglones de remito con su producto y cantidad
+    const rlineas = x.rem.slice().sort(porFecha).flatMap((r) => (r.items || []).filter((it) => !/descuento/i.test(String(it.codigo || ''))).map((it) => ({ remito: r.id, sku: skuDeRenglon(it, skus), texto: `${it.codigo || ''} ${it.descripcion || ''}`.trim(), cantidad: Number(it.cantidad) || 0, confirmado: 0, sugerido: 0 })));
+    // 1) lo confirmado a mano
+    conf.forEach((v) => {
+      const l = lineas.find((y) => y.factura === v.factura_id && y.sku === v.sku); if (l) l.confirmado += v.cantidad;
+      const rl = rlineas.find((y) => y.remito === v.remito_id && y.sku === v.sku); if (rl) rl.confirmado += v.cantidad;
+    });
+    // 2) notas de crédito: lo que ya no hay que entregar (de lo más viejo)
+    x.nc.forEach((nc) => (nc.lineas || []).forEach((l) => { let resto = Math.abs(Number(l.cantidad) || 0); for (const y of lineas) { if (resto <= 0) break; if (y.sku !== normSku(l.sku)) continue; const libre = y.facturado - y.confirmado - y.nc; if (libre <= 0) continue; const usa = Math.min(libre, resto); y.nc += usa; resto -= usa; } }));
+    // 3) sugerencias: lo que queda de cada remito contra lo que queda de cada factura, mismo producto, lo más viejo primero
+    rlineas.forEach((rl) => {
+      if (!rl.sku) return;
+      let resto = rl.cantidad - rl.confirmado;
+      for (const y of lineas) {
+        if (resto <= 0) break; if (y.sku !== rl.sku) continue;
+        const libre = y.facturado - y.confirmado - y.nc - y.sugerido; if (libre <= 0) continue;
+        const usa = Math.min(libre, resto); y.sugerido += usa; rl.sugerido += usa; resto -= usa;
+        y.sugerencias.push({ remito: rl.remito, cantidad: usa });
+      }
+    });
+    const fOut = fcs.map((f) => {
+      const ls = lineas.filter((l) => l.factura === f.id).map((l) => ({ sku: l.sku, nombre: l.nombre, facturado: l.facturado, confirmado: l.confirmado, sugerido: l.sugerido, nc: l.nc, pendiente: Math.max(0, l.facturado - l.confirmado - l.sugerido - l.nc), sugerencias: l.sugerencias }));
+      const tot = (k) => ls.reduce((s, l) => s + l[k], 0);
+      const facturado = tot('facturado'); const confirmado = tot('confirmado') + tot('nc'); const sugerido = tot('sugerido'); const pendiente = tot('pendiente');
+      const estado = pendiente <= 0 && sugerido <= 0 ? 'compensada' : pendiente <= 0 ? 'por-confirmar' : confirmado + sugerido > 0 ? 'parcial' : 'pendiente';
+      return { id: f.id, numero: f.numero, fecha: f.fecha, company: f.company, lineas: ls, facturado, confirmado, sugerido, pendiente, estado };
+    });
+    const rOut = x.rem.slice().sort(porFecha).map((r) => {
+      const ls = rlineas.filter((l) => l.remito === r.id).map((l) => ({ ...l, sinFactura: Math.max(0, l.cantidad - l.confirmado - l.sugerido) }));
+      const sinFactura = ls.reduce((s, l) => s + l.sinFactura, 0); const sugerido = ls.reduce((s, l) => s + l.sugerido, 0);
+      return { id: r.id, numero: r.numero, fecha: r.fecha, lineas: ls, sinFactura, sugerido, estado: sinFactura > 0 ? 'sin-factura' : sugerido > 0 ? 'por-confirmar' : 'compensado' };
+    });
+    clientes.push({ cuit: x.cuit, cliente: x.cliente, facturas: fOut, remitos: rOut, pendiente: fOut.filter((f) => f.estado === 'pendiente' || f.estado === 'parcial').length, sinFactura: rOut.filter((r) => r.estado === 'sin-factura').length, porConfirmar: fOut.filter((f) => f.estado === 'por-confirmar').length + rOut.filter((r) => r.estado === 'por-confirmar').length });
   }
-  const ORDEN = { atrasada: 0, parcial: 1, 'sin-entregar': 2, completa: 3 };
-  out.sort((a, b) => ORDEN[a.estado] - ORDEN[b.estado] || String(a.fecha).localeCompare(String(b.fecha)));
-  return { facturas: out, sinFactura };
+  clientes.sort((a, b) => (b.sinFactura + b.pendiente + b.porConfirmar) - (a.sinFactura + a.pendiente + a.porConfirmar) || a.cliente.localeCompare(b.cliente, 'es'));
+  const suma = (k) => clientes.reduce((s, c) => s + c[k], 0);
+  return { clientes, alertas: { facturasPendientes: suma('pendiente'), remitosSinFactura: suma('sinFactura'), porConfirmar: suma('porConfirmar') } };
 }
 
-export const COLOR_ESTADO = { completa: 'verde', parcial: 'amarillo', 'sin-entregar': 'gris', atrasada: 'rojo' };
+/** Las sugerencias de una factura listas para confirmar (lo que se guarda como vínculo). */
+export const vinculosSugeridos = (factura) => factura.lineas.flatMap((l) => l.sugerencias.map((s) => ({ factura_id: factura.id, remito_id: s.remito, sku: l.sku, cantidad: s.cantidad })));

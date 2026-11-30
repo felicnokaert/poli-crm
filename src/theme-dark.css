@@ -506,6 +506,7 @@
 :root[data-theme="dark"] .purchase-status.st-pedida { color: #b4b5b9; }
 :root[data-theme="dark"] .purchase-status.st-recibida { color: #b4b5b9; }
 :root[data-theme="dark"] .purchase-status.st-recibida_parcial { color: #b4b5b9; }
+:root[data-theme="dark"] .entregas-parciales .ep-sug { color: #b4b5b9; }
 :root[data-theme="dark"] body, :root[data-theme="dark"] .login-shell { background: #121214; }
 :root[data-theme="dark"] .commercial-guidance, :root[data-theme="dark"] .prospect-glass::before { background: #1c1c1f; }
 :root[data-theme="dark"] .segmented { background: #2a2a2e; }
@@ -1022,6 +1023,7 @@
   :root:not([data-theme="light"]) .purchase-status.st-pedida { color: #b4b5b9; }
   :root:not([data-theme="light"]) .purchase-status.st-recibida { color: #b4b5b9; }
   :root:not([data-theme="light"]) .purchase-status.st-recibida_parcial { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .entregas-parciales .ep-sug { color: #b4b5b9; }
   :root:not([data-theme="light"]) body, :root:not([data-theme="light"]) .login-shell { background: #121214; }
   :root:not([data-theme="light"]) .commercial-guidance, :root:not([data-theme="light"]) .prospect-glass::before { background: #1c1c1f; }
   :root:not([data-theme="light"]) .segmented { background: #2a2a2e; }

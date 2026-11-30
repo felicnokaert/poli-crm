@@ -3,8 +3,8 @@
 const DAY = 86400000;
 const daysBetween = (from, to) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / DAY);
 
-export function buildNotifications({ tasks = [], alerts = [], reports = [], noEmail = 0, today, allows = () => true } = {}) {
-  const items = [];
+export function buildNotifications({ tasks = [], alerts = [], reports = [], noEmail = 0, today, allows = () => true, extra = [] } = {}) {
+  const items = [...extra];
   if (allows('tasks')) {
     for (const task of tasks) {
       if (task.done || !task.dueDate || task.dueDate > today) continue;

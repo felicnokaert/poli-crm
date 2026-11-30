@@ -21,16 +21,16 @@ export const SUBMODULES = {
   shopify: ['Resumen', 'Qué mejorar', 'Faltan en Shopify', 'Operación', 'Ordenar catálogo'],
   productos: ['Por SKU: cotizador, ML y Shopify', 'Costos y kits'],
   mejoras: ['Qué atender hoy', 'Lista de mejoras'],
-  stock: ['Stock hoy (conteo − dosificado)'],
+  stock: ['Stock hoy (conteo − dosificado)'], // 30/11: «Se termina» se ve si la persona tiene Compras
   entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Tablero del depósito', 'Entregas parciales'],
   etiquetas: ['Escanear', 'Pendientes', 'Hecho', 'Devoluciones', 'Cortes', 'Histórico', 'Productividad del equipo'],
   conteo: ['Categorías', 'Administración'],
   dosificado: ['Cargar', 'Kits', 'Registros', 'Resumen'],
   recibos: ['Resumen', 'Cheques', 'Cajas', 'Pagos', 'Accesos a PoliRecibos'],
   facturacion: ['Comprobantes (Contabilium)', 'Saldos', 'Notas de crédito'],
-  compras: ['Órdenes de compra', 'Qué se termina'],
+  compras: ['Órdenes de compra'],
   tasks: ['Tareas', 'Rutina / Cierre del día', 'Calendario', 'Automatizaciones'],
-  academy: ['Productos', 'Práctica', 'Competencia', 'Equipo'],
+  academy: ['Productos', 'Práctica', 'Competencia', 'Equipo', 'Fichas técnicas'], // 30/11: Base técnica pasó a ser «Fichas técnicas»
   techdocs: ['Documentos', 'Qué productos tienen ficha', 'Catálogo ↔ Mercado Libre'],
   profile: ['Mis datos', 'Contraseña'],
   settings: ['Conexiones', 'Datos'],
@@ -73,7 +73,7 @@ export const ROLES = [
   },
   {
     id: 'deposito', label: 'Jefe de depósito',
-    modules: ['dashboard', 'stock', 'entregas', 'etiquetas', 'conteo', 'dosificado', 'tasks', 'techdocs', 'settings'],
+    modules: ['dashboard', 'stock', 'entregas', 'etiquetas', 'conteo', 'dosificado', 'tasks', 'academy', 'techdocs', 'settings'],
   },
   {
     id: 'expedicion', label: 'Expedición',

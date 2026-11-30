@@ -24,7 +24,7 @@ test('Qué ve: por familia, con los módulos nuevos y todos sus submódulos; sin
   const byId = Object.fromEntries(tree.flatMap(([, items]) => items).map((item) => [item.id, item]));
   assert.ok(byId.etiquetas.children.includes('Productividad del equipo'));
   assert.ok(byId.entregas.children.includes('Entregas parciales'));
-  assert.ok(byId.compras.children.includes('Qué se termina'));
+  assert.deepEqual(byId.compras.children, [], 'Qué se termina pasó a Stock (30/11)');
 });
 
 test('Qué ve: Diego (depósito + Compras a mano) ve Compras tildado, Recibos no, y los submódulos aunque el módulo esté apagado', async () => {

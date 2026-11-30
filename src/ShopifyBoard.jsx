@@ -20,7 +20,8 @@ const argentinaToday = () => new Date(Date.now() - 3 * 3600000).toISOString().sl
 const when = (iso) => (iso ? new Date(iso).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "nunca");
 const MISSING = /shopify_|does not exist|schema cache/i;
 // 30/11 (Felipe): «Productos» y «Precios vs ML» se fusionaron en Canales online → Productos (por SKU).
-const TABS = [["resumen", "Resumen"], ["mejorar", "Qué mejorar"], ["faltan", "Faltan en Shopify"], ["operacion", "Operación"], ["ordenar", "Ordenar catálogo"]];
+// 30/11: «Qué mejorar» también pasó a Productos → Mejoras (una sola lista); el detalle de un problema se abre acá.
+const TABS = [["resumen", "Resumen"], ["faltan", "Faltan en Shopify"], ["operacion", "Operación"], ["ordenar", "Ordenar catálogo"]];
 
 async function readAll(query) {
   const rows = [];
@@ -88,25 +89,6 @@ function Setup({ status, isAdmin }) {
           <li>Volvé a publicar la app (Redeploy) para que tome las variables y tocá “Actualizar ahora”. La app canjea esas credenciales por un token de 24 horas y lo renueva solo.</li>
         </ol>
       )}
-    </section>
-  );
-}
-
-function Issues({ rows, onPick }) {
-  const stats = useMemo(() => summarize(rows), [rows]);
-  return (
-    <section className="panel">
-      <div className="panel-head"><div><span className="eyebrow">Recomendaciones · nada se cambia solo</span><h2>Qué mejorar en la tienda</h2></div></div>
-      <ul className="ml-alerts">
-        {SHOPIFY_ISSUES.map(([key, label, why]) => (
-          <li key={key} className={stats.issueCounts[key] > 0 && ["sin_descripcion", "stock_cero", "sin_foto", "sku_repetido", "precio_cero"].includes(key) ? "is-urgent" : ""}>
-            <TriangleAlert size={16} />
-            <span><strong>{stats.issueCounts[key]} {stats.issueCounts[key] === 1 ? "producto" : "productos"} · {label}</strong><small className="muted"> · {why}</small></span>
-            {stats.issueCounts[key] > 0 && <button type="button" className="secondary" onClick={() => onPick(key)}>Ver cuáles</button>}
-          </li>
-        ))}
-      </ul>
-      <p className="muted small">Se cuentan solo los productos activos (los borradores y archivados no entran). \"Activo con stock 0\" no cuenta los que siguen vendiendo sin stock.</p>
     </section>
   );
 }
@@ -404,7 +386,7 @@ export function ShopifyBoard({ supabase, session, isAdmin, hiddenTabs = null, em
   // «productos» y «precios» ya no son pestañas (30/11): un problema elegido se ve dentro de «Qué mejorar».
   const [pickedTab, setTab] = useState(openedTab && !["productos", "precios"].includes(openedTab) ? openedTab : (opened && !openedTab ? "mejorar" : openedTab ? "mejorar" : "resumen"));
   const allowedTabs = TABS.filter(([key]) => canSee(email, hiddenTabs, "shopify", key));
-  const tab = allowedTabs.some(([key]) => key === pickedTab) ? pickedTab : allowedTabs[0]?.[0] || "";
+  const tab = pickedTab === "mejorar" && canSee(email, hiddenTabs, "shopify", "mejorar") ? "mejorar" : allowedTabs.some(([key]) => key === pickedTab) ? pickedTab : allowedTabs[0]?.[0] || "";
   const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -440,7 +422,6 @@ export function ShopifyBoard({ supabase, session, isAdmin, hiddenTabs = null, em
     setBusy(false);
   }
 
-  function pick(key) { setIssue(key); setTab("mejorar"); }
 
   return (
     <div className="content-stack ml-board shopify-board">
@@ -484,12 +465,10 @@ export function ShopifyBoard({ supabase, session, isAdmin, hiddenTabs = null, em
             </section>
             {data.days.length === 0 && <p className="muted small">Todavía no hay pedidos guardados: si la llave no tiene el permiso <code>read_orders</code>, aparecen en cero.</p>}
             <p className="muted small">Últimos 30 días: {number(month.current.orders)} pedidos · {money(month.current.amount)} (pedidos no cancelados, con IVA incluido tal cual los cobra Shopify).</p>
-            <Issues rows={rows} onPick={pick} />
+            <p className="muted small">Lo que hay que arreglar en la tienda está en Canales online → Productos → Mejoras.</p>
           </>
         )}
-        {data.status === "ready" && data.products.length > 0 && tab === "mejorar" && (issue
-          ? <><button type="button" className="secondary" onClick={() => setIssue("")}>← Volver a Qué mejorar</button><Products rows={rows} issue={issue} setIssue={setIssue} /></>
-          : <><Issues rows={rows} onPick={pick} /><p className="muted small">Precios contra Mercado Libre (regla ML − 10 %) y el detalle por SKU están en Canales online → Productos, filtro «Shopify fuera de la regla».</p></>)}
+        {data.status === "ready" && data.products.length > 0 && tab === "mejorar" && <Products rows={rows} issue={issue} setIssue={setIssue} />}
         {data.status === "ready" && data.products.length > 0 && tab === "faltan" && <Missing supabase={supabase} products={data.products} variants={data.variants} session={session} />}
         {data.status === "ready" && data.products.length > 0 && tab === "operacion" && <Operation orders={data.orders || []} />}
         {data.status === "ready" && data.products.length > 0 && tab === "ordenar" && <Organize products={data.products} variants={data.variants} session={session} />}

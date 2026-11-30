@@ -1,6 +1,7 @@
 // Entregas parciales (30/11, Felipe): conciliación entre lo que el cliente PAGÓ (factura) y lo que SE LLEVÓ (remito).
 // «El cruce da una recomendación, pero casi que es a mano»: no importa la fecha (puede retirar en una semana o un mes).
-// La hacen Ventas / Administración; Expedición no la ve. Contabilium no asocia remito con factura, así que:
+// Va en el módulo Entregas (Felipe 30/11): la ven Expedición (para avisarle al comercial) y Ventas/Administración (para preguntarle al
+// cliente y confirmar el cruce). Contabilium no asocia remito con factura, así que:
 //   · la app SUGIERE qué remito compensa qué factura (mismo cliente por CUIT y mismo producto, lo más viejo primero),
 //   · una persona CONFIRMA (o corrige) la compensación,
 //   · alertas: remito sin factura · factura con mercadería pendiente de retirar.
@@ -9,6 +10,14 @@
 
 export const normSku = (s = '') => String(s).toUpperCase().replace(/\s/g, '').replace(/,/g, '.'); // sin espacios; el punto se respeta (1.6 ≠ 16)
 export const normCuit = (s = '') => String(s).replace(/\D/g, '');
+/** Razón social comparable: sin acentos, signos ni S.A./SRL (el remito lo carga el comercial y puede no traer CUIT). */
+export const normRazon = (s = '') => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/\b(s\.?\s?r\.?\s?l|s\.?\s?a\.?\s?s|s\.?\s?a|s\.?\s?h|sociedad anonima)\b\.?/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+/** Punto de venta de un número «0003-00000923» (o «FCA 0003-00000923»). */
+export const puntoDeVenta = (numero = '') => (String(numero).match(/(\d{1,5})-\d{3,}/) || [])[1]?.padStart(4, '0') || '';
+/** Tipos de comprobante que MUEVEN STOCK (Felipe 30/11): facturas y notas de crédito, incluidas COT y NCT. */
+export const esFacturaDeStock = (tipo = '') => /^FC/.test(tipo) || tipo === 'COT';
+export const esNotaDeCredito = (tipo = '') => /^NC/.test(tipo);
 
 /** Qué producto de los facturados al cliente es cada renglón del remito (el texto del remito viene desordenado:
  *  a veces el código trae la cantidad y el SKU está en la descripción). Gana el SKU más largo que aparezca en el texto. */
@@ -27,18 +36,22 @@ export function skuDeRenglon(item = {}, skusCliente = []) {
  *  Estado de remito: 'compensado' · 'por-confirmar' · 'sin-factura' (algo o todo sin factura que lo cubra). */
 export function conciliar({ facturas = [], remitos = [], vinculos = [] } = {}) {
   const grupos = new Map();
-  const g = (cuit, cliente) => { const k = normCuit(cuit); if (!grupos.has(k)) grupos.set(k, { cuit: k, cliente: cliente || '', fc: [], nc: [], rem: [] }); const x = grupos.get(k); if (!x.cliente && cliente) x.cliente = cliente; return x; };
-  facturas.forEach((f) => { if (!normCuit(f.cuit)) return; (String(f.tipo || '').startsWith('NC') ? g(f.cuit, f.cliente).nc : g(f.cuit, f.cliente).fc).push(f); });
-  remitos.forEach((r) => { if (normCuit(r.cuit)) g(r.cuit, r.cliente).rem.push(r); });
+  // Mismo cliente = mismo CUIT; si el remito no trae CUIT, por razón social (y si esa razón social tiene CUIT en una factura, se usa ese).
+  const cuitPorRazon = new Map();
+  facturas.forEach((f) => { const c = normCuit(f.cuit); const r = normRazon(f.cliente); if (c && r && !cuitPorRazon.has(r)) cuitPorRazon.set(r, c); });
+  const clave = (cuit, cliente) => normCuit(cuit) || cuitPorRazon.get(normRazon(cliente)) || (normRazon(cliente) ? `rs:${normRazon(cliente)}` : '');
+  const g = (k, cliente) => { if (!grupos.has(k)) grupos.set(k, { clave: k, cuit: k.startsWith('rs:') ? '' : k, cliente: cliente || '', fc: [], nc: [], rem: [] }); const x = grupos.get(k); if (!x.cliente && cliente) x.cliente = cliente; return x; };
+  facturas.forEach((f) => { const k = clave(f.cuit, f.cliente); if (!k) return; (esNotaDeCredito(String(f.tipo || '')) ? g(k, f.cliente).nc : g(k, f.cliente).fc).push(f); });
+  remitos.forEach((r) => { const k = clave(r.cuit, r.cliente); if (k) g(k, r.cliente).rem.push(r); });
   const conf = vinculos.map((v) => ({ ...v, sku: normSku(v.sku), cantidad: Number(v.cantidad) || 0 }));
   const clientes = [];
   for (const x of grupos.values()) {
     const porFecha = (a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')) || String(a.numero || '').localeCompare(String(b.numero || ''));
     const fcs = x.fc.slice().sort(porFecha);
-    const lineas = fcs.flatMap((f) => (f.lineas || []).map((l) => ({ factura: f.id, sku: normSku(l.sku), nombre: l.nombre || l.sku, facturado: Number(l.cantidad) || 0, confirmado: 0, sugerido: 0, nc: 0, sugerencias: [] })));
+    const lineas = fcs.flatMap((f) => (f.lineas || []).map((l) => ({ factura: f.id, pv: puntoDeVenta(f.numero), sku: normSku(l.sku), nombre: l.nombre || l.sku, facturado: Number(l.cantidad) || 0, confirmado: 0, sugerido: 0, nc: 0, sugerencias: [] })));
     const skus = [...new Set(lineas.map((l) => l.sku))];
     // renglones de remito con su producto y cantidad
-    const rlineas = x.rem.slice().sort(porFecha).flatMap((r) => (r.items || []).filter((it) => !/descuento/i.test(String(it.codigo || ''))).map((it) => ({ remito: r.id, sku: skuDeRenglon(it, skus), texto: `${it.codigo || ''} ${it.descripcion || ''}`.trim(), cantidad: Number(it.cantidad) || 0, confirmado: 0, sugerido: 0 })));
+    const rlineas = x.rem.slice().sort(porFecha).flatMap((r) => (r.items || []).filter((it) => !/descuento/i.test(String(it.codigo || ''))).map((it) => ({ remito: r.id, pv: puntoDeVenta(r.numero), sku: skuDeRenglon(it, skus), texto: `${it.codigo || ''} ${it.descripcion || ''}`.trim(), cantidad: Number(it.cantidad) || 0, confirmado: 0, sugerido: 0 })));
     // 1) lo confirmado a mano
     conf.forEach((v) => {
       const l = lineas.find((y) => y.factura === v.factura_id && y.sku === v.sku); if (l) l.confirmado += v.cantidad;
@@ -50,7 +63,9 @@ export function conciliar({ facturas = [], remitos = [], vinculos = [] } = {}) {
     rlineas.forEach((rl) => {
       if (!rl.sku) return;
       let resto = rl.cantidad - rl.confirmado;
-      for (const y of lineas) {
+      // primero las facturas del mismo punto de venta que el remito, después el resto (siempre la más vieja primero)
+      const orden = rl.pv ? [...lineas.filter((y) => y.pv === rl.pv), ...lineas.filter((y) => y.pv !== rl.pv)] : lineas;
+      for (const y of orden) {
         if (resto <= 0) break; if (y.sku !== rl.sku) continue;
         const libre = y.facturado - y.confirmado - y.nc - y.sugerido; if (libre <= 0) continue;
         const usa = Math.min(libre, resto); y.sugerido += usa; rl.sugerido += usa; resto -= usa;
@@ -69,7 +84,7 @@ export function conciliar({ facturas = [], remitos = [], vinculos = [] } = {}) {
       const sinFactura = ls.reduce((s, l) => s + l.sinFactura, 0); const sugerido = ls.reduce((s, l) => s + l.sugerido, 0);
       return { id: r.id, numero: r.numero, fecha: r.fecha, lineas: ls, sinFactura, sugerido, estado: sinFactura > 0 ? 'sin-factura' : sugerido > 0 ? 'por-confirmar' : 'compensado' };
     });
-    clientes.push({ cuit: x.cuit, cliente: x.cliente, facturas: fOut, remitos: rOut, pendiente: fOut.filter((f) => f.estado === 'pendiente' || f.estado === 'parcial').length, sinFactura: rOut.filter((r) => r.estado === 'sin-factura').length, porConfirmar: fOut.filter((f) => f.estado === 'por-confirmar').length + rOut.filter((r) => r.estado === 'por-confirmar').length });
+    clientes.push({ clave: x.clave, cuit: x.cuit, cliente: x.cliente, facturas: fOut, remitos: rOut, pendiente: fOut.filter((f) => f.estado === 'pendiente' || f.estado === 'parcial').length, sinFactura: rOut.filter((r) => r.estado === 'sin-factura').length, porConfirmar: fOut.filter((f) => f.estado === 'por-confirmar').length + rOut.filter((r) => r.estado === 'por-confirmar').length });
   }
   clientes.sort((a, b) => (b.sinFactura + b.pendiente + b.porConfirmar) - (a.sinFactura + a.pendiente + a.porConfirmar) || a.cliente.localeCompare(b.cliente, 'es'));
   const suma = (k) => clientes.reduce((s, c) => s + c[k], 0);

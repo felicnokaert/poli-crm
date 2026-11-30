@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Pager, usePaged } from "./Pager.jsx";
 import { accessAllows, tabSubs } from "./team-access.mjs";
-import EntregasParciales from "./EntregasParciales.jsx";
 import { AGING, COMPANIES, KINDS, agingMatches, balancesByClient, companyLabel, currencyOf, kindPrefix, money, periodRange } from "./billing-view.mjs";
 
 const SIZE = 25;
@@ -22,7 +21,7 @@ export default function Facturacion({ supabase = null, access = null }) {
           {subs.map((sub) => <button key={sub} type="button" role="tab" aria-selected={tab === sub} className={tab === sub ? "selected" : ""} onClick={() => setTab(sub)}>{sub}</button>)}
         </div>
       )}
-      {tab === "Entregas parciales" ? <EntregasParciales supabase={supabase} /> : tab === "Saldos" ? <Balances supabase={supabase} /> : <Vouchers key={tab} supabase={supabase} fixedKind={tab === "Notas de crédito" ? "creditos" : ""} />}
+      {tab === "Saldos" ? <Balances supabase={supabase} /> : <Vouchers key={tab} supabase={supabase} fixedKind={tab === "Notas de crédito" ? "creditos" : ""} />}
     </div>
   );
 }

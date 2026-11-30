@@ -1,7 +1,8 @@
 -- Entregas parciales (30/11, Felipe): compensaciones confirmadas A MANO entre lo que el cliente pagó (factura de
 -- Contabilium) y lo que se llevó (remito de Entregas). La app sugiere; una persona de Ventas / Administración confirma.
 -- Una fila por (factura, remito, producto, cantidad). factura_id null = remito que NO lleva factura (muestra, cambio,
--- garantía…), con motivo. Lee y escribe el equipo, menos la cuenta compartida de Expedición (no le sirve ni debe verlo).
+-- garantía…), con motivo. Lee todo el equipo (Expedición también: avisa al comercial); escribe el equipo menos la cuenta
+-- compartida de Expedición (confirma Ventas / Administración). Qué pantalla ve cada uno lo decide el permiso entregas.entregas-parciales.
 create table if not exists public.entregas_compensaciones (
   id uuid primary key default gen_random_uuid(),
   factura_id text,
@@ -22,7 +23,7 @@ alter table public.entregas_compensaciones enable row level security;
 do $$ begin
   if not exists (select 1 from pg_policies where tablename = 'entregas_compensaciones' and policyname = 'entregas_comp_read') then
     create policy entregas_comp_read on public.entregas_compensaciones for select
-      using (public.is_poliplast_crm_user() and coalesce(auth.email(), '') <> 'expedicion@grupopoliplast.com.ar');
+      using (public.is_poliplast_crm_user());
   end if;
   if not exists (select 1 from pg_policies where tablename = 'entregas_compensaciones' and policyname = 'entregas_comp_insert') then
     create policy entregas_comp_insert on public.entregas_compensaciones for insert

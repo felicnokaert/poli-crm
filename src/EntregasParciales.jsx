@@ -1,6 +1,8 @@
 // Entregas parciales (30/11, Felipe): lo que el cliente PAGÓ (factura) contra lo que SE LLEVÓ (remito de Entregas).
-// La app sugiere la compensación (mismo cliente y producto); una persona de Ventas / Administración la confirma a mano.
-// Alertas: remito sin factura · factura con mercadería pendiente. Expedición no ve esta pantalla.
+// Módulo Entregas (Felipe 30/11). Lo que mueve stock: facturas y notas de crédito, incluidas COT y NCT. El remito lo sube el comercial
+// en Entregas y se cruza por cliente (CUIT o razón social), punto de venta, producto (SKU) y cantidad. La app sugiere; una persona de
+// Ventas / Administración confirma. Expedición la ve en solo lectura y copia el aviso para el comercial.
+// Alertas: remito sin factura · factura con mercadería pendiente (parcial).
 // Lógica en src/entregas-parciales.mjs; lo confirmado se guarda en entregas_compensaciones.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
@@ -27,7 +29,7 @@ async function leerTodo(query, size = 1000, max = 20000) {
 }
 
 async function cargar(supabase, desde) {
-  const comps = await leerTodo(() => supabase.from("contabilium_comprobantes").select("id,company,numero,fecha,tipo,cliente,cliente_id").gte("fecha", desde).or("tipo.like.FC*,tipo.like.NC*").order("fecha"));
+  const comps = await leerTodo(() => supabase.from("contabilium_comprobantes").select("id,company,numero,fecha,tipo,cliente,cliente_id").gte("fecha", desde).or("tipo.like.FC*,tipo.like.NC*,tipo.eq.COT").order("fecha"));
   const items = [];
   for (let i = 0; i < comps.length; i += 150) {
     const ids = comps.slice(i, i + 150).map((c) => c.id);
@@ -49,7 +51,7 @@ async function cargar(supabase, desde) {
     porComp.get(k).push({ sku: it.codigo, nombre: it.nombre, cantidad: Number(it.cantidad || 0) * (it.signo || 1) });
   });
   const facturas = comps.map((c) => ({ id: `${c.company}|${c.id}`, company: c.company, numero: `${c.tipo} ${c.numero}`, fecha: c.fecha, tipo: c.tipo, cliente: c.cliente, cuit: cuitDe.get(`${c.company}|${c.cliente_id}`) || "", lineas: porComp.get(`${c.company}|${c.id}`) || [] }))
-    .filter((f) => f.cuit && f.lineas.length);
+    .filter((f) => (f.cuit || f.cliente) && f.lineas.length);
   const pedidos = await leerTodo(() => supabase.from("entregas_pedidos").select("id,codigo,n_remito,fecha_remito,cliente,cuit,estado,items").gte("fecha_remito", desde).order("fecha_remito"));
   const remitos = pedidos.filter((p) => SALIO.includes(p.estado)).map((p) => ({ id: p.id, numero: p.n_remito || `#${p.codigo}`, fecha: p.fecha_remito, cliente: p.cliente, cuit: p.cuit, items: Array.isArray(p.items) ? p.items : [] }));
   let vinculos = []; let guardar = true;
@@ -61,7 +63,19 @@ async function cargar(supabase, desde) {
   return { facturas, remitos, vinculos, guardar };
 }
 
-export default function EntregasParciales({ supabase }) {
+/** Texto para mandarle al comercial (o al cliente) por WhatsApp: qué falta retirar y qué se llevó sin factura. */
+export function avisoComercial(c, sinFacturaOk = new Set()) {
+  const out = [`${c.cliente || c.cuit}${c.cuit ? ` (CUIT ${c.cuit})` : ""}`];
+  c.facturas.filter((f) => f.pendiente > 0).forEach((f) => {
+    out.push(`• ${f.numero} del ${shortDate(f.fecha)}: falta retirar ${f.lineas.filter((l) => l.pendiente > 0).map((l) => `${qty(l.pendiente)} ${l.sku}`).join(", ")}`);
+  });
+  c.remitos.filter((r) => r.estado === "sin-factura" && !sinFacturaOk.has(r.id)).forEach((r) => {
+    out.push(`• Remito ${r.numero} del ${shortDate(r.fecha)}: se llevó sin factura ${r.lineas.filter((l) => l.sinFactura > 0).map((l) => `${qty(l.sinFactura)} ${l.sku || l.texto}`).join(", ")}`);
+  });
+  return out.length > 1 ? out.join("\n") : "";
+}
+
+export default function EntregasParciales({ supabase, soloLectura = false }) {
   const confirm = useConfirm();
   const [desde, setDesde] = useState(DESDE_DEFAULT);
   const [datos, setDatos] = useState(null);
@@ -105,6 +119,9 @@ export default function EntregasParciales({ supabase }) {
     if (e) { setAviso(`No se pudo guardar: ${e.message}`); return; }
     await recargar();
   };
+  const copiarAviso = async (c) => {
+    try { await navigator.clipboard.writeText(avisoComercial(c, sinFacturaOk)); setAviso("Aviso copiado: pegalo en WhatsApp."); } catch { setAviso("No se pudo copiar."); }
+  };
   const confirmarFactura = (f, cliente) => guardarFilas(vinculosSugeridos(f).map((v) => ({ ...v, factura_numero: f.numero })), cliente);
   const noLlevaFactura = async (r, cliente) => {
     const ok = await confirm({ title: "Remito sin factura", message: `¿Marcar el remito ${r.numero} como que no lleva factura (muestra, cambio, garantía)? Deja de ser alerta.`, confirmLabel: "Sí, no lleva factura" });
@@ -123,11 +140,11 @@ export default function EntregasParciales({ supabase }) {
 
   return (
     <section className="panel entregas-parciales">
-      <div className="panel-head"><div><span className="eyebrow">Facturación</span><h2>Entregas parciales</h2></div></div>
-      <p className="muted small">Lo que el cliente <strong>pagó</strong> (factura de Contabilium) contra lo que <strong>se llevó</strong> (remito de Entregas). La app sugiere qué remito compensa qué factura (mismo cliente y producto); confirmalo a mano. No importa cuándo retira.</p>
+      <div className="panel-head"><div><span className="eyebrow">Entregas</span><h2>Entregas parciales</h2></div></div>
+      <p className="muted small">Lo que el cliente <strong>pagó</strong> (factura de Contabilium) contra lo que <strong>se llevó</strong> (remito de Entregas). Cuentan las facturas y notas de crédito (también COT y NCT). La app sugiere qué remito compensa qué factura (mismo cliente, punto de venta, producto y cantidad); {soloLectura ? "lo confirma Ventas o Administración. Copiá el aviso y pasáselo al comercial." : "confirmalo a mano."} No importa cuándo retira.</p>
       {error ? <p className="form-notice">{error}</p> : null}
       {aviso ? <p className="form-notice">{aviso}</p> : null}
-      {datos && !datos.guardar ? <p className="form-notice">Por ahora es solo lectura: falta habilitar en la base dónde se guardan las compensaciones confirmadas.</p> : null}
+      {datos && !datos.guardar && !soloLectura ? <p className="form-notice">Por ahora es solo lectura: falta habilitar en la base dónde se guardan las compensaciones confirmadas.</p> : null}
       {!res ? <p className="muted">Cruzando facturas y remitos…</p> : <>
         <div className="ep-kpis">
           <button type="button" className={filtro === "por-confirmar" ? "selected" : ""} onClick={() => setFiltro("por-confirmar")}><b>{totales.porConfirmar}</b><span>Por confirmar</span></button>
@@ -140,10 +157,10 @@ export default function EntregasParciales({ supabase }) {
           <label className="small">Desde <input type="date" value={desde} onChange={(e) => setDesde(e.target.value || DESDE_DEFAULT)} aria-label="Desde" /></label>
         </div>
         {clientes.length === 0 ? <p className="muted">Nada con ese filtro. 👍</p> : paged.rows.map((c) => {
-          const open = abierto === c.cuit;
+          const open = abierto === c.clave;
           return (
-            <div key={c.cuit} className={`ep-cliente${open ? " open" : ""}`}>
-              <button type="button" className="ep-cliente-head" onClick={() => setAbierto(open ? "" : c.cuit)} aria-expanded={open}>
+            <div key={c.clave} className={`ep-cliente${open ? " open" : ""}`}>
+              <button type="button" className="ep-cliente-head" onClick={() => setAbierto(open ? "" : c.clave)} aria-expanded={open}>
                 <span><strong>{c.cliente || c.cuit}</strong> <span className="muted small">{c.cuit}</span></span>
                 <span className="ep-chips">
                   {c.porConfirmar ? <span className="badge warn">{c.porConfirmar} por confirmar</span> : null}
@@ -153,6 +170,7 @@ export default function EntregasParciales({ supabase }) {
               </button>
               {open ? (
                 <div className="ep-detalle">
+                  {avisoComercial(c, sinFacturaOk) ? <div className="ep-acciones"><button type="button" className="secondary" onClick={() => copiarAviso(c)}>Copiar aviso para el comercial</button></div> : null}
                   <h4>Facturas (lo que pagó)</h4>
                   {c.facturas.length === 0 ? <p className="muted small">Sin facturas en el período.</p> : c.facturas.map((f) => {
                     const [label, tone] = ESTADO_F[f.estado];
@@ -164,8 +182,8 @@ export default function EntregasParciales({ supabase }) {
                             <tr key={i}><td>{l.sku}<br /><span className="muted small">{l.nombre}</span></td><td>{qty(l.facturado)}</td><td>{qty(l.confirmado)}{l.sugerido ? <span className="ep-sug"> +{qty(l.sugerido)} sugerido</span> : null}{l.nc ? <span className="muted small"> ({qty(l.nc)} con nota de crédito)</span> : null}</td><td className={l.pendiente ? "ep-falta" : ""}>{qty(l.pendiente)}</td></tr>
                           ))}</tbody></table>
                         <div className="ep-acciones">
-                          {f.sugerido > 0 ? <button type="button" className="primary" disabled={ocupado} onClick={() => confirmarFactura(f, c)}>Confirmar lo sugerido</button> : null}
-                          {f.confirmado > 0 ? <button type="button" className="ghost" disabled={ocupado} onClick={() => deshacer(c, f)}>Deshacer lo confirmado</button> : null}
+                          {!soloLectura && f.sugerido > 0 ? <button type="button" className="primary" disabled={ocupado} onClick={() => confirmarFactura(f, c)}>Confirmar lo sugerido</button> : null}
+                          {!soloLectura && f.confirmado > 0 ? <button type="button" className="ghost" disabled={ocupado} onClick={() => deshacer(c, f)}>Deshacer lo confirmado</button> : null}
                         </div>
                       </div>
                     );
@@ -178,7 +196,7 @@ export default function EntregasParciales({ supabase }) {
                       <div key={r.id} className="ep-doc">
                         <div className="ep-doc-head"><span><strong>Remito {r.numero}</strong> · {shortDate(r.fecha)}</span><span className={`badge ${tone}`}>{label}</span></div>
                         <ul className="ep-items">{r.lineas.map((l, i) => <li key={i}>{l.sku ? <strong>{l.sku}</strong> : <span className="muted">{l.texto}</span>} × {qty(l.cantidad)}{l.sinFactura ? <span className="ep-falta"> · {qty(l.sinFactura)} sin factura</span> : null}</li>)}</ul>
-                        {sinFac ? <div className="ep-acciones"><button type="button" className="ghost" disabled={ocupado} onClick={() => noLlevaFactura(r, c)}>No lleva factura</button></div> : null}
+                        {sinFac && !soloLectura ? <div className="ep-acciones"><button type="button" className="ghost" disabled={ocupado} onClick={() => noLlevaFactura(r, c)}>No lleva factura</button></div> : null}
                       </div>
                     );
                   })}

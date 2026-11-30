@@ -52,3 +52,20 @@ test('Entregas parciales: 1.6 no es 16', () => {
   const r = conciliar({ facturas: [{ id: 'a', fecha: '2026-11-20', cuit: '1', tipo: 'FCA', lineas: [{ sku: 'RE-608-16', cantidad: 1 }] }], remitos: [{ id: 'r', cuit: '1', items: [{ codigo: 'RE-608-1.6', cantidad: 1 }] }] });
   assert.equal(r.clientes[0].remitos[0].estado, 'sin-factura');
 });
+
+test('Entregas parciales: remito sin CUIT se cruza por razón social y prefiere el mismo punto de venta', async () => {
+  const { conciliar, puntoDeVenta, esFacturaDeStock } = await import('../src/entregas-parciales.mjs');
+  assert.equal(puntoDeVenta('FCA 0003-00000923'), '0003');
+  assert.equal(esFacturaDeStock('COT'), true);
+  assert.equal(esFacturaDeStock('NDA'), false);
+  const facturas = [
+    { id: 'a', numero: 'FCA 0002-00000001', fecha: '2026-11-10', cuit: '30-11111111-1', cliente: 'Pinturas Sur S.R.L.', tipo: 'FCA', lineas: [{ sku: 'PU-46', cantidad: 5 }] },
+    { id: 'b', numero: 'FCA 0003-00000002', fecha: '2026-11-12', cuit: '30-11111111-1', cliente: 'Pinturas Sur S.R.L.', tipo: 'FCA', lineas: [{ sku: 'PU-46', cantidad: 5 }] },
+  ];
+  const remitos = [{ id: 'r1', numero: '0003-00000777', fecha: '2026-11-20', cuit: '', cliente: 'PINTURAS SUR SRL', items: [{ codigo: 'PU-46', cantidad: 3 }] }];
+  const { clientes } = conciliar({ facturas, remitos });
+  assert.equal(clientes.length, 1);
+  const [fa, fb] = clientes[0].facturas;
+  assert.equal(fa.sugerido, 0);
+  assert.equal(fb.sugerido, 3); // mismo punto de venta (0003) aunque sea la más nueva
+});

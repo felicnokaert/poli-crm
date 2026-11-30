@@ -19,7 +19,7 @@ export const SUBMODULES = {
   map: ['Ventas', 'Prospectos', 'Aplicadores (RAPYP)'],
   mercadolibre: ['Resumen', 'Publicaciones', 'Mercado (competencia y tendencias)', 'Dinero (stock, ganancia y publicidad)'],
   shopify: ['Resumen', 'Qué mejorar', 'Faltan en Shopify', 'Operación', 'Ordenar catálogo'],
-  productos: ['Por SKU: cotizador, ML y Shopify', 'Costos y kits'],
+  productos: ['Por SKU: cotizador, ML y Shopify', 'Costos y kits', 'Mejoras'], // 30/11: el Centro de mejoras es la pestaña «Mejoras»
   mejoras: ['Qué atender hoy', 'Lista de mejoras'],
   stock: ['Stock hoy (conteo − dosificado)'], // 30/11: «Se termina» se ve si la persona tiene Compras
   entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Tablero del depósito', 'Entregas parciales'],

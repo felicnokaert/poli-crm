@@ -82,7 +82,7 @@ import { makeRequestsApi } from "./prospect-requests.mjs";
 import { planTasks } from "./trello-plan-import.mjs";
 import { applyTrelloUpdates } from "./trello-json-import.mjs";
 import { mlCallbackParams } from "./ml-callback.mjs";
-import { isChannelAdmin } from "./user-channels.mjs";
+import { isChannelAdmin, noteMyRole } from "./user-channels.mjs";
 import { readTheme } from "./theme.mjs";
 import { canSeeRapypMap, ownsFelipeTools } from "./personal-tools.mjs";
 const Sales = lazy(() => import("./Sales"));
@@ -224,10 +224,12 @@ export default function App() {
   const [previewRole, setPreviewRole] = useState(() => { try { return localStorage.getItem(PREVIEW_ROLE_KEY) || "admin"; } catch { return "admin"; } });
   // Equipo y cuentas (prueba): roles y módulos de cada persona, guardados en este navegador.
   const signedEmail = session?.user?.email || "";
+  const myAccess = useMyAccess({ online: Boolean(onlineConfigured && session), supabase, email: signedEmail });
+  // 30/11: el perfil «Administrador» (Equipo y cuentas) también es administrador en toda la app.
+  noteMyRole(signedEmail, myAccess.role);
   const isAdminUser = !onlineConfigured || isChannelAdmin(signedEmail);
   const teamStore = useTeamStore({ online: Boolean(onlineConfigured && session), supabase, isAdmin: isAdminUser });
   const team = teamStore.team;
-  const myAccess = useMyAccess({ online: Boolean(onlineConfigured && session), supabase, email: signedEmail });
   const accessFor = (value) => {
     if (String(value).startsWith("person:")) return team.find((person) => `person:${person.email}` === value) || { role: "comercial" };
     return { role: value || "admin", overrides: {} };
@@ -1061,6 +1063,7 @@ export default function App() {
             sellerName={data.profileName || ""}
             userId={session?.user?.id || ""}
             isAdmin={isAdminUser}
+            canPrices={isAdminUser || accessAllows(myAccess, "quoter", "Precios y condiciones")}
             who={String(session?.user?.email || "")}
             onFollowUp={({ number, client }) => setData((current) => ({ ...current, tasks: [...(current.tasks || []), { ...blankTask(), id: crypto.randomUUID(), company: client || "Sin empresa", clientId: (current.clients || []).find((item) => String(item.company || "").toLowerCase() === String(client || "").toLowerCase())?.id || "", title: `Seguimiento de cotización ${number}${client ? ` · ${client}` : ""}`, dueDate: businessDaysFromToday(2), priority: "Media", source: "quote-followup", quoteNumber: number, done: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }] }))}
             onCloseFollowUp={(number) => setData((current) => ({ ...current, tasks: (current.tasks || []).map((task) => (task.source === "quote-followup" && task.quoteNumber === number && !task.done ? { ...task, done: true, completedAt: new Date().toISOString(), updatedAt: new Date().toISOString() } : task)) }))}

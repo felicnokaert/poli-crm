@@ -35,6 +35,10 @@ export const ALWAYS_ALLOWED = ['profile', 'settings'];
 // 28/11 (producción): «Cómo queda la app», «Equipo y cuentas» y «Avisos del equipo» también son solo de administradores.
 export const ADMIN_ONLY = ['inbox', 'conversations', 'plan', 'team', 'avisos'];
 
+// 30/11 (Felipe): Por revisar e Historial quedan ocultos para todos (también administradores) hasta que
+// WhatsApp funcione con una o dos cuentas de prueba; si no, confunden. Para volver a mostrarlos: vaciar la lista.
+export const PAUSED_MODULES = ['inbox', 'conversations'];
+
 export const moduleKey = (module, child = '') => (child ? `${module}.${child}` : module);
 
 // Conjunto de claves quitadas a una persona a partir de las filas de la tabla.
@@ -43,6 +47,7 @@ export function deniedSet(rows = []) {
 }
 
 export function canSee(email, denied, module, child = '') {
+  if (PAUSED_MODULES.includes(module)) return false;
   if (ALWAYS_ALLOWED.includes(module) || isChannelAdmin(email)) return true;
   if (ADMIN_ONLY.includes(module)) return false;
   if (!(denied instanceof Set) || denied.size === 0) return true;

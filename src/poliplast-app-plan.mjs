@@ -6,14 +6,14 @@
 // Permisos que arrancan APAGADOS para todos (Felipe 27/11): se le habilitan a mano a quien corresponda en
 // «Qué ve cada persona». «Productividad del equipo» (dentro de Etiquetas → Cortes) es solo para Diego.
 // 30/11: «Entregas parciales» (módulo Entregas: la ven Expedición y Ventas/Administración) arranca oculta: la ve Felipe y él la habilita a quien corresponda.
-export const OPT_IN = new Set(['etiquetas.productividad-del-equipo', 'entregas.entregas-parciales', 'etiquetas.historico']);
+export const OPT_IN = new Set(['etiquetas.productividad-del-equipo', 'entregas.entregas-parciales', 'etiquetas.historico', 'quoter.precios-y-condiciones']);
 // No son pestañas propias: solo permisos (se ven dentro de otra pestaña).
 export const PERMISSION_ONLY = new Set(['etiquetas.productividad-del-equipo']);
 
 export const SUBMODULES = {
   dashboard: ['Panel personal (tarjetas que cada uno ordena)'],
   sales: ['Ventas', 'Historial en gráficos', 'Piso de comisión'],
-  quoter: ['Cotizar', 'Historial de cotizaciones', 'Plantillas'],
+  quoter: ['Cotizar', 'Historial de cotizaciones', 'Plantillas', 'Precios y condiciones'],
   prospecting: ['Cola del día', 'Prospectos', 'Orden de llamada', 'Limpieza', 'Respuestas rápidas', 'Bandeja de salida', 'Reglas', 'No contactar'],
   clients: ['Empresas', 'Contactos'],
   map: ['Ventas', 'Prospectos', 'Aplicadores (RAPYP)'],

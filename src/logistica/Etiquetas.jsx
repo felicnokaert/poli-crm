@@ -573,16 +573,17 @@ function Tablero({ cortes, admin }) {
   const [pendLista, setPendLista] = useState(null);
   const [, setLleg] = useState(0);
   const [ahora, setAhora] = useState(() => new Date());
+  // 30/11 (Felipe: «los números se actualizan 3 veces»): antes se mostraba lo escaneado, después llegaba la lista de
+  // pendientes y después las horas de llegada (3 dibujos distintos). Ahora se junta todo y se muestra una sola vez.
   const cargar = useCallback(async () => {
     const desde = new Date(Date.now() - 8 * 86400000).toISOString();
     const { data } = await supabase.from('etq_escaneos').select('envio,por,creado,estado,lineas,aviso').gte('creado', desde).order('creado', { ascending: false }).limit(5000);
     const lista = data || [];
-    setEsc(lista); setAhora(new Date());
+    let faltan = null;
     const r = await crm({ ruta: 'pending' });
     if (r && r.ok) {
       const hechos = new Set(lista.map((e) => e.envio));
-      const faltan = (r.shipments || []).filter((x) => !x.full && !x.cancelled && !hechos.has(x.id));
-      setPend(faltan.length); setPendLista(faltan);
+      faltan = (r.shipments || []).filter((x) => !x.full && !x.cancelled && !hechos.has(x.id));
     }
     // hora de llegada de lo escaneado hoy que todavía no se sabe (de a 50, hasta 150 por vuelta)
     const hoy0 = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }) + 'T00:00:00-03:00').getTime();
@@ -592,7 +593,9 @@ function Tablero({ cortes, admin }) {
       if (!q || !q.ok) break;
       (q.shipments || []).forEach((x) => { if (x.found) guardarLlegada(x.id, x.date_created); });
     }
-    if (sinDato.length) setLleg((n) => n + 1);
+    // todo junto: un solo cambio en pantalla (si la lista de pendientes falló, queda la anterior)
+    setEsc(lista); setAhora(new Date()); setLleg((n) => n + 1);
+    if (faltan) { setPend(faltan.length); setPendLista(faltan); }
   }, []);
   useEffect(() => { cargar(); const t = setInterval(cargar, 60000); return () => clearInterval(t); }, [cargar]);
   if (!esc) return <div className="dz-panel"><div className="dz-muted">Cargando el tablero…</div></div>;

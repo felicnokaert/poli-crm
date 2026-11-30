@@ -5,7 +5,8 @@
 //  - reposición: en Shopify está en 0 (y no vende sin stock) pero Mercado Libre lo sigue vendiendo con stock → ventas perdidas.
 const norm = (sku) => String(sku || '').trim().toUpperCase();
 const isActive = (item) => String(item?.status || '').toLowerCase() === 'active';
-const sellable = (variant) => Number(variant.inventory_quantity) > 0 || String(variant.inventory_policy || '').toUpperCase() === 'CONTINUE';
+// 30/11: si el producto no sigue el stock (tracks_inventory false) Shopify lo vende siempre aunque figure en 0.
+const sellable = (variant, product = {}) => product.tracks_inventory === false || Number(variant.inventory_quantity) > 0 || String(variant.inventory_policy || '').toUpperCase() === 'CONTINUE';
 
 export function channelStock({ products = [], variants = [], mlItems = [] } = {}) {
   const itemsBySku = new Map();
@@ -31,8 +32,8 @@ export function channelStock({ products = [], variants = [], mlItems = [] } = {}
       if (!items?.length) continue;
       sold += items.reduce((sum, item) => sum + (Number(item.sold_quantity) || 0), 0);
       const mlHasStock = items.some((item) => isActive(item) && Number(item.available_quantity) > 0);
-      if (sellable(variant) && !mlHasStock) problems.oversell.push({ sku: norm(variant.sku), why: items.some(isActive) ? 'publicación activa sin stock' : 'publicación pausada o inactiva' });
-      if (!sellable(variant) && mlHasStock) problems.restock.push({ sku: norm(variant.sku), why: 'en Shopify está en 0 y en ML tiene stock' });
+      if (sellable(variant, product) && !mlHasStock) problems.oversell.push({ sku: norm(variant.sku), why: items.some(isActive) ? 'publicación activa sin stock' : 'publicación pausada o inactiva' });
+      if (!sellable(variant, product) && mlHasStock) problems.restock.push({ sku: norm(variant.sku), why: 'en Shopify está en 0 y en ML tiene stock' });
     }
     const base = { id: product.id, title: product.title || product.handle || String(product.id), sold };
     if (problems.oversell.length) oversell.push({ ...base, variants: problems.oversell });

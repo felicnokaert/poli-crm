@@ -42,10 +42,12 @@ export function issuesOf(product, variants = [], skuCounts = new Map()) {
 export function boardRows(products = [], variants = []) {
   const byProduct = new Map();
   const skuCounts = new Map();
+  // 30/11: un SKU que solo se repite con un producto ARCHIVADO (el viejo, antes de juntarlos) no es un problema.
+  const archived = new Set(products.filter((product) => String(product.status || '').toLowerCase() === 'archived').map((product) => product.id));
   for (const variant of variants) {
     if (!byProduct.has(variant.product_id)) byProduct.set(variant.product_id, []);
     byProduct.get(variant.product_id).push(variant);
-    if (variant.sku) skuCounts.set(variant.sku, (skuCounts.get(variant.sku) || 0) + 1);
+    if (variant.sku && !archived.has(variant.product_id)) skuCounts.set(variant.sku, (skuCounts.get(variant.sku) || 0) + 1);
   }
   return products.map((product) => {
     const list = byProduct.get(product.id) || [];

@@ -37,3 +37,12 @@ test('alertas: una por tipo con ejemplos', () => {
   assert.deepEqual(alerts.map((alert) => alert.type), ['sobreventa-shopify', 'reposicion-shopify']);
   assert.match(alerts[0].detail, /Balde Poliplus 740/);
 });
+
+test('30/11: un producto sin seguimiento de stock no es «en 0» (Shopify lo vende igual) y sí puede ser sobreventa', () => {
+  const products = [{ id: 'P1', status: 'ACTIVE', title: 'Sin seguimiento', tracks_inventory: false }, { id: 'P2', status: 'ACTIVE', title: 'Con seguimiento' }];
+  const variants = [{ product_id: 'P1', sku: 'A', inventory_quantity: 0 }, { product_id: 'P2', sku: 'B', inventory_quantity: 0 }];
+  const withStock = channelStock({ products, variants, mlItems: [{ sku: 'A', status: 'active', available_quantity: 5 }, { sku: 'B', status: 'active', available_quantity: 5 }] });
+  assert.deepEqual(withStock.restock.map((row) => row.id), ['P2']);
+  const noStock = channelStock({ products, variants, mlItems: [{ sku: 'A', status: 'paused', available_quantity: 0 }] });
+  assert.deepEqual(noStock.oversell.map((row) => row.id), ['P1']);
+});

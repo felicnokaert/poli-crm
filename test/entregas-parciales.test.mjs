@@ -106,3 +106,12 @@ test('Stock: lo que sale por remito después del conteo se descuenta del depósi
   assert.equal(salidoDesde(sal, 'KT-710-1', 'vd', '2026-11-15T10:00:00Z'), 2);
   assert.equal(salidoDesde(sal, 'BLNE-10-1', 'mdq', '2026-11-15T10:00:00Z'), 1);
 });
+
+test('Entregas parciales: lo que sale de PANAMERICANA (terceros) no aparece, ni el remito ni la factura que cubre', async () => {
+  const { conciliar, porRemito } = await import('../src/entregas-parciales.mjs');
+  const facturas = [{ id: 'h', company: 'FOAMFACTORY', numero: 'COT 0009-00000077', fecha: '2026-11-30', cuit: '30715305328', cliente: 'HEADWAY', tipo: 'COT', lineas: [{ sku: 'BLNE-10-1', cantidad: 500 }, { sku: '1001-ENVIO', nombre: 'ENVIOS', cantidad: 1 }] }];
+  const remitos = [{ id: 'r', numero: '0009-00000035', fecha: '2026-11-30', cuit: '30715305328', cliente: 'HEADWAY', deposito: 'PANAMERICANA', items: [{ codigo: 'BLNE-10-1', cantidad: 500 }] }];
+  const res = conciliar({ facturas, remitos });
+  assert.equal(res.clientes.length, 0);
+  assert.equal(porRemito(res).length, 0);
+});

@@ -21,6 +21,9 @@ export const esNotaDeCredito = (tipo = '') => /^NC/.test(tipo);
 /** Desde cuándo cuenta (Felipe 30/11 noche: «arranque en 0, todo lo de atrás ya está»). */
 export const DESDE_PARCIALES = '2026-11-01';
 /** POLIOCHO punto de venta 0003 NO lleva remito (sale de MAS TIN con su transporte): fuera de la compensación. */
+/** Depósitos de terceros (Felipe 30/11: «PANAMERICANA es de terceros; por ahora no nos interesa si es entrega pendiente»).
+ *  Sus remitos compensan igual (para no dejar la factura colgada) pero no se muestran, y la factura que cubren tampoco. */
+export const esDepositoTercero = (dep = '') => /panamericana/i.test(String(dep));
 export const fueraDeCompensacion = (f = {}) => String(f.company || '').toUpperCase() === 'POLIOCHO' && puntoDeVenta(f.numero) === '0003';
 /** Renglones que NO son mercadería (Felipe 30/11: las COT suelen traer «IMPUESTO INTERNO», que no es producto ni mueve stock). */
 export const noEsProducto = (l = {}) => /impuesto|percepci|descuento|flete|env[ií]o/i.test(`${l.nombre || ''}`) || /^IMP\.?\s?INT|^IMPINTERNO$/i.test(String(l.sku || '').trim());
@@ -87,12 +90,16 @@ export function conciliar({ facturas = [], remitos = [], vinculos = [] } = {}) {
       const ncIgual = x.nc.filter((nc) => (nc.lineas || []).some((l) => (f.lineas || []).some((fl) => !noEsProducto(fl) && normSku(fl.sku) === normSku(l.sku) && Math.abs(Number(fl.cantidad) || 0) === Math.abs(Number(l.cantidad) || 0)))).map((nc) => nc.numero);
       return { id: f.id, numero: f.numero, fecha: f.fecha, company: f.company, lineas: ls, facturado, confirmado, sugerido, remitido: confirmado + sugerido, pendiente, estado, ncIgual };
     });
-    const rOut = x.rem.slice().sort(porFecha).map((r) => {
+    // facturas atendidas desde un depósito de terceros: afuera (por ahora)
+    const terceros = new Set(x.rem.filter((r) => esDepositoTercero(r.deposito)).map((r) => r.id));
+    const fVisibles = terceros.size ? fOut.filter((f) => !f.lineas.some((l) => l.sugerencias.some((s2) => terceros.has(s2.remito))) && !conf.some((v) => v.factura_id === f.id && terceros.has(v.remito_id))) : fOut;
+    const rOut = x.rem.filter((r) => !terceros.has(r.id)).slice().sort(porFecha).map((r) => {
       const ls = rlineas.filter((l) => l.remito === r.id).map((l) => ({ ...l, sinFactura: Math.max(0, l.cantidad - l.confirmado - l.sugerido) }));
       const sinFactura = ls.reduce((s, l) => s + l.sinFactura, 0); const sugerido = ls.reduce((s, l) => s + l.sugerido, 0);
       return { id: r.id, numero: r.numero, fecha: r.fecha, lineas: ls, sinFactura, sugerido, estado: sinFactura > 0 ? 'sin-factura' : sugerido > 0 ? 'por-confirmar' : 'compensado' };
     });
-    clientes.push({ clave: x.clave, cuit: x.cuit, cliente: x.cliente, facturas: fOut, remitos: rOut, pendiente: fOut.filter((f) => f.estado === 'pendiente' || f.estado === 'parcial').length, sinFactura: rOut.filter((r) => r.estado === 'sin-factura').length, porConfirmar: fOut.filter((f) => f.estado === 'por-confirmar').length + rOut.filter((r) => r.estado === 'por-confirmar').length });
+    if (!fVisibles.length && !rOut.length) continue;
+    clientes.push({ clave: x.clave, cuit: x.cuit, cliente: x.cliente, facturas: fVisibles, remitos: rOut, pendiente: fVisibles.filter((f) => f.estado === 'pendiente' || f.estado === 'parcial').length, sinFactura: rOut.filter((r) => r.estado === 'sin-factura').length, porConfirmar: fVisibles.filter((f) => f.estado === 'por-confirmar').length + rOut.filter((r) => r.estado === 'por-confirmar').length });
   }
   clientes.sort((a, b) => (b.sinFactura + b.pendiente + b.porConfirmar) - (a.sinFactura + a.pendiente + a.porConfirmar) || a.cliente.localeCompare(b.cliente, 'es'));
   const suma = (k) => clientes.reduce((s, c) => s + c[k], 0);

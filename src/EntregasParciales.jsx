@@ -150,7 +150,7 @@ export default function EntregasParciales({ supabase, soloLectura = false }) {
   return (
     <section className="panel entregas-parciales">
       <div className="panel-head"><div><span className="eyebrow">Entregas</span><h2>Entregas parciales</h2></div></div>
-      <p className="muted small">Cada remito que se sube a Entregas muestra las facturas de <strong>ese cliente</strong> que siguen abiertas: <strong>Facturado · Remitido · Pendiente</strong>. Cuando el pendiente queda en 0, la factura se da por compensada. Cuentan facturas y notas de crédito (también COT y NCT) desde el {shortDate(desde)}; POLIOCHO punto de venta 0003 no lleva remito (sale de MAS TIN) y queda afuera. {soloLectura ? "Lo confirma Ventas o Administración; copiá el aviso y pasáselo al comercial." : "La app sugiere; vos confirmás."}</p>
+      <p className="muted small">Cada remito que se sube a Entregas muestra las facturas de <strong>ese cliente</strong> que siguen abiertas: <strong>Facturado · Remitido · Pendiente</strong>. Cuando el pendiente queda en 0, la factura se da por compensada. Cuentan facturas y notas de crédito (también COT y NCT) desde el {shortDate(desde)}; POLIOCHO punto de venta 0003 no lleva remito (sale de MAS TIN) y queda afuera. Lo que sale de PANAMERICANA (depósito de terceros) tampoco aparece. {soloLectura ? "Lo confirma Ventas o Administración; copiá el aviso y pasáselo al comercial." : "La app sugiere; vos confirmás."}</p>
       {error ? <p className="form-notice">{error}</p> : null}
       {aviso ? <p className="form-notice">{aviso}</p> : null}
       {datos && !datos.guardar && !soloLectura ? <p className="form-notice">Por ahora es solo lectura: falta habilitar en la base dónde se guardan las compensaciones confirmadas.</p> : null}

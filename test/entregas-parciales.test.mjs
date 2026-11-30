@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { conciliar, skuDeRenglon, vinculosSugeridos } from '../src/entregas-parciales.mjs';
+
+test('Entregas parciales: el SKU del remito sale del texto aunque el código traiga la cantidad', () => {
+  assert.equal(skuDeRenglon({ codigo: '8', cantidad: 8, descripcion: 'BLRO-10-1 BLRO-10-1 Balde Plástico 10 L' }, ['BLRO-10-1', 'BLRO-10-10']), 'BLRO-10-1');
+  assert.equal(skuDeRenglon({ codigo: 'ISO', descripcion: 'PM TAM ISO PM' }, ['ISOPMTAM']), 'ISOPMTAM'); // pedido real de Lacus
+  assert.equal(skuDeRenglon({ codigo: '5', descripcion: 'Producto sin código' }, ['ISOPMTAM']), null);
+});
+
+const facturas = [
+  { id: 'f1', numero: '0006-1', fecha: '2026-11-20', cuit: '30-70724270-8', cliente: 'ACME', tipo: 'FCA', lineas: [{ sku: 'RE-608-1.6', cantidad: 4 }, { sku: 'KT-710-10', cantidad: 1 }] },
+  { id: 'f2', numero: '0006-2', fecha: '2026-11-26', cuit: '30707242708', cliente: 'ACME', tipo: 'FCA', lineas: [{ sku: 'RE-608-1.6', cantidad: 2 }] },
+  { id: 'f3', numero: '0006-3', fecha: '2026-11-29', cuit: '20111', cliente: 'OTRO', tipo: 'FCB', lineas: [{ sku: 'RE-608-1', cantidad: 2 }] },
+];
+const remitos = [
+  { id: 'r1', numero: 'R-1', fecha: '2026-11-25', cuit: '30707242708', items: [{ codigo: '5', cantidad: 5, descripcion: 'RE-608-1.6 Kit resina epoxi 1,6' }, { codigo: 'Descuento:', cantidad: 1, descripcion: 'x' }] },
+  { id: 'r2', numero: 'R-2', fecha: '2026-11-29', cuit: '99', cliente: 'SIN FACTURA', items: [{ codigo: 'XX-1', cantidad: 3 }] },
+];
+
+test('Entregas parciales: sugiere la compensación por cliente y producto, sin importar la fecha', () => {
+  const r = conciliar({ facturas, remitos });
+  const acme = r.clientes.find((c) => c.cuit === '30707242708');
+  const [f1, f2] = acme.facturas;
+  assert.deepEqual([f1.sugerido, f1.pendiente, f1.estado], [4, 1, 'parcial']); // 4 kits sugeridos, falta el kit 710
+  assert.deepEqual([f2.sugerido, f2.pendiente, f2.estado], [1, 1, 'parcial']);
+  assert.equal(acme.remitos[0].estado, 'por-confirmar');
+  assert.equal(r.clientes.find((c) => c.cuit === '20111').facturas[0].estado, 'pendiente'); // pagó y todavía no retiró
+  assert.equal(r.clientes.find((c) => c.cuit === '99').remitos[0].estado, 'sin-factura'); // alerta
+  assert.deepEqual(r.alertas, { facturasPendientes: 3, remitosSinFactura: 1, porConfirmar: 1 });
+  assert.deepEqual(vinculosSugeridos(f1), [{ factura_id: 'f1', remito_id: 'r1', sku: 'RE-608-1.6', cantidad: 4 }]);
+});
+
+test('Entregas parciales: lo confirmado a mano manda y deja de sugerirse', () => {
+  const r = conciliar({ facturas, remitos, vinculos: [{ factura_id: 'f2', remito_id: 'r1', sku: 'RE-608-1.6', cantidad: 2 }] });
+  const acme = r.clientes.find((c) => c.cuit === '30707242708');
+  const [f1, f2] = acme.facturas;
+  assert.deepEqual([f2.confirmado, f2.estado], [2, 'compensada']);
+  assert.deepEqual([f1.sugerido, f1.pendiente], [3, 2]); // los 3 restantes del remito van a la factura vieja (falta 1 kit 608 y el 710)
+});
+
+test('Entregas parciales: la nota de crédito descuenta lo que no hay que entregar', () => {
+  const r = conciliar({ facturas: [
+    { id: 'a', fecha: '2026-11-20', cuit: '1', tipo: 'FCA', lineas: [{ sku: 'X', cantidad: 10 }] },
+    { id: 'nc', fecha: '2026-11-21', cuit: '1', tipo: 'NCA', lineas: [{ sku: 'X', cantidad: -4 }] },
+  ], remitos: [{ id: 'r', fecha: '2026-11-22', cuit: '1', items: [{ codigo: 'X', cantidad: 6 }] }] });
+  assert.equal(r.clientes[0].facturas[0].estado, 'por-confirmar');
+  assert.equal(r.clientes[0].facturas[0].pendiente, 0);
+});
+
+test('Entregas parciales: 1.6 no es 16', () => {
+  const r = conciliar({ facturas: [{ id: 'a', fecha: '2026-11-20', cuit: '1', tipo: 'FCA', lineas: [{ sku: 'RE-608-16', cantidad: 1 }] }], remitos: [{ id: 'r', cuit: '1', items: [{ codigo: 'RE-608-1.6', cantidad: 1 }] }] });
+  assert.equal(r.clientes[0].remitos[0].estado, 'sin-factura');
+});
+
+test('Entregas parciales: remito sin CUIT se cruza por razón social y prefiere el mismo punto de venta', async () => {
+  const { conciliar, puntoDeVenta, esFacturaDeStock } = await import('../src/entregas-parciales.mjs');
+  assert.equal(puntoDeVenta('FCA 0003-00000923'), '0003');
+  assert.equal(esFacturaDeStock('COT'), true);
+  assert.equal(esFacturaDeStock('NDA'), false);
+  const facturas = [
+    { id: 'a', numero: 'FCA 0002-00000001', fecha: '2026-11-10', cuit: '30-11111111-1', cliente: 'Pinturas Sur S.R.L.', tipo: 'FCA', lineas: [{ sku: 'PU-46', cantidad: 5 }] },
+    { id: 'b', numero: 'FCA 0003-00000002', fecha: '2026-11-12', cuit: '30-11111111-1', cliente: 'Pinturas Sur S.R.L.', tipo: 'FCA', lineas: [{ sku: 'PU-46', cantidad: 5 }] },
+  ];
+  const remitos = [{ id: 'r1', numero: '0003-00000777', fecha: '2026-11-20', cuit: '', cliente: 'PINTURAS SUR SRL', items: [{ codigo: 'PU-46', cantidad: 3 }] }];
+  const { clientes } = conciliar({ facturas, remitos });
+  assert.equal(clientes.length, 1);
+  const [fa, fb] = clientes[0].facturas;
+  assert.equal(fa.sugerido, 0);
+  assert.equal(fb.sugerido, 3); // mismo punto de venta (0003) aunque sea la más nueva
+});
+
+test('Entregas parciales: el impuesto interno de las COT no es mercadería', async () => {
+  const { conciliar } = await import('../src/entregas-parciales.mjs');
+  const facturas = [{ id: 'c', numero: 'COT 0003-00000923', fecha: '2026-11-10', cuit: '20-1', cliente: 'X', tipo: 'COT', lineas: [{ sku: 'PU-46', cantidad: 2 }, { sku: 'IMPINTERNO', nombre: 'IMPUESTO INTERNO', cantidad: 1 }, { sku: 'IMP.INT', nombre: 'IMPUESTO INTERNO', cantidad: 1 }] }];
+  const { clientes } = conciliar({ facturas, remitos: [] });
+  assert.deepEqual(clientes[0].facturas[0].lineas.map((l) => l.sku), ['PU-46']);
+  assert.equal(clientes[0].facturas[0].estado, 'pendiente');
+});

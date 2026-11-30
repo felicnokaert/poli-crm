@@ -2,12 +2,13 @@
 // sale y por dónde viene. Al recibir, pregunta si se suma al conteo del depósito (app de conteo). Pago y llegada van
 // por separado: a veces se paga y no llega.
 import { useEffect, useMemo, useState } from "react";
-import { PackageCheck, Plus, Search, Trash2, X } from "lucide-react";
+import { FileUp, PackageCheck, Plus, Search, Trash2, X } from "lucide-react";
 import { searchVariants } from "./QuoteBuilder.jsx";
 import { Pager, usePaged } from "./Pager.jsx";
 import { DEPOTS, ORDER_STATUSES, depotLabel, isOpen, orderFlags, orderProgress, orderTotal, statusLabel } from "./purchase-orders.mjs";
 import { addItem, createOrder, listEvents, listOrders, loadLatestCounts, receive, removeItem, updateItem, updateOrder } from "./purchase-store.js";
 import { normCode } from "./quote-stock.mjs";
+import ReadSupplierDoc from "./ReadSupplierDoc.jsx";
 
 const qty = (value) => new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 }).format(Number(value) || 0);
 const money = (value, currency) => (currency === "ARS" ? `$ ${Math.round(Number(value) || 0).toLocaleString("es-AR")}` : `USD ${(Number(value) || 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
@@ -32,6 +33,7 @@ export default function PurchaseOrders({ supabase, who = "", data }) {
   const [text, setText] = useState("");
   const [openId, setOpenId] = useState("");
   const [message, setMessage] = useState("");
+  const [reading, setReading] = useState(false);
   const itemsOf = (id) => state.items.filter((item) => item.order_id === id);
   const flagged = useMemo(() => state.orders.map((order) => ({ order, flags: orderFlags(order), items: state.items.filter((item) => item.order_id === order.id) })), [state]);
   const counts = useMemo(() => ({
@@ -64,8 +66,15 @@ export default function PurchaseOrders({ supabase, who = "", data }) {
           <h2>Órdenes de compra</h2>
           <p className="muted small">Lo que pedimos a proveedores: si está pagada, cuándo llega, desde dónde sale y por dónde viene. Al recibir, se puede sumar al conteo del depósito.</p>
         </div>
-        <button type="button" className="primary" onClick={newOrder}><Plus size={16} /> Nueva orden</button>
+        <span className="purchase-actions">
+          <button type="button" className="secondary" onClick={() => setReading((value) => !value)}><FileUp size={16} /> Leer documento del proveedor</button>
+          <button type="button" className="primary" onClick={newOrder}><Plus size={16} /> Nueva orden</button>
+        </span>
       </div>
+      {reading && <ReadSupplierDoc supabase={supabase} onClose={() => setReading(false)} onCreated={(order, items) => {
+        setState((current) => ({ ...current, orders: [order, ...current.orders], items: [...current.items, ...items] }));
+        setReading(false); setView("abiertas"); setOpenId(order.id); setMessage("Orden creada en borrador con lo que leyó la IA: revisala.");
+      }} />}
       <div className="metric-grid purchasing-counts">
         {VIEWS.map(([id, label]) => (
           <button key={id} type="button" className={`metric-card purchasing-state${id === "atrasadas" && counts[id] ? " is-critico" : ""}${view === id ? " selected" : ""}`} onClick={() => setView(id)}>

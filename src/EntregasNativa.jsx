@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { EntregasNativa as Entregas, estilosEntregas, estilosTablero } from "../entregas/src/nativo.tsx";
 import { scopeCss } from "./scope-css.mjs";
 import { accessAllows, tabSubs } from "./team-access.mjs";
+import EntregasParciales from "./EntregasParciales.jsx";
 
 // Clases que Entregas ponía en <html>; acá van en el contenedor.
 const ROOT_CLASSES = ["embebido", "marco-poliplast", "alto-auto", "en-app"];
@@ -15,12 +16,13 @@ const NATIVE_EXTRA = `
 .ent-nativo.ent-capa { min-height: 0; height: 0; }
 @media (max-width: 760px) { .ent-nativo .bulk-bar { bottom: calc(76px + env(safe-area-inset-bottom)); } .ent-nativo .toasts { bottom: calc(80px + env(safe-area-inset-bottom)); } }
 `;
-const SUB_HASH = { Pedidos: "#/pedidos", "Expedición hoy": "#/expedicion", Calendario: "#/calendario", "Tablero del depósito": "#/pantalla" };
+const SUB_HASH = { Pedidos: "#/pedidos", "Expedición hoy": "#/expedicion", Calendario: "#/calendario", "Tablero del depósito": "#/pantalla", "Entregas parciales": "#/parciales" };
 const subOfHash = (hash) => {
   if (/^#\/(pedidos|p\/|nuevo)/.test(hash)) return "Pedidos";
   if (hash.startsWith("#/expedicion")) return "Expedición hoy";
   if (hash.startsWith("#/calendario")) return "Calendario";
   if (hash.startsWith("#/pantalla")) return "Tablero del depósito";
+  if (hash.startsWith("#/parciales")) return "Entregas parciales";
   return "";
 };
 
@@ -60,9 +62,14 @@ export default function EntregasNativa({ supabase, access = null, readOnly = fal
           {subs.map((item) => <button key={item} type="button" role="tab" aria-selected={sub === item} className={sub === item ? "selected" : ""} onClick={() => pick(item)}>{item}</button>)}
         </div>
       )}
-      <div className="ent-nativo embebido marco-poliplast">
-        <Entregas cliente={supabase} soloLectura={readOnly} apiPrueba={demoApi || undefined} />
-      </div>
+      {/* 30/11 (Felipe): Entregas parciales es de Entregas (no de Facturación). Expedición la ve para avisarle al comercial; confirma Ventas/Administración. */}
+      {sub === "Entregas parciales" ? (
+        <EntregasParciales supabase={supabase} soloLectura={readOnly || access?.role === "expedicion"} />
+      ) : (
+        <div className="ent-nativo embebido marco-poliplast">
+          <Entregas cliente={supabase} soloLectura={readOnly} apiPrueba={demoApi || undefined} />
+        </div>
+      )}
     </section>
   );
 }

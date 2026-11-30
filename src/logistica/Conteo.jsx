@@ -225,7 +225,7 @@ function ConteoInterno({ admin = null }) {
   const [informeLoading, setInformeLoading] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const [adminUnlocked, setAdminUnlocked] = useState(() => { if (admin) ADMIN_PIN_SESION = admin.pin; return !!admin; });
-  useEffect(() => { if (admin) { ADMIN_PIN_SESION = admin.pin; setAdminUnlocked(true); } }, [admin]);
+  useEffect(() => { if (admin) { ADMIN_PIN_SESION = admin.pin; setAdminUnlocked(true); } else { ADMIN_PIN_SESION = null; setAdminUnlocked(false); setScreen((x) => (x.startsWith('admin') ? 'setup' : x)); } }, [admin]);
   const [productoNuevo, setProductoNuevo] = useState(null); // form de alta de producto
   const [mostrarEliminados, setMostrarEliminados] = useState(false);
   const toastTimer = useRef(null);

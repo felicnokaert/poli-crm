@@ -1,0 +1,103 @@
+// Compras → «Leer documento del proveedor»: se sube el PDF o una foto de una orden de compra, factura, remito o
+// presupuesto de un proveedor, la IA lo lee en el servidor y queda una orden de compra en BORRADOR para revisar.
+import { useState } from "react";
+import { FileUp, X } from "lucide-react";
+import { adminFetch } from "./admin-api.mjs";
+import { addItem, createOrder } from "./purchase-store.js";
+import { KIND_LABEL, draftFromReading, matchItems } from "./purchase-reading.mjs";
+
+const MAX_BYTES = 3 * 1024 * 1024;
+
+function toBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ""));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+/** Fotos: se achican a 2000 px JPEG (una foto de celular pesa 4-8 MB). */
+async function shrinkImage(file) {
+  if (!/^image\//.test(file.type) || typeof createImageBitmap !== "function") return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    return blob ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
+  } catch { return file; }
+}
+
+async function catalogFor(supabase, items) {
+  const codes = [...new Set(items.map((item) => item.sku).filter(Boolean).flatMap((sku) => [sku, sku.toUpperCase()]))];
+  if (!codes.length) return [];
+  const { data } = await supabase.from("catalog_variants").select("sku,name,unit").in("sku", codes.slice(0, 300));
+  return data || [];
+}
+
+export default function ReadSupplierDoc({ supabase, onCreated, onClose }) {
+  const [state, setState] = useState({ busy: "", error: "", reading: null, items: [], picked: new Set(), file: "" });
+  const read = async (file) => {
+    if (!file) return;
+    setState({ busy: "Leyendo el documento con IA… (puede tardar medio minuto)", error: "", reading: null, items: [], picked: new Set(), file: file.name });
+    try {
+      const ready = await shrinkImage(file);
+      if (ready.size > MAX_BYTES) throw new Error("El archivo pesa más de 3 MB: sacale una foto o achicá el PDF.");
+      const response = await adminFetch({ action: "purchase-read", file: await toBase64(ready), mime: ready.type || "application/pdf", name: file.name });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || !body.ok) throw new Error(body.error || `El servidor respondió ${response.status}.`);
+      const items = matchItems(body.reading.items, await catalogFor(supabase, body.reading.items));
+      setState((current) => ({ ...current, busy: "", reading: body.reading, items, picked: new Set(items.map((_, index) => index)) }));
+    } catch (failure) { setState((current) => ({ ...current, busy: "", error: failure.message || String(failure) })); }
+  };
+  const create = async () => {
+    const chosen = state.items.filter((_, index) => state.picked.has(index));
+    const { order, rows } = draftFromReading(state.reading, chosen, { file: state.file });
+    setState((current) => ({ ...current, busy: "Creando la orden…", error: "" }));
+    try {
+      const saved = await createOrder(supabase, order);
+      const items = [];
+      for (const row of rows) items.push(await addItem(supabase, saved.id, row));
+      onCreated?.(saved, items);
+    } catch (failure) { setState((current) => ({ ...current, busy: "", error: `No se pudo crear: ${failure.message || failure}` })); }
+  };
+  const toggle = (index) => setState((current) => { const picked = new Set(current.picked); if (picked.has(index)) picked.delete(index); else picked.add(index); return { ...current, picked }; });
+  const { reading } = state;
+  const unmatched = state.items.filter((item) => !item.match).length;
+  return (
+    <div className="panel purchase-read" role="region" aria-label="Leer documento del proveedor">
+      <div className="purchase-head">
+        <div><h3>Leer documento del proveedor</h3><p className="muted small">Subí el PDF o una foto de una orden de compra, factura, remito o presupuesto del proveedor. La IA lo lee y queda una orden en <strong>borrador</strong> para revisar: no se suma stock ni costo hasta que la recibas.</p></div>
+        <button type="button" className="secondary" onClick={onClose} aria-label="Cerrar"><X size={16} /></button>
+      </div>
+      <label className="secondary purchase-read-file"><FileUp size={16} /> Elegir PDF o foto<input type="file" accept="application/pdf,image/*" hidden disabled={Boolean(state.busy)} onChange={(event) => { read(event.target.files?.[0]); event.target.value = ""; }} /></label>
+      {state.busy && <p className="muted">{state.busy}</p>}
+      {state.error && <p className="form-notice">{state.error}</p>}
+      {reading && !state.busy && (
+        <>
+          <p className="small"><strong>{KIND_LABEL[reading.kind] || "Documento"}{reading.number ? ` ${reading.number}` : ""}</strong> · {reading.supplier || "sin proveedor"}{reading.cuit ? ` · CUIT ${reading.cuit}` : ""}{reading.date ? ` · ${reading.date.split("-").reverse().join("/")}` : ""} · {reading.currency}{reading.total != null ? ` · total ${reading.total.toLocaleString("es-AR")}` : ""}</p>
+          {reading.notes && <p className="muted small">Nota de la IA: {reading.notes}</p>}
+          {state.items.length === 0 ? <p className="muted">No encontró productos en el documento.</p> : (
+            <div className="table-scroll"><table className="billing-table">
+              <thead><tr><th></th><th>Producto</th><th className="num">Cantidad</th><th className="num">Costo unit.</th><th>Catálogo</th></tr></thead>
+              <tbody>{state.items.map((item, index) => (
+                <tr key={index}>
+                  <td><input type="checkbox" checked={state.picked.has(index)} onChange={() => toggle(index)} aria-label={`Incluir ${item.name}`} /></td>
+                  <td data-label="Producto">{item.sku ? <strong>{item.sku} </strong> : null}{item.name}</td>
+                  <td data-label="Cantidad" className="num">{item.quantity ?? "—"} {item.unit}</td>
+                  <td data-label="Costo unit." className="num">{item.unit_cost ?? "—"}</td>
+                  <td data-label="Catálogo" className="small">{item.match ? <span className="purchasing-chip is-ok">{item.match.sku}</span> : <span className="purchasing-chip is-bajo">Sin SKU: elegilo después</span>}</td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+          )}
+          {unmatched > 0 && <p className="muted small">{unmatched} renglón{unmatched === 1 ? "" : "es"} sin SKU del catálogo: entran con el código del proveedor en el nombre y sin SKU, así no se guarda un costo con un código ajeno. Podés borrarlos y agregarlos buscando el producto.</p>}
+          <p><button type="button" className="primary" disabled={!state.picked.size && state.items.length > 0} onClick={create}>Crear orden en borrador ({state.picked.size} producto{state.picked.size === 1 ? "" : "s"})</button></p>
+        </>
+      )}
+    </div>
+  );
+}

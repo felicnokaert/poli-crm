@@ -150,8 +150,7 @@ export default function EntregasParciales({ supabase, soloLectura = false }) {
   return (
     <section className="panel entregas-parciales">
       <div className="panel-head"><div><span className="eyebrow">Entregas</span><h2>Entregas parciales</h2></div></div>
-      <p className="muted small">Cada remito que se sube a Entregas muestra las facturas de <strong>ese cliente</strong> que siguen abiertas: <strong>Facturado · Remitido · Pendiente</strong>. Cuando el pendiente queda en 0, la factura se da por compensada. Cuentan facturas y notas de crédito (también COT y NCT) desde el {shortDate(desde)}; POLIOCHO punto de venta 0003 no lleva remito (sale de MAS TIN) y queda afuera. Lo que sale de PANAMERICANA (depósito de terceros) tampoco aparece. {soloLectura ? "Lo confirma Ventas o Administración; copiá el aviso y pasáselo al comercial." : "La app sugiere; vos confirmás."}</p>
-      {error ? <p className="form-notice">{error}</p> : null}
+            {error ? <p className="form-notice">{error}</p> : null}
       {aviso ? <p className="form-notice">{aviso}</p> : null}
       {datos && !datos.guardar && !soloLectura ? <p className="form-notice">Por ahora es solo lectura: falta habilitar en la base dónde se guardan las compensaciones confirmadas.</p> : null}
       {!res ? <p className="muted">Cruzando facturas y remitos…</p> : <>
@@ -176,7 +175,7 @@ export default function EntregasParciales({ supabase, soloLectura = false }) {
             const hayParaConfirmar = facturas.some((f) => vinculosDelRemito(f, r.id).length);
             return (
               <div key={r.id} className="ep-remito">
-                <div className="ep-doc-head"><span><strong>Remito {r.numero}</strong> · {c.cliente || c.cuit} · {shortDate(r.fecha)}{r.deposito ? ` · ${r.deposito}` : ""}</span><span className={`badge ${tone}`}>{label}</span></div>
+                <div className="ep-doc-head"><span><strong>Remito {r.numero}</strong> · {c.cliente || c.cuit} · {shortDate(r.fecha)}{r.deposito ? ` · ${r.deposito}` : ""}{r.tercero ? <span className="muted small"> (de terceros: no descuenta stock)</span> : null}</span><span className={`badge ${tone}`}>{label}</span></div>
                 <ul className="ep-items">{r.lineas.map((l, i) => <li key={i}>{l.sku ? <strong>{l.sku}</strong> : <span className="muted">{l.texto}</span>} × {qty(l.cantidad)}{l.sinFactura ? <span className="ep-falta"> · {qty(l.sinFactura)} sin factura</span> : null}</li>)}</ul>
                 {facturas.length === 0 ? <p className="muted small">Este cliente no tiene facturas abiertas{sinFac ? ": lo remitido no tiene factura." : "."}</p> : (
                   <>

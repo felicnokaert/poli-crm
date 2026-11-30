@@ -1019,6 +1019,14 @@ main .metric:hover, main .channel-card:hover, main .unit-card:hover, main .histo
 .ml-chart-average { stroke: currentColor; opacity: .45; stroke-dasharray: 6 4; }
 .ml-chart-average-label { font-size: 11px; fill: currentColor; opacity: .65; font-weight: 600; }
 .ml-chart-label { font-size: 11px; fill: currentColor; opacity: .6; }
+.ml-chart-previous { fill: none; stroke: currentColor; stroke-width: 1.6; opacity: .55; stroke-dasharray: 2 3; }
+.ml-chart-prev-key { border-bottom: 2px dotted currentColor; }
+.ml-chart-tick { font-size: 10.5px; }
+.ml-chart-hit { cursor: pointer; }
+.ml-chart-col.is-active .ml-chart-hit { fill: currentColor; fill-opacity: .07; }
+.ml-chart-col.is-active .ml-chart-bar { opacity: 1; }
+.ml-chart-tip { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 6px 10px; border-radius: 8px; background: var(--color-bg-soft); font-size: 13px; }
+.ml-chart-tip span { color: var(--color-text-gray, #6b7280); }
 .ml-sort select { margin-left: 6px; padding: 4px 8px; border-radius: 8px; }
 .ml-permission { line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) { .ml-chart-bar { transition: none; } }
@@ -1322,6 +1330,9 @@ main .metric:hover, main .channel-card:hover, main .unit-card:hover, main .histo
 .ml-board .badge.ok { background: #dcf3e1; color: #1d6b32; }
 .ml-catalog-counts { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 10px; }
 .ml-catalog-counts > div { min-width: 92px; padding: 8px 12px; border-radius: 10px; background: var(--color-bg-soft); display: flex; flex-direction: column; gap: 2px; }
+.ml-offers-row > td { background: var(--color-bg-soft); padding: 8px 10px 12px; }
+.ml-catalog-offers .sales-history-table { margin: 0; }
+.ml-offer-ours td { font-weight: 600; }
 .ml-catalog-counts strong { font-size: 20px; line-height: 1.1; }
 .ml-catalog-counts span { font-size: 12px; opacity: .7; }
 .ml-catalog-counts .bad strong { color: #c81e1e; }

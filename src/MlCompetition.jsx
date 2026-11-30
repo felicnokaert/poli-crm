@@ -1,9 +1,10 @@
 import { AccountTag } from "./MlAccountTag.jsx";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
 import { competitionCsv, competitionRows, competitorSummary, trendsView } from "./ml-competition-view.mjs";
-import { catalogView } from "./ml-catalog-view.mjs";
+import { catalogOffers, catalogView, filterCatalog } from "./ml-catalog-view.mjs";
+import { Pager, usePaged } from "./Pager.jsx";
 
 // Ventas → Mercado Libre → "Competencia" y "Tendencias" (23/10). Felipe pega links de publicaciones de la
 // competencia; cada día se guarda su precio y vendidas para ver cuánto venden y cómo mueven el precio, contra
@@ -75,6 +76,7 @@ export function MlCompetition({ supabase, session, isAdmin, items = [], nickname
   const summary = useMemo(() => competitorSummary(rows), [rows]);
   const catalog = useMemo(() => catalogView(data.catalog || [], { nickname }), [data.catalog, nickname]);
   const sellers = useMemo(() => [...new Set(items.map((item) => String(item.seller_id || "")).filter(Boolean))], [items]);
+  const followed = usePaged(rows, 20, String(rows.length));
 
   // Recorre las cuentas por tandas (cada pedido menos de 60 s) hasta revisar todas las publicaciones de catálogo.
   async function refreshCatalog() {
@@ -141,7 +143,7 @@ export function MlCompetition({ supabase, session, isAdmin, items = [], nickname
           )}
         </section>
       )}
-      <CatalogPanel catalog={catalog} missing={data.catalog === null} isAdmin={isAdmin} />
+      <CatalogPanel catalog={catalog} missing={data.catalog === null} isAdmin={isAdmin} competitors={data.competitors} nickname={nickname} />
       {summary.length > 0 && (
         <section className="panel">
           <div className="panel-head"><div><h2>Por competidor</h2><p className="muted small">Vendidas en 30 días = diferencia entre la foto de hoy y la de hace 30 días (se completa con los días de seguimiento; Mercado Libre puede redondear las vendidas de otros).</p></div></div>
@@ -156,7 +158,7 @@ export function MlCompetition({ supabase, session, isAdmin, items = [], nickname
         {rows.length === 0 ? <p className="muted">{isAdmin ? "Todavía no hay: pegá links arriba." : "Todavía no hay: las carga Felipe."}</p> : (
           <div className="table-scroll"><table className="sales-history-table">
             <thead><tr><th>Publicación</th><th>Precio</th><th>24 h</th><th>7 días</th><th>30 días</th><th>Vendidas 7 / 30 días</th><th>La nuestra</th>{isAdmin && <th></th>}</tr></thead>
-            <tbody>{rows.map((row) => (
+            <tbody>{followed.rows.map((row) => (
               <tr key={row.item.id}>
                 <td><a href={row.item.permalink} target="_blank" rel="noreferrer">{String(row.item.title).slice(0, 60)} <ExternalLink size={11} /></a><div className="muted small">{row.who}{row.item.free_shipping ? " · envío gratis" : ""}{row.item.status && row.item.status !== "active" ? ` · ${row.item.status}` : ""} · seguida desde {row.since ? row.since.split("-").reverse().join("/") : "hoy"}</div></td>
                 <td>{money(row.item.price)}{row.item.original_price ? <div className="muted small">antes {money(row.item.original_price)}</div> : null}</td>
@@ -170,6 +172,7 @@ export function MlCompetition({ supabase, session, isAdmin, items = [], nickname
             ))}</tbody>
           </table></div>
         )}
+        <Pager paged={followed} label="publicaciones" />
       </section>
     </div>
   );
@@ -177,15 +180,44 @@ export function MlCompetition({ supabase, session, isAdmin, items = [], nickname
 
 const STATE_CLASS = { bad: "badge bad", warn: "badge warn", good: "badge ok", muted: "badge" };
 
-function CatalogPanel({ catalog, missing, isAdmin }) {
-  const [onlyLosing, setOnlyLosing] = useState(true);
-  if (missing) return isAdmin ? <section className="panel"><h2>Catálogo: quién gana</h2><p className="muted">Falta un paso: pegar el SQL de docs/SQL_PENDIENTE_CATALOGO_2026-10-23.md en Supabase (SQL Editor → Run).</p></section> : null;
+const CATALOG_STATES = [["pierdo", "Perdemos o compartimos"], ["competing", "Perdemos"], ["sharing_first_place", "Compartimos"], ["winning", "Ganamos"], ["listed", "Sin competir"]];
+
+// Ofertas del mismo producto de catálogo lado a lado (nuestras de todas las cuentas + otros vendedores).
+function CatalogOffers({ row, rows, competitors, nickname }) {
+  const { offers, oursCount } = catalogOffers(row, rows, competitors, { nickname });
+  if (!offers.length) return <p className="muted small">Sin ofertas guardadas para este producto.</p>;
+  return (
+    <div className="ml-catalog-offers">
+      {oursCount > 1 && <p className="small"><span className="badge warn">Competimos entre nosotros</span> {oursCount} cuentas nuestras publican este mismo producto de catálogo.</p>}
+      <div className="table-scroll"><table className="sales-history-table" aria-label={`Ofertas de ${row.product_name}`}>
+        <thead><tr><th>Vendedor</th><th>Precio</th><th>Contra la más barata</th><th></th></tr></thead>
+        <tbody>{offers.map((offer) => (
+          <tr key={`${offer.ours ? "n" : "o"}-${offer.id}`} className={offer.ours ? "ml-offer-ours" : ""}>
+            <td>{offer.ours ? <AccountTag name={offer.who} /> : <strong>{offer.who}</strong>}{offer.winner ? <span className="badge ok"> Gana</span> : null}<div className="muted small">{[offer.full ? "Full" : "", offer.freeShipping ? "envío gratis" : ""].filter(Boolean).join(" · ")}</div></td>
+            <td>{money(offer.price)}</td>
+            <td>{offer.vsCheapest ? `+${offer.vsCheapest.toLocaleString("es-AR")} %` : offer.price != null ? "la más barata" : "—"}</td>
+            <td>{offer.permalink ? <a href={offer.permalink} target="_blank" rel="noreferrer" aria-label="Ver publicación"><ExternalLink size={13} /></a> : null}</td>
+          </tr>
+        ))}</tbody>
+      </table></div>
+    </div>
+  );
+}
+
+function CatalogPanel({ catalog, missing, isAdmin, competitors = [], nickname = {} }) {
+  const [account, setAccount] = useState("");
+  const [state, setState] = useState("pierdo");
+  const [text, setText] = useState("");
+  const [open, setOpen] = useState("");
   const { rows, counts } = catalog;
-  const shown = onlyLosing ? rows.filter((row) => row.state.order <= 1) : rows;
+  const accounts = useMemo(() => [...new Set(rows.map((row) => String(row.seller_id || "")).filter(Boolean))].sort((a, b) => String(nickname[a] || a).localeCompare(String(nickname[b] || b))), [rows, nickname]);
+  const shown = useMemo(() => filterCatalog(rows, { account, state, text }), [rows, account, state, text]);
+  const paged = usePaged(shown, 20, [account, state, text].join("|"));
+  if (missing) return isAdmin ? <section className="panel"><h2>Catálogo: quién gana</h2><p className="muted">Falta un paso: pegar el SQL de docs/SQL_PENDIENTE_CATALOGO_2026-10-23.md en Supabase (SQL Editor → Run).</p></section> : null;
   return (
     <section className="panel">
       <div className="panel-head"><div><span className="eyebrow">Publicaciones de catálogo</span><h2>Catálogo: quién gana</h2>
-        <p className="muted small">En el catálogo varios vendedores compiten en la misma página de producto y Mercado Libre muestra a uno solo arriba (el que "gana"). Dato de Mercado Libre, se revisa una vez por día.</p></div></div>
+        <p className="muted small">En el catálogo varios vendedores compiten en la misma página de producto y Mercado Libre muestra a uno solo arriba (el que "gana"). Tocá «Ver ofertas» para comparar lado a lado los precios de todos. Dato de Mercado Libre, se revisa una vez por día.</p></div></div>
       {counts.total === 0 ? <p className="muted">Todavía no hay datos{isAdmin ? ': tocá "Traer competencia del catálogo".' : "."}</p> : (
         <>
           <div className="ml-catalog-counts">
@@ -195,23 +227,44 @@ function CatalogPanel({ catalog, missing, isAdmin }) {
             <div className="good"><strong>{counts.winning}</strong><span>ganamos</span></div>
             {counts.alone > 0 && <div><strong>{counts.alone}</strong><span>sin competencia</span></div>}
           </div>
-          <label className="small"><input type="checkbox" checked={onlyLosing} onChange={(event) => setOnlyLosing(event.target.checked)} /> Solo las que perdemos o compartimos</label>
-          {shown.length === 0 ? <p className="muted small">Ganamos en todas. 🎉</p> : (
+          <div className="cleanup-filters">
+            <label>Cuenta
+              <select value={account} onChange={(event) => setAccount(event.target.value)}>
+                <option value="">Todas</option>
+                {accounts.map((id) => <option key={id} value={id}>{nickname[id] || id}</option>)}
+              </select>
+            </label>
+            <label>Estado
+              <select value={state} onChange={(event) => setState(event.target.value)}>
+                <option value="">Todos</option>
+                {CATALOG_STATES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            <label>Buscar
+              <input value={text} onChange={(event) => setText(event.target.value)} placeholder="Producto, MLA o vendedor" />
+            </label>
+          </div>
+          {shown.length === 0 ? <p className="muted small">{state === "pierdo" && !account && !text ? "Ganamos en todas. 🎉" : "No hay publicaciones con ese filtro."}</p> : (
             <div className="table-scroll"><table className="sales-history-table">
-              <thead><tr><th>Producto</th><th>Estado</th><th>Nuestro precio</th><th>Precio para ganar</th><th>Quién gana</th><th>Más barato de otro</th><th>Otros vendedores</th></tr></thead>
-              <tbody>{shown.map((row) => (
-                <tr key={row.item_id}>
-                  <td><a href={row.permalink} target="_blank" rel="noreferrer">{String(row.product_name).slice(0, 60)} <ExternalLink size={11} /></a><div className="muted small">{row.account ? <AccountTag name={row.account} /> : null} {row.item_id}</div></td>
-                  <td><span className={STATE_CLASS[row.state.tone]}>{row.state.label}</span></td>
-                  <td>{money(row.our_price == null ? null : Number(row.our_price))}</td>
-                  <td>{money(row.price_to_win == null ? null : Number(row.price_to_win))}{row.cut ? <div className="muted small">bajar {money(row.cut.amount)} ({Math.abs(row.cut.pct).toLocaleString("es-AR")} %)</div> : null}</td>
-                  <td>{row.winner || "—"}{row.winner_price != null ? <div className="muted small">{money(Number(row.winner_price))}</div> : null}</td>
-                  <td>{money(row.cheapest_price == null ? null : Number(row.cheapest_price))}{row.vsCheapest != null && row.vsCheapest !== 0 ? <div className="muted small">{row.vsCheapest > 0 ? `estamos ${row.vsCheapest.toLocaleString("es-AR")} % arriba` : `estamos ${Math.abs(row.vsCheapest).toLocaleString("es-AR")} % abajo`}</div> : null}</td>
-                  <td>{row.others_count ?? "—"}</td>
-                </tr>
+              <thead><tr><th>Producto</th><th>Estado</th><th>Nuestro precio</th><th>Precio para ganar</th><th>Quién gana</th><th>Más barato de otro</th><th>Otros</th></tr></thead>
+              <tbody>{paged.rows.map((row) => (
+                <Fragment key={row.item_id}>
+                  <tr>
+                    <td><a href={row.permalink} target="_blank" rel="noreferrer">{String(row.product_name).slice(0, 60)} <ExternalLink size={11} /></a><div className="muted small">{row.account ? <AccountTag name={row.account} /> : null} {row.item_id}</div>
+                      <button type="button" className="link-button small" aria-expanded={open === row.item_id} onClick={() => setOpen((current) => (current === row.item_id ? "" : row.item_id))}>{open === row.item_id ? "Ocultar ofertas" : "Ver ofertas"}</button></td>
+                    <td><span className={STATE_CLASS[row.state.tone]}>{row.state.label}</span></td>
+                    <td>{money(row.our_price == null ? null : Number(row.our_price))}</td>
+                    <td>{money(row.price_to_win == null ? null : Number(row.price_to_win))}{row.cut ? <div className="muted small">bajar {money(row.cut.amount)} ({Math.abs(row.cut.pct).toLocaleString("es-AR")} %)</div> : null}</td>
+                    <td>{row.winner || "—"}{row.winner_price != null ? <div className="muted small">{money(Number(row.winner_price))}</div> : null}</td>
+                    <td>{money(row.cheapest_price == null ? null : Number(row.cheapest_price))}{row.vsCheapest != null && row.vsCheapest !== 0 ? <div className="muted small">{row.vsCheapest > 0 ? `estamos ${row.vsCheapest.toLocaleString("es-AR")} % arriba` : `estamos ${Math.abs(row.vsCheapest).toLocaleString("es-AR")} % abajo`}</div> : null}</td>
+                    <td>{row.others_count ?? "—"}</td>
+                  </tr>
+                  {open === row.item_id && <tr className="ml-offers-row"><td colSpan={7}><CatalogOffers row={row} rows={rows} competitors={competitors} nickname={nickname} /></td></tr>}
+                </Fragment>
               ))}</tbody>
             </table></div>
           )}
+          <Pager paged={paged} label="publicaciones" />
         </>
       )}
     </section>

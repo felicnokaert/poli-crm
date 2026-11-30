@@ -429,7 +429,9 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
   // 24/10: 8 pestañas eran demasiadas; se agrupan en 4 (Felipe: "organizarlo mejor").
   const tabGroups = [
     ["resumen", "Resumen", ["resumen"]],
-    ["publicaciones", "Publicaciones", ["publicaciones", "mejorar"]],
+    // 30/11 (Felipe: «una sola lista de mejoras»): «Qué mejorar» ya no es subpestaña; la lista está en
+    // Canales online → Productos → Mejoras y desde ahí se abre este detalle por publicación.
+    ["publicaciones", "Publicaciones", ["publicaciones", ...(pickedTab === "mejorar" ? ["mejorar"] : [])]],
     ["mercado", "Mercado", ["competencia", "tendencias"]],
     ["dinero", "Dinero", ["stock", ...(canSeeAds ? ["publicidad"] : [])]],
   ].filter(([key]) => canSee(email, hiddenTabs, "mercadolibre", key));
@@ -470,6 +472,7 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
       {items && items.length > 0 && tab === "resumen" && (
         <Summary ads={ads} canSeeAds={canSeeAds} accounts={accounts} metricsBySeller={metricsBySeller} seller={seller} items={items} nickname={nickname} permalinks={permalinks} onIssue={showIssue} isAdmin={isAdmin} session={session} supabase={supabase} onReload={() => setReload((value) => value + 1)} />
       )}
+      {items && items.length > 0 && tab === "mejorar" && <p className="muted small">Detalle por publicación de la lista de Productos → Mejoras. <button type="button" className="secondary" onClick={() => setTab("publicaciones")}>Ver todas las publicaciones</button></p>}
       {items && items.length > 0 && tab === "mejorar" && isAdmin && session && <MlFixPanel session={session} nickname={nickname} />}
       {items && items.length > 0 && tab === "mejorar" && <MlImprove supabase={supabase} items={items} seller={seller} nickname={nickname} />}
       {items && items.length > 0 && tab === "stock" && <MlEconomics supabase={supabase} session={session} isAdmin={isAdmin} items={items} seller={seller} nickname={nickname} />}

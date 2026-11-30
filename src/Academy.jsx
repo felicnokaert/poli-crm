@@ -150,11 +150,12 @@ export function CompetitorTalk({ supabase }) {
   );
 }
 
-function AcademyBase({ myChannels, interactions, data, setData, supabase, userEmail }) {
+function AcademyBase({ myChannels, interactions, data, setData, supabase, userEmail, technical = null }) {
   // 22/10 (Felipe): "Preguntar" se sacó porque hacía lo mismo que el asistente (que además razona); el botón
   // de arriba abre el asistente. 5 pestañas: Productos (guías por producto armadas con las fichas, 19/10), Cómo vender (método,
   // objeciones y perfiles), Competencia (cómo hablar de cada uno + la lista), Equipo y Práctica.
-  const [section, setSection] = useState("products");
+  // 30/11 (Felipe): Base técnica es la pestaña «Fichas técnicas» de Academia (un módulo menos).
+  const [section, setSection] = useState(() => { try { const key = sessionStorage.getItem("poliplast-academy-section"); sessionStorage.removeItem("poliplast-academy-section"); return key === "technical" && technical ? key : "products"; } catch { return "products"; } });
   const [sellTopic, setSellTopic] = useState("method");
   const admin = isChannelAdmin(userEmail);
   const felipeNotes = useFelipeNotes(supabase, admin);
@@ -173,8 +174,10 @@ function AcademyBase({ myChannels, interactions, data, setData, supabase, userEm
           <button className={section === "competition" ? "selected" : ""} onClick={() => setSection("competition")}>Competencia</button>
           <button className={section === "team" ? "selected" : ""} onClick={() => setSection("team")}>Equipo</button>
           <button className={section === "practice" ? "selected" : ""} onClick={() => setSection("practice")}>Práctica</button>
+          {technical ? <button className={section === "technical" ? "selected" : ""} onClick={() => setSection("technical")}>Fichas técnicas</button> : null}
         </div>
       </section>
+      {section === "technical" && technical}
       {section === "sell" && (
         <>
           <div className="segmented academy-subtabs" role="tablist" aria-label="Cómo vender">

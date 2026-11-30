@@ -34,6 +34,16 @@ export function resolveChannels(email, rows = []) {
 // Quien puede administrar canales en pantalla. La autoridad real es la policy
 // de la base (is_poliplast_channel_admin); esto solo decide si se muestra el panel.
 export const CHANNEL_ADMINS = ['felipe@grupopoliplast.com.ar', 'felipecnokaert@gmail.com', 'yuliani@grupopoliplast.com.ar'];
+// 30/11: además de la lista fija, quien tenga el perfil «Administrador» en Equipo y cuentas (app_user_roles).
+// La app lo anota al leer el perfil de quien entró (noteMyRole); la base lo verifica por su lado (is_poliplast_role_admin).
+const roleAdmins = new Set();
+export function noteMyRole(email, role) {
+  const who = String(email || '').trim().toLowerCase();
+  if (!who) return;
+  if (role === 'admin' && who.endsWith('@grupopoliplast.com.ar') && who !== 'expedicion@grupopoliplast.com.ar') roleAdmins.add(who);
+  else roleAdmins.delete(who);
+}
 export function isChannelAdmin(email) {
-  return CHANNEL_ADMINS.includes(String(email || '').trim().toLowerCase());
+  const who = String(email || '').trim().toLowerCase();
+  return CHANNEL_ADMINS.includes(who) || roleAdmins.has(who);
 }

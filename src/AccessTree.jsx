@@ -29,7 +29,7 @@ export function AccessTree({ person, groups, onChange }) {
           </fieldset>
         ))}
       </div>
-      <p className="muted small">Por revisar, Historial, Cómo queda la app, Equipo y cuentas y Avisos del equipo son solo de administradores. Perfil lo ve siempre cada uno.</p>
+      <p className="muted small">Cómo queda la app, Equipo y cuentas y Avisos del equipo son solo de administradores. Perfil lo ve siempre cada uno. Por revisar e Historial están en pausa hasta que funcione WhatsApp.</p>
     </>
   );
 }

@@ -46,10 +46,10 @@ test('Entregas es un módulo: todo el equipo lo ve y se puede quitar', () => {
   assert.equal(canSee(member, deniedSet([{ module: 'entregas', allowed: false }]), 'entregas'), false);
 });
 
-test('Por revisar e Historial solo para administradores', () => {
+test('Por revisar e Historial en pausa para todos (30/11), también administradores', () => {
   const member = 'brenda@grupopoliplast.com.ar';
   assert.equal(canSee(member, null, 'inbox'), false);
   assert.equal(canSee(member, null, 'conversations'), false);
-  assert.equal(canSee('felipe@grupopoliplast.com.ar', null, 'inbox'), true);
+  assert.equal(canSee('felipe@grupopoliplast.com.ar', null, 'inbox'), false);
   assert.equal(canSee(member, null, 'sales'), true);
 });

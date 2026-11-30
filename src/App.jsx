@@ -51,6 +51,7 @@ const MapaCobertura = lazyNamed(() => import("./MapaCobertura"), "MapaCobertura"
 const LOGISTICS_NATIVE = new Set(["dosificado", "conteo", "etiquetas"]);
 const Facturacion = lazyNamed(() => import("./Facturacion.jsx"), "default");
 const Compras = lazyNamed(() => import("./Compras.jsx"), "default");
+const RunningOutPanel = lazyNamed(() => import("./Compras.jsx"), "RunningOutPanel");
 const RecibosNativo = lazyNamed(() => import("./RecibosNativo.jsx"), "default");
 const EntregasNativa = lazyNamed(() => import("./EntregasNativa"), "default");
 const DosificadoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "DosificadoNativo");
@@ -250,6 +251,12 @@ export default function App() {
   // Link de prueba (con tus datos reales o con datos inventados): módulos de otras apps desde el mismo link.
   const previewSite = isPreviewSite();
   // Si a esta cuenta le quitaron la pantalla (por permiso o por su rol), cae en la primera que sí puede ver.
+  // 30/11: Base técnica vive dentro de Academia (pestaña «Fichas técnicas»); los enlaces viejos llevan ahí.
+  useEffect(() => {
+    if (view !== "techdocs") return;
+    try { sessionStorage.setItem("poliplast-academy-section", "technical"); } catch { /* abre Academia igual */ }
+    setView("academy");
+  }, [view]);
   const viewAllowed = (id) => canSeeModule(signedEmail, deniedModules, id) && accessAllows(previewAccess, id);
   const view = viewAllowed(pickedView) ? pickedView : (viewAllowed("dashboard") ? "dashboard" : firstAllowedView(signedEmail, deniedModules));
   useEffect(() => { try { sessionStorage.setItem(VIEW_KEY, view); } catch { /* sin almacenamiento */ } }, [view]);
@@ -1026,7 +1033,7 @@ export default function App() {
             <MercadoLibreBoard hiddenTabs={deniedModules} email={session?.user?.email} supabase={supabase} session={session} isAdmin={isChannelAdmin(session?.user?.email)} canSeeAds={isFelipeTools} ads={data.mlAds || {}} onAdsChange={(next) => setData((current) => ({ ...current, mlAds: next }))} />
           </Suspense>
         )}
-        {view === "stock" && <StockView supabase={onlineConfigured && session ? supabase : null} isAdmin={isAdminUser} />}
+        {view === "stock" && <StockView supabase={onlineConfigured && session ? supabase : null} isAdmin={isAdminUser} runningOut={onlineConfigured && session && (isAdminUser || accessAllows(myAccess, "compras")) ? <Suspense fallback={<p className="muted">Cargando…</p>}><RunningOutPanel supabase={supabase} /></Suspense> : null} />}
         {view === "productos" && (
           <Suspense fallback={<Splash text="Cargando Productos…" />}>
             <ProductHub supabase={supabase} isAdmin={isChannelAdmin(session?.user?.email)} userEmail={session?.user?.email || ""} />
@@ -1051,6 +1058,7 @@ export default function App() {
               setData={setData}
               supabase={supabase}
               userEmail={session?.user?.email}
+              technical={viewAllowed("techdocs") && accessAllows(previewAccess, "academy", "Fichas técnicas") ? <Suspense fallback={<Splash text="Cargando fichas técnicas…" />}><TechnicalDocumentsAdmin session={session} /></Suspense> : null}
             />
           </Suspense>
         )}
@@ -1090,11 +1098,6 @@ export default function App() {
               {shownMapTab === "prospectos" && <MapaCobertura key="prospectos" modo="prospectos" prospects={data.prospects || []} clients={[]} onSetClientType={setClientType} onApplyLocations={applyClientLocations} userEmail={session?.user?.email} />}
             </Suspense>
           </>
-        )}
-        {view === "techdocs" && (
-          <Suspense fallback={<Splash text="Cargando base técnica…" />}>
-            <TechnicalDocumentsAdmin session={session} />
-          </Suspense>
         )}
         {view === "profile" && (
           <Suspense fallback={<Splash text="Cargando perfil…" />}>

@@ -67,7 +67,8 @@ function CbCell({ value, label, loaded, extra = null }) {
   return <span data-label={label}>{qty(value)}{more}</span>;
 }
 
-export function StockView({ supabase = null, isAdmin = false }) {
+// 30/11 (Felipe): «Qué se termina» (antes en Compras) es una pestaña de Stock; solo la ve quien tiene Compras.
+export function StockView({ supabase = null, isAdmin = false, runningOut = null }) {
   const [data, setData] = useState(null);
   const [cb, setCb] = useState({ map: new Map(), at: "", loaded: false });
   const [query, setQuery] = useState("");
@@ -185,13 +186,15 @@ export function StockView({ supabase = null, isAdmin = false }) {
       <p className="muted small">Una fila por producto. «Conteo» es lo último que contó cada depósito en la app de conteo, por bulto cerrado, tambor o tira (tocá la «i» para ver quién contó y cuándo). Lo dosificado no se resta: sale de un tambor abierto que no se cuenta. «Contabilium» es el stock que figura allá. Si algo no cierra, avisale a Diego. Puede no coincidir con Contabilium: allá descuenta el depósito que se elige al facturar.</p>
       {cbBusy ? <p className="form-notice">{cbBusy}</p> : null}
       {cb.loaded ? <p className="muted small">{cbHasDepots ? `Stock de Contabilium (Villa Domínico y Mar del Plata, todas las empresas) actualizado ${cbAt ? new Date(cbAt).toLocaleString("es-AR") : ""}: se sincroniza solo 3 veces por día.` : cbNoDepots ? `Contabilium no le muestra los depósitos al usuario de la API${cbDepotNames.length ? ` (ve: ${cbDepotNames.join(", ")})` : ""}: hay que darle acceso a Villa Domínico y Mar del Plata en Contabilium.` : "Contabilium: falta la primera sincronización del stock por depósito (tocá «Traer stock de Contabilium» o esperá la automática)."}</p> : null}
-      {cbHasDepots ? (
+      {cbHasDepots || runningOut ? (
         <div className="segmented" role="tablist" aria-label="Vista del stock">
           <button type="button" role="tab" aria-selected={view === "hoja"} className={view === "hoja" ? "selected" : ""} onClick={() => setView("hoja")}>Hoja de stock</button>
-          <button type="button" role="tab" aria-selected={view === "ajustar"} className={view === "ajustar" ? "selected" : ""} onClick={() => setView("ajustar")}>Para ajustar ({adjust.rows.length})</button>
-          <button type="button" role="tab" aria-selected={view === "revisar"} className={view === "revisar" ? "selected" : ""} onClick={() => setView("revisar")}>Revisar ({review.length})</button>
+          {cbHasDepots ? <button type="button" role="tab" aria-selected={view === "ajustar"} className={view === "ajustar" ? "selected" : ""} onClick={() => setView("ajustar")}>Para ajustar ({adjust.rows.length})</button> : null}
+          {cbHasDepots ? <button type="button" role="tab" aria-selected={view === "revisar"} className={view === "revisar" ? "selected" : ""} onClick={() => setView("revisar")}>Revisar ({review.length})</button> : null}
+          {runningOut ? <button type="button" role="tab" aria-selected={view === "termina"} className={view === "termina" ? "selected" : ""} onClick={() => setView("termina")}>Se termina</button> : null}
         </div>
       ) : null}
+      {runningOut && view === "termina" ? runningOut : null}
       {cbHasDepots && view === "ajustar" ? (
         <div className="stock-adjust">
           <p className="small">{adjust.pct == null ? "Todavía no hay productos contados que figuren en Contabilium." : <><strong>{adjust.pct} %</strong> de lo contado coincide con Contabilium ({adjust.matching} de {adjust.checked}). Lo contado se pasa a la unidad de Contabilium (tambores × kg, cajas × unidades). Tolerancia: 1 unidad o 2 %.</>}</p>
@@ -234,7 +237,7 @@ export function StockView({ supabase = null, isAdmin = false }) {
           )}
         </div>
       ) : null}
-      {cbHasDepots && view !== "hoja" ? null : <>
+      {view !== "hoja" && (cbHasDepots || view === "termina") ? null : <>
       <p className="muted small">{catalog.loaded ? `${inCatalog} productos del catálogo activo` : "Leyendo el catálogo…"}{countedTotal ? ` · ${countedTotal} con conteo` : ""}{sheet.length - inCatalog > 0 ? ` · ${sheet.length - inCatalog} ${sheet.length - inCatalog === 1 ? "contado que no está" : "contados que no están"} en el catálogo` : ""}.</p>
       {apps && catalog.loaded && missing.length ? (
         <p className="small stock-missing">

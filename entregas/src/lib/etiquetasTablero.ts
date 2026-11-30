@@ -4,7 +4,16 @@ import { CLAVE, URL_BASE } from './expedicionApi'
 
 export interface LineaEtq { sku?: string | null; qty?: number; description?: string | null }
 export interface PendienteEtq { id: string; account?: string; logistic_type?: string; dispatch_by?: string | null; lines?: LineaEtq[] }
-export interface DatosEtq { pendientes: PendienteEtq[]; vencidas: number; urgentes: number; escaneadasHoy: number; actualizado: number }
+export interface DatosEtq { pendientes: PendienteEtq[]; vencidas: number; urgentes: number; escaneadasHoy: number; actualizado: number; despachaOtro?: string }
+
+// 30/11 (Felipe: «en el tablero de Mar del Plata tienen que verse solo las que despacha ese depósito»). Mercado Libre no dice
+// qué depósito despacha cada etiqueta; en los escaneos reales 208 de 209 salieron de Villa Domínico. Regla: las etiquetas de
+// ML las despacha Villa Domínico; si algún día otro depósito despacha una cuenta, se agrega acá (cuenta → depósito).
+export const DEPOSITO_ML = 'Villa Domínico'
+export const DEPOSITO_POR_CUENTA: Record<string, string> = {}
+const sinTilde = (t?: string | null) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
+export const despachaDe = (cuenta?: string | null) => DEPOSITO_POR_CUENTA[String(cuenta || '').toUpperCase()] || DEPOSITO_ML
+export const mismoDeposito = (a?: string | null, b?: string | null) => sinTilde(a) === sinTilde(b)
 
 const H = { apikey: CLAVE, Authorization: `Bearer ${CLAVE}` }
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -22,8 +31,13 @@ export const tipoEnvio = (t?: string) => (t === 'self_service' ? 'Flex' : t === 
 
 /** Junta pendientes y escaneos. Pura: se prueba sin red. */
 type Envio = PendienteEtq & { full?: boolean; cancelled?: boolean }
-export function armarEtq(shipments: Envio[], escaneos: { envio: string; creado: string }[], ahora = Date.now()): DatosEtq {
+export function armarEtq(shipments: Envio[], escaneos: { envio: string; creado: string; deposito?: string | null }[], ahora = Date.now(), dep: string | null = null): DatosEtq {
   const vistos = new Set(escaneos.map((e) => String(e.envio)))
+  // con depósito elegido: solo las etiquetas que despacha ese depósito y solo sus escaneos
+  if (dep) {
+    shipments = shipments.filter((s) => mismoDeposito(despachaDe(s.account), dep))
+    escaneos = escaneos.filter((e) => !e.deposito || mismoDeposito(e.deposito, dep))
+  }
   const inicioHoy = new Date(ahora); inicioHoy.setHours(0, 0, 0, 0)
   const pendientes = shipments
     .filter((s) => !s.full && !s.cancelled && !vistos.has(String(s.id)))
@@ -35,15 +49,16 @@ export function armarEtq(shipments: Envio[], escaneos: { envio: string; creado: 
     urgentes: pendientes.filter((s) => niv(s) === 'urgente').length,
     escaneadasHoy: escaneos.filter((e) => new Date(e.creado).getTime() >= inicioHoy.getTime()).length,
     actualizado: ahora,
+    despachaOtro: dep && !mismoDeposito(dep, DEPOSITO_ML) && !Object.values(DEPOSITO_POR_CUENTA).some((d) => mismoDeposito(d, dep)) ? DEPOSITO_ML : undefined,
   }
 }
 
-export async function cargarEtq(): Promise<DatosEtq> {
+export async function cargarEtq(dep: string | null = null): Promise<DatosEtq> {
   const desde = new Date(Date.now() - 3 * 86400000).toISOString()
   const [p, e] = await Promise.all([
     fetch(`${URL_BASE}/functions/v1/etiquetas-crm`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ ruta: 'pending' }), signal: AbortSignal.timeout(30000) }).then((r) => r.json()),
-    fetch(`${URL_BASE}/rest/v1/etq_escaneos?select=envio,creado&creado=gte.${encodeURIComponent(desde)}&limit=2000`, { headers: H, signal: AbortSignal.timeout(30000) }).then((r) => r.json()),
+    fetch(`${URL_BASE}/rest/v1/etq_escaneos?select=envio,creado,deposito&creado=gte.${encodeURIComponent(desde)}&limit=2000`, { headers: H, signal: AbortSignal.timeout(30000) }).then((r) => r.json()),
   ])
   if (!p || !p.ok) throw new Error('No puedo consultar Mercado Libre ahora.')
-  return armarEtq(p.shipments || [], Array.isArray(e) ? e : [])
+  return armarEtq(p.shipments || [], Array.isArray(e) ? e : [], Date.now(), dep)
 }

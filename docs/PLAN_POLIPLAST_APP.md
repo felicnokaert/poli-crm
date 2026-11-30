@@ -112,3 +112,32 @@ El menú tiene que seguir siendo liviano con muchos módulos: grupos plegables, 
 
 - No se toca nada de esto durante el lanzamiento de Entregas (prueba 24-30/11, obligatorio desde el 01/12).
 - Arranque sugerido: primera semana de diciembre.
+
+## ENTREGAS PARCIALES (Felipe, 30/11) — hoja de ruta
+
+En Contabilium el stock lo mueven la **factura** y la **COT** (salida) y la **nota de crédito** (entrada); el remito NO
+mueve stock. Pasa que el cliente factura 2 y retira 1: queda 1 pendiente. El sistema tiene que avisarle al comercial
+(no a expedición) qué le queda por retirar a cada cliente y evitar entregar de más.
+
+- Por cada factura/COT: lo facturado por SKU (renglones de Contabilium, `contabilium_items`) menos lo entregado (remitos
+  vinculados) = pendiente. Las notas de crédito no generan «pendiente»: suman stock al depósito (lo administrativo del
+  dinero queda aparte).
+- El comercial sube el remito (o se toma el que ya está en Entregas) y dice a qué factura pertenece; de cada remito se leen
+  los renglones (SKU y cantidad; el PDF de Contabilium trae el texto) y se descuentan.
+- Colores: **amarillo** = entregado en parte; **verde** = cerrado (todo entregado y firmado); **rojo** = remito sin factura
+  vinculada. Nunca se puede entregar más de lo facturado: si un remito supera lo pendiente, avisa.
+- Dónde: en Entregas (ficha del pedido y una vista «Pendientes por cliente» para cada comercial) y en la ficha del cliente.
+- Pasos: 1) tabla de vínculos remito ↔ factura con renglones; 2) cálculo de pendientes y la vista del comercial; 3) lectura
+  automática de los renglones del PDF del remito; 4) aviso en Inicio del comercial («a X le quedan 3 sistemas por retirar»).
+
+## Decisiones 30/11
+- Permisos: el rol propone los módulos y además se elige módulo por módulo (ya funciona así en Equipo y cuentas).
+- TODO nativo en Poliplast App (Dosificado, Conteo, Etiquetas, Entregas, Recibos, Cotizador): sin apps adentro.
+- Recibos: la app lee el DIARIO real en vivo (sin subir archivos) y avisa lo que está en uno y no en el otro.
+- Contabilium siempre al día: sincronización frecuente de todo lo que se usa (comprobantes, stock, costos, cobranza).
+
+## Lo que Contabilium no deja leer (30/11) y el plan B
+Prueba real de la API (cron contabilium-api-probe): solo responde /api/proveedores/search; presupuestos, compras, órdenes de compra, remitos y pagos dan 404. Queda la idea pendiente (si Contabilium abre esas rutas, se conectan):
+- Cotizador ↔ presupuestos de Contabilium (hoy solo se ven las COT que vienen en comprobantes).
+- Compras ↔ compras/facturas de proveedor de Contabilium.
+Plan B HECHO: Compras → «Leer documento del proveedor» (src/ReadSupplierDoc.jsx, lib/purchase-reader.mjs, action 'purchase-read'): se sube el PDF o la foto de una orden de compra, factura, remito o presupuesto del proveedor, la IA (claude-sonnet-5-5, PURCHASE_READER_MODEL lo cambia) saca proveedor, CUIT, número, fecha, moneda y renglones, y queda una orden en BORRADOR para revisar. Solo los códigos que coinciden con el catálogo quedan como SKU (el resto entra sin SKU, con el código del proveedor en el nombre). No suma stock ni costo hasta recibirla. Archivo hasta 3 MB (las fotos se achican a 2000 px).

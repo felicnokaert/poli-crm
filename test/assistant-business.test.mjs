@@ -14,10 +14,9 @@ test('números del negocio: entiende la pregunta y arma el contexto con cotizaci
   for (const fecha of ['2026-04-01', '2026-05-01', '2026-06-01', '2026-07-01', '2026-08-01']) rows.push({ company: 'POLIPLAST', tipo: 'FCA', fecha, cliente: 'Beta SRL', total: 50 });
   const clients = [{ id: 'a', company: 'ACME' }, { id: 'b', company: 'Beta' }];
   const facts = businessFacts(rows, clients, '2026-10-01');
-  assert.equal(facts.quotes.closed, 1);
+  assert.equal(facts.quotes.quotes, 0); // 30/11: la COT es una venta, no una cotización
   assert.deepEqual(facts.overdue.map((item) => item.client.company), ['Beta']);
   const text = businessContext(facts);
   assert.match(text, /NÚMEROS DEL NEGOCIO/);
-  assert.match(text, /se cierra el 100 %/);
   assert.match(text, /Beta \(compra cada ~\d+ días/);
 });

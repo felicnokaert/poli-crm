@@ -29,10 +29,10 @@ export function Pantalla() {
   const [etqError, setEtqError] = useState('')
   useEffect(() => {
     let vivo = true
-    const traer = () => cargarEtq().then((d) => { if (vivo) { setEtq(d); setEtqError('') } }).catch((e) => { if (vivo) setEtqError(String((e as Error).message || e)) })
+    const traer = () => cargarEtq(todos ? null : dep).then((d) => { if (vivo) { setEtq(d); setEtqError('') } }).catch((e) => { if (vivo) setEtqError(String((e as Error).message || e)) })
     traer(); const t = setInterval(traer, 45000)
     return () => { vivo = false; clearInterval(t) }
-  }, [])
+  }, [dep, todos])
   useEffect(() => { const f = () => setFull(!!document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f) }, [])
 
   const mios = useMemo(() => pedidos.filter((p) => todos || !dep || !p.deposito_salida || p.deposito_salida === dep), [pedidos, dep, todos])
@@ -104,7 +104,8 @@ export function Pantalla() {
         <section>
           <h2>Etiquetas ML <small>por hora límite</small></h2>
           {etqError && <p className="pantalla-mas">{etqError}</p>}
-          {etq && !etq.pendientes.length && <p className="pantalla-vacio">✅ Todo escaneado</p>}
+          {etq && etq.despachaOtro && <p className="pantalla-vacio">Las etiquetas de Mercado Libre las despacha {etq.despachaOtro}.</p>}
+          {etq && !etq.despachaOtro && !etq.pendientes.length && <p className="pantalla-vacio">✅ Todo escaneado</p>}
           {etq && etq.vencidas > 0 && <p className="pantalla-alerta">⏰ {etq.vencidas} vencida{etq.vencidas === 1 ? '' : 's'}: despachalas primero</p>}
           {etq && etq.pendientes.slice(0, 10).map((s) => {
             const l = limite(s.dispatch_by, ahora)

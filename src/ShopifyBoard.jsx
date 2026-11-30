@@ -1,6 +1,6 @@
 import { Pager, usePaged } from "./Pager.jsx";
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, ExternalLink, Layers, PackageCheck, RefreshCw, ShoppingBag, TriangleAlert, Truck, Wallet } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronRight, Copy, ExternalLink, Layers, MessageCircle, PackageCheck, RefreshCw, ShoppingBag, TriangleAlert, Truck, Wallet } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
 import { SHOPIFY_ISSUES, SHOPIFY_SORTS, SHOPIFY_STATUS, boardRows, facets, filterRows, issueLabel, dailySeries, periodTotals, productsCsv, statusLabel, summarize } from "./shopify-board.mjs";
 import { canSee } from "./module-access.mjs";
@@ -10,6 +10,8 @@ import { DailyChart } from "./DailyChart.jsx";
 import { skuCleanup, skuCleanupCsv } from "./ml-sku-cleanup.mjs";
 import { DraftButton } from "./ShopifyDrafts.jsx";
 import { DECISION_LABEL, filterMissing, draftSpecs, missingFromShopify, missingReviewCsv, shopifyImportCsv } from "./shopify-missing.mjs";
+import { familyOf, familyRank } from "./shopify-family.mjs";
+import { orderBrief, orderMessage, orderWhatsApp } from "./shopify-order-brief.mjs";
 import { PICKUP_LIMIT_DAYS, SHIP_LIMIT_HOURS, operationSummary, pendingOrders } from "./shopify-operation.mjs";
 
 // Ventas → Shopify (24/10, etapas 1 y 2): espejo de SOLO LECTURA de la tienda. Resumen, "Qué mejorar" (lo que le falta a cada
@@ -155,18 +157,32 @@ function downloadText(name, text) {
 }
 
 function Organize({ products, variants, session }) {
-  const proposals = useMemo(() => groupProposals(products, variants), [products, variants]);
+  // 30/11 (Felipe): por familia y subfamilia (Poliuretano, Penosil, Hogar…), con chips para filtrar.
+  const all = useMemo(() => groupProposals(products, variants)
+    .map((item) => ({ ...item, ...familyOf(item.survivor) }))
+    .sort((a, b) => familyRank(a.family) - familyRank(b.family) || a.subfamily.localeCompare(b.subfamily, "es") || b.products.length - a.products.length), [products, variants]);
+  const families = useMemo(() => { const counts = new Map(); for (const item of all) counts.set(item.family, (counts.get(item.family) || 0) + 1); return [...counts]; }, [all]);
+  const [family, setFamily] = useState("");
+  const proposals = family ? all.filter((item) => item.family === family) : all;
   const [open, setOpen] = useState("");
-  const paged = usePaged(proposals, 10, proposals.length);
-  if (proposals.length === 0) return <Empty title="Nada para agrupar" text="No hay productos que parezcan el mismo con distinto tamaño, color o presentación." />;
+  const paged = usePaged(proposals, 10, `${family}|${proposals.length}`);
+  if (all.length === 0) return <Empty title="Nada para agrupar" text="No hay productos que parezcan el mismo con distinto tamaño, color o presentación." />;
   const saved = proposals.reduce((total, item) => total + item.products.length - 1, 0);
   return (
     <div className="stack">
       <p className="muted small">Propuesta: {proposals.length} grupos que juntarían {proposals.reduce((total, item) => total + item.products.length, 0)} productos en {proposals.length} (quedan {saved} menos). Nada se cambia solo: cada grupo tiene un botón que lo crea como BORRADOR (sin tocar los originales; necesita el permiso write_products de la app). Revisá cada grupo: si dos productos distintos quedaron juntos, es un error de la propuesta.</p>
       <p className="muted small"><strong>Orden para ejecutar:</strong> 1) corregir los SKU repetidos, 2) fusionar un grupo por vez (el stock 999 es a propósito: se mantiene), 3) crear redirecciones 301 de los productos que desaparecen y revisar qué links de Mercado Libre o Instagram apuntaban a ellos. Si hay más de 3 opciones, la propuesta ya parte el grupo en varios productos (por capacidad y por línea).</p>
+      <div className="family-chips" role="group" aria-label="Familia">
+        <button type="button" className={family === "" ? "selected" : ""} aria-pressed={family === ""} onClick={() => setFamily("")}>Todas ({all.length})</button>
+        {families.map(([name, count]) => <button key={name} type="button" className={family === name ? "selected" : ""} aria-pressed={family === name} onClick={() => setFamily(name)}>{name} ({count})</button>)}
+      </div>
       <button type="button" className="ghost" onClick={() => downloadText(`shopify-agrupar-${argentinaToday()}.csv`, proposalsCsv(proposals))}>Descargar propuesta (CSV)</button>
-      {paged.rows.map((item) => (
-        <section key={item.key} className="panel">
+      {paged.rows.map((item, index) => (
+        <div key={item.key} className="stack">
+        {(index === 0 || paged.rows[index - 1].family !== item.family || paged.rows[index - 1].subfamily !== item.subfamily) && (
+          <h3 className="proposal-family">{item.family}<small className="muted"> · {item.subfamily}</small></h3>
+        )}
+        <section className="panel">
           <button type="button" className="proposal-head" aria-expanded={open === item.key} onClick={() => setOpen(open === item.key ? "" : item.key)}>
             {open === item.key ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
             <span className="proposal-name">{item.name}</span>
@@ -182,6 +198,7 @@ function Organize({ products, variants, session }) {
             </div>
           )}
         </section>
+        </div>
       ))}
       <Pager paged={paged} label="grupos" />
     </div>
@@ -192,7 +209,45 @@ const pct = (value) => (value == null ? "—" : `${Math.round(value * 100)} %`);
 const shortDay = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("es-AR", { day: "numeric", month: "short" });
 
 // 30/11 (Felipe): sin carritos abandonados ni embudo (Shopify no da datos del comprador: no sirve para recuperar).
-function Operation({ orders }) {
+function OrderDetail({ item, session }) {
+  const [state, setState] = useState({ status: "loading" });
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    callShopify({ op: "order-detail", id: item.id }, session)
+      .then((result) => { if (alive) setState(result.order ? { status: "ready", brief: orderBrief(result.order, { buyer: result.buyer }) } : { status: "error", error: "Shopify no encontró el pedido." }); })
+      .catch((error) => { if (alive) setState({ status: "error", error: error.message }); });
+    return () => { alive = false; };
+  }, [item.id, session]);
+  if (state.status === "loading") return <p className="muted small" role="status">Buscando el pedido en Shopify…</p>;
+  if (state.status === "error") return <p className="muted small" role="alert">{state.error}</p>;
+  const { brief } = state;
+  const message = orderMessage(brief, { days: item.days });
+  const wa = orderWhatsApp(brief, message);
+  const copy = async () => { try { await navigator.clipboard.writeText(message); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setCopied(false); } };
+  const c = brief.cliente;
+  return (
+    <div className="order-brief">
+      <p className="small"><strong>{brief.name}</strong> · {brief.estado} en Shopify · {brief.entrega} · {money(brief.total)}</p>
+      <ul className="small">{brief.items.map((line, index) => <li key={index}>{line.qty} × {line.title}{line.sku ? <span className="muted"> · {line.sku}</span> : null}</li>)}</ul>
+      {brief.buyer ? (
+        <p className="small">Cliente: <strong>{c.nombre || "sin nombre"}</strong>{c.telefono ? ` · ${c.telefono}` : " · sin teléfono"}{c.email ? ` · ${c.email}` : ""}{c.ciudad ? ` · ${[c.ciudad, c.provincia].filter(Boolean).join(", ")}` : ""}</p>
+      ) : (
+        <p className="muted small">La app del CRM no tiene permiso para ver los datos del comprador (nombre, teléfono, dirección): se habilita en Shopify (ver «Qué tenés que hacer»). Mientras tanto, el teléfono está en el pedido en Shopify.</p>
+      )}
+      <textarea className="order-message" readOnly rows={6} value={message} aria-label="Mensaje para el cliente" />
+      <div className="order-actions">
+        <button type="button" className="secondary" onClick={copy}><Copy size={14} aria-hidden="true" /> {copied ? "Copiado" : "Copiar mensaje"}</button>
+        {wa && <a className="secondary" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden="true" /> Abrir WhatsApp con el mensaje</a>}
+        <a className="ghost" href={`https://admin.shopify.com/store/poliplastarg/orders/${String(brief.id).split("/").pop()}`} target="_blank" rel="noreferrer"><ExternalLink size={14} aria-hidden="true" /> Ver en Shopify</a>
+      </div>
+      <p className="muted small">Nada se envía solo: lo mandás vos desde WhatsApp o por mail.</p>
+    </div>
+  );
+}
+
+function Operation({ orders, session, isAdmin }) {
+  const [openId, setOpenId] = useState("");
   const now = Date.now();
   const pending = useMemo(() => pendingOrders(orders, now), [orders]);
   const summary = operationSummary(orders, [], now);
@@ -208,7 +263,9 @@ function Operation({ orders }) {
         {pending.length === 0 ? <p className="muted small">Nada atrasado: todo lo pago se entregó o está dentro del plazo.</p> : (
           <ul className="ml-alerts">
             {pending.map((item) => (
-              <li key={item.id} className="is-urgent"><TriangleAlert size={16} /><span><strong>{item.name} · {item.kind === "retiro" ? "retiro sin retirar" : "sin despachar"} hace {item.days >= 2 ? `${item.days} días` : `${item.hours} h`}</strong><small className="muted"> · {money(item.total)}</small></span></li>
+              <li key={item.id} className="is-urgent order-pending"><TriangleAlert size={16} /><span><strong>{item.name} · {item.kind === "retiro" ? "retiro sin retirar" : "sin despachar"} hace {item.days >= 2 ? `${item.days} días` : `${item.hours} h`}</strong><small className="muted"> · {money(item.total)}</small>
+                {isAdmin && <button type="button" className="ghost order-toggle" aria-expanded={openId === item.id} onClick={() => setOpenId(openId === item.id ? "" : item.id)}>{openId === item.id ? "Ocultar" : "Ver detalle y mensaje"}</button>}
+                {openId === item.id && <OrderDetail item={item} session={session} />}</span></li>
             ))}
           </ul>
         )}
@@ -412,12 +469,22 @@ export function ShopifyBoard({ supabase, session, isAdmin, hiddenTabs = null, em
     setBusy(false);
   }
 
+  // 30/11 (Felipe): si el aviso ya está activo se muestra un tilde verde, no el botón.
+  const [hook, setHook] = useState("");
+  useEffect(() => {
+    if (!isAdmin || !session?.access_token) return undefined;
+    let alive = true;
+    callShopify({ op: "webhooks-status" }, session).then((result) => { if (alive) setHook(result.active ? "on" : "off"); }).catch(() => { if (alive) setHook("off"); });
+    return () => { alive = false; };
+  }, [isAdmin, session]);
+
   // 28/11: aviso de pedidos nuevos → tarjeta verde en Entregas + mail a Brenda e info@ (se activa una vez).
   async function subscribe() {
     setBusy(true); setMessage("");
     try {
       const result = await callShopify({ op: "webhooks" }, session);
-      setMessage(result.created?.length ? `Listo: Shopify ya avisa cada pedido nuevo (${result.created.join(", ")}).` : "El aviso de pedidos ya estaba activo.");
+      setHook("on");
+      setMessage(result.created?.length ? "Listo: Shopify ya avisa cada pedido nuevo." : "");
     } catch (error) { setMessage(error.message); }
     setBusy(false);
   }
@@ -432,7 +499,8 @@ export function ShopifyBoard({ supabase, session, isAdmin, hiddenTabs = null, em
         <div className="ml-toolbar">
           <span className="muted small">{data.status === "ready" ? `Última actualización: ${when(syncedAt)} · se actualiza solo cada mañana` : "Tienda Shopify, solo lectura"}</span>
           {isAdmin && <button type="button" className="secondary" disabled={busy} onClick={sync}><RefreshCw size={14} /> {busy ? "Actualizando…" : "Actualizar ahora"}</button>}
-          {isAdmin && <button type="button" className="secondary" disabled={busy} onClick={subscribe} title="Cada pedido nuevo aparece en Entregas (tarjeta verde) y sale un mail a Brenda e info@">Activar aviso de pedidos</button>}
+          {isAdmin && hook === "on" && <span className="badge ok" title="Cada pedido nuevo aparece en Entregas (tarjeta verde) y sale un mail a Brenda e info@"><CheckCircle2 size={13} aria-hidden="true" /> Aviso de pedidos activo</span>}
+          {isAdmin && hook === "off" && <button type="button" className="secondary" disabled={busy} onClick={subscribe} title="Cada pedido nuevo aparece en Entregas (tarjeta verde) y sale un mail a Brenda e info@">Activar aviso de pedidos</button>}
         </div>
         {message && <p className="muted small" role="status">{message}</p>}
       </section>
@@ -470,7 +538,7 @@ export function ShopifyBoard({ supabase, session, isAdmin, hiddenTabs = null, em
         )}
         {data.status === "ready" && data.products.length > 0 && tab === "mejorar" && <Products rows={rows} issue={issue} setIssue={setIssue} />}
         {data.status === "ready" && data.products.length > 0 && tab === "faltan" && <Missing supabase={supabase} products={data.products} variants={data.variants} session={session} />}
-        {data.status === "ready" && data.products.length > 0 && tab === "operacion" && <Operation orders={data.orders || []} />}
+        {data.status === "ready" && data.products.length > 0 && tab === "operacion" && <Operation orders={data.orders || []} session={session} isAdmin={isAdmin} />}
         {data.status === "ready" && data.products.length > 0 && tab === "ordenar" && <Organize products={data.products} variants={data.variants} session={session} />}
       </div>
     </div>

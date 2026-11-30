@@ -77,3 +77,32 @@ test('Entregas parciales: el impuesto interno de las COT no es mercadería', asy
   assert.deepEqual(clientes[0].facturas[0].lineas.map((l) => l.sku), ['PU-46']);
   assert.equal(clientes[0].facturas[0].estado, 'pendiente');
 });
+
+test('Entregas parciales v2: POLIOCHO 0003 queda afuera, NC igual avisa y la vista arranca por remito', async () => {
+  const { conciliar, porRemito, vinculosDelRemito } = await import('../src/entregas-parciales.mjs');
+  const facturas = [
+    { id: 'p', company: 'POLIOCHO', numero: 'FCA 0003-00000010', fecha: '2026-11-05', cuit: '20-9', cliente: 'Z', tipo: 'FCA', lineas: [{ sku: 'X', cantidad: 3 }] },
+    { id: 'a', company: 'POLIPLAST', numero: 'FCA 0002-00000001', fecha: '2026-11-05', cuit: '20-1', cliente: 'Marcelo', tipo: 'FCA', lineas: [{ sku: 'PU-46', cantidad: 10 }] },
+    { id: 'n', company: 'POLIPLAST', numero: 'NCA 0002-00000002', fecha: '2026-11-06', cuit: '20-1', cliente: 'Marcelo', tipo: 'NCA', lineas: [{ sku: 'PU-46', cantidad: -10 }] },
+  ];
+  const remitos = [{ id: 'r1', numero: '0002-00000500', fecha: '2026-11-20', cuit: '20-1', cliente: 'Marcelo', items: [{ codigo: 'PU-46', cantidad: 4 }] }];
+  const res = conciliar({ facturas, remitos });
+  assert.equal(res.clientes.length, 1); // la de POLIOCHO 0003 no entra
+  const [fa] = res.clientes[0].facturas;
+  assert.deepEqual(fa.ncIgual, ['NCA 0002-00000002']);
+  const pr = porRemito(res);
+  assert.equal(pr.length, 1); assert.equal(pr[0].remito.id, 'r1');
+  assert.ok(Array.isArray(vinculosDelRemito(fa, 'r1')));
+});
+
+test('Stock: lo que sale por remito después del conteo se descuenta del depósito', async () => {
+  const { salidasPorRemito, salidoDesde } = await import('../src/stock-sheet.mjs');
+  const sal = salidasPorRemito([
+    { fecha: '2026-11-20', deposito: 'Villa Domínico', items: [{ codigo: 'BLNE-10-1', cantidad: 5 }, { codigo: '', descripcion: 'Kit KT-710-1 boyas', cantidad: 2 }] },
+    { fecha: '2026-11-10', deposito: 'Villa Domínico', items: [{ codigo: 'BLNE-10-1', cantidad: 9 }] },
+    { fecha: '2026-11-21', deposito: 'Mar del Plata', items: [{ codigo: 'BLNE-10-1', cantidad: 1 }] },
+  ], ['BLNE-10-1', 'KT-710-1']);
+  assert.equal(salidoDesde(sal, 'BLNE-10-1', 'vd', '2026-11-15T10:00:00Z'), 5);
+  assert.equal(salidoDesde(sal, 'KT-710-1', 'vd', '2026-11-15T10:00:00Z'), 2);
+  assert.equal(salidoDesde(sal, 'BLNE-10-1', 'mdq', '2026-11-15T10:00:00Z'), 1);
+});

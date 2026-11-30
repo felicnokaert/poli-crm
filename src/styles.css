@@ -2409,3 +2409,8 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 @container (max-width: 520px) {
   .stock-row, .stock-row.stock-row-sheet, .stock-row.stock-row-review, .stock-row.stock-row-sheet.with-sales, .stock-row.stock-row-review.with-sales { grid-template-columns: 1fr 1fr; }
 }
+/* 30/11 noche (Felipe: «desde el remito»): una tarjeta por remito con las facturas abiertas de ese cliente. */
+.entregas-parciales .ep-remito { border: 1px solid var(--color-border, #e3e3e5); border-radius: var(--radius-md, 12px); padding: 12px 14px; margin: 10px 0; background: var(--color-white, #fff); }
+.entregas-parciales .ep-remito h4 { margin: 10px 0 2px; font-size: 13px; }
+.entregas-parciales .segmented { margin: 10px 0 4px; }
+:root[data-theme="dark"] .entregas-parciales .ep-remito { background: #1c1c1f; border-color: #333; }

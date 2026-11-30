@@ -11,7 +11,7 @@ test('cotizaciones: cerradas con factura dentro de 60 días, perdidas y en curso
     { company: 'FOAMFACTORY', tipo: 'COT', fecha: '2026-10-10', cliente_id: '3', total: 70 },
     { company: 'POLIPLAST', tipo: 'COT', fecha: '2020-01-01', cliente_id: '4', total: 70 },
   ];
-  const stats = quoteConversion(rows, { today: '2026-10-22' });
+  const stats = quoteConversion(rows, { today: '2026-10-22', quoteTypes: new Set(['COT']) });
   assert.equal(stats.quotes, 3);
   assert.equal(stats.closed, 1);
   assert.equal(stats.lost, 1, 'la factura a los 123 días no cuenta como cierre');
@@ -28,7 +28,7 @@ test('cotizaciones: el mismo cliente con dos ids en la misma empresa se empareja
     { company: 'POLIPLAST', tipo: 'COT', fecha: '2026-09-02', cliente_id: '3', cliente: 'Otro', cuit: '', total: 500 },
     { company: 'COMARG', tipo: 'FC', fecha: '2026-09-05', cliente_id: '3', cliente: 'Otro', cuit: '', total: 500 },
   ];
-  const result = quoteConversion(rows, { today: '2026-10-23' });
+  const result = quoteConversion(rows, { today: '2026-10-23', quoteTypes: new Set(['COT']) });
   assert.equal(result.closed, 1);
   assert.equal(result.quotes, 2);
 });
@@ -42,7 +42,7 @@ test('cotizaciones: mismo CUIT entre empresas del grupo cuenta como cerrada y se
     { company: 'POLIPLAST', tipo: 'COT', fecha: '2026-09-03', cliente_id: '5', cliente: 'Otro', cuit: '20-11111111-1', total: 100 },
     { company: 'FOAMFACTORY', tipo: 'FC', fecha: '2026-07-01', cliente_id: '9', cliente: 'Otro', cuit: '20-11111111-1', total: 100 }, // antes de cotizar: no cuenta
   ];
-  const result = quoteConversion(rows, { today: '2026-10-23' });
+  const result = quoteConversion(rows, { today: '2026-10-23', quoteTypes: new Set(['COT']) });
   assert.equal(result.closed, 1);
   assert.equal(result.crossCompany, 1);
   assert.equal(result.quotes, 3);

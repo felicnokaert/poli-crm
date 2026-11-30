@@ -17,14 +17,18 @@ const clientKeys = (row) => {
 // Solo cuenta si no hubo factura en la misma empresa; se informa aparte (crossCompany) para no inflar el número sin avisar.
 const groupKey = (row) => { const cuit = cuitKey(row.cuit); return cuit ? `grupo|${cuit}` : ''; };
 
-export function quoteConversion(rows = [], { today, months = 12 } = {}) {
+// 30/11 (Felipe): la COT de Contabilium es una VENTA sin factura, no una cotización, y Contabilium no expone
+// presupuestos por API. Sin tipos de cotización el panel queda vacío (no se muestra) hasta medirlo con el cotizador.
+export const QUOTE_TYPES = new Set();
+
+export function quoteConversion(rows = [], { today, months = 12, quoteTypes = QUOTE_TYPES } = {}) {
   const since = new Date(Date.parse(today) - months * 30.4 * DAY).toISOString().slice(0, 10);
   // Cada factura cierra UNA sola cotización (4/11): antes una factura cerraba todas las cotizaciones del cliente en 60 días (3 COT + 1 FC = 100 %).
   const invoices = new Map();
   let invoiceId = 0;
   const usedInvoices = new Set();
   for (const row of rows) {
-    if (!/^FC/.test(row.tipo || '')) continue;
+    if (!/^(FC|COT)/.test(row.tipo || '') || quoteTypes.has(row.tipo)) continue;
     invoiceId += 1;
     for (const key of [...clientKeys(row), groupKey(row)].filter(Boolean)) {
       if (!invoices.has(key)) invoices.set(key, []);
@@ -32,7 +36,7 @@ export function quoteConversion(rows = [], { today, months = 12 } = {}) {
     }
   }
   for (const list of invoices.values()) list.sort((a, b) => a.when.localeCompare(b.when));
-  const quotes = rows.filter((row) => row.tipo === 'COT' && day(row.fecha) >= since && day(row.fecha) <= today).sort((a, b) => day(a.fecha).localeCompare(day(b.fecha)));
+  const quotes = rows.filter((row) => quoteTypes.has(row.tipo) && day(row.fecha) >= since && day(row.fecha) <= today).sort((a, b) => day(a.fecha).localeCompare(day(b.fecha)));
   const byCompany = new Map();
   const byMonth = new Map();
   const closedDays = [];

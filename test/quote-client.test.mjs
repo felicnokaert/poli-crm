@@ -22,12 +22,13 @@ test('cotizador: historial del cliente desde Contabilium (facturas, cotizaciones
     { comprobante_id: '3', codigo: 'X', nombre: 'cotizado', cantidad: 9, neto_usd: 9, fecha: '2026-11-20' },
   ];
   const h = clientHistory(comps, items, now);
-  assert.equal(h.lastPurchase, '2026-11-10');
-  assert.equal(h.purchases12, 1);
-  assert.equal(h.usd12, 500);
+  // 30/11 (Felipe): la COT es una venta sin factura: cuenta como compra.
+  assert.equal(h.lastPurchase, '2026-11-20');
+  assert.equal(h.purchases12, 2);
+  assert.equal(h.usd12, 509);
   assert.equal(h.saldo, 1000);
-  assert.equal(h.lastQuote, '2026-11-20');
-  assert.deepEqual(h.products.map((p) => [p.code, p.qty, p.times]), [['KT-61820', 3, 2]]);
+  assert.equal(h.lastQuote, '');
+  assert.deepEqual(h.products.map((p) => [p.code, p.qty, p.times]), [['KT-61820', 3, 2], ['X', 9, 1]]);
   assert.equal(clientHistory([], []).found, false);
 });
 

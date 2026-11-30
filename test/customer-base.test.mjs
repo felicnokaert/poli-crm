@@ -95,9 +95,10 @@ test('Cotizaron y no compraron: cotización (Contabilium o marcada) sin factura 
   const marked = clients.map((client) => (client.id === 'c4' ? { ...client, lastQuotedAt: '2026-10-05T10:00:00.000Z' } : client));
   const { byClient } = buildCustomerBase(rows, marked, { today: TODAY });
   const queue = quotedQueue({ clients: marked, base: byClient, today: TODAY });
-  assert.deepEqual(queue.map((item) => item.client.id), ['c2', 'c4']);
-  assert.equal(queue[0].days, 11);
-  assert.match(queue[1].reason, /cotizó hace 16 días/);
+  // 30/11 (Felipe): la COT de Contabilium es una VENTA: solo cuenta la marca «Coticé hoy».
+  assert.deepEqual(queue.map((item) => item.client.id), ['c4']);
+  assert.match(queue[0].reason, /cotizó hace 16 días/);
+  assert.equal(byClient.get('c2')?.lastPurchase, '2026-10-10');
 });
 
 test('mensajes listos: sin precios ni promesas, con lo que sí sabemos', () => {

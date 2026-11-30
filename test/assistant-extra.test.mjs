@@ -24,12 +24,13 @@ test('cuándo compró un cliente: nombre, última factura, 24 meses y cotizació
     { company: 'POLIPLAST', tipo: 'FCA', numero: '3', fecha: '2023-01-01', cliente: 'LAVOPA ROLANDO', total: 9000, saldo: 200 },
   ];
   const [summary] = purchaseSummary(rows, { today: '2026-10-21' });
-  assert.equal(summary.last.numero, '1');
-  assert.equal(summary.purchases24, 1);
-  assert.equal(summary.billed24, 1000);
+  // 30/11 (Felipe): la COT es una venta sin factura: es la última compra.
+  assert.equal(summary.last.numero, '2');
+  assert.equal(summary.purchases24, 2);
+  assert.equal(summary.billed24, 1500);
   const line = purchaseLine(summary, { today: '2026-10-21' });
-  assert.match(line, /Última compra: 01\/09\/2026 \(hace 50 días/);
-  assert.match(line, /última cotización 01\/10\/2026/);
+  assert.match(line, /Última compra: 01\/10\/2026 \(hace 20 días/);
+  assert.doesNotMatch(line, /última cotización/);
   assert.match(line, /saldo pendiente \$ 200/);
   assert.match(extraContext({ purchases: [summary], today: '2026-10-21' }), /LAVOPA ROLANDO \(POLIPLAST\)/);
 });

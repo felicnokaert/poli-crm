@@ -84,3 +84,41 @@ test('actualizaciones automáticas: qué mostrar de cada una', () => {
   assert.equal(state['integration:mercadolibre-mercado'], 'never');
   assert.deepEqual(needsAttention(list).map((entry) => entry.key).sort(), ['daily-maintenance', 'integration:contabilium', 'integration:shopify']);
 });
+
+test('30/11: filtros del catálogo y ofertas lado a lado (nuestras de varias cuentas + otros vendedores)', async () => {
+  const { catalogView, filterCatalog, catalogOffers } = await import('../src/ml-catalog-view.mjs');
+  const raw = [
+    { item_id: 'A1', seller_id: '1', product_id: 'P1', product_name: 'Resina 1 kg', status: 'competing', our_price: 12000, winner_item_id: 'X1', winner_nickname: 'OTRO' },
+    { item_id: 'A2', seller_id: '2', product_id: 'P1', product_name: 'Resina 1 kg', status: 'competing', our_price: 12500, winner_item_id: 'X1' },
+    { item_id: 'B1', seller_id: '1', product_id: 'P2', product_name: 'Balde 20 L', status: 'winning', our_price: 5000 },
+  ];
+  const view = catalogView(raw, { nickname: { 1: 'POLIPLAST', 2: 'FOAMFACTORY' } });
+  assert.deepEqual(filterCatalog(view.rows, { account: '1' }).map((row) => row.item_id).sort(), ['A1', 'B1']);
+  assert.deepEqual(filterCatalog(view.rows, { state: 'pierdo' }).map((row) => row.item_id).sort(), ['A1', 'A2']);
+  assert.deepEqual(filterCatalog(view.rows, { text: 'balde' }).map((row) => row.item_id), ['B1']);
+  const competitors = [
+    { id: 'X1', our_item_id: 'A1', added_by: 'catalogo', seller_nickname: 'OTRO', price: 11000, logistic_type: 'fulfillment' },
+    { id: 'X1', our_item_id: 'A2', added_by: 'catalogo', seller_nickname: 'OTRO', price: 11000 },
+    { id: 'Z9', our_item_id: 'B1', added_by: 'catalogo', price: 9000 },
+  ];
+  const { offers, oursCount } = catalogOffers(view.rows.find((row) => row.item_id === 'A1'), view.rows, competitors, { nickname: { 1: 'POLIPLAST', 2: 'FOAMFACTORY' } });
+  assert.equal(oursCount, 2);
+  assert.deepEqual(offers.map((offer) => offer.id), ['X1', 'A1', 'A2']);
+  assert.equal(offers[0].winner, true);
+  assert.equal(offers[0].full, true);
+  assert.equal(offers[1].who, 'POLIPLAST');
+  assert.equal(offers[2].vsCheapest, 13.6);
+});
+
+test('30/11: el eje del gráfico usa topes redondos y periodStats trae el período anterior', async () => {
+  const { niceMax, periodStats } = await import('../src/ml-summary.mjs');
+  assert.equal(niceMax(0), 1);
+  assert.equal(niceMax(87), 100);
+  assert.equal(niceMax(1430000), 2000000);
+  assert.equal(niceMax(230), 250);
+  const days = Array.from({ length: 14 }, (_, index) => ({ day: `2026-11-${String(index + 1).padStart(2, '0')}`, amount: index + 1, orders: 1, units: 1, visits: 10 }));
+  const stats = periodStats(days, 7);
+  assert.equal(stats.previousSeries.length, 7);
+  assert.equal(stats.previousSeries[0].day, '2026-11-01');
+  assert.equal(periodStats(days.slice(0, 10), 7).previousSeries.length, 0);
+});

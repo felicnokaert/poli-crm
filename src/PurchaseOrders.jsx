@@ -9,13 +9,14 @@ import { DEPOTS, ORDER_STATUSES, depotLabel, isOpen, orderFlags, orderProgress, 
 import { addItem, createOrder, listEvents, listOrders, loadLatestCounts, receive, removeItem, updateItem, updateOrder } from "./purchase-store.js";
 import { normCode } from "./quote-stock.mjs";
 import ReadSupplierDoc from "./ReadSupplierDoc.jsx";
+import CompareInvoice from "./CompareInvoice.jsx";
 
 const qty = (value) => new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 }).format(Number(value) || 0);
 const money = (value, currency) => (currency === "ARS" ? `$ ${Math.round(Number(value) || 0).toLocaleString("es-AR")}` : `USD ${(Number(value) || 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const day = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}/${String(iso).slice(2, 4)}` : "—");
 const plain = (value) => String(value || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const VIEWS = [["abiertas", "Abiertas"], ["atrasadas", "Atrasadas"], ["pagadas", "Pagadas sin recibir"], ["todas", "Todas"]];
-const EVENT_TEXT = { creada: "Creó la orden", editada: "Editó", recibida: "Recibió mercadería" };
+const EVENT_TEXT = { creada: "Creó la orden", editada: "Editó", recibida: "Recibió mercadería", factura: "Comparó la factura del proveedor" };
 
 export function useOrders(supabase) {
   const [state, setState] = useState({ orders: [], items: [], loading: true, error: "" });
@@ -123,6 +124,7 @@ function OrderDetail({ supabase, who, order, items, onOrder, onItems, onReload }
   const [results, setResults] = useState([]);
   const [events, setEvents] = useState(null);
   const [receiving, setReceiving] = useState(false);
+  const [comparing, setComparing] = useState(false);
   useEffect(() => { setDraft(order); }, [order]);
   useEffect(() => { listEvents(supabase, order.id).then(setEvents).catch(() => setEvents([])); }, [supabase, order.id, order.updated_at]);
   useEffect(() => {
@@ -187,7 +189,9 @@ function OrderDetail({ supabase, who, order, items, onOrder, onItems, onReload }
       <div className="purchase-actions">
         <button type="button" className="primary" disabled={!dirty || saving} onClick={save}>{saving ? "Guardando…" : "Guardar cambios"}</button>
         {items.length > 0 && pending && order.status !== "cancelada" && <button type="button" className="secondary" onClick={() => setReceiving(true)}><PackageCheck size={16} /> Recibir mercadería</button>}
+        {items.length > 0 && <button type="button" className="secondary" onClick={() => setComparing((value) => !value)}>Comparar con la factura del proveedor</button>}
       </div>
+      {comparing && <CompareInvoice supabase={supabase} order={order} items={items} onItems={onItems} onOrder={onOrder} onClose={() => setComparing(false)} />}
 
       <h4>Productos</h4>
       {items.length === 0 ? <p className="muted small">Sumá los productos de la orden.</p> : (
@@ -218,6 +222,7 @@ function OrderDetail({ supabase, who, order, items, onOrder, onItems, onReload }
         <ul className="purchase-events small">{events.map((row) => (
           <li key={row.id}><span className="muted">{new Date(row.at).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span> · {row.by_email?.split("@")[0] || "—"}: {EVENT_TEXT[row.kind] || row.kind}
             {row.kind === "editada" && row.detail?.estado ? ` → ${statusLabel(row.detail.estado)}` : ""}{row.kind === "editada" && row.detail?.pagada ? " (marcó pagada)" : ""}
+            {row.kind === "factura" ? ` ${row.detail?.numero || ""}: ${row.detail?.coincide ? "coincide" : `${(row.detail?.diferencias || []).length} diferencia(s)`}` : ""}
             {row.kind === "recibida" ? ` (${(row.detail?.renglones || []).map((item) => `${qty(item.qty)} ${item.sku}`).join(", ")})${row.detail?.conteo ? ` · sumado al conteo de ${depotLabel(row.detail.conteo.deposito)}` : ""}` : ""}
           </li>
         ))}</ul>

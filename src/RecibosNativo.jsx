@@ -43,7 +43,7 @@ function useRecibos(view, params, enabled = true) {
 function Status({ state, children }) {
   if (state.loading && !state.data) return <p className="muted">Cargando…</p>;
   if (state.error) return state.code === "sin_clave"
-    ? <p className="form-notice">Todavía falta conectar Recibos con la app: hay que crear una clave en PoliRecibos (Claves de API, permiso «leer») y cargarla en Vercel como <b>RECIBOS_API_KEY</b>. Mientras tanto, usá los accesos de abajo.</p>
+    ? <p className="muted">Recibos todavía no está conectado a la app. En cuanto se conecte, acá aparecen los pagos, cheques y cajas.</p>
     : <p className="form-notice">No se pudo leer Recibos: {state.error}</p>;
   return children;
 }

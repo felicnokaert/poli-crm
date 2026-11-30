@@ -88,7 +88,7 @@ test('respuestas del equipo contradictorias: se muestran las dos, no una como «
 
 test('una factura cierra una sola cotización', () => {
   const row = (tipo, fecha, extra = {}) => ({ tipo, fecha, company: 'POLIPLAST', cliente_id: 'c1', cliente: 'Cliente', total: 100, ...extra });
-  const result = quoteConversion([row('COT', '2026-09-01'), row('COT', '2026-09-02'), row('COT', '2026-09-03'), row('FCA', '2026-09-10')], { today: '2026-11-03' });
+  const result = quoteConversion([row('COT', '2026-09-01'), row('COT', '2026-09-02'), row('COT', '2026-09-03'), row('FCA', '2026-09-10')], { today: '2026-11-03', quoteTypes: new Set(['COT']) });
   assert.equal(result.quotes, 3);
   assert.equal(result.closed, 1);
 });

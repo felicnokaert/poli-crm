@@ -22,8 +22,9 @@ export function sameClient(chosen = '', billed = '') {
   return want.every((word) => have.has(word));
 }
 
-const isInvoice = (tipo = '') => /^FC/i.test(String(tipo));
-const isQuote = (tipo = '') => /^COT/i.test(String(tipo));
+// 30/11 (Felipe): la COT de Contabilium es una VENTA sin factura, no una cotización.
+const isInvoice = (tipo = '') => /^(FC|COT)/i.test(String(tipo));
+const isQuote = () => false;
 
 /**
  * comprobantes: [{id, company, tipo, numero, fecha, cliente, saldo}] ya filtrados al cliente.

@@ -42,7 +42,8 @@ export function purchaseNameWords(query) {
   return [...new Set(plain(query).split(/[^a-z0-9]+/).filter((word) => word.length > 2 && !BUY_FILLER.has(word) && !/^compr|^factur|^cotiz/.test(word)))].slice(0, 3);
 }
 
-const INVOICE = /^FC/;
+// 30/11 (Felipe): la COT de Contabilium es una VENTA sin factura: cuenta como compra.
+const INVOICE = /^(FC|COT)/i;
 const CREDIT = /^NC/;
 const daysAgo = (date, today) => Math.round((Date.parse(today) - Date.parse(date)) / 86400000);
 const dmy = (date) => String(date || '').slice(0, 10).split('-').reverse().join('/');
@@ -64,7 +65,7 @@ export function purchaseSummary(rows = [], { today = new Date().toISOString().sl
     const recent = invoices.filter((row) => String(row.fecha) >= since);
     const credits = sorted.filter((row) => CREDIT.test(row.tipo || '') && String(row.fecha) >= since);
     const billed = recent.reduce((sum, row) => sum + comprobanteAmount(row), 0) - credits.reduce((sum, row) => sum + comprobanteAmount(row), 0);
-    const quote = sorted.find((row) => row.tipo === 'COT');
+    const quote = null; // las cotizaciones reales están en el cotizador, no en Contabilium
     const balance = invoices.reduce((sum, row) => sum + (Number(row.saldo) || 0), 0);
     const companies = [...new Set(sorted.map((row) => row.company))];
     // 22/10 (Felipe: "que aprenda de los clientes, por lo que compra, su frecuencia"): cada cuántos días

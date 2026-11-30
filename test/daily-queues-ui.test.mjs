@@ -13,7 +13,6 @@ const ROWS = [
   { company: 'COMARG', tipo: 'FCA', fecha: ago(200), cliente: 'Carrocerías Norte S.A.', total: null, neto: '100.000,00' },
   { company: 'COMARG', tipo: 'FCA', fecha: ago(260), cliente: 'Carrocerías Norte S.A.', total: null, neto: '120.000,00' },
   { company: 'COMARG', tipo: 'FCA', fecha: ago(320), cliente: 'Carrocerías Norte S.A.', total: null, neto: '110.000,00' },
-  { company: 'COMARG', tipo: 'COT', fecha: ago(10), cliente: 'Frío Sur SRL', total: null, neto: '8.000,00' },
 ];
 
 // Imita la cadena de PostgREST que usa la cola: from().select().or().order().range() y from().select().
@@ -45,7 +44,8 @@ describe('Cola del día', () => {
 
   const clients = [
     { id: 'c1', company: 'Carrocerías Norte S.A.', contact: 'marta gómez', phone: '+54 9 343 4000000' },
-    { id: 'c2', company: 'Frío Sur SRL' },
+    // 30/11: la COT de Contabilium es una venta; la cotización sale de «Coticé hoy».
+    { id: 'c2', company: 'Frío Sur SRL', lastQuotedAt: `${ago(10)}T12:00:00.000Z` },
   ];
   const prospects = [
     { id: 'p1', company: 'Ferretería Sur', family: 'Penosil', rubro: 'ferretería', city: 'Paraná', phone: '0343 4231234', state: 'No contactado', zone: 'A', fitLevel: 'Alto', sheetScore: 85, source: 'importado', createdAt: '2026-10-01' },

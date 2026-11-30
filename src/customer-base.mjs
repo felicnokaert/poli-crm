@@ -6,8 +6,9 @@
 // se sigue usando la familia que ya tiene la ficha.
 
 // Tipos de comprobante (Contabilium): facturas = venta; notas de crédito restan; cotización no es venta.
-const INVOICE = /^FC[A-Z]?$/;
-const CREDIT = /^NC[A-Z]?$/;
+// 30/11 (Felipe): en Contabilium la COT NO es una cotización: es una VENTA sin factura. Cuenta como compra.
+const INVOICE = /^(FC[A-Z]?|COT)$/;
+const CREDIT = /^NC[A-Z]?$|^NCT$/;
 const QUOTE = 'COT';
 
 export const ACTIVE_DAYS = 90; // compró hace 90 días o menos
@@ -111,7 +112,7 @@ export function buildCustomerBase(rows = [], clients = [], { today = new Date().
     const tipo = String(row.tipo || '').toUpperCase();
     const isSale = INVOICE.test(tipo);
     const isCredit = CREDIT.test(tipo);
-    const isQuote = tipo === QUOTE;
+    const isQuote = false; // las cotizaciones reales viven en el cotizador (client.lastQuotedAt), no en Contabilium
     if (!isSale && !isCredit && !isQuote) continue;
     // 21/11 (QA): el CUIT manda sobre el nombre (dos empresas con nombre parecido no se mezclan).
     const clientId = byKey.get(cuitKey(row.cuit)) || byKey.get(nameKey(row.cliente)) || byKey.get(phoneKey(row.tel));

@@ -2414,3 +2414,16 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 .entregas-parciales .ep-remito h4 { margin: 10px 0 2px; font-size: 13px; }
 .entregas-parciales .segmented { margin: 10px 0 4px; }
 :root[data-theme="dark"] .entregas-parciales .ep-remito { background: #1c1c1f; border-color: #333; }
+
+/* Shopify 30/11: familias en Ordenar catálogo y detalle del pedido para atender. */
+.family-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.family-chips button { border: 1px solid var(--color-border, #e3e3e6); background: var(--color-white); color: var(--color-text-mid); border-radius: 999px; padding: 6px 12px; font-weight: 700; font-size: 12.5px; }
+.family-chips button.selected { background: var(--color-forest); border-color: var(--color-forest); color: #fff; }
+.proposal-family { margin: 10px 0 0; font-size: 15px; }
+.order-pending > span { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+.order-toggle { align-self: flex-start; }
+.order-brief { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--color-bg-soft, #f6f6f7); }
+.order-brief ul { margin: 0; padding-left: 18px; }
+.order-message { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--color-border, #e3e3e6); resize: vertical; }
+.order-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.order-actions a { text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }

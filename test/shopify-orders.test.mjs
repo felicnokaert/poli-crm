@@ -130,3 +130,16 @@ test('el alta del aviso en Shopify no repite lo que ya existe', async () => {
   assert.deepEqual(result.created, ['ORDERS_CANCELLED']);
   assert.deepEqual(calls, ['list', 'ORDERS_CANCELLED']);
 });
+
+test('estado del aviso y detalle del pedido (con y sin datos del comprador)', async () => {
+  const { webhookStatus, orderDetail, WEBHOOK_URL } = await import('../lib/shopify-orders.mjs');
+  const both = await webhookStatus(async () => ({ webhookSubscriptions: { nodes: [{ topic: 'ORDERS_CREATE', uri: WEBHOOK_URL }, { topic: 'ORDERS_CANCELLED', uri: WEBHOOK_URL }] } }));
+  assert.equal(both.active, true);
+  const one = await webhookStatus(async () => ({ webhookSubscriptions: { nodes: [{ topic: 'ORDERS_CREATE', uri: WEBHOOK_URL }] } }));
+  assert.equal(one.active, false);
+  let calls = 0;
+  const denied = await orderDetail(async () => { calls += 1; if (calls === 1) throw new Error('Shopify: This app is not approved to access the Customer object'); return { order: { name: '#1' } }; }, 'gid://shopify/Order/1');
+  assert.equal(denied.buyer, false);
+  assert.equal(denied.order.name, '#1');
+  await assert.rejects(() => orderDetail(async () => ({}), 'otra cosa'));
+});

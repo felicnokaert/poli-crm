@@ -25,15 +25,17 @@ export function applyPrefs(items = [], prefs = {}) {
 const STATE_TEXT = { cargado: 'se cargó', impreso: 'se imprimió el remito', despachado: 'salió (despachado)', entregado: 'se entregó', bloqueado: 'quedó bloqueado', incidencia: 'tiene una incidencia', cancelado: 'se canceló' };
 const FILE_TEXT = { guia: 'subieron la guía', remito_firmado: 'subieron el remito firmado', remito: 'subieron el remito', comprobante: 'subieron el comprobante' };
 
-// Novedades de Entregas: de MIS pedidos (vendedor_email) o de todos, sin lo que hice yo mismo.
+// Novedades de Entregas: de MIS pedidos o de todos, sin lo que hice yo mismo. 30/11 (Felipe): «mío» = el que cargué
+// yo (created_by) o el que figura a mi nombre como vendedor.
 // events = [{ id, tipo, a_estado, datos, created_at, user_email, operador, pedido: { codigo, cliente, vendedor_email } }]
-export function entregasNews(events = [], { email = '', scope = 'mios' } = {}) {
+export function entregasNews(events = [], { email = '', userId = '', scope = 'mios' } = {}) {
   const me = String(email || '').toLowerCase();
   const items = [];
   for (const event of events) {
     const pedido = event?.pedido;
     if (!pedido) continue;
-    if (scope !== 'todos' && String(pedido.vendedor_email || '').toLowerCase() !== me) continue;
+    const mine = (userId && pedido.created_by === userId) || (me && String(pedido.vendedor_email || '').toLowerCase() === me);
+    if (scope !== 'todos' && !mine) continue;
     if (me && String(event.user_email || '').toLowerCase() === me && !event.operador) continue;
     let what = '';
     if (event.tipo === 'estado') what = STATE_TEXT[event.a_estado] || (event.a_estado ? `pasó a ${event.a_estado}` : '');

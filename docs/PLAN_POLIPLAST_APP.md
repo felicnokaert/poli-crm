@@ -90,6 +90,33 @@ El menú tiene que seguir siendo liviano con muchos módulos: grupos plegables, 
   Entregas para expedición); unificar las bases es para más adelante, sin apuro.
 - Entregas ya es un solo código para CRM y conteo (`entregas/`, `vite build --mode conteo`): es el modelo a seguir para los demás módulos.
 
+## Estado de la hoja de ruta (actualizado 30/11)
+
+Hecho (tachado) y lo que sigue. Lo publicado está en producción; lo demás, en el link de prueba.
+
+- ~~Menú por grupos y roles como conjuntos de módulos (Equipo y cuentas; los módulos nuevos solo los ve Felipe hasta habilitarlos)~~
+- ~~Entregas nativa (un solo código para CRM, conteo y Poliplast App)~~
+- ~~Cotizador nativo (con plantillas compartidas para todo el equipo e historial del cliente desde Contabilium)~~
+- ~~Recibos dentro de la app (Resumen, Cheques, Cajas, Pagos por la API de PoliRecibos)~~ · falta: cargar RECIBOS_API_KEY o pasar Recibos a la base del CRM (plan del chat de Recibos, con OK de Felipe)
+- ~~Compras: órdenes de compra con estado, pagada aparte de recibida, llegada estimada, origen y transporte; al recibir, pregunta si suma al conteo del depósito~~
+- ~~Compras: «Qué se termina» (consumo 30/60/180 días, lo que está en camino se descuenta de la sugerencia)~~
+- ~~Productos → Costos y kits: costo de Contabilium todas las madrugadas; la última compra recibida con costo lo reemplaza; kits de Dosificado por sus componentes~~
+- ~~Compras: leer con IA la orden, factura, remito o presupuesto del proveedor (PDF o foto) y dejar una orden en borrador~~
+- ~~Compras: comparar la orden con la factura del proveedor (coincide / cantidad o precio distinto / no pedido / no facturado), compensar o confirmar, y vincular el código del proveedor a nuestro SKU (tabla supplier_codes)~~ · falta: que lo pruebe Compras con facturas reales
+- ~~Dosificado: borrar solo administrador o jefe de depósito~~
+- ~~La COT de Contabilium es una venta (base de clientes, historial, asistente, Cola del día)~~
+- ~~Logística: Cortes sin parpadeo, Expedición nunca es administrador, Entregas parciales pasa a Entregas (solo Felipe)~~
+- Entregas parciales: pasos 1 a 4 (abajo) · lo lleva el chat de Logística
+- Seguridad de expedición (RLS) y un solo link para los operarios (etapas 4 y 5)
+- Rutina propia de cada usuario (Automatizaciones y las 3 piedras grandes siguen siendo solo de Felipe)
+- Mercado Libre: «arreglar en tanda» de noche (necesita permiso de escritura en las 6 cuentas)
+
+Ideas nuevas (30/11):
+- Compras: aprender sola de cada factura confirmada (el código vinculado empareja la próxima; con el tiempo, sugerir el SKU por historial del proveedor).
+- Compras: avisar en Inicio de Compras las facturas confirmadas con diferencias sin compensar y las órdenes pagadas sin factura.
+- Compras: proveedores de Contabilium (la única ruta que responde) para elegir el proveedor de la orden y completar su CUIT.
+- Cotizaciones que se cierran: volver a medirlo con las cotizaciones del cotizador (ya no con la COT), cruzando por CUIT contra facturas y COT.
+
 ## Etapas
 
 0. **Nombre**: «CRM» pasa a «Poliplast App» en toda la app (títulos, menú, guía, asistente, manifest). Rápido y sin riesgo.

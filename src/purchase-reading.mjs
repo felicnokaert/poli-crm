@@ -6,11 +6,13 @@ import { normCode } from './quote-stock.mjs';
 export const KIND_LABEL = { orden_compra: 'Orden de compra', factura: 'Factura', remito: 'Remito', presupuesto: 'Presupuesto', otro: 'Documento' };
 
 /** Une cada renglón con el catálogo (variants = [{sku,name,unit}]). */
-export function matchItems(items = [], variants = []) {
+export function matchItems(items = [], variants = [], codeMap = new Map()) {
   const bySku = new Map(variants.filter((row) => row?.sku).map((row) => [normCode(row.sku), row]));
   return items.map((item) => {
-    const hit = item.sku ? bySku.get(normCode(item.sku)) : null;
-    return { ...item, match: hit ? { sku: hit.sku, name: hit.name, unit: hit.unit || '' } : null };
+    // 30/11: primero el código del proveedor ya vinculado a nuestro SKU (supplier_codes), después el SKU igual.
+    const mapped = item.sku ? codeMap.get(normCode(item.sku)) : null;
+    const hit = mapped ? (bySku.get(normCode(mapped)) || { sku: mapped, name: item.name, unit: '' }) : item.sku ? bySku.get(normCode(item.sku)) : null;
+    return { ...item, match: hit ? { sku: hit.sku, name: hit.name, unit: hit.unit || '', by: mapped ? 'codigo' : 'sku' } : null };
   });
 }
 

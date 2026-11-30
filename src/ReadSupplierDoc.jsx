@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { FileUp, X } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
-import { addItem, createOrder } from "./purchase-store.js";
+import { addItem, createOrder, listSupplierCodes } from "./purchase-store.js";
+import { codeMapFor, supplierKey } from "./purchase-match.mjs";
+import { normCode } from "./quote-stock.mjs";
 import { KIND_LABEL, draftFromReading, matchItems } from "./purchase-reading.mjs";
 
 const MAX_BYTES = 3 * 1024 * 1024;
@@ -31,8 +33,18 @@ async function shrinkImage(file) {
   } catch { return file; }
 }
 
-async function catalogFor(supabase, items) {
-  const codes = [...new Set(items.map((item) => item.sku).filter(Boolean).flatMap((sku) => [sku, sku.toUpperCase()]))];
+/** Lee un PDF o foto de un documento del proveedor con la IA (servidor). Devuelve { reading, file }. */
+export async function readSupplierFile(file) {
+  const ready = await shrinkImage(file);
+  if (ready.size > MAX_BYTES) throw new Error("El archivo pesa más de 3 MB: sacale una foto o achicá el PDF.");
+  const response = await adminFetch({ action: "purchase-read", file: await toBase64(ready), mime: ready.type || "application/pdf", name: file.name });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok || !body.ok) throw new Error(body.error || `El servidor respondió ${response.status}.`);
+  return { reading: body.reading, file: file.name };
+}
+
+export async function catalogFor(supabase, items, codeMap = new Map()) {
+  const codes = [...new Set(items.map((item) => item.sku).filter(Boolean).flatMap((sku) => [sku, sku.toUpperCase(), codeMap.get(normCode(sku))]).filter(Boolean))];
   if (!codes.length) return [];
   const { data } = await supabase.from("catalog_variants").select("sku,name,unit").in("sku", codes.slice(0, 300));
   return data || [];
@@ -44,12 +56,9 @@ export default function ReadSupplierDoc({ supabase, onCreated, onClose }) {
     if (!file) return;
     setState({ busy: "Leyendo el documento con IA… (puede tardar medio minuto)", error: "", reading: null, items: [], picked: new Set(), file: file.name });
     try {
-      const ready = await shrinkImage(file);
-      if (ready.size > MAX_BYTES) throw new Error("El archivo pesa más de 3 MB: sacale una foto o achicá el PDF.");
-      const response = await adminFetch({ action: "purchase-read", file: await toBase64(ready), mime: ready.type || "application/pdf", name: file.name });
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok || !body.ok) throw new Error(body.error || `El servidor respondió ${response.status}.`);
-      const items = matchItems(body.reading.items, await catalogFor(supabase, body.reading.items));
+      const body = await readSupplierFile(file);
+      const codeMap = codeMapFor(await listSupplierCodes(supabase, supplierKey(body.reading.supplier)), body.reading.supplier);
+      const items = matchItems(body.reading.items, await catalogFor(supabase, body.reading.items, codeMap), codeMap);
       setState((current) => ({ ...current, busy: "", reading: body.reading, items, picked: new Set(items.map((_, index) => index)) }));
     } catch (failure) { setState((current) => ({ ...current, busy: "", error: failure.message || String(failure) })); }
   };
@@ -89,7 +98,7 @@ export default function ReadSupplierDoc({ supabase, onCreated, onClose }) {
                   <td data-label="Producto">{item.sku ? <strong>{item.sku} </strong> : null}{item.name}</td>
                   <td data-label="Cantidad" className="num">{item.quantity ?? "—"} {item.unit}</td>
                   <td data-label="Costo unit." className="num">{item.unit_cost ?? "—"}</td>
-                  <td data-label="Catálogo" className="small">{item.match ? <span className="purchasing-chip is-ok">{item.match.sku}</span> : <span className="purchasing-chip is-bajo">Sin SKU: elegilo después</span>}</td>
+                  <td data-label="Catálogo" className="small">{item.match ? <span className="purchasing-chip is-ok">{item.match.sku}{item.match.by === "codigo" ? " · código vinculado" : ""}</span> : <span className="purchasing-chip is-bajo">Sin SKU: elegilo después</span>}</td>
                 </tr>
               ))}</tbody>
             </table></div>

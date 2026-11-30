@@ -2,7 +2,7 @@
 // a mano (overrides: { 'modulo': true/false, 'modulo.submodulo': false }). Solo administradores lo cambian.
 import { OPT_IN, PERMISSION_ONLY, ROLES, SUBMODULES, roleAllows } from './poliplast-app-plan.mjs';
 import { demoTeam } from './demo-data.mjs';
-import { MODULES } from './module-access.mjs';
+import { ADMIN_ONLY, MODULES } from './module-access.mjs';
 
 export const slug = (text = '') => String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 // Los submódulos que ya existían (Mercado Libre, Shopify) usan las mismas claves que module_access hoy.
@@ -69,9 +69,15 @@ export function newPerson({ email, name, role }) {
   return { person: { email: clean, name: String(name || '').trim() || clean.split('@')[0], role, overrides: {}, registered: false } };
 }
 
-// Lista de módulos y submódulos para el panel, en el orden del menú.
+// Lista de módulos y submódulos para el panel «Qué ve», por familia (grupo del menú) y en el orden del menú.
+// 30/11 (Felipe): aparecen TODOS los módulos (también los nuevos) y todos sus submódulos, incluidos los que son solo
+// permiso. Se sacan los que no se pueden dar a nadie: Perfil (siempre) y los que son solo de administradores.
 export function moduleTree(groups) {
-  return groups.map(([group, items]) => [group, items.filter(([id]) => !['plan', 'profile'].includes(id)).map(([id, label]) => ({ id, label, children: SUBMODULES[id] && SUBMODULES[id].length > 1 ? SUBMODULES[id] : [] }))]).filter(([, items]) => items.length);
+  return groups
+    .map(([group, items]) => [group, items
+      .filter(([id]) => id !== 'profile' && !ADMIN_ONLY.includes(id))
+      .map(([id, label]) => ({ id, label, children: SUBMODULES[id] && SUBMODULES[id].length > 1 ? SUBMODULES[id] : [] }))])
+    .filter(([, items]) => items.length);
 }
 
 // Guardado local (modo de prueba). En la app real va a las tablas app_user_roles y module_access.

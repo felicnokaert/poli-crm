@@ -145,7 +145,7 @@ test('Usuarios registrados: lista mail y nombre, no deja borrar administradores 
   assert.ok(screen.getByText('brenda@grupopoliplast.com.ar'));
   assert.ok(screen.getByText(/mail sin confirmar/));
   assert.equal(screen.getAllByRole('button', { name: /Borrar/ }).length, 1, 'solo el que no es administrador tiene botón');
-  assert.ok(screen.getByText('Administrador'));
+  assert.ok(document.querySelector('.pill.ok')?.textContent === 'Administrador');
 });
 
 test('Equipo y cuentas: "Qué ve" destilda un módulo al instante y lo guarda; restablecer vuelve a mostrar todo', async () => {
@@ -158,22 +158,30 @@ test('Equipo y cuentas: "Qué ve" destilda un módulo al instante y lo guarda; r
   const chain = (table) => {
     const api = {
       select: () => Promise.resolve({ data: [], error: null }),
-      upsert: (row) => { saved.push(['upsert', row.module]); return Promise.resolve({ error: null }); },
-      delete: () => ({ eq: () => ({ eq: (_, module) => { saved.push(['delete', module]); return Promise.resolve({ error: null }); }, then: (resolve) => { saved.push(['delete-all']); resolve({ error: null }); } }) }),
+      upsert: (row) => { for (const item of [].concat(row)) saved.push(['upsert', table, item.module || item.role]); return Promise.resolve({ error: null }); },
+      delete: () => ({ eq: () => ({ in: (_, modules) => { saved.push(['delete', modules.join(',')]); return Promise.resolve({ error: null }); } }) }),
     };
     return api;
   };
   const supabase = { rpc: async () => ({ data: rows, error: null }), from: chain };
   render(React.createElement(AdminUsersWithConfirm, { supabase, session: { access_token: 't' }, adminEmails: ['felipe@grupopoliplast.com.ar'] }));
   await screen.findByText('Brenda');
-  fireEvent.click(screen.getByRole('button', { name: /Qué ve \(todo\)/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Qué ve \(lo del perfil\)/ }));
   const shopify = screen.getByLabelText('Shopify');
   assert.equal(shopify.checked, true);
   fireEvent.click(shopify);
   assert.equal(screen.getByLabelText('Shopify').checked, false, 'se ve al instante, sin esperar al servidor');
-  assert.ok(screen.getByRole('button', { name: /Qué ve \(1 oculto\)/ }));
+  assert.ok(screen.getByRole('button', { name: /Qué ve \(1 cambio a mano\)/ }));
   await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.deepEqual(saved, [['upsert', 'shopify']]);
+  assert.deepEqual(saved, [['upsert', 'module_access', 'shopify']]);
   fireEvent.click(screen.getByRole('button', { name: /Restablecer/ }));
-  assert.ok(screen.getByRole('button', { name: /Qué ve \(todo\)/ }));
+  assert.ok(screen.getByRole('button', { name: /Qué ve \(lo del perfil\)/ }));
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(saved.at(-1), ['delete', 'shopify']);
+  // Perfil: se elige en la misma tarjeta y se guarda en app_user_roles.
+  fireEvent.change(screen.getByLabelText('Perfil de Brenda'), { target: { value: 'expedicion' } });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(saved.at(-1), ['upsert', 'app_user_roles', 'expedicion']);
+  assert.ok(screen.getByText(/Brenda ahora es Expedición/));
+  assert.equal(screen.getByLabelText('Compras').checked, false, 'Expedición no trae Compras');
 });

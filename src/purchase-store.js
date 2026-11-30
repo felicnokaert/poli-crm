@@ -109,3 +109,27 @@ export async function receive(supabase, order, items, receptions = [], toCount =
   await event(supabase, order.id, "recibida", { renglones: receptions.filter((row) => Number(row.qty) > 0).map((row) => ({ sku: row.item.sku, qty: Number(row.qty) })), conteo: counted ? { deposito: order.depot, renglones: counted } : null });
   return { order: saved, items: merged, counted };
 }
+
+// 30/11: código del proveedor ↔ nuestro SKU (tabla supplier_codes).
+export async function listSupplierCodes(supabase, supplierKeyValue) {
+  if (!supplierKeyValue) return [];
+  const { data, error } = await supabase.from("supplier_codes").select("supplier_key,supplier_code,sku,name").eq("supplier_key", supplierKeyValue).limit(2000);
+  if (error) return [];
+  return data || [];
+}
+
+export async function linkSupplierCode(supabase, { supplierKey, supplier, code, sku, name }) {
+  if (!supplierKey || !code || !sku) throw new Error("Falta el proveedor, el código o el SKU.");
+  const { error } = await supabase.from("supplier_codes").upsert({ supplier_key: supplierKey, supplier: supplier || "", supplier_code: code, sku, name: name || "", updated_at: new Date().toISOString() }, { onConflict: "supplier_key,supplier_code" });
+  if (error) throw error;
+}
+
+/** Confirma la factura del proveedor contra la orden: guarda el número y deja en el historial qué coincidió y qué no. */
+export async function confirmInvoice(supabase, order, reading, summary = {}) {
+  const changes = { updated_at: new Date().toISOString() };
+  if (reading?.number) changes.invoice_ref = String(reading.number).slice(0, 80);
+  const { data, error } = await supabase.from("purchase_orders").update(changes).eq("id", order.id).select("*").single();
+  if (error) throw error;
+  await event(supabase, order.id, "factura", { numero: reading?.number || "", total: reading?.total ?? null, coincide: Boolean(summary.matches), diferencias: summary.differences || [] });
+  return data;
+}

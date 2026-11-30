@@ -253,19 +253,19 @@ export default function App() {
   // Link de prueba (con tus datos reales o con datos inventados): módulos de otras apps desde el mismo link.
   const previewSite = isPreviewSite();
   // Si a esta cuenta le quitaron la pantalla (por permiso o por su rol), cae en la primera que sí puede ver.
+  const viewAllowed = (id) => canSeeModule(signedEmail, deniedModules, id) && accessAllows(previewAccess, id);
+  const view = viewAllowed(pickedView) ? pickedView : (viewAllowed("dashboard") ? "dashboard" : firstAllowedView(signedEmail, deniedModules));
   // 30/11: Base técnica vive dentro de Academia (pestaña «Fichas técnicas») y el Centro de mejoras dentro de
   // Productos (pestaña «Mejoras»); los enlaces viejos llevan ahí.
   useEffect(() => {
-    if (view === "techdocs") {
+    if (pickedView === "techdocs") {
       try { sessionStorage.setItem("poliplast-academy-section", "technical"); } catch { /* abre Academia igual */ }
       setView("academy");
-    } else if (view === "mejoras") {
+    } else if (pickedView === "mejoras") {
       try { sessionStorage.setItem("poliplast-productos-tab", "mejoras"); } catch { /* abre Productos igual */ }
       setView("productos");
     }
-  }, [view]);
-  const viewAllowed = (id) => canSeeModule(signedEmail, deniedModules, id) && accessAllows(previewAccess, id);
-  const view = viewAllowed(pickedView) ? pickedView : (viewAllowed("dashboard") ? "dashboard" : firstAllowedView(signedEmail, deniedModules));
+  }, [pickedView]);
   useEffect(() => { try { sessionStorage.setItem(VIEW_KEY, view); } catch { /* sin almacenamiento */ } }, [view]);
   // Cuenta de expedición (compartida): antes de usar la app se elige quién es y el depósito.
   // 30/11 (Felipe): «¿Quién sos?» SOLO para la cuenta compartida de expedición; el resto firma con su nombre (o el de su mail).

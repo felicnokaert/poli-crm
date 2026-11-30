@@ -202,6 +202,9 @@ main { padding: 30px 36px 56px; min-width: 0; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .sync-pill { display: inline-flex; align-items: center; gap: 6px; }
 .sync-pill .spinner { border-width: 2px; border-color: #c3ccc7; border-top-color: #6c7e78; }
+.sync-pill.sync-dot-only { padding: 6px; min-width: 0; background: transparent; border-color: transparent; }
+.sync-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, .15); }
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .sync-pill.error { color: var(--color-danger-text); background: var(--color-danger-bg); }
 .sync-retry { border: 0; background: transparent; color: var(--color-danger-text); font-size: 11px; font-weight: 800; text-decoration: underline; cursor: pointer; padding: 0; }
 .segmented { display: flex; padding: 3px; border-radius: var(--radius-lg); background: #eeeeef; }.segmented button { border: 0; background: transparent; color: var(--color-text-mid); padding: 7px 11px; border-radius: var(--radius-sm); font-weight: 700; }.segmented button.selected { background: white; color: var(--color-forest); box-shadow: 0 2px 8px #0000001a; }

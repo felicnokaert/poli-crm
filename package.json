@@ -8,7 +8,8 @@
     "build": "vite build && node scripts/build-demo-extras.mjs",
     "preview": "vite preview",
     "test": "node --import ./test/setup-dom.mjs --test",
-    "smoke:supabase": "node scripts/smoke-supabase.mjs"
+    "smoke:supabase": "node scripts/smoke-supabase.mjs",
+    "smoke:app": "node scripts/smoke-app.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.4",

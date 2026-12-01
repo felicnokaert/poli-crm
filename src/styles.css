@@ -2579,3 +2579,29 @@ th.nowrap, td.nowrap { white-space: nowrap; }
   .product-hub .ph-photo { width: 32px; height: 32px; }
   .product-hub .ph-prices-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* 1/12 Facturación: totales del período y gráfico del neto (barras HTML, como el historial de Ventas). */
+.billing-summary { display: grid; gap: 12px; margin: 4px 0 16px; padding: 14px; border: 1px solid var(--color-border-input); border-radius: var(--radius-lg, 14px); background: var(--color-input-bg); }
+.billing-summary-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.billing-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.billing-kpi { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-white); min-height: 58px; }
+.billing-kpi span { font-size: 12px; color: var(--color-text-gray); font-weight: 600; }
+.billing-kpi strong { font: 800 18px 'Manrope', sans-serif; color: var(--color-text-dark); overflow-wrap: anywhere; }
+.billing-kpi.is-main { box-shadow: inset 3px 0 0 var(--brand-red, #ed1c24); }
+.billing-totals.is-loading .billing-kpi { background: linear-gradient(90deg, #0000000a, #00000014, #0000000a); background-size: 200% 100%; animation: billing-shimmer 1.2s linear infinite; }
+@keyframes billing-shimmer { to { background-position: -200% 0; } }
+.billing-chart { display: flex; align-items: flex-end; gap: 3px; height: 150px; padding-top: 18px; overflow-x: auto; }
+.billing-bar { position: relative; flex: 1 0 14px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.billing-bar span { display: block; width: 100%; max-width: 36px; border-radius: 6px 6px 2px 2px; background: linear-gradient(180deg, #ed1c24, #b3121a); transform-origin: bottom; animation: billing-grow .5s ease-out both; }
+.billing-bar span.is-negative { background: var(--color-success); }
+.billing-bar em { font-style: normal; font-size: 10px; color: var(--color-text-gray); margin-top: 4px; white-space: nowrap; }
+.billing-bar-value { position: absolute; top: -16px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+@keyframes billing-grow { from { transform: scaleY(0); } }
+@media (prefers-reduced-motion: reduce) { .billing-bar span, .billing-totals.is-loading .billing-kpi { animation: none; } }
+@media (max-width: 760px) {
+  .billing-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .billing-kpi strong { font-size: 15px; }
+  .billing-chart { height: 120px; }
+  .billing-bar { flex-basis: 10px; }
+  .billing-bar em { display: none; }
+}

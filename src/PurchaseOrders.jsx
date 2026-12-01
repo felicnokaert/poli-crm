@@ -77,14 +77,11 @@ export default function PurchaseOrders({ supabase, who = "", data }) {
   return (
     <section className="panel purchase-orders">
       <div className="purchase-head">
-        <div>
-          <h2>Órdenes de compra</h2>
-          <p className="muted small">Lo que pedimos a proveedores: si está pagada, cuándo llega, desde dónde sale y por dónde viene. Al recibir, se puede sumar al conteo del depósito.</p>
-        </div>
+        <h2>Órdenes de compra</h2>
         <span className="purchase-actions">
-          <button type="button" className="secondary" onClick={newPractice} title="Crea una orden de PRÁCTICA: no suma al stock ni cambia costos"><GraduationCap size={16} /> Practicar</button>
-          <button type="button" className="secondary" onClick={() => setReading((value) => !value)}><FileUp size={16} /> Leer documento del proveedor</button>
           <button type="button" className="primary" onClick={newOrder}><Plus size={16} /> Nueva orden</button>
+          <button type="button" className="secondary" onClick={() => setReading((value) => !value)}><FileUp size={16} /> Leer factura o pedido</button>
+          <button type="button" className="ghost" onClick={newPractice} title="Crea una orden de PRÁCTICA: no suma al stock ni cambia costos"><GraduationCap size={16} /> Practicar</button>
         </span>
       </div>
       {reading && <ReadSupplierDoc supabase={supabase} onClose={() => setReading(false)} onCreated={(order, items) => {
@@ -92,22 +89,19 @@ export default function PurchaseOrders({ supabase, who = "", data }) {
         setReading(false); setView("abiertas"); setOpenId(order.id); setMessage("Orden creada en borrador con lo que leyó la IA: revisala.");
       }} />}
       <details className="purchase-practice-help">
-        <summary>Cómo practicar (para probarlo con Diego)</summary>
+        <summary>Cómo practicar</summary>
         <ol className="small">{PRACTICE_STEPS.map((step) => <li key={step}>{step}</li>)}</ol>
-        <p className="muted small">La orden de práctica dice PRUEBA, no cuenta como mercadería en camino, no suma al conteo y no cambia costos.</p>
       </details>
-      <div className="metric-grid purchasing-counts">
+      <div className="purchase-views" role="tablist" aria-label="Órdenes">
         {VIEWS.map(([id, label]) => (
-          <button key={id} type="button" className={`metric-card purchasing-state${id === "atrasadas" && counts[id] ? " is-critico" : ""}${view === id ? " selected" : ""}`} onClick={() => setView(id)}>
-            <span>{label}</span><strong>{counts[id] || 0}</strong>
+          <button key={id} type="button" role="tab" aria-selected={view === id} className={`purchase-view${view === id ? " selected" : ""}${id === "atrasadas" && counts[id] ? " is-alerta" : ""}`} onClick={() => setView(id)}>
+            {label} <b>{counts[id] || 0}</b>
           </button>
         ))}
       </div>
-      <div className="billing-filters">
-        <label className="search"><Search size={15} /><input value={text} onChange={(event) => setText(event.target.value)} placeholder="Proveedor, número, producto, transporte" aria-label="Buscar orden" /></label>
-      </div>
+      <label className="search purchase-buscar"><Search size={15} /><input value={text} onChange={(event) => setText(event.target.value)} placeholder="Buscar proveedor, número o producto" aria-label="Buscar orden" /></label>
       {state.error ? <p className="form-notice">No se pudo leer: {state.error}</p> : state.loading ? <p className="muted">Cargando…</p> : list.length === 0 ? (
-        <p className="muted">{state.orders.length ? "No hay órdenes con ese filtro." : "Todavía no hay órdenes de compra. Tocá «Nueva orden» para cargar la primera."}</p>
+        <p className="muted">{state.orders.length ? "No hay órdenes con ese filtro." : "Todavía no hay órdenes. Tocá «Nueva orden»."}</p>
       ) : (
         <ul className="purchase-list">
           {paged.rows.map(({ order, flags, items }) => {
@@ -116,7 +110,7 @@ export default function PurchaseOrders({ supabase, who = "", data }) {
             return (
               <li key={order.id} className={open ? "is-open" : ""}>
                 <button type="button" className="purchase-row" onClick={() => setOpenId(open ? "" : order.id)} aria-expanded={open}>
-                  <span className="purchase-main"><strong>{order.is_test ? <span className="purchasing-chip is-bajo">PRUEBA</span> : null} {order.supplier || "Sin proveedor"}</strong><span className="muted small">{order.number} · {depotLabel(order.depot)}{order.origin ? ` · desde ${order.origin}` : ""}{order.carrier ? ` · por ${order.carrier}` : ""}</span></span>
+                  <span className="purchase-main"><strong>{order.is_test ? <span className="purchasing-chip is-bajo">PRUEBA</span> : null} {order.supplier || "Sin proveedor"}</strong><span className="muted small">{order.number} · {depotLabel(order.depot)}</span></span>
                   <span className="purchase-meta">
                     <span className={`purchase-status st-${order.status}`}>{statusLabel(order.status)}</span>
                     {order.paid ? <span className="purchasing-chip is-ok">Pagada</span> : <span className="purchasing-chip">Sin pagar</span>}
@@ -196,10 +190,16 @@ function OrderDetail({ supabase, who, order, items, onOrder, onItems, onReload, 
     <div className="purchase-detail">
       {order.is_test && (
         <div className="form-notice purchase-practice">
-          <span><b>Orden de PRÁCTICA.</b> Probá todo lo que quieras: al recibir, la app te muestra qué habría sumado al conteo y a los costos, pero no lo guarda.</span>
+          <span><b>Orden de PRÁCTICA:</b> no suma al stock ni cambia costos.</span>
           <button type="button" className="secondary" onClick={removePractice}><Trash2 size={15} /> Borrar orden de práctica</button>
         </div>
       )}
+      <div className="purchase-actions purchase-actions-top">
+        {items.length > 0 && pending && order.status !== "cancelada" && <button type="button" className="primary" onClick={() => setReceiving(true)}><PackageCheck size={16} /> Recibir mercadería</button>}
+        {items.length > 0 && <button type="button" className="secondary" onClick={() => setComparing((value) => !value)}>Comparar con la factura</button>}
+      </div>
+      {comparing && <CompareInvoice supabase={supabase} order={order} items={items} onItems={onItems} onOrder={onOrder} onClose={() => setComparing(false)} />}
+      <h4>Pedido</h4>
       <div className="purchase-form">
         <label>Proveedor<input value={draft.supplier || ""} onChange={set("supplier")} placeholder="Nombre del proveedor" /></label>
         <label>Empresa que compra<input value={draft.company || ""} onChange={set("company")} placeholder="POLIPLAST, POLIOCHO…" /></label>
@@ -207,22 +207,27 @@ function OrderDetail({ supabase, who, order, items, onOrder, onItems, onReload, 
         <label>Estado<select value={draft.status} onChange={set("status")}>{ORDER_STATUSES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
         <label>Fecha del pedido<input type="date" value={draft.ordered_at || ""} onChange={set("ordered_at")} /></label>
         <label>Llega aprox.<input type="date" value={draft.eta || ""} onChange={set("eta")} /></label>
-        <label>Sale desde<input value={draft.origin || ""} onChange={set("origin")} placeholder="Ciudad, país o depósito del proveedor" /></label>
-        <label>Viene por<input value={draft.carrier || ""} onChange={set("carrier")} placeholder="Transporte, expreso, contenedor…" /></label>
-        <label>Seguimiento<input value={draft.tracking || ""} onChange={set("tracking")} placeholder="Guía, número de contenedor…" /></label>
-        <label>Factura del proveedor<input value={draft.invoice_ref || ""} onChange={set("invoice_ref")} placeholder="Número de comprobante" /></label>
+        <label>Moneda<select value={draft.currency} onChange={set("currency")}><option value="USD">USD</option><option value="ARS">Pesos</option></select></label>
+      </div>
+      <h4>Pago</h4>
+      <div className="purchase-form">
         <label className="purchase-paid"><input type="checkbox" checked={Boolean(draft.paid)} onChange={set("paid")} /> Pagada</label>
         {draft.paid && <label>Fecha de pago<input type="date" value={draft.paid_at || ""} onChange={set("paid_at")} /></label>}
         {draft.paid && <label>Referencia del pago<input value={draft.payment_ref || ""} onChange={set("payment_ref")} placeholder="Transferencia, cheque…" /></label>}
-        <label>Moneda<select value={draft.currency} onChange={set("currency")}><option value="USD">USD</option><option value="ARS">Pesos</option></select></label>
-        <label className="span-all">Notas<textarea rows={2} value={draft.notes || ""} onChange={set("notes")} /></label>
+        <label>Factura del proveedor<input value={draft.invoice_ref || ""} onChange={set("invoice_ref")} placeholder="Número de comprobante" /></label>
       </div>
+      <details className="purchase-envio" open={Boolean(draft.origin || draft.carrier || draft.tracking || draft.notes)}>
+        <summary>Envío y notas</summary>
+        <div className="purchase-form">
+          <label>Sale desde<input value={draft.origin || ""} onChange={set("origin")} placeholder="Ciudad o depósito del proveedor" /></label>
+          <label>Viene por<input value={draft.carrier || ""} onChange={set("carrier")} placeholder="Transporte, expreso…" /></label>
+          <label>Seguimiento<input value={draft.tracking || ""} onChange={set("tracking")} placeholder="Guía o contenedor" /></label>
+          <label className="span-all">Notas<textarea rows={2} value={draft.notes || ""} onChange={set("notes")} /></label>
+        </div>
+      </details>
       <div className="purchase-actions">
-        <button type="button" className="primary" disabled={!dirty || saving} onClick={save}>{saving ? "Guardando…" : "Guardar cambios"}</button>
-        {items.length > 0 && pending && order.status !== "cancelada" && <button type="button" className="secondary" onClick={() => setReceiving(true)}><PackageCheck size={16} /> Recibir mercadería</button>}
-        {items.length > 0 && <button type="button" className="secondary" onClick={() => setComparing((value) => !value)}>Comparar con la factura del proveedor</button>}
+        <button type="button" className="primary" disabled={!dirty || saving} onClick={save}>{saving ? "Guardando…" : dirty ? "Guardar cambios" : "Sin cambios"}</button>
       </div>
-      {comparing && <CompareInvoice supabase={supabase} order={order} items={items} onItems={onItems} onOrder={onOrder} onClose={() => setComparing(false)} />}
 
       <h4>Productos</h4>
       {items.length === 0 ? <p className="muted small">Sumá los productos de la orden.</p> : (
@@ -240,7 +245,7 @@ function OrderDetail({ supabase, who, order, items, onOrder, onItems, onReload, 
           ))}</tbody>
         </table></div>
       )}
-      {total > 0 && <p className="small"><b>Total {money(total, draft.currency)}</b> <span className="muted">(sin impuestos, según costos cargados)</span></p>}
+      {total > 0 && <p className="small"><b>Total {money(total, draft.currency)}</b> <span className="muted">sin impuestos</span></p>}
       <div className="quote-search purchase-search">
         <Search size={16} />
         <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Sumar producto del catálogo (nombre o SKU)" aria-label="Sumar producto" />

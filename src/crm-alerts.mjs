@@ -9,6 +9,7 @@ import { integrationsStatus, needsAttention } from './integrations-status.mjs';
 import { evaluate, HEALTH_SOURCES, ageText } from './data-health.mjs';
 import { channelStockAlerts } from './channel-stock.mjs';
 import { recentShippingChanges } from './ml-shipping-change.mjs';
+import { catalogView } from './ml-catalog-view.mjs';
 
 export const SEVERITY = { alta: 0, media: 1, baja: 2 };
 export const SEVERITY_LABEL = { alta: 'Urgente', media: 'Importante', baja: 'Para mejorar' };
@@ -26,6 +27,44 @@ function mlAlerts({ mlItems, mlMetrics, mlNames }) {
     title: alert.text, detail: alert.detail || '',
     link: { view: 'mercadolibre', issue: alert.issue || '' },
   }));
+}
+
+// Chequeo diario de Mercado Libre (1/12, Felipe: «que arme la lista de lo que tenés que hacer vos»). Lo que pide una
+// decisión de una persona: publicaciones de catálogo mal ubicadas (otra presentación o precio raro), las activas que
+// perdemos el catálogo y las activas sin SKU (no se cruzan con Shopify, el cotizador ni Contabilium).
+export function mlDailyCheck({ catalog = [], mlItems = [], mlNames = {} }) {
+  const out = [];
+  const active = new Set(mlItems.filter((item) => item.status === 'active').map((item) => String(item.id)));
+  const view = catalogView(catalog, { items: mlItems, nickname: mlNames }).rows;
+  const review = view.filter((row) => row.issue);
+  const name = (row) => `${String(row.product_name).slice(0, 50)}${row.account ? ` (${row.account})` : ''}`;
+  if (review.length) {
+    out.push({
+      type: 'ml-catalogo-revisar', entity_id: '', source: 'ml', severity: 'media',
+      title: `${review.length} publicaci${review.length === 1 ? 'ón' : 'ones'} de catálogo para revisar (otra presentación o precio raro)`,
+      detail: `Por ejemplo: ${review.slice(0, 3).map(name).join('; ')}. Un pack dentro de la página de 1 unidad no gana nunca: sacalo de ese producto de catálogo o corregí el precio.`,
+      link: { view: 'mercadolibre', tab: 'competencia' },
+    });
+  }
+  const losing = view.filter((row) => !row.issue && row.status === 'competing' && active.has(String(row.item_id)));
+  if (losing.length) {
+    out.push({
+      type: 'ml-catalogo-perdemos', entity_id: '', source: 'ml', severity: losing.length >= 5 ? 'media' : 'baja',
+      title: `Perdemos el catálogo en ${losing.length} publicaci${losing.length === 1 ? 'ón activa' : 'ones activas'}`,
+      detail: `Las que menos hay que bajar: ${[...losing].sort((a, b) => Math.abs(a.cut?.pct ?? 100) - Math.abs(b.cut?.pct ?? 100)).slice(0, 3).map((row) => `${name(row)}${row.cut ? ` (bajar ${Math.abs(row.cut.pct).toLocaleString('es-AR')} %)` : ''}`).join('; ')}. Los precios se cambian a mano.`,
+      link: { view: 'mercadolibre', tab: 'competencia' },
+    });
+  }
+  const noSku = mlItems.filter((item) => item.status === 'active' && !String(item.sku || '').trim() && !(Array.isArray(item.variation_skus) && item.variation_skus.some((entry) => entry?.sku)));
+  if (noSku.length) {
+    out.push({
+      type: 'ml-sin-sku', entity_id: '', source: 'ml', severity: 'baja',
+      title: `${noSku.length} publicaci${noSku.length === 1 ? 'ón activa' : 'ones activas'} de Mercado Libre sin SKU`,
+      detail: 'Sin SKU no se cruzan con Shopify, el cotizador ni el costo de Contabilium. Cargalo en Mercado Libre (también en cada variación).',
+      link: { view: 'mercadolibre', issue: 'sin-sku' },
+    });
+  }
+  return out;
 }
 
 // Un competidor cambió de envío en los últimos 7 días (pasó a Full o a envío gratis): puede afectar nuestra posición.
@@ -125,6 +164,7 @@ export function buildCrmAlerts(data = {}, now = Date.now()) {
     ...tokenAlerts(data.accounts || [], now),
     ...mlAlerts({ mlItems: data.mlItems || [], mlMetrics: data.mlMetrics || [], mlNames: data.mlNames }),
     ...competitorShippingAlerts(data.competitors || [], now),
+    ...mlDailyCheck({ catalog: data.catalog || [], mlItems: data.mlItems || [], mlNames: data.mlNames || {} }),
     ...channelStockAlerts({ products: data.products || [], variants: data.variants || [], mlItems: data.mlItems || [] }),
     ...shopifyAlerts({ products: data.products || [], variants: data.variants || [], orders: data.orders || [], checkouts: data.checkouts || [], days: data.days || [], now, mlItems: data.mlItems || [] }),
   ];

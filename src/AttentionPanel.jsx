@@ -10,7 +10,7 @@ const store = (key, value) => { try { sessionStorage.setItem(key, value); } catc
 // Lleva a la pantalla donde se arregla cada alerta (y la deja filtrada si corresponde).
 function openAlert(link = {}, onNavigate) {
   if (!link.view) return;
-  if (link.view === "mercadolibre" && link.issue) store("poliplast-open-ml", link.issue);
+  if (link.view === "mercadolibre" && (link.issue || link.tab)) store("poliplast-open-ml", link.issue || `tab:${link.tab}`);
   if (link.view === "shopify") store("poliplast-open-shopify", link.tab && link.tab !== "productos" ? `tab:${link.tab}` : link.issue || "tab:productos");
   if (link.view === "productos" && link.filter) store("poliplast-open-productos", link.filter);
   if (link.view === "settings" && link.section) store(DATA_SECTION_KEY, link.section);

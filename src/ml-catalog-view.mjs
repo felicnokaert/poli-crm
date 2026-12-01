@@ -1,3 +1,4 @@
+import { comparePrice, listingStatusLabel, packFromTitle, packOf, priceIssueText } from './ml-pack.mjs';
 // Competencia por catálogo (23/10): lo que guarda lib/ml-catalog.mjs en ml_catalog_status, listo para mostrar y
 // para el asistente. Primero lo que perdemos (con cuánto habría que bajar), después lo que compartimos y ganamos.
 const STATUS = {
@@ -8,27 +9,38 @@ const STATUS = {
 };
 const statusOf = (value) => STATUS[value] || { label: 'Sin dato', tone: 'muted', order: 4 };
 const pct = (part, whole) => (part != null && whole ? Math.round(((part - whole) / whole) * 1000) / 10 : null);
+const REVIEW = { label: 'Revisar', tone: 'warn', order: 3.5 };
 
-export function catalogView(rows = [], { nickname = {} } = {}) {
+// `items` (ml_items con id, sku, title, status) sirve para saber la presentación y si nuestra publicación está
+// pausada: un pack x12 dentro de la página de 1 unidad no «pierde», está mal ubicado (1/12).
+export function catalogView(rows = [], { nickname = {}, items = [] } = {}) {
+  const itemById = new Map(items.map((item) => [String(item.id), item]));
   const view = rows.map((row) => {
-    const state = statusOf(row.status);
+    const item = itemById.get(String(row.item_id)) || null;
     const ourPrice = row.our_price == null ? null : Number(row.our_price);
-    const toWin = row.price_to_win == null ? null : Number(row.price_to_win);
     const cheapest = row.cheapest_price == null ? null : Number(row.cheapest_price);
+    const reference = cheapest ?? (row.winner_is_ours ? null : row.winner_price == null ? null : Number(row.winner_price));
+    const check = comparePrice({ ours: ourPrice, theirs: reference, ourPack: item ? packOf(item) : 1, theirPack: packFromTitle(row.product_name) });
+    const issue = check.issue ? priceIssueText(check) : '';
+    const state = issue ? REVIEW : statusOf(row.status);
+    const toWin = issue ? null : row.price_to_win == null ? null : Number(row.price_to_win);
     return {
       ...row,
       state,
+      issue,
+      listing: item ? listingStatusLabel(item.status) : '',
       account: nickname[row.seller_id] || '',
       winner: row.winner_is_ours ? `nosotros${nickname[row.winner_seller_id] ? ` (${nickname[row.winner_seller_id]})` : ''}` : row.winner_nickname || (row.winner_seller_id ? `vendedor ${row.winner_seller_id}` : ''),
       // Cuánto habría que bajar para ganar (solo si perdemos o compartimos y ML da el precio).
       cut: state.order <= 1 && toWin != null && ourPrice != null && toWin < ourPrice ? { amount: ourPrice - toWin, pct: pct(toWin, ourPrice) } : null,
-      vsCheapest: cheapest != null && ourPrice != null ? pct(ourPrice, cheapest) : null,
+      vsCheapest: issue ? null : cheapest != null && ourPrice != null ? pct(ourPrice, cheapest) : null,
     };
   });
   view.sort((a, b) => a.state.order - b.state.order || (a.cut?.pct ?? 0) - (b.cut?.pct ?? 0) || String(a.product_name).localeCompare(String(b.product_name)));
-  const counts = { total: view.length, losing: 0, sharing: 0, winning: 0, alone: 0 };
+  const counts = { total: view.length, losing: 0, sharing: 0, winning: 0, alone: 0, review: 0 };
   for (const row of view) {
-    if (row.status === 'competing') counts.losing += 1;
+    if (row.issue) counts.review += 1;
+    else if (row.status === 'competing') counts.losing += 1;
     else if (row.status === 'sharing_first_place') counts.sharing += 1;
     else if (row.status === 'winning') counts.winning += 1;
     else if (row.status === 'listed') counts.alone += 1;
@@ -51,7 +63,7 @@ export function catalogContext(view, { max = 12 } = {}) {
 export function filterCatalog(rows = [], { account = '', state = '', text = '' } = {}) {
   const query = String(text || '').trim().toLowerCase();
   return rows.filter((row) => (!account || String(row.seller_id) === String(account))
-    && (!state || (state === 'pierdo' ? row.state.order <= 1 : row.status === state))
+    && (!state || (state === 'pierdo' ? row.state.order <= 1 : state === 'revisar' ? Boolean(row.issue) : !row.issue && row.status === state))
     && (!query || `${row.product_name} ${row.item_id} ${row.winner || ''}`.toLowerCase().includes(query)));
 }
 

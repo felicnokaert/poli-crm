@@ -194,7 +194,8 @@ async function deleteShared(key) {
 }
 
 /* ============================= componente ============================= */
-function ConteoInterno({ admin = null }) {
+// pantalla «productos» (01/12, desde Stock → Productos y kits): abre directo en el alta y edición de productos.
+function ConteoInterno({ admin = null, pantalla = '' }) {
   const [appState, setAppState] = useState('loading'); // loading | ready | error
   const [config, setConfig] = useState(CONFIG_DEFAULT);
   const [overrides, setOverrides] = useState(defaultOverrides());
@@ -225,7 +226,7 @@ function ConteoInterno({ admin = null }) {
   const [informeLoading, setInformeLoading] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const [adminUnlocked, setAdminUnlocked] = useState(() => { if (admin) ADMIN_PIN_SESION = admin.pin; return !!admin; });
-  useEffect(() => { if (admin) { ADMIN_PIN_SESION = admin.pin; setAdminUnlocked(true); } else { ADMIN_PIN_SESION = null; setAdminUnlocked(false); setScreen((x) => (x.startsWith('admin') ? 'setup' : x)); } }, [admin]);
+  useEffect(() => { if (admin) { ADMIN_PIN_SESION = admin.pin; setAdminUnlocked(true); if (pantalla === 'productos') setScreen('admin-presentaciones'); } else { ADMIN_PIN_SESION = null; setAdminUnlocked(false); setScreen((x) => (x.startsWith('admin') ? 'setup' : x)); } }, [admin]);
   const [productoNuevo, setProductoNuevo] = useState(null); // form de alta de producto
   const [mostrarEliminados, setMostrarEliminados] = useState(false);
   const toastTimer = useRef(null);
@@ -1115,9 +1116,9 @@ function ConteoInterno({ admin = null }) {
 }
 
 /** Conteo dentro de Poliplast App. Props: persona y deposito (quién sos de la app) y admin ({nombre, pin} de la sesión de la app o null). */
-export default function Conteo({ persona = '', deposito = '', admin = null }) {
+export default function Conteo({ persona = '', deposito = '', admin = null, pantalla = '' }) {
   setIdentidad({ persona, deposito, admin });
-  return <section className="panel logi-conteo"><ConteoInterno admin={admin} /></section>;
+  return <section className="panel logi-conteo"><ConteoInterno admin={admin} pantalla={pantalla} /></section>;
 }
 
 function Header({ kicker, titulo, mostrarVolver, onVolver, sesion, conteoActual, totalDep }) {

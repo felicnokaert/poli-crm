@@ -2545,3 +2545,5 @@ th.nowrap, td.nowrap { white-space: nowrap; }
   .price-search { flex-wrap: wrap; }
   .price-search input { flex: 1 1 calc(100% - 40px); min-width: 0; }
 }
+.stock-productos-kits { display: grid; gap: 10px; min-width: 0; }
+.stock-productos-kits h3 { margin: 8px 0 0; font-size: 16px; }

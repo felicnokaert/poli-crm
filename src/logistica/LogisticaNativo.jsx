@@ -34,20 +34,20 @@ export function useAdminLogistica(getFirma, persona, deposito, access = null) {
 
 const DOSIF_TABS = { cargar: "Cargar", kits: "Kits", registros: "Registros", resumen: "Resumen" };
 
-export function DosificadoNativo({ access = null, who = null, me = "", getFirma = null }) {
+export function DosificadoNativo({ access = null, who = null, me = "", getFirma = null, soloKits = false }) {
   const persona = who?.who || me || "";
   const deposito = who?.deposit || "";
   const admin = useAdminLogistica(getFirma, persona, deposito, access);
-  const tabs = Object.keys(DOSIF_TABS).filter((id) => !access || accessAllows(access, "dosificado", DOSIF_TABS[id]));
+  const tabs = soloKits ? ["kits"] : Object.keys(DOSIF_TABS).filter((id) => !access || accessAllows(access, "dosificado", DOSIF_TABS[id]));
   return <Dosificado persona={persona} deposito={deposito} admin={admin} tabs={tabs} />;
 }
 
-export function ConteoNativo({ access = null, who = null, me = "", getFirma = null }) {
+export function ConteoNativo({ access = null, who = null, me = "", getFirma = null, pantalla = "" }) {
   const persona = who?.who || me || "";
   const deposito = who?.deposit || "";
   const admin = useAdminLogistica(getFirma, persona, deposito, access);
   const puedeAdmin = !esExpedicion(access) && (!access || accessAllows(access, "conteo", "Administración"));
-  return <Conteo persona={persona} deposito={deposito} admin={puedeAdmin ? admin : null} />;
+  return <Conteo persona={persona} deposito={deposito} admin={puedeAdmin ? admin : null} pantalla={pantalla} />;
 }
 
 const ETQ_TABS = { escanear: "Escanear", pendientes: "Pendientes", historial: "Hecho", devoluciones: "Devoluciones", cortes: "Cortes", historico: "Histórico" };

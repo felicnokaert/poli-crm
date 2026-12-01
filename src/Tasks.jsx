@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useState } from "react";
 import { arToday } from "./ar-date.mjs";
-import { GROUPS, groupCounts, suggestHigh, taskGroup } from "./task-groups.mjs";
+import { GROUPS, groupCounts, taskGroup } from "./task-groups.mjs";
 import { Bot, CheckCircle2, Download, Plus, Search, Upload, X } from "lucide-react";
 import { formatDate } from "./utils.mjs";
 import { Empty, Fact } from "./ui-primitives";
@@ -131,7 +131,6 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
   const [filter, setFilter] = useState("pending");
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("all");
-  const [skipped, setSkipped] = useState([]);
   const ordered = [...items].sort(
     (a, b) =>
       Number(a.done) - Number(b.done) ||
@@ -150,7 +149,6 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
         .includes(query.toLowerCase()),
   );
   const counts = groupCounts(items, today());
-  const proposals = onUpdateTask ? suggestHigh(items, today(), 5).filter((entry) => !skipped.includes(entry.task.id)) : [];
   const tabs = (
     <div className="segmented routine-tabs" role="tablist" aria-label="Tareas y rutina">
       <button type="button" role="tab" aria-selected={tab === "tareas"} className={tab === "tareas" ? "selected" : ""} onClick={() => setTab("tareas")}>Tareas</button>
@@ -248,24 +246,10 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
           <Download size={15} /> Exportar CSV
         </button>
       </div>
-      {filter === "pending" && proposals.length > 0 && (
-        <div className="panel" style={{ margin: "8px 0" }} role="region" aria-label="Propuesta de prioridad Alta">
-          <strong>Propuesta: estas {proposals.length} conviene marcarlas como Alta</strong>
-          <p className="muted small">Son las vencidas o de hoy, primero las de clientes. Vos decidís: no cambia nada hasta que toques el botón.</p>
-          <ul>
-            {proposals.map(({ task, group: taskGroupKey }) => (
-              <li key={task.id} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                <span style={{ flex: "1 1 240px" }}>{task.title} <span className="muted small">· {GROUPS.find((entry) => entry.key === taskGroupKey)?.label}{task.dueDate ? ` · ${task.dueDate}` : ""}</span></span>
-                <button type="button" className="secondary" onClick={() => onUpdateTask({ id: task.id, priority: "Alta" })}>Marcar Alta</button>
-                <button type="button" className="ghost" onClick={() => setSkipped((current) => [...current, task.id])}>Ahora no</button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
       <TaskList
         items={filtered}
         onToggle={onToggle}
+        onPriority={onUpdateTask ? (task, priority) => onUpdateTask({ id: task.id, priority }) : null}
         onOpen={onOpen}
         emptyText={taskListEmptyText({ items, filtered, filter, query })}
       />
@@ -279,10 +263,15 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
 // llegan estables via useCallback en App.jsx.
 export const Tasks = memo(TasksBase);
 
+// 1/12 (Felipe: «que cada uno decida si es alta o baja, simple»): tocar la etiqueta rota Alta → Media → Baja → Alta.
+const PRIORITIES = ["Alta", "Media", "Baja"];
+export const nextPriority = (current) => PRIORITIES[(PRIORITIES.indexOf(current || "Media") + 1) % PRIORITIES.length];
+
 export function TaskList({
   items,
   onToggle,
   onOpen,
+  onPriority = null,
   emptyText = "No hay tareas pendientes.",
 }) {
   if (!items.length) return <Empty text={emptyText} />;
@@ -325,9 +314,21 @@ export function TaskList({
           </span>
         </button>
         {task.trelloUrl && <a className="task-trello" href={task.trelloUrl} target="_blank" rel="noreferrer">Trello</a>}
-        <span className={`priority ${(task.priority || "Media").toLowerCase()}`}>
-          {task.priority || "Media"}
-        </span>
+        {onPriority ? (
+          <button
+            type="button"
+            className={`priority priority-toggle ${(task.priority || "Media").toLowerCase()}`}
+            title="Tocá para cambiar la prioridad (Alta → Media → Baja)"
+            aria-label={`Prioridad ${task.priority || "Media"} de ${task.title}. Tocá para cambiarla a ${nextPriority(task.priority)}`}
+            onClick={() => onPriority(task, nextPriority(task.priority))}
+          >
+            {task.priority || "Media"}
+          </button>
+        ) : (
+          <span className={`priority ${(task.priority || "Media").toLowerCase()}`}>
+            {task.priority || "Media"}
+          </span>
+        )}
       </article>
     );
   });

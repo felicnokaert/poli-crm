@@ -5,7 +5,7 @@ import { latestCounts } from "./stock-model.mjs";
 import { COUNT_DEPOTS, countEntries, countLogKey, statusAfterReception } from "./purchase-orders.mjs";
 import { purchaseCostRow } from "./product-costs.mjs";
 
-const ORDER_FIELDS = ["supplier", "company", "depot", "status", "paid", "paid_at", "payment_ref", "invoice_ref", "ordered_at", "eta", "origin", "carrier", "tracking", "currency", "notes"];
+const ORDER_FIELDS = ["is_test", "supplier", "company", "depot", "status", "paid", "paid_at", "payment_ref", "invoice_ref", "ordered_at", "eta", "origin", "carrier", "tracking", "currency", "notes"];
 
 export async function listOrders(supabase, limit = 200) {
   const { data: orders, error } = await supabase.from("purchase_orders").select("*").order("updated_at", { ascending: false }).limit(limit);
@@ -95,19 +95,33 @@ export async function receive(supabase, order, items, receptions = [], toCount =
   const merged = items.map((item) => updated.find((row) => row.id === item.id) || item);
   // 29/11: el costo de lo que llegó pasa a ser el costo del SKU (la última compra manda sobre Contabilium).
   const costRows = updated.map((item) => purchaseCostRow(item, order, who)).filter(Boolean);
-  if (costRows.length) await supabase.from("product_costs").upsert(costRows, { onConflict: "sku" }).then(() => {}, () => {});
+  // 1/12: una orden de PRÁCTICA (is_test) nunca toca costos ni el conteo: solo cuenta lo que habría hecho.
+  if (costRows.length && !order.is_test) await supabase.from("product_costs").upsert(costRows, { onConflict: "sku" }).then(() => {}, () => {});
   const status = statusAfterReception(merged);
   let counted = 0;
+  let wouldCount = 0;
   if (toCount.length && COUNT_DEPOTS[order.depot]) {
-    const latest = await loadLatestCounts(order.depot);
+    const latest = await loadLatestCounts(order.depot).catch(() => []);
     const rows = countEntries(toCount, latest, { depot: order.depot, who });
-    if (rows.length) { await appendCountLog(countLogKey(order.depot, who), rows); counted = rows.length; }
+    if (order.is_test) wouldCount = rows.length;
+    else if (rows.length) { await appendCountLog(countLogKey(order.depot, who), rows); counted = rows.length; }
   }
   const changes = { updated_at: new Date().toISOString(), ...(status ? { status } : {}) };
   const { data: saved, error } = await supabase.from("purchase_orders").update(changes).eq("id", order.id).select("*").single();
   if (error) throw error;
-  await event(supabase, order.id, "recibida", { renglones: receptions.filter((row) => Number(row.qty) > 0).map((row) => ({ sku: row.item.sku, qty: Number(row.qty) })), conteo: counted ? { deposito: order.depot, renglones: counted } : null });
-  return { order: saved, items: merged, counted };
+  await event(supabase, order.id, "recibida", { renglones: receptions.filter((row) => Number(row.qty) > 0).map((row) => ({ sku: row.item.sku, qty: Number(row.qty) })), conteo: counted ? { deposito: order.depot, renglones: counted } : null, prueba: order.is_test ? { conteo: wouldCount, costos: costRows.length } : undefined });
+  return { order: saved, items: merged, counted, simulated: order.is_test ? { count: wouldCount, costs: costRows.length } : null };
+}
+
+/** Borra una orden de PRÁCTICA con sus productos y su historial. Las órdenes reales no se borran desde acá. */
+export async function deleteTestOrder(supabase, order) {
+  if (!order?.is_test) throw new Error("Solo se pueden borrar las órdenes de práctica.");
+  for (const table of ["purchase_order_events", "purchase_order_items"]) {
+    const { error } = await supabase.from(table).delete().eq("order_id", order.id);
+    if (error) throw error;
+  }
+  const { error } = await supabase.from("purchase_orders").delete().eq("id", order.id).eq("is_test", true);
+  if (error) throw error;
 }
 
 // 30/11: código del proveedor ↔ nuestro SKU (tabla supplier_codes).

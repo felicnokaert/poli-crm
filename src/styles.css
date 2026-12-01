@@ -2444,3 +2444,9 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 /* 01/12: «Eliminar» en Stock (solo administradores) */
 .stock-eliminar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
 .stock-eliminar select { max-width: 160px; }
+
+/* Compras: orden de práctica (1/12) */
+.purchase-practice-help { margin: 4px 0 10px; }
+.purchase-practice-help summary { cursor: pointer; font-weight: 700; font-size: .9rem; }
+.purchase-practice-help ol { margin: 8px 0 4px; padding-left: 20px; display: grid; gap: 4px; }
+.purchase-practice { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 10px; }

@@ -56,6 +56,8 @@ const BASE_COLUMNS = [["name", "Producto"], ["family", "Familia"], ["companies",
 const SALES_COLUMNS = [["ventas", "Ventas"], ["lastSale", "Última venta"]];
 // 30/11 (Felipe): «Ventas» con un período arriba: 1, 3, 6 o 12 meses.
 const MESES = [1, 3, 6, 12];
+// 01/12 (Felipe): el remito descuenta stock recién cuando la mercadería SALIÓ (despachado o retirado/entregado); antes sigue en el depósito.
+const SALIO_DEL_DEPOSITO = ["despachado", "entregado", "incidencia"];
 
 const qty = (value) => Number(value).toLocaleString("es-AR", { maximumFractionDigits: 1 });
 const STATUS = { hay: ["Hay", "ok"], poco: ["Queda poco", "warn"], sin: ["Sin stock", "danger"], "sin-conteo": ["Sin conteo", ""] };
@@ -128,7 +130,7 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null 
     let alive = true;
     const desde = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
     supabase.from("entregas_pedidos").select("fecha_remito,fecha_despacho,deposito_salida,estado,items").gte("fecha_remito", desde).limit(3000)
-      .then(({ data }) => { if (alive) setRemitos((data || []).filter((p) => !["cancelado", "anulado", "borrador"].includes(p.estado)).map((p) => ({ fecha: p.fecha_despacho || p.fecha_remito, deposito: p.deposito_salida, items: Array.isArray(p.items) ? p.items : [] }))); }, () => {});
+      .then(({ data }) => { if (alive) setRemitos((data || []).filter((p) => SALIO_DEL_DEPOSITO.includes(p.estado)).map((p) => ({ fecha: p.fecha_despacho || p.fecha_remito, deposito: p.deposito_salida, items: Array.isArray(p.items) ? p.items : [] }))); }, () => {});
     return () => { alive = false; };
   }, [supabase]);
   useEffect(() => {

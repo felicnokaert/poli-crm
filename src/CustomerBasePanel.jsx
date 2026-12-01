@@ -10,28 +10,38 @@ const cache = new WeakMap();
 
 export const argentinaToday = (now = Date.now()) => new Date(now - 3 * 3600000).toISOString().slice(0, 10);
 
+// 01/12 (velocidad): antes eran ~27 páginas pedidas de a una (12 a 17 s). Ahora la primera página trae el total y
+// el resto se pide de a 4 en paralelo; comprobantes y fichas van al mismo tiempo. Mismo resultado, mismo historial.
+async function allPages(build, { parallel = 4, max = 50000 } = {}) {
+  const first = await build({ count: 'exact' }).range(0, PAGE - 1);
+  if (first.error) throw first.error;
+  const rows = [...(first.data || [])];
+  const total = Math.min(Number(first.count) || rows.length, max);
+  const starts = [];
+  for (let from = PAGE; from < total; from += PAGE) starts.push(from);
+  for (let i = 0; i < starts.length; i += parallel) {
+    const pages = await Promise.all(starts.slice(i, i + parallel).map((from) => build().range(from, from + PAGE - 1)));
+    for (const page of pages) {
+      if (page.error) throw page.error;
+      rows.push(...(page.data || []));
+    }
+  }
+  return rows;
+}
+
 async function loadComprobantes(supabase) {
-  const rows = [];
-  for (let from = 0; from < 50000; from += PAGE) {
-    const { data, error } = await supabase.from('contabilium_comprobantes').select('company,tipo,fecha,cliente,cliente_id,total,neto:raw->>ImporteTotalNeto').or(SALE_FILTER).order('fecha', { ascending: false }).range(from, from + PAGE - 1);
-    if (error) throw error;
-    rows.push(...data);
-    if (data.length < PAGE) break;
-  }
-  // 22/10: CUIT y teléfono de la ficha de Contabilium, para emparejar con la cartera aunque el nombre difiera.
-  const contacts = new Map();
-  for (let from = 0; from < 50000; from += PAGE) {
-    const { data, error } = await supabase.from('contabilium_clientes').select('company,id,cuit,telefono').order('id').range(from, from + PAGE - 1);
-    if (error) break;
-    for (const row of data || []) contacts.set(`${row.company}|${row.id}`, row);
-    if (!data || data.length < PAGE) break;
-  }
+  const [rows, clientRows, syncResult] = await Promise.all([
+    allPages((options) => supabase.from('contabilium_comprobantes').select('company,tipo,fecha,cliente,cliente_id,total,neto:raw->>ImporteTotalNeto', options).or(SALE_FILTER).order('fecha', { ascending: false }).order('company').order('id')),
+    // 22/10: CUIT y teléfono de la ficha de Contabilium, para emparejar con la cartera aunque el nombre difiera.
+    allPages((options) => supabase.from('contabilium_clientes').select('company,id,cuit,telefono', options).order('company').order('id')).catch(() => []),
+    supabase.from('contabilium_sync').select('company,history_done,cursor_date').not('company', 'like', '%:clientes'),
+  ]);
+  const contacts = new Map(clientRows.map((row) => [`${row.company}|${row.id}`, row]));
   for (const row of rows) {
     const contact = contacts.get(`${row.company}|${row.cliente_id}`);
     if (contact) { row.cuit = contact.cuit; row.tel = contact.telefono; }
   }
-  const { data: sync } = await supabase.from('contabilium_sync').select('company,history_done,cursor_date').not('company', 'like', '%:clientes');
-  return { rows, sync: sync || [] };
+  return { rows, sync: syncResult?.data || [] };
 }
 
 export function useComprobantes(supabase) {

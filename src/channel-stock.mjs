@@ -6,7 +6,11 @@
 const norm = (sku) => String(sku || '').trim().toUpperCase();
 const isActive = (item) => String(item?.status || '').toLowerCase() === 'active';
 // 30/11: si el producto no sigue el stock (tracks_inventory false) Shopify lo vende siempre aunque figure en 0.
-const sellable = (variant, product = {}) => product.tracks_inventory === false || Number(variant.inventory_quantity) > 0 || String(variant.inventory_policy || '').toUpperCase() === 'CONTINUE';
+// 1/12: también la variante que no sigue el stock (inventory_policy UNTRACKED, lo guarda la sincronización).
+const sellable = (variant, product = {}) => product.tracks_inventory === false || Number(variant.inventory_quantity) > 0 || ['CONTINUE', 'UNTRACKED'].includes(String(variant.inventory_policy || '').toUpperCase());
+// 1/12 (Felipe: «las publicaciones pausadas, por algo están»): una publicación pausada que todavía tiene stock es una
+// decisión, no falta de mercadería. Solo hay posible sobreventa si NINGUNA publicación con ese SKU tiene stock.
+const hasStock = (item) => Number(item.available_quantity) > 0 && !['closed', 'inactive'].includes(String(item.status || '').toLowerCase());
 
 export function channelStock({ products = [], variants = [], mlItems = [] } = {}) {
   const itemsBySku = new Map();
@@ -32,7 +36,7 @@ export function channelStock({ products = [], variants = [], mlItems = [] } = {}
       if (!items?.length) continue;
       sold += items.reduce((sum, item) => sum + (Number(item.sold_quantity) || 0), 0);
       const mlHasStock = items.some((item) => isActive(item) && Number(item.available_quantity) > 0);
-      if (sellable(variant, product) && !mlHasStock) problems.oversell.push({ sku: norm(variant.sku), why: items.some(isActive) ? 'publicación activa sin stock' : 'publicación pausada o inactiva' });
+      if (sellable(variant, product) && !items.some(hasStock)) problems.oversell.push({ sku: norm(variant.sku), why: items.some(isActive) ? 'publicación activa sin stock' : 'publicaciones sin stock' });
       if (!sellable(variant, product) && mlHasStock) problems.restock.push({ sku: norm(variant.sku), why: 'en Shopify está en 0 y en ML tiene stock' });
     }
     const base = { id: product.id, title: product.title || product.handle || String(product.id), sold };
@@ -51,8 +55,8 @@ export function channelStockAlerts(data = {}) {
   if (oversell.length) {
     out.push({
       type: 'sobreventa-shopify', entity_id: '', source: 'shopify', severity: oversell.length >= 10 ? 'alta' : 'media',
-      title: `${oversell.length} producto${oversell.length === 1 ? '' : 's'} activo${oversell.length === 1 ? '' : 's'} en Shopify con la publicación de Mercado Libre pausada o sin stock (posible sobreventa)`,
-      detail: `Se pueden comprar en la tienda pero en ML ya no hay stock. Los de más ventas en ML: ${examples(oversell)}.`, link: { view: 'shopify', tab: 'productos' },
+      title: `${oversell.length} producto${oversell.length === 1 ? '' : 's'} activo${oversell.length === 1 ? '' : 's'} en Shopify sin stock en ninguna publicación de Mercado Libre (posible sobreventa)`,
+      detail: `Se pueden comprar en la tienda pero en ML no queda stock (las pausadas con stock no cuentan: se pausaron a propósito). Confirmá con el depósito. Los de más ventas en ML: ${examples(oversell)}.`, link: { view: 'shopify', tab: 'productos' },
     });
   }
   if (restock.length) {

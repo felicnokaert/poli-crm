@@ -46,3 +46,11 @@ test('30/11: un producto sin seguimiento de stock no es «en 0» (Shopify lo ven
   const noStock = channelStock({ products, variants, mlItems: [{ sku: 'A', status: 'paused', available_quantity: 0 }] });
   assert.deepEqual(noStock.oversell.map((row) => row.id), ['P1']);
 });
+
+test('1/12: una publicación pausada con stock no es sobreventa y una variante sin seguimiento no está «en 0»', () => {
+  const products = [{ id: 'P', status: 'ACTIVE', title: 'Balde' }];
+  const paused = channelStock({ products, variants: [{ product_id: 'P', sku: 'B-1', inventory_quantity: 999 }], mlItems: [{ sku: 'B-1', status: 'paused', available_quantity: 300 }] });
+  assert.equal(paused.oversell.length, 0);
+  const untracked = channelStock({ products, variants: [{ product_id: 'P', sku: 'B-1', inventory_quantity: 0, inventory_policy: 'UNTRACKED' }], mlItems: [{ sku: 'B-1', status: 'active', available_quantity: 30 }] });
+  assert.equal(untracked.restock.length, 0);
+});

@@ -29,11 +29,29 @@ function priceRows(row, dollar) {
   return rows;
 }
 
-function Detail({ row, dollar, motivos = [] }) {
+// 01/12 (Felipe): lo de fotos que estaba en «Fotos y Mercado Libre» pasa a la ficha (solo administradores).
+function PhotoActions({ row, onPhoto }) {
+  const [busy, setBusy] = useState(false);
+  const run = async (action) => { setBusy(true); try { await onPhoto(row, action); } finally { setBusy(false); } };
+  const canUse = row.productId && row.mlPhoto && (!row.catalogPhoto || row.photoReview);
+  if (!row.productId || (!canUse && !row.catalogPhoto)) return null;
+  return (
+    <div className="ph-photo-actions">
+      {row.photoReview && <span className="badge warn">Foto sin revisar</span>}
+      {row.mlPhoto && !row.catalogPhoto ? <img className="ph-photo-ml" src={row.mlPhoto.url} alt="Foto de Mercado Libre" loading="lazy" /> : null}
+      {row.photoReview && <button type="button" className="secondary" disabled={busy} onClick={() => run("aprobar")}>Está bien</button>}
+      {canUse && !row.photoReview && <button type="button" className="secondary" disabled={busy} onClick={() => run("usar")}>Usar la foto de Mercado Libre</button>}
+      {row.catalogPhoto && row.catalogPhoto !== "propia" && <button type="button" className="danger-link" disabled={busy} onClick={() => run("quitar")}>Quitar foto</button>}
+    </div>
+  );
+}
+
+function Detail({ row, dollar, motivos = [], onPhoto = null }) {
   const prices = priceRows(row, dollar);
   return (
     <div className="ph-detail">
       {/^https:\/\//.test(row.photo || "") ? <img className="ph-photo-big" src={row.photo} alt={row.name} loading="lazy" /> : null}
+      {onPhoto ? <PhotoActions row={row} onPhoto={onPhoto} /> : null}
       {motivos.length > 0 && <ul className="ph-alerts">{motivos.map((texto) => <li key={texto} className="ph-alert ph-media">{texto}</li>)}</ul>}
       {row.alerts.length > 0 && <ul className="ph-alerts">{row.alerts.map((alert) => <li key={alert.text} className={`ph-alert ph-${alert.level}`}>{alert.text}</li>)}</ul>}
       <h4>Precios</h4>
@@ -74,36 +92,25 @@ function Detail({ row, dollar, motivos = [] }) {
   );
 }
 
-// Sección plegada que recién carga lo de adentro cuando se abre (así no lee datos de más al entrar a Productos).
-function Fold({ title, hint, initiallyOpen = false, children }) {
-  const [open, setOpen] = useState(initiallyOpen);
-  return (
-    <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary><strong>{title}</strong> <span className="muted small">{hint}</span></summary>
-      {open ? children : null}
-    </details>
-  );
-}
-
 // 1/12 (Felipe): Productos pasa a ser UNA ficha por SKU (precios lado a lado, foto, peso, combo y margen para
-// administradores). «Por canal», «Costos y kits», «Catálogo y fotos» y «Mejoras» se absorben: la lista con sus filtros
-// («Con avisos» reemplaza a Mejoras) y abajo, plegadas, las herramientas que siguen sirviendo (lista de mejoras por
-// canal, fotos y cruce con ML). 01/12 (Felipe): Ranking de ventas y Costos y kits pasan a Stock (StockHub).
+// administradores). 01/12 (Felipe: «menús siempre arriba», «fotos repite lo mismo»): dos pestañas fijas.
+// «Productos» = la lista; lo de fotos son filtros y botones de la ficha. «Mejoras» = el Centro de mejoras de ML y
+// Shopify más el cruce con Mercado Libre (SKU sin producto, repetidos y lo que preguntan). Ranking y Costos y kits
+// están en Stock (StockHub).
+const TABS = [["productos", "Productos"], ["mejoras", "Mejoras"]];
 export function ProductHub({ supabase, isAdmin = false, userEmail = "", improvements = null }) {
-  const [opened] = useState(() => { try { const key = sessionStorage.getItem("poliplast-productos-tab"); sessionStorage.removeItem("poliplast-productos-tab"); return key || ""; } catch { return ""; } });
+  const [tab, setTab] = useState(() => { try { const key = sessionStorage.getItem("poliplast-productos-tab"); sessionStorage.removeItem("poliplast-productos-tab"); return key === "mejoras" ? "mejoras" : "productos"; } catch { return "productos"; } });
   return (
     <div className="content-stack">
-      <>
-        <ProductChannels supabase={supabase} />
-        <section className="panel ph-tools">
-          <h3 className="ph-tools-title">Herramientas</h3>
-          {improvements ? <Fold title="Mejoras por canal" hint="Qué arreglar en Mercado Libre y Shopify" initiallyOpen={opened === "mejoras"}>{improvements}</Fold> : null}
-          <Fold title="Fotos y Mercado Libre" hint="Fotos, SKU sin producto y descripciones">
-            <MlCatalogLink supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} />
-            {isAdmin && <PhotoBulkUpload supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} />}
-          </Fold>
-        </section>
-      </>
+      <div className="segmented ph-tabs" role="tablist" aria-label="Productos">
+        {TABS.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "selected" : ""} onClick={() => setTab(key)}>{label}</button>)}
+      </div>
+      {tab === "productos" ? <ProductChannels supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} /> : (
+        <>
+          {improvements}
+          <MlCatalogLink supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} views={["sinCatalogo", "repetidos", "ficha"]} />
+        </>
+      )}
     </div>
   );
 }
@@ -116,9 +123,11 @@ const DOT_FILTERS = [["dot:raro", "🔴 Precio raro"], ["dot:contabilium", "🟠
 const CHIPS = [["todos", "Todos"], ["dot:raro", "🔴 Raro"], ["dot:contabilium", "🟠 Contabilium"], ["dot:empresas", "🔵 Empresas"], ["avisos", "Con avisos"]];
 const MAS_PRECIOS = [["dot:canal", "⚪ Más cara que ML/Shopify"], ["precio-raro", "Lista contra ML (raro)"], ["shopify-regla", "Shopify fuera de ML −10 %"]];
 const MAS_CANALES = [["catalogo", "Perdiendo el catálogo de ML"], ["tendencia", "En tendencia o en alza"]];
-const MAS_CATALOGO = [["no-cotizador", "Sin precio de lista"], ["combos", "Combos"], ["sin-foto", "Sin foto"]];
+const MAS_CATALOGO = [["no-cotizador", "Sin precio de lista"], ["combos", "Combos"], ["sin-foto", "Sin foto"], ["foto-ml", "Tiene foto en ML para usar"]];
 
-function ProductChannels({ supabase }) {
+function ProductChannels({ supabase, isAdmin = false, userEmail = "" }) {
+  const [upload, setUpload] = useState(false);
+  const [photoMsg, setPhotoMsg] = useState("");
   const [state, setState] = useState({ status: "loading", rows: [], dollar: null });
   // Desde «Qué atender hoy» se abre ya filtrado (ej. Shopify fuera de la regla).
   const [filter, setFilter] = useState(() => { try { const key = sessionStorage.getItem("poliplast-open-productos"); sessionStorage.removeItem("poliplast-open-productos"); return key || "todos"; } catch { return "todos"; } });
@@ -172,6 +181,28 @@ function ProductChannels({ supabase }) {
   }), [state.rows, puntos]);
 
 
+  // Usar la foto de ML, aprobar la que subió Claude o quitarla (catalog_product_photos, como en «Fotos y Mercado Libre»).
+  const onPhoto = async (row, action) => {
+    setPhotoMsg("");
+    const now = new Date().toISOString();
+    const patch = (change) => setState((current) => ({ ...current, rows: current.rows.map((item) => (item.productId === row.productId ? { ...item, ...change } : item)) }));
+    if (action === "quitar") {
+      const { error } = await supabase.from("catalog_product_photos").delete().eq("product_id", row.productId);
+      if (error) { setPhotoMsg("No se pudo quitar la foto."); return; }
+      patch({ catalogPhoto: "", photo: row.mlPhoto?.url || "", photoReview: false });
+      setPhotoMsg(`Foto quitada de ${row.name}.`);
+      return;
+    }
+    const saved = action === "aprobar"
+      ? await supabase.from("catalog_product_photos").update({ approved_by: String(userEmail || ""), approved_at: now }).eq("product_id", row.productId)
+      : await supabase.from("catalog_product_photos").upsert([{ product_id: row.productId, url: row.mlPhoto.url, source: "mercadolibre", item_id: row.mlPhoto.itemId || "", sku: row.sku, approved_by: String(userEmail || ""), approved_at: now }], { onConflict: "product_id" });
+    if (saved.error) { setPhotoMsg("No se pudo guardar la foto. Probá de nuevo."); return; }
+    if (action === "aprobar") patch({ photoReview: false });
+    else patch({ catalogPhoto: row.mlPhoto.url, photo: row.mlPhoto.url, photoReview: false });
+    setPhotoMsg(action === "aprobar" ? `Foto de ${row.name} revisada.` : `Foto de Mercado Libre puesta en ${row.name}.`);
+  };
+  const masCatalogo = isAdmin ? [...MAS_CATALOGO, ["foto-revisar", "Foto sin revisar"]] : MAS_CATALOGO;
+
   if (state.status === "loading") return <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div>;
   if (state.status === "offline") return <section className="panel"><p className="muted">Productos necesita la cuenta en línea.</p></section>;
   if (state.status === "error") return <section className="panel"><p className="muted">No se pudieron leer los productos. Probá de nuevo en un rato.</p></section>;
@@ -180,7 +211,10 @@ function ProductChannels({ supabase }) {
     <div className="content-stack ml-board product-hub">
       <section className="panel">
         <div className="panel-head"><div><span className="eyebrow">Canales online</span><h2>Productos</h2>
-          {!state.dollar ? <p className="form-notice small">Sin dólar del día: la lista en USD no se pasa a pesos ni se controla el precio.</p> : null}</div></div>
+          {!state.dollar ? <p className="form-notice small">Sin dólar del día: la lista en USD no se pasa a pesos ni se controla el precio.</p> : null}</div>
+          {isAdmin && <div className="panel-head-actions"><button type="button" className={upload ? "primary" : "secondary"} aria-expanded={upload} onClick={() => setUpload(!upload)}>Subir fotos</button></div>}</div>
+        {isAdmin && upload && <div className="ph-upload"><PhotoBulkUpload supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} /></div>}
+        {photoMsg && <p className="form-notice small" role="status">{photoMsg}</p>}
         <div className="price-legend small">
           <span><i className="price-dot is-raro" /> Raro</span><span><i className="price-dot is-cb" /> Contabilium</span><span><i className="price-dot is-emp" /> Empresas</span><span><i className="price-dot is-canal" /> ML/Shopify</span>
           <InfoTip text={LEYENDA + (state.dollar ? ` Dólar BNA $ ${state.dollar.rate.toLocaleString("es-AR")}.` : "")} label="Qué significa cada color" />
@@ -195,7 +229,7 @@ function ProductChannels({ supabase }) {
             <option value="">Más filtros…</option>
             <optgroup label="Precios">{MAS_PRECIOS.map(([key, label]) => <option key={key} value={key}>{label} ({counts[key] || 0})</option>)}</optgroup>
             <optgroup label="Mercado Libre y Shopify">{MAS_CANALES.map(([key, label]) => <option key={key} value={key}>{label} ({counts[key] || 0})</option>)}</optgroup>
-            <optgroup label="Catálogo">{MAS_CATALOGO.map(([key, label]) => <option key={key} value={key}>{label} ({counts[key] || 0})</option>)}</optgroup>
+            <optgroup label="Catálogo y fotos">{masCatalogo.map(([key, label]) => <option key={key} value={key}>{label} ({counts[key] || 0})</option>)}</optgroup>
           </select>
         </div>
         {list.length === 0 ? <p className="muted">No hay productos con ese filtro.</p> : (
@@ -225,7 +259,7 @@ function ProductChannels({ supabase }) {
                     </span>
                     <span className="ph-num"><strong>{row.units30}</strong><small className="muted">vendidas 30 d</small></span>
                   </button>
-                  {isOpen && <Detail row={row} dollar={state.dollar?.rate || null} motivos={(marca?.textos || []).filter((texto) => !row.alerts.some((alert) => alert.text === texto))} />}
+                  {isOpen && <Detail row={row} dollar={state.dollar?.rate || null} onPhoto={isAdmin ? onPhoto : null} motivos={(marca?.textos || []).filter((texto) => !row.alerts.some((alert) => alert.text === texto))} />}
                 </li>
               );
             })}

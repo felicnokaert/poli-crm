@@ -36,7 +36,20 @@ Ganancia de Mercado Libre, Productos, Presupuestos y Stock tienen que leer **las
 - **Mínimo mayorista por marca**: `wholesale_order_policies` (USD neto).
 - **Por tipo de cliente**: los parámetros del motor (consumidor final, aplicador, revendedor, distribuidor).
 
-## 4. Qué tiene que adaptar cada uno
+## 4. Ganancia por canal (Felipe, 01/12)
+
+Todo por unidad, sin IVA, en USD (o en pesos con el dólar BNA del día), con el **mismo costo** del punto 1.
+
+| Canal | Ganancia |
+|---|---|
+| Directo (presupuesto o factura) | precio − costo |
+| Mercado Libre | precio de ML − comisión − envío − costo |
+| Shopify | precio − costo (− comisión de cobro, si se carga) |
+
+- La comisión y el envío de Mercado Libre **no se duplican ni se recalculan**: se leen de `ml_item_economics`. `fee_per_unit` es el `sale_fee` real de los últimos 30 días y `shipping` es el envío que paga el vendedor.
+- Si falta la comisión o el envío, la ganancia queda «sin medir». Nunca se cuenta como 0.
+
+## 5. Qué tiene que adaptar cada uno
 
 | Pantalla | Dueño | Qué lee hoy | Qué tiene que leer |
 |---|---|---|---|
@@ -47,7 +60,8 @@ Ganancia de Mercado Libre, Productos, Presupuestos y Stock tienen que leer **las
 | Productos (precios lado a lado) | CRM | Lista del cotizador + `product_costs` | `v_precio_minorista` y `v_costo_sku`, para que margen y precio den igual que en Presupuestos. |
 | Regla Shopify = ML − 10 % | CRM | Precio de ML | Sigue siendo una **regla de canal**. La comparación «lista vs canal» usa `v_precio_minorista`. |
 
-## 5. Para aplicar (con OK de Felipe)
+## 6. Para aplicar (con OK de Felipe)
 
 - `supabase/migrations/20261201_costo_precio_unico.sql`: solo crea las dos vistas y les da lectura. No cambia datos.
 - El cambio de prioridad (Contabilium pisa al manual) corre desde la próxima madrugada, una vez publicado el código.
+- **Pregunta abierta para Felipe:** con una fila por SKU, el costo a mano solo vale si Contabilium no tiene ese SKU. Si prefiere que lo cargado a mano mande sobre Contabilium, se cambia una línea: el cron vuelve a respetar «manual», y la prioridad queda compra > a mano > Contabilium.

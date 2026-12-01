@@ -29,7 +29,7 @@ async function leerTodo(query, size = 1000, max = 20000) {
 }
 
 // Arma las facturas (con sus renglones y el CUIT del cliente) a partir de filas de contabilium_comprobantes.
-async function armarFacturas(supabase, comps) {
+export async function armarFacturas(supabase, comps) {
   const items = [];
   for (let i = 0; i < comps.length; i += 150) {
     const ids = comps.slice(i, i + 150).map((c) => c.id);
@@ -78,7 +78,7 @@ async function cargar(supabase, desde) {
 }
 
 /** Facturas (y COT) de un cliente, de cualquier fecha, para «Asociar factura» a un remito. */
-async function facturasDelCliente(supabase, cliente) {
+export async function facturasDelCliente(supabase, cliente) {
   let rows = [];
   if (cliente.cuit) {
     const { data: fichas } = await supabase.from("contabilium_clientes").select("company,id").eq("cuit", cliente.cuit).limit(20);

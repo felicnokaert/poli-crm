@@ -74,7 +74,7 @@ export function MlCompetition({ supabase, session, isAdmin, items = [], nickname
   const ours = useMemo(() => items.filter((item) => item.status === "active"), [items]);
   const rows = useMemo(() => competitionRows({ competitors: data.competitors, snapshots: data.snapshots, ours, today }), [data, ours, today]);
   const summary = useMemo(() => competitorSummary(rows), [rows]);
-  const catalog = useMemo(() => catalogView(data.catalog || [], { nickname }), [data.catalog, nickname]);
+  const catalog = useMemo(() => catalogView(data.catalog || [], { nickname, items }), [data.catalog, nickname, items]);
   const sellers = useMemo(() => [...new Set(items.map((item) => String(item.seller_id || "")).filter(Boolean))], [items]);
   const followed = usePaged(rows, 20, String(rows.length));
 
@@ -166,7 +166,7 @@ export function MlCompetition({ supabase, session, isAdmin, items = [], nickname
                 <td>{signed(row.priceChange7)}</td>
                 <td>{signed(row.priceChange30)}</td>
                 <td>{row.sold7 ?? "—"} / {row.sold30 ?? "—"}<div className="muted small">total {row.item.sold_quantity ?? "—"}</div></td>
-                <td>{row.our ? <>{money(row.our.price)}<div className="muted small">{row.vsOur == null ? "" : row.vsOur > 0 ? `${row.vsOur} % más cara` : row.vsOur < 0 ? `${Math.abs(row.vsOur)} % más barata` : "mismo precio"} · <AccountTag name={nickname[row.our.seller_id] || "cuenta"} /></div></> : <span className="muted small">sin vincular</span>}</td>
+                <td>{row.our ? <>{money(row.our.price)}<div className="muted small">{row.priceIssue ? row.priceIssue : row.vsOur == null ? "" : row.vsOur > 0 ? `${row.vsOur} % más cara` : row.vsOur < 0 ? `${Math.abs(row.vsOur)} % más barata` : "mismo precio"} · <AccountTag name={nickname[row.our.seller_id] || "cuenta"} /></div></> : <span className="muted small">sin vincular</span>}</td>
                 {isAdmin && <td><button type="button" className="secondary" disabled={busy} onClick={() => { if (window.confirm("¿Dejar de seguir esta publicación?")) run({ op: "competitors-remove", id: row.item.id }, () => "Quitada."); }}>Quitar</button></td>}
               </tr>
             ))}</tbody>
@@ -180,7 +180,7 @@ export function MlCompetition({ supabase, session, isAdmin, items = [], nickname
 
 const STATE_CLASS = { bad: "badge bad", warn: "badge warn", good: "badge ok", muted: "badge" };
 
-const CATALOG_STATES = [["pierdo", "Perdemos o compartimos"], ["competing", "Perdemos"], ["sharing_first_place", "Compartimos"], ["winning", "Ganamos"], ["listed", "Sin competir"]];
+const CATALOG_STATES = [["pierdo", "Perdemos o compartimos"], ["competing", "Perdemos"], ["sharing_first_place", "Compartimos"], ["winning", "Ganamos"], ["listed", "Sin competir"], ["revisar", "Revisar (otra presentación o precio raro)"]];
 
 // Ofertas del mismo producto de catálogo lado a lado (nuestras de todas las cuentas + otros vendedores).
 function CatalogOffers({ row, rows, competitors, nickname }) {
@@ -226,6 +226,7 @@ function CatalogPanel({ catalog, missing, isAdmin, competitors = [], nickname = 
             <div className="warn"><strong>{counts.sharing}</strong><span>compartimos</span></div>
             <div className="good"><strong>{counts.winning}</strong><span>ganamos</span></div>
             {counts.alone > 0 && <div><strong>{counts.alone}</strong><span>sin competencia</span></div>}
+            {counts.review > 0 && <div className="warn"><strong>{counts.review}</strong><span>revisar</span></div>}
           </div>
           <div className="cleanup-filters">
             <label>Cuenta
@@ -252,7 +253,7 @@ function CatalogPanel({ catalog, missing, isAdmin, competitors = [], nickname = 
                   <tr>
                     <td><a href={row.permalink} target="_blank" rel="noreferrer">{String(row.product_name).slice(0, 60)} <ExternalLink size={11} /></a><div className="muted small">{row.account ? <AccountTag name={row.account} /> : null} {row.item_id}</div>
                       <button type="button" className="link-button small" aria-expanded={open === row.item_id} onClick={() => setOpen((current) => (current === row.item_id ? "" : row.item_id))}>{open === row.item_id ? "Ocultar ofertas" : "Ver ofertas"}</button></td>
-                    <td><span className={STATE_CLASS[row.state.tone]}>{row.state.label}</span></td>
+                    <td><span className={STATE_CLASS[row.state.tone]}>{row.state.label}</span>{row.listing ? <div className="muted small">Nuestra publicación: {row.listing}</div> : null}{row.issue ? <div className="muted small">{row.issue}</div> : null}</td>
                     <td>{money(row.our_price == null ? null : Number(row.our_price))}</td>
                     <td>{money(row.price_to_win == null ? null : Number(row.price_to_win))}{row.cut ? <div className="muted small">bajar {money(row.cut.amount)} ({Math.abs(row.cut.pct).toLocaleString("es-AR")} %)</div> : null}</td>
                     <td>{row.winner || "—"}{row.winner_price != null ? <div className="muted small">{money(Number(row.winner_price))}</div> : null}</td>

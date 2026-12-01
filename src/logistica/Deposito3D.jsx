@@ -57,7 +57,7 @@ export function Deposito3D({ supabase = null, deposito = "" }) {
   return (
     <section className="panel deposito-3d">
       <div className="panel-head">
-        <div><span className="eyebrow">Logística</span><h2>Depósito 3D</h2>
+        <div><h2 className="visually-hidden">Depósito 3D</h2>
           <p className="muted small">Versión esquemática: zonas y pasillos de la configuración de Etiquetas, con lo último contado en cada uno, ordenado por familia. Las medidas reales llegan con las fotos.</p></div>
       </div>
       <div className="segmented" role="tablist" aria-label="Depósito">

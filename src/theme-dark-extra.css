@@ -115,5 +115,20 @@
   :root:not([data-theme="light"]) button.profile-pill { color: #e7e7e9; }
   :root:not([data-theme="light"]) .state-notice.is-error { background: #3a1f1f; color: #ffb4b4; }
 }
+
+
+/* 1/12 · Revisión de UX (2): pestañas iguales en oscuro y bordes de tarjetas más suaves. */
+:root[data-theme="dark"] .ml-tabs { background: #26262a; }
+:root[data-theme="dark"] .ml-tabs button { color: #b4b5b9; }
+:root[data-theme="dark"] .ml-tabs button.selected, :root[data-theme="dark"] .ml-tabs .selected { background: #3a3a3f; color: #f2f2f2; box-shadow: none; }
+:root[data-theme="dark"] .metric-card, :root[data-theme="dark"] .panel { border-color: #2c2c31; }
+:root[data-theme="dark"] .filter-field > span, :root[data-theme="dark"] .profile-menu-viewas, :root[data-theme="dark"] .profile-menu-legal, :root[data-theme="dark"] .profile-menu-legal a { color: #b4b5b9; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ml-tabs { background: #26262a; }
+  :root:not([data-theme="light"]) .ml-tabs button { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .ml-tabs button.selected, :root:not([data-theme="light"]) .ml-tabs .selected { background: #3a3a3f; color: #f2f2f2; box-shadow: none; }
+  :root:not([data-theme="light"]) .metric-card, :root:not([data-theme="light"]) .panel { border-color: #2c2c31; }
+  :root:not([data-theme="light"]) .filter-field > span, :root:not([data-theme="light"]) .profile-menu-viewas, :root:not([data-theme="light"]) .profile-menu-legal, :root:not([data-theme="light"]) .profile-menu-legal a { color: #b4b5b9; }
+}
 :root[data-theme="dark"] .sync-pill { color: #c9cacd; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sync-pill { color: #c9cacd; } }

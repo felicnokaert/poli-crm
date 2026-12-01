@@ -12,7 +12,7 @@ import { focusableIn } from "./use-dialog-focus.js";
 
 const THEME_LABEL = { auto: "Automático", claro: "Claro", oscuro: "Oscuro" };
 
-export function ProfileMenu({ profileLabel, theme, onThemeChange, onOpenShortcuts, onReport = null, onOpenProfile = null, extraItems = [] }) {
+export function ProfileMenu({ profileLabel, theme, onThemeChange, onOpenShortcuts, onReport = null, onOpenProfile = null, extraItems = [], viewAs = null, online = true }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef(null);
   const panelRef = useRef(null);
@@ -59,13 +59,28 @@ export function ProfileMenu({ profileLabel, theme, onThemeChange, onOpenShortcut
           {extraItems.map(({ id, label, Icon, onClick }) => (
             <button type="button" key={id} onClick={run(onClick)}>{Icon && <Icon size={17} aria-hidden="true" />} {label}</button>
           ))}
+          {/* Solo cambia lo que se muestra (menú y pantallas), no los permisos reales. */}
+          {viewAs && (
+            <label className="profile-menu-viewas">
+              <span>Ver la app como</span>
+              <select value={viewAs.value} onChange={(event) => viewAs.onChange(event.target.value)}>
+                {viewAs.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+          )}
+          <p className="profile-menu-legal">
+            <span>{online ? "Conectado" : "Modo local"}</span>
+            <a href="/privacidad.html" target="_blank" rel="noreferrer">Privacidad</a>
+            <a href="/terminos.html" target="_blank" rel="noreferrer">Términos</a>
+            <a href="/eliminacion-datos.html" target="_blank" rel="noreferrer">Datos</a>
+          </p>
         </div>
       )}
     </div>
   );
 }
 
-export function AppTopbar({ title, syncStatus, onRetrySave, theme, onThemeChange, onOpenPalette, onOpenShortcuts, onReport = null, notifications = null, profileLabel, onLogConversation, onOpenProfile = null, profileItems = [], compact = false }) {
+export function AppTopbar({ viewAs = null, online = true, title, syncStatus, onRetrySave, theme, onThemeChange, onOpenPalette, onOpenShortcuts, onReport = null, notifications = null, profileLabel, onLogConversation, onOpenProfile = null, profileItems = [], compact = false }) {
   return (
     <header className={`topbar${compact ? " is-compact" : ""}`}>
       <div>
@@ -122,6 +137,8 @@ export function AppTopbar({ title, syncStatus, onRetrySave, theme, onThemeChange
           onReport={onReport}
           onOpenProfile={onOpenProfile}
           extraItems={profileItems}
+          viewAs={viewAs}
+          online={online}
         />
         {onLogConversation && (
           <button className="primary" onClick={onLogConversation}>

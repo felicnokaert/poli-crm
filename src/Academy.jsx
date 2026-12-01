@@ -163,8 +163,7 @@ function AcademyBase({ myChannels, interactions, data, setData, supabase, userEm
     <div className="content-stack">
       <section className="panel academy-hero">
         <div>
-          <span className="eyebrow">Sistema Comercial Grupo Poliplast</span>
-          <h2>Academia comercial</h2>
+          <h2 className="visually-hidden">Academia</h2>
           <p>Prepará conversaciones, practicá situaciones reales y convertí cada resultado en aprendizaje para el equipo.</p>
           <button type="button" className="secondary" onClick={() => window.dispatchEvent(new CustomEvent("poliplast:open-assistant"))}><Sparkles size={15} /> ¿Tenés una duda? Preguntale al asistente</button>
         </div>

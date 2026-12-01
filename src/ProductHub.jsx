@@ -211,7 +211,7 @@ function ProductChannels({ supabase, isAdmin = false, userEmail = "" }) {
   return (
     <div className="content-stack ml-board product-hub">
       <section className="panel">
-        <div className="panel-head"><div><span className="eyebrow">Canales online</span><h2>Productos</h2>
+        <div className="panel-head"><div><h2 className="visually-hidden">Productos</h2>
           {!state.dollar ? <p className="form-notice small">Sin dólar del día: la lista en USD no se pasa a pesos ni se controla el precio.</p> : null}</div>
           {isAdmin && <div className="panel-head-actions"><button type="button" className={upload ? "primary" : "secondary"} aria-expanded={upload} onClick={() => setUpload(!upload)}>Subir fotos</button></div>}</div>
         {isAdmin && upload && <div className="ph-upload"><PhotoBulkUpload supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} /></div>}

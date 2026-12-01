@@ -205,7 +205,7 @@ function GoalsPanel({ goals, sales, businessUnits, currentMonth, currentQuarter,
   );
 }
 
-function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onChangeCommissionFloor, onSaveGoal, onDeleteGoal, onSaveBusinessUnit, onDeleteBusinessUnit, onSave, onSaveMany, onDelete, onDeleteMany }) {
+function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onChangeCommissionFloor, onSaveGoal, onDeleteGoal, onSaveBusinessUnit, onDeleteBusinessUnit, onSave, onSaveMany, onDelete, onDeleteMany , settingsExtra = null}) {
   const currentMonth = new Date().toISOString().slice(0, 7);
   const units = unitsMapFrom(businessUnits);
   const unitNames = Object.keys(units);
@@ -322,6 +322,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
     setBulkSelected((current) => current.includes(rowId) ? current.filter((id) => id !== rowId) : [...current, rowId]);
   }
 
+  const [salesTab, setSalesTab] = useState('ventas');
   function saveBulkSelected() {
     const toSave = bulkDrafts.filter((row) => bulkSelected.includes(row.rowId)).map((row) => normalizedSale(row, units));
     if (toSave.length) onSaveMany(toSave);
@@ -335,24 +336,26 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
     setBulkSelected((current) => current.filter((id) => id !== rowId));
   }
 
+  // 1/12 (revisión de UX): Ventas en dos pestañas. «Ventas» = registrar, la lista, el gráfico y los objetivos;
+  // «Ajustes de ventas» = unidades de negocio, piso de comisión y metas semanales (la configuración).
   return <div className="content-stack">
+    <div className="segmented sales-tabs" role="tablist" aria-label="Ventas">
+      <button type="button" role="tab" aria-selected={salesTab === 'ventas'} className={salesTab === 'ventas' ? 'selected' : ''} onClick={() => setSalesTab('ventas')}>Ventas</button>
+      <button type="button" role="tab" aria-selected={salesTab === 'ajustes'} className={salesTab === 'ajustes' ? 'selected' : ''} onClick={() => setSalesTab('ajustes')}>Ajustes de ventas{!unitNames.length ? ' · falta tu unidad' : ''}</button>
+    </div>
+    {salesTab === 'ajustes' && <>
+    <BusinessUnitsPanel businessUnits={businessUnits} onSave={(unit) => { const frozen = freezeClosedMonths(commissionFloor, units, { firstMonth: firstSaleMonth }); if (frozen !== commissionFloor) onChangeCommissionFloor?.(frozen); return onSaveBusinessUnit(unit); }} onDelete={onDeleteBusinessUnit}/>
+    <CommissionFloorPanel floor={commissionFloor} units={units} months={floorMonths} month={month} firstMonth={firstSaleMonth} onChange={(next) => onChangeCommissionFloor?.(next)}/>
+    {settingsExtra}
+    </>}
+    {salesTab === 'ventas' && <>
     <section className="metric-grid sales-metric-grid">
-      <article className="metric-card"><ReceiptText size={20}/><span>Ventas registradas</span><strong>{filtered.length}</strong></article>
+      <article className="metric-card"><ReceiptText size={20}/><span>Ventas registradas{month ? ' (período elegido)' : ''}</span><strong>{filtered.length}</strong></article>
       <article className="metric-card"><Target size={20}/><span>Neto en pesos</span><strong>{money(net)}</strong></article>
       <article className="metric-card"><CheckCircle2 size={20}/><span>Comisión estimada</span><strong>{money(commission)}</strong></article>
       <article className="metric-card"><CheckCircle2 size={20}/><span>Comisión cobrada</span><strong>{money(collectedCommission)}</strong></article>
       <article className="metric-card"><CalendarCheck size={20}/><span>Período</span><strong>{month ? monthLabel(month) : 'Todos'}</strong></article>
     </section>
-    <GoalsPanel goals={Array.isArray(goals) ? goals : []} sales={items} businessUnits={businessUnits} currentMonth={currentMonth} currentQuarter={currentQuarter} onSaveGoal={onSaveGoal} onDeleteGoal={onDeleteGoal}/>
-    <SalesHistory sales={items} goals={Array.isArray(goals) ? goals : []} units={units} unitNames={unitNames} onPickPeriod={(mode, key) => {
-      if (mode === 'month') { setPeriodMode('month'); setMonth(key); }
-      else if (mode === 'quarter') { setPeriodMode('quarter'); setQuarter(key); }
-      else { setPeriodMode('all'); }
-      document.getElementById('ventas-realizadas')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-    }}/>
-    <PriceMemory sales={items} />
-    <BusinessUnitsPanel businessUnits={businessUnits} onSave={(unit) => { const frozen = freezeClosedMonths(commissionFloor, units, { firstMonth: firstSaleMonth }); if (frozen !== commissionFloor) onChangeCommissionFloor?.(frozen); return onSaveBusinessUnit(unit); }} onDelete={onDeleteBusinessUnit}/>
-    <CommissionFloorPanel floor={commissionFloor} units={units} months={floorMonths} month={month} firstMonth={firstSaleMonth} onChange={(next) => onChangeCommissionFloor?.(next)}/>
     <section className="panel" id="ventas-realizadas">
       <div className="panel-head">
         <div><span className="eyebrow">Resultado comercial</span><h2>Ventas realizadas</h2><p>Registro manual de Facturas y COT, o subí uno o varios PDF: los vas a poder revisar y editar todos juntos en una tabla antes de guardar. La comisión se calcula sobre el importe neto sin IVA (sin impuesto interno) convertido a pesos si la factura vino en dólares.</p></div>
@@ -366,7 +369,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
           <button className="primary" disabled={!unitNames.length} title={unitNames.length ? undefined : 'Primero creá tu unidad de negocio'} onClick={() => setEditing(blankSale(unitNames[0], units[unitNames[0]]?.invoicePoints[0]))}><Plus size={16}/> Registrar venta</button>
         </div>
       </div>
-      {!unitNames.length && <p className="form-notice">Para registrar ventas, primero creá tu unidad de negocio más abajo (nombre, comisión y puntos de venta).</p>}
+      {!unitNames.length && <p className="form-notice">Para registrar ventas, primero creá tu unidad de negocio en la pestaña «Ajustes de ventas» (nombre, comisión y puntos de venta).</p>}
       {importProgress && <p className="form-notice">Leyendo {importProgress.done + 1} de {importProgress.total}: {importProgress.name}</p>}
       {bulkFailed.length > 0 && (
         <p className="form-warning">
@@ -422,6 +425,15 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
         </div>
       ))}{!filtered.length && <div className="empty-opportunities"><ReceiptText/><p>No hay ventas registradas en este período.</p></div>}</div>
     </section>
+    <SalesHistory sales={items} goals={Array.isArray(goals) ? goals : []} units={units} unitNames={unitNames} onPickPeriod={(mode, key) => {
+      if (mode === 'month') { setPeriodMode('month'); setMonth(key); }
+      else if (mode === 'quarter') { setPeriodMode('quarter'); setQuarter(key); }
+      else { setPeriodMode('all'); }
+      document.getElementById('ventas-realizadas')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }}/>
+    <GoalsPanel goals={Array.isArray(goals) ? goals : []} sales={items} businessUnits={businessUnits} currentMonth={currentMonth} currentQuarter={currentQuarter} onSaveGoal={onSaveGoal} onDeleteGoal={onDeleteGoal}/>
+    <PriceMemory sales={items} />
+    </>}
     {editing && (
       <SaleModal
         key={editing.id || 'new'}

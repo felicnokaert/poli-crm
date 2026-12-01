@@ -241,7 +241,7 @@ function StockRowPanel({ row, salidas, cbLoaded, canPrices, isAdmin, renderPrice
 }
 
 // 30/11 (Felipe): «Qué se termina» (antes en Compras) es una pestaña de Stock; solo la ve quien tiene Compras.
-export function StockView({ supabase = null, isAdmin = false, runningOut = null, extraTabs = [], canPrices = false, userEmail = "", renderPriceEditor = null, saveCost = null }) {
+export function StockView({ sectionLinks = [], supabase = null, isAdmin = false, runningOut = null, extraTabs = [], canPrices = false, userEmail = "", renderPriceEditor = null, saveCost = null }) {
   const [data, setData] = useState(null);
   const [cb, setCb] = useState({ map: new Map(), at: "", loaded: false });
   const [query, setQuery] = useState("");
@@ -461,7 +461,7 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
   return (
     <section className="panel stock-view">
       <div className="panel-head">
-        <div><span className="eyebrow">Logística</span><h2>Stock</h2></div>
+        <div><h2 className="visually-hidden">Stock</h2></div>
         {isAdmin ? <button type="button" className="secondary" disabled={Boolean(cbBusy) && cbBusy.startsWith("Leyendo")} onClick={refreshCb}>Traer stock de Contabilium</button> : null}
       </div>
       {cbBusy ? <p className="form-notice">{cbBusy}</p> : null}
@@ -473,13 +473,16 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
         if (runningOut) vistas.push(["termina", "Se termina"]);
         if (cbHasDepots || (puedeEliminar && elim.filas.length)) vistas.push(["revision", "Ajustar / Revisar"]);
         for (const tab of extraTabs.filter((item) => item.id !== "condiciones")) vistas.push([tab.id, tab.label]);
-        if (vistas.length < 2) return null;
+        // 1/12: Contar y Dosificar (antes entradas propias del menú) van en la misma barra, al final.
+        const links = Array.isArray(sectionLinks) ? sectionLinks : [];
+        if (vistas.length + links.length < 2) return null;
         return (
           <div className="stock-vistas">
             <div className="segmented stock-vistas-tabs" role="tablist" aria-label="Vista del stock">
               {vistas.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? "selected" : ""} onClick={() => setView(id)}>{label}</button>)}
+              {links.map(([id, label, go]) => <button key={id} type="button" role="tab" aria-selected={false} onClick={go}>{label}</button>)}
             </div>
-            <select className="stock-vistas-select" value={view} onChange={(event) => setView(event.target.value)} aria-label="Vista del stock">{vistas.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
+            <select className="stock-vistas-select" value={view} onChange={(event) => { const link = links.find(([id]) => id === event.target.value); if (link) link[2](); else setView(event.target.value); }} aria-label="Vista del stock">{vistas.map(([id, label]) => <option key={id} value={id}>{label}</option>)}{links.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
           </div>
         );
       })()}

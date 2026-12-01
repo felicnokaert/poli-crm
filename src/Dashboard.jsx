@@ -809,7 +809,7 @@ function LogisticsCard({ onNavigate, allows }) {
   const tiles = LOGISTICS_TILES.filter(([module]) => module === "entregas" || allows(module));
   return (
     <section className="panel logistics-card">
-      <div className="panel-head"><div><span className="eyebrow">Logística</span><h2>Logística de hoy</h2></div></div>
+      <div className="panel-head"><div><h2>Depósito hoy</h2></div></div>
       <div className="logistics-tiles">
         {tiles.map(([module, title, text, Icon]) => (
           <button key={module} type="button" className="logistics-tile" onClick={() => onNavigate(module)}>

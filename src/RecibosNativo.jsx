@@ -185,8 +185,7 @@ export default function RecibosNativo({ access = null }) {
   return (
     <div className="content-stack recibos-nativo">
       <section className="panel">
-        <span className="eyebrow">Administración</span>
-        <h2>Recibos</h2>
+        <h2 className="visually-hidden">Cobros</h2>
         <div className="segmented" role="tablist" aria-label="Recibos">
           {tabs.map(([id, text]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "selected" : ""} onClick={() => setTab(id)}>{text}</button>)}
         </div>

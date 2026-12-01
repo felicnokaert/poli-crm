@@ -60,7 +60,22 @@ export const NAV_ITEMS = NAV_GROUPS.flatMap(([, items]) => items);
 export const SOLO_GROUPS = ["Inicio"];
 
 // Atajos de la barra inferior del celular (con nombre, no solo ícono). Lo demás está en "Menú".
+// 1/12 (Felipe: «que lo que desee el usuario de acceso rápido le aparezca abajo»): Inicio siempre; después hasta 3 de
+// su Acceso rápido (las fijadas con la estrella primero, después las más usadas); si faltan, se completa con estas.
 const QUICK_IDS = ["dashboard", "tasks", "sales", "clients"];
+const TABBAR_SLOTS = 3;
+const SHORT_LABELS = { "Clientes y contactos": "Clientes", "Mercado Libre": "M. Libre", "Datos y conexiones": "Datos" };
+export const shortLabel = (label = "") => SHORT_LABELS[label] || (label.length > 10 ? label.split(" ")[0] : label);
+export function tabbarIds(quickIds = [], allowedIds = []) {
+  const allowedSet = new Set(allowedIds);
+  const picked = [];
+  for (const id of [...quickIds, ...QUICK_IDS.slice(1)]) {
+    if (id === "dashboard" || !allowedSet.has(id) || picked.includes(id)) continue;
+    picked.push(id);
+    if (picked.length === TABBAR_SLOTS) break;
+  }
+  return [...(allowedSet.has("dashboard") ? ["dashboard"] : []), ...picked];
+}
 
 export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNavGroups, narrowScreen, overdueTaskCount, inboxSignalCount, email = "", denied = null, previewRole = "admin", previewAccess = null, previewName = "", onPreviewRole = null, mini = false, onToggleMini = null }) {
   const baseGroups = navForAccess(filterNav(NAV_GROUPS, email, denied), previewAccess || { role: previewRole });
@@ -81,8 +96,7 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
   const [tip, setTip] = useState(null);
   const showTip = (event, label) => { if (!mini) return; const rect = event.currentTarget.getBoundingClientRect(); setTip({ label, top: rect.top + rect.height / 2, left: rect.right + 10 }); };
   const allowed = baseGroups.flatMap(([, items]) => items);
-  const tabbar = QUICK_IDS.map((id) => allowed.find(([itemId]) => itemId === id)).filter(Boolean);
-  const current = allowed.find(([id]) => id === view)?.[1] || "Menú";
+  const tabbar = tabbarIds(quickIds, allowed.map(([id]) => id)).map((id) => allowed.find(([itemId]) => itemId === id)).filter(Boolean);
   const badgeFor = (id) => (id === "tasks" ? overdueTaskCount : id === "inbox" ? inboxSignalCount : 0);
   const pick = (id) => { setSheet(false); onSelect(id); };
   useEffect(() => {
@@ -128,9 +142,6 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
           {mini ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
         </button>
       )}
-      <button type="button" className="mobile-menu-button" onClick={() => setSheet(true)} aria-haspopup="dialog" aria-expanded={sheet}>
-        <Menu size={20} /> <span>{current}</span>
-      </button>
     </div>
     <nav ref={navRef}>
       {groups.map(([group, items]) => {
@@ -217,7 +228,7 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
     <nav className="mobile-tabbar" aria-label="Accesos rápidos">
       {tabbar.map(([id, label, Icon]) => (
         <button key={id} type="button" className={view === id ? "active" : ""} onClick={() => pick(id)} aria-current={view === id ? "page" : undefined}>
-          <Icon size={21} /><span>{label === "Clientes y contactos" ? "Clientes" : label}</span>
+          <Icon size={21} /><span>{shortLabel(label)}</span>
           {badgeFor(id) > 0 && <b className="nav-badge" aria-label={`${badgeFor(id)} pendientes`}>{badgeFor(id)}</b>}
         </button>
       ))}
@@ -232,16 +243,20 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
           <strong>¿Adónde vas?</strong>
           <button type="button" onClick={() => setSheet(false)} aria-label="Cerrar menú"><X size={22} /> Cerrar</button>
         </div>
+        <p className="mobile-sheet-tip">Tocá la ⭐ de una pantalla para tenerla en la barra de abajo (hasta 3).</p>
         <div className="mobile-sheet-body">
           {groups.map(([group, items]) => (
             <section key={group}>
               <h3>{group}</h3>
               <div className="mobile-sheet-list">
                 {items.map(([id, label, Icon]) => (
-                  <button key={id} type="button" className={view === id ? "active" : ""} onClick={() => pick(id)}>
-                    <Icon size={22} /><span>{label}</span>
-                    {badgeFor(id) > 0 && <b className="nav-badge">{badgeFor(id)}</b>}
-                  </button>
+                  <div key={id} className="mobile-sheet-row">
+                    <button type="button" className={view === id ? "active" : ""} onClick={() => pick(id)}>
+                      <Icon size={22} /><span>{label}</span>
+                      {badgeFor(id) > 0 && <b className="nav-badge">{badgeFor(id)}</b>}
+                    </button>
+                    {id !== "dashboard" && <button type="button" className={`mobile-sheet-pin${(quick.pins || []).includes(id) ? " is-pinned" : ""}`} aria-pressed={(quick.pins || []).includes(id)} aria-label={(quick.pins || []).includes(id) ? `Sacar ${label} de la barra de abajo` : `Poner ${label} en la barra de abajo`} onClick={() => togglePin(id)}><Star size={18} /></button>}
+                  </div>
                 ))}
               </div>
             </section>

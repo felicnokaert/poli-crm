@@ -63,3 +63,21 @@ export function agingMatches(days, filter) {
   if (filter === '90') return days > 30 && days <= 90;
   return days > 90;
 }
+
+// Puntos de venta por empresa (1/12, Felipe: «sumar el filtro de punto de venta»). Salen de los comprobantes guardados
+// (los 4 primeros números del comprobante); si aparece uno nuevo, se suma acá.
+export const POINTS_OF_SALE = {
+  POLIPLAST: ['0006', '0011', '0013', '0016', '0008', '0009', '0001'],
+  FOAMFACTORY: ['0008', '0010', '0009', '0001'],
+  COMARG: ['0002', '0013'],
+  POLIOCHO: ['0003', '0008'],
+};
+export function pointsOfSale(company = '') {
+  if (company) return (POINTS_OF_SALE[company] || []).map((pv) => ({ value: pv, label: pv }));
+  return Object.entries(POINTS_OF_SALE).flatMap(([key, list]) => list.map((pv) => ({ value: `${key}|${pv}`, label: `${pv} · ${companyLabel(key)}` })));
+}
+export function splitPointOfSale(value = '', company = '') {
+  if (!value) return { company, pv: '' };
+  const [a, b] = String(value).split('|');
+  return b ? { company: a, pv: b } : { company, pv: a };
+}

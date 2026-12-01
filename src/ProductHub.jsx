@@ -21,9 +21,9 @@ function priceRows(row, dollar) {
   const rows = [];
   if (row.contabilium) rows.push({ key: "contabilium", label: "Contabilium", price: row.contabilium.ars, note: row.contabilium.currency === "USD" ? `USD ${row.contabilium.price.toLocaleString("es-AR")}` : "", net: row.contabilium.ars });
   if (row.list) rows.push({ key: "lista", label: "Lista del cotizador", price: row.list.ars, note: `${row.list.currency} ${row.list.gross.toLocaleString("es-AR")}`, net: row.list.ars });
-  for (const listing of row.ml) rows.push({ key: listing.id, label: `Mercado Libre · ${listingShort(listing.type)}`, account: listing.account, price: listing.price, url: listing.permalink, linkText: listing.id, note: listing.net == null ? "comisión sin medir" : `queda $ ${listing.net.toLocaleString("es-AR")} (comisión ${listing.feePct} %${listing.shipping ? ` + envío` : ""})`, net: listing.net, stock: listing.stock });
+  for (const listing of row.ml) rows.push({ key: listing.id, label: `Mercado Libre · ${listingShort(listing.type)}`, account: listing.account, price: listing.price, url: listing.permalink, linkText: listing.id, note: listing.net == null ? "comisión sin medir" : `queda $ ${listing.net.toLocaleString("es-AR")} (comisión ${listing.feePct} %${listing.shipping ? ` + envío` : ""})`, net: listing.net, measured: listing.measured, stock: listing.stock });
   for (const [index, variant] of row.shopify.entries()) rows.push({ key: `shop-${index}`, label: `Shopify${variant.active ? "" : " (no activo)"}`, price: variant.price, url: variant.url, linkText: "Ver en la tienda", note: variant.compareAt ? `tachado $ ${Math.round(variant.compareAt).toLocaleString("es-AR")}` : "", net: variant.price });
-  return rows.map((entry) => ({ ...entry, margin: marginFor(entry.net, row, dollar) }));
+  return rows.map((entry) => ({ ...entry, margin: entry.measured === false ? null : marginFor(entry.net, row, dollar), unmeasured: entry.measured === false && entry.net != null }));
 }
 
 function Detail({ row, isAdmin, dollar }) {
@@ -40,7 +40,7 @@ function Detail({ row, isAdmin, dollar }) {
               <td data-label="Dónde">{entry.account ? <><AccountTag name={entry.account} /> </> : null}{entry.label}{entry.url ? <><br /><a className="small" href={entry.url} target="_blank" rel="noreferrer">{entry.linkText} ↗</a></> : null}</td>
               <td data-label="Precio">{money(entry.price)}{entry.stock === 0 ? <span className="badge danger"> sin stock</span> : null}</td>
               <td data-label="Detalle" className="muted small">{entry.note || "—"}</td>
-              {isAdmin && <td data-label="Ganancia s/IVA">{entry.margin ? <span className={entry.margin.amount < 0 ? "quote-warn" : ""}>{money(entry.margin.amount)}{entry.margin.pct != null ? ` (${entry.margin.pct} %)` : ""}</span> : <span className="muted small">{row.cost ? "—" : "sin costo"}</span>}</td>}
+              {isAdmin && <td data-label="Ganancia s/IVA">{entry.margin ? <span className={entry.margin.amount < 0 ? "quote-warn" : ""}>{money(entry.margin.amount)}{entry.margin.pct != null ? ` (${entry.margin.pct} %)` : ""}</span> : <span className="muted small">{!row.cost ? "sin costo" : entry.unmeasured ? "sin medir (falta el envío)" : "—"}</span>}</td>}
             </tr>))}</tbody>
         </table></div>
       )}

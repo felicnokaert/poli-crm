@@ -6,7 +6,7 @@ import { loadJsxModule } from "./helpers/load-jsx.mjs";
 
 afterEach(cleanup);
 
-const openSearchTab = () => fireEvent.click(screen.getByRole("tab", { name: "Buscar con IA" }));
+const openSearchTab = () => { fireEvent.click(screen.getByRole("tab", { name: "Prospectos" })); fireEvent.click(screen.getByRole("tab", { name: "Buscar con IA" })); };
 
 describe("Prospeccion.jsx - interacción real", () => {
   const PROVINCES = { "14": "Córdoba", "30": "Entre Ríos" };

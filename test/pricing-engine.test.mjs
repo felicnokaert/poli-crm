@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanParams, clientTypeFrom, compareWithList, computePrice, findClientByCuit, marginFor, mergeCosts, parseCostPaste, roundUp, tierFor } from '../src/pricing-engine.mjs';
+import { cleanParams, clientTypeFrom, compareWithList, computePrice, costUsd, findClientByCuit, marginFor, mergeCosts, parseCostPaste, roundUp, tierFor } from '../src/pricing-engine.mjs';
 import { pricingEngineAdmin, publicResult } from '../lib/pricing-engine.mjs';
 
 const params = { defaultMargin: 50, margins: [{ match: 'resinplast', margin: 100 }], clientAdjust: { consumidor: 0, aplicador: -10, revendedor: -20, distribuidor: -30 }, tiers: [{ from: 1, percent: 0 }, { from: 10, percent: 5 }], rounding: 0, vat: 21 };
@@ -64,14 +64,24 @@ test('quien no maneja precios no ve el costo ni el margen', () => {
   assert.ok(!JSON.stringify(shown).includes('Costo'));
 });
 
-function fakeStore(initial) {
+function fakeStore(initial, productCosts = []) {
   let detail = initial;
+  let costs = [...productCosts];
   const http = async (url, init = {}) => {
+    const u = decodeURIComponent(String(url));
+    if (u.includes('product_costs')) {
+      if (init.method === 'POST') { for (const row of JSON.parse(init.body)) { costs = costs.filter((c) => c.sku !== row.sku); costs.push(row); } return new Response('[]', { status: 201 }); }
+      let rows = costs;
+      const eq = u.match(/sku=eq\.([^&]+)/); if (eq) rows = rows.filter((c) => c.sku === eq[1]);
+      const inn = u.match(/sku=in\.\(([^)]*)\)/); if (inn) { const list = inn[1].split(',').map((x) => x.replace(/"/g, '')); rows = rows.filter((c) => list.includes(c.sku)); }
+      if (u.includes('source=eq.manual')) rows = rows.filter((c) => c.source === 'manual');
+      return new Response(JSON.stringify(rows), { status: 200 });
+    }
     if (String(url).includes('crm_system_status') && (!init.method || init.method === 'GET')) return new Response(JSON.stringify(detail ? [{ detail }] : []), { status: 200 });
     if (init.method === 'POST') { detail = JSON.parse(init.body)[0].detail; return new Response('[]', { status: 201 }); }
     return new Response('[]', { status: 200 });
   };
-  return { http, read: () => detail };
+  return { http, read: () => detail, costs: () => costs };
 }
 const env = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k' };
 
@@ -94,9 +104,25 @@ test('servidor: Diego carga costos y parámetros', async () => {
   const options = { authenticate: async () => ({ id: 'd', email: 'diegoraul@grupopoliplast.com.ar' }), isAdmin: () => false };
   const saved = await pricingEngineAdmin({ body: { op: 'save-costs', rows: [{ sku: 'kt-2', usd: 5 }] } }, env, store.http, options);
   assert.equal(saved.status, 200);
-  assert.equal(store.read().costs['KT-2'].usd, 5);
+  assert.deepEqual(store.costs().map((c) => [c.sku, c.cost, c.source]), [['KT-2', 5, 'manual']], 'el costo a mano va a product_costs');
+  assert.equal(saved.body.costs['KT-2'].usd, 5);
   await pricingEngineAdmin({ body: { op: 'save-params', params: { defaultMargin: 40 } } }, env, store.http, options);
   assert.equal(store.read().params.defaultMargin, 40);
   assert.equal(store.read().params.example, false);
-  assert.equal(store.read().costs['KT-2'].usd, 5);
+});
+
+test('un solo costo: compra y Contabilium mandan sobre lo cargado a mano; ARS se pasa a USD con el dólar del día', async () => {
+  const store = fakeStore({ params: { ...params, example: false }, costs: {} }, [
+    { sku: 'KT-1', cost: 10, currency: 'USD', source: 'contabilium' },
+    { sku: 'KT-3', cost: 15000, currency: 'ARS', source: 'compra' },
+  ]);
+  const options = { authenticate: async () => ({ id: 'd', email: 'diegoraul@grupopoliplast.com.ar' }), isAdmin: () => false };
+  const saved = await pricingEngineAdmin({ body: { op: 'save-costs', rows: [{ sku: 'KT-1', usd: 99 }, { sku: 'KT-4', usd: 7 }] } }, env, store.http, options);
+  assert.deepEqual(saved.body.skipped, [{ sku: 'KT-1', source: 'contabilium' }]);
+  assert.equal(store.costs().find((c) => c.sku === 'KT-1').cost, 10, 'no pisa el de Contabilium');
+  assert.equal(store.costs().find((c) => c.sku === 'KT-4').source, 'manual');
+  const quote = await pricingEngineAdmin({ body: { op: 'quote', sku: 'kt-3', quantity: 1, rate: 1500 } }, env, store.http, options);
+  assert.equal(quote.body.result.costSource, 'compra');
+  assert.deepEqual(costUsd({ cost: 15000, currency: 'ARS', source: 'compra' }, null, 1500), { usd: 10, source: 'compra' });
+  assert.deepEqual(costUsd(null, { usd: 4 }), { usd: 4, source: 'motor' });
 });

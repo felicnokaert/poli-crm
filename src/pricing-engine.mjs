@@ -172,3 +172,13 @@ export function compareWithList(result, listRow) {
   const ratio = result.net / listRow.net;
   return { listNet: listRow.net, diffPercent: Math.round((ratio - 1) * 1000) / 10 };
 }
+
+/** Costo en USD para el motor (01/12, un solo costo): la fila de product_costs (ARS → USD con el dólar del día) o, si el
+ * SKU todavía no está ahí, el costo viejo que guardaba el motor. Devuelve { usd, source }. */
+export function costUsd(row, legacy, rate = 0) {
+  if (row && Number(row.cost) > 0) {
+    if (String(row.currency || 'USD').toUpperCase() === 'ARS') return rate > 0 ? { usd: Number(row.cost) / rate, source: row.source } : { usd: null, source: row.source, missingRate: true };
+    return { usd: Number(row.cost), source: row.source };
+  }
+  return legacy?.usd > 0 ? { usd: legacy.usd, source: 'motor' } : { usd: null, source: '' };
+}

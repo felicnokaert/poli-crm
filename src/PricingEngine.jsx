@@ -5,7 +5,7 @@ import { Pager, usePaged } from "./Pager.jsx";
 import { loadLineData, searchVariants } from "./QuoteBuilder.jsx";
 import { loadDollar } from "./product-hub-data.js";
 import { ars, pickRow, rarePrice } from "./quote-model.mjs";
-import { CLIENT_TYPES, DEFAULT_PARAMS, cleanParams, clientTypeFrom, compareWithList, computePrice, findClientByCuit, normCuit, parseCostPaste } from "./pricing-engine.mjs";
+import { CLIENT_TYPES, DEFAULT_PARAMS, cleanParams, clientTypeFrom, compareWithList, computePrice, costUsd, findClientByCuit, normCuit, parseCostPaste } from "./pricing-engine.mjs";
 
 // Motor de precios (27/11, idea de Juan). Calculadora para todo el equipo (dentro del cotizador) y, para administración,
 // Diego, Juan y David, los parámetros y los costos. El costo y el margen nunca se muestran a quien no maneja precios:
@@ -77,9 +77,14 @@ export function PriceCalculator({ supabase, clients = [], state, draftParams = n
     const product = { name: variant.name, family: variant.family, brand: variant.brand };
     try {
       if (state?.editor && state.costs) {
-        setResult(computePrice({ cost: state.costs[String(variant.sku || "").toUpperCase()]?.usd, product, clientType, quantity, payment, params: draftParams || state.params }));
+        // 01/12: el mismo costo que Stock → Costos y kits (product_costs); si no está, el viejo del motor.
+        const sku = String(variant.sku || "").trim().toUpperCase();
+        const { data: rows } = await supabase.from("product_costs").select("sku,cost,currency,source").eq("sku", sku).limit(1);
+        const cost = costUsd(rows?.[0] || null, state.costs[sku], dollar?.rate || 0);
+        const computed = computePrice({ cost: cost.usd, product, clientType, quantity, payment, params: draftParams || state.params });
+        setResult(computed && !computed.error ? { ...computed, costSource: cost.source } : computed);
       } else {
-        const data = await call({ op: "quote", sku: variant.sku, product, clientType, quantity, payment });
+        const data = await call({ op: "quote", sku: variant.sku, product, clientType, quantity, payment, rate: dollar?.rate || 0 });
         setResult(data.result);
       }
     } catch (error) { setResult({ error: error.message }); }
@@ -116,7 +121,7 @@ export function PriceCalculator({ supabase, clients = [], state, draftParams = n
           <p><strong>{usd(result.gross)} por unidad</strong> (IVA {result.vat} % incluido; neto {usd(result.net)}){dollar?.rate ? ` · ${ars(result.gross * dollar.rate)} al dólar BNA` : ""}</p>
           {result.quantity > 1 && <p className="muted small">Total por {result.quantity}: {usd(result.totalGross)}{dollar?.rate ? ` · ${ars(result.totalGross * dollar.rate)}` : ""}</p>}
           <ol className="small">{result.steps.map((step, index) => <li key={index}>{step.label}{step.value !== undefined ? ` → ${usd(step.value)}` : ""}</li>)}</ol>
-          {result.markupOverCost !== undefined && <p className="muted small">Sobre el costo: {result.markupOverCost > 0 ? "+" : ""}{result.markupOverCost} %.</p>}
+          {result.markupOverCost !== undefined && <p className="muted small">Sobre el costo: {result.markupOverCost > 0 ? "+" : ""}{result.markupOverCost} %{result.costSource ? ` · costo de ${{ compra: "la última compra", contabilium: "Contabilium", manual: "carga a mano", motor: "el motor (viejo)" }[result.costSource] || result.costSource}` : ""}.</p>}
           {versus && <p className="muted small">Lista minorista vigente: {usd(versus.listNet)} neto · el motor da {versus.diffPercent > 0 ? "+" : ""}{versus.diffPercent} %.</p>}
           {line?.refs?.ml && <p className="muted small">Mercado Libre: {ars(line.refs.ml.price)}{line.refs.shopify ? ` · Shopify: ${ars(line.refs.shopify.price)}` : ""}</p>}
           {rare && <p className="form-notice">⚠ Precio raro: en {rare.channel} sale {ars(rare.price)}, {rare.ratio} veces lo que da el motor en pesos.</p>}

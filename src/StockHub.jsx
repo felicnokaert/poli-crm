@@ -9,17 +9,21 @@ import { ProductRanking } from "./ProductRanking.jsx";
 import { ProductCosts } from "./ProductCosts.jsx";
 import { PriceAdmin } from "./PriceAdmin.jsx";
 
-export function stockExtraTabIds({ isAdmin = false, canRanking = false, canPrices = false } = {}) {
+export function stockExtraTabIds({ isAdmin = false, canRanking = false, canPrices = false, productosKits = false } = {}) {
   return [
+    ...(isAdmin && productosKits ? ["productos"] : []),
     ...(isAdmin || canRanking ? ["ranking"] : []),
     ...(isAdmin ? ["costos"] : []),
     ...(canPrices ? ["precios"] : []),
   ];
 }
 
-export function StockHub({ supabase = null, isAdmin = false, canRanking = false, canPrices = false, runningOut = null, who = "", clients = [] }) {
-  const ids = supabase ? stockExtraTabIds({ isAdmin, canRanking, canPrices }) : [];
+// productosKits (01/12, Felipe: «desde Stock se suman productos, se hacen kits»): alta y edición de productos de Conteo y
+// kits de Dosificado, las mismas pantallas (ya avisan si el SKU existe). Solo administradores.
+export function StockHub({ supabase = null, isAdmin = false, canRanking = false, canPrices = false, runningOut = null, who = "", clients = [], productosKits = null }) {
+  const ids = supabase ? stockExtraTabIds({ isAdmin, canRanking, canPrices, productosKits: Boolean(productosKits) }) : [];
   const all = {
+    productos: () => ({ id: "productos", label: "Productos y kits", node: productosKits }),
     ranking: () => ({ id: "ranking", label: "Ranking de ventas", node: <ProductRanking supabase={supabase} isAdmin={isAdmin} /> }),
     costos: () => ({ id: "costos", label: "Costos y kits", node: <ProductCosts supabase={supabase} isAdmin={isAdmin} /> }),
     precios: () => ({ id: "precios", label: "Precios y condiciones", node: <PriceAdmin supabase={supabase} who={who} clients={clients} /> }),

@@ -8,12 +8,12 @@ export const FAMILIES = ['Poliuretano', 'Penosil', 'Resinas y fibras', 'Baldes y
 const RULES = [
   ['Penosil', (v, t) => /penosil/.test(v) || /penosil/.test(t)],
   ['EPP', (v, t) => /\b(3m|msa)\b/.test(v) || /\bepp\b|proteccion|seguridad/.test(t)],
-  ['Hogar', (v, t) => /comarg|foam factory|foamhome/.test(v) || /hogar|calefaccion|limpieza/.test(t)],
-  ['PURMAC y máquinas', (v, t) => /purmac/.test(v) || /purmac|airless|maquina|agitador|pistolas y maquinas/.test(t)],
+  ['Hogar', (v, t) => /comarg|foam factory|foamhome/.test(v) || /hogar/.test(t)],
+  ['PURMAC y máquinas', (v, t) => /purmac/.test(v) || /purmac|airless|maquina|agitador|pistola|calefaccion/.test(t)],
   ['Baldes y envases', (v, t) => /balde|botella|envase|bidon/.test(t)],
   ['PVC y pisos', (v, t) => /pvc|cortina|piso|rollos/.test(t)],
-  ['Resinas y fibras', (v, t) => /resina|epoxi|poliester|gelcoat|pigment|fibra|tejido|desmoldante|silicona|alcohol|pincel/.test(t)],
-  ['Poliuretano', (v, t) => /espuma|poliuretano|rigido|flexible|aislacion|poliurea|impermeabiliz|adhesivo|sellante/.test(t)],
+  ['Resinas y fibras', (v, t) => /resina|epoxi|poliester|gelcoat|pigment|fibra|tejido|desmoldante|silicona|alcohol|pincel|limpieza/.test(t)],
+  ['Poliuretano', (v, t) => /espuma|poliuretano|rigido|flexible|aislacion|poliurea|impermeabiliz|adhesivo|sellante|plancha/.test(t)],
 ];
 
 const tidy = (value = '') => {

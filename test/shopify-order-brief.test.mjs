@@ -47,5 +47,9 @@ test('familias de Shopify', () => {
   assert.equal(familyOf({ vendor: 'Grupo Poliplast', product_type: 'Airless' }).family, 'PURMAC y máquinas');
   assert.equal(familyOf({ vendor: 'Grupo Poliplast', product_type: 'resina epoxi' }).family, 'Resinas y fibras');
   assert.equal(familyOf({ vendor: 'Poliplast', product_type: 'Espumas' }).family, 'Poliuretano');
+  assert.equal(familyOf({ vendor: 'Grupo Poliplast', product_type: 'Calefacción' }).family, 'PURMAC y máquinas');
+  assert.equal(familyOf({ vendor: 'Grupo Poliplast', product_type: 'Pistolas' }).family, 'PURMAC y máquinas');
+  assert.equal(familyOf({ vendor: 'Poliplast', product_type: 'Limpieza' }).family, 'Resinas y fibras');
+  assert.equal(familyOf({ vendor: 'Grupo Poliplast', product_type: 'Planchas de poliuretano' }).family, 'Poliuretano');
   assert.deepEqual(familyOf({ vendor: 'Grupo Poliplast', product_type: 'cortina pvc' }), { family: 'PVC y pisos', subfamily: 'Cortina pvc' });
 });

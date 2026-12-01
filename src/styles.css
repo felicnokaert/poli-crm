@@ -2269,6 +2269,7 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 .billing-table th { font-size: 12px; color: var(--color-text-gray, #6b6c70); font-weight: 700; }
 .billing-table .num { text-align: right; white-space: nowrap; }
 .billing-due { color: var(--color-danger-text, #a33a2f); font-weight: 700; }
+.billing-credit { color: var(--color-success); }
 .billing-totals, .purchasing-counts { margin: 8px 0; }
 .purchasing-state { cursor: pointer; text-align: left; font: inherit; border: 1px solid var(--color-border, #e3e3e5); }
 .purchasing-state.selected { border-color: var(--brand-red, #ed1c24); box-shadow: 0 0 0 2px #ed1c2422; }

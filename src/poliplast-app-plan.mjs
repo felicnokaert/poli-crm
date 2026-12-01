@@ -29,7 +29,7 @@ export const SUBMODULES = {
   conteo: ['Categorías', 'Administración'],
   dosificado: ['Cargar', 'Kits', 'Registros', 'Resumen'],
   recibos: ['Resumen', 'Cheques', 'Cajas', 'Pagos', 'Accesos a PoliRecibos'],
-  facturacion: ['Comprobantes (Contabilium)', 'Saldos', 'Notas de crédito'],
+  facturacion: ['Comprobantes (Contabilium)', 'Saldos'],
   compras: ['Órdenes de compra'],
   tasks: ['Tareas', 'Rutina / Cierre del día', 'Calendario', 'Automatizaciones'],
   academy: ['Productos', 'Práctica', 'Competencia', 'Equipo', 'Fichas técnicas'], // 30/11: Base técnica pasó a ser «Fichas técnicas»

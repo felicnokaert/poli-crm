@@ -140,7 +140,7 @@ function Recibos({ data, tab }) {
 
 function Facturacion({ data, tab }) {
   const rows = data.facturacion;
-  const list = tab === "Notas de crédito" ? rows.filter((row) => row.type === "Nota de crédito") : tab === "Saldos" ? rows.filter((row) => row.balance > 0) : rows;
+  const list = tab === "Saldos" ? rows.filter((row) => row.balance > 0) : rows;
   return (
     <>
       <Stats items={[["Facturado (prueba)", money(rows.filter((row) => row.type === "Factura").reduce((sum, row) => sum + row.total, 0))], ["Saldo a cobrar", money(rows.reduce((sum, row) => sum + row.balance, 0))]]} />

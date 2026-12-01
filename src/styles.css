@@ -719,6 +719,8 @@ main .metric:hover, main .channel-card:hover, main .unit-card:hover, main .histo
 .team-row.wait-late{border-left:4px solid #c0392b}
 
 .prospect-tabs{margin:4px 0 16px;width:fit-content;max-width:100%;overflow-x:auto}
+.prospect-tabs:has(+ .prospect-subtabs){margin-bottom:8px}
+.prospect-subtabs{margin:0 0 16px;width:fit-content;max-width:100%;overflow-x:auto;font-size:.92em}
 
 .day-review{margin-top:20px;padding-top:16px;border-top:1px solid var(--color-border)}
 .day-review h3{display:flex;gap:6px;align-items:center;margin:2px 0}
@@ -1089,6 +1091,10 @@ main .metric:hover, main .channel-card:hover, main .unit-card:hover, main .histo
 
 /* Cola del día (21/10): tres listas con mensaje listo, resultado en un toque y datos de la planilla de prospección */
 .daily-queues { display: grid; gap: 12px; }
+.daily-blocks { display: grid; gap: 8px; }
+.daily-block { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.daily-block .segmented { max-width: 100%; overflow-x: auto; }
+.daily-block-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-gray); min-width: 84px; }
 .daily-item textarea { width: 100%; resize: vertical; }
 .reason-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex-basis: 100%; margin-top: 4px; }
 .reason-chips .chip { padding: 4px 10px; font-size: 0.82rem; border-radius: 999px; }

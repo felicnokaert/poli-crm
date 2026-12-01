@@ -2580,6 +2580,29 @@ th.nowrap, td.nowrap { white-space: nowrap; }
   .product-hub .ph-prices-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+/* 01/12 · Compras más simple (para Diego): vistas en una fila, acciones arriba, formulario en Pedido / Pago / Envío */
+.purchase-head { align-items: center; }
+.purchase-views { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 8px; }
+.purchase-view { border: 1px solid var(--color-border); background: transparent; border-radius: 99px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; color: var(--color-text-mid); }
+.purchase-view b { margin-left: 4px; }
+.purchase-view.selected { border-color: var(--brand-red, #ed1c24); color: var(--brand-red, #ed1c24); }
+.purchase-view.is-alerta b { color: var(--color-danger-text); }
+.purchase-buscar { width: 100%; max-width: 420px; }
+.purchase-actions-top { padding-bottom: 4px; }
+.purchase-envio > summary { cursor: pointer; font-weight: 700; margin: 6px 0; }
+@media (max-width: 640px) {
+  .purchase-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .purchase-meta { grid-column: 1 / -1; order: 3; }
+  .purchase-head { flex-direction: column; align-items: stretch; }
+  .purchase-head .purchase-actions > * { flex: 1 1 auto; }
+}
+.purchase-form input, .purchase-form select, .purchase-form textarea { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+.purchase-detail { min-width: 0; }
+.purchase-search { flex-wrap: wrap; min-width: 0; }
+.purchase-search input { flex: 1 1 160px; min-width: 0; }
+@media (max-width: 640px) { .purchase-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .purchase-form .span-all, .purchase-form label:first-child { grid-column: 1 / -1; } }
+.purchase-form input[type="checkbox"] { width: auto; }
+.purchase-paid { justify-content: flex-start; align-self: end; padding-bottom: 8px; }
 /* 1/12 Facturación: totales del período y gráfico del neto (barras HTML, como el historial de Ventas). */
 .billing-summary { display: grid; gap: 12px; margin: 4px 0 16px; padding: 14px; border: 1px solid var(--color-border-input); border-radius: var(--radius-lg, 14px); background: var(--color-input-bg); }
 .billing-summary-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }

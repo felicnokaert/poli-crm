@@ -46,3 +46,16 @@ test('30/11: un producto sin seguimiento de stock no es «en 0» (Shopify lo ven
   const noStock = channelStock({ products, variants, mlItems: [{ sku: 'A', status: 'paused', available_quantity: 0 }] });
   assert.deepEqual(noStock.oversell.map((row) => row.id), ['P1']);
 });
+
+test('1/12: el aviso de Shopify deja la fila del pedido para Operación', async () => {
+  const { orderRowFromWebhook } = await import('../lib/shopify-orders.mjs');
+  const row = orderRowFromWebhook({ id: 7, name: '#1201', created_at: '2026-12-01T03:41:05Z', financial_status: 'paid', fulfillment_status: null, shipping_lines: [{ title: 'Envío a domicilio' }], current_total_price: '30888.00', currency: 'ARS' });
+  assert.equal(row.id, 'gid://shopify/Order/7');
+  assert.equal(row.financial_status, 'PAID');
+  assert.equal(row.fulfillment_status, 'UNFULFILLED');
+  assert.equal(row.delivery, 'SHIPPING');
+  const { pendingOrders } = await import('../src/shopify-operation.mjs');
+  const now = Date.parse('2026-12-01T15:00:00Z');
+  assert.equal(pendingOrders([row], now).length, 0);
+  assert.equal(pendingOrders([row], now, { all: true }).length, 1);
+});

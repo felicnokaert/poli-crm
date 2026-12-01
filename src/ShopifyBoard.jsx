@@ -7,7 +7,7 @@ import { canSee } from "./module-access.mjs";
 import { Empty } from "./ui-primitives";
 import { groupProposals, proposalSpec, proposalsCsv } from "./shopify-grouping.mjs";
 import { DailyChart } from "./DailyChart.jsx";
-import { skuCleanup, skuCleanupCsv } from "./ml-sku-cleanup.mjs";
+import { AccountTag } from "./MlAccountTag.jsx";
 import { DraftButton } from "./ShopifyDrafts.jsx";
 import { DECISION_LABEL, filterMissing, draftSpecs, missingFromShopify, missingReviewCsv, shopifyImportCsv } from "./shopify-missing.mjs";
 import { familyOf, familyRank, familiaConSugerencia } from "./shopify-family.mjs";
@@ -156,9 +156,30 @@ function downloadText(name, text) {
   URL.revokeObjectURL(url);
 }
 
-function Organize({ products, variants, session }) {
+function Organize({ products, variants, session, supabase = null }) {
+  // 1/12 (Felipe): «No agrupar» descarta una sugerencia y no vuelve (se guarda como decisión GRUPO:<clave>, junto a las
+  // de Faltan en Shopify, en crm_system_status shopify-missing-decisions).
+  const [dismissed, setDismissed] = useState({});
+  const [dismissError, setDismissError] = useState("");
+  useEffect(() => {
+    let alive = true;
+    if (!supabase) return undefined;
+    Promise.resolve(supabase.from("crm_system_status").select("detail").eq("key", "shopify-missing-decisions").maybeSingle())
+      .then(({ data }) => { if (alive && data?.detail && typeof data.detail === "object") setDismissed(data.detail); }).catch(() => {});
+    return () => { alive = false; };
+  }, [supabase]);
+  const groupKey = (item) => `GRUPO:${String(item.key).trim().toUpperCase()}`.slice(0, 200);
+  async function dismiss(item) {
+    const key = groupKey(item);
+    const before = dismissed;
+    setDismissError("");
+    setDismissed((current) => ({ ...current, [key]: { state: "no_subir", at: new Date().toISOString() } }));
+    try { await callShopify({ op: "missing-decision", skus: [key], state: "no_subir", note: "No agrupar" }, session); }
+    catch (error) { setDismissed(before); setDismissError(error.message); }
+  }
   // 30/11 (Felipe): por familia y subfamilia (Poliuretano, Penosil, Hogar…), con chips para filtrar.
   const all = useMemo(() => groupProposals(products, variants)
+    .filter((item) => !dismissed[groupKey(item)])
     .map((item) => ({ ...item, ...familyOf(item.survivor) }))
     .sort((a, b) => familyRank(a.family) - familyRank(b.family) || a.subfamily.localeCompare(b.subfamily, "es") || b.products.length - a.products.length), [products, variants]);
   const families = useMemo(() => { const counts = new Map(); for (const item of all) counts.set(item.family, (counts.get(item.family) || 0) + 1); return [...counts]; }, [all]);
@@ -206,6 +227,7 @@ function Organize({ products, variants, session }) {
     <div className="stack">
       {selector}
       <p className="muted small">{proposals.length} grupos · {saved} productos menos · se crean como borrador</p>
+      {dismissError && <p className="system-message" role="alert">No se pudo guardar: {dismissError}</p>}
       <div className="family-chips" role="group" aria-label="Familia">
         <button type="button" className={family === "" ? "selected" : ""} aria-pressed={family === ""} onClick={() => setFamily("")}>Todas ({all.length})</button>
         {families.map(([name, count]) => <button key={name} type="button" className={family === name ? "selected" : ""} aria-pressed={family === name} onClick={() => setFamily(name)}>{name} ({count})</button>)}
@@ -227,6 +249,7 @@ function Organize({ products, variants, session }) {
             <div>
               {item.warnings.map((warning) => <p key={warning} className="muted small">⚠ {warning}</p>)}
               <p className="muted small">Quedaría como base: {item.survivor.title}</p>
+              <button type="button" className="secondary" onClick={() => { if (window.confirm(`«${item.name}» deja de aparecer como sugerencia. ¿Seguimos?`)) dismiss(item); }}>No agrupar (no volver a sugerir)</button>
               <DraftButton session={session} build={() => [proposalSpec(item)]} label="Crear este producto unificado como borrador" confirmText={() => `Se crea «${item.name}» como BORRADOR con ${item.variants.length} variantes, copiando descripción y fotos de «${item.survivor.title}». Los ${item.products.length} productos originales NO se tocan: cuando publiques el nuevo, archivalos vos. ¿Seguimos?`} />
               <ul>{item.variants.map((variant, index) => <li key={index}>{item.options.map((option) => variant.optionValues[option.name]).join(" / ")} — {variant.from.member.product.title}</li>)}</ul>
             </div>
@@ -283,7 +306,7 @@ function OrderDetail({ item, session }) {
 function Operation({ orders, session, isAdmin }) {
   const [openId, setOpenId] = useState("");
   const now = Date.now();
-  const pending = useMemo(() => pendingOrders(orders, now), [orders]);
+  const pending = useMemo(() => pendingOrders(orders, now, { all: true }), [orders]);
   const summary = operationSummary(orders, [], now);
   if (orders.length === 0) return <Empty title="Todavía no hay pedidos" text="Se copian en la próxima actualización de Shopify (Actualizar ahora). Si la llave no tiene permiso para leer pedidos, aparecen vacíos." />;
   return (
@@ -294,10 +317,10 @@ function Operation({ orders, session, isAdmin }) {
       </section>
       <section className="panel">
         <div className="panel-head"><div><span className="eyebrow">Plata parada · reputación</span><h2>Pedidos para atender</h2></div></div>
-        {pending.length === 0 ? <p className="muted small">Nada atrasado: todo lo pago se entregó o está dentro del plazo.</p> : (
+        {pending.length === 0 ? <p className="muted small">No hay pedidos pagos sin entregar.</p> : (
           <ul className="ml-alerts">
             {pending.map((item) => (
-              <li key={item.id} className="is-urgent order-pending"><TriangleAlert size={16} /><span><strong>{item.name} · {item.kind === "retiro" ? "retiro sin retirar" : "sin despachar"} hace {item.days >= 2 ? `${item.days} días` : `${item.hours} h`}</strong><small className="muted"> · {money(item.total)}</small>
+              <li key={item.id} className={`order-pending ${item.overdue ? "is-urgent" : ""}`}>{item.overdue ? <TriangleAlert size={16} /> : <ShoppingBag size={16} />}<span><strong>{item.name} · {item.kind === "retiro" ? "para retirar" : "para despachar"} · hace {item.days >= 2 ? `${item.days} días` : `${item.hours} h`}{item.overdue ? " (atrasado)" : ""}</strong><small className="muted"> · {money(item.total)}</small>
                 {isAdmin && <button type="button" className="ghost order-toggle" aria-expanded={openId === item.id} onClick={() => setOpenId(openId === item.id ? "" : item.id)}>{openId === item.id ? "Ocultar" : "Ver detalle y mensaje"}</button>}
                 {openId === item.id && <OrderDetail item={item} session={session} />}</span></li>
             ))}
@@ -310,6 +333,13 @@ function Operation({ orders, session, isAdmin }) {
 
 function Missing({ supabase, products, variants, session }) {
   const [full, setFull] = useState({ status: "loading", items: [] });
+  // 1/12 (Felipe): de qué cuenta de ML sale cada faltante, con su color.
+  const [nickname, setNickname] = useState({});
+  useEffect(() => {
+    let alive = true;
+    Promise.resolve(supabase.rpc("ml_account_names")).then(({ data }) => { if (alive && Array.isArray(data)) setNickname(Object.fromEntries(data.map((row) => [String(row.seller_id), row.nickname]))); }).catch(() => {});
+    return () => { alive = false; };
+  }, [supabase]);
   const [query, setQuery] = useState("");
   const [view, setView] = useState("");
   const [open, setOpen] = useState("");
@@ -341,14 +371,13 @@ function Missing({ supabase, products, variants, session }) {
   };
   useEffect(() => {
     let alive = true;
-    readAll(() => supabase.from("ml_items").select("id,sku,title,status,price,sold_quantity,visits_30d,pictures_count,available_quantity,description,attributes,picture_url,thumbnail,permalink").eq("status", "active").order("id"))
+    readAll(() => supabase.from("ml_items").select("id,seller_id,sku,title,status,price,sold_quantity,visits_30d,pictures_count,available_quantity,description,attributes,picture_url,thumbnail,permalink").eq("status", "active").order("id"))
       .then((items) => { if (alive) setFull({ status: "ready", items }); })
       .catch((error) => { if (alive) setFull({ status: "error", items: [], error: String(error?.message || error) }); });
     return () => { alive = false; };
   }, [supabase]);
   const result = useMemo(() => missingFromShopify({ products, variants, mlItems: full.items }), [products, variants, full.items]);
   const shown = useMemo(() => filterMissing(result.rows, { query, view, decisions }), [result.rows, query, view, decisions]);
-  const cleanup = useMemo(() => skuCleanup(full.items), [full.items]);
   const paged = usePaged(shown, 25, [query, view].join("|"));
   if (full.status === "loading") return <div className="ml-skeleton" aria-busy="true"><i /><i /><i /></div>;
   if (full.status === "error") return <Empty title="No se pudieron leer las publicaciones de Mercado Libre" text={full.error} />;
@@ -391,48 +420,23 @@ function Missing({ supabase, products, variants, session }) {
           <div className="table-scroll"><table className="sales-history-table ml-board-table">
             <thead><tr><th>Producto en ML</th><th>Vendidas</th><th>Visitas 30 d</th><th>Precio ML</th><th>Shopify sugerido</th><th>Qué hacer</th></tr></thead>
             <tbody>{paged.rows.map((row) => (
-              <FragmentRow key={row.sku} row={row} decision={decisions[row.sku]} onDecide={(state, note) => decide(row.sku, state, note)} open={open === row.sku} toggle={() => setOpen(open === row.sku ? "" : row.sku)} />
+              <FragmentRow key={row.sku} row={row} decision={decisions[row.sku]} onDecide={(state, note) => decide(row.sku, state, note)} open={open === row.sku} toggle={() => setOpen(open === row.sku ? "" : row.sku)} nickname={nickname} />
             ))}</tbody>
           </table></div>
         )}
         <Pager paged={paged} label="productos" />
       </section>
-      {(cleanup.similar.length > 0 || cleanup.suggestions.length > 0) && (
-        <section className="panel">
-          <div className="panel-head">
-            <div><span className="eyebrow">Se corrige en Mercado Libre</span><h2>Ordenar los SKU de ML</h2></div>
-            <button type="button" className="ghost" onClick={() => downloadText(`sku-mercado-libre-${argentinaToday()}.csv`, skuCleanupCsv(cleanup))}>Descargar hoja para corregir ({cleanup.similar.length + cleanup.suggestions.length})</button>
-          </div>
-          <p className="muted small">Un mismo producto con dos SKU distintos, o sin SKU, rompe los cruces con Shopify (precios y faltantes). La app no escribe en Mercado Libre: corregilos ahí y en la próxima actualización se acomodan solos.</p>
-          {cleanup.similar.length > 0 && (
-            <>
-              <h3 className="small">Mismo producto, SKU distinto ({cleanup.similar.length})</h3>
-              <ul className="ml-simple-list">{cleanup.similar.slice(0, 10).map((row) => (
-                <li key={`${row.keepSku}|${row.otherSku}`}><strong>{row.otherSku}</strong> → <strong>{row.keepSku}</strong> <small className="muted">· {row.otherLink ? <a href={row.otherLink} target="_blank" rel="noreferrer">{row.otherTitle}</a> : row.otherTitle}</small></li>
-              ))}</ul>
-            </>
-          )}
-          {cleanup.suggestions.length > 0 && (
-            <>
-              <h3 className="small">Sin SKU ({cleanup.suggestions.length}), las más vendidas primero</h3>
-              <ul className="ml-simple-list">{cleanup.suggestions.slice(0, 15).map((row) => (
-                <li key={row.id}><a href={row.permalink} target="_blank" rel="noreferrer">{row.title}</a> <small className="muted">· {number(row.sold)} vendidas · {row.suggestedSku ? <>SKU sugerido <strong>{row.suggestedSku}</strong> (por parecerse a «{row.suggestedFrom}»)</> : "SKU a definir"}</small></li>
-              ))}</ul>
-            </>
-          )}
-        </section>
-      )}
     </div>
   );
 }
 
-function FragmentRow({ row, decision, onDecide, open, toggle }) {
+function FragmentRow({ row, decision, onDecide, open, toggle, nickname = {} }) {
   const doubtful = Boolean(row.twin || row.lookalike);
   const action = decision ? DECISION_LABEL[decision.state] : doubtful ? "Revisar si ya está cargado" : row.joinsProduct ? `Sumar como variante a «${row.joinsProduct.title}»` : row.group ? `Crear con ${row.group.size} variantes (${row.group.options.join(" / ")})` : "Crear producto nuevo";
   return (
     <>
       <tr>
-        <td><strong>{row.title}</strong><div className="muted small">{row.sku}{row.listings > 1 ? ` · ${row.listings} publicaciones` : ""}</div></td>
+        <td><strong>{row.title}</strong><div className="muted small">{row.sellerId ? <><AccountTag name={nickname[row.sellerId] || "cuenta"} /> · </> : null}{row.sku}{row.listings > 1 ? ` · ${row.listings} publicaciones` : ""}</div></td>
         <td data-label="Vendidas">{number(row.sold)}</td>
         <td data-label="Visitas 30 d">{number(row.visits)}</td>
         <td data-label="Precio ML">{row.permalink ? <a href={row.permalink} target="_blank" rel="noreferrer">{money(row.mlPrice)}</a> : money(row.mlPrice)}</td>
@@ -574,7 +578,7 @@ export function ShopifyBoard({ supabase, session, isAdmin, hiddenTabs = null, em
         {data.status === "ready" && data.products.length > 0 && tab === "mejorar" && <Products rows={rows} issue={issue} setIssue={setIssue} />}
         {data.status === "ready" && data.products.length > 0 && tab === "faltan" && <Missing supabase={supabase} products={data.products} variants={data.variants} session={session} />}
         {data.status === "ready" && data.products.length > 0 && tab === "operacion" && <Operation orders={data.orders || []} session={session} isAdmin={isAdmin} />}
-        {data.status === "ready" && data.products.length > 0 && tab === "ordenar" && <Organize products={data.products} variants={data.variants} session={session} />}
+        {data.status === "ready" && data.products.length > 0 && tab === "ordenar" && <Organize products={data.products} variants={data.variants} session={session} supabase={supabase} />}
       </div>
     </div>
   );

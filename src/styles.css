@@ -1399,7 +1399,9 @@ main .metric:hover, main .channel-card:hover, main .unit-card:hover, main .histo
 .sales-bar-fill.is-zero { background: var(--color-border-light); opacity: .7; }
 .sales-bar-col:hover .sales-bar-fill { filter: brightness(1.08); }
 .sales-bar-value { position: absolute; bottom: calc(100% + 3px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 11px; font-weight: 700; opacity: 0; transition: opacity .15s ease; pointer-events: none; }
-.sales-bar-col.best .sales-bar-value, .sales-bar-col:hover .sales-bar-value, .sales-bar-col:focus-visible .sales-bar-value { opacity: 1; }
+.sales-bar-col.best .sales-bar-value, .sales-bar-col:hover .sales-bar-value, .sales-bar-col:focus-visible .sales-bar-value, .sales-bar-col.picked .sales-bar-value { opacity: 1; }
+.sales-bar-col.picked .sales-bar-fill { outline: 2px solid var(--brand-red); outline-offset: 1px; }
+.sales-bar-detail { margin: 6px 0 0; font-size: 13px; }
 .sales-bar-target { position: absolute; left: 12%; right: 12%; border-top: 2px dashed currentColor; opacity: .45; z-index: 1; pointer-events: none; }
 .sales-bar-label { padding: 5px 0 4px; font-size: 11px; text-align: center; opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sales-bar-col.best .sales-bar-label { opacity: 1; font-weight: 700; }

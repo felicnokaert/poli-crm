@@ -69,3 +69,15 @@ test('chequeo diario de ML: revisar, perdemos y sin SKU', async () => {
   assert.deepEqual(alerts.map((alert) => alert.type), ['ml-catalogo-revisar', 'ml-catalogo-perdemos', 'ml-sin-sku']);
   assert.equal(alerts[0].link.tab, 'competencia');
 });
+
+test('catálogo: si gana otra publicación nuestra no es «Perdemos»', () => {
+  const rows = [{ item_id: 'MLA1', seller_id: 'A', product_name: 'Resina 750 g', our_price: 38000, cheapest_price: 37500, price_to_win: 37000, status: 'competing', winner_item_id: 'MLA2' }];
+  const items = [{ id: 'MLA1', seller_id: 'A', sku: 'RE-1', status: 'active' }, { id: 'MLA2', seller_id: 'B', sku: 'RE-1', status: 'active' }];
+  const view = catalogView(rows, { items, nickname: { A: 'POLIPLAST SRL', B: 'FOAMFACTORY' } });
+  assert.equal(view.rows[0].state.label, 'Gana otra publicación nuestra');
+  assert.match(view.rows[0].winner, /FOAMFACTORY/);
+  assert.equal(view.counts.losing, 0);
+  assert.equal(view.counts.own, 1);
+  assert.deepEqual(filterCatalog(view.rows, { state: 'pierdo' }), []);
+  assert.equal(filterCatalog(view.rows, { state: 'propio' }).length, 1);
+});

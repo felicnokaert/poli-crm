@@ -10,6 +10,9 @@ const STATUS = {
 const statusOf = (value) => STATUS[value] || { label: 'Sin dato', tone: 'muted', order: 4 };
 const pct = (part, whole) => (part != null && whole ? Math.round(((part - whole) / whole) * 1000) / 10 : null);
 const REVIEW = { label: 'Revisar', tone: 'warn', order: 3.5 };
+// 1/12 (Felipe: «el que dice que está ganando es una publicación nuestra»): ML no da el vendedor que gana, pero sí la
+// publicación; si esa publicación es nuestra (otra cuenta u otra publicación de la misma), no «perdemos».
+const OWN = { label: 'Gana otra publicación nuestra', tone: 'muted', order: 2.5 };
 
 // `items` (ml_items con id, sku, title, status) sirve para saber la presentación y si nuestra publicación está
 // pausada: un pack x12 dentro de la página de 1 unidad no «pierde», está mal ubicado (1/12).
@@ -22,7 +25,10 @@ export function catalogView(rows = [], { nickname = {}, items = [] } = {}) {
     const reference = cheapest ?? (row.winner_is_ours ? null : row.winner_price == null ? null : Number(row.winner_price));
     const check = comparePrice({ ours: ourPrice, theirs: reference, ourPack: item ? packOf(item) : 1, theirPack: packFromTitle(row.product_name) });
     const issue = check.issue ? priceIssueText(check) : '';
-    const state = issue ? REVIEW : statusOf(row.status);
+    const winnerItem = row.winner_item_id ? itemById.get(String(row.winner_item_id)) || null : null;
+    const winsSelf = Boolean(row.winner_item_id) && String(row.winner_item_id) === String(row.item_id);
+    const ownWinner = Boolean(winnerItem) && !winsSelf;
+    const state = issue ? REVIEW : ownWinner && row.status !== 'winning' ? OWN : statusOf(row.status);
     const toWin = issue ? null : row.price_to_win == null ? null : Number(row.price_to_win);
     return {
       ...row,
@@ -30,16 +36,18 @@ export function catalogView(rows = [], { nickname = {}, items = [] } = {}) {
       issue,
       listing: item ? listingStatusLabel(item.status) : '',
       account: nickname[row.seller_id] || '',
-      winner: row.winner_is_ours ? `nosotros${nickname[row.winner_seller_id] ? ` (${nickname[row.winner_seller_id]})` : ''}` : row.winner_nickname || (row.winner_seller_id ? `vendedor ${row.winner_seller_id}` : ''),
+      ownWinner,
+      winner: winsSelf ? 'esta publicación' : ownWinner ? `nosotros · ${nickname[winnerItem.seller_id] || 'otra cuenta'}${winnerItem.seller_id === row.seller_id ? ' (misma cuenta, otra publicación)' : ''}` : row.winner_is_ours ? `nosotros${nickname[row.winner_seller_id] ? ` (${nickname[row.winner_seller_id]})` : ''}` : row.winner_nickname || (row.winner_seller_id ? `vendedor ${row.winner_seller_id}` : row.winner_item_id ? 'otro vendedor' : ''),
       // Cuánto habría que bajar para ganar (solo si perdemos o compartimos y ML da el precio).
       cut: state.order <= 1 && toWin != null && ourPrice != null && toWin < ourPrice ? { amount: ourPrice - toWin, pct: pct(toWin, ourPrice) } : null,
       vsCheapest: issue ? null : cheapest != null && ourPrice != null ? pct(ourPrice, cheapest) : null,
     };
   });
   view.sort((a, b) => a.state.order - b.state.order || (a.cut?.pct ?? 0) - (b.cut?.pct ?? 0) || String(a.product_name).localeCompare(String(b.product_name)));
-  const counts = { total: view.length, losing: 0, sharing: 0, winning: 0, alone: 0, review: 0 };
+  const counts = { total: view.length, losing: 0, sharing: 0, winning: 0, alone: 0, review: 0, own: 0 };
   for (const row of view) {
     if (row.issue) counts.review += 1;
+    else if (row.state === OWN) counts.own += 1;
     else if (row.status === 'competing') counts.losing += 1;
     else if (row.status === 'sharing_first_place') counts.sharing += 1;
     else if (row.status === 'winning') counts.winning += 1;
@@ -63,7 +71,7 @@ export function catalogContext(view, { max = 12 } = {}) {
 export function filterCatalog(rows = [], { account = '', state = '', text = '' } = {}) {
   const query = String(text || '').trim().toLowerCase();
   return rows.filter((row) => (!account || String(row.seller_id) === String(account))
-    && (!state || (state === 'pierdo' ? row.state.order <= 1 : state === 'revisar' ? Boolean(row.issue) : !row.issue && row.status === state))
+    && (!state || (state === 'pierdo' ? row.state.order <= 1 : state === 'revisar' ? Boolean(row.issue) : state === 'propio' ? row.state === OWN : !row.issue && row.state !== OWN && row.status === state))
     && (!query || `${row.product_name} ${row.item_id} ${row.winner || ''}`.toLowerCase().includes(query)));
 }
 

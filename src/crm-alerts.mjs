@@ -46,7 +46,7 @@ export function mlDailyCheck({ catalog = [], mlItems = [], mlNames = {} }) {
       link: { view: 'mercadolibre', tab: 'competencia' },
     });
   }
-  const losing = view.filter((row) => !row.issue && row.status === 'competing' && active.has(String(row.item_id)));
+  const losing = view.filter((row) => !row.issue && !row.ownWinner && row.status === 'competing' && active.has(String(row.item_id)));
   if (losing.length) {
     out.push({
       type: 'ml-catalogo-perdemos', entity_id: '', source: 'ml', severity: losing.length >= 5 ? 'media' : 'baja',

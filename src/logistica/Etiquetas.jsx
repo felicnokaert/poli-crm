@@ -6,6 +6,7 @@ import { extraerEnvio, pareceEnvioML } from './etiquetasCodigo.mjs';
 import { getPersona, getDeposito, adminDeApp, setIdentidad, personaDeLaApp, elegirPersona } from './identidad.js';
 import './dosificado.css';
 import './etiquetas.css';
+import { withTimeout } from '../friendly-error.mjs';
 import Devoluciones from './Devoluciones.jsx';
 import { cortesDeHoy, cortesPorLlegada, equipo, despachoDe, historicoCortes, sumaHistorico } from './tableroCortes.mjs';
 import { ATAJOS_HIST, MAX_DIAS_HIST, rangoHist, rangoValido, totalesHist } from './historico-rango.mjs';
@@ -150,9 +151,13 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
 
   const recargar = useCallback(async () => { try { setEscaneos(await cargarEscaneos()); } catch (e) { /* se reintenta */ } }, []);
 
+  // 1/12: con señal débil, a los 7 s avisa y ofrece «Reintentar» (antes quedaba ~10 s en «Cargando…»).
+  const [intento, setIntento] = useState(0);
   useEffect(() => {
-    cargarEscaneos().then((e) => { setEscaneos(e); setEstado('ok'); }).catch(() => setEstado('error'));
-  }, []);
+    let vivo = true;
+    withTimeout(cargarEscaneos(), 7000).then((e) => { if (!vivo) return; setEscaneos(e); setEstado('ok'); }).catch(() => { if (vivo) setEstado('error'); });
+    return () => { vivo = false; };
+  }, [intento]);
   useEffect(() => { const t = setInterval(recargar, 15000); return () => clearInterval(t); }, [recargar]);
 
   const porId = useMemo(() => new Map(escaneos.map((e) => [e.envio, e])), [escaneos]);
@@ -258,7 +263,7 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
   };
 
   if (estado === 'cargando') return <section className="panel logi-dosif logi-etq"><Splash texto="Cargando etiquetas" /></section>;
-  if (estado === 'error') return <section className="panel logi-dosif logi-etq"><div className="form-notice logi-error">No se pudo cargar Etiquetas. Revisá la conexión y volvé a abrir la pantalla.</div></section>;
+  if (estado === 'error') return <section className="panel logi-dosif logi-etq"><div className="form-notice logi-error" role="alert">No se pudo cargar Etiquetas: la señal está débil o no hay conexión. <button type="button" className="secondary" onClick={() => { setEstado('cargando'); setIntento((n) => n + 1); }}>Reintentar</button></div></section>;
 
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
   const deHoy = escaneos.filter((e) => new Date(e.creado) >= hoy);

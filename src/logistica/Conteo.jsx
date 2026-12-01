@@ -239,8 +239,8 @@ function ConteoInterno({ admin = null, pantalla = '' }) {
   const [intento, setIntento] = useState(0); // «Reintentar» vuelve a cargar sin recargar toda la app
   useEffect(() => {
     let vivo = true;
-    // 28/11 (QA): sin red la carga no termina nunca; a los 15 s se muestra el aviso con «Reintentar» (como Etiquetas y Dosificado).
-    const limite = setTimeout(() => { if (vivo) setAppState((e) => (e === 'loading' ? 'error' : e)); }, 15000);
+    // 28/11 (QA): sin red la carga no termina nunca; a los 7 s (1/12, antes 15) se muestra el aviso con «Reintentar».
+    const limite = setTimeout(() => { if (vivo) setAppState((e) => (e === 'loading' ? 'error' : e)); }, 7000);
     (async () => {
       try {
         let cfg = await getShared(CONFIG_KEY, null);
@@ -643,7 +643,7 @@ function ConteoInterno({ admin = null, pantalla = '' }) {
   }
   if (appState === 'error') {
     return (<div className="pantalla-centro">
-      <div className="cargando-txt">No se pudo cargar el conteo. Revisá la conexión y probá de nuevo.</div>
+      <div className="cargando-txt" role="alert">No se pudo cargar el conteo: la señal está débil o no hay conexión. Probá de nuevo.</div>
       <button type="button" className="primary" style={{ marginTop: 16 }} onClick={() => { setAppState('loading'); setIntento((n) => n + 1); }}>Reintentar</button>
     </div>);
   }

@@ -5,6 +5,7 @@ import { usePaged, Pager } from '../Pager.jsx';
 import { FAMILIAS_QUIMICAS } from './catalogoApps.mjs';
 import { getPersona, getDeposito, setDeposito as setDepositoCompartido, setIdentidad } from './identidad.js';
 import './dosificado.css';
+import { withTimeout } from '../friendly-error.mjs';
 
 // Dosificado NATIVO de Poliplast App (28/11, Felipe: «una sola app, como Contabilium»). Es la misma pantalla de la app de
 // conteo (poliplast-app src/Dosificado.jsx), con la misma base y la misma lógica: guardado en vivo, kits, registros y resumen.
@@ -112,9 +113,13 @@ export default function Dosificado({ tab: tabApp = '', onTab = null, persona = '
 
   const avisar = useCallback((msg, err) => { clearTimeout(toastT.current); setToast({ msg, err }); toastT.current = setTimeout(() => setToast(null), 3200); }, []);
 
+  // 1/12: con señal débil, a los 7 s avisa y ofrece «Reintentar» (antes quedaba ~10 s en «Cargando…»).
+  const [intento, setIntento] = useState(0);
   useEffect(() => {
-    Promise.all([cargarCatalogo(), cargarConfig()]).then(([c, k]) => { setCatalogo(c); setCfg(k); setEstado('ok'); }).catch(() => setEstado('error'));
-  }, []);
+    let vivo = true;
+    withTimeout(Promise.all([cargarCatalogo(), cargarConfig()]), 7000).then(([c, k]) => { if (!vivo) return; setCatalogo(c); setCfg(k); setEstado('ok'); }).catch(() => { if (vivo) setEstado('error'); });
+    return () => { vivo = false; };
+  }, [intento]);
 
   const guardarEnCatalogo = useCallback((it) => setCatalogo((c) => [...c.filter((x) => x.sku !== it.sku), it].sort((a, b) => a.sku.localeCompare(b.sku))), []);
   const guardarVarios = useCallback((items) => setCatalogo((c) => { const m = new Map(c.map((x) => [x.sku, x])); items.forEach((i) => m.set(i.sku, { ...(m.get(i.sku) || {}), ...i })); return [...m.values()].sort((a, b) => a.sku.localeCompare(b.sku)); }), []);
@@ -130,7 +135,7 @@ export default function Dosificado({ tab: tabApp = '', onTab = null, persona = '
         </div>
       )}
       {estado === 'cargando' && <Splash texto="Cargando dosificado" />}
-      {estado === 'error' && <div className="form-notice logi-error">No se pudo cargar el dosificado. Revisá la conexión y volvé a abrir la pantalla.</div>}
+      {estado === 'error' && <div className="form-notice logi-error" role="alert">No se pudo cargar el dosificado: la señal está débil o no hay conexión. <button type="button" className="secondary" onClick={() => { setEstado('cargando'); setIntento((n) => n + 1); }}>Reintentar</button></div>}
       {estado === 'ok' && (
         <div key={tab} className="dz-vista">
           {tab === 'cargar' && <Cargar catalogo={catalogo} cfg={cfg} avisar={avisar} guardarEnCatalogo={guardarEnCatalogo} irKits={(sku) => { setKitEditor({ sku: sku || '' }); setTab('kits'); }} irRegistros={() => setTab('registros')} />}

@@ -1,6 +1,6 @@
 import { isPreviewSite } from "./demo-mode.mjs";
 import { X } from "lucide-react";
-import { useModalEscape } from "./app-shared";
+import { useDialogFocus } from "./use-dialog-focus.js";
 
 // Los atajos ("/" y "n") solo se anunciaban con un title (tooltip al pasar
 // el mouse), poco visible. Este panel los lista de forma explícita desde el
@@ -11,7 +11,8 @@ import { useModalEscape } from "./app-shared";
 // de muchas otras props) y porque, al no depender de nada de App() más allá
 // de onClose, no había motivo para que viviera anidado ahí.
 export function ShortcutsHelp({ onClose }) {
-  useModalEscape(onClose);
+  // 1/12: ventana accesible (rol de diálogo, foco adentro, Tab no se escapa, Escape cierra).
+  const ref = useDialogFocus(true, onClose);
   const shortcuts = [
     ["Ctrl + K", "Buscar empresas, tareas y prospectos en toda la app"],
     ["/", "Buscar en la pantalla actual"],
@@ -21,13 +22,17 @@ export function ShortcutsHelp({ onClose }) {
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <section
+        ref={ref}
         className="modal shortcuts-help"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="shortcuts-help-title"
+        tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
       >
         <div className="modal-head">
           <div>
-            <span className="eyebrow">Ayuda</span>
-            <h2>Guía y atajos</h2>
+                        <h2 id="shortcuts-help-title">Guía y atajos</h2>
           </div>
           <button
             type="button"

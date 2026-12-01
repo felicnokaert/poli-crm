@@ -13,6 +13,7 @@ import { DECISION_LABEL, filterMissing, draftSpecs, missingFromShopify, missingR
 import { familyOf, familyRank, familiaConSugerencia } from "./shopify-family.mjs";
 import { orderBrief, orderMessage, orderWhatsApp } from "./shopify-order-brief.mjs";
 import { PICKUP_LIMIT_DAYS, SHIP_LIMIT_HOURS, operationSummary, pendingOrders } from "./shopify-operation.mjs";
+import { OfflineNotice } from "./StateNotice.jsx";
 
 // Ventas → Shopify (24/10, etapas 1 y 2): espejo de SOLO LECTURA de la tienda. Resumen, "Qué mejorar" (lo que le falta a cada
 // producto) y Productos. No cambia nada en Shopify; las propuestas de precios y de variantes vienen en otras etapas.
@@ -546,7 +547,7 @@ export function ShopifyBoard({ supabase, session, isAdmin, hiddenTabs = null, em
       <div key={tab} className="ml-pane">
         {data.status === "loading" && <div className="ml-skeleton" role="status" aria-label="Cargando Shopify"><i /><i /><i /><i /></div>}
         {data.status === "error" && <Empty text="No se pudieron leer los datos de Shopify." />}
-        {data.status === "offline" && <Empty text="Shopify está en la versión en línea." />}
+        {data.status === "offline" && <OfflineNotice what="Shopify" />}
         {(data.status === "missing" || (data.status === "ready" && data.products.length === 0)) && <Setup status={data.status} isAdmin={isAdmin} />}
         {data.status === "ready" && data.products.length > 0 && tab === "resumen" && (
           <>

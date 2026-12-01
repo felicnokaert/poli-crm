@@ -838,6 +838,7 @@ export default function App() {
           onReport={() => setShowReport(true)}
           notifications={<NotificationBell items={notificationItems} prefs={notifyPrefs} onPrefs={(next) => setData((current) => ({ ...current, notificationPrefs: cleanPrefs(next) }))} read={data.notificationsRead || EMPTY_ARRAY} onRead={markNotificationsRead} onNavigate={(item) => { if (item.taskId) setSelectedTaskId(item.taskId); else { if (item.clientsTab) setClientsTab(item.clientsTab); setView(item.view); } }} />}
           profileLabel={data.profileName || session?.user?.email || ""}
+          onOpenProfile={() => setView("profile")}
           onLogConversation={LOG_CONVERSATION_VIEWS.includes(view) ? () => setShowForm(true) : null}
         />
         {previewSite && onlineConfigured && typeof window !== "undefined" && window.__poliplastReadOnly && (

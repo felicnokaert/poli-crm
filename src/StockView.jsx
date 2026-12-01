@@ -12,6 +12,7 @@ import { weeklyTotals } from "./stock-weekly.mjs";
 import { WeeklyBars } from "./WeeklyBars.jsx";
 import { MOTIVOS, avisoSkuExistente, cargarEliminados, eliminarProducto, restaurarProducto, sinEliminados } from "./productos-eliminados.mjs";
 import { conteoSkus, dosifSkus, esQuimico, faltantes, faltantesCsv } from "./logistica/catalogoApps.mjs";
+import { ErrorNotice } from "./StateNotice.jsx";
 
 // Stock en una sola hoja (Felipe 27/11): una fila por producto con el último conteo de Villa Domínico y de Mar del Plata
 // (app de conteo, tal como se contó) y el stock de Contabilium de cada depósito. Solo lee.
@@ -587,7 +588,7 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
           <p className="muted small">Contabilium, todas las empresas: FC y COT suman, NC y NCT restan; USD sin IVA al dólar del día de cada factura.</p>
         </details>
       ) : null}
-      {!data ? <p className="muted">Leyendo los conteos…</p> : data.error ? <p className="form-notice">{data.error}</p> : filtered.length === 0 ? <p className="muted">No hay productos con ese filtro.</p> : (
+      {!data ? <p className="muted">Leyendo los conteos…</p> : data.error ? <ErrorNotice error={data.error} /> : filtered.length === 0 ? <p className="muted">No hay productos con ese filtro.</p> : (
         <>
         <div className="stock-table" role="table">
           <div className="stock-row stock-row-sheet dyn stock-head" role="row" style={{ "--stock-cols": gridTemplate(shownColumns) }}>

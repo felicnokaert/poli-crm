@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { monthLabel } from "./human-format.mjs";
 import { AlertTriangle, CalendarCheck, CheckCircle2, Download, FileUp, Pencil, Plus, ReceiptText, Target, Trash2, X } from 'lucide-react';
 import CommissionFloorPanel from './CommissionFloorPanel.jsx';
 import { blankSale, computeGoalProgress, duplicateSale, GOAL_METRICS, netAmountInArs, normalizedSale, pointOfSaleMapFrom, quarterKey, saleCommission, salesToCsv, unitByCuitFrom, unitsMapFrom, commissionFloorMonths, saleCommissionWithFloor, freezeClosedMonths } from './sales-model.mjs';
@@ -340,7 +341,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
       <article className="metric-card"><Target size={20}/><span>Neto en pesos</span><strong>{money(net)}</strong></article>
       <article className="metric-card"><CheckCircle2 size={20}/><span>Comisión estimada</span><strong>{money(commission)}</strong></article>
       <article className="metric-card"><CheckCircle2 size={20}/><span>Comisión cobrada</span><strong>{money(collectedCommission)}</strong></article>
-      <article className="metric-card"><CalendarCheck size={20}/><span>Período</span><strong>{month || 'Todos'}</strong></article>
+      <article className="metric-card"><CalendarCheck size={20}/><span>Período</span><strong>{month ? monthLabel(month) : 'Todos'}</strong></article>
     </section>
     <GoalsPanel goals={Array.isArray(goals) ? goals : []} sales={items} businessUnits={businessUnits} currentMonth={currentMonth} currentQuarter={currentQuarter} onSaveGoal={onSaveGoal} onDeleteGoal={onDeleteGoal}/>
     <SalesHistory sales={items} goals={Array.isArray(goals) ? goals : []} units={units} unitNames={unitNames} onPickPeriod={(mode, key) => {

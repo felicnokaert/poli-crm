@@ -8,6 +8,7 @@ import { navForAccess } from "./team-access.mjs";
 import { countUse, pinToggle, quickAccessIds, readQuick, saveQuick } from "./quick-access.mjs";
 import { Star } from "lucide-react";
 import { isChannelAdmin } from "./user-channels.mjs";
+import { useDialogFocus } from "./use-dialog-focus.js";
 
 // Menú lateral de Poliplast App (rama de prueba, 25/11): 7 grupos según docs/PLAN_POLIPLAST_APP.md.
 // Lo marcado como futuro (Recibos, Facturación, Compras) abre una vista «próximamente». Etiquetas, Conteo y Dosificado son la app de conteo real (28/11).
@@ -100,12 +101,8 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
   const tabbar = tabbarIds(quickIds, allowed.map(([id]) => id)).map((id) => allowed.find(([itemId]) => itemId === id)).filter(Boolean);
   const badgeFor = (id) => (id === "tasks" ? overdueTaskCount : id === "inbox" ? inboxSignalCount : 0);
   const pick = (id) => { setSheet(false); onSelect(id); };
-  useEffect(() => {
-    if (!sheet) return undefined;
-    const onKey = (event) => { if (event.key === "Escape") setSheet(false); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [sheet]);
+  // 1/12: el menú del celular es una ventana accesible (foco adentro, Tab no se escapa, Escape cierra).
+  const sheetRef = useDialogFocus(sheet, () => setSheet(false));
   // Al entrar a una pantalla se abre su sección; después se puede cerrar igual (23/10, Felipe: "Canales online
   // no deja minimizarlo": antes la sección donde estabas parado quedaba siempre abierta y el botón no hacía nada).
   useEffect(() => {
@@ -155,6 +152,7 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
             {!solo && <button
               type="button"
               className="nav-group-title"
+              aria-expanded={!collapsed}
               onClick={() =>
                 // Acordeón (26/11, Felipe): al abrir un grupo se cierran los demás.
                 setCollapsedNavGroups((current) =>
@@ -172,10 +170,15 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
               <p className="nav-hint">Tocá la <Star size={11} /> de cualquier pantalla para fijarla acá. Lo que más usás aparece solo.</p>
             )}
             {!collapsed &&
-              items.map(([id, label, Icon]) => (
+              items.map(([id, label, Icon]) => {
+                const pinned = (quick.pins || []).includes(id);
+                // 1/12: la estrella es un botón propio, al lado (antes era un botón dentro de otro y no se alcanzaba con el teclado).
+                return (
+                <div className={`nav-item${mini ? "" : " has-pin"}`} key={id}>
                 <button
-                  key={id}
+                  type="button"
                   className={view === id ? "active" : ""}
+                  aria-current={view === id ? "page" : undefined}
                   onClick={() => onSelect(id)}
                   aria-label={mini ? label : undefined}
                   onMouseEnter={(event) => showTip(event, label)}
@@ -183,8 +186,7 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
                   onFocus={(event) => showTip(event, label)}
                   onBlur={() => setTip(null)}
                 >
-                  <Icon size={19} /> <span className="nav-label">{label}</span>
-                  {!mini && <span role="button" tabIndex={-1} className={`nav-pin${(quick.pins || []).includes(id) ? " is-pinned" : ""}`} title={(quick.pins || []).includes(id) ? "Sacar de Acceso rápido" : "Fijar en Acceso rápido"} onClick={(event) => { event.stopPropagation(); togglePin(id); }}><Star size={13} /></span>}
+                  <Icon size={19} aria-hidden="true" /> <span className="nav-label">{label}</span>
                   {id === "tasks" && overdueTaskCount > 0 && (
                     <span className="nav-badge" aria-label={`${overdueTaskCount} tareas vencidas`}>
                       {overdueTaskCount}
@@ -196,7 +198,19 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
                     </span>
                   )}
                 </button>
-              ))}
+                {!mini && (
+                  <button
+                    type="button"
+                    className={`nav-pin${pinned ? " is-pinned" : ""}`}
+                    aria-pressed={pinned}
+                    aria-label={pinned ? `Sacar ${label} de Acceso rápido` : `Fijar ${label} en Acceso rápido`}
+                    title={pinned ? "Sacar de Acceso rápido" : "Fijar en Acceso rápido"}
+                    onClick={() => togglePin(id)}
+                  ><Star size={13} aria-hidden="true" /></button>
+                )}
+                </div>
+                );
+              })}
           </div>
         );
       })}
@@ -239,21 +253,21 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
       </button>
     </nav>
     {sheet && (
-      <div className="mobile-sheet" role="dialog" aria-modal="true" aria-label="Menú de la app">
+      <div className="mobile-sheet" role="dialog" aria-modal="true" aria-label="Menú de la app" ref={sheetRef} tabIndex={-1}>
         <div className="mobile-sheet-head">
           <strong>¿Adónde vas?</strong>
           <button type="button" onClick={() => setSheet(false)} aria-label="Cerrar menú"><X size={22} /> Cerrar</button>
         </div>
         <p className="mobile-sheet-tip">Tocá la ⭐ de una pantalla para tenerla en la barra de abajo (hasta 3).</p>
         <div className="mobile-sheet-body">
-          {groups.map(([group, items]) => (
+          {groups.filter(([, items]) => items.length > 0).map(([group, items]) => (
             <section key={group}>
               <h3>{group}</h3>
               <div className="mobile-sheet-list">
                 {items.map(([id, label, Icon]) => (
                   <div key={id} className="mobile-sheet-row">
-                    <button type="button" className={view === id ? "active" : ""} onClick={() => pick(id)}>
-                      <Icon size={22} /><span>{label}</span>
+                    <button type="button" className={view === id ? "active" : ""} aria-current={view === id ? "page" : undefined} onClick={() => pick(id)}>
+                      <Icon size={22} aria-hidden="true" /><span>{label}</span>
                       {badgeFor(id) > 0 && <b className="nav-badge">{badgeFor(id)}</b>}
                     </button>
                     {id !== "dashboard" && <button type="button" className={`mobile-sheet-pin${(quick.pins || []).includes(id) ? " is-pinned" : ""}`} aria-pressed={(quick.pins || []).includes(id)} aria-label={(quick.pins || []).includes(id) ? `Sacar ${label} de la barra de abajo` : `Poner ${label} en la barra de abajo`} onClick={() => togglePin(id)}><Star size={18} /></button>}

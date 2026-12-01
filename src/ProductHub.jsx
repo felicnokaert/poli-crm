@@ -7,6 +7,7 @@ import { InfoTip } from "./StockView.jsx";
 import { cachedHub, loadKits, loadProductHub } from "./product-hub-data.js";
 import { MlCatalogLink } from "./MlCatalogLink.jsx";
 import { PhotoBulkUpload } from "./PhotoBulkUpload.jsx";
+import { OfflineNotice } from "./StateNotice.jsx";
 
 // 20/11: Productos = una ficha por SKU que junta cotizador, Mercado Libre y Shopify, con dónde conviene venderlo
 // y avisos (⚠ precio raro, catálogo perdido, calidad, tendencia). Solo mira: no cambia nada en ningún canal.
@@ -204,7 +205,7 @@ function ProductChannels({ supabase, isAdmin = false, userEmail = "" }) {
   const masCatalogo = isAdmin ? [...MAS_CATALOGO, ["foto-revisar", "Foto sin revisar"]] : MAS_CATALOGO;
 
   if (state.status === "loading") return <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div>;
-  if (state.status === "offline") return <section className="panel"><p className="muted">Productos necesita la cuenta en línea.</p></section>;
+  if (state.status === "offline") return <OfflineNotice what="Productos" />;
   if (state.status === "error") return <section className="panel"><p className="muted">No se pudieron leer los productos. Probá de nuevo en un rato.</p></section>;
 
   return (

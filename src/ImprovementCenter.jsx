@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import { CHANNELS, mlEntries, percentClean, shopifyEntries, snapshotRows, trendOf, workList } from "./improvement-center.mjs";
 import { Empty } from "./ui-primitives";
+import { OfflineNotice } from "./StateNotice.jsx";
 
 // Centro de mejoras (24/10): la lista de trabajo para dejar limpios Mercado Libre y Shopify. Cuánto falta de cada cosa,
 // cómo viene bajando y un "Ver cuáles" que lleva directo a esas publicaciones o productos. Solo lee; no cambia nada afuera.
@@ -90,7 +91,7 @@ export function ImprovementCenter({ supabase, session = null, isAdmin, onOpen })
   }, [isAdmin, state, ml, shopify, supabase, today]);
 
   if (state.status === "loading") return <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div>;
-  if (state.status === "offline") return <Empty text="El Centro de mejoras está en la versión en línea." />;
+  if (state.status === "offline") return <OfflineNotice what="Mejoras" />;
   if (state.status === "error") return <Empty text="No se pudieron leer los datos." />;
 
   const history = state.history || [];

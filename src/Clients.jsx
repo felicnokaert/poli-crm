@@ -78,6 +78,7 @@ function ClientsBase({ clients, query, setQuery, onOpenClient, onMergeClients, m
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Empresa, CUIT, contacto, teléfono…"
+            aria-label="Buscar empresa, CUIT, contacto o teléfono"
             title="Presioná / para buscar"
           />
         </label>
@@ -306,6 +307,7 @@ export function Contacts({ clients, query, setQuery, onOpenClient, searchInputRe
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Persona, empresa, teléfono o email…"
+            aria-label="Buscar persona, empresa, teléfono o email"
             title="Presioná / para buscar"
           />
         </label>

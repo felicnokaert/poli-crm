@@ -2651,3 +2651,9 @@ button.billing-bar.is-active span, button.billing-bar:hover span { opacity: 1; }
 button.billing-bar:focus-visible { outline: 2px solid var(--brand-red, #ed1c24); outline-offset: 2px; border-radius: 6px; }
 .billing-picked { margin: 0; }
 @media (max-width: 760px) { .billing-bar-value { font-size: 10px; } button.billing-bar.is-active em { display: block; font-weight: 700; } }
+
+/* 01/12 Productos en dos pestañas fijas (Productos · Mejoras); fotos en la ficha. */
+.ph-tabs { width: fit-content; max-width: 100%; position: sticky; top: 0; z-index: 5; }
+.ph-upload { margin: 8px 0 12px; }
+.ph-photo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
+.ph-photo-ml { width: 72px; height: 72px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--color-border); }

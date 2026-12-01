@@ -2398,8 +2398,14 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 /* 30/11 (Felipe: Stock «se ve horrible» en el celular con «Sitio para computadora»): la hoja pasa a tarjetas según el ANCHO
    DE LA CAJA (no de la pantalla), así no se apretujan 11 columnas en 700 px. Período de ventas arriba (1, 3, 6, 12 meses). */
 .stock-view { container-type: inline-size; }
-.stock-meses { flex: 0 0 auto; }
-.stock-meses button { white-space: nowrap; }
+.stock-meses-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.stock-meses-title { font-size: 13px; font-weight: 700; color: var(--color-text-mid); }
+.stock-meses { flex: 1 1 auto; min-width: 0; }
+.stock-meses button { white-space: nowrap; padding: 7px 9px; }
+@container (max-width: 520px) { .stock-meses-wrap { width: 100%; } .stock-meses { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); } .stock-meses button { padding: 7px 4px; font-size: 13px; } }
+.stock-tip { position: relative; display: inline-flex; vertical-align: middle; }
+.stock-tip-box { position: fixed; z-index: 1000; box-sizing: border-box; padding: 8px 10px; border-radius: var(--radius-sm); background: #1f2328; color: #fff; font-size: 12.5px; font-weight: 500; line-height: 1.4; white-space: normal; box-shadow: 0 4px 16px #0003; }
+.stock-en-catalogo { display: inline-flex; align-items: center; gap: 4px; }
 @container (max-width: 1050px) {
   .stock-head { display: none; }
   .stock-sort-select { display: block; }

@@ -6,12 +6,14 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import App from './App'
 import type { Api } from './lib/api'
 import { usarApi, usarClienteDeLaApp } from './lib/cliente'
+import { usarExtraPedido, type ExtraPedido } from './lib/extensiones'
 
 export { default as estilosEntregas } from './styles.css?raw'
 export { default as estilosTablero } from './components/pantalla.css?raw'
 export { crearDemoApi } from './dev/demoApi'
 
-export function EntregasNativa({ cliente, soloLectura = false, apiPrueba }: { cliente: SupabaseClient | null; soloLectura?: boolean; apiPrueba?: Api }) {
+export function EntregasNativa({ cliente, soloLectura = false, apiPrueba, extraPedido }: { cliente: SupabaseClient | null; soloLectura?: boolean; apiPrueba?: Api; extraPedido?: ExtraPedido }) {
+  usarExtraPedido(extraPedido)
   // Antes del primer dibujo: el resto de Entregas lee `api` al usarlo. `apiPrueba`: datos de ejemplo (revisión visual).
   useState(() => { if (apiPrueba) usarApi(apiPrueba); else if (cliente) usarClienteDeLaApp(cliente, { soloLectura }); return true })
   return <App nativo />

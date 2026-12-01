@@ -1,3 +1,4 @@
+import { dibujarExtraPedido } from '../lib/extensiones'
 import {
   AlertCircle, ArrowLeft, Copy, ExternalLink, FileText, HandCoins, Image as ImageIcon, Link2, MessageCircle, MessageSquare, Paperclip,
   Mail, Pencil, PenLine, PlusCircle, Printer, Send, Share2, Trash2, Truck,
@@ -180,6 +181,9 @@ export function PedidoDetalle({ idOCodigo }: { idOCodigo: string }) {
             </div>
             <Progreso p={p} />
           </section>
+
+          {/* 01/12: lo que agrega Poliplast App (facturas pendientes de este cliente); en Poli-Entregas suelto no aparece nada */}
+          {dibujarExtraPedido(p)}
 
           {/* Datos */}
           <section className="panel">

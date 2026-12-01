@@ -29,3 +29,13 @@ export function familyOf(product = {}) {
 }
 
 export const familyRank = (family) => { const index = FAMILIES.indexOf(family); return index === -1 ? FAMILIES.length : index; };
+
+/** 01/12 (Felipe): para «Ordenar catálogo» con TODOS los productos. Sin familia (tipo vacío o «Otros») → «General», con
+ *  «Familia sugerida» si el título hace pensar en una (mismas reglas, mirando el título). */
+export function familiaConSugerencia(product = {}) {
+  const base = familyOf(product);
+  if (base.family !== 'Otros' && plain(product.product_type || '')) return { ...base, sugerida: '' };
+  const titulo = plain(product.title || '');
+  const sugerida = RULES.find(([, test]) => test(plain(product.vendor || ''), titulo))?.[0] || '';
+  return { family: 'General', subfamily: tidy(product.product_type) || 'Sin tipo', sugerida };
+}

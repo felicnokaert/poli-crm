@@ -29,7 +29,7 @@ async function leerTodo(query, size = 1000, max = 20000) {
 }
 
 // Arma las facturas (con sus renglones y el CUIT del cliente) a partir de filas de contabilium_comprobantes.
-async function armarFacturas(supabase, comps) {
+export async function armarFacturas(supabase, comps) {
   const items = [];
   for (let i = 0; i < comps.length; i += 150) {
     const ids = comps.slice(i, i + 150).map((c) => c.id);
@@ -78,7 +78,7 @@ async function cargar(supabase, desde) {
 }
 
 /** Facturas (y COT) de un cliente, de cualquier fecha, para «Asociar factura» a un remito. */
-async function facturasDelCliente(supabase, cliente) {
+export async function facturasDelCliente(supabase, cliente) {
   let rows = [];
   if (cliente.cuit) {
     const { data: fichas } = await supabase.from("contabilium_clientes").select("company,id").eq("cuit", cliente.cuit).limit(20);
@@ -236,7 +236,7 @@ export default function EntregasParciales({ supabase, soloLectura = false }) {
       {!res ? <p className="muted">Cargando…</p> : <>
         <div className="ep-kpis">
           <button type="button" className={filtro === "por-confirmar" ? "selected" : ""} onClick={() => setFiltro(filtro === "por-confirmar" ? "alertas" : "por-confirmar")}><b>{totales.porConfirmar}</b><span>Por confirmar</span></button>
-          <button type="button" className={`mal${filtro === "sin-factura" ? " selected" : ""}`} onClick={() => setFiltro(filtro === "sin-factura" ? "alertas" : "sin-factura")}><b>{totales.sinFactura}</b><span>Remitos sin factura</span></button>
+          <button type="button" className={`mal${filtro === "sin-factura" ? " selected" : ""}`} onClick={() => setFiltro(filtro === "sin-factura" ? "alertas" : "sin-factura")}><b>{totales.sinFactura}</b><span>Sin factura asociada</span></button>
           <button type="button" className={filtro === "pendientes" ? "selected" : ""} onClick={() => setFiltro(filtro === "pendientes" ? "alertas" : "pendientes")}><b>{totales.pendientes}</b><span>Facturas con pendiente</span></button>
         </div>
         <div className="list-toolbar">
@@ -252,7 +252,7 @@ export default function EntregasParciales({ supabase, soloLectura = false }) {
               <button type="button" className="ep-cliente-head" onClick={() => setAbierto(open ? "" : c.clave)} aria-expanded={open}>
                 <span><strong>{c.cliente || c.cuit}</strong></span>
                 <span className="ep-chips">
-                  {c.sinFactura ? <span className="badge danger">{c.sinFactura} sin factura</span> : null}
+                  {c.sinFactura ? <span className="badge danger">{c.sinFactura} sin factura asociada</span> : null}
                   {c.porConfirmar ? <span className="badge warn">{c.porConfirmar} por confirmar</span> : null}
                   {c.pendiente ? <span className="badge">{c.pendiente} con pendiente</span> : null}
                 </span>

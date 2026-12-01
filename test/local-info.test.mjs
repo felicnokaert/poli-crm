@@ -61,3 +61,24 @@ test('al escribir una ciudad aparecen sugerencias y al elegir una se suma con su
   await screen.findAllByText(/20°/);
   cleanup();
 });
+
+test('parseDollar y formatPesos: la píldora del dólar BNA', async () => {
+  const { parseDollar, formatPesos } = await import('../src/local-info.mjs');
+  assert.deepEqual(parseDollar({ rate: 1600, quotationDate: '1/12/2026', fetchedAt: '2026-12-01T20:00:00Z' }), { rate: 1600, date: '1/12/2026', fetchedAt: '2026-12-01T20:00:00Z' });
+  assert.equal(parseDollar({ error: 'No se pudo consultar BNA' }), null);
+  assert.equal(parseDollar({ rate: 0 }), null);
+  assert.equal(formatPesos(1600), '$1.600');
+  assert.equal(formatPesos(1532.5), '$1.532,50');
+});
+
+test('el componente muestra la píldora del dólar BNA cuando el servidor responde', async () => {
+  const React = (await import('react')).default;
+  const { render, screen, cleanup } = await import('@testing-library/react');
+  const { loadJsxModule } = await import('./helpers/load-jsx.mjs');
+  const { LocalInfo } = await loadJsxModule('src/LocalInfo.jsx');
+  const fetcher = async (url) => ({ ok: true, json: async () => (String(url) === '/api/dolar' ? { rate: 1600, quotationDate: '1/12/2026', fetchedAt: '2026-12-01T20:00:00Z' } : { current: { temperature_2m: 12.2, weather_code: 0 }, timezone: 'America/Argentina/Buenos_Aires' }) });
+  render(React.createElement(LocalInfo, { fetcher }));
+  const chip = await screen.findByText(/Dólar BNA \$1\.600/);
+  assert.match(chip.closest('[title]').getAttribute('title'), /Banco Nación/);
+  cleanup();
+});

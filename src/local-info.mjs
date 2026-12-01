@@ -48,3 +48,16 @@ export function parseGeocodeList(json) {
     timezone: hit.timezone || HOME_TZ,
   }));
 }
+
+// Píldora «Dólar BNA» (Felipe 1/12): billete vendedor del Banco Nación, el mismo que usan el cotizador y Productos.
+export const DOLLAR_URL = '/api/dolar';
+export function parseDollar(json) {
+  const rate = Number(json?.rate);
+  if (!Number.isFinite(rate) || rate <= 0) return null;
+  return { rate, date: json.quotationDate || '', fetchedAt: json.fetchedAt || '' };
+}
+export function formatPesos(value) {
+  const number = Number(value);
+  const decimals = Number.isInteger(number) ? 0 : 2;
+  return `$${number.toLocaleString('es-AR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
+}

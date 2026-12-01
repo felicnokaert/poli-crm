@@ -1086,7 +1086,7 @@ export default function App() {
         {/* 28/11 (Felipe: «una sola app, no una adentro de otra»): Entregas es una pantalla NATIVA (sin iframe). */}
         {view === "entregas" && !demo && (
           <Suspense fallback={<Splash text="Cargando entregas…" />}>
-            <EntregasNativa supabase={onlineConfigured && session ? supabase : null} access={previewAccess} readOnly={Boolean(typeof window !== "undefined" && window.__poliplastReadOnly)} />
+            <EntregasNativa supabase={onlineConfigured && session ? supabase : null} access={previewAccess} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} readOnly={Boolean(typeof window !== "undefined" && window.__poliplastReadOnly)} />
           </Suspense>
         )}
         {view === "entregas" && demo && <EntregasEmbed base="/entregas-maqueta/" access={previewAccess} who={isExpedition ? expeditionWho : null} />}

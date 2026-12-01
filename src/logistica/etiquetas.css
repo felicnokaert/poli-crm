@@ -217,6 +217,7 @@
 .prep-grupo-tit { font-weight: 700; margin: 12px 0 4px; }
 .prep-fila { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 52px); gap: 4px 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--dz-borde, #e6e6e8); }
 .prep-prod { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.prep-prod .etq-meta { display: block; }
 .prep-num { text-align: right; font-variant-numeric: tabular-nums; }
 .prep-num .dz-label { display: block; font-size: 10px; margin: 0; }
 .prep-atr { color: #c9151c; font-weight: 700; }

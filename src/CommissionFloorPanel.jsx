@@ -13,12 +13,15 @@ export default function CommissionFloorPanel({ floor, units, months, month, firs
   useEffect(() => { if (month) setPicked(month); }, [month]);
   const value = floorForMonth(floor, picked);
   const unitNames = Object.keys(units || {});
-  const rates = value.rates || Object.fromEntries(unitNames.map((name) => [name, Number(units[name]?.rate) || 0]));
+  const live = Object.fromEntries(unitNames.map((name) => [name, Number(units[name]?.rate) || 0]));
+  const rates = { ...live, ...(value.rates || {}) };
+  const pctOf = (rate) => Math.round((Number(rate) || 0) * 10000) / 100;
   const set = (patch) => onChange(setFloorForMonth(floor, picked, patch, { units, firstMonth, currentMonth: current }));
   const toggleUnit = (name) => set({ units: value.units.includes(name) ? value.units.filter((item) => item !== name) : [...value.units, name] });
   const isExempt = (unit, point) => value.exempt.some((item) => item.unit === unit && item.point === point);
   const toggleExempt = (unit, point) => set({ exempt: isExempt(unit, point) ? value.exempt.filter((item) => !(item.unit === unit && item.point === point)) : [...value.exempt, { unit, point }] });
-  const setRate = (name, pct) => set({ rates: { ...rates, [name]: (Number(String(pct).replace(',', '.')) || 0) / 100 } });
+  const setRate = (name, pct) => set({ rates: { [name]: pct === null ? null : (Number(String(pct).replace(',', '.')) || 0) / 100 } });
+  const closed = picked < current;
   const entry = months?.[picked];
   const progress = entry && value.amount > 0 ? Math.min(100, Math.round((entry.total / value.amount) * 100)) : 0;
   const saved = value.savedFor === picked;
@@ -55,9 +58,16 @@ export default function CommissionFloorPanel({ floor, units, months, month, firs
       {unitNames.length > 0 && (
         <fieldset className="floor-group floor-rates">
           <legend>Comisión de {monthLabel(picked)} (% sobre el neto)</legend>
-          {unitNames.map((name) => (
-            <label key={name} className="floor-rate"><span>{name}</span><input type="number" min="0" step="0.1" value={Math.round((Number(rates[name]) || 0) * 10000) / 100} onChange={(event) => setRate(name, event.target.value)} aria-label={`Comisión de ${name} en ${monthLabel(picked)}`}/><span className="muted">%</span></label>
-          ))}
+          <p className="muted small floor-rates-help">{closed ? 'Mes cerrado: queda la comisión que había (no cambia si después tocás Unidades de negocio).' : 'Por defecto manda la de Unidades de negocio. Si la cambiás acá, vale solo para este mes.'}</p>
+          {unitNames.map((name) => {
+            const own = value.rates && value.rates[name] != null && Number(value.rates[name]) !== live[name];
+            return (
+              <div key={name} className="floor-rate-row">
+                <label className="floor-rate"><span>{name}</span><input type="number" min="0" step="0.1" value={pctOf(rates[name])} onChange={(event) => setRate(name, event.target.value)} aria-label={`Comisión de ${name} en ${monthLabel(picked)}`}/><span className="muted">%</span></label>
+                <span className="muted small">{own ? <>Unidades de negocio: {pctOf(live[name])} % · <button type="button" className="link-button small" onClick={() => setRate(name, null)}>usar esa</button></> : closed ? 'congelada' : `la de Unidades de negocio`}</span>
+              </div>
+            );
+          })}
         </fieldset>
       )}
       <fieldset className="floor-group">

@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CalendarCheck, CheckCircle2, Download, FileUp, Pencil, Plus, ReceiptText, Target, Trash2, X } from 'lucide-react';
 import CommissionFloorPanel from './CommissionFloorPanel.jsx';
-import { blankSale, computeGoalProgress, duplicateSale, GOAL_METRICS, netAmountInArs, normalizedSale, pointOfSaleMapFrom, quarterKey, saleCommission, salesToCsv, unitByCuitFrom, unitsMapFrom, commissionFloorMonths, saleCommissionWithFloor } from './sales-model.mjs';
+import { blankSale, computeGoalProgress, duplicateSale, GOAL_METRICS, netAmountInArs, normalizedSale, pointOfSaleMapFrom, quarterKey, saleCommission, salesToCsv, unitByCuitFrom, unitsMapFrom, commissionFloorMonths, saleCommissionWithFloor, freezeClosedMonths } from './sales-model.mjs';
 import { FAMILIES } from './families.mjs';
 import { useConfirm } from './ConfirmDialog';
 import { SalesHistory } from './SalesHistory.jsx';
@@ -350,7 +350,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
       document.getElementById('ventas-realizadas')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
     }}/>
     <PriceMemory sales={items} />
-    <BusinessUnitsPanel businessUnits={businessUnits} onSave={onSaveBusinessUnit} onDelete={onDeleteBusinessUnit}/>
+    <BusinessUnitsPanel businessUnits={businessUnits} onSave={(unit) => { const frozen = freezeClosedMonths(commissionFloor, units, { firstMonth: firstSaleMonth }); if (frozen !== commissionFloor) onChangeCommissionFloor?.(frozen); return onSaveBusinessUnit(unit); }} onDelete={onDeleteBusinessUnit}/>
     <CommissionFloorPanel floor={commissionFloor} units={units} months={floorMonths} month={month} firstMonth={firstSaleMonth} onChange={(next) => onChangeCommissionFloor?.(next)}/>
     <section className="panel" id="ventas-realizadas">
       <div className="panel-head">

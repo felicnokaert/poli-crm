@@ -224,3 +224,18 @@
 .prep-ubic { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .prep-edit { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; margin: 6px 0; }
 .prep-fam { margin-top: 10px; }
+/* 01/12: en el celular las pestañas de Etiquetas bajan de línea (antes «Histórico» quedaba escondido a la derecha). */
+.logi-etq .logi-tabs{flex-wrap:wrap;overflow-x:visible}
+/* Histórico: desde/hasta, totales y barras por día tocables */
+.etq-hist-fechas{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:8px;font-size:13px}
+.etq-hist-fechas label{display:flex;align-items:center;gap:6px}
+.etq-hist-fechas .dz-inp{width:auto}
+.etq-hist-tot{margin-bottom:10px}
+.etq-barras-wrap{display:grid;gap:6px;margin:4px 0 12px}
+.etq-barras-dato{font-size:13px}
+.etq-barras{display:flex;align-items:flex-end;gap:4px;height:140px;overflow-x:auto;padding-bottom:18px}
+.etq-barra-dia{flex:1 0 20px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative;border:0;background:transparent;padding:0;cursor:pointer}
+.etq-barra-dia i{display:block;width:70%;min-width:8px;border-radius:4px 4px 0 0;background:#ed1c24;opacity:.75}
+.etq-barra-dia.on i{opacity:1;box-shadow:0 0 0 2px #fff,0 0 0 3px #ed1c24}
+.etq-barra-dia span{position:absolute;bottom:-16px;font-size:10px;color:#6b6c70;white-space:nowrap}
+.etq-barra-dia.on span{color:inherit;font-weight:700}

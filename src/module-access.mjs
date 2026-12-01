@@ -1,3 +1,4 @@
+import { ownsFelipeTools } from './personal-tools.mjs';
 // Permisos por módulo y submódulo (24/10). Por defecto todos ven todo; la tabla module_access guarda solo lo que se
 // le quitó a alguien. Los administradores ven siempre todo. Perfil y Datos no se pueden quitar (cada uno maneja lo suyo).
 // Ojo: esto controla lo que muestra la app. Lo que protege los datos de verdad son las reglas de la base (RLS).
@@ -31,8 +32,9 @@ export const ALWAYS_ALLOWED = ['profile', 'settings'];
 
 // Solo administradores (Felipe, 21/11): Por revisar es de Felipe e Historial (WhatsApp) queda para más adelante.
 // 28/11 (producción): «Cómo queda la app», «Equipo y cuentas» y «Avisos del equipo» también son solo de administradores.
-// 1/12 (Felipe): Prospección y el mapa de prospectos, solo administradores.
-export const ADMIN_ONLY = ['inbox', 'conversations', 'plan', 'team', 'avisos', 'prospecting'];
+export const ADMIN_ONLY = ['inbox', 'conversations', 'plan', 'team', 'avisos'];
+// 1/12 (Felipe: «dejámelo para mí SOLO»): Prospección y el mapa de prospectos, solo Felipe (misma regla que la Rutina).
+export const OWNER_ONLY = ['prospecting'];
 
 // 30/11 (Felipe): Por revisar e Historial quedan ocultos para todos (también administradores) hasta que
 // WhatsApp funcione con una o dos cuentas de prueba; si no, confunden. Para volver a mostrarlos: vaciar la lista.
@@ -47,6 +49,7 @@ export function deniedSet(rows = []) {
 
 export function canSee(email, denied, module, child = '') {
   if (PAUSED_MODULES.includes(module)) return false;
+  if (OWNER_ONLY.includes(module)) return ownsFelipeTools(email);
   if (ALWAYS_ALLOWED.includes(module) || isChannelAdmin(email)) return true;
   if (ADMIN_ONLY.includes(module)) return false;
   if (!(denied instanceof Set) || denied.size === 0) return true;

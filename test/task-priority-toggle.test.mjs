@@ -33,3 +33,10 @@ test('tocar la etiqueta de una fila cambia la prioridad de esa tarea', async () 
   await act(async () => { root.unmount(); });
   host.remove();
 });
+
+test('Prospección: solo Felipe (no otros administradores)', async () => {
+  const { canSee } = await import('../src/module-access.mjs');
+  assert.equal(canSee('felipe@grupopoliplast.com.ar', new Set(), 'prospecting'), true);
+  assert.equal(canSee('yuliani@grupopoliplast.com.ar', new Set(), 'prospecting'), false);
+  assert.equal(canSee('brenda@grupopoliplast.com.ar', new Set(), 'prospecting'), false);
+});

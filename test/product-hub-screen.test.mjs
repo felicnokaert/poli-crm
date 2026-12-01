@@ -38,8 +38,12 @@ test('Productos muestra ⚠ Precio raro, lo que no está en el cotizador y el de
     assert.ok(screen.getAllByText(/no está en el cotizador/).length);
     assert.ok(screen.getByText(/Dólar BNA billete vendedor: \$ 1\.500/));
     fireEvent.click(screen.getByText('Resina epoxi 450 g'));
-    await waitFor(() => screen.getByText('Lo que queda por unidad en cada canal'));
-    assert.ok(screen.getByText('Mercado Libre Clásica'));
+    await waitFor(() => screen.getByText('Precios'));
+    assert.ok(screen.getByText(/Mercado Libre · Clásica/));
+    assert.ok(screen.getByText(/Lista del cotizador/));
+    assert.equal(screen.queryByText(/Ganancia s\/IVA/), null, 'el margen solo lo ven los administradores');
+    assert.equal(screen.queryByRole('tab', { name: 'Ranking de ventas' }), null); // 01/12: el ranking pasó a Stock
+    assert.equal(screen.queryByRole('tab', { name: /Costos y kits/ }), null);
     assert.ok(screen.getAllByText(/Precio raro: en Mercado Libre se vende a/).length);
     fireEvent.click(screen.getByRole('tab', { name: /No están en el cotizador/ }));
     await waitFor(() => assert.equal(screen.queryByText('Resina epoxi 450 g'), null));

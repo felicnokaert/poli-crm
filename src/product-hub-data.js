@@ -2,6 +2,7 @@ import { currentListPrices } from "./assistant-prices.mjs";
 import { readPaged } from "./ml-improve-data.js";
 import { retailPrice } from "./ml-economics-view.mjs";
 import { buildProductHub, normSku } from "./product-hub.mjs";
+import { conteoDb } from "./logistica/conteo-db.js";
 
 // 20/11: todo lo que necesita Productos (y el asistente) en una sola lectura. Solo lee.
 const ITEM_COLUMNS = "id,seller_id,title,permalink,status,price,listing_type,category_id,sold_quantity,available_quantity,visits_7d,visits_30d,thumbnail,sku,variation_skus";
@@ -36,15 +37,24 @@ async function loadListPrices(supabase, variants) {
   return out;
 }
 
+// Kits de Dosificado (base de la app de conteo): qué trae cada combo. Si no responde, la ficha sale sin componentes.
+export async function loadKits() {
+  try {
+    const result = await Promise.race([conteoDb().from("dosif_catalogo").select("sku,descripcion,componentes").eq("tipo", "kit").eq("activo", true), new Promise((resolve) => setTimeout(() => resolve({ data: [] }), 8000))]);
+    return Array.isArray(result?.data) ? result.data : [];
+  } catch { return []; }
+}
+
 export async function loadProductHub(supabase, { http } = {}) {
-  const [items, economics, health, catalog, questions, shopVariants, shopProducts, trendRows, names, variants, photos, products, dollar] = await Promise.all([
+  const [costs, items, economics, health, catalog, questions, shopVariants, shopProducts, trendRows, names, variants, photos, products, dollar] = await Promise.all([
+    safe(readPaged(() => supabase.from("product_costs").select("sku,name,cost,currency,source,detail").order("sku")), []),
     readPaged(() => supabase.from("ml_items").select(ITEM_COLUMNS).eq("status", "active").order("id")),
     safe(readPaged(() => supabase.from("ml_item_economics").select("id,units_30d,revenue_30d,fees_30d,shipping_per_unit").order("id")), []),
     safe(readPaged(() => supabase.from("ml_item_health").select("id,quality_level,quality_score,px_color").order("id")), []),
     safe(readPaged(() => supabase.from("ml_catalog_status").select("item_id,status,winner_is_ours,price_to_win,winner_price,winner_nickname").order("item_id")), []),
     safe(readPaged(() => supabase.from("ml_questions").select("item_id").order("id")), []),
-    safe(readPaged(() => supabase.from("shopify_variants").select("id,product_id,sku,price,compare_at_price,inventory_quantity").order("id")), []),
-    safe(readPaged(() => supabase.from("shopify_products").select("id,title,status").order("id")), []),
+    safe(readPaged(() => supabase.from("shopify_variants").select("id,product_id,sku,price,compare_at_price,inventory_quantity,weight_grams").order("id")), []),
+    safe(readPaged(() => supabase.from("shopify_products").select("id,title,status,online_url").order("id")), []),
     safe(readPaged(() => supabase.from("ml_trends").select("category_id,taken_on,keywords").order("taken_on", { ascending: false })), []),
     safe(supabase.rpc("ml_account_names"), { data: [] }),
     safe(readPaged(() => supabase.from("catalog_variants").select("id,sku,name,product_id,active").eq("active", true).order("id")), []),
@@ -65,12 +75,13 @@ export async function loadProductHub(supabase, { http } = {}) {
   for (const product of products) if (!photoByProduct[product.id] && String(product.photo_path || "").trim()) photoByProduct[product.id] = "propia";
   const liveVariants = variants.filter((variant) => productById[variant.product_id]?.status !== "excluido");
   const shopProductById = byId(shopProducts);
-  const shopify = shopVariants.map((variant) => ({ ...variant, status: shopProductById[variant.product_id]?.status || "", title: shopProductById[variant.product_id]?.title || "" }));
+  const shopify = shopVariants.map((variant) => ({ ...variant, status: shopProductById[variant.product_id]?.status || "", title: shopProductById[variant.product_id]?.title || "", url: shopProductById[variant.product_id]?.online_url || "" }));
   const nickname = Object.fromEntries((names?.data || []).map((row) => [row.seller_id, row.nickname]));
   const rows = buildProductHub({
     variants: liveVariants, listPrices, photos: photoByProduct, items,
     economics: byId(economics), health: byId(health), catalog: byId(catalog, "item_id"),
     questions: questionCounts, shopify, trends, nickname, dollar: dollar?.rate || null,
+    costs,
   });
   return { rows, dollar, accounts: names?.data || [] };
 }

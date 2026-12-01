@@ -102,3 +102,23 @@ test('con ⚠ precio raro la lista no cuenta como el canal que deja más', () =>
   assert.notEqual(chica.best?.key, 'directo');
   assert.ok(chica.advice.some((line) => /no cierra con Mercado Libre/.test(line)));
 });
+
+test('ficha por SKU: precio y costo de Contabilium, combo con lo que trae (sin envases), peso y margen', async () => {
+  const { buildProductHub, marginFor, filterHub, attachKits } = await import('../src/product-hub.mjs');
+  const rows = attachKits(buildProductHub({
+    variants: [{ id: 'v1', sku: 'KT-618-10', name: 'Kit Poliplus 10 kg', product_id: 'p1' }],
+    shopify: [{ sku: 'KT-618-10', price: 121000, status: 'ACTIVE', title: 'Kit', url: 'https://tienda.example/kit', weight_grams: 11000 }],
+    costs: [{ sku: 'KT-618-10', cost: 50000, currency: 'ARS', source: 'contabilium', detail: { precioFinal: 130000 } }],
+    dollar: 1600,
+  }), [{ sku: 'KT-618-10', componentes: [{ sku: 'POL-1', descripcion: 'Poliol 618', kg: 4.8 }, { sku: 'ISO-1', descripcion: 'Isocianato', kg: 5.2 }, { sku: 'BAL-1', descripcion: 'Balde 10 L', kg: 1 }] }]);
+  const row = rows[0];
+  assert.equal(row.kind, 'combo');
+  assert.deepEqual(row.components.map((part) => part.name), ['Poliol 618', 'Isocianato']);
+  assert.equal(row.weight, 11000);
+  assert.equal(row.contabilium.ars, 130000);
+  assert.equal(row.shopify[0].url, 'https://tienda.example/kit');
+  const margin = marginFor(121000, row, 1600);
+  assert.equal(margin.amount, Math.round(121000 / 1.21 - 50000));
+  assert.equal(filterHub(rows, { filter: 'combos' }).length, 1);
+  assert.equal(marginFor(100, { cost: null }, 1600), null);
+});

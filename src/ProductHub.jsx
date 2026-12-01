@@ -1,94 +1,111 @@
 import { Pager, usePaged } from "./Pager.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { AccountTag } from "./MlAccountTag";
-import { filterHub, HUB_FILTERS, listingLabel } from "./product-hub.mjs";
-import { loadProductHub } from "./product-hub-data.js";
+import { attachKits, filterHub, HUB_FILTERS, listingShort, marginFor } from "./product-hub.mjs";
+import { SOURCE_LABEL } from "./product-costs.mjs";
+import { loadKits, loadProductHub } from "./product-hub-data.js";
 import { MlCatalogLink } from "./MlCatalogLink.jsx";
 import { PhotoBulkUpload } from "./PhotoBulkUpload.jsx";
 
 // 20/11: Productos = una ficha por SKU que junta cotizador, Mercado Libre y Shopify, con dónde conviene venderlo
 // y avisos (⚠ precio raro, catálogo perdido, calidad, tendencia). Solo mira: no cambia nada en ningún canal.
 const money = (value) => (value == null ? "—" : `$\u00a0${Number(value).toLocaleString("es-AR")}`);
-const PAGE = 40;
 
 function Photo({ url, name }) {
   return /^https:\/\//.test(url || "") ? <img className="ph-photo" src={url} alt="" loading="lazy" /> : <span className="ph-photo ph-photo-empty" aria-label={`Sin foto: ${name}`}>sin foto</span>;
 }
 
-function Detail({ row }) {
+// Ficha de un SKU (1/12, Felipe: «una sola ficha por SKU»): precios lado a lado con su link, qué trae el combo, peso,
+// avisos y, solo para administradores, la ganancia estimada sin IVA por canal.
+function priceRows(row, dollar) {
+  const rows = [];
+  if (row.contabilium) rows.push({ key: "contabilium", label: "Contabilium", price: row.contabilium.ars, note: row.contabilium.currency === "USD" ? `USD ${row.contabilium.price.toLocaleString("es-AR")}` : "", net: row.contabilium.ars });
+  if (row.list) rows.push({ key: "lista", label: "Lista del cotizador", price: row.list.ars, note: `${row.list.currency} ${row.list.gross.toLocaleString("es-AR")}`, net: row.list.ars });
+  for (const listing of row.ml) rows.push({ key: listing.id, label: `Mercado Libre · ${listingShort(listing.type)}`, account: listing.account, price: listing.price, url: listing.permalink, linkText: listing.id, note: listing.net == null ? "comisión sin medir" : `queda $ ${listing.net.toLocaleString("es-AR")} (comisión ${listing.feePct} %${listing.shipping ? ` + envío` : ""})`, net: listing.net, stock: listing.stock });
+  for (const [index, variant] of row.shopify.entries()) rows.push({ key: `shop-${index}`, label: `Shopify${variant.active ? "" : " (no activo)"}`, price: variant.price, url: variant.url, linkText: "Ver en la tienda", note: variant.compareAt ? `tachado $ ${Math.round(variant.compareAt).toLocaleString("es-AR")}` : "", net: variant.price });
+  return rows.map((entry) => ({ ...entry, margin: marginFor(entry.net, row, dollar) }));
+}
+
+function Detail({ row, isAdmin, dollar }) {
+  const prices = priceRows(row, dollar);
   return (
     <div className="ph-detail">
-      {row.advice.length > 0 && <ul className="ph-advice">{row.advice.map((line) => <li key={line}>{line}</li>)}</ul>}
-      <h4>Lo que queda por unidad en cada canal</h4>
-      {row.channels.length === 0 ? <p className="muted small">Sin precios para comparar todavía.</p> : (
-        <div className="table-scroll"><table className="sales-history-table">
-          <thead><tr><th>Canal</th><th>Precio</th><th>Queda</th><th>Detalle</th></tr></thead>
-          <tbody>{row.channels.map((channel) => (
-            <tr key={channel.key} className={row.best?.key === channel.key ? "ph-best" : ""}>
-              <td data-label="Canal">{channel.label}{row.best?.key === channel.key && <strong className="ph-best-tag"> · deja más</strong>}</td>
-              <td data-label="Precio">{money(channel.price)}</td>
-              <td data-label="Queda">{money(channel.net)}</td>
-              <td data-label="Detalle" className="muted small">{channel.note}</td>
+      {row.alerts.length > 0 && <ul className="ph-alerts">{row.alerts.map((alert) => <li key={alert.text} className={`ph-alert ph-${alert.level}`}>{alert.text}</li>)}</ul>}
+      <h4>Precios</h4>
+      {prices.length === 0 ? <p className="muted small">Sin precios cargados en ningún lado.</p> : (
+        <div className="table-scroll"><table className="sales-history-table ph-prices">
+          <thead><tr><th>Dónde</th><th>Precio (con IVA)</th><th>Detalle</th>{isAdmin && <th title="Lo que queda sin IVA menos el costo. Solo lo ven los administradores.">Ganancia s/IVA</th>}</tr></thead>
+          <tbody>{prices.map((entry) => (
+            <tr key={entry.key}>
+              <td data-label="Dónde">{entry.account ? <><AccountTag name={entry.account} /> </> : null}{entry.label}{entry.url ? <><br /><a className="small" href={entry.url} target="_blank" rel="noreferrer">{entry.linkText} ↗</a></> : null}</td>
+              <td data-label="Precio">{money(entry.price)}{entry.stock === 0 ? <span className="badge danger"> sin stock</span> : null}</td>
+              <td data-label="Detalle" className="muted small">{entry.note || "—"}</td>
+              {isAdmin && <td data-label="Ganancia s/IVA">{entry.margin ? <span className={entry.margin.amount < 0 ? "quote-warn" : ""}>{money(entry.margin.amount)}{entry.margin.pct != null ? ` (${entry.margin.pct} %)` : ""}</span> : <span className="muted small">{row.cost ? "—" : "sin costo"}</span>}</td>}
             </tr>))}</tbody>
         </table></div>
       )}
-      {row.ml.length > 0 && <>
-        <h4>Publicaciones activas en Mercado Libre</h4>
+      {isAdmin && row.cost && <p className="muted small">Costo: {row.cost.currency === "ARS" ? money(row.cost.amount) : `USD ${row.cost.amount.toLocaleString("es-AR", { maximumFractionDigits: 2 })}`} ({SOURCE_LABEL[row.cost.source] || row.cost.source || "sin fuente"}). La ganancia es estimada: no resta costos de envío propios ni descuentos.</p>}
+      {row.kind === "combo" && <>
+        <h4>Qué trae</h4>
+        {row.components?.length ? <ul className="ph-components">{row.components.map((part) => <li key={`${part.sku}-${part.name}`}>{part.qty ? `${part.qty.toLocaleString("es-AR")} ${part.unit} · ` : ""}{part.name}{part.sku ? <span className="muted"> ({part.sku})</span> : null}</li>)}</ul>
+          : <p className="muted small">Todavía no está cargado qué trae (se carga como kit en Dosificado).</p>}
+      </>}
+      <p className="small"><strong>Peso:</strong> {row.weight ? `${row.weight >= 1000 ? `${(row.weight / 1000).toLocaleString("es-AR")} kg` : `${row.weight} g`} (Shopify)` : <span className="muted">sin dato</span>}</p>
+      {row.advice.length > 0 && <ul className="ph-advice">{row.advice.map((line) => <li key={line}>{line}</li>)}</ul>}
+      {row.ml.length > 0 && <details className="ph-more">
+        <summary>Más detalle de Mercado Libre</summary>
         <div className="table-scroll"><table className="sales-history-table">
-          <thead><tr><th>Cuenta</th><th>Tipo</th><th>Precio</th><th>Vendidas 30 d</th><th>Visitas 30 d</th><th>Calidad</th><th>Catálogo</th><th>Preguntas</th></tr></thead>
+          <thead><tr><th>Cuenta</th><th>Vendidas 30 d</th><th>Visitas 30 d</th><th>Calidad</th><th>Catálogo</th><th>Preguntas</th></tr></thead>
           <tbody>{row.ml.map((listing) => (
             <tr key={listing.id}>
-              <td data-label="Cuenta"><AccountTag name={listing.account} /><br /><a className="small" href={listing.permalink} target="_blank" rel="noreferrer">{listing.id}</a></td>
-              <td data-label="Tipo">{listingLabel(listing.type)}</td>
-              <td data-label="Precio">{money(listing.price)}</td>
-              <td data-label="Vendidas 30 d">{listing.units30}{listing.stock === 0 ? <span className="badge danger"> sin stock</span> : null}</td>
+              <td data-label="Cuenta"><AccountTag name={listing.account} /> {listingShort(listing.type)}</td>
+              <td data-label="Vendidas 30 d">{listing.units30}</td>
               <td data-label="Visitas 30 d">{listing.visits30}{listing.rising ? <span className="ph-up" title="Visitas en alza esta semana"> ↑</span> : null}</td>
               <td data-label="Calidad">{listing.quality || "sin revisar"}{listing.px === "red" ? " · experiencia en rojo" : ""}</td>
               <td data-label="Catálogo">{listing.catalog ? (listing.catalog.winning ? "ganando" : `perdiendo${listing.catalog.priceToWin ? ` (ganar: ${money(listing.catalog.priceToWin)})` : ""}`) : "—"}</td>
               <td data-label="Preguntas">{listing.questions}</td>
             </tr>))}</tbody>
         </table></div>
-      </>}
-      {row.shopify.length > 0 && <p className="small">Shopify: {row.shopify.map((variant) => `${variant.title} ${money(variant.price)}${variant.compareAt ? ` (tachado ${money(variant.compareAt)})` : ""}${variant.active ? "" : " · no activo"}`).join(" · ")}</p>}
-      {row.alerts.length > 0 && <ul className="ph-alerts">{row.alerts.map((alert) => <li key={alert.text} className={`ph-alert ph-${alert.level}`}>{alert.text}</li>)}</ul>}
+      </details>}
     </div>
   );
 }
 
-// 27/11: dos miradas de los productos: por canal (esta) y el ranking de ventas de Contabilium.
-// 28/11 (Felipe: «Catálogo ↔ Mercado Libre es repetitivo, habría que hacer una fusión»): el cruce catálogo ↔ ML (fotos,
-// SKU, descripción) pasa de Base técnica a Productos. «Subir fotos» queda adentro, plegado, solo para lo que no está
-// publicado en ningún canal (las fotos de lo publicado salen de las publicaciones).
-// 30/11 (Felipe): el Centro de mejoras es la pestaña «Mejoras» de Productos (un módulo menos).
-// 01/12 (Felipe): Ranking de ventas y Costos y kits pasan a Stock (StockHub).
-export function ProductHub({ supabase, isAdmin = false, userEmail = "", improvements = null }) {
-  const [tab, setTab] = useState(() => { try { const key = sessionStorage.getItem("poliplast-productos-tab"); sessionStorage.removeItem("poliplast-productos-tab"); return key === "mejoras" && improvements ? key : "canales"; } catch { return "canales"; } });
-  const tabs = (
-    <div className="segmented ph-tabs" role="tablist" aria-label="Productos">
-      <button type="button" role="tab" aria-selected={tab === "canales"} className={tab === "canales" ? "selected" : ""} onClick={() => setTab("canales")}>Por canal</button>
-      <button type="button" role="tab" aria-selected={tab === "catalogo"} className={tab === "catalogo" ? "selected" : ""} onClick={() => setTab("catalogo")}>Catálogo y fotos</button>
-      {improvements ? <button type="button" role="tab" aria-selected={tab === "mejoras"} className={tab === "mejoras" ? "selected" : ""} onClick={() => setTab("mejoras")}>Mejoras</button> : null}
-    </div>
+// Sección plegada que recién carga lo de adentro cuando se abre (así no lee datos de más al entrar a Productos).
+function Fold({ title, hint, initiallyOpen = false, children }) {
+  const [open, setOpen] = useState(initiallyOpen);
+  return (
+    <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary><strong>{title}</strong> <span className="muted small">· {hint}</span></summary>
+      {open ? children : null}
+    </details>
   );
+}
+
+// 1/12 (Felipe): Productos pasa a ser UNA ficha por SKU (precios lado a lado, foto, peso, combo y margen para
+// administradores). «Por canal», «Costos y kits», «Catálogo y fotos» y «Mejoras» se absorben: la lista con sus filtros
+// («Con avisos» reemplaza a Mejoras) y abajo, plegadas, las herramientas que siguen sirviendo (lista de mejoras por
+// canal, fotos y cruce con ML). 01/12 (Felipe): Ranking de ventas y Costos y kits pasan a Stock (StockHub).
+export function ProductHub({ supabase, isAdmin = false, userEmail = "", improvements = null }) {
+  const [opened] = useState(() => { try { const key = sessionStorage.getItem("poliplast-productos-tab"); sessionStorage.removeItem("poliplast-productos-tab"); return key || ""; } catch { return ""; } });
   return (
     <div className="content-stack">
-      {tabs}
-      {tab === "mejoras" && improvements}
-      {tab === "canales" && <ProductChannels supabase={supabase} />}
-      {tab === "catalogo" && <>
-        <MlCatalogLink supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} />
-        {isAdmin && (
-          <details className="panel ph-photos">
-            <summary><strong>Subir fotos propias</strong> <span className="muted small">· solo para productos que no están publicados en ningún canal</span></summary>
-            <PhotoBulkUpload supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} />
-          </details>
-        )}
-      </>}
+      <>
+        <ProductChannels supabase={supabase} isAdmin={isAdmin} />
+        <section className="panel ph-tools">
+          <span className="eyebrow">Herramientas</span>
+          {improvements ? <Fold title="Mejoras por canal" hint="lista de trabajo de Mercado Libre y Shopify con su avance" initiallyOpen={opened === "mejoras"}>{improvements}</Fold> : null}
+          <Fold title="Fotos y cruce con Mercado Libre" hint="fotos para el catálogo, SKU sin producto, descripciones">
+            <MlCatalogLink supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} />
+            {isAdmin && <PhotoBulkUpload supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} />}
+          </Fold>
+        </section>
+      </>
     </div>
   );
 }
 
-function ProductChannels({ supabase }) {
+function ProductChannels({ supabase, isAdmin = false }) {
   const [state, setState] = useState({ status: "loading", rows: [], dollar: null });
   // Desde «Qué atender hoy» se abre ya filtrado (ej. Shopify fuera de la regla).
   const [filter, setFilter] = useState(() => { try { const key = sessionStorage.getItem("poliplast-open-productos"); sessionStorage.removeItem("poliplast-open-productos"); return key || "todos"; } catch { return "todos"; } });
@@ -99,7 +116,12 @@ function ProductChannels({ supabase }) {
     if (!supabase?.from) { setState({ status: "offline", rows: [], dollar: null }); return undefined; }
     let alive = true;
     loadProductHub(supabase)
-      .then((data) => { if (alive) setState({ status: "ready", ...data }); })
+      .then((data) => {
+        if (!alive) return;
+        setState({ status: "ready", ...data });
+        // Qué trae cada combo (base de la app de conteo): llega después y se suma sin frenar la pantalla.
+        loadKits().then((kits) => { if (alive && kits.length) setState((current) => ({ ...current, rows: attachKits(current.rows, kits) })); });
+      })
       .catch(() => { if (alive) setState({ status: "error", rows: [], dollar: null }); });
     return () => { alive = false; };
   }, [supabase]);
@@ -117,7 +139,7 @@ function ProductChannels({ supabase }) {
     <div className="content-stack ml-board product-hub">
       <section className="panel">
         <div className="panel-head"><div><span className="eyebrow">Canales online</span><h2>Productos</h2>
-          <p className="muted small">Cada SKU con su precio de lista, sus publicaciones de Mercado Libre y Shopify, cuánto queda por unidad en cada canal y qué conviene. {state.dollar ? `Dólar BNA billete vendedor: $ ${state.dollar.rate.toLocaleString("es-AR")}${state.dollar.date ? ` (${state.dollar.date})` : ""}.` : "Sin dólar del día: la lista en USD no se pasa a pesos y no se marca precio raro."} Solo mira: no cambia nada en los canales.</p></div></div>
+          <p className="muted small">Una ficha por SKU: el precio en Contabilium, en la lista del cotizador, en Mercado Libre y en Shopify, con su link, foto, peso y qué trae cada combo. Tocá un producto para ver el detalle. {state.dollar ? `Dólar BNA billete vendedor: $ ${state.dollar.rate.toLocaleString("es-AR")}${state.dollar.date ? ` (${state.dollar.date})` : ""}.` : "Sin dólar del día: la lista en USD no se pasa a pesos y no se marca precio raro."} Solo mira: no cambia nada en los canales.</p></div></div>
         <div className="list-toolbar">
           <input type="search" placeholder="Buscar por SKU o nombre" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Buscar producto" />
           <div className="segmented ph-filters" role="tablist" aria-label="Filtro">
@@ -135,18 +157,22 @@ function ProductChannels({ supabase }) {
                     <Photo url={row.photo} name={row.name} />
                     <span className="ph-main">
                       <strong>{row.name}</strong>
-                      <span className="muted small">{row.sku}{row.list ? ` · lista ${row.list.currency} ${row.list.gross.toLocaleString("es-AR")}${row.list.ars ? ` (${money(row.list.ars)})` : ""}` : " · no está en el cotizador"}</span>
+                      <span className="muted small">{row.sku}{row.kind === "combo" ? " · Combo" : ""}{row.weight ? ` · ${row.weight >= 1000 ? `${(row.weight / 1000).toLocaleString("es-AR")} kg` : `${row.weight} g`}` : ""}{row.inQuoter ? "" : " · no está en el cotizador"}</span>
+                      <span className="ph-prices-strip">
+                        <span><small>Contabilium</small>{money(row.contabilium?.ars)}</span>
+                        <span><small>Lista</small>{money(row.list?.ars)}</span>
+                        <span><small>Mercado Libre</small>{money(row.ml[0]?.price)}{row.ml.length > 1 ? <small> +{row.ml.length - 1}</small> : null}</span>
+                        <span><small>Shopify</small>{money(row.shopify.find((variant) => variant.active)?.price ?? row.shopify[0]?.price)}</span>
+                      </span>
                       <span className="ph-chips">
                         {warn && <span className="badge danger" title={warn.text}>⚠ Precio raro</span>}
-                        {row.best && <span className="badge">Deja más: {row.best.label}</span>}
-                        {row.ml.some((listing) => listing.trend) && <span className="badge ph-trend">En tendencia</span>}
-                        {row.ml.some((listing) => listing.rising) && <span className="badge ph-trend">Visitas en alza</span>}
                         {row.alerts.filter((alert) => alert.key !== "precio-raro" && alert.level !== "baja").length > 0 && <span className="badge warn">{row.alerts.filter((alert) => alert.key !== "precio-raro" && alert.level !== "baja").length} aviso(s)</span>}
+                        {row.ml.some((listing) => listing.trend || listing.rising) && <span className="badge ph-trend">En alza</span>}
                       </span>
                     </span>
                     <span className="ph-num"><strong>{row.units30}</strong><small className="muted">vendidas 30 d</small></span>
                   </button>
-                  {isOpen && <Detail row={row} />}
+                  {isOpen && <Detail row={row} isAdmin={isAdmin} dollar={state.dollar?.rate || null} />}
                 </li>
               );
             })}

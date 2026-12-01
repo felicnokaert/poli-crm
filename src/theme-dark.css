@@ -276,6 +276,8 @@
 :root[data-theme="dark"] .ml-ads-advice { background: #26262a; }
 :root[data-theme="dark"] .ml-ads-watch { background: #26262a; }
 :root[data-theme="dark"] .ml-competition-add textarea { background: #26262a; }
+:root[data-theme="dark"] .ml-accounts-select select { background: #26262a; }
+:root[data-theme="dark"] .ml-list-filters select { background: #26262a; }
 :root[data-theme="dark"] .ml-account-chip { background: #1c1c1f; }
 :root[data-theme="dark"] .ml-account-chip.selected i { background: #1c1c1f; }
 :root[data-theme="dark"] .ml-board .segmented { background: #26262a; }
@@ -798,6 +800,8 @@
   :root:not([data-theme="light"]) .ml-ads-advice { background: #26262a; }
   :root:not([data-theme="light"]) .ml-ads-watch { background: #26262a; }
   :root:not([data-theme="light"]) .ml-competition-add textarea { background: #26262a; }
+  :root:not([data-theme="light"]) .ml-accounts-select select { background: #26262a; }
+  :root:not([data-theme="light"]) .ml-list-filters select { background: #26262a; }
   :root:not([data-theme="light"]) .ml-account-chip { background: #1c1c1f; }
   :root:not([data-theme="light"]) .ml-account-chip.selected i { background: #1c1c1f; }
   :root:not([data-theme="light"]) .ml-board .segmented { background: #26262a; }

@@ -327,21 +327,23 @@ function Listings({ items, accounts, nickname, questionCounts, seller, issue, se
         </div>
         <label className="search"><Search size={17} /><input aria-label="Buscar publicación" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ej.: espuma, MLA123…" /></label>
       </div>
-      <div className="segmented" role="tablist" aria-label="Estado">
-        {[["", "Todos los estados"], ...ML_STATUS.filter(([key]) => summary.byStatus[key])].map(([key, label]) => (
-          <button key={key || "todos"} type="button" role="tab" aria-selected={status === key} className={status === key ? "selected" : ""} onClick={() => setStatus(key)}>{label}{key ? ` (${summary.byStatus[key]})` : ""}</button>
-        ))}
+      <div className="cleanup-filters ml-list-filters">
+        <label>Estado
+          <select value={status} onChange={(event) => setStatus(event.target.value)}>
+            {[["", "Todos los estados"], ...ML_STATUS.filter(([key]) => summary.byStatus[key])].map(([key, label]) => <option key={key || "todos"} value={key}>{label}{key ? ` (${summary.byStatus[key]})` : ""}</option>)}
+          </select>
+        </label>
+        <label>Qué les falta
+          <select value={issue} onChange={(event) => setIssue(event.target.value)}>
+            {[["", "Sin filtro"], ...ML_ISSUES.map((entry) => [entry[0], `${issueName(entry)} (${summary.issues[entry[0]]})`])].map(([key, label]) => <option key={key || "ninguno"} value={key}>{label}</option>)}
+          </select>
+        </label>
+        <label>Ordenar por
+          <select value={sort} onChange={(event) => setSort(event.target.value)}>
+            {ML_SORTS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
       </div>
-      <div className="segmented" role="tablist" aria-label="Qué les falta">
-        {[["", "Sin filtro"], ...ML_ISSUES.map((issue) => [issue[0], `${issueName(issue)} (${summary.issues[issue[0]]})`])].map(([key, label]) => (
-          <button key={key || "ninguno"} type="button" role="tab" aria-selected={issue === key} className={issue === key ? "selected" : ""} onClick={() => setIssue(key)}>{label}</button>
-        ))}
-      </div>
-      <label className="ml-sort muted small">Ordenar por{" "}
-        <select value={sort} onChange={(event) => setSort(event.target.value)}>
-          {ML_SORTS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select>
-      </label>
       <p className="muted small">Los números de "qué les falta" cuentan solo las activas. Las visitas se completan de a poco cada mañana (o con "Actualizar todo" en Más → Datos). El clip se lee solo de la calidad de cada publicación: las que no tienen se revisan cada madrugada; la columna Clip queda para corregir a mano.</p>
 
       {items.length > 0 && shown.length === 0 && <Empty text="No hay publicaciones con ese filtro." />}
@@ -358,15 +360,15 @@ function Listings({ items, accounts, nickname, questionCounts, seller, issue, se
                   </a>
                 </td>
                 <td><AccountTag name={nickname[item.seller_id] || item.seller_id} /></td>
-                <td>{statusLabel(item.status)}</td>
-                <td>{money(item.price, item.currency)}</td>
-                <td>{item.sold_quantity ?? "—"}</td>
-                <td>{item.available_quantity ?? "—"}</td>
-                <td>{number(item.visits_7d)}</td>
-                <td>{number(item.visits_30d)}</td>
-                <td>{questionCounts[item.id] || 0}</td>
-                <td>{item.status === "active" ? <ClipCell item={item} canEdit={canEdit} onClip={onClip} /> : "—"}</td>
-                <td>{issuesOf(item).map((found) => <span key={found.key} className="badge warn">{found.label}</span>)}</td>
+                <td data-label="Estado">{statusLabel(item.status)}</td>
+                <td data-label="Precio">{money(item.price, item.currency)}</td>
+                <td data-label="Vendidas">{item.sold_quantity ?? "—"}</td>
+                <td data-label="Stock">{item.available_quantity ?? "—"}</td>
+                <td data-label="Visitas 7 d">{number(item.visits_7d)}</td>
+                <td data-label="Visitas 30 d">{number(item.visits_30d)}</td>
+                <td data-label="Preguntas">{questionCounts[item.id] || 0}</td>
+                <td data-label="Clip">{item.status === "active" ? <ClipCell item={item} canEdit={canEdit} onClip={onClip} /> : "—"}</td>
+                <td className="ml-issues-cell">{issuesOf(item).map((found) => <span key={found.key} className="badge warn">{found.label}</span>)}</td>
               </tr>
             ))}
           </tbody>
@@ -455,6 +457,12 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
             {currentGroup[2].map((leaf) => <button key={leaf} type="button" role="tab" aria-selected={tab === leaf} className={tab === leaf ? "selected" : ""} onClick={() => setTab(leaf)}>{LEAF_LABELS[leaf]}</button>)}
           </div>
         )}
+        <label className="ml-accounts-select">Cuenta
+          <select value={String(seller)} onChange={(event) => setSeller(accounts.find((account) => String(account.seller_id) === event.target.value)?.seller_id ?? "")}>
+            <option value="">Todas las cuentas</option>
+            {accounts.map((account) => <option key={account.seller_id} value={account.seller_id}>{account.nickname || String(account.seller_id)}</option>)}
+          </select>
+        </label>
         <div className="ml-accounts" role="tablist" aria-label="Cuenta">
           <button type="button" role="tab" aria-selected={seller === ""} className={`ml-account-chip ${seller === "" ? "selected" : ""}`} onClick={() => setSeller("")}>Todas las cuentas</button>
           {accounts.map((account) => {

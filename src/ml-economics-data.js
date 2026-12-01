@@ -44,7 +44,13 @@ export async function loadEconomics(supabase) {
   const productCosts = {};
   const costStatus = {};
   try {
-    const rows = await readPaged(() => supabase.from("product_costs").select("sku,cost,currency,source").order("sku"));
+    // 1/12 (contrato docs/CONTRATO_COSTO_Y_PRECIO.md): un solo costo, el de v_costo_sku. Si la vista no responde, product_costs.
+    let rows;
+    try {
+      rows = (await readPaged(() => supabase.from("v_costo_sku").select("sku,costo,moneda,fuente").order("sku"))).map((row) => ({ sku: row.sku, cost: row.costo, currency: row.moneda, source: row.fuente }));
+    } catch {
+      rows = await readPaged(() => supabase.from("product_costs").select("sku,cost,currency,source").order("sku"));
+    }
     const costs = new Map(rows.map((row) => [skuKey(row.sku), row]));
     for (const item of skuRows) {
       const found = costForItem(item, costs);

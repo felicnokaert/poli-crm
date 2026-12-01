@@ -361,8 +361,8 @@ function Bulk({ supabase, who }) {
 
 const SECTIONS = [["motor", "Motor de precios"], ["precios", "Precios por producto"], ["lote", "Cambio por lote"], ["pagos", "Formas de pago"], ["minimos", "Mínimos mayoristas"]];
 
-export function PriceAdmin({ supabase, who = "", clients = [] }) {
-  const [section, setSection] = useState("precios");
+export function PriceAdmin({ supabase, who = "", clients = [] , initialSection = "precios" }) {
+  const [section, setSection] = useState(initialSection);
   return (
     <div className="content-stack price-admin">
       {readOnly() && <p className="form-notice">Link de prueba: podés tocar todo y ver cómo quedaría, pero no se guarda nada.</p>}

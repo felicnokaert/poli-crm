@@ -1,8 +1,9 @@
 import { Pager, usePaged } from "./Pager.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { AccountTag } from "./MlAccountTag";
-import { attachKits, filterHub, HUB_FILTERS, listingShort, marginFor } from "./product-hub.mjs";
-import { SOURCE_LABEL } from "./product-costs.mjs";
+import { attachKits, filterHub, HUB_FILTERS, listingShort } from "./product-hub.mjs";
+import { loadControlPrecios } from "./precio-control-data.js";
+import { InfoTip } from "./StockView.jsx";
 import { loadKits, loadProductHub } from "./product-hub-data.js";
 import { MlCatalogLink } from "./MlCatalogLink.jsx";
 import { PhotoBulkUpload } from "./PhotoBulkUpload.jsx";
@@ -10,6 +11,8 @@ import { PhotoBulkUpload } from "./PhotoBulkUpload.jsx";
 // 20/11: Productos = una ficha por SKU que junta cotizador, Mercado Libre y Shopify, con dónde conviene venderlo
 // y avisos (⚠ precio raro, catálogo perdido, calidad, tendencia). Solo mira: no cambia nada en ningún canal.
 const money = (value) => (value == null ? "—" : `$\u00a0${Number(value).toLocaleString("es-AR")}`);
+// 01/12 (Felipe): Contabilium y la lista se muestran en USD; lo que está en pesos va ÷ dólar BNA.
+const usd = (value) => (value == null ? "—" : `USD\u00a0${Number(value).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 
 function Photo({ url, name }) {
   return /^https:\/\//.test(url || "") ? <img className="ph-photo" src={url} alt="" loading="lazy" /> : <span className="ph-photo ph-photo-empty" aria-label={`Sin foto: ${name}`}>sin foto</span>;
@@ -19,32 +22,32 @@ function Photo({ url, name }) {
 // avisos y, solo para administradores, la ganancia estimada sin IVA por canal.
 function priceRows(row, dollar) {
   const rows = [];
-  if (row.contabilium) rows.push({ key: "contabilium", label: "Contabilium", price: row.contabilium.ars, note: row.contabilium.currency === "USD" ? `USD ${row.contabilium.price.toLocaleString("es-AR")}` : "", net: row.contabilium.ars });
-  if (row.list) rows.push({ key: "lista", label: "Lista del cotizador", price: row.list.ars, note: `${row.list.currency} ${row.list.gross.toLocaleString("es-AR")}`, net: row.list.ars });
-  for (const listing of row.ml) rows.push({ key: listing.id, label: `Mercado Libre · ${listingShort(listing.type)}`, account: listing.account, price: listing.price, url: listing.permalink, linkText: listing.id, note: listing.net == null ? "comisión sin medir" : `queda $ ${listing.net.toLocaleString("es-AR")} (comisión ${listing.feePct} %${listing.shipping ? ` + envío` : ""})`, net: listing.net, stock: listing.stock });
+  if (row.contabilium) rows.push({ key: "contabilium", label: "Contabilium", usd: row.contabilium.usd, price: row.contabilium.ars, note: `$ ${row.contabilium.ars.toLocaleString("es-AR")} en Contabilium ÷ dólar BNA`, net: row.contabilium.ars });
+  if (row.list) rows.push({ key: "lista", label: "Lista de la app", usd: row.list.currency === "USD" ? row.list.gross : null, price: row.list.ars, note: row.list.currency === "USD" ? "" : `${row.list.currency} ${row.list.gross.toLocaleString("es-AR")}`, net: row.list.ars });
+  for (const listing of row.ml) rows.push({ key: listing.id, label: `Mercado Libre · ${listingShort(listing.type)}`, account: listing.account, price: listing.price, url: listing.permalink, linkText: listing.id, note: listing.net == null ? "comisión sin medir" : `queda $ ${listing.net.toLocaleString("es-AR")} (comisión ${listing.feePct} %${listing.shipping ? ` + envío` : ""})`, net: listing.net, measured: listing.measured, stock: listing.stock });
   for (const [index, variant] of row.shopify.entries()) rows.push({ key: `shop-${index}`, label: `Shopify${variant.active ? "" : " (no activo)"}`, price: variant.price, url: variant.url, linkText: "Ver en la tienda", note: variant.compareAt ? `tachado $ ${Math.round(variant.compareAt).toLocaleString("es-AR")}` : "", net: variant.price });
-  return rows.map((entry) => ({ ...entry, margin: marginFor(entry.net, row, dollar) }));
+  return rows;
 }
 
-function Detail({ row, isAdmin, dollar }) {
+function Detail({ row, dollar, motivos = [] }) {
   const prices = priceRows(row, dollar);
   return (
     <div className="ph-detail">
+      {/^https:\/\//.test(row.photo || "") ? <img className="ph-photo-big" src={row.photo} alt={row.name} loading="lazy" /> : null}
+      {motivos.length > 0 && <ul className="ph-alerts">{motivos.map((texto) => <li key={texto} className="ph-alert ph-media">{texto}</li>)}</ul>}
       {row.alerts.length > 0 && <ul className="ph-alerts">{row.alerts.map((alert) => <li key={alert.text} className={`ph-alert ph-${alert.level}`}>{alert.text}</li>)}</ul>}
       <h4>Precios</h4>
       {prices.length === 0 ? <p className="muted small">Sin precios cargados en ningún lado.</p> : (
         <div className="table-scroll"><table className="sales-history-table ph-prices">
-          <thead><tr><th>Dónde</th><th>Precio (con IVA)</th><th>Detalle</th>{isAdmin && <th title="Lo que queda sin IVA menos el costo. Solo lo ven los administradores.">Ganancia s/IVA</th>}</tr></thead>
+          <thead><tr><th>Dónde</th><th>Precio (con IVA)</th><th>Detalle</th></tr></thead>
           <tbody>{prices.map((entry) => (
             <tr key={entry.key}>
               <td data-label="Dónde">{entry.account ? <><AccountTag name={entry.account} /> </> : null}{entry.label}{entry.url ? <><br /><a className="small" href={entry.url} target="_blank" rel="noreferrer">{entry.linkText} ↗</a></> : null}</td>
-              <td data-label="Precio">{money(entry.price)}{entry.stock === 0 ? <span className="badge danger"> sin stock</span> : null}</td>
+              <td data-label="Precio">{entry.usd != null ? usd(entry.usd) : money(entry.price)}{entry.stock === 0 ? <span className="badge danger"> sin stock</span> : null}</td>
               <td data-label="Detalle" className="muted small">{entry.note || "—"}</td>
-              {isAdmin && <td data-label="Ganancia s/IVA">{entry.margin ? <span className={entry.margin.amount < 0 ? "quote-warn" : ""}>{money(entry.margin.amount)}{entry.margin.pct != null ? ` (${entry.margin.pct} %)` : ""}</span> : <span className="muted small">{row.cost ? "—" : "sin costo"}</span>}</td>}
             </tr>))}</tbody>
         </table></div>
       )}
-      {isAdmin && row.cost && <p className="muted small">Costo: {row.cost.currency === "ARS" ? money(row.cost.amount) : `USD ${row.cost.amount.toLocaleString("es-AR", { maximumFractionDigits: 2 })}`} ({SOURCE_LABEL[row.cost.source] || row.cost.source || "sin fuente"}). La ganancia es estimada: no resta costos de envío propios ni descuentos.</p>}
       {row.kind === "combo" && <>
         <h4>Qué trae</h4>
         {row.components?.length ? <ul className="ph-components">{row.components.map((part) => <li key={`${part.sku}-${part.name}`}>{part.qty ? `${part.qty.toLocaleString("es-AR")} ${part.unit} · ` : ""}{part.name}{part.sku ? <span className="muted"> ({part.sku})</span> : null}</li>)}</ul>
@@ -91,7 +94,7 @@ export function ProductHub({ supabase, isAdmin = false, userEmail = "", improvem
   return (
     <div className="content-stack">
       <>
-        <ProductChannels supabase={supabase} isAdmin={isAdmin} />
+        <ProductChannels supabase={supabase} />
         <section className="panel ph-tools">
           <span className="eyebrow">Herramientas</span>
           {improvements ? <Fold title="Mejoras por canal" hint="lista de trabajo de Mercado Libre y Shopify con su avance" initiallyOpen={opened === "mejoras"}>{improvements}</Fold> : null}
@@ -105,7 +108,13 @@ export function ProductHub({ supabase, isAdmin = false, userEmail = "", improvem
   );
 }
 
-function ProductChannels({ supabase, isAdmin = false }) {
+// 01/12 (Felipe): el control de precios va en Productos, con un punto de color en vez de texto; sin problema, sin punto.
+const PUNTOS = { raro: ["is-raro", "Precio raro"], contabilium: ["is-cb", "Contabilium no coincide con la app"], empresas: ["is-emp", "Distinto entre empresas"], canal: ["is-canal", "Más cara que ML o Shopify (¿promo?)"] };
+const ORDEN_PUNTOS = ["raro", "contabilium", "empresas", "canal"];
+const LEYENDA = "Rojo: precio raro (Contabilium o la lista contra Mercado Libre: menos de la mitad o más de 2,5 veces). Naranja: el precio de Contabilium no coincide con el de la app (más de ±5 %). Azul: el mismo SKU tiene precio distinto entre empresas. Gris: la app está más cara que Mercado Libre o Shopify (puede ser una promo). Sin punto: está bien. Lo que no coincide se corrige en Contabilium.";
+const DOT_FILTERS = [["dot:raro", "🔴 Precio raro"], ["dot:contabilium", "🟠 Contabilium no coincide"], ["dot:empresas", "🔵 Distinto entre empresas"], ["dot:canal", "⚪ Más cara que ML/Shopify"]];
+
+function ProductChannels({ supabase }) {
   const [state, setState] = useState({ status: "loading", rows: [], dollar: null });
   // Desde «Qué atender hoy» se abre ya filtrado (ej. Shopify fuera de la regla).
   const [filter, setFilter] = useState(() => { try { const key = sessionStorage.getItem("poliplast-open-productos"); sessionStorage.removeItem("poliplast-open-productos"); return key || "todos"; } catch { return "todos"; } });
@@ -126,9 +135,35 @@ function ProductChannels({ supabase, isAdmin = false }) {
     return () => { alive = false; };
   }, [supabase]);
 
-  const list = useMemo(() => filterHub(state.rows, { filter, query }), [state.rows, filter, query]);
+  // Control de precios: llega después de la lista y no la frena.
+  const [control, setControl] = useState(null);
+  useEffect(() => {
+    if (state.status !== "ready" || !supabase?.from) return undefined;
+    let alive = true;
+    loadControlPrecios(supabase, state.dollar?.rate || 0).then((data) => { if (alive) setControl(data); }).catch(() => {});
+    return () => { alive = false; };
+  }, [supabase, state.status, state.dollar]);
+  const puntos = useMemo(() => {
+    const map = new Map();
+    for (const fila of control?.filas || []) map.set(fila.sku, { tipos: new Set(fila.problemas.map((p) => p.tipo)), textos: fila.problemas.map((p) => p.texto) });
+    for (const row of state.rows) {
+      const raro = row.alerts.find((alert) => alert.key === "precio-raro");
+      if (!raro) continue;
+      const entry = map.get(row.sku) || { tipos: new Set(), textos: [] };
+      entry.tipos.add("raro"); entry.textos.unshift(raro.text);
+      map.set(row.sku, entry);
+    }
+    return map;
+  }, [control, state.rows]);
+  const list = useMemo(() => {
+    if (filter.startsWith("dot:")) { const tipo = filter.slice(4); return filterHub(state.rows, { filter: "todos", query }).filter((row) => puntos.get(row.sku)?.tipos.has(tipo)); }
+    return filterHub(state.rows, { filter, query });
+  }, [state.rows, filter, query, puntos]);
   const paged = usePaged(list, 25, [filter, query].join("|"));
-  const counts = useMemo(() => Object.fromEntries(HUB_FILTERS.map(([key]) => [key, filterHub(state.rows, { filter: key }).length])), [state.rows]);
+  const counts = useMemo(() => ({
+    ...Object.fromEntries(HUB_FILTERS.map(([key]) => [key, filterHub(state.rows, { filter: key }).length])),
+    ...Object.fromEntries(DOT_FILTERS.map(([key]) => [key, state.rows.filter((row) => puntos.get(row.sku)?.tipos.has(key.slice(4))).length])),
+  }), [state.rows, puntos]);
 
 
   if (state.status === "loading") return <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div>;
@@ -139,40 +174,46 @@ function ProductChannels({ supabase, isAdmin = false }) {
     <div className="content-stack ml-board product-hub">
       <section className="panel">
         <div className="panel-head"><div><span className="eyebrow">Canales online</span><h2>Productos</h2>
-          <p className="muted small">Una ficha por SKU: el precio en Contabilium, en la lista del cotizador, en Mercado Libre y en Shopify, con su link, foto, peso y qué trae cada combo. Tocá un producto para ver el detalle. {state.dollar ? `Dólar BNA billete vendedor: $ ${state.dollar.rate.toLocaleString("es-AR")}${state.dollar.date ? ` (${state.dollar.date})` : ""}.` : "Sin dólar del día: la lista en USD no se pasa a pesos y no se marca precio raro."} Solo mira: no cambia nada en los canales.</p></div></div>
-        <div className="list-toolbar">
+          {!state.dollar ? <p className="form-notice small">Sin dólar del día: la lista en USD no se pasa a pesos ni se controla el precio.</p> : null}</div></div>
+        <div className="price-legend small">
+          <span><i className="price-dot is-raro" /> Raro</span><span><i className="price-dot is-cb" /> Contabilium</span><span><i className="price-dot is-emp" /> Empresas</span><span><i className="price-dot is-canal" /> ML/Shopify</span>
+          <InfoTip text={LEYENDA + (state.dollar ? ` Dólar BNA $ ${state.dollar.rate.toLocaleString("es-AR")}.` : "")} label="Qué significa cada color" />
+        </div>
+        <div className="ph-toolbar">
           <input type="search" placeholder="Buscar por SKU o nombre" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Buscar producto" />
-          <div className="segmented ph-filters" role="tablist" aria-label="Filtro">
-            {HUB_FILTERS.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={filter === key} className={filter === key ? "selected" : ""} onClick={() => setFilter(key)}>{label} <span className="muted">{counts[key]}</span></button>)}
-          </div>
+          <select value={filter} onChange={(event) => setFilter(event.target.value)} aria-label="Filtro">
+            {HUB_FILTERS.map(([key, label]) => <option key={key} value={key}>{label} ({counts[key]})</option>)}
+            <optgroup label="Control de precios">{DOT_FILTERS.map(([key, label]) => <option key={key} value={key}>{label} ({counts[key] || 0})</option>)}</optgroup>
+          </select>
         </div>
         {list.length === 0 ? <p className="muted">No hay productos con ese filtro.</p> : (
           <ul className="ph-list">
             {paged.rows.map((row) => {
-              const warn = row.alerts.find((alert) => alert.key === "precio-raro");
+              const marca = puntos.get(row.sku);
+              const tipos = ORDEN_PUNTOS.filter((tipo) => marca?.tipos.has(tipo));
               const isOpen = open === row.sku;
               return (
                 <li key={row.sku} className={`ph-row${isOpen ? " open" : ""}`}>
                   <button type="button" className="ph-head" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? "" : row.sku)}>
+                    <span className="price-dots ph-dots" aria-label={tipos.map((tipo) => PUNTOS[tipo][1]).join(", ") || "Sin problemas de precio"}>{tipos.map((tipo) => <i key={tipo} className={`price-dot ${PUNTOS[tipo][0]}`} title={PUNTOS[tipo][1]} />)}</span>
                     <Photo url={row.photo} name={row.name} />
                     <span className="ph-main">
                       <strong>{row.name}</strong>
                       <span className="muted small">{row.sku}{row.kind === "combo" ? " · Combo" : ""}{row.weight ? ` · ${row.weight >= 1000 ? `${(row.weight / 1000).toLocaleString("es-AR")} kg` : `${row.weight} g`}` : ""}{row.inQuoter ? "" : " · no está en el cotizador"}</span>
                       <span className="ph-prices-strip">
-                        <span><small>Contabilium</small>{money(row.contabilium?.ars)}</span>
-                        <span><small>Lista</small>{money(row.list?.ars)}</span>
+                        <span><small>Contabilium</small>{usd(row.contabilium?.usd)}</span>
+                        <span><small>Lista</small>{row.list?.currency === "USD" ? usd(row.list.gross) : money(row.list?.ars)}</span>
                         <span><small>Mercado Libre</small>{money(row.ml[0]?.price)}{row.ml.length > 1 ? <small> +{row.ml.length - 1}</small> : null}</span>
                         <span><small>Shopify</small>{money(row.shopify.find((variant) => variant.active)?.price ?? row.shopify[0]?.price)}</span>
                       </span>
                       <span className="ph-chips">
-                        {warn && <span className="badge danger" title={warn.text}>⚠ Precio raro</span>}
                         {row.alerts.filter((alert) => alert.key !== "precio-raro" && alert.level !== "baja").length > 0 && <span className="badge warn">{row.alerts.filter((alert) => alert.key !== "precio-raro" && alert.level !== "baja").length} aviso(s)</span>}
                         {row.ml.some((listing) => listing.trend || listing.rising) && <span className="badge ph-trend">En alza</span>}
                       </span>
                     </span>
                     <span className="ph-num"><strong>{row.units30}</strong><small className="muted">vendidas 30 d</small></span>
                   </button>
-                  {isOpen && <Detail row={row} isAdmin={isAdmin} dollar={state.dollar?.rate || null} />}
+                  {isOpen && <Detail row={row} dollar={state.dollar?.rate || null} motivos={(marca?.textos || []).filter((texto) => !row.alerts.some((alert) => alert.text === texto))} />}
                 </li>
               );
             })}

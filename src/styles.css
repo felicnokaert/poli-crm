@@ -2718,3 +2718,10 @@ button.ranking-week { border: 0; background: transparent; padding: 0; cursor: po
 .ranking-week.is-picked i { background: linear-gradient(180deg, var(--brand-red-dark), var(--brand-red-dark)); box-shadow: 0 0 0 2px var(--color-panel-bg), 0 0 0 3px var(--brand-red); }
 .ranking-week.is-picked span { color: inherit; font-weight: 700; }
 .ranking-readout { margin: 0 0 8px; }
+/* 01/12 Hoja de Stock: gráfico de ventas por semana (plegable) arriba y en el panel de la fila. */
+.stock-semanal { margin: 4px 0 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 8px 12px; }
+.stock-semanal > summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.stock-semanal[open] > summary { margin-bottom: 8px; }
+.weekly-bars { display: grid; gap: 6px; }
+.weekly-bars .segmented { width: fit-content; }
+.stock-panel .stock-semanal { margin-top: 14px; }

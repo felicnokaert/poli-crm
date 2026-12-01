@@ -8,6 +8,8 @@ import { buildSheet, contabiliumIndex, facets, filterSheet, paginate, reviewList
 import { allowedGroups, gridTemplate, readColumns, saveColumns, toggleColumn, visibleColumns } from "./stock-columns.mjs";
 import { COST_SOURCE, pricesBySku } from "./stock-prices.mjs";
 import { loadDollar } from "./product-hub-data.js";
+import { sheetCsv, weeklyTotals } from "./stock-weekly.mjs";
+import { WeeklyBars } from "./WeeklyBars.jsx";
 import { MOTIVOS, avisoSkuExistente, cargarEliminados, eliminarProducto, restaurarProducto, sinEliminados } from "./productos-eliminados.mjs";
 import { conteoSkus, dosifSkus, esQuimico, faltantes, faltantesCsv } from "./logistica/catalogoApps.mjs";
 
@@ -119,6 +121,48 @@ function CbCell({ value, label, loaded, extra = null }) {
 const usdTxt = (value) => (value == null ? "—" : `USD ${Number(value).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const saleDate = (at) => (at ? `${shortDate(at)}/${at.slice(2, 4)}` : "—");
 
+// Valor en texto de cada columna (para el CSV con las columnas que se ven).
+function csvValue(row, key, salidas) {
+  const p = row.precio;
+  const count = (cell, dep) => { if (!cell) return ""; const salio = salidoDesde(salidas, row.sku, dep, cell.at); const base = cell.kgNow != null ? cell.kgNow : cell.count; return salio > 0 && cell.kgNow == null ? Math.max(0, base - salio) : base; };
+  const n2 = (value) => (value == null ? "" : String(value).replace(".", ","));
+  switch (key) {
+    case "vd": return count(row.vd, "vd");
+    case "mdq": return count(row.mdq, "mdq");
+    case "cbVd": return row.cbVd ?? "";
+    case "cbMdq": return row.cbMdq ?? "";
+    case "lastAt": return String(row.lastAt || "").slice(0, 10);
+    case "ventas": return row.ventasSel ?? "";
+    case "lastSale": return row.lastSale || "";
+    case "family": return [row.family, row.subfamily].filter(Boolean).join(" · ");
+    case "companies": return row.companies.map(companyName).join(", ");
+    case "minorista": return n2(p?.minorista?.usd);
+    case "contabilium": return n2(p?.contabilium?.usd);
+    case "mayorista": return n2(p?.mayorista?.usd);
+    case "costo": return n2(p?.cost?.usd);
+    case "margen": return p?.margen ?? "";
+    default: return "";
+  }
+}
+
+// Ventas por semana de UN producto en el panel: si ya están los renglones de la hoja, se usan; si no, se piden solo los de ese SKU.
+function PanelWeekly({ sku, items, loadSku, days }) {
+  const [own, setOwn] = useState(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { setOwn(null); setOpen(false); }, [sku]);
+  useEffect(() => {
+    if (!open || items || own) return;
+    loadSku(sku).then((rows) => setOwn({ rows })).catch(() => setOwn({ error: true }));
+  }, [open, items, own, sku, loadSku]);
+  const source = items || own?.rows;
+  return (
+    <details className="stock-semanal" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>Ventas por semana</summary>
+      {!open ? null : own?.error ? <p className="muted small">No se pudieron leer las ventas.</p> : !source ? <p className="muted small">Leyendo ventas…</p> : <WeeklyBars rows={weeklyTotals(source, { skus: [sku], days })} label={`Ventas por semana de ${sku}`} />}
+    </details>
+  );
+}
+
 // Una celda de la hoja según la columna elegida (01/12, columnas elegibles).
 function SheetCell({ column, title, row, cb, salidas }) {
   const p = row.precio;
@@ -143,7 +187,7 @@ function SheetCell({ column, title, row, cb, salidas }) {
 
 // Panel de una fila (01/12, boceto): al costado en la compu, abajo en el celular. Stock por depósito y quién contó,
 // ventas, precios por tramo, costo, y editar precio / costo (con permiso).
-function StockRowPanel({ row, salidas, cbLoaded, canPrices, isAdmin, renderPriceEditor, saveCost, onClose }) {
+function StockRowPanel({ row, salidas, cbLoaded, canPrices, isAdmin, renderPriceEditor, saveCost, onClose, weekly = null }) {
   const [editing, setEditing] = useState("");
   const [costText, setCostText] = useState("");
   const [msg, setMsg] = useState("");
@@ -188,6 +232,7 @@ function StockRowPanel({ row, salidas, cbLoaded, canPrices, isAdmin, renderPrice
         </ul>
         <h4>Ventas</h4>
         <p className="small">{row.ventas ? [1, 3, 6, 12].map((m) => `${m === 1 ? "1 mes" : `${m} meses`}: ${row.ventas[m] == null ? "—" : qty(row.ventas[m])}`).join(" · ") : row.sales12 != null ? `12 meses: ${qty(row.sales12)}` : "Sin ventas leídas."}{row.lastSale ? ` · última venta ${saleDate(row.lastSale)}` : ""}</p>
+        {weekly ? <PanelWeekly sku={row.sku} items={weekly.items} loadSku={weekly.loadSku} days={weekly.days} /> : null}
         {canPrices || isAdmin ? <>
           <h4>Precios</h4>
           {!p ? <p className="muted small">Leyendo precios…</p> : !p.tiers.length && !p.contabilium ? <p className="muted small">Sin precio de lista vigente.</p> : (
@@ -232,6 +277,7 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
   const [selected, setSelected] = useState("");
   const [subview, setSubview] = useState("ajustar");
   const [precios, setPrecios] = useState(null);
+  const [ventasItems, setVentasItems] = useState({ status: "idle", items: null });
   const [page, setPage] = useState(1);
   const [catalog, setCatalog] = useState({ rows: [], loaded: false, error: "" });
   const [salesRows, setSalesRows] = useState(null);
@@ -338,6 +384,28 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
   }, [supabase, verPrecios, isAdmin, canPrices]);
   useEffect(() => { loadPrecios(); }, [loadPrecios]);
 
+  // Renglones de ventas de Contabilium (12 meses), solo cuando se abre el gráfico por semana.
+  const COLS_ITEMS = "fecha,signo,codigo,cantidad,neto_usd";
+  const pageItems = useCallback(async (build) => {
+    const out = [];
+    for (let from = 0; from < 80000; from += 1000) {
+      const { data, error } = await build().range(from, from + 999);
+      if (error) throw error;
+      out.push(...(data || []));
+      if (!data || data.length < 1000) break;
+    }
+    return out;
+  }, []);
+  const since12 = () => new Date(Date.now() - 370 * 86400000).toISOString().slice(0, 10);
+  const loadVentas = useCallback(() => {
+    if (!supabase?.from || ventasItems.status !== "idle") return;
+    setVentasItems({ status: "loading", items: null });
+    pageItems(() => supabase.from("contabilium_items").select(COLS_ITEMS).gte("fecha", since12()).order("fecha", { ascending: false }))
+      .then((items) => setVentasItems({ status: "ready", items }))
+      .catch(() => setVentasItems({ status: "error", items: null }));
+  }, [supabase, ventasItems.status, pageItems]);
+  const loadSkuItems = useCallback((sku) => pageItems(() => supabase.from("contabilium_items").select(COLS_ITEMS).ilike("codigo", sku).gte("fecha", since12()).order("fecha", { ascending: false })), [supabase, pageItems]);
+
   const loadCb = async () => {
     if (!supabase?.from) return;
     try {
@@ -388,6 +456,14 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
   const facet = useMemo(() => facets(sheet), [sheet]);
   const salidas = useMemo(() => salidasPorRemito(remitos, sheet.map((row) => row.sku)), [remitos, sheet]);
   const filtered = useMemo(() => sortSheet(filterSheet(sheet, { query, ...filters, meses }).map((row) => ({ ...row, ventasSel: ventasEn(row, meses), precio: precios?.map.get(row.sku) || null })), sort.key, sort.dir), [sheet, query, filters, sort, meses, precios]);
+  const filtersActive = Boolean(query.trim() || filters.company || filters.family || filters.subfamily || filters.status);
+  const downloadSheet = () => {
+    const rows = filtered.map((row) => ({ ...row, statusLabel: (STATUS[row.status] || STATUS["sin-conteo"])[0] }));
+    const url = URL.createObjectURL(new Blob([sheetCsv(rows, shownColumns, (row, key) => csvValue(row, key, salidas))], { type: "text/csv;charset=utf-8" }));
+    const link = Object.assign(document.createElement("a"), { href: url, download: `stock-${new Date().toISOString().slice(0, 10)}.csv` });
+    link.click();
+    URL.revokeObjectURL(url);
+  };
   const selectedRow = selected ? filtered.find((row) => row.sku === selected) || sheet.find((row) => row.sku === selected) : null;
   const paged = paginate(filtered, page, PAGE);
   useEffect(() => { setPage(1); }, [query, filters, sort]);
@@ -517,6 +593,7 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
         <select value={filters.status} onChange={(event) => setFilter("status", event.target.value)} aria-label="Estado"><option value="">Todos los estados</option><option value="falta">Sin stock o con poco</option><option value="hay">Hay</option><option value="poco">Queda poco</option><option value="sin">Sin stock</option><option value="sin-conteo">Sin conteo</option>{apps ? <><option value="falta-conteo">Falta en la app de conteo</option><option value="falta-dosif">Falta en Dosificado (químicos)</option></> : null}{sales ? <><option value="vende">Con ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option><option value="obsoleto">Sin ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option></> : null}</select>
         {sales ? <div className="stock-meses-wrap"><span className="stock-meses-title">Ventas</span><div className="segmented stock-meses" role="group" aria-label="Ventas de los últimos">{MESES.map((m) => <button key={m} type="button" className={meses === m ? "selected" : ""} aria-pressed={meses === m} onClick={() => setMeses(m)}>{m === 1 ? "1 mes" : `${m} meses`}</button>)}</div></div> : null}
         <select className="stock-sort-select" value={`${sort.key}:${sort.dir}`} onChange={(event) => { const [key, dir] = event.target.value.split(":"); setSort({ key, dir }); }} aria-label="Ordenar por">{sales ? <option value="ventas:desc">Más vendidos arriba</option> : null}{COLUMNS.flatMap(([key, label]) => [<option key={`${key}a`} value={`${key}:asc`}>Ordenar: {label} ▲</option>, <option key={`${key}d`} value={`${key}:desc`}>Ordenar: {label} ▼</option>])}</select>
+        <button type="button" className="secondary" onClick={downloadSheet} disabled={!filtered.length}>Descargar CSV</button>
         <div className="stock-columnas">
           <button type="button" className="secondary" aria-expanded={columnsOpen} onClick={() => setColumnsOpen(!columnsOpen)}>Columnas ▾</button>
           {columnsOpen ? (
@@ -535,6 +612,13 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
           ) : null}
         </div>
       </div>
+      {supabase?.from ? (
+        <details className="stock-semanal" onToggle={(event) => { if (event.currentTarget.open) loadVentas(); }}>
+          <summary>Ventas por semana · {meses === 1 ? "último mes" : `${meses} meses`}{filtersActive ? ` · lo filtrado (${filtered.length} productos)` : " · todo"}</summary>
+          {ventasItems.status === "ready" ? <WeeklyBars rows={weeklyTotals(ventasItems.items, { skus: filtersActive ? filtered.map((row) => row.sku) : null, days: meses * 31 })} /> : ventasItems.status === "error" ? <p className="muted small">No se pudieron leer las ventas de Contabilium.</p> : <p className="muted small">Leyendo ventas…</p>}
+          <p className="muted small">Contabilium, todas las empresas: FC y COT suman, NC y NCT restan; USD sin IVA al dólar del día de cada factura.</p>
+        </details>
+      ) : null}
       {!data ? <p className="muted">Leyendo los conteos…</p> : data.error ? <p className="form-notice">{data.error}</p> : filtered.length === 0 ? <p className="muted">No hay productos con ese filtro.</p> : (
         <>
         <div className="stock-table" role="table">
@@ -565,7 +649,7 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
         </>
       )}
       </>}
-      {selectedRow && view === "hoja" ? <StockRowPanel row={selectedRow} salidas={salidas} cbLoaded={cb.loaded} canPrices={canPrices} isAdmin={isAdmin} renderPriceEditor={renderPriceEditor} saveCost={saveCost ? async (sku, usd) => { const result = await saveCost(sku, usd); await loadPrecios(); return result; } : null} onClose={() => setSelected("")} /> : null}
+      {selectedRow && view === "hoja" ? <StockRowPanel row={selectedRow} salidas={salidas} cbLoaded={cb.loaded} canPrices={canPrices} isAdmin={isAdmin} renderPriceEditor={renderPriceEditor} saveCost={saveCost ? async (sku, usd) => { const result = await saveCost(sku, usd); await loadPrecios(); return result; } : null} onClose={() => setSelected("")} weekly={supabase?.from ? { items: ventasItems.status === "ready" ? ventasItems.items : null, loadSku: loadSkuItems, days: meses * 31 } : null} /> : null}
     </section>
   );
 }

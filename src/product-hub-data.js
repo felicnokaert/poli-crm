@@ -5,7 +5,7 @@ import { buildProductHub, normSku } from "./product-hub.mjs";
 import { conteoDb } from "./logistica/conteo-db.js";
 
 // 20/11: todo lo que necesita Productos (y el asistente) en una sola lectura. Solo lee.
-const ITEM_COLUMNS = "id,seller_id,title,permalink,status,price,listing_type,category_id,sold_quantity,available_quantity,visits_7d,visits_30d,thumbnail,sku,variation_skus";
+const ITEM_COLUMNS = "id,seller_id,title,permalink,status,price,listing_type,category_id,sold_quantity,available_quantity,visits_7d,visits_30d,thumbnail,picture_url,sku,variation_skus";
 const today = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
 
 const safe = (promise, fallback) => promise.then((value) => value, () => fallback);
@@ -53,7 +53,7 @@ export async function fetchHubBase(supabase, { http } = {}) {
     safe(readPaged(() => supabase.from("shopify_variants").select("id,product_id,sku,price,compare_at_price,inventory_quantity,weight_grams").order("id")), []),
     safe(readPaged(() => supabase.from("shopify_products").select("id,title,status,online_url").order("id")), []),
     safe(readPaged(() => supabase.from("catalog_variants").select("id,sku,name,product_id,active").eq("active", true).order("id")), []),
-    safe(readPaged(() => supabase.from("catalog_product_photos").select("product_id,url").order("product_id")), []),
+    safe(readPaged(() => supabase.from("catalog_product_photos").select("product_id,url,approved_by").order("product_id")), []),
     safe(readPaged(() => supabase.from("catalog_products").select("id,photo_path,status").order("id")), []),
     safe(readPaged(() => supabase.from("variant_prices").select("price_list_id,variant_id,min_quantity,max_quantity,amount,status").order("id")), []),
     safe(Promise.resolve(supabase.from("price_lists").select("id,name,currency,vat_rate,valid_from,valid_until,status")).then(({ data }) => data || []), []),
@@ -93,7 +93,12 @@ export function buildHubData(base, extras = null) {
   for (const row of trendRows) if (!trends[row.category_id]) trends[row.category_id] = Array.isArray(row.keywords) ? row.keywords : [];
   const productById = byId(products);
   const photoByProduct = {};
-  for (const row of photos) if (!photoByProduct[row.product_id]) photoByProduct[row.product_id] = row.url;
+  const photoReview = {};
+  for (const row of photos) {
+    if (!photoByProduct[row.product_id]) photoByProduct[row.product_id] = row.url;
+    // Las que subió Claude para que Felipe las revise (approved_by empieza con «claude»).
+    if (String(row.approved_by || "").toLowerCase().startsWith("claude")) photoReview[row.product_id] = true;
+  }
   // Los productos con foto propia (photo_path) cuentan como «con foto» aunque acá no se muestre la imagen.
   for (const product of products) if (!photoByProduct[product.id] && String(product.photo_path || "").trim()) photoByProduct[product.id] = "propia";
   const liveVariants = variants.filter((variant) => productById[variant.product_id]?.status !== "excluido");
@@ -101,7 +106,7 @@ export function buildHubData(base, extras = null) {
   const shopify = shopVariants.map((variant) => ({ ...variant, status: shopProductById[variant.product_id]?.status || "", title: shopProductById[variant.product_id]?.title || "", url: shopProductById[variant.product_id]?.online_url || "" }));
   const nickname = Object.fromEntries((names?.data || []).map((row) => [row.seller_id, row.nickname]));
   const rows = buildProductHub({
-    variants: liveVariants, listPrices, photos: photoByProduct, items,
+    variants: liveVariants, listPrices, photos: photoByProduct, photoReview, items,
     economics: byId(economics), health: byId(health), catalog: byId(catalog, "item_id"),
     questions: questionCounts, shopify, trends, nickname, dollar: dollar?.rate || null,
     costs,

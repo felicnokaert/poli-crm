@@ -1,6 +1,8 @@
 // TABLERO DEL DEPÓSITO (PARCHE CONTEO): vista para un monitor o TV fijo en el depósito. Solo mira, no se toca nada: lo que hay para despachar
 // (lo más viejo primero), lo frenado y los problemas, con letra grande. Se actualiza sola cada 45 segundos. Muestra el depósito de este equipo
 // (agregá ?todos=1 para ver todos).
+// 01/12 (Felipe): SOLO el depósito del operario (el de la franja); nunca los dos juntos. Un administrador lo cambia con un
+// selector. Los pedidos viejos sin depósito de salida cuentan para Villa Domínico (el depósito de siempre).
 // PARCHE CONTEO (25/11, Felipe): más chico y con ETIQUETAS de Mercado Libre (pendientes por hora límite y escaneadas hoy), todo cada 45 s.
 import { Maximize2, Minimize2, ArrowLeft, Moon, Sun } from 'lucide-react'
 // Estilos: main.tsx (Entregas suelta) o el módulo nativo de Poliplast App (encerrados, ver src/scope-css.mjs del CRM).
@@ -16,13 +18,17 @@ const hace = (iso: string, ahora: number) => { const h = Math.max(0, Math.floor(
 const horas = (iso: string, ahora: number) => (ahora - new Date(iso).getTime()) / 3600000
 
 export function Pantalla() {
-  const { pedidos, expresosPorId, error, cargando } = useDatos()
+  const { pedidos, expresosPorId, error, cargando, yo, config } = useDatos()
   const [ahora, setAhora] = useState(() => Date.now())
   const [full, setFull] = useState(false)
   const [claro, setClaro] = useState(() => { try { return localStorage.getItem('tablero-claro') === '1' } catch { return false } })
   const alternarTema = () => setClaro((v) => { const n = !v; try { localStorage.setItem('tablero-claro', n ? '1' : '0') } catch { /* sin storage */ } return n })
   const todos = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('todos') === '1'
-  const dep = depositoActual()
+  const depositos = config.depositos?.length ? config.depositos : ['Villa Domínico', 'Mar del Plata']
+  const esAdmin = yo?.rol === 'admin'
+  const [elegido, setElegido] = useState(() => depositoActual() || depositos[0])
+  const dep = esAdmin ? elegido : depositoActual() || depositos[0]
+  const comun = depositos[0]
   useEffect(() => { const t = setInterval(() => setAhora(Date.now()), 30000); return () => clearInterval(t) }, [])
   // Etiquetas: se consulta al entrar y cada 45 s (lo mismo que la pestaña Etiquetas)
   const [etq, setEtq] = useState<DatosEtq | null>(null)
@@ -35,7 +41,7 @@ export function Pantalla() {
   }, [dep, todos])
   useEffect(() => { const f = () => setFull(!!document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f) }, [])
 
-  const mios = useMemo(() => pedidos.filter((p) => todos || !dep || !p.deposito_salida || p.deposito_salida === dep), [pedidos, dep, todos])
+  const mios = useMemo(() => pedidos.filter((p) => todos || (p.deposito_salida || comun) === dep), [pedidos, dep, todos, comun])
   const hoy = hoyISO(new Date(ahora))
   const para = useMemo(() => mios.filter((p) => p.estado === 'cargado' || p.estado === 'impreso').sort((a, b) => a.estado_desde.localeCompare(b.estado_desde)), [mios])
   const frenados = mios.filter((p) => p.estado === 'bloqueado')
@@ -54,7 +60,7 @@ export function Pantalla() {
     <div className={'pantalla' + (claro ? ' clara' : '')}>
       <header className="pantalla-top">
         <a className="pantalla-volver" href="#/expedicion" aria-label="Volver"><ArrowLeft size={22} /></a>
-        <div><div className="pantalla-dep">{todos || !dep ? 'Todos los depósitos' : dep}</div><div className="pantalla-fecha">{fecha}</div></div>
+        <div><div className="pantalla-dep">{todos ? 'Todos los depósitos' : esAdmin ? <select className="pantalla-dep-sel" value={dep} onChange={(e) => setElegido(e.target.value)} aria-label="Depósito">{depositos.map((d) => <option key={d} value={d}>{d}</option>)}</select> : dep}</div><div className="pantalla-fecha">{fecha}</div></div>
         <div className="pantalla-reloj">{reloj}</div>
         <button className="pantalla-fs" onClick={alternarTema} aria-label={claro ? 'Modo oscuro' : 'Modo claro'}>{claro ? <Moon size={22} /> : <Sun size={22} />}</button>
         <button className="pantalla-fs" onClick={() => void pantallaCompleta()} aria-label="Pantalla completa">{full ? <Minimize2 size={22} /> : <Maximize2 size={22} />}</button>

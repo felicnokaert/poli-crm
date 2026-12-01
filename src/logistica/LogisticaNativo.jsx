@@ -4,6 +4,7 @@ import { conteoDb } from "./conteo-db.js";
 import Dosificado from "./Dosificado.jsx";
 import Conteo from "./Conteo.jsx";
 import Etiquetas from "./Etiquetas.jsx";
+import { etiquetasTabs } from "./etiquetas-tabs.mjs";
 import "./theme-dark.css";
 
 // Logística nativa (28/11): las pantallas de la app de conteo, ya dentro de Poliplast App (sin iframes). Acá se resuelve lo
@@ -50,7 +51,6 @@ export function ConteoNativo({ access = null, who = null, me = "", getFirma = nu
   return <Conteo persona={persona} deposito={deposito} admin={puedeAdmin ? admin : null} pantalla={pantalla} />;
 }
 
-const ETQ_TABS = { escanear: "Escanear", pendientes: "Pendientes", historial: "Hecho", devoluciones: "Devoluciones", cortes: "Cortes", historico: "Histórico" };
 
 // 28/11 (Felipe): «Mails enviados a Diego» solo en la sesión de Diego (los últimos 10).
 const MAIL_DIEGO = "diegoraul@grupopoliplast.com.ar";
@@ -59,7 +59,7 @@ export function EtiquetasNativa({ access = null, who = null, me = "", getFirma =
   const persona = who?.who || me || "";
   const deposito = who?.deposit || "";
   const admin = useAdminLogistica(getFirma, persona, deposito, access);
-  const tabs = Object.keys(ETQ_TABS).filter((id) => !access || accessAllows(access, "etiquetas", ETQ_TABS[id]));
+  const tabs = etiquetasTabs(access);
   // «Productividad del equipo»: permiso aparte que arranca apagado (OPT_IN); solo quien lo tiene tildado.
   const productividad = access ? accessAllows(access, "etiquetas", "Productividad del equipo") : false;
   const verMails = String(email || "").trim().toLowerCase() === MAIL_DIEGO;

@@ -3,6 +3,7 @@
 // sin iframe, sin segundo login, sin mensajes de alto. Sus estilos se encierran debajo de `.ent-nativo` (scope-css.mjs).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { EntregasNativa as Entregas, estilosEntregas, estilosTablero } from "../entregas/src/nativo.tsx";
+import { depositoActual, limpiarDeposito, setDeposito } from "../entregas/src/lib/operador";
 import { scopeCss } from "./scope-css.mjs";
 import { accessAllows, tabSubs } from "./team-access.mjs";
 import EntregasParciales from "./EntregasParciales.jsx";
@@ -38,8 +39,19 @@ function useEntregasStyles() {
   }, []);
 }
 
-export default function EntregasNativa({ supabase, access = null, readOnly = false, demoApi = null }) {
+export default function EntregasNativa({ supabase, access = null, readOnly = false, demoApi = null, deposito = "" }) {
   useEntregasStyles();
+  // 01/12 (Felipe): el depósito de la franja (Expedición) manda en Entregas: el Tablero muestra solo ese depósito.
+  const [, setDepListo] = useState(() => {
+    // Antes del primer dibujo (el Tablero lee el depósito al abrir).
+    const dep = limpiarDeposito(String(deposito || ""));
+    if (dep && dep !== depositoActual()) setDeposito(dep);
+    return 0;
+  });
+  useEffect(() => {
+    const dep = limpiarDeposito(String(deposito || ""));
+    if (dep && dep !== depositoActual()) { setDeposito(dep); setDepListo((n) => n + 1); }
+  }, [deposito]);
   const subs = useMemo(() => tabSubs("entregas").filter((sub) => !access || accessAllows(access, "entregas", sub)), [access]);
   // Al entrar sin pantalla de Entregas en la dirección, abre la del submódulo (antes del primer dibujo: Entregas lee la dirección).
   const [sub, setSub] = useState(() => {

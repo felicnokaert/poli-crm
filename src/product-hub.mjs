@@ -65,6 +65,7 @@ export function mlListing(item, { economics, health, catalog, nickname, question
     title: item.title || '',
     permalink: item.permalink || '',
     thumbnail: item.thumbnail || '',
+    picture: /^https:\/\//.test(item.picture_url || '') ? item.picture_url : '',
     status: item.status,
     type: item.listing_type || '',
     price,
@@ -100,7 +101,7 @@ export function mlListing(item, { economics, health, catalog, nickname, question
  * shopify: [{sku, price, compare_at_price, inventory_quantity, status, title}]
  * trends: { category_id: [{keyword, rank}] }; nickname: { seller_id: apodo }; dollar: pesos por USD (BNA)
  */
-export function buildProductHub({ variants = [], listPrices = {}, photos = {}, items = [], economics = {}, health = {}, catalog = {}, questions = {}, shopify = [], trends = {}, nickname = {}, dollar = null, costs = [], kits = [] } = {}) {
+export function buildProductHub({ variants = [], listPrices = {}, photos = {}, photoReview = {}, items = [], economics = {}, health = {}, catalog = {}, questions = {}, shopify = [], trends = {}, nickname = {}, dollar = null, costs = [], kits = [] } = {}) {
   const bySku = new Map();
   const entry = (sku) => {
     if (!bySku.has(sku)) bySku.set(sku, { sku, name: '', productId: null, photo: '', list: null, ml: [], shopify: [] });
@@ -113,6 +114,9 @@ export function buildProductHub({ variants = [], listPrices = {}, photos = {}, i
     row.name = variant.name || row.name;
     row.productId = variant.product_id || row.productId;
     row.photo = photos[variant.product_id] || row.photo;
+    // 01/12 (Felipe: pestañas de Productos): foto propia del catálogo (sin la de ML de respaldo) y si falta revisarla.
+    row.catalogPhoto = photos[variant.product_id] || row.catalogPhoto || '';
+    if (photoReview[variant.product_id]) row.photoReview = true;
     const price = listPrices[sku];
     if (price) {
       const gross = Number(price.gross);
@@ -200,6 +204,11 @@ function finishRow(row) {
   const main = row.ml[0] || null;
   row.name = row.name || main?.title || row.shopify[0]?.title || row.sku;
   row.photo = row.photo || main?.thumbnail || '';
+  // La foto de ML que se podría usar: la grande de la publicación que más vende (o su miniatura).
+  const source = row.ml.find((listing) => listing.picture || /^https:\/\//.test(listing.thumbnail || ''));
+  row.mlPhoto = source ? { url: source.picture || source.thumbnail, itemId: source.id } : null;
+  row.catalogPhoto = row.catalogPhoto || '';
+  row.photoReview = Boolean(row.photoReview);
   row.units30 = row.ml.reduce((sum, listing) => sum + listing.units30, 0);
   row.visits30 = row.ml.reduce((sum, listing) => sum + listing.visits30, 0);
   row.questions = row.ml.reduce((sum, listing) => sum + listing.questions, 0);
@@ -305,6 +314,8 @@ export const HUB_FILTERS = [
   ['shopify-regla', 'Shopify fuera de la regla'],
   ['combos', 'Combos'],
   ['sin-foto', 'Sin foto'],
+  ['foto-ml', 'Tiene foto en ML para usar'],
+  ['foto-revisar', 'Foto sin revisar'],
 ];
 
 export function filterHub(rows, { filter = 'todos', query = '' } = {}) {
@@ -314,6 +325,8 @@ export function filterHub(rows, { filter = 'todos', query = '' } = {}) {
     if (filter === 'avisos') return row.alerts.some((alert) => alert.level !== 'baja');
     if (filter === 'combos') return row.kind === 'combo';
     if (filter === 'sin-foto') return !/^https:\/\//.test(row.photo || '') && row.photo !== 'propia';
+    if (filter === 'foto-ml') return row.inQuoter && !row.catalogPhoto && Boolean(row.mlPhoto);
+    if (filter === 'foto-revisar') return row.photoReview;
     if (filter === 'tendencia') return row.ml.some((listing) => listing.trend || listing.rising);
     if (filter !== 'todos') return row.alerts.some((alert) => alert.key === filter);
     return true;

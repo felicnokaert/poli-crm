@@ -10,7 +10,7 @@ import { DailyChart } from "./DailyChart.jsx";
 import { skuCleanup, skuCleanupCsv } from "./ml-sku-cleanup.mjs";
 import { DraftButton } from "./ShopifyDrafts.jsx";
 import { DECISION_LABEL, filterMissing, draftSpecs, missingFromShopify, missingReviewCsv, shopifyImportCsv } from "./shopify-missing.mjs";
-import { familyOf, familyRank } from "./shopify-family.mjs";
+import { familyOf, familyRank, familiaConSugerencia } from "./shopify-family.mjs";
 import { orderBrief, orderMessage, orderWhatsApp } from "./shopify-order-brief.mjs";
 import { PICKUP_LIMIT_DAYS, SHIP_LIMIT_HOURS, operationSummary, pendingOrders } from "./shopify-operation.mjs";
 
@@ -165,13 +165,47 @@ function Organize({ products, variants, session }) {
   const [family, setFamily] = useState("");
   const proposals = family ? all.filter((item) => item.family === family) : all;
   const [open, setOpen] = useState("");
+  const [vista, setVista] = useState("todos");
   const paged = usePaged(proposals, 10, `${family}|${proposals.length}`);
-  if (all.length === 0) return <Empty title="Nada para agrupar" text="No hay productos que parezcan el mismo con distinto tamaño, color o presentación." />;
+  // 01/12 (Felipe): «en ordenar catálogo tienen que estar todos los productos»; sin familia → General con familia sugerida.
+  const todos = useMemo(() => products.filter((product) => product.status === "ACTIVE").map((product) => ({ product, ...familiaConSugerencia(product) }))
+    .sort((a, b) => (a.family === "General" ? -1 : 0) - (b.family === "General" ? -1 : 0) || familyRank(a.family) - familyRank(b.family) || a.subfamily.localeCompare(b.subfamily, "es") || String(a.product.title).localeCompare(String(b.product.title), "es")), [products]);
+  const familiasTodos = useMemo(() => { const counts = new Map(); for (const item of todos) counts.set(item.family, (counts.get(item.family) || 0) + 1); return [...counts]; }, [todos]);
+  const [familiaTodos, setFamiliaTodos] = useState("");
+  const todosFiltrados = familiaTodos ? todos.filter((item) => item.family === familiaTodos) : todos;
+  const pagedTodos = usePaged(todosFiltrados, 30, `${familiaTodos}|${todosFiltrados.length}`);
   const saved = proposals.reduce((total, item) => total + item.products.length - 1, 0);
+  const selector = (
+    <div className="segmented" role="tablist" aria-label="Ordenar catálogo">
+      <button type="button" role="tab" aria-selected={vista === "todos"} className={vista === "todos" ? "selected" : ""} onClick={() => setVista("todos")}>Todos los productos ({todos.length})</button>
+      <button type="button" role="tab" aria-selected={vista === "agrupar"} className={vista === "agrupar" ? "selected" : ""} onClick={() => setVista("agrupar")}>Para agrupar ({all.length})</button>
+    </div>
+  );
+  if (vista === "todos") return (
+    <div className="stack">
+      {selector}
+      <div className="family-chips" role="group" aria-label="Familia">
+        <button type="button" className={familiaTodos === "" ? "selected" : ""} aria-pressed={familiaTodos === ""} onClick={() => setFamiliaTodos("")}>Todas ({todos.length})</button>
+        {familiasTodos.map(([name, count]) => <button key={name} type="button" className={familiaTodos === name ? "selected" : ""} aria-pressed={familiaTodos === name} onClick={() => setFamiliaTodos(name)}>{name} ({count})</button>)}
+      </div>
+      <section className="panel">
+        <ul className="shopify-todos">
+          {pagedTodos.rows.map((item) => (
+            <li key={item.product.id}>
+              <span><strong>{item.product.title}</strong> <span className="muted small">{item.subfamily}</span></span>
+              <span>{item.family === "General" ? (item.sugerida ? <span className="badge warn" title="No tiene familia en Shopify">Familia sugerida: {item.sugerida}</span> : <span className="badge" title="No tiene familia en Shopify y no se reconoce ninguna">General</span>) : <span className="badge">{item.family}</span>}</span>
+            </li>
+          ))}
+        </ul>
+        <Pager paged={pagedTodos} label="productos" />
+      </section>
+    </div>
+  );
+  if (all.length === 0) return <div className="stack">{selector}<Empty title="Nada para agrupar" text="No hay productos que parezcan el mismo con distinto tamaño, color o presentación." /></div>;
   return (
     <div className="stack">
-      <p className="muted small">Propuesta: {proposals.length} grupos que juntarían {proposals.reduce((total, item) => total + item.products.length, 0)} productos en {proposals.length} (quedan {saved} menos). Nada se cambia solo: cada grupo tiene un botón que lo crea como BORRADOR (sin tocar los originales; necesita el permiso write_products de la app). Revisá cada grupo: si dos productos distintos quedaron juntos, es un error de la propuesta.</p>
-      <p className="muted small"><strong>Orden para ejecutar:</strong> 1) corregir los SKU repetidos, 2) fusionar un grupo por vez (el stock 999 es a propósito: se mantiene), 3) crear redirecciones 301 de los productos que desaparecen y revisar qué links de Mercado Libre o Instagram apuntaban a ellos. Si hay más de 3 opciones, la propuesta ya parte el grupo en varios productos (por capacidad y por línea).</p>
+      {selector}
+      <p className="muted small">{proposals.length} grupos · {saved} productos menos · se crean como borrador</p>
       <div className="family-chips" role="group" aria-label="Familia">
         <button type="button" className={family === "" ? "selected" : ""} aria-pressed={family === ""} onClick={() => setFamily("")}>Todas ({all.length})</button>
         {families.map(([name, count]) => <button key={name} type="button" className={family === name ? "selected" : ""} aria-pressed={family === name} onClick={() => setFamily(name)}>{name} ({count})</button>)}
@@ -476,7 +510,7 @@ export function ShopifyBoard({ supabase, session, isAdmin, hiddenTabs = null, em
     let alive = true;
     callShopify({ op: "webhooks-status" }, session).then((result) => { if (alive) setHook(result.active ? "on" : "off"); }).catch(() => { if (alive) setHook("off"); });
     return () => { alive = false; };
-  }, [isAdmin, session]);
+  }, [isAdmin, session, reload]);
 
   // 28/11: aviso de pedidos nuevos → tarjeta verde en Entregas + mail a Brenda e info@ (se activa una vez).
   async function subscribe() {
@@ -497,10 +531,11 @@ export function ShopifyBoard({ supabase, session, isAdmin, hiddenTabs = null, em
           {allowedTabs.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "selected" : ""} onClick={() => setTab(key)}>{label}</button>)}
         </div>
         <div className="ml-toolbar">
-          <span className="muted small">{data.status === "ready" ? `Última actualización: ${when(syncedAt)} · se actualiza solo cada mañana` : "Tienda Shopify, solo lectura"}</span>
+          <span className="muted small">{data.status === "ready" ? `Actualizado ${when(syncedAt)}` : ""}</span>
           {isAdmin && <button type="button" className="secondary" disabled={busy} onClick={sync}><RefreshCw size={14} /> {busy ? "Actualizando…" : "Actualizar ahora"}</button>}
-          {isAdmin && hook === "on" && <span className="badge ok" title="Cada pedido nuevo aparece en Entregas (tarjeta verde) y sale un mail a Brenda e info@"><CheckCircle2 size={13} aria-hidden="true" /> Aviso de pedidos activo</span>}
-          {isAdmin && hook === "off" && <button type="button" className="secondary" disabled={busy} onClick={subscribe} title="Cada pedido nuevo aparece en Entregas (tarjeta verde) y sale un mail a Brenda e info@">Activar aviso de pedidos</button>}
+          {/* 01/12 (Felipe): solo un punto: verde = aviso de pedidos activo; rojo = no (tocándolo se activa). Se revisa con «Actualizar ahora». */}
+          {isAdmin && hook === "on" && <span className="hook-dot on" role="img" aria-label="Aviso de pedidos activo" title="Aviso de pedidos activo" />}
+          {isAdmin && hook === "off" && <button type="button" className="hook-dot off" disabled={busy} onClick={subscribe} aria-label="Aviso de pedidos apagado: tocá para activarlo" title="Aviso de pedidos apagado: tocá para activarlo" />}
         </div>
         {message && <p className="muted small" role="status">{message}</p>}
       </section>

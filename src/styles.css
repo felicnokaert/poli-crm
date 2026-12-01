@@ -2473,6 +2473,8 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 .ph-tools details:first-of-type { border-top: 0; }
 @media (max-width: 760px) {
   .ph-prices-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* 1/12 celular (Felipe): sin «☰ Inicio» arriba, la fila de hora/clima/dólar baja de renglón en vez de cortarse,
    el dólar dice solo «$X» y en el menú cada pantalla tiene su estrella para ponerla en la barra de abajo. */
 @media (max-width: 760px) {

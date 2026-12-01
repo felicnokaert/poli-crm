@@ -2,6 +2,7 @@
 // en ese tiempo (diferencia de "vendidas" entre fotos diarias) y contra nuestra publicación vinculada. Y las
 // tendencias de búsqueda de nuestras categorías, marcando las que no tienen ninguna publicación nuestra.
 import { plain } from './knowledge-search.mjs';
+import { comparePrice, packOf, priceIssueText } from './ml-pack.mjs';
 
 const DAY = 86400000;
 const daysAgo = (today, days) => new Date(Date.parse(today) - days * DAY).toISOString().slice(0, 10);
@@ -36,6 +37,7 @@ export function competitionRows({ competitors = [], snapshots = [], ours = [], t
       ...(sold1 != null && sold1 > 10 ? [{ kind: 'ventas', text: `Vendió ${sold1} en 24 h` }] : []),
     ];
     const our = item.our_item_id ? ourById.get(String(item.our_item_id)) || null : null;
+    const check = our ? comparePrice({ ours: our.price, theirs: item.price, ourPack: packOf(our), theirPack: packOf(item) }) : null;
     return {
       item,
       who: item.competitor_name || item.seller_nickname || 'competidor',
@@ -49,7 +51,9 @@ export function competitionRows({ competitors = [], snapshots = [], ours = [], t
       sold7: soldSince(week),
       sold30: soldSince(month),
       our,
-      vsOur: our ? pct(our.price, item.price) : null,
+      vsOur: check ? check.pct : null,
+      perUnit: Boolean(check?.perUnit),
+      priceIssue: check?.issue ? priceIssueText(check) : '',
     };
   }).sort((a, b) => (b.sold30 ?? -1) - (a.sold30 ?? -1) || String(a.who).localeCompare(String(b.who)));
 }

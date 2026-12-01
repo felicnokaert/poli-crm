@@ -386,9 +386,11 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
   // Desde el Centro de mejoras se abre directo en Publicaciones filtradas (o en "Qué mejorar").
   const opened = useMemo(() => { try { const key = sessionStorage.getItem("poliplast-open-ml"); sessionStorage.removeItem("poliplast-open-ml"); return key || ""; } catch { return ""; } }, []);
   const toMejorar = opened === "calidad-ml" || opened === "experiencia-compra";
-  const [pickedTab, setTab] = useState(opened ? (toMejorar ? "mejorar" : "publicaciones") : "resumen");
+  // «tab:competencia» (alertas del chequeo diario) abre esa pestaña sin filtro.
+  const openTab = opened.startsWith("tab:") ? opened.slice(4) : "";
+  const [pickedTab, setTab] = useState(openTab || (opened ? (toMejorar ? "mejorar" : "publicaciones") : "resumen"));
   const [seller, setSeller] = useState("");
-  const [issue, setIssue] = useState(opened && !toMejorar ? opened : "");
+  const [issue, setIssue] = useState(opened && !openTab && !toMejorar ? opened : "");
   const [reload, setReload] = useState(0);
 
   async function markClip(item, has) {

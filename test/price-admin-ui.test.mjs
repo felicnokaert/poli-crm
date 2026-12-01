@@ -40,7 +40,7 @@ test('Precios y condiciones: editar un tramo manda un update con el precio anter
       catalog_products: [{ id: 'P1', name: 'Espuma', brand: 'Penosil', family: 'Poliuretano' }],
       variant_prices: [{ id: 'R1', price_list_id: 'L1', variant_id: 'V1', min_quantity: 1, max_quantity: null, amount: 10, status: 'confirmado' }],
     };
-    render(React.createElement(PriceAdmin, { supabase: fakeSupabase(tables, writes), who: 'felipe@grupopoliplast.com.ar' }));
+    render(React.createElement(PriceAdmin, { supabase: fakeSupabase(tables, writes), who: 'felipe@grupopoliplast.com.ar', initialSection: 'precios' }));
     fireEvent.change(screen.getByLabelText('Buscar producto'), { target: { value: 'PU-46' } });
     fireEvent.click(screen.getByRole('button', { name: 'Buscar' }));
     const pick = await screen.findByRole('button', { name: /PU-46/ });
@@ -67,7 +67,7 @@ test('Precios y condiciones: el filtro «Solo precios raros» lista los que no c
       ml_items: [{ sku: 'PU-46', status: 'active', price: 60000 }, { sku: 'OK-1', status: 'active', price: 12000 }],
       shopify_variants: [],
     };
-    render(React.createElement(PriceAdmin, { supabase: fakeSupabase(tables, []), who: 'felipe@grupopoliplast.com.ar' }));
+    render(React.createElement(PriceAdmin, { supabase: fakeSupabase(tables, []), who: 'felipe@grupopoliplast.com.ar', initialSection: 'precios' }));
     await new Promise((resolve) => setTimeout(resolve, 30));
     fireEvent.click(screen.getByRole('button', { name: /Solo precios raros/ }));
     await screen.findByText(/1 productos con la lista minorista/);

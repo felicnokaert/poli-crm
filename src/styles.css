@@ -2547,3 +2547,13 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 }
 .stock-productos-kits { display: grid; gap: 10px; min-width: 0; }
 .stock-productos-kits h3 { margin: 8px 0 0; font-size: 16px; }
+
+/* 01/12 · Control de precios (Stock → Precios y condiciones) */
+.price-control-ctrl { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.price-control-ctrl select, .price-control-ctrl input { flex: 1 1 200px; min-width: 0; }
+.price-control-list { list-style: none; margin: 0; padding: 0; }
+.price-control-list li { padding: 10px 0; border-top: 1px solid var(--color-border); display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.price-control-p { font-size: 13px; }
+.price-control-p.is-alta { color: var(--color-danger-text); font-weight: 700; }
+.price-control-p.is-media { color: var(--color-amber-text); }
+.price-control-p.is-baja { color: var(--color-text-gray); }

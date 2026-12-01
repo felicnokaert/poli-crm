@@ -394,6 +394,9 @@
 :root[data-theme="dark"] .stock-columnas-menu { background: #26262a; }
 :root[data-theme="dark"] .stock-panel { background: #26262a; }
 :root[data-theme="dark"] .stock-panel-head { background: #26262a; }
+:root[data-theme="dark"] .d3-escena { background: #26262a; }
+:root[data-theme="dark"] .d3-lista { background: #26262a; }
+:root[data-theme="dark"] .d3-chip { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -935,6 +938,9 @@
   :root:not([data-theme="light"]) .stock-columnas-menu { background: #26262a; }
   :root:not([data-theme="light"]) .stock-panel { background: #26262a; }
   :root:not([data-theme="light"]) .stock-panel-head { background: #26262a; }
+  :root:not([data-theme="light"]) .d3-escena { background: #26262a; }
+  :root:not([data-theme="light"]) .d3-lista { background: #26262a; }
+  :root:not([data-theme="light"]) .d3-chip { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

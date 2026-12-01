@@ -27,6 +27,7 @@ export const SUBMODULES = {
   etiquetas: ['Escanear', 'Pendientes', 'Qué falta preparar', 'Hecho', 'Devoluciones', 'Cortes', 'Histórico', 'Productividad del equipo'],
   conteo: ['Categorías', 'Administración'],
   dosificado: ['Cargar', 'Kits', 'Registros', 'Resumen'],
+  deposito3d: ['Maqueta 3D (zonas, pasillos y lo contado)'],
   recibos: ['Resumen', 'Cheques', 'Cajas', 'Pagos', 'Accesos a PoliRecibos'],
   facturacion: ['Comprobantes (Contabilium)', 'Saldos'],
   compras: ['Órdenes de compra'],

@@ -8,7 +8,7 @@ export const MODULES = [
   { id: 'inbox', label: 'Por revisar' },
   { id: 'tasks', label: 'Tareas' },
   { id: 'sales', label: 'Ventas' },
-  { id: 'quoter', label: 'Cotizador' },
+  { id: 'quoter', label: 'Presupuestos' },
   { id: 'entregas', label: 'Entregas' },
   { id: 'stock', label: 'Stock' },
   { id: 'prospecting', label: 'Prospección' },

@@ -18,7 +18,7 @@ export const NAV_GROUPS = [
   ]],
   ["Ventas", [
     ["sales", "Ventas", ReceiptText],
-    ["quoter", "Cotizador", Calculator],
+    ["quoter", "Presupuestos", Calculator],
     ["prospecting", "Prospección", Search],
     ["clients", "Clientes y contactos", Building2],
     ["inbox", "Por revisar", Inbox],

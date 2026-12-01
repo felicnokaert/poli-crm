@@ -223,7 +223,6 @@ function Payments({ supabase }) {
   if (rows === null) return <p className="muted">Cargando…</p>;
   return (
     <section className="panel">
-      <p className="muted small">El descuento o recargo se aplica al total de la cotización y también lo usa el Motor de precios. El texto es lo que lee el cliente.</p>
       <div className="condition-list">
         {rows.map((row) => (
           <div className="condition-row" key={row.id}>
@@ -262,7 +261,7 @@ function Minimums({ supabase, who }) {
   if (rows === null) return <p className="muted">Cargando…</p>;
   return (
     <section className="panel">
-      <p className="muted small">Mínimo de compra mayorista por marca, en USD neto (sin IVA). Si la cotización mayorista no llega, el cotizador lo avisa.</p>
+      <p className="muted small">USD neto, sin IVA.</p>
       <div className="condition-list">
         {rows.map((row, index) => {
           const key = row.id || `n${index}`;
@@ -339,7 +338,6 @@ function Bulk({ supabase, who }) {
   }
   return (
     <section className="panel">
-      <p className="muted small">Sube o baja un porcentaje todos los precios de una lista, o solo los de una marca o familia. Primero ves cómo quedaría; nada cambia hasta que tocás «Aplicar». Cada precio queda con el anterior anotado.</p>
       <div className="condition-row">
         <label>Lista<select value={form.list} onChange={(event) => { setForm({ ...form, list: event.target.value }); setPreview(null); }}><option value="">Elegí una lista</option>{lists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}</select></label>
         <label>Marca o familia (opcional)<input value={form.filter} onChange={(event) => { setForm({ ...form, filter: event.target.value }); setPreview(null); }} placeholder="ej. Penosil, Resinplast" /></label>
@@ -368,9 +366,10 @@ export function PriceAdmin({ supabase, who = "", clients = [] }) {
   return (
     <div className="content-stack price-admin">
       {readOnly() && <p className="form-notice">Link de prueba: podés tocar todo y ver cómo quedaría, pero no se guarda nada.</p>}
-      <div className="segmented" role="tablist" aria-label="Precios y condiciones">
+      <div className="segmented price-admin-tabs" role="tablist" aria-label="Precios y condiciones">
         {SECTIONS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={section === id} className={section === id ? "selected" : ""} onClick={() => setSection(id)}>{label}</button>)}
       </div>
+      <select className="price-admin-select" value={section} onChange={(event) => setSection(event.target.value)} aria-label="Precios y condiciones">{SECTIONS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
       {section === "motor" && <PricingEngine supabase={supabase} clients={clients} />}
       {section === "precios" && <Prices supabase={supabase} who={who} />}
       {section === "lote" && <Bulk supabase={supabase} who={who} />}

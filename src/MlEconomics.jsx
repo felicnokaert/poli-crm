@@ -29,7 +29,7 @@ function CostCell({ row, isAdmin, session, onSaved }) {
   return (
     <span className="ml-cost">
       <input inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} onBlur={() => { if (value !== (row.cost == null ? "" : String(row.cost))) save(); }} placeholder="costo + IVA" aria-label={`Costo de ${row.item.title}`} />
-      {row.costSource && row.costSource !== "manual" ? <span className="muted small" title="Sale de Productos → Costos y kits. Si lo cambiás acá, queda cargado a mano para esta publicación."> {row.costSource === "compra" ? "última compra" : "Contabilium"}</span> : null}
+      {row.costSource && row.costSource !== "manual" ? <span className="muted small" title="Sale de Stock → Costos y kits. Si lo cambiás acá, queda cargado a mano para esta publicación."> {row.costSource === "compra" ? "última compra" : "Contabilium"}</span> : null}
       {state && <span className="muted small">{state}</span>}
     </span>
   );

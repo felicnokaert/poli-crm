@@ -1,9 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Copy, Plus, Printer, Search, Trash2, X } from "lucide-react";
 import { currentListPrices } from "./assistant-prices.mjs";
-import { PriceAdmin } from "./PriceAdmin.jsx";
-import { COTIZADOR_URL } from "./app-shared.jsx";
-import { PriceCalculator, usePricingState } from "./PricingEngine.jsx";
 import { loadDollar } from "./product-hub-data.js";
 import { loadStock, normCode, stockLabel } from "./quote-stock.mjs";
 import { MODES, ars, channelRefs, lineTotals, pickRow, quoteTotals, rarePrice, usd, whatsappText, wholesaleWarnings } from "./quote-model.mjs";
@@ -51,7 +48,7 @@ export async function loadLineData(supabase, variant, lists) {
   return { rows: entry?.rows || [], photo: photo.data?.[0]?.url || "", refs: channelRefs(variant.sku, { mlItems: ml.data || [], shopVariants: shop.data || [] }) };
 }
 
-export function QuoteBuilder({ supabase, userId = "", clients = [], initialClient = null, sellerName = "", onQuoted = null, onFollowUp = null, onCloseFollowUp = null, isAdmin = false, canPrices = isAdmin, who = "" }) {
+export function QuoteBuilder({ supabase, userId = "", clients = [], initialClient = null, sellerName = "", onQuoted = null, onFollowUp = null, onCloseFollowUp = null, isAdmin = false }) {
   const [screen, setScreen] = useState("nueva");
   const [saved, setSaved] = useState(null); // { id, number, status }
   const [history, setHistory] = useState(null);
@@ -98,7 +95,8 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
     return () => { alive = false; clearTimeout(timer); };
   }, [supabase, text]);
 
-  const chosenCuit = useMemo(() => clients.find((item) => plain(item.company) === plain(client))?.cuit || "", [clients, client]);
+  const [pickedCuit, setPickedCuit] = useState("");
+  const chosenCuit = useMemo(() => pickedCuit || clients.find((item) => plain(item.company) === plain(client))?.cuit || "", [clients, client, pickedCuit]);
   // Lo que ya compró el cliente (copia de Contabilium), cuando se deja de escribir el nombre.
   useEffect(() => {
     if (!supabase || client.trim().length < 4) { setHistory12(null); return undefined; }
@@ -137,7 +135,7 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
     const rows = await searchVariants(supabase, code);
     const exact = rows.find((row) => normCode(row.sku) === normCode(code));
     if (exact || rows[0]) add(exact || rows[0]);
-    else setMessage(`El código ${code} no está en el catálogo del cotizador.`);
+    else setMessage(`El código ${code} no está en el catálogo.`);
   };
   // Plantillas: un grupo de productos con cantidades; los precios se toman del día al cargarla.
   const applyTemplate = async (id) => {
@@ -195,7 +193,7 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
   };
   const copy = async () => {
     const result = await persist(saved?.status === "aceptada" || saved?.status === "rechazada" ? saved.status : "enviada");
-    const textOut = whatsappText({ client, lines: priced, totals, dollar, payment, validDays, seller: sellerName }) + (result ? `\nCotización ${result.number}` : "");
+    const textOut = whatsappText({ client, lines: priced, totals, dollar, payment, validDays, seller: sellerName }) + (result ? `\nPresupuesto ${result.number}` : "");
     try { await navigator.clipboard.writeText(textOut); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { setMessage("No se pudo copiar: seleccioná el texto a mano."); }
   };
   const refreshPrices = async () => {
@@ -235,23 +233,19 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
     setMessage(`Listo: ${found.company} queda con «Coticé hoy» (no es una venta).`);
   };
 
-  if (!supabase) return <section className="panel"><p className="muted">El cotizador necesita la conexión con la base.</p></section>;
+  if (!supabase) return <section className="panel"><p className="muted">Presupuestos necesita la conexión con la base.</p></section>;
   const statusLabel = Object.fromEntries(STATUSES);
   const tabs = (
-    <div className="segmented quote-screens" role="tablist" aria-label="Cotizador">
-      <button type="button" role="tab" aria-selected={screen === "nueva"} className={screen === "nueva" ? "selected" : ""} onClick={() => setScreen("nueva")}>{saved ? `Cotización ${saved.number}` : "Nueva cotización"}</button>
-      <button type="button" role="tab" aria-selected={screen === "historial"} className={screen === "historial" ? "selected" : ""} onClick={() => { setScreen("historial"); loadHistory(); }}>Mis cotizaciones</button>
-      <button type="button" role="tab" aria-selected={screen === "calcular"} className={screen === "calcular" ? "selected" : ""} onClick={() => setScreen("calcular")}>Calcular precio</button>
-      {canPrices && <button type="button" role="tab" aria-selected={screen === "precios"} className={screen === "precios" ? "selected" : ""} onClick={() => setScreen("precios")}>Precios y condiciones</button>}
+    <div className="segmented quote-screens" role="tablist" aria-label="Presupuestos">
+      <button type="button" role="tab" aria-selected={screen === "nueva"} className={screen === "nueva" ? "selected" : ""} onClick={() => setScreen("nueva")}>{saved ? `Presupuesto ${saved.number}` : "Nuevo presupuesto"}</button>
+      <button type="button" role="tab" aria-selected={screen === "historial"} className={screen === "historial" ? "selected" : ""} onClick={() => { setScreen("historial"); loadHistory(); }}>Historial</button>
     </div>
   );
-  if (screen === "precios" && canPrices) return <div className="quote-builder content-stack">{tabs}<PriceAdmin supabase={supabase} who={who} clients={clients} /></div>;
-  if (screen === "calcular") return <div className="quote-builder content-stack">{tabs}<CalculatorScreen supabase={supabase} clients={clients} /></div>;
   if (screen === "historial") return (
     <div className="quote-builder content-stack">
       {tabs}
       <section className="panel">
-        {history === null ? <p className="muted">Cargando…</p> : history.length === 0 ? <p className="muted">Todavía no guardaste cotizaciones. Se guardan al tocar «Guardar» o «Copiar para WhatsApp».</p> : (
+        {history === null ? <p className="muted">Cargando…</p> : history.length === 0 ? <p className="muted">Todavía no hay presupuestos guardados.</p> : (
           <ul className="quote-history">
             {history.map((entry) => (
               <li key={entry.quote.id}>
@@ -278,12 +272,11 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
   return (
     <div className="quote-builder content-stack">
       {tabs}
-      {saved && <p className="quote-saved small">Guardada como <b>{saved.number}</b> · {statusLabel[saved.status] || saved.status}{frozen ? " · precios del día en que se cotizó" : ""} {frozen && <button type="button" className="danger-link" disabled={busy} onClick={refreshPrices}>Actualizar precios de hoy</button>}</p>}
+      {saved && <p className="quote-saved small">Guardada como <b>{saved.number}</b> · {statusLabel[saved.status] || saved.status}{frozen ? " · precios del día del presupuesto" : ""} {frozen && <button type="button" className="danger-link" disabled={busy} onClick={refreshPrices}>Actualizar precios de hoy</button>}</p>}
       <section className="panel quote-head">
         <div className="quote-fields">
           <label>Cliente
-            <input list="quote-clients" value={client} onChange={(event) => setClient(event.target.value)} placeholder="Empresa o nombre" />
-            <datalist id="quote-clients">{clients.slice(0, 400).map((item) => <option key={item.id} value={item.company} />)}</datalist>
+            <ClientPicker supabase={supabase} clients={clients} value={client} onChange={(name, cuit = "") => { setClient(name); setPickedCuit(cuit); }} />
           </label>
           <label>Precio
             <div className="segmented" role="tablist" aria-label="Lista de precios">
@@ -329,7 +322,7 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
       {history12 && <ClientHistory data={history12} onAdd={addByCode} />}
 
       {priced.length === 0 ? (
-        <section className="panel quote-empty"><p className="muted">Buscá un producto para empezar. Los precios salen de las listas vigentes en dólares (las mismas del cotizador de siempre).</p></section>
+        <section className="panel quote-empty"><p className="muted">Buscá un producto para empezar.</p></section>
       ) : (
         <section className="panel quote-lines">
           {priced.map((line) => {
@@ -395,7 +388,6 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
         </div>
       )}
       {message && <p className="muted small" role="status">{message}</p>}
-      {isAdmin && <p className="muted small">¿Algo no coincide? Para comparar, el cotizador anterior sigue en <a href={COTIZADOR_URL} target="_blank" rel="noreferrer">otra pestaña</a>.</p>}
       {preview && <QuotePrint client={client} lines={priced} totals={totals} dollar={dollar} payment={payment} validDays={validDays} seller={sellerName} number={saved?.number || ""} onClose={() => setPreview(false)} />}
     </div>
   );
@@ -440,7 +432,7 @@ export function QuotePrint({ client, lines, totals, dollar, payment, validDays, 
         <header>
           <img src="/poliplast-logo.png" alt="Grupo Poliplast" onError={(event) => { event.currentTarget.style.display = "none"; }} />
           <div>
-            <h1>Cotización{number ? ` ${number}` : ""}</h1>
+            <h1>Presupuesto{number ? ` ${number}` : ""}</h1>
             <p>Fecha {shortDay(today)} · válida por {validDays} días</p>
             {client && <p>Cliente: <b>{client}</b></p>}
           </div>
@@ -473,11 +465,49 @@ export function QuotePrint({ client, lines, totals, dollar, payment, validDays, 
   );
 }
 
-// Pestaña «Calcular precio» (motor de precios de Juan): todo el equipo; el costo y el margen solo los ve quien maneja precios.
-function CalculatorScreen({ supabase, clients }) {
-  const [state] = usePricingState();
-  if (!state) return <p className="muted">Cargando…</p>;
-  return <PriceCalculator supabase={supabase} clients={clients} state={state} />;
+// 01/12 (Felipe: «busco cliente y nada»): busca en la cartera Y en las fichas de Contabilium (todas las empresas).
+function ClientPicker({ supabase, clients = [], value, onChange }) {
+  const [found, setFound] = useState([]);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const term = value.trim();
+    if (!open || term.length < 2) { setFound([]); return undefined; }
+    let alive = true;
+    const own = clients.filter((item) => plain(item.company).includes(plain(term))).slice(0, 6).map((item) => ({ name: item.company, cuit: item.cuit || "", from: "cartera" }));
+    setFound(own);
+    if (!supabase?.from) return undefined;
+    const safe = term.replace(/[%,()*]/g, " ").trim();
+    const timer = setTimeout(async () => {
+      try {
+        const { data } = await supabase.from("contabilium_clientes").select("company,razon_social,cuit").or(`razon_social.ilike.%${safe}%,cuit.ilike.%${safe.replace(/\D/g, "") || safe}%`).limit(20);
+        if (!alive) return;
+        const seen = new Set(own.map((item) => plain(item.name)));
+        const extra = [];
+        for (const row of data || []) {
+          const name = String(row.razon_social || "").trim();
+          if (!name || seen.has(plain(name))) continue;
+          seen.add(plain(name));
+          extra.push({ name, cuit: row.cuit || "", from: row.company || "Contabilium" });
+        }
+        setFound([...own, ...extra].slice(0, 15));
+      } catch { /* queda lo de la cartera */ }
+    }, 300);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [supabase, clients, value, open]);
+  return (
+    <span className="client-picker">
+      <input value={value} onChange={(event) => { onChange(event.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 200)} placeholder="Empresa, nombre o CUIT" autoComplete="off" />
+      {open && found.length ? (
+        <ul className="client-picker-list" role="listbox">
+          {found.map((item) => (
+            <li key={`${item.name}|${item.cuit}`}><button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => { onChange(item.name, item.cuit); setOpen(false); }}>
+              <strong>{item.name}</strong><span className="muted small">{item.cuit ? `CUIT ${item.cuit} · ` : ""}{item.from === "cartera" ? "tu cartera" : item.from}</span>
+            </button></li>
+          ))}
+        </ul>
+      ) : null}
+    </span>
+  );
 }
 
 // Stock de Contabilium por depósito (V. Domínico y Mar del Plata), sin dato no muestra nada.

@@ -1222,6 +1222,7 @@ main .metric:hover, main .channel-card:hover, main .unit-card:hover, main .histo
 .ml-tabs button:hover { color: var(--brand-charcoal); }
 .ml-tabs button.selected { color: var(--brand-red); border-bottom-color: var(--brand-red); }
 .ml-accounts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ml-ads-live { display: grid; gap: 12px; margin-bottom: 12px; }.ml-ads-live .ml-ads-account { display: grid; max-width: 320px; }.ml-ads-account-block h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; margin: 8px 0; }.ml-ads-paste-fold summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
 .ml-accounts-select { display: none; gap: 4px; font-size: 0.85rem; }
 .ml-accounts-select select, .ml-list-filters select { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--color-border-input); border-radius: var(--radius-md); background: var(--color-input-bg); font-size: 14px; }
 .ml-list-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1399,7 +1400,9 @@ main .metric:hover, main .channel-card:hover, main .unit-card:hover, main .histo
 .sales-bar-fill.is-zero { background: var(--color-border-light); opacity: .7; }
 .sales-bar-col:hover .sales-bar-fill { filter: brightness(1.08); }
 .sales-bar-value { position: absolute; bottom: calc(100% + 3px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 11px; font-weight: 700; opacity: 0; transition: opacity .15s ease; pointer-events: none; }
-.sales-bar-col.best .sales-bar-value, .sales-bar-col:hover .sales-bar-value, .sales-bar-col:focus-visible .sales-bar-value { opacity: 1; }
+.sales-bar-col.best .sales-bar-value, .sales-bar-col:hover .sales-bar-value, .sales-bar-col:focus-visible .sales-bar-value, .sales-bar-col.picked .sales-bar-value { opacity: 1; }
+.sales-bar-col.picked .sales-bar-fill { outline: 2px solid var(--brand-red); outline-offset: 1px; }
+.sales-bar-detail { margin: 6px 0 0; font-size: 13px; }
 .sales-bar-target { position: absolute; left: 12%; right: 12%; border-top: 2px dashed currentColor; opacity: .45; z-index: 1; pointer-events: none; }
 .sales-bar-label { padding: 5px 0 4px; font-size: 11px; text-align: center; opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sales-bar-col.best .sales-bar-label { opacity: 1; font-weight: 700; }
@@ -2644,6 +2647,24 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 .ph-tools-title { margin: 0; font-size: 16px; }
 .ph-tools details > summary .muted { flex-basis: 100%; }
 
+/* 01/12 Presupuestos v2: historial primero, condiciones en bloque y últimas facturas del cliente. */
+.quote-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.quote-top h2 { margin: 0; font-size: 18px; flex: 1; }
+.quote-head { position: relative; z-index: 6; } /* la lista de clientes queda ADELANTE de los paneles de abajo */
+.quote-client-field { display: grid; gap: 6px; font-size: 0.85rem; font-weight: 600; }
+.quote-conditions h3 { margin: 0 0 10px; font-size: 15px; }
+.quote-effect { margin: 10px 0 0; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--color-bg-soft); }
+.quote-invoices { margin-top: 8px; }
+.quote-invoices summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.quote-invoices > ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.quote-invoices > ul > li { border-top: 1px solid var(--color-border); padding-top: 8px; }
+.quote-invoice-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.quote-invoice-total { margin-left: auto; }
+.quote-invoice-lines { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+.quote-invoice-lines li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
+.quote-invoice-lines li > span:first-child { overflow-wrap: anywhere; }
+.quote-status.st-facturada { color: var(--color-success); font-weight: 600; }
+
 /* 1/12: barras de Facturación tocables (celular). */
 button.billing-bar { border: 0; background: none; padding: 0; cursor: pointer; font: inherit; color: inherit; }
 button.billing-bar span { opacity: .78; transition: opacity .15s; }
@@ -2690,3 +2711,10 @@ button.billing-bar:focus-visible { outline: 2px solid var(--brand-red, #ed1c24);
 .stock-panel .tier-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr) 32px; }
 .stock-panel .tier-row > span.muted, .stock-panel .tier-head > span:nth-child(4) { display: none; }
 .stock-panel .panel-head, .stock-panel .tier-actions { flex-wrap: wrap; }
+
+/* 01/12 gráfico semanal del ranking: se toca la barra y se ve el valor (celular). */
+button.ranking-week { border: 0; background: transparent; padding: 0; cursor: pointer; font: inherit; color: inherit; }
+.ranking-week:focus-visible { outline: 2px solid var(--brand-red); outline-offset: 2px; border-radius: 4px; }
+.ranking-week.is-picked i { background: linear-gradient(180deg, var(--brand-red-dark), var(--brand-red-dark)); box-shadow: 0 0 0 2px var(--color-panel-bg), 0 0 0 3px var(--brand-red); }
+.ranking-week.is-picked span { color: inherit; font-weight: 700; }
+.ranking-readout { margin: 0 0 8px; }

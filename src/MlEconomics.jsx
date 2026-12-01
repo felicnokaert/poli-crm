@@ -41,7 +41,9 @@ function CostCell({ row, isAdmin, session, onSaved }) {
   );
 }
 
-export function MlEconomics({ supabase, session, isAdmin, items = [], seller = "", nickname = {} }) {
+// 1/12 (Felipe: «Para reponer no es dinero»): part="restock" muestra solo lo que hay que reponer (va en Publicaciones);
+// por defecto, la ganancia (Dinero).
+export function MlEconomics({ supabase, session, isAdmin, items = [], seller = "", nickname = {}, part = "money" }) {
   const [state, setState] = useState({ status: "loading", economics: [], skus: {}, listPrices: {} });
   useEffect(() => {
     let alive = true;
@@ -58,17 +60,8 @@ export function MlEconomics({ supabase, session, isAdmin, items = [], seller = "
   if (state.status === "missing") return <p className="muted">Falta un paso: pegar en Supabase el SQL de docs/SQL_PENDIENTE_2026-10-23.md. Después tocá "Actualizar todo" en Más → Datos → Mercado Libre.</p>;
   if (state.status === "error") return <p className="muted">No se pudo leer stock y ganancia.</p>;
   const { totals } = view;
-  return (
+  if (part === "restock") return (
     <div className="content-stack">
-      <section className="panel">
-        <div className="panel-head"><div>
-          <span className="eyebrow">Últimos 30 días · precios finales con IVA</span>
-          <h2>Cuánto queda de cada venta</h2>
-          <p className="muted small">Facturado {money(totals.revenue)} · comisiones de Mercado Libre {money(totals.fees)} · envíos {money(totals.shipping)} ({totals.withShipping} de {totals.selling} publicaciones con envío medido) · <strong>queda {money(totals.net)}</strong>. La comisión es la real de cada venta; el envío sale de una venta de muestra. Se actualiza con las métricas (cada día, con "Actualizar resumen" en el Resumen o con "Actualizar todo" en Más → Datos → Mercado Libre).</p>
-        </div></div>
-        {totals.selling === 0 && <p className="muted">Todavía no hay ventas calculadas: tocá "Actualizar todo" en Más → Datos → Mercado Libre. Si dice que falta permiso de ventas, hay que reconectar la cuenta.</p>}
-      </section>
-
       <section className="panel">
         <div className="panel-head"><div><h2>Para reponer ({view.restock.length})</h2><p className="muted small">Sin stock con ventas, o el stock alcanza {RESTOCK_DAYS} días o menos al ritmo de los últimos 30 días.</p></div></div>
         {view.restock.length === 0 ? <p className="muted">Nada para reponer por ahora.</p> : (
@@ -78,6 +71,20 @@ export function MlEconomics({ supabase, session, isAdmin, items = [], seller = "
           </table></div>
         )}
       </section>
+    </div>
+  );
+  const activeCount = items.filter((item) => item.status === "active" && (!seller || String(item.seller_id) === String(seller))).length;
+  return (
+    <div className="content-stack">
+      <section className="panel">
+        <div className="panel-head"><div>
+          <span className="eyebrow">Últimos 30 días · precios finales con IVA</span>
+          <h2>Cuánto queda de cada venta</h2>
+          <p className="muted small">Facturado {money(totals.revenue)} · comisiones de Mercado Libre {money(totals.fees)} · envíos {money(totals.shipping)} ({totals.withShipping} de {totals.selling} publicaciones con envío medido) · <strong>queda {money(totals.net)}</strong>. Aparecen las que vendieron en los últimos 30 días: {totals.selling} de {activeCount} activas; las demás no tienen comisión real para medir. La comisión es la real de cada venta; el envío sale de una venta de muestra. Se actualiza con las métricas (cada día, con "Actualizar resumen" en el Resumen o con "Actualizar todo" en Más → Datos → Mercado Libre).</p>
+        </div></div>
+        {totals.selling === 0 && <p className="muted">Todavía no hay ventas calculadas: tocá "Actualizar todo" en Más → Datos → Mercado Libre. Si dice que falta permiso de ventas, hay que reconectar la cuenta.</p>}
+      </section>
+
 
       <section className="panel">
         <div className="panel-head"><div><h2>Ganancia por publicación ({view.selling.length})</h2><p className="muted small">Lo que queda por unidad después de comisión y envío, contra el precio de lista vigente del cotizador (por SKU, lista minorista desde 1 unidad; la lista en dólares se pasa a pesos con el dólar BNA{state.dollar ? ` de hoy, $ ${state.dollar.rate.toLocaleString("es-AR")}` : ", que hoy no se pudo leer"}). Si cargás el costo por unidad (+ IVA), se calcula el margen + IVA.</p></div></div>

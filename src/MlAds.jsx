@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { adminFetch } from "./admin-api.mjs";
 import { DEFAULT_WATCH, VERDICT_TEXT, adsAdvice, buildAdsReport, matchesWatch } from "./ml-ads.mjs";
+import { MlAdsLive } from "./MlAdsLive.jsx";
 
 // Ventas → Mercado Libre → Publicidad (23/10, solo Felipe): campañas de Product Ads por cuenta. La API de publicidad todavía no está
 // conectada, así que se pega la tabla del panel de Mercado Libre (Publicidad → Product Ads → Campañas) y el CRM la compara contra el
@@ -70,7 +71,7 @@ function Report({ report }) {
   );
 }
 
-export function MlAds({ ads = {}, onSave, accounts = [], session = null }) {
+export function MlAds({ ads = {}, onSave, accounts = [], session = null, supabase = null }) {
   const [probe, setProbe] = useState(null);
   async function probeAds() {
     setProbe({ busy: true });
@@ -114,7 +115,7 @@ export function MlAds({ ads = {}, onSave, accounts = [], session = null }) {
         <div>
           <span className="eyebrow">Mercado Libre · Product Ads</span>
           <h2>Publicidad</h2>
-          <p className="muted">Pegá la tabla de campañas de cada cuenta (Publicidad → Product Ads → Campañas) y la app la compara con el objetivo de ROAS. Es una foto del momento en que la pegás: no se actualiza sola. Solo sugiere; no cambia presupuestos ni pausa campañas.</p>
+          <p className="muted">Campañas de Product Ads de todas las cuentas, leídas de la API de Mercado Libre cada mañana (8:30) o con el botón.</p>
         </div>
         <div className="inline-actions">
           <button type="button" className="primary" disabled={refresh?.busy} onClick={refreshSpend}>{refresh?.busy ? "Leyendo…" : "Actualizar inversión (TACoS)"}</button>
@@ -134,6 +135,9 @@ export function MlAds({ ads = {}, onSave, accounts = [], session = null }) {
           {probe.results.length === 0 && <li><span className="muted">No hay cuentas conectadas.</span></li>}
         </ul>
       )}
+      <MlAdsLive supabase={supabase} accounts={accounts} />
+      <details className="ml-ads-paste-fold">
+        <summary>Respaldo: pegar la tabla del panel de Mercado Libre</summary>
       <div className="segmented" role="tablist" aria-label="Cuenta de publicidad">
         {labels.map((label) => <button key={label} type="button" role="tab" aria-selected={account === label} className={account === label ? "selected" : ""} onClick={() => { setAccount(label); setPreview(null); setMessage(""); }}>{label}</button>)}
       </div>
@@ -148,6 +152,7 @@ export function MlAds({ ads = {}, onSave, accounts = [], session = null }) {
       {preview && (<><p className="muted small">Vista previa (todavía no guardada):</p><Report report={preview} /></>)}
       {!preview && saved && (<><p className="muted small">{account}: pegado el {when(saved.savedAt)}.</p><Report report={saved} /></>)}
       {!preview && !saved && <p className="muted">Todavía no pegaste campañas de {account}.</p>}
+      </details>
     </section>
   );
 }

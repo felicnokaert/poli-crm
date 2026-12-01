@@ -388,6 +388,7 @@
 :root[data-theme="dark"] .billing-summary { background: #26262a; }
 :root[data-theme="dark"] .billing-kpi { background: #1c1c1f; }
 :root[data-theme="dark"] .ph-tools details { background: #26262a; }
+:root[data-theme="dark"] .quote-effect { background: #26262a; }
 :root[data-theme="dark"] .stock-row.is-clickable:hover { background: #26262a; }
 :root[data-theme="dark"] .stock-row.is-clickable:focus-visible { background: #26262a; }
 :root[data-theme="dark"] .stock-columnas-menu { background: #26262a; }
@@ -928,6 +929,7 @@
   :root:not([data-theme="light"]) .billing-summary { background: #26262a; }
   :root:not([data-theme="light"]) .billing-kpi { background: #1c1c1f; }
   :root:not([data-theme="light"]) .ph-tools details { background: #26262a; }
+  :root:not([data-theme="light"]) .quote-effect { background: #26262a; }
   :root:not([data-theme="light"]) .stock-row.is-clickable:hover { background: #26262a; }
   :root:not([data-theme="light"]) .stock-row.is-clickable:focus-visible { background: #26262a; }
   :root:not([data-theme="light"]) .stock-columnas-menu { background: #26262a; }

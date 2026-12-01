@@ -2605,3 +2605,18 @@ th.nowrap, td.nowrap { white-space: nowrap; }
   .billing-bar { flex-basis: 10px; }
   .billing-bar em { display: none; }
 }
+
+/* 01/12 · Productos: chips de filtro + «Más filtros»; Herramientas con aire */
+.ph-chips-filtro { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 10px; }
+.ph-chip-f { border: 1px solid var(--color-border); background: transparent; border-radius: 99px; padding: 5px 11px; font: inherit; font-size: 13px; cursor: pointer; color: var(--color-text-mid); }
+.ph-chip-f b { margin-left: 3px; font-weight: 700; }
+.ph-chip-f.selected { border-color: var(--brand-red, #ed1c24); color: var(--brand-red, #ed1c24); }
+.ph-mas-filtros { width: auto; max-width: 100%; border-radius: 99px; padding: 5px 10px; font-size: 13px; }
+.ph-mas-filtros.selected { border-color: var(--brand-red, #ed1c24); color: var(--brand-red, #ed1c24); }
+.product-hub-tools, .ph-tools { display: grid; gap: 10px; }
+.ph-tools details { border: 1px solid var(--color-border); border-radius: 12px; padding: 12px 14px; background: var(--color-panel-bg); }
+.ph-tools details > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; list-style-position: outside; }
+.ph-tools details > summary strong { font-size: 15px; }
+.ph-tools details[open] > summary { margin-bottom: 10px; }
+.ph-tools-title { margin: 0; font-size: 16px; }
+.ph-tools details > summary .muted { flex-basis: 100%; }

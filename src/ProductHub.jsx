@@ -4,7 +4,7 @@ import { AccountTag } from "./MlAccountTag";
 import { attachKits, filterHub, HUB_FILTERS, listingShort } from "./product-hub.mjs";
 import { loadControlPrecios } from "./precio-control-data.js";
 import { InfoTip } from "./StockView.jsx";
-import { loadKits, loadProductHub } from "./product-hub-data.js";
+import { cachedHub, loadKits, loadProductHub } from "./product-hub-data.js";
 import { MlCatalogLink } from "./MlCatalogLink.jsx";
 import { PhotoBulkUpload } from "./PhotoBulkUpload.jsx";
 
@@ -79,7 +79,7 @@ function Fold({ title, hint, initiallyOpen = false, children }) {
   const [open, setOpen] = useState(initiallyOpen);
   return (
     <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary><strong>{title}</strong> <span className="muted small">· {hint}</span></summary>
+      <summary><strong>{title}</strong> <span className="muted small">{hint}</span></summary>
       {open ? children : null}
     </details>
   );
@@ -96,9 +96,9 @@ export function ProductHub({ supabase, isAdmin = false, userEmail = "", improvem
       <>
         <ProductChannels supabase={supabase} />
         <section className="panel ph-tools">
-          <span className="eyebrow">Herramientas</span>
-          {improvements ? <Fold title="Mejoras por canal" hint="lista de trabajo de Mercado Libre y Shopify con su avance" initiallyOpen={opened === "mejoras"}>{improvements}</Fold> : null}
-          <Fold title="Fotos y cruce con Mercado Libre" hint="fotos para el catálogo, SKU sin producto, descripciones">
+          <h3 className="ph-tools-title">Herramientas</h3>
+          {improvements ? <Fold title="Mejoras por canal" hint="Qué arreglar en Mercado Libre y Shopify" initiallyOpen={opened === "mejoras"}>{improvements}</Fold> : null}
+          <Fold title="Fotos y Mercado Libre" hint="Fotos, SKU sin producto y descripciones">
             <MlCatalogLink supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} />
             {isAdmin && <PhotoBulkUpload supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} />}
           </Fold>
@@ -113,6 +113,10 @@ const PUNTOS = { raro: ["is-raro", "Precio raro"], contabilium: ["is-cb", "Conta
 const ORDEN_PUNTOS = ["raro", "contabilium", "empresas", "canal"];
 const LEYENDA = "Rojo: precio raro (Contabilium o la lista contra Mercado Libre: menos de la mitad o más de 2,5 veces). Naranja: el precio de Contabilium no coincide con el de la app (más de ±5 %). Azul: el mismo SKU tiene precio distinto entre empresas. Gris: la app está más cara que Mercado Libre o Shopify (puede ser una promo). Sin punto: está bien. Lo que no coincide se corrige en Contabilium.";
 const DOT_FILTERS = [["dot:raro", "🔴 Precio raro"], ["dot:contabilium", "🟠 Contabilium no coincide"], ["dot:empresas", "🔵 Distinto entre empresas"], ["dot:canal", "⚪ Más cara que ML/Shopify"]];
+const CHIPS = [["todos", "Todos"], ["dot:raro", "🔴 Raro"], ["dot:contabilium", "🟠 Contabilium"], ["dot:empresas", "🔵 Empresas"], ["avisos", "Con avisos"]];
+const MAS_PRECIOS = [["dot:canal", "⚪ Más cara que ML/Shopify"], ["precio-raro", "Lista contra ML (raro)"], ["shopify-regla", "Shopify fuera de ML −10 %"]];
+const MAS_CANALES = [["catalogo", "Perdiendo el catálogo de ML"], ["tendencia", "En tendencia o en alza"]];
+const MAS_CATALOGO = [["no-cotizador", "Sin precio de lista"], ["combos", "Combos"], ["sin-foto", "Sin foto"]];
 
 function ProductChannels({ supabase }) {
   const [state, setState] = useState({ status: "loading", rows: [], dollar: null });
@@ -121,17 +125,19 @@ function ProductChannels({ supabase }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState("");
 
+  // 01/12 (Felipe: «tarda mucho»): lo último leído se muestra al instante; la lista aparece con la primera tanda y los
+  // detalles (calidad, catálogo, preguntas, tendencias) y los combos se suman después sin frenar la pantalla.
   useEffect(() => {
     if (!supabase?.from) { setState({ status: "offline", rows: [], dollar: null }); return undefined; }
     let alive = true;
-    loadProductHub(supabase)
-      .then((data) => {
-        if (!alive) return;
-        setState({ status: "ready", ...data });
-        // Qué trae cada combo (base de la app de conteo): llega después y se suma sin frenar la pantalla.
-        loadKits().then((kits) => { if (alive && kits.length) setState((current) => ({ ...current, rows: attachKits(current.rows, kits) })); });
-      })
-      .catch(() => { if (alive) setState({ status: "error", rows: [], dollar: null }); });
+    let kits = [];
+    const show = (data) => { if (alive) setState({ status: "ready", ...data, rows: kits.length ? attachKits(data.rows, kits) : data.rows }); };
+    const cached = cachedHub();
+    if (cached) show(cached);
+    loadKits().then((list) => { kits = list; if (alive && list.length) setState((current) => (current.rows?.length ? { ...current, rows: attachKits(current.rows, list) } : current)); });
+    loadProductHub(supabase, { onBase: (data) => { if (!cached) show(data); } })
+      .then(show)
+      .catch(() => { if (alive && !cached) setState({ status: "error", rows: [], dollar: null }); });
     return () => { alive = false; };
   }, [supabase]);
 
@@ -181,9 +187,15 @@ function ProductChannels({ supabase }) {
         </div>
         <div className="ph-toolbar">
           <input type="search" placeholder="Buscar por SKU o nombre" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Buscar producto" />
-          <select value={filter} onChange={(event) => setFilter(event.target.value)} aria-label="Filtro">
-            {HUB_FILTERS.map(([key, label]) => <option key={key} value={key}>{label} ({counts[key]})</option>)}
-            <optgroup label="Control de precios">{DOT_FILTERS.map(([key, label]) => <option key={key} value={key}>{label} ({counts[key] || 0})</option>)}</optgroup>
+        </div>
+        {/* 01/12 (Felipe: «el desplegable no se entiende»): chips para lo más usado y el resto en «Más filtros», con nombres cortos. */}
+        <div className="ph-chips-filtro" role="group" aria-label="Filtro rápido">
+          {CHIPS.map(([key, label]) => <button key={key} type="button" className={`ph-chip-f${filter === key ? " selected" : ""}`} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label} <b>{counts[key] || 0}</b></button>)}
+          <select className={`ph-mas-filtros${CHIPS.some(([key]) => key === filter) ? "" : " selected"}`} value={CHIPS.some(([key]) => key === filter) ? "" : filter} onChange={(event) => setFilter(event.target.value || "todos")} aria-label="Filtro">
+            <option value="">Más filtros…</option>
+            <optgroup label="Precios">{MAS_PRECIOS.map(([key, label]) => <option key={key} value={key}>{label} ({counts[key] || 0})</option>)}</optgroup>
+            <optgroup label="Mercado Libre y Shopify">{MAS_CANALES.map(([key, label]) => <option key={key} value={key}>{label} ({counts[key] || 0})</option>)}</optgroup>
+            <optgroup label="Catálogo">{MAS_CATALOGO.map(([key, label]) => <option key={key} value={key}>{label} ({counts[key] || 0})</option>)}</optgroup>
           </select>
         </div>
         {list.length === 0 ? <p className="muted">No hay productos con ese filtro.</p> : (

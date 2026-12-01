@@ -8,7 +8,7 @@ import './dosificado.css';
 import './etiquetas.css';
 import Devoluciones from './Devoluciones.jsx';
 import { cortesDeHoy, cortesPorLlegada, equipo, despachoDe, historicoCortes, sumaHistorico } from './tableroCortes.mjs';
-import { conFamilias, conUbicacionSku, csvPreparar, ordenar, porPreparador, queFaltaPreparar, ubicacionesDe } from './preparar.mjs';
+import { conFamilias, conUbicacionSku, csvPreparar, ordenar, porPreparador, queFaltaPreparar, ubicacionesDe, PREPARADORES, ZONAS } from './preparar.mjs';
 
 // Etiquetas NATIVA de Poliplast App (28/11, Felipe: «una sola app, como Contabilium»). Es la misma pantalla de la app de conteo
 // (poliplast-app src/Etiquetas.jsx), con la misma base (etq_*) y la misma lógica: escáner con cámara, pendientes de Mercado
@@ -503,16 +503,20 @@ function Pendientes({ porId, escaneos, avisar, admin = null }) {
 }
 
 /* ---------------- «Qué falta preparar (unidades)» con preparador, zona y pasillo (pedido de Diego, 01/12) ---------------- */
-const PREPARADORES = ['JERE', 'FACU', 'JUAN', 'NEYEN', 'MARCOS', 'BRAIAN'];
 
 function QueFaltaPreparar({ envios, hechos, lineasPor, admin, avisar }) {
   const [ubicValor, setUbicValor] = useState(null);
-  const [orden, setOrden] = useState('hoy');
-  const [agrupar, setAgrupar] = useState(false);
+  const [orden, setOrden] = useState('preparador');
+  const [agrupar, setAgrupar] = useState(true);
+  const [vivoUrl, setVivoUrl] = useState('');
   const [editando, setEditando] = useState(null);
   const [familias, setFamilias] = useState(null);
   useEffect(() => {
-    supabase.from('etq_config').select('value').eq('key', 'ubicaciones').maybeSingle().then(({ data }) => setUbicValor(data?.value || {}), () => setUbicValor({}));
+    supabase.from('etq_config').select('key,value').in('key', ['ubicaciones', 'vivo_url']).then(({ data }) => {
+      const c = Object.fromEntries((data || []).map((r) => [r.key, r.value]));
+      setUbicValor(c.ubicaciones || {});
+      if (typeof c.vivo_url === 'string' && /^https:\/\//.test(c.vivo_url)) setVivoUrl(c.vivo_url);
+    }, () => setUbicValor({}));
   }, []);
   const ubic = useMemo(() => ubicacionesDe(ubicValor), [ubicValor]);
   const filas = useMemo(() => ordenar(queFaltaPreparar(envios, { hechos: new Set(hechos.keys()), hoy: hoyAR(), ubic, lineasPor }), orden), [envios, hechos, ubic, lineasPor, orden]);
@@ -539,14 +543,14 @@ function QueFaltaPreparar({ envios, hechos, lineasPor, admin, avisar }) {
       <div className="prep-num"><span className="dz-label">Total</span><b>{f.total}</b></div>
       <div className="prep-ubic">
         {f.prep ? <span className="etq-emp">{f.prep}</span> : <span className="etq-meta">sin preparador</span>}
-        {ubicTxt(f) ? <span className="etq-emp etq-log">Zona {f.zona || '—'} · Pasillo {f.pasillo || '—'}</span> : null}
+        {ubicTxt(f) ? <span className="etq-emp etq-log">{f.zona || '—'}-{f.pasillo || '—'}</span> : null}
         {admin ? <button type="button" className="dz-link" onClick={() => setEditando(editando?.sku === f.sku ? null : { sku: f.sku, prep: ubic.skus[f.sku]?.prep || '', zona: ubic.skus[f.sku]?.zona || '', pasillo: ubic.skus[f.sku]?.pasillo || '' })}>{editando?.sku === f.sku ? 'Cerrar' : 'Editar'}</button> : null}
       </div>
       {editando?.sku === f.sku ? (
         <div className="prep-edit">
           <input className="dz-inp" list="etq-preparadores" aria-label="Preparador" placeholder="Preparador" value={editando.prep} onChange={(e) => setEditando({ ...editando, prep: e.target.value })} />
-          <input className="dz-inp" aria-label="Zona" placeholder="Zona" value={editando.zona} onChange={(e) => setEditando({ ...editando, zona: e.target.value })} />
-          <input className="dz-inp" aria-label="Pasillo" placeholder="Pasillo" value={editando.pasillo} onChange={(e) => setEditando({ ...editando, pasillo: e.target.value })} />
+          <select className="dz-inp" aria-label="Zona" value={editando.zona} onChange={(e) => setEditando({ ...editando, zona: e.target.value })}><option value="">Zona</option>{ZONAS.map((z) => <option key={z} value={z}>{z}</option>)}</select>
+          <input className="dz-inp" aria-label="Pasillo" placeholder="Pasillo (1, 2…)" inputMode="numeric" value={editando.pasillo} onChange={(e) => setEditando({ ...editando, pasillo: e.target.value })} />
           <button type="button" className="dz-btn" onClick={async () => { if (await guardar(conUbicacionSku(ubicValor, f.sku, editando))) setEditando(null); }}>Guardar</button>
         </div>
       ) : null}
@@ -557,9 +561,10 @@ function QueFaltaPreparar({ envios, hechos, lineasPor, admin, avisar }) {
       <summary className="dz-label">Qué falta preparar (unidades) · {filas.reduce((n, f) => n + f.total, 0)}</summary>
       <datalist id="etq-preparadores">{PREPARADORES.map((p) => <option key={p} value={p} />)}</datalist>
       <div className="prep-ctrl">
-        <select className="dz-inp" value={orden} onChange={(e) => setOrden(e.target.value)} aria-label="Ordenar"><option value="hoy">Como la planilla (hoy primero)</option><option value="ubicacion">Por zona y pasillo</option></select>
+        <select className="dz-inp" value={orden} onChange={(e) => setOrden(e.target.value)} aria-label="Ordenar"><option value="preparador">Preparador → zona → pasillo</option><option value="ubicacion">Zona → pasillo</option><option value="hoy">Hoy primero</option></select>
         <label className="prep-check"><input type="checkbox" checked={agrupar} onChange={(e) => setAgrupar(e.target.checked)} /> Por preparador</label>
         <button type="button" className="dz-btn dz-secondary" onClick={descargar}>Descargar</button>
+        {vivoUrl ? <a className="dz-link" href={vivoUrl} target="_blank" rel="noopener noreferrer">Ver en Drive ↗</a> : null}
       </div>
       {grupos.map((g) => (
         <div key={g.prep ?? 'todos'} className="prep-grupo">
@@ -574,7 +579,7 @@ function QueFaltaPreparar({ envios, hechos, lineasPor, admin, avisar }) {
             <div key={i} className="prep-edit">
               <input className="dz-inp" aria-label="Prefijo" placeholder="Ej. PG-" value={f.prefijo} onChange={(e) => setFamilias(familias.map((x, j) => (j === i ? { ...x, prefijo: e.target.value } : x)))} />
               <input className="dz-inp" list="etq-preparadores" aria-label="Preparador" placeholder="Preparador" value={f.prep} onChange={(e) => setFamilias(familias.map((x, j) => (j === i ? { ...x, prep: e.target.value } : x)))} />
-              <input className="dz-inp" aria-label="Zona" placeholder="Zona" value={f.zona} onChange={(e) => setFamilias(familias.map((x, j) => (j === i ? { ...x, zona: e.target.value } : x)))} />
+              <select className="dz-inp" aria-label="Zona" value={f.zona} onChange={(e) => setFamilias(familias.map((x, j) => (j === i ? { ...x, zona: e.target.value } : x)))}><option value="">Zona</option>{ZONAS.map((z) => <option key={z} value={z}>{z}</option>)}</select>
               <input className="dz-inp" aria-label="Pasillo" placeholder="Pasillo" value={f.pasillo} onChange={(e) => setFamilias(familias.map((x, j) => (j === i ? { ...x, pasillo: e.target.value } : x)))} />
               <button type="button" className="dz-link" onClick={() => setFamilias(familias.filter((_, j) => j !== i))}>Quitar</button>
             </div>

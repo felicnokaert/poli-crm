@@ -5,6 +5,12 @@
 
 export const normSku = (sku) => String(sku || '').trim().toUpperCase();
 const limpio = (v) => String(v ?? '').trim();
+// 01/12 (Diego): zonas A, B, C, D y P; los pasillos se numeran dentro de cada zona (A-1, A-2…).
+export const ZONAS = ['A', 'B', 'C', 'D', 'P'];
+// Los nombres cortos de la planilla de Diego son las mismas personas: JUAN = Juan Manuel, JERE = Jeremías, FACU = Facundo.
+export const PREPARADORES = ['JUAN MANUEL', 'JEREMÍAS', 'FACUNDO', 'NEYEN'];
+const ALIAS = { JUAN: 'JUAN MANUEL', JERE: 'JEREMÍAS', JEREMIAS: 'JEREMÍAS', FACU: 'FACUNDO' };
+export const nombrePrep = (v) => { const k = limpio(v).toUpperCase(); return ALIAS[k] || k; };
 
 /** Config guardada → forma pareja. { skus: {SKU: {prep, zona, pasillo}}, familias: [{prefijo, prep, zona, pasillo}] } */
 export function ubicacionesDe(valor) {
@@ -13,11 +19,11 @@ export function ubicacionesDe(valor) {
   for (const [sku, u] of Object.entries(v.skus || {})) {
     const k = normSku(sku);
     if (!k || !u) continue;
-    const fila = { prep: limpio(u.prep).toUpperCase(), zona: limpio(u.zona).toUpperCase(), pasillo: limpio(u.pasillo) };
+    const fila = { prep: nombrePrep(u.prep), zona: limpio(u.zona).toUpperCase(), pasillo: limpio(u.pasillo) };
     if (fila.prep || fila.zona || fila.pasillo) skus[k] = fila;
   }
   const familias = (Array.isArray(v.familias) ? v.familias : [])
-    .map((f) => ({ prefijo: normSku(f.prefijo), prep: limpio(f.prep).toUpperCase(), zona: limpio(f.zona).toUpperCase(), pasillo: limpio(f.pasillo) }))
+    .map((f) => ({ prefijo: normSku(f.prefijo), prep: nombrePrep(f.prep), zona: limpio(f.zona).toUpperCase(), pasillo: limpio(f.pasillo) }))
     .filter((f) => f.prefijo && (f.prep || f.zona || f.pasillo));
   return { skus, familias };
 }
@@ -59,10 +65,14 @@ export function queFaltaPreparar(envios = [], { hechos = new Set(), hoy = '', ub
 
 const pasilloNum = (p) => { const n = parseFloat(String(p).replace(',', '.')); return Number.isFinite(n) ? n : Infinity; };
 
-/** Orden: 'hoy' (como la planilla) o 'ubicacion' (zona, pasillo; lo que no tiene ubicación al final). */
-export function ordenar(filas = [], orden = 'hoy') {
-  if (orden !== 'ubicacion') return filas;
-  return [...filas].sort((a, b) => (a.zona ? 0 : 1) - (b.zona ? 0 : 1) || a.zona.localeCompare(b.zona) || pasilloNum(a.pasillo) - pasilloNum(b.pasillo) || String(a.pasillo).localeCompare(String(b.pasillo)) || b.total - a.total);
+const zonaIdx = (z) => { const i = ZONAS.indexOf(z); return z ? (i < 0 ? ZONAS.length : i) : ZONAS.length + 1; };
+const porUbicacion = (a, b) => zonaIdx(a.zona) - zonaIdx(b.zona) || String(a.zona).localeCompare(String(b.zona)) || pasilloNum(a.pasillo) - pasilloNum(b.pasillo) || String(a.pasillo).localeCompare(String(b.pasillo)) || b.total - a.total;
+/** Orden: 'preparador' (por defecto, Diego: preparador → zona → pasillo; lo que falta al final), 'ubicacion' (zona →
+ * pasillo, numérico: A-2 antes que A-10) u 'hoy' (como la planilla vieja). */
+export function ordenar(filas = [], orden = 'preparador') {
+  if (orden === 'hoy') return filas;
+  if (orden === 'ubicacion') return [...filas].sort(porUbicacion);
+  return [...filas].sort((a, b) => (a.prep ? 0 : 1) - (b.prep ? 0 : 1) || String(a.prep).localeCompare(String(b.prep)) || porUbicacion(a, b));
 }
 
 /** Agrupa por preparador (los sin preparador al final), cada grupo con su total de unidades. */
@@ -90,7 +100,7 @@ export function csvPreparar(filas = []) {
 export function conUbicacionSku(valor, sku, datos) {
   const v = ubicacionesDe(valor);
   const k = normSku(sku);
-  const fila = { prep: limpio(datos.prep).toUpperCase(), zona: limpio(datos.zona).toUpperCase(), pasillo: limpio(datos.pasillo) };
+  const fila = { prep: nombrePrep(datos.prep), zona: limpio(datos.zona).toUpperCase(), pasillo: limpio(datos.pasillo) };
   const skus = { ...v.skus };
   if (fila.prep || fila.zona || fila.pasillo) skus[k] = fila; else delete skus[k];
   return { skus, familias: v.familias };

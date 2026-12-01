@@ -37,6 +37,19 @@ import { OutboxPanel } from './OutboxPanel.jsx';
 import { queueSequence, guardOutbox, applyReplies } from './mail-sequence.mjs';
 import { ProspectRow, downloadCsv, ProspectSheet, addToScope, ProspectDetail, ProspectQueue, SearchHistory, searchSummary } from './ProspectParts.jsx';
 import { arToday } from './ar-date.mjs';
+
+// 1/12: Hoy (clientes y prospectos para contactar), Prospectos (la lista, buscar y limpiar),
+// Mensajes (respuestas rápidas y mails) y Ajustes (reglas y no contactar).
+export const PROSPECT_GROUPS = [
+  { key: 'hoy', label: 'Hoy', tabs: [['hoy', 'Hoy']] },
+  { key: 'prospectos', label: 'Prospectos', tabs: [['prospectos', 'Lista'], ['buscar', 'Buscar con IA'], ['limpieza', 'Limpieza']] },
+  { key: 'mensajes', label: 'Mensajes', tabs: [['respuestas', 'Respuestas rápidas'], ['salida', 'Bandeja de salida']] },
+  { key: 'ajustes', label: 'Ajustes', tabs: [['reglas', 'Reglas'], ['nocontactar', 'No contactar']] },
+];
+export function groupOfTab(tab) {
+  return PROSPECT_GROUPS.find((group) => group.tabs.some(([key]) => key === tab)) || PROSPECT_GROUPS[0];
+}
+
 export { searchSummary } from './ProspectParts.jsx';
 
 const DAILY_LIST_SIZE = 40;
@@ -689,6 +702,7 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
 
   const queue = buildQueue(bySearch, checks, { skipped, rules: data.prospectRules, blocked: blockList, customers: billingCustomers });
   const detail = detailId ? prospectsById.get(detailId) : null;
+  const currentGroup = groupOfTab(tab);
 
   return (
     <section className="panel prospect-glass">
@@ -703,11 +717,19 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
         </div>
       </div>
 
+      {/* 1/12 (Felipe): de 9 pestañas a 4 grupos; adentro de cada uno, sus partes. */}
       <div className="segmented prospect-tabs" role="tablist" aria-label="Secciones de Prospección">
-        {[['hoy', 'Cola del día'], ['prospectos', 'Prospectos'], ['limpieza', 'Limpieza'], ['llamadas', 'Orden de llamada'], ['buscar', 'Buscar con IA'], ['respuestas', 'Respuestas rápidas'], ['reglas', 'Reglas'], ['salida', 'Bandeja de salida'], ['nocontactar', 'No contactar']].map(([key, label]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'selected' : ''} onClick={() => setTab(key)}>{label}</button>
+        {PROSPECT_GROUPS.map((group) => (
+          <button key={group.key} type="button" role="tab" aria-selected={currentGroup.key === group.key} className={currentGroup.key === group.key ? 'selected' : ''} onClick={() => setTab(group.tabs[0][0])}>{group.label}</button>
         ))}
       </div>
+      {currentGroup.tabs.length > 1 && (
+        <div className="segmented prospect-subtabs" role="tablist" aria-label={`Partes de ${currentGroup.label}`}>
+          {currentGroup.tabs.map(([key, label]) => (
+            <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'selected' : ''} onClick={() => setTab(key)}>{label}</button>
+          ))}
+        </div>
+      )}
 
       {tab === 'hoy' && (
         <DailyQueues
@@ -715,6 +737,7 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
           defaultSender={String(userEmail || '').split('@')[0].split(/[._-]/)[0].replace(/^./, (c) => c.toLocaleUpperCase('es-AR'))}
           onOpenClient={onOpenClient} onMarkProspect={mark} onOpenProspect={(id) => { setTab('prospectos'); setDetailId(id); }}
           skipped={skipped} onSkip={(id) => setSkipped((list) => [...list, id])}
+          callsPanel={<ProspectCalls prospects={prospects} blockList={blockList} onResult={recordCallResult} />}
         />
       )}
 
@@ -723,7 +746,6 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
       {tab === 'respuestas' && <QuickReplies defaultSender={senderName} supabase={supabase} />}
       {tab === 'reglas' && <ProspectRulesPanel rules={data.prospectRules} onChange={(prospectRules) => setData((current) => ({ ...current, prospectRules }))} />}
 
-      {tab === 'llamadas' && <ProspectCalls prospects={prospects} blockList={blockList} onResult={recordCallResult} />}
       {tab === 'limpieza' && <ProspectCleanup prospects={prospects} onDiscard={discardProspects} onKeep={keepProspects} />}
       {tab === 'buscar' && (<>
       <details className="panel research-panel" open>

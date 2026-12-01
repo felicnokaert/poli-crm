@@ -143,7 +143,7 @@ function ClientQueueCard({ item, queue, message, onOpenClient, onResult, onTask 
   );
 }
 
-export function DailyQueues({ rules, supabase, clients: allClients = [], prospects: allProspects = [], checks, userEmail, defaultSender, setData, onOpenClient, onMarkProspect, onOpenProspect, skipped, onSkip }) {
+export function DailyQueues({ rules, supabase, clients: allClients = [], prospects: allProspects = [], checks, userEmail, defaultSender, setData, onOpenClient, onMarkProspect, onOpenProspect, skipped, onSkip, callsPanel = null }) {
   // Desde Inicio ("Se pasaron de su frecuencia") se abre directo en esa lista.
   const [view, setView] = useState(() => { try { const wanted = sessionStorage.getItem('poliplast-queue-view'); sessionStorage.removeItem('poliplast-queue-view'); return wanted || 'reactivar'; } catch { return 'reactivar'; } });
   const [note, setNote] = useState('');
@@ -181,17 +181,28 @@ export function DailyQueues({ rules, supabase, clients: allClients = [], prospec
     setNote(`${found?.company || 'Cliente'}: ${result}. No vuelve a aparecer por ${queue === 'sorpresa' ? 60 : 14} días.`);
   }
 
-  const tabs = [['sorprender', 'Momentos de sorpresa', sorpresas.length], ['atrasados', 'Se pasaron de su frecuencia', atrasados.length], ['reactivar', 'Reactivar', reactivar.length], ['cotizaron', 'Cotizaron y no compraron', cotizaron.length], ['nuevos', 'Prospectos nuevos', nuevos.length], ['aprendido', 'Qué aprendimos', learning.contacted]];
+  // 1/12 (Felipe): dos bloques, clientes y prospectos; «Qué aprendimos» queda aparte, al final.
+  const blocks = [
+    ['Clientes', [['sorprender', 'Momentos de sorpresa', sorpresas.length], ['atrasados', 'Se pasaron de su frecuencia', atrasados.length], ['reactivar', 'Reactivar', reactivar.length], ['cotizaron', 'Cotizaron y no compraron', cotizaron.length]]],
+    ['Prospectos', [['nuevos', 'Prospectos nuevos', nuevos.length], ...(callsPanel ? [['llamadas', 'Orden de llamada', null]] : []), ['aprendido', 'Qué aprendimos', learning.contacted]]],
+  ];
   const needsData = ['sorprender', 'atrasados', 'reactivar', 'cotizaron'].includes(view);
   return (
     <div className="daily-queues">
       <p className="muted">Lo que conviene contactar hoy: hasta {QUEUE_SIZE} por lista, con el mensaje listo para copiar y editar. La app no envía nada: lo mandás vos y anotás qué respondieron para que el sistema aprenda por qué falla cada mensaje.</p>
-      <div className="segmented" role="tablist" aria-label="Colas del día">
-        {tabs.map(([key, label, count]) => (
-          <button key={key} type="button" role="tab" aria-selected={view === key} className={view === key ? 'selected' : ''} onClick={() => setView(key)}>{label} ({count})</button>
+      <div className="daily-blocks">
+        {blocks.map(([title, tabs]) => (
+          <div key={title} className="daily-block">
+            <span className="daily-block-title">{title}</span>
+            <div className="segmented" role="tablist" aria-label={`Hoy: ${title.toLocaleLowerCase('es-AR')}`}>
+              {tabs.map(([key, label, count]) => (
+                <button key={key} type="button" role="tab" aria-selected={view === key} className={view === key ? 'selected' : ''} onClick={() => setView(key)}>{count == null ? label : `${label} (${count})`}</button>
+              ))}
+            </div>
+          </div>
         ))}
       </div>
-      {families.length > 0 && (
+      {families.length > 0 && view !== 'llamadas' && (
         <label className="ml-sort muted small">Familia{' '}
           <select value={family} onChange={(event) => setFamily(event.target.value)} aria-label="Filtrar por familia">
             <option value="">Todas</option>
@@ -233,6 +244,7 @@ export function DailyQueues({ rules, supabase, clients: allClients = [], prospec
         ? <p className="muted">No hay cotizaciones sin respuesta entre 3 y 90 días (o ya las trabajaste en los últimos 14 días).</p>
         : cotizaron.map((item) => <ClientQueueCard key={item.client.id} item={item} queue="cotizaron" message={quoteMessage(item.client, item.quote, sender)} onOpenClient={onOpenClient} onResult={recordResult} />))}
 
+      {view === 'llamadas' && callsPanel}
       {view === 'aprendido' && <LearningPanel stats={learning} quotes={quoteStats} supabase={supabase} email={userEmail} />}
       {view === 'nuevos' && (nuevos.length === 0
         ? <p className="muted">No quedan prospectos nuevos pendientes. Importá la planilla de prospección desde la pestaña Prospectos.</p>

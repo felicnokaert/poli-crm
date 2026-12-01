@@ -51,3 +51,30 @@ test('Productos muestra ⚠ Precio raro, lo que no está en el cotizador y el de
     assert.ok(screen.getByText('Timbre wifi'));
   } finally { globalThis.fetch = originalFetch; cleanup(); }
 });
+
+test('Productos en dos pestañas fijas y foto de ML desde la ficha (01/12)', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ rate: 1500 }) });
+  const saved = [];
+  const photoTables = { ...tables, ml_items: [{ ...tables.ml_items[0], picture_url: 'https://http2.mlstatic.com/foto.jpg' }] };
+  const sb = { ...supabase, from: (name) => {
+    const chain = query(photoTables[name] || []);
+    if (name === 'catalog_product_photos') chain.upsert = (rows) => { saved.push(...rows); return Promise.resolve({ error: null }); };
+    return chain;
+  } };
+  try {
+    render(React.createElement(ProductHub, { supabase: sb, isAdmin: true, userEmail: 'felipe@grupopoliplast.com.ar', improvements: React.createElement('p', null, 'centro de mejoras') }));
+    assert.ok(screen.getByRole('tab', { name: 'Productos', selected: true }));
+    assert.equal(screen.queryByText('Herramientas'), null, 'ya no hay plegable de herramientas');
+    await waitFor(() => screen.getByText('Resina epoxi 450 g'));
+    assert.ok(screen.getByRole('button', { name: 'Subir fotos' }));
+    fireEvent.change(screen.getByLabelText('Filtro'), { target: { value: 'foto-ml' } });
+    fireEvent.click(screen.getByText('Resina epoxi 450 g'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Usar la foto de Mercado Libre' }));
+    await waitFor(() => assert.equal(saved.length, 1));
+    assert.equal(saved[0].url, 'https://http2.mlstatic.com/foto.jpg');
+    assert.equal(saved[0].product_id, 'p1');
+    fireEvent.click(screen.getByRole('tab', { name: 'Mejoras' }));
+    assert.ok(screen.getByText('centro de mejoras'));
+  } finally { globalThis.fetch = originalFetch; cleanup(); }
+});

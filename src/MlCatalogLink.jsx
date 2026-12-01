@@ -34,9 +34,9 @@ function Pub({ item, accounts, isPhotoSource }) {
   );
 }
 
-export function MlCatalogLink({ supabase, isAdmin = false, userEmail = "" }) {
+export function MlCatalogLink({ supabase, isAdmin = false, userEmail = "", views = null }) {
   const [state, setState] = useState({ status: supabase ? "loading" : "offline", raw: null, photos: [] });
-  const [view, setView] = useState("foto");
+  const [view, setView] = useState(() => (views?.length ? views[0] : "foto"));
   const [search, setSearch] = useState("");
   const [shown, setShown] = useState(SHOW);
   const [accounts, setAccounts] = useState({});
@@ -116,7 +116,7 @@ export function MlCatalogLink({ supabase, isAdmin = false, userEmail = "" }) {
     ["sinCatalogo", `SKU de ML sin producto (${summary.unmatchedSkus})`],
     ["repetidos", `SKU repetidos (${summary.duplicatedSkus})`],
     ["sinSku", `Publicaciones sin SKU (${summary.noSku})`],
-  ];
+  ].filter(([key]) => !views || views.includes(key)).sort(([a], [b]) => (views ? views.indexOf(a) - views.indexOf(b) : 0)).map(([key, label]) => (views && key === "ficha" ? [key, "Lo que preguntan y no está en la descripción"] : [key, label]));
   return (
     <section className="panel ml-catalog-link">
       <div className="panel-head">

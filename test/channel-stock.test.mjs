@@ -47,6 +47,14 @@ test('30/11: un producto sin seguimiento de stock no es «en 0» (Shopify lo ven
   assert.deepEqual(noStock.oversell.map((row) => row.id), ['P1']);
 });
 
+test('1/12: una publicación pausada con stock no es sobreventa y una variante sin seguimiento no está «en 0»', () => {
+  const products = [{ id: 'P', status: 'ACTIVE', title: 'Balde' }];
+  const paused = channelStock({ products, variants: [{ product_id: 'P', sku: 'B-1', inventory_quantity: 999 }], mlItems: [{ sku: 'B-1', status: 'paused', available_quantity: 300 }] });
+  assert.equal(paused.oversell.length, 0);
+  const untracked = channelStock({ products, variants: [{ product_id: 'P', sku: 'B-1', inventory_quantity: 0, inventory_policy: 'UNTRACKED' }], mlItems: [{ sku: 'B-1', status: 'active', available_quantity: 30 }] });
+  assert.equal(untracked.restock.length, 0);
+});
+
 test('1/12: el aviso de Shopify deja la fila del pedido para Operación', async () => {
   const { orderRowFromWebhook } = await import('../lib/shopify-orders.mjs');
   const row = orderRowFromWebhook({ id: 7, name: '#1201', created_at: '2026-12-01T03:41:05Z', financial_status: 'paid', fulfillment_status: null, shipping_lines: [{ title: 'Envío a domicilio' }], current_total_price: '30888.00', currency: 'ARS' });

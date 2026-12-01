@@ -1,10 +1,10 @@
-// Facturación (28/11): comprobantes de Contabilium, saldos por cobrar y notas de crédito, con filtros, orden y páginas.
+// Facturación (28/11): comprobantes de Contabilium (facturas y notas de crédito juntas, 1/12) y saldos por cobrar, con filtros, orden y páginas.
 // Solo lee la copia de Contabilium (contabilium_comprobantes): no emite ni cambia nada.
 import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Pager, usePaged } from "./Pager.jsx";
 import { accessAllows, tabSubs } from "./team-access.mjs";
-import { AGING, COMPANIES, KINDS, agingMatches, balancesByClient, companyLabel, currencyOf, kindPrefix, money, periodRange } from "./billing-view.mjs";
+import { AGING, COMPANIES, KINDS, agingMatches, balancesByClient, companyLabel, currencyOf, kindFilter, kindPrefix, money, signed, periodRange } from "./billing-view.mjs";
 
 const SIZE = 25;
 const PERIODS = [["30", "30 días"], ["90", "90 días"], ["365", "12 meses"], ["", "Todo"]];
@@ -21,7 +21,7 @@ export default function Facturacion({ supabase = null, access = null }) {
           {subs.map((sub) => <button key={sub} type="button" role="tab" aria-selected={tab === sub} className={tab === sub ? "selected" : ""} onClick={() => setTab(sub)}>{sub}</button>)}
         </div>
       )}
-      {tab === "Saldos" ? <Balances supabase={supabase} /> : <Vouchers key={tab} supabase={supabase} fixedKind={tab === "Notas de crédito" ? "creditos" : ""} />}
+      {tab === "Saldos" ? <Balances supabase={supabase} /> : <Vouchers key={tab} supabase={supabase} />}
     </div>
   );
 }
@@ -29,7 +29,7 @@ export default function Facturacion({ supabase = null, access = null }) {
 // Comprobantes: la base pagina (25 por página) y filtra; nunca se trae todo.
 function Vouchers({ supabase, fixedKind = "" }) {
   const [company, setCompany] = useState("");
-  const [kind, setKind] = useState(fixedKind || "facturas");
+  const [kind, setKind] = useState(fixedKind || "facturas-nc");
   const [period, setPeriod] = useState("30");
   const [text, setText] = useState("");
   const [query, setQuery] = useState("");
@@ -47,6 +47,7 @@ function Vouchers({ supabase, fixedKind = "" }) {
         if (company) request = request.eq("company", company);
         const prefix = kindPrefix(kind);
         if (prefix) request = request.like("tipo", `${prefix}%`);
+        else if (kindFilter(kind)) request = request.or(kindFilter(kind));
         const { from } = periodRange(period);
         if (from) request = request.gte("fecha", from);
         if (query) request = /^[\d-]+$/.test(query) ? request.ilike("numero", `%${query}%`) : request.ilike("cliente", `%${query}%`);
@@ -82,7 +83,7 @@ function Vouchers({ supabase, fixedKind = "" }) {
                 <td data-label="Comprobante"><strong>{row.tipo}</strong> {row.numero}</td>
                 <td data-label="Cliente">{row.cliente || "—"}</td>
                 <td data-label="Empresa" className="small">{companyLabel(row.company)}</td>
-                <td data-label="Total" className="num">{money(row.total, currency)}</td>
+                <td data-label="Total" className={`num${signed(row) < 0 ? " billing-credit" : ""}`}>{money(signed(row), currency)}</td>
                 <td data-label="Saldo" className={`num${Number(row.saldo) > 0.5 ? " billing-due" : " muted"}`}>{Number(row.saldo) > 0.5 ? money(row.saldo, currency) : "—"}</td>
               </tr>
             );

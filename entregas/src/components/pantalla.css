@@ -61,3 +61,6 @@ html:has(.pantalla) .bottom-nav, html:has(.pantalla) .sidebar, html:has(.pantall
 .pantalla.clara .pantalla-alerta { background: #fdecec; color: #c9151c; }
 @media (max-width: 1100px) { .pantalla-cols { grid-template-columns: 1fr 1fr; } .pantalla-cifras { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 700px) { .pantalla-cols { grid-template-columns: 1fr; } .pantalla-cifras { grid-template-columns: repeat(2, 1fr); } }
+/* 01/12: selector de depósito del tablero (solo administradores). */
+.pantalla-dep-sel { font: inherit; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 10px; padding: 2px 8px; max-width: 100%; }
+.pantalla-dep-sel option { color: #111; }

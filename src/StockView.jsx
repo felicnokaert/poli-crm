@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Info, Search } from "lucide-react";
 import { adjustCsv, adjustList, contabiliumByCode, countInfo, dosifiedSince, latestCounts, pivotStock, searchStock, stockNow } from "./stock-model.mjs";
 import { adminFetch } from "./admin-api.mjs";
@@ -63,6 +63,36 @@ const SALIO_DEL_DEPOSITO = ["despachado", "entregado", "incidencia"];
 const qty = (value) => Number(value).toLocaleString("es-AR", { maximumFractionDigits: 1 });
 const STATUS = { hay: ["Hay", "ok"], poco: ["Queda poco", "warn"], sin: ["Sin stock", "danger"], "sin-conteo": ["Sin conteo", ""] };
 
+// 01/12 (Felipe, celular): el «title» no aparece al tocar. Globito que abre/cierra al tocar y se cierra al tocar afuera.
+export function InfoTip({ text, label }) {
+  const [open, setOpen] = useState(null);
+  const ref = useRef(null);
+  const abrir = () => {
+    if (open) return setOpen(null);
+    const r = ref.current?.getBoundingClientRect();
+    const ancho = Math.min(260, window.innerWidth - 24);
+    const left = r ? Math.max(12, Math.min(r.left + r.width / 2 - ancho / 2, window.innerWidth - ancho - 12)) : 12;
+    setOpen({ top: r ? r.bottom + 6 : 0, left, width: ancho });
+  };
+  useEffect(() => {
+    if (!open) return undefined;
+    const cerrar = (event) => { if (ref.current && !ref.current.contains(event.target)) setOpen(null); };
+    const esc = (event) => { if (event.key === "Escape") setOpen(null); };
+    const mover = () => setOpen(null);
+    document.addEventListener("pointerdown", cerrar);
+    document.addEventListener("keydown", esc);
+    window.addEventListener("scroll", mover, true);
+    window.addEventListener("resize", mover);
+    return () => { document.removeEventListener("pointerdown", cerrar); document.removeEventListener("keydown", esc); window.removeEventListener("scroll", mover, true); window.removeEventListener("resize", mover); };
+  }, [open]);
+  return (
+    <span className="stock-tip" ref={ref}>
+      <button type="button" className="stock-info" aria-label={label || text} aria-expanded={Boolean(open)} onClick={abrir}><Info size={14} /></button>
+      {open ? <span className="stock-tip-box" role="tooltip" style={{ top: open.top, left: open.left, width: open.width }}>{text}</span> : null}
+    </span>
+  );
+}
+
 function CountCell({ cell, label, salio = 0 }) {
   if (!cell) return <span className="muted" data-label={label}>—</span>;
   const info = countInfo(cell);
@@ -72,7 +102,7 @@ function CountCell({ cell, label, salio = 0 }) {
       <span>{shown}{cell.kg != null && !/kilo/i.test(cell.unit) ? <span className="muted small"> · {qty(cell.count)} {String(cell.unit || "").toLowerCase()}</span> : null}
         {/* 30/11 noche (Felipe): lo que salió por remito después del conteo se descuenta */}
         {salio > 0 ? <span className="small stock-salio"><br />− {qty(salio)} por remitos{cell.kgNow == null ? <> → <strong>≈ {qty(Math.max(0, cell.count - salio))}</strong></> : null}</span> : null}</span>
-      <button type="button" className="stock-info" title={info} aria-label={info}><Info size={14} /></button>
+      <InfoTip text={info} />
     </span>
   );
 }
@@ -329,7 +359,7 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null 
         <select value={filters.family} onChange={(event) => setFilter("family", event.target.value)} aria-label="Familia"><option value="">Todas las familias</option>{facet.families.map((name) => <option key={name} value={name}>{name}</option>)}</select>
         {filters.family && facet.subfamilies(filters.family).length ? <select value={filters.subfamily} onChange={(event) => setFilter("subfamily", event.target.value)} aria-label="Subfamilia"><option value="">Todas las subfamilias</option>{facet.subfamilies(filters.family).map((name) => <option key={name} value={name}>{name}</option>)}</select> : null}
         <select value={filters.status} onChange={(event) => setFilter("status", event.target.value)} aria-label="Estado"><option value="">Todos los estados</option><option value="falta">Sin stock o con poco</option><option value="hay">Hay</option><option value="poco">Queda poco</option><option value="sin">Sin stock</option><option value="sin-conteo">Sin conteo</option>{apps ? <><option value="falta-conteo">Falta en la app de conteo</option><option value="falta-dosif">Falta en Dosificado (químicos)</option></> : null}{sales ? <><option value="vende">Con ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option><option value="obsoleto">Sin ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option></> : null}</select>
-        {sales ? <div className="segmented stock-meses" role="group" aria-label="Ventas de los últimos">{MESES.map((m) => <button key={m} type="button" className={meses === m ? "selected" : ""} aria-pressed={meses === m} onClick={() => setMeses(m)}>Ventas {m === 1 ? "1 mes" : `${m} meses`}</button>)}</div> : null}
+        {sales ? <div className="stock-meses-wrap"><span className="stock-meses-title">Ventas</span><div className="segmented stock-meses" role="group" aria-label="Ventas de los últimos">{MESES.map((m) => <button key={m} type="button" className={meses === m ? "selected" : ""} aria-pressed={meses === m} onClick={() => setMeses(m)}>{m === 1 ? "1 mes" : `${m} meses`}</button>)}</div></div> : null}
         <select className="stock-sort-select" value={`${sort.key}:${sort.dir}`} onChange={(event) => { const [key, dir] = event.target.value.split(":"); setSort({ key, dir }); }} aria-label="Ordenar por">{COLUMNS.flatMap(([key, label]) => [<option key={`${key}a`} value={`${key}:asc`}>Ordenar: {label} ▲</option>, <option key={`${key}d`} value={`${key}:desc`}>Ordenar: {label} ▼</option>])}</select>
       </div>
       {!data ? <p className="muted">Leyendo los conteos…</p> : data.error ? <p className="form-notice">{data.error}</p> : filtered.length === 0 ? <p className="muted">No hay productos con ese filtro.</p> : (
@@ -346,7 +376,7 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null 
             const [label, tone] = STATUS[row.status] || STATUS["sin-conteo"];
             return (
               <div className={`stock-row stock-row-sheet${sales ? " with-sales" : ""}`} role="row" key={row.sku}>
-                <span><strong>{row.name}</strong><br /><span className="muted small">{row.sku}</span>{row.inCatalog && row.inConteo === false ? <> <span className="badge warn">Falta en Conteo</span></> : null}{row.inCatalog && row.inDosif === false ? <> <span className="badge warn">Falta en Dosificado</span></> : null}{!row.inCatalog && botonEliminar(row) ? <> {botonEliminar(row)}</> : null}{panelEliminar(row)}</span>
+                <span><strong>{row.name}</strong><br /><span className="muted small">{row.sku}</span>{row.inCatalog && row.inConteo === false ? <> <span className="badge warn">Falta en Conteo</span></> : null}{row.inCatalog && row.inDosif === false ? <> <span className="badge warn">Falta en Dosificado</span></> : null}{!row.inCatalog && botonEliminar(row) ? <> {botonEliminar(row)}</> : null}{row.inCatalog && puedeEliminar ? <> <span className="muted small stock-en-catalogo">En el catálogo <InfoTip text="Este producto está en el catálogo activo: se da de baja desde el catálogo (Productos). «Eliminar» aparece solo en lo contado que no está en el catálogo." label="Por qué no se puede eliminar" /></span></> : null}{panelEliminar(row)}</span>
                 <span data-label="Familia" className="small">{row.family || "—"}{row.subfamily ? <span className="muted"> · {row.subfamily}</span> : null}</span>
                 <span data-label="Empresa" className="small">{row.companies.length ? row.companies.map(companyName).join(", ") : <span className="muted">—</span>}</span>
                 <CountCell cell={row.vd} label="V. Domínico (conteo)" salio={row.vd ? salidoDesde(salidas, row.sku, "vd", row.vd.at) : 0} />

@@ -55,9 +55,11 @@ export function armarEtq(shipments: Envio[], escaneos: { envio: string; creado: 
 
 export async function cargarEtq(dep: string | null = null): Promise<DatosEtq> {
   const desde = new Date(Date.now() - 3 * 86400000).toISOString()
+  // errores en castellano (antes la tarjeta decía «Failed to fetch»)
+  const red = (err: unknown): never => { const n = (err as { name?: string })?.name; throw new Error(n === 'TimeoutError' || n === 'AbortError' ? 'Mercado Libre tardó demasiado en contestar; se reintenta solo.' : 'No me pude conectar con el servidor de etiquetas; se reintenta solo.') }
   const [p, e] = await Promise.all([
-    fetch(`${URL_BASE}/functions/v1/etiquetas-crm`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ ruta: 'pending' }), signal: AbortSignal.timeout(30000) }).then((r) => r.json()),
-    fetch(`${URL_BASE}/rest/v1/etq_escaneos?select=envio,creado,deposito&creado=gte.${encodeURIComponent(desde)}&limit=2000`, { headers: H, signal: AbortSignal.timeout(30000) }).then((r) => r.json()),
+    fetch(`${URL_BASE}/functions/v1/etiquetas-crm`, { method: 'POST', headers: { ...H, 'Content-Type': 'application/json' }, body: JSON.stringify({ ruta: 'pending' }), signal: AbortSignal.timeout(30000) }).then((r) => r.json()).catch(red),
+    fetch(`${URL_BASE}/rest/v1/etq_escaneos?select=envio,creado,deposito&creado=gte.${encodeURIComponent(desde)}&limit=2000`, { headers: H, signal: AbortSignal.timeout(30000) }).then((r) => r.json()).catch(red),
   ])
   if (!p || !p.ok) throw new Error('No puedo consultar Mercado Libre ahora.')
   return armarEtq(p.shipments || [], Array.isArray(e) ? e : [], Date.now(), dep)

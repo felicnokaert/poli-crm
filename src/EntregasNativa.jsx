@@ -1,11 +1,12 @@
 // Entregas como módulo NATIVO de Poliplast App (28/11, Felipe: «no quiero que una app esté dentro de otra»).
 // Mismo código que Poli-Entregas (carpeta entregas/), dibujado acá adentro con el cliente de Supabase y la sesión de la app:
 // sin iframe, sin segundo login, sin mensajes de alto. Sus estilos se encierran debajo de `.ent-nativo` (scope-css.mjs).
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { EntregasNativa as Entregas, estilosEntregas, estilosTablero } from "../entregas/src/nativo.tsx";
 import { scopeCss } from "./scope-css.mjs";
 import { accessAllows, tabSubs } from "./team-access.mjs";
 import EntregasParciales from "./EntregasParciales.jsx";
+import PendientesDelCliente from "./PendientesDelCliente.jsx";
 
 // Clases que Entregas ponía en <html>; acá van en el contenedor.
 const ROOT_CLASSES = ["embebido", "marco-poliplast", "alto-auto", "en-app"];
@@ -53,6 +54,9 @@ export default function EntregasNativa({ supabase, access = null, readOnly = fal
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // 01/12 (Felipe): dentro del pedido, las facturas pendientes de ese cliente (solo quien ve «Entregas parciales»)
+  const verParciales = subs.includes("Entregas parciales");
+  const extraPedido = useCallback((pedido) => <PendientesDelCliente supabase={supabase} pedido={pedido} soloLectura={readOnly || access?.role === "expedicion"} />, [supabase, readOnly, access]);
   const pick = (next) => { setSub(next); window.location.hash = SUB_HASH[next] || ""; window.scrollTo({ top: 0 }); };
   if (!supabase && !demoApi) return <p className="muted">Entregas necesita la conexión en línea.</p>;
   return (
@@ -67,7 +71,7 @@ export default function EntregasNativa({ supabase, access = null, readOnly = fal
         <EntregasParciales supabase={supabase} soloLectura={readOnly || access?.role === "expedicion"} />
       ) : (
         <div className="ent-nativo embebido marco-poliplast">
-          <Entregas cliente={supabase} soloLectura={readOnly} apiPrueba={demoApi || undefined} />
+          <Entregas cliente={supabase} soloLectura={readOnly} apiPrueba={demoApi || undefined} extraPedido={verParciales && supabase ? extraPedido : undefined} />
         </div>
       )}
     </section>

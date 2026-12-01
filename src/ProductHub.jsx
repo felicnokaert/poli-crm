@@ -4,10 +4,8 @@ import { AccountTag } from "./MlAccountTag";
 import { attachKits, filterHub, HUB_FILTERS, listingShort, marginFor } from "./product-hub.mjs";
 import { SOURCE_LABEL } from "./product-costs.mjs";
 import { loadKits, loadProductHub } from "./product-hub-data.js";
-import { ProductRanking } from "./ProductRanking.jsx";
 import { MlCatalogLink } from "./MlCatalogLink.jsx";
 import { PhotoBulkUpload } from "./PhotoBulkUpload.jsx";
-import { ProductCosts } from "./ProductCosts.jsx";
 
 // 20/11: Productos = una ficha por SKU que junta cotizador, Mercado Libre y Shopify, con dónde conviene venderlo
 // y avisos (⚠ precio raro, catálogo perdido, calidad, tendencia). Solo mira: no cambia nada en ningún canal.
@@ -87,18 +85,12 @@ function Fold({ title, hint, initiallyOpen = false, children }) {
 // 1/12 (Felipe): Productos pasa a ser UNA ficha por SKU (precios lado a lado, foto, peso, combo y margen para
 // administradores). «Por canal», «Costos y kits», «Catálogo y fotos» y «Mejoras» se absorben: la lista con sus filtros
 // («Con avisos» reemplaza a Mejoras) y abajo, plegadas, las herramientas que siguen sirviendo (lista de mejoras por
-// canal, fotos y cruce con ML, y la tabla de costos y kits para administradores). El Ranking de ventas queda aparte.
+// canal, fotos y cruce con ML). 01/12 (Felipe): Ranking de ventas y Costos y kits pasan a Stock (StockHub).
 export function ProductHub({ supabase, isAdmin = false, userEmail = "", improvements = null }) {
   const [opened] = useState(() => { try { const key = sessionStorage.getItem("poliplast-productos-tab"); sessionStorage.removeItem("poliplast-productos-tab"); return key || ""; } catch { return ""; } });
-  const [tab, setTab] = useState(opened === "ranking" ? "ranking" : "productos");
   return (
     <div className="content-stack">
-      <div className="segmented ph-tabs" role="tablist" aria-label="Productos">
-        <button type="button" role="tab" aria-selected={tab === "productos"} className={tab === "productos" ? "selected" : ""} onClick={() => setTab("productos")}>Productos</button>
-        <button type="button" role="tab" aria-selected={tab === "ranking"} className={tab === "ranking" ? "selected" : ""} onClick={() => setTab("ranking")}>Ranking de ventas</button>
-      </div>
-      {tab === "ranking" && <ProductRanking supabase={supabase} isAdmin={isAdmin} />}
-      {tab === "productos" && <>
+      <>
         <ProductChannels supabase={supabase} isAdmin={isAdmin} />
         <section className="panel ph-tools">
           <span className="eyebrow">Herramientas</span>
@@ -107,9 +99,8 @@ export function ProductHub({ supabase, isAdmin = false, userEmail = "", improvem
             <MlCatalogLink supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} />
             {isAdmin && <PhotoBulkUpload supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} />}
           </Fold>
-          {isAdmin && <Fold title="Costos y kits" hint="solo administradores: costo de cada SKU y de los kits de Dosificado"><ProductCosts supabase={supabase} isAdmin={isAdmin} /></Fold>}
         </section>
-      </>}
+      </>
     </div>
   );
 }

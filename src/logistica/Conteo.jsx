@@ -227,6 +227,9 @@ function ConteoInterno({ admin = null, pantalla = '' }) {
   const [copiado, setCopiado] = useState(false);
   const [adminUnlocked, setAdminUnlocked] = useState(() => { if (admin) ADMIN_PIN_SESION = admin.pin; return !!admin; });
   useEffect(() => { if (admin) { ADMIN_PIN_SESION = admin.pin; setAdminUnlocked(true); if (pantalla === 'productos') setScreen('admin-presentaciones'); } else { ADMIN_PIN_SESION = null; setAdminUnlocked(false); setScreen((x) => (x.startsWith('admin') ? 'setup' : x)); } }, [admin]);
+  // 01/12 (Felipe: en Stock aparecía «Nuevo conteo / ¿Quién cuenta?»): en modo productos SIEMPRE la lista de productos.
+  useEffect(() => { if (pantalla === 'productos' && adminUnlocked && screen !== 'admin-presentaciones') setScreen('admin-presentaciones'); }, [pantalla, adminUnlocked, screen]);
+  const [limiteLista, setLimiteLista] = useState(40);
   const [productoNuevo, setProductoNuevo] = useState(null); // form de alta de producto
   const [mostrarEliminados, setMostrarEliminados] = useState(false);
   const toastTimer = useRef(null);
@@ -336,7 +339,7 @@ function ConteoInterno({ admin = null, pantalla = '' }) {
     if (!setupDepId && d) setSetupDepId(d.id);
   }, [appState, config, setupContador, setupDepId]);
   useEffect(() => {
-    if (autoInicio.current || appState !== 'ready' || screen !== 'setup') return;
+    if (pantalla === 'productos' || autoInicio.current || appState !== 'ready' || screen !== 'setup') return;
     if (!setupContador || !setupDepId) return;
     autoInicio.current = true;
     comenzar();
@@ -664,8 +667,9 @@ function ConteoInterno({ admin = null, pantalla = '' }) {
   }
 
   return (
-    <NavConteo.Provider value={{ enConteo, enAdmin, setScreen, sesion, adminUnlocked }}>
-    <div className="app">
+    <NavConteo.Provider value={{ enConteo, enAdmin, setScreen, sesion, adminUnlocked: adminUnlocked && pantalla !== 'productos' }}>
+    {pantalla === 'productos' && !adminUnlocked ? <div className="app"><div className="scr"><div className="lead">Verificando permisos… Los productos los dan de alta y editan los administradores de Logística.</div></div></div> : null}
+    <div className="app" style={pantalla === 'productos' && !adminUnlocked ? { display: 'none' } : undefined}>
       
 
       {screen === 'setup' && (<>
@@ -925,14 +929,14 @@ function ConteoInterno({ admin = null, pantalla = '' }) {
       </>)}
 
       {screen === 'admin-presentaciones' && (<>
-        <Header kicker="Administrador" titulo="Productos" mostrarVolver onVolver={volver} />
+        <Header kicker="Administrador" titulo="Productos" mostrarVolver={pantalla !== 'productos'} onVolver={volver} />
         <div className="scr">
           <div className="lead">Buscá un producto para cambiar su peso/presentación, recategorizarlo o darlo de baja. También podés sumar productos nuevos al catálogo.</div>
           <div className="btn btnmarca" onClick={abrirAltaProducto}>+ Agregar producto nuevo</div>
           <input className="input" placeholder="Buscar por SKU o nombre…" value={filtroPres} onChange={(e) => setFiltroPres(e.target.value)} />
           <div className="stack">
-            {filtroPres.trim().length < 2 && <div className="vaciodashed">Escribí al menos 2 letras para buscar entre los {todosLosProductosVivos().length} productos activos.</div>}
-            {buscarSkus(filtroPres).map((it0) => {
+            {filtroPres.trim().length < 2 && pantalla !== 'productos' && <div className="vaciodashed">Escribí al menos 2 letras para buscar entre los {todosLosProductosVivos().length} productos activos.</div>}
+            {(filtroPres.trim().length < 2 && pantalla === 'productos' ? todosLosProductosVivos().slice().sort((a, b) => a.sku.localeCompare(b.sku)).slice(0, limiteLista) : buscarSkus(filtroPres)).map((it0) => {
               const ov = overrides.presentacion[it0.sku];
               const it = ov ? { ...it0, ...ov } : it0;
               const esNuevo = extra.agregados.some((a) => a.sku === it0.sku);
@@ -948,6 +952,7 @@ function ConteoInterno({ admin = null, pantalla = '' }) {
               );
             })}
           </div>
+          {pantalla === 'productos' && filtroPres.trim().length < 2 && todosLosProductosVivos().length > limiteLista && <div className="btn btnoutline" onClick={() => setLimiteLista((n) => n + 40)}>Ver más ({todosLosProductosVivos().length - limiteLista} restantes)</div>}
           <div className="navcard" onClick={() => setMostrarEliminados(!mostrarEliminados)}>
             <div><div className="navtit">Productos eliminados</div><div className="navsub">{productosEliminados().length} dado(s) de baja — podés restaurarlos</div></div>
             <div className="chevdark">{mostrarEliminados ? '︿' : '›'}</div>

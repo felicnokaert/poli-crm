@@ -361,15 +361,36 @@ function Bulk({ supabase, who }) {
 
 const SECTIONS = [["motor", "Motor de precios"], ["precios", "Precios por producto"], ["lote", "Cambio por lote"], ["pagos", "Formas de pago"], ["minimos", "Mínimos mayoristas"]];
 
-export function PriceAdmin({ supabase, who = "", clients = [] , initialSection = "precios" }) {
-  const [section, setSection] = useState(initialSection);
+// 01/12 (Stock unificado): editar los precios de UN producto desde el panel de la fila de Stock (mismos tramos y reglas
+// que «Precios por producto»). variant: { id, sku, name }.
+export function VariantPriceEditor({ supabase, who = "", variant }) {
+  const [lists, setLists] = useState(null);
+  const [prices, setPrices] = useState(null);
+  const [brand, setBrand] = useState("");
+  const load = async () => {
+    const { data } = await supabase.from("variant_prices").select("id,price_list_id,variant_id,min_quantity,max_quantity,amount,status,override_reason").eq("variant_id", variant.id);
+    setPrices(data || []);
+  };
+  useEffect(() => {
+    supabase.from("price_lists").select("id,name,brand,currency,vat_rate,valid_from,valid_until,status").eq("status", "vigente").order("valid_from").then(({ data }) => setLists(data || []));
+    supabase.from("catalog_variants").select("catalog_products(brand)").eq("id", variant.id).limit(1).then(({ data }) => setBrand(String(data?.[0]?.catalog_products?.brand || "").toLowerCase()), () => {});
+    load();
+  }, [supabase, variant.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!lists || !prices) return <p className="muted small">Cargando precios…</p>;
+  const shown = tiersByList(prices, lists).filter(({ list, rows }) => rows.length || !isWholesaleList(list) || (brand && String(list.brand || "").toLowerCase() === brand));
+  return <div className="content-stack">{shown.map((entry) => <TierEditor key={entry.list.id} supabase={supabase} entry={entry} variant={variant} who={who} onSaved={load} />)}</div>;
+}
+
+export function PriceAdmin({ supabase, who = "", clients = [] , initialSection = "precios", sections = null }) {
+  const SHOWN = sections ? SECTIONS.filter(([id]) => sections.includes(id)) : SECTIONS;
+  const [section, setSection] = useState(SHOWN.some(([id]) => id === initialSection) ? initialSection : SHOWN[0][0]);
   return (
     <div className="content-stack price-admin">
       {readOnly() && <p className="form-notice">Link de prueba: podés tocar todo y ver cómo quedaría, pero no se guarda nada.</p>}
       <div className="segmented price-admin-tabs" role="tablist" aria-label="Precios y condiciones">
-        {SECTIONS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={section === id} className={section === id ? "selected" : ""} onClick={() => setSection(id)}>{label}</button>)}
+        {SHOWN.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={section === id} className={section === id ? "selected" : ""} onClick={() => setSection(id)}>{label}</button>)}
       </div>
-      <select className="price-admin-select" value={section} onChange={(event) => setSection(event.target.value)} aria-label="Precios y condiciones">{SECTIONS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
+      <select className="price-admin-select" value={section} onChange={(event) => setSection(event.target.value)} aria-label="Precios y condiciones">{SHOWN.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
       {section === "motor" && <PricingEngine supabase={supabase} clients={clients} />}
       {section === "precios" && <Prices supabase={supabase} who={who} />}
       {section === "lote" && <Bulk supabase={supabase} who={who} />}

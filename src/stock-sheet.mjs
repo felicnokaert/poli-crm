@@ -116,6 +116,12 @@ const SORTERS = {
   ventas: (row) => row.ventasSel ?? row.sales12,
   lastSale: (row) => row.lastSale || null,
   status: (row) => STATUS_ORDER[row.status] ?? 9,
+  // 01/12 (Stock unificado): precios y costo (vienen en row.precio, ver stock-prices.mjs).
+  minorista: (row) => row.precio?.minorista?.usd ?? null,
+  contabilium: (row) => row.precio?.contabilium?.usd ?? null,
+  mayorista: (row) => row.precio?.mayorista?.usd ?? null,
+  costo: (row) => row.precio?.cost?.usd ?? null,
+  margen: (row) => row.precio?.margen ?? null,
 };
 export const SORT_KEYS = Object.keys(SORTERS);
 
@@ -191,7 +197,7 @@ export function salidasPorRemito(remitos = [], skus = []) {
       if (!known.has(key)) { const txt = normCode(`${it.codigo || ''} ${it.descripcion || ''}`); key = largos.find((k) => txt.includes(k)) || ''; }
       if (!key) continue;
       const x = out.get(key) || { vd: [], mdq: [] };
-      x[dep].push({ fecha: String(r.fecha || ''), cantidad: Number(it.cantidad) || 0 });
+      x[dep].push({ fecha: String(r.fecha || ''), cantidad: Number(it.cantidad) || 0, numero: String(r.numero || '').trim() });
       out.set(key, x);
     }
   }
@@ -203,4 +209,12 @@ export function salidoDesde(salidas, sku, dep, contadoAt = '') {
   if (!x || !contadoAt) return 0;
   const dia = String(contadoAt).slice(0, 10);
   return x[dep].filter((s) => s.fecha > dia).reduce((a, s) => a + s.cantidad, 0);
+}
+
+/** 01/12 (Felipe): los remitos que salieron después del conteo, para explicar el «− N por remitos» (salió en remito #N). */
+export function remitosDesde(salidas, sku, dep, contadoAt = '') {
+  const x = salidas.get(normCode(sku));
+  if (!x || !contadoAt) return [];
+  const dia = String(contadoAt).slice(0, 10);
+  return x[dep].filter((s) => s.fecha > dia);
 }

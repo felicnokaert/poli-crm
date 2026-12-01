@@ -2651,3 +2651,42 @@ button.billing-bar.is-active span, button.billing-bar:hover span { opacity: 1; }
 button.billing-bar:focus-visible { outline: 2px solid var(--brand-red, #ed1c24); outline-offset: 2px; border-radius: 6px; }
 .billing-picked { margin: 0; }
 @media (max-width: 760px) { .billing-bar-value { font-size: 10px; } button.billing-bar.is-active em { display: block; font-weight: 700; } }
+
+/* 01/12 Stock unificado: columnas elegibles, fila que abre un panel (al costado en la compu, abajo en el celular). */
+.stock-view { --stock-cols: minmax(0, 2fr) repeat(7, minmax(0, 1fr)) 96px; }
+.stock-row.stock-row-sheet.dyn { grid-template-columns: var(--stock-cols); }
+.stock-row.is-clickable { cursor: pointer; }
+.stock-row.is-clickable:hover, .stock-row.is-clickable:focus-visible { background: var(--color-bg-soft); outline: none; }
+.stock-row.is-selected { box-shadow: inset 3px 0 0 var(--brand-red); }
+.stock-margen-bajo { color: var(--color-danger-text); font-weight: 600; }
+.stock-subvistas { width: fit-content; max-width: 100%; flex-wrap: wrap; margin-bottom: 10px; }
+.stock-columnas { position: relative; }
+.stock-columnas-menu { position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: min(320px, calc(100vw - 32px)); max-height: 70vh; overflow-y: auto; padding: 12px; background: var(--color-panel-bg); border: 1px solid var(--color-border); border-radius: var(--radius-sm); box-shadow: 0 10px 28px #0003; display: grid; gap: 8px; }
+.stock-columnas-menu fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 4px; }
+.stock-columnas-menu legend { font-weight: 700; font-size: 13px; margin-bottom: 2px; }
+.stock-columnas-menu label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.stock-columnas-menu p { margin: 0; }
+.stock-columnas-acciones { display: flex; justify-content: space-between; gap: 8px; }
+.stock-panel-fondo { position: fixed; inset: 0; z-index: 80; background: #0004; display: flex; justify-content: flex-end; }
+.stock-panel { width: min(420px, 100%); height: 100%; overflow-y: auto; background: var(--color-panel-bg); padding: 16px 18px 28px; box-shadow: -8px 0 28px #0003; box-sizing: border-box; }
+.stock-panel h4 { margin: 16px 0 6px; font-size: 14px; }
+.stock-panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; position: sticky; top: -16px; background: var(--color-panel-bg); padding: 4px 0 8px; border-bottom: 1px solid var(--color-border); }
+.stock-panel-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.stock-panel-list li { display: grid; gap: 2px; font-size: 13px; }
+.stock-panel-edit { display: grid; gap: 8px; margin-top: 8px; }
+.stock-panel-edit input { width: 100%; box-sizing: border-box; }
+@media (max-width: 760px) {
+  .stock-panel-fondo { align-items: flex-end; }
+  .stock-panel { height: auto; max-height: 85vh; width: 100%; border-radius: 16px 16px 0 0; box-shadow: 0 -8px 28px #0003; }
+}
+@container (max-width: 1050px) {
+  .stock-row.stock-row-sheet.dyn { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (max-width: 520px) {
+  .stock-row.stock-row-sheet.dyn { grid-template-columns: 1fr 1fr; }
+}
+/* Editor de precios dentro del panel de Stock: angosto, como en el celular. */
+.stock-panel { width: min(460px, 100%); }
+.stock-panel .tier-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr) 32px; }
+.stock-panel .tier-row > span.muted, .stock-panel .tier-head > span:nth-child(4) { display: none; }
+.stock-panel .panel-head, .stock-panel .tier-actions { flex-wrap: wrap; }

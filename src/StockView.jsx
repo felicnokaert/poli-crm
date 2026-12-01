@@ -4,7 +4,10 @@ import { ChevronLeft, ChevronRight, Info, Search } from "lucide-react";
 import { adjustCsv, adjustList, contabiliumByCode, countInfo, dosifiedSince, latestCounts, pivotStock, searchStock, stockNow } from "./stock-model.mjs";
 import { adminFetch } from "./admin-api.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
-import { buildSheet, contabiliumIndex, facets, filterSheet, paginate, reviewList, salesIndex, sortSheet, ventasEn, salidasPorRemito, salidoDesde } from "./stock-sheet.mjs";
+import { buildSheet, contabiliumIndex, facets, filterSheet, paginate, reviewList, salesIndex, sortSheet, ventasEn, salidasPorRemito, salidoDesde, remitosDesde } from "./stock-sheet.mjs";
+import { allowedGroups, gridTemplate, readColumns, saveColumns, toggleColumn, visibleColumns } from "./stock-columns.mjs";
+import { COST_SOURCE, pricesBySku } from "./stock-prices.mjs";
+import { loadDollar } from "./product-hub-data.js";
 import { MOTIVOS, avisoSkuExistente, cargarEliminados, eliminarProducto, restaurarProducto, sinEliminados } from "./productos-eliminados.mjs";
 import { conteoSkus, dosifSkus, esQuimico, faltantes, faltantesCsv } from "./logistica/catalogoApps.mjs";
 
@@ -54,8 +57,6 @@ const COMPANY = { POLIPLAST: "Poliplast", POLIOCHO: "Poliocho", FOAMFACTORY: "Fo
 const companyName = (key) => COMPANY[key] || key;
 const shortDate = (at) => (at ? `${at.slice(8, 10)}/${at.slice(5, 7)}` : "—");
 const PAGE = 30;
-const BASE_COLUMNS = [["name", "Producto"], ["family", "Familia"], ["companies", "Empresa"], ["vd", "V. Domínico (conteo)"], ["mdq", "MDQ (conteo)"], ["cbVd", "V. Domínico (Contabilium)"], ["cbMdq", "MDQ (Contabilium)"], ["lastAt", "Último conteo"], ["status", "Estado"]];
-const SALES_COLUMNS = [["ventas", "Ventas"], ["lastSale", "Última venta"]];
 // 30/11 (Felipe): «Ventas» con un período arriba: 1, 3, 6 o 12 meses.
 const MESES = [1, 3, 6, 12];
 // 01/12 (Felipe): el remito descuenta stock recién cuando la mercadería SALIÓ (despachado o retirado/entregado); antes sigue en el depósito.
@@ -94,7 +95,7 @@ export function InfoTip({ text, label }) {
   );
 }
 
-function CountCell({ cell, label, salio = 0 }) {
+function CountCell({ cell, label, salio = 0, remitos = [] }) {
   if (!cell) return <span className="muted" data-label={label}>—</span>;
   const info = countInfo(cell);
   const shown = cell.kgNow != null ? `${qty(cell.kgNow)} kg` : `${qty(cell.count)} ${String(cell.unit || "").toLowerCase()}`;
@@ -102,7 +103,7 @@ function CountCell({ cell, label, salio = 0 }) {
     <span data-label={label} className="stock-cell">
       <span>{shown}{cell.kg != null && !/kilo/i.test(cell.unit) ? <span className="muted small"> · {qty(cell.count)} {String(cell.unit || "").toLowerCase()}</span> : null}
         {/* 30/11 noche (Felipe): lo que salió por remito después del conteo se descuenta */}
-        {salio > 0 ? <span className="small stock-salio"><br />− {qty(salio)} por remitos{cell.kgNow == null ? <> → <strong>≈ {qty(Math.max(0, cell.count - salio))}</strong></> : null}</span> : null}</span>
+        {salio > 0 ? <span className="small stock-salio"><br />− {qty(salio)} por remitos{cell.kgNow == null ? <> → <strong>≈ {qty(Math.max(0, cell.count - salio))}</strong></> : null}{remitos.some((r) => r.numero) ? <span className="muted"> · salió en remito {[...new Set(remitos.map((r) => r.numero).filter(Boolean))].slice(0, 3).map((n) => `#${n}`).join(", ")}</span> : null}</span> : null}</span>
       <InfoTip text={info} />
     </span>
   );
@@ -115,14 +116,122 @@ function CbCell({ value, label, loaded, extra = null }) {
   return <span data-label={label}>{qty(value)}{more}</span>;
 }
 
+const usdTxt = (value) => (value == null ? "—" : `USD ${Number(value).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+const saleDate = (at) => (at ? `${shortDate(at)}/${at.slice(2, 4)}` : "—");
+
+// Una celda de la hoja según la columna elegida (01/12, columnas elegibles).
+function SheetCell({ column, title, row, cb, salidas }) {
+  const p = row.precio;
+  switch (column) {
+    case "vd": return <CountCell cell={row.vd} label={title} salio={row.vd ? salidoDesde(salidas, row.sku, "vd", row.vd.at) : 0} remitos={row.vd ? remitosDesde(salidas, row.sku, "vd", row.vd.at) : []} />;
+    case "mdq": return <CountCell cell={row.mdq} label={title} salio={row.mdq ? salidoDesde(salidas, row.sku, "mdq", row.mdq.at) : 0} remitos={row.mdq ? remitosDesde(salidas, row.sku, "mdq", row.mdq.at) : []} />;
+    case "cbVd": return <CbCell value={row.cbVd} label={title} loaded={cb.loaded} />;
+    case "cbMdq": return <CbCell value={row.cbMdq} label={title} loaded={cb.loaded} extra={row.cbGen} />;
+    case "lastAt": return <span data-label={title} className="small">{shortDate(row.lastAt)}</span>;
+    case "ventas": return <span data-label={title} className={row.ventasSel > 0 ? "" : "muted"}>{row.ventasSel == null ? "—" : qty(row.ventasSel)}</span>;
+    case "lastSale": return <span data-label={title} className="small">{saleDate(row.lastSale)}</span>;
+    case "family": return <span data-label={title} className="small">{row.family || "—"}{row.subfamily ? <span className="muted"> · {row.subfamily}</span> : null}</span>;
+    case "companies": return <span data-label={title} className="small">{row.companies.length ? row.companies.map(companyName).join(", ") : <span className="muted">—</span>}</span>;
+    case "minorista": return <span data-label={title} className={p?.minorista ? "" : "muted"}>{usdTxt(p?.minorista?.usd)}</span>;
+    case "contabilium": return <span data-label={title} className={p?.contabilium ? "" : "muted"}>{usdTxt(p?.contabilium?.usd)}</span>;
+    case "mayorista": return <span data-label={title} className={p?.mayorista ? "" : "muted"}>{usdTxt(p?.mayorista?.usd)}</span>;
+    case "costo": return <span data-label={title} className={p?.cost ? "" : "muted"}>{usdTxt(p?.cost?.usd)}{p?.cost?.source ? <span className="muted small"><br />{COST_SOURCE[p.cost.source] || p.cost.source}</span> : null}</span>;
+    case "margen": return <span data-label={title} className={p?.margen == null ? "muted" : p.margen < 15 ? "stock-margen-bajo" : ""}>{p?.margen == null ? "—" : `${p.margen} %`}</span>;
+    default: return <span data-label={title}>—</span>;
+  }
+}
+
+// Panel de una fila (01/12, boceto): al costado en la compu, abajo en el celular. Stock por depósito y quién contó,
+// ventas, precios por tramo, costo, y editar precio / costo (con permiso).
+function StockRowPanel({ row, salidas, cbLoaded, canPrices, isAdmin, renderPriceEditor, saveCost, onClose }) {
+  const [editing, setEditing] = useState("");
+  const [costText, setCostText] = useState("");
+  const [msg, setMsg] = useState("");
+  useEffect(() => { setEditing(""); setMsg(""); setCostText(""); }, [row.sku]);
+  useEffect(() => {
+    const esc = (event) => { if (event.key === "Escape") onClose(); };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [onClose]);
+  const p = row.precio;
+  const depots = [["vd", "Villa Domínico", row.vd, row.cbVd], ["mdq", "Mar del Plata", row.mdq, row.cbMdq]];
+  const guardarCosto = async () => {
+    const usd = Number(String(costText).replace(/\./g, "").replace(",", "."));
+    if (!(usd > 0)) { setMsg("Escribí el costo en USD sin IVA (por ejemplo 9,40)."); return; }
+    try {
+      const result = await saveCost(row.sku, usd);
+      setMsg(result?.skipped ? `No se cambió: el costo de ${COST_SOURCE[result.skipped] || result.skipped} manda sobre el cargado a mano.` : "Costo guardado.");
+      if (!result?.skipped) { setEditing(""); setCostText(""); }
+    } catch (error) { setMsg(`No se pudo guardar: ${error.message || error}`); }
+  };
+  return createPortal(
+    <div className="stock-panel-fondo" onClick={onClose}>
+      <aside className="stock-panel" role="dialog" aria-modal="true" aria-label={`Detalle de ${row.name}`} onClick={(event) => event.stopPropagation()}>
+        <header className="stock-panel-head">
+          <div><strong>{row.name}</strong><br /><span className="muted small">{row.sku}{row.family ? ` · ${row.family}` : ""}</span></div>
+          <button type="button" className="ghost" onClick={onClose} aria-label="Cerrar">✕</button>
+        </header>
+        <h4>Stock por depósito</h4>
+        <ul className="stock-panel-list">
+          {depots.map(([dep, name, cell, cbValue]) => {
+            const fuera = cell ? remitosDesde(salidas, row.sku, dep, cell.at) : [];
+            const salio = fuera.reduce((sum, item) => sum + item.cantidad, 0);
+            return (
+              <li key={dep}>
+                <b>{name}</b>
+                <span>{cell ? <>Contado: <strong>{cell.kgNow != null ? `${qty(cell.kgNow)} kg` : `${qty(cell.count)} ${String(cell.unit || "").toLowerCase()}`}</strong> · {cell.by || "sin nombre"} · {shortDate(cell.at)}</> : <span className="muted">Sin conteo</span>}</span>
+                {salio > 0 ? <span className="small stock-salio">− {qty(salio)} por remitos después del conteo{fuera.some((item) => item.numero) ? ` (salió en remito ${[...new Set(fuera.map((item) => item.numero).filter(Boolean))].map((n) => `#${n}`).join(", ")})` : ""}</span> : null}
+                <span className="muted small">Contabilium: {cbValue == null ? (cbLoaded ? "sin dato" : "—") : qty(cbValue)}</span>
+              </li>
+            );
+          })}
+        </ul>
+        <h4>Ventas</h4>
+        <p className="small">{row.ventas ? [1, 3, 6, 12].map((m) => `${m === 1 ? "1 mes" : `${m} meses`}: ${row.ventas[m] == null ? "—" : qty(row.ventas[m])}`).join(" · ") : row.sales12 != null ? `12 meses: ${qty(row.sales12)}` : "Sin ventas leídas."}{row.lastSale ? ` · última venta ${saleDate(row.lastSale)}` : ""}</p>
+        {canPrices || isAdmin ? <>
+          <h4>Precios</h4>
+          {!p ? <p className="muted small">Leyendo precios…</p> : !p.tiers.length && !p.contabilium ? <p className="muted small">Sin precio de lista vigente.</p> : (
+            <ul className="stock-panel-list">
+              {p.tiers.map((tier) => <li key={`${tier.list}-${tier.from}`}><b>{tier.list}</b><span>{tier.to ? `de ${tier.from} a ${tier.to} u.` : tier.from > 1 ? `desde ${tier.from} u.` : "desde 1 u."}: <strong>{usdTxt(tier.usd)}</strong>{tier.currency !== "USD" ? <span className="muted small"> ({tier.currency} {Number(tier.gross).toLocaleString("es-AR")})</span> : null}</span></li>)}
+              {p.contabilium ? <li><b>Contabilium</b><span><strong>{usdTxt(p.contabilium.usd)}</strong> <span className="muted small">($ {p.contabilium.ars.toLocaleString("es-AR")} ÷ dólar BNA)</span></span></li> : null}
+            </ul>
+          )}
+          {canPrices && renderPriceEditor && p?.variantId ? (editing === "precio"
+            ? <div className="stock-panel-edit">{renderPriceEditor({ id: p.variantId, sku: row.sku, name: row.name })}<button type="button" className="ghost" onClick={() => setEditing("")}>Cerrar edición</button></div>
+            : <button type="button" className="secondary" onClick={() => setEditing("precio")}>Editar precio</button>) : null}
+        </> : null}
+        {isAdmin ? <>
+          <h4>Costo</h4>
+          <p className="small">{p?.cost ? <><strong>{usdTxt(p.cost.usd)}</strong> sin IVA · {COST_SOURCE[p.cost.source] || p.cost.source || "sin fuente"}{p.cost.at ? ` · actualizado ${shortDate(p.cost.at)}${p.cost.by ? ` por ${p.cost.by}` : ""}` : ""}{p.margen != null ? ` · margen ${p.margen} % sobre la minorista sin IVA` : ""}</> : <span className="muted">Sin costo cargado.</span>}</p>
+          {saveCost ? (editing === "costo" ? (
+            <div className="stock-panel-edit">
+              <label className="small">Costo en USD sin IVA <input inputMode="decimal" value={costText} onChange={(event) => setCostText(event.target.value)} placeholder="9,40" /></label>
+              <button type="button" className="primary" onClick={guardarCosto}>Guardar costo</button> <button type="button" className="ghost" onClick={() => setEditing("")}>Cancelar</button>
+              <p className="muted small">Se guarda como «cargado a mano»: el costo de una orden de compra o de Contabilium manda sobre este.</p>
+            </div>
+          ) : <button type="button" className="secondary" onClick={() => setEditing("costo")}>Editar costo</button>) : null}
+        </> : null}
+        {msg ? <p className="form-notice small" role="status">{msg}</p> : null}
+      </aside>
+    </div>,
+    document.body,
+  );
+}
+
 // 30/11 (Felipe): «Qué se termina» (antes en Compras) es una pestaña de Stock; solo la ve quien tiene Compras.
-export function StockView({ supabase = null, isAdmin = false, runningOut = null, extraTabs = [] }) {
+export function StockView({ supabase = null, isAdmin = false, runningOut = null, extraTabs = [], canPrices = false, userEmail = "", renderPriceEditor = null, saveCost = null }) {
   const [data, setData] = useState(null);
   const [cb, setCb] = useState({ map: new Map(), at: "", loaded: false });
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState({ company: "", family: "", subfamily: "", status: "" });
   const [meses, setMeses] = useState(12);
-  const [sort, setSort] = useState({ key: "name", dir: "asc" });
+  // 01/12 (Felipe): el Ranking queda como orden de la hoja: más vendidos arriba (sin ventas leídas, por nombre).
+  const [sort, setSort] = useState({ key: "ventas", dir: "desc" });
+  const [chosen, setChosen] = useState(() => readColumns(userEmail));
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const [selected, setSelected] = useState("");
+  const [subview, setSubview] = useState("ajustar");
+  const [precios, setPrecios] = useState(null);
   const [page, setPage] = useState(1);
   const [catalog, setCatalog] = useState({ rows: [], loaded: false, error: "" });
   const [salesRows, setSalesRows] = useState(null);
@@ -144,9 +253,9 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
     try { await restaurarProducto(supabase, sku); setElimMsg(`${sku} vuelve a aparecer.`); recargarElim(); }
     catch (error) { setElimMsg(`No se pudo: ${error.message || error}`); }
   };
-  const botonEliminar = (row) => (puedeEliminar ? <button type="button" className="danger-link small" onClick={() => setEliminando({ sku: row.sku, nombre: row.name || "", motivo: MOTIVOS[0] })}>Eliminar</button> : null);
+  const botonEliminar = (row) => (puedeEliminar ? <button type="button" className="danger-link small" onClick={(event) => { event.stopPropagation(); setEliminando({ sku: row.sku, nombre: row.name || "", motivo: MOTIVOS[0] }); }}>Eliminar</button> : null);
   const panelEliminar = (row) => (eliminando?.sku === row.sku ? (
-    <div className="stock-eliminar" role="group" aria-label={`Eliminar ${row.sku}`}>
+    <div className="stock-eliminar" role="group" aria-label={`Eliminar ${row.sku}`} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
       {avisoSkuExistente(row.sku, catalog.rows) ? <p className="small form-notice">{avisoSkuExistente(row.sku, catalog.rows)}</p> : null}
       <select value={eliminando.motivo} onChange={(event) => setEliminando({ ...eliminando, motivo: event.target.value })} aria-label="Motivo">{MOTIVOS.map((m) => <option key={m}>{m}</option>)}</select>
       <button type="button" className="danger-link" onClick={confirmarEliminar}>Eliminar de las listas</button>
@@ -184,8 +293,8 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
     if (!supabase?.from) return undefined;
     let alive = true;
     const desde = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
-    supabase.from("entregas_pedidos").select("fecha_remito,fecha_despacho,deposito_salida,estado,items").gte("fecha_remito", desde).limit(3000)
-      .then(({ data }) => { if (alive) setRemitos((data || []).filter((p) => SALIO_DEL_DEPOSITO.includes(p.estado)).map((p) => ({ fecha: p.fecha_despacho || p.fecha_remito, deposito: p.deposito_salida, items: Array.isArray(p.items) ? p.items : [] }))); }, () => {});
+    supabase.from("entregas_pedidos").select("n_remito,fecha_remito,fecha_despacho,deposito_salida,estado,items").gte("fecha_remito", desde).limit(3000)
+      .then(({ data }) => { if (alive) setRemitos((data || []).filter((p) => SALIO_DEL_DEPOSITO.includes(p.estado)).map((p) => ({ numero: p.n_remito || "", fecha: p.fecha_despacho || p.fecha_remito, deposito: p.deposito_salida, items: Array.isArray(p.items) ? p.items : [] }))); }, () => {});
     return () => { alive = false; };
   }, [supabase]);
   useEffect(() => {
@@ -196,6 +305,38 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
       .catch((error) => { if (alive) setCatalog({ rows: [], loaded: true, error: `No se pudo leer el catálogo (${error.message || error}).` }); });
     return () => { alive = false; };
   }, [supabase]);
+
+  // Precios y costo por SKU (columnas de Precios y Costo y el panel de cada fila). Solo quien puede verlos.
+  const verPrecios = canPrices || isAdmin;
+  const loadPrecios = useCallback(async () => {
+    if (!verPrecios || !supabase?.from) return;
+    const all = async (build) => {
+      const out = [];
+      for (let from = 0; from < 30000; from += 1000) {
+        const { data, error } = await build().range(from, from + 999);
+        if (error) throw error;
+        out.push(...(data || []));
+        if (!data || data.length < 1000) break;
+      }
+      return out;
+    };
+    try {
+      const [variants, prices, lists, costs, unique, dollar] = await Promise.all([
+        all(() => supabase.from("catalog_variants").select("id,sku,name").eq("active", true).order("id")),
+        all(() => supabase.from("variant_prices").select("price_list_id,variant_id,min_quantity,max_quantity,amount,status").order("id")),
+        Promise.resolve(supabase.from("price_lists").select("id,name,currency,vat_rate,valid_from,valid_until,status")).then(({ data }) => data || []),
+        isAdmin || canPrices ? all(() => supabase.from("product_costs").select("sku,cost,currency,source,detail,updated_at,updated_by").order("sku")).catch(() => []) : [],
+        isAdmin ? all(() => supabase.from("v_costo_sku").select("sku,costo,moneda,fuente").order("sku")).catch(() => null) : null,
+        loadDollar().catch(() => null),
+      ]);
+      const today = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+      const map = pricesBySku({ variants, prices, lists, costs, unique, rate: dollar?.rate || 0, today });
+      // Sin permiso de costo, el costo no viaja a la pantalla.
+      if (!isAdmin) for (const row of map.values()) { row.cost = null; row.margen = null; }
+      setPrecios({ map, rate: dollar?.rate || 0 });
+    } catch { setPrecios({ map: new Map(), rate: 0, error: true }); }
+  }, [supabase, verPrecios, isAdmin, canPrices]);
+  useEffect(() => { loadPrecios(); }, [loadPrecios]);
 
   const loadCb = async () => {
     if (!supabase?.from) return;
@@ -233,7 +374,10 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
   const products = useMemo(() => pivotStock(data?.rows || [], cb.map), [data, cb.map]);
   const cbIndex = useMemo(() => contabiliumIndex(cb.detail || {}), [cb.detail]);
   const sales = useMemo(() => (salesRows ? salesIndex(salesRows) : null), [salesRows]);
-  const COLUMNS = sales ? [...BASE_COLUMNS.slice(0, 8), ...SALES_COLUMNS, BASE_COLUMNS[8]] : BASE_COLUMNS;
+  const access = { isAdmin, canPrices, hasSales: Boolean(sales) };
+  const shownColumns = visibleColumns(chosen, access);
+  const COLUMNS = [["name", "Producto"], ...shownColumns, ["status", "Estado"]];
+  const setColumns = (list) => { setChosen(list); saveColumns(userEmail, list); };
   // 01/12 (Felipe): lo «eliminado» (traslado, mano de obra, envío, ajuste…) no aparece en ninguna lista de Stock
   const sheet = useMemo(() => sinEliminados(buildSheet({ catalog: catalog.rows, products, cb: cbIndex, sales, apps }), elim.set), [catalog.rows, products, cbIndex, sales, apps, elim]);
   const missing = useMemo(() => faltantes(sheet), [sheet]);
@@ -243,7 +387,8 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
   const reviewPaged = usePaged(review, 25, view);
   const facet = useMemo(() => facets(sheet), [sheet]);
   const salidas = useMemo(() => salidasPorRemito(remitos, sheet.map((row) => row.sku)), [remitos, sheet]);
-  const filtered = useMemo(() => sortSheet(filterSheet(sheet, { query, ...filters, meses }).map((row) => ({ ...row, ventasSel: ventasEn(row, meses) })), sort.key, sort.dir), [sheet, query, filters, sort, meses]);
+  const filtered = useMemo(() => sortSheet(filterSheet(sheet, { query, ...filters, meses }).map((row) => ({ ...row, ventasSel: ventasEn(row, meses), precio: precios?.map.get(row.sku) || null })), sort.key, sort.dir), [sheet, query, filters, sort, meses, precios]);
+  const selectedRow = selected ? filtered.find((row) => row.sku === selected) || sheet.find((row) => row.sku === selected) : null;
   const paged = paginate(filtered, page, PAGE);
   useEffect(() => { setPage(1); }, [query, filters, sort]);
   const setFilter = (key, value) => setFilters((current) => ({ ...current, [key]: value, ...(key === "family" ? { subfamily: "" } : {}) }));
@@ -276,11 +421,12 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
       {cbBusy ? <p className="form-notice">{cbBusy}</p> : null}
       {cb.loaded ? (cbHasDepots ? (cbAt ? <p className="muted small">Contabilium al {new Date(cbAt).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</p> : null) : <p className="form-notice small">{cbNoDepots ? `Contabilium no muestra los depósitos a la API${cbDepotNames.length ? ` (ve: ${cbDepotNames.join(", ")})` : ""}.` : "Contabilium: falta la primera sincronización por depósito."}</p>) : null}
       {(() => {
-        const vistas = [["hoja", "Hoja de stock"]];
-        if (cbHasDepots) vistas.push(["ajustar", `Para ajustar (${adjust.rows.length})`], ["revisar", `Revisar (${review.length})`]);
-        if (puedeEliminar && elim.filas.length) vistas.push(["eliminados", `Eliminados (${elim.filas.length})`]);
+        // 01/12 (Felipe, boceto): Hoja · Condiciones · Se termina · Ajustar/Revisar · Productos y kits.
+        const vistas = [["hoja", "Hoja"]];
+        for (const tab of extraTabs.filter((item) => item.id === "condiciones")) vistas.push([tab.id, tab.label]);
         if (runningOut) vistas.push(["termina", "Se termina"]);
-        for (const tab of extraTabs) vistas.push([tab.id, tab.label]);
+        if (cbHasDepots || (puedeEliminar && elim.filas.length)) vistas.push(["revision", "Ajustar / Revisar"]);
+        for (const tab of extraTabs.filter((item) => item.id !== "condiciones")) vistas.push([tab.id, tab.label]);
         if (vistas.length < 2) return null;
         return (
           <div className="stock-vistas">
@@ -294,7 +440,14 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
       {extraTabs.some((tab) => tab.id === view) ? <div className="stock-view-extra">{extraTabs.find((tab) => tab.id === view).node}</div> : null}
       {runningOut && view === "termina" ? runningOut : null}
       {elimMsg ? <p className="form-notice" role="status">{elimMsg}</p> : null}
-      {view === "eliminados" ? (
+      {view === "revision" ? (
+        <div className="segmented stock-subvistas" role="tablist" aria-label="Ajustar o revisar">
+          {[...(cbHasDepots ? [["ajustar", `Para ajustar (${adjust.rows.length})`], ["revisar", `Revisar (${review.length})`]] : []), ...(puedeEliminar && elim.filas.length ? [["eliminados", `Eliminados (${elim.filas.length})`]] : [])].map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={subview === id} className={subview === id ? "selected" : ""} onClick={() => setSubview(id)}>{label}</button>
+          ))}
+        </div>
+      ) : null}
+      {view === "revision" && subview === "eliminados" ? (
         <div className="stock-adjust">
           {elim.filas.map((f) => (
             <div key={f.sku} className="stock-row" role="row">
@@ -306,7 +459,7 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
           ))}
         </div>
       ) : null}
-      {cbHasDepots && view === "ajustar" ? (
+      {cbHasDepots && view === "revision" && subview === "ajustar" ? (
         <div className="stock-adjust">
           {adjust.pct == null ? null : <p className="small"><strong>{adjust.pct} %</strong> coincide con Contabilium ({adjust.matching} de {adjust.checked}).</p>}
           {adjust.rows.length ? <button type="button" className="secondary" onClick={downloadAdjust}>Descargar CSV para el ajuste</button> : null}
@@ -327,7 +480,7 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
           )}
         </div>
       ) : null}
-      {cbHasDepots && view === "revisar" ? (
+      {cbHasDepots && view === "revision" && subview === "revisar" ? (
         <div className="stock-adjust">
           {review.length === 0 ? <p className="muted">Nada para revisar.</p> : (
             <div className="stock-table" role="table">
@@ -363,32 +516,42 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
         {filters.family && facet.subfamilies(filters.family).length ? <select value={filters.subfamily} onChange={(event) => setFilter("subfamily", event.target.value)} aria-label="Subfamilia"><option value="">Todas las subfamilias</option>{facet.subfamilies(filters.family).map((name) => <option key={name} value={name}>{name}</option>)}</select> : null}
         <select value={filters.status} onChange={(event) => setFilter("status", event.target.value)} aria-label="Estado"><option value="">Todos los estados</option><option value="falta">Sin stock o con poco</option><option value="hay">Hay</option><option value="poco">Queda poco</option><option value="sin">Sin stock</option><option value="sin-conteo">Sin conteo</option>{apps ? <><option value="falta-conteo">Falta en la app de conteo</option><option value="falta-dosif">Falta en Dosificado (químicos)</option></> : null}{sales ? <><option value="vende">Con ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option><option value="obsoleto">Sin ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option></> : null}</select>
         {sales ? <div className="stock-meses-wrap"><span className="stock-meses-title">Ventas</span><div className="segmented stock-meses" role="group" aria-label="Ventas de los últimos">{MESES.map((m) => <button key={m} type="button" className={meses === m ? "selected" : ""} aria-pressed={meses === m} onClick={() => setMeses(m)}>{m === 1 ? "1 mes" : `${m} meses`}</button>)}</div></div> : null}
-        <select className="stock-sort-select" value={`${sort.key}:${sort.dir}`} onChange={(event) => { const [key, dir] = event.target.value.split(":"); setSort({ key, dir }); }} aria-label="Ordenar por">{COLUMNS.flatMap(([key, label]) => [<option key={`${key}a`} value={`${key}:asc`}>Ordenar: {label} ▲</option>, <option key={`${key}d`} value={`${key}:desc`}>Ordenar: {label} ▼</option>])}</select>
+        <select className="stock-sort-select" value={`${sort.key}:${sort.dir}`} onChange={(event) => { const [key, dir] = event.target.value.split(":"); setSort({ key, dir }); }} aria-label="Ordenar por">{sales ? <option value="ventas:desc">Más vendidos arriba</option> : null}{COLUMNS.flatMap(([key, label]) => [<option key={`${key}a`} value={`${key}:asc`}>Ordenar: {label} ▲</option>, <option key={`${key}d`} value={`${key}:desc`}>Ordenar: {label} ▼</option>])}</select>
+        <div className="stock-columnas">
+          <button type="button" className="secondary" aria-expanded={columnsOpen} onClick={() => setColumnsOpen(!columnsOpen)}>Columnas ▾</button>
+          {columnsOpen ? (
+            <div className="stock-columnas-menu" role="group" aria-label="Columnas de la hoja">
+              <p className="muted small">Producto y Estado van siempre. Lo que elijas queda guardado en este navegador.</p>
+              {allowedGroups(access).map((group) => (
+                <fieldset key={group.id}>
+                  <legend>{group.label}</legend>
+                  {group.columns.map(([key, label]) => (
+                    <label key={key}><input type="checkbox" checked={shownColumns.some(([shown]) => shown === key)} onChange={() => setColumns(toggleColumn(chosen || shownColumns.map(([k]) => k), key))} /> {label}</label>
+                  ))}
+                </fieldset>
+              ))}
+              <p className="stock-columnas-acciones"><button type="button" className="ghost" onClick={() => setColumns(null)}>Volver a las de siempre</button> <button type="button" className="secondary" onClick={() => setColumnsOpen(false)}>Listo</button></p>
+            </div>
+          ) : null}
+        </div>
       </div>
       {!data ? <p className="muted">Leyendo los conteos…</p> : data.error ? <p className="form-notice">{data.error}</p> : filtered.length === 0 ? <p className="muted">No hay productos con ese filtro.</p> : (
         <>
         <div className="stock-table" role="table">
-          <div className={`stock-row stock-row-sheet${sales ? " with-sales" : ""} stock-head`} role="row">
+          <div className="stock-row stock-row-sheet dyn stock-head" role="row" style={{ "--stock-cols": gridTemplate(shownColumns) }}>
             {COLUMNS.map(([key, label]) => (
               <span key={key} role="columnheader" aria-sort={sort.key === key ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}>
-                <button type="button" className="stock-sort" onClick={() => sortBy(key)}>{label}{sort.key === key ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}</button>
+                <button type="button" className="stock-sort" onClick={() => sortBy(key)}>{key === "ventas" ? `Ventas ${meses === 1 ? "1 mes" : `${meses} m`}` : label}{sort.key === key ? (sort.dir === "asc" ? " ▲" : " ▼") : ""}</button>
               </span>
             ))}
           </div>
           {paged.rows.map((row) => {
             const [label, tone] = STATUS[row.status] || STATUS["sin-conteo"];
+            const open = () => setSelected(row.sku);
             return (
-              <div className={`stock-row stock-row-sheet${sales ? " with-sales" : ""}`} role="row" key={row.sku}>
+              <div className={`stock-row stock-row-sheet dyn is-clickable${selected === row.sku ? " is-selected" : ""}`} role="row" key={row.sku} style={{ "--stock-cols": gridTemplate(shownColumns) }} tabIndex={0} aria-label={`Abrir ${row.name}`} onClick={open} onKeyDown={(event) => { if (event.key === "Enter") open(); }}>
                 <span><strong>{row.name}</strong><br /><span className="muted small">{row.sku}</span>{row.inCatalog && row.inConteo === false ? <> <span className="badge warn">Falta en Conteo</span></> : null}{row.inCatalog && row.inDosif === false ? <> <span className="badge warn">Falta en Dosificado</span></> : null}{botonEliminar(row) ? <> {botonEliminar(row)}</> : null}{panelEliminar(row)}</span>
-                <span data-label="Familia" className="small">{row.family || "—"}{row.subfamily ? <span className="muted"> · {row.subfamily}</span> : null}</span>
-                <span data-label="Empresa" className="small">{row.companies.length ? row.companies.map(companyName).join(", ") : <span className="muted">—</span>}</span>
-                <CountCell cell={row.vd} label="V. Domínico (conteo)" salio={row.vd ? salidoDesde(salidas, row.sku, "vd", row.vd.at) : 0} />
-                <CountCell cell={row.mdq} label="MDQ (conteo)" salio={row.mdq ? salidoDesde(salidas, row.sku, "mdq", row.mdq.at) : 0} />
-                <CbCell value={row.cbVd} label="V. Domínico (Contabilium)" loaded={cb.loaded} />
-                <CbCell value={row.cbMdq} label="MDQ (Contabilium)" loaded={cb.loaded} extra={row.cbGen} />
-                <span data-label="Último conteo" className="small">{shortDate(row.lastAt)}</span>
-                {sales ? <span data-label={`Ventas ${meses === 1 ? "1 mes" : meses + " meses"}`} className={row.ventasSel > 0 ? "" : "muted"}>{row.ventasSel == null ? "—" : qty(row.ventasSel)}</span> : null}
-                {sales ? <span data-label="Última venta" className="small">{row.lastSale ? shortDate(row.lastSale) + "/" + row.lastSale.slice(2, 4) : "—"}</span> : null}
+                {shownColumns.map(([key, title]) => <SheetCell key={key} column={key} title={key === "ventas" ? `Ventas ${meses === 1 ? "1 mes" : meses + " meses"}` : title} row={row} cb={cb} salidas={salidas} />)}
                 <span data-label="Estado"><span className={`badge ${tone}`}>{label}</span></span>
               </div>
             );
@@ -402,6 +565,7 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
         </>
       )}
       </>}
+      {selectedRow && view === "hoja" ? <StockRowPanel row={selectedRow} salidas={salidas} cbLoaded={cb.loaded} canPrices={canPrices} isAdmin={isAdmin} renderPriceEditor={renderPriceEditor} saveCost={saveCost ? async (sku, usd) => { const result = await saveCost(sku, usd); await loadPrecios(); return result; } : null} onClose={() => setSelected("")} /> : null}
     </section>
   );
 }

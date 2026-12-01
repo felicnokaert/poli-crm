@@ -23,12 +23,20 @@ export function ContabiliumTest({ session }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [progress, setProgress] = useState("");
+  const [createProbe, setCreateProbe] = useState(null);
   const stop = useRef(false);
 
   useEffect(() => {
     if (!session?.access_token) return;
     callApi(session, { op: "status" }).then((result) => setSync(result.companies || []), () => {});
   }, [session]);
+
+  // 1/12: ¿la API deja crear facturas? Solo lee: no crea ni emite nada.
+  async function probeCreate() {
+    setBusy("create"); setError("");
+    try { setCreateProbe(await callApi(session, { op: "create-probe" })); } catch (problem) { setError(problem.message); }
+    setBusy("");
+  }
 
   async function test() {
     setBusy("test"); setError("");
@@ -103,6 +111,18 @@ export function ContabiliumTest({ session }) {
         </div>
       </div>
       {error && <div className="system-message error">{error}</div>}
+      <details className="contabilium-create-probe">
+        <summary>¿Se puede facturar desde la app? (prueba, solo lee)</summary>
+        <p className="muted small">Mira si la API de Contabilium tiene rutas para crear facturas, borradores, notas de crédito o remitos. No crea ni emite nada: a cada ruta solo le pregunta si existe.</p>
+        <button type="button" className="secondary" disabled={Boolean(busy)} onClick={probeCreate}>{busy === "create" ? "Probando…" : "Probar rutas de creación"}</button>
+        {createProbe?.routes && (
+          <div className="table-scroll"><table className="sales-history-table">
+            <thead><tr><th>Ruta</th><th>Resultado</th><th>GET / OPTIONS</th></tr></thead>
+            <tbody>{createProbe.routes.map((row) => <tr key={row.path}><td>{row.path}</td><td>{row.verdict}</td><td>{row.get} / {row.options}{row.allow ? ` (${row.allow})` : ""}</td></tr>)}</tbody>
+          </table></div>
+        )}
+        {createProbe?.template && <p className="muted small">Molde de un comprobante real: {createProbe.template.shape ? `${Object.keys(createProbe.template.shape).length} campos leídos` : `no se pudo leer (HTTP ${createProbe.template.status})`}. Entorno de prueba de Contabilium: {createProbe.qa?.status ? `responde (HTTP ${createProbe.qa.status})` : "no responde"}.</p>}
+      </details>
       {companies && (
         <div className="table-scroll"><table className="sales-history-table">
           <thead><tr><th>Empresa</th><th>Estado</th><th>Clientes</th><th>Productos</th></tr></thead>

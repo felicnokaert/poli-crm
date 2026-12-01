@@ -122,7 +122,30 @@ Idea nueva (1/12, Felipe): **Depósito en 3D**
 - Paso 1, rápido y sin costo: sacar fotos de varios ángulos (pasillos, racks, altura, zona de carga), con algo de escala en la foto (un pallet, un autoelevador o una persona), más un croquis con medidas aproximadas (largo, ancho, alto). Con eso Claude arma una maqueta web interactiva en Three.js (rotar, zoom, etiquetas por sector) que se puede mostrar dentro de la app.
 - Paso 2, cuando Logística tenga ubicaciones: conectar la maqueta al stock. Al tocar un rack se ve qué hay y cuánto; sirve de base para el pedido de Diego (zonas, pasillos y preparador por familia para ordenar Etiquetas) y para el conteo por ubicación.
 - Opcional, para planos o renders de calidad: Blender con Blender MCP en la compu de Felipe (exporta .obj o .fbx). No hace falta para usarlo en la app.
-- Falta: las fotos, el croquis con medidas y decidir si primero se hace solo la maqueta o ya con stock por ubicación.
+- Decisión 1/12 (Felipe): primero una versión «esquemática» sin esperar las fotos. Dos depósitos, Villa Domínico y Mar del Plata, divididos por las zonas y pasillos de Diego (A, B, C, D y P, pasillos numerados dentro de cada zona; hoy en etq_config «ubicaciones» de la base de conteo). En cada pasillo se ven los productos que ya están contados, ordenados por familia. Después, con las fotos y videos (Villa Domínico el 2/12, Mar del Plata a pedir), se hace con las medidas reales.
+- Quién: chat de Logística (es su pantalla y su base).
+
+## Prioridad acordada (1/12, Felipe)
+1. Saldos de PoliRecibos: limpiarlos primero (si los comerciales reciben deudas que no son, se pierde confianza en la app).
+2. Facturar en Contabilium desde la app (etapa 2 de facturación): evita cargar dos veces y no toca nada fiscal propio.
+3. Depósito en 3D esquemático por pasillos (Villa Domínico y Mar del Plata); después, con fotos y medidas.
+4. Facturación propia con ARCA: arrancar cuando Felipe hable con el contador (preguntarle qué recibe cada mes de Contabilium).
+
+## Facturación propia y AFIP/ARCA (1/12, Felipe: «ir dejando Contabilium»)
+Plan por etapas, de menos a más riesgo. Cada paso que emite comprobantes reales pide OK de Felipe y del contador.
+1. **Hoy:** leemos de Contabilium comprobantes, clientes, costos y stock. Ya está.
+2. **Facturar en Contabilium desde la app:** del pedido o la cotización aprobada, armar la factura y mandarla a Contabilium por su API, que pide el CAE a ARCA. La contabilidad, los libros de IVA y las cuentas corrientes siguen en Contabilium. Falta confirmar con una prueba que la API deja crear comprobantes: hasta ahora solo probamos leer, y presupuestos, OC y remitos dan 404.
+3. **Facturación propia en paralelo, en homologación (pruebas de ARCA, sin valor fiscal):** web services WSAA (acceso) y WSFEv1 (factura electrónica), con un certificado digital por CUIT (son 4 empresas: Poliplast, Comarg, Foam Factory y Poliocho) y un punto de venta «Web Services» nuevo en cada una. Sumar el padrón de ARCA para completar los datos del cliente por CUIT. ARCA no cobra nada.
+4. **Pasar a producción de a un punto de venta:** empezar por uno chico, con el contador, cuidando lo que hoy resuelve Contabilium: factura A/B/C, notas de crédito, factura de crédito electrónica MiPyME para clientes grandes, percepciones de IIBB, libro IVA digital y cuenta corriente del cliente.
+5. **Dejar Contabilium:** cuando los libros, las cuentas corrientes y el stock vivan en la app y el contador reciba lo que necesita (exportación mensual). Antes no.
+- Riesgo principal: es fiscal; un error se paga en multas. Por eso las etapas 3 y 4 van con el contador.
+- Mercado Libre factura por su lado o vía Contabilium: revisar cómo queda antes de la etapa 4.
+
+## PoliRecibos: limpiar saldos y deudores por comercial (1/12, Felipe)
+- Limpiar los saldos de PoliRecibos: hoy no son confiables.
+- Después, cada comercial ve y recibe SUS deudores, con filtros por comercial, punto de venta y razón social (y empresa).
+- Vendedor del cliente: puede salir de IDVendedor de Contabilium (Datos → Contabilium → Vendedores) o del vendedor asignado en la cartera.
+- Quién: chat de Recibos.
 
 ## Etapas
 

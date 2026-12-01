@@ -13,7 +13,8 @@ export const childKey = (module, label) => {
 
 // Módulos nuevos de Poliplast App (28/11, regla de Felipe: «todo módulo nuevo lo ve solo Felipe hasta que él lo habilite»):
 // una cuenta SIN rol no los ve; se habilitan dándole un rol (Jefe de depósito, Expedición…) o tildándolos en «Qué ve cada persona».
-export const NEW_MODULES = new Set(['etiquetas', 'conteo', 'dosificado', 'recibos', 'facturacion', 'compras']);
+// 01/12: «deposito3d» es nuevo: no lo ve nadie salvo los administradores hasta que Felipe lo habilite.
+export const NEW_MODULES = new Set(['etiquetas', 'conteo', 'dosificado', 'recibos', 'facturacion', 'compras', 'deposito3d']);
 
 export function accessAllows(access = {}, module, child = '') {
   const overrides = access.overrides || {};

@@ -2,11 +2,11 @@
 // sale y por dónde viene. Al recibir, pregunta si se suma al conteo del depósito (app de conteo). Pago y llegada van
 // por separado: a veces se paga y no llega.
 import { useEffect, useMemo, useState } from "react";
-import { FileUp, PackageCheck, Plus, Search, Trash2, X } from "lucide-react";
+import { FileUp, GraduationCap, PackageCheck, Plus, Search, Trash2, X } from "lucide-react";
 import { searchVariants } from "./QuoteBuilder.jsx";
 import { Pager, usePaged } from "./Pager.jsx";
-import { DEPOTS, ORDER_STATUSES, depotLabel, isOpen, orderFlags, orderProgress, orderTotal, statusLabel } from "./purchase-orders.mjs";
-import { addItem, createOrder, listEvents, listOrders, loadLatestCounts, receive, removeItem, updateItem, updateOrder } from "./purchase-store.js";
+import { DEPOTS, ORDER_STATUSES, PRACTICE_ORDER, PRACTICE_STEPS, depotLabel, isOpen, orderFlags, orderProgress, orderTotal, practiceEta, statusLabel } from "./purchase-orders.mjs";
+import { addItem, createOrder, deleteTestOrder, listEvents, listOrders, loadLatestCounts, receive, removeItem, updateItem, updateOrder } from "./purchase-store.js";
 import { normCode } from "./quote-stock.mjs";
 import ReadSupplierDoc from "./ReadSupplierDoc.jsx";
 import CompareInvoice from "./CompareInvoice.jsx";
@@ -57,6 +57,20 @@ export default function PurchaseOrders({ supabase, who = "", data }) {
       setView("abiertas"); setOpenId(order.id); setMessage("");
     } catch (failure) { setMessage(`No se pudo crear: ${failure.message || failure}`); }
   };
+  // 1/12: orden de práctica para probar el circuito con Diego sin tocar stock ni costos.
+  const newPractice = async () => {
+    try {
+      const order = await createOrder(supabase, { ...PRACTICE_ORDER, eta: practiceEta(), ordered_at: new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10) });
+      let variants = [];
+      try { variants = (await searchVariants(supabase, "balde")).filter((row) => row.sku).slice(0, 2); } catch { variants = []; }
+      const rows = [];
+      for (const variant of variants) rows.push(await addItem(supabase, order.id, { sku: variant.sku, name: variant.name, unit: variant.unit || "unidad", quantity: 10, unit_cost: 1000 }));
+      if (!rows.length) rows.push(await addItem(supabase, order.id, { name: "Producto de prueba", unit: "unidad", quantity: 10, unit_cost: 1000 }));
+      setState((current) => ({ ...current, orders: [order, ...current.orders], items: [...current.items, ...rows] }));
+      setView("abiertas"); setOpenId(order.id); setMessage("Orden de práctica creada: seguí los pasos de «Cómo practicar».");
+    } catch (failure) { setMessage(`No se pudo crear la práctica: ${failure.message || failure}`); }
+  };
+  const dropOrder = (id) => setState((current) => ({ ...current, orders: current.orders.filter((row) => row.id !== id), items: current.items.filter((row) => row.order_id !== id) }));
   const replaceOrder = (order) => setState((current) => ({ ...current, orders: current.orders.map((row) => (row.id === order.id ? order : row)) }));
   const replaceItems = (orderId, items) => setState((current) => ({ ...current, items: [...current.items.filter((item) => item.order_id !== orderId), ...items] }));
 
@@ -68,6 +82,7 @@ export default function PurchaseOrders({ supabase, who = "", data }) {
           <p className="muted small">Lo que pedimos a proveedores: si está pagada, cuándo llega, desde dónde sale y por dónde viene. Al recibir, se puede sumar al conteo del depósito.</p>
         </div>
         <span className="purchase-actions">
+          <button type="button" className="secondary" onClick={newPractice} title="Crea una orden de PRÁCTICA: no suma al stock ni cambia costos"><GraduationCap size={16} /> Practicar</button>
           <button type="button" className="secondary" onClick={() => setReading((value) => !value)}><FileUp size={16} /> Leer documento del proveedor</button>
           <button type="button" className="primary" onClick={newOrder}><Plus size={16} /> Nueva orden</button>
         </span>
@@ -76,6 +91,11 @@ export default function PurchaseOrders({ supabase, who = "", data }) {
         setState((current) => ({ ...current, orders: [order, ...current.orders], items: [...current.items, ...items] }));
         setReading(false); setView("abiertas"); setOpenId(order.id); setMessage("Orden creada en borrador con lo que leyó la IA: revisala.");
       }} />}
+      <details className="purchase-practice-help">
+        <summary>Cómo practicar (para probarlo con Diego)</summary>
+        <ol className="small">{PRACTICE_STEPS.map((step) => <li key={step}>{step}</li>)}</ol>
+        <p className="muted small">La orden de práctica dice PRUEBA, no cuenta como mercadería en camino, no suma al conteo y no cambia costos.</p>
+      </details>
       <div className="metric-grid purchasing-counts">
         {VIEWS.map(([id, label]) => (
           <button key={id} type="button" className={`metric-card purchasing-state${id === "atrasadas" && counts[id] ? " is-critico" : ""}${view === id ? " selected" : ""}`} onClick={() => setView(id)}>
@@ -96,7 +116,7 @@ export default function PurchaseOrders({ supabase, who = "", data }) {
             return (
               <li key={order.id} className={open ? "is-open" : ""}>
                 <button type="button" className="purchase-row" onClick={() => setOpenId(open ? "" : order.id)} aria-expanded={open}>
-                  <span className="purchase-main"><strong>{order.supplier || "Sin proveedor"}</strong><span className="muted small">{order.number} · {depotLabel(order.depot)}{order.origin ? ` · desde ${order.origin}` : ""}{order.carrier ? ` · por ${order.carrier}` : ""}</span></span>
+                  <span className="purchase-main"><strong>{order.is_test ? <span className="purchasing-chip is-bajo">PRUEBA</span> : null} {order.supplier || "Sin proveedor"}</strong><span className="muted small">{order.number} · {depotLabel(order.depot)}{order.origin ? ` · desde ${order.origin}` : ""}{order.carrier ? ` · por ${order.carrier}` : ""}</span></span>
                   <span className="purchase-meta">
                     <span className={`purchase-status st-${order.status}`}>{statusLabel(order.status)}</span>
                     {order.paid ? <span className="purchasing-chip is-ok">Pagada</span> : <span className="purchasing-chip">Sin pagar</span>}
@@ -104,7 +124,7 @@ export default function PurchaseOrders({ supabase, who = "", data }) {
                   </span>
                   <span className="purchase-eta small">{order.eta ? `Llega ${day(order.eta)}` : "Sin fecha"}<br /><span className="muted">{items.length} producto{items.length === 1 ? "" : "s"}{progress.ordered ? ` · ${progress.pct} % recibido` : ""}</span></span>
                 </button>
-                {open && <OrderDetail supabase={supabase} who={who} order={order} items={itemsOf(order.id)} onOrder={replaceOrder} onItems={(rows) => replaceItems(order.id, rows)} onReload={reload} />}
+                {open && <OrderDetail supabase={supabase} who={who} order={order} items={itemsOf(order.id)} onOrder={replaceOrder} onItems={(rows) => replaceItems(order.id, rows)} onReload={reload} onDeleted={() => { dropOrder(order.id); setOpenId(""); setMessage("Orden de práctica borrada."); }} />}
               </li>
             );
           })}
@@ -116,7 +136,7 @@ export default function PurchaseOrders({ supabase, who = "", data }) {
   );
 }
 
-function OrderDetail({ supabase, who, order, items, onOrder, onItems, onReload }) {
+function OrderDetail({ supabase, who, order, items, onOrder, onItems, onReload, onDeleted }) {
   const [draft, setDraft] = useState(order);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -167,8 +187,19 @@ function OrderDetail({ supabase, who, order, items, onOrder, onItems, onReload }
   };
   const total = orderTotal(items);
   const pending = items.some((item) => (Number(item.quantity) || 0) > (Number(item.received_qty) || 0));
+  const removePractice = async () => {
+    if (!window.confirm("¿Borrar esta orden de práctica con sus productos y su historial?")) return;
+    try { await deleteTestOrder(supabase, order); onDeleted?.(); }
+    catch (failure) { setMessage(`No se pudo borrar: ${failure.message || failure}`); }
+  };
   return (
     <div className="purchase-detail">
+      {order.is_test && (
+        <div className="form-notice purchase-practice">
+          <span><b>Orden de PRÁCTICA.</b> Probá todo lo que quieras: al recibir, la app te muestra qué habría sumado al conteo y a los costos, pero no lo guarda.</span>
+          <button type="button" className="secondary" onClick={removePractice}><Trash2 size={15} /> Borrar orden de práctica</button>
+        </div>
+      )}
       <div className="purchase-form">
         <label>Proveedor<input value={draft.supplier || ""} onChange={set("supplier")} placeholder="Nombre del proveedor" /></label>
         <label>Empresa que compra<input value={draft.company || ""} onChange={set("company")} placeholder="POLIPLAST, POLIOCHO…" /></label>
@@ -223,12 +254,12 @@ function OrderDetail({ supabase, who, order, items, onOrder, onItems, onReload }
           <li key={row.id}><span className="muted">{new Date(row.at).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span> · {row.by_email?.split("@")[0] || "—"}: {EVENT_TEXT[row.kind] || row.kind}
             {row.kind === "editada" && row.detail?.estado ? ` → ${statusLabel(row.detail.estado)}` : ""}{row.kind === "editada" && row.detail?.pagada ? " (marcó pagada)" : ""}
             {row.kind === "factura" ? ` ${row.detail?.numero || ""}: ${row.detail?.coincide ? "coincide" : `${(row.detail?.diferencias || []).length} diferencia(s)`}` : ""}
-            {row.kind === "recibida" ? ` (${(row.detail?.renglones || []).map((item) => `${qty(item.qty)} ${item.sku}`).join(", ")})${row.detail?.conteo ? ` · sumado al conteo de ${depotLabel(row.detail.conteo.deposito)}` : ""}` : ""}
+            {row.kind === "recibida" ? ` (${(row.detail?.renglones || []).map((item) => `${qty(item.qty)} ${item.sku}`).join(", ")})${row.detail?.conteo ? ` · sumado al conteo de ${depotLabel(row.detail.conteo.deposito)}` : ""}${row.detail?.prueba ? " · práctica: no se sumó al stock" : ""}` : ""}
           </li>
         ))}</ul>
       )}
       {message && <p className="muted small" role="status">{message}</p>}
-      {receiving && <ReceiveDialog supabase={supabase} who={who} order={order} items={items} onClose={() => setReceiving(false)} onDone={(result) => { onOrder(result.order); onItems(result.items); setReceiving(false); setMessage(result.counted ? `Recibido y sumado al conteo de ${depotLabel(order.depot)} (${result.counted} productos).` : "Recibido."); onReload(); }} />}
+      {receiving && <ReceiveDialog supabase={supabase} who={who} order={order} items={items} onClose={() => setReceiving(false)} onDone={(result) => { onOrder(result.order); onItems(result.items); setReceiving(false); setMessage(result.simulated ? `Práctica: recibido. En una orden real se habrían sumado ${result.simulated.count} producto(s) al conteo de ${depotLabel(order.depot)} y actualizado el costo de ${result.simulated.costs}. No se guardó nada en el stock ni en los costos.` : result.counted ? `Recibido y sumado al conteo de ${depotLabel(order.depot)} (${result.counted} productos).` : "Recibido."); onReload(); }} />}
     </div>
   );
 }
@@ -280,7 +311,7 @@ function ReceiveDialog({ supabase, who, order, items, onClose, onDone }) {
           })}</tbody>
         </table></div>
         {canCount ? (
-          <label className="purchase-paid"><input type="checkbox" checked={toCount} onChange={(event) => setToCount(event.target.checked)} /> ¿Sumamos esto al stock de conteo de <b>{depotLabel(order.depot)}</b>? (queda como «Recepción de compra», con tu nombre y la hora)</label>
+          <label className="purchase-paid"><input type="checkbox" checked={toCount} onChange={(event) => setToCount(event.target.checked)} /> ¿Sumamos esto al stock de conteo de <b>{depotLabel(order.depot)}</b>? {order.is_test ? <b>(práctica: solo se muestra, no se suma)</b> : "(queda como «Recepción de compra», con tu nombre y la hora)"}</label>
         ) : <p className="muted small">El depósito «Otro» no tiene conteo: solo se marca como recibido.</p>}
         {error && <p className="form-notice">No se pudo guardar: {error}</p>}
         <div className="purchase-actions">

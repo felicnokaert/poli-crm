@@ -42,6 +42,7 @@ export function orderTotal(items = []) {
 
 /** Lo que está por llegar, por código (órdenes abiertas, cantidad pedida menos recibida). */
 export function incomingByCode(orders = [], items = []) {
+  orders = orders.filter((order) => !order?.is_test); // 1/12: las órdenes de práctica no son mercadería en camino
   const open = new Map(orders.filter((order) => isOpen(order) && order.status !== 'borrador').map((order) => [order.id, order]));
   const out = new Map();
   for (const item of items) {
@@ -90,3 +91,27 @@ export function countEntries(additions = [], latest = [], { depot = 'vd', who = 
 }
 
 export const countLogKey = (depot, who, now = Date.now()) => `log:${COUNT_DEPOTS[depot]?.id}:${who ? `Recepción de compra (${who})` : 'Recepción de compra'}:${arDay(now)}`;
+
+// 1/12 (Felipe: «una versión de prueba de Compras para ver cómo lo haríamos con Diego»): orden de práctica.
+export const PRACTICE_ORDER = {
+  is_test: true,
+  status: 'borrador',
+  depot: 'vd',
+  supplier: 'PROVEEDOR DE PRUEBA',
+  company: 'POLIPLAST',
+  origin: 'Buenos Aires',
+  carrier: 'Expreso de prueba',
+  currency: 'ARS',
+  notes: 'Orden de PRÁCTICA: recorrela de punta a punta (pagar, comparar factura, recibir). No suma al stock ni cambia costos. Al terminar, «Borrar orden de práctica».',
+};
+export function practiceEta(now = Date.now()) {
+  return new Date(now - 3 * 3600000 + 7 * 86400000).toISOString().slice(0, 10);
+}
+export const PRACTICE_STEPS = [
+  'Tocá «Practicar» y abrí la orden PROVEEDOR DE PRUEBA.',
+  'Cambiá cantidades o sumá un producto del catálogo; completá «Llega aprox.» y «Viene por». Guardá.',
+  'Marcala «Pagada» con su fecha (así aparece en «Pagadas sin recibir»).',
+  'Si tenés una factura de proveedor a mano, probá «Comparar con la factura del proveedor».',
+  '«Recibir mercadería»: poné lo que llegó (probá recibir una parte). La app te dice qué habría sumado al conteo y a los costos, sin guardarlo.',
+  'Mirá el historial de la orden y, al terminar, «Borrar orden de práctica».',
+];

@@ -76,4 +76,14 @@ test('publicidad en vivo: ACOS contra el objetivo de la campaña', async () => {
   assert.equal(acosVerdict({ acos: 0.3, acosTarget: 10, cost: 1 })[1], 'bad');
   assert.equal(acosVerdict({ acos: null, cost: 100 })[0], 'Gasta sin ventas');
   assert.equal(acosVerdict({ acos: 0.1, acosTarget: null, cost: 1 })[0], 'Sin objetivo');
+test('catálogo: si gana otra publicación nuestra no es «Perdemos»', () => {
+  const rows = [{ item_id: 'MLA1', seller_id: 'A', product_name: 'Resina 750 g', our_price: 38000, cheapest_price: 37500, price_to_win: 37000, status: 'competing', winner_item_id: 'MLA2' }];
+  const items = [{ id: 'MLA1', seller_id: 'A', sku: 'RE-1', status: 'active' }, { id: 'MLA2', seller_id: 'B', sku: 'RE-1', status: 'active' }];
+  const view = catalogView(rows, { items, nickname: { A: 'POLIPLAST SRL', B: 'FOAMFACTORY' } });
+  assert.equal(view.rows[0].state.label, 'Gana otra publicación nuestra');
+  assert.match(view.rows[0].winner, /FOAMFACTORY/);
+  assert.equal(view.counts.losing, 0);
+  assert.equal(view.counts.own, 1);
+  assert.deepEqual(filterCatalog(view.rows, { state: 'pierdo' }), []);
+  assert.equal(filterCatalog(view.rows, { state: 'propio' }).length, 1);
 });

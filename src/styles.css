@@ -1222,6 +1222,7 @@ main .metric:hover, main .channel-card:hover, main .unit-card:hover, main .histo
 .ml-tabs button:hover { color: var(--brand-charcoal); }
 .ml-tabs button.selected { color: var(--brand-red); border-bottom-color: var(--brand-red); }
 .ml-accounts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ml-ads-live { display: grid; gap: 12px; margin-bottom: 12px; }.ml-ads-live .ml-ads-account { display: grid; max-width: 320px; }.ml-ads-account-block h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; margin: 8px 0; }.ml-ads-paste-fold summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
 .ml-accounts-select { display: none; gap: 4px; font-size: 0.85rem; }
 .ml-accounts-select select, .ml-list-filters select { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--color-border-input); border-radius: var(--radius-md); background: var(--color-input-bg); font-size: 14px; }
 .ml-list-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }

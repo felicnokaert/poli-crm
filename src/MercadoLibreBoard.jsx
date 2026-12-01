@@ -48,7 +48,7 @@ function Trend({ value }) {
   );
 }
 
-const LEAF_LABELS = { resumen: "Resumen", publicaciones: "Todas las publicaciones", mejorar: "Qué mejorar", competencia: "Competencia", tendencias: "Tendencias", stock: "Stock y ganancia", publicidad: "Publicidad" };
+const LEAF_LABELS = { resumen: "Resumen", publicaciones: "Todas las publicaciones", mejorar: "Qué mejorar", competencia: "Competencia", tendencias: "Tendencias", stock: "Ganancia", publicidad: "Publicidad" };
 
 // Lo que más preguntan y no está en la descripción (consejo del asistente de Mercado Libre). Se calcula al
 // tocar el botón: trae las preguntas y las descripciones de las activas con 3+ preguntas.
@@ -475,7 +475,7 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
       </section>
       {error && <div className="system-message error">{error}</div>}
       <div key={tab} className="ml-pane">
-      {tab === "publicidad" && canSeeAds && <MlAds ads={ads} onSave={onAdsChange} accounts={accounts} session={session} />}
+      {tab === "publicidad" && canSeeAds && <MlAds ads={ads} onSave={onAdsChange} accounts={accounts} session={session} supabase={supabase} />}
       {tab === "publicidad" && !canSeeAds && null}
       {tab !== "publicidad" && items === null && <div className="ml-skeleton" role="status" aria-label="Cargando Mercado Libre"><i /><i /><i /><i /></div>}
       {tab !== "publicidad" && items && items.length === 0 && !error && <Empty text={supabase ? "Todavía no hay datos: conectá las cuentas en Más → Datos → Mercado Libre." : "Mercado Libre está en la versión en línea."} />}
@@ -488,6 +488,7 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
       {items && items.length > 0 && tab === "stock" && <MlEconomics supabase={supabase} session={session} isAdmin={isAdmin} items={items} seller={seller} nickname={nickname} />}
       {items && items.length > 0 && tab === "competencia" && <MlCompetition supabase={supabase} session={session} isAdmin={isAdmin} items={items} nickname={nickname} />}
       {items && items.length > 0 && tab === "tendencias" && <MlTrends supabase={supabase} session={session} isAdmin={isAdmin} items={items} />}
+      {items && items.length > 0 && tab === "publicaciones" && <MlEconomics supabase={supabase} session={session} isAdmin={isAdmin} items={items} seller={seller} nickname={nickname} part="restock" />}
       {items && items.length > 0 && tab === "publicaciones" && (
         <Listings items={items} accounts={accounts} nickname={nickname} questionCounts={questionCounts} seller={seller} issue={issue} setIssue={setIssue} canEdit={isAdmin && Boolean(session)} onClip={markClip} />
       )}

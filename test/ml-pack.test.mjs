@@ -69,3 +69,11 @@ test('chequeo diario de ML: revisar, perdemos y sin SKU', async () => {
   assert.deepEqual(alerts.map((alert) => alert.type), ['ml-catalogo-revisar', 'ml-catalogo-perdemos', 'ml-sin-sku']);
   assert.equal(alerts[0].link.tab, 'competencia');
 });
+
+test('publicidad en vivo: ACOS contra el objetivo de la campaña', async () => {
+  const { acosVerdict } = await import('./helpers/load-jsx.mjs').then((m) => m.loadJsxModule('src/MlAdsLive.jsx'));
+  assert.equal(acosVerdict({ acos: 0.05, acosTarget: 10, cost: 1 })[1], 'ok');
+  assert.equal(acosVerdict({ acos: 0.3, acosTarget: 10, cost: 1 })[1], 'bad');
+  assert.equal(acosVerdict({ acos: null, cost: 100 })[0], 'Gasta sin ventas');
+  assert.equal(acosVerdict({ acos: 0.1, acosTarget: null, cost: 1 })[0], 'Sin objetivo');
+});

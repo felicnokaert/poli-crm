@@ -174,3 +174,33 @@ export function facets(rows = []) {
   const sortEs = (list) => [...list].sort((a, b) => a.localeCompare(b, 'es'));
   return { families: sortEs(families.keys()), subfamilies: (family) => sortEs(families.get(family) || []), companies: sortEs(companies) };
 }
+
+/* 30/11 noche (Felipe): «la carga del remito DESCUENTA el stock real contado del depósito» (Villa Domínico / Mar del Plata).
+ * remitos: [{ fecha, deposito, items:[{codigo, cantidad, descripcion}] }] de Entregas. Devuelve Map SKU → { vd: [{fecha, cantidad}], mdq: [...] }.
+ * El SKU del renglón sale del código (o, si no coincide, del texto), contra los SKU de la hoja. */
+const DEP = (d = '') => (/mar del plata|mdq/i.test(d) ? 'mdq' : /dom[ií]nico|vd/i.test(d) ? 'vd' : '');
+export function salidasPorRemito(remitos = [], skus = []) {
+  const known = new Map(skus.map((s) => [normCode(s), s]));
+  const largos = [...known.keys()].filter((k) => k.length >= 4).sort((a, b) => b.length - a.length);
+  const out = new Map();
+  for (const r of remitos) {
+    const dep = DEP(r.deposito);
+    if (!dep) continue;
+    for (const it of r.items || []) {
+      let key = normCode(it.codigo);
+      if (!known.has(key)) { const txt = normCode(`${it.codigo || ''} ${it.descripcion || ''}`); key = largos.find((k) => txt.includes(k)) || ''; }
+      if (!key) continue;
+      const x = out.get(key) || { vd: [], mdq: [] };
+      x[dep].push({ fecha: String(r.fecha || ''), cantidad: Number(it.cantidad) || 0 });
+      out.set(key, x);
+    }
+  }
+  return out;
+}
+/** Lo que salió por remito DESPUÉS del último conteo de ese depósito (mismo día del conteo no cuenta: se contó a la mañana). */
+export function salidoDesde(salidas, sku, dep, contadoAt = '') {
+  const x = salidas.get(normCode(sku));
+  if (!x || !contadoAt) return 0;
+  const dia = String(contadoAt).slice(0, 10);
+  return x[dep].filter((s) => s.fecha > dia).reduce((a, s) => a + s.cantidad, 0);
+}

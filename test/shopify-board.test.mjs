@@ -73,3 +73,13 @@ test('28/11: un producto activo sin seguimiento de stock no es «stock 0» (se c
   assert.ok(issuesOf(product, [{ sku: 'A', inventory_policy: 'DENY', weight_grams: 500 }]).includes('stock_cero'));
   assert.ok(!issuesOf({ ...product, tracks_inventory: false }, [{ sku: 'A', inventory_policy: 'DENY', weight_grams: 500 }]).includes('stock_cero'));
 });
+
+test('30/11: un SKU repetido solo con un producto archivado no cuenta como «SKU repetido»', () => {
+  const products = [{ id: 'A', status: 'ACTIVE', title: 'Resina' }, { id: 'B', status: 'ARCHIVED', title: 'Resina vieja' }, { id: 'C', status: 'DRAFT', title: 'Otro' }];
+  const variants = [{ product_id: 'A', sku: 'RE-1', price: 10 }, { product_id: 'B', sku: 'RE-1', price: 10 }, { product_id: 'A', sku: 'RE-2', price: 10 }, { product_id: 'C', sku: 'RE-2', price: 10 }];
+  const rows = boardRows(products, variants);
+  const issues = rows.find((row) => row.product.id === 'A').issues;
+  assert.ok(issues.includes('sku_repetido'), 'RE-2 sigue repetido con un borrador');
+  const onlyArchived = boardRows(products.slice(0, 2), variants.slice(0, 2)).find((row) => row.product.id === 'A').issues;
+  assert.ok(!onlyArchived.includes('sku_repetido'));
+});

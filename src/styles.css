@@ -2269,6 +2269,7 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 .billing-table th { font-size: 12px; color: var(--color-text-gray, #6b6c70); font-weight: 700; }
 .billing-table .num { text-align: right; white-space: nowrap; }
 .billing-due { color: var(--color-danger-text, #a33a2f); font-weight: 700; }
+.billing-credit { color: var(--color-success); }
 .billing-totals, .purchasing-counts { margin: 8px 0; }
 .purchasing-state { cursor: pointer; text-align: left; font: inherit; border: 1px solid var(--color-border, #e3e3e5); }
 .purchasing-state.selected { border-color: var(--brand-red, #ed1c24); box-shadow: 0 0 0 2px #ed1c2422; }
@@ -2409,3 +2410,27 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 @container (max-width: 520px) {
   .stock-row, .stock-row.stock-row-sheet, .stock-row.stock-row-review, .stock-row.stock-row-sheet.with-sales, .stock-row.stock-row-review.with-sales { grid-template-columns: 1fr 1fr; }
 }
+/* 30/11 noche (Felipe: «desde el remito»): una tarjeta por remito con las facturas abiertas de ese cliente. */
+.entregas-parciales .ep-remito { border: 1px solid var(--color-border, #e3e3e5); border-radius: var(--radius-md, 12px); padding: 12px 14px; margin: 10px 0; background: var(--color-white, #fff); }
+.entregas-parciales .ep-remito h4 { margin: 10px 0 2px; font-size: 13px; }
+.entregas-parciales .segmented { margin: 10px 0 4px; }
+:root[data-theme="dark"] .entregas-parciales .ep-remito { background: #1c1c1f; border-color: #333; }
+
+/* Shopify 30/11: familias en Ordenar catálogo y detalle del pedido para atender. */
+.family-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.family-chips button { border: 1px solid var(--color-border, #e3e3e6); background: var(--color-white); color: var(--color-text-mid); border-radius: 999px; padding: 6px 12px; font-weight: 700; font-size: 12.5px; }
+.family-chips button.selected { background: var(--color-forest); border-color: var(--color-forest); color: #fff; }
+.proposal-family { margin: 10px 0 0; font-size: 15px; }
+.order-pending > span { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+.order-toggle { align-self: flex-start; }
+.order-brief { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; background: var(--color-bg-soft, #f6f6f7); }
+.order-brief ul { margin: 0; padding-left: 18px; }
+.order-message { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--color-border, #e3e3e6); resize: vertical; }
+.order-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.order-actions a { text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.entregas-parciales .ep-asociar { margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-sm, 8px); background: #f6f6f7; }
+.entregas-parciales .ep-lista { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 4px; }
+.entregas-parciales .ep-elegir { all: unset; cursor: pointer; display: block; width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--color-border, #e3e3e5); background: var(--color-white, #fff); font-size: 13px; }
+.entregas-parciales .ep-elegir:hover, .entregas-parciales .ep-elegir:focus-visible { border-color: var(--brand-red, #ed1c24); }
+:root[data-theme="dark"] .entregas-parciales .ep-asociar { background: #26262a; }
+:root[data-theme="dark"] .entregas-parciales .ep-elegir { background: #1c1c1f; border-color: #333; }

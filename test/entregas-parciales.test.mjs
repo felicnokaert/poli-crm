@@ -77,3 +77,51 @@ test('Entregas parciales: el impuesto interno de las COT no es mercadería', asy
   assert.deepEqual(clientes[0].facturas[0].lineas.map((l) => l.sku), ['PU-46']);
   assert.equal(clientes[0].facturas[0].estado, 'pendiente');
 });
+
+test('Entregas parciales v2: POLIOCHO 0003 queda afuera, NC igual avisa y la vista arranca por remito', async () => {
+  const { conciliar, porRemito, vinculosDelRemito } = await import('../src/entregas-parciales.mjs');
+  const facturas = [
+    { id: 'p', company: 'POLIOCHO', numero: 'FCA 0003-00000010', fecha: '2026-11-05', cuit: '20-9', cliente: 'Z', tipo: 'FCA', lineas: [{ sku: 'X', cantidad: 3 }] },
+    { id: 'a', company: 'POLIPLAST', numero: 'FCA 0002-00000001', fecha: '2026-11-05', cuit: '20-1', cliente: 'Marcelo', tipo: 'FCA', lineas: [{ sku: 'PU-46', cantidad: 10 }] },
+    { id: 'n', company: 'POLIPLAST', numero: 'NCA 0002-00000002', fecha: '2026-11-06', cuit: '20-1', cliente: 'Marcelo', tipo: 'NCA', lineas: [{ sku: 'PU-46', cantidad: -10 }] },
+  ];
+  const remitos = [{ id: 'r1', numero: '0002-00000500', fecha: '2026-11-20', cuit: '20-1', cliente: 'Marcelo', items: [{ codigo: 'PU-46', cantidad: 4 }] }];
+  const res = conciliar({ facturas, remitos });
+  assert.equal(res.clientes.length, 1); // la de POLIOCHO 0003 no entra
+  const [fa] = res.clientes[0].facturas;
+  assert.deepEqual(fa.ncIgual, ['NCA 0002-00000002']);
+  const pr = porRemito(res);
+  assert.equal(pr.length, 1); assert.equal(pr[0].remito.id, 'r1');
+  assert.ok(Array.isArray(vinculosDelRemito(fa, 'r1')));
+});
+
+test('Stock: lo que sale por remito después del conteo se descuenta del depósito', async () => {
+  const { salidasPorRemito, salidoDesde } = await import('../src/stock-sheet.mjs');
+  const sal = salidasPorRemito([
+    { fecha: '2026-11-20', deposito: 'Villa Domínico', items: [{ codigo: 'BLNE-10-1', cantidad: 5 }, { codigo: '', descripcion: 'Kit KT-710-1 boyas', cantidad: 2 }] },
+    { fecha: '2026-11-10', deposito: 'Villa Domínico', items: [{ codigo: 'BLNE-10-1', cantidad: 9 }] },
+    { fecha: '2026-11-21', deposito: 'Mar del Plata', items: [{ codigo: 'BLNE-10-1', cantidad: 1 }] },
+  ], ['BLNE-10-1', 'KT-710-1']);
+  assert.equal(salidoDesde(sal, 'BLNE-10-1', 'vd', '2026-11-15T10:00:00Z'), 5);
+  assert.equal(salidoDesde(sal, 'KT-710-1', 'vd', '2026-11-15T10:00:00Z'), 2);
+  assert.equal(salidoDesde(sal, 'BLNE-10-1', 'mdq', '2026-11-15T10:00:00Z'), 1);
+});
+
+test('Entregas parciales: lo que sale de PANAMERICANA (terceros) se ve y compensa, marcado como de terceros', async () => {
+  const { conciliar, porRemito } = await import('../src/entregas-parciales.mjs');
+  const facturas = [{ id: 'h', company: 'FOAMFACTORY', numero: 'COT 0009-00000077', fecha: '2026-11-30', cuit: '30715305328', cliente: 'HEADWAY', tipo: 'COT', lineas: [{ sku: 'BLNE-10-1', cantidad: 500 }, { sku: '1001-ENVIO', nombre: 'ENVIOS', cantidad: 1 }] }];
+  const remitos = [{ id: 'r', numero: '0009-00000035', fecha: '2026-11-30', cuit: '30715305328', cliente: 'HEADWAY', deposito: 'PANAMERICANA', items: [{ codigo: 'BLNE-10-1', cantidad: 500 }] }];
+  const res = conciliar({ facturas, remitos });
+  const [x] = porRemito(res);
+  assert.equal(x.remito.tercero, true);
+  assert.equal(x.facturas[0].estado, 'por-confirmar');
+  assert.equal(x.facturas[0].pendiente, 0);
+});
+
+test('Entregas parciales: asociar a mano una factura vieja (caso Lacus Latina, FCA del 03/09)', async () => {
+  const { vinculosAsociados } = await import('../src/entregas-parciales.mjs');
+  const remito = { id: 'r', items: [{ codigo: '25', cantidad: 25, descripcion: '740T 740T POLI-PLUS 740 IR POLI-PLUS 740 IR' }, { codigo: 'ISO', cantidad: 25, descripcion: 'PM TAM ISO PM' }] };
+  const factura = { id: 'POLIPLAST|180117560', numero: 'FCA 0006-00011202', lineas: [{ sku: 'ISOPMTAM', cantidad: 25 }, { sku: '740T', cantidad: 25 }] };
+  const v = vinculosAsociados(remito, factura);
+  assert.deepEqual(v.map((x) => [x.sku, x.cantidad]).sort(), [['740T', 25], ['ISOPMTAM', 25]]);
+});

@@ -1,6 +1,6 @@
 // Poliplast App (25/11): qué ve cada persona = su ROL (conjunto de módulos) + lo que Felipe le suma o le saca
 // a mano (overrides: { 'modulo': true/false, 'modulo.submodulo': false }). Solo administradores lo cambian.
-import { OPT_IN, PERMISSION_ONLY, ROLES, SUBMODULES, roleAllows } from './poliplast-app-plan.mjs';
+import { OPT_IN, OPT_IN_ROLES, PERMISSION_ONLY, ROLES, SUBMODULES, roleAllows } from './poliplast-app-plan.mjs';
 import { demoTeam } from './demo-data.mjs';
 import { ADMIN_ONLY, MODULES } from './module-access.mjs';
 
@@ -23,7 +23,7 @@ export function accessAllows(access = {}, module, child = '') {
   const base = module in overrides ? Boolean(overrides[module]) : (access.role ? roleAllows(access.role, module) : !NEW_MODULES.has(module));
   if (!base || !child) return base;
   const key = childKey(module, child);
-  return key in overrides ? Boolean(overrides[key]) : !OPT_IN.has(key);
+  return key in overrides ? Boolean(overrides[key]) : !OPT_IN.has(key) || (OPT_IN_ROLES[key] || []).includes(access.role);
 }
 
 // Submódulos que son pestañas (sin los que son solo permiso).
@@ -45,7 +45,7 @@ export function toggleAccess(person, module, child = '') {
   const overrides = { ...(person.overrides || {}) };
   if (child) {
     const key = childKey(module, child);
-    const byDefault = !OPT_IN.has(key);
+    const byDefault = !OPT_IN.has(key) || (OPT_IN_ROLES[key] || []).includes(person.role);
     const next = !(key in overrides ? overrides[key] : byDefault);
     if (next === byDefault) delete overrides[key]; else overrides[key] = next;
   } else {

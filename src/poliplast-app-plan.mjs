@@ -7,6 +7,8 @@
 // «Qué ve cada persona». «Productividad del equipo» (dentro de Etiquetas → Cortes) es solo para Diego.
 // 30/11: «Entregas parciales» (módulo Entregas: la ven Expedición y Ventas/Administración) arranca oculta: la ve Felipe y él la habilita a quien corresponda.
 export const OPT_IN = new Set(['etiquetas.productividad-del-equipo', 'entregas.entregas-parciales', 'etiquetas.historico', 'quoter.precios-y-condiciones']);
+// 30/11 (Felipe): el «Histórico» de cortes lo ven los administradores y el jefe de logística (rol Jefe de depósito) sin tildarlo a mano.
+export const OPT_IN_ROLES = { 'etiquetas.historico': ['deposito'] };
 // No son pestañas propias: solo permisos (se ven dentro de otra pestaña).
 export const PERMISSION_ONLY = new Set(['etiquetas.productividad-del-equipo']);
 
@@ -27,7 +29,7 @@ export const SUBMODULES = {
   conteo: ['Categorías', 'Administración'],
   dosificado: ['Cargar', 'Kits', 'Registros', 'Resumen'],
   recibos: ['Resumen', 'Cheques', 'Cajas', 'Pagos', 'Accesos a PoliRecibos'],
-  facturacion: ['Comprobantes (Contabilium)', 'Saldos', 'Notas de crédito'],
+  facturacion: ['Comprobantes (Contabilium)', 'Saldos'],
   compras: ['Órdenes de compra'],
   tasks: ['Tareas', 'Rutina / Cierre del día', 'Calendario', 'Automatizaciones'],
   academy: ['Productos', 'Práctica', 'Competencia', 'Equipo', 'Fichas técnicas'], // 30/11: Base técnica pasó a ser «Fichas técnicas»

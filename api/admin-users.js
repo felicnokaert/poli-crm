@@ -14,6 +14,8 @@ import { technicalAdmin } from '../lib/technical-admin.mjs';
 import { listClientErrors, logClientError } from '../lib/error-log.mjs';
 import { mercadoLibreAccountCron, mercadoLibreAdmin, mercadoLibreAdsCron, mercadoLibreCron, mercadoLibreMarketCron, mercadoLibreClipsCron, mercadoLibreSalesCron } from '../lib/mercadolibre.mjs';
 import { runIntegrationCron } from '../lib/integration-crons.mjs';
+import { contabiliumRecentCron, RECENT_CRON } from '../lib/contabilium-recent.mjs';
+import { recordCronRun } from '../lib/cron-status.mjs';
 import { contabiliumAdmin, contabiliumCron, contabiliumMlCron, contabiliumStockCron, contabiliumCostsCron, contabiliumApiProbeCron } from '../lib/contabilium.mjs';
 import { contabiliumItemsAdmin, contabiliumItemsCron } from '../lib/contabilium-items.mjs';
 import { assistantAi } from '../lib/assistant-ai.mjs';
@@ -127,6 +129,16 @@ export default async function handler(request, response) {
   // Feriados nacionales + días cerrados de la empresa (lib/company-days.mjs), para el calendario y Entregas.
   if (request.query?.feriados) return feriadosHandler(request, response, fetch, async (year) => asHolidays(await readCompanyDays(storeFor(process.env, fetch)), year));
   if (request.query?.['app-firma-publica']) return publicKeyHandler(request, response);
+  // 30/11: Contabilium cada 5 minutos (pg_cron de la base con su propio token; ver lib/contabilium-recent.mjs).
+  if (request.query?.cron === RECENT_CRON) {
+    const started = new Date().toISOString();
+    const result = await contabiliumRecentCron(request, process.env, fetch);
+    if (result.status === 200 && !result.body?.skipped) {
+      const problems = (result.body?.results || []).filter((row) => row.error).map((row) => `${row.company}: ${row.error}`);
+      await recordCronRun(process.env, { key: `integration:${RECENT_CRON}`, ok: result.body.ok !== false, detail: { started, finished: new Date().toISOString(), problems, results: result.body.results } }, new Date().toISOString(), fetch).catch(() => null);
+    }
+    return response.status(result.status).json(result.body);
+  }
   const cron = request.method === 'GET' ? CRONS[request.query?.cron] : null;
   if (cron) {
     const result = await runIntegrationCron(request.query.cron, (req) => cron(req), request);

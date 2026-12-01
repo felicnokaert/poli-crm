@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, Info, Search } from "lucide-react";
 import { adjustCsv, adjustList, contabiliumByCode, countInfo, dosifiedSince, latestCounts, pivotStock, searchStock, stockNow } from "./stock-model.mjs";
 import { adminFetch } from "./admin-api.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
-import { buildSheet, contabiliumIndex, facets, filterSheet, paginate, reviewList, salesIndex, sortSheet, ventasEn } from "./stock-sheet.mjs";
+import { buildSheet, contabiliumIndex, facets, filterSheet, paginate, reviewList, salesIndex, sortSheet, ventasEn, salidasPorRemito, salidoDesde } from "./stock-sheet.mjs";
 import { conteoSkus, dosifSkus, esQuimico, faltantes, faltantesCsv } from "./logistica/catalogoApps.mjs";
 
 // Stock en una sola hoja (Felipe 27/11): una fila por producto con el último conteo de Villa Domínico y de Mar del Plata
@@ -60,13 +60,15 @@ const MESES = [1, 3, 6, 12];
 const qty = (value) => Number(value).toLocaleString("es-AR", { maximumFractionDigits: 1 });
 const STATUS = { hay: ["Hay", "ok"], poco: ["Queda poco", "warn"], sin: ["Sin stock", "danger"], "sin-conteo": ["Sin conteo", ""] };
 
-function CountCell({ cell, label }) {
+function CountCell({ cell, label, salio = 0 }) {
   if (!cell) return <span className="muted" data-label={label}>—</span>;
   const info = countInfo(cell);
   const shown = cell.kgNow != null ? `${qty(cell.kgNow)} kg` : `${qty(cell.count)} ${String(cell.unit || "").toLowerCase()}`;
   return (
     <span data-label={label} className="stock-cell">
-      <span>{shown}{cell.kg != null && !/kilo/i.test(cell.unit) ? <span className="muted small"> · {qty(cell.count)} {String(cell.unit || "").toLowerCase()}</span> : null}</span>
+      <span>{shown}{cell.kg != null && !/kilo/i.test(cell.unit) ? <span className="muted small"> · {qty(cell.count)} {String(cell.unit || "").toLowerCase()}</span> : null}
+        {/* 30/11 noche (Felipe): lo que salió por remito después del conteo se descuenta */}
+        {salio > 0 ? <span className="small stock-salio"><br />− {qty(salio)} por remitos{cell.kgNow == null ? <> → <strong>≈ {qty(Math.max(0, cell.count - salio))}</strong></> : null}</span> : null}</span>
       <button type="button" className="stock-info" title={info} aria-label={info}><Info size={14} /></button>
     </span>
   );
@@ -93,6 +95,7 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null 
   const [view, setView] = useState("hoja");
   const [cbBusy, setCbBusy] = useState("");
   const [apps, setApps] = useState(null);
+  const [remitos, setRemitos] = useState([]);
 
   useEffect(() => {
     let alive = true;
@@ -119,6 +122,15 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null 
     return () => { alive = false; };
   }, []);
 
+  // remitos de Entregas (90 días) para descontar del stock contado
+  useEffect(() => {
+    if (!supabase?.from) return undefined;
+    let alive = true;
+    const desde = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
+    supabase.from("entregas_pedidos").select("fecha_remito,fecha_despacho,deposito_salida,estado,items").gte("fecha_remito", desde).limit(3000)
+      .then(({ data }) => { if (alive) setRemitos((data || []).filter((p) => !["cancelado", "anulado", "borrador"].includes(p.estado)).map((p) => ({ fecha: p.fecha_despacho || p.fecha_remito, deposito: p.deposito_salida, items: Array.isArray(p.items) ? p.items : [] }))); }, () => {});
+    return () => { alive = false; };
+  }, [supabase]);
   useEffect(() => {
     if (!supabase?.from) return undefined;
     let alive = true;
@@ -172,6 +184,7 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null 
   const review = useMemo(() => reviewList(cbIndex, sheet, sales), [cbIndex, sheet, sales]);
   const reviewPaged = usePaged(review, 25, view);
   const facet = useMemo(() => facets(sheet), [sheet]);
+  const salidas = useMemo(() => salidasPorRemito(remitos, sheet.map((row) => row.sku)), [remitos, sheet]);
   const filtered = useMemo(() => sortSheet(filterSheet(sheet, { query, ...filters, meses }).map((row) => ({ ...row, ventasSel: ventasEn(row, meses) })), sort.key, sort.dir), [sheet, query, filters, sort, meses]);
   const paged = paginate(filtered, page, PAGE);
   useEffect(() => { setPage(1); }, [query, filters, sort]);
@@ -295,8 +308,8 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null 
                 <span><strong>{row.name}</strong><br /><span className="muted small">{row.sku}</span>{row.inCatalog && row.inConteo === false ? <> <span className="badge warn">Falta en Conteo</span></> : null}{row.inCatalog && row.inDosif === false ? <> <span className="badge warn">Falta en Dosificado</span></> : null}</span>
                 <span data-label="Familia" className="small">{row.family || "—"}{row.subfamily ? <span className="muted"> · {row.subfamily}</span> : null}</span>
                 <span data-label="Empresa" className="small">{row.companies.length ? row.companies.map(companyName).join(", ") : <span className="muted">—</span>}</span>
-                <CountCell cell={row.vd} label="V. Domínico (conteo)" />
-                <CountCell cell={row.mdq} label="MDQ (conteo)" />
+                <CountCell cell={row.vd} label="V. Domínico (conteo)" salio={row.vd ? salidoDesde(salidas, row.sku, "vd", row.vd.at) : 0} />
+                <CountCell cell={row.mdq} label="MDQ (conteo)" salio={row.mdq ? salidoDesde(salidas, row.sku, "mdq", row.mdq.at) : 0} />
                 <CbCell value={row.cbVd} label="V. Domínico (Contabilium)" loaded={cb.loaded} />
                 <CbCell value={row.cbMdq} label="MDQ (Contabilium)" loaded={cb.loaded} extra={row.cbGen} />
                 <span data-label="Último conteo" className="small">{shortDate(row.lastAt)}</span>

@@ -64,9 +64,6 @@ const Missing = () => <p className="muted">Falta un paso: pegar el SQL de docs/S
 export function MlCompetition({ supabase, session, isAdmin, items = [], nickname = {} }) {
   const [reload, setReload] = useState(0);
   const data = useCompetitionData(supabase, reload);
-  const [text, setText] = useState("");
-  const [who, setWho] = useState("");
-  const [ourItem, setOurItem] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [probe, setProbe] = useState(null);
@@ -117,23 +114,12 @@ export function MlCompetition({ supabase, session, isAdmin, items = [], nickname
       {isAdmin && (
         <section className="panel ml-competition-add">
           <div className="panel-head"><div><span className="eyebrow">Seguimiento diario</span><h2>Competencia en Mercado Libre</h2>
-            <p className="muted small">Mercado Libre no deja a nuestra app buscar ni leer publicaciones de otros vendedores (lo confirmó el diagnóstico: responde 403). Lo que sí deja es ver, en nuestras publicaciones de catálogo, quién más vende el mismo producto, a qué precio, quién gana y cuánto habría que bajar para ganar. Se revisa solo todos los días; con el botón, ahora. Es la competencia dentro de Mercado Libre; la de ventas directas sigue en Academia → Competencia.</p></div></div>
+            <p className="muted small">Quién gana en nuestras publicaciones de catálogo. Se revisa sola todos los días; con el botón, ahora.</p></div></div>
           <div className="panel-head-actions">
             <button type="button" className="primary" disabled={busy || !sellers.length} onClick={refreshCatalog}>Traer competencia del catálogo</button>
             <button type="button" className="secondary" disabled={busy} title="Prueba qué deja leer Mercado Libre a nuestra app y muestra el resultado de cada prueba" onClick={() => run({ op: "competitors-probe" }, (result) => { setProbe(result.results || []); return "Diagnóstico listo (abajo)."; })}>Probar qué deja Mercado Libre</button>
             <button type="button" className="secondary" disabled={!rows.length} onClick={() => downloadCsv(rows)}>Descargar CSV</button>
           </div>
-          <details className="small">
-            <summary>Pegar links de publicaciones (Mercado Libre hoy lo bloquea)</summary>
-          <textarea rows={3} value={text} onChange={(event) => setText(event.target.value)} placeholder="https://articulo.mercadolibre.com.ar/MLA-…" aria-label="Links de la competencia" />
-          <div className="ml-competition-form">
-            <input value={who} onChange={(event) => setWho(event.target.value)} placeholder="Vendedor en ML (si lo dejás vacío, se usa su apodo)" aria-label="Vendedor competidor en Mercado Libre" />
-            <input value={ourItem} onChange={(event) => setOurItem(event.target.value)} placeholder="Nuestra publicación (link o MLA, opcional)" aria-label="Nuestra publicación" />
-          </div>
-          <div className="panel-head-actions">
-            <button type="button" className="secondary" disabled={busy || !text.trim()} onClick={() => run({ op: "competitors-add", text, competitorName: who, ourItemId: ourItem }, (result) => { setText(""); if (result.blocked && !result.saved) return "Mercado Libre no deja a nuestra app leer publicaciones de otros vendedores (respondió 403). No es un error de la app: usá los reportes de Métricas → Competencia (Más → Datos → Mercado Libre)."; return `Listo: ${result.saved} publicaciones en seguimiento${result.missing?.length ? `; no se encontraron ${result.missing.length}` : ""}${result.products ? `; ${result.products} links de catálogo no sirven (pegá el de la publicación)` : ""}.`; })}>Sumar</button>
-          </div>
-          </details>
           {message && <p className="muted small" role="status">{message}</p>}
           {probe && (
             <div className="table-scroll"><table className="sales-history-table" aria-label="Diagnóstico de la búsqueda">
@@ -180,7 +166,7 @@ export function MlCompetition({ supabase, session, isAdmin, items = [], nickname
 
 const STATE_CLASS = { bad: "badge bad", warn: "badge warn", good: "badge ok", muted: "badge" };
 
-const CATALOG_STATES = [["pierdo", "Perdemos o compartimos"], ["competing", "Perdemos"], ["sharing_first_place", "Compartimos"], ["winning", "Ganamos"], ["listed", "Sin competir"], ["revisar", "Revisar (otra presentación o precio raro)"]];
+const CATALOG_STATES = [["pierdo", "Perdemos o compartimos"], ["competing", "Perdemos"], ["sharing_first_place", "Compartimos"], ["winning", "Ganamos"], ["propio", "Gana otra publicación nuestra"], ["listed", "Sin competir"], ["revisar", "Revisar (otra presentación o precio raro)"]];
 
 // Ofertas del mismo producto de catálogo lado a lado (nuestras de todas las cuentas + otros vendedores).
 function CatalogOffers({ row, rows, competitors, nickname }) {
@@ -226,6 +212,7 @@ function CatalogPanel({ catalog, missing, isAdmin, competitors = [], nickname = 
             <div className="warn"><strong>{counts.sharing}</strong><span>compartimos</span></div>
             <div className="good"><strong>{counts.winning}</strong><span>ganamos</span></div>
             {counts.alone > 0 && <div><strong>{counts.alone}</strong><span>sin competencia</span></div>}
+            {counts.own > 0 && <div><strong>{counts.own}</strong><span>gana otra nuestra</span></div>}
             {counts.review > 0 && <div className="warn"><strong>{counts.review}</strong><span>revisar</span></div>}
           </div>
           <div className="cleanup-filters">
@@ -247,7 +234,7 @@ function CatalogPanel({ catalog, missing, isAdmin, competitors = [], nickname = 
           </div>
           {shown.length === 0 ? <p className="muted small">{state === "pierdo" && !account && !text ? "Ganamos en todas. 🎉" : "No hay publicaciones con ese filtro."}</p> : (
             <div className="table-scroll"><table className="sales-history-table">
-              <thead><tr><th>Producto</th><th>Estado</th><th>Nuestro precio</th><th>Precio para ganar</th><th>Quién gana</th><th>Más barato de otro</th><th>Otros</th></tr></thead>
+              <thead><tr><th>Producto</th><th>Estado</th><th>Nuestro precio</th><th title="El precio que Mercado Libre le pide a ESTA publicación para ganar. Puede no ser igual al del que gana: ML también pesa envío, cuotas y reputación.">Precio para ganar (según ML)</th><th>Quién gana</th><th>Más barato de otro</th><th>Otros</th></tr></thead>
               <tbody>{paged.rows.map((row) => (
                 <Fragment key={row.item_id}>
                   <tr>

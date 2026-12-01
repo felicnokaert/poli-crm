@@ -31,7 +31,8 @@ export const ALWAYS_ALLOWED = ['profile', 'settings'];
 
 // Solo administradores (Felipe, 21/11): Por revisar es de Felipe e Historial (WhatsApp) queda para más adelante.
 // 28/11 (producción): «Cómo queda la app», «Equipo y cuentas» y «Avisos del equipo» también son solo de administradores.
-export const ADMIN_ONLY = ['inbox', 'conversations', 'plan', 'team', 'avisos'];
+// 1/12 (Felipe): Prospección y el mapa de prospectos, solo administradores.
+export const ADMIN_ONLY = ['inbox', 'conversations', 'plan', 'team', 'avisos', 'prospecting'];
 
 // 30/11 (Felipe): Por revisar e Historial quedan ocultos para todos (también administradores) hasta que
 // WhatsApp funcione con una o dos cuentas de prueba; si no, confunden. Para volver a mostrarlos: vaciar la lista.

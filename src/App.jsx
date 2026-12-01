@@ -1093,14 +1093,14 @@ export default function App() {
         {view === "map" && (
           <>
             <div className="segmented" role="tablist" aria-label="Tipo de mapa" style={{ marginBottom: 12, width: "fit-content" }}>
-              {[...(seesRapyp ? [["aplicadores", "Aplicadores (RAPYP)"]] : []), ["ventas", "Ventas (sin aplicadores)"], ["prospectos", "Prospectos"]].map(([key, label]) => (
+              {[...(seesRapyp ? [["aplicadores", "Aplicadores (RAPYP)"]] : []), ["ventas", "Ventas (sin aplicadores)"], ...(isChannelAdmin(session?.user?.email) ? [["prospectos", "Prospectos"]] : [])].map(([key, label]) => (
                 <button key={key} type="button" role="tab" aria-selected={shownMapTab === key} className={shownMapTab === key ? "selected" : ""} onClick={() => setMapTab(key)}>{label}</button>
               ))}
             </div>
             <Suspense fallback={<Splash text="Cargando mapa…" />}>
               {shownMapTab === "aplicadores" && <MapaCobertura key="aplicadores" clients={companyMapClients} onSetClientType={setClientType} onApplyLocations={applyClientLocations} userEmail={session?.user?.email} />}
               {shownMapTab === "ventas" && <MapaCobertura key="ventas" modo="ventas" clients={companyMapClients} onSetClientType={setClientType} onApplyLocations={applyClientLocations} userEmail={session?.user?.email} />}
-              {shownMapTab === "prospectos" && <MapaCobertura key="prospectos" modo="prospectos" prospects={data.prospects || []} clients={[]} onSetClientType={setClientType} onApplyLocations={applyClientLocations} userEmail={session?.user?.email} />}
+              {shownMapTab === "prospectos" && isChannelAdmin(session?.user?.email) && <MapaCobertura key="prospectos" modo="prospectos" prospects={data.prospects || []} clients={[]} onSetClientType={setClientType} onApplyLocations={applyClientLocations} userEmail={session?.user?.email} />}
             </Suspense>
           </>
         )}

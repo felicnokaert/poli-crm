@@ -8,7 +8,7 @@ export const HEALTH_SOURCES = [
   { id: 'ml-metrics', group: 'Mercado Libre', label: 'Resumen de ventas y visitas', table: 'ml_account_metrics', column: 'taken_at', maxHours: 36 },
   { id: 'ml-health', group: 'Mercado Libre', label: 'Calidad y experiencia de compra', table: 'ml_item_health', column: 'checked_at', maxHours: 8 * 24 },
   { id: 'ml-economics', group: 'Mercado Libre', label: 'Stock y ganancia', table: 'ml_item_economics', column: 'updated_at', maxHours: 36 },
-  { id: 'ml-competition', group: 'Mercado Libre', label: 'Competencia', table: 'ml_competitor_items', column: 'checked_at', maxHours: 36, optional: true },
+  { id: 'ml-competition', group: 'Mercado Libre', label: 'Competencia (catálogo: quién gana)', table: 'ml_catalog_status', column: 'checked_at', maxHours: 36, optional: true }, // 1/12: ML dejó de dar las ofertas de otros vendedores (23/11); lo que se actualiza a diario es «quién gana»
   { id: 'ml-trends', group: 'Mercado Libre', label: 'Tendencias', table: 'ml_trends', column: 'taken_on', dateOnly: true, maxHours: 60 },
   { id: 'shopify-products', group: 'Shopify', label: 'Productos', table: 'shopify_products', column: 'synced_at', maxHours: 36 },
   { id: 'shopify-orders', group: 'Shopify', label: 'Pedidos', table: 'shopify_daily', column: 'synced_at', maxHours: 36 },

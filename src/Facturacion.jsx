@@ -105,6 +105,7 @@ function Vouchers({ supabase, fixedKind = "" }) {
 function BillingTotals({ supabase, company, pos, kind, period, query }) {
   const [state, setState] = useState({ rows: [], loading: true, error: "" });
   const [currency, setCurrency] = useState("USD");
+  const [picked, setPicked] = useState("");
   const group = groupForPeriod(period);
   useEffect(() => {
     let alive = true;
@@ -149,15 +150,20 @@ function BillingTotals({ supabase, company, pos, kind, period, query }) {
       </div>
       {t.series.length > 1 && (
         <div className="billing-chart" role="img" aria-label={`Neto facturado por ${group === "day" ? "día" : group === "week" ? "semana" : group === "month" ? "mes" : "año"}`}>
-          {t.series.map((point) => (
-            <div key={point.periodo} className="billing-bar" title={`${periodLabel(point.periodo, group)}: ${money(point.neto, shown)}`}>
-              {best && point.periodo === best.periodo && <small className="billing-bar-value">{money(point.neto, shown)}</small>}
-              <span className={point.neto < 0 ? "is-negative" : ""} style={{ height: `${Math.max(2, Math.round((Math.abs(point.neto) / max) * 100))}%` }} />
-              <em>{periodLabel(point.periodo, group)}</em>
-            </div>
-          ))}
+          {t.series.map((point) => {
+            // 1/12 (Felipe): en el celular no hay mouse; al TOCAR una barra se ve su valor (y se marca).
+            const active = picked ? point.periodo === picked : best && point.periodo === best.periodo;
+            return (
+              <button key={point.periodo} type="button" className={`billing-bar${active ? " is-active" : ""}`} title={`${periodLabel(point.periodo, group)}: ${money(point.neto, shown)}`} aria-label={`${periodLabel(point.periodo, group)}: ${money(point.neto, shown)}`} aria-pressed={point.periodo === picked} onClick={() => setPicked(point.periodo === picked ? "" : point.periodo)}>
+                {active && <small className="billing-bar-value">{money(point.neto, shown)}</small>}
+                <span className={point.neto < 0 ? "is-negative" : ""} style={{ height: `${Math.max(2, Math.round((Math.abs(point.neto) / max) * 100))}%` }} />
+                <em>{periodLabel(point.periodo, group)}</em>
+              </button>
+            );
+          })}
         </div>
       )}
+      {picked && <p className="billing-picked small"><strong>{periodLabel(picked, group)}</strong> · Neto {money(t.series.find((p) => p.periodo === picked)?.neto || 0, shown)} <button type="button" className="link-button" onClick={() => setPicked("")}>Quitar</button></p>}
       {currencies.length > 1 && <p className="muted small">Pesos y dólares se suman por separado (cada comprobante en su moneda).</p>}
     </div>
   );

@@ -201,6 +201,7 @@ export default function App() {
     myChannels,
     authReady,
     remoteReady,
+    localReady,
     syncStatus,
     readiness,
     outboundStatusEvents,
@@ -780,7 +781,8 @@ export default function App() {
   // indicio visual - se veía la app vacía (o con datos locales viejos de
   // otro dispositivo) y parecía colgada. Si falla, se ofrece reintentar en
   // vez de dejar al usuario mirando una pantalla en blanco para siempre.
-  if (onlineConfigured && session && !remoteReady) {
+  // 01/12: con la copia local de esta misma cuenta se entra al instante (se sincroniza por detrás).
+  if (onlineConfigured && session && !remoteReady && !localReady) {
     if (syncStatus === "Error al cargar") {
       return (
         <div className="login-shell" role="alert">

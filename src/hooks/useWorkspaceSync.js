@@ -145,6 +145,12 @@ export function useWorkspaceSync(data, setData) {
   const [loadedUserId, setLoadedUserId] = useState(null);
   const remoteReady = Boolean(session?.user?.id) && loadedUserId === session.user.id;
   const setRemoteReady = (ready) => { if (!ready) setLoadedUserId(null); };
+  // 01/12 (velocidad, Felipe: «no podemos tardar 5 a 10 s»): si la copia de este navegador es de la MISMA cuenta,
+  // la app se muestra al instante con ella mientras baja la de la base; al llegar se UNEN (mergeWorkspaceState,
+  // respeta lo borrado). Hasta que llega lo remoto no se guarda nada (el guardado sigue esperando remoteReady).
+  const [localUserId, setLocalUserId] = useState(null);
+  const localReady = Boolean(session?.user?.id) && localUserId === session.user.id;
+  const showingLocal = useRef(false);
   const [syncStatus, setSyncStatus] = useState(
     onlineConfigured ? "Conectando…" : "Modo local",
   );
@@ -175,6 +181,7 @@ export function useWorkspaceSync(data, setData) {
   useEffect(() => {
     if (!onlineConfigured || !session?.user?.id) {
       setRemoteReady(false);
+      setLocalUserId(null);
       // Sin sesión no queda en pantalla (ni en el navegador) el espacio de nadie.
       if (onlineConfigured && authReady && cacheOwner() !== null) {
         setCacheOwner(null);
@@ -186,7 +193,9 @@ export function useWorkspaceSync(data, setData) {
     setRemoteReady(false);
     // Lo guardado en este navegador es de otra cuenta: se vacía antes de
     // mostrar nada, y se espera a lo que traiga la base para esta cuenta.
-    if (cacheOwner() !== userId) {
+    showingLocal.current = cacheOwner() === userId;
+    setLocalUserId(showingLocal.current ? userId : null);
+    if (!showingLocal.current) {
       setCacheOwner(null);
       setData(initialState);
     }
@@ -209,7 +218,10 @@ export function useWorkspaceSync(data, setData) {
         if (dirty) {
           saveOnlineState(session.user.id, session.user.email, nextState).catch(() => {});
         }
-        setData(nextState);
+        // Con la copia local en pantalla, lo que se tocó mientras tanto no se pierde: se une con lo de la base.
+        setData((current) => (showingLocal.current
+          ? onlyMyChannels(mergeWorkspaceState(current, nextState), channelsRef.current)
+          : nextState));
         setCacheOwner(userId);
         setOutboundStatusEvents(statusEvents);
         setLoadedUserId(userId);
@@ -318,6 +330,7 @@ export function useWorkspaceSync(data, setData) {
     myChannels,
     authReady,
     remoteReady,
+    localReady,
     syncStatus,
     readiness,
     outboundStatusEvents,

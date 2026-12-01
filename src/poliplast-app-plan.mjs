@@ -22,7 +22,6 @@ export const SUBMODULES = {
   mercadolibre: ['Resumen', 'Publicaciones', 'Mercado (competencia y tendencias)', 'Dinero (stock, ganancia y publicidad)'],
   shopify: ['Resumen', 'Qué mejorar', 'Faltan en Shopify', 'Operación', 'Ordenar catálogo'],
   productos: ['Por SKU: cotizador, ML y Shopify', 'Costos y kits', 'Mejoras'], // 30/11: el Centro de mejoras es la pestaña «Mejoras»
-  mejoras: ['Qué atender hoy', 'Lista de mejoras'],
   stock: ['Stock hoy (conteo − dosificado)'], // 30/11: «Se termina» se ve si la persona tiene Compras
   entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Tablero del depósito', 'Entregas parciales'],
   etiquetas: ['Escanear', 'Pendientes', 'Hecho', 'Devoluciones', 'Cortes', 'Histórico', 'Productividad del equipo'],
@@ -33,7 +32,6 @@ export const SUBMODULES = {
   compras: ['Órdenes de compra'],
   tasks: ['Tareas', 'Rutina / Cierre del día', 'Calendario', 'Automatizaciones'],
   academy: ['Productos', 'Práctica', 'Competencia', 'Equipo', 'Fichas técnicas'], // 30/11: Base técnica pasó a ser «Fichas técnicas»
-  techdocs: ['Documentos', 'Qué productos tienen ficha', 'Catálogo ↔ Mercado Libre'],
   profile: ['Mis datos', 'Contraseña'],
   settings: ['Conexiones', 'Datos'],
   team: ['Personas y roles', 'Módulos y submódulos de cada uno'],
@@ -71,11 +69,11 @@ export const ROLES = [
   { id: 'admin', label: 'Administrador', modules: ALL },
   {
     id: 'comercial', label: 'Comercial',
-    modules: ['dashboard', 'sales', 'quoter', 'prospecting', 'clients', 'map', 'mercadolibre', 'shopify', 'productos', 'mejoras', 'stock', 'entregas', 'tasks', 'academy', 'techdocs', 'settings'],
+    modules: ['dashboard', 'sales', 'quoter', 'prospecting', 'clients', 'map', 'mercadolibre', 'shopify', 'productos', 'stock', 'entregas', 'tasks', 'academy', 'settings'],
   },
   {
     id: 'deposito', label: 'Jefe de depósito',
-    modules: ['dashboard', 'stock', 'entregas', 'etiquetas', 'conteo', 'dosificado', 'tasks', 'academy', 'techdocs', 'settings'],
+    modules: ['dashboard', 'stock', 'entregas', 'etiquetas', 'conteo', 'dosificado', 'tasks', 'academy', 'settings'],
   },
   {
     id: 'expedicion', label: 'Expedición',

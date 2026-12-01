@@ -1046,7 +1046,7 @@ export default function App() {
         {view === "stock" && <StockView supabase={onlineConfigured && session ? supabase : null} isAdmin={isAdminUser} runningOut={onlineConfigured && session && (isAdminUser || accessAllows(myAccess, "compras")) ? <Suspense fallback={<p className="muted">Cargando…</p>}><RunningOutPanel supabase={supabase} /></Suspense> : null} />}
         {view === "productos" && (
           <Suspense fallback={<Splash text="Cargando Productos…" />}>
-            <ProductHub supabase={supabase} isAdmin={isChannelAdmin(session?.user?.email)} userEmail={session?.user?.email || ""} improvements={viewAllowed("mejoras") && accessAllows(previewAccess, "productos", "Mejoras") ? <Suspense fallback={<Splash text="Cargando mejoras…" />}><ImprovementCenter supabase={supabase} session={session} isAdmin={isChannelAdmin(session?.user?.email)} onOpen={setView} /></Suspense> : null} />
+            <ProductHub supabase={supabase} isAdmin={isChannelAdmin(session?.user?.email)} userEmail={session?.user?.email || ""} improvements={viewAllowed("productos") && accessAllows(previewAccess, "productos", "Mejoras") ? <Suspense fallback={<Splash text="Cargando mejoras…" />}><ImprovementCenter supabase={supabase} session={session} isAdmin={isChannelAdmin(session?.user?.email)} onOpen={setView} /></Suspense> : null} />
           </Suspense>
         )}
         {view === "shopify" && (
@@ -1063,7 +1063,7 @@ export default function App() {
               setData={setData}
               supabase={supabase}
               userEmail={session?.user?.email}
-              technical={viewAllowed("techdocs") && accessAllows(previewAccess, "academy", "Fichas técnicas") ? <Suspense fallback={<Splash text="Cargando fichas técnicas…" />}><TechnicalDocumentsAdmin session={session} /></Suspense> : null}
+              technical={viewAllowed("academy") && accessAllows(previewAccess, "academy", "Fichas técnicas") ? <Suspense fallback={<Splash text="Cargando fichas técnicas…" />}><TechnicalDocumentsAdmin session={session} /></Suspense> : null}
             />
           </Suspense>
         )}

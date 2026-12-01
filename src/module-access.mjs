@@ -13,7 +13,6 @@ export const MODULES = [
   { id: 'stock', label: 'Stock' },
   { id: 'prospecting', label: 'Prospección' },
   { id: 'conversations', label: 'Historial' },
-  { id: 'mejoras', label: 'Centro de mejoras' },
   { id: 'productos', label: 'Productos (por SKU)' },
   {
     id: 'mercadolibre', label: 'Mercado Libre',
@@ -26,7 +25,6 @@ export const MODULES = [
   { id: 'clients', label: 'Empresas y contactos' },
   { id: 'map', label: 'Mapa' },
   { id: 'academy', label: 'Academia comercial' },
-  { id: 'techdocs', label: 'Base técnica' },
 ];
 
 export const ALWAYS_ALLOWED = ['profile', 'settings'];

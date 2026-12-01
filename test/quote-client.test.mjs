@@ -41,3 +41,19 @@ test('cotizador: se suele comprar junto (al menos 2 facturas, sin lo que ya estÃ
   assert.deepEqual(boughtTogether(rows, ['a']).map((r) => [r.code, r.times]), [['B', 2]]);
   assert.deepEqual(boughtTogether(rows, []), []);
 });
+
+test('Ãºltimas 10 facturas del cliente con productos y precio por unidad (01/12)', async () => {
+  const { lastInvoices } = await import('../src/quote-client.mjs');
+  const invoices = Array.from({ length: 12 }, (_, i) => ({ id: i + 1, tipo: 'FCA', numero: `0001-${i + 1}`, fecha: `2026-11-${String(28 - i).padStart(2, '0')}`, company: 'POLIPLAST' }));
+  const items = [
+    { comprobante_id: 1, codigo: 'pu-46', nombre: 'Espuma PU-46', cantidad: 4, neto_usd: 40 },
+    { comprobante_id: 1, codigo: '', nombre: 'Flete', cantidad: 1, neto_usd: 10 },
+    { comprobante_id: 2, codigo: 'BL-10', nombre: 'Balde 10 L', cantidad: 10, neto_usd: 25 },
+  ];
+  const out = lastInvoices(invoices, items);
+  assert.equal(out.length, 10);
+  assert.equal(out[0].numero, '0001-1');
+  assert.deepEqual(out[0].lines.map((l) => [l.code, l.qty, l.unitUsd]), [['PU-46', 4, 10]]);
+  assert.equal(out[1].usd, 25);
+  assert.deepEqual(out[2].lines, []);
+});

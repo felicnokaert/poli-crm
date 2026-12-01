@@ -105,6 +105,10 @@ export function groupProposals(products = [], variants = []) {
   const build = (name, base, rows, parts = []) => {
     const members = [...new Set(rows.map((row) => row.member))];
     if (members.length < 2) return; // un solo producto no se fusiona con nada
+    // 1/12 (Felipe: «muestra casi el mismo SKU con un solo producto»): si todas las variantes comparten el mismo SKU es un
+    // producto duplicado, no algo para agrupar.
+    const skus = rows.map((row) => String(row.variant?.sku || '').trim().toUpperCase());
+    if (rows.length > 1 && skus.every(Boolean) && new Set(skus).size === 1) return;
     const names = [...new Set(rows.flatMap((row) => Object.keys(row.values)))];
     const varying = names.filter((key) => new Set(rows.map((row) => valueOf(row, key))).size > 1);
     if (!varying.length && !parts.length) return;

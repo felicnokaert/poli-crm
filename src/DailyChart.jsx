@@ -37,10 +37,9 @@ export function DailyChart({ days = [], metric, currency, stacks = [], tone = ""
   const prevPoints = before.map((value, index) => `${L + index * width + width / 2},${yOf(value)}`).join(" ");
   const beforeTotal = before.reduce((sum, value) => sum + value, 0);
   const nowTotal = values.reduce((sum, value) => sum + value, 0);
-  const pick = (index) => setActive((current) => (current === index ? null : index));
   const shown = active == null ? null : days[active];
   return (
-    <figure className="ml-chart-wrap" onMouseLeave={() => setActive(null)}>
+    <figure className="ml-chart-wrap" onPointerLeave={(event) => { if (event.pointerType === "mouse") setActive(null); }}>
       <svg className="sales-chart ml-chart" viewBox={`0 0 ${W} ${H + top + 22}`} role="img" aria-label={`${CHART_METRICS.find(([key]) => key === metric)?.[1]} por día`}>
         <defs>
           <linearGradient id="ml-bar-fill" x1="0" x2="0" y1="0" y2="1">
@@ -63,7 +62,7 @@ export function DailyChart({ days = [], metric, currency, stacks = [], tone = ""
           let used = 0;
           return (
             <g key={day.day} className={`ml-chart-col ${index === best ? "is-best" : ""} ${index === active ? "is-active" : ""}`} style={{ "--i": index }}>
-              <rect x={x} y={top} width={width} height={H} className="ml-chart-hit" onMouseEnter={() => setActive(index)} onClick={() => pick(index)} />
+              <rect x={x} y={top} width={width} height={H} className="ml-chart-hit" onPointerEnter={(event) => { if (event.pointerType === "mouse") setActive(index); }} onClick={() => setActive(index)} />
               {stacks.length ? stacks.map((stack) => {
                 const part = values[index] ? Math.round(((stack.values[index] || 0) / scale) * H) : 0;
                 const y = top + H - used - part;

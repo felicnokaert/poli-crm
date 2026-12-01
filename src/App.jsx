@@ -28,7 +28,8 @@ function preloadScreens() {
   };
   next();
 }
-const lazyNamed = (loader, name) => (LAZY_LOADERS.push(loader), lazy(async () => {
+// 01/12 (velocidad): las pantallas pesadas o de uso ocasional (`{ preload: false }`) no se precargan.
+const lazyNamed = (loader, name, { preload = true } = {}) => (preload && LAZY_LOADERS.push(loader), lazy(async () => {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const m = await loader();
@@ -46,30 +47,30 @@ const lazyNamed = (loader, name) => (LAZY_LOADERS.push(loader), lazy(async () =>
   }
   throw new Error(`No se pudo cargar ${name}. Recargá la página.`);
 }));
-const TechnicalDocumentsAdmin = lazyNamed(() => import("./TechnicalDocuments"), "TechnicalDocumentsAdmin");
-const MapaCobertura = lazyNamed(() => import("./MapaCobertura"), "MapaCobertura");
+const TechnicalDocumentsAdmin = lazyNamed(() => import("./TechnicalDocuments"), "TechnicalDocumentsAdmin", { preload: false });
+const MapaCobertura = lazyNamed(() => import("./MapaCobertura"), "MapaCobertura", { preload: false });
 const LOGISTICS_NATIVE = new Set(["dosificado", "conteo", "etiquetas"]);
-const Facturacion = lazyNamed(() => import("./Facturacion.jsx"), "default");
-const Compras = lazyNamed(() => import("./Compras.jsx"), "default");
-const RunningOutPanel = lazyNamed(() => import("./Compras.jsx"), "RunningOutPanel");
-const RecibosNativo = lazyNamed(() => import("./RecibosNativo.jsx"), "default");
-const EntregasNativa = lazyNamed(() => import("./EntregasNativa"), "default");
-const DosificadoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "DosificadoNativo");
-const ConteoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "ConteoNativo");
-const EtiquetasNativa = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "EtiquetasNativa");
+const Facturacion = lazyNamed(() => import("./Facturacion.jsx"), "default", { preload: false });
+const Compras = lazyNamed(() => import("./Compras.jsx"), "default", { preload: false });
+const RunningOutPanel = lazyNamed(() => import("./Compras.jsx"), "RunningOutPanel", { preload: false });
+const RecibosNativo = lazyNamed(() => import("./RecibosNativo.jsx"), "default", { preload: false });
+const EntregasNativa = lazyNamed(() => import("./EntregasNativa"), "default", { preload: false });
+const DosificadoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "DosificadoNativo", { preload: false });
+const ConteoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "ConteoNativo", { preload: false });
+const EtiquetasNativa = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "EtiquetasNativa", { preload: false });
 // Único de los cinco named exports de Academy.jsx que se usa acá - los
 // otros (CommercialKnowledge, Coach, QuickReplies, Training) son internos,
 // consumidos solo por el propio <Academy> - así que separarla en su propio
 // chunk no arrastra nada que este archivo necesite.
-const ImprovementCenter = lazyNamed(() => import("./ImprovementCenter"), "ImprovementCenter");
-const ProductHub = lazyNamed(() => import("./ProductHub"), "ProductHub");
-const ShopifyBoard = lazyNamed(() => import("./ShopifyBoard"), "ShopifyBoard");
-const MercadoLibreBoard = lazyNamed(() => import("./MercadoLibreBoard"), "MercadoLibreBoard");
-const Academy = lazyNamed(() => import("./Academy"), "Academy");
+const ImprovementCenter = lazyNamed(() => import("./ImprovementCenter"), "ImprovementCenter", { preload: false });
+const ProductHub = lazyNamed(() => import("./ProductHub"), "ProductHub", { preload: false });
+const ShopifyBoard = lazyNamed(() => import("./ShopifyBoard"), "ShopifyBoard", { preload: false });
+const MercadoLibreBoard = lazyNamed(() => import("./MercadoLibreBoard"), "MercadoLibreBoard", { preload: false });
+const Academy = lazyNamed(() => import("./Academy"), "Academy", { preload: false });
 import { LoginScreen } from "./Login";
 import { canSeeWeeklySummary } from "./weekly-summary.mjs";
 import { ErrorBoundary } from "./ErrorBoundary.jsx";
-const DataSettings = lazyNamed(() => import("./DataSettings"), "DataSettings");
+const DataSettings = lazyNamed(() => import("./DataSettings"), "DataSettings", { preload: false });
 import { InteractionDetail } from "./Interactions";
 import { Dashboard } from "./Dashboard";
 import { useCronStatus } from "./hooks/useCronStatus";
@@ -95,13 +96,13 @@ const Sales = lazy(() => import("./Sales"));
 const Clients = lazyNamed(() => import("./Clients"), "Clients");
 const Prospeccion = lazyNamed(() => import("./Prospeccion"), "Prospeccion");
 const Contacts = lazyNamed(() => import("./Clients"), "Contacts");
-const ClientEmails = lazyNamed(() => import("./ClientEmails.jsx"), "ClientEmails");
-const ClientsDataTools = lazyNamed(() => import("./ClientsDataTools.jsx"), "ClientsDataTools");
-const WeeklyTargets = lazyNamed(() => import("./WeeklyTargets.jsx"), "WeeklyTargets");
-const Conversations = lazyNamed(() => import("./Conversations"), "Conversations");
-const WhatsAppInbox = lazyNamed(() => import("./WhatsAppInbox"), "WhatsAppInbox");
+const ClientEmails = lazyNamed(() => import("./ClientEmails.jsx"), "ClientEmails", { preload: false });
+const ClientsDataTools = lazyNamed(() => import("./ClientsDataTools.jsx"), "ClientsDataTools", { preload: false });
+const WeeklyTargets = lazyNamed(() => import("./WeeklyTargets.jsx"), "WeeklyTargets", { preload: false });
+const Conversations = lazyNamed(() => import("./Conversations"), "Conversations", { preload: false });
+const WhatsAppInbox = lazyNamed(() => import("./WhatsAppInbox"), "WhatsAppInbox", { preload: false });
 const Profile = lazyNamed(() => import("./Settings"), "Profile");
-const TestCleanupPanel = lazyNamed(() => import("./Settings"), "TestCleanupPanel");
+const TestCleanupPanel = lazyNamed(() => import("./Settings"), "TestCleanupPanel", { preload: false });
 const InteractionForm = lazyNamed(() => import("./InteractionForm"), "InteractionForm");
 const InboxDraftModal = lazyNamed(() => import("./InboxComponents"), "InboxDraftModal");
 const ClientDetail = lazyNamed(() => import("./ClientDetail"), "ClientDetail");
@@ -184,13 +185,6 @@ function readSavedView() {
 }
 
 export default function App() {
-  useEffect(() => {
-    // Sin conexión lenta ni ahorro de datos: precarga las pantallas 2,5 s después de abrir.
-    const saveData = navigator.connection?.saveData || /2g/.test(navigator.connection?.effectiveType || "");
-    if (saveData) return undefined;
-    const timer = setTimeout(preloadScreens, 2500);
-    return () => clearTimeout(timer);
-  }, []);
   const [narrowScreen, setNarrowScreen] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(max-width: 760px)").matches);
   useEffect(() => {
     const query = window.matchMedia?.("(max-width: 760px)");
@@ -213,6 +207,16 @@ export default function App() {
     retryLoad,
     retrySave,
   } = useWorkspaceSync(data, setData);
+  // 01/12 (velocidad): la precarga de pantallas espera a que lleguen los datos (antes competía con ellos desde los 2,5 s)
+  // y solo baja las de uso diario. Sin conexión lenta ni ahorro de datos.
+  const preloadDone = useRef(false);
+  useEffect(() => {
+    if (preloadDone.current || (session && !remoteReady)) return undefined;
+    const saveData = navigator.connection?.saveData || /2g/.test(navigator.connection?.effectiveType || "");
+    if (saveData) return undefined;
+    const timer = setTimeout(() => { preloadDone.current = true; preloadScreens(); }, 4000);
+    return () => clearTimeout(timer);
+  }, [session, remoteReady]);
   const cronStatus = useCronStatus(session);
   const whatsappHealth = useWhatsAppHealth(session);
   // 23/10: lo que anota cada uno se comparte para que el asistente y el resumen aprendan de todo el equipo.
@@ -365,8 +369,18 @@ export default function App() {
     return () => window.removeEventListener("keydown", handleGlobalShortcut);
   }, [hasOpenModal, openTaskForm]);
 
+  // 01/12 (velocidad): la copia local (hasta 4,5 MB) ya no se escribe en cada tecla: espera 1 s sin cambios y se fuerza
+  // al cerrar o esconder la pestaña. Con try/catch: si el navegador no tiene lugar, la app sigue igual (la copia buena está en la base).
+  const latestData = useRef(data);
+  latestData.current = data;
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    const write = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(latestData.current)); } catch { /* sin lugar */ } };
+    const timer = setTimeout(write, 1000);
+    const flush = () => { clearTimeout(timer); write(); };
+    const onHide = () => { if (document.visibilityState === "hidden") flush(); };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onHide);
+    return () => { clearTimeout(timer); window.removeEventListener("pagehide", flush); document.removeEventListener("visibilitychange", onHide); };
   }, [data]);
 
   // Lo que el asistente puede leer de tu espacio de trabajo (21/10): tareas, ventas, historial y prospectos.

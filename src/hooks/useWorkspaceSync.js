@@ -293,7 +293,7 @@ export function useWorkspaceSync(data, setData) {
           setSyncStatus("Sincronizado");
         })
         .catch(() => setSyncStatus("Error de sincronización"));
-    }, 700);
+    }, 1500); // 01/12: antes 700 ms; con 1,5 s se junta lo que se escribe seguido en un solo guardado
     return () => clearTimeout(timer);
   }, [data, remoteReady, session?.user?.id, saveAttempt]);
 

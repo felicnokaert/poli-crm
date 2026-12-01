@@ -33,24 +33,5 @@ export function groupCounts(tasks, today) {
   return counts;
 }
 
-// Candidatas a «Alta»: vencidas o de hoy, las de clientes primero. Máximo `limit` y nunca las que ya son Alta.
-export function suggestHigh(tasks, today, limit = 5) {
-  const scored = tasks
-    .filter((task) => !task.done && String(task.priority || '').toLowerCase() !== 'alta' && !/plan del d[ií]a/i.test(String(task.title || '')))
-    .map((task) => {
-      const days = dayDiff(task.dueDate, today);
-      const group = taskGroup(task, today);
-      let score = 0;
-      if (days !== null && days < 0) score += 3;
-      else if (days === 0) score += 2;
-      else if (days !== null && days <= 2) score += 1;
-      if (group === 'vender') score += 2;
-      if (task.clientId) score += 1;
-      return { task, score, days, group };
-    })
-    .filter((entry) => entry.score >= 2)
-    .sort((a, b) => b.score - a.score || (a.task.dueDate || '').localeCompare(b.task.dueDate || ''));
-  return scored.slice(0, limit);
-}
 
 export { arAddDays };

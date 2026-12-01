@@ -28,9 +28,18 @@ function components(sku) {
   });
 }
 
-function fromParts(sku, costs) {
+// Solo cantidades de pack conocidas: un número final puede ser un tamaño (RE-608-750 = 750 g) o kilos
+// (KT-618-45 = 45 kg), no 750 o 45 unidades.
+export const KNOWN_PACKS = new Set([2, 3, 4, 5, 6, 8, 10, 12, 20, 24, 25, 50]);
+const titleSaysPack = (title, qty) => new RegExp(`(?:\\bx\\s*|\\bpack\\s*(?:x\\s*)?|\\bkit\\s*(?:x\\s*)?|\\bcombo\\s*(?:x\\s*)?)${qty}\\b(?!\\s*(?:ml|cc|g|gr|grs|kg|l|lt|lts|cm|mm|m|m2|mts))|\\b${qty}\\s*(?:unidades|unid|u)\\b`, 'i').test(String(title || ''));
+
+function fromParts(sku, costs, title = '') {
   const parts = components(sku);
   if (parts.length === 1 && parts[0].qty === 1) return null;
+  // Kit con «+»: cada cantidad tiene que ser 1 o un pack conocido. Un solo componente (BASE-N): además el título
+  // tiene que decir el pack («x 12», «pack 12», «kit x3», «12 unidades»).
+  if (parts.some((part) => !part.whole && part.qty !== 1 && !KNOWN_PACKS.has(part.qty))) return null;
+  if (parts.length === 1 && !titleSaysPack(title, parts[0].qty)) return null;
   let ars = 0;
   let usd = 0;
   for (const part of parts) {
@@ -51,8 +60,8 @@ export function costForItem(item, costs) {
     if (direct) return { cost: { ...direct, source: costs.get(sku).source || 'contabilium', via: sku }, status: 'ok' };
   }
   for (const sku of skus) {
-    const built = fromParts(sku, costs);
-    if (built) return { cost: { ...built, source: 'contabilium', via: `${sku} (armado por unidad)` }, status: 'ok' };
+    const built = fromParts(sku, costs, item.title);
+    if (built) return { cost: { ...built, source: 'contabilium', via: `${sku} (estimado: armado con el costo por unidad)`, estimated: true }, status: 'ok' };
   }
   return { cost: null, status: 'no-en-contabilium', skus };
 }

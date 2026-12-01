@@ -53,6 +53,7 @@ export function economicsView({ items = [], economics = [], listPrices = {}, sku
       vsList: net != null && list?.gross ? Math.round(((net - list.gross) / list.gross) * 1000) / 10 : null,
       cost, costSource,
       costVia: costSource && costSource !== 'manual' ? fallback?.via || '' : '',
+      costEstimated: Boolean(costSource && costSource !== 'manual' && fallback?.estimated),
       costMissing: cost == null ? (costStatus[item.id] === 'sin-sku' || (!sku && !costStatus[item.id]) ? 'Sin SKU' : costStatus[item.id] === 'no-en-contabilium' ? 'SKU no está en Contabilium' : fallback?.usd != null && !(dollar?.rate > 0) ? 'Falta el dólar' : '') : '',
       margin: netWithoutVat != null && cost != null ? round(netWithoutVat - cost) : null,
       marginPct: netWithoutVat != null && cost != null && netWithoutVat > 0 ? Math.round(((netWithoutVat - cost) / netWithoutVat) * 1000) / 10 : null,

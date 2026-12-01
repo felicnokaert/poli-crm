@@ -2552,8 +2552,16 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 .price-control-ctrl { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 .price-control-ctrl select, .price-control-ctrl input { flex: 1 1 200px; min-width: 0; }
 .price-control-list { list-style: none; margin: 0; padding: 0; }
-.price-control-list li { padding: 10px 0; border-top: 1px solid var(--color-border); display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
-.price-control-p { font-size: 13px; }
-.price-control-p.is-alta { color: var(--color-danger-text); font-weight: 700; }
-.price-control-p.is-media { color: var(--color-amber-text); }
-.price-control-p.is-baja { color: var(--color-text-gray); }
+.price-control-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto 24px; gap: 8px; align-items: center; padding: 9px 0; border-top: 1px solid var(--color-border); min-width: 0; }
+.price-control-prod { min-width: 0; overflow-wrap: anywhere; }
+.price-control-prod .muted { display: block; }
+.price-control-emp { display: block; color: var(--color-text-gray); }
+.price-control-app { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.price-dots { display: flex; flex-wrap: wrap; gap: 3px; }
+.price-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #9aa0a6; vertical-align: middle; }
+.price-dot.is-raro { background: #d93025; }
+.price-dot.is-cb { background: #f29900; }
+.price-dot.is-emp { background: #1a73e8; }
+.price-dot.is-canal, .price-dot.is-sin { background: #9aa0a6; }
+.price-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 4px 0 8px; color: var(--color-text-gray); }
+.price-legend span { display: inline-flex; align-items: center; gap: 5px; }

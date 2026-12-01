@@ -59,9 +59,8 @@ export function ProductCosts({ supabase, isAdmin = false }) {
   if (!supabase) return <section className="panel"><p className="muted">Costos necesita la conexión en línea.</p></section>;
   return (
     <section className="panel product-costs">
-      <span className="eyebrow">Productos</span>
       <h2>Costos y kits</h2>
-      <p className="muted small">El costo de cada SKU en un solo lugar: si llegó por una orden de compra con costo, manda esa (la última); si no, el de Contabilium (se copia todas las madrugadas). Los kits que se arman en Dosificado se calculan con sus componentes por kilo{state.rate ? `; lo que está en pesos se pasa al dólar BNA ${ars(state.rate)}` : ""}.</p>
+      {state.rate ? <p className="muted small">Dólar BNA {ars(state.rate)}</p> : null}
       {isAdmin && <p className="small"><button type="button" className="secondary" disabled={pulling === "…"} onClick={async () => {
         setPulling("…");
         let total = 0;
@@ -84,7 +83,7 @@ export function ProductCosts({ supabase, isAdmin = false }) {
         {tab === "skus" && <select value={source} onChange={(event) => setSource(event.target.value)} aria-label="Fuente"><option value="">Todas las fuentes</option>{["compra", "contabilium", "manual"].map((id) => <option key={id} value={id}>{SOURCE_LABEL[id]} ({counts[id] || 0})</option>)}</select>}
       </div>
       {state.error ? <p className="form-notice">No se pudo leer: {state.error}</p> : state.loading ? <p className="muted">Cargando…</p> : tab === "skus" ? (
-        state.costs.length === 0 ? <p className="muted">Todavía no hay costos: se copian de Contabilium la primera madrugada (o al recibir una orden de compra con costo).</p> : (
+        state.costs.length === 0 ? <p className="muted">Todavía no hay costos.</p> : (
           <>
             <div className="table-scroll"><table className="billing-table">
               <thead><tr><th>Producto</th><th>Fuente</th><th className="num">Costo</th><th className="num">En USD</th><th>Actualizado</th></tr></thead>

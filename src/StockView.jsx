@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Info, Search } from "lucide-react";
 import { adjustCsv, adjustList, contabiliumByCode, countInfo, dosifiedSince, latestCounts, pivotStock, searchStock, stockNow } from "./stock-model.mjs";
 import { adminFetch } from "./admin-api.mjs";
@@ -88,7 +89,7 @@ export function InfoTip({ text, label }) {
   return (
     <span className="stock-tip" ref={ref}>
       <button type="button" className="stock-info" aria-label={label || text} aria-expanded={Boolean(open)} onClick={abrir}><Info size={14} /></button>
-      {open ? <span className="stock-tip-box" role="tooltip" style={{ top: open.top, left: open.left, width: open.width }}>{text}</span> : null}
+      {open ? createPortal(<span className="stock-tip-box" role="tooltip" style={{ top: open.top, left: open.left, width: open.width }}>{text}</span>, document.body) : null}
     </span>
   );
 }
@@ -115,7 +116,7 @@ function CbCell({ value, label, loaded, extra = null }) {
 }
 
 // 30/11 (Felipe): «Qué se termina» (antes en Compras) es una pestaña de Stock; solo la ve quien tiene Compras.
-export function StockView({ supabase = null, isAdmin = false, runningOut = null }) {
+export function StockView({ supabase = null, isAdmin = false, runningOut = null, extraTabs = [] }) {
   const [data, setData] = useState(null);
   const [cb, setCb] = useState({ map: new Map(), at: "", loaded: false });
   const [query, setQuery] = useState("");
@@ -247,8 +248,6 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null 
   useEffect(() => { setPage(1); }, [query, filters, sort]);
   const setFilter = (key, value) => setFilters((current) => ({ ...current, [key]: value, ...(key === "family" ? { subfamily: "" } : {}) }));
   const sortBy = (key) => setSort((current) => ({ key, dir: current.key === key && current.dir === "asc" ? "desc" : "asc" }));
-  const countedTotal = sheet.filter((row) => row.counted).length;
-  const inCatalog = sheet.filter((row) => row.inCatalog).length;
   const adjust = useMemo(() => adjustList(products), [products]);
   const downloadAdjust = () => {
     const url = URL.createObjectURL(new Blob([adjustCsv(adjust.rows)], { type: "text/csv;charset=utf-8" }));
@@ -274,18 +273,25 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null 
         <div><span className="eyebrow">Logística</span><h2>Stock</h2></div>
         {isAdmin ? <button type="button" className="secondary" disabled={Boolean(cbBusy) && cbBusy.startsWith("Leyendo")} onClick={refreshCb}>Traer stock de Contabilium</button> : null}
       </div>
-      <p className="muted small">Una fila por producto. «Conteo» es lo último que contó cada depósito en la app de conteo, por bulto cerrado, tambor o tira (tocá la «i» para ver quién contó y cuándo). Lo dosificado no se resta: sale de un tambor abierto que no se cuenta. «Contabilium» es el stock que figura allá. Si algo no cierra, avisale a Diego. Puede no coincidir con Contabilium: allá descuenta el depósito que se elige al facturar.</p>
       {cbBusy ? <p className="form-notice">{cbBusy}</p> : null}
-      {cb.loaded ? <p className="muted small">{cbHasDepots ? `Stock de Contabilium (Villa Domínico y Mar del Plata, todas las empresas) actualizado ${cbAt ? new Date(cbAt).toLocaleString("es-AR") : ""}: se sincroniza solo 3 veces por día.` : cbNoDepots ? `Contabilium no le muestra los depósitos al usuario de la API${cbDepotNames.length ? ` (ve: ${cbDepotNames.join(", ")})` : ""}: hay que darle acceso a Villa Domínico y Mar del Plata en Contabilium.` : "Contabilium: falta la primera sincronización del stock por depósito (tocá «Traer stock de Contabilium» o esperá la automática)."}</p> : null}
-      {cbHasDepots || runningOut ? (
-        <div className="segmented" role="tablist" aria-label="Vista del stock">
-          <button type="button" role="tab" aria-selected={view === "hoja"} className={view === "hoja" ? "selected" : ""} onClick={() => setView("hoja")}>Hoja de stock</button>
-          {cbHasDepots ? <button type="button" role="tab" aria-selected={view === "ajustar"} className={view === "ajustar" ? "selected" : ""} onClick={() => setView("ajustar")}>Para ajustar ({adjust.rows.length})</button> : null}
-          {cbHasDepots ? <button type="button" role="tab" aria-selected={view === "revisar"} className={view === "revisar" ? "selected" : ""} onClick={() => setView("revisar")}>Revisar ({review.length})</button> : null}
-          {puedeEliminar && elim.filas.length ? <button type="button" role="tab" aria-selected={view === "eliminados"} className={view === "eliminados" ? "selected" : ""} onClick={() => setView("eliminados")}>Eliminados ({elim.filas.length})</button> : null}
-          {runningOut ? <button type="button" role="tab" aria-selected={view === "termina"} className={view === "termina" ? "selected" : ""} onClick={() => setView("termina")}>Se termina</button> : null}
-        </div>
-      ) : null}
+      {cb.loaded ? (cbHasDepots ? (cbAt ? <p className="muted small">Contabilium al {new Date(cbAt).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</p> : null) : <p className="form-notice small">{cbNoDepots ? `Contabilium no muestra los depósitos a la API${cbDepotNames.length ? ` (ve: ${cbDepotNames.join(", ")})` : ""}.` : "Contabilium: falta la primera sincronización por depósito."}</p>) : null}
+      {(() => {
+        const vistas = [["hoja", "Hoja de stock"]];
+        if (cbHasDepots) vistas.push(["ajustar", `Para ajustar (${adjust.rows.length})`], ["revisar", `Revisar (${review.length})`]);
+        if (puedeEliminar && elim.filas.length) vistas.push(["eliminados", `Eliminados (${elim.filas.length})`]);
+        if (runningOut) vistas.push(["termina", "Se termina"]);
+        for (const tab of extraTabs) vistas.push([tab.id, tab.label]);
+        if (vistas.length < 2) return null;
+        return (
+          <div className="stock-vistas">
+            <div className="segmented stock-vistas-tabs" role="tablist" aria-label="Vista del stock">
+              {vistas.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? "selected" : ""} onClick={() => setView(id)}>{label}</button>)}
+            </div>
+            <select className="stock-vistas-select" value={view} onChange={(event) => setView(event.target.value)} aria-label="Vista del stock">{vistas.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
+          </div>
+        );
+      })()}
+      {extraTabs.some((tab) => tab.id === view) ? <div className="stock-view-extra">{extraTabs.find((tab) => tab.id === view).node}</div> : null}
       {runningOut && view === "termina" ? runningOut : null}
       {elimMsg ? <p className="form-notice" role="status">{elimMsg}</p> : null}
       {view === "eliminados" ? (
@@ -302,7 +308,7 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null 
       ) : null}
       {cbHasDepots && view === "ajustar" ? (
         <div className="stock-adjust">
-          <p className="small">{adjust.pct == null ? "Todavía no hay productos contados que figuren en Contabilium." : <><strong>{adjust.pct} %</strong> de lo contado coincide con Contabilium ({adjust.matching} de {adjust.checked}). Lo contado se pasa a la unidad de Contabilium (tambores × kg, cajas × unidades). Tolerancia: 1 unidad o 2 %.</>}</p>
+          {adjust.pct == null ? null : <p className="small"><strong>{adjust.pct} %</strong> coincide con Contabilium ({adjust.matching} de {adjust.checked}).</p>}
           {adjust.rows.length ? <button type="button" className="secondary" onClick={downloadAdjust}>Descargar CSV para el ajuste</button> : null}
           {adjust.rows.length === 0 ? <p className="muted">Nada para ajustar.</p> : (
             <div className="stock-table" role="table">
@@ -323,7 +329,6 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null 
       ) : null}
       {cbHasDepots && view === "revisar" ? (
         <div className="stock-adjust">
-          <p className="small">Están en Contabilium con stock pero <strong>no</strong> en el catálogo ni en la app de conteo. Puede ser un producto que se nos pasó (hay que sumarlo al catálogo y a la app de conteo) o algo que no es producto o está obsoleto (impuesto, flete, código viejo). {sales ? "Arriba lo que más se vendió en los últimos 12 meses: eso seguro hay que sumarlo." : "Contabilium no manda el nombre por esta vía: buscá el código allá."}</p>
           {review.length === 0 ? <p className="muted">Nada para revisar.</p> : (
             <div className="stock-table" role="table">
               <div className={`stock-row stock-row-review${sales ? " with-sales" : ""} stock-head`} role="row"><span>Código</span><span>Empresa</span><span>V. Domínico</span><span>MDQ</span>{sales ? <><span>Ventas 12 m</span><span>Última venta</span></> : null}</div>
@@ -342,15 +347,13 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null 
           )}
         </div>
       ) : null}
-      {view !== "hoja" && (cbHasDepots || view === "termina") ? null : <>
-      <p className="muted small">{catalog.loaded ? `${inCatalog} productos del catálogo activo` : "Leyendo el catálogo…"}{countedTotal ? ` · ${countedTotal} con conteo` : ""}{sheet.length - inCatalog > 0 ? ` · ${sheet.length - inCatalog} ${sheet.length - inCatalog === 1 ? "contado que no está" : "contados que no están"} en el catálogo` : ""}.</p>
+      {view !== "hoja" ? null : <>
       {apps && catalog.loaded && missing.length ? (
-        <p className="small stock-missing">
-          <strong>{missingConteo}</strong> del catálogo no están en la app de conteo{missingDosif ? <> y <strong>{missingDosif}</strong> químicos no están en Dosificado</> : null}: no se pueden contar ni dosificar.{" "}
-          <button type="button" className="ghost" onClick={() => setFilter("status", "falta-conteo")}>Ver los de Conteo</button>{" "}
-          {missingDosif ? <><button type="button" className="ghost" onClick={() => setFilter("status", "falta-dosif")}>Ver los de Dosificado</button>{" "}</> : null}
-          <button type="button" className="secondary" onClick={downloadMissing}>Descargar la lista para Diego</button>
-        </p>
+        <div className="stock-missing">
+          {missingConteo ? <button type="button" className="ghost" onClick={() => setFilter("status", "falta-conteo")}>Faltan en Conteo ({missingConteo})</button> : null}
+          {missingDosif ? <button type="button" className="ghost" onClick={() => setFilter("status", "falta-dosif")}>Faltan en Dosificado ({missingDosif})</button> : null}
+          <button type="button" className="ghost" onClick={downloadMissing}>Descargar faltantes</button>
+        </div>
       ) : null}
       {catalog.error ? <p className="form-notice">{catalog.error}</p> : null}
       <div className="list-toolbar stock-filters">
@@ -376,7 +379,7 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null 
             const [label, tone] = STATUS[row.status] || STATUS["sin-conteo"];
             return (
               <div className={`stock-row stock-row-sheet${sales ? " with-sales" : ""}`} role="row" key={row.sku}>
-                <span><strong>{row.name}</strong><br /><span className="muted small">{row.sku}</span>{row.inCatalog && row.inConteo === false ? <> <span className="badge warn">Falta en Conteo</span></> : null}{row.inCatalog && row.inDosif === false ? <> <span className="badge warn">Falta en Dosificado</span></> : null}{!row.inCatalog && botonEliminar(row) ? <> {botonEliminar(row)}</> : null}{row.inCatalog && puedeEliminar ? <> <span className="muted small stock-en-catalogo">En el catálogo <InfoTip text="Este producto está en el catálogo activo: se da de baja desde el catálogo (Productos). «Eliminar» aparece solo en lo contado que no está en el catálogo." label="Por qué no se puede eliminar" /></span></> : null}{panelEliminar(row)}</span>
+                <span><strong>{row.name}</strong><br /><span className="muted small">{row.sku}</span>{row.inCatalog && row.inConteo === false ? <> <span className="badge warn">Falta en Conteo</span></> : null}{row.inCatalog && row.inDosif === false ? <> <span className="badge warn">Falta en Dosificado</span></> : null}{botonEliminar(row) ? <> {botonEliminar(row)}</> : null}{panelEliminar(row)}</span>
                 <span data-label="Familia" className="small">{row.family || "—"}{row.subfamily ? <span className="muted"> · {row.subfamily}</span> : null}</span>
                 <span data-label="Empresa" className="small">{row.companies.length ? row.companies.map(companyName).join(", ") : <span className="muted">—</span>}</span>
                 <CountCell cell={row.vd} label="V. Domínico (conteo)" salio={row.vd ? salidoDesde(salidas, row.sku, "vd", row.vd.at) : 0} />

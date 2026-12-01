@@ -94,7 +94,6 @@ export function PriceCalculator({ supabase, clients = [], state, draftParams = n
   return (
     <section className="panel pricing-calculator">
       <h3><Calculator size={16} /> Calcular precio</h3>
-      {(state?.params?.example ?? true) && <p className="form-notice">Los parámetros son de ejemplo (a confirmar con Juan): el precio sirve para probar, no para pasarlo a un cliente.</p>}
       <form className="condition-row" onSubmit={find}>
         <label className="wide">Producto o SKU<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ej. 618, PoxiPlast, RE-608" /></label>
         <button type="submit" className="secondary"><Search size={14} /> Buscar</button>
@@ -132,8 +131,8 @@ function ParamsEditor({ params, onChange, onSave, status }) {
   const setRow = (key, index, field, value) => set(key, params[key].map((row, i) => (i === index ? { ...row, [field]: value } : row)));
   return (
     <section className="panel">
-      <h3>Parámetros {params.example && <span className="muted small">(de ejemplo, a confirmar con Juan)</span>}</h3>
-      <p className="muted small">Orden: costo → margen de la familia o marca → tipo de cliente → cantidad → forma de pago → redondeo. Todo en USD sin IVA.</p>
+      <h3>Parámetros</h3>
+      <p className="muted small">En USD sin IVA.</p>
       <div className="condition-row">
         <label>Margen general %<input inputMode="decimal" value={params.defaultMargin} onChange={(event) => set("defaultMargin", event.target.value)} /></label>
         <label>Redondear a USD<input inputMode="decimal" value={params.rounding} onChange={(event) => set("rounding", event.target.value)} /></label>
@@ -161,7 +160,6 @@ function ParamsEditor({ params, onChange, onSave, status }) {
         </div>
       ))}
       <button type="button" className="secondary" onClick={() => set("tiers", [...params.tiers, { from: (Number(params.tiers.at(-1)?.from) || 1) * 2, percent: 0 }])}><Plus size={14} /> Agregar tramo</button>
-      <p className="muted small">El descuento o recargo por forma de pago sale de la pestaña «Formas de pago» (el mismo que usa la cotización).</p>
       <button type="button" className="primary" onClick={onSave}><Save size={14} /> Guardar parámetros</button>
       {status && <p className="form-notice">{status}</p>}
     </section>
@@ -186,8 +184,8 @@ function CostsEditor({ costs, onSaved }) {
   }
   return (
     <section className="panel">
-      <h3>Costos (los carga Diego)</h3>
-      <p className="muted small">Un renglón por producto: SKU y costo en USD sin IVA, separados por punto y coma o tabulación (se puede pegar desde una planilla). Si el SKU ya tenía costo, se reemplaza.</p>
+      <h3>Costos a mano</h3>
+      <p className="muted small">SKU;costo USD sin IVA, uno por renglón.</p>
       <textarea rows={5} value={text} onChange={(event) => setText(event.target.value)} placeholder={"KT-618-20;180\nRE-608-750;9,40"} />
       <button type="button" className="primary" onClick={save}><Save size={14} /> Guardar costos</button>
       {status && <p className="form-notice">{status}</p>}
@@ -227,7 +225,7 @@ export function PricingEngine({ supabase, clients = [] }) {
           <ParamsEditor params={params} onChange={setDraft} onSave={saveParams} status={status} />
           <CostsEditor costs={state.costs} onSaved={(costs) => setState({ ...state, costs })} />
         </>
-      ) : <p className="muted small">Los parámetros y los costos los manejan administración, Diego, Juan y David.</p>}
+      ) : null}
     </div>
   );
 }

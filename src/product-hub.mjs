@@ -98,7 +98,7 @@ export function mlListing(item, { economics, health, catalog, nickname, question
  * shopify: [{sku, price, compare_at_price, inventory_quantity, status, title}]
  * trends: { category_id: [{keyword, rank}] }; nickname: { seller_id: apodo }; dollar: pesos por USD (BNA)
  */
-export function buildProductHub({ variants = [], listPrices = {}, photos = {}, items = [], economics = {}, health = {}, catalog = {}, questions = {}, shopify = [], trends = {}, nickname = {}, dollar = null } = {}) {
+export function buildProductHub({ variants = [], listPrices = {}, photos = {}, items = [], economics = {}, health = {}, catalog = {}, questions = {}, shopify = [], trends = {}, nickname = {}, dollar = null, costs = [], kits = [] } = {}) {
   const bySku = new Map();
   const entry = (sku) => {
     if (!bySku.has(sku)) bySku.set(sku, { sku, name: '', productId: null, photo: '', list: null, ml: [], shopify: [] });
@@ -133,9 +133,64 @@ export function buildProductHub({ variants = [], listPrices = {}, photos = {}, i
       compareAt: variant.compare_at_price == null ? null : Number(variant.compare_at_price),
       stock: variant.inventory_quantity == null ? null : Number(variant.inventory_quantity),
       active: variant.status === 'ACTIVE',
+      url: /^https:\/\//.test(variant.url || '') ? variant.url : '',
+      weight: variant.weight_grams == null ? null : Number(variant.weight_grams),
     });
   }
+  // 1/12 (Felipe: «una sola ficha por SKU»): costo y precio de Contabilium, y qué trae cada combo (kits de Dosificado).
+  for (const cost of costs) {
+    const sku = normSku(cost.sku);
+    if (!sku || !bySku.has(sku)) continue;
+    const row = bySku.get(sku);
+    const amount = Number(cost.cost);
+    if (Number.isFinite(amount) && amount > 0) row.cost = { amount, currency: cost.currency === 'ARS' ? 'ARS' : 'USD', source: cost.source || '', usd: cost.currency === 'ARS' ? (dollar ? amount / dollar : null) : amount };
+    const final = Number(cost.detail?.precioFinal) || Number(cost.detail?.precio) || 0;
+    if (final > 0 && cost.source === 'contabilium') {
+      const currency = cost.currency === 'ARS' ? 'ARS' : 'USD';
+      row.contabilium = { price: final, currency, ars: round(currency === 'USD' ? (dollar ? final * dollar : null) : final) };
+    }
+  }
+  for (const kit of kits) {
+    const sku = normSku(kit.sku);
+    if (!sku || !bySku.has(sku)) continue;
+    bySku.get(sku).components = componentsOf(kit.componentes);
+  }
   return [...bySku.values()].map(finishRow).sort((a, b) => b.units30 - a.units30 || b.visits30 - a.visits30 || a.sku.localeCompare(b.sku));
+}
+
+// Envases y embalaje no son «lo que trae» el combo para el cliente (Felipe 1/12).
+const PACKAGING = /\b(balde|baldes|botella|botellas|caja|cajas|envase|envases|bidon|bidones|tambor|tambores|tapa|tapas|etiqueta|bolsa|bolsas|frasco|frascos|pomo|pomos)\b/;
+export function componentsOf(list = []) {
+  return (Array.isArray(list) ? list : [])
+    .map((part) => ({ sku: normSku(part?.sku), name: String(part?.descripcion || part?.name || part?.sku || '').trim(), qty: Number(part?.kg ?? part?.cantidad ?? part?.qty) || null, unit: part?.kg != null ? 'kg' : '' }))
+    .filter((part) => part.sku || part.name)
+    .filter((part) => !PACKAGING.test(plain(part.name)));
+}
+
+// Los kits viven en otra base (app de conteo) y llegan después: se suman a las fichas ya armadas sin recalcular todo.
+export function attachKits(rows = [], kits = []) {
+  const bySku = new Map(kits.map((kit) => [normSku(kit.sku), kit]));
+  if (!bySku.size) return rows;
+  return rows.map((row) => {
+    const kit = bySku.get(row.sku);
+    if (!kit) return row;
+    const next = { ...row, components: componentsOf(kit.componentes) };
+    next.kind = kindOf(next);
+    return next;
+  });
+}
+
+// Combo = kit armado (Dosificado) o SKU de kit (KT-… o con «+» entre componentes). El resto, producto.
+export const kindOf = (row) => (row.components?.length || /^KT-/.test(row.sku) || row.sku.includes('+') ? 'combo' : 'producto');
+
+// Ganancia estimada por unidad SIN IVA = (lo que queda ÷ 1,21) − costo, en pesos. Solo para administradores.
+export function marginFor(net, row, dollar) {
+  if (net == null || !row.cost) return null;
+  const costArs = row.cost.currency === 'ARS' ? row.cost.amount : (dollar ? row.cost.amount * dollar : null);
+  if (costArs == null) return null;
+  const neto = net / 1.21;
+  const amount = Math.round(neto - costArs);
+  return { amount, pct: neto > 0 ? Math.round((amount / neto) * 100) : null };
 }
 
 function finishRow(row) {
@@ -147,6 +202,8 @@ function finishRow(row) {
   row.visits30 = row.ml.reduce((sum, listing) => sum + listing.visits30, 0);
   row.questions = row.ml.reduce((sum, listing) => sum + listing.questions, 0);
   row.inQuoter = Boolean(row.productId);
+  row.kind = kindOf(row);
+  row.weight = row.shopify.find((variant) => variant.weight > 0)?.weight ?? null;
   row.channels = channelsFor(row);
   row.alerts = alertsFor(row);
   // Con ⚠ precio raro la lista no es confiable: no se la toma como «el canal que deja más».
@@ -244,6 +301,8 @@ export const HUB_FILTERS = [
   ['tendencia', 'En tendencia o en alza'],
   ['no-cotizador', 'No están en el cotizador'],
   ['shopify-regla', 'Shopify fuera de la regla'],
+  ['combos', 'Combos'],
+  ['sin-foto', 'Sin foto'],
 ];
 
 export function filterHub(rows, { filter = 'todos', query = '' } = {}) {
@@ -251,6 +310,8 @@ export function filterHub(rows, { filter = 'todos', query = '' } = {}) {
   return rows.filter((row) => {
     if (text && !plain(`${row.sku} ${row.name} ${row.ml.map((listing) => listing.title).join(' ')}`).includes(text)) return false;
     if (filter === 'avisos') return row.alerts.some((alert) => alert.level !== 'baja');
+    if (filter === 'combos') return row.kind === 'combo';
+    if (filter === 'sin-foto') return !/^https:\/\//.test(row.photo || '') && row.photo !== 'propia';
     if (filter === 'tendencia') return row.ml.some((listing) => listing.trend || listing.rising);
     if (filter !== 'todos') return row.alerts.some((alert) => alert.key === filter);
     return true;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { MapPin } from "lucide-react";
-import { DEFAULT_PLACES, HOME_TZ, geocodeUrl, parseGeocodeList, parseWeather, timeIn, weatherUrl } from "./local-info.mjs";
+import { DEFAULT_PLACES, DOLLAR_URL, HOME_TZ, formatPesos, geocodeUrl, parseDollar, parseGeocodeList, parseWeather, timeIn, weatherUrl } from "./local-info.mjs";
 
 const STORE_KEY = "poliplast-custom-place";
 const REFRESH_MS = 15 * 60 * 1000;
@@ -20,6 +20,7 @@ export function LocalInfo({ fetcher = (...args) => fetch(...args) }) {
   const [error, setError] = useState("");
   const [suggestions, setSuggestions] = useState([]);
   const [weather, setWeather] = useState({});
+  const [dollar, setDollar] = useState(null);
   const places = custom ? [...DEFAULT_PLACES, custom] : DEFAULT_PLACES;
   const placesKey = places.map((place) => place.name).join("|");
 
@@ -39,6 +40,22 @@ export function LocalInfo({ fetcher = (...args) => fetch(...args) }) {
     const id = setInterval(load, REFRESH_MS);
     return () => { cancelled = true; clearInterval(id); };
   }, [placesKey]);
+
+  // Dólar BNA: se pide al servidor de la app (que guarda la respuesta 15 minutos) y se renueva cada 15 minutos.
+  useEffect(() => {
+    let cancelled = false;
+    async function loadDollar() {
+      try {
+        const response = await fetcher(DOLLAR_URL);
+        if (response.ok === false) return;
+        const parsed = parseDollar(await response.json());
+        if (!cancelled && parsed) setDollar(parsed);
+      } catch { /* sin dólar: la píldora no se muestra */ }
+    }
+    loadDollar();
+    const id = setInterval(loadDollar, REFRESH_MS);
+    return () => { cancelled = true; clearInterval(id); };
+  }, []);
 
   useEffect(() => {
     const query = text.trim();
@@ -67,6 +84,11 @@ export function LocalInfo({ fetcher = (...args) => fetch(...args) }) {
   return (
     <span className="local-info" aria-label="Hora y clima">
       <span className="local-chip" title="Hora de Argentina">🕒 {timeIn(HOME_TZ, now)} <small>ART</small></span>
+      {dollar && (
+        <span className="local-chip local-dollar" title={`Banco Nación · dólar billete vendedor${dollar.date ? ` · cotización del ${dollar.date}` : ""}${dollar.fetchedAt ? ` · consultado ${timeIn(HOME_TZ, new Date(dollar.fetchedAt))}` : ""}`}>
+          💵 Dólar BNA {formatPesos(dollar.rate)}{dollar.fetchedAt ? <small>{timeIn(HOME_TZ, new Date(dollar.fetchedAt))}</small> : null}
+        </span>
+      )}
       {places.map((place) => {
         const w = weather[place.name];
         const isCustom = custom && place.name === custom.name;

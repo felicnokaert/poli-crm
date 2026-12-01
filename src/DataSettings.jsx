@@ -15,6 +15,7 @@ import { WorkspaceCleanup } from "./WorkspaceCleanup.jsx";
 import { ErrorLog } from "./ErrorLog.jsx";
 import { MercadoLibreSync } from "./MercadoLibreSync.jsx";
 import { ContabiliumTest } from "./ContabiliumTest.jsx";
+import { SellersPanel } from "./SellersPanel.jsx";
 import { AssistantTraining } from "./AssistantTraining.jsx";
 import { mlCallbackParams } from "./ml-callback.mjs";
 import { connectWhatsApp } from "./meta-onboarding";
@@ -399,7 +400,7 @@ function DataSettingsBase({ data, setData, session, syncStatus, myChannels: myCh
         <DataHealth supabase={supabase} />
       </>)}
       {shown === "mercadolibre" && onlineConfigured && isAdmin && <MercadoLibreSync supabase={supabase} session={session} />}
-      {shown === "contabilium" && onlineConfigured && isAdmin && <ContabiliumTest session={session} />}
+      {shown === "contabilium" && onlineConfigured && isAdmin && <><ContabiliumTest session={session} /><SellersPanel session={session} supabase={supabase} /></>}
       {shown === "asistente" && onlineConfigured && isAdmin && <AssistantTraining supabase={supabase} />}
       {shown === "errores" && (<>
         {onlineConfigured && isAdmin && <ErrorLog session={session} />}

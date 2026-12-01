@@ -22,13 +22,9 @@ export async function loadDollar(http = typeof fetch === "function" ? fetch : nu
   }
 }
 
-async function loadListPrices(supabase, variants) {
-  const prices = [];
-  for (let index = 0; index < variants.length; index += 150) {
-    const { data } = await supabase.from("variant_prices").select("price_list_id,variant_id,min_quantity,max_quantity,amount,status").in("variant_id", variants.slice(index, index + 150).map((variant) => variant.id));
-    prices.push(...(data || []));
-  }
-  const { data: lists } = await supabase.from("price_lists").select("id,name,currency,vat_rate,valid_from,valid_until,status");
+// 01/12 (Felipe: «tarda mucho en cargar»): los precios de lista se leen en paralelo con todo lo demás (antes, 11 tandas
+// en fila después de la primera lectura).
+function listPricesFrom(variants, prices, lists) {
   const out = {};
   for (const entry of currentListPrices({ variants, prices, lists: lists || [], today: today() })) {
     const row = retailPrice(entry);
@@ -45,25 +41,41 @@ export async function loadKits() {
   } catch { return []; }
 }
 
-export async function loadProductHub(supabase, { http } = {}) {
-  const [rawCosts, skuCosts, items, economics, health, catalog, questions, shopVariants, shopProducts, trendRows, names, variants, photos, products, dollar] = await Promise.all([
+// Primera tanda: lo que hace falta para ver la lista. Segunda tanda (extras): calidad, catálogo de ML, preguntas,
+// tendencias y nombres de cuenta, que se suman después sin frenar la pantalla.
+export async function fetchHubBase(supabase, { http } = {}) {
+  const [rawCosts, skuCosts, items, economics, shopVariants, shopProducts, variants, photos, products, prices, lists, dollar] = await Promise.all([
     safe(readPaged(() => supabase.from("product_costs").select("sku,name,cost,currency,source,detail").order("sku")), []),
     // 1/12 (contrato): el costo sale de v_costo_sku; product_costs queda para el precio de Contabilium (detail).
     safe(readPaged(() => supabase.from("v_costo_sku").select("sku,costo,moneda,fuente").order("sku")), null),
     readPaged(() => supabase.from("ml_items").select(ITEM_COLUMNS).eq("status", "active").order("id")),
     safe(readPaged(() => supabase.from("ml_item_economics").select("id,units_30d,revenue_30d,fees_30d,shipping_per_unit").order("id")), []),
-    safe(readPaged(() => supabase.from("ml_item_health").select("id,quality_level,quality_score,px_color").order("id")), []),
-    safe(readPaged(() => supabase.from("ml_catalog_status").select("item_id,status,winner_is_ours,price_to_win,winner_price,winner_nickname").order("item_id")), []),
-    safe(readPaged(() => supabase.from("ml_questions").select("item_id").order("id")), []),
     safe(readPaged(() => supabase.from("shopify_variants").select("id,product_id,sku,price,compare_at_price,inventory_quantity,weight_grams").order("id")), []),
     safe(readPaged(() => supabase.from("shopify_products").select("id,title,status,online_url").order("id")), []),
-    safe(readPaged(() => supabase.from("ml_trends").select("category_id,taken_on,keywords").order("taken_on", { ascending: false })), []),
-    safe(supabase.rpc("ml_account_names"), { data: [] }),
     safe(readPaged(() => supabase.from("catalog_variants").select("id,sku,name,product_id,active").eq("active", true).order("id")), []),
     safe(readPaged(() => supabase.from("catalog_product_photos").select("product_id,url").order("product_id")), []),
     safe(readPaged(() => supabase.from("catalog_products").select("id,photo_path,status").order("id")), []),
+    safe(readPaged(() => supabase.from("variant_prices").select("price_list_id,variant_id,min_quantity,max_quantity,amount,status").order("id")), []),
+    safe(Promise.resolve(supabase.from("price_lists").select("id,name,currency,vat_rate,valid_from,valid_until,status")).then(({ data }) => data || []), []),
     loadDollar(http),
   ]);
+  return { rawCosts, skuCosts, items, economics, shopVariants, shopProducts, variants, photos, products, prices, lists, dollar };
+}
+
+export async function fetchHubExtras(supabase) {
+  const [health, catalog, questions, trendRows, names] = await Promise.all([
+    safe(readPaged(() => supabase.from("ml_item_health").select("id,quality_level,quality_score,px_color").order("id")), []),
+    safe(readPaged(() => supabase.from("ml_catalog_status").select("item_id,status,winner_is_ours,price_to_win,winner_price,winner_nickname").order("item_id")), []),
+    safe(readPaged(() => supabase.from("ml_questions").select("item_id").order("id")), []),
+    safe(readPaged(() => supabase.from("ml_trends").select("category_id,taken_on,keywords").order("taken_on", { ascending: false })), []),
+    safe(supabase.rpc("ml_account_names"), { data: [] }),
+  ]);
+  return { health, catalog, questions, trendRows, names };
+}
+
+export function buildHubData(base, extras = null) {
+  const { rawCosts, skuCosts, items, economics, shopVariants, shopProducts, variants, photos, products, prices, lists, dollar } = base;
+  const { health = [], catalog = [], questions = [], trendRows = [], names = { data: [] } } = extras || {};
   const costByKey = skuCosts ? new Map(skuCosts.map((row) => [String(row.sku || "").trim().toUpperCase(), row])) : null;
   const costs = rawCosts.map((row) => {
     if (!costByKey) return row;
@@ -72,7 +84,8 @@ export async function loadProductHub(supabase, { http } = {}) {
   });
   const rawKeys = new Set(rawCosts.map((row) => String(row.sku || "").trim().toUpperCase()));
   if (costByKey) for (const [key, unique] of costByKey) if (!rawKeys.has(key)) costs.push({ sku: unique.sku, cost: unique.costo, currency: unique.moneda, costSource: unique.fuente, detail: null });
-  const listPrices = variants.length ? await safe(loadListPrices(supabase, variants), {}) : {};
+  const variantIds = new Set(variants.map((variant) => variant.id));
+  const listPrices = variants.length ? listPricesFrom(variants, prices.filter((row) => variantIds.has(row.variant_id)), lists) : {};
   const byId = (rows, key = "id") => Object.fromEntries(rows.map((row) => [row[key], row]));
   const questionCounts = {};
   for (const row of questions) questionCounts[row.item_id] = (questionCounts[row.item_id] || 0) + 1;
@@ -93,5 +106,18 @@ export async function loadProductHub(supabase, { http } = {}) {
     questions: questionCounts, shopify, trends, nickname, dollar: dollar?.rate || null,
     costs,
   });
-  return { rows, dollar, accounts: names?.data || [] };
+  return { rows, dollar, accounts: names?.data || [], complete: Boolean(extras) };
+}
+
+// Lo último que se leyó queda en memoria mientras la app está abierta: volver a Productos es instantáneo.
+let cache = null;
+export const cachedHub = (maxAgeMs = 10 * 60000) => (cache && Date.now() - cache.at < maxAgeMs ? cache.data : null);
+
+export async function loadProductHub(supabase, { http, onBase } = {}) {
+  const extrasPromise = fetchHubExtras(supabase);
+  const base = await fetchHubBase(supabase, { http });
+  if (onBase) onBase(buildHubData(base));
+  const data = buildHubData(base, await extrasPromise);
+  cache = { at: Date.now(), data };
+  return data;
 }

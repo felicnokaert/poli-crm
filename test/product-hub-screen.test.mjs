@@ -35,7 +35,7 @@ test('Productos muestra ⚠ Precio raro, lo que no está en el cotizador y el de
     render(React.createElement(ProductHub, { supabase }));
     await waitFor(() => screen.getByText('Resina epoxi 450 g'));
     // 01/12: el precio raro es un punto rojo (con el porqué en la «i» y en el detalle) y un filtro de la lista desplegable.
-    assert.ok(screen.getAllByText(/⚠ Precio raro/).length >= 1, 'el filtro');
+    assert.ok(screen.getByRole('button', { name: /🔴 Raro/ }), 'el filtro rápido del punto rojo');
     assert.ok(document.querySelector('.ph-dots .price-dot.is-raro'), 'el punto rojo en el producto');
     assert.ok(screen.getAllByText(/no está en el cotizador/).length);
     fireEvent.click(screen.getByText('Resina epoxi 450 g'));

@@ -46,6 +46,12 @@ export { extraerEnvio } from './etiquetasCodigo.mjs';
 // y, para lo que falte, se le pide al CRM una sola vez; queda en este celular (las últimas 800).
 const LS_LLEG = 'etq_llegadas';
 const llegadas = new Map(Object.entries(lsGet(LS_LLEG, {}) || {}));
+// Varias de una vez (las que vienen de la base): una sola escritura en el celular.
+function guardarLlegadas(pares) {
+  let cambio = false;
+  for (const [id, iso] of pares) if (id && iso && llegadas.get(String(id)) !== iso) { llegadas.set(String(id), iso); cambio = true; }
+  if (cambio) lsSet(LS_LLEG, Object.fromEntries([...llegadas].slice(-800)));
+}
 function guardarLlegada(id, iso) {
   if (!id || !iso || llegadas.get(String(id)) === iso) return;
   llegadas.set(String(id), iso);
@@ -684,27 +690,33 @@ function Tablero({ cortes, admin, despacho = null }) {
   const [ahora, setAhora] = useState(() => new Date());
   // 30/11 (Felipe: «los números se actualizan 3 veces»): antes se mostraba lo escaneado, después llegaba la lista de
   // pendientes y después las horas de llegada (3 dibujos distintos). Ahora se junta todo y se muestra una sola vez.
+  // 01/12 (Felipe: «tarda mucho en cargar»): lo escaneado y los pendientes se piden a la vez; la hora de llegada sale de la
+  // base (la completa etiquetas-corte cada hora) y solo se consulta al CRM lo que falta, todo junto y con tiempo máximo.
   const cargar = useCallback(async () => {
     const desde = new Date(Date.now() - 8 * 86400000).toISOString();
-    const { data } = await supabase.from('etq_escaneos').select('envio,por,creado,estado,lineas,aviso').gte('creado', desde).order('creado', { ascending: false }).limit(5000);
+    const conTope = (promesa, ms) => Promise.race([promesa, new Promise((resolve) => setTimeout(() => resolve(null), ms))]);
+    const [{ data }, r] = await Promise.all([
+      supabase.from('etq_escaneos').select('envio,por,creado,estado,lineas,aviso,llegada').gte('creado', desde).order('creado', { ascending: false }).limit(5000),
+      conTope(crm({ ruta: 'pending' }), 12000),
+    ]);
     const lista = data || [];
+    guardarLlegadas(lista.filter((e) => e.llegada).map((e) => [String(e.envio), e.llegada]));
     let faltan = null;
-    const r = await crm({ ruta: 'pending' });
     if (r && r.ok) {
       const hechos = new Set(lista.map((e) => e.envio));
       faltan = (r.shipments || []).filter((x) => !x.full && !x.cancelled && !hechos.has(x.id));
     }
-    // hora de llegada de lo escaneado hoy que todavía no se sabe (de a 50, hasta 150 por vuelta)
+    // hora de llegada de lo escaneado hoy que todavía no está en la base (de a 50, hasta 150, en paralelo y con tope)
     const hoy0 = new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }) + 'T00:00:00-03:00').getTime();
     const sinDato = lista.filter((e) => e.estado !== 'cancelado' && e.aviso !== 'sin_datos' && new Date(e.creado).getTime() >= hoy0 && !llegadas.has(String(e.envio))).map((e) => e.envio).slice(0, 150);
-    for (let i = 0; i < sinDato.length; i += 50) {
-      const q = await crm({ ruta: 'lookup', ids: sinDato.slice(i, i + 50) });
-      if (!q || !q.ok) break;
-      const nuevas = [];
-      (q.shipments || []).forEach((x) => { if (x.found) { guardarLlegada(x.id, x.date_created); if (x.date_created) nuevas.push({ envio: String(x.id), llegada: x.date_created }); } });
-      // 30/11: se guarda también en la base (para el Histórico y el archivo de seguimiento); si la función no existe, sigue igual
-      if (nuevas.length) { try { await supabase.rpc('etq_guardar_llegadas', { p_items: nuevas }); } catch { /* sin la función todavía */ } }
-    }
+    const tandas = [];
+    for (let i = 0; i < sinDato.length; i += 50) tandas.push(sinDato.slice(i, i + 50));
+    const respuestas = await conTope(Promise.all(tandas.map((ids) => crm({ ruta: 'lookup', ids }))), 6000) || [];
+    const nuevas = [];
+    respuestas.forEach((q) => { if (q && q.ok) (q.shipments || []).forEach((x) => { if (x.found && x.date_created) nuevas.push({ envio: String(x.id), llegada: x.date_created }); }); });
+    guardarLlegadas(nuevas.map((x) => [x.envio, x.llegada]));
+    // 30/11: se guarda también en la base (para el Histórico y el archivo de seguimiento); si la función no existe, sigue igual
+    if (nuevas.length) supabase.rpc('etq_guardar_llegadas', { p_items: nuevas }).then(() => {}, () => {});
     // todo junto: un solo cambio en pantalla (si la lista de pendientes falló, queda la anterior)
     setEsc(lista); setAhora(new Date()); setLleg((n) => n + 1);
     if (faltan) { setPend(faltan.length); setPendLista(faltan); }

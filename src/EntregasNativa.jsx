@@ -52,7 +52,11 @@ export default function EntregasNativa({ supabase, access = null, readOnly = fal
   useEffect(() => {
     const onHash = () => { const next = subOfHash(window.location.hash); if (next) setSub(next); };
     window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
+    return () => {
+      window.removeEventListener("hashchange", onHash);
+      // 01/12 (Felipe): al salir de Entregas se limpia «#/pedidos» de la dirección (si no, queda en todas las pantallas).
+      if (subOfHash(window.location.hash)) window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // 01/12 (Felipe): dentro del pedido, las facturas pendientes de ese cliente (solo quien ve «Entregas parciales»)
   const verParciales = subs.includes("Entregas parciales");

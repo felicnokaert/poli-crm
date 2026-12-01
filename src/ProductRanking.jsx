@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { barWidths, catalogIndex, CHANNELS, LEVELS, MEASURES, PERIODS, rankingCsv, rankItems, sinceDate, weeklySeries } from "./product-ranking.mjs";
 import { adminFetch } from "./admin-api.mjs";
+import { cargarEliminados, sinEliminados } from "./productos-eliminados.mjs";
 
 // 27/11: Ranking de ventas (Contabilium) dentro de Productos. FC y COT suman; NC y NCT restan.
 // Los renglones los trae el servidor de madrugada (lib/contabilium-items.mjs → contabilium_items).
@@ -125,7 +126,11 @@ export function ProductRanking({ supabase, isAdmin = false }) {
   }, [supabase, reload]);
 
   const index = useMemo(() => catalogIndex(state.catalog), [state.catalog]);
-  const result = useMemo(() => rankItems(state.items, { days, level, measure, channel, company, rubro, subrubro, query, catalog: index }), [state.items, days, level, measure, channel, company, rubro, subrubro, query, index]);
+  // 01/12 (Felipe): lo eliminado en Stock (traslado, mano de obra, envío, ajuste…) no entra al ranking
+  const [eliminados, setEliminados] = useState(new Set());
+  useEffect(() => { cargarEliminados(supabase).then((r) => setEliminados(r.set)).catch(() => {}); }, [supabase]);
+  const items = useMemo(() => sinEliminados(state.items, eliminados, "codigo"), [state.items, eliminados]);
+  const result = useMemo(() => rankItems(items, { days, level, measure, channel, company, rubro, subrubro, query, catalog: index }), [items, days, level, measure, channel, company, rubro, subrubro, query, index]);
   const shown = showAll ? result.rows : result.rows.slice(0, SHOWN);
   const widths = useMemo(() => barWidths(shown, measure), [shown, measure]);
   const fmt = measure === "unidades" ? units : money;

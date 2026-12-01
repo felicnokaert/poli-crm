@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Info, Search } from "lucide-react";
 import { adjustCsv, adjustList, contabiliumByCode, countInfo, dosifiedSince, latestCounts, pivotStock, searchStock, stockNow } from "./stock-model.mjs";
 import { adminFetch } from "./admin-api.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
 import { buildSheet, contabiliumIndex, facets, filterSheet, paginate, reviewList, salesIndex, sortSheet, ventasEn, salidasPorRemito, salidoDesde } from "./stock-sheet.mjs";
+import { MOTIVOS, avisoSkuExistente, cargarEliminados, eliminarProducto, restaurarProducto, sinEliminados } from "./productos-eliminados.mjs";
 import { conteoSkus, dosifSkus, esQuimico, faltantes, faltantesCsv } from "./logistica/catalogoApps.mjs";
 
 // Stock en una sola hoja (Felipe 27/11): una fila por producto con el último conteo de Villa Domínico y de Mar del Plata
@@ -98,6 +99,29 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null 
   const [cbBusy, setCbBusy] = useState("");
   const [apps, setApps] = useState(null);
   const [remitos, setRemitos] = useState([]);
+  const [elim, setElim] = useState({ ok: false, set: new Set(), filas: [] });
+  const [eliminando, setEliminando] = useState(null); // { sku, nombre, motivo }
+  const [elimMsg, setElimMsg] = useState("");
+  const recargarElim = useCallback(() => { cargarEliminados(supabase).then(setElim).catch(() => {}); }, [supabase]);
+  useEffect(() => { recargarElim(); }, [recargarElim]);
+  const puedeEliminar = isAdmin && elim.ok;
+  const confirmarEliminar = async () => {
+    try { await eliminarProducto(supabase, eliminando); setElimMsg(`Eliminado ${eliminando.sku}: ya no aparece en las listas.`); setEliminando(null); recargarElim(); }
+    catch (error) { setElimMsg(`No se pudo eliminar: ${error.message || error}`); }
+  };
+  const volverAMostrar = async (sku) => {
+    try { await restaurarProducto(supabase, sku); setElimMsg(`${sku} vuelve a aparecer.`); recargarElim(); }
+    catch (error) { setElimMsg(`No se pudo: ${error.message || error}`); }
+  };
+  const botonEliminar = (row) => (puedeEliminar ? <button type="button" className="danger-link small" onClick={() => setEliminando({ sku: row.sku, nombre: row.name || "", motivo: MOTIVOS[0] })}>Eliminar</button> : null);
+  const panelEliminar = (row) => (eliminando?.sku === row.sku ? (
+    <div className="stock-eliminar" role="group" aria-label={`Eliminar ${row.sku}`}>
+      {avisoSkuExistente(row.sku, catalog.rows) ? <p className="small form-notice">{avisoSkuExistente(row.sku, catalog.rows)}</p> : null}
+      <select value={eliminando.motivo} onChange={(event) => setEliminando({ ...eliminando, motivo: event.target.value })} aria-label="Motivo">{MOTIVOS.map((m) => <option key={m}>{m}</option>)}</select>
+      <button type="button" className="danger-link" onClick={confirmarEliminar}>Eliminar de las listas</button>
+      <button type="button" className="ghost" onClick={() => setEliminando(null)}>Cancelar</button>
+    </div>
+  ) : null);
 
   useEffect(() => {
     let alive = true;
@@ -179,11 +203,12 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null 
   const cbIndex = useMemo(() => contabiliumIndex(cb.detail || {}), [cb.detail]);
   const sales = useMemo(() => (salesRows ? salesIndex(salesRows) : null), [salesRows]);
   const COLUMNS = sales ? [...BASE_COLUMNS.slice(0, 8), ...SALES_COLUMNS, BASE_COLUMNS[8]] : BASE_COLUMNS;
-  const sheet = useMemo(() => buildSheet({ catalog: catalog.rows, products, cb: cbIndex, sales, apps }), [catalog.rows, products, cbIndex, sales, apps]);
+  // 01/12 (Felipe): lo «eliminado» (traslado, mano de obra, envío, ajuste…) no aparece en ninguna lista de Stock
+  const sheet = useMemo(() => sinEliminados(buildSheet({ catalog: catalog.rows, products, cb: cbIndex, sales, apps }), elim.set), [catalog.rows, products, cbIndex, sales, apps, elim]);
   const missing = useMemo(() => faltantes(sheet), [sheet]);
   const missingConteo = missing.filter((row) => row.falta.includes("Conteo")).length;
   const missingDosif = missing.filter((row) => row.falta.includes("Dosificado")).length;
-  const review = useMemo(() => reviewList(cbIndex, sheet, sales), [cbIndex, sheet, sales]);
+  const review = useMemo(() => sinEliminados(reviewList(cbIndex, sheet, sales), elim.set), [cbIndex, sheet, sales, elim]);
   const reviewPaged = usePaged(review, 25, view);
   const facet = useMemo(() => facets(sheet), [sheet]);
   const salidas = useMemo(() => salidasPorRemito(remitos, sheet.map((row) => row.sku)), [remitos, sheet]);
@@ -227,10 +252,24 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null 
           <button type="button" role="tab" aria-selected={view === "hoja"} className={view === "hoja" ? "selected" : ""} onClick={() => setView("hoja")}>Hoja de stock</button>
           {cbHasDepots ? <button type="button" role="tab" aria-selected={view === "ajustar"} className={view === "ajustar" ? "selected" : ""} onClick={() => setView("ajustar")}>Para ajustar ({adjust.rows.length})</button> : null}
           {cbHasDepots ? <button type="button" role="tab" aria-selected={view === "revisar"} className={view === "revisar" ? "selected" : ""} onClick={() => setView("revisar")}>Revisar ({review.length})</button> : null}
+          {puedeEliminar && elim.filas.length ? <button type="button" role="tab" aria-selected={view === "eliminados"} className={view === "eliminados" ? "selected" : ""} onClick={() => setView("eliminados")}>Eliminados ({elim.filas.length})</button> : null}
           {runningOut ? <button type="button" role="tab" aria-selected={view === "termina"} className={view === "termina" ? "selected" : ""} onClick={() => setView("termina")}>Se termina</button> : null}
         </div>
       ) : null}
       {runningOut && view === "termina" ? runningOut : null}
+      {elimMsg ? <p className="form-notice" role="status">{elimMsg}</p> : null}
+      {view === "eliminados" ? (
+        <div className="stock-adjust">
+          {elim.filas.map((f) => (
+            <div key={f.sku} className="stock-row" role="row">
+              <span><strong>{f.sku}</strong>{f.nombre ? <><br /><span className="muted small">{f.nombre}</span></> : null}</span>
+              <span data-label="Motivo" className="small">{f.motivo || "—"}</span>
+              <span data-label="Quién" className="muted small">{f.eliminado_por || "—"} · {shortDate(String(f.eliminado_at || ""))}</span>
+              <span>{puedeEliminar ? <button type="button" className="ghost" onClick={() => volverAMostrar(f.sku)}>Volver a mostrar</button> : null}</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
       {cbHasDepots && view === "ajustar" ? (
         <div className="stock-adjust">
           <p className="small">{adjust.pct == null ? "Todavía no hay productos contados que figuren en Contabilium." : <><strong>{adjust.pct} %</strong> de lo contado coincide con Contabilium ({adjust.matching} de {adjust.checked}). Lo contado se pasa a la unidad de Contabilium (tambores × kg, cajas × unidades). Tolerancia: 1 unidad o 2 %.</>}</p>
@@ -260,7 +299,7 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null 
               <div className={`stock-row stock-row-review${sales ? " with-sales" : ""} stock-head`} role="row"><span>Código</span><span>Empresa</span><span>V. Domínico</span><span>MDQ</span>{sales ? <><span>Ventas 12 m</span><span>Última venta</span></> : null}</div>
               {reviewPaged.rows.map((row) => (
                 <div className={`stock-row stock-row-review${sales ? " with-sales" : ""}`} role="row" key={row.sku}>
-                  <span><strong>{row.sku}</strong>{row.name ? <><br /><span className="muted small">{row.name}</span></> : null}</span>
+                  <span><strong>{row.sku}</strong>{row.name ? <><br /><span className="muted small">{row.name}</span></> : null}{botonEliminar(row) ? <><br />{botonEliminar(row)}</> : null}{panelEliminar(row)}</span>
                   <span data-label="Empresa" className="small">{row.companies.map(companyName).join(", ")}</span>
                   <span data-label="V. Domínico" style={row.cbVd < 0 ? { color: "var(--color-danger-text)" } : undefined}>{row.cbVd == null ? "—" : qty(row.cbVd)}</span>
                   <span data-label="MDQ" style={row.cbMdq < 0 ? { color: "var(--color-danger-text)" } : undefined}>{row.cbMdq == null ? "—" : qty(row.cbMdq)}{row.cbGen ? <span className="muted small"> · {qty(row.cbGen)} sin depósito</span> : null}</span>
@@ -307,7 +346,7 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null 
             const [label, tone] = STATUS[row.status] || STATUS["sin-conteo"];
             return (
               <div className={`stock-row stock-row-sheet${sales ? " with-sales" : ""}`} role="row" key={row.sku}>
-                <span><strong>{row.name}</strong><br /><span className="muted small">{row.sku}</span>{row.inCatalog && row.inConteo === false ? <> <span className="badge warn">Falta en Conteo</span></> : null}{row.inCatalog && row.inDosif === false ? <> <span className="badge warn">Falta en Dosificado</span></> : null}</span>
+                <span><strong>{row.name}</strong><br /><span className="muted small">{row.sku}</span>{row.inCatalog && row.inConteo === false ? <> <span className="badge warn">Falta en Conteo</span></> : null}{row.inCatalog && row.inDosif === false ? <> <span className="badge warn">Falta en Dosificado</span></> : null}{!row.inCatalog && botonEliminar(row) ? <> {botonEliminar(row)}</> : null}{panelEliminar(row)}</span>
                 <span data-label="Familia" className="small">{row.family || "—"}{row.subfamily ? <span className="muted"> · {row.subfamily}</span> : null}</span>
                 <span data-label="Empresa" className="small">{row.companies.length ? row.companies.map(companyName).join(", ") : <span className="muted">—</span>}</span>
                 <CountCell cell={row.vd} label="V. Domínico (conteo)" salio={row.vd ? salidoDesde(salidas, row.sku, "vd", row.vd.at) : 0} />

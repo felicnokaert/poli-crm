@@ -2651,3 +2651,10 @@ button.billing-bar.is-active span, button.billing-bar:hover span { opacity: 1; }
 button.billing-bar:focus-visible { outline: 2px solid var(--brand-red, #ed1c24); outline-offset: 2px; border-radius: 6px; }
 .billing-picked { margin: 0; }
 @media (max-width: 760px) { .billing-bar-value { font-size: 10px; } button.billing-bar.is-active em { display: block; font-weight: 700; } }
+
+/* 01/12 gráfico semanal del ranking: se toca la barra y se ve el valor (celular). */
+button.ranking-week { border: 0; background: transparent; padding: 0; cursor: pointer; font: inherit; color: inherit; }
+.ranking-week:focus-visible { outline: 2px solid var(--brand-red); outline-offset: 2px; border-radius: 4px; }
+.ranking-week.is-picked i { background: linear-gradient(180deg, var(--brand-red-dark), var(--brand-red-dark)); box-shadow: 0 0 0 2px var(--color-panel-bg), 0 0 0 3px var(--brand-red); }
+.ranking-week.is-picked span { color: inherit; font-weight: 700; }
+.ranking-readout { margin: 0 0 8px; }

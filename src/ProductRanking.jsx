@@ -71,10 +71,13 @@ function SyncButton({ onDone }) {
 
 function WeeklyChart({ items, rowKey, level, days, company, channel, catalog, label, onClose }) {
   const [metric, setMetric] = useState("usd");
+  const [picked, setPicked] = useState(-1); // 01/12 (Felipe): en el celular no hay «pasar el mouse»: se toca la barra y se ve el valor
   const series = useMemo(() => weeklySeries(items, { key: rowKey, level, days, company, channel, catalog }), [items, rowKey, level, days, company, channel, catalog]);
   const values = series.rows.map((row) => (metric === "units" ? row.units : row.usd));
   const max = Math.max(0, ...values);
   const fmtWeek = (week) => `${week.slice(8, 10)}/${week.slice(5, 7)}`;
+  const shownAt = picked >= 0 && picked < series.rows.length ? picked : series.rows.length - 1;
+  const current = series.rows[shownAt];
   return (
     <section className="ranking-weekly" aria-label={`Semanas de ${label}`}>
       <div className="ranking-weekly-head">
@@ -85,12 +88,13 @@ function WeeklyChart({ items, rowKey, level, days, company, channel, catalog, la
         </div>
         <button type="button" className="secondary" onClick={onClose}>Cerrar</button>
       </div>
-      <div className="ranking-weeks" role="img" aria-label="Ventas por semana">
+      {current && <p className="ranking-readout small" role="status">Semana del <b>{fmtWeek(current.week)}</b>: <b>{money(current.usd)}</b> · {units(current.units)}{picked < 0 ? <span className="muted"> · tocá una barra para ver otra semana</span> : null}</p>}
+      <div className="ranking-weeks" aria-label="Ventas por semana">
         {series.rows.map((row, index) => (
-          <div key={row.week} className="ranking-week" title={`Semana del ${fmtWeek(row.week)}: ${money(row.usd)} · ${units(row.units)}`}>
+          <button type="button" key={row.week} className={`ranking-week${index === shownAt ? " is-picked" : ""}`} aria-pressed={index === shownAt} aria-label={`Semana del ${fmtWeek(row.week)}: ${money(row.usd)}, ${units(row.units)}`} title={`Semana del ${fmtWeek(row.week)}: ${money(row.usd)} · ${units(row.units)}`} onClick={() => setPicked(index)}>
             <i style={{ height: `${max > 0 && values[index] > 0 ? Math.max(3, (values[index] / max) * 100) : 0}%` }} />
             <span>{fmtWeek(row.week)}</span>
-          </div>
+          </button>
         ))}
       </div>
       {series.byCompany.length > 1 && <p className="muted small">Por razón social: {series.byCompany.map((row) => `${row.name} ${money(row.usd)}`).join(" · ")}</p>}

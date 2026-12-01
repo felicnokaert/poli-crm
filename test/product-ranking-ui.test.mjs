@@ -44,3 +44,23 @@ test('Ranking: muestra productos ordenados, cambia a rubros y avisa si falta la 
     await waitFor(() => assert.ok(screen.getByText(/falta aplicar la migración/)));
   } finally { cleanup(); }
 });
+
+test('Ranking: al tocar un producto y una barra de la semana se ve el valor (celular, 01/12)', async () => {
+  try {
+    const tables = {
+      contabilium_items: [{ company: 'POLIPLAST', fecha: today, signo: 1, codigo: 'IF-1517', nombre: 'iso', cantidad: 2, neto: 1000 }],
+      catalog_variants: [{ sku: 'IF-1517', product_id: 'P1' }],
+      catalog_products: [{ id: 'P1', name: '1517 ISO Visco Mol', family: 'Poliuretano' }],
+    };
+    render(React.createElement(ProductRanking, { supabase: fakeSupabase(tables) }));
+    await waitFor(() => assert.ok(screen.getByText('1517 ISO Visco Mol')));
+    fireEvent.click(document.querySelector('.ranking-bar'));
+    await waitFor(() => assert.ok(document.querySelector('.ranking-readout')));
+    assert.match(document.querySelector('.ranking-readout').textContent, /tocá una barra/);
+    const weeks = document.querySelectorAll('button.ranking-week');
+    assert.ok(weeks.length >= 2);
+    fireEvent.click(weeks[0]);
+    assert.equal(weeks[0].getAttribute('aria-pressed'), 'true');
+    assert.doesNotMatch(document.querySelector('.ranking-readout').textContent, /tocá una barra/);
+  } finally { cleanup(); }
+});

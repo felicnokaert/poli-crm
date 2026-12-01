@@ -6,7 +6,6 @@ import { ars, rarePrice } from "./quote-model.mjs";
 import { bulkChange, rareList, diffTiers, isWholesaleList, tiersByList, validateMinimum, validatePayment, validateTiers } from "./price-admin.mjs";
 import { arToday } from "./ar-date.mjs";
 import { PricingEngine } from "./PricingEngine.jsx";
-import { PriceControl } from "./PriceControl.jsx";
 
 // Precios y condiciones del cotizador (26/11, solo administradores). Lo que se guarda acá lo usa el cotizador de toda la
 // empresa en la próxima cotización. En el link de prueba nada se guarda (se ve cómo quedaría).
@@ -360,9 +359,9 @@ function Bulk({ supabase, who }) {
   );
 }
 
-const SECTIONS = [["control", "Control de precios"], ["motor", "Motor de precios"], ["precios", "Precios por producto"], ["lote", "Cambio por lote"], ["pagos", "Formas de pago"], ["minimos", "Mínimos mayoristas"]];
+const SECTIONS = [["motor", "Motor de precios"], ["precios", "Precios por producto"], ["lote", "Cambio por lote"], ["pagos", "Formas de pago"], ["minimos", "Mínimos mayoristas"]];
 
-export function PriceAdmin({ supabase, who = "", clients = [] , initialSection = "control" }) {
+export function PriceAdmin({ supabase, who = "", clients = [] , initialSection = "precios" }) {
   const [section, setSection] = useState(initialSection);
   return (
     <div className="content-stack price-admin">
@@ -371,7 +370,6 @@ export function PriceAdmin({ supabase, who = "", clients = [] , initialSection =
         {SECTIONS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={section === id} className={section === id ? "selected" : ""} onClick={() => setSection(id)}>{label}</button>)}
       </div>
       <select className="price-admin-select" value={section} onChange={(event) => setSection(event.target.value)} aria-label="Precios y condiciones">{SECTIONS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
-      {section === "control" && <PriceControl supabase={supabase} />}
       {section === "motor" && <PricingEngine supabase={supabase} clients={clients} />}
       {section === "precios" && <Prices supabase={supabase} who={who} />}
       {section === "lote" && <Bulk supabase={supabase} who={who} />}

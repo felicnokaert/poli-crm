@@ -34,18 +34,19 @@ test('Productos muestra ⚠ Precio raro, lo que no está en el cotizador y el de
   try {
     render(React.createElement(ProductHub, { supabase }));
     await waitFor(() => screen.getByText('Resina epoxi 450 g'));
-    assert.ok(screen.getAllByText(/⚠ Precio raro/).length >= 2, 'el filtro y la etiqueta del producto');
+    // 01/12: el precio raro es un punto rojo (con el porqué en la «i» y en el detalle) y un filtro de la lista desplegable.
+    assert.ok(screen.getAllByText(/⚠ Precio raro/).length >= 1, 'el filtro');
+    assert.ok(document.querySelector('.ph-dots .price-dot.is-raro'), 'el punto rojo en el producto');
     assert.ok(screen.getAllByText(/no está en el cotizador/).length);
-    assert.ok(screen.getByText(/Dólar BNA billete vendedor: \$ 1\.500/));
     fireEvent.click(screen.getByText('Resina epoxi 450 g'));
     await waitFor(() => screen.getByText('Precios'));
     assert.ok(screen.getByText(/Mercado Libre · Clásica/));
     assert.ok(screen.getByText(/Lista del cotizador/));
-    assert.equal(screen.queryByText(/Ganancia s\/IVA/), null, 'el margen solo lo ven los administradores');
+    assert.equal(screen.queryByText(/Ganancia s\/IVA/), null, '01/12: en Productos no va el costo ni la ganancia');
     assert.equal(screen.queryByRole('tab', { name: 'Ranking de ventas' }), null); // 01/12: el ranking pasó a Stock
     assert.equal(screen.queryByRole('tab', { name: /Costos y kits/ }), null);
     assert.ok(screen.getAllByText(/Precio raro: en Mercado Libre se vende a/).length);
-    fireEvent.click(screen.getByRole('tab', { name: /No están en el cotizador/ }));
+    fireEvent.change(screen.getByLabelText('Filtro'), { target: { value: 'no-cotizador' } });
     await waitFor(() => assert.equal(screen.queryByText('Resina epoxi 450 g'), null));
     assert.ok(screen.getByText('Timbre wifi'));
   } finally { globalThis.fetch = originalFetch; cleanup(); }

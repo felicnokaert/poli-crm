@@ -145,10 +145,9 @@ export function buildProductHub({ variants = [], listPrices = {}, photos = {}, i
     const amount = Number(cost.cost);
     if (Number.isFinite(amount) && amount > 0) row.cost = { amount, currency: cost.currency === 'ARS' ? 'ARS' : 'USD', source: cost.source || '', usd: cost.currency === 'ARS' ? (dollar ? amount / dollar : null) : amount };
     const final = Number(cost.detail?.precioFinal) || Number(cost.detail?.precio) || 0;
-    if (final > 0 && cost.source === 'contabilium') {
-      const currency = cost.currency === 'ARS' ? 'ARS' : 'USD';
-      row.contabilium = { price: final, currency, ars: round(currency === 'USD' ? (dollar ? final * dollar : null) : final) };
-    }
+    // 01/12: el PRECIO de venta de Contabilium siempre está en pesos (la moneda del concepto es la del costo): antes se
+    // multiplicaba por el dólar y salían precios de $ 59 millones.
+    if (final > 0 && cost.source === 'contabilium') row.contabilium = { price: final, currency: 'ARS', ars: round(final) };
   }
   for (const kit of kits) {
     const sku = normSku(kit.sku);

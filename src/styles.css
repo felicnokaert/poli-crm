@@ -2565,3 +2565,17 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 .price-dot.is-canal, .price-dot.is-sin { background: #9aa0a6; }
 .price-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 4px 0 8px; color: var(--color-text-gray); }
 .price-legend span { display: inline-flex; align-items: center; gap: 5px; }
+
+/* 01/12 · Productos compacto: foto chica (la grande en el detalle), puntos de color del control de precios, filtro desplegable */
+.product-hub .ph-head { grid-template-columns: 26px 36px minmax(0, 1fr) auto; gap: 10px; padding: 8px 10px; }
+.product-hub .ph-photo { width: 36px; height: 36px; border-radius: 6px; font-size: 8px; }
+.product-hub .ph-dots { justify-content: center; }
+.product-hub .ph-prices-strip { margin: 3px 0 0; font-size: 12.5px; }
+.product-hub .ph-photo-big { display: block; max-width: min(220px, 100%); max-height: 220px; border-radius: 10px; object-fit: contain; margin-bottom: 8px; background: #f1f1f2; }
+.ph-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.ph-toolbar input, .ph-toolbar select { flex: 1 1 220px; min-width: 0; }
+@media (max-width: 760px) {
+  .product-hub .ph-head { grid-template-columns: 22px 32px minmax(0, 1fr) auto; gap: 8px; }
+  .product-hub .ph-photo { width: 32px; height: 32px; }
+  .product-hub .ph-prices-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

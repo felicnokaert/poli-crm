@@ -117,6 +117,13 @@ Ideas nuevas (30/11):
 - Compras: proveedores de Contabilium (la única ruta que responde) para elegir el proveedor de la orden y completar su CUIT.
 - Cotizaciones que se cierran: volver a medirlo con las cotizaciones del cotizador (ya no con la COT), cruzando por CUIT contra facturas y COT.
 
+Idea nueva (1/12, Felipe): **Depósito en 3D**
+- Qué: una maqueta 3D del depósito (Villa Domínico; después Mar del Plata) armada a partir de fotos reales, para ver pasillos, racks, niveles y zonas (carga, expedición, dosificado).
+- Paso 1, rápido y sin costo: sacar fotos de varios ángulos (pasillos, racks, altura, zona de carga), con algo de escala en la foto (un pallet, un autoelevador o una persona), más un croquis con medidas aproximadas (largo, ancho, alto). Con eso Claude arma una maqueta web interactiva en Three.js (rotar, zoom, etiquetas por sector) que se puede mostrar dentro de la app.
+- Paso 2, cuando Logística tenga ubicaciones: conectar la maqueta al stock. Al tocar un rack se ve qué hay y cuánto; sirve de base para el pedido de Diego (zonas, pasillos y preparador por familia para ordenar Etiquetas) y para el conteo por ubicación.
+- Opcional, para planos o renders de calidad: Blender con Blender MCP en la compu de Felipe (exporta .obj o .fbx). No hace falta para usarlo en la app.
+- Falta: las fotos, el croquis con medidas y decidir si primero se hace solo la maqueta o ya con stock por ubicación.
+
 ## Etapas
 
 0. **Nombre**: «CRM» pasa a «Poliplast App» en toda la app (títulos, menú, guía, asistente, manifest). Rápido y sin riesgo.

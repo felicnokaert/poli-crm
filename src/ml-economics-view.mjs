@@ -36,10 +36,16 @@ export function economicsView({ items = [], economics = [], listPrices = {}, sku
     const sku = skus[item.id] || '';
     const list = sku ? listInPesos(listPrices[sku] || null, dollar) : null;
     // 1/12: el costo viene buscado por publicación (`item:<id>`, SKU de variación y packs); si no, por SKU como antes.
-    const fallback = e?.unit_cost == null ? productCosts[`item:${item.id}`] || (sku ? productCosts[sku] : null) : null;
-    const cost = e?.unit_cost != null ? Number(e.unit_cost) : fallback?.ars != null ? round(fallback.ars) : fallback?.usd != null && dollar?.rate > 0 ? round(fallback.usd * dollar.rate) : null;
-    const costSource = e?.unit_cost != null ? 'manual' : fallback && cost != null ? fallback.source : null;
-    const netWithoutVat = net == null ? null : net / (1 + vat);
+    // 1/12 (contrato): manda el costo del SKU (v_costo_sku); el cargado a mano en la publicación solo si el SKU no tiene.
+    const fallback = productCosts[`item:${item.id}`] || (sku ? productCosts[sku] : null);
+    const skuCost = fallback?.ars != null ? round(fallback.ars) : fallback?.usd != null && dollar?.rate > 0 ? round(fallback.usd * dollar.rate) : null;
+    const manual = e?.unit_cost != null ? Number(e.unit_cost) : null;
+    const cost = skuCost != null ? skuCost : manual;
+    const costSource = skuCost != null ? fallback.source || 'contabilium' : manual != null ? 'manual' : null;
+    const manualIgnored = skuCost != null && manual != null;
+    // Sin comisión o sin envío medidos, la ganancia queda «sin medir» (nunca se cuenta como 0).
+    const measured = net != null && shipping != null;
+    const netWithoutVat = measured ? net / (1 + vat) : null;
     rows.push({
       item, sku, units, perDay: round(perDay), stock, daysLeft,
       restock: stock === 0 && units > 0 ? 'sin stock' : daysLeft != null && daysLeft <= RESTOCK_DAYS ? `${daysLeft} días` : '',
@@ -54,6 +60,8 @@ export function economicsView({ items = [], economics = [], listPrices = {}, sku
       cost, costSource,
       costVia: costSource && costSource !== 'manual' ? fallback?.via || '' : '',
       costEstimated: Boolean(costSource && costSource !== 'manual' && fallback?.estimated),
+      manualIgnored,
+      marginMissing: cost != null && !measured ? (feePerUnit == null ? 'sin medir (sin ventas en 30 días)' : 'sin medir (falta el envío)') : '',
       costMissing: cost == null ? (costStatus[item.id] === 'sin-sku' || (!sku && !costStatus[item.id]) ? 'Sin SKU' : costStatus[item.id] === 'no-en-contabilium' ? 'SKU no está en Contabilium' : fallback?.usd != null && !(dollar?.rate > 0) ? 'Falta el dólar' : '') : '',
       margin: netWithoutVat != null && cost != null ? round(netWithoutVat - cost) : null,
       marginPct: netWithoutVat != null && cost != null && netWithoutVat > 0 ? Math.round(((netWithoutVat - cost) / netWithoutVat) * 1000) / 10 : null,

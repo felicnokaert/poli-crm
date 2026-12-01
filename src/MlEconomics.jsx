@@ -19,6 +19,11 @@ function Title({ item, nickname }) {
 function CostCell({ row, isAdmin, session, onSaved }) {
   const [value, setValue] = useState(row.cost == null ? "" : String(row.cost));
   const [state, setState] = useState("");
+  const sourceLabel = row.costSource === "compra" ? "última compra" : row.costSource === "manual" ? "a mano" : row.costEstimated ? "Contabilium (estimado)" : "Contabilium";
+  // 1/12 (contrato del costo único): si el SKU tiene costo, ese manda y no se edita acá (se corrige en Stock → Costos y kits).
+  if (row.cost != null && row.costSource && row.costSource !== "manual") {
+    return <span className="ml-cost">{money(row.cost)} <span className="muted small" title={`Sale de Stock → Costos y kits${row.costVia ? ` (SKU ${row.costVia})` : ""}.`}>{sourceLabel}</span>{isAdmin && row.manualIgnored ? <div className="muted small">Lo cargado a mano en esta publicación no se usa: el SKU ya tiene costo.</div> : null}</span>;
+  }
   if (!isAdmin) return row.cost == null ? <span className="muted small">{row.costMissing || "—"}</span> : money(row.cost);
   async function save() {
     setState("…");
@@ -29,7 +34,7 @@ function CostCell({ row, isAdmin, session, onSaved }) {
   return (
     <span className="ml-cost">
       <input inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} onBlur={() => { if (value !== (row.cost == null ? "" : String(row.cost))) save(); }} placeholder="costo + IVA" aria-label={`Costo de ${row.item.title}`} />
-      {row.costSource && row.costSource !== "manual" ? <span className="muted small" title={`Sale de Stock → Costos y kits${row.costVia ? ` (SKU ${row.costVia})` : ""}. Si lo cambiás acá, queda cargado a mano para esta publicación.`}> {row.costSource === "compra" ? "última compra" : row.costEstimated ? "Contabilium (estimado)" : "Contabilium"}</span> : null}
+      {row.costSource === "manual" ? <span className="muted small" title="El SKU no tiene costo en Stock → Costos y kits: vale el cargado a mano en esta publicación."> a mano</span> : null}
       {row.cost == null && row.costMissing ? <span className="muted small"> {row.costMissing}</span> : null}
       {state && <span className="muted small">{state}</span>}
     </span>
@@ -89,7 +94,7 @@ export function MlEconomics({ supabase, session, isAdmin, items = [], seller = "
                 <td><strong>{money(row.net)}</strong><div className="muted small">{pct(row.netPct)}</div></td>
                 <td>{row.list ? <>{money(row.list.gross)}{row.list.usd != null && <div className="muted small">USD {row.list.usd.toLocaleString("es-AR")}</div>}<div className={`small ${row.vsList < 0 ? "ml-below" : "muted"}`}>{row.vsList > 0 ? "+" : ""}{pct(row.vsList)}</div></> : <span className="muted small">{row.sku ? (state.listPrices[row.sku] ? "sin dólar del día" : "sin precio") : "sin SKU"}</span>}</td>
                 <td><CostCell row={row} isAdmin={isAdmin} session={session} onSaved={onSaved} /></td>
-                <td>{row.margin == null ? "—" : row.checkCost ? <span className="ml-below small" title="Un margen así casi siempre es un costo cargado en dólares o por pack. Cargalo en pesos, + IVA, por unidad.">Revisar costo</span> : <>{money(row.margin)}<div className="muted small">{pct(row.marginPct)}</div></>}</td>
+                <td>{row.margin == null ? (row.marginMissing ? <span className="muted small">{row.marginMissing}</span> : "—") : row.checkCost ? <span className="ml-below small" title="Un margen así casi siempre es un costo cargado en dólares o por pack. Cargalo en pesos, + IVA, por unidad.">Revisar costo</span> : <>{money(row.margin)}<div className="muted small">{pct(row.marginPct)}</div></>}</td>
               </tr>
             ))}</tbody>
           </table></div>

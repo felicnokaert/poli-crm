@@ -107,11 +107,21 @@ test('Stock: lo que sale por remito después del conteo se descuenta del depósi
   assert.equal(salidoDesde(sal, 'BLNE-10-1', 'mdq', '2026-11-15T10:00:00Z'), 1);
 });
 
-test('Entregas parciales: lo que sale de PANAMERICANA (terceros) no aparece, ni el remito ni la factura que cubre', async () => {
+test('Entregas parciales: lo que sale de PANAMERICANA (terceros) se ve y compensa, marcado como de terceros', async () => {
   const { conciliar, porRemito } = await import('../src/entregas-parciales.mjs');
   const facturas = [{ id: 'h', company: 'FOAMFACTORY', numero: 'COT 0009-00000077', fecha: '2026-11-30', cuit: '30715305328', cliente: 'HEADWAY', tipo: 'COT', lineas: [{ sku: 'BLNE-10-1', cantidad: 500 }, { sku: '1001-ENVIO', nombre: 'ENVIOS', cantidad: 1 }] }];
   const remitos = [{ id: 'r', numero: '0009-00000035', fecha: '2026-11-30', cuit: '30715305328', cliente: 'HEADWAY', deposito: 'PANAMERICANA', items: [{ codigo: 'BLNE-10-1', cantidad: 500 }] }];
   const res = conciliar({ facturas, remitos });
-  assert.equal(res.clientes.length, 0);
-  assert.equal(porRemito(res).length, 0);
+  const [x] = porRemito(res);
+  assert.equal(x.remito.tercero, true);
+  assert.equal(x.facturas[0].estado, 'por-confirmar');
+  assert.equal(x.facturas[0].pendiente, 0);
+});
+
+test('Entregas parciales: asociar a mano una factura vieja (caso Lacus Latina, FCA del 03/09)', async () => {
+  const { vinculosAsociados } = await import('../src/entregas-parciales.mjs');
+  const remito = { id: 'r', items: [{ codigo: '25', cantidad: 25, descripcion: '740T 740T POLI-PLUS 740 IR POLI-PLUS 740 IR' }, { codigo: 'ISO', cantidad: 25, descripcion: 'PM TAM ISO PM' }] };
+  const factura = { id: 'POLIPLAST|180117560', numero: 'FCA 0006-00011202', lineas: [{ sku: 'ISOPMTAM', cantidad: 25 }, { sku: '740T', cantidad: 25 }] };
+  const v = vinculosAsociados(remito, factura);
+  assert.deepEqual(v.map((x) => [x.sku, x.cantidad]).sort(), [['740T', 25], ['ISOPMTAM', 25]]);
 });

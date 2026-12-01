@@ -2428,3 +2428,9 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 .order-message { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--color-border, #e3e3e6); resize: vertical; }
 .order-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .order-actions a { text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.entregas-parciales .ep-asociar { margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-sm, 8px); background: #f6f6f7; }
+.entregas-parciales .ep-lista { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 4px; }
+.entregas-parciales .ep-elegir { all: unset; cursor: pointer; display: block; width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--color-border, #e3e3e5); background: var(--color-white, #fff); font-size: 13px; }
+.entregas-parciales .ep-elegir:hover, .entregas-parciales .ep-elegir:focus-visible { border-color: var(--brand-red, #ed1c24); }
+:root[data-theme="dark"] .entregas-parciales .ep-asociar { background: #26262a; }
+:root[data-theme="dark"] .entregas-parciales .ep-elegir { background: #1c1c1f; border-color: #333; }

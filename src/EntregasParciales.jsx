@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Pager, usePaged } from "./Pager.jsx";
-import { conciliar, vinculosSugeridos, porRemito, vinculosDelRemito, vinculosAsociados, DESDE_PARCIALES } from "./entregas-parciales.mjs";
+import { conciliar, vinculosSugeridos, porRemito, vinculosDelRemito, planAsociacion, motivoSinConfirmar, DESDE_PARCIALES } from "./entregas-parciales.mjs";
 import { useConfirm } from "./ConfirmDialog.jsx";
 
 const shortDate = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}` : "—");
@@ -117,7 +117,9 @@ export default function EntregasParciales({ supabase, soloLectura = false }) {
   const [abierto, setAbierto] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState("");
-  const [asociar, setAsociar] = useState(null); // { item, lista, cargando }
+  const [asociar, setAsociar] = useState(null); // { item, lista, cargando, elegida, plan }
+  const [confirmando, setConfirmando] = useState(null); // { item, filas }
+  const [ultimo, setUltimo] = useState(null); // { ids, texto } para «Deshacer»
 
   const recargar = useCallback(async () => {
     setError("");
@@ -153,19 +155,34 @@ export default function EntregasParciales({ supabase, soloLectura = false }) {
     if (!filas.length) { setAviso("No hay productos en común entre el remito y esa factura."); return false; }
     setOcupado(true); setAviso("");
     const rows = filas.map((f) => ({ ...f, cliente_cuit: cliente.cuit || "", factura_company: String(f.factura_id || "").split("|")[0] || "", factura_numero: f.factura_numero || "" }));
-    const { error: e } = await supabase.from("entregas_compensaciones").insert(rows);
+    const { data: hechos, error: e } = await supabase.from("entregas_compensaciones").insert(rows).select("id");
     setOcupado(false);
     if (e) { setAviso(`No se pudo guardar: ${e.message}`); return false; }
     await recargar();
-    return true;
+    return (hechos || []).map((h) => h.id);
+  };
+  const deshacerUltimo = async () => {
+    if (!ultimo?.ids?.length) return;
+    setOcupado(true);
+    const { error: e } = await supabase.from("entregas_compensaciones").delete().in("id", ultimo.ids);
+    setOcupado(false);
+    if (e) setAviso(`No se pudo deshacer: ${e.message}`); else { setUltimo(null); recargar(); }
   };
   const copiarAviso = async (c) => {
     try { await navigator.clipboard.writeText(avisoComercial(c, sinFacturaOk)); setAviso("Aviso copiado: pegalo en WhatsApp."); } catch { setAviso("No se pudo copiar."); }
   };
-  const confirmarRemito = (item) => guardarFilas(item.facturas.flatMap((f) => vinculosDelRemito(f, item.remito.id).map((v) => ({ ...v, factura_numero: f.numero }))), item.cliente);
+  // 01/12 (Felipe): todo en dos pasos: primero se ve el resumen, después «Guardar»; y un «Deshacer» corto después.
+  const pedirConfirmar = (item) => { setAsociar(null); setConfirmando({ item, filas: item.facturas.flatMap((f) => vinculosDelRemito(f, item.remito.id).map((v) => ({ ...v, factura_numero: f.numero }))) }); };
+  const guardarConfirmar = async () => {
+    const { item, filas } = confirmando;
+    const ids = await guardarFilas(filas, item.cliente);
+    if (ids) { setConfirmando(null); setUltimo({ ids, texto: `Remito ${item.remito.numero}: confirmado.` }); }
+  };
   const noLlevaFactura = async (r, cliente) => {
     const ok = await confirm({ title: "Remito sin factura", message: `¿El remito ${r.numero} no lleva factura (muestra, cambio, garantía)?`, confirmLabel: "Sí, no lleva factura" });
-    if (ok) guardarFilas([{ factura_id: null, remito_id: r.id, sku: "", cantidad: 0, motivo: "No lleva factura" }], cliente);
+    if (!ok) return;
+    const ids = await guardarFilas([{ factura_id: null, remito_id: r.id, sku: "", cantidad: 0, motivo: "No lleva factura" }], cliente);
+    if (ids) setUltimo({ ids, texto: `Remito ${r.numero}: marcado «no lleva factura».` });
   };
   const deshacer = async (factura) => {
     const ids = (datos?.vinculos || []).filter((v) => v.factura_id === factura.id).map((v) => v.id);
@@ -179,24 +196,32 @@ export default function EntregasParciales({ supabase, soloLectura = false }) {
   };
   // «Asociar factura»: lista las facturas del cliente (de cualquier fecha) para elegir a mano
   const abrirAsociar = async (item) => {
+    setConfirmando(null);
     setAsociar({ item, lista: [], cargando: true });
     try { setAsociar({ item, lista: await facturasDelCliente(supabase, item.cliente), cargando: false }); }
     catch (e) { setAsociar({ item, lista: [], cargando: false, error: e.message || String(e) }); }
   };
+  // tocar una factura solo la SELECCIONA y muestra el resumen; «Guardar asociación» la graba
   const elegirFactura = async (row) => {
-    const [f] = await armarFacturas(supabase, [row]);
-    if (!f) { setAviso("Esa factura no tiene productos leídos todavía."); return; }
+    const key = `${row.company}|${row.id}`;
+    if (asociar.elegida === key) { setAsociar({ ...asociar, elegida: "", plan: null, factura: null }); return; }
+    const [f] = await armarFacturas(supabase, [row]).catch(() => []);
     const remitoOriginal = datos.remitos.find((r) => r.id === asociar.item.remito.id);
-    if (await guardarFilas(vinculosAsociados(remitoOriginal, f), asociar.item.cliente)) setAsociar(null);
+    const plan = f ? planAsociacion(remitoOriginal, f, datos.vinculos) : { vinculos: [], resumen: [], motivo: "Esa factura todavía no tiene productos leídos de Contabilium." };
+    setAsociar({ ...asociar, elegida: key, plan, factura: f || { numero: `${row.tipo} ${row.numero}` } });
+  };
+  const guardarAsociacion = async () => {
+    const ids = await guardarFilas(asociar.plan.vinculos, asociar.item.cliente);
+    if (ids) { setUltimo({ ids, texto: `Remito ${asociar.item.remito.numero} ↔ ${asociar.factura.numero}: guardado.` }); setAsociar(null); }
   };
 
-  const Remito = ({ item }) => {
+  const remitoCard = (item) => {
     const { remito: r, cliente: c, facturas } = item;
     const sinFac = r.estado === "sin-factura" && !sinFacturaOk.has(r.id);
     const [label, tone] = sinFacturaOk.has(r.id) ? ["No lleva factura", ""] : ESTADO_R[r.estado];
     const hayParaConfirmar = facturas.some((f) => vinculosDelRemito(f, r.id).length);
     return (
-      <div className="ep-remito">
+      <div key={r.id} className="ep-remito">
         <div className="ep-doc-head"><span><strong>Remito {r.numero}</strong> · {shortDate(r.fecha)}{r.deposito ? ` · ${r.deposito}` : ""}{r.tercero ? <span className="muted small"> (de terceros: no descuenta stock)</span> : null}</span><span className={`badge ${tone}`}>{label}</span></div>
         <ul className="ep-items">{r.lineas.map((l, i) => <li key={i}>{l.sku ? <strong>{l.sku}</strong> : <span className="muted">{l.texto}</span>} × {qty(l.cantidad)}{l.sinFactura ? <span className="ep-falta"> · {qty(l.sinFactura)} sin factura</span> : null}</li>)}</ul>
         {facturas.map((f) => {
@@ -212,16 +237,30 @@ export default function EntregasParciales({ supabase, soloLectura = false }) {
           );
         })}
         {!soloLectura ? <div className="ep-acciones">
-          {hayParaConfirmar ? <button type="button" className="primary" disabled={ocupado} onClick={() => confirmarRemito(item)}>Confirmar</button> : null}
-          {sinFac || hayParaConfirmar ? <button type="button" className="secondary" disabled={ocupado} onClick={() => abrirAsociar(item)}>Asociar factura</button> : null}
+          {hayParaConfirmar ? <button type="button" className="primary" disabled={ocupado} onClick={() => pedirConfirmar(item)}>Confirmar</button> : r.estado !== "compensado" && !sinFacturaOk.has(r.id) ? <span className="muted small ep-motivo">{motivoSinConfirmar(r, facturas)}</span> : null}
+          {r.estado !== "compensado" ? <button type="button" className="secondary" disabled={ocupado} onClick={() => abrirAsociar(item)}>Asociar factura</button> : null}
           {sinFac ? <button type="button" className="ghost" disabled={ocupado} onClick={() => noLlevaFactura(r, c)}>No lleva factura</button> : null}
         </div> : null}
         {asociar?.item.remito.id === r.id ? (
           <div className="ep-asociar">
             <div className="ep-doc-head"><strong>Facturas de {c.cliente || c.cuit}</strong><button type="button" className="ghost" onClick={() => setAsociar(null)}>Cerrar</button></div>
             {asociar.cargando ? <p className="muted small">Buscando…</p> : asociar.error ? <p className="form-notice">{asociar.error}</p> : !asociar.lista.length ? <p className="muted small">No encontré facturas de este cliente.</p> : (
-              <ul className="ep-lista">{asociar.lista.map((row) => <li key={`${row.company}|${row.id}`}><button type="button" className="ep-elegir" disabled={ocupado} onClick={() => elegirFactura(row)}><strong>{row.tipo} {row.numero}</strong> · {shortDate(row.fecha)}/{String(row.fecha || "").slice(2, 4)} · {row.company}{row.total != null ? ` · $ ${Number(row.total).toLocaleString("es-AR", { maximumFractionDigits: 0 })}` : ""}</button></li>)}</ul>
+              <ul className="ep-lista">{asociar.lista.map((row) => { const key = `${row.company}|${row.id}`; const sel = asociar.elegida === key; return <li key={key}><button type="button" className={`ep-elegir${sel ? " is-selected" : ""}`} aria-pressed={sel} disabled={ocupado} onClick={() => elegirFactura(row)}>{sel ? "✓ " : ""}<strong>{row.tipo} {row.numero}</strong> · {shortDate(row.fecha)}/{String(row.fecha || "").slice(2, 4)} · {row.company}{row.total != null ? ` · $ ${Number(row.total).toLocaleString("es-AR", { maximumFractionDigits: 0 })}` : ""}</button></li>; })}</ul>
             )}
+            {asociar.plan ? (
+              <div className="ep-resumen">
+                {asociar.plan.motivo ? <p className="small ep-motivo">No se puede: {asociar.plan.motivo}</p> : <>
+                  <p className="small"><strong>Remito {r.numero} ↔ {asociar.factura.numero}:</strong> {asociar.plan.resumen.map((x) => `${qty(x.cantidad)} ${x.sku} (queda pendiente ${qty(x.quedaPendiente)})`).join(" · ")}</p>
+                  <div className="ep-acciones"><button type="button" className="primary" disabled={ocupado} onClick={guardarAsociacion}>Guardar asociación</button><button type="button" className="ghost" onClick={() => setAsociar({ ...asociar, elegida: "", plan: null, factura: null })}>Elegir otra</button></div>
+                </>}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+        {confirmando?.item.remito.id === r.id ? (
+          <div className="ep-resumen">
+            <p className="small"><strong>Confirmar remito {r.numero}:</strong> {confirmando.filas.map((v) => `${qty(v.cantidad)} ${v.sku} → ${v.factura_numero}`).join(" · ")}</p>
+            <div className="ep-acciones"><button type="button" className="primary" disabled={ocupado} onClick={guardarConfirmar}>Guardar</button><button type="button" className="ghost" onClick={() => setConfirmando(null)}>Cancelar</button></div>
           </div>
         ) : null}
       </div>
@@ -233,6 +272,7 @@ export default function EntregasParciales({ supabase, soloLectura = false }) {
       <div className="panel-head"><div><span className="eyebrow">Entregas</span><h2>Entregas parciales</h2></div></div>
       {error ? <p className="form-notice">{error}</p> : null}
       {aviso ? <p className="form-notice">{aviso}</p> : null}
+      {ultimo ? <p className="form-notice ep-ultimo">{ultimo.texto} <button type="button" className="ghost" disabled={ocupado} onClick={deshacerUltimo}>Deshacer</button> <button type="button" className="ghost" onClick={() => setUltimo(null)}>Listo</button></p> : null}
       {!res ? <p className="muted">Cargando…</p> : <>
         <div className="ep-kpis">
           <button type="button" className={filtro === "por-confirmar" ? "selected" : ""} onClick={() => setFiltro(filtro === "por-confirmar" ? "alertas" : "por-confirmar")}><b>{totales.porConfirmar}</b><span>Por confirmar</span></button>
@@ -259,7 +299,7 @@ export default function EntregasParciales({ supabase, soloLectura = false }) {
               </button>
               {open ? (
                 <div className="ep-detalle">
-                  {rems.map((item) => <Remito key={item.remito.id} item={item} />)}
+                  {rems.map((item) => remitoCard(item))}
                   {sueltas.length ? <>
                     <h4>Facturas con mercadería pendiente</h4>
                     {sueltas.map((f) => <div key={f.id} className="ep-doc"><div className="ep-doc-head"><span><strong>{f.numero}</strong> · {shortDate(f.fecha)}</span><span className="badge danger">Falta {f.lineas.filter((l) => l.pendiente > 0).map((l) => `${qty(l.pendiente)} ${l.sku}`).join(", ")}</span></div></div>)}

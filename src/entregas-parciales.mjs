@@ -20,10 +20,12 @@ export const esFacturaDeStock = (tipo = '') => /^FC/.test(tipo) || tipo === 'COT
 export const esNotaDeCredito = (tipo = '') => /^NC/.test(tipo);
 /** Desde cuándo cuenta (Felipe 30/11 noche: «arranque en 0, todo lo de atrás ya está»). */
 export const DESDE_PARCIALES = '2026-11-01';
-/** POLIOCHO punto de venta 0003 NO lleva remito (sale de MAS TIN con su transporte): fuera de la compensación. */
 /** Depósitos de terceros (PANAMERICANA…). Felipe 30/11: sus remitos SÍ se ven y compensan como cualquiera, pero NO descuentan
  *  stock: el stock solo lo descuentan los remitos de Villa Domínico y Mar del Plata (Stock → salidasPorRemito). */
 export const esDepositoTercero = (dep = '') => /panamericana/i.test(String(dep));
+/** POLIOCHO punto de venta 0003: la venta que sale de MAS TIN NO pasa por Entregas, así que esas facturas no se muestran
+ *  como «pendientes». Pero si alguien subió a Entregas un remito de POLIOCHO (movimos stock nuestro), se asocia y cuenta
+ *  como cualquiera (Felipe 01/12). */
 export const fueraDeCompensacion = (f = {}) => String(f.company || '').toUpperCase() === 'POLIOCHO' && puntoDeVenta(f.numero) === '0003';
 /** Renglones que NO son mercadería (Felipe 30/11: las COT suelen traer «IMPUESTO INTERNO», que no es producto ni mueve stock). */
 export const noEsProducto = (l = {}) => /impuesto|percepci|descuento|flete|env[ií]o/i.test(`${l.nombre || ''}`) || /^IMP\.?\s?INT|^IMPINTERNO$/i.test(String(l.sku || '').trim());
@@ -47,10 +49,11 @@ export function conciliar({ facturas = [], remitos = [], vinculos = [] } = {}) {
   const grupos = new Map();
   // Mismo cliente = mismo CUIT; si el remito no trae CUIT, por razón social (y si esa razón social tiene CUIT en una factura, se usa ese).
   const cuitPorRazon = new Map();
-  facturas.forEach((f) => { const c = normCuit(f.cuit); const r = normRazon(f.cliente); if (c && r && !cuitPorRazon.has(r)) cuitPorRazon.set(r, c); });
+  // 01/12 (caso DIEGO JOSE DOBAL): la ficha de Contabilium puede no tener CUIT pero el remito sí: el CUIT sale de cualquiera de los dos
+  [...facturas, ...remitos].forEach((f) => { const c = normCuit(f.cuit); const r = normRazon(f.cliente); if (c && r && !cuitPorRazon.has(r)) cuitPorRazon.set(r, c); });
   const clave = (cuit, cliente) => normCuit(cuit) || cuitPorRazon.get(normRazon(cliente)) || (normRazon(cliente) ? `rs:${normRazon(cliente)}` : '');
   const g = (k, cliente) => { if (!grupos.has(k)) grupos.set(k, { clave: k, cuit: k.startsWith('rs:') ? '' : k, cliente: cliente || '', fc: [], nc: [], rem: [] }); const x = grupos.get(k); if (!x.cliente && cliente) x.cliente = cliente; return x; };
-  facturas.forEach((f) => { if (fueraDeCompensacion(f)) return; const k = clave(f.cuit, f.cliente); if (!k) return; (esNotaDeCredito(String(f.tipo || '')) ? g(k, f.cliente).nc : g(k, f.cliente).fc).push(f); });
+  facturas.forEach((f) => { const k = clave(f.cuit, f.cliente); if (!k) return; (esNotaDeCredito(String(f.tipo || '')) ? g(k, f.cliente).nc : g(k, f.cliente).fc).push(f); });
   remitos.forEach((r) => { const k = clave(r.cuit, r.cliente); if (k) g(k, r.cliente).rem.push(r); });
   const conf = vinculos.map((v) => ({ ...v, sku: normSku(v.sku), cantidad: Number(v.cantidad) || 0 }));
   const clientes = [];
@@ -62,9 +65,14 @@ export function conciliar({ facturas = [], remitos = [], vinculos = [] } = {}) {
     // renglones de remito con su producto y cantidad
     const rlineas = x.rem.slice().sort(porFecha).flatMap((r) => (r.items || []).filter((it) => !/descuento/i.test(String(it.codigo || ''))).map((it) => ({ remito: r.id, pv: puntoDeVenta(r.numero), sku: skuDeRenglon(it, skus), texto: `${it.codigo || ''} ${it.descripcion || ''}`.trim(), cantidad: Number(it.cantidad) || 0, confirmado: 0, sugerido: 0 })));
     // 1) lo confirmado a mano
+    // (tope: lo confirmado nunca pasa de lo facturado ni de lo remitido; así un doble guardado no infla nada)
     conf.forEach((v) => {
-      const l = lineas.find((y) => y.factura === v.factura_id && y.sku === v.sku); if (l) l.confirmado += v.cantidad;
-      const rl = rlineas.find((y) => y.remito === v.remito_id && y.sku === v.sku); if (rl) rl.confirmado += v.cantidad;
+      const l = lineas.find((y) => y.factura === v.factura_id && y.sku === v.sku);
+      const rl = rlineas.find((y) => y.remito === v.remito_id && y.sku === v.sku);
+      const cant = Math.min(v.cantidad, l ? l.facturado - l.confirmado : v.cantidad, rl ? rl.cantidad - rl.confirmado : v.cantidad);
+      if (cant <= 0) return;
+      if (l) l.confirmado += cant;
+      if (rl) rl.confirmado += cant;
     });
     // 2) notas de crédito: lo que ya no hay que entregar (de lo más viejo)
     x.nc.forEach((nc) => (nc.lineas || []).filter((l) => !noEsProducto(l)).forEach((l) => { let resto = Math.abs(Number(l.cantidad) || 0); for (const y of lineas) { if (resto <= 0) break; if (y.sku !== normSku(l.sku)) continue; const libre = y.facturado - y.confirmado - y.nc; if (libre <= 0) continue; const usa = Math.min(libre, resto); y.nc += usa; resto -= usa; } }));
@@ -90,7 +98,8 @@ export function conciliar({ facturas = [], remitos = [], vinculos = [] } = {}) {
       const ncIgual = x.nc.filter((nc) => (nc.lineas || []).some((l) => (f.lineas || []).some((fl) => !noEsProducto(fl) && normSku(fl.sku) === normSku(l.sku) && Math.abs(Number(fl.cantidad) || 0) === Math.abs(Number(l.cantidad) || 0)))).map((nc) => nc.numero);
       return { id: f.id, numero: f.numero, fecha: f.fecha, company: f.company, lineas: ls, facturado, confirmado, sugerido, remitido: confirmado + sugerido, pendiente, estado, ncIgual };
     });
-    const fVisibles = fOut;
+    // POLIOCHO 0003 (MAS TIN): solo se ve si un remito de Entregas la tocó (confirmado o sugerido)
+    const fVisibles = fOut.filter((f) => !(fueraDeCompensacion(f) && f.confirmado + f.sugerido <= 0));
     const rOut = x.rem.slice().sort(porFecha).map((r) => {
       const ls = rlineas.filter((l) => l.remito === r.id).map((l) => ({ ...l, sinFactura: Math.max(0, l.cantidad - l.confirmado - l.sugerido) }));
       const sinFactura = ls.reduce((s, l) => s + l.sinFactura, 0); const sugerido = ls.reduce((s, l) => s + l.sugerido, 0);
@@ -123,19 +132,43 @@ export function porRemito(resultado) {
 export const vinculosDelRemito = (factura, remitoId) => vinculosSugeridos(factura).filter((v) => v.remito_id === remitoId);
 
 /** Qué compensa un remito con una factura elegida a mano: cada renglón del remito contra el mismo producto de la factura. */
-export function vinculosAsociados(remito, factura) {
-  const skus = [...new Set((factura.lineas || []).map((l) => normSku(l.sku)).filter(Boolean))];
-  const libre = new Map();
-  (factura.lineas || []).forEach((l) => { const k = normSku(l.sku); libre.set(k, (libre.get(k) || 0) + Math.abs(Number(l.cantidad) || 0)); });
-  const out = [];
+/** Plan de «Asociar factura» (01/12, Felipe: primero se elige, se ve el resumen y recién después se guarda).
+ *  vinculos: los ya guardados (para no pasarse de lo que la factura o el remito tienen libre). Devuelve
+ *  { vinculos, resumen:[{sku, cantidad, quedaPendiente}], motivo }: motivo explica en una línea por qué no se puede. */
+export function planAsociacion(remito = {}, factura = {}, vinculos = []) {
+  const lineas = (factura.lineas || []).filter((l) => !noEsProducto(l));
+  if (!lineas.length) return { vinculos: [], resumen: [], motivo: 'Esa factura todavía no tiene productos leídos de Contabilium.' };
+  const skus = [...new Set(lineas.map((l) => normSku(l.sku)).filter(Boolean))];
+  const libreF = new Map();
+  lineas.forEach((l) => { const k = normSku(l.sku); libreF.set(k, (libreF.get(k) || 0) + Math.abs(Number(l.cantidad) || 0)); });
+  vinculos.filter((v) => v.factura_id === factura.id).forEach((v) => { const k = normSku(v.sku); libreF.set(k, (libreF.get(k) || 0) - (Number(v.cantidad) || 0)); });
+  const yaDelRemito = new Map();
+  vinculos.filter((v) => v.remito_id === remito.id && v.factura_id).forEach((v) => { const k = normSku(v.sku); yaDelRemito.set(k, (yaDelRemito.get(k) || 0) + (Number(v.cantidad) || 0)); });
+  if ([...libreF.values()].every((n) => n <= 0)) return { vinculos: [], resumen: [], motivo: 'Esa factura ya está compensada: no le queda nada pendiente.' };
+  const out = []; let coincide = false;
   for (const it of remito.items || []) {
     const sku = skuDeRenglon(it, skus);
     if (!sku) continue;
-    const cant = Math.min(Number(it.cantidad) || 0, libre.get(sku) || 0);
+    coincide = true;
+    const ya = yaDelRemito.get(sku) || 0;
+    const resto = (Number(it.cantidad) || 0) - ya;
+    yaDelRemito.set(sku, Math.max(0, ya - (Number(it.cantidad) || 0)));
+    const cant = Math.min(resto, Math.max(0, libreF.get(sku) || 0));
     if (cant <= 0) continue;
-    libre.set(sku, libre.get(sku) - cant);
+    libreF.set(sku, libreF.get(sku) - cant);
     out.push({ factura_id: factura.id, factura_numero: factura.numero, remito_id: remito.id, sku, cantidad: cant });
   }
-  return out;
+  if (!coincide) return { vinculos: [], resumen: [], motivo: `Ningún producto del remito coincide con los de esa factura (${skus.slice(0, 4).join(', ')}).` };
+  if (!out.length) return { vinculos: [], resumen: [], motivo: 'Lo de este remito ya está asociado, o esa factura no tiene pendiente de esos productos.' };
+  return { vinculos: out, resumen: out.map((v) => ({ sku: v.sku, cantidad: v.cantidad, quedaPendiente: Math.max(0, libreF.get(v.sku) || 0) })), motivo: '' };
+}
+export const vinculosAsociados = (remito, factura, vinculos = []) => planAsociacion(remito, factura, vinculos).vinculos;
+
+/** Por qué un remito no tiene nada para «Confirmar» (para no dejar botones muertos). */
+export function motivoSinConfirmar(remito = {}, facturas = []) {
+  if (remito.estado === 'compensado') return 'Ya está todo confirmado.';
+  if (!facturas.length) return 'Este cliente no tiene facturas abiertas con estos productos: usá «Asociar factura».';
+  if ((remito.lineas || []).every((l) => !l.sku)) return 'Los productos del remito no coinciden con los de sus facturas: usá «Asociar factura».';
+  return 'Sus facturas abiertas no tienen pendiente de estos productos: usá «Asociar factura» o «No lleva factura».';
 }
 

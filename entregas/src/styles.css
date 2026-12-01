@@ -839,3 +839,6 @@ html.marco-poliplast .main { max-width: none; width: 100%; margin: 0; padding: 0
 .pendientes-cliente .pc-acciones { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .pendientes-cliente .pc-lista { display: grid; gap: 6px; margin-top: 8px; }
 .pendientes-cliente .pc-elegir { text-align: left; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--borde, #e5e5e5); background: transparent; cursor: pointer; font: inherit; font-size: 13px; }
+.pendientes-cliente .pc-elegir.is-selected { border-color: #ed1c24; font-weight: 600; }
+.pendientes-cliente .pc-resumen { margin-top: 8px; padding: 8px 10px; border-radius: 8px; border: 1px dashed var(--borde, #e5e5e5); }
+.pendientes-cliente .pc-motivo { color: #9a5b00; }

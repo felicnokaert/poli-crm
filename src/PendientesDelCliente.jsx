@@ -2,7 +2,7 @@
 // (Facturado · Remitido · Pendiente) y «Asociar factura» para este remito. Misma lógica que Entregas parciales
 // (src/entregas-parciales.mjs); se enchufa en Entregas desde src/EntregasNativa.jsx. Si no hay nada abierto, no muestra nada.
 import { useCallback, useEffect, useState } from "react";
-import { conciliar, normCuit, vinculosAsociados, vinculosDelRemito, DESDE_PARCIALES } from "./entregas-parciales.mjs";
+import { conciliar, normCuit, planAsociacion, vinculosDelRemito, motivoSinConfirmar, DESDE_PARCIALES } from "./entregas-parciales.mjs";
 import { armarFacturas, facturasDelCliente } from "./EntregasParciales.jsx";
 
 const qty = (n) => Number(n || 0).toLocaleString("es-AR", { maximumFractionDigits: 2 });
@@ -43,6 +43,9 @@ export default function PendientesDelCliente({ supabase, pedido, soloLectura = f
   const [lista, setLista] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState("");
+  const [elegida, setElegida] = useState(null); // { key, factura, plan }
+  const [confirmando, setConfirmando] = useState(null); // filas
+  const [ultimo, setUltimo] = useState(null); // ids para «Deshacer»
   const recargar = useCallback(async () => {
     try { setDatos(await cargarCliente(supabase, pedido)); } catch { setDatos({ error: true }); }
   }, [supabase, pedido]);
@@ -59,20 +62,33 @@ export default function PendientesDelCliente({ supabase, pedido, soloLectura = f
     if (!filas.length) { setAviso("No hay productos en común entre el remito y esa factura."); return false; }
     setOcupado(true); setAviso("");
     const rows = filas.map((f) => ({ ...f, cliente_cuit: normCuit(pedido.cuit), factura_company: String(f.factura_id || "").split("|")[0] || "", factura_numero: f.factura_numero || "" }));
-    const { error } = await supabase.from("entregas_compensaciones").insert(rows);
+    const { data: hechos, error } = await supabase.from("entregas_compensaciones").insert(rows).select("id");
     setOcupado(false);
     if (error) { setAviso(`No se pudo guardar: ${error.message}`); return false; }
     await recargar();
-    return true;
+    return (hechos || []).map((h) => h.id);
   };
-  const confirmar = () => guardar(abiertas.flatMap((f) => vinculosDelRemito(f, pedido.id).map((v) => ({ ...v, factura_numero: f.numero }))));
+  const deshacer = async () => {
+    if (!ultimo?.length) return;
+    setOcupado(true);
+    const { error } = await supabase.from("entregas_compensaciones").delete().in("id", ultimo);
+    setOcupado(false);
+    if (error) setAviso(`No se pudo deshacer: ${error.message}`); else { setUltimo(null); setAviso(""); recargar(); }
+  };
+  // 01/12 (Felipe): en dos pasos: resumen y después «Guardar»; con «Deshacer» corto.
+  const pedirConfirmar = () => { setLista(null); setElegida(null); setConfirmando(abiertas.flatMap((f) => vinculosDelRemito(f, pedido.id).map((v) => ({ ...v, factura_numero: f.numero })))); };
+  const guardarConfirmar = async () => { const ids = await guardar(confirmando); if (ids) { setConfirmando(null); setUltimo(ids); setAviso("Confirmado."); } };
   const hayParaConfirmar = abiertas.some((f) => vinculosDelRemito(f, pedido.id).length);
-  const abrirLista = async () => setLista(await facturasDelCliente(supabase, { cuit: normCuit(pedido.cuit), cliente: pedido.cliente }).catch(() => []));
+  const abrirLista = async () => { setConfirmando(null); setElegida(null); setLista(await facturasDelCliente(supabase, { cuit: normCuit(pedido.cuit), cliente: pedido.cliente }).catch(() => [])); };
   const elegir = async (row) => {
-    const [f] = await armarFacturas(supabase, [row]);
+    const key = `${row.company}|${row.id}`;
+    if (elegida?.key === key) { setElegida(null); return; }
+    const [f] = await armarFacturas(supabase, [row]).catch(() => []);
     const remito = datos.remitos.find((r) => r.id === pedido.id);
-    if (f && remito && await guardar(vinculosAsociados(remito, f))) setLista(null);
+    const plan = f && remito ? planAsociacion(remito, f, datos.vinculos) : { vinculos: [], resumen: [], motivo: "Esa factura todavía no tiene productos leídos de Contabilium." };
+    setElegida({ key, factura: f || { numero: `${row.tipo} ${row.numero}` }, plan });
   };
+  const guardarAsociacion = async () => { const ids = await guardar(elegida.plan.vinculos); if (ids) { setUltimo(ids); setAviso(`Asociada ${elegida.factura.numero}.`); setElegida(null); setLista(null); } };
 
   return (
     <section className="panel pendientes-cliente">
@@ -86,16 +102,26 @@ export default function PendientesDelCliente({ supabase, pedido, soloLectura = f
               <tbody>{f.lineas.map((l, i) => <tr key={i}><td>{l.sku}</td><td>{qty(l.facturado)}</td><td>{qty(l.confirmado + l.sugerido)}</td><td className={l.pendiente ? "pc-falta" : ""}>{qty(l.pendiente)}</td></tr>)}</tbody></table>
           </div>
         ))}
-        {aviso ? <p className="small">{aviso}</p> : null}
+        {aviso ? <p className="small">{aviso}{ultimo ? <> <button type="button" className="btn btn-sm btn-ghost" disabled={ocupado} onClick={deshacer}>Deshacer</button></> : null}</p> : null}
         {!soloLectura ? <div className="pc-acciones">
-          {hayParaConfirmar ? <button type="button" className="btn btn-sm btn-primary" disabled={ocupado} onClick={confirmar}>Confirmar</button> : null}
+          {hayParaConfirmar ? <button type="button" className="btn btn-sm btn-primary" disabled={ocupado} onClick={pedirConfirmar}>Confirmar</button> : <span className="small muted">{motivoSinConfirmar(esteRemito || {}, abiertas)}</span>}
           <button type="button" className="btn btn-sm" disabled={ocupado} onClick={abrirLista}>Asociar factura</button>
         </div> : null}
+        {confirmando ? (
+          <div className="pc-resumen">
+            <p className="small"><strong>Confirmar:</strong> {confirmando.map((v) => `${qty(v.cantidad)} ${v.sku} → ${v.factura_numero}`).join(" · ")}</p>
+            <div className="pc-acciones"><button type="button" className="btn btn-sm btn-primary" disabled={ocupado} onClick={guardarConfirmar}>Guardar</button><button type="button" className="btn btn-sm btn-ghost" onClick={() => setConfirmando(null)}>Cancelar</button></div>
+          </div>
+        ) : null}
         {lista ? (
           <div className="pc-lista">
             {!lista.length ? <p className="small muted">No encontré facturas de este cliente.</p> : lista.map((row) => (
-              <button key={`${row.company}|${row.id}`} type="button" className="pc-elegir" disabled={ocupado} onClick={() => elegir(row)}><strong>{row.tipo} {row.numero}</strong> · {corta(row.fecha)}/{String(row.fecha || "").slice(2, 4)} · {row.company}</button>
+              <button key={`${row.company}|${row.id}`} type="button" className={`pc-elegir${elegida?.key === `${row.company}|${row.id}` ? " is-selected" : ""}`} aria-pressed={elegida?.key === `${row.company}|${row.id}`} disabled={ocupado} onClick={() => elegir(row)}>{elegida?.key === `${row.company}|${row.id}` ? "✓ " : ""}<strong>{row.tipo} {row.numero}</strong> · {corta(row.fecha)}/{String(row.fecha || "").slice(2, 4)} · {row.company}</button>
             ))}
+            {elegida ? (elegida.plan.motivo ? <p className="small pc-motivo">No se puede: {elegida.plan.motivo}</p> : <div className="pc-resumen">
+              <p className="small"><strong>Este remito ↔ {elegida.factura.numero}:</strong> {elegida.plan.resumen.map((x) => `${qty(x.cantidad)} ${x.sku} (queda pendiente ${qty(x.quedaPendiente)})`).join(" · ")}</p>
+              <button type="button" className="btn btn-sm btn-primary" disabled={ocupado} onClick={guardarAsociacion}>Guardar asociación</button>
+            </div>) : null}
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => setLista(null)}>Cerrar</button>
           </div>
         ) : null}

@@ -3,10 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { AccountTag } from "./MlAccountTag";
 import { filterHub, HUB_FILTERS, listingLabel } from "./product-hub.mjs";
 import { loadProductHub } from "./product-hub-data.js";
-import { ProductRanking } from "./ProductRanking.jsx";
 import { MlCatalogLink } from "./MlCatalogLink.jsx";
 import { PhotoBulkUpload } from "./PhotoBulkUpload.jsx";
-import { ProductCosts } from "./ProductCosts.jsx";
 
 // 20/11: Productos = una ficha por SKU que junta cotizador, Mercado Libre y Shopify, con dónde conviene venderlo
 // y avisos (⚠ precio raro, catálogo perdido, calidad, tendencia). Solo mira: no cambia nada en ningún canal.
@@ -62,13 +60,12 @@ function Detail({ row }) {
 // SKU, descripción) pasa de Base técnica a Productos. «Subir fotos» queda adentro, plegado, solo para lo que no está
 // publicado en ningún canal (las fotos de lo publicado salen de las publicaciones).
 // 30/11 (Felipe): el Centro de mejoras es la pestaña «Mejoras» de Productos (un módulo menos).
+// 01/12 (Felipe): Ranking de ventas y Costos y kits pasan a Stock (StockHub).
 export function ProductHub({ supabase, isAdmin = false, userEmail = "", improvements = null }) {
   const [tab, setTab] = useState(() => { try { const key = sessionStorage.getItem("poliplast-productos-tab"); sessionStorage.removeItem("poliplast-productos-tab"); return key === "mejoras" && improvements ? key : "canales"; } catch { return "canales"; } });
   const tabs = (
     <div className="segmented ph-tabs" role="tablist" aria-label="Productos">
       <button type="button" role="tab" aria-selected={tab === "canales"} className={tab === "canales" ? "selected" : ""} onClick={() => setTab("canales")}>Por canal</button>
-      <button type="button" role="tab" aria-selected={tab === "ranking"} className={tab === "ranking" ? "selected" : ""} onClick={() => setTab("ranking")}>Ranking de ventas</button>
-      <button type="button" role="tab" aria-selected={tab === "costos"} className={tab === "costos" ? "selected" : ""} onClick={() => setTab("costos")}>Costos y kits</button>
       <button type="button" role="tab" aria-selected={tab === "catalogo"} className={tab === "catalogo" ? "selected" : ""} onClick={() => setTab("catalogo")}>Catálogo y fotos</button>
       {improvements ? <button type="button" role="tab" aria-selected={tab === "mejoras"} className={tab === "mejoras" ? "selected" : ""} onClick={() => setTab("mejoras")}>Mejoras</button> : null}
     </div>
@@ -77,9 +74,7 @@ export function ProductHub({ supabase, isAdmin = false, userEmail = "", improvem
     <div className="content-stack">
       {tabs}
       {tab === "mejoras" && improvements}
-      {tab === "ranking" && <ProductRanking supabase={supabase} isAdmin={isAdmin} />}
       {tab === "canales" && <ProductChannels supabase={supabase} />}
-      {tab === "costos" && <ProductCosts supabase={supabase} isAdmin={isAdmin} />}
       {tab === "catalogo" && <>
         <MlCatalogLink supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} />
         {isAdmin && (

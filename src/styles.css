@@ -2287,6 +2287,8 @@ th.nowrap, td.nowrap { white-space: nowrap; }
   .billing-table td:first-child::before { display: none; }
   .billing-table .num { text-align: left; }
 }
+.stock-view-extra .panel { border: 0; box-shadow: none; padding: 0; background: transparent; }
+.stock-view-extra { min-width: 0; }
 .stock-missing { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 
 /* Cotizador nativo (28/11): lo que compró el cliente, se suele comprar junto y vista para imprimir/PDF */
@@ -2405,7 +2407,10 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 @container (max-width: 520px) { .stock-meses-wrap { width: 100%; } .stock-meses { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); } .stock-meses button { padding: 7px 4px; font-size: 13px; } }
 .stock-tip { position: relative; display: inline-flex; vertical-align: middle; }
 .stock-tip-box { position: fixed; z-index: 1000; box-sizing: border-box; padding: 8px 10px; border-radius: var(--radius-sm); background: #1f2328; color: #fff; font-size: 12.5px; font-weight: 500; line-height: 1.4; white-space: normal; box-shadow: 0 4px 16px #0003; }
-.stock-en-catalogo { display: inline-flex; align-items: center; gap: 4px; }
+.stock-vistas-select { display: none; width: 100%; }
+.stock-vistas-tabs { flex-wrap: wrap; width: fit-content; max-width: 100%; }
+@container (max-width: 700px) { .stock-vistas-tabs { display: none; } .stock-vistas-select { display: block; } }
+.stock-missing { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
 @container (max-width: 1050px) {
   .stock-head { display: none; }
   .stock-sort-select { display: block; }
@@ -2486,4 +2491,19 @@ th.nowrap, td.nowrap { white-space: nowrap; }
   .topbar .local-info { grid-column: 1 / -1; grid-row: 2; flex-wrap: wrap; margin: 2px 0 0; overflow: visible; }
   .topbar h1 { grid-column: 1 / -1; grid-row: 3; }
   .topbar.is-compact h1 { grid-column: 1; grid-row: 1; }
+}
+
+/* 01/12: buscador de cliente de Presupuestos (cartera + fichas de Contabilium) */
+.client-picker { position: relative; display: block; }
+.client-picker input { width: 100%; box-sizing: border-box; }
+.client-picker-list { position: absolute; z-index: 40; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none; max-height: 280px; overflow-y: auto; background: var(--color-panel-bg); border: 1px solid var(--color-border); border-radius: var(--radius-sm); box-shadow: 0 8px 24px #0002; }
+.client-picker-list button { display: grid; gap: 2px; width: 100%; text-align: left; border: 0; background: transparent; padding: 8px 10px; border-radius: 6px; cursor: pointer; color: inherit; font-weight: 400; }
+.client-picker-list button:hover, .client-picker-list button:focus-visible { background: var(--color-bg-soft); }
+.price-admin-select { display: none; width: 100%; }
+.price-admin-tabs { flex-wrap: wrap; width: fit-content; max-width: 100%; }
+@media (max-width: 760px) {
+  .price-admin-tabs { display: none; }
+  .price-admin-select { display: block; }
+  .price-search { flex-wrap: wrap; }
+  .price-search input { flex: 1 1 calc(100% - 40px); min-width: 0; }
 }

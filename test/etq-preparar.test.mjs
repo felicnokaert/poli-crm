@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { conFamilias, conUbicacionSku, csvPreparar, ordenar, porPreparador, queFaltaPreparar, ubicacionDe, ubicacionesDe } from '../src/logistica/preparar.mjs';
+
+const ubic = ubicacionesDe({
+  skus: { '3m-6001-1': { prep: 'jere', zona: 'p', pasillo: '1' }, 'SP-PU-750-1': { prep: 'FACU', zona: 'A', pasillo: '2' }, 'KT-PS-810ML-1': { prep: 'FACU' } },
+  familias: [{ prefijo: 'KT-PS-', prep: 'JERE', zona: 'A', pasillo: '2' }, { prefijo: 'PG-', prep: 'NEYEN' }],
+});
+
+test('ubicación: el SKU manda sobre la familia, y lo que falta lo completa la familia', () => {
+  assert.deepEqual(ubicacionDe('3M-6001-1', ubic), { prep: 'JERE', zona: 'P', pasillo: '1' });
+  assert.deepEqual(ubicacionDe('KT-PS-810ML-1', ubic), { prep: 'FACU', zona: 'A', pasillo: '2' }, 'preparador propio, zona y pasillo de la familia');
+  assert.deepEqual(ubicacionDe('KT-PS-810ML-3', ubic), { prep: 'JERE', zona: 'A', pasillo: '2' });
+  assert.deepEqual(ubicacionDe('PG-PM-PLATA-5G', ubic), { prep: 'NEYEN', zona: '', pasillo: '' });
+  assert.deepEqual(ubicacionDe('BLNE-20-1', ubic), { prep: '', zona: '', pasillo: '' });
+});
+
+test('qué falta preparar: hoy y atrasadas por SKU, sin lo escaneado, Full ni cancelado', () => {
+  const envios = [
+    { id: '1', date_created: '2026-12-01T09:00:00Z', lines: [{ sku: 'sp-pu-750-1', qty: 1, description: 'Espuma Fischer' }] },
+    { id: '2', date_created: '2026-11-28T09:00:00Z', lines: [{ sku: 'SP-PU-750-1', qty: 22 }] },
+    { id: '3', date_created: '2026-12-01T10:00:00Z', lines: [{ sku: '3M-6001-1', qty: 3, description: 'Cartucho 3M' }] },
+    { id: '4', date_created: '2026-12-01T10:00:00Z', full: true, lines: [{ sku: '3M-6001-1', qty: 9 }] },
+    { id: '5', date_created: '2026-12-01T10:00:00Z', lines: [{ sku: '3M-6001-1', qty: 5 }] },
+    { id: '6', date_created: '2026-11-30T10:00:00Z', lines: [{ sku: '', item_id: 'MLA1', qty: 1 }] },
+  ];
+  const filas = queFaltaPreparar(envios, { hechos: new Set(['5']), hoy: '2026-12-01', ubic });
+  assert.deepEqual(filas.map((f) => [f.sku, f.hoy, f.atrasadas, f.total, f.prep]), [
+    ['3M-6001-1', 3, 0, 3, 'JERE'], ['SP-PU-750-1', 1, 22, 23, 'FACU'], ['SIN SKU (MLA1)', 0, 1, 1, ''],
+  ]);
+  assert.equal(filas[1].producto, 'Espuma Fischer');
+});
+
+test('orden por zona y pasillo (sin ubicación al final) y grupos por preparador', () => {
+  const filas = [
+    { sku: 'A', zona: 'P', pasillo: '1', prep: 'JERE', total: 1 },
+    { sku: 'B', zona: '', pasillo: '', prep: '', total: 9 },
+    { sku: 'C', zona: 'A', pasillo: '10', prep: 'FACU', total: 2 },
+    { sku: 'D', zona: 'A', pasillo: '2', prep: 'JERE', total: 3 },
+  ];
+  assert.deepEqual(ordenar(filas, 'ubicacion').map((f) => f.sku), ['D', 'C', 'A', 'B']);
+  assert.equal(ordenar(filas, 'hoy'), filas);
+  assert.deepEqual(porPreparador(filas).map((g) => [g.prep, g.total]), [['FACU', 2], ['JERE', 4], ['', 9]]);
+});
+
+test('CSV con las columnas de la planilla de Diego', () => {
+  const csv = csvPreparar([{ sku: 'KT-1', producto: 'Kit; con "pistola"', hoy: 1, atrasadas: 2, total: 3, prep: 'JERE', zona: 'A', pasillo: '2' }]);
+  const [cab, fila] = csv.replace('﻿', '').split('\n');
+  assert.equal(cab, 'SKU;Producto;Hoy;Atrasadas;Total;PREPARADOR;ZONA;PASILLO');
+  assert.equal(fila, 'KT-1;"Kit; con ""pistola""";1;2;3;JERE;A;2');
+});
+
+test('editar: guardar y borrar la ubicación de un SKU, y las familias', () => {
+  let v = conUbicacionSku({}, 'bl-20lst-4-ne', { prep: 'juan', zona: '', pasillo: '' });
+  assert.deepEqual(v.skus, { 'BL-20LST-4-NE': { prep: 'JUAN', zona: '', pasillo: '' } });
+  v = conUbicacionSku(v, 'BL-20LST-4-NE', { prep: '', zona: '', pasillo: '' });
+  assert.deepEqual(v.skus, {});
+  v = conFamilias(v, [{ prefijo: 'pg-', prep: 'neyen' }, { prefijo: '', prep: 'X' }]);
+  assert.deepEqual(v.familias, [{ prefijo: 'PG-', prep: 'NEYEN', zona: '', pasillo: '' }]);
+});

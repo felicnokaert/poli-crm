@@ -1,0 +1,102 @@
+// Etiquetas → «Qué falta preparar (unidades)» (pedido de Diego, 01/12): por SKU, cuánto falta de hoy y de días
+// anteriores, con PREPARADOR, ZONA y PASILLO. Las ubicaciones se guardan en la base (etq_config «ubicaciones»), no a
+// mano en la planilla: escritas al lado de una fórmula, se corrían de fila cada vez que cambiaban los pendientes.
+// Lógica pura (la usa la pantalla y, copiada, la función etiquetas-corte para el archivo en vivo).
+
+export const normSku = (sku) => String(sku || '').trim().toUpperCase();
+const limpio = (v) => String(v ?? '').trim();
+
+/** Config guardada → forma pareja. { skus: {SKU: {prep, zona, pasillo}}, familias: [{prefijo, prep, zona, pasillo}] } */
+export function ubicacionesDe(valor) {
+  const v = valor && typeof valor === 'object' ? valor : {};
+  const skus = {};
+  for (const [sku, u] of Object.entries(v.skus || {})) {
+    const k = normSku(sku);
+    if (!k || !u) continue;
+    const fila = { prep: limpio(u.prep).toUpperCase(), zona: limpio(u.zona).toUpperCase(), pasillo: limpio(u.pasillo) };
+    if (fila.prep || fila.zona || fila.pasillo) skus[k] = fila;
+  }
+  const familias = (Array.isArray(v.familias) ? v.familias : [])
+    .map((f) => ({ prefijo: normSku(f.prefijo), prep: limpio(f.prep).toUpperCase(), zona: limpio(f.zona).toUpperCase(), pasillo: limpio(f.pasillo) }))
+    .filter((f) => f.prefijo && (f.prep || f.zona || f.pasillo));
+  return { skus, familias };
+}
+
+/** Preparador, zona y pasillo de un SKU: lo cargado para el SKU manda; si falta un dato, el de la familia (el prefijo más largo que coincida). */
+export function ubicacionDe(sku, ubic) {
+  const k = normSku(sku);
+  const { skus = {}, familias = [] } = ubic || {};
+  const propio = skus[k] || {};
+  const fam = familias.filter((f) => k.startsWith(f.prefijo)).sort((a, b) => b.prefijo.length - a.prefijo.length)[0] || {};
+  return { prep: propio.prep || fam.prep || '', zona: propio.zona || fam.zona || '', pasillo: propio.pasillo || fam.pasillo || '' };
+}
+
+/**
+ * envios: pendientes del CRM [{id, date_created, full, cancelled, lines:[{sku, qty, description, item_id}]}]
+ * hechos: Set de envíos ya escaneados · hoy: 'AAAA-MM-DD' · lineasPor: {envio: lines con título} (opcional)
+ * → filas [{sku, producto, hoy, atrasadas, total, prep, zona, pasillo}] ordenadas como la planilla (hoy, después total).
+ */
+export function queFaltaPreparar(envios = [], { hechos = new Set(), hoy = '', ubic = null, lineasPor = {} } = {}) {
+  const por = new Map();
+  for (const s of envios) {
+    if (!s || s.full || s.cancelled || hechos.has(s.id)) continue;
+    const creado = String(s.date_created || '').slice(0, 10);
+    const atrasada = Boolean(creado && hoy && creado < hoy);
+    for (const l of (lineasPor[s.id] || s.lines || [])) {
+      const sku = normSku(l.sku) || `SIN SKU (${l.item_id || '?'})`;
+      const fila = por.get(sku) || { sku, producto: '', hoy: 0, atrasadas: 0, total: 0 };
+      const q = Number(l.qty) || 0;
+      if (atrasada) fila.atrasadas += q; else fila.hoy += q;
+      fila.total += q;
+      if (!fila.producto && l.description) fila.producto = String(l.description).trim();
+      por.set(sku, fila);
+    }
+  }
+  return [...por.values()]
+    .map((f) => ({ ...f, ...ubicacionDe(f.sku, ubic) }))
+    .sort((a, b) => b.hoy - a.hoy || b.total - a.total || a.sku.localeCompare(b.sku));
+}
+
+const pasilloNum = (p) => { const n = parseFloat(String(p).replace(',', '.')); return Number.isFinite(n) ? n : Infinity; };
+
+/** Orden: 'hoy' (como la planilla) o 'ubicacion' (zona, pasillo; lo que no tiene ubicación al final). */
+export function ordenar(filas = [], orden = 'hoy') {
+  if (orden !== 'ubicacion') return filas;
+  return [...filas].sort((a, b) => (a.zona ? 0 : 1) - (b.zona ? 0 : 1) || a.zona.localeCompare(b.zona) || pasilloNum(a.pasillo) - pasilloNum(b.pasillo) || String(a.pasillo).localeCompare(String(b.pasillo)) || b.total - a.total);
+}
+
+/** Agrupa por preparador (los sin preparador al final), cada grupo con su total de unidades. */
+export function porPreparador(filas = []) {
+  const grupos = new Map();
+  for (const f of filas) {
+    const k = f.prep || '';
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k).push(f);
+  }
+  return [...grupos.entries()]
+    .sort(([a], [b]) => (a ? 0 : 1) - (b ? 0 : 1) || a.localeCompare(b))
+    .map(([prep, filasDe]) => ({ prep, filas: filasDe, total: filasDe.reduce((s, f) => s + f.total, 0) }));
+}
+
+export const COLUMNAS = ['SKU', 'Producto', 'Hoy', 'Atrasadas', 'Total', 'PREPARADOR', 'ZONA', 'PASILLO'];
+
+/** CSV como la planilla de Diego (separado por punto y coma, abre directo en Excel en español). */
+export function csvPreparar(filas = []) {
+  const celda = (v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  return '﻿' + [COLUMNAS, ...filas.map((f) => [f.sku, f.producto, f.hoy, f.atrasadas, f.total, f.prep, f.zona, f.pasillo])].map((r) => r.map(celda).join(';')).join('\n');
+}
+
+/** Guarda o borra la ubicación de un SKU en la config (devuelve una config nueva). */
+export function conUbicacionSku(valor, sku, datos) {
+  const v = ubicacionesDe(valor);
+  const k = normSku(sku);
+  const fila = { prep: limpio(datos.prep).toUpperCase(), zona: limpio(datos.zona).toUpperCase(), pasillo: limpio(datos.pasillo) };
+  const skus = { ...v.skus };
+  if (fila.prep || fila.zona || fila.pasillo) skus[k] = fila; else delete skus[k];
+  return { skus, familias: v.familias };
+}
+
+/** Reemplaza las reglas por familia (prefijo de SKU). */
+export function conFamilias(valor, familias) {
+  return { skus: ubicacionesDe(valor).skus, familias: ubicacionesDe({ familias }).familias };
+}

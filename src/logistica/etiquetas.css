@@ -208,3 +208,19 @@
 :root[data-theme="dark"] .etq-hist th,:root[data-theme="dark"] .etq-hist tfoot td,:root[data-theme="dark"] .etq-hist .etq-h-t{background:#26262a}
 :root[data-theme="dark"] .etq-hist th,:root[data-theme="dark"] .etq-hist td{border-color:#333}
 .etq-barra.chica i.ok{background:#1f9d55}
+
+/* 01/12 · Qué falta preparar (pedido de Diego) */
+.prep > summary { cursor: pointer; font-weight: 700; }
+.prep-ctrl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.prep-ctrl .dz-inp { width: auto; max-width: 100%; }
+.prep-check { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.prep-grupo-tit { font-weight: 700; margin: 12px 0 4px; }
+.prep-fila { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 52px); gap: 4px 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--dz-borde, #e6e6e8); }
+.prep-prod { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.prep-prod .etq-meta { display: block; }
+.prep-num { text-align: right; font-variant-numeric: tabular-nums; }
+.prep-num .dz-label { display: block; font-size: 10px; margin: 0; }
+.prep-atr { color: #c9151c; font-weight: 700; }
+.prep-ubic { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.prep-edit { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; margin: 6px 0; }
+.prep-fam { margin-top: 10px; }

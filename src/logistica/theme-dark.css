@@ -203,6 +203,7 @@
 :root[data-theme="dark"] .etq-equipo small { color: #b4b5b9; }
 :root[data-theme="dark"] .logi-dosif .etq-tc-prox .etq-tc-top span { color: #b4b5b9; }
 :root[data-theme="dark"] .etq-tc-sub { color: #b4b5b9; }
+:root[data-theme="dark"] .prep-atr { color: #b4b5b9; }
 :root[data-theme="dark"] .logi-conteo .spinner { border-color: rgba(255,255,255,0.16); }
 :root[data-theme="dark"] .logi-conteo .hdr { border-color: rgba(255,255,255,0.11); }
 :root[data-theme="dark"] .logi-conteo .sesionbar { border-color: rgba(255,255,255,0.12); }
@@ -434,6 +435,7 @@
   :root:not([data-theme="light"]) .etq-equipo small { color: #b4b5b9; }
   :root:not([data-theme="light"]) .logi-dosif .etq-tc-prox .etq-tc-top span { color: #b4b5b9; }
   :root:not([data-theme="light"]) .etq-tc-sub { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .prep-atr { color: #b4b5b9; }
   :root:not([data-theme="light"]) .logi-conteo .spinner { border-color: rgba(255,255,255,0.16); }
   :root:not([data-theme="light"]) .logi-conteo .hdr { border-color: rgba(255,255,255,0.11); }
   :root:not([data-theme="light"]) .logi-conteo .sesionbar { border-color: rgba(255,255,255,0.12); }

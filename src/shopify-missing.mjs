@@ -176,7 +176,7 @@ export function missingFromShopify({ products = [], variants = [], mlItems = [],
     if (!(Number(item.available_quantity) > 0)) warnings.push('Sin stock en ML.');
     const seoSource = description || title;
     return {
-      sku: entry.sku, mlId: item.id, permalink: item.permalink || '', mlTitle: item.title || '', title, mlPrice: price,
+      sku: entry.sku, mlId: item.id, sellerId: String(item.seller_id || ''), permalink: item.permalink || '', mlTitle: item.title || '', title, mlPrice: price,
       price: price > 0 ? Math.round(price * (1 - discount)) : 0, sold: entry.sold, visits: entry.visits, listings: entry.listings,
       stock: Number(item.available_quantity) || 0, pictures: Number(item.pictures_count) || 0, image: item.picture_url || item.thumbnail || '',
       description, seoTitle: `${shortTitle(title, 48)} | Poliplast`, seoDescription: firstSentences(seoSource, 155),

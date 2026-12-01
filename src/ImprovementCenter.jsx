@@ -1,3 +1,4 @@
+import { MlSkuCleanup } from "./MlSkuCleanup.jsx";
 import { AttentionPanel } from "./AttentionPanel.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
@@ -135,6 +136,7 @@ export function ImprovementCenter({ supabase, session = null, isAdmin, onOpen })
             </table></div>
           )}
         </section>
+        <MlSkuCleanup supabase={supabase} />
       </div>
     </div>
   );

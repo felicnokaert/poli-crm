@@ -117,3 +117,11 @@ test('Entregas parciales: lo que sale de PANAMERICANA (terceros) se ve y compens
   assert.equal(x.facturas[0].estado, 'por-confirmar');
   assert.equal(x.facturas[0].pendiente, 0);
 });
+
+test('Entregas parciales: asociar a mano una factura vieja (caso Lacus Latina, FCA del 03/09)', async () => {
+  const { vinculosAsociados } = await import('../src/entregas-parciales.mjs');
+  const remito = { id: 'r', items: [{ codigo: '25', cantidad: 25, descripcion: '740T 740T POLI-PLUS 740 IR POLI-PLUS 740 IR' }, { codigo: 'ISO', cantidad: 25, descripcion: 'PM TAM ISO PM' }] };
+  const factura = { id: 'POLIPLAST|180117560', numero: 'FCA 0006-00011202', lineas: [{ sku: 'ISOPMTAM', cantidad: 25 }, { sku: '740T', cantidad: 25 }] };
+  const v = vinculosAsociados(remito, factura);
+  assert.deepEqual(v.map((x) => [x.sku, x.cantidad]).sort(), [['740T', 25], ['ISOPMTAM', 25]]);
+});

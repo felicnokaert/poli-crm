@@ -121,3 +121,21 @@ export function porRemito(resultado) {
 }
 /** Lo sugerido de una factura solo para ESTE remito (lo que se confirma desde la tarjeta del remito). */
 export const vinculosDelRemito = (factura, remitoId) => vinculosSugeridos(factura).filter((v) => v.remito_id === remitoId);
+
+/** Qué compensa un remito con una factura elegida a mano: cada renglón del remito contra el mismo producto de la factura. */
+export function vinculosAsociados(remito, factura) {
+  const skus = [...new Set((factura.lineas || []).map((l) => normSku(l.sku)).filter(Boolean))];
+  const libre = new Map();
+  (factura.lineas || []).forEach((l) => { const k = normSku(l.sku); libre.set(k, (libre.get(k) || 0) + Math.abs(Number(l.cantidad) || 0)); });
+  const out = [];
+  for (const it of remito.items || []) {
+    const sku = skuDeRenglon(it, skus);
+    if (!sku) continue;
+    const cant = Math.min(Number(it.cantidad) || 0, libre.get(sku) || 0);
+    if (cant <= 0) continue;
+    libre.set(sku, libre.get(sku) - cant);
+    out.push({ factura_id: factura.id, factura_numero: factura.numero, remito_id: remito.id, sku, cantidad: cant });
+  }
+  return out;
+}
+

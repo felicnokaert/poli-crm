@@ -7,8 +7,13 @@ import { CONFIG_DEFAULT, type TipoArchivo, type Archivo, type Config, type Estad
    que consulta el CRM con su propia clave (nunca llega acá, ni la sesión de expedicion@). Lo que el servidor todavía no entrega
    (historial del pedido, archivos adjuntos: remitos y guías) se muestra vacío; ver LEEME-CONTEO.md. */
 
-export const URL_BASE = (import.meta.env.VITE_SUPABASE_URL as string | undefined) || 'https://coldwrbfxpdfutbekysr.supabase.co'
-export const CLAVE = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNvbGR3cmJmeHBkZnV0YmVreXNyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgzNjE0MzAsImV4cCI6MjEwMzkzNzQzMH0.7CloDCuNcsm4E3TcEO712RNZdTUvL_BmCrmXWHRRrrc' // clave pública anon (respaldo)
+// 01/12 (bug «Failed to fetch» en el Tablero dentro de Poliplast App): estas funciones viven en la base de CONTEO
+// (coldwrbfxpdfutbekysr). Dentro de Poliplast App, VITE_SUPABASE_URL es la base del CRM, así que solo se usa si apunta a conteo.
+const CONTEO_REF = 'coldwrbfxpdfutbekysr'
+const ENV_URL = (import.meta.env.VITE_CONTEO_SUPABASE_URL as string | undefined) || (import.meta.env.VITE_SUPABASE_URL as string | undefined) || ''
+const ENV_ES_CONTEO = ENV_URL.includes(CONTEO_REF)
+export const URL_BASE = ENV_ES_CONTEO ? ENV_URL : 'https://' + CONTEO_REF + '.supabase.co'
+export const CLAVE = (import.meta.env.VITE_CONTEO_SUPABASE_ANON_KEY as string | undefined) || (ENV_ES_CONTEO ? (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) : undefined) || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNvbGR3cmJmeHBkZnV0YmVreXNyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgzNjE0MzAsImV4cCI6MjEwMzkzNzQzMH0.7CloDCuNcsm4E3TcEO712RNZdTUvL_BmCrmXWHRRrrc' // clave pública anon de conteo (respaldo)
 const noDisponible = (que: string) => () => Promise.reject(new ApiError(`${que} todavía no está disponible desde expedición. Se hace en Poli-Entregas.`))
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim()

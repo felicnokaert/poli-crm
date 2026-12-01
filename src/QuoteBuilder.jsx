@@ -49,7 +49,7 @@ export async function loadLineData(supabase, variant, lists) {
 }
 
 export function QuoteBuilder({ supabase, userId = "", clients = [], initialClient = null, sellerName = "", onQuoted = null, onFollowUp = null, onCloseFollowUp = null, isAdmin = false }) {
-  const [screen, setScreen] = useState("nueva");
+  const [screen, setScreen] = useState("historial"); // 01/12 (Felipe): la pantalla principal es el historial
   const [saved, setSaved] = useState(null); // { id, number, status }
   const [history, setHistory] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -85,6 +85,7 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
     loadStock(supabase).then(setStock);
     loadRules(supabase).then(setRules);
     loadShared(supabase, userId).then((rows) => { if (rows) setShared(rows); });
+    listQuotes(supabase).then(setHistory).catch(() => setHistory([]));
   }, [supabase]);
 
   useEffect(() => {
@@ -220,12 +221,15 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
   const changeStatus = async (entry, status) => {
     try {
       await setQuoteStatus(supabase, entry.quote.id, status, userId);
-      if (status === "aceptada" || status === "rechazada") onCloseFollowUp?.(entry.quote.quote_number);
+      if (status === "aceptada" || status === "rechazada" || status === "facturada") onCloseFollowUp?.(entry.quote.quote_number);
       if (status === "enviada" && entry.quote.status !== "enviada") onFollowUp?.({ number: entry.quote.quote_number, client: entry.quote.client_name });
       setHistory((current) => current.map((row) => (row.quote.id === entry.quote.id ? { ...row, quote: { ...row.quote, status } } : row)));
-    } catch (failure) { setMessage(`No se pudo cambiar el estado: ${failure.message || failure}`); }
+    } catch (failure) {
+      const text = String(failure.message || failure);
+      setMessage(status === "facturada" && /check|constraint/i.test(text) ? "«Facturado» todavía no está habilitado en la base: falta un cambio que se aplica con el OK de Felipe." : `No se pudo cambiar el estado: ${text}`);
+    }
   };
-  const startNew = () => { setLines([]); setSaved(null); setClient(""); setMessage(""); };
+  const startNew = () => { setLines([]); setSaved(null); setClient(""); setPickedCuit(""); setMessage(""); setScreen("nueva"); };
   const markQuoted = () => {
     const found = clients.find((item) => plain(item.company) === plain(client));
     if (!found || !onQuoted) { setMessage("Para marcar «Coticé hoy», elegí un cliente de tu cartera."); return; }
@@ -235,17 +239,15 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
 
   if (!supabase) return <section className="panel"><p className="muted">Presupuestos necesita la conexión con la base.</p></section>;
   const statusLabel = Object.fromEntries(STATUSES);
-  const tabs = (
-    <div className="segmented quote-screens" role="tablist" aria-label="Presupuestos">
-      <button type="button" role="tab" aria-selected={screen === "nueva"} className={screen === "nueva" ? "selected" : ""} onClick={() => setScreen("nueva")}>{saved ? `Presupuesto ${saved.number}` : "Nuevo presupuesto"}</button>
-      <button type="button" role="tab" aria-selected={screen === "historial"} className={screen === "historial" ? "selected" : ""} onClick={() => { setScreen("historial"); loadHistory(); }}>Historial</button>
-    </div>
-  );
+  const backToHistory = () => { setScreen("historial"); loadHistory(); };
   if (screen === "historial") return (
     <div className="quote-builder content-stack">
-      {tabs}
+      <div className="quote-top">
+        <h2>Presupuestos</h2>
+        <button type="button" className="primary" onClick={startNew}><Plus size={16} /> Nuevo presupuesto</button>
+      </div>
       <section className="panel">
-        {history === null ? <p className="muted">Cargando…</p> : history.length === 0 ? <p className="muted">Todavía no hay presupuestos guardados.</p> : (
+        {history === null ? <p className="muted">Cargando…</p> : history.length === 0 ? <p className="muted">Todavía no hay presupuestos guardados. Tocá «Nuevo presupuesto» para armar el primero.</p> : (
           <ul className="quote-history">
             {history.map((entry) => (
               <li key={entry.quote.id}>
@@ -271,28 +273,15 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
   );
   return (
     <div className="quote-builder content-stack">
-      {tabs}
+      <div className="quote-top">
+        <button type="button" className="secondary" onClick={backToHistory}>← Historial</button>
+        <h2>{saved ? `Presupuesto ${saved.number}` : "Nuevo presupuesto"}</h2>
+      </div>
       {saved && <p className="quote-saved small">Guardada como <b>{saved.number}</b> · {statusLabel[saved.status] || saved.status}{frozen ? " · precios del día del presupuesto" : ""} {frozen && <button type="button" className="danger-link" disabled={busy} onClick={refreshPrices}>Actualizar precios de hoy</button>}</p>}
       <section className="panel quote-head">
-        <div className="quote-fields">
-          <label>Cliente
-            <ClientPicker supabase={supabase} clients={clients} value={client} onChange={(name, cuit = "") => { setClient(name); setPickedCuit(cuit); }} />
-          </label>
-          <label>Precio
-            <div className="segmented" role="tablist" aria-label="Lista de precios">
-              {MODES.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={mode === id} className={mode === id ? "selected" : ""} onClick={() => changeMode(id)}>{label}</button>)}
-            </div>
-          </label>
-          <label>Forma de pago
-            <select value={paymentId} onChange={(event) => setPaymentId(event.target.value)}>
-              <option value="">Sin elegir</option>
-              {payments.map((item) => <option key={item.id} value={item.id}>{item.name}{Number(item.discount_percent) ? ` (−${Number(item.discount_percent)} %)` : ""}{Number(item.surcharge_percent) ? ` (+${Number(item.surcharge_percent)} %)` : ""}</option>)}
-            </select>
-          </label>
-          <label>Válida por
-            <select value={validDays} onChange={(event) => setValidDays(Number(event.target.value))}>{[3, 7, 15, 30].map((days) => <option key={days} value={days}>{days} días</option>)}</select>
-          </label>
-        </div>
+        <label className="quote-client-field">Cliente
+          <ClientPicker supabase={supabase} clients={clients} value={client} onChange={(name, cuit = "") => { setClient(name); setPickedCuit(cuit); }} />
+        </label>
         {templates.length > 0 && (
           <div className="quote-templates">
             <span className="muted small">Plantillas:</span>
@@ -320,6 +309,27 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
       </section>
 
       {history12 && <ClientHistory data={history12} onAdd={addByCode} />}
+
+      <section className="panel quote-conditions">
+        <h3>Condiciones</h3>
+        <div className="quote-fields">
+          <label>Lista de precios
+            <div className="segmented" role="tablist" aria-label="Lista de precios">
+              {MODES.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={mode === id} className={mode === id ? "selected" : ""} onClick={() => changeMode(id)}>{label}</button>)}
+            </div>
+          </label>
+          <label>Forma de pago
+            <select value={paymentId} onChange={(event) => setPaymentId(event.target.value)}>
+              <option value="">Sin elegir</option>
+              {payments.map((item) => <option key={item.id} value={item.id}>{item.name}{Number(item.discount_percent) ? ` (−${Number(item.discount_percent)} %)` : ""}{Number(item.surcharge_percent) ? ` (+${Number(item.surcharge_percent)} %)` : ""}</option>)}
+            </select>
+          </label>
+          <label>Válido por
+            <select value={validDays} onChange={(event) => setValidDays(Number(event.target.value))}>{[3, 7, 15, 30].map((days) => <option key={days} value={days}>{days} días</option>)}</select>
+          </label>
+        </div>
+        <p className="quote-effect small" role="status">{conditionsEffect({ mode, payment, totals, validDays, hasLines: priced.length > 0 })}</p>
+      </section>
 
       {priced.length === 0 ? (
         <section className="panel quote-empty"><p className="muted">Buscá un producto para empezar.</p></section>
@@ -393,6 +403,20 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
   );
 }
 
+// Lo que cambian las condiciones, en palabras y con el número (Felipe 01/12: «que se vea el efecto en el total»).
+export function conditionsEffect({ mode, payment, totals, validDays, hasLines }) {
+  const parts = [mode === "mayorista" ? "Precio mayorista (respeta el mínimo de compra de cada marca)" : "Precio minorista"];
+  if (payment) {
+    const pct = Number(payment.discount_percent) || 0;
+    const plus = Number(payment.surcharge_percent) || 0;
+    if (pct && hasLines) parts.push(`${payment.name}: ${pct} % menos (ahorra ${usd(totals.gross / totals.factor - totals.gross)})`);
+    else if (plus && hasLines) parts.push(`${payment.name}: ${plus} % más (suma ${usd(totals.gross - totals.gross / totals.factor)})`);
+    else parts.push(pct ? `${payment.name}: ${pct} % menos` : plus ? `${payment.name}: ${plus} % más` : `${payment.name}: sin cambio de precio`);
+  } else parts.push("forma de pago sin elegir");
+  parts.push(`el precio se mantiene ${validDays} días`);
+  return `${parts.join(" · ")}.`;
+}
+
 const shortDay = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}` : "—");
 
 // Lo que compró el cliente según Contabilium (solo lectura). Sin datos no se muestra.
@@ -412,8 +436,31 @@ export function ClientHistory({ data, onAdd }) {
       {data.products.length > 0 && (
         <>
           <p className="muted small">Lo que más compró (tocá para sumarlo):</p>
-          <div className="quote-chips">{data.products.map((item) => <button key={item.code} type="button" className="secondary" onClick={() => onAdd(item.code)}><Plus size={14} /> {item.name || item.code} <span className="muted small">· {item.times} vez{item.times === 1 ? "" : "es"}, última {shortDay(item.last)}</span></button>)}</div>
+          <div className="quote-chips">{data.products.map((item) => <button key={item.code} type="button" className="secondary" onClick={() => onAdd(item.code)}><Plus size={14} /> {item.name || item.code} <span className="muted small">· {item.times} {item.times === 1 ? "vez" : "veces"}, última {shortDay(item.last)}</span></button>)}</div>
         </>
+      )}
+      {data.lastInvoices?.length > 0 && (
+        <details className="quote-invoices" open>
+          <summary>Últimas {data.lastInvoices.length} facturas</summary>
+          <ul>
+            {data.lastInvoices.map((invoice) => (
+              <li key={invoice.id}>
+                <div className="quote-invoice-head small"><b>{shortDay(invoice.fecha)}</b> <span>{invoice.tipo} {invoice.numero}</span> <span className="muted">{invoice.company}</span> {invoice.usd > 0 && <b className="quote-invoice-total">{usd(invoice.usd)} neto</b>}</div>
+                {invoice.lines.length ? (
+                  <ul className="quote-invoice-lines small">
+                    {invoice.lines.map((line, index) => (
+                      <li key={`${line.code}-${index}`}>
+                        <span>{line.qty} × {line.name || line.code}</span>
+                        <span className="muted">{line.unitUsd ? `${usd(line.unitUsd)} c/u` : ""}</span>
+                        {line.code && <button type="button" className="ghost small" onClick={() => onAdd(line.code)} aria-label={`Sumar ${line.name || line.code}`}><Plus size={14} /></button>}
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="muted small">Sin detalle de productos en la copia de Contabilium.</p>}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </section>
   );

@@ -24,7 +24,8 @@ export function money(value, currency = 'ARS') {
 }
 
 // Las notas de crédito restan.
-export const signed = (row) => (kindOf(row.tipo) === 'creditos' ? -1 : 1) * (Number(row.total) || 0);
+// Contabilium ya guarda las notas de crédito en negativo: se fuerza el signo (antes se daba vuelta y salían positivas).
+export const signed = (row) => (kindOf(row.tipo) === 'creditos' ? -Math.abs(Number(row.total) || 0) : (Number(row.total) || 0));
 
 // Rango de fechas por período rápido (días hacia atrás desde hoy, formato AAAA-MM-DD).
 export function periodRange(days, today = new Date()) {
@@ -80,4 +81,33 @@ export function splitPointOfSale(value = '', company = '') {
   if (!value) return { company, pv: '' };
   const [a, b] = String(value).split('|');
   return b ? { company: a, pv: b } : { company, pv: a };
+}
+
+// Totales (1/12, Felipe: «los totales con su filtro de 30/60/90/12 meses/todo, con su gráfico»).
+// Agrupación del gráfico según el período: días (30), semanas (60/90), meses (12 meses), años (todo).
+export const groupForPeriod = (period) => (period === '30' ? 'day' : period === '60' || period === '90' ? 'week' : period === '365' ? 'month' : 'year');
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+export function periodLabel(iso, group) {
+  if (!iso) return '';
+  const [y, m, d] = iso.slice(0, 10).split('-');
+  if (group === 'year') return y;
+  if (group === 'month') return `${MONTHS[Number(m) - 1]} ${y.slice(2)}`;
+  return `${d}/${m}`;
+}
+// Filas de billing_totals → { ARS: {...}, USD: {...} } con totales y la serie del gráfico (neto por período).
+export function billingTotals(rows = []) {
+  const out = {};
+  for (const row of rows) {
+    const cur = row.moneda === 'USD' ? 'USD' : 'ARS';
+    const bucket = out[cur] || (out[cur] = { facturado: 0, creditos: 0, neto: 0, cantidad: 0, series: [] });
+    const facturado = Number(row.facturado) || 0;
+    const creditos = -Math.abs(Number(row.creditos) || 0);
+    bucket.facturado += facturado;
+    bucket.creditos += creditos;
+    bucket.neto += facturado + creditos;
+    bucket.cantidad += Number(row.cantidad) || 0;
+    bucket.series.push({ periodo: String(row.periodo).slice(0, 10), neto: facturado + creditos });
+  }
+  for (const bucket of Object.values(out)) bucket.series.sort((a, b) => a.periodo.localeCompare(b.periodo));
+  return out;
 }

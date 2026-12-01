@@ -8,6 +8,7 @@ import './dosificado.css';
 import './etiquetas.css';
 import Devoluciones from './Devoluciones.jsx';
 import { cortesDeHoy, cortesPorLlegada, equipo, despachoDe, historicoCortes, sumaHistorico } from './tableroCortes.mjs';
+import { ATAJOS_HIST, MAX_DIAS_HIST, rangoHist, rangoValido, totalesHist } from './historico-rango.mjs';
 import { conFamilias, conUbicacionSku, ordenar, porPreparador, queFaltaPreparar, ubicacionesDe, PREPARADORES, ZONAS } from './preparar.mjs';
 
 // Etiquetas NATIVA de Poliplast App (28/11, Felipe: «una sola app, como Contabilium»). Es la misma pantalla de la app de conteo
@@ -793,14 +794,6 @@ function Tablero({ cortes, admin, despacho = null }) {
 const DIAS_SEM = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const hoyAR = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
 const masDias = (f, n) => { const d = new Date(f + 'T12:00:00-03:00'); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }); };
-function periodoHist(id) {
-  const h = hoyAR(); const dow = new Date(h + 'T12:00:00-03:00').getDay(); const lunes = masDias(h, -((dow + 6) % 7));
-  if (id === 'semana') return [lunes, h];
-  if (id === 'pasada') return [masDias(lunes, -7), masDias(lunes, -1)];
-  if (id === 'mes') return [h.slice(0, 8) + '01', h];
-  const ini = new Date(h.slice(0, 8) + '01T12:00:00-03:00'); ini.setMonth(ini.getMonth() - 1);
-  const p = ini.toLocaleDateString('en-CA'); return [p, masDias(h.slice(0, 8) + '01', -1)];
-}
 // 01/12 (Felipe): nada de «Descargar Excel»: las planillas viven en el Drive (archivo en vivo, lo ven todos; si alguien
 // quiere Excel, lo baja de ahí). Cada botón abre la pestaña que corresponde.
 const GID_CORTES = 729355299; // «Cortes por día»
@@ -817,14 +810,46 @@ function useVivoUrl() {
   return url;
 }
 
+// Barras por día que se tocan para ver el valor (en el celular no hay «pasar el mouse»).
+function BarrasDias({ dias }) {
+  const [medida, setMedida] = useState('envios');
+  const [elegido, setElegido] = useState(-1);
+  const caja = useRef(null);
+  useEffect(() => { if (caja.current) caja.current.scrollLeft = caja.current.scrollWidth; }, [dias.length]);
+  if (!dias.length) return null;
+  const orden = [...dias].sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const vals = orden.map((d) => d.total[medida] || 0);
+  const max = Math.max(0, ...vals);
+  const at = elegido >= 0 && elegido < orden.length ? elegido : orden.length - 1;
+  const d = orden[at];
+  const marca = (x) => x.slice(8) + '/' + x.slice(5, 7);
+  return (
+    <div className="etq-barras-wrap">
+      <div className="dz-chips">{[['envios', 'Etiquetas'], ['unidades', 'Unidades']].map(([id, l]) => <button type="button" key={id} className={'dz-chip' + (medida === id ? ' on' : '')} onClick={() => setMedida(id)}>{l}</button>)}</div>
+      <div className="dz-muted etq-barras-dato" role="status"><b>{DIAS_SEM[d.dow]} {marca(d.fecha)}</b>: {d.total.envios} etiquetas · {d.total.unidades} unidades{elegido < 0 ? ' · tocá una barra para ver otro día' : ''}</div>
+      <div className="etq-barras" ref={caja} aria-label="Etiquetas por día">
+        {orden.map((x, i) => (
+          <button type="button" key={x.fecha} className={'etq-barra-dia' + (i === at ? ' on' : '')} aria-pressed={i === at} aria-label={`${DIAS_SEM[x.dow]} ${marca(x.fecha)}: ${x.total.envios} etiquetas, ${x.total.unidades} unidades`} onClick={() => setElegido(i)}>
+            <i style={{ height: (max > 0 && vals[i] > 0 ? Math.max(4, (vals[i] / max) * 100) : 0) + '%' }} />
+            <span>{orden.length <= 7 || i === at || (orden.length - 1 - i) % Math.ceil(orden.length / 6) === 0 ? marca(x.fecha) : ''}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Historico() {
   const [per, setPer] = useState('semana');
+  const [rango, setRango] = useState(() => rangoHist('semana', hoyAR()));
   const [datos, setDatos] = useState(null);
   const vivoUrl = useVivoUrl();
+  const elegirAtajo = (id) => { setPer(id); setRango(rangoHist(id, hoyAR())); };
+  const elegirFecha = (cual, valor) => { const r = rangoValido(cual === 'desde' ? valor : rango[0], cual === 'hasta' ? valor : rango[1], hoyAR()); setPer(''); setRango([r.desde, r.hasta]); };
   useEffect(() => {
     let vivo = true; setDatos(null);
     (async () => {
-      const [desde, hasta] = periodoHist(per);
+      const [desde, hasta] = rango;
       const { data: cfg } = await supabase.from('etq_config').select('key,value').in('key', ['cortes', 'despacho']);
       const c = {}; (cfg || []).forEach((r) => { c[r.key] = r.value; });
       const cortes = Array.isArray(c.cortes) ? c.cortes : [8, 10, 12];
@@ -840,17 +865,31 @@ function Historico() {
       if (vivo) setDatos({ cortes, despacho: despachoDe(c.despacho), dias, suma: sumaHistorico(dias, cortes), sinLlegada: filas.filter((e) => !e.llegada).length, n: filas.length });
     })().catch(() => { if (vivo) setDatos({ error: true }); });
     return () => { vivo = false; };
-  }, [per]);
+  }, [rango]);
   return (
     <div className="dz-wrap etq-pad0">
       <div className="dz-panel">
         <div className="dz-label">Histórico de cortes</div>
         <div className="dz-muted">Etiquetas escaneadas por corte según la hora en que llegaron. «Último tramo» = lo que llegó después del último corte y salió con la colecta o la Flex.</div>
-        <div className="dz-chips etq-hist-per">{[['semana', 'Esta semana'], ['pasada', 'Semana pasada'], ['mes', 'Este mes'], ['mespasado', 'Mes pasado']].map(([id, l]) => <button type="button" key={id} className={'dz-chip' + (per === id ? ' on' : '')} onClick={() => setPer(id)}>{l}</button>)}</div>
+        <div className="dz-chips etq-hist-per">{ATAJOS_HIST.map(([id, l]) => <button type="button" key={id} className={'dz-chip' + (per === id ? ' on' : '')} onClick={() => elegirAtajo(id)}>{l}</button>)}</div>
+        <div className="etq-hist-fechas">
+          <label>Desde <input type="date" className="dz-inp" value={rango[0]} max={rango[1]} onChange={(e) => e.target.value && elegirFecha('desde', e.target.value)} /></label>
+          <label>Hasta <input type="date" className="dz-inp" value={rango[1]} min={rango[0]} max={hoyAR()} onChange={(e) => e.target.value && elegirFecha('hasta', e.target.value)} /></label>
+          <span className="dz-muted">Hasta {MAX_DIAS_HIST} días.</span>
+        </div>
       </div>
       <div className="dz-panel">
         {!datos ? <div className="dz-muted">Cargando…</div> : datos.error ? <div className="dz-muted">No se pudo leer el histórico.</div> : !datos.dias.length ? <div className="dz-muted">No hay escaneos en este período.</div> : (
           <>
+            {(() => { const t = totalesHist(datos.dias); return (
+              <div className="etq-resumen etq-hist-tot">
+                <div className="dz-metric etq-m"><div className="etq-m-n">{t.etiquetas}</div><div className="dz-label">Etiquetas</div></div>
+                <div className="dz-metric etq-m"><div className="etq-m-n">{t.unidades}</div><div className="dz-label">Unidades</div></div>
+                <div className="dz-metric etq-m"><div className="etq-m-n">{t.dias}</div><div className="dz-label">Días con envíos</div></div>
+                <div className="dz-metric etq-m"><div className="etq-m-n">{String(t.promedio).replace('.', ',')}</div><div className="dz-label">Etiquetas por día</div></div>
+              </div>
+            ); })()}
+            <BarrasDias dias={datos.dias} />
             <div className="etq-hist-scroll">
               <table className="etq-hist">
                 <thead>

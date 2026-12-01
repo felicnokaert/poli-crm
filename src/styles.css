@@ -2455,3 +2455,17 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 .purchase-practice-help summary { cursor: pointer; font-weight: 700; font-size: .9rem; }
 .purchase-practice-help ol { margin: 8px 0 4px; padding-left: 20px; display: grid; gap: 4px; }
 .purchase-practice { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+
+/* 1/12 celular (Felipe): sin «☰ Inicio» arriba, la fila de hora/clima/dólar baja de renglón en vez de cortarse,
+   el dólar dice solo «$X» y en el menú cada pantalla tiene su estrella para ponerla en la barra de abajo. */
+@media (max-width: 760px) {
+  .mobile-menu-button { display: none !important; }
+  .topbar .local-info { flex-wrap: wrap; overflow: visible; row-gap: 6px; }
+  .local-dollar-label { display: none; }
+  .mobile-sheet-tip { margin: 0 16px 8px; font-size: 13px; color: #c9cfcc; }
+  .mobile-sheet-row { display: flex; align-items: stretch; gap: 6px; }
+  .mobile-sheet-row > button:first-child { flex: 1; min-width: 0; }
+  .mobile-sheet-pin { flex: 0 0 46px; display: grid; place-items: center; border: 1px solid #ffffff22; background: none; color: #8f9894; border-radius: 12px; cursor: pointer; }
+  .mobile-sheet-pin.is-pinned { color: #f5c542; border-color: #f5c54266; }
+  .mobile-sheet-pin.is-pinned svg { fill: #f5c542; }
+}

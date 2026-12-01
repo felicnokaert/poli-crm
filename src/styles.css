@@ -2475,3 +2475,15 @@ th.nowrap, td.nowrap { white-space: nowrap; }
   .mobile-sheet-pin.is-pinned { color: #f5c542; border-color: #f5c54266; }
   .mobile-sheet-pin.is-pinned svg { fill: #f5c542; }
 }
+
+/* 1/12 celular (Felipe, captura): con la fila de iconos al costado, la hora, el dólar y el clima quedaban apilados en una
+   columna angosta. Ahora la barra es una grilla: fecha + iconos arriba, debajo los datos en fila a todo el ancho y el título. */
+@media (max-width: 760px) {
+  .topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 4px; align-items: center; }
+  .topbar > div:first-child { display: contents; }
+  .topbar .eyebrow { grid-column: 1; grid-row: 1; }
+  .topbar .top-actions { grid-column: 2; grid-row: 1; }
+  .topbar .local-info { grid-column: 1 / -1; grid-row: 2; flex-wrap: wrap; margin: 2px 0 0; overflow: visible; }
+  .topbar h1 { grid-column: 1 / -1; grid-row: 3; }
+  .topbar.is-compact h1 { grid-column: 1; grid-row: 1; }
+}

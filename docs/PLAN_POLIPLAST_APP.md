@@ -125,6 +125,12 @@ Idea nueva (1/12, Felipe): **Depósito en 3D**
 - Decisión 1/12 (Felipe): primero una versión «esquemática» sin esperar las fotos. Dos depósitos, Villa Domínico y Mar del Plata, divididos por las zonas y pasillos de Diego (A, B, C, D y P, pasillos numerados dentro de cada zona; hoy en etq_config «ubicaciones» de la base de conteo). En cada pasillo se ven los productos que ya están contados, ordenados por familia. Después, con las fotos y videos (Villa Domínico el 2/12, Mar del Plata a pedir), se hace con las medidas reales.
 - Quién: chat de Logística (es su pantalla y su base).
 
+## Prioridad acordada (1/12, Felipe)
+1. Saldos de PoliRecibos: limpiarlos primero (si los comerciales reciben deudas que no son, se pierde confianza en la app).
+2. Facturar en Contabilium desde la app (etapa 2 de facturación): evita cargar dos veces y no toca nada fiscal propio.
+3. Depósito en 3D esquemático por pasillos (Villa Domínico y Mar del Plata); después, con fotos y medidas.
+4. Facturación propia con ARCA: arrancar cuando Felipe hable con el contador (preguntarle qué recibe cada mes de Contabilium).
+
 ## Facturación propia y AFIP/ARCA (1/12, Felipe: «ir dejando Contabilium»)
 Plan por etapas, de menos a más riesgo. Cada paso que emite comprobantes reales pide OK de Felipe y del contador.
 1. **Hoy:** leemos de Contabilium comprobantes, clientes, costos y stock. Ya está.

@@ -70,6 +70,14 @@ test('chequeo diario de ML: revisar, perdemos y sin SKU', async () => {
   assert.equal(alerts[0].link.tab, 'competencia');
 });
 
+test('publicidad en vivo: ACOS contra el objetivo de la campaña', async () => {
+  const { acosVerdict } = await import('./helpers/load-jsx.mjs').then((m) => m.loadJsxModule('src/MlAdsLive.jsx'));
+  assert.equal(acosVerdict({ acos: 0.05, acosTarget: 10, cost: 1 })[1], 'ok');
+  assert.equal(acosVerdict({ acos: 0.3, acosTarget: 10, cost: 1 })[1], 'bad');
+  assert.equal(acosVerdict({ acos: null, cost: 100 })[0], 'Gasta sin ventas');
+  assert.equal(acosVerdict({ acos: 0.1, acosTarget: null, cost: 1 })[0], 'Sin objetivo');
+});
+
 test('catálogo: si gana otra publicación nuestra no es «Perdemos»', () => {
   const rows = [{ item_id: 'MLA1', seller_id: 'A', product_name: 'Resina 750 g', our_price: 38000, cheapest_price: 37500, price_to_win: 37000, status: 'competing', winner_item_id: 'MLA2' }];
   const items = [{ id: 'MLA1', seller_id: 'A', sku: 'RE-1', status: 'active' }, { id: 'MLA2', seller_id: 'B', sku: 'RE-1', status: 'active' }];

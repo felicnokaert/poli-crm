@@ -25,7 +25,9 @@ export function SalesHistory({ sales = [], goals = [], units = {}, unitNames = [
   const format = GOAL_METRICS[metric].format;
   const max = Math.max(1, ...series.map((item) => Math.max(item.value, item.target || 0)));
   const bestKey = summary.best?.key;
-  const pick = (item) => onPickPeriod?.(granularity === "month" ? "month" : granularity === "quarter" ? "quarter" : "all", item.key, item);
+  // 1/12 (Felipe: «en el celular tiene que mostrar el valor al tocar»): la barra tocada queda marcada y su detalle se ve abajo.
+  const [picked, setPicked] = useState("");
+  const pick = (item) => { setPicked(item.key); onPickPeriod?.(granularity === "month" ? "month" : granularity === "quarter" ? "quarter" : "all", item.key, item); };
 
   return (
     <section className="panel sales-history">
@@ -56,7 +58,7 @@ export function SalesHistory({ sales = [], goals = [], units = {}, unitNames = [
           const height = (item.value / max) * 100;
           const hit = item.target && item.value >= item.target;
           return (
-            <button key={item.key} type="button" className={`sales-bar-col${item.key === bestKey ? " best" : ""}`} onClick={() => pick(item)}
+            <button key={item.key} type="button" className={`sales-bar-col${item.key === bestKey ? " best" : ""}${item.key === picked ? " picked" : ""}`} aria-pressed={item.key === picked} onClick={() => pick(item)}
               title={`${item.label} ${year}: ${format(item.value)} · ${item.count} ${item.count === 1 ? "venta" : "ventas"}${item.target ? ` · objetivo ${format(item.target)}` : ""}`}
               aria-label={`${item.label}: ${format(item.value)}${item.target ? `, objetivo ${format(item.target)}` : ""}`}>
               <span className="sales-bar-track">
@@ -70,6 +72,7 @@ export function SalesHistory({ sales = [], goals = [], units = {}, unitNames = [
           );
         })}
       </div>
+      {(() => { const item = series.find((entry) => entry.key === picked); return item ? <p className="sales-bar-detail" role="status"><strong>{item.label} {year}:</strong> {format(item.value)} · {item.count} {item.count === 1 ? "venta" : "ventas"}{item.target ? ` · objetivo ${format(item.target)}` : ""}</p> : null; })()}
       <p className="muted small"><span className="sales-legend-bar" /> Vendido · <span className="sales-legend-target" /> Objetivo del período: suma de los objetivos de esa medida (uno trimestral se reparte en partes iguales entre sus meses). Verde: llegaste.</p>
     </section>
   );

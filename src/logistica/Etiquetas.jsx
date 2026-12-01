@@ -8,7 +8,7 @@ import './dosificado.css';
 import './etiquetas.css';
 import Devoluciones from './Devoluciones.jsx';
 import { cortesDeHoy, cortesPorLlegada, equipo, despachoDe, historicoCortes, sumaHistorico } from './tableroCortes.mjs';
-import { conFamilias, conUbicacionSku, csvPreparar, ordenar, porPreparador, queFaltaPreparar, ubicacionesDe, PREPARADORES, ZONAS } from './preparar.mjs';
+import { conFamilias, conUbicacionSku, ordenar, porPreparador, queFaltaPreparar, ubicacionesDe, PREPARADORES, ZONAS } from './preparar.mjs';
 
 // Etiquetas NATIVA de Poliplast App (28/11, Felipe: «una sola app, como Contabilium»). Es la misma pantalla de la app de conteo
 // (poliplast-app src/Etiquetas.jsx), con la misma base (etq_*) y la misma lógica: escáner con cámara, pendientes de Mercado
@@ -120,7 +120,7 @@ function Publicaciones({ lineas }) {
   );
 }
 
-const TABS_ETQ = [['escanear', 'Escanear'], ['pendientes', 'Pendientes'], ['historial', 'Hecho'], ['devoluciones', 'Devoluciones'], ['cortes', 'Cortes'], ['historico', 'Histórico']];
+const TABS_ETQ = [['escanear', 'Escanear'], ['pendientes', 'Pendientes'], ['preparar', 'Qué falta preparar'], ['historial', 'Hecho'], ['devoluciones', 'Devoluciones'], ['cortes', 'Cortes'], ['historico', 'Histórico']];
 
 /** Props: persona y deposito (quién sos de la app), admin ({nombre, pin} de la sesión de la app o null), productividad (permiso), tabs (ids permitidos). */
 export default function Etiquetas({ persona = '', deposito = '', admin: adminApp = null, productividad = false, tabs = null, verMails = false }) {
@@ -292,6 +292,7 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
         <div key={tab} className="dz-vista">
           {tab === 'escanear' && <Escanear por={por} escanear={escanear} ultimo={ultimo} hoyCant={deHoy.length} cerrarUltimo={() => setUltimo(null)} />}
           {tab === 'pendientes' && <Pendientes porId={porId} escaneos={escaneos} avisar={avisar} admin={admin} />}
+          {tab === 'preparar' && <Preparar porId={porId} avisar={avisar} admin={admin} />}
           {tab === 'devoluciones' && <Devoluciones avisar={avisar} />}
           {tab === 'cortes' && <Cortes admin={admin} avisar={avisar} verMails={verMails} />}
           {tab === 'historico' && <Historico />}
@@ -425,11 +426,11 @@ export function Camara({ onLeer, onCerrar }) {
 }
 
 /* ---------------- pantalla: pendientes (lo que el CRM dice que está listo y aún no se escaneó) ---------------- */
-function Pendientes({ porId, escaneos, avisar, admin = null }) {
+// Pendientes del CRM (cada 60 s) y los títulos de los que faltan: lo usan «Pendientes» y «Qué falta preparar».
+function usePendientesCrm(porId) {
   const [datos, setDatos] = useState(null);
   const [err, setErr] = useState('');
   const [act, setAct] = useState(null);
-  const [filtroTipo, setFiltroTipo] = useState('');
   const cargar = useCallback(async () => {
     const r = await crm({ ruta: 'pending' });
     if (r && r.ok) { setDatos(r.shipments || []); setErr(''); setAct(new Date()); } else { setErr('No puedo consultar el sistema ahora.'); }
@@ -449,6 +450,25 @@ function Pendientes({ porId, escaneos, avisar, admin = null }) {
       setDescs((d) => { const n = { ...d }; r.shipments.forEach((s) => { if (s.lines) n[s.id] = s.lines; }); return n; });
     });
   }, [datos, porId]);
+  return { datos, err, act, cargar, descs };
+}
+
+// 01/12 (Felipe): «Qué falta preparar (unidades)» tiene su propia pestaña (antes estaba dentro de Pendientes).
+function Preparar({ porId, avisar, admin = null }) {
+  const { datos, err, cargar, descs } = usePendientesCrm(porId);
+  if (!datos && !err) return <div className="dz-centro-bloque"><Splash texto="Consultando pendientes" /></div>;
+  const reales = (datos || []).filter((s) => !s.full && !s.cancelled);
+  return (
+    <div className="dz-wrap etq-pad0">
+      {err && <div className="dz-card dz-alerta">{err} <button type="button" className="dz-link" onClick={cargar}>Reintentar</button></div>}
+      <QueFaltaPreparar envios={reales} hechos={porId} lineasPor={descs} admin={admin} avisar={avisar} vacio />
+    </div>
+  );
+}
+
+function Pendientes({ porId, escaneos, avisar, admin = null }) {
+  const { datos, err, act, cargar, descs } = usePendientesCrm(porId);
+  const [filtroTipo, setFiltroTipo] = useState('');
 
   if (!datos && !err) return <div className="dz-centro-bloque"><Splash texto="Consultando pendientes" /></div>;
   const reales = (datos || []).filter((s) => !s.full && !s.cancelled);
@@ -468,7 +488,6 @@ function Pendientes({ porId, escaneos, avisar, admin = null }) {
         <div className="dz-metric etq-m"><div className="etq-m-n">{todasFaltan.length}</div><div className="dz-label">Pendientes</div></div>
         <div className="dz-metric etq-m"><div className="etq-m-n ok">{hechas}</div><div className="dz-label">Ya escaneadas</div></div>
       </div>
-      <QueFaltaPreparar envios={reales} hechos={porId} lineasPor={descs} admin={admin} avisar={avisar} />
       {alertasSku.length > 0 && (
         <div className="dz-card etq-alerta-box">
           <div className="dz-label">⚠ Falta el SKU en Mercado Libre</div>
@@ -504,7 +523,7 @@ function Pendientes({ porId, escaneos, avisar, admin = null }) {
 
 /* ---------------- «Qué falta preparar (unidades)» con preparador, zona y pasillo (pedido de Diego, 01/12) ---------------- */
 
-function QueFaltaPreparar({ envios, hechos, lineasPor, admin, avisar }) {
+function QueFaltaPreparar({ envios, hechos, lineasPor, admin, avisar, vacio = false }) {
   const [ubicValor, setUbicValor] = useState(null);
   const [orden, setOrden] = useState('preparador');
   const [agrupar, setAgrupar] = useState(true);
@@ -528,12 +547,7 @@ function QueFaltaPreparar({ envios, hechos, lineasPor, admin, avisar }) {
     if (data !== true) { setUbicValor(anterior); avisar('No se pudo guardar.', true); return false; }
     avisar('Guardado.'); return true;
   };
-  const descargar = () => {
-    const url = URL.createObjectURL(new Blob([csvPreparar(agrupar ? grupos.flatMap((g) => g.filas) : filas)], { type: 'text/csv;charset=utf-8' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: 'que-falta-preparar-' + hoyAR() + '.csv' });
-    a.click(); URL.revokeObjectURL(url);
-  };
-  if (!filas.length) return null;
+  if (!filas.length) return vacio ? <div className="dz-card dz-muted">✅ No falta preparar nada: todo lo pendiente ya está escaneado.</div> : null;
   const ubicTxt = (f) => [f.zona, f.pasillo].filter(Boolean).join(' · ');
   const fila = (f) => (
     <div key={f.sku} className="prep-fila">
@@ -563,8 +577,7 @@ function QueFaltaPreparar({ envios, hechos, lineasPor, admin, avisar }) {
       <div className="prep-ctrl">
         <select className="dz-inp" value={orden} onChange={(e) => setOrden(e.target.value)} aria-label="Ordenar"><option value="preparador">Preparador → zona → pasillo</option><option value="ubicacion">Zona → pasillo</option><option value="hoy">Hoy primero</option></select>
         <label className="prep-check"><input type="checkbox" checked={agrupar} onChange={(e) => setAgrupar(e.target.checked)} /> Por preparador</label>
-        <button type="button" className="dz-btn dz-secondary" onClick={descargar}>Descargar</button>
-        {vivoUrl ? <a className="dz-link" href={vivoUrl} target="_blank" rel="noopener noreferrer">Ver en Drive ↗</a> : null}
+        {vivoUrl ? <a className="dz-link" href={enPestana(vivoUrl, GID_PREPARAR)} target="_blank" rel="noopener noreferrer">Ver en el Drive ↗</a> : null}
       </div>
       {grupos.map((g) => (
         <div key={g.prep ?? 'todos'} className="prep-grupo">
@@ -788,9 +801,26 @@ function periodoHist(id) {
   const ini = new Date(h.slice(0, 8) + '01T12:00:00-03:00'); ini.setMonth(ini.getMonth() - 1);
   const p = ini.toLocaleDateString('en-CA'); return [p, masDias(h.slice(0, 8) + '01', -1)];
 }
+// 01/12 (Felipe): nada de «Descargar Excel»: las planillas viven en el Drive (archivo en vivo, lo ven todos; si alguien
+// quiere Excel, lo baja de ahí). Cada botón abre la pestaña que corresponde.
+const GID_CORTES = 729355299; // «Cortes por día»
+const GID_PREPARAR = 1560189626; // «Qué falta preparar»
+const enPestana = (url, gid) => String(url).replace(/#.*$/, '') + '#gid=' + gid;
+function useVivoUrl() {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    supabase.from('etq_config').select('value').eq('key', 'vivo_url').then(({ data }) => {
+      const v = data?.[0]?.value;
+      if (typeof v === 'string' && /^https:\/\//.test(v)) setUrl(v);
+    }, () => {});
+  }, []);
+  return url;
+}
+
 function Historico() {
   const [per, setPer] = useState('semana');
   const [datos, setDatos] = useState(null);
+  const vivoUrl = useVivoUrl();
   useEffect(() => {
     let vivo = true; setDatos(null);
     (async () => {
@@ -811,13 +841,6 @@ function Historico() {
     })().catch(() => { if (vivo) setDatos({ error: true }); });
     return () => { vivo = false; };
   }, [per]);
-  const csv = () => {
-    const { cortes, dias, suma } = datos;
-    const cab = ['Día', 'Fecha', ...cortes.flatMap((h) => [pad(h) + ':00 etiquetas', pad(h) + ':00 unidades']), 'Último tramo etiquetas', 'Último tramo unidades', 'Total etiquetas', 'Total unidades', ...cortes.map((h) => '% ' + pad(h) + ':00'), '% último tramo'];
-    const fila = (d, dia, fecha) => [dia, fecha, ...d.cortes.flatMap((x) => [x.envios, x.unidades]), d.ultimo.envios, d.ultimo.unidades, d.total.envios, d.total.unidades, ...d.pct.map((x) => x + '%'), d.pctUltimo + '%'];
-    const out = [cab, ...dias.map((d) => fila(d, DIAS_SEM[d.dow], d.fecha.split('-').reverse().join('/'))), fila(suma, 'Total', '')].map((r) => r.join(';')).join('\n');
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + out], { type: 'text/csv;charset=utf-8' })); a.download = 'historico-cortes-' + per + '.csv'; a.click();
-  };
   return (
     <div className="dz-wrap etq-pad0">
       <div className="dz-panel">
@@ -845,7 +868,7 @@ function Historico() {
               </table>
             </div>
             {datos.sinLlegada > 0 && <div className="dz-muted">{datos.sinLlegada} de {datos.n} escaneos todavía no tienen la hora de llegada guardada: cuentan por la hora en que se escanearon.</div>}
-            <button type="button" className="dz-btn dz-secondary" onClick={csv}>Descargar (Excel)</button>
+            {vivoUrl ? <a className="dz-btn dz-secondary" href={enPestana(vivoUrl, GID_CORTES)} target="_blank" rel="noopener noreferrer">Ver en el Drive ↗</a> : null}
           </>
         )}
       </div>

@@ -1,4 +1,5 @@
-// 01/12 (Felipe aprobó conservar del Ranking): gráfico de ventas por semana y CSV, ahora en la Hoja de Stock.
+// 01/12 (Felipe aprobó conservar del Ranking): gráfico de ventas por semana, ahora en la Hoja de Stock (sin descargas:
+// las planillas van al Drive).
 // Lógica pura. Renglones de Contabilium (contabilium_items): FC y COT suman, NC y NCT restan (signo), en USD sin IVA.
 import { usdOf } from './product-ranking.mjs';
 
@@ -26,13 +27,4 @@ export function weeklyTotals(items = [], { skus = null, days = 90, now = Date.no
     week.units += sign * (Number(item.cantidad) || 0);
   }
   return [...weeks.values()].map((week) => ({ ...week, usd: Math.round(week.usd * 100) / 100, units: Math.round(week.units * 100) / 100 }));
-}
-
-const cell = (value) => { const text = String(value ?? ''); return /[;"\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text; };
-
-/** CSV de la hoja con las columnas que se ven (separado por punto y coma, abre directo en Excel en español). */
-export function sheetCsv(rows = [], columns = [], valueOf = () => '') {
-  const head = ['SKU', 'Producto', ...columns.map(([, label]) => label), 'Estado'];
-  const lines = rows.map((row) => [row.sku, row.name, ...columns.map(([key]) => valueOf(row, key)), row.statusLabel || row.status || '']);
-  return '﻿' + [head, ...lines].map((line) => line.map(cell).join(';')).join('\n');
 }

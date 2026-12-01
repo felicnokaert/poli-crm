@@ -8,7 +8,7 @@ import { buildSheet, contabiliumIndex, facets, filterSheet, paginate, reviewList
 import { allowedGroups, gridTemplate, readColumns, saveColumns, toggleColumn, visibleColumns } from "./stock-columns.mjs";
 import { COST_SOURCE, pricesBySku } from "./stock-prices.mjs";
 import { loadDollar } from "./product-hub-data.js";
-import { sheetCsv, weeklyTotals } from "./stock-weekly.mjs";
+import { weeklyTotals } from "./stock-weekly.mjs";
 import { WeeklyBars } from "./WeeklyBars.jsx";
 import { MOTIVOS, avisoSkuExistente, cargarEliminados, eliminarProducto, restaurarProducto, sinEliminados } from "./productos-eliminados.mjs";
 import { conteoSkus, dosifSkus, esQuimico, faltantes, faltantesCsv } from "./logistica/catalogoApps.mjs";
@@ -120,30 +120,6 @@ function CbCell({ value, label, loaded, extra = null }) {
 
 const usdTxt = (value) => (value == null ? "—" : `USD ${Number(value).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const saleDate = (at) => (at ? `${shortDate(at)}/${at.slice(2, 4)}` : "—");
-
-// Valor en texto de cada columna (para el CSV con las columnas que se ven).
-function csvValue(row, key, salidas) {
-  const p = row.precio;
-  const count = (cell, dep) => { if (!cell) return ""; const salio = salidoDesde(salidas, row.sku, dep, cell.at); const base = cell.kgNow != null ? cell.kgNow : cell.count; return salio > 0 && cell.kgNow == null ? Math.max(0, base - salio) : base; };
-  const n2 = (value) => (value == null ? "" : String(value).replace(".", ","));
-  switch (key) {
-    case "vd": return count(row.vd, "vd");
-    case "mdq": return count(row.mdq, "mdq");
-    case "cbVd": return row.cbVd ?? "";
-    case "cbMdq": return row.cbMdq ?? "";
-    case "lastAt": return String(row.lastAt || "").slice(0, 10);
-    case "ventas": return row.ventasSel ?? "";
-    case "lastSale": return row.lastSale || "";
-    case "family": return [row.family, row.subfamily].filter(Boolean).join(" · ");
-    case "companies": return row.companies.map(companyName).join(", ");
-    case "minorista": return n2(p?.minorista?.usd);
-    case "contabilium": return n2(p?.contabilium?.usd);
-    case "mayorista": return n2(p?.mayorista?.usd);
-    case "costo": return n2(p?.cost?.usd);
-    case "margen": return p?.margen ?? "";
-    default: return "";
-  }
-}
 
 // Ventas por semana de UN producto en el panel: si ya están los renglones de la hoja, se usan; si no, se piden solo los de ese SKU.
 function PanelWeekly({ sku, items, loadSku, days }) {
@@ -457,13 +433,6 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
   const salidas = useMemo(() => salidasPorRemito(remitos, sheet.map((row) => row.sku)), [remitos, sheet]);
   const filtered = useMemo(() => sortSheet(filterSheet(sheet, { query, ...filters, meses }).map((row) => ({ ...row, ventasSel: ventasEn(row, meses), precio: precios?.map.get(row.sku) || null })), sort.key, sort.dir), [sheet, query, filters, sort, meses, precios]);
   const filtersActive = Boolean(query.trim() || filters.company || filters.family || filters.subfamily || filters.status);
-  const downloadSheet = () => {
-    const rows = filtered.map((row) => ({ ...row, statusLabel: (STATUS[row.status] || STATUS["sin-conteo"])[0] }));
-    const url = URL.createObjectURL(new Blob([sheetCsv(rows, shownColumns, (row, key) => csvValue(row, key, salidas))], { type: "text/csv;charset=utf-8" }));
-    const link = Object.assign(document.createElement("a"), { href: url, download: `stock-${new Date().toISOString().slice(0, 10)}.csv` });
-    link.click();
-    URL.revokeObjectURL(url);
-  };
   const selectedRow = selected ? filtered.find((row) => row.sku === selected) || sheet.find((row) => row.sku === selected) : null;
   const paged = paginate(filtered, page, PAGE);
   useEffect(() => { setPage(1); }, [query, filters, sort]);
@@ -593,7 +562,6 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
         <select value={filters.status} onChange={(event) => setFilter("status", event.target.value)} aria-label="Estado"><option value="">Todos los estados</option><option value="falta">Sin stock o con poco</option><option value="hay">Hay</option><option value="poco">Queda poco</option><option value="sin">Sin stock</option><option value="sin-conteo">Sin conteo</option>{apps ? <><option value="falta-conteo">Falta en la app de conteo</option><option value="falta-dosif">Falta en Dosificado (químicos)</option></> : null}{sales ? <><option value="vende">Con ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option><option value="obsoleto">Sin ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option></> : null}</select>
         {sales ? <div className="stock-meses-wrap"><span className="stock-meses-title">Ventas</span><div className="segmented stock-meses" role="group" aria-label="Ventas de los últimos">{MESES.map((m) => <button key={m} type="button" className={meses === m ? "selected" : ""} aria-pressed={meses === m} onClick={() => setMeses(m)}>{m === 1 ? "1 mes" : `${m} meses`}</button>)}</div></div> : null}
         <select className="stock-sort-select" value={`${sort.key}:${sort.dir}`} onChange={(event) => { const [key, dir] = event.target.value.split(":"); setSort({ key, dir }); }} aria-label="Ordenar por">{sales ? <option value="ventas:desc">Más vendidos arriba</option> : null}{COLUMNS.flatMap(([key, label]) => [<option key={`${key}a`} value={`${key}:asc`}>Ordenar: {label} ▲</option>, <option key={`${key}d`} value={`${key}:desc`}>Ordenar: {label} ▼</option>])}</select>
-        <button type="button" className="secondary" onClick={downloadSheet} disabled={!filtered.length}>Descargar CSV</button>
         <div className="stock-columnas">
           <button type="button" className="secondary" aria-expanded={columnsOpen} onClick={() => setColumnsOpen(!columnsOpen)}>Columnas ▾</button>
           {columnsOpen ? (

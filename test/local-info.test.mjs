@@ -78,7 +78,11 @@ test('el componente muestra la píldora del dólar BNA cuando el servidor respon
   const { LocalInfo } = await loadJsxModule('src/LocalInfo.jsx');
   const fetcher = async (url) => ({ ok: true, json: async () => (String(url) === '/api/dolar' ? { rate: 1600, quotationDate: '1/12/2026', fetchedAt: '2026-12-01T20:00:00Z' } : { current: { temperature_2m: 12.2, weather_code: 0 }, timezone: 'America/Argentina/Buenos_Aires' }) });
   render(React.createElement(LocalInfo, { fetcher }));
-  const chip = await screen.findByText(/Dólar BNA \$1\.600/);
-  assert.match(chip.closest('[title]').getAttribute('title'), /Banco Nación/);
+  await screen.findAllByText(/12°/);
+  const chip = document.querySelector('.local-dollar');
+  assert.ok(chip, 'aparece la píldora del dólar');
+  assert.ok(chip.textContent.includes('$1.600'));
+  assert.ok(chip.querySelector('.local-dollar-label'));
+  assert.match(chip.getAttribute('title') || '', /Banco Nación/);
   cleanup();
 });

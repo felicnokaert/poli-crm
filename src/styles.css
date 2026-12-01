@@ -2398,8 +2398,14 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 /* 30/11 (Felipe: Stock «se ve horrible» en el celular con «Sitio para computadora»): la hoja pasa a tarjetas según el ANCHO
    DE LA CAJA (no de la pantalla), así no se apretujan 11 columnas en 700 px. Período de ventas arriba (1, 3, 6, 12 meses). */
 .stock-view { container-type: inline-size; }
-.stock-meses { flex: 0 0 auto; }
-.stock-meses button { white-space: nowrap; }
+.stock-meses-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.stock-meses-title { font-size: 13px; font-weight: 700; color: var(--color-text-mid); }
+.stock-meses { flex: 1 1 auto; min-width: 0; }
+.stock-meses button { white-space: nowrap; padding: 7px 9px; }
+@container (max-width: 520px) { .stock-meses-wrap { width: 100%; } .stock-meses { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); } .stock-meses button { padding: 7px 4px; font-size: 13px; } }
+.stock-tip { position: relative; display: inline-flex; vertical-align: middle; }
+.stock-tip-box { position: fixed; z-index: 1000; box-sizing: border-box; padding: 8px 10px; border-radius: var(--radius-sm); background: #1f2328; color: #fff; font-size: 12.5px; font-weight: 500; line-height: 1.4; white-space: normal; box-shadow: 0 4px 16px #0003; }
+.stock-en-catalogo { display: inline-flex; align-items: center; gap: 4px; }
 @container (max-width: 1050px) {
   .stock-head { display: none; }
   .stock-sort-select { display: block; }
@@ -2467,4 +2473,28 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 .ph-tools details:first-of-type { border-top: 0; }
 @media (max-width: 760px) {
   .ph-prices-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* 1/12 celular (Felipe): sin «☰ Inicio» arriba, la fila de hora/clima/dólar baja de renglón en vez de cortarse,
+   el dólar dice solo «$X» y en el menú cada pantalla tiene su estrella para ponerla en la barra de abajo. */
+@media (max-width: 760px) {
+  .mobile-menu-button { display: none !important; }
+  .topbar .local-info { flex-wrap: wrap; overflow: visible; row-gap: 6px; }
+  .local-dollar-label { display: none; }
+  .mobile-sheet-tip { margin: 0 16px 8px; font-size: 13px; color: #c9cfcc; }
+  .mobile-sheet-row { display: flex; align-items: stretch; gap: 6px; }
+  .mobile-sheet-row > button:first-child { flex: 1; min-width: 0; }
+  .mobile-sheet-pin { flex: 0 0 46px; display: grid; place-items: center; border: 1px solid #ffffff22; background: none; color: #8f9894; border-radius: 12px; cursor: pointer; }
+  .mobile-sheet-pin.is-pinned { color: #f5c542; border-color: #f5c54266; }
+  .mobile-sheet-pin.is-pinned svg { fill: #f5c542; }
+}
+
+/* 1/12 celular (Felipe, captura): con la fila de iconos al costado, la hora, el dólar y el clima quedaban apilados en una
+   columna angosta. Ahora la barra es una grilla: fecha + iconos arriba, debajo los datos en fila a todo el ancho y el título. */
+@media (max-width: 760px) {
+  .topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 4px; align-items: center; }
+  .topbar > div:first-child { display: contents; }
+  .topbar .eyebrow { grid-column: 1; grid-row: 1; }
+  .topbar .top-actions { grid-column: 2; grid-row: 1; }
+  .topbar .local-info { grid-column: 1 / -1; grid-row: 2; flex-wrap: wrap; margin: 2px 0 0; overflow: visible; }
+  .topbar h1 { grid-column: 1 / -1; grid-row: 3; }
+  .topbar.is-compact h1 { grid-column: 1; grid-row: 1; }
 }

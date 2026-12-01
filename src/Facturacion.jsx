@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Pager, usePaged } from "./Pager.jsx";
 import { accessAllows, tabSubs } from "./team-access.mjs";
-import { AGING, COMPANIES, KINDS, agingMatches, balancesByClient, companyLabel, currencyOf, kindFilter, kindPrefix, money, signed, periodRange } from "./billing-view.mjs";
+import { AGING, COMPANIES, KINDS, agingMatches, balancesByClient, companyLabel, currencyOf, kindFilter, kindPrefix, money, pointsOfSale, signed, splitPointOfSale, periodRange } from "./billing-view.mjs";
 
 const SIZE = 25;
 const PERIODS = [["30", "30 días"], ["90", "90 días"], ["365", "12 meses"], ["", "Todo"]];
@@ -29,6 +29,7 @@ export default function Facturacion({ supabase = null, access = null }) {
 // Comprobantes: la base pagina (25 por página) y filtra; nunca se trae todo.
 function Vouchers({ supabase, fixedKind = "" }) {
   const [company, setCompany] = useState("");
+  const [pos, setPos] = useState("");
   const [kind, setKind] = useState(fixedKind || "facturas-nc");
   const [period, setPeriod] = useState("30");
   const [text, setText] = useState("");
@@ -37,14 +38,17 @@ function Vouchers({ supabase, fixedKind = "" }) {
   const [page, setPage] = useState(1);
   const [state, setState] = useState({ rows: [], total: 0, loading: true, error: "" });
   useEffect(() => { const timer = setTimeout(() => setQuery(text.trim()), 350); return () => clearTimeout(timer); }, [text]);
-  useEffect(() => { setPage(1); }, [company, kind, period, query, order]);
+  useEffect(() => { setPage(1); }, [company, pos, kind, period, query, order]);
+  useEffect(() => { setPos(""); }, [company]);
   useEffect(() => {
     let alive = true;
     setState((current) => ({ ...current, loading: true, error: "" }));
     (async () => {
       try {
         let request = supabase.from("contabilium_comprobantes").select("company,id,tipo,numero,fecha,cliente,total,saldo,moneda:raw->>IDMoneda", { count: "exact" });
-        if (company) request = request.eq("company", company);
+        const picked = splitPointOfSale(pos, company);
+        if (picked.company) request = request.eq("company", picked.company);
+        if (picked.pv) request = request.like("numero", `${picked.pv}-%`);
         const prefix = kindPrefix(kind);
         if (prefix) request = request.like("tipo", `${prefix}%`);
         else if (kindFilter(kind)) request = request.or(kindFilter(kind));
@@ -60,7 +64,7 @@ function Vouchers({ supabase, fixedKind = "" }) {
       }
     })();
     return () => { alive = false; };
-  }, [supabase, company, kind, period, query, order, page]);
+  }, [supabase, company, pos, kind, period, query, order, page]);
   const pages = Math.max(1, Math.ceil(state.total / SIZE));
   const paged = { page, pages, total: state.total, from: state.total ? (page - 1) * SIZE + 1 : 0, to: Math.min(state.total, page * SIZE), setPage };
   return (
@@ -68,6 +72,7 @@ function Vouchers({ supabase, fixedKind = "" }) {
       <div className="billing-filters">
         <label className="search"><Search size={15} /><input value={text} onChange={(event) => setText(event.target.value)} placeholder="Cliente o número de comprobante" aria-label="Buscar" /></label>
         <select value={company} onChange={(event) => setCompany(event.target.value)} aria-label="Empresa"><option value="">Todas las empresas</option>{COMPANIES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
+        <select value={pos} onChange={(event) => setPos(event.target.value)} aria-label="Punto de venta"><option value="">Todos los puntos de venta</option>{pointsOfSale(company).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
         {!fixedKind && <select value={kind} onChange={(event) => setKind(event.target.value)} aria-label="Tipo"><option value="">Todos los tipos</option>{KINDS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>}
         <select value={order} onChange={(event) => setOrder(event.target.value)} aria-label="Orden"><option value="fecha">Más nuevos primero</option><option value="total">Mayor importe primero</option></select>
         <div className="segmented" role="tablist" aria-label="Período">{PERIODS.map(([id, label]) => <button key={id || "todo"} type="button" role="tab" aria-selected={period === id} className={period === id ? "selected" : ""} onClick={() => setPeriod(id)}>{label}</button>)}</div>

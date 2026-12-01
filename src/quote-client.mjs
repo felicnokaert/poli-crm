@@ -63,7 +63,29 @@ export function clientHistory(comprobantes = [], items = [], now = Date.now()) {
     saldo: Math.round(saldo),
     lastQuote: quotes[0]?.fecha || '',
     products: [...products.values()].sort((a, b) => b.times - a.times || String(b.last).localeCompare(String(a.last))).slice(0, 8),
+    lastInvoices: lastInvoices(invoices, items),
   };
+}
+
+/**
+ * 01/12 (Felipe): al elegir el cliente, sus ÚLTIMAS 10 FACTURAS con productos y precio por unidad (USD neto, como la lista).
+ * invoices ya ordenadas de la más nueva a la más vieja.
+ */
+export function lastInvoices(invoices = [], items = [], max = 10) {
+  const byInvoice = new Map();
+  for (const item of items) {
+    const key = String(item.comprobante_id);
+    if (isNotProduct(item.nombre)) continue;
+    const list = byInvoice.get(key) || [];
+    const qty = Number(item.cantidad) || 0;
+    const usd = Number(item.neto_usd) || 0;
+    list.push({ code: normCode(item.codigo), name: String(item.nombre || '').trim(), qty, usd, unitUsd: qty ? usd / qty : 0 });
+    byInvoice.set(key, list);
+  }
+  return invoices.slice(0, max).map((row) => {
+    const lines = byInvoice.get(String(row.id)) || [];
+    return { id: row.id, tipo: row.tipo || '', numero: row.numero || '', fecha: String(row.fecha || '').slice(0, 10), company: row.company || '', lines, usd: lines.reduce((sum, line) => sum + line.usd, 0) };
+  });
 }
 
 /**

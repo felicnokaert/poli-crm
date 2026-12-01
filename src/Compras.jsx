@@ -108,7 +108,6 @@ export default function Compras({ supabase = null, who = "" }) {
   return (
     <div className="content-stack">
       <PurchaseOrders supabase={supabase} who={who} data={orders} />
-      <p className="muted small">Lo que se está por terminar (ventas contra stock, descontando lo pedido) está en Logística → Stock → «Se termina».</p>
     </div>
   );
 }

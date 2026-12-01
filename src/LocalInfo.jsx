@@ -27,18 +27,26 @@ export function LocalInfo({ fetcher = (...args) => fetch(...args) }) {
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 20000); return () => clearInterval(id); }, []);
   useEffect(() => {
     let cancelled = false;
-    async function load() {
+    let retry = null;
+    // 01/12 (Felipe: «a David no le dice el clima»): si algún lugar no responde, se reintenta a los 20 s, 1 y 3 minutos
+    // (antes esperaba 15 minutos y quedaba solo el nombre).
+    async function load(attempt = 0) {
+      let missing = 0;
       for (const place of places) {
         try {
           const response = await fetcher(weatherUrl(place));
+          if (response.ok === false) throw new Error(`HTTP ${response.status}`);
           const parsed = parseWeather(await response.json());
-          if (!cancelled && parsed) setWeather((current) => ({ ...current, [place.name]: parsed }));
-        } catch { /* sin clima: se muestra solo el nombre */ }
+          if (!parsed) throw new Error("sin datos");
+          if (!cancelled) setWeather((current) => ({ ...current, [place.name]: parsed }));
+        } catch { missing += 1; }
       }
+      const waits = [20000, 60000, 180000];
+      if (missing && !cancelled && attempt < waits.length) retry = setTimeout(() => load(attempt + 1), waits[attempt]);
     }
     load();
-    const id = setInterval(load, REFRESH_MS);
-    return () => { cancelled = true; clearInterval(id); };
+    const id = setInterval(() => load(), REFRESH_MS);
+    return () => { cancelled = true; clearInterval(id); clearTimeout(retry); };
   }, [placesKey]);
 
   // Dólar BNA: se pide al servidor de la app (que guarda la respuesta 15 minutos) y se renueva cada 15 minutos.

@@ -1222,6 +1222,7 @@ main .metric:hover, main .channel-card:hover, main .unit-card:hover, main .histo
 .ml-tabs button:hover { color: var(--brand-charcoal); }
 .ml-tabs button.selected { color: var(--brand-red); border-bottom-color: var(--brand-red); }
 .ml-accounts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ml-ads-live { display: grid; gap: 12px; margin-bottom: 12px; }.ml-ads-live .ml-ads-account { display: grid; max-width: 320px; }.ml-ads-account-block h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; margin: 8px 0; }.ml-ads-paste-fold summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
 .ml-accounts-select { display: none; gap: 4px; font-size: 0.85rem; }
 .ml-accounts-select select, .ml-list-filters select { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--color-border-input); border-radius: var(--radius-md); background: var(--color-input-bg); font-size: 14px; }
 .ml-list-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -1399,7 +1400,9 @@ main .metric:hover, main .channel-card:hover, main .unit-card:hover, main .histo
 .sales-bar-fill.is-zero { background: var(--color-border-light); opacity: .7; }
 .sales-bar-col:hover .sales-bar-fill { filter: brightness(1.08); }
 .sales-bar-value { position: absolute; bottom: calc(100% + 3px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 11px; font-weight: 700; opacity: 0; transition: opacity .15s ease; pointer-events: none; }
-.sales-bar-col.best .sales-bar-value, .sales-bar-col:hover .sales-bar-value, .sales-bar-col:focus-visible .sales-bar-value { opacity: 1; }
+.sales-bar-col.best .sales-bar-value, .sales-bar-col:hover .sales-bar-value, .sales-bar-col:focus-visible .sales-bar-value, .sales-bar-col.picked .sales-bar-value { opacity: 1; }
+.sales-bar-col.picked .sales-bar-fill { outline: 2px solid var(--brand-red); outline-offset: 1px; }
+.sales-bar-detail { margin: 6px 0 0; font-size: 13px; }
 .sales-bar-target { position: absolute; left: 12%; right: 12%; border-top: 2px dashed currentColor; opacity: .45; z-index: 1; pointer-events: none; }
 .sales-bar-label { padding: 5px 0 4px; font-size: 11px; text-align: center; opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sales-bar-col.best .sales-bar-label { opacity: 1; font-weight: 700; }
@@ -2579,3 +2582,100 @@ th.nowrap, td.nowrap { white-space: nowrap; }
   .product-hub .ph-photo { width: 32px; height: 32px; }
   .product-hub .ph-prices-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* 01/12 · Compras más simple (para Diego): vistas en una fila, acciones arriba, formulario en Pedido / Pago / Envío */
+.purchase-head { align-items: center; }
+.purchase-views { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 8px; }
+.purchase-view { border: 1px solid var(--color-border); background: transparent; border-radius: 99px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; color: var(--color-text-mid); }
+.purchase-view b { margin-left: 4px; }
+.purchase-view.selected { border-color: var(--brand-red, #ed1c24); color: var(--brand-red, #ed1c24); }
+.purchase-view.is-alerta b { color: var(--color-danger-text); }
+.purchase-buscar { width: 100%; max-width: 420px; }
+.purchase-actions-top { padding-bottom: 4px; }
+.purchase-envio > summary { cursor: pointer; font-weight: 700; margin: 6px 0; }
+@media (max-width: 640px) {
+  .purchase-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .purchase-meta { grid-column: 1 / -1; order: 3; }
+  .purchase-head { flex-direction: column; align-items: stretch; }
+  .purchase-head .purchase-actions > * { flex: 1 1 auto; }
+}
+.purchase-form input, .purchase-form select, .purchase-form textarea { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+.purchase-detail { min-width: 0; }
+.purchase-search { flex-wrap: wrap; min-width: 0; }
+.purchase-search input { flex: 1 1 160px; min-width: 0; }
+@media (max-width: 640px) { .purchase-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .purchase-form .span-all, .purchase-form label:first-child { grid-column: 1 / -1; } }
+.purchase-form input[type="checkbox"] { width: auto; }
+.purchase-paid { justify-content: flex-start; align-self: end; padding-bottom: 8px; }
+/* 1/12 Facturación: totales del período y gráfico del neto (barras HTML, como el historial de Ventas). */
+.billing-summary { display: grid; gap: 12px; margin: 4px 0 16px; padding: 14px; border: 1px solid var(--color-border-input); border-radius: var(--radius-lg, 14px); background: var(--color-input-bg); }
+.billing-summary-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.billing-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.billing-kpi { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-white); min-height: 58px; }
+.billing-kpi span { font-size: 12px; color: var(--color-text-gray); font-weight: 600; }
+.billing-kpi strong { font: 800 18px 'Manrope', sans-serif; color: var(--color-text-dark); overflow-wrap: anywhere; }
+.billing-kpi.is-main { box-shadow: inset 3px 0 0 var(--brand-red, #ed1c24); }
+.billing-totals.is-loading .billing-kpi { background: linear-gradient(90deg, #0000000a, #00000014, #0000000a); background-size: 200% 100%; animation: billing-shimmer 1.2s linear infinite; }
+@keyframes billing-shimmer { to { background-position: -200% 0; } }
+.billing-chart { display: flex; align-items: flex-end; gap: 3px; height: 150px; padding-top: 18px; overflow-x: auto; }
+.billing-bar { position: relative; flex: 1 0 14px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.billing-bar span { display: block; width: 100%; max-width: 36px; border-radius: 6px 6px 2px 2px; background: linear-gradient(180deg, #ed1c24, #b3121a); transform-origin: bottom; animation: billing-grow .5s ease-out both; }
+.billing-bar span.is-negative { background: var(--color-success); }
+.billing-bar em { font-style: normal; font-size: 10px; color: var(--color-text-gray); margin-top: 4px; white-space: nowrap; }
+.billing-bar-value { position: absolute; top: -16px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+@keyframes billing-grow { from { transform: scaleY(0); } }
+@media (prefers-reduced-motion: reduce) { .billing-bar span, .billing-totals.is-loading .billing-kpi { animation: none; } }
+@media (max-width: 760px) {
+  .billing-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .billing-kpi strong { font-size: 15px; }
+  .billing-chart { height: 120px; }
+  .billing-bar { flex-basis: 10px; }
+  .billing-bar em { display: none; }
+}
+
+/* 01/12 · Productos: chips de filtro + «Más filtros»; Herramientas con aire */
+.ph-chips-filtro { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 10px; }
+.ph-chip-f { border: 1px solid var(--color-border); background: transparent; border-radius: 99px; padding: 5px 11px; font: inherit; font-size: 13px; cursor: pointer; color: var(--color-text-mid); }
+.ph-chip-f b { margin-left: 3px; font-weight: 700; }
+.ph-chip-f.selected { border-color: var(--brand-red, #ed1c24); color: var(--brand-red, #ed1c24); }
+.ph-mas-filtros { width: auto; max-width: 100%; border-radius: 99px; padding: 5px 10px; font-size: 13px; }
+.ph-mas-filtros.selected { border-color: var(--brand-red, #ed1c24); color: var(--brand-red, #ed1c24); }
+.product-hub-tools, .ph-tools { display: grid; gap: 10px; }
+.ph-tools details { border: 1px solid var(--color-border); border-radius: 12px; padding: 12px 14px; background: var(--color-panel-bg); }
+.ph-tools details > summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; list-style-position: outside; }
+.ph-tools details > summary strong { font-size: 15px; }
+.ph-tools details[open] > summary { margin-bottom: 10px; }
+.ph-tools-title { margin: 0; font-size: 16px; }
+.ph-tools details > summary .muted { flex-basis: 100%; }
+
+/* 01/12 Presupuestos v2: historial primero, condiciones en bloque y últimas facturas del cliente. */
+.quote-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.quote-top h2 { margin: 0; font-size: 18px; flex: 1; }
+.quote-head { position: relative; z-index: 6; } /* la lista de clientes queda ADELANTE de los paneles de abajo */
+.quote-client-field { display: grid; gap: 6px; font-size: 0.85rem; font-weight: 600; }
+.quote-conditions h3 { margin: 0 0 10px; font-size: 15px; }
+.quote-effect { margin: 10px 0 0; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--color-bg-soft); }
+.quote-invoices { margin-top: 8px; }
+.quote-invoices summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.quote-invoices > ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.quote-invoices > ul > li { border-top: 1px solid var(--color-border); padding-top: 8px; }
+.quote-invoice-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.quote-invoice-total { margin-left: auto; }
+.quote-invoice-lines { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+.quote-invoice-lines li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
+.quote-invoice-lines li > span:first-child { overflow-wrap: anywhere; }
+.quote-status.st-facturada { color: var(--color-success); font-weight: 600; }
+
+/* 1/12: barras de Facturación tocables (celular). */
+button.billing-bar { border: 0; background: none; padding: 0; cursor: pointer; font: inherit; color: inherit; }
+button.billing-bar span { opacity: .78; transition: opacity .15s; }
+button.billing-bar.is-active span, button.billing-bar:hover span { opacity: 1; }
+button.billing-bar:focus-visible { outline: 2px solid var(--brand-red, #ed1c24); outline-offset: 2px; border-radius: 6px; }
+.billing-picked { margin: 0; }
+@media (max-width: 760px) { .billing-bar-value { font-size: 10px; } button.billing-bar.is-active em { display: block; font-weight: 700; } }
+
+/* 01/12 gráfico semanal del ranking: se toca la barra y se ve el valor (celular). */
+button.ranking-week { border: 0; background: transparent; padding: 0; cursor: pointer; font: inherit; color: inherit; }
+.ranking-week:focus-visible { outline: 2px solid var(--brand-red); outline-offset: 2px; border-radius: 4px; }
+.ranking-week.is-picked i { background: linear-gradient(180deg, var(--brand-red-dark), var(--brand-red-dark)); box-shadow: 0 0 0 2px var(--color-panel-bg), 0 0 0 3px var(--brand-red); }
+.ranking-week.is-picked span { color: inherit; font-weight: 700; }
+.ranking-readout { margin: 0 0 8px; }

@@ -108,10 +108,10 @@ export function practiceEta(now = Date.now()) {
   return new Date(now - 3 * 3600000 + 7 * 86400000).toISOString().slice(0, 10);
 }
 export const PRACTICE_STEPS = [
-  'Tocá «Practicar» y abrí la orden PROVEEDOR DE PRUEBA.',
-  'Cambiá cantidades o sumá un producto del catálogo; completá «Llega aprox.» y «Viene por». Guardá.',
-  'Marcala «Pagada» con su fecha (así aparece en «Pagadas sin recibir»).',
-  'Si tenés una factura de proveedor a mano, probá «Comparar con la factura del proveedor».',
-  '«Recibir mercadería»: poné lo que llegó (probá recibir una parte). La app te dice qué habría sumado al conteo y a los costos, sin guardarlo.',
-  'Mirá el historial de la orden y, al terminar, «Borrar orden de práctica».',
+  'Tocá «Practicar» y abrí la orden PRUEBA.',
+  'Cambiá cantidades, poné «Llega aprox.» y guardá.',
+  'Marcala «Pagada».',
+  'Probá «Comparar con la factura» si tenés una a mano.',
+  '«Recibir mercadería»: poné lo que llegó (probá una parte).',
+  'Al terminar, «Borrar orden de práctica».',
 ];

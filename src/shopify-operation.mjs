@@ -10,15 +10,16 @@ export const PICKUP_LIMIT_DAYS = 7; // retiro pago sin retirar
 export const ageDays = (iso, now = Date.now()) => Math.max(0, Math.floor((now - Date.parse(iso)) / (24 * HOUR)));
 
 // Pedidos pagos sin entregar que ya pasaron el plazo. Los retiros tienen otro plazo y otro mensaje.
-export function pendingOrders(orders = [], now = Date.now()) {
+// { all: true } devuelve también los que están dentro del plazo (con overdue false), para la lista de Operación.
+export function pendingOrders(orders = [], now = Date.now(), { all = false } = {}) {
   const list = [];
   for (const order of orders) {
     if (order.cancelled || order.test || !PAID.has(order.financial_status) || !OPEN.has(order.fulfillment_status)) continue;
     const hours = (now - Date.parse(order.created_at)) / HOUR;
     const pickup = order.delivery === 'PICK_UP';
     const overdue = pickup ? hours > PICKUP_LIMIT_DAYS * 24 : hours > SHIP_LIMIT_HOURS;
-    if (!overdue) continue;
-    list.push({ ...order, kind: pickup ? 'retiro' : 'envio', days: Math.floor(hours / 24), hours: Math.floor(hours) });
+    if (!overdue && !all) continue;
+    list.push({ ...order, overdue, kind: pickup ? 'retiro' : 'envio', days: Math.floor(hours / 24), hours: Math.floor(hours) });
   }
   return list.sort((a, b) => b.hours - a.hours);
 }

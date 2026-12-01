@@ -404,6 +404,7 @@
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
+:root[data-theme="dark"] .sync-pill { color: #b4b5b9; }
 :root[data-theme="dark"] .channel-pill.waiting { color: #b4b5b9; }
 :root[data-theme="dark"] .channel-pill.offline { color: #b4b5b9; }
 :root[data-theme="dark"] .secondary { color: #e7e7e9; }
@@ -421,6 +422,8 @@
 :root[data-theme="dark"] .status.waiting { color: #b4b5b9; }
 :root[data-theme="dark"] .status.offline { color: #b4b5b9; }
 :root[data-theme="dark"] .interaction-row p { color: #b4b5b9; }
+:root[data-theme="dark"] .temp.tibio { color: #b4b5b9; }
+:root[data-theme="dark"] .priority.media { color: #b4b5b9; }
 :root[data-theme="dark"] .task-main span.task-due-overdue { color: #b4b5b9; }
 :root[data-theme="dark"] .deal-card .loss-reason { color: #b4b5b9; }
 :root[data-theme="dark"] .duplicate-confidence.high { color: #b4b5b9; }
@@ -953,6 +956,7 @@
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .sync-pill { color: #b4b5b9; }
   :root:not([data-theme="light"]) .channel-pill.waiting { color: #b4b5b9; }
   :root:not([data-theme="light"]) .channel-pill.offline { color: #b4b5b9; }
   :root:not([data-theme="light"]) .secondary { color: #e7e7e9; }
@@ -970,6 +974,8 @@
   :root:not([data-theme="light"]) .status.waiting { color: #b4b5b9; }
   :root:not([data-theme="light"]) .status.offline { color: #b4b5b9; }
   :root:not([data-theme="light"]) .interaction-row p { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .temp.tibio { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .priority.media { color: #b4b5b9; }
   :root:not([data-theme="light"]) .task-main span.task-due-overdue { color: #b4b5b9; }
   :root:not([data-theme="light"]) .deal-card .loss-reason { color: #b4b5b9; }
   :root:not([data-theme="light"]) .duplicate-confidence.high { color: #b4b5b9; }

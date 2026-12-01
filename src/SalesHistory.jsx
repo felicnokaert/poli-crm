@@ -67,7 +67,7 @@ export function SalesHistory({ sales = [], goals = [], units = {}, unitNames = [
                   {item.value > 0 && <span className="sales-bar-value">{compact(item.value, metric)}</span>}
                 </span>
               </span>
-              <span className="sales-bar-label">{item.label}</span>
+              {" "}<span className="sales-bar-label">{item.label}</span>
             </button>
           );
         })}

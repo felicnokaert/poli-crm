@@ -36,7 +36,7 @@ export function ProfileMenu({ profileLabel, theme, onThemeChange, onOpenShortcut
         className="profile-pill"
         aria-haspopup="true"
         aria-expanded={open}
-        aria-label={`Tu cuenta y opciones${profileLabel ? `: ${profileLabel}` : ""}`}
+        aria-label={`${profileInitials(profileLabel)}: tu cuenta y opciones${profileLabel ? ` (${profileLabel})` : ""}`}
         title={profileLabel}
         onClick={() => setOpen((value) => !value)}
       >

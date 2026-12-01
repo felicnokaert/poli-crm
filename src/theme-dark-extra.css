@@ -115,3 +115,5 @@
   :root:not([data-theme="light"]) button.profile-pill { color: #e7e7e9; }
   :root:not([data-theme="light"]) .state-notice.is-error { background: #3a1f1f; color: #ffb4b4; }
 }
+:root[data-theme="dark"] .sync-pill { color: #c9cacd; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sync-pill { color: #c9cacd; } }

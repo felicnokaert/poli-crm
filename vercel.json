@@ -35,7 +35,6 @@
     { "path": "/api/admin-users?cron=contabilium-stock-5", "schedule": "55 15 * * *" },
     { "path": "/api/admin-users?cron=contabilium-stock-6", "schedule": "55 19 * * *" },
     { "path": "/api/admin-users?cron=contabilium-costos-1", "schedule": "40 6 * * *" },
-    { "path": "/api/admin-users?cron=contabilium-api-probe", "schedule": "25 16 * * *" },
     { "path": "/api/admin-users?cron=contabilium-costos-2", "schedule": "10 7 * * *" },
     { "path": "/api/admin-users?cron=shopify", "schedule": "30 10 * * *" },
     { "path": "/api/admin-users?cron=alertas", "schedule": "45 11 * * *" },

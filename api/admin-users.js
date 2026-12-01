@@ -16,7 +16,7 @@ import { mercadoLibreAccountCron, mercadoLibreAdmin, mercadoLibreAdsCron, mercad
 import { runIntegrationCron } from '../lib/integration-crons.mjs';
 import { contabiliumRecentCron, RECENT_CRON } from '../lib/contabilium-recent.mjs';
 import { recordCronRun } from '../lib/cron-status.mjs';
-import { contabiliumAdmin, contabiliumCron, contabiliumMlCron, contabiliumStockCron, contabiliumCostsCron, contabiliumApiProbeCron } from '../lib/contabilium.mjs';
+import { contabiliumAdmin, contabiliumCron, contabiliumMlCron, contabiliumStockCron, contabiliumCostsCron } from '../lib/contabilium.mjs';
 import { contabiliumItemsAdmin, contabiliumItemsCron } from '../lib/contabilium-items.mjs';
 import { assistantAi } from '../lib/assistant-ai.mjs';
 import { appReportsAdmin } from '../lib/app-reports.mjs';
@@ -88,7 +88,6 @@ const CRONS = {
   'contabilium-stock-5': contabiliumStockCron,
   'contabilium-stock-6': contabiliumStockCron,
   // 29/11: costos por SKU (CostoInterno) → product_costs, dos pasadas de madrugada.
-  'contabilium-api-probe': contabiliumApiProbeCron,
   'contabilium-costos-1': contabiliumCostsCron,
   'contabilium-costos-2': contabiliumCostsCron,
   shopify: shopifyCron,

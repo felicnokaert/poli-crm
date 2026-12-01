@@ -595,7 +595,7 @@ export function AssistantWindow({ supabase, clients = [], workspace = {}, firstN
       [null, rulesContext({ rules, competitors: competitors || [], rapyp })], [null, routesContext()],
       ["sales", wantsBusiness ? businessContext(business) : ""],
       [null, kryptonContext(kryptonFor(asked))], [null, foamContext(foamFor(asked, techDocs))], [null, sprayContext(sprayFor(asked, techDocs))],
-      ["mercadolibre", mlText], ["mejoras", opsText], ["productos", hubText], ["quoter", pricesContext(pricesNow)],
+      ["mercadolibre", mlText], ["productos", opsText], ["productos", hubText], ["quoter", pricesContext(pricesNow)],
       ["clients", teamNotesContext(notes)], ["prospecting", learningText], ["clients", clientContext(clientsFound)],
       ["tasks", workspaceContext([...mine, ...agenda])], ["clients", extraContext({ rivals, purchases: purchasesNow, invoices: invoicesNow })],
       [null, buildAiContext({ intent, facts, team: teamNow, result, mlRows: mlNow, taught: withEarlier(taught) })],

@@ -7,7 +7,7 @@ export const HOME_BLOCKS = [
   { id: 'miDia', label: 'Mi día', module: 'tasks', desc: 'Tu rutina y lo que marcaste para hoy.', words: 'rutina dia hoy agenda' },
   { id: 'plan', label: 'Plan de hoy', module: 'tasks', desc: 'Tareas vencidas, las de hoy y lo que conviene atender primero.', words: 'tareas pendientes vencidas plan hacer' },
   { id: 'metricas', label: 'Números de la semana', module: 'sales', desc: 'Contactos, contactos efectivos y propuestas contra tu meta.', words: 'numeros metas contactos propuestas semana metricas objetivos' },
-  { id: 'atender', label: 'Qué atender hoy', module: 'mejoras', admin: true, desc: 'Alertas de Mercado Libre, Shopify y las actualizaciones.', words: 'alertas mercado libre shopify urgente atender' },
+  { id: 'atender', label: 'Qué atender hoy', module: 'productos', admin: true, desc: 'Alertas de Mercado Libre, Shopify y las actualizaciones.', words: 'alertas mercado libre shopify urgente atender' },
   { id: 'atrasados', label: 'Clientes que se pasaron de su frecuencia', module: 'prospecting', desc: 'Clientes que ya deberían haber vuelto a comprar.', words: 'clientes frecuencia atrasados recompra volver comprar facturacion' },
   { id: 'alertas', label: 'Radares (leads, cotizaciones, clientes quietos)', module: 'clients', desc: 'Leads sin respuesta, cotizaciones frías y clientes quietos.', words: 'radar leads cotizaciones frias clientes quietos seguimiento' },
   { id: 'semana', label: 'Resumen de la semana', module: 'sales', desc: 'Resumen para copiar y mandar por WhatsApp.', words: 'resumen semana informe reporte whatsapp' },

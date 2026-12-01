@@ -18,11 +18,11 @@ export function buildNotifications({ tasks = [], alerts = [], reports = [], noEm
   }
   for (const alert of alerts) {
     if (alert.resolved_at) continue;
-    const module = String(alert.type || '').startsWith('shopify') ? 'shopify' : String(alert.type || '').startsWith('ml') ? 'mercadolibre' : 'mejoras';
-    if (!allows(module) && !allows('mejoras')) continue;
+    const module = String(alert.type || '').startsWith('shopify') ? 'shopify' : String(alert.type || '').startsWith('ml') ? 'mercadolibre' : 'productos';
+    if (!allows(module) && !allows('productos')) continue;
     items.push({
       id: `alert:${alert.type}:${alert.entity_id}:${alert.severity === 'baja' ? String(alert.first_seen || '').slice(0, 10) : today}`,
-      kind: alert.severity === 'baja' ? 'info' : 'action', group: 'Alertas', view: allows('mejoras') ? 'mejoras' : module,
+      kind: alert.severity === 'baja' ? 'info' : 'action', group: 'Alertas', view: allows('productos') ? 'mejoras' : module,
       title: alert.title || 'Alerta', detail: alert.detail || '', at: String(alert.last_seen || alert.first_seen || '').slice(0, 10), weight: alert.severity === 'alta' ? 3 : 1,
     });
   }

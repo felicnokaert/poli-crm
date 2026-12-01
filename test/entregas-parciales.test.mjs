@@ -125,3 +125,36 @@ test('Entregas parciales: asociar a mano una factura vieja (caso Lacus Latina, F
   const v = vinculosAsociados(remito, factura);
   assert.deepEqual(v.map((x) => [x.sku, x.cantidad]).sort(), [['740T', 25], ['ISOPMTAM', 25]]);
 });
+
+test('Entregas parciales: el plan de asociación explica por qué no se puede y descuenta lo ya asociado', async () => {
+  const { planAsociacion } = await import('../src/entregas-parciales.mjs');
+  const remito = { id: 'r', items: [{ codigo: '22', cantidad: 22, descripcion: 'PRFV-2X2MM-1 PRFV DE 2 X 2 MM X M2' }] };
+  const factura = { id: 'POLIPLAST|1', numero: 'FCB 0008-00016290', lineas: [{ sku: 'PRFV-2X2MM-1', cantidad: 22 }] };
+  const p = planAsociacion(remito, factura, []);
+  assert.equal(p.motivo, ''); assert.deepEqual(p.resumen, [{ sku: 'PRFV-2X2MM-1', cantidad: 22, quedaPendiente: 0 }]);
+  assert.match(planAsociacion(remito, factura, [{ factura_id: 'POLIPLAST|1', remito_id: 'otro', sku: 'PRFV-2X2MM-1', cantidad: 22 }]).motivo, /ya está compensada/);
+  assert.match(planAsociacion(remito, { id: 'x', lineas: [{ sku: 'PU-46', cantidad: 3 }] }).motivo, /Ningún producto/);
+  assert.match(planAsociacion(remito, { id: 'y', lineas: [] }).motivo, /todavía no tiene productos/);
+});
+
+test('Entregas parciales: POLIOCHO 0003 con remito en Entregas SÍ se asocia; sin remito no aparece', async () => {
+  const { conciliar } = await import('../src/entregas-parciales.mjs');
+  const f = { id: 'p', company: 'POLIOCHO', numero: 'FCA 0003-00000010', fecha: '2026-11-05', cuit: '20-9', cliente: 'Z', tipo: 'FCA', lineas: [{ sku: 'X1', cantidad: 3 }] };
+  assert.equal(conciliar({ facturas: [f], remitos: [] }).clientes.length, 0);
+  const res = conciliar({ facturas: [f], remitos: [{ id: 'r', numero: '0003-1', fecha: '2026-11-06', cuit: '20-9', cliente: 'Z', items: [{ codigo: 'X1', cantidad: 3 }] }] });
+  assert.equal(res.clientes[0].facturas.length, 1);
+  assert.equal(res.clientes[0].facturas[0].estado, 'por-confirmar');
+});
+
+test('Entregas parciales (caso DIEGO JOSE DOBAL): factura sin CUIT en la ficha y remito con CUIT se cruzan; un doble guardado no infla', async () => {
+  const { conciliar } = await import('../src/entregas-parciales.mjs');
+  const facturas = [{ id: 'FOAMFACTORY|189088826', company: 'FOAMFACTORY', numero: 'FCB 0008-00016290', fecha: '2026-11-30', cuit: '', cliente: 'DIEGO JOSE DOBAL', tipo: 'FCB', lineas: [{ sku: 'PRFV-2X2MM-1', cantidad: 22 }] }];
+  const remitos = [{ id: 'r', numero: '0008-00001260', fecha: '2026-11-30', cuit: '20255979656', cliente: 'DIEGO JOSE DOBAL', items: [{ codigo: 'PRFV-2X2MM-1', cantidad: 22 }] }];
+  const sinVinc = conciliar({ facturas, remitos });
+  assert.equal(sinVinc.clientes.length, 1);
+  assert.equal(sinVinc.clientes[0].facturas[0].estado, 'por-confirmar');
+  const v = { factura_id: 'FOAMFACTORY|189088826', remito_id: 'r', sku: 'PRFV-2X2MM-1', cantidad: 22 };
+  const res = conciliar({ facturas, remitos, vinculos: [v, v, v] });
+  const f = res.clientes[0].facturas[0];
+  assert.equal(f.confirmado, 22); assert.equal(f.pendiente, 0); assert.equal(f.estado, 'compensada');
+});

@@ -11,6 +11,8 @@ import { PhotoBulkUpload } from "./PhotoBulkUpload.jsx";
 // 20/11: Productos = una ficha por SKU que junta cotizador, Mercado Libre y Shopify, con dónde conviene venderlo
 // y avisos (⚠ precio raro, catálogo perdido, calidad, tendencia). Solo mira: no cambia nada en ningún canal.
 const money = (value) => (value == null ? "—" : `$\u00a0${Number(value).toLocaleString("es-AR")}`);
+// 01/12 (Felipe): Contabilium y la lista se muestran en USD; lo que está en pesos va ÷ dólar BNA.
+const usd = (value) => (value == null ? "—" : `USD\u00a0${Number(value).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 
 function Photo({ url, name }) {
   return /^https:\/\//.test(url || "") ? <img className="ph-photo" src={url} alt="" loading="lazy" /> : <span className="ph-photo ph-photo-empty" aria-label={`Sin foto: ${name}`}>sin foto</span>;
@@ -20,9 +22,9 @@ function Photo({ url, name }) {
 // avisos y, solo para administradores, la ganancia estimada sin IVA por canal.
 function priceRows(row, dollar) {
   const rows = [];
-  if (row.contabilium) rows.push({ key: "contabilium", label: "Contabilium", price: row.contabilium.ars, note: row.contabilium.currency === "USD" ? `USD ${row.contabilium.price.toLocaleString("es-AR")}` : "", net: row.contabilium.ars });
-  if (row.list) rows.push({ key: "lista", label: "Lista del cotizador", price: row.list.ars, note: `${row.list.currency} ${row.list.gross.toLocaleString("es-AR")}`, net: row.list.ars });
-  for (const listing of row.ml) rows.push({ key: listing.id, label: `Mercado Libre · ${listingShort(listing.type)}`, account: listing.account, price: listing.price, url: listing.permalink, linkText: listing.id, note: listing.net == null ? "comisión sin medir" : `queda $ ${listing.net.toLocaleString("es-AR")} (comisión ${listing.feePct} %${listing.shipping ? ` + envío` : ""})`, net: listing.net, stock: listing.stock });
+  if (row.contabilium) rows.push({ key: "contabilium", label: "Contabilium", usd: row.contabilium.usd, price: row.contabilium.ars, note: `$ ${row.contabilium.ars.toLocaleString("es-AR")} en Contabilium ÷ dólar BNA`, net: row.contabilium.ars });
+  if (row.list) rows.push({ key: "lista", label: "Lista de la app", usd: row.list.currency === "USD" ? row.list.gross : null, price: row.list.ars, note: row.list.currency === "USD" ? "" : `${row.list.currency} ${row.list.gross.toLocaleString("es-AR")}`, net: row.list.ars });
+  for (const listing of row.ml) rows.push({ key: listing.id, label: `Mercado Libre · ${listingShort(listing.type)}`, account: listing.account, price: listing.price, url: listing.permalink, linkText: listing.id, note: listing.net == null ? "comisión sin medir" : `queda $ ${listing.net.toLocaleString("es-AR")} (comisión ${listing.feePct} %${listing.shipping ? ` + envío` : ""})`, net: listing.net, measured: listing.measured, stock: listing.stock });
   for (const [index, variant] of row.shopify.entries()) rows.push({ key: `shop-${index}`, label: `Shopify${variant.active ? "" : " (no activo)"}`, price: variant.price, url: variant.url, linkText: "Ver en la tienda", note: variant.compareAt ? `tachado $ ${Math.round(variant.compareAt).toLocaleString("es-AR")}` : "", net: variant.price });
   return rows;
 }
@@ -41,7 +43,7 @@ function Detail({ row, dollar, motivos = [] }) {
           <tbody>{prices.map((entry) => (
             <tr key={entry.key}>
               <td data-label="Dónde">{entry.account ? <><AccountTag name={entry.account} /> </> : null}{entry.label}{entry.url ? <><br /><a className="small" href={entry.url} target="_blank" rel="noreferrer">{entry.linkText} ↗</a></> : null}</td>
-              <td data-label="Precio">{money(entry.price)}{entry.stock === 0 ? <span className="badge danger"> sin stock</span> : null}</td>
+              <td data-label="Precio">{entry.usd != null ? usd(entry.usd) : money(entry.price)}{entry.stock === 0 ? <span className="badge danger"> sin stock</span> : null}</td>
               <td data-label="Detalle" className="muted small">{entry.note || "—"}</td>
             </tr>))}</tbody>
         </table></div>
@@ -199,8 +201,8 @@ function ProductChannels({ supabase }) {
                       <strong>{row.name}</strong>
                       <span className="muted small">{row.sku}{row.kind === "combo" ? " · Combo" : ""}{row.weight ? ` · ${row.weight >= 1000 ? `${(row.weight / 1000).toLocaleString("es-AR")} kg` : `${row.weight} g`}` : ""}{row.inQuoter ? "" : " · no está en el cotizador"}</span>
                       <span className="ph-prices-strip">
-                        <span><small>Contabilium</small>{money(row.contabilium?.ars)}</span>
-                        <span><small>Lista</small>{money(row.list?.ars)}</span>
+                        <span><small>Contabilium</small>{usd(row.contabilium?.usd)}</span>
+                        <span><small>Lista</small>{row.list?.currency === "USD" ? usd(row.list.gross) : money(row.list?.ars)}</span>
                         <span><small>Mercado Libre</small>{money(row.ml[0]?.price)}{row.ml.length > 1 ? <small> +{row.ml.length - 1}</small> : null}</span>
                         <span><small>Shopify</small>{money(row.shopify.find((variant) => variant.active)?.price ?? row.shopify[0]?.price)}</span>
                       </span>

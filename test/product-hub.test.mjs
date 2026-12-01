@@ -124,4 +124,5 @@ test('ficha por SKU: precio y costo de Contabilium, combo con lo que trae (sin e
   // 01/12: el precio de venta de Contabilium está en PESOS aunque el costo esté en USD (antes salía × dólar: $ 59 millones).
   const usd = buildProductHub({ variants: [{ id: 'v2', sku: 'PS-810ML-1', name: 'Penosil', product_id: 'p2' }], costs: [{ sku: 'PS-810ML-1', cost: 6.7, currency: 'USD', source: 'contabilium', detail: { precioFinal: 36723.2 } }], dollar: 1630 })[0];
   assert.equal(usd.contabilium.ars, 36723);
+  assert.equal(usd.contabilium.usd, 22.53, 'regla de Felipe: pesos ÷ dólar BNA, en USD');
 });

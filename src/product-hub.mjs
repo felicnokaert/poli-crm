@@ -75,6 +75,8 @@ export function mlListing(item, { economics, health, catalog, nickname, question
     feePct: feePct == null ? null : Math.round(feePct * 10) / 10,
     shipping: round(shipping),
     net: round(net),
+    // Contrato del costo único: sin comisión o sin envío medidos, la ganancia de ML queda «sin medir».
+    measured: feePct != null && shipping != null,
     quality: health?.quality_level || null,
     qualityScore: health?.quality_score ?? null,
     px: health?.px_color || null,
@@ -143,11 +145,12 @@ export function buildProductHub({ variants = [], listPrices = {}, photos = {}, i
     if (!sku || !bySku.has(sku)) continue;
     const row = bySku.get(sku);
     const amount = Number(cost.cost);
-    if (Number.isFinite(amount) && amount > 0) row.cost = { amount, currency: cost.currency === 'ARS' ? 'ARS' : 'USD', source: cost.source || '', usd: cost.currency === 'ARS' ? (dollar ? amount / dollar : null) : amount };
+    if (Number.isFinite(amount) && amount > 0) row.cost = { amount, currency: cost.currency === 'ARS' ? 'ARS' : 'USD', source: cost.costSource || cost.source || '', usd: cost.currency === 'ARS' ? (dollar ? amount / dollar : null) : amount };
     const final = Number(cost.detail?.precioFinal) || Number(cost.detail?.precio) || 0;
     // 01/12: el PRECIO de venta de Contabilium siempre está en pesos (la moneda del concepto es la del costo): antes se
     // multiplicaba por el dólar y salían precios de $ 59 millones.
-    if (final > 0 && cost.source === 'contabilium') row.contabilium = { price: final, currency: 'ARS', ars: round(final) };
+    // Regla de Felipe (01/12): todo en USD; lo que está en pesos se divide por el dólar BNA (nunca pesos × dólar).
+    if (final > 0 && cost.source === 'contabilium') row.contabilium = { price: final, currency: 'ARS', ars: round(final), usd: dollar ? Math.round((final / dollar) * 100) / 100 : null };
   }
   for (const kit of kits) {
     const sku = normSku(kit.sku);

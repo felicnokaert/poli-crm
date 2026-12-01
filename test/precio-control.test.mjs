@@ -32,6 +32,11 @@ test('mismo SKU, mismo precio: Contabilium contra la app, entre empresas, precio
   assert.match(csvControl(filas).split('\n')[0], /SKU;Producto;App/);
 });
 
+test('textos en USD (pesos ÷ dólar BNA)', () => {
+  const { filas } = controlPrecios({ lista, contabilium, rate: 1630 });
+  assert.match(filas.find((f) => f.sku === 'RE-608-0.750').problemas[0].texto, /USD 17,53 contra USD 28,45/);
+});
+
 test('sin dólar no compara contra la app (no inventa)', () => {
   const { filas } = controlPrecios({ lista, contabilium, rate: 0 });
   assert.ok(filas.every((f) => f.problemas.every((p) => p.tipo === 'empresas' || p.tipo === 'sin-lista')));

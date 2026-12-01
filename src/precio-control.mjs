@@ -1,7 +1,8 @@
 // Control de precios (Felipe, 01/12): «mismo SKU, mismo precio» en todas las empresas (son unidades de negocio, no
 // productos distintos). La referencia es el precio minorista de la app (lista vigente, v_precio_minorista). Contabilium
 // se revisa contra ella: si no coincide hay que corregirlo allá. Más tranquilo: la app más cara que Mercado Libre o
-// Shopify (puede ser una promo). Lógica pura; la pantalla está en Stock → Precios y condiciones → Control de precios.
+// Shopify (puede ser una promo). Lógica pura; se ve en Productos (puntos de color) y en «Qué atender hoy».
+// Regla de moneda (Felipe, 01/12): todo se compara en USD; lo que está en pesos (Contabilium, ML, Shopify) va ÷ dólar BNA.
 
 export const normSku = (sku) => String(sku || '').trim().toUpperCase();
 export const TOLERANCIA = 0.05; // ±5 % se considera el mismo precio (redondeos y el dólar del día)
@@ -9,6 +10,7 @@ export const RARO = { bajo: 0.5, alto: 2.5 }; // misma regla que «⚠ Precio ra
 
 const ratio = (a, b) => (a > 0 && b > 0 ? a / b : null);
 const pct = (r) => (r == null ? null : Math.round((r - 1) * 1000) / 10);
+const usdTxt = (n) => `USD ${(Math.round(n * 100) / 100).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const pctTxt = (r) => `${pct(r) > 0 ? '+' : ''}${pct(r).toLocaleString('es-AR')} %`;
 
 /**
@@ -30,32 +32,32 @@ export function controlPrecios({ lista = [], contabilium = [], ml = [], shopify 
   const filas = [];
   for (const sku of skus) {
     const ref = app.get(sku);
-    const appArs = ref && rate > 0 ? Number(ref.precio_final_usd) * rate : null;
-    const empresas = porSku.get(sku) || [];
+    const appUsd = ref ? Number(ref.precio_final_usd) : null;
+    const empresas = (porSku.get(sku) || []).map((e) => ({ ...e, usd: rate > 0 ? e.ars / rate : null }));
     const problemas = [];
-    // 1) mismo SKU con precio distinto entre empresas de Contabilium
+    // 1) mismo SKU con precio distinto entre empresas de Contabilium (se compara en pesos: es la misma moneda)
     if (empresas.length > 1) {
       const min = Math.min(...empresas.map((e) => e.ars));
       const max = Math.max(...empresas.map((e) => e.ars));
-      if (max / min - 1 > TOLERANCIA) problemas.push({ tipo: 'empresas', nivel: 'media', texto: `Distinto entre empresas: ${empresas.map((e) => `${e.company} $ ${Math.round(e.ars).toLocaleString('es-AR')}`).join(' · ')}` });
+      if (max / min - 1 > TOLERANCIA) problemas.push({ tipo: 'empresas', nivel: 'media', texto: `Distinto entre empresas: ${empresas.map((e) => `${e.company} ${e.usd != null ? usdTxt(e.usd) : `$ ${Math.round(e.ars).toLocaleString('es-AR')}`}`).join(' · ')}` });
     }
-    // 2) Contabilium contra la app
-    if (appArs) {
+    // 2) Contabilium contra la app, en USD (Contabilium ÷ dólar BNA)
+    if (appUsd && rate > 0) {
       for (const e of empresas) {
-        const r = ratio(e.ars, appArs);
+        const r = ratio(e.usd, appUsd);
         if (r == null) continue;
-        if (r < RARO.bajo || r > RARO.alto) problemas.push({ tipo: 'raro', nivel: 'alta', company: e.company, texto: `⚠ Precio raro en Contabilium (${e.company}): $ ${Math.round(e.ars).toLocaleString('es-AR')} contra $ ${Math.round(appArs).toLocaleString('es-AR')} de la app (${pctTxt(r)})` });
-        else if (Math.abs(r - 1) > TOLERANCIA) problemas.push({ tipo: 'contabilium', nivel: 'media', company: e.company, texto: `Contabilium (${e.company}) no coincide: $ ${Math.round(e.ars).toLocaleString('es-AR')} contra $ ${Math.round(appArs).toLocaleString('es-AR')} de la app (${pctTxt(r)})` });
+        if (r < RARO.bajo || r > RARO.alto) problemas.push({ tipo: 'raro', nivel: 'alta', company: e.company, texto: `⚠ Precio raro en Contabilium (${e.company}): ${usdTxt(e.usd)} contra ${usdTxt(appUsd)} de la app (${pctTxt(r)})` });
+        else if (Math.abs(r - 1) > TOLERANCIA) problemas.push({ tipo: 'contabilium', nivel: 'media', company: e.company, texto: `Contabilium (${e.company}) no coincide: ${usdTxt(e.usd)} contra ${usdTxt(appUsd)} de la app (${pctTxt(r)})` });
       }
-      // 3) la app más cara que Mercado Libre o Shopify (puede ser promo): aviso tranquilo
-      const mlMin = mlPor.has(sku) ? Math.min(...mlPor.get(sku)) : null;
-      const shMin = shPor.has(sku) ? Math.min(...shPor.get(sku)) : null;
-      if (mlMin && appArs / mlMin - 1 > TOLERANCIA) problemas.push({ tipo: 'canal', nivel: 'baja', texto: `La app está más cara que Mercado Libre: $ ${Math.round(appArs).toLocaleString('es-AR')} contra $ ${Math.round(mlMin).toLocaleString('es-AR')} (¿promo?)` });
-      if (shMin && appArs / shMin - 1 > TOLERANCIA) problemas.push({ tipo: 'canal', nivel: 'baja', texto: `La app está más cara que Shopify: $ ${Math.round(appArs).toLocaleString('es-AR')} contra $ ${Math.round(shMin).toLocaleString('es-AR')} (¿promo?)` });
+      // 3) la app más cara que Mercado Libre o Shopify (puede ser promo): aviso tranquilo, en USD
+      const mlMin = mlPor.has(sku) ? Math.min(...mlPor.get(sku)) / rate : null;
+      const shMin = shPor.has(sku) ? Math.min(...shPor.get(sku)) / rate : null;
+      if (mlMin && appUsd / mlMin - 1 > TOLERANCIA) problemas.push({ tipo: 'canal', nivel: 'baja', texto: `La app está más cara que Mercado Libre: ${usdTxt(appUsd)} contra ${usdTxt(mlMin)} (¿promo?)` });
+      if (shMin && appUsd / shMin - 1 > TOLERANCIA) problemas.push({ tipo: 'canal', nivel: 'baja', texto: `La app está más cara que Shopify: ${usdTxt(appUsd)} contra ${usdTxt(shMin)} (¿promo?)` });
     } else if (empresas.length && !ref) {
       problemas.push({ tipo: 'sin-lista', nivel: 'baja', texto: 'Está en Contabilium pero no tiene precio minorista en la app' });
     }
-    if (problemas.length) filas.push({ sku, nombre: ref?.nombre || '', app: appArs, appUsd: ref ? Number(ref.precio_final_usd) : null, empresas, problemas });
+    if (problemas.length) filas.push({ sku, nombre: ref?.nombre || '', app: appUsd && rate > 0 ? appUsd * rate : null, appUsd, empresas, problemas });
   }
   const orden = { alta: 0, media: 1, baja: 2 };
   const peor = (f) => Math.min(...f.problemas.map((p) => orden[p.nivel]));

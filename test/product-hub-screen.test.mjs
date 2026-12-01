@@ -41,7 +41,7 @@ test('Productos muestra ⚠ Precio raro, lo que no está en el cotizador y el de
     fireEvent.click(screen.getByText('Resina epoxi 450 g'));
     await waitFor(() => screen.getByText('Precios'));
     assert.ok(screen.getByText(/Mercado Libre · Clásica/));
-    assert.ok(screen.getByText(/Lista del cotizador/));
+    assert.ok(screen.getByText(/Lista de la app/));
     assert.equal(screen.queryByText(/Ganancia s\/IVA/), null, '01/12: en Productos no va el costo ni la ganancia');
     assert.equal(screen.queryByRole('tab', { name: 'Ranking de ventas' }), null); // 01/12: el ranking pasó a Stock
     assert.equal(screen.queryByRole('tab', { name: /Costos y kits/ }), null);

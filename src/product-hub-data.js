@@ -46,8 +46,10 @@ export async function loadKits() {
 }
 
 export async function loadProductHub(supabase, { http } = {}) {
-  const [costs, items, economics, health, catalog, questions, shopVariants, shopProducts, trendRows, names, variants, photos, products, dollar] = await Promise.all([
+  const [rawCosts, skuCosts, items, economics, health, catalog, questions, shopVariants, shopProducts, trendRows, names, variants, photos, products, dollar] = await Promise.all([
     safe(readPaged(() => supabase.from("product_costs").select("sku,name,cost,currency,source,detail").order("sku")), []),
+    // 1/12 (contrato): el costo sale de v_costo_sku; product_costs queda para el precio de Contabilium (detail).
+    safe(readPaged(() => supabase.from("v_costo_sku").select("sku,costo,moneda,fuente").order("sku")), null),
     readPaged(() => supabase.from("ml_items").select(ITEM_COLUMNS).eq("status", "active").order("id")),
     safe(readPaged(() => supabase.from("ml_item_economics").select("id,units_30d,revenue_30d,fees_30d,shipping_per_unit").order("id")), []),
     safe(readPaged(() => supabase.from("ml_item_health").select("id,quality_level,quality_score,px_color").order("id")), []),
@@ -62,6 +64,14 @@ export async function loadProductHub(supabase, { http } = {}) {
     safe(readPaged(() => supabase.from("catalog_products").select("id,photo_path,status").order("id")), []),
     loadDollar(http),
   ]);
+  const costByKey = skuCosts ? new Map(skuCosts.map((row) => [String(row.sku || "").trim().toUpperCase(), row])) : null;
+  const costs = rawCosts.map((row) => {
+    if (!costByKey) return row;
+    const unique = costByKey.get(String(row.sku || "").trim().toUpperCase());
+    return { ...row, cost: unique ? unique.costo : null, currency: unique ? unique.moneda : row.currency, costSource: unique ? unique.fuente : "" };
+  });
+  const rawKeys = new Set(rawCosts.map((row) => String(row.sku || "").trim().toUpperCase()));
+  if (costByKey) for (const [key, unique] of costByKey) if (!rawKeys.has(key)) costs.push({ sku: unique.sku, cost: unique.costo, currency: unique.moneda, costSource: unique.fuente, detail: null });
   const listPrices = variants.length ? await safe(loadListPrices(supabase, variants), {}) : {};
   const byId = (rows, key = "id") => Object.fromEntries(rows.map((row) => [row[key], row]));
   const questionCounts = {};

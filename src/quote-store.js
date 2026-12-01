@@ -4,7 +4,8 @@
 // se cotizaron, salvo que se toque «Actualizar precios de hoy».
 import { lineTotals, quoteTotals } from "./quote-model.mjs";
 
-export const STATUSES = [["borrador", "Borrador"], ["enviada", "Enviada"], ["aceptada", "Aceptada"], ["rechazada", "Rechazada"]];
+// 01/12 (Felipe): Borrador / Enviado / Aceptado / No aceptado / Facturado (los ids de la base no cambian).
+export const STATUSES = [["borrador", "Borrador"], ["enviada", "Enviado"], ["aceptada", "Aceptado"], ["rechazada", "No aceptado"], ["facturada", "Facturado"]];
 
 export function quoteNumber(now = new Date(), rand = Math.random) {
   const ar = new Date(now.getTime() - 3 * 3600000).toISOString();

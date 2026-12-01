@@ -24,7 +24,7 @@ export const SUBMODULES = {
   productos: ['Por SKU: cotizador, ML y Shopify', 'Costos y kits', 'Mejoras'], // 30/11: el Centro de mejoras es la pestaña «Mejoras»
   stock: ['Stock hoy (conteo − dosificado)'], // 30/11: «Se termina» se ve si la persona tiene Compras
   entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Tablero del depósito', 'Entregas parciales'],
-  etiquetas: ['Escanear', 'Pendientes', 'Hecho', 'Devoluciones', 'Cortes', 'Histórico', 'Productividad del equipo'],
+  etiquetas: ['Escanear', 'Pendientes', 'Qué falta preparar', 'Hecho', 'Devoluciones', 'Cortes', 'Histórico', 'Productividad del equipo'],
   conteo: ['Categorías', 'Administración'],
   dosificado: ['Cargar', 'Kits', 'Registros', 'Resumen'],
   recibos: ['Resumen', 'Cheques', 'Cajas', 'Pagos', 'Accesos a PoliRecibos'],

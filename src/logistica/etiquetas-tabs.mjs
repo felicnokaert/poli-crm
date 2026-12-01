@@ -1,9 +1,11 @@
 // Pestañas de Etiquetas según el permiso de cada persona (lógica pura, la usa LogisticaNativo.jsx).
 import { accessAllows } from '../team-access.mjs';
 
-export const ETQ_TABS = { escanear: 'Escanear', pendientes: 'Pendientes', historial: 'Hecho', devoluciones: 'Devoluciones', cortes: 'Cortes', historico: 'Histórico' };
+export const ETQ_TABS = { escanear: 'Escanear', pendientes: 'Pendientes', preparar: 'Qué falta preparar', historial: 'Hecho', devoluciones: 'Devoluciones', cortes: 'Cortes', historico: 'Histórico' };
 
-// 01/12 (Felipe): «Pendientes» no lo ve Expedición (solo administradores y depósito/jefe), aunque el permiso esté tildado.
+// 01/12 (Felipe, corrección 15:45): «Pendientes» SÍ lo ve Expedición. Lo que no ve es la pestaña «Qué falta preparar»
+// (administradores y depósito/jefe), aunque tenga el permiso tildado.
+export const SOLO_DEPOSITO = new Set(['preparar']);
 export const etiquetasTabs = (access = null) => Object.keys(ETQ_TABS)
   .filter((id) => !access || accessAllows(access, 'etiquetas', ETQ_TABS[id]))
-  .filter((id) => id !== 'pendientes' || access?.role !== 'expedicion');
+  .filter((id) => !SOLO_DEPOSITO.has(id) || access?.role !== 'expedicion');

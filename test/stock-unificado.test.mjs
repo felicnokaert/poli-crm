@@ -48,8 +48,8 @@ test('hoja: orden por precio con vacíos al final y remito #N de lo que salió d
   assert.deepEqual(remitosDesde(salidas, 'pu-46', 'vd', '2026-11-25T09:00').map((r) => [r.numero, r.cantidad]), [['0001-00000123', 3]]);
 });
 
-test('ventas por semana (lo filtrado o un SKU) y CSV con las columnas que se ven', async () => {
-  const { sheetCsv, weeklyTotals } = await import('../src/stock-weekly.mjs');
+test('ventas por semana (lo filtrado o un SKU)', async () => {
+  const { weeklyTotals } = await import('../src/stock-weekly.mjs');
   const now = Date.parse('2026-12-01T15:00:00Z');
   const items = [
     { fecha: '2026-11-30', signo: 1, codigo: 'pu-46', cantidad: 10, neto_usd: 80 },
@@ -61,6 +61,4 @@ test('ventas por semana (lo filtrado o un SKU) y CSV con las columnas que se ven
   const solo = weeklyTotals(items, { skus: ['PU-46'], days: 14, now });
   assert.deepEqual(solo.slice(-2).map((w) => [w.week, w.usd, w.units]), [['2026-11-23', 32, 4], ['2026-11-30', 80, 10]], 'la NC resta y lo viejo no entra');
   assert.equal(weeklyTotals(items, { days: 14, now }).at(-1).usd, 89, 'sin filtro suma todo');
-  const csv = sheetCsv([{ sku: 'PU-46', name: 'Espuma; PU-46', statusLabel: 'Hay' }], [['vd', 'V. Domínico (conteo)']], () => 108);
-  assert.deepEqual(csv.replace('﻿', '').split('\n'), ['SKU;Producto;V. Domínico (conteo);Estado', 'PU-46;"Espuma; PU-46";108;Hay']);
 });

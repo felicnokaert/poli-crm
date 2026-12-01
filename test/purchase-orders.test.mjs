@@ -35,3 +35,42 @@ test('órdenes: lo recibido se suma al último conteo del depósito', () => {
   assert.equal(countLogKey('vd', 'Diego', now), 'log:dep-mtkk777i:Recepción de compra (Diego):2026-11-28');
   assert.deepEqual(countEntries([{ sku: 'A', qty: 1 }], [], { depot: 'otro' }), []);
 });
+
+test('las órdenes de práctica no cuentan como mercadería en camino', async () => {
+  const { incomingByCode: incoming, PRACTICE_ORDER, PRACTICE_STEPS, practiceEta } = await import('../src/purchase-orders.mjs');
+  const orders = [{ id: 'r', status: 'pedida', number: 'OC-1', is_test: false }, { id: 't', status: 'pedida', number: 'OC-2', is_test: true }];
+  const items = [{ order_id: 'r', sku: 'BL-20', quantity: 5, received_qty: 0 }, { order_id: 't', sku: 'BL-20', quantity: 50, received_qty: 0 }];
+  const all = incoming(orders, items);
+  const withTest = incoming([{ ...orders[1], is_test: false }], [items[1]]);
+  assert.notDeepEqual(all, withTest);
+  assert.equal(JSON.stringify(all).includes('50'), false);
+  assert.equal(PRACTICE_ORDER.is_test, true);
+  assert.ok(PRACTICE_STEPS.length >= 5);
+  assert.equal(practiceEta(Date.parse('2026-12-01T15:00:00Z')), '2026-12-08');
+});
+
+test('recibir una orden de práctica no toca costos ni el conteo', async () => {
+  const { receive, deleteTestOrder } = await import('../src/purchase-store.js');
+  const calls = [];
+  const chain = (table) => {
+    const q = {
+      _t: table,
+      update(row) { calls.push(['update', table, row]); return q; },
+      upsert(row) { calls.push(['upsert', table, row]); return Promise.resolve({ error: null }); },
+      insert(row) { calls.push(['insert', table, row]); return Promise.resolve({ error: null }); },
+      delete() { calls.push(['delete', table]); return q; },
+      eq() { return q; },
+      select() { return q; },
+      single() { return Promise.resolve({ data: table === 'purchase_orders' ? { id: 'o1', is_test: true, status: 'recibida' } : { id: 'i1', sku: 'BL-20', quantity: 10, received_qty: 10, unit_cost: 1000 }, error: null }); },
+      then(resolve) { return Promise.resolve({ error: null }).then(resolve); },
+    };
+    return q;
+  };
+  const supabase = { from: chain };
+  const order = { id: 'o1', is_test: true, depot: 'otro', currency: 'ARS' };
+  const item = { id: 'i1', sku: 'BL-20', name: 'Balde', quantity: 10, received_qty: 0, unit_cost: 1000 };
+  const result = await receive(supabase, order, [item], [{ item, qty: 10 }], [], 'Diego');
+  assert.ok(result.simulated, 'devuelve lo que habría hecho');
+  assert.equal(calls.some(([kind, table]) => kind === 'upsert' && table === 'product_costs'), false, 'no toca costos');
+  await assert.rejects(() => deleteTestOrder(supabase, { id: 'x', is_test: false }), /práctica/);
+});

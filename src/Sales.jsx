@@ -238,6 +238,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
   }, [items, month, unit, periodMode, quarter, search]);
   const net = filtered.reduce((sum, item) => sum + netAmountInArs(item), 0);
   const floorMonths = useMemo(() => commissionFloorMonths(items, commissionFloor), [items, commissionFloor]);
+  const firstSaleMonth = useMemo(() => items.reduce((first, item) => { const key = monthKey(item.date); return key && (!first || key < first) ? key : first; }, ''), [items]);
   const commissionOf = (item) => saleCommissionWithFloor(item, units, commissionFloor, floorMonths);
   const commission = filtered.reduce((sum, item) => sum + commissionOf(item), 0);
   const collectedCommission = filtered.filter((item) => item.collected).reduce((sum, item) => sum + commissionOf(item), 0);
@@ -350,7 +351,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
     }}/>
     <PriceMemory sales={items} />
     <BusinessUnitsPanel businessUnits={businessUnits} onSave={onSaveBusinessUnit} onDelete={onDeleteBusinessUnit}/>
-    <CommissionFloorPanel floor={commissionFloor} units={units} months={floorMonths} month={month} onChange={(next) => onChangeCommissionFloor?.(next)}/>
+    <CommissionFloorPanel floor={commissionFloor} units={units} months={floorMonths} month={month} firstMonth={firstSaleMonth} onChange={(next) => onChangeCommissionFloor?.(next)}/>
     <section className="panel" id="ventas-realizadas">
       <div className="panel-head">
         <div><span className="eyebrow">Resultado comercial</span><h2>Ventas realizadas</h2><p>Registro manual de Facturas y COT, o subí uno o varios PDF: los vas a poder revisar y editar todos juntos en una tabla antes de guardar. La comisión se calcula sobre el importe neto sin IVA (sin impuesto interno) convertido a pesos si la factura vino en dólares.</p></div>

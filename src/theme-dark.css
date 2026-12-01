@@ -314,6 +314,10 @@
 :root[data-theme="dark"] .floor-fields input { background: #26262a; }
 :root[data-theme="dark"] .floor-fields select { background: #26262a; }
 :root[data-theme="dark"] .floor-chip { background: #26262a; }
+:root[data-theme="dark"] .floor-month input { background: #26262a; }
+:root[data-theme="dark"] .floor-status { background: #26262a; }
+:root[data-theme="dark"] .floor-rate { background: #26262a; }
+:root[data-theme="dark"] .floor-rate input { background: #1c1c1f; }
 :root[data-theme="dark"] .product-hub .ph-row { background: #1c1c1f; }
 :root[data-theme="dark"] .product-hub .ph-photo { background: #26262a; }
 :root[data-theme="dark"] .product-hub .badge.danger { background: #26262a; }
@@ -836,6 +840,10 @@
   :root:not([data-theme="light"]) .floor-fields input { background: #26262a; }
   :root:not([data-theme="light"]) .floor-fields select { background: #26262a; }
   :root:not([data-theme="light"]) .floor-chip { background: #26262a; }
+  :root:not([data-theme="light"]) .floor-month input { background: #26262a; }
+  :root:not([data-theme="light"]) .floor-status { background: #26262a; }
+  :root:not([data-theme="light"]) .floor-rate { background: #26262a; }
+  :root:not([data-theme="light"]) .floor-rate input { background: #1c1c1f; }
   :root:not([data-theme="light"]) .product-hub .ph-row { background: #1c1c1f; }
   :root:not([data-theme="light"]) .product-hub .ph-photo { background: #26262a; }
   :root:not([data-theme="light"]) .product-hub .badge.danger { background: #26262a; }

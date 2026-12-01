@@ -1,33 +1,67 @@
-import { normalizeCommissionFloor } from './sales-model.mjs';
+import { useEffect, useState } from 'react';
+import { floorForMonth, setFloorForMonth } from './sales-model.mjs';
 
 const fmt = (value, currency) => new Intl.NumberFormat('es-AR', { style: 'currency', currency, maximumFractionDigits: 0 }).format(value || 0);
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const monthLabel = (key) => (/^\d{4}-\d{2}$/.test(key || '') ? `${MONTHS[Number(key.slice(5)) - 1]} ${key.slice(0, 4)}` : key || '');
+const thisMonth = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 7);
 
-// Piso de comisión: desde cuánto vendido en el mes empieza a cobrarse. Lo edita cada comercial.
-export default function CommissionFloorPanel({ floor, units, months, month, onChange }) {
-  const value = normalizeCommissionFloor(floor);
+// Piso de comisión por mes (1/12): cada mes recuerda su piso y su comisión. Cambiar un mes no toca los anteriores.
+export default function CommissionFloorPanel({ floor, units, months, month, firstMonth = '', onChange }) {
+  const current = thisMonth();
+  const [picked, setPicked] = useState(month || current);
+  useEffect(() => { if (month) setPicked(month); }, [month]);
+  const value = floorForMonth(floor, picked);
   const unitNames = Object.keys(units || {});
-  const set = (patch) => onChange({ ...(floor && typeof floor === 'object' ? floor : {}), ...patch });
+  const rates = value.rates || Object.fromEntries(unitNames.map((name) => [name, Number(units[name]?.rate) || 0]));
+  const set = (patch) => onChange(setFloorForMonth(floor, picked, patch, { units, firstMonth, currentMonth: current }));
   const toggleUnit = (name) => set({ units: value.units.includes(name) ? value.units.filter((item) => item !== name) : [...value.units, name] });
   const isExempt = (unit, point) => value.exempt.some((item) => item.unit === unit && item.point === point);
   const toggleExempt = (unit, point) => set({ exempt: isExempt(unit, point) ? value.exempt.filter((item) => !(item.unit === unit && item.point === point)) : [...value.exempt, { unit, point }] });
-  const entry = months?.[month];
+  const setRate = (name, pct) => set({ rates: { ...rates, [name]: (Number(String(pct).replace(',', '.')) || 0) / 100 } });
+  const entry = months?.[picked];
+  const progress = entry && value.amount > 0 ? Math.min(100, Math.round((entry.total / value.amount) * 100)) : 0;
+  const saved = value.savedFor === picked;
+  const rawEnabled = floor?.history?.[picked] ? Boolean(floor.history[picked].enabled) : value.savedFor ? Boolean(floor.history[value.savedFor].enabled) : Boolean(floor?.enabled);
   return (
     <section className="panel floor-panel" id="piso-comision">
       <div className="panel-head">
         <div>
-          <span className="eyebrow">Configuración</span>
+          <span className="eyebrow">Configuración por mes</span>
           <h2>Piso de comisión</h2>
-          <p>Desde cuánto vendido en el mes empezás a cobrar. Por debajo del piso la comisión es cero; al llegar, cobrás la comisión de todas las ventas del mes con el mismo porcentaje de siempre.</p>
+          <p>Desde cuánto vendido en el mes empezás a cobrar y qué comisión corresponde. Por debajo del piso la comisión es cero; al llegar, cobrás la de todas las ventas del mes. Cada mes queda guardado: cambiar uno no toca los anteriores.</p>
         </div>
+        <label className="floor-month">Mes
+          <input type="month" value={picked} onChange={(event) => setPicked(event.target.value || current)} />
+        </label>
       </div>
-      <label className="floor-switch"><input type="checkbox" checked={!!floor?.enabled} onChange={(event) => set({ enabled: event.target.checked })}/><span>Usar piso de comisión</span></label>
+      <p className="muted small floor-saved">{saved ? `Guardado para ${monthLabel(picked)}.` : value.savedFor ? `${monthLabel(picked)} usa lo guardado en ${monthLabel(value.savedFor)}. Si cambiás algo, queda guardado para ${monthLabel(picked)}.` : `Si cambiás algo, queda guardado para ${monthLabel(picked)}.`}</p>
+      {value.enabled && (
+        <div className="floor-status" role="status">
+          <div className="floor-status-head">
+            <strong>{entry ? fmt(entry.total, value.currency) : fmt(0, value.currency)}</strong>
+            <span className="muted">de {fmt(value.amount, value.currency)}</span>
+            <span className={`badge ${entry?.reached ? 'ok' : 'warn'}`}>{entry?.reached ? 'Llegaste al piso' : `Faltan ${fmt(entry ? entry.missing : value.amount, value.currency)}`}</span>
+          </div>
+          <div className="floor-bar" aria-hidden="true"><span style={{ width: `${progress}%` }} /></div>
+        </div>
+      )}
+      <label className="floor-switch"><input type="checkbox" checked={rawEnabled} onChange={(event) => set({ enabled: event.target.checked })}/><span>Usar piso de comisión en {monthLabel(picked)}</span></label>
       <div className="floor-fields">
-        <label>Piso mensual<input type="number" min="0" step="1" value={floor?.amount ?? ''} onChange={(event) => set({ amount: event.target.value })} placeholder="Ej. 10000"/></label>
+        <label>Piso del mes<input type="number" min="0" step="1" value={value.amount || ''} onChange={(event) => set({ amount: Number(event.target.value) || 0 })} placeholder="Ej. 10000"/></label>
         <label>En<select value={value.currency} onChange={(event) => set({ currency: event.target.value })}><option value="USD">Dólares (neto sin IVA)</option><option value="ARS">Pesos (neto sin IVA)</option></select></label>
-        {value.currency === 'USD' && <label>Dólar para ventas en pesos<input type="number" min="0" step="1" value={floor?.fallbackRate ?? ''} onChange={(event) => set({ fallbackRate: event.target.value })} placeholder="Solo si hay ventas en pesos"/></label>}
+        {value.currency === 'USD' && <label>Dólar para ventas en pesos<input type="number" min="0" step="1" value={value.fallbackRate || ''} onChange={(event) => set({ fallbackRate: Number(event.target.value) || 0 })} placeholder="Solo si hay ventas en pesos"/></label>}
       </div>
+      {unitNames.length > 0 && (
+        <fieldset className="floor-group floor-rates">
+          <legend>Comisión de {monthLabel(picked)} (% sobre el neto)</legend>
+          {unitNames.map((name) => (
+            <label key={name} className="floor-rate"><span>{name}</span><input type="number" min="0" step="0.1" value={Math.round((Number(rates[name]) || 0) * 10000) / 100} onChange={(event) => setRate(name, event.target.value)} aria-label={`Comisión de ${name} en ${monthLabel(picked)}`}/><span className="muted">%</span></label>
+          ))}
+        </fieldset>
+      )}
       <fieldset className="floor-group">
-        <legend>Unidades a las que se les aplica (ninguna tildada = todas)</legend>
+        <legend>Unidades a las que se les aplica el piso (ninguna tildada = todas)</legend>
         {unitNames.map((name) => <label key={name} className="floor-chip"><input type="checkbox" checked={value.units.includes(name)} onChange={() => toggleUnit(name)}/><span>{name}</span></label>)}
       </fieldset>
       <fieldset className="floor-group">
@@ -36,13 +70,6 @@ export default function CommissionFloorPanel({ floor, units, months, month, onCh
           <label key={`${name}-${point}`} className="floor-chip"><input type="checkbox" checked={isExempt(name, point)} onChange={() => toggleExempt(name, point)}/><span>{name} · {point}</span></label>
         )))}
       </fieldset>
-      {floor?.enabled && value.enabled && (
-        <p className="muted">
-          {entry
-            ? `${month}: vendido ${fmt(entry.total, value.currency)} de ${fmt(value.amount, value.currency)}. ${entry.reached ? 'Llegaste al piso: se cobra la comisión del mes.' : `Te faltan ${fmt(entry.missing, value.currency)} para empezar a cobrar.`}`
-            : `${month || 'Este período'}: todavía no hay ventas que cuenten para el piso.`}
-        </p>
-      )}
     </section>
   );
 }

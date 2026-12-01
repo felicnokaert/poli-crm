@@ -238,29 +238,72 @@ function floorAmountOf(sale, floor) {
   return floor.currency === 'USD' ? netAmountInUsd(sale, floor.fallbackRate) : netAmountInArs(sale);
 }
 
-// {'2026-11': { total, reached, missing }} con lo vendido por mes que cuenta para el piso.
+// 1/12 (Felipe: «que recuerde el piso y la comisión de cada mes»): floor.history = { 'AAAA-MM': { enabled, amount,
+// currency, fallbackRate, units, exempt, rates: { unidad: tasa } } }. Cada mes usa su entrada o la del último mes
+// anterior que tenga una; sin ninguna anterior, la más vieja; sin historial, la configuración de arriba (como antes).
+const FLOOR_FIELDS = ['enabled', 'amount', 'currency', 'fallbackRate', 'units', 'exempt'];
+export function floorHistoryKey(floorInput, monthKey) {
+  const history = floorInput && typeof floorInput === 'object' && floorInput.history && typeof floorInput.history === 'object' ? floorInput.history : {};
+  const keys = Object.keys(history).filter((key) => /^\d{4}-\d{2}$/.test(key)).sort();
+  if (!keys.length || !monthKey) return '';
+  return [...keys].reverse().find((key) => key <= monthKey) || keys[0];
+}
+
+export function floorForMonth(floorInput, monthKey) {
+  const key = floorHistoryKey(floorInput, monthKey);
+  const entry = key ? floorInput.history[key] : null;
+  const base = entry || floorInput;
+  const normalized = normalizeCommissionFloor(base);
+  const rates = entry?.rates && typeof entry.rates === 'object' ? entry.rates : null;
+  return { ...normalized, rates, savedFor: key || '' };
+}
+
+// Lo que se guarda para un mes: la configuración resuelta de ese mes + las tasas de las unidades.
+export function floorSnapshot(floorInput, monthKey, units = {}) {
+  const current = floorForMonth(floorInput, monthKey);
+  const rates = current.rates || Object.fromEntries(Object.entries(units || {}).map(([name, unit]) => [name, Number(unit?.rate) || 0]));
+  return { ...Object.fromEntries(FLOOR_FIELDS.map((field) => [field, current[field]])), rates };
+}
+
+// Cambia la configuración de UN mes sin tocar los anteriores: la primera vez, la configuración vieja queda guardada
+// en el mes más antiguo con ventas (así los meses anteriores no cambian) y el cambio va al mes elegido.
+// Si el mes elegido es el actual o posterior, también actualiza la de arriba (la que usan los meses nuevos).
+export function setFloorForMonth(floorInput, monthKey, patch, { units = {}, firstMonth = '', currentMonth = '' } = {}) {
+  const floor = floorInput && typeof floorInput === 'object' ? floorInput : {};
+  const history = { ...(floor.history && typeof floor.history === 'object' ? floor.history : {}) };
+  if (!Object.keys(history).length && firstMonth && firstMonth < monthKey) history[firstMonth] = floorSnapshot(floor, firstMonth, units);
+  const before = history[monthKey] || floorSnapshot({ ...floor, history }, monthKey, units);
+  history[monthKey] = { ...before, ...patch };
+  const next = { ...floor, history };
+  if (!currentMonth || monthKey >= currentMonth) Object.assign(next, Object.fromEntries(FLOOR_FIELDS.filter((field) => field in patch).map((field) => [field, patch[field]])));
+  return next;
+}
+
+// {'2026-11': { total, reached, missing, amount, currency }} con lo vendido por mes que cuenta para el piso.
 export function commissionFloorMonths(sales = [], floorInput) {
-  const floor = normalizeCommissionFloor(floorInput);
   const months = {};
-  if (!floor.enabled) return months;
   for (const sale of sales) {
-    if (!floorApplies(sale, floor)) continue;
     const key = monthKeyOf(sale.date);
     if (!key) continue;
-    months[key] = months[key] || { total: 0 };
+    const floor = floorForMonth(floorInput, key);
+    if (!floor.enabled || !floorApplies(sale, floor)) continue;
+    months[key] = months[key] || { total: 0, amount: floor.amount, currency: floor.currency };
     months[key].total += floorAmountOf(sale, floor);
   }
   for (const entry of Object.values(months)) {
-    entry.reached = entry.total >= floor.amount;
-    entry.missing = Math.max(0, floor.amount - entry.total);
+    entry.reached = entry.total >= entry.amount;
+    entry.missing = Math.max(0, entry.amount - entry.total);
   }
   return months;
 }
 
 // Comisión de una venta con el piso aplicado. `months` sale de commissionFloorMonths (se calcula una sola vez para todas las ventas).
 export function saleCommissionWithFloor(sale, units, floorInput, months) {
-  const base = saleCommission(sale, units);
-  if (!floorApplies(sale, floorInput)) return base;
+  const floor = floorForMonth(floorInput, monthKeyOf(sale.date));
+  // La comisión del mes guardada (si la hay) manda sobre la tasa actual de la unidad; la del punto de venta sigue primero.
+  const monthRate = floor.rates?.[sale?.unit];
+  const base = monthRate != null && units?.[sale?.unit]?.pointRates?.[sale?.pointOfSale] == null ? netAmountInArs(sale) * Number(monthRate) : saleCommission(sale, units);
+  if (!floor.enabled || !floorApplies(sale, floor)) return base;
   const entry = months?.[monthKeyOf(sale.date)];
   return entry?.reached ? base : 0;
 }

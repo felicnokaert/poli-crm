@@ -53,6 +53,8 @@ const LOGISTICS_NATIVE = new Set(["dosificado", "conteo", "etiquetas"]);
 const Facturacion = lazyNamed(() => import("./Facturacion.jsx"), "default", { preload: false });
 const Compras = lazyNamed(() => import("./Compras.jsx"), "default", { preload: false });
 const RunningOutPanel = lazyNamed(() => import("./Compras.jsx"), "RunningOutPanel", { preload: false });
+// 01/12: Depósito 3D (Three.js) se baja recién al entrar a la pantalla: no pesa en el arranque.
+const Deposito3D = lazyNamed(() => import("./logistica/Deposito3D.jsx"), "Deposito3D", { preload: false });
 const RecibosNativo = lazyNamed(() => import("./RecibosNativo.jsx"), "default", { preload: false });
 const EntregasNativa = lazyNamed(() => import("./EntregasNativa"), "default", { preload: false });
 const DosificadoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "DosificadoNativo", { preload: false });
@@ -176,7 +178,7 @@ function loadState() {
 }
 
 const VIEW_KEY = "poliplast-current-view";
-const SAVED_VIEWS = new Set(["dashboard", "conversations", "inbox", "tasks", "sales", "clients", "prospecting", "mercadolibre", "shopify", "mejoras", "productos", "academy", "quoter", "entregas", "map", "techdocs", "profile", "settings", "plan", "team", "avisos", "etiquetas", "conteo", "dosificado", "recibos", "facturacion", "compras", "stock"]);
+const SAVED_VIEWS = new Set(["dashboard", "conversations", "inbox", "tasks", "sales", "clients", "prospecting", "mercadolibre", "shopify", "mejoras", "productos", "academy", "quoter", "entregas", "map", "techdocs", "profile", "settings", "plan", "team", "avisos", "etiquetas", "conteo", "dosificado", "recibos", "facturacion", "compras", "stock", "deposito3d"]);
 function readSavedView() {
   try {
     const saved = sessionStorage.getItem(VIEW_KEY);
@@ -850,6 +852,7 @@ export default function App() {
         <div className="view-enter">
         {/* 28/11 (Felipe: «una sola app»): Dosificado, Conteo y Etiquetas son pantallas propias de la app (sin iframe). */}
         {view === "dosificado" && <Suspense fallback={<Splash text="Cargando dosificado…" />}><DosificadoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
+        {view === "deposito3d" && <Suspense fallback={<Splash text="Cargando el depósito…" />}><Deposito3D supabase={onlineConfigured && session ? supabase : null} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /></Suspense>}
         {view === "conteo" && <Suspense fallback={<Splash text="Cargando conteo…" />}><ConteoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "etiquetas" && <Suspense fallback={<Splash text="Cargando etiquetas…" />}><EtiquetasNativa access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} email={signedEmail} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "recibos" && !demo && <Suspense fallback={<Splash text="Cargando recibos…" />}><RecibosNativo access={previewAccess} /></Suspense>}

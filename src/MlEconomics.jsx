@@ -19,7 +19,7 @@ function Title({ item, nickname }) {
 function CostCell({ row, isAdmin, session, onSaved }) {
   const [value, setValue] = useState(row.cost == null ? "" : String(row.cost));
   const [state, setState] = useState("");
-  if (!isAdmin) return row.cost == null ? <span className="muted small">—</span> : money(row.cost);
+  if (!isAdmin) return row.cost == null ? <span className="muted small">{row.costMissing || "—"}</span> : money(row.cost);
   async function save() {
     setState("…");
     const response = await adminFetch({ action: "mercadolibre", op: "economics-cost", id: row.item.id, unitCost: value.trim() }, session?.access_token).catch(() => null);
@@ -29,7 +29,8 @@ function CostCell({ row, isAdmin, session, onSaved }) {
   return (
     <span className="ml-cost">
       <input inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} onBlur={() => { if (value !== (row.cost == null ? "" : String(row.cost))) save(); }} placeholder="costo + IVA" aria-label={`Costo de ${row.item.title}`} />
-      {row.costSource && row.costSource !== "manual" ? <span className="muted small" title="Sale de Productos → Costos y kits. Si lo cambiás acá, queda cargado a mano para esta publicación."> {row.costSource === "compra" ? "última compra" : "Contabilium"}</span> : null}
+      {row.costSource && row.costSource !== "manual" ? <span className="muted small" title={`Sale de Productos → Costos y kits${row.costVia ? ` (SKU ${row.costVia})` : ""}. Si lo cambiás acá, queda cargado a mano para esta publicación.`}> {row.costSource === "compra" ? "última compra" : "Contabilium"}</span> : null}
+      {row.cost == null && row.costMissing ? <span className="muted small"> {row.costMissing}</span> : null}
       {state && <span className="muted small">{state}</span>}
     </span>
   );
@@ -44,7 +45,7 @@ export function MlEconomics({ supabase, session, isAdmin, items = [], seller = "
       .catch((error) => { if (alive) setState({ status: /ml_item_economics|does not exist|schema cache/i.test(String(error?.message || "")) ? "missing" : "error", economics: [], skus: {}, listPrices: {} }); });
     return () => { alive = false; };
   }, [supabase]);
-  const view = useMemo(() => economicsView({ items, economics: state.economics, listPrices: state.listPrices, skus: state.skus, seller, dollar: state.dollar, productCosts: state.productCosts || {} }), [items, state, seller]);
+  const view = useMemo(() => economicsView({ items, economics: state.economics, listPrices: state.listPrices, skus: state.skus, seller, dollar: state.dollar, productCosts: state.productCosts || {}, costStatus: state.costStatus || {} }), [items, state, seller]);
   const paged = usePaged(view.selling, 25, seller);
   function onSaved(id, cost) { setState((current) => ({ ...current, economics: current.economics.some((row) => row.id === id) ? current.economics.map((row) => (row.id === id ? { ...row, unit_cost: cost } : row)) : [...current.economics, { id, unit_cost: cost }] })); }
 

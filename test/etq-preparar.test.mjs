@@ -8,9 +8,9 @@ const ubic = ubicacionesDe({
 });
 
 test('ubicación: el SKU manda sobre la familia, y lo que falta lo completa la familia', () => {
-  assert.deepEqual(ubicacionDe('3M-6001-1', ubic), { prep: 'JERE', zona: 'P', pasillo: '1' });
-  assert.deepEqual(ubicacionDe('KT-PS-810ML-1', ubic), { prep: 'FACU', zona: 'A', pasillo: '2' }, 'preparador propio, zona y pasillo de la familia');
-  assert.deepEqual(ubicacionDe('KT-PS-810ML-3', ubic), { prep: 'JERE', zona: 'A', pasillo: '2' });
+  assert.deepEqual(ubicacionDe('3M-6001-1', ubic), { prep: 'JEREMÍAS', zona: 'P', pasillo: '1' });
+  assert.deepEqual(ubicacionDe('KT-PS-810ML-1', ubic), { prep: 'FACUNDO', zona: 'A', pasillo: '2' }, 'preparador propio, zona y pasillo de la familia');
+  assert.deepEqual(ubicacionDe('KT-PS-810ML-3', ubic), { prep: 'JEREMÍAS', zona: 'A', pasillo: '2' });
   assert.deepEqual(ubicacionDe('PG-PM-PLATA-5G', ubic), { prep: 'NEYEN', zona: '', pasillo: '' });
   assert.deepEqual(ubicacionDe('BLNE-20-1', ubic), { prep: '', zona: '', pasillo: '' });
 });
@@ -26,7 +26,7 @@ test('qué falta preparar: hoy y atrasadas por SKU, sin lo escaneado, Full ni ca
   ];
   const filas = queFaltaPreparar(envios, { hechos: new Set(['5']), hoy: '2026-12-01', ubic });
   assert.deepEqual(filas.map((f) => [f.sku, f.hoy, f.atrasadas, f.total, f.prep]), [
-    ['3M-6001-1', 3, 0, 3, 'JERE'], ['SP-PU-750-1', 1, 22, 23, 'FACU'], ['SIN SKU (MLA1)', 0, 1, 1, ''],
+    ['3M-6001-1', 3, 0, 3, 'JEREMÍAS'], ['SP-PU-750-1', 1, 22, 23, 'FACUNDO'], ['SIN SKU (MLA1)', 0, 1, 1, ''],
   ]);
   assert.equal(filas[1].producto, 'Espuma Fischer');
 });
@@ -52,9 +52,22 @@ test('CSV con las columnas de la planilla de Diego', () => {
 
 test('editar: guardar y borrar la ubicación de un SKU, y las familias', () => {
   let v = conUbicacionSku({}, 'bl-20lst-4-ne', { prep: 'juan', zona: '', pasillo: '' });
-  assert.deepEqual(v.skus, { 'BL-20LST-4-NE': { prep: 'JUAN', zona: '', pasillo: '' } });
+  assert.deepEqual(v.skus, { 'BL-20LST-4-NE': { prep: 'JUAN MANUEL', zona: '', pasillo: '' } }, 'JUAN = Juan Manuel');
   v = conUbicacionSku(v, 'BL-20LST-4-NE', { prep: '', zona: '', pasillo: '' });
   assert.deepEqual(v.skus, {});
   v = conFamilias(v, [{ prefijo: 'pg-', prep: 'neyen' }, { prefijo: '', prep: 'X' }]);
   assert.deepEqual(v.familias, [{ prefijo: 'PG-', prep: 'NEYEN', zona: '', pasillo: '' }]);
+});
+
+test('orden de Diego: preparador → zona → pasillo (numérico, A-2 antes que A-10), lo que falta al final', () => {
+  const filas = [
+    { sku: 'S1', prep: 'NEYEN', zona: 'B', pasillo: '1', total: 1 },
+    { sku: 'S2', prep: 'FACUNDO', zona: 'A', pasillo: '10', total: 1 },
+    { sku: 'S3', prep: 'FACUNDO', zona: 'A', pasillo: '2', total: 1 },
+    { sku: 'S4', prep: '', zona: 'A', pasillo: '1', total: 9 },
+    { sku: 'S5', prep: 'FACUNDO', zona: '', pasillo: '', total: 5 },
+    { sku: 'S6', prep: 'FACUNDO', zona: 'P', pasillo: '1', total: 1 },
+  ];
+  assert.deepEqual(ordenar(filas).map((f) => f.sku), ['S3', 'S2', 'S6', 'S5', 'S1', 'S4']);
+  assert.equal(ubicacionesDe({ familias: [{ prefijo: 'bl', prep: 'juan' }] }).familias[0].prep, 'JUAN MANUEL');
 });

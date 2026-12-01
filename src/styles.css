@@ -1222,6 +1222,15 @@ main .metric:hover, main .channel-card:hover, main .unit-card:hover, main .histo
 .ml-tabs button:hover { color: var(--brand-charcoal); }
 .ml-tabs button.selected { color: var(--brand-red); border-bottom-color: var(--brand-red); }
 .ml-accounts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ml-accounts-select { display: none; gap: 4px; font-size: 0.85rem; }
+.ml-accounts-select select, .ml-list-filters select { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--color-border-input); border-radius: var(--radius-md); background: var(--color-input-bg); font-size: 14px; }
+.ml-list-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 760px) {
+  .ml-accounts-select { display: grid; }
+  .ml-board-head .ml-accounts { display: none; }
+  .ml-list-filters { grid-template-columns: minmax(0, 1fr); }
+  .ml-board-table td.ml-issues-cell { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 4px; }
+}
 .ml-account-chip { appearance: none; display: inline-flex; align-items: center; gap: 7px; font: inherit; font-size: 0.86rem; font-weight: 600; padding: 6px 14px; border-radius: var(--radius-pill); border: 1px solid var(--color-border-soft); background: var(--color-white); color: inherit; cursor: pointer; transition: background .15s ease, border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
 .ml-account-chip:hover { transform: translateY(-1px); box-shadow: 0 3px 8px rgba(20, 16, 16, .08); }
 .ml-account-chip.selected { background: var(--brand-charcoal); border-color: var(--brand-charcoal); color: #fff; }

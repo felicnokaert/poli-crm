@@ -40,7 +40,7 @@ async function enTandas(list, size, job, parallel = 6) {
 }
 
 // Arma las facturas (con sus renglones y el CUIT del cliente) a partir de filas de contabilium_comprobantes.
-export async function armarFacturas(supabase, comps) {
+export async function armarFacturas(supabase, comps, vendedores = {}) {
   const clienteIds = [...new Set(comps.map((c) => c.cliente_id).filter(Boolean))];
   const [items, clientes] = await Promise.all([
     enTandas(comps.map((c) => c.id), 150, async (ids) => {
@@ -60,8 +60,27 @@ export async function armarFacturas(supabase, comps) {
     if (!porComp.has(k)) porComp.set(k, []);
     porComp.get(k).push({ sku: it.codigo, nombre: it.nombre, cantidad: Number(it.cantidad || 0) * (it.signo || 1), usd: Math.abs(Number(it.neto_usd || 0)) });
   });
-  return comps.map((c) => ({ id: `${c.company}|${c.id}`, company: c.company, numero: `${c.tipo} ${c.numero}`, fecha: c.fecha, tipo: c.tipo, cliente: c.cliente, cuit: cuitDe.get(`${c.company}|${c.cliente_id}`) || "", lineas: porComp.get(`${c.company}|${c.id}`) || [] }))
+  return comps.map((c) => ({ id: `${c.company}|${c.id}`, company: c.company, numero: `${c.tipo} ${c.numero}`, fecha: c.fecha, tipo: c.tipo, cliente: c.cliente, cuit: cuitDe.get(`${c.company}|${c.cliente_id}`) || "", vendedor: nombreVendedor(c.vendedor, vendedores), lineas: porComp.get(`${c.company}|${c.id}`) || [] }))
     .filter((f) => (f.cuit || f.cliente) && f.lineas.length);
+}
+
+// 02/12 (Felipe): el VENDEDOR de cada factura y remito, para que él haga la compensación.
+// Factura: número de Contabilium (raw.IDVendedor) → nombre cargado en crm_system_status contabilium-vendedores.
+// Remito: el mail de quien lo subió a Entregas → nombre (felipe@… → Felipe).
+async function nombresVendedores(supabase) {
+  try {
+    const { data } = await supabase.from("crm_system_status").select("detail").eq("key", "contabilium-vendedores").maybeSingle();
+    return data?.detail?.names || {};
+  } catch { return {}; }
+}
+export function nombreVendedor(id, nombres = {}) {
+  const k = String(id ?? "").trim();
+  if (!k || k === "0") return "";
+  return nombres[k] || `Vendedor ${k}`;
+}
+export function nombreDeMail(mail) {
+  const local = String(mail || "").split("@")[0].replace(/[._-]+/g, " ").trim();
+  return local ? local.replace(/\b\p{L}/gu, (c) => c.toUpperCase()) : "";
 }
 
 async function cargar(supabase, desde) {
@@ -69,7 +88,7 @@ async function cargar(supabase, desde) {
   // lo que no depende de nada se pide a la vez: vínculos, comprobantes y remitos
   const [vinculos, comps, pedidos] = await Promise.all([
     (async () => { try { const { data, error } = await supabase.from("entregas_compensaciones").select("*"); if (error) throw error; return data || []; } catch { guardar = false; return []; } })(),
-    leerTodo(() => supabase.from("contabilium_comprobantes").select("id,company,numero,fecha,tipo,cliente,cliente_id").gte("fecha", desde).or("tipo.like.FC*,tipo.like.NC*,tipo.eq.COT").order("fecha")),
+    leerTodo(() => supabase.from("contabilium_comprobantes").select("id,company,numero,fecha,tipo,cliente,cliente_id,vendedor").gte("fecha", desde).or("tipo.like.FC*,tipo.like.NC*,tipo.eq.COT").order("fecha")),
     leerTodo(() => supabase.from("entregas_pedidos").select("id,codigo,n_remito,fecha_remito,cliente,cuit,estado,items,deposito_salida,vendedor_email").gte("fecha_remito", desde).order("fecha_remito")),
   ]);
   // 01/12 (Felipe, caso Lacus Latina): una factura vieja (antes del «desde») asociada a mano a un remito también entra
@@ -77,13 +96,14 @@ async function cargar(supabase, desde) {
   const viejas = [...new Set(vinculos.map((v) => v.factura_id).filter((id) => id && !tengo.has(id)))];
   const sueltas = await Promise.all(viejas.map(async (key) => {
     const [company, id] = String(key).split("|");
-    const { data } = await supabase.from("contabilium_comprobantes").select("id,company,numero,fecha,tipo,cliente,cliente_id").eq("company", company).eq("id", id).maybeSingle();
+    const { data } = await supabase.from("contabilium_comprobantes").select("id,company,numero,fecha,tipo,cliente,cliente_id,vendedor").eq("company", company).eq("id", id).maybeSingle();
     return data;
   }));
   comps.push(...sueltas.filter(Boolean));
-  const facturas = await armarFacturas(supabase, comps);
+  const vendedores = await nombresVendedores(supabase);
+  const facturas = await armarFacturas(supabase, comps, vendedores);
   // cuenta todo remito SUBIDO a Entregas (no solo los despachados): desde que se carga, se compensa
-  const remitos = pedidos.filter((p) => !NO_CUENTA.includes(p.estado) && Array.isArray(p.items) && p.items.length).map((p) => ({ id: p.id, numero: p.n_remito || `#${p.codigo}`, fecha: p.fecha_remito, cliente: p.cliente, cuit: p.cuit, deposito: p.deposito_salida || "", vendedor: p.vendedor_email || "", estado: p.estado, items: p.items }));
+  const remitos = pedidos.filter((p) => !NO_CUENTA.includes(p.estado) && Array.isArray(p.items) && p.items.length).map((p) => ({ id: p.id, numero: p.n_remito || `#${p.codigo}`, fecha: p.fecha_remito, cliente: p.cliente, cuit: p.cuit, deposito: p.deposito_salida || "", codigo: p.codigo, vendedor: p.vendedor_email || "", vendedorNombre: nombreDeMail(p.vendedor_email), estado: p.estado, items: p.items }));
   return { facturas, remitos, vinculos, guardar };
 }
 
@@ -122,6 +142,21 @@ export function avisoComercial(c, sinFacturaOk = new Set()) {
     out.push(`• Remito ${r.numero} del ${shortDate(r.fecha)}: se llevó sin factura ${r.lineas.filter((l) => l.sinFactura > 0).map((l) => `${qty(l.sinFactura)} ${l.sku || l.texto}`).join(", ")}`);
   });
   return out.length > 1 ? out.join("\n") : "";
+}
+
+// 02/12 (Felipe): una factura con pendiente se gestiona en Entregas: lo dice y lleva al pedido (si ya hay uno asociado).
+export function pedidosDeFactura(facturaId, vinculos = [], remitos = []) {
+  const ids = new Set(vinculos.filter((v) => v.factura_id === facturaId && v.remito_id).map((v) => v.remito_id));
+  return remitos.filter((r) => ids.has(r.id) && r.codigo != null);
+}
+function EnEntregas({ factura, vinculos, remitos }) {
+  if (!(factura.pendiente > 0)) return null;
+  const peds = pedidosDeFactura(factura.id, vinculos, remitos);
+  return (
+    <p className="small ep-en-entregas">📦 Lo pendiente se gestiona en <strong>Entregas</strong>
+      {peds.length ? <> · {peds.map((p, i) => <span key={p.id}>{i ? ", " : ""}<a href={`#/p/${p.codigo}`}>Ver pedido {p.numero}</a></span>)}</> : <span className="muted"> · todavía sin pedido: se arma al hacer el remito</span>}
+    </p>
+  );
 }
 
 const usd = (n) => `USD ${Number(n || 0).toLocaleString("es-AR", { maximumFractionDigits: 0 })}`;
@@ -288,17 +323,18 @@ export default function EntregasParciales({ supabase, soloLectura = false, rol =
     const hayParaConfirmar = facturas.some((f) => vinculosDelRemito(f, r.id).length);
     return (
       <div key={r.id} className="ep-remito">
-        <div className="ep-doc-head"><span><strong>Remito {r.numero}</strong> · {shortDate(r.fecha)}{r.deposito ? ` · ${r.deposito}` : ""}{r.tercero ? <span className="muted small"> (de terceros: no descuenta stock)</span> : null}</span><span className={`badge ${tone}`}>{label}</span></div>
+        <div className="ep-doc-head"><span><strong>Remito {r.numero}</strong> · {shortDate(r.fecha)}{r.deposito ? ` · ${r.deposito}` : ""}{r.vendedorNombre ? <> · <span className="ep-vendedor">Vendedor: {r.vendedorNombre}</span></> : null}{r.tercero ? <span className="muted small"> (de terceros: no descuenta stock)</span> : null}</span><span className={`badge ${tone}`}>{label}</span></div>
         <ul className="ep-items">{r.lineas.map((l, i) => <li key={i}>{l.sku ? <strong>{l.sku}</strong> : <span className="muted">{l.texto}</span>} × {qty(l.cantidad)}{l.sinFactura ? <span className="ep-falta"> · {qty(l.sinFactura)} sin factura</span> : null}</li>)}</ul>
         {facturas.map((f) => {
           const [fl, ft] = ESTADO_F[f.estado];
           return (
             <div key={f.id} className="ep-doc">
-              <div className="ep-doc-head"><span><strong>{f.numero}</strong> · {shortDate(f.fecha)} · {f.company}</span><span className={`badge ${ft}`}>{fl}</span></div>
+              <div className="ep-doc-head"><span><strong>{f.numero}</strong> · {shortDate(f.fecha)} · {f.company}{f.vendedor ? <> · <span className="ep-vendedor">Vendedor: {f.vendedor}</span></> : null}</span><span className={`badge ${ft}`}>{fl}</span></div>
               {f.ncIgual?.length ? <p className="form-notice small">Nota de crédito con el mismo producto y cantidad: {f.ncIgual.join(", ")}.</p> : null}
               <table className="ep-tabla"><thead><tr><th>Producto</th><th>Facturado</th><th>Remitido</th><th>Pendiente</th></tr></thead>
                 <tbody>{f.lineas.map((l, i) => <tr key={i}><td>{l.sku}<br /><span className="muted small">{l.nombre}</span></td><td>{qty(l.facturado)}</td><td>{qty(l.confirmado + l.sugerido)}{l.sugerido ? <span className="ep-sug"> (sin confirmar)</span> : null}</td><td className={l.pendiente ? "ep-falta" : ""}>{qty(l.pendiente)}</td></tr>)}</tbody></table>
               {!soloLectura && f.confirmado > 0 ? <div className="ep-acciones"><button type="button" className="ghost" disabled={ocupado} onClick={() => deshacer(f)}>Deshacer</button></div> : null}
+              <EnEntregas factura={f} vinculos={datos?.vinculos || []} remitos={datos?.remitos || []} />
               {!soloLectura && f.pendiente > 0 ? <RetiroFactura factura={f} ocupado={ocupado} onGuardar={guardarRetiro} /> : null}
             </div>
           );
@@ -371,7 +407,7 @@ export default function EntregasParciales({ supabase, soloLectura = false, rol =
                   {rems.map((item) => remitoCard(item))}
                   {sueltas.length ? <>
                     <h4>Facturas con mercadería pendiente</h4>
-                    {sueltas.map((f) => <div key={f.id} className="ep-doc"><div className="ep-doc-head"><span><strong>{f.numero}</strong> · {shortDate(f.fecha)}</span><span className="badge danger">Falta {f.lineas.filter((l) => l.pendiente > 0).map((l) => `${qty(l.pendiente)} ${l.sku}`).join(", ")}</span></div>{!soloLectura ? <RetiroFactura factura={f} ocupado={ocupado} onGuardar={guardarRetiro} /> : null}</div>)}
+                    {sueltas.map((f) => <div key={f.id} className="ep-doc"><div className="ep-doc-head"><span><strong>{f.numero}</strong> · {shortDate(f.fecha)}{f.vendedor ? <> · <span className="ep-vendedor">Vendedor: {f.vendedor}</span></> : null}</span><span className="badge danger">Falta {f.lineas.filter((l) => l.pendiente > 0).map((l) => `${qty(l.pendiente)} ${l.sku}`).join(", ")}</span></div><EnEntregas factura={f} vinculos={datos?.vinculos || []} remitos={datos?.remitos || []} />{!soloLectura ? <RetiroFactura factura={f} ocupado={ocupado} onGuardar={guardarRetiro} /> : null}</div>)}
                   </> : null}
                   {(() => { const h = historialCliente(c, datos?.vinculos || []); return h.length ? (
                     <details className="ep-historial"><summary>Historial de entregas ({h.length})</summary>

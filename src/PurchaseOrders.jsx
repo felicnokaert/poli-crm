@@ -80,7 +80,7 @@ export default function PurchaseOrders({ supabase, who = "", data }) {
         <h2>Órdenes de compra</h2>
         <span className="purchase-actions">
           <button type="button" className="primary" onClick={newOrder}><Plus size={16} /> Nueva orden</button>
-          <button type="button" className="secondary" onClick={() => setReading((value) => !value)}><FileUp size={16} /> Leer factura o pedido</button>
+          <button type="button" className="secondary" onClick={() => setReading((value) => !value)}><FileUp size={16} /> Leer documento del proveedor</button>
           <button type="button" className="ghost" onClick={newPractice} title="Crea una orden de PRÁCTICA: no suma al stock ni cambia costos"><GraduationCap size={16} /> Practicar</button>
         </span>
       </div>
@@ -88,6 +88,14 @@ export default function PurchaseOrders({ supabase, who = "", data }) {
         setState((current) => ({ ...current, orders: [order, ...current.orders], items: [...current.items, ...items] }));
         setReading(false); setView("abiertas"); setOpenId(order.id); setMessage("Orden creada en borrador con lo que leyó la IA: revisala.");
       }} />}
+      {/* 02/12 (Felipe: «los módulos que me dijiste no están»): estaban, pero «Comparar con la factura» y «Recibir
+          mercadería» viven DENTRO de cada orden. Esta guía dice dónde está cada cosa. */}
+      <ul className="purchase-guia small" aria-label="Qué se puede hacer en Compras">
+        <li><b>📄 Leer documento del proveedor</b>: subís la factura o el pedido y arma la orden en borrador (botón de arriba).</li>
+        <li><b>🔍 Comparar con la factura</b>: abrí una orden con productos → botón «Comparar con la factura».</li>
+        <li><b>📦 Recibir mercadería</b>: abrí una orden con algo pendiente → botón «Recibir mercadería» (suma al stock).</li>
+        <li><b>🎓 Practicar</b>: crea una orden de prueba que no toca stock ni costos (botón de arriba).</li>
+      </ul>
       <details className="purchase-practice-help">
         <summary>Cómo practicar</summary>
         <ol className="small">{PRACTICE_STEPS.map((step) => <li key={step}>{step}</li>)}</ol>

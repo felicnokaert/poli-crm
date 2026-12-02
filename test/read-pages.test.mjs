@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { loadJsxModule } from './helpers/load-jsx.mjs';
 import { readPages, inChunks, remember, forget } from '../src/read-pages.mjs';
 
 // Base de mentira: `total` filas, anota cuántos pedidos hay en vuelo a la vez.
@@ -74,4 +75,21 @@ test('remember comparte una sola lectura, vence y no guarda errores', async () =
   assert.equal(await remember('b', async () => 'ok', options), 'ok');
   forget('a');
   assert.equal(await remember('a', load, options), 3);
+});
+
+// Tendencias de Mercado Libre: solo la foto más nueva de cada categoría, sin bajar el historial entero.
+test('latestTrends trae solo la foto más nueva de cada categoría', async () => {
+  const { latestTrends } = await loadJsxModule('src/product-hub-data.js');
+  const table = [
+    { category_id: 'A', taken_on: '2026-12-02', keywords: ['a-nueva'] },
+    { category_id: 'A', taken_on: '2026-12-01', keywords: ['a-vieja'] },
+    { category_id: 'B', taken_on: '2026-11-20', keywords: ['b-unica'] },
+    { category_id: 'C', taken_on: '2026-12-02', keywords: ['c-nueva'] },
+    { category_id: 'C', taken_on: '2026-11-20', keywords: ['c-vieja'] },
+  ];
+  const asked = [];
+  const supabase = { from: () => { let rows = [...table]; const chain = { select: (cols) => { asked.push(cols); return chain; }, in: (col, list) => { rows = rows.filter((row) => list.includes(row[col])); return chain; }, order: () => chain, range: async () => ({ data: rows, error: null }) }; return chain; } };
+  const rows = await latestTrends(supabase);
+  assert.deepEqual(rows.map((row) => row.keywords[0]).sort(), ['a-nueva', 'b-unica', 'c-nueva']);
+  assert.equal(asked[0], 'category_id,taken_on', 'primero el índice liviano, sin las palabras');
 });

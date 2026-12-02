@@ -43,7 +43,7 @@ export function SellersPanel({ session, supabase }) {
     if (!supabase) return;
     try {
       const from = new Date(Date.now() - DAYS * 86400000).toISOString().slice(0, 10);
-      const comps = await readPaged(() => withoutDrafts(supabase.from("contabilium_comprobantes").select("company,id,vendedor:raw->>IDVendedor,pv:raw->>PuntoVenta").gte("fecha", from)).order("id"));
+      const comps = await readPaged(() => withoutDrafts(supabase.from("contabilium_comprobantes").select("company,id,vendedor,pv").gte("fecha", from)).order("id"));
       let saved = {};
       try {
         const { data } = await supabase.from("crm_system_status").select("detail").eq("key", "contabilium-vendedores").maybeSingle();

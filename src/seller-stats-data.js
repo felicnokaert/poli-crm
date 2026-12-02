@@ -2,13 +2,13 @@ import { sellerStats } from "./seller-stats.mjs";
 import { withoutDrafts } from "./contabilium-draft.mjs";
 import { readPages } from "./read-pages.mjs";
 
-// Lectura para sellerStats (Ventas y Gerencia): comprobantes del período con el vendedor (raw->>IDVendedor, sin traer
+// Lectura para sellerStats (Ventas y Gerencia): comprobantes del período con el vendedor (columna vendedor, sin traer
 // el raw entero), sus renglones y los nombres (crm_system_status contabilium-vendedores). Solo lee.
 const readPaged = (query) => readPages(query);
 
 export async function loadSellerStats(supabase, { from, to, company = "" } = {}) {
   const comps = await readPaged(() => {
-    let query = withoutDrafts(supabase.from("contabilium_comprobantes").select("company,id,tipo,fecha,cliente_id,cliente,total,vendedor:raw->>IDVendedor").gte("fecha", from).lte("fecha", to)).order("id");
+    let query = withoutDrafts(supabase.from("contabilium_comprobantes").select("company,id,tipo,fecha,cliente_id,cliente,total,vendedor").gte("fecha", from).lte("fecha", to)).order("id");
     if (company) query = query.eq("company", company);
     return query;
   });

@@ -54,6 +54,15 @@ test('comprobanteRow entiende los importes en formato argentino ("39.025,52")', 
   assert.equal(row.saldo, 1000.5);
 });
 
+test('comprobanteRow llena las columnas propias (moneda, dólar, vendedor, punto de venta y neto sin IVA)', () => {
+  const row = comprobanteRow({ Id: 11, TipoFc: 'FCA', FechaEmision: '2026-12-01', RazonSocial: 'ACME', ImporteTotalNeto: '1.188.000,00', ImporteTotalBruto: '981.818,18', IDMoneda: 57213, TipoDeCambio: '1510', IDVendedor: 25011, PuntoVenta: 20457 }, 'POLIPLAST');
+  assert.equal(row.total, 1188000, 'ImporteTotalNeto es el total CON IVA');
+  assert.equal(row.neto, 981818.18, 'ImporteTotalBruto es el neto SIN IVA');
+  assert.deepEqual([row.moneda, row.tc, row.vendedor, row.pv], ['57213', '1510', '25011', '20457']);
+  const vacio = comprobanteRow({ Id: 12, TipoFc: 'FCA', Total: 10 }, 'POLIPLAST');
+  assert.deepEqual([vacio.moneda, vacio.tc, vacio.vendedor, vacio.pv, vacio.neto], [null, null, null, null, null]);
+});
+
 test('una memoria a medio camino sigue desde su fecha', async () => {
   const world = fakeWorld({ state: { company: 'POLIPLAST', cursor_date: '2020-06-09', window_days: 4, page: 1, history_done: false, total_saved: 209 } });
   await contabiliumAdmin(req({ op: 'sync', company: 'POLIPLAST' }), env, world.http, options);

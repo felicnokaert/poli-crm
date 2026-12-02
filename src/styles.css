@@ -2758,3 +2758,10 @@ button.ranking-week { border: 0; background: transparent; padding: 0; cursor: po
 .d3-lista-head .ghost { min-width: 44px; min-height: 44px; }
 .d3-chip.on { border-color: var(--brand-red); color: var(--brand-red); }
 @media (max-width: 760px) { .d3-escena { height: 46vh; min-height: 280px; } }
+/* 02/12 Depósito 3D v2: medidas editables */
+.d3-medidas { margin-top: 10px; }
+.d3-medidas summary { cursor: pointer; font-weight: 600; }
+.d3-medidas-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 12px; margin: 8px 0; }
+.d3-medidas-grid label { display: grid; gap: 4px; font-size: 13px; }
+.d3-medidas-grid input { min-height: 40px; }
+.d3-medidas .ghost { min-height: 44px; }

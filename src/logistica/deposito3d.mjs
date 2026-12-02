@@ -66,24 +66,52 @@ export function colorFamilia(familia = '') {
 }
 
 /**
- * Maqueta: cajas en el piso (x a lo ancho, z de frente a fondo), en metros «de juguete». Cada zona es una franja; cada
- * pasillo de la zona, un rack con estantes coloreados por familia. «Sin ubicar» va al final, separado.
+ * Maqueta v2 (02/12): racks de verdad. Cada pasillo de la configuración es una fila de rack de N módulos (largo a lo
+ * largo de z) con columnas, largueros y `niveles` niveles; cada producto contado ocupa un lugar de pallet (2 por nivel y
+ * módulo), con el color de su familia, en el orden del pasillo (por familia). Las filas de una zona van una al lado de la
+ * otra (x) separadas por el pasillo; entre zonas, `separacionZonas`. «Sin ubicar» va al final, una fila por familia.
+ * Devuelve todo en metros; la escena solo lo dibuja.
  */
-export function maqueta(dep, { largo = 6, separacion = 2.2, ancho = 1.2 } = {}) {
-  const cajas = [];
+export function maqueta(dep, medidas) {
+  const m = medidas;
+  const paso = m.moduloLargo + m.columna; // largo de un módulo con su columna
+  const lugaresPorModulo = m.palletsPorNivel * m.niveles;
+  const altoNivel = m.alto / m.niveles;
+  const largoPallet = (m.moduloLargo - 0.1 * (m.palletsPorNivel + 1)) / m.palletsPorNivel;
+  const racks = [];
+  const etiquetas = [];
   const zonas = [...dep.zonas, ...(dep.sinUbicar.length ? [{ zona: 'Sin ubicar', pasillos: dep.sinUbicar }] : [])];
   let x = 0;
-  const etiquetas = [];
+  let fondo = 0;
   for (const z of zonas) {
-    const n = Math.max(1, z.pasillos.length);
-    const anchoZona = n * separacion;
-    etiquetas.push({ texto: z.zona === 'Sin ubicar' ? 'Sin ubicar' : `Zona ${z.zona}`, x: x + anchoZona / 2 - separacion / 2, z: -2.4, vacio: !z.pasillos.length });
-    if (!z.pasillos.length) cajas.push({ id: `vacio-${z.zona}`, x: x + anchoZona / 2 - separacion / 2, z: largo / 2, w: ancho, d: largo, h: 0.05, piso: true });
-    z.pasillos.forEach((p, i) => {
-      const altura = Math.min(3, 0.6 + p.productos.length * 0.12);
-      cajas.push({ id: p.id, x: x + i * separacion, z: largo / 2, w: ancho, d: largo, h: altura, estantes: familiasDe(p.productos), etiqueta: String(p.num).slice(0, 14), vacio: !p.productos.length });
-    });
-    x += anchoZona + separacion;
+    const x0 = x;
+    const filas = z.pasillos.length ? z.pasillos : [{ id: `vacio-${z.zona}`, num: '', productos: [], vacio: true }];
+    for (const p of filas) {
+      const modulos = Math.max(1, Math.ceil(p.productos.length / lugaresPorModulo));
+      const largo = modulos * paso + m.columna;
+      const cajas = p.productos.map((prod, i) => {
+        const modulo = Math.floor(i / lugaresPorModulo);
+        const resto = i % lugaresPorModulo;
+        const nivel = Math.floor(resto / m.palletsPorNivel);
+        const lugar = resto % m.palletsPorNivel;
+        return {
+          sku: prod.sku, familia: prod.familia, color: colorFamilia(prod.familia),
+          x: x + m.profundidad / 2,
+          y: nivel * altoNivel + 0.08 + (altoNivel * 0.62) / 2,
+          z: modulo * paso + m.columna + 0.1 + lugar * (largoPallet + 0.1) + largoPallet / 2,
+          w: m.profundidad * 0.9, h: altoNivel * 0.62, d: largoPallet,
+        };
+      });
+      racks.push({ id: p.vacio ? p.id : p.id, zona: z.zona, etiqueta: p.vacio ? '' : String(p.num).slice(0, 14), x, ancho: m.profundidad, largo, modulos, niveles: m.niveles, alto: m.alto, altoNivel, paso, columna: m.columna, cajas, vacio: p.vacio || !p.productos.length, tocable: !p.vacio });
+      fondo = Math.max(fondo, largo);
+      x += m.profundidad + m.pasillo;
+    }
+    etiquetas.push({ texto: z.zona === 'Sin ubicar' ? 'Sin ubicar' : `Zona ${z.zona}`, x: (x0 + x - m.pasillo) / 2, z: null, vacio: !z.pasillos.length });
+    x += m.separacionZonas;
   }
-  return { cajas, etiquetas, ancho: Math.max(x - separacion, separacion), largo };
+  const ancho = Math.max(x - m.separacionZonas - m.pasillo, m.profundidad);
+  const largo = Math.max(fondo, paso);
+  // Los carteles de zona van al frente (del lado de la cámara), un poco delante de los racks.
+  for (const e of etiquetas) e.z = largo + 1.6;
+  return { racks, etiquetas, ancho, largo, alto: m.alto };
 }

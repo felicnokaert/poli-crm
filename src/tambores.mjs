@@ -86,7 +86,7 @@ export function filasGrupo(skus = new Set(), config = new Map(), counts = [], no
     const minimo = f.stock_minimo == null || f.stock_minimo === '' ? null : Number(f.stock_minimo);
     return {
       sku, nombre: contados[0]?.name || nombres.get(sku) || '', um: f.um || '', presentacion: f.presentacion || '',
-      depositos: contados.map((c) => ({ deposito: c.depot, texto: textoConteo(c, f.presentacion, f.um), at: c.at, por: c.by })),
+      depositos: contados.map((c) => ({ deposito: c.depot, texto: textoConteo(c, f.presentacion, f.um), at: c.at, por: c.by, cantidad: Number(c.count) || 0, unidad: c.unit || '' })),
       contado: contados.length > 0, total, minimo, demora: f.demora_dias ?? null,
       bajo: minimo != null && total < minimo,
     };

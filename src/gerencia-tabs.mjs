@@ -5,28 +5,31 @@
 // módulo, la parte tampoco aparece en Gerencia).
 import { accessAllows } from './team-access.mjs';
 
+// 02/12 v2 (Felipe: «lo más resumido posible, números, a prueba de vagos»): sin «Qué atender hoy» ni «Resumen de la
+// semana» (son personales), sin órdenes de compra ni «Se termina», y Canales solo con números. Nueva pestaña Equipo.
+// Los rótulos de las pestañas son los permisos («gerencia.<rótulo>»): no cambiarlos sin migrar los permisos guardados.
 export const GERENCIA_TABS = [
-  { id: 'resumen', label: 'Resumen', hint: 'Lo facturado del mes, lo que hay que atender hoy y el resumen de la semana.', parts: [
+  { id: 'resumen', label: 'Resumen', hint: 'Los números clave de la empresa, de un vistazo.', parts: [
     { id: 'resumen', label: 'Resumen', needs: '' },
   ] },
-  { id: 'ventas', label: 'Ventas', hint: 'Ventas por vendedor y los productos que más se venden (Contabilium).', parts: [
+  { id: 'ventas', label: 'Ventas', hint: 'Ventas por vendedor y comparación entre dos períodos (Contabilium, sin IVA).', parts: [
     { id: 'vendedores', label: 'Por vendedor', needs: 'sales' },
+    { id: 'comparacion', label: 'Comparación', needs: 'sales' },
     { id: 'ranking', label: 'Ranking de productos', needs: 'sales' },
   ] },
-  { id: 'administracion', label: 'Administración', hint: 'Facturación, saldos por cobrar y cobros.', parts: [
-    { id: 'facturacion', label: 'Facturación y saldos', needs: 'facturacion' },
-    { id: 'cobros', label: 'Cobros', needs: 'recibos' },
+  { id: 'administracion', label: 'Administración', hint: 'Quién nos debe, cuánta plata hay en cada cuenta y lo de MASTIN y SERCOB.', parts: [
+    { id: 'saldos', label: 'Saldos', needs: 'facturacion' },
+    { id: 'tesoreria', label: 'Tesorería', needs: 'recibos' },
+    { id: 'terceros', label: 'MASTIN · Promo · SERCOB', needs: 'recibos' },
   ] },
-  { id: 'compras-y-stock', label: 'Compras y stock', hint: 'Tambores y máquinas/repuestos (lo bajo el mínimo arriba), lo que se termina y las órdenes de compra.', parts: [
-    // 02/12 (Felipe: «simplificar para gerencia, a prueba de vagos»): primero las dos tarjetas con lo bajo el mínimo
-    { id: 'tambores', label: 'Tambores · Máquinas y repuestos', needs: 'stock' },
-    { id: 'se-termina', label: 'Se termina', needs: 'compras' },
-    { id: 'compras', label: 'Órdenes de compra', needs: 'compras' },
+  { id: 'compras-y-stock', label: 'Compras y stock', hint: 'Tambores y máquinas: stock contado, Contabilium, costo y precio.', parts: [
+    { id: 'tambores', label: 'Tambores y máquinas', needs: 'stock' },
   ] },
-  { id: 'canales', label: 'Canales', hint: 'Resumen de Mercado Libre y Shopify, y dónde conviene vender cada producto.', parts: [
-    { id: 'mercadolibre', label: 'Mercado Libre', needs: 'mercadolibre' },
-    { id: 'shopify', label: 'Shopify', needs: 'shopify' },
-    { id: 'productos', label: 'Dónde conviene', needs: 'productos' },
+  { id: 'canales', label: 'Canales', hint: 'Cuánto vende cada canal en 30 días, el TACoS y lo que queda.', parts: [
+    { id: 'canales', label: 'Canales', needs: 'mercadolibre' },
+  ] },
+  { id: 'equipo', label: 'Equipo', hint: 'Cuánto hizo cada persona en el período (base para RRHH).', parts: [
+    { id: 'equipo', label: 'Equipo', needs: '' },
   ] },
   { id: 'reclamos', label: 'Reclamos', hint: 'Reclamos de Mercado Libre por publicación y por mes, y de quién fue (el reporte de Logística).', parts: [
     { id: 'reclamos', label: 'Reclamos', needs: 'etiquetas' },

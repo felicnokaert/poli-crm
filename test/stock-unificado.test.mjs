@@ -62,3 +62,20 @@ test('ventas por semana (lo filtrado o un SKU)', async () => {
   assert.deepEqual(solo.slice(-2).map((w) => [w.week, w.usd, w.units]), [['2026-11-23', 32, 4], ['2026-11-30', 80, 10]], 'la NC resta y lo viejo no entra');
   assert.equal(weeklyTotals(items, { days: 14, now }).at(-1).usd, 89, 'sin filtro suma todo');
 });
+
+test('stock con remitos: puede quedar en NEGATIVO y la fila pasa a «Negativo» (02/12)', async () => {
+  const { conSalidas, salidasPorRemito, filterSheet } = await import('../src/stock-sheet.mjs');
+  const salidas = salidasPorRemito([
+    { fecha: '2026-11-29', deposito: 'Villa Domínico', items: [{ codigo: 'PU-46', cantidad: 15 }] },
+    { fecha: '2026-11-29', deposito: 'Mar del Plata', items: [{ codigo: 'BL-1', cantidad: 2 }] },
+  ], ['PU-46', 'BL-1']);
+  const pu = conSalidas({ sku: 'PU-46', status: 'hay', vd: { count: 10, at: '2026-11-25T09:00', kgNow: null }, mdq: null }, salidas);
+  assert.equal(pu.vdNeto, -5, 'no se frena en 0');
+  assert.equal(pu.status, 'negativo');
+  const bl = conSalidas({ sku: 'BL-1', status: 'hay', vd: null, mdq: { count: 2, at: '2026-11-25T09:00', kgNow: null } }, salidas);
+  assert.deepEqual([bl.mdqNeto, bl.status], [0, 'sin']);
+  const iso = conSalidas({ sku: 'IF-1', status: 'hay', vd: { count: 2, at: '2026-11-25T09:00', kgNow: 440 } }, salidas);
+  assert.deepEqual([iso.vdNeto, iso.status], [null, 'hay'], 'lo que se cuenta en kilos no se resta');
+  assert.deepEqual(filterSheet([pu, bl], { status: 'falta' }).map((r) => r.sku), ['PU-46', 'BL-1']);
+  assert.deepEqual(filterSheet([pu, bl], { status: 'negativo' }).map((r) => r.sku), ['PU-46']);
+});

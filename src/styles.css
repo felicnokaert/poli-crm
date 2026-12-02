@@ -2758,3 +2758,5 @@ button.ranking-week { border: 0; background: transparent; padding: 0; cursor: po
 .d3-lista-head .ghost { min-width: 44px; min-height: 44px; }
 .d3-chip.on { border-color: var(--brand-red); color: var(--brand-red); }
 @media (max-width: 760px) { .d3-escena { height: 46vh; min-height: 280px; } }
+/* 02/12: stock que queda en negativo después de los remitos (salió más de lo contado). */
+.stock-negativo { color: var(--color-danger-text); font-weight: 700; }

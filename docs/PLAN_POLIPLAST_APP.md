@@ -205,10 +205,19 @@ Plan por etapas, de menos a más riesgo. Cada paso que emite comprobantes reales
 4. Las pantallas viejas siguen existiendo un tiempo, hasta que el equipo se acostumbre.
 - Ojo: hay otro chat reordenando el menú y los roles (gerencia, jefe_ventas). El panel tiene que encajar con ese orden. Lo coordina el orquestador cuando Felipe lo apruebe.
 
+**Decisiones de Felipe (2/12)**
+- **Objetivos:** no son automáticos. Arrancan VACÍOS para todos, menos Felipe, que ya los usa. Sin objetivo, el Resumen muestra solo lo vendido y la comisión, sin barra de avance.
+- **Comisión:** cada comercial ve su comisión estimada («más o menos saben»).
+- **«Comisión cobrada» automática:** hoy se tilda a mano «¿Se cobró?» en cada venta. Pasa a detectarse sola: si la factura de esa venta tiene saldo 0 en Contabilium o Recibos, queda «Saldada»; si tiene saldo, «Pendiente» y cuánto falta.
+  - Cómo se cruza: empresa + punto de venta + número de la venta cargada contra el comprobante de Contabilium. `contabilium_comprobantes` ya trae `saldo`, así que se puede hacer antes de que termine la mudanza de Recibos; después se pasa a `recibos.comprobantes_cache`.
+  - Si no encuentra la factura (por ejemplo, venta cargada a mano sin número), queda el tilde manual como hoy.
+  - La persona puede corregirla a mano y manda lo manual («marcado a mano»).
+  - Las notas de crédito asociadas restan: una factura anulada con NC no da comisión.
+
 **Para decidir con Felipe**
 - Prospección deja de estar suelta en el menú y queda adentro de Ventas: ¿de acuerdo?
-- ¿Qué objetivo mensual tiene cada vendedor y quién lo carga?
-- ¿Los comerciales ven su comisión estimada?
+- ~~Objetivos y comisión visible~~: resuelto el 2/12 (arriba).
+- ¿Quién carga el objetivo de cada vendedor: él mismo, la jefa de ventas o Felipe?
 
 ## Etapas
 

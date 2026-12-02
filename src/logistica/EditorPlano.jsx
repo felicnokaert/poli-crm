@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { TIPOS_OBJETO, alinear, alturasDe, caja, conAlturaNivel, dentro, distancias, ejeDe, fijarDistancia, huella, moverGrupo, objetoNuevo, pegar, sanear, separar } from "./deposito3d-plano.mjs";
+import { TIPOS_OBJETO, alinear, alturasDe, caja, conAlturaNivel, productosDe, ubicar, dentro, distancias, ejeDe, fijarDistancia, huella, moverGrupo, objetoNuevo, pegar, sanear, separar } from "./deposito3d-plano.mjs";
 
 // 02/12 (Felipe vía orquestador: «como app de arquitecto / Sims»): el plano del depósito visto desde arriba. Se toca un
 // rack para elegirlo, se arrastra para moverlo (de a 10 cm), se gira, se le cambian las medidas, se borra o se agregan
@@ -15,7 +15,7 @@ const CLAVE_COPIA = "poliplast-plano-copiado";
 const n2 = (v) => String(Math.round(Number(v) * 100) / 100).replace(".", ",");
 const leerCopia = () => { try { const c = JSON.parse(localStorage.getItem(CLAVE_COPIA) || "null"); return Array.isArray(c) ? c : []; } catch { return []; } };
 
-export function EditorPlano({ plano: inicial, original, medidas, onGuardar, onSalir, guardando = false, aviso = "" }) {
+export function EditorPlano({ plano: inicial, original, medidas, onGuardar, onSalir, guardando = false, aviso = "", modelo = null }) {
   const [plano, setPlano] = useState(inicial);
   const [historia, setHistoria] = useState([]);
   const [sel, setSel] = useState([]);
@@ -124,6 +124,12 @@ export function EditorPlano({ plano: inicial, original, medidas, onGuardar, onSa
   const eje = ejeDe(elegidos);
   // Letra proporcional al galpón (en Mar del Plata, 10 m, los rótulos se encimaban).
   const esc = Math.max(0.4, Math.min(1, plano.ancho / 17));
+  // 02/12 (Felipe: «TODOS los productos tengo que poder decidir yo dónde van»): ubicar productos a mano.
+  const [pisoPara, setPisoPara] = useState(null); // SKUs esperando que se toque el piso
+  const moverProductos = (skus, destino) => { cambiar(ubicar(plano, skus, destino)); setNota(destino ? `Listo: ${skus.length} ${skus.length === 1 ? "producto ubicado" : "productos ubicados"}. Se ve en el 3D al guardar.` : `${skus.length} vuelven a su zona.`); };
+  const ubic = plano.ubicaciones || {};
+  const enPiso = Object.entries(ubic).filter(([, u]) => u.piso);
+  const porObjeto = Object.values(ubic).reduce((m, u) => (u.obj ? m.set(u.obj, (m.get(u.obj) || 0) + 1) : m), new Map());
 
   return (
     <div className="d3-editor">
@@ -144,7 +150,10 @@ export function EditorPlano({ plano: inicial, original, medidas, onGuardar, onSa
       {nota ? <p className="muted small d3-editor-nota" role="status">{nota}</p> : null}
       <div className="d3-editor-cuerpo">
         <div className="d3-editor-lienzo">
-          <svg ref={svg} viewBox={`-0.5 -0.5 ${plano.ancho + 1} ${plano.largo + 1}`} role="application" aria-label="Plano del depósito visto desde arriba (el frente abajo)" onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar} onPointerDown={() => { if (!varios) setSel([]); }}>
+          <svg ref={svg} viewBox={`-0.5 -0.5 ${plano.ancho + 1} ${plano.largo + 1}`} role="application" aria-label="Plano del depósito visto desde arriba (el frente abajo)" onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar} onPointerDown={(ev) => {
+              if (pisoPara?.length) { const p = metros(ev); if (p) { moverProductos(pisoPara, { piso: true, x: Math.round(p.x * 10) / 10, z: Math.round(p.z * 10) / 10 }); setPisoPara(null); } return; }
+              if (!varios) setSel([]);
+            }} className={pisoPara?.length ? "d3-ed-apuntando" : undefined}>
             <rect x="0" y="0" width={plano.ancho} height={plano.largo} className="d3-ed-galpon" />
             {Array.from({ length: Math.floor(plano.largo / 5) }, (_, i) => <line key={i} x1="0" x2={plano.ancho} y1={(i + 1) * 5} y2={(i + 1) * 5} className="d3-ed-grilla" />)}
             <text x={plano.ancho / 2} y={plano.largo + 0.4} className="d3-ed-frente" textAnchor="middle" fontSize={0.6 * esc}>FRENTE (entrada)</text>
@@ -158,6 +167,15 @@ export function EditorPlano({ plano: inicial, original, medidas, onGuardar, onSa
                 </g>
               );
             })}
+            {[...new Map(enPiso.map(([, u]) => [`${u.x}|${u.z}`, u])).values()].map((u) => (
+              <g key={`p${u.x}|${u.z}`} className="d3-ed-pallet" aria-hidden="true">
+                <rect x={u.x - 0.5} y={u.z - 0.6} width={1} height={1.2} />
+                <text x={u.x} y={u.z} textAnchor="middle" dominantBaseline="middle" fontSize={0.5 * esc}>📦</text>
+              </g>
+            ))}
+            {plano.objetos.filter((o) => porObjeto.get(o.id)).map((o) => (
+              <text key={`n${o.id}`} x={o.x} y={o.z + 0.9 * esc} textAnchor="middle" className="d3-ed-txt" fontSize={0.5 * esc} strokeWidth={0.1 * esc}>📦{porObjeto.get(o.id)}</text>
+            ))}
             {elegido && libres ? <Cotas o={elegido} libres={libres} esc={esc} /> : null}
           </svg>
         </div>
@@ -234,6 +252,7 @@ export function EditorPlano({ plano: inicial, original, medidas, onGuardar, onSa
               </div>
             </>
           ) : null}
+          {modelo ? <PanelProductos modelo={modelo} plano={plano} pisoPara={pisoPara} setPisoPara={setPisoPara} onMover={moverProductos} /> : null}
           <p className="muted small d3-editor-atajos">En la compu: Ctrl+C copiar · Ctrl+V pegar · Ctrl+D duplicar · Ctrl+Z deshacer · Supr borrar · flechas mueven 10 cm (con Mayús, 1 m).</p>
         </div>
       </div>
@@ -270,5 +289,65 @@ function Cotas({ o, libres, esc = 1 }) {
         </g>
       ))}
     </g>
+  );
+}
+
+// 02/12: dónde va cada producto. Se marcan (uno, varios o una familia/marca entera, p. ej. PURMAC) y se mandan a un
+// rack/estantería y nivel, o al piso tocando el plano. «Volver a su zona» lo deja como estaba. El stock no se toca.
+function PanelProductos({ modelo, plano, pisoPara, setPisoPara, onMover }) {
+  const [ver, setVer] = useState("sin");
+  const [busca, setBusca] = useState("");
+  const [marcados, setMarcados] = useState([]);
+  const [destino, setDestino] = useState("");
+  const [nivel, setNivel] = useState(0);
+  const [cuantos, setCuantos] = useState(40);
+  const todos = productosDe(modelo, plano);
+  const sinTilde = (t) => String(t || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  const q = sinTilde(busca).trim();
+  const lista = todos.filter((p) => (ver === "sin" ? p.de === "Sin ubicar" : ver === "elegidos" ? p.elegido : true) && (!q || sinTilde(`${p.sku} ${p.nombre} ${p.familia}`).includes(q)));
+  const familias = [...lista.reduce((m, p) => m.set(p.familia, (m.get(p.familia) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]);
+  const destinos = plano.objetos.filter((o) => o.tipo === "rack" || o.tipo === "estanteria");
+  const obj = destinos.find((o) => o.id === destino) || null;
+  const marcar = (skus, on) => setMarcados((m) => (on ? [...new Set([...m, ...skus])] : m.filter((s) => !skus.includes(s))));
+  const sinUbicar = todos.filter((p) => p.de === "Sin ubicar").length;
+  return (
+    <details className="d3-productos" open={sinUbicar > 0 || undefined}>
+      <summary><b>📦 Productos: dónde va cada uno</b> {sinUbicar ? <span className="muted small">· {sinUbicar} sin ubicar</span> : null}</summary>
+      <div className="segmented" role="group" aria-label="Qué productos">
+        {[["sin", `Sin ubicar (${sinUbicar})`], ["elegidos", "Ubicados a mano"], ["todos", `Todos (${todos.length})`]].map(([id, t]) => <button key={id} type="button" aria-pressed={ver === id} className={ver === id ? "selected" : ""} onClick={() => { setVer(id); setMarcados([]); }}>{t}</button>)}
+      </div>
+      <input type="search" placeholder="Buscar SKU, producto o marca" aria-label="Buscar producto" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      {familias.length ? (
+        <div className="d3-prod-fams" aria-label="Elegir una familia o marca entera">
+          {familias.slice(0, 14).map(([f, n]) => {
+            const skus = lista.filter((p) => p.familia === f).map((p) => p.sku);
+            const todas = skus.every((s) => marcados.includes(s));
+            return <button key={f} type="button" className={`d3-chip${todas ? " on" : ""}`} onClick={() => marcar(skus, !todas)}>{f} <b>{n}</b></button>;
+          })}
+        </div>
+      ) : null}
+      {!lista.length ? <p className="muted small">{ver === "sin" ? "✅ No queda nada sin ubicar." : "Nada con ese filtro."}</p> : (
+        <ul className="d3-prod-lista">
+          {lista.slice(0, cuantos).map((p) => (
+            <li key={p.sku}><label><input type="checkbox" checked={marcados.includes(p.sku)} onChange={(e) => marcar([p.sku], e.target.checked)} /> <span><b>{p.sku}</b> {p.nombre !== p.sku ? p.nombre : ""}<br /><span className="muted small">{p.familia} · {p.de}</span></span></label></li>
+          ))}
+          {lista.length > cuantos ? <li><button type="button" className="ghost" onClick={() => setCuantos(cuantos + 60)}>Ver más ({lista.length - cuantos})</button></li> : null}
+        </ul>
+      )}
+      {marcados.length ? (
+        <div className="d3-prod-destino">
+          <b>{marcados.length} {marcados.length === 1 ? "elegido" : "elegidos"}. Mover a…</b>
+          <div className="d3-editor-campos">
+            <label>Rack / estantería<select value={destino} onChange={(e) => { setDestino(e.target.value); setNivel(0); }}><option value="">Elegí…</option>{destinos.map((o) => <option key={o.id} value={o.id}>{o.nombre || `${TIPOS_OBJETO[o.tipo]?.label} ${o.zona || ""}`.trim()}</option>)}</select></label>
+            <label>Nivel<select value={nivel} disabled={!obj} onChange={(e) => setNivel(Number(e.target.value))}>{Array.from({ length: obj?.niveles || 1 }, (_, i) => <option key={i} value={i}>{i === 0 ? "1 (piso del rack)" : i + 1}</option>)}</select></label>
+          </div>
+          <div className="d3-editor-acc">
+            <button type="button" className="primary" disabled={!obj} onClick={() => { onMover(marcados, { obj: obj.id, nivel }); setMarcados([]); }}>Mover acá</button>
+            <button type="button" className={pisoPara?.length ? "primary" : "secondary"} onClick={() => setPisoPara(pisoPara?.length ? null : marcados)}>{pisoPara?.length ? "Tocá el plano donde van… (cancelar)" : "📍 Al piso: tocá el plano"}</button>
+            <button type="button" className="ghost" onClick={() => { onMover(marcados, null); setMarcados([]); }}>Volver a su zona</button>
+          </div>
+        </div>
+      ) : <p className="muted small">Marcá productos (o tocá una marca como PURMAC para elegirla entera) y elegí dónde van.</p>}
+    </details>
   );
 }

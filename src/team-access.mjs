@@ -14,7 +14,8 @@ export const childKey = (module, label) => {
 // Módulos nuevos de Poliplast App (28/11, regla de Felipe: «todo módulo nuevo lo ve solo Felipe hasta que él lo habilite»):
 // una cuenta SIN rol no los ve; se habilitan dándole un rol (Jefe de depósito, Expedición…) o tildándolos en «Qué ve cada persona».
 // 01/12: «deposito3d» es nuevo: no lo ve nadie salvo los administradores hasta que Felipe lo habilite.
-export const NEW_MODULES = new Set(['etiquetas', 'conteo', 'dosificado', 'recibos', 'facturacion', 'compras', 'deposito3d']);
+// 02/12: «gerencia» también (una cuenta sin perfil no la ve).
+export const NEW_MODULES = new Set(['gerencia', 'etiquetas', 'conteo', 'dosificado', 'recibos', 'facturacion', 'compras', 'deposito3d']);
 
 // 02/12 (Felipe): Conteo real y Dosificado (elegir quién sos y sumar) son herramientas de Expedición y del jefe de
 // depósito. A nadie más le sirven, ni a los administradores: no les aparecen salvo que se los tilden a mano o miren

@@ -13,11 +13,11 @@ const ALL_MODULES = NAV_GROUPS.flatMap(([, items]) => items.map(([id]) => id));
 const sees = (role) => ALL_MODULES.filter((id) => accessAllows({ role }, id)).sort();
 
 const EXPECTED = {
-  gerencia: ['academy', 'clients', 'compras', 'dashboard', 'entregas', 'etiquetas', 'facturacion', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'recibos', 'sales', 'shopify', 'stock', 'tasks'],
+  gerencia: ['academy', 'clients', 'gerencia', 'compras', 'dashboard', 'entregas', 'etiquetas', 'facturacion', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'recibos', 'sales', 'shopify', 'stock', 'tasks'],
   jefe_ventas: ['academy', 'clients', 'dashboard', 'entregas', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'sales', 'settings', 'shopify', 'tasks'],
   comercial: ['academy', 'clients', 'dashboard', 'entregas', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'sales', 'settings', 'shopify', 'tasks'],
   administrativo: ['clients', 'compras', 'dashboard', 'entregas', 'facturacion', 'profile', 'recibos', 'settings', 'stock', 'tasks'],
-  deposito: ['academy', 'conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'profile', 'settings', 'stock', 'tasks'],
+  deposito: ['academy', 'conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'gerencia', 'profile', 'settings', 'stock', 'tasks'],
   expedicion: ['conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'profile'],
 };
 

@@ -2925,6 +2925,19 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .d3-editor-acc { display: flex; flex-wrap: wrap; gap: 6px; }
 .d3-editor-pie { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .d3-editor-nota { margin: 0; }
+.d3-productos { border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 8px; display: grid; gap: 8px; }
+.d3-productos summary { cursor: pointer; min-height: 32px; }
+.d3-productos[open] { display: grid; }
+.d3-productos input[type=search] { min-height: 40px; width: 100%; box-sizing: border-box; }
+.d3-prod-fams { display: flex; flex-wrap: wrap; gap: 6px; }
+.d3-prod-fams .d3-chip { min-height: 36px; padding: 4px 10px; }
+.d3-prod-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 280px; overflow-y: auto; }
+.d3-prod-lista label { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; padding: 4px 0; border-bottom: 1px solid var(--color-border); }
+.d3-prod-lista input { width: 20px; height: 20px; flex: 0 0 auto; }
+.d3-prod-destino { display: grid; gap: 8px; padding-top: 6px; border-top: 1px dashed var(--color-border); }
+.d3-prod-destino button { min-height: 44px; }
+.d3-ed-pallet rect { fill: #a16207; fill-opacity: 0.85; stroke: #0006; stroke-width: 0.05; }
+.d3-ed-apuntando { cursor: crosshair; outline: 3px solid var(--brand-red); outline-offset: -3px; }
 .d3-editor-libres { border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 6px 8px 8px; margin: 0; min-width: 0; }
 .d3-editor-libres legend { padding: 0 4px; }
 .d3-editor-separar { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
@@ -3046,3 +3059,21 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .clasif-interruptores { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; padding: 8px 10px; border: 1px dashed var(--color-border); border-radius: var(--radius-sm); }
 .clasif-interruptor { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-weight: 600; cursor: pointer; }
 .clasif-interruptor input { width: 20px; height: 20px; }
+/* 02/12 Gerencia: pestañas (que corran de costado en el celular), comparación del mes y tabla de vendedores en tarjetas. */
+.gerencia-head { display: grid; gap: 8px; }
+.gerencia-tabs, .gerencia-parts { overflow-x: auto; scrollbar-width: none; max-width: 100%; width: fit-content; }
+.gerencia-tabs::-webkit-scrollbar, .gerencia-parts::-webkit-scrollbar { display: none; }
+.gerencia-tabs button, .gerencia-parts button { white-space: nowrap; flex: 0 0 auto; }
+.gerencia-hint { margin: 0; }
+.gerencia-body { min-width: 0; }
+.gerencia-kpis small { font-size: var(--fs-xs); font-weight: 700; }
+.gerencia-up { color: var(--color-success); }
+.gerencia-down { color: var(--color-danger-text, #b42318); }
+.gerencia-table td { white-space: nowrap; }
+@media (max-width: 760px) {
+  .gerencia-table thead { display: none; }
+  .gerencia-table, .gerencia-table tbody, .gerencia-table tr, .gerencia-table td { display: block; width: 100%; }
+  .gerencia-table tr { border-top: 1px solid var(--color-border-light); padding: 6px 0; }
+  .gerencia-table td { border: 0; padding: 2px 4px; display: flex; justify-content: space-between; gap: 10px; white-space: normal; }
+  .gerencia-table td::before { content: attr(data-label); color: var(--color-text-gray); font-size: var(--fs-xs); font-weight: 600; }
+}

@@ -2,7 +2,7 @@
 // Mismo código que Poli-Entregas (carpeta entregas/), dibujado acá adentro con el cliente de Supabase y la sesión de la app:
 // sin iframe, sin segundo login, sin mensajes de alto. Sus estilos se encierran debajo de `.ent-nativo` (scope-css.mjs).
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { EntregasNativa as Entregas, estilosEntregas, estilosTablero } from "../entregas/src/nativo.tsx";
+import { EntregasNativa as Entregas, TableroNativo, estilosEntregas, estilosTablero } from "../entregas/src/nativo.tsx";
 import { depositoActual, limpiarDeposito, setDeposito } from "../entregas/src/lib/operador";
 import { scopeCss } from "./scope-css.mjs";
 import { accessAllows, tabSubs } from "./team-access.mjs";
@@ -91,6 +91,20 @@ export default function EntregasNativa({ supabase, access = null, readOnly = fal
           <Entregas cliente={supabase} soloLectura={readOnly} apiPrueba={demoApi || undefined} extraPedido={verParciales && supabase ? extraPedido : undefined} />
         </div>
       )}
+    </section>
+  );
+}
+
+// 02/12 (Felipe): el «Tablero del depósito» como tarjeta del Inicio de Expedición (claro, sigue el tema de la app).
+export function TableroDeposito({ supabase, deposito = "", demoApi = null }) {
+  useEntregasStyles();
+  useState(() => { const dep = limpiarDeposito(String(deposito || "")); if (dep && dep !== depositoActual()) setDeposito(dep); return 0; });
+  if (!supabase && !demoApi) return <OfflineNotice what="el tablero del depósito" />;
+  return (
+    <section className="panel tablero-inicio" aria-label="Tablero del depósito">
+      <div className="ent-nativo embebido marco-poliplast">
+        <TableroNativo cliente={supabase} apiPrueba={demoApi || undefined} />
+      </div>
     </section>
   );
 }

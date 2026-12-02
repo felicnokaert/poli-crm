@@ -95,7 +95,8 @@ export const ROLES = [
   },
   {
     id: 'expedicion', label: 'Expedición',
-    modules: ['dashboard', 'stock', 'entregas', 'etiquetas', 'conteo', 'dosificado'],
+    // 02/12 (Felipe): Expedición NO ve Stock (precios, Contabilium); Conteo y Dosificado van como entradas propias del menú.
+    modules: ['dashboard', 'entregas', 'etiquetas', 'conteo', 'dosificado'],
   },
 ];
 

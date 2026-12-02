@@ -17,11 +17,15 @@ import { cargarEtq, limite, tipoEnvio, type DatosEtq } from '../lib/etiquetasTab
 const hace = (iso: string, ahora: number) => { const h = Math.max(0, Math.floor((ahora - new Date(iso).getTime()) / 3600000)); return h < 24 ? `${h} h` : `${Math.floor(h / 24)} d` }
 const horas = (iso: string, ahora: number) => (ahora - new Date(iso).getTime()) / 3600000
 
-export function Pantalla() {
+// 02/12 (Felipe: «en Inicio de Expedición, el tablero del depósito, en blanco»): `incrustado` = tarjeta del Inicio de
+// Poliplast App. Sin «volver» ni botón de tema propio: sigue el tema de la app (claro salvo que la persona elija oscuro).
+const appOscura = () => { try { const t = document.documentElement.dataset.theme; return t === 'dark' || (!t && window.matchMedia?.('(prefers-color-scheme: dark)').matches) } catch { return false } }
+export function Pantalla({ incrustado = false }: { incrustado?: boolean } = {}) {
   const { pedidos, expresosPorId, error, cargando, yo, config } = useDatos()
   const [ahora, setAhora] = useState(() => Date.now())
   const [full, setFull] = useState(false)
-  const [claro, setClaro] = useState(() => { try { return localStorage.getItem('tablero-claro') === '1' } catch { return false } })
+  const [claroPropio, setClaro] = useState(() => { try { return localStorage.getItem('tablero-claro') === '1' } catch { return false } })
+  const claro = incrustado ? !appOscura() : claroPropio
   const alternarTema = () => setClaro((v) => { const n = !v; try { localStorage.setItem('tablero-claro', n ? '1' : '0') } catch { /* sin storage */ } return n })
   const todos = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('todos') === '1'
   const depositos = config.depositos?.length ? config.depositos : ['Villa Domínico', 'Mar del Plata']
@@ -57,12 +61,12 @@ export function Pantalla() {
   const fecha = new Date(ahora).toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })
 
   return (
-    <div className={'pantalla' + (claro ? ' clara' : '')}>
+    <div className={'pantalla' + (claro ? ' clara' : '') + (incrustado ? ' incrustada' : '')}>
       <header className="pantalla-top">
-        <a className="pantalla-volver" href="#/expedicion" aria-label="Volver"><ArrowLeft size={22} /></a>
+        {!incrustado && <a className="pantalla-volver" href="#/expedicion" aria-label="Volver"><ArrowLeft size={22} /></a>}
         <div><div className="pantalla-dep">{todos ? 'Todos los depósitos' : esAdmin ? <select className="pantalla-dep-sel" value={dep} onChange={(e) => setElegido(e.target.value)} aria-label="Depósito">{depositos.map((d) => <option key={d} value={d}>{d}</option>)}</select> : dep}</div><div className="pantalla-fecha">{fecha}</div></div>
         <div className="pantalla-reloj">{reloj}</div>
-        <button className="pantalla-fs" onClick={alternarTema} aria-label={claro ? 'Modo oscuro' : 'Modo claro'}>{claro ? <Moon size={22} /> : <Sun size={22} />}</button>
+        {!incrustado && <button className="pantalla-fs" onClick={alternarTema} aria-label={claro ? 'Modo oscuro' : 'Modo claro'}>{claro ? <Moon size={22} /> : <Sun size={22} />}</button>}
         <button className="pantalla-fs" onClick={() => void pantallaCompleta()} aria-label="Pantalla completa">{full ? <Minimize2 size={22} /> : <Maximize2 size={22} />}</button>
       </header>
       {error && <div className="pantalla-error">{error}</div>}

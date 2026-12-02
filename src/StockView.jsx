@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Info, Search } from "lucide-react";
 import { adjustCsv, adjustList, contabiliumByCode, countInfo, dosifiedSince, latestCounts, pivotStock, searchStock, stockNow } from "./stock-model.mjs";
 import { adminFetch } from "./admin-api.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
+import { StockClasificar } from "./StockClasificar.jsx";
 import { buildSheet, contabiliumIndex, facets, filterSheet, paginate, reviewList, salesIndex, sortSheet, ventasEn, salidasPorRemito, salidoDesde, remitosDesde, conSalidas, salidasPorEtiqueta, entradasPorDevolucion, esPedidoDeML } from "./stock-sheet.mjs";
 import { allowedGroups, gridTemplate, readColumns, saveColumns, toggleColumn, visibleColumns } from "./stock-columns.mjs";
 import { COST_SOURCE, pricesBySku } from "./stock-prices.mjs";
@@ -498,6 +499,8 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
         const vistas = [["hoja", "Hoja"]];
         for (const tab of extraTabs.filter((item) => item.id === "condiciones")) vistas.push([tab.id, tab.label]);
         if (runningOut) vistas.push(["termina", "Se termina"]);
+        // 02/12 (Diego): unidad, presentación y tildes por SKU. Solo administradores (la base también lo controla).
+        if (isAdmin && supabase?.from) vistas.push(["clasificar", "Clasificar"]);
         if (cbHasDepots || (puedeEliminar && elim.filas.length)) vistas.push(["revision", "Ajustar / Revisar"]);
         for (const tab of extraTabs.filter((item) => item.id !== "condiciones")) vistas.push([tab.id, tab.label]);
         // 1/12: Contar y Dosificar (antes entradas propias del menú) van en la misma barra, al final.
@@ -576,8 +579,8 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
           )}
         </div>
       ) : null}
-      {view !== "hoja" ? null : <>
-      {apps && catalog.loaded && missing.length ? (
+      {view !== "hoja" && view !== "clasificar" ? null : <>
+      {view === "hoja" && apps && catalog.loaded && missing.length ? (
         <div className="stock-missing">
           {missingConteo ? <button type="button" className="ghost" onClick={() => setFilter("status", "falta-conteo")}>Faltan en Conteo ({missingConteo})</button> : null}
           {missingDosif ? <button type="button" className="ghost" onClick={() => setFilter("status", "falta-dosif")}>Faltan en Dosificado ({missingDosif})</button> : null}
@@ -593,8 +596,8 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
         <select value={filters.status} onChange={(event) => setFilter("status", event.target.value)} aria-label="Estado"><option value="">Todos los estados</option><option value="falta">Sin stock o con poco</option><option value="hay">Hay</option><option value="poco">Queda poco</option><option value="sin">Sin stock</option><option value="negativo">Negativo (salió más de lo contado)</option><option value="sin-conteo">Sin conteo</option>{apps ? <><option value="falta-conteo">Falta en la app de conteo</option><option value="falta-dosif">Falta en Dosificado (químicos)</option></> : null}{sales ? <><option value="vende">Con ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option><option value="obsoleto">Sin ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option></> : null}</select>
         {sales ? <div className="stock-meses-wrap"><span className="stock-meses-title">Ventas</span><div className="segmented stock-meses" role="group" aria-label="Ventas de los últimos">{MESES.map((m) => <button key={m} type="button" className={meses === m ? "selected" : ""} aria-pressed={meses === m} onClick={() => setMeses(m)}>{m === 1 ? "1 mes" : `${m} meses`}</button>)}</div></div> : null}
         <select className="stock-sort-select" value={`${sort.key}:${sort.dir}`} onChange={(event) => { const [key, dir] = event.target.value.split(":"); setSort({ key, dir }); }} aria-label="Ordenar por">{sales ? <option value="ventas:desc">Más vendidos arriba</option> : null}{COLUMNS.flatMap(([key, label]) => [<option key={`${key}a`} value={`${key}:asc`}>Ordenar: {label} ▲</option>, <option key={`${key}d`} value={`${key}:desc`}>Ordenar: {label} ▼</option>])}</select>
-        {supabase?.from ? <button type="button" className={ventasOpen ? "primary" : "secondary"} aria-expanded={ventasOpen} onClick={() => { if (!ventasOpen) loadVentas(); setVentasOpen(!ventasOpen); }}>📊 Gráfico de ventas</button> : null}
-        <div className="stock-columnas">
+        {supabase?.from && view === "hoja" ? <button type="button" className={ventasOpen ? "primary" : "secondary"} aria-expanded={ventasOpen} onClick={() => { if (!ventasOpen) loadVentas(); setVentasOpen(!ventasOpen); }}>📊 Gráfico de ventas</button> : null}
+        {view === "hoja" ? <div className="stock-columnas">
           <button type="button" className="secondary" aria-expanded={columnsOpen} onClick={openColumns}>Columnas ▾</button>
           {columnsOpen ? (
             <div className={`stock-columnas-menu align-${columnsAlign}`} role="group" aria-label="Columnas de la hoja">
@@ -610,7 +613,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
               <p className="stock-columnas-acciones"><button type="button" className="ghost" onClick={() => setColumns(null)}>Volver a las de siempre</button> <button type="button" className="secondary" onClick={() => setColumnsOpen(false)}>Listo</button></p>
             </div>
           ) : null}
-        </div>
+        </div> : null}
       </div>
       {supabase?.from && ventasOpen ? (
         <section className="stock-ventas-panel" aria-label="Ventas">
@@ -622,7 +625,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
           <p className="muted small">Contabilium, todas las empresas: FC y COT suman, NC y NCT restan; USD sin IVA al dólar del día de cada factura.</p>
         </section>
       ) : null}
-      {!data ? <p className="muted">Leyendo los conteos…</p> : data.error ? <ErrorNotice error={data.error} /> : filtered.length === 0 ? <p className="muted">No hay productos con ese filtro.</p> : (
+      {view === "clasificar" ? <StockClasificar rows={filtered} supabase={supabase} who={userEmail} /> : !data ? <p className="muted">Leyendo los conteos…</p> : data.error ? <ErrorNotice error={data.error} /> : filtered.length === 0 ? <p className="muted">No hay productos con ese filtro.</p> : (
         <>
         <div className="stock-table" role="table">
           <div className="stock-row stock-row-sheet dyn stock-head" role="row" style={{ "--stock-cols": gridTemplate(shownColumns) }}>

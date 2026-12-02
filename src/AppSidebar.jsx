@@ -70,9 +70,12 @@ export const SECTION_TABS = {
 export const sectionOf = (view) => SECTION_TABS[MENU_PARENT[view] || view] ? (MENU_PARENT[view] || view) : null;
 // Grupos del menú lateral, sin las pantallas que son pestaña de otra. 02/12 (Felipe: «Configuración no aparece más»):
 // la configuración vuelve al menú, al final (también sigue en el menú del perfil).
+// 02/12 (Felipe: «a Expedición no le aparecen Conteo ni Dosificado»): una pestaña de otra pantalla (Conteo y Dosificado son
+// pestañas de Stock) se esconde del menú SOLO si esa persona ve la pantalla madre; si no la ve, va como entrada propia.
 export function menuGroups(groups = []) {
+  const visible = new Set(groups.flatMap(([, items]) => items.map(([id]) => id)));
   return groups
-    .map(([name, items]) => [name, items.filter(([id]) => !MENU_HIDDEN.has(id))])
+    .map(([name, items]) => [name, items.filter(([id]) => !(MENU_HIDDEN.has(id) && visible.has(MENU_PARENT[id])))])
     .filter(([, items]) => items.length > 0);
 }
 
@@ -102,7 +105,8 @@ export function tabbarIds(quickIds = [], allowedIds = []) {
 export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNavGroups, narrowScreen, overdueTaskCount, inboxSignalCount, email = "", denied = null, previewRole = "admin", previewAccess = null, previewName = "", onPreviewRole = null, mini = false, onToggleMini = null }) {
   const baseGroups = navForAccess(filterNav(NAV_GROUPS, email, denied), previewAccess || { role: previewRole });
   // 1/12: la pantalla marcada en el menú (Mapa marca Clientes; Conteo y Dosificado marcan Stock).
-  const activeId = MENU_PARENT[view] || view;
+  const allowedForActive = new Set(baseGroups.flatMap(([, items]) => items.map(([id]) => id)));
+  const activeId = MENU_PARENT[view] && allowedForActive.has(MENU_PARENT[view]) ? MENU_PARENT[view] : view;
   const accountItems = baseGroups.find(([name]) => name === PROFILE_GROUP)?.[1] || [];
   // Acceso rápido (26/11): lo que más usás (se cuenta solo) y lo que fijás con la estrella. Se guarda en este equipo.
   const [quick, setQuick] = useState(() => readQuick());

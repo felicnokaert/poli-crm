@@ -1,3 +1,4 @@
+import { isInternalTaxLine } from './tax-lines.mjs';
 // Ranking de productos por ventas de Contabilium (27/11, Felipe: «ranking por rubro, subrubro y producto, último mes,
 // 3 o 6 meses, con gráfico»). Lee los renglones de contabilium_items (FC y COT suman; NC y NCT restan: el signo ya viene
 // en cada renglón). El rubro y subrubro salen de Contabilium si los trae el renglón; si no, de la familia/subfamilia del
@@ -50,6 +51,7 @@ export function rankItems(items = [], { days = 30, now = Date.now(), level = 'pr
   let totalUnits = 0;
   for (const item of items) {
     if (!item || !item.fecha || item.fecha < since) continue;
+    if (isInternalTaxLine(item)) continue; // impuesto interno de la COT: no es un producto
     const sign = Number(item.signo) || 0;
     if (!sign) continue;
     if (channel && channelOf(item) !== channel) continue;

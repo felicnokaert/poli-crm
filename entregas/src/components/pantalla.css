@@ -64,3 +64,5 @@ html:has(.pantalla) .bottom-nav, html:has(.pantalla) .sidebar, html:has(.pantall
 /* 01/12: selector de depósito del tablero (solo administradores). */
 .pantalla-dep-sel { font: inherit; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 10px; padding: 2px 8px; max-width: 100%; }
 .pantalla-dep-sel option { color: #111; }
+/* 02/12: tarjeta del Inicio de Poliplast App (sin alto de pantalla completa) */
+.pantalla.incrustada { min-height: 0; border-radius: 16px; padding: 14px clamp(12px, 2vw, 22px) 18px; }

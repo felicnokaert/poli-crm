@@ -94,3 +94,9 @@ test('2/12 galpón de Villa Domínico: todo adentro, nada pisa la losa y cada pa
   const a1 = pl.racks.find((r) => r.id === 'A-1');
   assert.equal(a1.cajas.length, 10);
 });
+
+test('02/12: editar el plano 3D, solo Felipe y Diego (no todos los administradores)', async () => {
+  const { puedeEditarPlano3D } = await import('../src/logistica/plano3d-editores.mjs');
+  for (const m of ['felipe@grupopoliplast.com.ar', 'FelipeCnokaert@gmail.com', ' diegoraul@grupopoliplast.com.ar ']) assert.equal(puedeEditarPlano3D(m), true, m);
+  for (const m of ['juan@grupopoliplast.com.ar', 'david@grupopoliplast.com.ar', 'expedicion@grupopoliplast.com.ar', '', null]) assert.equal(puedeEditarPlano3D(m), false, String(m));
+});

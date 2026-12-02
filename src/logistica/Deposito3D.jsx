@@ -117,7 +117,8 @@ export function Deposito3D({ supabase = null, deposito = "", puedeEditar = false
     <section className="panel deposito-3d">
       <div className="panel-head">
         <div><h2 className="visually-hidden">Depósito 3D</h2>
-          <p className="muted small">Racks de {medidas.niveles} niveles con medidas estándar (cambialas en «Medidas»).</p></div>
+          {/* 02/12 (Felipe): las medidas y el plano solo los tocan Felipe y Diego */}
+          {puedeEditar ? <p className="muted small">Racks de {medidas.niveles} niveles con medidas estándar (cambialas en «Medidas»).</p> : null}</div>
       </div>
       <div className="segmented" role="tablist" aria-label="Depósito">
         {DEPOS.map(([id, nombre]) => <button key={id} type="button" role="tab" aria-selected={dep === id} className={dep === id ? "selected" : ""} onClick={() => setDep(id)}>{nombre}</button>)}
@@ -148,7 +149,7 @@ export function Deposito3D({ supabase = null, deposito = "", puedeEditar = false
               <ul>{faltanMedidas.slice(0, 80).map((p) => <li key={p.sku}><b>{p.sku}</b> {p.nombre !== p.sku ? p.nombre : ""} <span className="muted small">· {p.familia}</span></li>)}</ul>
             </details>
           ) : null}
-          <details className="d3-medidas">
+          {puedeEditar ? <details className="d3-medidas">
             <summary>Medidas ({medidas.niveles} niveles · {String(medidas.alto).replace(".", ",")} m de alto · pasillo {String(medidas.pasillo).replace(".", ",")} m)</summary>
             <p className="muted small">Estándar hasta que lleguen las medidas reales: módulo de 2,70 m (2 pallets Arlog de 1,00 × 1,20 por nivel) + 0,10 m de columna. Lo que cambies acá queda guardado en este navegador.</p>
             <div className="d3-medidas-grid">
@@ -157,7 +158,7 @@ export function Deposito3D({ supabase = null, deposito = "", puedeEditar = false
               ))}
             </div>
             <button type="button" className="ghost" onClick={medidasEstandar}>Volver a las estándar ({MEDIDAS_ESTANDAR.alto} m, {MEDIDAS_ESTANDAR.niveles} niveles, pasillo {String(MEDIDAS_ESTANDAR.pasillo).replace(".", ",")} m)</button>
-          </details>
+          </details> : null}
           <details className="d3-indice">
             <summary>Todos los pasillos ({todos.length})</summary>
             <div className="d3-chips">{todos.map((p) => <button key={p.id} type="button" className={`d3-chip${p.id === elegido ? " on" : ""}`} onClick={() => setElegido(p.id)}>{p.zona === "Sin ubicar" ? p.num : `${p.zona}-${p.num}`} <b>{p.productos.length}</b></button>)}</div>

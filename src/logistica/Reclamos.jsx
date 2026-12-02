@@ -165,6 +165,18 @@ export default function Reclamos({ avisar = () => {} }) {
               <div className="rec-motivo"><b>{g.titulo || 'Sin título'}</b>{g.sku ? <span className="dz-muted"> · {g.sku}</span> : null}</div>
               <div className="rec-causas-fila">{Object.entries(g.causas).sort((a, b) => b[1] - a[1]).map(([c, n]) => <span key={c} className={`rec-causa c-${c}`}>{nombreCausa(c)} {n}</span>)}</div>
               {g.accion ? <div className="rec-hacer"><b>Qué hacer:</b> {g.accion}</div> : null}
+              <details className="rec-casos">
+                <summary>Ver {g.casos.length === 1 ? 'el caso' : `los ${g.casos.length} casos`} (escaneo + reclamo)</summary>
+                {g.casos.map(({ r, d, escaneo: e }) => (
+                  <div key={r.claim_id} className="rec-caso">
+                    <div className="rec-escaneo" title="La misma fila que «Etiquetas escaneadas» del archivo en vivo">
+                      {e.escaneo ? `${e.fecha} ${e.hora}` : 'Sin escaneo'} · envío {e.envio || '—'}{e.escaneo ? ` · ${e.escaneo}` : ''}{e.deposito ? ` · ${e.deposito}` : ''} · {e.empresa} · {e.sku || 'sin SKU'} · {e.cant} · {e.estado}
+                    </div>
+                    <div><b>{r.tipo === 'mensaje' ? 'Mensaje' : r.tipo === 'manual' ? 'Cargado a mano' : `Reclamo ${r.claim_id}`}</b> ({fecha(r.fecha)}): {r.motivo_cliente}{r.resumen ? <span className="dz-muted"> — {r.resumen}</span> : null}</div>
+                    <div className="dz-muted">{d.confirmada ? 'Causa' : 'Probable'}: {nombreCausa(d.causa)}{d.porque ? ` · ${d.porque}` : ''}{r.nota ? ` · Nota: ${r.nota}` : ''}</div>
+                  </div>
+                ))}
+              </details>
             </div>
           ))}
           <Pager paged={pagPub} label="publicaciones" />

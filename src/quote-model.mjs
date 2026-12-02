@@ -20,6 +20,15 @@ export function pickRow(rows = [], mode = 'minorista', quantity = 1) {
   return chosen ? { ...chosen, fallback: !candidates.length } : null;
 }
 
+// 02/12 (Felipe): la lista se elige ARRIBA para todo el presupuesto. Si un producto no tiene precio en esa lista
+// (hay productos con precio de lista único), se avisa en su renglón con qué precio va. null = tiene precio en esa lista.
+export function listGap(rows = [], mode = 'minorista') {
+  if (!rows.length) return null;
+  const wholesale = mode === 'mayorista';
+  if (rows.some((row) => row.wholesale === wholesale)) return null;
+  return wholesale ? 'No tiene precio mayorista: va con su precio de lista único.' : 'No tiene precio minorista: va con el mayorista.';
+}
+
 export function lineTotals(line) {
   const qty = Number(line.quantity) || 0;
   const row = line.row;
@@ -58,7 +67,7 @@ export const usd = (value) => `USD ${Number(value || 0).toLocaleString('es-AR', 
 export const ars = (value) => `$ ${Math.round(Number(value) || 0).toLocaleString('es-AR')}`;
 
 export function whatsappText({ client = '', lines = [], totals, dollar = null, payment = null, validDays = 7, seller = '' }) {
-  const head = [`*Cotización Grupo Poliplast*${client ? ` · ${client}` : ''}`];
+  const head = [`*Presupuesto Grupo Poliplast*${client ? ` · ${client}` : ''}`];
   const body = lines.filter((line) => line.row).map((line) => `• ${line.quantity} × ${line.name}${line.sku ? ` (${line.sku})` : ''}: ${usd(line.row.gross)} c/u final · ${usd(lineTotals(line).gross)}`);
   const foot = [`*Total: ${usd(totals.gross)}* (IVA incluido; neto ${usd(totals.net)} + IVA)`];
   if (dollar?.rate) foot.push(`Equivale a ${ars(totals.gross * dollar.rate)} al dólar BNA ${ars(dollar.rate)}.`);

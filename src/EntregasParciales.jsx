@@ -190,14 +190,17 @@ export default function EntregasParciales({ supabase, soloLectura = false, rol =
     const palabras = texto.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return res.clientes.map((c) => ({ ...c, sinFactura: c.remitos.filter((r) => r.estado === "sin-factura" && !sinFacturaOk.has(r.id)).length })).filter((c) => {
       if (palabras.length && !palabras.every((p) => `${c.cliente} ${c.cuit} ${c.remitos.map((r) => r.numero).join(" ")}`.toLowerCase().includes(p))) return false;
-      if (filtro === "alertas") return c.porConfirmar + c.sinFactura + c.pendiente > 0;
+      // 02/12 (testeo del orquestador): buscando, aparece el cliente aunque esté al día o cerrado solo; con «Ver también
+      // los cerrados solos», también los que solo tienen cerrados solos.
+      const cerradoSolo = c.facturas.some((f) => f.estado === "cerrada-sola") || c.remitos.some((r) => r.estado === "cerrado-solo");
+      if (filtro === "alertas") return palabras.length > 0 || c.porConfirmar + c.sinFactura + c.pendiente > 0 || (verCerrados && cerradoSolo);
       if (filtro === "sin-factura") return c.sinFactura > 0;
       if (filtro === "pendientes") return c.pendiente > 0;
       if (filtro === "por-confirmar") return c.porConfirmar > 0;
       if (filtro === "viejos") return resumenCliente(c).semaforo === "rojo";
       return true;
     }).sort((a, b) => String(b.remitos[b.remitos.length - 1]?.fecha || "").localeCompare(String(a.remitos[a.remitos.length - 1]?.fecha || "")));
-  }, [res, texto, filtro, sinFacturaOk]);
+  }, [res, texto, filtro, sinFacturaOk, verCerrados]);
   const paged = usePaged(clientes, 20, `${filtro}|${texto}|${desde}`);
   const totales = useMemo(() => (res ? { viejos: res.clientes.filter((c) => resumenCliente(c).semaforo === "rojo").length, porConfirmar: res.alertas.porConfirmar, sinFactura: res.clientes.reduce((s, c) => s + c.remitos.filter((r) => r.estado === "sin-factura" && !sinFacturaOk.has(r.id)).length, 0), pendientes: res.alertas.facturasPendientes } : null), [res, sinFacturaOk]);
 
@@ -352,7 +355,7 @@ export default function EntregasParciales({ supabase, soloLectura = false, rol =
         {clientes.length === 0 ? <p className="muted">Nada pendiente. 👍</p> : paged.rows.map((c) => {
           const open = abierto === c.clave || (texto.trim() && clientes.length <= 3);
           const rems = remitosDe.get(c.clave) || [];
-          const sueltas = c.facturas.filter((f) => f.pendiente > 0 && !rems.some((x) => x.facturas.some((y) => y.id === f.id)));
+          const sueltas = c.facturas.filter((f) => (f.pendiente > 0 || (verCerrados && f.estado === "cerrada-sola")) && !rems.some((x) => x.facturas.some((y) => y.id === f.id)));
           return (
             <div key={c.clave} className={`ep-cliente${open ? " open" : ""}`}>
               <button type="button" className="ep-cliente-head" onClick={() => setAbierto(open ? "" : c.clave)} aria-expanded={open}>

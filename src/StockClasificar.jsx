@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Pager, usePaged } from "./Pager.jsx";
+import { SKU_INTERRUPTOR } from "./tambores.mjs";
 import { TIPOS, UNIDADES, aplicarCambio, clasificado, desglose, filaParaGuardar, filtrarClasificar, normSku, opcionesPresentacion, sugerirUnidad, tipoDe } from "./stock-clasificar.mjs";
 
 // 02/12 (Diego, OK de Felipe): Stock → «Clasificar». Por cada SKU de la hoja (con los mismos filtros de arriba):
@@ -100,6 +101,19 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
           ))}
         </div>
         {guardando ? <span className="muted small" role="status">{guardando}</span> : null}
+      </div>
+      {/* 02/12: «solo lo tildado» se prende cuando Diego termina de tildar (apagado, un tilde no esconde el resto) */}
+      <div className="clasif-interruptores" role="group" aria-label="Usar solo lo tildado">
+        {[["conteo", "Conteo"], ["dosificado", "Dosificado"]].map(([campo, label]) => {
+          const actual = config.get(SKU_INTERRUPTOR) || {};
+          return (
+            <label key={campo} className="clasif-interruptor">
+              <input type="checkbox" checked={actual[campo] === true} onChange={(e) => guardar([{ sku: SKU_INTERRUPTOR, fila: { ...actual, [campo]: e.target.checked } }])} />
+              {label}: mostrar solo lo tildado
+            </label>
+          );
+        })}
+        <span className="muted small">Apagado: lo destildado no aparece y el resto sigue igual. Prendelo cuando termines de tildar.</span>
       </div>
       {aviso ? <p className="form-notice small" role="status">{aviso}</p> : null}
       {marcados.size ? (

@@ -47,10 +47,20 @@ export function filasTambores(config = new Map(), counts = []) {
   return out.sort((a, b) => (a.um || '').localeCompare(b.um || '', 'es') || a.sku.localeCompare(b.sku));
 }
 
-/** Filtro de Conteo/Dosificado según los tildes: lo destildado nunca; si hay alguno tildado, solo los tildados. */
+// 02/12 (testeo del orquestador): con UN solo tilde, los operarios verían un solo producto. Por eso «solo lo tildado» es un
+// interruptor que prende Diego cuando termina de tildar (apagado por defecto). Se guarda como una fila especial de
+// stock_sku_config (no es un producto): conteo/dosificado = true → ese interruptor prendido.
+export const SKU_INTERRUPTOR = '__SOLO_TILDADOS__';
+
+/** Filtro de Conteo/Dosificado según los tildes: lo destildado nunca; con el interruptor prendido, solo lo tildado. */
 export function filtroTildes(config = new Map(), campo = 'conteo') {
+  const solo = config.get(SKU_INTERRUPTOR)?.[campo] === true;
   const si = new Set(); const no = new Set();
-  for (const [sku, fila] of config) { if (fila?.[campo] === true) si.add(norm(sku)); else if (fila?.[campo] === false) no.add(norm(sku)); }
-  if (!si.size && !no.size) return null;
-  return (sku) => { const k = norm(sku); return si.size ? si.has(k) : !no.has(k); };
+  for (const [sku, fila] of config) {
+    if (sku === SKU_INTERRUPTOR) continue;
+    if (fila?.[campo] === true) si.add(norm(sku)); else if (fila?.[campo] === false) no.add(norm(sku));
+  }
+  if (solo && si.size) return (sku) => si.has(norm(sku));
+  if (!no.size) return null;
+  return (sku) => !no.has(norm(sku));
 }

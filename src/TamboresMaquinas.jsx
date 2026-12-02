@@ -7,6 +7,27 @@ import { filasTambores } from "./tambores.mjs";
 const CONTEO_URL = "https://coldwrbfxpdfutbekysr.supabase.co";
 const CONTEO_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNvbGR3cmJmeHBkZnV0YmVreXNyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgzNjE0MzAsImV4cCI6MjEwMzkzNzQzMH0.7CloDCuNcsm4E3TcEO712RNZdTUvL_BmCrmXWHRRrrc";
 const CACHE = "poliplast-tambores";
+const conteoGet = async (path) => {
+  const r = await fetch(`${CONTEO_URL}/rest/v1/${path}`, { headers: { apikey: CONTEO_ANON, Authorization: `Bearer ${CONTEO_ANON}` } });
+  if (!r.ok) throw new Error(`conteo ${r.status}`);
+  return r.json();
+};
+// 02/12 (testeo del orquestador): no se baja todo el historial. Primero solo los nombres de los registros
+// («log:depósito:contador:fecha»), del más nuevo al más viejo, y se leen de a 20 hasta encontrar todos los SKU tildados
+// (como mucho 200 registros).
+async function ultimosConteos(skus) {
+  const keys = (await conteoGet("kv_store?select=key&key=like.log:*")).map((r) => r.key)
+    .sort((a, b) => String(b).split(":").pop().localeCompare(String(a).split(":").pop()));
+  const faltan = new Set(skus.map((k) => k.toUpperCase()));
+  const logs = [];
+  for (let i = 0; i < Math.min(keys.length, 200) && faltan.size; i += 20) {
+    const lote = keys.slice(i, i + 20).map((k) => `"${String(k).replace(/"/g, "")}"`).join(",");
+    const filas = await conteoGet(`kv_store?select=key,value&key=in.(${encodeURIComponent(lote)})`);
+    logs.push(...filas);
+    for (const f of filas) for (const row of Array.isArray(f.value) ? f.value : []) if (row?.sku && row.cant != null && row.cant !== "") faltan.delete(String(row.sku).toUpperCase());
+  }
+  return latestCounts(logs);
+}
 
 export function TamboresMaquinas({ supabase = null }) {
   const [filas, setFilas] = useState(() => { try { return JSON.parse(sessionStorage.getItem(CACHE) || "null"); } catch { return null; } });
@@ -14,22 +35,23 @@ export function TamboresMaquinas({ supabase = null }) {
   useEffect(() => {
     if (!supabase?.from) return undefined;
     let vivo = true;
-    (async () => {
+    // se carga después de lo principal del Inicio
+    const t = setTimeout(async () => {
       try {
         const { data, error: e } = await supabase.from("stock_sku_config").select("sku,um,presentacion,tambor_maquina").eq("tambor_maquina", true);
         if (e) throw e;
         const config = new Map((data || []).map((f) => [f.sku, f]));
-        let counts = [];
-        if (config.size) {
-          const r = await fetch(`${CONTEO_URL}/rest/v1/kv_store?select=key,value&key=like.log:*`, { headers: { apikey: CONTEO_ANON, Authorization: `Bearer ${CONTEO_ANON}` } });
-          if (!r.ok) throw new Error(`conteo ${r.status}`);
-          counts = latestCounts(await r.json());
-        }
-        const lista = filasTambores(config, counts);
+        const skus = [...config.keys()];
+        const [counts, nombres] = config.size ? await Promise.all([
+          ultimosConteos(skus),
+          supabase.from("catalog_variants").select("sku,name").in("sku", skus).then(({ data: v }) => new Map((v || []).map((x) => [String(x.sku).toUpperCase(), x.name])), () => new Map()),
+        ]) : [[], new Map()];
+        // SKU nunca contado: el nombre del catálogo
+        const lista = filasTambores(config, counts).map((f) => (f.nombre ? f : { ...f, nombre: nombres.get(f.sku) || "" }));
         if (vivo) { setFilas(lista); try { sessionStorage.setItem(CACHE, JSON.stringify(lista)); } catch { /* sin memoria */ } }
       } catch (e) { if (vivo) setError(e?.message || "No se pudo leer."); }
-    })();
-    return () => { vivo = false; };
+    }, 1200);
+    return () => { vivo = false; clearTimeout(t); };
   }, [supabase]);
   return (
     <section className="panel tambores-card">

@@ -33,9 +33,21 @@ export function toggleColumn(chosen, key) {
 }
 
 const KEY = (who) => `poliplast-stock-columnas:${String(who || 'yo').toLowerCase()}`;
+// 02/12 (testeo del orquestador): una columna NUEVA de fábrica («Se termina») se suma sola a quien ya tenía guardadas sus
+// columnas; si después la saca, no vuelve. Se recuerda qué columnas existían cuando guardó.
+const CONOCIDAS = (who) => `${KEY(who)}:conocidas`;
+const HASTA_0212 = ['vd', 'mdq', 'cbVd', 'cbMdq', 'lastAt', 'ventas', 'lastSale', 'family', 'companies', 'minorista', 'contabilium', 'mayorista', 'costo', 'margen'];
+const TODAS = () => COLUMN_GROUPS.flatMap((group) => group.columns.map(([key]) => key));
 export function readColumns(who, storage = globalThis.localStorage) {
-  try { const value = JSON.parse(storage?.getItem(KEY(who)) || 'null'); return Array.isArray(value) ? value.filter((item) => typeof item === 'string') : null; } catch { return null; }
+  try {
+    const value = JSON.parse(storage?.getItem(KEY(who)) || 'null');
+    if (!Array.isArray(value)) return null;
+    const lista = value.filter((item) => typeof item === 'string');
+    const conocidas = new Set(JSON.parse(storage?.getItem(CONOCIDAS(who)) || 'null') || HASTA_0212);
+    const nuevas = DEFAULT_COLUMNS.filter((key) => !conocidas.has(key) && !lista.includes(key));
+    return [...lista, ...nuevas];
+  } catch { return null; }
 }
 export function saveColumns(who, list, storage = globalThis.localStorage) {
-  try { storage?.setItem(KEY(who), JSON.stringify(list)); } catch { /* sin memoria: vale para esta visita */ }
+  try { storage?.setItem(KEY(who), JSON.stringify(list)); storage?.setItem(CONOCIDAS(who), JSON.stringify(TODAS())); } catch { /* sin memoria: vale para esta visita */ }
 }

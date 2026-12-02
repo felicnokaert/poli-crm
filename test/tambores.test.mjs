@@ -13,10 +13,15 @@ test('2/12 Tambores y máquinas: presentación al lado de lo contado', () => {
   assert.equal(filas[0].depositos[0].texto, '2 × 220 kg = 440 kg');
 });
 
-test('2/12 tildes de Clasificar: lo destildado no aparece; con alguno tildado, solo los tildados', () => {
+test('2/12 tildes de Clasificar: lo destildado no aparece; «solo lo tildado» solo con el interruptor prendido', async () => {
+  const { SKU_INTERRUPTOR } = await import('../src/tambores.mjs');
   assert.equal(filtroTildes(new Map(), 'conteo'), null, 'sin tildes, todo como hoy');
   const soloNo = filtroTildes(new Map([['A', { conteo: false }]]), 'conteo');
   assert.equal(soloNo('a'), false); assert.equal(soloNo('B'), true);
-  const conSi = filtroTildes(new Map([['A', { conteo: true }], ['B', { conteo: null }]]), 'conteo');
+  const unTilde = new Map([['A', { conteo: true }], ['B', { conteo: null }]]);
+  assert.equal(filtroTildes(unTilde, 'conteo'), null, 'con el interruptor apagado, un tilde no esconde el resto');
+  unTilde.set(SKU_INTERRUPTOR, { conteo: true });
+  const conSi = filtroTildes(unTilde, 'conteo');
   assert.equal(conSi('A'), true); assert.equal(conSi('B'), false);
+  assert.equal(filtroTildes(new Map([[SKU_INTERRUPTOR, { dosificado: true }]]), 'dosificado'), null, 'prendido pero sin nada tildado: todo como hoy');
 });

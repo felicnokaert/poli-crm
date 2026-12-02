@@ -1,4 +1,4 @@
--- 02/12 (Felipe vía orquestador; SIN APLICAR hasta que Felipe lo apruebe): el plano editable del depósito 3D.
+-- 02/12 (Felipe vía orquestador; APLICADA 02/12 por el orquestador con OK de Felipe): el plano editable del depósito 3D.
 -- Una fila por depósito ('vd' = Villa Domínico, 'mdq' = Mar del Plata) con el plano en JSON (racks, losa, escalera,
 -- estanterías y objetos: posición, giro, medidas, niveles). Si no hay fila, la app dibuja el plano de fábrica.
 -- Lo LEE todo el equipo del CRM; lo ESCRIBEN solo los administradores y el perfil «Jefe de depósito» (role 'deposito').

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { CircleAlert, CircleCheck, Clock } from "lucide-react";
 import { integrationsStatus, needsAttention } from "./integrations-status.mjs";
 
-// Más → Datos → Conexiones ("Actualizaciones automáticas") y aviso en Inicio (23/10, Felipe: "que todo se actualice solo una
+// Configuración → Datos y conexiones → Conexiones ("Actualizaciones automáticas") y aviso en Inicio (23/10, Felipe: "que todo se actualice solo una
 // vez por día; si falla, es porque algo pasa"). Lee lo que deja el servidor en crm_system_status.
 export const DATA_SECTION_KEY = "poliplast-data-section";
 

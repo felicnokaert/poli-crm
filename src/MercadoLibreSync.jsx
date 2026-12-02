@@ -3,7 +3,7 @@ import { adminFetch } from "./admin-api.mjs";
 import { RefreshCw, Store } from "lucide-react";
 import { mlCallbackParams } from "./ml-callback.mjs";
 
-// Más → Datos → Mercado Libre (solo Felipe, 20/10): conectar las cuentas de Mercado Libre y traer sus
+// Configuración → Datos y conexiones → Mercado Libre (solo Felipe, 20/10): conectar las cuentas de Mercado Libre y traer sus
 // publicaciones y preguntas ya respondidas como conocimiento para Academia y el futuro asistente.
 // Solo lee: nunca publica ni responde nada en Mercado Libre.
 const STATE_KEY = "poliplast-ml-state";

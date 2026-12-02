@@ -2910,6 +2910,10 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .topbar .top-actions .icon-button:hover, .topbar .top-actions .icon-button:focus-visible { background: #ffffff1f; }
   .topbar .top-actions .profile-pill { background: #ffffff22; color: #fff; border-color: #ffffff40; }
   .topbar .top-actions .sync-pill { display: none !important; }
+  /* 02/12 (informe de testeo): si no se pudo guardar, en el celular SÍ se avisa: punto rojo con «Reintentar» en la barra negra. */
+  .topbar .top-actions .sync-pill.error { display: inline-flex !important; font-size: 0; gap: 6px; padding: 6px 10px; background: var(--color-danger-bg); }
+  .topbar .top-actions .sync-pill.error::before { content: "!"; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #dc2626; color: #fff; font-size: 11px; font-weight: 800; }
+  .topbar .top-actions .sync-pill.error .sync-retry { font-size: var(--fs-xs); min-height: 32px; }
   .topbar .local-info { display: flex !important; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px; margin: 4px 0 0; grid-column: 1 / -1; grid-row: 2; }
   .topbar .local-info::-webkit-scrollbar { display: none; }
   .topbar .local-info .local-chip { min-height: 28px; padding: 4px 10px; font-size: var(--fs-xs); white-space: nowrap; }

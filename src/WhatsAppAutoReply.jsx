@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { adminFetch } from "./admin-api.mjs";
 
-// Más → Datos → Conexiones → «Respuesta automática de WhatsApp» (3/11, Felipe): PRUEBA acotada a los contactos que se habiliten acá.
+// Configuración → Datos y conexiones → Conexiones → «Respuesta automática de WhatsApp» (3/11, Felipe): PRUEBA acotada a los contactos que se habiliten acá.
 // Apagada por defecto. Usa el perfil «cliente» del asistente y deja un registro de cada mensaje para ver qué contestó y por qué.
 const when = (iso) => new Date(iso).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 

@@ -269,6 +269,39 @@ Todo se relaciona con todo, pero eso no quiere decir que todo tenga que estar en
 - No mover todo de golpe: cada panel convive con el menú actual hasta que el equipo se acostumbre.
 - El orden del menú y los roles (gerencia, jefe_ventas, depósito) lo está armando otro chat: estos paneles tienen que salir de ese mismo orden, coordinado por el orquestador.
 
+## Ideas de Felipe del 2/12 (mañana): para pasar al orquestador cuando Felipe dé el OK
+
+### 1. Depósito 3D: medidas de los bultos
+- Sumar al depósito 3D las **medidas de cada bulto** (alto, ancho, largo y peso por producto o pack), así la maqueta ocupa el lugar real en cada rack y se puede calcular cuánto entra.
+- Ya hay datos de dónde partir: los pesos y medidas de Zipnova que se cargaron en Shopify (`docs/pesos-shopify-desde-zipnova-2026-10-24.csv`) y el peso de Mercado Libre. Lo que falte se mide en el depósito.
+- Lo hace el chat de Logística (es su pantalla).
+
+### 2. Contenido de marketing organizado (Poliplast)
+- Juntar en un solo lugar toda la info para **historias, flyers y folletos (brochure)**: compresores, máquinas, sistemas y productos, con fotos, fichas técnicas, precios de referencia y argumentos de venta.
+- **Por ahora, 2 unidades:** Poliplast general y Penosil.
+- **Sumar Meta Business** (Instagram y Facebook): publicar desde ahí y, a futuro, leer métricas y mensajes. La recepción de mensajes de Instagram y Facebook ya está hecha y apagada (`META_SOCIAL_ENABLED`).
+- Idea de cómo: una «Biblioteca de contenido» por unidad y producto (texto aprobado, fotos y piezas hechas), que reusa la Base técnica, las fotos del catálogo y las descripciones de Shopify. Desde ahí, borradores de historias y flyers (Canva) para que una persona los apruebe antes de publicar.
+
+### 3. Mercado Libre: preguntas y reclamos en tiempo real desde «Canales online»
+- **Responder preguntas desde la app**, en tiempo real, sin entrar a Administrado.
+  - ML avisa cada pregunta nueva por webhook (notificaciones «questions»).
+  - La app la muestra con la respuesta sugerida: la que más repetimos en ML, más el asistente.
+  - Una persona la aprueba y se responde por la API.
+  - **Cambia la regla de «el CRM solo lee ML»:** necesita el permiso de escritura de preguntas en la app de ML y el OK de Felipe. Hoy las atiende Brenda.
+- **Reclamos:** leerlos (claims API) con estado, plazo y qué pide el comprador. Avisar cuando un reclamo pone en riesgo la reputación. Responder también requiere permiso de escritura.
+- **Investigar Real Trends y Administrado** (qué tienen que nos sirva) y sumar a Canales online lo que valga la pena. Lo que ya tenemos y ellos también: calidad y «Qué mejorar», competencia por catálogo, tendencias, stock y ganancia, publicidad y TACoS.
+- **Métricas que faltan o que ni ML ni ellos tienen** (primera lista para charlar):
+  - Tiempo de respuesta a preguntas por persona y por hora del día.
+  - Preguntas que terminan en venta (conversión de la pregunta).
+  - Ganancia real por publicación con el costo de Contabilium (ya existe en parte) y por cuenta.
+  - Cruce con Shopify y venta directa: el mismo producto en los tres canales, dónde conviene venderlo.
+  - Reclamos y devoluciones por producto, para encontrar el producto problemático.
+  - Publicaciones pausadas que antes vendían (pérdida estimada por día).
+  - Alertas: caída de ventas de una publicación, competidor que bajó el precio, stock por terminarse.
+
+### 4. Cómo seguimos
+- Felipe termina lo que está haciendo y da el OK. Ahí se pasa todo esto al orquestador (junto con el panel del vendedor y los paneles por área) para repartirlo entre los chats.
+
 ## Etapas
 
 0. **Nombre**: «CRM» pasa a «Poliplast App» en toda la app (títulos, menú, guía, asistente, manifest). Rápido y sin riesgo.

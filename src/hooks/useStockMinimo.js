@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { cargarTamboresMaquinas } from "../tambores-datos.js";
+import { cargarBajoMinimo } from "../tambores-datos.js";
 
-// 02/12: tambores y máquinas/repuestos por debajo del stock mínimo (para la campanita de Gerencia, administradores y Diego).
-// Solo lee lo que tiene mínimo cargado; cada 30 minutos.
+// 02/12 (Felipe): TODOS los productos con stock mínimo cargado que quedaron por debajo (campanita de Gerencia,
+// administradores y Diego, y el número de Gerencia). Solo lee lo que tiene mínimo; cada 30 minutos.
 export function useStockMinimo(supabase, enabled) {
   const [bajos, setBajos] = useState([]);
   useEffect(() => {
@@ -10,8 +10,8 @@ export function useStockMinimo(supabase, enabled) {
     let vivo = true;
     const load = async () => {
       try {
-        const d = await cargarTamboresMaquinas(supabase, { soloConMinimo: true });
-        if (vivo) setBajos([...d.tambores.map((f) => ({ ...f, grupo: "Tambores" })), ...d.maquinas.map((f) => ({ ...f, grupo: "Máquinas y repuestos" }))].filter((f) => f.bajo));
+        const filas = await cargarBajoMinimo(supabase);
+        if (vivo) setBajos(filas.filter((f) => f.bajo));
       } catch { /* sin datos: sin avisos */ }
     };
     const timer = setTimeout(load, 6000);

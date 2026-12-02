@@ -8,6 +8,7 @@ import { scopeCss } from "./scope-css.mjs";
 import { accessAllows, tabSubs } from "./team-access.mjs";
 import EntregasParciales from "./EntregasParciales.jsx";
 import PendientesDelCliente from "./PendientesDelCliente.jsx";
+import { OfflineNotice } from "./StateNotice.jsx";
 
 // Clases que Entregas ponía en <html>; acá van en el contenedor.
 const ROOT_CLASSES = ["embebido", "marco-poliplast", "alto-auto", "en-app"];
@@ -74,7 +75,7 @@ export default function EntregasNativa({ supabase, access = null, readOnly = fal
   const verParciales = subs.includes("Entregas parciales");
   const extraPedido = useCallback((pedido) => <PendientesDelCliente supabase={supabase} pedido={pedido} soloLectura={readOnly || access?.role === "expedicion"} />, [supabase, readOnly, access]);
   const pick = (next) => { setSub(next); window.location.hash = SUB_HASH[next] || ""; window.scrollTo({ top: 0 }); };
-  if (!supabase && !demoApi) return <p className="muted">Entregas necesita la conexión en línea.</p>;
+  if (!supabase && !demoApi) return <OfflineNotice what="Entregas" />;
   return (
     <section className="entregas-nativa">
       {subs.length > 1 && (

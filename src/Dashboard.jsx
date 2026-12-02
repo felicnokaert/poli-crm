@@ -341,15 +341,14 @@ export function DayMode({
 // src/weekly-targets.mjs). Desaparece sola apenas hay datos o al cerrarla.
 function WelcomePanel({ name, onNavigate, onNewInteraction, onDismiss }) {
   const steps = [
-    ["1", "Cargá tus clientes", "Sumá las empresas con las que trabajás.", "Ir a Empresas", () => onNavigate("clients")],
-    ["2", "Registrá una conversación", "Anotá un contacto reciente y el sistema te propone el próximo paso.", "Registrar conversación", onNewInteraction],
+    ["1", "Cargá tus clientes", "Sumá las empresas con las que trabajás.", "Ir a Clientes", () => onNavigate("clients")],
+    ["2", "Anotá tu próximo paso", "Cargá una tarea con fecha: un llamado, un presupuesto o una visita.", "Ir a Tareas", () => onNavigate("tasks")],
     ["3", "Poné tus metas", "Definí cuántos contactos y propuestas querés lograr por semana.", "Ir a Perfil", () => onNavigate("profile")],
   ];
   return (
     <section className="panel">
       <div className="panel-head">
         <div>
-          <span className="eyebrow">Primeros pasos</span>
           <h2>{name ? `Bienvenido/a, ${name}` : "Bienvenido/a"}</h2>
         </div>
       </div>
@@ -458,22 +457,22 @@ function MyDay({ planChecks, tasks, onNavigate }) {
         </div>
         <button type="button" className="secondary" onClick={() => onNavigate?.("tasks")}>Abrir rutina y cierre</button>
       </div>
-      <div className="my-day-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${pct}%` }} /></div>
+      <div className="my-day-bar" role="progressbar" aria-label={`Avance de Mi día: ${pct} %`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${pct}%` }} /></div>
       <div className="my-day-grid">
         <div>
-          <h4>Ahora toca</h4>
+          <h3>Ahora toca</h3>
           {plan.next
             ? <p><strong>{plan.next.start} · {plan.next.title}</strong> <span className="muted small">{plan.next.minutes} min</span><br /><span className="muted small">{plan.next.detail}</span>{plan.next.view && <> <button type="button" className="link-button" onClick={() => onNavigate?.(plan.next.view)}>Ir</button></>}</p>
             : <p className="muted small">Rutina completa. Buen día.</p>}
         </div>
         <div>
-          <h4>Con hora hoy</h4>
+          <h3>Con hora hoy</h3>
           {plan.events.length
             ? <ul>{plan.events.slice(0, 5).map((event) => <li key={event.id}><strong>{event.startTime}</strong> {event.title}</li>)}</ul>
             : <p className="muted small">Sin visitas ni reuniones cargadas.</p>}
         </div>
         <div>
-          <h4>Quedó del día anterior</h4>
+          <h3>Quedó del día anterior</h3>
           {plan.leftover
             ? <p>{plan.leftover} {plan.leftover === 1 ? "tarea" : "tareas"} sin hacer. <button type="button" className="link-button" onClick={() => onNavigate?.("tasks")}>Resolver</button></p>
             : <p className="muted small">Nada pendiente.</p>}
@@ -833,7 +832,7 @@ function LogisticsCard({ onNavigate, allows }) {
   const tiles = LOGISTICS_TILES.filter(([module]) => module === "entregas" || allows(module));
   return (
     <section className="panel logistics-card">
-      <div className="panel-head"><div><span className="eyebrow">Logística</span><h2>Logística de hoy</h2></div></div>
+      <div className="panel-head"><div><h2>Depósito hoy</h2></div></div>
       <div className="logistics-tiles">
         {tiles.map(([module, title, text, Icon]) => (
           <button key={module} type="button" className="logistics-tile" onClick={() => onNavigate(module)}>

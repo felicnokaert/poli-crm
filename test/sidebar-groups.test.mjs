@@ -11,9 +11,9 @@ test('Inicio va suelto: grupo propio, primero y con un solo ítem', () => {
   assert.ok(SOLO_GROUPS.includes('Inicio'));
 });
 
-test('Por revisar e Historial están en Ventas', () => {
-  assert.ok(ids('Ventas').includes('inbox'));
-  assert.ok(ids('Ventas').includes('conversations'));
+test('Por revisar e Historial están en Vender (en pausa, pero sus permisos siguen)', () => {
+  assert.ok(ids('Vender').includes('inbox'));
+  assert.ok(ids('Vender').includes('conversations'));
 });
 
 test('barra de abajo del celular: Inicio + hasta 3 de Acceso rápido, completa con las de siempre', async () => {
@@ -21,9 +21,39 @@ test('barra de abajo del celular: Inicio + hasta 3 de Acceso rápido, completa c
   const { tabbarIds, shortLabel } = await loadJsxModule('src/AppSidebar.jsx');
   const allowed = ['dashboard', 'tasks', 'sales', 'clients', 'stock', 'entregas', 'compras'];
   assert.deepEqual(tabbarIds([], allowed), ['dashboard', 'tasks', 'sales', 'clients']);
-  assert.deepEqual(tabbarIds(['entregas', 'stock'], allowed), ['dashboard', 'entregas', 'stock', 'tasks']);
-  assert.deepEqual(tabbarIds(['entregas', 'stock', 'compras', 'tasks'], allowed), ['dashboard', 'entregas', 'stock', 'compras']);
-  assert.deepEqual(tabbarIds(['noexiste', 'dashboard', 'stock'], allowed), ['dashboard', 'stock', 'tasks', 'sales']);
+  assert.deepEqual(tabbarIds(['entregas', 'stock'], allowed), ['dashboard', 'entregas', 'stock', 'tasks', 'sales']);
+  assert.deepEqual(tabbarIds(['entregas', 'stock', 'compras', 'tasks'], allowed), ['dashboard', 'entregas', 'stock', 'compras', 'tasks']);
+  assert.deepEqual(tabbarIds(['noexiste', 'dashboard', 'stock'], allowed), ['dashboard', 'stock', 'tasks', 'sales', 'clients']);
   assert.equal(shortLabel('Clientes y contactos'), 'Clientes');
   assert.equal(shortLabel('Entregas'), 'Entregas');
+});
+
+// 1/12 · Revisión de UX: menú de 26 entradas en 7 grupos a ~15 en 6, sin cambiar los ids (permisos y pantallas guardadas).
+test('menú nuevo: Inicio · Vender · Productos y canales · Depósito · Administración · Aprender; la configuración va al perfil', async () => {
+  const { menuGroups, PROFILE_GROUP } = await loadJsxModule('src/AppSidebar.jsx');
+  const shown = menuGroups(NAV_GROUPS);
+  assert.deepEqual(shown.map(([name]) => name), ['Inicio', 'Vender', 'Productos y canales', 'Depósito', 'Administración', 'Aprender']);
+  const visible = shown.flatMap(([, items]) => items.map(([id]) => id)).filter((id) => !['inbox', 'conversations'].includes(id));
+  // Para el equipo (sin Prospección, que es solo de Felipe, ni Depósito 3D, solo administradores): 15 como máximo.
+  const forTeam = visible.filter((id) => !['prospecting', 'deposito3d'].includes(id));
+  assert.ok(forTeam.length <= 15, `entradas visibles: ${forTeam.length}`);
+  assert.ok(!visible.includes('map') && !visible.includes('conteo') && !visible.includes('dosificado'));
+  assert.ok(ids(PROFILE_GROUP).includes('settings') && ids(PROFILE_GROUP).includes('team'));
+});
+
+test('ningún módulo se perdió al reordenar el menú (mismos ids que los permisos)', async () => {
+  const { MODULES } = await import('../src/module-access.mjs');
+  const { SUBMODULES } = await import('../src/poliplast-app-plan.mjs');
+  const all = new Set(NAV_GROUPS.flatMap(([, items]) => items.map(([id]) => id)));
+  for (const { id } of MODULES) assert.ok(all.has(id), `falta ${id} en el menú`);
+  for (const id of Object.keys(SUBMODULES)) assert.ok(all.has(id), `falta ${id} en el menú`);
+});
+
+test('Mapa, Conteo y Dosificado marcan a Clientes y Stock, y se abren como pestañas', async () => {
+  const { MENU_PARENT, sectionOf, SECTION_TABS } = await loadJsxModule('src/AppSidebar.jsx');
+  assert.equal(MENU_PARENT.map, 'clients');
+  assert.equal(sectionOf('conteo'), 'stock');
+  assert.equal(sectionOf('stock'), 'stock');
+  assert.equal(sectionOf('sales'), null);
+  assert.deepEqual(SECTION_TABS.stock.map(([id]) => id), ['stock', 'conteo', 'dosificado']);
 });

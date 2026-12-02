@@ -54,8 +54,9 @@ export function registerChannels(rows = []) {
 }
 
 export function profileInitials(nameOrEmail = "") {
-  const local = String(nameOrEmail).split("@")[0] || "";
-  const parts = local.split(/[\s._-]+/).filter(Boolean);
+  // 1/12: lo que va entre paréntesis («Felipe (prueba)») no cuenta y solo se toman letras (antes salía «F(»).
+  const local = (String(nameOrEmail).split("@")[0] || "").replace(/\([^)]*\)/g, " ");
+  const parts = local.split(/[\s._-]+/).map((part) => part.replace(/[^\p{L}\p{N}]/gu, "")).filter(Boolean);
   if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
   return local.slice(0, 2).toUpperCase() || "?";
 }

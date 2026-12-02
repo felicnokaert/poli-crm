@@ -12,7 +12,7 @@ export const WEEKLY_TARGETS = [
 
 // view = pantalla del CRM a la que lleva el bloque; extra = bloque que suma si hay tiempo.
 const DAILY = [
-  { id: 'arranque', start: '08:30', minutes: 30, title: 'Arranque', detail: 'Por revisar (entradas nuevas), seguimientos vencidos y el Plan de hoy.', view: 'inbox' },
+  { id: 'arranque', start: '08:30', minutes: 30, title: 'Arranque', detail: 'Avisos nuevos, seguimientos vencidos y el Plan de hoy.', view: 'tasks' },
   { id: 'prospeccion', start: '09:00', minutes: 90, title: 'Prospección B2B', detail: '3 contactos nuevos de la cola de trabajo: usá el borrador de la ficha y marcá el resultado. Foco: carroceros, frío industrial, náutica, constructoras y agro.', view: 'prospecting' },
   { id: 'seguimientos', start: '10:30', minutes: 90, title: 'Seguimientos y cotizaciones', detail: 'Responder, segundo intento y armar las cotizaciones o propuestas pendientes. Nada de "¿alguna novedad?": aportá algo nuevo.', view: 'tasks' },
   { id: 'dia', start: '13:30', minutes: 90, title: '', detail: '', view: null },

@@ -8,6 +8,7 @@ import { loadBoughtTogether, loadClientHistory } from "./quote-client.mjs";
 import { loadRules, ruleRows } from "./quote-rules.mjs";
 import { deleteShared, deleteTemplate, loadShared, readTemplates, saveShared, templateFrom } from "./quote-templates.mjs";
 import { STATUSES, linesFromItems, listQuotes, quoteNumber, quoteRow, saveQuote, setQuoteStatus } from "./quote-store.js";
+import { OfflineNotice } from "./StateNotice.jsx";
 
 // Poliplast App (26/11): el cotizador adentro de la app, con el diseño de la app. Lee el catálogo y las listas de
 // precios de siempre (en USD), muestra de referencia el precio en Mercado Libre y Shopify por SKU, avisa el mínimo
@@ -237,7 +238,7 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
     setMessage(`Listo: ${found.company} queda con «Coticé hoy» (no es una venta).`);
   };
 
-  if (!supabase) return <section className="panel"><p className="muted">Presupuestos necesita la conexión con la base.</p></section>;
+  if (!supabase) return <OfflineNotice what="Presupuestos" />;
   const statusLabel = Object.fromEntries(STATUSES);
   const backToHistory = () => { setScreen("historial"); loadHistory(); };
   if (screen === "historial") return (

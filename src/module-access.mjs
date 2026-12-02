@@ -14,7 +14,7 @@ export const MODULES = [
   { id: 'stock', label: 'Stock' },
   { id: 'prospecting', label: 'Prospección' },
   { id: 'conversations', label: 'Historial' },
-  { id: 'productos', label: 'Productos (por SKU)' },
+  { id: 'productos', label: 'Productos' },
   {
     id: 'mercadolibre', label: 'Mercado Libre',
     children: [['resumen', 'Resumen'], ['publicaciones', 'Publicaciones'], ['mercado', 'Mercado (competencia y tendencias)'], ['dinero', 'Dinero (stock, ganancia y publicidad)']],
@@ -23,9 +23,9 @@ export const MODULES = [
     id: 'shopify', label: 'Shopify',
     children: [['resumen', 'Resumen'], ['mejorar', 'Qué mejorar'], ['faltan', 'Faltan en Shopify'], ['operacion', 'Operación'], ['ordenar', 'Ordenar catálogo']],
   },
-  { id: 'clients', label: 'Empresas y contactos' },
+  { id: 'clients', label: 'Clientes y contactos' },
   { id: 'map', label: 'Mapa' },
-  { id: 'academy', label: 'Academia comercial' },
+  { id: 'academy', label: 'Academia' },
 ];
 
 export const ALWAYS_ALLOWED = ['profile', 'settings'];

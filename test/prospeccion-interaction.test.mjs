@@ -33,7 +33,7 @@ describe("Prospeccion.jsx - interacción real", () => {
 
   test("una cuenta nueva arranca vacía y puede cargar un prospecto a mano", async () => {
     const snapshots = await mount({ clients: [], prospects: [] });
-    fireEvent.click(screen.getByText("Planilla"));
+    fireEvent.change(screen.getByLabelText("Ver la lista como"), { target: { value: "planilla" } });
     assert.ok(screen.getByText("Todavía no cargaste prospectos."));
     fireEvent.click(screen.getByText("Cargar prospecto"));
     fireEvent.change(screen.getByLabelText("Empresa"), { target: { value: "Corralón Norte" } });
@@ -56,7 +56,7 @@ describe("Prospeccion.jsx - interacción real", () => {
 
   test("marcar Contactado pasa el prospecto a Empresas y no se duplica al repetir", async () => {
     const snapshots = await mount({ clients: [], prospects: [{ id: "p1", company: "Ferretería Sur", family: "Penosil", state: "No contactado", source: "Carga manual", city: "Colón" }] });
-    fireEvent.click(screen.getByText("Tarjetas"));
+    fireEvent.change(screen.getByLabelText("Ver la lista como"), { target: { value: "tarjetas" } });
     fireEvent.click(screen.getAllByText("Contactado").find((node) => node.tagName === "BUTTON"));
     await waitFor(() => assert.equal(snapshots.at(-1).clients.length, 1));
     assert.equal(snapshots.at(-1).clients[0].family, "Penosil");
@@ -76,7 +76,7 @@ describe("Prospeccion.jsx - interacción real", () => {
         { id: "d", company: "Alm Pausada", family: "Almohadas", state: "No contactado", source: "x" },
       ],
     });
-    fireEvent.click(screen.getByText("Planilla"));
+    fireEvent.change(screen.getByLabelText("Ver la lista como"), { target: { value: "planilla" } });
     fireEvent.click(screen.getByText("Generar mi lista del día"));
     await waitFor(() => screen.getByText(/Lista del día: 2 prospectos/));
     assert.ok(screen.getByText("Nuevo Uno"));
@@ -269,7 +269,7 @@ describe("Prospeccion.jsx - enriquecimiento", () => {
         return React.createElement(mod.Prospeccion, { data: state, setData, userEmail: "a@b.com", session: { access_token: "t" }, onOpenClient: () => {} });
       }
       render(React.createElement(Wrapper));
-      fireEvent.click(screen.getByText("Tarjetas"));
+      fireEvent.change(screen.getByLabelText("Ver la lista como"), { target: { value: "tarjetas" } });
       fireEvent.click(screen.getByText("Buscar redes y contacto en su sitio"));
       await waitFor(() => screen.getByText(/Agregado desde su sitio: Instagram\./));
       const saved = snapshots.at(-1).prospects[0];
@@ -371,7 +371,7 @@ describe("Prospeccion.jsx - cola de trabajo y ficha", () => {
 
   test("la cola muestra primero el más completo, avanza al marcar y se puede saltar", async () => {
     const snapshots = await mountWith(rows);
-    fireEvent.click(screen.getByText("Cola de trabajo"));
+    fireEvent.change(screen.getByLabelText("Ver la lista como"), { target: { value: "cola" } });
     assert.ok(screen.getByRole("heading", { name: "Completo SRL" }));
     fireEvent.click(screen.getByText("Saltar por hoy"));
     await waitFor(() => screen.getByRole("heading", { name: "Sin datos SA" }));
@@ -382,7 +382,7 @@ describe("Prospeccion.jsx - cola de trabajo y ficha", () => {
 
   test("la ficha se abre desde la planilla, edita datos y los guarda", async () => {
     const snapshots = await mountWith(rows);
-    fireEvent.click(screen.getByText("Planilla"));
+    fireEvent.change(screen.getByLabelText("Ver la lista como"), { target: { value: "planilla" } });
     fireEvent.click(screen.getByText("Sin datos SA"));
     assert.ok(screen.getByRole("dialog", { name: "Ficha de Sin datos SA" }));
     fireEvent.change(screen.getByLabelText("Teléfono"), { target: { value: "351 555 9999" } });
@@ -458,7 +458,7 @@ describe("Prospección - deshacer y páginas", () => {
 
   test("Deshacer después de eliminar lo trae de vuelta", async () => {
     const snapshots = await mountWith({ clients: [], prospects: [{ id: "p1", company: "Ferretería Sur", state: "No contactado", source: "x" }] });
-    fireEvent.click(screen.getByText("Tarjetas"));
+    fireEvent.change(screen.getByLabelText("Ver la lista como"), { target: { value: "tarjetas" } });
     fireEvent.click(screen.getByLabelText("Eliminar prospecto"));
     await waitFor(() => screen.getByText("Se eliminó Ferretería Sur."));
     fireEvent.click(screen.getByText("Deshacer"));
@@ -469,7 +469,7 @@ describe("Prospección - deshacer y páginas", () => {
   test("la planilla va por páginas de 25 (sin «ver más»)", async () => {
     const prospects = Array.from({ length: 130 }, (_, i) => ({ id: `p${i}`, company: `Empresa ${i}`, state: "No contactado", source: "x" }));
     await mountWith({ clients: [], prospects });
-    fireEvent.click(screen.getByText("Planilla"));
+    fireEvent.change(screen.getByLabelText("Ver la lista como"), { target: { value: "planilla" } });
     assert.ok(screen.getByText("Mostrando 1–25 de 130 prospectos"));
     assert.equal(screen.queryByText(/más$/), null);
     fireEvent.click(screen.getByRole("button", { name: "6" }));

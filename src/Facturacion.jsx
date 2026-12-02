@@ -6,6 +6,7 @@ import { Pager, usePaged } from "./Pager.jsx";
 import { isDraftComprobante, withoutDrafts } from "./contabilium-draft.mjs";
 import { accessAllows, tabSubs } from "./team-access.mjs";
 import { AGING, COMPANIES, KINDS, agingMatches, balancesByClient, companyLabel, currencyOf, billingTotals, groupForPeriod, kindFilter, kindPrefix, money, periodLabel, pointsOfSale, signed, splitPointOfSale, periodRange } from "./billing-view.mjs";
+import { OfflineNotice } from "./StateNotice.jsx";
 
 const SIZE = 25;
 const PERIODS = [["30", "30 días"], ["60", "60 días"], ["90", "90 días"], ["365", "12 meses"], ["", "Todo"]];
@@ -14,7 +15,7 @@ const shortDate = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.
 export default function Facturacion({ supabase = null, access = null }) {
   const subs = tabSubs("facturacion").filter((sub) => !access || accessAllows(access, "facturacion", sub));
   const [tab, setTab] = useState(subs[0] || "");
-  if (!supabase) return <section className="panel"><p className="muted">Facturación necesita la conexión en línea.</p></section>;
+  if (!supabase) return <OfflineNotice what="Facturación" />;
   return (
     <div className="content-stack billing">
       {subs.length > 1 && (

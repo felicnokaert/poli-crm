@@ -9,6 +9,7 @@ import { Pager, usePaged } from "./Pager.jsx";
 import { SOURCE_LABEL, costIndex, kitCost } from "./product-costs.mjs";
 import { loadDollar } from "./product-hub-data.js";
 import { normCode } from "./quote-stock.mjs";
+import { OfflineNotice } from "./StateNotice.jsx";
 
 const usd = (value) => (value == null ? "—" : `USD ${Number(value).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const ars = (value) => `$ ${Math.round(Number(value) || 0).toLocaleString("es-AR")}`;
@@ -56,7 +57,7 @@ export function ProductCosts({ supabase, isAdmin = false }) {
   const kitPaged = usePaged(kitRows, 20, text);
   const counts = useMemo(() => state.costs.reduce((acc, row) => { acc[row.source] = (acc[row.source] || 0) + 1; return acc; }, {}), [state.costs]);
   const kitsReady = kitRows.filter((row) => row.result.cost != null).length;
-  if (!supabase) return <section className="panel"><p className="muted">Costos necesita la conexión en línea.</p></section>;
+  if (!supabase) return <OfflineNotice what="Costos" />;
   return (
     <section className="panel product-costs">
       <h2>Costos y kits</h2>

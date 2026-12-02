@@ -2898,3 +2898,20 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .ep-historial { margin-top: 8px; }
 .ep-historial summary { cursor: pointer; font-weight: 600; font-size: 13px; }
 .ep-historial ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+
+/* 02/12 (Felipe): en el celular los botones (búsqueda, campanita, perfil) suben a la barra negra, junto al isotipo
+   (el logo completo no entra). Abajo del título queda una sola línea chica con el dólar y el clima. */
+@media (max-width: 760px) {
+  .sidebar { min-height: 56px; }
+  .sidebar .brand-logo { display: none; }
+  .sidebar .brand-iso { display: block !important; width: 38px; height: 38px; }
+  .topbar .top-actions { position: fixed; top: 0; right: 10px; height: 56px; display: flex; align-items: center; gap: 6px; z-index: 35; padding-top: env(safe-area-inset-top, 0px); }
+  .topbar .top-actions .icon-button { background: transparent; border-color: transparent; color: #f2f4f3; }
+  .topbar .top-actions .icon-button:hover, .topbar .top-actions .icon-button:focus-visible { background: #ffffff1f; }
+  .topbar .top-actions .profile-pill { background: #ffffff22; color: #fff; border-color: #ffffff40; }
+  .topbar .top-actions .sync-pill { display: none !important; }
+  .topbar .local-info { display: flex !important; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px; margin: 4px 0 0; grid-column: 1 / -1; grid-row: 2; }
+  .topbar .local-info::-webkit-scrollbar { display: none; }
+  .topbar .local-info .local-chip { min-height: 28px; padding: 4px 10px; font-size: var(--fs-xs); white-space: nowrap; }
+  .topbar .local-info .local-dollar-label, .topbar .local-info .local-add, .topbar .local-info .local-dollar small { display: none; }
+}

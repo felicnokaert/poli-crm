@@ -42,7 +42,7 @@ const options = { now: () => NOW, pause: 0 };
 
 test('comprobanteRow guarda el encabezado y descarta lo que no tiene id', () => {
   const row = comprobanteRow({ Id: 7, TipoFc: 'FCA', Numero: '0001-00000007', FechaEmision: '2025-03-04T00:00:00', IdCliente: 3, RazonSocial: ' ACME ', Total: '1210.5', Saldo: 0 }, 'POLIPLAST');
-  assert.deepEqual({ ...row, raw: undefined, synced_at: undefined }, { company: 'POLIPLAST', id: '7', tipo: 'FCA', numero: '0001-00000007', fecha: '2025-03-04', cliente_id: '3', cliente: 'ACME', total: 1210.5, saldo: 0, raw: undefined, synced_at: undefined });
+  assert.deepEqual({ ...row, raw: undefined, synced_at: undefined }, { company: 'POLIPLAST', id: '7', tipo: 'FCA', numero: '0001-00000007', fecha: '2025-03-04', cliente_id: '3', cliente: 'ACME', total: 1210.5, saldo: 0, moneda: null, tc: null, vendedor: null, pv: null, neto: null, raw: undefined, synced_at: undefined });
   assert.equal(comprobanteRow({ TipoFc: 'FCA' }, 'POLIPLAST'), null);
   assert.equal(comprobanteRow({ Id: 8, TipoFc: 'FCB', Origen: 'MercadoLibre' }, 'COMARG'), null, 'lo de Mercado Libre ya está en su panel');
   assert.equal(comprobanteRow({ Id: 9, TipoFc: 'FCB', Origen: 'MercadoPago' }, 'COMARG'), null);

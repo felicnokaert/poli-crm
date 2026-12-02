@@ -100,3 +100,16 @@ test('reporte: cada caso trae la misma fila que «Etiquetas escaneadas» del arc
   assert.equal(porPublicacion([r])[0].casos[0].escaneo.envio, '48683186551');
   assert.equal(filaEscaneo({}, {}).estado, 'Sin escaneo');
 });
+
+test('de quién fue: vendedor/publicación vs preparador (Diego, Jefe de Logística)', async () => {
+  const { diagnosticar, porResponsable, nombreResponsable } = await import('../src/logistica/reclamos-causas.mjs');
+  const baldes = { categoria: 'preparacion', motivo_codigo: 'different_color_or_size', lineas: [{ sku: 'BLRO-10-1', titulo: 'Balde 10 L Blanco', variacion: 'Color: Rojo' }] };
+  assert.equal(diagnosticar(baldes).responsable, 'vendedor', 'título confuso es de la publicación');
+  assert.equal(diagnosticar({ categoria: 'preparacion', motivo_codigo: 'missing_item' }).responsable, 'preparador');
+  assert.equal(diagnosticar({ categoria: 'preparacion', motivo_codigo: 'broken_item' }).responsable, 'preparador');
+  assert.equal(diagnosticar({ categoria: 'envio' }).responsable, 'transporte');
+  assert.equal(diagnosticar({ ...baldes, motivo_real: 'error_venta' }).responsable, 'vendedor', 'Diego lo marca como error de la venta');
+  assert.equal(diagnosticar({ ...baldes, motivo_real: 'faltante' }).responsable, 'preparador', 'valores viejos también');
+  assert.deepEqual(porResponsable([baldes, { categoria: 'envio' }, { categoria: 'preparacion', motivo_codigo: 'missing_item' }]).map(([id, , n]) => [id, n]), [['vendedor', 1], ['preparador', 1], ['transporte', 1]]);
+  assert.equal(nombreResponsable('vendedor'), 'Vendedor / publicación');
+});

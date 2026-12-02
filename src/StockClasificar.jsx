@@ -5,7 +5,7 @@ import { cargarZipnova } from "./zipnova.mjs";
 import { ubicacionSku, zonasYPasillos } from "./logistica/ubicaciones-sku.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
 import { SKU_INTERRUPTOR } from "./tambores.mjs";
-import { CAMPOS_CAJA, TIPOS, completarPaquete, UNIDADES, aplicarCambio, clasificado, desglose, filaParaGuardar, filtrarClasificar, filtrarMas, normSku, opcionesPresentacion, sugerirUnidad, tipoDe } from "./stock-clasificar.mjs";
+import { CAMPOS_CAJA, TIPOS, completarPaquete, revisarPaquete, UNIDADES, aplicarCambio, clasificado, desglose, filaParaGuardar, filtrarClasificar, filtrarMas, normSku, opcionesPresentacion, sugerirUnidad, tipoDe } from "./stock-clasificar.mjs";
 
 // 02/12 (Diego, OK de Felipe): Stock → «Clasificar». Por cada SKU de la hoja (con los mismos filtros de arriba):
 // unidad de medida, presentación (cuánto trae cada una) y los tildes Tambores/Máquinas, Conteo y Dosificado.
@@ -113,15 +113,19 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
   const confirmar = useConfirm();
   const completarZipnova = async () => {
     const zip = await cargarZipnova();
-    const lista = rows.map((row) => normSku(row.sku)).filter((sku, i, all) => all.indexOf(sku) === i && Object.keys(completarPaquete(config.get(sku) || {}, zip.get(sku))).length);
-    if (!lista.length) { setAviso("No hay productos de Zipnova con medidas del paquete por completar (con los filtros de arriba)."); return; }
-    const ok = await confirmar({ title: "Completar medidas del paquete (Zipnova)", message: `Se cargan alto, ancho, largo y peso del paquete de envío (Zipnova) a ${lista.length} productos, solo donde están vacíos. No se pisa nada ya cargado ni se tocan las medidas de la caja.`, confirmLabel: "Completar" });
+    // Lo que la base no acepta (cm < 1 o > 300, peso ≤ 0 o > 2000) se saltea y se cuenta, sin frenar el resto
+    const skus = rows.map((row) => normSku(row.sku)).filter((sku, i, all) => all.indexOf(sku) === i);
+    let salteadas = 0; let conSalteadas = 0;
+    const lista = skus.filter((sku) => { const r = revisarPaquete(config.get(sku) || {}, zip.get(sku)); if (r.salteados) { salteadas += r.salteados; conSalteadas += 1; } return Object.keys(r.cambio).length > 0; });
+    const nota = salteadas ? ` Se saltean ${salteadas} ${salteadas === 1 ? "medida" : "medidas"} de Zipnova fuera de rango (en ${conSalteadas} ${conSalteadas === 1 ? "producto" : "productos"}): cm entre 1 y 300, peso hasta 2000 kg.` : "";
+    if (!lista.length) { setAviso(`No hay productos de Zipnova con medidas del paquete por completar (con los filtros de arriba).${nota}`); return; }
+    const ok = await confirmar({ title: "Completar medidas del paquete (Zipnova)", message: `Se cargan alto, ancho, largo y peso del paquete de envío (Zipnova) a ${lista.length} productos, solo donde están vacíos. No se pisa nada ya cargado ni se tocan las medidas de la caja.${nota}`, confirmLabel: "Completar" });
     if (!ok) return;
     for (let i = 0; i < lista.length; i += 200) {
       const tanda = lista.slice(i, i + 200).map((sku) => { const antes = config.get(sku) || {}; return { sku, fila: { ...antes, ...completarPaquete(antes, zip.get(sku)) } }; });
       if (!(await guardar(tanda))) return;
     }
-    setAviso(`Listo: medidas del paquete en ${lista.length} productos.`);
+    setAviso(`Listo: medidas del paquete en ${lista.length} productos.${nota}`);
   };
   const marcar = (sku, on) => setMarcados((actual) => { const n = new Set(actual); if (on) n.add(sku); else n.delete(sku); return n; });
   const visibles = paged.rows.map((row) => normSku(row.sku));

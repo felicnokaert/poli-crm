@@ -247,6 +247,12 @@
   .prep-ctrl .dz-inp { width: 100%; font-size: 14px; }
   .prep-imprimir { margin-left: 0; }
 }
+/* 02/12 (Felipe: los botones y tablas se ajustan a 360 px) */
+@media (max-width: 380px) {
+  .prep-tabla .prep-sku, .prep-sku-prod { max-width: 112px; min-width: 84px; }
+  .prep-tabla th, .prep-tabla td { padding-left: 4px; padding-right: 4px; }
+  .prep-col-donde { font-size: 11.5px; }
+}
 .prep-atr { color: #c9151c; font-weight: 700; }
 .prep-edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; margin: 6px 0; }
 .prep-fam { margin-top: 10px; }

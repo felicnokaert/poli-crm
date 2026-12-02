@@ -29,3 +29,10 @@ test('3D: sin medidas de caja usa el paquete guardado y, si no, el CSV; con caja
   assert.equal(conRespaldoZipnova({}, zip).desdeZipnova, true);
   assert.deepEqual(conRespaldoZipnova({ um: 'Lata' }, null), { um: 'Lata' });
 });
+
+test('fuera de rango (lo que la base rechaza) se saltea y se cuenta, sin frenar lo demás', async () => {
+  const { revisarPaquete } = await import('../src/stock-clasificar.mjs');
+  assert.deepEqual(revisarPaquete({}, { alto_cm: 0.5, ancho_cm: 350, largo_cm: 30, peso_kg: 0 }), { cambio: { paquete_largo_cm: 30 }, salteados: 3 });
+  assert.deepEqual(revisarPaquete({}, { alto_cm: 1, ancho_cm: 300, largo_cm: 30, peso_kg: 2000 }).salteados, 0);
+  assert.deepEqual(revisarPaquete({ paquete_peso_kg: 3 }, { alto_cm: 10, ancho_cm: 10, largo_cm: 10, peso_kg: 9999 }), { cambio: { paquete_alto_cm: 10, paquete_ancho_cm: 10, paquete_largo_cm: 10 }, salteados: 0 }, 'lo ya cargado no cuenta');
+});

@@ -30,6 +30,110 @@ export function dentro(o, plano) {
   return { ...o, x: r2(x), z: r2(z) };
 }
 
+// ── 02/12 (Felipe: «pulirlo: copiar y pegar racks y demás; no se edita el stock, sí el orden o la distancia entre racks»)
+/** Caja en planta de un objeto. */
+export function caja(o) {
+  const h = huella(o);
+  return { x0: o.x - h.ancho / 2, x1: o.x + h.ancho / 2, z0: o.z - h.largo / 2, z1: o.z + h.largo / 2 };
+}
+const ignorar = (b) => b.tipo === 'losa'; // la losa es un piso de arriba: abajo se puede poner cosas
+
+/** Espacio libre a cada lado (izquierda/derecha = paredes laterales, fondo/frente) hasta el objeto o la pared más cercana. */
+export function distancias(o, plano, excluir = []) {
+  const a = caja(o);
+  const res = { izquierda: a.x0, derecha: plano.ancho - a.x1, fondo: a.z0, frente: plano.largo - a.z1 };
+  for (const otro of plano.objetos) {
+    if (otro.id === o.id || excluir.includes(otro.id) || ignorar(otro) || ignorar(o)) continue;
+    const b = caja(otro);
+    const solapaZ = b.z0 < a.z1 - 1e-6 && b.z1 > a.z0 + 1e-6;
+    const solapaX = b.x0 < a.x1 - 1e-6 && b.x1 > a.x0 + 1e-6;
+    if (solapaZ && b.x1 <= a.x0 + 1e-6) res.izquierda = Math.min(res.izquierda, a.x0 - b.x1);
+    if (solapaZ && b.x0 >= a.x1 - 1e-6) res.derecha = Math.min(res.derecha, b.x0 - a.x1);
+    if (solapaX && b.z1 <= a.z0 + 1e-6) res.fondo = Math.min(res.fondo, a.z0 - b.z1);
+    if (solapaX && b.z0 >= a.z1 - 1e-6) res.frente = Math.min(res.frente, b.z0 - a.z1);
+  }
+  for (const k of Object.keys(res)) res[k] = r2(Math.max(0, res[k]));
+  return res;
+}
+
+/** Mueve el objeto para que quede `valor` metros libres de ese lado (escribir 3 = pasillo de 3 m). */
+export function fijarDistancia(o, lado, valor, plano) {
+  const v = Number(String(valor).replace(',', '.'));
+  if (!Number.isFinite(v) || v < 0) return o;
+  const delta = v - distancias(o, plano)[lado];
+  const mov = { izquierda: { x: o.x + delta }, derecha: { x: o.x - delta }, fondo: { z: o.z + delta }, frente: { z: o.z - delta } }[lado];
+  return mov ? dentro({ ...o, ...mov }, plano) : o;
+}
+
+/** Mueve varios juntos sin que ninguno salga del galpón (el grupo frena entero contra la pared). */
+export function moverGrupo(objetos, ids, dx, dz, plano) {
+  const elegidos = objetos.filter((o) => ids.includes(o.id));
+  if (!elegidos.length) return objetos;
+  const cajas = elegidos.map(caja);
+  const minX = Math.min(...cajas.map((c) => c.x0)); const maxX = Math.max(...cajas.map((c) => c.x1));
+  const minZ = Math.min(...cajas.map((c) => c.z0)); const maxZ = Math.max(...cajas.map((c) => c.z1));
+  const mx = Math.min(Math.max(dx, -minX), plano.ancho - maxX);
+  const mz = Math.min(Math.max(dz, -minZ), plano.largo - maxZ);
+  return objetos.map((o) => (ids.includes(o.id) ? { ...o, x: r2(o.x + mx), z: r2(o.z + mz) } : o));
+}
+
+/** Eje en el que están puestos (racks uno al lado del otro → 'x'; uno detrás del otro → 'z'). */
+export function ejeDe(elegidos = []) {
+  if (elegidos.length < 2) return 'x';
+  const xs = elegidos.map((o) => o.x); const zs = elegidos.map((o) => o.z);
+  return Math.max(...xs) - Math.min(...xs) >= Math.max(...zs) - Math.min(...zs) ? 'x' : 'z';
+}
+
+/** Ordena los elegidos con el mismo pasillo entre uno y otro (el primero no se mueve). */
+export function separar(objetos, ids, pasillo, plano, eje = null) {
+  const g = Number(String(pasillo).replace(',', '.'));
+  const elegidos = objetos.filter((o) => ids.includes(o.id));
+  if (elegidos.length < 2 || !Number.isFinite(g) || g < 0) return objetos;
+  const e = eje || ejeDe(elegidos);
+  const [a, b] = e === 'x' ? ['x0', 'x1'] : ['z0', 'z1'];
+  const orden = [...elegidos].sort((p, q) => caja(p)[a] - caja(q)[a]);
+  const nuevos = new Map();
+  let borde = caja(orden[0])[b];
+  nuevos.set(orden[0].id, orden[0]);
+  for (const o of orden.slice(1)) {
+    const c = caja(o); const tam = c[b] - c[a];
+    const centro = borde + g + tam / 2;
+    const movido = e === 'x' ? { ...o, x: r2(centro) } : { ...o, z: r2(centro) };
+    nuevos.set(o.id, dentro(movido, plano));
+    borde = centro + tam / 2;
+  }
+  return objetos.map((o) => nuevos.get(o.id) || o);
+}
+
+/** Alinea los elegidos contra un borde: 'fondo', 'frente', 'izquierda' o 'derecha' (el del más extremo). */
+export function alinear(objetos, ids, borde) {
+  const elegidos = objetos.filter((o) => ids.includes(o.id));
+  if (elegidos.length < 2) return objetos;
+  const cs = elegidos.map(caja);
+  const ref = { fondo: Math.min(...cs.map((c) => c.z0)), frente: Math.max(...cs.map((c) => c.z1)), izquierda: Math.min(...cs.map((c) => c.x0)), derecha: Math.max(...cs.map((c) => c.x1)) }[borde];
+  if (ref == null) return objetos;
+  return objetos.map((o) => {
+    if (!ids.includes(o.id)) return o;
+    const h = huella(o);
+    if (borde === 'fondo') return { ...o, z: r2(ref + h.largo / 2) };
+    if (borde === 'frente') return { ...o, z: r2(ref - h.largo / 2) };
+    if (borde === 'izquierda') return { ...o, x: r2(ref + h.ancho / 2) };
+    return { ...o, x: r2(ref - h.ancho / 2) };
+  });
+}
+
+/** Pega copias (ids nuevos, mismas medidas) al lado del grupo copiado; si no entran a la derecha, debajo, y si no, donde quepan. */
+export function pegar(copiados = [], plano, pasillo = 1) {
+  if (!copiados.length) return [];
+  const cs = copiados.map(caja);
+  const ancho = Math.max(...cs.map((c) => c.x1)) - Math.min(...cs.map((c) => c.x0));
+  const largo = Math.max(...cs.map((c) => c.z1)) - Math.min(...cs.map((c) => c.z0));
+  const maxX = Math.max(...cs.map((c) => c.x1)); const maxZ = Math.max(...cs.map((c) => c.z1));
+  const [dx, dz] = maxX + pasillo + ancho <= plano.ancho ? [ancho + pasillo, 0] : maxZ + pasillo + largo <= plano.largo ? [0, largo + pasillo] : [0.5, 0.5];
+  const nuevos = copiados.map((o) => ({ ...sanear(o), id: nuevoId(o.tipo), x: r2(o.x + dx), z: r2(o.z + dz) }));
+  return moverGrupo(nuevos, nuevos.map((o) => o.id), 0, 0, plano);
+}
+
 /** Valores sanos para lo que se escribe a mano (nada en 0 ni negativo, niveles enteros). */
 export function sanear(o) {
   const pos = (v, def, min = 0.1, max = 60) => { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) && n >= min ? Math.min(n, max) : def; };

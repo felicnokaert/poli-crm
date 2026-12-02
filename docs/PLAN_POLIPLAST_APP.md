@@ -149,9 +149,19 @@ Plan por etapas, de menos a más riesgo. Cada paso que emite comprobantes reales
 
 ## Idea: Ventas → «Panel del vendedor» (2/12, Felipe)
 
-**Idea:** en vez de muchas pantallas sueltas, cada comercial tiene UNA pantalla con todo lo suyo: lo que tiene que hacer hoy, a quién vender y cuánto lleva. Adentro van Prospección y las demás herramientas de venta. Es la versión de la sección «Inicio» pensada para alguien que vende.
+**Idea (aclarada por Felipe):** el módulo **Ventas** que ya existe (donde cada uno carga sus facturas, ve objetivos, comisión y piso de comisión) pasa a ser el **panel del vendedor**. Adentro de Ventas van también **Prospección** y lo demás que usa un comercial. No es una pantalla nueva aparte: es Ventas creciendo para ser «lo mío como vendedor».
 
-**Cómo me la imagino** (una sola pantalla, de arriba hacia abajo, sirve igual en el celular):
+**Qué ya tiene hoy Ventas:** carga de facturas (también desde PDF), objetivos, comisión con piso por mes, historial en gráficos, y Ventas por vendedor (IDVendedor de Contabilium).
+
+**Cómo quedaría Ventas, por pestañas:**
+- **Resumen** (lo de hoy, arriba): cómo voy este mes, vendido contra objetivo y comisión estimada.
+- **Mis ventas** (lo de hoy): facturas cargadas, objetivos, piso de comisión e historial.
+- **Prospección** (se muda adentro de Ventas): Hoy / Prospectos / Mensajes / Ajustes.
+- **Me deben** (cuando estén los Saldos por comercial).
+- **Mis cotizaciones**.
+- **Mis entregas**.
+
+**Qué muestra cada parte** (detalle, sirve igual en el celular):
 
 1. **Cómo voy este mes**
    - Vendido contra objetivo, comisión estimada (con el piso de comisión) y cuánto me falta para llegar.
@@ -196,7 +206,7 @@ Plan por etapas, de menos a más riesgo. Cada paso que emite comprobantes reales
 - Ojo: hay otro chat reordenando el menú y los roles (gerencia, jefe_ventas). El panel tiene que encajar con ese orden. Lo coordina el orquestador cuando Felipe lo apruebe.
 
 **Para decidir con Felipe**
-- ¿Reemplaza a Inicio para los comerciales o es una entrada más en Ventas?
+- Prospección deja de estar suelta en el menú y queda adentro de Ventas: ¿de acuerdo?
 - ¿Qué objetivo mensual tiene cada vendedor y quién lo carga?
 - ¿Los comerciales ven su comisión estimada?
 

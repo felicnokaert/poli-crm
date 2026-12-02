@@ -3,12 +3,12 @@ import { withoutDrafts } from "./contabilium-draft.mjs";
 import { readPages } from "./read-pages.mjs";
 
 // Lectura para sellerStats (Ventas y Gerencia): comprobantes del período con el vendedor (columna vendedor, sin traer
-// el raw entero), sus renglones y los nombres (crm_system_status contabilium-vendedores). Solo lee.
+// el raw entero; 02/12: también raw.Origen, para saber si vino de Shopify), sus renglones y los nombres (crm_system_status contabilium-vendedores). Solo lee.
 const readPaged = (query) => readPages(query);
 
 export async function loadSellerStats(supabase, { from, to, company = "" } = {}) {
   const comps = await readPaged(() => {
-    let query = withoutDrafts(supabase.from("contabilium_comprobantes").select("company,id,tipo,numero,fecha,cliente_id,cliente,total,vendedor").gte("fecha", from).lte("fecha", to)).order("id");
+    let query = withoutDrafts(supabase.from("contabilium_comprobantes").select("company,id,tipo,numero,fecha,cliente_id,cliente,total,vendedor,origen:raw->>Origen").gte("fecha", from).lte("fecha", to)).order("id");
     if (company) query = query.eq("company", company);
     return query;
   });

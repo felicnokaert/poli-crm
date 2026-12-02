@@ -5,7 +5,6 @@ import { attachKits, filterHub, HUB_FILTERS, listingShort } from "./product-hub.
 import { loadControlPrecios } from "./precio-control-data.js";
 import { InfoTip } from "./StockView.jsx";
 import { cachedHub, loadKits, loadProductHub } from "./product-hub-data.js";
-import { MlCatalogLink } from "./MlCatalogLink.jsx";
 import { PhotoBulkUpload } from "./PhotoBulkUpload.jsx";
 import { OfflineNotice } from "./StateNotice.jsx";
 
@@ -95,8 +94,7 @@ function Detail({ row, dollar, motivos = [], onPhoto = null }) {
 
 // 1/12 (Felipe): Productos pasa a ser UNA ficha por SKU (precios lado a lado, foto, peso, combo y margen para
 // administradores). 01/12 (Felipe: «menús siempre arriba», «fotos repite lo mismo»): dos pestañas fijas.
-// «Productos» = la lista; lo de fotos son filtros y botones de la ficha. «Mejoras» = el Centro de mejoras de ML y
-// Shopify más el cruce con Mercado Libre (SKU sin producto, repetidos y lo que preguntan). Ranking y Costos y kits
+// «Productos» = la lista; lo de fotos son filtros y botones de la ficha. «Mejoras» = el Centro de mejoras de ML y Shopify. Ranking y Costos y kits
 // están en Stock (StockHub).
 const TABS = [["productos", "Productos"], ["mejoras", "Mejoras"]];
 export function ProductHub({ supabase, isAdmin = false, userEmail = "", improvements = null }) {
@@ -106,12 +104,8 @@ export function ProductHub({ supabase, isAdmin = false, userEmail = "", improvem
       <div className="segmented ph-tabs" role="tablist" aria-label="Productos">
         {TABS.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "selected" : ""} onClick={() => setTab(key)}>{label}</button>)}
       </div>
-      {tab === "productos" ? <ProductChannels supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} /> : (
-        <>
-          {improvements}
-          <MlCatalogLink supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} views={["sinCatalogo", "repetidos", "ficha"]} />
-        </>
-      )}
+      {/* 02/12 (Felipe): los SKU de ML pasaron a Mercado Libre → SKU y «Lo que preguntan» a Mercado Libre → Publicaciones. */}
+      {tab === "productos" ? <ProductChannels supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} /> : improvements}
     </div>
   );
 }

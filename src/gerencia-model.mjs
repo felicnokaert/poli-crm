@@ -4,6 +4,7 @@
 import { isInternalTaxLine } from './tax-lines.mjs';
 import { isDraftComprobante } from './contabilium-draft.mjs';
 import { currencyOf, kindOf } from './billing-view.mjs';
+import { BALANCE_BUCKETS, clientBalances } from './client-balances.mjs';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const pad = (n) => String(n).padStart(2, '0');
@@ -83,11 +84,21 @@ export function compareMaps(a = new Map(), b = new Map(), { top = 0, field = 'us
   return top ? rows.slice(0, top) : rows;
 }
 
-export const CANAL_LABEL = { ml: 'Mercado Libre', directo: 'Directa' };
+// 02/12 v3 (Felipe: «MUY importante: distinguir Mercado Libre / Shopify / directa»). Canal de cada venta:
+// - Mercado Libre: las facturas de contabilium_comprobantes_ml (comp.canal 'ml') o renglones con canal 'ml'.
+// - Shopify: facturas de Contabilium que vienen de la integración (raw.Origen = «Shopify», columna origen).
+// - Directa («por fuera»): el resto.
+export const CANALES = [['directo', 'Directa'], ['shopify', 'Shopify'], ['ml', 'Mercado Libre']];
+export const CANAL_LABEL = Object.fromEntries(CANALES);
+export const canalOf = (comp = {}, line = {}) => (comp.canal === 'ml' || line.canal === 'ml' ? 'ml' : /shopify/i.test(String(comp.origen || '')) ? 'shopify' : 'directo');
 const COMPANY_NAME = { POLIPLAST: 'Poliplast', FOAMFACTORY: 'Foam Factory', COMARG: 'Comarg', POLIOCHO: 'Poliocho' };
+export const companyName = (code) => COMPANY_NAME[code] || code || '—';
+export const ML_SELLER = 'ml';
+const emptyCanales = () => Object.fromEntries(CANALES.map(([id]) => [id, { usd: 0, ars: 0, comprobantes: 0 }]));
 
-/** Ventas por empresa y canal, y por producto. Mismo criterio que sellerStats: sin borradores ni impuesto interno,
- *  la COT es venta y las notas de crédito restan. comprobantes/items: lo que devuelve loadSellerStats. */
+/** Ventas por empresa y canal, por producto y por vendedor y canal. Mismo criterio que sellerStats: sin borradores ni
+ *  impuesto interno, la COT es venta y las notas de crédito restan. comprobantes/items: lo que devuelve loadSellerStats
+ *  (más las facturas de Mercado Libre con canal 'ml', que no tienen vendedor: van a ML_SELLER). */
 export function salesBreakdown({ comprobantes = [], items = [] } = {}) {
   const linesOf = new Map();
   for (const item of items) {
@@ -96,37 +107,51 @@ export function salesBreakdown({ comprobantes = [], items = [] } = {}) {
     if (!linesOf.has(key)) linesOf.set(key, []);
     linesOf.get(key).push(item);
   }
-  const canal = new Map(); const product = new Map();
-  const add = (map, key, label, usd, ars) => {
-    const entry = map.get(key) || { label, usd: 0, ars: 0 };
+  const canal = new Map(); const product = new Map(); const sellers = new Map(); const byCanal = emptyCanales();
+  const add = (map, key, label, usd, ars, extra = {}) => {
+    const entry = map.get(key) || { label, usd: 0, ars: 0, ...extra };
     entry.usd += usd; entry.ars += ars; map.set(key, entry);
+  };
+  const addSeller = (id, c, usd, ars, newComp) => {
+    if (!sellers.has(id)) sellers.set(id, emptyCanales());
+    const bucket = sellers.get(id)[c];
+    bucket.usd += usd; bucket.ars += ars; if (newComp) bucket.comprobantes += 1;
   };
   let usd = 0; let ars = 0;
   for (const comp of comprobantes) {
     if (isDraftComprobante(comp)) continue;
     const lines = linesOf.get(`${comp.company}|${comp.id}`) || [];
-    const company = COMPANY_NAME[comp.company] || comp.company || '—';
+    const company = companyName(comp.company);
+    const seller = comp.canal === 'ml' ? ML_SELLER : sellerOfComp(comp);
     if (!lines.length) {
       const kind = kindOf(comp.tipo);
       if (kind === 'otros') continue;
       const total = (kind === 'creditos' ? -1 : 1) * Math.abs(Number(comp.total) || 0);
+      const c = canalOf(comp);
       ars += total;
-      add(canal, `${comp.company}|sin-detalle`, `${company} · sin detalle`, 0, total);
+      add(canal, `${comp.company}|sin-detalle`, `${company} · sin detalle`, 0, total, { company: comp.company, canal: 'sin-detalle' });
+      byCanal[c].ars += total; byCanal[c].comprobantes += 1;
+      addSeller(seller, c, 0, total, true);
       continue;
     }
+    let first = true;
     for (const line of lines) {
       const sign = Number(line.signo) || 1;
       const lineUsd = sign * (Number(line.neto_usd) || 0);
       const lineArs = sign * (Number(line.neto) || 0) * (String(line.moneda || '').toUpperCase() === 'USD' ? (Number(line.tc) || 1) : 1);
       usd += lineUsd; ars += lineArs;
-      const c = line.canal === 'ml' ? 'ml' : 'directo';
-      add(canal, `${comp.company}|${c}`, `${company} · ${CANAL_LABEL[c]}`, lineUsd, lineArs);
+      const c = canalOf(comp, line);
+      add(canal, `${comp.company}|${c}`, `${company} · ${CANAL_LABEL[c]}`, lineUsd, lineArs, { company: comp.company, canal: c });
+      byCanal[c].usd += lineUsd; byCanal[c].ars += lineArs; if (first) byCanal[c].comprobantes += 1;
+      addSeller(seller, c, lineUsd, lineArs, first);
+      first = false;
       const code = String(line.codigo || '').trim().toUpperCase();
       add(product, code || `sin-codigo|${line.nombre}`, code ? `${line.nombre || code} (${code})` : (line.nombre || 'Sin código'), lineUsd, lineArs);
     }
   }
-  return { canal, product, total: { usd, ars } };
+  return { canal, product, sellers, byCanal, total: { usd, ars } };
 }
+const sellerOfComp = (comp) => { const id = String(comp?.vendedor ?? comp?.raw?.IDVendedor ?? '').trim(); return id && id !== '0' ? id : 'sin-vendedor'; };
 
 // ── Vendedores que son usuarios de la app ─────────────────────────────────────────────────────────────────────
 const plain = (text) => String(text || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
@@ -153,87 +178,181 @@ export function sellerUsers({ names = {}, emails = {}, users = [] } = {}) {
   return out;
 }
 
-/** Filas de sellerStats → una por usuario de la app (con su nombre) y el resto junto en «Otros». */
-export function groupSellerRows(rows = [], users = new Map()) {
+// 02/12 v3 (Felipe: «Nahuel NO es vendedor; Ezequiel SÍ»). Quién cuenta como vendedor:
+// - lo que un administrador marcó en Gerencia → Ventas → Por vendedor («Quién es vendedor», crm_system_status
+//   'vendedores-app' detail.overrides { IDVendedor: true|false });
+// - si no se marcó: usuario de la app con perfil comercial, jefe de ventas, gerencia o administrador;
+// - DEFAULT_SELLER_OVERRIDES: lo que pidió Felipe aunque nadie lo haya marcado todavía.
+// Quien es vendedor y no tiene cuenta en la app (Ezequiel) aparece con su nombre de Contabilium.
+export const SELLER_ROLES = ['comercial', 'jefe_ventas', 'gerencia', 'admin'];
+export const DEFAULT_SELLER_OVERRIDES = { 34829: true, 27102: false }; // Ezequiel sí, Nahuel no (Felipe 02/12)
+
+/** IDVendedor → { key, name, email, isSeller, role, marked }. roles: { email: perfil } (null = no se sabe). */
+export function sellerDirectory({ names = {}, emails = {}, users = [], roles = null, overrides = {} } = {}) {
+  const mapped = sellerUsers({ names, emails, users });
+  const marks = { ...DEFAULT_SELLER_OVERRIDES, ...(overrides || {}) };
+  const ids = new Set([...Object.keys(names || {}), ...Object.keys(emails || {}), ...Object.keys(overrides || {})]);
+  const out = new Map();
+  for (const id of ids) {
+    const user = mapped.get(String(id)) || null;
+    const role = user && roles ? roles[user.email] || '' : null;
+    const byDefault = Boolean(user) && (roles ? SELLER_ROLES.includes(role) : true);
+    const mark = marks[id];
+    out.set(String(id), {
+      id: String(id), key: user ? user.email : `cb:${id}`, email: user?.email || '', name: user?.name || names?.[id] || `Vendedor ${id}`,
+      role, isSeller: typeof mark === 'boolean' ? mark : byDefault, marked: typeof mark === 'boolean', byDefault,
+    });
+  }
+  return out;
+}
+
+/** Filas de sellerStats → una por vendedor (con su nombre) y el resto junto en «Otros». users: sellerUsers (todos los
+ *  usuarios cuentan) o sellerDirectory (solo los isSeller). canales: salesBreakdown().sellers, para partir cada vendedor
+ *  en Directa / Shopify / Mercado Libre; las ventas de Mercado Libre sin vendedor van en su propia fila. */
+export function groupSellerRows(rows = [], users = new Map(), canales = null) {
   const byUser = new Map();
-  const others = { id: 'otros', name: 'Otros', usd: 0, ars: 0, comprobantes: 0, clients: 0, units: 0, withoutLines: 0, others: [], last: true };
+  const others = { id: 'otros', name: 'Otros', usd: 0, ars: 0, comprobantes: 0, clients: 0, units: 0, withoutLines: 0, others: [], last: true, canal: emptyCanales() };
+  const mergeCanal = (target, id) => {
+    const part = canales?.get?.(String(id));
+    if (!part) return;
+    for (const [c, value] of Object.entries(part)) { target.canal[c].usd += value.usd; target.canal[c].ars += value.ars; target.canal[c].comprobantes += value.comprobantes; }
+  };
   for (const row of rows) {
-    const user = users.get(String(row.id));
-    const target = user ? (byUser.get(user.email) || byUser.set(user.email, { id: user.email, email: user.email, name: user.name, usd: 0, ars: 0, comprobantes: 0, clients: 0, units: 0, withoutLines: 0 }).get(user.email)) : others;
+    const found = users.get(String(row.id));
+    const user = found && found.isSeller !== false ? found : null;
+    const key = user ? user.key || user.email : null;
+    const target = user ? (byUser.get(key) || byUser.set(key, { id: key, email: user.email || '', name: user.name, usd: 0, ars: 0, comprobantes: 0, clients: 0, units: 0, withoutLines: 0, canal: emptyCanales() }).get(key)) : others;
     target.usd += Number(row.usd) || 0;
     target.ars += Number(row.ars) || 0;
     target.comprobantes += Number(row.comprobantes) || 0;
     target.clients += Number(row.clients) || 0;
     target.units += Number(row.units) || 0;
     target.withoutLines += Number(row.withoutLines) || 0;
+    mergeCanal(target, row.id);
     if (!user) others.others.push(row.name);
   }
   const round = (n) => Math.round(n * 100) / 100;
   const finish = (entry) => ({ ...entry, usd: round(entry.usd), ars: round(entry.ars), ticketUsd: entry.comprobantes ? round(entry.usd / entry.comprobantes) : 0 });
   const out = [...byUser.values()].map(finish).sort((a, b) => b.usd - a.usd || b.ars - a.ars);
+  const ml = canales?.get?.(ML_SELLER)?.ml;
+  if (ml && (ml.comprobantes || Math.abs(ml.usd) > 0.004)) {
+    out.push(finish({ id: ML_SELLER, name: 'Mercado Libre (sin vendedor)', usd: ml.usd, ars: ml.ars, comprobantes: ml.comprobantes, clients: 0, units: 0, withoutLines: 0, channel: true, canal: { ...emptyCanales(), ml: { ...ml } } }));
+  }
   if (others.comprobantes) out.push(finish(others));
   return out;
 }
 
 /** Mapa para comparar: clave = usuario o «otros». */
-export const sellerMap = (grouped = []) => new Map(grouped.map((row) => [row.id, { label: row.name, usd: row.usd, ars: row.ars, last: row.id === 'otros' }]));
+export const sellerMap = (grouped = []) => new Map(grouped.map((row) => [row.id, { label: row.name, usd: row.usd, ars: row.ars, last: row.id === 'otros' || row.id === ML_SELLER }]));
+
+// ── Objetivos por vendedor (02/12 v3) ───────────────────────────────────────────────────────────────────────────
+// crm_system_status 'objetivos-vendedores' detail.meses { 'AAAA-MM': { claveVendedor: USD sin IVA } }.
+/** Meses enteros o parciales que toca un período: ['2026-10', '2026-11', …]. */
+export function monthsIn(from, to) {
+  const out = [];
+  if (!from || !to) return out;
+  let [y, m] = from.slice(0, 7).split('-').map(Number);
+  const [ty, tm] = to.slice(0, 7).split('-').map(Number);
+  while (y < ty || (y === ty && m <= tm)) { out.push(`${y}-${pad(m)}`); m += 1; if (m > 12) { m = 1; y += 1; } if (out.length > 60) break; }
+  return out;
+}
+/** Objetivo del período por vendedor: la suma de los objetivos mensuales de los meses que toca. */
+export function goalFor(meses = {}, key, from, to) {
+  let total = 0; let found = false;
+  for (const month of monthsIn(from, to)) {
+    const value = Number(meses?.[month]?.[key]);
+    if (value > 0) { total += value; found = true; }
+  }
+  return found ? Math.round(total * 100) / 100 : null;
+}
+export function goalProgress(usd, goal) {
+  if (!(goal > 0)) return null;
+  return Math.round(((Number(usd) || 0) / goal) * 100);
+}
+
+// ── Desde cuándo hay datos (02/12 v3) ───────────────────────────────────────────────────────────────────────────
+// coverage: { [empresa]: { comprobantes: 'AAAA-MM-DD', renglones: '…', ml: '…' } } (primera fecha de cada copia).
+// Los dólares salen de los renglones: antes de la primera fecha con renglones, la empresa no tiene datos en USD.
+const fmtDay = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}` : '');
+export function sideStatus(coverage = {}, company, canal, period) {
+  if (!period) return null;
+  const cov = coverage?.[company];
+  if (!cov) return null;
+  const existed = cov.comprobantes || cov.renglones || cov.ml || '';
+  if (existed && existed > period.to && canal !== 'ml') return { kind: 'no-existia', text: 'la unidad no existía' };
+  const start = canal === 'ml' ? cov.ml : canal === 'sin-detalle' ? cov.comprobantes : cov.renglones;
+  if (!start) return { kind: 'sin-datos', text: 'sin datos de ese período' };
+  if (start > period.to) return { kind: 'sin-datos', text: 'sin datos de ese período' };
+  if (start > period.from) return { kind: 'parcial', text: `datos desde ${fmtDay(start)}` };
+  return null;
+}
+/** Empresas con datos incompletos en un período (para avisar y no mostrar % engañosos). */
+export function periodGaps(coverage = {}, period) {
+  if (!period) return [];
+  const out = [];
+  for (const company of Object.keys(coverage || {})) {
+    const status = sideStatus(coverage, company, 'directo', period);
+    if (status && status.kind !== 'no-existia') out.push({ company, name: companyName(company), ...status });
+  }
+  return out;
+}
+export function coverageText(coverage = {}) {
+  return Object.entries(coverage || {}).sort(([a], [b]) => a.localeCompare(b))
+    .map(([company, cov]) => `${companyName(company)}: dólares desde ${fmtDay(cov.renglones) || '—'}${cov.ml ? `, Mercado Libre desde ${fmtDay(cov.ml)}` : ''}`).join(' · ');
+}
+
+/** compareMaps del canal con el estado de cada lado (sin datos / no existía / parcial) para no mostrar USD 0 y +7324 %. */
+export function compareCanal(a, b, coverage, periodA, periodB) {
+  return compareMaps(a, b).map((row) => {
+    const info = a.get(row.key) || b.get(row.key) || {};
+    const company = info.company || String(row.key).split('|')[0];
+    const canal = info.canal || String(row.key).split('|')[1];
+    const sa = sideStatus(coverage, company, canal, periodA);
+    const sb = sideStatus(coverage, company, canal, periodB);
+    const blocked = (sa && sa.kind !== 'parcial') || (sb && sb.kind !== 'parcial');
+    return { ...row, statusA: sa, statusB: sb, pct: blocked || sa || sb ? null : row.pct, diff: blocked ? null : row.diff };
+  });
+}
+
+// ── Período del Resumen ─────────────────────────────────────────────────────────────────────────────────────────
+/** El período anterior comparable: la opción siguiente del mismo tipo y, si el actual va por la mitad (hoy), los mismos
+ *  días transcurridos. Rango: el mismo largo justo antes. */
+export function previousPeriod(pick, today) {
+  const current = resolvePeriod(pick, today);
+  if (!current) return null;
+  const dayMs = 86400000;
+  const toDate = (iso) => Date.parse(`${iso}T12:00:00Z`);
+  const iso = (ms) => new Date(ms).toISOString().slice(0, 10);
+  const days = Math.round((toDate(current.to) - toDate(current.from)) / dayMs);
+  if (pick.type === 'rango') {
+    const to = iso(toDate(current.from) - dayMs);
+    return { from: iso(toDate(to) - days * dayMs), to, label: 'el período anterior' };
+  }
+  const options = periodOptions(pick.type, today);
+  const index = options.findIndex((option) => option.value === (pick.value || options[0]?.value));
+  const prev = options[index + 1];
+  if (!prev) return null;
+  // Período en curso (termina hoy): se compara contra los mismos días transcurridos del anterior.
+  const capped = iso(Math.min(toDate(prev.to), toDate(prev.from) + days * dayMs));
+  return { from: prev.from, to: current.to === today ? capped : prev.to, label: prev.label, partial: current.to === today };
+}
 
 // ── Saldos de clientes ────────────────────────────────────────────────────────────────────────────────────────
-export const AGING_BUCKETS = [['b30', '0 a 30 días'], ['b60', '31 a 60 días'], ['mas', 'Más de 60 días']];
-const bucketOf = (days) => (days <= 30 ? 'b30' : days <= 60 ? 'b60' : 'mas');
-const daysSince = (iso, today) => (iso ? Math.max(0, Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${String(iso).slice(0, 10)}T12:00:00Z`)) / 86400000)) : 0);
+export const AGING_BUCKETS = BALANCE_BUCKETS;
 
-/** Comprobantes con saldo (contabilium_comprobantes) → lo que nos deben (facturas, notas de débito y COT con saldo del
- *  mismo signo que el comprobante) por antigüedad, y lo que está a favor de los clientes (notas de crédito sin usar y
- *  pagos de más). Se suma por moneda; nunca se mezclan pesos con dólares. */
+/** Comprobantes con saldo (contabilium_comprobantes) → lo que nos deben por antigüedad y lo que está a favor de los
+ *  clientes. La cuenta es la de src/client-balances.mjs (la misma de Facturación → Saldos): las notas de crédito sin
+ *  aplicar RESTAN, la factura anulada por su nota de crédito no cuenta y nunca se mezclan pesos con dólares.
+ *  deudores y aFavor traen UNA fila por cliente y empresa, con sus dos monedas y el desglose (items). */
 export function saldosResumen(rows = [], today) {
-  const empty = () => ({ total: 0, b30: 0, b60: 0, mas: 0, clientes: 0, comprobantes: 0 });
-  const deben = { ARS: empty(), USD: empty() };
-  const favor = { ARS: { total: 0, clientes: 0, comprobantes: 0 }, USD: { total: 0, clientes: 0, comprobantes: 0 } };
-  const clientsDebt = new Map(); const clientsFavor = new Map();
-  const empresas = new Map();
-  for (const row of rows) {
-    if (isDraftComprobante(row)) continue;
-    const saldo = Number(row.saldo) || 0;
-    if (Math.abs(saldo) <= 0.5) continue;
-    const kind = kindOf(row.tipo);
-    const total = Number(row.total);
-    const sameSign = !Number.isFinite(total) || total === 0 || Math.sign(total) === Math.sign(saldo);
-    const currency = currencyOf(row.moneda);
-    const clientKey = `${row.company}|${row.cliente_id || row.cliente}|${currency}`;
-    if (kind === 'creditos') {
-      if (!sameSign) continue; // nota de crédito con saldo del otro signo: no se sabe qué es, no se cuenta
-      favor[currency].total += Math.abs(saldo); favor[currency].comprobantes += 1;
-      const entry = clientsFavor.get(clientKey) || { cliente: row.cliente || 'Sin nombre', company: row.company, currency, saldo: 0 };
-      entry.saldo += Math.abs(saldo); clientsFavor.set(clientKey, entry);
-      continue;
-    }
-    if (kind === 'otros') continue;
-    if (!sameSign || saldo < 0) { // pagó de más
-      favor[currency].total += Math.abs(saldo); favor[currency].comprobantes += 1;
-      const entry = clientsFavor.get(clientKey) || { cliente: row.cliente || 'Sin nombre', company: row.company, currency, saldo: 0 };
-      entry.saldo += Math.abs(saldo); clientsFavor.set(clientKey, entry);
-      continue;
-    }
-    const days = daysSince(row.fecha, today);
-    const bucket = bucketOf(days);
-    const d = deben[currency];
-    d.total += saldo; d[bucket] += saldo; d.comprobantes += 1;
-    const entry = clientsDebt.get(clientKey) || { cliente: row.cliente || 'Sin nombre', company: row.company, currency, saldo: 0, days: 0, cot: 0 };
-    entry.saldo += saldo; entry.days = Math.max(entry.days, days); if (kind === 'cotizaciones') entry.cot += saldo;
-    clientsDebt.set(clientKey, entry);
-    const emp = empresas.get(row.company) || { company: row.company, ARS: 0, USD: 0, cot: 0 };
-    emp[currency] += saldo; if (kind === 'cotizaciones') emp.cot += saldo;
-    empresas.set(row.company, emp);
-  }
-  for (const [currency, bucket] of Object.entries(deben)) bucket.clientes = [...clientsDebt.values()].filter((row) => row.currency === currency).length;
-  for (const [currency, bucket] of Object.entries(favor)) bucket.clientes = [...clientsFavor.values()].filter((row) => row.currency === currency).length;
-  const weight = (row) => (row.currency === 'USD' ? row.saldo * 1500 : row.saldo);
+  const { clients, totals } = clientBalances(rows, { today });
   return {
-    deben, favor,
-    empresas: [...empresas.values()].sort((a, b) => b.ARS - a.ARS),
-    deudores: [...clientsDebt.values()].sort((a, b) => weight(b) - weight(a)),
-    aFavor: [...clientsFavor.values()].sort((a, b) => weight(b) - weight(a)),
+    deben: totals.deben, favor: totals.favor,
+    usdEq: totals.usdEq, usdEqPartial: totals.usdEqPartial, stale: totals.stale,
+    clientesDeben: totals.clientesDeben, clientesFavor: totals.clientesFavor,
+    empresas: totals.empresas,
+    deudores: clients.filter((client) => client.owes),
+    aFavor: clients.filter((client) => client.hasFavor).sort((a, b) => (b.favor.USD + b.favor.ARS / 1500) - (a.favor.USD + a.favor.ARS / 1500)),
   };
 }
 
@@ -328,13 +447,15 @@ export function reporteGeneral({ cajas = [], saldos = null, today = '' } = {}) {
   }
   if (!cajas.length) rows.push(['(PoliRecibos todavía no tiene cajas cargadas)']);
   if (saldos) {
-    rows.push([], ['SALDOS DE CLIENTES (Contabilium)'], ['Empresa', 'Nos deben en pesos', 'Nos deben en dólares', 'De eso, ventas sin factura (COT)']);
-    for (const emp of saldos.empresas) rows.push([emp.company, emp.ARS, emp.USD, emp.cot]);
+    rows.push([], ['SALDOS DE CLIENTES (Contabilium)'], ['Empresa', 'Nos deben en pesos', 'Nos deben en dólares', 'De eso, sin factura (COT) en pesos', 'De eso, sin factura (COT) en dólares']);
+    for (const emp of saldos.empresas) rows.push([emp.company, emp.ARS, emp.USD, emp.cotARS, emp.cotUSD]);
     rows.push([], ['Antigüedad', 'Pesos', 'Dólares']);
     for (const [key, label] of AGING_BUCKETS) rows.push([label, saldos.deben.ARS[key], saldos.deben.USD[key]]);
     rows.push(['A favor de los clientes', saldos.favor.ARS.total, saldos.favor.USD.total]);
-    rows.push([], ['DEUDORES', 'Empresa', 'Moneda', 'Saldo', 'Días del más viejo']);
-    for (const row of saldos.deudores) rows.push([row.cliente, row.company, row.currency, row.saldo, row.days]);
+    rows.push([], ['DEUDORES', 'Empresa', 'Debe en pesos', 'Debe en dólares', 'Todo junto en dólares (aprox.)', 'Comprobantes', 'Días del más viejo']);
+    for (const row of saldos.deudores) rows.push([row.cliente, row.company, row.debe.ARS, row.debe.USD, row.usdEq, row.count, row.days]);
+    rows.push([], ['DESGLOSE', 'Empresa', 'Comprobante', 'Fecha', 'Días', 'Moneda', 'Pendiente', 'Nota']);
+    for (const row of saldos.deudores) for (const item of row.items) if (item.pendiente > 0) rows.push([row.cliente, row.company, `${item.tipo} ${item.numero}`, item.fecha, item.days, item.currency, item.sign * item.pendiente, item.notes.join(' · ')]);
   }
   return toCsv(rows);
 }

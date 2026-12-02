@@ -19,11 +19,12 @@ export function listInPesos(list, dollar) {
 }
 
 // productCosts (29/11): costo en USD por SKU de product_costs (compra > Contabilium) para cuando no hay costo cargado a mano.
-export function economicsView({ items = [], economics = [], listPrices = {}, skus = {}, seller = '', vat = 0.21, dollar = null, productCosts = {}, costStatus = {} } = {}) {
+// statuses (02/12): por defecto solo las activas; Gerencia → Ganancia ML pasa null para ver todas.
+export function economicsView({ items = [], economics = [], listPrices = {}, skus = {}, seller = '', vat = 0.21, dollar = null, productCosts = {}, costStatus = {}, statuses = ['active'] } = {}) {
   const byId = new Map(economics.map((row) => [String(row.id), row]));
   const rows = [];
   for (const item of items) {
-    if (!item || item.status !== 'active' || (seller && String(item.seller_id) !== String(seller))) continue;
+    if (!item || (statuses && !statuses.includes(item.status)) || (seller && String(item.seller_id) !== String(seller))) continue;
     const e = byId.get(String(item.id)) || null;
     const units = Number(e?.units_30d) || 0;
     const perDay = units / 30;
@@ -99,4 +100,23 @@ export function economicsContext(view, nickname = {}, { max = 8 } = {}) {
   if (view.belowList.length) lines.push('- En ML queda menos que el precio de lista del cotizador:', ...view.belowList.slice(0, max).map((row) => `  · ${name(row)}: queda ${money(row.net)} por unidad (${row.netPct} % del precio) contra lista ${money(row.list.gross)} (${row.vsList} %)`));
   lines.push('- Las que más facturan:', ...view.selling.slice(0, 5).map((row) => `  · ${name(row)}: ${row.units} u., queda ${money(row.net)} por unidad (comisión ${row.feePct ?? '—'} %${row.shipping != null ? `, envío ${money(row.shipping)}` : ''})${row.margin != null && !row.checkCost ? `, margen ${money(row.margin)} + IVA (${row.marginPct} %)` : ''}`));
   return lines.join('\n');
+}
+
+// Gerencia → Ganancia ML (02/12): filtros de la tabla de TODAS las publicaciones.
+// ventas: '' | 'con' | 'sin' · costo: '' | 'con' | 'sin' · estado: '' (todas) | 'active' | 'paused'…
+export function filterEconomics(rows = [], { seller = '', ventas = '', costo = '', estado = '', query = '' } = {}) {
+  const needle = String(query || '').trim().toLowerCase();
+  return rows.filter((row) => (!seller || String(row.item.seller_id) === String(seller))
+    && (!ventas || (ventas === 'con' ? row.units > 0 : row.units === 0))
+    && (!costo || (costo === 'con' ? row.cost != null : row.cost == null))
+    && (!estado || row.item.status === estado)
+    && (!needle || `${row.item.title} ${row.item.id} ${row.sku} ${row.item.sku || ""}`.toLowerCase().includes(needle)))
+    .sort((a, b) => b.revenue - a.revenue || (Number(b.item.sold_quantity) || 0) - (Number(a.item.sold_quantity) || 0));
+}
+
+// Totales de lo filtrado: facturado, comisiones, envíos y lo que queda (solo las que vendieron en 30 días).
+export function economicsTotals(rows = []) {
+  const selling = rows.filter((row) => row.units > 0);
+  const totals = selling.reduce((sum, row) => ({ revenue: sum.revenue + row.revenue, fees: sum.fees + (row.feePerUnit || 0) * row.units, shipping: sum.shipping + (row.shipping || 0) * row.units }), { revenue: 0, fees: 0, shipping: 0 });
+  return { ...totals, net: totals.revenue - totals.fees - totals.shipping, selling: selling.length, total: rows.length };
 }

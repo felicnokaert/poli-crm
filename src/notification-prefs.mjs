@@ -7,7 +7,7 @@ export const NOTIFY_GROUPS = [
   ['Entregas', 'Novedades de Entregas (estado, guía, remito firmado, comentarios)'],
   ['Reclamos', 'Reclamos y quejas de Mercado Libre (pedidos con problemas)'],
   ['Stock mínimo', 'Tambores y máquinas/repuestos por debajo del stock mínimo'],
-  ['Alertas', 'Alertas de Mercado Libre, Shopify y del sistema'],
+  ['Alertas', 'Alertas de Mercado Libre, Shopify (también pedidos despachados, retirados o cancelados) y del sistema'],
   ['Avisos del equipo', 'Lo que el equipo avisa desde la app'],
   ['Clientes', 'Clientes de mi cartera sin mail'],
 ];
@@ -80,4 +80,18 @@ export function reclamosNews(rows = []) {
 // con la lista, no uno por producto (stock-minimo.mjs). Abre Stock → Hoja con el filtro «Bajo el mínimo».
 export function stockMinimoNews(filas = [], hoy = new Date().toISOString().slice(0, 10)) {
   return avisoMinimo(filas, hoy);
+}
+
+// 02/12 (Felipe): cambios de pedidos de Shopify (despachado, retirado, entregado, cancelado) en la campanita, grupo
+// Alertas. events = detail.events de crm_system_status «shopify-order-events» (lib/shopify-orders.mjs). Últimos 3 días.
+const ORDER_TEXT = { despachado: 'se despachó', retirado: 'lo retiraron', entregado: 'se entregó', cancelado: 'se canceló' };
+export function shopifyOrderNews(events = [], now = Date.now()) {
+  const since = now - 3 * 86400000;
+  return events.filter((event) => event && ORDER_TEXT[event.kind] && Date.parse(event.at) >= since).map((event) => ({
+    id: `shopify-pedido:${event.id}`,
+    kind: 'info', group: 'Alertas', view: 'shopify', shopifyTab: 'operacion',
+    title: `Shopify ${event.name || 'pedido'}: ${ORDER_TEXT[event.kind]}`,
+    detail: event.delivery === 'PICK_UP' ? 'retiro' : event.delivery === 'SHIPPING' ? 'envío' : '',
+    at: String(event.at || '').slice(0, 10), weight: event.kind === 'cancelado' ? 1 : 0,
+  }));
 }

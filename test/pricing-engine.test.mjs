@@ -32,7 +32,9 @@ test('parámetros: valores de fábrica marcados como ejemplo y limpieza de rango
   assert.equal(odd.defaultMargin, 500);
   assert.deepEqual(odd.tiers.map((row) => row.from), [1, 50]);
   assert.equal(tierFor(odd, 60).from, 50);
-  assert.equal(marginFor(cleanParams(params), { name: 'Resina RESINPLAST 1 kg' }).margin, 100);
+  // 02/12: la regla vieja por texto «resinplast» se migró a la familia RESINPLAST (selector, no texto libre).
+  assert.equal(marginFor(cleanParams(params), { family: 'RESINPLAST', name: 'Resina 1 kg' }).margin, 100);
+  assert.equal(marginFor(cleanParams(params), { name: 'Resina RESINPLAST 1 kg' }).margin, 50);
 });
 
 test('tipo de cliente desde la ficha y búsqueda por CUIT', () => {
@@ -125,4 +127,29 @@ test('un solo costo: compra y Contabilium mandan sobre lo cargado a mano; ARS se
   assert.equal(quote.body.result.costSource, 'compra');
   assert.deepEqual(costUsd({ cost: 15000, currency: 'ARS', source: 'compra' }, null, 1500), { usd: 10, source: 'compra' });
   assert.deepEqual(costUsd(null, { usd: 4 }), { usd: 4, source: 'motor' });
+});
+
+test('02/12: la base es el precio de lista; las reglas por familia, subfamilia y SKU ajustan sobre la lista', async () => {
+  const { ruleFor, migrateMargins, paramsDiff } = await import('../src/pricing-engine.mjs');
+  const p = cleanParams({ defaultListPercent: 0, rules: [
+    { level: 'familia', key: 'RESINPLAST', listPercent: -10, margin: 70 },
+    { level: 'subfamilia', key: 'RESINPLAST|Epoxi', listPercent: -5, margin: 60 },
+    { level: 'sku', key: 're-608-750', listPercent: 0, margin: 50 },
+  ], clientAdjust: { consumidor: 0 }, tiers: [{ from: 1, percent: 0 }], rounding: 0 });
+  const fam = computePrice({ listNet: 100, cost: 10, product: { family: 'RESINPLAST', subfamily: 'Poliester' }, params: p });
+  assert.equal(fam.net, 90);
+  assert.equal(fam.base, 'lista');
+  assert.equal(fam.steps[0].label, 'Precio de lista (USD sin IVA)');
+  assert.equal(computePrice({ listNet: 100, product: { family: 'RESINPLAST', subfamily: 'Epoxi' }, params: p }).net, 95);
+  assert.equal(ruleFor(p, { sku: 'RE-608-750', family: 'RESINPLAST', subfamily: 'Epoxi' }).level, 'sku');
+  // Sin precio de lista: costo + margen de la regla
+  assert.equal(computePrice({ cost: 10, product: { family: 'RESINPLAST' }, params: p }).net, 17);
+  assert.match(computePrice({ product: {}, params: p }).error, /lista ni costo/);
+  const { rules, changes } = migrateMargins([{ match: 'poliuretano', margin: 45 }, { match: 'raro', margin: 5 }]);
+  assert.deepEqual(rules.map((r) => [r.level, r.key, r.margin]), [['familia', 'POLIURETANOS', 45], ['texto', 'raro', 5]]);
+  assert.equal(changes[0].to, 'Familia POLIURETANOS');
+  assert.ok(paramsDiff(p, { ...p, rules: [...p.rules, { level: 'familia', key: 'PENOSIL', listPercent: 3, margin: 40 }] })[0].includes('PENOSIL'));
+  const shown = publicResult(computePrice({ listNet: 100, cost: 10, product: {}, params: p }));
+  assert.equal(shown.steps[0].value, 100, 'el precio de lista se muestra');
+  assert.ok(!JSON.stringify(shown).includes('Costo'));
 });

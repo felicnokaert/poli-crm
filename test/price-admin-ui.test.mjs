@@ -75,3 +75,27 @@ test('Precios y condiciones: el filtro «Solo precios raros» lista los que no c
     assert.ok(!screen.queryByText('OK-1'));
   } finally { globalThis.fetch = realFetch; cleanup(); }
 });
+
+test('02/12 Condiciones: reglas con selectores de familia, «qué cambia» antes de guardar y cliente por nombre o CUIT', async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    if (String(url).includes('/api/dolar')) return new Response(JSON.stringify({ rate: 1500 }), { status: 200 });
+    const body = JSON.parse(init.body || '{}');
+    if (body.op === 'get') return new Response(JSON.stringify({ ok: true, editor: true, params: (await import('../src/pricing-engine.mjs')).cleanParams({}), costs: {} }), { status: 200 });
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  };
+  try {
+    const tables = { catalog_products: [{ family: 'POLIURETANOS', subfamily: 'Espumas' }, { family: 'RESINPLAST', subfamily: 'Epoxi' }] };
+    render(React.createElement(PriceAdmin, { supabase: fakeSupabase(tables, []), who: 'felipe@grupopoliplast.com.ar', sections: ['motor', 'pagos', 'minimos', 'lote'], initialSection: 'motor' }));
+    await waitFor(() => assert.ok(document.querySelector('.pricing-rule')));
+    const text = document.body.textContent;
+    assert.match(text, /Cliente \(nombre o CUIT\)/);
+    assert.match(text, /Por familia, subfamilia o producto/);
+    assert.match(text, /«poliuretano» → Familia POLIURETANOS/);
+    await waitFor(() => assert.ok([...document.querySelectorAll('.pricing-rule select option')].some((option) => option.value === 'RESINPLAST|Epoxi' || option.value === 'POLIURETANOS')));
+    assert.ok(!document.querySelector('.pricing-diff'), 'sin cambios no hay nada para guardar');
+    const listInput = document.querySelector('.pricing-rule input[inputmode="decimal"]');
+    fireEvent.change(listInput, { target: { value: '-5' } });
+    await waitFor(() => assert.match(document.querySelector('.pricing-diff').textContent, /Familia POLIURETANOS: lista 0 → -5 %/));
+  } finally { globalThis.fetch = realFetch; cleanup(); }
+});

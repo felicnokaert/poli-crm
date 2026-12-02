@@ -5,8 +5,12 @@ import { Search } from "lucide-react";
 import { Pager, usePaged } from "./Pager.jsx";
 import { isDraftComprobante, withoutDrafts } from "./contabilium-draft.mjs";
 import { accessAllows, tabSubs } from "./team-access.mjs";
-import { AGING, COMPANIES, KINDS, agingMatches, balancesByClient, companyLabel, currencyOf, billingTotals, groupForPeriod, kindFilter, kindPrefix, money, periodLabel, pointsOfSale, signed, splitPointOfSale, periodRange } from "./billing-view.mjs";
+import { AGING, COMPANIES, KINDS, agingMatches, companyLabel, currencyOf, billingTotals, groupForPeriod, kindFilter, kindPrefix, money, periodLabel, pointsOfSale, signed, splitPointOfSale, periodRange } from "./billing-view.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
+import { arToday } from "./ar-date.mjs";
+import { STALE_DAYS, balanceMatches, balanceWeight, clientBalances, plural, sumBalances } from "./client-balances.mjs";
+import { loadSaldoCuits, loadSaldos } from "./balances-data.js";
+import { BalanceList } from "./BalanceDetail.jsx";
 
 const SIZE = 25;
 const PERIODS = [["30", "30 días"], ["60", "60 días"], ["90", "90 días"], ["365", "12 meses"], ["", "Todo"]];
@@ -171,65 +175,63 @@ function BillingTotals({ supabase, company, pos, kind, period, query }) {
   );
 }
 
-// Saldos por cobrar: facturas y notas de débito con saldo, agrupadas por cliente (las más viejas primero).
+// Saldos por cliente (02/12): lo que nos deben y lo que tienen a favor, con el desglose de comprobantes y el CUIT.
+// La cuenta es la de src/client-balances.mjs (las notas de crédito restan; pesos y dólares no se suman).
 function Balances({ supabase }) {
+  const today = arToday();
   const [state, setState] = useState({ rows: [], loading: true, error: "" });
+  const [cuits, setCuits] = useState(null);
   const [company, setCompany] = useState("");
   const [aging, setAging] = useState("");
   const [text, setText] = useState("");
   const [order, setOrder] = useState("saldo");
+  const [mode, setMode] = useState("deben");
+  const [open, setOpen] = useState("");
   useEffect(() => {
     let alive = true;
-    (async () => {
-      try {
-        const all = [];
-        for (let from = 0; from < 10000; from += 1000) {
-          const { data, error } = await withoutDrafts(supabase.from("contabilium_comprobantes").select("company,cliente_id,cliente,tipo,fecha,saldo,moneda").gt("saldo", 0.5).or("tipo.like.FC%,tipo.like.ND%")).order("fecha").range(from, from + 999);
-          if (error) throw error;
-          all.push(...(data || []));
-          if (!data || data.length < 1000) break;
-        }
-        if (alive) setState({ rows: all, loading: false, error: "" });
-      } catch (failure) {
-        if (alive) setState({ rows: [], loading: false, error: failure.message || String(failure) });
-      }
-    })();
+    loadSaldos(supabase)
+      .then((rows) => { if (alive) setState({ rows, loading: false, error: "" }); })
+      .catch((failure) => { if (alive) setState({ rows: [], loading: false, error: failure.message || String(failure) }); });
     return () => { alive = false; };
   }, [supabase]);
-  const groups = useMemo(() => balancesByClient(state.rows), [state.rows]);
+  const balances = useMemo(() => clientBalances(state.rows, { today }), [state.rows, today]);
+  useEffect(() => {
+    let alive = true;
+    if (!balances.clients.length) return undefined;
+    loadSaldoCuits(supabase, balances.clients).then((map) => { if (alive) setCuits(map); }).catch(() => {});
+    return () => { alive = false; };
+  }, [supabase, balances]);
+  // Lo que cumple los filtros (sin mirar «nos deben / a favor»): de acá salen las tarjetas.
+  const matching = useMemo(() => balances.clients.filter((client) => (!company || client.company === company) && balanceMatches(client, text, cuits?.get(client.key))), [balances, company, text, cuits]);
+  const sums = useMemo(() => sumBalances(matching), [matching]);
   const filtered = useMemo(() => {
-    const words = text.trim().toLowerCase();
-    const list = groups.filter((group) => (!company || group.company === company) && agingMatches(group.days, aging) && (!words || group.cliente.toLowerCase().includes(words)));
-    return list.sort(order === "dias" ? (a, b) => b.days - a.days : (a, b) => (b.currency === "USD" ? b.saldo * 1500 : b.saldo) - (a.currency === "USD" ? a.saldo * 1500 : a.saldo));
-  }, [groups, company, aging, text, order]);
-  const totals = useMemo(() => filtered.reduce((acc, group) => { acc[group.currency] = (acc[group.currency] || 0) + group.saldo; return acc; }, {}), [filtered]);
-  const paged = usePaged(filtered, SIZE, `${company}|${aging}|${text}|${order}`);
+    const list = matching.filter((client) => (mode === "favor" ? client.hasFavor : client.owes && agingMatches(client.days, aging)));
+    if (mode === "favor") return list.sort((a, b) => (b.favor.USD + b.favor.ARS / 1500) - (a.favor.USD + a.favor.ARS / 1500));
+    return list.sort(order === "dias" ? (a, b) => b.days - a.days : (a, b) => balanceWeight(b) - balanceWeight(a));
+  }, [matching, mode, aging, order]);
+  const paged = usePaged(filtered, SIZE, `${company}|${aging}|${text}|${order}|${mode}`);
   return (
     <section className="panel">
-      <p className="muted small">Facturas y notas de débito con saldo pendiente según Contabilium, por cliente. Se actualiza con la copia diaria de Contabilium.</p>
-      <div className="metric-grid billing-totals">
-        <article className="metric-card"><span>Por cobrar en pesos</span><strong>{money(totals.ARS || 0, "ARS")}</strong><small>{filtered.filter((group) => group.currency === "ARS").length} clientes</small></article>
-        <article className="metric-card"><span>Por cobrar en dólares</span><strong>{money(totals.USD || 0, "USD")}</strong><small>{filtered.filter((group) => group.currency === "USD").length} clientes</small></article>
+      <p className="muted small">Lo que debe cada cliente según Contabilium: facturas, notas de débito y ventas sin factura (COT) con saldo, <strong>menos</strong> sus notas de crédito sin usar. Pesos y dólares van separados. Tocá un cliente para ver qué comprobantes debe.</p>
+      <div className="metric-grid billing-totals balance-cards">
+        <article className="metric-card"><span>Por cobrar en dólares</span><strong>{money(sums.debe.USD, "USD")}</strong><small>{plural(sums.enDolares, "cliente", "clientes")}</small></article>
+        <article className="metric-card"><span>Por cobrar en pesos</span><strong>{money(sums.debe.ARS, "ARS")}</strong><small>{plural(sums.enPesos, "cliente", "clientes")}</small></article>
+        <article className="metric-card"><span>A favor de clientes</span><strong>{sums.favor.USD ? money(sums.favor.USD, "USD") : money(sums.favor.ARS, "ARS")}</strong><small>{sums.favor.USD && sums.favor.ARS ? `${money(sums.favor.ARS, "ARS")} · ` : ""}{plural(sums.conFavor, "cliente", "clientes")}</small></article>
+      </div>
+      {state.loading || state.error ? null : <p className="small">{plural(sums.deben, "cliente nos debe", "clientes nos deben")}. Todo junto en dólares: <strong>≈ {money(sums.usdEq, "USD")}</strong> <span className="muted">(cada comprobante en pesos al dólar de ese comprobante, ya descontado lo que está a favor{sums.usdEqPartial ? "; falta el dólar de algún comprobante" : ""}).</span></p>}
+      {sums.stale ? <p className="form-notice balance-stale-note">⚠ {plural(sums.stale, "saldo no se volvió a leer", "saldos no se volvieron a leer")} de Contabilium en los últimos {STALE_DAYS} días: pueden estar ya cobrados. Están marcados en el desglose.</p> : null}
+      <div className="segmented small" role="tablist" aria-label="Qué ver">
+        <button type="button" role="tab" aria-selected={mode === "deben"} className={mode === "deben" ? "selected" : ""} onClick={() => setMode("deben")}>Nos deben ({sums.deben})</button>
+        <button type="button" role="tab" aria-selected={mode === "favor"} className={mode === "favor" ? "selected" : ""} onClick={() => setMode("favor")}>A favor ({sums.conFavor})</button>
       </div>
       <div className="billing-filters">
-        <label className="search"><Search size={15} /><input value={text} onChange={(event) => setText(event.target.value)} placeholder="Buscar cliente" aria-label="Buscar cliente" /></label>
+        <label className="search"><Search size={15} /><input value={text} onChange={(event) => setText(event.target.value)} placeholder="Buscar cliente o CUIT" aria-label="Buscar cliente o CUIT" /></label>
         <select value={company} onChange={(event) => setCompany(event.target.value)} aria-label="Empresa"><option value="">Todas las empresas</option>{COMPANIES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
-        <select value={aging} onChange={(event) => setAging(event.target.value)} aria-label="Antigüedad">{AGING.map(([id, label]) => <option key={id || "todas"} value={id}>{label}</option>)}</select>
-        <select value={order} onChange={(event) => setOrder(event.target.value)} aria-label="Orden"><option value="saldo">Mayor saldo primero</option><option value="dias">Más viejo primero</option></select>
+        {mode === "deben" ? <select value={aging} onChange={(event) => setAging(event.target.value)} aria-label="Antigüedad">{AGING.map(([id, label]) => <option key={id || "todas"} value={id}>{label}</option>)}</select> : null}
+        {mode === "deben" ? <select value={order} onChange={(event) => setOrder(event.target.value)} aria-label="Orden"><option value="saldo">Mayor saldo primero</option><option value="dias">Más viejo primero</option></select> : null}
       </div>
-      {state.error ? <p className="form-notice">No se pudo leer: {state.error}</p> : state.loading ? <p className="muted">Leyendo saldos…</p> : filtered.length === 0 ? <p className="muted">Nada pendiente con esos filtros.</p> : (
-        <div className="table-scroll"><table className="billing-table">
-          <thead><tr><th scope="col">Cliente</th><th scope="col">Empresa</th><th scope="col" className="num">Comprobantes</th><th scope="col" className="num">Más viejo</th><th scope="col" className="num">Saldo</th></tr></thead>
-          <tbody>{paged.rows.map((group) => (
-            <tr key={group.key}>
-              <td data-label="Cliente"><strong>{group.cliente}</strong></td>
-              <td data-label="Empresa" className="small">{companyLabel(group.company)}</td>
-              <td data-label="Comprobantes" className="num">{group.count}</td>
-              <td data-label="Más viejo" className={`num${group.days > 90 ? " billing-due" : ""}`}>{group.days} días</td>
-              <td data-label="Saldo" className="num"><strong>{money(group.saldo, group.currency)}</strong></td>
-            </tr>
-          ))}</tbody>
-        </table></div>
+      {state.error ? <p className="form-notice">No se pudo leer: {state.error}</p> : state.loading ? <p className="muted">Leyendo saldos…</p> : filtered.length === 0 ? <p className="muted">Nada con esos filtros.</p> : (
+        <BalanceList clients={paged.rows} cuits={cuits} mode={mode} open={open} onToggle={setOpen} companyLabel={companyLabel} />
       )}
       <Pager paged={paged} label="clientes" />
     </section>

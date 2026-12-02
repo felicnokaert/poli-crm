@@ -60,7 +60,7 @@ export function conciliar({ facturas = [], remitos = [], vinculos = [] } = {}) {
   for (const x of grupos.values()) {
     const porFecha = (a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')) || String(a.numero || '').localeCompare(String(b.numero || ''));
     const fcs = x.fc.slice().sort(porFecha);
-    const lineas = fcs.flatMap((f) => (f.lineas || []).filter((l) => !noEsProducto(l)).map((l) => ({ factura: f.id, pv: puntoDeVenta(f.numero), sku: normSku(l.sku), nombre: l.nombre || l.sku, facturado: Number(l.cantidad) || 0, confirmado: 0, sugerido: 0, nc: 0, sugerencias: [] })));
+    const lineas = fcs.flatMap((f) => (f.lineas || []).filter((l) => !noEsProducto(l)).map((l) => ({ factura: f.id, pv: puntoDeVenta(f.numero), sku: normSku(l.sku), nombre: l.nombre || l.sku, facturado: Number(l.cantidad) || 0, unitUsd: Number(l.cantidad) && Number(l.usd) ? Math.abs(Number(l.usd)) / Math.abs(Number(l.cantidad)) : 0, confirmado: 0, sugerido: 0, nc: 0, sugerencias: [] })));
     const skus = [...new Set(lineas.map((l) => l.sku))];
     // renglones de remito con su producto y cantidad
     const rlineas = x.rem.slice().sort(porFecha).flatMap((r) => (r.items || []).filter((it) => !/descuento/i.test(String(it.codigo || ''))).map((it) => ({ remito: r.id, pv: puntoDeVenta(r.numero), sku: skuDeRenglon(it, skus), texto: `${it.codigo || ''} ${it.descripcion || ''}`.trim(), cantidad: Number(it.cantidad) || 0, confirmado: 0, sugerido: 0 })));
@@ -90,7 +90,7 @@ export function conciliar({ facturas = [], remitos = [], vinculos = [] } = {}) {
       }
     });
     const fOut = fcs.map((f) => {
-      const ls = lineas.filter((l) => l.factura === f.id).map((l) => ({ sku: l.sku, nombre: l.nombre, facturado: l.facturado, confirmado: l.confirmado, sugerido: l.sugerido, nc: l.nc, pendiente: Math.max(0, l.facturado - l.confirmado - l.sugerido - l.nc), sugerencias: l.sugerencias }));
+      const ls = lineas.filter((l) => l.factura === f.id).map((l) => ({ sku: l.sku, nombre: l.nombre, unitUsd: l.unitUsd, facturado: l.facturado, confirmado: l.confirmado, sugerido: l.sugerido, nc: l.nc, pendiente: Math.max(0, l.facturado - l.confirmado - l.sugerido - l.nc), sugerencias: l.sugerencias }));
       const tot = (k) => ls.reduce((s, l) => s + l[k], 0);
       const facturado = tot('facturado'); const confirmado = tot('confirmado') + tot('nc'); const sugerido = tot('sugerido'); const pendiente = tot('pendiente');
       const estado = pendiente <= 0 && sugerido <= 0 ? 'compensada' : pendiente <= 0 ? 'por-confirmar' : confirmado + sugerido > 0 ? 'parcial' : 'pendiente';
@@ -103,7 +103,7 @@ export function conciliar({ facturas = [], remitos = [], vinculos = [] } = {}) {
     const rOut = x.rem.slice().sort(porFecha).map((r) => {
       const ls = rlineas.filter((l) => l.remito === r.id).map((l) => ({ ...l, sinFactura: Math.max(0, l.cantidad - l.confirmado - l.sugerido) }));
       const sinFactura = ls.reduce((s, l) => s + l.sinFactura, 0); const sugerido = ls.reduce((s, l) => s + l.sugerido, 0);
-      return { id: r.id, numero: r.numero, fecha: r.fecha, deposito: r.deposito || '', tercero: esDepositoTercero(r.deposito), lineas: ls, sinFactura, sugerido, estado: sinFactura > 0 ? 'sin-factura' : sugerido > 0 ? 'por-confirmar' : 'compensado' };
+      return { id: r.id, numero: r.numero, fecha: r.fecha, vendedor: r.vendedor || '', deposito: r.deposito || '', tercero: esDepositoTercero(r.deposito), lineas: ls, sinFactura, sugerido, estado: sinFactura > 0 ? 'sin-factura' : sugerido > 0 ? 'por-confirmar' : 'compensado' };
     });
     if (!fVisibles.length && !rOut.length) continue;
     clientes.push({ clave: x.clave, cuit: x.cuit, cliente: x.cliente, facturas: fVisibles, remitos: rOut, pendiente: fVisibles.filter((f) => f.estado === 'pendiente' || f.estado === 'parcial').length, sinFactura: rOut.filter((r) => r.estado === 'sin-factura').length, porConfirmar: fVisibles.filter((f) => f.estado === 'por-confirmar').length + rOut.filter((r) => r.estado === 'por-confirmar').length });
@@ -172,3 +172,66 @@ export function motivoSinConfirmar(remito = {}, facturas = []) {
   return 'Sus facturas abiertas no tienen pendiente de estos productos: usá «Asociar factura» o «No lleva factura».';
 }
 
+
+// ── 02/12 (Felipe: «controlar si el cliente se llevó o no se llevó») ─────────────────────────────────────────────
+
+/** Semáforo por antigüedad del pendiente (días desde la factura más vieja con algo sin retirar). */
+export const semaforoDias = (dias) => (dias == null ? '' : dias > 30 ? 'rojo' : dias >= 15 ? 'amarillo' : 'verde');
+const diasEntre = (desde, hoy) => (desde ? Math.max(0, Math.round((Date.parse(`${hoy}T12:00:00Z`) - Date.parse(`${String(desde).slice(0, 10)}T12:00:00Z`)) / 86400000)) : null);
+
+/** Por cliente: facturado vs. entregado vs. pendiente, en unidades y en USD (neto), y cuántos días lleva lo pendiente. */
+export function resumenCliente(c = {}, hoy = new Date().toISOString().slice(0, 10)) {
+  const r = { facturado: 0, entregado: 0, pendiente: 0, usd: { facturado: 0, entregado: 0, pendiente: 0 }, diasPendiente: null, semaforo: '' };
+  let masVieja = '';
+  for (const f of c.facturas || []) {
+    for (const l of f.lineas || []) {
+      const entregado = (l.confirmado || 0) + (l.sugerido || 0) + (l.nc || 0);
+      r.facturado += l.facturado || 0;
+      r.entregado += entregado;
+      r.pendiente += l.pendiente || 0;
+      const u = l.unitUsd || 0;
+      r.usd.facturado += u * (l.facturado || 0);
+      r.usd.entregado += u * entregado;
+      r.usd.pendiente += u * (l.pendiente || 0);
+    }
+    if (f.pendiente > 0 && (!masVieja || String(f.fecha) < masVieja)) masVieja = String(f.fecha || '');
+  }
+  for (const k of Object.keys(r.usd)) r.usd[k] = Math.round(r.usd[k] * 100) / 100;
+  r.diasPendiente = r.pendiente > 0 ? diasEntre(masVieja, hoy) : null;
+  r.semaforo = semaforoDias(r.diasPendiente);
+  return r;
+}
+
+/** «Se llevó todo» o «Se llevó parte» SIN remito: se guarda como una entrega más (remito_id «retiro:…») con quién y cuándo
+ *  (lo pone la base). No mueve stock: queda marcado para hacer el remito. cantidades: { SKU: n } (sin cantidades = todo). */
+export function vinculosRetiro(factura = {}, cantidades = null, { ahora = Date.now() } = {}) {
+  const todo = !cantidades;
+  const id = `retiro:${factura.id}:${ahora}`;
+  return (factura.lineas || []).filter((l) => l.pendiente > 0).map((l) => {
+    const pedido = todo ? l.pendiente : Math.min(l.pendiente, Math.max(0, Number(cantidades[l.sku]) || 0));
+    return pedido > 0 ? { factura_id: factura.id, factura_numero: factura.numero, remito_id: id, sku: l.sku, cantidad: pedido, motivo: todo ? 'Se llevó todo (sin remito)' : 'Se llevó parte (sin remito)' } : null;
+  }).filter(Boolean);
+}
+export const esRetiroSinRemito = (remitoId = '') => String(remitoId).startsWith('retiro:');
+
+/** Historial del cliente: cada entrega guardada (con remito o «sin remito»), de la más nueva a la más vieja. */
+export function historialCliente(c = {}, vinculos = []) {
+  const facturas = new Map((c.facturas || []).map((f) => [f.id, f]));
+  const remitos = new Map((c.remitos || []).map((r) => [r.id, r]));
+  const grupos = new Map();
+  for (const v of vinculos) {
+    if (!facturas.has(v.factura_id) && !remitos.has(v.remito_id)) continue;
+    const k = `${v.remito_id}|${v.factura_id || ''}`;
+    if (!grupos.has(k)) grupos.set(k, { fecha: v.created_at || '', por: v.created_by || '', factura: facturas.get(v.factura_id)?.numero || v.factura_numero || '', remito: esRetiroSinRemito(v.remito_id) ? '' : remitos.get(v.remito_id)?.numero || '', sinRemito: esRetiroSinRemito(v.remito_id), motivo: v.motivo || '', productos: [] });
+    if (v.sku) grupos.get(k).productos.push({ sku: v.sku, cantidad: Number(v.cantidad) || 0 });
+  }
+  return [...grupos.values()].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+}
+
+/** Quién ve montos en USD: administración y gerencia siempre; el comercial solo de SUS clientes; Expedición nunca. */
+export function puedeVerMontos({ rol = '', email = '', esAdmin = false } = {}, cliente = {}) {
+  if (rol === 'expedicion') return false;
+  if (esAdmin || rol === 'admin' || rol === 'administrativo') return true;
+  const mio = String(email || '').toLowerCase();
+  return Boolean(mio) && (cliente.remitos || []).some((r) => String(r.vendedor || '').toLowerCase() === mio);
+}

@@ -2,8 +2,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { conteoDb } from "./conteo-db.js";
 import { ubicacionesDe } from "./preparar.mjs";
 import { armarDeposito, colorFamilia, maqueta } from "./deposito3d.mjs";
+import { MEDIDAS_ESTANDAR, medidasDe } from "./deposito3d-config.mjs";
 import { latestCounts, stockNow, depotSlot } from "../stock-model.mjs";
 
+// Medidas cambiadas a mano (por depósito), guardadas en este navegador hasta que estén las reales en la configuración.
+const CLAVE_MEDIDAS = "poliplast-deposito3d-medidas";
+const leerMedidas = () => { try { return JSON.parse(localStorage.getItem(CLAVE_MEDIDAS) || "{}") || {}; } catch { return {}; } };
+const CAMPOS = [["alto", "Altura del rack (m)"], ["niveles", "Niveles (piso + altura)"], ["moduloLargo", "Largo del módulo (m)"], ["columna", "Ancho de columna (m)"], ["profundidad", "Profundidad (m)"], ["pasillo", "Pasillo (m)"]];
+
+// 02/12 v2: racks reales (columnas azules, largueros naranjas, 3 niveles, 2 pallets por nivel y módulo).
 // Depósito 3D (01/12, Felipe), versión 1 esquemática: zonas A, B, C, D y P con sus pasillos y lo contado en cada uno,
 // ordenado por familia. Three.js se carga recién al abrir esta pantalla (no pesa en el arranque de la app).
 // Girar con un dedo, acercar con dos, tocar un pasillo para ver su lista. Solo mira: no cambia nada.
@@ -25,6 +32,14 @@ export function Deposito3D({ supabase = null, deposito = "" }) {
   const [dep, setDep] = useState(() => (depotSlot(deposito) === "mdq" ? "mdq" : "vd"));
   const [datos, setDatos] = useState(null);
   const [elegido, setElegido] = useState("");
+  const [propias, setPropias] = useState(leerMedidas);
+  const medidas = useMemo(() => medidasDe(dep, propias[dep]), [dep, propias]);
+  const cambiarMedida = (campo, valor) => setPropias((todas) => {
+    const sig = { ...todas, [dep]: { ...(todas[dep] || {}), [campo]: valor } };
+    try { localStorage.setItem(CLAVE_MEDIDAS, JSON.stringify(sig)); } catch { /* solo esta visita */ }
+    return sig;
+  });
+  const medidasEstandar = () => setPropias((todas) => { const sig = { ...todas }; delete sig[dep]; try { localStorage.setItem(CLAVE_MEDIDAS, JSON.stringify(sig)); } catch { /* */ } return sig; });
   useEffect(() => {
     let vivo = true;
     (async () => {
@@ -58,7 +73,7 @@ export function Deposito3D({ supabase = null, deposito = "" }) {
     <section className="panel deposito-3d">
       <div className="panel-head">
         <div><h2 className="visually-hidden">Depósito 3D</h2>
-          <p className="muted small">Versión esquemática: zonas y pasillos de la configuración de Etiquetas, con lo último contado en cada uno, ordenado por familia. Las medidas reales llegan con las fotos.</p></div>
+          <p className="muted small">Racks de {medidas.niveles} niveles con medidas estándar (cambialas en «Medidas»).</p></div>
       </div>
       <div className="segmented" role="tablist" aria-label="Depósito">
         {DEPOS.map(([id, nombre]) => <button key={id} type="button" role="tab" aria-selected={dep === id} className={dep === id ? "selected" : ""} onClick={() => setDep(id)}>{nombre}</button>)}
@@ -66,9 +81,19 @@ export function Deposito3D({ supabase = null, deposito = "" }) {
       {!datos ? <p className="muted">Leyendo conteos y ubicaciones…</p> : datos.error ? <p className="form-notice">No se pudo leer la app de conteo ({datos.error}).</p> : (
         <>
           <p className="small d3-resumen">{modelo.total} productos contados · {modelo.ubicados} con zona y pasillo · {modelo.total - modelo.ubicados} sin ubicar{modelo.total && modelo.ubicados === 0 ? " (todavía no hay zonas y pasillos cargados: se cargan en Etiquetas → Qué falta preparar → Editar)" : ""}</p>
-          <Escena modelo={modelo} elegido={elegido} onElegir={setElegido} />
+          <Escena modelo={modelo} medidas={medidas} elegido={elegido} onElegir={setElegido} />
           <p className="muted small">Girá con un dedo (o el mouse), acercá con dos dedos (o la rueda) y tocá un pasillo para ver qué hay.</p>
           {actual ? <ListaPasillo pasillo={actual} onCerrar={() => setElegido("")} /> : null}
+          <details className="d3-medidas">
+            <summary>Medidas ({medidas.niveles} niveles · {String(medidas.alto).replace(".", ",")} m de alto · pasillo {String(medidas.pasillo).replace(".", ",")} m)</summary>
+            <p className="muted small">Estándar hasta que lleguen las medidas reales: módulo de 2,70 m (2 pallets Arlog de 1,00 × 1,20 por nivel) + 0,10 m de columna. Lo que cambies acá queda guardado en este navegador.</p>
+            <div className="d3-medidas-grid">
+              {CAMPOS.map(([campo, etiqueta]) => (
+                <label key={campo}>{etiqueta}<input type="number" inputMode="decimal" step={campo === "niveles" ? 1 : 0.05} min={campo === "niveles" ? 1 : 0.05} value={propias[dep]?.[campo] ?? medidas[campo]} onChange={(e) => cambiarMedida(campo, e.target.value)} /></label>
+              ))}
+            </div>
+            <button type="button" className="ghost" onClick={medidasEstandar}>Volver a las estándar ({MEDIDAS_ESTANDAR.alto} m, {MEDIDAS_ESTANDAR.niveles} niveles, pasillo {String(MEDIDAS_ESTANDAR.pasillo).replace(".", ",")} m)</button>
+          </details>
           <details className="d3-indice">
             <summary>Todos los pasillos ({todos.length})</summary>
             <div className="d3-chips">{todos.map((p) => <button key={p.id} type="button" className={`d3-chip${p.id === elegido ? " on" : ""}`} onClick={() => setElegido(p.id)}>{p.zona === "Sin ubicar" ? p.num : `${p.zona}-${p.num}`} <b>{p.productos.length}</b></button>)}</div>
@@ -102,11 +127,16 @@ function ListaPasillo({ pasillo, onCerrar }) {
 }
 
 // La escena: se arma con Three.js importado recién acá. Si el equipo no tiene WebGL, queda la lista de pasillos.
-function Escena({ modelo, elegido, onElegir }) {
+// 02/12: realista (ver deposito3d-escena.js) + modo «Caminar por el pasillo» con la cámara a la altura de una persona.
+const OJOS = 1.65;
+function Escena({ modelo, medidas, elegido, onElegir }) {
   const caja = useRef(null);
   const estado = useRef({});
   const [error, setError] = useState("");
-  const plano = useMemo(() => maqueta(modelo), [modelo]);
+  const [caminando, setCaminando] = useState(false);
+  const [pasilloActual, setPasilloActual] = useState(0);
+  const [nPasillos, setNPasillos] = useState(0);
+  const plano = useMemo(() => maqueta(modelo, medidas), [modelo, medidas]);
 
   useEffect(() => {
     let vivo = true;
@@ -115,22 +145,27 @@ function Escena({ modelo, elegido, onElegir }) {
       try {
         const THREE = await import("three");
         const { OrbitControls } = await import("three/examples/jsm/controls/OrbitControls.js");
+        const { construirEscena } = await import("./deposito3d-escena.js");
         if (!vivo || !caja.current) return;
         const el = caja.current;
         const oscuro = document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
-        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-        renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+        // En el celular: sin sombras y con menos píxeles, para ir a 30 cuadros por segundo o más.
+        const chico = (el.clientWidth || 400) < 760;
+        const renderer = new THREE.WebGLRenderer({ antialias: !chico, alpha: true, powerPreference: "high-performance" });
+        renderer.setPixelRatio(Math.min(chico ? 1.5 : 2, window.devicePixelRatio || 1));
+        renderer.shadowMap.enabled = !chico;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         el.appendChild(renderer.domElement);
         const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
-        const centro = new THREE.Vector3(plano.ancho / 2, 0, plano.largo / 2);
-        // Encuadre: entra todo el ancho del depósito en pantalla (en el celular, vertical, hace falta alejarse más).
-        const direccion = new THREE.Vector3(-0.15, 0.75, 0.9).normalize();
+        scene.fog = new THREE.Fog(oscuro ? 0x1f1f23 : 0xeef0ee, 40, 160);
+        const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 400);
+        const centro = new THREE.Vector3(plano.ancho / 2, plano.alto * 0.3, plano.largo / 2);
+        const direccion = new THREE.Vector3(-0.3, 0.75, 1).normalize();
         let movido = false;
         const encuadrar = (aspecto) => {
           const vfov = (camera.fov * Math.PI) / 180;
           const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspecto);
-          const dist = Math.max(6, ((plano.ancho + 3) / 2) / Math.tan(hfov / 2), ((plano.largo + 4) / 2) / Math.tan(vfov / 2));
+          const dist = 1.15 * Math.max(6, ((plano.ancho + 6) / 2) / Math.tan(hfov / 2), ((Math.max(plano.largo, plano.alto) + 6) / 2) / Math.tan(vfov / 2));
           camera.position.copy(centro).addScaledVector(direccion, dist);
           return dist;
         };
@@ -138,66 +173,62 @@ function Escena({ modelo, elegido, onElegir }) {
         const controls = new OrbitControls(camera, renderer.domElement);
         controls.target.copy(centro);
         controls.enableDamping = true;
-        controls.maxPolarAngle = Math.PI / 2.1;
-        controls.minDistance = 3;
+        controls.maxPolarAngle = Math.PI / 2.05;
+        controls.minDistance = 0.5;
         controls.maxDistance = dist * 3;
-        scene.add(new THREE.HemisphereLight(0xffffff, oscuro ? 0x222222 : 0xbbbbbb, 1.1));
-        const sol = new THREE.DirectionalLight(0xffffff, 0.9);
-        sol.position.set(centro.x + 10, 20, centro.z + 10);
-        scene.add(sol);
-        // Piso
-        const piso = new THREE.Mesh(new THREE.BoxGeometry(plano.ancho + 4, 0.05, plano.largo + 5), new THREE.MeshLambertMaterial({ color: oscuro ? 0x2a2a2e : 0xe9e9ec }));
-        piso.position.set(centro.x, -0.03, centro.z - 0.5);
-        scene.add(piso);
-        const texto = (t, { size = 64, color = oscuro ? "#f4f4f5" : "#18181b" } = {}) => {
-          const c = document.createElement("canvas");
-          const ctx = c.getContext("2d");
-          ctx.font = `700 ${size}px system-ui, sans-serif`;
-          c.width = Math.ceil(ctx.measureText(t).width + 24);
-          c.height = size + 24;
-          const g = c.getContext("2d");
-          g.font = `700 ${size}px system-ui, sans-serif`;
-          g.fillStyle = color;
-          g.textBaseline = "middle";
-          g.fillText(t, 12, c.height / 2);
-          const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
-          sprite.scale.set(c.width / c.height * 0.6, 0.6, 1);
-          return sprite;
-        };
-        const tocables = [];
-        const marcos = new Map();
-        for (const b of plano.cajas) {
-          if (b.piso) continue;
-          const grupo = new THREE.Group();
-          grupo.position.set(b.x, 0, b.z);
-          // Estantes por familia: tramos a lo largo del rack, proporcionales a cuántos productos hay de cada una.
-          const total = b.estantes.reduce((n, f) => n + f.n, 0) || 1;
-          let z0 = -b.d / 2;
-          if (!b.estantes.length) {
-            const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, 0.3, b.d), new THREE.MeshLambertMaterial({ color: oscuro ? 0x3f3f46 : 0xd4d4d8 }));
-            m.position.y = 0.15; m.userData.id = b.id; grupo.add(m); tocables.push(m);
-          }
-          for (const f of b.estantes) {
-            const largo = (b.d * f.n) / total;
-            const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, Math.max(0.05, largo - 0.04)), new THREE.MeshLambertMaterial({ color: colorFamilia(f.familia) }));
-            m.position.set(0, b.h / 2, z0 + largo / 2);
-            m.userData.id = b.id;
-            grupo.add(m); tocables.push(m);
-            z0 += largo;
-          }
-          const marco = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(b.w + 0.12, Math.max(b.h, 0.3) + 0.12, b.d + 0.12)), new THREE.LineBasicMaterial({ color: 0xed1c24 }));
-          marco.position.y = Math.max(b.h, 0.3) / 2;
-          marco.visible = false;
-          grupo.add(marco);
-          marcos.set(b.id, marco);
-          const et = texto(b.etiqueta, { size: 56 });
-          et.position.set(0, Math.max(b.h, 0.3) + 0.5, -b.d / 2);
-          grupo.add(et);
-          scene.add(grupo);
-        }
-        for (const e of plano.etiquetas) { const s = texto(e.texto, { size: 72, color: "#ed1c24" }); s.position.set(e.x, 0.6, e.z); s.scale.multiplyScalar(1.4); scene.add(s); }
         controls.addEventListener("start", () => { movido = true; });
+        // Luz: cielo + una luz principal con sombra suave (solo compu)
+        scene.add(new THREE.HemisphereLight(0xffffff, oscuro ? 0x2a2a2a : 0x8a8a8a, oscuro ? 0.9 : 1.1));
+        const sol = new THREE.DirectionalLight(0xffffff, 1.4);
+        sol.position.set(centro.x - 12, 30, centro.z + 18);
+        sol.target.position.copy(centro);
+        sol.castShadow = !chico;
+        if (!chico) {
+          sol.shadow.mapSize.set(1024, 1024);
+          const r = Math.max(plano.ancho, plano.largo) / 2 + 6;
+          Object.assign(sol.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 90 });
+          sol.shadow.radius = 4;
+          sol.shadow.bias = -0.0005;
+        }
+        scene.add(sol, sol.target);
+        const armado = construirEscena(THREE, scene, plano, { oscuro, sombras: !chico });
+        estado.current.marcos = armado.marcos;
+        estado.current.pasillos = armado.pasillos;
+        setNPasillos(armado.pasillos.length);
+        // Caminar: ojos a 1,65 m, mirando por el pasillo; el giro es con el dedo (la cámara gira sobre sí misma).
+        const vistaGeneral = { pos: new THREE.Vector3(), target: new THREE.Vector3() };
+        estado.current.caminar = (i) => {
+          const pas = armado.pasillos[i];
+          if (!pas) return;
+          if (!estado.current.caminando) { vistaGeneral.pos.copy(camera.position); vistaGeneral.target.copy(controls.target); }
+          estado.current.caminando = true;
+          movido = true;
+          camera.position.set(pas.x, OJOS, pas.largo + 2.5);
+          controls.target.set(pas.x, OJOS, pas.largo + 2.4);
+          controls.minDistance = 0.05; controls.maxDistance = 0.2;
+          controls.maxPolarAngle = Math.PI * 0.85; controls.minPolarAngle = Math.PI * 0.15;
+          controls.enablePan = false; controls.enableZoom = false;
+          controls.update();
+          estado.current.avanzar(2.4);
+        };
+        estado.current.avanzar = (metros) => {
+          const adelante = new THREE.Vector3().subVectors(controls.target, camera.position).setY(0).normalize().multiplyScalar(metros);
+          camera.position.add(adelante); controls.target.add(adelante);
+        };
+        estado.current.girar = (grados) => {
+          const rel = new THREE.Vector3().subVectors(controls.target, camera.position).applyAxisAngle(new THREE.Vector3(0, 1, 0), (grados * Math.PI) / 180);
+          controls.target.copy(camera.position).add(rel);
+        };
+        estado.current.salir = () => {
+          estado.current.caminando = false;
+          camera.position.copy(vistaGeneral.pos); controls.target.copy(vistaGeneral.target);
+          controls.minDistance = 0.5; controls.maxDistance = dist * 3;
+          controls.minPolarAngle = 0; controls.maxPolarAngle = Math.PI / 2.05;
+          controls.enablePan = true; controls.enableZoom = true;
+        };
+        let sucio = true;
         const ajustar = () => {
+          sucio = true;
           const w = el.clientWidth || 300; const h = el.clientHeight || 300;
           renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
           if (!movido) { const d = encuadrar(camera.aspect); controls.maxDistance = Math.max(controls.maxDistance, d * 2); }
@@ -213,15 +244,24 @@ function Escena({ modelo, elegido, onElegir }) {
           if (!inicio || Math.hypot(ev.clientX - inicio.x, ev.clientY - inicio.y) > 8) return;
           const r = renderer.domElement.getBoundingClientRect();
           ray.setFromCamera(new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), camera);
-          const hit = ray.intersectObjects(tocables, false)[0];
+          const hit = ray.intersectObjects(armado.tocables, false)[0];
           if (hit) estado.current.onElegir?.(hit.object.userData.id);
         };
         renderer.domElement.addEventListener("pointerdown", abajo);
         renderer.domElement.addEventListener("pointerup", arriba);
+        // Solo dibuja cuando algo cambia (la cámara se mueve): el celular no se calienta con la pantalla quieta.
         let frame = 0;
-        const loop = () => { controls.update(); renderer.render(scene, camera); frame = requestAnimationFrame(loop); };
+        controls.addEventListener("change", () => { sucio = true; });
+        estado.current.redibujar = () => { sucio = true; };
+        let cuadros = 0; let desde = performance.now();
+        const loop = () => {
+          controls.update();
+          if (sucio) { renderer.render(scene, camera); sucio = false; cuadros += 1; }
+          const ahora = performance.now();
+          if (ahora - desde > 1000) { el.dataset.fps = String(Math.round((cuadros * 1000) / (ahora - desde))); cuadros = 0; desde = ahora; }
+          frame = requestAnimationFrame(loop);
+        };
         loop();
-        estado.current.marcos = marcos;
         limpiar = () => {
           cancelAnimationFrame(frame);
           ro.disconnect();
@@ -229,17 +269,41 @@ function Escena({ modelo, elegido, onElegir }) {
           renderer.domElement.removeEventListener("pointerup", arriba);
           controls.dispose();
           scene.traverse((o) => { o.geometry?.dispose?.(); if (o.material) { o.material.map?.dispose?.(); o.material.dispose?.(); } });
+          for (const r of armado.recursos) r.dispose?.();
           renderer.dispose();
           renderer.domElement.remove();
+          estado.current = {};
         };
       } catch (e) { if (vivo) setError(String(e?.message || e)); }
     })();
-    return () => { vivo = false; limpiar(); };
+    return () => { vivo = false; limpiar(); setCaminando(false); };
   }, [plano]);
 
   estado.current.onElegir = onElegir;
-  useEffect(() => { for (const [id, m] of estado.current.marcos || []) m.visible = id === elegido; }, [elegido, plano]);
+  useEffect(() => { for (const [id, m] of estado.current.marcos || []) m.visible = id === elegido; estado.current.redibujar?.(); }, [elegido, plano]);
 
+  const irA = (i) => { const n = estado.current.pasillos?.length || 0; if (!n) return; const k = ((i % n) + n) % n; setPasilloActual(k); setCaminando(true); estado.current.caminar?.(k); estado.current.redibujar?.(); };
+  const mover = (fn) => { fn(); estado.current.redibujar?.(); };
   if (error) return <p className="form-notice small">Este equipo no puede mostrar la vista 3D ({error}). Usá la lista de pasillos de abajo.</p>;
-  return <div className="d3-escena" ref={caja} role="img" aria-label="Maqueta 3D del depósito: tocá un pasillo para ver su lista" />;
+  return (
+    <div className="d3-escena-wrap">
+      <div className="d3-escena" ref={caja} role="img" aria-label="Maqueta 3D del depósito: tocá un pasillo para ver su lista" />
+      <div className="d3-controles">
+        {!caminando ? (
+          <button type="button" className="secondary" disabled={!nPasillos} onClick={() => irA(pasilloActual)}>🚶 Caminar por el pasillo</button>
+        ) : (
+          <>
+            <span className="small d3-donde">Pasillo {estado.current.pasillos?.[pasilloActual]?.titulo || ""}</span>
+            <button type="button" className="secondary" aria-label="Pasillo anterior" onClick={() => irA(pasilloActual - 1)}>◀◀</button>
+            <button type="button" className="secondary" aria-label="Girar a la izquierda" onClick={() => mover(() => estado.current.girar?.(30))}>↺</button>
+            <button type="button" className="secondary" aria-label="Avanzar" onClick={() => mover(() => estado.current.avanzar?.(1.5))}>▲</button>
+            <button type="button" className="secondary" aria-label="Retroceder" onClick={() => mover(() => estado.current.avanzar?.(-1.5))}>▼</button>
+            <button type="button" className="secondary" aria-label="Girar a la derecha" onClick={() => mover(() => estado.current.girar?.(-30))}>↻</button>
+            <button type="button" className="secondary" aria-label="Pasillo siguiente" onClick={() => irA(pasilloActual + 1)}>▶▶</button>
+            <button type="button" className="primary" onClick={() => { setCaminando(false); mover(() => estado.current.salir?.()); }}>Ver todo</button>
+          </>
+        )}
+      </div>
+    </div>
+  );
 }

@@ -1,3 +1,4 @@
+import { isDraftComprobante } from './contabilium-draft.mjs';
 // Base limpia de clientes calculada desde los comprobantes de Contabilium (copia de solo lectura en
 // contabilium_comprobantes). Para cada Empresa del CRM: última compra, cantidad de compras, estado
 // (activo, dormido, inactivo), frecuencia, "cliente grande" y razones sociales vinculadas.
@@ -109,6 +110,7 @@ export function buildCustomerBase(rows = [], clients = [], { today = new Date().
     return acc.get(clientId);
   };
   for (const row of rows) {
+    if (isDraftComprobante(row)) continue; // 2/12: borrador de Contabilium (sin emitir): no es venta
     const tipo = String(row.tipo || '').toUpperCase();
     const isSale = INVOICE.test(tipo);
     const isCredit = CREDIT.test(tipo);

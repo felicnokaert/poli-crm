@@ -3235,3 +3235,38 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .gerencia-canal, .gerencia-goal { min-width: 0; }
   .gerencia .gerencia-table.gerencia-sellers td[data-label="Canal"], .gerencia .gerencia-table.gerencia-sellers td[data-label="Objetivo"] { grid-column: 1 / -1; }
 }
+/* Saldos por cliente con desglose (02/12): Facturación → Saldos y Gerencia → Saldos */
+.balance-list { list-style: none; margin: 8px 0; padding: 0; border-top: 1px solid var(--color-border, #ececee); }
+.balance-list > li { border-bottom: 1px solid var(--color-border, #ececee); }
+.balance-list > li.is-open { background: var(--color-panel-bg); }
+.balance-row { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto 18px; gap: 4px 12px; align-items: center; width: 100%; padding: 10px 8px; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; min-height: 44px; }
+.balance-row:hover { background: var(--color-panel-bg); }
+.balance-row:focus-visible { outline: 2px solid var(--brand-red, #ed1c24); outline-offset: -2px; }
+.balance-who { display: grid; min-width: 0; }
+.balance-who strong { overflow-wrap: anywhere; }
+.balance-who small, .balance-meta small { color: var(--color-text-gray, #6b6c70); font-size: var(--fs-xs); }
+.balance-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; min-width: 0; }
+.balance-meta small.billing-due { color: var(--color-danger-text, #a33a2f); }
+.balance-meta small.balance-warn, .balance-note.warn { color: #8a5a12; font-weight: 700; }
+.balance-amounts { display: grid; justify-items: end; text-align: right; white-space: nowrap; }
+.balance-amounts.good strong, .balance-good, .balance-note.good { color: var(--color-success, #22684a); }
+.balance-chevron { color: var(--color-text-gray, #6b6c70); }
+.balance-detail { padding: 4px 8px 12px; min-width: 0; }
+.balance-detail-head { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 6px; }
+.balance-detail-head .balance-amounts { display: inline-flex; gap: 8px; }
+.balance-note { display: block; color: var(--color-text-gray, #6b6c70); font-size: var(--fs-xs); font-weight: 400; }
+.balance-settled { margin-top: 6px; font-size: var(--fs-sm); }
+.balance-settled summary { cursor: pointer; color: var(--color-text-gray, #6b6c70); }
+.balance-settled ul { margin: 6px 0 0; padding-left: 18px; }
+.balance-settled li { overflow-wrap: anywhere; }
+.balance-stale-note { margin: 6px 0; }
+.metric-grid.balance-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.balance-cards .metric-card strong { font-size: clamp(18px, 2.2vw, 28px); overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .balance-row { grid-template-columns: minmax(0, 1fr) auto 14px; }
+  .balance-meta { grid-column: 1 / -1; grid-row: 2; }
+  .billing .metric-grid.balance-cards.billing-totals { grid-template-columns: minmax(0, 1fr); }
+  .billing .metric-grid.balance-cards .metric-card { padding: 10px 12px; }
+  .billing .metric-grid.balance-cards .metric-card span { font-size: var(--fs-sm); }
+  .billing .metric-grid.balance-cards .metric-card strong { font-size: var(--fs-xl, 22px); }
+}

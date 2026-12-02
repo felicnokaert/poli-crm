@@ -422,6 +422,8 @@
 :root[data-theme="dark"] .gerencia-kpi { background: #1c1c1f; }
 :root[data-theme="dark"] .gerencia-canal-bar { background: #26262a; }
 :root[data-theme="dark"] .gerencia-goal-bar { background: #26262a; }
+:root[data-theme="dark"] .balance-list > li.is-open { background: #26262a; }
+:root[data-theme="dark"] .balance-row:hover { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -570,6 +572,8 @@
 :root[data-theme="dark"] .temp.caliente { color: #b4b5b9; }
 :root[data-theme="dark"] .viewas-strip { color: #b4b5b9; }
 :root[data-theme="dark"] .tm-ok { color: #b4b5b9; }
+:root[data-theme="dark"] .balance-meta small.balance-warn { color: #b4b5b9; }
+:root[data-theme="dark"] .balance-note.warn { color: #b4b5b9; }
 :root[data-theme="dark"] body, :root[data-theme="dark"] .login-shell { background: #121214; }
 :root[data-theme="dark"] .commercial-guidance, :root[data-theme="dark"] .prospect-glass::before { background: #1c1c1f; }
 :root[data-theme="dark"] .segmented { background: #2a2a2e; }
@@ -1002,6 +1006,8 @@
   :root:not([data-theme="light"]) .gerencia-kpi { background: #1c1c1f; }
   :root:not([data-theme="light"]) .gerencia-canal-bar { background: #26262a; }
   :root:not([data-theme="light"]) .gerencia-goal-bar { background: #26262a; }
+  :root:not([data-theme="light"]) .balance-list > li.is-open { background: #26262a; }
+  :root:not([data-theme="light"]) .balance-row:hover { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }
@@ -1150,6 +1156,8 @@
   :root:not([data-theme="light"]) .temp.caliente { color: #b4b5b9; }
   :root:not([data-theme="light"]) .viewas-strip { color: #b4b5b9; }
   :root:not([data-theme="light"]) .tm-ok { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .balance-meta small.balance-warn { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .balance-note.warn { color: #b4b5b9; }
   :root:not([data-theme="light"]) body, :root:not([data-theme="light"]) .login-shell { background: #121214; }
   :root:not([data-theme="light"]) .commercial-guidance, :root:not([data-theme="light"]) .prospect-glass::before { background: #1c1c1f; }
   :root:not([data-theme="light"]) .segmented { background: #2a2a2e; }

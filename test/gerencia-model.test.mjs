@@ -92,10 +92,10 @@ test('saldos: nos deben por antigüedad (con COT), a favor aparte, sin mezclar m
   const s = saldosResumen(rows, TODAY);
   assert.deepEqual(s.deben.ARS, { total: 180, b30: 100, b60: 50, mas: 30, clientes: 2, comprobantes: 3 });
   assert.equal(s.deben.USD.total, 10);
-  assert.equal(s.favor.ARS.total, 45, 'NC sin usar (40) + pago de más (5); la NC con saldo del otro signo no cuenta');
+  assert.equal(s.favor.ARS.total, 45, 'NC sin usar (saldo positivo, 40) + pago de más (5); la NC vieja con saldo negativo ya está aplicada y no cuenta');
   assert.equal(s.deudores[0].cliente, 'C', 'los dólares pesan como dólares al ordenar');
   assert.equal(s.deudores.find((row) => row.cliente === 'A').days, 43);
-  assert.equal(s.empresas.find((row) => row.company === 'POLIOCHO').cot, 30);
+  assert.equal(s.empresas.find((row) => row.company === 'POLIOCHO').cotARS, 30);
 });
 
 test('tesorería: empresas sin terceros, MASTIN todo junto, SERCOB y cuenta promo aparte', () => {

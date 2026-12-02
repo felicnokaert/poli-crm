@@ -4,6 +4,7 @@
 import { isInternalTaxLine } from './tax-lines.mjs';
 import { isDraftComprobante } from './contabilium-draft.mjs';
 import { currencyOf, kindOf } from './billing-view.mjs';
+import { BALANCE_BUCKETS, clientBalances } from './client-balances.mjs';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const pad = (n) => String(n).padStart(2, '0');
@@ -337,61 +338,21 @@ export function previousPeriod(pick, today) {
 }
 
 // ── Saldos de clientes ────────────────────────────────────────────────────────────────────────────────────────
-export const AGING_BUCKETS = [['b30', '0 a 30 días'], ['b60', '31 a 60 días'], ['mas', 'Más de 60 días']];
-const bucketOf = (days) => (days <= 30 ? 'b30' : days <= 60 ? 'b60' : 'mas');
-const daysSince = (iso, today) => (iso ? Math.max(0, Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${String(iso).slice(0, 10)}T12:00:00Z`)) / 86400000)) : 0);
+export const AGING_BUCKETS = BALANCE_BUCKETS;
 
-/** Comprobantes con saldo (contabilium_comprobantes) → lo que nos deben (facturas, notas de débito y COT con saldo del
- *  mismo signo que el comprobante) por antigüedad, y lo que está a favor de los clientes (notas de crédito sin usar y
- *  pagos de más). Se suma por moneda; nunca se mezclan pesos con dólares. */
+/** Comprobantes con saldo (contabilium_comprobantes) → lo que nos deben por antigüedad y lo que está a favor de los
+ *  clientes. La cuenta es la de src/client-balances.mjs (la misma de Facturación → Saldos): las notas de crédito sin
+ *  aplicar RESTAN, la factura anulada por su nota de crédito no cuenta y nunca se mezclan pesos con dólares.
+ *  deudores y aFavor traen UNA fila por cliente y empresa, con sus dos monedas y el desglose (items). */
 export function saldosResumen(rows = [], today) {
-  const empty = () => ({ total: 0, b30: 0, b60: 0, mas: 0, clientes: 0, comprobantes: 0 });
-  const deben = { ARS: empty(), USD: empty() };
-  const favor = { ARS: { total: 0, clientes: 0, comprobantes: 0 }, USD: { total: 0, clientes: 0, comprobantes: 0 } };
-  const clientsDebt = new Map(); const clientsFavor = new Map();
-  const empresas = new Map();
-  for (const row of rows) {
-    if (isDraftComprobante(row)) continue;
-    const saldo = Number(row.saldo) || 0;
-    if (Math.abs(saldo) <= 0.5) continue;
-    const kind = kindOf(row.tipo);
-    const total = Number(row.total);
-    const sameSign = !Number.isFinite(total) || total === 0 || Math.sign(total) === Math.sign(saldo);
-    const currency = currencyOf(row.moneda);
-    const clientKey = `${row.company}|${row.cliente_id || row.cliente}|${currency}`;
-    if (kind === 'creditos') {
-      if (!sameSign) continue; // nota de crédito con saldo del otro signo: no se sabe qué es, no se cuenta
-      favor[currency].total += Math.abs(saldo); favor[currency].comprobantes += 1;
-      const entry = clientsFavor.get(clientKey) || { cliente: row.cliente || 'Sin nombre', company: row.company, currency, saldo: 0 };
-      entry.saldo += Math.abs(saldo); clientsFavor.set(clientKey, entry);
-      continue;
-    }
-    if (kind === 'otros') continue;
-    if (!sameSign || saldo < 0) { // pagó de más
-      favor[currency].total += Math.abs(saldo); favor[currency].comprobantes += 1;
-      const entry = clientsFavor.get(clientKey) || { cliente: row.cliente || 'Sin nombre', company: row.company, currency, saldo: 0 };
-      entry.saldo += Math.abs(saldo); clientsFavor.set(clientKey, entry);
-      continue;
-    }
-    const days = daysSince(row.fecha, today);
-    const bucket = bucketOf(days);
-    const d = deben[currency];
-    d.total += saldo; d[bucket] += saldo; d.comprobantes += 1;
-    const entry = clientsDebt.get(clientKey) || { cliente: row.cliente || 'Sin nombre', company: row.company, currency, saldo: 0, days: 0, cot: 0 };
-    entry.saldo += saldo; entry.days = Math.max(entry.days, days); if (kind === 'cotizaciones') entry.cot += saldo;
-    clientsDebt.set(clientKey, entry);
-    const emp = empresas.get(row.company) || { company: row.company, ARS: 0, USD: 0, cot: 0 };
-    emp[currency] += saldo; if (kind === 'cotizaciones') emp.cot += saldo;
-    empresas.set(row.company, emp);
-  }
-  for (const [currency, bucket] of Object.entries(deben)) bucket.clientes = [...clientsDebt.values()].filter((row) => row.currency === currency).length;
-  for (const [currency, bucket] of Object.entries(favor)) bucket.clientes = [...clientsFavor.values()].filter((row) => row.currency === currency).length;
-  const weight = (row) => (row.currency === 'USD' ? row.saldo * 1500 : row.saldo);
+  const { clients, totals } = clientBalances(rows, { today });
   return {
-    deben, favor,
-    empresas: [...empresas.values()].sort((a, b) => b.ARS - a.ARS),
-    deudores: [...clientsDebt.values()].sort((a, b) => weight(b) - weight(a)),
-    aFavor: [...clientsFavor.values()].sort((a, b) => weight(b) - weight(a)),
+    deben: totals.deben, favor: totals.favor,
+    usdEq: totals.usdEq, usdEqPartial: totals.usdEqPartial, stale: totals.stale,
+    clientesDeben: totals.clientesDeben, clientesFavor: totals.clientesFavor,
+    empresas: totals.empresas,
+    deudores: clients.filter((client) => client.owes),
+    aFavor: clients.filter((client) => client.hasFavor).sort((a, b) => (b.favor.USD + b.favor.ARS / 1500) - (a.favor.USD + a.favor.ARS / 1500)),
   };
 }
 
@@ -486,13 +447,15 @@ export function reporteGeneral({ cajas = [], saldos = null, today = '' } = {}) {
   }
   if (!cajas.length) rows.push(['(PoliRecibos todavía no tiene cajas cargadas)']);
   if (saldos) {
-    rows.push([], ['SALDOS DE CLIENTES (Contabilium)'], ['Empresa', 'Nos deben en pesos', 'Nos deben en dólares', 'De eso, ventas sin factura (COT)']);
-    for (const emp of saldos.empresas) rows.push([emp.company, emp.ARS, emp.USD, emp.cot]);
+    rows.push([], ['SALDOS DE CLIENTES (Contabilium)'], ['Empresa', 'Nos deben en pesos', 'Nos deben en dólares', 'De eso, sin factura (COT) en pesos', 'De eso, sin factura (COT) en dólares']);
+    for (const emp of saldos.empresas) rows.push([emp.company, emp.ARS, emp.USD, emp.cotARS, emp.cotUSD]);
     rows.push([], ['Antigüedad', 'Pesos', 'Dólares']);
     for (const [key, label] of AGING_BUCKETS) rows.push([label, saldos.deben.ARS[key], saldos.deben.USD[key]]);
     rows.push(['A favor de los clientes', saldos.favor.ARS.total, saldos.favor.USD.total]);
-    rows.push([], ['DEUDORES', 'Empresa', 'Moneda', 'Saldo', 'Días del más viejo']);
-    for (const row of saldos.deudores) rows.push([row.cliente, row.company, row.currency, row.saldo, row.days]);
+    rows.push([], ['DEUDORES', 'Empresa', 'Debe en pesos', 'Debe en dólares', 'Todo junto en dólares (aprox.)', 'Comprobantes', 'Días del más viejo']);
+    for (const row of saldos.deudores) rows.push([row.cliente, row.company, row.debe.ARS, row.debe.USD, row.usdEq, row.count, row.days]);
+    rows.push([], ['DESGLOSE', 'Empresa', 'Comprobante', 'Fecha', 'Días', 'Moneda', 'Pendiente', 'Nota']);
+    for (const row of saldos.deudores) for (const item of row.items) if (item.pendiente > 0) rows.push([row.cliente, row.company, `${item.tipo} ${item.numero}`, item.fecha, item.days, item.currency, item.sign * item.pendiente, item.notes.join(' · ')]);
   }
   return toCsv(rows);
 }

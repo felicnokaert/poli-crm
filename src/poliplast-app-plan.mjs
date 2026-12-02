@@ -24,7 +24,7 @@ export const SUBMODULES = {
   productos: ['Por SKU: cotizador, ML y Shopify', 'Mejoras'], // 1/12: «Costos y kits» está en Stock → «Productos y kits» (solo administradores) // 30/11: el Centro de mejoras es la pestaña «Mejoras»
   stock: ['Stock hoy (conteo − dosificado)'], // 30/11: «Se termina» se ve si la persona tiene Compras
   entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Tablero del depósito', 'Entregas parciales'],
-  etiquetas: ['Escanear', 'Pendientes', 'Qué falta preparar', 'Hecho', 'Devoluciones', 'Cortes', 'Histórico', 'Productividad del equipo'],
+  etiquetas: ['Escanear', 'Pendientes', 'Hecho', 'Devoluciones', 'Cortes', 'Histórico', 'Productividad del equipo'],
   conteo: ['Categorías', 'Administración'],
   dosificado: ['Cargar', 'Kits', 'Registros', 'Resumen'],
   deposito3d: ['Maqueta 3D (zonas, pasillos y lo contado)'],
@@ -95,7 +95,8 @@ export const ROLES = [
   },
   {
     id: 'expedicion', label: 'Expedición',
-    modules: ['dashboard', 'stock', 'entregas', 'etiquetas', 'conteo', 'dosificado'],
+    // 02/12 (Felipe): Expedición NO ve Stock (precios, Contabilium); Conteo y Dosificado van como entradas propias del menú.
+    modules: ['dashboard', 'entregas', 'etiquetas', 'conteo', 'dosificado'],
   },
 ];
 

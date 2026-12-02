@@ -4,7 +4,7 @@ import { DEFAULT_HIDDEN, HOME_BLOCKS, moveBlock, normalizeLayout, toggleBlock, v
 
 test('Inicio: sin orden guardado arranca corto (lo que avisa la campanita queda oculto)', () => {
   const all = visibleBlockIds(null, () => true, true);
-  assert.deepEqual(all, HOME_BLOCKS.map((block) => block.id).filter((id) => !DEFAULT_HIDDEN.includes(id) && id !== 'logistica'));
+  assert.deepEqual(all, HOME_BLOCKS.map((block) => block.id).filter((id) => !DEFAULT_HIDDEN.includes(id) && id !== 'logistica' && id !== 'tablero'));
   assert.ok(visibleBlockIds(null, (module) => module === 'entregas', false).includes('logistica'));
   assert.ok(all.includes('plan') && all.includes('metricas') && !all.includes('pausa'));
   const noAdmin = visibleBlockIds(null, () => true, false);
@@ -13,7 +13,7 @@ test('Inicio: sin orden guardado arranca corto (lo que avisa la campanita queda 
 
 test('Inicio: expedición (sin ventas ni tareas) no ve tarjetas de ventas', () => {
   const allows = (module) => ['entregas', 'etiquetas'].includes(module);
-  assert.deepEqual(visibleBlockIds(null, allows, false), ['logistica']);
+  assert.deepEqual(visibleBlockIds(null, allows, false), ['tablero', 'logistica'], '2/12: Expedición arranca con el Tablero del depósito');
   const comercial = visibleBlockIds(null, (module) => module !== 'settings', false);
   assert.ok(comercial.includes('metricas'));
 });

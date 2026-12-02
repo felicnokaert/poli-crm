@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { arIso, etiquetasHandler, isReady, keyIsValid, lookup, parseIds, pending, rateLimited } from '../lib/etiquetas.mjs';
+import { arIso, etiquetasHandler, isReady, keyIsValid, lookup, parseIds, pending, rateLimited, resetPendingCache } from '../lib/etiquetas.mjs';
 
 const reply = (status, json) => ({ status, ok: status >= 200 && status < 300, json: async () => json });
 const KEY = 'k'.repeat(32);
@@ -54,9 +54,35 @@ test('pending lista solo envíos listos y sin Full', async () => {
     if (url.includes('/shipments/20')) return reply(200, { id: 20, status: 'ready_to_ship', substatus: 'printed', logistic_type: 'fulfillment' });
     return reply(200, { id: 30, status: 'shipped', substatus: null });
   };
+  resetPendingCache();
   const out = await pending({ http, store, tokenFor, accounts: [accounts[0]] });
   assert.deepEqual(out.shipments.map((row) => row.id), ['10']);
   assert.equal(out.shipments[0].lines[0].qty, 3);
+  assert.equal(out.shipments[0].lines[0].description, 'Resina', 'el título viene en la misma respuesta (sin otra consulta)');
+});
+
+test('2/12 pending más rápido: reusa la respuesta 20 s y no vuelve a preguntar por envíos ya despachados', async () => {
+  resetPendingCache();
+  const asked = [];
+  const http = async (url) => {
+    asked.push(url);
+    if (url.includes('/orders/search')) return reply(200, { results: [
+      { id: 1, shipping: { id: 10 }, order_items: [{ item: { id: 'MLA9' }, quantity: 1 }] },
+      { id: 3, shipping: { id: 30 }, order_items: [] },
+    ] });
+    if (url.includes('/shipments/10')) return reply(200, { id: 10, status: 'ready_to_ship', substatus: 'ready_for_pickup', logistic_type: 'cross_docking' });
+    return reply(200, { id: 30, status: 'shipped', substatus: null });
+  };
+  const t0 = 1_800_000_000_000;
+  await pending({ http, store, tokenFor, accounts: [accounts[0]], now: t0 });
+  const first = asked.length;
+  await pending({ http, store, tokenFor, accounts: [accounts[0]], now: t0 + 5000 });
+  assert.equal(asked.length, first, 'dentro de 20 s no consulta de nuevo');
+  asked.length = 0;
+  const out = await pending({ http, store, tokenFor, accounts: [accounts[0]], now: t0 + 60000 });
+  assert.ok(asked.some((u) => u.includes('/shipments/10')), 'el listo se vuelve a mirar');
+  assert.ok(!asked.some((u) => u.includes('/shipments/30')), 'el despachado no se vuelve a pedir');
+  assert.deepEqual(out.shipments.map((row) => row.id), ['10']);
 });
 
 test('handler: 401 sin clave, 400 sin ids, health y límite 429', async () => {
@@ -105,4 +131,37 @@ test('shipmentDates: límite de despacho y cancelación sin inventar', () => {
   assert.match(cancelled.cancelled_at, /^2026-11-19T10:00/);
   assert.equal(shipmentDates({ status: 'cancelled' }).cancelled_at, null);
   assert.equal(shipmentDates({}).dispatch_by, null);
+});
+
+test('2/12 tarde: la lista y los envíos ya despachados se guardan en la base (sirve aunque Vercel arranque otra copia)', async () => {
+  const { PENDING_KEY } = await import('../lib/etiquetas.mjs');
+  resetPendingCache();
+  let saved = null;
+  const mem = {
+    select: async (path) => (path.startsWith('crm_system_status') ? (saved ? [{ detail: saved }] : []) : [{ id: 'MLA9', sku: 'RE-608-750', title: 'Resina' }]),
+    upsert: async (table, rows) => { if (table === 'crm_system_status' && rows[0].key === PENDING_KEY) saved = rows[0].detail; },
+  };
+  const asked = [];
+  const http = async (url) => {
+    asked.push(url);
+    if (url.includes('/orders/search')) return reply(200, { results: [
+      { id: 1, shipping: { id: 10 }, order_items: [{ item: { id: 'MLA9' }, quantity: 1 }] },
+      { id: 3, shipping: { id: 30 }, order_items: [] },
+    ] });
+    if (url.includes('/shipments/10')) return reply(200, { id: 10, status: 'ready_to_ship', substatus: 'ready_for_pickup', logistic_type: 'cross_docking' });
+    return reply(200, { id: 30, status: 'shipped', substatus: null });
+  };
+  const t0 = 1_800_000_000_000;
+  await pending({ http, store: mem, tokenFor, accounts: [accounts[0]], now: t0 });
+  assert.deepEqual(saved.shipments.map((s) => s.id), ['10']);
+  assert.ok(saved.done['30'], 'el despachado queda anotado');
+  resetPendingCache(); // otra copia de la función, sin memoria
+  asked.length = 0;
+  const rapido = await pending({ http, store: mem, tokenFor, accounts: [accounts[0]], now: t0 + 5000 });
+  assert.equal(asked.length, 0, 'con la lista guardada hace menos de 20 s no pregunta a Mercado Libre');
+  assert.deepEqual(rapido.shipments.map((s) => s.id), ['10']);
+  resetPendingCache();
+  asked.length = 0;
+  await pending({ http, store: mem, tokenFor, accounts: [accounts[0]], now: t0 + 60000 });
+  assert.ok(!asked.some((u) => u.includes('/shipments/30')), 'aunque sea otra copia, no vuelve a pedir el despachado');
 });

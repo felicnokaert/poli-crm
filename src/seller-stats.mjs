@@ -1,3 +1,4 @@
+import { isInternalTaxLine } from './tax-lines.mjs';
 import { isDraftComprobante } from './contabilium-draft.mjs';
 // Ventas por vendedor (1/12, pedido de Felipe para Ventas y Gerencia). Función compartida y pura: recibe comprobantes
 // de Contabilium (con el vendedor ya sacado de raw.IDVendedor) y sus renglones (contabilium_items), y devuelve por
@@ -17,6 +18,7 @@ export function sellerOf(comprobante) {
 export function sellerStats({ comprobantes = [], items = [], names = {}, from = '', to = '' } = {}) {
   const linesOf = new Map();
   for (const item of items) {
+    if (isInternalTaxLine(item)) continue; // impuesto interno de la COT: no es venta
     const key = `${item.company}|${item.comprobante_id}`;
     if (!linesOf.has(key)) linesOf.set(key, []);
     linesOf.get(key).push(item);

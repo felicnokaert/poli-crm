@@ -57,6 +57,7 @@ const RunningOutPanel = lazyNamed(() => import("./Compras.jsx"), "RunningOutPane
 const Deposito3D = lazyNamed(() => import("./logistica/Deposito3D.jsx"), "Deposito3D", { preload: false });
 const RecibosNativo = lazyNamed(() => import("./RecibosNativo.jsx"), "default", { preload: false });
 const EntregasNativa = lazyNamed(() => import("./EntregasNativa"), "default", { preload: false });
+const TableroDeposito = lazyNamed(() => import("./EntregasNativa"), "TableroDeposito", { preload: false });
 const DosificadoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "DosificadoNativo", { preload: false });
 const ConteoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "ConteoNativo", { preload: false });
 const EtiquetasNativa = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "EtiquetasNativa", { preload: false });
@@ -239,7 +240,7 @@ export default function App() {
   // 30/11: el perfil «Administrador» (Equipo y cuentas) también es administrador en toda la app.
   noteMyRole(signedEmail, myAccess.role);
   const isAdminUser = !onlineConfigured || isChannelAdmin(signedEmail);
-  const teamStore = useTeamStore({ online: Boolean(onlineConfigured && session), supabase, isAdmin: isAdminUser });
+  const teamStore = useTeamStore({ online: Boolean(onlineConfigured && session), supabase, isAdmin: isAdminUser, accessToken: session?.access_token || "" });
   const team = teamStore.team;
   const accessFor = (value) => {
     if (String(value).startsWith("person:")) return team.find((person) => `person:${person.email}` === value) || { role: "comercial" };
@@ -292,9 +293,15 @@ export default function App() {
     return local ? local.replace(/\b\w/g, (c) => c.toUpperCase()) : "";
   }, [session?.user?.user_metadata?.full_name, signedEmail]);
   const isExpedition = previewAccess.role === "expedicion" || signedEmail.toLowerCase() === "expedicion@grupopoliplast.com.ar";
-  const [expeditionWho, setExpeditionWhoState] = useState(readExpeditionWho);
+  // 02/12 (Felipe: «al poner Ver como Expedición no nos deja cambiar a otro módulo»): el «¿Quién sos?» tapaba TODAS las
+  // pantallas y parecía trabado. Ahora solo lo pide la cuenta real de expedición; un administrador que mira «como»
+  // Expedición entra con su propio nombre (y puede elegir otro con «Cambiar»).
+  const isExpeditionAccount = signedEmail.toLowerCase() === "expedicion@grupopoliplast.com.ar" || (!isAdminUser && myAccess.role === "expedicion");
+  const [expeditionWhoSaved, setExpeditionWhoState] = useState(readExpeditionWho);
+  const [choosingWho, setChoosingWho] = useState(false);
+  const expeditionWho = expeditionWhoSaved || (isExpedition && !isExpeditionAccount && !choosingWho ? { who: logisticaMe || "Administrador", deposit: "Villa Domínico", preview: true } : null);
   const expeditionOperators = useExpeditionOperators(onlineConfigured && session ? supabase : null);
-  const setExpeditionWho = (value) => { setExpeditionWhoState(value); saveExpeditionWho(value); };
+  const setExpeditionWho = (value) => { setChoosingWho(!value); setExpeditionWhoState(value); saveExpeditionWho(value); };
   // Campanita (26/11): tareas vencidas o de hoy, alertas abiertas y, para administradores, avisos del equipo.
   const opsAlerts = useOpsAlerts(onlineConfigured && session ? supabase : null);
   const [teamReports, setTeamReports] = useState([]);
@@ -880,7 +887,7 @@ export default function App() {
         {view === "recibos" && demo && <DemoModule key={view} id={view} access={previewAccess} />}
         {FUTURE_MODULES[view] && !LOGISTICS_NATIVE.has(view) && (demo ? <DemoModule key={view} id={view} access={previewAccess} /> : <ModulePreview id={view} />)}
         {view === "avisos" && isAdminUser && <AppReports online={Boolean(onlineConfigured && session)} />}
-        {view === "team" && isAdminUser && <TeamAccess team={team} onChange={teamStore.save} rolesTable={teamStore.rolesTable} status={teamStore.status} groups={NAV_GROUPS} onViewAs={(person) => pickPreviewRole(`person:${person.email}`)} />}
+        {view === "team" && isAdminUser && <TeamAccess team={team} onChange={teamStore.save} onRemove={teamStore.remove} me={signedEmail} rolesTable={teamStore.rolesTable} status={teamStore.status} groups={NAV_GROUPS} onViewAs={(person) => pickPreviewRole(`person:${person.email}`)} />}
         {view === "plan" && <AppPlanOverview groups={NAV_GROUPS} role={previewRole} onRole={pickPreviewRole} onResetDemo={demo ? () => { if (window.confirm("¿Volver a cargar los datos de prueba? Se pierde lo que tocaste en la prueba.")) { setData((current) => withDemoData(current, { force: true })); } } : null} />}
 
         {view === "dashboard" && (
@@ -908,6 +915,7 @@ export default function App() {
             showWeekly={canSeeWeeklySummary(session?.user?.email)}
             isAdmin={isChannelAdmin(session?.user?.email)}
             allowsModule={allowsHomeModule}
+            renderTablero={onlineConfigured && session ? () => <Suspense fallback={<Splash text="Cargando el tablero…" />}><TableroDeposito supabase={supabase} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /></Suspense> : null}
             homeLayout={data.homeLayout}
             onHomeLayout={setHomeLayout}
             onToggle={toggleTask}

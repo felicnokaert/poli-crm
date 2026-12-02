@@ -6,7 +6,7 @@ import { friendlyError } from "./friendly-error.mjs";
 import { useCallback, useEffect, useState } from "react";
 import { loadLocalTeam, overrideChanges, overridesFromRows, saveLocalTeam } from "./team-access.mjs";
 
-export function useTeamStore({ online = false, supabase = null, isAdmin = false } = {}) {
+export function useTeamStore({ online = false, supabase = null, isAdmin = false, accessToken = "" } = {}) {
   const [team, setTeam] = useState(() => (online ? [] : loadLocalTeam()));
   const [status, setStatus] = useState(online ? "cargando" : "local");
   const [rolesTable, setRolesTable] = useState(!online);
@@ -23,7 +23,7 @@ export function useTeamStore({ online = false, supabase = null, isAdmin = false 
       if (!alive) return;
       setRolesTable(!roles.error);
       const byEmail = new Map();
-      for (const user of users.data || []) byEmail.set(String(user.email).toLowerCase(), { email: String(user.email).toLowerCase(), name: user.name || user.email, role: "", registered: true });
+      for (const user of users.data || []) byEmail.set(String(user.email).toLowerCase(), { id: user.id, email: String(user.email).toLowerCase(), name: user.name || user.email, role: "", registered: true });
       for (const row of roles.data || []) {
         const email = String(row.email).toLowerCase();
         byEmail.set(email, { ...(byEmail.get(email) || { email, name: row.full_name || email, registered: false }), role: row.role });
@@ -67,7 +67,21 @@ export function useTeamStore({ online = false, supabase = null, isAdmin = false 
     }
   }, [team, online, supabase, rolesTable]);
 
-  return { team, save, status, rolesTable };
+  // 2/12 (Felipe): borrar con ✕ las cuentas que no se usan. El servidor no deja borrar administradores ni a uno mismo.
+  const remove = useCallback(async (person) => {
+    if (!online) { const next = team.filter((item) => item.email !== person.email); setTeam(next); saveLocalTeam(next); return { ok: true }; }
+    try {
+      const response = await fetch("/api/admin-users", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify(person.id ? { userId: person.id } : { email: person.email }) });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) return { ok: false, error: body.error || "No se pudo borrar." };
+      setTeam((current) => current.filter((item) => item.email !== person.email));
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: friendlyError(error?.message || "No se pudo borrar.") };
+    }
+  }, [online, team, accessToken]);
+
+  return { team, save, remove, status, rolesTable };
 }
 
 // Lo que ve la persona que entró (app real): su rol y lo que se le sumó o sacó.

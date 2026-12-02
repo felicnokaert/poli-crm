@@ -8,7 +8,7 @@ import { buildSheet, contabiliumIndex, facets, filterSheet, paginate, reviewList
 import { allowedGroups, gridTemplate, readColumns, saveColumns, toggleColumn, visibleColumns } from "./stock-columns.mjs";
 import { COST_SOURCE, pricesBySku } from "./stock-prices.mjs";
 import { loadDollar } from "./product-hub-data.js";
-import { weeklyTotals } from "./stock-weekly.mjs";
+import { monthlyTotals, weeklyTotals } from "./stock-weekly.mjs";
 import { WeeklyBars } from "./WeeklyBars.jsx";
 import { MOTIVOS, avisoSkuExistente, cargarEliminados, eliminarProducto, restaurarProducto, sinEliminados } from "./productos-eliminados.mjs";
 import { conteoSkus, dosifSkus, esQuimico, faltantes, faltantesCsv } from "./logistica/catalogoApps.mjs";
@@ -253,6 +253,15 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
   const [sort, setSort] = useState({ key: "ventas", dir: "desc" });
   const [chosen, setChosen] = useState(() => readColumns(userEmail));
   const [columnsOpen, setColumnsOpen] = useState(false);
+  // 02/12 (Felipe: «Columnas se sale de la pantalla»): el menú abre hacia el lado donde hay lugar.
+  const [columnsAlign, setColumnsAlign] = useState("right");
+  const openColumns = (event) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    setColumnsAlign(rect.right < Math.min(320, window.innerWidth - 32) + 16 ? "left" : "right");
+    setColumnsOpen(!columnsOpen);
+  };
+  // 02/12: «Ventas por semana» pasó a ser un botón de la barra (antes un desplegable que no se entendía).
+  const [ventasOpen, setVentasOpen] = useState(false);
   const [selected, setSelected] = useState("");
   const [subview, setSubview] = useState("ajustar");
   const [precios, setPrecios] = useState(null);
@@ -584,10 +593,11 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
         <select value={filters.status} onChange={(event) => setFilter("status", event.target.value)} aria-label="Estado"><option value="">Todos los estados</option><option value="falta">Sin stock o con poco</option><option value="hay">Hay</option><option value="poco">Queda poco</option><option value="sin">Sin stock</option><option value="negativo">Negativo (salió más de lo contado)</option><option value="sin-conteo">Sin conteo</option>{apps ? <><option value="falta-conteo">Falta en la app de conteo</option><option value="falta-dosif">Falta en Dosificado (químicos)</option></> : null}{sales ? <><option value="vende">Con ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option><option value="obsoleto">Sin ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option></> : null}</select>
         {sales ? <div className="stock-meses-wrap"><span className="stock-meses-title">Ventas</span><div className="segmented stock-meses" role="group" aria-label="Ventas de los últimos">{MESES.map((m) => <button key={m} type="button" className={meses === m ? "selected" : ""} aria-pressed={meses === m} onClick={() => setMeses(m)}>{m === 1 ? "1 mes" : `${m} meses`}</button>)}</div></div> : null}
         <select className="stock-sort-select" value={`${sort.key}:${sort.dir}`} onChange={(event) => { const [key, dir] = event.target.value.split(":"); setSort({ key, dir }); }} aria-label="Ordenar por">{sales ? <option value="ventas:desc">Más vendidos arriba</option> : null}{COLUMNS.flatMap(([key, label]) => [<option key={`${key}a`} value={`${key}:asc`}>Ordenar: {label} ▲</option>, <option key={`${key}d`} value={`${key}:desc`}>Ordenar: {label} ▼</option>])}</select>
+        {supabase?.from ? <button type="button" className={ventasOpen ? "primary" : "secondary"} aria-expanded={ventasOpen} onClick={() => { if (!ventasOpen) loadVentas(); setVentasOpen(!ventasOpen); }}>📊 Gráfico de ventas</button> : null}
         <div className="stock-columnas">
-          <button type="button" className="secondary" aria-expanded={columnsOpen} onClick={() => setColumnsOpen(!columnsOpen)}>Columnas ▾</button>
+          <button type="button" className="secondary" aria-expanded={columnsOpen} onClick={openColumns}>Columnas ▾</button>
           {columnsOpen ? (
-            <div className="stock-columnas-menu" role="group" aria-label="Columnas de la hoja">
+            <div className={`stock-columnas-menu align-${columnsAlign}`} role="group" aria-label="Columnas de la hoja">
               <p className="muted small">Producto y Estado van siempre. Lo que elijas queda guardado en este navegador.</p>
               {allowedGroups(access).map((group) => (
                 <fieldset key={group.id}>
@@ -602,12 +612,15 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
           ) : null}
         </div>
       </div>
-      {supabase?.from ? (
-        <details className="stock-semanal" onToggle={(event) => { if (event.currentTarget.open) loadVentas(); }}>
-          <summary>Ventas por semana · {meses === 1 ? "último mes" : `${meses} meses`}{filtersActive ? ` · lo filtrado (${filtered.length} productos)` : " · todo"}</summary>
-          {ventasItems.status === "ready" ? <WeeklyBars rows={weeklyTotals(ventasItems.items, { skus: filtersActive ? filtered.map((row) => row.sku) : null, days: meses * 31 })} /> : ventasItems.status === "error" ? <p className="muted small">No se pudieron leer las ventas de Contabilium.</p> : <p className="muted small">Leyendo ventas…</p>}
+      {supabase?.from && ventasOpen ? (
+        <section className="stock-ventas-panel" aria-label="Ventas">
+          <div className="stock-ventas-panel-head">
+            <h3>Ventas · {meses === 1 ? "último mes" : `${meses} meses`}{filtersActive ? ` · lo filtrado (${filtered.length} productos)` : " · todos los productos"}</h3>
+            <button type="button" className="secondary" onClick={() => setVentasOpen(false)}>Cerrar</button>
+          </div>
+          {ventasItems.status === "ready" ? (() => { const opts = { skus: filtersActive ? filtered.map((row) => row.sku) : null, days: meses * 31 }; return <WeeklyBars key={meses} rows={weeklyTotals(ventasItems.items, opts)} monthRows={monthlyTotals(ventasItems.items, opts)} label="Ventas" />; })() : ventasItems.status === "error" ? <p className="muted small">No se pudieron leer las ventas de Contabilium.</p> : <p className="muted small">Leyendo ventas…</p>}
           <p className="muted small">Contabilium, todas las empresas: FC y COT suman, NC y NCT restan; USD sin IVA al dólar del día de cada factura.</p>
-        </details>
+        </section>
       ) : null}
       {!data ? <p className="muted">Leyendo los conteos…</p> : data.error ? <ErrorNotice error={data.error} /> : filtered.length === 0 ? <p className="muted">No hay productos con ese filtro.</p> : (
         <>

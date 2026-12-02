@@ -8,7 +8,7 @@
 // 30/11: «Entregas parciales» (módulo Entregas: la ven Expedición y Ventas/Administración) arranca oculta: la ve Felipe y él la habilita a quien corresponda.
 // 02/12 (Felipe: «Gerencia va a tener su sección en el menú»): las pestañas de Gerencia arrancan apagadas para todos;
 // las trae prendidas el perfil Gerencia (todas) y el Jefe de depósito (solo Reclamos). Se ajustan en Equipo y cuentas → Perfiles.
-export const GERENCIA_KEYS = ['gerencia.resumen', 'gerencia.ventas', 'gerencia.administracion', 'gerencia.compras-y-stock', 'gerencia.canales', 'gerencia.equipo', 'gerencia.reclamos'];
+export const GERENCIA_KEYS = ['gerencia.resumen', 'gerencia.ventas', 'gerencia.administracion', 'gerencia.compras-y-stock', 'gerencia.canales', 'gerencia.equipo', 'gerencia.reclamos', 'gerencia.condiciones'];
 export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-del-equipo', 'entregas.entregas-parciales', 'etiquetas.historico', 'quoter.precios-y-condiciones', ...GERENCIA_KEYS]);
 // 30/11 (Felipe): el «Histórico» de cortes lo ven los administradores y el jefe de logística (rol Jefe de depósito) sin tildarlo a mano.
 // 02/12 (Felipe): «Reclamos» (pedidos con problemas y el reporte por publicación) lo ve Gerencia además de los admins.
@@ -22,7 +22,7 @@ export const PERMISSION_ONLY = new Set(['etiquetas.productividad-del-equipo']);
 export const SUBMODULES = {
   dashboard: ['Panel personal (tarjetas que cada uno ordena)'],
   // 02/12: mismas pestañas que src/gerencia-tabs.mjs (una prueba lo controla).
-  gerencia: ['Resumen', 'Ventas', 'Administración', 'Compras y stock', 'Canales', 'Equipo', 'Reclamos'],
+  gerencia: ['Resumen', 'Ventas', 'Administración', 'Compras y stock', 'Canales', 'Equipo', 'Reclamos', 'Condiciones'],
   sales: ['Ventas', 'Historial en gráficos', 'Piso de comisión'],
   quoter: ['Cotizar', 'Historial de cotizaciones', 'Plantillas', 'Precios y condiciones'],
   prospecting: ['Cola del día', 'Prospectos', 'Orden de llamada', 'Limpieza', 'Respuestas rápidas', 'Bandeja de salida', 'Reglas', 'No contactar'],

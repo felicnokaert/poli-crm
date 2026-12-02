@@ -27,12 +27,19 @@ export const GERENCIA_TABS = [
   ] },
   { id: 'canales', label: 'Canales', hint: 'Cuánto vende cada canal en 30 días, el TACoS y lo que queda.', parts: [
     { id: 'canales', label: 'Canales', needs: 'mercadolibre' },
+    // 02/12 (Felipe): «Stock y ganancia» de Mercado Libre pasó acá (todas las publicaciones, con filtros).
+    { id: 'ganancia-ml', label: 'Ganancia ML', needs: 'mercadolibre' },
   ] },
   { id: 'equipo', label: 'Equipo', hint: 'Cuánto hizo cada persona en el período (base para RRHH).', parts: [
     { id: 'equipo', label: 'Equipo', needs: '' },
   ] },
   { id: 'reclamos', label: 'Reclamos', hint: 'Reclamos de Mercado Libre por publicación y por mes, y de quién fue (el reporte de Logística).', parts: [
     { id: 'reclamos', label: 'Reclamos', needs: 'etiquetas' },
+  ] },
+  // 02/12 v3 (Felipe): Condiciones se mudó de Stock a Gerencia. Además del submódulo, pide el permiso de precios
+  // (administrador o «Cotizador → Precios y condiciones»), el mismo que pedía en Stock.
+  { id: 'condiciones', label: 'Condiciones', hint: 'Calcular precio, motor de precios, formas de pago, mínimos mayoristas y cambio por lote.', parts: [
+    { id: 'condiciones', label: 'Condiciones', needs: '', prices: true },
   ] },
 ];
 
@@ -41,15 +48,19 @@ export const GERENCIA_SUBMODULES = GERENCIA_TABS.map((tab) => tab.label);
 
 // Pestañas y partes que ve un perfil/persona: el submódulo «gerencia.<id>» prendido y, para cada parte, su módulo de origen.
 // moduleAllowed(id) agrega lo que la cuenta puede ver de verdad (permisos por persona de la app); por defecto, todo.
-export function gerenciaTabsFor(access, moduleAllowed = () => true) {
+// canPrices: administrador o «Cotizador → Precios y condiciones» (para Condiciones).
+export function gerenciaTabsFor(access, moduleAllowed = () => true, { canPrices = false } = {}) {
   if (!accessAllows(access, 'gerencia')) return [];
   return GERENCIA_TABS
     .filter((tab) => accessAllows(access, 'gerencia', tab.label))
-    .map((tab) => ({ ...tab, parts: tab.parts.filter((part) => !part.needs || (accessAllows(access, part.needs) && moduleAllowed(part.needs))) }))
+    .map((tab) => ({ ...tab, parts: tab.parts.filter((part) => (!part.prices || canPrices) && (!part.needs || (accessAllows(access, part.needs) && moduleAllowed(part.needs)))) }))
     .filter((tab) => tab.parts.length > 0);
 }
 
 export const GERENCIA_TAB_KEY = 'poliplast-gerencia-tab';
+
+// Dónde quedó Condiciones (para el aviso de Stock y la guía).
+export const CONDICIONES_TAB = 'condiciones/condiciones';
 
 // Períodos de «Ventas por vendedor» (día argentino, AAAA-MM-DD).
 export const SELLER_PERIODS = [['mes', 'Este mes'], ['anterior', 'Mes anterior'], ['90', 'Últimos 90 días']];

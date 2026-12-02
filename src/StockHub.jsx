@@ -2,16 +2,19 @@
 // Condiciones · Se termina · Ajustar/Revisar · Productos y kits. «Costos y kits» y «Precios por producto» dejan de ser
 // pestañas: precios y costo son columnas de la hoja y se editan desde el panel de cada fila. El Ranking queda como orden
 // de la hoja (más vendidos arriba).
-// Quién ve qué: Condiciones y las columnas de precios con el permiso de precios; costo y margen solo administradores;
+// 02/12: Condiciones se mudó a Gerencia → Condiciones (mismo permiso de precios).
+// Quién ve qué: las columnas de precios con el permiso de precios; costo y margen solo administradores;
 // Productos y kits solo administradores. Expedición (cuenta compartida) no ve nada de eso.
 import { StockView } from "./StockView.jsx";
-import { PriceAdmin, VariantPriceEditor } from "./PriceAdmin.jsx";
+import { VariantPriceEditor } from "./PriceAdmin.jsx";
 import { adminFetch } from "./admin-api.mjs";
+import StockFull from "./logistica/StockFull.jsx";
 
-export function stockExtraTabIds({ isAdmin = false, canPrices = false, productosKits = false, deposito3d = false } = {}) {
+// full (02/12): pestaña «FULL» (stock en Full de Mercado Libre). Módulo nuevo: solo administradores hasta que Felipe lo habilite.
+export function stockExtraTabIds({ isAdmin = false, canPrices = false, productosKits = false, deposito3d = false, full = false } = {}) {
   return [
     ...(deposito3d ? ["deposito3d"] : []),
-    ...(canPrices ? ["condiciones"] : []),
+    ...(full && isAdmin ? ["full"] : []),
     ...(isAdmin && productosKits ? ["productos"] : []),
   ];
 }
@@ -28,12 +31,12 @@ async function saveCost(sku, usd) {
 // productosKits (01/12, Felipe: «desde Stock se suman productos, se hacen kits»): alta y edición de productos de Conteo y
 // kits de Dosificado, las mismas pantallas (ya avisan si el SKU existe). Solo administradores.
 export function StockHub({ sectionLinks = [], supabase = null, isAdmin = false, canRanking = false, canPrices = false, runningOut = null, who = "", clients = [], productosKits = null, userEmail = "", getFirma = null, persona = "", deposito3d = null, canClasificar = false }) {
-  const ids = supabase ? stockExtraTabIds({ isAdmin, canPrices, productosKits: Boolean(productosKits), deposito3d: Boolean(deposito3d) }) : [];
+  const ids = supabase ? stockExtraTabIds({ isAdmin, canPrices, productosKits: Boolean(productosKits), deposito3d: Boolean(deposito3d), full: true }) : [];
   const all = {
-    condiciones: () => ({ id: "condiciones", label: "Condiciones", node: <PriceAdmin supabase={supabase} who={who} clients={clients} sections={["motor", "pagos", "minimos", "lote"]} initialSection="motor" /> }),
     productos: () => ({ id: "productos", label: "Productos y kits", node: productosKits }),
     // 02/12 (Felipe): el Depósito 3D es una pestaña de Stock (mismos permisos: el editor solo admin/depósito)
     deposito3d: () => ({ id: "deposito3d", label: "Depósito 3D", node: deposito3d }),
+    full: () => ({ id: "full", label: "FULL", node: <StockFull supabase={supabase} /> }),
   };
   return (
     <StockView

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { RefreshButton } from "./RefreshButton.jsx";
 import { adminFetch } from "./admin-api.mjs";
 import { DEFAULT_WATCH, VERDICT_TEXT, adsAdvice, buildAdsReport, matchesWatch } from "./ml-ads.mjs";
 import { MlAdsLive } from "./MlAdsLive.jsx";
@@ -113,13 +114,12 @@ export function MlAds({ ads = {}, onSave, accounts = [], session = null, supabas
     <section className="panel ml-ads">
       <div className="panel-head">
         <div>
-          <span className="eyebrow">Mercado Libre · Product Ads</span>
           <h2>Publicidad</h2>
-          <p className="muted">Campañas de Product Ads de todas las cuentas, leídas de la API de Mercado Libre cada mañana (8:30) o con el botón.</p>
+          <p className="muted small">Product Ads de todas las cuentas; se lee sola cada mañana.</p>
         </div>
         <div className="inline-actions">
-          <button type="button" className="primary" disabled={refresh?.busy} onClick={refreshSpend}>{refresh?.busy ? "Leyendo…" : "Actualizar inversión (TACoS)"}</button>
-          <button type="button" className="secondary" disabled={probe?.busy} onClick={probeAds}>{probe?.busy ? "Probando…" : "Probar conexión de Publicidad"}</button>
+          <RefreshButton onClick={refreshSpend} busy={Boolean(refresh?.busy)} />
+          <button type="button" className="ghost" disabled={probe?.busy} onClick={probeAds}>{probe?.busy ? "Probando…" : "Diagnóstico"}</button>
         </div>
       </div>
       {refresh?.error && <p className="system-message">{refresh.error}</p>}

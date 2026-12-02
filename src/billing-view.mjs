@@ -37,26 +37,7 @@ export function periodRange(days, today = new Date()) {
   return { from: iso(start), to: iso(end) };
 }
 
-// Saldos pendientes por cliente: facturas y notas de débito con saldo > 0, agrupadas por empresa + cliente y moneda.
-export function balancesByClient(rows = [], today = new Date()) {
-  const groups = new Map();
-  for (const row of rows) {
-    const saldo = Number(row.saldo) || 0;
-    if (saldo <= 0.5) continue;
-    const kind = kindOf(row.tipo);
-    if (kind !== 'facturas' && kind !== 'debitos') continue;
-    const currency = currencyOf(row.moneda);
-    const key = `${row.company}|${row.cliente_id || row.cliente}|${currency}`;
-    const group = groups.get(key) || { key, company: row.company, cliente: row.cliente || 'Sin nombre', currency, saldo: 0, count: 0, oldest: '' };
-    group.saldo += saldo;
-    group.count += 1;
-    if (row.fecha && (!group.oldest || row.fecha < group.oldest)) group.oldest = row.fecha;
-    groups.set(key, group);
-  }
-  const ms = 86400000;
-  return [...groups.values()].map((group) => ({ ...group, days: group.oldest ? Math.max(0, Math.floor((today - new Date(`${group.oldest}T12:00:00`)) / ms)) : 0 }));
-}
-
+// Saldos por cliente: la cuenta vive en src/client-balances.mjs (02/12: las notas de crédito restan).
 export const AGING = [['', 'Todas'], ['30', 'Hasta 30 días'], ['90', '31 a 90 días'], ['mas', 'Más de 90 días']];
 export function agingMatches(days, filter) {
   if (!filter) return true;

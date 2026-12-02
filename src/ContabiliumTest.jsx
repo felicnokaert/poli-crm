@@ -24,6 +24,8 @@ export function ContabiliumTest({ session }) {
   const [busy, setBusy] = useState("");
   const [progress, setProgress] = useState("");
   const [createProbe, setCreateProbe] = useState(null);
+  const [saldos, setSaldos] = useState(null);
+  const [ccProbe, setCcProbe] = useState(null);
   const stop = useRef(false);
 
   useEffect(() => {
@@ -35,6 +37,19 @@ export function ContabiliumTest({ session }) {
   async function probeCreate() {
     setBusy("create"); setError("");
     try { setCreateProbe(await callApi(session, { op: "create-probe" })); } catch (problem) { setError(problem.message); }
+    setBusy("");
+  }
+
+  // 2/12: saldos al día. Relee de Contabilium los comprobantes que la app tiene con saldo (solo lee) y prueba si hay una
+  // ruta de cuenta corriente.
+  async function refreshSaldos() {
+    setBusy("saldos"); setError("");
+    try { setSaldos(await callApi(session, { op: "saldos-refresh" })); } catch (problem) { setError(problem.message); }
+    setBusy("");
+  }
+  async function probeCc() {
+    setBusy("cc"); setError("");
+    try { setCcProbe(await callApi(session, { op: "cc-probe" })); } catch (problem) { setError(problem.message); }
     setBusy("");
   }
 
@@ -111,6 +126,22 @@ export function ContabiliumTest({ session }) {
         </div>
       </div>
       {error && <div className="system-message error">{error}</div>}
+      <details className="contabilium-create-probe">
+        <summary>Saldos al día (solo lee)</summary>
+        <p className="muted small">Vuelve a leer de Contabilium los comprobantes que la app tiene con saldo, empezando por los que hace más que no se leen: si ya se cobraron, dejan de figurar como deuda. Corre solo cada 5 minutos en horario de trabajo; el botón hace una vuelta ahora (hasta 60).</p>
+        <div className="panel-head-actions">
+          <button type="button" className="secondary" disabled={Boolean(busy)} onClick={refreshSaldos}>{busy === "saldos" ? "Leyendo…" : "Actualizar saldos ahora"}</button>
+          <button type="button" className="secondary" disabled={Boolean(busy)} onClick={probeCc}>{busy === "cc" ? "Probando…" : "Probar cuenta corriente"}</button>
+        </div>
+        {saldos && <p className="small">{saldos.sinSaldo && !saldos.leidos ? "Contabilium no devolvió el saldo en el detalle del comprobante: por este camino no se puede actualizar. Avisale a Claude." : `Se leyeron ${saldos.leidos} comprobantes: ${saldos.cambiaron} cambiaron de saldo y ${saldos.cobrados} ya están cobrados.${saldos.errores ? ` ${saldos.errores} con error${saldos.error ? ` (${saldos.error})` : ""}.` : ""}`}</p>}
+        {ccProbe?.error && <p className="form-notice">{ccProbe.error}</p>}
+        {ccProbe?.results && (
+          <div className="table-scroll"><table className="sales-history-table">
+            <thead><tr><th>Ruta</th><th>Respuesta</th><th>Campos</th></tr></thead>
+            <tbody>{ccProbe.results.map((row) => <tr key={row.path}><td>{row.path}</td><td>{row.status === 200 ? "Responde" : row.status === 404 ? "No existe" : row.status ? `HTTP ${row.status}` : "Sin respuesta"}</td><td className="small">{row.status === 200 && row.shape && typeof row.shape === "object" ? Object.keys(Array.isArray(row.shape) ? row.shape[0] || {} : row.shape).slice(0, 14).join(", ") : "—"}</td></tr>)}</tbody>
+          </table></div>
+        )}
+      </details>
       <details className="contabilium-create-probe">
         <summary>¿Se puede facturar desde la app? (prueba, solo lee)</summary>
         <p className="muted small">Mira si la API de Contabilium tiene rutas para crear facturas, borradores, notas de crédito o remitos. No crea ni emite nada: a cada ruta solo le pregunta si existe.</p>

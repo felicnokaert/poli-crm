@@ -12,7 +12,7 @@ const { forget } = await import('../src/read-pages.mjs');
 test('Gerencia: solo dibuja la parte abierta y cambia de pestaña y de parte', async () => {
   try { sessionStorage.clear(); } catch { /* sin almacenamiento */ }
   const drawn = [];
-  const renderers = Object.fromEntries(['resumen', 'vendedores', 'comparacion', 'ranking', 'saldos', 'tesoreria', 'terceros', 'tambores', 'canales', 'equipo', 'reclamos']
+  const renderers = Object.fromEntries(['resumen', 'vendedores', 'comparacion', 'ranking', 'saldos', 'tesoreria', 'terceros', 'tambores', 'canales', 'ganancia-ml', 'equipo', 'reclamos']
     .map((id) => [id, () => { drawn.push(id); return React.createElement('p', { 'data-part': id }, `parte ${id}`); }]));
   try {
     render(React.createElement(Gerencia, { tabs: gerenciaTabsFor({ role: 'gerencia' }), renderers }));

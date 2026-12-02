@@ -139,7 +139,12 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
   const [escaneos, setEscaneos] = useState([]);
   const [estado, setEstado] = useState('cargando');
   // link directo: #etiquetas/escanear | pendientes | hecho | devoluciones | cortes
-  const [tabLocal, setTab] = useState(() => (visibles[0] || TABS_ETQ[0])[0]);
+  // 02/12: una notificación de Reclamos abre directo esa pestaña (si la persona la ve).
+  const [tabLocal, setTab] = useState(() => {
+    let pedida = '';
+    try { pedida = sessionStorage.getItem('poliplast-etq-tab') || ''; sessionStorage.removeItem('poliplast-etq-tab'); } catch { /* sin almacenamiento */ }
+    return visibles.some(([id]) => id === pedida) ? pedida : (visibles[0] || TABS_ETQ[0])[0];
+  });
   const tab = visibles.some(([id]) => id === tabLocal) ? tabLocal : (visibles[0] || TABS_ETQ[0])[0];
   const [ultimo, setUltimo] = useState(null);
   const [cancelPend, setCancelPend] = useState(null);

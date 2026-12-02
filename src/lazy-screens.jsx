@@ -9,20 +9,28 @@ import { lazy, useState } from "react";
 const SOON = [];
 const LATER = [];
 
-function reloadOnceForNewVersion(name) {
-  const key = "poliplast-reload-for-new-version";
-  let last = 0;
-  try { last = Number(sessionStorage.getItem(key) || 0); } catch { /* sin almacenamiento */ }
-  if (Date.now() - last > 30000) {
-    try { sessionStorage.setItem(key, String(Date.now())); } catch { /* sin almacenamiento */ }
-    window.location.reload();
-    return new Promise(() => {});
-  }
-  throw new Error(`No se pudo cargar ${name}. Recargá la página.`);
+// 02/12 (Diego vio «No se pudo cargar EtiquetasNativa» justo durante una publicación): si la página ya se recargó hace
+// menos de 30 s (la publicación todavía se está terminando de copiar), en vez de mostrar el error se ESPERA: se reintenta
+// sola cada 5 s hasta 90 s mientras se ve «Cargando…», y después se recarga una vez más. El error solo queda si nada anduvo.
+export const ESPERAR = "esperar-publicacion";
+const RELOAD_KEY = "poliplast-reload-for-new-version";
+function ultimaRecarga() {
+  try { return Number(sessionStorage.getItem(RELOAD_KEY) || 0); } catch { return 0; }
+}
+function recargar() {
+  try { sessionStorage.setItem(RELOAD_KEY, String(Date.now())); } catch { /* sin almacenamiento */ }
+  window.location.reload();
+  return new Promise(() => {});
+}
+function reloadOnceForNewVersion(name, { despuesDeEsperar = false } = {}) {
+  const hace = Date.now() - ultimaRecarga();
+  if (hace > 30000) return recargar();
+  if (!despuesDeEsperar) return ESPERAR;
+  throw new Error(`No se pudo cargar ${name}: hay una versión nueva de la app. Recargá la página.`);
 }
 
 // `preload: false` = pantalla pesada o de uso ocasional: va en la segunda tanda.
-export function lazyNamed(loader, name, { preload = true, retryMs = 400, onGiveUp = reloadOnceForNewVersion } = {}) {
+export function lazyNamed(loader, name, { preload = true, retryMs = 400, onGiveUp = reloadOnceForNewVersion, esperaMs = 5000, esperaTotalMs = 90000 } = {}) {
   let ready = null;
   const take = (module) => {
     if (module && module[name]) ready = module[name];
@@ -39,7 +47,14 @@ export function lazyNamed(loader, name, { preload = true, retryMs = 400, onGiveU
       } catch { /* se reintenta */ }
       await new Promise((resolve) => setTimeout(resolve, retryMs));
     }
-    return onGiveUp(name);
+    const decision = await onGiveUp(name);
+    if (decision !== ESPERAR) return decision;
+    const hasta = Date.now() + esperaTotalMs;
+    while (Date.now() < hasta) {
+      await new Promise((resolve) => setTimeout(resolve, esperaMs));
+      try { if (take(await loader())) return { default: ready }; } catch { /* sigue esperando */ }
+    }
+    return onGiveUp(name, { despuesDeEsperar: true });
   });
   function Screen(props) {
     // Se decide UNA vez por apertura: si cambiara a mitad de camino, la pantalla se volvería a montar y perdería lo escrito.

@@ -109,7 +109,8 @@ import { NotificationBell } from "./NotificationBell.jsx";
 import { buildNotifications } from "./notifications.mjs";
 import { useOpsAlerts } from "./hooks/useOpsAlerts.js";
 import { useEntregasEvents } from "./hooks/useEntregasEvents.js";
-import { applyPrefs, cleanPrefs, entregasNews } from "./notification-prefs.mjs";
+import { useReclamosRecientes } from "./hooks/useReclamosRecientes.js";
+import { applyPrefs, cleanPrefs, entregasNews, reclamosNews } from "./notification-prefs.mjs";
 import { adminFetch } from "./admin-api.mjs";
 import { EntregasEmbed } from "./MaquetaFrame.jsx";
 import { ExpeditionChip, ExpeditionGate, readExpeditionWho, saveExpeditionWho, useExpeditionOperators } from "./ExpeditionGate.jsx";
@@ -298,7 +299,10 @@ export default function App() {
   // 30/11: cada uno elige qué avisos recibe (data.notificationPrefs); de Entregas, sus pedidos o todos.
   const notifyPrefs = useMemo(() => cleanPrefs(data.notificationPrefs), [data.notificationPrefs]);
   const entregasEvents = useEntregasEvents(onlineConfigured && session ? supabase : null, accessAllows(previewAccess, "entregas") && !notifyPrefs.off.includes("Entregas"));
-  const notificationItems = useMemo(() => applyPrefs(buildNotifications({ tasks: data.tasks || [], alerts: opsAlerts || [], reports: teamReports, noEmail: clientAlertsRole ? clientsWithoutEmail : 0, noPhone: clientAlertsRole ? clientsWithoutPhone : 0, today: today(), allows: (module) => accessAllows(previewAccess, module), extra: entregasNews(entregasEvents, { email: signedEmail, userId: session?.user?.id || "", scope: notifyPrefs.entregas }) }), notifyPrefs), [data.tasks, opsAlerts, teamReports, previewAccess, clientsWithoutEmail, clientsWithoutPhone, clientAlertsRole, entregasEvents, signedEmail, notifyPrefs]);
+  // 02/12: avisos de «Pedidos con problemas» a quien ve Etiquetas → Reclamos (nunca a Expedición ni a los preparadores).
+  const veReclamos = !isExpedition && accessAllows(previewAccess, "etiquetas", "Reclamos");
+  const reclamosRows = useReclamosRecientes(onlineConfigured && session ? supabase : null, veReclamos && !notifyPrefs.off.includes("Reclamos"));
+  const notificationItems = useMemo(() => applyPrefs(buildNotifications({ tasks: data.tasks || [], alerts: opsAlerts || [], reports: teamReports, noEmail: clientAlertsRole ? clientsWithoutEmail : 0, noPhone: clientAlertsRole ? clientsWithoutPhone : 0, today: today(), allows: (module) => accessAllows(previewAccess, module), extra: [...entregasNews(entregasEvents, { email: signedEmail, userId: session?.user?.id || "", scope: notifyPrefs.entregas }), ...(veReclamos ? reclamosNews(reclamosRows) : [])] }), notifyPrefs), [data.tasks, opsAlerts, teamReports, previewAccess, clientsWithoutEmail, clientsWithoutPhone, clientAlertsRole, entregasEvents, signedEmail, notifyPrefs, veReclamos, reclamosRows]);
   const markNotificationsRead = useCallback((ids) => setData((current) => ({ ...current, notificationsRead: [...new Set([...(current.notificationsRead || []), ...ids])].slice(-600) })), []);
   const setHomeLayout = useCallback((layout) => setData((current) => ({ ...current, homeLayout: layout })), []);
   const [mapTab, setMapTab] = useState("aplicadores");
@@ -832,7 +836,7 @@ export default function App() {
           onOpenPalette={() => setShowPalette(true)}
           onOpenShortcuts={() => setShowShortcutsHelp(true)}
           onReport={() => setShowReport(true)}
-          notifications={<NotificationBell items={notificationItems} prefs={notifyPrefs} onPrefs={(next) => setData((current) => ({ ...current, notificationPrefs: cleanPrefs(next) }))} read={data.notificationsRead || EMPTY_ARRAY} onRead={markNotificationsRead} onNavigate={(item) => { if (item.taskId) setSelectedTaskId(item.taskId); else { if (item.clientsTab) setClientsTab(item.clientsTab); setView(item.view); } }} />}
+          notifications={<NotificationBell items={notificationItems} prefs={notifyPrefs} onPrefs={(next) => setData((current) => ({ ...current, notificationPrefs: cleanPrefs(next) }))} read={data.notificationsRead || EMPTY_ARRAY} onRead={markNotificationsRead} onNavigate={(item) => { if (item.taskId) setSelectedTaskId(item.taskId); else { if (item.clientsTab) setClientsTab(item.clientsTab); if (item.etqTab) { try { sessionStorage.setItem("poliplast-etq-tab", item.etqTab); } catch { /* sin almacenamiento */ } } setView(item.view); } }} />}
           profileLabel={data.profileName || session?.user?.email || ""}
           onOpenProfile={() => setView("profile")}
           profileItems={profileItems}

@@ -1,6 +1,6 @@
 ---
 name: contador-poliplast
-description: Criterio contable y fiscal argentino para Grupo Poliplast: controles antes de armar o revisar facturas, notas de crédito, COT, recibos, retenciones y saldos, y alertas cuando algo no cierra. Usala SIEMPRE que toques «Nueva factura», borradores de Contabilium, facturación, IVA, percepciones, retenciones, cuentas corrientes, saldos, cobranzas o la idea de facturar con ARCA, aunque no digas «contador». Es un borrador, y las reglas se validan con el contador de la empresa antes de usarlas en producción.
+description: Criterio contable y fiscal argentino para Grupo Poliplast, con controles antes de armar o revisar facturas, notas de crédito, COT, recibos, retenciones y saldos, y alertas cuando algo no cierra. Usala SIEMPRE que toques «Nueva factura», borradores de Contabilium, facturación, IVA, percepciones, retenciones, cuentas corrientes, saldos, cobranzas o la idea de facturar con ARCA, aunque no digas «contador». Es un borrador, y las reglas se validan con el contador de la empresa antes de usarlas en producción.
 ---
 
 # Contador de Poliplast (borrador para validar con el contador)

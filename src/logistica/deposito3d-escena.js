@@ -91,9 +91,20 @@ export function construirEscena(THREE, scene, plano, { oscuro = false, sombras =
   const q = new THREE.Quaternion();
   const s = new THREE.Vector3();
   const p = new THREE.Vector3();
+  // 02/12 (editor del plano): un rack puede estar girado 90°; todo lo suyo gira alrededor de su centro (cx, cz).
+  let giro = null;
+  const qy = new THREE.Quaternion();
+  const yUp = new THREE.Vector3(0, 1, 0);
+  const girar = (x, z) => {
+    if (!giro) return [x, z];
+    const dx = x - giro.cx; const dz = z - giro.cz;
+    return [giro.cx + dx * giro.cos + dz * giro.sin, giro.cz - dx * giro.sin + dz * giro.cos];
+  };
   const pon = (mesh, i, x, y, z, sx, sy, sz, rot = null) => {
-    p.set(x, y, z); s.set(sx, sy, sz);
+    const [gx, gz] = girar(x, z);
+    p.set(gx, y, gz); s.set(sx, sy, sz);
     if (rot) q.setFromEuler(rot); else q.identity();
+    if (giro) q.premultiply(qy);
     m4.compose(p, q, s); mesh.setMatrixAt(i, m4);
   };
   const caja = new THREE.BoxGeometry(1, 1, 1);
@@ -117,6 +128,9 @@ export function construirEscena(THREE, scene, plano, { oscuro = false, sombras =
   const pick = new THREE.MeshBasicMaterial({ visible: false });
   recursos.push(pick);
   for (const r of plano.racks) {
+    const ang = ((r.rot || 0) * Math.PI) / 180;
+    giro = ang ? { cx: r.cx, cz: r.cz, cos: Math.cos(ang), sin: Math.sin(ang), ang } : null;
+    if (giro) qy.setFromAxisAngle(yUp, ang);
     const c = r.columna;
     const z0 = r.z0 || 0; // 02/12: en el galpón real cada tramo empieza donde le toca (antes todos en 0)
     const y0 = r.y0 || 0; // y arriba de la losa, a la altura de la losa
@@ -174,19 +188,22 @@ export function construirEscena(THREE, scene, plano, { oscuro = false, sombras =
     const zona = new THREE.Mesh(caja, pick);
     const anchoToque = r.tipo === 'piso' ? Math.max(...r.cajas.map((b) => b.x)) - r.x + 0.6 : r.ancho + 0.2;
     zona.scale.set(anchoToque, r.alto, r.largo);
-    zona.position.set(r.x + anchoToque / 2, y0 + r.alto / 2, z0 + r.largo / 2);
+    { const [gx, gz] = girar(r.x + anchoToque / 2, z0 + r.largo / 2); zona.position.set(gx, y0 + r.alto / 2, gz); }
+    if (giro) zona.rotation.y = giro.ang;
     zona.userData.id = r.id;
     scene.add(zona);
     if (r.tocable) tocables.push(zona);
     const marco = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(anchoToque + 0.1, r.alto + 0.3, r.largo + 0.3)), new THREE.LineBasicMaterial({ color: 0xed1c24 }));
     marco.position.copy(zona.position);
+    marco.rotation.y = zona.rotation.y;
     marco.visible = false;
     scene.add(marco);
     marcos.set(r.id, marco);
     // Cartel colgando del pasillo (al frente del rack, arriba)
     if (r.etiqueta) {
       const cart = cartel(THREE, `${r.zona === 'Sin ubicar' ? '' : r.zona + '-'}${r.etiqueta}`, { ancho: 1.1 });
-      cart.position.set(r.x + r.ancho / 2, y0 + r.alto + 0.9, z0 + r.largo + 0.3);
+      { const [gx, gz] = girar(r.x + r.ancho / 2, z0 + r.largo + 0.3); cart.position.set(gx, y0 + r.alto + 0.9, gz); }
+      if (giro) cart.rotation.y = giro.ang;
       scene.add(cart);
     }
     // Pasillo para caminar: el espacio a la derecha del rack
@@ -195,6 +212,7 @@ export function construirEscena(THREE, scene, plano, { oscuro = false, sombras =
       const medio = Math.min(1.5, (plano.pasillo || 1.5) / 2);
       pasillos.push({ id: r.id, titulo: r.etiqueta ? `${r.zona}-${r.etiqueta}` : r.zona, x: (r.pasilloLado || 1) < 0 ? r.x - medio : r.x + r.ancho + medio, largo: z0 + r.largo });
     }
+    giro = null;
   }
   for (const mesh of [columnas, largueros, travesanos, madera, cajas, bidones, lineas]) { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; mesh.computeBoundingSphere(); }
   // Carteles de zona colgando, más grandes y rojos
@@ -203,8 +221,9 @@ export function construirEscena(THREE, scene, plano, { oscuro = false, sombras =
     cart.position.set(e.x, e.y ?? (plano.alto || 4) + 1.9, e.z);
     scene.add(cart);
   }
+  giro = null;
   if (ed) edificio(THREE, scene, ed, { oscuro, sombras, recursos });
-  return { tocables, marcos, pasillos, recursos };
+  return { tocables, marcos, pasillos, recursos, piso };
 }
 
 /** 02/12: el galpón (Villa Domínico): paredes bajas (para ver adentro), la losa con sus columnas y baranda, y la escalera. */
@@ -226,6 +245,7 @@ function edificio(THREE, scene, ed, { oscuro, sombras, recursos }) {
   bloque(zocalo, ed.ancho + 0.08, 0.5, ed.largo / 2, 0.22, 1, ed.largo, false);
   // Losa: placa de hormigón sobre columnas, con baranda en los dos bordes libres
   const L = ed.losa;
+  if (!L) return escaleraDe(THREE, scene, ed, bloque, gris);
   const ancho = L.x1 - L.x0; const largo = L.z1 - L.z0;
   bloque(hormigon, L.x0 + ancho / 2, L.alto + L.espesor / 2, L.z0 + largo / 2, ancho, L.espesor, largo);
   const nCols = Math.max(2, Math.round(largo / 3.5) + 1);
@@ -235,8 +255,13 @@ function edificio(THREE, scene, ed, { oscuro, sombras, recursos }) {
   bloque(gris, L.x0 + 0.03, yBar + 0.5, L.z0 + largo / 2, 0.04, 0.04, largo);
   for (let z = L.z0; z <= L.z1 + 0.01; z += 1.5) bloque(gris, L.x0 + 0.03, yBar + 0.5, z, 0.05, 1.0, 0.05);
   bloque(gris, L.x0 + ancho / 2, yBar + 1.0, L.z0 + 0.03, ancho, 0.05, 0.05); // del lado del fondo
+  escaleraDe(THREE, scene, ed, bloque, gris);
+}
+
+function escaleraDe(THREE, scene, ed, bloque, gris) {
   // Escalera: sube a lo ancho, de la punta (x0) hacia la pared, pegada al borde de la losa que da al frente
   const E = ed.escalera;
+  if (!E) return;
   const escalones = 14;
   const run = (E.x1 - E.x0) / escalones;
   for (let i = 0; i < escalones; i += 1) bloque(gris, E.x0 + run * (i + 0.5), (E.alto * (i + 1)) / escalones - 0.04, E.z0 + (E.z1 - E.z0) / 2, run * 1.02, 0.08, E.z1 - E.z0 - 0.1);

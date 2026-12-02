@@ -1,0 +1,193 @@
+// Depósito 3D — PLANO EDITABLE (02/12, Felipe vía orquestador: «como app de arquitecto / Sims»). El plano es una lista de
+// objetos (racks, estanterías, losa, escalera, otros) con posición (centro x, z en metros), medidas y giro (0 o 90°).
+// Se arma uno de fábrica a partir del galpón (deposito3d-config.mjs) y lo edita el Jefe de depósito o un administrador;
+// lo guardado vive en la base del CRM (deposito_layout). Lógica pura: el editor (EditorPlano.jsx) y la escena 3D lo usan.
+import { colorFamilia } from './deposito3d.mjs';
+
+export const TIPOS_OBJETO = {
+  rack: { label: 'Rack', color: '#1d4ed8' },
+  estanteria: { label: 'Estantería', color: '#c2410c' },
+  losa: { label: 'Losa', color: '#9ca3af' },
+  escalera: { label: 'Escalera', color: '#374151' },
+  otro: { label: 'Otro (pallets, mesa…)', color: '#a16207' },
+};
+
+const r2 = (n) => Math.round(Number(n) * 100) / 100;
+let seq = 0;
+export const nuevoId = (tipo = 'obj') => `${tipo}-${Date.now().toString(36)}-${(seq++).toString(36)}`;
+
+/** Medidas en planta (ancho en x, largo en z) según el giro. */
+export function huella(o) {
+  const largo = Number(o.largo) || 1; const prof = Number(o.prof) || 1;
+  return o.rot === 90 ? { ancho: largo, largo: prof } : { ancho: prof, largo };
+}
+
+/** Deja el objeto dentro del galpón (no se puede sacar afuera arrastrando). */
+export function dentro(o, plano) {
+  const h = huella(o);
+  const x = Math.min(Math.max(Number(o.x) || 0, h.ancho / 2), plano.ancho - h.ancho / 2);
+  const z = Math.min(Math.max(Number(o.z) || 0, h.largo / 2), plano.largo - h.largo / 2);
+  return { ...o, x: r2(x), z: r2(z) };
+}
+
+/** Valores sanos para lo que se escribe a mano (nada en 0 ni negativo, niveles enteros). */
+export function sanear(o) {
+  const pos = (v, def, min = 0.1, max = 60) => { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) && n >= min ? Math.min(n, max) : def; };
+  return {
+    ...o,
+    largo: r2(pos(o.largo, 2.8)), prof: r2(pos(o.prof, 1)), alto: r2(pos(o.alto, 2, 0.1, 15)),
+    niveles: Math.max(1, Math.min(8, Math.round(Number(o.niveles) || 1))),
+    lados: Number(o.lados) === 2 ? 2 : 1,
+    rot: Number(o.rot) === 90 ? 90 : 0,
+    zona: String(o.zona || '').slice(0, 12),
+  };
+}
+
+/** Plano de fábrica: el galpón de la configuración (Villa Domínico) o uno simple (Mar del Plata, sin plano todavía). */
+export function planoBase(dep, medidas, galpon) {
+  const m = medidas;
+  const paso = m.moduloLargo + m.columna;
+  const objetos = [];
+  if (galpon) {
+    const g = galpon;
+    const p1 = m.profundidad;
+    let x = g.margenPared;
+    const losa = { x0: g.ancho - g.losa.fondo, x1: g.ancho, z1: g.largo - g.escalera.desdeFrente - g.escalera.ancho };
+    losa.z0 = losa.z1 - g.losa.largo;
+    for (const f of g.filas) {
+      const ancho = f.lados === 2 ? p1 * 2 + 0.1 : p1;
+      const x0 = f.contra === 'derecha' ? g.ancho - g.margenPared - ancho : x;
+      const mods = f.modulos || Math.max(1, Math.floor((g.largo - g.frenteLibre - g.fondoLibre - m.columna) / paso));
+      const largo = mods * paso + m.columna;
+      objetos.push({ id: `rack-${f.zona}`, tipo: 'rack', zona: f.zona, x: r2(x0 + ancho / 2), z: r2(g.fondoLibre + largo / 2), rot: 0, largo: r2(largo), prof: r2(ancho), alto: m.alto, niveles: m.niveles, lados: f.lados === 2 ? 2 : 1 });
+      x = x0 + ancho + m.pasillo;
+    }
+    objetos.push({ id: 'losa', tipo: 'losa', zona: g.zonaLosa, x: r2((losa.x0 + losa.x1) / 2), z: r2((losa.z0 + losa.z1) / 2), rot: 0, largo: g.losa.largo, prof: g.losa.fondo, alto: g.losa.alto, niveles: 1, lados: 1 });
+    objetos.push({ id: 'escalera', tipo: 'escalera', zona: '', x: r2((losa.x0 + losa.x1) / 2), z: r2(losa.z1 + g.escalera.ancho / 2), rot: 90, largo: g.losa.fondo, prof: g.escalera.ancho, alto: g.losa.alto + (g.losa.espesor || 0.25), niveles: 1, lados: 1 });
+    const bl = g.bajoLosa;
+    for (let i = 0; i < bl.filas; i += 1) {
+      const mods = bl.modulos || 2;
+      const largo = mods * paso + m.columna;
+      objetos.push({ id: `bajo-losa-${i}`, tipo: 'estanteria', zona: '', x: r2(g.ancho - g.margenPared - bl.profundidad / 2 - i * (bl.profundidad + 2.4)), z: r2(losa.z1 - 0.5 - largo / 2), rot: 0, largo: r2(largo), prof: bl.profundidad, alto: bl.alto, niveles: bl.niveles, lados: 1 });
+    }
+    return { dep, ancho: g.ancho, largo: g.largo, objetos };
+  }
+  // Sin plano: galpón de 20 × 30 m con una hilera de 3 racks por zona, desde el fondo
+  const ancho = 20; const largo = 30;
+  ['A', 'B', 'C', 'D'].forEach((zona, i) => {
+    const l = 3 * paso + m.columna;
+    objetos.push({ id: `rack-${zona}`, tipo: 'rack', zona, x: r2(1 + m.profundidad / 2 + i * (m.profundidad + m.pasillo)), z: r2(1 + l / 2), rot: 0, largo: r2(l), prof: m.profundidad, alto: m.alto, niveles: m.niveles, lados: 1 });
+  });
+  return { dep, ancho, largo, objetos };
+}
+
+/** Un objeto nuevo del tipo pedido, en el centro del galpón (el editor lo deja dentro). */
+export function objetoNuevo(tipo, plano, medidas) {
+  const paso = medidas.moduloLargo + medidas.columna;
+  const base = {
+    rack: { largo: r2(2 * paso + medidas.columna), prof: medidas.profundidad, alto: medidas.alto, niveles: medidas.niveles, lados: 1, zona: '' },
+    estanteria: { largo: r2(2 * paso + medidas.columna), prof: 0.6, alto: 2, niveles: 4, lados: 1, zona: '' },
+    losa: { largo: 8, prof: 4, alto: 3, niveles: 1, lados: 1, zona: 'P' },
+    escalera: { largo: 4, prof: 1.2, alto: 3.25, niveles: 1, lados: 1, zona: '' },
+    otro: { largo: 1.2, prof: 1, alto: 1, niveles: 1, lados: 1, zona: '' },
+  }[tipo] || {};
+  return dentro({ id: nuevoId(tipo), tipo, x: plano.ancho / 2, z: plano.largo / 2, rot: 0, ...base }, plano);
+}
+
+/**
+ * Del plano a lo que dibuja la escena (mismo formato que maquetaGalpon): cada rack/estantería con zona recibe los
+ * pasillos de su zona (en el orden del plano, del frente al fondo); la losa lleva arriba lo de su zona en pallets.
+ * Cada rack lleva su giro (rot) y su centro (cx, cz): la escena gira todo alrededor de ese centro.
+ */
+export function maquetaPlano(dep, medidas, plano) {
+  const m = medidas;
+  const paso = m.moduloLargo + m.columna;
+  const largoPallet = (m.moduloLargo - 0.1 * (m.palletsPorNivel + 1)) / m.palletsPorNivel;
+  const racks = []; const etiquetas = []; let fueraDeLugar = 0;
+  const colas = new Map(dep.zonas.map((z) => [z.zona, z.pasillos.map((p) => ({ ...p }))]));
+  for (const o of plano.objetos.filter((x) => x.tipo === 'rack' || x.tipo === 'estanteria' || x.tipo === 'otro')) {
+    const prof = o.lados === 2 ? (o.prof - 0.1) / 2 : o.prof;
+    const x0 = o.x - o.prof / 2; // marco local: el rack corre a lo largo de z
+    const z0 = o.z - o.largo / 2; const z1 = o.z + o.largo / 2;
+    const giro = { rot: o.rot || 0, cx: o.x, cz: o.z };
+    if (o.tipo === 'otro') {
+      racks.push({ id: o.id, zona: '', etiqueta: '', tipo: 'piso', x: x0, ancho: o.prof, z0, y0: 0, largo: o.largo, modulos: 0, niveles: 1, alto: o.alto, altoNivel: o.alto, paso, columna: m.columna, cajas: [{ sku: '', familia: '', color: TIPOS_OBJETO.otro.color, x: o.x, y: 0.08 + o.alto / 2, z: o.z, w: o.prof * 0.95, h: Math.max(0.2, o.alto - 0.16), d: o.largo * 0.95 }], vacio: true, tocable: false, ...giro });
+      continue;
+    }
+    const niveles = o.niveles; const altoNivel = o.alto / niveles;
+    const lugares = m.palletsPorNivel * niveles;
+    const capacidad = Math.max(1, Math.floor((o.largo - m.columna) / paso));
+    const cola = o.zona ? colas.get(o.zona) || [] : [];
+    const lados = o.lados === 2 ? [x0, x0 + prof + 0.1] : [x0];
+    lados.forEach((x, lado) => {
+      let usados = 0;
+      while (cola.length && usados < capacidad) {
+        const p = cola.shift();
+        const mods = Math.min(Math.max(1, Math.ceil(p.productos.length / lugares)), capacidad - usados);
+        const entran = p.productos.slice(0, mods * lugares);
+        fueraDeLugar += p.productos.length - entran.length;
+        const segZ0 = z1 - (usados + mods) * paso - m.columna;
+        const cajas = entran.map((prod, i) => {
+          const modulo = Math.floor(i / lugares); const resto = i % lugares;
+          const nivel = Math.floor(resto / m.palletsPorNivel); const lugar = resto % m.palletsPorNivel;
+          return { sku: prod.sku, familia: prod.familia, color: colorFamilia(prod.familia), x: x + prof / 2, y: nivel * altoNivel + 0.08 + (altoNivel * 0.62) / 2, z: segZ0 + modulo * paso + m.columna + 0.1 + lugar * (largoPallet + 0.1) + largoPallet / 2, w: prof * 0.9, h: altoNivel * 0.62, d: largoPallet };
+        });
+        racks.push({ id: p.id, zona: o.zona, etiqueta: String(p.num).slice(0, 14), x, ancho: prof, z0: segZ0, y0: 0, largo: mods * paso + m.columna, modulos: mods, niveles, alto: o.alto, altoNivel, paso, columna: m.columna, cajas, vacio: !cajas.length, tocable: true, pasilloLado: lado === 0 ? -1 : 1, ...giro });
+        usados += mods;
+      }
+      if (usados < capacidad) {
+        const mods = capacidad - usados;
+        racks.push({ id: `${o.id}-vacio-${lado}`, zona: o.zona, etiqueta: '', x, ancho: prof, z0: z1 - capacidad * paso - m.columna, y0: 0, largo: mods * paso + m.columna, modulos: mods, niveles, alto: o.alto, altoNivel, paso, columna: m.columna, cajas: [], vacio: true, tocable: false, pasilloLado: 1, ...giro });
+      }
+    });
+    if (o.zona && o.tipo === 'rack') etiquetas.push({ texto: `Zona ${o.zona}`, x: o.x, z: o.rot === 90 ? o.z + o.prof / 2 + 1.2 : z1 + 1.6, y: o.alto + 1.9 });
+  }
+  // Losa: lo de su zona en pallets apoyados arriba
+  const losaObj = plano.objetos.find((o) => o.tipo === 'losa');
+  const escObj = plano.objetos.find((o) => o.tipo === 'escalera');
+  let edificio = { ancho: plano.ancho, largo: plano.largo, losa: null, escalera: null };
+  if (losaObj) {
+    const h = huella(losaObj);
+    const losa = { x0: losaObj.x - h.ancho / 2, x1: losaObj.x + h.ancho / 2, z0: losaObj.z - h.largo / 2, z1: losaObj.z + h.largo / 2, alto: losaObj.alto, espesor: 0.25 };
+    edificio.losa = losa;
+    const yLosa = losa.alto + losa.espesor;
+    const porFila = Math.max(1, Math.floor((losa.z1 - losa.z0 - 0.6) / 1.4));
+    const filas = Math.max(1, Math.floor((losa.x1 - losa.x0 - 1.2) / 1.3));
+    let k = 0;
+    for (const p of (losaObj.zona ? colas.get(losaObj.zona) || [] : [])) {
+      const cajas = [];
+      for (const prod of p.productos) {
+        if (k >= porFila * filas) { fueraDeLugar += 1; continue; }
+        const fila = Math.floor(k / porFila);
+        cajas.push({ sku: prod.sku, familia: prod.familia, color: colorFamilia(prod.familia), x: losa.x1 - 0.9 - fila * 1.3, y: yLosa + 0.08 + 0.45, z: losa.z0 + 0.9 + (k % porFila) * 1.4, w: 1.0, h: 0.9, d: 1.2 });
+        k += 1;
+      }
+      if (cajas.length) {
+        const xs = cajas.map((c) => c.x); const zs = cajas.map((c) => c.z);
+        racks.push({ id: p.id, zona: losaObj.zona, etiqueta: String(p.num).slice(0, 14), tipo: 'piso', x: Math.min(...xs) - 0.5, ancho: 1, z0: Math.min(...zs) - 0.6, y0: yLosa, largo: Math.max(...zs) - Math.min(...zs) + 1.2, modulos: 0, niveles: 1, alto: 1.1, altoNivel: 1.1, paso, columna: m.columna, cajas, vacio: false, tocable: true, pasilloLado: -1 });
+      }
+    }
+    if (losaObj.zona) { etiquetas.push({ texto: `Zona ${losaObj.zona} (losa)`, x: (losa.x0 + losa.x1) / 2, z: losa.z1 + 0.2, y: yLosa + 2.6 }); colas.set(losaObj.zona, []); }
+  }
+  if (escObj) {
+    const h = huella(escObj);
+    edificio.escalera = { x0: escObj.x - h.ancho / 2, x1: escObj.x + h.ancho / 2, z0: escObj.z - h.largo / 2, z1: escObj.z + h.largo / 2, alto: escObj.alto };
+  }
+  // lo que quedó sin lugar: zonas sin rack o racks llenos
+  for (const cola of colas.values()) for (const p of cola) fueraDeLugar += p.productos.length;
+  // sin ubicar: pallets en el piso, adelante
+  const porFilaSU = Math.max(1, Math.floor((plano.ancho - 3) / 1.3));
+  let k = 0;
+  for (const fam of dep.sinUbicar) {
+    const cajas = [];
+    for (const prod of fam.productos) {
+      if (k >= porFilaSU * 2) { fueraDeLugar += 1; continue; }
+      cajas.push({ sku: prod.sku, familia: prod.familia, color: colorFamilia(prod.familia), x: 1.5 + (k % porFilaSU) * 1.3, y: 0.58, z: plano.largo - 2.6 + Math.floor(k / porFilaSU) * 1.3, w: 1.0, h: 1.0, d: 1.2 });
+      k += 1;
+    }
+    if (cajas.length) racks.push({ id: fam.id, zona: 'Sin ubicar', etiqueta: '', tipo: 'piso', x: Math.min(...cajas.map((c) => c.x)) - 0.5, ancho: 1, z0: plano.largo - 3.3, y0: 0, largo: 2.6, modulos: 0, niveles: 1, alto: 1.2, altoNivel: 1.2, paso, columna: m.columna, cajas, vacio: false, tocable: true, pasilloLado: 1 });
+  }
+  if (dep.sinUbicar.length) etiquetas.push({ texto: 'Sin ubicar', x: 1.5 + Math.min(porFilaSU, k) * 0.65, z: plano.largo - 0.8, y: 2.6 });
+  const alto = Math.max(m.alto, ...plano.objetos.map((o) => Number(o.alto) || 0));
+  return { racks, etiquetas, ancho: plano.ancho, largo: plano.largo, alto, pasillo: m.pasillo, fueraDeLugar, edificio };
+}

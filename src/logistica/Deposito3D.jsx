@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { conteoDb } from "./conteo-db.js";
 import { ubicacionesDe } from "./preparar.mjs";
-import { armarDeposito, colorFamilia, maqueta, maquetaGalpon } from "./deposito3d.mjs";
+import { armarDeposito, colorFamilia } from "./deposito3d.mjs";
+import { maquetaPlano, planoBase } from "./deposito3d-plano.mjs";
+import { EditorPlano } from "./EditorPlano.jsx";
 import { GALPONES, MEDIDAS_ESTANDAR, medidasDe } from "./deposito3d-config.mjs";
 import { latestCounts, stockNow, depotSlot } from "../stock-model.mjs";
 import { readPages } from "../read-pages.mjs";
@@ -20,7 +22,36 @@ const qty = (v) => Number(v).toLocaleString("es-AR", { maximumFractionDigits: 1 
 
 const leerTodo = (build) => readPages(build, { max: 20000 });
 
-export function Deposito3D({ supabase = null, deposito = "" }) {
+// 02/12: el plano editado se guarda en la base del CRM (deposito_layout: la lee el equipo, la escriben Jefe de depósito y
+// administradores). Mientras la tabla no exista, queda en este equipo y se avisa.
+const CLAVE_PLANO = (dep) => `poliplast-plano-deposito:${dep}`;
+function usePlanoGuardado(supabase, dep) {
+  const [guardado, setGuardado] = useState(() => { try { return JSON.parse(localStorage.getItem(CLAVE_PLANO(dep)) || "null"); } catch { return null; } });
+  const [enBase, setEnBase] = useState(true);
+  useEffect(() => {
+    let vivo = true;
+    try { setGuardado(JSON.parse(localStorage.getItem(CLAVE_PLANO(dep)) || "null")); } catch { setGuardado(null); }
+    if (!supabase?.from) return undefined;
+    supabase.from("deposito_layout").select("plano").eq("deposito", dep).maybeSingle().then(({ data, error }) => {
+      if (!vivo) return;
+      if (error) { setEnBase(false); return; }
+      setEnBase(true);
+      if (data?.plano?.objetos) { setGuardado(data.plano); try { localStorage.setItem(CLAVE_PLANO(dep), JSON.stringify(data.plano)); } catch { /* */ } }
+    }, () => { if (vivo) setEnBase(false); });
+    return () => { vivo = false; };
+  }, [supabase, dep]);
+  const guardar = async (plano, quien = "") => {
+    try { localStorage.setItem(CLAVE_PLANO(dep), JSON.stringify(plano)); } catch { /* */ }
+    setGuardado(plano);
+    if (!supabase?.from) return "Guardado en este equipo (sin conexión).";
+    const { error } = await supabase.from("deposito_layout").upsert({ deposito: dep, plano, updated_at: new Date().toISOString(), updated_by: quien || null }, { onConflict: "deposito" });
+    if (error) return /does not exist|schema cache/i.test(error.message || "") ? "Guardado solo en este equipo: falta crear la tabla del plano en la base (lo aprueba Felipe)." : /row-level|policy|permission/i.test(error.message || "") ? "No se guardó en la base: solo el Jefe de depósito o un administrador." : `No se guardó en la base: ${error.message}`;
+    return "";
+  };
+  return { guardado, guardar, enBase };
+}
+
+export function Deposito3D({ supabase = null, deposito = "", puedeEditar = false, quien = "" }) {
   const [dep, setDep] = useState(() => (depotSlot(deposito) === "mdq" ? "mdq" : "vd"));
   const [datos, setDatos] = useState(null);
   const [elegido, setElegido] = useState("");
@@ -57,9 +88,17 @@ export function Deposito3D({ supabase = null, deposito = "" }) {
   const modelo = useMemo(() => (datos && !datos.error
     ? armarDeposito({ conteos: datos.conteos, dep, ubic: datos.ubic, familiaDe: (sku) => datos.familias.get(sku) || "", slotDe: depotSlot })
     : null), [datos, dep]);
+  // 02/12: el plano (el guardado o el de fábrica) y lo que dibuja el 3D a partir de él
+  const original = useMemo(() => planoBase(dep, medidas, GALPONES[dep] || null), [dep, medidas]);
+  const { guardado, guardar, enBase } = usePlanoGuardado(supabase, dep);
+  const plano = guardado?.objetos ? guardado : original;
+  const [editando, setEditando] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [avisoPlano, setAvisoPlano] = useState("");
+  const dibujo = useMemo(() => (modelo ? maquetaPlano(modelo, medidas, plano) : null), [modelo, medidas, plano]);
   const todos = modelo ? [...modelo.zonas.flatMap((z) => z.pasillos), ...modelo.sinUbicar] : [];
   const actual = todos.find((p) => p.id === elegido) || null;
-  useEffect(() => { setElegido(""); }, [dep]);
+  useEffect(() => { setElegido(""); setEditando(false); setAvisoPlano(""); }, [dep]);
 
   return (
     <section className="panel deposito-3d">
@@ -73,7 +112,13 @@ export function Deposito3D({ supabase = null, deposito = "" }) {
       {!datos ? <p className="muted">Leyendo conteos y ubicaciones…</p> : datos.error ? <p className="form-notice">No se pudo leer la app de conteo ({datos.error}).</p> : (
         <>
           <p className="small d3-resumen">{modelo.total} productos contados · {modelo.ubicados} con zona y pasillo · {modelo.total - modelo.ubicados} sin ubicar{modelo.total && modelo.ubicados === 0 ? " (todavía no hay zonas y pasillos cargados: se cargan en Etiquetas → Pendientes → Qué falta preparar → Editar)" : ""}</p>
-          <Escena key={dep} dep={dep} modelo={modelo} medidas={medidas} elegido={elegido} onElegir={setElegido} />
+          {puedeEditar && !editando ? <div className="d3-editar-fila"><button type="button" className="secondary" onClick={() => { setEditando(true); setAvisoPlano(""); }}>✏️ Editar el plano</button>{!enBase ? <span className="muted small">(por ahora se guarda en este equipo)</span> : null}{avisoPlano ? <span className="small">{avisoPlano}</span> : null}</div> : null}
+          {editando ? (
+            <EditorPlano key={`${dep}-${guardado ? "g" : "o"}`} plano={plano} original={original} medidas={medidas} guardando={guardando} aviso={avisoPlano}
+              onSalir={() => setEditando(false)}
+              onGuardar={async (nuevo) => { setGuardando(true); const msg = await guardar(nuevo, quien); setGuardando(false); setAvisoPlano(msg || "Plano guardado."); if (!msg || msg.startsWith("Guardado")) setEditando(false); }} />
+          ) : null}
+          <Escena key={`${dep}-${JSON.stringify(plano).length}-${plano.objetos.length}`} plano={dibujo} elegido={elegido} onElegir={setElegido} />
           <p className="muted small">Girá con un dedo (o el mouse), acercá con dos dedos (o la rueda) y tocá un pasillo para ver qué hay.</p>
           {actual ? <ListaPasillo pasillo={actual} onCerrar={() => setElegido("")} /> : null}
           <details className="d3-medidas">
@@ -121,15 +166,11 @@ function ListaPasillo({ pasillo, onCerrar }) {
 // La escena: se arma con Three.js importado recién acá. Si el equipo no tiene WebGL, queda la lista de pasillos.
 // 02/12: realista (ver deposito3d-escena.js) + modo «Caminar por el pasillo» con la cámara a la altura de una persona.
 const OJOS = 1.65;
-function Escena({ modelo, medidas, elegido, onElegir, dep = "vd" }) {
+function Escena({ plano, elegido, onElegir }) {
   const caja = useRef(null);
   const estado = useRef({});
   const [error, setError] = useState("");
   const [caminando, setCaminando] = useState(false);
-  const [pasilloActual, setPasilloActual] = useState(0);
-  const [nPasillos, setNPasillos] = useState(0);
-  // 02/12: Villa Domínico con el galpón real (losa, escalera, hileras con pasillos de 3 m); Mar del Plata, el esquema.
-  const plano = useMemo(() => (GALPONES[dep] ? maquetaGalpon(modelo, medidas, GALPONES[dep]) : maqueta(modelo, medidas)), [modelo, medidas, dep]);
 
   useEffect(() => {
     let vivo = true;
@@ -187,37 +228,42 @@ function Escena({ modelo, medidas, elegido, onElegir, dep = "vd" }) {
         const armado = construirEscena(THREE, scene, plano, { oscuro, sombras: !chico });
         estado.current.marcos = armado.marcos;
         estado.current.pasillos = armado.pasillos;
-        setNPasillos(armado.pasillos.length);
-        // Caminar: ojos a 1,65 m, mirando por el pasillo; el giro es con el dedo (la cámara gira sobre sí misma).
+        // 02/12 (Felipe: «caminar más como Google Maps»): sin flechas. Se entra por el frente a la altura de una persona;
+        // arrastrando se mira para cualquier lado y tocando el piso se va hasta ahí.
         const vistaGeneral = { pos: new THREE.Vector3(), target: new THREE.Vector3() };
-        estado.current.caminar = (i) => {
-          const pas = armado.pasillos[i];
-          if (!pas) return;
+        estado.current.caminar = () => {
           if (!estado.current.caminando) { vistaGeneral.pos.copy(camera.position); vistaGeneral.target.copy(controls.target); }
           estado.current.caminando = true;
           movido = true;
-          camera.position.set(pas.x, OJOS, pas.largo + 2.5);
-          controls.target.set(pas.x, OJOS, pas.largo + 2.4);
+          const x0 = plano.ancho / 2; const z0 = plano.largo - 1.2;
+          camera.position.set(x0, OJOS, z0);
+          controls.target.set(x0, OJOS, z0 - 0.1);
           controls.minDistance = 0.05; controls.maxDistance = 0.2;
           controls.maxPolarAngle = Math.PI * 0.85; controls.minPolarAngle = Math.PI * 0.15;
           controls.enablePan = false; controls.enableZoom = false;
+          controls.rotateSpeed = -0.35; // arrastrar = mirar (como en Google Maps)
           controls.update();
-          estado.current.avanzar(2.4);
         };
-        estado.current.avanzar = (metros) => {
-          const adelante = new THREE.Vector3().subVectors(controls.target, camera.position).setY(0).normalize().multiplyScalar(metros);
-          camera.position.add(adelante); controls.target.add(adelante);
-        };
-        estado.current.girar = (grados) => {
-          const rel = new THREE.Vector3().subVectors(controls.target, camera.position).applyAxisAngle(new THREE.Vector3(0, 1, 0), (grados * Math.PI) / 180);
-          controls.target.copy(camera.position).add(rel);
+        // Ir caminando (medio segundo) hasta un punto del piso, mirando para el mismo lado.
+        let anim = 0;
+        estado.current.irHasta = (x, z) => {
+          const destino = new THREE.Vector3(Math.min(Math.max(x, 0.4), plano.ancho - 0.4), OJOS, Math.min(Math.max(z, 0.4), plano.largo - 0.4));
+          const desdeP = camera.position.clone(); const mirada = new THREE.Vector3().subVectors(controls.target, camera.position);
+          const t0 = performance.now();
+          cancelAnimationFrame(anim);
+          const paso = () => {
+            const k = Math.min(1, (performance.now() - t0) / 550); const e = k < 0.5 ? 2 * k * k : 1 - ((-2 * k + 2) ** 2) / 2;
+            camera.position.lerpVectors(desdeP, destino, e); controls.target.copy(camera.position).add(mirada); sucio = true;
+            if (k < 1) anim = requestAnimationFrame(paso);
+          };
+          paso();
         };
         estado.current.salir = () => {
           estado.current.caminando = false;
           camera.position.copy(vistaGeneral.pos); controls.target.copy(vistaGeneral.target);
           controls.minDistance = 0.5; controls.maxDistance = dist * 3;
           controls.minPolarAngle = 0; controls.maxPolarAngle = Math.PI / 2.05;
-          controls.enablePan = true; controls.enableZoom = true;
+          controls.enablePan = true; controls.enableZoom = true; controls.rotateSpeed = 1;
         };
         let sucio = true;
         const ajustar = () => {
@@ -238,7 +284,12 @@ function Escena({ modelo, medidas, elegido, onElegir, dep = "vd" }) {
           const r = renderer.domElement.getBoundingClientRect();
           ray.setFromCamera(new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), camera);
           const hit = ray.intersectObjects(armado.tocables, false)[0];
-          if (hit) estado.current.onElegir?.(hit.object.userData.id);
+          if (hit) { estado.current.onElegir?.(hit.object.userData.id); return; }
+          // caminando: tocar el piso = ir hasta ahí
+          if (estado.current.caminando && armado.piso) {
+            const suelo = ray.intersectObject(armado.piso, false)[0];
+            if (suelo) estado.current.irHasta(suelo.point.x, suelo.point.z);
+          }
         };
         renderer.domElement.addEventListener("pointerdown", abajo);
         renderer.domElement.addEventListener("pointerup", arriba);
@@ -275,8 +326,8 @@ function Escena({ modelo, medidas, elegido, onElegir, dep = "vd" }) {
   estado.current.onElegir = onElegir;
   useEffect(() => { for (const [id, m] of estado.current.marcos || []) m.visible = id === elegido; estado.current.redibujar?.(); }, [elegido, plano]);
 
-  const irA = (i) => { const n = estado.current.pasillos?.length || 0; if (!n) return; const k = ((i % n) + n) % n; setPasilloActual(k); setCaminando(true); estado.current.caminar?.(k); estado.current.redibujar?.(); };
-  const mover = (fn) => { fn(); estado.current.redibujar?.(); };
+  const entrar = () => { setCaminando(true); estado.current.caminar?.(); estado.current.redibujar?.(); };
+  const salir = () => { setCaminando(false); estado.current.salir?.(); estado.current.redibujar?.(); };
   if (error) return <p className="form-notice small">Este equipo no puede mostrar la vista 3D ({error}). Usá la lista de pasillos de abajo.</p>;
   return (
     <div className="d3-escena-wrap">
@@ -284,17 +335,11 @@ function Escena({ modelo, medidas, elegido, onElegir, dep = "vd" }) {
       <div className="d3-escena" ref={caja} role="img" aria-label="Maqueta 3D del depósito: tocá un pasillo para ver su lista" />
       <div className="d3-controles">
         {!caminando ? (
-          <button type="button" className="secondary" disabled={!nPasillos} onClick={() => irA(pasilloActual)}>🚶 Caminar por el pasillo</button>
+          <button type="button" className="secondary" onClick={entrar}>🚶 Caminar</button>
         ) : (
           <>
-            <span className="small d3-donde">Pasillo {estado.current.pasillos?.[pasilloActual]?.titulo || ""}</span>
-            <button type="button" className="secondary" aria-label="Pasillo anterior" onClick={() => irA(pasilloActual - 1)}>◀◀</button>
-            <button type="button" className="secondary" aria-label="Girar a la izquierda" onClick={() => mover(() => estado.current.girar?.(30))}>↺</button>
-            <button type="button" className="secondary" aria-label="Avanzar" onClick={() => mover(() => estado.current.avanzar?.(1.5))}>▲</button>
-            <button type="button" className="secondary" aria-label="Retroceder" onClick={() => mover(() => estado.current.avanzar?.(-1.5))}>▼</button>
-            <button type="button" className="secondary" aria-label="Girar a la derecha" onClick={() => mover(() => estado.current.girar?.(-30))}>↻</button>
-            <button type="button" className="secondary" aria-label="Pasillo siguiente" onClick={() => irA(pasilloActual + 1)}>▶▶</button>
-            <button type="button" className="primary" onClick={() => { setCaminando(false); mover(() => estado.current.salir?.()); }}>Ver todo</button>
+            <span className="small d3-donde">Arrastrá para mirar · tocá el piso para ir</span>
+            <button type="button" className="primary" onClick={salir}>Ver todo</button>
           </>
         )}
       </div>

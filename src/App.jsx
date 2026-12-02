@@ -1,4 +1,5 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { puedeEditarPlano3D } from "./logistica/plano3d-editores.mjs";
 import { useConfirm } from "./ConfirmDialog";
 import { Splash, PoliplastMark } from "./ui-primitives";
 import { lazyNamed, preloadScreens } from "./lazy-screens.jsx";
@@ -120,6 +121,7 @@ import { useOpsAlerts } from "./hooks/useOpsAlerts.js";
 import { useEntregasEvents } from "./hooks/useEntregasEvents.js";
 import { useReclamosRecientes } from "./hooks/useReclamosRecientes.js";
 import { useStockMinimo } from "./hooks/useStockMinimo.js";
+import { abrirStockFiltro, BajoMinimoResumen } from "./BajoMinimoResumen.jsx";
 import { applyPrefs, cleanPrefs, entregasNews, reclamosNews, stockMinimoNews } from "./notification-prefs.mjs";
 import { adminFetch } from "./admin-api.mjs";
 import { EntregasEmbed } from "./MaquetaFrame.jsx";
@@ -237,7 +239,7 @@ export default function App() {
   // Stock con «Ver como»: el administrador ve lo del perfil que está mirando
   const stockAccess = isAdminUser ? previewAccess : myAccess;
   const stockAdmin = isAdminUser && (previewAccess?.role || "admin") === "admin";
-  const allowsHomeModule = useCallback((module) => (module === "tambores" ? ["expedicion", "gerencia", "admin"].includes(previewAccess?.role || "admin") : module === "entregas-parciales" ? canSeeModule(session?.user?.email, deniedModules, "entregas") && accessAllows(previewAccess, "entregas", "Entregas parciales") : canSeeModule(session?.user?.email, deniedModules, module) && accessAllows(previewAccess, module)), [session?.user?.email, deniedModules, previewAccess]);
+  const allowsHomeModule = useCallback((module) => (module === "tambores" ? ["expedicion", "gerencia", "deposito", "admin"].includes(previewAccess?.role || "admin") : module === "entregas-parciales" ? canSeeModule(session?.user?.email, deniedModules, "entregas") && accessAllows(previewAccess, "entregas", "Entregas parciales") : canSeeModule(session?.user?.email, deniedModules, module) && accessAllows(previewAccess, module)), [session?.user?.email, deniedModules, previewAccess]);
   const pickPreviewRole = (role) => {
     setPreviewRole(role);
     try { localStorage.setItem(PREVIEW_ROLE_KEY, role); } catch { /* sin almacenamiento */ }
@@ -318,7 +320,7 @@ export default function App() {
   const reclamosRows = useReclamosRecientes(onlineConfigured && session ? supabase : null, veReclamos && !notifyPrefs.off.includes("Reclamos"));
   // 02/12: stock mínimo de tambores y máquinas → Gerencia, administradores (Diego incluido). Nunca Expedición.
   const veMinimos = !isExpedition && ["admin", "gerencia"].includes(previewAccess.role || "admin");
-  const bajosMinimo = useStockMinimo(onlineConfigured && session ? supabase : null, veMinimos && !notifyPrefs.off.includes("Stock mínimo"));
+  const bajosMinimo = useStockMinimo(onlineConfigured && session ? supabase : null, veMinimos);
   const notificationItems = useMemo(() => applyPrefs(buildNotifications({ tasks: data.tasks || [], alerts: opsAlerts || [], reports: teamReports, noEmail: clientAlertsRole ? clientsWithoutEmail : 0, noPhone: clientAlertsRole ? clientsWithoutPhone : 0, today: today(), allows: (module) => accessAllows(previewAccess, module), extra: [...entregasNews(entregasEvents, { email: signedEmail, userId: session?.user?.id || "", scope: notifyPrefs.entregas }), ...(veReclamos ? reclamosNews(reclamosRows) : []), ...(veMinimos ? stockMinimoNews(bajosMinimo, today()) : [])] }), notifyPrefs), [data.tasks, opsAlerts, teamReports, previewAccess, clientsWithoutEmail, clientsWithoutPhone, clientAlertsRole, entregasEvents, signedEmail, notifyPrefs, veReclamos, reclamosRows, veMinimos, bajosMinimo]);
   const markNotificationsRead = useCallback((ids) => setData((current) => ({ ...current, notificationsRead: [...new Set([...(current.notificationsRead || []), ...ids])].slice(-600) })), []);
   const setHomeLayout = useCallback((layout) => setData((current) => ({ ...current, homeLayout: layout })), []);
@@ -853,7 +855,7 @@ export default function App() {
           onOpenPalette={() => setShowPalette(true)}
           onOpenShortcuts={() => setShowShortcutsHelp(true)}
           onReport={() => setShowReport(true)}
-          notifications={<NotificationBell items={notificationItems} prefs={notifyPrefs} onPrefs={(next) => setData((current) => ({ ...current, notificationPrefs: cleanPrefs(next) }))} read={data.notificationsRead || EMPTY_ARRAY} onRead={markNotificationsRead} onNavigate={(item) => { if (item.taskId) setSelectedTaskId(item.taskId); else { if (item.clientsTab) setClientsTab(item.clientsTab); if (item.etqTab) { try { sessionStorage.setItem("poliplast-etq-tab", item.etqTab); } catch { /* sin almacenamiento */ } } setView(item.view); } }} />}
+          notifications={<NotificationBell items={notificationItems} prefs={notifyPrefs} onPrefs={(next) => setData((current) => ({ ...current, notificationPrefs: cleanPrefs(next) }))} read={data.notificationsRead || EMPTY_ARRAY} onRead={markNotificationsRead} onNavigate={(item) => { if (item.taskId) setSelectedTaskId(item.taskId); else { if (item.clientsTab) setClientsTab(item.clientsTab); if (item.etqTab) { try { sessionStorage.setItem("poliplast-etq-tab", item.etqTab); } catch { /* sin almacenamiento */ } } if (item.stockStatus) abrirStockFiltro(item.stockStatus); setView(item.view); } }} />}
           profileLabel={data.profileName || session?.user?.email || ""}
           onOpenProfile={() => setView("profile")}
           profileItems={profileItems}
@@ -1099,7 +1101,7 @@ export default function App() {
           </Suspense>
         )}
         {/* 02/12 (testeo del orquestador): con «Ver como», Stock muestra lo de ese perfil (Clasificar, Se termina, precios) */}
-        {view === "stock" && <StockHub deposito3d={viewAllowed("deposito3d") ? <Suspense fallback={<Splash text="Cargando el depósito…" />}><Deposito3D supabase={onlineConfigured && session ? supabase : null} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} puedeEditar={!isExpedition && ["admin", "deposito"].includes(previewAccess.role)} quien={logisticaMe} /></Suspense> : null} getFirma={stockAdmin && onlineConfigured && session ? conteoFirma : null} persona={logisticaMe} sectionLinks={sectionTabs.filter(([id]) => id !== "stock").map(([id, label]) => [id, label, () => setView(id)])} supabase={onlineConfigured && session ? supabase : null} isAdmin={stockAdmin} productosKits={stockAdmin && onlineConfigured && session ? <Suspense fallback={<Splash text="Cargando productos y kits…" />}><div className="stock-productos-kits"><h3>Productos de Conteo</h3><ConteoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} pantalla="productos" /><h3>Kits de Dosificado</h3><DosificadoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} soloKits /></div></Suspense> : null} canRanking={stockAdmin || accessAllows(stockAccess, "productos")} canPrices={stockAdmin || accessAllows(stockAccess, "quoter", "Precios y condiciones")} who={String(session?.user?.email || "")} clients={data.clients} runningOut={onlineConfigured && session && (stockAdmin || accessAllows(stockAccess, "compras")) ? <Suspense fallback={<p className="muted">Cargando…</p>}><RunningOutPanel supabase={supabase} /></Suspense> : null} />}
+        {view === "stock" && <StockHub canClasificar={(stockAccess?.role || "") === "deposito"} deposito3d={viewAllowed("deposito3d") ? <Suspense fallback={<Splash text="Cargando el depósito…" />}><Deposito3D supabase={onlineConfigured && session ? supabase : null} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} puedeEditar={!isExpedition && (previewAccess.role || "admin") === "admin" && puedeEditarPlano3D(session?.user?.email)} quien={logisticaMe} /></Suspense> : null} getFirma={stockAdmin && onlineConfigured && session ? conteoFirma : null} persona={logisticaMe} sectionLinks={sectionTabs.filter(([id]) => id !== "stock").map(([id, label]) => [id, label, () => setView(id)])} supabase={onlineConfigured && session ? supabase : null} isAdmin={stockAdmin} productosKits={stockAdmin && onlineConfigured && session ? <Suspense fallback={<Splash text="Cargando productos y kits…" />}><div className="stock-productos-kits"><h3>Productos de Conteo</h3><ConteoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} pantalla="productos" /><h3>Kits de Dosificado</h3><DosificadoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} soloKits /></div></Suspense> : null} canRanking={stockAdmin || accessAllows(stockAccess, "productos")} canPrices={stockAdmin || accessAllows(stockAccess, "quoter", "Precios y condiciones")} who={String(session?.user?.email || "")} clients={data.clients} runningOut={onlineConfigured && session && (stockAdmin || accessAllows(stockAccess, "compras")) ? <Suspense fallback={<p className="muted">Cargando…</p>}><RunningOutPanel supabase={supabase} /></Suspense> : null} />}
         {view === "gerencia" && (() => {
           const live = onlineConfigured && session ? supabase : null;
           const isAdminMail = isChannelAdmin(session?.user?.email);
@@ -1119,7 +1121,7 @@ export default function App() {
             facturacion: () => (demo ? <DemoModule id="facturacion" access={previewAccess} /> : wait("Cargando facturación…", <Facturacion supabase={live} access={previewAccess} />)),
             cobros: () => (demo ? <DemoModule id="recibos" access={previewAccess} /> : wait("Cargando cobros…", <RecibosNativo access={previewAccess} />)),
             "se-termina": () => (live ? wait("Cargando…", <RunningOutPanel supabase={live} />) : <p className="muted">Se necesita estar conectado.</p>),
-            tambores: () => (live ? wait("Cargando tambores…", <TamboresMaquinas supabase={live} />) : <p className="muted">Se necesita estar conectado.</p>),
+            tambores: () => (live ? wait("Cargando tambores…", <><BajoMinimoResumen bajos={bajosMinimo} onVer={() => { abrirStockFiltro("minimo"); setView("stock"); }} /><TamboresMaquinas supabase={live} /></>) : <p className="muted">Se necesita estar conectado.</p>),
             compras: () => (demo ? <DemoModule id="compras" access={previewAccess} /> : wait("Cargando compras…", <Compras supabase={live} access={previewAccess} who={data.profileName || String(session?.user?.email || "").split("@")[0]} />)),
             mercadolibre: () => wait("Cargando Mercado Libre…", <MercadoLibreBoard hiddenTabs={onlyResumen("mercadolibre", ["publicaciones", "mercado", "dinero"])} email="" supabase={supabase} session={session} isAdmin={isAdminMail} canSeeAds={false} ads={data.mlAds || {}} />),
             shopify: () => wait("Cargando Shopify…", <ShopifyBoard hiddenTabs={onlyResumen("shopify", ["faltan", "operacion", "ordenar", "mejorar"])} email="" supabase={supabase} session={session} isAdmin={isAdminMail} />),

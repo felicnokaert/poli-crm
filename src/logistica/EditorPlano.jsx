@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useConfirm } from "../ConfirmDialog.jsx";
 import { TIPOS_OBJETO, alinear, alturasDe, caja, conAlturaNivel, productosDe, ubicar, dentro, distancias, ejeDe, fijarDistancia, huella, moverGrupo, objetoNuevo, pegar, sanear, separar } from "./deposito3d-plano.mjs";
 
 // 02/12 (Felipe vía orquestador: «como app de arquitecto / Sims»): el plano del depósito visto desde arriba. Se toca un
@@ -18,6 +19,8 @@ const leerCopia = () => { try { const c = JSON.parse(localStorage.getItem(CLAVE_
 export function EditorPlano({ plano: inicial, original, medidas, onGuardar, onSalir, guardando = false, aviso = "", modelo = null }) {
   const [plano, setPlano] = useState(inicial);
   const [historia, setHistoria] = useState([]);
+  const menuAgregar = useRef(null);
+  const menuMas = useRef(null);
   const [sel, setSel] = useState([]);
   const [varios, setVarios] = useState(false);
   const [copia, setCopia] = useState(leerCopia);
@@ -93,7 +96,8 @@ export function EditorPlano({ plano: inicial, original, medidas, onGuardar, onSa
   const duplicar = () => pegarCopia(elegidos.filter((o) => !UNICOS.has(o.tipo)));
   const borrar = useCallback(() => { if (!sel.length) return; cambiar({ ...plano, objetos: plano.objetos.filter((o) => !sel.includes(o.id)) }); setSel([]); }, [sel, plano, cambiar]);
   const empujar = useCallback((dx, dz) => { if (sel.length) cambiar({ ...plano, objetos: moverGrupo(plano.objetos, sel, dx, dz, plano) }); }, [sel, plano, cambiar]);
-  const volverOriginal = () => { if (window.confirm("¿Volver al plano original? Se pierden los cambios (todavía se puede «Deshacer»).")) { cambiar(original); setSel([]); } };
+  const confirmar = useConfirm();
+  const volverOriginal = async () => { if (await confirmar({ title: "Volver al plano original", message: "Se pierden los cambios (todavía se puede «Deshacer»).", confirmLabel: "Volver al original" })) { cambiar(original); setSel([]); } };
 
   // Atajos de teclado (en la compu): Ctrl+C / Ctrl+V / Ctrl+D / Ctrl+Z, Suprimir y flechas (Mayús = de a 1 m).
   useEffect(() => {
@@ -133,19 +137,28 @@ export function EditorPlano({ plano: inicial, original, medidas, onGuardar, onSa
 
   return (
     <div className="d3-editor">
+      {/* 02/12 (Felipe, celular a 360 px): una sola fila compacta: «Agregar ▾», las acciones deslizables y «Más ▾» */}
       <div className="d3-editor-barra" role="toolbar" aria-label="Editar el plano">
-        <span className="small"><b>Agregar:</b></span>
-        <button type="button" className="secondary" onClick={() => agregar("rack")}>+ Rack</button>
-        <button type="button" className="secondary" onClick={() => agregar("estanteria")}>+ Estantería</button>
-        <button type="button" className="secondary" onClick={() => agregar("otro")}>+ Otro</button>
-        {!hayLosa ? <button type="button" className="secondary" onClick={() => agregar("losa")}>+ Losa</button> : null}
-        {!hayEscalera ? <button type="button" className="secondary" onClick={() => agregar("escalera")}>+ Escalera</button> : null}
-        <span className="d3-editor-sep" />
-        <button type="button" className={varios ? "primary" : "secondary"} aria-pressed={varios} onClick={() => setVarios(!varios)} title="Tocá varios para moverlos, copiarlos u ordenarlos juntos (en la compu también con Mayús + clic)">☐ Elegir varios</button>
-        <button type="button" className="secondary" disabled={!sel.length} onClick={copiar} title="Ctrl+C">⧉ Copiar</button>
-        <button type="button" className="secondary" disabled={!copia.length} onClick={() => pegarCopia()} title="Ctrl+V">📋 Pegar{copia.length ? ` (${copia.length})` : ""}</button>
-        <button type="button" className="secondary" disabled={!historia.length} onClick={deshacer} title="Ctrl+Z">↶ Deshacer</button>
-        <button type="button" className="ghost" onClick={volverOriginal}>Volver al plano original</button>
+        <details className="d3-menu" ref={menuAgregar}>
+          <summary className="secondary">＋ Agregar ▾</summary>
+          <div className="d3-menu-lista" role="menu">
+            {[["rack", "Rack"], ["estanteria", "Estantería"], ["otro", "Otro"], ...(!hayLosa ? [["losa", "Losa"]] : []), ...(!hayEscalera ? [["escalera", "Escalera"]] : [])].map(([t, l]) => (
+              <button key={t} type="button" role="menuitem" onClick={() => { agregar(t); if (menuAgregar.current) menuAgregar.current.open = false; }}>+ {l}</button>
+            ))}
+          </div>
+        </details>
+        <div className="d3-editor-acciones">
+          <button type="button" className={varios ? "primary" : "secondary"} aria-pressed={varios} onClick={() => setVarios(!varios)} title="Elegir varios: tocá varios para moverlos, copiarlos u ordenarlos juntos (en la compu también con Mayús + clic)">☐ Varios</button>
+          <button type="button" className="secondary" disabled={!sel.length} onClick={copiar} title="Copiar (Ctrl+C)">⧉ Copiar</button>
+          <button type="button" className="secondary" disabled={!copia.length} onClick={() => pegarCopia()} title="Pegar (Ctrl+V)">📋 Pegar{copia.length ? ` (${copia.length})` : ""}</button>
+          <button type="button" className="secondary" disabled={!historia.length} onClick={deshacer} title="Deshacer (Ctrl+Z)" aria-label="Deshacer">↶</button>
+        </div>
+        <details className="d3-menu d3-menu-der" ref={menuMas}>
+          <summary className="secondary" aria-label="Más opciones">⋯ ▾</summary>
+          <div className="d3-menu-lista" role="menu">
+            <button type="button" role="menuitem" onClick={() => { if (menuMas.current) menuMas.current.open = false; volverOriginal(); }}>Volver al plano original</button>
+          </div>
+        </details>
       </div>
       {nota ? <p className="muted small d3-editor-nota" role="status">{nota}</p> : null}
       <div className="d3-editor-cuerpo">

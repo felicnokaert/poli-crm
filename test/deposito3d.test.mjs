@@ -59,11 +59,12 @@ test('depósito 3D v2: racks de 3 niveles con 2 pallets por nivel, medidas está
   assert.deepEqual(maqueta(arm('vd'), m).etiquetas.map((e) => e.texto), ['Zona A', 'Zona B', 'Zona C', 'Zona D', 'Zona P', 'Sin ubicar']);
 });
 
-test('depósito 3D es módulo nuevo: solo administradores hasta que Felipe lo habilite', () => {
+test('depósito 3D es módulo nuevo: administradores y Jefe de depósito (02/12, perfil completo); el resto no', () => {
   assert.equal(accessAllows({ role: 'admin' }, 'deposito3d'), true);
-  for (const role of ['deposito', 'expedicion', 'comercial', 'administrativo']) assert.equal(accessAllows({ role }, 'deposito3d'), false, role);
+  assert.equal(accessAllows({ role: 'deposito' }, 'deposito3d'), true);
+  for (const role of ['expedicion', 'comercial', 'administrativo']) assert.equal(accessAllows({ role }, 'deposito3d'), false, role);
   assert.equal(accessAllows({}, 'deposito3d'), false, 'cuentas sin perfil tampoco');
-  assert.equal(accessAllows({ role: 'deposito', overrides: { deposito3d: true } }, 'deposito3d'), true, 'se habilita a mano');
+  assert.equal(accessAllows({ role: 'comercial', overrides: { deposito3d: true } }, 'deposito3d'), true, 'se habilita a mano');
 });
 
 test('2/12 galpón de Villa Domínico: todo adentro, nada pisa la losa y cada pasillo es tocable con su id', async () => {
@@ -92,4 +93,10 @@ test('2/12 galpón de Villa Domínico: todo adentro, nada pisa la losa y cada pa
   assert.equal(pl.fueraDeLugar, 5, 'lo de la zona D se avisa como fuera del plano');
   const a1 = pl.racks.find((r) => r.id === 'A-1');
   assert.equal(a1.cajas.length, 10);
+});
+
+test('02/12: editar el plano 3D, solo Felipe y Diego (no todos los administradores)', async () => {
+  const { puedeEditarPlano3D } = await import('../src/logistica/plano3d-editores.mjs');
+  for (const m of ['felipe@grupopoliplast.com.ar', 'FelipeCnokaert@gmail.com', ' diegoraul@grupopoliplast.com.ar ']) assert.equal(puedeEditarPlano3D(m), true, m);
+  for (const m of ['juan@grupopoliplast.com.ar', 'david@grupopoliplast.com.ar', 'expedicion@grupopoliplast.com.ar', '', null]) assert.equal(puedeEditarPlano3D(m), false, String(m));
 });

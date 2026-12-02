@@ -3,6 +3,7 @@ import { supabase as crmDb } from '../online.js';
 import { adminFetch } from '../admin-api.mjs';
 import { usePaged, Pager } from '../Pager.jsx';
 import { getPersona } from './identidad.js';
+import { nombreOperario } from './operarios.mjs';
 import { diagnosticar, mesesDe, nombreCausa, nombreResponsable } from './reclamos-causas.mjs';
 import { ReclamosPorPublicacion } from './ReclamosPorPublicacion.jsx';
 import { CATEGORIAS, ESTADOS, MOTIVOS_REALES, cambioInterno, filtrarReclamos, preparadoresDeReclamos, resumenReclamos, textoParaComercial } from './reclamos.mjs';
@@ -33,7 +34,7 @@ export default function Reclamos({ avisar = () => {} }) {
     const desde = new Date(Date.now() - 185 * 86400000).toISOString();
     const { data, error: e } = await crmDb.from('ml_reclamos').select(COLUMNAS).gte('fecha', desde).order('fecha', { ascending: false }).limit(1500);
     if (e) { setError(/ml_reclamos|schema cache|does not exist/i.test(e.message || '') ? 'Falta crear la tabla de reclamos en la base (lo aprueba Felipe).' : e.message); setFilas([]); return; }
-    setError(''); setFilas(data || []);
+    setError(''); setFilas((data || []).map((r) => ({ ...r, preparo: r.preparo ? nombreOperario(r.preparo) : r.preparo })));
   }, []);
   useEffect(() => { cargar(); }, [cargar]);
 

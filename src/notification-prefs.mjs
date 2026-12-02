@@ -1,3 +1,4 @@
+import { avisoMinimo } from './stock-minimo.mjs';
 // Qué avisos recibe cada uno (30/11, Felipe: «que cada uno elija QUÉ quiere recibir; lo personal es de cada uno y lo
 // compartido es de todos, pero a Brenda le interesan SUS pedidos de Entregas, no los de otro»). Se guarda en el espacio
 // de cada persona (data.notificationPrefs = { off: [grupos], entregas: 'mios' | 'todos' }).
@@ -75,13 +76,8 @@ export function reclamosNews(rows = []) {
   });
 }
 
-// 02/12 (Felipe y Diego): tambores y máquinas/repuestos por debajo del stock mínimo (Gerencia, administradores y Diego).
+// 02/12 (Felipe): stock mínimo de TODOS los productos activos (Gerencia, administradores y Diego): UN aviso agrupado
+// con la lista, no uno por producto (stock-minimo.mjs). Abre Stock → Hoja con el filtro «Bajo el mínimo».
 export function stockMinimoNews(filas = [], hoy = new Date().toISOString().slice(0, 10)) {
-  return filas.filter((f) => f && f.bajo).map((f) => ({
-    id: `minimo:${f.sku}:${f.total}`,
-    kind: 'action', group: 'Stock mínimo', view: 'gerencia',
-    title: `${f.grupo === 'Tambores' ? 'Tambor' : 'Máquina/repuesto'} bajo el mínimo: ${f.nombre || f.sku}`,
-    detail: `Hay ${Number(f.total).toLocaleString('es-AR')} · mínimo ${Number(f.minimo).toLocaleString('es-AR')}${f.demora != null ? ` · demora ${f.demora} días` : ''}`,
-    at: hoy, weight: 2,
-  }));
+  return avisoMinimo(filas, hoy);
 }

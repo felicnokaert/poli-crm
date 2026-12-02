@@ -1,3 +1,4 @@
+import { nombreOperario } from './operarios.mjs';
 // Etiquetas → «Qué falta preparar (unidades)» (pedido de Diego, 01/12): por SKU, cuánto falta de hoy y de días
 // anteriores, con PREPARADOR, ZONA y PASILLO. Las ubicaciones se guardan en la base (etq_config «ubicaciones»), no a
 // mano en la planilla: escritas al lado de una fórmula, se corrían de fila cada vez que cambiaban los pendientes.
@@ -7,10 +8,10 @@ export const normSku = (sku) => String(sku || '').trim().toUpperCase();
 const limpio = (v) => String(v ?? '').trim();
 // 01/12 (Diego): zonas A, B, C, D y P; los pasillos se numeran dentro de cada zona (A-1, A-2…).
 export const ZONAS = ['A', 'B', 'C', 'D', 'P'];
-// Los nombres cortos de la planilla de Diego son las mismas personas: JUAN = Juan Manuel, JERE = Jeremías, FACU = Facundo.
-export const PREPARADORES = ['JUAN MANUEL', 'JEREMÍAS', 'FACUNDO', 'NEYEN'];
-const ALIAS = { JUAN: 'JUAN MANUEL', JERE: 'JEREMÍAS', JEREMIAS: 'JEREMÍAS', FACU: 'FACUNDO' };
-export const nombrePrep = (v) => { const k = limpio(v).toUpperCase(); return ALIAS[k] || k; };
+// Los nombres cortos de la planilla de Diego son las mismas personas (JUAN MANUEL = Juan, JERE = Jeremías, FACU = Facundo).
+// 02/12: un solo nombre por persona, el de la lista de operarios de Entregas (operarios.mjs).
+export const PREPARADORES = ['Juan', 'Jeremías', 'Facundo', 'Neyen'];
+export const nombrePrep = (v) => nombreOperario(limpio(v));
 
 /** Config guardada → forma pareja. { skus: {SKU: {prep, zona, pasillo}}, familias: [{prefijo, prep, zona, pasillo}] } */
 export function ubicacionesDe(valor) {

@@ -6,6 +6,7 @@
 export const MOTIVOS_REALES = [
   ['titulo_confuso', 'Título confuso'],
   ['sku_mal_cargado', 'SKU mal cargado'],
+  ['error_venta', 'Error de la venta (pedido o remito cargado mal)'],
   ['mal_preparado', 'Mal preparado'],
   ['embalaje', 'Embalaje'],
   ['transporte', 'Transporte / demora'],
@@ -16,11 +17,26 @@ export const MOTIVOS_REALES = [
 // Los valores de la primera versión (por si ya se cargó alguno).
 const MOTIVOS_VIEJOS = { producto_equivocado: 'mal_preparado', variante_equivocada: 'mal_preparado', cantidad: 'mal_preparado', faltante: 'mal_preparado', error_cliente: 'arrepentido' };
 export const causaNormal = (c) => MOTIVOS_VIEJOS[c] || c || '';
+// 02/12 (Felipe: Diego, Jefe de Logística, «ve si el error fue del preparador o del vendedor»): de quién fue, por causa.
+// Vendedor = la publicación o la venta (título, SKU, pedido o remito cargado mal); Preparador = el depósito (contenido,
+// cantidad, embalaje).
+export const RESPONSABLES = [
+  ['vendedor', 'Vendedor / publicación'],
+  ['preparador', 'Preparador / depósito'],
+  ['transporte', 'Transporte'],
+  ['proveedor', 'Producto / proveedor'],
+  ['cliente', 'Cliente'],
+  ['otro', 'Sin definir'],
+];
+const RESPONSABLE_DE = { titulo_confuso: 'vendedor', sku_mal_cargado: 'vendedor', error_venta: 'vendedor', mal_preparado: 'preparador', embalaje: 'preparador', transporte: 'transporte', falla_producto: 'proveedor', arrepentido: 'cliente', otro: 'otro' };
+export const responsableDe = (causa) => RESPONSABLE_DE[causaNormal(causa)] || 'otro';
+export const nombreResponsable = (id) => (RESPONSABLES.find(([k]) => k === id) || RESPONSABLES[RESPONSABLES.length - 1])[1];
 export const nombreCausa = (c) => (MOTIVOS_REALES.find(([id]) => id === causaNormal(c)) || [])[1] || 'Sin causa';
 
 const QUE_HACER = {
   titulo_confuso: 'Corregir el título de la publicación para que no nombre otra variante.',
   sku_mal_cargado: 'Corregir el SKU de la publicación o de la variación.',
+  error_venta: 'Hablar con el vendedor: revisar cómo se cargó el pedido o el remito.',
   mal_preparado: 'Revisar el contenido contra la etiqueta antes de cerrar la caja.',
   embalaje: 'Reforzar el embalaje de este producto.',
   transporte: 'Revisar con el transporte o la colecta.',
@@ -40,6 +56,10 @@ const cap = (t) => String(t).charAt(0).toUpperCase() + String(t).slice(1);
 
 /** Causa probable y qué hacer: { causa, porque, queHacer, confirmada }. Con motivo_real cargado, manda ese. */
 export function diagnosticar(r = {}) {
+  const d = diagnosticarCausa(r);
+  return { ...d, responsable: responsableDe(d.causa) };
+}
+function diagnosticarCausa(r = {}) {
   const lineas = Array.isArray(r.lineas) ? r.lineas : [];
   const cod = String(r.motivo_codigo || '');
   const texto = sinTilde(`${r.motivo_cliente || ''} ${r.resumen || ''}`);
@@ -121,6 +141,13 @@ export function filaEscaneo(r = {}, l = {}) {
     link: l.item_id ? `https://articulo.mercadolibre.com.ar/${String(l.item_id).replace(/^MLA/, 'MLA-')}` : '',
     cant: l.qty ?? '', estado: r.preparo ? 'Preparado' : 'Sin escaneo',
   };
+}
+
+/** Totales por responsable en el período: [[id, nombre, n]]. */
+export function porResponsable(filas = [], mes = '') {
+  const out = {};
+  for (const r of filas) { if (mes && String(r.fecha || '').slice(0, 7) !== mes) continue; const k = diagnosticar(r).responsable; out[k] = (out[k] || 0) + 1; }
+  return RESPONSABLES.map(([id, t]) => [id, t, out[id] || 0]).filter(([, , n]) => n);
 }
 
 /** Totales por causa en el período. */

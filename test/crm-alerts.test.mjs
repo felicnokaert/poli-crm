@@ -109,3 +109,10 @@ test('reconcile: todas las alertas salen con las mismas claves (la base rechaza 
   const keys = upserts.map((row) => Object.keys(row).sort().join(','));
   assert.equal(new Set(keys).size, 1);
 });
+
+test('reconcile: una clave de más en una alerta no cambia las columnas del lote', async () => {
+  const { reconcile } = await import('../src/crm-alerts.mjs');
+  const { upserts } = reconcile([], [{ type: 'a', entity_id: '1', severity: 'alta', title: 't', extra: 1 }, { type: 'b', entity_id: '2', severity: 'baja', title: 'u' }]);
+  assert.equal(new Set(upserts.map((row) => Object.keys(row).sort().join(','))).size, 1);
+  assert.ok(!('extra' in upserts[0]));
+});

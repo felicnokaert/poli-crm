@@ -3332,3 +3332,9 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 @media (max-width: 480px) { .gastos-meses { height: 96px; gap: 4px; } .gastos-mes small { font-size: 10px; } }
 .gastos-subtitle { margin: 14px 0 4px; font-size: var(--fs-sm); }
 .gastos-form > .purchase-head { flex-direction: row; flex-wrap: nowrap; align-items: flex-start; } .gastos-form > .purchase-head > button { flex: 0 0 auto; }
+
+/* 02/12 (QA): en el celular las pestañas PRINCIPALES de cada pantalla bajan de renglón (como Gerencia) en vez de quedar
+   escondidas a la derecha (Mercado Libre, Shopify, Academia, Tareas, Clientes y los submódulos de Cobros/Entregas). */
+@media (max-width: 760px) {
+  .ml-tabs[aria-label="Sección"], .routine-tabs, .academy-hero .segmented, .segmented.demo-tabs { flex-wrap: wrap !important; overflow-x: visible !important; row-gap: 2px; width: fit-content !important; max-width: 100%; -webkit-mask-image: none; mask-image: none; }
+}

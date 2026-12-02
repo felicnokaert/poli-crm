@@ -176,7 +176,8 @@ export function reconcile(previous = [], next = [], nowISO = new Date().toISOStr
   const open = new Map(previous.filter((row) => !row.resolved_at).map((row) => [`${row.type}|${row.entity_id}`, row]));
   const upserts = next.map((alert) => {
     const before = open.get(`${alert.type}|${alert.entity_id}`);
-    return { ...alert, source: alert.source || 'app', detail: alert.detail ?? '', link: alert.link || {}, first_seen: before?.first_seen || nowISO, last_seen: nowISO, runs_active: (before?.runs_active || 0) + 1, resolved_at: null };
+    // 02/12 (QA): solo las columnas de la tabla, siempre las mismas (una clave de más en una sola alerta hace que la base rechace el lote entero).
+    return { type: alert.type, entity_id: alert.entity_id ?? '', severity: alert.severity || 'baja', title: alert.title || '', source: alert.source || 'app', detail: alert.detail ?? '', link: alert.link || {}, first_seen: before?.first_seen || nowISO, last_seen: nowISO, runs_active: (before?.runs_active || 0) + 1, resolved_at: null };
   });
   const current = new Set(next.map((alert) => `${alert.type}|${alert.entity_id}`));
   const resolved = [...open.values()].filter((row) => !current.has(`${row.type}|${row.entity_id}`)).map((row) => ({ type: row.type, entity_id: row.entity_id }));

@@ -144,12 +144,12 @@ export default async function handler(request, response) {
       const problems = (result.body?.results || []).filter((row) => row.error).map((row) => `${row.company}: ${row.error}`);
       await recordCronRun(process.env, { key: `integration:${RECENT_CRON}`, ok: result.body.ok !== false, detail: { started, finished: new Date().toISOString(), problems, results: result.body.results } }, new Date().toISOString(), fetch).catch(() => null);
     }
-    return response.status(result.status).json(result.body);
+    return response.status(result?.status || 500).json(result?.body ?? { error: 'La acción no devolvió respuesta.' });
   }
   const cron = request.method === 'GET' ? CRONS[request.query?.cron] : null;
   if (cron) {
     const result = await runIntegrationCron(request.query.cron, (req) => cron(req), request);
-    return response.status(result.status).json(result.body);
+    return response.status(result?.status || 500).json(result?.body ?? { error: 'La acción no devolvió respuesta.' });
   }
   if (request.method !== 'POST') return response.status(405).json({ error: 'Método no permitido.' });
   const action = request.body?.action;
@@ -180,5 +180,5 @@ export default async function handler(request, response) {
     : action === 'training' ? await trainingAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'assistant' ? await assistantAi(request)
     : await deleteUser(request);
-  return response.status(result.status).json(result.body);
+  return response.status(result?.status || 500).json(result?.body ?? { error: 'La acción no devolvió respuesta.' });
 }

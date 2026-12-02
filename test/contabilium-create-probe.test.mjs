@@ -25,6 +25,8 @@ test('la prueba de crear comprobantes nunca hace POST y no guarda valores', asyn
 
 test('veredictos', () => {
   assert.equal(verdict({ status: 401 }, { status: 401 }), 'sin permiso');
+  assert.equal(verdict({ status: 400 }, { status: 405, allow: 'GET,PUT,DELETE' }), 'no existe (lo toma como /{id})');
+  assert.equal(verdict({ status: 405 }, { status: 405, allow: 'POST' }), 'existe (espera POST)');
   assert.equal(verdict({ status: 200 }, { status: 200 }), 'responde');
   assert.equal(verdict({ status: 500 }, { status: 0 }), 'no se sabe');
   assert.deepEqual(typeShape({ a: null, b: [] }), { a: 'null', b: [] });

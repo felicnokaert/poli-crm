@@ -1,3 +1,4 @@
+import { draftKeys, withoutDraftItems } from "./contabilium-draft.mjs";
 import { useEffect, useMemo, useState } from "react";
 import { barWidths, catalogIndex, CHANNELS, LEVELS, MEASURES, PERIODS, rankingCsv, rankItems, sinceDate, weeklySeries } from "./product-ranking.mjs";
 import { adminFetch } from "./admin-api.mjs";
@@ -25,7 +26,12 @@ async function loadAll(query) {
 
 export async function loadRanking(supabase, now = Date.now()) {
   const since = sinceDate(370, now);
-  const items = await loadAll(() => supabase.from("contabilium_items").select("company,fecha,signo,codigo,nombre,cantidad,neto,neto_usd,canal,rubro,subrubro").gte("fecha", since).order("fecha", { ascending: false }));
+  // 2/12: sin los renglones de borradores de Contabilium (no son ventas).
+  const [loaded, drafts] = await Promise.all([
+    loadAll(() => supabase.from("contabilium_items").select("company,comprobante_id,fecha,signo,codigo,nombre,cantidad,neto,neto_usd,canal,rubro,subrubro").gte("fecha", since).order("fecha", { ascending: false })),
+    draftKeys(supabase),
+  ]);
+  const items = withoutDraftItems(loaded, drafts);
   let catalog = [];
   try {
     const [variants, products] = await Promise.all([

@@ -1,0 +1,197 @@
+// Depósito 3D — escena «lo más realista posible» (02/12, Felipe) sin perder liviandad:
+// - piso de hormigón (una sola textura chica, hecha en el momento) con líneas amarillas a los lados de cada pasillo;
+// - racks con columnas perforadas (la misma textura chica), largueros naranjas por módulo y nivel, y bastidores con
+//   travesaños horizontales y diagonales;
+// - pallets de madera con cajas o bidones arriba (bidones para químicos), del color de su familia;
+// - carteles colgando para cada zona y cada pasillo;
+// - todo con InstancedMesh (una forma por tipo de pieza) y sombras suaves solo en la compu.
+// No importa three: lo recibe (se carga recién al entrar a la pantalla).
+import { colorFamilia } from './deposito3d.mjs';
+import { COLORES_RACK } from './deposito3d-config.mjs';
+
+const QUIMICOS = /poliuret|resina|impermeab|poliurea|isociana|poliol|quim|penosil/i;
+
+/** Una textura chica (64×64) con: arriba hormigón con grano, abajo la chapa perforada de la columna. */
+function texturas(THREE) {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const g = c.getContext('2d');
+  // hormigón
+  g.fillStyle = '#9a9a9c'; g.fillRect(0, 0, 64, 64);
+  for (let i = 0; i < 900; i += 1) { const v = 130 + Math.floor(Math.random() * 50); g.fillStyle = `rgb(${v},${v},${v + 2})`; g.fillRect(Math.random() * 64, Math.random() * 64, 1, 1); }
+  const hormigon = new THREE.CanvasTexture(c);
+  hormigon.wrapS = hormigon.wrapT = THREE.RepeatWrapping;
+  const p = document.createElement('canvas');
+  p.width = 16; p.height = 64;
+  const h = p.getContext('2d');
+  h.fillStyle = '#ffffff'; h.fillRect(0, 0, 16, 64);
+  h.fillStyle = '#2a2a2a';
+  for (let y = 4; y < 64; y += 8) h.fillRect(6, y, 4, 4); // perforaciones (huecos cuadrados cada 8 px)
+  const perforada = new THREE.CanvasTexture(p);
+  perforada.wrapS = perforada.wrapT = THREE.RepeatWrapping;
+  return { hormigon, perforada };
+}
+
+function cartel(THREE, texto, { ancho = 1.6, rojo = false } = {}) {
+  const c = document.createElement('canvas');
+  const alto = 0.5;
+  c.width = 256; c.height = Math.round((256 * alto) / ancho);
+  const g = c.getContext('2d');
+  g.fillStyle = rojo ? '#ed1c24' : '#fbbf24'; g.fillRect(0, 0, c.width, c.height);
+  g.strokeStyle = '#111'; g.lineWidth = 6; g.strokeRect(3, 3, c.width - 6, c.height - 6);
+  g.fillStyle = rojo ? '#ffffff' : '#111';
+  let size = Math.floor(c.height * 0.62);
+  g.font = `800 ${size}px system-ui, sans-serif`;
+  while (g.measureText(texto).width > c.width - 20 && size > 10) { size -= 2; g.font = `800 ${size}px system-ui, sans-serif`; }
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(texto, c.width / 2, c.height / 2 + 2);
+  const tex = new THREE.CanvasTexture(c);
+  const grupo = new THREE.Group();
+  const placa = new THREE.Mesh(new THREE.PlaneGeometry(ancho, alto), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+  grupo.add(placa);
+  const cable = new THREE.MeshBasicMaterial({ color: 0x333333 });
+  for (const dx of [-ancho * 0.4, ancho * 0.4]) {
+    const hilo = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.8, 0.015), cable);
+    hilo.position.set(dx, alto / 2 + 0.4, 0);
+    grupo.add(hilo);
+  }
+  return grupo;
+}
+
+/**
+ * Arma la escena. plano = maqueta(...) (racks con sus cajas en metros). Devuelve lo que hace falta para tocar, marcar y
+ * recorrer los pasillos.
+ */
+export function construirEscena(THREE, scene, plano, { oscuro = false, sombras = true } = {}) {
+  const { hormigon, perforada } = texturas(THREE);
+  const recursos = [hormigon, perforada];
+  // Piso de hormigón
+  const pisoAncho = plano.ancho + 8;
+  const pisoLargo = plano.largo + 9;
+  hormigon.repeat.set(pisoAncho / 2, pisoLargo / 2);
+  const piso = new THREE.Mesh(new THREE.PlaneGeometry(pisoAncho, pisoLargo), new THREE.MeshStandardMaterial({ map: hormigon, color: oscuro ? 0x8a8a8e : 0xcfcfd2, roughness: 0.95, metalness: 0 }));
+  piso.rotation.x = -Math.PI / 2;
+  piso.position.set(plano.ancho / 2, 0, plano.largo / 2 + 1.5);
+  piso.receiveShadow = sombras;
+  scene.add(piso);
+
+  // Contar piezas para las instancias
+  let nCol = 0; let nLar = 0; let nTrav = 0; let nPallet = 0; let nCaja = 0; let nBidon = 0; let nLinea = 0;
+  for (const r of plano.racks) {
+    const cols = (r.modulos + 1) * 2;
+    nCol += cols;
+    nLar += r.modulos * r.niveles * 2;
+    nTrav += (r.modulos + 1) * Math.max(1, Math.round(r.alto / 1)) * 2; // horizontal + diagonal por tramo de 1 m
+    nLinea += r.vacio && !r.tocable ? 0 : 2;
+    for (const b of r.cajas) { nPallet += 1; if (QUIMICOS.test(b.familia)) nBidon += 4; else nCaja += 4; }
+  }
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const s = new THREE.Vector3();
+  const p = new THREE.Vector3();
+  const pon = (mesh, i, x, y, z, sx, sy, sz, rot = null) => {
+    p.set(x, y, z); s.set(sx, sy, sz);
+    if (rot) q.setFromEuler(rot); else q.identity();
+    m4.compose(p, q, s); mesh.setMatrixAt(i, m4);
+  };
+  const caja = new THREE.BoxGeometry(1, 1, 1);
+  const cilindro = new THREE.CylinderGeometry(0.5, 0.5, 1, 12);
+  recursos.push(caja, cilindro);
+  const inst = (geo, mat, n) => { const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, n)); mesh.count = 0; mesh.castShadow = sombras; mesh.receiveShadow = sombras; recursos.push(mat); scene.add(mesh); return mesh; };
+  const columnas = inst(caja, new THREE.MeshStandardMaterial({ color: COLORES_RACK.columna, map: perforada, roughness: 0.6, metalness: 0.3 }), nCol);
+  const largueros = inst(caja, new THREE.MeshStandardMaterial({ color: COLORES_RACK.larguero, roughness: 0.5, metalness: 0.3 }), nLar);
+  const travesanos = inst(caja, new THREE.MeshStandardMaterial({ color: COLORES_RACK.columna, roughness: 0.6, metalness: 0.3 }), nTrav);
+  const madera = inst(caja, new THREE.MeshStandardMaterial({ color: 0xb08250, roughness: 0.9 }), nPallet * 4);
+  const cajas = inst(caja, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }), nCaja);
+  const bidones = inst(cilindro, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 }), nBidon);
+  const lineas = inst(caja, new THREE.MeshBasicMaterial({ color: 0xfacc15 }), nLinea);
+  lineas.castShadow = false;
+  const color = new THREE.Color();
+  const carton = new THREE.Color(0xc8a272);
+
+  const tocables = [];
+  const marcos = new Map();
+  const pasillos = []; // puntos para «caminar»: entrada y fondo de cada pasillo
+  const pick = new THREE.MeshBasicMaterial({ visible: false });
+  recursos.push(pick);
+  for (const r of plano.racks) {
+    const c = r.columna;
+    // Columnas perforadas (adelante y atrás) en cada separación de módulo
+    for (let i = 0; i <= r.modulos; i += 1) {
+      const z = i * r.paso + c / 2;
+      for (const x of [r.x + c / 2, r.x + r.ancho - c / 2]) pon(columnas, columnas.count++, x, r.alto / 2, z, c, r.alto, c * 0.8);
+      // Bastidor: travesaños horizontales y diagonales entre la columna de adelante y la de atrás, cada 1 m
+      const tramos = Math.max(1, Math.round(r.alto / 1));
+      const alto = r.alto / tramos;
+      const diag = Math.hypot(r.ancho - c, alto);
+      const ang = Math.atan2(alto, r.ancho - c);
+      for (let t = 0; t < tramos; t += 1) {
+        pon(travesanos, travesanos.count++, r.x + r.ancho / 2, t * alto + 0.1, z, r.ancho - c, 0.035, 0.035);
+        pon(travesanos, travesanos.count++, r.x + r.ancho / 2, t * alto + alto / 2, z, diag, 0.03, 0.03, new THREE.Euler(0, 0, t % 2 ? ang : -ang));
+      }
+    }
+    // Largueros por módulo y nivel (adelante y atrás), a la altura de cada nivel
+    for (let mod = 0; mod < r.modulos; mod += 1) {
+      const z = mod * r.paso + c + r.paso / 2 - c / 2;
+      for (let n = 0; n < r.niveles; n += 1) {
+        const y = n === 0 ? 0.12 : n * r.altoNivel;
+        for (const x of [r.x + c / 2, r.x + r.ancho - c / 2]) pon(largueros, largueros.count++, x, y, z, 0.05, 0.12, r.paso - c);
+      }
+    }
+    // Pallets de madera con cajas o bidones del color de la familia
+    for (const b of r.cajas) {
+      const baseY = b.y - b.h / 2; // arriba del larguero
+      const w = b.w; const d = b.d;
+      // tacos (3) + tablas de arriba (1 plancha)
+      for (const dz of [-d / 2 + 0.06, 0, d / 2 - 0.06]) pon(madera, madera.count++, b.x, baseY + 0.05, b.z + dz, w, 0.1, 0.1);
+      pon(madera, madera.count++, b.x, baseY + 0.125, b.z, w, 0.03, d);
+      const encima = baseY + 0.14;
+      const altoCarga = Math.max(0.2, b.h - 0.16);
+      color.set(b.color).lerp(carton, 0.35);
+      const quimico = QUIMICOS.test(b.familia);
+      for (const [ox, oz] of [[-w / 4, -d / 4], [w / 4, -d / 4], [-w / 4, d / 4], [w / 4, d / 4]]) {
+        if (quimico) {
+          const i = bidones.count++;
+          pon(bidones, i, b.x + ox, encima + altoCarga / 2, b.z + oz, Math.min(w, d) / 2.3, altoCarga, Math.min(w, d) / 2.3);
+          bidones.setColorAt(i, color.clone().set(b.color));
+        } else {
+          const i = cajas.count++;
+          pon(cajas, i, b.x + ox, encima + altoCarga / 2, b.z + oz, w / 2 - 0.03, altoCarga, d / 2 - 0.03);
+          cajas.setColorAt(i, color);
+        }
+      }
+    }
+    // Líneas amarillas de pasillo a los dos lados del rack
+    if (r.tocable || !r.vacio) {
+      for (const x of [r.x - 0.12, r.x + r.ancho + 0.12]) pon(lineas, lineas.count++, x, 0.006, r.largo / 2, 0.08, 0.01, r.largo + 0.4);
+    }
+    // Caja invisible para tocar el rack entero
+    const zona = new THREE.Mesh(caja, pick);
+    zona.scale.set(r.ancho + 0.2, r.alto, r.largo);
+    zona.position.set(r.x + r.ancho / 2, r.alto / 2, r.largo / 2);
+    zona.userData.id = r.id;
+    scene.add(zona);
+    if (r.tocable) tocables.push(zona);
+    const marco = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(r.ancho + 0.3, r.alto + 0.3, r.largo + 0.3)), new THREE.LineBasicMaterial({ color: 0xed1c24 }));
+    marco.position.copy(zona.position);
+    marco.visible = false;
+    scene.add(marco);
+    marcos.set(r.id, marco);
+    // Cartel colgando del pasillo (al frente del rack, arriba)
+    if (r.etiqueta) {
+      const cart = cartel(THREE, `${r.zona === 'Sin ubicar' ? '' : r.zona + '-'}${r.etiqueta}`, { ancho: 1.1 });
+      cart.position.set(r.x + r.ancho / 2, r.alto + 0.9, r.largo + 0.3);
+      scene.add(cart);
+    }
+    // Pasillo para caminar: el espacio a la derecha del rack
+    if (r.tocable) pasillos.push({ id: r.id, titulo: r.etiqueta ? `${r.zona}-${r.etiqueta}` : r.zona, x: r.x + r.ancho + Math.min(0.75, (plano.pasillo || 1.5) / 2), largo: r.largo });
+  }
+  for (const mesh of [columnas, largueros, travesanos, madera, cajas, bidones, lineas]) { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; mesh.computeBoundingSphere(); }
+  // Carteles de zona colgando, más grandes y rojos
+  for (const e of plano.etiquetas) {
+    const cart = cartel(THREE, e.texto, { ancho: 2.6, rojo: true });
+    cart.position.set(e.x, (plano.alto || 4) + 1.9, e.z);
+    scene.add(cart);
+  }
+  return { tocables, marcos, pasillos, recursos };
+}

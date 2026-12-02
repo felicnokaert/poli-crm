@@ -2,6 +2,7 @@
 // (contabilium_comprobantes + contabilium_items, solo lectura). Lógica pura; la lectura está en loadClientHistory y
 // loadBoughtTogether. No inventa nada: si no hay datos, devuelve vacío.
 import { normCode } from './quote-stock.mjs';
+import { withoutDrafts } from './contabilium-draft.mjs';
 import { isNotProduct } from './stock-sheet.mjs';
 
 const DAY = 86400000;
@@ -130,14 +131,14 @@ export async function loadClientHistory(supabase, name, { cuit = '' } = {}) {
     const { data: ids } = await supabase.from('contabilium_clientes').select('company,id').eq('cuit', doc).limit(20);
     for (const company of [...new Set((ids || []).map((row) => row.company))]) {
       const clientIds = ids.filter((row) => row.company === company).map((row) => String(row.id));
-      const { data } = await supabase.from('contabilium_comprobantes').select(columns).eq('company', company).in('cliente_id', clientIds).gte('fecha', since).order('fecha', { ascending: false }).limit(300);
+      const { data } = await withoutDrafts(supabase.from('contabilium_comprobantes').select(columns).eq('company', company)).in('cliente_id', clientIds).gte('fecha', since).order('fecha', { ascending: false }).limit(300);
       mine.push(...(data || []));
     }
   }
   if (!mine.length) {
     const word = searchWord(name);
     if (!word) return doc.length >= 7 ? clientHistory([], []) : null;
-    const { data, error } = await supabase.from('contabilium_comprobantes').select(columns).ilike('cliente', `%${word}%`).gte('fecha', since).order('fecha', { ascending: false }).limit(300);
+    const { data, error } = await withoutDrafts(supabase.from('contabilium_comprobantes').select(columns).ilike('cliente', `%${word}%`)).gte('fecha', since).order('fecha', { ascending: false }).limit(300);
     if (error) throw error;
     mine = (data || []).filter((row) => sameClient(name, row.cliente));
   }

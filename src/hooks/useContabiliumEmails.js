@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { withoutDrafts } from '../contabilium-draft.mjs';
 
 // Fichas de clientes de Contabilium (mail) y, para administradores, los FC/COT de 12 meses con el vendedor del comprobante.
 // Solo lee. Se guarda en memoria mientras la app está abierta.
@@ -27,7 +28,7 @@ export function useContabiliumEmails({ supabase = null, withInvoices = false } =
         if (!cache.clients) cache.clients = await pages(() => supabase.from('contabilium_clientes').select('company,id,razon_social,cuit,telefono,email').order('company').order('id'));
         if (withInvoices && !cache.invoices) {
           const since = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10);
-          cache.invoices = await pages(() => supabase.from('contabilium_comprobantes').select('company,cliente_id,cliente,tipo,fecha,vendedor:raw->>IDVendedor').gte('fecha', since).or('tipo.ilike.FC%,tipo.ilike.COT%').order('fecha', { ascending: false }), 20);
+          cache.invoices = await pages(() => withoutDrafts(supabase.from('contabilium_comprobantes').select('company,cliente_id,cliente,tipo,fecha,vendedor:raw->>IDVendedor').gte('fecha', since).or('tipo.ilike.FC%,tipo.ilike.COT%')).order('fecha', { ascending: false }), 20);
         }
         if (alive) setState({ clients: cache.clients, invoices: cache.invoices, error: '', loading: false });
       } catch (error) {

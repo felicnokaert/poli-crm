@@ -247,7 +247,8 @@ export default function App() {
   // Lo que se ve: el administrador puede «ver como» un rol o una persona; el resto ve lo suyo (rol + cambios).
   const previewAccess = isAdminUser ? accessFor(previewRole) : myAccess;
   // Inicio adaptable: una tarjeta aparece si la persona ve su módulo y el rol que se está mirando también.
-  const allowsHomeModule = useCallback((module) => canSeeModule(session?.user?.email, deniedModules, module) && accessAllows(previewAccess, module), [session?.user?.email, deniedModules, previewAccess]);
+  // 02/12: «entregas-parciales» es el submódulo de Entregas (la tarjeta de pendientes viejos de Inicio).
+  const allowsHomeModule = useCallback((module) => (module === "entregas-parciales" ? canSeeModule(session?.user?.email, deniedModules, "entregas") && accessAllows(previewAccess, "entregas", "Entregas parciales") : canSeeModule(session?.user?.email, deniedModules, module) && accessAllows(previewAccess, module)), [session?.user?.email, deniedModules, previewAccess]);
   const pickPreviewRole = (role) => {
     setPreviewRole(role);
     try { localStorage.setItem(PREVIEW_ROLE_KEY, role); } catch { /* sin almacenamiento */ }
@@ -1106,7 +1107,7 @@ export default function App() {
         {/* 28/11 (Felipe: «una sola app, no una adentro de otra»): Entregas es una pantalla NATIVA (sin iframe). */}
         {view === "entregas" && !demo && (
           <Suspense fallback={<Splash text="Cargando entregas…" />}>
-            <EntregasNativa supabase={onlineConfigured && session ? supabase : null} access={previewAccess} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} readOnly={Boolean(typeof window !== "undefined" && window.__poliplastReadOnly)} />
+            <EntregasNativa supabase={onlineConfigured && session ? supabase : null} access={previewAccess} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} email={signedEmail} esAdmin={isAdminUser} readOnly={Boolean(typeof window !== "undefined" && window.__poliplastReadOnly)} />
           </Suspense>
         )}
         {view === "entregas" && demo && <EntregasEmbed base="/entregas-maqueta/" access={previewAccess} who={isExpedition ? expeditionWho : null} />}

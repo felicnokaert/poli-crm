@@ -85,7 +85,7 @@ export const SOLO_GROUPS = ["Inicio"];
 // su Acceso rápido (las fijadas con la estrella primero, después las más usadas); si faltan, se completa con estas.
 const QUICK_IDS = ["dashboard", "tasks", "sales", "clients"];
 const TABBAR_SLOTS = PIN_MAX; // 02/12: la barra muestra todas las fijadas (Inicio + 4 + Menú)
-const SHORT_LABELS = { "Clientes y contactos": "Clientes", "Mercado Libre": "M. Libre", "Datos y conexiones": "Datos", "Depósito 3D": "3D" };
+const SHORT_LABELS = { "Clientes y contactos": "Clientes", "Mercado Libre": "M. Libre", "Datos y conexiones": "Datos", "Depósito 3D": "3D", "Presupuestos": "Presup.", "Prospección": "Prospec.", "Facturación": "Factur." };
 export const shortLabel = (label = "") => SHORT_LABELS[label] || (label.length > 10 ? label.split(" ")[0] : label);
 export function tabbarIds(quickIds = [], allowedIds = []) {
   const allowedSet = new Set(allowedIds);
@@ -254,7 +254,7 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
       ))}
       <button type="button" className={!tabbar.some(([id]) => id === activeId) ? "active" : ""} onClick={() => setSheet(true)} aria-haspopup="dialog">
         <Menu size={21} /><span>Menú</span>
-        {(badgeFor("inbox") > 0) && <b className="nav-badge" aria-label="Hay algo por revisar">{badgeFor("inbox")}</b>}
+        {/* 02/12: sin el número de «Por revisar» (está en pausa: confundía). */}
       </button>
     </nav>
     {sheet && (

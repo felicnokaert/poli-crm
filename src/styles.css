@@ -2915,3 +2915,11 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .topbar .local-info .local-chip { min-height: 28px; padding: 4px 10px; font-size: var(--fs-xs); white-space: nowrap; }
   .topbar .local-info .local-dollar-label, .topbar .local-info .local-add, .topbar .local-info .local-dollar small { display: none; }
 }
+
+/* 02/12 (Felipe, captura): con el menú del celular abierto no se ven los botones de arriba ni el asistente encima, y
+   la barra de abajo no encima los nombres cuando hay 6 lugares (nombre corto en una línea, con «…»). */
+@media (max-width: 760px) {
+  body:has(.mobile-sheet) .topbar .top-actions, body:has(.mobile-sheet) .assistant-fab { display: none !important; }
+  .mobile-tabbar button { min-width: 0; }
+  .mobile-tabbar button span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+}

@@ -18,6 +18,7 @@ import { WeeklyBars } from "./WeeklyBars.jsx";
 import { MOTIVOS, avisoSkuExistente, cargarEliminados, eliminarProducto, restaurarProducto, sinEliminados } from "./productos-eliminados.mjs";
 import { conteoSkus, dosifSkus, esQuimico, faltantes, faltantesCsv } from "./logistica/catalogoApps.mjs";
 import { ErrorNotice } from "./StateNotice.jsx";
+import { withContabiliumPrices } from "./contabilium-precios.mjs";
 
 // Stock en una sola hoja (Felipe 27/11): una fila por producto con el último conteo de Villa Domínico y de Mar del Plata
 // (app de conteo, tal como se contó) y el stock de Contabilium de cada depósito. Solo lee.
@@ -376,7 +377,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
       return out;
     };
     try {
-      const [variants, prices, lists, costs, unique, dollar] = await Promise.all([
+      const [variants, prices, lists, costRows, unique, dollar] = await Promise.all([
         all(() => supabase.from("catalog_variants").select("id,sku,name").eq("active", true).order("id")),
         all(() => supabase.from("variant_prices").select("price_list_id,variant_id,min_quantity,max_quantity,amount,status").order("id")),
         Promise.resolve(supabase.from("price_lists").select("id,name,currency,vat_rate,valid_from,valid_until,status")).then(({ data }) => data || []),
@@ -384,6 +385,8 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
         isAdmin ? all(() => supabase.from("v_costo_sku").select("sku,costo,moneda,fuente").order("sku")).catch(() => null) : null,
         loadDollar().catch(() => null),
       ]);
+      // 02/12 (seguridad): sin permiso de costos la base no devuelve product_costs; el precio de Contabilium llega aparte.
+      const costs = await withContabiliumPrices(costRows, () => all(() => supabase.rpc("contabilium_precios_sku").order("sku")));
       const today = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
       const map = pricesBySku({ variants, prices, lists, costs, unique, rate: dollar?.rate || 0, today });
       // Sin permiso de costo, el costo no viaja a la pantalla.

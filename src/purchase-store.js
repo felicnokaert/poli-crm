@@ -96,7 +96,18 @@ export async function receive(supabase, order, items, receptions = [], toCount =
   // 29/11: el costo de lo que llegó pasa a ser el costo del SKU (la última compra manda sobre Contabilium).
   const costRows = updated.map((item) => purchaseCostRow(item, order, who)).filter(Boolean);
   // 1/12: una orden de PRÁCTICA (is_test) nunca toca costos ni el conteo: solo cuenta lo que habría hecho.
-  if (costRows.length && !order.is_test) await supabase.from("product_costs").upsert(costRows, { onConflict: "sku" }).then(() => {}, () => {});
+  // 02/12 (seguridad, Felipe): el costo lo cargan solo administradores, Gerencia, Jefe de depósito o quien tenga el
+  // permiso «costos». Si quien recibe no lo tiene (p. ej. Administrativo), la base lo rechaza y el costo queda
+  // PENDIENTE en el historial de la orden para que lo cargue alguien habilitado (no se pierde ni se muestra en otro lado).
+  let costsPending = [];
+  if (costRows.length && !order.is_test) {
+    let failed = false;
+    try {
+      const { error: costError } = await supabase.from("product_costs").upsert(costRows, { onConflict: "sku" });
+      failed = Boolean(costError);
+    } catch { failed = true; }
+    if (failed) costsPending = costRows.map((row) => ({ sku: row.sku, cost: row.cost, currency: row.currency }));
+  }
   const status = statusAfterReception(merged);
   let counted = 0;
   let wouldCount = 0;
@@ -109,8 +120,8 @@ export async function receive(supabase, order, items, receptions = [], toCount =
   const changes = { updated_at: new Date().toISOString(), ...(status ? { status } : {}) };
   const { data: saved, error } = await supabase.from("purchase_orders").update(changes).eq("id", order.id).select("*").single();
   if (error) throw error;
-  await event(supabase, order.id, "recibida", { renglones: receptions.filter((row) => Number(row.qty) > 0).map((row) => ({ sku: row.item.sku, qty: Number(row.qty) })), conteo: counted ? { deposito: order.depot, renglones: counted } : null, prueba: order.is_test ? { conteo: wouldCount, costos: costRows.length } : undefined });
-  return { order: saved, items: merged, counted, simulated: order.is_test ? { count: wouldCount, costs: costRows.length } : null };
+  await event(supabase, order.id, "recibida", { renglones: receptions.filter((row) => Number(row.qty) > 0).map((row) => ({ sku: row.item.sku, qty: Number(row.qty) })), conteo: counted ? { deposito: order.depot, renglones: counted } : null, prueba: order.is_test ? { conteo: wouldCount, costos: costRows.length } : undefined, ...(costsPending.length ? { costos_pendientes: costsPending } : {}) });
+  return { order: saved, items: merged, counted, costsPending: costsPending.length, simulated: order.is_test ? { count: wouldCount, costs: costRows.length } : null };
 }
 
 /** Borra una orden de PRÁCTICA con sus productos y su historial. Las órdenes reales no se borran desde acá. */

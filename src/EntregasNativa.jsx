@@ -72,7 +72,10 @@ export default function EntregasNativa({ supabase, access = null, readOnly = fal
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // 01/12 (Felipe): dentro del pedido, las facturas pendientes de ese cliente (solo quien ve «Entregas parciales»)
-  const verParciales = subs.includes("Entregas parciales");
+  // 02/12 (seguridad): la cuenta compartida de Expedición ya no lee facturas de Contabilium (la base se lo niega).
+  // Sin este corte, los pedidos aparecerían «sin factura» cuando no es así: mejor no mostrar nada.
+  const sinFacturas = access?.role === "expedicion";
+  const verParciales = subs.includes("Entregas parciales") && !sinFacturas;
   const extraPedido = useCallback((pedido) => <PendientesDelCliente supabase={supabase} pedido={pedido} soloLectura={readOnly || access?.role === "expedicion"} />, [supabase, readOnly, access]);
   const pick = (next) => { setSub(next); window.location.hash = SUB_HASH[next] || ""; window.scrollTo({ top: 0 }); };
   if (!supabase && !demoApi) return <OfflineNotice what="Entregas" />;
@@ -84,7 +87,9 @@ export default function EntregasNativa({ supabase, access = null, readOnly = fal
         </div>
       )}
       {/* 30/11 (Felipe): Entregas parciales es de Entregas (no de Facturación). Expedición la ve para avisarle al comercial; confirma Ventas/Administración. */}
-      {sub === "Entregas parciales" ? (
+      {sub === "Entregas parciales" && sinFacturas ? (
+        <p className="muted">Entregas parciales cruza los remitos con las facturas de Contabilium, que la cuenta de Expedición no ve. Lo controlan Ventas y Administración.</p>
+      ) : sub === "Entregas parciales" ? (
         <EntregasParciales supabase={supabase} soloLectura={readOnly || access?.role === "expedicion"} rol={access?.role || ""} email={email} esAdmin={esAdmin && access?.role !== "expedicion"} />
       ) : (
         <div className="ent-nativo embebido marco-poliplast">

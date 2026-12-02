@@ -247,7 +247,7 @@ function StockRowPanel({ row, salidas, mov = {}, cbLoaded, canPrices, isAdmin, r
 }
 
 // 30/11 (Felipe): «Qué se termina» (antes en Compras) es una pestaña de Stock; solo la ve quien tiene Compras.
-export function StockView({ sectionLinks = [], supabase = null, isAdmin = false, runningOut = null, extraTabs = [], canPrices = false, userEmail = "", renderPriceEditor = null, saveCost = null }) {
+export function StockView({ sectionLinks = [], supabase = null, isAdmin = false, runningOut = null, extraTabs = [], canPrices = false, userEmail = "", renderPriceEditor = null, saveCost = null, getFirma = null, persona = "" }) {
   const [data, setData] = useState(null);
   const [cb, setCb] = useState({ map: new Map(), at: "", loaded: false });
   const [query, setQuery] = useState("");
@@ -642,7 +642,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
           <p className="muted small">Contabilium, todas las empresas: FC y COT suman, NC y NCT restan; USD sin IVA al dólar del día de cada factura.</p>
         </section>
       ) : null}
-      {view === "clasificar" ? <StockClasificar rows={filtered} supabase={supabase} who={userEmail} skuConfig={skuConfig} kits={apps?.kits || new Map()} familias={facet.families} editor={extraTabs.find((tab) => tab.id === "productos")?.node || null} /> : !data ? <p className="muted">Leyendo los conteos…</p> : data.error ? <ErrorNotice error={data.error} /> : filtered.length === 0 ? <p className="muted">No hay productos con ese filtro.</p> : (
+      {view === "clasificar" ? <StockClasificar rows={filtered} supabase={supabase} who={userEmail} skuConfig={skuConfig} kits={apps?.kits || new Map()} familias={facet.families} editor={extraTabs.find((tab) => tab.id === "productos")?.node || null} getFirma={getFirma} persona={persona} /> : !data ? <p className="muted">Leyendo los conteos…</p> : data.error ? <ErrorNotice error={data.error} /> : filtered.length === 0 ? <p className="muted">No hay productos con ese filtro.</p> : (
         <>
         <div className="stock-table" role="table">
           <div className="stock-row stock-row-sheet dyn stock-head" role="row" style={{ "--stock-cols": gridTemplate(shownColumns) }}>

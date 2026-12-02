@@ -6,15 +6,23 @@
 // Permisos que arrancan APAGADOS para todos (Felipe 27/11): se le habilitan a mano a quien corresponda en
 // «Qué ve cada persona». «Productividad del equipo» (dentro de Etiquetas → Cortes) es solo para Diego.
 // 30/11: «Entregas parciales» (módulo Entregas: la ven Expedición y Ventas/Administración) arranca oculta: la ve Felipe y él la habilita a quien corresponda.
-export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-del-equipo', 'entregas.entregas-parciales', 'etiquetas.historico', 'quoter.precios-y-condiciones']);
+// 02/12 (Felipe: «Gerencia va a tener su sección en el menú»): las pestañas de Gerencia arrancan apagadas para todos;
+// las trae prendidas el perfil Gerencia (todas) y el Jefe de depósito (solo Reclamos). Se ajustan en Equipo y cuentas → Perfiles.
+export const GERENCIA_KEYS = ['gerencia.resumen', 'gerencia.ventas', 'gerencia.administracion', 'gerencia.compras-y-stock', 'gerencia.canales', 'gerencia.reclamos'];
+export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-del-equipo', 'entregas.entregas-parciales', 'etiquetas.historico', 'quoter.precios-y-condiciones', ...GERENCIA_KEYS]);
 // 30/11 (Felipe): el «Histórico» de cortes lo ven los administradores y el jefe de logística (rol Jefe de depósito) sin tildarlo a mano.
 // 02/12 (Felipe): «Reclamos» (pedidos con problemas y el reporte por publicación) lo ve Gerencia además de los admins.
-export const OPT_IN_ROLES = { 'etiquetas.historico': ['deposito', 'gerencia'], 'etiquetas.reclamos': ['gerencia'] };
+export const OPT_IN_ROLES = {
+  'etiquetas.historico': ['deposito', 'gerencia'], 'etiquetas.reclamos': ['gerencia'],
+  ...Object.fromEntries(GERENCIA_KEYS.map((key) => [key, key === 'gerencia.reclamos' ? ['gerencia', 'deposito'] : ['gerencia']])),
+};
 // No son pestañas propias: solo permisos (se ven dentro de otra pestaña).
 export const PERMISSION_ONLY = new Set(['etiquetas.productividad-del-equipo']);
 
 export const SUBMODULES = {
   dashboard: ['Panel personal (tarjetas que cada uno ordena)'],
+  // 02/12: mismas pestañas que src/gerencia-tabs.mjs (una prueba lo controla).
+  gerencia: ['Resumen', 'Ventas', 'Administración', 'Compras y stock', 'Canales', 'Reclamos'],
   sales: ['Ventas', 'Historial en gráficos', 'Piso de comisión'],
   quoter: ['Cotizar', 'Historial de cotizaciones', 'Plantillas', 'Precios y condiciones'],
   prospecting: ['Cola del día', 'Prospectos', 'Orden de llamada', 'Limpieza', 'Respuestas rápidas', 'Bandeja de salida', 'Reglas', 'No contactar'],
@@ -77,7 +85,7 @@ export const ROLES = [
   { id: 'admin', label: 'Administrador', modules: ALL },
   {
     id: 'gerencia', label: 'Gerencia',
-    modules: ['dashboard', 'sales', 'quoter', 'clients', 'map', 'productos', 'mercadolibre', 'shopify', 'stock', 'entregas', 'etiquetas', 'recibos', 'facturacion', 'compras', 'tasks', 'academy'],
+    modules: ['dashboard', 'gerencia', 'sales', 'quoter', 'clients', 'map', 'productos', 'mercadolibre', 'shopify', 'stock', 'entregas', 'etiquetas', 'recibos', 'facturacion', 'compras', 'tasks', 'academy'],
   },
   {
     id: 'jefe_ventas', label: 'Jefe de ventas',
@@ -93,7 +101,8 @@ export const ROLES = [
   },
   {
     id: 'deposito', label: 'Jefe de depósito',
-    modules: ['dashboard', 'stock', 'entregas', 'etiquetas', 'conteo', 'dosificado', 'tasks', 'academy', 'settings'],
+    // 02/12: Gerencia solo con la pestaña Reclamos (el resto de Gerencia arranca apagado, ver OPT_IN).
+    modules: ['dashboard', 'gerencia', 'stock', 'entregas', 'etiquetas', 'conteo', 'dosificado', 'tasks', 'academy', 'settings'],
   },
   {
     id: 'expedicion', label: 'Expedición',

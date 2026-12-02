@@ -37,6 +37,8 @@ function downloadCsv(rows) {
   URL.revokeObjectURL(url);
 }
 
+let lastShopify = null;
+
 async function callShopify(body, session) {
   const response = await adminFetch({ action: "shopify", ...body }, session?.access_token);
   const json = await response.json().catch(() => ({}));
@@ -45,7 +47,8 @@ async function callShopify(body, session) {
 }
 
 function useShopifyData(supabase, reload) {
-  const [state, setState] = useState({ status: "loading", products: [], variants: [], days: [], orders: [], checkouts: [] });
+  // 02/12 (velocidad): lo último leído queda en memoria; al volver a entrar se ve en el acto y se refresca por detrás.
+  const [state, setState] = useState(() => lastShopify || { status: "loading", products: [], variants: [], days: [], orders: [], checkouts: [] });
   useEffect(() => {
     if (!supabase?.from) { setState({ status: "offline", products: [], variants: [], days: [] }); return undefined; }
     let alive = true;
@@ -59,8 +62,8 @@ function useShopifyData(supabase, reload) {
       optional(readAll(() => supabase.from("shopify_checkouts").select("*").order("id"))),
       optional(readAll(() => supabase.from("ml_items").select("id,sku,price,status,sold_quantity,title,permalink").order("id"))),
     ])
-      .then(([products, variants, days, orders, checkouts, mlItems]) => { if (alive) setState({ status: "ready", products, variants, days, orders, checkouts, mlItems }); })
-      .catch((error) => { if (alive) setState({ status: MISSING.test(String(error?.message || "")) ? "missing" : "error", products: [], variants: [], days: [] }); });
+      .then(([products, variants, days, orders, checkouts, mlItems]) => { lastShopify = { status: "ready", products, variants, days, orders, checkouts, mlItems }; if (alive) setState(lastShopify); })
+      .catch((error) => { if (alive && !lastShopify) setState({ status: MISSING.test(String(error?.message || "")) ? "missing" : "error", products: [], variants: [], days: [] }); });
     return () => { alive = false; };
   }, [supabase, reload]);
   return state;

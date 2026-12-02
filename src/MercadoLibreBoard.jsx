@@ -21,6 +21,7 @@ import { readPages } from "./read-pages.mjs";
 // reputación y qué atender, en 7/14/30 días contra el período anterior) y Publicaciones de las 3 cuentas.
 // Solo muestra lo que se trajo de Mercado Libre (actualización diaria y Más → Datos); no cambia nada allá.
 const PAGE = 100;
+let lastBoard = null;
 const COLUMNS = "id,seller_id,title,permalink,status,price,currency,sold_quantity,available_quantity,pictures_count,health,thumbnail,description_length,item_updated_at,visits_7d,visits_30d,clips_count,sku,variation_skus,variations_count";
 const money = (value, currency) => (typeof value === "number" ? value.toLocaleString("es-AR", { style: "currency", currency: currency || "ARS", maximumFractionDigits: 0 }) : "—");
 const number = (value) => (typeof value === "number" ? value.toLocaleString("es-AR") : "—");
@@ -373,10 +374,12 @@ function Listings({ items, accounts, nickname, questionCounts, seller, issue, se
 }
 
 export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, canSeeAds = false, hiddenTabs = null, email = "", ads = {}, onAdsChange = () => {} }) {
-  const [accounts, setAccounts] = useState([]);
-  const [items, setItems] = useState(null);
-  const [metricRows, setMetricRows] = useState([]);
-  const [questionCounts, setQuestionCounts] = useState({});
+  // 02/12 (velocidad): lo último leído queda en memoria; al volver a entrar se ve en el acto y se refresca por detrás.
+  const [accounts, setAccounts] = useState(() => lastBoard?.accounts || []);
+  const [items, setItems] = useState(() => lastBoard?.items || null);
+  const [metricRows, setMetricRows] = useState(() => lastBoard?.metricRows || []);
+  const [questionCounts, setQuestionCounts] = useState(() => lastBoard?.questionCounts || {});
+  useEffect(() => { if (items) lastBoard = { accounts, items, metricRows, questionCounts }; }, [accounts, items, metricRows, questionCounts]);
   const [error, setError] = useState("");
   // Desde el Centro de mejoras se abre directo en Publicaciones filtradas (o en "Qué mejorar").
   const opened = useMemo(() => { try { const key = sessionStorage.getItem("poliplast-open-ml"); sessionStorage.removeItem("poliplast-open-ml"); return key || ""; } catch { return ""; } }, []);
@@ -413,8 +416,8 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
         setQuestionCounts(countQuestions(questions));
         setMetricRows(metrics.data || []);
       } catch {
-        setError("No se pudieron cargar los datos de Mercado Libre.");
-        setItems([]);
+        // Si ya hay algo en pantalla (lo último leído), se deja: no se reemplaza por un error.
+        if (!lastBoard) { setError("No se pudieron cargar los datos de Mercado Libre."); setItems([]); }
       }
     })();
   }, [supabase, reload]);

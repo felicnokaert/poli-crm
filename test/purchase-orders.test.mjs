@@ -74,3 +74,25 @@ test('recibir una orden de práctica no toca costos ni el conteo', async () => {
   assert.equal(calls.some(([kind, table]) => kind === 'upsert' && table === 'product_costs'), false, 'no toca costos');
   await assert.rejects(() => deleteTestOrder(supabase, { id: 'x', is_test: false }), /práctica/);
 });
+
+test('recibir sin permiso de costos: el costo queda pendiente en el historial (no se pierde)', async () => {
+  const { receive } = await import('../src/purchase-store.js');
+  const calls = [];
+  const chain = (table) => {
+    const q = {
+      update(row) { calls.push(['update', table, row]); return q; },
+      upsert(row) { calls.push(['upsert', table, row]); return Promise.resolve({ error: table === 'product_costs' ? { message: 'new row violates row-level security policy' } : null }); },
+      insert(row) { calls.push(['insert', table, row]); return Promise.resolve({ error: null }); },
+      eq() { return q; },
+      select() { return q; },
+      single() { return Promise.resolve({ data: table === 'purchase_orders' ? { id: 'o2', status: 'recibida' } : { id: 'i2', sku: 'BL-20', quantity: 10, received_qty: 10, unit_cost: 1000 }, error: null }); },
+    };
+    return q;
+  };
+  const order = { id: 'o2', is_test: false, depot: 'otro', currency: 'ARS' };
+  const item = { id: 'i2', sku: 'BL-20', name: 'Balde', quantity: 10, received_qty: 0, unit_cost: 1000 };
+  const result = await receive({ from: chain }, order, [item], [{ item, qty: 10 }], [], 'Nahuel');
+  assert.equal(result.costsPending, 1);
+  const evento = calls.find(([kind, table]) => kind === 'insert' && table !== 'product_costs');
+  assert.deepEqual(JSON.stringify(evento).includes('costos_pendientes'), true);
+});

@@ -100,7 +100,7 @@ function MlProfitTable({ state, view, isAdmin, session, nickname, onSaved, accou
         <article className="gerencia-kpi"><span>Queda</span><strong>{money(totals.net)}</strong></article>
         <article className="gerencia-kpi"><span>Ganancia sobre costo</span><strong>{totals.withMargin ? money(totals.margin) : "—"}</strong><div className="gerencia-kpi-sub"><small className="muted">sin IVA · {totals.withMargin} de {totals.selling} con costo</small></div></article>
         {state.costsHidden
-          ? <article className="gerencia-kpi"><span>Costos</span><strong>—</strong><div className="gerencia-kpi-sub"><small className="muted">los ven administración, gerencia y compras</small></div></article>
+          ? <article className="gerencia-kpi"><span>Costos</span><strong>—</strong><div className="gerencia-kpi-sub"><small className="muted">los ven administradores, gerencia y jefe de depósito</small></div></article>
           : <article className={`gerencia-kpi${totals.withoutCost ? " is-warn" : ""}`}><span>Vendieron sin costo</span><strong>{totals.withoutCost}</strong><div className="gerencia-kpi-sub"><small className="muted">no entran en la ganancia</small></div></article>}
       </section>
       <section className="panel">

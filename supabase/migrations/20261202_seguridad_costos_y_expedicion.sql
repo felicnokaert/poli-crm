@@ -1,11 +1,12 @@
 -- 02/12 (OK de Felipe): dos cierres de seguridad en la base.
 --
--- 1) COSTOS (product_costs y la vista v_costo_sku, que es security_invoker): leer y cambiar solo
---    administradores (is_poliplast_crm_admin) y quien tiene permiso de costos:
---      - perfil Gerencia o Administrativo (app_user_roles),
---      - Compras sumado a mano (module_access 'compras' = true: «Recibir mercadería» guarda el costo de compra),
---      - o un permiso propio 'costos' = true en module_access (para habilitar a alguien sin darle Compras).
---    module_access 'costos' = false se lo saca aunque sea Gerencia/Administrativo. Nunca expedicion@.
+-- 1) COSTOS (product_costs y la vista v_costo_sku, que es security_invoker). Decisión de Felipe (02/12, textual):
+--    «Costos, no. Cualquier cuenta del equipo, no. Las cuentas habilitadas son gerencia y jefe de depósito.»
+--    Leer y cambiar: administradores (is_poliplast_crm_admin), perfil 'gerencia', perfil 'deposito' (Jefe de depósito,
+--    que hace Compras → Recibir mercadería) y quien tenga el permiso explícito module_access 'costos' = true.
+--    module_access 'costos' = false se lo saca aunque sea Gerencia o Jefe de depósito. NO Administrativo, NO Comercial,
+--    NO Compras por sí solo, nunca expedicion@. Si alguien sin permiso recibe mercadería, la app guarda ese costo como
+--    PENDIENTE en el historial de la orden (no toca product_costs).
 --    Las funciones del servidor (service_role) no pasan por RLS: crons de Contabilium, motor de precios, etc. siguen igual.
 --    Para que Productos (comerciales) y Stock (quien edita precios) sigan viendo el PRECIO de Contabilium (que vive en
 --    product_costs.detail), contabilium_precios_sku() devuelve solo sku + precio + precioFinal, sin costo ni rentabilidad.
@@ -35,11 +36,11 @@ as $$
         and (
           exists (
             select 1 from public.app_user_roles r
-            where lower(r.email) = lower(coalesce(auth.jwt() ->> 'email', '')) and r.role in ('gerencia', 'administrativo')
+            where lower(r.email) = lower(coalesce(auth.jwt() ->> 'email', '')) and r.role in ('gerencia', 'deposito')
           )
           or exists (
             select 1 from public.module_access m
-            where lower(m.email) = lower(coalesce(auth.jwt() ->> 'email', '')) and m.module in ('compras', 'costos') and m.allowed = true
+            where lower(m.email) = lower(coalesce(auth.jwt() ->> 'email', '')) and m.module = 'costos' and m.allowed = true
           )
         )
       )

@@ -1,5 +1,5 @@
 // 02/12 (seguridad, OK de Felipe): product_costs (costos) solo lo leen administradores y quien tiene permiso de costos
-// (Gerencia, Administrativo, Compras). El PRECIO de venta de Contabilium vive en esa misma tabla (columna detail) y lo
+// (Gerencia y Jefe de depósito, o el permiso «costos»). El PRECIO de venta de Contabilium vive en esa misma tabla (columna detail) y lo
 // usan pantallas de quien no ve costos (Productos de los comerciales, Stock de quien edita precios). Para ellos la base
 // tiene contabilium_precios_sku(): solo sku + precio + precio final, sin costo ni rentabilidad.
 // Lógica pura (test/contabilium-precios.test.mjs).

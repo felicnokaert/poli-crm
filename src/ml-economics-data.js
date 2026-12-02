@@ -44,7 +44,7 @@ export async function loadEconomics(supabase, { allStatuses = false } = {}) {
   // queda con su costo o con el motivo («Sin SKU» / «SKU no está en Contabilium»).
   const productCosts = {};
   const costStatus = {};
-  // 02/12 (seguridad): los costos solo los devuelve la base a administradores, Gerencia, Administrativo y Compras.
+  // 02/12 (seguridad): los costos solo los devuelve la base a administradores, Gerencia y Jefe de depósito (o permiso «costos»).
   // Sin ese permiso llegan 0 filas: no se marca «SKU no está en Contabilium» (sería mentira) y la pantalla lo aclara.
   let costsHidden = false;
   try {

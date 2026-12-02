@@ -96,6 +96,7 @@ import { SectionTabs } from "./SectionTabs.jsx";
 import { FUTURE_MODULES, PREVIEW_ROLE_KEY, ROLES } from "./poliplast-app-plan.mjs";
 import { accessAllows } from "./team-access.mjs";
 import { useMyAccess, useTeamStore } from "./team-store.js";
+import { useRoleAccess } from "./role-access-store.js";
 import { TeamAccess } from "./TeamAccess.jsx";
 import { DemoModule } from "./DemoModules.jsx";
 import { QuoteBuilder } from "./QuoteBuilder.jsx";
@@ -203,18 +204,21 @@ export default function App() {
   const [previewRole, setPreviewRole] = useState(() => { try { return localStorage.getItem(PREVIEW_ROLE_KEY) || "admin"; } catch { return "admin"; } });
   // Equipo y cuentas (prueba): roles y módulos de cada persona, guardados en este navegador.
   const signedEmail = session?.user?.email || "";
-  const myAccess = useMyAccess({ online: Boolean(onlineConfigured && session), supabase, email: signedEmail });
+  // 02/12: lo que ve cada perfil lo puede cambiar el administrador (Equipo y cuentas → Perfiles).
+  const roleStore = useRoleAccess({ online: Boolean(onlineConfigured && session), supabase, email: signedEmail });
+  const myAccessRaw = useMyAccess({ online: Boolean(onlineConfigured && session), supabase, email: signedEmail });
+  const myAccess = useMemo(() => ({ ...myAccessRaw, roleChanges: roleStore.changes }), [myAccessRaw, roleStore.changes]);
   // 30/11: el perfil «Administrador» (Equipo y cuentas) también es administrador en toda la app.
   noteMyRole(signedEmail, myAccess.role);
   const isAdminUser = !onlineConfigured || isChannelAdmin(signedEmail);
   const teamStore = useTeamStore({ online: Boolean(onlineConfigured && session), supabase, isAdmin: isAdminUser, accessToken: session?.access_token || "" });
   const team = teamStore.team;
   const accessFor = (value) => {
-    if (String(value).startsWith("person:")) return team.find((person) => `person:${person.email}` === value) || { role: "comercial" };
-    return { role: value || "admin", overrides: {} };
+    if (String(value).startsWith("person:")) return { ...(team.find((person) => `person:${person.email}` === value) || { role: "comercial" }), roleChanges: roleStore.changes };
+    return { role: value || "admin", overrides: {}, roleChanges: roleStore.changes };
   };
   // Lo que se ve: el administrador puede «ver como» un rol o una persona; el resto ve lo suyo (rol + cambios).
-  const previewAccess = isAdminUser ? accessFor(previewRole) : myAccess;
+  const previewAccess = useMemo(() => (isAdminUser ? accessFor(previewRole) : myAccess), [isAdminUser, previewRole, team, myAccess, roleStore.changes]);
   // Inicio adaptable: una tarjeta aparece si la persona ve su módulo y el rol que se está mirando también.
   // 02/12: «entregas-parciales» es el submódulo de Entregas (la tarjeta de pendientes viejos de Inicio).
   const allowsHomeModule = useCallback((module) => (module === "entregas-parciales" ? canSeeModule(session?.user?.email, deniedModules, "entregas") && accessAllows(previewAccess, "entregas", "Entregas parciales") : canSeeModule(session?.user?.email, deniedModules, module) && accessAllows(previewAccess, module)), [session?.user?.email, deniedModules, previewAccess]);
@@ -864,7 +868,7 @@ export default function App() {
         {view === "recibos" && demo && <DemoModule key={view} id={view} access={previewAccess} />}
         {FUTURE_MODULES[view] && !LOGISTICS_NATIVE.has(view) && (demo ? <DemoModule key={view} id={view} access={previewAccess} /> : <ModulePreview id={view} />)}
         {view === "avisos" && isAdminUser && <AppReports online={Boolean(onlineConfigured && session)} />}
-        {view === "team" && isAdminUser && <TeamAccess team={team} onChange={teamStore.save} onRemove={teamStore.remove} me={signedEmail} rolesTable={teamStore.rolesTable} status={teamStore.status} groups={NAV_GROUPS} onViewAs={(person) => pickPreviewRole(`person:${person.email}`)} />}
+        {view === "team" && isAdminUser && <TeamAccess team={team} roleChanges={roleStore.changes} onSaveRoles={roleStore.save} onChange={teamStore.save} onRemove={teamStore.remove} me={signedEmail} rolesTable={teamStore.rolesTable} status={teamStore.status} groups={NAV_GROUPS} onViewAs={(person) => pickPreviewRole(`person:${person.email}`)} />}
         {view === "plan" && <AppPlanOverview groups={NAV_GROUPS} role={previewRole} onRole={pickPreviewRole} onResetDemo={demo ? () => { if (window.confirm("¿Volver a cargar los datos de prueba? Se pierde lo que tocaste en la prueba.")) { setData((current) => withDemoData(current, { force: true })); } } : null} />}
 
         {view === "dashboard" && (

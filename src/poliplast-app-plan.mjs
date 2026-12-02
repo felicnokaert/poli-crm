@@ -103,15 +103,65 @@ export const ROLES = [
 
 // Perfiles que la base todavía no acepta (app_user_roles tiene un CHECK con la lista vieja): se pueden ver con
 // «Ver como», pero para guardarlos hace falta aplicar el cambio de la base (lo aprueba Felipe).
-export const ROLES_PENDING_DB = new Set(['gerencia', 'jefe_ventas']);
+export const ROLES_PENDING_DB = new Set(); // 02/12: la base ya acepta gerencia y jefe_ventas (migración aplicada).
 
 // Perfil siempre; Datos/Configuración no lo ve expedición (cuenta compartida).
 export const ALWAYS = ['profile'];
 
-export function roleAllows(roleId, moduleId) {
+// Lo que ve cada perfil «de fábrica» (lo de arriba, fijo en el código).
+export function factoryRoleAllows(roleId, moduleId) {
   const role = ROLES.find((item) => item.id === roleId);
   if (!role || role.modules === ALL) return true;
   return ALWAYS.includes(moduleId) || role.modules.includes(moduleId);
+}
+// Submódulo de fábrica: todos salvo los OPT_IN (que algunos perfiles traen prendidos).
+export function factoryChildAllows(roleId, key) {
+  return !OPT_IN.has(key) || (OPT_IN_ROLES[key] || []).includes(roleId);
+}
+
+// 02/12 (Felipe: «poder asignar a cada perfil qué puede ver y qué no»): el administrador cambia lo de fábrica de cada
+// perfil en Equipo y cuentas → Perfiles. Se guarda solo lo que difiere ({ perfil: { módulo o módulo.sub: true|false } })
+// en crm_system_status key «role-access» (escribe solo el servidor, lo lee el equipo). El administrador ve todo siempre.
+export const ROLE_ACCESS_KEY = 'role-access';
+const EDITABLE_ROLES = new Set(ROLES.filter((role) => role.modules !== ALL).map((role) => role.id));
+let ROLE_CHANGES = {};
+
+export function cleanRoleChanges(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [role, changes] of Object.entries(raw)) {
+    if (!EDITABLE_ROLES.has(role) || !changes || typeof changes !== 'object' || Array.isArray(changes)) continue;
+    const clean = {};
+    for (const [key, value] of Object.entries(changes)) {
+      if (typeof value !== 'boolean' || !/^[a-z0-9]+(\.[a-z0-9-]+)?$/i.test(key) || ALWAYS.includes(key)) continue;
+      const [module, child] = key.split('.');
+      const factory = child ? factoryChildAllows(role, key) : factoryRoleAllows(role, module);
+      if (value !== factory) clean[key] = value;
+    }
+    if (Object.keys(clean).length) out[role] = clean;
+  }
+  return out;
+}
+export function setRoleChanges(raw) { ROLE_CHANGES = cleanRoleChanges(raw); return ROLE_CHANGES; }
+export const getRoleChanges = () => ROLE_CHANGES;
+
+export function roleAllows(roleId, moduleId, changes = ROLE_CHANGES) {
+  const role = ROLES.find((item) => item.id === roleId);
+  if (!role || role.modules === ALL) return true;
+  if (ALWAYS.includes(moduleId)) return true;
+  const own = changes?.[roleId];
+  if (own && moduleId in own) return Boolean(own[moduleId]);
+  return role.modules.includes(moduleId);
+}
+// ¿El perfil trae prendido este submódulo (clave «módulo.sub»)?
+export function roleChildAllows(roleId, key, changes = ROLE_CHANGES) {
+  const own = changes?.[roleId];
+  if (own && key in own) return Boolean(own[key]);
+  return factoryChildAllows(roleId, key);
+}
+// ¿El perfil tiene un cambio del administrador para este módulo (para EXPEDITION_ONLY)?
+export function roleHasChange(roleId, key, changes = ROLE_CHANGES) {
+  return Boolean(changes?.[roleId] && key in changes[roleId]);
 }
 
 // Filtra los grupos del menú ([nombre, items]) según el rol que se está mirando; saca los grupos vacíos.

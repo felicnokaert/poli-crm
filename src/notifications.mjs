@@ -3,7 +3,7 @@
 const DAY = 86400000;
 const daysBetween = (from, to) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / DAY);
 
-export function buildNotifications({ tasks = [], alerts = [], reports = [], noEmail = 0, today, allows = () => true, extra = [] } = {}) {
+export function buildNotifications({ tasks = [], alerts = [], reports = [], noEmail = 0, noPhone = 0, today, allows = () => true, extra = [] } = {}) {
   const items = [...extra];
   if (allows('tasks')) {
     for (const task of tasks) {
@@ -34,6 +34,10 @@ export function buildNotifications({ tasks = [], alerts = [], reports = [], noEm
   if (noEmail > 0 && allows('clients')) {
     const monday = new Date(`${today}T12:00:00Z`); monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
     items.push({ id: `noemail:${monday.toISOString().slice(0, 10)}`, kind: 'action', group: 'Clientes', view: 'clients', clientsTab: 'sinmail', title: `${noEmail} cliente${noEmail === 1 ? '' : 's'} de tu cartera sin mail`, detail: 'Pedíselo en el próximo presupuesto o factura y cargalo', at: today, weight: 0 });
+  }
+  // 02/12 (Felipe): sin teléfono es un aviso más tranquilo (informativo, uno por mes).
+  if (noPhone > 0 && allows('clients')) {
+    items.push({ id: `nophone:${today.slice(0, 7)}`, kind: 'info', group: 'Clientes', view: 'clients', title: `${noPhone} cliente${noPhone === 1 ? '' : 's'} de tu cartera sin teléfono`, detail: 'Conviene tenerlo: cargalo cuando hables con ellos', at: today, weight: -1 });
   }
   return items.sort((a, b) => b.weight - a.weight || String(b.at).localeCompare(String(a.at)));
 }

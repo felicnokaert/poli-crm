@@ -100,3 +100,12 @@ test('alertas de datos viejos y de cuentas de ML que no renuevan el acceso', asy
   assert.deepEqual(tokens.map((alert) => alert.entity_id), ['2']);
   assert.match(tokens[0].title, /reconectar/);
 });
+
+test('reconcile: todas las alertas salen con las mismas claves (la base rechaza el lote si no)', async () => {
+  const { reconcile } = await import('../src/crm-alerts.mjs');
+  const { alertasDePrecios } = await import('../src/precio-control.mjs');
+  const precios = alertasDePrecios({ filas: [], resumen: { raro: 1, contabilium: 1, empresas: 0, canal: 0 } });
+  const { upserts } = reconcile([], [{ type: 'ml-x', entity_id: '', source: 'ml', severity: 'baja', title: 't', detail: 'd' }, ...precios]);
+  const keys = upserts.map((row) => Object.keys(row).sort().join(','));
+  assert.equal(new Set(keys).size, 1);
+});

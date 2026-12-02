@@ -71,10 +71,10 @@ export function alertasDePrecios(control) {
   const ej = (tipo) => control.filas.filter((f) => f.problemas.some((p) => p.tipo === tipo)).slice(0, 5).map((f) => f.sku).join(', ');
   const r = control.resumen;
   const out = [];
-  if (r.raro) out.push({ type: 'precio-raro-contabilium', entity_id: 'todos', severity: 'alta', title: `${r.raro} producto${r.raro === 1 ? '' : 's'} con precio raro en Contabilium`, detail: `Corregirlo en Contabilium. Ej.: ${ej('raro')}`, link: { view: 'stock' } });
-  if (r.contabilium) out.push({ type: 'precio-contabilium-distinto', entity_id: 'todos', severity: 'media', title: `${r.contabilium} precio${r.contabilium === 1 ? '' : 's'} de Contabilium no coinciden con la app`, detail: `Ej.: ${ej('contabilium')}`, link: { view: 'stock' } });
-  if (r.empresas) out.push({ type: 'precio-entre-empresas', entity_id: 'todos', severity: 'media', title: `${r.empresas} SKU con precio distinto entre empresas`, detail: `Mismo SKU, mismo precio. Ej.: ${ej('empresas')}`, link: { view: 'stock' } });
-  if (r.canal) out.push({ type: 'precio-app-mas-cara', entity_id: 'todos', severity: 'baja', title: `${r.canal} producto${r.canal === 1 ? '' : 's'} más caros en la app que en ML o Shopify`, detail: `Puede ser una promo. Ej.: ${ej('canal')}`, link: { view: 'stock' } });
+  if (r.raro) out.push({ source: 'precios', type: 'precio-raro-contabilium', entity_id: 'todos', severity: 'alta', title: `${r.raro} producto${r.raro === 1 ? '' : 's'} con precio raro en Contabilium`, detail: `Corregirlo en Contabilium. Ej.: ${ej('raro')}`, link: { view: 'stock' } });
+  if (r.contabilium) out.push({ source: 'precios', type: 'precio-contabilium-distinto', entity_id: 'todos', severity: 'media', title: `${r.contabilium} precio${r.contabilium === 1 ? '' : 's'} de Contabilium no coinciden con la app`, detail: `Ej.: ${ej('contabilium')}`, link: { view: 'stock' } });
+  if (r.empresas) out.push({ source: 'precios', type: 'precio-entre-empresas', entity_id: 'todos', severity: 'media', title: `${r.empresas} SKU con precio distinto entre empresas`, detail: `Mismo SKU, mismo precio. Ej.: ${ej('empresas')}`, link: { view: 'stock' } });
+  if (r.canal) out.push({ source: 'precios', type: 'precio-app-mas-cara', entity_id: 'todos', severity: 'baja', title: `${r.canal} producto${r.canal === 1 ? '' : 's'} más caros en la app que en ML o Shopify`, detail: `Puede ser una promo. Ej.: ${ej('canal')}`, link: { view: 'stock' } });
   return out;
 }
 

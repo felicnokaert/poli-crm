@@ -12,6 +12,8 @@ export const HOME_BLOCKS = [
   { id: 'alertas', label: 'Radares (leads, cotizaciones, clientes quietos)', module: 'clients', desc: 'Leads sin respuesta, cotizaciones frías y clientes quietos.', words: 'radar leads cotizaciones frias clientes quietos seguimiento' },
   { id: 'semana', label: 'Resumen de la semana', module: 'sales', desc: 'Resumen para copiar y mandar por WhatsApp.', words: 'resumen semana informe reporte whatsapp' },
   { id: 'automatico', label: 'Lo automático', module: 'tasks', desc: 'Lo que la app hizo sola: tareas creadas y procesos.', words: 'automatico robot procesos solo' },
+  // 02/12 (Felipe): pendientes de retirar de más de 30 días (Entregas parciales). Solo quien tiene ese submódulo.
+  { id: 'pendientesViejos', label: 'Entregas pendientes de más de 30 días', module: 'entregas-parciales', desc: 'Clientes que pagaron y todavía no se llevaron la mercadería hace más de 30 días.', words: 'entregas pendientes parciales retirar se llevo cliente factura remito viejos' },
   { id: 'logistica', label: 'Logística de hoy', module: 'entregas', desc: 'Entregas, etiquetas y depósito del día.', words: 'logistica entregas etiquetas deposito expedicion envios stock' },
   { id: 'conexiones', label: 'Actualizaciones automáticas', module: 'settings', admin: true, desc: 'Si alguna conexión (ML, Shopify, Contabilium) falló.', words: 'conexiones actualizaciones cron errores contabilium shopify mercado libre' },
 ];

@@ -224,16 +224,70 @@ export function remitosDesde(salidas, sku, dep, contadoAt = '') {
  * por remito después del conteo, SIN frenar en 0. Solo para lo que se cuenta en unidades (en kilos no se resta: el remito
  * viene en unidades). Si algún depósito queda en negativo, el estado de la fila pasa a «negativo».
  */
-export function conSalidas(row, salidas) {
+export function conSalidas(row, salidas, { ml = null, dev = null } = {}) {
   const neto = (cell, dep) => {
     if (!cell || cell.kgNow != null) return null;
     const salio = salidoDesde(salidas, row.sku, dep, cell.at);
-    return salio > 0 ? (Number(cell.count) || 0) - salio : null;
+    const porMl = ml ? salidoDesde(ml, row.sku, dep, cell.at) : 0;
+    const volvio = dev ? salidoDesde(dev, row.sku, dep, cell.at) : 0;
+    return salio || porMl || volvio ? (Number(cell.count) || 0) - salio - porMl + volvio : null;
   };
   const vdNeto = neto(row.vd, 'vd');
   const mdqNeto = neto(row.mdq, 'mdq');
   const negativo = (vdNeto != null && vdNeto < 0) || (mdqNeto != null && mdqNeto < 0);
-  const agotado = [vdNeto ?? (row.vd ? 1 : null), mdqNeto ?? (row.mdq ? 1 : null)].filter((v) => v != null);
-  const status = negativo ? 'negativo' : agotado.length && agotado.every((v) => v <= 0) ? 'sin' : row.status;
+  const agotado = [vdNeto ?? (row.vd ? (Number(row.vd.count) > 0 ? 1 : 0) : null), mdqNeto ?? (row.mdq ? (Number(row.mdq.count) > 0 ? 1 : 0) : null)].filter((v) => v != null);
+  const status = negativo ? 'negativo' : (vdNeto != null || mdqNeto != null) && agotado.length && agotado.every((v) => v <= 0) ? 'sin' : row.status;
   return { ...row, vdNeto, mdqNeto, status };
+}
+
+/**
+ * 02/12 (Felipe): Mercado Libre en el stock contado, igual que los remitos (solo la vista, desde el último conteo).
+ * RESTAN las etiquetas escaneadas como «preparado» (las Full no se escanean; las canceladas no restan), una vez por
+ * envío, desde el depósito del escaneo. Misma forma que salidasPorRemito: Map SKU → { vd:[], mdq:[] }.
+ */
+export function salidasPorEtiqueta(escaneos = [], skus = []) {
+  const known = new Map(skus.map((s) => [normCode(s), s]));
+  const out = new Map();
+  const vistos = new Set();
+  for (const e of escaneos) {
+    if (e?.estado !== 'preparado' || e.full || vistos.has(e.envio)) continue;
+    vistos.add(e.envio);
+    const dep = DEP(e.deposito);
+    if (!dep) continue;
+    for (const l of Array.isArray(e.lineas) ? e.lineas : []) {
+      const key = normCode(l.sku);
+      if (!key || !known.has(key)) continue;
+      const x = out.get(key) || { vd: [], mdq: [] };
+      x[dep].push({ fecha: String(e.creado || '').slice(0, 10), cantidad: Number(l.qty ?? l.cantidad ?? 1) || 0, numero: `ML ${e.envio}` });
+      out.set(key, x);
+    }
+  }
+  return out;
+}
+
+/** SUMAN las devoluciones de ML recibidas en BUEN estado (lo recibido de cada línea, en el depósito que la recibió). */
+export function entradasPorDevolucion(devoluciones = [], skus = []) {
+  const known = new Map(skus.map((s) => [normCode(s), s]));
+  const out = new Map();
+  for (const d of devoluciones) {
+    const dep = DEP(d?.deposito);
+    if (!dep) continue;
+    for (const l of Array.isArray(d.lineas) ? d.lineas : []) {
+      const key = normCode(l.sku);
+      if (l.estado !== 'buen' || !key || !known.has(key)) continue;
+      const x = out.get(key) || { vd: [], mdq: [] };
+      x[dep].push({ fecha: String(d.creado || '').slice(0, 10), cantidad: Number(l.recibido) || 0, numero: 'devolución' });
+      out.set(key, x);
+    }
+  }
+  return out;
+}
+
+/** Un pedido de Entregas que es una venta de Mercado Libre (cliente o nota con «Mercado Libre», o con un número de
+ * envío ya escaneado) no resta por remito: ya restó por la etiqueta (sin doble conteo). */
+export function esPedidoDeML(pedido = {}, enviosEscaneados = new Set()) {
+  const texto = `${pedido.cliente || ''} ${pedido.nota || ''} ${pedido.canal || ''}`.toLowerCase();
+  if (/mercado\s*libre|mercadolibre|\bmeli\b/.test(texto)) return true;
+  for (const n of String(`${pedido.nota || ''} ${pedido.n_remito || ''}`).match(/\b\d{10,12}\b/g) || []) if (enviosEscaneados.has(n)) return true;
+  return false;
 }

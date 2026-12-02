@@ -90,8 +90,8 @@ export function LocalInfo({ fetcher = (...args) => fetch(...args) }) {
   function removePlace() { setCustom(null); writePlace(null); }
 
   return (
-    <span className="local-info" aria-label="Hora y clima">
-      <span className="local-chip" title="Hora de Argentina">🕒 {timeIn(HOME_TZ, now)} <small>ART</small></span>
+    <span className="local-info" aria-label="Dólar y clima">
+      {/* 02/12 (Felipe): sin reloj: la hora ya está en el celular y en la barra de la compu. */}
       {dollar && (
         <span className="local-chip local-dollar" title={`Banco Nación · dólar billete vendedor${dollar.date ? ` · cotización del ${dollar.date}` : ""}${dollar.fetchedAt ? ` · consultado ${timeIn(HOME_TZ, new Date(dollar.fetchedAt))}` : ""}`}>
           💵 <span className="local-dollar-label">Dólar BNA</span> {formatPesos(dollar.rate)}{dollar.fetchedAt ? <small>{timeIn(HOME_TZ, new Date(dollar.fetchedAt))}</small> : null}

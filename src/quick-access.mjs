@@ -1,7 +1,8 @@
 // Poliplast App (26/11, Felipe: «acceso rápido: lo que más usamos, automático o editable»). Cuenta las veces que se
 // abre cada pantalla y deja arriba del menú las fijadas (estrella) y después las más usadas, hasta 5.
 const KEY = 'poliplast-app-acceso-rapido';
-export const QUICK_MAX = 5;
+// 02/12 (Felipe: «decís hasta 4 y veo 5»): Acceso rápido muestra lo mismo que la barra de abajo del celular: 4.
+export const QUICK_MAX = 4;
 // 02/12 (Felipe: «dice hasta 3 y deja 5, y la sexta pisa y desordena»): un solo tope de fijadas, igual al de la barra de
 // abajo del celular. Al llegar al tope no se pisa nada: hay que quitar una.
 export const PIN_MAX = 4;

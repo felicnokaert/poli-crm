@@ -92,9 +92,10 @@ export function porPublicacion(filas = [], mes = '') {
     const lineas = (r.lineas || []).length ? r.lineas : [{ item_id: '', titulo: 'Sin publicación', sku: '' }];
     for (const l of lineas.slice(0, 3)) {
       const k = l.item_id || l.sku || l.titulo;
-      if (!grupos.has(k)) grupos.set(k, { item_id: l.item_id || '', titulo: l.titulo || '', sku: l.sku || '', cuenta: r.cuenta || '', total: 0, causas: {}, acciones: new Map(), ultimo: '' });
+      if (!grupos.has(k)) grupos.set(k, { item_id: l.item_id || '', titulo: l.titulo || '', sku: l.sku || '', cuenta: r.cuenta || '', total: 0, causas: {}, acciones: new Map(), ultimo: '', casos: [] });
       const g = grupos.get(k);
       g.total += 1;
+      g.casos.push({ r, l, d, escaneo: filaEscaneo(r, l) });
       g.causas[d.causa] = (g.causas[d.causa] || 0) + 1;
       if (d.queHacer) g.acciones.set(d.queHacer, (g.acciones.get(d.queHacer) || 0) + 1);
       if (String(r.fecha || '') > g.ultimo) g.ultimo = String(r.fecha || '');
@@ -105,6 +106,21 @@ export function porPublicacion(filas = [], mes = '') {
     principal: Object.entries(g.causas).sort((a, b) => b[1] - a[1])[0]?.[0] || 'otro',
     accion: [...acciones.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || '',
   })).sort((a, b) => b.total - a.total || b.ultimo.localeCompare(a.ultimo));
+}
+
+/** 02/12 (Felipe): la misma fila que la pestaña «Etiquetas escaneadas» del archivo en vivo (Fecha, Hora, Envío, Escaneó,
+ *  Depósito, Empresa, SKU, Título, Publicación, Link, Cant., Estado), para ver escaneo + reclamo + publicación juntos. */
+export function filaEscaneo(r = {}, l = {}) {
+  const t = r.preparado_at ? new Date(r.preparado_at) : null;
+  const zona = { timeZone: 'America/Argentina/Buenos_Aires' };
+  return {
+    fecha: t ? t.toLocaleDateString('es-AR', { ...zona, day: '2-digit', month: '2-digit', year: 'numeric' }) : '',
+    hora: t ? t.toLocaleTimeString('es-AR', { ...zona, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) : '',
+    envio: r.shipment_id || '', escaneo: r.preparo || '', deposito: r.deposito || '', empresa: r.cuenta || '',
+    sku: l.sku_escaneado || l.sku || '', titulo: l.titulo || '', publicacion: l.item_id || '',
+    link: l.item_id ? `https://articulo.mercadolibre.com.ar/${String(l.item_id).replace(/^MLA/, 'MLA-')}` : '',
+    cant: l.qty ?? '', estado: r.preparo ? 'Preparado' : 'Sin escaneo',
+  };
 }
 
 /** Totales por causa en el período. */

@@ -23,7 +23,8 @@ export const SUBMODULES = {
   shopify: ['Resumen', 'Faltan en Shopify', 'Operación', 'Ordenar catálogo'], // 30/11: «Qué mejorar» pasó a Productos → Mejoras
   productos: ['Por SKU: cotizador, ML y Shopify', 'Mejoras'], // 1/12: «Costos y kits» está en Stock → «Productos y kits» (solo administradores) // 30/11: el Centro de mejoras es la pestaña «Mejoras»
   stock: ['Stock hoy (conteo − dosificado)'], // 30/11: «Se termina» se ve si la persona tiene Compras
-  entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Tablero del depósito', 'Entregas parciales'],
+  // 02/12 (Felipe): «Tablero del depósito» sale de Entregas: está en el Inicio (tarjeta «Tablero del depósito»).
+  entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Entregas parciales'],
   etiquetas: ['Escanear', 'Pendientes', 'Hecho', 'Devoluciones', 'Cortes', 'Histórico', 'Productividad del equipo'],
   conteo: ['Categorías', 'Administración'],
   dosificado: ['Cargar', 'Kits', 'Registros', 'Resumen'],

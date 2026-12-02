@@ -228,7 +228,7 @@ export function DayMode({
   }
 
   const candidates = [
-    ...hotLeads.map((item) => ({ id: `hot:${item.eventId}`, label: `🔥 Responder — ${item.customer} lleva ${item.daysSince}d sin respuesta` })),
+    ...[].map((item) => ({ id: `hot:${item.eventId}`, label: `🔥 Responder — ${item.customer} lleva ${item.daysSince}d sin respuesta` })),
     ...dueTodayTasks.map((task) => ({
       id: `task:${task.id}`,
       label: `${task.title}${task.company ? ` — ${task.company}` : ""}`,
@@ -328,11 +328,7 @@ export function DayMode({
           Ver todas las tareas vencidas en Tareas
         </button>
       )}
-      {hotLeads.length > 0 && (
-        <button type="button" className="link-button day-mode-link" onClick={() => onNavigate("inbox")}>
-          Ver los mensajes calientes sin responder en Por revisar
-        </button>
-      )}
+      {/* 02/12: sin el enlace a «Por revisar» (en pausa hasta que vuelva WhatsApp). */}
     </section>
   );
 }
@@ -657,7 +653,7 @@ function DashboardBase({
         if (id === "semana") return supabase && showWeekly ? <WeeklySummaryCard key={id} supabase={supabase} clients={clients} prospects={prospects} tasks={tasks} isAdmin={isAdmin} /> : null;
         if (id === "atender") return supabase && isAdmin ? <AttentionPanel key={id} supabase={supabase} session={session} isAdmin={isAdmin} onNavigate={onNavigate} compact /> : null;
         if (id === "atrasados") return supabase ? <OverdueCard key={id} supabase={supabase} clients={clients} onNavigate={onNavigate} /> : null;
-        if (id === "alertas") return <AlertsPanel key={id} showInbox={isAdmin} hotLeads={hotLeads} coldQuotes={coldQuotes} expiredQuotes={expiredQuotes} staleClients={staleClients} repurchaseRadar={repurchaseRadar} onNavigate={onNavigate} />;
+        if (id === "alertas") return <AlertsPanel key={id} showInbox={false /* 02/12: Por revisar en pausa */} hotLeads={hotLeads} coldQuotes={coldQuotes} expiredQuotes={expiredQuotes} staleClients={staleClients} repurchaseRadar={repurchaseRadar} onNavigate={onNavigate} />;
         if (id === "automatico") return <AutomationSummary key={id} tasks={tasks} cronStatus={cronStatus} />;
         if (id === "pendientesViejos") return supabase ? <PendientesViejosCard key={id} supabase={supabase} onNavigate={onNavigate} /> : null;
         if (id === "logistica") return <LogisticsCard key={id} onNavigate={onNavigate} allows={allows} />;

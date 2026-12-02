@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { TIPOS_OBJETO, alinear, caja, dentro, distancias, ejeDe, fijarDistancia, huella, moverGrupo, objetoNuevo, pegar, sanear, separar } from "./deposito3d-plano.mjs";
+import { TIPOS_OBJETO, alinear, alturasDe, caja, conAlturaNivel, dentro, distancias, ejeDe, fijarDistancia, huella, moverGrupo, objetoNuevo, pegar, sanear, separar } from "./deposito3d-plano.mjs";
 
 // 02/12 (Felipe vía orquestador: «como app de arquitecto / Sims»): el plano del depósito visto desde arriba. Se toca un
 // rack para elegirlo, se arrastra para moverlo (de a 10 cm), se gira, se le cambian las medidas, se borra o se agregan
@@ -33,7 +33,9 @@ export function EditorPlano({ plano: inicial, original, medidas, onGuardar, onSa
     setPlano(siguiente);
   }, [plano]);
   const conObjetos = (objetos) => cambiar({ ...plano, objetos });
-  const editarObjeto = (id, cambio) => conObjetos(plano.objetos.map((o) => (o.id === id ? dentro(sanear({ ...o, ...cambio }), plano) : o)));
+  // Cambiar el alto total o la cantidad de niveles vuelve a repartir los niveles parejos.
+  const editarObjeto = (id, cambio) => conObjetos(plano.objetos.map((o) => (o.id === id ? dentro(sanear({ ...o, ...cambio, ...("alto" in cambio || "niveles" in cambio ? { alturas: undefined } : {}) }), plano) : o)));
+  const editarNivel = (id, nivel, valor) => conObjetos(plano.objetos.map((o) => (o.id === id ? conAlturaNivel(o, nivel, valor) : o)));
   const deshacer = useCallback(() => setHistoria((h) => { if (!h.length) return h; setPlano(h[h.length - 1]); return h.slice(0, -1); }), []);
 
   const metros = (ev) => {
@@ -120,6 +122,8 @@ export function EditorPlano({ plano: inicial, original, medidas, onGuardar, onSa
   const hayEscalera = plano.objetos.some((o) => o.tipo === "escalera");
   const libres = elegido ? distancias(elegido, plano) : null;
   const eje = ejeDe(elegidos);
+  // Letra proporcional al galpón (en Mar del Plata, 10 m, los rótulos se encimaban).
+  const esc = Math.max(0.4, Math.min(1, plano.ancho / 17));
 
   return (
     <div className="d3-editor">
@@ -143,18 +147,18 @@ export function EditorPlano({ plano: inicial, original, medidas, onGuardar, onSa
           <svg ref={svg} viewBox={`-0.5 -0.5 ${plano.ancho + 1} ${plano.largo + 1}`} role="application" aria-label="Plano del depósito visto desde arriba (el frente abajo)" onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar} onPointerDown={() => { if (!varios) setSel([]); }}>
             <rect x="0" y="0" width={plano.ancho} height={plano.largo} className="d3-ed-galpon" />
             {Array.from({ length: Math.floor(plano.largo / 5) }, (_, i) => <line key={i} x1="0" x2={plano.ancho} y1={(i + 1) * 5} y2={(i + 1) * 5} className="d3-ed-grilla" />)}
-            <text x={plano.ancho / 2} y={plano.largo + 0.4} className="d3-ed-frente" textAnchor="middle">FRENTE (entrada)</text>
+            <text x={plano.ancho / 2} y={plano.largo + 0.4} className="d3-ed-frente" textAnchor="middle" fontSize={0.6 * esc}>FRENTE (entrada)</text>
             {plano.objetos.map((o) => {
               const h = huella(o);
               const t = TIPOS_OBJETO[o.tipo] || TIPOS_OBJETO.otro;
               return (
                 <g key={o.id} className={`d3-ed-obj${sel.includes(o.id) ? " sel" : ""}`} onPointerDown={(ev) => bajar(ev, o)}>
                   <rect x={o.x - h.ancho / 2} y={o.z - h.largo / 2} width={h.ancho} height={h.largo} fill={t.color} fillOpacity={o.tipo === "losa" ? 0.35 : 0.8} />
-                  <text x={o.x} y={o.z} textAnchor="middle" dominantBaseline="middle" className="d3-ed-txt">{o.zona || t.label.split(" ")[0]}</text>
+                  <text x={o.x} y={o.z} textAnchor="middle" dominantBaseline="middle" className="d3-ed-txt" fontSize={0.8 * esc} strokeWidth={0.12 * esc}>{o.zona || o.nombre || t.label.split(" ")[0]}</text>
                 </g>
               );
             })}
-            {elegido && libres ? <Cotas o={elegido} libres={libres} /> : null}
+            {elegido && libres ? <Cotas o={elegido} libres={libres} esc={esc} /> : null}
           </svg>
         </div>
         <div className="d3-editor-panel">
@@ -163,7 +167,8 @@ export function EditorPlano({ plano: inicial, original, medidas, onGuardar, onSa
           ) : null}
           {elegido ? (
             <>
-              <p><b>{TIPOS_OBJETO[elegido.tipo]?.label || "Objeto"}</b> <span className="muted small">· centro a {n2(elegido.x)} m de la pared izquierda y {n2(plano.largo - elegido.z)} m del frente</span></p>
+              <p><b>{elegido.nombre || TIPOS_OBJETO[elegido.tipo]?.label || "Objeto"}</b> <span className="muted small">· centro a {n2(elegido.x)} m de la pared izquierda y {n2(plano.largo - elegido.z)} m del frente</span></p>
+              {elegido.tipo === "otro" ? <label>Nombre (lo que se ve en el plano)<input value={elegido.nombre || ""} maxLength={16} onChange={(e) => editarObjeto(elegido.id, { nombre: e.target.value })} /></label> : null}
               {elegido.tipo !== "escalera" && elegido.tipo !== "otro" ? <label>Zona (A, B, C…)<input value={elegido.zona || ""} maxLength={12} onChange={(e) => editarObjeto(elegido.id, { zona: e.target.value.toUpperCase() })} /></label> : null}
               <div className="d3-editor-campos">
                 {CAMPOS.filter(([c]) => c !== "niveles" || elegido.tipo === "rack" || elegido.tipo === "estanteria").map(([campo, etiqueta]) => (
@@ -171,6 +176,20 @@ export function EditorPlano({ plano: inicial, original, medidas, onGuardar, onSa
                 ))}
                 {elegido.tipo === "rack" ? <label>Lados<select value={elegido.lados} onChange={(e) => editarObjeto(elegido.id, { lados: Number(e.target.value) })}><option value={1}>Simple</option><option value={2}>Doble (espalda con espalda)</option></select></label> : null}
               </div>
+              {(elegido.tipo === "rack" || elegido.tipo === "estanteria") && elegido.niveles > 1 ? (
+                <fieldset className="d3-editor-libres">
+                  <legend className="small"><b>Altura de cada nivel</b> (de abajo hacia arriba)</legend>
+                  <div className="d3-editor-campos">
+                    {alturasDe(elegido).alturas.map((h, i) => (
+                      <label key={`${elegido.id}-n${i}-${h}`}>Nivel {i + 1}{i === 0 ? " (piso)" : ""} (m)
+                        <input type="number" inputMode="decimal" step={0.1} min={0.2} defaultValue={h}
+                          onBlur={(e) => { if (Number(e.target.value) !== h) editarNivel(elegido.id, i, e.target.value); }}
+                          onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              ) : null}
               <fieldset className="d3-editor-libres">
                 <legend className="small"><b>Espacio libre</b> (hasta el rack o la pared más cercana)</legend>
                 <div className="d3-editor-campos">
@@ -233,7 +252,7 @@ export function EditorPlano({ plano: inicial, original, medidas, onGuardar, onSa
 }
 
 // Cotas como en un plano de arquitecto: el espacio libre a cada lado del objeto elegido.
-function Cotas({ o, libres }) {
+function Cotas({ o, libres, esc = 1 }) {
   const c = caja(o);
   const cx = (c.x0 + c.x1) / 2; const cz = (c.z0 + c.z1) / 2;
   const lineas = [
@@ -247,7 +266,7 @@ function Cotas({ o, libres }) {
       {lineas.map(([lado, x1, y1, x2, y2]) => (
         <g key={lado}>
           <line x1={x1} y1={y1} x2={x2} y2={y2} />
-          <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 0.25} textAnchor="middle">{n2(libres[lado])} m</text>
+          <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 0.25 * esc} textAnchor="middle" fontSize={0.55 * esc}>{n2(libres[lado])} m</text>
         </g>
       ))}
     </g>

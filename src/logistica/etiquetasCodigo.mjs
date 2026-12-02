@@ -12,3 +12,10 @@ export function extraerEnvio(texto) {
 /* 28/11: los 96 envíos reales escaneados tienen 11 dígitos. Si el sistema no conoce el número y no tiene esa forma,
    la cámara leyó otro código de la etiqueta (pasó dos veces el 27/11, con 9 y 12 dígitos): no se guarda y se avisa. */
 export const pareceEnvioML = (envio) => /^\d{11}$/.test(String(envio || ''));
+
+/* Lo que lee la cámara del buscador: el número de envío si es una etiqueta de ML; si no, el código tal cual (SKU, EAN). */
+export function textoBuscado(txt) {
+  const t = String(txt || '').trim();
+  return extraerEnvio(t) || (t.startsWith('{') ? '' : t);
+}
+

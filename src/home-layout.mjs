@@ -17,6 +17,8 @@ export const HOME_BLOCKS = [
   { id: 'logistica', label: 'Logística de hoy', module: 'entregas', desc: 'Entregas, etiquetas y depósito del día.', words: 'logistica entregas etiquetas deposito expedicion envios stock' },
   // 02/12 (Felipe): para Expedición y depósito, el Inicio arranca con el Tablero del depósito (claro).
   { id: 'tablero', label: 'Tablero del depósito', module: 'entregas', desc: 'Lo que hay para despachar, lo frenado y las etiquetas, en vivo.', words: 'tablero deposito despachar expedicion etiquetas monitor pantalla' },
+  // 02/12 (Diego): los SKU tildados como «Tambores y máquinas» con lo contado y su presentación (Gerencia y Expedición)
+  { id: 'tambores', label: 'Tambores y máquinas', module: 'tambores', desc: 'Tambores y máquinas con lo último contado y su presentación (3 × 250 kg).', words: 'tambores maquinas tambor presentacion kilos stock contado' },
   { id: 'conexiones', label: 'Actualizaciones automáticas', module: 'settings', admin: true, desc: 'Si alguna conexión (ML, Shopify, Contabilium) falló.', words: 'conexiones actualizaciones cron errores contabilium shopify mercado libre' },
 ];
 

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Pager, usePaged } from "./Pager.jsx";
-import { UNIDADES, aplicarCambio, clasificado, filaParaGuardar, filtrarClasificar, normSku, opcionesPresentacion, sugerirUnidad } from "./stock-clasificar.mjs";
+import { SKU_INTERRUPTOR } from "./tambores.mjs";
+import { TIPOS, UNIDADES, aplicarCambio, clasificado, desglose, filaParaGuardar, filtrarClasificar, normSku, opcionesPresentacion, sugerirUnidad, tipoDe } from "./stock-clasificar.mjs";
 
 // 02/12 (Diego, OK de Felipe): Stock → «Clasificar». Por cada SKU de la hoja (con los mismos filtros de arriba):
 // unidad de medida, presentación (cuánto trae cada una) y los tildes Tambores/Máquinas, Conteo y Dosificado.
@@ -9,12 +10,25 @@ import { UNIDADES, aplicarCambio, clasificado, filaParaGuardar, filtrarClasifica
 async function leerConfig(supabase) {
   const out = new Map();
   for (let from = 0; from < 20000; from += 1000) {
-    const { data, error } = await supabase.from("stock_sku_config").select("sku,um,presentacion,tambor_maquina,conteo,dosificado,updated_at,updated_by").range(from, from + 999);
+    const { data, error } = await supabase.from("stock_sku_config").select("*").range(from, from + 999);
     if (error) throw error;
     for (const fila of data || []) out.set(normSku(fila.sku), fila);
     if (!data || data.length < 1000) break;
   }
   return out;
+}
+
+/** La clasificación de cada SKU (la usan la Hoja, para la familia propia, y la pestaña Clasificar). */
+export function useSkuConfig(supabase) {
+  const [config, setConfig] = useState(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!supabase?.from) return undefined;
+    let vivo = true;
+    leerConfig(supabase).then((mapa) => { if (vivo) setConfig(mapa); }).catch((e) => { if (vivo) { setError(e?.message || "No se pudo leer la clasificación."); setConfig(new Map()); } });
+    return () => { vivo = false; };
+  }, [supabase]);
+  return { config, setConfig, error };
 }
 
 function Tilde({ value, onChange, label }) {
@@ -25,9 +39,10 @@ function Tilde({ value, onChange, label }) {
   );
 }
 
-export function StockClasificar({ rows = [], supabase = null, who = "" }) {
-  const [config, setConfig] = useState(null);
-  const [error, setError] = useState("");
+export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", skuConfig = null, kits = new Map(), familias = [], editor = null }) {
+  const propio = useSkuConfig(skuConfig ? null : supabase);
+  const { config, setConfig, error } = skuConfig || propio;
+  const [abierto, setAbierto] = useState("");
   const [estado, setEstado] = useState("sin");
   const [marcados, setMarcados] = useState(() => new Set());
   const [masivo, setMasivo] = useState({ um: "", presentacion: "", tambor_maquina: "", conteo: "", dosificado: "" });
@@ -35,12 +50,7 @@ export function StockClasificar({ rows = [], supabase = null, who = "" }) {
   const [aviso, setAviso] = useState("");
   const [borradores, setBorradores] = useState({}); // presentación que se está escribiendo (se guarda al salir del campo)
 
-  useEffect(() => {
-    if (!supabase?.from) return undefined;
-    let vivo = true;
-    leerConfig(supabase).then((mapa) => { if (vivo) setConfig(mapa); }).catch((e) => { if (vivo) { setError(e?.message || "No se pudo leer la clasificación."); setConfig(new Map()); } });
-    return () => { vivo = false; };
-  }, [supabase]);
+  const rows = useMemo(() => rowsIn.map((row) => ({ ...row, tipo: tipoDe(config?.get(normSku(row.sku)), kits.has(normSku(row.sku))) })), [rowsIn, config, kits]);
 
   const lista = useMemo(() => filtrarClasificar(rows, config || new Map(), estado), [rows, config, estado]);
   const paged = usePaged(lista, 50, `${estado}|${rows.length}`);
@@ -86,11 +96,24 @@ export function StockClasificar({ rows = [], supabase = null, who = "" }) {
       {error ? <p className="form-notice">{error.includes("stock_sku_config") ? "Falta la tabla de clasificación en la base." : error}</p> : null}
       <div className="clasif-barra">
         <div className="segmented" role="group" aria-label="Qué mostrar">
-          {[["sin", `Sin clasificar (${total - hechos})`], ["con", `Clasificados (${hechos})`], ["tambores", "Tambores y máquinas"], ["", `Todos (${total})`]].map(([id, label]) => (
+          {[["sin", `Sin clasificar (${total - hechos})`], ["con", `Clasificados (${hechos})`], ["tambores", "Tambores y máquinas"], ["combos", "Combos / kits"], ["", `Todos (${total})`]].map(([id, label]) => (
             <button key={id || "todos"} type="button" aria-pressed={estado === id} className={estado === id ? "selected" : ""} onClick={() => { setEstado(id); setMarcados(new Set()); }}>{label}</button>
           ))}
         </div>
         {guardando ? <span className="muted small" role="status">{guardando}</span> : null}
+      </div>
+      {/* 02/12: «solo lo tildado» se prende cuando Diego termina de tildar (apagado, un tilde no esconde el resto) */}
+      <div className="clasif-interruptores" role="group" aria-label="Usar solo lo tildado">
+        {[["conteo", "Conteo"], ["dosificado", "Dosificado"]].map(([campo, label]) => {
+          const actual = config.get(SKU_INTERRUPTOR) || {};
+          return (
+            <label key={campo} className="clasif-interruptor">
+              <input type="checkbox" checked={actual[campo] === true} onChange={(e) => guardar([{ sku: SKU_INTERRUPTOR, fila: { ...actual, [campo]: e.target.checked } }])} />
+              {label}: mostrar solo lo tildado
+            </label>
+          );
+        })}
+        <span className="muted small">Apagado: lo destildado no aparece y el resto sigue igual. Prendelo cuando termines de tildar.</span>
       </div>
       {aviso ? <p className="form-notice small" role="status">{aviso}</p> : null}
       {marcados.size ? (
@@ -113,6 +136,8 @@ export function StockClasificar({ rows = [], supabase = null, who = "" }) {
               <tr>
                 <th scope="col"><input type="checkbox" checked={todosMarcados} aria-label="Marcar todos los de esta página" onChange={(e) => setMarcados((actual) => { const n = new Set(actual); for (const sku of visibles) { if (e.target.checked) n.add(sku); else n.delete(sku); } return n; })} /></th>
                 <th scope="col">Producto</th>
+                <th scope="col">Familia</th>
+                <th scope="col">Tipo</th>
                 <th scope="col">Unidad (UM)</th>
                 <th scope="col">Presentación</th>
                 <th scope="col" title="Tambores y máquinas">Tamb./Máq.</th>
@@ -127,10 +152,26 @@ export function StockClasificar({ rows = [], supabase = null, who = "" }) {
                 const sugerida = !fila.um ? sugerirUnidad(row.name, row.sku) : "";
                 const opciones = opcionesPresentacion(fila.um, config);
                 const escrito = borradores[sku] ?? fila.presentacion ?? "";
+                const kit = kits.get(sku);
+                const partes = row.tipo === "combo" ? desglose(kit) : [];
                 return (
-                  <tr key={sku} className={clasificado(fila) ? "ok" : ""}>
+                  <Fragment key={sku}>
+                  <tr className={clasificado(fila) ? "ok" : ""}>
                     <td><input type="checkbox" checked={marcados.has(sku)} aria-label={`Marcar ${sku}`} onChange={(e) => marcar(sku, e.target.checked)} /></td>
                     <td className="clasif-prod"><strong>{row.sku}</strong><span>{row.name && row.name !== row.sku ? row.name : ""}</span></td>
+                    <td className="clasif-fam">
+                      <select value={fila.familia || ""} onChange={(e) => cambiar(row, { familia: e.target.value })} aria-label={`Familia de ${sku}`}>
+                        <option value="">{row.familyCatalogo || row.family ? `${row.familyCatalogo || row.family} (catálogo)` : "—"}</option>
+                        {familias.map((f) => <option key={f} value={f}>{f}</option>)}
+                      </select>
+                    </td>
+                    <td>
+                      <select value={fila.tipo || ""} onChange={(e) => cambiar(row, { tipo: e.target.value })} aria-label={`Tipo de ${sku}`}>
+                        <option value="">{row.tipo === "combo" ? "Combo / kit (Dosificado)" : "Producto"}</option>
+                        {TIPOS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                      </select>
+                      {row.tipo === "combo" ? <button type="button" className="clasif-sug" aria-expanded={abierto === sku} onClick={() => setAbierto(abierto === sku ? "" : sku)}>{abierto === sku ? "Ocultar desglose" : partes.length ? `Desglose (${partes.length})` : "Sin desglose"}</button> : null}
+                    </td>
                     <td>
                       <select value={fila.um || ""} onChange={(e) => cambiar(row, { um: e.target.value })} aria-label={`Unidad de ${sku}`}>
                         <option value="">—</option>
@@ -158,6 +199,13 @@ export function StockClasificar({ rows = [], supabase = null, who = "" }) {
                     <td><Tilde value={fila.conteo ?? null} label={`Conteo: ${sku}`} onChange={(v) => cambiar(row, { conteo: v })} /></td>
                     <td><Tilde value={fila.dosificado ?? null} label={`Dosificado: ${sku}`} onChange={(v) => cambiar(row, { dosificado: v })} /></td>
                   </tr>
+                  {abierto === sku ? (
+                    <tr className="clasif-desglose"><td colSpan={9}>
+                      {partes.length ? <span>Lleva: {partes.map((c, i) => <span key={i}>{i ? " · " : ""}{c.descripcion} <b>{c.cantidad.toLocaleString("es-AR", { maximumFractionDigits: 3 })} {c.unidad}</b></span>)}</span>
+                        : <span className="muted">Todavía no tiene los componentes cargados: se cargan abajo, en «Agregar o editar productos y kits».</span>}
+                    </td></tr>
+                  ) : null}
+                  </Fragment>
                 );
               })}
             </tbody>
@@ -165,6 +213,8 @@ export function StockClasificar({ rows = [], supabase = null, who = "" }) {
         </div>
       )}
       <Pager paged={paged} label="productos" />
+      {/* 02/12 (Felipe: «Productos y kits también dentro de Hoja»): el alta y edición de productos de Conteo y kits de Dosificado, acá abajo */}
+      {editor ? <details className="clasif-editor"><summary>Agregar o editar productos y kits</summary>{editor}</details> : null}
     </div>
   );
 }

@@ -235,3 +235,35 @@ export function puedeVerMontos({ rol = '', email = '', esAdmin = false } = {}, c
   const mio = String(email || '').toLowerCase();
   return Boolean(mio) && (cliente.remitos || []).some((r) => String(r.vendedor || '').toLowerCase() === mio);
 }
+
+// 02/12 (Felipe, vía orquestador): «todo lo que pasa 7 días, marcalo como "se llevó todo" / confirmado, así no tenemos
+// tantas facturas». Solo cambia lo que se MUESTRA (no se escribe nada en la base). 02/12 (Felipe eligió la B): pasados
+// `dias` días se cierran solos SOLO lo «por confirmar» (facturas y remitos) y los remitos «sin factura asociada». Las
+// facturas con mercadería pagada sin retirar (pendiente o parcial) NO se cierran: siguen en la lista, en los números y en
+// el aviso de «más de 30 días». Con «Ver también los cerrados solos» se ven de nuevo, marcados.
+export const DIAS_CIERRE_SOLO = 7;
+export function cerrarSolos(res, { dias = DIAS_CIERRE_SOLO, hoy = new Date().toISOString().slice(0, 10) } = {}) {
+  if (!res) return res;
+  const viejo = (fecha) => Boolean(fecha) && diasEntre(String(fecha).slice(0, 10), hoy) > dias;
+  let cerrados = 0;
+  const clientes = res.clientes.map((c) => {
+    const facturas = c.facturas.map((f) => {
+      if (f.estado !== 'por-confirmar' || !viejo(f.fecha)) return f;
+      cerrados += 1;
+      return { ...f, estado: 'cerrada-sola', pendiente: 0, lineas: f.lineas.map((l) => ({ ...l, pendiente: 0 })) };
+    });
+    const remitos = c.remitos.map((r) => {
+      if (!['por-confirmar', 'sin-factura'].includes(r.estado) || !viejo(r.fecha)) return r;
+      cerrados += 1;
+      return { ...r, estado: 'cerrado-solo' };
+    });
+    return {
+      ...c, facturas, remitos,
+      pendiente: facturas.filter((f) => f.estado === 'pendiente' || f.estado === 'parcial').length,
+      sinFactura: remitos.filter((r) => r.estado === 'sin-factura').length,
+      porConfirmar: facturas.filter((f) => f.estado === 'por-confirmar').length + remitos.filter((r) => r.estado === 'por-confirmar').length,
+    };
+  });
+  const suma = (k) => clientes.reduce((s, c) => s + c[k], 0);
+  return { ...res, clientes, cerradosSolos: cerrados, alertas: { facturasPendientes: suma('pendiente'), remitosSinFactura: suma('sinFactura'), porConfirmar: suma('porConfirmar') } };
+}

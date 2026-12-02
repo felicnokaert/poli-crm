@@ -85,6 +85,15 @@ export function aplicarCambio(anterior = {}, cambio = {}, nombre = '') {
   return fila;
 }
 
+// 02/12 (Felipe: «elegir la familia» y «Productos y kits también dentro de Hoja»): familia propia (pisa la del
+// catálogo en la Hoja) y tipo: producto o combo/kit. Si el SKU es un kit de Dosificado, es combo aunque no se marque.
+export const TIPOS = [['producto', 'Producto'], ['combo', 'Combo / kit']];
+export const tipoDe = (fila = {}, esKit = false) => (fila?.tipo === 'producto' || fila?.tipo === 'combo' ? fila.tipo : esKit ? 'combo' : 'producto');
+/** Desglose de un kit de Dosificado: [{descripcion, cantidad, unidad}] (unidad kg, L o u). */
+export function desglose(kit) {
+  return (Array.isArray(kit?.componentes) ? kit.componentes : []).map((c) => ({ descripcion: String(c.descripcion || c.sku || '').trim(), sku: c.sku || '', cantidad: Number(String(c.kg ?? '').replace(',', '.')) || 0, unidad: c.unidad || 'kg' }));
+}
+
 /** Filas para la base (una por SKU), sin campos de más. */
 export function filaParaGuardar(sku, fila = {}, quien = '') {
   const txt = (v, max) => { const s = String(v ?? '').trim().slice(0, max); return s || null; };
@@ -96,6 +105,9 @@ export function filaParaGuardar(sku, fila = {}, quien = '') {
     tambor_maquina: fila.tambor_maquina === true,
     conteo: tri(fila.conteo),
     dosificado: tri(fila.dosificado),
+    // familia y tipo (vacío = la del catálogo / la automática)
+    familia: txt(fila.familia, 60),
+    tipo: fila.tipo === 'producto' || fila.tipo === 'combo' ? fila.tipo : null,
     updated_at: new Date().toISOString(),
     updated_by: String(quien || '').slice(0, 120) || null,
   };
@@ -109,6 +121,7 @@ export function filtrarClasificar(rows = [], config = new Map(), estado = '') {
     if (estado === 'sin') return !clasificado(fila);
     if (estado === 'con') return clasificado(fila);
     if (estado === 'tambores') return fila?.tambor_maquina === true;
+    if (estado === 'combos') return row.tipo === 'combo';
     return true;
   });
 }

@@ -91,7 +91,13 @@ function catsDe(dep, extra) {
   const extraCats = withSubsExtra(extra.categoriasExtra[dep.catalogo] || []);
   return base.concat(extraCats);
 }
+// 02/12 (Diego): los tildes «Conteo» de Stock → Clasificar: lo destildado no se cuenta; si hay alguno tildado, solo esos.
+let FILTRO_SKU = null;
 function itemsDe(dep, overrides, extra) {
+  const todos = itemsDeTodos(dep, overrides, extra);
+  return FILTRO_SKU ? todos.filter((i) => FILTRO_SKU(i.sku)) : todos;
+}
+function itemsDeTodos(dep, overrides, extra) {
   const eliminados = new Set(extra.eliminados);
   const base = baseItems(dep).filter((i) => !eliminados.has(i.sku)).map((i) => aplicarOverride(i, dep, overrides));
   const seen = new Set(base.map((i) => i.sku));
@@ -1121,8 +1127,9 @@ function ConteoInterno({ admin = null, pantalla = '' }) {
 }
 
 /** Conteo dentro de Poliplast App. Props: persona y deposito (quién sos de la app) y admin ({nombre, pin} de la sesión de la app o null). */
-export default function Conteo({ persona = '', deposito = '', admin = null, pantalla = '' }) {
+export default function Conteo({ persona = '', deposito = '', admin = null, pantalla = '', skuFiltro = null }) {
   setIdentidad({ persona, deposito, admin });
+  FILTRO_SKU = typeof skuFiltro === 'function' ? skuFiltro : null;
   return <section className="panel logi-conteo"><ConteoInterno admin={admin} pantalla={pantalla} /></section>;
 }
 

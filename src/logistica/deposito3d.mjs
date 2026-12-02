@@ -113,5 +113,5 @@ export function maqueta(dep, medidas) {
   const largo = Math.max(fondo, paso);
   // Los carteles de zona van al frente (del lado de la cámara), un poco delante de los racks.
   for (const e of etiquetas) e.z = largo + 1.6;
-  return { racks, etiquetas, ancho, largo, alto: m.alto };
+  return { racks, etiquetas, ancho, largo, alto: m.alto, pasillo: m.pasillo };
 }

@@ -47,10 +47,17 @@ export function availableBlocks(layout, allows = () => true, isAdmin = false) {
 
 export function visibleBlockIds(layout, allows = () => true, isAdmin) {
   const { hidden } = normalizeLayout(layout);
-  // Sin orden guardado: quien vende no arranca con la tarjeta de Logística (la tiene en el menú); depósito y expedición sí.
-  if (!layout && allows('sales')) hidden.push('logistica');
-  // El tablero, sin orden guardado, solo arranca prendido para quien no vende (Expedición, depósito).
-  if (!layout && allows('sales')) hidden.push('tablero');
+  // 02/12 (Felipe: «el tablero del depósito me aparece a mí»): las tarjetas que la persona todavía no vio (nuevas desde
+  // que guardó su Inicio) arrancan con los mismos valores de fábrica que alguien sin orden guardado. Así una tarjeta
+  // nueva de depósito no le aparece sola a quien vende; si la quiere, la prende en «Editar Inicio».
+  const seen = new Set(layout && Array.isArray(layout.order) ? layout.order : []);
+  const isNew = (id) => !layout || !seen.has(id);
+  if (layout) for (const id of DEFAULT_HIDDEN) if (isNew(id) && !hidden.includes(id)) hidden.push(id);
+  // Quien vende no arranca con la tarjeta de Logística ni con el tablero (los tiene en el menú); depósito y expedición sí.
+  if (allows('sales') && isNew('logistica')) hidden.push('logistica');
+  if (allows('sales') && isNew('tablero')) hidden.push('tablero');
+  // Tambores y máquinas: Gerencia y administradores los tienen en Gerencia → Compras y stock; en Inicio, solo Expedición/depósito.
+  if (allows('sales') && isNew('tambores')) hidden.push('tambores');
   const ids = availableBlocks(layout, allows, isAdmin).map((block) => block.id).filter((id) => !hidden.includes(id));
   // Sin orden guardado, quien no vende arranca con el tablero arriba de todo.
   return !layout && ids.includes('tablero') ? ['tablero', ...ids.filter((id) => id !== 'tablero')] : ids;
@@ -92,7 +99,7 @@ const stamp = (layout) => ({ ...layout, updatedAt: new Date().toISOString() });
 // Lo de fábrica, igual que sin orden guardado (quien vende arranca sin Logística).
 export function factoryLayout(allows = () => true) {
   const hidden = [...DEFAULT_HIDDEN];
-  if (allows('sales')) hidden.push('logistica', 'tablero');
+  if (allows('sales')) hidden.push('logistica', 'tablero', 'tambores');
   const order = HOME_BLOCKS.map((block) => block.id);
   // Quien no vende: el tablero arriba de todo (igual que sin orden guardado).
   return stamp({ order: allows('sales') ? order : ['tablero', ...order.filter((id) => id !== 'tablero')], hidden });

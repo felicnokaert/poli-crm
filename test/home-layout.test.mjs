@@ -4,7 +4,7 @@ import { DEFAULT_HIDDEN, HOME_BLOCKS, moveBlock, normalizeLayout, toggleBlock, v
 
 test('Inicio: sin orden guardado arranca corto (lo que avisa la campanita queda oculto)', () => {
   const all = visibleBlockIds(null, () => true, true);
-  assert.deepEqual(all, HOME_BLOCKS.map((block) => block.id).filter((id) => !DEFAULT_HIDDEN.includes(id) && id !== 'logistica' && id !== 'tablero'));
+  assert.deepEqual(all, HOME_BLOCKS.map((block) => block.id).filter((id) => !DEFAULT_HIDDEN.includes(id) && id !== 'logistica' && id !== 'tablero' && id !== 'tambores'));
   assert.ok(visibleBlockIds(null, (module) => module === 'entregas', false).includes('logistica'));
   assert.ok(all.includes('plan') && all.includes('metricas') && !all.includes('pausa'));
   const noAdmin = visibleBlockIds(null, () => true, false);
@@ -80,4 +80,19 @@ test('Widgets: «¿qué querés ver?» sugiere por palabras, con o sin tildes', 
   assert.equal(suggestBlocks('mis numeros y metas')[0].id, 'metricas');
   assert.equal(suggestBlocks('').length, HOME_BLOCKS.length);
   assert.equal(suggestBlocks('zzzz').length, 0);
+});
+
+test('Inicio: una tarjeta nueva de depósito no le aparece sola a quien vende y ya guardó su orden', async () => {
+  const { visibleBlockIds } = await import('../src/home-layout.mjs');
+  const saved = { order: ['miDia', 'plan', 'metricas'], hidden: [] };
+  const vende = (m) => m !== 'entregas-parciales';
+  const ids = visibleBlockIds(saved, vende, true);
+  assert.ok(!ids.includes('tablero'));
+  assert.ok(!ids.includes('logistica'));
+  assert.ok(!ids.includes('tambores'));
+  assert.ok(ids.includes('miDia'));
+  // si la había prendido (está en su orden y no oculta), la sigue viendo
+  assert.ok(visibleBlockIds({ order: ['tablero', 'miDia'], hidden: [] }, vende, true).includes('tablero'));
+  // expedición (no vende) sí la ve
+  assert.ok(visibleBlockIds(saved, (m) => m === 'entregas', false).includes('tablero'));
 });

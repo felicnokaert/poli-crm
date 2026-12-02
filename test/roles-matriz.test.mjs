@@ -17,7 +17,7 @@ const EXPECTED = {
   jefe_ventas: ['academy', 'clients', 'dashboard', 'entregas', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'sales', 'settings', 'shopify', 'tasks'],
   comercial: ['academy', 'clients', 'dashboard', 'entregas', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'sales', 'settings', 'shopify', 'tasks'],
   administrativo: ['clients', 'compras', 'dashboard', 'entregas', 'facturacion', 'profile', 'recibos', 'settings', 'stock', 'tasks'],
-  deposito: ['academy', 'conteo', 'dashboard', 'deposito3d', 'dosificado', 'entregas', 'etiquetas', 'gerencia', 'profile', 'settings', 'stock', 'tasks'],
+  deposito: ['academy', 'conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'gerencia', 'profile', 'settings', 'stock', 'tasks'], // deposito3d: pestaña de Stock (ver deposito3d.test)
   expedicion: ['conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'profile'],
 };
 

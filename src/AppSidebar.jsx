@@ -45,7 +45,6 @@ export const NAV_GROUPS = [
     ["stock", "Stock", Warehouse],
     ["conteo", "Conteo", PackageSearch],
     ["dosificado", "Dosificado", FlaskConical],
-    ["deposito3d", "Depósito 3D", Box],
   ]],
   ["Administración", [
     ["recibos", "Cobros", Receipt],

@@ -4,6 +4,7 @@ import { ubicacionesDe } from "./preparar.mjs";
 import { armarDeposito, colorFamilia } from "./deposito3d.mjs";
 import { maquetaPlano, planoBase } from "./deposito3d-plano.mjs";
 import { COLOR_ISO, COLOR_POLIOL, COLOR_TAMBOR, bultosDe, sinMedidas } from "./deposito3d-carga.mjs";
+import { cargarZipnova, conRespaldoZipnova } from "../zipnova.mjs";
 import { EditorPlano } from "./EditorPlano.jsx";
 import { GALPONES, MEDIDAS_ESTANDAR, medidasDe } from "./deposito3d-config.mjs";
 import { latestCounts, stockNow, depotSlot } from "../stock-model.mjs";
@@ -87,7 +88,9 @@ export function Deposito3D({ supabase = null, deposito = "", puedeEditar = false
             familias = new Map(filas.map((f) => [String(f.sku || "").trim().toUpperCase(), f.catalog_products?.family || ""]));
           } catch { /* sin catálogo: «Sin familia» */ }
         }
-        if (vivo) setDatos({ conteos: stockNow(latestCounts(logs)), ubic: ubicacionesDe(cfg), familias, skuCfg });
+        // 02/12: medidas del paquete de Zipnova como respaldo (la unidad, cuando el SKU no tiene medidas de caja)
+        const zipnova = await cargarZipnova();
+        if (vivo) setDatos({ conteos: stockNow(latestCounts(logs)), ubic: ubicacionesDe(cfg), familias, skuCfg, zipnova });
       } catch (error) { if (vivo) setDatos({ error: String(error?.message || error) }); }
     })();
     return () => { vivo = false; };
@@ -103,7 +106,7 @@ export function Deposito3D({ supabase = null, deposito = "", puedeEditar = false
   const [editando, setEditando] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [avisoPlano, setAvisoPlano] = useState("");
-  const configDe = useMemo(() => { const m = datos?.skuCfg || new Map(); return (sku) => m.get(String(sku || "").trim().toUpperCase()) || {}; }, [datos]);
+  const configDe = useMemo(() => { const m = datos?.skuCfg || new Map(); const z = datos?.zipnova || new Map(); return (sku) => { const k = String(sku || "").trim().toUpperCase(); return conRespaldoZipnova(m.get(k) || {}, z.get(k)); }; }, [datos]);
   const dibujo = useMemo(() => (modelo ? maquetaPlano(modelo, medidas, plano, { configDe }) : null), [modelo, medidas, plano, configDe]);
   const todosProductos = useMemo(() => (modelo ? [...modelo.zonas.flatMap((z) => z.pasillos.flatMap((p) => p.productos)), ...modelo.sinUbicar.flatMap((f) => f.productos)] : []), [modelo]);
   const faltanMedidas = useMemo(() => sinMedidas(todosProductos, configDe), [todosProductos, configDe]);

@@ -273,7 +273,8 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
   const [page, setPage] = useState(1);
   const [catalog, setCatalog] = useState({ rows: [], loaded: false, error: "" });
   const [salesRows, setSalesRows] = useState(null);
-  const [view, setView] = useState("hoja");
+  // 02/12: una pestaña pedida desde afuera (p. ej. el enlace viejo al Depósito 3D)
+  const [view, setView] = useState(() => { let t = ""; try { t = sessionStorage.getItem("poliplast-stock-tab") || ""; sessionStorage.removeItem("poliplast-stock-tab"); } catch { /* sin almacenamiento */ } return t && extraTabs.some((tab) => tab.id === t) ? t : "hoja"; });
   const [cbBusy, setCbBusy] = useState("");
   const [apps, setApps] = useState(null);
   const [remitos, setRemitos] = useState([]);
@@ -613,7 +614,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
         <select value={filters.status} onChange={(event) => setFilter("status", event.target.value)} aria-label="Estado"><option value="">Todos los estados</option>{alcanza ? <option value="termina">Se termina (sin stock o menos de 15 días)</option> : null}<option value="falta">Sin stock o con poco</option><option value="hay">Hay</option><option value="poco">Queda poco</option><option value="sin">Sin stock</option><option value="negativo">Negativo (salió más de lo contado)</option><option value="sin-conteo">Sin conteo</option>{apps ? <><option value="falta-conteo">Falta en la app de conteo</option><option value="falta-dosif">Falta en Dosificado (químicos)</option></> : null}{sales ? <><option value="vende">Con ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option><option value="obsoleto">Sin ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option></> : null}</select>
         {sales ? <div className="stock-meses-wrap"><span className="stock-meses-title">Ventas</span><div className="segmented stock-meses" role="group" aria-label="Ventas de los últimos">{MESES.map((m) => <button key={m} type="button" className={meses === m ? "selected" : ""} aria-pressed={meses === m} onClick={() => setMeses(m)}>{m === 1 ? "1 mes" : `${m} meses`}</button>)}</div></div> : null}
         <select className="stock-sort-select" value={`${sort.key}:${sort.dir}`} onChange={(event) => { const [key, dir] = event.target.value.split(":"); setSort({ key, dir }); }} aria-label="Ordenar por">{sales ? <option value="ventas:desc">Más vendidos arriba</option> : null}{COLUMNS.flatMap(([key, label]) => [<option key={`${key}a`} value={`${key}:asc`}>Ordenar: {label} ▲</option>, <option key={`${key}d`} value={`${key}:desc`}>Ordenar: {label} ▼</option>])}</select>
-        {supabase?.from && view === "hoja" ? <button type="button" className={ventasOpen ? "primary" : "secondary"} aria-expanded={ventasOpen} onClick={() => { if (!ventasOpen) loadVentas(); setVentasOpen(!ventasOpen); }}>📊 Gráfico de ventas</button> : null}
+        {/* 02/12 (Felipe): en Stock no va el gráfico de ventas (en dólares no le interesa a nadie acá); las unidades vendidas siguen en cada fila y en su detalle. */}
         {view === "hoja" ? <div className="stock-columnas">
           <button type="button" className="secondary" aria-expanded={columnsOpen} onClick={openColumns}>Columnas ▾</button>
           {columnsOpen ? (

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { conteoDb } from "./conteo-db.js";
 import { ubicacionesDe } from "./preparar.mjs";
 import { armarDeposito, colorFamilia, maqueta } from "./deposito3d.mjs";
-import { COLORES_RACK, MEDIDAS_ESTANDAR, medidasDe } from "./deposito3d-config.mjs";
+import { MEDIDAS_ESTANDAR, medidasDe } from "./deposito3d-config.mjs";
 import { latestCounts, stockNow, depotSlot } from "../stock-model.mjs";
 
 // Medidas cambiadas a mano (por depósito), guardadas en este navegador hasta que estén las reales en la configuración.
@@ -127,10 +127,15 @@ function ListaPasillo({ pasillo, onCerrar }) {
 }
 
 // La escena: se arma con Three.js importado recién acá. Si el equipo no tiene WebGL, queda la lista de pasillos.
+// 02/12: realista (ver deposito3d-escena.js) + modo «Caminar por el pasillo» con la cámara a la altura de una persona.
+const OJOS = 1.65;
 function Escena({ modelo, medidas, elegido, onElegir }) {
   const caja = useRef(null);
   const estado = useRef({});
   const [error, setError] = useState("");
+  const [caminando, setCaminando] = useState(false);
+  const [pasilloActual, setPasilloActual] = useState(0);
+  const [nPasillos, setNPasillos] = useState(0);
   const plano = useMemo(() => maqueta(modelo, medidas), [modelo, medidas]);
 
   useEffect(() => {
@@ -140,17 +145,22 @@ function Escena({ modelo, medidas, elegido, onElegir }) {
       try {
         const THREE = await import("three");
         const { OrbitControls } = await import("three/examples/jsm/controls/OrbitControls.js");
+        const { construirEscena } = await import("./deposito3d-escena.js");
         if (!vivo || !caja.current) return;
         const el = caja.current;
         const oscuro = document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && window.matchMedia?.("(prefers-color-scheme: dark)").matches);
-        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-        renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+        // En el celular: sin sombras y con menos píxeles, para ir a 30 cuadros por segundo o más.
+        const chico = (el.clientWidth || 400) < 760;
+        const renderer = new THREE.WebGLRenderer({ antialias: !chico, alpha: true, powerPreference: "high-performance" });
+        renderer.setPixelRatio(Math.min(chico ? 1.5 : 2, window.devicePixelRatio || 1));
+        renderer.shadowMap.enabled = !chico;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         el.appendChild(renderer.domElement);
         const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
+        scene.fog = new THREE.Fog(oscuro ? 0x1f1f23 : 0xeef0ee, 40, 160);
+        const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 400);
         const centro = new THREE.Vector3(plano.ancho / 2, plano.alto * 0.3, plano.largo / 2);
-        // Encuadre: entra todo el ancho del depósito en pantalla (en el celular, vertical, hace falta alejarse más).
-        const direccion = new THREE.Vector3(-0.3, 0.75, 1).normalize(); // desde adelante (donde están los carteles), un poco de costado: la zona A queda a la izquierda
+        const direccion = new THREE.Vector3(-0.3, 0.75, 1).normalize();
         let movido = false;
         const encuadrar = (aspecto) => {
           const vfov = (camera.fov * Math.PI) / 180;
@@ -163,91 +173,62 @@ function Escena({ modelo, medidas, elegido, onElegir }) {
         const controls = new OrbitControls(camera, renderer.domElement);
         controls.target.copy(centro);
         controls.enableDamping = true;
-        controls.maxPolarAngle = Math.PI / 2.1;
-        controls.minDistance = 3;
+        controls.maxPolarAngle = Math.PI / 2.05;
+        controls.minDistance = 0.5;
         controls.maxDistance = dist * 3;
-        scene.add(new THREE.HemisphereLight(0xffffff, oscuro ? 0x222222 : 0xbbbbbb, 1.1));
-        const sol = new THREE.DirectionalLight(0xffffff, 0.9);
-        sol.position.set(centro.x + 10, 20, centro.z + 10);
-        scene.add(sol);
-        // Piso
-        const piso = new THREE.Mesh(new THREE.BoxGeometry(plano.ancho + 6, 0.05, plano.largo + 7), new THREE.MeshLambertMaterial({ color: oscuro ? 0x2a2a2e : 0xe9e9ec }));
-        piso.position.set(plano.ancho / 2, -0.03, plano.largo / 2 + 1);
-        scene.add(piso);
-        const texto = (t, { size = 64, color = oscuro ? "#f4f4f5" : "#18181b" } = {}) => {
-          const c = document.createElement("canvas");
-          const ctx = c.getContext("2d");
-          ctx.font = `700 ${size}px system-ui, sans-serif`;
-          c.width = Math.ceil(ctx.measureText(t).width + 24);
-          c.height = size + 24;
-          const g = c.getContext("2d");
-          g.font = `700 ${size}px system-ui, sans-serif`;
-          g.fillStyle = color;
-          g.textBaseline = "middle";
-          g.fillText(t, 12, c.height / 2);
-          const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
-          sprite.scale.set(c.width / c.height * 0.6, 0.6, 1);
-          return sprite;
-        };
-        const tocables = [];
-        const marcos = new Map();
-        // Materiales y formas compartidos (con cientos de pallets, una sola forma por tipo).
-        const matColumna = new THREE.MeshLambertMaterial({ color: COLORES_RACK.columna });
-        const matLarguero = new THREE.MeshLambertMaterial({ color: COLORES_RACK.larguero });
-        const matVacio = new THREE.MeshLambertMaterial({ color: oscuro ? 0x3f3f46 : 0xd4d4d8, transparent: true, opacity: 0.5 });
-        const porColor = new Map();
-        const matDe = (c) => { if (!porColor.has(c)) porColor.set(c, new THREE.MeshLambertMaterial({ color: c })); return porColor.get(c); };
-        const geoCaja = new THREE.BoxGeometry(1, 1, 1);
-        for (const r of plano.racks) {
-          const grupo = new THREE.Group();
-          grupo.position.set(r.x, 0, 0);
-          const c = r.columna;
-          // Columnas: adelante y atrás en cada separación de módulo.
-          for (let i = 0; i <= r.modulos; i += 1) {
-            for (const xx of [c / 2, r.ancho - c / 2]) {
-              const col = new THREE.Mesh(geoCaja, matColumna);
-              col.scale.set(c, r.alto, c);
-              col.position.set(xx, r.alto / 2, i * r.paso + c / 2);
-              col.userData.id = r.id;
-              grupo.add(col); if (r.tocable) tocables.push(col);
-            }
-          }
-          // Largueros: adelante y atrás en cada nivel en altura y arriba de todo.
-          for (let n = 1; n <= r.niveles; n += 1) {
-            const y = Math.min(r.alto - 0.05, n * r.altoNivel);
-            for (const xx of [c / 2, r.ancho - c / 2]) {
-              const lar = new THREE.Mesh(geoCaja, matLarguero);
-              lar.scale.set(0.06, 0.12, r.largo);
-              lar.position.set(xx, y, r.largo / 2);
-              lar.userData.id = r.id;
-              grupo.add(lar); if (r.tocable) tocables.push(lar);
-            }
-          }
-          // Base tocable (para elegir el pasillo aunque esté vacío).
-          const base = new THREE.Mesh(geoCaja, matVacio);
-          base.scale.set(r.ancho, 0.04, r.largo);
-          base.position.set(r.ancho / 2, 0.02, r.largo / 2);
-          base.userData.id = r.id;
-          grupo.add(base); if (r.tocable) tocables.push(base);
-          // Pallets / cajas por producto, con el color de su familia.
-          for (const b of r.cajas) {
-            const caja = new THREE.Mesh(geoCaja, matDe(b.color));
-            caja.scale.set(b.w, b.h, b.d);
-            caja.position.set(b.x - r.x, b.y, b.z);
-            caja.userData.id = r.id;
-            grupo.add(caja); tocables.push(caja);
-          }
-          const marco = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(r.ancho + 0.3, r.alto + 0.3, r.largo + 0.3)), new THREE.LineBasicMaterial({ color: 0xed1c24 }));
-          marco.position.set(r.ancho / 2, r.alto / 2, r.largo / 2);
-          marco.visible = false;
-          grupo.add(marco);
-          marcos.set(r.id, marco);
-          if (r.etiqueta) { const et = texto(r.etiqueta, { size: 64 }); et.position.set(r.ancho / 2, r.alto + 0.6, r.largo + 0.4); et.scale.multiplyScalar(1.4); grupo.add(et); }
-          scene.add(grupo);
-        }
-        for (const e of plano.etiquetas) { const s = texto(e.texto, { size: 72, color: "#ed1c24" }); s.position.set(e.x, 0.8, e.z); s.scale.multiplyScalar(2.4); scene.add(s); }
         controls.addEventListener("start", () => { movido = true; });
+        // Luz: cielo + una luz principal con sombra suave (solo compu)
+        scene.add(new THREE.HemisphereLight(0xffffff, oscuro ? 0x2a2a2a : 0x8a8a8a, oscuro ? 0.9 : 1.1));
+        const sol = new THREE.DirectionalLight(0xffffff, 1.4);
+        sol.position.set(centro.x - 12, 30, centro.z + 18);
+        sol.target.position.copy(centro);
+        sol.castShadow = !chico;
+        if (!chico) {
+          sol.shadow.mapSize.set(1024, 1024);
+          const r = Math.max(plano.ancho, plano.largo) / 2 + 6;
+          Object.assign(sol.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 1, far: 90 });
+          sol.shadow.radius = 4;
+          sol.shadow.bias = -0.0005;
+        }
+        scene.add(sol, sol.target);
+        const armado = construirEscena(THREE, scene, plano, { oscuro, sombras: !chico });
+        estado.current.marcos = armado.marcos;
+        estado.current.pasillos = armado.pasillos;
+        setNPasillos(armado.pasillos.length);
+        // Caminar: ojos a 1,65 m, mirando por el pasillo; el giro es con el dedo (la cámara gira sobre sí misma).
+        const vistaGeneral = { pos: new THREE.Vector3(), target: new THREE.Vector3() };
+        estado.current.caminar = (i) => {
+          const pas = armado.pasillos[i];
+          if (!pas) return;
+          if (!estado.current.caminando) { vistaGeneral.pos.copy(camera.position); vistaGeneral.target.copy(controls.target); }
+          estado.current.caminando = true;
+          movido = true;
+          camera.position.set(pas.x, OJOS, pas.largo + 2.5);
+          controls.target.set(pas.x, OJOS, pas.largo + 2.4);
+          controls.minDistance = 0.05; controls.maxDistance = 0.2;
+          controls.maxPolarAngle = Math.PI * 0.85; controls.minPolarAngle = Math.PI * 0.15;
+          controls.enablePan = false; controls.enableZoom = false;
+          controls.update();
+          estado.current.avanzar(2.4);
+        };
+        estado.current.avanzar = (metros) => {
+          const adelante = new THREE.Vector3().subVectors(controls.target, camera.position).setY(0).normalize().multiplyScalar(metros);
+          camera.position.add(adelante); controls.target.add(adelante);
+        };
+        estado.current.girar = (grados) => {
+          const rel = new THREE.Vector3().subVectors(controls.target, camera.position).applyAxisAngle(new THREE.Vector3(0, 1, 0), (grados * Math.PI) / 180);
+          controls.target.copy(camera.position).add(rel);
+        };
+        estado.current.salir = () => {
+          estado.current.caminando = false;
+          camera.position.copy(vistaGeneral.pos); controls.target.copy(vistaGeneral.target);
+          controls.minDistance = 0.5; controls.maxDistance = dist * 3;
+          controls.minPolarAngle = 0; controls.maxPolarAngle = Math.PI / 2.05;
+          controls.enablePan = true; controls.enableZoom = true;
+        };
+        let sucio = true;
         const ajustar = () => {
+          sucio = true;
           const w = el.clientWidth || 300; const h = el.clientHeight || 300;
           renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
           if (!movido) { const d = encuadrar(camera.aspect); controls.maxDistance = Math.max(controls.maxDistance, d * 2); }
@@ -263,15 +244,24 @@ function Escena({ modelo, medidas, elegido, onElegir }) {
           if (!inicio || Math.hypot(ev.clientX - inicio.x, ev.clientY - inicio.y) > 8) return;
           const r = renderer.domElement.getBoundingClientRect();
           ray.setFromCamera(new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), camera);
-          const hit = ray.intersectObjects(tocables, false)[0];
+          const hit = ray.intersectObjects(armado.tocables, false)[0];
           if (hit) estado.current.onElegir?.(hit.object.userData.id);
         };
         renderer.domElement.addEventListener("pointerdown", abajo);
         renderer.domElement.addEventListener("pointerup", arriba);
+        // Solo dibuja cuando algo cambia (la cámara se mueve): el celular no se calienta con la pantalla quieta.
         let frame = 0;
-        const loop = () => { controls.update(); renderer.render(scene, camera); frame = requestAnimationFrame(loop); };
+        controls.addEventListener("change", () => { sucio = true; });
+        estado.current.redibujar = () => { sucio = true; };
+        let cuadros = 0; let desde = performance.now();
+        const loop = () => {
+          controls.update();
+          if (sucio) { renderer.render(scene, camera); sucio = false; cuadros += 1; }
+          const ahora = performance.now();
+          if (ahora - desde > 1000) { el.dataset.fps = String(Math.round((cuadros * 1000) / (ahora - desde))); cuadros = 0; desde = ahora; }
+          frame = requestAnimationFrame(loop);
+        };
         loop();
-        estado.current.marcos = marcos;
         limpiar = () => {
           cancelAnimationFrame(frame);
           ro.disconnect();
@@ -279,17 +269,41 @@ function Escena({ modelo, medidas, elegido, onElegir }) {
           renderer.domElement.removeEventListener("pointerup", arriba);
           controls.dispose();
           scene.traverse((o) => { o.geometry?.dispose?.(); if (o.material) { o.material.map?.dispose?.(); o.material.dispose?.(); } });
+          for (const r of armado.recursos) r.dispose?.();
           renderer.dispose();
           renderer.domElement.remove();
+          estado.current = {};
         };
       } catch (e) { if (vivo) setError(String(e?.message || e)); }
     })();
-    return () => { vivo = false; limpiar(); };
+    return () => { vivo = false; limpiar(); setCaminando(false); };
   }, [plano]);
 
   estado.current.onElegir = onElegir;
-  useEffect(() => { for (const [id, m] of estado.current.marcos || []) m.visible = id === elegido; }, [elegido, plano]);
+  useEffect(() => { for (const [id, m] of estado.current.marcos || []) m.visible = id === elegido; estado.current.redibujar?.(); }, [elegido, plano]);
 
+  const irA = (i) => { const n = estado.current.pasillos?.length || 0; if (!n) return; const k = ((i % n) + n) % n; setPasilloActual(k); setCaminando(true); estado.current.caminar?.(k); estado.current.redibujar?.(); };
+  const mover = (fn) => { fn(); estado.current.redibujar?.(); };
   if (error) return <p className="form-notice small">Este equipo no puede mostrar la vista 3D ({error}). Usá la lista de pasillos de abajo.</p>;
-  return <div className="d3-escena" ref={caja} role="img" aria-label="Maqueta 3D del depósito: tocá un pasillo para ver su lista" />;
+  return (
+    <div className="d3-escena-wrap">
+      <div className="d3-escena" ref={caja} role="img" aria-label="Maqueta 3D del depósito: tocá un pasillo para ver su lista" />
+      <div className="d3-controles">
+        {!caminando ? (
+          <button type="button" className="secondary" disabled={!nPasillos} onClick={() => irA(pasilloActual)}>🚶 Caminar por el pasillo</button>
+        ) : (
+          <>
+            <span className="small d3-donde">Pasillo {estado.current.pasillos?.[pasilloActual]?.titulo || ""}</span>
+            <button type="button" className="secondary" aria-label="Pasillo anterior" onClick={() => irA(pasilloActual - 1)}>◀◀</button>
+            <button type="button" className="secondary" aria-label="Girar a la izquierda" onClick={() => mover(() => estado.current.girar?.(30))}>↺</button>
+            <button type="button" className="secondary" aria-label="Avanzar" onClick={() => mover(() => estado.current.avanzar?.(1.5))}>▲</button>
+            <button type="button" className="secondary" aria-label="Retroceder" onClick={() => mover(() => estado.current.avanzar?.(-1.5))}>▼</button>
+            <button type="button" className="secondary" aria-label="Girar a la derecha" onClick={() => mover(() => estado.current.girar?.(-30))}>↻</button>
+            <button type="button" className="secondary" aria-label="Pasillo siguiente" onClick={() => irA(pasilloActual + 1)}>▶▶</button>
+            <button type="button" className="primary" onClick={() => { setCaminando(false); mover(() => estado.current.salir?.()); }}>Ver todo</button>
+          </>
+        )}
+      </div>
+    </div>
+  );
 }

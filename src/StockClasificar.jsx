@@ -1,11 +1,11 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useUbicaciones } from "./hooks/useUbicaciones.js";
 import { useConfirm } from "./ConfirmDialog.jsx";
-import { cargarZipnova, esDeUnaUnidad } from "./zipnova.mjs";
+import { cargarZipnova } from "./zipnova.mjs";
 import { ubicacionSku, zonasYPasillos } from "./logistica/ubicaciones-sku.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
 import { SKU_INTERRUPTOR } from "./tambores.mjs";
-import { CAMPOS_CAJA, TIPOS, UNIDADES, aplicarCambio, clasificado, desglose, filaParaGuardar, filtrarClasificar, filtrarMas, normSku, opcionesPresentacion, sugerirUnidad, tipoDe } from "./stock-clasificar.mjs";
+import { CAMPOS_CAJA, TIPOS, completarPaquete, UNIDADES, aplicarCambio, clasificado, desglose, filaParaGuardar, filtrarClasificar, filtrarMas, normSku, opcionesPresentacion, sugerirUnidad, tipoDe } from "./stock-clasificar.mjs";
 
 // 02/12 (Diego, OK de Felipe): Stock → «Clasificar». Por cada SKU de la hoja (con los mismos filtros de arriba):
 // unidad de medida, presentación (cuánto trae cada una) y los tildes Tambores/Máquinas, Conteo y Dosificado.
@@ -84,7 +84,7 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
     setGuardando(cambios.length > 1 ? `Guardando ${cambios.length}…` : "Guardando…");
     const { error: e } = await supabase.from("stock_sku_config").upsert(cambios.map(({ sku, fila }) => filaParaGuardar(sku, fila, who)), { onConflict: "sku" });
     setGuardando("");
-    if (e) { setConfig(antes); setAviso(/row-level|permission|policy/i.test(e.message || "") ? "No se guardó: solo un administrador puede clasificar." : /caja_|unidades_por_caja|es_tambor|es_maquina|stock_minimo|demora_dias/.test(e.message || "") ? "No se guardó: falta crear en la base las columnas nuevas (lo aprueba Felipe)." : `No se guardó: ${e.message}`); return false; }
+    if (e) { setConfig(antes); setAviso(/row-level|permission|policy/i.test(e.message || "") ? "No se guardó: solo un administrador puede clasificar." : /caja_|paquete_|unidades_por_caja|es_tambor|es_maquina|stock_minimo|demora_dias/.test(e.message || "") ? "No se guardó: falta crear en la base las columnas nuevas (lo aprueba Felipe)." : `No se guardó: ${e.message}`); return false; }
     setAviso(cambios.length > 1 ? `Listo: ${cambios.length} productos clasificados.` : "");
     return true;
   }
@@ -108,21 +108,20 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
     const porSku = new Map(rows.map((row) => [normSku(row.sku), row]));
     guardar([...marcados].map((sku) => ({ sku, fila: aplicarCambio(config.get(sku) || {}, cambio, porSku.get(sku)?.name || "") }))).then((ok) => { if (ok) setMarcados(new Set()); });
   };
-  // 02/12: «Completar medidas desde Zipnova»: a los SKU de 1 unidad sin medidas de caja, las del paquete (1 u. por caja)
+  // 02/12 (Felipe): «Completar medidas del paquete (Zipnova)»: SOLO las medidas y el peso del PAQUETE de envío, para
+  // todos los SKU del CSV (no solo los de 1 unidad), sin pisar lo ya cargado. No toca la caja de N ni nada más.
   const confirmar = useConfirm();
   const completarZipnova = async () => {
     const zip = await cargarZipnova();
-    const conMedidas = (f = {}) => f.caja_alto_cm && f.caja_ancho_cm && f.caja_largo_cm;
-    const lista = rows.map((row) => normSku(row.sku)).filter((sku) => esDeUnaUnidad(sku) && zip.has(sku) && !conMedidas(config.get(sku)));
-    if (!lista.length) { setAviso("No hay productos de 1 unidad sin medidas que estén en Zipnova (con los filtros de arriba)."); return; }
-    const ok = await confirmar({ title: "Completar medidas desde Zipnova", message: `Se cargan las medidas del paquete de Zipnova a ${lista.length} productos de 1 unidad que no tienen medidas (alto, ancho y profundidad; 1 unidad por caja). No se pisa ninguna medida ya cargada.`, confirmLabel: "Completar" });
+    const lista = rows.map((row) => normSku(row.sku)).filter((sku, i, all) => all.indexOf(sku) === i && Object.keys(completarPaquete(config.get(sku) || {}, zip.get(sku))).length);
+    if (!lista.length) { setAviso("No hay productos de Zipnova con medidas del paquete por completar (con los filtros de arriba)."); return; }
+    const ok = await confirmar({ title: "Completar medidas del paquete (Zipnova)", message: `Se cargan alto, ancho, largo y peso del paquete de envío (Zipnova) a ${lista.length} productos, solo donde están vacíos. No se pisa nada ya cargado ni se tocan las medidas de la caja.`, confirmLabel: "Completar" });
     if (!ok) return;
-    const porSku = new Map(rows.map((row) => [normSku(row.sku), row]));
     for (let i = 0; i < lista.length; i += 200) {
-      const tanda = lista.slice(i, i + 200).map((sku) => { const z = zip.get(sku); return { sku, fila: aplicarCambio(config.get(sku) || {}, { caja_alto_cm: z.alto_cm, caja_ancho_cm: z.ancho_cm, caja_largo_cm: z.largo_cm, unidades_por_caja: 1 }, porSku.get(sku)?.name || "") }; });
+      const tanda = lista.slice(i, i + 200).map((sku) => { const antes = config.get(sku) || {}; return { sku, fila: { ...antes, ...completarPaquete(antes, zip.get(sku)) } }; });
       if (!(await guardar(tanda))) return;
     }
-    setAviso(`Listo: medidas de Zipnova en ${lista.length} productos.`);
+    setAviso(`Listo: medidas del paquete en ${lista.length} productos.`);
   };
   const marcar = (sku, on) => setMarcados((actual) => { const n = new Set(actual); if (on) n.add(sku); else n.delete(sku); return n; });
   const visibles = paged.rows.map((row) => normSku(row.sku));
@@ -141,7 +140,7 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
           ))}
         </div>
         {guardando ? <span className="muted small" role="status">{guardando}</span> : null}
-        <button type="button" className="ghost" onClick={completarZipnova} title="Medidas del paquete de Zipnova para los SKU de 1 unidad sin medidas">📦 Completar medidas desde Zipnova</button>
+        <button type="button" className="ghost" onClick={completarZipnova} title="Alto, ancho, largo y peso del paquete de envío (Zipnova), solo donde están vacíos">📦 Completar medidas del paquete (Zipnova)</button>
       </div>
       {/* 02/12: «solo lo tildado» se prende cuando Diego termina de tildar (apagado, un tilde no esconde el resto) */}
       <div className="clasif-interruptores" role="group" aria-label="Usar solo lo tildado">
@@ -273,7 +272,7 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
                   </tr>
                   {cajaAbierta === sku ? (
                     <tr className="clasif-desglose"><td colSpan={13}>
-                      <MedidasCaja fila={fila} guardar={(c) => cambiar(row, c)} />
+                      <MedidasCaja fila={fila} guardar={(c) => cambiar(row, c)} ubicacion={ubicDe(sku)} />
                     </td></tr>
                   ) : null}
                   {abierto === sku ? (
@@ -321,16 +320,28 @@ function UbicacionSku({ sku, u, puede, cargando, borrador, setBorrador, guardar 
 }
 
 // 02/12: medidas de la caja de un SKU (para dibujar el stock real en el Depósito 3D). Se guarda al salir de cada campo.
-function MedidasCaja({ fila, guardar }) {
-  const campos = [["caja_alto_cm", "Alto (cm)"], ["caja_ancho_cm", "Ancho (cm)"], ["caja_largo_cm", "Profundidad (cm)"], ["unidades_por_caja", "Unidades por caja"]];
-  const [v, setV] = useState(() => Object.fromEntries(campos.map(([k]) => [k, fila[k] ?? ""])));
+// 02/12 (Felipe): dos bloques aparte: la caja de N (para el 3D) y el PAQUETE de envío (lo de Zipnova, con peso), y al
+// lado dónde va el producto (zona y pasillo) para que quien completa sepa dónde está.
+const CAMPOS_CAJA_UI = [["caja_alto_cm", "Alto (cm)"], ["caja_ancho_cm", "Ancho (cm)"], ["caja_largo_cm", "Profundidad (cm)"], ["unidades_por_caja", "Unidades por caja"]];
+const CAMPOS_PAQUETE_UI = [["paquete_alto_cm", "Alto (cm)"], ["paquete_ancho_cm", "Ancho (cm)"], ["paquete_largo_cm", "Largo (cm)"], ["paquete_peso_kg", "Peso (kg)"]];
+function MedidasCaja({ fila, guardar, ubicacion = null }) {
+  const [v, setV] = useState(() => Object.fromEntries([...CAMPOS_CAJA_UI, ...CAMPOS_PAQUETE_UI].map(([k]) => [k, fila[k] ?? ""])));
+  const campo = ([k, t]) => (
+    <label key={k}>{t}<input type="number" inputMode="decimal" min={k === "paquete_peso_kg" ? 0 : 1} step={k === "paquete_peso_kg" ? 0.01 : 1} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })}
+      onBlur={() => { if (String(v[k]) !== String(fila[k] ?? "")) guardar({ [k]: v[k] }); }} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} /></label>
+  );
+  const donde = ubicacion && (ubicacion.zona || ubicacion.pasillo) ? `Zona ${ubicacion.zona || "—"}${ubicacion.pasillo ? ` · pasillo ${ubicacion.pasillo}` : ""}` : "Sin zona ni pasillo";
   return (
-    <div className="clasif-caja">
-      <span className="muted small">Medidas de la caja (o del bulto) para el Depósito 3D. Si no las sabés, alcanza con la unidad (lata, balde, tambor…).</span>
-      {campos.map(([k, t]) => (
-        <label key={k}>{t}<input type="number" inputMode="decimal" min={1} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })}
-          onBlur={() => { if (String(v[k]) !== String(fila[k] ?? "")) guardar({ [k]: v[k] }); }} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} /></label>
-      ))}
+    <div className="clasif-medidas">
+      <p className="clasif-donde small"><b>Va en:</b> {donde}</p>
+      <div className="clasif-caja">
+        <span className="muted small"><b>Caja de N</b> (para el Depósito 3D): medidas de la caja y cuántas unidades trae. Si no las sabés, alcanza con la unidad (lata, balde, tambor…).</span>
+        {CAMPOS_CAJA_UI.map(campo)}
+      </div>
+      <div className="clasif-caja">
+        <span className="muted small"><b>Medidas del paquete</b> (el bulto de envío que se le pasa a Zipnova).</span>
+        {CAMPOS_PAQUETE_UI.map(campo)}
+      </div>
     </div>
   );
 }

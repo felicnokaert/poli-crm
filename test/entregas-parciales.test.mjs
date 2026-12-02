@@ -158,3 +158,33 @@ test('Entregas parciales (caso DIEGO JOSE DOBAL): factura sin CUIT en la ficha y
   const f = res.clientes[0].facturas[0];
   assert.equal(f.confirmado, 22); assert.equal(f.pendiente, 0); assert.equal(f.estado, 'compensada');
 });
+
+test('pendientes y parciales (02/12): resumen por cliente, semáforo, «se llevó» sin remito, historial y montos', async () => {
+  const { conciliar, resumenCliente, semaforoDias, vinculosRetiro, historialCliente, puedeVerMontos } = await import('../src/entregas-parciales.mjs');
+  const facturas = [{ id: 'P|1', numero: 'FCA 0001-1', fecha: '2026-10-20', cuit: '30712345678', cliente: 'Constructora Sur', tipo: 'FCA', lineas: [{ sku: 'PU-46', cantidad: 10, usd: 80 }, { sku: 'BL-1', cantidad: 4, usd: 20 }] }];
+  const remitos = [{ id: 'r1', numero: 'R-1', fecha: '2026-10-25', cuit: '30712345678', cliente: 'Constructora Sur', vendedor: 'yuliani@x', items: [{ codigo: 'PU-46', cantidad: 6 }] }];
+  const res = conciliar({ facturas, remitos, vinculos: [] });
+  const c = res.clientes[0];
+  const r = resumenCliente(c, '2026-12-01');
+  assert.deepEqual([r.facturado, r.entregado, r.pendiente], [14, 6, 8]);
+  assert.deepEqual(r.usd, { facturado: 100, entregado: 48, pendiente: 52 });
+  assert.equal(r.diasPendiente, 42);
+  assert.equal(r.semaforo, 'rojo');
+  assert.deepEqual([semaforoDias(3), semaforoDias(15), semaforoDias(31), semaforoDias(null)], ['verde', 'amarillo', 'rojo', '']);
+  // «Se llevó parte»: 2 baldes, sin remito
+  const f = c.facturas[0];
+  const parte = vinculosRetiro(f, { 'BL-1': 2, 'PU-46': 99 }, { ahora: 1 });
+  assert.deepEqual(parte.map((v) => [v.sku, v.cantidad, v.motivo]), [['PU-46', 4, 'Se llevó parte (sin remito)'], ['BL-1', 2, 'Se llevó parte (sin remito)']], 'nunca más que lo pendiente');
+  assert.ok(parte.every((v) => v.remito_id.startsWith('retiro:')));
+  const todo = vinculosRetiro(f, null, { ahora: 2 });
+  const despues = conciliar({ facturas, remitos, vinculos: [...todo.map((v) => ({ ...v, created_at: '2026-12-01T10:00:00Z', created_by: 'diego@x' }))] });
+  assert.equal(resumenCliente(despues.clientes[0], '2026-12-01').pendiente, 0, '«se llevó todo» deja la factura sin pendiente');
+  const hist = historialCliente(despues.clientes[0], todo.map((v) => ({ ...v, created_at: '2026-12-01T10:00:00Z', created_by: 'diego@x' })));
+  assert.equal(hist[0].sinRemito, true);
+  assert.equal(hist[0].por, 'diego@x');
+  // montos: administración sí, comercial solo de su cliente, expedición nunca
+  assert.equal(puedeVerMontos({ rol: 'administrativo' }, c), true);
+  assert.equal(puedeVerMontos({ rol: 'comercial', email: 'yuliani@x' }, c), true);
+  assert.equal(puedeVerMontos({ rol: 'comercial', email: 'otro@x' }, c), false);
+  assert.equal(puedeVerMontos({ rol: 'expedicion', esAdmin: true }, c), false);
+});

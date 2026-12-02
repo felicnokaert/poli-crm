@@ -39,7 +39,7 @@ function useEntregasStyles() {
   }, []);
 }
 
-export default function EntregasNativa({ supabase, access = null, readOnly = false, demoApi = null, deposito = "" }) {
+export default function EntregasNativa({ supabase, access = null, readOnly = false, demoApi = null, deposito = "", email = "", esAdmin = false }) {
   useEntregasStyles();
   // 01/12 (Felipe): el depósito de la franja (Expedición) manda en Entregas: el Tablero muestra solo ese depósito.
   const [, setDepListo] = useState(() => {
@@ -84,7 +84,7 @@ export default function EntregasNativa({ supabase, access = null, readOnly = fal
       )}
       {/* 30/11 (Felipe): Entregas parciales es de Entregas (no de Facturación). Expedición la ve para avisarle al comercial; confirma Ventas/Administración. */}
       {sub === "Entregas parciales" ? (
-        <EntregasParciales supabase={supabase} soloLectura={readOnly || access?.role === "expedicion"} />
+        <EntregasParciales supabase={supabase} soloLectura={readOnly || access?.role === "expedicion"} rol={access?.role || ""} email={email} esAdmin={esAdmin && access?.role !== "expedicion"} />
       ) : (
         <div className="ent-nativo embebido marco-poliplast">
           <Entregas cliente={supabase} soloLectura={readOnly} apiPrueba={demoApi || undefined} extraPedido={verParciales && supabase ? extraPedido : undefined} />

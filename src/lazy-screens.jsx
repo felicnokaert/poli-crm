@@ -1,0 +1,74 @@
+// Pantallas que se bajan aparte (cada una en su archivo) y se precargan en segundo plano.
+// 02/12 (Felipe: «que cada módulo no tarde más de 1 o 2 segundos en abrir»):
+// - Si la pantalla YA está bajada (precargada o abierta antes), se muestra en el acto. Antes React mostraba igual
+//   la «P» de carga la primera vez y la dejaba 0,3 s aunque el archivo ya estuviera en el navegador.
+// - La precarga va en dos tandas: primero las de uso diario y, cuando terminan, las pesadas u ocasionales
+//   (Entregas, Etiquetas, Mercado Libre, Datos…), de a una y solo en los ratos libres del navegador.
+import { lazy, useState } from "react";
+
+const SOON = [];
+const LATER = [];
+
+function reloadOnceForNewVersion(name) {
+  const key = "poliplast-reload-for-new-version";
+  let last = 0;
+  try { last = Number(sessionStorage.getItem(key) || 0); } catch { /* sin almacenamiento */ }
+  if (Date.now() - last > 30000) {
+    try { sessionStorage.setItem(key, String(Date.now())); } catch { /* sin almacenamiento */ }
+    window.location.reload();
+    return new Promise(() => {});
+  }
+  throw new Error(`No se pudo cargar ${name}. Recargá la página.`);
+}
+
+// `preload: false` = pantalla pesada o de uso ocasional: va en la segunda tanda.
+export function lazyNamed(loader, name, { preload = true, retryMs = 400, onGiveUp = reloadOnceForNewVersion } = {}) {
+  let ready = null;
+  const take = (module) => {
+    if (module && module[name]) ready = module[name];
+    return ready;
+  };
+  // Precarga silenciosa: si falla (sin señal, publicación nueva) no hace nada; se reintenta al abrir la pantalla.
+  const warm = () => (ready ? Promise.resolve(ready) : Promise.resolve().then(loader).then(take).catch(() => null));
+  // Tras una publicación nueva la parte pedida puede llegar vacía: se reintenta una vez y, si sigue sin venir,
+  // se recarga la página una sola vez para tomar la versión nueva.
+  const Lazy = lazy(async () => {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        if (take(await loader())) return { default: ready };
+      } catch { /* se reintenta */ }
+      await new Promise((resolve) => setTimeout(resolve, retryMs));
+    }
+    return onGiveUp(name);
+  });
+  function Screen(props) {
+    // Se decide UNA vez por apertura: si cambiara a mitad de camino, la pantalla se volvería a montar y perdería lo escrito.
+    const [Direct] = useState(() => ready);
+    return Direct ? <Direct {...props} /> : <Lazy {...props} />;
+  }
+  Screen.displayName = `Screen(${name})`;
+  Screen.preload = warm;
+  (preload ? SOON : LATER).push(warm);
+  return Screen;
+}
+
+const idle = (fn) => (globalThis.requestIdleCallback || ((callback) => setTimeout(callback, 200)))(fn);
+
+function runQueue(list) {
+  const queue = [...new Set(list)];
+  return new Promise((resolve) => {
+    const next = () => {
+      const warm = queue.shift();
+      if (!warm) { resolve(); return; }
+      warm().finally(() => idle(next));
+    };
+    next();
+  });
+}
+
+// Baja en segundo plano las pantallas de uso diario y después el resto. Devuelve una promesa (para las pruebas).
+export function preloadScreens({ laterDelayMs = 3000 } = {}) {
+  return runQueue(SOON)
+    .then(() => new Promise((resolve) => setTimeout(resolve, laterDelayMs)))
+    .then(() => runQueue(LATER));
+}

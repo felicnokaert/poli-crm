@@ -1,17 +1,9 @@
 // Lectura para el control de precios (Productos y alertas): lista minorista de la app, precio de Contabilium por empresa,
 // Mercado Libre (activas, con los SKU de las variantes) y Shopify.
 import { controlPrecios } from "./precio-control.mjs";
+import { readPages } from "./read-pages.mjs";
 
-async function readAll(build, limit = 20000) {
-  const out = [];
-  for (let from = 0; from < limit; from += 1000) {
-    const { data, error } = await build().range(from, from + 999);
-    if (error) throw error;
-    out.push(...(data || []));
-    if (!data || data.length < 1000) break;
-  }
-  return out;
-}
+const readAll = (build) => readPages(build, { max: 20000 });
 
 export async function loadControlPrecios(supabase, rate = 0) {
   const [lista, precios, ml, shopify] = await Promise.all([

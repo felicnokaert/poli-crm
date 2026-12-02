@@ -15,6 +15,7 @@ import { MEDAL, PERIODS, REPUTATION, buildAlerts, change, combineMetrics, latest
 import { Empty } from "./ui-primitives";
 import { descriptionGaps, faqText } from "./ml-faq.mjs";
 import { MlAds } from "./MlAds.jsx";
+import { readPages } from "./read-pages.mjs";
 
 // Ventas → Mercado Libre (21/10): Resumen (como el de Mercado Libre: ventas, visitas, conversión, preguntas,
 // reputación y qué atender, en 7/14/30 días contra el período anterior) y Publicaciones de las 3 cuentas.
@@ -27,15 +28,7 @@ const percent = (value) => (typeof value === "number" ? `${(value * 100).toLocal
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "nunca");
 const dayLabel = (day) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 
-async function loadAll(query) {
-  const rows = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await query().range(from, from + 999);
-    if (error) throw error;
-    rows.push(...(data || []));
-    if (!data || data.length < 1000) return rows;
-  }
-}
+const loadAll = (query) => readPages(query);
 
 function Trend({ value }) {
   if (typeof value !== "number") return <small className="muted">sin comparación</small>;

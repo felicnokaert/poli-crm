@@ -14,6 +14,7 @@ import { familyOf, familyRank, familiaConSugerencia } from "./shopify-family.mjs
 import { orderBrief, orderMessage, orderWhatsApp } from "./shopify-order-brief.mjs";
 import { PICKUP_LIMIT_DAYS, SHIP_LIMIT_HOURS, operationSummary, pendingOrders } from "./shopify-operation.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
+import { readPages } from "./read-pages.mjs";
 
 // Ventas → Shopify (24/10, etapas 1 y 2): espejo de SOLO LECTURA de la tienda. Resumen, "Qué mejorar" (lo que le falta a cada
 // producto) y Productos. No cambia nada en Shopify; las propuestas de precios y de variantes vienen en otras etapas.
@@ -26,15 +27,7 @@ const MISSING = /shopify_|does not exist|schema cache/i;
 // 30/11: «Qué mejorar» también pasó a Productos → Mejoras (una sola lista); el detalle de un problema se abre acá.
 const TABS = [["resumen", "Resumen"], ["faltan", "Faltan en Shopify"], ["operacion", "Operación"], ["ordenar", "Ordenar catálogo"]];
 
-async function readAll(query) {
-  const rows = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await query().range(from, from + 999);
-    if (error) throw error;
-    rows.push(...(data || []));
-    if (!data || data.length < 1000) return rows;
-  }
-}
+const readAll = (query) => readPages(query);
 
 function downloadCsv(rows) {
   const url = URL.createObjectURL(new Blob([productsCsv(rows)], { type: "text/csv;charset=utf-8" }));

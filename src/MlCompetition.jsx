@@ -5,6 +5,7 @@ import { adminFetch } from "./admin-api.mjs";
 import { competitionCsv, competitionRows, competitorSummary, trendsView } from "./ml-competition-view.mjs";
 import { catalogOffers, catalogView, filterCatalog } from "./ml-catalog-view.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
+import { readPages } from "./read-pages.mjs";
 
 // Ventas → Mercado Libre → "Competencia" y "Tendencias" (23/10). Felipe pega links de publicaciones de la
 // competencia; cada día se guarda su precio y vendidas para ver cuánto venden y cómo mueven el precio, contra
@@ -14,16 +15,7 @@ const signed = (value) => (value == null ? "—" : `${value > 0 ? "+" : ""}${val
 const argentinaToday = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
 const MISSING = /ml_competitor|ml_trends|ml_catalog_status|does not exist|schema cache/i;
 
-async function readAll(query) {
-  const rows = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await query().range(from, from + 999);
-    if (error) throw error;
-    rows.push(...(data || []));
-    if (!data || data.length < 1000) break;
-  }
-  return rows;
-}
+const readAll = (query) => readPages(query);
 
 function downloadCsv(rows) {
   const url = URL.createObjectURL(new Blob([competitionCsv(rows)], { type: "text/csv;charset=utf-8" }));

@@ -2696,7 +2696,7 @@ button.billing-bar:focus-visible { outline: 2px solid var(--brand-red, #ed1c24);
 .stock-margen-bajo { color: var(--color-danger-text); font-weight: 600; }
 .stock-subvistas { width: fit-content; max-width: 100%; flex-wrap: wrap; margin-bottom: 10px; }
 .stock-columnas { position: relative; }
-.stock-columnas-menu { position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: min(320px, calc(100vw - 32px)); max-height: 70vh; overflow-y: auto; padding: 12px; background: var(--color-panel-bg); border: 1px solid var(--color-border); border-radius: var(--radius-sm); box-shadow: 0 10px 28px #0003; display: grid; gap: 8px; }
+.stock-columnas-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: min(320px, calc(100vw - 32px)); max-height: 70vh; overflow-y: auto; padding: 12px; background: var(--color-panel-bg); border: 1px solid var(--color-border); border-radius: var(--radius-sm); box-shadow: 0 10px 28px #0003; display: grid; gap: 8px; }
 .stock-columnas-menu fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 4px; }
 .stock-columnas-menu legend { font-weight: 700; font-size: var(--fs-sm); margin-bottom: 2px; }
 .stock-columnas-menu label { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); }
@@ -2910,6 +2910,10 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .topbar .top-actions .icon-button:hover, .topbar .top-actions .icon-button:focus-visible { background: #ffffff1f; }
   .topbar .top-actions .profile-pill { background: #ffffff22; color: #fff; border-color: #ffffff40; }
   .topbar .top-actions .sync-pill { display: none !important; }
+  /* 02/12 (informe de testeo): si no se pudo guardar, en el celular SÍ se avisa: punto rojo con «Reintentar» en la barra negra. */
+  .topbar .top-actions .sync-pill.error { display: inline-flex !important; font-size: 0; gap: 6px; padding: 6px 10px; background: var(--color-danger-bg); }
+  .topbar .top-actions .sync-pill.error::before { content: "!"; display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: #dc2626; color: #fff; font-size: 11px; font-weight: 800; }
+  .topbar .top-actions .sync-pill.error .sync-retry { font-size: var(--fs-xs); min-height: 32px; }
   .topbar .local-info { display: flex !important; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 6px; margin: 4px 0 0; grid-column: 1 / -1; grid-row: 2; }
   .topbar .local-info::-webkit-scrollbar { display: none; }
   .topbar .local-info .local-chip { min-height: 28px; padding: 4px 10px; font-size: var(--fs-xs); white-space: nowrap; }
@@ -2923,3 +2927,19 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .mobile-tabbar button { min-width: 0; }
   .mobile-tabbar button span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
 }
+
+/* 2/12: ✕ para borrar cuentas en Equipo y cuentas */
+.team-access-remove { min-width: 44px; min-height: 44px; color: var(--brand-red); font-weight: 700; }
+
+/* 02/12: gráfico de ventas más claro (por mes, valores arriba, total y promedio) y botón en la Hoja de Stock */
+.weekly-bars-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.weekly-bars-total { margin: 0; }
+.ranking-week-val { font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; margin-bottom: 2px; color: var(--color-text-gray); }
+.ranking-week.is-picked .ranking-week-val { color: inherit; }
+.ranking-weeks.with-values { gap: 8px; }
+.ranking-weeks.with-values .ranking-week { flex-basis: 40px; }
+.stock-ventas-panel { margin: 4px 0 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 10px 12px; display: grid; gap: 6px; }
+.stock-ventas-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.stock-ventas-panel-head h3 { margin: 0; font-size: var(--fs-base); }
+.stock-columnas-menu.align-left { left: 0; right: auto; }
+.ranking-week.is-current i { opacity: .45; }

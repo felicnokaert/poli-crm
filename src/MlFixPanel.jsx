@@ -38,7 +38,7 @@ export function MlFixPanel({ session, nickname = {} }) {
     setBusy(`Aplicando ${lote.length}…`); setMessage("");
     try {
       const result = await call({ op: "fix-apply", kind, ids: lote.map((row) => row.id) });
-      if (result.denied) setMessage("Mercado Libre no deja escribir: falta el permiso «Publicación y sincronización» en lectura y escritura en la app del CRM (developers.mercadolibre.com.ar) y reconectar las cuentas en Más → Datos → Mercado Libre.");
+      if (result.denied) setMessage("Mercado Libre no deja escribir: falta el permiso «Publicación y sincronización» en lectura y escritura en la app del CRM (developers.mercadolibre.com.ar) y reconectar las cuentas en Configuración → Datos y conexiones → Mercado Libre.");
       else setMessage(`Listo: ${result.done.length} arregladas${result.failed.length ? ` · ${result.failed.length} con problema: ${result.failed.slice(0, 2).map((row) => `${row.id} (${row.error})`).join(" · ")}` : ""}.`);
       await load();
     } catch (error) { setMessage(error.message); setBusy(""); }

@@ -2,11 +2,30 @@ import { useState } from "react";
 import { ROLES } from "./poliplast-app-plan.mjs";
 import { changesCount, newPerson, setRole } from "./team-access.mjs";
 import { AccessTree } from "./AccessTree.jsx";
+import { useConfirm } from "./ConfirmDialog";
+import { isChannelAdmin } from "./user-channels.mjs";
 
 // Poliplast App (prueba, 25/11): Equipo y cuentas. Felipe (administrador) crea cuentas con mail y rol, y a cada
 // persona le suma o le saca módulos y submódulos. En la prueba se guarda en este navegador.
-export function TeamAccess({ team, onChange, groups, onViewAs, rolesTable = true, status = "local" }) {
+export function TeamAccess({ team, onChange, onRemove = null, me = "", groups, onViewAs, rolesTable = true, status = "local" }) {
   const [open, setOpen] = useState("");
+  const [busy, setBusy] = useState("");
+  const confirm = useConfirm();
+  // 2/12 (Felipe): ✕ para borrar cuentas que no se usan. Nunca a un administrador ni a uno mismo.
+  const canRemove = (person) => Boolean(onRemove) && person.role !== "admin" && !isChannelAdmin(person.email) && person.email !== String(me).toLowerCase();
+  const remove = async (person) => {
+    const ok = await confirm({
+      title: "Borrar cuenta",
+      message: `Se borra la cuenta de ${person.name || person.email} (${person.email}). Ya no va a poder entrar y sale de esta lista. Lo que cargó (conteos, ventas, tareas) no se toca. ¿Seguro?`,
+      confirmLabel: "Borrar cuenta",
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(person.email); setMessage("");
+    const result = await onRemove(person);
+    setBusy("");
+    setMessage(result?.ok ? `Se borró la cuenta de ${person.email}.` : `No se borró: ${result?.error || "error"}`);
+  };
   const [form, setForm] = useState({ email: "", name: "", role: "comercial" });
   const [message, setMessage] = useState("");
   const commit = async (next) => {
@@ -55,6 +74,7 @@ export function TeamAccess({ team, onChange, groups, onViewAs, rolesTable = true
                   </select>
                   {person.role !== "admin" && <button type="button" className="secondary" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? "" : person.email)}>{isOpen ? "Cerrar" : "Qué ve"}</button>}
                   {onViewAs && <button type="button" className="secondary" onClick={() => onViewAs(person)}>Ver como</button>}
+                  {canRemove(person) && <button type="button" className="secondary team-access-remove" aria-label={`Borrar la cuenta de ${person.name || person.email}`} title="Borrar cuenta" disabled={busy === person.email} onClick={() => remove(person)}>✕</button>}
                 </div>
               </div>
               {isOpen && (

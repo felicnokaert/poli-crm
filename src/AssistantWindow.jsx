@@ -607,7 +607,7 @@ export function AssistantWindow({ supabase, clients = [], workspace = {}, firstN
     if (reply.ok) {
       setAi("on");
       setChat((current) => [...current, { role: "assistant", text: reply.text, actions: reply.actions || [] }]);
-      // Si no tenía el dato, queda anotada para enseñársela (Más → Datos → Asistente).
+      // Si no tenía el dato, queda anotada para enseñársela (Configuración → Datos y conexiones → Asistente).
       if (answerHasGap(reply.text) && supabase?.from) Promise.resolve(supabase.from("assistant_feedback").insert({ question: asked, answer: String(reply.text).slice(0, 4000), source: "ia-sin-dato", vote: -1 })).catch(() => {});
       return;
     }

@@ -23,7 +23,7 @@ const number = (value) => (typeof value === "number" ? value.toLocaleString("es-
 const argentinaToday = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
 const when = (iso) => (iso ? new Date(iso).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "nunca");
 const MISSING = /shopify_|does not exist|schema cache/i;
-// 30/11 (Felipe): «Productos» y «Precios vs ML» se fusionaron en Canales online → Productos (por SKU).
+// 30/11 (Felipe): «Productos» y «Precios vs ML» se fusionaron en Productos y canales → Productos (por SKU).
 // 30/11: «Qué mejorar» también pasó a Productos → Mejoras (una sola lista); el detalle de un problema se abre acá.
 const TABS = [["resumen", "Resumen"], ["faltan", "Faltan en Shopify"], ["operacion", "Operación"], ["ordenar", "Ordenar catálogo"]];
 
@@ -378,7 +378,7 @@ function Missing({ supabase, products, variants, session }) {
   const paged = usePaged(shown, 25, [query, view].join("|"));
   if (full.status === "loading") return <div className="ml-skeleton" aria-busy="true"><i /><i /><i /></div>;
   if (full.status === "error") return <Empty title="No se pudieron leer las publicaciones de Mercado Libre" text={full.error} />;
-  if (!full.items.length) return <Empty title="Faltan las publicaciones de Mercado Libre" text="Más → Datos → Mercado Libre → Actualizar todo." />;
+  if (!full.items.length) return <Empty title="Faltan las publicaciones de Mercado Libre" text="Configuración → Datos y conexiones → Mercado Libre → Actualizar todo." />;
   const { summary } = result;
   const countOf = (key) => filterMissing(result.rows, { view: key, decisions }).length;
   const chips = [["", "Pendientes"], ["ventas", "Con ventas"], ["grupos", "Se agrupan"], ["sumar", "Se suman a uno existente"], ["dudosos", "Posible duplicado"], ["decididos", "Decididos"]].map(([key, label]) => [key, label, countOf(key)]);
@@ -569,7 +569,7 @@ export function ShopifyBoard({ supabase, session, isAdmin, hiddenTabs = null, em
             </section>
             {data.days.length === 0 && <p className="muted small">Todavía no hay pedidos guardados: si la llave no tiene el permiso <code>read_orders</code>, aparecen en cero.</p>}
             <p className="muted small">Últimos 30 días: {number(month.current.orders)} pedidos · {money(month.current.amount)} (pedidos no cancelados, con IVA incluido tal cual los cobra Shopify).</p>
-            <p className="muted small">Lo que hay que arreglar en la tienda está en Canales online → Productos → Mejoras.</p>
+            <p className="muted small">Lo que hay que arreglar en la tienda está en Productos y canales → Productos → Mejoras.</p>
           </>
         )}
         {data.status === "ready" && data.products.length > 0 && tab === "mejorar" && <Products rows={rows} issue={issue} setIssue={setIssue} />}

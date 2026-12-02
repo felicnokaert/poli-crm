@@ -14,7 +14,7 @@ export function visibleSlice({ rect, viewportHeight, viewportWidth = Infinity, t
   return { top, alto };
 }
 
-// 21/11: el tema que ve la persona en el CRM (Más → Perfil: automático, claro u oscuro) para pasárselo a Entregas y al cotizador.
+// 21/11: el tema que ve la persona en el CRM (tus iniciales → Tema: automático, claro u oscuro) para pasárselo a Entregas y al cotizador.
 export function resolvedTheme(root = globalThis.document?.documentElement, win = globalThis.window) {
   const chosen = root?.dataset?.theme;
   if (chosen === 'dark' || chosen === 'light') return chosen;

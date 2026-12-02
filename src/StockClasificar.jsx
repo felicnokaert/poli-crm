@@ -1,7 +1,9 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { useUbicaciones } from "./hooks/useUbicaciones.js";
+import { ubicacionSku, zonasYPasillos } from "./logistica/ubicaciones-sku.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
 import { SKU_INTERRUPTOR } from "./tambores.mjs";
-import { TIPOS, UNIDADES, aplicarCambio, clasificado, desglose, filaParaGuardar, filtrarClasificar, normSku, opcionesPresentacion, sugerirUnidad, tipoDe } from "./stock-clasificar.mjs";
+import { TIPOS, UNIDADES, aplicarCambio, clasificado, desglose, filaParaGuardar, filtrarClasificar, filtrarMas, normSku, opcionesPresentacion, sugerirUnidad, tipoDe } from "./stock-clasificar.mjs";
 
 // 02/12 (Diego, OK de Felipe): Stock → «Clasificar». Por cada SKU de la hoja (con los mismos filtros de arriba):
 // unidad de medida, presentación (cuánto trae cada una) y los tildes Tambores/Máquinas, Conteo y Dosificado.
@@ -39,21 +41,34 @@ function Tilde({ value, onChange, label }) {
   );
 }
 
-export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", skuConfig = null, kits = new Map(), familias = [], editor = null }) {
+export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", skuConfig = null, kits = new Map(), familias = [], editor = null, getFirma = null, persona = "" }) {
   const propio = useSkuConfig(skuConfig ? null : supabase);
   const { config, setConfig, error } = skuConfig || propio;
   const [abierto, setAbierto] = useState("");
   const [estado, setEstado] = useState("sin");
   const [marcados, setMarcados] = useState(() => new Set());
-  const [masivo, setMasivo] = useState({ um: "", presentacion: "", tambor_maquina: "", conteo: "", dosificado: "" });
+  const [masivo, setMasivo] = useState({ um: "", presentacion: "", tambor_maquina: "", conteo: "", dosificado: "", zona: "", pasillo: "" });
   const [guardando, setGuardando] = useState("");
   const [aviso, setAviso] = useState("");
   const [borradores, setBorradores] = useState({}); // presentación que se está escribiendo (se guarda al salir del campo)
+  // 02/12 (Felipe): zona y pasillo por SKU (la misma ubicación que Etiquetas y el 3D) + filtros por tipo, ubicación, unidad y tildes
+  const ubic = useUbicaciones(getFirma, persona);
+  const [filtros, setFiltros] = useState({ tipo: "", zona: "", pasillo: "", um: "", tambor_maquina: "", conteo: "", dosificado: "" });
+  const [ubicBorrador, setUbicBorrador] = useState({});
+  const opcionesUbic = useMemo(() => zonasYPasillos(ubic.valor || {}), [ubic.valor]);
+  const ubicDe = useMemo(() => { const cache = new Map(); return (sku) => { const k = normSku(sku); if (!cache.has(k)) cache.set(k, ubicacionSku(k, ubic.valor || {})); return cache.get(k); }; }, [ubic.valor]);
+  const guardarUbic = async (skus, cambio) => {
+    setGuardando("Guardando ubicación…");
+    const msg = await ubic.guardar(skus, cambio);
+    setGuardando("");
+    setAviso(msg || (skus.length > 1 ? `Listo: ubicación de ${skus.length} productos.` : ""));
+    return !msg;
+  };
 
   const rows = useMemo(() => rowsIn.map((row) => ({ ...row, tipo: tipoDe(config?.get(normSku(row.sku)), kits.has(normSku(row.sku))) })), [rowsIn, config, kits]);
 
-  const lista = useMemo(() => filtrarClasificar(rows, config || new Map(), estado), [rows, config, estado]);
-  const paged = usePaged(lista, 50, `${estado}|${rows.length}`);
+  const lista = useMemo(() => filtrarMas(filtrarClasificar(rows, config || new Map(), estado), config || new Map(), filtros, ubicDe), [rows, config, estado, filtros, ubicDe]);
+  const paged = usePaged(lista, 50, `${estado}|${rows.length}|${JSON.stringify(filtros)}`);
   const total = rows.length;
   const hechos = useMemo(() => (config ? rows.filter((row) => clasificado(config.get(normSku(row.sku)))).length : 0), [rows, config]);
 
@@ -80,6 +95,10 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
     if (masivo.um) cambio.um = masivo.um;
     if (masivo.presentacion.trim()) cambio.presentacion = masivo.presentacion.trim();
     for (const k of ["tambor_maquina", "conteo", "dosificado"]) if (masivo[k]) cambio[k] = masivo[k] === "si";
+    const ubicCambio = {};
+    if (masivo.zona.trim()) ubicCambio.zona = masivo.zona.trim();
+    if (masivo.pasillo.trim()) ubicCambio.pasillo = masivo.pasillo.trim();
+    if (Object.keys(ubicCambio).length && marcados.size) guardarUbic([...marcados], ubicCambio).then((ok) => { if (ok && !Object.keys(cambio).length) setMarcados(new Set()); });
     if (!Object.keys(cambio).length || !marcados.size) return;
     const porSku = new Map(rows.map((row) => [normSku(row.sku), row]));
     guardar([...marcados].map((sku) => ({ sku, fila: aplicarCambio(config.get(sku) || {}, cambio, porSku.get(sku)?.name || "") }))).then((ok) => { if (ok) setMarcados(new Set()); });
@@ -115,6 +134,18 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
         })}
         <span className="muted small">Apagado: lo destildado no aparece y el resto sigue igual. Prendelo cuando termines de tildar.</span>
       </div>
+      <div className="clasif-filtros" role="group" aria-label="Filtrar">
+        <select value={filtros.tipo} onChange={(e) => setFiltros({ ...filtros, tipo: e.target.value })} aria-label="Tipo"><option value="">Tipo: todos</option><option value="producto">Producto</option><option value="combo">Combo / kit</option></select>
+        <select value={filtros.zona} onChange={(e) => setFiltros({ ...filtros, zona: e.target.value, pasillo: "" })} aria-label="Zona"><option value="">Zona: todas</option><option value="-">Sin zona</option>{opcionesUbic.zonas.map((z) => <option key={z} value={z}>Zona {z}</option>)}</select>
+        {filtros.zona && filtros.zona !== "-" ? <select value={filtros.pasillo} onChange={(e) => setFiltros({ ...filtros, pasillo: e.target.value })} aria-label="Pasillo"><option value="">Pasillo: todos</option>{(opcionesUbic.pasillos[filtros.zona] || []).map((p) => <option key={p} value={p}>Pasillo {p}</option>)}</select> : null}
+        <select value={filtros.um} onChange={(e) => setFiltros({ ...filtros, um: e.target.value })} aria-label="Unidad"><option value="">Unidad: todas</option><option value="-">Sin unidad</option>{UNIDADES.map((u) => <option key={u} value={u}>{u}</option>)}</select>
+        {[["tambor_maquina", "Tamb./Máq."], ["conteo", "Conteo"], ["dosificado", "Dosificado"]].map(([k, t]) => (
+          <select key={k} value={filtros[k]} onChange={(e) => setFiltros({ ...filtros, [k]: e.target.value })} aria-label={t}><option value="">{t}: todos</option><option value="si">{t}: sí</option><option value="no">{t}: no</option><option value="sin">{t}: sin decidir</option></select>
+        ))}
+        {Object.values(filtros).some(Boolean) ? <button type="button" className="ghost" onClick={() => setFiltros({ tipo: "", zona: "", pasillo: "", um: "", tambor_maquina: "", conteo: "", dosificado: "" })}>Limpiar filtros</button> : null}
+      </div>
+      <datalist id="clasif-zonas">{opcionesUbic.zonas.map((z) => <option key={z} value={z} />)}</datalist>
+      {Object.entries(opcionesUbic.pasillos).map(([z, ps]) => <datalist key={z} id={`clasif-pas-${z}`}>{ps.map((p) => <option key={p} value={p} />)}</datalist>)}
       {aviso ? <p className="form-notice small" role="status">{aviso}</p> : null}
       {marcados.size ? (
         <div className="clasif-masivo" role="group" aria-label="Aplicar a los marcados">
@@ -125,6 +156,10 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
           {[["tambor_maquina", "Tambores/Máq."], ["conteo", "Conteo"], ["dosificado", "Dosificado"]].map(([k, label]) => (
             <select key={k} value={masivo[k]} onChange={(e) => setMasivo({ ...masivo, [k]: e.target.value })} aria-label={label}><option value="">{label}: igual</option><option value="si">{label}: sí</option><option value="no">{label}: no</option></select>
           ))}
+          {ubic.puedeEditar ? <>
+            <input list="clasif-zonas" value={masivo.zona} onChange={(e) => setMasivo({ ...masivo, zona: e.target.value.toUpperCase() })} placeholder="Zona" aria-label="Zona para los marcados" className="clasif-ubic-inp" />
+            <input list={`clasif-pas-${masivo.zona}`} value={masivo.pasillo} onChange={(e) => setMasivo({ ...masivo, pasillo: e.target.value })} placeholder="Pasillo" aria-label="Pasillo para los marcados" className="clasif-ubic-inp" />
+          </> : null}
           <button type="button" className="primary" onClick={aplicarMasivo}>Aplicar</button>
           <button type="button" className="ghost" onClick={() => setMarcados(new Set())}>Desmarcar</button>
         </div>
@@ -140,6 +175,7 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
                 <th scope="col">Tipo</th>
                 <th scope="col">Unidad (UM)</th>
                 <th scope="col">Presentación</th>
+                <th scope="col" title="La misma ubicación que Etiquetas (Qué falta preparar) y el Depósito 3D. Vacío = la de su familia.">Zona / pasillo</th>
                 <th scope="col" title="Tambores y máquinas">Tamb./Máq.</th>
                 <th scope="col">Conteo</th>
                 <th scope="col">Dosificado</th>
@@ -195,12 +231,13 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
                         <div className="clasif-chips">{opciones.slice(0, 6).map((p) => <button key={p} type="button" className="clasif-chip" onClick={() => cambiar(row, { presentacion: p })}>{p}</button>)}</div>
                       ) : null}
                     </td>
+                    <td className="clasif-ubic"><UbicacionSku sku={sku} u={ubicDe(sku)} puede={ubic.puedeEditar} cargando={!ubic.valor} borrador={ubicBorrador[sku]} setBorrador={(v) => setUbicBorrador((b) => ({ ...b, [sku]: v }))} guardar={(cambio) => guardarUbic([sku], cambio)} /></td>
                     <td><Tilde value={fila.tambor_maquina ?? null} label={`Tambores y máquinas: ${sku}`} onChange={(v) => cambiar(row, { tambor_maquina: v })} /></td>
                     <td><Tilde value={fila.conteo ?? null} label={`Conteo: ${sku}`} onChange={(v) => cambiar(row, { conteo: v })} /></td>
                     <td><Tilde value={fila.dosificado ?? null} label={`Dosificado: ${sku}`} onChange={(v) => cambiar(row, { dosificado: v })} /></td>
                   </tr>
                   {abierto === sku ? (
-                    <tr className="clasif-desglose"><td colSpan={9}>
+                    <tr className="clasif-desglose"><td colSpan={10}>
                       {partes.length ? <span>Lleva: {partes.map((c, i) => <span key={i}>{i ? " · " : ""}{c.descripcion} <b>{c.cantidad.toLocaleString("es-AR", { maximumFractionDigits: 3 })} {c.unidad}</b></span>)}</span>
                         : <span className="muted">Todavía no tiene los componentes cargados: se cargan abajo, en «Agregar o editar productos y kits».</span>}
                     </td></tr>
@@ -215,6 +252,30 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
       <Pager paged={paged} label="productos" />
       {/* 02/12 (Felipe: «Productos y kits también dentro de Hoja»): el alta y edición de productos de Conteo y kits de Dosificado, acá abajo */}
       {editor ? <details className="clasif-editor"><summary>Agregar o editar productos y kits</summary>{editor}</details> : null}
+    </div>
+  );
+}
+
+// 02/12: zona y pasillo de un SKU, editables ahí mismo (lista de los que ya existen o uno nuevo). Vacío = vale la familia.
+function UbicacionSku({ sku, u, puede, cargando, borrador, setBorrador, guardar }) {
+  const valor = borrador ?? { zona: u.propia.zona, pasillo: u.propia.pasillo };
+  const fam = [u.deFamilia.zona, u.deFamilia.pasillo].filter(Boolean).join("-");
+  if (cargando) return <span className="muted small">…</span>;
+  if (!puede) return <span>{[u.zona, u.pasillo].filter(Boolean).join("-") || <span className="muted">—</span>}{!u.propia.zona && fam ? <span className="muted small"> (familia)</span> : null}</span>;
+  // Se guarda UNA vez, cuando el foco sale de los dos campos (pasar de Zona a Pasillo no guarda a medias).
+  const salir = (e) => {
+    if (e?.currentTarget?.contains?.(e.relatedTarget)) return;
+    if (!borrador) return;
+    if (borrador.zona !== u.propia.zona || borrador.pasillo !== u.propia.pasillo) guardar({ zona: borrador.zona, pasillo: borrador.pasillo }).then(() => setBorrador(undefined));
+    else setBorrador(undefined);
+  };
+  return (
+    <div className="clasif-ubic-campos" onBlur={salir}>
+      <input list="clasif-zonas" className="clasif-ubic-inp" value={valor.zona} placeholder={u.deFamilia.zona || "—"} aria-label={`Zona de ${sku}`}
+        onChange={(e) => setBorrador({ ...valor, zona: e.target.value.toUpperCase() })} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+      <input list={`clasif-pas-${valor.zona || u.deFamilia.zona}`} className="clasif-ubic-inp" value={valor.pasillo} placeholder={u.deFamilia.pasillo || "—"} aria-label={`Pasillo de ${sku}`}
+        onChange={(e) => setBorrador({ ...valor, pasillo: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+      {!u.propia.zona && !u.propia.pasillo && fam ? <span className="muted small clasif-ubic-fam">de la familia</span> : null}
     </div>
   );
 }

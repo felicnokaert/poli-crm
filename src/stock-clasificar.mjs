@@ -125,3 +125,21 @@ export function filtrarClasificar(rows = [], config = new Map(), estado = '') {
     return true;
   });
 }
+
+/** 02/12 (Felipe): filtros de Clasificar además de las pestañas. f = { tipo: ''|'producto'|'combo', zona: ''|'-'|'A',
+ *  pasillo, um: ''|'-'|unidad, tambor_maquina|conteo|dosificado: ''|'si'|'no'|'sin' }. ubicDe(sku) → { zona, pasillo }. */
+export function filtrarMas(rows = [], config = new Map(), f = {}, ubicDe = () => ({ zona: '', pasillo: '' })) {
+  const tilde = (v, quiero) => (!quiero ? true : quiero === 'si' ? v === true : quiero === 'no' ? v === false : v == null);
+  return rows.filter((row) => {
+    const fila = config.get(normSku(row.sku)) || {};
+    if (f.tipo && (row.tipo || 'producto') !== f.tipo) return false;
+    if (f.um === '-' ? fila.um : f.um && fila.um !== f.um) return false;
+    for (const k of ['tambor_maquina', 'conteo', 'dosificado']) if (!tilde(fila[k] ?? null, f[k])) return false;
+    if (f.zona || f.pasillo) {
+      const u = ubicDe(row.sku);
+      if (f.zona === '-' ? u.zona : f.zona && u.zona !== f.zona) return false;
+      if (f.pasillo && u.pasillo !== f.pasillo) return false;
+    }
+    return true;
+  });
+}

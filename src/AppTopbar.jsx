@@ -51,7 +51,7 @@ export function ProfileMenu({ profileLabel, theme, onThemeChange, onOpenShortcut
           {viewAs && (
             <label className="profile-menu-viewas">
               <span>Ver la app como</span>
-              <select value={viewAs.value} onChange={(event) => viewAs.onChange(event.target.value)}>
+              <select value={viewAs.value} onChange={(event) => { const value = event.target.value; close(false); viewAs.onChange(value); }}>
                 {viewAs.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>

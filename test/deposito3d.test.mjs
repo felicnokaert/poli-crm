@@ -36,7 +36,9 @@ test('depósito 3D v2: racks de 3 niveles con 2 pallets por nivel, medidas está
   const { medidasDe, MEDIDAS_ESTANDAR } = await import('../src/logistica/deposito3d-config.mjs');
   assert.deepEqual(familiasDe([{ familia: 'A' }, { familia: 'A' }, { familia: 'B' }]), [{ familia: 'A', n: 2 }, { familia: 'B', n: 1 }]);
   assert.equal(colorFamilia('Penosil'), colorFamilia('penosil'));
-  const m = medidasDe('vd');
+  // 02/12: Villa Domínico ya tiene sus medidas (6 m, 4 niveles, pasillo 3 m); el estándar se prueba con Mar del Plata
+  assert.deepEqual((({ alto, niveles, pasillo }) => [alto, niveles, pasillo])(medidasDe('vd')), [6, 4, 3]);
+  const m = medidasDe('mdq');
   assert.deepEqual([m.alto, m.niveles, m.moduloLargo, m.columna, m.profundidad, m.pasillo], [4, 3, 2.7, 0.1, 1, 1.5]);
   assert.equal(medidasDe('vd', { pasillo: '2', niveles: '2', alto: '-1' }).pasillo, 2, 'el pasillo se edita');
   assert.equal(medidasDe('vd', { alto: '-1' }).alto, MEDIDAS_ESTANDAR.alto, 'valores raros vuelven al estándar');
@@ -62,4 +64,32 @@ test('depósito 3D es módulo nuevo: solo administradores hasta que Felipe lo ha
   for (const role of ['deposito', 'expedicion', 'comercial', 'administrativo']) assert.equal(accessAllows({ role }, 'deposito3d'), false, role);
   assert.equal(accessAllows({}, 'deposito3d'), false, 'cuentas sin perfil tampoco');
   assert.equal(accessAllows({ role: 'deposito', overrides: { deposito3d: true } }, 'deposito3d'), true, 'se habilita a mano');
+});
+
+test('2/12 galpón de Villa Domínico: todo adentro, nada pisa la losa y cada pasillo es tocable con su id', async () => {
+  const { maquetaGalpon } = await import('../src/logistica/deposito3d.mjs');
+  const { GALPONES, medidasDe } = await import('../src/logistica/deposito3d-config.mjs');
+  const prods = (n, fam) => Array.from({ length: n }, (_, i) => ({ sku: fam + i, familia: fam }));
+  const dep = { zonas: [{ zona: 'A', pasillos: [{ id: 'A-1', num: '1', productos: prods(10, 'Poliuretano') }] }, { zona: 'B', pasillos: [] }, { zona: 'C', pasillos: [] }, { zona: 'D', pasillos: [{ id: 'D-1', num: '1', productos: prods(5, 'Resinas') }] }, { zona: 'P', pasillos: [{ id: 'P-1', num: '1', productos: prods(4, 'EPP') }] }], sinUbicar: [{ id: 'SU-x', num: 'x', productos: prods(3, 'Varios') }] };
+  const g = GALPONES.vd;
+  const pl = maquetaGalpon(dep, medidasDe('vd'), g);
+  // 02/12 (Felipe): solo los racks que hay hoy: A, B y C desde el fondo, y UNA hilera de 2 racks abajo de la losa
+  assert.deepEqual([...new Set(pl.racks.filter((r) => !r.y0 && r.zona !== 'Sin ubicar' && r.zona !== 'Bajo losa').map((r) => r.zona))], ['A', 'B', 'C']);
+  assert.deepEqual(pl.racks.filter((r) => r.zona === 'Bajo losa').map((r) => r.modulos), [2]);
+  const { losa } = pl.edificio;
+  assert.equal(losa.z1, g.largo - g.escalera.desdeFrente - g.escalera.ancho, 'la escalera empieza a 3 m del frente, pegada a la losa');
+  assert.equal(losa.x1 - losa.x0, g.losa.fondo);
+  for (const r of pl.racks) {
+    assert.ok(r.x >= 0 && r.x + r.ancho <= g.ancho + 0.01, `${r.id} dentro a lo ancho`);
+    assert.ok(r.z0 >= 0 && r.z0 + r.largo <= g.largo + 0.01, `${r.id} dentro a lo largo`);
+    const pisaLosa = !r.y0 && r.zona !== 'Bajo losa' && r.x + r.ancho > losa.x0 && r.z0 + r.largo > losa.z0 && r.z0 < losa.z1;
+    assert.ok(!pisaLosa, `${r.id} no queda debajo de la losa`);
+  }
+  const ids = pl.racks.filter((r) => r.tocable).map((r) => r.id);
+  assert.ok(ids.includes('A-1') && ids.includes('P-1') && ids.includes('SU-x'));
+  assert.ok(!ids.includes('D-1'), 'la zona D todavía no tiene rack dibujado');
+  assert.ok(pl.racks.find((r) => r.id === 'P-1').y0 > g.losa.alto, 'la zona P va arriba de la losa');
+  assert.equal(pl.fueraDeLugar, 5, 'lo de la zona D se avisa como fuera del plano');
+  const a1 = pl.racks.find((r) => r.id === 'A-1');
+  assert.equal(a1.cajas.length, 10);
 });

@@ -405,6 +405,8 @@
 :root[data-theme="dark"] .profile-menu button:focus-visible { background: #26262a; }
 :root[data-theme="dark"] .ml-tabs { background: #26262a; }
 :root[data-theme="dark"] .ml-tabs button.selected { background: #1c1c1f; }
+:root[data-theme="dark"] .d3-editor { background: #26262a; }
+:root[data-theme="dark"] .d3-editor-lienzo { background: #26262a; }
 :root[data-theme="dark"] .topbar .top-actions .icon-button:hover { background: #1c1c1f; }
 :root[data-theme="dark"] .topbar .top-actions .icon-button:focus-visible { background: #1c1c1f; }
 :root[data-theme="dark"] .topbar .top-actions .profile-pill { background: #1c1c1f; }
@@ -970,6 +972,8 @@
   :root:not([data-theme="light"]) .profile-menu button:focus-visible { background: #26262a; }
   :root:not([data-theme="light"]) .ml-tabs { background: #26262a; }
   :root:not([data-theme="light"]) .ml-tabs button.selected { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .d3-editor { background: #26262a; }
+  :root:not([data-theme="light"]) .d3-editor-lienzo { background: #26262a; }
   :root:not([data-theme="light"]) .topbar .top-actions .icon-button:hover { background: #1c1c1f; }
   :root:not([data-theme="light"]) .topbar .top-actions .icon-button:focus-visible { background: #1c1c1f; }
   :root:not([data-theme="light"]) .topbar .top-actions .profile-pill { background: #1c1c1f; }

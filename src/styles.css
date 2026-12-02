@@ -2980,3 +2980,13 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .clasif-desglose td { background: rgba(128,128,128,.06); font-size: var(--fs-sm); padding: 8px 12px; border-left: 3px solid var(--brand-red); }
 .clasif-editor { margin-top: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 10px 12px; }
 .clasif-editor > summary { cursor: pointer; font-weight: 700; }
+
+/* 02/12: Inicio → Tambores y máquinas */
+.tambores-lista { display: grid; gap: 6px; }
+.tambores-fila { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px 14px; padding: 8px 0; border-top: 1px solid var(--color-border); }
+.tambores-prod { display: grid; }
+.tambores-prod span, .tambores-prod small { color: var(--color-text-gray); font-size: var(--fs-xs); }
+.tambores-deps { display: grid; gap: 2px; font-size: var(--fs-sm); }
+@media (max-width: 640px) { .tambores-fila { grid-template-columns: 1fr; } }
+.entregas-parciales .ep-criterio { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.entregas-parciales .ep-ver-cerrados { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; cursor: pointer; color: inherit; }

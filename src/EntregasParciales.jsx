@@ -7,13 +7,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Pager, usePaged } from "./Pager.jsx";
-import { conciliar, vinculosSugeridos, porRemito, vinculosDelRemito, planAsociacion, motivoSinConfirmar, DESDE_PARCIALES, resumenCliente, vinculosRetiro, historialCliente, puedeVerMontos } from "./entregas-parciales.mjs";
+import { cerrarSolos, DIAS_CIERRE_SOLO, conciliar, vinculosSugeridos, porRemito, vinculosDelRemito, planAsociacion, motivoSinConfirmar, DESDE_PARCIALES, resumenCliente, vinculosRetiro, historialCliente, puedeVerMontos } from "./entregas-parciales.mjs";
 import { useConfirm } from "./ConfirmDialog.jsx";
 
 const shortDate = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}` : "—");
 const qty = (n) => Number(n || 0).toLocaleString("es-AR", { maximumFractionDigits: 2 });
-const ESTADO_F = { compensada: ["Compensada", "ok"], "por-confirmar": ["Por confirmar", "warn"], parcial: ["Retiró una parte", "warn"], pendiente: ["Pendiente de retirar", "danger"] };
-const ESTADO_R = { compensado: ["Compensado", "ok"], "por-confirmar": ["Por confirmar", "warn"], "sin-factura": ["Sin factura", "danger"] };
+const ESTADO_F = { "cerrada-sola": [`Cerrada sola (más de ${DIAS_CIERRE_SOLO} días)`, ""], compensada: ["Compensada", "ok"], "por-confirmar": ["Por confirmar", "warn"], parcial: ["Retiró una parte", "warn"], pendiente: ["Pendiente de retirar", "danger"] };
+const ESTADO_R = { "cerrado-solo": [`Cerrado solo (más de ${DIAS_CIERRE_SOLO} días)`, ""], compensado: ["Compensado", "ok"], "por-confirmar": ["Por confirmar", "warn"], "sin-factura": ["Sin factura", "danger"] };
 const DESDE_DEFAULT = DESDE_PARCIALES; // 30/11 noche (Felipe): arranca en 0 desde el 01/11; lo de atrás ya está
 const NO_CUENTA = ["cancelado", "anulado", "borrador"];
 
@@ -90,7 +90,7 @@ async function cargar(supabase, desde) {
 /** Para Inicio (02/12): clientes con pendiente de hace más de 30 días (semáforo rojo), el más viejo primero. Sin montos. */
 export async function pendientesViejos(supabase) {
   const datos = await cargar(supabase, DESDE_DEFAULT);
-  const res = conciliar({ facturas: datos.facturas, remitos: datos.remitos, vinculos: datos.vinculos.filter((v) => v.factura_id) });
+  const res = cerrarSolos(conciliar({ facturas: datos.facturas, remitos: datos.remitos, vinculos: datos.vinculos.filter((v) => v.factura_id) }));
   return res.clientes.map((c) => ({ cliente: c.cliente || c.cuit, ...resumenCliente(c) })).filter((x) => x.semaforo === "rojo").sort((a, b) => b.diasPendiente - a.diasPendiente).map((x) => ({ cliente: x.cliente, dias: x.diasPendiente, pendiente: x.pendiente }));
 }
 
@@ -175,14 +175,16 @@ export default function EntregasParciales({ supabase, soloLectura = false, rol =
   // 02/12: al volver a entrar se ve al instante lo último leído (en esta sesión) mientras se actualiza
   useEffect(() => { setDatos(ULTIMOS.get(desde) || null); recargar(); }, [recargar, desde]);
 
-  const res = useMemo(() => (datos ? conciliar({ facturas: datos.facturas, remitos: datos.remitos, vinculos: datos.vinculos.filter((v) => v.factura_id) }) : null), [datos]);
+  // 02/12 (Felipe): lo de más de 7 días se da por entregado solo (solo en pantalla, no se escribe nada en la base)
+  const [verCerrados, setVerCerrados] = useState(false);
+  const res = useMemo(() => (datos ? cerrarSolos(conciliar({ facturas: datos.facturas, remitos: datos.remitos, vinculos: datos.vinculos.filter((v) => v.factura_id) })) : null), [datos]);
   const sinFacturaOk = useMemo(() => new Set((datos?.vinculos || []).filter((v) => !v.factura_id).map((v) => v.remito_id)), [datos]);
   // 01/12 (Felipe): por cliente (en negrita) y adentro sus remitos, del más nuevo al más viejo. Simple.
   const remitosDe = useMemo(() => {
     const m = new Map();
-    if (res) porRemito(res).forEach((x) => { if (!m.has(x.cliente.clave)) m.set(x.cliente.clave, []); m.get(x.cliente.clave).push(x); });
+    if (res) porRemito(res).filter((x) => verCerrados || x.remito.estado !== "cerrado-solo").forEach((x) => { if (!m.has(x.cliente.clave)) m.set(x.cliente.clave, []); m.get(x.cliente.clave).push(x); });
     return m;
-  }, [res]);
+  }, [res, verCerrados]);
   const clientes = useMemo(() => {
     if (!res) return [];
     const palabras = texto.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -336,6 +338,7 @@ export default function EntregasParciales({ supabase, soloLectura = false, rol =
       {aviso ? <p className="form-notice">{aviso}</p> : null}
       {ultimo ? <p className="form-notice ep-ultimo">{ultimo.texto} <button type="button" className="ghost" disabled={ocupado} onClick={deshacerUltimo}>Deshacer</button> <button type="button" className="ghost" onClick={() => setUltimo(null)}>Listo</button></p> : null}
       {!res ? <p className="muted">Cargando…</p> : <>
+        <p className="muted small ep-criterio">Lo que tiene más de {DIAS_CIERRE_SOLO} días se da por entregado solo y sale de la lista{res.cerradosSolos ? ` (${res.cerradosSolos} cerrados solos)` : ""}. <label className="ep-ver-cerrados"><input type="checkbox" checked={verCerrados} onChange={(e) => setVerCerrados(e.target.checked)} /> Ver también los cerrados solos</label></p>
         <div className="ep-kpis">
           <button type="button" className={filtro === "por-confirmar" ? "selected" : ""} onClick={() => setFiltro(filtro === "por-confirmar" ? "alertas" : "por-confirmar")}><b>{totales.porConfirmar}</b><span>Por confirmar</span></button>
           <button type="button" className={`mal${filtro === "sin-factura" ? " selected" : ""}`} onClick={() => setFiltro(filtro === "sin-factura" ? "alertas" : "sin-factura")}><b>{totales.sinFactura}</b><span>Sin factura asociada</span></button>

@@ -105,9 +105,9 @@ export function filaParaGuardar(sku, fila = {}, quien = '') {
     tambor_maquina: fila.tambor_maquina === true,
     conteo: tri(fila.conteo),
     dosificado: tri(fila.dosificado),
-    // familia y tipo solo viajan si se cargaron (las columnas se suman a la tabla con el OK de Felipe)
-    ...(fila.familia != null && String(fila.familia).trim() ? { familia: txt(fila.familia, 60) } : {}),
-    ...(fila.tipo === 'producto' || fila.tipo === 'combo' ? { tipo: fila.tipo } : {}),
+    // familia y tipo (vacío = la del catálogo / la automática)
+    familia: txt(fila.familia, 60),
+    tipo: fila.tipo === 'producto' || fila.tipo === 'combo' ? fila.tipo : null,
     updated_at: new Date().toISOString(),
     updated_by: String(quien || '').slice(0, 120) || null,
   };

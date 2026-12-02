@@ -11,7 +11,9 @@ const leer = (): FiltroDep => { try { const v = localStorage.getItem(CLAVE); ret
 export function useFiltroDeposito(): [FiltroDep, (v: FiltroDep) => void, <T extends Pick<Pedido, 'deposito_salida'>>(l: T[]) => T[]] {
   const [valor, setValor] = useState<FiltroDep>(leer)
   const set = (v: FiltroDep) => { setValor(v); try { localStorage.setItem(CLAVE, v) } catch { /* sin storage */ } }
-  const aplicar = <T extends Pick<Pedido, 'deposito_salida'>>(l: T[]) => (valor ? l.filter((p) => tonoDeposito(p.deposito_salida) === valor) : l)
+  // 02/12 (caso Brenda/Luco): los remitos viejos SIN depósito de salida cuentan para Villa Domínico (como en el Tablero);
+  // antes el filtro «V. Domínico» los escondía y parecía que el remito no existía.
+  const aplicar = <T extends Pick<Pedido, 'deposito_salida'>>(l: T[]) => (valor ? l.filter((p) => tonoDeposito(p.deposito_salida) === valor || (valor === 'vd' && !String(p.deposito_salida ?? '').trim())) : l)
   return [valor, set, aplicar]
 }
 

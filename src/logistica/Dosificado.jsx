@@ -97,7 +97,7 @@ const TABS = [['cargar', 'Cargar'], ['registros', 'Registros'], ['resumen', 'Res
 const TITULOS = { cargar: 'Dosificado en curso', registros: 'Registros de dosificado', resumen: 'Resumen de logística', kits: 'Kits y recetas' };
 
 /** Props: tab/onTab (si la app maneja las pestañas desde su menú), persona y deposito (quién sos de la app), admin ({nombre, pin} de la sesión de la app o null). */
-export default function Dosificado({ tab: tabApp = '', onTab = null, persona = '', deposito = '', admin = null, tabs = null }) {
+export default function Dosificado({ tab: tabApp = '', onTab = null, persona = '', deposito = '', admin = null, tabs = null, skuFiltro = null }) {
   setIdentidad({ persona, deposito, admin });
   const visibles = TABS.filter(([id]) => !tabs || tabs.includes(id));
   const [tabLocal, setTabLocal] = useState(() => (visibles[0] || TABS[0])[0]);
@@ -138,7 +138,8 @@ export default function Dosificado({ tab: tabApp = '', onTab = null, persona = '
       {estado === 'error' && <div className="form-notice logi-error" role="alert">No se pudo cargar el dosificado: la señal está débil o no hay conexión. <button type="button" className="secondary" onClick={() => { setEstado('cargando'); setIntento((n) => n + 1); }}>Reintentar</button></div>}
       {estado === 'ok' && (
         <div key={tab} className="dz-vista">
-          {tab === 'cargar' && <Cargar catalogo={catalogo} cfg={cfg} avisar={avisar} guardarEnCatalogo={guardarEnCatalogo} irKits={(sku) => { setKitEditor({ sku: sku || '' }); setTab('kits'); }} irRegistros={() => setTab('registros')} />}
+          {/* 02/12 (Diego): para cargar, solo lo tildado «Dosificado» en Stock → Clasificar (lo destildado nunca) */}
+          {tab === 'cargar' && <Cargar catalogo={typeof skuFiltro === 'function' ? catalogo.filter((c) => skuFiltro(c.sku)) : catalogo} cfg={cfg} avisar={avisar} guardarEnCatalogo={guardarEnCatalogo} irKits={(sku) => { setKitEditor({ sku: sku || '' }); setTab('kits'); }} irRegistros={() => setTab('registros')} />}
           {tab === 'registros' && <Registros avisar={avisar} cfg={cfg} admin={!!adminSes} adminSes={adminSes} />}
           {tab === 'resumen' && <Resumen avisar={avisar} cfg={cfg} catalogo={catalogo} admin={!!adminSes} />}
           {tab === 'kits' && <Kits catalogo={catalogo} avisar={avisar} guardarEnCatalogo={guardarEnCatalogo} guardarVarios={guardarVarios} admin={!!adminSes} editor={kitEditor} setEditor={setKitEditor} />}

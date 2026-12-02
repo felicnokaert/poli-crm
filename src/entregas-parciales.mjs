@@ -235,3 +235,34 @@ export function puedeVerMontos({ rol = '', email = '', esAdmin = false } = {}, c
   const mio = String(email || '').toLowerCase();
   return Boolean(mio) && (cliente.remitos || []).some((r) => String(r.vendedor || '').toLowerCase() === mio);
 }
+
+// 02/12 (Felipe, vía orquestador): «todo lo que pasa 7 días, marcalo como "se llevó todo" / confirmado, así no tenemos
+// tantas facturas». Solo cambia lo que se MUESTRA (no se escribe nada en la base): una factura con pendiente o por confirmar
+// y un remito sin factura o por confirmar de más de `dias` días se dan por cerrados solos y salen de las listas y los
+// números. Con «Ver también los cerrados solos» se ven de nuevo, marcados.
+export const DIAS_CIERRE_SOLO = 7;
+export function cerrarSolos(res, { dias = DIAS_CIERRE_SOLO, hoy = new Date().toISOString().slice(0, 10) } = {}) {
+  if (!res) return res;
+  const viejo = (fecha) => Boolean(fecha) && diasEntre(String(fecha).slice(0, 10), hoy) > dias;
+  let cerrados = 0;
+  const clientes = res.clientes.map((c) => {
+    const facturas = c.facturas.map((f) => {
+      if (f.estado === 'compensada' || !viejo(f.fecha)) return f;
+      cerrados += 1;
+      return { ...f, estado: 'cerrada-sola', pendiente: 0, lineas: f.lineas.map((l) => ({ ...l, pendiente: 0 })) };
+    });
+    const remitos = c.remitos.map((r) => {
+      if (r.estado === 'compensado' || !viejo(r.fecha)) return r;
+      cerrados += 1;
+      return { ...r, estado: 'cerrado-solo' };
+    });
+    return {
+      ...c, facturas, remitos,
+      pendiente: facturas.filter((f) => f.estado === 'pendiente' || f.estado === 'parcial').length,
+      sinFactura: remitos.filter((r) => r.estado === 'sin-factura').length,
+      porConfirmar: facturas.filter((f) => f.estado === 'por-confirmar').length + remitos.filter((r) => r.estado === 'por-confirmar').length,
+    };
+  });
+  const suma = (k) => clientes.reduce((s, c) => s + c[k], 0);
+  return { ...res, clientes, cerradosSolos: cerrados, alertas: { facturasPendientes: suma('pendiente'), remitosSinFactura: suma('sinFactura'), porConfirmar: suma('porConfirmar') } };
+}

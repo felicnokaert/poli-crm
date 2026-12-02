@@ -25,6 +25,7 @@ const Deposito3D = lazyNamed(() => import("./logistica/Deposito3D.jsx"), "Deposi
 const RecibosNativo = lazyNamed(() => import("./RecibosNativo.jsx"), "default", { preload: false });
 const EntregasNativa = lazyNamed(() => import("./EntregasNativa"), "default", { preload: false });
 const TableroDeposito = lazyNamed(() => import("./EntregasNativa"), "TableroDeposito", { preload: false });
+const TamboresMaquinas = lazyNamed(() => import("./TamboresMaquinas.jsx"), "TamboresMaquinas", { preload: false });
 const DosificadoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "DosificadoNativo", { preload: false });
 const ConteoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "ConteoNativo", { preload: false });
 const EtiquetasNativa = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "EtiquetasNativa", { preload: false });
@@ -217,7 +218,8 @@ export default function App() {
   const previewAccess = isAdminUser ? accessFor(previewRole) : myAccess;
   // Inicio adaptable: una tarjeta aparece si la persona ve su módulo y el rol que se está mirando también.
   // 02/12: «entregas-parciales» es el submódulo de Entregas (la tarjeta de pendientes viejos de Inicio).
-  const allowsHomeModule = useCallback((module) => (module === "entregas-parciales" ? canSeeModule(session?.user?.email, deniedModules, "entregas") && accessAllows(previewAccess, "entregas", "Entregas parciales") : canSeeModule(session?.user?.email, deniedModules, module) && accessAllows(previewAccess, module)), [session?.user?.email, deniedModules, previewAccess]);
+  // 02/12 (Diego): «Tambores y máquinas» lo ven Gerencia, Expedición y los administradores (no es un módulo del menú).
+  const allowsHomeModule = useCallback((module) => (module === "tambores" ? ["expedicion", "gerencia", "admin"].includes(previewAccess?.role || "admin") : module === "entregas-parciales" ? canSeeModule(session?.user?.email, deniedModules, "entregas") && accessAllows(previewAccess, "entregas", "Entregas parciales") : canSeeModule(session?.user?.email, deniedModules, module) && accessAllows(previewAccess, module)), [session?.user?.email, deniedModules, previewAccess]);
   const pickPreviewRole = (role) => {
     setPreviewRole(role);
     try { localStorage.setItem(PREVIEW_ROLE_KEY, role); } catch { /* sin almacenamiento */ }
@@ -892,6 +894,7 @@ export default function App() {
             showWeekly={canSeeWeeklySummary(session?.user?.email)}
             isAdmin={isChannelAdmin(session?.user?.email)}
             allowsModule={allowsHomeModule}
+            renderTambores={onlineConfigured && session ? () => <Suspense fallback={<Splash text="Cargando tambores…" />}><TamboresMaquinas supabase={supabase} /></Suspense> : null}
             renderTablero={onlineConfigured && session ? () => <Suspense fallback={<Splash text="Cargando el tablero…" />}><TableroDeposito supabase={supabase} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /></Suspense> : null}
             homeLayout={data.homeLayout}
             onHomeLayout={setHomeLayout}

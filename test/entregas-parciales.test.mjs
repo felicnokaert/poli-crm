@@ -188,3 +188,17 @@ test('pendientes y parciales (02/12): resumen por cliente, semáforo, «se llev�
   assert.equal(puedeVerMontos({ rol: 'comercial', email: 'otro@x' }, c), false);
   assert.equal(puedeVerMontos({ rol: 'expedicion', esAdmin: true }, c), false);
 });
+
+test('2/12: más de 7 días = cerrado solo (solo en pantalla); se pueden volver a ver', async () => {
+  const { cerrarSolos } = await import('../src/entregas-parciales.mjs');
+  const res = { clientes: [{ cliente: 'X', facturas: [
+    { id: 'f1', fecha: '2026-11-20', estado: 'pendiente', pendiente: 3, lineas: [{ facturado: 3, pendiente: 3 }] },
+    { id: 'f2', fecha: '2026-12-01', estado: 'parcial', pendiente: 1, lineas: [{ facturado: 2, pendiente: 1 }] },
+  ], remitos: [{ id: 'r1', fecha: '2026-11-10', estado: 'sin-factura' }, { id: 'r2', fecha: '2026-12-01', estado: 'por-confirmar' }], pendiente: 2, sinFactura: 1, porConfirmar: 1 }], alertas: { facturasPendientes: 2, remitosSinFactura: 1, porConfirmar: 1 } };
+  const out = cerrarSolos(res, { hoy: '2026-12-02' });
+  assert.equal(out.cerradosSolos, 2);
+  assert.deepEqual(out.alertas, { facturasPendientes: 1, remitosSinFactura: 0, porConfirmar: 1 });
+  assert.equal(out.clientes[0].facturas[0].estado, 'cerrada-sola');
+  assert.equal(out.clientes[0].facturas[0].lineas[0].pendiente, 0);
+  assert.equal(res.clientes[0].facturas[0].estado, 'pendiente', 'no toca los datos originales');
+});

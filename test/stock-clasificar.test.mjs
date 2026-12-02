@@ -40,14 +40,15 @@ test('2/12 Clasificar: fila para la base y filtros', () => {
   assert.deepEqual(filtrarClasificar(rows, config, 'tambores').map((r) => r.sku), ['A']);
 });
 
-test('2/12 Clasificar: familia y tipo (combo con desglose de Dosificado) solo viajan si se cargaron', async () => {
+test('2/12 Clasificar: familia y tipo (combo con desglose de Dosificado)', async () => {
   const { tipoDe, desglose, filaParaGuardar, filtrarClasificar } = await import('../src/stock-clasificar.mjs');
   assert.equal(tipoDe({}, true), 'combo', 'un kit de Dosificado es combo aunque no se marque');
   assert.equal(tipoDe({ tipo: 'producto' }, true), 'producto', 'lo marcado a mano manda');
   assert.equal(tipoDe({}, false), 'producto');
   assert.deepEqual(desglose({ componentes: [{ descripcion: 'CATALIZADOR', kg: '0,3' }, { descripcion: 'Envase', kg: 1, unidad: 'u' }] }), [{ descripcion: 'CATALIZADOR', sku: '', cantidad: 0.3, unidad: 'kg' }, { descripcion: 'Envase', sku: '', cantidad: 1, unidad: 'u' }]);
-  const sin = filaParaGuardar('a', { um: 'Tambor' });
-  assert.ok(!('familia' in sin) && !('tipo' in sin), 'sin cargar no se mandan (la base todavía puede no tener las columnas)');
+  const sin = filaParaGuardar('a', { um: 'Tambor', familia: '' });
+  assert.equal(sin.familia, null, 'vacío = vuelve a la del catálogo');
+  assert.equal(sin.tipo, null);
   const con = filaParaGuardar('a', { familia: 'Poliuretano', tipo: 'combo' });
   assert.equal(con.familia, 'Poliuretano'); assert.equal(con.tipo, 'combo');
   assert.deepEqual(filtrarClasificar([{ sku: 'A', tipo: 'combo' }, { sku: 'B', tipo: 'producto' }], new Map(), 'combos').map((r) => r.sku), ['A']);

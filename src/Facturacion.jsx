@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Pager, usePaged } from "./Pager.jsx";
+import { isDraftComprobante, withoutDrafts } from "./contabilium-draft.mjs";
 import { accessAllows, tabSubs } from "./team-access.mjs";
 import { AGING, COMPANIES, KINDS, agingMatches, balancesByClient, companyLabel, currencyOf, billingTotals, groupForPeriod, kindFilter, kindPrefix, money, periodLabel, pointsOfSale, signed, splitPointOfSale, periodRange } from "./billing-view.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
@@ -87,7 +88,7 @@ function Vouchers({ supabase, fixedKind = "" }) {
             return (
               <tr key={`${row.company}-${row.id}`}>
                 <td data-label="Fecha">{shortDate(row.fecha)}</td>
-                <td data-label="Comprobante"><strong>{row.tipo}</strong> {row.numero}</td>
+                <td data-label="Comprobante"><strong>{row.tipo}</strong> {row.numero}{isDraftComprobante(row) && <> <span className="badge warn" title="Guardado en Contabilium sin emitir: no cuenta como venta">Borrador</span></>}</td>
                 <td data-label="Cliente">{row.cliente || "—"}</td>
                 <td data-label="Empresa" className="small">{companyLabel(row.company)}</td>
                 <td data-label="Total" className={`num${signed(row) < 0 ? " billing-credit" : ""}`}>{money(signed(row), currency)}</td>
@@ -183,7 +184,7 @@ function Balances({ supabase }) {
       try {
         const all = [];
         for (let from = 0; from < 10000; from += 1000) {
-          const { data, error } = await supabase.from("contabilium_comprobantes").select("company,cliente_id,cliente,tipo,fecha,saldo,moneda:raw->>IDMoneda").gt("saldo", 0.5).or("tipo.like.FC%,tipo.like.ND%").order("fecha").range(from, from + 999);
+          const { data, error } = await withoutDrafts(supabase.from("contabilium_comprobantes").select("company,cliente_id,cliente,tipo,fecha,saldo,moneda:raw->>IDMoneda").gt("saldo", 0.5).or("tipo.like.FC%,tipo.like.ND%")).order("fecha").range(from, from + 999);
           if (error) throw error;
           all.push(...(data || []));
           if (!data || data.length < 1000) break;

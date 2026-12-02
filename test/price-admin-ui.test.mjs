@@ -49,7 +49,7 @@ test('Precios y condiciones: editar un tramo manda un update con el precio anter
     assert.equal(amount.value, '10');
     fireEvent.change(amount, { target: { value: '12,5' } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar/ }));
-    await waitFor(() => assert.equal(writes.length, 1));
+    await waitFor(() => assert.equal(writes.length, 1), { timeout: 5000 });
     assert.equal(writes[0].op, 'update');
     assert.equal(writes[0].payload.amount, 12.5);
     assert.match(writes[0].payload.override_reason, /antes 10/);

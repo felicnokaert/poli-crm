@@ -2946,3 +2946,25 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 
 /* 02/12: Tablero del depósito en el Inicio (Expedición) */
 .tablero-inicio { padding: 0; overflow: hidden; }
+
+/* 02/12: Stock → Clasificar (Diego) */
+.clasif { display: grid; gap: 10px; }
+.clasif-barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.clasif-masivo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-panel-bg); position: sticky; top: 0; z-index: 5; }
+.clasif-masivo select, .clasif-masivo input { min-height: 40px; }
+.clasif-scroll { overflow-x: auto; max-width: 100%; }
+.clasif-tabla { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.clasif-tabla th, .clasif-tabla td { padding: 6px 8px; border-bottom: 1px solid var(--color-border); text-align: left; vertical-align: top; }
+.clasif-tabla thead th { font-size: var(--fs-xs); text-transform: uppercase; color: var(--color-text-gray); white-space: nowrap; }
+.clasif-tabla tr.ok td:first-child { box-shadow: inset 3px 0 0 #1f9d55; }
+.clasif-prod { min-width: 180px; max-width: 320px; }
+.clasif-prod span { display: block; color: var(--color-text-gray); font-size: var(--fs-xs); }
+.clasif-tabla select, .clasif-pres input { min-height: 36px; max-width: 160px; }
+.clasif-pres { min-width: 170px; }
+.clasif-sug { display: block; margin-top: 4px; border: 0; background: none; color: var(--brand-red); font-size: var(--fs-xs); cursor: pointer; padding: 2px 0; text-decoration: underline; }
+.clasif-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.clasif-chip { border: 1px solid var(--color-border); background: var(--color-panel-bg); color: inherit; border-radius: 999px; padding: 4px 9px; font-size: var(--fs-xs); cursor: pointer; min-height: 30px; }
+.clasif-chip:hover { border-color: var(--brand-red); }
+.clasif-tilde { display: inline-grid; place-items: center; min-width: 36px; min-height: 36px; cursor: pointer; }
+.clasif-tilde input { width: 20px; height: 20px; cursor: pointer; }
+.clasif-tilde.sin-decidir input { opacity: .45; }

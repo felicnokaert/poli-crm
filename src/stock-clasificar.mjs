@@ -1,0 +1,114 @@
+// 02/12 (Diego, con OK de Felipe): clasificar cada SKU de la hoja de Stock. Se guarda en stock_sku_config (base del CRM):
+//   um (unidad de medida), presentacion (cuánto trae cada una), tambor_maquina, conteo y dosificado (tildes).
+// Felipe: «no todos los tambores son lo mismo, ni todas las tiras»: la presentación es por SKU. Y «si tocaste tambor, que
+// aparezcan las opciones de los kg»: al elegir la unidad se ofrecen presentaciones (las que Diego ya usó con esa unidad
+// primero, después las habituales). Lógica pura (la pantalla es StockClasificar.jsx).
+
+export const UNIDADES = ['Tambor', 'Bidón', 'Balde', 'Tira', 'Caja', 'Rollo', 'Bolsa', 'Pomo', 'Lata', 'Kit', 'Máquina', 'Unidad'];
+
+// Presentaciones habituales por unidad (se suman a las que ya cargó Diego).
+export const PRESENTACIONES = {
+  Tambor: ['200 kg', '210 kg', '220 kg', '225 kg', '240 kg', '250 kg', '1000 kg (IBC)'],
+  Bidón: ['5 L', '10 L', '20 L', '25 kg'],
+  Balde: ['4 kg', '10 kg', '20 kg', '10 L', '20 L'],
+  Tira: ['6 unidades', '10 unidades', '12 unidades', '20 unidades', '24 unidades'],
+  Caja: ['6 unidades', '12 unidades', '24 unidades', '50 unidades', '100 unidades'],
+  Rollo: ['4 m', '6 m', '10 m', '25 m', '50 m', '1 m x 10 m'],
+  Bolsa: ['1 kg', '5 kg', '10 kg', '25 kg'],
+  Pomo: ['300 ml', '500 ml', '750 ml', '1 kg'],
+  Lata: ['1 L', '4 L', '18 L', '1 kg', '4 kg'],
+  Kit: ['1 kit'],
+  Máquina: ['1 máquina'],
+  Unidad: ['1 unidad'],
+};
+
+// Unidades que van a «Tambores y máquinas» por defecto (Diego lo puede destildar).
+export const VA_A_TAMBORES = new Set(['Tambor', 'Máquina']);
+
+const sinTilde = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+export const normSku = (sku) => String(sku || '').trim().toUpperCase();
+
+/** Unidad sugerida por el nombre del producto (o '' si no se puede adivinar). Solo sugiere: decide Diego. */
+export function sugerirUnidad(nombre = '', sku = '') {
+  const t = ` ${sinTilde(nombre)} ${sinTilde(sku)} `;
+  if (/\btambor|\btbr\b|\bibc\b/.test(t)) return 'Tambor';
+  if (/\bbidon/.test(t)) return 'Bidón';
+  if (/\bbalde/.test(t)) return 'Balde';
+  if (/\brollo|\bbobina/.test(t)) return 'Rollo';
+  if (/\btira\b/.test(t)) return 'Tira';
+  if (/\bcaja\b/.test(t)) return 'Caja';
+  if (/\bbolsa\b|\bsaco\b/.test(t)) return 'Bolsa';
+  if (/\bmaquina|\bproporcionadora|\bpm-?\d{3}/.test(t)) return 'Máquina';
+  if (/\bkit\b/.test(t)) return 'Kit';
+  if (/\bpomo|\baerosol|\bspray\b|\bcartucho/.test(t)) return 'Pomo';
+  if (/\blata\b/.test(t)) return 'Lata';
+  return '';
+}
+
+/** Presentación sugerida por el nombre (kg, litros, metros, unidades por pack), o ''. */
+export function sugerirPresentacion(nombre = '', unidad = '') {
+  const t = sinTilde(nombre);
+  const kg = t.match(/(\d+(?:[.,]\d+)?)\s*(kg|kilos?)\b/);
+  if (kg) return `${kg[1].replace('.', ',')} kg`;
+  const l = t.match(/(\d+(?:[.,]\d+)?)\s*(l|lts?|litros?)\b/);
+  if (l) return `${l[1].replace('.', ',')} L`;
+  const m = t.match(/(\d+(?:[.,]\d+)?)\s*(m|mts?|metros?)\b/);
+  if (m && ['Rollo', 'Tira', ''].includes(unidad)) return `${m[1].replace('.', ',')} m`;
+  const pack = t.match(/\bx\s*(\d{1,3})\b/);
+  if (pack && ['Tira', 'Caja', ''].includes(unidad)) return `${pack[1]} unidades`;
+  return '';
+}
+
+/** Opciones de presentación para una unidad: primero las que ya se usaron con esa unidad (más usadas primero),
+ *  después las habituales. config: Map sku → fila guardada. */
+export function opcionesPresentacion(unidad = '', config = new Map()) {
+  if (!unidad) return [];
+  const usadas = new Map();
+  for (const fila of config.values()) {
+    if (fila?.um === unidad && fila.presentacion) usadas.set(fila.presentacion, (usadas.get(fila.presentacion) || 0) + 1);
+  }
+  const propias = [...usadas.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es', { numeric: true })).map(([p]) => p);
+  return [...new Set([...propias, ...(PRESENTACIONES[unidad] || [])])].slice(0, 10);
+}
+
+/** ¿Está clasificado? Con unidad y presentación alcanza (los tildes pueden quedar sin decidir). */
+export const clasificado = (fila) => Boolean(fila?.um && fila?.presentacion);
+
+/** Cambio de una fila: al elegir Tambor o Máquina por primera vez se tilda «Tambores y máquinas»; si la presentación
+ *  estaba vacía y el nombre la dice, se completa. Devuelve la fila nueva (no la guarda). */
+export function aplicarCambio(anterior = {}, cambio = {}, nombre = '') {
+  const fila = { ...anterior, ...cambio };
+  if ('um' in cambio && cambio.um && cambio.um !== anterior.um) {
+    if (VA_A_TAMBORES.has(cambio.um) && anterior.tambor_maquina == null) fila.tambor_maquina = true;
+    if (!fila.presentacion) fila.presentacion = sugerirPresentacion(nombre, cambio.um) || '';
+  }
+  return fila;
+}
+
+/** Filas para la base (una por SKU), sin campos de más. */
+export function filaParaGuardar(sku, fila = {}, quien = '') {
+  const txt = (v, max) => { const s = String(v ?? '').trim().slice(0, max); return s || null; };
+  const tri = (v) => (v === true ? true : v === false ? false : null);
+  return {
+    sku: normSku(sku),
+    um: txt(fila.um, 30),
+    presentacion: txt(fila.presentacion, 80),
+    tambor_maquina: fila.tambor_maquina === true,
+    conteo: tri(fila.conteo),
+    dosificado: tri(fila.dosificado),
+    updated_at: new Date().toISOString(),
+    updated_by: String(quien || '').slice(0, 120) || null,
+  };
+}
+
+/** Filtro de la pestaña: 'sin' (sin clasificar), 'con' (clasificados), 'tambores', '' (todos). */
+export function filtrarClasificar(rows = [], config = new Map(), estado = '') {
+  if (!estado) return rows;
+  return rows.filter((row) => {
+    const fila = config.get(normSku(row.sku));
+    if (estado === 'sin') return !clasificado(fila);
+    if (estado === 'con') return clasificado(fila);
+    if (estado === 'tambores') return fila?.tambor_maquina === true;
+    return true;
+  });
+}

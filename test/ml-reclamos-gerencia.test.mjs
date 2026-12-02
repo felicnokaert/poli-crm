@@ -90,3 +90,13 @@ test('Reclamos lo ve Gerencia (y admin); Expedición y depósito no', () => {
   assert.ok(etiquetasTabs({ role: 'admin' }).includes('reclamos'));
   assert.ok(!etiquetasTabs({ role: 'expedicion' }).includes('reclamos'));
 });
+
+test('reporte: cada caso trae la misma fila que «Etiquetas escaneadas» del archivo en vivo', async () => {
+  const { filaEscaneo, porPublicacion } = await import('../src/logistica/reclamos-causas.mjs');
+  const r = { claim_id: 'msg-1', tipo: 'mensaje', shipment_id: '48683186551', preparo: 'Juan M.', preparado_at: '2026-12-01T13:44:04Z', deposito: 'Villa Domínico', cuenta: 'POLIPLAST SRL', categoria: 'preparacion', motivo_codigo: 'mensaje_otro', lineas: [{ qty: 1, sku: 'KT-PS-3EASY+LIMPIADOR', titulo: 'Kit Easyspray Penosil Aislacion Termoacustica +limpiador', item_id: 'MLA4143369156' }] };
+  const e = filaEscaneo(r, r.lineas[0]);
+  assert.deepEqual([e.fecha, e.hora, e.envio, e.escaneo, e.deposito, e.empresa, e.sku, e.publicacion, e.cant, e.estado], ['01/12/2026', '10:44:04', '48683186551', 'Juan M.', 'Villa Domínico', 'POLIPLAST SRL', 'KT-PS-3EASY+LIMPIADOR', 'MLA4143369156', 1, 'Preparado']);
+  assert.equal(e.link, 'https://articulo.mercadolibre.com.ar/MLA-4143369156');
+  assert.equal(porPublicacion([r])[0].casos[0].escaneo.envio, '48683186551');
+  assert.equal(filaEscaneo({}, {}).estado, 'Sin escaneo');
+});

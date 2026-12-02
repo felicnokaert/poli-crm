@@ -205,6 +205,8 @@ Plan por etapas, de menos a más riesgo. Cada paso que emite comprobantes reales
 4. Las pantallas viejas siguen existiendo un tiempo, hasta que el equipo se acostumbre.
 - Ojo: hay otro chat reordenando el menú y los roles (gerencia, jefe_ventas). El panel tiene que encajar con ese orden. Lo coordina el orquestador cuando Felipe lo apruebe.
 
+**A futuro, también adentro del panel** (Felipe, 2/12): **Historial de chats** y **Por revisar** (WhatsApp, hoy en pausa). En el caso de Felipe van en su panel. Así todo lo comercial queda unificado y nadie anda navegando por todos lados.
+
 **Decisiones de Felipe (2/12)**
 - **Objetivos:** no son automáticos. Arrancan VACÍOS para todos, menos Felipe, que ya los usa. Sin objetivo, el Resumen muestra solo lo vendido y la comisión, sin barra de avance.
 - **Comisión:** cada comercial ve su comisión estimada («más o menos saben»).
@@ -218,6 +220,54 @@ Plan por etapas, de menos a más riesgo. Cada paso que emite comprobantes reales
 - Prospección deja de estar suelta en el menú y queda adentro de Ventas: ¿de acuerdo?
 - ~~Objetivos y comisión visible~~: resuelto el 2/12 (arriba).
 - ¿Quién carga el objetivo de cada vendedor: él mismo, la jefa de ventas o Felipe?
+
+## Idea: un panel por área (Felipe, 2/12)
+
+Lo mismo que el panel del vendedor, para cada área: **Ventas (comercial)**, **Logística** y **Administración**. Cada persona entra a su panel y tiene ahí lo que usa todos los días. «A veces más es menos.»
+
+**Cómo lo ordenaría: por área, con lo compartido una sola vez**
+Todo se relaciona con todo, pero eso no quiere decir que todo tenga que estar en todos lados. La regla:
+1. **Cada panel muestra «lo mío y lo de hoy»** de esa área: lo que la persona tiene que hacer, no todos los datos de la empresa.
+2. **Las fichas son compartidas y únicas**: cliente, producto y pedido. Desde cualquier panel se abre la misma ficha del cliente (con sus ventas, saldos, entregas y chats) o del producto (con stock, costo y precio). No se repiten pantallas por área.
+3. **Lo que cruza áreas aparece como aviso, no como pantalla duplicada**:
+   - Logística ve «pedido sin factura».
+   - Administración ve «factura sin entrega».
+   - Ventas ve «tu pedido salió, avisale al cliente».
+
+**Qué iría en cada panel** (primera idea, para charlar)
+- **Ventas / Comercial**:
+  - Resumen y comisión.
+  - Mis ventas.
+  - Prospección.
+  - Me deben.
+  - Mis cotizaciones.
+  - Mis entregas.
+  - Chats y Por revisar (a futuro).
+- **Logística**:
+  - Hoy: pedidos a preparar, etiquetas de ML y cortes.
+  - Entregas y expedición.
+  - Conteo y dosificado.
+  - Stock: se termina y para reponer.
+  - Compras: mercadería en camino y recibir.
+  - Depósito 3D (a futuro).
+- **Administración**:
+  - Hoy: facturas por emitir y borradores, cobranzas del día.
+  - Facturación.
+  - Recibos y cajas.
+  - Saldos de todos.
+  - Compras: facturas de proveedores y pagos.
+  - Costos y precios.
+- **Gerencia / Felipe y David**: un resumen de las tres áreas, y desde ahí se entra a cualquiera.
+
+**En qué orden lo haría**
+1. **Ventas primero**: ya está pensado y es lo que más se usa.
+2. **Logística**: ya tiene casi todo junto en su chat (conteo, etiquetas, entregas). Falta ordenarlo como panel.
+3. **Administración**: depende de Recibos y de facturación, que están en mudanza y diseño.
+4. **Gerencia**: al final, porque es el resumen de los otros tres.
+
+**Cuidado**
+- No mover todo de golpe: cada panel convive con el menú actual hasta que el equipo se acostumbre.
+- El orden del menú y los roles (gerencia, jefe_ventas, depósito) lo está armando otro chat: estos paneles tienen que salir de ese mismo orden, coordinado por el orquestador.
 
 ## Etapas
 

@@ -108,6 +108,9 @@ export function filaParaGuardar(sku, fila = {}, quien = '') {
     // familia y tipo (vacío = la del catálogo / la automática)
     familia: txt(fila.familia, 60),
     tipo: fila.tipo === 'producto' || fila.tipo === 'combo' ? fila.tipo : null,
+    // 02/12 (Depósito 3D con stock real): medidas de la caja y unidades por caja. Solo si la fila las trae (sin la
+    // migración 20261202_stock_sku_config_caja la base no tiene esas columnas).
+    ...(CAMPOS_CAJA.some((k) => k in fila) ? medidasCaja(fila) : {}),
     updated_at: new Date().toISOString(),
     updated_by: String(quien || '').slice(0, 120) || null,
   };
@@ -142,4 +145,12 @@ export function filtrarMas(rows = [], config = new Map(), f = {}, ubicDe = () =>
     }
     return true;
   });
+}
+
+export const CAMPOS_CAJA = ['caja_alto_cm', 'caja_ancho_cm', 'caja_largo_cm', 'unidades_por_caja'];
+/** Medidas de la caja saneadas: cm entre 1 y 300 (vacío = null), unidades por caja entero ≥ 1. */
+export function medidasCaja(fila = {}) {
+  const cm = (v) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n >= 1 && n <= 300 ? Math.round(n * 10) / 10 : null; };
+  const u = Math.round(Number(fila.unidades_por_caja));
+  return { caja_alto_cm: cm(fila.caja_alto_cm), caja_ancho_cm: cm(fila.caja_ancho_cm), caja_largo_cm: cm(fila.caja_largo_cm), unidades_por_caja: Number.isFinite(u) && u >= 1 ? Math.min(u, 10000) : null };
 }

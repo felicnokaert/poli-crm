@@ -181,6 +181,8 @@ export interface DatosCambio {
   bloqueo_detalle?: string | null
   stock_estimado?: string | null
   fecha_despacho?: string
+  /** Quién lo despachó (lista de operarios), cuando se marca desde una cuenta con nombre. */
+  despacho_operador?: string
   n_guia?: string | null
   bultos?: number | null
   expreso_id?: string | null

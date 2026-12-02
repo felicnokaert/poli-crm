@@ -11,6 +11,7 @@ import Devoluciones from './Devoluciones.jsx';
 import Reclamos from './Reclamos.jsx';
 import { cortesDeHoy, cortesPorLlegada, equipo, despachoDe, historicoCortes, sumaHistorico } from './tableroCortes.mjs';
 import { ATAJOS_HIST, MAX_DIAS_HIST, rangoHist, rangoValido, totalesHist } from './historico-rango.mjs';
+import { nombreOperario } from './operarios.mjs';
 import { buscarPendientes, filtrarEnvios, preparadoresDe, conFamilias, conUbicacionSku, filtrarPreparar, opcionesFiltro, ordenar, queFaltaPreparar, ubicacionesDe, PREPARADORES, ZONAS } from './preparar.mjs';
 
 // Etiquetas NATIVA de Poliplast App (28/11, Felipe: «una sola app, como Contabilium»). Es la misma pantalla de la app de conteo
@@ -82,7 +83,8 @@ async function cargarEscaneos() {
   const desde = new Date(Date.now() - 3 * 86400000).toISOString();
   const { data, error } = await supabase.from('etq_escaneos').select('envio,por,creado,estado,cuenta,lineas,aviso,origen,deposito').gte('creado', desde).order('creado', { ascending: false }).limit(1000);
   if (error) throw error;
-  return data;
+  // 02/12: un solo nombre por preparador (lista de operarios), sin reescribir lo guardado
+  return (data || []).map((e) => ({ ...e, por: nombreOperario(e.por) }));
 }
 
 /* sonido corto distinto por resultado (el depósito es ruidoso): OK agudo, duplicado doble, error grave */
@@ -590,7 +592,7 @@ function Pendientes({ porId, escaneos, avisar, admin = null }) {
 
 /* ---------------- «Qué falta preparar (unidades)» con preparador, zona y pasillo (pedido de Diego, 01/12) ---------------- */
 
-function QueFaltaPreparar({ envios, hechos, lineasPor, admin, avisar, vacio = false }) {
+export function QueFaltaPreparar({ envios, hechos, lineasPor, admin, avisar, vacio = false }) {
   const [ubicValor, setUbicValor] = useState(null);
   const [orden, setOrden] = useState('preparador');
   const [filtro, setFiltro] = useState({ prep: '', zona: '', q: '' });
@@ -675,12 +677,13 @@ function QueFaltaPreparar({ envios, hechos, lineasPor, admin, avisar, vacio = fa
                 <tr>
                   <th scope="col">SKU</th>
                   <th scope="col" className="prep-col-prod">Producto</th>
-                  <th scope="col" className="num">Hoy</th>
+                  <th scope="col" className="num prep-col-hoy">Hoy</th>
                   <th scope="col" className="num">Atras.</th>
                   <th scope="col" className="num">Total</th>
-                  <th scope="col">Preparador</th>
-                  <th scope="col">Zona</th>
-                  <th scope="col">Pasillo</th>
+                  <th scope="col" className="prep-col-ubic">Preparador</th>
+                  <th scope="col" className="prep-col-ubic">Zona</th>
+                  <th scope="col" className="prep-col-ubic">Pasillo</th>
+                  <th scope="col" className="prep-col-donde">Dónde</th>
                   {admin ? <th scope="col" className="prep-no-imprimir" aria-label="Editar" /> : null}
                 </tr>
               </thead>
@@ -690,12 +693,14 @@ function QueFaltaPreparar({ envios, hechos, lineasPor, admin, avisar, vacio = fa
                     <tr>
                       <td className="prep-sku">{f.sku}{f.producto ? <span className="prep-sku-prod">{f.producto}</span> : null}</td>
                       <td className="prep-producto prep-col-prod">{f.producto || '—'}</td>
-                      <td className="num">{f.hoy || ''}</td>
+                      <td className="num prep-col-hoy">{f.hoy || ''}</td>
                       <td className={'num' + (f.atrasadas ? ' prep-atr' : '')}>{f.atrasadas || ''}</td>
                       <td className="num"><b>{f.total}</b></td>
-                      <td>{f.prep || <span className="dz-muted">—</span>}</td>
-                      <td>{f.zona || <span className="dz-muted">—</span>}</td>
-                      <td>{f.pasillo || <span className="dz-muted">—</span>}</td>
+                      <td className="prep-col-ubic">{f.prep || <span className="dz-muted">—</span>}</td>
+                      <td className="prep-col-ubic">{f.zona || <span className="dz-muted">—</span>}</td>
+                      <td className="prep-col-ubic">{f.pasillo || <span className="dz-muted">—</span>}</td>
+                      {/* 02/12 (testeo a 390 px): en el celular, preparador y ubicación en una sola columna para que entre «Total» */}
+                      <td className="prep-col-donde">{[f.prep, [f.zona, f.pasillo].filter(Boolean).join('-')].filter(Boolean).join(' · ') || <span className="dz-muted">—</span>}</td>
                       {admin ? <td className="prep-no-imprimir"><button type="button" className="dz-link" onClick={() => abrirEdicion(f)}>{editando?.sku === f.sku ? 'Cerrar' : 'Editar'}</button></td> : null}
                     </tr>
                     {editando?.sku === f.sku ? (
@@ -712,7 +717,7 @@ function QueFaltaPreparar({ envios, hechos, lineasPor, admin, avisar, vacio = fa
                 ))}
               </tbody>
               <tfoot>
-                <tr><th scope="row">Total</th><td className="prep-col-prod" /><td className="num">{sumar('hoy')}</td><td className="num">{sumar('atrasadas')}</td><td className="num"><b>{sumar('total')}</b></td><td colSpan={admin ? 4 : 3} /></tr>
+                <tr><th scope="row">Total</th><td className="prep-col-prod" /><td className="num prep-col-hoy">{sumar('hoy')}</td><td className="num">{sumar('atrasadas')}</td><td className="num"><b>{sumar('total')}</b></td><td className="prep-col-ubic" colSpan={3} /><td className="prep-col-donde" />{admin ? <td /> : null}</tr>
               </tfoot>
             </table>
           </div>
@@ -850,7 +855,7 @@ function Tablero({ cortes, admin, despacho = null }) {
       supabase.from('etq_escaneos').select('envio,por,creado,estado,lineas,aviso,llegada').gte('creado', desde).order('creado', { ascending: false }).limit(5000),
       conTope(crm({ ruta: 'pending' }), 12000),
     ]);
-    const lista = data || [];
+    const lista = (data || []).map((e) => ({ ...e, por: nombreOperario(e.por) }));
     guardarLlegadas(lista.filter((e) => e.llegada).map((e) => [String(e.envio), e.llegada]));
     let faltan = null;
     if (r && r.ok) {

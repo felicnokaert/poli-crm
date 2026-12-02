@@ -65,7 +65,7 @@ test('reclamos: sincronizar arma el reclamo, lo vincula con el envío y con qui�
   assert.equal(fila.claim_id, '5621941541');
   assert.equal(fila.shipment_id, '48643395301');
   assert.equal(fila.categoria, 'preparacion');
-  assert.equal(fila.preparo, 'Juan M.');
+  assert.equal(fila.preparo, 'Juan');
   assert.equal(fila.deposito, 'Villa Domínico');
   assert.equal(fila.lineas[0].variacion, 'Color: Rojo');
   assert.ok(!('motivo_real' in fila) && !('nota' in fila) && !('estado' in fila), 'la sincronización nunca pisa lo que carga Diego');
@@ -113,10 +113,10 @@ test('reclamos (pantalla): filtros, resumen por quién preparó, lo que se guard
   assert.match(t, /Preparó: Juan M\./);
 });
 
-test('reclamos: pestaña nueva solo para administradores (Expedición y depósito no la ven hasta que Felipe la habilite)', () => {
+test('reclamos: administradores y Jefe de depósito (02/12, como la base); Expedición no', () => {
   assert.ok(etiquetasTabs({ role: 'admin' }).includes('reclamos'));
   assert.ok(!etiquetasTabs({ role: 'expedicion' }).includes('reclamos'));
-  assert.ok(!etiquetasTabs({ role: 'deposito' }).includes('reclamos'));
+  assert.ok(etiquetasTabs({ role: 'deposito' }).includes('reclamos'));
 });
 
 test('reclamos v2: también trae los cerrados recientes (ML cierra muchos en el día)', async () => {
@@ -154,7 +154,7 @@ test('reclamos v2: cargar a mano por número de envío (caso real 48683186551: s
   assert.deepEqual(out, { ok: true, claim_id: 'envio-48683186551', reclamo_ml: false, con_mensaje: true });
   const fila = store.writes.upsert[0];
   assert.equal(fila.tipo, 'manual');
-  assert.equal(fila.preparo, 'Juan M.');
+  assert.equal(fila.preparo, 'Juan');
   assert.equal(fila.resumen, 'Mensaje del cliente: Buenos días, no es lo que pedí.', 'solo lo que escribió el cliente');
   assert.equal(fila.lineas[0].sku, 'KT-PS-3EASY+LIMPIADOR');
   assert.equal(fila.estado, 'investigando');

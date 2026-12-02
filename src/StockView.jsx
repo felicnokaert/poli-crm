@@ -247,7 +247,7 @@ function StockRowPanel({ row, salidas, mov = {}, cbLoaded, canPrices, isAdmin, r
 }
 
 // 30/11 (Felipe): «Qué se termina» (antes en Compras) es una pestaña de Stock; solo la ve quien tiene Compras.
-export function StockView({ sectionLinks = [], supabase = null, isAdmin = false, runningOut = null, extraTabs = [], canPrices = false, userEmail = "", renderPriceEditor = null, saveCost = null, getFirma = null, persona = "" }) {
+export function StockView({ sectionLinks = [], supabase = null, isAdmin = false, runningOut = null, extraTabs = [], canPrices = false, userEmail = "", renderPriceEditor = null, saveCost = null, getFirma = null, persona = "", canClasificar = false }) {
   const [data, setData] = useState(null);
   const [cb, setCb] = useState({ map: new Map(), at: "", loaded: false });
   const [query, setQuery] = useState("");
@@ -516,8 +516,8 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
         // 01/12 (Felipe, boceto): Hoja · Condiciones · Se termina · Ajustar/Revisar · Productos y kits.
         const vistas = [["hoja", "Hoja"]];
         for (const tab of extraTabs.filter((item) => item.id === "condiciones")) vistas.push([tab.id, tab.label]);
-        // 02/12 (Diego): unidad, presentación y tildes por SKU. Solo administradores (la base también lo controla).
-        if (isAdmin && supabase?.from) vistas.push(["clasificar", "Clasificar"]);
+        // 02/12 (Diego): unidad, presentación y tildes por SKU. Administradores y Jefe de depósito (la base también lo controla).
+        if ((isAdmin || canClasificar) && supabase?.from) vistas.push(["clasificar", "Clasificar"]);
         if (cbHasDepots || (puedeEliminar && elim.filas.length)) vistas.push(["revision", "Ajustar / Revisar"]);
         // 02/12: «Productos y kits» ya no es pestaña: va dentro de Clasificar (Producto o Combo/kit con su desglose y el editor abajo)
         for (const tab of extraTabs.filter((item) => item.id !== "condiciones" && !(item.id === "productos" && isAdmin && supabase?.from))) vistas.push([tab.id, tab.label]);

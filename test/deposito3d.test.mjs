@@ -59,11 +59,12 @@ test('depósito 3D v2: racks de 3 niveles con 2 pallets por nivel, medidas está
   assert.deepEqual(maqueta(arm('vd'), m).etiquetas.map((e) => e.texto), ['Zona A', 'Zona B', 'Zona C', 'Zona D', 'Zona P', 'Sin ubicar']);
 });
 
-test('depósito 3D es módulo nuevo: solo administradores hasta que Felipe lo habilite', () => {
+test('depósito 3D es módulo nuevo: administradores y Jefe de depósito (02/12, perfil completo); el resto no', () => {
   assert.equal(accessAllows({ role: 'admin' }, 'deposito3d'), true);
-  for (const role of ['deposito', 'expedicion', 'comercial', 'administrativo']) assert.equal(accessAllows({ role }, 'deposito3d'), false, role);
+  assert.equal(accessAllows({ role: 'deposito' }, 'deposito3d'), true);
+  for (const role of ['expedicion', 'comercial', 'administrativo']) assert.equal(accessAllows({ role }, 'deposito3d'), false, role);
   assert.equal(accessAllows({}, 'deposito3d'), false, 'cuentas sin perfil tampoco');
-  assert.equal(accessAllows({ role: 'deposito', overrides: { deposito3d: true } }, 'deposito3d'), true, 'se habilita a mano');
+  assert.equal(accessAllows({ role: 'comercial', overrides: { deposito3d: true } }, 'deposito3d'), true, 'se habilita a mano');
 });
 
 test('2/12 galpón de Villa Domínico: todo adentro, nada pisa la losa y cada pasillo es tocable con su id', async () => {

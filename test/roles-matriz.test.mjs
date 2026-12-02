@@ -17,7 +17,7 @@ const EXPECTED = {
   jefe_ventas: ['academy', 'clients', 'dashboard', 'entregas', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'sales', 'settings', 'shopify', 'tasks'],
   comercial: ['academy', 'clients', 'dashboard', 'entregas', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'sales', 'settings', 'shopify', 'tasks'],
   administrativo: ['clients', 'compras', 'dashboard', 'entregas', 'facturacion', 'profile', 'recibos', 'settings', 'stock', 'tasks'],
-  deposito: ['academy', 'conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'gerencia', 'profile', 'settings', 'stock', 'tasks'],
+  deposito: ['academy', 'conteo', 'dashboard', 'deposito3d', 'dosificado', 'entregas', 'etiquetas', 'gerencia', 'profile', 'settings', 'stock', 'tasks'],
   expedicion: ['conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'profile'],
 };
 
@@ -65,8 +65,8 @@ test('las pantallas de configuración del equipo siguen siendo solo de administr
   for (const id of ['team', 'plan', 'avisos']) assert.ok(ADMIN_ONLY.includes(id), id);
 });
 
-test('Depósito 3D sigue siendo solo de administradores', () => {
-  for (const role of ROLES.filter((item) => item.id !== 'admin')) assert.equal(accessAllows({ role: role.id }, 'deposito3d'), false, role.id);
+test('Depósito 3D: administradores y Jefe de depósito, nadie más', () => {
+  for (const role of ROLES.filter((item) => !['admin', 'deposito'].includes(item.id))) assert.equal(accessAllows({ role: role.id }, 'deposito3d'), false, role.id);
 });
 
 test('los perfiles nuevos se marcan como pendientes en la base (CHECK de app_user_roles)', () => {

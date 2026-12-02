@@ -231,9 +231,16 @@
 .prep-tabla .dz-link { min-height: 0; padding: 0; font-size: 12px; line-height: 1.25; }
 @media (pointer: coarse) { .prep-tabla .dz-link { padding: 4px 6px; } }
 .prep-sku-prod { display: none; font-weight: 400; font-size: 11px; opacity: .75; white-space: normal; }
+/* 02/12 (testeo a 390 px): columna «Dónde» (preparador · zona-pasillo) solo en el celular */
+.prep-col-donde { display: none; }
 @media (max-width: 600px) {
   .prep-col-prod { display: none; }
-  .prep-sku-prod { display: block; max-width: 160px; min-width: 120px; }
+  .prep-col-hoy, .prep-col-ubic { display: none; }
+  .prep-col-donde { display: table-cell; font-size: 12px; }
+  .prep-sku-prod { display: block; max-width: 140px; min-width: 0; }
+  .prep-tabla .prep-sku { white-space: normal; overflow-wrap: anywhere; max-width: 140px; min-width: 100px; }
+  .prep-ctrl { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .prep-ctrl .dz-inp, .prep-ctrl .dz-btn { min-width: 0; }
   .prep-sku { white-space: nowrap; }
   .prep-ctrl { display: grid; grid-template-columns: 1fr 1fr; }
   .prep-ctrl .prep-buscar { grid-column: 1 / -1; }
@@ -244,7 +251,9 @@
 .prep-edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; margin: 6px 0; }
 .prep-fam { margin-top: 10px; }
 /* 01/12: en el celular las pestañas de Etiquetas bajan de línea (antes «Histórico» quedaba escondido a la derecha). */
-.logi-etq .logi-tabs{flex-wrap:wrap;overflow-x:visible}
+/* 02/12 (testeo por perfil): la regla general de pestañas del celular (styles.css, «nowrap !important») le ganaba a esta y
+   Expedición no veía «Cortes» sin deslizar. Más específica y también con !important: en Etiquetas las pestañas bajan de línea. */
+.logi-etq .logi-tabs,.logi-etq .segmented.logi-tabs{flex-wrap:wrap !important;overflow-x:visible !important;-webkit-mask-image:none !important;mask-image:none !important}
 /* Histórico: desde/hasta, totales y barras por día tocables */
 .etq-hist-fechas{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:8px;font-size:13px}
 .etq-hist-fechas label{display:flex;align-items:center;gap:6px}
@@ -283,7 +292,7 @@
   .prep-print-portal .dz-muted { color: #000; }
 }
 .etq-buscar { width: 100%; min-height: 44px; margin: 4px 0 8px; }
-@media print { .prep-print-portal .prep-sku-prod { display: none !important; } .prep-print-portal .prep-col-prod { display: table-cell !important; } }
+@media print { .prep-print-portal .prep-sku-prod, .prep-print-portal .prep-col-donde { display: none !important; } .prep-print-portal .prep-col-prod, .prep-print-portal .prep-col-hoy, .prep-print-portal .prep-col-ubic { display: table-cell !important; } .prep-print-portal .prep-sku { white-space: nowrap; max-width: none; } }
 .etq-btn-preparar { width: 100%; min-height: 44px; margin: 4px 0 10px; }
 .etq-act-fila { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
 .etq-refrescar { width: 44px; height: 44px; border-radius: 50%; border: 0; background: transparent; color: inherit; font-size: 24px; line-height: 1; cursor: pointer; display: inline-grid; place-items: center; }

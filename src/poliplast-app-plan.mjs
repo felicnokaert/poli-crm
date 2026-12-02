@@ -13,7 +13,7 @@ export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-de
 // 30/11 (Felipe): el «Histórico» de cortes lo ven los administradores y el jefe de logística (rol Jefe de depósito) sin tildarlo a mano.
 // 02/12 (Felipe): «Reclamos» (pedidos con problemas y el reporte por publicación) lo ve Gerencia además de los admins.
 export const OPT_IN_ROLES = {
-  'etiquetas.historico': ['deposito', 'gerencia'], 'etiquetas.reclamos': ['gerencia'],
+  'etiquetas.historico': ['deposito', 'gerencia'], 'etiquetas.reclamos': ['gerencia', 'deposito'],
   ...Object.fromEntries(GERENCIA_KEYS.map((key) => [key, key === 'gerencia.reclamos' ? ['gerencia', 'deposito'] : ['gerencia']])),
 };
 // No son pestañas propias: solo permisos (se ven dentro de otra pestaña).
@@ -102,7 +102,8 @@ export const ROLES = [
   {
     id: 'deposito', label: 'Jefe de depósito',
     // 02/12: Gerencia solo con la pestaña Reclamos (el resto de Gerencia arranca apagado, ver OPT_IN).
-    modules: ['dashboard', 'gerencia', 'stock', 'entregas', 'etiquetas', 'conteo', 'dosificado', 'tasks', 'academy', 'settings'],
+    // 02/12 (testeo por perfil): + Depósito 3D (lo arma y mueve el depósito; el stock no se edita).
+    modules: ['dashboard', 'gerencia', 'stock', 'deposito3d', 'entregas', 'etiquetas', 'conteo', 'dosificado', 'tasks', 'academy', 'settings'],
   },
   {
     id: 'expedicion', label: 'Expedición',

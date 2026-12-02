@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { adminFetch } from "./admin-api.mjs";
 import { sellerDirectory } from "./seller-directory.mjs";
+import { withoutDrafts } from "./contabilium-draft.mjs";
 
 // Datos → Contabilium → Vendedores (1/12, solo administradores). Los comprobantes traen IDVendedor (un número):
 // «Buscar nombres en Contabilium» prueba la API (solo lee) y, si no trae nombres, se escriben a mano acá.
@@ -50,7 +51,7 @@ export function SellersPanel({ session, supabase }) {
     if (!supabase) return;
     try {
       const from = new Date(Date.now() - DAYS * 86400000).toISOString().slice(0, 10);
-      const comps = await readPaged(() => supabase.from("contabilium_comprobantes").select("company,id,vendedor:raw->>IDVendedor,pv:raw->>PuntoVenta").gte("fecha", from).order("id"));
+      const comps = await readPaged(() => withoutDrafts(supabase.from("contabilium_comprobantes").select("company,id,vendedor:raw->>IDVendedor,pv:raw->>PuntoVenta").gte("fecha", from)).order("id"));
       let saved = {};
       try {
         const { data } = await supabase.from("crm_system_status").select("detail").eq("key", "contabilium-vendedores").maybeSingle();

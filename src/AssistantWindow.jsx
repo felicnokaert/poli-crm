@@ -1,4 +1,5 @@
 import { asksOps, asksTacos, opsContext } from "./assistant-ops.mjs";
+import { withoutDrafts } from "./contabilium-draft.mjs";
 import { useOpsAlerts } from "./hooks/useOpsAlerts.js";
 import { answerHasGap } from "./assistant-training.mjs";
 import { asksClient, clientCards, clientContext, clientWords } from "./assistant-client.mjs";
@@ -190,7 +191,7 @@ async function fetchPurchases(supabase, words = [], cuit = null) {
   const columns = "company,tipo,numero,fecha,cliente,total,saldo";
   const byName = () => {
     if (!key) return Promise.resolve({ data: [] });
-    let request = supabase.from("contabilium_comprobantes").select(columns);
+    let request = withoutDrafts(supabase.from("contabilium_comprobantes").select(columns));
     for (const word of key.split(" ")) request = request.ilike("cliente", `%${word}%`);
     return Promise.resolve(request.order("fecha", { ascending: false }).limit(300));
   };
@@ -201,7 +202,7 @@ async function fetchPurchases(supabase, words = [], cuit = null) {
     const found = [];
     for (const company of [...new Set(fichas.map((ficha) => ficha.company))]) {
       const ids = fichas.filter((ficha) => ficha.company === company).map((ficha) => ficha.id);
-      const { data } = await supabase.from("contabilium_comprobantes").select(columns).eq("company", company).in("cliente_id", ids).order("fecha", { ascending: false }).limit(300);
+      const { data } = await withoutDrafts(supabase.from("contabilium_comprobantes").select(columns).eq("company", company).in("cliente_id", ids)).order("fecha", { ascending: false }).limit(300);
       found.push(...(data || []));
     }
     return found.length ? { data: found } : null;

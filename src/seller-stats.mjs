@@ -1,3 +1,4 @@
+import { isDraftComprobante } from './contabilium-draft.mjs';
 // Ventas por vendedor (1/12, pedido de Felipe para Ventas y Gerencia). Función compartida y pura: recibe comprobantes
 // de Contabilium (con el vendedor ya sacado de raw.IDVendedor) y sus renglones (contabilium_items), y devuelve por
 // vendedor: USD, ARS, comprobantes, clientes distintos, ticket promedio y unidades. La COT cuenta como venta (30/11);
@@ -24,6 +25,7 @@ export function sellerStats({ comprobantes = [], items = [], names = {}, from = 
   for (const comp of comprobantes) {
     const day = String(comp.fecha || '').slice(0, 10);
     if ((from && day < from) || (to && day > to)) continue;
+    if (isDraftComprobante(comp)) continue; // 2/12: borrador de Contabilium, no es venta
     const tipo = String(comp.tipo || '');
     const lines = linesOf.get(`${comp.company}|${comp.id}`) || [];
     if (!lines.length && !SALE.test(tipo) && !CREDIT.test(tipo)) continue; // recibos, remitos, etc.

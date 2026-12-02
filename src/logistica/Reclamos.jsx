@@ -19,6 +19,9 @@ export default function Reclamos({ avisar = () => {} }) {
   const [actualizando, setActualizando] = useState(false);
   const [filtro, setFiltro] = useState({ vista: 'preparacion', estado: '', q: '', preparo: '' });
   const [abierto, setAbierto] = useState('');
+  const [cargando, setCargando] = useState(false);
+  const [manual, setManual] = useState({ envio: '', que: '' });
+  const [enviandoManual, setEnviandoManual] = useState(false);
 
   const cargar = useCallback(async () => {
     if (!crmDb?.from) { setError('Reclamos necesita estar conectado.'); setFilas([]); return; }
@@ -39,6 +42,25 @@ export default function Reclamos({ avisar = () => {} }) {
       await cargar();
     } catch { avisar('Sin conexión: probá de nuevo.', true); }
     setActualizando(false);
+  };
+
+  // 02/12 (envío 48683186551: el cliente escribió «no es lo que pedí» por mensajes, sin abrir reclamo): un problema se carga
+  // a mano por número de envío; el servidor completa cuenta, pedido, productos, mensaje del cliente y quién lo preparó.
+  const cargarManual = async (ev) => {
+    ev.preventDefault();
+    setEnviandoManual(true);
+    try {
+      const r = await adminFetch({ action: 'ml-reclamos', op: 'manual', envio: manual.envio, que_paso: manual.que });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok || !body.ok) avisar(body.error || `No se pudo cargar (${r.status}).`, true);
+      else {
+        avisar(body.reclamo_ml ? 'Ese envío SÍ tiene reclamo de Mercado Libre: quedó cargado con el reclamo.' : `Cargado${body.con_mensaje ? ', con el mensaje del cliente' : ''}.`);
+        setManual({ envio: '', que: '' }); setCargando(false);
+        setFiltro((f) => ({ ...f, estado: '', q: String(manual.envio).replace(/\D/g, '') }));
+        await cargar();
+      }
+    } catch { avisar('Sin conexión: probá de nuevo.', true); }
+    setEnviandoManual(false);
   };
 
   const guardar = async (r, cambios) => {
@@ -64,8 +86,26 @@ export default function Reclamos({ avisar = () => {} }) {
             <b>Pedidos con problemas</b>
             <div className="dz-muted">Reclamos de Mercado Libre de las 6 cuentas, con quién preparó el envío. {ultima ? `Actualizado el ${fecha(ultima)} a las ${hhmm(ultima)}` : ''}</div>
           </div>
-          <button type="button" className="dz-btn dz-secondary rec-act" disabled={actualizando} onClick={actualizar} aria-label="Actualizar reclamos" title="Traer los reclamos de Mercado Libre">{actualizando ? 'Actualizando…' : '↻ Actualizar'}</button>
+          <div className="rec-head-acc">
+            <button type="button" className="dz-btn dz-secondary rec-act" onClick={() => setCargando(!cargando)} aria-expanded={cargando}>＋ Cargar un problema</button>
+            <button type="button" className="dz-btn dz-secondary rec-act" disabled={actualizando} onClick={actualizar} aria-label="Actualizar reclamos" title="Traer los reclamos de Mercado Libre">{actualizando ? 'Actualizando…' : '↻ Actualizar'}</button>
+          </div>
         </div>
+        {cargando ? (
+          <form className="rec-manual" onSubmit={cargarManual}>
+            <div className="dz-muted">Para un problema SIN reclamo de Mercado Libre (lo avisó un comercial o el cliente escribió por mensajes). Con el número de envío se completa solo la cuenta, el pedido, los productos, el mensaje del cliente y quién lo preparó.</div>
+            <label className="dz-label">Número de envío (el de la etiqueta)
+              <input className="dz-inp" inputMode="numeric" autoComplete="off" required value={manual.envio} onChange={(e) => setManual({ ...manual, envio: e.target.value })} placeholder="Ej.: 48683186551" />
+            </label>
+            <label className="dz-label">Qué pasó
+              <input className="dz-inp" maxLength={200} value={manual.que} onChange={(e) => setManual({ ...manual, que: e.target.value })} placeholder="Ej.: le llegó otro kit (con pistola en vez de espumas)" />
+            </label>
+            <div className="rec-acc">
+              <button type="submit" className="dz-btn dz-primary" disabled={enviandoManual || manual.envio.replace(/\D/g, '').length < 8}>{enviandoManual ? 'Buscando…' : 'Cargar'}</button>
+              <button type="button" className="dz-btn dz-secondary" onClick={() => setCargando(false)}>Cancelar</button>
+            </div>
+          </form>
+        ) : null}
         {error ? <div className="form-notice" role="alert">{error}</div> : null}
         {filas && filas.length ? (
           <div className="rec-resumen">
@@ -112,7 +152,7 @@ function Reclamo({ r, abierto, abrir, guardar, avisar }) {
     <div className={`dz-card rec-card ${r.estado || 'nuevo'}`}>
       <div className="rec-top">
         <span className="rec-cuenta">{r.cuenta}</span>
-        <span className="dz-muted">{fecha(r.fecha)} · reclamo {r.claim_id}{r.estado_ml === 'closed' ? ' · cerrado en ML' : ''}</span>
+        <span className="dz-muted">{fecha(r.fecha)} · {r.tipo === 'manual' ? 'cargado a mano (sin reclamo de ML)' : `reclamo ${r.claim_id}`}{r.estado_ml === 'closed' ? ' · cerrado en ML' : ''}</span>
         <span className={`rec-estado ${r.estado || 'nuevo'}`}>{estadoTxt}</span>
       </div>
       <div className="rec-motivo"><b>{r.motivo_cliente || 'Sin motivo'}</b>{r.categoria && r.categoria !== 'preparacion' ? <span className="dz-muted"> · {CATEGORIAS[r.categoria] || r.categoria}</span> : null}</div>

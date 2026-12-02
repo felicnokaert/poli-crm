@@ -118,3 +118,64 @@ test('reclamos: pestaña nueva solo para administradores (Expedición y depósit
   assert.ok(!etiquetasTabs({ role: 'expedicion' }).includes('reclamos'));
   assert.ok(!etiquetasTabs({ role: 'deposito' }).includes('reclamos'));
 });
+
+test('reclamos v2: también trae los cerrados recientes (ML cierra muchos en el día)', async () => {
+  const hoy = new Date().toISOString();
+  const http = fakeHttp({
+    'claims/search?status=opened': { data: [] },
+    'claims/search?status=closed': { data: [{ id: 7, status: 'closed', stage: 'claim', resource: 'order', resource_id: 99, reason_id: 'PDD9955', date_created: hoy }, { id: 8, status: 'closed', date_created: '2020-01-01T00:00:00Z' }] },
+    'claims/reasons/PDD9955': { name: 'missing_item' },
+    '/orders/99': { shipping: { id: 555 }, order_items: [] },
+    'claims/7/messages': [],
+    'etq_escaneos?': [],
+  });
+  const store = fakeStore();
+  const out = await sincronizarReclamos({ http, store, tokenFor: async () => 't', accounts: [{ nickname: 'POLIPLAST SRL', seller_id: '1' }] });
+  assert.equal(out.reclamos, 1, 'el de 2020 no');
+  assert.equal(store.writes.upsert[0].estado_ml, 'closed');
+  assert.equal(store.writes.upsert[0].motivo_cliente, 'Faltan unidades o productos');
+});
+
+test('reclamos v2: cargar a mano por número de envío (caso real 48683186551: sin reclamo, el cliente escribió por mensajes)', async () => {
+  const { cargarManual, mensajeDelCliente } = await import('../lib/ml-reclamos.mjs');
+  const urls = [];
+  const http = fakeHttp({
+    '/shipments/48683186551/items': [{ order_id: '2000019892637140', item_id: 'MLA4143369156', quantity: 1, description: 'Kit Easyspray' }],
+    'claims/search?resource=order': { data: [] },
+    '/orders/2000019892637140': { pack_id: null, order_items: [{ quantity: 1, item: { id: 'MLA4143369156', title: 'Kit Easyspray Penosil Aislacion Termoacustica +limpiador', seller_sku: 'KT-PS-3EASY+LIMPIADOR' } }] },
+    '/messages/packs/2000019892637140/sellers/150731396': { messages: [
+      { from: { user_id: 150731396 }, text: 'Buenas tardes, desde ya le pedimos disculpas.', message_date: { created: '2026-12-02T16:28' } },
+      { from: { user_id: 213089496 }, text: 'Buenos días, no es lo que pedí.', message_date: { created: '2026-12-02T16:24' } },
+    ] },
+    'etq_escaneos?': [{ envio: '48683186551', por: 'Juan M.', creado: '2026-12-01T13:44:04Z', deposito: 'Villa Domínico' }],
+  }, urls);
+  const store = fakeStore();
+  const out = await cargarManual({ http, store, tokenFor: async () => 't', accounts: [{ nickname: 'POLIPLAST SRL', seller_id: '150731396' }], envio: ' 4868 3186 551 ', quePaso: 'Le llegó otro kit', quien: 'Diego' });
+  assert.deepEqual(out, { ok: true, claim_id: 'envio-48683186551', reclamo_ml: false, con_mensaje: true });
+  const fila = store.writes.upsert[0];
+  assert.equal(fila.tipo, 'manual');
+  assert.equal(fila.preparo, 'Juan M.');
+  assert.equal(fila.resumen, 'Mensaje del cliente: Buenos días, no es lo que pedí.', 'solo lo que escribió el cliente');
+  assert.equal(fila.lineas[0].sku, 'KT-PS-3EASY+LIMPIADOR');
+  assert.equal(fila.estado, 'investigando');
+  assert.ok(urls.some((u) => u.includes('mark_as_read=false')), 'no le marca el mensaje como leído a Brenda');
+  assert.equal(await mensajeDelCliente(async () => ({ ok: false, status: 403, json: async () => ({}) }), 't', '1', '2'), null);
+  const mal = await cargarManual({ http, store, tokenFor: async () => 't', accounts: [], envio: '123' });
+  assert.equal(mal.ok, false);
+});
+
+test('reclamos v2: si el envío SÍ tiene reclamo de ML, se guarda el reclamo (no uno a mano)', async () => {
+  const { cargarManual } = await import('../lib/ml-reclamos.mjs');
+  const http = fakeHttp({
+    '/shipments/111111111/items': [{ order_id: '222' }],
+    'claims/search?resource=order&resource_id=222': { data: [{ id: 333, resource: 'order', resource_id: 222, reason_id: 'X', status: 'opened' }] },
+    'claims/reasons/X': { name: 'different_item_other' },
+    '/orders/222': { shipping: { id: 111111111 }, order_items: [] },
+    'claims/333/messages': [],
+    'etq_escaneos?': [],
+  });
+  const store = fakeStore();
+  const out = await cargarManual({ http, store, tokenFor: async () => 't', accounts: [{ nickname: 'COMARG', seller_id: '9' }], envio: '111111111', quePaso: 'avisó Brenda' });
+  assert.deepEqual([out.claim_id, out.reclamo_ml], ['333', true]);
+  assert.equal(store.writes.upsert[0].nota, 'avisó Brenda');
+});

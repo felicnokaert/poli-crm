@@ -8,7 +8,7 @@
 // 30/11: «Entregas parciales» (módulo Entregas: la ven Expedición y Ventas/Administración) arranca oculta: la ve Felipe y él la habilita a quien corresponda.
 export const OPT_IN = new Set(['etiquetas.productividad-del-equipo', 'entregas.entregas-parciales', 'etiquetas.historico', 'quoter.precios-y-condiciones']);
 // 30/11 (Felipe): el «Histórico» de cortes lo ven los administradores y el jefe de logística (rol Jefe de depósito) sin tildarlo a mano.
-export const OPT_IN_ROLES = { 'etiquetas.historico': ['deposito'] };
+export const OPT_IN_ROLES = { 'etiquetas.historico': ['deposito', 'gerencia'] };
 // No son pestañas propias: solo permisos (se ven dentro de otra pestaña).
 export const PERMISSION_ONLY = new Set(['etiquetas.productividad-del-equipo']);
 
@@ -21,7 +21,7 @@ export const SUBMODULES = {
   map: ['Ventas', 'Prospectos', 'Aplicadores (RAPYP)'],
   mercadolibre: ['Resumen', 'Publicaciones', 'Mercado (competencia y tendencias)', 'Dinero (stock, ganancia y publicidad)'],
   shopify: ['Resumen', 'Faltan en Shopify', 'Operación', 'Ordenar catálogo'], // 30/11: «Qué mejorar» pasó a Productos → Mejoras
-  productos: ['Por SKU: cotizador, ML y Shopify', 'Costos y kits', 'Mejoras'], // 30/11: el Centro de mejoras es la pestaña «Mejoras»
+  productos: ['Por SKU: cotizador, ML y Shopify', 'Mejoras'], // 1/12: «Costos y kits» está en Stock → «Productos y kits» (solo administradores) // 30/11: el Centro de mejoras es la pestaña «Mejoras»
   stock: ['Stock hoy (conteo − dosificado)'], // 30/11: «Se termina» se ve si la persona tiene Compras
   entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Tablero del depósito', 'Entregas parciales'],
   etiquetas: ['Escanear', 'Pendientes', 'Qué falta preparar', 'Hecho', 'Devoluciones', 'Cortes', 'Histórico', 'Productividad del equipo'],
@@ -64,13 +64,30 @@ export const FUTURE_MODULES = {
   // 28/11: Facturación y Compras ya son pantallas reales (src/Facturacion.jsx, src/Compras.jsx).
 };
 
-// Roles = conjuntos de módulos (después se ajusta por persona en Equipo y cuentas). Perfil y Datos siempre.
+// Roles = conjuntos de módulos (después se ajusta por persona en Equipo y cuentas). Perfil siempre.
+// 1/12 (Felipe, matriz «quién ve qué»): se suman Gerencia (dueño y gerente general: lectura de todo lo de negocio,
+// sin configuración técnica ni Equipo y cuentas) y Jefe de ventas (lo comercial y lo del equipo, sin costos ni compras).
+// Comercial ve su trabajo (sin Stock ni Prospección, que hoy es solo de Felipe). Los costos y márgenes se ven solo con
+// el permiso de administrador (Stock → columnas Costo/Margen y «Productos y kits»), nunca por rol.
+// Ojo: esto ordena lo que muestra la app; lo que protege los datos de verdad son las reglas de la base (RLS).
 const ALL = null;
 export const ROLES = [
   { id: 'admin', label: 'Administrador', modules: ALL },
   {
+    id: 'gerencia', label: 'Gerencia',
+    modules: ['dashboard', 'sales', 'quoter', 'clients', 'map', 'productos', 'mercadolibre', 'shopify', 'stock', 'entregas', 'etiquetas', 'conteo', 'dosificado', 'recibos', 'facturacion', 'compras', 'tasks', 'academy'],
+  },
+  {
+    id: 'jefe_ventas', label: 'Jefe de ventas',
+    modules: ['dashboard', 'sales', 'quoter', 'clients', 'map', 'productos', 'mercadolibre', 'shopify', 'entregas', 'tasks', 'academy', 'settings'],
+  },
+  {
     id: 'comercial', label: 'Comercial',
-    modules: ['dashboard', 'sales', 'quoter', 'prospecting', 'clients', 'map', 'mercadolibre', 'shopify', 'productos', 'stock', 'entregas', 'tasks', 'academy', 'settings'],
+    modules: ['dashboard', 'sales', 'quoter', 'clients', 'map', 'productos', 'mercadolibre', 'shopify', 'entregas', 'tasks', 'academy', 'settings'],
+  },
+  {
+    id: 'administrativo', label: 'Administrativo',
+    modules: ['dashboard', 'clients', 'recibos', 'facturacion', 'compras', 'stock', 'entregas', 'tasks', 'settings'],
   },
   {
     id: 'deposito', label: 'Jefe de depósito',
@@ -80,11 +97,11 @@ export const ROLES = [
     id: 'expedicion', label: 'Expedición',
     modules: ['dashboard', 'stock', 'entregas', 'etiquetas', 'conteo', 'dosificado'],
   },
-  {
-    id: 'administrativo', label: 'Administrativo',
-    modules: ['dashboard', 'clients', 'recibos', 'facturacion', 'compras', 'stock', 'entregas', 'tasks', 'settings'],
-  },
 ];
+
+// Perfiles que la base todavía no acepta (app_user_roles tiene un CHECK con la lista vieja): se pueden ver con
+// «Ver como», pero para guardarlos hace falta aplicar el cambio de la base (lo aprueba Felipe).
+export const ROLES_PENDING_DB = new Set(['gerencia', 'jefe_ventas']);
 
 // Perfil siempre; Datos/Configuración no lo ve expedición (cuenta compartida).
 export const ALWAYS = ['profile'];

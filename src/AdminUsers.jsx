@@ -4,7 +4,7 @@ import { useConfirm } from "./ConfirmDialog";
 import { NAV_GROUPS } from "./AppSidebar.jsx";
 import { AccessTree } from "./AccessTree.jsx";
 import { changesCount, overrideChanges, overridesFromRows } from "./team-access.mjs";
-import { ROLES } from "./poliplast-app-plan.mjs";
+import { ROLES, ROLES_PENDING_DB } from "./poliplast-app-plan.mjs";
 
 const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—");
 const DAY = 86400000;
@@ -107,7 +107,12 @@ export function AdminUsers({ supabase, session, adminEmails = [] }) {
     setRoles({ ...roles, [email]: role });
     setMessage("");
     const { error } = await supabase.from("app_user_roles").upsert({ email, role, full_name: user.name || "", updated_at: new Date().toISOString() }, { onConflict: "email" });
-    if (error) { setRoles(beforeRoles); setMessage("No se pudo guardar el perfil; quedó como estaba."); return; }
+    if (error) {
+      setRoles(beforeRoles);
+      // 1/12: Gerencia y Jefe de ventas necesitan que la base acepte los perfiles nuevos (cambio que aprueba Felipe).
+      setMessage(ROLES_PENDING_DB.has(role) ? `La base todavía no acepta el perfil «${ROLES.find((item) => item.id === role)?.label}»: falta aplicar un cambio que aprueba Felipe. Mientras tanto se puede probar con «Ver la app como».` : "No se pudo guardar el perfil; quedó como estaba.");
+      return;
+    }
     if (changesCount(person) > 0) await saveAccess(user, { ...person, role, overrides: {} });
     setMessage(`${user.name || email} ahora es ${ROLES.find((item) => item.id === role)?.label}.`);
   }
@@ -152,7 +157,7 @@ export function AdminUsers({ supabase, session, adminEmails = [] }) {
                     <div className="admin-user-actions">
                       <select aria-label={`Perfil de ${user.name || user.email}`} value={person.role} onChange={(event) => changeRole(user, event.target.value)}>
                         {!person.role && <option value="">Sin perfil (ve todo menos lo nuevo)</option>}
-                        {ROLES.map((role) => <option key={role.id} value={role.id}>{role.label}</option>)}
+                        {ROLES.map((role) => <option key={role.id} value={role.id}>{role.label}{ROLES_PENDING_DB.has(role.id) ? " (falta habilitarlo en la base)" : ""}</option>)}
                       </select>
                       <button type="button" className="secondary" aria-expanded={expanded} onClick={() => setOpen(expanded ? "" : user.id)}>
                         {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Qué ve{changes ? ` (${changes} cambio${changes === 1 ? "" : "s"} a mano)` : " (lo del perfil)"}

@@ -2758,6 +2758,8 @@ button.ranking-week { border: 0; background: transparent; padding: 0; cursor: po
 .d3-lista-head .ghost { min-width: 44px; min-height: 44px; }
 .d3-chip.on { border-color: var(--brand-red); color: var(--brand-red); }
 @media (max-width: 760px) { .d3-escena { height: 46vh; min-height: 280px; } }
+
+/* ============================================================================================================
    1/12 · Revisión de UX (accesibilidad, celular, claridad). Ver el informe del recorrido.
    ============================================================================================================ */
 
@@ -2824,7 +2826,6 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .topbar h1 { grid-column: 1; grid-row: 1; }
   .topbar .top-actions { grid-row: 1; }
 }
-=======
 /* 02/12 Depósito 3D v2: medidas editables */
 .d3-medidas { margin-top: 10px; }
 .d3-medidas summary { cursor: pointer; font-weight: 600; }
@@ -2850,5 +2851,3 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .ep-historial { margin-top: 8px; }
 .ep-historial summary { cursor: pointer; font-weight: 600; font-size: 13px; }
 .ep-historial ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; }
-
-/* =====================================================================================================

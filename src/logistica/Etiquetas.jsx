@@ -2,7 +2,7 @@ import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } fr
 import { conteoDb } from './conteo-db.js';
 import { useConfirm } from '../ConfirmDialog.jsx';
 import { usePaged, Pager } from '../Pager.jsx';
-import { extraerEnvio, pareceEnvioML } from './etiquetasCodigo.mjs';
+import { extraerEnvio, pareceEnvioML, textoBuscado } from './etiquetasCodigo.mjs';
 import { getPersona, getDeposito, adminDeApp, setIdentidad, personaDeLaApp, elegirPersona } from './identidad.js';
 import './dosificado.css';
 import './etiquetas.css';
@@ -122,7 +122,7 @@ function Publicaciones({ lineas }) {
   );
 }
 
-const TABS_ETQ = [['escanear', 'Escanear'], ['pendientes', 'Pendientes'], ['preparar', 'Qué falta preparar'], ['historial', 'Hecho'], ['devoluciones', 'Devoluciones'], ['cortes', 'Cortes'], ['historico', 'Histórico']];
+const TABS_ETQ = [['escanear', 'Escanear'], ['pendientes', 'Pendientes'], ['historial', 'Hecho'], ['devoluciones', 'Devoluciones'], ['cortes', 'Cortes'], ['historico', 'Histórico']];
 
 /** Props: persona y deposito (quién sos de la app), admin ({nombre, pin} de la sesión de la app o null), productividad (permiso), tabs (ids permitidos). */
 export default function Etiquetas({ persona = '', deposito = '', admin: adminApp = null, productividad = false, tabs = null, verMails = false }) {
@@ -298,7 +298,6 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
         <div key={tab} className="dz-vista">
           {tab === 'escanear' && <Escanear por={por} escanear={escanear} ultimo={ultimo} hoyCant={deHoy.length} cerrarUltimo={() => setUltimo(null)} />}
           {tab === 'pendientes' && <Pendientes porId={porId} escaneos={escaneos} avisar={avisar} admin={admin} />}
-          {tab === 'preparar' && <Preparar porId={porId} avisar={avisar} admin={admin} />}
           {tab === 'devoluciones' && <Devoluciones avisar={avisar} />}
           {tab === 'cortes' && <Cortes admin={admin} avisar={avisar} verMails={verMails} />}
           {tab === 'historico' && <Historico />}
@@ -448,7 +447,8 @@ function usePendientesCrm(porId) {
   const pedidos = useRef(new Set());
   useEffect(() => {
     if (!datos) return;
-    const ids = datos.filter((s) => !s.full && !s.cancelled && !porId.has(s.id) && !pedidos.current.has(s.id)).map((s) => s.id).slice(0, 150);
+    // 02/12: el CRM ya manda el título en «pending»; solo se pide aparte lo que llegue sin título (versiones viejas del CRM).
+    const ids = datos.filter((s) => !s.full && !s.cancelled && !porId.has(s.id) && !pedidos.current.has(s.id) && !(s.lines || []).every((l) => l.description)).map((s) => s.id).slice(0, 150);
     if (!ids.length) return;
     ids.forEach((i) => pedidos.current.add(i));
     crm({ ruta: 'lookup', ids, desc: true }).then((r) => {
@@ -459,43 +459,53 @@ function usePendientesCrm(porId) {
   return { datos, err, act, cargar, descs };
 }
 
-// 01/12 (Felipe): «Qué falta preparar (unidades)» tiene su propia pestaña (antes estaba dentro de Pendientes).
-function Preparar({ porId, avisar, admin = null }) {
-  const { datos, err, cargar, descs } = usePendientesCrm(porId);
-  if (!datos && !err) return <div className="dz-centro-bloque"><Splash texto="Consultando pendientes" /></div>;
-  const reales = (datos || []).filter((s) => !s.full && !s.cancelled);
-  return (
-    <div className="dz-wrap etq-pad0">
-      {err && <div className="dz-card dz-alerta">{err} <button type="button" className="dz-link" onClick={cargar}>Reintentar</button></div>}
-      <QueFaltaPreparar envios={reales} hechos={porId} lineasPor={descs} admin={admin} avisar={avisar} vacio />
-    </div>
-  );
-}
-
 function Pendientes({ porId, escaneos, avisar, admin = null }) {
   const { datos, err, act, cargar, descs } = usePendientesCrm(porId);
   const [filtroTipo, setFiltroTipo] = useState('');
-  const [buscar, setBuscar] = useState('');
+  // 02/12 (Felipe): buscador en Pendientes (número de envío, SKU, producto o cuenta) para encontrar uno rápido.
+  const [busca, setBusca] = useState('');
+  // 02/12 (Felipe): la cámara SOLO busca: lo que lee se copia en el buscador (no registra escaneo).
+  const [camBusca, setCamBusca] = useState(false);
+  // 02/12 (Felipe): «Qué falta preparar» es un botón dentro de Pendientes (no una pestaña aparte).
+  const [verPreparar, setVerPreparar] = useState(false);
+  const [refrescando, setRefrescando] = useState(false);
 
   if (!datos && !err) return <div className="dz-centro-bloque"><Splash texto="Consultando pendientes" /></div>;
   const reales = (datos || []).filter((s) => !s.full && !s.cancelled);
   // los más urgentes primero (fecha límite de despacho de Mercado Libre); sin fecha, al final
   const todasFaltan = reales.filter((s) => !porId.has(s.id)).sort((a, b) => (limiteDespacho(a.dispatch_by)?.t ?? Infinity) - (limiteDespacho(b.dispatch_by)?.t ?? Infinity));
   const tiposPresentes = [...new Set(todasFaltan.map((s) => s.logistic_type).filter((t) => tipoEnvio(t)))];
-  // 02/12 (Felipe): buscar por producto (título o SKU) o por número de envío.
-  const faltan = buscarPendientes(filtroTipo ? todasFaltan.filter((s) => s.logistic_type === filtroTipo) : todasFaltan, buscar, descs);
+  // busca también en el título de la publicación y sin tildes (buscarPendientes, preparar.mjs)
+  const faltan = buscarPendientes(filtroTipo ? todasFaltan.filter((s) => s.logistic_type === filtroTipo) : todasFaltan, busca, descs);
   const vencidas = todasFaltan.filter((s) => limiteDespacho(s.dispatch_by)?.nivel === 'vencido').length;
-  const hechas = reales.length - todasFaltan.length; // 02/12: antes restaba la lista filtrada (con un filtro, «Ya escaneadas» salía mal)
+  const hechas = reales.length - todasFaltan.length;
   const sinSku = [...(datos || []).filter((s) => (s.lines || []).some((l) => !l.sku && opcionesSku(l).length < 2)), ...escaneos.filter((e) => e.aviso === 'sku_faltante').map((e) => ({ id: e.envio, lines: e.lineas, cuenta: e.cuenta }))];
   const vistos = new Set(); const alertasSku = sinSku.filter((s) => (vistos.has(s.id) ? false : (vistos.add(s.id), true)));
 
   return (
     <div className="dz-wrap etq-pad0">
       {err && <div className="dz-card dz-alerta">{err} <button type="button" className="dz-link" onClick={cargar}>Reintentar</button></div>}
+      {/* 02/12 (Felipe): «Actualizar» arriba, una ruedita como en cualquier web (al pasar el mouse dice «Actualizar»). */}
+      <div className="etq-act-fila">
+        {act ? <span className="etq-meta" role="status">Actualizado {act.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</span> : <span />}
+        <button type="button" className={'etq-refrescar' + (refrescando ? ' girando' : '')} title="Actualizar" aria-label="Actualizar" disabled={refrescando} onClick={async () => { setRefrescando(true); await cargar(); setRefrescando(false); }}>↻</button>
+      </div>
       <div className="etq-resumen">
         <div className="dz-metric etq-m"><div className="etq-m-n">{todasFaltan.length}</div><div className="dz-label">Pendientes</div></div>
         <div className="dz-metric etq-m"><div className="etq-m-n ok">{hechas}</div><div className="dz-label">Ya escaneadas</div></div>
       </div>
+      <button type="button" className={'dz-btn etq-btn-preparar' + (verPreparar ? '' : ' dz-secondary')} aria-expanded={verPreparar} onClick={() => setVerPreparar((v) => !v)}>{verPreparar ? '← Volver a la lista de pendientes' : '📋 Qué falta preparar'}</button>
+      {verPreparar ? <QueFaltaPreparar envios={reales} hechos={porId} lineasPor={descs} admin={admin} avisar={avisar} vacio /> : (<>
+      <div className="etq-admin-fila">
+        <input className="dz-inp" type="search" placeholder="Buscar por envío, SKU, producto o cuenta" aria-label="Buscar en pendientes" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <button type="button" className="dz-btn dz-secondary" aria-label="Buscar con la cámara" title="Buscar con la cámara (solo busca, no escanea)" onClick={() => setCamBusca((v) => !v)}>📷</button>
+      </div>
+      {camBusca && (
+        <div className="dz-card">
+          <div className="dz-label">Apuntá al código: solo se copia en el buscador, no se marca nada.</div>
+          <Camara onLeer={(txt) => { setBusca(textoBuscado(txt)); setCamBusca(false); }} onCerrar={() => setCamBusca(false)} />
+        </div>
+      )}
       {alertasSku.length > 0 && (
         <div className="dz-card etq-alerta-box">
           <div className="dz-label">⚠ Falta el SKU en Mercado Libre</div>
@@ -511,9 +521,8 @@ function Pendientes({ porId, escaneos, avisar, admin = null }) {
           {tiposPresentes.map((t) => <button type="button" key={t} className={'dz-chip dz-chip-sm' + (filtroTipo === t ? ' on' : '')} onClick={() => setFiltroTipo(t)}>{tipoEnvio(t)} · {todasFaltan.filter((s) => s.logistic_type === t).length}</button>)}
         </div>
       )}
-      <input className="dz-inp etq-buscar" type="search" aria-label="Buscar por producto, SKU o envío" placeholder="Buscar por producto, SKU o envío" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
-      <div className="dz-label">Faltan escanear · los más urgentes primero{buscar.trim() ? ` · ${faltan.length} con «${buscar.trim()}»` : ''}</div>
-      {!faltan.length ? <div className="dz-vacio">{buscar.trim() ? 'Ningún pendiente con eso.' : 'No hay nada pendiente. 🎉'}</div> : (
+      <div className="dz-label">Faltan escanear · los más urgentes primero{busca.trim() ? ` · ${faltan.length} con «${busca.trim()}»` : ''}</div>
+      {!faltan.length ? <div className="dz-vacio">{busca.trim() ? 'Ningún pendiente con eso.' : 'No hay nada pendiente. 🎉'}</div> : (
         <div className="dz-lista">
           {faltan.map((s) => (
             <div key={s.id} className="dz-card etq-item">
@@ -524,8 +533,8 @@ function Pendientes({ porId, escaneos, avisar, admin = null }) {
           ))}
         </div>
       )}
-      {act && <div className="etq-meta" role="status">Última actualización: {act.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</div>}
-      <button type="button" className="dz-btn dz-secondary" onClick={() => { cargar(); avisar('Actualizado.'); }}>Actualizar ahora</button>
+      </>)}
+
     </div>
   );
 }

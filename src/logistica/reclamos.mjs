@@ -68,7 +68,7 @@ export function cambioInterno({ motivo_real = '', nota = '', estado = 'nuevo' } 
 export function textoParaComercial(r = {}) {
   const prods = (r.lineas || []).map((l) => `${l.qty} × ${l.sku || 'sin SKU'} ${l.titulo || ''}${l.variacion ? ` (${l.variacion})` : ''}`.trim()).join('; ');
   return [
-    `Reclamo de Mercado Libre ${r.claim_id} (${r.cuenta || ''})`,
+    r.tipo === 'manual' ? `Problema con un envío de Mercado Libre (${r.cuenta || ''})` : `Reclamo de Mercado Libre ${r.claim_id} (${r.cuenta || ''})`,
     `Pedido ${r.order_id || '—'} · envío ${r.shipment_id || '—'}`,
     `Motivo del cliente: ${r.motivo_cliente || '—'}`,
     r.resumen ? `Qué dice ML: ${r.resumen}` : '',

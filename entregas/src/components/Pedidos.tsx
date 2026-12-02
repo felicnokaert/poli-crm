@@ -4,6 +4,7 @@ import { RelojLead } from './LeadTime'
 import { AlertCircle, CalendarDays, ChevronRight, Download, Inbox, Plus, Search, SlidersHorizontal } from 'lucide-react'
 import { SelectorDeposito, useFiltroDeposito } from './FiltroDeposito'
 import { useMemo, useState } from 'react'
+import { recordarVendedor, vendedorRecordado } from '../lib/recordarFiltros'
 import { useDatos, useNombre } from '../lib/datos'
 import { alertaDe, ESTADO_INFO, ESTADOS, faltantesDe, PELOTA_LABEL, pelotaEn } from '../lib/estados'
 import { diasCorridos, fechaCorta } from '../lib/fechas'
@@ -13,8 +14,9 @@ import {
 import type { Estado, Pedido, Pelota } from '../lib/types'
 import { DepositoChip, Empty, EstadoChip, Faltantes, Listos, PelotaTag } from './ui'
 
-function filtrosDesdeQuery(q: URLSearchParams, yoId: string, esVendedor: boolean): Filtros {
-  const f: Filtros = { ...FILTROS_DEFAULT, vendedorId: esVendedor ? yoId : '' }
+function filtrosDesdeQuery(q: URLSearchParams, yoId: string, esVendedor: boolean, recordado: string | null = null): Filtros {
+  // 02/12 (Brenda): si la persona ya eligió un vendedor (o «Todos»), arranca con eso.
+  const f: Filtros = { ...FILTROS_DEFAULT, vendedorId: recordado ?? (esVendedor ? yoId : '') }
   const vista = q.get('vista') as Vista | null
   if (vista && vista in VISTA_LABEL) f.vista = vista
   const estado = q.get('estado')
@@ -33,13 +35,13 @@ function filtrosDesdeQuery(q: URLSearchParams, yoId: string, esVendedor: boolean
 
 export function Pedidos({ query }: { query: URLSearchParams }) {
   const { yo, pedidos, expresos, expresosPorId, usuarios, config, cargando, error } = useDatos()
-  const [f, setF] = useState<Filtros>(() => filtrosDesdeQuery(query, yo.id, yo.rol === 'vendedor'))
+  const [f, setF] = useState<Filtros>(() => filtrosDesdeQuery(query, yo.id, yo.rol === 'vendedor', vendedorRecordado(yo.id, (id) => usuarios.some((u) => u.id === id) || !usuarios.length)))
   const [orden, setOrden] = useState<Orden>('atencion')
   const [verFiltros, setVerFiltros] = useState(false)
   const bloqueo = query.get('bloqueo')
-  const set = <K extends keyof Filtros>(k: K, v: Filtros[K]) => setF((x) => ({ ...x, [k]: v }))
+  const set = <K extends keyof Filtros>(k: K, v: Filtros[K]) => { if (k === 'vendedorId') recordarVendedor(yo.id, String(v)); setF((x) => ({ ...x, [k]: v })) }
 
-  const [filtroDep, setFiltroDep, porDeposito] = useFiltroDeposito() // PARCHE CONTEO
+  const [filtroDep, setFiltroDep, porDeposito] = useFiltroDeposito(yo.id) // PARCHE CONTEO; 02/12 recordado por persona
   const base = useMemo(() => {
     const lista = aplicarFiltros(porDeposito(pedidos), { ...f, vista: 'todos', estados: [] }, expresosPorId, config)
     return bloqueo ? lista.filter((p) => p.estado === 'bloqueado' && p.bloqueo_motivo === bloqueo) : lista
@@ -155,7 +157,7 @@ export function Pedidos({ query }: { query: URLSearchParams }) {
             <option value="reciente">Más recientes</option>
             <option value="antiguo">Más viejos en su estado</option>
           </select>
-          {hayFiltros ? <button className="btn btn-ghost btn-sm" onClick={() => setF({ ...FILTROS_DEFAULT, vendedorId: yo.rol === 'vendedor' ? yo.id : '' })}>Limpiar</button> : null}
+          {hayFiltros ? <button className="btn btn-ghost btn-sm" onClick={() => { const v = yo.rol === 'vendedor' ? yo.id : ''; recordarVendedor(yo.id, v); setF({ ...FILTROS_DEFAULT, vendedorId: v }) }}>Limpiar</button> : null}
         </div>
       </div>
 

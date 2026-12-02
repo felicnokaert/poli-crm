@@ -326,3 +326,7 @@
 .rec-acc .dz-btn, .rec-form .dz-btn, .rec-form .segmented button { min-height: 44px; }
 .rec-form { display: grid; gap: 8px; border-top: 1px solid #e6e6e8; padding-top: 8px; }
 .rec-form .dz-inp { width: 100%; box-sizing: border-box; }
+
+.rec-head-acc { display: flex; flex-wrap: wrap; gap: 6px; }
+.rec-manual { display: grid; gap: 8px; border: 1px dashed #d4d4d8; border-radius: 10px; padding: 10px; }
+.rec-manual .dz-inp { width: 100%; box-sizing: border-box; min-height: 44px; }

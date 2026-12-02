@@ -2903,9 +2903,20 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .d3-editar-fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .d3-editar-fila button { min-height: 44px; }
 .d3-editor { display: grid; gap: 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 10px; background: var(--color-panel-bg); }
-.d3-editor-barra { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.d3-editor-barra button, .d3-editor-acc button, .d3-editor-pie button { min-height: 44px; }
-.d3-editor-sep { flex: 1 1 8px; }
+.d3-editor-barra { display: flex; gap: 6px; align-items: center; position: relative; }
+.d3-editor-acc button, .d3-editor-pie button { min-height: 44px; }
+/* 02/12 (Felipe, celular a 360 px): una sola fila; las acciones se deslizan; Agregar y Más abren un menú chico */
+.d3-editor-acciones { display: flex; gap: 6px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.d3-editor-acciones::-webkit-scrollbar { display: none; }
+.d3-editor-acciones button, .d3-menu > summary { min-height: 40px; padding: 6px 10px; font-size: 14px; white-space: nowrap; flex: 0 0 auto; }
+.d3-menu { position: relative; flex: 0 0 auto; }
+.d3-menu > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; border-radius: 10px; border: 1px solid var(--color-border); background: var(--color-white); font-weight: 600; }
+.d3-menu > summary::-webkit-details-marker { display: none; }
+.d3-menu-lista { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; display: grid; gap: 2px; min-width: 170px; padding: 6px; border-radius: 12px; border: 1px solid var(--color-border); background: var(--color-white); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14); }
+.d3-menu-der .d3-menu-lista { left: auto; right: 0; }
+.d3-menu-lista button { min-height: 40px; text-align: left; border: 0; background: transparent; padding: 8px 10px; border-radius: 8px; font: inherit; color: inherit; }
+.d3-menu-lista button:hover, .d3-menu-lista button:focus-visible { background: var(--color-bg-soft); }
+@media (max-width: 600px) { .d3-editor-acciones button, .d3-menu > summary { padding: 6px 8px; font-size: 13px; } }
 .d3-editor-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; align-items: start; }
 .d3-editor-lienzo { border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg-soft); overflow: hidden; }
 .d3-editor-lienzo svg { display: block; width: 100%; height: min(70vh, 620px); touch-action: none; user-select: none; }

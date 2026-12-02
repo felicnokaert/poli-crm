@@ -62,12 +62,24 @@ export async function fetchHubBase(supabase, { http } = {}) {
   return { rawCosts, skuCosts, items, economics, shopVariants, shopProducts, variants, photos, products, prices, lists, dollar };
 }
 
+// 02/12 (velocidad): de las tendencias solo se usa la foto MÁS NUEVA de cada categoría, pero se bajaba el historial
+// entero con todas las palabras (1,4 MB). Ahora se mira primero qué fechas hacen falta (liviano) y se traen solo esas.
+export async function latestTrends(supabase) {
+  const index = await readPaged(() => supabase.from("ml_trends").select("category_id,taken_on").order("taken_on", { ascending: false }));
+  const newest = new Map();
+  for (const row of index) if (!newest.has(row.category_id)) newest.set(row.category_id, row.taken_on);
+  const days = [...new Set(newest.values())].filter(Boolean);
+  if (!days.length) return [];
+  const rows = await readPaged(() => supabase.from("ml_trends").select("category_id,taken_on,keywords").in("taken_on", days).order("taken_on", { ascending: false }));
+  return rows.filter((row) => newest.get(row.category_id) === row.taken_on);
+}
+
 export async function fetchHubExtras(supabase) {
   const [health, catalog, questions, trendRows, names] = await Promise.all([
     safe(readPaged(() => supabase.from("ml_item_health").select("id,quality_level,quality_score,px_color").order("id")), []),
     safe(readPaged(() => supabase.from("ml_catalog_status").select("item_id,status,winner_is_ours,price_to_win,winner_price,winner_nickname").order("item_id")), []),
     safe(readPaged(() => supabase.from("ml_questions").select("item_id").order("id")), []),
-    safe(readPaged(() => supabase.from("ml_trends").select("category_id,taken_on,keywords").order("taken_on", { ascending: false })), []),
+    safe(latestTrends(supabase), []),
     safe(supabase.rpc("ml_account_names"), { data: [] }),
   ]);
   return { health, catalog, questions, trendRows, names };
@@ -111,7 +123,8 @@ export function buildHubData(base, extras = null) {
     questions: questionCounts, shopify, trends, nickname, dollar: dollar?.rate || null,
     costs,
   });
-  return { rows, dollar, accounts: names?.data || [], complete: Boolean(extras) };
+  // `raw`: lo ya bajado que otras partes de la pantalla reutilizan (control de precios) en vez de pedirlo de nuevo.
+  return { rows, dollar, accounts: names?.data || [], complete: Boolean(extras), raw: { ml: items, shopify: shopVariants } };
 }
 
 // Lo último que se leyó queda en memoria mientras la app está abierta: volver a Productos es instantáneo.

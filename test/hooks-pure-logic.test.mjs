@@ -151,3 +151,28 @@ test('resolveInitialCollapsedNavGroups respeta lo guardado cuando el usuario sí
 test('resolveInitialCollapsedNavGroups devuelve los grupos por defecto ante JSON corrupto', () => {
   assert.deepEqual(resolveInitialCollapsedNavGroups('{not json', ['a', 'b']), ['a', 'b']);
 });
+
+// --- alreadySaved (02/12, velocidad): no volver a subir el espacio entero si no cambió nada ---
+const { alreadySaved } = workspaceSyncMod;
+const storedSpace = () => ({ clients: [{ id: 'c1', company: 'Acme', updatedAt: '2026-11-01T10:00:00.000Z' }], tasks: [{ id: 't1', title: 'Llamar', updatedAt: '2026-11-01T10:00:00.000Z' }], inbox: [], planChecks: { a: true } });
+
+test('alreadySaved: lo cargado igual a lo guardado no se vuelve a subir', () => {
+  const stored = storedSpace();
+  assert.equal(alreadySaved({ next: { ...storedSpace(), interactions: [], sales: [] }, stored, dirty: false }), true);
+});
+
+test('alreadySaved: un cambio hecho en este navegador (cliente, tarea, casilla, regla) sí se sube', () => {
+  const stored = storedSpace();
+  const edited = storedSpace(); edited.clients[0] = { ...edited.clients[0], company: 'Acme SRL', updatedAt: '2026-12-02T10:00:00.000Z' };
+  assert.equal(alreadySaved({ next: edited, stored, dirty: false }), false);
+  assert.equal(alreadySaved({ next: { ...storedSpace(), tasks: [...storedSpace().tasks, { id: 't2', title: 'Nueva' }] }, stored, dirty: false }), false);
+  assert.equal(alreadySaved({ next: { ...storedSpace(), planChecks: { a: true, b: true } }, stored, dirty: false }), false);
+  assert.equal(alreadySaved({ next: { ...storedSpace(), prospectRules: { phone: 3 } }, stored, dirty: false }), false);
+  assert.equal(alreadySaved({ next: { ...storedSpace(), inbox: [{ event_id: 'e1', occurred_at: '2026-12-02T10:00:00Z' }] }, stored, dirty: false }), false);
+});
+
+test('alreadySaved: ante la duda se guarda (cuenta nueva sin fila, o reglas que cambiaron el estado al cargar)', () => {
+  assert.equal(alreadySaved({ next: storedSpace(), stored: null, dirty: false }), false);
+  assert.equal(alreadySaved({ next: storedSpace(), stored: storedSpace(), dirty: true }), false);
+  assert.equal(alreadySaved({ next: null, stored: storedSpace(), dirty: false }), false);
+});

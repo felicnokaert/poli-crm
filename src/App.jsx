@@ -1,6 +1,7 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useConfirm } from "./ConfirmDialog";
 import { Splash, PoliplastMark } from "./ui-primitives";
+import { lazyNamed, preloadScreens } from "./lazy-screens.jsx";
 import {
   blankInteraction,
   blankTask,
@@ -11,42 +12,8 @@ import {
 } from "./app-shared";
 import { Tasks, TaskDetail, TaskForm } from "./Tasks";
 import { WhatsAppDerivations } from "./WhatsAppDerivations";
-// Tras una publicación nueva, la parte pedida puede llegar vacía ("Cannot read properties of undefined (reading 'Clients')"):
-// se reintenta una vez y, si sigue sin venir, se recarga la página una sola vez para tomar la versión nueva.
-// 21/11 (Felipe: «que las pestañas tarden lo menos posible»): cada pantalla se baja aparte, pero ahora se precargan
-// todas en segundo plano unos segundos después de entrar (preloadScreens), así al tocar una pestaña ya está en el navegador.
-const LAZY_LOADERS = [];
-function preloadScreens() {
-  const queue = [...new Set(LAZY_LOADERS)];
-  const next = () => {
-    const loader = queue.shift();
-    if (!loader) return;
-    Promise.resolve().then(loader).catch(() => null).finally(() => {
-      const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
-      idle(next);
-    });
-  };
-  next();
-}
-// 01/12 (velocidad): las pantallas pesadas o de uso ocasional (`{ preload: false }`) no se precargan.
-const lazyNamed = (loader, name, { preload = true } = {}) => (preload && LAZY_LOADERS.push(loader), lazy(async () => {
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    try {
-      const m = await loader();
-      if (m && m[name]) return { default: m[name] };
-    } catch { /* se reintenta */ }
-    await new Promise((resolve) => setTimeout(resolve, 400));
-  }
-  const key = "poliplast-reload-for-new-version";
-  let last = 0;
-  try { last = Number(sessionStorage.getItem(key) || 0); } catch { /* sin almacenamiento */ }
-  if (Date.now() - last > 30000) {
-    try { sessionStorage.setItem(key, String(Date.now())); } catch { /* sin almacenamiento */ }
-    window.location.reload();
-    return new Promise(() => {});
-  }
-  throw new Error(`No se pudo cargar ${name}. Recargá la página.`);
-}));
+// Cada pantalla se baja aparte y se precarga en segundo plano (ver lazy-screens.jsx): al tocar una pestaña ya está
+// en el navegador y se muestra en el acto. `{ preload: false }` = pesada u ocasional: va en la segunda tanda.
 const TechnicalDocumentsAdmin = lazyNamed(() => import("./TechnicalDocuments"), "TechnicalDocumentsAdmin", { preload: false });
 const MapaCobertura = lazyNamed(() => import("./MapaCobertura"), "MapaCobertura", { preload: false });
 const LOGISTICS_NATIVE = new Set(["dosificado", "conteo", "etiquetas"]);
@@ -90,7 +57,7 @@ import { mlCallbackParams } from "./ml-callback.mjs";
 import { isChannelAdmin, noteMyRole } from "./user-channels.mjs";
 import { readTheme } from "./theme.mjs";
 import { canSeeRapypMap, ownsFelipeTools } from "./personal-tools.mjs";
-const Sales = lazy(() => import("./Sales"));
+const Sales = lazyNamed(() => import("./Sales"), "default");
 // Vistas y modales que no se ven al abrir la app (la entrada es Hoy/dashboard):
 // cada una va a su propio chunk y se baja al entrar por primera vez. Login,
 // Dashboard, Tasks e Interactions quedan estáticos porque Dashboard y

@@ -7,22 +7,14 @@ import { OfflineNotice } from "./StateNotice.jsx";
 
 // 27/11: Ranking de ventas (Contabilium) dentro de Productos. FC y COT suman; NC y NCT restan.
 // Los renglones los trae el servidor de madrugada (lib/contabilium-items.mjs → contabilium_items).
+import { readPages } from "./read-pages.mjs";
 const SHOWN = 15;
 const PAGE = 1000;
 const money = (value) => `$ ${Math.round(Number(value) || 0).toLocaleString("es-AR")}`;
 const units = (value) => `${(Number(value) || 0).toLocaleString("es-AR", { maximumFractionDigits: 1 })} u.`;
 const COMPANIES = ["POLIPLAST", "POLIOCHO", "FOAMFACTORY", "COMARG"];
 
-async function loadAll(query) {
-  const rows = [];
-  for (let from = 0; from < 60000; from += PAGE) {
-    const { data, error } = await query().range(from, from + PAGE - 1);
-    if (error) throw error;
-    rows.push(...(data || []));
-    if (!data || data.length < PAGE) break;
-  }
-  return rows;
-}
+const loadAll = (query) => readPages(query, { size: PAGE, max: 60000 });
 
 export async function loadRanking(supabase, now = Date.now()) {
   const since = sinceDate(370, now);

@@ -15,11 +15,13 @@ import { MEDAL, PERIODS, REPUTATION, buildAlerts, change, combineMetrics, latest
 import { Empty } from "./ui-primitives";
 import { descriptionGaps, faqText } from "./ml-faq.mjs";
 import { MlAds } from "./MlAds.jsx";
+import { readPages } from "./read-pages.mjs";
 
 // Ventas → Mercado Libre (21/10): Resumen (como el de Mercado Libre: ventas, visitas, conversión, preguntas,
 // reputación y qué atender, en 7/14/30 días contra el período anterior) y Publicaciones de las 3 cuentas.
 // Solo muestra lo que se trajo de Mercado Libre (actualización diaria y Configuración → Datos y conexiones); no cambia nada allá.
 const PAGE = 100;
+let lastBoard = null;
 const COLUMNS = "id,seller_id,title,permalink,status,price,currency,sold_quantity,available_quantity,pictures_count,health,thumbnail,description_length,item_updated_at,visits_7d,visits_30d,clips_count,sku,variation_skus,variations_count";
 const money = (value, currency) => (typeof value === "number" ? value.toLocaleString("es-AR", { style: "currency", currency: currency || "ARS", maximumFractionDigits: 0 }) : "—");
 const number = (value) => (typeof value === "number" ? value.toLocaleString("es-AR") : "—");
@@ -27,15 +29,7 @@ const percent = (value) => (typeof value === "number" ? `${(value * 100).toLocal
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "nunca");
 const dayLabel = (day) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 
-async function loadAll(query) {
-  const rows = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await query().range(from, from + 999);
-    if (error) throw error;
-    rows.push(...(data || []));
-    if (!data || data.length < 1000) return rows;
-  }
-}
+const loadAll = (query) => readPages(query);
 
 function Trend({ value }) {
   if (typeof value !== "number") return <small className="muted">sin comparación</small>;
@@ -380,10 +374,12 @@ function Listings({ items, accounts, nickname, questionCounts, seller, issue, se
 }
 
 export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, canSeeAds = false, hiddenTabs = null, email = "", ads = {}, onAdsChange = () => {} }) {
-  const [accounts, setAccounts] = useState([]);
-  const [items, setItems] = useState(null);
-  const [metricRows, setMetricRows] = useState([]);
-  const [questionCounts, setQuestionCounts] = useState({});
+  // 02/12 (velocidad): lo último leído queda en memoria; al volver a entrar se ve en el acto y se refresca por detrás.
+  const [accounts, setAccounts] = useState(() => (lastBoard?.supabase === supabase ? lastBoard.accounts : null) || []);
+  const [items, setItems] = useState(() => (lastBoard?.supabase === supabase ? lastBoard.items : null) || null);
+  const [metricRows, setMetricRows] = useState(() => (lastBoard?.supabase === supabase ? lastBoard.metricRows : null) || []);
+  const [questionCounts, setQuestionCounts] = useState(() => (lastBoard?.supabase === supabase ? lastBoard.questionCounts : null) || {});
+  useEffect(() => { if (items?.length && supabase) lastBoard = { supabase, accounts, items, metricRows, questionCounts }; }, [supabase, accounts, items, metricRows, questionCounts]);
   const [error, setError] = useState("");
   // Desde el Centro de mejoras se abre directo en Publicaciones filtradas (o en "Qué mejorar").
   const opened = useMemo(() => { try { const key = sessionStorage.getItem("poliplast-open-ml"); sessionStorage.removeItem("poliplast-open-ml"); return key || ""; } catch { return ""; } }, []);
@@ -420,8 +416,8 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
         setQuestionCounts(countQuestions(questions));
         setMetricRows(metrics.data || []);
       } catch {
-        setError("No se pudieron cargar los datos de Mercado Libre.");
-        setItems([]);
+        // Si ya hay algo en pantalla (lo último leído), se deja: no se reemplaza por un error.
+        if (lastBoard?.supabase !== supabase) { setError("No se pudieron cargar los datos de Mercado Libre."); setItems([]); }
       }
     })();
   }, [supabase, reload]);

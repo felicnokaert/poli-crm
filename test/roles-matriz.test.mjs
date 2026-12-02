@@ -70,6 +70,6 @@ test('Depósito 3D sigue siendo solo de administradores', () => {
 });
 
 test('los perfiles nuevos se marcan como pendientes en la base (CHECK de app_user_roles)', () => {
-  assert.deepEqual([...ROLES_PENDING_DB].sort(), ['gerencia', 'jefe_ventas']);
+  assert.deepEqual([...ROLES_PENDING_DB], []);
 });
 

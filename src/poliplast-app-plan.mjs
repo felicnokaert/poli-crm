@@ -103,7 +103,7 @@ export const ROLES = [
 
 // Perfiles que la base todavía no acepta (app_user_roles tiene un CHECK con la lista vieja): se pueden ver con
 // «Ver como», pero para guardarlos hace falta aplicar el cambio de la base (lo aprueba Felipe).
-export const ROLES_PENDING_DB = new Set(['gerencia', 'jefe_ventas']);
+export const ROLES_PENDING_DB = new Set(); // 02/12: la base ya acepta gerencia y jefe_ventas (migración aplicada).
 
 // Perfil siempre; Datos/Configuración no lo ve expedición (cuenta compartida).
 export const ALWAYS = ['profile'];

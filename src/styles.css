@@ -1999,7 +1999,9 @@ main .metric:hover, main .channel-card:hover, main .unit-card:hover, main .histo
   .tier-row { grid-template-columns: 1fr 1fr 1.3fr 32px; }
   .tier-row > span.muted { display: none; }
   .tier-head > span:nth-child(4) { display: none; }
-  .condition-row { grid-template-columns: 1fr 1fr; }
+  .condition-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .condition-row > *, .condition-row input, .condition-row select { min-width: 0; max-width: 100%; }
+  .condition-row .pricing-sku-pick, .condition-row > .wide { grid-column: 1 / -1; }
   .condition-row label.wide { grid-column: span 2; }
 }
 

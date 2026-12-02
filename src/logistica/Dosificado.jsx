@@ -127,7 +127,7 @@ export default function Dosificado({ tab: tabApp = '', onTab = null, persona = '
   return (
     <section className="panel logi-dosif">
       <div className="panel-head">
-        <div><span className="eyebrow">Logística · Dosificado</span><h2>{TITULOS[tab]}</h2></div>
+        <div><h2>{TITULOS[tab]}</h2></div>
       </div>
       {!onTab && visibles.length > 1 && (
         <div className="segmented logi-tabs" role="tablist" aria-label="Dosificado">

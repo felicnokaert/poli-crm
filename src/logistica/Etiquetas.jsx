@@ -271,7 +271,7 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
   return (
     <section className="panel logi-dosif logi-etq etq-root">
       <div className="panel-head">
-        <div><span className="eyebrow">Logística · Etiquetas</span><h2>{(TABS_ETQ.find(([id]) => id === tab) || TABS_ETQ[0])[1]}</h2></div>
+        <div><h2>{(TABS_ETQ.find(([id]) => id === tab) || TABS_ETQ[0])[1]}</h2></div>
       </div>
       {visibles.length > 1 && (
         <div className="segmented logi-tabs" role="tablist" aria-label="Etiquetas">

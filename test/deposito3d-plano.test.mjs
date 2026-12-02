@@ -96,26 +96,49 @@ test('editor 2/12: mover en grupo sin salir del galpón, separar parejo, alinear
   assert.equal(copias[0].largo, 9, 'mismas medidas');
 });
 
-test('2/12 Mar del Plata: plano de fábrica de ~10 × 13 m con 2 racks en L, estantería y 2 escaleras; altura por nivel', async () => {
+test('2/12 Mar del Plata (fotos): rack del fondo con piso + 3 niveles, estantería izquierda, trasvase, mesa; altura por nivel', async () => {
   const { planoBase, alturasDe, conAlturaNivel, maquetaPlano, sanear, caja } = await import('../src/logistica/deposito3d-plano.mjs');
   const m = medidasDe('mdq');
   const p = planoBase('mdq', m, null);
   assert.deepEqual([p.ancho, p.largo], [10, 13]);
-  assert.equal(p.objetos.filter((o) => o.tipo === 'rack').length, 2);
-  const [fondo, l] = p.objetos.filter((o) => o.tipo === 'rack');
+  const fondo = p.objetos.find((o) => o.id === 'rack-fondo');
   assert.equal(fondo.rot, 90, 'contra la pared del fondo');
-  const cf = caja(fondo); const cl = caja(l);
-  assert.ok(Math.abs(cl.z0 - cf.z1) < 0.01 && Math.abs(cl.x0 - cf.x0) < 0.01, 'en L: el segundo arranca donde termina el primero');
+  assert.equal(fondo.niveles, 4, 'piso + 3 niveles');
+  assert.ok(['estanteria-izq', 'trasvase', 'mesa', 'escalera-movil-1', 'autoelevador'].every((id) => p.objetos.some((o) => o.id === id)));
   assert.ok(p.objetos.every((o) => { const c = caja(o); return c.x0 >= 0 && c.x1 <= 10 && c.z0 >= 0 && c.z1 <= 13; }), 'todo adentro');
-  assert.equal(p.objetos.filter((o) => o.id.startsWith('escalera-movil')).length, 2);
-  assert.deepEqual(alturasDe(fondo), { alturas: [1.2, 1.4, 1.4], pisos: [0, 1.2, 2.6] }, 'primer nivel más bajo');
+  assert.deepEqual(alturasDe(fondo).alturas, [1.2, 1, 1.3, 1.5], 'el 1.er nivel sobre el piso es más bajo');
   assert.deepEqual(alturasDe({ alto: 4, niveles: 4 }).alturas, [1, 1, 1, 1]);
   const cambiado = conAlturaNivel(fondo, 0, '1,5');
-  assert.deepEqual([cambiado.alturas, cambiado.alto], [[1.5, 1.4, 1.4], 4.3], 'el alto pasa a ser la suma');
+  assert.equal(cambiado.alto, 5.3, 'el alto pasa a ser la suma');
   assert.equal(conAlturaNivel(fondo, 0, 'x'), fondo);
-  assert.equal(sanear({ ...fondo, niveles: 4 }).alturas, undefined, 'otra cantidad de niveles: parejo');
+  assert.equal(sanear({ ...fondo, niveles: 3 }).alturas, undefined, 'otra cantidad de niveles: parejo');
   const dep = { zonas: [{ zona: 'A', pasillos: [{ id: 'A-1', num: '1', productos: Array.from({ length: 6 }, (_, i) => ({ sku: `S${i}`, familia: 'X' })) }] }], sinUbicar: [] };
   const rack = maquetaPlano(dep, m, p).racks.find((r) => r.id === 'A-1');
-  assert.deepEqual(rack.pisos, [0, 1.2, 2.6], 'la escena dibuja los largueros a la altura de cada nivel');
-  assert.ok(rack.cajas.some((c) => Math.abs(c.y - (1.2 + 0.08 + 1.4 * 0.62 / 2)) < 1e-9), 'los pallets del 2.º nivel arrancan en 1,2 m');
+  assert.deepEqual(rack.pisos, [0, 1.2, 2.2, 3.5], 'la escena dibuja los largueros a la altura de cada nivel');
+});
+
+test('2/12 (Felipe: «¿cómo muevo los pallets de PURMAC?»): cada producto o una marca entera va al rack/nivel o al piso que se elija', async () => {
+  const { planoBase, maquetaPlano, ubicar, productosDe } = await import('../src/logistica/deposito3d-plano.mjs');
+  const m = medidasDe('mdq'); const plano = planoBase('mdq', m, null);
+  const prods = (f, n) => Array.from({ length: n }, (_, i) => ({ sku: `${f}-${i}`, nombre: `${f} ${i}`, familia: f, cantidad: 3, unidad: 'u' }));
+  const dep = { zonas: [{ zona: 'A', pasillos: [{ id: 'A-1', num: '1', productos: prods('RESINA', 2) }] }], sinUbicar: [{ id: 'SU-PURMAC', num: 'PURMAC', productos: prods('PURMAC', 5) }] };
+  assert.equal(maquetaPlano(dep, m, plano).sinUbicar, 5);
+  let p2 = ubicar(plano, ['purmac-0', 'PURMAC-1', 'PURMAC-2'], { obj: 'rack-fondo', nivel: 3 });
+  p2 = ubicar(p2, ['PURMAC-3', 'PURMAC-4'], { piso: true, x: 6, z: 9 });
+  p2 = ubicar(p2, ['RESINA-0'], { obj: 'estanteria-izq', nivel: 1 });
+  const d = maquetaPlano(dep, m, p2);
+  assert.equal(d.sinUbicar, 0, '«Sin ubicar» se vacía');
+  const enRack = d.racks.find((r) => r.id === 'elegidos-rack-fondo');
+  assert.equal(enRack.cajas.length, 3);
+  assert.ok(enRack.cajas.every((c) => Math.abs(c.y - (3.5 + 0.08 + 1.5 * 0.62 / 2)) < 1e-9), 'en el nivel elegido (el de arriba)');
+  assert.equal(d.racks.find((r) => r.id === 'piso-elegido-0').cajas.length, 2, 'en el piso, donde se tocó');
+  assert.deepEqual(d.listas.find((l) => l.id === 'A-1').productos.map((x) => x.sku), ['RESINA-1'], 'no se dibuja dos veces');
+  assert.equal(d.listas.find((l) => l.id === 'elegidos-rack-fondo').productos.length, 3, 'tocando el rack se ve qué hay');
+  const lista = productosDe(dep, p2);
+  assert.equal(lista.find((x) => x.sku === 'PURMAC-0').de, 'Rack A · nivel 4 (elegido)');
+  assert.equal(lista.find((x) => x.sku === 'RESINA-1').de, 'Zona A · pasillo 1');
+  assert.equal(lista.find((x) => x.sku === 'PURMAC-0').cantidad, 3, 'el stock no se toca');
+  assert.equal(maquetaPlano(dep, m, ubicar(p2, ['PURMAC-0'], null)).sinUbicar, 1, '«Volver a su zona»');
+  const sinRack = { ...p2, objetos: p2.objetos.filter((o) => o.id !== 'rack-fondo') };
+  assert.equal(maquetaPlano(dep, m, sinRack).sinUbicar, 3, 'si se borra el rack, vuelven a su lugar');
 });

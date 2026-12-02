@@ -2925,6 +2925,19 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .d3-editor-acc { display: flex; flex-wrap: wrap; gap: 6px; }
 .d3-editor-pie { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .d3-editor-nota { margin: 0; }
+.d3-productos { border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 8px; display: grid; gap: 8px; }
+.d3-productos summary { cursor: pointer; min-height: 32px; }
+.d3-productos[open] { display: grid; }
+.d3-productos input[type=search] { min-height: 40px; width: 100%; box-sizing: border-box; }
+.d3-prod-fams { display: flex; flex-wrap: wrap; gap: 6px; }
+.d3-prod-fams .d3-chip { min-height: 36px; padding: 4px 10px; }
+.d3-prod-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 280px; overflow-y: auto; }
+.d3-prod-lista label { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; padding: 4px 0; border-bottom: 1px solid var(--color-border); }
+.d3-prod-lista input { width: 20px; height: 20px; flex: 0 0 auto; }
+.d3-prod-destino { display: grid; gap: 8px; padding-top: 6px; border-top: 1px dashed var(--color-border); }
+.d3-prod-destino button { min-height: 44px; }
+.d3-ed-pallet rect { fill: #a16207; fill-opacity: 0.85; stroke: #0006; stroke-width: 0.05; }
+.d3-ed-apuntando { cursor: crosshair; outline: 3px solid var(--brand-red); outline-offset: -3px; }
 .d3-editor-libres { border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 6px 8px 8px; margin: 0; min-width: 0; }
 .d3-editor-libres legend { padding: 0 4px; }
 .d3-editor-separar { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }

@@ -134,6 +134,61 @@ export function pegar(copiados = [], plano, pasillo = 1) {
   return moverGrupo(nuevos, nuevos.map((o) => o.id), 0, 0, plano);
 }
 
+// ── 02/12 (Felipe: «¿Cómo muevo los pallets de PURMAC? TODOS los productos tengo que poder decidir yo dónde van al
+// editar»). plano.ubicaciones = { SKU: { obj, nivel } | { piso: true, x, z } }: el producto va a ese rack/estantería y
+// nivel (0 = abajo), o al piso en ese punto. Lo que no tiene ubicación elegida sigue yendo por su zona (o a «Sin ubicar»).
+// El stock (cantidades) no se toca: solo dónde se dibuja.
+const normSku = (s) => String(s || '').trim().toUpperCase();
+
+/** Todos los productos contados, con dónde están hoy: [{ sku, nombre, familia, cantidad, unidad, de }] (de = texto). */
+export function productosDe(dep = {}, plano = {}) {
+  const ub = plano.ubicaciones || {};
+  const nombreObj = new Map((plano.objetos || []).map((o) => [o.id, o.nombre || (o.zona ? `${TIPOS_OBJETO[o.tipo]?.label || 'Rack'} ${o.zona}` : TIPOS_OBJETO[o.tipo]?.label || 'Objeto')]));
+  const out = [];
+  const sumar = (lista, base) => { for (const p of lista.productos || []) out.push({ ...p, sku: normSku(p.sku), de: base }); };
+  for (const z of dep.zonas || []) for (const p of z.pasillos) sumar(p, `Zona ${z.zona} · pasillo ${p.num}`);
+  for (const f of dep.sinUbicar || []) sumar(f, 'Sin ubicar');
+  return out.map((p) => {
+    const u = ub[p.sku];
+    if (!u) return { ...p, elegido: false };
+    if (u.piso) return { ...p, de: 'En el piso (elegido)', elegido: true };
+    return { ...p, de: `${nombreObj.get(u.obj) || 'Rack borrado'} · nivel ${(Number(u.nivel) || 0) + 1} (elegido)`, elegido: true };
+  });
+}
+
+/** Cambia la ubicación de varios SKU. destino = { obj, nivel } | { piso: true, x, z } | null (vuelve a su zona). */
+export function ubicar(plano, skus = [], destino = null) {
+  const ub = { ...(plano.ubicaciones || {}) };
+  skus.forEach((sku, i) => {
+    const k = normSku(sku);
+    if (!k) return;
+    if (!destino) { delete ub[k]; return; }
+    if (destino.piso) ub[k] = { piso: true, x: r2(destino.x), z: r2(destino.z), orden: i };
+    else ub[k] = { obj: destino.obj, nivel: Math.max(0, Math.round(Number(destino.nivel) || 0)) };
+  });
+  return { ...plano, ubicaciones: ub };
+}
+
+/** Saca del modelo lo que tiene ubicación elegida (para que no se dibuje dos veces) y lo devuelve aparte. */
+export function separarElegidos(dep = {}, plano = {}) {
+  const ub = plano.ubicaciones || {};
+  const objetos = new Map((plano.objetos || []).map((o) => [o.id, o]));
+  const enRack = new Map(); const enPiso = []; const quedan = [];
+  const tomar = (lista) => (lista.productos || []).filter((p) => {
+    const u = ub[normSku(p.sku)];
+    if (!u) return true;
+    if (u.piso) { enPiso.push({ p, u }); return false; }
+    if (!objetos.has(u.obj)) return true; // el rack ya no existe: vuelve a su zona
+    if (!enRack.has(u.obj)) enRack.set(u.obj, []);
+    enRack.get(u.obj).push({ p, nivel: u.nivel || 0 });
+    return false;
+  });
+  const zonas = (dep.zonas || []).map((z) => ({ ...z, pasillos: z.pasillos.map((p) => ({ ...p, productos: tomar(p) })) }));
+  const sinUbicar = (dep.sinUbicar || []).map((f) => ({ ...f, productos: tomar(f) })).filter((f) => f.productos.length);
+  void quedan;
+  return { dep: { ...dep, zonas, sinUbicar }, enRack, enPiso };
+}
+
 /** Valores sanos para lo que se escribe a mano (nada en 0 ni negativo, niveles enteros). */
 export function sanear(o) {
   const pos = (v, def, min = 0.1, max = 60) => { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) && n >= min ? Math.min(n, max) : def; };
@@ -203,14 +258,22 @@ export function planoBase(dep, medidas, galpon) {
   // la pared del fondo, de 3 niveles, con el primero más bajo; el otro dobla por la pared izquierda), una estantería metálica
   // baja con bidones y 2 escaleras móviles. APROXIMADO: se ajusta en el editor.
   if (dep === 'mdq') {
+    // 02/12 (fotos de Felipe desde la oficina): pared del fondo = rack de pallets de 3 módulos con piso + 3 niveles (el 1.º
+    // más bajo; arriba bolsones y pallets de cajas), escalera móvil a su izquierda, autoelevador al frente y cajas sobre
+    // pallet a la derecha. Pared izquierda = estantería metálica larga y baja (5 estantes) con la zona de trasvase adelante
+    // (tambores con canilla, baldes). Mesa de trabajo gris en el centro, cerca de la ventana de la oficina. Carro de
+    // tambores a la derecha. APROXIMADO: se ajusta en el editor.
     const prof = m.profundidad || 1; const mp = 0.3;
-    const largoFondo = 3 * paso + m.columna; const largoL = 2 * paso + m.columna;
-    const alturas = [1.2, 1.4, 1.4];
-    objetos.push({ id: 'rack-fondo', tipo: 'rack', zona: 'A', x: r2(mp + largoFondo / 2), z: r2(mp + prof / 2), rot: 90, largo: r2(largoFondo), prof, alto: r2(alturas.reduce((a, b) => a + b, 0)), niveles: 3, lados: 1, alturas });
-    objetos.push({ id: 'rack-L', tipo: 'rack', zona: 'B', x: r2(mp + prof / 2), z: r2(mp + prof + largoL / 2), rot: 0, largo: r2(largoL), prof, alto: 4, niveles: 3, lados: 1 });
-    objetos.push({ id: 'estanteria-bidones', tipo: 'estanteria', zona: 'C', x: r2(10 - mp - 0.25), z: 6, rot: 0, largo: 2, prof: 0.5, alto: 1.8, niveles: 4, lados: 1 });
-    objetos.push({ id: 'escalera-movil-1', tipo: 'otro', zona: '', nombre: 'Escalera', x: 3, z: 3.2, rot: 0, largo: 1.4, prof: 0.7, alto: 2.4, niveles: 1, lados: 1 });
-    objetos.push({ id: 'escalera-movil-2', tipo: 'otro', zona: '', nombre: 'Escalera', x: 6.2, z: 3.2, rot: 0, largo: 1.4, prof: 0.7, alto: 2.4, niveles: 1, lados: 1 });
+    const largoFondo = 3 * paso + m.columna;
+    const alturas = [1.2, 1.0, 1.3, 1.5];
+    objetos.push({ id: 'rack-fondo', tipo: 'rack', zona: 'A', x: r2(1 + largoFondo / 2), z: r2(mp + prof / 2), rot: 90, largo: r2(largoFondo), prof, alto: r2(alturas.reduce((a, b) => a + b, 0)), niveles: 4, lados: 1, alturas });
+    objetos.push({ id: 'estanteria-izq', tipo: 'estanteria', zona: 'B', x: r2(mp + 0.25), z: 6, rot: 0, largo: 6, prof: 0.5, alto: 2, niveles: 5, lados: 1, nombre: 'Estantería' });
+    objetos.push({ id: 'trasvase', tipo: 'otro', zona: '', nombre: 'Trasvase', x: 2.2, z: 6, rot: 0, largo: 3, prof: 1, alto: 1, niveles: 1, lados: 1 });
+    objetos.push({ id: 'mesa', tipo: 'otro', zona: '', nombre: 'Mesa', x: 5.5, z: 9, rot: 90, largo: 2.4, prof: 1.2, alto: 0.9, niveles: 1, lados: 1 });
+    objetos.push({ id: 'escalera-movil-1', tipo: 'otro', zona: '', nombre: 'Escalera', x: 0.55, z: 0.9, rot: 0, largo: 1.2, prof: 0.5, alto: 2.4, niveles: 1, lados: 1 });
+    objetos.push({ id: 'autoelevador', tipo: 'otro', zona: '', nombre: 'Autoelev.', x: 5, z: 3.6, rot: 0, largo: 2.4, prof: 1.2, alto: 2.1, niveles: 1, lados: 1 });
+    objetos.push({ id: 'cajas-pallet', tipo: 'otro', zona: '', nombre: 'Cajas', x: 9.2, z: 2.4, rot: 0, largo: 1.2, prof: 1, alto: 1.2, niveles: 1, lados: 1 });
+    objetos.push({ id: 'carro-tambores', tipo: 'otro', zona: '', nombre: 'Carro', x: 9.3, z: 6.5, rot: 0, largo: 1.2, prof: 0.8, alto: 1.2, niveles: 1, lados: 1 });
     return { dep, ancho: 10, largo: 13, objetos };
   }
   // Sin plano: galpón de 20 × 30 m con una hilera de 3 racks por zona, desde el fondo
@@ -240,11 +303,14 @@ export function objetoNuevo(tipo, plano, medidas) {
  * pasillos de su zona (en el orden del plano, del frente al fondo); la losa lleva arriba lo de su zona en pallets.
  * Cada rack lleva su giro (rot) y su centro (cx, cz): la escena gira todo alrededor de ese centro.
  */
-export function maquetaPlano(dep, medidas, plano) {
+export function maquetaPlano(depEntero, medidas, plano) {
   const m = medidas;
   const paso = m.moduloLargo + m.columna;
   const largoPallet = (m.moduloLargo - 0.1 * (m.palletsPorNivel + 1)) / m.palletsPorNivel;
   const racks = []; const etiquetas = []; let fueraDeLugar = 0;
+  // 02/12: lo que tiene ubicación elegida a mano se dibuja ahí (y no en su zona ni en «Sin ubicar»)
+  const { dep, enRack, enPiso } = separarElegidos(depEntero, plano);
+  const grupos = [];
   const colas = new Map(dep.zonas.map((z) => [z.zona, z.pasillos.map((p) => ({ ...p }))]));
   for (const o of plano.objetos.filter((x) => x.tipo === 'rack' || x.tipo === 'estanteria' || x.tipo === 'otro')) {
     const prof = o.lados === 2 ? (o.prof - 0.1) / 2 : o.prof;
@@ -282,6 +348,23 @@ export function maquetaPlano(dep, medidas, plano) {
         racks.push({ id: `${o.id}-vacio-${lado}`, zona: o.zona, etiqueta: '', x, ancho: prof, z0: z1 - capacidad * paso - m.columna, y0: 0, largo: mods * paso + m.columna, modulos: mods, niveles, alto: o.alto, altoNivel, pisos, paso, columna: m.columna, cajas: [], vacio: true, tocable: false, pasilloLado: 1, ...giro });
       }
     });
+    // 02/12: los productos elegidos para este rack, en su nivel, desde la otra punta (la del fondo del rack)
+    const elegidosAca = enRack.get(o.id) || [];
+    if (elegidosAca.length) {
+      const porNivel = new Map(); const cajas = [];
+      for (const { p, nivel } of elegidosAca) {
+        const n = Math.min(niveles - 1, Math.max(0, nivel));
+        const k = porNivel.get(n) || 0;
+        if (k >= capacidad * m.palletsPorNivel) { fueraDeLugar += 1; continue; }
+        porNivel.set(n, k + 1);
+        const modulo = Math.floor(k / m.palletsPorNivel); const lugar = k % m.palletsPorNivel;
+        cajas.push({ sku: p.sku, familia: p.familia, color: colorFamilia(p.familia), x: lados[0] + prof / 2, y: pisos[n] + 0.08 + (alturas[n] * 0.62) / 2, z: z0 + m.columna + modulo * paso + 0.1 + lugar * (largoPallet + 0.1) + largoPallet / 2, w: prof * 0.9, h: alturas[n] * 0.62, d: largoPallet });
+      }
+      const nombre = o.nombre || (o.zona ? `${TIPOS_OBJETO[o.tipo]?.label || 'Rack'} ${o.zona}` : TIPOS_OBJETO[o.tipo]?.label || 'Rack');
+      const id = `elegidos-${o.id}`;
+      if (cajas.length) racks.push({ id, zona: o.zona, etiqueta: '', tipo: 'piso', x: lados[0], ancho: prof, z0, y0: 0, largo: o.largo, modulos: 0, niveles: 1, alto: o.alto, altoNivel: o.alto, paso, columna: m.columna, cajas, vacio: false, tocable: true, pasilloLado: -1, ...giro });
+      grupos.push({ id, zona: o.zona || 'Elegidos', num: nombre, titulo: `${nombre} · ubicados a mano`, productos: elegidosAca.map(({ p }) => p) });
+    }
     if (o.zona && o.tipo === 'rack') etiquetas.push({ texto: `Zona ${o.zona}`, x: o.x, z: o.rot === 90 ? o.z + o.prof / 2 + 1.2 : z1 + 1.6, y: o.alto + 1.9 });
   }
   // Losa: lo de su zona en pallets apoyados arriba
@@ -315,6 +398,18 @@ export function maquetaPlano(dep, medidas, plano) {
     const h = huella(escObj);
     edificio.escalera = { x0: escObj.x - h.ancho / 2, x1: escObj.x + h.ancho / 2, z0: escObj.z - h.largo / 2, z1: escObj.z + h.largo / 2, alto: escObj.alto };
   }
+  // 02/12: lo elegido para el piso, en pallets alrededor del punto marcado (de a 3 por fila)
+  const enPunto = new Map();
+  for (const e of enPiso) { const k = `${e.u.x}|${e.u.z}`; if (!enPunto.has(k)) enPunto.set(k, []); enPunto.get(k).push(e); }
+  [...enPunto.values()].forEach((lista, i) => {
+    const { x: px, z: pz } = lista[0].u;
+    const cajas = lista.map(({ p }, k) => ({ sku: p.sku, familia: p.familia, color: colorFamilia(p.familia), x: Math.min(plano.ancho - 0.6, Math.max(0.6, px + (k % 3) * 1.15)), y: 0.58, z: Math.min(plano.largo - 0.7, Math.max(0.7, pz + Math.floor(k / 3) * 1.35)), w: 1.0, h: 1.0, d: 1.2 }));
+    const id = `piso-elegido-${i}`;
+    const fams = [...new Set(lista.map(({ p }) => p.familia))];
+    racks.push({ id, zona: 'Piso', etiqueta: '', tipo: 'piso', x: Math.min(...cajas.map((c) => c.x)) - 0.5, ancho: Math.max(...cajas.map((c) => c.x)) - Math.min(...cajas.map((c) => c.x)) + 1, z0: Math.min(...cajas.map((c) => c.z)) - 0.6, y0: 0, largo: Math.max(...cajas.map((c) => c.z)) - Math.min(...cajas.map((c) => c.z)) + 1.2, modulos: 0, niveles: 1, alto: 1.2, altoNivel: 1.2, paso, columna: m.columna, cajas, vacio: false, tocable: true, pasilloLado: 1 });
+    grupos.push({ id, zona: 'Piso', num: fams.join(', ').slice(0, 30), titulo: `En el piso · ${fams.join(', ')}`, productos: lista.map(({ p }) => p) });
+    etiquetas.push({ texto: fams[0].slice(0, 18), x: px + 1, z: pz - 0.3, y: 2.2 });
+  });
   // lo que quedó sin lugar: zonas sin rack o racks llenos
   for (const cola of colas.values()) for (const p of cola) fueraDeLugar += p.productos.length;
   // sin ubicar: pallets en el piso, adelante
@@ -331,5 +426,7 @@ export function maquetaPlano(dep, medidas, plano) {
   }
   if (dep.sinUbicar.length) etiquetas.push({ texto: 'Sin ubicar', x: 1.5 + Math.min(porFilaSU, k) * 0.65, z: plano.largo - 0.8, y: 2.6 });
   const alto = Math.max(m.alto, ...plano.objetos.map((o) => Number(o.alto) || 0));
-  return { racks, etiquetas, ancho: plano.ancho, largo: plano.largo, alto, pasillo: m.pasillo, fueraDeLugar, edificio };
+  const listas = [...dep.zonas.flatMap((z) => z.pasillos), ...dep.sinUbicar, ...grupos];
+  const sinUbicar = dep.sinUbicar.reduce((n, f) => n + f.productos.length, 0);
+  return { racks, etiquetas, ancho: plano.ancho, largo: plano.largo, alto, pasillo: m.pasillo, fueraDeLugar, edificio, listas, sinUbicar };
 }

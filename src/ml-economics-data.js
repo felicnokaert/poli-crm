@@ -44,6 +44,9 @@ export async function loadEconomics(supabase, { allStatuses = false } = {}) {
   // queda con su costo o con el motivo («Sin SKU» / «SKU no está en Contabilium»).
   const productCosts = {};
   const costStatus = {};
+  // 02/12 (seguridad): los costos solo los devuelve la base a administradores, Gerencia, Administrativo y Compras.
+  // Sin ese permiso llegan 0 filas: no se marca «SKU no está en Contabilium» (sería mentira) y la pantalla lo aclara.
+  let costsHidden = false;
   try {
     // 1/12 (contrato docs/CONTRATO_COSTO_Y_PRECIO.md): un solo costo, el de v_costo_sku. Si la vista no responde, product_costs.
     let rows;
@@ -52,8 +55,9 @@ export async function loadEconomics(supabase, { allStatuses = false } = {}) {
     } catch {
       rows = await readPaged(() => supabase.from("product_costs").select("sku,cost,currency,source").order("sku"));
     }
+    if (!rows.length) costsHidden = true;
     const costs = new Map(rows.map((row) => [skuKey(row.sku), row]));
-    for (const item of skuRows) {
+    if (!costsHidden) for (const item of skuRows) {
       const found = costForItem(item, costs);
       costStatus[item.id] = found.status;
       if (found.cost) productCosts[`item:${item.id}`] = found.cost;
@@ -61,5 +65,5 @@ export async function loadEconomics(supabase, { allStatuses = false } = {}) {
   } catch {
     // Sin la tabla de costos sigue con lo cargado a mano.
   }
-  return { economics, skus, listPrices, productCosts, costStatus };
+  return { economics, skus, listPrices, productCosts, costStatus, costsHidden };
 }

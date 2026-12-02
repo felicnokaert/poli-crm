@@ -3,6 +3,7 @@ import { readPaged } from "./ml-improve-data.js";
 import { retailPrice } from "./ml-economics-view.mjs";
 import { buildProductHub, normSku } from "./product-hub.mjs";
 import { conteoDb } from "./logistica/conteo-db.js";
+import { withContabiliumPrices } from "./contabilium-precios.mjs";
 
 // 20/11: todo lo que necesita Productos (y el asistente) en una sola lectura. Solo lee.
 const ITEM_COLUMNS = "id,seller_id,title,permalink,status,price,listing_type,category_id,sold_quantity,available_quantity,visits_7d,visits_30d,thumbnail,picture_url,sku,variation_skus";
@@ -59,7 +60,9 @@ export async function fetchHubBase(supabase, { http } = {}) {
     safe(Promise.resolve(supabase.from("price_lists").select("id,name,currency,vat_rate,valid_from,valid_until,status")).then(({ data }) => data || []), []),
     loadDollar(http),
   ]);
-  return { rawCosts, skuCosts, items, economics, shopVariants, shopProducts, variants, photos, products, prices, lists, dollar };
+  // 02/12 (seguridad): quien no ve costos recibe product_costs vacío; el precio de Contabilium le llega aparte (sin costo).
+  const withPrices = await withContabiliumPrices(rawCosts, () => readPaged(() => supabase.rpc("contabilium_precios_sku").order("sku")));
+  return { rawCosts: withPrices, skuCosts, items, economics, shopVariants, shopProducts, variants, photos, products, prices, lists, dollar };
 }
 
 // 02/12 (velocidad): de las tendencias solo se usa la foto MÁS NUEVA de cada categoría, pero se bajaba el historial

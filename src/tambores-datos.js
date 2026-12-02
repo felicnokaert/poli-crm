@@ -2,6 +2,7 @@
 // Clasificación (stock_sku_config, base del CRM) + familia PURMAC del catálogo + lo último contado (base de conteo).
 import { latestCounts } from "./stock-model.mjs";
 import { filasGrupo, gruposTM } from "./tambores.mjs";
+import { filasMinimo } from "./stock-minimo.mjs";
 
 const CONTEO_URL = "https://coldwrbfxpdfutbekysr.supabase.co";
 const CONTEO_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNvbGR3cmJmeHBkZnV0YmVreXNyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgzNjE0MzAsImV4cCI6MjEwMzkzNzQzMH0.7CloDCuNcsm4E3TcEO712RNZdTUvL_BmCrmXWHRRrrc";
@@ -62,4 +63,20 @@ export async function cargarTamboresMaquinas(supabase, { soloConMinimo = false }
     faltanNombres.length ? supabase.from("catalog_variants").select("sku,name").in("sku", faltanNombres.slice(0, 300)).then(({ data }) => { for (const v of data || []) nombres.set(norm(v.sku), v.name || ""); }, () => null) : null,
   ]);
   return { tambores: filasGrupo(tambores, config, counts, nombres), maquinas: filasGrupo(maquinas, config, counts, nombres), porDefecto };
+}
+
+// 02/12 (Felipe): stock mínimo de TODOS los productos (campanita y Gerencia). Solo lo que tiene mínimo cargado,
+// con lo último contado en cada depósito (stock-minimo.mjs).
+export async function cargarBajoMinimo(supabase) {
+  const { data, error } = await supabase.from("stock_sku_config").select("sku,stock_minimo,demora_dias").not("stock_minimo", "is", null);
+  if (error) throw error;
+  const config = new Map((data || []).map((f) => [norm(f.sku), f]));
+  const skus = [...config.keys()].filter((s) => !s.startsWith("__"));
+  if (!skus.length) return [];
+  const nombres = new Map();
+  const [counts] = await Promise.all([
+    ultimosConteos(skus),
+    supabase.from("catalog_variants").select("sku,name").in("sku", skus.slice(0, 500)).then(({ data: v }) => { for (const x of v || []) nombres.set(norm(x.sku), x.name || ""); }, () => null),
+  ]);
+  return filasMinimo(config, counts, nombres);
 }

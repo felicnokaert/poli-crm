@@ -26,8 +26,8 @@ test('stock mínimo: lo bajo el mínimo va primero y avisa (Gerencia + admins + 
   assert.ok(NOTIFY_GROUPS.some(([k]) => k === 'Stock mínimo'));
   const items = stockMinimoNews(filas.map((f) => ({ ...f, grupo: 'Tambores' })), '2026-12-02');
   assert.equal(items.length, 1);
-  assert.match(items[0].title, /Tambor bajo el mínimo: Poliol/);
-  assert.equal(items[0].detail, 'Hay 3 · mínimo 4 · demora 30 días');
+  assert.equal(items[0].title, '1 producto bajo el mínimo: Poliol', '02/12: un aviso agrupado para todos los productos');
+  assert.equal(items[0].detail, 'Poliol (3 de 4)');
 });
 
 test('Clasificar: tildes separados, mínimo y demora saneados; tambor_maquina sigue = tambor o máquina', () => {

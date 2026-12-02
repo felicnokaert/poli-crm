@@ -5,6 +5,8 @@ import { adjustCsv, adjustList, contabiliumByCode, countInfo, dosifiedSince, lat
 import { adminFetch } from "./admin-api.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
 import { StockClasificar, useSkuConfig } from "./StockClasificar.jsx";
+import { bajoMinimoHoja, listaBajoMinimo, minimoDe } from "./stock-minimo.mjs";
+import { STOCK_FILTRO_KEY } from "./BajoMinimoResumen.jsx";
 import { runningOut as runningOut_ } from "./purchasing.mjs";
 import { normCode as normCodeT } from "./quote-stock.mjs";
 import { buildSheet, contabiliumIndex, facets, filterSheet, paginate, reviewList, salesIndex, sortSheet, ventasEn, salidasPorRemito, salidoDesde, remitosDesde, conSalidas, salidasPorEtiqueta, entradasPorDevolucion, esPedidoDeML } from "./stock-sheet.mjs";
@@ -251,7 +253,8 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
   const [data, setData] = useState(null);
   const [cb, setCb] = useState({ map: new Map(), at: "", loaded: false });
   const [query, setQuery] = useState("");
-  const [filters, setFilters] = useState({ company: "", family: "", subfamily: "", status: "" });
+  // 02/12: la campanita y Gerencia abren la Hoja ya filtrada («Bajo el mínimo»)
+  const [filters, setFilters] = useState(() => { let status = ""; try { status = sessionStorage.getItem(STOCK_FILTRO_KEY) || ""; sessionStorage.removeItem(STOCK_FILTRO_KEY); } catch { /* sin almacenamiento */ } return { company: "", family: "", subfamily: "", status }; });
   const [meses, setMeses] = useState(12);
   // 01/12 (Felipe): el Ranking queda como orden de la hoja: más vendidos arriba (sin ventas leídas, por nombre).
   const [sort, setSort] = useState({ key: "ventas", dir: "desc" });
@@ -474,12 +477,16 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
   const sheetNeto = useMemo(() => sheetFam.map((row) => conSalidas(row, salidas, movML)), [sheetFam, salidas, movML]);
   const filtered = useMemo(() => {
     const termina = filters.status === "termina";
-    const base = filterSheet(sheetNeto, { query, ...filters, status: termina ? "" : filters.status, meses })
+    const minimo = filters.status === "minimo";
+    const base = filterSheet(sheetNeto, { query, ...filters, status: termina || minimo ? "" : filters.status, meses })
       .map((row) => ({ ...row, ventasSel: ventasEn(row, meses), precio: precios?.map.get(row.sku) || null, alcanza: alcanza?.get(normCodeT(row.sku)) || null }));
     // «Se termina»: sin stock o menos de 15 días, lo que menos dura primero
     if (termina) return base.filter((row) => row.alcanza && (row.alcanza.state === "sin-stock" || row.alcanza.state === "critico")).sort((a, b) => a.alcanza.days - b.alcanza.days || b.alcanza.usd6 - a.alcanza.usd6);
+    // 02/12 (Felipe): «Bajo el mínimo» para TODOS los productos con mínimo (Clasificar), lo que más falta primero
+    if (minimo) return listaBajoMinimo(base, skuConfig.config || new Map());
     return sortSheet(base, sort.key, sort.dir);
-  }, [sheetNeto, query, filters, sort, meses, precios, alcanza]);
+  }, [sheetNeto, query, filters, sort, meses, precios, alcanza, skuConfig.config]);
+  const hayMinimos = useMemo(() => [...(skuConfig.config?.values() || [])].some((f) => f?.stock_minimo != null && f.stock_minimo !== ""), [skuConfig.config]);
   const filtersActive = Boolean(query.trim() || filters.company || filters.family || filters.subfamily || filters.status);
   const selectedRow = selected ? filtered.find((row) => row.sku === selected) || sheet.find((row) => row.sku === selected) : null;
   const paged = paginate(filtered, page, PAGE);
@@ -611,7 +618,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
         <select value={filters.company} onChange={(event) => setFilter("company", event.target.value)} aria-label="Empresa"><option value="">Todas las empresas</option>{facet.companies.map((key) => <option key={key} value={key}>{companyName(key)}</option>)}</select>
         <select value={filters.family} onChange={(event) => setFilter("family", event.target.value)} aria-label="Familia"><option value="">Todas las familias</option>{facet.families.map((name) => <option key={name} value={name}>{name}</option>)}</select>
         {filters.family && facet.subfamilies(filters.family).length ? <select value={filters.subfamily} onChange={(event) => setFilter("subfamily", event.target.value)} aria-label="Subfamilia"><option value="">Todas las subfamilias</option>{facet.subfamilies(filters.family).map((name) => <option key={name} value={name}>{name}</option>)}</select> : null}
-        <select value={filters.status} onChange={(event) => setFilter("status", event.target.value)} aria-label="Estado"><option value="">Todos los estados</option>{alcanza ? <option value="termina">Se termina (sin stock o menos de 15 días)</option> : null}<option value="falta">Sin stock o con poco</option><option value="hay">Hay</option><option value="poco">Queda poco</option><option value="sin">Sin stock</option><option value="negativo">Negativo (salió más de lo contado)</option><option value="sin-conteo">Sin conteo</option>{apps ? <><option value="falta-conteo">Falta en la app de conteo</option><option value="falta-dosif">Falta en Dosificado (químicos)</option></> : null}{sales ? <><option value="vende">Con ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option><option value="obsoleto">Sin ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option></> : null}</select>
+        <select value={filters.status} onChange={(event) => setFilter("status", event.target.value)} aria-label="Estado"><option value="">Todos los estados</option>{hayMinimos || filters.status === "minimo" ? <option value="minimo">Bajo el mínimo</option> : null}{alcanza ? <option value="termina">Se termina (sin stock o menos de 15 días)</option> : null}<option value="falta">Sin stock o con poco</option><option value="hay">Hay</option><option value="poco">Queda poco</option><option value="sin">Sin stock</option><option value="negativo">Negativo (salió más de lo contado)</option><option value="sin-conteo">Sin conteo</option>{apps ? <><option value="falta-conteo">Falta en la app de conteo</option><option value="falta-dosif">Falta en Dosificado (químicos)</option></> : null}{sales ? <><option value="vende">Con ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option><option value="obsoleto">Sin ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option></> : null}</select>
         {sales ? <div className="stock-meses-wrap"><span className="stock-meses-title">Ventas</span><div className="segmented stock-meses" role="group" aria-label="Ventas de los últimos">{MESES.map((m) => <button key={m} type="button" className={meses === m ? "selected" : ""} aria-pressed={meses === m} onClick={() => setMeses(m)}>{m === 1 ? "1 mes" : `${m} meses`}</button>)}</div></div> : null}
         <select className="stock-sort-select" value={`${sort.key}:${sort.dir}`} onChange={(event) => { const [key, dir] = event.target.value.split(":"); setSort({ key, dir }); }} aria-label="Ordenar por">{sales ? <option value="ventas:desc">Más vendidos arriba</option> : null}{COLUMNS.flatMap(([key, label]) => [<option key={`${key}a`} value={`${key}:asc`}>Ordenar: {label} ▲</option>, <option key={`${key}d`} value={`${key}:desc`}>Ordenar: {label} ▼</option>])}</select>
         {/* 02/12 (Felipe): en Stock no va el gráfico de ventas (en dólares no le interesa a nadie acá); las unidades vendidas siguen en cada fila y en su detalle. */}
@@ -658,7 +665,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
             const open = () => setSelected(row.sku);
             return (
               <div className={`stock-row stock-row-sheet dyn is-clickable${selected === row.sku ? " is-selected" : ""}`} role="row" key={row.sku} style={{ "--stock-cols": gridTemplate(shownColumns) }} tabIndex={0} aria-label={`Abrir ${row.name}`} onClick={open} onKeyDown={(event) => { if (event.key === "Enter") open(); }}>
-                <span><strong>{row.name}</strong><br /><span className="muted small">{row.sku}</span>{row.inCatalog && row.inConteo === false ? <> <span className="badge warn">Falta en Conteo</span></> : null}{row.inCatalog && row.inDosif === false ? <> <span className="badge warn">Falta en Dosificado</span></> : null}{botonEliminar(row) ? <> {botonEliminar(row)}</> : null}{panelEliminar(row)}</span>
+                <span><strong>{row.name}</strong><br /><span className="muted small">{row.sku}</span>{bajoMinimoHoja(row, skuConfig.config || new Map()) ? <> <span className="badge danger" title={`Mínimo: ${minimoDe(skuConfig.config, row.sku)}`}>Bajo el mínimo</span></> : null}{row.inCatalog && row.inConteo === false ? <> <span className="badge warn">Falta en Conteo</span></> : null}{row.inCatalog && row.inDosif === false ? <> <span className="badge warn">Falta en Dosificado</span></> : null}{botonEliminar(row) ? <> {botonEliminar(row)}</> : null}{panelEliminar(row)}</span>
                 {shownColumns.map(([key, title]) => <SheetCell key={key} column={key} title={key === "ventas" ? `Ventas ${meses === 1 ? "1 mes" : meses + " meses"}` : title} row={row} cb={cb} salidas={salidas} mov={movML} />)}
                 <span data-label="Estado"><span className={`badge ${tone}`}>{label}</span></span>
               </div>

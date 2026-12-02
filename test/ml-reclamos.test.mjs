@@ -105,7 +105,7 @@ test('reclamos (pantalla): filtros, resumen por quién preparó, lo que se guard
   assert.deepEqual(filtrarReclamos(filas, { vista: 'todos', q: 'blro rojo' }).map((r) => r.claim_id), ['1']);
   const res = resumenReclamos(filas);
   assert.deepEqual([res.preparacion, res.sinRevisar, res.sinEscaneo], [2, 1, 1]);
-  assert.deepEqual(res.porMotivo, [['Faltó algo (unidad, accesorio)', 1]]);
+  assert.deepEqual(res.porMotivo, [['Mal preparado', 1]], 'el valor viejo «faltante» se agrupa como Mal preparado');
   const c = cambioInterno({ motivo_real: 'inventado', nota: ' x ', estado: 'raro' }, 'Diego');
   assert.deepEqual([c.motivo_real, c.nota, c.estado, c.revisado_por], [null, 'x', 'nuevo', 'Diego']);
   const t = textoParaComercial(filas[0]);

@@ -95,3 +95,27 @@ test('editor 2/12: mover en grupo sin salir del galpón, separar parejo, alinear
   assert.ok(copias.every((o) => caja(o).x1 <= 17 && caja(o).x0 >= 0), 'adentro del galpón');
   assert.equal(copias[0].largo, 9, 'mismas medidas');
 });
+
+test('2/12 Mar del Plata: plano de fábrica de ~10 × 13 m con 2 racks en L, estantería y 2 escaleras; altura por nivel', async () => {
+  const { planoBase, alturasDe, conAlturaNivel, maquetaPlano, sanear, caja } = await import('../src/logistica/deposito3d-plano.mjs');
+  const m = medidasDe('mdq');
+  const p = planoBase('mdq', m, null);
+  assert.deepEqual([p.ancho, p.largo], [10, 13]);
+  assert.equal(p.objetos.filter((o) => o.tipo === 'rack').length, 2);
+  const [fondo, l] = p.objetos.filter((o) => o.tipo === 'rack');
+  assert.equal(fondo.rot, 90, 'contra la pared del fondo');
+  const cf = caja(fondo); const cl = caja(l);
+  assert.ok(Math.abs(cl.z0 - cf.z1) < 0.01 && Math.abs(cl.x0 - cf.x0) < 0.01, 'en L: el segundo arranca donde termina el primero');
+  assert.ok(p.objetos.every((o) => { const c = caja(o); return c.x0 >= 0 && c.x1 <= 10 && c.z0 >= 0 && c.z1 <= 13; }), 'todo adentro');
+  assert.equal(p.objetos.filter((o) => o.id.startsWith('escalera-movil')).length, 2);
+  assert.deepEqual(alturasDe(fondo), { alturas: [1.2, 1.4, 1.4], pisos: [0, 1.2, 2.6] }, 'primer nivel más bajo');
+  assert.deepEqual(alturasDe({ alto: 4, niveles: 4 }).alturas, [1, 1, 1, 1]);
+  const cambiado = conAlturaNivel(fondo, 0, '1,5');
+  assert.deepEqual([cambiado.alturas, cambiado.alto], [[1.5, 1.4, 1.4], 4.3], 'el alto pasa a ser la suma');
+  assert.equal(conAlturaNivel(fondo, 0, 'x'), fondo);
+  assert.equal(sanear({ ...fondo, niveles: 4 }).alturas, undefined, 'otra cantidad de niveles: parejo');
+  const dep = { zonas: [{ zona: 'A', pasillos: [{ id: 'A-1', num: '1', productos: Array.from({ length: 6 }, (_, i) => ({ sku: `S${i}`, familia: 'X' })) }] }], sinUbicar: [] };
+  const rack = maquetaPlano(dep, m, p).racks.find((r) => r.id === 'A-1');
+  assert.deepEqual(rack.pisos, [0, 1.2, 2.6], 'la escena dibuja los largueros a la altura de cada nivel');
+  assert.ok(rack.cajas.some((c) => Math.abs(c.y - (1.2 + 0.08 + 1.4 * 0.62 / 2)) < 1e-9), 'los pallets del 2.º nivel arrancan en 1,2 m');
+});

@@ -144,7 +144,30 @@ export function sanear(o) {
     lados: Number(o.lados) === 2 ? 2 : 1,
     rot: Number(o.rot) === 90 ? 90 : 0,
     zona: String(o.zona || '').slice(0, 12),
+    ...(o.nombre ? { nombre: String(o.nombre).slice(0, 16) } : {}),
+    ...(Array.isArray(o.alturas) && o.alturas.length === Math.max(1, Math.min(8, Math.round(Number(o.niveles) || 1))) ? { alturas: o.alturas.map((h) => r2(Math.min(6, Math.max(0.2, Number(h) || 0.2)))) } : { alturas: undefined }),
   };
+}
+
+/** 02/12 (Felipe, videos de Mar del Plata: «el rack de la pared tiene el primer nivel más bajo»): la altura de CADA nivel.
+ *  `o.alturas` = lista de alturas (m), una por nivel, de abajo hacia arriba; sin lista (o si no coincide con los niveles),
+ *  todos iguales (alto ÷ niveles). Devuelve también dónde arranca cada nivel. */
+export function alturasDe(o = {}) {
+  const n = Math.max(1, Math.round(Number(o.niveles) || 1));
+  const alto = Number(o.alto) || 2;
+  const lista = Array.isArray(o.alturas) && o.alturas.length === n && o.alturas.every((h) => Number(h) > 0) ? o.alturas.map((h) => r2(Number(h))) : Array.from({ length: n }, () => r2(alto / n));
+  const pisos = []; let y = 0;
+  for (const h of lista) { pisos.push(r2(y)); y += h; }
+  return { alturas: lista, pisos };
+}
+
+/** Cambia la altura de un nivel: el alto total pasa a ser la suma. */
+export function conAlturaNivel(o, nivel, valor) {
+  const v = Number(String(valor).replace(',', '.'));
+  if (!Number.isFinite(v) || v < 0.2 || v > 6) return o;
+  const { alturas } = alturasDe(o);
+  const nuevas = alturas.map((h, i) => (i === nivel ? r2(v) : h));
+  return { ...o, alturas: nuevas, alto: r2(nuevas.reduce((a, b) => a + b, 0)) };
 }
 
 /** Plano de fábrica: el galpón de la configuración (Villa Domínico) o uno simple (Mar del Plata, sin plano todavía). */
@@ -175,6 +198,20 @@ export function planoBase(dep, medidas, galpon) {
       objetos.push({ id: `bajo-losa-${i}`, tipo: 'estanteria', zona: '', x: r2(g.ancho - g.margenPared - bl.profundidad / 2 - i * (bl.profundidad + 2.4)), z: r2(losa.z1 - 0.5 - largo / 2), rot: 0, largo: r2(largo), prof: bl.profundidad, alto: bl.alto, niveles: bl.niveles, lados: 1 });
     }
     return { dep, ancho: g.ancho, largo: g.largo, objetos };
+  }
+  // 02/12 (Felipe, 2 videos de Mar del Plata): zona de trabajo de ~10 × 13 m con 2 racks de pallets en L (uno largo contra
+  // la pared del fondo, de 3 niveles, con el primero más bajo; el otro dobla por la pared izquierda), una estantería metálica
+  // baja con bidones y 2 escaleras móviles. APROXIMADO: se ajusta en el editor.
+  if (dep === 'mdq') {
+    const prof = m.profundidad || 1; const mp = 0.3;
+    const largoFondo = 3 * paso + m.columna; const largoL = 2 * paso + m.columna;
+    const alturas = [1.2, 1.4, 1.4];
+    objetos.push({ id: 'rack-fondo', tipo: 'rack', zona: 'A', x: r2(mp + largoFondo / 2), z: r2(mp + prof / 2), rot: 90, largo: r2(largoFondo), prof, alto: r2(alturas.reduce((a, b) => a + b, 0)), niveles: 3, lados: 1, alturas });
+    objetos.push({ id: 'rack-L', tipo: 'rack', zona: 'B', x: r2(mp + prof / 2), z: r2(mp + prof + largoL / 2), rot: 0, largo: r2(largoL), prof, alto: 4, niveles: 3, lados: 1 });
+    objetos.push({ id: 'estanteria-bidones', tipo: 'estanteria', zona: 'C', x: r2(10 - mp - 0.25), z: 6, rot: 0, largo: 2, prof: 0.5, alto: 1.8, niveles: 4, lados: 1 });
+    objetos.push({ id: 'escalera-movil-1', tipo: 'otro', zona: '', nombre: 'Escalera', x: 3, z: 3.2, rot: 0, largo: 1.4, prof: 0.7, alto: 2.4, niveles: 1, lados: 1 });
+    objetos.push({ id: 'escalera-movil-2', tipo: 'otro', zona: '', nombre: 'Escalera', x: 6.2, z: 3.2, rot: 0, largo: 1.4, prof: 0.7, alto: 2.4, niveles: 1, lados: 1 });
+    return { dep, ancho: 10, largo: 13, objetos };
   }
   // Sin plano: galpón de 20 × 30 m con una hilera de 3 racks por zona, desde el fondo
   const ancho = 20; const largo = 30;
@@ -219,6 +256,7 @@ export function maquetaPlano(dep, medidas, plano) {
       continue;
     }
     const niveles = o.niveles; const altoNivel = o.alto / niveles;
+    const { alturas, pisos } = alturasDe(o);
     const lugares = m.palletsPorNivel * niveles;
     const capacidad = Math.max(1, Math.floor((o.largo - m.columna) / paso));
     const cola = o.zona ? colas.get(o.zona) || [] : [];
@@ -234,14 +272,14 @@ export function maquetaPlano(dep, medidas, plano) {
         const cajas = entran.map((prod, i) => {
           const modulo = Math.floor(i / lugares); const resto = i % lugares;
           const nivel = Math.floor(resto / m.palletsPorNivel); const lugar = resto % m.palletsPorNivel;
-          return { sku: prod.sku, familia: prod.familia, color: colorFamilia(prod.familia), x: x + prof / 2, y: nivel * altoNivel + 0.08 + (altoNivel * 0.62) / 2, z: segZ0 + modulo * paso + m.columna + 0.1 + lugar * (largoPallet + 0.1) + largoPallet / 2, w: prof * 0.9, h: altoNivel * 0.62, d: largoPallet };
+          return { sku: prod.sku, familia: prod.familia, color: colorFamilia(prod.familia), x: x + prof / 2, y: pisos[nivel] + 0.08 + (alturas[nivel] * 0.62) / 2, z: segZ0 + modulo * paso + m.columna + 0.1 + lugar * (largoPallet + 0.1) + largoPallet / 2, w: prof * 0.9, h: alturas[nivel] * 0.62, d: largoPallet };
         });
-        racks.push({ id: p.id, zona: o.zona, etiqueta: String(p.num).slice(0, 14), x, ancho: prof, z0: segZ0, y0: 0, largo: mods * paso + m.columna, modulos: mods, niveles, alto: o.alto, altoNivel, paso, columna: m.columna, cajas, vacio: !cajas.length, tocable: true, pasilloLado: lado === 0 ? -1 : 1, ...giro });
+        racks.push({ id: p.id, zona: o.zona, etiqueta: String(p.num).slice(0, 14), x, ancho: prof, z0: segZ0, y0: 0, largo: mods * paso + m.columna, modulos: mods, niveles, alto: o.alto, altoNivel, pisos, paso, columna: m.columna, cajas, vacio: !cajas.length, tocable: true, pasilloLado: lado === 0 ? -1 : 1, ...giro });
         usados += mods;
       }
       if (usados < capacidad) {
         const mods = capacidad - usados;
-        racks.push({ id: `${o.id}-vacio-${lado}`, zona: o.zona, etiqueta: '', x, ancho: prof, z0: z1 - capacidad * paso - m.columna, y0: 0, largo: mods * paso + m.columna, modulos: mods, niveles, alto: o.alto, altoNivel, paso, columna: m.columna, cajas: [], vacio: true, tocable: false, pasilloLado: 1, ...giro });
+        racks.push({ id: `${o.id}-vacio-${lado}`, zona: o.zona, etiqueta: '', x, ancho: prof, z0: z1 - capacidad * paso - m.columna, y0: 0, largo: mods * paso + m.columna, modulos: mods, niveles, alto: o.alto, altoNivel, pisos, paso, columna: m.columna, cajas: [], vacio: true, tocable: false, pasilloLado: 1, ...giro });
       }
     });
     if (o.zona && o.tipo === 'rack') etiquetas.push({ texto: `Zona ${o.zona}`, x: o.x, z: o.rot === 90 ? o.z + o.prof / 2 + 1.2 : z1 + 1.6, y: o.alto + 1.9 });

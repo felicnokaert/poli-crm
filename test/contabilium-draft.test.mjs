@@ -25,3 +25,11 @@ test('withoutDrafts pide «numero not like %-00000000»', () => {
   assert.equal(withoutDrafts(query), query);
   assert.deepEqual(calls, [['numero', 'like', '%-00000000']]);
 });
+
+test('el ranking saca los renglones de borradores por empresa e id', async () => {
+  const { draftKeys, withoutDraftItems } = await import('../src/contabilium-draft.mjs');
+  const fake = { from: () => ({ select: () => ({ like: () => ({ limit: async () => ({ data: [{ company: 'POLIPLAST', id: 1 }], error: null }) }) }) }) };
+  const keys = await draftKeys(fake);
+  const items = [{ company: 'POLIPLAST', comprobante_id: '1', cantidad: 5 }, { company: 'POLIPLAST', comprobante_id: '2', cantidad: 3 }, { company: 'COMARG', comprobante_id: '1', cantidad: 1 }];
+  assert.deepEqual(withoutDraftItems(items, keys).map((row) => `${row.company}|${row.comprobante_id}`), ['POLIPLAST|2', 'COMARG|1']);
+});

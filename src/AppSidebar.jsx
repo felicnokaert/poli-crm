@@ -90,7 +90,8 @@ export const shortLabel = (label = "") => SHORT_LABELS[label] || (label.length >
 export function tabbarIds(quickIds = [], allowedIds = []) {
   const allowedSet = new Set(allowedIds);
   const picked = [];
-  for (const id of [...quickIds, ...QUICK_IDS.slice(1)]) {
+  // 02/12 (informe nocturno): si el perfil no ve Tareas/Ventas/Clientes (Expedición, depósito), se completa con lo que sí ve.
+  for (const id of [...quickIds, ...QUICK_IDS.slice(1), ...allowedIds]) {
     if (id === "dashboard" || !allowedSet.has(id) || picked.includes(id)) continue;
     picked.push(id);
     if (picked.length === TABBAR_SLOTS) break;
@@ -115,10 +116,13 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
   // 28/11 (Felipe: «recordá lo de acceso rápido»): el grupo se ve siempre; vacío, explica cómo fijar.
   const groups = [...soloGroups, ...(quickItems.length || !mini ? [["Acceso rápido", quickItems]] : []), ...restGroups];
   const [pinFullMsg, setPinFullMsg] = useState("");
+  const allowedIdSet = new Set(allowedItems.map(([itemId]) => itemId));
   const togglePin = (id) => {
-    if (pinsFull(quick, id)) { setPinFullMsg(`Ya tenés ${PIN_MAX} fijadas: quitá una para sumar otra.`); return; }
+    // 02/12: las fijadas que esta persona ya no ve (Conteo, Mapa…) no ocupan lugar: se limpian antes de contar.
+    const cleaned = { ...quick, pins: (quick.pins || []).filter((pin) => allowedIdSet.has(pin)) };
+    if (pinsFull(cleaned, id)) { setPinFullMsg(`Ya tenés ${PIN_MAX} fijadas: quitá una para sumar otra.`); return; }
     setPinFullMsg("");
-    setQuick((current) => { const next = pinToggle(current, id); saveQuick(next); return next; });
+    setQuick((current) => { const next = pinToggle({ ...current, pins: (current.pins || []).filter((pin) => allowedIdSet.has(pin)) }, id); saveQuick(next); return next; });
   };
   useEffect(() => { if (view && view !== "plan") setQuick((current) => { const next = countUse(current, view); saveQuick(next); return next; }); }, [view]);
   const [sheet, setSheet] = useState(false);
@@ -194,6 +198,7 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
               {group}
               {collapsed && <span className="nav-group-count">{items.length}</span>}
             </button>}
+            {!collapsed && group === "Acceso rápido" && pinFullMsg && <p className="nav-hint" role="status">{pinFullMsg}</p>}
             {!collapsed && group === "Acceso rápido" && items.length === 0 && (
               <p className="nav-hint">Tocá la <Star size={11} /> de cualquier pantalla para fijarla acá. Lo que más usás aparece solo.</p>
             )}

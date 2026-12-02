@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, HelpCircle, MessageSquareWarning, Moon, Plus, Search, SunMoon, Sun, UserCog } from "lucide-react";
+import { BookOpen, HelpCircle, LogOut, MessageSquareWarning, Moon, Plus, Search, SunMoon, Sun, UserCog } from "lucide-react";
+import { onlineConfigured, supabase } from "./online";
 import { Spinner } from "./ui-primitives";
 import { longToday, profileInitials } from "./app-shared";
 import { applyTheme, nextTheme } from "./theme.mjs";
@@ -55,6 +56,8 @@ export function ProfileMenu({ profileLabel, theme, onThemeChange, onOpenShortcut
           </button>
           {onReport && <button type="button" onClick={run(onReport)}><MessageSquareWarning size={17} aria-hidden="true" /> Algo no anda: avisar</button>}
           <button type="button" onClick={run(onOpenShortcuts)}><BookOpen size={17} aria-hidden="true" /> Guía de la app y atajos</button>
+          {/* 02/12 (informe nocturno): Expedición y Gerencia no ven «Datos y conexiones»: cerrar sesión va acá, para todos. */}
+          {onlineConfigured && <button type="button" onClick={run(() => supabase.auth.signOut({ scope: "local" }))}><LogOut size={17} aria-hidden="true" /> Cerrar sesión en este equipo</button>}
           {extraItems.length > 0 && <hr />}
           {extraItems.map(({ id, label, Icon, onClick }) => (
             <button type="button" key={id} onClick={run(onClick)}>{Icon && <Icon size={17} aria-hidden="true" />} {label}</button>

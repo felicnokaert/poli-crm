@@ -2443,6 +2443,8 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 .entregas-parciales .ep-detalle h4 { margin: 12px 0 6px; font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-gray); }
 .entregas-parciales .ep-doc { border-top: 1px solid var(--color-border, #e3e3e5); padding: 8px 0; }
 .entregas-parciales .ep-doc-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; font-size: var(--fs-sm); }
+.entregas-parciales .ep-vendedor { font-weight: 600; }
+.entregas-parciales .ep-en-entregas { margin: 4px 0; }
 .entregas-parciales .ep-tabla { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); margin-top: 6px; }
 .entregas-parciales .ep-tabla th, .entregas-parciales .ep-tabla td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--color-border, #eeeef0); vertical-align: top; }
 .entregas-parciales .ep-sug { color: #b45309; font-weight: 600; }
@@ -2517,6 +2519,7 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 /* Compras: orden de práctica (1/12) */
 .purchase-practice-help { margin: 4px 0 10px; }
 .purchase-practice-help summary { cursor: pointer; font-weight: 700; font-size: var(--fs-base); }
+.purchase-guia { margin: 6px 0 8px; padding: 8px 12px 8px 28px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg-soft); display: grid; gap: 4px; }
 .purchase-practice-help ol { margin: 8px 0 4px; padding-left: 20px; display: grid; gap: 4px; }
 .purchase-practice { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 
@@ -2921,6 +2924,8 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .d3-controles { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .d3-controles button { min-height: 44px; min-width: 44px; }
 .d3-donde { font-weight: 700; margin-right: 4px; }
+.d3-vistas { display: inline-flex; gap: 6px; flex-wrap: nowrap; }
+.d3-vistas button { white-space: nowrap; }
 /* 02/12 Editor del plano (vista de arriba, «como app de arquitecto») */
 .d3-editar-fila { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .d3-editar-fila button { min-height: 44px; }
@@ -3188,3 +3193,22 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .tambores-fila.bajo { border-left: 4px solid var(--brand-red); padding-left: 8px; }
 .tm-min { font-weight: 600; }
 .tm-min.bajo { color: var(--color-danger-text, #8a1116); }
+/* 02/12 Stock → FULL (stock en Full de Mercado Libre) */
+.stock-full { display: grid; gap: 10px; min-width: 0; }
+.stock-full-cuentas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 8px; }
+.stock-full-kpi { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg-soft); font-size: var(--fs-sm); min-height: 44px; }
+.stock-full-kpi.selected { outline: 2px solid var(--color-danger-strong); }
+.stock-full-alerta { color: var(--color-danger-text); font-weight: 600; }
+.stock-full-buscar { max-width: 360px; width: 100%; min-height: 40px; }
+.stock-full-estado { font-weight: 600; }
+.stock-full-estado.danger { color: var(--color-danger-text); }
+.stock-full-estado.warn { color: #8a5a00; }
+.stock-full-tabla { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.stock-full-tabla th, .stock-full-tabla td { padding: 6px 8px; border-bottom: 1px solid var(--color-border); text-align: left; vertical-align: top; }
+@media (max-width: 600px) {
+  .stock-full-tabla thead { display: none; }
+  .stock-full-tabla tr { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--color-border); }
+  .stock-full-tabla td { border: 0; padding: 2px 0; }
+  .stock-full-tabla td::before { content: attr(data-label); display: block; font-size: var(--fs-xs); color: var(--color-text-gray); }
+  .stock-full-tabla td[data-label="Producto"] { grid-column: 1 / -1; }
+}

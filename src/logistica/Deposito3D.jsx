@@ -238,9 +238,27 @@ function Escena({ plano, elegido, onElegir }) {
         const controls = new OrbitControls(camera, renderer.domElement);
         controls.target.copy(centro);
         controls.enableDamping = true;
-        controls.maxPolarAngle = Math.PI / 2.05;
-        controls.minDistance = 0.5;
-        controls.maxDistance = dist * 3;
+        // 02/12 (Felipe): «que no se pueda alejar tanto ni mover libre tipo Google Maps».
+        // Vista aérea con límites: el galpón siempre queda a la vista.
+        const limitesAerea = (d) => {
+          controls.minDistance = Math.max(4, d * 0.3);
+          controls.maxDistance = d * 1.25;
+          controls.minPolarAngle = 0; controls.maxPolarAngle = Math.PI / 2.6;
+          controls.enablePan = true; controls.enableZoom = true; controls.rotateSpeed = 1;
+        };
+        let distAerea = dist;
+        limitesAerea(distAerea);
+        // El punto al que se mira nunca sale del galpón (paneo limitado).
+        const acotar = () => {
+          const t = controls.target;
+          if (estado.current.caminando) {
+            const p = camera.position; const nx = Math.min(Math.max(p.x, 0.4), plano.ancho - 0.4); const nz = Math.min(Math.max(p.z, 0.4), plano.largo - 0.4);
+            if (nx !== p.x || nz !== p.z) { t.x += nx - p.x; t.z += nz - p.z; p.x = nx; p.z = nz; }
+            return;
+          }
+          const x = Math.min(Math.max(t.x, 0), plano.ancho); const z = Math.min(Math.max(t.z, 0), plano.largo); const y = Math.min(Math.max(t.y, 0), plano.alto || 6);
+          if (x !== t.x || y !== t.y || z !== t.z) { camera.position.x += x - t.x; camera.position.y += y - t.y; camera.position.z += z - t.z; t.set(x, y, z); }
+        };
         controls.addEventListener("start", () => { movido = true; });
         // Luz: cielo + una luz principal con sombra suave (solo compu)
         scene.add(new THREE.HemisphereLight(0xffffff, oscuro ? 0x2a2a2a : 0x8a8a8a, oscuro ? 0.9 : 1.1));
@@ -261,9 +279,7 @@ function Escena({ plano, elegido, onElegir }) {
         estado.current.pasillos = armado.pasillos;
         // 02/12 (Felipe: «caminar más como Google Maps»): sin flechas. Se entra por el frente a la altura de una persona;
         // arrastrando se mira para cualquier lado y tocando el piso se va hasta ahí.
-        const vistaGeneral = { pos: new THREE.Vector3(), target: new THREE.Vector3() };
         estado.current.caminar = () => {
-          if (!estado.current.caminando) { vistaGeneral.pos.copy(camera.position); vistaGeneral.target.copy(controls.target); }
           estado.current.caminando = true;
           movido = true;
           const x0 = plano.ancho / 2; const z0 = plano.largo - 1.2;
@@ -290,18 +306,20 @@ function Escena({ plano, elegido, onElegir }) {
           paso();
         };
         estado.current.salir = () => {
+          // Vuelve SIEMPRE a la vista aérea predefinida (no a donde había quedado).
           estado.current.caminando = false;
-          camera.position.copy(vistaGeneral.pos); controls.target.copy(vistaGeneral.target);
-          controls.minDistance = 0.5; controls.maxDistance = dist * 3;
-          controls.minPolarAngle = 0; controls.maxPolarAngle = Math.PI / 2.05;
-          controls.enablePan = true; controls.enableZoom = true; controls.rotateSpeed = 1;
+          movido = false;
+          controls.target.copy(centro);
+          distAerea = encuadrar(camera.aspect || 1.6);
+          limitesAerea(distAerea);
+          controls.update();
         };
         let sucio = true;
         const ajustar = () => {
           sucio = true;
           const w = el.clientWidth || 300; const h = el.clientHeight || 300;
           renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-          if (!movido) { const d = encuadrar(camera.aspect); controls.maxDistance = Math.max(controls.maxDistance, d * 2); }
+          if (!movido && !estado.current.caminando) { distAerea = encuadrar(camera.aspect); limitesAerea(distAerea); }
         };
         ajustar();
         const ro = new ResizeObserver(ajustar);
@@ -326,7 +344,7 @@ function Escena({ plano, elegido, onElegir }) {
         renderer.domElement.addEventListener("pointerup", arriba);
         // Solo dibuja cuando algo cambia (la cámara se mueve): el celular no se calienta con la pantalla quieta.
         let frame = 0;
-        controls.addEventListener("change", () => { sucio = true; });
+        controls.addEventListener("change", () => { acotar(); sucio = true; });
         estado.current.redibujar = () => { sucio = true; };
         let cuadros = 0; let desde = performance.now();
         const loop = () => {
@@ -365,14 +383,11 @@ function Escena({ plano, elegido, onElegir }) {
       {plano.fueraDeLugar ? <p className="small form-notice">{plano.fueraDeLugar} {plano.fueraDeLugar === 1 ? "producto contado no entra" : "productos contados no entran"} en los racks dibujados (su zona todavía no tiene rack en el plano, o no hay lugar). Están igual en la lista de pasillos de abajo.</p> : null}
       <div className="d3-escena" ref={caja} role="img" aria-label="Maqueta 3D del depósito: tocá un pasillo para ver su lista" />
       <div className="d3-controles">
-        {!caminando ? (
-          <button type="button" className="secondary" onClick={entrar}>🚶 Caminar</button>
-        ) : (
-          <>
-            <span className="small d3-donde">Arrastrá para mirar · tocá el piso para ir</span>
-            <button type="button" className="primary" onClick={salir}>Ver todo</button>
-          </>
-        )}
+        <div className="d3-vistas" role="group" aria-label="Vista">
+          <button type="button" className={caminando ? "secondary" : "primary"} aria-pressed={!caminando} onClick={salir}>🛩️ Vista aérea</button>
+          <button type="button" className={caminando ? "primary" : "secondary"} aria-pressed={caminando} onClick={entrar}>🚶 Vista persona</button>
+        </div>
+        {caminando ? <span className="small d3-donde">Arrastrá para mirar · tocá el piso para ir</span> : null}
       </div>
     </div>
   );

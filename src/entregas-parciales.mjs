@@ -96,14 +96,14 @@ export function conciliar({ facturas = [], remitos = [], vinculos = [] } = {}) {
       const estado = pendiente <= 0 && sugerido <= 0 ? 'compensada' : pendiente <= 0 ? 'por-confirmar' : confirmado + sugerido > 0 ? 'parcial' : 'pendiente';
       // nota de crédito del mismo cliente con el mismo SKU y la misma cantidad: probablemente anula esta factura (revisar)
       const ncIgual = x.nc.filter((nc) => (nc.lineas || []).some((l) => (f.lineas || []).some((fl) => !noEsProducto(fl) && normSku(fl.sku) === normSku(l.sku) && Math.abs(Number(fl.cantidad) || 0) === Math.abs(Number(l.cantidad) || 0)))).map((nc) => nc.numero);
-      return { id: f.id, numero: f.numero, fecha: f.fecha, company: f.company, lineas: ls, facturado, confirmado, sugerido, remitido: confirmado + sugerido, pendiente, estado, ncIgual };
+      return { id: f.id, numero: f.numero, fecha: f.fecha, company: f.company, vendedor: f.vendedor || '', lineas: ls, facturado, confirmado, sugerido, remitido: confirmado + sugerido, pendiente, estado, ncIgual };
     });
     // POLIOCHO 0003 (MAS TIN): solo se ve si un remito de Entregas la tocó (confirmado o sugerido)
     const fVisibles = fOut.filter((f) => !(fueraDeCompensacion(f) && f.confirmado + f.sugerido <= 0));
     const rOut = x.rem.slice().sort(porFecha).map((r) => {
       const ls = rlineas.filter((l) => l.remito === r.id).map((l) => ({ ...l, sinFactura: Math.max(0, l.cantidad - l.confirmado - l.sugerido) }));
       const sinFactura = ls.reduce((s, l) => s + l.sinFactura, 0); const sugerido = ls.reduce((s, l) => s + l.sugerido, 0);
-      return { id: r.id, numero: r.numero, fecha: r.fecha, vendedor: r.vendedor || '', deposito: r.deposito || '', tercero: esDepositoTercero(r.deposito), lineas: ls, sinFactura, sugerido, estado: sinFactura > 0 ? 'sin-factura' : sugerido > 0 ? 'por-confirmar' : 'compensado' };
+      return { id: r.id, numero: r.numero, fecha: r.fecha, vendedor: r.vendedor || '', vendedorNombre: r.vendedorNombre || '', deposito: r.deposito || '', tercero: esDepositoTercero(r.deposito), lineas: ls, sinFactura, sugerido, estado: sinFactura > 0 ? 'sin-factura' : sugerido > 0 ? 'por-confirmar' : 'compensado' };
     });
     if (!fVisibles.length && !rOut.length) continue;
     clientes.push({ clave: x.clave, cuit: x.cuit, cliente: x.cliente, facturas: fVisibles, remitos: rOut, pendiente: fVisibles.filter((f) => f.estado === 'pendiente' || f.estado === 'parcial').length, sinFactura: rOut.filter((r) => r.estado === 'sin-factura').length, porConfirmar: fVisibles.filter((f) => f.estado === 'por-confirmar').length + rOut.filter((r) => r.estado === 'por-confirmar').length });

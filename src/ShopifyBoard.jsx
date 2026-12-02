@@ -1,6 +1,7 @@
 import { Pager, usePaged } from "./Pager.jsx";
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, ChevronDown, ChevronRight, Copy, ExternalLink, Layers, MessageCircle, PackageCheck, RefreshCw, ShoppingBag, TriangleAlert, Truck, Wallet } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronRight, Copy, ExternalLink, Layers, MessageCircle, PackageCheck, ShoppingBag, TriangleAlert, Truck, Wallet } from "lucide-react";
+import { RefreshButton } from "./RefreshButton.jsx";
 import { adminFetch } from "./admin-api.mjs";
 import { SHOPIFY_ISSUES, SHOPIFY_SORTS, SHOPIFY_STATUS, boardRows, facets, filterRows, issueLabel, dailySeries, periodTotals, productsCsv, statusLabel, summarize } from "./shopify-board.mjs";
 import { canSee } from "./module-access.mjs";
@@ -21,7 +22,6 @@ import { readPages } from "./read-pages.mjs";
 const money = (value) => (typeof value === "number" ? value.toLocaleString("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 0 }) : "—");
 const number = (value) => (typeof value === "number" ? value.toLocaleString("es-AR") : "—");
 const argentinaToday = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
-const when = (iso) => (iso ? new Date(iso).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "nunca");
 const MISSING = /shopify_|does not exist|schema cache/i;
 // 30/11 (Felipe): «Productos» y «Precios vs ML» se fusionaron en Productos y canales → Productos (por SKU).
 // 30/11: «Qué mejorar» también pasó a Productos → Mejoras (una sola lista); el detalle de un problema se abre acá.
@@ -85,7 +85,7 @@ function Setup({ status, isAdmin }) {
           <li>La app de solo lectura ya está creada en el Dev Dashboard de Shopify (con <code>read_products</code>, <code>read_inventory</code> y <code>read_orders</code>) e instalada en la tienda.</li>
           <li>En el Dev Dashboard → tu app → Resumen → tarjeta “Credenciales”: copiá el <strong>ID de cliente</strong> y el <strong>Secreto del cliente</strong>.</li>
           <li>En Vercel (Settings → Environment Variables, Production) cargá <code>SHOPIFY_STORE_DOMAIN</code> (<code>poliplastarg.myshopify.com</code>), <code>SHOPIFY_CLIENT_ID</code> y <code>SHOPIFY_CLIENT_SECRET</code>. El secreto va solo ahí: no lo pegues en un chat ni en una página.</li>
-          <li>Volvé a publicar la app (Redeploy) para que tome las variables y tocá “Actualizar ahora”. La app canjea esas credenciales por un token de 24 horas y lo renueva solo.</li>
+          <li>Volvé a publicar la app (Redeploy) para que tome las variables y tocá “Actualizar”. La app canjea esas credenciales por un token de 24 horas y lo renueva solo.</li>
         </ol>
       )}
     </section>
@@ -305,7 +305,7 @@ function Operation({ orders, session, isAdmin }) {
   const now = Date.now();
   const pending = useMemo(() => pendingOrders(orders, now, { all: true }), [orders]);
   const summary = operationSummary(orders, [], now);
-  if (orders.length === 0) return <Empty title="Todavía no hay pedidos" text="Se copian en la próxima actualización de Shopify (Actualizar ahora). Si la llave no tiene permiso para leer pedidos, aparecen vacíos." />;
+  if (orders.length === 0) return <Empty title="Todavía no hay pedidos" text="Se copian en la próxima actualización de Shopify." />;
   return (
     <div className="content-stack">
       <section className="metric-grid ml-metric-grid">
@@ -313,11 +313,11 @@ function Operation({ orders, session, isAdmin }) {
         <article className={`metric-card ${summary.pickups ? "is-urgent" : ""}`}><PackageCheck size={20} /><span>Retiros sin retirar</span><strong>{summary.pickups}</strong><small className="muted">hace más de {PICKUP_LIMIT_DAYS} días</small></article>
       </section>
       <section className="panel">
-        <div className="panel-head"><div><span className="eyebrow">Plata parada · reputación</span><h2>Pedidos para atender</h2></div></div>
+        <div className="panel-head"><div><h2>Pedidos para atender</h2></div></div>
         {pending.length === 0 ? <p className="muted small">No hay pedidos pagos sin entregar.</p> : (
           <ul className="ml-alerts">
             {pending.map((item) => (
-              <li key={item.id} className={`order-pending ${item.overdue ? "is-urgent" : ""}`}>{item.overdue ? <TriangleAlert size={16} /> : <ShoppingBag size={16} />}<span><strong>{item.name} · {item.kind === "retiro" ? "para retirar" : "para despachar"} · hace {item.days >= 2 ? `${item.days} días` : `${item.hours} h`}{item.overdue ? " (atrasado)" : ""}</strong><small className="muted"> · {money(item.total)}</small>
+              <li key={item.id} className={`order-pending ${item.overdue ? "is-urgent" : ""}`}>{item.overdue ? <TriangleAlert size={16} /> : <ShoppingBag size={16} />}<span><strong>{item.name} · {item.kind === "retiro" ? "para retirar" : "para despachar"} · hace {item.days >= 2 ? `${item.days} días` : `${item.hours} h`}{item.overdue ? " (atrasado)" : ""}</strong><small className="muted"> · {money(item.total)}{item.fulfillment_status === "IN_PROGRESS" ? " · en Shopify figura «en preparación»: si ya salió, marcalo despachado allá" : ""}</small>
                 {isAdmin && <button type="button" className="ghost order-toggle" aria-expanded={openId === item.id} onClick={() => setOpenId(openId === item.id ? "" : item.id)}>{openId === item.id ? "Ocultar" : "Ver detalle y mensaje"}</button>}
                 {openId === item.id && <OrderDetail item={item} session={session} />}</span></li>
             ))}
@@ -382,19 +382,13 @@ function Missing({ supabase, products, variants, session }) {
   const { summary } = result;
   const countOf = (key) => filterMissing(result.rows, { view: key, decisions }).length;
   const chips = [["", "Pendientes"], ["ventas", "Con ventas"], ["grupos", "Se agrupan"], ["sumar", "Se suman a uno existente"], ["dudosos", "Posible duplicado"], ["decididos", "Decididos"]].map(([key, label]) => [key, label, countOf(key)]);
+  // 02/12 (Felipe: «buena idea pero por ahora no se usa, hay que revisar si es correcto»): queda plegado, con un resumen de una línea.
   return (
     <div className="content-stack">
-      <section className="metric-grid ml-metric-grid">
-        <article className="metric-card"><ShoppingBag size={20} /><span>Están en ML y no en Shopify</span><strong>{number(summary.missing)}</strong><small className="muted">{number(summary.withSales)} con ventas</small></article>
-        <article className="metric-card"><Layers size={20} /><span>Se agruparían en</span><strong>{number(summary.groups)}</strong><small className="muted">productos con variantes</small></article>
-        <article className={`metric-card ${summary.noSku ? "is-urgent" : ""}`}><TriangleAlert size={20} /><span>Publicaciones sin SKU</span><strong>{number(summary.noSku)}</strong><small className="muted">no se pueden cruzar</small></article>
-      </section>
-      <section className="panel">
-        <div className="panel-head">
-          <div><span className="eyebrow">Mercado Libre → Shopify · nada se publica solo</span><h2>Productos que faltan en la tienda</h2></div>
-          <label className="ml-search"><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por título o SKU…" aria-label="Buscar" /></label>
-        </div>
-        <p className="muted small">Publicaciones activas de ML con SKU que ninguna variante de Shopify tiene, de las que más vendieron a las que menos. Cada fila trae precio sugerido (ML − 10 %), título corto, descripción sin links ni teléfonos, SEO, etiquetas, metacampos y con quién se agruparía. Podés crearlos directo como <strong>borrador</strong> en Shopify (de a 40 por vez, siguiendo los filtros) o bajar el CSV para importarlo vos; en los dos casos los revisás en la tienda antes de publicar. Stock inicial 999 si ML tiene stock (tu criterio de stock constante).</p>
+      <details className="panel shopify-missing-fold">
+        <summary><strong>Faltan en Shopify ({number(summary.missing)})</strong> <span className="muted small">· {number(summary.withSales)} con ventas · se agruparían en {number(summary.groups)} · {number(summary.noSku)} publicaciones sin SKU</span></summary>
+        <p className="muted small">Activas de ML con SKU que la tienda no tiene; borrador con precio ML − 10 %. A revisar antes de usar.</p>
+        <label className="ml-search"><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por título o SKU…" aria-label="Buscar" /></label>
         <div className="ml-tabs ml-filter-tabs" role="tablist" aria-label="Filtro">
           {chips.map(([key, label, count]) => <button key={key || "todos"} type="button" role="tab" aria-selected={view === key} className={view === key ? "selected" : ""} onClick={() => setView(key)}>{label} ({count})</button>)}
         </div>
@@ -422,7 +416,7 @@ function Missing({ supabase, products, variants, session }) {
           </table></div>
         )}
         <Pager paged={paged} label="productos" />
-      </section>
+      </details>
     </div>
   );
 }
@@ -532,9 +526,8 @@ export function ShopifyBoard({ supabase, session, isAdmin, hiddenTabs = null, em
           {allowedTabs.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "selected" : ""} onClick={() => setTab(key)}>{label}</button>)}
         </div>
         <div className="ml-toolbar">
-          <span className="muted small">{data.status === "ready" ? `Actualizado ${when(syncedAt)}` : ""}</span>
-          {isAdmin && <button type="button" className="secondary" disabled={busy} onClick={sync}><RefreshCw size={14} /> {busy ? "Actualizando…" : "Actualizar ahora"}</button>}
-          {/* 01/12 (Felipe): solo un punto: verde = aviso de pedidos activo; rojo = no (tocándolo se activa). Se revisa con «Actualizar ahora». */}
+          <RefreshButton onClick={isAdmin ? sync : null} busy={busy} at={data.status === "ready" ? syncedAt : null} />
+          {/* 01/12 (Felipe): solo un punto: verde = aviso de pedidos activo; rojo = no (tocándolo se activa). Se revisa con «Actualizar». */}
           {isAdmin && hook === "on" && <span className="hook-dot on" role="img" aria-label="Aviso de pedidos activo" title="Aviso de pedidos activo" />}
           {isAdmin && hook === "off" && <button type="button" className="hook-dot off" disabled={busy} onClick={subscribe} aria-label="Aviso de pedidos apagado: tocá para activarlo" title="Aviso de pedidos apagado: tocá para activarlo" />}
         </div>

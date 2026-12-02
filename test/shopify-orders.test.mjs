@@ -127,14 +127,16 @@ test('el alta del aviso en Shopify no repite lo que ya existe', async () => {
     return { webhookSubscriptionCreate: { webhookSubscription: { id: 'w2' }, userErrors: [] } };
   };
   const result = await subscribeWebhooks(graphql);
-  assert.deepEqual(result.created, ['ORDERS_CANCELLED']);
-  assert.deepEqual(calls, ['list', 'ORDERS_CANCELLED']);
+  assert.deepEqual(result.created, ['ORDERS_CANCELLED', 'ORDERS_UPDATED']);
+  assert.deepEqual(calls, ['list', 'ORDERS_CANCELLED', 'ORDERS_UPDATED']);
 });
 
 test('estado del aviso y detalle del pedido (con y sin datos del comprador)', async () => {
   const { webhookStatus, orderDetail, WEBHOOK_URL } = await import('../lib/shopify-orders.mjs');
   const both = await webhookStatus(async () => ({ webhookSubscriptions: { nodes: [{ topic: 'ORDERS_CREATE', uri: WEBHOOK_URL }, { topic: 'ORDERS_CANCELLED', uri: WEBHOOK_URL }] } }));
-  assert.equal(both.active, true);
+  assert.equal(both.active, false, 'sin ORDERS_UPDATED no se entera de despachados/retirados');
+  const all = await webhookStatus(async () => ({ webhookSubscriptions: { nodes: ['ORDERS_CREATE', 'ORDERS_CANCELLED', 'ORDERS_UPDATED'].map((topic) => ({ topic, uri: WEBHOOK_URL })) } }));
+  assert.equal(all.active, true);
   const one = await webhookStatus(async () => ({ webhookSubscriptions: { nodes: [{ topic: 'ORDERS_CREATE', uri: WEBHOOK_URL }] } }));
   assert.equal(one.active, false);
   let calls = 0;
@@ -142,4 +144,38 @@ test('estado del aviso y detalle del pedido (con y sin datos del comprador)', as
   assert.equal(denied.buyer, false);
   assert.equal(denied.order.name, '#1');
   await assert.rejects(() => orderDetail(async () => ({}), 'otra cosa'));
+});
+
+test('02/12: cambio de estado de un pedido → evento para la campanita (despachado, retirado, entregado, cancelado)', async () => {
+  const { orderChange, orderEvent, appendOrderEvents, handleShopifyWebhook, ORDER_EVENTS_KEY } = await import('../lib/shopify-orders.mjs');
+  const open = { id: 'gid://shopify/Order/1', name: '#1201', fulfillment_status: 'UNFULFILLED', cancelled: false, delivery: 'SHIPPING', total: 100 };
+  assert.equal(orderChange(open, { ...open, fulfillment_status: 'FULFILLED' }), 'despachado');
+  assert.equal(orderChange({ ...open, delivery: 'PICK_UP' }, { ...open, delivery: 'PICK_UP', fulfillment_status: 'FULFILLED' }), 'retirado');
+  assert.equal(orderChange(open, { ...open, fulfillment_status: 'FULFILLED' }, { delivered: true }), 'entregado');
+  assert.equal(orderChange(open, { ...open, cancelled: true }), 'cancelado');
+  assert.equal(orderChange(open, { ...open }), null);
+  assert.equal(orderChange(null, open), null, 'un pedido nuevo no es un cambio');
+
+  // appendOrderEvents no repite y guarda en crm_system_status.
+  const saved = [];
+  let stored = { events: [orderEvent('despachado', open, '2026-12-01T10:00:00Z')] };
+  const store = {
+    async select(path) { if (path.startsWith('crm_system_status')) return [{ detail: stored }]; if (path.startsWith('shopify_orders')) return [open]; return []; },
+    async upsert(table, rows) { saved.push({ table, rows }); if (table === 'crm_system_status') stored = rows[0].detail; },
+    async update() {},
+  };
+  assert.equal(await appendOrderEvents(store, [orderEvent('despachado', open)]), 0, 'mismo pedido y mismo cambio: no se repite');
+  assert.equal(await appendOrderEvents(store, [orderEvent('cancelado', open)]), 1);
+  assert.equal(saved.at(-1).rows[0].key, ORDER_EVENTS_KEY);
+
+  // El aviso orders/updated de Shopify actualiza la fila y deja el evento.
+  const { createHmac } = await import('node:crypto');
+  const body = Buffer.from(JSON.stringify({ admin_graphql_api_id: open.id, name: '#1201', created_at: '2026-12-01T03:41:05Z', financial_status: 'paid', fulfillment_status: 'fulfilled', shipping_lines: [{ title: 'Envío a domicilio' }], current_total_price: '100' }));
+  const signature = createHmac('sha256', 'secreto').update(body).digest('base64');
+  stored = { events: [] };
+  const result = await handleShopifyWebhook({ rawBody: body, headers: { 'x-shopify-hmac-sha256': signature, 'x-shopify-topic': 'orders/updated' } }, store, { SHOPIFY_CLIENT_SECRET: 'secreto' });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.change, 'despachado');
+  assert.ok(saved.some((entry) => entry.table === 'shopify_orders' && entry.rows[0].fulfillment_status === 'FULFILLED'));
+  assert.equal(stored.events[0].kind, 'despachado');
 });

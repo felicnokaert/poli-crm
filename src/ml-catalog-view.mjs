@@ -14,9 +14,29 @@ const REVIEW = { label: 'Revisar', tone: 'warn', order: 3.5 };
 // publicación; si esa publicación es nuestra (otra cuenta u otra publicación de la misma), no «perdemos».
 const OWN = { label: 'Gana otra publicación nuestra', tone: 'muted', order: 2.5 };
 
+// 02/12 (Felipe: «el link de arriba tiene que ir SIEMPRE a NUESTRA publicación»): ml_catalog_status.permalink es la
+// página del producto de catálogo (/p/MLA…), donde gana cualquiera. Nuestra publicación: la de ml_items o el MLA armado.
+export function itemLink(id, item = null) {
+  if (item?.permalink) return item.permalink;
+  const match = /^([A-Z]{3})(\d+)$/.exec(String(id || '').trim());
+  return match ? `https://articulo.mercadolibre.com.ar/${match[1]}-${match[2]}` : '';
+}
+// Tienda propia por SKU: shopify_products.handle → https://poliplaststore.com/products/<handle> (solo productos activos).
+export const STORE_URL = 'https://poliplaststore.com/products/';
+export function shopifyLinks(products = [], variants = []) {
+  const handle = new Map(products.filter((product) => String(product.status || '').toUpperCase() === 'ACTIVE' && product.handle).map((product) => [String(product.id), product.handle]));
+  const out = {};
+  for (const variant of variants) {
+    const sku = String(variant.sku || '').trim().toUpperCase();
+    const found = handle.get(String(variant.product_id));
+    if (sku && found && !out[sku]) out[sku] = `${STORE_URL}${found}`;
+  }
+  return out;
+}
+
 // `items` (ml_items con id, sku, title, status) sirve para saber la presentación y si nuestra publicación está
 // pausada: un pack x12 dentro de la página de 1 unidad no «pierde», está mal ubicado (1/12).
-export function catalogView(rows = [], { nickname = {}, items = [] } = {}) {
+export function catalogView(rows = [], { nickname = {}, items = [], shopify = {} } = {}) {
   const itemById = new Map(items.map((item) => [String(item.id), item]));
   const view = rows.map((row) => {
     const item = itemById.get(String(row.item_id)) || null;
@@ -36,6 +56,8 @@ export function catalogView(rows = [], { nickname = {}, items = [] } = {}) {
       issue,
       listing: item ? listingStatusLabel(item.status) : '',
       account: nickname[row.seller_id] || '',
+      ourLink: itemLink(row.item_id, item),
+      shopifyLink: item?.sku ? shopify[String(item.sku).trim().toUpperCase()] || '' : '',
       ownWinner,
       winner: winsSelf ? 'esta publicación' : ownWinner ? `nosotros · ${nickname[winnerItem.seller_id] || 'otra cuenta'}${winnerItem.seller_id === row.seller_id ? ' (misma cuenta, otra publicación)' : ''}` : row.winner_is_ours ? `nosotros${nickname[row.winner_seller_id] ? ` (${nickname[row.winner_seller_id]})` : ''}` : row.winner_nickname || (row.winner_seller_id ? `vendedor ${row.winner_seller_id}` : row.winner_item_id ? 'otro vendedor' : ''),
       // Cuánto habría que bajar para ganar (solo si perdemos o compartimos y ML da el precio).
@@ -77,7 +99,8 @@ export function filterCatalog(rows = [], { account = '', state = '', text = '' }
 
 // Todas las ofertas de un mismo producto de catálogo, lado a lado y de la más barata a la más cara: las nuestras
 // (de todas las cuentas que lo publican) y las de otros vendedores que guardó la revisión del catálogo.
-export function catalogOffers(row, catalogRows = [], competitors = [], { nickname = {} } = {}) {
+export function catalogOffers(row, catalogRows = [], competitors = [], { nickname = {}, items = [] } = {}) {
+  const itemById = new Map(items.map((item) => [String(item.id), item]));
   if (!row) return { offers: [], oursCount: 0 };
   const siblings = row.product_id ? catalogRows.filter((entry) => entry.product_id === row.product_id) : [row];
   const ourIds = new Set(siblings.map((entry) => entry.item_id));
@@ -86,7 +109,7 @@ export function catalogOffers(row, catalogRows = [], competitors = [], { nicknam
     ours: true,
     who: nickname[entry.seller_id] || `cuenta ${entry.seller_id}`,
     price: entry.our_price == null ? null : Number(entry.our_price),
-    permalink: entry.permalink || '',
+    permalink: entry.ourLink || itemLink(entry.item_id, itemById.get(String(entry.item_id))),
     winner: entry.status === 'winning' || (entry.winner_item_id && entry.winner_item_id === entry.item_id),
   }));
   const seen = new Set(offers.map((offer) => offer.id));
@@ -98,7 +121,7 @@ export function catalogOffers(row, catalogRows = [], competitors = [], { nicknam
       ours: false,
       who: item.seller_nickname || item.competitor_name || `vendedor ${item.seller_id || ''}`.trim(),
       price: item.price == null ? null : Number(item.price),
-      permalink: item.permalink || '',
+      permalink: item.permalink || itemLink(item.id),
       freeShipping: Boolean(item.free_shipping),
       full: item.logistic_type === 'fulfillment',
       winner: siblings.some((entry) => entry.winner_item_id && entry.winner_item_id === item.id),

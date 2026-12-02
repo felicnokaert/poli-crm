@@ -2,9 +2,12 @@
 // 30 días y los días de cobertura (stock ÷ venta por día). Pura, sin base: la pantalla le pasa las publicaciones
 // (ml_items), las ventas de 30 días (ml_item_economics.units_30d) y los nombres de las cuentas.
 // Una publicación está en Full si su logistic_type es 'fulfillment' (dato de envío de ML).
+// Misma regla que Canales (src/ml-full.mjs): se usa su isFull para que las dos pantallas no se separen.
+import { isFull } from '../ml-full.mjs';
+
 export const DIAS_ALERTA = 15;
 
-export const esFull = (item) => String(item?.logistic_type || '').toLowerCase() === 'fulfillment';
+export const esFull = isFull;
 
 export function cobertura(stock, ventas30) {
   const porDia = Number(ventas30 || 0) / 30;

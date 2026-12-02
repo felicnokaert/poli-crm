@@ -1,5 +1,3 @@
-import { MlSkuCleanup } from "./MlSkuCleanup.jsx";
-import { AttentionPanel } from "./AttentionPanel.jsx";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import { CHANNELS, mlEntries, percentClean, shopifyEntries, snapshotRows, trendOf, workList } from "./improvement-center.mjs";
@@ -93,15 +91,14 @@ export function ImprovementCenter({ supabase, session = null, isAdmin, onOpen })
 
   return (
     <div className="content-stack ml-board improvement-center">
-      <AttentionPanel supabase={supabase} session={session} isAdmin={isAdmin} onNavigate={onOpen} />
       <div className="ml-pane">
         <section className="panel">
-          <div className="panel-head"><div><span className="eyebrow">Para vender más</span><h2>Centro de mejoras</h2>
-            <p className="muted small">La única lista de lo que hay que arreglar en Mercado Libre y Shopify, de lo más urgente a lo menos. «Ver cuáles» abre el detalle en cada canal. Cada vez que corregís algo allá, acá baja el número. {isAdmin ? "Se guarda una foto por día para ver el avance." : ""}</p></div></div>
-          <button type="button" className="secondary" onClick={() => { openIssue("ml", "calidad-ml"); onOpen("mercadolibre"); }}>Detalle por publicación de Mercado Libre (calidad, experiencia y visitas sin ventas)</button>
+          <div className="panel-head"><div><h2>Centro de mejoras</h2>
+            <p className="muted small">Qué arreglar en Mercado Libre y Shopify; «Ver cuáles» abre el detalle.</p></div></div>
+          <button type="button" className="secondary" onClick={() => { openIssue("ml", "calidad-ml"); onOpen("mercadolibre"); }}>Detalle por publicación de Mercado Libre</button>
           <div className="ic-health-grid">
             {ml && <Health channel="ml" data={ml} history={history} today={today} />}
-            {shopify ? <Health channel="shopify" data={shopify} history={history} today={today} /> : <article className="ic-health ic-shopify"><div className="ic-health-head"><span className="chan-tag chan-shopify">Shopify</span></div><p className="muted small">Sin datos: conectá Shopify y tocá “Actualizar ahora” en Productos y canales → Shopify.</p></article>}
+            {shopify ? <Health channel="shopify" data={shopify} history={history} today={today} /> : <article className="ic-health ic-shopify"><div className="ic-health-head"><span className="chan-tag chan-shopify">Shopify</span></div><p className="muted small">Sin datos de Shopify todavía.</p></article>}
           </div>
         </section>
         <section className="panel">
@@ -130,7 +127,6 @@ export function ImprovementCenter({ supabase, session = null, isAdmin, onOpen })
             </table></div>
           )}
         </section>
-        <MlSkuCleanup supabase={supabase} />
       </div>
     </div>
   );

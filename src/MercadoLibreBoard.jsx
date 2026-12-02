@@ -6,12 +6,15 @@ import { MlImprove } from "./MlImprove.jsx";
 import { MlFixPanel } from "./MlFixPanel.jsx";
 import { MlCompetition, MlTrends } from "./MlCompetition.jsx";
 import { MlEconomics } from "./MlEconomics.jsx";
+import { MlSku } from "./MlSku.jsx";
+import { MlFull, useFullAvailable } from "./MlFull.jsx";
+import { RefreshButton } from "./RefreshButton.jsx";
 import { adminFetch } from "./admin-api.mjs";
-import { ArrowDownRight, ArrowUpRight, CircleAlert, Clapperboard, Eye, MessageCircleQuestion, PauseCircle, Percent, PlayCircle, RefreshCw, Search, ShoppingBag, Store, Wallet } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Clapperboard, Eye, MessageCircleQuestion, PauseCircle, Percent, PlayCircle, Search, ShoppingBag, Store, Wallet } from "lucide-react";
 import { ACCOUNT_COLORS, ML_ISSUES, ML_SORTS, ML_STATUS, accountTone, countQuestions, filterBoard, issueName, issuesOf, statusLabel, summarizeBoard, variantsWithoutSku } from "./ml-board.mjs";
 import { AccountTag } from "./MlAccountTag.jsx";
 import { CHART_METRICS, DailyChart } from "./DailyChart.jsx";
-import { MEDAL, PERIODS, REPUTATION, buildAlerts, change, combineMetrics, latestBySeller, periodStats } from "./ml-summary.mjs";
+import { MEDAL, PERIODS, REPUTATION, change, combineMetrics, latestBySeller, periodStats } from "./ml-summary.mjs";
 import { Empty } from "./ui-primitives";
 import { descriptionGaps, faqText } from "./ml-faq.mjs";
 import { MlAds } from "./MlAds.jsx";
@@ -26,7 +29,6 @@ const COLUMNS = "id,seller_id,title,permalink,status,price,currency,sold_quantit
 const money = (value, currency) => (typeof value === "number" ? value.toLocaleString("es-AR", { style: "currency", currency: currency || "ARS", maximumFractionDigits: 0 }) : "—");
 const number = (value) => (typeof value === "number" ? value.toLocaleString("es-AR") : "—");
 const percent = (value) => (typeof value === "number" ? `${(value * 100).toLocaleString("es-AR", { maximumFractionDigits: 2 })} %` : "—");
-const fmt = (iso) => (iso ? new Date(iso).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "nunca");
 const dayLabel = (day) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 
 const loadAll = (query) => readPages(query);
@@ -42,7 +44,7 @@ function Trend({ value }) {
   );
 }
 
-const LEAF_LABELS = { resumen: "Resumen", publicaciones: "Todas las publicaciones", mejorar: "Qué mejorar", competencia: "Competencia", tendencias: "Tendencias", stock: "Ganancia", publicidad: "Publicidad" };
+const LEAF_LABELS = { resumen: "Resumen", publicaciones: "Todas las publicaciones", preguntas: "Lo que preguntan", full: "Full", mejorar: "Qué mejorar", sku: "SKU", competencia: "Competencia", tendencias: "Tendencias", publicidad: "Publicidad" };
 
 // Lo que más preguntan y no está en la descripción (consejo del asistente de Mercado Libre). Se calcula al
 // tocar el botón: trae las preguntas y las descripciones de las activas con 3+ preguntas.
@@ -72,8 +74,8 @@ function FaqGaps({ supabase, items, seller, nickname }) {
   return (
     <section className="panel">
       <div className="panel-head">
-        <div><span className="eyebrow">Consejo de Mercado Libre · nada se cambia solo</span><h2>Lo que preguntan y no está en la descripción</h2>
-          <p className="muted small">Si una pregunta se repite, sumar la respuesta a la descripción ahorra preguntas y ayuda a vender. Te armo el texto con lo que más respondimos.</p></div>
+        <div><h2>Lo que preguntan y no está en la descripción</h2>
+          <p className="muted small">Preguntas que se repiten (3+) y conviene sumar a la descripción.</p></div>
         <div className="panel-head-actions"><button type="button" className="secondary" disabled={busy || !supabase} onClick={look}>{busy ? "Revisando…" : gaps ? "Revisar de nuevo" : "Revisar publicaciones"}</button></div>
       </div>
       {gaps && gaps.length === 0 && <p className="muted">No encontré preguntas repetidas que falten en las descripciones.</p>}
@@ -92,7 +94,7 @@ function FaqGaps({ supabase, items, seller, nickname }) {
   );
 }
 
-function Summary({ accounts, metricsBySeller, seller, items, nickname, permalinks, onIssue, isAdmin, session, onReload, supabase, ads = {}, canSeeAds = false }) {
+function Summary({ accounts, metricsBySeller, seller, items, nickname, permalinks, isAdmin, session, onReload, supabase, ads = {}, canSeeAds = false }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [period, setPeriod] = useState(7);
@@ -114,7 +116,6 @@ function Summary({ accounts, metricsBySeller, seller, items, nickname, permalink
   const chosen = seller ? { [seller]: metricsBySeller[seller] } : metricsBySeller;
   const data = combineMetrics(Object.values(chosen).filter(Boolean));
   const stats = useMemo(() => periodStats(data?.days || [], period), [data, period]);
-  const alerts = buildAlerts({ metricsBySeller: chosen, items: items.filter((item) => !seller || item.seller_id === seller), nickname });
   const currency = data?.sales?.currency || "ARS";
   const salesKnown = Boolean(data?.sales);
   const takenAt = Object.values(chosen).map((value) => value?.to).filter(Boolean).sort().at(0);
@@ -156,11 +157,10 @@ function Summary({ accounts, metricsBySeller, seller, items, nickname, permalink
             <button key={key} type="button" role="tab" aria-selected={period === key} className={period === key ? "selected" : ""} onClick={() => setPeriod(key)}>{label}</button>
           ))}
         </div>
-        <span className="muted small">Datos del {fmt(takenAt)} · se actualiza solo cada mañana</span>
-        {isAdmin && <button type="button" className="secondary" disabled={Boolean(busy)} onClick={refresh}><RefreshCw size={14} /> {busy ? `Actualizando ${busy}…` : "Actualizar resumen"}</button>}
+        <RefreshButton onClick={isAdmin ? refresh : null} busy={Boolean(busy)} busyLabel={`Actualizando ${busy}…`} at={takenAt} />
       </div>
       {error && <div className="system-message error">{error}</div>}
-      {!data && <Empty text="Todavía no hay resumen. Se arma solo todos los días a la mañana (o Felipe toca “Actualizar resumen”)." />}
+      {!data && <Empty text="Todavía no hay resumen: se arma solo cada mañana." />}
       {data && (<>
         {data.ordersBlocked && (
           <div className="system-message error ml-permission">
@@ -212,30 +212,13 @@ function Summary({ accounts, metricsBySeller, seller, items, nickname, permalink
                   <AccountTag name={row.name} />
                   {tacos.tacos === null
                     ? <span className="muted small">{canSeeAds || tacos.live ? TACOS_STATE[tacos.state] : "Sin datos · falta conectar la API de Publicidad de Mercado Libre"}</span>
-                    : <span><strong>{(tacos.tacos * 100).toLocaleString("es-AR", { maximumFractionDigits: 1 })} %</strong><small className="muted"> · invertiste {money(tacos.spend, currency)} sobre {money(tacos.sales, currency)} vendidos en 30 días · {tacos.live ? (tacos.state === "en-vivo-viejo" ? `lectura de hace ${tacos.ageDays} días: la actualización diaria de Publicidad no corrió` : "leído de la API de Publicidad (se actualiza solo cada día)") : tacos.state === "desactualizado" ? `datos de hace ${tacos.ageDays} días, volvé a pegarlos` : "estimado con la tabla pegada en Dinero → Publicidad"}</small></span>}
+                    : <span><strong>{(tacos.tacos * 100).toLocaleString("es-AR", { maximumFractionDigits: 1 })} %</strong><small className="muted"> · invertiste {money(tacos.spend, currency)} sobre {money(tacos.sales, currency)} vendidos en 30 días · {tacos.live ? (tacos.state === "en-vivo-viejo" ? `lectura de hace ${tacos.ageDays} días` : "API de Publicidad") : tacos.state === "desactualizado" ? `datos de hace ${tacos.ageDays} días, volvé a pegarlos` : "estimado con la tabla pegada en Publicidad"}</small></span>}
                 </li>
               );
             })}
           </ul>
-          <p className="muted small">La inversión se lee sola de la API de Publicidad cada día; si una cuenta todavía no tiene lectura, se usa la tabla pegada en Dinero → Publicidad (solo Felipe). "Sin datos" no quiere decir que se gaste 0.</p>
+          <p className="muted small">«Sin datos» no quiere decir que se gaste 0.</p>
         </section>
-        <section className="panel">
-          <div className="panel-head"><div><span className="eyebrow">Recomendaciones · nada se cambia solo</span><h2>Qué atender hoy</h2></div></div>
-          {alerts.length === 0 && <p className="muted">Nada urgente con los datos de hoy.</p>}
-          <ul className="ml-alerts">
-            {alerts.map((alert) => (
-              <li key={alert.key} className={alert.level === "urgent" ? "is-urgent" : ""}>
-                <CircleAlert size={16} />
-                <span><strong>{alert.text}</strong><small className="muted"> · {alert.detail}</small></span>
-                {alert.issue && <button type="button" className="secondary" onClick={() => onIssue(alert.issue)}>Ver cuáles</button>}
-                {alert.href && <a className="secondary" href={alert.href} target="_blank" rel="noreferrer">Abrir en Mercado Libre</a>}
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <FaqGaps supabase={supabase} items={items} seller={seller} nickname={nickname} />
-
         <section className="panel">
           <div className="panel-head"><div><span className="eyebrow">Reputación</span><h2>Cómo está cada cuenta</h2></div></div>
           <div className="table-scroll"><table className="sales-history-table">
@@ -315,9 +298,8 @@ function Listings({ items, accounts, nickname, questionCounts, seller, issue, se
     <section className="panel">
       <div className="panel-head">
         <div>
-          <span className="eyebrow">Actualizado {fmt(lastUpdate)}</span>
           <h2>Publicaciones</h2>
-          <p>Estado, visitas y lo que le falta a cada una. Solo mira: no cambia nada en Mercado Libre.</p>
+          <RefreshButton at={lastUpdate} />
         </div>
         <label className="search"><Search size={17} /><input aria-label="Buscar publicación" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ej.: espuma, MLA123…" /></label>
       </div>
@@ -338,7 +320,7 @@ function Listings({ items, accounts, nickname, questionCounts, seller, issue, se
           </select>
         </label>
       </div>
-      <p className="muted small">Los números de "qué les falta" cuentan solo las activas. Las visitas se completan de a poco cada mañana (o con "Actualizar todo" en Configuración → Datos y conexiones). El clip se lee solo de la calidad de cada publicación: las que no tienen se revisan cada madrugada; la columna Clip queda para corregir a mano.</p>
+      <p className="muted small">Los números de «qué les falta» cuentan solo las activas.</p>
 
       {items.length > 0 && shown.length === 0 && <Empty text="No hay publicaciones con ese filtro." />}
       {page.length > 0 && (
@@ -390,6 +372,7 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
   const [seller, setSeller] = useState("");
   const [issue, setIssue] = useState(opened && !openTab && !toMejorar ? opened : "");
   const [reload, setReload] = useState(0);
+  const hasFull = useFullAvailable(supabase);
 
   async function markClip(item, has) {
     const before = item.clips_count;
@@ -431,15 +414,17 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
     ["resumen", "Resumen", ["resumen"]],
     // 30/11 (Felipe: «una sola lista de mejoras»): «Qué mejorar» ya no es subpestaña; la lista está en
     // Productos y canales → Productos → Mejoras y desde ahí se abre este detalle por publicación.
-    ["publicaciones", "Publicaciones", ["publicaciones", ...(pickedTab === "mejorar" ? ["mejorar"] : [])]],
+    ["publicaciones", "Publicaciones", ["publicaciones", "preguntas", ...(hasFull ? ["full"] : []), ...(pickedTab === "mejorar" ? ["mejorar"] : [])]],
+    // 02/12 (Felipe): una sola sección SKU (mismo permiso que Publicaciones).
+    ["sku", "SKU", ["sku"], "publicaciones"],
     ["mercado", "Mercado", ["competencia", "tendencias"]],
-    ["dinero", "Dinero", ["stock", ...(canSeeAds ? ["publicidad"] : [])]],
-  ].filter(([key]) => canSee(email, hiddenTabs, "mercadolibre", key));
+    // 02/12: «Stock y ganancia» pasó a Gerencia → Canales → Ganancia ML; acá queda solo Publicidad (Felipe).
+    // La clave de permiso sigue siendo «dinero» para no perder lo guardado.
+    ...(canSeeAds ? [["dinero", "Publicidad", ["publicidad"]]] : []),
+  ].filter(([key, , , permission]) => canSee(email, hiddenTabs, "mercadolibre", permission || key));
   const currentGroup = tabGroups.find(([, , leaves]) => leaves.includes(pickedTab)) || tabGroups[0] || ["", "", []];
   // Si la pestaña elegida no está permitida para esta cuenta, se muestra la primera que sí.
   const tab = currentGroup[2].includes(pickedTab) ? pickedTab : currentGroup[2][0] || "";
-
-  function showIssue(key) { setIssue(key); setTab("publicaciones"); }
 
   return (
     <div className="content-stack ml-board">
@@ -476,12 +461,14 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
       {tab !== "publicidad" && items === null && <div className="ml-skeleton" role="status" aria-label="Cargando Mercado Libre"><i /><i /><i /><i /></div>}
       {tab !== "publicidad" && items && items.length === 0 && !error && <Empty text={supabase ? "Todavía no hay datos: conectá las cuentas en Configuración → Datos y conexiones → Mercado Libre." : "Mercado Libre necesita conexión: abrí la app con tu cuenta y con internet."} />}
       {items && items.length > 0 && tab === "resumen" && (
-        <Summary ads={ads} canSeeAds={canSeeAds} accounts={accounts} metricsBySeller={metricsBySeller} seller={seller} items={items} nickname={nickname} permalinks={permalinks} onIssue={showIssue} isAdmin={isAdmin} session={session} supabase={supabase} onReload={() => setReload((value) => value + 1)} />
+        <Summary ads={ads} canSeeAds={canSeeAds} accounts={accounts} metricsBySeller={metricsBySeller} seller={seller} items={items} nickname={nickname} permalinks={permalinks} isAdmin={isAdmin} session={session} supabase={supabase} onReload={() => setReload((value) => value + 1)} />
       )}
       {items && items.length > 0 && tab === "mejorar" && <p className="muted small">Detalle por publicación de la lista de Productos → Mejoras. <button type="button" className="secondary" onClick={() => setTab("publicaciones")}>Ver todas las publicaciones</button></p>}
       {items && items.length > 0 && tab === "mejorar" && isAdmin && session && <MlFixPanel session={session} nickname={nickname} />}
       {items && items.length > 0 && tab === "mejorar" && <MlImprove supabase={supabase} items={items} seller={seller} nickname={nickname} />}
-      {items && items.length > 0 && tab === "stock" && <MlEconomics supabase={supabase} session={session} isAdmin={isAdmin} items={items} seller={seller} nickname={nickname} />}
+      {items && items.length > 0 && tab === "sku" && <MlSku supabase={supabase} items={items} seller={seller} nickname={nickname} />}
+      {items && items.length > 0 && tab === "preguntas" && <FaqGaps supabase={supabase} items={items} seller={seller} nickname={nickname} />}
+      {items && items.length > 0 && tab === "full" && <MlFull seller={seller} nickname={nickname} supabase={supabase} />}
       {items && items.length > 0 && tab === "competencia" && <MlCompetition supabase={supabase} session={session} isAdmin={isAdmin} items={items} nickname={nickname} />}
       {items && items.length > 0 && tab === "tendencias" && <MlTrends supabase={supabase} session={session} isAdmin={isAdmin} items={items} />}
       {items && items.length > 0 && tab === "publicaciones" && <MlEconomics supabase={supabase} session={session} isAdmin={isAdmin} items={items} seller={seller} nickname={nickname} part="restock" />}

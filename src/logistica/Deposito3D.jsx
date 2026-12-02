@@ -3,6 +3,7 @@ import { conteoDb } from "./conteo-db.js";
 import { ubicacionesDe } from "./preparar.mjs";
 import { armarDeposito, colorFamilia } from "./deposito3d.mjs";
 import { maquetaPlano, planoBase } from "./deposito3d-plano.mjs";
+import { COLOR_ISO, COLOR_POLIOL, COLOR_TAMBOR, bultosDe, sinMedidas } from "./deposito3d-carga.mjs";
 import { EditorPlano } from "./EditorPlano.jsx";
 import { GALPONES, MEDIDAS_ESTANDAR, medidasDe } from "./deposito3d-config.mjs";
 import { latestCounts, stockNow, depotSlot } from "../stock-model.mjs";
@@ -73,13 +74,20 @@ export function Deposito3D({ supabase = null, deposito = "", puedeEditar = false
           db.from("etq_config").select("value").eq("key", "ubicaciones").then((r) => r.data?.[0]?.value || null, () => null),
         ]);
         let familias = new Map();
+        // 02/12 (stock real dibujado): unidad, presentación y medidas de caja de cada SKU (Stock → Clasificar)
+        let skuCfg = new Map();
+        if (supabase?.from) {
+          const lectura = async (cols) => leerTodo(() => supabase.from("stock_sku_config").select(cols).order("sku"));
+          try { skuCfg = new Map((await lectura("sku,um,presentacion,caja_alto_cm,caja_ancho_cm,caja_largo_cm,unidades_por_caja")).map((f) => [String(f.sku || "").trim().toUpperCase(), f])); }
+          catch { try { skuCfg = new Map((await lectura("sku,um,presentacion")).map((f) => [String(f.sku || "").trim().toUpperCase(), f])); } catch { /* sin clasificación: medidas habituales */ } }
+        }
         if (supabase?.from) {
           try {
             const filas = await leerTodo(() => supabase.from("catalog_variants").select("sku,catalog_products(family)").eq("active", true).order("sku"));
             familias = new Map(filas.map((f) => [String(f.sku || "").trim().toUpperCase(), f.catalog_products?.family || ""]));
           } catch { /* sin catálogo: «Sin familia» */ }
         }
-        if (vivo) setDatos({ conteos: stockNow(latestCounts(logs)), ubic: ubicacionesDe(cfg), familias });
+        if (vivo) setDatos({ conteos: stockNow(latestCounts(logs)), ubic: ubicacionesDe(cfg), familias, skuCfg });
       } catch (error) { if (vivo) setDatos({ error: String(error?.message || error) }); }
     })();
     return () => { vivo = false; };
@@ -95,7 +103,11 @@ export function Deposito3D({ supabase = null, deposito = "", puedeEditar = false
   const [editando, setEditando] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [avisoPlano, setAvisoPlano] = useState("");
-  const dibujo = useMemo(() => (modelo ? maquetaPlano(modelo, medidas, plano) : null), [modelo, medidas, plano]);
+  const configDe = useMemo(() => { const m = datos?.skuCfg || new Map(); return (sku) => m.get(String(sku || "").trim().toUpperCase()) || {}; }, [datos]);
+  const dibujo = useMemo(() => (modelo ? maquetaPlano(modelo, medidas, plano, { configDe }) : null), [modelo, medidas, plano, configDe]);
+  const todosProductos = useMemo(() => (modelo ? [...modelo.zonas.flatMap((z) => z.pasillos.flatMap((p) => p.productos)), ...modelo.sinUbicar.flatMap((f) => f.productos)] : []), [modelo]);
+  const faltanMedidas = useMemo(() => sinMedidas(todosProductos, configDe), [todosProductos, configDe]);
+  const leyenda = useMemo(() => [...new Set(todosProductos.filter((p) => bultosDe(p, configDe(p.sku)).forma === "caja").map((p) => p.familia))].slice(0, 16), [todosProductos, configDe]);
   // 02/12: las listas salen del dibujo (con lo ubicado a mano en su lugar)
   const todos = dibujo?.listas || (modelo ? [...modelo.zonas.flatMap((z) => z.pasillos), ...modelo.sinUbicar] : []);
   const actual = todos.find((p) => p.id === elegido) || null;
@@ -121,7 +133,21 @@ export function Deposito3D({ supabase = null, deposito = "", puedeEditar = false
           ) : null}
           <Escena key={`${dep}-${JSON.stringify(plano).length}-${plano.objetos.length}`} plano={dibujo} elegido={elegido} onElegir={setElegido} />
           <p className="muted small">Girá con un dedo (o el mouse), acercá con dos dedos (o la rueda) y tocá un pasillo para ver qué hay.</p>
-          {actual ? <ListaPasillo pasillo={actual} onCerrar={() => setElegido("")} /> : null}
+          {actual ? <ListaPasillo pasillo={actual} configDe={configDe} onCerrar={() => setElegido("")} /> : null}
+          {/* 02/12: qué es cada color, y lo que falta medir */}
+          <div className="d3-leyenda" aria-label="Colores">
+            <span className="d3-ley"><i style={{ background: COLOR_ISO }} />Tambor isocianato</span>
+            <span className="d3-ley"><i style={{ background: COLOR_POLIOL }} />Tambor poliol</span>
+            <span className="d3-ley"><i style={{ background: COLOR_TAMBOR }} />Otros tambores</span>
+            {leyenda.map((f) => <span key={f} className="d3-ley"><i style={{ background: colorFamilia(f) }} />{f}</span>)}
+          </div>
+          {faltanMedidas.length ? (
+            <details className="d3-sin-medidas">
+              <summary>{faltanMedidas.length} {faltanMedidas.length === 1 ? "producto" : "productos"} sin medidas (se dibujan como caja genérica)</summary>
+              <p className="muted small">Cargá la unidad o las medidas de la caja (alto, ancho, profundidad y unidades por caja) en Stock → Clasificar. Si toda una marca usa la misma caja (p. ej. Penosil), marcalos juntos y aplicalo una vez.</p>
+              <ul>{faltanMedidas.slice(0, 80).map((p) => <li key={p.sku}><b>{p.sku}</b> {p.nombre !== p.sku ? p.nombre : ""} <span className="muted small">· {p.familia}</span></li>)}</ul>
+            </details>
+          ) : null}
           <details className="d3-medidas">
             <summary>Medidas ({medidas.niveles} niveles · {String(medidas.alto).replace(".", ",")} m de alto · pasillo {String(medidas.pasillo).replace(".", ",")} m)</summary>
             <p className="muted small">Estándar hasta que lleguen las medidas reales: módulo de 2,70 m (2 pallets Arlog de 1,00 × 1,20 por nivel) + 0,10 m de columna. Lo que cambies acá queda guardado en este navegador.</p>
@@ -142,7 +168,7 @@ export function Deposito3D({ supabase = null, deposito = "", puedeEditar = false
   );
 }
 
-function ListaPasillo({ pasillo, onCerrar }) {
+function ListaPasillo({ pasillo, onCerrar, configDe = () => ({}) }) {
   let familia = "";
   return (
     <div className="d3-lista" role="region" aria-label={pasillo.titulo}>
@@ -154,7 +180,7 @@ function ListaPasillo({ pasillo, onCerrar }) {
             return (
               <li key={p.sku}>
                 {cabecera ? <span className="d3-fam" style={{ borderColor: colorFamilia(cabecera) }}>{cabecera}</span> : null}
-                <span className="d3-prod"><span>{p.nombre}<br /><span className="muted small">{p.sku}{p.prep ? ` · ${p.prep}` : ""}</span></span><b>{qty(p.cantidad)} {p.unidad}</b></span>
+                <span className="d3-prod"><span>{p.nombre}<br /><span className="muted small">{p.sku}{p.prep ? ` · ${p.prep}` : ""}</span></span><b>{qty(p.cantidad)} {p.unidad}{(() => { const b = bultosDe(p, configDe(p.sku)); return b.n ? <span className="muted small"> · {b.n} {b.forma === "tambor" ? (b.n === 1 ? "tambor" : "tambores") : b.n === 1 ? "caja" : "cajas"}{b.forma === "caja" && b.porCaja > 1 ? ` de ${b.porCaja}` : ""}</span> : null; })()}</b></span>
               </li>
             );
           })}

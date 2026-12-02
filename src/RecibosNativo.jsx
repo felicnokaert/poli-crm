@@ -20,7 +20,7 @@ const day = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 
 const label = (list, id) => list.find(([key]) => key === id)?.[1] || String(id || "—").replace(/_/g, " ");
 const arToday = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
 
-function useRecibos(view, params, enabled = true) {
+export function useRecibos(view, params, enabled = true) {
   const [state, setState] = useState({ loading: true, data: null, error: "", code: "" });
   const key = JSON.stringify(params || {});
   useEffect(() => {

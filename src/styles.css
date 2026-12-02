@@ -3094,16 +3094,58 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .clasif-interruptor input { width: 20px; height: 20px; }
 /* 02/12 Gerencia: pestañas (que corran de costado en el celular), comparación del mes y tabla de vendedores en tarjetas. */
 .gerencia-head { display: grid; gap: 8px; }
-.gerencia-tabs, .gerencia-parts { overflow-x: auto; scrollbar-width: none; max-width: 100%; width: fit-content; }
-.gerencia-tabs::-webkit-scrollbar, .gerencia-parts::-webkit-scrollbar { display: none; }
-.gerencia-tabs button, .gerencia-parts button { white-space: nowrap; flex: 0 0 auto; }
+/* 02/12 v2: las pestañas se acomodan en dos renglones en vez de correr de costado (botones que se ajustan). */
+.gerencia-tabs, .gerencia-parts, .gerencia-wrap { display: flex; flex-wrap: wrap; max-width: 100%; width: fit-content; overflow: visible; }
+.gerencia-tabs button, .gerencia-parts button, .gerencia-wrap button { white-space: nowrap; flex: 0 0 auto; }
 .gerencia-hint { margin: 0; }
 .gerencia-body { min-width: 0; }
 .gerencia-kpis small { font-size: var(--fs-xs); font-weight: 700; }
 .gerencia-up { color: var(--color-success); }
 .gerencia-down { color: var(--color-danger-text, #b42318); }
 .gerencia-table td { white-space: nowrap; }
+.gerencia-table tr.is-otros td { color: var(--color-text-gray); }
+.gerencia-table tr.is-bajo td:first-child { box-shadow: inset 3px 0 0 var(--color-danger-text); }
+.gerencia-kpi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin: 4px 0 10px; }
+.gerencia-kpi { display: grid; gap: 4px; align-content: start; padding: 12px 14px; border: 1px solid var(--color-border-light); border-radius: var(--radius-md); background: var(--color-white); min-width: 0; }
+.gerencia-kpi > span { font-size: var(--fs-xs); font-weight: 700; color: var(--color-text-gray); }
+.gerencia-kpi > strong { font: 800 22px/1.15 'Manrope', 'DM Sans', system-ui, sans-serif; overflow-wrap: anywhere; }
+.gerencia-kpi-sub { display: flex; flex-wrap: wrap; gap: 2px 6px; font-size: var(--fs-xs); }
+.gerencia-kpi-sub small { font-size: var(--fs-xs); }
+.gerencia-kpi.is-bad { border-color: var(--color-danger-text); }
+.gerencia-kpi.is-bad > strong { color: var(--color-danger-text); }
+.gerencia-kpi.is-warn { border-color: #d98a35; }
+.gerencia-kpi.is-ok > strong { color: var(--color-success); }
+.gerencia-kpi.is-muted > strong { color: var(--color-text-gray); font-size: 18px; }
+.gerencia-kpi.is-loading > strong { color: var(--color-text-gray); }
+.gerencia-pickers { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 4px 0 10px; }
+.gerencia-period { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.gerencia-period-label { font-weight: 800; font-size: var(--fs-sm); }
+.gerencia-period select, .gerencia-period input { min-height: 40px; max-width: 100%; }
+.gerencia-compare-block { margin-top: 12px; min-width: 0; }
+.gerencia-compare-block h3 { margin: 0 0 6px; font-size: var(--fs-md, 16px); }
+.gerencia-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 8px; }
+.gerencia-check { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; cursor: pointer; }
+.gerencia-add { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.gerencia-add input { min-height: 40px; flex: 1 1 160px; min-width: 0; }
+.gerencia-add select { min-height: 40px; }
+.gerencia-equipo-block.is-soon { border-style: dashed; }
+.gerencia-split { margin-bottom: 10px; }
+/* En el celular la regla general deja las pestañas en una fila que corre; en Gerencia se acomodan en renglones. */
+.gerencia .segmented.gerencia-tabs, .gerencia .segmented.gerencia-parts, .gerencia .segmented.gerencia-wrap { flex-wrap: wrap !important; overflow-x: visible !important; row-gap: 2px; }
 @media (max-width: 760px) {
+  /* Tablas como tarjetas compactas: el nombre arriba y los números de a dos. */
+  .gerencia .gerencia-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; }
+  .gerencia .gerencia-table td:first-child { grid-column: 1 / -1; font-size: var(--fs-sm); }
+  .gerencia .gerencia-table td:first-child::before { display: none; }
+  .gerencia .gerencia-table td:not(:first-child) { flex-direction: column; justify-content: flex-start; gap: 0; text-align: left; }
+  .gerencia .gerencia-table td[data-label=""]::before { display: none; }
+}
+@media (max-width: 760px) {
+  .gerencia-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .gerencia-kpi { padding: 10px; }
+  .gerencia-kpi > strong { font-size: 18px; }
+  .gerencia-period { width: 100%; }
+  .gerencia-period select, .gerencia-period input { flex: 1 1 120px; }
   .gerencia-table thead { display: none; }
   .gerencia-table, .gerencia-table tbody, .gerencia-table tr, .gerencia-table td { display: block; width: 100%; }
   .gerencia-table tr { border-top: 1px solid var(--color-border-light); padding: 6px 0; }

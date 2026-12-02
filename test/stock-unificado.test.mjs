@@ -5,7 +5,8 @@ import { pricesBySku } from '../src/stock-prices.mjs';
 import { remitosDesde, salidasPorRemito, sortSheet } from '../src/stock-sheet.mjs';
 
 test('columnas: las de siempre, costo solo admin, precios con permiso, y se recuerdan', () => {
-  assert.deepEqual(visibleColumns(null, { hasSales: true }).map(([k]) => k), DEFAULT_COLUMNS);
+  assert.deepEqual(visibleColumns(null, { hasSales: true }).map(([k]) => k), DEFAULT_COLUMNS.filter((k) => k !== 'alcanza'), '«Se termina» solo con Compras o admin');
+  assert.ok(visibleColumns(null, { hasSales: true, canCompras: true }).map(([k]) => k).includes('alcanza'), '02/12: «Se termina» es una columna de la Hoja');
   assert.deepEqual(visibleColumns(['vd', 'costo', 'minorista'], {}).map(([k]) => k), ['vd'], 'sin permisos no hay precio ni costo');
   assert.deepEqual(visibleColumns(['vd', 'costo', 'minorista'], { canPrices: true }).map(([k]) => k), ['vd', 'minorista']);
   assert.deepEqual(visibleColumns(['vd', 'costo', 'margen'], { isAdmin: true }).map(([k]) => k), ['vd', 'costo', 'margen']);
@@ -17,6 +18,12 @@ test('columnas: las de siempre, costo solo admin, precios con permiso, y se recu
   const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
   saveColumns('Diego@x', ['vd', 'costo'], storage);
   assert.deepEqual(readColumns('diego@x', storage), ['vd', 'costo']);
+  // 02/12: quien guardó antes de que existiera «Se termina» la recibe una vez; si la saca, no vuelve
+  const viejo = new Map([['poliplast-stock-columnas:ana@x', JSON.stringify(['vd'])]]);
+  const sv = { getItem: (k) => viejo.get(k) ?? null, setItem: (k, v) => viejo.set(k, v) };
+  assert.deepEqual(readColumns('ana@x', sv), ['vd', 'alcanza']);
+  saveColumns('ana@x', ['vd'], sv);
+  assert.deepEqual(readColumns('ana@x', sv), ['vd']);
   assert.equal(readColumns('otro', storage), null);
 });
 

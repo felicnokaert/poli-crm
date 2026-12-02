@@ -188,3 +188,26 @@ test('pendientes y parciales (02/12): resumen por cliente, semáforo, «se llev�
   assert.equal(puedeVerMontos({ rol: 'comercial', email: 'otro@x' }, c), false);
   assert.equal(puedeVerMontos({ rol: 'expedicion', esAdmin: true }, c), false);
 });
+
+test('2/12 (opción B): a los 7 días se cierran solos solo lo por confirmar y los remitos sin factura; lo pagado sin retirar sigue', async () => {
+  const { cerrarSolos } = await import('../src/entregas-parciales.mjs');
+  const res = { clientes: [{ cliente: 'X', facturas: [
+    { id: 'f1', fecha: '2026-11-20', estado: 'pendiente', pendiente: 3, lineas: [{ facturado: 3, pendiente: 3 }] },
+    { id: 'f2', fecha: '2026-12-01', estado: 'parcial', pendiente: 1, lineas: [{ facturado: 2, pendiente: 1 }] },
+    { id: 'f3', fecha: '2026-11-15', estado: 'por-confirmar', pendiente: 2, lineas: [{ facturado: 2, pendiente: 2 }] },
+    { id: 'f4', fecha: '2026-10-01', estado: 'parcial', pendiente: 1, lineas: [{ facturado: 3, pendiente: 1 }] },
+  ], remitos: [{ id: 'r1', fecha: '2026-11-10', estado: 'sin-factura' }, { id: 'r2', fecha: '2026-12-01', estado: 'por-confirmar' }, { id: 'r3', fecha: '2026-11-01', estado: 'por-confirmar' }], pendiente: 3, sinFactura: 1, porConfirmar: 3 }], alertas: { facturasPendientes: 3, remitosSinFactura: 1, porConfirmar: 3 } };
+  const out = cerrarSolos(res, { hoy: '2026-12-02' });
+  const est = (lista) => Object.fromEntries(lista.map((x) => [x.id, x.estado]));
+  assert.deepEqual(est(out.clientes[0].facturas), { f1: 'pendiente', f2: 'parcial', f3: 'cerrada-sola', f4: 'parcial' }, 'pagado sin retirar NO se cierra, aunque sea viejo');
+  assert.deepEqual(est(out.clientes[0].remitos), { r1: 'cerrado-solo', r2: 'por-confirmar', r3: 'cerrado-solo' });
+  assert.equal(out.cerradosSolos, 3);
+  assert.deepEqual(out.alertas, { facturasPendientes: 3, remitosSinFactura: 0, porConfirmar: 1 });
+  assert.equal(out.clientes[0].facturas[0].lineas[0].pendiente, 3, 'el pendiente de lo pagado sigue contando');
+  assert.equal(out.clientes[0].facturas[2].lineas[0].pendiente, 0);
+  assert.equal(res.clientes[0].facturas[2].estado, 'por-confirmar', 'no toca los datos originales');
+  const { resumenCliente } = await import('../src/entregas-parciales.mjs');
+  const r = resumenCliente(out.clientes[0], '2026-12-02');
+  assert.equal(r.semaforo, 'rojo', 'el aviso de más de 30 días sigue andando con lo pagado sin retirar');
+  assert.equal(r.diasPendiente, 62);
+});

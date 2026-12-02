@@ -5,6 +5,26 @@ import Dosificado from "./Dosificado.jsx";
 import Conteo from "./Conteo.jsx";
 import Etiquetas from "./Etiquetas.jsx";
 import { etiquetasTabs } from "./etiquetas-tabs.mjs";
+import { supabase as crm } from "../online.js";
+import { filtroTildes } from "../tambores.mjs";
+
+// 02/12 (Diego): los tildes Conteo / Dosificado de Stock → Clasificar (base del CRM). Se recuerdan en el equipo para que
+// la lista salga bien al instante; si no se pueden leer, todo sigue como hoy.
+function useFiltroTildes(campo) {
+  const clave = `poliplast-tildes-${campo}`;
+  const [filas, setFilas] = useState(() => { try { return JSON.parse(localStorage.getItem(clave) || "null"); } catch { return null; } });
+  useEffect(() => {
+    if (!crm?.from) return undefined;
+    let vivo = true;
+    crm.from("stock_sku_config").select(`sku,${campo}`).not(campo, "is", null).then(({ data, error }) => {
+      if (!vivo || error) return;
+      setFilas(data || []);
+      try { localStorage.setItem(clave, JSON.stringify(data || [])); } catch { /* sin memoria */ }
+    }, () => {});
+    return () => { vivo = false; };
+  }, [campo, clave]);
+  return filas ? filtroTildes(new Map(filas.map((f) => [f.sku, f])), campo) : null;
+}
 import "./theme-dark.css";
 
 // Logística nativa (28/11): las pantallas de la app de conteo, ya dentro de Poliplast App (sin iframes). Acá se resuelve lo
@@ -41,7 +61,8 @@ export function DosificadoNativo({ access = null, who = null, me = "", getFirma 
   const admin = useAdminLogistica(getFirma, persona, deposito, access);
   // 02/12 (Felipe): Expedición no ve «Resumen» ni «Kits» de Dosificado (le alcanza con Cargar y Registros).
   const tabs = soloKits ? ["kits"] : Object.keys(DOSIF_TABS).filter((id) => (!access || accessAllows(access, "dosificado", DOSIF_TABS[id])) && !(esExpedicion(access) && (id === "resumen" || id === "kits")));
-  return <Dosificado persona={persona} deposito={deposito} admin={admin} tabs={tabs} />;
+  const skuFiltro = useFiltroTildes("dosificado");
+  return <Dosificado persona={persona} deposito={deposito} admin={admin} tabs={tabs} skuFiltro={skuFiltro} />;
 }
 
 export function ConteoNativo({ access = null, who = null, me = "", getFirma = null, pantalla = "" }) {
@@ -49,7 +70,9 @@ export function ConteoNativo({ access = null, who = null, me = "", getFirma = nu
   const deposito = who?.deposit || "";
   const admin = useAdminLogistica(getFirma, persona, deposito, access);
   const puedeAdmin = !esExpedicion(access) && (!access || accessAllows(access, "conteo", "Administración"));
-  return <Conteo persona={persona} deposito={deposito} admin={puedeAdmin ? admin : null} pantalla={pantalla} />;
+  // en «Productos» (alta y edición del catálogo) se ve todo; para contar, solo lo tildado
+  const skuFiltro = useFiltroTildes("conteo");
+  return <Conteo persona={persona} deposito={deposito} admin={puedeAdmin ? admin : null} pantalla={pantalla} skuFiltro={pantalla === "productos" ? null : skuFiltro} />;
 }
 
 

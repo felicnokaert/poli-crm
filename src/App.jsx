@@ -25,6 +25,7 @@ const Deposito3D = lazyNamed(() => import("./logistica/Deposito3D.jsx"), "Deposi
 const RecibosNativo = lazyNamed(() => import("./RecibosNativo.jsx"), "default", { preload: false });
 const EntregasNativa = lazyNamed(() => import("./EntregasNativa"), "default", { preload: false });
 const TableroDeposito = lazyNamed(() => import("./EntregasNativa"), "TableroDeposito", { preload: false });
+const TamboresMaquinas = lazyNamed(() => import("./TamboresMaquinas.jsx"), "TamboresMaquinas", { preload: false });
 const DosificadoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "DosificadoNativo", { preload: false });
 const ConteoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "ConteoNativo", { preload: false });
 const EtiquetasNativa = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "EtiquetasNativa", { preload: false });
@@ -221,7 +222,11 @@ export default function App() {
   const previewAccess = useMemo(() => (isAdminUser ? accessFor(previewRole) : myAccess), [isAdminUser, previewRole, team, myAccess, roleStore.changes]);
   // Inicio adaptable: una tarjeta aparece si la persona ve su módulo y el rol que se está mirando también.
   // 02/12: «entregas-parciales» es el submódulo de Entregas (la tarjeta de pendientes viejos de Inicio).
-  const allowsHomeModule = useCallback((module) => (module === "entregas-parciales" ? canSeeModule(session?.user?.email, deniedModules, "entregas") && accessAllows(previewAccess, "entregas", "Entregas parciales") : canSeeModule(session?.user?.email, deniedModules, module) && accessAllows(previewAccess, module)), [session?.user?.email, deniedModules, previewAccess]);
+  // 02/12 (Diego): «Tambores y máquinas» lo ven Gerencia, Expedición y los administradores (no es un módulo del menú).
+  // Stock con «Ver como»: el administrador ve lo del perfil que está mirando
+  const stockAccess = isAdminUser ? previewAccess : myAccess;
+  const stockAdmin = isAdminUser && (previewAccess?.role || "admin") === "admin";
+  const allowsHomeModule = useCallback((module) => (module === "tambores" ? ["expedicion", "gerencia", "admin"].includes(previewAccess?.role || "admin") : module === "entregas-parciales" ? canSeeModule(session?.user?.email, deniedModules, "entregas") && accessAllows(previewAccess, "entregas", "Entregas parciales") : canSeeModule(session?.user?.email, deniedModules, module) && accessAllows(previewAccess, module)), [session?.user?.email, deniedModules, previewAccess]);
   const pickPreviewRole = (role) => {
     setPreviewRole(role);
     try { localStorage.setItem(PREVIEW_ROLE_KEY, role); } catch { /* sin almacenamiento */ }
@@ -896,6 +901,7 @@ export default function App() {
             showWeekly={canSeeWeeklySummary(session?.user?.email)}
             isAdmin={isChannelAdmin(session?.user?.email)}
             allowsModule={allowsHomeModule}
+            renderTambores={onlineConfigured && session ? () => <Suspense fallback={<Splash text="Cargando tambores…" />}><TamboresMaquinas supabase={supabase} /></Suspense> : null}
             renderTablero={onlineConfigured && session ? () => <Suspense fallback={<Splash text="Cargando el tablero…" />}><TableroDeposito supabase={supabase} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /></Suspense> : null}
             homeLayout={data.homeLayout}
             onHomeLayout={setHomeLayout}
@@ -1071,7 +1077,8 @@ export default function App() {
             <MercadoLibreBoard hiddenTabs={deniedModules} email={session?.user?.email} supabase={supabase} session={session} isAdmin={isChannelAdmin(session?.user?.email)} canSeeAds={isFelipeTools} ads={data.mlAds || {}} onAdsChange={(next) => setData((current) => ({ ...current, mlAds: next }))} />
           </Suspense>
         )}
-        {view === "stock" && <StockHub sectionLinks={sectionTabs.filter(([id]) => id !== "stock").map(([id, label]) => [id, label, () => setView(id)])} supabase={onlineConfigured && session ? supabase : null} isAdmin={isAdminUser} productosKits={isAdminUser && onlineConfigured && session ? <Suspense fallback={<Splash text="Cargando productos y kits…" />}><div className="stock-productos-kits"><h3>Productos de Conteo</h3><ConteoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} pantalla="productos" /><h3>Kits de Dosificado</h3><DosificadoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} soloKits /></div></Suspense> : null} canRanking={isAdminUser || accessAllows(myAccess, "productos")} canPrices={isAdminUser || accessAllows(myAccess, "quoter", "Precios y condiciones")} who={String(session?.user?.email || "")} clients={data.clients} runningOut={onlineConfigured && session && (isAdminUser || accessAllows(myAccess, "compras")) ? <Suspense fallback={<p className="muted">Cargando…</p>}><RunningOutPanel supabase={supabase} /></Suspense> : null} />}
+        {/* 02/12 (testeo del orquestador): con «Ver como», Stock muestra lo de ese perfil (Clasificar, Se termina, precios) */}
+        {view === "stock" && <StockHub sectionLinks={sectionTabs.filter(([id]) => id !== "stock").map(([id, label]) => [id, label, () => setView(id)])} supabase={onlineConfigured && session ? supabase : null} isAdmin={stockAdmin} productosKits={stockAdmin && onlineConfigured && session ? <Suspense fallback={<Splash text="Cargando productos y kits…" />}><div className="stock-productos-kits"><h3>Productos de Conteo</h3><ConteoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} pantalla="productos" /><h3>Kits de Dosificado</h3><DosificadoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} soloKits /></div></Suspense> : null} canRanking={stockAdmin || accessAllows(stockAccess, "productos")} canPrices={stockAdmin || accessAllows(stockAccess, "quoter", "Precios y condiciones")} who={String(session?.user?.email || "")} clients={data.clients} runningOut={onlineConfigured && session && (stockAdmin || accessAllows(stockAccess, "compras")) ? <Suspense fallback={<p className="muted">Cargando…</p>}><RunningOutPanel supabase={supabase} /></Suspense> : null} />}
         {view === "productos" && (
           <Suspense fallback={<Splash text="Cargando Productos…" />}>
             <ProductHub supabase={supabase} isAdmin={isChannelAdmin(session?.user?.email)} userEmail={session?.user?.email || ""} improvements={viewAllowed("productos") && accessAllows(previewAccess, "productos", "Mejoras") ? <Suspense fallback={<Splash text="Cargando mejoras…" />}><ImprovementCenter supabase={supabase} session={session} isAdmin={isChannelAdmin(session?.user?.email)} onOpen={setView} /></Suspense> : null} />

@@ -2967,8 +2967,10 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .viewas-strip .primary { min-height: 40px; }
 @media (max-width: 760px) { .viewas-strip { position: sticky; top: 60px; z-index: 30; } .viewas-strip select, .viewas-strip .primary { flex: 1 1 140px; } }
 /* 02/12: Stock → Clasificar (Diego) */
-.clasif { display: grid; gap: 10px; }
-.clasif-barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.clasif { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+.clasif-barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; min-width: 0; }
+.clasif-barra .segmented { flex-wrap: wrap; max-width: 100%; }
+.clasif-masivo { min-width: 0; }
 .clasif-masivo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-panel-bg); position: sticky; top: 0; z-index: 5; }
 .clasif-masivo select, .clasif-masivo input { min-height: 40px; }
 .clasif-scroll { overflow-x: auto; max-width: 100%; }
@@ -2987,3 +2989,20 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .clasif-tilde { display: inline-grid; place-items: center; min-width: 36px; min-height: 36px; cursor: pointer; }
 .clasif-tilde input { width: 20px; height: 20px; cursor: pointer; }
 .clasif-tilde.sin-decidir input { opacity: .45; }
+.clasif-fam select { max-width: 170px; }
+.clasif-desglose td { background: rgba(128,128,128,.06); font-size: var(--fs-sm); padding: 8px 12px; border-left: 3px solid var(--brand-red); }
+.clasif-editor { margin-top: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 10px 12px; }
+.clasif-editor > summary { cursor: pointer; font-weight: 700; }
+
+/* 02/12: Inicio → Tambores y máquinas */
+.tambores-lista { display: grid; gap: 6px; }
+.tambores-fila { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px 14px; padding: 8px 0; border-top: 1px solid var(--color-border); }
+.tambores-prod { display: grid; }
+.tambores-prod span, .tambores-prod small { color: var(--color-text-gray); font-size: var(--fs-xs); }
+.tambores-deps { display: grid; gap: 2px; font-size: var(--fs-sm); }
+@media (max-width: 640px) { .tambores-fila { grid-template-columns: 1fr; } }
+.entregas-parciales .ep-criterio { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.entregas-parciales .ep-ver-cerrados { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; cursor: pointer; color: inherit; }
+.clasif-interruptores { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; padding: 8px 10px; border: 1px dashed var(--color-border); border-radius: var(--radius-sm); }
+.clasif-interruptor { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-weight: 600; cursor: pointer; }
+.clasif-interruptor input { width: 20px; height: 20px; }

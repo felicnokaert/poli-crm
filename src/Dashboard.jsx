@@ -507,6 +507,7 @@ function DashboardBase({
   isAdmin = false,
   allowsModule = null,
   renderTablero = null,
+  renderTambores = null,
   homeLayout = null,
   onHomeLayout = null,
 }) {
@@ -659,6 +660,7 @@ function DashboardBase({
         if (id === "pendientesViejos") return supabase ? <PendientesViejosCard key={id} supabase={supabase} onNavigate={onNavigate} /> : null;
         if (id === "logistica") return <LogisticsCard key={id} onNavigate={onNavigate} allows={allows} />;
         if (id === "tablero") return renderTablero ? <Fragment key={id}>{renderTablero()}</Fragment> : null;
+        if (id === "tambores") return renderTambores ? <Fragment key={id}>{renderTambores()}</Fragment> : null;
         if (id === "conexiones") return supabase && isAdmin ? <IntegrationsAlert key={id} supabase={supabase} onNavigate={onNavigate} /> : null;
         return null;
   }

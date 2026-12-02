@@ -842,3 +842,17 @@ html.marco-poliplast .main { max-width: none; width: 100%; margin: 0; padding: 0
 .pendientes-cliente .pc-elegir.is-selected { border-color: #ed1c24; font-weight: 600; }
 .pendientes-cliente .pc-resumen { margin-top: 8px; padding: 8px 10px; border-radius: 8px; border: 1px dashed var(--borde, #e5e5e5); }
 .pendientes-cliente .pc-motivo { color: #9a5b00; }
+
+/* 02/12 (Felipe): Pedidos con desplegables «Depósito» y «Cuándo» (más chicos que los chips) */
+.sel-dep, .sel-cuando { display: inline-flex; align-items: center; gap: 6px; }
+.sel-dep .control, .sel-cuando .control { width: auto; min-height: 34px; padding-top: 4px; padding-bottom: 4px; font-size: 13px; }
+.sel-dep.dep-vd .control { border-color: var(--dep-vd, #1d4ed8); color: var(--dep-vd, #1d4ed8); background: var(--dep-vd-bg, #e3edff); font-weight: 700; }
+.sel-dep.dep-mdp .control { border-color: var(--dep-mdp, #b45309); color: var(--dep-mdp, #b45309); background: var(--dep-mdp-bg, #ffedd5); font-weight: 700; }
+.sel-dep { background: transparent; }
+@media (max-width: 640px) {
+  /* que las pestañas (En curso, Requieren atención, Falta guía…) entren sin cortarse */
+  .toolbar .chips-scroll { flex-wrap: wrap; overflow: visible; }
+  .toolbar .chips-scroll .chip-btn { padding: 4px 10px; font-size: 12px; }
+  .periodos { gap: 8px; }
+  .sel-dep .control, .sel-cuando .control { max-width: 46vw; }
+}

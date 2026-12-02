@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Info, Search } from "lucide-react";
 import { adjustCsv, adjustList, contabiliumByCode, countInfo, dosifiedSince, latestCounts, pivotStock, searchStock, stockNow } from "./stock-model.mjs";
 import { adminFetch } from "./admin-api.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
-import { buildSheet, contabiliumIndex, facets, filterSheet, paginate, reviewList, salesIndex, sortSheet, ventasEn, salidasPorRemito, salidoDesde, remitosDesde, conSalidas } from "./stock-sheet.mjs";
+import { buildSheet, contabiliumIndex, facets, filterSheet, paginate, reviewList, salesIndex, sortSheet, ventasEn, salidasPorRemito, salidoDesde, remitosDesde, conSalidas, salidasPorEtiqueta, entradasPorDevolucion, esPedidoDeML } from "./stock-sheet.mjs";
 import { allowedGroups, gridTemplate, readColumns, saveColumns, toggleColumn, visibleColumns } from "./stock-columns.mjs";
 import { COST_SOURCE, pricesBySku } from "./stock-prices.mjs";
 import { loadDollar } from "./product-hub-data.js";
@@ -97,7 +97,7 @@ export function InfoTip({ text, label }) {
   );
 }
 
-function CountCell({ cell, label, salio = 0, remitos = [] }) {
+function CountCell({ cell, label, salio = 0, remitos = [], ml = 0, dev = 0 }) {
   if (!cell) return <span className="muted" data-label={label}>—</span>;
   const info = countInfo(cell);
   const shown = cell.kgNow != null ? `${qty(cell.kgNow)} kg` : `${qty(cell.count)} ${String(cell.unit || "").toLowerCase()}`;
@@ -105,7 +105,7 @@ function CountCell({ cell, label, salio = 0, remitos = [] }) {
     <span data-label={label} className="stock-cell">
       <span>{shown}{cell.kg != null && !/kilo/i.test(cell.unit) ? <span className="muted small"> · {qty(cell.count)} {String(cell.unit || "").toLowerCase()}</span> : null}
         {/* 30/11 noche (Felipe): lo que salió por remito después del conteo se descuenta */}
-        {salio > 0 ? <span className="small stock-salio"><br />− {qty(salio)} por remitos{cell.kgNow == null ? <> → <strong className={cell.count - salio < 0 ? "stock-negativo" : ""}>≈ {qty(cell.count - salio)}</strong></> : null}{remitos.some((r) => r.numero) ? <span className="muted"> · salió en remito {[...new Set(remitos.map((r) => r.numero).filter(Boolean))].slice(0, 3).map((n) => `#${n}`).join(", ")}</span> : null}</span> : null}</span>
+        {salio > 0 || ml > 0 || dev > 0 ? <span className="small stock-salio"><br />{[salio > 0 ? `− ${qty(salio)} remitos` : "", ml > 0 ? `− ${qty(ml)} ML` : "", dev > 0 ? `+ ${qty(dev)} devoluciones` : ""].filter(Boolean).join(" ")}{cell.kgNow == null ? <> → <strong className={cell.count - salio - ml + dev < 0 ? "stock-negativo" : ""}>≈ {qty(cell.count - salio - ml + dev)}</strong></> : null}{remitos.some((r) => r.numero) ? <span className="muted"> · salió en remito {[...new Set(remitos.map((r) => r.numero).filter(Boolean))].slice(0, 3).map((n) => `#${n}`).join(", ")}</span> : null}</span> : null}</span>
       <InfoTip text={info} />
     </span>
   );
@@ -140,11 +140,11 @@ function PanelWeekly({ sku, items, loadSku, days }) {
 }
 
 // Una celda de la hoja según la columna elegida (01/12, columnas elegibles).
-function SheetCell({ column, title, row, cb, salidas }) {
+function SheetCell({ column, title, row, cb, salidas, mov = {} }) {
   const p = row.precio;
   switch (column) {
-    case "vd": return <CountCell cell={row.vd} label={title} salio={row.vd ? salidoDesde(salidas, row.sku, "vd", row.vd.at) : 0} remitos={row.vd ? remitosDesde(salidas, row.sku, "vd", row.vd.at) : []} />;
-    case "mdq": return <CountCell cell={row.mdq} label={title} salio={row.mdq ? salidoDesde(salidas, row.sku, "mdq", row.mdq.at) : 0} remitos={row.mdq ? remitosDesde(salidas, row.sku, "mdq", row.mdq.at) : []} />;
+    case "vd": return <CountCell cell={row.vd} label={title} salio={row.vd ? salidoDesde(salidas, row.sku, "vd", row.vd.at) : 0} remitos={row.vd ? remitosDesde(salidas, row.sku, "vd", row.vd.at) : []} ml={row.vd && mov.ml ? salidoDesde(mov.ml, row.sku, "vd", row.vd.at) : 0} dev={row.vd && mov.dev ? salidoDesde(mov.dev, row.sku, "vd", row.vd.at) : 0} />;
+    case "mdq": return <CountCell cell={row.mdq} label={title} salio={row.mdq ? salidoDesde(salidas, row.sku, "mdq", row.mdq.at) : 0} remitos={row.mdq ? remitosDesde(salidas, row.sku, "mdq", row.mdq.at) : []} ml={row.mdq && mov.ml ? salidoDesde(mov.ml, row.sku, "mdq", row.mdq.at) : 0} dev={row.mdq && mov.dev ? salidoDesde(mov.dev, row.sku, "mdq", row.mdq.at) : 0} />;
     case "cbVd": return <CbCell value={row.cbVd} label={title} loaded={cb.loaded} />;
     case "cbMdq": return <CbCell value={row.cbMdq} label={title} loaded={cb.loaded} extra={row.cbGen} />;
     case "lastAt": return <span data-label={title} className="small">{shortDate(row.lastAt)}</span>;
@@ -163,7 +163,7 @@ function SheetCell({ column, title, row, cb, salidas }) {
 
 // Panel de una fila (01/12, boceto): al costado en la compu, abajo en el celular. Stock por depósito y quién contó,
 // ventas, precios por tramo, costo, y editar precio / costo (con permiso).
-function StockRowPanel({ row, salidas, cbLoaded, canPrices, isAdmin, renderPriceEditor, saveCost, onClose, weekly = null }) {
+function StockRowPanel({ row, salidas, mov = {}, cbLoaded, canPrices, isAdmin, renderPriceEditor, saveCost, onClose, weekly = null }) {
   const [editing, setEditing] = useState("");
   const [costText, setCostText] = useState("");
   const [msg, setMsg] = useState("");
@@ -196,11 +196,13 @@ function StockRowPanel({ row, salidas, cbLoaded, canPrices, isAdmin, renderPrice
           {depots.map(([dep, name, cell, cbValue]) => {
             const fuera = cell ? remitosDesde(salidas, row.sku, dep, cell.at) : [];
             const salio = fuera.reduce((sum, item) => sum + item.cantidad, 0);
+            const porMl = cell && mov.ml ? salidoDesde(mov.ml, row.sku, dep, cell.at) : 0;
+            const volvio = cell && mov.dev ? salidoDesde(mov.dev, row.sku, dep, cell.at) : 0;
             return (
               <li key={dep}>
                 <b>{name}</b>
                 <span>{cell ? <>Contado: <strong>{cell.kgNow != null ? `${qty(cell.kgNow)} kg` : `${qty(cell.count)} ${String(cell.unit || "").toLowerCase()}`}</strong> · {cell.by || "sin nombre"} · {shortDate(cell.at)}</> : <span className="muted">Sin conteo</span>}</span>
-                {salio > 0 ? <span className="small stock-salio">− {qty(salio)} por remitos después del conteo{cell.kgNow == null ? <> → quedan <strong className={cell.count - salio < 0 ? "stock-negativo" : ""}>{qty(cell.count - salio)}</strong></> : null}{fuera.some((item) => item.numero) ? ` (salió en remito ${[...new Set(fuera.map((item) => item.numero).filter(Boolean))].map((n) => `#${n}`).join(", ")})` : ""}</span> : null}
+                {salio > 0 || porMl > 0 || volvio > 0 ? <span className="small stock-salio">Después del conteo: {[salio > 0 ? `− ${qty(salio)} por remitos` : "", porMl > 0 ? `− ${qty(porMl)} por etiquetas de ML` : "", volvio > 0 ? `+ ${qty(volvio)} por devoluciones en buen estado` : ""].filter(Boolean).join(", ")}{cell.kgNow == null ? <> → quedan <strong className={cell.count - salio - porMl + volvio < 0 ? "stock-negativo" : ""}>{qty(cell.count - salio - porMl + volvio)}</strong></> : null}{fuera.some((item) => item.numero) ? ` (salió en remito ${[...new Set(fuera.map((item) => item.numero).filter(Boolean))].map((n) => `#${n}`).join(", ")})` : ""}</span> : null}
                 <span className="muted small">Contabilium: {cbValue == null ? (cbLoaded ? "sin dato" : "—") : qty(cbValue)}</span>
               </li>
             );
@@ -315,10 +317,21 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
     if (!supabase?.from) return undefined;
     let alive = true;
     const desde = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
-    supabase.from("entregas_pedidos").select("n_remito,fecha_remito,fecha_despacho,deposito_salida,estado,items").gte("fecha_remito", desde).limit(3000)
-      .then(({ data }) => { if (alive) setRemitos((data || []).filter((p) => SALIO_DEL_DEPOSITO.includes(p.estado)).map((p) => ({ numero: p.n_remito || "", fecha: p.fecha_despacho || p.fecha_remito, deposito: p.deposito_salida, items: Array.isArray(p.items) ? p.items : [] }))); }, () => {});
+    supabase.from("entregas_pedidos").select("n_remito,fecha_remito,fecha_despacho,deposito_salida,estado,items,cliente,nota").gte("fecha_remito", desde).limit(3000)
+      .then(({ data }) => { if (alive) setRemitos((data || []).filter((p) => SALIO_DEL_DEPOSITO.includes(p.estado)).map((p) => ({ numero: p.n_remito || "", cliente: p.cliente || "", nota: p.nota || "", n_remito: p.n_remito || "", fecha: p.fecha_despacho || p.fecha_remito, deposito: p.deposito_salida, items: Array.isArray(p.items) ? p.items : [] }))); }, () => {});
     return () => { alive = false; };
   }, [supabase]);
+  // 02/12 (Felipe): etiquetas de ML escaneadas (restan) y devoluciones recibidas (suman), de la app de conteo, 90 días.
+  const [ml, setMl] = useState({ escaneos: [], devoluciones: [] });
+  useEffect(() => {
+    let alive = true;
+    const desde = new Date(Date.now() - 90 * 86400000).toISOString();
+    Promise.all([
+      get(`etq_escaneos?select=envio,creado,estado,lineas,deposito&creado=gte.${desde}&estado=eq.preparado&limit=20000`).catch(() => []),
+      get(`etq_devoluciones?select=creado,deposito,lineas&creado=gte.${desde}&limit=5000`).catch(() => []),
+    ]).then(([escaneos, devoluciones]) => { if (alive) setMl({ escaneos: escaneos || [], devoluciones: devoluciones || [] }); });
+    return () => { alive = false; };
+  }, []);
   useEffect(() => {
     if (!supabase?.from) return undefined;
     let alive = true;
@@ -430,9 +443,12 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
   const review = useMemo(() => sinEliminados(reviewList(cbIndex, sheet, sales), elim.set), [cbIndex, sheet, sales, elim]);
   const reviewPaged = usePaged(review, 25, view);
   const facet = useMemo(() => facets(sheet), [sheet]);
-  const salidas = useMemo(() => salidasPorRemito(remitos, sheet.map((row) => row.sku)), [remitos, sheet]);
+  // Sin doble conteo: un pedido de Entregas que es venta de ML resta por su etiqueta, no por el remito.
+  const enviosML = useMemo(() => new Set(ml.escaneos.map((e) => String(e.envio))), [ml.escaneos]);
+  const salidas = useMemo(() => salidasPorRemito(remitos.filter((p) => !esPedidoDeML(p, enviosML)), sheet.map((row) => row.sku)), [remitos, sheet, enviosML]);
+  const movML = useMemo(() => ({ ml: salidasPorEtiqueta(ml.escaneos, sheet.map((row) => row.sku)), dev: entradasPorDevolucion(ml.devoluciones, sheet.map((row) => row.sku)) }), [ml, sheet]);
   // 02/12: el estado tiene en cuenta lo que salió por remito y puede quedar en negativo.
-  const sheetNeto = useMemo(() => sheet.map((row) => conSalidas(row, salidas)), [sheet, salidas]);
+  const sheetNeto = useMemo(() => sheet.map((row) => conSalidas(row, salidas, movML)), [sheet, salidas, movML]);
   const filtered = useMemo(() => sortSheet(filterSheet(sheetNeto, { query, ...filters, meses }).map((row) => ({ ...row, ventasSel: ventasEn(row, meses), precio: precios?.map.get(row.sku) || null })), sort.key, sort.dir), [sheetNeto, query, filters, sort, meses, precios]);
   const filtersActive = Boolean(query.trim() || filters.company || filters.family || filters.subfamily || filters.status);
   const selectedRow = selected ? filtered.find((row) => row.sku === selected) || sheet.find((row) => row.sku === selected) : null;
@@ -605,7 +621,7 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
             return (
               <div className={`stock-row stock-row-sheet dyn is-clickable${selected === row.sku ? " is-selected" : ""}`} role="row" key={row.sku} style={{ "--stock-cols": gridTemplate(shownColumns) }} tabIndex={0} aria-label={`Abrir ${row.name}`} onClick={open} onKeyDown={(event) => { if (event.key === "Enter") open(); }}>
                 <span><strong>{row.name}</strong><br /><span className="muted small">{row.sku}</span>{row.inCatalog && row.inConteo === false ? <> <span className="badge warn">Falta en Conteo</span></> : null}{row.inCatalog && row.inDosif === false ? <> <span className="badge warn">Falta en Dosificado</span></> : null}{botonEliminar(row) ? <> {botonEliminar(row)}</> : null}{panelEliminar(row)}</span>
-                {shownColumns.map(([key, title]) => <SheetCell key={key} column={key} title={key === "ventas" ? `Ventas ${meses === 1 ? "1 mes" : meses + " meses"}` : title} row={row} cb={cb} salidas={salidas} />)}
+                {shownColumns.map(([key, title]) => <SheetCell key={key} column={key} title={key === "ventas" ? `Ventas ${meses === 1 ? "1 mes" : meses + " meses"}` : title} row={row} cb={cb} salidas={salidas} mov={movML} />)}
                 <span data-label="Estado"><span className={`badge ${tone}`}>{label}</span></span>
               </div>
             );
@@ -619,7 +635,7 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
         </>
       )}
       </>}
-      {selectedRow && view === "hoja" ? <StockRowPanel row={selectedRow} salidas={salidas} cbLoaded={cb.loaded} canPrices={canPrices} isAdmin={isAdmin} renderPriceEditor={renderPriceEditor} saveCost={saveCost ? async (sku, usd) => { const result = await saveCost(sku, usd); await loadPrecios(); return result; } : null} onClose={() => setSelected("")} weekly={supabase?.from ? { items: ventasItems.status === "ready" ? ventasItems.items : null, loadSku: loadSkuItems, days: meses * 31 } : null} /> : null}
+      {selectedRow && view === "hoja" ? <StockRowPanel row={selectedRow} salidas={salidas} mov={movML} cbLoaded={cb.loaded} canPrices={canPrices} isAdmin={isAdmin} renderPriceEditor={renderPriceEditor} saveCost={saveCost ? async (sku, usd) => { const result = await saveCost(sku, usd); await loadPrecios(); return result; } : null} onClose={() => setSelected("")} weekly={supabase?.from ? { items: ventasItems.status === "ready" ? ventasItems.items : null, loadSku: loadSkuItems, days: meses * 31 } : null} /> : null}
     </section>
   );
 }

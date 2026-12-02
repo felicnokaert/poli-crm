@@ -120,6 +120,7 @@ import { useOpsAlerts } from "./hooks/useOpsAlerts.js";
 import { useEntregasEvents } from "./hooks/useEntregasEvents.js";
 import { useReclamosRecientes } from "./hooks/useReclamosRecientes.js";
 import { useStockMinimo } from "./hooks/useStockMinimo.js";
+import { abrirStockFiltro, BajoMinimoResumen } from "./BajoMinimoResumen.jsx";
 import { applyPrefs, cleanPrefs, entregasNews, reclamosNews, stockMinimoNews } from "./notification-prefs.mjs";
 import { adminFetch } from "./admin-api.mjs";
 import { EntregasEmbed } from "./MaquetaFrame.jsx";
@@ -318,7 +319,7 @@ export default function App() {
   const reclamosRows = useReclamosRecientes(onlineConfigured && session ? supabase : null, veReclamos && !notifyPrefs.off.includes("Reclamos"));
   // 02/12: stock mínimo de tambores y máquinas → Gerencia, administradores (Diego incluido). Nunca Expedición.
   const veMinimos = !isExpedition && ["admin", "gerencia"].includes(previewAccess.role || "admin");
-  const bajosMinimo = useStockMinimo(onlineConfigured && session ? supabase : null, veMinimos && !notifyPrefs.off.includes("Stock mínimo"));
+  const bajosMinimo = useStockMinimo(onlineConfigured && session ? supabase : null, veMinimos);
   const notificationItems = useMemo(() => applyPrefs(buildNotifications({ tasks: data.tasks || [], alerts: opsAlerts || [], reports: teamReports, noEmail: clientAlertsRole ? clientsWithoutEmail : 0, noPhone: clientAlertsRole ? clientsWithoutPhone : 0, today: today(), allows: (module) => accessAllows(previewAccess, module), extra: [...entregasNews(entregasEvents, { email: signedEmail, userId: session?.user?.id || "", scope: notifyPrefs.entregas }), ...(veReclamos ? reclamosNews(reclamosRows) : []), ...(veMinimos ? stockMinimoNews(bajosMinimo, today()) : [])] }), notifyPrefs), [data.tasks, opsAlerts, teamReports, previewAccess, clientsWithoutEmail, clientsWithoutPhone, clientAlertsRole, entregasEvents, signedEmail, notifyPrefs, veReclamos, reclamosRows, veMinimos, bajosMinimo]);
   const markNotificationsRead = useCallback((ids) => setData((current) => ({ ...current, notificationsRead: [...new Set([...(current.notificationsRead || []), ...ids])].slice(-600) })), []);
   const setHomeLayout = useCallback((layout) => setData((current) => ({ ...current, homeLayout: layout })), []);
@@ -853,7 +854,7 @@ export default function App() {
           onOpenPalette={() => setShowPalette(true)}
           onOpenShortcuts={() => setShowShortcutsHelp(true)}
           onReport={() => setShowReport(true)}
-          notifications={<NotificationBell items={notificationItems} prefs={notifyPrefs} onPrefs={(next) => setData((current) => ({ ...current, notificationPrefs: cleanPrefs(next) }))} read={data.notificationsRead || EMPTY_ARRAY} onRead={markNotificationsRead} onNavigate={(item) => { if (item.taskId) setSelectedTaskId(item.taskId); else { if (item.clientsTab) setClientsTab(item.clientsTab); if (item.etqTab) { try { sessionStorage.setItem("poliplast-etq-tab", item.etqTab); } catch { /* sin almacenamiento */ } } setView(item.view); } }} />}
+          notifications={<NotificationBell items={notificationItems} prefs={notifyPrefs} onPrefs={(next) => setData((current) => ({ ...current, notificationPrefs: cleanPrefs(next) }))} read={data.notificationsRead || EMPTY_ARRAY} onRead={markNotificationsRead} onNavigate={(item) => { if (item.taskId) setSelectedTaskId(item.taskId); else { if (item.clientsTab) setClientsTab(item.clientsTab); if (item.etqTab) { try { sessionStorage.setItem("poliplast-etq-tab", item.etqTab); } catch { /* sin almacenamiento */ } } if (item.stockStatus) abrirStockFiltro(item.stockStatus); setView(item.view); } }} />}
           profileLabel={data.profileName || session?.user?.email || ""}
           onOpenProfile={() => setView("profile")}
           profileItems={profileItems}
@@ -1119,7 +1120,7 @@ export default function App() {
             facturacion: () => (demo ? <DemoModule id="facturacion" access={previewAccess} /> : wait("Cargando facturación…", <Facturacion supabase={live} access={previewAccess} />)),
             cobros: () => (demo ? <DemoModule id="recibos" access={previewAccess} /> : wait("Cargando cobros…", <RecibosNativo access={previewAccess} />)),
             "se-termina": () => (live ? wait("Cargando…", <RunningOutPanel supabase={live} />) : <p className="muted">Se necesita estar conectado.</p>),
-            tambores: () => (live ? wait("Cargando tambores…", <TamboresMaquinas supabase={live} />) : <p className="muted">Se necesita estar conectado.</p>),
+            tambores: () => (live ? wait("Cargando tambores…", <><BajoMinimoResumen bajos={bajosMinimo} onVer={() => { abrirStockFiltro("minimo"); setView("stock"); }} /><TamboresMaquinas supabase={live} /></>) : <p className="muted">Se necesita estar conectado.</p>),
             compras: () => (demo ? <DemoModule id="compras" access={previewAccess} /> : wait("Cargando compras…", <Compras supabase={live} access={previewAccess} who={data.profileName || String(session?.user?.email || "").split("@")[0]} />)),
             mercadolibre: () => wait("Cargando Mercado Libre…", <MercadoLibreBoard hiddenTabs={onlyResumen("mercadolibre", ["publicaciones", "mercado", "dinero"])} email="" supabase={supabase} session={session} isAdmin={isAdminMail} canSeeAds={false} ads={data.mlAds || {}} />),
             shopify: () => wait("Cargando Shopify…", <ShopifyBoard hiddenTabs={onlyResumen("shopify", ["faltan", "operacion", "ordenar", "mejorar"])} email="" supabase={supabase} session={session} isAdmin={isAdminMail} />),

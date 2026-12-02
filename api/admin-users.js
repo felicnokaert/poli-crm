@@ -28,7 +28,7 @@ import { db as storeFor } from '../lib/mercadolibre.mjs';
 import { feriadosHandler } from '../lib/feriados.mjs';
 import { shopifyAdmin, shopifyCron } from '../lib/shopify.mjs';
 import { etiquetasHandler } from '../lib/etiquetas.mjs';
-import { mlReclamosAdmin, mlReclamosCron } from '../lib/ml-reclamos.mjs';
+import { mlMensajesCron, mlReclamosAdmin, mlReclamosCron } from '../lib/ml-reclamos.mjs';
 import { entregasApiHandler } from '../lib/entregas-api.mjs';
 import { bnaDollarHandler } from '../lib/bna-dollar.mjs';
 import { gmailAdmin, gmailAutoSendCron, gmailCallback } from '../lib/gmail-service.mjs';
@@ -56,6 +56,8 @@ const CRONS = {
   'mercadolibre-mercado': mercadoLibreMarketCron,
   // 02/12: reclamos de ML vinculados con el envío y quién lo preparó (Etiquetas → Reclamos)
   'ml-reclamos': mlReclamosCron,
+  // 02/12: quejas que llegan por mensajes de post-venta (sin reclamo de ML)
+  'ml-reclamos-mensajes': mlMensajesCron,
   'mercadolibre-clips-1': mercadoLibreClipsCron,
   'mercadolibre-clips-2': mercadoLibreClipsCron,
   'mercadolibre-clips-3': mercadoLibreClipsCron,

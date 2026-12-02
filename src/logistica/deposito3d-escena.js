@@ -153,7 +153,7 @@ export function construirEscena(THREE, scene, plano, { oscuro = false, sombras =
     for (let mod = 0; conEstructura && mod < r.modulos; mod += 1) {
       const z = z0 + mod * r.paso + c + r.paso / 2 - c / 2;
       for (let n = 0; n < r.niveles; n += 1) {
-        const y = y0 + (n === 0 ? 0.12 : n * r.altoNivel);
+        const y = y0 + (n === 0 ? 0.12 : (r.pisos?.[n] ?? n * r.altoNivel)); // 02/12: cada nivel con su altura
         for (const x of [r.x + c / 2, r.x + r.ancho - c / 2]) pon(largueros, largueros.count++, x, y, z, 0.05, 0.12, r.paso - c);
       }
     }

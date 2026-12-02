@@ -1,17 +1,8 @@
 // «Pedidos con problemas» (02/12): lógica pura de la pestaña Etiquetas → Reclamos (la pantalla es Reclamos.jsx).
 // Los reclamos vienen de ml_reclamos (base del CRM), que llena el servidor (lib/ml-reclamos.mjs).
 
-export const MOTIVOS_REALES = [
-  ['producto_equivocado', 'Producto equivocado'],
-  ['variante_equivocada', 'Color / tamaño / modelo equivocado'],
-  ['cantidad', 'Cantidad equivocada'],
-  ['faltante', 'Faltó algo (unidad, accesorio)'],
-  ['embalaje', 'Roto o mal embalado'],
-  ['falla_producto', 'Falla del producto'],
-  ['transporte', 'Problema del transporte'],
-  ['error_cliente', 'Error del cliente'],
-  ['otro', 'Otro'],
-];
+import { MOTIVOS_REALES, causaNormal, nombreCausa } from './reclamos-causas.mjs';
+export { MOTIVOS_REALES };
 export const ESTADOS = [['nuevo', 'Sin revisar'], ['investigando', 'Investigando'], ['cerrado', 'Cerrado']];
 export const CATEGORIAS = { preparacion: 'Posible error de preparación', producto: 'Falla del producto', envio: 'Envío', arrepentido: 'Se arrepintió', otro: 'Otro' };
 
@@ -37,7 +28,7 @@ export function resumenReclamos(filas = []) {
   for (const r of prep) {
     const k = r.preparo || 'Sin escaneo';
     porQuien.set(k, (porQuien.get(k) || 0) + 1);
-    if (r.motivo_real) porMotivo.set(r.motivo_real, (porMotivo.get(r.motivo_real) || 0) + 1);
+    if (r.motivo_real) porMotivo.set(causaNormal(r.motivo_real), (porMotivo.get(causaNormal(r.motivo_real)) || 0) + 1);
   }
   const orden = (m) => [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   return {
@@ -46,7 +37,7 @@ export function resumenReclamos(filas = []) {
     sinRevisar: prep.filter((r) => (r.estado || 'nuevo') === 'nuevo').length,
     sinEscaneo: prep.filter((r) => !r.preparo).length,
     porQuien: orden(porQuien),
-    porMotivo: orden(porMotivo).map(([k, n]) => [MOTIVOS_REALES.find(([id]) => id === k)?.[1] || k, n]),
+    porMotivo: orden(porMotivo).map(([k, n]) => [nombreCausa(k), n]),
   };
 }
 
@@ -68,7 +59,7 @@ export function cambioInterno({ motivo_real = '', nota = '', estado = 'nuevo' } 
 export function textoParaComercial(r = {}) {
   const prods = (r.lineas || []).map((l) => `${l.qty} × ${l.sku || 'sin SKU'} ${l.titulo || ''}${l.variacion ? ` (${l.variacion})` : ''}`.trim()).join('; ');
   return [
-    r.tipo === 'manual' ? `Problema con un envío de Mercado Libre (${r.cuenta || ''})` : `Reclamo de Mercado Libre ${r.claim_id} (${r.cuenta || ''})`,
+    r.tipo === 'manual' || r.tipo === 'mensaje' ? `Problema con un envío de Mercado Libre (${r.cuenta || ''})` : `Reclamo de Mercado Libre ${r.claim_id} (${r.cuenta || ''})`,
     `Pedido ${r.order_id || '—'} · envío ${r.shipment_id || '—'}`,
     `Motivo del cliente: ${r.motivo_cliente || '—'}`,
     r.resumen ? `Qué dice ML: ${r.resumen}` : '',

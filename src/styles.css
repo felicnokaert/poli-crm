@@ -2911,11 +2911,11 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .d3-editor-lienzo svg { display: block; width: 100%; height: min(70vh, 620px); touch-action: none; user-select: none; }
 .d3-ed-galpon { fill: var(--color-panel-bg); stroke: var(--color-text-muted, #777); stroke-width: 0.12; }
 .d3-ed-grilla { stroke: var(--color-border); stroke-width: 0.04; }
-.d3-ed-frente { font-size: 0.6px; fill: var(--color-text-muted, #777); font-weight: 700; }
+.d3-ed-frente { fill: var(--color-text-muted, #777); font-weight: 700; }
 .d3-ed-obj { cursor: grab; }
 .d3-ed-obj rect { stroke: #0006; stroke-width: 0.06; }
 .d3-ed-obj.sel rect { stroke: var(--brand-red); stroke-width: 0.18; }
-.d3-ed-txt { font-size: 0.8px; font-weight: 700; fill: #fff; paint-order: stroke; stroke: #0008; stroke-width: 0.12; pointer-events: none; }
+.d3-ed-txt { font-weight: 700; fill: #fff; paint-order: stroke; stroke: #0008; pointer-events: none; }
 .d3-editor-panel { display: grid; gap: 8px; align-content: start; }
 .d3-editor-panel p { margin: 0; }
 .d3-editor-panel label { display: grid; gap: 4px; font-size: 13px; }
@@ -2933,7 +2933,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .d3-editor-flechas { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .d3-editor-flechas button { min-width: 44px; padding: 0 10px; justify-content: center; }
 .d3-ed-cotas line { stroke: var(--brand-red); stroke-width: 0.06; stroke-dasharray: 0.25 0.15; }
-.d3-ed-cotas text { font-size: 0.55px; font-weight: 700; fill: var(--brand-red); paint-order: stroke; stroke: var(--color-panel-bg); stroke-width: 0.15; }
+.d3-ed-cotas text { font-weight: 700; fill: var(--brand-red); paint-order: stroke; stroke: var(--color-panel-bg); stroke-width: 0.15; }
 @media (hover: none) { .d3-editor-atajos { display: none; } }
 @media (max-width: 760px) {
   .d3-editor-cuerpo { grid-template-columns: 1fr; }

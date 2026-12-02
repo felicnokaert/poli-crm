@@ -330,3 +330,17 @@
 .rec-head-acc { display: flex; flex-wrap: wrap; gap: 6px; }
 .rec-manual { display: grid; gap: 8px; border: 1px dashed #d4d4d8; border-radius: 10px; padding: 10px; }
 .rec-manual .dz-inp { width: 100%; box-sizing: border-box; min-height: 44px; }
+/* 02/12: causa probable (Gerencia) */
+.rec-causas, .rec-causas-fila { display: flex; flex-wrap: wrap; gap: 6px; }
+.rec-causa { font-size: 12.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #f1f1f2; color: #3d3e41; }
+.rec-causa.c-titulo_confuso { background: #ede9fe; color: #4c1d95; }
+.rec-causa.c-sku_mal_cargado { background: #e0f2fe; color: #075985; }
+.rec-causa.c-mal_preparado { background: #fde2e2; color: #8a1116; }
+.rec-causa.c-embalaje { background: #fff1d6; color: #7a4a00; }
+.rec-causa.c-transporte { background: #e5e7eb; color: #374151; }
+.rec-causa.c-falla_producto { background: #fce7f3; color: #831843; }
+.rec-causa.c-arrepentido { background: #dcfce7; color: #14532d; }
+.rec-diag { font-size: 13.5px; display: grid; gap: 4px; }
+.rec-hacer { font-size: 13.5px; padding: 6px 10px; border-radius: 8px; background: #fffbea; border: 1px solid #f3e2a6; }
+.rec-pub { display: grid; gap: 6px; border-left: 4px solid #4c1d95; }
+.rec-pub a { text-decoration: underline; }

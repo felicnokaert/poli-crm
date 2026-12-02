@@ -295,3 +295,34 @@
 .etq-filtros { display: grid; gap: 8px; margin-bottom: 8px; }
 .etq-filtros-sel { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .etq-filtros-sel .dz-inp { width: auto; min-height: 44px; flex: 1 1 160px; max-width: 280px; }
+
+/* 02/12: la variación elegida (color, tamaño) bien a la vista: el título de la publicación puede decir otro color */
+.etq-variacion { font-size: 13.5px; margin-top: 2px; padding: 2px 8px; border-radius: 6px; display: inline-block; background: #fff4d6; color: #6b4a00; border: 1px solid #f0d58a; }
+/* 02/12: Etiquetas → Reclamos (pedidos con problemas) */
+.rec-wrap { display: grid; gap: 10px; }
+.rec-head { display: grid; gap: 10px; }
+.rec-head-fila { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.rec-act { min-height: 44px; width: auto; flex: 0 0 auto; padding: 0 16px; }
+.rec-resumen { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13.5px; }
+.rec-quien { flex-basis: 100%; color: #5c5d60; }
+.rec-filtros { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rec-filtros .dz-inp { min-height: 44px; flex: 1 1 160px; min-width: 0; }
+.rec-filtros .segmented button { min-height: 44px; }
+.rec-card { display: grid; gap: 6px; border-left: 4px solid #ed1c24; }
+.rec-card.investigando { border-left-color: #d97706; }
+.rec-card.cerrado { border-left-color: #16a34a; opacity: .92; }
+.rec-top { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.rec-cuenta { font-weight: 700; font-size: 12.5px; padding: 2px 8px; border-radius: 999px; background: #f1f1f2; }
+.rec-estado { margin-left: auto; font-size: 12.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #fde2e2; color: #8a1116; }
+.rec-estado.investigando { background: #fff1d6; color: #7a4a00; }
+.rec-estado.cerrado { background: #dcfce7; color: #14532d; }
+.rec-motivo { font-size: 15px; }
+.rec-resumen-ml { font-size: 13.5px; color: #3d3e41; background: #f7f7f8; border-radius: 8px; padding: 6px 10px; }
+.rec-prods { font-size: 13.5px; display: grid; gap: 2px; }
+.rec-var b { color: #8a1116; }
+.rec-prep { font-size: 13.5px; }
+.rec-interno { font-size: 13.5px; padding: 6px 10px; border-radius: 8px; background: #eef6ff; }
+.rec-acc { display: flex; flex-wrap: wrap; gap: 6px; }
+.rec-acc .dz-btn, .rec-form .dz-btn, .rec-form .segmented button { min-height: 44px; }
+.rec-form { display: grid; gap: 8px; border-top: 1px solid #e6e6e8; padding-top: 8px; }
+.rec-form .dz-inp { width: 100%; box-sizing: border-box; }

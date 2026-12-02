@@ -3,7 +3,8 @@ import { supabase as crmDb } from '../online.js';
 import { adminFetch } from '../admin-api.mjs';
 import { usePaged, Pager } from '../Pager.jsx';
 import { getPersona } from './identidad.js';
-import { diagnosticar, mesesDe, nombreCausa, porCausa, porPublicacion } from './reclamos-causas.mjs';
+import { diagnosticar, mesesDe, nombreCausa, nombreResponsable } from './reclamos-causas.mjs';
+import { ReclamosPorPublicacion } from './ReclamosPorPublicacion.jsx';
 import { CATEGORIAS, ESTADOS, MOTIVOS_REALES, cambioInterno, filtrarReclamos, preparadoresDeReclamos, resumenReclamos, textoParaComercial } from './reclamos.mjs';
 
 /* «Pedidos con problemas» (02/12, Felipe vía orquestador): reclamos de Mercado Libre de las 6 cuentas, vinculados con el
@@ -81,12 +82,11 @@ export default function Reclamos({ avisar = () => {} }) {
   const delMes = useMemo(() => (mes ? (filas || []).filter((r) => String(r.fecha || '').slice(0, 7) === mes) : (filas || [])), [filas, mes]);
   const lista = useMemo(() => filtrarReclamos(delMes, filtro), [delMes, filtro]);
   const meses = useMemo(() => mesesDe(filas || []), [filas]);
-  const publicaciones = useMemo(() => porPublicacion(filas || [], mes), [filas, mes]);
-  const causas = useMemo(() => porCausa(filas || [], mes), [filas, mes]);
+
   const res = useMemo(() => resumenReclamos(filas || []), [filas]);
   const quienes = useMemo(() => preparadoresDeReclamos(filas || []), [filas]);
   const paged = usePaged(lista, 20, JSON.stringify(filtro) + mes);
-  const pagPub = usePaged(publicaciones, 20, mes + modo);
+
   const ultima = (filas || []).reduce((m, f) => (f.synced_at && f.synced_at > m ? f.synced_at : m), '');
 
   return (
@@ -152,36 +152,7 @@ export default function Reclamos({ avisar = () => {} }) {
           <input className="dz-inp" type="search" aria-label="Buscar reclamo" placeholder="Buscar envío, pedido, SKU, producto" value={filtro.q} onChange={(e) => setFiltro({ ...filtro, q: e.target.value })} />
         </div> : null}
       </div>
-      {modo === 'publicaciones' ? (
-        <>
-          {causas.length ? <div className="dz-panel rec-causas" aria-label="Por causa">{causas.map(([id, t, n]) => <span key={id} className={`rec-causa c-${id}`}>{t} <b>{n}</b></span>)}</div> : null}
-          {!publicaciones.length ? <div className="dz-card dz-muted">No hay problemas en ese período.</div> : pagPub.rows.map((g) => (
-            <div key={g.item_id || g.sku || g.titulo} className="dz-card rec-pub">
-              <div className="rec-top">
-                <span className="rec-cuenta">{g.cuenta}</span>
-                {g.item_id ? <a className="dz-muted" href={`https://articulo.mercadolibre.com.ar/${g.item_id.replace(/^MLA/, 'MLA-')}`} target="_blank" rel="noopener noreferrer">{g.item_id} ↗</a> : null}
-                <span className="rec-estado">{g.total} {g.total === 1 ? 'problema' : 'problemas'}</span>
-              </div>
-              <div className="rec-motivo"><b>{g.titulo || 'Sin título'}</b>{g.sku ? <span className="dz-muted"> · {g.sku}</span> : null}</div>
-              <div className="rec-causas-fila">{Object.entries(g.causas).sort((a, b) => b[1] - a[1]).map(([c, n]) => <span key={c} className={`rec-causa c-${c}`}>{nombreCausa(c)} {n}</span>)}</div>
-              {g.accion ? <div className="rec-hacer"><b>Qué hacer:</b> {g.accion}</div> : null}
-              <details className="rec-casos">
-                <summary>Ver {g.casos.length === 1 ? 'el caso' : `los ${g.casos.length} casos`} (escaneo + reclamo)</summary>
-                {g.casos.map(({ r, d, escaneo: e }) => (
-                  <div key={r.claim_id} className="rec-caso">
-                    <div className="rec-escaneo" title="La misma fila que «Etiquetas escaneadas» del archivo en vivo">
-                      {e.escaneo ? `${e.fecha} ${e.hora}` : 'Sin escaneo'} · envío {e.envio || '—'}{e.escaneo ? ` · ${e.escaneo}` : ''}{e.deposito ? ` · ${e.deposito}` : ''} · {e.empresa} · {e.sku || 'sin SKU'} · {e.cant} · {e.estado}
-                    </div>
-                    <div><b>{r.tipo === 'mensaje' ? 'Mensaje' : r.tipo === 'manual' ? 'Cargado a mano' : `Reclamo ${r.claim_id}`}</b> ({fecha(r.fecha)}): {r.motivo_cliente}{r.resumen ? <span className="dz-muted"> — {r.resumen}</span> : null}</div>
-                    <div className="dz-muted">{d.confirmada ? 'Causa' : 'Probable'}: {nombreCausa(d.causa)}{d.porque ? ` · ${d.porque}` : ''}{r.nota ? ` · Nota: ${r.nota}` : ''}</div>
-                  </div>
-                ))}
-              </details>
-            </div>
-          ))}
-          <Pager paged={pagPub} label="publicaciones" />
-        </>
-      ) : null}
+      {modo === 'publicaciones' ? <ReclamosPorPublicacion filas={filas || []} mes={mes} /> : null}
       {modo !== 'casos' ? null : filas === null ? <div className="dz-muted">Cargando…</div>
         : !lista.length ? <div className="dz-card dz-muted">{filas.length ? 'No hay reclamos con ese filtro.' : 'Todavía no hay reclamos guardados. Tocá «↻ Actualizar».'}</div>
           : paged.rows.map((r) => <Reclamo key={r.claim_id} r={r} abierto={abierto === r.claim_id} abrir={() => setAbierto(abierto === r.claim_id ? '' : r.claim_id)} guardar={guardar} avisar={avisar} />)}
@@ -223,6 +194,7 @@ function Reclamo({ r, abierto, abrir, guardar, avisar }) {
       {diag.causa !== 'otro' ? (
         <div className={`rec-diag c-${diag.causa}`}>
           <span className={`rec-causa c-${diag.causa}`}>{diag.confirmada ? '' : 'Probable: '}{nombreCausa(diag.causa)}</span>
+          <span className={`rec-causa r-${diag.responsable}`}>{nombreResponsable(diag.responsable)}</span>
           {diag.porque ? <span> {diag.porque}</span> : null}
           {diag.queHacer ? <div className="rec-hacer"><b>Qué hacer:</b> {diag.queHacer}</div> : null}
         </div>

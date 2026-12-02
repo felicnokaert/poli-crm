@@ -307,12 +307,15 @@ export default function App() {
     return () => { alive = false; clearInterval(timer); };
   }, [session, isAdminUser]);
   // Clientes de la cartera sin mail (27/11): el conteo va en la pestaña y en la campanita.
+  // 02/12 (Felipe): los avisos de clientes sin mail o teléfono van a administración y al comercial de esa cartera
+  // (cada uno ve los de sus clientes); no a gerencia, depósito ni expedición.
+  const clientAlertsRole = ['admin', 'administrativo', 'comercial', 'jefe_ventas'].includes(previewAccess?.role || 'comercial');
   const clientsWithoutEmail = useMemo(() => myClientsWithoutEmail(data.clients || []).length, [data.clients]);
   const clientsWithoutPhone = useMemo(() => (data.clients || []).filter((client) => client && !client.deleted && !client.archived && !String(client.phone || client.whatsapp || '').replace(/\D/g, '') && !(client.contacts || []).some((contact) => String(contact?.phone || '').replace(/\D/g, ''))).length, [data.clients]);
   // 30/11: cada uno elige qué avisos recibe (data.notificationPrefs); de Entregas, sus pedidos o todos.
   const notifyPrefs = useMemo(() => cleanPrefs(data.notificationPrefs), [data.notificationPrefs]);
   const entregasEvents = useEntregasEvents(onlineConfigured && session ? supabase : null, accessAllows(previewAccess, "entregas") && !notifyPrefs.off.includes("Entregas"));
-  const notificationItems = useMemo(() => applyPrefs(buildNotifications({ tasks: data.tasks || [], alerts: opsAlerts || [], reports: teamReports, noEmail: clientsWithoutEmail, noPhone: clientsWithoutPhone, today: today(), allows: (module) => accessAllows(previewAccess, module), extra: entregasNews(entregasEvents, { email: signedEmail, userId: session?.user?.id || "", scope: notifyPrefs.entregas }) }), notifyPrefs), [data.tasks, opsAlerts, teamReports, previewAccess, clientsWithoutEmail, clientsWithoutPhone, entregasEvents, signedEmail, notifyPrefs]);
+  const notificationItems = useMemo(() => applyPrefs(buildNotifications({ tasks: data.tasks || [], alerts: opsAlerts || [], reports: teamReports, noEmail: clientAlertsRole ? clientsWithoutEmail : 0, noPhone: clientAlertsRole ? clientsWithoutPhone : 0, today: today(), allows: (module) => accessAllows(previewAccess, module), extra: entregasNews(entregasEvents, { email: signedEmail, userId: session?.user?.id || "", scope: notifyPrefs.entregas }) }), notifyPrefs), [data.tasks, opsAlerts, teamReports, previewAccess, clientsWithoutEmail, clientsWithoutPhone, clientAlertsRole, entregasEvents, signedEmail, notifyPrefs]);
   const markNotificationsRead = useCallback((ids) => setData((current) => ({ ...current, notificationsRead: [...new Set([...(current.notificationsRead || []), ...ids])].slice(-600) })), []);
   const setHomeLayout = useCallback((layout) => setData((current) => ({ ...current, homeLayout: layout })), []);
   const [mapTab, setMapTab] = useState("aplicadores");

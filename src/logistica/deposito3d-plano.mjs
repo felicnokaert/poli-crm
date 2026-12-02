@@ -3,6 +3,7 @@
 // Se arma uno de fábrica a partir del galpón (deposito3d-config.mjs) y lo edita el Jefe de depósito o un administrador;
 // lo guardado vive en la base del CRM (deposito_layout). Lógica pura: el editor (EditorPlano.jsx) y la escena 3D lo usan.
 import { colorFamilia } from './deposito3d.mjs';
+import { acomodar, bultosDe } from './deposito3d-carga.mjs';
 
 export const TIPOS_OBJETO = {
   rack: { label: 'Rack', color: '#1d4ed8' },
@@ -303,7 +304,7 @@ export function objetoNuevo(tipo, plano, medidas) {
  * pasillos de su zona (en el orden del plano, del frente al fondo); la losa lleva arriba lo de su zona en pallets.
  * Cada rack lleva su giro (rot) y su centro (cx, cz): la escena gira todo alrededor de ese centro.
  */
-export function maquetaPlano(depEntero, medidas, plano) {
+export function maquetaPlano(depEntero, medidas, plano, { configDe = null } = {}) {
   const m = medidas;
   const paso = m.moduloLargo + m.columna;
   const largoPallet = (m.moduloLargo - 0.1 * (m.palletsPorNivel + 1)) / m.palletsPorNivel;
@@ -426,6 +427,24 @@ export function maquetaPlano(depEntero, medidas, plano) {
   }
   if (dep.sinUbicar.length) etiquetas.push({ texto: 'Sin ubicar', x: 1.5 + Math.min(porFilaSU, k) * 0.65, z: plano.largo - 0.8, y: 2.6 });
   const alto = Math.max(m.alto, ...plano.objetos.map((o) => Number(o.alto) || 0));
+  // 02/12 (Felipe: «STOCK REAL dibujado»): sobre cada pallet, los tambores o cajas reales, a escala y en cantidad.
+  if (configDe) {
+    const porSku = new Map();
+    for (const z of depEntero.zonas || []) for (const ps of z.pasillos) for (const pr of ps.productos) porSku.set(normSku(pr.sku), pr);
+    for (const f of depEntero.sinUbicar || []) for (const pr of f.productos) porSku.set(normSku(pr.sku), pr);
+    for (const r of racks) {
+      for (const c of r.cajas) {
+        const pr = c.sku ? porSku.get(normSku(c.sku)) : null;
+        if (!pr) continue;
+        const b = bultosDe(pr, configDe(pr.sku) || {});
+        const enRack = r.tipo !== 'piso';
+        const { items, extra } = acomodar(b, { ancho: Math.min(1.0, c.w + 0.05), largo: Math.min(1.2, c.d + 0.05), altoMax: enRack ? Math.max(0.3, c.h / 0.62 - 0.3) : 1.6 });
+        c.carga = items.map((it) => ({ ...it, color: it.forma === 'tambor' ? b.color : c.color }));
+        c.extra = extra;
+        c.bultos = b.n;
+      }
+    }
+  }
   const listas = [...dep.zonas.flatMap((z) => z.pasillos), ...dep.sinUbicar, ...grupos];
   const sinUbicar = dep.sinUbicar.reduce((n, f) => n + f.productos.length, 0);
   return { racks, etiquetas, ancho: plano.ancho, largo: plano.largo, alto, pasillo: m.pasillo, fueraDeLugar, edificio, listas, sinUbicar };

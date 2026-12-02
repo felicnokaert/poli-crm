@@ -22,7 +22,7 @@ export function armarDeposito({ conteos = [], dep = 'vd', ubic = null, familiaDe
     const sku = norm(c.sku);
     if (!sku) continue;
     const u = ubicacionDe(sku, ubic);
-    const prod = { sku, nombre: c.name || sku, cantidad: c.kgNow != null ? c.kgNow : Number(c.count) || 0, unidad: c.kgNow != null ? 'kg' : String(c.unit || '').toLowerCase(), familia: familiaDe(sku) || 'Sin familia', prep: u.prep || '', at: c.at || '', por: c.by || '' };
+    const prod = { sku, nombre: c.name || sku, cantidad: c.kgNow != null ? c.kgNow : Number(c.count) || 0, unidad: c.kgNow != null ? 'kg' : String(c.unit || '').toLowerCase(), unidadConteo: String(c.unit || ''), familia: familiaDe(sku) || 'Sin familia', prep: u.prep || '', at: c.at || '', por: c.by || '' };
     total += 1;
     if (u.zona && zonas.has(u.zona)) {
       const pasillos = zonas.get(u.zona);

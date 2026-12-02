@@ -32,6 +32,26 @@ function texturas(THREE) {
   return { hormigon, perforada };
 }
 
+/** 02/12: rótulo pintado en el piso (amarillo, letras negras), acostado. */
+function rotuloPiso(THREE, texto) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#facc15'; g.fillRect(0, 0, 256, 128);
+  g.fillStyle = '#111';
+  let size = 84;
+  g.font = `900 ${size}px system-ui, sans-serif`;
+  while (g.measureText(texto).width > 236 && size > 20) { size -= 4; g.font = `900 ${size}px system-ui, sans-serif`; }
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(texto, 128, 68);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.55), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.92 }));
+  mesh.rotation.x = -Math.PI / 2;
+  const grupo = new THREE.Group();
+  grupo.add(mesh);
+  grupo.userData.mesh = mesh;
+  return grupo;
+}
+
 function cartel(THREE, texto, { ancho = 1.6, rojo = false } = {}) {
   const c = document.createElement('canvas');
   const alto = 0.5;
@@ -79,13 +99,15 @@ export function construirEscena(THREE, scene, plano, { oscuro = false, sombras =
   // Contar piezas para las instancias
   let nCol = 0; let nLar = 0; let nTrav = 0; let nPallet = 0; let nCaja = 0; let nBidon = 0; let nLinea = 0;
   for (const r of plano.racks) {
-    if (r.tipo === 'piso') { for (const b of r.cajas) { nPallet += 1; if (QUIMICOS.test(b.familia)) nBidon += 4; else nCaja += 4; } continue; }
+    // 02/12: con carga real se cuentan los tambores y cajas de verdad; sin carga, los 4 de siempre
+    const contar = (b) => { nPallet += 1; if (b.carga) { for (const it of b.carga) { if (it.forma === 'tambor') nBidon += 1; else nCaja += 1; } } else if (QUIMICOS.test(b.familia)) nBidon += 4; else nCaja += 4; };
+    if (r.tipo === 'piso') { for (const b of r.cajas) contar(b); continue; }
     const cols = (r.modulos + 1) * 2;
     nCol += cols;
     nLar += r.modulos * r.niveles * 2;
     nTrav += (r.modulos + 1) * Math.max(1, Math.round(r.alto / 1)) * 2; // horizontal + diagonal por tramo de 1 m
     nLinea += r.vacio && !r.tocable ? 0 : 2;
-    for (const b of r.cajas) { nPallet += 1; if (QUIMICOS.test(b.familia)) nBidon += 4; else nCaja += 4; }
+    for (const b of r.cajas) contar(b);
   }
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -167,6 +189,22 @@ export function construirEscena(THREE, scene, plano, { oscuro = false, sombras =
       const encima = baseY + 0.14;
       const altoCarga = Math.max(0.2, b.h - 0.16);
       color.set(b.color).lerp(carton, 0.35);
+      // 02/12: carga real (tambores y cajas a escala); si no la hay, 4 bultos de relleno como antes
+      if (b.carga) {
+        const tinte = new THREE.Color();
+        for (const it of b.carga) {
+          if (it.forma === 'tambor') {
+            const i = bidones.count++;
+            pon(bidones, i, b.x + it.x, encima + it.y + it.h / 2, b.z + it.z, it.w, it.h, it.d);
+            bidones.setColorAt(i, tinte.set(it.color));
+          } else {
+            const i = cajas.count++;
+            pon(cajas, i, b.x + it.x, encima + it.y + it.h / 2, b.z + it.z, it.w, it.h, it.d);
+            cajas.setColorAt(i, tinte.set(it.color).lerp(carton, 0.3));
+          }
+        }
+        continue;
+      }
       const quimico = QUIMICOS.test(b.familia);
       for (const [ox, oz] of [[-w / 4, -d / 4], [w / 4, -d / 4], [-w / 4, d / 4], [w / 4, d / 4]]) {
         if (quimico) {
@@ -205,6 +243,17 @@ export function construirEscena(THREE, scene, plano, { oscuro = false, sombras =
       { const [gx, gz] = girar(r.x + r.ancho / 2, z0 + r.largo + 0.3); cart.position.set(gx, y0 + r.alto + 0.9, gz); }
       if (giro) cart.rotation.y = giro.ang;
       scene.add(cart);
+    }
+    // 02/12: el número del pasillo pintado en el piso, en la boca del pasillo (para ubicarse al contar o preparar)
+    if (r.etiqueta && r.tocable && r.tipo !== 'piso' && !y0) {
+      const medio = Math.min(1.2, (plano.pasillo || 1.5) / 2);
+      const rot = rotuloPiso(THREE, `${r.zona}-${r.etiqueta}`);
+      const xr = (r.pasilloLado || 1) < 0 ? r.x - medio : r.x + r.ancho + medio;
+      { const [gx, gz] = girar(xr, z0 + r.largo - 0.8); rot.position.set(gx, 0.012, gz); }
+      if (giro) rot.rotation.y = giro.ang;
+      scene.add(rot);
+      const m = rot.userData.mesh;
+      recursos.push(m.geometry, m.material, m.material.map);
     }
     // Pasillo para caminar: el espacio a la derecha del rack
     // (en el galpón, del lado donde está el pasillo; arriba de la losa no se camina: se mira desde el borde)

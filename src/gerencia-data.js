@@ -40,10 +40,8 @@ export const loadTeamUsers = (supabase) => remember("gerencia:equipo", async () 
   return { users: [], complete: false, withIds: false };
 }, { ttlMs: TTL });
 
-/** Comprobantes con saldo distinto de cero (todas las empresas), sin borradores. */
-export const loadSaldos = (supabase) => remember("gerencia:saldos", () => readPages(() => withoutDrafts(
-  supabase.from("contabilium_comprobantes").select("company,id,numero,cliente_id,cliente,tipo,fecha,total,saldo,moneda").or("saldo.gt.0.5,saldo.lt.-0.5"),
-).order("id")), { ttlMs: TTL });
+// Saldos de clientes: la lectura vive en balances-data.js (la comparte Facturación → Saldos).
+export { loadSaldos, loadSaldoCuits } from "./balances-data.js";
 
 /** Reclamos de Mercado Libre desde una fecha (con quién preparó y de quién fue, según Logística). */
 export const loadReclamos = (supabase, from, to = "") => remember(`gerencia:reclamos:${from}:${to}`, async () => {

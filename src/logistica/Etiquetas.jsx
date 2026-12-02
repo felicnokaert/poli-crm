@@ -2,7 +2,7 @@ import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } fr
 import { conteoDb } from './conteo-db.js';
 import { useConfirm } from '../ConfirmDialog.jsx';
 import { usePaged, Pager } from '../Pager.jsx';
-import { extraerEnvio, pareceEnvioML } from './etiquetasCodigo.mjs';
+import { extraerEnvio, pareceEnvioML, textoBuscado } from './etiquetasCodigo.mjs';
 import { getPersona, getDeposito, adminDeApp, setIdentidad, personaDeLaApp, elegirPersona } from './identidad.js';
 import './dosificado.css';
 import './etiquetas.css';
@@ -477,6 +477,8 @@ function Pendientes({ porId, escaneos, avisar, admin = null }) {
   const [filtroTipo, setFiltroTipo] = useState('');
   // 02/12 (Felipe): buscador en Pendientes (número de envío, SKU, producto o cuenta) para encontrar uno rápido.
   const [busca, setBusca] = useState('');
+  // 02/12 (Felipe): la cámara SOLO busca: lo que lee se copia en el buscador (no registra escaneo).
+  const [camBusca, setCamBusca] = useState(false);
 
   if (!datos && !err) return <div className="dz-centro-bloque"><Splash texto="Consultando pendientes" /></div>;
   const reales = (datos || []).filter((s) => !s.full && !s.cancelled);
@@ -500,7 +502,14 @@ function Pendientes({ porId, escaneos, avisar, admin = null }) {
       </div>
       <div className="etq-admin-fila">
         <input className="dz-inp" type="search" placeholder="Buscar por envío, SKU, producto o cuenta" aria-label="Buscar en pendientes" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <button type="button" className="dz-btn dz-secondary" aria-label="Buscar con la cámara" title="Buscar con la cámara (solo busca, no escanea)" onClick={() => setCamBusca((v) => !v)}>📷</button>
       </div>
+      {camBusca && (
+        <div className="dz-card">
+          <div className="dz-label">Apuntá al código: solo se copia en el buscador, no se marca nada.</div>
+          <Camara onLeer={(txt) => { setBusca(textoBuscado(txt)); setCamBusca(false); }} onCerrar={() => setCamBusca(false)} />
+        </div>
+      )}
       {alertasSku.length > 0 && (
         <div className="dz-card etq-alerta-box">
           <div className="dz-label">⚠ Falta el SKU en Mercado Libre</div>

@@ -65,7 +65,7 @@ export function weeklySummaryText({ facts = null, activity, gaps = null, today }
   }
   if (facts?.overdue?.length) lines.push(`• Se pasaron de su frecuencia de compra: ${facts.overdue.length}${facts.overdue.length >= 10 ? ' o más' : ''} (${facts.overdue.slice(0, 5).map((item) => item.client.company).join(', ')}).`);
   if (facts?.reactivate?.length) lines.push(`• Buenos clientes dormidos para reactivar: ${facts.reactivate.slice(0, 5).map((item) => item.client.company).join(', ')}.`);
-  if (gaps != null) lines.push(`• Asistente: ${gaps} pregunta${gaps === 1 ? '' : 's'} sin buena respuesta para enseñarle (Más → Datos → Asistente).`);
+  if (gaps != null) lines.push(`• Asistente: ${gaps} pregunta${gaps === 1 ? '' : 's'} sin buena respuesta para enseñarle (Configuración → Datos y conexiones → Asistente).`);
   lines.push('Detalle en la app: Prospección → Cola del día.');
   return lines.join('\n');
 }

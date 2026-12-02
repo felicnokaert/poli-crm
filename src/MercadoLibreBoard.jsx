@@ -18,7 +18,7 @@ import { MlAds } from "./MlAds.jsx";
 
 // Ventas → Mercado Libre (21/10): Resumen (como el de Mercado Libre: ventas, visitas, conversión, preguntas,
 // reputación y qué atender, en 7/14/30 días contra el período anterior) y Publicaciones de las 3 cuentas.
-// Solo muestra lo que se trajo de Mercado Libre (actualización diaria y Más → Datos); no cambia nada allá.
+// Solo muestra lo que se trajo de Mercado Libre (actualización diaria y Configuración → Datos y conexiones); no cambia nada allá.
 const PAGE = 100;
 const COLUMNS = "id,seller_id,title,permalink,status,price,currency,sold_quantity,available_quantity,pictures_count,health,thumbnail,description_length,item_updated_at,visits_7d,visits_30d,clips_count,sku,variation_skus,variations_count";
 const money = (value, currency) => (typeof value === "number" ? value.toLocaleString("es-AR", { style: "currency", currency: currency || "ARS", maximumFractionDigits: 0 }) : "—");
@@ -344,7 +344,7 @@ function Listings({ items, accounts, nickname, questionCounts, seller, issue, se
           </select>
         </label>
       </div>
-      <p className="muted small">Los números de "qué les falta" cuentan solo las activas. Las visitas se completan de a poco cada mañana (o con "Actualizar todo" en Más → Datos). El clip se lee solo de la calidad de cada publicación: las que no tienen se revisan cada madrugada; la columna Clip queda para corregir a mano.</p>
+      <p className="muted small">Los números de "qué les falta" cuentan solo las activas. Las visitas se completan de a poco cada mañana (o con "Actualizar todo" en Configuración → Datos y conexiones). El clip se lee solo de la calidad de cada publicación: las que no tienen se revisan cada madrugada; la columna Clip queda para corregir a mano.</p>
 
       {items.length > 0 && shown.length === 0 && <Empty text="No hay publicaciones con ese filtro." />}
       {page.length > 0 && (
@@ -434,7 +434,7 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
   const tabGroups = [
     ["resumen", "Resumen", ["resumen"]],
     // 30/11 (Felipe: «una sola lista de mejoras»): «Qué mejorar» ya no es subpestaña; la lista está en
-    // Canales online → Productos → Mejoras y desde ahí se abre este detalle por publicación.
+    // Productos y canales → Productos → Mejoras y desde ahí se abre este detalle por publicación.
     ["publicaciones", "Publicaciones", ["publicaciones", ...(pickedTab === "mejorar" ? ["mejorar"] : [])]],
     ["mercado", "Mercado", ["competencia", "tendencias"]],
     ["dinero", "Dinero", ["stock", ...(canSeeAds ? ["publicidad"] : [])]],
@@ -478,7 +478,7 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
       {tab === "publicidad" && canSeeAds && <MlAds ads={ads} onSave={onAdsChange} accounts={accounts} session={session} supabase={supabase} />}
       {tab === "publicidad" && !canSeeAds && null}
       {tab !== "publicidad" && items === null && <div className="ml-skeleton" role="status" aria-label="Cargando Mercado Libre"><i /><i /><i /><i /></div>}
-      {tab !== "publicidad" && items && items.length === 0 && !error && <Empty text={supabase ? "Todavía no hay datos: conectá las cuentas en Más → Datos → Mercado Libre." : "Mercado Libre necesita conexión: abrí la app con tu cuenta y con internet."} />}
+      {tab !== "publicidad" && items && items.length === 0 && !error && <Empty text={supabase ? "Todavía no hay datos: conectá las cuentas en Configuración → Datos y conexiones → Mercado Libre." : "Mercado Libre necesita conexión: abrí la app con tu cuenta y con internet."} />}
       {items && items.length > 0 && tab === "resumen" && (
         <Summary ads={ads} canSeeAds={canSeeAds} accounts={accounts} metricsBySeller={metricsBySeller} seller={seller} items={items} nickname={nickname} permalinks={permalinks} onIssue={showIssue} isAdmin={isAdmin} session={session} supabase={supabase} onReload={() => setReload((value) => value + 1)} />
       )}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { adminFetch } from "./admin-api.mjs";
 import { PlugZap } from "lucide-react";
 
-// Más → Datos → Contabilium (solo Felipe, 21/10). Prueba que las claves de las 3 empresas funcionan y trae
+// Configuración → Datos y conexiones → Contabilium (solo Felipe, 21/10). Prueba que las claves de las 3 empresas funcionan y trae
 // sus comprobantes al CRM. Solo lee: no crea ni cambia nada en Contabilium. La copia tiene memoria: cada
 // pasada sigue donde quedó la anterior (y el cron diario sigue solo), así que se puede cortar cuando sea.
 const MAX_ROUNDS = 400; // tope de pasadas seguidas por empresa al traer el historial

@@ -14,3 +14,11 @@ test('Etiquetas: si el sistema no lo conoce, solo se acepta con forma de envío 
   assert.equal(pareceEnvioML('579464854'), false);
   assert.equal(pareceEnvioML('220405321412'), false);
 });
+
+test('Etiquetas: la cámara del buscador copia el envío o el código tal cual', async () => {
+  const { textoBuscado } = await import('../src/logistica/etiquetasCodigo.mjs');
+  assert.equal(textoBuscado('{"id":"48485907441","t":"lm"}'), '48485907441');
+  assert.equal(textoBuscado(' PG-30GR-NE '), 'PG-30GR-NE');
+  assert.equal(textoBuscado('{"x":1}'), '');
+  assert.equal(textoBuscado(''), '');
+});

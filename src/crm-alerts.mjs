@@ -84,7 +84,7 @@ function shopifyAlerts({ products, variants, orders, checkouts, days, now, mlIte
     out.push({
       type: 'shopify-precio-ml', entity_id: '', source: 'shopify', severity: prices.toChangeActive >= 10 ? 'media' : 'baja',
       title: `${prices.toChangeActive} variantes activas de Shopify fuera de la regla de precio (ML −10 %)`,
-      detail: `${prices.lower} para bajar y ${prices.raise} para subir. Se ven en Canales online → Productos, filtro «Shopify fuera de la regla».`, link: { view: 'productos', filter: 'shopify-regla' },
+      detail: `${prices.lower} para bajar y ${prices.raise} para subir. Se ven en Productos y canales → Productos, filtro «Shopify fuera de la regla».`, link: { view: 'productos', filter: 'shopify-regla' },
     });
   }
   for (const order of pendingOrders(orders, now)) {
@@ -126,7 +126,7 @@ function integrationAlerts(statusRows, now) {
   }));
 }
 
-// Datos viejos (24/10): la última fecha de cada fuente contra su plazo (mismo criterio que Más → Datos → Conexiones).
+// Datos viejos (24/10): la última fecha de cada fuente contra su plazo (mismo criterio que Configuración → Datos y conexiones → Conexiones).
 // `latest` = { [id de fuente]: última fecha guardada }. Atrasada = media; muy atrasada = alta. Sin datos no se avisa (puede no estar configurada).
 export function staleAlerts(latest = {}, now = Date.now()) {
   return HEALTH_SOURCES.flatMap((source) => {
@@ -135,13 +135,13 @@ export function staleAlerts(latest = {}, now = Date.now()) {
     return [{
       type: 'datos-atrasados', entity_id: source.id, source: 'sistema', severity: result.status === 'old' ? 'alta' : 'media',
       title: `${source.group} · ${source.label}: sin actualizar hace ${ageText(result.ageHours)}`,
-      detail: 'Los números de esta fuente pueden estar viejos. Revisá Más → Datos → Conexiones y apretá su botón de actualizar.', link: { view: 'settings', section: 'conexiones' },
+      detail: 'Los números de esta fuente pueden estar viejos. Revisá Configuración → Datos y conexiones → Conexiones y apretá su botón de actualizar.', link: { view: 'settings', section: 'conexiones' },
     }];
   });
 }
 
 // Cuentas de Mercado Libre que dejaron de renovar el acceso: si hace más de 3 días que no se sincroniza, el permiso venció o se
-// revocó y hay que reconectarla (Más → Datos → Mercado Libre). El token dura 6 horas pero se renueva solo mientras la cuenta anda.
+// revocó y hay que reconectarla (Configuración → Datos y conexiones → Mercado Libre). El token dura 6 horas pero se renueva solo mientras la cuenta anda.
 export function tokenAlerts(accounts = [], now = Date.now()) {
   return accounts.flatMap((account) => {
     const last = Math.max(Date.parse(account.last_sync_at || '') || 0, Date.parse(account.last_refresh_at || '') || 0);
@@ -151,7 +151,7 @@ export function tokenAlerts(accounts = [], now = Date.now()) {
     return [{
       type: 'ml-token', entity_id: String(account.seller_id), source: 'mercadolibre', severity: 'alta',
       title: `Mercado Libre · ${account.nickname || account.seller_id}: hay que reconectar la cuenta`,
-      detail: 'El acceso venció y no se pudo renovar. Más → Datos → Mercado Libre → Conectar de nuevo (si no, se deja de actualizar).', link: { view: 'settings', section: 'mercadolibre' },
+      detail: 'El acceso venció y no se pudo renovar. Configuración → Datos y conexiones → Mercado Libre → Conectar de nuevo (si no, se deja de actualizar).', link: { view: 'settings', section: 'mercadolibre' },
     }];
   });
 }

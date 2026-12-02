@@ -13,7 +13,7 @@ async function latest(supabase, source) {
   return { ...source, ...evaluate({ at: data?.[0]?.[source.column], maxHours: source.maxHours, dateOnly: source.dateOnly, optional: source.optional && !count }), count: count ?? 0 };
 }
 
-// Panel "Conexiones" (Más → Datos, solo administrador): de dónde vienen los datos y si están al día.
+// Panel "Conexiones" (Configuración → Datos y conexiones, solo administrador): de dónde vienen los datos y si están al día.
 export function DataHealth({ supabase }) {
   const [rows, setRows] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -69,7 +69,7 @@ export function DataHealth({ supabase }) {
           </ul>
         </div>
       ))}
-      <p className="muted small">Si algo está atrasado: Más → Datos → Mercado Libre → "Actualizar todo", o Contabilium → "Traer comprobantes". Shopify se actualiza solo cada día a las 7:30 (hora argentina).</p>
+      <p className="muted small">Si algo está atrasado: Configuración → Datos y conexiones → Mercado Libre → "Actualizar todo", o Contabilium → "Traer comprobantes". Shopify se actualiza solo cada día a las 7:30 (hora argentina).</p>
     </section>
   );
 }

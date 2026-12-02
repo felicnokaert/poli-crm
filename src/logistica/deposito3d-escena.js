@@ -66,18 +66,20 @@ export function construirEscena(THREE, scene, plano, { oscuro = false, sombras =
   const { hormigon, perforada } = texturas(THREE);
   const recursos = [hormigon, perforada];
   // Piso de hormigón
-  const pisoAncho = plano.ancho + 8;
-  const pisoLargo = plano.largo + 9;
+  const ed = plano.edificio || null;
+  const pisoAncho = ed ? ed.ancho : plano.ancho + 8;
+  const pisoLargo = ed ? ed.largo : plano.largo + 9;
   hormigon.repeat.set(pisoAncho / 2, pisoLargo / 2);
   const piso = new THREE.Mesh(new THREE.PlaneGeometry(pisoAncho, pisoLargo), new THREE.MeshStandardMaterial({ map: hormigon, color: oscuro ? 0x8a8a8e : 0xcfcfd2, roughness: 0.95, metalness: 0 }));
   piso.rotation.x = -Math.PI / 2;
-  piso.position.set(plano.ancho / 2, 0, plano.largo / 2 + 1.5);
+  piso.position.set(ed ? ed.ancho / 2 : plano.ancho / 2, 0, ed ? ed.largo / 2 : plano.largo / 2 + 1.5);
   piso.receiveShadow = sombras;
   scene.add(piso);
 
   // Contar piezas para las instancias
   let nCol = 0; let nLar = 0; let nTrav = 0; let nPallet = 0; let nCaja = 0; let nBidon = 0; let nLinea = 0;
   for (const r of plano.racks) {
+    if (r.tipo === 'piso') { for (const b of r.cajas) { nPallet += 1; if (QUIMICOS.test(b.familia)) nBidon += 4; else nCaja += 4; } continue; }
     const cols = (r.modulos + 1) * 2;
     nCol += cols;
     nLar += r.modulos * r.niveles * 2;
@@ -116,25 +118,28 @@ export function construirEscena(THREE, scene, plano, { oscuro = false, sombras =
   recursos.push(pick);
   for (const r of plano.racks) {
     const c = r.columna;
+    const z0 = r.z0 || 0; // 02/12: en el galpón real cada tramo empieza donde le toca (antes todos en 0)
+    const y0 = r.y0 || 0; // y arriba de la losa, a la altura de la losa
+    const conEstructura = r.tipo !== 'piso';
     // Columnas perforadas (adelante y atrás) en cada separación de módulo
-    for (let i = 0; i <= r.modulos; i += 1) {
-      const z = i * r.paso + c / 2;
-      for (const x of [r.x + c / 2, r.x + r.ancho - c / 2]) pon(columnas, columnas.count++, x, r.alto / 2, z, c, r.alto, c * 0.8);
+    for (let i = 0; conEstructura && i <= r.modulos; i += 1) {
+      const z = z0 + i * r.paso + c / 2;
+      for (const x of [r.x + c / 2, r.x + r.ancho - c / 2]) pon(columnas, columnas.count++, x, y0 + r.alto / 2, z, c, r.alto, c * 0.8);
       // Bastidor: travesaños horizontales y diagonales entre la columna de adelante y la de atrás, cada 1 m
       const tramos = Math.max(1, Math.round(r.alto / 1));
       const alto = r.alto / tramos;
       const diag = Math.hypot(r.ancho - c, alto);
       const ang = Math.atan2(alto, r.ancho - c);
       for (let t = 0; t < tramos; t += 1) {
-        pon(travesanos, travesanos.count++, r.x + r.ancho / 2, t * alto + 0.1, z, r.ancho - c, 0.035, 0.035);
-        pon(travesanos, travesanos.count++, r.x + r.ancho / 2, t * alto + alto / 2, z, diag, 0.03, 0.03, new THREE.Euler(0, 0, t % 2 ? ang : -ang));
+        pon(travesanos, travesanos.count++, r.x + r.ancho / 2, y0 + t * alto + 0.1, z, r.ancho - c, 0.035, 0.035);
+        pon(travesanos, travesanos.count++, r.x + r.ancho / 2, y0 + t * alto + alto / 2, z, diag, 0.03, 0.03, new THREE.Euler(0, 0, t % 2 ? ang : -ang));
       }
     }
     // Largueros por módulo y nivel (adelante y atrás), a la altura de cada nivel
-    for (let mod = 0; mod < r.modulos; mod += 1) {
-      const z = mod * r.paso + c + r.paso / 2 - c / 2;
+    for (let mod = 0; conEstructura && mod < r.modulos; mod += 1) {
+      const z = z0 + mod * r.paso + c + r.paso / 2 - c / 2;
       for (let n = 0; n < r.niveles; n += 1) {
-        const y = n === 0 ? 0.12 : n * r.altoNivel;
+        const y = y0 + (n === 0 ? 0.12 : n * r.altoNivel);
         for (const x of [r.x + c / 2, r.x + r.ancho - c / 2]) pon(largueros, largueros.count++, x, y, z, 0.05, 0.12, r.paso - c);
       }
     }
@@ -162,17 +167,18 @@ export function construirEscena(THREE, scene, plano, { oscuro = false, sombras =
       }
     }
     // Líneas amarillas de pasillo a los dos lados del rack
-    if (r.tocable || !r.vacio) {
-      for (const x of [r.x - 0.12, r.x + r.ancho + 0.12]) pon(lineas, lineas.count++, x, 0.006, r.largo / 2, 0.08, 0.01, r.largo + 0.4);
+    if (conEstructura && (r.tocable || !r.vacio)) {
+      for (const x of [r.x - 0.12, r.x + r.ancho + 0.12]) pon(lineas, lineas.count++, x, y0 + 0.006, z0 + r.largo / 2, 0.08, 0.01, r.largo + 0.4);
     }
     // Caja invisible para tocar el rack entero
     const zona = new THREE.Mesh(caja, pick);
-    zona.scale.set(r.ancho + 0.2, r.alto, r.largo);
-    zona.position.set(r.x + r.ancho / 2, r.alto / 2, r.largo / 2);
+    const anchoToque = r.tipo === 'piso' ? Math.max(...r.cajas.map((b) => b.x)) - r.x + 0.6 : r.ancho + 0.2;
+    zona.scale.set(anchoToque, r.alto, r.largo);
+    zona.position.set(r.x + anchoToque / 2, y0 + r.alto / 2, z0 + r.largo / 2);
     zona.userData.id = r.id;
     scene.add(zona);
     if (r.tocable) tocables.push(zona);
-    const marco = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(r.ancho + 0.3, r.alto + 0.3, r.largo + 0.3)), new THREE.LineBasicMaterial({ color: 0xed1c24 }));
+    const marco = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(anchoToque + 0.1, r.alto + 0.3, r.largo + 0.3)), new THREE.LineBasicMaterial({ color: 0xed1c24 }));
     marco.position.copy(zona.position);
     marco.visible = false;
     scene.add(marco);
@@ -180,18 +186,66 @@ export function construirEscena(THREE, scene, plano, { oscuro = false, sombras =
     // Cartel colgando del pasillo (al frente del rack, arriba)
     if (r.etiqueta) {
       const cart = cartel(THREE, `${r.zona === 'Sin ubicar' ? '' : r.zona + '-'}${r.etiqueta}`, { ancho: 1.1 });
-      cart.position.set(r.x + r.ancho / 2, r.alto + 0.9, r.largo + 0.3);
+      cart.position.set(r.x + r.ancho / 2, y0 + r.alto + 0.9, z0 + r.largo + 0.3);
       scene.add(cart);
     }
     // Pasillo para caminar: el espacio a la derecha del rack
-    if (r.tocable) pasillos.push({ id: r.id, titulo: r.etiqueta ? `${r.zona}-${r.etiqueta}` : r.zona, x: r.x + r.ancho + Math.min(0.75, (plano.pasillo || 1.5) / 2), largo: r.largo });
+    // (en el galpón, del lado donde está el pasillo; arriba de la losa no se camina: se mira desde el borde)
+    if (r.tocable && r.tipo !== 'piso' && !y0) {
+      const medio = Math.min(1.5, (plano.pasillo || 1.5) / 2);
+      pasillos.push({ id: r.id, titulo: r.etiqueta ? `${r.zona}-${r.etiqueta}` : r.zona, x: (r.pasilloLado || 1) < 0 ? r.x - medio : r.x + r.ancho + medio, largo: z0 + r.largo });
+    }
   }
   for (const mesh of [columnas, largueros, travesanos, madera, cajas, bidones, lineas]) { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; mesh.computeBoundingSphere(); }
   // Carteles de zona colgando, más grandes y rojos
   for (const e of plano.etiquetas) {
     const cart = cartel(THREE, e.texto, { ancho: 2.6, rojo: true });
-    cart.position.set(e.x, (plano.alto || 4) + 1.9, e.z);
+    cart.position.set(e.x, e.y ?? (plano.alto || 4) + 1.9, e.z);
     scene.add(cart);
   }
+  if (ed) edificio(THREE, scene, ed, { oscuro, sombras, recursos });
   return { tocables, marcos, pasillos, recursos };
+}
+
+/** 02/12: el galpón (Villa Domínico): paredes bajas (para ver adentro), la losa con sus columnas y baranda, y la escalera. */
+function edificio(THREE, scene, ed, { oscuro, sombras, recursos }) {
+  const caja = new THREE.BoxGeometry(1, 1, 1);
+  const pared = new THREE.MeshStandardMaterial({ color: oscuro ? 0x55565c : 0xe9e9ec, roughness: 0.95, transparent: true, opacity: 0.55 });
+  const zocalo = new THREE.MeshStandardMaterial({ color: 0x8e9196, roughness: 0.9 });
+  const hormigon = new THREE.MeshStandardMaterial({ color: oscuro ? 0xbdbdc2 : 0xf4f4f5, roughness: 0.9 });
+  const gris = new THREE.MeshStandardMaterial({ color: 0x6b6f76, roughness: 0.6, metalness: 0.4 });
+  recursos.push(caja, pared, zocalo, hormigon, gris);
+  const bloque = (mat, x, y, z, sx, sy, sz, sombra = true) => { const b = new THREE.Mesh(caja, mat); b.position.set(x, y, z); b.scale.set(sx, sy, sz); b.castShadow = sombras && sombra; b.receiveShadow = sombras; scene.add(b); return b; };
+  // Paredes: fondo e izquierda/derecha bajas y semitransparentes, con zócalo gris (como en el galpón)
+  const altoPared = 2.2;
+  bloque(pared, ed.ancho / 2, altoPared / 2, -0.1, ed.ancho, altoPared, 0.2, false);
+  bloque(pared, -0.1, altoPared / 2, ed.largo / 2, 0.2, altoPared, ed.largo, false);
+  bloque(pared, ed.ancho + 0.1, altoPared / 2, ed.largo / 2, 0.2, altoPared, ed.largo, false);
+  bloque(zocalo, ed.ancho / 2, 0.5, -0.08, ed.ancho, 1, 0.22, false);
+  bloque(zocalo, -0.08, 0.5, ed.largo / 2, 0.22, 1, ed.largo, false);
+  bloque(zocalo, ed.ancho + 0.08, 0.5, ed.largo / 2, 0.22, 1, ed.largo, false);
+  // Losa: placa de hormigón sobre columnas, con baranda en los dos bordes libres
+  const L = ed.losa;
+  const ancho = L.x1 - L.x0; const largo = L.z1 - L.z0;
+  bloque(hormigon, L.x0 + ancho / 2, L.alto + L.espesor / 2, L.z0 + largo / 2, ancho, L.espesor, largo);
+  const nCols = Math.max(2, Math.round(largo / 3.5) + 1);
+  for (let i = 0; i < nCols; i += 1) { const z = L.z0 + 0.15 + (i * (largo - 0.3)) / (nCols - 1); bloque(hormigon, L.x0 + 0.15, L.alto / 2, z, 0.3, L.alto, 0.3); }
+  const yBar = L.alto + L.espesor;
+  bloque(gris, L.x0 + 0.03, yBar + 1.0, L.z0 + largo / 2, 0.05, 0.05, largo); // pasamanos del lado del depósito
+  bloque(gris, L.x0 + 0.03, yBar + 0.5, L.z0 + largo / 2, 0.04, 0.04, largo);
+  for (let z = L.z0; z <= L.z1 + 0.01; z += 1.5) bloque(gris, L.x0 + 0.03, yBar + 0.5, z, 0.05, 1.0, 0.05);
+  bloque(gris, L.x0 + ancho / 2, yBar + 1.0, L.z0 + 0.03, ancho, 0.05, 0.05); // del lado del fondo
+  // Escalera: sube a lo ancho, de la punta (x0) hacia la pared, pegada al borde de la losa que da al frente
+  const E = ed.escalera;
+  const escalones = 14;
+  const run = (E.x1 - E.x0) / escalones;
+  for (let i = 0; i < escalones; i += 1) bloque(gris, E.x0 + run * (i + 0.5), (E.alto * (i + 1)) / escalones - 0.04, E.z0 + (E.z1 - E.z0) / 2, run * 1.02, 0.08, E.z1 - E.z0 - 0.1);
+  const largoEsc = Math.hypot(E.x1 - E.x0, E.alto);
+  const ang = Math.atan2(E.alto, E.x1 - E.x0);
+  for (const z of [E.z0 + 0.05, E.z1 - 0.05]) {
+    const zanca = bloque(gris, E.x0 + (E.x1 - E.x0) / 2, E.alto / 2, z, largoEsc, 0.18, 0.06);
+    zanca.rotation.z = ang;
+  }
+  const baranda = bloque(gris, E.x0 + (E.x1 - E.x0) / 2, E.alto / 2 + 0.95, E.z1 - 0.03, largoEsc, 0.05, 0.05);
+  baranda.rotation.z = ang;
 }

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { conteoDb } from "./conteo-db.js";
 import { ubicacionesDe } from "./preparar.mjs";
-import { armarDeposito, colorFamilia, maqueta } from "./deposito3d.mjs";
-import { MEDIDAS_ESTANDAR, medidasDe } from "./deposito3d-config.mjs";
+import { armarDeposito, colorFamilia, maqueta, maquetaGalpon } from "./deposito3d.mjs";
+import { GALPONES, MEDIDAS_ESTANDAR, medidasDe } from "./deposito3d-config.mjs";
 import { latestCounts, stockNow, depotSlot } from "../stock-model.mjs";
 import { readPages } from "../read-pages.mjs";
 
@@ -73,7 +73,7 @@ export function Deposito3D({ supabase = null, deposito = "" }) {
       {!datos ? <p className="muted">Leyendo conteos y ubicaciones…</p> : datos.error ? <p className="form-notice">No se pudo leer la app de conteo ({datos.error}).</p> : (
         <>
           <p className="small d3-resumen">{modelo.total} productos contados · {modelo.ubicados} con zona y pasillo · {modelo.total - modelo.ubicados} sin ubicar{modelo.total && modelo.ubicados === 0 ? " (todavía no hay zonas y pasillos cargados: se cargan en Etiquetas → Pendientes → Qué falta preparar → Editar)" : ""}</p>
-          <Escena modelo={modelo} medidas={medidas} elegido={elegido} onElegir={setElegido} />
+          <Escena key={dep} dep={dep} modelo={modelo} medidas={medidas} elegido={elegido} onElegir={setElegido} />
           <p className="muted small">Girá con un dedo (o el mouse), acercá con dos dedos (o la rueda) y tocá un pasillo para ver qué hay.</p>
           {actual ? <ListaPasillo pasillo={actual} onCerrar={() => setElegido("")} /> : null}
           <details className="d3-medidas">
@@ -121,14 +121,15 @@ function ListaPasillo({ pasillo, onCerrar }) {
 // La escena: se arma con Three.js importado recién acá. Si el equipo no tiene WebGL, queda la lista de pasillos.
 // 02/12: realista (ver deposito3d-escena.js) + modo «Caminar por el pasillo» con la cámara a la altura de una persona.
 const OJOS = 1.65;
-function Escena({ modelo, medidas, elegido, onElegir }) {
+function Escena({ modelo, medidas, elegido, onElegir, dep = "vd" }) {
   const caja = useRef(null);
   const estado = useRef({});
   const [error, setError] = useState("");
   const [caminando, setCaminando] = useState(false);
   const [pasilloActual, setPasilloActual] = useState(0);
   const [nPasillos, setNPasillos] = useState(0);
-  const plano = useMemo(() => maqueta(modelo, medidas), [modelo, medidas]);
+  // 02/12: Villa Domínico con el galpón real (losa, escalera, hileras con pasillos de 3 m); Mar del Plata, el esquema.
+  const plano = useMemo(() => (GALPONES[dep] ? maquetaGalpon(modelo, medidas, GALPONES[dep]) : maqueta(modelo, medidas)), [modelo, medidas, dep]);
 
   useEffect(() => {
     let vivo = true;
@@ -149,7 +150,7 @@ function Escena({ modelo, medidas, elegido, onElegir }) {
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         el.appendChild(renderer.domElement);
         const scene = new THREE.Scene();
-        scene.fog = new THREE.Fog(oscuro ? 0x1f1f23 : 0xeef0ee, 40, 160);
+        scene.fog = new THREE.Fog(oscuro ? 0x1f1f23 : 0xeef0ee, plano.edificio ? 80 : 40, plano.edificio ? 260 : 160);
         const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 400);
         const centro = new THREE.Vector3(plano.ancho / 2, plano.alto * 0.3, plano.largo / 2);
         const direccion = new THREE.Vector3(-0.3, 0.75, 1).normalize();
@@ -279,6 +280,7 @@ function Escena({ modelo, medidas, elegido, onElegir }) {
   if (error) return <p className="form-notice small">Este equipo no puede mostrar la vista 3D ({error}). Usá la lista de pasillos de abajo.</p>;
   return (
     <div className="d3-escena-wrap">
+      {plano.fueraDeLugar ? <p className="small form-notice">{plano.fueraDeLugar} {plano.fueraDeLugar === 1 ? "producto contado no entra" : "productos contados no entran"} en los racks dibujados (su zona todavía no tiene rack en el plano, o no hay lugar). Están igual en la lista de pasillos de abajo.</p> : null}
       <div className="d3-escena" ref={caja} role="img" aria-label="Maqueta 3D del depósito: tocá un pasillo para ver su lista" />
       <div className="d3-controles">
         {!caminando ? (

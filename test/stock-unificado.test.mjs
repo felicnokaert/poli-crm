@@ -79,3 +79,34 @@ test('stock con remitos: puede quedar en NEGATIVO y la fila pasa a «Negativo» 
   assert.deepEqual(filterSheet([pu, bl], { status: 'falta' }).map((r) => r.sku), ['PU-46', 'BL-1']);
   assert.deepEqual(filterSheet([pu, bl], { status: 'negativo' }).map((r) => r.sku), ['PU-46']);
 });
+
+test('ML en el stock (02/12): etiqueta preparada resta, devolución en buen estado suma, sin doble conteo', async () => {
+  const { conSalidas, salidasPorRemito, salidasPorEtiqueta, entradasPorDevolucion, esPedidoDeML, salidoDesde } = await import('../src/stock-sheet.mjs');
+  const skus = ['PU-46'];
+  const escaneos = [
+    { envio: '45001234561', estado: 'preparado', deposito: 'Villa Domínico', creado: '2026-11-29T12:00:00Z', lineas: [{ sku: 'pu-46', qty: 2 }] },
+    { envio: '45001234561', estado: 'preparado', deposito: 'Villa Domínico', creado: '2026-11-29T12:05:00Z', lineas: [{ sku: 'PU-46', qty: 2 }] }, // repetido: una vez
+    { envio: '45001234562', estado: 'cancelado', deposito: 'Villa Domínico', creado: '2026-11-29T12:00:00Z', lineas: [{ sku: 'PU-46', qty: 5 }] }, // cancelada: no resta
+    { envio: '45001234563', estado: 'preparado', full: true, deposito: 'Villa Domínico', creado: '2026-11-29T12:00:00Z', lineas: [{ sku: 'PU-46', qty: 7 }] }, // Full: no resta
+    { envio: '45001234564', estado: 'preparado', deposito: 'Villa Domínico', creado: '2026-11-20T12:00:00Z', lineas: [{ sku: 'PU-46', qty: 9 }] }, // antes del conteo: no cuenta
+  ];
+  const ml = salidasPorEtiqueta(escaneos, skus);
+  assert.equal(salidoDesde(ml, 'PU-46', 'vd', '2026-11-25T09:00'), 2);
+  const dev = entradasPorDevolucion([
+    { deposito: 'Villa Domínico', creado: '2026-11-30T10:00:00Z', lineas: [{ sku: 'PU-46', recibido: 1, estado: 'buen' }, { sku: 'PU-46', recibido: 3, estado: 'mal' }] },
+  ], skus);
+  assert.equal(salidoDesde(dev, 'PU-46', 'vd', '2026-11-25T09:00'), 1, 'la de mal estado no suma');
+  // Pedido de Entregas que es venta de ML: no resta por remito (ya restó por la etiqueta)
+  const enviados = new Set(['45001234561']);
+  const pedidos = [
+    { cliente: 'MERCADO LIBRE', fecha: '2026-11-29', deposito: 'Villa Domínico', items: [{ codigo: 'PU-46', cantidad: 2 }] },
+    { cliente: 'Constructora Sur', nota: 'envío 45001234561', fecha: '2026-11-29', deposito: 'Villa Domínico', items: [{ codigo: 'PU-46', cantidad: 2 }] },
+    { cliente: 'Constructora Sur', fecha: '2026-11-29', deposito: 'Villa Domínico', items: [{ codigo: 'PU-46', cantidad: 3 }] },
+  ];
+  assert.deepEqual(pedidos.map((p) => esPedidoDeML(p, enviados)), [true, true, false]);
+  const remitos = salidasPorRemito(pedidos.filter((p) => !esPedidoDeML(p, enviados)), skus);
+  const fila = conSalidas({ sku: 'PU-46', status: 'hay', vd: { count: 10, at: '2026-11-25T09:00', kgNow: null } }, remitos, { ml, dev });
+  assert.equal(fila.vdNeto, 10 - 3 - 2 + 1, 'contado − remito propio − ML + devolución');
+  const neg = conSalidas({ sku: 'PU-46', status: 'hay', vd: { count: 3, at: '2026-11-25T09:00', kgNow: null } }, remitos, { ml, dev });
+  assert.deepEqual([neg.vdNeto, neg.status], [-1, 'negativo']);
+});

@@ -101,7 +101,7 @@ export function reviewList(cb = new Map(), sheet = [], sales = null) {
   return out.sort((a, b) => (b.sales12 ?? -1) - (a.sales12 ?? -1) || Math.abs(b.cbTotal || 0) - Math.abs(a.cbTotal || 0));
 }
 
-const STATUS_ORDER = { sin: 0, poco: 1, hay: 2, 'sin-conteo': 3 };
+const STATUS_ORDER = { negativo: -1, sin: 0, poco: 1, hay: 2, 'sin-conteo': 3 };
 const countValue = (cell) => (cell ? (cell.kgNow ?? cell.count ?? 0) : null);
 const SORTERS = {
   name: (row) => plain(row.name),
@@ -133,7 +133,7 @@ export function filterSheet(rows = [], { query = '', company = '', family = '', 
     if (company && !row.companies.includes(company)) return false;
     if (family && row.family !== family) return false;
     if (subfamily && row.subfamily !== subfamily) return false;
-    if (status === 'falta' && !(row.status === 'sin' || row.status === 'poco')) return false;
+    if (status === 'falta' && !(row.status === 'sin' || row.status === 'poco' || row.status === 'negativo')) return false;
     if (status === 'obsoleto' && !(ventasEn(row, meses) != null && ventasEn(row, meses) <= 0)) return false;
     if (status === 'vende' && !(ventasEn(row, meses) > 0)) return false;
     if (status === 'falta-conteo' && !(row.inCatalog && row.inConteo === false)) return false;
@@ -217,4 +217,23 @@ export function remitosDesde(salidas, sku, dep, contadoAt = '') {
   if (!x || !contadoAt) return [];
   const dia = String(contadoAt).slice(0, 10);
   return x[dep].filter((s) => s.fecha > dia);
+}
+
+/**
+ * 02/12 (Felipe: «que deje el stock en NEGATIVO cuando no alcance, así veo que funciona»): lo contado menos lo que salió
+ * por remito después del conteo, SIN frenar en 0. Solo para lo que se cuenta en unidades (en kilos no se resta: el remito
+ * viene en unidades). Si algún depósito queda en negativo, el estado de la fila pasa a «negativo».
+ */
+export function conSalidas(row, salidas) {
+  const neto = (cell, dep) => {
+    if (!cell || cell.kgNow != null) return null;
+    const salio = salidoDesde(salidas, row.sku, dep, cell.at);
+    return salio > 0 ? (Number(cell.count) || 0) - salio : null;
+  };
+  const vdNeto = neto(row.vd, 'vd');
+  const mdqNeto = neto(row.mdq, 'mdq');
+  const negativo = (vdNeto != null && vdNeto < 0) || (mdqNeto != null && mdqNeto < 0);
+  const agotado = [vdNeto ?? (row.vd ? 1 : null), mdqNeto ?? (row.mdq ? 1 : null)].filter((v) => v != null);
+  const status = negativo ? 'negativo' : agotado.length && agotado.every((v) => v <= 0) ? 'sin' : row.status;
+  return { ...row, vdNeto, mdqNeto, status };
 }

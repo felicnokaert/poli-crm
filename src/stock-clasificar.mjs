@@ -186,11 +186,19 @@ export function medidasPaquete(fila = {}) {
   };
 }
 
-/** Lo que el botón de Zipnova completa en una fila: SOLO los campos del paquete vacíos (no pisa lo cargado). {} si nada. */
-export function completarPaquete(fila = {}, zip = null) {
-  if (!zip) return {};
+// Lo que acepta la base (CHECK de 20261202_stock_sku_config_paquete): cm entre 1 y 300; peso > 0 y hasta 2000 kg.
+export const paqueteValido = (k, v) => { const n = Number(v); return Number.isFinite(n) && (k === 'paquete_peso_kg' ? n > 0 && n <= 2000 : n >= 1 && n <= 300); };
+
+/** Lo que el botón de Zipnova completa en una fila: SOLO los campos del paquete vacíos (no pisa lo cargado) y SOLO
+ *  valores que la base acepta. { cambio, salteados } (salteados = medidas del CSV fuera de rango que no se cargan). */
+export function revisarPaquete(fila = {}, zip = null) {
+  if (!zip) return { cambio: {}, salteados: 0 };
   const de = { paquete_alto_cm: zip.alto_cm, paquete_ancho_cm: zip.ancho_cm, paquete_largo_cm: zip.largo_cm, paquete_peso_kg: zip.peso_kg };
-  const out = {};
-  for (const k of CAMPOS_PAQUETE) if ((fila[k] == null || fila[k] === '') && de[k] != null) out[k] = de[k];
-  return out;
+  const cambio = {}; let salteados = 0;
+  for (const k of CAMPOS_PAQUETE) {
+    if (!(fila[k] == null || fila[k] === '') || de[k] == null) continue;
+    if (paqueteValido(k, de[k])) cambio[k] = de[k]; else salteados += 1;
+  }
+  return { cambio, salteados };
 }
+export const completarPaquete = (fila = {}, zip = null) => revisarPaquete(fila, zip).cambio;

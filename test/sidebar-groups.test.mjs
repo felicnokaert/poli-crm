@@ -31,11 +31,11 @@ test('barra de abajo del celular: Inicio + hasta 3 de Acceso rápido, completa c
 });
 
 // 1/12 · Revisión de UX: menú de 26 entradas en 7 grupos a ~15 en 6, sin cambiar los ids (permisos y pantallas guardadas).
-test('menú nuevo: Inicio · Vender · Productos y canales · Depósito · Administración · Aprender; la configuración va al perfil', async () => {
+test('menú nuevo: Inicio · Vender · Productos y canales · Depósito · Administración · Aprender; Configuración al final (02/12, Felipe: no la encontraba)', async () => {
   const { menuGroups, PROFILE_GROUP } = await loadJsxModule('src/AppSidebar.jsx');
   const shown = menuGroups(NAV_GROUPS);
-  assert.deepEqual(shown.map(([name]) => name), ['Inicio', 'Vender', 'Productos y canales', 'Depósito', 'Administración', 'Aprender']);
-  const visible = shown.flatMap(([, items]) => items.map(([id]) => id)).filter((id) => !['inbox', 'conversations'].includes(id));
+  assert.deepEqual(shown.map(([name]) => name), ['Inicio', 'Vender', 'Productos y canales', 'Depósito', 'Administración', 'Aprender', PROFILE_GROUP]);
+  const visible = shown.filter(([name]) => name !== PROFILE_GROUP).flatMap(([, items]) => items.map(([id]) => id)).filter((id) => !['inbox', 'conversations'].includes(id));
   // Para el equipo (sin Prospección, que es solo de Felipe, ni Depósito 3D, solo administradores): 15 como máximo.
   const forTeam = visible.filter((id) => !['prospecting', 'deposito3d'].includes(id));
   assert.ok(forTeam.length <= 15, `entradas visibles: ${forTeam.length}`);

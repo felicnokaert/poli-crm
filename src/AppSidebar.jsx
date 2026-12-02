@@ -68,10 +68,10 @@ export const SECTION_TABS = {
   stock: [["stock", "Stock hoy"], ["conteo", "Contar"], ["dosificado", "Dosificar"]],
 };
 export const sectionOf = (view) => SECTION_TABS[MENU_PARENT[view] || view] ? (MENU_PARENT[view] || view) : null;
-// Grupos del menú lateral: sin la configuración (va al menú del perfil) ni las pantallas que son pestaña de otra.
+// Grupos del menú lateral, sin las pantallas que son pestaña de otra. 02/12 (Felipe: «Configuración no aparece más»):
+// la configuración vuelve al menú, al final (también sigue en el menú del perfil).
 export function menuGroups(groups = []) {
   return groups
-    .filter(([name]) => name !== PROFILE_GROUP)
     .map(([name, items]) => [name, items.filter(([id]) => !MENU_HIDDEN.has(id))])
     .filter(([, items]) => items.length > 0);
 }
@@ -270,7 +270,7 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
         </div>
         <p className="mobile-sheet-tip" role="status">{pinFullMsg || `Tocá la ⭐ de una pantalla para tenerla en la barra de abajo (hasta ${PIN_MAX}).`}</p>
         <div className="mobile-sheet-body">
-          {[...groups, ...(accountItems.length ? [["Tu cuenta", accountItems]] : [])].filter(([, items]) => items.length > 0).map(([group, items]) => (
+          {[...groups].filter(([, items]) => items.length > 0).map(([group, items]) => (
             <section key={group}>
               <h3>{group}</h3>
               <div className="mobile-sheet-list">

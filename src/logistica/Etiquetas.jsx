@@ -475,15 +475,19 @@ function Preparar({ porId, avisar, admin = null }) {
 function Pendientes({ porId, escaneos, avisar, admin = null }) {
   const { datos, err, act, cargar, descs } = usePendientesCrm(porId);
   const [filtroTipo, setFiltroTipo] = useState('');
+  // 02/12 (Felipe): buscador en Pendientes (número de envío, SKU, producto o cuenta) para encontrar uno rápido.
+  const [busca, setBusca] = useState('');
 
   if (!datos && !err) return <div className="dz-centro-bloque"><Splash texto="Consultando pendientes" /></div>;
   const reales = (datos || []).filter((s) => !s.full && !s.cancelled);
   // los más urgentes primero (fecha límite de despacho de Mercado Libre); sin fecha, al final
   const todasFaltan = reales.filter((s) => !porId.has(s.id)).sort((a, b) => (limiteDespacho(a.dispatch_by)?.t ?? Infinity) - (limiteDespacho(b.dispatch_by)?.t ?? Infinity));
   const tiposPresentes = [...new Set(todasFaltan.map((s) => s.logistic_type).filter((t) => tipoEnvio(t)))];
-  const faltan = filtroTipo ? todasFaltan.filter((s) => s.logistic_type === filtroTipo) : todasFaltan;
+  const q = busca.trim().toLowerCase();
+  const coincide = (s) => !q || String(s.id).includes(q) || String(s.account || s.cuenta || '').toLowerCase().includes(q) || (s.lines || []).some((l) => String(l.sku || '').toLowerCase().includes(q) || String(l.description || l.titulo || '').toLowerCase().includes(q));
+  const faltan = (filtroTipo ? todasFaltan.filter((s) => s.logistic_type === filtroTipo) : todasFaltan).filter(coincide);
   const vencidas = todasFaltan.filter((s) => limiteDespacho(s.dispatch_by)?.nivel === 'vencido').length;
-  const hechas = reales.length - faltan.length;
+  const hechas = reales.length - todasFaltan.length;
   const sinSku = [...(datos || []).filter((s) => (s.lines || []).some((l) => !l.sku && opcionesSku(l).length < 2)), ...escaneos.filter((e) => e.aviso === 'sku_faltante').map((e) => ({ id: e.envio, lines: e.lineas, cuenta: e.cuenta }))];
   const vistos = new Set(); const alertasSku = sinSku.filter((s) => (vistos.has(s.id) ? false : (vistos.add(s.id), true)));
 
@@ -493,6 +497,9 @@ function Pendientes({ porId, escaneos, avisar, admin = null }) {
       <div className="etq-resumen">
         <div className="dz-metric etq-m"><div className="etq-m-n">{todasFaltan.length}</div><div className="dz-label">Pendientes</div></div>
         <div className="dz-metric etq-m"><div className="etq-m-n ok">{hechas}</div><div className="dz-label">Ya escaneadas</div></div>
+      </div>
+      <div className="etq-admin-fila">
+        <input className="dz-inp" type="search" placeholder="Buscar por envío, SKU, producto o cuenta" aria-label="Buscar en pendientes" value={busca} onChange={(e) => setBusca(e.target.value)} />
       </div>
       {alertasSku.length > 0 && (
         <div className="dz-card etq-alerta-box">

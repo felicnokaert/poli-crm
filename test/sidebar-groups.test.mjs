@@ -20,10 +20,12 @@ test('barra de abajo del celular: Inicio + hasta 3 de Acceso rápido, completa c
   const { loadJsxModule } = await import('./helpers/load-jsx.mjs');
   const { tabbarIds, shortLabel } = await loadJsxModule('src/AppSidebar.jsx');
   const allowed = ['dashboard', 'tasks', 'sales', 'clients', 'stock', 'entregas', 'compras'];
-  assert.deepEqual(tabbarIds([], allowed), ['dashboard', 'tasks', 'sales', 'clients']);
+  assert.deepEqual(tabbarIds([], allowed), ['dashboard', 'tasks', 'sales', 'clients', 'stock']);
   assert.deepEqual(tabbarIds(['entregas', 'stock'], allowed), ['dashboard', 'entregas', 'stock', 'tasks', 'sales']);
   assert.deepEqual(tabbarIds(['entregas', 'stock', 'compras', 'tasks'], allowed), ['dashboard', 'entregas', 'stock', 'compras', 'tasks']);
   assert.deepEqual(tabbarIds(['noexiste', 'dashboard', 'stock'], allowed), ['dashboard', 'stock', 'tasks', 'sales', 'clients']);
+  // 02/12: Expedición (sin Tareas/Ventas/Clientes) tiene la barra completa con lo que sí ve.
+  assert.deepEqual(tabbarIds([], ['dashboard', 'entregas', 'etiquetas', 'stock']), ['dashboard', 'entregas', 'etiquetas', 'stock']);
   assert.equal(shortLabel('Clientes y contactos'), 'Clientes');
   assert.equal(shortLabel('Entregas'), 'Entregas');
 });

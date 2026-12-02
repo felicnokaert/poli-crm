@@ -71,6 +71,9 @@ const porUbicacion = (a, b) => zonaIdx(a.zona) - zonaIdx(b.zona) || String(a.zon
  * pasillo, numérico: A-2 antes que A-10) u 'hoy' (como la planilla vieja). */
 export function ordenar(filas = [], orden = 'preparador') {
   if (orden === 'hoy') return filas;
+  if (orden === 'sku') return [...filas].sort((a, b) => a.sku.localeCompare(b.sku));
+  if (orden === 'total') return [...filas].sort((a, b) => b.total - a.total || a.sku.localeCompare(b.sku));
+  if (orden === 'atrasadas') return [...filas].sort((a, b) => b.atrasadas - a.atrasadas || b.total - a.total || a.sku.localeCompare(b.sku));
   if (orden === 'ubicacion') return [...filas].sort(porUbicacion);
   return [...filas].sort((a, b) => (a.prep ? 0 : 1) - (b.prep ? 0 : 1) || String(a.prep).localeCompare(String(b.prep)) || porUbicacion(a, b));
 }
@@ -86,6 +89,23 @@ export function porPreparador(filas = []) {
   return [...grupos.entries()]
     .sort(([a], [b]) => (a ? 0 : 1) - (b ? 0 : 1) || a.localeCompare(b))
     .map(([prep, filasDe]) => ({ prep, filas: filasDe, total: filasDe.reduce((s, f) => s + f.total, 0) }));
+}
+
+const sinTilde = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+
+/** 02/12 (Felipe: «los filtros no hacen nada»): filtros reales por preparador, zona y texto (SKU o producto).
+ *  prep/zona: '' = todos, '-' = sin asignar. */
+export function filtrarPreparar(filas = [], { prep = '', zona = '', q = '' } = {}) {
+  const texto = sinTilde(q).trim();
+  return filas.filter((f) => (!prep || (prep === '-' ? !f.prep : f.prep === prep))
+    && (!zona || (zona === '-' ? !f.zona : f.zona === zona))
+    && (!texto || sinTilde(f.sku + ' ' + (f.producto || '')).includes(texto)));
+}
+
+/** Valores presentes para armar los filtros (lo que de verdad hay en la lista). */
+export function opcionesFiltro(filas = [], campo) {
+  const vals = [...new Set(filas.map((f) => f[campo]).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'es', { numeric: true }));
+  return { vals, sinAsignar: filas.some((f) => !f[campo]) };
 }
 
 export const COLUMNAS = ['SKU', 'Producto', 'Hoy', 'Atrasadas', 'Total', 'PREPARADOR', 'ZONA', 'PASILLO'];
@@ -109,4 +129,16 @@ export function conUbicacionSku(valor, sku, datos) {
 /** Reemplaza las reglas por familia (prefijo de SKU). */
 export function conFamilias(valor, familias) {
   return { skus: ubicacionesDe(valor).skus, familias: ubicacionesDe({ familias }).familias };
+}
+
+/** 02/12 (Felipe: «que me dejes buscar por producto»): Etiquetas → Pendientes. Busca en el título de la publicación,
+ *  el SKU, el número de envío y la cuenta (sin tildes ni mayúsculas; varias palabras = todas tienen que estar). */
+export function buscarPendientes(envios = [], q = '', lineasPor = {}) {
+  const palabras = sinTilde(q).split(/\s+/).filter(Boolean);
+  if (!palabras.length) return envios;
+  return envios.filter((s) => {
+    const lineas = [...(lineasPor[s.id] || []), ...(s.lines || [])];
+    const texto = sinTilde([s.id, s.account, ...lineas.flatMap((l) => [l.sku, l.description, l.item_id, ...(Array.isArray(l.sku_options) ? l.sku_options : [])])].filter(Boolean).join(' '));
+    return palabras.every((p) => texto.includes(p));
+  });
 }

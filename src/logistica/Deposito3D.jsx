@@ -80,7 +80,7 @@ export function Deposito3D({ supabase = null, deposito = "" }) {
       </div>
       {!datos ? <p className="muted">Leyendo conteos y ubicaciones…</p> : datos.error ? <p className="form-notice">No se pudo leer la app de conteo ({datos.error}).</p> : (
         <>
-          <p className="small d3-resumen">{modelo.total} productos contados · {modelo.ubicados} con zona y pasillo · {modelo.total - modelo.ubicados} sin ubicar{modelo.total && modelo.ubicados === 0 ? " (todavía no hay zonas y pasillos cargados: se cargan en Etiquetas → Qué falta preparar → Editar)" : ""}</p>
+          <p className="small d3-resumen">{modelo.total} productos contados · {modelo.ubicados} con zona y pasillo · {modelo.total - modelo.ubicados} sin ubicar{modelo.total && modelo.ubicados === 0 ? " (todavía no hay zonas y pasillos cargados: se cargan en Etiquetas → Pendientes → Qué falta preparar → Editar)" : ""}</p>
           <Escena modelo={modelo} medidas={medidas} elegido={elegido} onElegir={setElegido} />
           <p className="muted small">Girá con un dedo (o el mouse), acercá con dos dedos (o la rueda) y tocá un pasillo para ver qué hay.</p>
           {actual ? <ListaPasillo pasillo={actual} onCerrar={() => setElegido("")} /> : null}

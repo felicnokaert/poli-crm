@@ -71,3 +71,30 @@ test('orden de Diego: preparador → zona → pasillo (numérico, A-2 antes que 
   assert.deepEqual(ordenar(filas).map((f) => f.sku), ['S3', 'S2', 'S6', 'S5', 'S1', 'S4']);
   assert.equal(ubicacionesDe({ familias: [{ prefijo: 'bl', prep: 'juan' }] }).familias[0].prep, 'JUAN MANUEL');
 });
+
+test('2/12: los filtros de Qué falta preparar filtran de verdad (preparador, zona, texto) y ordenan', async () => {
+  const { filtrarPreparar, opcionesFiltro, buscarPendientes } = await import('../src/logistica/preparar.mjs');
+  const filas = [
+    { sku: 'BLNE-20-1', producto: 'Balde negro 20 L', hoy: 2, atrasadas: 0, total: 2, prep: 'JEREMÍAS', zona: 'A', pasillo: '2' },
+    { sku: 'SP-PU-750-1', producto: 'Espuma poliuretano', hoy: 1, atrasadas: 3, total: 4, prep: 'FACUNDO', zona: 'B', pasillo: '1' },
+    { sku: 'PG-1', producto: 'Piso goma', hoy: 5, atrasadas: 0, total: 5, prep: '', zona: '', pasillo: '' },
+  ];
+  assert.deepEqual(filtrarPreparar(filas, { prep: 'FACUNDO' }).map((f) => f.sku), ['SP-PU-750-1']);
+  assert.deepEqual(filtrarPreparar(filas, { prep: '-' }).map((f) => f.sku), ['PG-1']);
+  assert.deepEqual(filtrarPreparar(filas, { zona: 'A' }).map((f) => f.sku), ['BLNE-20-1']);
+  assert.deepEqual(filtrarPreparar(filas, { q: 'poliuretano' }).map((f) => f.sku), ['SP-PU-750-1']);
+  assert.deepEqual(filtrarPreparar(filas, { q: 'blne' }).map((f) => f.sku), ['BLNE-20-1']);
+  assert.deepEqual(opcionesFiltro(filas, 'prep'), { vals: ['FACUNDO', 'JEREMÍAS'], sinAsignar: true });
+  assert.deepEqual(ordenar(filas, 'total').map((f) => f.sku), ['PG-1', 'SP-PU-750-1', 'BLNE-20-1']);
+  assert.deepEqual(ordenar(filas, 'atrasadas')[0].sku, 'SP-PU-750-1');
+  assert.deepEqual(ordenar(filas, 'sku').map((f) => f.sku), ['BLNE-20-1', 'PG-1', 'SP-PU-750-1']);
+  const envios = [
+    { id: '45000000001', account: 'POLIPLAST', lines: [{ sku: 'BLNE-20-1', qty: 1, item_id: 'MLA1' }] },
+    { id: '45000000002', account: 'FOAM', lines: [{ sku: 'SP-PU-750-1', qty: 2 }] },
+  ];
+  const descs = { '45000000001': [{ sku: 'BLNE-20-1', qty: 1, description: 'Balde Plástico Negro 20 Litros' }] };
+  assert.deepEqual(buscarPendientes(envios, 'balde plastico', descs).map((s) => s.id), ['45000000001']);
+  assert.deepEqual(buscarPendientes(envios, 'sp-pu').map((s) => s.id), ['45000000002']);
+  assert.deepEqual(buscarPendientes(envios, '0002').map((s) => s.id), ['45000000002']);
+  assert.equal(buscarPendientes(envios, '  ').length, 2);
+});

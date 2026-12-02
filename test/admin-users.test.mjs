@@ -51,3 +51,22 @@ test('id inválido es 400 y isAdminEmail ignora mayúsculas', async () => {
   assert.equal((await deleteUser(req({ userId: 'no' }), env, http)).status, 400);
   assert.equal(isAdminEmail('Felipe@GrupoPoliplast.com.ar'), true);
 });
+
+test('2/12: borrar saca también su rol y permisos (no vuelve a la lista como «sin registrarse»)', async () => {
+  const { http, calls } = fakeHttp();
+  await deleteUser(req({ userId: ID }), env, http);
+  assert.ok(calls.some(([m, u]) => m === 'DELETE' && u.includes('app_user_roles?email=eq.brenda')));
+  assert.ok(calls.some(([m, u]) => m === 'DELETE' && u.includes('module_access?email=eq.brenda')));
+});
+
+test('2/12: ✕ a quien todavía no se registró borra solo rol y permisos; nunca a un administrador ni a uno mismo', async () => {
+  let { http, calls } = fakeHttp();
+  const ok = await deleteUser(req({ email: 'Nuevo@grupopoliplast.com.ar' }), env, http);
+  assert.deepEqual(ok, { status: 200, body: { ok: true, email: 'nuevo@grupopoliplast.com.ar' } });
+  assert.ok(calls.some(([m, u]) => m === 'DELETE' && u.includes('app_user_roles?email=eq.nuevo')));
+  assert.ok(!calls.some(([m, u]) => m === 'DELETE' && u.includes('/auth/v1/admin/users/')), 'no toca cuentas de acceso');
+  assert.equal((await deleteUser(req({ email: 'felipecnokaert@gmail.com' }), env, http)).status, 400);
+  assert.equal((await deleteUser(req({ email: FELIPE.email }), env, http)).status, 400);
+  ({ http } = fakeHttp({ caller: { id: 'x', email: 'brenda@grupopoliplast.com.ar', email_confirmed_at: '2026-01-01T00:00:00Z' } }));
+  assert.equal((await deleteUser(req({ email: 'nuevo@grupopoliplast.com.ar' }), env, http)).status, 403);
+});

@@ -10,7 +10,7 @@ import { withTimeout } from '../friendly-error.mjs';
 import Devoluciones from './Devoluciones.jsx';
 import { cortesDeHoy, cortesPorLlegada, equipo, despachoDe, historicoCortes, sumaHistorico } from './tableroCortes.mjs';
 import { ATAJOS_HIST, MAX_DIAS_HIST, rangoHist, rangoValido, totalesHist } from './historico-rango.mjs';
-import { conFamilias, conUbicacionSku, ordenar, porPreparador, queFaltaPreparar, ubicacionesDe, PREPARADORES, ZONAS } from './preparar.mjs';
+import { buscarPendientes, conFamilias, conUbicacionSku, filtrarPreparar, opcionesFiltro, ordenar, queFaltaPreparar, ubicacionesDe, PREPARADORES, ZONAS } from './preparar.mjs';
 
 // Etiquetas NATIVA de Poliplast App (28/11, Felipe: «una sola app, como Contabilium»). Es la misma pantalla de la app de conteo
 // (poliplast-app src/Etiquetas.jsx), con la misma base (etq_*) y la misma lógica: escáner con cámara, pendientes de Mercado
@@ -122,7 +122,7 @@ function Publicaciones({ lineas }) {
   );
 }
 
-const TABS_ETQ = [['escanear', 'Escanear'], ['pendientes', 'Pendientes'], ['preparar', 'Qué falta preparar'], ['historial', 'Hecho'], ['devoluciones', 'Devoluciones'], ['cortes', 'Cortes'], ['historico', 'Histórico']];
+const TABS_ETQ = [['escanear', 'Escanear'], ['pendientes', 'Pendientes'], ['historial', 'Hecho'], ['devoluciones', 'Devoluciones'], ['cortes', 'Cortes'], ['historico', 'Histórico']];
 
 /** Props: persona y deposito (quién sos de la app), admin ({nombre, pin} de la sesión de la app o null), productividad (permiso), tabs (ids permitidos). */
 export default function Etiquetas({ persona = '', deposito = '', admin: adminApp = null, productividad = false, tabs = null, verMails = false }) {
@@ -298,7 +298,6 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
         <div key={tab} className="dz-vista">
           {tab === 'escanear' && <Escanear por={por} escanear={escanear} ultimo={ultimo} hoyCant={deHoy.length} cerrarUltimo={() => setUltimo(null)} />}
           {tab === 'pendientes' && <Pendientes porId={porId} escaneos={escaneos} avisar={avisar} admin={admin} />}
-          {tab === 'preparar' && <Preparar porId={porId} avisar={avisar} admin={admin} />}
           {tab === 'devoluciones' && <Devoluciones avisar={avisar} />}
           {tab === 'cortes' && <Cortes admin={admin} avisar={avisar} verMails={verMails} />}
           {tab === 'historico' && <Historico />}
@@ -448,7 +447,8 @@ function usePendientesCrm(porId) {
   const pedidos = useRef(new Set());
   useEffect(() => {
     if (!datos) return;
-    const ids = datos.filter((s) => !s.full && !s.cancelled && !porId.has(s.id) && !pedidos.current.has(s.id)).map((s) => s.id).slice(0, 150);
+    // 02/12: el CRM ya manda el título en «pending»; solo se pide aparte lo que llegue sin título (versiones viejas del CRM).
+    const ids = datos.filter((s) => !s.full && !s.cancelled && !porId.has(s.id) && !pedidos.current.has(s.id) && !(s.lines || []).every((l) => l.description)).map((s) => s.id).slice(0, 150);
     if (!ids.length) return;
     ids.forEach((i) => pedidos.current.add(i));
     crm({ ruta: 'lookup', ids, desc: true }).then((r) => {
@@ -459,19 +459,6 @@ function usePendientesCrm(porId) {
   return { datos, err, act, cargar, descs };
 }
 
-// 01/12 (Felipe): «Qué falta preparar (unidades)» tiene su propia pestaña (antes estaba dentro de Pendientes).
-function Preparar({ porId, avisar, admin = null }) {
-  const { datos, err, cargar, descs } = usePendientesCrm(porId);
-  if (!datos && !err) return <div className="dz-centro-bloque"><Splash texto="Consultando pendientes" /></div>;
-  const reales = (datos || []).filter((s) => !s.full && !s.cancelled);
-  return (
-    <div className="dz-wrap etq-pad0">
-      {err && <div className="dz-card dz-alerta">{err} <button type="button" className="dz-link" onClick={cargar}>Reintentar</button></div>}
-      <QueFaltaPreparar envios={reales} hechos={porId} lineasPor={descs} admin={admin} avisar={avisar} vacio />
-    </div>
-  );
-}
-
 function Pendientes({ porId, escaneos, avisar, admin = null }) {
   const { datos, err, act, cargar, descs } = usePendientesCrm(porId);
   const [filtroTipo, setFiltroTipo] = useState('');
@@ -479,15 +466,17 @@ function Pendientes({ porId, escaneos, avisar, admin = null }) {
   const [busca, setBusca] = useState('');
   // 02/12 (Felipe): la cámara SOLO busca: lo que lee se copia en el buscador (no registra escaneo).
   const [camBusca, setCamBusca] = useState(false);
+  // 02/12 (Felipe): «Qué falta preparar» es un botón dentro de Pendientes (no una pestaña aparte).
+  const [verPreparar, setVerPreparar] = useState(false);
+  const [refrescando, setRefrescando] = useState(false);
 
   if (!datos && !err) return <div className="dz-centro-bloque"><Splash texto="Consultando pendientes" /></div>;
   const reales = (datos || []).filter((s) => !s.full && !s.cancelled);
   // los más urgentes primero (fecha límite de despacho de Mercado Libre); sin fecha, al final
   const todasFaltan = reales.filter((s) => !porId.has(s.id)).sort((a, b) => (limiteDespacho(a.dispatch_by)?.t ?? Infinity) - (limiteDespacho(b.dispatch_by)?.t ?? Infinity));
   const tiposPresentes = [...new Set(todasFaltan.map((s) => s.logistic_type).filter((t) => tipoEnvio(t)))];
-  const q = busca.trim().toLowerCase();
-  const coincide = (s) => !q || String(s.id).includes(q) || String(s.account || s.cuenta || '').toLowerCase().includes(q) || (s.lines || []).some((l) => String(l.sku || '').toLowerCase().includes(q) || String(l.description || l.titulo || '').toLowerCase().includes(q));
-  const faltan = (filtroTipo ? todasFaltan.filter((s) => s.logistic_type === filtroTipo) : todasFaltan).filter(coincide);
+  // busca también en el título de la publicación y sin tildes (buscarPendientes, preparar.mjs)
+  const faltan = buscarPendientes(filtroTipo ? todasFaltan.filter((s) => s.logistic_type === filtroTipo) : todasFaltan, busca, descs);
   const vencidas = todasFaltan.filter((s) => limiteDespacho(s.dispatch_by)?.nivel === 'vencido').length;
   const hechas = reales.length - todasFaltan.length;
   const sinSku = [...(datos || []).filter((s) => (s.lines || []).some((l) => !l.sku && opcionesSku(l).length < 2)), ...escaneos.filter((e) => e.aviso === 'sku_faltante').map((e) => ({ id: e.envio, lines: e.lineas, cuenta: e.cuenta }))];
@@ -496,10 +485,17 @@ function Pendientes({ porId, escaneos, avisar, admin = null }) {
   return (
     <div className="dz-wrap etq-pad0">
       {err && <div className="dz-card dz-alerta">{err} <button type="button" className="dz-link" onClick={cargar}>Reintentar</button></div>}
+      {/* 02/12 (Felipe): «Actualizar» arriba, una ruedita como en cualquier web (al pasar el mouse dice «Actualizar»). */}
+      <div className="etq-act-fila">
+        {act ? <span className="etq-meta" role="status">Actualizado {act.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</span> : <span />}
+        <button type="button" className={'etq-refrescar' + (refrescando ? ' girando' : '')} title="Actualizar" aria-label="Actualizar" disabled={refrescando} onClick={async () => { setRefrescando(true); await cargar(); setRefrescando(false); }}>↻</button>
+      </div>
       <div className="etq-resumen">
         <div className="dz-metric etq-m"><div className="etq-m-n">{todasFaltan.length}</div><div className="dz-label">Pendientes</div></div>
         <div className="dz-metric etq-m"><div className="etq-m-n ok">{hechas}</div><div className="dz-label">Ya escaneadas</div></div>
       </div>
+      <button type="button" className={'dz-btn etq-btn-preparar' + (verPreparar ? '' : ' dz-secondary')} aria-expanded={verPreparar} onClick={() => setVerPreparar((v) => !v)}>{verPreparar ? '← Volver a la lista de pendientes' : '📋 Qué falta preparar'}</button>
+      {verPreparar ? <QueFaltaPreparar envios={reales} hechos={porId} lineasPor={descs} admin={admin} avisar={avisar} vacio /> : (<>
       <div className="etq-admin-fila">
         <input className="dz-inp" type="search" placeholder="Buscar por envío, SKU, producto o cuenta" aria-label="Buscar en pendientes" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <button type="button" className="dz-btn dz-secondary" aria-label="Buscar con la cámara" title="Buscar con la cámara (solo busca, no escanea)" onClick={() => setCamBusca((v) => !v)}>📷</button>
@@ -525,8 +521,8 @@ function Pendientes({ porId, escaneos, avisar, admin = null }) {
           {tiposPresentes.map((t) => <button type="button" key={t} className={'dz-chip dz-chip-sm' + (filtroTipo === t ? ' on' : '')} onClick={() => setFiltroTipo(t)}>{tipoEnvio(t)} · {todasFaltan.filter((s) => s.logistic_type === t).length}</button>)}
         </div>
       )}
-      <div className="dz-label">Faltan escanear · los más urgentes primero</div>
-      {!faltan.length ? <div className="dz-vacio">No hay nada pendiente. 🎉</div> : (
+      <div className="dz-label">Faltan escanear · los más urgentes primero{busca.trim() ? ` · ${faltan.length} con «${busca.trim()}»` : ''}</div>
+      {!faltan.length ? <div className="dz-vacio">{busca.trim() ? 'Ningún pendiente con eso.' : 'No hay nada pendiente. 🎉'}</div> : (
         <div className="dz-lista">
           {faltan.map((s) => (
             <div key={s.id} className="dz-card etq-item">
@@ -537,8 +533,8 @@ function Pendientes({ porId, escaneos, avisar, admin = null }) {
           ))}
         </div>
       )}
-      {act && <div className="etq-meta" role="status">Última actualización: {act.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</div>}
-      <button type="button" className="dz-btn dz-secondary" onClick={() => { cargar(); avisar('Actualizado.'); }}>Actualizar ahora</button>
+      </>)}
+
     </div>
   );
 }
@@ -548,20 +544,21 @@ function Pendientes({ porId, escaneos, avisar, admin = null }) {
 function QueFaltaPreparar({ envios, hechos, lineasPor, admin, avisar, vacio = false }) {
   const [ubicValor, setUbicValor] = useState(null);
   const [orden, setOrden] = useState('preparador');
-  const [agrupar, setAgrupar] = useState(true);
-  const [vivoUrl, setVivoUrl] = useState('');
+  const [filtro, setFiltro] = useState({ prep: '', zona: '', q: '' });
   const [editando, setEditando] = useState(null);
   const [familias, setFamilias] = useState(null);
+  // 02/12 (Felipe): sin «Ver en el Drive» (los operarios no tienen acceso al Drive); se imprime desde acá.
   useEffect(() => {
-    supabase.from('etq_config').select('key,value').in('key', ['ubicaciones', 'vivo_url']).then(({ data }) => {
+    supabase.from('etq_config').select('key,value').in('key', ['ubicaciones']).then(({ data }) => {
       const c = Object.fromEntries((data || []).map((r) => [r.key, r.value]));
       setUbicValor(c.ubicaciones || {});
-      if (typeof c.vivo_url === 'string' && /^https:\/\//.test(c.vivo_url)) setVivoUrl(c.vivo_url);
     }, () => setUbicValor({}));
   }, []);
   const ubic = useMemo(() => ubicacionesDe(ubicValor), [ubicValor]);
-  const filas = useMemo(() => ordenar(queFaltaPreparar(envios, { hechos: new Set(hechos.keys()), hoy: hoyAR(), ubic, lineasPor }), orden), [envios, hechos, ubic, lineasPor, orden]);
-  const grupos = agrupar ? porPreparador(filas) : [{ prep: null, filas }];
+  const todas = useMemo(() => queFaltaPreparar(envios, { hechos: new Set(hechos.keys()), hoy: hoyAR(), ubic, lineasPor }), [envios, hechos, ubic, lineasPor]);
+  const filas = useMemo(() => ordenar(filtrarPreparar(todas, filtro), orden), [todas, filtro, orden]);
+  const preps = useMemo(() => opcionesFiltro(todas, 'prep'), [todas]);
+  const zonas = useMemo(() => opcionesFiltro(todas, 'zona'), [todas]);
   const guardar = async (nuevo) => {
     const anterior = ubicValor;
     setUbicValor(nuevo);
@@ -569,44 +566,109 @@ function QueFaltaPreparar({ envios, hechos, lineasPor, admin, avisar, vacio = fa
     if (data !== true) { setUbicValor(anterior); avisar('No se pudo guardar.', true); return false; }
     avisar('Guardado.'); return true;
   };
-  if (!filas.length) return vacio ? <div className="dz-card dz-muted">✅ No falta preparar nada: todo lo pendiente ya está escaneado.</div> : null;
-  const ubicTxt = (f) => [f.zona, f.pasillo].filter(Boolean).join(' · ');
-  const fila = (f) => (
-    <div key={f.sku} className="prep-fila">
-      <div className="prep-prod"><b>{f.sku}</b>{f.producto ? <span className="etq-meta"> {f.producto}</span> : null}</div>
-      <div className="prep-num"><span className="dz-label">Hoy</span>{f.hoy}</div>
-      <div className="prep-num"><span className="dz-label">Atras.</span><span className={f.atrasadas ? 'prep-atr' : ''}>{f.atrasadas}</span></div>
-      <div className="prep-num"><span className="dz-label">Total</span><b>{f.total}</b></div>
-      <div className="prep-ubic">
-        {f.prep ? <span className="etq-emp">{f.prep}</span> : <span className="etq-meta">sin preparador</span>}
-        {ubicTxt(f) ? <span className="etq-emp etq-log">{f.zona || '—'}-{f.pasillo || '—'}</span> : null}
-        {admin ? <button type="button" className="dz-link" onClick={() => setEditando(editando?.sku === f.sku ? null : { sku: f.sku, prep: ubic.skus[f.sku]?.prep || '', zona: ubic.skus[f.sku]?.zona || '', pasillo: ubic.skus[f.sku]?.pasillo || '' })}>{editando?.sku === f.sku ? 'Cerrar' : 'Editar'}</button> : null}
-      </div>
-      {editando?.sku === f.sku ? (
-        <div className="prep-edit">
-          <input className="dz-inp" list="etq-preparadores" aria-label="Preparador" placeholder="Preparador" value={editando.prep} onChange={(e) => setEditando({ ...editando, prep: e.target.value })} />
-          <select className="dz-inp" aria-label="Zona" value={editando.zona} onChange={(e) => setEditando({ ...editando, zona: e.target.value })}><option value="">Zona</option>{ZONAS.map((z) => <option key={z} value={z}>{z}</option>)}</select>
-          <input className="dz-inp" aria-label="Pasillo" placeholder="Pasillo (1, 2…)" inputMode="numeric" value={editando.pasillo} onChange={(e) => setEditando({ ...editando, pasillo: e.target.value })} />
-          <button type="button" className="dz-btn" onClick={async () => { if (await guardar(conUbicacionSku(ubicValor, f.sku, editando))) setEditando(null); }}>Guardar</button>
-        </div>
-      ) : null}
-    </div>
-  );
+  // Se imprime una copia de la planilla sola, colgada del body (sin menú ni botones): A4, filas chicas.
+  const hojaRef = useRef(null);
+  const imprimir = () => {
+    if (!hojaRef.current) return;
+    const copia = document.createElement('div');
+    copia.className = 'prep-print-portal';
+    copia.innerHTML = hojaRef.current.outerHTML;
+    copia.querySelectorAll('.prep-no-imprimir').forEach((n) => n.remove());
+    document.body.appendChild(copia);
+    document.body.classList.add('prep-imprimiendo');
+    let hecho = false;
+    const fin = () => { if (hecho) return; hecho = true; document.body.classList.remove('prep-imprimiendo'); copia.remove(); window.removeEventListener('afterprint', fin); };
+    window.addEventListener('afterprint', fin);
+    window.print();
+    setTimeout(fin, 60000);
+  };
+  if (!todas.length) return vacio ? <div className="dz-card dz-muted">✅ No falta preparar nada: todo lo pendiente ya está escaneado.</div> : null;
+  const sumar = (k) => filas.reduce((n, f) => n + f[k], 0);
+  const filtrado = filtro.prep || filtro.zona || filtro.q;
+  const ahora = new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const titFiltro = [filtro.prep && ('Preparador: ' + (filtro.prep === '-' ? 'sin asignar' : filtro.prep)), filtro.zona && ('Zona: ' + (filtro.zona === '-' ? 'sin zona' : filtro.zona)), filtro.q && ('Busca: ' + filtro.q)].filter(Boolean).join(' · ');
+  const abrirEdicion = (f) => setEditando(editando?.sku === f.sku ? null : { sku: f.sku, prep: ubic.skus[f.sku]?.prep || '', zona: ubic.skus[f.sku]?.zona || '', pasillo: ubic.skus[f.sku]?.pasillo || '' });
+  const cols = admin ? 9 : 8;
   return (
-    <details className="dz-card prep" open>
-      <summary className="dz-label">Qué falta preparar (unidades) · {filas.reduce((n, f) => n + f.total, 0)}</summary>
+    <div className="dz-card prep">
       <datalist id="etq-preparadores">{PREPARADORES.map((p) => <option key={p} value={p} />)}</datalist>
-      <div className="prep-ctrl">
-        <select className="dz-inp" value={orden} onChange={(e) => setOrden(e.target.value)} aria-label="Ordenar"><option value="preparador">Preparador → zona → pasillo</option><option value="ubicacion">Zona → pasillo</option><option value="hoy">Hoy primero</option></select>
-        <label className="prep-check"><input type="checkbox" checked={agrupar} onChange={(e) => setAgrupar(e.target.checked)} /> Por preparador</label>
-        {vivoUrl ? <a className="dz-link" href={enPestana(vivoUrl, GID_PREPARAR)} target="_blank" rel="noopener noreferrer">Ver en el Drive ↗</a> : null}
+      <div className="prep-ctrl prep-no-imprimir">
+        <input className="dz-inp prep-buscar" type="search" aria-label="Buscar SKU o producto" placeholder="Buscar SKU o producto" value={filtro.q} onChange={(e) => setFiltro({ ...filtro, q: e.target.value })} />
+        <select className="dz-inp" aria-label="Preparador" value={filtro.prep} onChange={(e) => setFiltro({ ...filtro, prep: e.target.value })}>
+          <option value="">Todos los preparadores</option>
+          {preps.vals.map((p) => <option key={p} value={p}>{p}</option>)}
+          {preps.sinAsignar ? <option value="-">Sin preparador</option> : null}
+        </select>
+        <select className="dz-inp" aria-label="Zona" value={filtro.zona} onChange={(e) => setFiltro({ ...filtro, zona: e.target.value })}>
+          <option value="">Todas las zonas</option>
+          {zonas.vals.map((z) => <option key={z} value={z}>Zona {z}</option>)}
+          {zonas.sinAsignar ? <option value="-">Sin zona</option> : null}
+        </select>
+        <select className="dz-inp" aria-label="Ordenar" value={orden} onChange={(e) => setOrden(e.target.value)}>
+          <option value="preparador">Orden: preparador → zona → pasillo</option>
+          <option value="ubicacion">Orden: zona → pasillo</option>
+          <option value="atrasadas">Orden: atrasadas primero</option>
+          <option value="total">Orden: más unidades</option>
+          <option value="sku">Orden: SKU</option>
+        </select>
+        {filtrado ? <button type="button" className="dz-btn dz-secondary dz-sm" onClick={() => setFiltro({ prep: '', zona: '', q: '' })}>Limpiar filtros</button> : null}
+        <button type="button" className="dz-btn dz-sm prep-imprimir" onClick={imprimir} disabled={!filas.length}>🖨 Imprimir</button>
       </div>
-      {grupos.map((g) => (
-        <div key={g.prep ?? 'todos'} className="prep-grupo">
-          {g.prep !== null ? <div className="prep-grupo-tit">{g.prep || 'Sin preparador'} · {g.total} u.</div> : null}
-          {g.filas.map(fila)}
+      <div className="prep-hoja" ref={hojaRef}>
+        <div className="prep-hoja-tit">
+          <b>Qué falta preparar</b>
+          <span>{ahora} · {filas.length} SKU · {sumar('total')} unidades{titFiltro ? ' · ' + titFiltro : ''}</span>
         </div>
-      ))}
+        {!filas.length ? <div className="dz-muted prep-vacio">Nada con esos filtros.</div> : (
+          <div className="prep-scroll">
+            <table className="prep-tabla">
+              <thead>
+                <tr>
+                  <th scope="col">SKU</th>
+                  <th scope="col" className="prep-col-prod">Producto</th>
+                  <th scope="col" className="num">Hoy</th>
+                  <th scope="col" className="num">Atras.</th>
+                  <th scope="col" className="num">Total</th>
+                  <th scope="col">Preparador</th>
+                  <th scope="col">Zona</th>
+                  <th scope="col">Pasillo</th>
+                  {admin ? <th scope="col" className="prep-no-imprimir" aria-label="Editar" /> : null}
+                </tr>
+              </thead>
+              <tbody>
+                {filas.map((f) => (
+                  <Fragment key={f.sku}>
+                    <tr>
+                      <td className="prep-sku">{f.sku}{f.producto ? <span className="prep-sku-prod">{f.producto}</span> : null}</td>
+                      <td className="prep-producto prep-col-prod">{f.producto || '—'}</td>
+                      <td className="num">{f.hoy || ''}</td>
+                      <td className={'num' + (f.atrasadas ? ' prep-atr' : '')}>{f.atrasadas || ''}</td>
+                      <td className="num"><b>{f.total}</b></td>
+                      <td>{f.prep || <span className="dz-muted">—</span>}</td>
+                      <td>{f.zona || <span className="dz-muted">—</span>}</td>
+                      <td>{f.pasillo || <span className="dz-muted">—</span>}</td>
+                      {admin ? <td className="prep-no-imprimir"><button type="button" className="dz-link" onClick={() => abrirEdicion(f)}>{editando?.sku === f.sku ? 'Cerrar' : 'Editar'}</button></td> : null}
+                    </tr>
+                    {editando?.sku === f.sku ? (
+                      <tr className="prep-no-imprimir"><td colSpan={cols}>
+                        <div className="prep-edit">
+                          <input className="dz-inp" list="etq-preparadores" aria-label="Preparador" placeholder="Preparador" value={editando.prep} onChange={(e) => setEditando({ ...editando, prep: e.target.value })} />
+                          <select className="dz-inp" aria-label="Zona" value={editando.zona} onChange={(e) => setEditando({ ...editando, zona: e.target.value })}><option value="">Zona</option>{ZONAS.map((z) => <option key={z} value={z}>{z}</option>)}</select>
+                          <input className="dz-inp" aria-label="Pasillo" placeholder="Pasillo (1, 2…)" inputMode="numeric" value={editando.pasillo} onChange={(e) => setEditando({ ...editando, pasillo: e.target.value })} />
+                          <button type="button" className="dz-btn" onClick={async () => { if (await guardar(conUbicacionSku(ubicValor, f.sku, editando))) setEditando(null); }}>Guardar</button>
+                        </div>
+                      </td></tr>
+                    ) : null}
+                  </Fragment>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr><th scope="row">Total</th><td className="prep-col-prod" /><td className="num">{sumar('hoy')}</td><td className="num">{sumar('atrasadas')}</td><td className="num"><b>{sumar('total')}</b></td><td colSpan={admin ? 4 : 3} /></tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </div>
       {admin ? (
         <details className="prep-fam" onToggle={(e) => { if (e.currentTarget.open && !familias) setFamilias(ubic.familias.length ? ubic.familias : [{ prefijo: '', prep: '', zona: '', pasillo: '' }]); }}>
           <summary className="dz-link">Ubicación por familia (prefijo del SKU)</summary>
@@ -625,7 +687,7 @@ function QueFaltaPreparar({ envios, hechos, lineasPor, admin, avisar, vacio = fa
           </div>
         </details>
       ) : null}
-    </details>
+    </div>
   );
 }
 
@@ -818,7 +880,6 @@ const masDias = (f, n) => { const d = new Date(f + 'T12:00:00-03:00'); d.setDate
 // 01/12 (Felipe): nada de «Descargar Excel»: las planillas viven en el Drive (archivo en vivo, lo ven todos; si alguien
 // quiere Excel, lo baja de ahí). Cada botón abre la pestaña que corresponde.
 const GID_CORTES = 729355299; // «Cortes por día»
-const GID_PREPARAR = 1560189626; // «Qué falta preparar»
 const enPestana = (url, gid) => String(url).replace(/#.*$/, '') + '#gid=' + gid;
 function useVivoUrl() {
   const [url, setUrl] = useState('');

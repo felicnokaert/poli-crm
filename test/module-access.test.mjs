@@ -53,3 +53,11 @@ test('Por revisar e Historial en pausa para todos (30/11), también administrado
   assert.equal(canSee('felipe@grupopoliplast.com.ar', null, 'inbox'), false);
   assert.equal(canSee(member, null, 'sales'), true);
 });
+
+test('2/12: «Datos y conexiones» solo para Felipe entre los administradores; el resto del equipo sigue igual', () => {
+  assert.equal(canSee('felipe@grupopoliplast.com.ar', deniedSet([]), 'settings'), true);
+  assert.equal(canSee('yuliani@grupopoliplast.com.ar', deniedSet([]), 'settings'), false);
+  assert.equal(canSee('yuliani@grupopoliplast.com.ar', deniedSet([]), 'profile'), true);
+  assert.equal(canSee('yuliani@grupopoliplast.com.ar', deniedSet([]), 'team'), true);
+  assert.equal(canSee(member, deniedSet([]), 'settings'), true);
+});

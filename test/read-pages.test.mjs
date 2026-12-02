@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadJsxModule } from './helpers/load-jsx.mjs';
-import { readPages, inChunks, remember, forget } from '../src/read-pages.mjs';
+import { readPages, remember, forget } from '../src/read-pages.mjs';
 
 // Base de mentira: `total` filas, anota cuántos pedidos hay en vuelo a la vez.
 function fakeTable(total, { failAt = -1 } = {}) {
@@ -51,15 +51,6 @@ test('si una página falla, avisa (no devuelve la tabla por la mitad)', async ()
 test('respeta el tope de filas', async () => {
   const { query } = fakeTable(50000);
   assert.equal((await readPages(query, { max: 3000 })).length, 3000);
-});
-
-test('inChunks junta todas las tandas en orden', async () => {
-  const ids = Array.from({ length: 430 }, (_, index) => index);
-  const seen = [];
-  const rows = await inChunks(ids, 150, async (chunk) => { seen.push(chunk.length); return chunk.map((id) => ({ id })); });
-  assert.deepEqual(seen, [150, 150, 130]);
-  assert.deepEqual(rows.map((row) => row.id), ids);
-  assert.deepEqual(await inChunks([], 150, async () => [1]), []);
 });
 
 test('remember comparte una sola lectura, vence y no guarda errores', async () => {

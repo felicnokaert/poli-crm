@@ -26,18 +26,6 @@ export async function readPages(query, { size = 1000, parallel = 4, max = 100000
   return rows;
 }
 
-// Pedidos «de a tandas» (por ejemplo .in() con 150 ids): todas las tandas a la vez, de a `parallel`.
-export async function inChunks(list, size, run, { parallel = 4 } = {}) {
-  const chunks = [];
-  for (let index = 0; index < list.length; index += size) chunks.push(list.slice(index, index + size));
-  const out = [];
-  for (let index = 0; index < chunks.length; index += parallel) {
-    const results = await Promise.all(chunks.slice(index, index + parallel).map(run));
-    for (const rows of results) out.push(...(rows || []));
-  }
-  return out;
-}
-
 // Guarda en memoria lo que tarda en leerse y casi no cambia (dura lo que dura la pestaña o `ttlMs`).
 // Varias pantallas que piden lo mismo comparten UNA lectura. Si falla, no queda guardado el error.
 const memory = new Map();

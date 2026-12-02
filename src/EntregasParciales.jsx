@@ -9,7 +9,6 @@ import { Search } from "lucide-react";
 import { Pager, usePaged } from "./Pager.jsx";
 import { conciliar, vinculosSugeridos, porRemito, vinculosDelRemito, planAsociacion, motivoSinConfirmar, DESDE_PARCIALES, resumenCliente, vinculosRetiro, historialCliente, puedeVerMontos } from "./entregas-parciales.mjs";
 import { useConfirm } from "./ConfirmDialog.jsx";
-import { readPages, inChunks } from "./read-pages.mjs";
 
 const shortDate = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}` : "—");
 const qty = (n) => Number(n || 0).toLocaleString("es-AR", { maximumFractionDigits: 2 });
@@ -18,20 +17,32 @@ const ESTADO_R = { compensado: ["Compensado", "ok"], "por-confirmar": ["Por conf
 const DESDE_DEFAULT = DESDE_PARCIALES; // 30/11 noche (Felipe): arranca en 0 desde el 01/11; lo de atrás ya está
 const NO_CUENTA = ["cancelado", "anulado", "borrador"];
 
-const leerTodo = (query, size = 1000, max = 20000) => readPages(query, { size, max });
+async function leerTodo(query, size = 1000, max = 20000) {
+  const out = [];
+  for (let from = 0; from < max; from += size) {
+    const { data, error } = await query().range(from, from + size - 1);
+    if (error) throw error;
+    out.push(...(data || []));
+    if (!data || data.length < size) break;
+  }
+  return out;
+}
 
 // Arma las facturas (con sus renglones y el CUIT del cliente) a partir de filas de contabilium_comprobantes.
 export async function armarFacturas(supabase, comps) {
-  // 02/12 (velocidad): las tandas de renglones y de clientes van a la vez (antes, una atrás de la otra).
+  const items = [];
+  for (let i = 0; i < comps.length; i += 150) {
+    const ids = comps.slice(i, i + 150).map((c) => c.id);
+    const { data, error } = await supabase.from("contabilium_items").select("company,comprobante_id,codigo,nombre,cantidad,signo,canal,neto_usd").in("comprobante_id", ids);
+    if (error) throw error;
+    items.push(...(data || []));
+  }
   const clienteIds = [...new Set(comps.map((c) => c.cliente_id).filter(Boolean))];
-  const [items, clientes] = await Promise.all([
-    inChunks(comps.map((c) => c.id), 150, async (ids) => {
-      const { data, error } = await supabase.from("contabilium_items").select("company,comprobante_id,codigo,nombre,cantidad,signo,canal,neto_usd").in("comprobante_id", ids);
-      if (error) throw error;
-      return data;
-    }),
-    inChunks(clienteIds, 200, async (ids) => (await supabase.from("contabilium_clientes").select("company,id,cuit,razon_social").in("id", ids)).data),
-  ]);
+  const clientes = [];
+  for (let i = 0; i < clienteIds.length; i += 200) {
+    const { data } = await supabase.from("contabilium_clientes").select("company,id,cuit,razon_social").in("id", clienteIds.slice(i, i + 200));
+    clientes.push(...(data || []));
+  }
   const cuitDe = new Map(clientes.map((c) => [`${c.company}|${c.id}`, c.cuit || ""]));
   const porComp = new Map();
   items.filter((it) => (it.canal || "directo") === "directo").forEach((it) => {
@@ -50,21 +61,17 @@ async function cargar(supabase, desde) {
     if (error) throw error;
     vinculos = data || [];
   } catch { guardar = false; }
-  // Los remitos no dependen de las facturas: se piden al mismo tiempo.
-  const pedidosPromise = leerTodo(() => supabase.from("entregas_pedidos").select("id,codigo,n_remito,fecha_remito,cliente,cuit,estado,items,deposito_salida,vendedor_email").gte("fecha_remito", desde).order("fecha_remito"));
-  pedidosPromise.catch(() => {});
   const comps = await leerTodo(() => supabase.from("contabilium_comprobantes").select("id,company,numero,fecha,tipo,cliente,cliente_id").gte("fecha", desde).or("tipo.like.FC*,tipo.like.NC*,tipo.eq.COT").order("fecha"));
   // 01/12 (Felipe, caso Lacus Latina): una factura vieja (antes del «desde») asociada a mano a un remito también entra
   const tengo = new Set(comps.map((c) => `${c.company}|${c.id}`));
   const viejas = [...new Set(vinculos.map((v) => v.factura_id).filter((id) => id && !tengo.has(id)))];
-  const sueltas = await Promise.all(viejas.map(async (key) => {
+  for (const key of viejas) {
     const [company, id] = String(key).split("|");
     const { data } = await supabase.from("contabilium_comprobantes").select("id,company,numero,fecha,tipo,cliente,cliente_id").eq("company", company).eq("id", id).maybeSingle();
-    return data;
-  }));
-  comps.push(...sueltas.filter(Boolean));
+    if (data) comps.push(data);
+  }
   const facturas = await armarFacturas(supabase, comps);
-  const pedidos = await pedidosPromise;
+  const pedidos = await leerTodo(() => supabase.from("entregas_pedidos").select("id,codigo,n_remito,fecha_remito,cliente,cuit,estado,items,deposito_salida,vendedor_email").gte("fecha_remito", desde).order("fecha_remito"));
   // cuenta todo remito SUBIDO a Entregas (no solo los despachados): desde que se carga, se compensa
   const remitos = pedidos.filter((p) => !NO_CUENTA.includes(p.estado) && Array.isArray(p.items) && p.items.length).map((p) => ({ id: p.id, numero: p.n_remito || `#${p.codigo}`, fecha: p.fecha_remito, cliente: p.cliente, cuit: p.cuit, deposito: p.deposito_salida || "", vendedor: p.vendedor_email || "", estado: p.estado, items: p.items }));
   return { facturas, remitos, vinculos, guardar };

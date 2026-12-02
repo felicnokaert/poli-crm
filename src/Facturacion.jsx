@@ -47,7 +47,7 @@ function Vouchers({ supabase, fixedKind = "" }) {
     setState((current) => ({ ...current, loading: true, error: "" }));
     (async () => {
       try {
-        let request = supabase.from("contabilium_comprobantes").select("company,id,tipo,numero,fecha,cliente,total,saldo,moneda:raw->>IDMoneda", { count: "exact" });
+        let request = supabase.from("contabilium_comprobantes").select("company,id,tipo,numero,fecha,cliente,total,saldo,moneda", { count: "exact" });
         const picked = splitPointOfSale(pos, company);
         if (picked.company) request = request.eq("company", picked.company);
         if (picked.pv) request = request.like("numero", `${picked.pv}-%`);
@@ -184,7 +184,7 @@ function Balances({ supabase }) {
       try {
         const all = [];
         for (let from = 0; from < 10000; from += 1000) {
-          const { data, error } = await withoutDrafts(supabase.from("contabilium_comprobantes").select("company,cliente_id,cliente,tipo,fecha,saldo,moneda:raw->>IDMoneda").gt("saldo", 0.5).or("tipo.like.FC%,tipo.like.ND%")).order("fecha").range(from, from + 999);
+          const { data, error } = await withoutDrafts(supabase.from("contabilium_comprobantes").select("company,cliente_id,cliente,tipo,fecha,saldo,moneda").gt("saldo", 0.5).or("tipo.like.FC%,tipo.like.ND%")).order("fecha").range(from, from + 999);
           if (error) throw error;
           all.push(...(data || []));
           if (!data || data.length < 1000) break;

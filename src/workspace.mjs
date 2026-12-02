@@ -321,6 +321,36 @@ export function recordDuplicateReviewDecision(state = EMPTY_STATE, pairId, decis
   return { ...state, duplicateReviewDecisions: [...rest, entry] };
 }
 
+// 2/12 (velocidad, OK de Felipe): el espacio de Felipe pesaba 4,1 MB y se sube entero con cada cambio. Dos cosas que
+// solo ocupan lugar se sacan solas al abrir la app (reglas fijas, así un navegador con la copia vieja no las vuelve a
+// subir: la fusión une, y lo que se borra a mano en la base volvería):
+// - los registros de fusiones de clientes de más de 30 días (solo se pueden deshacer 7 días);
+// - los «mensajes descartados» cuyo mensaje ya no existe en whatsapp_events (no pueden volver a aparecer).
+// «Por revisar» (inbox) NO se toca: el mantenimiento diario del servidor lo lee para armar las tareas automáticas.
+export const MERGE_LOG_KEEP_DAYS = 30;
+export function pruneOldMergeLogs(state, now = new Date()) {
+  const logs = Array.isArray(state?.mergeLogs) ? state.mergeLogs : [];
+  if (!logs.length) return state;
+  const limit = now.getTime() - MERGE_LOG_KEEP_DAYS * 86400000;
+  const kept = logs.filter((log) => {
+    const when = new Date(log?.fecha || log?.createdAt || 0).getTime();
+    // Sin fecha legible no se borra: ante la duda, queda.
+    return !Number.isFinite(when) || when <= 0 || when >= limit;
+  });
+  return kept.length === logs.length ? state : { ...state, mergeLogs: kept };
+}
+
+export const DISMISSED_PRUNE_ABOVE = 1000;
+export const needsDismissedPrune = (state) => (state?.dismissedInboxEventIds || []).length > DISMISSED_PRUNE_ABOVE;
+// knownEventIds: Set con los event_id de los mensajes entrantes que la cuenta todavía puede leer. Si viene vacío
+// (lectura fallida o sin permiso) no se toca nada.
+export function pruneDismissedInboxIds(state, knownEventIds) {
+  if (!needsDismissedPrune(state) || !(knownEventIds instanceof Set) || !knownEventIds.size) return state;
+  const ids = state.dismissedInboxEventIds;
+  const kept = ids.filter((id) => knownEventIds.has(id));
+  return kept.length === ids.length ? state : { ...state, dismissedInboxEventIds: kept };
+}
+
 export function workspaceStatesEqual(left = EMPTY_STATE, right = EMPTY_STATE) {
   return JSON.stringify(mergeWorkspaceState(EMPTY_STATE, left)) === JSON.stringify(mergeWorkspaceState(EMPTY_STATE, right));
 }

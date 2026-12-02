@@ -54,7 +54,9 @@ export function queFaltaPreparar(envios = [], { hechos = new Set(), hoy = '', ub
       const q = Number(l.qty) || 0;
       if (atrasada) fila.atrasadas += q; else fila.hoy += q;
       fila.total += q;
-      if (!fila.producto && l.description) fila.producto = String(l.description).trim();
+      // 02/12: la variación elegida va con el producto («Balde 10 L Blanco» con «Color: Rojo» → se prepara ROJO).
+      if (!fila.producto && l.description) fila.producto = String(l.description).trim() + (l.variacion ? ` — ${l.variacion}` : '');
+      else if (!fila.producto && l.variacion) fila.producto = l.variacion;
       por.set(sku, fila);
     }
   }
@@ -138,7 +140,7 @@ export function buscarPendientes(envios = [], q = '', lineasPor = {}) {
   if (!palabras.length) return envios;
   return envios.filter((s) => {
     const lineas = [...(lineasPor[s.id] || []), ...(s.lines || [])];
-    const texto = sinTilde([s.id, s.account, ...lineas.flatMap((l) => [l.sku, l.description, l.item_id, ...(Array.isArray(l.sku_options) ? l.sku_options : [])])].filter(Boolean).join(' '));
+    const texto = sinTilde([s.id, s.account, ...lineas.flatMap((l) => [l.sku, l.description, l.variacion, l.item_id, ...(Array.isArray(l.sku_options) ? l.sku_options : [])])].filter(Boolean).join(' '));
     return palabras.every((p) => texto.includes(p));
   });
 }

@@ -8,6 +8,7 @@ import './dosificado.css';
 import './etiquetas.css';
 import { withTimeout } from '../friendly-error.mjs';
 import Devoluciones from './Devoluciones.jsx';
+import Reclamos from './Reclamos.jsx';
 import { cortesDeHoy, cortesPorLlegada, equipo, despachoDe, historicoCortes, sumaHistorico } from './tableroCortes.mjs';
 import { ATAJOS_HIST, MAX_DIAS_HIST, rangoHist, rangoValido, totalesHist } from './historico-rango.mjs';
 import { buscarPendientes, filtrarEnvios, preparadoresDe, conFamilias, conUbicacionSku, filtrarPreparar, opcionesFiltro, ordenar, queFaltaPreparar, ubicacionesDe, PREPARADORES, ZONAS } from './preparar.mjs';
@@ -113,6 +114,7 @@ function Publicaciones({ lineas }) {
           <div className="etq-lineas"><b>{l.sku || (opcionesSku(l).length > 1 ? 'Varios SKU posibles' : 'SIN SKU')}</b> × {l.qty}</div>
           {!l.sku && opcionesSku(l).length > 1 && <div className="etq-meta">Puede ser: {opcionesSku(l).join(' · ')}</div>}
           {l.description && <div className="etq-tit">{l.description}</div>}
+          {l.variacion && <div className="etq-variacion">Ojo, elegido: <b>{l.variacion}</b></div>}
           {l.item_id && (linkML(l.item_id)
             ? <a className="etq-link" href={linkML(l.item_id)} target="_blank" rel="noopener noreferrer">{l.item_id} ↗</a>
             : <span className="etq-meta">{l.item_id}</span>)}
@@ -122,7 +124,7 @@ function Publicaciones({ lineas }) {
   );
 }
 
-const TABS_ETQ = [['escanear', 'Escanear'], ['pendientes', 'Pendientes'], ['historial', 'Hecho'], ['devoluciones', 'Devoluciones'], ['cortes', 'Cortes'], ['historico', 'Histórico']];
+const TABS_ETQ = [['escanear', 'Escanear'], ['pendientes', 'Pendientes'], ['historial', 'Hecho'], ['devoluciones', 'Devoluciones'], ['reclamos', 'Reclamos'], ['cortes', 'Cortes'], ['historico', 'Histórico']];
 
 /** Props: persona y deposito (quién sos de la app), admin ({nombre, pin} de la sesión de la app o null), productividad (permiso), tabs (ids permitidos). */
 export default function Etiquetas({ persona = '', deposito = '', admin: adminApp = null, productividad = false, tabs = null, verMails = false }) {
@@ -299,6 +301,7 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
           {tab === 'escanear' && <Escanear por={por} escanear={escanear} ultimo={ultimo} hoyCant={deHoy.length} cerrarUltimo={() => setUltimo(null)} />}
           {tab === 'pendientes' && <Pendientes porId={porId} escaneos={escaneos} avisar={avisar} admin={admin} />}
           {tab === 'devoluciones' && <Devoluciones avisar={avisar} />}
+          {tab === 'reclamos' && <Reclamos avisar={avisar} />}
           {tab === 'cortes' && <Cortes admin={admin} avisar={avisar} verMails={verMails} />}
           {tab === 'historico' && <Historico />}
           {tab === 'historial' &&<Historial por={por} canceladas={canceladas} escaneos={escaneos} admin={admin} recargar={recargar} avisar={avisar} escanear={escanear} />}

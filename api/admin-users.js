@@ -28,6 +28,7 @@ import { db as storeFor } from '../lib/mercadolibre.mjs';
 import { feriadosHandler } from '../lib/feriados.mjs';
 import { shopifyAdmin, shopifyCron } from '../lib/shopify.mjs';
 import { etiquetasHandler } from '../lib/etiquetas.mjs';
+import { mlReclamosAdmin, mlReclamosCron } from '../lib/ml-reclamos.mjs';
 import { entregasApiHandler } from '../lib/entregas-api.mjs';
 import { bnaDollarHandler } from '../lib/bna-dollar.mjs';
 import { gmailAdmin, gmailAutoSendCron, gmailCallback } from '../lib/gmail-service.mjs';
@@ -53,6 +54,8 @@ const CRONS = {
   'mercadolibre-5': mercadoLibreAccountCron(4),
   'mercadolibre-6': mercadoLibreAccountCron(5),
   'mercadolibre-mercado': mercadoLibreMarketCron,
+  // 02/12: reclamos de ML vinculados con el envío y quién lo preparó (Etiquetas → Reclamos)
+  'ml-reclamos': mlReclamosCron,
   'mercadolibre-clips-1': mercadoLibreClipsCron,
   'mercadolibre-clips-2': mercadoLibreClipsCron,
   'mercadolibre-clips-3': mercadoLibreClipsCron,
@@ -164,6 +167,7 @@ export default async function handler(request, response) {
     : action === 'whatsapp-auto' ? await whatsappAutoAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'automation-pause' ? await automationPauseAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'app-firma' ? await appFirmaAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
+    : action === 'ml-reclamos' ? await mlReclamosAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'app-report' ? await appReportsAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'gmail' ? await gmailAdmin(request)
     : action === 'ai-exam' ? await examAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })

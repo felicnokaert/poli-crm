@@ -2688,6 +2688,28 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 .quote-invoice-lines { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
 .quote-invoice-lines li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
 .quote-invoice-lines li > span:first-child { overflow-wrap: anywhere; }
+/* 02/12 (Felipe): lista, unidad de negocio y punto de venta arriba, al armar el presupuesto. */
+.quote-setup { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); align-items: end; }
+.quote-setup label { display: grid; gap: 6px; font-size: var(--fs-base); font-weight: 600; min-width: 0; }
+.quote-setup .segmented { width: 100%; box-sizing: border-box; }
+.quote-setup .segmented button { flex: 1 1 0; white-space: nowrap; }
+.quote-setup select { width: 100%; min-width: 0; }
+.quote-setup-hint { margin: -6px 0 0; }
+.quote-list-gap { color: #b45309; font-weight: 600; }
+.quote-invoice-type { font-weight: 700; padding: 0 6px; border-radius: 6px; background: var(--color-bg-soft); }
+.quote-invoice-all { margin-top: 6px; display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; }
+.quote-saved-panel { display: grid; gap: 10px; }
+.quote-saved-row { display: grid; gap: 10px 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); align-items: end; }
+.quote-saved-row label { display: grid; gap: 6px; font-size: var(--fs-base); font-weight: 600; min-width: 0; }
+.quote-saved-row select { width: 100%; min-width: 0; }
+.quote-cb-input { display: flex; gap: 6px; min-width: 0; }
+.quote-cb-input input { flex: 1; min-width: 0; }
+.quote-delete { display: inline-flex; align-items: center; gap: 4px; justify-self: start; padding: 8px 0; }
+.quote-delete:disabled { opacity: .45; cursor: not-allowed; }
+.quote-cb-state { margin: 0; color: var(--color-text-gray); }
+.quote-cb-state.is-both { color: #15803d; font-weight: 600; }
+.quote-status-chip { display: inline-block; white-space: nowrap; background: var(--color-bg-soft); }
+.quote-status.st-facturada { color: #7c3aed; border-color: #7c3aed55; }
 .quote-status.st-facturada { color: var(--color-success); font-weight: 600; }
 
 /* 1/12: barras de Facturación tocables (celular). */

@@ -85,8 +85,18 @@ export function lastInvoices(invoices = [], items = [], max = 10) {
   }
   return invoices.slice(0, max).map((row) => {
     const lines = byInvoice.get(String(row.id)) || [];
-    return { id: row.id, tipo: row.tipo || '', numero: row.numero || '', fecha: String(row.fecha || '').slice(0, 10), company: row.company || '', lines, usd: lines.reduce((sum, line) => sum + line.usd, 0) };
+    const { pv, nro } = splitNumber(row.numero);
+    return { id: row.id, tipo: row.tipo || '', numero: row.numero || '', pv, nro, fecha: String(row.fecha || '').slice(0, 10), company: row.company || '', lines, usd: lines.reduce((sum, line) => sum + line.usd, 0) };
   });
+}
+
+/** 02/12: «0006-00011425» → punto de venta «0006» y número «00011425» (los 4 primeros dígitos son el punto de venta). */
+export function splitNumber(numero = '') {
+  const text = String(numero || '').trim();
+  const match = text.match(/^(\d{1,5})\s*-\s*(\d+)$/);
+  if (match) return { pv: match[1].padStart(4, '0').slice(-4), nro: match[2] };
+  const digits = text.replace(/\D/g, '');
+  return digits.length > 4 ? { pv: digits.slice(0, 4), nro: digits.slice(4) } : { pv: '', nro: text };
 }
 
 /**

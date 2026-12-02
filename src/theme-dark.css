@@ -391,6 +391,8 @@
 :root[data-theme="dark"] .billing-kpi { background: #1c1c1f; }
 :root[data-theme="dark"] .ph-tools details { background: #26262a; }
 :root[data-theme="dark"] .quote-effect { background: #26262a; }
+:root[data-theme="dark"] .quote-invoice-type { background: #26262a; }
+:root[data-theme="dark"] .quote-status-chip { background: #26262a; }
 :root[data-theme="dark"] .stock-row.is-clickable:hover { background: #26262a; }
 :root[data-theme="dark"] .stock-row.is-clickable:focus-visible { background: #26262a; }
 :root[data-theme="dark"] .stock-columnas-menu { background: #26262a; }
@@ -555,6 +557,9 @@
 :root[data-theme="dark"] .purchase-status.st-recibida_parcial { color: #b4b5b9; }
 :root[data-theme="dark"] .entregas-parciales .ep-sug { color: #b4b5b9; }
 :root[data-theme="dark"] .entregas-parciales .ep-motivo { color: #b4b5b9; }
+:root[data-theme="dark"] .quote-list-gap { color: #b4b5b9; }
+:root[data-theme="dark"] .quote-cb-state.is-both { color: #b4b5b9; }
+:root[data-theme="dark"] .quote-status.st-facturada { color: #b4b5b9; }
 :root[data-theme="dark"] .temp.caliente { color: #b4b5b9; }
 :root[data-theme="dark"] .viewas-strip { color: #b4b5b9; }
 :root[data-theme="dark"] .tm-ok { color: #b4b5b9; }
@@ -959,6 +964,8 @@
   :root:not([data-theme="light"]) .billing-kpi { background: #1c1c1f; }
   :root:not([data-theme="light"]) .ph-tools details { background: #26262a; }
   :root:not([data-theme="light"]) .quote-effect { background: #26262a; }
+  :root:not([data-theme="light"]) .quote-invoice-type { background: #26262a; }
+  :root:not([data-theme="light"]) .quote-status-chip { background: #26262a; }
   :root:not([data-theme="light"]) .stock-row.is-clickable:hover { background: #26262a; }
   :root:not([data-theme="light"]) .stock-row.is-clickable:focus-visible { background: #26262a; }
   :root:not([data-theme="light"]) .stock-columnas-menu { background: #26262a; }
@@ -1123,6 +1130,9 @@
   :root:not([data-theme="light"]) .purchase-status.st-recibida_parcial { color: #b4b5b9; }
   :root:not([data-theme="light"]) .entregas-parciales .ep-sug { color: #b4b5b9; }
   :root:not([data-theme="light"]) .entregas-parciales .ep-motivo { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .quote-list-gap { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .quote-cb-state.is-both { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .quote-status.st-facturada { color: #b4b5b9; }
   :root:not([data-theme="light"]) .temp.caliente { color: #b4b5b9; }
   :root:not([data-theme="light"]) .viewas-strip { color: #b4b5b9; }
   :root:not([data-theme="light"]) .tm-ok { color: #b4b5b9; }

@@ -11,9 +11,12 @@ export async function readPages(query, { size = 1000, parallel = 4, max = 100000
   };
   const rows = await page(0);
   if (rows.length < size) return rows;
-  for (let from = size; from < max; from += size * parallel) {
+  // La segunda tanda pide 2 páginas (la mayoría de las tablas tiene 2 o 3) y las siguientes de a `parallel`:
+  // así casi no se piden páginas de más.
+  let batch = Math.min(2, parallel);
+  for (let from = size; from < max; from += size * batch, batch = parallel) {
     const starts = [];
-    for (let index = 0; index < parallel && from + index * size < max; index += 1) starts.push(from + index * size);
+    for (let index = 0; index < batch && from + index * size < max; index += 1) starts.push(from + index * size);
     const pages = await Promise.all(starts.map(page));
     for (const data of pages) {
       rows.push(...data);

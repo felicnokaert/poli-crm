@@ -67,6 +67,6 @@ test('la precarga baja primero las de uso diario y después las pesadas, de a un
   const make = (label, options) => lazyNamed(async () => { order.push(label); return { Hola }; }, 'Hola', options);
   make('pesada', { preload: false });
   make('diaria');
-  await preloadScreens({ laterDelayMs: 0 });
+  await preloadScreens({ laterDelayMs: 0, laterGapMs: 0 });
   assert.ok(order.indexOf('diaria') < order.indexOf('pesada'), order.join(','));
 });

@@ -54,21 +54,23 @@ export function lazyNamed(loader, name, { preload = true, retryMs = 400, onGiveU
 
 const idle = (fn) => (globalThis.requestIdleCallback || ((callback) => setTimeout(callback, 200)))(fn);
 
-function runQueue(list) {
+function runQueue(list, gapMs = 0) {
   const queue = [...new Set(list)];
   return new Promise((resolve) => {
     const next = () => {
       const warm = queue.shift();
       if (!warm) { resolve(); return; }
-      warm().finally(() => idle(next));
+      warm().finally(() => (gapMs ? setTimeout(() => idle(next), gapMs) : idle(next)));
     };
     next();
   });
 }
 
 // Baja en segundo plano las pantallas de uso diario y después el resto. Devuelve una promesa (para las pruebas).
-export function preloadScreens({ laterDelayMs = 3000 } = {}) {
+// Las pesadas esperan un rato y van con una pausa entre una y otra: así no le sacan señal a los datos de la
+// pantalla que la persona acaba de abrir (medido con 4G lento: sin la espera, Productos tardaba más en llenarse).
+export function preloadScreens({ laterDelayMs = 8000, laterGapMs = 400 } = {}) {
   return runQueue(SOON)
     .then(() => new Promise((resolve) => setTimeout(resolve, laterDelayMs)))
-    .then(() => runQueue(LATER));
+    .then(() => runQueue(LATER, laterGapMs));
 }

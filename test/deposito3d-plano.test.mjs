@@ -52,3 +52,46 @@ test('3D desde el plano: productos en su rack, zona P en la losa, zona sin rack 
   assert.equal(sinLosa.edificio.losa, null);
   assert.equal(sinLosa.fueraDeLugar, 6, 'sin losa, lo de P también queda fuera de lugar');
 });
+
+test('editor 2/12: espacio libre a cada lado, fijar la distancia (pasillo de 3 m) y la losa no cuenta', async () => {
+  const { distancias, fijarDistancia } = await import('../src/logistica/deposito3d-plano.mjs');
+  const plano = { ancho: 17, largo: 45, objetos: [
+    { id: 'a', tipo: 'rack', x: 1, z: 20, rot: 0, largo: 10, prof: 1 },
+    { id: 'b', tipo: 'rack', x: 5, z: 20, rot: 0, largo: 10, prof: 2 },
+    { id: 'l', tipo: 'losa', x: 11.5, z: 20, rot: 90, largo: 11, prof: 5 },
+  ] };
+  const d = distancias(plano.objetos[1], plano);
+  assert.equal(d.izquierda, 2.5, 'de 1,5 (borde de a) a 4 (borde de b)');
+  assert.equal(d.derecha, 11, 'la losa es otro piso: no tapa');
+  assert.deepEqual([d.fondo, d.frente], [15, 20]);
+  const movido = fijarDistancia(plano.objetos[1], 'izquierda', '3', plano);
+  assert.equal(movido.x, 5.5);
+  assert.equal(distancias(movido, { ...plano, objetos: [plano.objetos[0], movido] }).izquierda, 3);
+  assert.equal(fijarDistancia(plano.objetos[1], 'izquierda', 'x', plano), plano.objetos[1], 'valor raro no mueve');
+});
+
+test('editor 2/12: mover en grupo sin salir del galpón, separar parejo, alinear y pegar copias', async () => {
+  const { moverGrupo, separar, alinear, pegar, caja, ejeDe } = await import('../src/logistica/deposito3d-plano.mjs');
+  const plano = { ancho: 17, largo: 45, objetos: [
+    { id: 'a', tipo: 'rack', x: 2, z: 20, rot: 0, largo: 9, prof: 1 },
+    { id: 'b', tipo: 'rack', x: 4, z: 22, rot: 0, largo: 9, prof: 1 },
+    { id: 'c', tipo: 'rack', x: 9, z: 18, rot: 0, largo: 9, prof: 2 },
+  ] };
+  const ids = ['a', 'b', 'c'];
+  const lejos = moverGrupo(plano.objetos, ids, -50, 0, plano);
+  assert.equal(caja(lejos[0]).x0, 0, 'el grupo frena entero contra la pared');
+  assert.equal(lejos[1].x - lejos[0].x, 2, 'y no se deforma');
+  assert.equal(ejeDe(plano.objetos), 'x');
+  const sep = separar(plano.objetos, ids, 3, plano);
+  const cs = sep.map(caja);
+  assert.equal(sep[0].x, 2, 'el primero no se mueve');
+  assert.equal(Math.round((cs[1].x0 - cs[0].x1) * 100) / 100, 3);
+  assert.equal(Math.round((cs[2].x0 - cs[1].x1) * 100) / 100, 3);
+  const al = alinear(plano.objetos, ids, 'fondo').map(caja);
+  assert.ok(al.every((c) => c.z0 === al[0].z0), 'todos con el mismo fondo');
+  const copias = pegar(plano.objetos.slice(0, 2), plano, 1);
+  assert.equal(copias.length, 2);
+  assert.ok(copias.every((o) => !ids.includes(o.id)), 'ids nuevos');
+  assert.ok(copias.every((o) => caja(o).x1 <= 17 && caja(o).x0 >= 0), 'adentro del galpón');
+  assert.equal(copias[0].largo, 9, 'mismas medidas');
+});

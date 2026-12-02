@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CHANNELS, initialState, registerChannels, today } from "../app-shared";
 import {
   completeTasksThrough,
+  loadKnownInboundEventIds,
   loadMyChannels,
   loadOnlineState,
   mergeWorkspaceState,
@@ -10,6 +11,7 @@ import {
   supabase,
   workspaceStatesEqual,
 } from "../online";
+import { needsDismissedPrune, pruneDismissedInboxIds, pruneOldMergeLogs } from "../workspace.mjs";
 import { resolveChannels } from "../user-channels.mjs";
 import { isIgnoredWhatsAppContact } from "../whatsapp-threads.mjs";
 import { findClientByWhatsApp } from "../client-contacts.mjs";
@@ -211,6 +213,9 @@ export function useWorkspaceSync(data, setData) {
       setData(initialState);
     }
     let active = true;
+    // 2/12: lo que quedó en pantalla al cargar, para la limpieza de «mensajes descartados» de unos segundos después.
+    let shown = null;
+    let pruneTimer = null;
     setSyncStatus("Sincronizando…");
     // Primero los canales (si falla o la tabla no existe, queda el mapa fijo
     // de siempre) y recien despues el estado, que filtra eventos por canal.
@@ -231,9 +236,12 @@ export function useWorkspaceSync(data, setData) {
         }
         // Con la copia local en pantalla, lo que se tocó mientras tanto no se pierde: se une con lo de la base.
         setData((current) => {
-          const next = showingLocal.current
+          // 2/12: los registros de fusiones viejos se sacan acá, DESPUÉS de unir con la copia de este navegador
+          // (si no, la copia local los volvería a traer). Si cambió algo, el guardado de después lo sube una vez.
+          const next = pruneOldMergeLogs(showingLocal.current
             ? onlyMyChannels(mergeWorkspaceState(current, nextState), channelsRef.current)
-            : nextState;
+            : nextState);
+          shown = next;
           // 02/12 (velocidad): si lo que quedó en pantalla es igual a lo guardado, no se vuelve a subir.
           if (alreadySaved({ next, stored: loaded.stored, dirty })) savedRef.current = { data: next, attempt: saveAttemptRef.current };
           return next;
@@ -242,6 +250,13 @@ export function useWorkspaceSync(data, setData) {
         setOutboundStatusEvents(statusEvents);
         setLoadedUserId(userId);
         setSyncStatus("Sincronizado");
+        // Descartes de mensajes que ya no existen: solo si la lista es muy larga, y sin frenar la apertura.
+        pruneTimer = setTimeout(() => {
+          if (!active || !needsDismissedPrune(shown)) return;
+          loadKnownInboundEventIds()
+            .then((ids) => { if (active) setData((current) => pruneDismissedInboxIds(current, ids)); })
+            .catch(() => {});
+        }, 6000);
       })
       .catch(() => active && setSyncStatus("Error al cargar"));
 
@@ -285,6 +300,7 @@ export function useWorkspaceSync(data, setData) {
       .subscribe();
     return () => {
       active = false;
+      clearTimeout(pruneTimer);
       supabase.removeChannel(channel);
       supabase.removeChannel(workspaceChannel);
     };

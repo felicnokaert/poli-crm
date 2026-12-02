@@ -42,7 +42,7 @@ const options = { now: () => NOW, pause: 0 };
 
 test('comprobanteRow guarda el encabezado y descarta lo que no tiene id', () => {
   const row = comprobanteRow({ Id: 7, TipoFc: 'FCA', Numero: '0001-00000007', FechaEmision: '2025-03-04T00:00:00', IdCliente: 3, RazonSocial: ' ACME ', Total: '1210.5', Saldo: 0 }, 'POLIPLAST');
-  assert.deepEqual({ ...row, raw: undefined, synced_at: undefined }, { company: 'POLIPLAST', id: '7', tipo: 'FCA', numero: '0001-00000007', fecha: '2025-03-04', cliente_id: '3', cliente: 'ACME', total: 1210.5, saldo: 0, raw: undefined, synced_at: undefined });
+  assert.deepEqual({ ...row, raw: undefined, synced_at: undefined }, { company: 'POLIPLAST', id: '7', tipo: 'FCA', numero: '0001-00000007', fecha: '2025-03-04', cliente_id: '3', cliente: 'ACME', total: 1210.5, saldo: 0, moneda: null, tc: null, vendedor: null, pv: null, neto: null, raw: undefined, synced_at: undefined });
   assert.equal(comprobanteRow({ TipoFc: 'FCA' }, 'POLIPLAST'), null);
   assert.equal(comprobanteRow({ Id: 8, TipoFc: 'FCB', Origen: 'MercadoLibre' }, 'COMARG'), null, 'lo de Mercado Libre ya está en su panel');
   assert.equal(comprobanteRow({ Id: 9, TipoFc: 'FCB', Origen: 'MercadoPago' }, 'COMARG'), null);
@@ -52,6 +52,15 @@ test('comprobanteRow entiende los importes en formato argentino ("39.025,52")', 
   const row = comprobanteRow({ Id: 10, TipoFc: 'FCB', FechaEmision: '2026-10-20', RazonSocial: 'ACME', ImporteTotalNeto: '39.025,52', Saldo: '1.000,50' }, 'COMARG');
   assert.equal(row.total, 39025.52);
   assert.equal(row.saldo, 1000.5);
+});
+
+test('comprobanteRow llena las columnas propias (moneda, dólar, vendedor, punto de venta y neto sin IVA)', () => {
+  const row = comprobanteRow({ Id: 11, TipoFc: 'FCA', FechaEmision: '2026-12-01', RazonSocial: 'ACME', ImporteTotalNeto: '1.188.000,00', ImporteTotalBruto: '981.818,18', IDMoneda: 57213, TipoDeCambio: '1510', IDVendedor: 25011, PuntoVenta: 20457 }, 'POLIPLAST');
+  assert.equal(row.total, 1188000, 'ImporteTotalNeto es el total CON IVA');
+  assert.equal(row.neto, 981818.18, 'ImporteTotalBruto es el neto SIN IVA');
+  assert.deepEqual([row.moneda, row.tc, row.vendedor, row.pv], ['57213', '1510', '25011', '20457']);
+  const vacio = comprobanteRow({ Id: 12, TipoFc: 'FCA', Total: 10 }, 'POLIPLAST');
+  assert.deepEqual([vacio.moneda, vacio.tc, vacio.vendedor, vacio.pv, vacio.neto], [null, null, null, null, null]);
 });
 
 test('una memoria a medio camino sigue desde su fecha', async () => {

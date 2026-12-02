@@ -5,6 +5,8 @@ import { NAV_GROUPS } from "./AppSidebar.jsx";
 import { AccessTree } from "./AccessTree.jsx";
 import { changesCount, overrideChanges, overridesFromRows } from "./team-access.mjs";
 import { ROLES, ROLES_PENDING_DB } from "./poliplast-app-plan.mjs";
+import { RoleProfiles } from "./RoleProfiles.jsx";
+import { useRoleAccess } from "./role-access-store.js";
 
 const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—");
 const DAY = 86400000;
@@ -19,6 +21,8 @@ export function AdminUsers({ supabase, session, adminEmails = [] }) {
   const [open, setOpen] = useState("");
   const [message, setMessage] = useState("");
   const [busyId, setBusyId] = useState("");
+  const [showProfiles, setShowProfiles] = useState(false);
+  const roleStore = useRoleAccess({ online: Boolean(supabase?.from), supabase, email: session?.user?.email || "" });
 
   async function load() {
     const { data, error } = await supabase.rpc("admin_list_users");
@@ -123,9 +127,13 @@ export function AdminUsers({ supabase, session, adminEmails = [] }) {
         <div>
           <span className="eyebrow">Solo para Felipe</span>
           <h2><Users size={18} /> Equipo y cuentas {users ? `(${users.length})` : ""}</h2>
-          <p>Quién se registró en la app y qué ve cada persona. En "Qué ve" tildás o destildás módulos y submódulos, ordenados por familia como en el menú . Cada persona tiene un perfil (Comercial, Jefe de depósito, Expedición, Administrativo o Administrador) y arranca viendo lo de ese perfil; los módulos nuevos arrancan apagados. Ojo: el perfil «Administrador» ve todos los módulos, pero las funciones de administrador de verdad (Precios y condiciones, borrar usuarios, conexiones, Por revisar) siguen siendo solo de Felipe y Yuliani. Esto oculta pantallas y pestañas; los datos delicados además los protege la base.</p>
+          <p>Quién se registró en la app y qué ve cada persona. En "Qué ve" tildás o destildás módulos y submódulos, ordenados por familia como en el menú . Cada persona tiene un perfil y arranca viendo lo de ese perfil (lo que ve cada perfil se cambia en «Perfiles»); encima se le puede sumar o sacar algo a mano. Ojo: el perfil «Administrador» ve todos los módulos, pero las funciones de administrador de verdad (Precios y condiciones, borrar usuarios, conexiones, Por revisar) siguen siendo solo de Felipe y Yuliani. Esto oculta pantallas y pestañas; los datos delicados además los protege la base.</p>
         </div>
       </div>
+      <button type="button" className="secondary" aria-expanded={showProfiles} onClick={() => setShowProfiles(!showProfiles)}>
+        {showProfiles ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Perfiles: qué ve cada uno
+      </button>
+      {showProfiles && <RoleProfiles groups={NAV_GROUPS} changes={roleStore.changes} onSave={roleStore.save} people={Object.values(roles).map((role) => ({ role }))} />}
       {message && <div className="system-message">{message}</div>}
       {users === null && <p className="muted">Cargando…</p>}
       {users && users.length === 0 && !message && <p className="muted">No hay usuarios para mostrar.</p>}
@@ -169,7 +177,7 @@ export function AdminUsers({ supabase, session, adminEmails = [] }) {
                 {expanded && (
                   <div className="admin-user-access">
                     <AccessTree person={person} groups={NAV_GROUPS} onChange={(next) => saveAccess(user, next)} />
-                    {changes > 0 && <button type="button" className="ghost" onClick={() => resetAccess(user)}>{roleLabel ? `Volver a lo del rol (${roleLabel})` : "Restablecer: sin cambios a mano"}</button>}
+                    {changes > 0 && <button type="button" className="ghost" onClick={() => resetAccess(user)}>{roleLabel ? `Volver a lo del perfil (${roleLabel})` : "Restablecer: sin cambios a mano"}</button>}
                   </div>
                 )}
               </article>

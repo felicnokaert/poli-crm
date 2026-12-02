@@ -93,6 +93,19 @@ export async function loadOnlineState(userId, allowedChannels = ['general']) {
   };
 }
 
+// Los event_id de los mensajes entrantes que esta cuenta puede leer (solo el id, de a páginas). Lo usa la limpieza de
+// «mensajes descartados» (pruneDismissedInboxIds): un descarte de un mensaje que ya no existe no sirve para nada.
+export async function loadKnownInboundEventIds() {
+  const ids = new Set();
+  for (let from = 0; from < 50000; from += 1000) {
+    const { data, error } = await supabase.from('whatsapp_events').select('event_id').eq('direction', 'inbound').order('event_id').range(from, from + 999);
+    if (error) throw error;
+    for (const row of data || []) ids.add(row.event_id);
+    if ((data || []).length < 1000) break;
+  }
+  return ids;
+}
+
 // Ultima corrida del mantenimiento diario, leida de una tabla que solo escribe
 // el servidor (ver supabase/migrations/20260925190000_add_crm_system_status.sql)
 // - a diferencia de workspace_states.data, ningun guardado del navegador puede

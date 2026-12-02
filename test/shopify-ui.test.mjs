@@ -37,3 +37,21 @@ test('Shopify: sin tablas o sin datos explica cómo conectarlo (solo el admin ve
   await waitFor(() => screen.getByText('Conectar Shopify'));
   assert.equal(screen.queryByText(/Admin API access token/), null);
 });
+
+// 02/12 (velocidad): al volver a entrar se ve lo último leído en el acto (y se refresca por detrás), no el cartel de carga.
+test('Shopify: la segunda vez que se abre muestra lo último leído sin esperar', async () => {
+  const supabase = fake({
+    shopify_products: [{ id: 'p1', title: 'Balde plástico 20 L', status: 'ACTIVE', description_length: 10, media_count: 1 }],
+    shopify_variants: [{ id: 'v1', product_id: 'p1', sku: 'BA-20', price: 10000, inventory_quantity: 10, options: [] }],
+    shopify_daily: [],
+  });
+  render(React.createElement(ShopifyBoard, { supabase, isAdmin: false }));
+  await waitFor(() => screen.getByText('Productos activos'));
+  cleanup();
+  render(React.createElement(ShopifyBoard, { supabase, isAdmin: false }));
+  assert.ok(screen.getByText('Productos activos'), 'tiene que verse de entrada, sin esperar a la base');
+  // Otra cuenta (otro cliente de la base) no ve lo de la anterior.
+  cleanup();
+  render(React.createElement(ShopifyBoard, { supabase: fake({}), isAdmin: false }));
+  assert.ok(!screen.queryByText('Productos activos'));
+});

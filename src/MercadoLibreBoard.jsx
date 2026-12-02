@@ -375,11 +375,11 @@ function Listings({ items, accounts, nickname, questionCounts, seller, issue, se
 
 export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, canSeeAds = false, hiddenTabs = null, email = "", ads = {}, onAdsChange = () => {} }) {
   // 02/12 (velocidad): lo último leído queda en memoria; al volver a entrar se ve en el acto y se refresca por detrás.
-  const [accounts, setAccounts] = useState(() => lastBoard?.accounts || []);
-  const [items, setItems] = useState(() => lastBoard?.items || null);
-  const [metricRows, setMetricRows] = useState(() => lastBoard?.metricRows || []);
-  const [questionCounts, setQuestionCounts] = useState(() => lastBoard?.questionCounts || {});
-  useEffect(() => { if (items) lastBoard = { accounts, items, metricRows, questionCounts }; }, [accounts, items, metricRows, questionCounts]);
+  const [accounts, setAccounts] = useState(() => (lastBoard?.supabase === supabase ? lastBoard.accounts : null) || []);
+  const [items, setItems] = useState(() => (lastBoard?.supabase === supabase ? lastBoard.items : null) || null);
+  const [metricRows, setMetricRows] = useState(() => (lastBoard?.supabase === supabase ? lastBoard.metricRows : null) || []);
+  const [questionCounts, setQuestionCounts] = useState(() => (lastBoard?.supabase === supabase ? lastBoard.questionCounts : null) || {});
+  useEffect(() => { if (items?.length && supabase) lastBoard = { supabase, accounts, items, metricRows, questionCounts }; }, [supabase, accounts, items, metricRows, questionCounts]);
   const [error, setError] = useState("");
   // Desde el Centro de mejoras se abre directo en Publicaciones filtradas (o en "Qué mejorar").
   const opened = useMemo(() => { try { const key = sessionStorage.getItem("poliplast-open-ml"); sessionStorage.removeItem("poliplast-open-ml"); return key || ""; } catch { return ""; } }, []);
@@ -417,7 +417,7 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
         setMetricRows(metrics.data || []);
       } catch {
         // Si ya hay algo en pantalla (lo último leído), se deja: no se reemplaza por un error.
-        if (!lastBoard) { setError("No se pudieron cargar los datos de Mercado Libre."); setItems([]); }
+        if (lastBoard?.supabase !== supabase) { setError("No se pudieron cargar los datos de Mercado Libre."); setItems([]); }
       }
     })();
   }, [supabase, reload]);

@@ -1,0 +1,119 @@
+// Gerencia v2 (02/12): lecturas de las pestañas. Solo lee. Lo que piden dos pestañas (ventas de un período, saldos, la
+// lista del equipo) se lee UNA vez y se comparte unos minutos (remember de read-pages.mjs).
+import { loadSellerStats } from "./seller-stats-data.js";
+import { readPages, remember } from "./read-pages.mjs";
+import { withoutDrafts } from "./contabilium-draft.mjs";
+import { conteoDb } from "./logistica/conteo-db.js";
+import { diagnosticar } from "./logistica/reclamos-causas.mjs";
+import { cargarTamboresMaquinas } from "./tambores-datos.js";
+import { contabiliumIndex } from "./stock-sheet.mjs";
+import { pricesBySku } from "./stock-prices.mjs";
+import { tablaStock } from "./gerencia-model.mjs";
+
+const TTL = 5 * 60 * 1000;
+// Dólar BNA (el mismo /api/dolar de Productos y Stock).
+async function loadDollar() {
+  try {
+    const response = await fetch("/api/dolar");
+    if (!response.ok) return null;
+    const body = await response.json();
+    return Number(body?.rate) > 0 ? { rate: Number(body.rate) } : null;
+  } catch { return null; }
+}
+const nextDay = (day) => { const d = new Date(`${day}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
+
+/** Ventas de Contabilium de un período (vendedores, comprobantes y renglones). */
+export const loadPeriodSales = (supabase, { from, to }) => remember(`gerencia:ventas:${from}:${to}`, () => loadSellerStats(supabase, { from, to }), { ttlMs: TTL });
+
+/** Usuarios de la app (para saber qué vendedor es del equipo). complete = la lista es de TODOS (si no, se usan los mails
+ *  cargados en Datos → Contabilium → Vendedores). Con la función poliplast_equipo_nombres (migración 20261202_gerencia_v2)
+ *  la ve también Gerencia; sin ella, solo un administrador. */
+export const loadTeamUsers = (supabase) => remember("gerencia:equipo", async () => {
+  try {
+    const { data, error } = await supabase.rpc("poliplast_equipo_nombres");
+    if (!error && Array.isArray(data) && data.length) return { users: data, complete: true, withIds: data.some((row) => row.user_id) };
+  } catch { /* sin la función */ }
+  try {
+    const { data, error } = await supabase.from("app_user_roles").select("email,full_name");
+    if (!error && Array.isArray(data) && data.length > 1) return { users: data, complete: true, withIds: false };
+  } catch { /* sin permiso */ }
+  return { users: [], complete: false, withIds: false };
+}, { ttlMs: TTL });
+
+/** Comprobantes con saldo distinto de cero (todas las empresas), sin borradores. */
+export const loadSaldos = (supabase) => remember("gerencia:saldos", () => readPages(() => withoutDrafts(
+  supabase.from("contabilium_comprobantes").select("company,id,numero,cliente_id,cliente,tipo,fecha,total,saldo,moneda").or("saldo.gt.0.5,saldo.lt.-0.5"),
+).order("id")), { ttlMs: TTL });
+
+/** Reclamos de Mercado Libre desde una fecha (con quién preparó y de quién fue, según Logística). */
+export const loadReclamos = (supabase, from, to = "") => remember(`gerencia:reclamos:${from}:${to}`, async () => {
+  const rows = await readPages(() => {
+    let query = supabase.from("ml_reclamos").select("*").gte("fecha", from);
+    if (to) query = query.lt("fecha", nextDay(to));
+    return query.order("claim_id");
+  });
+  return rows.map((row) => ({ ...row, responsable: diagnosticar(row).responsable }));
+}, { ttlMs: TTL });
+
+/** Ventas de POLIOCHO sin factura (COT) desde una fecha: base de la «cuenta promo» (a definir con Felipe). */
+export const loadPoliochoCot = (supabase, from) => remember(`gerencia:promo:${from}`, async () => {
+  const rows = await readPages(() => withoutDrafts(supabase.from("contabilium_comprobantes").select("id,total,saldo,fecha").eq("company", "POLIOCHO").like("tipo", "COT%").gte("fecha", from)).order("id"));
+  return { cantidad: rows.length, total: rows.reduce((sum, row) => sum + (Number(row.total) || 0), 0), saldo: rows.reduce((sum, row) => sum + Math.max(0, Number(row.saldo) || 0), 0) };
+}, { ttlMs: TTL });
+
+// ── Equipo ─────────────────────────────────────────────────────────────────────────────────────────────────────
+/** Escaneos de etiquetas del período (base de conteo, la misma que lee Etiquetas → Cortes). */
+export const loadScans = (from, to) => remember(`gerencia:escaneos:${from}:${to}`, () => {
+  const db = conteoDb();
+  return readPages(() => db.from("etq_escaneos").select("envio,por,creado,estado,lineas").gte("creado", `${from}T03:00:00Z`).lt("creado", `${nextDay(to)}T03:00:00Z`).order("creado"), { max: 40000 });
+}, { ttlMs: TTL });
+
+/** Cambios de estado de Entregas del período (impreso, despachado, entregado), con el operario. */
+export const loadDespachos = (supabase, from, to) => remember(`gerencia:despachos:${from}:${to}`, () => readPages(() => supabase.from("entregas_eventos")
+  .select("id,tipo,a_estado,operador,user_email,created_at").eq("tipo", "estado").in("a_estado", ["impreso", "despachado", "entregado"])
+  .gte("created_at", `${from}T03:00:00Z`).lt("created_at", `${nextDay(to)}T03:00:00Z`).order("id")), { ttlMs: TTL });
+
+/** Cobros de PoliRecibos del período (quién los cargó y quién los confirmó). Si el esquema recibos no está a la vista,
+ *  devuelve null (la tarjeta lo dice). */
+export const loadRecibosEquipo = (supabase, from, to) => remember(`gerencia:recibos:${from}:${to}`, async () => {
+  if (typeof supabase?.schema !== "function") return null;
+  try {
+    const db = supabase.schema("recibos");
+    const pagos = await readPages(() => db.from("pagos").select("id,subido_por,confirmado_por,created_at").gte("created_at", `${from}T03:00:00Z`).lt("created_at", `${nextDay(to)}T03:00:00Z`).order("id"));
+    const { data: perfiles } = await db.from("perfiles").select("user_id,nombre");
+    return { pagos, perfiles: perfiles || [] };
+  } catch { return null; }
+}, { ttlMs: TTL });
+
+/** Presupuestos del cotizador por persona (sales_quotes). Hoy cada uno ve solo los suyos (permiso de la base). */
+export const loadQuotes = (supabase, from, to) => remember(`gerencia:presupuestos:${from}:${to}`, async () => {
+  try {
+    return await readPages(() => supabase.from("sales_quotes").select("id,owner_id,status,created_at").gte("created_at", `${from}T03:00:00Z`).lt("created_at", `${nextDay(to)}T03:00:00Z`).order("id"));
+  } catch { return []; }
+}, { ttlMs: TTL });
+
+// ── Tambores y máquinas como tabla ─────────────────────────────────────────────────────────────────────────────
+/** Lo mismo que la tarjeta «Tambores / Máquinas y repuestos» (cargarTamboresMaquinas) + stock de Contabilium, precio de
+ *  lista, precio de Contabilium y costo (las mismas fuentes que Stock: pricesBySku y v_costo_sku). Solo de esos SKU. */
+export async function loadTablaStock(supabase) {
+  const grupos = await cargarTamboresMaquinas(supabase);
+  const skus = [...new Set([...grupos.tambores, ...grupos.maquinas].map((row) => row.sku))];
+  const chunks = (list, size = 150) => { const out = []; for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size)); return out; };
+  const safe = (promise, fallback) => Promise.resolve(promise).then((value) => value, () => fallback);
+  const [cbRow, variants, costs, unique, lists, dollar] = await Promise.all([
+    safe(supabase.from("crm_system_status").select("detail").eq("key", "contabilium-stock").maybeSingle().then(({ data }) => data), null),
+    safe(Promise.all(chunks(skus).map((part) => supabase.from("catalog_variants").select("id,sku,name").in("sku", part).then(({ data }) => data || []))).then((parts) => parts.flat()), []),
+    safe(Promise.all(chunks(skus).map((part) => supabase.from("product_costs").select("sku,cost,currency,source,detail,updated_at,updated_by").in("sku", part).then(({ data }) => data || []))).then((parts) => parts.flat()), []),
+    safe(Promise.all(chunks(skus).map((part) => supabase.from("v_costo_sku").select("sku,costo,moneda,fuente").in("sku", part).then(({ data, error }) => { if (error) throw error; return data || []; }))).then((parts) => parts.flat()), null),
+    safe(supabase.from("price_lists").select("id,name,currency,vat_rate,valid_from,valid_until,status").then(({ data }) => data || []), []),
+    safe(loadDollar(), null),
+  ]);
+  const prices = variants.length
+    ? await safe(Promise.all(chunks(variants.map((v) => v.id)).map((part) => supabase.from("variant_prices").select("price_list_id,variant_id,min_quantity,max_quantity,amount,status").in("variant_id", part).then(({ data }) => data || []))).then((parts) => parts.flat()), [])
+    : [];
+  const today = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+  const priceMap = pricesBySku({ variants, prices, lists, costs, unique, rate: dollar?.rate || 0, today });
+  const filas = tablaStock(grupos, { cb: contabiliumIndex(cbRow?.detail || {}), prices: priceMap });
+  const { data: config } = await safe(supabase.from("stock_sku_config").select("*").in("sku", skus.length ? skus : ["-"]), { data: [] });
+  return { filas, porDefecto: grupos.porDefecto, config: config || [], rate: dollar?.rate || 0 };
+}

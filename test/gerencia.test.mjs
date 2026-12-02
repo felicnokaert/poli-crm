@@ -8,7 +8,7 @@ import { loadJsxModule } from './helpers/load-jsx.mjs';
 
 const { NAV_GROUPS } = await loadJsxModule('src/AppSidebar.jsx');
 const tabIds = (access) => gerenciaTabsFor(access).map((tab) => tab.id);
-const ALL = ['resumen', 'ventas', 'administracion', 'compras-y-stock', 'canales', 'reclamos'];
+const ALL = ['resumen', 'ventas', 'administracion', 'compras-y-stock', 'canales', 'equipo', 'reclamos'];
 
 test('las pestañas de la pantalla y los submódulos del árbol de permisos son los mismos', () => {
   assert.deepEqual(SUBMODULES.gerencia, GERENCIA_SUBMODULES);
@@ -32,7 +32,8 @@ test('de fábrica: Gerencia y administradores ven todo, Jefe de depósito solo R
 
 test('Gerencia completa trae todas las partes; el depósito solo el reporte de reclamos', () => {
   const parts = gerenciaTabsFor({ role: 'gerencia' }).flatMap((tab) => tab.parts.map((part) => part.id));
-  assert.deepEqual(parts, ['resumen', 'vendedores', 'ranking', 'facturacion', 'cobros', 'tambores', 'se-termina', 'compras', 'mercadolibre', 'shopify', 'productos', 'reclamos']);
+  assert.deepEqual(parts, ['resumen', 'vendedores', 'comparacion', 'ranking', 'saldos', 'tesoreria', 'terceros', 'tambores', 'canales', 'equipo', 'reclamos']);
+  assert.ok(!parts.includes('compras') && !parts.includes('se-termina'), 'sin órdenes de compra ni «Se termina»');
   assert.deepEqual(gerenciaTabsFor({ role: 'deposito' })[0].parts.map((part) => part.id), ['reclamos']);
 });
 
@@ -47,8 +48,8 @@ test('Felipe tilda por perfil: sumar Ventas al Jefe de ventas o sacar Reclamos a
 test('si al perfil le sacan el módulo de origen, esa parte no aparece en Gerencia', () => {
   const changes = toggleRoleAccess({}, 'gerencia', 'facturacion');
   const admin = gerenciaTabsFor({ role: 'gerencia', roleChanges: changes }).find((tab) => tab.id === 'administracion');
-  assert.deepEqual(admin.parts.map((part) => part.id), ['cobros']);
-  const noCanales = gerenciaTabsFor({ role: 'gerencia' }, (module) => !['mercadolibre', 'shopify', 'productos'].includes(module));
+  assert.deepEqual(admin.parts.map((part) => part.id), ['tesoreria', 'terceros']);
+  const noCanales = gerenciaTabsFor({ role: 'gerencia' }, (module) => module !== 'mercadolibre');
   assert.ok(!noCanales.some((tab) => tab.id === 'canales'));
 });
 

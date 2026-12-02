@@ -13,20 +13,27 @@ Pedido de Felipe: limpiar los saldos de PoliRecibos y que cada comercial vea y r
 - `recibos.clientes` + `clientes_contabilium` (8.262) dan razón social, CUIT, mails y teléfonos.
 - **Vendedor:** está solo en `public.contabilium_comprobantes.raw->>'IDVendedor'` (el bloque Vendedores de Datos → Contabilium le pone nombre a cada número; 19719 = Felipe). Muchos comprobantes vienen con 0, sin vendedor.
 
-## 2. A quién pertenece cada deuda
+## 2. A quién pertenece cada deuda (decidido por Felipe, 2/12)
 
-En orden, el primero que exista:
-1. **Vendedor del comprobante**: IDVendedor de Contabilium, cruzando por empresa + `contabilium_id`.
-2. **Vendedor habitual del cliente**: el IDVendedor más frecuente en sus facturas de los últimos 12 meses.
-3. **Asignación manual** en la ficha del cliente, que manda sobre las dos anteriores.
-4. Si no hay ninguno: **«Sin comercial»**. Lo ve el administrador para repartirlo.
+**Dueño = el vendedor ASIGNADO al cliente hoy.** Ve la deuda en su lista, en los totales y en el resumen.
+
+El vendedor asignado sale de, en orden:
+1. **Asignación manual** en la ficha del cliente (la carga un administrador o la jefa de ventas).
+2. Si no hay: el **vendedor habitual**, o sea el IDVendedor más frecuente en sus facturas de los últimos 12 meses.
+3. Si tampoco: **«Sin comercial»**. Lo ve el administrador para asignarlo.
+
+**Aviso a quien facturó.** Si la factura con saldo la hizo otra persona (el IDVendedor del comprobante no es el asignado), esa persona también la ve, pero aparte. Va en una sección «Facturas tuyas de clientes de otro», con el nombre del asignado. Así el asignado le puede preguntar «¿qué pasó? ¿por qué está pendiente?».
+- En la fila de la deuda, el asignado ve «Facturó: <nombre>» y un botón **«Preguntarle»**. Arma una consulta interna (nota en la factura + aviso en la campanita de quien facturó, grupo «Clientes»), con el texto listo: «¿Qué pasó con la FCA 0006-… de <cliente>? Figura pendiente por $…».
+- Quien facturó contesta ahí mismo. La respuesta queda en el historial de la factura y le llega al asignado.
+- No se envía nada fuera de la app (ni WhatsApp ni mail) sin que una persona lo decida.
+- La consulta no cambia el dueño ni el saldo.
 
 Tabla nueva `recibos.comerciales_cb` (o `public`, a decidir con Recibos): `email` (cuenta de la app) ↔ `id_vendedor` (IDVendedor de Contabilium) ↔ `empresa`. Una persona puede tener un número distinto en cada empresa (ej. Felipe: 19719 en POLIPLAST, ¿18003 en POLIOCHO?). La carga un administrador, desde la misma pantalla de Vendedores.
 
 ## 3. Seguridad (RLS), no solo pantalla
 
 - Vista o función `recibos.saldos_por_comercial` con **security invoker**.
-- Un comercial ve solo las filas cuyo `id_vendedor` está asociado a su mail en `comerciales_cb`. La política usa `(select auth.email())` y `(select is_poliplast_role_admin())`, envueltas en `select`, como pide la regla de rendimiento.
+- Un comercial ve las filas de los clientes que tiene asignados y, aparte, las facturas que hizo él (su IDVendedor en `comerciales_cb`) de clientes asignados a otro. Las políticas de recibos ya usan `recibos_puede()`: esta vista se suma a ese mismo esquema. La política usa `(select auth.email())` y `(select is_poliplast_role_admin())`, envueltas en `select`, como pide la regla de rendimiento.
 - Administradores, gerencia y jefa de ventas ven todo.
 - Expedición nunca ve esto.
 - Probar con una cuenta de comercial de prueba (`poliplast-simulate-member` no alcanza, porque la RLS es de la base).
@@ -60,6 +67,6 @@ Antes de mostrárselo a los comerciales:
 
 ## 7. Preguntas para Felipe
 
-- ¿La deuda de un cliente es del comercial que hizo la factura o del que tiene asignado el cliente hoy?
+- ~~¿La deuda es de quien facturó o del asignado?~~ Resuelto el 2/12: del asignado, con aviso a quien facturó (sección 2).
 - ¿Yuliani (jefa de ventas) ve todo? ¿Gerencia también?
 - ¿Desde cuántos días de atraso se considera «vencido» para avisar?

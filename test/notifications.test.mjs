@@ -19,3 +19,11 @@ test('Campanita: sin el módulo de tareas no aparecen tareas; lo leído se junta
   assert.equal(items.length, 0);
   assert.deepEqual(mergeWorkspaceState({ notificationsRead: ['a'] }, { notificationsRead: ['b'] }).notificationsRead.sort(), ['a', 'b']);
 });
+
+test('clientes sin teléfono: aviso informativo, uno por mes (02/12)', async () => {
+  const { buildNotifications } = await import('../src/notifications.mjs');
+  const items = buildNotifications({ noPhone: 3, today: '2026-12-02' });
+  const item = items.find((entry) => entry.id === 'nophone:2026-12');
+  assert.equal(item.kind, 'info');
+  assert.match(item.title, /3 clientes de tu cartera sin teléfono/);
+});

@@ -96,7 +96,8 @@ export function Deposito3D({ supabase = null, deposito = "", puedeEditar = false
   const [guardando, setGuardando] = useState(false);
   const [avisoPlano, setAvisoPlano] = useState("");
   const dibujo = useMemo(() => (modelo ? maquetaPlano(modelo, medidas, plano) : null), [modelo, medidas, plano]);
-  const todos = modelo ? [...modelo.zonas.flatMap((z) => z.pasillos), ...modelo.sinUbicar] : [];
+  // 02/12: las listas salen del dibujo (con lo ubicado a mano en su lugar)
+  const todos = dibujo?.listas || (modelo ? [...modelo.zonas.flatMap((z) => z.pasillos), ...modelo.sinUbicar] : []);
   const actual = todos.find((p) => p.id === elegido) || null;
   useEffect(() => { setElegido(""); setEditando(false); setAvisoPlano(""); }, [dep]);
 
@@ -111,10 +112,10 @@ export function Deposito3D({ supabase = null, deposito = "", puedeEditar = false
       </div>
       {!datos ? <p className="muted">Leyendo conteos y ubicaciones…</p> : datos.error ? <p className="form-notice">No se pudo leer la app de conteo ({datos.error}).</p> : (
         <>
-          <p className="small d3-resumen">{modelo.total} productos contados · {modelo.ubicados} con zona y pasillo · {modelo.total - modelo.ubicados} sin ubicar{modelo.total && modelo.ubicados === 0 ? " (todavía no hay zonas y pasillos cargados: se cargan en Etiquetas → Pendientes → Qué falta preparar → Editar)" : ""}</p>
+          <p className="small d3-resumen">{modelo.total} productos contados · {modelo.ubicados} con zona y pasillo · {dibujo ? dibujo.sinUbicar : modelo.total - modelo.ubicados} sin ubicar{modelo.total && modelo.ubicados === 0 && (dibujo ? dibujo.sinUbicar : 1) > 0 ? " (todavía no hay zonas y pasillos cargados: se cargan en Etiquetas → Pendientes → Qué falta preparar → Editar)" : ""}</p>
           {puedeEditar && !editando ? <div className="d3-editar-fila"><button type="button" className="secondary" onClick={() => { setEditando(true); setAvisoPlano(""); }}>✏️ Editar el plano</button>{!enBase ? <span className="muted small">(por ahora se guarda en este equipo)</span> : null}{avisoPlano ? <span className="small">{avisoPlano}</span> : null}</div> : null}
           {editando ? (
-            <EditorPlano key={`${dep}-${guardado ? "g" : "o"}`} plano={plano} original={original} medidas={medidas} guardando={guardando} aviso={avisoPlano}
+            <EditorPlano key={`${dep}-${guardado ? "g" : "o"}`} modelo={modelo} plano={plano} original={original} medidas={medidas} guardando={guardando} aviso={avisoPlano}
               onSalir={() => setEditando(false)}
               onGuardar={async (nuevo) => { setGuardando(true); const msg = await guardar(nuevo, quien); setGuardando(false); setAvisoPlano(msg || "Plano guardado."); if (!msg || msg.startsWith("Guardado")) setEditando(false); }} />
           ) : null}

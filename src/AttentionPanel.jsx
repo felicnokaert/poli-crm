@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { CircleCheck, RefreshCw, TriangleAlert } from "lucide-react";
+import { CircleCheck, TriangleAlert } from "lucide-react";
+import { RefreshButton } from "./RefreshButton.jsx";
 import { adminFetch } from "./admin-api.mjs";
 import { useConfirm } from "./ConfirmDialog";
 import { SEVERITY_LABEL, groupAlerts } from "./crm-alerts.mjs";
@@ -18,10 +19,12 @@ function openAlert(link = {}, onNavigate) {
 }
 
 // "Qué atender hoy" (24/10): lo que dejó el servidor en crm_alerts, ordenado por gravedad y con los días que lleva cada una.
+// 02/12 (Felipe: «es de tareas y personal, no lo quiero en otros lados»): solo en Inicio; «Ver todas» lo despliega ahí mismo.
 export function AttentionPanel({ supabase, session, isAdmin, onNavigate, compact = false }) {
   const [rows, setRows] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [all, setAll] = useState(false);
   const confirm = useConfirm();
 
   async function load() {
@@ -61,17 +64,17 @@ export function AttentionPanel({ supabase, session, isAdmin, onNavigate, compact
   if (rows === null) return null;
   const groups = groupAlerts(rows);
   if (!groups.total && !isAdmin && compact) return null;
-  const shown = compact ? ["alta", "media"] : ["alta", "media", "baja"];
+  const short = compact && !all;
+  const shown = short ? ["alta", "media"] : ["alta", "media", "baja"];
+  const takenAt = rows.map((row) => row.last_seen).filter(Boolean).sort().at(-1);
   return (
     <section className="panel attention-panel" aria-label="Qué atender hoy">
       <div className="panel-head">
-        <div><span className="eyebrow">Se actualiza sola cada día · nada se cambia solo</span><h2>Qué atender hoy</h2></div>
-        {isAdmin && (
-          <div className="attention-actions">
-            <button type="button" className="ghost" disabled={busy} onClick={refresh}><RefreshCw size={15} /> {busy ? "Un momento…" : "Actualizar"}</button>
-            {!compact && <button type="button" className="ghost" disabled={busy} onClick={sendPlan}>Crear plan en Trello</button>}
-          </div>
-        )}
+        <div><h2>Qué atender hoy</h2></div>
+        <div className="attention-actions">
+          <RefreshButton onClick={isAdmin ? refresh : null} busy={busy} at={takenAt} />
+          {isAdmin && !short && <button type="button" className="ghost" disabled={busy} onClick={sendPlan}>Crear plan en Trello</button>}
+        </div>
       </div>
       {message && <p className="muted small">{message}</p>}
       {!groups.total && <p className="muted small"><CircleCheck size={14} /> Nada urgente por ahora.{isAdmin ? " Si recién se publicó, tocá Actualizar." : ""}</p>}
@@ -79,7 +82,7 @@ export function AttentionPanel({ supabase, session, isAdmin, onNavigate, compact
         <div key={severity} className={`attention-group attention-${severity}`}>
           <h3>{SEVERITY_LABEL[severity]} ({groups[severity].length})</h3>
           <ul className="ml-alerts">
-            {groups[severity].slice(0, compact ? 5 : 30).map((alert) => (
+            {groups[severity].slice(0, short ? 5 : 30).map((alert) => (
               <li key={`${alert.type}|${alert.entity_id}`} className={severity === "alta" ? "is-urgent" : ""}>
                 <TriangleAlert size={16} aria-hidden="true" />
                 <span><strong>{alert.title}</strong>{alert.days >= 1 && <small className="muted"> · hace {alert.days} {alert.days === 1 ? "día" : "días"}</small>}{alert.detail ? <small className="muted"> · {alert.detail}</small> : null}</span>
@@ -87,9 +90,9 @@ export function AttentionPanel({ supabase, session, isAdmin, onNavigate, compact
               </li>
             ))}
           </ul>
-          {compact && groups[severity].length > 5 && <p className="muted small">y {groups[severity].length - 5} más en el Centro de mejoras.</p>}
         </div>
       ))}
+      {short && (groups.baja.length > 0 || groups.alta.length > 5 || groups.media.length > 5) && <button type="button" className="link-button small" onClick={() => setAll(true)}>Ver todas ({groups.total})</button>}
     </section>
   );
 }

@@ -8,10 +8,11 @@ import { costForItem, normSku as skuKey, skusOfItem } from "./sku-cost.mjs";
 const normSku = (value) => String(value || "").trim().toUpperCase().replace(/\s+/g, "");
 const today = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
 
-export async function loadEconomics(supabase) {
+// allStatuses (02/12, Gerencia → Ganancia ML): también las pausadas/cerradas, para mostrar TODAS las publicaciones.
+export async function loadEconomics(supabase, { allStatuses = false } = {}) {
   const [economics, skuRows] = await Promise.all([
     readPaged(() => supabase.from("ml_item_economics").select("*").order("id")),
-    readPaged(() => supabase.from("ml_items").select("id,sku,variation_skus,title").eq("status", "active").order("id")),
+    readPaged(() => { const query = supabase.from("ml_items").select("id,sku,variation_skus,title"); return (allStatuses ? query : query.eq("status", "active")).order("id"); }),
   ]);
   // 1/12: el SKU puede estar solo en las variaciones (colores, talles): se usa el primero que haya.
   const skus = Object.fromEntries(skuRows.map((row) => [row.id, skusOfItem(row)[0] || ""]).filter(([, sku]) => sku));

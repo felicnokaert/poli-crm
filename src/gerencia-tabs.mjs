@@ -27,6 +27,8 @@ export const GERENCIA_TABS = [
   ] },
   { id: 'canales', label: 'Canales', hint: 'Cuánto vende cada canal en 30 días, el TACoS y lo que queda.', parts: [
     { id: 'canales', label: 'Canales', needs: 'mercadolibre' },
+    // 02/12 (Felipe): «Stock y ganancia» de Mercado Libre pasó acá (todas las publicaciones, con filtros).
+    { id: 'ganancia-ml', label: 'Ganancia ML', needs: 'mercadolibre' },
   ] },
   { id: 'equipo', label: 'Equipo', hint: 'Cuánto hizo cada persona en el período (base para RRHH).', parts: [
     { id: 'equipo', label: 'Equipo', needs: '' },

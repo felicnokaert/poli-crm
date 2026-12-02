@@ -3188,3 +3188,22 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .tambores-fila.bajo { border-left: 4px solid var(--brand-red); padding-left: 8px; }
 .tm-min { font-weight: 600; }
 .tm-min.bajo { color: var(--color-danger-text, #8a1116); }
+
+/* 02/12 Canales online: botón único ↻ Actualizar con la hora del dato al lado (RefreshButton.jsx). */
+.refresh-control { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.refresh-btn { display: inline-flex; align-items: center; gap: 6px; }
+.refresh-btn .spin { animation: spin 1s linear infinite; }
+.refresh-at { white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .refresh-btn .spin { animation: none; } }
+/* Mercado Libre → SKU: las 4 tarjetas filtran la tabla. */
+.ml-sku-counts .ml-sku-card { text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.ml-sku-counts .ml-sku-card.selected { outline: 2px solid var(--brand-red, #ed1c24); outline-offset: -2px; }
+.ml-sku-item { margin-bottom: 4px; }
+.ml-sku-item .acct-tag { margin-left: 4px; }
+/* Catálogo: quién gana → Comparar y link a la tienda. */
+.ml-catalog-links { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 2px; }
+/* Shopify → Faltan en Shopify plegado. */
+.shopify-missing-fold > summary { cursor: pointer; list-style-position: inside; padding: 2px 0; }
+.shopify-missing-fold[open] > summary { margin-bottom: 10px; }
+.shopify-missing-fold .ml-search { display: block; margin: 8px 0; }
+.ml-profit-kpis { margin-bottom: 4px; }

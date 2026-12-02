@@ -870,6 +870,16 @@ export default function App() {
             <button type="button" className="danger-link" onClick={() => { try { localStorage.removeItem(STORAGE_KEY); } catch { /* sin almacenamiento */ } window.location.reload(); }}>Descartar lo que toqué</button>
           </div>
         )}
+        {/* 02/12 (Felipe): mirando «como» otro perfil, una franja fija avisa y permite cambiar o volver con un toque. */}
+        {viewAs && previewRole !== "admin" && (
+          <div className="viewas-strip" role="status">
+            <span>Estás viendo la app como <b>{viewAs.options.find(([value]) => value === previewRole)?.[1] || "otro perfil"}</b>.</span>
+            <select aria-label="Ver la app como" value={previewRole} onChange={(event) => pickPreviewRole(event.target.value)}>
+              {viewAs.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            <button type="button" className="primary" onClick={() => pickPreviewRole("admin")}>Volver a mi vista</button>
+          </div>
+        )}
         {isExpedition && <ExpeditionChip value={expeditionWho} onChange={setExpeditionWho} />}
         {!(isExpedition && !expeditionWho) && (view === "conteo" || view === "dosificado") && sectionTabs.length > 1 && <SectionTabs tabs={sectionTabs} value={view} onChange={setView} />}
         {isExpedition && !expeditionWho ? <ExpeditionGate operators={expeditionOperators} onPick={setExpeditionWho} /> : (

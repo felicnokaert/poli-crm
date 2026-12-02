@@ -237,9 +237,10 @@ export function puedeVerMontos({ rol = '', email = '', esAdmin = false } = {}, c
 }
 
 // 02/12 (Felipe, vía orquestador): «todo lo que pasa 7 días, marcalo como "se llevó todo" / confirmado, así no tenemos
-// tantas facturas». Solo cambia lo que se MUESTRA (no se escribe nada en la base): una factura con pendiente o por confirmar
-// y un remito sin factura o por confirmar de más de `dias` días se dan por cerrados solos y salen de las listas y los
-// números. Con «Ver también los cerrados solos» se ven de nuevo, marcados.
+// tantas facturas». Solo cambia lo que se MUESTRA (no se escribe nada en la base). 02/12 (Felipe eligió la B): pasados
+// `dias` días se cierran solos SOLO lo «por confirmar» (facturas y remitos) y los remitos «sin factura asociada». Las
+// facturas con mercadería pagada sin retirar (pendiente o parcial) NO se cierran: siguen en la lista, en los números y en
+// el aviso de «más de 30 días». Con «Ver también los cerrados solos» se ven de nuevo, marcados.
 export const DIAS_CIERRE_SOLO = 7;
 export function cerrarSolos(res, { dias = DIAS_CIERRE_SOLO, hoy = new Date().toISOString().slice(0, 10) } = {}) {
   if (!res) return res;
@@ -247,12 +248,12 @@ export function cerrarSolos(res, { dias = DIAS_CIERRE_SOLO, hoy = new Date().toI
   let cerrados = 0;
   const clientes = res.clientes.map((c) => {
     const facturas = c.facturas.map((f) => {
-      if (f.estado === 'compensada' || !viejo(f.fecha)) return f;
+      if (f.estado !== 'por-confirmar' || !viejo(f.fecha)) return f;
       cerrados += 1;
       return { ...f, estado: 'cerrada-sola', pendiente: 0, lineas: f.lineas.map((l) => ({ ...l, pendiente: 0 })) };
     });
     const remitos = c.remitos.map((r) => {
-      if (r.estado === 'compensado' || !viejo(r.fecha)) return r;
+      if (!['por-confirmar', 'sin-factura'].includes(r.estado) || !viejo(r.fecha)) return r;
       cerrados += 1;
       return { ...r, estado: 'cerrado-solo' };
     });

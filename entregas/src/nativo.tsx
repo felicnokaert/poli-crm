@@ -18,3 +18,9 @@ export function EntregasNativa({ cliente, soloLectura = false, apiPrueba, extraP
   useState(() => { if (apiPrueba) usarApi(apiPrueba); else if (cliente) usarClienteDeLaApp(cliente, { soloLectura }); return true })
   return <App nativo />
 }
+
+/** 02/12: solo el «Tablero del depósito», para la tarjeta del Inicio de Poliplast App (Expedición y depósito). */
+export function TableroNativo({ cliente, apiPrueba }: { cliente: SupabaseClient | null; apiPrueba?: Api }) {
+  useState(() => { if (apiPrueba) usarApi(apiPrueba); else if (cliente) usarClienteDeLaApp(cliente, { soloLectura: true }); return true })
+  return <App nativo soloTablero />
+}

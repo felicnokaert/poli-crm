@@ -59,3 +59,14 @@ test('Mapa, Conteo y Dosificado marcan a Clientes y Stock, y se abren como pesta
   assert.equal(sectionOf('sales'), null);
   assert.deepEqual(SECTION_TABS.stock.map(([id]) => id), ['stock', 'conteo', 'dosificado']);
 });
+
+test('2/12: sin Stock (Expedición), Conteo y Dosificado aparecen como entradas propias del menú', async () => {
+  const { menuGroups } = await loadJsxModule('src/AppSidebar.jsx');
+  const { navForAccess } = await import('../src/team-access.mjs');
+  const exp = menuGroups(navForAccess(NAV_GROUPS, { role: 'expedicion', overrides: {} }));
+  const visibles = exp.flatMap(([, items]) => items.map(([id]) => id));
+  assert.ok(visibles.includes('conteo') && visibles.includes('dosificado'), visibles.join(','));
+  assert.ok(!visibles.includes('stock'));
+  const adm = menuGroups(navForAccess(NAV_GROUPS, { role: 'admin', overrides: {} })).flatMap(([, items]) => items.map(([id]) => id));
+  assert.ok(adm.includes('stock') && !adm.includes('conteo'), 'quien ve Stock los tiene como pestañas de Stock');
+});

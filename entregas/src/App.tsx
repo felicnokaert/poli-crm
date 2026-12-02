@@ -26,7 +26,7 @@ type Sesion = { estado: 'cargando' } | { estado: 'fuera' } | { estado: 'sin_acce
 
 /** `nativo`: pantalla de Poliplast App (28/11). La sesión y el cliente son los de la app (usarClienteDeLaApp): sin login propio,
  *  sin mensajes con un marco y sin barra propia. */
-export default function App({ nativo = false }: { nativo?: boolean } = {}) {
+export default function App({ nativo = false, soloTablero = false }: { nativo?: boolean; soloTablero?: boolean } = {}) {
   const [sesion, setSesion] = useState<Sesion>({ estado: 'cargando' })
   const [error, setError] = useState<string | null>(null)
   const [operador, setOperadorEstado] = useState(operadorActual())
@@ -47,6 +47,7 @@ export default function App({ nativo = false }: { nativo?: boolean } = {}) {
   }, [])
 
   useEffect(() => {
+    if (nativo && soloTablero) { void comprobar(); return api.alCambiarSesion(() => void comprobar()) }
     if (nativo) {
       const pendiente = camaraPendiente()
       if (pendiente && window.location.hash !== `#/p/${pendiente.codigo}`) window.location.hash = `#/p/${pendiente.codigo}`
@@ -85,7 +86,7 @@ export default function App({ nativo = false }: { nativo?: boolean } = {}) {
     void comprobar()
     const dejarSesion = api.alCambiarSesion(() => void comprobar())
     return () => { dejarSesion(); dejarAltoMarco() }
-  }, [comprobar, nativo])
+  }, [comprobar, nativo, soloTablero])
 
   // Dentro del CRM: avisar que ya se ve la pantalla, así el CRM saca su P de carga.
   useEffect(() => { if (!nativo && (sesion.estado === 'dentro' || sesion.estado === 'sin_acceso')) avisarVisibleAlCrm() }, [sesion.estado, nativo])
@@ -116,13 +117,13 @@ export default function App({ nativo = false }: { nativo?: boolean } = {}) {
 
   if (!yo) return null
   // La cuenta compartida necesita la persona y el depósito de este dispositivo.
-  if (yo.compartida && (!yo.operador || !depositoActual())) return <QuienSos />
+  if (yo.compartida && (!yo.operador || !depositoActual())) return soloTablero ? null : <QuienSos />
 
   return (
     <ToastProvider>
       <DatosProvider yo={yo}>
         <ImpresionProvider>
-          <Rutas />
+          {soloTablero ? <Pantalla incrustado /> : <Rutas />}
         </ImpresionProvider>
       </DatosProvider>
     </ToastProvider>

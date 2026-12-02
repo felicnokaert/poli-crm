@@ -10,7 +10,7 @@ import { withTimeout } from '../friendly-error.mjs';
 import Devoluciones from './Devoluciones.jsx';
 import { cortesDeHoy, cortesPorLlegada, equipo, despachoDe, historicoCortes, sumaHistorico } from './tableroCortes.mjs';
 import { ATAJOS_HIST, MAX_DIAS_HIST, rangoHist, rangoValido, totalesHist } from './historico-rango.mjs';
-import { buscarPendientes, conFamilias, conUbicacionSku, filtrarPreparar, opcionesFiltro, ordenar, queFaltaPreparar, ubicacionesDe, PREPARADORES, ZONAS } from './preparar.mjs';
+import { buscarPendientes, filtrarEnvios, preparadoresDe, conFamilias, conUbicacionSku, filtrarPreparar, opcionesFiltro, ordenar, queFaltaPreparar, ubicacionesDe, PREPARADORES, ZONAS } from './preparar.mjs';
 
 // Etiquetas NATIVA de Poliplast App (28/11, Felipe: «una sola app, como Contabilium»). Es la misma pantalla de la app de conteo
 // (poliplast-app src/Etiquetas.jsx), con la misma base (etq_*) y la misma lógica: escáner con cámara, pendientes de Mercado
@@ -432,13 +432,37 @@ export function Camara({ onLeer, onCerrar }) {
 
 /* ---------------- pantalla: pendientes (lo que el CRM dice que está listo y aún no se escaneó) ---------------- */
 // Pendientes del CRM (cada 60 s) y los títulos de los que faltan: lo usan «Pendientes» y «Qué falta preparar».
+// 02/12 (tarde, Felipe: «sigue lento, muy»): la última lista queda guardada en el celular y se muestra al instante
+// (con «actualizando…») mientras llega la nueva. Vale 6 horas; después se espera la consulta como antes.
+// Ubicaciones (preparador, zona, pasillo) para filtrar Pendientes por preparador. Se guardan en etq_config.ubicaciones.
+function useUbicaciones() {
+  const [valor, setValor] = useState(() => lsGet('etq_ubic_cache', null));
+  useEffect(() => {
+    supabase.from('etq_config').select('key,value').eq('key', 'ubicaciones').then(({ data }) => { const v = data?.[0]?.value || {}; setValor(v); lsSet('etq_ubic_cache', v); }, () => {});
+  }, []);
+  return useMemo(() => ubicacionesDe(valor), [valor]);
+}
+
+const LS_PEND = 'etq_pend_cache';
+const PEND_VALIDO_MS = 6 * 3600000;
+function pendGuardados() {
+  const c = lsGet(LS_PEND, null);
+  return c && Array.isArray(c.shipments) && Date.now() - Number(c.at) < PEND_VALIDO_MS ? c : null;
+}
 function usePendientesCrm(porId) {
-  const [datos, setDatos] = useState(null);
+  const [datos, setDatos] = useState(() => pendGuardados()?.shipments || null);
   const [err, setErr] = useState('');
-  const [act, setAct] = useState(null);
+  const [act, setAct] = useState(() => { const c = pendGuardados(); return c ? new Date(Number(c.at)) : null; });
+  const [actualizando, setActualizando] = useState(true);
   const cargar = useCallback(async () => {
+    setActualizando(true);
     const r = await crm({ ruta: 'pending' });
-    if (r && r.ok) { setDatos(r.shipments || []); setErr(''); setAct(new Date()); } else { setErr('No puedo consultar el sistema ahora.'); }
+    if (r && r.ok) {
+      const at = Date.parse(r.at) || Date.now();
+      setDatos(r.shipments || []); setErr(''); setAct(new Date(at));
+      lsSet(LS_PEND, { at, shipments: r.shipments || [] });
+    } else { setErr('No puedo consultar el sistema ahora.'); }
+    setActualizando(false);
   }, []);
   useEffect(() => { cargar(); const t = setInterval(cargar, 60000); return () => clearInterval(t); }, [cargar]);
 
@@ -456,27 +480,35 @@ function usePendientesCrm(porId) {
       setDescs((d) => { const n = { ...d }; r.shipments.forEach((s) => { if (s.lines) n[s.id] = s.lines; }); return n; });
     });
   }, [datos, porId]);
-  return { datos, err, act, cargar, descs };
+  return { datos, err, act, cargar, descs, actualizando };
 }
 
 function Pendientes({ porId, escaneos, avisar, admin = null }) {
-  const { datos, err, act, cargar, descs } = usePendientesCrm(porId);
+  const { datos, err, act, cargar, descs, actualizando } = usePendientesCrm(porId);
   const [filtroTipo, setFiltroTipo] = useState('');
+  // 02/12 (Felipe): filtros por cuenta y por preparador, que valen para la lista y para «Qué falta preparar».
+  const [filtroCuenta, setFiltroCuenta] = useState('');
+  const [filtroPrep, setFiltroPrep] = useState('');
+  const ubic = useUbicaciones();
   // 02/12 (Felipe): buscador en Pendientes (número de envío, SKU, producto o cuenta) para encontrar uno rápido.
   const [busca, setBusca] = useState('');
   // 02/12 (Felipe): la cámara SOLO busca: lo que lee se copia en el buscador (no registra escaneo).
   const [camBusca, setCamBusca] = useState(false);
   // 02/12 (Felipe): «Qué falta preparar» es un botón dentro de Pendientes (no una pestaña aparte).
   const [verPreparar, setVerPreparar] = useState(false);
-  const [refrescando, setRefrescando] = useState(false);
 
-  if (!datos && !err) return <div className="dz-centro-bloque"><Splash texto="Consultando pendientes" /></div>;
   const reales = (datos || []).filter((s) => !s.full && !s.cancelled);
   // los más urgentes primero (fecha límite de despacho de Mercado Libre); sin fecha, al final
   const todasFaltan = reales.filter((s) => !porId.has(s.id)).sort((a, b) => (limiteDespacho(a.dispatch_by)?.t ?? Infinity) - (limiteDespacho(b.dispatch_by)?.t ?? Infinity));
   const tiposPresentes = [...new Set(todasFaltan.map((s) => s.logistic_type).filter((t) => tipoEnvio(t)))];
+  const cuentasPresentes = [...new Set(todasFaltan.map((s) => s.account).filter(Boolean))].sort();
+  const preps = preparadoresDe(todasFaltan.map((s) => ({ ...s, lines: descs[s.id] || s.lines })), ubic);
+  const filtros = { tipo: filtroTipo, cuenta: filtroCuenta, prep: filtroPrep };
+  const filtrado = filtroTipo || filtroCuenta || filtroPrep;
+  const conLineas = (s) => ({ ...s, lines: descs[s.id] || s.lines });
   // busca también en el título de la publicación y sin tildes (buscarPendientes, preparar.mjs)
-  const faltan = buscarPendientes(filtroTipo ? todasFaltan.filter((s) => s.logistic_type === filtroTipo) : todasFaltan, busca, descs);
+  const faltan = buscarPendientes(filtrarEnvios(todasFaltan.map(conLineas), filtros, ubic), busca, descs);
+  const paraPreparar = filtrarEnvios(reales.map(conLineas), { tipo: filtroTipo, cuenta: filtroCuenta }, ubic);
   const vencidas = todasFaltan.filter((s) => limiteDespacho(s.dispatch_by)?.nivel === 'vencido').length;
   const hechas = reales.length - todasFaltan.length;
   const sinSku = [...(datos || []).filter((s) => (s.lines || []).some((l) => !l.sku && opcionesSku(l).length < 2)), ...escaneos.filter((e) => e.aviso === 'sku_faltante').map((e) => ({ id: e.envio, lines: e.lineas, cuenta: e.cuenta }))];
@@ -487,15 +519,29 @@ function Pendientes({ porId, escaneos, avisar, admin = null }) {
       {err && <div className="dz-card dz-alerta">{err} <button type="button" className="dz-link" onClick={cargar}>Reintentar</button></div>}
       {/* 02/12 (Felipe): «Actualizar» arriba, una ruedita como en cualquier web (al pasar el mouse dice «Actualizar»). */}
       <div className="etq-act-fila">
-        {act ? <span className="etq-meta" role="status">Actualizado {act.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</span> : <span />}
-        <button type="button" className={'etq-refrescar' + (refrescando ? ' girando' : '')} title="Actualizar" aria-label="Actualizar" disabled={refrescando} onClick={async () => { setRefrescando(true); await cargar(); setRefrescando(false); }}>↻</button>
+        <span className="etq-meta" role="status">{actualizando ? (datos ? 'Actualizando… (mostrando la lista de las ' + act?.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) + ')' : 'Consultando pendientes…') : act ? 'Actualizado ' + act.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : ''}</span>
+        <button type="button" className={'etq-refrescar' + (actualizando ? ' girando' : '')} title="Actualizar" aria-label="Actualizar" disabled={actualizando} onClick={cargar}>↻</button>
       </div>
+      {!datos ? (err ? null : <div className="dz-centro-bloque"><Splash texto="Consultando pendientes" /></div>) : (<>
       <div className="etq-resumen">
         <div className="dz-metric etq-m"><div className="etq-m-n">{todasFaltan.length}</div><div className="dz-label">Pendientes</div></div>
         <div className="dz-metric etq-m"><div className="etq-m-n ok">{hechas}</div><div className="dz-label">Ya escaneadas</div></div>
       </div>
       <button type="button" className={'dz-btn etq-btn-preparar' + (verPreparar ? '' : ' dz-secondary')} aria-expanded={verPreparar} onClick={() => setVerPreparar((v) => !v)}>{verPreparar ? '← Volver a la lista de pendientes' : '📋 Qué falta preparar'}</button>
-      {verPreparar ? <QueFaltaPreparar envios={reales} hechos={porId} lineasPor={descs} admin={admin} avisar={avisar} vacio /> : (<>
+      <div className="etq-filtros">
+        {tiposPresentes.length > 1 && (
+          <div className="dz-chips" role="group" aria-label="Tipo de envío">
+            <button type="button" className={'dz-chip dz-chip-sm' + (!filtroTipo ? ' on' : '')} onClick={() => setFiltroTipo('')}>Todos · {todasFaltan.length}</button>
+            {tiposPresentes.map((t) => <button type="button" key={t} className={'dz-chip dz-chip-sm' + (filtroTipo === t ? ' on' : '')} onClick={() => setFiltroTipo(t)}>{tipoEnvio(t)} · {todasFaltan.filter((s) => s.logistic_type === t).length}</button>)}
+          </div>
+        )}
+        <div className="etq-filtros-sel">
+          {cuentasPresentes.length > 1 && <select className="dz-inp" aria-label="Cuenta" value={filtroCuenta} onChange={(e) => setFiltroCuenta(e.target.value)}><option value="">Todas las cuentas</option>{cuentasPresentes.map((c) => <option key={c} value={c}>{c}</option>)}</select>}
+          {!verPreparar && (preps.vals.length > 0) && <select className="dz-inp" aria-label="Preparador" value={filtroPrep} onChange={(e) => setFiltroPrep(e.target.value)}><option value="">Todos los preparadores</option>{preps.vals.map((p) => <option key={p} value={p}>{p}</option>)}{preps.sinAsignar ? <option value="-">Sin preparador</option> : null}</select>}
+          {filtrado ? <button type="button" className="dz-btn dz-secondary dz-sm" onClick={() => { setFiltroTipo(''); setFiltroCuenta(''); setFiltroPrep(''); }}>Limpiar</button> : null}
+        </div>
+      </div>
+      {verPreparar ? <QueFaltaPreparar envios={paraPreparar} hechos={porId} lineasPor={descs} admin={admin} avisar={avisar} vacio /> : (<>
       <div className="etq-admin-fila">
         <input className="dz-inp" type="search" placeholder="Buscar por envío, SKU, producto o cuenta" aria-label="Buscar en pendientes" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <button type="button" className="dz-btn dz-secondary" aria-label="Buscar con la cámara" title="Buscar con la cámara (solo busca, no escanea)" onClick={() => setCamBusca((v) => !v)}>📷</button>
@@ -515,14 +561,8 @@ function Pendientes({ porId, escaneos, avisar, admin = null }) {
         </div>
       )}
       {vencidas > 0 && <div className="dz-card etq-alerta-box" role="alert"><b>⏰ {vencidas} {vencidas === 1 ? 'envío pasó' : 'envíos pasaron'} la hora límite de despacho.</b> Escanealos primero.</div>}
-      {tiposPresentes.length > 1 && (
-        <div className="dz-chips">
-          <button type="button" className={'dz-chip dz-chip-sm' + (!filtroTipo ? ' on' : '')} onClick={() => setFiltroTipo('')}>Todos · {todasFaltan.length}</button>
-          {tiposPresentes.map((t) => <button type="button" key={t} className={'dz-chip dz-chip-sm' + (filtroTipo === t ? ' on' : '')} onClick={() => setFiltroTipo(t)}>{tipoEnvio(t)} · {todasFaltan.filter((s) => s.logistic_type === t).length}</button>)}
-        </div>
-      )}
-      <div className="dz-label">Faltan escanear · los más urgentes primero{busca.trim() ? ` · ${faltan.length} con «${busca.trim()}»` : ''}</div>
-      {!faltan.length ? <div className="dz-vacio">{busca.trim() ? 'Ningún pendiente con eso.' : 'No hay nada pendiente. 🎉'}</div> : (
+      <div className="dz-label">Faltan escanear · los más urgentes primero{busca.trim() || filtrado ? ` · ${faltan.length} de ${todasFaltan.length}` : ''}</div>
+      {!faltan.length ? <div className="dz-vacio">{busca.trim() || filtrado ? 'Ningún pendiente con eso.' : 'No hay nada pendiente. 🎉'}</div> : (
         <div className="dz-lista">
           {faltan.map((s) => (
             <div key={s.id} className="dz-card etq-item">
@@ -533,6 +573,7 @@ function Pendientes({ porId, escaneos, avisar, admin = null }) {
           ))}
         </div>
       )}
+      </>)}
       </>)}
 
     </div>

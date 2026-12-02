@@ -18,7 +18,7 @@ const EXPECTED = {
   comercial: ['academy', 'clients', 'dashboard', 'entregas', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'sales', 'settings', 'shopify', 'tasks'],
   administrativo: ['clients', 'compras', 'dashboard', 'entregas', 'facturacion', 'profile', 'recibos', 'settings', 'stock', 'tasks'],
   deposito: ['academy', 'conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'profile', 'settings', 'stock', 'tasks'],
-  expedicion: ['conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'profile', 'stock'],
+  expedicion: ['conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'profile'],
 };
 
 test('los roles de la matriz existen, en este orden', () => {
@@ -72,3 +72,4 @@ test('Depósito 3D sigue siendo solo de administradores', () => {
 test('los perfiles nuevos se marcan como pendientes en la base (CHECK de app_user_roles)', () => {
   assert.deepEqual([...ROLES_PENDING_DB].sort(), ['gerencia', 'jefe_ventas']);
 });
+

@@ -57,6 +57,7 @@ const RunningOutPanel = lazyNamed(() => import("./Compras.jsx"), "RunningOutPane
 const Deposito3D = lazyNamed(() => import("./logistica/Deposito3D.jsx"), "Deposito3D", { preload: false });
 const RecibosNativo = lazyNamed(() => import("./RecibosNativo.jsx"), "default", { preload: false });
 const EntregasNativa = lazyNamed(() => import("./EntregasNativa"), "default", { preload: false });
+const TableroDeposito = lazyNamed(() => import("./EntregasNativa"), "TableroDeposito", { preload: false });
 const DosificadoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "DosificadoNativo", { preload: false });
 const ConteoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "ConteoNativo", { preload: false });
 const EtiquetasNativa = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "EtiquetasNativa", { preload: false });
@@ -292,9 +293,15 @@ export default function App() {
     return local ? local.replace(/\b\w/g, (c) => c.toUpperCase()) : "";
   }, [session?.user?.user_metadata?.full_name, signedEmail]);
   const isExpedition = previewAccess.role === "expedicion" || signedEmail.toLowerCase() === "expedicion@grupopoliplast.com.ar";
-  const [expeditionWho, setExpeditionWhoState] = useState(readExpeditionWho);
+  // 02/12 (Felipe: «al poner Ver como Expedición no nos deja cambiar a otro módulo»): el «¿Quién sos?» tapaba TODAS las
+  // pantallas y parecía trabado. Ahora solo lo pide la cuenta real de expedición; un administrador que mira «como»
+  // Expedición entra con su propio nombre (y puede elegir otro con «Cambiar»).
+  const isExpeditionAccount = signedEmail.toLowerCase() === "expedicion@grupopoliplast.com.ar" || (!isAdminUser && myAccess.role === "expedicion");
+  const [expeditionWhoSaved, setExpeditionWhoState] = useState(readExpeditionWho);
+  const [choosingWho, setChoosingWho] = useState(false);
+  const expeditionWho = expeditionWhoSaved || (isExpedition && !isExpeditionAccount && !choosingWho ? { who: logisticaMe || "Administrador", deposit: "Villa Domínico", preview: true } : null);
   const expeditionOperators = useExpeditionOperators(onlineConfigured && session ? supabase : null);
-  const setExpeditionWho = (value) => { setExpeditionWhoState(value); saveExpeditionWho(value); };
+  const setExpeditionWho = (value) => { setChoosingWho(!value); setExpeditionWhoState(value); saveExpeditionWho(value); };
   // Campanita (26/11): tareas vencidas o de hoy, alertas abiertas y, para administradores, avisos del equipo.
   const opsAlerts = useOpsAlerts(onlineConfigured && session ? supabase : null);
   const [teamReports, setTeamReports] = useState([]);
@@ -908,6 +915,7 @@ export default function App() {
             showWeekly={canSeeWeeklySummary(session?.user?.email)}
             isAdmin={isChannelAdmin(session?.user?.email)}
             allowsModule={allowsHomeModule}
+            renderTablero={onlineConfigured && session ? () => <Suspense fallback={<Splash text="Cargando el tablero…" />}><TableroDeposito supabase={supabase} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /></Suspense> : null}
             homeLayout={data.homeLayout}
             onHomeLayout={setHomeLayout}
             onToggle={toggleTask}

@@ -118,6 +118,8 @@ export function filaParaGuardar(sku, fila = {}, quien = '') {
     // 02/12 (Depósito 3D con stock real): medidas de la caja y unidades por caja. Solo si la fila las trae (sin la
     // migración 20261202_stock_sku_config_caja la base no tiene esas columnas).
     ...(CAMPOS_CAJA.some((k) => k in fila) ? medidasCaja(fila) : {}),
+    // 02/12 (Felipe): medidas del PAQUETE de envío (lo que se le pasa a Zipnova), aparte de la caja de N
+    ...(CAMPOS_PAQUETE.some((k) => k in fila) ? medidasPaquete(fila) : {}),
     // 02/12: Tambores / Máquinas separados, stock mínimo y demora (solo si la fila los trae: migración 20261202_stock_tambores_maquinas)
     ...(CAMPOS_TM.some((k) => k in fila) ? camposTM(fila) : {}),
     updated_at: new Date().toISOString(),
@@ -171,4 +173,24 @@ export function camposTM(fila = {}) {
   const num = (v) => { if (v === '' || v == null) return null; const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null; };
   const dias = num(fila.demora_dias);
   return { es_tambor: tri(fila.es_tambor), es_maquina: tri(fila.es_maquina), stock_minimo: num(fila.stock_minimo), demora_dias: dias == null ? null : Math.min(365, Math.round(dias)) };
+}
+
+// 02/12 (Felipe): el CSV de Zipnova son las medidas del PAQUETE de envío (el bulto que se despacha), no la caja de N.
+// Se guardan aparte: alto, ancho, largo (cm) y peso (kg). Vacío = null.
+export const CAMPOS_PAQUETE = ['paquete_alto_cm', 'paquete_ancho_cm', 'paquete_largo_cm', 'paquete_peso_kg'];
+export function medidasPaquete(fila = {}) {
+  const num = (v, min, max, dec) => { const n = Number(String(v ?? '').replace(',', '.')); if (!Number.isFinite(n) || n < min || n > max || String(v ?? '').trim() === '') return null; const f = 10 ** dec; return Math.round(n * f) / f; };
+  return {
+    paquete_alto_cm: num(fila.paquete_alto_cm, 1, 300, 1), paquete_ancho_cm: num(fila.paquete_ancho_cm, 1, 300, 1),
+    paquete_largo_cm: num(fila.paquete_largo_cm, 1, 300, 1), paquete_peso_kg: num(fila.paquete_peso_kg, 0.001, 2000, 3),
+  };
+}
+
+/** Lo que el botón de Zipnova completa en una fila: SOLO los campos del paquete vacíos (no pisa lo cargado). {} si nada. */
+export function completarPaquete(fila = {}, zip = null) {
+  if (!zip) return {};
+  const de = { paquete_alto_cm: zip.alto_cm, paquete_ancho_cm: zip.ancho_cm, paquete_largo_cm: zip.largo_cm, paquete_peso_kg: zip.peso_kg };
+  const out = {};
+  for (const k of CAMPOS_PAQUETE) if ((fila[k] == null || fila[k] === '') && de[k] != null) out[k] = de[k];
+  return out;
 }

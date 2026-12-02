@@ -47,6 +47,53 @@ export function filasTambores(config = new Map(), counts = []) {
   return out.sort((a, b) => (a.um || '').localeCompare(b.um || '', 'es') || a.sku.localeCompare(b.sku));
 }
 
+// ── 02/12 (Felipe y Diego): «Tambores» y «Máquinas y repuestos» SEPARADOS (antes un solo tilde tambor_maquina).
+//  - Tambores: los que Diego tilda (es_tambor). Gerencia ve el stock por depósito con la presentación.
+//  - Máquinas y repuestos: los que Diego tilda (es_maquina). Mientras no haya tildado ninguno, entra sola la familia PURMAC.
+//  - Stock mínimo por SKU (stock_minimo): lo que queda por debajo va arriba y avisa en la campanita.
+//  Compatibilidad: sin las columnas nuevas, tambor_maquina + unidad «Tambor» decide el grupo.
+export const FAMILIA_MAQUINAS = /purmac/i;
+export const esTamborCfg = (f = {}) => f.es_tambor === true || (f.es_tambor == null && f.tambor_maquina === true && f.um === 'Tambor');
+export const esMaquinaCfg = (f = {}) => f.es_maquina === true || (f.es_maquina == null && f.tambor_maquina === true && f.um !== 'Tambor');
+
+/** Qué SKU van en cada grupo. familias: Map sku → familia (catálogo o la de Clasificar). */
+export function gruposTM(config = new Map(), familias = new Map()) {
+  const tambores = new Set(); const maquinas = new Set();
+  let diegoTildoMaquinas = false;
+  for (const [sku, f] of config) { if (sku !== SKU_INTERRUPTOR && f?.es_maquina === true) diegoTildoMaquinas = true; }
+  for (const [sku, f] of config) {
+    if (sku === SKU_INTERRUPTOR) continue;
+    if (esTamborCfg(f)) tambores.add(norm(sku));
+    if (esMaquinaCfg(f)) maquinas.add(norm(sku));
+  }
+  if (!diegoTildoMaquinas) {
+    for (const [sku, fam] of familias) {
+      const k = norm(sku); const f = config.get(k) || config.get(sku) || {};
+      if (FAMILIA_MAQUINAS.test(f.familia || fam || '') && f.es_maquina !== false && !tambores.has(k)) maquinas.add(k);
+    }
+  }
+  return { tambores, maquinas, porDefecto: !diegoTildoMaquinas };
+}
+
+/** Filas de un grupo con lo último contado, el total y si está bajo el mínimo (los bajos primero). */
+export function filasGrupo(skus = new Set(), config = new Map(), counts = [], nombres = new Map()) {
+  const porSku = new Map();
+  for (const c of counts) { const k = norm(c.sku); if (!porSku.has(k)) porSku.set(k, []); porSku.get(k).push(c); }
+  const out = [...skus].map((sku) => {
+    const f = config.get(sku) || {};
+    const contados = (porSku.get(sku) || []).sort((a, b) => String(a.depot).localeCompare(String(b.depot), 'es'));
+    const total = contados.reduce((n, c) => n + (Number(c.count) || 0), 0);
+    const minimo = f.stock_minimo == null || f.stock_minimo === '' ? null : Number(f.stock_minimo);
+    return {
+      sku, nombre: contados[0]?.name || nombres.get(sku) || '', um: f.um || '', presentacion: f.presentacion || '',
+      depositos: contados.map((c) => ({ deposito: c.depot, texto: textoConteo(c, f.presentacion, f.um), at: c.at, por: c.by })),
+      contado: contados.length > 0, total, minimo, demora: f.demora_dias ?? null,
+      bajo: minimo != null && total < minimo,
+    };
+  });
+  return out.sort((a, b) => Number(b.bajo) - Number(a.bajo) || a.nombre.localeCompare(b.nombre, 'es') || a.sku.localeCompare(b.sku));
+}
+
 // 02/12 (testeo del orquestador): con UN solo tilde, los operarios verían un solo producto. Por eso «solo lo tildado» es un
 // interruptor que prende Diego cuando termina de tildar (apagado por defecto). Se guarda como una fila especial de
 // stock_sku_config (no es un producto): conteo/dosificado = true → ese interruptor prendido.

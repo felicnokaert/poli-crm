@@ -17,9 +17,10 @@ export const GERENCIA_TABS = [
     { id: 'facturacion', label: 'Facturación y saldos', needs: 'facturacion' },
     { id: 'cobros', label: 'Cobros', needs: 'recibos' },
   ] },
-  { id: 'compras-y-stock', label: 'Compras y stock', hint: 'Lo que se termina, tambores y máquinas, y las órdenes de compra.', parts: [
+  { id: 'compras-y-stock', label: 'Compras y stock', hint: 'Tambores y máquinas/repuestos (lo bajo el mínimo arriba), lo que se termina y las órdenes de compra.', parts: [
+    // 02/12 (Felipe: «simplificar para gerencia, a prueba de vagos»): primero las dos tarjetas con lo bajo el mínimo
+    { id: 'tambores', label: 'Tambores · Máquinas y repuestos', needs: 'stock' },
     { id: 'se-termina', label: 'Se termina', needs: 'compras' },
-    { id: 'tambores', label: 'Tambores y máquinas', needs: 'stock' },
     { id: 'compras', label: 'Órdenes de compra', needs: 'compras' },
   ] },
   { id: 'canales', label: 'Canales', hint: 'Resumen de Mercado Libre y Shopify, y dónde conviene vender cada producto.', parts: [

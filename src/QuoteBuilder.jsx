@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { Copy, Plus, Printer, Search, Trash2, X } from "lucide-react";
+import { Copy, Mail, MessageCircle, Plus, Printer, Search, Trash2, X } from "lucide-react";
 import { currentListPrices } from "./assistant-prices.mjs";
 import { loadDollar } from "./product-hub-data.js";
 import { loadStock, normCode, stockLabel } from "./quote-stock.mjs";
-import { MODES, ars, channelRefs, lineTotals, pickRow, quoteTotals, rarePrice, usd, whatsappText, wholesaleWarnings } from "./quote-model.mjs";
+import { MODES, ars, channelRefs, lineTotals, listGap, pickRow, quoteTotals, rarePrice, usd, wholesaleWarnings } from "./quote-model.mjs";
 import { loadBoughtTogether, loadClientHistory } from "./quote-client.mjs";
 import { loadRules, ruleRows } from "./quote-rules.mjs";
 import { deleteShared, deleteTemplate, loadShared, readTemplates, saveShared, templateFrom } from "./quote-templates.mjs";
-import { STATUSES, linesFromItems, listQuotes, quoteNumber, quoteRow, saveQuote, setQuoteStatus } from "./quote-store.js";
+import { STATUSES, contabiliumNumber, deleteQuote, existsInContabilium, linesFromItems, listQuotes, missingColumn, quoteNumber, quoteRow, saveContabiliumNumber, saveQuote, setQuoteStatus } from "./quote-store.js";
 import { OfflineNotice } from "./StateNotice.jsx";
+import { quoteContact, quoteMailLink, quoteMessage, quoteWhatsappLink } from "./quote-send.mjs";
+import { COMPANIES, POINTS_OF_SALE, companyLabel } from "./billing-view.mjs";
 
 // Poliplast App (26/11): el cotizador adentro de la app, con el diseño de la app. Lee el catálogo y las listas de
 // precios de siempre (en USD), muestra de referencia el precio en Mercado Libre y Shopify por SKU, avisa el mínimo
@@ -49,9 +51,11 @@ export async function loadLineData(supabase, variant, lists) {
   return { rows: entry?.rows || [], photo: photo.data?.[0]?.url || "", refs: channelRefs(variant.sku, { mlItems: ml.data || [], shopVariants: shop.data || [] }) };
 }
 
-export function QuoteBuilder({ supabase, userId = "", clients = [], initialClient = null, sellerName = "", onQuoted = null, onFollowUp = null, onCloseFollowUp = null, isAdmin = false }) {
+export function QuoteBuilder({ supabase, userId = "", clients = [], initialClient = null, sellerName = "", onQuoted = null, onFollowUp = null, onCloseFollowUp = null, isAdmin = false, who = "", onOpenClient = null }) {
   const [screen, setScreen] = useState("historial"); // 01/12 (Felipe): la pantalla principal es el historial
-  const [saved, setSaved] = useState(null); // { id, number, status }
+  const [saved, setSaved] = useState(null); // { id, number, status, cbCompany, cbNumber }
+  const [cbInput, setCbInput] = useState("");
+  const [cbFound, setCbFound] = useState(null); // ¿el número cargado figura en la copia de Contabilium?
   const [history, setHistory] = useState(null);
   const [busy, setBusy] = useState(false);
   const [lists, setLists] = useState([]);
@@ -60,6 +64,10 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
   const [dollar, setDollar] = useState(null);
   const [client, setClient] = useState(initialClient?.company || "");
   const [mode, setMode] = useState("minorista");
+  // 02/12 (Felipe): unidad de negocio y punto de venta del presupuesto (para Contabilium, más adelante).
+  const [unit, setUnit] = useState("");
+  const [pv, setPv] = useState("");
+  const [unitFrom, setUnitFrom] = useState(""); // "factura" si se completó solo con la última factura del cliente
   const [paymentId, setPaymentId] = useState("");
   const [validDays, setValidDays] = useState(7);
   const [text, setText] = useState("");
@@ -98,6 +106,9 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
   }, [supabase, text]);
 
   const [pickedCuit, setPickedCuit] = useState("");
+  const [pickedExtra, setPickedExtra] = useState({}); // mail y teléfono de la ficha de Contabilium elegida
+  const carteraClient = useMemo(() => clients.find((item) => plain(item.company) === plain(client)) || null, [clients, client]);
+  const contact = useMemo(() => quoteContact(carteraClient, pickedExtra), [carteraClient, pickedExtra]);
   const chosenCuit = useMemo(() => pickedCuit || clients.find((item) => plain(item.company) === plain(client))?.cuit || "", [clients, client, pickedCuit]);
   // Lo que ya compró el cliente (copia de Contabilium), cuando se deja de escribir el nombre.
   useEffect(() => {
@@ -106,6 +117,14 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
     const timer = setTimeout(() => loadClientHistory(supabase, client, { cuit: chosenCuit }).then((data) => { if (alive) setHistory12(data); }).catch(() => { if (alive) setHistory12(null); }), 700);
     return () => { alive = false; clearTimeout(timer); };
   }, [supabase, client, chosenCuit]);
+  // Si todavía no se eligió, se propone la empresa y el punto de venta de la última factura del cliente.
+  useEffect(() => {
+    const last = history12?.lastInvoices?.[0];
+    if (!last?.company || unit || saved) return;
+    setUnit(last.company);
+    setPv((POINTS_OF_SALE[last.company] || []).includes(last.pv) ? last.pv : "");
+    setUnitFrom("factura");
+  }, [history12]); // eslint-disable-line react-hooks/exhaustive-deps
   const lineCodes = lines.map((line) => line.sku).filter(Boolean).join("|");
   useEffect(() => {
     if (!supabase || !lineCodes) { setTogether([]); return undefined; }
@@ -124,20 +143,30 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
   const totals = quoteTotals(priced, { payment });
   const warnings = wholesaleWarnings(priced, policies);
 
-  const add = async (variant) => {
+  // 02/12 (Felipe): desde una factura se copia la CANTIDAD de esa factura (se puede cambiar después). El precio es
+  // siempre el de la lista vigente de hoy (loadLineData), no el que figura en la factura.
+  const add = async (variant, quantity = 1) => {
     setText("");
     setResults([]);
-    const key = `${variant.id}-${Date.now()}`;
-    setLines((current) => [...current, { key, ...variant, quantity: 1, mode, rows: [], loading: true }]);
+    const key = `${variant.id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setLines((current) => [...current, { key, ...variant, quantity: Number(quantity) > 0 ? Number(quantity) : 1, mode, rows: [], loading: true }]);
     const data = await loadLineData(supabase, variant, lists);
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...data, loading: false } : line)));
   };
   // Sumar un producto por su código (desde lo que compró el cliente o lo que se suele comprar junto).
-  const addByCode = async (code) => {
+  const addByCode = async (code, quantity = 1) => {
     const rows = await searchVariants(supabase, code);
     const exact = rows.find((row) => normCode(row.sku) === normCode(code));
-    if (exact || rows[0]) add(exact || rows[0]);
-    else setMessage(`El código ${code} no está en el catálogo.`);
+    if (exact || rows[0]) { await add(exact || rows[0], quantity); return true; }
+    setMessage(`El código ${code} no está en el catálogo.`);
+    return false;
+  };
+  // Toda una factura de una vez, cada producto con su cantidad.
+  const addInvoice = async (invoice) => {
+    const withCode = invoice.lines.filter((line) => line.code);
+    const done = await Promise.all(withCode.map((line) => addByCode(line.code, line.qty).catch(() => false)));
+    const missing = withCode.filter((_, index) => !done[index]).map((line) => line.code);
+    setMessage(missing.length ? `Se sumaron ${done.filter(Boolean).length} productos. No están en el catálogo: ${missing.join(", ")}.` : `Se sumaron los ${done.length} productos de la factura con sus cantidades y el precio de lista vigente.`);
   };
   // Plantillas: un grupo de productos con cantidades; los precios se toman del día al cargarla.
   const applyTemplate = async (id) => {
@@ -180,22 +209,34 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
     setBusy(true);
     try {
       const number = saved?.number || quoteNumber();
-      const row = quoteRow({ id: saved?.id, number, userId, client, mode, payment, validDays, dollar, status });
+      const row = quoteRow({ id: saved?.id, number, userId, client, mode, payment, validDays, dollar, status, unit, pv, cuit: chosenCuit });
       const result = await saveQuote(supabase, { quote: row, lines: priced });
-      const next = { id: result.id, number: result.quote_number, status: result.status };
+      const next = { id: result.id, number: result.quote_number, status: result.status, cbCompany: saved?.cbCompany || "", cbNumber: saved?.cbNumber || "" };
       // Precios congelados desde que se guarda.
       setLines((current) => current.map((line, index) => ({ ...line, frozenRow: priced[index]?.row || line.frozenRow || null })));
       if (status === "enviada" && saved?.status !== "enviada") onFollowUp?.({ number: next.number, client });
       setSaved(next);
+      if (!result.unitSaved && (unit || pv)) setMessage("Guardado, pero la unidad de negocio y el punto de venta todavía no se guardan: falta un cambio en la base.");
       return next;
     } catch (failure) {
       setMessage(`No se pudo guardar: ${failure.message || failure}`);
       return null;
     } finally { setBusy(false); }
   };
+  const sendStatus = () => (saved?.status === "aceptada" || saved?.status === "rechazada" || saved?.status === "facturada" ? saved.status : "enviada");
+  const messageFor = (number = "") => quoteMessage({ greet: contact.name || client, client, number, lines: priced, totals, dollar, payment, validDays, seller: sellerName });
+  // Se abre la pestaña en el mismo toque (si no, el navegador la bloquea) y se completa al guardar.
+  const openOut = async (kind) => {
+    const win = window.open("", "_blank");
+    const result = await persist(sendStatus());
+    const textOut = messageFor(result?.number || saved?.number || "");
+    const url = kind === "mail" ? quoteMailLink({ to: contact.email, number: result?.number || saved?.number || "", text: textOut, account: who }) : quoteWhatsappLink(contact, textOut);
+    if (win && url) win.location.href = url; else if (url) window.location.href = url; else win?.close();
+    if (kind === "mail") setMessage("Se abrió Gmail con el texto. Para mandar el PDF: «Imprimir o PDF», guardalo y adjuntalo.");
+  };
   const copy = async () => {
-    const result = await persist(saved?.status === "aceptada" || saved?.status === "rechazada" ? saved.status : "enviada");
-    const textOut = whatsappText({ client, lines: priced, totals, dollar, payment, validDays, seller: sellerName }) + (result ? `\nPresupuesto ${result.number}` : "");
+    const result = await persist(sendStatus());
+    const textOut = messageFor(result?.number || "");
     try { await navigator.clipboard.writeText(textOut); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { setMessage("No se pudo copiar: seleccioná el texto a mano."); }
   };
   const refreshPrices = async () => {
@@ -212,10 +253,15 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
   const openQuote = (entry, duplicate = false) => {
     setClient(entry.quote.client_name || "");
     setMode(entry.summary.mode);
+    setUnit(entry.summary.unit || "");
+    setPv(entry.summary.pv || "");
+    setUnitFrom("");
+    setPickedCuit(entry.summary.cuit || "");
     setPaymentId(payments.some((item) => item.id === entry.quote.payment_method) ? entry.quote.payment_method : "");
     setValidDays(entry.quote.valid_days || 7);
     setLines(linesFromItems(entry.items).map((line) => (duplicate ? { ...line, frozenRow: null } : line)));
-    setSaved(duplicate ? null : { id: entry.quote.id, number: entry.quote.quote_number, status: entry.quote.status });
+    setSaved(duplicate ? null : { id: entry.quote.id, number: entry.quote.quote_number, status: entry.quote.status, cbCompany: entry.summary.cbCompany, cbNumber: entry.summary.cbNumber });
+    setCbInput(duplicate ? "" : entry.summary.cbNumber || "");
     setMessage(duplicate ? "Copia nueva con los precios de hoy: todavía no está guardada." : "");
     setScreen("nueva");
   };
@@ -224,13 +270,56 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
       await setQuoteStatus(supabase, entry.quote.id, status, userId);
       if (status === "aceptada" || status === "rechazada" || status === "facturada") onCloseFollowUp?.(entry.quote.quote_number);
       if (status === "enviada" && entry.quote.status !== "enviada") onFollowUp?.({ number: entry.quote.quote_number, client: entry.quote.client_name });
-      setHistory((current) => current.map((row) => (row.quote.id === entry.quote.id ? { ...row, quote: { ...row.quote, status } } : row)));
+      setHistory((current) => (current || []).map((row) => (row.quote.id === entry.quote.id ? { ...row, quote: { ...row.quote, status } } : row)));
+      return true;
     } catch (failure) {
       const text = String(failure.message || failure);
       setMessage(status === "facturada" && /check|constraint/i.test(text) ? "«Facturado» todavía no está habilitado en la base: falta un cambio que se aplica con el OK de Felipe." : `No se pudo cambiar el estado: ${text}`);
+      return false;
     }
   };
-  const startNew = () => { setLines([]); setSaved(null); setClient(""); setPickedCuit(""); setMessage(""); setScreen("nueva"); };
+  // Estado elegido ADENTRO del presupuesto (02/12, Felipe): en la lista solo se muestra.
+  const changeSavedStatus = async (status) => {
+    if (!saved?.id) return;
+    if (await changeStatus({ quote: { id: saved.id, quote_number: saved.number, status: saved.status, client_name: client } }, status)) setSaved((current) => ({ ...current, status }));
+  };
+  // ¿Figura en Contabilium? Se mira al abrir el presupuesto y al cargar el número.
+  useEffect(() => {
+    if (!supabase || !saved?.cbNumber) { setCbFound(null); return undefined; }
+    let alive = true;
+    existsInContabilium(supabase, saved.cbCompany || unit, saved.cbNumber).then((found) => { if (alive) setCbFound(found); }).catch(() => { if (alive) setCbFound(null); });
+    return () => { alive = false; };
+  }, [supabase, saved?.cbNumber, saved?.cbCompany]); // eslint-disable-line react-hooks/exhaustive-deps
+  const keepCbNumber = async () => {
+    if (!saved?.id) return;
+    const numero = cbInput.trim() ? contabiliumNumber(cbInput, pv) : "";
+    if (cbInput.trim() && !numero) { setMessage("Escribí el número completo (ej. 0006-00001234) o elegí antes el punto de venta."); return; }
+    if (numero && !unit) { setMessage("Elegí la unidad de negocio para saber en qué empresa buscarlo."); return; }
+    try {
+      await saveContabiliumNumber(supabase, saved.id, { company: numero ? unit : "", numero }, userId);
+      setSaved((current) => ({ ...current, cbCompany: numero ? unit : "", cbNumber: numero }));
+      setCbInput(numero);
+      setMessage(numero ? `Número ${numero} guardado: está en la app y en Contabilium.` : "Se quitó el número de Contabilium.");
+    } catch (failure) {
+      setMessage(missingColumn(failure) ? "Todavía no se puede guardar el número de Contabilium: falta un cambio en la base." : `No se pudo guardar el número: ${failure.message || failure}`);
+    }
+  };
+  const removeQuote = async () => {
+    if (!saved?.id) return;
+    const quote = { id: saved.id, contabilium_company: saved.cbCompany, contabilium_numero: saved.cbNumber, business_unit: unit };
+    if (saved.cbNumber && cbFound) { setMessage(`No se puede borrar: ya está en Contabilium (N.º ${saved.cbNumber}).`); return; }
+    if (!window.confirm(`¿Borrar el presupuesto ${saved.number}? No se puede deshacer.`)) return;
+    setBusy(true);
+    try {
+      const result = await deleteQuote(supabase, quote);
+      if (!result.ok) { setMessage(result.reason); return; }
+      setSaved(null);
+      setMessage("");
+      backToHistory();
+    } catch (failure) { setMessage(`No se pudo borrar: ${failure.message || failure}`); }
+    finally { setBusy(false); }
+  };
+  const startNew = () => { setLines([]); setSaved(null); setClient(""); setPickedCuit(""); setPickedExtra({}); setUnit(""); setPv(""); setUnitFrom(""); setCbInput(""); setCbFound(null); setMessage(""); setScreen("nueva"); };
   const markQuoted = () => {
     const found = clients.find((item) => plain(item.company) === plain(client));
     if (!found || !onQuoted) { setMessage("Para marcar «Coticé hoy», elegí un cliente de tu cartera."); return; }
@@ -257,9 +346,7 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
                   <span className="muted small">{entry.quote.quote_number} · {entry.summary.issued} · vence {entry.summary.expires} · {entry.summary.lines} producto{entry.summary.lines === 1 ? "" : "s"}{entry.summary.first ? ` (${entry.summary.first}${entry.summary.lines > 1 ? "…" : ""})` : ""}</span>
                 </div>
                 <strong className="quote-history-total">{usd(entry.summary.totals.gross)}</strong>
-                <select aria-label="Estado" className={`quote-status st-${entry.quote.status}`} value={entry.quote.status} onChange={(event) => changeStatus(entry, event.target.value)}>
-                  {STATUSES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-                </select>
+                <span className={`quote-status quote-status-chip st-${entry.quote.status}`}>{statusLabel[entry.quote.status] || entry.quote.status}</span>
                 <div className="quote-history-actions">
                   <button type="button" className="secondary" onClick={() => openQuote(entry)}>Abrir</button>
                   <button type="button" className="secondary" onClick={() => openQuote(entry, true)}>Duplicar</button>
@@ -278,11 +365,53 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
         <button type="button" className="secondary" onClick={backToHistory}>← Historial</button>
         <h2>{saved ? `Presupuesto ${saved.number}` : "Nuevo presupuesto"}</h2>
       </div>
-      {saved && <p className="quote-saved small">Guardada como <b>{saved.number}</b> · {statusLabel[saved.status] || saved.status}{frozen ? " · precios del día del presupuesto" : ""} {frozen && <button type="button" className="danger-link" disabled={busy} onClick={refreshPrices}>Actualizar precios de hoy</button>}</p>}
+      {saved && (
+        <section className="panel quote-saved-panel">
+          <div className="quote-saved small">
+            <span>Guardado como <b>{saved.number}</b>{frozen ? " · precios del día del presupuesto" : ""}</span>
+            {frozen && <button type="button" className="danger-link" disabled={busy} onClick={refreshPrices}>Actualizar precios de hoy</button>}
+          </div>
+          <div className="quote-saved-row">
+            <label>Estado
+              <select className={`quote-status st-${saved.status}`} value={saved.status} onChange={(event) => changeSavedStatus(event.target.value)}>
+                {STATUSES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+              </select>
+            </label>
+            <label>N.º en Contabilium
+              <span className="quote-cb-input">
+                <input value={cbInput} onChange={(event) => setCbInput(event.target.value)} placeholder={pv ? `${pv}-00001234` : "0006-00001234"} inputMode="numeric" />
+                <button type="button" className="secondary" onClick={keepCbNumber}>Guardar</button>
+              </span>
+            </label>
+            <button type="button" className="danger-link quote-delete" disabled={busy || Boolean(saved.cbNumber && cbFound)} title={saved.cbNumber && cbFound ? "Ya está en Contabilium" : ""} onClick={removeQuote}><Trash2 size={14} /> Borrar presupuesto</button>
+          </div>
+          {saved.cbNumber && <p className={`small quote-cb-state ${cbFound ? "is-both" : ""}`}>{cbFound ? `Está en la app y en Contabilium (N.º ${saved.cbNumber}).` : cbFound === false ? `N.º ${saved.cbNumber} cargado; todavía no aparece en la copia de Contabilium.` : `N.º ${saved.cbNumber} cargado.`}</p>}
+        </section>
+      )}
       <section className="panel quote-head">
         <label className="quote-client-field">Cliente
-          <ClientPicker supabase={supabase} clients={clients} value={client} onChange={(name, cuit = "") => { setClient(name); setPickedCuit(cuit); }} />
+          <ClientPicker supabase={supabase} clients={clients} value={client} onChange={(name, cuit = "", extra = {}) => { setClient(name); setPickedCuit(cuit); setPickedExtra(extra || {}); }} />
         </label>
+        <div className="quote-setup">
+          <label>Lista de precios
+            <div className="segmented" role="tablist" aria-label="Lista de precios">
+              {MODES.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={mode === id} className={mode === id ? "selected" : ""} onClick={() => changeMode(id)}>{label}</button>)}
+            </div>
+          </label>
+          <label>Unidad de negocio
+            <select value={unit} onChange={(event) => { const next = event.target.value; setUnit(next); setUnitFrom(""); if (!(POINTS_OF_SALE[next] || []).includes(pv)) setPv(""); }}>
+              <option value="">Elegir…</option>
+              {COMPANIES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>
+          <label>Punto de venta
+            <select value={pv} disabled={!unit} onChange={(event) => { setPv(event.target.value); setUnitFrom(""); }}>
+              <option value="">{unit ? "Elegir…" : "Primero la unidad"}</option>
+              {(POINTS_OF_SALE[unit] || []).map((code) => <option key={code} value={code}>{code}</option>)}
+            </select>
+          </label>
+        </div>
+        {unitFrom === "factura" && unit && <p className="muted small quote-setup-hint">{companyLabel(unit)}{pv ? ` · ${pv}` : ""}: como su última factura. Cambialo si va por otra.</p>}
         {templates.length > 0 && (
           <div className="quote-templates">
             <span className="muted small">Plantillas:</span>
@@ -309,16 +438,11 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
         )}
       </section>
 
-      {history12 && <ClientHistory data={history12} onAdd={addByCode} />}
+      {history12 && <ClientHistory data={history12} onAdd={addByCode} onAddInvoice={addInvoice} />}
 
       <section className="panel quote-conditions">
         <h3>Condiciones</h3>
         <div className="quote-fields">
-          <label>Lista de precios
-            <div className="segmented" role="tablist" aria-label="Lista de precios">
-              {MODES.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={mode === id} className={mode === id ? "selected" : ""} onClick={() => changeMode(id)}>{label}</button>)}
-            </div>
-          </label>
           <label>Forma de pago
             <select value={paymentId} onChange={(event) => setPaymentId(event.target.value)}>
               <option value="">Sin elegir</option>
@@ -343,7 +467,8 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
                 {line.photo ? <img src={line.photo} alt="" loading="lazy" /> : <div className="quote-photo-empty" aria-hidden="true" />}
                 <div className="quote-line-main">
                   <strong>{line.name}</strong>
-                  <span className="muted small">{line.sku || "sin SKU"}{line.brand ? ` · ${line.brand}` : ""}{line.row ? ` · ${line.row.list}` : ""}{line.row?.fallback ? " (no hay lista de ese tipo)" : ""}</span>
+                  <span className="muted small">{line.sku || "sin SKU"}{line.brand ? ` · ${line.brand}` : ""}{line.row ? ` · ${line.row.list}` : ""}</span>
+                  {!line.loading && !line.frozenRow && listGap(line.rows, line.mode) && <span className="quote-list-gap small">{listGap(line.rows, line.mode)}</span>}
                   <StockBadge stock={stock} sku={line.sku} />
                   {line.loading && <span className="muted small">Cargando precio…</span>}
                   {!line.loading && !line.row && <span className="quote-warn small">Sin precio vigente en las listas.</span>}
@@ -355,8 +480,7 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
                   {(() => { const rare = rarePrice(line, dollar?.rate); return rare ? <span className="quote-warn small" title="Revisá el precio de lista o si el SKU es de otro tamaño o pack.">⚠ Precio raro: {rare.channel} {ars(rare.price)} contra la lista minorista {ars(rare.listArs)} ({String(rare.ratio).replace(".", ",")} veces)</span> : null; })()}
                 </div>
                 <div className="quote-line-controls">
-                  <select aria-label="Lista del renglón" value={line.mode} onChange={(event) => update(line.key, { mode: event.target.value })}>{MODES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
-                  <input type="number" min="1" inputMode="numeric" aria-label="Cantidad" value={line.quantity} onChange={(event) => update(line.key, { quantity: Math.max(1, Number(event.target.value) || 1) })} />
+                  <input type="number" min="0" step="any" inputMode="decimal" aria-label="Cantidad" value={line.quantity} onChange={(event) => update(line.key, { quantity: Number(event.target.value) > 0 ? Number(event.target.value) : 1 })} />
                   <div className="quote-line-price">
                     <span>{line.row ? `${usd(line.row.gross)} c/u` : "—"}</span>
                     <strong>{usd(total.gross)}</strong>
@@ -391,6 +515,9 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
       {priced.length > 0 && (
         <div className="quote-actions">
           <button type="button" className="primary" disabled={busy} onClick={copy}><Copy size={16} /> {copied ? "Copiado ✓" : "Copiar para WhatsApp"}</button>
+          {contact.mobile && <button type="button" className="secondary" disabled={busy} onClick={() => openOut("whatsapp")} title={`WhatsApp a ${contact.phone}`}><MessageCircle size={16} /> Abrir WhatsApp</button>}
+          {contact.email ? <button type="button" className="secondary" disabled={busy} onClick={() => openOut("mail")} title={`Mail a ${contact.email}`}><Mail size={16} /> Enviar por mail</button>
+            : carteraClient && onOpenClient ? <button type="button" className="ghost" onClick={() => onOpenClient(carteraClient.id)}><Mail size={16} /> Cargar mail</button> : null}
           <button type="button" className="secondary" disabled={busy} onClick={() => persist(saved?.status || "borrador")}>{busy ? "Guardando…" : "Guardar"}</button>
           <button type="button" className="secondary" onClick={keepTemplate}>Guardar como plantilla</button>
           <button type="button" className="secondary" onClick={() => setPreview(true)}><Printer size={16} /> Imprimir o PDF</button>
@@ -421,7 +548,7 @@ export function conditionsEffect({ mode, payment, totals, validDays, hasLines })
 const shortDay = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}` : "—");
 
 // Lo que compró el cliente según Contabilium (solo lectura). Sin datos no se muestra.
-export function ClientHistory({ data, onAdd }) {
+export function ClientHistory({ data, onAdd, onAddInvoice = null }) {
   if (!data.found) return <section className="panel quote-client"><p className="muted small">Este nombre no aparece en las facturas de Contabilium de los últimos 2 años.</p></section>;
   return (
     <section className="panel quote-client">
@@ -443,21 +570,29 @@ export function ClientHistory({ data, onAdd }) {
       {data.lastInvoices?.length > 0 && (
         <details className="quote-invoices" open>
           <summary>Últimas {data.lastInvoices.length} facturas</summary>
+          <p className="muted small">Se suma con la cantidad de la factura y el precio de lista vigente (no el de la factura).</p>
           <ul>
             {data.lastInvoices.map((invoice) => (
               <li key={invoice.id}>
-                <div className="quote-invoice-head small"><b>{shortDay(invoice.fecha)}</b> <span>{invoice.tipo} {invoice.numero}</span> <span className="muted">{invoice.company}</span> {invoice.usd > 0 && <b className="quote-invoice-total">{usd(invoice.usd)} neto</b>}</div>
+                <div className="quote-invoice-head small">
+                  <b>{shortDay(invoice.fecha)}</b>
+                  <span className="quote-invoice-type">{invoice.tipo || "—"}</span>
+                  <span>{companyLabel(invoice.company)}</span>
+                  <span className="muted">PV {invoice.pv || "—"} · Nº {invoice.nro || invoice.numero || "—"}</span>
+                  {invoice.usd > 0 && <b className="quote-invoice-total">{usd(invoice.usd)} neto</b>}
+                </div>
                 {invoice.lines.length ? (
                   <ul className="quote-invoice-lines small">
                     {invoice.lines.map((line, index) => (
                       <li key={`${line.code}-${index}`}>
                         <span>{line.qty} × {line.name || line.code}</span>
                         <span className="muted">{line.unitUsd ? `${usd(line.unitUsd)} c/u` : ""}</span>
-                        {line.code && <button type="button" className="ghost small" onClick={() => onAdd(line.code)} aria-label={`Sumar ${line.name || line.code}`}><Plus size={14} /></button>}
+                        {line.code && <button type="button" className="ghost small" onClick={() => onAdd(line.code, line.qty)} aria-label={`Sumar ${line.qty} × ${line.name || line.code}`} title={`Sumar ${line.qty} (precio de lista vigente)`}><Plus size={14} /></button>}
                       </li>
                     ))}
                   </ul>
                 ) : <p className="muted small">Sin detalle de productos en la copia de Contabilium.</p>}
+                {onAddInvoice && invoice.lines.filter((line) => line.code).length > 1 && <button type="button" className="secondary small quote-invoice-all" onClick={() => onAddInvoice(invoice)}><Plus size={14} /> Sumar los {invoice.lines.filter((line) => line.code).length} productos</button>}
               </li>
             ))}
           </ul>
@@ -527,7 +662,7 @@ function ClientPicker({ supabase, clients = [], value, onChange }) {
     const safe = term.replace(/[%,()*]/g, " ").trim();
     const timer = setTimeout(async () => {
       try {
-        const { data } = await supabase.from("contabilium_clientes").select("company,razon_social,cuit").or(`razon_social.ilike.%${safe}%,cuit.ilike.%${safe.replace(/\D/g, "") || safe}%`).limit(20);
+        const { data } = await supabase.from("contabilium_clientes").select("company,razon_social,cuit,email,telefono").or(`razon_social.ilike.%${safe}%,cuit.ilike.%${safe.replace(/\D/g, "") || safe}%`).limit(20);
         if (!alive) return;
         const seen = new Set(own.map((item) => plain(item.name)));
         const extra = [];
@@ -535,7 +670,7 @@ function ClientPicker({ supabase, clients = [], value, onChange }) {
           const name = String(row.razon_social || "").trim();
           if (!name || seen.has(plain(name))) continue;
           seen.add(plain(name));
-          extra.push({ name, cuit: row.cuit || "", from: row.company || "Contabilium" });
+          extra.push({ name, cuit: row.cuit || "", from: row.company || "Contabilium", email: row.email || "", telefono: row.telefono || "" });
         }
         setFound([...own, ...extra].slice(0, 15));
       } catch { /* queda lo de la cartera */ }
@@ -548,7 +683,7 @@ function ClientPicker({ supabase, clients = [], value, onChange }) {
       {open && found.length ? (
         <ul className="client-picker-list" role="listbox">
           {found.map((item) => (
-            <li key={`${item.name}|${item.cuit}`}><button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => { onChange(item.name, item.cuit); setOpen(false); }}>
+            <li key={`${item.name}|${item.cuit}`}><button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => { onChange(item.name, item.cuit, { email: item.email || "", telefono: item.telefono || "" }); setOpen(false); }}>
               <strong>{item.name}</strong><span className="muted small">{item.cuit ? `CUIT ${item.cuit} · ` : ""}{item.from === "cartera" ? "tu cartera" : item.from}</span>
             </button></li>
           ))}

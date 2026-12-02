@@ -239,7 +239,7 @@ export default function App() {
   // 30/11: el perfil «Administrador» (Equipo y cuentas) también es administrador en toda la app.
   noteMyRole(signedEmail, myAccess.role);
   const isAdminUser = !onlineConfigured || isChannelAdmin(signedEmail);
-  const teamStore = useTeamStore({ online: Boolean(onlineConfigured && session), supabase, isAdmin: isAdminUser });
+  const teamStore = useTeamStore({ online: Boolean(onlineConfigured && session), supabase, isAdmin: isAdminUser, accessToken: session?.access_token || "" });
   const team = teamStore.team;
   const accessFor = (value) => {
     if (String(value).startsWith("person:")) return team.find((person) => `person:${person.email}` === value) || { role: "comercial" };
@@ -880,7 +880,7 @@ export default function App() {
         {view === "recibos" && demo && <DemoModule key={view} id={view} access={previewAccess} />}
         {FUTURE_MODULES[view] && !LOGISTICS_NATIVE.has(view) && (demo ? <DemoModule key={view} id={view} access={previewAccess} /> : <ModulePreview id={view} />)}
         {view === "avisos" && isAdminUser && <AppReports online={Boolean(onlineConfigured && session)} />}
-        {view === "team" && isAdminUser && <TeamAccess team={team} onChange={teamStore.save} rolesTable={teamStore.rolesTable} status={teamStore.status} groups={NAV_GROUPS} onViewAs={(person) => pickPreviewRole(`person:${person.email}`)} />}
+        {view === "team" && isAdminUser && <TeamAccess team={team} onChange={teamStore.save} onRemove={teamStore.remove} me={signedEmail} rolesTable={teamStore.rolesTable} status={teamStore.status} groups={NAV_GROUPS} onViewAs={(person) => pickPreviewRole(`person:${person.email}`)} />}
         {view === "plan" && <AppPlanOverview groups={NAV_GROUPS} role={previewRole} onRole={pickPreviewRole} onResetDemo={demo ? () => { if (window.confirm("¿Volver a cargar los datos de prueba? Se pierde lo que tocaste en la prueba.")) { setData((current) => withDemoData(current, { force: true })); } } : null} />}
 
         {view === "dashboard" && (

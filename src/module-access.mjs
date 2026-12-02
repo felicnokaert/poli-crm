@@ -50,6 +50,8 @@ export function deniedSet(rows = []) {
 export function canSee(email, denied, module, child = '') {
   if (PAUSED_MODULES.includes(module)) return false;
   if (OWNER_ONLY.includes(module)) return ownsFelipeTools(email);
+  // 2/12 (Felipe): «Datos y conexiones» no les interesa a los administradores que no son él (dueño y programador).
+  if (module === 'settings' && isChannelAdmin(email) && !ownsFelipeTools(email)) return false;
   if (ALWAYS_ALLOWED.includes(module) || isChannelAdmin(email)) return true;
   if (ADMIN_ONLY.includes(module)) return false;
   if (!(denied instanceof Set) || denied.size === 0) return true;

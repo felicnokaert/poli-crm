@@ -210,19 +210,38 @@
 .etq-barra.chica i.ok{background:#1f9d55}
 
 /* 01/12 · Qué falta preparar (pedido de Diego) */
-.prep > summary { cursor: pointer; font-weight: 700; }
-.prep-ctrl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
-.prep-ctrl .dz-inp { width: auto; max-width: 100%; }
-.prep-check { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
-.prep-grupo-tit { font-weight: 700; margin: 12px 0 4px; }
-.prep-fila { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 52px); gap: 4px 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--dz-borde, #e6e6e8); }
-.prep-prod { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
-.prep-prod .etq-meta { display: block; }
-.prep-num { text-align: right; font-variant-numeric: tabular-nums; }
-.prep-num .dz-label { display: block; font-size: 10px; margin: 0; }
+.prep-ctrl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 10px; }
+.prep-ctrl .dz-inp { width: auto; max-width: 100%; min-height: 44px; }
+.prep-ctrl .prep-buscar { flex: 1 1 180px; min-width: 0; }
+.prep-ctrl .dz-btn { min-height: 44px; }
+.prep-imprimir { margin-left: auto; }
+.prep-hoja-tit { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin-bottom: 6px; }
+.prep-hoja-tit span { font-size: 12px; opacity: .72; }
+.prep-vacio { padding: 10px 0; }
+.prep-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+/* 02/12 (Felipe): «filas chiquitas, como si fuera un Drive» */
+.prep-tabla { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.prep-tabla th, .prep-tabla td { padding: 4px 6px; border-bottom: 1px solid rgba(128,128,128,.28); text-align: left; vertical-align: top; }
+.prep-tabla thead th { font-size: 11px; text-transform: uppercase; letter-spacing: .02em; color: inherit; opacity: .72; background: rgba(128,128,128,.12); white-space: nowrap; position: sticky; top: 0; }
+.prep-tabla .num { text-align: right; white-space: nowrap; }
+.prep-tabla tbody tr:nth-child(even) td { background: rgba(128,128,128,.07); }
+.prep-tabla tfoot th, .prep-tabla tfoot td { border-top: 2px solid rgba(128,128,128,.5); border-bottom: 0; font-weight: 700; }
+.prep-sku { font-weight: 700; white-space: nowrap; }
+.prep-producto { min-width: 160px; max-width: 340px; }
+.prep-tabla .dz-link { min-height: 0; padding: 0; font-size: 12px; line-height: 1.25; }
+@media (pointer: coarse) { .prep-tabla .dz-link { padding: 4px 6px; } }
+.prep-sku-prod { display: none; font-weight: 400; font-size: 11px; opacity: .75; white-space: normal; }
+@media (max-width: 600px) {
+  .prep-col-prod { display: none; }
+  .prep-sku-prod { display: block; max-width: 160px; min-width: 120px; }
+  .prep-sku { white-space: nowrap; }
+  .prep-ctrl { display: grid; grid-template-columns: 1fr 1fr; }
+  .prep-ctrl .prep-buscar { grid-column: 1 / -1; }
+  .prep-ctrl .dz-inp { width: 100%; font-size: 14px; }
+  .prep-imprimir { margin-left: 0; }
+}
 .prep-atr { color: #c9151c; font-weight: 700; }
-.prep-ubic { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.prep-edit { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; margin: 6px 0; }
+.prep-edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; margin: 6px 0; }
 .prep-fam { margin-top: 10px; }
 /* 01/12: en el celular las pestañas de Etiquetas bajan de línea (antes «Histórico» quedaba escondido a la derecha). */
 .logi-etq .logi-tabs{flex-wrap:wrap;overflow-x:visible}
@@ -239,3 +258,29 @@
 .etq-barra-dia.on i{opacity:1;box-shadow:0 0 0 2px #fff,0 0 0 3px #ed1c24}
 .etq-barra-dia span{position:absolute;bottom:-16px;font-size:10px;color:#6b6c70;white-space:nowrap}
 .etq-barra-dia.on span{color:inherit;font-weight:700}
+
+/* 02/12: «Imprimir» de Qué falta preparar → solo la planilla, A4, como una hoja de Excel */
+.prep-print-portal { display: none; }
+@media print {
+  @page { size: A4 portrait; margin: 10mm; }
+  body.prep-imprimiendo > *:not(.prep-print-portal) { display: none !important; }
+  html:has(body.prep-imprimiendo), body.prep-imprimiendo { background: #fff !important; color-scheme: light; }
+  /* styles.css oculta todo al imprimir (body * visibility hidden, para el cotizador): la planilla se vuelve a mostrar */
+  body.prep-imprimiendo .prep-print-portal, body.prep-imprimiendo .prep-print-portal * { visibility: visible !important; }
+  body.prep-imprimiendo .prep-print-portal { display: block; color: #000; background: #fff; font-family: Arial, Helvetica, sans-serif; }
+  .prep-print-portal .prep-hoja-tit { display: flex; justify-content: space-between; gap: 8pt; margin-bottom: 4pt; font-size: 11pt; }
+  .prep-print-portal .prep-hoja-tit span { font-size: 8.5pt; opacity: 1; }
+  .prep-print-portal .prep-scroll { overflow: visible; }
+  .prep-print-portal .prep-tabla { width: 100%; border-collapse: collapse; font-size: 8.5pt; line-height: 1.15; color: #000; }
+  .prep-print-portal .prep-tabla th, .prep-print-portal .prep-tabla td { padding: 1.5pt 4pt; border: .5pt solid #999; color: #000; background: #fff !important; text-align: left; }
+  .prep-print-portal .prep-tabla .num { text-align: right; }
+  .prep-print-portal .prep-tabla thead { display: table-header-group; }
+  .prep-print-portal .prep-tabla thead th { position: static; background: #e8e8e8 !important; opacity: 1; font-size: 7.5pt; }
+  .prep-print-portal .prep-tabla tbody tr:nth-child(even) td { background: #f4f4f4 !important; }
+  .prep-print-portal .prep-tabla tr { break-inside: avoid; page-break-inside: avoid; }
+  .prep-print-portal .prep-producto { max-width: none; min-width: 0; }
+  .prep-print-portal .prep-atr { color: #000; }
+  .prep-print-portal .dz-muted { color: #000; }
+}
+.etq-buscar { width: 100%; min-height: 44px; margin: 4px 0 8px; }
+@media print { .prep-print-portal .prep-sku-prod { display: none !important; } .prep-print-portal .prep-col-prod { display: table-cell !important; } }

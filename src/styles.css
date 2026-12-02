@@ -2923,3 +2923,6 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .mobile-tabbar button { min-width: 0; }
   .mobile-tabbar button span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
 }
+
+/* 2/12: ✕ para borrar cuentas en Equipo y cuentas */
+.team-access-remove { min-width: 44px; min-height: 44px; color: var(--brand-red); font-weight: 700; }

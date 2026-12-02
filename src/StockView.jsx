@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Info, Search } from "lucide-react";
 import { adjustCsv, adjustList, contabiliumByCode, countInfo, dosifiedSince, latestCounts, pivotStock, searchStock, stockNow } from "./stock-model.mjs";
 import { adminFetch } from "./admin-api.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
-import { buildSheet, contabiliumIndex, facets, filterSheet, paginate, reviewList, salesIndex, sortSheet, ventasEn, salidasPorRemito, salidoDesde, remitosDesde } from "./stock-sheet.mjs";
+import { buildSheet, contabiliumIndex, facets, filterSheet, paginate, reviewList, salesIndex, sortSheet, ventasEn, salidasPorRemito, salidoDesde, remitosDesde, conSalidas } from "./stock-sheet.mjs";
 import { allowedGroups, gridTemplate, readColumns, saveColumns, toggleColumn, visibleColumns } from "./stock-columns.mjs";
 import { COST_SOURCE, pricesBySku } from "./stock-prices.mjs";
 import { loadDollar } from "./product-hub-data.js";
@@ -65,7 +65,7 @@ const MESES = [1, 3, 6, 12];
 const SALIO_DEL_DEPOSITO = ["despachado", "entregado", "incidencia"];
 
 const qty = (value) => Number(value).toLocaleString("es-AR", { maximumFractionDigits: 1 });
-const STATUS = { hay: ["Hay", "ok"], poco: ["Queda poco", "warn"], sin: ["Sin stock", "danger"], "sin-conteo": ["Sin conteo", ""] };
+const STATUS = { negativo: ["Negativo", "danger"], hay: ["Hay", "ok"], poco: ["Queda poco", "warn"], sin: ["Sin stock", "danger"], "sin-conteo": ["Sin conteo", ""] };
 
 // 01/12 (Felipe, celular): el «title» no aparece al tocar. Globito que abre/cierra al tocar y se cierra al tocar afuera.
 export function InfoTip({ text, label }) {
@@ -105,7 +105,7 @@ function CountCell({ cell, label, salio = 0, remitos = [] }) {
     <span data-label={label} className="stock-cell">
       <span>{shown}{cell.kg != null && !/kilo/i.test(cell.unit) ? <span className="muted small"> · {qty(cell.count)} {String(cell.unit || "").toLowerCase()}</span> : null}
         {/* 30/11 noche (Felipe): lo que salió por remito después del conteo se descuenta */}
-        {salio > 0 ? <span className="small stock-salio"><br />− {qty(salio)} por remitos{cell.kgNow == null ? <> → <strong>≈ {qty(Math.max(0, cell.count - salio))}</strong></> : null}{remitos.some((r) => r.numero) ? <span className="muted"> · salió en remito {[...new Set(remitos.map((r) => r.numero).filter(Boolean))].slice(0, 3).map((n) => `#${n}`).join(", ")}</span> : null}</span> : null}</span>
+        {salio > 0 ? <span className="small stock-salio"><br />− {qty(salio)} por remitos{cell.kgNow == null ? <> → <strong className={cell.count - salio < 0 ? "stock-negativo" : ""}>≈ {qty(cell.count - salio)}</strong></> : null}{remitos.some((r) => r.numero) ? <span className="muted"> · salió en remito {[...new Set(remitos.map((r) => r.numero).filter(Boolean))].slice(0, 3).map((n) => `#${n}`).join(", ")}</span> : null}</span> : null}</span>
       <InfoTip text={info} />
     </span>
   );
@@ -200,7 +200,7 @@ function StockRowPanel({ row, salidas, cbLoaded, canPrices, isAdmin, renderPrice
               <li key={dep}>
                 <b>{name}</b>
                 <span>{cell ? <>Contado: <strong>{cell.kgNow != null ? `${qty(cell.kgNow)} kg` : `${qty(cell.count)} ${String(cell.unit || "").toLowerCase()}`}</strong> · {cell.by || "sin nombre"} · {shortDate(cell.at)}</> : <span className="muted">Sin conteo</span>}</span>
-                {salio > 0 ? <span className="small stock-salio">− {qty(salio)} por remitos después del conteo{fuera.some((item) => item.numero) ? ` (salió en remito ${[...new Set(fuera.map((item) => item.numero).filter(Boolean))].map((n) => `#${n}`).join(", ")})` : ""}</span> : null}
+                {salio > 0 ? <span className="small stock-salio">− {qty(salio)} por remitos después del conteo{cell.kgNow == null ? <> → quedan <strong className={cell.count - salio < 0 ? "stock-negativo" : ""}>{qty(cell.count - salio)}</strong></> : null}{fuera.some((item) => item.numero) ? ` (salió en remito ${[...new Set(fuera.map((item) => item.numero).filter(Boolean))].map((n) => `#${n}`).join(", ")})` : ""}</span> : null}
                 <span className="muted small">Contabilium: {cbValue == null ? (cbLoaded ? "sin dato" : "—") : qty(cbValue)}</span>
               </li>
             );
@@ -431,7 +431,9 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
   const reviewPaged = usePaged(review, 25, view);
   const facet = useMemo(() => facets(sheet), [sheet]);
   const salidas = useMemo(() => salidasPorRemito(remitos, sheet.map((row) => row.sku)), [remitos, sheet]);
-  const filtered = useMemo(() => sortSheet(filterSheet(sheet, { query, ...filters, meses }).map((row) => ({ ...row, ventasSel: ventasEn(row, meses), precio: precios?.map.get(row.sku) || null })), sort.key, sort.dir), [sheet, query, filters, sort, meses, precios]);
+  // 02/12: el estado tiene en cuenta lo que salió por remito y puede quedar en negativo.
+  const sheetNeto = useMemo(() => sheet.map((row) => conSalidas(row, salidas)), [sheet, salidas]);
+  const filtered = useMemo(() => sortSheet(filterSheet(sheetNeto, { query, ...filters, meses }).map((row) => ({ ...row, ventasSel: ventasEn(row, meses), precio: precios?.map.get(row.sku) || null })), sort.key, sort.dir), [sheetNeto, query, filters, sort, meses, precios]);
   const filtersActive = Boolean(query.trim() || filters.company || filters.family || filters.subfamily || filters.status);
   const selectedRow = selected ? filtered.find((row) => row.sku === selected) || sheet.find((row) => row.sku === selected) : null;
   const paged = paginate(filtered, page, PAGE);
@@ -559,7 +561,7 @@ export function StockView({ supabase = null, isAdmin = false, runningOut = null,
         <select value={filters.company} onChange={(event) => setFilter("company", event.target.value)} aria-label="Empresa"><option value="">Todas las empresas</option>{facet.companies.map((key) => <option key={key} value={key}>{companyName(key)}</option>)}</select>
         <select value={filters.family} onChange={(event) => setFilter("family", event.target.value)} aria-label="Familia"><option value="">Todas las familias</option>{facet.families.map((name) => <option key={name} value={name}>{name}</option>)}</select>
         {filters.family && facet.subfamilies(filters.family).length ? <select value={filters.subfamily} onChange={(event) => setFilter("subfamily", event.target.value)} aria-label="Subfamilia"><option value="">Todas las subfamilias</option>{facet.subfamilies(filters.family).map((name) => <option key={name} value={name}>{name}</option>)}</select> : null}
-        <select value={filters.status} onChange={(event) => setFilter("status", event.target.value)} aria-label="Estado"><option value="">Todos los estados</option><option value="falta">Sin stock o con poco</option><option value="hay">Hay</option><option value="poco">Queda poco</option><option value="sin">Sin stock</option><option value="sin-conteo">Sin conteo</option>{apps ? <><option value="falta-conteo">Falta en la app de conteo</option><option value="falta-dosif">Falta en Dosificado (químicos)</option></> : null}{sales ? <><option value="vende">Con ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option><option value="obsoleto">Sin ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option></> : null}</select>
+        <select value={filters.status} onChange={(event) => setFilter("status", event.target.value)} aria-label="Estado"><option value="">Todos los estados</option><option value="falta">Sin stock o con poco</option><option value="hay">Hay</option><option value="poco">Queda poco</option><option value="sin">Sin stock</option><option value="negativo">Negativo (salió más de lo contado)</option><option value="sin-conteo">Sin conteo</option>{apps ? <><option value="falta-conteo">Falta en la app de conteo</option><option value="falta-dosif">Falta en Dosificado (químicos)</option></> : null}{sales ? <><option value="vende">Con ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option><option value="obsoleto">Sin ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option></> : null}</select>
         {sales ? <div className="stock-meses-wrap"><span className="stock-meses-title">Ventas</span><div className="segmented stock-meses" role="group" aria-label="Ventas de los últimos">{MESES.map((m) => <button key={m} type="button" className={meses === m ? "selected" : ""} aria-pressed={meses === m} onClick={() => setMeses(m)}>{m === 1 ? "1 mes" : `${m} meses`}</button>)}</div></div> : null}
         <select className="stock-sort-select" value={`${sort.key}:${sort.dir}`} onChange={(event) => { const [key, dir] = event.target.value.split(":"); setSort({ key, dir }); }} aria-label="Ordenar por">{sales ? <option value="ventas:desc">Más vendidos arriba</option> : null}{COLUMNS.flatMap(([key, label]) => [<option key={`${key}a`} value={`${key}:asc`}>Ordenar: {label} ▲</option>, <option key={`${key}d`} value={`${key}:desc`}>Ordenar: {label} ▼</option>])}</select>
         <div className="stock-columnas">

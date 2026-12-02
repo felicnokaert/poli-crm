@@ -23,6 +23,7 @@ import { appReportsAdmin } from '../lib/app-reports.mjs';
 import { appFirmaAdmin, publicKeyHandler } from '../lib/app-firma.mjs';
 import { asHolidays, companyDaysAdmin, readCompanyDays } from '../lib/company-days.mjs';
 import { roleAccessAdmin } from '../lib/role-access.mjs';
+import { gerenciaConfigAdmin } from '../lib/gerencia-config.mjs';
 import { pricingEngineAdmin } from '../lib/pricing-engine.mjs';
 import { db as storeFor } from '../lib/mercadolibre.mjs';
 import { feriadosHandler } from '../lib/feriados.mjs';
@@ -165,6 +166,7 @@ export default async function handler(request, response) {
     : action === 'recibos' ? await recibosAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser })
     : action === 'purchase-read' ? await purchaseReadAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser })
     : action === 'role-access' ? await roleAccessAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
+    : action === 'gerencia-config' ? await gerenciaConfigAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'company-days' ? await companyDaysAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'whatsapp-auto' ? await whatsappAutoAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'automation-pause' ? await automationPauseAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })

@@ -1,6 +1,7 @@
 // Gerencia v2 (02/12): lecturas de las pestañas. Solo lee. Lo que piden dos pestañas (ventas de un período, saldos, la
 // lista del equipo) se lee UNA vez y se comparte unos minutos (remember de read-pages.mjs).
 import { loadSellerStats } from "./seller-stats-data.js";
+import { adminFetch } from "./admin-api.mjs";
 import { readPages, remember } from "./read-pages.mjs";
 import { withoutDrafts } from "./contabilium-draft.mjs";
 import { conteoDb } from "./logistica/conteo-db.js";
@@ -22,8 +23,46 @@ async function loadDollar() {
 }
 const nextDay = (day) => { const d = new Date(`${day}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
 
-/** Ventas de Contabilium de un período (vendedores, comprobantes y renglones). */
-export const loadPeriodSales = (supabase, { from, to }) => remember(`gerencia:ventas:${from}:${to}`, () => loadSellerStats(supabase, { from, to }), { ttlMs: TTL });
+/** Ventas de Contabilium de un período (vendedores, comprobantes y renglones). 02/12 v3: suma las facturas de Mercado
+ *  Libre (contabilium_comprobantes_ml, canal 'ml'; sus renglones ya vienen en contabilium_items) y el origen de cada
+ *  comprobante (Shopify), para partir las ventas por canal. rows (por vendedor) sigue siendo SOLO lo directo. */
+export const loadPeriodSales = (supabase, { from, to }) => remember(`gerencia:ventas:${from}:${to}`, async () => {
+  const base = await loadSellerStats(supabase, { from, to });
+  const ml = await readPages(() => supabase.from("contabilium_comprobantes_ml").select("company,id,tipo,numero,fecha,total,moneda").gte("fecha", from).lte("fecha", to).order("id")).catch(() => []);
+  return { ...base, comprobantes: [...base.comprobantes, ...ml.map((row) => ({ ...row, canal: "ml" }))], mlCount: ml.length };
+}, { ttlMs: TTL });
+
+/** Desde cuándo hay datos de cada empresa (primera fecha de comprobantes, renglones y facturas de Mercado Libre).
+ *  { POLIPLAST: { comprobantes, renglones, ml } }. Los dólares salen de los renglones. */
+export const COMPANIES = ["POLIPLAST", "FOAMFACTORY", "COMARG", "POLIOCHO"];
+export const loadCoverage = (supabase) => remember("gerencia:cobertura", async () => {
+  const first = async (table, company) => {
+    try {
+      const { data } = await supabase.from(table).select("fecha").eq("company", company).order("fecha", { ascending: true }).limit(1);
+      return data?.[0]?.fecha ? String(data[0].fecha).slice(0, 10) : "";
+    } catch { return ""; }
+  };
+  const out = {};
+  await Promise.all(COMPANIES.map(async (company) => {
+    const [comprobantes, renglones, ml] = await Promise.all([first("contabilium_comprobantes", company), first("contabilium_items", company), first("contabilium_comprobantes_ml", company)]);
+    if (comprobantes || renglones || ml) out[company] = { comprobantes, renglones, ml };
+  }));
+  return out;
+}, { ttlMs: 30 * 60 * 1000 });
+
+/** Vendedores marcados, objetivos y perfiles del equipo (servidor: action 'gerencia-config', lib/gerencia-config.mjs). */
+export async function loadGerenciaConfig() {
+  const response = await adminFetch({ action: "gerencia-config", op: "read" });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.error) throw new Error(data.error || `HTTP ${response.status}`);
+  return data;
+}
+export async function saveGerenciaConfig(body) {
+  const response = await adminFetch({ action: "gerencia-config", ...body });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.error) throw new Error(data.error || `HTTP ${response.status}`);
+  return data;
+}
 
 /** Usuarios de la app (para saber qué vendedor es del equipo). complete = la lista es de TODOS (si no, se usan los mails
  *  cargados en Datos → Contabilium → Vendedores). Con la función poliplast_equipo_nombres (migración 20261202_gerencia_v2)

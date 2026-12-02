@@ -50,13 +50,14 @@ const GerenciaStock = lazyNamed(() => import("./GerenciaStock.jsx"), "GerenciaSt
 const GerenciaCanales = lazyNamed(() => import("./GerenciaCanales.jsx"), "GerenciaCanales", { preload: false });
 const GerenciaEquipo = lazyNamed(() => import("./GerenciaEquipo.jsx"), "GerenciaEquipo", { preload: false });
 const GerenciaReclamos = lazyNamed(() => import("./GerenciaReclamos.jsx"), "GerenciaReclamos", { preload: false });
+const PriceAdmin = lazyNamed(() => import("./PriceAdmin.jsx"), "PriceAdmin", { preload: false });
 const ProductRanking = lazyNamed(() => import("./ProductRanking.jsx"), "ProductRanking", { preload: false });
 const ShopifyBoard = lazyNamed(() => import("./ShopifyBoard"), "ShopifyBoard", { preload: false });
 const MercadoLibreBoard = lazyNamed(() => import("./MercadoLibreBoard"), "MercadoLibreBoard", { preload: false });
 const Academy = lazyNamed(() => import("./Academy"), "Academy", { preload: false });
 import { LoginScreen } from "./Login";
 import { canSeeWeeklySummary } from "./weekly-summary.mjs";
-import { gerenciaTabsFor } from "./gerencia-tabs.mjs";
+import { CONDICIONES_TAB, GERENCIA_TAB_KEY, gerenciaTabsFor } from "./gerencia-tabs.mjs";
 import { ErrorBoundary } from "./ErrorBoundary.jsx";
 const DataSettings = lazyNamed(() => import("./DataSettings"), "DataSettings", { preload: false });
 import { InteractionDetail } from "./Interactions";
@@ -281,6 +282,14 @@ export default function App() {
     } else if (pickedView === "mejoras") {
       try { sessionStorage.setItem("poliplast-productos-tab", "mejoras"); } catch { /* abre Productos igual */ }
       setView("productos");
+    } else if (pickedView === "stock") {
+      // 02/12 (Gerencia v3): Condiciones se mudó de Stock a Gerencia → Condiciones; la pestaña vieja guardada lleva ahí.
+      let tab = "";
+      try { tab = sessionStorage.getItem("poliplast-stock-tab") || ""; } catch { /* sin almacenamiento */ }
+      if (tab === "condiciones") {
+        try { sessionStorage.removeItem("poliplast-stock-tab"); sessionStorage.setItem(GERENCIA_TAB_KEY, CONDICIONES_TAB); } catch { /* abre Gerencia igual */ }
+        setView("gerencia");
+      }
     }
   }, [pickedView]);
   useEffect(() => { try { sessionStorage.setItem(VIEW_KEY, view); } catch { /* sin almacenamiento */ } }, [view]);
@@ -1127,8 +1136,11 @@ export default function App() {
             canales: () => (live ? wait("Cargando canales…", <GerenciaCanales supabase={live} />) : offline),
             equipo: () => (live ? wait("Cargando equipo…", <GerenciaEquipo supabase={live} />) : offline),
             reclamos: () => wait("Cargando reclamos…", <GerenciaReclamos />),
+            // 02/12 v3: Condiciones (antes en Stock), con el mismo permiso de precios.
+            condiciones: () => (live ? wait("Cargando condiciones…", <PriceAdmin supabase={live} who={String(session?.user?.email || "")} clients={data.clients} sections={["motor", "pagos", "minimos", "lote"]} initialSection="motor" />) : offline),
           };
-          return wait("Cargando gerencia…", <Gerencia tabs={gerenciaTabsFor(previewAccess, viewAllowed)} renderers={renderers} />);
+          const canPricesHere = stockAdmin || accessAllows(previewAccess, "quoter", "Precios y condiciones");
+          return wait("Cargando gerencia…", <Gerencia tabs={gerenciaTabsFor(previewAccess, viewAllowed, { canPrices: canPricesHere })} renderers={renderers} />);
         })()}
         {view === "productos" && (
           <Suspense fallback={<Splash text="Cargando Productos…" />}>

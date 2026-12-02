@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ExternalLink } from "lucide-react";
-import { adminFetch } from "./admin-api.mjs";
+import { supabase } from "./online.js";
+import { loadRecibosView } from "./recibos-direct.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
 import { RECIBOS_LINKS, RECIBOS_URL } from "./poliplast-app-plan.mjs";
 import { accessAllows } from "./team-access.mjs";
 
 // Recibos NATIVO (28/11, Felipe: «todo tiene que ser parte de Poliplast App»): los datos de PoliRecibos se ven acá,
-// con el diseño de la app. Los lee el servidor de la app con su clave (lib/recibos-api.mjs); solo lectura.
+// con el diseño de la app. Desde el 02/12 se leen DIRECTO del esquema «recibos» de esta base con la sesión de la persona
+// (src/recibos-direct.mjs; la RLS decide quién ve). Solo lectura.
 // Cargar comprobantes, armar la cobranza o emitir recibos todavía se hace en PoliRecibos (abajo quedan los accesos).
 
 const TABS = [["resumen", "Resumen"], ["cheques", "Cheques"], ["cajas", "Cajas"], ["pagos", "Pagos"]];
@@ -20,31 +22,28 @@ const day = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 
 const label = (list, id) => list.find(([key]) => key === id)?.[1] || String(id || "—").replace(/_/g, " ");
 const arToday = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
 
-export function useRecibos(view, params, enabled = true) {
+export function useRecibos(view, params, enabled = true, client = supabase) {
   const [state, setState] = useState({ loading: true, data: null, error: "", code: "" });
   const key = JSON.stringify(params || {});
   useEffect(() => {
     if (!enabled) return undefined;
     let alive = true;
     setState((current) => ({ ...current, loading: true, error: "" }));
-    adminFetch({ action: "recibos", view, params: JSON.parse(key) })
-      .then(async (response) => {
-        const body = await response.json().catch(() => ({}));
-        if (!alive) return;
-        if (!response.ok) setState({ loading: false, data: null, error: body.error || `Error ${response.status}`, code: body.code || "" });
-        else setState({ loading: false, data: body.data, error: "", code: "" });
-      })
-      .catch((failure) => { if (alive) setState({ loading: false, data: null, error: String(failure?.message || failure), code: "" }); });
+    loadRecibosView(client, view, JSON.parse(key), arToday())
+      .then((data) => { if (alive) setState({ loading: false, data, error: "", code: "" }); })
+      .catch((failure) => { if (alive) setState({ loading: false, data: null, error: String(failure?.message || failure), code: failure?.code || "" }); });
     return () => { alive = false; };
-  }, [view, key, enabled]);
+  }, [view, key, enabled, client]);
   return state;
 }
 
 function Status({ state, children }) {
   if (state.loading && !state.data) return <p className="muted">Cargando…</p>;
-  if (state.error) return state.code === "sin_clave"
-    ? <p className="muted">Recibos todavía no está conectado a la app. En cuanto se conecte, acá aparecen los pagos, cheques y cajas.</p>
-    : <p className="form-notice">No se pudo leer Recibos: {state.error}</p>;
+  if (state.error) return state.code === "sin_permiso"
+    ? <p className="muted">Tu usuario no tiene permiso para ver Cobros. Pedíselo a Felipe.</p>
+    : state.code === "sin_base"
+      ? <p className="muted">Sin conexión a la base: los cobros se ven con la app en línea.</p>
+      : <p className="form-notice">No se pudo leer Recibos: {state.error}</p>;
   return children;
 }
 

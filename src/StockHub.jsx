@@ -2,16 +2,16 @@
 // Condiciones · Se termina · Ajustar/Revisar · Productos y kits. «Costos y kits» y «Precios por producto» dejan de ser
 // pestañas: precios y costo son columnas de la hoja y se editan desde el panel de cada fila. El Ranking queda como orden
 // de la hoja (más vendidos arriba).
-// Quién ve qué: Condiciones y las columnas de precios con el permiso de precios; costo y margen solo administradores;
+// 02/12: Condiciones se mudó a Gerencia → Condiciones (mismo permiso de precios).
+// Quién ve qué: las columnas de precios con el permiso de precios; costo y margen solo administradores;
 // Productos y kits solo administradores. Expedición (cuenta compartida) no ve nada de eso.
 import { StockView } from "./StockView.jsx";
-import { PriceAdmin, VariantPriceEditor } from "./PriceAdmin.jsx";
+import { VariantPriceEditor } from "./PriceAdmin.jsx";
 import { adminFetch } from "./admin-api.mjs";
 
 export function stockExtraTabIds({ isAdmin = false, canPrices = false, productosKits = false, deposito3d = false } = {}) {
   return [
     ...(deposito3d ? ["deposito3d"] : []),
-    ...(canPrices ? ["condiciones"] : []),
     ...(isAdmin && productosKits ? ["productos"] : []),
   ];
 }
@@ -30,7 +30,6 @@ async function saveCost(sku, usd) {
 export function StockHub({ sectionLinks = [], supabase = null, isAdmin = false, canRanking = false, canPrices = false, runningOut = null, who = "", clients = [], productosKits = null, userEmail = "", getFirma = null, persona = "", deposito3d = null, canClasificar = false }) {
   const ids = supabase ? stockExtraTabIds({ isAdmin, canPrices, productosKits: Boolean(productosKits), deposito3d: Boolean(deposito3d) }) : [];
   const all = {
-    condiciones: () => ({ id: "condiciones", label: "Condiciones", node: <PriceAdmin supabase={supabase} who={who} clients={clients} sections={["motor", "pagos", "minimos", "lote"]} initialSection="motor" /> }),
     productos: () => ({ id: "productos", label: "Productos y kits", node: productosKits }),
     // 02/12 (Felipe): el Depósito 3D es una pestaña de Stock (mismos permisos: el editor solo admin/depósito)
     deposito3d: () => ({ id: "deposito3d", label: "Depósito 3D", node: deposito3d }),

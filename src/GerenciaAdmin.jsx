@@ -1,6 +1,6 @@
 // Gerencia → Administración (02/12 v2, Felipe: «no facturación ni cobros detallados»). Tres partes: Saldos (quién nos
 // debe y saldos a favor, por antigüedad), Tesorería (cuentas y cajas de todas las empresas, con el reporte general) y
-// MASTIN · Promo · SERCOB aparte. Saldos sale de Contabilium (copia diaria); cajas de PoliRecibos (API, solo lectura).
+// MASTIN · Promo · SERCOB aparte. Saldos sale de Contabilium (copia diaria); cajas del esquema recibos de esta base (src/recibos-direct.mjs, solo lectura).
 import { useMemo, useState } from "react";
 import { Download } from "lucide-react";
 import { arToday } from "./ar-date.mjs";
@@ -24,7 +24,7 @@ function download(name, text) {
 }
 
 function RecibosPending({ state }) {
-  if (state.code === "sin_clave") return <p className="muted">PoliRecibos todavía no está conectado a la app: en cuanto se conecte, acá aparecen las cuentas y cajas.</p>;
+  if (state.code === "sin_permiso") return <p className="muted">Tu usuario no tiene permiso para ver las cuentas y cajas de Recibos.</p>;
   return <p className="form-notice">No se pudo leer PoliRecibos: {state.error}</p>;
 }
 

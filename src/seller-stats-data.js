@@ -21,7 +21,7 @@ export async function loadSellerStats(supabase, { from, to, company = "" } = {})
     return query;
   });
   const items = await readPaged(() => {
-    let query = supabase.from("contabilium_items").select("company,comprobante_id,signo,cantidad,neto,neto_usd,moneda,tc").gte("fecha", from).lte("fecha", to).order("comprobante_id");
+    let query = supabase.from("contabilium_items").select("company,comprobante_id,codigo,nombre,signo,cantidad,neto,neto_usd,moneda,tc").gte("fecha", from).lte("fecha", to).order("comprobante_id");
     if (company) query = query.eq("company", company);
     return query;
   }).catch(() => []);

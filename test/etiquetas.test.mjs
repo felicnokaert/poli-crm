@@ -132,3 +132,36 @@ test('shipmentDates: límite de despacho y cancelación sin inventar', () => {
   assert.equal(shipmentDates({ status: 'cancelled' }).cancelled_at, null);
   assert.equal(shipmentDates({}).dispatch_by, null);
 });
+
+test('2/12 tarde: la lista y los envíos ya despachados se guardan en la base (sirve aunque Vercel arranque otra copia)', async () => {
+  const { PENDING_KEY } = await import('../lib/etiquetas.mjs');
+  resetPendingCache();
+  let saved = null;
+  const mem = {
+    select: async (path) => (path.startsWith('crm_system_status') ? (saved ? [{ detail: saved }] : []) : [{ id: 'MLA9', sku: 'RE-608-750', title: 'Resina' }]),
+    upsert: async (table, rows) => { if (table === 'crm_system_status' && rows[0].key === PENDING_KEY) saved = rows[0].detail; },
+  };
+  const asked = [];
+  const http = async (url) => {
+    asked.push(url);
+    if (url.includes('/orders/search')) return reply(200, { results: [
+      { id: 1, shipping: { id: 10 }, order_items: [{ item: { id: 'MLA9' }, quantity: 1 }] },
+      { id: 3, shipping: { id: 30 }, order_items: [] },
+    ] });
+    if (url.includes('/shipments/10')) return reply(200, { id: 10, status: 'ready_to_ship', substatus: 'ready_for_pickup', logistic_type: 'cross_docking' });
+    return reply(200, { id: 30, status: 'shipped', substatus: null });
+  };
+  const t0 = 1_800_000_000_000;
+  await pending({ http, store: mem, tokenFor, accounts: [accounts[0]], now: t0 });
+  assert.deepEqual(saved.shipments.map((s) => s.id), ['10']);
+  assert.ok(saved.done['30'], 'el despachado queda anotado');
+  resetPendingCache(); // otra copia de la función, sin memoria
+  asked.length = 0;
+  const rapido = await pending({ http, store: mem, tokenFor, accounts: [accounts[0]], now: t0 + 5000 });
+  assert.equal(asked.length, 0, 'con la lista guardada hace menos de 20 s no pregunta a Mercado Libre');
+  assert.deepEqual(rapido.shipments.map((s) => s.id), ['10']);
+  resetPendingCache();
+  asked.length = 0;
+  await pending({ http, store: mem, tokenFor, accounts: [accounts[0]], now: t0 + 60000 });
+  assert.ok(!asked.some((u) => u.includes('/shipments/30')), 'aunque sea otra copia, no vuelve a pedir el despachado');
+});

@@ -142,3 +142,18 @@ export function buscarPendientes(envios = [], q = '', lineasPor = {}) {
     return palabras.every((p) => texto.includes(p));
   });
 }
+
+/** 02/12 (Felipe: «pendientes y qué falta preparar, que puedan filtrarse»): filtros comunes a la lista y a la planilla.
+ *  tipo: logistic_type · cuenta: nombre de la cuenta · prep: preparador ('-' = sin preparador). */
+export function filtrarEnvios(envios = [], { tipo = '', cuenta = '', prep = '' } = {}, ubic = null) {
+  return envios.filter((s) => (!tipo || s.logistic_type === tipo)
+    && (!cuenta || (s.account || '') === cuenta)
+    && (!prep || (s.lines || []).some((l) => { const p = ubicacionDe(l.sku, ubic).prep; return prep === '-' ? !p : p === prep; })));
+}
+
+/** Preparadores presentes en los envíos (para armar el filtro). */
+export function preparadoresDe(envios = [], ubic = null) {
+  const set = new Set(); let sin = false;
+  for (const s of envios) for (const l of s.lines || []) { const p = ubicacionDe(l.sku, ubic).prep; if (p) set.add(p); else sin = true; }
+  return { vals: [...set].sort((a, b) => a.localeCompare(b, 'es')), sinAsignar: sin };
+}

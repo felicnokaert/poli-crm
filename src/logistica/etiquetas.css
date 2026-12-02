@@ -292,3 +292,6 @@
 .etq-refrescar.girando { animation: etq-girar .8s linear infinite; opacity: .7; }
 @keyframes etq-girar { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .etq-refrescar.girando { animation: none; } }
+.etq-filtros { display: grid; gap: 8px; margin-bottom: 8px; }
+.etq-filtros-sel { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.etq-filtros-sel .dz-inp { width: auto; min-height: 44px; flex: 1 1 160px; max-width: 280px; }

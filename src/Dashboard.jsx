@@ -1,5 +1,6 @@
 import { AttentionPanel } from "./AttentionPanel.jsx";
-import { memo, useEffect, useMemo, useState } from "react";
+import { Fragment, memo, useEffect, useMemo, useState } from "react";
+import { welcomeIntro, welcomeSteps } from "./welcome-steps.mjs";
 import { resolveWeeklyTargets } from "./weekly-targets.mjs";
 import {
   BarChart3,
@@ -335,12 +336,10 @@ export function DayMode({
 
 // Primeros pasos para un espacio recién creado (ver shouldShowWelcome en
 // src/weekly-targets.mjs). Desaparece sola apenas hay datos o al cerrarla.
-function WelcomePanel({ name, onNavigate, onNewInteraction, onDismiss }) {
-  const steps = [
-    ["1", "Cargá tus clientes", "Sumá las empresas con las que trabajás.", "Ir a Clientes", () => onNavigate("clients")],
-    ["2", "Anotá tu próximo paso", "Cargá una tarea con fecha: un llamado, un presupuesto o una visita.", "Ir a Tareas", () => onNavigate("tasks")],
-    ["3", "Poné tus metas", "Definí cuántos contactos y propuestas querés lograr por semana.", "Ir a Perfil", () => onNavigate("profile")],
-  ];
+function WelcomePanel({ name, onNavigate, onNewInteraction, onDismiss, allows = () => true }) {
+  // 02/12: los pasos dependen de los módulos de la persona (Expedición no tiene Clientes, Tareas ni Metas).
+  const steps = welcomeSteps(allows).map((step, index) => [String(index + 1), step.title, step.text, step.action, () => onNavigate(step.go)]);
+  if (!steps.length) return null;
   return (
     <section className="panel">
       <div className="panel-head">
@@ -348,7 +347,7 @@ function WelcomePanel({ name, onNavigate, onNewInteraction, onDismiss }) {
           <h2>{name ? `Bienvenido/a, ${name}` : "Bienvenido/a"}</h2>
         </div>
       </div>
-      <p>Este es tu espacio personal: lo que cargues acá lo ves solo vos. Tres pasos para arrancar (y la <a href="/guia/" target="_blank" rel="noreferrer">guía de la app</a>, también en el botón «?» de arriba):</p>
+      <p>{welcomeIntro(allows)} {steps.length === 1 ? "Para arrancar" : `${steps.length === 2 ? "Dos" : "Tres"} pasos para arrancar`} (y la <a href="/guia/" target="_blank" rel="noreferrer">guía de la app</a>, también en el botón «?» de arriba):</p>
       <div className="day-mode-list">
         {steps.map(([number, title, text, action, onClick]) => (
           <div className="day-mode-item" key={number}>
@@ -507,6 +506,7 @@ function DashboardBase({
   showWeekly = false,
   isAdmin = false,
   allowsModule = null,
+  renderTablero = null,
   homeLayout = null,
   onHomeLayout = null,
 }) {
@@ -572,6 +572,7 @@ function DashboardBase({
           onNavigate={onNavigate}
           onNewInteraction={onNewInteraction}
           onDismiss={onDismissWelcome}
+          allows={allows}
         />
       )}
       {!showWelcome && !allows("tasks") && (
@@ -657,6 +658,7 @@ function DashboardBase({
         if (id === "automatico") return <AutomationSummary key={id} tasks={tasks} cronStatus={cronStatus} />;
         if (id === "pendientesViejos") return supabase ? <PendientesViejosCard key={id} supabase={supabase} onNavigate={onNavigate} /> : null;
         if (id === "logistica") return <LogisticsCard key={id} onNavigate={onNavigate} allows={allows} />;
+        if (id === "tablero") return renderTablero ? <Fragment key={id}>{renderTablero()}</Fragment> : null;
         if (id === "conexiones") return supabase && isAdmin ? <IntegrationsAlert key={id} supabase={supabase} onNavigate={onNavigate} /> : null;
         return null;
   }

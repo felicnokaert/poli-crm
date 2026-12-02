@@ -2943,3 +2943,6 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .stock-ventas-panel-head h3 { margin: 0; font-size: var(--fs-base); }
 .stock-columnas-menu.align-left { left: 0; right: auto; }
 .ranking-week.is-current i { opacity: .45; }
+
+/* 02/12: Tablero del depósito en el Inicio (Expedición) */
+.tablero-inicio { padding: 0; overflow: hidden; }

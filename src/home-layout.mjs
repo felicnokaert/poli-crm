@@ -15,6 +15,8 @@ export const HOME_BLOCKS = [
   // 02/12 (Felipe): pendientes de retirar de más de 30 días (Entregas parciales). Solo quien tiene ese submódulo.
   { id: 'pendientesViejos', label: 'Entregas pendientes de más de 30 días', module: 'entregas-parciales', desc: 'Clientes que pagaron y todavía no se llevaron la mercadería hace más de 30 días.', words: 'entregas pendientes parciales retirar se llevo cliente factura remito viejos' },
   { id: 'logistica', label: 'Logística de hoy', module: 'entregas', desc: 'Entregas, etiquetas y depósito del día.', words: 'logistica entregas etiquetas deposito expedicion envios stock' },
+  // 02/12 (Felipe): para Expedición y depósito, el Inicio arranca con el Tablero del depósito (claro).
+  { id: 'tablero', label: 'Tablero del depósito', module: 'entregas', desc: 'Lo que hay para despachar, lo frenado y las etiquetas, en vivo.', words: 'tablero deposito despachar expedicion etiquetas monitor pantalla' },
   { id: 'conexiones', label: 'Actualizaciones automáticas', module: 'settings', admin: true, desc: 'Si alguna conexión (ML, Shopify, Contabilium) falló.', words: 'conexiones actualizaciones cron errores contabilium shopify mercado libre' },
 ];
 
@@ -45,7 +47,11 @@ export function visibleBlockIds(layout, allows = () => true, isAdmin) {
   const { hidden } = normalizeLayout(layout);
   // Sin orden guardado: quien vende no arranca con la tarjeta de Logística (la tiene en el menú); depósito y expedición sí.
   if (!layout && allows('sales')) hidden.push('logistica');
-  return availableBlocks(layout, allows, isAdmin).map((block) => block.id).filter((id) => !hidden.includes(id));
+  // El tablero, sin orden guardado, solo arranca prendido para quien no vende (Expedición, depósito).
+  if (!layout && allows('sales')) hidden.push('tablero');
+  const ids = availableBlocks(layout, allows, isAdmin).map((block) => block.id).filter((id) => !hidden.includes(id));
+  // Sin orden guardado, quien no vende arranca con el tablero arriba de todo.
+  return !layout && ids.includes('tablero') ? ['tablero', ...ids.filter((id) => id !== 'tablero')] : ids;
 }
 
 // Mueve una tarjeta un lugar entre las que la persona ve (las de otros módulos no cuentan).
@@ -84,8 +90,10 @@ const stamp = (layout) => ({ ...layout, updatedAt: new Date().toISOString() });
 // Lo de fábrica, igual que sin orden guardado (quien vende arranca sin Logística).
 export function factoryLayout(allows = () => true) {
   const hidden = [...DEFAULT_HIDDEN];
-  if (allows('sales')) hidden.push('logistica');
-  return stamp({ order: HOME_BLOCKS.map((block) => block.id), hidden });
+  if (allows('sales')) hidden.push('logistica', 'tablero');
+  const order = HOME_BLOCKS.map((block) => block.id);
+  // Quien no vende: el tablero arriba de todo (igual que sin orden guardado).
+  return stamp({ order: allows('sales') ? order : ['tablero', ...order.filter((id) => id !== 'tablero')], hidden });
 }
 
 // Normaliza y deja explícito lo de fábrica (así el borrador del editor parte de lo que se ve hoy).

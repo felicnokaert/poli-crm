@@ -12,14 +12,17 @@ Facturar mal tiene consecuencias fiscales. La app nunca emite ni corrige sola: l
 - Comprobantes:
   - FC A, B, C o E, y ND (nota de débito).
   - NC: nota de crédito de una factura.
-  - **COT: venta sin factura.** No discrimina IVA y lleva un renglón «IMPUESTO INTERNO» (código IMP.INT o IMPINTERNO según la empresa).
+  - **COT: venta sin factura.** Ningún producto lleva IVA.
+    - A veces trae un renglón «IMPUESTO INTERNO» (código IMP.INT o IMPINTERNO): es la forma de cobrar el 10,5 % sin facturar IVA.
+    - Ese renglón **es un impuesto**: no suma a la venta, ni al vendedor, ni al ranking, ni al stock (`isInternalTaxLine` en `src/tax-lines.mjs`).
+    - Que una COT no tenga ese renglón NO es un error (Felipe, 2/12).
   - NCT: nota de crédito de una COT.
 - Dónde está cada dato en la app:
   - `contabilium_comprobantes`: el encabezado.
     - En `raw`, **`ImporteTotalNeto` es el TOTAL con IVA e `ImporteTotalBruto` es el NETO sin IVA**: los nombres de Contabilium están cruzados.
     - Los importes vienen como texto con punto de miles y coma decimal: «1.066.400,00».
   - `contabilium_items`: los renglones, con código, nombre, cantidad y neto. **No trae la alícuota de cada renglón**: el IVA se deduce del encabezado (total ÷ neto).
-- Los comprobantes con origen Mercado Libre o Mercado Pago NO se copian a la app. Para controlar Mercado Libre hace falta otra fuente (ver «Mercado Libre»).
+- Las ventas de Mercado Libre se facturan en Contabilium, de forma casi automática. La app NO copia los comprobantes con origen Mercado Libre o Mercado Pago (ver «Mercado Libre»).
 
 ## Control de cierre de mes (pedido de Felipe, 2/12)
 Hoy, el primer o los dos primeros días hábiles del mes, los comerciales esperan para facturar porque administración revisa el mes anterior a mano. La idea es que la app haga ese chequeo **solo, todos los días**: el día 1 queda poco o nada por revisar y se factura enseguida.
@@ -30,27 +33,25 @@ Controles por comprobante del mes:
    - ≈ 1,105 → 10,5 %.
    - ≈ 1 → sin IVA.
    - Otro valor → mezcla de alícuotas o percepciones: mirar a mano.
-2. **COT con IVA** (21 % o 10,5 %): error. La COT no lleva IVA.
-3. **COT sin renglón «IMPUESTO INTERNO»**: avisar. Es un parámetro a configurar en Contabilium.
-   - Medido en noviembre 2026: POLIPLAST tuvo 7 de 55 COT con el renglón; FOAMFACTORY 3 de 3 y POLIOCHO 2 de 2.
-   - Antes de tratarlo como error, confirmar con administración si en POLIPLAST debe ir siempre.
-4. **Factura (FC A/B/E) sin IVA**: error. No debería pasar, salvo factura E de exportación o un producto exento marcado como tal.
-5. **Factura al 10,5 %**: solo si TODOS sus productos son de 10,5 % (lo dice el producto en Contabilium).
+2. **COT con IVA** (21 % o 10,5 % en cualquier producto): error. Ningún producto de una COT lleva IVA. Noviembre 2026: 1 COT al 21 %.
+3. **Factura (FC A/B/E) sin IVA**: error. No debería pasar, salvo factura E de exportación o un producto exento marcado como tal.
+4. **Factura al 10,5 %**: solo si TODOS sus productos son de 10,5 % (lo dice el producto en Contabilium).
    - Avisar con la lista de productos, para que administración confirme.
    - Cuando se conozca la lista de productos de 10,5 %, guardarla y comparar solo.
    - Noviembre 2026: 4 facturas al 10,5 %.
-6. **NC y ND:** la misma alícuota que la factura que corrigen. Una NC asociada a una COT es NCT y va sin IVA. Medido en noviembre 2026: 5 ND sin IVA (pueden ser intereses: confirmar).
-7. **Mezcla de alícuotas o percepciones** que no cierran: mirar a mano.
+5. **NC y ND:** la misma alícuota que la factura que corrigen. Una NC asociada a una COT es NCT y va sin IVA. Medido en noviembre 2026: 5 ND sin IVA (pueden ser intereses: confirmar).
+6. **Mezcla de alícuotas o percepciones** que no cierran: mirar a mano.
 
 Siempre decir cuántos comprobantes se revisaron y cuántos quedaron por mirar a mano. Que no haya alertas no prueba que esté todo bien: puede faltar sincronizar.
 
 ## Mercado Libre (pendientes para el cierre)
 - **Ventas de Mercado Libre sin facturar**: órdenes pagas del mes sin su factura en Contabilium.
 - **Devoluciones sin nota de crédito**: un reclamo o devolución con plata devuelta y sin su NC.
-- La app NO copia los comprobantes con origen Mercado Libre: para cruzar hace falta sumar esa copia (por número de orden, `RefExterna` o `IDVentaIntegracion`) o leerlos solo para este control. Es parte del trabajo a construir: no inventar números hasta tenerlo.
+- Mercado Libre se factura en Contabilium casi solo. Para cruzar hace falta que la app también lea esos comprobantes (por número de orden, `RefExterna` o `IDVentaIntegracion`), al menos para este control. Es parte del trabajo a construir: no inventar números hasta tenerlo.
 
 ## Reporte de lunes y viernes
-- Para: administración (Nahuel y quien Felipe indique) y Brenda (Mercado Libre). Que Felipe confirme la lista antes de activarlo.
+- Para: Brenda, Nahuel y Juan Manuel, o a quien se elija en la app (lista editable).
+- Estado al 2/12: **idea pendiente**. Felipe quiere terminar primero Expedición y Logística; no construirlo hasta que lo pida.
 - Contenido, corto y por empresa:
   - comprobantes del mes revisados;
   - errores (COT con IVA, factura sin IVA…) con su número;

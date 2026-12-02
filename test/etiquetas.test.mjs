@@ -165,3 +165,23 @@ test('2/12 tarde: la lista y los envíos ya despachados se guardan en la base (s
   await pending({ http, store: mem, tokenFor, accounts: [accounts[0]], now: t0 + 60000 });
   assert.ok(!asked.some((u) => u.includes('/shipments/30')), 'aunque sea otra copia, no vuelve a pedir el despachado');
 });
+
+test('2/12 tarde: con lista de menos de 5 min responde al instante y actualiza por detrás', async () => {
+  resetPendingCache();
+  const t0 = 1_800_000_000_000;
+  let saved = { at: t0 - 120000, shipments: [{ id: '77', lines: [] }], done: {} };
+  const mem = {
+    select: async (path) => (path.startsWith('crm_system_status') ? [{ detail: saved }] : []),
+    upsert: async (table, rows) => { if (table === 'crm_system_status') saved = rows[0].detail; },
+  };
+  let preguntas = 0;
+  const http = async (url) => { preguntas += 1; return url.includes('/orders/search') ? reply(200, { results: [] }) : reply(200, {}); };
+  let trabajo = null;
+  const out = await pending({ http, store: mem, tokenFor, accounts: [accounts[0]], now: t0, background: (job) => { trabajo = job; return true; } });
+  assert.deepEqual(out.shipments.map((s) => s.id), ['77'], 'devuelve la guardada');
+  assert.equal(out.stale, true);
+  assert.ok(trabajo, 'dejó el refresco para después de responder');
+  await trabajo;
+  assert.ok(preguntas > 0);
+  assert.deepEqual(saved.shipments, [], 'el refresco guardó la lista nueva');
+});

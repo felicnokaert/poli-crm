@@ -854,7 +854,8 @@ function Tablero({ cortes, admin, despacho = null }) {
     const sinDato = lista.filter((e) => e.estado !== 'cancelado' && e.aviso !== 'sin_datos' && new Date(e.creado).getTime() >= hoy0 && !llegadas.has(String(e.envio))).map((e) => e.envio).slice(0, 150);
     const tandas = [];
     for (let i = 0; i < sinDato.length; i += 50) tandas.push(sinDato.slice(i, i + 50));
-    const respuestas = await conTope(Promise.all(tandas.map((ids) => crm({ ruta: 'lookup', ids }))), 6000) || [];
+    // 02/12: tope 2,5 s (antes 6 s): lo que no llegue se completa en la próxima vuelta (cada minuto)
+    const respuestas = await conTope(Promise.all(tandas.map((ids) => crm({ ruta: 'lookup', ids }))), 2500) || [];
     const nuevas = [];
     respuestas.forEach((q) => { if (q && q.ok) (q.shipments || []).forEach((x) => { if (x.found && x.date_created) nuevas.push({ envio: String(x.id), llegada: x.date_created }); }); });
     guardarLlegadas(nuevas.map((x) => [x.envio, x.llegada]));

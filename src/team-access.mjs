@@ -1,6 +1,6 @@
 // Poliplast App (25/11): qué ve cada persona = su ROL (conjunto de módulos) + lo que Felipe le suma o le saca
 // a mano (overrides: { 'modulo': true/false, 'modulo.submodulo': false }). Solo administradores lo cambian.
-import { OPT_IN, OPT_IN_ROLES, PERMISSION_ONLY, ROLES, SUBMODULES, roleAllows } from './poliplast-app-plan.mjs';
+import { PERMISSION_ONLY, ROLES, SUBMODULES, cleanRoleChanges, factoryChildAllows, factoryRoleAllows, getRoleChanges, roleAllows, roleChildAllows, roleHasChange } from './poliplast-app-plan.mjs';
 import { demoTeam } from './demo-data.mjs';
 import { ADMIN_ONLY, MODULES } from './module-access.mjs';
 
@@ -25,15 +25,17 @@ export function accessAllows(access = {}, module, child = '') {
   const overrides = access.overrides || {};
   if (EXPEDITION_ONLY.has(module) && !child) {
     if (module in overrides) return Boolean(overrides[module]);
+    // Si el administrador cambió este módulo en el perfil, manda el perfil.
+    if (access.role && access.role !== 'admin' && roleHasChange(access.role, module, access.roleChanges)) return roleAllows(access.role, module, access.roleChanges);
     return access.role === 'expedicion' || access.role === 'deposito';
   }
   if (access.role === 'admin') return true;
   if (module === 'profile') return true;
   // Sin rol asignado (cuentas de antes): ve todo, como hoy; solo cuentan los módulos que se le sacaron.
-  const base = module in overrides ? Boolean(overrides[module]) : (access.role ? roleAllows(access.role, module) : !NEW_MODULES.has(module));
+  const base = module in overrides ? Boolean(overrides[module]) : (access.role ? roleAllows(access.role, module, access.roleChanges) : !NEW_MODULES.has(module));
   if (!base || !child) return base;
   const key = childKey(module, child);
-  return key in overrides ? Boolean(overrides[key]) : !OPT_IN.has(key) || (OPT_IN_ROLES[key] || []).includes(access.role);
+  return key in overrides ? Boolean(overrides[key]) : roleChildAllows(access.role, key, access.roleChanges);
 }
 
 // Submódulos que son pestañas (sin los que son solo permiso).
@@ -55,11 +57,11 @@ export function toggleAccess(person, module, child = '') {
   const overrides = { ...(person.overrides || {}) };
   if (child) {
     const key = childKey(module, child);
-    const byDefault = !OPT_IN.has(key) || (OPT_IN_ROLES[key] || []).includes(person.role);
+    const byDefault = roleChildAllows(person.role, key);
     const next = !(key in overrides ? overrides[key] : byDefault);
     if (next === byDefault) delete overrides[key]; else overrides[key] = next;
   } else {
-    const roleDefault = person.role ? roleAllows(person.role, module) : !NEW_MODULES.has(module);
+    const roleDefault = accessAllows({ role: person.role, overrides: {} }, module);
     const now = module in overrides ? overrides[module] : roleDefault;
     if (!now === roleDefault) delete overrides[module]; else overrides[module] = !now;
   }
@@ -118,3 +120,49 @@ export function overrideChanges(before = {}, after = {}) {
   }
   return { upserts, deletes };
 }
+
+// ---- Perfiles editables (02/12) ----
+// Qué ve un perfil (fábrica + cambios del administrador), con la misma forma que una persona sin cambios a mano.
+export const roleAccess = (role, changes) => ({ role, overrides: {}, ...(changes ? { roleChanges: changes } : {}) });
+
+// Marca de cada módulo en «Qué ve» de una persona: «sumado» o «quitado» a mano encima de su perfil.
+export function personMark(person, module, child = '') {
+  const key = child ? childKey(module, child) : module;
+  const overrides = person?.overrides || {};
+  if (!(key in overrides)) return '';
+  return overrides[key] ? 'sumado' : 'quitado';
+}
+
+// Prender/apagar un módulo o submódulo de un PERFIL. Devuelve todos los cambios (de todos los perfiles), limpios:
+// lo que vuelve a quedar como de fábrica se borra solo.
+export function toggleRoleAccess(changes = {}, role, module, child = '') {
+  const key = child ? childKey(module, child) : module;
+  const now = accessAllows(roleAccess(role, changes || {}), module, child);
+  const own = { ...((changes || {})[role] || {}), [key]: !now };
+  return cleanRoleChanges({ ...(changes || {}), [role]: own });
+}
+
+// Marca de un módulo en el editor de perfiles: «cambiado» si difiere de fábrica.
+export function roleMark(changes = getRoleChanges(), role, module, child = '') {
+  const key = child ? childKey(module, child) : module;
+  if (!changes?.[role] || !(key in changes[role])) return '';
+  return changes[role][key] ? 'sumado' : 'quitado';
+}
+
+export function resetRole(changes = {}, role) {
+  const next = { ...(changes || {}) };
+  delete next[role];
+  return cleanRoleChanges(next);
+}
+
+export const roleChangesCount = (changes = {}, role) => Object.keys((changes || {})[role] || {}).length;
+
+// Perfiles que se pueden editar (el Administrador ve todo siempre).
+export const editableRoles = () => ROLES.filter((role) => role.id !== 'admin');
+
+// Cuántos módulos (sin submódulos) trae un perfil hoy, sobre los del árbol.
+export function roleModuleCount(groups, role, changes) {
+  return moduleTree(groups).flatMap(([, items]) => items).filter((item) => accessAllows(roleAccess(role, changes), item.id)).length;
+}
+
+export { factoryRoleAllows, factoryChildAllows };

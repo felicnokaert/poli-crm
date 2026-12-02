@@ -1743,6 +1743,17 @@ main .metric:hover, main .channel-card:hover, main .unit-card:hover, main .histo
 .team-access-modules fieldset { border: 1px solid var(--color-border-light); border-radius: 10px; padding: 8px 12px; margin: 0; }
 .team-access-modules legend { font-weight: 700; font-size: var(--fs-base); padding: 0 4px; }
 .team-access-module > label, .team-access-children label { display: flex; gap: 8px; align-items: center; padding: 3px 0; }
+.access-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.access-row > label { display: flex; gap: 8px; align-items: center; padding: 3px 0; min-width: 0; }
+.access-mark { font-size: 12px; line-height: 1.3; padding: 1px 7px; border-radius: 999px; white-space: nowrap; background: #e7f4ea; color: #1f6b35; }
+.access-mark.is-off { background: #fdecec; color: #a3261e; }
+.role-profiles { display: grid; gap: 10px; margin-top: 10px; }
+.role-profiles-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.role-profiles-list > li { border: 1px solid var(--color-border); border-radius: 12px; padding: 10px 14px; }
+.role-profiles-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 10px; align-items: center; }
+.role-profiles-row > div { min-width: 0; }
+.team-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.team-tabs button.secondary[aria-pressed="true"] { background: var(--brand-red); color: #fff; border-color: var(--brand-red); opacity: 1; }
 .team-access-children { padding-left: 24px; font-size: var(--fs-base); }
 .team-access-children.is-off { opacity: 0.55; }
 .maqueta-frame { display: grid; gap: 10px; }

@@ -273,7 +273,8 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
   const [page, setPage] = useState(1);
   const [catalog, setCatalog] = useState({ rows: [], loaded: false, error: "" });
   const [salesRows, setSalesRows] = useState(null);
-  const [view, setView] = useState("hoja");
+  // 02/12: una pestaña pedida desde afuera (p. ej. el enlace viejo al Depósito 3D)
+  const [view, setView] = useState(() => { let t = ""; try { t = sessionStorage.getItem("poliplast-stock-tab") || ""; sessionStorage.removeItem("poliplast-stock-tab"); } catch { /* sin almacenamiento */ } return t && extraTabs.some((tab) => tab.id === t) ? t : "hoja"; });
   const [cbBusy, setCbBusy] = useState("");
   const [apps, setApps] = useState(null);
   const [remitos, setRemitos] = useState([]);

@@ -1,0 +1,155 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { supabase as crmDb } from '../online.js';
+import { adminFetch } from '../admin-api.mjs';
+import { usePaged, Pager } from '../Pager.jsx';
+import { getPersona } from './identidad.js';
+import { CATEGORIAS, ESTADOS, MOTIVOS_REALES, cambioInterno, filtrarReclamos, preparadoresDeReclamos, resumenReclamos, textoParaComercial } from './reclamos.mjs';
+
+/* «Pedidos con problemas» (02/12, Felipe vía orquestador): reclamos de Mercado Libre de las 6 cuentas, vinculados con el
+   pedido, el envío y quién escaneó (preparó) la etiqueta. Diego / administradores investigan con el comercial y anotan el
+   motivo real, una nota y el estado. Solo lectura en Mercado Libre: no se contesta nada desde acá. */
+
+const fecha = (v) => (v ? new Date(v).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' }) : '');
+const hhmm = (v) => (v ? new Date(v).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' }) : '');
+const COLUMNAS = 'claim_id,cuenta,tipo,etapa,estado_ml,order_id,shipment_id,motivo_cliente,categoria,resumen,lineas,fecha,preparo,preparado_at,deposito,motivo_real,nota,estado,revisado_por,revisado_at,synced_at';
+
+export default function Reclamos({ avisar = () => {} }) {
+  const [filas, setFilas] = useState(null);
+  const [error, setError] = useState('');
+  const [actualizando, setActualizando] = useState(false);
+  const [filtro, setFiltro] = useState({ vista: 'preparacion', estado: '', q: '', preparo: '' });
+  const [abierto, setAbierto] = useState('');
+
+  const cargar = useCallback(async () => {
+    if (!crmDb?.from) { setError('Reclamos necesita estar conectado.'); setFilas([]); return; }
+    const desde = new Date(Date.now() - 90 * 86400000).toISOString();
+    const { data, error: e } = await crmDb.from('ml_reclamos').select(COLUMNAS).gte('fecha', desde).order('fecha', { ascending: false }).limit(500);
+    if (e) { setError(/ml_reclamos|schema cache|does not exist/i.test(e.message || '') ? 'Falta crear la tabla de reclamos en la base (lo aprueba Felipe).' : e.message); setFilas([]); return; }
+    setError(''); setFilas(data || []);
+  }, []);
+  useEffect(() => { cargar(); }, [cargar]);
+
+  const actualizar = async () => {
+    setActualizando(true);
+    try {
+      const r = await adminFetch({ action: 'ml-reclamos', op: 'sync' });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) avisar(body.error || `No se pudo actualizar (${r.status}).`, true);
+      else avisar(`Listo: ${body.reclamos} reclamos abiertos${body.nuevos ? `, ${body.nuevos} nuevos` : ''}.${body.errores?.length ? ` Avisos: ${body.errores.slice(0, 2).join(' · ')}` : ''}`);
+      await cargar();
+    } catch { avisar('Sin conexión: probá de nuevo.', true); }
+    setActualizando(false);
+  };
+
+  const guardar = async (r, cambios) => {
+    const valores = cambioInterno(cambios, getPersona() || '');
+    const antes = filas;
+    setFilas((fs) => fs.map((f) => (f.claim_id === r.claim_id ? { ...f, ...valores } : f)));
+    const { error: e } = await crmDb.from('ml_reclamos').update(valores).eq('claim_id', r.claim_id);
+    if (e) { setFilas(antes); avisar(/row-level|permission|policy/i.test(e.message || '') ? 'No se guardó: solo administradores y el Jefe de depósito.' : `No se guardó: ${e.message}`, true); return false; }
+    avisar('Guardado.'); return true;
+  };
+
+  const lista = useMemo(() => filtrarReclamos(filas || [], filtro), [filas, filtro]);
+  const res = useMemo(() => resumenReclamos(filas || []), [filas]);
+  const quienes = useMemo(() => preparadoresDeReclamos(filas || []), [filas]);
+  const paged = usePaged(lista, 20, JSON.stringify(filtro));
+  const ultima = (filas || []).reduce((m, f) => (f.synced_at && f.synced_at > m ? f.synced_at : m), '');
+
+  return (
+    <div className="dz-wrap etq-pad0 rec-wrap">
+      <div className="dz-panel rec-head">
+        <div className="rec-head-fila">
+          <div>
+            <b>Pedidos con problemas</b>
+            <div className="dz-muted">Reclamos de Mercado Libre de las 6 cuentas, con quién preparó el envío. {ultima ? `Actualizado el ${fecha(ultima)} a las ${hhmm(ultima)}` : ''}</div>
+          </div>
+          <button type="button" className="dz-btn dz-secondary rec-act" disabled={actualizando} onClick={actualizar} aria-label="Actualizar reclamos" title="Traer los reclamos de Mercado Libre">{actualizando ? 'Actualizando…' : '↻ Actualizar'}</button>
+        </div>
+        {error ? <div className="form-notice" role="alert">{error}</div> : null}
+        {filas && filas.length ? (
+          <div className="rec-resumen">
+            <span><b>{res.preparacion}</b> posibles errores de preparación</span>
+            <span><b>{res.sinRevisar}</b> sin revisar</span>
+            {res.sinEscaneo ? <span><b>{res.sinEscaneo}</b> sin escaneo (no sabemos quién lo preparó)</span> : null}
+            {res.porQuien.length ? <span className="rec-quien">Por quién: {res.porQuien.map(([q, n]) => `${q} ${n}`).join(' · ')}</span> : null}
+            {res.porMotivo.length ? <span className="rec-quien">Motivo real: {res.porMotivo.map(([q, n]) => `${q} ${n}`).join(' · ')}</span> : null}
+          </div>
+        ) : null}
+        <div className="rec-filtros">
+          <div className="segmented" role="group" aria-label="Qué reclamos">
+            {[['preparacion', 'De preparación'], ['todos', 'Todos']].map(([id, t]) => <button type="button" key={id} aria-pressed={filtro.vista === id} className={filtro.vista === id ? 'selected' : ''} onClick={() => setFiltro({ ...filtro, vista: id })}>{t}</button>)}
+          </div>
+          <select className="dz-inp" aria-label="Estado" value={filtro.estado} onChange={(e) => setFiltro({ ...filtro, estado: e.target.value })}>
+            <option value="">Todos los estados</option>
+            {ESTADOS.map(([id, t]) => <option key={id} value={id}>{t}</option>)}
+          </select>
+          <select className="dz-inp" aria-label="Quién preparó" value={filtro.preparo} onChange={(e) => setFiltro({ ...filtro, preparo: e.target.value })}>
+            <option value="">Todos los preparadores</option>
+            {quienes.map((q) => <option key={q} value={q}>{q}</option>)}
+            <option value="-">Sin escaneo</option>
+          </select>
+          <input className="dz-inp" type="search" aria-label="Buscar reclamo" placeholder="Buscar envío, pedido, SKU, producto" value={filtro.q} onChange={(e) => setFiltro({ ...filtro, q: e.target.value })} />
+        </div>
+      </div>
+      {filas === null ? <div className="dz-muted">Cargando…</div>
+        : !lista.length ? <div className="dz-card dz-muted">{filas.length ? 'No hay reclamos con ese filtro.' : 'Todavía no hay reclamos guardados. Tocá «↻ Actualizar».'}</div>
+          : paged.rows.map((r) => <Reclamo key={r.claim_id} r={r} abierto={abierto === r.claim_id} abrir={() => setAbierto(abierto === r.claim_id ? '' : r.claim_id)} guardar={guardar} avisar={avisar} />)}
+      <Pager paged={paged} label="reclamos" />
+    </div>
+  );
+}
+
+function Reclamo({ r, abierto, abrir, guardar, avisar }) {
+  const [form, setForm] = useState({ motivo_real: r.motivo_real || '', nota: r.nota || '', estado: r.estado || 'nuevo' });
+  const [ocupado, setOcupado] = useState(false);
+  useEffect(() => { setForm({ motivo_real: r.motivo_real || '', nota: r.nota || '', estado: r.estado || 'nuevo' }); }, [r.motivo_real, r.nota, r.estado]);
+  const estadoTxt = (ESTADOS.find(([id]) => id === (r.estado || 'nuevo')) || ESTADOS[0])[1];
+  const copiar = async () => {
+    try { await navigator.clipboard.writeText(textoParaComercial(r)); avisar('Copiado: pegalo en el chat del comercial.'); } catch { avisar('No se pudo copiar.', true); }
+  };
+  return (
+    <div className={`dz-card rec-card ${r.estado || 'nuevo'}`}>
+      <div className="rec-top">
+        <span className="rec-cuenta">{r.cuenta}</span>
+        <span className="dz-muted">{fecha(r.fecha)} · reclamo {r.claim_id}{r.estado_ml === 'closed' ? ' · cerrado en ML' : ''}</span>
+        <span className={`rec-estado ${r.estado || 'nuevo'}`}>{estadoTxt}</span>
+      </div>
+      <div className="rec-motivo"><b>{r.motivo_cliente || 'Sin motivo'}</b>{r.categoria && r.categoria !== 'preparacion' ? <span className="dz-muted"> · {CATEGORIAS[r.categoria] || r.categoria}</span> : null}</div>
+      {r.resumen ? <div className="rec-resumen-ml">{r.resumen}</div> : null}
+      <div className="rec-prods">
+        {(r.lineas || []).map((l, i) => (
+          <div key={i}><b>{l.qty} × {l.sku || 'sin SKU'}</b> {l.titulo}{l.variacion ? <span className="rec-var"> · elegido: <b>{l.variacion}</b></span> : null}</div>
+        ))}
+      </div>
+      <div className="rec-prep">
+        {r.preparo
+          ? <>Preparó: <b>{r.preparo}</b> · {fecha(r.preparado_at)} {hhmm(r.preparado_at)}{r.deposito ? ` · ${r.deposito}` : ''}</>
+          : <span className="dz-muted">Sin escaneo de la etiqueta: no sabemos quién lo preparó.</span>}
+        <span className="dz-muted"> · envío {r.shipment_id || '—'} · pedido {r.order_id || '—'}</span>
+      </div>
+      {r.motivo_real || r.nota ? <div className="rec-interno">{r.motivo_real ? <b>{(MOTIVOS_REALES.find(([id]) => id === r.motivo_real) || [])[1]}</b> : null}{r.nota ? ` — ${r.nota}` : ''}{r.revisado_por ? <span className="dz-muted"> ({r.revisado_por}, {fecha(r.revisado_at)})</span> : null}</div> : null}
+      <div className="rec-acc">
+        <button type="button" className="dz-btn dz-secondary dz-sm" onClick={abrir} aria-expanded={abierto}>{abierto ? 'Cerrar' : 'Revisar'}</button>
+        <button type="button" className="dz-btn dz-secondary dz-sm" onClick={copiar}>Copiar para el comercial</button>
+      </div>
+      {abierto ? (
+        <div className="rec-form">
+          <label className="dz-label">Motivo real
+            <select className="dz-inp" value={form.motivo_real} onChange={(e) => setForm({ ...form, motivo_real: e.target.value })}>
+              <option value="">— Sin definir —</option>
+              {MOTIVOS_REALES.map(([id, t]) => <option key={id} value={id}>{t}</option>)}
+            </select>
+          </label>
+          <label className="dz-label">Nota (qué pasó, qué dijo el comercial)
+            <textarea className="dz-inp" rows={3} maxLength={1000} value={form.nota} onChange={(e) => setForm({ ...form, nota: e.target.value })} />
+          </label>
+          <div className="segmented" role="group" aria-label="Estado interno">
+            {ESTADOS.map(([id, t]) => <button type="button" key={id} aria-pressed={form.estado === id} className={form.estado === id ? 'selected' : ''} onClick={() => setForm({ ...form, estado: id })}>{t}</button>)}
+          </div>
+          <button type="button" className="dz-btn dz-primary" disabled={ocupado} onClick={async () => { setOcupado(true); const ok = await guardar(r, form); setOcupado(false); if (ok) abrir(); }}>{ocupado ? 'Guardando…' : 'Guardar'}</button>
+        </div>
+      ) : null}
+    </div>
+  );
+}

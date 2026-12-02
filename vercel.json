@@ -6,6 +6,8 @@
   "crons": [
     { "path": "/api/cron-daily-maintenance", "schedule": "0 6 * * *" },
     { "path": "/api/admin-users?cron=mercadolibre-1", "schedule": "30 9 * * *" },
+    { "path": "/api/admin-users?cron=ml-reclamos&run=1", "schedule": "20 12 * * 1-6" },
+    { "path": "/api/admin-users?cron=ml-reclamos&run=2", "schedule": "20 20 * * 1-5" },
     { "path": "/api/admin-users?cron=mercadolibre-2", "schedule": "35 9 * * *" },
     { "path": "/api/admin-users?cron=mercadolibre-3", "schedule": "45 9 * * *" },
     { "path": "/api/admin-users?cron=mercadolibre-ventas-1", "schedule": "40 9 * * *" },

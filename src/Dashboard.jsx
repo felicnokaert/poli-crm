@@ -660,10 +660,33 @@ function DashboardBase({
         if (id === "atrasados") return supabase ? <OverdueCard key={id} supabase={supabase} clients={clients} onNavigate={onNavigate} /> : null;
         if (id === "alertas") return <AlertsPanel key={id} showInbox={isAdmin} hotLeads={hotLeads} coldQuotes={coldQuotes} expiredQuotes={expiredQuotes} staleClients={staleClients} repurchaseRadar={repurchaseRadar} onNavigate={onNavigate} />;
         if (id === "automatico") return <AutomationSummary key={id} tasks={tasks} cronStatus={cronStatus} />;
+        if (id === "pendientesViejos") return supabase ? <PendientesViejosCard key={id} supabase={supabase} onNavigate={onNavigate} /> : null;
         if (id === "logistica") return <LogisticsCard key={id} onNavigate={onNavigate} allows={allows} />;
         if (id === "conexiones") return supabase && isAdmin ? <IntegrationsAlert key={id} supabase={supabase} onNavigate={onNavigate} /> : null;
         return null;
   }
+}
+
+// 02/12 (Felipe): clientes que pagaron y no retiraron hace más de 30 días (Entregas parciales). Espera 3 s y trae su código
+// recién ahí, para no demorar la entrada a Inicio. Sin montos (eso queda en Entregas, según quién mira).
+function PendientesViejosCard({ supabase, onNavigate }) {
+  const [lista, setLista] = useState(null);
+  useEffect(() => {
+    let vivo = true;
+    const timer = setTimeout(() => {
+      import("./EntregasParciales.jsx").then((m) => m.pendientesViejos(supabase)).then((rows) => { if (vivo) setLista(rows); }).catch(() => { if (vivo) setLista([]); });
+    }, 3000);
+    return () => { vivo = false; clearTimeout(timer); };
+  }, [supabase]);
+  if (!lista?.length) return null;
+  const abrir = () => { try { window.location.hash = "#/parciales"; } catch { /* abre Entregas igual */ } onNavigate?.("entregas"); };
+  return (
+    <section className="panel overdue-card" aria-label="Entregas pendientes de más de 30 días">
+      <div className="panel-head"><div><span className="eyebrow">Entregas</span><h2>🔴 {lista.length} {lista.length === 1 ? "cliente tiene" : "clientes tienen"} mercadería sin retirar hace más de 30 días</h2></div></div>
+      <p className="muted small">{lista.slice(0, 3).map((x) => `${x.cliente} (${x.dias} días)`).join(" · ")}{lista.length > 3 ? "…" : ""}</p>
+      <button type="button" className="primary" onClick={abrir}>Ver en Entregas parciales</button>
+    </section>
+  );
 }
 
 // Clientes que se pasaron de su frecuencia de compra (22/10), con la facturación de Contabilium. Espera unos

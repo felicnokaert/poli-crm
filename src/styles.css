@@ -2768,3 +2768,12 @@ button.ranking-week { border: 0; background: transparent; padding: 0; cursor: po
 
 /* 02/12: stock que queda en negativo después de los remitos (salió más de lo contado). */
 .stock-negativo { color: var(--color-danger-text); font-weight: 700; }
+/* 02/12 Entregas parciales: resumen por cliente, «se llevó» y historial */
+.ep-resumen-cliente { display: block; margin-top: 2px; font-weight: 400; }
+.ep-retiro { margin-top: 6px; }
+.ep-retiro .ep-acciones button { min-height: 44px; }
+.ep-parte { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0; font-size: 13px; }
+.ep-parte input { width: 90px; min-height: 40px; }
+.ep-historial { margin-top: 8px; }
+.ep-historial summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.ep-historial ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; }

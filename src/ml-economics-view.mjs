@@ -37,13 +37,15 @@ export function economicsView({ items = [], economics = [], listPrices = {}, sku
     const sku = skus[item.id] || '';
     const list = sku ? listInPesos(listPrices[sku] || null, dollar) : null;
     // 1/12: el costo viene buscado por publicación (`item:<id>`, SKU de variación y packs); si no, por SKU como antes.
-    // 1/12 (contrato): manda el costo del SKU (v_costo_sku); el cargado a mano en la publicación solo si el SKU no tiene.
+    // 02/12 (Felipe, «ganancia real»): se usan los costos del sistema (v_costo_sku) y, si en la publicación se cargó un
+    // costo a mano, ese GANA (es el más preciso: el de esa publicación). Si se edita un costo, todo se recalcula solo.
     const fallback = productCosts[`item:${item.id}`] || (sku ? productCosts[sku] : null);
     const skuCost = fallback?.ars != null ? round(fallback.ars) : fallback?.usd != null && dollar?.rate > 0 ? round(fallback.usd * dollar.rate) : null;
     const manual = e?.unit_cost != null ? Number(e.unit_cost) : null;
-    const cost = skuCost != null ? skuCost : manual;
-    const costSource = skuCost != null ? fallback.source || 'contabilium' : manual != null ? 'manual' : null;
-    const manualIgnored = skuCost != null && manual != null;
+    const cost = manual != null ? manual : skuCost;
+    const costSource = manual != null ? 'manual' : skuCost != null ? fallback.source || 'contabilium' : null;
+    const manualIgnored = false;
+    const systemCost = skuCost;
     // Sin comisión o sin envío medidos, la ganancia queda «sin medir» (nunca se cuenta como 0).
     const measured = net != null && shipping != null;
     const netWithoutVat = measured ? net / (1 + vat) : null;
@@ -58,7 +60,7 @@ export function economicsView({ items = [], economics = [], listPrices = {}, sku
       netPct: net != null && unitPrice ? Math.round((net / unitPrice) * 1000) / 10 : null,
       list,
       vsList: net != null && list?.gross ? Math.round(((net - list.gross) / list.gross) * 1000) / 10 : null,
-      cost, costSource,
+      cost, costSource, systemCost,
       costVia: costSource && costSource !== 'manual' ? fallback?.via || '' : '',
       costEstimated: Boolean(costSource && costSource !== 'manual' && fallback?.estimated),
       manualIgnored,
@@ -118,5 +120,8 @@ export function filterEconomics(rows = [], { seller = '', ventas = '', costo = '
 export function economicsTotals(rows = []) {
   const selling = rows.filter((row) => row.units > 0);
   const totals = selling.reduce((sum, row) => ({ revenue: sum.revenue + row.revenue, fees: sum.fees + (row.feePerUnit || 0) * row.units, shipping: sum.shipping + (row.shipping || 0) * row.units }), { revenue: 0, fees: 0, shipping: 0 });
-  return { ...totals, net: totals.revenue - totals.fees - totals.shipping, selling: selling.length, total: rows.length };
+  // 02/12: ganancia sobre costo (sin IVA) de las que tienen costo y envío medidos; las que vendieron sin costo se cuentan aparte.
+  const withMargin = selling.filter((row) => row.margin != null && !row.checkCost);
+  const margin = withMargin.reduce((sum, row) => sum + row.margin * row.units, 0);
+  return { ...totals, net: totals.revenue - totals.fees - totals.shipping, selling: selling.length, total: rows.length, margin, withMargin: withMargin.length, withoutCost: selling.filter((row) => row.cost == null).length };
 }

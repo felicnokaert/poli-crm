@@ -10,7 +10,7 @@ import { KIND_LABEL, draftFromReading, matchItems } from "./purchase-reading.mjs
 
 const MAX_BYTES = 3 * 1024 * 1024;
 
-function toBase64(blob) {
+export function toBase64(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ""));
@@ -20,7 +20,7 @@ function toBase64(blob) {
 }
 
 /** Fotos: se achican a 2000 px JPEG (una foto de celular pesa 4-8 MB). */
-async function shrinkImage(file) {
+export async function shrinkImage(file) {
   if (!/^image\//.test(file.type) || typeof createImageBitmap !== "function") return file;
   try {
     const bitmap = await createImageBitmap(file);

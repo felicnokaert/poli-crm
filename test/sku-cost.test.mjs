@@ -48,7 +48,7 @@ test('un número final que es tamaño o kilos no se toma como pack', () => {
   assert.equal(pack.cost.estimated, true);
 });
 
-test('contrato del costo único: manda el costo del SKU; el de la publicación solo si el SKU no tiene; sin envío = sin medir', () => {
+test('ganancia real (02/12): el costo a mano de la publicación gana; si no, el del sistema; sin envío = sin medir', () => {
   const items = [{ id: 'A', status: 'active', price: 12100 }, { id: 'B', status: 'active', price: 12100 }, { id: 'C', status: 'active', price: 12100 }];
   const economics = [
     { id: 'A', units_30d: 1, revenue_30d: 12100, fees_30d: 1210, shipping_per_unit: 0, unit_cost: 9999 },
@@ -62,8 +62,9 @@ test('contrato del costo único: manda el costo del SKU; el de la publicación s
     costStatus: { A: 'ok', B: 'sin-sku', C: 'ok' },
   });
   const by = Object.fromEntries(view.rows.map((row) => [row.item.id, row]));
-  assert.equal(by.A.cost, 5000);
-  assert.equal(by.A.manualIgnored, true);
+  assert.equal(by.A.cost, 9999);
+  assert.equal(by.A.costSource, 'manual');
+  assert.equal(by.A.systemCost, 5000);
   assert.equal(by.B.cost, 3000);
   assert.equal(by.B.costSource, 'manual');
   assert.equal(by.C.margin, null);

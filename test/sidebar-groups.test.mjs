@@ -38,7 +38,8 @@ test('menú nuevo: Inicio · Gerencia (02/12) · Vender · Productos y canales �
   const visible = shown.filter(([name]) => name !== PROFILE_GROUP).flatMap(([, items]) => items.map(([id]) => id)).filter((id) => !['inbox', 'conversations'].includes(id));
   // Para el equipo (sin Prospección, que es solo de Felipe, ni Depósito 3D, solo administradores): 15 como máximo.
   // 02/12: Gerencia tampoco cuenta: la ven Gerencia y los administradores (el depósito, solo Reclamos), no los comerciales.
-  const forTeam = visible.filter((id) => !['prospecting', 'deposito3d', 'gerencia'].includes(id));
+  // 02/12: Gastos tampoco: lo ven administradores, Gerencia y Administrativo.
+  const forTeam = visible.filter((id) => !['prospecting', 'deposito3d', 'gerencia', 'gastos'].includes(id));
   assert.ok(forTeam.length <= 15, `entradas visibles: ${forTeam.length}`);
   assert.ok(!visible.includes('map') && !visible.includes('conteo') && !visible.includes('dosificado'));
   assert.ok(ids(PROFILE_GROUP).includes('settings') && ids(PROFILE_GROUP).includes('team'));

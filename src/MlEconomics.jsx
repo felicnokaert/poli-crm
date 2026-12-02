@@ -20,14 +20,13 @@ function Title({ item, nickname }) {
 }
 
 function CostCell({ row, isAdmin, session, onSaved }) {
-  const [value, setValue] = useState(row.cost == null ? "" : String(row.cost));
+  const manualValue = row.costSource === "manual" ? String(row.cost) : "";
+  const [value, setValue] = useState(manualValue);
   const [state, setState] = useState("");
   const sourceLabel = row.costSource === "compra" ? "última compra" : row.costSource === "manual" ? "a mano" : row.costEstimated ? "Contabilium (estimado)" : "Contabilium";
-  // 1/12 (contrato del costo único): si el SKU tiene costo, ese manda y no se edita acá (se corrige en Stock → Hoja (panel del producto)).
-  if (row.cost != null && row.costSource && row.costSource !== "manual") {
-    return <span className="ml-cost">{money(row.cost)} <span className="muted small" title={`Sale de Stock → Hoja (panel del producto)${row.costVia ? ` (SKU ${row.costVia})` : ""}.`}>{sourceLabel}</span>{isAdmin && row.manualIgnored ? <div className="muted small">Lo cargado a mano en esta publicación no se usa: el SKU ya tiene costo.</div> : null}</span>;
-  }
-  if (!isAdmin) return row.cost == null ? <span className="muted small">{row.costMissing || "—"}</span> : money(row.cost);
+  const systemNote = row.systemCost != null ? `Sistema: ${money(row.systemCost)}${row.costVia ? ` (SKU ${row.costVia})` : ""}` : "";
+  // 02/12 (Felipe): el costo del sistema se usa solo; el cargado a mano en la publicación gana si existe.
+  if (!isAdmin) return row.cost == null ? <span className="muted small">{row.costMissing || "—"}</span> : <span className="ml-cost">{money(row.cost)} <span className="muted small">{sourceLabel}</span></span>;
   async function save() {
     setState("…");
     const response = await adminFetch({ action: "mercadolibre", op: "economics-cost", id: row.item.id, unitCost: value.trim() }, session?.access_token).catch(() => null);
@@ -36,8 +35,9 @@ function CostCell({ row, isAdmin, session, onSaved }) {
   }
   return (
     <span className="ml-cost">
-      <input inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} onBlur={() => { if (value !== (row.cost == null ? "" : String(row.cost))) save(); }} placeholder="costo + IVA" aria-label={`Costo de ${row.item.title}`} />
-      {row.costSource === "manual" ? <span className="muted small" title="El SKU no tiene costo en Stock → Hoja (panel del producto): vale el cargado a mano en esta publicación."> a mano</span> : null}
+      {row.costSource && row.costSource !== "manual" ? <span>{money(row.cost)} <span className="muted small" title="Sale de Stock → Hoja (panel del producto).">{sourceLabel}</span></span> : null}
+      <input inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} onBlur={() => { if (value !== manualValue) save(); }} placeholder={row.costSource && row.costSource !== "manual" ? "a mano (opcional)" : "costo + IVA"} aria-label={`Costo a mano de ${row.item.title}`} />
+      {row.costSource === "manual" ? <span className="muted small" title="Lo cargado a mano en esta publicación gana sobre el costo del sistema. Borralo para volver al del sistema."> a mano{systemNote ? ` · ${systemNote}` : ""}</span> : null}
       {row.cost == null && row.costMissing ? <span className="muted small"> {row.costMissing}</span> : null}
       {state && <span className="muted small">{state}</span>}
     </span>
@@ -98,6 +98,8 @@ function MlProfitTable({ state, view, isAdmin, session, nickname, onSaved, accou
         <article className="gerencia-kpi"><span>Comisiones</span><strong>{money(totals.fees)}</strong></article>
         <article className="gerencia-kpi"><span>Envíos</span><strong>{money(totals.shipping)}</strong></article>
         <article className="gerencia-kpi"><span>Queda</span><strong>{money(totals.net)}</strong></article>
+        <article className="gerencia-kpi"><span>Ganancia sobre costo</span><strong>{totals.withMargin ? money(totals.margin) : "—"}</strong><div className="gerencia-kpi-sub"><small className="muted">sin IVA · {totals.withMargin} de {totals.selling} con costo</small></div></article>
+        <article className={`gerencia-kpi${totals.withoutCost ? " is-warn" : ""}`}><span>Vendieron sin costo</span><strong>{totals.withoutCost}</strong><div className="gerencia-kpi-sub"><small className="muted">no entran en la ganancia</small></div></article>
       </section>
       <section className="panel">
         <div className="panel-head"><div><h2>Ganancia por publicación ({shown.length})</h2><p className="muted small">Precios con IVA; costo + IVA; lista del cotizador al dólar BNA{state.dollar ? ` $ ${state.dollar.rate.toLocaleString("es-AR")}` : ""}.</p></div></div>

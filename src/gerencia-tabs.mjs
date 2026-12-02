@@ -30,6 +30,11 @@ export const GERENCIA_TABS = [
     // 02/12 (Felipe): «Stock y ganancia» de Mercado Libre pasó acá (todas las publicaciones, con filtros).
     { id: 'ganancia-ml', label: 'Ganancia ML', needs: 'mercadolibre' },
   ] },
+  // 02/12 (Felipe: «formular la ganancia real»): bruta (venta − costo del sistema − comisión y envío) y neta (− gastos).
+  { id: 'ganancia', label: 'Ganancia', hint: 'Lo que queda de cada venta (USD sin IVA): bruta con el costo del sistema y neta con los gastos del mes.', parts: [
+    { id: 'ganancia-bruta', label: 'Bruta', needs: 'sales' },
+    { id: 'ganancia-neta', label: 'Neta (con gastos)', needs: 'gastos' },
+  ] },
   { id: 'equipo', label: 'Equipo', hint: 'Cuánto hizo cada persona en el período (base para RRHH).', parts: [
     { id: 'equipo', label: 'Equipo', needs: '' },
   ] },

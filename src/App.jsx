@@ -35,15 +35,23 @@ const EtiquetasNativa = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"
 // chunk no arrastra nada que este archivo necesite.
 const ImprovementCenter = lazyNamed(() => import("./ImprovementCenter"), "ImprovementCenter", { preload: false });
 const ProductHub = lazyNamed(() => import("./ProductHub"), "ProductHub", { preload: false });
+// 02/12: Gerencia junta pantallas que ya existen; cada parte se baja recién al abrir su pestaña.
+const Gerencia = lazyNamed(() => import("./Gerencia.jsx"), "Gerencia", { preload: false });
+const GerenciaFacturado = lazyNamed(() => import("./Gerencia.jsx"), "GerenciaFacturado", { preload: false });
+const GerenciaVendedores = lazyNamed(() => import("./Gerencia.jsx"), "GerenciaVendedores", { preload: false });
+const GerenciaReclamos = lazyNamed(() => import("./GerenciaReclamos.jsx"), "GerenciaReclamos", { preload: false });
+const ProductRanking = lazyNamed(() => import("./ProductRanking.jsx"), "ProductRanking", { preload: false });
+const AttentionPanel = lazyNamed(() => import("./AttentionPanel.jsx"), "AttentionPanel", { preload: false });
 const ShopifyBoard = lazyNamed(() => import("./ShopifyBoard"), "ShopifyBoard", { preload: false });
 const MercadoLibreBoard = lazyNamed(() => import("./MercadoLibreBoard"), "MercadoLibreBoard", { preload: false });
 const Academy = lazyNamed(() => import("./Academy"), "Academy", { preload: false });
 import { LoginScreen } from "./Login";
 import { canSeeWeeklySummary } from "./weekly-summary.mjs";
+import { gerenciaTabsFor } from "./gerencia-tabs.mjs";
 import { ErrorBoundary } from "./ErrorBoundary.jsx";
 const DataSettings = lazyNamed(() => import("./DataSettings"), "DataSettings", { preload: false });
 import { InteractionDetail } from "./Interactions";
-import { Dashboard } from "./Dashboard";
+import { Dashboard, WeeklySummaryCard } from "./Dashboard";
 import { useCronStatus } from "./hooks/useCronStatus";
 import { useWhatsAppHealth } from "./hooks/useWhatsAppHealth";
 import { shouldShowWelcome } from "./weekly-targets.mjs";
@@ -135,7 +143,7 @@ const STORAGE_KEY = "poliplast-sales-copilot-v1";
 // Mismos 6 grupos que arma navGroups más abajo - repetidos acá porque hacen
 // falta antes de que el componente pueda armar navGroups (son el estado
 // inicial "todo colapsado").
-const NAV_GROUP_NAMES = ["Inicio", "Vender", "Productos y canales", "Depósito", "Administración", "Aprender"];
+const NAV_GROUP_NAMES = ["Inicio", "Gerencia", "Vender", "Productos y canales", "Depósito", "Administración", "Aprender"];
 
 function loadState() {
   let state = initialState;
@@ -150,7 +158,7 @@ function loadState() {
 }
 
 const VIEW_KEY = "poliplast-current-view";
-const SAVED_VIEWS = new Set(["dashboard", "conversations", "inbox", "tasks", "sales", "clients", "prospecting", "mercadolibre", "shopify", "mejoras", "productos", "academy", "quoter", "entregas", "map", "techdocs", "profile", "settings", "plan", "team", "avisos", "etiquetas", "conteo", "dosificado", "recibos", "facturacion", "compras", "stock", "deposito3d"]);
+const SAVED_VIEWS = new Set(["dashboard", "conversations", "inbox", "tasks", "sales", "clients", "prospecting", "mercadolibre", "shopify", "mejoras", "productos", "academy", "quoter", "entregas", "map", "techdocs", "profile", "settings", "plan", "team", "avisos", "etiquetas", "conteo", "dosificado", "recibos", "facturacion", "compras", "stock", "deposito3d", "gerencia"]);
 function readSavedView() {
   try {
     const saved = sessionStorage.getItem(VIEW_KEY);
@@ -1083,6 +1091,34 @@ export default function App() {
         )}
         {/* 02/12 (testeo del orquestador): con «Ver como», Stock muestra lo de ese perfil (Clasificar, Se termina, precios) */}
         {view === "stock" && <StockHub sectionLinks={sectionTabs.filter(([id]) => id !== "stock").map(([id, label]) => [id, label, () => setView(id)])} supabase={onlineConfigured && session ? supabase : null} isAdmin={stockAdmin} productosKits={stockAdmin && onlineConfigured && session ? <Suspense fallback={<Splash text="Cargando productos y kits…" />}><div className="stock-productos-kits"><h3>Productos de Conteo</h3><ConteoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} pantalla="productos" /><h3>Kits de Dosificado</h3><DosificadoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} soloKits /></div></Suspense> : null} canRanking={stockAdmin || accessAllows(stockAccess, "productos")} canPrices={stockAdmin || accessAllows(stockAccess, "quoter", "Precios y condiciones")} who={String(session?.user?.email || "")} clients={data.clients} runningOut={onlineConfigured && session && (stockAdmin || accessAllows(stockAccess, "compras")) ? <Suspense fallback={<p className="muted">Cargando…</p>}><RunningOutPanel supabase={supabase} /></Suspense> : null} />}
+        {view === "gerencia" && (() => {
+          const live = onlineConfigured && session ? supabase : null;
+          const isAdminMail = isChannelAdmin(session?.user?.email);
+          const wait = (text, node) => <Suspense fallback={<Splash text={text} />}>{node}</Suspense>;
+          // Solo el Resumen de cada canal (sin las otras pestañas): se le niegan las demás a ese tablero.
+          const onlyResumen = (module, keys) => new Set([...(deniedModules || []), ...keys.map((key) => `${module}.${key}`)]);
+          const renderers = {
+            resumen: () => (
+              <div className="content-stack">
+                {wait("Cargando…", <GerenciaFacturado supabase={live} />)}
+                {live && wait("Cargando alertas…", <AttentionPanel supabase={live} session={session} isAdmin={isAdminMail} onNavigate={setView} compact />)}
+                {live && <WeeklySummaryCard supabase={live} clients={data.clients} prospects={data.prospects || EMPTY_ARRAY} tasks={data.tasks} isAdmin={isAdminMail} />}
+              </div>
+            ),
+            vendedores: () => wait("Cargando ventas…", <GerenciaVendedores supabase={live} />),
+            ranking: () => wait("Cargando ranking…", <ProductRanking supabase={live} isAdmin={stockAdmin} />),
+            facturacion: () => (demo ? <DemoModule id="facturacion" access={previewAccess} /> : wait("Cargando facturación…", <Facturacion supabase={live} access={previewAccess} />)),
+            cobros: () => (demo ? <DemoModule id="recibos" access={previewAccess} /> : wait("Cargando cobros…", <RecibosNativo access={previewAccess} />)),
+            "se-termina": () => (live ? wait("Cargando…", <RunningOutPanel supabase={live} />) : <p className="muted">Se necesita estar conectado.</p>),
+            tambores: () => (live ? wait("Cargando tambores…", <TamboresMaquinas supabase={live} />) : <p className="muted">Se necesita estar conectado.</p>),
+            compras: () => (demo ? <DemoModule id="compras" access={previewAccess} /> : wait("Cargando compras…", <Compras supabase={live} access={previewAccess} who={data.profileName || String(session?.user?.email || "").split("@")[0]} />)),
+            mercadolibre: () => wait("Cargando Mercado Libre…", <MercadoLibreBoard hiddenTabs={onlyResumen("mercadolibre", ["publicaciones", "mercado", "dinero"])} email="" supabase={supabase} session={session} isAdmin={isAdminMail} canSeeAds={false} ads={data.mlAds || {}} />),
+            shopify: () => wait("Cargando Shopify…", <ShopifyBoard hiddenTabs={onlyResumen("shopify", ["faltan", "operacion", "ordenar", "mejorar"])} email="" supabase={supabase} session={session} isAdmin={isAdminMail} />),
+            productos: () => wait("Cargando Productos…", <ProductHub supabase={supabase} isAdmin={isAdminMail} userEmail={session?.user?.email || ""} />),
+            reclamos: () => wait("Cargando reclamos…", <GerenciaReclamos />),
+          };
+          return wait("Cargando gerencia…", <Gerencia tabs={gerenciaTabsFor(previewAccess, viewAllowed)} renderers={renderers} />);
+        })()}
         {view === "productos" && (
           <Suspense fallback={<Splash text="Cargando Productos…" />}>
             <ProductHub supabase={supabase} isAdmin={isChannelAdmin(session?.user?.email)} userEmail={session?.user?.email || ""} improvements={viewAllowed("productos") && accessAllows(previewAccess, "productos", "Mejoras") ? <Suspense fallback={<Splash text="Cargando mejoras…" />}><ImprovementCenter supabase={supabase} session={session} isAdmin={isChannelAdmin(session?.user?.email)} onOpen={setView} /></Suspense> : null} />

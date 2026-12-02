@@ -716,7 +716,7 @@ function OverdueList({ supabase, clients, onNavigate }) {
 }
 
 // Resumen de la semana (22/10, Felipe y David): se arma al tocar el botón (lee la facturación) y se copia.
-function WeeklySummaryCard({ supabase, clients, prospects, tasks, isAdmin }) {
+export function WeeklySummaryCard({ supabase, clients, prospects, tasks, isAdmin }) {
   const [open, setOpen] = useState(false);
   return (
     <section className="panel weekly-summary" aria-label="Resumen de la semana">

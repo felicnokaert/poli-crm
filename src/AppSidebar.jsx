@@ -1,4 +1,4 @@
-import { Boxes, Building2, Calculator, ChevronRight, Menu, X, ClipboardList, Database, GraduationCap, Inbox, LayoutDashboard, MapPin, MessageCircle, ReceiptText, Search, ShoppingBag, Store, Truck, UserCog, Tags, PackageSearch, FlaskConical, Receipt, FileText, ShoppingCart, Map as MapIcon, Users, MessageSquareWarning, PanelLeftClose, PanelLeftOpen, Warehouse, Box } from "lucide-react";
+import { Boxes, Building2, Calculator, ChevronRight, Menu, X, ClipboardList, Database, GraduationCap, Inbox, LayoutDashboard, MapPin, MessageCircle, ReceiptText, Search, ShoppingBag, Store, Truck, UserCog, Tags, PackageSearch, FlaskConical, Receipt, FileText, ShoppingCart, Map as MapIcon, Users, MessageSquareWarning, PanelLeftClose, PanelLeftOpen, Warehouse, Box, Briefcase } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { filterNav } from "./module-access.mjs";
@@ -18,6 +18,11 @@ export const NAV_GROUPS = [
   // Inicio va suelto arriba (27/11, Felipe: «que no sea un menú»): el grupo no muestra título ni se pliega.
   ["Inicio", [
     ["dashboard", "Inicio", LayoutDashboard],
+  ]],
+  // 02/12 (Felipe): Gerencia (Juan y David) tiene su lugar propio: una pantalla que JUNTA lo que sirve para gerencia
+  // (Resumen, Ventas, Administración, Compras y stock, Canales online, Reclamos). Lo original sigue en su lugar.
+  ["Gerencia", [
+    ["gerencia", "Tablero de gerencia", Briefcase],
   ]],
   ["Vender", [
     ["clients", "Clientes", Building2],
@@ -88,7 +93,7 @@ export const SOLO_GROUPS = ["Inicio"];
 // su Acceso rápido (las fijadas con la estrella primero, después las más usadas); si faltan, se completa con estas.
 const QUICK_IDS = ["dashboard", "tasks", "sales", "clients"];
 const TABBAR_SLOTS = PIN_MAX; // 02/12: la barra muestra todas las fijadas (Inicio + 4 + Menú)
-const SHORT_LABELS = { "Clientes y contactos": "Clientes", "Mercado Libre": "M. Libre", "Datos y conexiones": "Datos", "Depósito 3D": "3D", "Presupuestos": "Presup.", "Prospección": "Prospec.", "Facturación": "Factur." };
+const SHORT_LABELS = { "Clientes y contactos": "Clientes", "Mercado Libre": "M. Libre", "Datos y conexiones": "Datos", "Depósito 3D": "3D", "Presupuestos": "Presup.", "Prospección": "Prospec.", "Facturación": "Factur.", "Tablero de gerencia": "Gerencia" };
 export const shortLabel = (label = "") => SHORT_LABELS[label] || (label.length > 10 ? label.split(" ")[0] : label);
 export function tabbarIds(quickIds = [], allowedIds = []) {
   const allowedSet = new Set(allowedIds);

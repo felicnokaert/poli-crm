@@ -8,7 +8,7 @@
 // 30/11: «Entregas parciales» (módulo Entregas: la ven Expedición y Ventas/Administración) arranca oculta: la ve Felipe y él la habilita a quien corresponda.
 // 02/12 (Felipe: «Gerencia va a tener su sección en el menú»): las pestañas de Gerencia arrancan apagadas para todos;
 // las trae prendidas el perfil Gerencia (todas) y el Jefe de depósito (solo Reclamos). Se ajustan en Equipo y cuentas → Perfiles.
-export const GERENCIA_KEYS = ['gerencia.resumen', 'gerencia.ventas', 'gerencia.administracion', 'gerencia.compras-y-stock', 'gerencia.canales', 'gerencia.equipo', 'gerencia.reclamos', 'gerencia.condiciones'];
+export const GERENCIA_KEYS = ['gerencia.resumen', 'gerencia.ventas', 'gerencia.administracion', 'gerencia.compras-y-stock', 'gerencia.canales', 'gerencia.ganancia', 'gerencia.equipo', 'gerencia.reclamos', 'gerencia.condiciones'];
 export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-del-equipo', 'entregas.entregas-parciales', 'etiquetas.historico', 'quoter.precios-y-condiciones', ...GERENCIA_KEYS]);
 // 30/11 (Felipe): el «Histórico» de cortes lo ven los administradores y el jefe de logística (rol Jefe de depósito) sin tildarlo a mano.
 // 02/12 (Felipe): «Reclamos» (pedidos con problemas y el reporte por publicación) lo ve Gerencia además de los admins.
@@ -22,7 +22,7 @@ export const PERMISSION_ONLY = new Set(['etiquetas.productividad-del-equipo']);
 export const SUBMODULES = {
   dashboard: ['Panel personal (tarjetas que cada uno ordena)'],
   // 02/12: mismas pestañas que src/gerencia-tabs.mjs (una prueba lo controla).
-  gerencia: ['Resumen', 'Ventas', 'Administración', 'Compras y stock', 'Canales', 'Equipo', 'Reclamos', 'Condiciones'],
+  gerencia: ['Resumen', 'Ventas', 'Administración', 'Compras y stock', 'Canales', 'Ganancia', 'Equipo', 'Reclamos', 'Condiciones'],
   sales: ['Ventas', 'Historial en gráficos', 'Piso de comisión'],
   quoter: ['Cotizar', 'Historial de cotizaciones', 'Plantillas', 'Precios y condiciones'],
   prospecting: ['Cola del día', 'Prospectos', 'Orden de llamada', 'Limpieza', 'Respuestas rápidas', 'Bandeja de salida', 'Reglas', 'No contactar'],
@@ -41,6 +41,8 @@ export const SUBMODULES = {
   recibos: ['Resumen', 'Cheques', 'Cajas', 'Pagos', 'Accesos a PoliRecibos'],
   facturacion: ['Comprobantes (Contabilium)', 'Saldos'],
   compras: ['Órdenes de compra'],
+  // 02/12: Gastos con su ticket o factura (administradores, Gerencia y Administrativo; la base lo protege: is_poliplast_gastos).
+  gastos: ['Gastos', 'Tablero'],
   tasks: ['Tareas', 'Rutina / Cierre del día', 'Calendario', 'Automatizaciones'],
   academy: ['Productos', 'Práctica', 'Competencia', 'Equipo', 'Fichas técnicas'], // 30/11: Base técnica pasó a ser «Fichas técnicas»
   profile: ['Mis datos', 'Contraseña'],
@@ -85,7 +87,7 @@ export const ROLES = [
   { id: 'admin', label: 'Administrador', modules: ALL },
   {
     id: 'gerencia', label: 'Gerencia',
-    modules: ['dashboard', 'gerencia', 'sales', 'quoter', 'clients', 'map', 'productos', 'mercadolibre', 'shopify', 'stock', 'entregas', 'etiquetas', 'recibos', 'facturacion', 'compras', 'tasks', 'academy'],
+    modules: ['dashboard', 'gerencia', 'sales', 'quoter', 'clients', 'map', 'productos', 'mercadolibre', 'shopify', 'stock', 'entregas', 'etiquetas', 'recibos', 'facturacion', 'compras', 'gastos', 'tasks', 'academy'],
   },
   {
     id: 'jefe_ventas', label: 'Jefe de ventas',
@@ -97,7 +99,7 @@ export const ROLES = [
   },
   {
     id: 'administrativo', label: 'Administrativo',
-    modules: ['dashboard', 'clients', 'recibos', 'facturacion', 'compras', 'stock', 'entregas', 'tasks', 'settings'],
+    modules: ['dashboard', 'clients', 'recibos', 'facturacion', 'compras', 'gastos', 'stock', 'entregas', 'tasks', 'settings'],
   },
   {
     id: 'deposito', label: 'Jefe de depósito',

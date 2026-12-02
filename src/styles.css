@@ -3314,3 +3314,21 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .shopify-missing-fold[open] > summary { margin-bottom: 10px; }
 .shopify-missing-fold .ml-search { display: block; margin: 8px 0; }
 .ml-profit-kpis { margin-bottom: 4px; }
+/* 02/12 Gerencia → Ganancia y Administración → Gastos. */
+.gerencia-ganancia .panel-head { flex-wrap: wrap; gap: 8px; }
+.gerencia-fold { margin: 10px 0; }
+.gerencia-fold > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.gastos-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.gastos-mes-pick { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); }
+.gastos-mes-pick select { min-width: 0; }
+.gastos-meses { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; align-items: end; height: 120px; margin: 6px 0 12px; }
+.gastos-mes { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 2px; min-width: 0; text-align: center; }
+.gastos-mes small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.gastos-mes-bar { display: block; width: 70%; max-width: 44px; border-radius: 4px 4px 0 0; background: var(--brand-red, #ed1c24); opacity: 0.8; }
+.gastos-table tr.is-anulado td { opacity: 0.55; text-decoration: line-through; }
+.gastos-table tr.is-anulado td:last-child { text-decoration: none; opacity: 1; }
+.gastos-cats { list-style: none; padding: 0; margin: 0 0 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 12px; }
+.gastos-cats li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--color-border); }
+@media (max-width: 480px) { .gastos-meses { height: 96px; gap: 4px; } .gastos-mes small { font-size: 10px; } }
+.gastos-subtitle { margin: 14px 0 4px; font-size: var(--fs-sm); }
+.gastos-form > .purchase-head { flex-direction: row; flex-wrap: nowrap; align-items: flex-start; } .gastos-form > .purchase-head > button { flex: 0 0 auto; }

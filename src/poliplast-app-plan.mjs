@@ -75,7 +75,7 @@ export const ROLES = [
   { id: 'admin', label: 'Administrador', modules: ALL },
   {
     id: 'gerencia', label: 'Gerencia',
-    modules: ['dashboard', 'sales', 'quoter', 'clients', 'map', 'productos', 'mercadolibre', 'shopify', 'stock', 'entregas', 'etiquetas', 'conteo', 'dosificado', 'recibos', 'facturacion', 'compras', 'tasks', 'academy'],
+    modules: ['dashboard', 'sales', 'quoter', 'clients', 'map', 'productos', 'mercadolibre', 'shopify', 'stock', 'entregas', 'etiquetas', 'recibos', 'facturacion', 'compras', 'tasks', 'academy'],
   },
   {
     id: 'jefe_ventas', label: 'Jefe de ventas',

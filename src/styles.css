@@ -1507,7 +1507,7 @@ main .metric:hover, main .channel-card:hover, main .unit-card:hover, main .histo
   .sidebar > nav:not(.mobile-tabbar), .sidebar .sidebar-note { display: none; }
   .mobile-menu-button { display: inline-flex; align-items: center; gap: 8px; max-width: 62%; border: 1px solid #ffffff30; background: #ffffff14; color: #fff; border-radius: 999px; padding: 9px 14px; font-weight: 700; font-size: var(--fs-base); cursor: pointer; }
   .mobile-menu-button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sidebar nav.mobile-tabbar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: #242424; border-top: 1px solid #ffffff22; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); gap: 2px; }
+  .sidebar nav.mobile-tabbar { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: #242424; border-top: 1px solid #ffffff22; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); gap: 2px; }
   /* 30/11 (Felipe): el asistente pisaba «Menú»: en el celular va arriba de la barra de abajo y más chico. */
   .assistant-fab { width: 48px; height: 48px; right: calc(12px + env(safe-area-inset-right, 0px)); bottom: calc(78px + env(safe-area-inset-bottom, 0px)); }
   .sidebar .mobile-tabbar button, .mobile-tabbar button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; flex: initial; width: auto; padding: 6px 2px; font-size: var(--fs-xs); font-weight: 700; color: #c9cfcc; background: none; border: 0; border-radius: 10px; cursor: pointer; min-height: 48px; }

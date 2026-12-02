@@ -2,6 +2,10 @@
 // abre cada pantalla y deja arriba del menú las fijadas (estrella) y después las más usadas, hasta 5.
 const KEY = 'poliplast-app-acceso-rapido';
 export const QUICK_MAX = 5;
+// 02/12 (Felipe: «dice hasta 3 y deja 5, y la sexta pisa y desordena»): un solo tope de fijadas, igual al de la barra de
+// abajo del celular. Al llegar al tope no se pisa nada: hay que quitar una.
+export const PIN_MAX = 4;
+export const pinsFull = (value, id) => !(value.pins || []).includes(id) && (value.pins || []).length >= PIN_MAX;
 
 export function readQuick(storage = globalThis.localStorage) {
   try { const value = JSON.parse(storage?.getItem(KEY)); return value && typeof value === 'object' ? { uses: value.uses || {}, pins: value.pins || [] } : { uses: {}, pins: [] }; } catch { return { uses: {}, pins: [] }; }
@@ -14,7 +18,9 @@ export function countUse(value, view) {
 }
 export function pinToggle(value, id) {
   const pins = value.pins || [];
-  return { ...value, pins: pins.includes(id) ? pins.filter((item) => item !== id) : [...pins, id].slice(-QUICK_MAX) };
+  if (pins.includes(id)) return { ...value, pins: pins.filter((item) => item !== id) };
+  if (pins.length >= PIN_MAX) return value;
+  return { ...value, pins: [...pins, id] };
 }
 // Fijadas primero; después las más usadas (al menos 2 veces), sin Inicio (ya está arriba); solo las permitidas.
 export function quickAccessIds(value, allowedIds = []) {

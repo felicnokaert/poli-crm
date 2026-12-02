@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { filterNav } from "./module-access.mjs";
 import { navForAccess } from "./team-access.mjs";
-import { countUse, pinToggle, quickAccessIds, readQuick, saveQuick } from "./quick-access.mjs";
+import { PIN_MAX, countUse, pinToggle, pinsFull, quickAccessIds, readQuick, saveQuick } from "./quick-access.mjs";
 import { Star } from "lucide-react";
 import { useDialogFocus } from "./use-dialog-focus.js";
 
@@ -84,7 +84,7 @@ export const SOLO_GROUPS = ["Inicio"];
 // 1/12 (Felipe: «que lo que desee el usuario de acceso rápido le aparezca abajo»): Inicio siempre; después hasta 3 de
 // su Acceso rápido (las fijadas con la estrella primero, después las más usadas); si faltan, se completa con estas.
 const QUICK_IDS = ["dashboard", "tasks", "sales", "clients"];
-const TABBAR_SLOTS = 3;
+const TABBAR_SLOTS = PIN_MAX; // 02/12: la barra muestra todas las fijadas (Inicio + 4 + Menú)
 const SHORT_LABELS = { "Clientes y contactos": "Clientes", "Mercado Libre": "M. Libre", "Datos y conexiones": "Datos", "Depósito 3D": "3D" };
 export const shortLabel = (label = "") => SHORT_LABELS[label] || (label.length > 10 ? label.split(" ")[0] : label);
 export function tabbarIds(quickIds = [], allowedIds = []) {
@@ -114,7 +114,12 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
   const restGroups = visibleGroups.filter(([name]) => !SOLO_GROUPS.includes(name));
   // 28/11 (Felipe: «recordá lo de acceso rápido»): el grupo se ve siempre; vacío, explica cómo fijar.
   const groups = [...soloGroups, ...(quickItems.length || !mini ? [["Acceso rápido", quickItems]] : []), ...restGroups];
-  const togglePin = (id) => setQuick((current) => { const next = pinToggle(current, id); saveQuick(next); return next; });
+  const [pinFullMsg, setPinFullMsg] = useState("");
+  const togglePin = (id) => {
+    if (pinsFull(quick, id)) { setPinFullMsg(`Ya tenés ${PIN_MAX} fijadas: quitá una para sumar otra.`); return; }
+    setPinFullMsg("");
+    setQuick((current) => { const next = pinToggle(current, id); saveQuick(next); return next; });
+  };
   useEffect(() => { if (view && view !== "plan") setQuick((current) => { const next = countUse(current, view); saveQuick(next); return next; }); }, [view]);
   const [sheet, setSheet] = useState(false);
   // Menú minimizado: el nombre aparece al pasar el mouse (cartelito fijo, no lo corta el desplazamiento del menú).
@@ -258,7 +263,7 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
           <strong>¿Adónde vas?</strong>
           <button type="button" onClick={() => setSheet(false)} aria-label="Cerrar menú"><X size={22} /> Cerrar</button>
         </div>
-        <p className="mobile-sheet-tip">Tocá la ⭐ de una pantalla para tenerla en la barra de abajo (hasta 3).</p>
+        <p className="mobile-sheet-tip" role="status">{pinFullMsg || `Tocá la ⭐ de una pantalla para tenerla en la barra de abajo (hasta ${PIN_MAX}).`}</p>
         <div className="mobile-sheet-body">
           {[...groups, ...(accountItems.length ? [["Tu cuenta", accountItems]] : [])].filter(([, items]) => items.length > 0).map(([group, items]) => (
             <section key={group}>

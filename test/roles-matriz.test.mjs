@@ -13,7 +13,7 @@ const ALL_MODULES = NAV_GROUPS.flatMap(([, items]) => items.map(([id]) => id));
 const sees = (role) => ALL_MODULES.filter((id) => accessAllows({ role }, id)).sort();
 
 const EXPECTED = {
-  gerencia: ['academy', 'clients', 'compras', 'conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'facturacion', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'recibos', 'sales', 'shopify', 'stock', 'tasks'],
+  gerencia: ['academy', 'clients', 'compras', 'dashboard', 'entregas', 'etiquetas', 'facturacion', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'recibos', 'sales', 'shopify', 'stock', 'tasks'],
   jefe_ventas: ['academy', 'clients', 'dashboard', 'entregas', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'sales', 'settings', 'shopify', 'tasks'],
   comercial: ['academy', 'clients', 'dashboard', 'entregas', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'sales', 'settings', 'shopify', 'tasks'],
   administrativo: ['clients', 'compras', 'dashboard', 'entregas', 'facturacion', 'profile', 'recibos', 'settings', 'stock', 'tasks'],
@@ -29,8 +29,9 @@ for (const [role, modules] of Object.entries(EXPECTED)) {
   test(`${role} ve exactamente sus módulos`, () => assert.deepEqual(sees(role), [...modules].sort()));
 }
 
-test('el administrador ve todo', () => {
-  for (const id of ALL_MODULES) assert.equal(accessAllows({ role: 'admin' }, id), true, id);
+test('el administrador ve todo, menos Conteo y Dosificado (herramientas de Expedición, 02/12)', () => {
+  for (const id of ALL_MODULES) assert.equal(accessAllows({ role: 'admin' }, id), !['conteo', 'dosificado'].includes(id), id);
+  assert.equal(accessAllows({ role: 'admin', overrides: { conteo: true } }, 'conteo'), true, 'se pueden habilitar a mano');
 });
 
 test('Expedición y Comercial nunca ven compras, facturación, cobros ni configuración', () => {

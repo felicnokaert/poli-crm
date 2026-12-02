@@ -21,9 +21,9 @@ test('barra de abajo del celular: Inicio + hasta 3 de Acceso rápido, completa c
   const { tabbarIds, shortLabel } = await loadJsxModule('src/AppSidebar.jsx');
   const allowed = ['dashboard', 'tasks', 'sales', 'clients', 'stock', 'entregas', 'compras'];
   assert.deepEqual(tabbarIds([], allowed), ['dashboard', 'tasks', 'sales', 'clients']);
-  assert.deepEqual(tabbarIds(['entregas', 'stock'], allowed), ['dashboard', 'entregas', 'stock', 'tasks']);
-  assert.deepEqual(tabbarIds(['entregas', 'stock', 'compras', 'tasks'], allowed), ['dashboard', 'entregas', 'stock', 'compras']);
-  assert.deepEqual(tabbarIds(['noexiste', 'dashboard', 'stock'], allowed), ['dashboard', 'stock', 'tasks', 'sales']);
+  assert.deepEqual(tabbarIds(['entregas', 'stock'], allowed), ['dashboard', 'entregas', 'stock', 'tasks', 'sales']);
+  assert.deepEqual(tabbarIds(['entregas', 'stock', 'compras', 'tasks'], allowed), ['dashboard', 'entregas', 'stock', 'compras', 'tasks']);
+  assert.deepEqual(tabbarIds(['noexiste', 'dashboard', 'stock'], allowed), ['dashboard', 'stock', 'tasks', 'sales', 'clients']);
   assert.equal(shortLabel('Clientes y contactos'), 'Clientes');
   assert.equal(shortLabel('Entregas'), 'Entregas');
 });

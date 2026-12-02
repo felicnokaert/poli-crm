@@ -25,3 +25,17 @@ export function FiltroDeposito({ valor, onChange }: { valor: FiltroDep; onChange
     </div>
   )
 }
+
+/** 02/12 (Felipe): en Pedidos, un desplegable «Depósito» (más chico que los chips) que sigue mostrando el color. */
+export function SelectorDeposito({ valor, onChange }: { valor: FiltroDep; onChange: (v: FiltroDep) => void }) {
+  return (
+    <label className={`sel-dep${valor ? ' dep-' + valor : ''}`}>
+      <span className="lbl">Depósito</span>
+      <select className="control" value={valor} onChange={(e) => onChange(e.target.value as FiltroDep)} aria-label="Depósito de salida">
+        <option value="">Todos</option>
+        <option value="vd">Villa Domínico</option>
+        <option value="mdp">Mar del Plata</option>
+      </select>
+    </label>
+  )
+}

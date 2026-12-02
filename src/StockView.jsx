@@ -4,7 +4,9 @@ import { ChevronLeft, ChevronRight, Info, Search } from "lucide-react";
 import { adjustCsv, adjustList, contabiliumByCode, countInfo, dosifiedSince, latestCounts, pivotStock, searchStock, stockNow } from "./stock-model.mjs";
 import { adminFetch } from "./admin-api.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
-import { StockClasificar } from "./StockClasificar.jsx";
+import { StockClasificar, useSkuConfig } from "./StockClasificar.jsx";
+import { runningOut as runningOut_ } from "./purchasing.mjs";
+import { normCode as normCodeT } from "./quote-stock.mjs";
 import { buildSheet, contabiliumIndex, facets, filterSheet, paginate, reviewList, salesIndex, sortSheet, ventasEn, salidasPorRemito, salidoDesde, remitosDesde, conSalidas, salidasPorEtiqueta, entradasPorDevolucion, esPedidoDeML } from "./stock-sheet.mjs";
 import { allowedGroups, gridTemplate, readColumns, saveColumns, toggleColumn, visibleColumns } from "./stock-columns.mjs";
 import { COST_SOURCE, pricesBySku } from "./stock-prices.mjs";
@@ -152,6 +154,7 @@ function SheetCell({ column, title, row, cb, salidas, mov = {} }) {
     case "lastAt": return <span data-label={title} className="small">{shortDate(row.lastAt)}</span>;
     case "ventas": return <span data-label={title} className={row.ventasSel > 0 ? "" : "muted"}>{row.ventasSel == null ? "—" : qty(row.ventasSel)}</span>;
     case "lastSale": return <span data-label={title} className="small">{saleDate(row.lastSale)}</span>;
+    case "alcanza": { const a = row.alcanza; return <span data-label={title}>{!a ? <span className="muted">—</span> : <span className={`purchasing-chip is-${a.state}`} title={a.suggest ? `Para 60 días faltan ${qty(a.suggest)}` : ""}>{a.state === "negativo" ? "Revisar" : a.state === "sin-stock" ? "Sin stock" : `${a.days} ${a.days === 1 ? "día" : "días"}`}</span>}</span>; }
     case "family": return <span data-label={title} className="small">{row.family || "—"}{row.subfamily ? <span className="muted"> · {row.subfamily}</span> : null}</span>;
     case "companies": return <span data-label={title} className="small">{row.companies.length ? row.companies.map(companyName).join(", ") : <span className="muted">—</span>}</span>;
     case "minorista": return <span data-label={title} className={p?.minorista ? "" : "muted"}>{usdTxt(p?.minorista?.usd)}</span>;
@@ -316,9 +319,11 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
     Promise.all([
       get("kv_store?select=value&key=eq.catalogo:base"),
       get("kv_store?select=value&key=eq.catalogo_extra"),
-      get("dosif_catalogo?select=sku,activo&limit=10000"),
+      get("dosif_catalogo?select=sku,activo,tipo,descripcion,componentes&limit=10000"),
     ]).then(([base, extra, dosif]) => {
-      if (alive) setApps({ conteo: conteoSkus(base?.[0]?.value, extra?.[0]?.value), dosif: dosifSkus(dosif), esQuimico });
+      // 02/12: los kits de Dosificado (con sus componentes) dan el desglose de los combos en Clasificar
+      const kits = new Map((dosif || []).filter((d) => d.tipo === "kit" && d.activo !== false).map((d) => [String(d.sku || "").trim().toUpperCase(), d]));
+      if (alive) setApps({ conteo: conteoSkus(base?.[0]?.value, extra?.[0]?.value), dosif: dosifSkus(dosif), esQuimico, kits });
     }).catch(() => { if (alive) setApps(null); });
     return () => { alive = false; };
   }, []);
@@ -442,25 +447,38 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
   const products = useMemo(() => pivotStock(data?.rows || [], cb.map), [data, cb.map]);
   const cbIndex = useMemo(() => contabiliumIndex(cb.detail || {}), [cb.detail]);
   const sales = useMemo(() => (salesRows ? salesIndex(salesRows) : null), [salesRows]);
-  const access = { isAdmin, canPrices, hasSales: Boolean(sales) };
+  // 02/12: «Se termina» dentro de la Hoja (columna y filtro), con la misma cuenta que tenía la pestaña (purchasing.mjs).
+  const canCompras = Boolean(runningOut);
+  const alcanza = useMemo(() => (canCompras && salesRows && cb.loaded ? new Map(runningOut_(salesRows, cb.map).map((r) => [normCodeT(r.code), r])) : null), [canCompras, salesRows, cb]);
+  const access = { isAdmin, canPrices, hasSales: Boolean(sales), canCompras };
   const shownColumns = visibleColumns(chosen, access);
   const COLUMNS = [["name", "Producto"], ...shownColumns, ["status", "Estado"]];
   const setColumns = (list) => { setChosen(list); saveColumns(userEmail, list); };
   // 01/12 (Felipe): lo «eliminado» (traslado, mano de obra, envío, ajuste…) no aparece en ninguna lista de Stock
   const sheet = useMemo(() => sinEliminados(buildSheet({ catalog: catalog.rows, products, cb: cbIndex, sales, apps }), elim.set), [catalog.rows, products, cbIndex, sales, apps, elim]);
+  // 02/12 (Felipe: «elegir la familia de cada SKU»): la familia que se elige en Clasificar pisa la del catálogo en toda la Hoja
+  const skuConfig = useSkuConfig(supabase);
+  const sheetFam = useMemo(() => (skuConfig.config?.size ? sheet.map((row) => { const f = skuConfig.config.get(String(row.sku).trim().toUpperCase())?.familia; return f ? { ...row, familyCatalogo: row.family, family: f, subfamily: f === row.family ? row.subfamily : "" } : row; }) : sheet), [sheet, skuConfig.config]);
   const missing = useMemo(() => faltantes(sheet), [sheet]);
   const missingConteo = missing.filter((row) => row.falta.includes("Conteo")).length;
   const missingDosif = missing.filter((row) => row.falta.includes("Dosificado")).length;
   const review = useMemo(() => sinEliminados(reviewList(cbIndex, sheet, sales), elim.set), [cbIndex, sheet, sales, elim]);
   const reviewPaged = usePaged(review, 25, view);
-  const facet = useMemo(() => facets(sheet), [sheet]);
+  const facet = useMemo(() => facets(sheetFam), [sheetFam]);
   // Sin doble conteo: un pedido de Entregas que es venta de ML resta por su etiqueta, no por el remito.
   const enviosML = useMemo(() => new Set(ml.escaneos.map((e) => String(e.envio))), [ml.escaneos]);
   const salidas = useMemo(() => salidasPorRemito(remitos.filter((p) => !esPedidoDeML(p, enviosML)), sheet.map((row) => row.sku)), [remitos, sheet, enviosML]);
   const movML = useMemo(() => ({ ml: salidasPorEtiqueta(ml.escaneos, sheet.map((row) => row.sku)), dev: entradasPorDevolucion(ml.devoluciones, sheet.map((row) => row.sku)) }), [ml, sheet]);
   // 02/12: el estado tiene en cuenta lo que salió por remito y puede quedar en negativo.
-  const sheetNeto = useMemo(() => sheet.map((row) => conSalidas(row, salidas, movML)), [sheet, salidas, movML]);
-  const filtered = useMemo(() => sortSheet(filterSheet(sheetNeto, { query, ...filters, meses }).map((row) => ({ ...row, ventasSel: ventasEn(row, meses), precio: precios?.map.get(row.sku) || null })), sort.key, sort.dir), [sheetNeto, query, filters, sort, meses, precios]);
+  const sheetNeto = useMemo(() => sheetFam.map((row) => conSalidas(row, salidas, movML)), [sheetFam, salidas, movML]);
+  const filtered = useMemo(() => {
+    const termina = filters.status === "termina";
+    const base = filterSheet(sheetNeto, { query, ...filters, status: termina ? "" : filters.status, meses })
+      .map((row) => ({ ...row, ventasSel: ventasEn(row, meses), precio: precios?.map.get(row.sku) || null, alcanza: alcanza?.get(normCodeT(row.sku)) || null }));
+    // «Se termina»: sin stock o menos de 15 días, lo que menos dura primero
+    if (termina) return base.filter((row) => row.alcanza && (row.alcanza.state === "sin-stock" || row.alcanza.state === "critico")).sort((a, b) => a.alcanza.days - b.alcanza.days || b.alcanza.usd6 - a.alcanza.usd6);
+    return sortSheet(base, sort.key, sort.dir);
+  }, [sheetNeto, query, filters, sort, meses, precios, alcanza]);
   const filtersActive = Boolean(query.trim() || filters.company || filters.family || filters.subfamily || filters.status);
   const selectedRow = selected ? filtered.find((row) => row.sku === selected) || sheet.find((row) => row.sku === selected) : null;
   const paged = paginate(filtered, page, PAGE);
@@ -498,11 +516,11 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
         // 01/12 (Felipe, boceto): Hoja · Condiciones · Se termina · Ajustar/Revisar · Productos y kits.
         const vistas = [["hoja", "Hoja"]];
         for (const tab of extraTabs.filter((item) => item.id === "condiciones")) vistas.push([tab.id, tab.label]);
-        if (runningOut) vistas.push(["termina", "Se termina"]);
         // 02/12 (Diego): unidad, presentación y tildes por SKU. Solo administradores (la base también lo controla).
         if (isAdmin && supabase?.from) vistas.push(["clasificar", "Clasificar"]);
         if (cbHasDepots || (puedeEliminar && elim.filas.length)) vistas.push(["revision", "Ajustar / Revisar"]);
-        for (const tab of extraTabs.filter((item) => item.id !== "condiciones")) vistas.push([tab.id, tab.label]);
+        // 02/12: «Productos y kits» ya no es pestaña: va dentro de Clasificar (Producto o Combo/kit con su desglose y el editor abajo)
+        for (const tab of extraTabs.filter((item) => item.id !== "condiciones" && !(item.id === "productos" && isAdmin && supabase?.from))) vistas.push([tab.id, tab.label]);
         // 1/12: Contar y Dosificar (antes entradas propias del menú) van en la misma barra, al final.
         const links = Array.isArray(sectionLinks) ? sectionLinks : [];
         if (vistas.length + links.length < 2) return null;
@@ -517,7 +535,6 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
         );
       })()}
       {extraTabs.some((tab) => tab.id === view) ? <div className="stock-view-extra">{extraTabs.find((tab) => tab.id === view).node}</div> : null}
-      {runningOut && view === "termina" ? runningOut : null}
       {elimMsg ? <p className="form-notice" role="status">{elimMsg}</p> : null}
       {view === "revision" ? (
         <div className="segmented stock-subvistas" role="tablist" aria-label="Ajustar o revisar">
@@ -593,7 +610,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
         <select value={filters.company} onChange={(event) => setFilter("company", event.target.value)} aria-label="Empresa"><option value="">Todas las empresas</option>{facet.companies.map((key) => <option key={key} value={key}>{companyName(key)}</option>)}</select>
         <select value={filters.family} onChange={(event) => setFilter("family", event.target.value)} aria-label="Familia"><option value="">Todas las familias</option>{facet.families.map((name) => <option key={name} value={name}>{name}</option>)}</select>
         {filters.family && facet.subfamilies(filters.family).length ? <select value={filters.subfamily} onChange={(event) => setFilter("subfamily", event.target.value)} aria-label="Subfamilia"><option value="">Todas las subfamilias</option>{facet.subfamilies(filters.family).map((name) => <option key={name} value={name}>{name}</option>)}</select> : null}
-        <select value={filters.status} onChange={(event) => setFilter("status", event.target.value)} aria-label="Estado"><option value="">Todos los estados</option><option value="falta">Sin stock o con poco</option><option value="hay">Hay</option><option value="poco">Queda poco</option><option value="sin">Sin stock</option><option value="negativo">Negativo (salió más de lo contado)</option><option value="sin-conteo">Sin conteo</option>{apps ? <><option value="falta-conteo">Falta en la app de conteo</option><option value="falta-dosif">Falta en Dosificado (químicos)</option></> : null}{sales ? <><option value="vende">Con ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option><option value="obsoleto">Sin ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option></> : null}</select>
+        <select value={filters.status} onChange={(event) => setFilter("status", event.target.value)} aria-label="Estado"><option value="">Todos los estados</option>{alcanza ? <option value="termina">Se termina (sin stock o menos de 15 días)</option> : null}<option value="falta">Sin stock o con poco</option><option value="hay">Hay</option><option value="poco">Queda poco</option><option value="sin">Sin stock</option><option value="negativo">Negativo (salió más de lo contado)</option><option value="sin-conteo">Sin conteo</option>{apps ? <><option value="falta-conteo">Falta en la app de conteo</option><option value="falta-dosif">Falta en Dosificado (químicos)</option></> : null}{sales ? <><option value="vende">Con ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option><option value="obsoleto">Sin ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option></> : null}</select>
         {sales ? <div className="stock-meses-wrap"><span className="stock-meses-title">Ventas</span><div className="segmented stock-meses" role="group" aria-label="Ventas de los últimos">{MESES.map((m) => <button key={m} type="button" className={meses === m ? "selected" : ""} aria-pressed={meses === m} onClick={() => setMeses(m)}>{m === 1 ? "1 mes" : `${m} meses`}</button>)}</div></div> : null}
         <select className="stock-sort-select" value={`${sort.key}:${sort.dir}`} onChange={(event) => { const [key, dir] = event.target.value.split(":"); setSort({ key, dir }); }} aria-label="Ordenar por">{sales ? <option value="ventas:desc">Más vendidos arriba</option> : null}{COLUMNS.flatMap(([key, label]) => [<option key={`${key}a`} value={`${key}:asc`}>Ordenar: {label} ▲</option>, <option key={`${key}d`} value={`${key}:desc`}>Ordenar: {label} ▼</option>])}</select>
         {supabase?.from && view === "hoja" ? <button type="button" className={ventasOpen ? "primary" : "secondary"} aria-expanded={ventasOpen} onClick={() => { if (!ventasOpen) loadVentas(); setVentasOpen(!ventasOpen); }}>📊 Gráfico de ventas</button> : null}
@@ -625,7 +642,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
           <p className="muted small">Contabilium, todas las empresas: FC y COT suman, NC y NCT restan; USD sin IVA al dólar del día de cada factura.</p>
         </section>
       ) : null}
-      {view === "clasificar" ? <StockClasificar rows={filtered} supabase={supabase} who={userEmail} /> : !data ? <p className="muted">Leyendo los conteos…</p> : data.error ? <ErrorNotice error={data.error} /> : filtered.length === 0 ? <p className="muted">No hay productos con ese filtro.</p> : (
+      {view === "clasificar" ? <StockClasificar rows={filtered} supabase={supabase} who={userEmail} skuConfig={skuConfig} kits={apps?.kits || new Map()} familias={facet.families} editor={extraTabs.find((tab) => tab.id === "productos")?.node || null} /> : !data ? <p className="muted">Leyendo los conteos…</p> : data.error ? <ErrorNotice error={data.error} /> : filtered.length === 0 ? <p className="muted">No hay productos con ese filtro.</p> : (
         <>
         <div className="stock-table" role="table">
           <div className="stock-row stock-row-sheet dyn stock-head" role="row" style={{ "--stock-cols": gridTemplate(shownColumns) }}>

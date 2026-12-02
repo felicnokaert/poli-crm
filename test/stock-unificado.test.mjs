@@ -5,7 +5,8 @@ import { pricesBySku } from '../src/stock-prices.mjs';
 import { remitosDesde, salidasPorRemito, sortSheet } from '../src/stock-sheet.mjs';
 
 test('columnas: las de siempre, costo solo admin, precios con permiso, y se recuerdan', () => {
-  assert.deepEqual(visibleColumns(null, { hasSales: true }).map(([k]) => k), DEFAULT_COLUMNS);
+  assert.deepEqual(visibleColumns(null, { hasSales: true }).map(([k]) => k), DEFAULT_COLUMNS.filter((k) => k !== 'alcanza'), '«Se termina» solo con Compras o admin');
+  assert.ok(visibleColumns(null, { hasSales: true, canCompras: true }).map(([k]) => k).includes('alcanza'), '02/12: «Se termina» es una columna de la Hoja');
   assert.deepEqual(visibleColumns(['vd', 'costo', 'minorista'], {}).map(([k]) => k), ['vd'], 'sin permisos no hay precio ni costo');
   assert.deepEqual(visibleColumns(['vd', 'costo', 'minorista'], { canPrices: true }).map(([k]) => k), ['vd', 'minorista']);
   assert.deepEqual(visibleColumns(['vd', 'costo', 'margen'], { isAdmin: true }).map(([k]) => k), ['vd', 'costo', 'margen']);

@@ -2976,3 +2976,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .clasif-tilde { display: inline-grid; place-items: center; min-width: 36px; min-height: 36px; cursor: pointer; }
 .clasif-tilde input { width: 20px; height: 20px; cursor: pointer; }
 .clasif-tilde.sin-decidir input { opacity: .45; }
+.clasif-fam select { max-width: 170px; }
+.clasif-desglose td { background: rgba(128,128,128,.06); font-size: var(--fs-sm); padding: 8px 12px; border-left: 3px solid var(--brand-red); }
+.clasif-editor { margin-top: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 10px 12px; }
+.clasif-editor > summary { cursor: pointer; font-weight: 700; }

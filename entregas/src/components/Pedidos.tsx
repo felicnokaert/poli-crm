@@ -2,7 +2,7 @@ import { guiaLegible, quienDespacho } from '../lib/mensajes'
 import { leadTime } from '../lib/leadtime'
 import { RelojLead } from './LeadTime'
 import { AlertCircle, CalendarDays, ChevronRight, Download, Inbox, Plus, Search, SlidersHorizontal } from 'lucide-react'
-import { FiltroDeposito, useFiltroDeposito } from './FiltroDeposito'
+import { SelectorDeposito, useFiltroDeposito } from './FiltroDeposito'
 import { useMemo, useState } from 'react'
 import { useDatos, useNombre } from '../lib/datos'
 import { alertaDe, ESTADO_INFO, ESTADOS, faltantesDe, PELOTA_LABEL, pelotaEn } from '../lib/estados'
@@ -97,7 +97,6 @@ export function Pedidos({ query }: { query: URLSearchParams }) {
           <Search size={16} />
           <input className="control" type="search" placeholder="Buscar por cliente, N° de remito, guía, localidad o teléfono…" value={f.texto} onChange={(e) => set('texto', e.target.value)} />
         </div>
-        <FiltroDeposito valor={filtroDep} onChange={setFiltroDep} /> {/* PARCHE CONTEO */}
         <div className="chips-scroll" role="group" aria-label="Vista">
           {(Object.keys(VISTA_LABEL) as Vista[]).map((v) => (
             <button key={v} className="chip-btn" aria-pressed={f.vista === v && !f.estados.length} onClick={() => setF((x) => ({ ...x, vista: v, estados: [] }))}>
@@ -105,11 +104,15 @@ export function Pedidos({ query }: { query: URLSearchParams }) {
             </button>
           ))}
         </div>
-        <div className="periodos" role="group" aria-label="Período">
-          <span className="lbl"><CalendarDays size={13} style={{ verticalAlign: '-2px' }} /> Cuándo</span>
-          {(Object.keys(PERIODO_LABEL) as Periodo[]).map((p) => (
-            <button key={p} className="chip-btn" aria-pressed={f.periodo === p} onClick={() => set('periodo', p)}>{p === 'todo' ? 'Siempre' : PERIODO_LABEL[p]}</button>
-          ))}
+        {/* 02/12 (Felipe): «Depósito» y «Cuándo» como desplegables (antes dos filas de chips), uno al lado del otro */}
+        <div className="periodos" role="group" aria-label="Depósito y período">
+          <SelectorDeposito valor={filtroDep} onChange={setFiltroDep} /> {/* PARCHE CONTEO */}
+          <label className="sel-cuando">
+            <span className="lbl"><CalendarDays size={13} style={{ verticalAlign: '-2px' }} /> Cuándo</span>
+            <select className="control" value={f.periodo} onChange={(e) => set('periodo', e.target.value as Periodo)} aria-label="Cuándo">
+              {(Object.keys(PERIODO_LABEL) as Periodo[]).map((p) => <option key={p} value={p}>{p === 'todo' ? 'Siempre' : PERIODO_LABEL[p]}</option>)}
+            </select>
+          </label>
           {f.periodo !== 'todo' && (
             <select className="control" style={{ width: 'auto', minHeight: 32 }} value={f.campoFecha} onChange={(e) => set('campoFecha', e.target.value as CampoFecha)} aria-label="Según fecha de">
               <option value="carga">según cuándo se cargó</option>

@@ -2,8 +2,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { conteoDb } from "./conteo-db.js";
 import { ubicacionesDe } from "./preparar.mjs";
 import { armarDeposito, colorFamilia, maqueta } from "./deposito3d.mjs";
+import { COLORES_RACK, MEDIDAS_ESTANDAR, medidasDe } from "./deposito3d-config.mjs";
 import { latestCounts, stockNow, depotSlot } from "../stock-model.mjs";
 
+// Medidas cambiadas a mano (por depósito), guardadas en este navegador hasta que estén las reales en la configuración.
+const CLAVE_MEDIDAS = "poliplast-deposito3d-medidas";
+const leerMedidas = () => { try { return JSON.parse(localStorage.getItem(CLAVE_MEDIDAS) || "{}") || {}; } catch { return {}; } };
+const CAMPOS = [["alto", "Altura del rack (m)"], ["niveles", "Niveles (piso + altura)"], ["moduloLargo", "Largo del módulo (m)"], ["columna", "Ancho de columna (m)"], ["profundidad", "Profundidad (m)"], ["pasillo", "Pasillo (m)"]];
+
+// 02/12 v2: racks reales (columnas azules, largueros naranjas, 3 niveles, 2 pallets por nivel y módulo).
 // Depósito 3D (01/12, Felipe), versión 1 esquemática: zonas A, B, C, D y P con sus pasillos y lo contado en cada uno,
 // ordenado por familia. Three.js se carga recién al abrir esta pantalla (no pesa en el arranque de la app).
 // Girar con un dedo, acercar con dos, tocar un pasillo para ver su lista. Solo mira: no cambia nada.
@@ -25,6 +32,14 @@ export function Deposito3D({ supabase = null, deposito = "" }) {
   const [dep, setDep] = useState(() => (depotSlot(deposito) === "mdq" ? "mdq" : "vd"));
   const [datos, setDatos] = useState(null);
   const [elegido, setElegido] = useState("");
+  const [propias, setPropias] = useState(leerMedidas);
+  const medidas = useMemo(() => medidasDe(dep, propias[dep]), [dep, propias]);
+  const cambiarMedida = (campo, valor) => setPropias((todas) => {
+    const sig = { ...todas, [dep]: { ...(todas[dep] || {}), [campo]: valor } };
+    try { localStorage.setItem(CLAVE_MEDIDAS, JSON.stringify(sig)); } catch { /* solo esta visita */ }
+    return sig;
+  });
+  const medidasEstandar = () => setPropias((todas) => { const sig = { ...todas }; delete sig[dep]; try { localStorage.setItem(CLAVE_MEDIDAS, JSON.stringify(sig)); } catch { /* */ } return sig; });
   useEffect(() => {
     let vivo = true;
     (async () => {
@@ -58,7 +73,7 @@ export function Deposito3D({ supabase = null, deposito = "" }) {
     <section className="panel deposito-3d">
       <div className="panel-head">
         <div><span className="eyebrow">Logística</span><h2>Depósito 3D</h2>
-          <p className="muted small">Versión esquemática: zonas y pasillos de la configuración de Etiquetas, con lo último contado en cada uno, ordenado por familia. Las medidas reales llegan con las fotos.</p></div>
+          <p className="muted small">Racks de {medidas.niveles} niveles con medidas estándar (cambialas en «Medidas»), por zona y pasillo de la configuración de Etiquetas. Cada producto contado es un pallet con el color de su familia. Las medidas reales llegan con las fotos y los planos.</p></div>
       </div>
       <div className="segmented" role="tablist" aria-label="Depósito">
         {DEPOS.map(([id, nombre]) => <button key={id} type="button" role="tab" aria-selected={dep === id} className={dep === id ? "selected" : ""} onClick={() => setDep(id)}>{nombre}</button>)}
@@ -66,9 +81,19 @@ export function Deposito3D({ supabase = null, deposito = "" }) {
       {!datos ? <p className="muted">Leyendo conteos y ubicaciones…</p> : datos.error ? <p className="form-notice">No se pudo leer la app de conteo ({datos.error}).</p> : (
         <>
           <p className="small d3-resumen">{modelo.total} productos contados · {modelo.ubicados} con zona y pasillo · {modelo.total - modelo.ubicados} sin ubicar{modelo.total && modelo.ubicados === 0 ? " (todavía no hay zonas y pasillos cargados: se cargan en Etiquetas → Qué falta preparar → Editar)" : ""}</p>
-          <Escena modelo={modelo} elegido={elegido} onElegir={setElegido} />
+          <Escena modelo={modelo} medidas={medidas} elegido={elegido} onElegir={setElegido} />
           <p className="muted small">Girá con un dedo (o el mouse), acercá con dos dedos (o la rueda) y tocá un pasillo para ver qué hay.</p>
           {actual ? <ListaPasillo pasillo={actual} onCerrar={() => setElegido("")} /> : null}
+          <details className="d3-medidas">
+            <summary>Medidas ({medidas.niveles} niveles · {String(medidas.alto).replace(".", ",")} m de alto · pasillo {String(medidas.pasillo).replace(".", ",")} m)</summary>
+            <p className="muted small">Estándar hasta que lleguen las medidas reales: módulo de 2,70 m (2 pallets Arlog de 1,00 × 1,20 por nivel) + 0,10 m de columna. Lo que cambies acá queda guardado en este navegador.</p>
+            <div className="d3-medidas-grid">
+              {CAMPOS.map(([campo, etiqueta]) => (
+                <label key={campo}>{etiqueta}<input type="number" inputMode="decimal" step={campo === "niveles" ? 1 : 0.05} min={campo === "niveles" ? 1 : 0.05} value={propias[dep]?.[campo] ?? medidas[campo]} onChange={(e) => cambiarMedida(campo, e.target.value)} /></label>
+              ))}
+            </div>
+            <button type="button" className="ghost" onClick={medidasEstandar}>Volver a las estándar ({MEDIDAS_ESTANDAR.alto} m, {MEDIDAS_ESTANDAR.niveles} niveles, pasillo {String(MEDIDAS_ESTANDAR.pasillo).replace(".", ",")} m)</button>
+          </details>
           <details className="d3-indice">
             <summary>Todos los pasillos ({todos.length})</summary>
             <div className="d3-chips">{todos.map((p) => <button key={p.id} type="button" className={`d3-chip${p.id === elegido ? " on" : ""}`} onClick={() => setElegido(p.id)}>{p.zona === "Sin ubicar" ? p.num : `${p.zona}-${p.num}`} <b>{p.productos.length}</b></button>)}</div>
@@ -102,11 +127,11 @@ function ListaPasillo({ pasillo, onCerrar }) {
 }
 
 // La escena: se arma con Three.js importado recién acá. Si el equipo no tiene WebGL, queda la lista de pasillos.
-function Escena({ modelo, elegido, onElegir }) {
+function Escena({ modelo, medidas, elegido, onElegir }) {
   const caja = useRef(null);
   const estado = useRef({});
   const [error, setError] = useState("");
-  const plano = useMemo(() => maqueta(modelo), [modelo]);
+  const plano = useMemo(() => maqueta(modelo, medidas), [modelo, medidas]);
 
   useEffect(() => {
     let vivo = true;
@@ -123,14 +148,14 @@ function Escena({ modelo, elegido, onElegir }) {
         el.appendChild(renderer.domElement);
         const scene = new THREE.Scene();
         const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
-        const centro = new THREE.Vector3(plano.ancho / 2, 0, plano.largo / 2);
+        const centro = new THREE.Vector3(plano.ancho / 2, plano.alto * 0.3, plano.largo / 2);
         // Encuadre: entra todo el ancho del depósito en pantalla (en el celular, vertical, hace falta alejarse más).
-        const direccion = new THREE.Vector3(-0.15, 0.75, 0.9).normalize();
+        const direccion = new THREE.Vector3(-0.3, 0.75, 1).normalize(); // desde adelante (donde están los carteles), un poco de costado: la zona A queda a la izquierda
         let movido = false;
         const encuadrar = (aspecto) => {
           const vfov = (camera.fov * Math.PI) / 180;
           const hfov = 2 * Math.atan(Math.tan(vfov / 2) * aspecto);
-          const dist = Math.max(6, ((plano.ancho + 3) / 2) / Math.tan(hfov / 2), ((plano.largo + 4) / 2) / Math.tan(vfov / 2));
+          const dist = 1.15 * Math.max(6, ((plano.ancho + 6) / 2) / Math.tan(hfov / 2), ((Math.max(plano.largo, plano.alto) + 6) / 2) / Math.tan(vfov / 2));
           camera.position.copy(centro).addScaledVector(direccion, dist);
           return dist;
         };
@@ -146,8 +171,8 @@ function Escena({ modelo, elegido, onElegir }) {
         sol.position.set(centro.x + 10, 20, centro.z + 10);
         scene.add(sol);
         // Piso
-        const piso = new THREE.Mesh(new THREE.BoxGeometry(plano.ancho + 4, 0.05, plano.largo + 5), new THREE.MeshLambertMaterial({ color: oscuro ? 0x2a2a2e : 0xe9e9ec }));
-        piso.position.set(centro.x, -0.03, centro.z - 0.5);
+        const piso = new THREE.Mesh(new THREE.BoxGeometry(plano.ancho + 6, 0.05, plano.largo + 7), new THREE.MeshLambertMaterial({ color: oscuro ? 0x2a2a2e : 0xe9e9ec }));
+        piso.position.set(plano.ancho / 2, -0.03, plano.largo / 2 + 1);
         scene.add(piso);
         const texto = (t, { size = 64, color = oscuro ? "#f4f4f5" : "#18181b" } = {}) => {
           const c = document.createElement("canvas");
@@ -166,36 +191,61 @@ function Escena({ modelo, elegido, onElegir }) {
         };
         const tocables = [];
         const marcos = new Map();
-        for (const b of plano.cajas) {
-          if (b.piso) continue;
+        // Materiales y formas compartidos (con cientos de pallets, una sola forma por tipo).
+        const matColumna = new THREE.MeshLambertMaterial({ color: COLORES_RACK.columna });
+        const matLarguero = new THREE.MeshLambertMaterial({ color: COLORES_RACK.larguero });
+        const matVacio = new THREE.MeshLambertMaterial({ color: oscuro ? 0x3f3f46 : 0xd4d4d8, transparent: true, opacity: 0.5 });
+        const porColor = new Map();
+        const matDe = (c) => { if (!porColor.has(c)) porColor.set(c, new THREE.MeshLambertMaterial({ color: c })); return porColor.get(c); };
+        const geoCaja = new THREE.BoxGeometry(1, 1, 1);
+        for (const r of plano.racks) {
           const grupo = new THREE.Group();
-          grupo.position.set(b.x, 0, b.z);
-          // Estantes por familia: tramos a lo largo del rack, proporcionales a cuántos productos hay de cada una.
-          const total = b.estantes.reduce((n, f) => n + f.n, 0) || 1;
-          let z0 = -b.d / 2;
-          if (!b.estantes.length) {
-            const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, 0.3, b.d), new THREE.MeshLambertMaterial({ color: oscuro ? 0x3f3f46 : 0xd4d4d8 }));
-            m.position.y = 0.15; m.userData.id = b.id; grupo.add(m); tocables.push(m);
+          grupo.position.set(r.x, 0, 0);
+          const c = r.columna;
+          // Columnas: adelante y atrás en cada separación de módulo.
+          for (let i = 0; i <= r.modulos; i += 1) {
+            for (const xx of [c / 2, r.ancho - c / 2]) {
+              const col = new THREE.Mesh(geoCaja, matColumna);
+              col.scale.set(c, r.alto, c);
+              col.position.set(xx, r.alto / 2, i * r.paso + c / 2);
+              col.userData.id = r.id;
+              grupo.add(col); if (r.tocable) tocables.push(col);
+            }
           }
-          for (const f of b.estantes) {
-            const largo = (b.d * f.n) / total;
-            const m = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, Math.max(0.05, largo - 0.04)), new THREE.MeshLambertMaterial({ color: colorFamilia(f.familia) }));
-            m.position.set(0, b.h / 2, z0 + largo / 2);
-            m.userData.id = b.id;
-            grupo.add(m); tocables.push(m);
-            z0 += largo;
+          // Largueros: adelante y atrás en cada nivel en altura y arriba de todo.
+          for (let n = 1; n <= r.niveles; n += 1) {
+            const y = Math.min(r.alto - 0.05, n * r.altoNivel);
+            for (const xx of [c / 2, r.ancho - c / 2]) {
+              const lar = new THREE.Mesh(geoCaja, matLarguero);
+              lar.scale.set(0.06, 0.12, r.largo);
+              lar.position.set(xx, y, r.largo / 2);
+              lar.userData.id = r.id;
+              grupo.add(lar); if (r.tocable) tocables.push(lar);
+            }
           }
-          const marco = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(b.w + 0.12, Math.max(b.h, 0.3) + 0.12, b.d + 0.12)), new THREE.LineBasicMaterial({ color: 0xed1c24 }));
-          marco.position.y = Math.max(b.h, 0.3) / 2;
+          // Base tocable (para elegir el pasillo aunque esté vacío).
+          const base = new THREE.Mesh(geoCaja, matVacio);
+          base.scale.set(r.ancho, 0.04, r.largo);
+          base.position.set(r.ancho / 2, 0.02, r.largo / 2);
+          base.userData.id = r.id;
+          grupo.add(base); if (r.tocable) tocables.push(base);
+          // Pallets / cajas por producto, con el color de su familia.
+          for (const b of r.cajas) {
+            const caja = new THREE.Mesh(geoCaja, matDe(b.color));
+            caja.scale.set(b.w, b.h, b.d);
+            caja.position.set(b.x - r.x, b.y, b.z);
+            caja.userData.id = r.id;
+            grupo.add(caja); tocables.push(caja);
+          }
+          const marco = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(r.ancho + 0.3, r.alto + 0.3, r.largo + 0.3)), new THREE.LineBasicMaterial({ color: 0xed1c24 }));
+          marco.position.set(r.ancho / 2, r.alto / 2, r.largo / 2);
           marco.visible = false;
           grupo.add(marco);
-          marcos.set(b.id, marco);
-          const et = texto(b.etiqueta, { size: 56 });
-          et.position.set(0, Math.max(b.h, 0.3) + 0.5, -b.d / 2);
-          grupo.add(et);
+          marcos.set(r.id, marco);
+          if (r.etiqueta) { const et = texto(r.etiqueta, { size: 64 }); et.position.set(r.ancho / 2, r.alto + 0.6, r.largo + 0.4); et.scale.multiplyScalar(1.4); grupo.add(et); }
           scene.add(grupo);
         }
-        for (const e of plano.etiquetas) { const s = texto(e.texto, { size: 72, color: "#ed1c24" }); s.position.set(e.x, 0.6, e.z); s.scale.multiplyScalar(1.4); scene.add(s); }
+        for (const e of plano.etiquetas) { const s = texto(e.texto, { size: 72, color: "#ed1c24" }); s.position.set(e.x, 0.8, e.z); s.scale.multiplyScalar(2.4); scene.add(s); }
         controls.addEventListener("start", () => { movido = true; });
         const ajustar = () => {
           const w = el.clientWidth || 300; const h = el.clientHeight || 300;

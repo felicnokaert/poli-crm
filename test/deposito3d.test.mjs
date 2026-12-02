@@ -32,14 +32,29 @@ test('depósito 3D: cada producto contado va a su zona y pasillo, por depósito,
   assert.equal(mdq.zonas.find((z) => z.zona === 'A').pasillos.find((p) => p.num === '1').productos[0].sku, 'RE-608-750');
 });
 
-test('depósito 3D: estantes por familia, color estable y maqueta con todas las zonas', () => {
+test('depósito 3D v2: racks de 3 niveles con 2 pallets por nivel, medidas estándar y editables', async () => {
+  const { medidasDe, MEDIDAS_ESTANDAR } = await import('../src/logistica/deposito3d-config.mjs');
   assert.deepEqual(familiasDe([{ familia: 'A' }, { familia: 'A' }, { familia: 'B' }]), [{ familia: 'A', n: 2 }, { familia: 'B', n: 1 }]);
   assert.equal(colorFamilia('Penosil'), colorFamilia('penosil'));
-  const m = maqueta(arm('vd'));
-  assert.deepEqual(m.etiquetas.map((e) => e.texto), ['Zona A', 'Zona B', 'Zona C', 'Zona D', 'Zona P', 'Sin ubicar']);
-  assert.ok(m.cajas.some((c) => c.id === 'A-2' && c.estantes[0].familia === 'Penosil'));
-  assert.ok(m.cajas.some((c) => c.id === 'vacio-D'), 'zona sin pasillos: un piso marcado');
-  assert.ok(m.ancho > 0);
+  const m = medidasDe('vd');
+  assert.deepEqual([m.alto, m.niveles, m.moduloLargo, m.columna, m.profundidad, m.pasillo], [4, 3, 2.7, 0.1, 1, 1.5]);
+  assert.equal(medidasDe('vd', { pasillo: '2', niveles: '2', alto: '-1' }).pasillo, 2, 'el pasillo se edita');
+  assert.equal(medidasDe('vd', { alto: '-1' }).alto, MEDIDAS_ESTANDAR.alto, 'valores raros vuelven al estándar');
+  // 8 productos en un pasillo: 6 lugares por módulo (3 niveles × 2) → 2 módulos
+  const muchos = { zonas: [{ zona: 'A', pasillos: [{ id: 'A-1', num: '1', productos: Array.from({ length: 8 }, (_, i) => ({ sku: `S${i}`, familia: i < 4 ? 'Baldes' : 'EPP' })) }] }, { zona: 'B', pasillos: [] }], sinUbicar: [] };
+  const plano = maqueta(muchos, m);
+  const rack = plano.racks.find((r) => r.id === 'A-1');
+  assert.equal(rack.modulos, 2);
+  assert.ok(Math.abs(rack.largo - (2 * 2.8 + 0.1)) < 1e-9, '2 módulos de 2,70 + columnas de 0,10');
+  assert.equal(rack.cajas.length, 8);
+  const niveles = rack.cajas.slice(0, 6).map((c) => Math.round(c.y * 100));
+  assert.equal(new Set(niveles).size, 3, 'el primer módulo usa los 3 niveles');
+  assert.ok(rack.cajas[6].z > rack.cajas[5].z, 'el séptimo va al segundo módulo');
+  assert.equal(rack.cajas[0].color, colorFamilia('Baldes'));
+  assert.ok(plano.racks.some((r) => r.id === 'vacio-B' && !r.tocable), 'zona sin pasillos: un rack vacío');
+  const ancho = maqueta(muchos, medidasDe('vd', { pasillo: 3 })).ancho;
+  assert.ok(ancho > plano.ancho, 'un pasillo más ancho separa más los racks');
+  assert.deepEqual(maqueta(arm('vd'), m).etiquetas.map((e) => e.texto), ['Zona A', 'Zona B', 'Zona C', 'Zona D', 'Zona P', 'Sin ubicar']);
 });
 
 test('depósito 3D es módulo nuevo: solo administradores hasta que Felipe lo habilite', () => {

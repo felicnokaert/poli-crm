@@ -406,6 +406,7 @@
 :root[data-theme="dark"] .topbar .top-actions .icon-button:hover { background: #1c1c1f; }
 :root[data-theme="dark"] .topbar .top-actions .icon-button:focus-visible { background: #1c1c1f; }
 :root[data-theme="dark"] .topbar .top-actions .profile-pill { background: #1c1c1f; }
+:root[data-theme="dark"] .viewas-strip { background: #1c1c1f; }
 :root[data-theme="dark"] .clasif-masivo { background: #26262a; }
 :root[data-theme="dark"] .clasif-chip { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
@@ -549,6 +550,7 @@
 :root[data-theme="dark"] .entregas-parciales .ep-sug { color: #b4b5b9; }
 :root[data-theme="dark"] .entregas-parciales .ep-motivo { color: #b4b5b9; }
 :root[data-theme="dark"] .temp.caliente { color: #b4b5b9; }
+:root[data-theme="dark"] .viewas-strip { color: #b4b5b9; }
 :root[data-theme="dark"] body, :root[data-theme="dark"] .login-shell { background: #121214; }
 :root[data-theme="dark"] .commercial-guidance, :root[data-theme="dark"] .prospect-glass::before { background: #1c1c1f; }
 :root[data-theme="dark"] .segmented { background: #2a2a2e; }
@@ -965,6 +967,7 @@
   :root:not([data-theme="light"]) .topbar .top-actions .icon-button:hover { background: #1c1c1f; }
   :root:not([data-theme="light"]) .topbar .top-actions .icon-button:focus-visible { background: #1c1c1f; }
   :root:not([data-theme="light"]) .topbar .top-actions .profile-pill { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .viewas-strip { background: #1c1c1f; }
   :root:not([data-theme="light"]) .clasif-masivo { background: #26262a; }
   :root:not([data-theme="light"]) .clasif-chip { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
@@ -1108,6 +1111,7 @@
   :root:not([data-theme="light"]) .entregas-parciales .ep-sug { color: #b4b5b9; }
   :root:not([data-theme="light"]) .entregas-parciales .ep-motivo { color: #b4b5b9; }
   :root:not([data-theme="light"]) .temp.caliente { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .viewas-strip { color: #b4b5b9; }
   :root:not([data-theme="light"]) body, :root:not([data-theme="light"]) .login-shell { background: #121214; }
   :root:not([data-theme="light"]) .commercial-guidance, :root:not([data-theme="light"]) .prospect-glass::before { background: #1c1c1f; }
   :root:not([data-theme="light"]) .segmented { background: #2a2a2e; }

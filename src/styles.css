@@ -2947,6 +2947,14 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 /* 02/12: Tablero del depósito en el Inicio (Expedición) */
 .tablero-inicio { padding: 0; overflow: hidden; }
 
+/* 02/12 (Felipe: «no puedo cambiar a mi perfil»): el menú de las iniciales se desliza si no entra en la pantalla,
+   y mirando como otro perfil queda una franja arriba con «Volver a mi vista». */
+.profile-menu { max-height: calc(100dvh - 80px); overflow-y: auto; overscroll-behavior: contain; }
+.viewas-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid #f2c94c; border-radius: var(--radius-lg); background: #fff8e1; color: #5c4400; font-size: var(--fs-sm); }
+.viewas-strip span { flex: 1 1 220px; min-width: 0; }
+.viewas-strip select { min-height: 40px; max-width: 100%; }
+.viewas-strip .primary { min-height: 40px; }
+@media (max-width: 760px) { .viewas-strip { position: sticky; top: 60px; z-index: 30; } .viewas-strip select, .viewas-strip .primary { flex: 1 1 140px; } }
 /* 02/12: Stock → Clasificar (Diego) */
 .clasif { display: grid; gap: 10px; }
 .clasif-barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }

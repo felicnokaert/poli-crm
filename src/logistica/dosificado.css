@@ -253,3 +253,12 @@ div.dz-lm-row:active { background: transparent; }
 }
 .logi-dosif .dz-otro { display: inline-flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .logi-dosif .dz-otro .dz-inp { width: 180px; }
+
+/* 02/12: detalle de una línea de Registros, debajo de la fila (antes una ventana encima) */
+.dz-det { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; padding: 8px 12px; margin: 2px 0 6px; border-left: 3px solid var(--red, #ed1c24); background: rgba(128,128,128,.08); border-radius: 0 8px 8px 0; font-size: 13px; }
+.dz-det-lleva { color: inherit; opacity: .85; }
+.dz-det-acc { display: inline-flex; gap: 12px; margin-left: auto; }
+.dz-peligro-link { color: #c9151c; }
+.dz-det-fila td { padding: 0 6px 4px !important; background: transparent !important; }
+.dz-fila-abierta td { background: rgba(237,28,36,.05); }
+.dz-lm-row.abierta { border-color: var(--red, #ed1c24); }

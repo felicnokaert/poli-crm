@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { conteoDb } from './conteo-db.js';
 import { useConfirm } from '../ConfirmDialog.jsx';
 import { usePaged, Pager } from '../Pager.jsx';
@@ -622,6 +622,14 @@ function Registros({ avisar, cfg, admin, adminSes }) {
   const [op, setOp] = useState('');
   const [txt, setTxt] = useState('');
   const [ver, setVer] = useState(null);
+  // 02/12 (Felipe: «el detalle del kit se ve feo, algo menos invasivo»): se abre debajo de la fila, en una o dos líneas.
+  const detalle = (f) => (
+    <div className="dz-det">
+      <span><b>{fmt(f.cant)}</b> {f.tipo === 'kit' ? (f.cant === 1 ? 'kit' : 'kits') : 'unidades'} · {f.deposito} · {fechaAR(f.fecha)} {String(f.hora).slice(0, 5)} · {f.operario}</span>
+      {f.tipo === 'kit' && (f.componentes || []).length ? <span className="dz-det-lleva">Lleva: {(f.componentes || []).map((c, i) => <span key={i}>{i ? ' · ' : ''}{c.descripcion} <b>{qTxt(n0(c.kg) * f.cant, c)}</b></span>)}</span> : null}
+      {admin && adminSes ? <span className="dz-det-acc"><button type="button" className="dz-link dz-peligro-link" onClick={() => eliminarLinea(f)}>Eliminar línea</button><button type="button" className="dz-link dz-peligro-link" onClick={() => eliminarPlanilla(f)}>Eliminar planilla</button></span> : null}
+    </div>
+  );
   const [exportando, setExportando] = useState(false);
   const refetchT = useRef(null);
   const movil = useMovil();
@@ -780,11 +788,14 @@ function Registros({ avisar, cfg, admin, adminSes }) {
           {movil ? (
             <div className="dz-lm">
               {regPag.rows.map((f) => (
-                <button type="button" key={f.id} className="dz-lm-row" onClick={() => setVer(f)}>
-                  <div className="dz-lm-top"><span className="dz-sku">{f.sku}{f.tipo === 'kit' && <span className="dz-badge">KIT</span>}</span><b className="dz-lm-num">×{fmt(f.cant)}</b></div>
-                  <div className="dz-lm-desc">{f.descripcion}</div>
-                  <div className="dz-lm-meta">{fechaAR(f.fecha).slice(0, 5)} {String(f.hora).slice(0, 5)} · {f.operario} · {f.deposito}</div>
-                </button>
+                <Fragment key={f.id}>
+                  <button type="button" className={'dz-lm-row' + (ver?.id === f.id ? ' abierta' : '')} aria-expanded={ver?.id === f.id} onClick={() => setVer(ver?.id === f.id ? null : f)}>
+                    <div className="dz-lm-top"><span className="dz-sku">{f.sku}{f.tipo === 'kit' && <span className="dz-badge">KIT</span>}</span><b className="dz-lm-num">×{fmt(f.cant)}</b></div>
+                    <div className="dz-lm-desc">{f.descripcion}</div>
+                    <div className="dz-lm-meta">{fechaAR(f.fecha).slice(0, 5)} {String(f.hora).slice(0, 5)} · {f.operario} · {f.deposito}</div>
+                  </button>
+                  {ver?.id === f.id && detalle(f)}
+                </Fragment>
               ))}
             </div>
           ) : (
@@ -793,13 +804,16 @@ function Registros({ avisar, cfg, admin, adminSes }) {
                 <thead><tr><th>Fecha</th><th>Hora</th><th>Depósito</th><th>Operario</th><th>SKU</th><th>Descripción</th><th>Cant.</th><th></th></tr></thead>
                 <tbody>
                   {regPag.rows.map((f) => (
-                    <tr key={f.id}>
+                    <Fragment key={f.id}>
+                    <tr className={ver?.id === f.id ? 'dz-fila-abierta' : ''}>
                       <td>{fechaAR(f.fecha)}</td><td>{String(f.hora).slice(0, 5)}</td><td>{f.deposito}</td><td>{f.operario}</td>
                       <td className="dz-sku">{f.sku}{f.tipo === 'kit' && <span className="dz-badge">KIT</span>}</td>
                       <td className="dz-td-desc" title={f.descripcion}>{f.descripcion}</td>
                       <td className="dz-num dz-strong">{fmt(f.cant)}</td>
-                      <td><button type="button" className="dz-link" onClick={() => setVer(f)}>Detalle</button></td>
+                      <td><button type="button" className="dz-link" aria-expanded={ver?.id === f.id} onClick={() => setVer(ver?.id === f.id ? null : f)}>{ver?.id === f.id ? 'Cerrar' : 'Detalle'}</button></td>
                     </tr>
+                    {ver?.id === f.id && <tr className="dz-det-fila"><td colSpan={8}>{detalle(f)}</td></tr>}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
@@ -809,20 +823,6 @@ function Registros({ avisar, cfg, admin, adminSes }) {
       )}
       <Pager paged={regPag} label="líneas (el Excel incluye todas las filtradas)" />
 
-      {ver && (
-        <div className="dz-overlay" onClick={() => setVer(null)}>
-          <div className="dz-modal" onClick={(e) => e.stopPropagation()}>
-            <h2 className="dz-h2">{ver.sku}</h2>
-            <div className="dz-desc">{ver.descripcion}</div>
-            <div className="dz-muted">{ver.deposito} · {fechaAR(ver.fecha)} {String(ver.hora).slice(0, 5)} · dosificó {ver.operario}</div>
-            <div className="dz-consumo"><b>{fmt(ver.cant)}</b> {ver.tipo === 'kit' ? 'kits' : 'unidades'}</div>
-            {ver.tipo === 'kit' && <div className="dz-receta">{(ver.componentes || []).map((c, i) => <span key={i}>{c.descripcion} <b>{qTxt(n0(c.kg) * ver.cant, c)}</b></span>)}</div>}
-            <button type="button" className="dz-btn dz-secondary" onClick={() => setVer(null)}>Cerrar</button>
-            {admin && adminSes && <button type="button" className="dz-btn dz-secondary dz-peligro" onClick={() => eliminarLinea(ver)}>Eliminar esta línea</button>}
-            {admin && adminSes && <button type="button" className="dz-btn dz-secondary dz-peligro" onClick={() => eliminarPlanilla(ver)}>Eliminar toda la planilla</button>}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

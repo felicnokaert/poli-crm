@@ -16,8 +16,17 @@ export const childKey = (module, label) => {
 // 01/12: «deposito3d» es nuevo: no lo ve nadie salvo los administradores hasta que Felipe lo habilite.
 export const NEW_MODULES = new Set(['etiquetas', 'conteo', 'dosificado', 'recibos', 'facturacion', 'compras', 'deposito3d']);
 
+// 02/12 (Felipe): Conteo real y Dosificado (elegir quién sos y sumar) son herramientas de Expedición y del jefe de
+// depósito. A nadie más le sirven, ni a los administradores: no les aparecen salvo que se los tilden a mano o miren
+// «como Expedición». Los reportes de conteo quedan en Stock para quien esté habilitado y el jefe de depósito.
+export const EXPEDITION_ONLY = new Set(['conteo', 'dosificado']);
+
 export function accessAllows(access = {}, module, child = '') {
   const overrides = access.overrides || {};
+  if (EXPEDITION_ONLY.has(module) && !child) {
+    if (module in overrides) return Boolean(overrides[module]);
+    return access.role === 'expedicion' || access.role === 'deposito';
+  }
   if (access.role === 'admin') return true;
   if (module === 'profile') return true;
   // Sin rol asignado (cuentas de antes): ve todo, como hoy; solo cuentan los módulos que se le sacaron.

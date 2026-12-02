@@ -8,6 +8,7 @@ import { STATES, runningOut, stateLabel } from "./purchasing.mjs";
 import PurchaseOrders, { useOrders } from "./PurchaseOrders.jsx";
 import { incomingByCode } from "./purchase-orders.mjs";
 import { normCode } from "./quote-stock.mjs";
+import { OfflineNotice } from "./StateNotice.jsx";
 
 const qty = (value) => (value == null ? "—" : new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 }).format(value));
 const usd = (value) => `USD ${Math.round(Number(value) || 0).toLocaleString("es-AR")}`;
@@ -49,7 +50,7 @@ function RunningOut({ supabase = null, incoming = new Map() }) {
     return list;
   }, [rows, text, status, rubro, order]);
   const paged = usePaged(filtered, 25, `${text}|${status}|${rubro}|${order}`);
-  if (!supabase) return <section className="panel"><p className="muted">Compras necesita la conexión en línea.</p></section>;
+  if (!supabase) return <OfflineNotice what="Compras" />;
   const when = state.stock.at ? new Date(state.stock.at).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
   return (
     <div className="content-stack purchasing">
@@ -104,7 +105,7 @@ export function RunningOutPanel({ supabase = null }) {
 // Compras (30/11): solo órdenes de compra. «Qué se termina» pasó a Stock → Se termina.
 export default function Compras({ supabase = null, who = "" }) {
   const orders = useOrders(supabase);
-  if (!supabase) return <section className="panel"><p className="muted">Compras necesita la conexión en línea.</p></section>;
+  if (!supabase) return <OfflineNotice what="Compras" />;
   return (
     <div className="content-stack">
       <PurchaseOrders supabase={supabase} who={who} data={orders} />

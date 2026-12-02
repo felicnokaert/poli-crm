@@ -397,9 +397,16 @@
 :root[data-theme="dark"] .d3-escena { background: #26262a; }
 :root[data-theme="dark"] .d3-lista { background: #26262a; }
 :root[data-theme="dark"] .d3-chip { background: #26262a; }
+:root[data-theme="dark"] .sidebar nav .nav-item > .nav-pin:hover { background: #1c1c1f; }
+:root[data-theme="dark"] .profile-menu { background: #1c1c1f; }
+:root[data-theme="dark"] .profile-menu button:hover { background: #26262a; }
+:root[data-theme="dark"] .profile-menu button:focus-visible { background: #26262a; }
+:root[data-theme="dark"] .ml-tabs { background: #26262a; }
+:root[data-theme="dark"] .ml-tabs button.selected { background: #1c1c1f; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
+:root[data-theme="dark"] .sync-pill { color: #b4b5b9; }
 :root[data-theme="dark"] .channel-pill.waiting { color: #b4b5b9; }
 :root[data-theme="dark"] .channel-pill.offline { color: #b4b5b9; }
 :root[data-theme="dark"] .secondary { color: #e7e7e9; }
@@ -417,6 +424,8 @@
 :root[data-theme="dark"] .status.waiting { color: #b4b5b9; }
 :root[data-theme="dark"] .status.offline { color: #b4b5b9; }
 :root[data-theme="dark"] .interaction-row p { color: #b4b5b9; }
+:root[data-theme="dark"] .temp.tibio { color: #b4b5b9; }
+:root[data-theme="dark"] .priority.media { color: #b4b5b9; }
 :root[data-theme="dark"] .task-main span.task-due-overdue { color: #b4b5b9; }
 :root[data-theme="dark"] .deal-card .loss-reason { color: #b4b5b9; }
 :root[data-theme="dark"] .duplicate-confidence.high { color: #b4b5b9; }
@@ -534,6 +543,7 @@
 :root[data-theme="dark"] .purchase-status.st-recibida_parcial { color: #b4b5b9; }
 :root[data-theme="dark"] .entregas-parciales .ep-sug { color: #b4b5b9; }
 :root[data-theme="dark"] .entregas-parciales .ep-motivo { color: #b4b5b9; }
+:root[data-theme="dark"] .temp.caliente { color: #b4b5b9; }
 :root[data-theme="dark"] body, :root[data-theme="dark"] .login-shell { background: #121214; }
 :root[data-theme="dark"] .commercial-guidance, :root[data-theme="dark"] .prospect-glass::before { background: #1c1c1f; }
 :root[data-theme="dark"] .segmented { background: #2a2a2e; }
@@ -941,9 +951,16 @@
   :root:not([data-theme="light"]) .d3-escena { background: #26262a; }
   :root:not([data-theme="light"]) .d3-lista { background: #26262a; }
   :root:not([data-theme="light"]) .d3-chip { background: #26262a; }
+  :root:not([data-theme="light"]) .sidebar nav .nav-item > .nav-pin:hover { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .profile-menu { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .profile-menu button:hover { background: #26262a; }
+  :root:not([data-theme="light"]) .profile-menu button:focus-visible { background: #26262a; }
+  :root:not([data-theme="light"]) .ml-tabs { background: #26262a; }
+  :root:not([data-theme="light"]) .ml-tabs button.selected { background: #1c1c1f; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .sync-pill { color: #b4b5b9; }
   :root:not([data-theme="light"]) .channel-pill.waiting { color: #b4b5b9; }
   :root:not([data-theme="light"]) .channel-pill.offline { color: #b4b5b9; }
   :root:not([data-theme="light"]) .secondary { color: #e7e7e9; }
@@ -961,6 +978,8 @@
   :root:not([data-theme="light"]) .status.waiting { color: #b4b5b9; }
   :root:not([data-theme="light"]) .status.offline { color: #b4b5b9; }
   :root:not([data-theme="light"]) .interaction-row p { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .temp.tibio { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .priority.media { color: #b4b5b9; }
   :root:not([data-theme="light"]) .task-main span.task-due-overdue { color: #b4b5b9; }
   :root:not([data-theme="light"]) .deal-card .loss-reason { color: #b4b5b9; }
   :root:not([data-theme="light"]) .duplicate-confidence.high { color: #b4b5b9; }
@@ -1078,6 +1097,7 @@
   :root:not([data-theme="light"]) .purchase-status.st-recibida_parcial { color: #b4b5b9; }
   :root:not([data-theme="light"]) .entregas-parciales .ep-sug { color: #b4b5b9; }
   :root:not([data-theme="light"]) .entregas-parciales .ep-motivo { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .temp.caliente { color: #b4b5b9; }
   :root:not([data-theme="light"]) body, :root:not([data-theme="light"]) .login-shell { background: #121214; }
   :root:not([data-theme="light"]) .commercial-guidance, :root:not([data-theme="light"]) .prospect-glass::before { background: #1c1c1f; }
   :root:not([data-theme="light"]) .segmented { background: #2a2a2e; }

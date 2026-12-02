@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { barWidths, catalogIndex, CHANNELS, LEVELS, MEASURES, PERIODS, rankingCsv, rankItems, sinceDate, weeklySeries } from "./product-ranking.mjs";
 import { adminFetch } from "./admin-api.mjs";
 import { cargarEliminados, sinEliminados } from "./productos-eliminados.mjs";
+import { OfflineNotice } from "./StateNotice.jsx";
 
 // 27/11: Ranking de ventas (Contabilium) dentro de Productos. FC y COT suman; NC y NCT restan.
 // Los renglones los trae el servidor de madrugada (lib/contabilium-items.mjs → contabilium_items).
@@ -146,7 +147,7 @@ export function ProductRanking({ supabase, isAdmin = false }) {
   const fmt = measure === "unidades" ? units : money;
 
   if (state.status === "loading") return <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div>;
-  if (state.status === "offline") return <section className="panel"><p className="muted">El ranking necesita la cuenta en línea.</p></section>;
+  if (state.status === "offline") return <OfflineNotice what="El ranking" />;
   if (state.status === "missing" || state.status === "error") return (
     <section className="panel">
       <p className="muted">{state.status === "missing" ? "Todavía no está la tabla de renglones de Contabilium (falta aplicar la migración contabilium_items)." : "No se pudieron leer las ventas. Probá de nuevo en un rato."}</p>

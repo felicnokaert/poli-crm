@@ -7,6 +7,7 @@ import { InfoTip } from "./StockView.jsx";
 import { cachedHub, loadKits, loadProductHub } from "./product-hub-data.js";
 import { MlCatalogLink } from "./MlCatalogLink.jsx";
 import { PhotoBulkUpload } from "./PhotoBulkUpload.jsx";
+import { OfflineNotice } from "./StateNotice.jsx";
 
 // 20/11: Productos = una ficha por SKU que junta cotizador, Mercado Libre y Shopify, con dónde conviene venderlo
 // y avisos (⚠ precio raro, catálogo perdido, calidad, tendencia). Solo mira: no cambia nada en ningún canal.
@@ -204,13 +205,13 @@ function ProductChannels({ supabase, isAdmin = false, userEmail = "" }) {
   const masCatalogo = isAdmin ? [...MAS_CATALOGO, ["foto-revisar", "Foto sin revisar"]] : MAS_CATALOGO;
 
   if (state.status === "loading") return <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div>;
-  if (state.status === "offline") return <section className="panel"><p className="muted">Productos necesita la cuenta en línea.</p></section>;
+  if (state.status === "offline") return <OfflineNotice what="Productos" />;
   if (state.status === "error") return <section className="panel"><p className="muted">No se pudieron leer los productos. Probá de nuevo en un rato.</p></section>;
 
   return (
     <div className="content-stack ml-board product-hub">
       <section className="panel">
-        <div className="panel-head"><div><span className="eyebrow">Canales online</span><h2>Productos</h2>
+        <div className="panel-head"><div><h2 className="visually-hidden">Productos</h2>
           {!state.dollar ? <p className="form-notice small">Sin dólar del día: la lista en USD no se pasa a pesos ni se controla el precio.</p> : null}</div>
           {isAdmin && <div className="panel-head-actions"><button type="button" className={upload ? "primary" : "secondary"} aria-expanded={upload} onClick={() => setUpload(!upload)}>Subir fotos</button></div>}</div>
         {isAdmin && upload && <div className="ph-upload"><PhotoBulkUpload supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} /></div>}

@@ -78,36 +78,42 @@ function ClientsBase({ clients, query, setQuery, onOpenClient, onMergeClients, m
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Empresa, CUIT, contacto, teléfono…"
+            aria-label="Buscar empresa, CUIT, contacto o teléfono"
             title="Presioná / para buscar"
           />
         </label>
       </div>
       <div className="client-filters">
-        <select aria-label="Revisión" value={review} onChange={(e) => setReview(e.target.value)}>
+        {/* 1/12: cada filtro con su rótulo visible. */}
+        <label className="filter-field"><span>Revisión</span>
+        <select value={review} onChange={(e) => setReview(e.target.value)}>
           <option>Por validar</option>
           <option>Clientes</option>
           <option>Prospectos</option>
           <option>Descartados</option>
           <option>Todos</option>
-        </select>
-        <select aria-label="Cartera"
+        </select></label>
+        <label className="filter-field"><span>Cartera</span>
+        <select
           value={portfolio}
           onChange={(e) => setPortfolio(e.target.value)}
         >
           <option value="Todos">Todas</option>
           <option value="Activos">En seguimiento</option>
           <option value="En cartera">Sin seguimiento</option>
-        </select>
-        <select aria-label="Familia" value={family} onChange={(e) => setFamily(e.target.value)}>
+        </select></label>
+        <label className="filter-field"><span>Familia</span>
+        <select value={family} onChange={(e) => setFamily(e.target.value)}>
           {families.map((item) => (
             <option key={item}>{item}</option>
           ))}
-        </select>
-        <select aria-label="Datos de contacto" value={contact} onChange={(e) => setContact(e.target.value)}>
+        </select></label>
+        <label className="filter-field"><span>Datos de contacto</span>
+        <select value={contact} onChange={(e) => setContact(e.target.value)}>
           <option>Todos</option>
           <option>Con contacto</option>
           <option>Falta contacto</option>
-        </select>
+        </select></label>
         <button
           type="button"
           className={`duplicate-toggle ${showDuplicates ? "selected" : ""}`}
@@ -306,6 +312,7 @@ export function Contacts({ clients, query, setQuery, onOpenClient, searchInputRe
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Persona, empresa, teléfono o email…"
+            aria-label="Buscar persona, empresa, teléfono o email"
             title="Presioná / para buscar"
           />
         </label>

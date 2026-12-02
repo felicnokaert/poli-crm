@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { demoModules } from "./demo-data.mjs";
+import { dayMonth, weeksLabel } from "./human-format.mjs";
 import { FUTURE_MODULES } from "./poliplast-app-plan.mjs";
 import { accessAllows, tabSubs } from "./team-access.mjs";
 
@@ -133,7 +134,7 @@ function Recibos({ data, tab }) {
   return (
     <>
       <Stats items={[["Recibos", list.length], ["Cobrado", money(list.reduce((sum, row) => sum + row.amount, 0))]]} />
-      <Table head={["Recibo", "Fecha", "Cliente", "Forma", "Importe", "Cargó"]} rows={list.map((row) => <tr key={row.id}><td>{row.id}</td><td>{row.date}</td><td>{row.client}</td><td>{row.method}</td><td>{money(row.amount)}</td><td>{row.by}</td></tr>)} />
+      <Table head={["Recibo", "Fecha", "Cliente", "Forma", "Importe", "Cargó"]} rows={list.map((row) => <tr key={row.id}><td>{row.id}</td><td>{dayMonth(row.date)}</td><td>{row.client}</td><td>{row.method}</td><td>{money(row.amount)}</td><td>{row.by}</td></tr>)} />
     </>
   );
 }
@@ -144,7 +145,7 @@ function Facturacion({ data, tab }) {
   return (
     <>
       <Stats items={[["Facturado (prueba)", money(rows.filter((row) => row.type === "Factura").reduce((sum, row) => sum + row.total, 0))], ["Saldo a cobrar", money(rows.reduce((sum, row) => sum + row.balance, 0))]]} />
-      <Table head={["Comprobante", "Fecha", "Empresa", "Cliente", "Total", "Saldo"]} rows={list.map((row) => <tr key={row.id}><td>{row.type === "Nota de crédito" ? row.id.replace("FCA", "NCA") : row.id}</td><td>{row.date}</td><td>{row.company}</td><td>{row.client}</td><td>{money(row.total)}</td><td>{row.balance ? <Pill tone="warn">{money(row.balance)}</Pill> : "—"}</td></tr>)} />
+      <Table head={["Comprobante", "Fecha", "Empresa", "Cliente", "Total", "Saldo"]} rows={list.map((row) => <tr key={row.id}><td>{row.type === "Nota de crédito" ? row.id.replace("FCA", "NCA") : row.id}</td><td>{dayMonth(row.date)}</td><td>{row.company}</td><td>{row.client}</td><td>{money(row.total)}</td><td>{row.balance ? <Pill tone="warn">{money(row.balance)}</Pill> : "—"}</td></tr>)} />
     </>
   );
 }
@@ -153,7 +154,7 @@ function Compras({ data, tab }) {
   const rows = data.compras.slice().sort((a, b) => (a.weeksLeft ?? 99) - (b.weeksLeft ?? 99));
   if (tab === "Proveedores sugeridos") return <Table head={["SKU", "Producto", "Proveedor sugerido", "Último precio (USD)"]} rows={rows.map((row) => <tr key={row.sku}><td>{row.sku}</td><td>{row.title}</td><td>{row.supplier}</td><td>{row.lastPrice}</td></tr>)} />;
   if (tab === "Pedidos y negociación") return <p className="muted">Acá va a estar el borrador del pedido al proveedor (mail o WhatsApp) que arma la app y aprueba una persona antes de enviarlo. Nada sale solo.</p>;
-  return <Table head={["SKU", "Producto", "Stock", "Venta por semana", "Alcanza para"]} rows={rows.map((row) => <tr key={row.sku}><td>{row.sku}</td><td>{row.title}</td><td>{row.stock}</td><td>{row.perWeek}</td><td>{row.weeksLeft === null ? "—" : <Pill tone={row.weeksLeft < 2 ? "warn" : ""}>{row.weeksLeft} semanas</Pill>}</td></tr>)} />;
+  return <Table head={["SKU", "Producto", "Stock", "Venta por semana", "Alcanza para"]} rows={rows.map((row) => <tr key={row.sku}><td>{row.sku}</td><td>{row.title}</td><td>{row.stock}</td><td>{row.perWeek}</td><td>{row.weeksLeft === null ? "—" : <Pill tone={row.weeksLeft < 2 ? "warn" : ""}>{weeksLabel(row.weeksLeft)}</Pill>}</td></tr>)} />;
 }
 
 function Entregas({ data, tab }) {
@@ -162,7 +163,7 @@ function Entregas({ data, tab }) {
   if (tab === "Tablero del depósito") return <Stats items={["cargado", "impreso", "despachado", "entregado"].map((status) => [status[0].toUpperCase() + status.slice(1), rows.filter((row) => row.status === status).length])} />;
   if (tab === "Calendario") {
     const days = [...new Set(rows.map((row) => row.date))].sort();
-    return <Table head={["Día", "Pedidos"]} rows={days.map((day) => <tr key={day}><td>{day}</td><td>{rows.filter((row) => row.date === day).map((row) => row.client).join(" · ")}</td></tr>)} />;
+    return <Table head={["Día", "Pedidos"]} rows={days.map((day) => <tr key={day}><td>{dayMonth(day)}</td><td>{rows.filter((row) => row.date === day).map((row) => row.client).join(" · ")}</td></tr>)} />;
   }
   const list = tab === "Expedición hoy" ? rows.filter((row) => ["cargado", "impreso"].includes(row.status)) : rows;
   return (
@@ -174,7 +175,7 @@ function Entregas({ data, tab }) {
 }
 
 const SCREENS = { etiquetas: Etiquetas, conteo: Conteo, dosificado: Dosificado, recibos: Recibos, facturacion: Facturacion, compras: Compras, entregas: Entregas };
-const LABELS = { entregas: "Entregas" };
+const LABELS = { entregas: "Entregas", recibos: "Cobros (Recibos)", facturacion: "Facturación", compras: "Compras", etiquetas: "Etiquetas", conteo: "Conteo", dosificado: "Dosificado" };
 
 export function DemoModule({ id, access = null }) {
   const data = useMemo(() => demoModules(), []);
@@ -188,8 +189,9 @@ export function DemoModule({ id, access = null }) {
   const label = FUTURE_MODULES[id]?.label || LABELS[id] || id;
   return (
     <section className="panel module-preview">
-      <span className="eyebrow">Versión de prueba · datos inventados</span>
-      <h2>{label}</h2>
+      {/* 1/12: el título ya está arriba (barra); acá solo se aclara que es una prueba. */}
+      <h2 className="visually-hidden">{label}</h2>
+      <p className="muted small demo-note">Versión de prueba · datos inventados</p>
       {FUTURE_MODULES[id] && <p className="muted small">{FUTURE_MODULES[id].text}</p>}
       {id === "entregas" && <p className="muted small">En la app real, Entregas es la de siempre. En la prueba se ve con pedidos inventados.</p>}
       <Tabs subs={subs} tab={tab} setTab={setTab} />

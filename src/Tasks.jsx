@@ -228,14 +228,13 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
             Todas
           </button>
         </div>
-        <div className="segmented" role="group" aria-label="Grupo de tareas">
-          <button type="button" className={group === "all" ? "selected" : ""} onClick={() => setGroup("all")}>Todos los grupos</button>
-          {GROUPS.map((entry) => (
-            <button key={entry.key} type="button" className={group === entry.key ? "selected" : ""} onClick={() => setGroup(entry.key)}>
-              {entry.label} · {counts[entry.key]}
-            </button>
-          ))}
-        </div>
+        {/* 1/12 (revisión de UX): el grupo es un filtro con rótulo, no un tercer nivel de pestañas. */}
+        <label className="filter-field task-group-filter"><span>Grupo</span>
+          <select value={group} onChange={(event) => setGroup(event.target.value)}>
+            <option value="all">Todos los grupos</option>
+            {GROUPS.map((entry) => <option key={entry.key} value={entry.key}>{entry.label} · {counts[entry.key]}</option>)}
+          </select>
+        </label>
         <button
           className="secondary"
           type="button"

@@ -9,8 +9,11 @@ import './styles.css';
 import './theme-dark.css';
 import './theme-dark-extra.css';
 import { applyTheme, readTheme } from './theme.mjs';
+import { installTabOverflowHints } from './tab-overflow.js';
 
 applyTheme(readTheme());
+// 1/12: pestañas que no entran avisan con un degradé que hay más para deslizar.
+installTabOverflowHints();
 
 // Si se publicó una versión nueva con la app abierta, las partes que se cargan después (Más, Academia,
 // Mapa…) ya no existen con su nombre viejo: "Failed to fetch dynamically imported module". En vez de

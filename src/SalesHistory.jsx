@@ -60,14 +60,14 @@ export function SalesHistory({ sales = [], goals = [], units = {}, unitNames = [
           return (
             <button key={item.key} type="button" className={`sales-bar-col${item.key === bestKey ? " best" : ""}${item.key === picked ? " picked" : ""}`} aria-pressed={item.key === picked} onClick={() => pick(item)}
               title={`${item.label} ${year}: ${format(item.value)} · ${item.count} ${item.count === 1 ? "venta" : "ventas"}${item.target ? ` · objetivo ${format(item.target)}` : ""}`}
-              aria-label={`${item.label}: ${format(item.value)}${item.target ? `, objetivo ${format(item.target)}` : ""}`}>
+              aria-label={`${item.value > 0 ? `${compact(item.value, metric)} ` : ""}${item.label}: ${format(item.value)}${item.target ? `, objetivo ${format(item.target)}` : ""}`}>
               <span className="sales-bar-track">
                 {item.target ? <span className="sales-bar-target" style={{ bottom: `${(item.target / max) * 100}%` }} /> : null}
                 <span className={`sales-bar-fill${hit ? " hit" : ""}${item.value > 0 ? "" : " is-zero"}`} style={{ height: item.value > 0 ? `max(3px, ${height}%)` : "3px" }}>
                   {item.value > 0 && <span className="sales-bar-value">{compact(item.value, metric)}</span>}
                 </span>
               </span>
-              <span className="sales-bar-label">{item.label}</span>
+              {" "}<span className="sales-bar-label">{item.label}</span>
             </button>
           );
         })}

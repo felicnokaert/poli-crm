@@ -72,8 +72,8 @@ export function Deposito3D({ supabase = null, deposito = "" }) {
   return (
     <section className="panel deposito-3d">
       <div className="panel-head">
-        <div><span className="eyebrow">Logística</span><h2>Depósito 3D</h2>
-          <p className="muted small">Racks de {medidas.niveles} niveles con medidas estándar (cambialas en «Medidas»), por zona y pasillo de la configuración de Etiquetas. Cada producto contado es un pallet con el color de su familia. Las medidas reales llegan con las fotos y los planos.</p></div>
+        <div><h2 className="visually-hidden">Depósito 3D</h2>
+          <p className="muted small">Racks de {medidas.niveles} niveles con medidas estándar (cambialas en «Medidas»).</p></div>
       </div>
       <div className="segmented" role="tablist" aria-label="Depósito">
         {DEPOS.map(([id, nombre]) => <button key={id} type="button" role="tab" aria-selected={dep === id} className={dep === id ? "selected" : ""} onClick={() => setDep(id)}>{nombre}</button>)}

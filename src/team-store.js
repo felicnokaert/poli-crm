@@ -1,4 +1,5 @@
 // Poliplast App (25/11): dónde se guarda Equipo y cuentas.
+import { friendlyError } from "./friendly-error.mjs";
 // - Prueba / sin base: en este navegador (localStorage).
 // - App real: rol en app_user_roles (tabla nueva, se aplica con el OK de Felipe) y lo sumado/sacado en module_access.
 //   Si app_user_roles todavía no existe, se avisa y los roles no se guardan (lo de module_access sí).
@@ -60,7 +61,9 @@ export function useTeamStore({ online = false, supabase = null, isAdmin = false 
       return { ok: true };
     } catch (error) {
       setTeam([...before.values()]);
-      return { ok: false, error: error?.message || "No se pudo guardar." };
+      // 1/12: un perfil nuevo (Gerencia, Jefe de ventas) que la base todavía no acepta (CHECK de app_user_roles).
+      if (error?.code === "23514" || /check constraint/i.test(error?.message || "")) return { ok: false, error: "la base todavía no acepta ese perfil (falta un cambio que aprueba Felipe). Mientras tanto se puede probar con «Ver la app como»." };
+      return { ok: false, error: friendlyError(error?.message || "No se pudo guardar.") };
     }
   }, [team, online, supabase, rolesTable]);
 

@@ -708,8 +708,7 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
     <section className="panel prospect-glass">
       <div className="panel-head">
         <div>
-          <span className="eyebrow">Cartera</span>
-          <h2>Prospección</h2>
+          <h2 className="visually-hidden">Prospección</h2>
           <p>Empresas que todavía no son clientes. Al marcar un prospecto como Contactado o Con interés pasa a Empresas y desde ahí rige toda la lógica de la app. Nunca se envían mensajes desde acá: el contacto es siempre manual.</p>
         </div>
         <div className="panel-head-actions">
@@ -977,11 +976,14 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
       {dailyList && <p className="form-notice">Lista del día: {dailyList.length} prospectos nuevos, sin duplicados, de familias activas y con más datos de contacto primero.</p>}
 
       <div className="panel-head-actions prospect-toolbar">
-        <div className="segmented" role="tablist" aria-label="Vista de la lista">
-          <button type="button" role="tab" aria-selected={listView === 'cola'} className={listView === 'cola' ? 'selected' : ''} onClick={() => setListView('cola')}>Cola de trabajo</button>
-          <button type="button" role="tab" aria-selected={listView === 'planilla'} className={listView === 'planilla' ? 'selected' : ''} onClick={() => setListView('planilla')}>Planilla</button>
-          <button type="button" role="tab" aria-selected={listView === 'tarjetas'} className={listView === 'tarjetas' ? 'selected' : ''} onClick={() => setListView('tarjetas')}>Tarjetas</button>
-        </div>
+        {/* 1/12 (revisión de UX): la forma de ver la lista es un selector con rótulo, no un tercer nivel de pestañas. */}
+        <label className="filter-field"><span>Ver la lista como</span>
+          <select value={listView} onChange={(event) => setListView(event.target.value)}>
+            <option value="cola">Cola de trabajo</option>
+            <option value="planilla">Planilla</option>
+            <option value="tarjetas">Tarjetas</option>
+          </select>
+        </label>
         <button type="button" className="secondary" disabled={!shown.length} onClick={() => downloadCsv(shown)}>Descargar CSV ({shown.length})</button>
       </div>
       {visible.length > 0 && (

@@ -1,17 +1,90 @@
-import { HelpCircle, MessageSquareWarning, Plus, Search } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { BookOpen, HelpCircle, MessageSquareWarning, Moon, Plus, Search, SunMoon, Sun, UserCog } from "lucide-react";
 import { Spinner } from "./ui-primitives";
 import { longToday, profileInitials } from "./app-shared";
 import { applyTheme, nextTheme } from "./theme.mjs";
 import { LocalInfo } from "./LocalInfo.jsx";
+import { focusableIn } from "./use-dialog-focus.js";
 
-// Barra de arriba: fecha, clima, título, canal, estado del guardado, tema, búsqueda (Ctrl+K) y atajos.
-// Salió de App.jsx (QA 16/10), sin cambios de comportamiento.
+// Barra de arriba: fecha, clima, título, estado del guardado, búsqueda (Ctrl+K), avisos y menú del perfil.
+// 1/12 (revisión de UX): el tema y «Algo no anda» pasan al menú del perfil (las iniciales); en el celular quedan
+// solo búsqueda, campanita y perfil, y la hora/clima/dólar se esconden (los cubre CSS por debajo de 760 px).
 
-export function AppTopbar({ title, myChannels, primaryChannel, readiness, syncStatus, onRetrySave, theme, onThemeChange, onOpenPalette, onOpenShortcuts, onReport = null, notifications = null, profileLabel, onLogConversation, compact = false }) {
+const THEME_LABEL = { auto: "Automático", claro: "Claro", oscuro: "Oscuro" };
+
+export function ProfileMenu({ profileLabel, theme, onThemeChange, onOpenShortcuts, onReport = null, onOpenProfile = null, extraItems = [], viewAs = null, online = true }) {
+  const [open, setOpen] = useState(false);
+  const buttonRef = useRef(null);
+  const panelRef = useRef(null);
+  const close = (returnFocus = true) => { setOpen(false); if (returnFocus) buttonRef.current?.focus(); };
+  useEffect(() => {
+    if (!open) return undefined;
+    focusableIn(panelRef.current)[0]?.focus();
+    const onKey = (event) => { if (event.key === "Escape") { event.stopPropagation(); close(); } };
+    const onDown = (event) => { if (!panelRef.current?.contains(event.target) && !buttonRef.current?.contains(event.target)) close(false); };
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("pointerdown", onDown);
+    return () => { document.removeEventListener("keydown", onKey, true); document.removeEventListener("pointerdown", onDown); };
+  }, [open]);
+  const run = (action) => () => { close(false); action?.(); };
+  const ThemeIcon = theme === "oscuro" ? Moon : theme === "claro" ? Sun : SunMoon;
+  return (
+    <div className="profile-menu-wrap">
+      <button
+        ref={buttonRef}
+        type="button"
+        className="profile-pill"
+        aria-haspopup="true"
+        aria-expanded={open}
+        aria-label={`${profileInitials(profileLabel)}: tu cuenta y opciones${profileLabel ? ` (${profileLabel})` : ""}`}
+        title={profileLabel}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {profileInitials(profileLabel)}
+      </button>
+      {open && (
+        <div className="profile-menu" ref={panelRef} role="group" aria-label="Tu cuenta y opciones">
+          {profileLabel && <p className="profile-menu-name">{profileLabel}</p>}
+          {onOpenProfile && <button type="button" onClick={run(onOpenProfile)}><UserCog size={17} aria-hidden="true" /> Mi perfil</button>}
+          <button
+            type="button"
+            onClick={() => { const next = nextTheme(theme); applyTheme(next); onThemeChange(next); }}
+            aria-label={`Tema: ${THEME_LABEL[theme] || theme}. Tocá para cambiar`}
+          >
+            <ThemeIcon size={17} aria-hidden="true" /> Tema: {THEME_LABEL[theme] || theme}
+          </button>
+          {onReport && <button type="button" onClick={run(onReport)}><MessageSquareWarning size={17} aria-hidden="true" /> Algo no anda: avisar</button>}
+          <button type="button" onClick={run(onOpenShortcuts)}><BookOpen size={17} aria-hidden="true" /> Guía de la app y atajos</button>
+          {extraItems.length > 0 && <hr />}
+          {extraItems.map(({ id, label, Icon, onClick }) => (
+            <button type="button" key={id} onClick={run(onClick)}>{Icon && <Icon size={17} aria-hidden="true" />} {label}</button>
+          ))}
+          {/* Solo cambia lo que se muestra (menú y pantallas), no los permisos reales. */}
+          {viewAs && (
+            <label className="profile-menu-viewas">
+              <span>Ver la app como</span>
+              <select value={viewAs.value} onChange={(event) => viewAs.onChange(event.target.value)}>
+                {viewAs.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+          )}
+          <p className="profile-menu-legal">
+            <span>{online ? "Conectado" : "Modo local"}</span>
+            <a href="/privacidad.html" target="_blank" rel="noreferrer">Privacidad</a>
+            <a href="/terminos.html" target="_blank" rel="noreferrer">Términos</a>
+            <a href="/eliminacion-datos.html" target="_blank" rel="noreferrer">Datos</a>
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function AppTopbar({ viewAs = null, online = true, title, syncStatus, onRetrySave, theme, onThemeChange, onOpenPalette, onOpenShortcuts, onReport = null, notifications = null, profileLabel, onLogConversation, onOpenProfile = null, profileItems = [], compact = false }) {
   return (
     <header className={`topbar${compact ? " is-compact" : ""}`}>
       <div>
-        <span className="eyebrow">{longToday()}</span>
+        <span className="eyebrow topbar-date">{longToday()}</span>
         <LocalInfo />
         <h1>{title}</h1>
       </div>
@@ -39,46 +112,37 @@ export function AppTopbar({ title, myChannels, primaryChannel, readiness, syncSt
         </span>
         <button
           type="button"
-          className="icon-button theme-toggle"
-          aria-label={`Tema: ${theme}. Tocá para cambiar`}
-          title={`Tema: ${theme} (automático, claro u oscuro)`}
-          onClick={() => { const next = nextTheme(theme); applyTheme(next); onThemeChange(next); }}
-        >
-          {theme === "oscuro" ? "🌙" : theme === "claro" ? "☀️" : "🌓"}
-        </button>
-        <button
-          type="button"
           className="icon-button"
           aria-label="Buscar en toda la app"
           title="Buscar en toda la app (Ctrl+K)"
           onClick={onOpenPalette}
         >
-          <Search size={18} />
+          <Search size={18} aria-hidden="true" />
         </button>
         {notifications}
-        {onReport && (
-          <button type="button" className="icon-button report-button" aria-label="Algo no anda: avisar" title="Algo no anda: avisar" onClick={onReport}>
-            <MessageSquareWarning size={18} />
-          </button>
-        )}
         <button
           type="button"
-          className="icon-button"
+          className="icon-button topbar-help"
           aria-label="Ayuda: guía de la app y atajos"
           title="Ayuda: guía de la app y atajos"
           onClick={onOpenShortcuts}
         >
-          <HelpCircle size={18} />
+          <HelpCircle size={18} aria-hidden="true" />
         </button>
-        <div
-          className="profile-pill"
-          title={profileLabel}
-        >
-          {profileInitials(profileLabel)}
-        </div>
+        <ProfileMenu
+          profileLabel={profileLabel}
+          theme={theme}
+          onThemeChange={onThemeChange}
+          onOpenShortcuts={onOpenShortcuts}
+          onReport={onReport}
+          onOpenProfile={onOpenProfile}
+          extraItems={profileItems}
+          viewAs={viewAs}
+          online={online}
+        />
         {onLogConversation && (
           <button className="primary" onClick={onLogConversation}>
-            <Plus size={18} /> Registrar conversación
+            <Plus size={18} aria-hidden="true" /> Registrar conversación
           </button>
         )}
       </div>

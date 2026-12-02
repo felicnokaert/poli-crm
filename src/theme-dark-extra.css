@@ -86,3 +86,49 @@
 :root[data-theme="dark"] .quote-print, :root:not([data-theme="light"]) .quote-print { background: #fff !important; color: #1d1d1f !important; }
 :root[data-theme="dark"] .quote-print-total, :root:not([data-theme="light"]) .quote-print-total { color: #ed1c24 !important; }
 :root[data-theme="dark"] .quote-print-layer, :root:not([data-theme="light"]) .quote-print-layer { background: rgba(20, 20, 24, .7) !important; }
+
+
+/* 1/12 · Revisión de UX: contrastes en oscuro. */
+:root[data-theme="dark"] { --brand-gray: #a3a5a8; }
+:root[data-theme="dark"] .priority.media, :root[data-theme="dark"] .temp.tibio { color: #f0c46b; }
+:root[data-theme="dark"] .ml-tabs .selected, :root[data-theme="dark"] .ml-tabs button.selected { color: #ff6b70; }
+:root[data-theme="dark"] .task-main span { color: #b4b5b9; }
+:root[data-theme="dark"] .task-main span.task-due-overdue { color: #ff9a8c; }
+:root[data-theme="dark"] .temp.caliente { color: #ffb4a8; }
+:root[data-theme="dark"] .profile-menu { background: #1c1c1f; border-color: #343438; box-shadow: 0 12px 32px #00000080; }
+:root[data-theme="dark"] .profile-menu button { color: #e7e7e9; }
+:root[data-theme="dark"] .profile-menu button:hover, :root[data-theme="dark"] .profile-menu button:focus-visible { background: #2a2a2e; }
+:root[data-theme="dark"] .profile-menu-name { color: #e7e7e9; }
+:root[data-theme="dark"] button.profile-pill { color: #e7e7e9; }
+:root[data-theme="dark"] .state-notice.is-error { background: #3a1f1f; color: #ffb4b4; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --brand-gray: #a3a5a8; }
+  :root:not([data-theme="light"]) .priority.media, :root:not([data-theme="light"]) .temp.tibio { color: #f0c46b; }
+  :root:not([data-theme="light"]) .ml-tabs .selected, :root:not([data-theme="light"]) .ml-tabs button.selected { color: #ff6b70; }
+  :root:not([data-theme="light"]) .task-main span { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .task-main span.task-due-overdue { color: #ff9a8c; }
+  :root:not([data-theme="light"]) .temp.caliente { color: #ffb4a8; }
+  :root:not([data-theme="light"]) .profile-menu { background: #1c1c1f; border-color: #343438; box-shadow: 0 12px 32px #00000080; }
+  :root:not([data-theme="light"]) .profile-menu button { color: #e7e7e9; }
+  :root:not([data-theme="light"]) .profile-menu button:hover, :root:not([data-theme="light"]) .profile-menu button:focus-visible { background: #2a2a2e; }
+  :root:not([data-theme="light"]) .profile-menu-name { color: #e7e7e9; }
+  :root:not([data-theme="light"]) button.profile-pill { color: #e7e7e9; }
+  :root:not([data-theme="light"]) .state-notice.is-error { background: #3a1f1f; color: #ffb4b4; }
+}
+
+
+/* 1/12 · Revisión de UX (2): pestañas iguales en oscuro y bordes de tarjetas más suaves. */
+:root[data-theme="dark"] .ml-tabs { background: #26262a; }
+:root[data-theme="dark"] .ml-tabs button { color: #b4b5b9; }
+:root[data-theme="dark"] .ml-tabs button.selected, :root[data-theme="dark"] .ml-tabs .selected { background: #3a3a3f; color: #f2f2f2; box-shadow: none; }
+:root[data-theme="dark"] .metric-card, :root[data-theme="dark"] .panel { border-color: #2c2c31; }
+:root[data-theme="dark"] .filter-field > span, :root[data-theme="dark"] .profile-menu-viewas, :root[data-theme="dark"] .profile-menu-legal, :root[data-theme="dark"] .profile-menu-legal a { color: #b4b5b9; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ml-tabs { background: #26262a; }
+  :root:not([data-theme="light"]) .ml-tabs button { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .ml-tabs button.selected, :root:not([data-theme="light"]) .ml-tabs .selected { background: #3a3a3f; color: #f2f2f2; box-shadow: none; }
+  :root:not([data-theme="light"]) .metric-card, :root:not([data-theme="light"]) .panel { border-color: #2c2c31; }
+  :root:not([data-theme="light"]) .filter-field > span, :root:not([data-theme="light"]) .profile-menu-viewas, :root:not([data-theme="light"]) .profile-menu-legal, :root:not([data-theme="light"]) .profile-menu-legal a { color: #b4b5b9; }
+}
+:root[data-theme="dark"] .sync-pill { color: #c9cacd; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sync-pill { color: #c9cacd; } }

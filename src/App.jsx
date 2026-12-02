@@ -123,8 +123,9 @@ import { useSalesActions } from "./hooks/useSalesActions";
 import { useInboxActions } from "./hooks/useInboxActions";
 import { useRapypClients } from "./hooks/useRapypClients";
 import { useClientActions } from "./hooks/useClientActions";
-import { AppSidebar, NAV_GROUPS, NAV_ITEMS } from "./AppSidebar.jsx";
-import { FUTURE_MODULES, PREVIEW_ROLE_KEY } from "./poliplast-app-plan.mjs";
+import { AppSidebar, NAV_GROUPS, NAV_ITEMS, PROFILE_GROUP, SECTION_TABS, sectionOf } from "./AppSidebar.jsx";
+import { SectionTabs } from "./SectionTabs.jsx";
+import { FUTURE_MODULES, PREVIEW_ROLE_KEY, ROLES } from "./poliplast-app-plan.mjs";
 import { accessAllows } from "./team-access.mjs";
 import { useMyAccess, useTeamStore } from "./team-store.js";
 import { TeamAccess } from "./TeamAccess.jsx";
@@ -163,7 +164,7 @@ const STORAGE_KEY = "poliplast-sales-copilot-v1";
 // Mismos 6 grupos que arma navGroups más abajo - repetidos acá porque hacen
 // falta antes de que el componente pueda armar navGroups (son el estado
 // inicial "todo colapsado").
-const NAV_GROUP_NAMES = ["Inicio", "Ventas", "Canales online", "Logística", "Administración", "Equipo", "Configuración"];
+const NAV_GROUP_NAMES = ["Inicio", "Vender", "Productos y canales", "Depósito", "Administración", "Aprender"];
 
 function loadState() {
   let state = initialState;
@@ -263,6 +264,13 @@ export default function App() {
   // Si a esta cuenta le quitaron la pantalla (por permiso o por su rol), cae en la primera que sí puede ver.
   const viewAllowed = (id) => canSeeModule(signedEmail, deniedModules, id) && accessAllows(previewAccess, id);
   const view = viewAllowed(pickedView) ? pickedView : (viewAllowed("dashboard") ? "dashboard" : firstAllowedView(signedEmail, deniedModules));
+  // 1/12 (revisión de UX): la configuración va al menú del perfil (las iniciales) y «Ver como» también.
+  const profileItems = (NAV_GROUPS.find(([name]) => name === PROFILE_GROUP)?.[1] || [])
+    .filter(([id]) => id !== "profile" && viewAllowed(id))
+    .map(([id, label, Icon]) => ({ id, label, Icon, onClick: () => setView(id) }));
+  const viewAs = isAdminUser ? { value: previewRole, onChange: pickPreviewRole, options: [...ROLES.map((role) => [role.id, role.label]), ...(previewRole.startsWith("person:") ? [[previewRole, previewAccess.name || "Persona"]] : [])] } : null;
+  const section = sectionOf(view);
+  const sectionTabs = section ? SECTION_TABS[section].filter(([id]) => viewAllowed(id)) : [];
   // 30/11: Base técnica vive dentro de Academia (pestaña «Fichas técnicas») y el Centro de mejoras dentro de
   // Productos (pestaña «Mejoras»); los enlaces viejos llevan ahí.
   useEffect(() => {
@@ -839,6 +847,10 @@ export default function App() {
           onReport={() => setShowReport(true)}
           notifications={<NotificationBell items={notificationItems} prefs={notifyPrefs} onPrefs={(next) => setData((current) => ({ ...current, notificationPrefs: cleanPrefs(next) }))} read={data.notificationsRead || EMPTY_ARRAY} onRead={markNotificationsRead} onNavigate={(item) => { if (item.taskId) setSelectedTaskId(item.taskId); else { if (item.clientsTab) setClientsTab(item.clientsTab); setView(item.view); } }} />}
           profileLabel={data.profileName || session?.user?.email || ""}
+          onOpenProfile={() => setView("profile")}
+          profileItems={profileItems}
+          viewAs={viewAs}
+          online={Boolean(onlineConfigured)}
           onLogConversation={LOG_CONVERSATION_VIEWS.includes(view) ? () => setShowForm(true) : null}
         />
         {previewSite && onlineConfigured && typeof window !== "undefined" && window.__poliplastReadOnly && (
@@ -848,6 +860,7 @@ export default function App() {
           </div>
         )}
         {isExpedition && <ExpeditionChip value={expeditionWho} onChange={setExpeditionWho} />}
+        {!(isExpedition && !expeditionWho) && (view === "conteo" || view === "dosificado") && sectionTabs.length > 1 && <SectionTabs tabs={sectionTabs} value={view} onChange={setView} />}
         {isExpedition && !expeditionWho ? <ExpeditionGate operators={expeditionOperators} onPick={setExpeditionWho} /> : (
         <ErrorBoundary key={view} view={view}>
         <div className="view-enter">
@@ -996,15 +1009,17 @@ export default function App() {
               onSaveMany={saveSales}
               onDelete={deleteSale}
               onDeleteMany={deleteSales}
+              settingsExtra={<WeeklyTargets data={data} setData={setData} />}
             />
-            <WeeklyTargets data={data} setData={setData} />
           </Suspense>
         )}
-        {view === "clients" && (
-          <div className="segmented routine-tabs" role="tablist" aria-label="Empresas y contactos" style={{ marginBottom: 12, width: "fit-content" }}>
-            {[["empresas", "Empresas"], ["contactos", "Personas de contacto"], ["sinmail", `Sin mail${clientsWithoutEmail ? ` · ${clientsWithoutEmail}` : ""}`], ["directorio", "Directorio e importar"]].map(([key, label]) => (
-              <button key={key} type="button" role="tab" aria-selected={clientsTab === key} className={clientsTab === key ? "selected" : ""} onClick={() => setClientsTab(key)}>{label}</button>
-            ))}
+        {(view === "clients" || view === "map") && (
+          // 1/12: el Mapa es una pestaña más de Clientes (ya no tiene entrada propia en el menú).
+          <div className="segmented routine-tabs" role="tablist" aria-label="Clientes" style={{ marginBottom: 12, width: "fit-content" }}>
+            {[["empresas", "Empresas"], ["contactos", "Personas de contacto"], ["sinmail", `Sin mail${clientsWithoutEmail ? ` · ${clientsWithoutEmail}` : ""}`], ["directorio", "Directorio e importar"], ...(viewAllowed("map") ? [["mapa", "Mapa"]] : [])].map(([key, label]) => {
+              const selected = key === "mapa" ? view === "map" : view === "clients" && clientsTab === key;
+              return <button key={key} type="button" role="tab" aria-selected={selected} className={selected ? "selected" : ""} onClick={() => { if (key === "mapa") setView("map"); else { setClientsTab(key); setView("clients"); } }}>{label}</button>;
+            })}
           </div>
         )}
         {view === "clients" && clientsTab === "directorio" && (
@@ -1063,7 +1078,7 @@ export default function App() {
             <MercadoLibreBoard hiddenTabs={deniedModules} email={session?.user?.email} supabase={supabase} session={session} isAdmin={isChannelAdmin(session?.user?.email)} canSeeAds={isFelipeTools} ads={data.mlAds || {}} onAdsChange={(next) => setData((current) => ({ ...current, mlAds: next }))} />
           </Suspense>
         )}
-        {view === "stock" && <StockHub supabase={onlineConfigured && session ? supabase : null} isAdmin={isAdminUser} productosKits={isAdminUser && onlineConfigured && session ? <Suspense fallback={<Splash text="Cargando productos y kits…" />}><div className="stock-productos-kits"><h3>Productos de Conteo</h3><ConteoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} pantalla="productos" /><h3>Kits de Dosificado</h3><DosificadoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} soloKits /></div></Suspense> : null} canRanking={isAdminUser || accessAllows(myAccess, "productos")} canPrices={isAdminUser || accessAllows(myAccess, "quoter", "Precios y condiciones")} who={String(session?.user?.email || "")} clients={data.clients} runningOut={onlineConfigured && session && (isAdminUser || accessAllows(myAccess, "compras")) ? <Suspense fallback={<p className="muted">Cargando…</p>}><RunningOutPanel supabase={supabase} /></Suspense> : null} />}
+        {view === "stock" && <StockHub sectionLinks={sectionTabs.filter(([id]) => id !== "stock").map(([id, label]) => [id, label, () => setView(id)])} supabase={onlineConfigured && session ? supabase : null} isAdmin={isAdminUser} productosKits={isAdminUser && onlineConfigured && session ? <Suspense fallback={<Splash text="Cargando productos y kits…" />}><div className="stock-productos-kits"><h3>Productos de Conteo</h3><ConteoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} pantalla="productos" /><h3>Kits de Dosificado</h3><DosificadoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} soloKits /></div></Suspense> : null} canRanking={isAdminUser || accessAllows(myAccess, "productos")} canPrices={isAdminUser || accessAllows(myAccess, "quoter", "Precios y condiciones")} who={String(session?.user?.email || "")} clients={data.clients} runningOut={onlineConfigured && session && (isAdminUser || accessAllows(myAccess, "compras")) ? <Suspense fallback={<p className="muted">Cargando…</p>}><RunningOutPanel supabase={supabase} /></Suspense> : null} />}
         {view === "productos" && (
           <Suspense fallback={<Splash text="Cargando Productos…" />}>
             <ProductHub supabase={supabase} isAdmin={isChannelAdmin(session?.user?.email)} userEmail={session?.user?.email || ""} improvements={viewAllowed("productos") && accessAllows(previewAccess, "productos", "Mejoras") ? <Suspense fallback={<Splash text="Cargando mejoras…" />}><ImprovementCenter supabase={supabase} session={session} isAdmin={isChannelAdmin(session?.user?.email)} onOpen={setView} /></Suspense> : null} />

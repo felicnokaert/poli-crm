@@ -27,7 +27,7 @@ async function saveCost(sku, usd) {
 
 // productosKits (01/12, Felipe: «desde Stock se suman productos, se hacen kits»): alta y edición de productos de Conteo y
 // kits de Dosificado, las mismas pantallas (ya avisan si el SKU existe). Solo administradores.
-export function StockHub({ sectionLinks = [], supabase = null, isAdmin = false, canRanking = false, canPrices = false, runningOut = null, who = "", clients = [], productosKits = null, userEmail = "", getFirma = null, persona = "", deposito3d = null }) {
+export function StockHub({ sectionLinks = [], supabase = null, isAdmin = false, canRanking = false, canPrices = false, runningOut = null, who = "", clients = [], productosKits = null, userEmail = "", getFirma = null, persona = "", deposito3d = null, canClasificar = false }) {
   const ids = supabase ? stockExtraTabIds({ isAdmin, canPrices, productosKits: Boolean(productosKits), deposito3d: Boolean(deposito3d) }) : [];
   const all = {
     condiciones: () => ({ id: "condiciones", label: "Condiciones", node: <PriceAdmin supabase={supabase} who={who} clients={clients} sections={["motor", "pagos", "minimos", "lote"]} initialSection="motor" /> }),
@@ -40,6 +40,7 @@ export function StockHub({ sectionLinks = [], supabase = null, isAdmin = false, 
       sectionLinks={sectionLinks}
       supabase={supabase}
       isAdmin={isAdmin}
+      canClasificar={canClasificar}
       runningOut={runningOut}
       getFirma={getFirma}
       persona={persona}

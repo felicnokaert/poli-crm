@@ -47,7 +47,7 @@ test('revisar mensajes: crea el caso solo (caso real 48683186551), sin marcar le
   assert.equal(caso.claim_id, 'msg-2000019892637140');
   assert.equal(caso.tipo, 'mensaje');
   assert.equal(caso.motivo_codigo, 'mensaje_otro');
-  assert.equal(caso.preparo, 'Juan M.');
+  assert.equal(caso.preparo, 'Juan');
   assert.equal(caso.lineas[0].sku_escaneado, 'KT-PS-3EASY+LIMPIADOR');
   assert.ok(urls.filter((u) => u.includes('/messages/packs/')).every((u) => u.includes('mark_as_read=false')), 'nunca marca leído');
   assert.ok(store.writes.upsert.some((w) => w.t === 'crm_system_status'), 'recuerda qué miró');

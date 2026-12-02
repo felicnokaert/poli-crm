@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { supabase as crmDb } from '../online.js';
 import { usePaged, Pager } from '../Pager.jsx';
+import { nombreOperario } from './operarios.mjs';
 import { mesesDe, nombreCausa, nombreResponsable, porCausa, porPublicacion, porResponsable } from './reclamos-causas.mjs';
 import './dosificado.css';
 import './etiquetas.css';
@@ -26,7 +27,7 @@ export function ReclamosPorPublicacion({ filas: dadas, mes: mesDado }) {
       const { data, error: e } = await crmDb.from('ml_reclamos').select(COLUMNAS).gte('fecha', desde).order('fecha', { ascending: false }).limit(1500);
       if (!vivo) return;
       if (e) { setError(e.message || 'No se pudieron leer los reclamos.'); setPropias([]); return; }
-      setPropias(data || []);
+      setPropias((data || []).map((r) => ({ ...r, preparo: r.preparo ? nombreOperario(r.preparo) : r.preparo })));
     })();
     return () => { vivo = false; };
   }, [dadas]);

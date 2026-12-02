@@ -7,6 +7,8 @@ import { api, TIPOS_SUBIDA } from '../lib/cliente' // en conteo solo guía, remi
 import { detectarGuia } from '../lib/leerGuia'
 import { CamposGuia } from './CamposGuia'
 import { useDatos } from '../lib/datos'
+import { operadorActual } from '../lib/operador'
+import { operarioPorDefecto } from '../lib/despachoOperario'
 import { accionLabel, ESTADO_INFO, MOTIVOS_BLOQUEO, MOTIVOS_INCIDENCIA } from '../lib/estados'
 import { hoyISO } from '../lib/fechas'
 import type { DatosCambio, Estado, MotivoBloqueo, MotivoIncidencia, Pedido, TipoArchivo } from '../lib/types'
@@ -21,7 +23,12 @@ export function CambioEstado({ pedidos, a, onClose, onHecho }: {
   onClose: () => void
   onHecho?: () => void
 }) {
-  const { expresos, recargar } = useDatos()
+  const { expresos, recargar, yo, config } = useDatos()
+  // 02/12 (testeo por perfil): 59 de 67 despachos quedaron sin operario porque se marcaban desde una cuenta con
+  // nombre (no la compartida de Expedición, que ya lo manda). Ahora «¿Quién lo despachó?» es obligatorio.
+  const pideOperario = a === 'despachado' && !yo.compartida
+  const [operario, setOperario] = useState(() => operarioPorDefecto(config.operadores, operadorActual(), yo.nombre))
+  const [sinGuiaOk, setSinGuiaOk] = useState(false)
   const avisar = useToast()
   const uno = pedidos.length === 1 ? pedidos[0] : null
   const de = pedidos[0].estado
@@ -65,6 +72,14 @@ export function CambioEstado({ pedidos, a, onClose, onHecho }: {
     }
     if (a === 'despachado') {
       if (!fecha) { setError('Elegí la fecha de despacho.'); return }
+      if (pideOperario && !operario) { setError('Elegí quién lo despachó.'); return }
+      if (pideOperario) datos.despacho_operador = operario
+      // Sin guía: se avisa y hay que confirmar con un segundo toque (después se carga desde el pedido)
+      if (uno && !guia.trim() && !archivo && !uno.n_guia && !uno.tiene_guia_archivo && !sinGuiaOk) {
+        setSinGuiaOk(true)
+        setError('Falta la guía: cargá el número o sacale foto. Si todavía no la tenés, tocá de nuevo para despachar igual.')
+        return
+      }
       datos.fecha_despacho = fecha
       if (uno) {
         datos.n_guia = guia.trim() || null
@@ -72,7 +87,15 @@ export function CambioEstado({ pedidos, a, onClose, onHecho }: {
       }
       if (expresoId && uno && expresoId !== uno.expreso_id) datos.expreso_id = expresoId
     }
-    if (a === 'entregado') datos.fecha_entrega = fecha
+    if (a === 'entregado') {
+      // 02/12: 29 de 48 entregados sin comprobante. Se avisa y se confirma con un segundo toque.
+      if (uno && !archivo && !uno.tiene_comprobante && !uno.n_guia && !uno.tiene_guia_archivo && !sinGuiaOk) {
+        setSinGuiaOk(true)
+        setError('Falta el remito firmado: sacale foto o adjuntalo. Si no lo tenés, tocá de nuevo para marcarlo entregado igual.')
+        return
+      }
+      datos.fecha_entrega = fecha
+    }
     if (a === 'incidencia') {
       datos.incidencia_motivo = motivoI
       datos.incidencia_detalle = detalle || null
@@ -143,6 +166,15 @@ export function CambioEstado({ pedidos, a, onClose, onHecho }: {
               <span>Fecha de despacho</span>
               <input className="control" type="date" value={fecha} max={hoyISO()} onChange={(e) => setFecha(e.target.value)} />
             </label>
+            {pideOperario && (
+              <label className="field">
+                <span>¿Quién lo despachó?</span>
+                <select className="control" value={operario} onChange={(e) => setOperario(e.target.value)} aria-required="true">
+                  <option value="">Elegí…</option>
+                  {config.operadores.map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+            )}
             {uno && (
               <label className="field">
                 <span>Expreso</span>

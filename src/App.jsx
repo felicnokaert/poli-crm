@@ -2,6 +2,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useConfirm } from "./ConfirmDialog";
 import { Splash, PoliplastMark } from "./ui-primitives";
 import { lazyNamed, preloadScreens } from "./lazy-screens.jsx";
+import { StockRedirect } from "./StockRedirect.jsx";
 import {
   blankInteraction,
   blankTask,
@@ -118,7 +119,8 @@ import { buildNotifications } from "./notifications.mjs";
 import { useOpsAlerts } from "./hooks/useOpsAlerts.js";
 import { useEntregasEvents } from "./hooks/useEntregasEvents.js";
 import { useReclamosRecientes } from "./hooks/useReclamosRecientes.js";
-import { applyPrefs, cleanPrefs, entregasNews, reclamosNews } from "./notification-prefs.mjs";
+import { useStockMinimo } from "./hooks/useStockMinimo.js";
+import { applyPrefs, cleanPrefs, entregasNews, reclamosNews, stockMinimoNews } from "./notification-prefs.mjs";
 import { adminFetch } from "./admin-api.mjs";
 import { EntregasEmbed } from "./MaquetaFrame.jsx";
 import { ExpeditionChip, ExpeditionGate, readExpeditionWho, saveExpeditionWho, useExpeditionOperators } from "./ExpeditionGate.jsx";
@@ -260,7 +262,11 @@ export default function App() {
   // 30/11: Base técnica vive dentro de Academia (pestaña «Fichas técnicas») y el Centro de mejoras dentro de
   // Productos (pestaña «Mejoras»); los enlaces viejos llevan ahí.
   useEffect(() => {
-    if (pickedView === "techdocs") {
+    // 02/12 (Felipe): el Depósito 3D es una pestaña de Stock; la vista vieja guardada lleva ahí.
+    if (pickedView === "deposito3d") {
+      try { sessionStorage.setItem("poliplast-stock-tab", "deposito3d"); } catch { /* abre Stock igual */ }
+      setView("stock");
+    } else if (pickedView === "techdocs") {
       try { sessionStorage.setItem("poliplast-academy-section", "technical"); } catch { /* abre Academia igual */ }
       setView("academy");
     } else if (pickedView === "mejoras") {
@@ -310,7 +316,10 @@ export default function App() {
   // 02/12: avisos de «Pedidos con problemas» a quien ve Etiquetas → Reclamos (nunca a Expedición ni a los preparadores).
   const veReclamos = !isExpedition && accessAllows(previewAccess, "etiquetas", "Reclamos");
   const reclamosRows = useReclamosRecientes(onlineConfigured && session ? supabase : null, veReclamos && !notifyPrefs.off.includes("Reclamos"));
-  const notificationItems = useMemo(() => applyPrefs(buildNotifications({ tasks: data.tasks || [], alerts: opsAlerts || [], reports: teamReports, noEmail: clientAlertsRole ? clientsWithoutEmail : 0, noPhone: clientAlertsRole ? clientsWithoutPhone : 0, today: today(), allows: (module) => accessAllows(previewAccess, module), extra: [...entregasNews(entregasEvents, { email: signedEmail, userId: session?.user?.id || "", scope: notifyPrefs.entregas }), ...(veReclamos ? reclamosNews(reclamosRows) : [])] }), notifyPrefs), [data.tasks, opsAlerts, teamReports, previewAccess, clientsWithoutEmail, clientsWithoutPhone, clientAlertsRole, entregasEvents, signedEmail, notifyPrefs, veReclamos, reclamosRows]);
+  // 02/12: stock mínimo de tambores y máquinas → Gerencia, administradores (Diego incluido). Nunca Expedición.
+  const veMinimos = !isExpedition && ["admin", "gerencia"].includes(previewAccess.role || "admin");
+  const bajosMinimo = useStockMinimo(onlineConfigured && session ? supabase : null, veMinimos && !notifyPrefs.off.includes("Stock mínimo"));
+  const notificationItems = useMemo(() => applyPrefs(buildNotifications({ tasks: data.tasks || [], alerts: opsAlerts || [], reports: teamReports, noEmail: clientAlertsRole ? clientsWithoutEmail : 0, noPhone: clientAlertsRole ? clientsWithoutPhone : 0, today: today(), allows: (module) => accessAllows(previewAccess, module), extra: [...entregasNews(entregasEvents, { email: signedEmail, userId: session?.user?.id || "", scope: notifyPrefs.entregas }), ...(veReclamos ? reclamosNews(reclamosRows) : []), ...(veMinimos ? stockMinimoNews(bajosMinimo, today()) : [])] }), notifyPrefs), [data.tasks, opsAlerts, teamReports, previewAccess, clientsWithoutEmail, clientsWithoutPhone, clientAlertsRole, entregasEvents, signedEmail, notifyPrefs, veReclamos, reclamosRows, veMinimos, bajosMinimo]);
   const markNotificationsRead = useCallback((ids) => setData((current) => ({ ...current, notificationsRead: [...new Set([...(current.notificationsRead || []), ...ids])].slice(-600) })), []);
   const setHomeLayout = useCallback((layout) => setData((current) => ({ ...current, homeLayout: layout })), []);
   const [mapTab, setMapTab] = useState("aplicadores");
@@ -875,7 +884,7 @@ export default function App() {
         <div className="view-enter">
         {/* 28/11 (Felipe: «una sola app»): Dosificado, Conteo y Etiquetas son pantallas propias de la app (sin iframe). */}
         {view === "dosificado" && <Suspense fallback={<Splash text="Cargando dosificado…" />}><DosificadoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
-        {view === "deposito3d" && <Suspense fallback={<Splash text="Cargando el depósito…" />}><Deposito3D supabase={onlineConfigured && session ? supabase : null} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} puedeEditar={!isExpedition && ["admin", "deposito"].includes(previewAccess.role)} quien={logisticaMe} /></Suspense>}
+        {view === "deposito3d" && <StockRedirect onGo={() => { try { sessionStorage.setItem("poliplast-stock-tab", "deposito3d"); } catch { /* sin almacenamiento */ } setView("stock"); }} />}
         {view === "conteo" && <Suspense fallback={<Splash text="Cargando conteo…" />}><ConteoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "etiquetas" && <Suspense fallback={<Splash text="Cargando etiquetas…" />}><EtiquetasNativa access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} email={signedEmail} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "recibos" && !demo && <Suspense fallback={<Splash text="Cargando recibos…" />}><RecibosNativo access={previewAccess} /></Suspense>}
@@ -1090,7 +1099,7 @@ export default function App() {
           </Suspense>
         )}
         {/* 02/12 (testeo del orquestador): con «Ver como», Stock muestra lo de ese perfil (Clasificar, Se termina, precios) */}
-        {view === "stock" && <StockHub getFirma={stockAdmin && onlineConfigured && session ? conteoFirma : null} persona={logisticaMe} sectionLinks={sectionTabs.filter(([id]) => id !== "stock").map(([id, label]) => [id, label, () => setView(id)])} supabase={onlineConfigured && session ? supabase : null} isAdmin={stockAdmin} productosKits={stockAdmin && onlineConfigured && session ? <Suspense fallback={<Splash text="Cargando productos y kits…" />}><div className="stock-productos-kits"><h3>Productos de Conteo</h3><ConteoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} pantalla="productos" /><h3>Kits de Dosificado</h3><DosificadoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} soloKits /></div></Suspense> : null} canRanking={stockAdmin || accessAllows(stockAccess, "productos")} canPrices={stockAdmin || accessAllows(stockAccess, "quoter", "Precios y condiciones")} who={String(session?.user?.email || "")} clients={data.clients} runningOut={onlineConfigured && session && (stockAdmin || accessAllows(stockAccess, "compras")) ? <Suspense fallback={<p className="muted">Cargando…</p>}><RunningOutPanel supabase={supabase} /></Suspense> : null} />}
+        {view === "stock" && <StockHub deposito3d={viewAllowed("deposito3d") ? <Suspense fallback={<Splash text="Cargando el depósito…" />}><Deposito3D supabase={onlineConfigured && session ? supabase : null} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} puedeEditar={!isExpedition && ["admin", "deposito"].includes(previewAccess.role)} quien={logisticaMe} /></Suspense> : null} getFirma={stockAdmin && onlineConfigured && session ? conteoFirma : null} persona={logisticaMe} sectionLinks={sectionTabs.filter(([id]) => id !== "stock").map(([id, label]) => [id, label, () => setView(id)])} supabase={onlineConfigured && session ? supabase : null} isAdmin={stockAdmin} productosKits={stockAdmin && onlineConfigured && session ? <Suspense fallback={<Splash text="Cargando productos y kits…" />}><div className="stock-productos-kits"><h3>Productos de Conteo</h3><ConteoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} pantalla="productos" /><h3>Kits de Dosificado</h3><DosificadoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} soloKits /></div></Suspense> : null} canRanking={stockAdmin || accessAllows(stockAccess, "productos")} canPrices={stockAdmin || accessAllows(stockAccess, "quoter", "Precios y condiciones")} who={String(session?.user?.email || "")} clients={data.clients} runningOut={onlineConfigured && session && (stockAdmin || accessAllows(stockAccess, "compras")) ? <Suspense fallback={<p className="muted">Cargando…</p>}><RunningOutPanel supabase={supabase} /></Suspense> : null} />}
         {view === "gerencia" && (() => {
           const live = onlineConfigured && session ? supabase : null;
           const isAdminMail = isChannelAdmin(session?.user?.email);

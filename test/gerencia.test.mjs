@@ -32,7 +32,7 @@ test('de fábrica: Gerencia y administradores ven todo, Jefe de depósito solo R
 
 test('Gerencia completa trae todas las partes; el depósito solo el reporte de reclamos', () => {
   const parts = gerenciaTabsFor({ role: 'gerencia' }).flatMap((tab) => tab.parts.map((part) => part.id));
-  assert.deepEqual(parts, ['resumen', 'vendedores', 'ranking', 'facturacion', 'cobros', 'se-termina', 'tambores', 'compras', 'mercadolibre', 'shopify', 'productos', 'reclamos']);
+  assert.deepEqual(parts, ['resumen', 'vendedores', 'ranking', 'facturacion', 'cobros', 'tambores', 'se-termina', 'compras', 'mercadolibre', 'shopify', 'productos', 'reclamos']);
   assert.deepEqual(gerenciaTabsFor({ role: 'deposito' })[0].parts.map((part) => part.id), ['reclamos']);
 });
 

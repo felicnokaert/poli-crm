@@ -5,6 +5,7 @@ export const NOTIFY_GROUPS = [
   ['Tareas', 'Mis tareas vencidas o de hoy'],
   ['Entregas', 'Novedades de Entregas (estado, guía, remito firmado, comentarios)'],
   ['Reclamos', 'Reclamos y quejas de Mercado Libre (pedidos con problemas)'],
+  ['Stock mínimo', 'Tambores y máquinas/repuestos por debajo del stock mínimo'],
   ['Alertas', 'Alertas de Mercado Libre, Shopify y del sistema'],
   ['Avisos del equipo', 'Lo que el equipo avisa desde la app'],
   ['Clientes', 'Clientes de mi cartera sin mail'],
@@ -72,4 +73,15 @@ export function reclamosNews(rows = []) {
       weight: r.categoria === 'preparacion' ? 2 : 0,
     };
   });
+}
+
+// 02/12 (Felipe y Diego): tambores y máquinas/repuestos por debajo del stock mínimo (Gerencia, administradores y Diego).
+export function stockMinimoNews(filas = [], hoy = new Date().toISOString().slice(0, 10)) {
+  return filas.filter((f) => f && f.bajo).map((f) => ({
+    id: `minimo:${f.sku}:${f.total}`,
+    kind: 'action', group: 'Stock mínimo', view: 'gerencia',
+    title: `${f.grupo === 'Tambores' ? 'Tambor' : 'Máquina/repuesto'} bajo el mínimo: ${f.nombre || f.sku}`,
+    detail: `Hay ${Number(f.total).toLocaleString('es-AR')} · mínimo ${Number(f.minimo).toLocaleString('es-AR')}${f.demora != null ? ` · demora ${f.demora} días` : ''}`,
+    at: hoy, weight: 2,
+  }));
 }

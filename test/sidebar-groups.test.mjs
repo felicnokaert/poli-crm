@@ -48,8 +48,10 @@ test('ningún módulo se perdió al reordenar el menú (mismos ids que los permi
   const { MODULES } = await import('../src/module-access.mjs');
   const { SUBMODULES } = await import('../src/poliplast-app-plan.mjs');
   const all = new Set(NAV_GROUPS.flatMap(([, items]) => items.map(([id]) => id)));
-  for (const { id } of MODULES) assert.ok(all.has(id), `falta ${id} en el menú`);
-  for (const id of Object.keys(SUBMODULES)) assert.ok(all.has(id), `falta ${id} en el menú`);
+  // 02/12 (Felipe): el Depósito 3D vive como pestaña de Stock (no es entrada propia del menú)
+  const comoPestana = new Set(['deposito3d']);
+  for (const { id } of MODULES) assert.ok(all.has(id) || comoPestana.has(id), `falta ${id} en el menú`);
+  for (const id of Object.keys(SUBMODULES)) assert.ok(all.has(id) || comoPestana.has(id), `falta ${id} en el menú`);
 });
 
 test('Mapa, Conteo y Dosificado marcan a Clientes y Stock, y se abren como pestañas', async () => {

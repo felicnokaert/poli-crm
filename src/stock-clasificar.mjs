@@ -81,6 +81,13 @@ export function aplicarCambio(anterior = {}, cambio = {}, nombre = '') {
   if ('um' in cambio && cambio.um && cambio.um !== anterior.um) {
     if (VA_A_TAMBORES.has(cambio.um) && anterior.tambor_maquina == null) fila.tambor_maquina = true;
     if (!fila.presentacion) fila.presentacion = sugerirPresentacion(nombre, cambio.um) || '';
+    // 02/12: con las columnas nuevas (la fila ya las trae), la unidad también tilda su grupo la primera vez
+    if (cambio.um === 'Tambor' && 'es_tambor' in anterior && anterior.es_tambor == null) fila.es_tambor = true;
+    if (cambio.um === 'Máquina' && 'es_maquina' in anterior && anterior.es_maquina == null) fila.es_maquina = true;
+  }
+  // tambor_maquina (lo que usaban las pantallas de antes) = tambor o máquina
+  if ('es_tambor' in fila || 'es_maquina' in fila) {
+    if ('es_tambor' in cambio || 'es_maquina' in cambio || 'um' in cambio) fila.tambor_maquina = fila.es_tambor === true || fila.es_maquina === true;
   }
   return fila;
 }
@@ -111,6 +118,8 @@ export function filaParaGuardar(sku, fila = {}, quien = '') {
     // 02/12 (Depósito 3D con stock real): medidas de la caja y unidades por caja. Solo si la fila las trae (sin la
     // migración 20261202_stock_sku_config_caja la base no tiene esas columnas).
     ...(CAMPOS_CAJA.some((k) => k in fila) ? medidasCaja(fila) : {}),
+    // 02/12: Tambores / Máquinas separados, stock mínimo y demora (solo si la fila los trae: migración 20261202_stock_tambores_maquinas)
+    ...(CAMPOS_TM.some((k) => k in fila) ? camposTM(fila) : {}),
     updated_at: new Date().toISOString(),
     updated_by: String(quien || '').slice(0, 120) || null,
   };
@@ -137,7 +146,7 @@ export function filtrarMas(rows = [], config = new Map(), f = {}, ubicDe = () =>
     const fila = config.get(normSku(row.sku)) || {};
     if (f.tipo && (row.tipo || 'producto') !== f.tipo) return false;
     if (f.um === '-' ? fila.um : f.um && fila.um !== f.um) return false;
-    for (const k of ['tambor_maquina', 'conteo', 'dosificado']) if (!tilde(fila[k] ?? null, f[k])) return false;
+    for (const k of ['tambor_maquina', 'es_tambor', 'es_maquina', 'conteo', 'dosificado']) if (!tilde(fila[k] ?? null, f[k])) return false;
     if (f.zona || f.pasillo) {
       const u = ubicDe(row.sku);
       if (f.zona === '-' ? u.zona : f.zona && u.zona !== f.zona) return false;
@@ -153,4 +162,13 @@ export function medidasCaja(fila = {}) {
   const cm = (v) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n >= 1 && n <= 300 ? Math.round(n * 10) / 10 : null; };
   const u = Math.round(Number(fila.unidades_por_caja));
   return { caja_alto_cm: cm(fila.caja_alto_cm), caja_ancho_cm: cm(fila.caja_ancho_cm), caja_largo_cm: cm(fila.caja_largo_cm), unidades_por_caja: Number.isFinite(u) && u >= 1 ? Math.min(u, 10000) : null };
+}
+
+export const CAMPOS_TM = ['es_tambor', 'es_maquina', 'stock_minimo', 'demora_dias'];
+/** Tambor/máquina (sí/no/sin decidir), stock mínimo (≥ 0) y demora de entrega en días (0 a 365), saneados. */
+export function camposTM(fila = {}) {
+  const tri = (v) => (v === true ? true : v === false ? false : null);
+  const num = (v) => { if (v === '' || v == null) return null; const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null; };
+  const dias = num(fila.demora_dias);
+  return { es_tambor: tri(fila.es_tambor), es_maquina: tri(fila.es_maquina), stock_minimo: num(fila.stock_minimo), demora_dias: dias == null ? null : Math.min(365, Math.round(dias)) };
 }

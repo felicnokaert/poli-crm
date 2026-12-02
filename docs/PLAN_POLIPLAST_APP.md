@@ -147,6 +147,59 @@ Plan por etapas, de menos a más riesgo. Cada paso que emite comprobantes reales
 - Vendedor del cliente: puede salir de IDVendedor de Contabilium (Datos → Contabilium → Vendedores) o del vendedor asignado en la cartera.
 - Quién: chat de Recibos.
 
+## Idea: Ventas → «Panel del vendedor» (2/12, Felipe)
+
+**Idea:** en vez de muchas pantallas sueltas, cada comercial tiene UNA pantalla con todo lo suyo: lo que tiene que hacer hoy, a quién vender y cuánto lleva. Adentro van Prospección y las demás herramientas de venta. Es la versión de la sección «Inicio» pensada para alguien que vende.
+
+**Cómo me la imagino** (una sola pantalla, de arriba hacia abajo, sirve igual en el celular):
+
+1. **Cómo voy este mes**
+   - Vendido contra objetivo, comisión estimada (con el piso de comisión) y cuánto me falta para llegar.
+   - Sale de Ventas por vendedor (IDVendedor → nombre, ya hecho).
+2. **Hoy** (lo que antes era «Cola del día»)
+   - Mis tareas que vencen hoy.
+   - Clientes para llamar: se pasaron de su frecuencia, reactivar, cotizaron y no compraron, momentos de sorpresa.
+   - Prospectos nuevos y Orden de llamada.
+   - Todo con el mensaje listo para copiar y el resultado en un toque.
+3. **Me deben**
+   - Los saldos de mis clientes asignados (diseño «Saldos por comercial»), con días de atraso y «Copiar para WhatsApp».
+   - Aparte, las consultas «Preguntarle» que me hicieron sobre facturas mías.
+4. **Mis cotizaciones**
+   - Enviadas sin respuesta, por vencer y aceptadas para facturar (cuando exista «Nueva factura», con un botón directo).
+5. **Mis clientes**
+   - Cartera asignada, con último pedido, frecuencia y estado (activo, dormido, inactivo).
+   - Buscador y la ficha del cliente.
+6. **Mis entregas**
+   - Pedidos de Entregas que cargué: en qué estado están, guía lista o firmado, para avisarle al cliente.
+7. **Herramientas** (pestañas o accesos abajo)
+   - Prospección: Hoy / Prospectos / Mensajes / Ajustes.
+   - Cotizador.
+   - Respuestas rápidas.
+   - Academia: práctica de objeciones y fichas técnicas.
+   - Asistente.
+
+**Quién ve qué**
+- Cada comercial ve SOLO lo suyo.
+- La jefa de ventas (Yuliani) y gerencia eligen el vendedor arriba («Ver como: Brenda»), para acompañar y hacer coaching. Es el panel de coaching por vendedor que ya existe, llevado a la pantalla de cada uno.
+- La protección real va en la base: los saldos y las ventas se filtran por vendedor con RLS, no solo en la pantalla.
+
+**Por qué conviene**
+- El comercial entra y sabe qué hacer sin buscar en el menú.
+- Felipe y Yuliani ven en un lugar cómo va cada uno.
+- Junta cosas que hoy están en 5 lugares (Inicio, Tareas, Prospección, Ventas, Entregas): el menú queda más corto.
+
+**Cómo hacerlo sin romper nada**
+1. Primero solo la estructura: el panel muestra las piezas que ya existen (Cola del día, tareas, ventas del mes, cotizaciones), sin funciones nuevas.
+2. Después «Me deben», cuando estén los Saldos por comercial.
+3. Después «Cómo voy» con objetivos por vendedor (hay que cargar los objetivos).
+4. Las pantallas viejas siguen existiendo un tiempo, hasta que el equipo se acostumbre.
+- Ojo: hay otro chat reordenando el menú y los roles (gerencia, jefe_ventas). El panel tiene que encajar con ese orden. Lo coordina el orquestador cuando Felipe lo apruebe.
+
+**Para decidir con Felipe**
+- ¿Reemplaza a Inicio para los comerciales o es una entrada más en Ventas?
+- ¿Qué objetivo mensual tiene cada vendedor y quién lo carga?
+- ¿Los comerciales ven su comisión estimada?
+
 ## Etapas
 
 0. **Nombre**: «CRM» pasa a «Poliplast App» en toda la app (títulos, menú, guía, asistente, manifest). Rápido y sin riesgo.

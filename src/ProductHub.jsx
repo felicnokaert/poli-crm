@@ -156,7 +156,7 @@ function ProductChannels({ supabase, isAdmin = false, userEmail = "" }) {
   useEffect(() => {
     if (state.status !== "ready" || !supabase?.from) return undefined;
     let alive = true;
-    loadControlPrecios(supabase, state.dollar?.rate || 0).then((data) => { if (alive) setControl(data); }).catch(() => {});
+    loadControlPrecios(supabase, state.dollar?.rate || 0, state.raw || {}).then((data) => { if (alive) setControl(data); }).catch(() => {});
     return () => { alive = false; };
   }, [supabase, state.status, state.dollar]);
   const puntos = useMemo(() => {

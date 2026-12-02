@@ -85,6 +85,8 @@ export async function loadOnlineState(userId, allowedChannels = ['general']) {
   });
   return {
     state: state ? { ...EMPTY_STATE, ...state, inbox } : { ...EMPTY_STATE, inbox },
+    // Lo que está guardado en la base, tal cual (para saber si hace falta volver a guardarlo).
+    stored: state,
     updatedAt: stateRow?.updated_at,
     updatedBy: stateRow?.updated_by_email,
     statusEvents: statusEvents || [],

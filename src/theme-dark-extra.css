@@ -132,3 +132,7 @@
 }
 :root[data-theme="dark"] .sync-pill { color: #c9cacd; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sync-pill { color: #c9cacd; } }
+
+/* 02/12: franja «Estás viendo la app como…» en oscuro */
+:root[data-theme="dark"] .viewas-strip { background: #3a2f12; border-color: #8a6d1f; color: #f7e3a3; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .viewas-strip { background: #3a2f12; border-color: #8a6d1f; color: #f7e3a3; } }

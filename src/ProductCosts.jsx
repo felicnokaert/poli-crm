@@ -10,21 +10,13 @@ import { SOURCE_LABEL, costIndex, kitCost } from "./product-costs.mjs";
 import { loadDollar } from "./product-hub-data.js";
 import { normCode } from "./quote-stock.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
+import { readPages } from "./read-pages.mjs";
 
 const usd = (value) => (value == null ? "—" : `USD ${Number(value).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const ars = (value) => `$ ${Math.round(Number(value) || 0).toLocaleString("es-AR")}`;
 const plain = (value) => String(value || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-async function readAll(build) {
-  const out = [];
-  for (let from = 0; from < 20000; from += 1000) {
-    const { data, error } = await build().range(from, from + 999);
-    if (error) throw error;
-    out.push(...(data || []));
-    if (!data || data.length < 1000) break;
-  }
-  return out;
-}
+const readAll = (build) => readPages(build, { max: 20000 });
 
 export function ProductCosts({ supabase, isAdmin = false }) {
   const [pulling, setPulling] = useState("");

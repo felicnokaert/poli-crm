@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { customerKeys } from "../prospect-customers.mjs";
+import { readPages, remember } from "../read-pages.mjs";
 
 const PAGE = 1000;
 
@@ -10,16 +11,10 @@ export function useBillingCustomers(supabase) {
   useEffect(() => {
     if (!supabase) return undefined;
     let cancelled = false;
-    (async () => {
-      const rows = [];
-      for (let from = 0; from < 50000; from += PAGE) {
-        const { data, error } = await supabase.from("contabilium_clientes").select("razon_social,cuit,telefono").order("id").range(from, from + PAGE - 1);
-        if (error) return;
-        rows.push(...(data || []));
-        if (!data || data.length < PAGE) break;
-      }
-      if (!cancelled) setKeys(customerKeys(rows));
-    })().catch(() => {});
+    // 02/12 (velocidad): son ~10.000 fichas; se leen una sola vez por pestaña (Prospección las pedía dos veces) y de a varias páginas.
+    remember("contabilium-clientes-claves", () => readPages(() => supabase.from("contabilium_clientes").select("razon_social,cuit,telefono").order("id"), { size: PAGE, max: 50000 }).then(customerKeys), { ttlMs: 30 * 60 * 1000 })
+      .then((loaded) => { if (!cancelled) setKeys(loaded); })
+      .catch(() => {});
     return () => { cancelled = true; };
   }, [supabase]);
   return keys;

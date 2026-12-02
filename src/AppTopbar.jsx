@@ -46,6 +46,16 @@ export function ProfileMenu({ profileLabel, theme, onThemeChange, onOpenShortcut
       {open && (
         <div className="profile-menu" ref={panelRef} role="group" aria-label="Tu cuenta y opciones">
           {profileLabel && <p className="profile-menu-name">{profileLabel}</p>}
+          {/* 02/12 (Felipe: «no puedo cambiar de perfil»): arriba de todo, así no queda cortado en el celular. */}
+          {/* Solo cambia lo que se muestra (menú y pantallas), no los permisos reales. */}
+          {viewAs && (
+            <label className="profile-menu-viewas">
+              <span>Ver la app como</span>
+              <select value={viewAs.value} onChange={(event) => viewAs.onChange(event.target.value)}>
+                {viewAs.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+          )}
           {onOpenProfile && <button type="button" onClick={run(onOpenProfile)}><UserCog size={17} aria-hidden="true" /> Mi perfil</button>}
           <button
             type="button"
@@ -62,15 +72,6 @@ export function ProfileMenu({ profileLabel, theme, onThemeChange, onOpenShortcut
           {extraItems.map(({ id, label, Icon, onClick }) => (
             <button type="button" key={id} onClick={run(onClick)}>{Icon && <Icon size={17} aria-hidden="true" />} {label}</button>
           ))}
-          {/* Solo cambia lo que se muestra (menú y pantallas), no los permisos reales. */}
-          {viewAs && (
-            <label className="profile-menu-viewas">
-              <span>Ver la app como</span>
-              <select value={viewAs.value} onChange={(event) => viewAs.onChange(event.target.value)}>
-                {viewAs.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
-            </label>
-          )}
           <p className="profile-menu-legal">
             <span>{online ? "Conectado" : "Modo local"}</span>
             <a href="/privacidad.html" target="_blank" rel="noreferrer">Privacidad</a>

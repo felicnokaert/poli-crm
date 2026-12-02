@@ -4,6 +4,7 @@ import { ubicacionesDe } from "./preparar.mjs";
 import { armarDeposito, colorFamilia, maqueta } from "./deposito3d.mjs";
 import { MEDIDAS_ESTANDAR, medidasDe } from "./deposito3d-config.mjs";
 import { latestCounts, stockNow, depotSlot } from "../stock-model.mjs";
+import { readPages } from "../read-pages.mjs";
 
 // Medidas cambiadas a mano (por depósito), guardadas en este navegador hasta que estén las reales en la configuración.
 const CLAVE_MEDIDAS = "poliplast-deposito3d-medidas";
@@ -17,16 +18,7 @@ const CAMPOS = [["alto", "Altura del rack (m)"], ["niveles", "Niveles (piso + al
 const DEPOS = [["vd", "Villa Domínico"], ["mdq", "Mar del Plata"]];
 const qty = (v) => Number(v).toLocaleString("es-AR", { maximumFractionDigits: 1 });
 
-async function leerTodo(build) {
-  const out = [];
-  for (let from = 0; from < 20000; from += 1000) {
-    const { data, error } = await build().range(from, from + 999);
-    if (error) throw error;
-    out.push(...(data || []));
-    if (!data || data.length < 1000) break;
-  }
-  return out;
-}
+const leerTodo = (build) => readPages(build, { max: 20000 });
 
 export function Deposito3D({ supabase = null, deposito = "" }) {
   const [dep, setDep] = useState(() => (depotSlot(deposito) === "mdq" ? "mdq" : "vd"));

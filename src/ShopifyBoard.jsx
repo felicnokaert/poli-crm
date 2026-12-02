@@ -14,6 +14,7 @@ import { familyOf, familyRank, familiaConSugerencia } from "./shopify-family.mjs
 import { orderBrief, orderMessage, orderWhatsApp } from "./shopify-order-brief.mjs";
 import { PICKUP_LIMIT_DAYS, SHIP_LIMIT_HOURS, operationSummary, pendingOrders } from "./shopify-operation.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
+import { readPages } from "./read-pages.mjs";
 
 // Ventas → Shopify (24/10, etapas 1 y 2): espejo de SOLO LECTURA de la tienda. Resumen, "Qué mejorar" (lo que le falta a cada
 // producto) y Productos. No cambia nada en Shopify; las propuestas de precios y de variantes vienen en otras etapas.
@@ -26,15 +27,7 @@ const MISSING = /shopify_|does not exist|schema cache/i;
 // 30/11: «Qué mejorar» también pasó a Productos → Mejoras (una sola lista); el detalle de un problema se abre acá.
 const TABS = [["resumen", "Resumen"], ["faltan", "Faltan en Shopify"], ["operacion", "Operación"], ["ordenar", "Ordenar catálogo"]];
 
-async function readAll(query) {
-  const rows = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await query().range(from, from + 999);
-    if (error) throw error;
-    rows.push(...(data || []));
-    if (!data || data.length < 1000) return rows;
-  }
-}
+const readAll = (query) => readPages(query);
 
 function downloadCsv(rows) {
   const url = URL.createObjectURL(new Blob([productsCsv(rows)], { type: "text/csv;charset=utf-8" }));
@@ -44,6 +37,8 @@ function downloadCsv(rows) {
   URL.revokeObjectURL(url);
 }
 
+let lastShopify = null;
+
 async function callShopify(body, session) {
   const response = await adminFetch({ action: "shopify", ...body }, session?.access_token);
   const json = await response.json().catch(() => ({}));
@@ -52,7 +47,8 @@ async function callShopify(body, session) {
 }
 
 function useShopifyData(supabase, reload) {
-  const [state, setState] = useState({ status: "loading", products: [], variants: [], days: [], orders: [], checkouts: [] });
+  // 02/12 (velocidad): lo último leído queda en memoria; al volver a entrar se ve en el acto y se refresca por detrás.
+  const [state, setState] = useState(() => (lastShopify?.supabase === supabase && lastShopify.state) || { status: "loading", products: [], variants: [], days: [], orders: [], checkouts: [] });
   useEffect(() => {
     if (!supabase?.from) { setState({ status: "offline", products: [], variants: [], days: [] }); return undefined; }
     let alive = true;
@@ -66,8 +62,8 @@ function useShopifyData(supabase, reload) {
       optional(readAll(() => supabase.from("shopify_checkouts").select("*").order("id"))),
       optional(readAll(() => supabase.from("ml_items").select("id,sku,price,status,sold_quantity,title,permalink").order("id"))),
     ])
-      .then(([products, variants, days, orders, checkouts, mlItems]) => { if (alive) setState({ status: "ready", products, variants, days, orders, checkouts, mlItems }); })
-      .catch((error) => { if (alive) setState({ status: MISSING.test(String(error?.message || "")) ? "missing" : "error", products: [], variants: [], days: [] }); });
+      .then(([products, variants, days, orders, checkouts, mlItems]) => { lastShopify = { supabase, state: { status: "ready", products, variants, days, orders, checkouts, mlItems } }; if (alive) setState(lastShopify.state); })
+      .catch((error) => { if (alive && lastShopify?.supabase !== supabase) setState({ status: MISSING.test(String(error?.message || "")) ? "missing" : "error", products: [], variants: [], days: [] }); });
     return () => { alive = false; };
   }, [supabase, reload]);
   return state;

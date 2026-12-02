@@ -2,21 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import { adminFetch } from "./admin-api.mjs";
 import { sellerDirectory } from "./seller-directory.mjs";
 import { withoutDrafts } from "./contabilium-draft.mjs";
+import { readPages } from "./read-pages.mjs";
 
 // Datos → Contabilium → Vendedores (1/12, solo administradores). Los comprobantes traen IDVendedor (un número):
 // «Buscar nombres en Contabilium» prueba la API (solo lee) y, si no trae nombres, se escriben a mano acá.
 const DAYS = 90;
 
-async function readPaged(query) {
-  const rows = [];
-  for (let from = 0; from < 50000; from += 1000) {
-    const { data, error } = await query().range(from, from + 999);
-    if (error) throw error;
-    rows.push(...(data || []));
-    if (!data || data.length < 1000) break;
-  }
-  return rows;
-}
+const readPaged = (query) => readPages(query, { max: 50000 });
 
 function SellerRow({ row, onSave, saving }) {
   const [name, setName] = useState(row.name);

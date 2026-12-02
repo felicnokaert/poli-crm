@@ -37,6 +37,13 @@ const HISTORY_RESET_VERSION = "2026-09-03T16:00:00.000Z";
 // Supabase antes de mostrarlo, extraída del efecto de carga para poder
 // testearla sin mockear Supabase. No hace I/O: sólo decide el `nextState` y
 // si hace falta re-guardarlo (el caller es quien llama a saveOnlineState).
+// ¿Lo que quedó en pantalla al terminar de cargar es lo mismo que ya está guardado en la base? Si lo es, el
+// guardado automático de después no hace falta. Ante cualquier duda (sin fila, cambios por reglas, error) → false.
+export function alreadySaved({ next, stored, dirty }) {
+  if (dirty || !stored || !next) return false;
+  try { return workspaceStatesEqual(next, stored); } catch { return false; }
+}
+
 export function reconcileLoadedWorkspaceState({ state, statusEvents }) {
   let nextState = { ...initialState, ...state, inbox: state.inbox || [] };
   let dirty = false;
@@ -162,6 +169,10 @@ export function useWorkspaceSync(data, setData) {
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [saveAttempt, setSaveAttempt] = useState(0);
   const [outboundStatusEvents, setOutboundStatusEvents] = useState([]);
+  // Último estado que se sabe igual a lo guardado en la base (el objeto exacto) y con qué «reintento».
+  const savedRef = useRef({ data: null, attempt: -1 });
+  const saveAttemptRef = useRef(0);
+  saveAttemptRef.current = saveAttempt;
 
   useEffect(() => {
     if (!onlineConfigured) return undefined;
@@ -219,9 +230,14 @@ export function useWorkspaceSync(data, setData) {
           saveOnlineState(session.user.id, session.user.email, nextState).catch(() => {});
         }
         // Con la copia local en pantalla, lo que se tocó mientras tanto no se pierde: se une con lo de la base.
-        setData((current) => (showingLocal.current
-          ? onlyMyChannels(mergeWorkspaceState(current, nextState), channelsRef.current)
-          : nextState));
+        setData((current) => {
+          const next = showingLocal.current
+            ? onlyMyChannels(mergeWorkspaceState(current, nextState), channelsRef.current)
+            : nextState;
+          // 02/12 (velocidad): si lo que quedó en pantalla es igual a lo guardado, no se vuelve a subir.
+          if (alreadySaved({ next, stored: loaded.stored, dirty })) savedRef.current = { data: next, attempt: saveAttemptRef.current };
+          return next;
+        });
         setCacheOwner(userId);
         setOutboundStatusEvents(statusEvents);
         setLoadedUserId(userId);
@@ -288,12 +304,19 @@ export function useWorkspaceSync(data, setData) {
   useEffect(() => {
     if (!onlineConfigured || !remoteReady || !session?.user?.id)
       return undefined;
+    // Nada cambió desde la última vez que se leyó o guardó: no se sube de nuevo (el espacio de Felipe pesa 4 MB
+    // y antes se subía entero cada vez que se abría la app). «Reintentar» (saveAttempt) siempre guarda.
+    if (savedRef.current.data === data && savedRef.current.attempt === saveAttempt) {
+      setSyncStatus((current) => (current === "Guardando…" ? "Sincronizado" : current));
+      return undefined;
+    }
     setSyncStatus("Guardando…");
     const timer = setTimeout(() => {
       const userId = session.user.id;
       saveOnlineState(userId, session.user.email, data)
         .then((saved) => {
           if (cacheOwner() !== userId) return;
+          if (!saved?.merged) savedRef.current = { data, attempt: saveAttempt };
           // Si mientras tanto el servidor (o otra pestaña) escribió algo, el
           // guardado lo unió con lo local en vez de pisarlo: lo mostramos.
           if (saved?.merged) {

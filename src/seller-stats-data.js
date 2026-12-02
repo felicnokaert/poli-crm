@@ -1,18 +1,10 @@
 import { sellerStats } from "./seller-stats.mjs";
 import { withoutDrafts } from "./contabilium-draft.mjs";
+import { readPages } from "./read-pages.mjs";
 
 // Lectura para sellerStats (Ventas y Gerencia): comprobantes del período con el vendedor (raw->>IDVendedor, sin traer
 // el raw entero), sus renglones y los nombres (crm_system_status contabilium-vendedores). Solo lee.
-async function readPaged(query) {
-  const rows = [];
-  for (let from = 0; from < 100000; from += 1000) {
-    const { data, error } = await query().range(from, from + 999);
-    if (error) throw error;
-    rows.push(...(data || []));
-    if (!data || data.length < 1000) break;
-  }
-  return rows;
-}
+const readPaged = (query) => readPages(query);
 
 export async function loadSellerStats(supabase, { from, to, company = "" } = {}) {
   const comps = await readPaged(() => {

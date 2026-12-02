@@ -108,7 +108,7 @@ export function ImprovementCenter({ supabase, session = null, isAdmin, onOpen })
           <button type="button" className="secondary" onClick={() => { openIssue("ml", "calidad-ml"); onOpen("mercadolibre"); }}>Detalle por publicación de Mercado Libre (calidad, experiencia y visitas sin ventas)</button>
           <div className="ic-health-grid">
             {ml && <Health channel="ml" data={ml} history={history} today={today} />}
-            {shopify ? <Health channel="shopify" data={shopify} history={history} today={today} /> : <article className="ic-health ic-shopify"><div className="ic-health-head"><span className="chan-tag chan-shopify">Shopify</span></div><p className="muted small">Sin datos: conectá Shopify y tocá “Actualizar ahora” en Canales online → Shopify.</p></article>}
+            {shopify ? <Health channel="shopify" data={shopify} history={history} today={today} /> : <article className="ic-health ic-shopify"><div className="ic-health-head"><span className="chan-tag chan-shopify">Shopify</span></div><p className="muted small">Sin datos: conectá Shopify y tocá “Actualizar ahora” en Productos y canales → Shopify.</p></article>}
           </div>
         </section>
         <section className="panel">

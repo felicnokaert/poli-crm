@@ -7,7 +7,7 @@ import { matchTaught } from "./assistant-answer.mjs";
 import { draftCandidates } from "./assistant-draft.mjs";
 import { appendEvalHistory, conflictingAnswers, evalSummary, familySiblings, pickQuestions, realAnswer, suggestTeachings, trainingContext, trainingQuestion, VERDICT_LABEL } from "./assistant-training.mjs";
 
-// Más → Datos → Asistente (solo Felipe, 21/10). Toma preguntas reales ya respondidas en Mercado Libre, se
+// Configuración → Datos y conexiones → Asistente (solo Felipe, 21/10). Toma preguntas reales ya respondidas en Mercado Libre, se
 // las hace a la IA sin mostrarle la respuesta real y pone las dos lado a lado. Si la IA le erra, "Enseñarle"
 // guarda la respuesta correcta (assistant_knowledge) y desde ahí va primero para todo el equipo.
 // Cada pregunta cuesta centavos de dólar del crédito prepago.

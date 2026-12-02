@@ -96,10 +96,10 @@ export const IDEA_DETAILS = {
   'shopify-carritos': { status: 'pendiente', where: 'Hoy solo la alerta de carritos abandonados', missing: 'Activar el mail de recuperación en Shopify; los carritos no traen datos de contacto.' },
   'shopify-descripciones': { status: 'en-curso', where: 'Shopify → Faltan en Shopify y borradores con metacampos', missing: 'Quedan productos sin texto y el tema de la tienda (en Shopify).' },
   'shopify-precios': { status: 'hecho', where: 'Shopify → Precios vs ML', missing: 'Aplicado el 26/10 con tu OK; sigue habiendo variantes fuera de la regla.' },
-  'wa-auto': { status: 'en-curso', where: 'Más → Datos → Conexiones → Respuesta automática', missing: 'Apagada. Felipe prefiere por ahora solo recibir en Por revisar.' },
+  'wa-auto': { status: 'en-curso', where: 'Configuración → Datos y conexiones → Conexiones → Respuesta automática', missing: 'Apagada. Felipe prefiere por ahora solo recibir en Por revisar.' },
   'gmail-envio': { status: 'en-curso', where: 'Es la misma idea que el envío de mails (más arriba)', missing: 'Sin probar con una cuenta real.' },
   'gmail-respuestas': { status: 'hecho', where: 'Bandeja de salida (frena los recordatorios)', missing: '' },
-  'asistente-evaluacion': { status: 'hecho', where: 'Más → Datos → Asistente → Evaluación con juez', missing: 'Última medición: 33 % correctas y 63 % le sirven (100 preguntas).' },
+  'asistente-evaluacion': { status: 'hecho', where: 'Configuración → Datos y conexiones → Asistente → Evaluación con juez', missing: 'Última medición: 33 % correctas y 63 % le sirven (100 preguntas).' },
   'sorpresa-semanal': { status: 'hecho', where: 'Prospección → Cola del día → Momentos de sorpresa', missing: 'Sin probar con datos reales de toda la cartera: depende de la facturación de Contabilium.' },
   'stock-sync': { status: 'en-curso', where: 'Alerta de sobreventa y reposición (Qué atender hoy)', missing: 'Falta sincronizar el stock solo: escribiría en Shopify.' },
 };

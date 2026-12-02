@@ -3077,3 +3077,10 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .gerencia-table td { border: 0; padding: 2px 4px; display: flex; justify-content: space-between; gap: 10px; white-space: normal; }
   .gerencia-table td::before { content: attr(data-label); color: var(--color-text-gray); font-size: var(--fs-xs); font-weight: 600; }
 }
+/* 02/12: Clasificar — filtros y zona/pasillo por SKU */
+.clasif-filtros { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.clasif-filtros select { min-height: 40px; max-width: 100%; }
+.clasif-filtros .ghost { min-height: 40px; }
+.clasif-ubic-campos { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.clasif-ubic-inp { width: 64px; min-height: 36px; }
+.clasif-ubic-fam { flex-basis: 100%; }

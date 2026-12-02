@@ -62,6 +62,22 @@ test('si la parte llega vacía dos veces se pide recargar (una sola vez), no que
   } finally { cleanup(); }
 });
 
+test('2/12 (Diego, durante una publicación): si ya se recargó hace poco, espera y reintenta sola en vez de mostrar el error', async () => {
+  const { ESPERAR } = await loadJsxModule('src/lazy-screens.jsx');
+  let calls = 0; const decisiones = [];
+  const Screen = lazyNamed(async () => { calls += 1; return calls >= 4 ? { Hola } : {}; }, 'Hola', {
+    retryMs: 1, esperaMs: 5, esperaTotalMs: 500, preload: false,
+    onGiveUp: (name, opts = {}) => { decisiones.push(opts.despuesDeEsperar ? 'final' : 'primera'); return opts.despuesDeEsperar ? { default: () => null } : ESPERAR; },
+  });
+  try {
+    let view;
+    await act(async () => { view = mount(Screen); });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)); });
+    assert.deepEqual(decisiones, ['primera'], 'no llegó a rendirse');
+    assert.ok(view.container.querySelector('#pantalla'), 'la versión nueva entró sola');
+  } finally { cleanup(); }
+});
+
 test('la precarga baja primero las de uso diario y después las pesadas, de a una', async () => {
   const order = [];
   const make = (label, options) => lazyNamed(async () => { order.push(label); return { Hola }; }, 'Hola', options);

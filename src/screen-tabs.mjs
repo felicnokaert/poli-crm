@@ -84,7 +84,7 @@ const OCULTO_FELIPE = 'oculto de fábrica; Felipe lo ve siempre';
 const OCULTO_ADMIN = 'oculto de fábrica; los administradores lo ven siempre';
 export const QUE_VE_INFO = {
   prospecting: { note: OCULTO_FELIPE },
-  'sales.mostrador': { note: `${OCULTO_ADMIN}; tildalo al comercial de mostrador (Ezequiel) y al depósito que responde (Braian)` },
+  'sales.mostrador': { note: `${OCULTO_ADMIN}; por ahora solo Ezequiel; el depósito de Mar del Plata responde desde Entregas (expedición)` },
   'map.aplicadores-rapyp': { note: 'además: solo Felipe, Juan y David' },
   'map.prospectos': { note: OCULTO_FELIPE },
   'tasks.rutina-cierre-del-dia': { note: 'la Rutina es de Felipe; el resto ve Cierre del día' },

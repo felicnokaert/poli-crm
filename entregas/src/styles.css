@@ -856,3 +856,23 @@ html.marco-poliplast .main { max-width: none; width: 100%; margin: 0; padding: 0
   .periodos { gap: 8px; }
   .sel-dep .control, .sel-cuando .control { max-width: 46vw; }
 }
+
+/* ---------------------------------------------------------------- Pedidos de mostrador (3/12, Mar del Plata) */
+.mostrador-dep { border-color: var(--t-alerta-bg); margin-bottom: 16px; }
+.mostrador-dep .panel-head { flex-wrap: wrap; gap: 4px 12px; }
+.mostrador-dep .panel-head h2 { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.mostrador-dep-cuenta { background: var(--t-alerta); color: var(--panel); border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 700; }
+.mostrador-dep-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; padding: 0 14px 14px; align-items: start; }
+.mostrador-dep-card { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; min-width: 0; align-content: start; }
+.mostrador-dep-card.pendiente { border-left-color: var(--t-alerta); }
+.mostrador-dep-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.mostrador-dep-top b { overflow-wrap: anywhere; }
+.mostrador-dep-estado { font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 9px; background: var(--t-neutro-bg); color: var(--t-neutro); white-space: nowrap; }
+.mostrador-dep-estado.pend { background: var(--t-alerta-bg); color: var(--t-alerta); }
+.mostrador-dep-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.mostrador-dep-items li { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; overflow-wrap: anywhere; }
+.mostrador-dep-hay { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; }
+.mostrador-dep-hay input { width: 76px; }
+.mostrador-dep-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+.mostrador-dep-acciones .btn { min-height: 40px; }
+.mostrador-dep-error { color: var(--t-peligro); font-size: 13px; }

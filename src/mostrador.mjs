@@ -2,8 +2,9 @@
 // (mismas reglas que el cotizador: importes de lista FINALES con IVA, neto = importe / (1 + IVA), todo en USD y en pesos
 // al dólar BNA), respuesta del depósito (Todo ok / Faltantes) y el detalle «Listo para facturar». La app NO escribe en
 // Contabilium: la factura o la COT se hace allá a mano con este detalle. Plan: docs/MOSTRADOR_PLAN_2026-12-03.md.
-import { pickRow, quoteTotals, usd, ars } from './quote-model.mjs';
-import { POINTS_OF_SALE, companyLabel } from './billing-view.mjs';
+import { quoteTotals, usd, ars } from './quote-model.mjs';
+import { COMPANIES, POINTS_OF_SALE } from './billing-view.mjs';
+import { autoList, pickTier, resinplastQuoteText } from './resinplast-rules.mjs';
 
 // Familias del catálogo (catalog_products.family) con un rótulo prolijo. Resinplast va primero: es la de Ezequiel.
 export const MOSTRADOR_FAMILIES = [
@@ -12,7 +13,34 @@ export const MOSTRADOR_FAMILIES = [
   ['Almohadas', 'Almohadas'], ['Otros', 'Otros'], ['Importados', 'Importados'],
 ];
 export const DEFAULT_FAMILY = 'RESINPLAST';
-export const DEPOSITOS = ['Mar del Plata', 'Villa Domínico'];
+// 3/12 (Felipe): por ahora solo Mar del Plata. El depósito responde desde Entregas (expedición, app de conteo).
+export const MOSTRADOR_DEPOSITO = 'Mar del Plata';
+export const DEPOSITOS = [MOSTRADOR_DEPOSITO];
+
+// Línea de venta → empresa y punto de venta por defecto (3/12, Felipe). Imperpur 0008 «a confirmar»: editable.
+export const LINEAS = [
+  { id: 'resinplast', label: 'Resinplast', unidad: 'POLIPLAST', punto_venta: '0011', aConfirmar: false, nota: 'FE Resinplast' },
+  { id: 'imperpur', label: 'Imperpur', unidad: 'FOAMFACTORY', punto_venta: '0008', aConfirmar: true, nota: 'a confirmar' },
+  { id: 'otra', label: 'Otra', unidad: '', punto_venta: '', aConfirmar: false, nota: '' },
+];
+export const DEFAULT_LINEA = 'resinplast';
+export const lineaInfo = (id) => LINEAS.find((linea) => linea.id === id) || LINEAS[LINEAS.length - 1];
+/** Empresa y punto de venta que se proponen al facturar, según la línea. */
+export function invoiceDefaults(linea = DEFAULT_LINEA) {
+  const info = lineaInfo(linea);
+  return { unidad: info.unidad, punto_venta: info.punto_venta, aConfirmar: info.aConfirmar };
+}
+// En Contabilium FOAMFACTORY es la cuenta de David Alejandro Benosilio (la de Imperpur).
+export const MOSTRADOR_COMPANIES = COMPANIES.map(([id, label]) => [id, id === 'FOAMFACTORY' ? 'Benosilio (FOAMFACTORY)' : label]);
+export const mostradorCompanyLabel = (key) => MOSTRADOR_COMPANIES.find(([id]) => id === key)?.[1] || key || '—';
+/** Rótulo del punto de venta en la lista (0011 · FE Resinplast, 0008 · a confirmar). */
+export function pointLabel(unidad, pv) {
+  const hit = LINEAS.find((linea) => linea.unidad === unidad && linea.punto_venta === pv && linea.nota);
+  return hit ? `${pv} · ${hit.nota}` : pv;
+}
+
+// Lista de precios: automática (regla del cotizador de Resinplast: mayorista desde USD 1.815), minorista o mayorista.
+export const LIST_MODES = [['auto', 'Automática'], ['minorista', 'Minorista'], ['mayorista', 'Mayorista']];
 export const TIPOS_COMPROBANTE = [['FC', 'Factura (FC)'], ['COT', 'Venta sin factura (COT)']];
 
 export const ESTADOS = {
@@ -40,9 +68,22 @@ export function addToCart(cart = [], item, quantity = 1) {
 export const setQuantity = (cart = [], key, quantity) => cart.map((line) => (line.key === key ? { ...line, quantity: cleanQty(quantity) } : line)).filter((line) => line.quantity > 0);
 export const removeFromCart = (cart = [], key) => cart.filter((line) => line.key !== key);
 
-// Precio de cada renglón según la lista elegida (minorista/mayorista) y el tramo por cantidad.
+// Precio de cada renglón según la lista (minorista/mayorista) y el tramo por cantidad (pickTier: regla del cotizador
+// de Resinplast, una cantidad que no llega al primer tramo paga el primer tramo con precio).
 export function pricedCart(cart = [], mode = 'minorista') {
-  return cart.map((line) => ({ ...line, mode, row: line.row && !line.rows?.length ? line.row : pickRow(line.rows || [], mode, line.quantity) }));
+  if (mode === 'auto') return resolveCart(cart, 'auto').priced;
+  return cart.map((line) => ({ ...line, mode, row: line.row && !line.rows?.length ? line.row : pickTier(line.rows || [], mode, line.quantity) }));
+}
+
+// Con lista automática: arma el carrito a minorista y, si llega a USD 1.815, pasa TODO a mayorista.
+export function resolveCart(cart = [], mode = 'auto') {
+  if (mode !== 'auto') return { priced: pricedCart(cart, mode), mode, auto: false, falta: 0, ahorro: 0 };
+  const minorista = pricedCart(cart, 'minorista');
+  const minGross = quoteTotals(minorista.filter((line) => line.row)).gross;
+  const mayorista = pricedCart(cart, 'mayorista');
+  const mayGross = quoteTotals(mayorista.filter((line) => line.row)).gross;
+  const decision = autoList(minGross, mayGross);
+  return { priced: decision.mode === 'mayorista' ? mayorista : minorista, mode: decision.mode, auto: true, falta: decision.falta, ahorro: decision.ahorro };
 }
 
 // Totales en USD (bruto con IVA, neto, IVA) y, con dólar, en pesos. Renglones sin precio se cuentan aparte.
@@ -61,7 +102,7 @@ export function cartTotals(priced = [], rate = null) {
 // Renglones para guardar (precio unitario congelado: lo que se le pasó al cliente).
 export function orderLines(priced = []) {
   return priced.map((line) => ({
-    key: line.key, variant_id: line.variant_id || null, sku: line.sku || '', name: line.name || '', unit: line.unit || '',
+    key: line.key, variant_id: line.variant_id || null, sku: line.sku || '', name: line.name || '', unit: line.unit || line.row?.unit || '',
     quantity: num(line.quantity), gross: line.row ? num(line.row.gross) : null, net: line.row ? num(line.row.net) : null,
     vat: line.row ? num(line.row.vat) : null, currency: line.row?.currency || 'USD', list: line.row?.list || '',
   }));
@@ -70,9 +111,11 @@ export function orderLines(priced = []) {
 export const asPriced = (lines = []) => lines.map((line) => ({ ...line, row: line.gross == null ? null : { gross: num(line.gross), net: num(line.net), vat: num(line.vat), currency: line.currency } }));
 
 // ---------- Presupuesto (texto para WhatsApp) ----------
-export function presupuestoText({ client = '', lines = [], rate = null, seller = '', validDays = 7, deposito = '' }) {
+// Resinplast usa el formato de su cotizador público (resinplastQuoteText); el resto, el formato general.
+export function presupuestoText({ client = '', lines = [], rate = null, seller = '', validDays = 7, deposito = '', linea = '', mode = 'minorista', falta = 0, ahorro = 0, nota = '' }) {
   const priced = asPriced(lines);
   const totals = cartTotals(priced, rate);
+  if (linea === 'resinplast') return resinplastQuoteText({ client, lines: priced, totals, mode, rate, falta, ahorro, nota, seller });
   const out = [`*Presupuesto Grupo Poliplast*${client ? ` · ${client}` : ''}`, ''];
   for (const line of priced) {
     out.push(line.row
@@ -148,6 +191,59 @@ export function invoiceMissing(order = {}) {
 
 export function pointsFor(unidad = '') { return POINTS_OF_SALE[unidad] || []; }
 
+// ---------- Cobro en caja (3/12, Felipe) ----------
+export const MEDIOS_PAGO = [['efectivo', 'Efectivo'], ['transferencia', 'Transferencia'], ['tarjeta', 'Tarjeta'], ['mercadopago', 'Mercado Pago']];
+export const medioLabel = (id) => MEDIOS_PAGO.find(([key]) => key === id)?.[1] || id || '—';
+/** Caja por defecto mientras no exista la caja en Cobros → Cajas (se guarda solo en el pedido). */
+export const CAJA_MOSTRADOR = 'Caja Resinplast (Mar del Plata)';
+const parseMonto = (value) => {
+  if (typeof value === 'number') return value;
+  const text = String(value ?? '').trim().replace(/\$|\s/g, '');
+  if (!text) return NaN;
+  // 1.234.567,89 → 1234567.89 ; 1234.5 → 1234.5
+  const normalized = /,\d{1,2}$/.test(text) ? text.replace(/\./g, '').replace(',', '.') : text.replace(/,/g, '');
+  return Number(normalized);
+};
+/** Valida el cobro. Devuelve { cobro } o { error }. El monto es en pesos. */
+export function buildCobro({ medio = '', monto = '', caja = CAJA_MOSTRADOR, cajaId = null, by = '', nota = '', now = new Date() } = {}) {
+  if (!MEDIOS_PAGO.some(([id]) => id === medio)) return { error: 'Elegí el medio de pago.' };
+  const value = Math.round(parseMonto(monto) * 100) / 100;
+  if (!(value > 0)) return { error: 'El monto no es válido.' };
+  return { cobro: { medio, monto: value, moneda: 'ARS', caja: String(caja || CAJA_MOSTRADOR).slice(0, 120), caja_id: cajaId || null, movimiento_id: null, nota: String(nota || '').trim().slice(0, 200), by, at: now.toISOString() } };
+}
+/** Monto sugerido en pesos: total final con IVA al dólar BNA (redondeado). */
+export function suggestedCobro(order = {}, rate = null) {
+  const totals = cartTotals(asPriced(order.lineas_finales || order.lineas || []), rate);
+  return totals.ars ? Math.round(totals.ars.gross) : null;
+}
+// Día argentino de una fecha ISO.
+export const arDay = (iso) => new Date(new Date(iso).getTime() - 3 * 3600000).toISOString().slice(0, 10);
+/** Reporte «Caja de mostrador»: cobros por día y por medio entre desde y hasta (días argentinos, inclusive). */
+export function cajaReport(orders = [], desde = '', hasta = '') {
+  const rows = orders
+    .filter((order) => order.cobro?.monto > 0 && order.estado !== 'cancelado')
+    .map((order) => ({ id: order.id, numero: order.numero, cliente: order.cliente, dia: arDay(order.cobro.at), ...order.cobro }))
+    .filter((row) => (!desde || row.dia >= desde) && (!hasta || row.dia <= hasta))
+    .sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  const porMedio = Object.fromEntries(MEDIOS_PAGO.map(([id]) => [id, 0]));
+  const porDia = new Map();
+  for (const row of rows) {
+    porMedio[row.medio] = (porMedio[row.medio] || 0) + row.monto;
+    const day = porDia.get(row.dia) || { dia: row.dia, total: 0, cantidad: 0, porMedio: {} };
+    day.total += row.monto; day.cantidad += 1; day.porMedio[row.medio] = (day.porMedio[row.medio] || 0) + row.monto;
+    porDia.set(row.dia, day);
+  }
+  return { rows, porMedio, dias: [...porDia.values()].sort((a, b) => b.dia.localeCompare(a.dia)), total: rows.reduce((sum, row) => sum + row.monto, 0) };
+}
+/** Movimiento para Cobros → Cajas (recibos.movimientos_caja). Solo si la caja existe y es en pesos. */
+export function cajaMovimiento(order = {}, cobro = {}, caja = null, { userId = null, today = arDay(new Date().toISOString()) } = {}) {
+  if (!caja?.id || (caja.moneda && caja.moneda !== 'ARS') || !(cobro.monto > 0)) return null;
+  return {
+    caja_id: caja.id, fecha: today, importe: cobro.monto, concepto: 'cobro', contraparte: String(order.cliente || '').slice(0, 120) || null,
+    descripcion: `Mostrador N° ${order.numero ?? '—'} · ${medioLabel(cobro.medio)}`, referencia: order.comprobante ? `${order.tipo_comprobante || ''} ${order.comprobante}`.trim() : `Mostrador ${order.numero ?? ''}`.trim(), creado_por: userId,
+  };
+}
+
 // Texto para copiar y cargar la factura o la COT a mano en Contabilium.
 export function invoiceText(order = {}, rate = null) {
   const lines = order.lineas_finales || order.lineas || [];
@@ -155,7 +251,8 @@ export function invoiceText(order = {}, rate = null) {
   const totals = cartTotals(priced, rate);
   const out = [
     `Pedido de mostrador N° ${order.numero ?? '—'}`,
-    `Empresa: ${companyLabel(order.unidad)} · Punto de venta: ${order.punto_venta || '—'} · Tipo: ${order.tipo_comprobante || '—'}`,
+    `Línea: ${order.linea ? lineaInfo(order.linea).label : '—'}`,
+    `Empresa: ${mostradorCompanyLabel(order.unidad)} · Punto de venta: ${order.punto_venta ? pointLabel(order.unidad, order.punto_venta) : '—'} · Tipo: ${order.tipo_comprobante || '—'}`,
     `Cliente: ${order.cliente || '—'}${order.cuit ? ` · CUIT ${order.cuit}` : ''}`,
     `Depósito: ${order.deposito || '—'}`,
     '',

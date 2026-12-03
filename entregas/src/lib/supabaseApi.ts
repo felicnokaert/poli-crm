@@ -4,7 +4,7 @@ import { sha256Hex } from './hash'
 import { comprimirFoto } from './comprimirFoto'
 import { avisarSinSesionAlCrm, isEmbeddedInCrm } from './embed'
 import { headerDeposito, headerOperador } from './operador'
-import { CONFIG_DEFAULT, type Archivo, type Config, type Evento, type Expreso, type Pedido, type PedidoShopify, type Rol, type RolAsignado, type Usuario } from './types'
+import { CONFIG_DEFAULT, type Archivo, type Config, type Evento, type Expreso, type Pedido, type PedidoMostrador, type PedidoShopify, type Rol, type RolAsignado, type Usuario } from './types'
 
 const BUCKET = 'entregas'
 
@@ -302,6 +302,38 @@ async function usuarioActualLento(): Promise<Usuario | null> {
       if (error) lanzar(error)
     },
 
+    // Mostrador (3/12): en el CRM lo ven los administradores (la RLS de mostrador_pedidos deja solo a admins y a quien
+    // tenga tildado Ventas → Mostrador). Sin la tabla (migración sin aplicar) no se muestra nada.
+    async pedidosMostrador() {
+      const desde = new Date(Date.now() - 3 * 86_400_000).toISOString()
+      const { data, error } = await sb.from('mostrador_pedidos').select('id,numero,created_at,updated_at,vendedor_nombre,cliente,deposito,estado,linea,lineas,respuesta,nota')
+        .neq('estado', 'cancelado').or(`estado.eq.pendiente,updated_at.gte.${desde}`).order('created_at', { ascending: true }).limit(100)
+      if (error) {
+        if (error.code === 'PGRST205' || error.code === '42P01' || /mostrador_pedidos/.test(error.message ?? '')) return { pedidos: [], faltaActivar: true }
+        lanzar(error)
+      }
+      const pedidos = (data ?? []).map((r) => ({
+        id: r.id, numero: r.numero, created_at: r.created_at, updated_at: r.updated_at, vendedor: r.vendedor_nombre ?? '', cliente: r.cliente ?? '', deposito: r.deposito ?? '',
+        estado: r.estado, linea: r.linea ?? '', nota: r.nota ?? '', respuesta: r.respuesta ?? null,
+        lineas: (Array.isArray(r.lineas) ? r.lineas : []).map((l: Record<string, unknown>) => ({ key: String(l.key ?? ''), sku: String(l.sku ?? ''), name: String(l.name ?? ''), unit: String(l.unit ?? ''), quantity: Number(l.quantity) || 0 })),
+      })) as PedidoMostrador[]
+      return { pedidos, faltaActivar: false }
+    },
+
+    async responderMostrador(id, kind, lines, nota) {
+      const { data: sesion } = await sb.auth.getUser()
+      const quien = sesion?.user?.email?.split('@')[0] ?? 'CRM'
+      const { data: fila, error: errLeer } = await sb.from('mostrador_pedidos').select('estado,deposito,historial').eq('id', id).single()
+      if (errLeer) lanzar(errLeer)
+      if (fila.estado !== 'pendiente') throw new Error('Ese pedido ya fue respondido.')
+      const ahora = new Date().toISOString()
+      const respuesta = { kind, lines, nota, by: quien, deposito: fila.deposito, at: ahora }
+      const historial = [...(Array.isArray(fila.historial) ? fila.historial : []), { what: kind === 'ok' ? `Depósito: todo ok (${quien})` : `Depósito: faltantes en ${lines.length} (${quien})`, by: quien, at: ahora }]
+      const { data, error } = await sb.from('mostrador_pedidos').update({ estado: 'respondido', respuesta, historial, updated_at: ahora }).eq('id', id).eq('estado', 'pendiente').select('id')
+      if (error) lanzar(error)
+      if (!data?.length) throw new Error('Ese pedido ya fue respondido.')
+    },
+
     escuchar(cb) {
       let timer: ReturnType<typeof setTimeout> | undefined
       const avisar = () => {
@@ -313,6 +345,7 @@ async function usuarioActualLento(): Promise<Usuario | null> {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'entregas_pedidos' }, avisar)
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'entregas_eventos' }, avisar)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'shopify_pedidos' }, avisar)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'mostrador_pedidos' }, avisar)
         .subscribe()
       return () => {
         clearTimeout(timer)

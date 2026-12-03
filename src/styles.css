@@ -4041,10 +4041,25 @@ a.cobros-link { text-decoration: none; }
 }
 @media (max-width: 520px) {
   .mostrador-products li { grid-template-columns: minmax(0, 1fr) auto; }
-  .mostrador-products li > button { grid-column: 1 / -1; justify-content: center; }
+  .mostrador-products li > .mostrador-product-actions { grid-column: 1 / -1; }
+  .mostrador-product-actions > button:last-child { flex: 1; justify-content: center; }
+  .mostrador-caja-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mostrador-row3 { grid-template-columns: minmax(0, 1fr); }
   .mostrador-lines li { grid-template-columns: minmax(0, 1fr); }
 }
+.mostrador-product-actions { display: flex; gap: 6px; align-items: center; }
+.mostrador-product-actions .secondary, .mostrador-product-actions .primary { padding: 7px 10px; font-size: var(--fs-sm); }
+.mostrador-tip { color: var(--color-text-mid); background: var(--color-panel-bg); border-radius: var(--radius-sm); padding: 6px 8px; margin-top: 4px; }
+.mostrador-subchips { margin-top: -4px; }
+.mostrador-subchips .mostrador-chip { padding: 4px 10px; font-weight: 600; }
+.mostrador-complements { display: grid; gap: 6px; margin-top: 10px; padding: 8px 10px; border: 1px dashed var(--color-border); border-radius: var(--radius-md); }
+.mostrador-complement { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mostrador-complement .secondary { padding: 5px 9px; font-size: var(--fs-sm); }
+.mostrador-cobro { border-top: 1px dashed var(--color-border); padding-top: 8px; display: grid; gap: 6px; }
+.mostrador-cobro-ok { display: flex; align-items: center; gap: 6px; color: var(--color-success); font-weight: 700; }
+.mostrador-caja-totals { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.mostrador-caja-totals > div { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-panel-bg); min-width: 0; }
+.mostrador-caja-totals strong { font-size: var(--fs-lg); overflow-wrap: anywhere; }
 .mostrador-jump { display: none; }
 @media (max-width: 900px) {
   .mostrador-jump { display: flex; justify-content: center; position: sticky; bottom: calc(84px + env(safe-area-inset-bottom)); margin-top: 10px; text-decoration: none; z-index: 5; }

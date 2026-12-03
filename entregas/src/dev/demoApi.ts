@@ -5,7 +5,7 @@ import { puedeTransicionar } from '../lib/estados'
 import { aISO, hoyISO } from '../lib/fechas'
 import { depositoActual, operadorActual } from '../lib/operador'
 import {
-  CONFIG_DEFAULT, type Archivo, type Config, type Estado, type Evento, type Expreso, type PasoShopify, type Pedido, type PedidoShopify, type Rol, type Usuario,
+  CONFIG_DEFAULT, type Archivo, type Config, type Estado, type Evento, type Expreso, type PasoShopify, type Pedido, type PedidoMostrador, type PedidoShopify, type Rol, type Usuario,
 } from '../lib/types'
 
 const CLAVE = 'poli-entregas-maqueta-v2'
@@ -18,6 +18,16 @@ const shopify: PedidoShopify[] = [
   { id: 'gid://shopify/Order/9002', name: '#1182', created_at: new Date(Date.now() - 26 * 3_600_000).toISOString(), total: 182500, currency: 'ARS', delivery: 'PICK_UP', shipping_title: 'Retiro en Villa Domínico',
     items: [{ sku: 'KT-EASYSPRAY-6', title: 'Kit Profesional EasySpray x6', qty: 1, price: 182500 }], cliente: { nombre: 'Taller Gómez' },
     cancelado: false, factura_at: new Date(Date.now() - 20 * 3_600_000).toISOString(), remito_at: null, produccion_at: null, pasos_por: 'brenda@grupopoliplast.com.ar' },
+]
+
+// Pedidos de mostrador de ejemplo (3/12): datos inventados, solo en memoria.
+const mostrador: PedidoMostrador[] = [
+  { id: 'm-1', numero: 12, created_at: new Date(Date.now() - 40 * 60_000).toISOString(), updated_at: new Date(Date.now() - 40 * 60_000).toISOString(), vendedor: 'Ezequiel', cliente: 'Náutica del Puerto (prueba)',
+    deposito: 'Mar del Plata', estado: 'pendiente', linea: 'resinplast', nota: 'Lo retira hoy a la tarde', respuesta: null,
+    lineas: [{ key: 'v1', sku: 'R-11', name: 'Resina náutica R-11', unit: 'kg', quantity: 20 }, { key: 'v2', sku: '1001-MEK', name: 'Catalizador MEK', unit: 'lt', quantity: 1 }, { key: 'v3', sku: 'FV-300', name: 'Fibra de vidrio 300', unit: 'kg', quantity: 5 }] },
+  { id: 'm-2', numero: 11, created_at: new Date(Date.now() - 5 * 3_600_000).toISOString(), updated_at: new Date(Date.now() - 4 * 3_600_000).toISOString(), vendedor: 'Ezequiel', cliente: 'Surf Shop Playa Grande (prueba)',
+    deposito: 'Mar del Plata', estado: 'respondido', linea: 'resinplast', nota: '', respuesta: { kind: 'faltantes', lines: [{ key: 'w1', available: 2 }], nota: 'Entra el jueves', by: 'Braian', at: new Date(Date.now() - 4 * 3_600_000).toISOString() },
+    lineas: [{ key: 'w1', sku: 'GC1030', name: 'Gelcoat Azul / Celeste / Verde Piletero', unit: 'kg', quantity: 4 }] },
 ]
 
 interface Estado_ {
@@ -296,6 +306,16 @@ export function crearDemoApi(): Api {
       guardar()
     },
     async telefonoCliente() { return null },
+    async pedidosMostrador() { return demora({ pedidos: mostrador.map((p) => ({ ...p, lineas: p.lineas.map((l) => ({ ...l })) })), faltaActivar: false }) },
+    async responderMostrador(id: string, kind: 'ok' | 'faltantes', lines: { key: string; available: number }[], nota: string) {
+      const p = mostrador.find((x) => x.id === id)
+      if (!p) throw new Error('Pedido inexistente.')
+      if (p.estado !== 'pendiente') throw new Error('Ese pedido ya fue respondido.')
+      const ahora = new Date().toISOString()
+      p.estado = 'respondido'; p.updated_at = ahora
+      p.respuesta = { kind, lines, nota, by: operador() ?? exigir().nombre, deposito: deposito() ?? p.deposito, at: ahora }
+      await demora(null)
+    },
     async pedidosShopify() { return demora(shopify.filter((p) => !p.remito_at && !p.cancelado).map((p) => ({ ...p }))) },
     async marcarPasoShopify(id: string, paso: PasoShopify, hecho: boolean) {
       const p = shopify.find((x) => x.id === id)

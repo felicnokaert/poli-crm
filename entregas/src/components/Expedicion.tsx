@@ -23,6 +23,7 @@ import { SinAsignar } from './SinAsignar'
 import { FirmaRemito } from './FirmaRemito'
 import { FiltroDeposito, useFiltroDeposito } from './FiltroDeposito'
 import { ACEPTA_ARCHIVOS, DepositoChip, Empty, EstadoChip, soltable, useToast } from './ui'
+import { MostradorDeposito } from './MostradorDeposito'
 
 type Tab = 'preparar' | 'frenados' | 'guia' | 'sinasignar'
 
@@ -144,6 +145,7 @@ export function Expedicion() {
       <AvisoCierre /> {/* PARCHE CONTEO: el aviso de las 15:30 estaba en Inicio */}
       {error && <div className="aviso err" role="alert" style={{ marginBottom: 12 }}>{error} <button className="btn btn-sm" onClick={() => void recargar()}>Reintentar</button></div>} {/* PARCHE CONTEO */}
       {CON_IMPRIMIR && <BarraImpresion />}
+      <MostradorDeposito /> {/* 3/12: pedidos de mostrador (Mar del Plata) */}
 
       <FiltroDeposito valor={filtroDep} onChange={setFiltroDep} /> {/* PARCHE CONTEO */}
       <div className="exp-tabs" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>

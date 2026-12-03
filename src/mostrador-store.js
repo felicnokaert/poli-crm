@@ -87,3 +87,24 @@ export async function updateOrder(supabase, order, patch, what = '', who = '') {
     return { order: data };
   } catch (caught) { return { error: String(caught?.message || caught) }; }
 }
+
+// ---------- Caja (Cobros → Cajas) ----------
+// Cajas en pesos activas de Cobros (schema recibos). Si la persona no tiene Cobros o no hay cajas, lista vacía: el cobro
+// queda guardado solo en el pedido (reporte «Caja de mostrador»).
+export async function loadCajas(supabase) {
+  try {
+    const { data, error } = await supabase.schema('recibos').from('cajas').select('id,nombre,moneda,activa').order('nombre');
+    if (error) return [];
+    return (data || []).filter((caja) => caja.activa !== false && (caja.moneda || 'ARS') === 'ARS');
+  } catch { return []; }
+}
+
+// Registra el cobro en movimientos_caja. Devuelve { id } o { error } (si falla, el cobro igual queda en el pedido).
+export async function insertCajaMovement(supabase, movimiento) {
+  if (!movimiento) return { id: null };
+  try {
+    const { data, error } = await supabase.schema('recibos').from('movimientos_caja').insert(movimiento).select('id').single();
+    if (error) return { error: error.message };
+    return { id: data?.id || null };
+  } catch (caught) { return { error: String(caught?.message || caught) }; }
+}

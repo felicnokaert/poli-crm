@@ -1,5 +1,6 @@
 import { draftKeys, withoutDraftItems } from "./contabilium-draft.mjs";
 import { useEffect, useMemo, useState } from "react";
+import { loadNonProductMarks } from "./non-product-data.js";
 import { barWidths, catalogIndex, CHANNELS, LEVELS, MEASURES, PERIODS, rankingCsv, rankItems, sinceDate, weeklySeries } from "./product-ranking.mjs";
 import { adminFetch } from "./admin-api.mjs";
 import { cargarEliminados, sinEliminados } from "./productos-eliminados.mjs";
@@ -7,7 +8,7 @@ import { OfflineNotice } from "./StateNotice.jsx";
 
 // 27/11: Ranking de ventas (Contabilium) dentro de Productos. FC y COT suman; NC y NCT restan.
 // Los renglones los trae el servidor de madrugada (lib/contabilium-items.mjs → contabilium_items).
-import { readPages } from "./read-pages.mjs";
+import { forget, readPages, remember } from "./read-pages.mjs";
 const SHOWN = 15;
 const PAGE = 1000;
 const money = (value) => `$ ${Math.round(Number(value) || 0).toLocaleString("es-AR")}`;
@@ -16,27 +17,51 @@ const COMPANIES = ["POLIPLAST", "POLIOCHO", "FOAMFACTORY", "COMARG"];
 
 const loadAll = (query) => readPages(query, { size: PAGE, max: 60000 });
 
-export async function loadRanking(supabase, now = Date.now()) {
-  const since = sinceDate(370, now);
-  // 2/12: sin los renglones de borradores de Contabilium (no son ventas).
-  const [loaded, drafts] = await Promise.all([
-    loadAll(() => supabase.from("contabilium_items").select("company,comprobante_id,fecha,signo,codigo,nombre,cantidad,neto,neto_usd,canal,rubro,subrubro").gte("fecha", since).order("fecha", { ascending: false })),
-    draftKeys(supabase),
-  ]);
-  const items = withoutDraftItems(loaded, drafts);
-  let catalog = [];
+// 03/12 (Felipe: «Gerencia demora mucho»): antes se bajaban 370 días de renglones (~13.500 filas, 3,3 MB) para
+// mostrar 30 días. Ahora: primero los últimos 32 días (lo que se ve al abrir) y, ya dibujado, el resto hasta 6 meses
+// (el período más largo del ranking) en segundo plano. Se lee UNA vez por pestaña (queda en memoria 5 minutos).
+export const RANKING_FIRST_DAYS = 32;
+// Cada conexión a la base tiene su propia memoria (en las pruebas se usan varias).
+const clients = new WeakMap(); let clientCount = 0;
+const tagOf = (supabase) => { if (!clients.has(supabase)) clients.set(supabase, ++clientCount); return clients.get(supabase); };
+export const RANKING_MAX_DAYS = Math.max(...PERIODS.map(([days]) => days)) + 5;
+const ITEM_COLUMNS = "company,comprobante_id,fecha,signo,codigo,nombre,cantidad,neto,neto_usd,canal,rubro,subrubro";
+const loadItems = (supabase, since, until = "") => loadAll(() => {
+  let query = supabase.from("contabilium_items").select(ITEM_COLUMNS).gte("fecha", since);
+  if (until) query = query.lt("fecha", until);
+  return query.order("fecha", { ascending: false }).order("company").order("comprobante_id").order("linea");
+});
+const loadCatalog = (supabase) => remember(`ranking:catalogo:${tagOf(supabase)}`, async () => {
   try {
     const [variants, products] = await Promise.all([
-      loadAll(() => supabase.from("catalog_variants").select("sku,product_id")),
-      loadAll(() => supabase.from("catalog_products").select("id,name,family,subfamily")),
+      loadAll(() => supabase.from("catalog_variants").select("sku,product_id").order("id")),
+      loadAll(() => supabase.from("catalog_products").select("id,name,family,subfamily").order("id")),
     ]);
     const byId = new Map(products.map((product) => [product.id, product]));
-    catalog = variants.filter((variant) => variant.sku).map((variant) => {
+    return variants.filter((variant) => variant.sku).map((variant) => {
       const product = byId.get(variant.product_id) || {};
       return { sku: variant.sku, name: product.name, family: product.family, subfamily: product.subfamily };
     });
-  } catch { /* sin catálogo: el rubro sale solo de Contabilium */ }
-  return { items, catalog };
+  } catch { return []; } // sin catálogo: el rubro sale solo de Contabilium
+}, { ttlMs: 30 * 60 * 1000 });
+
+/** Primera tanda (lo que se ve al abrir): renglones de los últimos 32 días, borradores y catálogo, a la vez. */
+export async function loadRanking(supabase, now = Date.now()) {
+  const since = sinceDate(RANKING_FIRST_DAYS, now);
+  const day = new Date(now).toISOString().slice(0, 10);
+  // 2/12: sin los renglones de borradores de Contabilium (no son ventas).
+  const [loaded, drafts, catalog] = await Promise.all([
+    remember(`ranking:items:${tagOf(supabase)}:${since}:${day}`, () => loadItems(supabase, since), { ttlMs: 5 * 60 * 1000 }),
+    remember(`ranking:borradores:${tagOf(supabase)}`, () => draftKeys(supabase), { ttlMs: 5 * 60 * 1000 }),
+    loadCatalog(supabase),
+  ]);
+  return { items: withoutDraftItems(loaded, drafts), catalog, since, drafts };
+}
+/** Segunda tanda: lo anterior a `until` hasta 6 meses atrás (para 90 días y 6 meses). */
+export async function loadRankingRest(supabase, until, drafts = new Set(), now = Date.now()) {
+  const since = sinceDate(RANKING_MAX_DAYS, now);
+  const rows = await remember(`ranking:items:${tagOf(supabase)}:${since}:${until}`, () => loadItems(supabase, since, until), { ttlMs: 5 * 60 * 1000 });
+  return withoutDraftItems(rows, drafts);
 }
 
 function download(text, name) {
@@ -119,7 +144,14 @@ export function ProductRanking({ supabase, isAdmin = false }) {
     if (!supabase?.from) { setState({ status: "offline", items: [], catalog: [] }); return undefined; }
     let alive = true;
     loadRanking(supabase)
-      .then((data) => { if (alive) setState({ status: "ready", ...data }); })
+      .then((data) => {
+        if (!alive) return;
+        setState({ status: "ready", items: data.items, catalog: data.catalog, complete: false });
+        // Ya dibujado: el resto (90 días y 6 meses) en segundo plano.
+        loadRankingRest(supabase, data.since, data.drafts)
+          .then((rest) => { if (alive) setState((current) => ({ ...current, items: [...current.items, ...rest], complete: true })); })
+          .catch(() => { if (alive) setState((current) => ({ ...current, complete: true, restFailed: true })); });
+      })
       .catch((error) => {
         if (!alive) return;
         const missing = /contabilium_items|does not exist|PGRST205|42P01/i.test(`${error?.code || ""} ${error?.message || ""}`);
@@ -133,7 +165,10 @@ export function ProductRanking({ supabase, isAdmin = false }) {
   const [eliminados, setEliminados] = useState(new Set());
   useEffect(() => { cargarEliminados(supabase).then((r) => setEliminados(r.set)).catch(() => {}); }, [supabase]);
   const items = useMemo(() => sinEliminados(state.items, eliminados, "codigo"), [state.items, eliminados]);
-  const result = useMemo(() => rankItems(items, { days, level, measure, channel, company, rubro, subrubro, query, catalog: index }), [items, days, level, measure, channel, company, rubro, subrubro, query, index]);
+  // 03/12: lo marcado como «No es producto» en Stock → Clasificar tampoco entra (además de la lista fija de non-product.mjs).
+  const [marked, setMarked] = useState(null);
+  useEffect(() => { loadNonProductMarks(supabase).then(setMarked).catch(() => {}); }, [supabase]);
+  const result = useMemo(() => rankItems(items, { days, level, measure, channel, company, rubro, subrubro, query, catalog: index, marked }), [items, days, level, measure, channel, company, rubro, subrubro, query, index, marked]);
   const shown = showAll ? result.rows : result.rows.slice(0, SHOWN);
   const widths = useMemo(() => barWidths(shown, measure), [shown, measure]);
   const fmt = measure === "unidades" ? units : money;
@@ -151,7 +186,7 @@ export function ProductRanking({ supabase, isAdmin = false }) {
     <section className="panel ranking">
       <div className="panel-head"><div><span className="eyebrow">Ventas de Contabilium</span><h2>Ranking de {LEVELS.find(([key]) => key === level)?.[1].toLowerCase()}</h2>
         <p className="muted small">{periodLabel}: {money(result.totalNet)} · {units(result.totalUnits)}.{result.noUsd ? ` ${result.noUsd} renglones todavía sin el dólar calculado.` : ""}</p></div></div>
-      {isAdmin && <SyncButton onDone={() => setReload((value) => value + 1)} />}
+      {isAdmin && <SyncButton onDone={() => { forget("ranking:items"); setReload((value) => value + 1); }} />}
       {state.items.length === 0 ? <p className="muted">Todavía no hay renglones leídos de Contabilium. Se traen solos de madrugada{isAdmin ? " o con «Traer renglones ahora»" : ""}.</p> : <>
         <div className="ranking-filters">
           <div className="segmented" role="tablist" aria-label="Período">
@@ -173,7 +208,7 @@ export function ProductRanking({ supabase, isAdmin = false }) {
           <select value={subrubro} onChange={(event) => setSubrubro(event.target.value)} aria-label="Subrubro"><option value="">Todos los subrubros</option>{result.options.subrubros.map((item) => <option key={item} value={item}>{item}</option>)}</select>
           <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar SKU o producto" aria-label="Buscar en el ranking" />
         </div>
-        {result.rows.length === 0 ? <p className="muted">No hay ventas con ese filtro en el período.</p> : <>
+        {days > RANKING_FIRST_DAYS && !state.complete ? <div className="ml-skeleton" role="status" aria-label={`Cargando ${periodLabel}`}><i /><i /><i /></div> : result.rows.length === 0 ? <p className="muted">{state.restFailed && days > RANKING_FIRST_DAYS ? "No se pudieron leer las ventas más viejas. Probá de nuevo en un rato." : "No hay ventas con ese filtro en el período."}</p> : <>
           <ol className="ranking-bars" aria-label={`Ranking por ${measure === "unidades" ? "unidades" : "facturado"}`}>
             {shown.map((row, position) => (
               <li key={row.key} className={`ranking-bar${open === row.key ? " is-open" : ""}`} role="button" tabIndex={0} onClick={() => setOpen(open === row.key ? null : row.key)} onKeyDown={(event) => { if (event.key === "Enter") setOpen(open === row.key ? null : row.key); }} title={`${row.label}: ${money(row.net)} · ${units(row.units)}${row.credits ? ` · ${row.credits} nota(s) de crédito` : ""}`}>

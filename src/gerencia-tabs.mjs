@@ -56,14 +56,19 @@ export const GERENCIA_TABS = [
 // Rótulos de los submódulos (para SUBMODULES y el árbol de permisos), en el orden de las pestañas.
 export const GERENCIA_SUBMODULES = GERENCIA_TABS.map((tab) => tab.label);
 
-// Pestañas y partes que ve un perfil/persona: el submódulo «gerencia.<id>» prendido y, para cada parte, su módulo de origen.
-// moduleAllowed(id) agrega lo que la cuenta puede ver de verdad (permisos por persona de la app); por defecto, todo.
+// Pestañas y partes que ve un perfil/persona: el submódulo «gerencia.<id>» prendido y, para cada parte, que su PERFIL
+// incluya el módulo de origen (sales, facturacion, recibos…).
+// 03/12 (Felipe: «con Ver como David el Resumen solo muestra el stock»): a David se le sacaron a mano Ventas,
+// Facturación, Recibos, Etiquetas y Stock del MENÚ para que use solo Gerencia. Antes eso también le apagaba las partes
+// de Gerencia. Ahora lo que se saca a mano por persona solo cambia el menú; dentro de Gerencia manda el perfil y los
+// tildes «gerencia.<pestaña>». Para que alguien no vea una pestaña de Gerencia, se le saca esa pestaña.
 // canPrices: administrador o «Cotizador → Precios y condiciones» (para Condiciones).
-export function gerenciaTabsFor(access, moduleAllowed = () => true, { canPrices = false, canComisiones = false } = {}) {
+export const roleSees = (access = {}, module) => accessAllows({ role: access.role, overrides: {}, roleChanges: access.roleChanges }, module);
+export function gerenciaTabsFor(access, _moduleAllowed = null, { canPrices = false, canComisiones = false } = {}) {
   if (!accessAllows(access, 'gerencia')) return [];
   return GERENCIA_TABS
     .filter((tab) => accessAllows(access, 'gerencia', tab.label))
-    .map((tab) => ({ ...tab, parts: tab.parts.filter((part) => (!part.prices || canPrices) && (!part.comisiones || canComisiones) && (!part.needs || (accessAllows(access, part.needs) && moduleAllowed(part.needs)))) }))
+    .map((tab) => ({ ...tab, parts: tab.parts.filter((part) => (!part.prices || canPrices) && (!part.comisiones || canComisiones) && (!part.needs || roleSees(access, part.needs))) }))
     .filter((tab) => tab.parts.length > 0);
 }
 

@@ -72,6 +72,8 @@ export async function loadJsxModule(srcRelPath) {
     resolve: { extensions: [".jsx", ".js", ".mjs"] },
     transform: { define: DEFINE },
     onwarn: () => {}, // los warnings de rolldown (ej. "use client") no aportan nada acá
+    // 03/12: las hojas de estilo (import "./x.css") no hacen falta en las pruebas; rolldown ya no las empaqueta.
+    plugins: [{ name: "css-vacio", load(id) { return /\.css$/.test(id) ? { code: "", moduleType: "js" } : null; } }],
   });
   const { output } = await bundle.generate({ format: "esm" });
   await bundle.close();

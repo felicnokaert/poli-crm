@@ -9,11 +9,12 @@
 // - El renglón «IMPUESTO INTERNO» de las COT no es venta (isInternalTaxLine). Las notas de crédito restan (signo).
 // - Lo que no tiene costo, o tiene un costo que no cierra (más del doble de lo vendido o 11 veces menos), NO entra en
 //   la ganancia: se cuenta aparte para que se vea cuánto falta. Nunca se cuenta como 0.
-import { isInternalTaxLine } from './tax-lines.mjs';
+import { isNotSale, nonProductKind } from './non-product.mjs';
 import { isDraftComprobante } from './contabilium-draft.mjs';
 import { costForItem, normSku, skusOfItem } from './sku-cost.mjs';
 import { canalOf, CANALES, companyName } from './gerencia-model.mjs';
 
+const titleRubro = (value = '') => { const text = String(value || '').trim().replace(/\s+/g, ' '); return text ? text.charAt(0).toUpperCase() + text.slice(1).toLowerCase() : ''; };
 const round2 = (value) => Math.round((Number(value) || 0) * 100) / 100;
 // Un costo «no cierra» si es más del doble de lo vendido o lo vendido es más de 11 veces el costo (casi siempre un
 // costo por kilo contra una venta por unidad, un servicio como «Mano de obra» o un costo en otra moneda).
@@ -52,13 +53,16 @@ function unitCostUsd(cost, rate) {
   return null;
 }
 
-const empty = () => ({ venta: 0, ventaMedida: 0, costo: 0, comision: 0, envio: 0, ganancia: 0, sinCosto: 0, revisar: 0, productos: new Set(), productosSinCosto: new Set() });
+const empty = () => ({ venta: 0, ventaMedida: 0, costo: 0, comision: 0, envio: 0, ganancia: 0, sinCosto: 0, revisar: 0, servicios: 0, productos: new Set(), productosSinCosto: new Set() });
 function addTo(map, key, row, extra = {}) {
   if (!map.has(key)) map.set(key, { ...empty(), ...extra });
   addRow(map.get(key), row);
 }
 function addRow(entry, row) {
   entry.venta += row.venta;
+  // 03/12: envíos, fletes, mano de obra y servicios suman en la venta pero no son productos: van aparte (no son
+  // «sin costo» ni «costo a revisar»).
+  if (row.status === 'servicio') { entry.servicios += row.venta; return; }
   if (row.sku) entry.productos.add(row.sku);
   if (row.status === 'ok') {
     entry.ventaMedida += row.venta; entry.costo += row.costo; entry.comision += row.comision; entry.envio += row.envio; entry.ganancia += row.ganancia;
@@ -69,7 +73,7 @@ function finish(entry) {
   return {
     ...entry,
     venta: round2(entry.venta), ventaMedida: round2(entry.ventaMedida), costo: round2(entry.costo), comision: round2(entry.comision), envio: round2(entry.envio), ganancia: round2(entry.ganancia),
-    sinCosto: round2(entry.sinCosto), revisar: round2(entry.revisar),
+    sinCosto: round2(entry.sinCosto), revisar: round2(entry.revisar), servicios: round2(entry.servicios),
     margen: entry.ventaMedida > 0 ? Math.round((entry.ganancia / entry.ventaMedida) * 1000) / 10 : null,
     cobertura: entry.venta !== 0 ? Math.round((entry.ventaMedida / entry.venta) * 100) : null,
     productos: entry.productos.size, productosSinCosto: entry.productosSinCosto.size,
@@ -81,10 +85,13 @@ function finish(entry) {
  * items: renglones de contabilium_items. costs: Map SKU normalizado → { cost, currency, source } (v_costo_sku).
  * rate: dólar BNA. rates: mlRates(). families: Map SKU → familia del catálogo. shopifyFee: comisión de cobro (0 a 1).
  */
-export function periodProfit({ comprobantes = [], items = [], costs = new Map(), rate = 0, rates = { bySku: new Map(), overall: {} }, families = new Map(), shopifyFee = 0 } = {}) {
+// 03/12: marked = SKU marcados como «No es producto» (Stock → Clasificar); stockFamilies = familia cargada en Stock →
+// Clasificar (stock_sku_config.familia). Familia: catálogo > Stock > rubro de Contabilium > «Sin familia».
+export const SERVICE_FAMILY = 'Servicios y envíos';
+export function periodProfit({ comprobantes = [], items = [], costs = new Map(), rate = 0, rates = { bySku: new Map(), overall: {} }, families = new Map(), shopifyFee = 0, marked = null, stockFamilies = new Map() } = {}) {
   const linesOf = new Map();
   for (const item of items) {
-    if (isInternalTaxLine(item)) continue;
+    if (isNotSale(item, marked)) continue; // impuesto interno y ajustes: no son venta
     const key = `${item.company}|${item.comprobante_id}`;
     if (!linesOf.has(key)) linesOf.set(key, []);
     linesOf.get(key).push(item);
@@ -101,7 +108,7 @@ export function periodProfit({ comprobantes = [], items = [], costs = new Map(),
       const sku = normSku(line.codigo);
       const key = `${canal}|${comp.company}|${sku || `sin-codigo:${String(line.nombre || '').trim().toLowerCase()}`}`;
       const sign = Number(line.signo) || 1;
-      const entry = groups.get(key) || { canal, company: comp.company, sku, nombre: String(line.nombre || '').trim(), cantidad: 0, venta: 0 };
+      const entry = groups.get(key) || { canal, company: comp.company, sku, nombre: String(line.nombre || '').trim(), rubro: String(line.rubro || '').trim(), servicio: nonProductKind(line, marked) === 'servicio', cantidad: 0, venta: 0 };
       entry.cantidad += sign * (Number(line.cantidad) || 0);
       entry.venta += sign * (Number(line.neto_usd) || 0);
       groups.set(key, entry);
@@ -110,7 +117,9 @@ export function periodProfit({ comprobantes = [], items = [], costs = new Map(),
   // 2) Costo, comisión y envío de cada grupo.
   const rows = [];
   for (const group of groups.values()) {
-    const row = { ...group, venta: round2(group.venta), costoUnitario: null, costo: 0, comision: 0, envio: 0, ganancia: 0, status: 'ok', motivo: '', familia: families.get(group.sku) || 'Sin familia', estimado: false };
+    const familia = families.get(group.sku) || stockFamilies.get(group.sku) || titleRubro(group.rubro) || 'Sin familia';
+    const row = { ...group, venta: round2(group.venta), costoUnitario: null, costo: 0, comision: 0, envio: 0, ganancia: 0, status: 'ok', motivo: '', familia, estimado: false };
+    if (group.servicio) { row.status = 'servicio'; row.familia = SERVICE_FAMILY; row.motivo = 'Servicio o envío (no es producto)'; rows.push(row); continue; }
     if (!group.sku) { row.status = 'sin-costo'; row.motivo = 'Sin código en la factura'; rows.push(row); continue; }
     const found = costForItem({ sku: group.sku, title: group.nombre }, costs);
     const unit = unitCostUsd(found.cost, rate);
@@ -157,7 +166,10 @@ export function periodProfit({ comprobantes = [], items = [], costs = new Map(),
   const sortByVenta = (list) => list.sort((a, b) => Math.abs(b.venta) - Math.abs(a.venta));
   const missing = sortByVenta(rows.filter((row) => row.status === 'sin-costo').map((row) => ({ ...row })));
   const review = sortByVenta(rows.filter((row) => row.status === 'revisar').map((row) => ({ ...row })));
-  const skus = new Set(rows.filter((row) => row.sku).map((row) => row.sku));
+  const services = sortByVenta(rows.filter((row) => row.status === 'servicio').map((row) => ({ ...row })));
+  // Qué hay en «Sin familia» (Felipe 03/12: «USD 59.174 es mucho, mostrá qué hay ahí»).
+  const sinFamilia = sortByVenta(rows.filter((row) => row.familia === 'Sin familia' && row.status !== 'servicio').map((row) => ({ ...row })));
+  const skus = new Set(rows.filter((row) => row.sku && row.status !== 'servicio').map((row) => row.sku));
   const skusSinCosto = new Set(rows.filter((row) => row.sku && row.status === 'sin-costo').map((row) => row.sku));
   return {
     rows,
@@ -165,7 +177,7 @@ export function periodProfit({ comprobantes = [], items = [], costs = new Map(),
     byCompany: sortByVenta([...byCompany.values()].map(finish)),
     byFamily: sortByVenta([...byFamily.values()].map(finish)),
     total: finish(total),
-    missing, review,
+    missing, review, services, sinFamilia,
     productos: { total: skus.size, conCosto: skus.size - skusSinCosto.size, sinCosto: skusSinCosto.size },
     sinDetalle,
     comisionMl: rates.overall || {},

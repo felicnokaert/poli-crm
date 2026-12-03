@@ -1,3 +1,4 @@
+import { withFastColumns } from "./seller-stats-data.js";
 // Lectura y escritura de Comisiones (Gerencia → Comisiones). Lógica: src/commissions.mjs. Tablas:
 // supabase/migrations/20261203_comisiones.sql. Si las tablas todavía no existen, todo lo de leer devuelve
 // { missing: true } y la pantalla calcula igual (simulación, sin guardar).
@@ -47,12 +48,16 @@ export async function saveScheme(supabase, scheme, who = "") {
  */
 export async function loadSales(supabase, { from, period }) {
   const to = monthBounds(period).to;
-  const comprobantes = await readPages(() => supabase.from("contabilium_comprobantes")
-    .select("company,id,tipo,numero,fecha,cliente,total,saldo,synced_at,vendedor,origen:raw->>Origen")
-    .gte("fecha", from).lte("fecha", to).not("numero", "like", DRAFT_NUMBER).not("vendedor", "is", null).order("id"));
-  const items = await readPages(() => supabase.from("contabilium_items")
-    .select("company,comprobante_id,codigo,nombre,signo,neto_usd,rubro,canal")
-    .gte("fecha", from).lte("fecha", to).or("canal.is.null,canal.neq.ml").order("comprobante_id").order("linea"));
+  // 03/12 (velocidad): comprobantes y renglones a la vez (antes, uno atrás del otro).
+  const [comprobantes, items] = await Promise.all([
+    // Con la migración 20261203_gerencia_rapida la columna `origen` ya viene calculada (sin abrir el JSON de cada uno).
+    withFastColumns((fast) => readPages(() => supabase.from("contabilium_comprobantes")
+      .select(`company,id,tipo,numero,fecha,cliente,total,saldo,synced_at,vendedor,${fast ? "origen" : "origen:raw->>Origen"}`)
+      .gte("fecha", from).lte("fecha", to).not("numero", "like", DRAFT_NUMBER).not("vendedor", "is", null).order("id").order("company"))),
+    readPages(() => supabase.from("contabilium_items")
+      .select("company,comprobante_id,codigo,nombre,signo,neto_usd,rubro,canal")
+      .gte("fecha", from).lte("fecha", to).or("canal.is.null,canal.neq.ml").order("comprobante_id").order("company").order("linea")),
+  ]);
   return { comprobantes, items };
 }
 

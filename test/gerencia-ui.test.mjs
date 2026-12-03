@@ -41,7 +41,8 @@ test('Gerencia: el depósito ve solo Reclamos y sin pestañas muestra el aviso',
 
 function fakeSupabase(tables, rpcRows = []) {
   return {
-    rpc: async () => ({ data: rpcRows, error: null }),
+    // 03/12: las funciones gerencia_* son de la migración 20261203 (sin aplicar): acá «no existen» y se prueba el respaldo.
+    rpc: async (name) => (/^gerencia_/.test(name) ? { data: null, error: { code: 'PGRST202', message: `Could not find the function public.${name}` } } : { data: rpcRows, error: null }),
     from(table) {
       const chain = {
         select() { return chain; }, order() { return chain; }, gte() { return chain; }, lte() { return chain; }, eq() { return chain; }, range() { return chain; }, not() { return chain; }, neq() { return chain; }, or() { return chain; }, is() { return chain; }, lt() { return chain; }, like() { return chain; }, in() { return chain; }, limit() { return chain; },
@@ -107,8 +108,8 @@ test('Resumen: números clave de la empresa, sin «Qué atender hoy»', async ()
     await waitFor(() => assert.match(document.querySelector('.gerencia-resumen').textContent, /\$ 1\.000/));
     const text = document.querySelector('.gerencia-resumen').textContent;
     assert.match(text, /Nos deben/);
-    assert.match(text, /1 productos/);
-    assert.match(text, /A pagar a proveedores/);
+    assert.match(text, /1 producto/);
+    assert.ok(!/A pagar a proveedores/.test(text), '03/12: sin fuente, no se muestra');
     assert.ok(!/Qué atender hoy|Resumen de la semana/.test(text));
   } finally { cleanup(); }
 });

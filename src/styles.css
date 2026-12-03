@@ -3105,6 +3105,14 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .clasif { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
 .clasif-barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; min-width: 0; }
 .clasif-barra .segmented { flex-wrap: wrap; max-width: 100%; }
+/* 03/12: lista central de «No es producto» */
+.clasif-noprod { border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); padding: 8px 12px; margin: 8px 0; background: var(--color-white); }
+.clasif-noprod summary { cursor: pointer; font-weight: 700; min-height: 32px; display: flex; align-items: center; }
+.clasif-noprod-add { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.clasif-noprod-add input { flex: 1 1 180px; min-width: 0; }
+.clasif-noprod-list { list-style: none; margin: 6px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 4px 12px; }
+.clasif-noprod-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 3px 0; border-bottom: 1px dashed var(--color-border-light); min-width: 0; }
+.clasif-noprod-list code { font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .clasif-masivo { min-width: 0; }
 .clasif-masivo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-panel-bg); position: sticky; top: 0; z-index: 5; }
 .clasif-masivo select, .clasif-masivo input { min-height: 40px; }
@@ -3542,6 +3550,100 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .agent-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* ── Gerencia → Resumen v4 (03/12, Felipe: «¿vos creés que dan ganas de verlo?») ─────────────────────────────── */
+.ger-res { display: grid; gap: 14px; }
+.ger-res-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; }
+.ger-res-head h2 { margin: 0; font: 800 20px/1.2 'Manrope', 'DM Sans', system-ui, sans-serif; }
+.ger-res-head p { margin: 2px 0 0; }
+.ger-res-head .gerencia-period { width: auto; }
+.ger-res-hero { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 12px; }
+.ger-hero { display: grid; gap: 8px; align-content: start; padding: 16px 18px; border: 1px solid var(--color-border-light); border-radius: var(--radius-xl); background: var(--color-white); min-width: 0; box-shadow: 0 1px 2px rgba(0, 0, 0, .04); }
+.ger-stat-label { font-size: var(--fs-xs); font-weight: 700; letter-spacing: .02em; color: var(--color-text-gray); }
+.ger-hero-value { font: 800 clamp(26px, 4.2vw, 38px)/1.05 'Manrope', 'DM Sans', system-ui, sans-serif; letter-spacing: -.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ger-stat-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: var(--fs-sm); min-width: 0; }
+.ger-delta { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-sm); font-weight: 800; font-variant-numeric: tabular-nums; padding: 2px 8px; border-radius: var(--radius-pill); white-space: nowrap; }
+.ger-delta small { font-weight: 600; opacity: .8; }
+.ger-delta.is-good { color: #166534; background: #dcfce7; }
+.ger-delta.is-bad { color: #9b1c1c; background: #fde2e2; }
+.ger-delta.is-flat { color: var(--color-text-gray); background: var(--color-bg-soft); font-weight: 600; }
+.ger-arrow { flex: none; }
+.ger-bars-wrap { margin: 6px 0 0; display: grid; gap: 4px; }
+.ger-bars { display: flex; align-items: flex-end; gap: 4px; height: 64px; }
+.ger-bars i { flex: 1 1 0; min-width: 0; border-radius: 3px 3px 0 0; background: #d9dadd; transform-origin: bottom; animation: ger-grow .5s cubic-bezier(.16, 1, .3, 1) both; }
+.ger-bars i.is-best { background: #9a9ca1; }
+.ger-bars i.is-now { background: var(--brand-red); }
+.ger-bars.is-loading i { background: var(--color-bg-soft); animation: ger-pulse 1.2s ease-in-out infinite alternate; }
+.ger-bars-wrap figcaption { display: flex; justify-content: space-between; gap: 8px; font-size: var(--fs-xs); color: var(--color-text-gray); }
+.ger-bars-wrap figcaption span:nth-child(2) { text-align: center; }
+@keyframes ger-grow { from { transform: scaleY(.15); opacity: .4; } to { transform: scaleY(1); opacity: 1; } }
+@keyframes ger-pulse { from { opacity: .55; } to { opacity: 1; } }
+.gerencia-canal-bar.is-big { height: 12px; border-radius: 6px; }
+.ger-canal-list { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 6px; }
+.ger-canal-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(32px, auto) auto; align-items: center; gap: 6px 8px; font-size: var(--fs-sm); }
+@media (max-width: 420px) { .ger-canal-list li { font-size: var(--fs-xs); gap: 4px 6px; } .ger-canal-list .ger-delta { padding: 1px 6px; font-size: var(--fs-xs); } }
+.ger-canal-list strong { font-variant-numeric: tabular-nums; }
+.ger-canal-list .muted { text-align: right; }
+.ger-dot { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.ger-dot i { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--color-text-gray); }
+.ger-dot i.is-directo { background: var(--canal-directo); }
+.ger-dot i.is-shopify { background: var(--canal-shopify); }
+.ger-dot i.is-ml { background: var(--canal-ml); }
+.ger-companies { display: grid; gap: 5px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--color-border-light); }
+.ger-company { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: var(--fs-xs); }
+.ger-company strong { font-variant-numeric: tabular-nums; }
+.ger-company-bar { height: 6px; border-radius: 3px; background: var(--color-bg-soft); overflow: hidden; }
+.ger-company-bar i { display: block; height: 100%; background: var(--brand-charcoal); border-radius: 3px; }
+.ger-res-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.ger-stat { display: grid; gap: 5px; align-content: start; padding: 12px 14px; border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); background: var(--color-white); min-width: 0; }
+.ger-stat-value { font: 800 22px/1.15 'Manrope', 'DM Sans', system-ui, sans-serif; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ger-stat.is-warn { border-color: #e9b97a; }
+.ger-stat.is-bad { border-color: #f0a3a3; }
+.ger-stat.is-bad .ger-stat-value { color: var(--color-danger-text, #b42318); }
+.ger-stat.is-ok .ger-stat-value { color: #166534; }
+.ger-pill { display: inline-flex; padding: 2px 8px; border-radius: var(--radius-pill); font-size: var(--fs-xs); font-weight: 700; }
+.ger-pill.is-warn { background: #fff1d6; color: #7a4a00; }
+.ger-skel { display: block; height: 14px; border-radius: 6px; background: var(--color-bg-soft); animation: ger-pulse 1.2s ease-in-out infinite alternate; }
+.ger-skel + .ger-skel { margin-top: 2px; }
+.ger-res-foot { display: grid; gap: 4px; border-top: 1px solid var(--color-border-light); padding-top: 10px; }
+.ger-res-foot p { margin: 0; }
+.ger-history { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; }
+.ger-history-bar { flex: 0 0 120px; height: 6px; border-radius: 3px; background: var(--color-bg-soft); overflow: hidden; }
+.ger-history-bar i { display: block; height: 100%; background: var(--canal-directo); }
+/* Ventas → Por vendedor: desglose plegable por empresa y punto de venta */
+.ger-row-toggle { appearance: none; display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 4px 0; min-height: 32px; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.ger-row-toggle svg { transition: transform .15s ease; color: var(--color-text-gray); flex: none; }
+.ger-row-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+.ger-row-toggle:focus-visible { outline: 2px solid var(--brand-red); outline-offset: 2px; border-radius: 4px; }
+.gerencia-table tr.ger-detail-row td { background: var(--color-panel-bg); white-space: normal; padding: 6px 10px 10px; }
+.ger-detail-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.ger-detail-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(90px, auto); align-items: baseline; gap: 4px 12px; padding: 4px 0; border-bottom: 1px dashed var(--color-border-light); }
+.ger-detail-list li:last-child { border-bottom: 0; }
+.ger-detail-list .num { text-align: right; font-variant-numeric: tabular-nums; }
+.ger-detail-list + .ger-detail-list { margin-top: 8px; }
+.ger-team-sellers { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 4px; }
+.ger-team-sellers li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 4px 0; border-bottom: 1px solid var(--color-border-light); }
+.ger-team-sellers li .muted { grid-column: 1 / -1; }
+@media (max-width: 860px) {
+  .ger-res-hero { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .ger-res-head .gerencia-period { width: 100%; }
+  .ger-res-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .ger-stat { padding: 10px; }
+  .ger-stat-value { font-size: 18px; }
+  .ger-hero { padding: 14px; }
+  .ger-bars { height: 52px; gap: 3px; }
+  .ger-canal-list li { grid-template-columns: minmax(0, 1fr) auto 38px; }
+  .ger-canal-list li .ger-delta { grid-column: 2 / -1; justify-self: end; }
+  .gerencia .gerencia-table tr.ger-detail-row { display: block; }
+  .gerencia .gerencia-table tr.ger-detail-row td { display: block; }
+  .gerencia .gerencia-table tr.ger-detail-row td::before { display: none; }
+  .ger-detail-list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .ger-detail-list li > :last-child { grid-column: 1 / -1; text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ger-bars i, .ger-bars.is-loading i, .ger-skel { animation: none; }
+}
 /* 03/12 (Felipe): Equipo → Fichero */
 .fichero { display: grid; gap: 12px; }
 .fichero-cabeza .panel-head { align-items: flex-start; gap: 8px; flex-wrap: wrap; }

@@ -56,11 +56,24 @@ test('periodProfit: venta − costo − comisión y envío de ML; directa sin co
   assert.equal(result.byCompany.find((row) => row.id === 'POLIOCHO').ganancia, 10);
 });
 
-test('periodProfit: un costo que no cierra (mano de obra por kilo) va a revisar y no entra en la ganancia', () => {
+test('periodProfit: la mano de obra es un servicio (03/12): suma en la venta pero no va a revisar ni a la ganancia', () => {
   const result = periodProfit({
     comprobantes: [{ company: 'POLIPLAST', id: 1, tipo: 'FCA', numero: '0006-00000009' }],
     items: [{ company: 'POLIPLAST', comprobante_id: 1, codigo: 'MO', nombre: 'MANO DE OBRA', signo: 1, cantidad: 1000, neto_usd: 2200 }],
     costs, rate: 1450, rates,
+  });
+  assert.equal(result.review.length, 0);
+  assert.equal(result.services.length, 1);
+  assert.equal(result.total.ganancia, 0);
+  assert.equal(result.total.servicios, 2200);
+  assert.equal(result.total.venta, 2200);
+});
+
+test('periodProfit: un costo que no cierra va a revisar y no entra en la ganancia', () => {
+  const result = periodProfit({
+    comprobantes: [{ company: 'POLIPLAST', id: 1, tipo: 'FCA', numero: '0006-00000009' }],
+    items: [{ company: 'POLIPLAST', comprobante_id: 1, codigo: 'PU-618-220', nombre: 'Poliol', signo: 1, cantidad: 1000, neto_usd: 2200 }],
+    costs: new Map([['PU-618-220', { cost: 100, currency: 'USD' }]]), rate: 1450, rates,
   });
   assert.equal(result.review.length, 1);
   assert.match(result.review[0].motivo, /más alto/);

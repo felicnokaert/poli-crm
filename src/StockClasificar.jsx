@@ -8,6 +8,8 @@ import { ZonasDeposito } from "./logistica/ZonasDeposito.jsx";
 import { opcionesZonas, zonasEnUso } from "./logistica/zonas-deposito.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
 import { SKU_INTERRUPTOR } from "./tambores.mjs";
+import { forgetNonProductMarks } from "./non-product-data.js";
+import { NON_PRODUCT_LABEL, nonProductList } from "./non-product.mjs";
 import { CAMPOS_CAJA, TIPOS, completarPaquete, revisarPaquete, UNIDADES, aplicarCambio, clasificado, desglose, filaParaGuardar, filtrarClasificar, filtrarMas, normSku, opcionesPresentacion, sugerirUnidad, tipoDe } from "./stock-clasificar.mjs";
 
 // 02/12 (Diego, OK de Felipe): Stock → «Clasificar». Por cada SKU de la hoja (con los mismos filtros de arriba):
@@ -95,8 +97,9 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
     setGuardando(cambios.length > 1 ? `Guardando ${cambios.length}…` : "Guardando…");
     const { error: e } = await supabase.from("stock_sku_config").upsert(cambios.map(({ sku, fila }) => filaParaGuardar(sku, fila, who)), { onConflict: "sku" });
     setGuardando("");
-    if (e) { setConfig(antes); setAviso(/row-level|permission|policy/i.test(e.message || "") ? "No se guardó: solo un administrador puede clasificar." : /caja_|paquete_|unidades_por_caja|es_tambor|es_maquina|stock_minimo|demora_dias/.test(e.message || "") ? "No se guardó: falta crear en la base las columnas nuevas (lo aprueba Felipe)." : `No se guardó: ${e.message}`); return false; }
+    if (e) { setConfig(antes); setAviso(/tipo_check/i.test(e.message || "") ? "No se guardó: «No es producto» necesita un cambio en la base que todavía no se aplicó (lo aprueba Felipe)." : /row-level|permission|policy/i.test(e.message || "") ? "No se guardó: solo un administrador puede clasificar." : /caja_|paquete_|unidades_por_caja|es_tambor|es_maquina|stock_minimo|demora_dias/.test(e.message || "") ? "No se guardó: falta crear en la base las columnas nuevas (lo aprueba Felipe)." : `No se guardó: ${e.message}`); return false; }
     setAviso(cambios.length > 1 ? `Listo: ${cambios.length} productos clasificados.` : "");
+    if (cambios.some(({ fila }) => "tipo" in (fila || {}))) forgetNonProductMarks();
     return true;
   }
   const cambiar = (row, cambio) => {
@@ -162,6 +165,7 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
         {guardando ? <span className="muted small" role="status">{guardando}</span> : null}
         <button type="button" className="ghost" onClick={completarZipnova} title="Alto, ancho, largo y peso del paquete de envío (Zipnova), solo donde están vacíos">📦 Completar medidas del paquete (Zipnova)</button>
       </div>
+      <NoProductoPanel config={config} onAdd={(sku) => guardar([{ sku, fila: { ...(config.get(normSku(sku)) || {}), tipo: "no_producto" } }])} onRemove={(sku) => guardar([{ sku, fila: { ...(config.get(normSku(sku)) || {}), tipo: null } }])} />
       {/* 02/12: «solo lo tildado» se prende cuando Diego termina de tildar (apagado, un tilde no esconde el resto) */}
       <div className="clasif-interruptores" role="group" aria-label="Usar solo lo tildado">
         {[["conteo", "Conteo"], ["dosificado", "Dosificado"]].map(([campo, label]) => {
@@ -176,7 +180,7 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
         <span className="muted small">Apagado: lo destildado no aparece y el resto sigue igual. Prendelo cuando termines de tildar.</span>
       </div>
       <div className="clasif-filtros" role="group" aria-label="Filtrar">
-        <select value={filtros.tipo} onChange={(e) => setFiltros({ ...filtros, tipo: e.target.value })} aria-label="Tipo"><option value="">Tipo: todos</option><option value="producto">Producto</option><option value="combo">Combo / kit</option></select>
+        <select value={filtros.tipo} onChange={(e) => setFiltros({ ...filtros, tipo: e.target.value })} aria-label="Tipo"><option value="">Tipo: todos</option><option value="producto">Producto</option><option value="combo">Combo / kit</option><option value="no_producto">No es producto</option></select>
         <select value={filtros.zona} onChange={(e) => setFiltros({ ...filtros, zona: e.target.value, pasillo: "" })} aria-label="Zona"><option value="">Zona: todas</option><option value="-">Sin zona</option>{opcionesUbic.zonas.map((z) => <option key={z.codigo} value={z.codigo}>{z.nombre && z.nombre !== `Zona ${z.codigo}` ? `${z.codigo} · ${z.nombre}` : `Zona ${z.codigo}`}</option>)}</select>
         {filtros.zona && filtros.zona !== "-" ? <select value={filtros.pasillo} onChange={(e) => setFiltros({ ...filtros, pasillo: e.target.value })} aria-label="Pasillo"><option value="">Pasillo: todos</option>{(opcionesUbic.pasillos[filtros.zona] || []).map((p) => <option key={p} value={p}>Pasillo {p}</option>)}</select> : null}
         <select value={filtros.um} onChange={(e) => setFiltros({ ...filtros, um: e.target.value })} aria-label="Unidad"><option value="">Unidad: todas</option><option value="-">Sin unidad</option>{UNIDADES.map((u) => <option key={u} value={u}>{u}</option>)}</select>
@@ -381,4 +385,39 @@ function NumeroCampo({ valor, etiqueta, guardar }) {
   useEffect(() => { setV(valor ?? ""); }, [valor]);
   return <input type="number" inputMode="decimal" min={0} className="clasif-ubic-inp" value={v} aria-label={etiqueta} onChange={(e) => setV(e.target.value)}
     onBlur={() => { if (String(v) !== String(valor ?? "")) guardar(v); }} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />;
+}
+
+// 03/12 (Felipe: «el ranking tiene AJUSTE, envíos, flete, mano de obra…»): UNA lista central de lo que no es producto.
+// La fija (non-product.mjs) se ve; lo que marca un administrador se suma o se quita acá aunque el código no esté en la
+// hoja de stock (FLETE, MO-…). Lo usan el ranking, la ganancia y Gerencia.
+function NoProductoPanel({ config, onAdd, onRemove }) {
+  const [codigo, setCodigo] = useState("");
+  const lista = useMemo(() => nonProductList(config), [config]);
+  const marcados = lista.filter((row) => row.origen === "marcado");
+  const agregar = async (event) => {
+    event.preventDefault();
+    const sku = normSku(codigo);
+    if (!sku) return;
+    if (await onAdd(sku)) setCodigo("");
+  };
+  return (
+    <details className="clasif-noprod">
+      <summary>No es producto: {lista.length} códigos ({marcados.length} marcados acá)</summary>
+      <p className="muted small">Envíos, fletes, mano de obra, servicios por m², ajustes e impuesto interno. No entran al ranking, ni a la ganancia por producto, ni a Gerencia como producto (los servicios sí suman en ventas; los ajustes y el impuesto interno no).</p>
+      <form className="clasif-noprod-add" onSubmit={agregar}>
+        <input value={codigo} onChange={(event) => setCodigo(event.target.value)} placeholder="Código (ej. FLETE-2)" aria-label="Código que no es producto" />
+        <button type="submit" className="secondary" disabled={!codigo.trim()}>Marcar como «No es producto»</button>
+      </form>
+      <ul className="clasif-noprod-list">
+        {lista.map((row) => (
+          <li key={row.sku}>
+            <code>{row.sku}</code>
+            <span className="muted small">{NON_PRODUCT_LABEL[row.clase] || "Servicio o envío"}{row.origen === "fijo" ? " · lista fija" : ""}</span>
+            {row.origen === "marcado" ? <button type="button" className="ghost small" onClick={() => onRemove(row.sku)} aria-label={`Quitar ${row.sku} de «No es producto»`}>Quitar</button> : <span />}
+          </li>
+        ))}
+      </ul>
+      <p className="muted small">Además se reconocen por el nombre: «mano de obra», «flete», «envío», «viáticos», «seña de trabajo», «aplicación … x m²» e «impuesto interno».</p>
+    </details>
+  );
 }

@@ -1,7 +1,7 @@
 // 02/12 · Gerencia: una sola pantalla que junta lo que sirve para gerencia, con submódulos «gerencia.<id>» por perfil.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GERENCIA_TABS, GERENCIA_SUBMODULES, gerenciaTabsFor, monthCompare, sellerPeriod, sellerTotals, summaryFrom } from '../src/gerencia-tabs.mjs';
+import { GERENCIA_TABS, GERENCIA_SUBMODULES, gerenciaTabsFor, roleSees, monthCompare, sellerPeriod, sellerTotals, summaryFrom } from '../src/gerencia-tabs.mjs';
 import { SUBMODULES, GERENCIA_KEYS } from '../src/poliplast-app-plan.mjs';
 import { accessAllows, childKey, moduleTree, toggleRoleAccess } from '../src/team-access.mjs';
 import { loadJsxModule } from './helpers/load-jsx.mjs';
@@ -54,8 +54,13 @@ test('si al perfil le sacan el módulo de origen, esa parte no aparece en Gerenc
   const changes = toggleRoleAccess({}, 'gerencia', 'facturacion');
   const admin = gerenciaTabsFor({ role: 'gerencia', roleChanges: changes }).find((tab) => tab.id === 'administracion');
   assert.deepEqual(admin.parts.map((part) => part.id), ['tesoreria', 'terceros']);
-  const noCanales = gerenciaTabsFor({ role: 'gerencia' }, (module) => module !== 'mercadolibre');
-  assert.ok(!noCanales.some((tab) => tab.id === 'canales'));
+  // 03/12: lo que se saca a mano POR PERSONA (el menú) ya no apaga partes de Gerencia (a David se le sacaron Ventas,
+  // Facturación… del menú y el Resumen le quedaba solo con el stock). Para que no vea una pestaña se le saca la pestaña.
+  const david = gerenciaTabsFor({ role: 'gerencia', overrides: { sales: false, facturacion: false, recibos: false, etiquetas: false, stock: false } });
+  assert.deepEqual(david.map((tab) => tab.id), tabIds({ role: 'gerencia' }, false));
+  assert.ok(roleSees({ role: 'gerencia', overrides: { sales: false } }, 'sales'));
+  const sinCanales = gerenciaTabsFor({ role: 'gerencia', overrides: { 'gerencia.canales': false } });
+  assert.ok(!sinCanales.some((tab) => tab.id === 'canales'));
 });
 
 test('períodos y comparación del mes', () => {

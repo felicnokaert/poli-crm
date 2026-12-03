@@ -5,10 +5,10 @@ import { useMemo, useState } from "react";
 import { arToday } from "./ar-date.mjs";
 import { money } from "./billing-view.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
-import { defaultPick, despachosStats, preparadoresStats, recibosStats, resolvePeriod, sellerUsers, groupSellerRows } from "./gerencia-model.mjs";
-import { loadDespachos, loadPeriodSales, loadQuotes, loadReclamos, loadRecibosEquipo, loadScans, loadTeamUsers } from "./gerencia-data.js";
+import { defaultPick, despachosStats, preparadoresStats, recibosStats, resolvePeriod, sellerDirectory, groupSellerRows } from "./gerencia-model.mjs";
+import { loadDespachos, loadPeriodSales, loadQuotes, loadReclamos, loadRecibosEquipo, loadScans, loadSellersFast, loadTeamUsers } from "./gerencia-data.js";
 import { nombreOperario } from "./logistica/operarios.mjs";
-import { PeriodPicker, useLoad } from "./Gerencia.jsx";
+import { PeriodPicker, goToGerencia, useLoad } from "./Gerencia.jsx";
 
 const n = (value) => Number(value || 0).toLocaleString("es-AR");
 
@@ -32,8 +32,11 @@ export function GerenciaEquipo({ supabase = null, today = arToday() }) {
     return rows.length ? rows : null;
   } : null, key);
   const vendedores = useLoad(supabase && period ? async () => {
-    const [sales, team, quotes] = await Promise.all([loadPeriodSales(supabase, period), loadTeamUsers(supabase), loadQuotes(supabase, period.from, period.to)]);
-    const grouped = groupSellerRows(sales.rows, sellerUsers({ names: sales.names, emails: sales.emails, users: team.complete ? team.users : [] }));
+    // 03/12: las ventas salen de la base ya agrupadas si está la migración (si no, como antes) y quién es vendedor sigue
+    // la misma regla que Ventas → Por vendedor (Francisco y Nahuel van a «Otros»).
+    const [quick, team, quotes] = await Promise.all([loadSellersFast(supabase, period), loadTeamUsers(supabase), loadQuotes(supabase, period.from, period.to)]);
+    const sales = quick || await loadPeriodSales(supabase, period);
+    const grouped = groupSellerRows(sales.rows, sellerDirectory({ names: sales.names, emails: sales.emails, users: team.complete ? team.users : [] }));
     const byId = new Map((team.users || []).filter((user) => user.user_id).map((user) => [String(user.user_id), String(user.email).toLowerCase()]));
     const quotesBy = new Map();
     for (const quote of quotes) { const email = byId.get(String(quote.owner_id)); if (email) quotesBy.set(email, (quotesBy.get(email) || 0) + 1); }
@@ -67,14 +70,16 @@ export function GerenciaEquipo({ supabase = null, today = arToday() }) {
           </table></div>
         )}
       </Block>
-      <Block title="Vendedores" state={vendedores} empty="Sin ventas en el período." note={vendedores.data && !vendedores.data.quotesKnown ? "Presupuestos: hoy cada vendedor ve solo los suyos (falta el permiso para Gerencia, lo aprueba Felipe)." : "Ventas sin IVA de Contabilium."}>
+      <Block title="Vendedores" state={vendedores} empty="Sin ventas en el período." note={vendedores.data && !vendedores.data.quotesKnown ? "Presupuestos: hoy cada vendedor ve solo los suyos (falta el permiso para Gerencia, lo aprueba Felipe)." : ""}>
         {(data) => (
-          <div className="table-scroll"><table className="sales-history-table gerencia-table">
-            <thead><tr><th scope="col">Vendedor</th><th scope="col" className="num">Ventas</th><th scope="col" className="num">Dólares</th><th scope="col" className="num">Comprobantes</th><th scope="col" className="num">Clientes</th><th scope="col" className="num">Presupuestos</th></tr></thead>
-            <tbody>{data.rows.map((row) => (
-              <tr key={row.id} className={row.id === "otros" ? "is-otros" : ""}><td data-label="Vendedor"><strong>{row.name}</strong></td><td data-label="Ventas" className="num">{money(row.ars)}</td><td data-label="Dólares" className="num">{money(row.usd, "USD")}</td><td data-label="Comprobantes" className="num">{row.comprobantes}</td><td data-label="Clientes" className="num">{row.clients}</td><td data-label="Presupuestos" className="num">{row.presupuestos == null ? "—" : row.presupuestos}</td></tr>
-            ))}</tbody>
-          </table></div>
+          <>
+            <ul className="ger-team-sellers">
+              {data.rows.filter((row) => row.id !== "otros").map((row) => (
+                <li key={row.id}><strong>{row.name}</strong><span className="num">{money(row.usd, "USD")}</span><span className="muted small">{row.comprobantes} comp. · {row.clients} clientes{row.presupuestos != null ? ` · ${row.presupuestos} presupuestos` : ""}</span></li>
+              ))}
+            </ul>
+            <button type="button" className="secondary small" onClick={() => goToGerencia("ventas/vendedores")}>Ver el detalle en Ventas → Por vendedor</button>
+          </>
         )}
       </Block>
       <Block title="Administración (cobros)" state={administracion} empty="">

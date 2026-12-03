@@ -15,13 +15,13 @@ const ORDER = {
   line_items: [{ sku: 'PS-PU46-1', name: 'Espuma PU-46', quantity: 2, price: '15000.00' }],
 };
 
-function fakeStore(existing = new Set()) {
+function fakeStore(existing = new Set(), cuentas = ['felipe@grupopoliplast.com.ar']) {
   const log = [];
   return {
     log,
     insert: async (table, rows) => { log.push(['insert', table, rows[0].id]); if (existing.has(rows[0].id)) return { conflict: true }; existing.add(rows[0].id); return { conflict: false }; },
     update: async (table, filter, values) => log.push(['update', table, filter, values]),
-    select: async (path) => { log.push(['select', path]); return path.startsWith('gmail_accounts') ? [{ email: 'felipe@grupopoliplast.com.ar', refresh_token: 'r' }] : []; },
+    select: async (path) => { log.push(['select', path]); return path.startsWith('gmail_accounts') ? cuentas.filter((email) => path.includes(encodeURIComponent(email))).map((email) => ({ email, refresh_token: 'r' })) : []; },
   };
 }
 
@@ -55,7 +55,7 @@ test('el pedido del aviso trae cliente, envío y productos', () => {
   assert.equal(retiro.delivery, 'PICK_UP');
 });
 
-test('pedido nuevo: se guarda y sale un mail a Brenda e info@ desde la casilla de Felipe; repetido no vuelve a avisar', async () => {
+test('pedido nuevo: se guarda y sale un mail a Brenda e info@ (sin info@ conectada, desde la casilla de Felipe); repetido no vuelve a avisar', async () => {
   const store = fakeStore();
   const { http, sent } = fakeGmail();
   const body = Buffer.from(JSON.stringify(ORDER));
@@ -70,6 +70,15 @@ test('pedido nuevo: se guarda y sale un mail a Brenda e info@ desde la casilla d
   const again = await handleShopifyWebhook({ rawBody: body, headers }, store, env, http);
   assert.equal(again.body.existed, true);
   assert.equal(sent.length, 1);
+});
+
+test('03/12: con info@ conectada el aviso sale desde la casilla de la empresa', async () => {
+  const store = fakeStore(new Set(), ['felipe@grupopoliplast.com.ar', 'info@grupopoliplast.com.ar']);
+  const { http, sent } = fakeGmail();
+  const body = Buffer.from(JSON.stringify(ORDER));
+  await handleShopifyWebhook({ rawBody: body, headers: { 'x-shopify-hmac-sha256': sign(body), 'x-shopify-topic': 'orders/create' } }, store, env, http);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0], /From: info@grupopoliplast\.com\.ar/);
 });
 
 test('aviso sin firma válida, de prueba o cancelado', async () => {

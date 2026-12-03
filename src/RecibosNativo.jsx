@@ -1,24 +1,50 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { RECIBOS_TABS } from "./screen-tabs.mjs";
-import { AlertTriangle, ExternalLink } from "lucide-react";
+import { HelpCircle } from "lucide-react";
 import { supabase } from "./online.js";
 import { loadRecibosView } from "./recibos-direct.mjs";
-import { Pager, usePaged } from "./Pager.jsx";
-import { RECIBOS_LINKS, RECIBOS_URL } from "./poliplast-app-plan.mjs";
+import { Pager } from "./Pager.jsx";
 import { accessAllows } from "./team-access.mjs";
+import { RECIBOS_TABS } from "./screen-tabs.mjs";
+import { medioDePago } from "./cheque-format.mjs";
 
 const RecibosBandeja = lazy(() => import("./RecibosBandeja.jsx"));
+const CobrosCobranzas = lazy(() => import("./CobrosCobranzas.jsx"));
+const CobrosRecibos = lazy(() => import("./CobrosRecibos.jsx"));
+const CobrosCheques = lazy(() => import("./CobrosCheques.jsx"));
+const CobrosTerceros = lazy(() => import("./CobrosTerceros.jsx"));
+const CobrosCambio = lazy(() => import("./CobrosCambio.jsx"));
+const CobrosCajas = lazy(() => import("./CobrosCajas.jsx").then((m) => ({ default: m.CobrosCajas })));
+const CobrosSalidas = lazy(() => import("./CobrosCajas.jsx").then((m) => ({ default: m.CobrosSalidas })));
+const CobrosCierre = lazy(() => import("./CobrosCajas.jsx").then((m) => ({ default: m.CobrosCierre })));
+const CobrosConciliacion = lazy(() => import("./CobrosConciliacion.jsx").then((m) => ({ default: m.CobrosConciliacion })));
+const CobrosDiario = lazy(() => import("./CobrosConciliacion.jsx").then((m) => ({ default: m.CobrosDiario })));
+const CobrosCuentas = lazy(() => import("./CobrosDatos.jsx").then((m) => ({ default: m.CobrosCuentas })));
+const CobrosClientes = lazy(() => import("./CobrosDatos.jsx").then((m) => ({ default: m.CobrosClientes })));
+const extra = (name) => lazy(() => import("./CobrosExtras.jsx").then((m) => ({ default: m[name] })));
+const CobrosHoy = extra("CobrosHoy");
+const CobrosEntrenamiento = extra("CobrosEntrenamiento");
+const CobrosEnlaces = extra("CobrosEnlaces");
+const CobrosDiagnostico = extra("CobrosDiagnostico");
+const CobrosClaves = extra("CobrosClaves");
+const FaltaAlgo = extra("FaltaAlgo");
 
 // Recibos NATIVO (28/11, Felipe: «todo tiene que ser parte de Poliplast App»): los datos de PoliRecibos se ven acá,
 // con el diseño de la app. Desde el 02/12 se leen DIRECTO del esquema «recibos» de esta base con la sesión de la persona
 // (src/recibos-direct.mjs; la RLS decide quién ve). Solo lectura.
 // 03/12: «Por revisar» ya SUBE comprobantes, asigna cliente y confirma desde la app (src/RecibosBandeja.jsx); la lectura la
-// hace el motor de PoliRecibos por la API (RECIBOS_API_KEY). Armar la cobranza o emitir recibos todavía se hace en PoliRecibos.
+// hace el motor de PoliRecibos por la API (RECIBOS_API_KEY).
+// 03/12 (Felipe: «chau a los links de PoliRecibos»): TODO lo que eran links está acá como pestañas propias que escriben el
+// esquema «recibos» con la sesión de la persona: Cobranzas, Recibos, Cheques, Cajas, Salidas, Cierre, MASTIN y SERCOB,
+// Diferencia de cambio, Resumen, Conciliación, Cruce con el diario, Cuentas, Clientes y Pagos. La guía está en /guia/#cobros.
+// 03/12 (tarde): también Hoy, Entrenamiento (+ «¿Falta algo?» al pie), Enlaces de carga (página pública /subir/?t=…),
+// Diagnóstico de Contabilium y Claves de API (solo administradores) — src/CobrosExtras.jsx.
 
-// 03/12: pestañas y permisos en src/screen-tabs.mjs.
-const TABS = RECIBOS_TABS.map((tab) => [tab.id, tab.label]);
+const TAB_VIEWS = {
+  bandeja: RecibosBandeja, cobranzas: CobrosCobranzas, recibos: CobrosRecibos, cheques: CobrosCheques, cajas: CobrosCajas, salidas: CobrosSalidas,
+  cierre: CobrosCierre, terceros: CobrosTerceros, cambio: CobrosCambio, conciliacion: CobrosConciliacion, diario: CobrosDiario, cuentas: CobrosCuentas, clientes: CobrosClientes,
+  hoy: CobrosHoy, entrenamiento: CobrosEntrenamiento, enlaces: CobrosEnlaces, diagnostico: CobrosDiagnostico, claves: CobrosClaves,
+};
 const FORMS = { transferencia: "Transferencia", efectivo: "Efectivo", cheque: "Cheque", echeq: "E-cheq", deposito: "Depósito", retencion: "Retenciones", tarjeta: "Tarjeta", mercadopago: "Mercado Pago" };
-const CHEQUE_STATES = [["en_cartera", "En cartera"], ["depositado", "Depositado"], ["endosado", "Endosado"], ["acreditado", "Acreditado"], ["rechazado", "Rechazado"]];
 const PAGO_STATES = [["pendiente", "Pendiente"], ["confirmado", "Confirmado"], ["recibo_emitido", "Recibo emitido"]];
 const ars = (value) => `$ ${Math.round(Number(value) || 0).toLocaleString("es-AR")}`;
 const usd = (value) => `USD ${(Number(value) || 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -86,69 +112,11 @@ function Resumen() {
   );
 }
 
-function Cheques() {
-  const [estado, setEstado] = useState("en_cartera");
-  const state = useRecibos("cheques", { estado });
-  const cheques = state.data?.cheques || [];
-  const paged = usePaged(cheques, 25, estado);
-  const vencidos = cheques.filter((row) => row.alerta === "vencido").length;
-  const pronto = cheques.filter((row) => row.alerta === "vence_pronto").length;
-  const totalArs = cheques.reduce((sum, row) => sum + (Number(row.importe) || 0), 0);
-  return (
-    <>
-      <div className="billing-filters">
-        <select value={estado} onChange={(event) => setEstado(event.target.value)} aria-label="Estado"><option value="">Todos</option>{CHEQUE_STATES.map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select>
-        {cheques.length > 0 && <span className="small">{cheques.length} cheques · {ars(totalArs)}</span>}
-        {vencidos > 0 && <span className="purchasing-chip is-sin-stock"><AlertTriangle size={12} /> {vencidos} vencidos sin depositar</span>}
-        {pronto > 0 && <span className="purchasing-chip is-bajo">{pronto} vencen en 3 días</span>}
-      </div>
-      <Status state={state}>
-        {cheques.length === 0 ? <p className="muted">No hay cheques en ese estado.</p> : (
-          <div className="table-scroll"><table className="billing-table">
-            <thead><tr><th>Cobro</th><th>Cheque</th><th>Cliente</th><th>Empresa</th><th>Estado</th><th className="num">Importe</th></tr></thead>
-            <tbody>{paged.rows.map((row) => (
-              <tr key={row.id}>
-                <td data-label="Cobro">{day(row.fecha_pago)}{row.alerta ? <><br /><span className={`purchasing-chip ${row.alerta === "vencido" ? "is-sin-stock" : "is-bajo"}`}>{row.alerta === "vencido" ? `Venció hace ${Math.abs(row.dias_para_cobro)} d` : `En ${row.dias_para_cobro} d`}</span></> : null}</td>
-                <td data-label="Cheque">{row.electronico ? "E-cheq" : "Cheque"} {row.numero || ""}<br /><span className="muted small">{row.banco || ""}{row.librador ? ` · ${row.librador}` : ""}</span></td>
-                <td data-label="Cliente">{row.cliente || "—"}</td>
-                <td data-label="Empresa" className="small">{row.empresa || "—"}</td>
-                <td data-label="Estado" className="small">{label(CHEQUE_STATES, row.estado)}{row.endosado_a ? ` a ${row.endosado_a}` : ""}</td>
-                <td data-label="Importe" className="num">{ars(row.importe)}</td>
-              </tr>
-            ))}</tbody>
-          </table></div>
-        )}
-        {cheques.length > 0 && <Pager paged={paged} label="cheques" />}
-      </Status>
-    </>
-  );
-}
-
-function Cajas() {
-  const state = useRecibos("cajas", {});
-  const cajas = state.data?.cajas || [];
-  return (
-    <Status state={state}>
-      {cajas.length === 0 ? <p className="muted">No hay cajas activas.</p> : (
-        <div className="recibos-grid">
-          {cajas.map((row) => (
-            <article key={row.id} className="recibos-card recibos-caja">
-              <span className="muted small">{row.empresa || "Sin empresa"} · {row.tipo || "caja"}</span>
-              <strong>{row.nombre}</strong>
-              <span className={`recibos-saldo${Number(row.saldo) < 0 ? " is-negative" : ""}`}>{money(row.saldo, row.moneda)}</span>
-              <span className="muted small">{row.movimientos || 0} movimientos{row.ultimo_movimiento ? ` · último ${day(row.ultimo_movimiento)}` : ""}</span>
-            </article>
-          ))}
-        </div>
-      )}
-    </Status>
-  );
-}
-
 function Pagos() {
   const [estado, setEstado] = useState("pendiente");
+  const [tipo, setTipo] = useState("");
   const [page, setPage] = useState(1);
-  const params = useMemo(() => ({ estado, page, pageSize: 25 }), [estado, page]);
+  const params = useMemo(() => ({ estado, tipo, page, pageSize: 25 }), [estado, tipo, page]);
   const state = useRecibos("pagos", params);
   const total = state.data?.total || 0;
   const pages = Math.max(1, Math.ceil(total / 25));
@@ -158,6 +126,7 @@ function Pagos() {
     <>
       <div className="billing-filters">
         <select value={estado} onChange={(event) => { setEstado(event.target.value); setPage(1); }} aria-label="Estado"><option value="">Todos</option>{PAGO_STATES.map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select>
+        <select value={tipo} onChange={(event) => { setTipo(event.target.value); setPage(1); }} aria-label="Forma de pago"><option value="">Todas las formas</option>{Object.entries(FORMS).filter(([id]) => id !== "retencion").map(([id, text]) => <option key={id} value={id}>{id === "cheque" ? "Cheques (físicos)" : id === "echeq" ? "E-cheqs" : text}</option>)}</select>
       </div>
       <Status state={state}>
         {pagos.length === 0 ? <p className="muted">No hay pagos en ese estado.</p> : (
@@ -167,7 +136,7 @@ function Pagos() {
               <tr key={row.id}>
                 <td data-label="Fecha">{day(row.fecha_operacion)}</td>
                 <td data-label="Cliente">{row.cliente || <span className="muted">Sin asignar</span>}</td>
-                <td data-label="Forma" className="small">{FORMS[row.tipo] || row.tipo || "—"}{row.cuenta_destino ? <><br /><span className="muted">{row.cuenta_destino.banco} {row.cuenta_destino.cbu || ""}</span></> : null}</td>
+                <td data-label="Forma" className="small">{medioDePago(row) || FORMS[row.tipo] || row.tipo || "—"}{row.cuenta_destino ? <><br /><span className="muted">{row.cuenta_destino.banco} {row.cuenta_destino.cbu || ""}</span></> : null}</td>
                 <td data-label="Empresa" className="small">{row.empresa || "—"}</td>
                 <td data-label="Estado" className="small">{label(PAGO_STATES, row.estado)}</td>
                 <td data-label="Importe" className="num">{money(row.importe, row.moneda)}</td>
@@ -181,36 +150,34 @@ function Pagos() {
   );
 }
 
-export default function RecibosNativo({ access = null }) {
-  const tabs = TABS.filter(([, text]) => !access || accessAllows(access, "recibos", text));
-  const [tab, setTab] = useState(() => tabs[0]?.[0] || "resumen");
-  const showLinks = !access || accessAllows(access, "recibos", "Accesos a PoliRecibos");
-  const links = RECIBOS_LINKS;
+export default function RecibosNativo({ access = null, client = supabase }) {
+  const tabs = RECIBOS_TABS.map((item) => [item.id, item.label]).filter(([, text]) => !access || accessAllows(access, "recibos", text));
+  const [tab, setTab] = useState(() => {
+    try { const saved = sessionStorage.getItem("poliplast-cobros-tab"); if (tabs.some(([id]) => id === saved)) return saved; } catch { /* sin almacenamiento */ }
+    return tabs[0]?.[0] || "resumen";
+  });
+  const elegir = (id) => { setTab(id); try { sessionStorage.setItem("poliplast-cobros-tab", id); } catch { /* sin almacenamiento */ } };
+  const View = TAB_VIEWS[tab];
+  // En el celular las pestañas se deslizan: la elegida queda a la vista.
+  useEffect(() => {
+    try { document.querySelector(".cobros-tabs .selected")?.scrollIntoView({ inline: "center", block: "nearest" }); } catch { /* sin scroll */ }
+  }, [tab]);
   return (
     <div className="content-stack recibos-nativo">
       <section className="panel">
-        <h2 className="visually-hidden">Cobros</h2>
-        <div className="segmented" role="tablist" aria-label="Recibos">
-          {tabs.map(([id, text]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "selected" : ""} onClick={() => setTab(id)}>{text}</button>)}
+        <div className="cobros-head">
+          <h2 className="visually-hidden">Cobros</h2>
+          <div className="segmented cobros-tabs" role="tablist" aria-label="Recibos">
+            {tabs.map(([id, text]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "selected" : ""} onClick={() => elegir(id)}>{text}</button>)}
+          </div>
+          <a className="cobros-ayuda" href="/guia/#cobros" target="_blank" rel="noreferrer" aria-label="Guía de Cobros" title="Cómo se usa Cobros"><HelpCircle size={20} aria-hidden="true" /></a>
         </div>
-        {tab === "bandeja" && <Suspense fallback={<p className="muted">Cargando…</p>}><RecibosBandeja /></Suspense>}
+        {!tabs.length && <p className="muted">Tu usuario no tiene ninguna parte de Cobros habilitada. Pedísela a Felipe.</p>}
+        {View && <Suspense fallback={<p className="muted">Cargando…</p>}><View client={client} irA={(id) => tabs.some(([k]) => k === id) && elegir(id)} /></Suspense>}
         {tab === "resumen" && <Resumen />}
-        {tab === "cheques" && <Cheques />}
-        {tab === "cajas" && <Cajas />}
         {tab === "pagos" && <Pagos />}
+        {tabs.length > 0 && <Suspense fallback={null}><FaltaAlgo client={client} pagina={`cobros:${tab}`} /></Suspense>}
       </section>
-      {showLinks && <details className="panel recibos-acciones">
-        <summary>Armar la cobranza, emitir recibos y lo que todavía está en PoliRecibos</summary>
-        <p className="muted small">Subir comprobantes, asignar el cliente y confirmar ya se hace en «Por revisar». Lo demás, por ahora, en PoliRecibos (se abre en otra pestaña, con tu mail de la empresa). Se van a ir pasando a la app.</p>
-        <div className="recibos-grid">
-          {links.map(([name, path, text]) => (
-            <a key={path} className="recibos-card" href={`${RECIBOS_URL}${path}`} target="_blank" rel="noreferrer">
-              <strong>{name} <ExternalLink size={13} aria-hidden="true" /></strong>
-              <span className="muted small">{text}</span>
-            </a>
-          ))}
-        </div>
-      </details>}
     </div>
   );
 }

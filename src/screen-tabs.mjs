@@ -1,3 +1,4 @@
+import { COBROS_TABS } from './cobros-logic.mjs';
 // Pestañas REALES de cada pantalla (03/12, Felipe: «fijate que los módulos que sumás aparezcan en "Qué ve", porque a
 // veces no los veo»). Esta es la única lista: las pantallas dibujan sus pestañas desde acá y «Qué ve» (Equipo y cuentas
 // y Perfiles) arma sus casillas desde acá (SUBMODULES en poliplast-app-plan.mjs). test/que-ve-tabs.test.mjs falla si
@@ -51,7 +52,7 @@ export const PRODUCT_TABS = [t('productos', 'Productos'), t('mejoras', 'Mejoras'
 // módulos propios (se ven como pestañas de Stock).
 export const STOCK_TABS = [t('hoja', 'Hoja', null), t('clasificar', 'Clasificar'), t('revision', 'Ajustar / Revisar'), t('deposito3d', 'Depósito 3D', null), t('full', 'FULL', 'Full'), t('productos', 'Productos y kits')];
 
-export const RECIBOS_TABS = [t('bandeja', 'Por revisar'), t('resumen', 'Resumen'), t('cheques', 'Cheques'), t('cajas', 'Cajas'), t('pagos', 'Pagos')];
+export const RECIBOS_TABS = COBROS_TABS.map(([id, label]) => t(id, label)); // 03/12: todo PoliRecibos (src/cobros-logic.mjs)
 export const GASTOS_TABS = [t('lista', 'Gastos'), t('tablero', 'Tablero'), t('categorias', 'Categorías')];
 export const ACADEMY_TABS = [t('products', 'Productos'), t('sell', 'Cómo vender'), t('competition', 'Competencia'), t('team', 'Equipo'), t('practice', 'Práctica'), t('technical', 'Fichas técnicas')];
 export const RRHH_TABS = [t('personas', 'Personas'), t('organigrama', 'Organigrama'), t('vacaciones', 'Vacaciones'), t('indumentaria', 'Indumentaria'), t('sueldos', 'Sueldos y horas')];
@@ -63,7 +64,6 @@ export const PERMISSION_TABS = {
   quoter: ['Precios y condiciones'],
   stock: ['Se termina (columna y filtro)'],
   compras: ['Leer documento del proveedor (IA)', 'Comparar con la factura (IA)'],
-  recibos: ['Accesos a PoliRecibos'],
 };
 
 // Rótulos de «Qué ve» de una lista de pestañas (sin las que no son permiso).

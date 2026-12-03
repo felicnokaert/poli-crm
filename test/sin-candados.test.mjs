@@ -18,9 +18,9 @@ const CASOS = [
   ['tasks', 'Automatizaciones'],
   ['stock', 'Productos y kits'],
   ['gastos', 'Categorías'],
-  ['fichero', ''],
+  ['rrhh', 'Fichero'],
 ];
-const KEY = { prospecting: 'prospecting', 'map:Prospectos': 'map.prospectos', 'mercadolibre:Publicidad': 'mercadolibre.dinero', 'tasks:Automatizaciones': 'tasks.automatizaciones', 'stock:Productos y kits': 'stock.productos-y-kits', 'gastos:Categorías': 'gastos.categorias', fichero: 'fichero' };
+const KEY = { prospecting: 'prospecting', 'map:Prospectos': 'map.prospectos', 'mercadolibre:Publicidad': 'mercadolibre.dinero', 'tasks:Automatizaciones': 'tasks.automatizaciones', 'stock:Productos y kits': 'stock.productos-y-kits', 'gastos:Categorías': 'gastos.categorias', 'rrhh:Fichero': 'rrhh.fichero' };
 const keyOf = (module, child) => KEY[child ? `${module}:${child}` : module];
 
 test('sin candados: ninguna nota de «Qué ve» bloquea la casilla', () => {
@@ -87,7 +87,8 @@ test('sin candados: todas las casillas están en «Qué ve» con su nota de ayud
       assert.match(byId[module].childInfo[child]?.note || '', /oculto de fábrica/, `${module} → ${child}`);
     } else assert.match(byId[module].note, /oculto de fábrica/, module);
   }
-  assert.equal(byId.fichero.note, 'oculto de fábrica; Felipe y RRHH lo ven siempre');
+  assert.ok(!byId.fichero, 'el Fichero ya no es un módulo aparte: es RRHH → Fichero');
+  assert.match(byId.rrhh.childInfo.Fichero.note, /Felipe lo ve siempre/);
 });
 
 test('sin candados: las pantallas respetan el tilde (Automatizaciones, Categorías, Productos y kits)', async () => {
@@ -109,13 +110,13 @@ test('sin candados: el servidor también respeta el tilde (Productos y kits en C
   assert.ok(isLogisticsAdmin('brenda@grupopoliplast.com.ar', [{ module: 'stock.productos-y-kits', allowed: true }]));
   assert.ok(!isLogisticsAdmin('brenda@grupopoliplast.com.ar', []));
   const store = (rows) => ({ select: async () => rows });
-  assert.equal(await ficheroTildado('diegoraul@grupopoliplast.com.ar', store([{ allowed: true }])), true);
+  assert.equal(await ficheroTildado('diegoraul@grupopoliplast.com.ar', store([{ module: 'rrhh.fichero', allowed: true }])), true);
   assert.equal(await ficheroTildado('brenda@grupopoliplast.com.ar', store([])), false);
   assert.equal(await ficheroTildado('', store([{ allowed: true }])), false);
 });
 
 test('sin candados: las migraciones nuevas existen y no borran datos', () => {
-  for (const name of ['20261203_fichero_tildado.sql', '20261203_sin_candados.sql']) {
+  for (const name of ['20261203_fichero_tildado.sql', '20261203_sin_candados.sql', '20261203_rrhh_fichero_pestana.sql']) {
     const sql = readFileSync(new URL(`../supabase/migrations/${name}`, import.meta.url), 'utf8');
     assert.doesNotMatch(sql, /\bdelete\s+from\b|\btruncate\b|\bdrop\s+table\b/i, name);
   }

@@ -5,6 +5,8 @@
 
 export const TIPOS = ['Entrada', 'Salida almuerzo', 'Vuelta almuerzo', 'Salida'];
 // 03/12 (Felipe): 500 m a la redonda del depósito = «en el depósito»; más lejos, aviso «a X m de Depósito …».
+// Planilla del fichero (la misma que lee lib/fichero.mjs, FICHERO_SHEET_ID). Solo para el enlace de los pasos de Felipe.
+export const FICHERO_PLANILLA_URL = 'https://docs.google.com/spreadsheets/d/1zZxRP_M42EivMfPWHJnQBXtvuwMymzA61CKKc5DOtC0/edit';
 export const REGLAS_FICHERO = { entrada: '08:00', tolerancia: 10, salida: '16:00', distancia: 500 };
 
 const sinAcento = (s = '') => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();

@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, Download, FileDown, GitBranch, HeartPulse, Pencil, Plus, Printer, Shirt, UserPlus, Users, Wallet, X } from "lucide-react";
+import { CalendarDays, Download, FileDown, GitBranch, HeartPulse, Pencil, Plus, Printer, Shirt, UserPlus, Users, Wallet, X, Clock } from "lucide-react";
 import { arToday } from "./ar-date.mjs";
 import { useDialogFocus } from "./use-dialog-focus.js";
 import { AREAS, DEPOSITOS, ESTADOS_LEGAJO, UNIDADES, arbol, areaTone, creaCirculo, enOrganigrama, grupos, organigramaSvg, roles } from "./rrhh-org.mjs";
 import { ESTADOS, contarDias, corresponden, fechaCorta, hastaPara, obligatorios, revisarPedido, saldo, superposiciones, ventana } from "./rrhh-vacaciones.mjs";
 import { RRHH_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { useFeriados, useRrhhData } from "./rrhh-data.js";
+import { Fichero } from "./Fichero.jsx";
 import { ESTADOS_LICENCIA, TIPOS, TIPO_IDS, licenciaActual, revisarLicencia, sugerir, textoEstadoLicencia } from "./rrhh-licencias.mjs";
 
 // RRHH (3/12, Felipe: «quiero ORDEN en RRHH»). Legajos, organigrama editable, vacaciones (CCT 797/22 + LCT), indumentaria
 // y el plan de horas extras y sueldos. Lo ven solo Felipe y los lectores de RRHH (lo decide la base: puede_ver_rrhh).
 // 03/12: pestañas y permisos en src/screen-tabs.mjs (RRHH_TABS); acá solo el ícono de cada una.
-const ICONS = { personas: Users, organigrama: GitBranch, vacaciones: CalendarDays, licencias: HeartPulse, indumentaria: Shirt, sueldos: Wallet };
+const ICONS = { personas: Users, organigrama: GitBranch, vacaciones: CalendarDays, licencias: HeartPulse, indumentaria: Shirt, sueldos: Wallet, fichero: Clock };
 const TAB_KEY = "poliplast-rrhh-tab";
 const BASE_KEY = "poliplast-rrhh-base";
 const PRENDAS = ["Remera", "Pantalón", "Camisa", "Buzo", "Campera", "Calzado de seguridad", "Guantes", "Anteojos", "Protector auditivo", "Mameluco"];
@@ -30,12 +31,37 @@ const antiguedadTexto = (ingreso, hoy) => {
   return `${anios} ${anios === 1 ? "año" : "años"}${meses % 12 ? ` y ${meses % 12} m` : ""}`;
 };
 
-export function Rrhh({ supabase, email = "", demo = null, allowsTab = null }) {
+// 03/12 (Felipe): «Fichero» es una pestaña de RRHH que ven solo Felipe y a quien se la tilden (fichero). Quien tiene el
+// tilde pero NO es lector de RRHH (soloFichero) ve solo esa pestaña: no se leen legajos, sueldos ni vacaciones.
+export function Rrhh({ soloFichero = false, ...props }) {
+  return soloFichero ? <RrhhSoloFichero {...props} /> : <RrhhCompleto {...props} />;
+}
+
+function FicheroPane({ supabase, online = true, owner = false, demo = null }) {
+  if (demo) return <Fichero demo={demo} esFelipe={owner} />;
+  return online && supabase ? <Fichero supabase={supabase} esFelipe={owner} /> : <section className="panel"><p className="muted">El Fichero necesita conexión con la base.</p></section>;
+}
+
+function RrhhSoloFichero({ supabase, fichero = false, ficheroOwner = false, ficheroOnline = true, demo = null }) {
+  if (!fichero) return <section className="panel"><p className="muted">No tenés RRHH habilitado.</p></section>;
+  return (
+    <div className="rrhh">
+      <section className="panel rrhh-head">
+        <h2>RRHH · Fichero</h2>
+        <p className="muted small">Entradas y salidas del equipo. Lo ven Felipe y a quien él se lo habilite.</p>
+      </section>
+      <FicheroPane supabase={supabase} online={ficheroOnline} owner={ficheroOwner} demo={demo?.fichero} />
+    </div>
+  );
+}
+
+function RrhhCompleto({ supabase, email = "", demo = null, allowsTab = null, fichero = false, ficheroOwner = false, ficheroOnline = true }) {
   const live = useRrhhData(demo ? null : supabase, !demo);
   const [demoState, setDemoState] = useState(demo);
   const store = demo ? demoStore(demoState, setDemoState) : live;
   const [pickedTab, setTabState] = useState(() => readLocal(TAB_KEY, "personas"));
-  const tabs = visibleTabs(RRHH_TABS, allowsTab);
+  // El Fichero no sale de «Qué ve» de RRHH sino de su propio permiso (ni los administradores lo ven solos).
+  const tabs = visibleTabs(RRHH_TABS, allowsTab).filter((item) => item.id !== "fichero" || fichero);
   const tab = tabs.some((item) => item.id === pickedTab) ? pickedTab : tabs[0]?.id || "";
   const setTab = (value) => { setTabState(value); writeLocal(TAB_KEY, value); };
   const hoy = demo?.hoy || arToday();
@@ -91,6 +117,7 @@ export function Rrhh({ supabase, email = "", demo = null, allowsTab = null }) {
       {tab === "licencias" && <Licencias store={store} hoy={hoy} feriados={feriados} />}
       {tab === "indumentaria" && <Indumentaria store={store} hoy={hoy} />}
       {tab === "sueldos" && <SueldosPlan />}
+      {tab === "fichero" && <FicheroPane supabase={supabase} online={ficheroOnline} owner={ficheroOwner} demo={demo?.fichero} />}
       {editando ? <LegajoEditor legajo={editando} legajos={legajos} licencias={licencias} hoy={hoy} onClose={() => setEditando(null)} onSave={async (row) => { const r = await store.saveLegajo(row); if (r.ok) setEditando(null); return r; }} /> : null}
     </div>
   );

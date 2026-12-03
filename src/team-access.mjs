@@ -18,14 +18,26 @@ export const childKey = (module, label) => {
 // 02/12: «gerencia» también (una cuenta sin perfil no la ve).
 // 03/12: «tambores» y «fichero» también (antes iban por una lista fija en App.jsx y no figuraban en «Qué ve»).
 // 03/12 (Felipe: «sacá los candados»): Prospección también (antes «solo Felipe» por código).
-export const NEW_MODULES = new Set(['gerencia', 'etiquetas', 'conteo', 'dosificado', 'recibos', 'facturacion', 'compras', 'gastos', 'deposito3d', 'tambores', 'fichero', 'prospecting']);
+export const NEW_MODULES = new Set(['gerencia', 'etiquetas', 'conteo', 'dosificado', 'recibos', 'facturacion', 'compras', 'gastos', 'deposito3d', 'tambores', 'prospecting']);
 
 // 03/12 (Felipe: «no me pongas el candado; habilito el módulo según lo que le sirva a cada uno»): lo que antes era
 // «solo Felipe» ya no tiene candado: arranca OCULTO para todos (también para los otros administradores) y se habilita
 // tildándolo en «Qué ve» (module_access = true). Felipe (access.owner) lo ve siempre. Los submódulos de esta lista
 // además están en OPT_IN (poliplast-app-plan.mjs). Lo que era «solo administradores» (Automatizaciones, Productos y
 // kits, Categorías de gastos) va en OPT_IN: los administradores lo ven siempre y al resto se le tilda.
-export const OWNER_KEYS = new Set(['prospecting', 'map.prospectos', 'mercadolibre.dinero', 'fichero']);
+export const OWNER_KEYS = new Set(['prospecting', 'map.prospectos', 'mercadolibre.dinero', 'rrhh.fichero']);
+
+// 03/12 (Felipe: «el Fichero que lo tengan habilitado Felipe y Diego nomás; que esté en RRHH»): pestaña RRHH → Fichero.
+// Lo ve Felipe (owner) y a quien se lo tilden en «Qué ve» (module_access rrhh.fichero = true). Los lectores de RRHH NO
+// lo ven solos. Hasta aplicar la migración 20261203_rrhh_fichero_pestana.sql vale el tilde viejo «fichero» (mismo criterio
+// en lib/fichero.mjs y en la base: puede_ver_fichero).
+export const FICHERO_KEY = 'rrhh.fichero';
+export function ficheroPermitido(access = {}) {
+  if (access.owner) return true;
+  const overrides = access.overrides || {};
+  if (FICHERO_KEY in overrides) return overrides[FICHERO_KEY] === true;
+  return overrides.fichero === true;
+}
 
 // 02/12 (Felipe): Conteo real y Dosificado (elegir quién sos y sumar) son herramientas de Expedición y del jefe de
 // depósito. A nadie más le sirven, ni a los administradores: no les aparecen salvo que se los tilden a mano o miren

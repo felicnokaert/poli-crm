@@ -7,7 +7,7 @@ import { buildNotifications } from '../src/notifications.mjs';
 import { NOTIFY_GROUPS } from '../src/notification-prefs.mjs';
 import { filtrarTM, depositosDe } from '../src/tambores.mjs';
 import { filaFichaje, filasFichajes, tableroFichero, minutosDelDia, lunesDe, horaNormal, lugarTexto, REGLAS_FICHERO } from '../src/fichero.mjs';
-import { FICHERO_RANGE, serviceAccount, syncFichero, puedeVerRrhh, rangoFichajes, leerFichajes } from '../lib/fichero.mjs';
+import { FICHERO_RANGE, serviceAccount, syncFichero, puedeVerFichero, rangoFichajes, leerFichajes } from '../lib/fichero.mjs';
 import { PG_CRON_ALLOWED } from '../lib/pg-cron-auth.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -137,15 +137,23 @@ test('Fichero (servidor): lee SOLO la hoja Fichajes, nunca Usuarios', async () =
   assert.equal(sinClave.falta, 'credenciales');
 });
 
-test('Fichero: lo ven Felipe y los lectores de RRHH; corre por pg_cron; pestaña de Equipo', async () => {
-  const store = { select: async () => [{ lectores: ['Diego@grupopoliplast.com.ar'] }] };
-  assert.equal(await puedeVerRrhh('felipe@grupopoliplast.com.ar', store), true);
-  assert.equal(await puedeVerRrhh('diego@grupopoliplast.com.ar', store), true);
-  assert.equal(await puedeVerRrhh('juan@grupopoliplast.com.ar', store), false);
+test('Fichero: solo Felipe y a quien se lo tilden (no los lectores de RRHH); corre por pg_cron; pestaña de RRHH', async () => {
+  // 03/12 (Felipe: «que lo tengan habilitado Felipe y Diego nomás; que esté en RRHH»).
+  const rows = { 'diegoraul@grupopoliplast.com.ar': [{ module: 'rrhh.fichero', allowed: true }], 'viejo@grupopoliplast.com.ar': [{ module: 'fichero', allowed: true }], 'quitado@grupopoliplast.com.ar': [{ module: 'fichero', allowed: true }, { module: 'rrhh.fichero', allowed: false }] };
+  const store = { select: async (path) => rows[decodeURIComponent(/email=eq\.([^&]+)/.exec(path)?.[1] || '')] || [] };
+  assert.equal(await puedeVerFichero('felipe@grupopoliplast.com.ar', store), true);
+  assert.equal(await puedeVerFichero('diegoraul@grupopoliplast.com.ar', store), true);
+  assert.equal(await puedeVerFichero('viejo@grupopoliplast.com.ar', store), true, 'tilde viejo hasta aplicar la migración');
+  assert.equal(await puedeVerFichero('quitado@grupopoliplast.com.ar', store), false, 'manda el tilde nuevo');
+  assert.equal(await puedeVerFichero('karen@grupopoliplast.com.ar', store), false, 'lectora de RRHH sin tilde');
   assert.ok(PG_CRON_ALLOWED.has('fichero'));
   const sidebar = readFileSync(new URL('../src/AppSidebar.jsx', import.meta.url), 'utf8');
-  assert.match(sidebar, /fichero: "team"/);
-  assert.match(sidebar, /team: \[\["team", "Equipo y cuentas"\], \["fichero", "Fichero"\]\]/);
+  assert.doesNotMatch(sidebar, /\["fichero", "Fichero"\]/);
+  const tabs = readFileSync(new URL('../src/screen-tabs.mjs', import.meta.url), 'utf8');
+  assert.match(tabs, /t\('fichero', 'Fichero'\)\]/);
+  const migration = readFileSync(new URL('../supabase/migrations/20261203_rrhh_fichero_pestana.sql', import.meta.url), 'utf8');
+  assert.doesNotMatch(migration.replace(/--.*$/gm, ''), /puede_ver_rrhh/);
+  assert.match(migration, /'rrhh\.fichero'/);
 });
 
 test('Full (Yuliani): semanas que alcanza, cuánto reponer y cada cuánto, alertas', () => {

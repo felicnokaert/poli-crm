@@ -3988,6 +3988,33 @@ a.cobros-link { text-decoration: none; }
 }
 .clasif-dep-ubic { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; }
 
+/* 03/12: Radar de oportunidades de Mercado Libre (Gerencia → Radar ML, Mercado Libre → Mercado → Radar). */
+.ml-radar { display: grid; gap: 12px; min-width: 0; }
+.ml-radar-kpis .gerencia-kpi { text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.ml-radar-kpis .gerencia-kpi.is-selected { border-color: var(--color-success); box-shadow: inset 0 0 0 1px var(--color-success); }
+.ml-radar-faltan ul { margin: 4px 0 0; padding-left: 18px; }
+.ml-radar-tools input[type="search"] { width: 100%; max-width: 420px; }
+.ml-radar-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 10px; }
+.ml-radar-card { display: grid; gap: 6px; align-content: start; margin: 0; min-width: 0; border-left: 4px solid var(--color-border-light); }
+.ml-radar-card.is-alto { border-left-color: var(--color-success); }
+.ml-radar-card.is-medio { border-left-color: #d98a35; }
+.ml-radar-card header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.ml-radar-card h3 { margin: 0; font-size: var(--fs-md, 16px); overflow-wrap: anywhere; }
+.ml-radar-card p { margin: 0; overflow-wrap: anywhere; }
+.ml-radar-kind { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 800; background: #ededee; color: #444; }
+.ml-radar-kind.is-good { background: var(--color-success-bg); color: var(--color-success); }
+.ml-radar-kind.is-warn { background: #fff1d6; color: #7a5200; }
+.ml-radar-kind.is-bad { background: var(--color-danger-bg); color: var(--color-danger-text); }
+.ml-radar-score { font-weight: 800; font-size: 18px; }
+.ml-radar-score small { font-weight: 600; font-size: var(--fs-xs); color: var(--color-text-gray); margin-left: 2px; }
+.ml-radar-score.is-alto { color: var(--color-success); }
+.ml-radar-todo { padding: 8px 10px; border-radius: var(--radius-sm); background: var(--color-bg-soft); }
+.ml-radar-impact a { white-space: nowrap; }
+
+/* 03/12: RRHH → Fichero, pasos para conectar la planilla (solo Felipe). */
+.fichero-pasos { display: grid; gap: 6px; }
+.fichero-pasos ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.fichero-pasos code { overflow-wrap: anywhere; }
 /* Ventas → Mostrador (3/12) */
 .mostrador-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .mostrador-head .segmented { max-width: 100%; overflow-x: auto; }

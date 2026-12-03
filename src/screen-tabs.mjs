@@ -36,13 +36,13 @@ export const ML_SECTIONS = [
   { key: 'resumen', label: 'Resumen', leaves: ['resumen'], permission: 'resumen' },
   { key: 'publicaciones', label: 'Publicaciones', leaves: ['publicaciones', 'preguntas', 'full', 'mejorar'], permission: 'publicaciones' },
   { key: 'sku', label: 'SKU', leaves: ['sku'], permission: 'publicaciones' },
-  { key: 'mercado', label: 'Mercado', leaves: ['competencia', 'tendencias'], permission: 'mercado' },
+  { key: 'mercado', label: 'Mercado', leaves: ['competencia', 'tendencias', 'radar'], permission: 'mercado' }, // 03/12: Radar (src/MlRadar.jsx)
   { key: 'dinero', label: 'Publicidad', leaves: ['publicidad'], permission: 'dinero' },
 ];
 export const ML_TABS = [
   t('resumen', 'Resumen'),
   t('publicaciones', 'Publicaciones', 'Publicaciones (todas, lo que preguntan, Full y SKU)'),
-  t('mercado', 'Mercado', 'Mercado (competencia y tendencias)'),
+  t('mercado', 'Mercado', 'Mercado (competencia y tendencias)'), // rótulo = clave guardada: no cambiar (también trae el Radar)
   t('dinero', 'Publicidad'),
 ];
 
@@ -56,7 +56,9 @@ export const STOCK_TABS = [t('hoja', 'Hoja', null), t('clasificar', 'Clasificar'
 export const RECIBOS_TABS = COBROS_TABS.map(([id, label]) => t(id, label)); // 03/12: todo PoliRecibos (src/cobros-logic.mjs)
 export const GASTOS_TABS = [t('lista', 'Gastos'), t('tablero', 'Tablero'), t('categorias', 'Categorías')];
 export const ACADEMY_TABS = [t('products', 'Productos'), t('sell', 'Cómo vender'), t('competition', 'Competencia'), t('team', 'Equipo'), t('practice', 'Práctica'), t('technical', 'Fichas técnicas')];
-export const RRHH_TABS = [t('personas', 'Personas'), t('organigrama', 'Organigrama'), t('vacaciones', 'Vacaciones'), t('licencias', 'Licencias'), t('indumentaria', 'Indumentaria'), t('sueldos', 'Sueldos y horas')];
+export const RRHH_TABS = [t('personas', 'Personas'), t('organigrama', 'Organigrama'), t('vacaciones', 'Vacaciones'), t('licencias', 'Licencias'), t('indumentaria', 'Indumentaria'), t('sueldos', 'Sueldos y horas'), t('fichero', 'Fichero')];
+// 03/12 (Felipe: «el Fichero que lo tengan Felipe y Diego nomás; que esté en RRHH»): «Fichero» es pestaña de RRHH
+// (permiso rrhh.fichero, oculto de fábrica: ni los lectores de RRHH lo ven solos).
 export const DOSIF_TABS = [t('cargar', 'Cargar'), t('kits', 'Kits'), t('registros', 'Registros'), t('resumen', 'Resumen')];
 export const CONTEO_TABS = [t('contar', 'Contar', null), t('admin', 'Administración')];
 
@@ -103,7 +105,7 @@ export const QUE_VE_INFO = {
   facturacion: { note: 'además lo controla la base' },
   recibos: { note: 'además lo controla la base' },
   rrhh: { note: 'además lo controla la base: solo lectores de RRHH (Karen y Diego)' },
-  fichero: { note: 'oculto de fábrica; Felipe y RRHH lo ven siempre' },
+  'rrhh.fichero': { note: 'oculto de fábrica; Felipe lo ve siempre y a quien se lo tilden (ej. Diego). Los lectores de RRHH no lo ven solos; quien no es lector de RRHH ve solo esta pestaña' },
   tambores: { note: 'pestaña de Stock' },
   deposito3d: { note: 'pestaña de Stock' },
   conteo: { note: 'Expedición y Jefe de depósito' },
@@ -123,5 +125,4 @@ export const QUE_VE_EXTRA = [
   ['Depósito', 'tambores', 'Tambores y máquinas'],
   ['Depósito', 'deposito3d', 'Depósito 3D'],
   ['Administración', 'rrhh', 'RRHH'],
-  ['Configuración', 'fichero', 'Fichero (entradas y salidas)'],
 ];

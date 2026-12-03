@@ -7,6 +7,7 @@ import { MlFixPanel } from "./MlFixPanel.jsx";
 import { MlCompetition, MlTrends } from "./MlCompetition.jsx";
 import { MlEconomics } from "./MlEconomics.jsx";
 import { MlSku } from "./MlSku.jsx";
+import { MlRadar } from "./MlRadar.jsx";
 import { MlFull, useFullAvailable } from "./MlFull.jsx";
 import { RefreshButton } from "./RefreshButton.jsx";
 import { useLiveTables } from "./hooks/useLiveTables.js";
@@ -46,7 +47,7 @@ function Trend({ value }) {
   );
 }
 
-const LEAF_LABELS = { resumen: "Resumen", publicaciones: "Todas las publicaciones", preguntas: "Lo que preguntan", full: "Full", mejorar: "Qué mejorar", sku: "SKU", competencia: "Competencia", tendencias: "Tendencias", publicidad: "Publicidad" };
+const LEAF_LABELS = { resumen: "Resumen", publicaciones: "Todas las publicaciones", preguntas: "Lo que preguntan", full: "Full", mejorar: "Qué mejorar", sku: "SKU", competencia: "Competencia", tendencias: "Tendencias", radar: "Radar de oportunidades", publicidad: "Publicidad" };
 
 // Lo que más preguntan y no está en la descripción (consejo del asistente de Mercado Libre). Se calcula al
 // tocar el botón: trae las preguntas y las descripciones de las activas con 3+ preguntas.
@@ -470,6 +471,7 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
       {items && items.length > 0 && tab === "preguntas" && <FaqGaps supabase={supabase} items={items} seller={seller} nickname={nickname} />}
       {items && items.length > 0 && tab === "full" && <MlFull seller={seller} nickname={nickname} supabase={supabase} />}
       {items && items.length > 0 && tab === "competencia" && <MlCompetition supabase={supabase} session={session} isAdmin={isAdmin} items={items} nickname={nickname} />}
+      {items && items.length > 0 && tab === "radar" && <MlRadar supabase={supabase} />}
       {items && items.length > 0 && tab === "tendencias" && <MlTrends supabase={supabase} session={session} isAdmin={isAdmin} items={items} />}
       {items && items.length > 0 && tab === "publicaciones" && <MlEconomics supabase={supabase} session={session} isAdmin={isAdmin} items={items} seller={seller} nickname={nickname} part="restock" />}
       {items && items.length > 0 && tab === "publicaciones" && (

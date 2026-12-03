@@ -3430,7 +3430,9 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .agent-answers small { color: var(--brand-gray); font-size: var(--fs-xs); }
 @media (max-width: 560px) {
   .agent-item-head { grid-template-columns: minmax(0, 1fr) auto; }
-  .agent-item-head .agent-actions { grid-column: 1 / -1; justify-self: end; }
+  .agent-item-head > :first-child { grid-column: 1 / -1; }
+  .agent-item-head .agent-line-strong { white-space: normal; }
+  .agent-item-head .agent-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .agent-question-row { flex-wrap: wrap; }
   .agent-question-row input { flex-basis: 100%; }
   .agent-grid { grid-template-columns: minmax(0, 1fr); }

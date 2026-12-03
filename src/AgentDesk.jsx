@@ -224,7 +224,7 @@ function AgentCard({ agent, profile, summary, open, onOpen, onFilter, canWrite, 
       <div className="agent-card-head">
         <div>
           <strong>{agent.name}</strong>
-          <small className="agent-line">{agent.role} · {agent.stage}</small>
+          <small className="agent-line" title={`${agent.role} · ${agent.stage}`}>{agent.role} · {agent.stage}</small>
         </div>
         <label className="agent-switch" title={active ? "Activo: trabaja y propone" : "Apagado: no propone nada"}>
           <input type="checkbox" checked={active} disabled={!canWrite} onChange={(event) => onSave({ activo: event.target.checked })} />
@@ -233,7 +233,7 @@ function AgentCard({ agent, profile, summary, open, onOpen, onFilter, canWrite, 
       </div>
       <p className="agent-watch">{agent.watches}</p>
       <dl className="agent-facts">
-        <div><dt>Hoy hizo</dt><dd className="agent-line">{summary.lastDone ? summary.lastDone.titulo : agent.id === "tesorero" ? "Todavía no corrió hoy." : "Todavía no trabaja solo."}</dd></div>
+        <div><dt>Hoy hizo</dt><dd className="agent-line" title={summary.lastDone?.titulo || ""}>{summary.lastDone ? summary.lastDone.titulo : agent.id === "tesorero" ? "Todavía no corrió hoy." : "Todavía no trabaja solo."}</dd></div>
         <div><dt>Propone</dt><dd>{summary.pending ? <button type="button" className="agent-link" onClick={onFilter}>{summary.pending} pendientes{summary.important ? ` · ${summary.important} importantes` : ""}</button> : "Nada pendiente"}</dd></div>
         <div><dt>Pregunta</dt><dd>{summary.openQuestions ? `${summary.openQuestions} abiertas` : `${summary.answers.length} de ${agent.questions.length} respondidas`}</dd></div>
       </dl>

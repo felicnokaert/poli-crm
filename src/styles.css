@@ -3746,6 +3746,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .rrhh-saldo { gap: 2px 8px; }
   .rrhh-saldo small { display: none; }
   .rrhh-talles { grid-template-columns: minmax(0, 1fr); }
+}
 /* Gerencia → Comisiones (3/12) */
 .comisiones .comis-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-bottom: 8px; }
 .comisiones .comis-field { display: grid; gap: 4px; font-size: var(--fs-sm); min-width: 0; }

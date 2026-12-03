@@ -3581,3 +3581,169 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .full-plan-tabla .stock-full-estado.warn { background: var(--color-amber-bg); color: var(--color-amber-text); }
 .full-plan-tabla .stock-full-estado.info { color: var(--color-blue-mid); }
 .full-plan-tabla tr.fila-alta td:first-child, .full-plan-tabla tr.fila-media td:first-child { padding-left: 10px; }
+/* 03/12 RRHH (Administración → RRHH): legajos, organigrama, vacaciones, indumentaria. Color por área con --tone. */
+.rrhh { display: grid; gap: 14px; min-width: 0; }
+.rrhh .tone-dir { --tone: #1f2937; }
+.rrhh .tone-ventas { --tone: #c81e25; }
+.rrhh .tone-mkt { --tone: #7c3aed; }
+.rrhh .tone-adm { --tone: #0f766e; }
+.rrhh .tone-vd { --tone: #2563eb; }
+.rrhh .tone-mdp { --tone: #d97706; }
+.rrhh .tone-otro { --tone: #6b7280; }
+.rrhh-head-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.rrhh-head h2 { margin: 0; font: 800 22px 'Manrope', 'DM Sans', system-ui, sans-serif; }
+.rrhh-head p { margin: 4px 0 0; }
+.rrhh-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.rrhh-kpis button { display: grid; gap: 2px; text-align: left; padding: 12px 14px; min-height: 64px; border: 1px solid var(--color-border-light); border-radius: var(--radius-xl); background: var(--color-panel-bg); color: inherit; font: inherit; cursor: pointer; }
+.rrhh-kpis button:hover { border-color: var(--color-border); }
+.rrhh-kpis strong { font: 800 24px 'Manrope', 'DM Sans', system-ui, sans-serif; line-height: 1.1; }
+.rrhh-kpis span { font-size: var(--fs-sm); color: var(--color-text-muted); }
+.rrhh-kpis button.is-alert strong { color: var(--brand-red); }
+.rrhh-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--color-border); }
+.rrhh-tabs::-webkit-scrollbar { display: none; }
+.rrhh-tabs button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 12px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--color-text-muted); font: inherit; font-weight: 700; cursor: pointer; }
+.rrhh-tabs button.selected { color: var(--color-forest); border-bottom-color: var(--brand-red); }
+.rrhh-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.rrhh-toolbar input[type="search"], .rrhh-toolbar select, .rrhh-inline select { min-height: 44px; padding: 8px 11px; border: 1px solid var(--color-border-input); border-radius: var(--radius-md); background: var(--color-input-bg); color: inherit; font: inherit; }
+.rrhh-toolbar input[type="search"] { flex: 1 1 220px; min-width: 0; }
+.rrhh-inline { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-sm); font-weight: 700; color: var(--color-text-dark); }
+.rrhh-seg { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.rrhh-seg button { min-height: 40px; padding: 7px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-bg-soft); color: inherit; font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
+.rrhh-seg button.selected { background: var(--color-forest); border-color: var(--color-forest); color: var(--color-white); }
+.rrhh-people { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
+.rrhh-person { position: relative; width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 11px 38px 11px 16px; border: 1px solid var(--color-border-light); border-left: 4px solid var(--tone); border-radius: var(--radius-lg); background: var(--color-white); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rrhh-person:hover { border-color: var(--color-border); border-left-color: var(--tone); }
+.rrhh-person-main { display: grid; gap: 2px; min-width: 0; }
+.rrhh-person-main strong { font-size: var(--fs-md); }
+.rrhh-person-main span { font-size: var(--fs-sm); color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rrhh-person-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--color-text-gray); }
+.rrhh-person-edit { position: absolute; top: 12px; right: 12px; color: var(--color-text-gray); }
+.rrhh-chip { display: inline-flex; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--color-bg-soft); color: var(--color-text-dark); font-weight: 700; }
+.rrhh-label { display: block; margin-bottom: 6px; color: var(--color-text-dark); font-size: var(--fs-xs); font-weight: 700; }
+.rrhh-modal { width: min(720px, 100%); }
+.rrhh-roles { display: grid; gap: 8px; }
+.rrhh-role-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.rrhh-role-row input, .rrhh-role-row select { margin-top: 0 !important; }
+.rrhh-roles > .secondary { justify-self: start; }
+.rrhh-units, .rrhh-talles { border: 1px solid var(--color-border-light); border-radius: var(--radius-md); padding: 10px 12px; margin: 0; }
+.rrhh-units legend, .rrhh-talles legend { padding: 0 4px; font-size: var(--fs-xs); font-weight: 700; color: var(--color-text-dark); }
+.rrhh-units { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.rrhh-units label { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; font-weight: 600; }
+.rrhh-units input { width: auto !important; margin: 0 !important; }
+.rrhh-talles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.rrhh-vacio code { font-size: var(--fs-sm); }
+
+/* Organigrama: árbol con líneas en compu; lista con sangría en el celular. */
+.rrhh-org .org-scroll { overflow-x: auto; padding: 8px 0 4px; }
+.org-tree, .org-tree ul { list-style: none; margin: 0; padding: 0; }
+.org-tree { display: flex; justify-content: center; min-width: max-content; margin: 0 auto; }
+.org-tree ul { display: flex; justify-content: center; position: relative; padding-top: 22px; }
+.org-tree li { position: relative; display: flex; flex-direction: column; align-items: center; padding: 22px 8px 0; }
+.org-tree > li { padding-top: 0; }
+.org-tree li::before, .org-tree li::after { content: ''; position: absolute; top: 0; right: 50%; width: 50%; height: 22px; border-top: 2px solid var(--color-border); }
+.org-tree li::after { right: auto; left: 50%; border-left: 2px solid var(--color-border); }
+.org-tree > li::before, .org-tree > li::after { display: none; }
+.org-tree li:only-child::before, .org-tree li:only-child::after { display: none; }
+.org-tree li:only-child { padding-top: 0; }
+.org-tree li:first-child::before, .org-tree li:last-child::after { border: 0 none; }
+.org-tree li:last-child::before { border-right: 2px solid var(--color-border); border-radius: 0 8px 0 0; }
+.org-tree li:first-child::after { border-radius: 8px 0 0 0; }
+.org-tree ul::before { content: ''; position: absolute; top: 0; left: 50%; height: 22px; border-left: 2px solid var(--color-border); }
+.org-tree .org-stack > ul { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 0; }
+.org-tree .org-stack > ul::before { display: none; }
+.org-tree .org-stack > ul > li { padding: 0; }
+.org-tree .org-stack > ul > li::before, .org-tree .org-stack > ul > li::after { display: none; }
+.org-card { width: 196px; border: 1px solid var(--color-border-light); border-top: 4px solid var(--tone); border-radius: var(--radius-lg); background: var(--color-white); box-shadow: 0 1px 2px #0000000a; }
+.org-card.is-dragging { opacity: .45; }
+.org-card.is-target { outline: 3px dashed var(--brand-red); outline-offset: 2px; }
+.org-card[draggable="true"] { cursor: grab; }
+.org-card-main { display: grid; gap: 2px; width: 100%; padding: 9px 11px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-lg); }
+.org-card-main strong { font-size: var(--fs-base); }
+.org-card-main span, .org-card-main small { font-size: var(--fs-xs); color: var(--color-text-muted); }
+.org-card-main .org-also { color: var(--tone); font-weight: 700; }
+.org-boss { width: calc(100% - 16px); margin: 0 8px 8px; min-height: 36px; padding: 4px 6px; border: 1px solid var(--color-border-input); border-radius: var(--radius-sm); background: var(--color-input-bg); color: inherit; font: inherit; font-size: var(--fs-xs); }
+.org-root-drop { margin: 6px 0 10px; padding: 12px; border: 2px dashed var(--color-border); border-radius: var(--radius-lg); text-align: center; font-size: var(--fs-sm); color: var(--color-text-muted); }
+.org-root-drop.is-on { border-color: var(--brand-red); color: var(--color-forest); }
+.org-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: var(--fs-xs); color: var(--color-text-muted); }
+.org-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.org-legend i { width: 12px; height: 12px; border-radius: 3px; background: var(--tone); }
+
+/* Vacaciones */
+.rrhh-saldos { display: grid; gap: 0; }
+.rrhh-saldo { display: grid; grid-template-columns: minmax(0, 2.2fr) repeat(4, minmax(0, 1fr)) 150px; align-items: center; gap: 4px 12px; padding: 10px 4px; border-bottom: 1px solid var(--color-border-light); font-size: var(--fs-sm); }
+.rrhh-saldo-head { font-size: var(--fs-xs); font-weight: 700; color: var(--color-text-gray); text-transform: uppercase; letter-spacing: .03em; padding-top: 0; }
+.rrhh-saldo-who { display: grid; gap: 2px; min-width: 0; }
+.rrhh-saldo-who small { color: var(--color-text-gray); font-size: var(--fs-xs); }
+.rrhh-saldo b { font-size: var(--fs-md); }
+.rrhh-saldo small { color: var(--color-text-gray); font-size: var(--fs-xs); }
+.rrhh-saldo .is-neg b { color: var(--brand-red); }
+.rrhh-saldo-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.rrhh-saldo-actions .ghost { min-height: 40px; padding: 6px 10px; font-size: var(--fs-xs); }
+.rrhh-saldo-avisos { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.rrhh-saldo-avisos em, .rrhh-list em { font-style: normal; font-size: var(--fs-xs); padding: 3px 8px; border-radius: var(--radius-pill); background: var(--color-bg-soft); color: var(--color-text-dark); }
+.rrhh-saldo-avisos em.nivel-alta { background: var(--color-danger-bg); color: var(--color-danger-text); }
+.rrhh-saldo-avisos em.nivel-media, .rrhh-list em.nivel-media { background: var(--color-amber-bg); color: var(--color-amber-text); }
+.rrhh-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.rrhh-list > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 2px; border-bottom: 1px solid var(--color-border-light); }
+.rrhh-list > li > div:first-child { display: grid; gap: 3px; min-width: 0; }
+.rrhh-list > li span { font-size: var(--fs-sm); color: var(--color-text-muted); }
+.rrhh-list em { justify-self: start; }
+.rrhh-list-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.rrhh-avisos { margin: 0 0 12px; padding-left: 18px; font-size: var(--fs-sm); color: var(--color-amber-text); }
+.rrhh-cal-nav { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.rrhh-cal-nav strong { min-width: 150px; text-align: center; text-transform: capitalize; }
+.rrhh-cal-nav .secondary { min-width: 44px; min-height: 44px; justify-content: center; font-size: 20px; padding: 4px 10px; }
+.rrhh-cal-sector h3 { margin: 14px 0 6px; font-size: var(--fs-sm); }
+.rrhh-cal-row { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 34px; font-size: var(--fs-sm); }
+.rrhh-cal-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rrhh-cal-track { position: relative; height: 26px; border-radius: var(--radius-sm); background: repeating-linear-gradient(90deg, var(--color-bg-soft) 0 calc(100% / 7 - 1px), var(--color-border-light) calc(100% / 7 - 1px) calc(100% / 7)); }
+.rrhh-cal-bar { position: absolute; top: 3px; bottom: 3px; display: flex; align-items: center; padding: 0 6px; overflow: hidden; border-radius: 6px; font-size: 12px; font-weight: 700; white-space: nowrap; color: #fff; background: #0f766e; }
+.rrhh-cal-bar.pedida { background: repeating-linear-gradient(135deg, #b45309 0 6px, #d97706 6px 12px); }
+.rrhh-cal-bar.choque { box-shadow: inset 0 0 0 2px #c81e25; background: #c81e25; }
+.rrhh-cal-today { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--brand-red); z-index: 1; }
+.rrhh-cal-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.rrhh-cal-legend .rrhh-cal-bar { position: static; display: inline-block; width: 18px; height: 12px; padding: 0; }
+.rrhh-reglas details { border: 1px solid var(--color-border-light); border-radius: var(--radius-md); margin-bottom: 8px; background: var(--color-panel-bg); }
+.rrhh-reglas summary { min-height: 44px; display: flex; align-items: center; padding: 0 12px; font-weight: 700; cursor: pointer; }
+.rrhh-reglas ul { margin: 0; padding: 0 16px 12px 32px; display: grid; gap: 6px; font-size: var(--fs-sm); line-height: 1.45; }
+
+/* Indumentaria y firma */
+.rrhh-firma { display: grid; gap: 6px; justify-items: start; }
+.rrhh-firma canvas { width: 100%; max-width: 480px; height: 140px; border: 1px dashed var(--color-border); border-radius: var(--radius-md); background: #fff; touch-action: none; }
+.rrhh-firma-mini { width: 96px; height: 32px; object-fit: contain; border-radius: 6px; background: #fff; border: 1px solid var(--color-border-light); }
+.rrhh-plan ol { margin: 8px 0; padding-left: 20px; display: grid; gap: 8px; font-size: var(--fs-sm); line-height: 1.5; }
+.rrhh-plan h3 { margin: 0 0 4px; }
+
+@media (max-width: 900px) {
+  .rrhh-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rrhh-saldo { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .rrhh-saldo-head { display: none; }
+  .rrhh-saldo-who { grid-column: 1 / span 2; }
+  .rrhh-saldo-who small { display: block !important; }
+  .rrhh-saldo > span[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--color-text-gray); }
+  .rrhh-saldo-actions { grid-column: 3 / span 2; grid-row: 1; }
+  .rrhh-talles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .rrhh-people { grid-template-columns: minmax(0, 1fr); }
+  .rrhh-list > li { flex-direction: column; align-items: stretch; }
+  .rrhh-list-actions > button { flex: 1; justify-content: center; min-height: 44px; }
+  .rrhh-role-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .rrhh-role-row select { grid-column: 1; }
+  .rrhh-cal-row { grid-template-columns: 82px minmax(0, 1fr); }
+  .rrhh-head-top > .primary { width: 100%; justify-content: center; }
+  /* Organigrama en el celular: lista con sangría (las líneas van a la izquierda). */
+  .rrhh-org .org-scroll { overflow: visible; }
+  .org-tree, .org-tree ul { display: block; min-width: 0; padding: 0; }
+  .org-tree ul { margin-left: 14px; padding-left: 12px; border-left: 2px solid var(--color-border); }
+  .org-tree li { display: block; padding: 8px 0 0; }
+  .org-tree li::before, .org-tree li::after, .org-tree ul::before { display: none; }
+  .org-tree .org-stack > ul { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 8px; margin: 0; padding: 0; border: 0; }
+  .org-tree .org-stack { padding-top: 8px; }
+  .org-card { width: 100%; }
+}
+@media (max-width: 420px) {
+  .rrhh-saldo { gap: 2px 8px; }
+  .rrhh-saldo small { display: none; }
+  .rrhh-talles { grid-template-columns: minmax(0, 1fr); }
+}

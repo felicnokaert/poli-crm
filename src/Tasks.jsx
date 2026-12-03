@@ -13,6 +13,7 @@ import { DayReview } from "./DayReview.jsx";
 import { staleDailyPlanUpdates, trelloJsonSync } from "./trello-json-import.mjs";
 import { batchStamps, closedBySystem } from "./day-review.mjs";
 import { addDaysToToday, googleCalendarUrl, today, TRELLO_BOARD_URL, useModalEscape } from "./app-shared";
+import { TASKS_TABS, visibleTabs } from "./screen-tabs.mjs";
 
 // Mismo patrón que clientsToCsv/salesToCsv (client-csv.mjs, sales-model.mjs):
 // punto y coma como separador, BOM para que Excel/Sheets abran los acentos
@@ -127,10 +128,13 @@ function TrelloImport({ items, onImportTasks }) {
   );
 }
 
-function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, onNavigate, onImportPlan, onImportTasks, onAddEvent, onPostpone, onUpdateTask, personal = true, plan = [], automations, onAutomationsChange, myRoutine = null, onMyRoutineChange = null, supabase = null, allows, demo = false, isAdmin = false }) {
-  const [tab, setTab] = useState("tareas");
+function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, onNavigate, onImportPlan, onImportTasks, onAddEvent, onPostpone, onUpdateTask, personal = true, plan = [], automations, onAutomationsChange, myRoutine = null, onMyRoutineChange = null, supabase = null, allows, demo = false, isAdmin = false, allowsTab = null }) {
+  const [pickedTab, setTab] = useState("tareas");
   const [autoTab, setAutoTab] = useState(isAdmin ? "mesa" : "ideas");
   const showAutomations = (personal && onAutomationsChange) || isAdmin;
+  // 03/12: cada pestaña es un permiso de «Qué ve» (src/screen-tabs.mjs); Automatizaciones además solo administradores/Felipe.
+  const taskTabs = visibleTabs(TASKS_TABS, allowsTab).filter((item) => item.id !== "automatizaciones" || showAutomations);
+  const tab = taskTabs.some((item) => item.id === pickedTab) ? pickedTab : taskTabs[0]?.id || "";
   const [filter, setFilter] = useState("pending");
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("all");
@@ -154,10 +158,7 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
   const counts = groupCounts(items, today());
   const tabs = (
     <div className="segmented routine-tabs" role="tablist" aria-label="Tareas y rutina">
-      <button type="button" role="tab" aria-selected={tab === "tareas"} className={tab === "tareas" ? "selected" : ""} onClick={() => setTab("tareas")}>Tareas</button>
-      <button type="button" role="tab" aria-selected={tab === "rutina"} className={tab === "rutina" ? "selected" : ""} onClick={() => setTab("rutina")}>{personal || onMyRoutineChange ? "Rutina" : "Cierre del día"}</button>
-      <button type="button" role="tab" aria-selected={tab === "calendario"} className={tab === "calendario" ? "selected" : ""} onClick={() => setTab("calendario")}>Calendario</button>
-      {showAutomations && <button type="button" role="tab" aria-selected={tab === "automatizaciones"} className={tab === "automatizaciones" ? "selected" : ""} onClick={() => setTab("automatizaciones")}>Automatizaciones</button>}
+      {taskTabs.map((item) => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} className={tab === item.id ? "selected" : ""} onClick={() => setTab(item.id)}>{item.id === "rutina" && !(personal || onMyRoutineChange) ? "Cierre del día" : item.label}</button>)}
     </div>
   );
   if (tab === "rutina") {
@@ -186,6 +187,9 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
         {current === "mesa" ? <AgentDesk supabase={supabase} /> : <AutomationMatrix automations={automations || {}} onChange={onAutomationsChange} />}
       </div>
     );
+  }
+  if (tab !== "tareas" && tab !== "calendario") {
+    return <div className="content-stack">{tabs}<p className="muted">No tenés pestañas de Tareas habilitadas. Pedíselo a un administrador.</p></div>;
   }
   if (tab === "calendario") {
     return (

@@ -28,7 +28,7 @@ export function useOrders(supabase) {
   return [state, setState, reload];
 }
 
-export default function PurchaseOrders({ supabase, who = "", data }) {
+export default function PurchaseOrders({ supabase, who = "", data, canRead = true, canCompare = true }) {
   const [state, setState, reload] = data;
   const [view, setView] = useState("abiertas");
   const [text, setText] = useState("");
@@ -82,7 +82,7 @@ export default function PurchaseOrders({ supabase, who = "", data }) {
         <h2>Órdenes de compra</h2>
         <span className="purchase-actions">
           <button type="button" className="primary" onClick={newOrder}><Plus size={16} /> Nueva orden</button>
-          <button type="button" className="secondary" onClick={() => setReading((value) => !value)}><FileUp size={16} /> Leer documento del proveedor</button>
+          {canRead && <button type="button" className="secondary" onClick={() => setReading((value) => !value)}><FileUp size={16} /> Leer documento del proveedor</button>}
           <button type="button" className="ghost" onClick={newPractice} title="Crea una orden de PRÁCTICA: no suma al stock ni cambia costos"><GraduationCap size={16} /> Practicar</button>
         </span>
       </div>
@@ -128,7 +128,7 @@ export default function PurchaseOrders({ supabase, who = "", data }) {
                   </span>
                   <span className="purchase-eta small">{order.eta ? `Llega ${day(order.eta)}` : "Sin fecha"}<br /><span className="muted">{items.length} producto{items.length === 1 ? "" : "s"}{progress.ordered ? ` · ${progress.pct} % recibido` : ""}</span></span>
                 </button>
-                {open && <OrderDetail supabase={supabase} who={who} costsVisible={Boolean(state.costsVisible)} order={order} items={itemsOf(order.id)} onOrder={replaceOrder} onItems={(rows) => replaceItems(order.id, rows)} onReload={reload} onDeleted={() => { dropOrder(order.id); setOpenId(""); setMessage("Orden de práctica borrada."); }} />}
+                {open && <OrderDetail canCompare={canCompare} supabase={supabase} who={who} costsVisible={Boolean(state.costsVisible)} order={order} items={itemsOf(order.id)} onOrder={replaceOrder} onItems={(rows) => replaceItems(order.id, rows)} onReload={reload} onDeleted={() => { dropOrder(order.id); setOpenId(""); setMessage("Orden de práctica borrada."); }} />}
               </li>
             );
           })}
@@ -142,7 +142,7 @@ export default function PurchaseOrders({ supabase, who = "", data }) {
 
 // costsVisible (03/12): solo administradores, Gerencia, Jefe de depósito o permiso «costos». El resto de Compras arma y
 // recibe la orden (proveedor, cantidades, estado) sin ver costos; la base tampoco se los devuelve.
-function OrderDetail({ supabase, who, costsVisible = false, order, items, onOrder, onItems, onReload, onDeleted }) {
+function OrderDetail({ canCompare = true, supabase, who, costsVisible = false, order, items, onOrder, onItems, onReload, onDeleted }) {
   const [draft, setDraft] = useState(order);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -208,7 +208,7 @@ function OrderDetail({ supabase, who, costsVisible = false, order, items, onOrde
       )}
       <div className="purchase-actions purchase-actions-top">
         {items.length > 0 && pending && order.status !== "cancelada" && <button type="button" className="primary" onClick={() => setReceiving(true)}><PackageCheck size={16} /> Recibir mercadería</button>}
-        {items.length > 0 && <button type="button" className="secondary" onClick={() => setComparing((value) => !value)}>Comparar con la factura</button>}
+        {canCompare && items.length > 0 && <button type="button" className="secondary" onClick={() => setComparing((value) => !value)}>Comparar con la factura</button>}
       </div>
       {comparing && <CompareInvoice supabase={supabase} costsVisible={costsVisible} order={order} items={items} onItems={onItems} onOrder={onOrder} onClose={() => setComparing(false)} />}
       <h4>Pedido</h4>

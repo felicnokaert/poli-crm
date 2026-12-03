@@ -1,3 +1,5 @@
+import { ACADEMY_TABS, CLIENTS_TABS, CONTEO_TABS, DOSIF_TABS, GASTOS_TABS, MAP_TABS, ML_TABS, PERMISSION_TABS, PRODUCT_TABS, PROSPECT_TABS, RECIBOS_TABS, RRHH_TABS, SALES_TABS, SHOPIFY_TABS, STOCK_TABS, TASKS_TABS, queLabels } from './screen-tabs.mjs';
+
 // Poliplast App (rama de prueba, 25/11): menú por grupos, roles como conjuntos de módulos y los módulos que todavía
 // no existen (Logística y Administración) mostrados como «próximamente» con sus submódulos.
 // Ver docs/PLAN_POLIPLAST_APP.md. Nada de esto toca datos: es cómo se vería.
@@ -9,46 +11,46 @@
 // 02/12 (Felipe: «Gerencia va a tener su sección en el menú»): las pestañas de Gerencia arrancan apagadas para todos;
 // las trae prendidas el perfil Gerencia (todas) y el Jefe de depósito (solo Reclamos). Se ajustan en Equipo y cuentas → Perfiles.
 export const GERENCIA_KEYS = ['gerencia.resumen', 'gerencia.ventas', 'gerencia.administracion', 'gerencia.compras-y-stock', 'gerencia.canales', 'gerencia.ganancia', 'gerencia.equipo', 'gerencia.reclamos', 'gerencia.comisiones', 'gerencia.condiciones'];
-export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-del-equipo', 'entregas.entregas-parciales', 'etiquetas.historico', 'quoter.precios-y-condiciones', 'recibos.claves-de-api', ...GERENCIA_KEYS]); // 03/12: Claves de API de Cobros, solo admins
+export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-del-equipo', 'entregas.entregas-parciales', 'etiquetas.historico', 'quoter.precios-y-condiciones', 'stock.full', 'stock.clasificar', 'recibos.claves-de-api', ...GERENCIA_KEYS]); // 03/12: Claves de API de Cobros, solo admins
 // 30/11 (Felipe): el «Histórico» de cortes lo ven los administradores y el jefe de logística (rol Jefe de depósito) sin tildarlo a mano.
 // 02/12 (Felipe): «Reclamos» (pedidos con problemas y el reporte por publicación) lo ve Gerencia además de los admins.
 export const OPT_IN_ROLES = {
   'etiquetas.historico': ['deposito', 'gerencia'], 'etiquetas.reclamos': ['gerencia', 'deposito'],
+  // 03/12: Stock → Clasificar (antes «administradores y Jefe de depósito» en el código): ahora es un permiso.
+  'stock.clasificar': ['deposito'],
   ...Object.fromEntries(GERENCIA_KEYS.map((key) => [key, key === 'gerencia.reclamos' ? ['gerencia', 'deposito'] : ['gerencia']])),
 };
 // No son pestañas propias: solo permisos (se ven dentro de otra pestaña).
-export const PERMISSION_ONLY = new Set(['etiquetas.productividad-del-equipo']);
+export const PERMISSION_ONLY = new Set(['etiquetas.productividad-del-equipo', 'quoter.precios-y-condiciones', 'stock.se-termina-columna-y-filtro', 'compras.leer-documento-del-proveedor-ia', 'compras.comparar-con-la-factura-ia']);
 
+// 03/12 (Felipe: «que los módulos que sumás aparezcan en Qué ve»): las pestañas salen de src/screen-tabs.mjs (la misma
+// lista que dibuja cada pantalla); test/que-ve-tabs.test.mjs controla que no quede nada afuera.
 export const SUBMODULES = {
-  dashboard: ['Panel personal (tarjetas que cada uno ordena)'],
   // 02/12: mismas pestañas que src/gerencia-tabs.mjs (una prueba lo controla).
   gerencia: ['Resumen', 'Ventas', 'Administración', 'Compras y stock', 'Canales', 'Ganancia', 'Equipo', 'Reclamos', 'Comisiones', 'Condiciones'],
-  sales: ['Ventas', 'Historial en gráficos', 'Piso de comisión'],
-  quoter: ['Cotizar', 'Historial de cotizaciones', 'Plantillas', 'Precios y condiciones'],
-  prospecting: ['Cola del día', 'Prospectos', 'Orden de llamada', 'Limpieza', 'Respuestas rápidas', 'Bandeja de salida', 'Reglas', 'No contactar'],
-  clients: ['Empresas', 'Contactos'],
-  map: ['Ventas', 'Prospectos', 'Aplicadores (RAPYP)'],
-  mercadolibre: ['Resumen', 'Publicaciones', 'Mercado (competencia y tendencias)', 'Dinero (stock, ganancia y publicidad)'],
-  shopify: ['Resumen', 'Faltan en Shopify', 'Operación', 'Ordenar catálogo'], // 30/11: «Qué mejorar» pasó a Productos → Mejoras
-  productos: ['Por SKU: cotizador, ML y Shopify', 'Mejoras'], // 1/12: «Costos y kits» está en Stock → «Productos y kits» (solo administradores) // 30/11: el Centro de mejoras es la pestaña «Mejoras»
-  stock: ['Stock hoy (conteo − dosificado)'], // 30/11: «Se termina» se ve si la persona tiene Compras
+  sales: queLabels(SALES_TABS),
+  quoter: PERMISSION_TABS.quoter,
+  prospecting: queLabels(PROSPECT_TABS),
+  clients: queLabels(CLIENTS_TABS),
+  map: queLabels(MAP_TABS),
+  mercadolibre: queLabels(ML_TABS),
+  shopify: queLabels(SHOPIFY_TABS), // 30/11: «Qué mejorar» pasó a Productos → Mejoras
+  productos: queLabels(PRODUCT_TABS),
+  stock: [...queLabels(STOCK_TABS), ...PERMISSION_TABS.stock],
   // 02/12 (Felipe): «Tablero del depósito» sale de Entregas: está en el Inicio (tarjeta «Tablero del depósito»).
   entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Entregas parciales'],
+  // Mismas pestañas que src/logistica/etiquetas-tabs.mjs (ETQ_TABS) + el permiso de productividad (una prueba lo controla).
   etiquetas: ['Escanear', 'Pendientes', 'Hecho', 'Devoluciones', 'Reclamos', 'Cortes', 'Histórico', 'Productividad del equipo'],
-  conteo: ['Categorías', 'Administración'],
-  dosificado: ['Cargar', 'Kits', 'Registros', 'Resumen'],
-  deposito3d: ['Maqueta 3D (zonas, pasillos y lo contado)'],
-  recibos: ['Hoy', 'Por revisar', 'Cobranzas', 'Recibos emitidos', 'Cheques', 'Cajas', 'Salidas de caja', 'Cierre de caja', 'MASTIN y SERCOB', 'Diferencia de cambio', 'Resumen', 'Conciliación', 'Cruce con el diario', 'Cuentas', 'Clientes', 'Pagos', 'Enlaces de carga', 'Entrenamiento', 'Diagnóstico', 'Claves de API'], // 03/12: todo PoliRecibos dentro de la app (sin links)
+  conteo: queLabels(CONTEO_TABS),
+  dosificado: queLabels(DOSIF_TABS),
+  recibos: queLabels(RECIBOS_TABS), // 03/12: todo PoliRecibos dentro de la app (sin links)
   facturacion: ['Comprobantes (Contabilium)', 'Saldos'],
-  compras: ['Órdenes de compra'],
+  compras: PERMISSION_TABS.compras,
   // 02/12: Gastos con su ticket o factura (administradores, Gerencia y Administrativo; la base lo protege: is_poliplast_gastos).
-  gastos: ['Gastos', 'Tablero'],
-  tasks: ['Tareas', 'Rutina / Cierre del día', 'Calendario', 'Automatizaciones'],
-  academy: ['Productos', 'Práctica', 'Competencia', 'Equipo', 'Fichas técnicas'], // 30/11: Base técnica pasó a ser «Fichas técnicas»
-  profile: ['Mis datos', 'Contraseña'],
-  settings: ['Conexiones', 'Datos'],
-  team: ['Personas y roles', 'Módulos y submódulos de cada uno'],
-  avisos: ['Nuevos', 'Resueltos'],
+  gastos: queLabels(GASTOS_TABS),
+  tasks: queLabels(TASKS_TABS),
+  academy: queLabels(ACADEMY_TABS), // 30/11: Base técnica pasó a ser «Fichas técnicas»
+  rrhh: queLabels(RRHH_TABS),
 };
 
 // Módulos que todavía no existen dentro de la app: se muestran como «próximamente».
@@ -65,12 +67,14 @@ export const FUTURE_MODULES = {
 // Comercial ve su trabajo (sin Stock ni Prospección, que hoy es solo de Felipe). Los costos y márgenes se ven solo con
 // el permiso de administrador (Stock → columnas Costo/Margen y «Productos y kits»), nunca por rol.
 // Ojo: esto ordena lo que muestra la app; lo que protege los datos de verdad son las reglas de la base (RLS).
+// 03/12: «tambores» (Stock → Tambores y máquinas) es permiso: Expedición, depósito, Gerencia y administradores.
+// «rrhh» (3/12, Felipe): OCULTO de fábrica para todos los perfiles; un administrador lo suma a mano en «Qué ve» (Karen, Diego) y la base decide quién es lector de RRHH.
 const ALL = null;
 export const ROLES = [
   { id: 'admin', label: 'Administrador', modules: ALL },
   {
     id: 'gerencia', label: 'Gerencia',
-    modules: ['dashboard', 'gerencia', 'sales', 'quoter', 'clients', 'map', 'productos', 'mercadolibre', 'shopify', 'stock', 'entregas', 'etiquetas', 'recibos', 'facturacion', 'compras', 'gastos', 'tasks', 'academy'],
+    modules: ['dashboard', 'gerencia', 'sales', 'quoter', 'clients', 'map', 'productos', 'mercadolibre', 'shopify', 'stock', 'tambores', 'entregas', 'etiquetas', 'recibos', 'facturacion', 'compras', 'gastos', 'tasks', 'academy'],
   },
   {
     id: 'jefe_ventas', label: 'Jefe de ventas',
@@ -88,12 +92,12 @@ export const ROLES = [
     id: 'deposito', label: 'Jefe de depósito',
     // 02/12: Gerencia solo con la pestaña Reclamos (el resto de Gerencia arranca apagado, ver OPT_IN).
     // 02/12 (testeo por perfil): + Depósito 3D (lo arma y mueve el depósito; el stock no se edita).
-    modules: ['dashboard', 'gerencia', 'stock', 'deposito3d', 'entregas', 'etiquetas', 'conteo', 'dosificado', 'tasks', 'academy', 'settings'],
+    modules: ['dashboard', 'gerencia', 'stock', 'deposito3d', 'tambores', 'entregas', 'etiquetas', 'conteo', 'dosificado', 'tasks', 'academy', 'settings'],
   },
   {
     id: 'expedicion', label: 'Expedición',
     // 02/12 (Felipe): Expedición NO ve Stock (precios, Contabilium); Conteo y Dosificado van como entradas propias del menú.
-    modules: ['dashboard', 'entregas', 'etiquetas', 'conteo', 'dosificado'],
+    modules: ['dashboard', 'entregas', 'etiquetas', 'conteo', 'dosificado', 'tambores'],
   },
 ];
 

@@ -4,7 +4,7 @@ import { supabase } from "./online.js";
 import { loadRecibosView } from "./recibos-direct.mjs";
 import { Pager } from "./Pager.jsx";
 import { accessAllows } from "./team-access.mjs";
-import { COBROS_TABS } from "./cobros-logic.mjs";
+import { RECIBOS_TABS } from "./screen-tabs.mjs";
 import { medioDePago } from "./cheque-format.mjs";
 
 const RecibosBandeja = lazy(() => import("./RecibosBandeja.jsx"));
@@ -151,7 +151,7 @@ function Pagos() {
 }
 
 export default function RecibosNativo({ access = null, client = supabase }) {
-  const tabs = COBROS_TABS.filter(([, text]) => !access || accessAllows(access, "recibos", text));
+  const tabs = RECIBOS_TABS.map((item) => [item.id, item.label]).filter(([, text]) => !access || accessAllows(access, "recibos", text));
   const [tab, setTab] = useState(() => {
     try { const saved = sessionStorage.getItem("poliplast-cobros-tab"); if (tabs.some(([id]) => id === saved)) return saved; } catch { /* sin almacenamiento */ }
     return tabs[0]?.[0] || "resumen";
@@ -167,7 +167,7 @@ export default function RecibosNativo({ access = null, client = supabase }) {
       <section className="panel">
         <div className="cobros-head">
           <h2 className="visually-hidden">Cobros</h2>
-          <div className="segmented cobros-tabs" role="tablist" aria-label="Cobros">
+          <div className="segmented cobros-tabs" role="tablist" aria-label="Recibos">
             {tabs.map(([id, text]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "selected" : ""} onClick={() => elegir(id)}>{text}</button>)}
           </div>
           <a className="cobros-ayuda" href="/guia/#cobros" target="_blank" rel="noreferrer" aria-label="Guía de Cobros" title="Cómo se usa Cobros"><HelpCircle size={20} aria-hidden="true" /></a>

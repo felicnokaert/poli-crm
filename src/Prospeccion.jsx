@@ -1,4 +1,5 @@
 import { Pager, usePaged } from "./Pager.jsx";
+import { PROSPECT_GROUPS } from "./screen-tabs.mjs";
 import { signatureFor } from './mail-signature.mjs';
 import { ProspectRulesPanel } from './ProspectRulesPanel.jsx';
 import QuickReplies from './QuickReplies.jsx';
@@ -40,12 +41,8 @@ import { arToday } from './ar-date.mjs';
 
 // 1/12: Hoy (clientes y prospectos para contactar), Prospectos (la lista, buscar y limpiar),
 // Mensajes (respuestas rápidas y mails) y Ajustes (reglas y no contactar).
-export const PROSPECT_GROUPS = [
-  { key: 'hoy', label: 'Hoy', tabs: [['hoy', 'Hoy']] },
-  { key: 'prospectos', label: 'Prospectos', tabs: [['prospectos', 'Lista'], ['buscar', 'Buscar con IA'], ['limpieza', 'Limpieza']] },
-  { key: 'mensajes', label: 'Mensajes', tabs: [['respuestas', 'Respuestas rápidas'], ['salida', 'Bandeja de salida']] },
-  { key: 'ajustes', label: 'Ajustes', tabs: [['reglas', 'Reglas'], ['nocontactar', 'No contactar']] },
-];
+// 03/12: pestañas en src/screen-tabs.mjs (también las usa «Qué ve»).
+export { PROSPECT_GROUPS };
 export function groupOfTab(tab) {
   return PROSPECT_GROUPS.find((group) => group.tabs.some(([key]) => key === tab)) || PROSPECT_GROUPS[0];
 }

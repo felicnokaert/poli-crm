@@ -1,5 +1,7 @@
 // Compras → «Qué se termina» (28/11): lo que se vende y se está por acabar según el stock de Contabilium.
 // Solo avisa: no compra ni pide nada. Proveedores y negociación llegan cuando haya lista de proveedores por producto.
+import { accessAllows } from "./team-access.mjs";
+import { PERMISSION_TABS } from "./screen-tabs.mjs";
 import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Pager, usePaged } from "./Pager.jsx";
@@ -103,12 +105,13 @@ export function RunningOutPanel({ supabase = null }) {
 }
 
 // Compras (30/11): solo órdenes de compra. «Qué se termina» pasó a Stock → Se termina.
-export default function Compras({ supabase = null, who = "" }) {
+// 03/12: «Leer documento del proveedor (IA)» y «Comparar con la factura (IA)» son permisos de «Qué ve» (gastan crédito de IA).
+export default function Compras({ supabase = null, who = "", access = null }) {
   const orders = useOrders(supabase);
   if (!supabase) return <OfflineNotice what="Compras" />;
   return (
     <div className="content-stack">
-      <PurchaseOrders supabase={supabase} who={who} data={orders} />
+      <PurchaseOrders supabase={supabase} who={who} data={orders} canRead={!access || accessAllows(access, "compras", PERMISSION_TABS.compras[0])} canCompare={!access || accessAllows(access, "compras", PERMISSION_TABS.compras[1])} />
     </div>
   );
 }

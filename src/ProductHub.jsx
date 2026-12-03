@@ -7,6 +7,7 @@ import { InfoTip } from "./StockView.jsx";
 import { cachedHub, loadKits, loadProductHub } from "./product-hub-data.js";
 import { PhotoBulkUpload } from "./PhotoBulkUpload.jsx";
 import { OfflineNotice } from "./StateNotice.jsx";
+import { PRODUCT_TABS, visibleTabs } from "./screen-tabs.mjs";
 
 // 20/11: Productos = una ficha por SKU que junta cotizador, Mercado Libre y Shopify, con dónde conviene venderlo
 // y avisos (⚠ precio raro, catálogo perdido, calidad, tendencia). Solo mira: no cambia nada en ningún canal.
@@ -96,16 +97,18 @@ function Detail({ row, dollar, motivos = [], onPhoto = null }) {
 // administradores). 01/12 (Felipe: «menús siempre arriba», «fotos repite lo mismo»): dos pestañas fijas.
 // «Productos» = la lista; lo de fotos son filtros y botones de la ficha. «Mejoras» = el Centro de mejoras de ML y Shopify. Ranking y Costos y kits
 // están en Stock (StockHub).
-const TABS = [["productos", "Productos"], ["mejoras", "Mejoras"]];
-export function ProductHub({ supabase, isAdmin = false, userEmail = "", improvements = null }) {
-  const [tab, setTab] = useState(() => { try { const key = sessionStorage.getItem("poliplast-productos-tab"); sessionStorage.removeItem("poliplast-productos-tab"); return key === "mejoras" ? "mejoras" : "productos"; } catch { return "productos"; } });
+// 03/12: pestañas y permisos en src/screen-tabs.mjs (PRODUCT_TABS). «Mejoras» además necesita su pantalla.
+export function ProductHub({ supabase, isAdmin = false, userEmail = "", improvements = null, allowsTab = null }) {
+  const tabs = visibleTabs(PRODUCT_TABS, allowsTab).filter((item) => item.id !== "mejoras" || improvements);
+  const [pickedTab, setTab] = useState(() => { try { const key = sessionStorage.getItem("poliplast-productos-tab"); sessionStorage.removeItem("poliplast-productos-tab"); return key === "mejoras" ? "mejoras" : "productos"; } catch { return "productos"; } });
+  const tab = tabs.some((item) => item.id === pickedTab) ? pickedTab : tabs[0]?.id || "";
   return (
     <div className="content-stack">
-      <div className="segmented ph-tabs" role="tablist" aria-label="Productos">
-        {TABS.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "selected" : ""} onClick={() => setTab(key)}>{label}</button>)}
-      </div>
+      {tabs.length > 1 && <div className="segmented ph-tabs" role="tablist" aria-label="Productos">
+        {tabs.map(({ id: key, label }) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "selected" : ""} onClick={() => setTab(key)}>{label}</button>)}
+      </div>}
       {/* 02/12 (Felipe): los SKU de ML pasaron a Mercado Libre → SKU y «Lo que preguntan» a Mercado Libre → Publicaciones. */}
-      {tab === "productos" ? <ProductChannels supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} /> : improvements}
+      {tab === "productos" ? <ProductChannels supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} /> : tab === "mejoras" ? improvements : <p className="muted">No tenés pestañas de Productos habilitadas.</p>}
     </div>
   );
 }

@@ -16,6 +16,7 @@ import { familyOf, familyRank, familiaConSugerencia } from "./shopify-family.mjs
 import { orderBrief, orderMessage, orderWhatsApp } from "./shopify-order-brief.mjs";
 import { PICKUP_LIMIT_DAYS, SHIP_LIMIT_HOURS, operationSummary, pendingOrders } from "./shopify-operation.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
+import { SHOPIFY_TABS } from "./screen-tabs.mjs";
 import { readPages } from "./read-pages.mjs";
 
 // Ventas → Shopify (24/10, etapas 1 y 2): espejo de SOLO LECTURA de la tienda. Resumen, "Qué mejorar" (lo que le falta a cada
@@ -26,7 +27,8 @@ const argentinaToday = () => new Date(Date.now() - 3 * 3600000).toISOString().sl
 const MISSING = /shopify_|does not exist|schema cache/i;
 // 30/11 (Felipe): «Productos» y «Precios vs ML» se fusionaron en Productos y canales → Productos (por SKU).
 // 30/11: «Qué mejorar» también pasó a Productos → Mejoras (una sola lista); el detalle de un problema se abre acá.
-const TABS = [["resumen", "Resumen"], ["faltan", "Faltan en Shopify"], ["operacion", "Operación"], ["ordenar", "Ordenar catálogo"]];
+// 03/12: pestañas y permisos en src/screen-tabs.mjs (SHOPIFY_TABS).
+const TABS = SHOPIFY_TABS.map((item) => [item.id, item.label]);
 
 const readAll = (query) => readPages(query);
 
@@ -466,13 +468,13 @@ function FragmentRow({ row, decision, onDecide, open, toggle, nickname = {} }) {
   );
 }
 
-export function ShopifyBoard({ supabase, session, isAdmin, hiddenTabs = null, email = "" }) {
+export function ShopifyBoard({ supabase, session, isAdmin, hiddenTabs = null, email = "", allowsTab = null }) {
   // Desde el Centro de mejoras se abre directo en Productos con el problema elegido.
   const opened = useMemo(() => { try { const key = sessionStorage.getItem("poliplast-open-shopify"); sessionStorage.removeItem("poliplast-open-shopify"); return key || ""; } catch { return ""; } }, []);
   const openedTab = opened.startsWith("tab:") ? opened.slice(4) : "";
   // «productos» y «precios» ya no son pestañas (30/11): un problema elegido se ve dentro de «Qué mejorar».
   const [pickedTab, setTab] = useState(openedTab && !["productos", "precios"].includes(openedTab) ? openedTab : (opened && !openedTab ? "mejorar" : openedTab ? "mejorar" : "resumen"));
-  const allowedTabs = TABS.filter(([key]) => canSee(email, hiddenTabs, "shopify", key));
+  const allowedTabs = TABS.filter(([key, label]) => canSee(email, hiddenTabs, "shopify", key) && (!allowsTab || allowsTab(label) !== false));
   const tab = pickedTab === "mejorar" && canSee(email, hiddenTabs, "shopify", "mejorar") ? "mejorar" : allowedTabs.some(([key]) => key === pickedTab) ? pickedTab : allowedTabs[0]?.[0] || "";
   const [reload, setReload] = useState(0);
   // 03/12: pedido nuevo o cambio de producto/stock en la tienda → se recarga sola (Supabase Realtime).

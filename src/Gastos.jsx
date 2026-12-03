@@ -13,6 +13,7 @@ import { shrinkImage, toBase64 } from "./ReadSupplierDoc.jsx";
 import { CATEGORIAS_BASE, DEPOSITOS, EMPRESAS, MEDIOS_PAGO, empresaName, gastoRow, gastoUsd, gastosTablero, previousMonth, slugCategoria } from "./gastos.mjs";
 import { comprobanteUrl, insertGasto, listCajas, listCategorias, listGastos, saveCategoria, updateGasto, uploadComprobante } from "./gastos-data.js";
 import { loadDollarRate } from "./profit-data.js";
+import { GASTOS_TABS, visibleTabs } from "./screen-tabs.mjs";
 
 const MAX_READ_BYTES = 3 * 1024 * 1024;
 const usd = (value) => `USD ${Math.round(Number(value) || 0).toLocaleString("es-AR")}`;
@@ -196,10 +197,10 @@ function Categorias({ supabase, categorias, onChange }) {
 
 const lastMonths = (today, count = 12) => { const out = []; let cursor = today.slice(0, 7); for (let i = 0; i < count; i += 1) { out.push(cursor); cursor = previousMonth(cursor); } return out; };
 
-export default function Gastos({ supabase = null, who = "", isAdmin = false }) {
+export default function Gastos({ supabase = null, who = "", isAdmin = false, allowsTab = null }) {
   const today = arToday();
   const [mes, setMes] = useState(today.slice(0, 7));
-  const [tab, setTab] = useState("lista");
+  const [pickedTab, setTab] = useState("lista");
   const [adding, setAdding] = useState(false);
   const [state, setState] = useState({ loading: true, rows: [], missing: false, error: "", categorias: CATEGORIAS_BASE, cajas: [], rate: 0 });
   const tick = useRef(0);
@@ -223,7 +224,9 @@ export default function Gastos({ supabase = null, who = "", isAdmin = false }) {
   if (state.error) return <section className="panel"><p className="form-notice">No se pudo leer: {state.error}</p></section>;
   const onSaved = (row) => { setAdding(false); setState((current) => ({ ...current, rows: [row, ...current.rows] })); };
   const onChange = (row) => setState((current) => ({ ...current, rows: current.rows.map((item) => (item.id === row.id ? row : item)) }));
-  const tabs = [["lista", "Gastos"], ["tablero", "Tablero"], ...(isAdmin ? [["categorias", "Categorías"]] : [])];
+  // 03/12: pestañas y permisos en src/screen-tabs.mjs (GASTOS_TABS); Categorías además solo administradores.
+  const tabs = visibleTabs(GASTOS_TABS, allowsTab).filter((item) => item.id !== "categorias" || isAdmin).map((item) => [item.id, item.label]);
+  const tab = tabs.some(([id]) => id === pickedTab) ? pickedTab : tabs[0]?.[0] || "";
   return (
     <div className="content-stack gerencia gastos">
       <section className="panel gerencia-head">

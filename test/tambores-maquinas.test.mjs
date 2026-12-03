@@ -55,3 +55,30 @@ test('Depósito 3D es una pestaña de Stock (solo si la persona lo puede ver)', 
   assert.ok(stockExtraTabIds({ deposito3d: true }).includes('deposito3d'));
   assert.ok(!stockExtraTabIds({ deposito3d: false }).includes('deposito3d'));
 });
+
+test('03/12: Repuestos = lo del grupo de máquinas que por el nombre no es una máquina completa', async () => {
+  const { separarMaquinas, esMaquinaPorNombre } = await import('../src/tambores.mjs');
+  for (const n of ['MAQUINA INYECTORA PURMAC PRO D', 'MÁQUINA P/ PINTAR AIRLESS PURMAC PM-695 CUERPO BAJO', 'AIRLESS SPRAYER BLUE PURMAC 220 V 490', 'PMA A25 DUO C/ MANGUERA ( 15MTS)', 'PURMAC PMA200  C/ MANGUERA ( 15MTS)', 'GRACO REACTOR A-20', 'BOMBA DE TRASVASE PURMAC 3:1', 'PISTOLA FUSION AP COMPLETA', 'PURMAC SPRAY GUN AG-15', 'GRÚA ARAÑA 5TN', 'PULVERIZADOR ELÉCTRICO AIRLESS PM-795 CUERPO BAJO'])
+    assert.ok(esMaquinaPorNombre(n), n);
+  for (const n of ['O-RING BOMBA T 2', 'KIT REPARACION BOMBAS 490-595 PURMAC', 'CONTACTOR PMA', 'TAPA POSTERIOR PISTOLA (57)', 'COJINETE MAQUINA AIRLESS PM 490', 'REPAIR KITS PURMAC AIRLESS', 'CABEZAL BOMBA TRASVASE', 'VALVULA BOMBA T1 PURMAC'])
+    assert.ok(!esMaquinaPorNombre(n), n);
+  const { maquinas, repuestos } = separarMaquinas([{ sku: 'A', nombre: 'GRACO REACTOR A-20' }, { sku: 'B', nombre: 'ORING PMA-4' }, { sku: 'C', nombre: '' }]);
+  assert.deepEqual([maquinas.map((f) => f.sku), repuestos.map((f) => f.sku)], [['A', 'C'], ['B']]);
+});
+
+test('03/12: «Tambores y máquinas» es pestaña de Stock (al lado de Contar y Dosificar), no del menú', async () => {
+  const { loadJsxModule } = await import('./helpers/load-jsx.mjs');
+  const { SECTION_TABS, MENU_PARENT, NAV_GROUPS } = await loadJsxModule('src/AppSidebar.jsx');
+  assert.ok(SECTION_TABS.stock.some(([id]) => id === 'tambores'));
+  assert.equal(MENU_PARENT.tambores, 'stock');
+  assert.ok(!NAV_GROUPS.some(([, items]) => items.some(([id]) => id === 'tambores')));
+});
+
+test('03/12: un conteo sin nombre no tapa el nombre del catálogo, y se clasifica por el del catálogo', async () => {
+  const { filasGrupo, separarMaquinas } = await import('../src/tambores.mjs');
+  const filas = filasGrupo(new Set(['PM-0', 'PM-4']), new Map(), [{ sku: 'PM-0', name: 'PM-0', depot: 'VD', count: 1 }, { sku: 'PM-4', name: 'Reactor del conteo', depot: 'VD', count: 2 }], new Map([['PM-0', 'GRACO REACTOR A-20'], ['PM-4', 'O-RING BOMBA T 2']]));
+  const porSku = Object.fromEntries(filas.map((f) => [f.sku, f.nombre]));
+  assert.deepEqual(porSku, { 'PM-0': 'GRACO REACTOR A-20', 'PM-4': 'Reactor del conteo' });
+  const { maquinas, repuestos } = separarMaquinas(filas);
+  assert.deepEqual([maquinas.map((f) => f.sku), repuestos.map((f) => f.sku)], [['PM-0'], ['PM-4']]);
+});

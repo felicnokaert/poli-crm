@@ -85,7 +85,8 @@ export function filasGrupo(skus = new Set(), config = new Map(), counts = [], no
     const total = contados.reduce((n, c) => n + (Number(c.count) || 0), 0);
     const minimo = f.stock_minimo == null || f.stock_minimo === '' ? null : Number(f.stock_minimo);
     return {
-      sku, nombre: contados[0]?.name || nombres.get(sku) || '', um: f.um || '', presentacion: f.presentacion || '',
+      // si el conteo no trae nombre (latestCounts pone el SKU), va el del catálogo; nombreCatalogo separa máquinas/repuestos
+      sku, nombre: (contados[0]?.name && norm(contados[0].name) !== sku ? contados[0].name : '') || nombres.get(sku) || '', nombreCatalogo: nombres.get(sku) || '', um: f.um || '', presentacion: f.presentacion || '',
       depositos: contados.map((c) => ({ deposito: c.depot, texto: textoConteo(c, f.presentacion, f.um), at: c.at, por: c.by, cantidad: Number(c.count) || 0, unidad: c.unit || '' })),
       contado: contados.length > 0, total, minimo, demora: f.demora_dias ?? null,
       bajo: minimo != null && total < minimo,
@@ -110,4 +111,19 @@ export function filtroTildes(config = new Map(), campo = 'conteo') {
   if (solo && si.size) return (sku) => si.has(norm(sku));
   if (!no.size) return null;
   return (sku) => !no.has(norm(sku));
+}
+
+// 03/12 (Felipe: «tambores, máquinas y repuestos» dentro de Depósito): «Repuestos» no es una clasificación de Stock.
+// Dentro del grupo de máquinas se separa por el NOMBRE: es máquina (o equipo completo) si empieza con «Máquina»,
+// «Airless sprayer», «Pulverizador», «PMA…», «Graco Reactor», «Bomba de trasvase», «Compresor», «Pistola», «Spray gun»…
+// y no es un kit de reparación; lo demás (o-rings, kits, válvulas, boquillas) es repuesto.
+const NOMBRE_MAQUINA = /^(purmac\s+)?(m[aá]quina|airless\s+sprayer|pulverizador|pma(\b|\d)|graco\s+reactor|bomba\s+de\s+trasvase|compresor|desbastadora|gr[uú]a|soldadora|pistola|spray\s+gun|hidrolavadora|generador)/i;
+const NOMBRE_REPUESTO = /\b(kit|kits|repair|repuesto|reparaci[oó]n)\b/i;
+export const esMaquinaPorNombre = (nombre = '') => NOMBRE_MAQUINA.test(String(nombre).trim()) && !NOMBRE_REPUESTO.test(String(nombre));
+
+/** Filas del grupo de máquinas → { maquinas, repuestos } (sin nombre: queda como máquina, para no esconderla). */
+export function separarMaquinas(filas = []) {
+  const maquinas = []; const repuestos = [];
+  for (const f of filas) { const n = f?.nombreCatalogo || f?.nombre || ''; (!n || esMaquinaPorNombre(n) ? maquinas : repuestos).push(f); }
+  return { maquinas, repuestos };
 }

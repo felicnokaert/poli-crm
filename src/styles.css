@@ -3424,7 +3424,6 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .tour-actions .primary { min-width: 120px; }
 }
 
-<<<<<<< HEAD
 /* 3/12: clientes automáticos de Contabilium, alta con teléfono o mail y semáforo de CUIT (BCRA). */
 .form-error { color: var(--color-danger-text); background: var(--color-danger-bg); border-radius: var(--radius-md); padding: 8px 12px; margin: 0; font-size: var(--fs-sm); }
 .new-company-note { margin: 0; }
@@ -3472,7 +3471,6 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .ctb-diff-values { grid-template-columns: minmax(0, 1fr); }
 }
 .ctb-row-chip { margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 600; vertical-align: middle; background: var(--color-blue-cold); color: var(--color-blue-mid); }
-=======
 /* 3/12 · Mesa de agentes (Tareas → Automatizaciones). Textos de una línea, lo importante primero. */
 .agent-line { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-line-strong { font-weight: 700; }
@@ -3528,4 +3526,3 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .agent-question-row input { flex-basis: 100%; }
   .agent-grid { grid-template-columns: minmax(0, 1fr); }
 }
->>>>>>> origin/main

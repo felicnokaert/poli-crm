@@ -3337,6 +3337,8 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .balance-settled ul { margin: 6px 0 0; padding-left: 18px; }
 .balance-settled li { overflow-wrap: anywhere; }
 .balance-stale-note { margin: 6px 0; }
+.balance-cut-note { margin: 4px 0 8px; padding: 6px 10px; border-left: 3px solid var(--color-border, #d9d9de); color: var(--color-text-gray, #6b6c70); }
+.balance-compensado { font-weight: 600; color: var(--color-text-gray, #6b6c70); }
 .metric-grid.balance-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .balance-cards .metric-card strong { font-size: clamp(18px, 2.2vw, 28px); overflow-wrap: anywhere; }
 @media (max-width: 760px) {

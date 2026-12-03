@@ -3,6 +3,7 @@
 // (comprobantes copiados de Contabilium). Todo sale de la base: nada se inventa.
 import { plain } from './knowledge-search.mjs';
 import { comprobanteAmount } from './customer-base.mjs';
+import { AJUSTE_TITULO, COMPENSADO_HASTA_TEXTO, saldoCuenta } from './saldos-corte.mjs';
 
 // ---- Competidores por familia ----
 const RIVAL_ASK = /\b(competen\w*|competidor\w*|rivales?|quien(es)? (mas )?vende\w*|contra quien)\b/;
@@ -66,7 +67,7 @@ export function purchaseSummary(rows = [], { today = new Date().toISOString().sl
     const credits = sorted.filter((row) => CREDIT.test(row.tipo || '') && String(row.fecha) >= since);
     const billed = recent.reduce((sum, row) => sum + comprobanteAmount(row), 0) - credits.reduce((sum, row) => sum + comprobanteAmount(row), 0);
     const quote = null; // las cotizaciones reales están en el cotizador, no en Contabilium
-    const balance = invoices.reduce((sum, row) => sum + (Number(row.saldo) || 0), 0);
+    const balance = invoices.reduce((sum, row) => sum + saldoCuenta(row), 0); // sin lo anterior al 01/01/2026 (src/saldos-corte.mjs)
     const companies = [...new Set(sorted.map((row) => row.company))];
     // 22/10 (Felipe: "que aprenda de los clientes, por lo que compra, su frecuencia"): cada cuántos días
     // compra (mediana entre días de compra), cuándo le tocaría y si viene comprando más o menos que antes.
@@ -112,7 +113,7 @@ export function invoiceNumbersOf(query) {
   return [...found].slice(0, 3);
 }
 
-export const invoiceLine = (row) => `${dmy(row.fecha)} · ${row.tipo} ${row.numero} · ${row.company} · ${row.cliente || 'sin cliente'} · ${pesos(Number(row.total) || 0)}${Number(row.saldo) > 0 ? ` · saldo ${pesos(Number(row.saldo))}` : ''}`;
+export const invoiceLine = (row) => `${dmy(row.fecha)} · ${row.tipo} ${row.numero} · ${row.company} · ${row.cliente || 'sin cliente'} · ${pesos(Number(row.total) || 0)}${saldoCuenta(row) > 0 ? ` · saldo ${pesos(saldoCuenta(row))}` : Number(row.saldo) > 0 ? ` · saldo en cero por ${AJUSTE_TITULO.toLowerCase()} al ${COMPENSADO_HASTA_TEXTO} (no se debe)` : ''}`;
 
 // Para el contexto de la IA.
 export function extraContext({ rivals = null, purchases = [], invoices = [], today } = {}) {

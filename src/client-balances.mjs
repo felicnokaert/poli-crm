@@ -14,6 +14,7 @@
 // - El saldo de un comprobante se lee cuando se copia: `synced_at` dice de cuándo es. Si es viejo puede estar ya cobrado.
 import { isDraftComprobante } from './contabilium-draft.mjs';
 import { currencyOf, kindOf } from './billing-view.mjs';
+import { ajusteNota, antesDelCorte } from './saldos-corte.mjs';
 
 const MIN = 0.5;
 // 03/12 (Saldos por comercial): cada comprobante guarda su vendedor (IDVendedor de Contabilium) y si vino de Mercado Libre,
@@ -59,13 +60,14 @@ export function clientBalances(rows = [], { today = '' } = {}) {
     const currency = currencyOf(row.moneda);
     const base = { id: String(row.id ?? ''), tipo: row.tipo || '', numero: row.numero || '', fecha: dayOf(row.fecha), kind, currency, tc: row.tc ?? null, total: Number(row.total) || 0, saldo: Math.abs(saldo), syncedAt: dayOf(row.synced_at), vendedor: sellerIdOf(row), ml: ML_ORIGIN.test(String(row.origen || '')), notes: [] };
     base.days = daysBetween(base.fecha, today);
+    base.old = antesDelCorte(base.fecha); // anterior al 01/01/2026: se da por compensado (src/saldos-corte.mjs)
     base.stale = Boolean(today && base.syncedAt && daysBetween(base.syncedAt, today) > STALE_DAYS);
     if (kind === 'creditos' || saldo < 0) client.credits.push({ ...base, credit: true, why: kind === 'creditos' ? 'nc' : 'pago', asociado: assocId(row.asociado), left: Math.abs(saldo) });
     else client.debts.push({ ...base, credit: false, left: saldo });
   }
 
   const empty = () => ({ total: 0, b30: 0, b60: 0, mas: 0, clientes: 0, comprobantes: 0 });
-  const totals = { deben: { ARS: empty(), USD: empty() }, favor: { ARS: { total: 0, clientes: 0 }, USD: { total: 0, clientes: 0 } }, usdEq: 0, usdEqPartial: false, empresas: new Map(), stale: 0, legacy };
+  const totals = { deben: { ARS: empty(), USD: empty() }, favor: { ARS: { total: 0, clientes: 0 }, USD: { total: 0, clientes: 0 } }, usdEq: 0, usdEqPartial: false, empresas: new Map(), stale: 0, legacy, compensados: { comprobantes: 0, clientes: 0, deuda: zero(), favor: zero() } };
   const out = [];
   for (const client of clients.values()) {
     const byDate = (a, b) => a.fecha.localeCompare(b.fecha) || a.numero.localeCompare(b.numero);
@@ -97,6 +99,21 @@ export function clientBalances(rows = [], { today = '' } = {}) {
       const debt = client.debts.find((item) => item.id === credit.asociado && item.currency === credit.currency);
       if (debt) apply(credit, debt);
     }
+    // (03/12) Corte: lo anterior al 01/01/2026 que sigue con saldo después de su nota de crédito se da por compensado.
+    //    Se ve como un AJUSTE DE CUENTA por el importe que le quedaba (− baja una deuda, + baja un saldo a favor).
+    let compensated = 0;
+    const ajuste = zero();
+    for (const item of [...client.debts, ...client.credits]) {
+      if (!item.old || item.left <= MIN) continue;
+      const bucket = item.credit ? totals.compensados.favor : totals.compensados.deuda;
+      bucket[item.currency] += item.left;
+      item.ajuste = round2(item.credit ? item.left : -item.left);
+      ajuste[item.currency] += item.ajuste;
+      item.notes.push(ajusteNota(item.left, item.currency, item.credit));
+      item.left = 0; item.compensado = true;
+      compensated += 1;
+    }
+    if (compensated) { totals.compensados.comprobantes += compensated; totals.compensados.clientes += 1; }
     for (const credit of client.credits) {
       for (const debt of client.debts) {
         if (credit.left <= MIN) break;
@@ -150,13 +167,14 @@ export function clientBalances(rows = [], { today = '' } = {}) {
     emp.ARS += debe.ARS; emp.USD += debe.USD; emp.cotARS += cot.ARS; emp.cotUSD += cot.USD; if (debe.ARS || debe.USD) emp.clientes += 1;
     totals.empresas.set(client.company, emp);
     items.sort((a, b) => (b.pendiente > 0) - (a.pendiente > 0) || a.fecha.localeCompare(b.fecha));
-    out.push({ key: client.key, company: client.company, clienteId: client.clienteId, cliente: client.cliente, debe, favor, cot, usdEq: round2(usdEq), usdEqPartial: partial, days, oldest, count, stale, owes: Boolean(debe.ARS || debe.USD), hasFavor: Boolean(favor.ARS || favor.USD), items });
+    out.push({ ajuste: { ARS: round2(ajuste.ARS), USD: round2(ajuste.USD) }, key: client.key, company: client.company, clienteId: client.clienteId, cliente: client.cliente, debe, favor, cot, usdEq: round2(usdEq), usdEqPartial: partial, days, oldest, count, stale, owes: Boolean(debe.ARS || debe.USD), hasFavor: Boolean(favor.ARS || favor.USD), items });
   }
   for (const cur of ['ARS', 'USD']) {
     for (const field of ['total', 'b30', 'b60', 'mas']) totals.deben[cur][field] = round2(totals.deben[cur][field]);
     totals.favor[cur].total = round2(totals.favor[cur].total);
   }
   totals.usdEq = round2(totals.usdEq);
+  for (const side of ['deuda', 'favor']) for (const cur of ['ARS', 'USD']) totals.compensados[side][cur] = round2(totals.compensados[side][cur]);
   totals.empresas = [...totals.empresas.values()].sort((a, b) => (b.USD + b.ARS / 1500) - (a.USD + a.ARS / 1500));
   totals.clientesDeben = out.filter((client) => client.owes).length;
   totals.clientesFavor = out.filter((client) => client.hasFavor).length;

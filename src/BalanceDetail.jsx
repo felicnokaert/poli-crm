@@ -3,8 +3,14 @@
 import { money } from "./billing-view.mjs";
 import { formatCuit, plural } from "./client-balances.mjs";
 import { bcraChip, bcraHeadline, bcraTone } from "./bcra-view.mjs";
+import { SALDOS_NOTA, ajusteResumen, esNotaAjuste } from "./saldos-corte.mjs";
 
 const shortDate = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}` : "—");
+
+/** Cartel chico arriba de las pantallas de saldos: el corte del 01/01/2026 (src/saldos-corte.mjs). */
+export function SaldosCorteNote() {
+  return <p className="small balance-cut-note">{SALDOS_NOTA}</p>;
+}
 
 /** Lo que debe (o tiene a favor) en una línea: pesos y dólares separados, nunca sumados. */
 export function BalanceAmounts({ amounts, tone = "" }) {
@@ -23,6 +29,7 @@ export function BalanceDetail({ client, cuit = "" }) {
     <div className="balance-detail">
       <p className="small balance-detail-head">
         <span><b>CUIT:</b> {cuit ? formatCuit(cuit) : "sin dato en la ficha de Contabilium"}</span>
+        {ajusteResumen(client.ajuste) ? <span className="balance-compensado">{ajusteResumen(client.ajuste)}</span> : null}
         {client.hasFavor ? <span><b>A favor:</b> <BalanceAmounts amounts={client.favor} /></span> : null}
         {mixed || client.debe.ARS ? <span title="Cada comprobante en pesos pasado al dólar de ese comprobante, como la cuenta corriente de Contabilium"><b>Todo junto en dólares:</b> ≈ {money(client.usdEq, "USD")}{client.usdEqPartial ? " (falta el dólar de algún comprobante)" : ""}</span> : null}
       </p>
@@ -43,7 +50,7 @@ export function BalanceDetail({ client, cuit = "" }) {
       {settled.length ? (
         <details className="balance-settled">
           <summary>{plural(settled.length, "comprobante que se compensa y no cuenta", "comprobantes que se compensan y no cuentan")}</summary>
-          <ul>{settled.map((item) => <li key={`${item.id}|${item.numero}`} className="small"><strong>{item.tipo}</strong> {item.numero} · {shortDate(item.fecha)} · {money(item.saldo, item.currency)} · {item.notes.join(" · ")}</li>)}</ul>
+          <ul>{settled.map((item) => <li key={`${item.id}|${item.numero}`} className="small"><strong>{item.tipo}</strong> {item.numero} · {shortDate(item.fecha)} · {money(item.saldo, item.currency)}{item.notes.map((note) => <span key={note} className={esNotaAjuste(note) ? "balance-compensado" : undefined}> · {note}</span>)}</li>)}</ul>
         </details>
       ) : null}
     </div>

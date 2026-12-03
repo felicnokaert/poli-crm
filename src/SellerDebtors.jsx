@@ -8,7 +8,7 @@ import { COMPANIES, companyLabel, money } from "./billing-view.mjs";
 import { STALE_DAYS, clientBalances, formatCuit, plural } from "./client-balances.mjs";
 import { NO_SELLER, SELLER_AGING, fichaFinder, paymentReminder, sellerDebtors, sellerIdsFor, sellerName, sellerSummary } from "./seller-balances.mjs";
 import { loadLastPayments, loadSaldoCuits, loadSaldos, loadSellerNames } from "./seller-balances-data.js";
-import { BalanceAmounts } from "./BalanceDetail.jsx";
+import { BalanceAmounts, SaldosCorteNote } from "./BalanceDetail.jsx";
 import { Pager, usePaged } from "./Pager.jsx";
 import { OfflineNotice } from "./StateNotice.jsx";
 
@@ -115,6 +115,7 @@ export default function SellerDebtors({ supabase = null, email = "", fullName = 
     <section className="panel debtors">
       <div className="panel-head"><div><span className="eyebrow">Contabilium · copia de la app</span><h2>{seeAll ? "Deudores por comercial" : "Mis deudores"}</h2></div></div>
       <p className="muted small">Clientes que deben comprobantes {seeAll ? "de cada comercial" : "hechos a tu nombre"} en Contabilium (facturas, notas de débito y ventas sin factura), ya descontadas sus notas de crédito y pagos de más: es la misma cuenta que Facturación → Saldos. Lo de Mercado Libre no cuenta. Tocá un cliente para ver qué debe y copiar un recordatorio amable para WhatsApp (la app no envía nada).</p>
+      <SaldosCorteNote />
       {seeAll ? (
         <div className="billing-filters">
           <select value={pick} onChange={(event) => { setSeller(event.target.value); setOpen(""); }} aria-label="Comercial">

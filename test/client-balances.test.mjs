@@ -65,7 +65,7 @@ test('nota de crédito sin factura asociada: descuenta de lo más viejo de la mi
 
 test('pagó de más (factura con saldo negativo) y cliente que queda en cero', () => {
   const rows = [
-    { company: 'POLIPLAST', id: '1', cliente_id: '5', cliente: 'Cliente C', tipo: 'FCA', numero: '0006-00000100', fecha: '2023-09-26', total: 900, saldo: -12.5, moneda: USD },
+    { company: 'POLIPLAST', id: '1', cliente_id: '5', cliente: 'Cliente C', tipo: 'FCA', numero: '0006-00000100', fecha: '2026-09-26', total: 900, saldo: -12.5, moneda: USD },
     { company: 'POLIPLAST', id: '2', cliente_id: '6', cliente: 'Cliente D', tipo: 'FCA', numero: '0006-00000101', fecha: '2026-11-01', total: 200, saldo: 200, moneda: ARS },
     { company: 'POLIPLAST', id: '3', cliente_id: '6', cliente: 'Cliente D', tipo: 'NCA', numero: '0006-00000102', fecha: '2026-11-02', total: -200, saldo: 200, moneda: ARS, asociado: '2' },
   ];
@@ -129,8 +129,8 @@ test('buscar por nombre o CUIT, CUIT con guiones y plurales', () => {
 const cli = (extra = {}) => ({ company: 'FOAMFACTORY', cliente_id: '9', cliente: 'CLIENTE X', synced_at: '2026-12-03T10:00:00Z', asociado: '0', ...extra });
 test('una NCT en dólares que anuló una factura vieja en pesos ya no queda como «debe $» y «a favor U$S» a la vez', () => {
   const rows = [
-    cli({ id: '1', tipo: 'FCA', numero: '0008-00000035', fecha: '2021-12-29', total: 707998.83, saldo: 707998.83, moneda: '14203', tc: '106.25' }),
-    cli({ id: '2', tipo: 'NCT', numero: '0001-00000002', fecha: '2023-04-24', total: -6663.52, saldo: 6663.52, moneda: '14654', tc: '225' }),
+    cli({ id: '1', tipo: 'FCA', numero: '0008-00000035', fecha: '2026-01-29', total: 707998.83, saldo: 707998.83, moneda: '14203', tc: '106.25' }),
+    cli({ id: '2', tipo: 'NCT', numero: '0001-00000002', fecha: '2026-04-24', total: -6663.52, saldo: 6663.52, moneda: '14654', tc: '225' }),
   ];
   const { clients, totals } = clientBalances(rows, { today: '2026-12-03' });
   assert.equal(clients.length, 0, '707.998,83 / 106,25 = 6.663,52: se compensan del todo');
@@ -139,9 +139,9 @@ test('una NCT en dólares que anuló una factura vieja en pesos ya no queda como
 
 test('una NCT en pesos cancela facturas en dólares; lo que no alcanza sigue debiéndose', () => {
   const rows = [
-    cli({ company: 'POLIPLAST', id: '1', tipo: 'FCA', numero: '0006-00005979', fecha: '2024-11-04', total: 507.6, saldo: 507.6, moneda: '12756', tc: '1013' }),
+    cli({ company: 'POLIPLAST', id: '1', tipo: 'FCA', numero: '0006-00005979', fecha: '2026-02-04', total: 507.6, saldo: 507.6, moneda: '12756', tc: '1013' }),
     cli({ company: 'POLIPLAST', id: '2', tipo: 'FCA', numero: '0006-00011000', fecha: '2026-11-04', total: 300, saldo: 300, moneda: '12756', tc: '1500' }),
-    cli({ company: 'POLIPLAST', id: '3', tipo: 'NCT', numero: '0006-00000167', fecha: '2025-01-01', total: -515079.07, saldo: 515079.07, moneda: '12661', tc: '1008.57' }),
+    cli({ company: 'POLIPLAST', id: '3', tipo: 'NCT', numero: '0006-00000167', fecha: '2026-03-01', total: -515079.07, saldo: 515079.07, moneda: '12661', tc: '1008.57' }),
   ];
   const [c] = clientBalances(rows, { today: '2026-12-03' }).clients;
   assert.equal(c.debe.ARS, 0);
@@ -155,18 +155,18 @@ test('una NCT en pesos cancela facturas en dólares; lo que no alcanza sigue deb
 
 test('sin dólar del comprobante no se compensa entre monedas (no se inventa un tipo de cambio)', () => {
   const rows = [
-    cli({ id: '1', tipo: 'FCA', numero: '0008-00000001', fecha: '2024-01-01', total: 1000, saldo: 1000, moneda: '14203', tc: '1' }),
-    cli({ id: '2', tipo: 'NCT', numero: '0008-00000002', fecha: '2024-02-01', total: -5, saldo: 5, moneda: '14654', tc: '1' }),
+    cli({ id: '1', tipo: 'FCA', numero: '0008-00000001', fecha: '2026-01-01', total: 1000, saldo: 1000, moneda: '14203', tc: '1' }),
+    cli({ id: '2', tipo: 'NCT', numero: '0008-00000002', fecha: '2026-02-01', total: -5, saldo: 5, moneda: '14654', tc: '1' }),
   ];
   const [c] = clientBalances(rows, { today: '2026-12-03' }).clients;
   assert.equal(c.debe.ARS, 1000);
   assert.equal(c.favor.USD, 5);
 });
 
-test('COMARG 86154 es dólares (feb-mar 2025)', () => {
+test('COMARG 86154 es dólares (con fechas 2026)', () => {
   const rows = [
-    cli({ company: 'COMARG', id: '1', tipo: 'COT', numero: '0002-00000002', fecha: '2025-03-27', total: 20194.41, saldo: 20194.41, moneda: '86096', tc: '1091' }),
-    cli({ company: 'COMARG', id: '2', tipo: 'NCA', numero: '0013-00000001', fecha: '2025-03-27', total: -18.51, saldo: 18.51, moneda: '86154', tc: '1091', asociado: '77' }),
+    cli({ company: 'COMARG', id: '1', tipo: 'COT', numero: '0002-00000002', fecha: '2026-03-27', total: 20194.41, saldo: 20194.41, moneda: '86096', tc: '1091' }),
+    cli({ company: 'COMARG', id: '2', tipo: 'NCA', numero: '0013-00000001', fecha: '2026-03-27', total: -18.51, saldo: 18.51, moneda: '86154', tc: '1091', asociado: '77' }),
   ];
   assert.equal(clientBalances(rows, { today: '2026-12-03' }).clients.length, 0, 'USD 18,51 × 1.091 = $ 20.194,41');
 });

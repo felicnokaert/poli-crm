@@ -29,10 +29,13 @@ function pedido(extra: Partial<Pedido> = {}): Pedido {
 const JUEVES = new Date(2026, 10, 12, 15, 0, 0)
 
 describe('transiciones por rol', () => {
-  it('solo expedición (o admin) marca impreso', () => {
+  it('marca impreso: expedición, admin o el vendedor dueño del pedido', () => {
     expect(puedeTransicionar('cargado', 'impreso', 'expedicion', false)).toBe(true)
-    expect(puedeTransicionar('cargado', 'impreso', 'vendedor', true)).toBe(false)
+    expect(puedeTransicionar('cargado', 'impreso', 'vendedor', true)).toBe(true)
+    expect(puedeTransicionar('cargado', 'impreso', 'vendedor', false)).toBe(false)
     expect(puedeTransicionar('cargado', 'impreso', 'admin', false)).toBe(true)
+    expect(puedeTransicionar('impreso', 'cargado', 'vendedor', true)).toBe(true)
+    expect(puedeTransicionar('impreso', 'cargado', 'vendedor', false)).toBe(false)
   })
   it('vendedor y expedición pueden despachar, entregar y frenar', () => {
     for (const rol of ['vendedor', 'expedicion'] as const) {
@@ -54,7 +57,8 @@ describe('transiciones por rol', () => {
   })
   it('lista las acciones disponibles', () => {
     expect(transicionesDisponibles(pedido({ estado: 'cargado' }), 'expedicion', 'e1')).toEqual(['impreso', 'bloqueado', 'despachado'])
-    expect(transicionesDisponibles(pedido({ estado: 'cargado' }), 'vendedor', 'v1')).toEqual(['bloqueado', 'despachado', 'cancelado'])
+    expect(transicionesDisponibles(pedido({ estado: 'cargado' }), 'vendedor', 'v1')).toEqual(['impreso', 'bloqueado', 'despachado', 'cancelado'])
+    expect(transicionesDisponibles(pedido({ estado: 'cargado' }), 'vendedor', 'otro')).toEqual(['bloqueado', 'despachado'])
   })
 })
 

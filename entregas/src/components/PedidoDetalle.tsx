@@ -16,6 +16,7 @@ import { hoyISO } from '../lib/fechas'
 import { camaraPendiente, limpiarCamara, marcarCamara } from '../lib/camaraPendiente'
 import { FirmaRemito } from './FirmaRemito'
 import { marcarRetirado } from '../lib/retiro'
+import { imprimirPaginas, paginasDeArchivo } from '../lib/impresion'
 import type { Archivo, CamposEditables, Estado, Evento, Pedido, TipoArchivo } from '../lib/types'
 import { CambioEstado, DIRECTOS } from './CambioEstado'
 import { ItemsMini } from './NuevoRemito'
@@ -94,6 +95,11 @@ export function PedidoDetalle({ idOCodigo }: { idOCodigo: string }) {
   const otras = posibles.filter((a) => a !== prox && !(retiro.length && retiro.includes(a)))
   const tracking = linkSeguimiento(expreso, p.n_guia)
   const info = ESTADO_INFO[p.estado]
+  // 03/12 (Felipe): quien puede marcar impreso (o ya lo tiene impreso y es suyo) imprime el remito desde el detalle;
+  // al imprimir uno «sin imprimir» queda marcado impreso. La impresión en tanda sigue siendo de expedición.
+  const remito = [...archivos].reverse().find((a) => a.tipo === 'remito')
+  const esDueno = p.vendedor_id === yo.id
+  const puedeImprimirRemito = Boolean(remito) && (posibles.includes('impreso') || (p.estado === 'impreso' && (yo.rol !== 'vendedor' || esDueno)))
 
   async function directo(a: Estado) {
     setHaciendo(true)
@@ -108,6 +114,24 @@ export function PedidoDetalle({ idOCodigo }: { idOCodigo: string }) {
     }
   }
   const accionar = (a: Estado) => (DIRECTOS.includes(a) ? void directo(a) : setCambio(a))
+
+  async function imprimirRemito() {
+    if (!remito) return
+    setHaciendo(true)
+    try {
+      const url = await api.urlArchivo(remito)
+      await imprimirPaginas(await paginasDeArchivo(url, remito.mime, remito.nombre))
+      if (p.estado === 'cargado' && posibles.includes('impreso')) {
+        await api.cambiarEstado(p.id, 'impreso')
+        avisar('Remito impreso: quedó marcado como impreso')
+      }
+    } catch (e) {
+      avisar(mensajeError(e), true)
+    } finally {
+      setHaciendo(false)
+      await cargar()
+    }
+  }
 
   async function loRetiro() {
     if (!window.confirm(`¿${p.cliente} ya retiró el pedido? Queda como entregado hoy.`)) return
@@ -158,7 +182,7 @@ export function PedidoDetalle({ idOCodigo }: { idOCodigo: string }) {
               </div>
               {alerta && <span className="alerta-txt"><AlertCircle size={14} /> {alerta.texto}</span>}
               <DetalleEstado p={p} expresoNombre={expreso?.nombre} tracking={tracking} copiaGuia={guiaSeCopia(expreso)} />
-              {posibles.length > 0 && (
+              {(posibles.length > 0 || puedeImprimirRemito) && (
                 <div className="acciones">
                   {retiro.length > 0 && (
                     <button className="btn btn-primary" disabled={haciendo} onClick={() => void loRetiro()}><HandCoins size={16} /> Lo retiró</button>
@@ -167,6 +191,9 @@ export function PedidoDetalle({ idOCodigo }: { idOCodigo: string }) {
                     <button className="btn btn-primary" disabled={haciendo} onClick={() => accionar(prox)}>
                       {(() => { const I = ICONO_ESTADO[prox]; return <I size={16} /> })()} {accionLabel(p.estado, prox)}
                     </button>
+                  )}
+                  {puedeImprimirRemito && (
+                    <button className="btn" disabled={haciendo} onClick={() => void imprimirRemito()}><Printer size={16} /> Imprimir remito</button>
                   )}
                   {otras.map((a) => (
                     <button key={a} className={`btn${a === 'cancelado' ? ' btn-ghost btn-danger' : ''}`} disabled={haciendo} onClick={() => accionar(a)}>

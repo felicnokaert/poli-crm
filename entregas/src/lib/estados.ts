@@ -53,6 +53,10 @@ interface Regla {
 const REGLAS: Regla[] = [
   { de: ['cargado'], a: 'impreso', roles: ['expedicion'] },
   { de: ['impreso'], a: 'cargado', roles: ['expedicion'] }, // deshacer "impreso"
+  // 03/12 (Felipe): el vendedor imprime y entrega él mismo sus pedidos (mostrador de Resinplast en Mar del Plata):
+  // puede marcar impreso y deshacerlo, pero solo en los pedidos que son suyos.
+  { de: ['cargado'], a: 'impreso', roles: ['vendedor'], soloDueno: true },
+  { de: ['impreso'], a: 'cargado', roles: ['vendedor'], soloDueno: true },
   { de: ['cargado', 'impreso'], a: 'bloqueado', roles: ['expedicion', 'vendedor'] },
   { de: ['bloqueado'], a: 'cargado', roles: ['expedicion', 'vendedor'] }, // destrabar (vuelve a la cola)
   { de: ['bloqueado'], a: 'impreso', roles: ['expedicion'] },

@@ -7,7 +7,7 @@ import { MlFixPanel } from "./MlFixPanel.jsx";
 import { MlCompetition, MlTrends } from "./MlCompetition.jsx";
 import { MlEconomics } from "./MlEconomics.jsx";
 import { MlSku } from "./MlSku.jsx";
-import { MlRadar } from "./MlRadar.jsx";
+import { MlRadar } from "./Radar.jsx";
 import { MlFull, useFullAvailable } from "./MlFull.jsx";
 import { RefreshButton } from "./RefreshButton.jsx";
 import { useLiveTables } from "./hooks/useLiveTables.js";

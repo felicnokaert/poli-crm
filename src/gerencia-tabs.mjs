@@ -31,7 +31,8 @@ export const GERENCIA_TABS = [
     { id: 'ganancia-ml', label: 'Ganancia ML', needs: 'mercadolibre' },
   ] },
   // 03/12 (Felipe: «RADAR, para Gerencia dentro de Canales, no un módulo aparte»): la parte «Canales» muestra abajo el
-  // resumen de RADAR (las 5 mejores, src/MlRadar.jsx MlRadarResumen) si el perfil ve Mercado Libre → RADAR.
+  // resumen de RADAR (las 5 mejores de Mercado Libre, Shopify y venta directa, src/Radar.jsx RadarResumen) según los
+  // canales del RADAR que trae el perfil (radar.ml / radar.shopify / radar.directa); «Ver todo» abre el módulo RADAR.
   // Ya no hay pestaña «Radar ML» (gerencia.radar-ml): si quedó guardada en module_access no hace nada.
   // 02/12 (Felipe: «formular la ganancia real»): bruta (venta − costo del sistema − comisión y envío) y neta (− gastos).
   { id: 'ganancia', label: 'Ganancia', hint: 'Lo que queda de cada venta (USD sin IVA): bruta con el costo del sistema y neta con los gastos del mes.', parts: [

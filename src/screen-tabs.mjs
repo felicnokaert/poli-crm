@@ -38,7 +38,7 @@ export const ML_SECTIONS = [
   { key: 'sku', label: 'SKU', leaves: ['sku'], permission: 'publicaciones' },
   { key: 'mercado', label: 'Mercado', leaves: ['competencia', 'tendencias'], permission: 'mercado' },
   // 03/12 (Felipe: «Radar ML me gustaría que sea RADAR, dentro de Mercado Libre en ciertos perfiles»): pestaña propia
-  // (src/MlRadar.jsx). Permiso mercadolibre.radar: de fábrica administradores, Gerencia y Comercial; al resto se le tilda.
+  // (src/Radar.jsx, filtrado a Mercado Libre). Permiso mercadolibre.radar: de fábrica administradores, Gerencia y Comercial; al resto se le tilda.
   { key: 'radar', label: 'RADAR', leaves: ['radar'], permission: 'radar' },
   { key: 'dinero', label: 'Publicidad', leaves: ['publicidad'], permission: 'dinero' },
 ];
@@ -49,6 +49,12 @@ export const ML_TABS = [
   t('radar', 'RADAR'),
   t('dinero', 'Publicidad'),
 ];
+
+// 03/12 (Felipe: «un solo RADAR de Mercado Libre, Shopify y venta directa»): módulo «radar» (src/Radar.jsx). Cada canal
+// es un permiso (radar.ml, radar.shopify, radar.directa: las claves salen de los id, ver MODULES en module-access.mjs).
+// «Todos» no es permiso: junta los canales que la persona ve. En «Qué ve» dicen «Canal …» para no confundirse con los
+// módulos Mercado Libre y Shopify.
+export const RADAR_TABS = [t('todos', 'Todos', null), t('ml', 'Mercado Libre', 'Canal Mercado Libre'), t('shopify', 'Shopify', 'Canal Shopify'), t('directa', 'Venta directa', 'Canal venta directa')];
 
 export const SHOPIFY_TABS = [t('resumen', 'Resumen'), t('faltan', 'Faltan en Shopify'), t('operacion', 'Operación'), t('ordenar', 'Ordenar catálogo')];
 export const PRODUCT_TABS = [t('productos', 'Productos'), t('mejoras', 'Mejoras')];
@@ -96,6 +102,8 @@ export const QUE_VE_INFO = {
   'tasks.rutina-cierre-del-dia': { note: 'la Rutina es de Felipe; el resto ve Cierre del día' },
   'tasks.automatizaciones': { note: `${OCULTO_ADMIN}; la Mesa de agentes además la controla la base` },
   'mercadolibre.dinero': { note: OCULTO_FELIPE },
+  radar: { note: 'oportunidades de Mercado Libre, Shopify y venta directa; de fábrica Gerencia, Jefe de ventas y Comercial' },
+  'radar.directa': { note: 'usa la facturación de toda la empresa: de fábrica Gerencia y Jefe de ventas; a un comercial se le tilda' },
   'stock.clasificar': { note: 'además lo controla la base' },
   'stock.full': { note: 'arranca apagado: se habilita a mano' },
   'stock.productos-y-kits': { note: `${OCULTO_ADMIN}; da de alta productos de Conteo y kits (administración de Logística)` },

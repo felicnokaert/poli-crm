@@ -13,9 +13,9 @@ const ALL_MODULES = NAV_GROUPS.flatMap(([, items]) => items.map(([id]) => id));
 const sees = (role) => ALL_MODULES.filter((id) => accessAllows({ role }, id)).sort();
 
 const EXPECTED = {
-  gerencia: ['academy', 'clients', 'gerencia', 'compras', 'dashboard', 'entregas', 'etiquetas', 'facturacion', 'gastos', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'recibos', 'sales', 'shopify', 'stock', 'tasks'],
-  jefe_ventas: ['academy', 'clients', 'dashboard', 'entregas', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'sales', 'settings', 'shopify', 'tasks'],
-  comercial: ['academy', 'clients', 'dashboard', 'entregas', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'sales', 'settings', 'shopify', 'tasks'],
+  gerencia: ['academy', 'clients', 'gerencia', 'compras', 'dashboard', 'entregas', 'etiquetas', 'facturacion', 'gastos', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'radar', 'recibos', 'sales', 'shopify', 'stock', 'tasks'],
+  jefe_ventas: ['academy', 'clients', 'dashboard', 'entregas', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'radar', 'sales', 'settings', 'shopify', 'tasks'],
+  comercial: ['academy', 'clients', 'dashboard', 'entregas', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'radar', 'sales', 'settings', 'shopify', 'tasks'],
   administrativo: ['clients', 'compras', 'dashboard', 'entregas', 'facturacion', 'gastos', 'profile', 'recibos', 'settings', 'stock', 'tasks'],
   deposito: ['academy', 'conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'gerencia', 'profile', 'settings', 'stock', 'tasks'], // deposito3d: pestaña de Stock (ver deposito3d.test)
   expedicion: ['conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'profile'],

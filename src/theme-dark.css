@@ -480,6 +480,10 @@
 :root[data-theme="dark"] .ml-radar-kind { background: #26262a; }
 :root[data-theme="dark"] .ml-radar-kind.is-warn { background: #26262a; }
 :root[data-theme="dark"] .ml-radar-todo { background: #26262a; }
+:root[data-theme="dark"] .radar-count { background: #26262a; }
+:root[data-theme="dark"] .radar-canal.is-ml { background: #1c1c1f; }
+:root[data-theme="dark"] .radar-canal.is-shopify { background: #26262a; }
+:root[data-theme="dark"] .radar-canal.is-directa { background: #26262a; }
 :root[data-theme="dark"] .mostrador-chip { background: #1c1c1f; }
 :root[data-theme="dark"] .mostrador-search { background: #26262a; }
 :root[data-theme="dark"] .mostrador-products li { background: #1c1c1f; }
@@ -651,6 +655,8 @@
 :root[data-theme="dark"] .cobros-tipo-cheque.is-echeq { color: #b4b5b9; }
 :root[data-theme="dark"] .ml-radar-kind { color: #b4b5b9; }
 :root[data-theme="dark"] .ml-radar-kind.is-warn { color: #b4b5b9; }
+:root[data-theme="dark"] .radar-canal.is-shopify { color: #b4b5b9; }
+:root[data-theme="dark"] .radar-canal.is-directa { color: #b4b5b9; }
 :root[data-theme="dark"] body, :root[data-theme="dark"] .login-shell { background: #121214; }
 :root[data-theme="dark"] .commercial-guidance, :root[data-theme="dark"] .prospect-glass::before { background: #1c1c1f; }
 :root[data-theme="dark"] .segmented { background: #2a2a2e; }
@@ -1141,6 +1147,10 @@
   :root:not([data-theme="light"]) .ml-radar-kind { background: #26262a; }
   :root:not([data-theme="light"]) .ml-radar-kind.is-warn { background: #26262a; }
   :root:not([data-theme="light"]) .ml-radar-todo { background: #26262a; }
+  :root:not([data-theme="light"]) .radar-count { background: #26262a; }
+  :root:not([data-theme="light"]) .radar-canal.is-ml { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .radar-canal.is-shopify { background: #26262a; }
+  :root:not([data-theme="light"]) .radar-canal.is-directa { background: #26262a; }
   :root:not([data-theme="light"]) .mostrador-chip { background: #1c1c1f; }
   :root:not([data-theme="light"]) .mostrador-search { background: #26262a; }
   :root:not([data-theme="light"]) .mostrador-products li { background: #1c1c1f; }
@@ -1312,6 +1322,8 @@
   :root:not([data-theme="light"]) .cobros-tipo-cheque.is-echeq { color: #b4b5b9; }
   :root:not([data-theme="light"]) .ml-radar-kind { color: #b4b5b9; }
   :root:not([data-theme="light"]) .ml-radar-kind.is-warn { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .radar-canal.is-shopify { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .radar-canal.is-directa { color: #b4b5b9; }
   :root:not([data-theme="light"]) body, :root:not([data-theme="light"]) .login-shell { background: #121214; }
   :root:not([data-theme="light"]) .commercial-guidance, :root:not([data-theme="light"]) .prospect-glass::before { background: #1c1c1f; }
   :root:not([data-theme="light"]) .segmented { background: #2a2a2e; }

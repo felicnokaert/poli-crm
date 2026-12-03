@@ -1,4 +1,4 @@
-import { ACADEMY_TABS, CLIENTS_TABS, CONTEO_TABS, DOSIF_TABS, GASTOS_TABS, MAP_TABS, ML_TABS, PERMISSION_TABS, PRODUCT_TABS, PROSPECT_TABS, RECIBOS_TABS, RRHH_TABS, SALES_TABS, SHOPIFY_TABS, STOCK_TABS, TASKS_TABS, queLabels } from './screen-tabs.mjs';
+import { ACADEMY_TABS, CLIENTS_TABS, CONTEO_TABS, DOSIF_TABS, GASTOS_TABS, MAP_TABS, ML_TABS, PERMISSION_TABS, PRODUCT_TABS, PROSPECT_TABS, RADAR_TABS, RECIBOS_TABS, RRHH_TABS, SALES_TABS, SHOPIFY_TABS, STOCK_TABS, TASKS_TABS, queLabels } from './screen-tabs.mjs';
 
 // Poliplast App (rama de prueba, 25/11): menú por grupos, roles como conjuntos de módulos y los módulos que todavía
 // no existen (Logística y Administración) mostrados como «próximamente» con sus submódulos.
@@ -20,7 +20,9 @@ export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-de
   // 3/12: Ventas → Mostrador (pedidos de mostrador con respuesta del depósito).
   'sales.mostrador',
   // 03/12: Mercado Libre → RADAR (oportunidades). De fábrica: administradores, Gerencia y Comercial (OPT_IN_ROLES).
-  'mercadolibre.radar']);
+  'mercadolibre.radar',
+  // 03/12: RADAR → Venta directa (lee la facturación de toda la empresa). De fábrica: Gerencia y Jefe de ventas.
+  'radar.directa']);
 // 30/11 (Felipe): el «Histórico» de cortes lo ven los administradores y el jefe de logística (rol Jefe de depósito) sin tildarlo a mano.
 // 02/12 (Felipe): «Reclamos» (pedidos con problemas y el reporte por publicación) lo ve Gerencia además de los admins.
 export const OPT_IN_ROLES = {
@@ -29,6 +31,8 @@ export const OPT_IN_ROLES = {
   'stock.clasificar': ['deposito'],
   // 03/12 (Felipe): RADAR lo ven Gerencia y el perfil Comercial (Brenda maneja Mercado Libre); al resto se le tilda.
   'mercadolibre.radar': ['gerencia', 'comercial'],
+  // 03/12 (RADAR unificado): la venta directa la traen Gerencia y Jefe de ventas; a un comercial se le tilda.
+  'radar.directa': ['gerencia', 'jefe_ventas'],
   ...Object.fromEntries(GERENCIA_KEYS.map((key) => [key, key === 'gerencia.reclamos' ? ['gerencia', 'deposito'] : ['gerencia']])),
 };
 // No son pestañas propias: solo permisos (se ven dentro de otra pestaña).
@@ -47,6 +51,7 @@ export const SUBMODULES = {
   mercadolibre: queLabels(ML_TABS),
   shopify: queLabels(SHOPIFY_TABS), // 30/11: «Qué mejorar» pasó a Productos → Mejoras
   productos: queLabels(PRODUCT_TABS),
+  radar: queLabels(RADAR_TABS),
   stock: [...queLabels(STOCK_TABS), ...PERMISSION_TABS.stock],
   // 02/12 (Felipe): «Tablero del depósito» sale de Entregas: está en el Inicio (tarjeta «Tablero del depósito»).
   entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Entregas parciales'],
@@ -85,15 +90,15 @@ export const ROLES = [
   { id: 'admin', label: 'Administrador', modules: ALL },
   {
     id: 'gerencia', label: 'Gerencia',
-    modules: ['dashboard', 'gerencia', 'sales', 'quoter', 'clients', 'map', 'productos', 'mercadolibre', 'shopify', 'stock', 'tambores', 'entregas', 'etiquetas', 'recibos', 'facturacion', 'compras', 'gastos', 'tasks', 'academy'],
+    modules: ['dashboard', 'gerencia', 'sales', 'quoter', 'clients', 'map', 'radar', 'productos', 'mercadolibre', 'shopify', 'stock', 'tambores', 'entregas', 'etiquetas', 'recibos', 'facturacion', 'compras', 'gastos', 'tasks', 'academy'],
   },
   {
     id: 'jefe_ventas', label: 'Jefe de ventas',
-    modules: ['dashboard', 'sales', 'quoter', 'clients', 'map', 'productos', 'mercadolibre', 'shopify', 'entregas', 'tasks', 'academy', 'settings'],
+    modules: ['dashboard', 'sales', 'quoter', 'clients', 'map', 'radar', 'productos', 'mercadolibre', 'shopify', 'entregas', 'tasks', 'academy', 'settings'],
   },
   {
     id: 'comercial', label: 'Comercial',
-    modules: ['dashboard', 'sales', 'quoter', 'clients', 'map', 'productos', 'mercadolibre', 'shopify', 'entregas', 'tasks', 'academy', 'settings'],
+    modules: ['dashboard', 'sales', 'quoter', 'clients', 'map', 'radar', 'productos', 'mercadolibre', 'shopify', 'entregas', 'tasks', 'academy', 'settings'],
   },
   {
     id: 'administrativo', label: 'Administrativo',

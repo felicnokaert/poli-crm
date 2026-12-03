@@ -1,5 +1,5 @@
 import { ownsFelipeTools } from './personal-tools.mjs';
-import { ML_TABS } from './screen-tabs.mjs';
+import { ML_TABS, RADAR_TABS } from './screen-tabs.mjs';
 // Permisos por módulo y submódulo (24/10). Por defecto todos ven todo; la tabla module_access guarda solo lo que se
 // le quitó a alguien. Los administradores ven siempre todo. Perfil y Datos no se pueden quitar (cada uno maneja lo suyo).
 // Ojo: esto controla lo que muestra la app. Lo que protege los datos de verdad son las reglas de la base (RLS).
@@ -16,6 +16,8 @@ export const MODULES = [
   { id: 'prospecting', label: 'Prospección' },
   { id: 'conversations', label: 'Historial' },
   { id: 'productos', label: 'Productos' },
+  // 03/12: RADAR. Claves radar.ml / radar.shopify / radar.directa (del id de cada canal, no del rótulo).
+  { id: 'radar', label: 'RADAR', children: RADAR_TABS.filter((tab) => tab.que).map((tab) => [tab.id, tab.que]) },
   {
     id: 'mercadolibre', label: 'Mercado Libre',
     // 03/12: rótulos de «Qué ve» (src/screen-tabs.mjs ML_TABS); las claves guardadas no cambian.

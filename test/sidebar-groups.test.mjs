@@ -50,7 +50,8 @@ test('ningún módulo se perdió al reordenar el menú (mismos ids que los permi
   const { SUBMODULES } = await import('../src/poliplast-app-plan.mjs');
   const all = new Set(NAV_GROUPS.flatMap(([, items]) => items.map(([id]) => id)));
   // 02/12 (Felipe): el Depósito 3D vive como pestaña de Stock (no es entrada propia del menú)
-  const comoPestana = new Set(['deposito3d']);
+  // 03/12: RRHH lo suma la base (withRrhh), no el menú fijo.
+  const comoPestana = new Set(['deposito3d', 'rrhh']);
   for (const { id } of MODULES) assert.ok(all.has(id) || comoPestana.has(id), `falta ${id} en el menú`);
   for (const id of Object.keys(SUBMODULES)) assert.ok(all.has(id) || comoPestana.has(id), `falta ${id} en el menú`);
 });

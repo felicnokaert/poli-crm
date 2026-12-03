@@ -1747,6 +1747,11 @@ main .metric:hover, main .channel-card:hover, main .unit-card:hover, main .histo
 .access-row > label { display: flex; gap: 8px; align-items: center; padding: 3px 0; min-width: 0; }
 .access-mark { font-size: 12px; line-height: 1.3; padding: 1px 7px; border-radius: 999px; white-space: nowrap; background: #e7f4ea; color: #1f6b35; }
 .access-mark.is-off { background: #fdecec; color: #a3261e; }
+/* 03/12: nota de «Qué ve» («solo Felipe», «además lo controla la base») y filas sin casilla (no las decide el perfil). */
+.access-note { font-size: 12px; line-height: 1.3; color: var(--color-text-gray); flex-basis: 100%; padding-left: 26px; margin-top: -2px; }
+.access-row.is-locked { padding: 3px 0; }
+.access-row.is-locked .access-note { padding-left: 22px; }
+.access-locked { color: var(--color-text-gray); }
 .role-profiles { display: grid; gap: 10px; margin-top: 10px; }
 .role-profiles-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .role-profiles-list > li { border: 1px solid var(--color-border); border-radius: 12px; padding: 10px 14px; }
@@ -3779,4 +3784,35 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .comisiones .comis-toolbar > * { flex: 1 1 100%; }
   .comisiones .comis-actions > button { flex: 1 1 auto; }
   .comisiones .comis-chip { align-self: flex-start; }
+}
+
+/* 03/12 (Diego): Zonas del depósito (Stock → Clasificar) y zona/pasillo con desplegable */
+.clasif-zonas-dep { margin: 8px 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 8px 12px; background: var(--color-panel-bg); }
+.clasif-zonas-dep > summary { cursor: pointer; font-weight: 600; min-height: 36px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.zonas-dep { --zona-color: #6f7175; display: grid; gap: 10px; padding-top: 8px; }
+.zonas-lista { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.zona-card { border: 1px solid var(--color-border); border-left: 6px solid var(--zona-color, var(--brand-gray)); border-radius: var(--radius-md); padding: 8px 10px; background: var(--color-white); display: grid; gap: 6px; min-width: 0; }
+.zona-card.inactiva { opacity: 0.6; }
+.zona-cab { display: grid; grid-template-columns: 36px 52px minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.zona-card input:not([type="checkbox"]):not([type="color"]) { font-size: var(--fs-base); height: 36px; min-height: 36px; padding: 0 8px; box-sizing: border-box; }
+.zona-letra { display: inline-grid; place-items: center; min-width: 28px; height: 28px; border-radius: 6px; background: var(--zona-color, var(--brand-gray)); color: #fff; font-weight: 700; }
+.zona-color { width: 36px; height: 36px; padding: 2px; border: 1px solid var(--color-border-input); border-radius: 6px; background: var(--color-input-bg); flex: none; }
+.zona-codigo { width: 100%; min-height: 36px; font-weight: 700; text-transform: uppercase; text-align: center; }
+.zona-nombre { width: 100%; min-width: 0; min-height: 36px; }
+.zona-orden { display: inline-flex; gap: 2px; }
+.zona-orden button { width: 32px; min-width: 32px; min-height: 36px; padding: 0; display: inline-grid; place-items: center; }
+.zona-campo { display: grid; gap: 2px; font-size: var(--fs-sm); color: var(--color-text-muted); min-width: 0; }
+.zona-campo input { min-height: 36px; width: 100%; box-sizing: border-box; }
+.zona-fila { display: grid; grid-template-columns: 1fr 80px; gap: 6px; }
+.zona-pie { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+.zona-activa { display: inline-flex; gap: 4px; align-items: center; font-size: var(--fs-sm); min-height: 36px; }
+.zonas-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+.clasif-zona-sel { border-left: 5px solid var(--color-border-input); min-height: 36px; max-width: 150px; }
+.clasif-pas-sel { min-height: 36px; max-width: 110px; }
+.clasif-sin-zona { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
+.d3-leyenda-zonas { margin-bottom: 4px; }
+.d3-ley-zona { width: 18px !important; border-radius: 4px !important; }
+@media (max-width: 520px) {
+  .zonas-lista { grid-template-columns: 1fr; }
+  .clasif-zona-sel, .clasif-pas-sel { max-width: 100%; }
 }

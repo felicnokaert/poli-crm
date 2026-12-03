@@ -41,5 +41,17 @@ export function useUbicaciones(getFirma, persona = "") {
     setValor(nuevo);
     return "";
   }, [admin, leer]);
-  return { valor, puedeEditar: Boolean(admin), guardar };
+  // 03/12: cambio general sobre lo último guardado (p. ej. renombrar una zona en todos los SKU y familias).
+  const reemplazar = useCallback(async (fn) => {
+    if (!admin) return "Para cambiar la ubicación hace falta ser administrador de Logística.";
+    let fresco;
+    try { fresco = await leer(); } catch { return "Sin conexión con la base de conteo."; }
+    const nuevo = fn(fresco);
+    if (nuevo === fresco) return "";
+    const { data, error } = await conteoDb().rpc("etq_guardar_config", { p_nombre: admin.nombre, p_pin: admin.pin, p_key: "ubicaciones", p_value: nuevo });
+    if (error || data !== true) return "No se pudo guardar la ubicación.";
+    setValor(nuevo);
+    return "";
+  }, [admin, leer]);
+  return { valor, puedeEditar: Boolean(admin), guardar, reemplazar };
 }

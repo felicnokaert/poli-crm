@@ -3,6 +3,7 @@
 // contado en ese depósito, ordenado por familia. Lo que todavía no tiene zona/pasillo va a «Sin ubicar», agrupado por
 // familia. Versión 1 sin medidas reales (llegan con las fotos). Lógica pura: la escena 3D solo dibuja esto.
 import { ZONAS, ubicacionDe } from './preparar.mjs';
+import { pasilloBase } from './zonas-deposito.mjs';
 
 const norm = (sku) => String(sku || '').trim().toUpperCase();
 const plain = (v) => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -13,8 +14,12 @@ const porFamilia = (a, b) => plain(a.familia).localeCompare(plain(b.familia), 'e
  * conteos: [{sku, name, depot, count, unit, kgNow, at, by}] (último conteo por depósito y SKU)
  * dep: 'vd' | 'mdq' · ubic: ubicacionesDe(...) · familiaDe(sku) → nombre de familia ('' si no hay)
  */
-export function armarDeposito({ conteos = [], dep = 'vd', ubic = null, familiaDe = () => '', slotDe = () => '' } = {}) {
-  const zonas = new Map(ZONAS.map((z) => [z, new Map()]));
+export function armarDeposito({ conteos = [], dep = 'vd', ubic = null, familiaDe = () => '', slotDe = () => '', zonasDep = null } = {}) {
+  // 03/12 (Diego): las zonas salen de «Zonas del depósito» (también las desactivadas, para no perder lo asignado);
+  // un depósito sin zonas cargadas sigue con las de siempre. Cada zona lleva su color.
+  const lista0 = Array.isArray(zonasDep) && zonasDep.length ? zonasDep : ZONAS.map((codigo) => ({ codigo, color: '' }));
+  const colorDe = new Map(lista0.map((z) => [z.codigo, z.color || '']));
+  const zonas = new Map(lista0.map((z) => [z.codigo, new Map()]));
   const sinUbicar = new Map();
   let total = 0;
   for (const c of conteos) {
@@ -26,7 +31,7 @@ export function armarDeposito({ conteos = [], dep = 'vd', ubic = null, familiaDe
     total += 1;
     if (u.zona && zonas.has(u.zona)) {
       const pasillos = zonas.get(u.zona);
-      const p = u.pasillo || '—';
+      const p = pasilloBase(u.pasillo) || '—'; // 03/12: «3-2» (pasillo 3, nivel 2) va al pasillo 3
       if (!pasillos.has(p)) pasillos.set(p, []);
       pasillos.get(p).push(prod);
     } else {
@@ -37,10 +42,12 @@ export function armarDeposito({ conteos = [], dep = 'vd', ubic = null, familiaDe
   }
   // También se dibujan los pasillos cargados en la configuración aunque hoy no tengan nada contado.
   for (const fila of [...Object.values(ubic?.skus || {}), ...(ubic?.familias || [])]) {
-    if (fila.zona && zonas.has(fila.zona) && fila.pasillo && !zonas.get(fila.zona).has(fila.pasillo)) zonas.get(fila.zona).set(fila.pasillo, []);
+    const pb = pasilloBase(fila.pasillo);
+    if (fila.zona && zonas.has(fila.zona) && pb && !zonas.get(fila.zona).has(pb)) zonas.get(fila.zona).set(pb, []);
   }
   const lista = [...zonas.entries()].map(([zona, pasillos]) => ({
     zona,
+    color: colorDe.get(zona) || '',
     pasillos: [...pasillos.entries()]
       .sort(([a], [b]) => numPasillo(a) - numPasillo(b) || String(a).localeCompare(String(b)))
       .map(([num, productos]) => ({ id: `${zona}-${num}`, zona, num, titulo: `Zona ${zona} · pasillo ${num}`, productos: productos.sort(porFamilia) })),

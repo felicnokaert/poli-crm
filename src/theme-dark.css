@@ -458,6 +458,9 @@
 :root[data-theme="dark"] .rrhh-firma-mini { background: #1c1c1f; }
 :root[data-theme="dark"] .comisiones .comis-chip { background: #26262a; }
 :root[data-theme="dark"] .comisiones .comis-table tr.is-open td { background: #26262a; }
+:root[data-theme="dark"] .clasif-zonas-dep { background: #26262a; }
+:root[data-theme="dark"] .zona-card { background: #1c1c1f; }
+:root[data-theme="dark"] .zona-color { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1078,6 +1081,9 @@
   :root:not([data-theme="light"]) .rrhh-firma-mini { background: #1c1c1f; }
   :root:not([data-theme="light"]) .comisiones .comis-chip { background: #26262a; }
   :root:not([data-theme="light"]) .comisiones .comis-table tr.is-open td { background: #26262a; }
+  :root:not([data-theme="light"]) .clasif-zonas-dep { background: #26262a; }
+  :root:not([data-theme="light"]) .zona-card { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .zona-color { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

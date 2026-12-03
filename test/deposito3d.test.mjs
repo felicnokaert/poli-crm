@@ -56,7 +56,7 @@ test('depósito 3D v2: racks de 3 niveles con 2 pallets por nivel, medidas está
   assert.ok(plano.racks.some((r) => r.id === 'vacio-B' && !r.tocable), 'zona sin pasillos: un rack vacío');
   const ancho = maqueta(muchos, medidasDe('vd', { pasillo: 3 })).ancho;
   assert.ok(ancho > plano.ancho, 'un pasillo más ancho separa más los racks');
-  assert.deepEqual(maqueta(arm('vd'), m).etiquetas.map((e) => e.texto), ['Zona A', 'Zona B', 'Zona C', 'Zona D', 'Zona P', 'Sin ubicar']);
+  assert.deepEqual(maqueta(arm('vd'), m).etiquetas.map((e) => e.texto), ['Zona A', 'Zona B', 'Zona C', 'Zona D', 'Zona E', 'Zona P', 'Sin ubicar']);
 });
 
 test('depósito 3D es módulo nuevo: administradores y Jefe de depósito (02/12, perfil completo); el resto no', () => {

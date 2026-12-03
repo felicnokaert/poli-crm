@@ -185,3 +185,20 @@ test('2/12 tarde: con lista de menos de 5 min responde al instante y actualiza p
   assert.ok(preguntas > 0);
   assert.deepEqual(saved.shipments, [], 'el refresco guardó la lista nueva');
 });
+
+test('3/12 Felipe «que quede en 0»: con corte guardado, los pedidos anteriores no salen en Pendientes', async () => {
+  const { PENDING_SINCE_KEY, desdeCorte } = await import('../lib/etiquetas.mjs');
+  resetPendingCache();
+  const t0 = Date.parse('2026-12-03T15:00:00-03:00');
+  const snap = { at: t0 - 5000, done: {}, shipments: [
+    { id: '1', date_created: '2026-12-02T23:59:00.000-03:00', lines: [] },
+    { id: '2', date_created: '2026-12-03T00:00:00.000-03:00', lines: [] },
+    { id: '3', date_created: '2026-12-03T09:10:00.000-03:00', lines: [] },
+  ] };
+  const mem = { select: async (path) => (path.includes(PENDING_SINCE_KEY) ? [{ detail: { desde: '2026-12-03T00:00:00-03:00' } }] : path.startsWith('crm_system_status') ? [{ detail: snap }] : []) };
+  const out = await pending({ http: async () => reply(500, {}), store: mem, tokenFor, accounts: [accounts[0]], now: t0 });
+  assert.deepEqual(out.shipments.map((s) => s.id), ['2', '3']);
+  assert.deepEqual(desdeCorte([{ id: 'x' }], Date.now()).map((s) => s.id), ['x'], 'sin fecha no se pierde');
+  assert.equal(desdeCorte(snap.shipments, 0).length, 3, 'sin corte, todo');
+});
+

@@ -1,0 +1,28 @@
+{
+  "motivo": "03/12 Felipe: «todo lo anterior a hoy me lo borres, que quede en 0». Respaldo de la lista de Pendientes (CRM crm_system_status key etiquetas-pending) antes de poner el corte etiquetas-pendientes-desde = 2026-12-03T00:00:00-03:00. No se borró nada: solo dejan de listarse.",
+  "snapshot_at_ms": 1796322902161,
+  "total_en_lista": 49,
+  "anteriores_al_corte": 20,
+  "envios": [
+    {"id":"48707643390","account":"COMARG","date_created":"2026-12-02T14:15:14-03:00","logistic_type":"xd_drop_off","skus":["MT-6068-BLACK-1"]},
+    {"id":"48713184813","account":"POLIPLAST SRL","date_created":"2026-12-02T23:54:50-03:00","logistic_type":"cross_docking","skus":["PS-CAJA-810ML-12"]},
+    {"id":"48713041186","account":"POLIPLAST SRL","date_created":"2026-12-02T22:50:44-03:00","logistic_type":"cross_docking","skus":["PS-CAJA-810ML-12"]},
+    {"id":"48713025716","account":"POLIPLAST SRL","date_created":"2026-12-02T22:49:05-03:00","logistic_type":"cross_docking","skus":["PS-L47-1"]},
+    {"id":"48712966964","account":"POLIPLAST SRL","date_created":"2026-12-02T22:42:54-03:00","logistic_type":"cross_docking","skus":["PS-CAJA-810ML-12"]},
+    {"id":"48712078981","account":"POLIPLAST SRL","date_created":"2026-12-02T21:50:29-03:00","logistic_type":"cross_docking","skus":["RE-608-1.5"]},
+    {"id":"48712263354","account":"POLIPLAST SRL","date_created":"2026-12-02T21:31:50-03:00","logistic_type":"cross_docking","skus":["PS-CAJA-810ML-12"]},
+    {"id":"48711427926","account":"POLIPLAST SRL","date_created":"2026-12-02T20:11:45-03:00","logistic_type":"cross_docking","skus":["PMRAC-X-519"]},
+    {"id":"48710875965","account":"POLIPLAST SRL","date_created":"2026-12-02T19:54:18-03:00","logistic_type":"cross_docking","skus":["SP-PU-750-1"]},
+    {"id":"48710846249","account":"POLIPLAST SRL","date_created":"2026-12-02T19:51:22-03:00","logistic_type":"cross_docking","skus":["KT-PS-810ML-1"]},
+    {"id":"48710524853","account":"POLIPLAST SRL","date_created":"2026-12-02T19:19:36-03:00","logistic_type":"cross_docking","skus":["PS-PP888-3"]},
+    {"id":"48710746982","account":"POLIPLAST SRL","date_created":"2026-12-02T19:04:55-03:00","logistic_type":"cross_docking","skus":["SP-VL300T-1"]},
+    {"id":"48710690862","account":"POLIPLAST SRL","date_created":"2026-12-02T18:59:24-03:00","logistic_type":"cross_docking","skus":["PS-CAJA-810ML-12"]},
+    {"id":"48710041187","account":"POLIPLAST SRL","date_created":"2026-12-02T18:31:38-03:00","logistic_type":"cross_docking","skus":["PMRAC-X-217"]},
+    {"id":"48709893710","account":"POLIPLAST SRL","date_created":"2026-12-02T17:39:51-03:00","logistic_type":"cross_docking","skus":["SP-VL300T-1"]},
+    {"id":"48708708513","account":"POLIPLAST SRL","date_created":"2026-12-02T16:22:36-03:00","logistic_type":"cross_docking","skus":["PS-CAJA-810ML-12"]},
+    {"id":"48708705967","account":"POLIPLAST SRL","date_created":"2026-12-02T16:22:18-03:00","logistic_type":"cross_docking","skus":["SG-PPC2-1"]},
+    {"id":"48708981140","account":"POLIPLAST SRL","date_created":"2026-12-02T16:13:30-03:00","logistic_type":"cross_docking","skus":["PS-CAJA-810ML-12"]},
+    {"id":"48708014599","account":"POLIPLAST SRL","date_created":"2026-12-02T15:20:02-03:00","logistic_type":"cross_docking","skus":["PS-CAJA-810ML-12"]},
+    {"id":"48707569014","account":"POLIPLAST SRL","date_created":"2026-12-02T14:08:31-03:00","logistic_type":"cross_docking","skus":["SP-VL300T-1"]}
+  ]
+}

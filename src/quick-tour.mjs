@@ -77,7 +77,7 @@ export const TOURS = {
   admin: [
     { id: 'hola', module: '', target: nav('dashboard'), icon: 'hola', title: 'Ves toda la app', text: 'Vender, Depósito, Administración y Gerencia, en el menú.', guide: 'inicio' },
     { id: 'gerencia', module: 'gerencia', target: nav('gerencia'), icon: 'gerencia', title: 'Tablero de gerencia', text: 'Resumen, ventas, ganancia, saldos y condiciones.', guide: 'gerencia', go: 'gerencia', action: 'Ir a Gerencia' },
-    { id: 'canales', module: 'mercadolibre', target: nav('mercadolibre', 'nav:productos'), icon: 'canales', title: 'Canales online', text: 'Mercado Libre, Shopify y Productos por SKU.', guide: 'mercadolibre', go: 'mercadolibre', action: 'Ir a Mercado Libre' },
+    { id: 'canales', module: 'mercadolibre', target: nav('mercadolibre', 'nav:productos'), icon: 'canales', title: 'Productos y canales', text: 'Mercado Libre, Shopify y Productos por SKU.', guide: 'mercadolibre', go: 'mercadolibre', action: 'Ir a Mercado Libre' },
     { id: 'equipo', module: 'team', target: nav('team', 'profile'), icon: 'equipo', title: 'Equipo y cuentas', text: 'El perfil de cada persona y qué módulos ve.', guide: 'app:equipo', go: 'team', action: 'Ir a Equipo' },
     { id: 'datos', module: 'settings', target: nav('settings', 'profile'), icon: 'datos', title: 'Datos y conexiones', text: 'Mercado Libre, Contabilium, Shopify y si las actualizaciones andan.', guide: 'perfil', go: 'settings', action: 'Ir a Datos' },
     { id: 'vercomo', module: '', target: ['profile'], icon: 'vercomo', title: 'Ver la app como', text: 'En tus iniciales elegís un perfil y ves lo mismo que esa persona.', guide: '' },

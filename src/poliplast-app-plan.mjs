@@ -38,7 +38,7 @@ export const SUBMODULES = {
   conteo: ['Categorías', 'Administración'],
   dosificado: ['Cargar', 'Kits', 'Registros', 'Resumen'],
   deposito3d: ['Maqueta 3D (zonas, pasillos y lo contado)'],
-  recibos: ['Por revisar', 'Resumen', 'Cheques', 'Cajas', 'Pagos', 'Accesos a PoliRecibos'], // 03/12: «Por revisar» = bandeja (subir, asignar, confirmar)
+  recibos: ['Por revisar', 'Cobranzas', 'Recibos emitidos', 'Cheques', 'Cajas', 'Salidas de caja', 'Cierre de caja', 'MASTIN y SERCOB', 'Diferencia de cambio', 'Resumen', 'Conciliación', 'Cruce con el diario', 'Cuentas', 'Clientes', 'Pagos'], // 03/12: todo PoliRecibos dentro de la app (sin links)
   facturacion: ['Comprobantes (Contabilium)', 'Saldos'],
   compras: ['Órdenes de compra'],
   // 02/12: Gastos con su ticket o factura (administradores, Gerencia y Administrativo; la base lo protege: is_poliplast_gastos).
@@ -52,23 +52,7 @@ export const SUBMODULES = {
 };
 
 // Módulos que todavía no existen dentro de la app: se muestran como «próximamente».
-// Recibos (28/11): mientras se pasa a pantallas propias, cada submódulo abre su sección de PoliRecibos en una pestaña
-// nueva (sin iframe: Felipe no quiere una app dentro de otra y la sesión de Recibos es de otra base).
-export const RECIBOS_URL = 'https://poli-recibos.vercel.app';
-export const RECIBOS_LINKS = [
-  ['Cobranzas', '/cobranzas', 'Armar la cobranza y cargarla en Contabilium.'],
-  ['Recibos', '/recibos', 'Recibos emitidos y su envío (con revisión).'],
-  ['Cheques', '/cheques', 'Cheques y e-cheqs: fechas, estado y depósito.'],
-  ['Cajas', '/cajas', 'Movimientos de cada caja.'],
-  ['Salidas de caja', '/cajas/salidas', 'Pagos y retiros de efectivo.'],
-  ['Cierre de caja', '/cajas/cierre', 'Cierre del día con lo contado.'],
-  ['Resumen', '/resumen', 'Totales por empresa, medio y período.'],
-  ['Conciliación', '/conciliacion', 'Cruce con el extracto bancario (Excel).'],
-  ['Cruce con el diario', '/diario', 'Cruce con el diario contable (solo lectura).'],
-  ['Cuentas', '/cuentas', 'Cuentas bancarias y a qué empresa pertenecen.'],
-  ['Clientes', '/clientes', 'Clientes, CUIT y saldos.'],
-  ['Guía', '/guia/', 'Cómo se usa Recibos, paso a paso.'],
-];
+// Recibos: desde el 03/12 todo está en pantallas propias (src/RecibosNativo.jsx); ya no hay links a PoliRecibos.
 
 export const FUTURE_MODULES = {
   // 28/11: Etiquetas, Conteo y Dosificado ya no son «próximamente»: son pantallas nativas de la app (src/logistica/).

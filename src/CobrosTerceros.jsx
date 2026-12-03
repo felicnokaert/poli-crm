@@ -1,0 +1,137 @@
+import { useState } from "react";
+import { arToday, estadoSercob, ordenMastin, sumarDias, textoOrdenMastin } from "./cobros-logic.mjs";
+import { deshacerPagoSercob, entregaSercob, guardarLiquidacionMastin, marcarSercob, pagosDeTercero } from "./cobros-data.mjs";
+import { Aviso, Copiar, SinBase, ars, bajarCsv, dia, useCobros, useLoad } from "./CobrosParts.jsx";
+
+// Cobros → MASTIN y SERCOB (03/12, administración): son cuentas de terceros, no emiten recibo nuestro.
+//  * MASTIN: se arma la orden de pago con los comprobantes de clientes que entraron a sus cuentas (se copia, se baja y,
+//    con la migración 20261203_cobros_app aplicada, se guarda y esos comprobantes quedan «liquidados»).
+//  * SERCOB: acumula comprobantes de ventas sin factura (COT) y trae el efectivo de a poco: se marca cuánto trajo y se
+//    reparte entre los pendientes, del más viejo al más nuevo. También el aviso de imputación (esperando / imputado / no imputado).
+
+const SERCOB_AVISO = [["esperando", "Esperando aviso"], ["imputado", "Imputado"], ["no_imputado", "No imputado"]];
+
+function Rango({ rango, setRango }) {
+  return <>
+    <label className="small">Desde <input type="date" value={rango.desde} onChange={(e) => e.target.value && setRango((r) => ({ ...r, desde: e.target.value }))} /></label>
+    <label className="small">Hasta <input type="date" value={rango.hasta} onChange={(e) => e.target.value && setRango((r) => ({ ...r, hasta: e.target.value }))} /></label>
+  </>;
+}
+
+function Mastin({ db, user }) {
+  const [rango, setRango] = useState({ desde: sumarDias(arToday(), -30), hasta: arToday() });
+  const [verLiquidados, setVerLiquidados] = useState(false);
+  const [numero, setNumero] = useState("");
+  const [aviso, setAviso] = useState(null);
+  const datos = useLoad(() => pagosDeTercero(db, "MASTIN", rango), `${rango.desde}|${rango.hasta}`);
+  const orden = ordenMastin(datos.data?.pagos || [], rango);
+  const visibles = verLiquidados ? orden.items : orden.items.filter((x) => !x.liquidado);
+  const aLiquidar = { items: visibles.filter((x) => !x.liquidado), total: 0 };
+  aLiquidar.total = Math.round(aLiquidar.items.reduce((s, x) => s + x.importe, 0) * 100) / 100;
+  const texto = textoOrdenMastin(aLiquidar, { numero, fecha: arToday() });
+  const guardar = async () => {
+    setAviso(null);
+    try {
+      const r = await guardarLiquidacionMastin(db, { items: aLiquidar.items, numero, fecha: arToday() }, user);
+      setAviso(r.ok ? { texto: `Orden guardada: ${r.cantidad} comprobantes por ${ars(r.total)}.` } : { texto: r.aviso, error: true });
+      if (r.ok) datos.reload();
+    } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
+  };
+  return (
+    <section className="recibos-bandeja">
+      <h3 className="cobros-h3">MASTIN · orden de pago</h3>
+      <div className="billing-filters">
+        <Rango rango={rango} setRango={setRango} />
+        {!datos.data?.sinMigracion && <label className="cobros-inline small"><input type="checkbox" checked={verLiquidados} onChange={(e) => setVerLiquidados(e.target.checked)} /> Ver los ya liquidados</label>}
+      </div>
+      {datos.data?.sinMigracion && <p className="small muted">Todavía no se guarda qué comprobantes ya se liquidaron (falta aplicar la migración 20261203_cobros_app). Elegí bien las fechas para no repetir.</p>}
+      <Aviso aviso={aviso} />
+      {datos.loading && !datos.data ? <p className="muted">Cargando…</p> : datos.error ? <p className="recibos-error">No se pudo leer: {datos.error}</p> : !visibles.length ? <p className="muted">No hay comprobantes confirmados en cuentas de MASTIN en esas fechas.</p> : <>
+        <div className="table-scroll"><table className="billing-table">
+          <thead><tr><th>Fecha</th><th>Cliente</th><th>Banco</th><th>Ref.</th><th className="num">Importe</th></tr></thead>
+          <tbody>{visibles.map((x) => <tr key={x.id} className={x.liquidado ? "is-inactiva" : ""}><td data-label="Fecha">{dia(x.fecha)}</td><td data-label="Cliente">{x.cliente}{x.liquidado ? <span className="muted small"> · liquidado</span> : null}</td><td data-label="Banco" className="small">{x.banco || "—"}</td><td data-label="Ref." className="small">{x.referencia || "—"}</td><td data-label="Importe" className="num">{ars(x.importe)}</td></tr>)}</tbody>
+        </table></div>
+        <p><b>A liquidar: {ars(aLiquidar.total)}</b> <span className="muted small">({aLiquidar.items.length} comprobantes)</span></p>
+        <div className="recibos-botones">
+          <input value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="Nº de orden (opcional)" aria-label="Número de orden" />
+          <Copiar texto={texto} label="Copiar la orden" className="primary" />
+          <button type="button" className="secondary" onClick={() => bajarCsv(`orden-mastin-${arToday()}.csv`, [["Fecha", "Cliente", "Banco", "Referencia", "Importe"], ...aLiquidar.items.map((x) => [x.fecha, x.cliente, x.banco, x.referencia, String(x.importe).replace(".", ",")]), ["", "", "", "Total", String(aLiquidar.total).replace(".", ",")]])}>Descargar CSV</button>
+          <button type="button" className="secondary" onClick={guardar} disabled={!aLiquidar.items.length}>Guardar y marcar liquidados</button>
+        </div>
+      </>}
+    </section>
+  );
+}
+
+function Sercob({ db, user }) {
+  const [rango, setRango] = useState({ desde: sumarDias(arToday(), -90), hasta: arToday() });
+  const [ver, setVer] = useState("pendientes");
+  const [monto, setMonto] = useState("");
+  const [fecha, setFecha] = useState(arToday());
+  const [aviso, setAviso] = useState(null);
+  const datos = useLoad(() => pagosDeTercero(db, "SERCOB", rango), `${rango.desde}|${rango.hasta}`);
+  const pagos = (datos.data?.pagos || []).map((p) => ({ ...p, s: estadoSercob(p) }));
+  const pendientes = pagos.filter((p) => p.s.estado !== "pagado");
+  const lista = ver === "pendientes" ? pendientes : ver === "pagados" ? pagos.filter((p) => p.s.estado === "pagado") : pagos;
+  const falta = pendientes.reduce((s, p) => s + p.s.falta, 0);
+  const entrega = async () => {
+    setAviso(null);
+    try {
+      const r = await entregaSercob(db, { pagos: pendientes, monto, fecha }, user);
+      setAviso(r.ok ? { texto: `Anotado en ${r.aplicados} comprobante(s).${r.sobra > 0 ? ` Sobran ${ars(r.sobra)}: no hay más pendientes en estas fechas.` : ""}` } : { texto: r.aviso, error: true });
+      if (r.ok) { setMonto(""); datos.reload(); }
+    } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
+  };
+  const avisoSercob = async (p, estado) => { try { await marcarSercob(db, p, estado, user); datos.reload(); } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); } };
+  const deshacer = async (p) => { try { await deshacerPagoSercob(db, p, user); datos.reload(); } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); } };
+  return (
+    <section className="recibos-bandeja">
+      <h3 className="cobros-h3">SERCOB · ventas sin factura (COT)</h3>
+      <div className="billing-filters">
+        <Rango rango={rango} setRango={setRango} />
+        <select value={ver} onChange={(e) => setVer(e.target.value)} aria-label="Cuáles"><option value="pendientes">Pendientes de pago</option><option value="pagados">Ya pagados</option><option value="todos">Todos</option></select>
+      </div>
+      <div className="metric-grid"><article className="metric-card"><span>SERCOB nos debe</span><strong>{ars(falta)}</strong><small>{pendientes.length} comprobantes</small></article></div>
+      <div className="recibos-editor">
+        <h4 className="cobros-h3">SERCOB trajo efectivo</h4>
+        <div className="recibos-campos">
+          <label>Cuánto<input inputMode="decimal" value={monto} onChange={(e) => setMonto(e.target.value)} /></label>
+          <label>Fecha<input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} /></label>
+        </div>
+        <p className="small muted">Se reparte entre los pendientes, del más viejo al más nuevo. Si el efectivo entra a una caja, cargalo también en «Cajas».</p>
+        <div className="recibos-botones"><button type="button" className="primary" onClick={entrega} disabled={!monto || !pendientes.length}>Anotar pago de SERCOB</button></div>
+      </div>
+      <Aviso aviso={aviso} />
+      {datos.loading && !datos.data ? <p className="muted">Cargando…</p> : datos.error ? <p className="recibos-error">No se pudo leer: {datos.error}</p> : !lista.length ? <p className="muted">No hay comprobantes en esa lista.</p> : (
+        <div className="table-scroll"><table className="billing-table">
+          <thead><tr><th>Fecha</th><th>Cliente</th><th>Aviso</th><th className="num">Importe</th><th className="num">Falta</th><th /></tr></thead>
+          <tbody>{lista.map((p) => (
+            <tr key={p.id}>
+              <td data-label="Fecha">{dia(p.fecha_operacion)}</td>
+              <td data-label="Cliente">{p.cliente?.razon_social || p.cliente_texto || "—"}{p.referencia ? <span className="muted small"> · ref. {p.referencia}</span> : null}</td>
+              <td data-label="Aviso"><select value={p.sercob_estado || "esperando"} onChange={(e) => avisoSercob(p, e.target.value)} aria-label="Aviso de SERCOB">{SERCOB_AVISO.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></td>
+              <td data-label="Importe" className="num">{ars(p.s.importe)}</td>
+              <td data-label="Falta" className="num">{p.s.estado === "pagado" ? <span className="purchasing-chip is-ok">Pagado {dia(p.sercob_liquidacion_fecha)}</span> : ars(p.s.falta)}</td>
+              <td data-label="">{p.s.pagado > 0 && <button type="button" className="danger-link small" onClick={() => deshacer(p)}>Deshacer pago</button>}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
+    </section>
+  );
+}
+
+export default function CobrosTerceros({ client }) {
+  const { db, user } = useCobros(client);
+  const [cual, setCual] = useState("mastin");
+  if (!db) return <SinBase />;
+  return (
+    <div className="recibos-bandeja">
+      <div className="segmented cobros-sub" role="tablist" aria-label="Tercero">
+        <button type="button" role="tab" aria-selected={cual === "mastin"} className={cual === "mastin" ? "selected" : ""} onClick={() => setCual("mastin")}>MASTIN</button>
+        <button type="button" role="tab" aria-selected={cual === "sercob"} className={cual === "sercob" ? "selected" : ""} onClick={() => setCual("sercob")}>SERCOB</button>
+      </div>
+      {cual === "mastin" ? <Mastin db={db} user={user} /> : <Sercob db={db} user={user} />}
+    </div>
+  );
+}

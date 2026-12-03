@@ -191,3 +191,7 @@
   :root:not([data-theme="light"]) .rrhh .tone-mdp { --tone: #f5b041; }
   :root:not([data-theme="light"]) .org-tree li::before, :root:not([data-theme="light"]) .org-tree li::after, :root:not([data-theme="light"]) .org-tree ul::before { border-color: #45454c; }
 }
+
+/* 03/12 Cobros: avisos (diferencia de cambio que corresponde, casilla info@ sin conectar) en ámbar también de noche. */
+:root[data-theme="dark"] .cobros-resultado.is-alerta, :root[data-theme="dark"] .cobros-casilla.is-alerta { background: #2a2112; color: #f3c77a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cobros-resultado.is-alerta, :root:not([data-theme="light"]) .cobros-casilla.is-alerta { background: #2a2112; color: #f3c77a; } }

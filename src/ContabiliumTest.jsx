@@ -43,7 +43,7 @@ export function ContabiliumTest({ session }) {
 
   // 3/12 (OK de Felipe): UNA factura de prueba como BORRADOR (sin CAE). El servidor no la repite ni llama a emitir.
   async function runDraftTest() {
-    if (!window.confirm("Se va a crear UNA factura B de prueba en Contabilium (POLIPLAST, punto de venta 0011, Consumidor Final, 1 pincel), como BORRADOR. No se emite. ¿Seguimos?")) return;
+    if (!window.confirm("Se va a crear UNA factura B de prueba en Contabilium (POLIPLAST, punto de venta 0011, Consumidor Final, 1 pincel, en pesos con el dólar BNA del día y cuenta «Ventas» si el producto no tiene), como BORRADOR. No se emite. ¿Seguimos?")) return;
     setBusy("draft"); setError("");
     try { setDraftTest(await callApi(session, { op: "draft-test", confirm: "PRUEBA BORRADOR NO EMITIR" })); } catch (problem) { setError(problem.message); }
     setBusy("");
@@ -163,7 +163,7 @@ export function ContabiliumTest({ session }) {
         )}
         <p className="muted small">Prueba única (3/12, OK de Felipe): crea UNA factura B de prueba como borrador (sin CAE) para ver si la API la deja guardada sin emitir. Se hace una sola vez.</p>
         <button type="button" className="secondary" disabled={Boolean(busy)} onClick={runDraftTest}>{busy === "draft" ? "Creando borrador…" : "Probar factura borrador (una vez)"}</button>
-        {draftTest && <p className={draftTest.verdict?.estado === "EMITIDO" ? "form-notice" : "small"}>{draftTest.alreadyDone ? "Ya se probó antes. " : ""}{draftTest.verdict ? `Resultado: ${draftTest.verdict.estado}${draftTest.verdict.numero ? ` (${draftTest.verdict.numero})` : ""}${draftTest.id ? ` · id ${draftTest.id}` : ""}. ` : ""}{draftTest.aviso || ""}{draftTest.crear && !draftTest.id ? ` Contabilium respondió HTTP ${draftTest.crear.status}: ${typeof draftTest.crear.respuesta === "string" ? draftTest.crear.respuesta : JSON.stringify(draftTest.crear.respuesta)}` : ""}</p>}
+        {draftTest && <p className={draftTest.verdict?.estado === "EMITIDO" ? "form-notice" : "small"}>{draftTest.alreadyDone ? "Ya se probó antes. " : ""}{draftTest.verdict ? `Resultado: ${draftTest.verdict.estado}${draftTest.verdict.numero ? ` (${draftTest.verdict.numero})` : ""}${draftTest.id ? ` · id ${draftTest.id}` : ""}. ` : ""}{draftTest.moneda ? `Moneda ${draftTest.moneda === "USD" ? "dólares" : "pesos"} · tipo de cambio ${draftTest.tipoDeCambio} · cuenta ${draftTest.cuenta || "sin cuenta"}${draftTest.cuentaOrigen ? ` (${draftTest.cuentaOrigen})` : ""}. ` : ""}{(draftTest.avisos || []).join(" ")} {draftTest.aviso || ""}{draftTest.crear && !draftTest.id ? ` Contabilium respondió HTTP ${draftTest.crear.status}: ${typeof draftTest.crear.respuesta === "string" ? draftTest.crear.respuesta : JSON.stringify(draftTest.crear.respuesta)}` : ""}</p>}
         {createProbe?.template && <p className="muted small">Molde de un comprobante real: {createProbe.template.shape ? `${Object.keys(createProbe.template.shape).length} campos leídos` : `no se pudo leer (HTTP ${createProbe.template.status})`}. Entorno de prueba de Contabilium: {createProbe.qa?.status ? `responde (HTTP ${createProbe.qa.status})` : "no responde"}.</p>}
       </details>
       {companies && (

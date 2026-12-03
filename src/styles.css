@@ -2393,6 +2393,43 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 .recibos-saldo { font-size: var(--fs-lg); font-weight: 800; }
 .recibos-saldo.is-negative { color: var(--color-danger-text, #a33a2f); }
 .recibos-acciones summary { cursor: pointer; font-weight: 700; }
+/* 03/12 Cobros → Por revisar (src/RecibosBandeja.jsx) */
+.recibos-bandeja { display: grid; gap: 12px; margin-top: 12px; min-width: 0; }
+.recibos-subida { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; border: 1px dashed var(--color-border, #d6d6d9); border-radius: 12px; }
+.recibos-subidas { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 4px; }
+.recibos-subidas li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 10px; border-radius: 8px; background: var(--color-bg-soft, #f6f6f7); }
+.recibos-subidas li.is-error { color: var(--color-danger-text, #a33a2f); }
+.recibos-subidas li.is-aviso { color: #8a5a00; }
+.recibos-subida-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.recibos-bandeja-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.recibos-bandeja-head h3 { margin: 0; font-size: var(--fs-base); }
+.recibos-pagos { display: grid; gap: 10px; }
+.recibos-pago { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--color-border, #e3e3e5); border-radius: 12px; min-width: 0; }
+.recibos-pago.is-open { border-color: var(--brand-red, #ed1c24); }
+.recibos-pago p { margin: 0; overflow-wrap: anywhere; }
+.recibos-pago-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
+.recibos-pago-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.recibos-importe { font-size: var(--fs-lg); font-weight: 800; }
+.recibos-motivo { font-style: italic; }
+.recibos-botones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.recibos-bandeja button, main .recibos-bandeja button:not(.link-button):not(.icon-button):not(.day-mode-candidate-label):not(.task-check) { min-height: 44px; } /* gana a la regla de 40 px del celular */
+.recibos-ver { justify-self: start; }
+.recibos-editor { display: grid; gap: 10px; border-top: 1px solid var(--color-border, #e3e3e5); padding-top: 10px; }
+.recibos-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.recibos-campos label, .recibos-cheque label { display: grid; gap: 3px; font-size: var(--fs-sm); font-weight: 600; min-width: 0; }
+.recibos-campos input, .recibos-campos select, .recibos-cheque input, .recibos-cliente input { min-height: 44px; min-width: 0; width: 100%; box-sizing: border-box; }
+.recibos-ancho { grid-column: 1 / -1; }
+.recibos-label { font-size: var(--fs-sm); font-weight: 600; }
+.recibos-cliente { display: grid; gap: 6px; }
+.recibos-elegido { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.recibos-sugerencias { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.recibos-sugerencias button { width: 100%; min-height: 44px; display: grid; gap: 2px; text-align: left; padding: 8px 10px; border: 1px solid var(--color-border, #e3e3e5); border-radius: 10px; background: var(--color-bg-soft, #f6f6f7); color: inherit; cursor: pointer; font: inherit; }
+.recibos-sugerencias button:hover { border-color: var(--brand-red, #ed1c24); }
+.recibos-cheques { border: 1px solid var(--color-border, #e3e3e5); border-radius: 10px; padding: 8px 10px; display: grid; gap: 8px; margin: 0; min-width: 0; }
+.recibos-cheques legend { font-weight: 700; font-size: var(--fs-sm); padding: 0 4px; }
+.recibos-cheque { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; align-items: end; }
+.recibos-error { color: var(--color-danger-text, #a33a2f); margin: 0; }
+.recibos-paginas { justify-content: center; }
 /* Compras → Órdenes de compra (28/11) */
 .purchase-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .purchase-head h2, .purchase-head h3 { margin: 0 0 4px; }

@@ -36,7 +36,7 @@ export function StockHub({ sectionLinks = [], supabase = null, isAdmin = false, 
     productos: () => ({ id: "productos", label: "Productos y kits", node: productosKits }),
     // 02/12 (Felipe): el Depósito 3D es una pestaña de Stock (mismos permisos: el editor solo admin/depósito)
     deposito3d: () => ({ id: "deposito3d", label: "Depósito 3D", node: deposito3d }),
-    full: () => ({ id: "full", label: "FULL", node: <StockFull supabase={supabase} /> }),
+    full: () => ({ id: "full", label: "FULL", node: <StockFull supabase={supabase} canEdit={isAdmin} /> }),
   };
   return (
     <StockView

@@ -18,6 +18,15 @@ export function buildNotifications({ tasks = [], alerts = [], reports = [], noEm
   }
   for (const alert of alerts) {
     if (alert.resolved_at) continue;
+    // 03/12 (Felipe): «Reponer Full» la ve quien ve Stock o Mercado Libre, y abre Stock (pestaña FULL) si la tiene.
+    if (alert.type === 'full-reponer') {
+      if (!allows('stock') && !allows('mercadolibre')) continue;
+      items.push({
+        id: `alert:${alert.type}:${alert.entity_id}:${today}`, kind: 'action', group: 'Reponer Full', view: allows('stock') ? 'stock' : 'mercadolibre',
+        title: alert.title || 'Reponer Full', detail: alert.detail || '', at: String(alert.last_seen || alert.first_seen || '').slice(0, 10), weight: alert.severity === 'alta' ? 3 : 2,
+      });
+      continue;
+    }
     const module = String(alert.type || '').startsWith('shopify') ? 'shopify' : String(alert.type || '').startsWith('ml') ? 'mercadolibre' : 'productos';
     if (!allows(module) && !allows('productos')) continue;
     items.push({

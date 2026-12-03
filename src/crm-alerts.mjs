@@ -8,6 +8,7 @@ import { priceCross, priceSummary } from './shopify-prices.mjs';
 import { integrationsStatus, needsAttention } from './integrations-status.mjs';
 import { evaluate, HEALTH_SOURCES, ageText } from './data-health.mjs';
 import { channelStockAlerts } from './channel-stock.mjs';
+import { fullAlerts } from './ml-full.mjs';
 import { recentShippingChanges } from './ml-shipping-change.mjs';
 import { catalogView } from './ml-catalog-view.mjs';
 
@@ -166,6 +167,8 @@ export function buildCrmAlerts(data = {}, now = Date.now()) {
     ...competitorShippingAlerts(data.competitors || [], now),
     ...mlDailyCheck({ catalog: data.catalog || [], mlItems: data.mlItems || [], mlNames: data.mlNames || {} }),
     ...channelStockAlerts({ products: data.products || [], variants: data.variants || [], mlItems: data.mlItems || [] }),
+    // 03/12 (Felipe): reponer Full (stock en Full bajo el mínimo del SKU o menos de 15 días al ritmo de 30 días).
+    ...fullAlerts({ items: data.mlItems || [], economics: data.mlEconomics || [], nickname: data.mlNames || {}, minimos: data.fullMinimos || {} }),
     ...shopifyAlerts({ products: data.products || [], variants: data.variants || [], orders: data.orders || [], checkouts: data.checkouts || [], days: data.days || [], now, mlItems: data.mlItems || [] }),
   ];
   return list.sort((a, b) => SEVERITY[a.severity] - SEVERITY[b.severity]);

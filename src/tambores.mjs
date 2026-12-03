@@ -127,3 +127,25 @@ export function separarMaquinas(filas = []) {
   for (const f of filas) { const n = f?.nombreCatalogo || f?.nombre || ''; (!n || esMaquinaPorNombre(n) ? maquinas : repuestos).push(f); }
   return { maquinas, repuestos };
 }
+
+// 03/12 (Felipe: Expedición ve SU depósito, con lupa y filtros). Comparación sin acentos ni mayúsculas
+// («Villa Dominico» = «Villa Domínico»).
+const sinAcento = (s = '') => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+export const mismoDeposito = (a, b) => sinAcento(a) === sinAcento(b);
+
+/** Depósitos que aparecen en lo contado, sin repetir (ordenados). */
+export function depositosDe(filas = []) {
+  const vistos = new Map();
+  for (const f of filas) for (const d of f?.depositos || []) if (d?.deposito && !vistos.has(sinAcento(d.deposito))) vistos.set(sinAcento(d.deposito), d.deposito);
+  return [...vistos.values()].sort((a, b) => a.localeCompare(b, 'es'));
+}
+
+/** Filtra filas de filasGrupo: texto (nombre o SKU), depósito (deja solo lo contado ahí), solo lo que hay, bajo el mínimo. */
+export function filtrarTM(filas = [], { texto = '', deposito = '', soloHay = false, soloBajos = false } = {}) {
+  const q = sinAcento(texto);
+  return filas
+    .map((f) => (deposito ? { ...f, depositos: (f.depositos || []).filter((d) => mismoDeposito(d.deposito, deposito)) } : f))
+    .filter((f) => !q || sinAcento(`${f.nombre} ${f.sku} ${f.nombreCatalogo || ''}`).includes(q))
+    .filter((f) => !soloHay || (f.depositos || []).some((d) => Number(d.cantidad) > 0))
+    .filter((f) => !soloBajos || f.bajo);
+}

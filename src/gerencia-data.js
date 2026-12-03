@@ -74,12 +74,13 @@ export const loadSellerNames = (supabase) => remember("gerencia:vendedores-nombr
 /** 03/12 (velocidad): «Ventas → Por vendedor» con la función de la base (las mismas ~30 filas que el Resumen, y la
  *  comparte si ya se leyó) en vez de comprobantes y renglones. null si la base todavía no tiene las funciones. */
 export const loadSellersFast = (supabase, { from, to }) => remember(`gerencia:vendedores-rapido:${from}:${to}`, async () => {
-  const rows = await tryRpc("ventas", supabase, "gerencia_ventas", { desde: from, hasta: to });
-  if (!rows) return null;
-  const [clientes, { names, emails }] = await Promise.all([
+  // Las tres cosas a la vez (si la base no tiene las funciones, la primera devuelve null y se calcula como antes).
+  const [rows, clientes, { names, emails }] = await Promise.all([
+    tryRpc("ventas", supabase, "gerencia_ventas", { desde: from, hasta: to }),
     tryRpc("clientes", supabase, "gerencia_vendedores_clientes", { desde: from, hasta: to }).catch(() => null),
     loadSellerNames(supabase),
   ]);
+  if (!rows) return null;
   const built = sellersFromSalesRows(rows, clientes || [], names);
   // El Resumen puede usar estas mismas filas (mismo período): no se vuelven a pedir.
   remember(`gerencia:ventas-resumen:${from}:${to}`, () => ({ rows: rows.map((row) => ({ ...row, usd: Number(row.usd) || 0, ars: Number(row.ars) || 0, comprobantes: Number(row.comprobantes) || 0, sin_detalle: Number(row.sin_detalle) || 0 })), source: "base" }), { ttlMs: TTL });
@@ -100,13 +101,17 @@ export const loadComparacionFast = (supabase, { from, to }) => remember(`gerenci
 
 /** Ventas en dólares por mes y canal (mini gráficos): [{ mes: 'AAAA-MM', canal, usd }]. Sin la función de la base se
  *  calcula con los renglones del período (más lento: se pide después de mostrar los números). */
-export const loadVentasMensual = (supabase, { from, to }) => remember(`gerencia:ventas-mes:${from}:${to}`, async () => {
+export const loadVentasMensual = (supabase, { from, to, fallbackFrom = "" }) => remember(`gerencia:ventas-mes:${from}:${to}`, async () => {
   const rows = await tryRpc("mensual", supabase, "gerencia_ventas_mensual", { desde: from, hasta: to });
   if (rows) return rows.map((row) => ({ mes: String(row.mes), canal: row.canal, usd: Number(row.usd) || 0 }));
+  // Sin la función: menos meses (fallbackFrom), para no bajar un año entero de renglones.
+  if (fallbackFrom && fallbackFrom > from) from = fallbackFrom;
   // Sin la función: solo los renglones con lo justo (sin comprobantes ni el JSON de cada uno). Para las barras alcanza:
   // la factura de Mercado Libre trae canal 'ml' en el renglón; lo de Shopify queda como Directa hasta la migración.
   const items = await readPages(() => supabase.from("contabilium_items").select("fecha,codigo,nombre,signo,neto_usd").gte("fecha", from).lte("fecha", to).order("fecha").order("company").order("comprobante_id").order("linea"), { parallel: 8 });
-  return monthlyFromItems({ comprobantes: [], items });
+  const out = monthlyFromItems({ comprobantes: [], items });
+  out.partial = Boolean(fallbackFrom) && from === fallbackFrom; // menos meses que los pedidos
+  return out;
 }, { ttlMs: 30 * 60 * 1000 });
 
 /** Avance del relleno histórico de renglones (crm_system_status 'contabilium-historico'). */

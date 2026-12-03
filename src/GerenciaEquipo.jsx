@@ -5,8 +5,8 @@ import { useMemo, useState } from "react";
 import { arToday } from "./ar-date.mjs";
 import { money } from "./billing-view.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
-import { defaultPick, despachosStats, preparadoresStats, recibosStats, resolvePeriod, sellerUsers, groupSellerRows } from "./gerencia-model.mjs";
-import { loadDespachos, loadPeriodSales, loadQuotes, loadReclamos, loadRecibosEquipo, loadScans, loadTeamUsers } from "./gerencia-data.js";
+import { defaultPick, despachosStats, preparadoresStats, recibosStats, resolvePeriod, sellerDirectory, groupSellerRows } from "./gerencia-model.mjs";
+import { loadDespachos, loadPeriodSales, loadQuotes, loadReclamos, loadRecibosEquipo, loadScans, loadSellersFast, loadTeamUsers } from "./gerencia-data.js";
 import { nombreOperario } from "./logistica/operarios.mjs";
 import { PeriodPicker, goToGerencia, useLoad } from "./Gerencia.jsx";
 
@@ -32,8 +32,11 @@ export function GerenciaEquipo({ supabase = null, today = arToday() }) {
     return rows.length ? rows : null;
   } : null, key);
   const vendedores = useLoad(supabase && period ? async () => {
-    const [sales, team, quotes] = await Promise.all([loadPeriodSales(supabase, period), loadTeamUsers(supabase), loadQuotes(supabase, period.from, period.to)]);
-    const grouped = groupSellerRows(sales.rows, sellerUsers({ names: sales.names, emails: sales.emails, users: team.complete ? team.users : [] }));
+    // 03/12: las ventas salen de la base ya agrupadas si está la migración (si no, como antes) y quién es vendedor sigue
+    // la misma regla que Ventas → Por vendedor (Francisco y Nahuel van a «Otros»).
+    const [quick, team, quotes] = await Promise.all([loadSellersFast(supabase, period), loadTeamUsers(supabase), loadQuotes(supabase, period.from, period.to)]);
+    const sales = quick || await loadPeriodSales(supabase, period);
+    const grouped = groupSellerRows(sales.rows, sellerDirectory({ names: sales.names, emails: sales.emails, users: team.complete ? team.users : [] }));
     const byId = new Map((team.users || []).filter((user) => user.user_id).map((user) => [String(user.user_id), String(user.email).toLowerCase()]));
     const quotesBy = new Map();
     for (const quote of quotes) { const email = byId.get(String(quote.owner_id)); if (email) quotesBy.set(email, (quotesBy.get(email) || 0) + 1); }

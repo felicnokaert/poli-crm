@@ -261,7 +261,15 @@ export function GerenciaResumen({ supabase = null, today = arToday(), bajosMinim
   const now = useLoad(supabase && period && ventasOn ? async () => summarizeSalesRows((await loadVentasResumen(supabase, period)).rows) : null, [supabase, period?.from, period?.to]);
   const before = useLoad(supabase && prev && ventasOn ? async () => summarizeSalesRows((await loadVentasResumen(supabase, prev)).rows) : null, [supabase, prev?.from, prev?.to]);
   const yearFrom = useMemo(() => { const [y, m] = today.slice(0, 7).split("-").map(Number); const idx = y * 12 + (m - 1) - 11; return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}-01`; }, [today]);
-  const monthly = useLoad(supabase && ventasOn ? async () => monthSeries(await loadVentasMensual(supabase, { from: yearFrom, to: today }), today.slice(0, 7), 12) : null, [supabase, yearFrom, today]);
+  // Barras de 12 meses (a la vez que lo demás). Sin la función de la base se dibujan los últimos 6 meses: un año entero
+  // de renglones tardaba varios segundos.
+  const monthsReady = Boolean(supabase && ventasOn);
+  const sixFrom = useMemo(() => { const [y, m] = today.slice(0, 7).split("-").map(Number); const idx = y * 12 + (m - 1) - 5; return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}-01`; }, [today]);
+  const monthly = useLoad(monthsReady ? async () => {
+    const rows = await loadVentasMensual(supabase, { from: yearFrom, to: today, fallbackFrom: sixFrom });
+    const months = rows.partial ? 6 : 12;
+    return monthSeries(rows, today.slice(0, 7), months);
+  } : null, [monthsReady, supabase, yearFrom, sixFrom, today]);
   const coverage = useCoverage(ventasOn ? supabase : null);
   const historico = useLoad(supabase && ventasOn ? () => loadHistorico(supabase) : null, [supabase]);
   const saldos = useLoad(supabase && show.saldos !== false ? async () => saldosResumen(await loadSaldos(supabase), today) : null, [supabase, today]);
@@ -303,7 +311,7 @@ export function GerenciaResumen({ supabase = null, today = arToday(), bajosMinim
                 <div className="ger-stat-sub"><Delta value={change(a.usd, b?.usd)} against={prevShort} /><span className="muted">{money(a.ars)} · {a.comprobantes.toLocaleString("es-AR")} comprobantes</span></div>
               </>
             )}
-            <MonthBars series={monthly.data || []} loading={monthly.loading && !monthly.data} />
+            <MonthBars series={monthly.data || []} loading={(monthly.loading || !monthsReady) && !monthly.data} />
           </article>
           <article className="ger-hero ger-hero-canal" aria-busy={now.loading || undefined}>
             <span className="ger-stat-label">Por canal</span>

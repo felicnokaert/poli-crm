@@ -29,7 +29,7 @@ const ITEM_COLUMNS = "company,comprobante_id,fecha,signo,codigo,nombre,cantidad,
 const loadItems = (supabase, since, until = "") => loadAll(() => {
   let query = supabase.from("contabilium_items").select(ITEM_COLUMNS).gte("fecha", since);
   if (until) query = query.lt("fecha", until);
-  return query.order("fecha", { ascending: false }).order("comprobante_id");
+  return query.order("fecha", { ascending: false }).order("company").order("comprobante_id").order("linea");
 });
 const loadCatalog = (supabase) => remember(`ranking:catalogo:${tagOf(supabase)}`, async () => {
   try {

@@ -9,7 +9,7 @@ import { diagnosticar } from "./logistica/reclamos-causas.mjs";
 import { cargarTamboresMaquinas } from "./tambores-datos.js";
 import { contabiliumIndex } from "./stock-sheet.mjs";
 import { pricesBySku } from "./stock-prices.mjs";
-import { salesRowsFromBreakdown, salesBreakdown, sellersFromSalesRows, monthlyFromItems, tablaStock } from "./gerencia-model.mjs";
+import { breakdownFromRows, salesRowsFromBreakdown, salesBreakdown, sellersFromSalesRows, monthlyFromItems, tablaStock } from "./gerencia-model.mjs";
 
 const TTL = 5 * 60 * 1000;
 // Dólar BNA (el mismo /api/dolar de Productos y Stock).
@@ -30,7 +30,7 @@ export const loadPeriodSales = (supabase, { from, to }) => remember(`gerencia:ve
   // 03/12: las facturas de ML se piden a la vez que el resto (antes, una atrás de la otra).
   const [base, ml] = await Promise.all([
     loadSellerStats(supabase, { from, to }),
-    readPages(() => supabase.from("contabilium_comprobantes_ml").select("company,id,tipo,numero,fecha,total,moneda").gte("fecha", from).lte("fecha", to).order("id")).catch(() => []),
+    readPages(() => supabase.from("contabilium_comprobantes_ml").select("company,id,tipo,numero,fecha,total,moneda").gte("fecha", from).lte("fecha", to).order("id").order("company")).catch(() => []),
   ]);
   return { ...base, comprobantes: [...base.comprobantes, ...ml.map((row) => ({ ...row, canal: "ml" }))], mlCount: ml.length };
 }, { ttlMs: TTL });
@@ -39,8 +39,8 @@ export const loadPeriodSales = (supabase, { from, to }) => remember(`gerencia:ve
 // Ventas agrupadas en la base (función gerencia_ventas, migración 20261203_gerencia_rapida.sql): ~30 filas en vez de
 // miles de renglones. Sin la migración, se calcula en el navegador con lo mismo de siempre (mismas filas, mismo criterio).
 const MISSING_FN = /PGRST202|42883|could not find the function|does not exist/i;
-let rpcState = { ventas: null, mensual: null, clientes: null };
-export function resetGerenciaRpc() { rpcState = { ventas: null, mensual: null, clientes: null }; }
+let rpcState = { ventas: null, mensual: null, clientes: null, productos: null };
+export function resetGerenciaRpc() { rpcState = { ventas: null, mensual: null, clientes: null, productos: null }; }
 async function tryRpc(kind, supabase, name, args) {
   if (rpcState[kind] === false || typeof supabase?.rpc !== "function") return null;
   try {
@@ -86,6 +86,18 @@ export const loadSellersFast = (supabase, { from, to }) => remember(`gerencia:ve
   return { ...built, names, emails, fast: true };
 }, { ttlMs: TTL });
 
+/** 03/12 (velocidad): «Ventas → Comparación» con las funciones de la base (ventas agrupadas + productos). null si la base
+ *  todavía no tiene alguna (se calcula como antes). */
+export const loadComparacionFast = (supabase, { from, to }) => remember(`gerencia:comparacion-rapido:${from}:${to}`, async () => {
+  const [quick, products] = await Promise.all([
+    loadSellersFast(supabase, { from, to }),
+    tryRpc("productos", supabase, "gerencia_ventas_productos", { desde: from, hasta: to }).catch(() => null),
+  ]);
+  if (!quick || !products) return null;
+  const rows = (await loadVentasResumen(supabase, { from, to })).rows;
+  return { ...quick, breakdown: breakdownFromRows(rows, products, [], quick.names) };
+}, { ttlMs: TTL });
+
 /** Ventas en dólares por mes y canal (mini gráficos): [{ mes: 'AAAA-MM', canal, usd }]. Sin la función de la base se
  *  calcula con los renglones del período (más lento: se pide después de mostrar los números). */
 export const loadVentasMensual = (supabase, { from, to }) => remember(`gerencia:ventas-mes:${from}:${to}`, async () => {
@@ -93,7 +105,7 @@ export const loadVentasMensual = (supabase, { from, to }) => remember(`gerencia:
   if (rows) return rows.map((row) => ({ mes: String(row.mes), canal: row.canal, usd: Number(row.usd) || 0 }));
   // Sin la función: solo los renglones con lo justo (sin comprobantes ni el JSON de cada uno). Para las barras alcanza:
   // la factura de Mercado Libre trae canal 'ml' en el renglón; lo de Shopify queda como Directa hasta la migración.
-  const items = await readPages(() => supabase.from("contabilium_items").select("company,comprobante_id,fecha,codigo,nombre,signo,neto_usd,canal").gte("fecha", from).lte("fecha", to).order("fecha").order("comprobante_id"));
+  const items = await readPages(() => supabase.from("contabilium_items").select("fecha,codigo,nombre,signo,neto_usd").gte("fecha", from).lte("fecha", to).order("fecha").order("company").order("comprobante_id").order("linea"), { parallel: 8 });
   return monthlyFromItems({ comprobantes: [], items });
 }, { ttlMs: 30 * 60 * 1000 });
 

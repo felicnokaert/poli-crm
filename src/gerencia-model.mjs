@@ -211,6 +211,28 @@ export function sellersFromSalesRows(rows = [], clientes = [], names = {}) {
     .sort((a, b) => b.usd - a.usd || b.ars - a.ars);
   return { rows: out, sellers, pv, total: { usd: round(usd), ars: round(ars) } };
 }
+/** 03/12 (velocidad): lo que necesita «Ventas → Comparación» desde las funciones de la base: el mismo `breakdown` que
+ *  salesBreakdown (total, byCanal, canal «EMPRESA|canal» con «sin detalle» aparte, product, sellers, pv).
+ *  rows: gerencia_ventas · products: gerencia_ventas_productos [{ codigo, nombre, usd, ars }]. */
+export function breakdownFromRows(rows = [], products = [], clientes = [], names = {}) {
+  const sellers = sellersFromSalesRows(rows, clientes, names);
+  const canal = new Map(); const product = new Map(); const byCanal = emptyCanales();
+  const add = (map, key, label, usd, ars, extra = {}) => { const entry = map.get(key) || { label, usd: 0, ars: 0, ...extra }; entry.usd += usd; entry.ars += ars; map.set(key, entry); };
+  for (const row of rows) {
+    const c = CANAL_LABEL[row.canal] ? row.canal : 'directo';
+    const u = Number(row.usd) || 0; const a = Number(row.ars) || 0; const n = Number(row.comprobantes) || 0;
+    const company = companyName(row.company);
+    byCanal[c].usd += u; byCanal[c].ars += a; byCanal[c].comprobantes += n;
+    if (Number(row.sin_detalle) > 0 && !u) add(canal, `${row.company}|sin-detalle`, `${company} · sin detalle`, 0, a, { company: row.company, canal: 'sin-detalle' });
+    else add(canal, `${row.company}|${c}`, `${company} · ${CANAL_LABEL[c]}`, u, a, { company: row.company, canal: c });
+  }
+  for (const row of products) {
+    const code = String(row.codigo || '').trim().toUpperCase();
+    const name = String(row.nombre || '').trim();
+    add(product, code || `sin-codigo|${name}`, code ? `${name || code} (${code})` : (name || 'Sin código'), Number(row.usd) || 0, Number(row.ars) || 0);
+  }
+  return { canal, product, sellers: sellers.sellers, pv: sellers.pv, byCanal, total: sellers.total, rows: sellers.rows };
+}
 /** Totales de esas filas: { usd, ars, comprobantes, byCanal: { directo|shopify|ml: { usd, ars, comprobantes } },
  *  byCompany: [{ company, name, usd, ars }] }. */
 export function summarizeSalesRows(rows = []) {

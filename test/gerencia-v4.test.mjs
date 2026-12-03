@@ -152,3 +152,24 @@ test('Ventas → Por vendedor con la función de la base: no baja comprobantes n
     assert.match(text, /USD\s*120/);
   } finally { cleanup(); }
 });
+
+test('Comparación desde la base: mismo canal, empresa y producto que el cálculo en el navegador', async () => {
+  const { breakdownFromRows } = await import('../src/gerencia-model.mjs');
+  const sales = {
+    comprobantes: [comp({ id: '1' }), comp({ id: '2', company: 'POLIOCHO', origen: 'Shopify' }), comp({ id: '3', tipo: 'COT' })],
+    items: [line({ comprobante_id: '1', neto_usd: 10, codigo: 'BL-20', nombre: 'Balde' }), line({ comprobante_id: '1', codigo: 'FLETE', nombre: 'Flete', neto_usd: 3 }), line({ company: 'POLIOCHO', comprobante_id: '2', neto_usd: 6, codigo: 'BL-20', nombre: 'Balde' })],
+  };
+  const js = salesBreakdown(sales);
+  // Como las devuelve gerencia_ventas: lo que no tiene renglones viene en su propia fila (sin_detalle).
+  const rows = [
+    { company: 'POLIPLAST', pv: '0006', vendedor: '25011', canal: 'directo', comprobantes: 1, usd: 13, ars: 2000, sin_detalle: 0 },
+    { company: 'POLIOCHO', pv: '0006', vendedor: '25011', canal: 'shopify', comprobantes: 1, usd: 6, ars: 1000, sin_detalle: 0 },
+    { company: 'POLIPLAST', pv: '0006', vendedor: '25011', canal: 'directo', comprobantes: 1, usd: 0, ars: 1210, sin_detalle: 1 },
+  ];
+  const products = [...js.product].map(([key, value]) => ({ codigo: key, nombre: 'Balde', usd: value.usd, ars: value.ars }));
+  const db = breakdownFromRows(rows, products);
+  assert.deepEqual([...db.canal.keys()].sort(), [...js.canal.keys()].sort());
+  for (const [key, value] of js.canal) { assert.equal(Math.round(db.canal.get(key).usd * 100), Math.round(value.usd * 100), key); assert.equal(Math.round(db.canal.get(key).ars), Math.round(value.ars), `${key} pesos`); }
+  assert.equal(db.product.get('BL-20').usd, 16, 'el flete no es producto');
+  assert.equal(db.byCanal.shopify.usd, 6);
+});

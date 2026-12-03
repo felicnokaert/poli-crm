@@ -168,7 +168,8 @@ test('Comparación (pantalla): la empresa sin datos de ese período dice «sin d
     contabilium_items: [{ company: 'POLIPLAST', comprobante_id: 1, codigo: 'BL-10', nombre: 'Balde', signo: 1, cantidad: 1, neto: 100, neto_usd: 10, moneda: 'ARS', canal: 'directo' }],
   };
   const supabase = {
-    rpc: async () => ({ data: [], error: null }),
+    // 03/12: gerencia_* son de la migración 20261203 (sin aplicar): acá «no existen» y se prueba el respaldo.
+    rpc: async (name) => (/^gerencia_/.test(name) ? { data: null, error: { code: 'PGRST202', message: `Could not find the function public.${name}` } } : { data: [], error: null }),
     from(table) {
       let eqCompany = '';
       let limited = false;

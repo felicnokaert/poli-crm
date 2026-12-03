@@ -136,11 +136,54 @@ as $$
    group by 1;
 $$;
 
+-- Servicios que no son productos (envíos, fletes, mano de obra, aplicación por m²…): suman en ventas pero no van al
+-- ranking de productos. Mismo criterio que src/non-product.mjs (clase 'servicio'); lo marcado en Stock → Clasificar
+-- («No es producto») también cuenta.
+create or replace function public.gerencia_es_servicio(codigo text, nombre text)
+returns boolean
+language sql
+immutable
+set search_path = public
+as $$
+  select upper(btrim(coalesce(codigo, ''))) in ('1001-ENVIO', '1001-12', 'FLETE', '1001-TRASLADOS', 'MO', 'MO-CA', 'MO-M2XMA-1', 'MDO-APU', '01-1002',
+                                               '1001-APLICACIONDEPU', 'PUEXP-1M2-25MM', 'APF-1M2-1MM', 'POLIUREA')
+      or upper(btrim(coalesce(codigo, ''))) ~ '^(MO|MDO)-'
+      or lower(translate(btrim(coalesce(nombre, '')), 'ÁÉÍÓÚÜÑáéíóúüñ', 'AEIOUUNaeiouun')) ~
+         '(mano\s+de\s+obra|^servicio\M|^(costo\s+de\s+)?envios?\M|\mflete\M|\mviaticos?\M|\msena\s+(de\s+)?trabajo|^aplicacion\M.*\mx\s?m[23]\M|^inyeccion\M.*\m(precio\s+)?x\s?m[23]\M)';
+$$;
+
+-- Ventas por producto del período (Ventas → Comparación): sin borradores, ajustes, impuesto interno ni servicios.
+create or replace function public.gerencia_ventas_productos(desde date, hasta date)
+returns table (codigo text, nombre text, usd numeric, ars numeric)
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  select upper(btrim(coalesce(i.codigo, ''))) as codigo,
+         min(btrim(i.nombre)) as nombre,
+         round(sum((case when coalesce(i.signo, 0) = 0 then 1 else i.signo end) * coalesce(i.neto_usd, 0)), 2) as usd,
+         round(sum((case when coalesce(i.signo, 0) = 0 then 1 else i.signo end) * coalesce(i.neto, 0)
+           * (case when upper(coalesce(i.moneda, '')) = 'USD' then coalesce(nullif(i.tc, 0), 1) else 1 end)), 2) as ars
+    from public.contabilium_items i
+    left join public.contabilium_comprobantes c on c.company = i.company and c.id = i.comprobante_id
+   where i.fecha between desde and hasta
+     and (c.numero is null or c.numero not like '%-00000000')
+     and not public.gerencia_no_es_venta(i.codigo, i.nombre)
+     and not public.gerencia_es_servicio(i.codigo, i.nombre)
+     and not exists (select 1 from public.stock_sku_config s
+                      where s.tipo = 'no_producto' and upper(btrim(s.sku)) = upper(regexp_replace(coalesce(i.codigo, ''), '\s+', '', 'g')))
+   group by 1, case when btrim(coalesce(i.codigo, '')) = '' then btrim(i.nombre) else '' end;
+$$;
+
 revoke all on function public.gerencia_ventas(date, date) from public, anon;
 revoke all on function public.gerencia_ventas_mensual(date, date) from public, anon;
 grant execute on function public.gerencia_ventas(date, date) to authenticated;
 grant execute on function public.gerencia_ventas_mensual(date, date) to authenticated;
 revoke all on function public.gerencia_vendedores_clientes(date, date) from public, anon;
+revoke all on function public.gerencia_ventas_productos(date, date) from public, anon;
+grant execute on function public.gerencia_ventas_productos(date, date) to authenticated;
+grant execute on function public.gerencia_es_servicio(text, text) to authenticated;
 grant execute on function public.gerencia_vendedores_clientes(date, date) to authenticated;
 grant execute on function public.gerencia_no_es_venta(text, text) to authenticated;
 

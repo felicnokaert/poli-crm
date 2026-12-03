@@ -7,7 +7,7 @@ import { GERENCIA_TAB_KEY } from "./gerencia-tabs.mjs";
 import { money } from "./billing-view.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { CANALES, PERIOD_TYPES, companyName, compareCanal, compareMaps, coverageText, defaultPick, goalFor, goalProgress, groupSellerRows, monthSeries, pctChange, periodGaps, periodOptions, previousPeriod, resolvePeriod, salesBreakdown, saldosResumen, sellerDirectory, sellerMap, summarizeSalesRows, tesoreria } from "./gerencia-model.mjs";
-import { loadCoverage, loadGerenciaConfig, loadHistorico, loadNonProductMarks, loadPeriodSales, loadReclamos, loadSaldos, loadSellersFast, loadTeamUsers, loadVentasMensual, loadVentasResumen, saveGerenciaConfig } from "./gerencia-data.js";
+import { loadCoverage, loadGerenciaConfig, loadHistorico, loadNonProductMarks, loadPeriodSales, loadReclamos, loadSaldos, loadComparacionFast, loadSellersFast, loadTeamUsers, loadVentasMensual, loadVentasResumen, saveGerenciaConfig } from "./gerencia-data.js";
 import { useRecibos } from "./RecibosNativo.jsx";
 
 export const GERENCIA_GO = "poliplast:gerencia-ir";
@@ -145,7 +145,10 @@ function useGerenciaConfig(enabled) {
 // fast: «Por vendedor» usa las filas ya agrupadas de la base (gerencia_ventas) si la migración está aplicada.
 function useGroupedSales(supabase, period, config = null, configReady = true, { fast = false } = {}) {
   const raw = useLoad(supabase && period ? async () => {
-    if (fast) {
+    if (fast === "comparacion") {
+      const [quick, team] = await Promise.all([loadComparacionFast(supabase, period), loadTeamUsers(supabase)]);
+      if (quick) return { sales: quick, team, breakdown: quick.breakdown };
+    } else if (fast) {
       const [quick, team] = await Promise.all([loadSellersFast(supabase, period), loadTeamUsers(supabase)]);
       if (quick) return { sales: quick, team, breakdown: { sellers: quick.sellers, pv: quick.pv, total: quick.total } };
     }
@@ -572,8 +575,8 @@ export function GerenciaComparacion({ supabase = null, today = arToday() }) {
   const periodA = useMemo(() => resolvePeriod(pickA, today), [pickA, today]);
   const periodB = useMemo(() => resolvePeriod(pickB, today), [pickB, today]);
   const config = useGerenciaConfig(Boolean(supabase));
-  const a = useGroupedSales(supabase, periodA, config.data, !config.loading);
-  const b = useGroupedSales(supabase, periodB, config.data, !config.loading);
+  const a = useGroupedSales(supabase, periodA, config.data, !config.loading, { fast: "comparacion" });
+  const b = useGroupedSales(supabase, periodB, config.data, !config.loading, { fast: "comparacion" });
   const coverage = useCoverage(supabase);
   if (!supabase) return <OfflineNotice what="La comparación de ventas" />;
   const ready = a.data && b.data;

@@ -26,6 +26,7 @@ export const INTEGRATIONS = [
   { key: 'integration:devoluciones-3', name: 'Devoluciones de ML a revisar: aviso por mail (cierre)', when: '17:05' },
   { key: 'integration:shopify', name: 'Shopify: productos y pedidos', when: '07:30' },
   { key: 'integration:alertas', name: 'Alertas de Qué atender hoy', when: '08:45' },
+  { key: 'integration:agentes-tesorero', name: 'Mesa de agentes: control de cierre del Tesorero', when: '07:35' },
   { key: 'integration:mercadolibre-publicidad', name: 'Mercado Libre: inversión en Publicidad (TACoS)', when: '08:30' },
   { key: 'integration:mercadolibre-mercado', name: 'Mercado Libre: competencia por catálogo y tendencias', when: '08:15' },
 ];

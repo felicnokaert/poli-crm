@@ -68,7 +68,7 @@ export function AutomationMatrix({ automations = {}, onChange }) {
 
       <section className="panel">
         <div className="panel-head"><div><span className="eyebrow">Lista</span><h2>Ideas ordenadas por conveniencia</h2></div></div>
-        <div className="segmented" role="group" aria-label="Estado de la idea" style={{ marginBottom: 8 }}>
+        <div className="segmented automation-status" role="group" aria-label="Estado de la idea" style={{ marginBottom: 8 }}>
           <button type="button" className={statusFilter === "all" ? "selected" : ""} onClick={() => setStatusFilter("all")}>Todas · {ideas.length}</button>
           {Object.entries(STATUSES).map(([value, label]) => (
             <button key={value} type="button" className={statusFilter === value ? "selected" : ""} onClick={() => setStatusFilter(value)}>{label} · {states[value]}</button>

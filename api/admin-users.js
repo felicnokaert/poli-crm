@@ -14,6 +14,7 @@ import { cleanupWorkspaces } from '../lib/workspace-cleanup-admin.mjs';
 import { technicalAdmin } from '../lib/technical-admin.mjs';
 import { listClientErrors, logClientError } from '../lib/error-log.mjs';
 import { mercadoLibreAccountCron, mercadoLibreAdmin, mercadoLibreAdsCron, mercadoLibreCron, mercadoLibreMarketCron, mercadoLibreClipsCron, mercadoLibreSalesCron } from '../lib/mercadolibre.mjs';
+import { agentsAdmin, tesoreroCron } from '../lib/agents.mjs';
 import { runIntegrationCron } from '../lib/integration-crons.mjs';
 import { contabiliumRecentCron, RECENT_CRON } from '../lib/contabilium-recent.mjs';
 import { recordCronRun } from '../lib/cron-status.mjs';
@@ -47,6 +48,8 @@ import { asCronRequest, pgCronAuthorized } from '../lib/pg-cron-auth.mjs';
 // Actualizaciones diarias (vercel.json → crons): cada una deja constancia de cómo terminó (lib/integration-crons.mjs)
 // y Más → Datos → Conexiones ("Actualizaciones automáticas") lo muestra.
 const CRONS = {
+  // 3/12: Mesa de agentes. Tesorero + Contador: control de cierre de mes sobre Contabilium (solo lee y avisa).
+  'agentes-tesorero': tesoreroCron,
   // Examen semanal del asistente (26/11): lunes, dos tandas que se suman en la misma semana.
   'examen-1': examCron,
   'examen-2': examCron,
@@ -185,6 +188,7 @@ export default async function handler(request, response) {
     : action === 'app-report' ? await appReportsAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'gmail' ? await gmailAdmin(request)
     : action === 'ai-exam' ? await examAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
+    : action === 'agents' ? await agentsAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'training' ? await trainingAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'assistant' ? await assistantAi(request)
     : await deleteUser(request);

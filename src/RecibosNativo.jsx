@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ExternalLink } from "lucide-react";
 import { supabase } from "./online.js";
 import { loadRecibosView } from "./recibos-direct.mjs";
@@ -6,12 +6,15 @@ import { Pager, usePaged } from "./Pager.jsx";
 import { RECIBOS_LINKS, RECIBOS_URL } from "./poliplast-app-plan.mjs";
 import { accessAllows } from "./team-access.mjs";
 
+const RecibosBandeja = lazy(() => import("./RecibosBandeja.jsx"));
+
 // Recibos NATIVO (28/11, Felipe: «todo tiene que ser parte de Poliplast App»): los datos de PoliRecibos se ven acá,
 // con el diseño de la app. Desde el 02/12 se leen DIRECTO del esquema «recibos» de esta base con la sesión de la persona
 // (src/recibos-direct.mjs; la RLS decide quién ve). Solo lectura.
-// Cargar comprobantes, armar la cobranza o emitir recibos todavía se hace en PoliRecibos (abajo quedan los accesos).
+// 03/12: «Por revisar» ya SUBE comprobantes, asigna cliente y confirma desde la app (src/RecibosBandeja.jsx); la lectura la
+// hace el motor de PoliRecibos por la API (RECIBOS_API_KEY). Armar la cobranza o emitir recibos todavía se hace en PoliRecibos.
 
-const TABS = [["resumen", "Resumen"], ["cheques", "Cheques"], ["cajas", "Cajas"], ["pagos", "Pagos"]];
+const TABS = [["bandeja", "Por revisar"], ["resumen", "Resumen"], ["cheques", "Cheques"], ["cajas", "Cajas"], ["pagos", "Pagos"]];
 const FORMS = { transferencia: "Transferencia", efectivo: "Efectivo", cheque: "Cheque", echeq: "E-cheq", deposito: "Depósito", retencion: "Retenciones", tarjeta: "Tarjeta", mercadopago: "Mercado Pago" };
 const CHEQUE_STATES = [["en_cartera", "En cartera"], ["depositado", "Depositado"], ["endosado", "Endosado"], ["acreditado", "Acreditado"], ["rechazado", "Rechazado"]];
 const PAGO_STATES = [["pendiente", "Pendiente"], ["confirmado", "Confirmado"], ["recibo_emitido", "Recibo emitido"]];
@@ -188,14 +191,15 @@ export default function RecibosNativo({ access = null }) {
         <div className="segmented" role="tablist" aria-label="Recibos">
           {tabs.map(([id, text]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "selected" : ""} onClick={() => setTab(id)}>{text}</button>)}
         </div>
+        {tab === "bandeja" && <Suspense fallback={<p className="muted">Cargando…</p>}><RecibosBandeja /></Suspense>}
         {tab === "resumen" && <Resumen />}
         {tab === "cheques" && <Cheques />}
         {tab === "cajas" && <Cajas />}
         {tab === "pagos" && <Pagos />}
       </section>
       {showLinks && <details className="panel recibos-acciones">
-        <summary>Cargar comprobantes, armar la cobranza o emitir recibos</summary>
-        <p className="muted small">Por ahora esas acciones se hacen en PoliRecibos (se abre en otra pestaña, con tu mail de la empresa). Se van a ir pasando a la app.</p>
+        <summary>Armar la cobranza, emitir recibos y lo que todavía está en PoliRecibos</summary>
+        <p className="muted small">Subir comprobantes, asignar el cliente y confirmar ya se hace en «Por revisar». Lo demás, por ahora, en PoliRecibos (se abre en otra pestaña, con tu mail de la empresa). Se van a ir pasando a la app.</p>
         <div className="recibos-grid">
           {links.map(([name, path, text]) => (
             <a key={path} className="recibos-card" href={`${RECIBOS_URL}${path}`} target="_blank" rel="noreferrer">

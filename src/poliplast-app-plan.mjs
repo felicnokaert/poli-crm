@@ -38,7 +38,7 @@ export const SUBMODULES = {
   conteo: ['Categorías', 'Administración'],
   dosificado: ['Cargar', 'Kits', 'Registros', 'Resumen'],
   deposito3d: ['Maqueta 3D (zonas, pasillos y lo contado)'],
-  recibos: ['Resumen', 'Cheques', 'Cajas', 'Pagos', 'Accesos a PoliRecibos'],
+  recibos: ['Por revisar', 'Resumen', 'Cheques', 'Cajas', 'Pagos', 'Accesos a PoliRecibos'], // 03/12: «Por revisar» = bandeja (subir, asignar, confirmar)
   facturacion: ['Comprobantes (Contabilium)', 'Saldos'],
   compras: ['Órdenes de compra'],
   // 02/12: Gastos con su ticket o factura (administradores, Gerencia y Administrativo; la base lo protege: is_poliplast_gastos).
@@ -56,7 +56,6 @@ export const SUBMODULES = {
 // nueva (sin iframe: Felipe no quiere una app dentro de otra y la sesión de Recibos es de otra base).
 export const RECIBOS_URL = 'https://poli-recibos.vercel.app';
 export const RECIBOS_LINKS = [
-  ['Bandeja de pagos', '/pagos', 'Comprobantes que llegaron: leer, asignar cliente y confirmar.'],
   ['Cobranzas', '/cobranzas', 'Armar la cobranza y cargarla en Contabilium.'],
   ['Recibos', '/recibos', 'Recibos emitidos y su envío (con revisión).'],
   ['Cheques', '/cheques', 'Cheques y e-cheqs: fechas, estado y depósito.'],

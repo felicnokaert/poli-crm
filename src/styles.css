@@ -1973,7 +1973,7 @@ main .metric:hover, main .channel-card:hover, main .unit-card:hover, main .histo
 .calendar-dots { display: flex; gap: 3px; justify-self: start; }
 .calendar-dots i { width: 6px; height: 6px; border-radius: 50%; }
 .calendar-dots .dot-entregas, .calendar-task.layer-entregas .calendar-tag { background: #2563eb; }
-.calendar-dots .dot-cortes, .calendar-task.layer-cortes .calendar-tag { background: #d97706; }
+.calendar-dots .dot-cortes, .calendar-task.layer-cortes .calendar-tag { background: #b45309; } /* 03/12 (QA): #d97706 con letra blanca no se leía bien (3,2:1) */
 .calendar-task.shared { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .calendar-tag { color: #fff; font-size: var(--fs-xs); border-radius: 999px; padding: 1px 8px; }
 .calendar-cell.half-day { background: linear-gradient(180deg, transparent 50%, rgba(237, 28, 36, .08) 50%); }
@@ -3381,6 +3381,10 @@ button.profile-pill:hover { border-color: var(--brand-red); }
    escondidas a la derecha (Mercado Libre, Shopify, Academia, Tareas, Clientes y los submódulos de Cobros/Entregas). */
 @media (max-width: 760px) {
   .ml-tabs[aria-label="Sección"], .routine-tabs, .academy-hero .segmented, .segmented.demo-tabs { flex-wrap: wrap !important; overflow-x: visible !important; row-gap: 2px; width: fit-content !important; max-width: 100%; -webkit-mask-image: none; mask-image: none; }
+  /* 03/12 (QA): también las subpestañas de Mercado Libre (a 360 px «Lo que preguntan» quedaba cortada) y los filtros de
+     estado de Automatizaciones («Pendiente» quedaba afuera) y las pestañas de Depósito (Stock hoy · Contar · Dosificar ·
+     Tambores y máquinas). */
+  .ml-subtabs, .segmented.automation-status, .segmented.section-tabs { flex-wrap: wrap !important; overflow-x: visible !important; row-gap: 6px; max-width: 100%; -webkit-mask-image: none; mask-image: none; }
 }
 
 /* 02/12 Guía rápida por perfil (src/QuickTour.jsx): globo paso a paso que señala el elemento real. */
@@ -3392,7 +3396,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .tour-bubble.is-centered { text-align: left; }
 .tour-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .tour-count { font-size: var(--fs-xs); font-weight: 700; color: var(--color-text-gray); text-transform: none; }
-.tour-close { border: 0; background: transparent; color: var(--color-text-gray); cursor: pointer; padding: 6px; border-radius: 8px; display: inline-flex; }
+.tour-close { border: 0; background: transparent; color: var(--color-text-gray); cursor: pointer; padding: 6px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: -8px -10px -8px 0; }
 .tour-close:hover { background: var(--color-bg-soft); }
 .tour-icon { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; background: var(--color-bg-soft); color: var(--brand-red); }
 .tour-hello { margin: 0; font-size: var(--fs-sm); font-weight: 700; color: var(--color-text-gray); }
@@ -3401,6 +3405,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .tour-text { margin: 0; font-size: var(--fs-md); line-height: 1.4; }
 .tour-hint { margin: 0; font-size: var(--fs-sm); color: var(--color-text-gray); }
 .tour-guide { font-size: var(--fs-sm); font-weight: 700; color: var(--brand-red); justify-self: start; }
+@media (pointer: coarse) { .tour-guide { display: inline-flex; align-items: center; min-height: 44px; margin-block: -14px; } }
 .tour-dots { display: flex; gap: 5px; margin-top: 2px; }
 .tour-dots span { width: 7px; height: 7px; border-radius: 999px; background: var(--color-border); }
 .tour-dots span.on { width: 18px; background: var(--brand-red); }

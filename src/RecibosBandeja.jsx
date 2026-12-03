@@ -6,6 +6,7 @@ import { shrinkImage, toBase64 } from "./ReadSupplierDoc.jsx";
 import {
   DOCUMENTOS, TIPOS, borradorDe, catalogos, chequesDe, descartarPago, esCheque, faltantes, guardarPago, leido, listarBandeja, parseMonto, sugerirClientes,
 } from "./recibos-bandeja.mjs";
+import { medioDePago } from "./cheque-format.mjs";
 
 // Cobros → «Por revisar» (03/12): la bandeja de PoliRecibos dentro de la app. Se sube la foto o el PDF del comprobante
 // (desde el celular el sistema ofrece Cámara o Archivos), el motor de PoliRecibos lo lee y lo guarda en el esquema
@@ -101,20 +102,20 @@ function ClientePicker({ db, pago, value, onPick }) {
   );
 }
 
-function ChequesForm({ cheques, onChange }) {
+function ChequesForm({ cheques, onChange, echeq = false }) {
   const set = (index, key, value) => onChange(cheques.map((row, i) => (i === index ? { ...row, [key]: value } : row)));
   return (
     <fieldset className="recibos-cheques">
-      <legend>Cheques</legend>
+      <legend>{echeq ? "E-cheqs" : "Cheques"}</legend>
       {cheques.map((row, index) => (
         <div key={row.id || `nuevo-${index}`} className="recibos-cheque">
-          <label>Número<input value={row.nro || ""} onChange={(event) => set(index, "nro", event.target.value)} inputMode="numeric" /></label>
+          <label>{echeq ? "N° de e-cheq" : "N° de cheque"}<input value={row.nro || ""} onChange={(event) => set(index, "nro", event.target.value)} inputMode="numeric" /></label>
           <label>Emisión<input type="date" value={row.fecha_emision || ""} onChange={(event) => set(index, "fecha_emision", event.target.value)} /></label>
           <label>Pago<input type="date" value={row.fecha_pago || ""} onChange={(event) => set(index, "fecha_pago", event.target.value)} /></label>
           {row.importe != null && <span className="muted small">{fmt(row.importe)}{row.librador_nombre ? ` · ${row.librador_nombre}` : ""}</span>}
         </div>
       ))}
-      {cheques.length === 0 && <button type="button" className="secondary small" onClick={() => onChange([{ nro: "", fecha_emision: "", fecha_pago: "" }])}>Cargar el cheque</button>}
+      {cheques.length === 0 && <button type="button" className="secondary small" onClick={() => onChange([{ nro: "", fecha_emision: "", fecha_pago: "" }])}>{echeq ? "Cargar el e-cheq" : "Cargar el cheque"}</button>}
     </fieldset>
   );
 }
@@ -165,7 +166,7 @@ function PagoEditor({ db, pago, cat, user, por, onClose, onSaved }) {
         <label className="recibos-ancho">Nº de operación<input value={borrador.referencia} onChange={(event) => set("referencia", event.target.value)} /></label>
       </div>
       <ClientePicker db={db} pago={pago} value={borrador} onPick={(row) => setBorrador((current) => ({ ...current, cliente_id: row?.id || "", cliente_nombre: row?.razon_social || "" }))} />
-      {esCheque(borrador.tipo) && <ChequesForm cheques={cheques} onChange={setCheques} />}
+      {esCheque(borrador.tipo) && <ChequesForm cheques={cheques} onChange={setCheques} echeq={borrador.tipo === "echeq"} />}
       {falta.length > 0 && <p className="muted small">Para confirmar falta {falta.join(", ")}.</p>}
       {state.error && <p className="recibos-error small" role="alert">{state.error}</p>}
       {state.aviso && <p className="quote-warn small" role="status">{state.aviso}</p>}
@@ -197,7 +198,7 @@ function PagoCard({ db, storage, pago, cat, user, por, open, onOpen, onClose, on
       <header className="recibos-pago-head">
         <div>
           <strong className="recibos-importe">{fmt(pago.importe, pago.moneda)}</strong>
-          <span className="muted small"> · {day(pago.fecha_operacion)} · {tipoLabel(pago.tipo)}</span>
+          <span className="muted small"> · {day(pago.fecha_operacion)} · {esCheque(pago.tipo) || (pago.cheques || []).length ? medioDePago(pago) : tipoLabel(pago.tipo)}</span>
         </div>
         <div className="recibos-pago-chips">
           {datos.documento && datos.documento !== "comprobante_pago" && <span className="purchasing-chip">{DOCUMENTOS[datos.documento] || datos.documento}</span>}

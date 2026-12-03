@@ -11,7 +11,7 @@ import { ACADEMY_TABS, CLIENTS_TABS, CONTEO_TABS, DOSIF_TABS, GASTOS_TABS, MAP_T
 // 02/12 (Felipe: «Gerencia va a tener su sección en el menú»): las pestañas de Gerencia arrancan apagadas para todos;
 // las trae prendidas el perfil Gerencia (todas) y el Jefe de depósito (solo Reclamos). Se ajustan en Equipo y cuentas → Perfiles.
 export const GERENCIA_KEYS = ['gerencia.resumen', 'gerencia.ventas', 'gerencia.administracion', 'gerencia.compras-y-stock', 'gerencia.canales', 'gerencia.ganancia', 'gerencia.equipo', 'gerencia.reclamos', 'gerencia.comisiones', 'gerencia.condiciones'];
-export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-del-equipo', 'entregas.entregas-parciales', 'etiquetas.historico', 'quoter.precios-y-condiciones', 'stock.full', 'stock.clasificar', ...GERENCIA_KEYS]);
+export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-del-equipo', 'entregas.entregas-parciales', 'etiquetas.historico', 'quoter.precios-y-condiciones', 'stock.full', 'stock.clasificar', 'recibos.claves-de-api', ...GERENCIA_KEYS]); // 03/12: Claves de API de Cobros, solo admins
 // 30/11 (Felipe): el «Histórico» de cortes lo ven los administradores y el jefe de logística (rol Jefe de depósito) sin tildarlo a mano.
 // 02/12 (Felipe): «Reclamos» (pedidos con problemas y el reporte por publicación) lo ve Gerencia además de los admins.
 export const OPT_IN_ROLES = {
@@ -21,7 +21,7 @@ export const OPT_IN_ROLES = {
   ...Object.fromEntries(GERENCIA_KEYS.map((key) => [key, key === 'gerencia.reclamos' ? ['gerencia', 'deposito'] : ['gerencia']])),
 };
 // No son pestañas propias: solo permisos (se ven dentro de otra pestaña).
-export const PERMISSION_ONLY = new Set(['etiquetas.productividad-del-equipo', 'recibos.accesos-a-polirecibos', 'quoter.precios-y-condiciones', 'stock.se-termina-columna-y-filtro', 'compras.leer-documento-del-proveedor-ia', 'compras.comparar-con-la-factura-ia']);
+export const PERMISSION_ONLY = new Set(['etiquetas.productividad-del-equipo', 'quoter.precios-y-condiciones', 'stock.se-termina-columna-y-filtro', 'compras.leer-documento-del-proveedor-ia', 'compras.comparar-con-la-factura-ia']);
 
 // 03/12 (Felipe: «que los módulos que sumás aparezcan en Qué ve»): las pestañas salen de src/screen-tabs.mjs (la misma
 // lista que dibuja cada pantalla); test/que-ve-tabs.test.mjs controla que no quede nada afuera.
@@ -43,7 +43,7 @@ export const SUBMODULES = {
   etiquetas: ['Escanear', 'Pendientes', 'Hecho', 'Devoluciones', 'Reclamos', 'Cortes', 'Histórico', 'Productividad del equipo'],
   conteo: queLabels(CONTEO_TABS),
   dosificado: queLabels(DOSIF_TABS),
-  recibos: [...queLabels(RECIBOS_TABS), ...PERMISSION_TABS.recibos], // 03/12: «Por revisar» = bandeja (subir, asignar, confirmar)
+  recibos: queLabels(RECIBOS_TABS), // 03/12: todo PoliRecibos dentro de la app (sin links)
   facturacion: ['Comprobantes (Contabilium)', 'Saldos'],
   compras: PERMISSION_TABS.compras,
   // 02/12: Gastos con su ticket o factura (administradores, Gerencia y Administrativo; la base lo protege: is_poliplast_gastos).
@@ -54,23 +54,7 @@ export const SUBMODULES = {
 };
 
 // Módulos que todavía no existen dentro de la app: se muestran como «próximamente».
-// Recibos (28/11): mientras se pasa a pantallas propias, cada submódulo abre su sección de PoliRecibos en una pestaña
-// nueva (sin iframe: Felipe no quiere una app dentro de otra y la sesión de Recibos es de otra base).
-export const RECIBOS_URL = 'https://poli-recibos.vercel.app';
-export const RECIBOS_LINKS = [
-  ['Cobranzas', '/cobranzas', 'Armar la cobranza y cargarla en Contabilium.'],
-  ['Recibos', '/recibos', 'Recibos emitidos y su envío (con revisión).'],
-  ['Cheques', '/cheques', 'Cheques y e-cheqs: fechas, estado y depósito.'],
-  ['Cajas', '/cajas', 'Movimientos de cada caja.'],
-  ['Salidas de caja', '/cajas/salidas', 'Pagos y retiros de efectivo.'],
-  ['Cierre de caja', '/cajas/cierre', 'Cierre del día con lo contado.'],
-  ['Resumen', '/resumen', 'Totales por empresa, medio y período.'],
-  ['Conciliación', '/conciliacion', 'Cruce con el extracto bancario (Excel).'],
-  ['Cruce con el diario', '/diario', 'Cruce con el diario contable (solo lectura).'],
-  ['Cuentas', '/cuentas', 'Cuentas bancarias y a qué empresa pertenecen.'],
-  ['Clientes', '/clientes', 'Clientes, CUIT y saldos.'],
-  ['Guía', '/guia/', 'Cómo se usa Recibos, paso a paso.'],
-];
+// Recibos: desde el 03/12 todo está en pantallas propias (src/RecibosNativo.jsx); ya no hay links a PoliRecibos.
 
 export const FUTURE_MODULES = {
   // 28/11: Etiquetas, Conteo y Dosificado ya no son «próximamente»: son pantallas nativas de la app (src/logistica/).

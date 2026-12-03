@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Enviar comprobante · Grupo Poliplast</title>
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="subir.css">
+</head>
+<body>
+<main class="caja">
+  <img class="logo" src="/poliplast-logo.png" alt="Grupo Poliplast" width="160" height="40">
+  <h1>Enviar comprobante de pago</h1>
+  <p id="para" class="muted">Verificando el enlace…</p>
+  <form id="form" hidden>
+    <label>Tu nombre o empresa
+      <input id="quien" maxlength="60" autocomplete="organization" placeholder="Ej. Juan Pérez · Metalúrgica Sur">
+    </label>
+    <label class="archivo">
+      <span>Foto o PDF de la transferencia, cheque, e-cheq, depósito u orden de pago</span>
+      <input id="archivos" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple>
+    </label>
+    <button id="enviar" type="submit" disabled>Enviar</button>
+    <p class="muted chico">Podés mandar varios a la vez. Cada archivo hasta 3 MB (las fotos se achican solas).</p>
+  </form>
+  <ul id="lista" class="lista"></ul>
+</main>
+<script src="subir.js"></script>
+</body>
+</html>

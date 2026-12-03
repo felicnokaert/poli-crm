@@ -1,0 +1,312 @@
+import { useMemo, useState } from "react";
+import { CAJAS_SUGERIDAS, CONCEPTOS, CONCEPTOS_MANUALES, CONCEPTOS_SALIDA, TIPOS_CAJA, arToday, arqueo, borrable, resumenSalidas } from "./cobros-logic.mjs";
+import {
+  borrarMovimiento, catalogosCobros, cerrarCaja, datosCierre, guardarCaja, listarCajas, movimientosDeCaja, pasarEntreCajas, reabrirCaja, registrarMovimiento, salidasDelMes,
+} from "./cobros-data.mjs";
+import { Aviso, SinBase, bajarCsv, dia, plata, useCobros, useLoad } from "./CobrosParts.jsx";
+
+// Cobros → Cajas, Salidas de caja y Cierre de caja (03/12), como /cajas de PoliRecibos: cajas en pesos, dólares, bancos y
+// billeteras con su saldo (saldo inicial + movimientos, lo calcula la base), movimientos a mano, pases entre cajas (con TC si
+// cambian de moneda), salidas del mes por concepto y el arqueo diario (lo contado contra el sistema, con ajuste opcional).
+// Preparado para las cajas de mostrador de Villa Domínico y Berazategui: se crean con saldo 0 y la persona carga el real.
+
+const VACIA = { nombre: "", tipo: "caja", moneda: "ARS", unidad_id: "", cuenta_bancaria_id: "", responsable: "", saldo_inicial: "", saldo_inicial_fecha: "", notas: "", activa: true };
+
+function FormCaja({ db, cat, inicial, id, onDone, onCancel }) {
+  const [f, setF] = useState(inicial);
+  const [aviso, setAviso] = useState(null);
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
+  const guardar = async () => {
+    try { const r = await guardarCaja(db, f, id); if (!r.ok) setAviso({ texto: r.aviso, error: true }); else onDone(id ? "Cambios guardados." : "Caja creada."); } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
+  };
+  return (
+    <div className="recibos-editor">
+      <div className="recibos-campos">
+        <label>Nombre<input value={f.nombre} onChange={set("nombre")} /></label>
+        {!id && <label>Tipo<select value={f.tipo} onChange={set("tipo")}>{TIPOS_CAJA.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>}
+        {!id && <label>Moneda<select value={f.moneda} onChange={set("moneda")}><option value="ARS">Pesos</option><option value="USD">Dólares</option></select></label>}
+        <label>Empresa<select value={f.unidad_id || ""} onChange={set("unidad_id")}><option value="">Sin empresa</option>{cat.unidades.map((u) => <option key={u.id} value={u.id}>{u.codigo}</option>)}</select></label>
+        {!id && f.tipo === "banco" && <label>Cuenta del banco<select value={f.cuenta_bancaria_id || ""} onChange={set("cuenta_bancaria_id")}><option value="">Sin vincular</option>{cat.cuentas.filter((c) => !f.unidad_id || c.unidad_id === f.unidad_id).map((c) => <option key={c.id} value={c.id}>{c.banco} {c.moneda}{c.alias ? ` · ${c.alias}` : ""}</option>)}</select></label>}
+        <label>Responsable<input value={f.responsable || ""} onChange={set("responsable")} placeholder="Quién la maneja" /></label>
+        <label>Saldo inicial<input inputMode="decimal" value={f.saldo_inicial ?? ""} onChange={set("saldo_inicial")} placeholder="Lo que tiene hoy" /></label>
+        {!id && <label>Desde el día<input type="date" value={f.saldo_inicial_fecha || ""} onChange={set("saldo_inicial_fecha")} /></label>}
+        <label className="recibos-ancho">Notas<input value={f.notas || ""} onChange={set("notas")} /></label>
+        {id && <label className="cobros-inline"><input type="checkbox" checked={f.activa !== false} onChange={set("activa")} /> Activa</label>}
+      </div>
+      <div className="recibos-botones"><button type="button" className="primary" onClick={guardar}>Guardar</button><button type="button" className="secondary" onClick={onCancel}>Cancelar</button></div>
+      <Aviso aviso={aviso} />
+    </div>
+  );
+}
+
+function Movimiento({ db, caja, user, onDone }) {
+  const [f, setF] = useState({ sentido: "sale", concepto: "gasto", fecha: arToday(), importe: "", contraparte: "", descripcion: "" });
+  const [aviso, setAviso] = useState(null);
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const ok = async () => {
+    try { const r = await registrarMovimiento(db, { cajaId: caja.id, ...f }, user); if (!r.ok) setAviso({ texto: r.aviso, error: true }); else { setF((x) => ({ ...x, importe: "", contraparte: "", descripcion: "" })); onDone("Movimiento registrado."); } } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
+  };
+  return (
+    <div className="recibos-editor">
+      <div className="recibos-campos">
+        <label>Entra o sale<select value={f.sentido} onChange={set("sentido")}><option value="sale">Sale plata</option><option value="entra">Entra plata</option></select></label>
+        <label>Concepto<select value={f.concepto} onChange={set("concepto")}>{CONCEPTOS_MANUALES.map((k) => <option key={k} value={k}>{CONCEPTOS[k]}</option>)}</select></label>
+        <label>Fecha<input type="date" value={f.fecha} onChange={set("fecha")} /></label>
+        <label>Importe ({caja.moneda === "USD" ? "USD" : "$"})<input inputMode="decimal" value={f.importe} onChange={set("importe")} /></label>
+        <label>A quién / de quién<input value={f.contraparte} onChange={set("contraparte")} /></label>
+        <label className="recibos-ancho">Detalle<input value={f.descripcion} onChange={set("descripcion")} /></label>
+      </div>
+      <div className="recibos-botones"><button type="button" className="primary" onClick={ok}>Registrar</button></div>
+      <Aviso aviso={aviso} />
+    </div>
+  );
+}
+
+function Pase({ db, cajas, user, onDone }) {
+  const [f, setF] = useState({ origen: "", destino: "", fecha: arToday(), importe: "", tc: "", importeDestino: "", descripcion: "" });
+  const [aviso, setAviso] = useState(null);
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const o = cajas.find((c) => c.id === f.origen); const d = cajas.find((c) => c.id === f.destino);
+  const ok = async () => {
+    try { const r = await pasarEntreCajas(db, { ...f, origen: o, destino: d }, user); if (!r.ok) setAviso({ texto: r.aviso, error: true }); else onDone(`Pasaron ${o.nombre} → ${d.nombre}.`); } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
+  };
+  return (
+    <div className="recibos-editor">
+      <div className="recibos-campos">
+        <label>De<select value={f.origen} onChange={set("origen")}><option value="">Elegí</option>{cajas.map((c) => <option key={c.id} value={c.id}>{c.nombre} ({c.moneda})</option>)}</select></label>
+        <label>A<select value={f.destino} onChange={set("destino")}><option value="">Elegí</option>{cajas.map((c) => <option key={c.id} value={c.id}>{c.nombre} ({c.moneda})</option>)}</select></label>
+        <label>Fecha<input type="date" value={f.fecha} onChange={set("fecha")} /></label>
+        <label>Importe que sale<input inputMode="decimal" value={f.importe} onChange={set("importe")} /></label>
+        {o && d && o.moneda !== d.moneda && <><label>Tipo de cambio<input inputMode="decimal" value={f.tc} onChange={set("tc")} /></label><label>Entra (opcional)<input inputMode="decimal" value={f.importeDestino} onChange={set("importeDestino")} /></label></>}
+        <label className="recibos-ancho">Detalle<input value={f.descripcion} onChange={set("descripcion")} placeholder="Ej. caja → Diego para compras" /></label>
+      </div>
+      <div className="recibos-botones"><button type="button" className="primary" onClick={ok}>Pasar</button></div>
+      <Aviso aviso={aviso} />
+    </div>
+  );
+}
+
+function Movimientos({ db, caja, onChange }) {
+  const [page, setPage] = useState(1);
+  const [aviso, setAviso] = useState(null);
+  const lista = useLoad(() => movimientosDeCaja(db, caja.id, { page }), `${caja.id}|${page}|${caja.movimientos}`);
+  const borrar = async (m) => {
+    if (!window.confirm("¿Borrar este movimiento?")) return;
+    try { const r = await borrarMovimiento(db, m); if (!r.ok) setAviso({ texto: r.aviso, error: true }); else { lista.reload(); onChange(); } } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
+  };
+  const total = lista.data?.total || 0;
+  const pages = Math.max(1, Math.ceil(total / 25));
+  return (
+    <div>
+      <Aviso aviso={aviso} />
+      {lista.loading && !lista.data ? <p className="muted">Cargando…</p> : !(lista.data?.movimientos || []).length ? <p className="muted small">Sin movimientos todavía.</p> : (
+        <div className="table-scroll"><table className="billing-table">
+          <thead><tr><th>Fecha</th><th>Concepto</th><th>Detalle</th><th className="num">Importe</th><th /></tr></thead>
+          <tbody>{lista.data.movimientos.map((m) => (
+            <tr key={m.id}>
+              <td data-label="Fecha">{dia(m.fecha)}</td>
+              <td data-label="Concepto" className="small">{CONCEPTOS[m.concepto] || m.concepto}</td>
+              <td data-label="Detalle" className="small">{[m.contraparte, m.descripcion, m.referencia].filter(Boolean).join(" · ") || "—"}</td>
+              <td data-label="Importe" className={`num${Number(m.importe) < 0 ? " recibos-error" : ""}`}>{plata(m.importe, caja.moneda)}</td>
+              <td data-label="">{!borrable(m) && <button type="button" className="danger-link small" onClick={() => borrar(m)}>Borrar</button>}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
+      {pages > 1 && <div className="recibos-botones recibos-paginas"><button type="button" className="secondary small" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Anterior</button><span className="small">Página {page} de {pages}</span><button type="button" className="secondary small" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>Siguiente</button></div>}
+    </div>
+  );
+}
+
+export function CobrosCajas({ client }) {
+  const { db, user } = useCobros(client);
+  const lista = useLoad(() => listarCajas(db), "cajas", !!db);
+  const cat = useLoad(() => catalogosCobros(db), "cat", !!db);
+  const [modo, setModo] = useState({ tipo: "", id: "" });
+  const [aviso, setAviso] = useState(null);
+  if (!db) return <SinBase />;
+  const cajas = lista.data || [];
+  const catalogo = cat.data || { unidades: [], cuentas: [] };
+  const listo = (texto) => { setModo({ tipo: "", id: "" }); setAviso({ texto }); lista.reload(); };
+  const faltan = CAJAS_SUGERIDAS.filter((s) => !cajas.some((c) => c.nombre.toLowerCase().includes(s.nombre.split(" ").pop().toLowerCase().slice(0, 6))));
+  const totArs = cajas.filter((c) => c.activa !== false && c.moneda === "ARS").reduce((s, c) => s + c.saldo, 0);
+  const totUsd = cajas.filter((c) => c.activa !== false && c.moneda === "USD").reduce((s, c) => s + c.saldo, 0);
+  return (
+    <div className="recibos-bandeja">
+      <div className="recibos-botones">
+        <button type="button" className="primary" onClick={() => setModo({ tipo: "nueva", id: "", inicial: VACIA })}>Nueva caja</button>
+        {cajas.length > 1 && <button type="button" className="secondary" onClick={() => setModo({ tipo: "pase", id: "" })}>Pasar entre cajas</button>}
+        {faltan.map((s) => <button key={s.nombre} type="button" className="secondary" onClick={() => setModo({ tipo: "nueva", id: "", inicial: { ...VACIA, ...s } })}>+ {s.nombre}</button>)}
+      </div>
+      <Aviso aviso={aviso} />
+      {modo.tipo === "nueva" && <FormCaja db={db} cat={catalogo} inicial={modo.inicial} onDone={listo} onCancel={() => setModo({ tipo: "", id: "" })} />}
+      {modo.tipo === "pase" && <Pase db={db} cajas={cajas.filter((c) => c.activa !== false)} user={user} onDone={listo} />}
+      {lista.loading && !lista.data ? <p className="muted">Cargando…</p>
+        : lista.error ? <p className="recibos-error">No se pudo leer: {lista.error}</p>
+          : cajas.length === 0 ? <p className="muted">Todavía no hay cajas. Creá las de efectivo (mostrador de Villa Domínico y Berazategui), las de dólares y una por cada banco con su saldo de hoy.</p>
+            : <>
+              <div className="metric-grid">
+                <article className="metric-card"><span>En pesos</span><strong>{plata(totArs, "ARS")}</strong><small>cajas activas</small></article>
+                {totUsd !== 0 && <article className="metric-card"><span>En dólares</span><strong>{plata(totUsd, "USD")}</strong><small>cajas activas</small></article>}
+              </div>
+              <div className="recibos-pagos">
+                {cajas.map((c) => {
+                  const open = modo.id === c.id;
+                  return (
+                    <article key={c.id} className={`recibos-pago${open ? " is-open" : ""}${c.activa === false ? " is-inactiva" : ""}`}>
+                      <header className="recibos-pago-head">
+                        <div><strong>{c.nombre}</strong><span className="muted small"> · {TIPOS_CAJA.find(([k]) => k === c.tipo)?.[1] || c.tipo}{c.responsable ? ` · ${c.responsable}` : ""}{c.activa === false ? " · inactiva" : ""}</span></div>
+                        <span className={`recibos-saldo${c.saldo < 0 ? " is-negative" : ""}`}>{plata(c.saldo, c.moneda)}</span>
+                      </header>
+                      <p className="muted small">{c.movimientos} movimientos{c.ultimo_movimiento ? ` · último ${dia(c.ultimo_movimiento)}` : ""}</p>
+                      <div className="recibos-botones">
+                        <button type="button" className={open && modo.tipo === "mov" ? "secondary" : "primary"} onClick={() => setModo(open && modo.tipo === "mov" ? { tipo: "", id: "" } : { tipo: "mov", id: c.id })}>{open && modo.tipo === "mov" ? "Cerrar" : "Movimientos"}</button>
+                        <button type="button" className="secondary" onClick={() => setModo(open && modo.tipo === "editar" ? { tipo: "", id: "" } : { tipo: "editar", id: c.id })}>Editar</button>
+                      </div>
+                      {open && modo.tipo === "editar" && <FormCaja db={db} cat={catalogo} id={c.id} inicial={{ ...VACIA, ...c, saldo_inicial: String(c.saldo_inicial).replace(".", ",") }} onDone={listo} onCancel={() => setModo({ tipo: "", id: "" })} />}
+                      {open && modo.tipo === "mov" && <><Movimiento db={db} caja={c} user={user} onDone={(t) => { setAviso({ texto: t }); lista.reload(); }} /><Movimientos db={db} caja={c} onChange={lista.reload} /></>}
+                    </article>
+                  );
+                })}
+              </div>
+            </>}
+    </div>
+  );
+}
+
+export function CobrosSalidas({ client }) {
+  const { db, user } = useCobros(client);
+  const [mes, setMes] = useState(arToday().slice(0, 7));
+  const salidas = useLoad(() => salidasDelMes(db, mes), mes, !!db);
+  const cajas = useLoad(() => listarCajas(db), "cajas", !!db);
+  const [f, setF] = useState({ cajaId: "", concepto: "pago_proveedor", fecha: arToday(), importe: "", contraparte: "", referencia: "", descripcion: "" });
+  const [aviso, setAviso] = useState(null);
+  const porId = useMemo(() => new Map((cajas.data || []).map((c) => [c.id, c])), [cajas.data]);
+  if (!db) return <SinBase />;
+  const res = resumenSalidas(salidas.data || [], porId);
+  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const registrar = async () => {
+    setAviso(null);
+    try {
+      const r = await registrarMovimiento(db, { ...f, sentido: "sale" }, user);
+      if (!r.ok) setAviso({ texto: r.aviso, error: true }); else { setAviso({ texto: "Salida registrada." }); setF((x) => ({ ...x, importe: "", contraparte: "", referencia: "", descripcion: "" })); salidas.reload(); }
+    } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
+  };
+  const borrar = async (m) => {
+    if (!window.confirm("¿Borrar esta salida?")) return;
+    try { const r = await borrarMovimiento(db, m); if (!r.ok) setAviso({ texto: r.aviso, error: true }); else salidas.reload(); } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
+  };
+  const activas = (cajas.data || []).filter((c) => c.activa !== false);
+  return (
+    <div className="recibos-bandeja">
+      <section className="recibos-editor">
+        <h3 className="cobros-h3">Registrar una salida</h3>
+        <div className="recibos-campos">
+          <label>De qué caja<select value={f.cajaId} onChange={set("cajaId")}><option value="">Elegí</option>{activas.map((c) => <option key={c.id} value={c.id}>{c.nombre} ({c.moneda})</option>)}</select></label>
+          <label>Concepto<select value={f.concepto} onChange={set("concepto")}>{CONCEPTOS_SALIDA.map((k) => <option key={k} value={k}>{CONCEPTOS[k]}</option>)}</select></label>
+          <label>Fecha<input type="date" value={f.fecha} onChange={set("fecha")} /></label>
+          <label>Importe<input inputMode="decimal" value={f.importe} onChange={set("importe")} /></label>
+          <label>A quién<input value={f.contraparte} onChange={set("contraparte")} placeholder={f.concepto === "pago_proveedor" ? "Proveedor (obligatorio)" : ""} /></label>
+          <label>Comprobante / ref.<input value={f.referencia} onChange={set("referencia")} /></label>
+          <label className="recibos-ancho">Detalle<input value={f.descripcion} onChange={set("descripcion")} /></label>
+        </div>
+        <div className="recibos-botones"><button type="button" className="primary" onClick={registrar} disabled={!activas.length}>Registrar salida</button>{!activas.length && <span className="small muted">Primero creá una caja en «Cajas».</span>}</div>
+        <Aviso aviso={aviso} />
+      </section>
+      <div className="billing-filters">
+        <label className="small">Mes <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} /></label>
+        <span className="small">Total {plata(res.ars, "ARS")}{res.usd ? ` + ${plata(res.usd, "USD")}` : ""}</span>
+        {(salidas.data || []).length > 0 && <button type="button" className="secondary" onClick={() => bajarCsv(`salidas-${mes}.csv`, [["Fecha", "Caja", "Concepto", "A quién", "Ref.", "Detalle", "Importe"], ...(salidas.data || []).map((m) => [m.fecha, porId.get(m.caja_id)?.nombre, CONCEPTOS[m.concepto] || m.concepto, m.contraparte, m.referencia, m.descripcion, String(Math.abs(m.importe)).replace(".", ",")])])}>Descargar CSV</button>}
+      </div>
+      {res.conceptos.length > 0 && <ul className="recibos-formas small cobros-conceptos">{res.conceptos.map((c) => <li key={c.concepto}><span>{c.nombre} <span className="muted">({c.cantidad})</span></span><span>{plata(c.ars, "ARS")}{c.usd ? ` + ${plata(c.usd, "USD")}` : ""}</span></li>)}</ul>}
+      {salidas.loading && !salidas.data ? <p className="muted">Cargando…</p> : salidas.error ? <p className="recibos-error">No se pudo leer: {salidas.error}</p> : !(salidas.data || []).length ? <p className="muted">Sin salidas en ese mes.</p> : (
+        <div className="table-scroll"><table className="billing-table">
+          <thead><tr><th>Fecha</th><th>Caja</th><th>Concepto</th><th>A quién</th><th className="num">Importe</th><th /></tr></thead>
+          <tbody>{salidas.data.map((m) => (
+            <tr key={m.id}>
+              <td data-label="Fecha">{dia(m.fecha)}</td>
+              <td data-label="Caja" className="small">{porId.get(m.caja_id)?.nombre || "—"}</td>
+              <td data-label="Concepto" className="small">{CONCEPTOS[m.concepto] || m.concepto}</td>
+              <td data-label="A quién" className="small">{[m.contraparte, m.referencia, m.descripcion].filter(Boolean).join(" · ") || "—"}</td>
+              <td data-label="Importe" className="num">{plata(Math.abs(m.importe), porId.get(m.caja_id)?.moneda)}</td>
+              <td data-label="">{!borrable(m) && !m.grupo_id && <button type="button" className="danger-link small" onClick={() => borrar(m)}>Borrar</button>}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
+    </div>
+  );
+}
+
+function FilaCierre({ db, caja, saldo, cierre, fecha, user, onDone }) {
+  const [contado, setContado] = useState("");
+  const [nota, setNota] = useState("");
+  const [ajustar, setAjustar] = useState(false);
+  const [aviso, setAviso] = useState(null);
+  const previa = contado ? arqueo(saldo?.cierre || 0, contado) : null;
+  const cerrar = async () => {
+    setAviso(null);
+    try {
+      const r = await cerrarCaja(db, { cajaId: caja.id, fecha, contado, nota, ajustar }, user);
+      if (!r.ok) setAviso({ texto: r.aviso, error: true }); else onDone(Math.abs(r.diferencia) < 0.005 ? `${caja.nombre}: cerrada, coincide con lo contado.` : `${caja.nombre}: cerrada con una diferencia de ${plata(r.diferencia, caja.moneda)}.`);
+    } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
+  };
+  const reabrir = async () => {
+    if (!window.confirm("¿Reabrir el día? Se borra el cierre y su ajuste.")) return;
+    try { await reabrirCaja(db, cierre); onDone(`${caja.nombre}: día reabierto.`); } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
+  };
+  return (
+    <article className="recibos-pago">
+      <header className="recibos-pago-head"><strong>{caja.nombre}</strong><span className="muted small">{caja.moneda}</span></header>
+      <ul className="recibos-formas small">
+        <li><span>Abrió con</span><span>{plata(saldo?.apertura, caja.moneda)}</span></li>
+        <li><span>Entró</span><span>{plata(saldo?.entradas, caja.moneda)}</span></li>
+        <li><span>Salió</span><span>{plata(saldo?.salidas, caja.moneda)}</span></li>
+        <li><b>Según el sistema</b><b>{plata(saldo?.cierre, caja.moneda)}</b></li>
+      </ul>
+      {cierre ? <>
+        <p className={`small${Math.abs(Number(cierre.diferencia)) < 0.005 ? "" : " quote-warn"}`}>Cerrada: contaron {plata(cierre.saldo_contado, caja.moneda)}{Math.abs(Number(cierre.diferencia)) < 0.005 ? " (coincide)" : ` · diferencia ${plata(cierre.diferencia, caja.moneda)}${cierre.ajuste_id ? " (ajustada)" : ""}`}{cierre.nota ? ` · ${cierre.nota}` : ""}</p>
+        <div className="recibos-botones"><button type="button" className="secondary" onClick={reabrir}>Reabrir el día</button></div>
+      </> : <>
+        <div className="recibos-campos">
+          <label>Lo que contaste<input inputMode="decimal" value={contado} onChange={(e) => setContado(e.target.value)} /></label>
+          <label>Nota<input value={nota} onChange={(e) => setNota(e.target.value)} /></label>
+        </div>
+        {previa && !previa.error && <p className={`small${previa.coincide ? "" : " quote-warn"}`}>{previa.coincide ? "Coincide con el sistema." : `Diferencia: ${plata(previa.diferencia, caja.moneda)}`}</p>}
+        {previa && !previa.coincide && !previa.error && <label className="cobros-inline small"><input type="checkbox" checked={ajustar} onChange={(e) => setAjustar(e.target.checked)} /> Corregir el saldo con un ajuste por esa diferencia</label>}
+        <div className="recibos-botones"><button type="button" className="primary" onClick={cerrar} disabled={!contado}>Cerrar el día</button></div>
+      </>}
+      <Aviso aviso={aviso} />
+    </article>
+  );
+}
+
+export function CobrosCierre({ client }) {
+  const { db, user } = useCobros(client);
+  const [fecha, setFecha] = useState(arToday());
+  const [aviso, setAviso] = useState(null);
+  const cajas = useLoad(() => listarCajas(db, { soloActivas: true }), "cajas", !!db);
+  const datos = useLoad(() => datosCierre(db, fecha), fecha, !!db);
+  if (!db) return <SinBase />;
+  const saldos = new Map((datos.data?.saldos || []).map((s) => [s.caja_id, s]));
+  const cierres = new Map((datos.data?.cierres || []).map((c) => [c.caja_id, c]));
+  const efectivo = (cajas.data || []).filter((c) => c.tipo === "caja");
+  const otras = (cajas.data || []).filter((c) => c.tipo !== "caja");
+  const listo = (texto) => { setAviso({ texto }); datos.reload(); cajas.reload(); };
+  return (
+    <div className="recibos-bandeja">
+      <div className="billing-filters">
+        <label className="small">Día <input type="date" value={fecha} onChange={(e) => e.target.value && setFecha(e.target.value)} /></label>
+        <span className="small muted">{cierres.size} de {(cajas.data || []).length} cajas cerradas ese día</span>
+      </div>
+      <p className="small muted">Contá la plata de cada caja y escribí lo que hay: la app lo compara con lo que dice el sistema. Si no coincide, podés dejar la diferencia anotada o corregir el saldo con un ajuste.</p>
+      <Aviso aviso={aviso} />
+      {(cajas.loading || datos.loading) && !datos.data ? <p className="muted">Cargando…</p>
+        : datos.error ? <p className="recibos-error">No se pudo leer: {datos.error}</p>
+          : !(cajas.data || []).length ? <p className="muted">No hay cajas activas. Crealas en «Cajas».</p>
+            : <div className="recibos-empresas">
+              {[...efectivo, ...otras].map((c) => <FilaCierre key={`${c.id}|${fecha}|${cierres.get(c.id)?.id || ""}`} db={db} caja={c} saldo={saldos.get(c.id)} cierre={cierres.get(c.id)} fecha={fecha} user={user} onDone={listo} />)}
+            </div>}
+    </div>
+  );
+}

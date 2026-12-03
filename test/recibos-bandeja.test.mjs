@@ -37,7 +37,7 @@ test('recibos bandeja: qué falta para confirmar', () => {
   const ok = { fecha: '2026-12-02', importe: '1000', cliente_id: 'c', unidad_id: 'u', tipo: 'transferencia' };
   assert.deepEqual(faltantes(ok), []);
   assert.deepEqual(faltantes({ ...ok, cliente_id: '' }), ['el cliente']);
-  assert.deepEqual(faltantes({ ...ok, tipo: 'echeq' }, []), ['los datos del cheque']);
+  assert.deepEqual(faltantes({ ...ok, tipo: 'echeq' }, []), ['los datos del e-cheq']);
   assert.deepEqual(faltantes({ ...ok, tipo: 'cheque' }, [{ fecha_emision: '2026-12-01', fecha_pago: '' }]), ['las fechas del cheque (emisión y pago)']);
   assert.equal(faltantes({ ...ok, tipo: 'cheque' }, [{ fecha_emision: '2026-12-10', fecha_pago: '2026-12-01' }]).length, 1);
   assert.deepEqual(faltantes({ ...ok, tipo: 'cheque' }, [{ fecha_emision: '2026-12-01', fecha_pago: '2026-12-30' }]), []);

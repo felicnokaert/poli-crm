@@ -3888,6 +3888,65 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .comisiones .comis-chip { align-self: flex-start; }
 }
 
+/* 03/12 Cobros: todo PoliRecibos dentro de la app (Cobranzas, Recibos, Cheques, Cajas, MASTIN/SERCOB, cambio, conciliación…). */
+.cobros-head { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.recibos-nativo .cobros-tabs { flex: 1 1 auto; flex-wrap: wrap; gap: 2px; min-width: 0; }
+.recibos-nativo .cobros-tabs button { white-space: nowrap; min-height: 40px; }
+.cobros-ayuda { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-top: 8px; border-radius: 50%; color: var(--color-text-mid, #555); background: var(--color-bg-soft, #f6f6f7); }
+.cobros-ayuda:hover { color: var(--brand-red, #ed1c24); }
+.cobros-sub { width: fit-content; max-width: 100%; }
+.cobros-h3 { margin: 4px 0; font-size: var(--fs-base); }
+.cobros-facturas { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.cobros-facturas label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; border-radius: 10px; background: var(--color-bg-soft, #f6f6f7); cursor: pointer; }
+.cobros-facturas input { width: 20px; height: 20px; }
+.cobros-facturas .num { text-align: right; white-space: nowrap; }
+.cobros-borrador { border: 1px solid var(--color-border, #e3e3e5); border-radius: 10px; padding: 8px 10px; min-width: 0; }
+.cobros-borrador summary { cursor: pointer; font-weight: 700; min-height: 32px; display: flex; align-items: center; }
+.cobros-borrador pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-sm); margin: 8px 0 0; }
+.cobros-borrador textarea, .recibos-campos textarea { width: 100%; box-sizing: border-box; font: inherit; }
+.cobros-emitido { display: grid; gap: 6px; padding-top: 8px; border-top: 1px dashed var(--color-border, #e3e3e5); }
+.cobros-emitido input, .recibos-botones > input { min-height: 44px; min-width: 0; flex: 1 1 180px; box-sizing: border-box; }
+.cobros-barra { position: sticky; top: 0; z-index: 2; padding: 8px 10px; border-radius: 10px; background: var(--color-bg-soft, #f6f6f7); }
+.cobros-check { width: 22px; height: 22px; margin-right: 8px; vertical-align: middle; }
+a.cobros-link { text-decoration: none; }
+.cobros-envios { margin: 0; padding-left: 18px; }
+.cobros-inline { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.cobros-inline input { width: 20px; height: 20px; }
+.cobros-conceptos { max-width: 520px; }
+.cobros-resultado { padding: 10px 12px; border-radius: 10px; background: var(--color-bg-soft, #f6f6f7); }
+.cobros-resultado p { margin: 2px 0; }
+.cobros-resultado.is-alerta, .cobros-casilla.is-alerta { background: #fff4e0; color: #7a4d00; }
+.cobros-casilla { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; background: var(--color-bg-soft, #f6f6f7); }
+.recibos-pago.is-inactiva, tr.is-inactiva { opacity: .6; }
+.recibos-nativo .recibos-bandeja button:not(.link-button):not(.icon-button) { min-height: 44px; }
+.cobros-tipo-cheque { font-weight: 700; color: var(--color-text-mid, #444); }
+.cobros-tipo-cheque.is-echeq { color: #1d4ed8; }
+.cobros-crece { flex: 1 1 240px; margin: 0; }
+.cobros-hoy { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.cobros-hoy-item { display: grid; gap: 6px; align-content: start; padding: 12px; border: 1px solid var(--color-border, #e3e3e5); border-radius: 12px; min-width: 0; }
+.cobros-hoy-item.is-urgente { border-color: var(--brand-red, #ed1c24); }
+.cobros-hoy-item p { margin: 0; }
+.cobros-hoy-item button { justify-self: start; }
+.cobros-hoy-cabeza { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.cobros-al-dia { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 4px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+.cobros-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cobros-lista > li { display: grid; gap: 4px; padding: 8px 10px; border-radius: 10px; background: var(--color-bg-soft, #f6f6f7); min-width: 0; }
+.cobros-lista > li.is-inactiva { opacity: .6; }
+.cobros-lista > li > button { justify-self: start; }
+.cobros-texto { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cobros-corta { overflow-wrap: anywhere; word-break: break-all; min-width: 0; }
+.cobros-medidor-fila { grid-template-columns: minmax(0, 1fr) minmax(60px, 160px) auto; align-items: center; }
+.cobros-medidor { display: block; height: 8px; border-radius: 99px; background: var(--color-border-light, #edf1ef); overflow: hidden; }
+.cobros-medidor > span { display: block; height: 100%; border-radius: inherit; background: var(--brand-red, #ed1c24); }
+.cobros-falta { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--color-border, #e3e3e5); display: grid; gap: 8px; }
+.cobros-falta > button { justify-self: start; }
+@media (max-width: 760px) {
+  .recibos-nativo .cobros-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .recibos-nativo .cobros-tabs::-webkit-scrollbar { display: none; }
+  .cobros-facturas label { grid-template-columns: auto minmax(0, 1fr); }
+  .cobros-facturas .num { grid-column: 2; text-align: left; }
+  .recibos-botones > .primary, .recibos-botones > .secondary { flex: 1 1 auto; justify-content: center; }
+}
 /* 03/12 (Diego): Zonas del depósito (Stock → Clasificar) y zona/pasillo con desplegable */
 .clasif-zonas-dep { margin: 8px 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 8px 12px; background: var(--color-panel-bg); }
 .clasif-zonas-dep > summary { cursor: pointer; font-weight: 600; min-height: 36px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }

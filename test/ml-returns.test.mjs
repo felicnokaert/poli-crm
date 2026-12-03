@@ -50,3 +50,15 @@ test('si no está en ninguna cuenta devuelve found false', async () => {
   assert.equal(result.found, false);
   assert.equal(result.debug, undefined);
 });
+
+test('3/12 Felipe: una etiqueta de envío Full sin reclamo se avisa como devolución de Full', async () => {
+  const http = async (url) => {
+    if (url.includes('/shipments/')) return json(200, { id: 48703405011, order_id: 9, logistic_type: 'fulfillment' });
+    if (url.includes('claims/search')) return json(200, { data: [] });
+    return json(404, {});
+  };
+  const r = await returnLookup('48703405011', { http, store, tokenFor: async () => 't', accounts: [accounts[0]] });
+  assert.equal(r.found, false);
+  assert.equal(r.reason, 'envio_full');
+  assert.equal(r.account, 'COMARG');
+});

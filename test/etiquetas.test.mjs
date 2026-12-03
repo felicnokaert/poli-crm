@@ -185,3 +185,37 @@ test('2/12 tarde: con lista de menos de 5 min responde al instante y actualiza p
   assert.ok(preguntas > 0);
   assert.deepEqual(saved.shipments, [], 'el refresco guardó la lista nueva');
 });
+
+test('3/12 Felipe «que quede en 0»: con corte guardado, los pedidos anteriores no salen en Pendientes', async () => {
+  const { PENDING_SINCE_KEY, desdeCorte } = await import('../lib/etiquetas.mjs');
+  resetPendingCache();
+  const t0 = Date.parse('2026-12-03T15:00:00-03:00');
+  const snap = { at: t0 - 5000, done: {}, shipments: [
+    { id: '1', date_created: '2026-12-02T23:59:00.000-03:00', lines: [] },
+    { id: '2', date_created: '2026-12-03T00:00:00.000-03:00', lines: [] },
+    { id: '3', date_created: '2026-12-03T09:10:00.000-03:00', lines: [] },
+  ] };
+  const mem = { select: async (path) => (path.includes(PENDING_SINCE_KEY) ? [{ detail: { desde: '2026-12-03T00:00:00-03:00' } }] : path.startsWith('crm_system_status') ? [{ detail: snap }] : []) };
+  const out = await pending({ http: async () => reply(500, {}), store: mem, tokenFor, accounts: [accounts[0]], now: t0 });
+  assert.deepEqual(out.shipments.map((s) => s.id), ['2', '3']);
+  assert.deepEqual(desdeCorte([{ id: 'x' }], Date.now()).map((s) => s.id), ['x'], 'sin fecha no se pierde');
+  assert.equal(desdeCorte(snap.shipments, 0).length, 3, 'sin corte, todo');
+});
+
+test('3/12 Felipe «al pedir un reporte, al segundo cambia»: una lista recortada (ML no contestó todo) no reemplaza a la completa', async () => {
+  resetPendingCache();
+  const t0 = 1_800_000_000_000;
+  const snap = { at: t0 - 10 * 60000, done: {}, shipments: [{ id: '10', lines: [] }, { id: '20', lines: [] }, { id: '30', lines: [] }] };
+  let saved = snap;
+  const mem = {
+    select: async (path) => (path.startsWith('crm_system_status') && !path.includes('desde') ? [{ detail: saved }] : []),
+    upsert: async (table, rows) => { if (table === 'crm_system_status') saved = rows[0].detail; },
+  };
+  // la cuenta B falla: la lista nueva vendría solo con lo de A
+  const tokenMitad = async (a) => { if (a.seller_id === 2) throw new Error('sin token'); return 't'; };
+  const http = async (url) => (url.includes('/orders/search') ? reply(200, { results: [{ id: 1, shipping: { id: 10 }, order_items: [] }] }) : reply(200, { id: 10, status: 'ready_to_ship', substatus: 'ready_for_pickup', logistic_type: 'cross_docking' }));
+  const out = await pending({ http, store: mem, tokenFor: tokenMitad, accounts, now: t0 });
+  assert.deepEqual(out.shipments.map((s) => s.id), ['10', '20', '30'], 'sigue mostrando la lista completa guardada');
+  assert.equal(out.stale, true);
+  assert.equal(saved, snap, 'la recortada no pisa la guardada');
+});

@@ -7,7 +7,7 @@ import { MlFixPanel } from "./MlFixPanel.jsx";
 import { MlCompetition, MlTrends } from "./MlCompetition.jsx";
 import { MlEconomics } from "./MlEconomics.jsx";
 import { MlSku } from "./MlSku.jsx";
-import { MlRadar } from "./MlRadar.jsx";
+import { MlRadar } from "./Radar.jsx";
 import { MlFull, useFullAvailable } from "./MlFull.jsx";
 import { RefreshButton } from "./RefreshButton.jsx";
 import { useLiveTables } from "./hooks/useLiveTables.js";
@@ -47,7 +47,7 @@ function Trend({ value }) {
   );
 }
 
-const LEAF_LABELS = { resumen: "Resumen", publicaciones: "Todas las publicaciones", preguntas: "Lo que preguntan", full: "Full", mejorar: "Qué mejorar", sku: "SKU", competencia: "Competencia", tendencias: "Tendencias", radar: "Radar de oportunidades", publicidad: "Publicidad" };
+const LEAF_LABELS = { resumen: "Resumen", publicaciones: "Todas las publicaciones", preguntas: "Lo que preguntan", full: "Full", mejorar: "Qué mejorar", sku: "SKU", competencia: "Competencia", tendencias: "Tendencias", radar: "RADAR", publicidad: "Publicidad" };
 
 // Lo que más preguntan y no está en la descripción (consejo del asistente de Mercado Libre). Se calcula al
 // tocar el botón: trae las preguntas y las descripciones de las activas con 3+ preguntas.

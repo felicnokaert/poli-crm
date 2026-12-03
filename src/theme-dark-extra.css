@@ -230,3 +230,14 @@
 :root[data-theme="dark"] .rrhh-chip.rrhh-chip-licencia { background: #2e2447; color: #c4b5fd; }
 :root[data-theme="dark"] .rrhh-cal-bar.licencia { background: #7c3aed; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .rrhh-chip.rrhh-chip-licencia { background: #2e2447; color: #c4b5fd; } :root:not([data-theme="light"]) .rrhh-cal-bar.licencia { background: #7c3aed; } }
+/* 03/12: RADAR unificado — etiqueta del canal legible de noche (amarillo ML, verde Shopify, azul venta directa). */
+:root[data-theme="dark"] .radar-canal.is-ml { background: #2b250f; color: #f2d06b; }
+:root[data-theme="dark"] .radar-canal.is-shopify { background: #16261a; color: #8fd18a; }
+:root[data-theme="dark"] .radar-canal.is-directa { background: #142238; color: #93c5fd; }
+:root[data-theme="dark"] .radar-kpis .gerencia-kpi.radar-kpi-medio strong { color: #f0b062; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .radar-canal.is-ml { background: #2b250f; color: #f2d06b; }
+  :root:not([data-theme="light"]) .radar-canal.is-shopify { background: #16261a; color: #8fd18a; }
+  :root:not([data-theme="light"]) .radar-canal.is-directa { background: #142238; color: #93c5fd; }
+  :root:not([data-theme="light"]) .radar-kpis .gerencia-kpi.radar-kpi-medio strong { color: #f0b062; }
+}

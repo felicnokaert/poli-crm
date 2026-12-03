@@ -1,0 +1,193 @@
+{
+  "nota": "Respaldo (3/12/2026, antes de tocar) de: A) productos del cotizador con precio 0 / sin precio que se pasaron a INACTIVOS (catalog_variants.active=false y, si era su única variante, catalog_products.status='excluido'). B) RE-608: NO se aplicó (el cambio de precios quedó frenado por permisos de la sesión); abajo, los valores actuales y la propuesta. Dólar BNA usado de referencia: 1640 (último guardado en la base: cotización del 2/12 y comprobantes de Contabilium del 3/12; /api/dolar no responde desde la sesión). Para volver atrás: update catalog_variants set active = true where id = '<id>'; update catalog_products set status = 'vigente' where id = '<id>'; update variant_prices set amount = <amount>, override_reason = '<override_reason>' where id = '<id>'.",
+  "listas": {
+    "a88e12ed-4b60-46a3-bbdd-9d6fc73a0a8b": "Catalogo Maestro - importacion inicial (minorista, vigente, USD, importe FINAL con IVA)"
+  },
+  "A_variantes_inactivadas": [
+    {
+      "id": "3db63444-f3bc-442d-868d-e0c656c1900e",
+      "sku": "3M-4510-1",
+      "name": "MAMELUCO 3M 4510",
+      "active": true,
+      "product_id": "294ae220-19c3-4cab-95c0-1bf81f832b53"
+    },
+    {
+      "id": "eaa594cd-602a-4414-9f70-4e84db43f724",
+      "sku": "3M-4520-1",
+      "name": "MAMELUCO 3M 4520",
+      "active": true,
+      "product_id": "c465df00-a79d-4d18-95cb-3ef83daae58e"
+    },
+    {
+      "id": "976bc36a-67be-45a5-b6cc-3d720f2fb8cc",
+      "sku": "3M-4530-1",
+      "name": "MAMELUCO 3M 4530",
+      "active": true,
+      "product_id": "6fcea814-ac6d-4010-9a84-aa5730c4d054"
+    },
+    {
+      "id": "5cef5b30-263c-4bcb-b2d1-1cadc57746ca",
+      "sku": "3M-4565-1",
+      "name": "MAMELUCO 4565 3M",
+      "active": true,
+      "product_id": "82a8b261-e765-4c30-87ec-40b6c5f7493c"
+    },
+    {
+      "id": "fa22d087-b1ca-4e9a-abfd-02f550ff1af3",
+      "sku": "PP-MAM-DESC-AZ",
+      "name": "MAMELUCO OVEROL DESCARTABLE RESPIRABLE PINTOR",
+      "active": true,
+      "product_id": "ad18a128-5b4b-4f32-a8a4-6cb5d1e249b3"
+    },
+    {
+      "id": "857a0960-f9f3-4ce3-9841-6a7d3cda8ccc",
+      "sku": "PS-MS708-1",
+      "name": "AQUA BARRIER 708 - REVESTIMIENTO MS IMPERMEABILIZANTE",
+      "active": true,
+      "product_id": "05836a1c-d298-4bba-a71e-45a6ea8a2245"
+    },
+    {
+      "id": "b8b64245-4b78-420f-9fcb-838856579b9c",
+      "sku": "PMRAC-V",
+      "name": "BOQUILLA PURMAC RAC V",
+      "active": true,
+      "product_id": "1749ff87-524f-490d-abae-3e8eb6ff7b08"
+    },
+    {
+      "id": "0dcaf0d2-df56-4d48-b740-b760e722ecd3",
+      "sku": "PMRAC-X",
+      "name": "BOQUILLA PURMAC RAC X",
+      "active": true,
+      "product_id": "35eabbf4-b72a-4a28-84e2-efcd8aafe1da"
+    },
+    {
+      "id": "328683d1-8b0c-471c-afc2-4db1c47365a8",
+      "sku": "PMXHD",
+      "name": "BOQUILLA PURMAC XHD",
+      "active": true,
+      "product_id": "9e1fb6c0-3ca3-4605-97c1-ffc40bf47a91"
+    },
+    {
+      "id": "8e3e6a3e-fb27-4d0c-a3d5-bcb7f035ac62",
+      "sku": "KIT-X-12-EASYSPRAY",
+      "name": "KIT X 12 EASYSPRAY + PISTOLA + LIMPIADOR",
+      "active": true,
+      "product_id": "5b40a6c1-4513-4fa1-837e-9dc9b8a5d905",
+      "sin_precio": true
+    }
+  ],
+  "A_productos_excluidos": [
+    {
+      "id": "294ae220-19c3-4cab-95c0-1bf81f832b53",
+      "name": "MAMELUCO 3M 4510",
+      "status": "vigente"
+    },
+    {
+      "id": "c465df00-a79d-4d18-95cb-3ef83daae58e",
+      "name": "MAMELUCO 3M 4520",
+      "status": "vigente"
+    },
+    {
+      "id": "6fcea814-ac6d-4010-9a84-aa5730c4d054",
+      "name": "MAMELUCO 3M 4530",
+      "status": "vigente"
+    },
+    {
+      "id": "82a8b261-e765-4c30-87ec-40b6c5f7493c",
+      "name": "MAMELUCO 4565 3M",
+      "status": "vigente"
+    },
+    {
+      "id": "ad18a128-5b4b-4f32-a8a4-6cb5d1e249b3",
+      "name": "MAMELUCO OVEROL DESCARTABLE RESPIRABLE PINTOR",
+      "status": "vigente"
+    },
+    {
+      "id": "05836a1c-d298-4bba-a71e-45a6ea8a2245",
+      "name": "AQUA BARRIER 708 - REVESTIMIENTO MS IMPERMEABILIZANTE",
+      "status": "vigente"
+    }
+  ],
+  "A_precios_en_0_sin_tocar": "Las filas de variant_prices en 0 de esas variantes quedan como estaban (no se borra nada): 80eed610, 72cc94c1, 9e6b75af, 20fce809, 2c334c1c, 5d66bc02, 5ecdc4a4, 7ef55b64, 5961d932 (y b854493d de GU492-NI, que ya estaba inactiva).",
+  "B_regla_usada": "Escala por kg de los kits epoxi que ya está en la lista (KIT-EPX-1.6 48,55 / 3.2 97,11 / 8 223,61 / 25 658,85 = 30,35 · 27,95 · 26,35 USD por kg; los mismos escalones que RE-608-CAT 1/5/10): menos de 5 kg 30,35/kg; de 5 a menos de 10 kg 27,95/kg; 10 kg o más 26,35/kg. Menos de 1 kg: nunca más barato por kg que la presentación siguiente (piso = 37,93/kg del 750 g). RE-608-1 (resina sola por kg, con tramos) y RE-608-CAT no se tocan.",
+  "B_estado": "PROPUESTA, NO APLICADA (3/12)",
+  "B_precios_RE608_actuales_y_propuesta": [
+    {
+      "id": "16d84eee-c3f4-4942-bc07-bf28651cf335",
+      "sku": "RE-608-0.150",
+      "amount": 2.84,
+      "override_reason": "",
+      "propuesta": 5.69
+    },
+    {
+      "id": "27df4ab1-4040-48de-8f90-d70272be5bd6",
+      "sku": "RE-608-0.300",
+      "amount": 7.284,
+      "override_reason": "",
+      "propuesta": 11.38
+    },
+    {
+      "id": "38068de9-2a09-49b3-96a7-f5124304993b",
+      "sku": "RE-608-0.450",
+      "amount": 16.65,
+      "override_reason": "Shopify x1,10 / BNA 1600 (Felipe 21/11)",
+      "propuesta": 17.07
+    },
+    {
+      "id": "8dac08cc-5b59-41c7-bffa-a06a59563c2d",
+      "sku": "RE-608-1.5",
+      "amount": 50.17,
+      "override_reason": "Shopify x1,10 / BNA 1600 (Felipe 21/11)",
+      "propuesta": 45.53
+    },
+    {
+      "id": "7089cf5f-7e24-4d6f-a75e-8659f0e830c3",
+      "sku": "RE-608-1.6",
+      "amount": 53.51,
+      "override_reason": "Era 578,34 (x10); precio por kg de RE-608-1.5 x 1,6 (Felipe 3/12)",
+      "propuesta": 48.55
+    },
+    {
+      "id": "f25e8dbe-c7dd-4c43-a59b-7638d2505f91",
+      "sku": "RE-608-3",
+      "amount": 53.068,
+      "override_reason": "",
+      "propuesta": 91.05
+    },
+    {
+      "id": "0ca80ac3-7b28-45a5-b44d-c898e4aa2fab",
+      "sku": "RE-608-3,2",
+      "amount": 73.568,
+      "override_reason": "",
+      "propuesta": 97.11
+    },
+    {
+      "id": "2de27d59-ab62-4c75-b623-15e6bc0c1f08",
+      "sku": "RE-608-4",
+      "amount": 94.038,
+      "override_reason": "",
+      "propuesta": 121.4
+    },
+    {
+      "id": "b0eec80b-5a9a-4b13-bad3-0adb95e3f364",
+      "sku": "RE-608-5",
+      "amount": 117.963,
+      "override_reason": "",
+      "propuesta": 139.75
+    },
+    {
+      "id": "f09363a6-7450-41c9-9b5c-c8843dc88836",
+      "sku": "RE-608-10",
+      "amount": 168.8,
+      "override_reason": "",
+      "propuesta": 263.5
+    },
+    {
+      "id": "6abf8589-a654-44cf-96dd-7471ca9c45a3",
+      "sku": "RE-608-20",
+      "amount": 466.044,
+      "override_reason": "",
+      "propuesta": 527.0
+    }
+  ]
+}

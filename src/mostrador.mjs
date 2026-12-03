@@ -192,55 +192,76 @@ export function invoiceMissing(order = {}) {
 export function pointsFor(unidad = '') { return POINTS_OF_SALE[unidad] || []; }
 
 // ---------- Cobro en caja (3/12, Felipe) ----------
-export const MEDIOS_PAGO = [['efectivo', 'Efectivo'], ['transferencia', 'Transferencia'], ['tarjeta', 'Tarjeta'], ['mercadopago', 'Mercado Pago']];
-export const medioLabel = (id) => MEDIOS_PAGO.find(([key]) => key === id)?.[1] || id || '—';
-/** Caja por defecto mientras no exista la caja en Cobros → Cajas (se guarda solo en el pedido). */
-export const CAJA_MOSTRADOR = 'Caja Resinplast (Mar del Plata)';
+// El cobro de mostrador es SOLO EN EFECTIVO, con dos cajas (Resinplast, Mar del Plata): una en pesos y otra en dólares.
+// Se elige la moneda y el monto; va a la caja de esa moneda. Si la caja existe en Cobros → Cajas (recibos.cajas, mismo
+// nombre), el movimiento se anota también allá; si no, queda en el pedido y en la pestaña «Caja».
+export const MONEDAS_CAJA = [['ARS', 'Pesos'], ['USD', 'Dólares']];
+export const CAJAS_MOSTRADOR = { ARS: 'Caja Resinplast MdP (pesos)', USD: 'Caja Resinplast MdP (dólares)' };
+/** Caja por defecto (pesos). Se mantiene por compatibilidad con los cobros viejos. */
+export const CAJA_MOSTRADOR = CAJAS_MOSTRADOR.ARS;
+export const monedaLabel = (id) => MONEDAS_CAJA.find(([key]) => key === id)?.[1] || id || '—';
+// Los cobros anteriores al 3/12 podían ser transferencia, tarjeta o Mercado Pago: se siguen mostrando con su medio.
+const MEDIOS_VIEJOS = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', mercadopago: 'Mercado Pago' };
+export const medioLabel = (id) => MEDIOS_VIEJOS[id] || id || '—';
+/** Importe con su moneda: $ 1.234 o USD 12,50. */
+export const montoLabel = (monto, moneda = 'ARS') => (moneda === 'USD' ? usd(monto) : ars(monto));
+const plainName = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+/** La caja de Cobros que corresponde a la moneda (por nombre y moneda), o null si todavía no existe. */
+export function cajaFor(cajas = [], moneda = 'ARS') {
+  const name = plainName(CAJAS_MOSTRADOR[moneda]);
+  return cajas.find((caja) => caja.activa !== false && (caja.moneda || 'ARS') === moneda && plainName(caja.nombre) === name) || null;
+}
 const parseMonto = (value) => {
   if (typeof value === 'number') return value;
-  const text = String(value ?? '').trim().replace(/\$|\s/g, '');
+  const text = String(value ?? '').trim().replace(/\$|usd|u\$s|\s/gi, '');
   if (!text) return NaN;
-  // 1.234.567,89 → 1234567.89 ; 1234.5 → 1234.5
-  const normalized = /,\d{1,2}$/.test(text) ? text.replace(/\./g, '').replace(',', '.') : text.replace(/,/g, '');
-  return Number(normalized);
+  // 1.234.567,89 → 1234567.89 ; 1234.5 → 1234.5 ; 1.234.567 → 1234567
+  if (/,\d{1,2}$/.test(text)) return Number(text.replace(/\./g, '').replace(',', '.'));
+  if (/^\d{1,3}(\.\d{3})+$/.test(text)) return Number(text.replace(/\./g, ''));
+  return Number(text.replace(/,/g, ''));
 };
-/** Valida el cobro. Devuelve { cobro } o { error }. El monto es en pesos. */
-export function buildCobro({ medio = '', monto = '', caja = CAJA_MOSTRADOR, cajaId = null, by = '', nota = '', now = new Date() } = {}) {
-  if (!MEDIOS_PAGO.some(([id]) => id === medio)) return { error: 'Elegí el medio de pago.' };
+/** Valida el cobro (efectivo). Devuelve { cobro } o { error }. moneda: ARS o USD. */
+export function buildCobro({ moneda = 'ARS', monto = '', cajaId = null, rate = null, by = '', nota = '', now = new Date() } = {}) {
+  if (!CAJAS_MOSTRADOR[moneda]) return { error: 'Elegí la moneda (pesos o dólares).' };
   const value = Math.round(parseMonto(monto) * 100) / 100;
   if (!(value > 0)) return { error: 'El monto no es válido.' };
-  return { cobro: { medio, monto: value, moneda: 'ARS', caja: String(caja || CAJA_MOSTRADOR).slice(0, 120), caja_id: cajaId || null, movimiento_id: null, nota: String(nota || '').trim().slice(0, 200), by, at: now.toISOString() } };
+  const tc = Number(rate) > 0 ? Number(rate) : null;
+  return { cobro: { medio: 'efectivo', moneda, monto: value, tipo_cambio: tc, caja: CAJAS_MOSTRADOR[moneda], caja_id: cajaId || null, movimiento_id: null, nota: String(nota || '').trim().slice(0, 200), by, at: now.toISOString() } };
 }
-/** Monto sugerido en pesos: total final con IVA al dólar BNA (redondeado). */
-export function suggestedCobro(order = {}, rate = null) {
+/** Monto sugerido: total final con IVA, en dólares (2 decimales) o en pesos al dólar BNA (redondeado). */
+export function suggestedCobro(order = {}, rate = null, moneda = 'ARS') {
   const totals = cartTotals(asPriced(order.lineas_finales || order.lineas || []), rate);
+  if (moneda === 'USD') return totals.gross > 0 ? Math.round(totals.gross * 100) / 100 : null;
   return totals.ars ? Math.round(totals.ars.gross) : null;
 }
 // Día argentino de una fecha ISO.
 export const arDay = (iso) => new Date(new Date(iso).getTime() - 3 * 3600000).toISOString().slice(0, 10);
-/** Reporte «Caja de mostrador»: cobros por día y por medio entre desde y hasta (días argentinos, inclusive). */
+/** Reporte «Caja de mostrador»: cobros por moneda y por día entre desde y hasta (días argentinos, inclusive). */
 export function cajaReport(orders = [], desde = '', hasta = '') {
   const rows = orders
     .filter((order) => order.cobro?.monto > 0 && order.estado !== 'cancelado')
-    .map((order) => ({ id: order.id, numero: order.numero, cliente: order.cliente, dia: arDay(order.cobro.at), ...order.cobro }))
+    .map((order) => ({ id: order.id, numero: order.numero, cliente: order.cliente, dia: arDay(order.cobro.at), ...order.cobro, moneda: order.cobro.moneda === 'USD' ? 'USD' : 'ARS' }))
     .filter((row) => (!desde || row.dia >= desde) && (!hasta || row.dia <= hasta))
     .sort((a, b) => String(b.at).localeCompare(String(a.at)));
-  const porMedio = Object.fromEntries(MEDIOS_PAGO.map(([id]) => [id, 0]));
+  const porMoneda = { ARS: { total: 0, cantidad: 0 }, USD: { total: 0, cantidad: 0 } };
   const porDia = new Map();
   for (const row of rows) {
-    porMedio[row.medio] = (porMedio[row.medio] || 0) + row.monto;
-    const day = porDia.get(row.dia) || { dia: row.dia, total: 0, cantidad: 0, porMedio: {} };
-    day.total += row.monto; day.cantidad += 1; day.porMedio[row.medio] = (day.porMedio[row.medio] || 0) + row.monto;
+    porMoneda[row.moneda].total = Math.round((porMoneda[row.moneda].total + row.monto) * 100) / 100;
+    porMoneda[row.moneda].cantidad += 1;
+    const day = porDia.get(row.dia) || { dia: row.dia, cantidad: 0, ARS: 0, USD: 0 };
+    day.cantidad += 1; day[row.moneda] = Math.round((day[row.moneda] + row.monto) * 100) / 100;
     porDia.set(row.dia, day);
   }
-  return { rows, porMedio, dias: [...porDia.values()].sort((a, b) => b.dia.localeCompare(a.dia)), total: rows.reduce((sum, row) => sum + row.monto, 0) };
+  return { rows, porMoneda, dias: [...porDia.values()].sort((a, b) => b.dia.localeCompare(a.dia)) };
 }
-/** Movimiento para Cobros → Cajas (recibos.movimientos_caja). Solo si la caja existe y es en pesos. */
+/** Movimiento para Cobros → Cajas (recibos.movimientos_caja). Solo si la caja existe y es de la moneda del cobro. */
 export function cajaMovimiento(order = {}, cobro = {}, caja = null, { userId = null, today = arDay(new Date().toISOString()) } = {}) {
-  if (!caja?.id || (caja.moneda && caja.moneda !== 'ARS') || !(cobro.monto > 0)) return null;
+  const moneda = cobro.moneda === 'USD' ? 'USD' : 'ARS';
+  if (!caja?.id || (caja.moneda || 'ARS') !== moneda || !(cobro.monto > 0)) return null;
   return {
     caja_id: caja.id, fecha: today, importe: cobro.monto, concepto: 'cobro', contraparte: String(order.cliente || '').slice(0, 120) || null,
-    descripcion: `Mostrador N° ${order.numero ?? '—'} · ${medioLabel(cobro.medio)}`, referencia: order.comprobante ? `${order.tipo_comprobante || ''} ${order.comprobante}`.trim() : `Mostrador ${order.numero ?? ''}`.trim(), creado_por: userId,
+    tipo_cambio: moneda === 'USD' && cobro.tipo_cambio > 0 ? cobro.tipo_cambio : null,
+    descripcion: `Mostrador N° ${order.numero ?? '—'} · Efectivo ${moneda === 'USD' ? 'dólares' : 'pesos'}`, referencia: order.comprobante ? `${order.tipo_comprobante || ''} ${order.comprobante}`.trim() : `Mostrador ${order.numero ?? ''}`.trim(), creado_por: userId,
   };
 }
 

@@ -32,7 +32,8 @@ Leídos de `GET /api/comprobantes/{id}`, solo nombres y tipos. Los que importan 
 | `FechaEmision`, `FechaVencimiento` | fecha | Hoy (argentino) y hoy + plazo de pago (`sales_quotes.payment_term_days`) | Sí |
 | `CondicionVenta` / `IDCondicionVenta` | texto / id | «Cuenta corriente», «Efectivo», «MercadoPago»… según `sales_quotes.payment_method` | Sí |
 | `TipoConcepto` | número | 3 en todos los nuestros (productos y servicios); usar 3 | Sí |
-| `IDMoneda`, `TipoDeCambio` | número | Pesos salvo factura en dólares; tipo de cambio = dólar BNA del día (`/api/dolar`) si es USD | Sí |
+| `IDMoneda`, `TipoDeCambio` | número | Pesos salvo factura en dólares; tipo de cambio = dólar BNA del día (`/api/dolar`). Ids de POLIPLAST: 12661 = pesos, 12756 = dólares (cada empresa tiene los suyos). En dólares sin dólar del día no se manda (3/12, Felipe) | Sí |
+| `Items[].IDPlanDeCuenta` | texto | Cuenta contable del renglón: la del producto (concepto); si no tiene, la cuenta «Ventas» (se busca en el plan de cuentas o `CONTABILIUM_CUENTA_VENTAS` en Vercel). Campo visto en el molde de un comprobante real; la ruta del plan de cuentas está SIN PROBAR (3/12, Felipe) | A confirmar |
 | `Items[]` | lista | Renglones (abajo) | Sí |
 | `Items[].IdConcepto` / `Codigo` | número / texto | SKU del presupuesto o la entrega → concepto de Contabilium (el sync de costos ya trae los conceptos por código) | Sí |
 | `Items[].Cantidad`, `PrecioUnitario`, `Bonificacion` | número | `sales_quote_items.quantity`, `unit_amount` (neto sin IVA), descuento del presupuesto | Sí |

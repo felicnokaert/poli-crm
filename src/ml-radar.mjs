@@ -8,6 +8,8 @@
 //   titulo:   la búsqueda crece y tenemos una publicación en esa categoría que casi la nombra (le faltan palabras).
 //   catalogo: perdemos o compartimos el catálogo y el precio para ganar está cerca, contando lo que nos queda.
 // No escribe nada en Mercado Libre: solo propone.
+// 03/12 (Felipe: «que sea RADAR»): se ve como «RADAR» en Mercado Libre → RADAR y, resumido, en Gerencia → Canales.
+// Cada oportunidad lleva `canal` ('ml' hoy) para sumar después Shopify o ventas directas con la misma tarjeta.
 import { plain } from './knowledge-search.mjs';
 import { catalogView } from './ml-catalog-view.mjs';
 
@@ -17,6 +19,8 @@ export const RADAR_KINDS = {
   titulo: { label: 'Mejorar título', tone: 'warn' },
   catalogo: { label: 'Ganar catálogo', tone: 'bad' },
 };
+// Canales del radar (hoy solo Mercado Libre). Para sumar otro: agregarlo acá y que su función devuelva filas con ese canal.
+export const RADAR_CANALES = { ml: 'Mercado Libre' };
 export const MAX_CUT_PCT = 25; // más de 25 % de baja para ganar un catálogo no es «cerca»
 const MIN_WORD = 3;
 
@@ -182,7 +186,7 @@ export function mlRadar({ trends = [], catalog = [], items = [], economics = [],
   const rows = [
     ...trendOpportunities(moves, active, unitsByCategory),
     ...catalogOpportunities(catalog, items, economicsById, nickname),
-  ].sort((a, b) => b.score - a.score || String(a.what).localeCompare(String(b.what)));
+  ].map((row) => ({ canal: 'ml', ...row })).sort((a, b) => b.score - a.score || String(a.what).localeCompare(String(b.what)));
   const days = new Set(trends.map((row) => row.taken_on).filter(Boolean));
   const faltan = [];
   if (!active.length) faltan.push('No hay publicaciones activas leídas (Configuración → Datos y conexiones → Mercado Libre → Actualizar todo).');
@@ -196,7 +200,7 @@ export function mlRadar({ trends = [], catalog = [], items = [], economics = [],
   return { rows: rows.slice(0, max), counts, faltan, latestTrend: latest, enough: active.length > 0 && (trends.length > 0 || catalog.length > 0) };
 }
 
-export function filterRadar(rows = [], { kind = '', text = '' } = {}) {
+export function filterRadar(rows = [], { kind = '', text = '', canal = '' } = {}) {
   const query = plain(text).trim();
-  return rows.filter((row) => (!kind || row.kind === kind) && (!query || plain(`${row.what} ${row.why}`).includes(query)));
+  return rows.filter((row) => (!canal || row.canal === canal) && (!kind || row.kind === kind) && (!query || plain(`${row.what} ${row.why}`).includes(query)));
 }

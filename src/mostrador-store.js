@@ -89,13 +89,13 @@ export async function updateOrder(supabase, order, patch, what = '', who = '') {
 }
 
 // ---------- Caja (Cobros → Cajas) ----------
-// Cajas en pesos activas de Cobros (schema recibos). Si la persona no tiene Cobros o no hay cajas, lista vacía: el cobro
-// queda guardado solo en el pedido (reporte «Caja de mostrador»).
+// Cajas activas de Cobros (schema recibos), en pesos y en dólares. Si la persona no tiene Cobros o no existen las cajas del
+// mostrador, el cobro queda guardado solo en el pedido (reporte «Caja de mostrador»). cajaFor elige la de cada moneda.
 export async function loadCajas(supabase) {
   try {
     const { data, error } = await supabase.schema('recibos').from('cajas').select('id,nombre,moneda,activa').order('nombre');
     if (error) return [];
-    return (data || []).filter((caja) => caja.activa !== false && (caja.moneda || 'ARS') === 'ARS');
+    return (data || []).filter((caja) => caja.activa !== false);
   } catch { return []; }
 }
 

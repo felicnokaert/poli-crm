@@ -23,7 +23,7 @@ export function currentListPrices({ variants = [], prices = [], lists = [], toda
   const byList = new Map(lists.map((list) => [list.id, list]));
   return variants.map((variant) => {
     const rows = prices
-      .filter((price) => price.variant_id === variant.id && listIsCurrent(price, byList.get(price.price_list_id), today))
+      .filter((price) => price.variant_id === variant.id && Number(price.amount) > 0 && listIsCurrent(price, byList.get(price.price_list_id), today)) // 3/12: un 0 es «sin precio», no USD 0
       .map((price) => {
         const list = byList.get(price.price_list_id);
         const vat = Number.isFinite(Number(list.vat_rate)) && list.vat_rate !== null ? Number(list.vat_rate) : 0.21;

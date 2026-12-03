@@ -82,3 +82,39 @@ test('Radar: sin datos lo dice', () => {
   const oneDay = mlRadar({ trends: [trends[2]], items });
   assert.ok(oneDay.faltan.some((text) => /un solo día/.test(text)));
 });
+
+// 03/12 (Felipe: «Radar ML que sea RADAR, dentro de Mercado Libre en ciertos perfiles; en Gerencia dentro de Canales»).
+test('RADAR: cada oportunidad trae su canal (hoy Mercado Libre) y se puede filtrar por canal', async () => {
+  const { RADAR_CANALES } = await import('../src/ml-radar.mjs');
+  const radar = mlRadar({ trends, catalog, items, economics });
+  assert.ok(radar.rows.length > 0);
+  assert.ok(radar.rows.every((row) => row.canal === 'ml'));
+  assert.equal(RADAR_CANALES.ml, 'Mercado Libre');
+  assert.equal(filterRadar(radar.rows, { canal: 'shopify' }).length, 0);
+  assert.equal(filterRadar(radar.rows, { canal: 'ml' }).length, radar.rows.length);
+});
+
+test('RADAR: pestaña propia de Mercado Libre (mercadolibre.radar) para administradores, Gerencia y Comercial; el resto con tilde', async () => {
+  const { ML_SECTIONS, ML_TABS } = await import('../src/screen-tabs.mjs');
+  const { accessAllows, childKey } = await import('../src/team-access.mjs');
+  const { GERENCIA_KEYS, SUBMODULES, OPT_IN } = await import('../src/poliplast-app-plan.mjs');
+  assert.deepEqual(ML_SECTIONS.find((section) => section.key === 'radar'), { key: 'radar', label: 'RADAR', leaves: ['radar'], permission: 'radar' });
+  assert.ok(!ML_SECTIONS.find((section) => section.key === 'mercado').leaves.includes('radar'));
+  assert.ok(ML_TABS.some((tab) => tab.id === 'radar' && tab.label === 'RADAR'));
+  assert.equal(childKey('mercadolibre', 'RADAR'), 'mercadolibre.radar');
+  assert.ok(OPT_IN.has('mercadolibre.radar'));
+  const sees = (role, overrides = {}) => accessAllows({ role, overrides }, 'mercadolibre', 'RADAR');
+  assert.equal(sees('admin'), true);
+  assert.equal(sees('gerencia'), true);
+  assert.equal(sees('comercial'), true);
+  assert.equal(sees('jefe_ventas'), false);
+  assert.equal(sees('jefe_ventas', { 'mercadolibre.radar': true }), true);
+  assert.equal(sees('comercial', { 'mercadolibre.radar': false }), false);
+  // Gerencia ya no tiene la pestaña «Radar ML».
+  assert.ok(!GERENCIA_KEYS.includes('gerencia.radar-ml'));
+  assert.ok(!SUBMODULES.gerencia.includes('Radar ML'));
+  const { GERENCIA_TABS, gerenciaTabsFor } = await import('../src/gerencia-tabs.mjs');
+  assert.ok(!GERENCIA_TABS.some((tab) => tab.id === 'radar-ml'));
+  // Un permiso viejo guardado (gerencia.radar-ml) no rompe nada.
+  assert.ok(gerenciaTabsFor({ role: 'gerencia', overrides: { 'gerencia.radar-ml': true } }).some((tab) => tab.id === 'canales'));
+});

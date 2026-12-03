@@ -12,6 +12,7 @@
 // 4. Dosificación de la resina poliéster: R-11 lleva acelerador 2 % + catalizador MEK 2 %; R-29 (pre-acelerada) solo MEK 2 %.
 // 5. Formato del presupuesto (encabezado «RESINPLAST · Cotización», lista usada, neto + IVA 21 %, pesos al BNA y
 //    «faltan USD X para mayorista»).
+import { pickRow } from './quote-model.mjs';
 
 export const RESINPLAST_COTIZADOR_URL = 'https://resinplast-cotizador.netlify.app/';
 /** Desde este total (USD, con IVA, a precio minorista) la compra entera va a lista mayorista. */
@@ -136,21 +137,10 @@ export function resinplastCategory(item = {}) {
 export const categoryTitle = (id) => RESINPLAST_CATEGORIES.find((category) => category.id === id)?.title || 'Otros';
 
 /**
- * Elige el precio del tramo. Igual que pickRow del cotizador del CRM, salvo cuando la cantidad no llega al primer
- * tramo con precio: el cotizador de Resinplast cobra el primer tramo que tiene precio (el más caro de los que hay),
- * mientras que pickRow caía en el más barato (ej. 0,5 kg de R-11 a precio de tambor).
+ * Elige el precio del tramo: es la MISMA regla que pickRow del cotizador del CRM (src/quote-model.mjs). Si la cantidad
+ * no llega al primer tramo con precio, se cobra ese primer tramo (belowMin), como el cotizador de Resinplast.
  */
-export function pickTier(rows = [], mode = 'minorista', quantity = 1) {
-  const wholesale = mode === 'mayorista';
-  const candidates = rows.filter((row) => row.wholesale === wholesale);
-  const pool = candidates.length ? candidates : rows;
-  if (!pool.length) return null;
-  const qty = Number(quantity) || 1;
-  const fits = pool.filter((row) => qty >= row.from && (row.to == null || qty <= row.to));
-  const sorted = pool.slice().sort((a, b) => a.from - b.from);
-  const chosen = fits.length ? fits.slice().sort((a, b) => b.from - a.from)[0] : (qty < sorted[0].from ? sorted[0] : sorted[sorted.length - 1]);
-  return { ...chosen, fallback: !candidates.length, belowMin: !fits.length && qty < sorted[0].from };
-}
+export const pickTier = pickRow;
 
 /**
  * Lista automática del cotizador: con el total minorista (USD con IVA) decide la lista de TODA la compra.
@@ -200,6 +190,9 @@ const fmtQty = (value) => String(Number(value) || 0).replace('.', ',');
  */
 export function resinplastQuoteText({ client = '', lines = [], totals = {}, mode = 'minorista', rate = null, falta = 0, ahorro = 0, nota = '', seller = '', today = new Date() } = {}) {
   const out = [];
+  // 3/12: el IVA del texto sale de los renglones (hay productos al 10,5 %); antes decía 21 % fijo.
+  const vats = [...new Set(lines.filter((line) => line.row && Number(line.row.vat) > 0).map((line) => Math.round(Number(line.row.vat) * 1000) / 10))];
+  const vatText = vats.length === 1 ? `${String(vats[0]).replace('.', ',')} %` : vats.length ? vats.map((v) => `${String(v).replace('.', ',')} %`).join(' y ') : '21 %';
   out.push('═══════════════════════════════');
   out.push('  RESINPLAST · Cotización');
   out.push(`  ${today.toLocaleDateString('es-AR', { day: '2-digit', month: 'long', year: 'numeric' })}`);
@@ -213,7 +206,7 @@ export function resinplastQuoteText({ client = '', lines = [], totals = {}, mode
   }
   out.push('───────────────────────────────');
   out.push(`Neto (sin IVA) · ${fmtUsd(totals.net)}`);
-  out.push(`IVA 21 %       · ${fmtUsd(totals.vat)}`);
+  out.push(`IVA ${vatText}`.padEnd(15, ' ') + `· ${fmtUsd(totals.vat)}`);
   out.push(`TOTAL c/IVA    · ${fmtUsd(totals.gross)}`);
   if (Number(rate) > 0) out.push(`               · ${fmtArs((Number(totals.gross) || 0) * Number(rate))}  (dólar BNA ${fmtArs(rate)})`);
   out.push('');
@@ -221,7 +214,7 @@ export function resinplastQuoteText({ client = '', lines = [], totals = {}, mode
     ? `✓ PRECIO MAYORISTA${ahorro > 0 ? ` · ahorro ${fmtUsd(ahorro)} contra consumidor final` : ''}`
     : `Lista consumidor final${falta > 0 ? ` · faltan ${fmtUsd(falta)} para mayorista` : ''}`);
   if (nota) out.push('', `Nota: ${nota}`);
-  out.push('', 'Precios sujetos a confirmación y stock en Mar del Plata. IVA INCLUIDO (21 %).');
+  out.push('', `Precios sujetos a confirmación y stock en Mar del Plata. IVA INCLUIDO (${vatText}).`);
   if (seller) out.push(seller);
   return out.join('\n');
 }

@@ -1,0 +1,20 @@
+{
+  "nota": "Respaldo (3/12/2026) de las filas de variant_prices que se tocaron o alrededor de las que se agregaron tramos. Para volver atrás: update variant_prices set amount = <amount> where id = '<id>'; y borrar las filas nuevas de ADHEP (override_reason empieza con 'Tramo del cotizador Resinplast 3/12').",
+  "listas": {
+    "a88e12ed-4b60-46a3-bbdd-9d6fc73a0a8b": "Catalogo Maestro - importacion inicial (minorista, vigente)",
+    "df9f6600-9ca9-4edc-89c2-cbd706050678": "Resinplast Mayorista 2026 (vigente)"
+  },
+  "filas": [
+    { "id": "abca2707-1a6b-46d7-bfe5-26a1dce0bdc3", "sku": "RE-608-1", "price_list_id": "df9f6600-9ca9-4edc-89c2-cbd706050678", "variant_id": "6b8b44d2-179d-4eb9-8b72-38b5ae99617c", "min_quantity": 1, "max_quantity": null, "amount": 17.70, "status": "confirmado", "override_reason": "", "import_job_id": "fe687190-30a1-49c2-9c12-536985cdf330", "created_at": "2026-09-12 04:27:03.146621+00" },
+    { "id": "7089cf5f-7e24-4d6f-a75e-8659f0e830c3", "sku": "RE-608-1.6", "price_list_id": "a88e12ed-4b60-46a3-bbdd-9d6fc73a0a8b", "variant_id": "5b02b0ed-ab91-4d49-8cfd-2705582f73f0", "min_quantity": 1, "max_quantity": null, "amount": 578.34, "status": "confirmado", "override_reason": "", "import_job_id": null, "created_at": "2026-09-11 20:12:21.087159+00" },
+    { "id": "c6af5708-8f9f-4c3c-a713-1d6a7b638741", "sku": "ADHEP", "price_list_id": "a88e12ed-4b60-46a3-bbdd-9d6fc73a0a8b", "variant_id": "4eb8de56-07be-48c2-91e8-61f7b52e2321", "min_quantity": 1, "max_quantity": null, "amount": 14.92, "status": "confirmado", "override_reason": "", "import_job_id": null, "created_at": "2026-09-28 22:07:49.690412+00", "sin_cambio": true },
+    { "id": "725513a5-33ca-4a34-be2b-3030f3655cc8", "sku": "ADHEP", "price_list_id": "df9f6600-9ca9-4edc-89c2-cbd706050678", "variant_id": "4eb8de56-07be-48c2-91e8-61f7b52e2321", "min_quantity": 1, "max_quantity": null, "amount": 8.70, "status": "confirmado", "override_reason": "", "import_job_id": null, "created_at": "2026-09-28 22:07:49.690412+00", "sin_cambio": true }
+  ],
+  "referencia_RE-608-1_minorista": [
+    { "id": "af288619-0539-44af-9990-00084a77ee4f", "min_quantity": 1, "amount": 12.64 },
+    { "id": "50d80a99-9a40-4708-a93a-08ca79976217", "min_quantity": 5, "amount": 11.65 },
+    { "id": "cd3c1c51-eff7-467c-bee5-b89f8393ab57", "min_quantity": 10, "amount": 10.98 },
+    { "id": "c0474885-c1b6-4280-8ad4-ec906b8f3a46", "min_quantity": 25, "amount": 9.32 },
+    { "id": "a32ec22d-540e-4fdf-aa4c-d3ead79f3954", "min_quantity": 200, "amount": 7.87 }
+  ]
+}

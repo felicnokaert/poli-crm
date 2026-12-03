@@ -34,9 +34,13 @@ test('tocar la etiqueta de una fila cambia la prioridad de esa tarea', async () 
   host.remove();
 });
 
-test('Prospección: solo Felipe (no otros administradores)', async () => {
-  const { canSee } = await import('../src/module-access.mjs');
-  assert.equal(canSee('felipe@grupopoliplast.com.ar', new Set(), 'prospecting'), true);
-  assert.equal(canSee('yuliani@grupopoliplast.com.ar', new Set(), 'prospecting'), false);
-  assert.equal(canSee('brenda@grupopoliplast.com.ar', new Set(), 'prospecting'), false);
+test('Prospección: sin candado (03/12): Felipe siempre; el resto, también administradores, solo con el tilde', async () => {
+  const { accessAllows } = await import('../src/team-access.mjs');
+  assert.equal(accessAllows({ role: 'admin', owner: true }, 'prospecting'), true, 'Felipe');
+  assert.equal(accessAllows({ role: 'admin' }, 'prospecting'), false, 'otro administrador sin tilde');
+  assert.equal(accessAllows({ role: 'admin', overrides: { prospecting: true } }, 'prospecting'), true, 'otro administrador con tilde');
+  assert.equal(accessAllows({ role: 'comercial', overrides: {} }, 'prospecting'), false, 'comercial sin tilde');
+  assert.equal(accessAllows({ overrides: {} }, 'prospecting'), false, 'cuenta sin perfil sin tilde');
+  assert.equal(accessAllows({ role: 'comercial', overrides: { prospecting: true } }, 'prospecting'), true, 'comercial con tilde');
+  assert.equal(accessAllows({ role: 'comercial', overrides: { prospecting: true } }, 'prospecting', 'Lista'), true, 'con Prospección tildada ve sus pestañas');
 });

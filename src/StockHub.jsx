@@ -16,11 +16,12 @@ const stockLabel = (id, field = "que") => STOCK_TABS.find((tab) => tab.id === id
 
 // full (02/12): pestaña «FULL» (stock en Full de Mercado Libre). Módulo nuevo: solo administradores hasta que Felipe lo habilite.
 // 03/12: «Full» es permiso de «Qué ve» (Stock → Full, arranca apagado): los administradores siempre; el resto si se lo tildan.
-export function stockExtraTabIds({ isAdmin = false, canPrices = false, productosKits = false, deposito3d = false, full = false, canFull = false } = {}) {
+// 03/12 (sin candados): «Productos y kits» igual: administradores siempre; el resto si se lo tildan (canProductos).
+export function stockExtraTabIds({ isAdmin = false, canPrices = false, productosKits = false, deposito3d = false, full = false, canFull = false, canProductos = false } = {}) {
   return [
     ...(deposito3d ? ["deposito3d"] : []),
     ...(full && (isAdmin || canFull) ? ["full"] : []),
-    ...(isAdmin && productosKits ? ["productos"] : []),
+    ...((isAdmin || canProductos) && productosKits ? ["productos"] : []),
   ];
 }
 
@@ -37,7 +38,7 @@ async function saveCost(sku, usd) {
 // kits de Dosificado, las mismas pantallas (ya avisan si el SKU existe). Solo administradores.
 export function StockHub({ sectionLinks = [], supabase = null, isAdmin = false, canRanking = false, canPrices = false, runningOut = null, who = "", clients = [], productosKits = null, userEmail = "", getFirma = null, persona = "", deposito3d = null, canClasificar = false, allowsTab = null }) {
   const allows = (label) => !allowsTab || allowsTab(label) !== false;
-  const ids = supabase ? stockExtraTabIds({ isAdmin, canPrices, productosKits: Boolean(productosKits), deposito3d: Boolean(deposito3d), full: true, canFull: allows(stockLabel("full")) }) : [];
+  const ids = supabase ? stockExtraTabIds({ isAdmin, canPrices, productosKits: Boolean(productosKits), deposito3d: Boolean(deposito3d), full: true, canFull: allows(stockLabel("full")), canProductos: allows(stockLabel("productos")) }) : [];
   const all = {
     productos: () => ({ id: "productos", label: stockLabel("productos", "label"), node: productosKits }),
     // 02/12 (Felipe): el Depósito 3D es una pestaña de Stock (mismos permisos: el editor solo admin/depósito)

@@ -76,30 +76,32 @@ export function tabVisible(tabs, id, allowsTab) {
 }
 export const visibleTabs = (tabs, allowsTab) => tabs.filter((tab) => tabVisible(tabs, tab.id, allowsTab));
 
-// Notas que muestra «Qué ve» al lado de un módulo o submódulo («además lo controla…»). `locked`: la casilla no se puede
-// tocar porque no lo decide el perfil (solo Felipe, solo administradores, la base…).
+// Notas que muestra «Qué ve» al lado de un módulo o submódulo (texto de ayuda). 03/12 (Felipe: «sacá los candados, no
+// los quiero»): ya no hay casillas bloqueadas; lo que era «solo Felipe» o «solo administradores» arranca oculto y se
+// tilda a quien le sirva (ver OWNER_KEYS en team-access.mjs y OPT_IN en poliplast-app-plan.mjs).
+const OCULTO_FELIPE = 'oculto de fábrica; Felipe lo ve siempre';
+const OCULTO_ADMIN = 'oculto de fábrica; los administradores lo ven siempre';
 export const QUE_VE_INFO = {
-  prospecting: { note: 'solo Felipe', locked: true },
-  'prospecting.*': { note: 'solo Felipe', locked: true },
+  prospecting: { note: OCULTO_FELIPE },
   'map.aplicadores-rapyp': { note: 'además: solo Felipe, Juan y David' },
-  'map.prospectos': { note: 'solo Felipe', locked: true },
+  'map.prospectos': { note: OCULTO_FELIPE },
   'tasks.rutina-cierre-del-dia': { note: 'la Rutina es de Felipe; el resto ve Cierre del día' },
-  'tasks.automatizaciones': { note: 'Mesa de agentes (administradores) e Ideas (Felipe)', locked: true },
-  'mercadolibre.dinero': { note: 'solo Felipe', locked: true },
+  'tasks.automatizaciones': { note: `${OCULTO_ADMIN}; la Mesa de agentes además la controla la base` },
+  'mercadolibre.dinero': { note: OCULTO_FELIPE },
   'stock.clasificar': { note: 'además lo controla la base' },
   'stock.full': { note: 'arranca apagado: se habilita a mano' },
-  'stock.productos-y-kits': { note: 'solo administradores (costos)', locked: true },
+  'stock.productos-y-kits': { note: `${OCULTO_ADMIN}; da de alta productos de Conteo y kits (administración de Logística)` },
   'stock.se-termina-columna-y-filtro': { note: 'además pide Compras' },
   'quoter.precios-y-condiciones': { note: 'arranca apagado: se habilita a mano; además lo controla la base' },
   'gerencia.comisiones': { note: 'además lo controla la base (solo Felipe, Juan, David, Gerencia y RRHH)' },
   'gerencia.condiciones': { note: 'además pide Precios y condiciones' },
   'gerencia.ganancia': { note: 'costos: además lo controla la base' },
   gastos: { note: 'además lo controla la base' },
-  'gastos.categorias': { note: 'solo administradores', locked: true },
+  'gastos.categorias': { note: `${OCULTO_ADMIN}; además lo controla la base` },
   facturacion: { note: 'además lo controla la base' },
   recibos: { note: 'además lo controla la base' },
   rrhh: { note: 'además lo controla la base: solo lectores de RRHH (Karen y Diego)' },
-  fichero: { note: 'solo Felipe y lectores de RRHH', locked: true },
+  fichero: { note: 'oculto de fábrica; Felipe y RRHH lo ven siempre' },
   tambores: { note: 'pestaña de Stock' },
   deposito3d: { note: 'pestaña de Stock' },
   conteo: { note: 'Expedición y Jefe de depósito' },

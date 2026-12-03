@@ -431,6 +431,9 @@
 :root[data-theme="dark"] .tour-bubble { background: #1c1c1f; }
 :root[data-theme="dark"] .tour-close:hover { background: #26262a; }
 :root[data-theme="dark"] .tour-icon { background: #26262a; }
+:root[data-theme="dark"] .agent-question { background: #1c1c1f; }
+:root[data-theme="dark"] .agent-item { background: #1c1c1f; }
+:root[data-theme="dark"] .agent-card { background: #1c1c1f; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1023,6 +1026,9 @@
   :root:not([data-theme="light"]) .tour-bubble { background: #1c1c1f; }
   :root:not([data-theme="light"]) .tour-close:hover { background: #26262a; }
   :root:not([data-theme="light"]) .tour-icon { background: #26262a; }
+  :root:not([data-theme="light"]) .agent-question { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .agent-item { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .agent-card { background: #1c1c1f; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

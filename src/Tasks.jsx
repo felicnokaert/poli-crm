@@ -8,6 +8,7 @@ import { Routine } from "./Routine.jsx";
 import { MyRoutine } from "./MyRoutine.jsx";
 import { Calendar } from "./Calendar.jsx";
 import { AutomationMatrix } from "./AutomationMatrix.jsx";
+import { AgentDesk } from "./AgentDesk.jsx";
 import { DayReview } from "./DayReview.jsx";
 import { staleDailyPlanUpdates, trelloJsonSync } from "./trello-json-import.mjs";
 import { batchStamps, closedBySystem } from "./day-review.mjs";
@@ -128,6 +129,8 @@ function TrelloImport({ items, onImportTasks }) {
 
 function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, onNavigate, onImportPlan, onImportTasks, onAddEvent, onPostpone, onUpdateTask, personal = true, plan = [], automations, onAutomationsChange, myRoutine = null, onMyRoutineChange = null, supabase = null, allows, demo = false, isAdmin = false }) {
   const [tab, setTab] = useState("tareas");
+  const [autoTab, setAutoTab] = useState(isAdmin ? "mesa" : "ideas");
+  const showAutomations = (personal && onAutomationsChange) || isAdmin;
   const [filter, setFilter] = useState("pending");
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("all");
@@ -154,7 +157,7 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
       <button type="button" role="tab" aria-selected={tab === "tareas"} className={tab === "tareas" ? "selected" : ""} onClick={() => setTab("tareas")}>Tareas</button>
       <button type="button" role="tab" aria-selected={tab === "rutina"} className={tab === "rutina" ? "selected" : ""} onClick={() => setTab("rutina")}>{personal || onMyRoutineChange ? "Rutina" : "Cierre del día"}</button>
       <button type="button" role="tab" aria-selected={tab === "calendario"} className={tab === "calendario" ? "selected" : ""} onClick={() => setTab("calendario")}>Calendario</button>
-      {personal && onAutomationsChange && <button type="button" role="tab" aria-selected={tab === "automatizaciones"} className={tab === "automatizaciones" ? "selected" : ""} onClick={() => setTab("automatizaciones")}>Automatizaciones</button>}
+      {showAutomations && <button type="button" role="tab" aria-selected={tab === "automatizaciones"} className={tab === "automatizaciones" ? "selected" : ""} onClick={() => setTab("automatizaciones")}>Automatizaciones</button>}
     </div>
   );
   if (tab === "rutina") {
@@ -167,11 +170,20 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
       </div>
     );
   }
-  if (tab === "automatizaciones" && personal && onAutomationsChange) {
+  if (tab === "automatizaciones" && showAutomations) {
+    // 3/12: la Mesa de agentes (solo administradores) y la matriz de ideas (solo Felipe) comparten la pestaña.
+    const both = isAdmin && personal && onAutomationsChange;
+    const current = !isAdmin ? "ideas" : !(personal && onAutomationsChange) ? "mesa" : autoTab;
     return (
       <div className="content-stack">
         {tabs}
-        <AutomationMatrix automations={automations || {}} onChange={onAutomationsChange} />
+        {both && (
+          <div className="segmented" role="tablist" aria-label="Automatizaciones">
+            <button type="button" role="tab" aria-selected={current === "mesa"} className={current === "mesa" ? "selected" : ""} onClick={() => setAutoTab("mesa")}>Mesa de agentes</button>
+            <button type="button" role="tab" aria-selected={current === "ideas"} className={current === "ideas" ? "selected" : ""} onClick={() => setAutoTab("ideas")}>Ideas</button>
+          </div>
+        )}
+        {current === "mesa" ? <AgentDesk supabase={supabase} /> : <AutomationMatrix automations={automations || {}} onChange={onAutomationsChange} />}
       </div>
     );
   }

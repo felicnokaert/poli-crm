@@ -3559,3 +3559,25 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .fichero-reglas p { grid-column: 1 / -1; }
 .fichero-reglas label { display: grid; gap: 4px; font-size: var(--fs-sm); }
 .fichero-reglas input { min-height: 44px; }
+
+/* 03/12 (Yuliani): tablero de reposición de Full */
+.full-tablero { display: grid; gap: 12px; }
+.full-tablero .panel-head { align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+.full-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 8px; }
+.full-kpis > div { display: grid; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--color-bg-soft); }
+.full-kpis > div.alerta { background: var(--color-danger-bg); color: var(--color-danger-text); }
+.full-kpis strong { font-size: 22px; }
+.full-kpis span { font-size: var(--fs-sm); }
+.full-plan-sub { display: block; margin-top: 2px; }
+.full-plan-tabla td .stock-full-estado { display: inline-block; margin: 0 4px 4px 0; }
+.full-plan-tabla tr.fila-alta td:first-child { box-shadow: inset 3px 0 0 var(--color-danger-text); }
+.full-plan-tabla tr.fila-media td:first-child { box-shadow: inset 3px 0 0 var(--color-amber-text); }
+.full-reglas summary, .full-detalle > summary { cursor: pointer; font-weight: 600; padding: 8px 0; min-height: 44px; display: flex; align-items: center; }
+.full-reglas-campos { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.full-reglas-campos label { display: grid; gap: 4px; font-size: var(--fs-sm); }
+.full-reglas-campos input, .full-reglas-campos select { min-height: 44px; }
+.full-plan-tabla .stock-full-estado { padding: 2px 8px; border-radius: 999px; background: var(--color-bg-soft); font-size: 12px; }
+.full-plan-tabla .stock-full-estado.danger { background: var(--color-danger-bg); }
+.full-plan-tabla .stock-full-estado.warn { background: var(--color-amber-bg); color: var(--color-amber-text); }
+.full-plan-tabla .stock-full-estado.info { color: var(--color-blue-mid); }
+.full-plan-tabla tr.fila-alta td:first-child, .full-plan-tabla tr.fila-media td:first-child { padding-left: 10px; }

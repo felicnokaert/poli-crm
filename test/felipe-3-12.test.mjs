@@ -2,12 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pinToggle, quickAccessIds, pinsFull } from '../src/quick-access.mjs';
-import { fullToRestock, fullAlerts, FULL_ALERT_DAYS } from '../src/ml-full.mjs';
+import { fullToRestock, fullAlerts, FULL_ALERT_DAYS, fullPlan, diasSinVenta, vendidas7, fullHistoryRows, semanasTexto } from '../src/ml-full.mjs';
 import { buildNotifications } from '../src/notifications.mjs';
 import { NOTIFY_GROUPS } from '../src/notification-prefs.mjs';
 import { filtrarTM, depositosDe } from '../src/tambores.mjs';
-import { filaFichaje, filasFichajes, tableroFichero, minutosDelDia, lunesDe, horaNormal } from '../src/fichero.mjs';
-import { FICHERO_RANGE, serviceAccount, syncFichero, puedeVerRrhh } from '../lib/fichero.mjs';
+import { filaFichaje, filasFichajes, tableroFichero, minutosDelDia, lunesDe, horaNormal, lugarTexto, REGLAS_FICHERO } from '../src/fichero.mjs';
+import { FICHERO_RANGE, serviceAccount, syncFichero, puedeVerRrhh, rangoFichajes, leerFichajes } from '../lib/fichero.mjs';
 import { PG_CRON_ALLOWED } from '../lib/pg-cron-auth.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -146,4 +146,70 @@ test('Fichero: lo ven Felipe y los lectores de RRHH; corre por pg_cron; pestaña
   const sidebar = readFileSync(new URL('../src/AppSidebar.jsx', import.meta.url), 'utf8');
   assert.match(sidebar, /fichero: "team"/);
   assert.match(sidebar, /team: \[\["team", "Equipo y cuentas"\], \["fichero", "Fichero"\]\]/);
+});
+
+test('Full (Yuliani): semanas que alcanza, cuánto reponer y cada cuánto, alertas', () => {
+  const items = [
+    item('A', 0, { sold_quantity: 100 }),
+    item('B', 10, { sold_quantity: 50 }),
+    item('C', 200, { sold_quantity: 80 }),
+    item('D', 40, { sold_quantity: 7 }),
+    item('E', 30, { sold_quantity: 60 }),
+  ];
+  const economics = [{ id: 'A', units_30d: 30 }, { id: 'B', units_30d: 30 }, { id: 'C', units_30d: 30 }, { id: 'D', units_30d: 0 }, { id: 'E', units_30d: 30 }];
+  const history = [
+    { day: '2026-10-01', id: 'D', sold_total: 7 }, { day: '2026-11-20', id: 'D', sold_total: 7 },
+    { day: '2026-11-25', id: 'E', sold_total: 59 },
+  ];
+  const plan = fullPlan({ items, economics, nickname: { 1: 'POLIPLAST SRL' }, history, hoy: '2026-12-03' });
+  const f = Object.fromEntries(plan.filas.map((x) => [x.id, x]));
+  assert.equal(f.A.porSemana, 7);
+  assert.deepEqual(f.A.alertas, ['sin-stock']);
+  assert.equal(f.A.reponer, 49); // 7 × (3 + 4)
+  assert.equal(f.B.semanas, 1.4);
+  assert.ok(f.B.alertas.includes('se-acaba'));
+  assert.equal(f.B.reponer, 39);
+  assert.equal(f.B.porEnvio, 28);
+  assert.equal(f.C.reponer, 0);
+  assert.equal(f.C.enSemanas, 25.6);
+  assert.ok(f.C.alertas.includes('mucho'));
+  assert.ok(f.D.alertas.includes('sin-ventas'));
+  assert.equal(f.D.diasSin, 63);
+  assert.ok(f.D.alertas.includes('mucho')); // 40 u. sin ventas
+  assert.ok(f.E.alertas.includes('vende-menos')); // 1 en 7 días contra 7 por semana
+  assert.equal(plan.filas[0].id, 'A');
+  assert.equal(plan.resumen.reponer, 2);
+  assert.equal(plan.resumen.unidadesReponer, 88);
+  const a60 = fullPlan({ items, economics, history, hoy: '2026-12-03', reglas: { sinVentas: 60 } });
+  assert.ok(a60.filas.find((x) => x.id === 'D').alertas.includes('sin-ventas'));
+  const a90 = fullPlan({ items, economics, history, hoy: '2026-12-03', reglas: { sinVentas: 90 } });
+  assert.ok(!a90.filas.find((x) => x.id === 'D').alertas.includes('sin-ventas'));
+  const conMin = fullPlan({ items, economics, minimos: { 'sku-c': 250 }, hoy: '2026-12-03' });
+  assert.equal(conMin.filas.find((x) => x.id === 'C').reponer, 50);
+  assert.equal(semanasTexto(f.B), '1,4 sem.');
+  assert.equal(semanasTexto(f.A), 'sin stock');
+});
+
+test('Full: foto diaria (días sin venta, vendidas en 7 días, filas a guardar)', () => {
+  assert.deepEqual(diasSinVenta([{ day: '2026-11-01', sold_total: 5 }, { day: '2026-11-20', sold_total: 5 }], 5, '2026-12-03'), { dias: 32, desdeRegistro: true });
+  assert.deepEqual(diasSinVenta([{ day: '2026-11-01', sold_total: 4 }, { day: '2026-11-20', sold_total: 5 }], 5, '2026-12-03'), { dias: 13, desdeRegistro: false });
+  assert.equal(diasSinVenta([], 5, '2026-12-03'), null);
+  assert.equal(vendidas7([{ day: '2026-11-30', sold_total: 9 }], 10, '2026-12-03'), null);
+  assert.equal(vendidas7([{ day: '2026-11-20', sold_total: 2 }, { day: '2026-11-26', sold_total: 6 }], 10, '2026-12-03'), 4);
+  assert.deepEqual(fullHistoryRows([item('A', 3, { sold_quantity: 9 }), item('B', 1, { logistic_type: 'cross_docking' }), item('C', 2, { status: 'closed' })], '2026-12-03'), [{ day: '2026-12-03', id: 'A', seller_id: '1', stock: 3, sold_total: 9 }]);
+});
+
+test('Fichero: 500 m del depósito = «en el depósito»; más lejos avisa la distancia', () => {
+  assert.equal(REGLAS_FICHERO.distancia, 500);
+  assert.equal(lugarTexto({ deposito: 'Magdalena 962', distancia_m: 480, precision_m: 10 }), 'en el depósito · Magdalena 962');
+  assert.equal(lugarTexto({ deposito: 'Magdalena 962', distancia_m: 1450, precision_m: 20 }), 'a 1.450 m de Magdalena 962');
+  assert.equal(lugarTexto({ deposito: '' }), 'sin ubicación');
+});
+
+test('Fichero: la hoja se busca por id (aunque le cambien el nombre) y nunca la de Usuarios', async () => {
+  const meta = (sheets) => async () => new Response(JSON.stringify({ sheets: sheets.map(([sheetId, title]) => ({ properties: { sheetId, title } })) }), { status: 200 });
+  assert.equal(await rangoFichajes('t', meta([[1, 'Usuarios'], [907255390, 'Registro de fichajes']])), "'Registro de fichajes'!A2:I");
+  assert.equal(await rangoFichajes('t', meta([[907255390, 'Usuarios']])), FICHERO_RANGE);
+  assert.equal(await rangoFichajes('t', async () => new Response('', { status: 500 })), FICHERO_RANGE);
+  await assert.rejects(leerFichajes('t', async () => new Response('{}'), 'x', 'Usuarios!A1:Z'));
 });

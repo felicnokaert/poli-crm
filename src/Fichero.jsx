@@ -1,4 +1,4 @@
-// 03/12 (Felipe): Equipo → Fichero «a tiempo real». Copia de la hoja «Fichajes» (Fichero Berazategui) que el servidor
+// 03/12 (Felipe): Equipo → Fichero «a tiempo real». Copia de la hoja «Fichajes» de la planilla del fichero (se lee por id) que el servidor
 // renueva cada 5 minutos (y al abrir esta pantalla). Quién está adentro ahora, horas del día y de la semana, llegadas
 // tarde, salidas, salidas sin marcar y distancia sospechosa (lejos del depósito). Solo Felipe y lectores de RRHH.
 // Nunca muestra PIN, token ni rostro (la hoja «Usuarios» no se lee).
@@ -6,9 +6,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
 import { arToday } from "./ar-date.mjs";
-import { REGLAS_FICHERO, tableroFichero, textoHoras } from "./fichero.mjs";
+import { REGLAS_FICHERO, lugarTexto, tableroFichero, textoHoras } from "./fichero.mjs";
 
-const REGLAS_KEY = "poliplast-fichero-reglas";
+const REGLAS_KEY = "poliplast-fichero-reglas-v2"; // v2: 500 m (antes 200)
 const ESTADO = { adentro: ["Adentro", "ok"], almuerzo: ["Almuerzo", "warn"], "se-fue": ["Se fue", ""], "sin-fichar": ["Sin fichar hoy", "muted"] };
 const fechaCorta = (f) => { const [, m, d] = String(f).split("-"); return `${d}/${m}`; };
 const leerReglas = () => { try { return { ...REGLAS_FICHERO, ...JSON.parse(localStorage.getItem(REGLAS_KEY) || "{}") }; } catch { return { ...REGLAS_FICHERO }; } };
@@ -54,7 +54,7 @@ export function Fichero({ supabase }) {
     <div className="fichero">
       <section className="panel fichero-cabeza">
         <div className="panel-head">
-          <div><h2>Fichero</h2><p className="muted small">De la hoja «Fichajes» (Fichero Berazategui). Se copia sola cada 5 minutos{estado?.last_run_at ? ` · última: ${new Date(estado.last_run_at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}` : ""}.</p></div>
+          <div><h2>Fichero</h2><p className="muted small">De la planilla del fichero (hoja «Fichajes»). Se copia sola cada 5 minutos{estado?.last_run_at ? ` · última: ${new Date(estado.last_run_at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}` : ""}.</p></div>
           <button type="button" className="secondary" onClick={() => copiar(true)} disabled={copiando}><RefreshCw size={15} aria-hidden="true" /> {copiando ? "Copiando…" : "Actualizar"}</button>
         </div>
         {sinConfigurar ? <p className="form-notice small">Todavía no está conectado a la hoja: falta la cuenta de servicio de Google (ver los pasos en el PR). Mientras tanto se ve lo último copiado.</p> : null}
@@ -67,7 +67,7 @@ export function Fichero({ supabase }) {
         </div>
       </section>
       <div className="tm-filtro" role="tablist" aria-label="Fichero">
-        {[["ahora", "Ahora y horas"], ["tarde", `Llegadas tarde (${tablero.tarde.length})`], ["salidas", "Salidas"], ["lejos", `Distancia rara (${tablero.lejos.length})`], ["reglas", "Horarios"]].map(([id, label]) => (
+        {[["ahora", "Ahora y horas"], ["tarde", `Llegadas tarde (${tablero.tarde.length})`], ["salidas", "Salidas"], ["lejos", `Lejos del depósito (${tablero.lejos.length})`], ["reglas", "Horarios"]].map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={pestaña === id} className={pestaña === id ? "selected" : ""} onClick={() => setPestaña(id)}>{label}</button>
         ))}
       </div>
@@ -79,7 +79,7 @@ export function Fichero({ supabase }) {
                 const [label, tono] = ESTADO[g.estado];
                 return (
                   <div key={g.id} className="fichero-fila">
-                    <div className="fichero-quien"><strong>{g.nombre}</strong><span className={`fichero-estado ${tono}`}>{label}</span>{g.ultimo ? <small className="muted">{g.ultimo.tipo} {g.ultimo.hora.slice(0, 5)}{g.ultimo.deposito ? ` · ${g.ultimo.deposito}` : ""}</small> : null}</div>
+                    <div className="fichero-quien"><strong>{g.nombre}</strong><span className={`fichero-estado ${tono}`}>{label}</span>{g.ultimo ? <small className="muted">{g.ultimo.tipo} {g.ultimo.hora.slice(0, 5)}{` · ${lugarTexto(g.ultimo, reglas)}`}</small> : null}</div>
                     <div className="fichero-horas"><span><b>Hoy:</b> {textoHoras(g.hoy)}</span><span><b>Semana:</b> {textoHoras(g.semana)}</span></div>
                   </div>
                 );
@@ -91,14 +91,14 @@ export function Fichero({ supabase }) {
       ) : null}
       {pestaña === "tarde" ? <Lista filas={tablero.tarde} vacio={`Nadie llegó después de las ${reglas.entrada} (+${reglas.tolerancia} min) esta semana.`} render={(t) => <><strong>{t.nombre}</strong><span>{fechaCorta(t.fecha)} · entró {t.hora} · {t.minutos} min tarde</span></>} /> : null}
       {pestaña === "salidas" ? <Lista filas={tablero.salidas} vacio="Sin salidas esta semana." render={(s) => <><strong>{s.nombre}</strong><span>{fechaCorta(s.fecha)} · salió {s.hora}{s.antes ? <em className="fichero-antes"> · antes de las {reglas.salida}</em> : ""}</span></>} /> : null}
-      {pestaña === "lejos" ? <Lista filas={tablero.lejos} vacio={`Todos los fichajes de la semana fueron a menos de ${reglas.distancia} m del depósito.`} render={(l) => <><strong>{l.nombre}</strong><span>{fechaCorta(l.fecha)} {l.hora} · {l.tipo} · a {Math.round(l.distancia).toLocaleString("es-AR")} m de {l.deposito || "el depósito"}{l.precision != null ? ` (GPS ±${Math.round(l.precision)} m)` : ""}</span></>} /> : null}
+      {pestaña === "lejos" ? <Lista filas={tablero.lejos} vacio={`Todos los fichajes de la semana fueron en el depósito (a menos de ${reglas.distancia} m).`} render={(l) => <><strong>{l.nombre}</strong><span>{fechaCorta(l.fecha)} {l.hora} · {l.tipo} · a {Math.round(l.distancia).toLocaleString("es-AR")} m de {l.deposito || "el depósito"}{l.precision != null ? ` (GPS ±${Math.round(l.precision)} m)` : ""}</span></>} /> : null}
       {pestaña === "reglas" ? (
         <section className="panel fichero-reglas">
           <p className="muted small">Horarios para marcar llegadas tarde, salidas antes y distancia rara. Se guardan en este navegador.</p>
           <label>Entrada <input type="time" value={reglas.entrada} onChange={(e) => cambiarRegla("entrada", e.target.value)} /></label>
           <label>Tolerancia (min) <input type="number" min="0" max="60" value={reglas.tolerancia} onChange={(e) => cambiarRegla("tolerancia", Number(e.target.value) || 0)} /></label>
           <label>Salida <input type="time" value={reglas.salida} onChange={(e) => cambiarRegla("salida", e.target.value)} /></label>
-          <label>Distancia rara (m) <input type="number" min="50" step="50" value={reglas.distancia} onChange={(e) => cambiarRegla("distancia", Number(e.target.value) || 200)} /></label>
+          <label>«En el depósito» hasta (m) <input type="number" min="50" step="50" value={reglas.distancia} onChange={(e) => cambiarRegla("distancia", Number(e.target.value) || 500)} /></label>
         </section>
       ) : null}
     </div>

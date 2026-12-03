@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { readPages } from "../read-pages.mjs";
 import { DIAS_ALERTA, filasFull } from "./stock-full.mjs";
 import { fullToRestock } from "../ml-full.mjs";
+import { FullTablero } from "../FullTablero.jsx";
+import { readHistory } from "../MlFull.jsx";
 
 const n = (v) => Number(v || 0).toLocaleString("es-AR");
 const ESTADO = { "sin-stock": ["Sin stock en Full", "danger"], poco: [`Menos de ${DIAS_ALERTA} días`, "warn"], ok: ["Bien", ""], "sin-ventas": ["Sin ventas 30 días", ""], "bajo-min": ["Bajo el mínimo", "warn"] };
@@ -15,7 +17,7 @@ async function cargar(supabase) {
   let items = [];
   let falta = "";
   try {
-    items = await readPages(() => supabase.from("ml_items").select("id,seller_id,sku,title,status,available_quantity,logistic_type").neq("status", "closed").order("id"));
+    items = await readPages(() => supabase.from("ml_items").select("id,seller_id,sku,title,permalink,status,available_quantity,sold_quantity,logistic_type").neq("status", "closed").order("id"));
   } catch (e) {
     if (/logistic_type/i.test(String(e?.message || e))) falta = "columna"; else throw e;
   }
@@ -28,7 +30,8 @@ async function cargar(supabase) {
     if (error) sinColumna = true; else minimos = Object.fromEntries((data || []).map((r) => [String(r.sku).toUpperCase(), Number(r.full_minimo)]));
   } catch { sinColumna = true; }
   const reponer = fullToRestock({ items, economics, nickname: cuentas, minimos });
-  return { ...filasFull({ items, economics, cuentas }), falta, minimos, sinColumna, reponer };
+  const history = falta ? [] : await readHistory(supabase);
+  return { ...filasFull({ items, economics, cuentas }), falta, minimos, sinColumna, reponer, items, economics, cuentas, history };
 }
 
 export default function StockFull({ supabase, canEdit = false }) {
@@ -84,14 +87,9 @@ export default function StockFull({ supabase, canEdit = false }) {
           </button>
         ))}
       </div>
-      {datos.reponer?.length ? (
-        <div className="stock-full-reponer" role="status">
-          <strong>⚠ {datos.reponer.length} para reponer en Full</strong>
-          <ul>{datos.reponer.slice(0, 8).map((r) => <li key={r.id}><b>{r.sku || r.title.slice(0, 40)}</b> · {r.account} · {r.motivo}</li>)}</ul>
-          {datos.reponer.length > 8 ? <span className="muted small">y {datos.reponer.length - 8} más (abajo, en rojo o naranja)</span> : null}
-          <span className="muted small">También llega a la campanita («Reponer Full»), una vez por día.</span>
-        </div>
-      ) : <p className="muted small">Nada para reponer: todo en Full alcanza {DIAS_ALERTA} días o más y está sobre su mínimo.</p>}
+      <FullTablero items={datos.items} economics={datos.economics} nickname={datos.cuentas} seller={cuenta ? Object.keys(datos.cuentas).find((id) => datos.cuentas[id] === cuenta) || cuenta.replace(/^Cuenta /, "") : ""} minimos={minimos} history={datos.history} />
+      <details className="full-detalle">
+      <summary>Mínimo en Full por SKU{canEdit ? " (editable)" : ""}</summary>
       {datos.sinColumna && canEdit ? <p className="form-notice small">Falta aplicar la migración del mínimo en Full (20261203_full_minimo.sql): por ahora avisa solo por días.</p> : null}
       <input className="stock-full-buscar" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar SKU o producto" aria-label="Buscar SKU o producto" />
       {!filas.length ? <p className="muted">No hay publicaciones en Full con ese filtro.</p> : (
@@ -120,6 +118,7 @@ export default function StockFull({ supabase, canEdit = false }) {
           </tbody>
         </table>
       )}
+      </details>
     </section>
   );
 }

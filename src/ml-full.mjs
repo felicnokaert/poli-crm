@@ -105,3 +105,88 @@ export function fullAlerts(data = {}) {
     link: { view: 'stock', tab: 'full', item: row.id },
   }));
 }
+
+// 03/12 (Yuliani, por audio; Felipe): TABLERO DE REPOSICIÓN de Full, como el de Mercado Libre (Publicaciones → Full /
+// Gestión de envíos): por publicación en Full, en cuántas semanas se acaba al ritmo de venta, cuánto mandar ahora y cada
+// cuántas semanas, y alertas: sin stock, se acaba, vende menos, mucho stock y sin ventas hace X días.
+// El ritmo sale de las vendidas de 30 días (ml_item_economics). «Vende menos» y «sin ventas hace 60 días» necesitan la
+// foto diaria (ml_full_history: día, publicación, stock y vendidas acumuladas), que guarda el cron de alertas desde el
+// 03/12: hasta tener 7 días de fotos esas dos se calculan con lo que haya.
+export const FULL_REGLAS = { punto: 3, envio: 4, mucho: 12, sinVentas: 30 };
+const DAY = 86400000;
+const diasEntre = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / DAY);
+
+/** Días sin vender según la foto diaria: desde el primer día en que las vendidas acumuladas ya eran las de hoy.
+ *  → { dias, desdeRegistro } (desdeRegistro: no vendió en todo lo que hay registrado) o null sin fotos. */
+export function diasSinVenta(fotos = [], vendidasHoy, hoy) {
+  const orden = [...fotos].filter((f) => f.sold_total != null).sort((a, b) => String(b.day).localeCompare(String(a.day)));
+  if (!orden.length || vendidasHoy == null) return null;
+  let desde = null;
+  for (const f of orden) { if (Number(f.sold_total) === Number(vendidasHoy)) desde = f.day; else break; }
+  if (!desde) return { dias: 0, desdeRegistro: false };
+  return { dias: diasEntre(desde, hoy), desdeRegistro: desde === orden[orden.length - 1].day };
+}
+
+/** Vendidas en los últimos 7 días según la foto diaria (null si no hay foto de hace 7 días o más). */
+export function vendidas7(fotos = [], vendidasHoy, hoy) {
+  const viejas = fotos.filter((f) => f.sold_total != null && diasEntre(f.day, hoy) >= 7).sort((a, b) => String(b.day).localeCompare(String(a.day)));
+  if (!viejas.length || vendidasHoy == null) return null;
+  return Math.max(0, Number(vendidasHoy) - Number(viejas[0].sold_total));
+}
+
+/** Plan de reposición de Full. history: filas de ml_full_history. reglas: semanas para el punto de reposición, semanas
+ *  que cubre cada envío, más de cuántas semanas es «mucho stock» y días sin ventas para avisar. */
+export function fullPlan({ items = [], economics = [], nickname = {}, seller = '', minimos = {}, history = [], hoy, reglas = {} } = {}) {
+  const r = { ...FULL_REGLAS, ...reglas };
+  const day = hoy || new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+  const min = minimos instanceof Map ? minimos : new Map(Object.entries(minimos || {}).map(([k, v]) => [normSku(k), v]));
+  const fotos = new Map();
+  for (const f of history) { const k = String(f.id); if (!fotos.has(k)) fotos.set(k, []); fotos.get(k).push(f); }
+  const vendidasDe = new Map(items.map((i) => [String(i.id), num(i.sold_quantity)]));
+  const filas = [];
+  for (const row of fullStockRows({ items, economics, nickname, seller })) {
+    if (row.status === 'closed' || row.stock == null) continue;
+    const porSemana = Math.round((row.units30 / 30) * 7 * 10) / 10;
+    const semanas = porSemana > 0 ? Math.round((row.stock / porSemana) * 10) / 10 : null;
+    const minimo = num(min.get(normSku(row.sku)));
+    const porEnvio = porSemana > 0 ? Math.ceil(porSemana * r.envio) : 0;
+    let reponer = 0;
+    if (porSemana > 0 && semanas < r.punto) reponer = Math.max(0, Math.ceil(porSemana * (r.punto + r.envio)) - row.stock);
+    if (minimo != null && minimo > 0 && row.stock < minimo) reponer = Math.max(reponer, minimo - row.stock);
+    const enSemanas = semanas != null && semanas >= r.punto ? Math.round((semanas - r.punto) * 10) / 10 : null;
+    const propias = fotos.get(row.id) || [];
+    const sinVenta = diasSinVenta(propias, vendidasDe.get(row.id), day);
+    const v7 = vendidas7(propias, vendidasDe.get(row.id), day);
+    const alertas = [];
+    if (row.stock === 0 && row.units30 > 0) alertas.push('sin-stock');
+    else if (semanas != null && semanas < r.punto) alertas.push('se-acaba');
+    if (minimo != null && minimo > 0 && row.stock < minimo) alertas.push('bajo-min');
+    if (v7 != null && porSemana >= 2 && v7 < porSemana * 0.5) alertas.push('vende-menos');
+    if (row.stock > 0 && ((semanas != null && semanas > r.mucho) || (row.units30 === 0 && row.stock >= 20))) alertas.push('mucho');
+    const diasSin = row.units30 === 0 ? Math.max(30, sinVenta?.dias || 0) : sinVenta?.dias || 0;
+    if (row.stock > 0 && row.units30 === 0 && diasSin >= r.sinVentas) alertas.push('sin-ventas');
+    filas.push({ ...row, porSemana, semanas, minimo, reponer, porEnvio, cada: r.envio, enSemanas, v7, diasSin, diasSinDesdeRegistro: Boolean(sinVenta?.desdeRegistro), alertas });
+  }
+  const peso = (f) => (f.alertas.includes('sin-stock') ? 0 : f.reponer > 0 ? 1 : f.alertas.includes('vende-menos') ? 2 : f.alertas.includes('mucho') ? 3 : f.alertas.includes('sin-ventas') ? 4 : 5);
+  filas.sort((a, b) => peso(a) - peso(b) || (a.semanas ?? Infinity) - (b.semanas ?? Infinity) || b.units30 - a.units30);
+  const cuenta = (k) => filas.filter((f) => f.alertas.includes(k)).length;
+  return {
+    filas,
+    resumen: { total: filas.length, reponer: filas.filter((f) => f.reponer > 0).length, unidadesReponer: filas.reduce((s, f) => s + f.reponer, 0), sinStock: cuenta('sin-stock'), seAcaba: cuenta('se-acaba'), venderMenos: cuenta('vende-menos'), mucho: cuenta('mucho'), sinVentas: cuenta('sin-ventas'), bajoMin: cuenta('bajo-min') },
+    reglas: r,
+    conHistoria: history.length > 0,
+  };
+}
+
+/** «en 2,5 semanas», «sin stock», «sin ventas». */
+export function semanasTexto(f) {
+  if (f.stock === 0) return f.units30 > 0 ? 'sin stock' : 'vacío';
+  if (f.semanas == null) return 'sin ventas';
+  if (f.semanas > 52) return 'más de un año';
+  return `${String(f.semanas).replace('.', ',')} sem.`;
+}
+
+/** Filas de la foto diaria (ml_full_history) para un día: una por publicación en Full que no está cerrada. */
+export function fullHistoryRows(items = [], day) {
+  return items.filter((i) => isFull(i) && i.status !== 'closed').map((i) => ({ day, id: String(i.id), seller_id: String(i.seller_id || ''), stock: num(i.full_stock ?? i.available_quantity), sold_total: num(i.sold_quantity) }));
+}

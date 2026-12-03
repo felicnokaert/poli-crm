@@ -4,7 +4,8 @@
 // La hoja «Usuarios» (PIN y rostro) NUNCA pasa por acá.
 
 export const TIPOS = ['Entrada', 'Salida almuerzo', 'Vuelta almuerzo', 'Salida'];
-export const REGLAS_FICHERO = { entrada: '08:00', tolerancia: 10, salida: '16:00', distancia: 200 };
+// 03/12 (Felipe): 500 m a la redonda del depósito = «en el depósito»; más lejos, aviso «a X m de Depósito …».
+export const REGLAS_FICHERO = { entrada: '08:00', tolerancia: 10, salida: '16:00', distancia: 500 };
 
 const sinAcento = (s = '') => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 const num = (v) => { if (v == null || v === '') return null; const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
@@ -77,6 +78,13 @@ export function estadoAhora(eventosHoy = []) {
 }
 
 export const sospechosa = (e, reglas = REGLAS_FICHERO) => e.distancia_m != null && e.distancia_m - (e.precision_m || 0) > reglas.distancia;
+
+/** «en el depósito · Magdalena 962», «a 1.450 m de Magdalena 962» o «sin ubicación». */
+export function lugarTexto(e, reglas = REGLAS_FICHERO) {
+  if (!e?.deposito) return 'sin ubicación';
+  if (e.distancia_m == null || !sospechosa(e, reglas)) return `en el depósito · ${e.deposito}`;
+  return `a ${Math.round(e.distancia_m).toLocaleString('es-AR')} m de ${e.deposito}`;
+}
 
 /** Todo el tablero del Fichero. filas: equipo_fichajes; hoy: AAAA-MM-DD argentino. */
 export function tableroFichero(filas = [], { hoy, ahora = Date.now(), reglas = REGLAS_FICHERO } = {}) {

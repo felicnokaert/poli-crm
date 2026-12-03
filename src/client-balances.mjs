@@ -16,6 +16,11 @@ import { isDraftComprobante } from './contabilium-draft.mjs';
 import { currencyOf, kindOf } from './billing-view.mjs';
 
 const MIN = 0.5;
+// 03/12 (Saldos por comercial): cada comprobante guarda su vendedor (IDVendedor de Contabilium) y si vino de Mercado Libre,
+// para que Ventas → Deudores reparta lo pendiente sin otra cuenta (src/seller-balances.mjs).
+const ML_ORIGIN = /mercado\s*(libre|pago)/i;
+/** Número de vendedor de Contabilium de un comprobante ('' si no tiene). */
+export const sellerIdOf = (row = {}) => { const id = String(row.vendedor ?? '').trim(); return id && id !== '0' ? id : ''; };
 /** Días que un saldo puede pasar sin volver a leerse antes de avisar «puede estar cobrado». */
 export const STALE_DAYS = 3;
 const dayOf = (iso) => String(iso || '').slice(0, 10);
@@ -27,7 +32,7 @@ const bucketOf = (days) => (days <= 30 ? 'b30' : days <= 60 ? 'b60' : 'mas');
 const label = (item) => `${item.tipo} ${item.numero}`.trim();
 const assocId = (value) => { const id = String(value ?? '').trim(); return id && id !== '0' ? id : ''; };
 /** Importe llevado a dólares con el dólar del propio comprobante (null si está en pesos y no trae tipo de cambio). */
-function toUsd(amount, currency, tc) {
+export function toUsd(amount, currency, tc) {
   if (currency === 'USD') return amount;
   const rate = Number(tc);
   return rate > 1 ? amount / rate : null;
@@ -35,7 +40,7 @@ function toUsd(amount, currency, tc) {
 
 /**
  * rows: contabilium_comprobantes con saldo distinto de 0 (company, id, numero, cliente_id, cliente, tipo, fecha, total,
- * saldo, moneda, tc, asociado, synced_at). today = 'AAAA-MM-DD'.
+ * saldo, moneda, tc, asociado, synced_at; opcionales vendedor y origen). today = 'AAAA-MM-DD'.
  * Devuelve { clients, totals }: un cliente por empresa, con lo que debe y lo que tiene a favor por moneda y el desglose.
  */
 export function clientBalances(rows = [], { today = '' } = {}) {
@@ -52,7 +57,7 @@ export function clientBalances(rows = [], { today = '' } = {}) {
     let client = clients.get(key);
     if (!client) { client = { key, company: row.company, clienteId: String(row.cliente_id || ''), cliente: row.cliente || 'Sin nombre', debts: [], credits: [] }; clients.set(key, client); }
     const currency = currencyOf(row.moneda);
-    const base = { id: String(row.id ?? ''), tipo: row.tipo || '', numero: row.numero || '', fecha: dayOf(row.fecha), kind, currency, tc: row.tc ?? null, total: Number(row.total) || 0, saldo: Math.abs(saldo), syncedAt: dayOf(row.synced_at), notes: [] };
+    const base = { id: String(row.id ?? ''), tipo: row.tipo || '', numero: row.numero || '', fecha: dayOf(row.fecha), kind, currency, tc: row.tc ?? null, total: Number(row.total) || 0, saldo: Math.abs(saldo), syncedAt: dayOf(row.synced_at), vendedor: sellerIdOf(row), ml: ML_ORIGIN.test(String(row.origen || '')), notes: [] };
     base.days = daysBetween(base.fecha, today);
     base.stale = Boolean(today && base.syncedAt && daysBetween(base.syncedAt, today) > STALE_DAYS);
     if (kind === 'creditos' || saldo < 0) client.credits.push({ ...base, credit: true, why: kind === 'creditos' ? 'nc' : 'pago', asociado: assocId(row.asociado), left: Math.abs(saldo) });

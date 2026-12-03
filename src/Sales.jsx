@@ -206,7 +206,7 @@ function GoalsPanel({ goals, sales, businessUnits, currentMonth, currentQuarter,
   );
 }
 
-function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onChangeCommissionFloor, onSaveGoal, onDeleteGoal, onSaveBusinessUnit, onDeleteBusinessUnit, onSave, onSaveMany, onDelete, onDeleteMany , settingsExtra = null, allowsTab = null, mostrador = null}) {
+function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onChangeCommissionFloor, onSaveGoal, onDeleteGoal, onSaveBusinessUnit, onDeleteBusinessUnit, onSave, onSaveMany, onDelete, onDeleteMany , settingsExtra = null, allowsTab = null, mostrador = null, deudores = null}) {
   const currentMonth = new Date().toISOString().slice(0, 7);
   const units = unitsMapFrom(businessUnits);
   const unitNames = Object.keys(units);
@@ -347,6 +347,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
       {salesTabs.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={salesTab === tab.id} className={salesTab === tab.id ? 'selected' : ''} onClick={() => setSalesTab(tab.id)}>{tab.label}{tab.id === 'ajustes' && !unitNames.length ? ' · falta tu unidad' : ''}</button>)}
     </div>
     {salesTab === 'mostrador' && mostrador}
+    {salesTab === 'deudores' && deudores}
     {salesTab === 'ajustes' && <>
     <BusinessUnitsPanel businessUnits={businessUnits} onSave={(unit) => { const frozen = freezeClosedMonths(commissionFloor, units, { firstMonth: firstSaleMonth }); if (frozen !== commissionFloor) onChangeCommissionFloor?.(frozen); return onSaveBusinessUnit(unit); }} onDelete={onDeleteBusinessUnit}/>
     <CommissionFloorPanel floor={commissionFloor} units={units} months={floorMonths} month={month} firstMonth={firstSaleMonth} onChange={(next) => onChangeCommissionFloor?.(next)}/>

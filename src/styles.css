@@ -4152,3 +4152,25 @@ a.cobros-link { text-decoration: none; }
 .agent-arena-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .agent-ficha-known { white-space: pre-wrap; font-size: var(--fs-sm); color: var(--color-text-gray, #6b6c70); max-height: 220px; overflow: auto; }
 .agent-arena-meta input { flex: 1 1 200px; min-width: 0; }
+
+/* 3/12: Ventas → Deudores (saldos por comercial). Usa las filas de .balance-list (Facturación → Saldos). */
+.debtor-aging { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+.debtor-aging-chip { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--color-border, #dfe5e1); border-left-width: 4px; border-radius: 12px; background: var(--color-white); color: inherit; font: inherit; cursor: pointer; min-height: 44px; min-width: 0; }
+.debtor-aging-chip span { font-size: var(--fs-sm); color: var(--color-text-body); }
+.debtor-aging-chip strong { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.debtor-aging-chip small { font-size: var(--fs-xs); color: var(--color-text-gray, #6b6c70); }
+.debtor-aging-chip.aging-d30 { border-left-color: #22684a; }
+.debtor-aging-chip.aging-d60 { border-left-color: #c58a1a; }
+.debtor-aging-chip.aging-d90 { border-left-color: #d0611f; }
+.debtor-aging-chip.aging-mas { border-left-color: #a33a2f; }
+.debtor-aging-chip.selected { background: var(--color-panel-bg); outline: 2px solid var(--brand-red, #ed1c24); outline-offset: -2px; }
+.debtor-aging-chip:focus-visible { outline: 2px solid var(--brand-red, #ed1c24); outline-offset: 2px; }
+.debtor-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
+.debtor-reminder { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: var(--fs-sm); background: var(--color-panel-bg); border: 1px solid var(--color-border, #dfe5e1); border-radius: 10px; padding: 10px; margin: 6px 0 0; }
+@media (max-width: 700px) {
+  .debtor-aging { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .debtors .metric-grid.balance-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .debtors .metric-grid.balance-cards .metric-card:last-child { grid-column: 1 / -1; }
+  .debtors .metric-grid.balance-cards .metric-card { padding: 10px 12px; }
+  .debtor-actions .primary, .debtor-actions .secondary { width: 100%; justify-content: center; }
+}

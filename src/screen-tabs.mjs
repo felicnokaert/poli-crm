@@ -12,7 +12,8 @@ import { COBROS_TABS } from './cobros-logic.mjs';
 const t = (id, label, que = label) => ({ id, label, que });
 
 // 3/12: «Mostrador» (Ezequiel, Resinplast MdP) arranca oculto (OPT_IN): se tilda a quien venda por mostrador y al depósito.
-export const SALES_TABS = [t('ventas', 'Ventas'), t('mostrador', 'Mostrador'), t('ajustes', 'Ajustes de ventas')];
+// 3/12: «Deudores» (hoja de ruta: cada comercial ve SUS deudores; administradores, Gerencia y Jefe de ventas, todos con filtro).
+export const SALES_TABS = [t('ventas', 'Ventas'), t('deudores', 'Deudores'), t('mostrador', 'Mostrador'), t('ajustes', 'Ajustes de ventas')];
 
 // La segunda pestaña dice «Rutina» para Felipe y «Cierre del día» para el resto: mismo permiso.
 export const TASKS_TABS = [t('tareas', 'Tareas'), t('rutina', 'Rutina', 'Rutina / Cierre del día'), t('calendario', 'Calendario'), t('automatizaciones', 'Automatizaciones')];

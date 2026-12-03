@@ -30,7 +30,10 @@ for (const [role, modules] of Object.entries(EXPECTED)) {
 }
 
 test('el administrador ve todo, menos Conteo y Dosificado (herramientas de Expedición, 02/12)', () => {
-  for (const id of ALL_MODULES) assert.equal(accessAllows({ role: 'admin' }, id), !['conteo', 'dosificado'].includes(id), id);
+  // 03/12 (sin candados): Prospección y Fichero (antes «solo Felipe») arrancan ocultos también para los administradores;
+  // Felipe (owner) los ve siempre.
+  for (const id of ALL_MODULES) assert.equal(accessAllows({ role: 'admin' }, id), !['conteo', 'dosificado', 'prospecting', 'fichero'].includes(id), id);
+  for (const id of ['prospecting', 'fichero']) assert.equal(accessAllows({ role: 'admin', owner: true }, id), true, id);
   assert.equal(accessAllows({ role: 'admin', overrides: { conteo: true } }, 'conteo'), true, 'se pueden habilitar a mano');
 });
 

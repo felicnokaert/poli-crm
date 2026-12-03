@@ -197,7 +197,7 @@ function Categorias({ supabase, categorias, onChange }) {
 
 const lastMonths = (today, count = 12) => { const out = []; let cursor = today.slice(0, 7); for (let i = 0; i < count; i += 1) { out.push(cursor); cursor = previousMonth(cursor); } return out; };
 
-export default function Gastos({ supabase = null, who = "", isAdmin = false, allowsTab = null }) {
+export default function Gastos({ supabase = null, who = "", isAdmin = false, canCategorias = false, allowsTab = null }) {
   const today = arToday();
   const [mes, setMes] = useState(today.slice(0, 7));
   const [pickedTab, setTab] = useState("lista");
@@ -224,8 +224,10 @@ export default function Gastos({ supabase = null, who = "", isAdmin = false, all
   if (state.error) return <section className="panel"><p className="form-notice">No se pudo leer: {state.error}</p></section>;
   const onSaved = (row) => { setAdding(false); setState((current) => ({ ...current, rows: [row, ...current.rows] })); };
   const onChange = (row) => setState((current) => ({ ...current, rows: current.rows.map((item) => (item.id === row.id ? row : item)) }));
-  // 03/12: pestañas y permisos en src/screen-tabs.mjs (GASTOS_TABS); Categorías además solo administradores.
-  const tabs = visibleTabs(GASTOS_TABS, allowsTab).filter((item) => item.id !== "categorias" || isAdmin).map((item) => [item.id, item.label]);
+  // 03/12: pestañas y permisos en src/screen-tabs.mjs (GASTOS_TABS). Categorías: administradores siempre y a quien se la
+  // tilden en «Qué ve» (canCategorias; la base vuelve a fijarse: migración 20261203_sin_candados.sql).
+  const seesCategorias = isAdmin || canCategorias;
+  const tabs = visibleTabs(GASTOS_TABS, allowsTab).filter((item) => item.id !== "categorias" || seesCategorias).map((item) => [item.id, item.label]);
   const tab = tabs.some(([id]) => id === pickedTab) ? pickedTab : tabs[0]?.[0] || "";
   return (
     <div className="content-stack gerencia gastos">
@@ -247,7 +249,7 @@ export default function Gastos({ supabase = null, who = "", isAdmin = false, all
         </section>
       )}
       {tab === "tablero" && <GastosTablero tablero={tablero} />}
-      {tab === "categorias" && isAdmin && <Categorias supabase={supabase} categorias={state.categorias} onChange={() => setReload((n) => n + 1)} />}
+      {tab === "categorias" && seesCategorias && <Categorias supabase={supabase} categorias={state.categorias} onChange={() => setReload((n) => n + 1)} />}
     </div>
   );
 }

@@ -149,7 +149,10 @@ test('Qué ve: toda pantalla del menú y toda pestaña de sección figura (salvo
   const byId = Object.fromEntries(tree.flatMap(([, items]) => items).map((item) => [item.id, item]));
   assert.deepEqual(byId.quoter.children, ['Precios y condiciones']);
   assert.deepEqual(byId.conteo.children, ['Administración']);
-  assert.ok(byId.prospecting.locked && byId.fichero.locked, 'lo que no decide el perfil va sin casilla');
+  // 03/12 (Felipe: «sacá los candados»): ninguna casilla bloqueada; las notas quedan como ayuda.
+  for (const item of tree.flatMap(([, items]) => items)) assert.ok(!('locked' in item), `${item.id} sin candado`);
+  assert.match(byId.fichero.note, /oculto de fábrica; Felipe y RRHH lo ven siempre/);
+  assert.match(byId.prospecting.note, /oculto de fábrica/);
   assert.match(byId.rrhh.note, /base/);
   assert.match(byId.gerencia.childInfo.Comisiones.note, /base/);
 });
@@ -182,7 +185,9 @@ test('Perfiles de fábrica: RRHH y Comisiones no para comercial ni Expedición; 
   assert.equal(sees('deposito', 'stock', 'Clasificar'), true);
   assert.equal(sees('gerencia', 'stock', 'Clasificar'), false);
   assert.equal(sees('deposito', 'stock', 'Full'), false, 'Full arranca apagado');
-  for (const role of ROLES) assert.equal(sees(role.id, 'fichero'), role.id === 'admin', `Fichero: ${role.id}`);
+  for (const role of ROLES) assert.equal(sees(role.id, 'fichero'), false, `Fichero oculto de fábrica: ${role.id}`);
+  assert.equal(accessAllows({ role: 'deposito', overrides: { fichero: true } }, 'fichero'), true, 'Diego (Jefe de depósito) con el tilde');
+  assert.equal(accessAllows({ role: 'admin', owner: true }, 'fichero'), true, 'Felipe');
 });
 
 test('Pestañas: lo que se quita en «Qué ve» se oculta en la pantalla', () => {

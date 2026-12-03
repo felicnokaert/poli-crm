@@ -35,8 +35,9 @@ export const ALWAYS_ALLOWED = ['profile', 'settings'];
 // Solo administradores (Felipe, 21/11): Por revisar es de Felipe e Historial (WhatsApp) queda para más adelante.
 // 28/11 (producción): «Cómo queda la app», «Equipo y cuentas» y «Avisos del equipo» también son solo de administradores.
 export const ADMIN_ONLY = ['inbox', 'conversations', 'plan', 'team', 'avisos'];
-// 1/12 (Felipe: «dejámelo para mí SOLO»): Prospección y el mapa de prospectos, solo Felipe (misma regla que la Rutina).
-export const OWNER_ONLY = ['prospecting'];
+// 1/12 (Felipe: «dejámelo para mí SOLO»): Prospección era solo Felipe. 03/12 (Felipe: «sacá los candados»): ya no se
+// fija acá; arranca oculta para todos y se habilita tildándola en «Qué ve» (OWNER_KEYS en team-access.mjs).
+export const OWNER_ONLY = [];
 
 // 30/11 (Felipe): Por revisar e Historial quedan ocultos para todos (también administradores) hasta que
 // WhatsApp funcione con una o dos cuentas de prueba; si no, confunden. Para volver a mostrarlos: vaciar la lista.
@@ -51,7 +52,6 @@ export function deniedSet(rows = []) {
 
 export function canSee(email, denied, module, child = '') {
   if (PAUSED_MODULES.includes(module)) return false;
-  if (OWNER_ONLY.includes(module)) return ownsFelipeTools(email);
   // 2/12 (Felipe): «Datos y conexiones» no les interesa a los administradores que no son él (dueño y programador).
   if (module === 'settings' && isChannelAdmin(email) && !ownsFelipeTools(email)) return false;
   if (ALWAYS_ALLOWED.includes(module) || isChannelAdmin(email)) return true;

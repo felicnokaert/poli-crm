@@ -128,11 +128,13 @@ function TrelloImport({ items, onImportTasks }) {
   );
 }
 
-function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, onNavigate, onImportPlan, onImportTasks, onAddEvent, onPostpone, onUpdateTask, personal = true, plan = [], automations, onAutomationsChange, myRoutine = null, onMyRoutineChange = null, supabase = null, allows, demo = false, isAdmin = false, allowsTab = null }) {
+function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, onNavigate, onImportPlan, onImportTasks, onAddEvent, onPostpone, onUpdateTask, personal = true, plan = [], automations, onAutomationsChange, myRoutine = null, onMyRoutineChange = null, supabase = null, allows, demo = false, isAdmin = false, canAutomations = false, allowsTab = null }) {
   const [pickedTab, setTab] = useState("tareas");
   const [autoTab, setAutoTab] = useState(isAdmin ? "mesa" : "ideas");
-  const showAutomations = (personal && onAutomationsChange) || isAdmin;
-  // 03/12: cada pestaña es un permiso de «Qué ve» (src/screen-tabs.mjs); Automatizaciones además solo administradores/Felipe.
+  // 03/12 (Felipe: «sacá los candados»): Automatizaciones la ven los administradores y Felipe siempre, y a quien se la
+  // tilden en «Qué ve» (canAutomations). La Mesa de agentes la filtra la base (cada uno ve los agentes que puede leer).
+  const showAutomations = (personal && onAutomationsChange) || isAdmin || canAutomations;
+  // 03/12: cada pestaña es un permiso de «Qué ve» (src/screen-tabs.mjs).
   const taskTabs = visibleTabs(TASKS_TABS, allowsTab).filter((item) => item.id !== "automatizaciones" || showAutomations);
   const tab = taskTabs.some((item) => item.id === pickedTab) ? pickedTab : taskTabs[0]?.id || "";
   const [filter, setFilter] = useState("pending");
@@ -172,9 +174,12 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
     );
   }
   if (tab === "automatizaciones" && showAutomations) {
-    // 3/12: la Mesa de agentes (solo administradores) y la matriz de ideas (solo Felipe) comparten la pestaña.
-    const both = isAdmin && personal && onAutomationsChange;
-    const current = !isAdmin ? "ideas" : !(personal && onAutomationsChange) ? "mesa" : autoTab;
+    // 3/12: la Mesa de agentes (administradores) y la matriz de ideas (Felipe) comparten la pestaña. A quien se la
+    // tildan ve las dos (las Ideas son de su propio espacio de trabajo).
+    const hasMesa = isAdmin || canAutomations;
+    const hasIdeas = Boolean(onAutomationsChange) && (personal || (canAutomations && !isAdmin));
+    const both = hasMesa && hasIdeas;
+    const current = !hasMesa ? "ideas" : !hasIdeas ? "mesa" : autoTab;
     return (
       <div className="content-stack">
         {tabs}

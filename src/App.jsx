@@ -254,7 +254,9 @@ export default function App() {
   // 02/12: lo que ve cada perfil lo puede cambiar el administrador (Equipo y cuentas → Perfiles).
   const roleStore = useRoleAccess({ online: Boolean(onlineConfigured && session), supabase, email: signedEmail });
   const myAccessRaw = useMyAccess({ online: Boolean(onlineConfigured && session), supabase, email: signedEmail });
-  const myAccess = useMemo(() => ({ ...myAccessRaw, roleChanges: roleStore.changes }), [myAccessRaw, roleStore.changes]);
+  // 03/12 (sin candados): Felipe (owner) ve siempre lo que antes era «solo Felipe»; al resto se le tilda (OWNER_KEYS).
+  const ownerTools = ownsFelipeTools(signedEmail, onlineConfigured);
+  const myAccess = useMemo(() => ({ ...myAccessRaw, roleChanges: roleStore.changes, owner: ownerTools }), [myAccessRaw, roleStore.changes, ownerTools]);
   // 30/11: el perfil «Administrador» (Equipo y cuentas) también es administrador en toda la app.
   noteMyRole(signedEmail, myAccess.role);
   const isAdminUser = !onlineConfigured || isChannelAdmin(signedEmail);
@@ -263,10 +265,12 @@ export default function App() {
   const team = teamStore.team;
   const accessFor = (value) => {
     if (String(value).startsWith("person:")) return { ...(team.find((person) => `person:${person.email}` === value) || { role: "comercial" }), roleChanges: roleStore.changes };
-    return { role: value || "admin", overrides: {}, roleChanges: roleStore.changes };
+    // 03/12: mirando «como Administrador» un administrador ve lo suyo (lo que le tildaron de lo que era «solo Felipe»).
+    if ((value || "admin") === "admin") return { role: "admin", overrides: myAccess.overrides || {}, roleChanges: roleStore.changes, owner: ownerTools };
+    return { role: value, overrides: {}, roleChanges: roleStore.changes };
   };
   // Lo que se ve: el administrador puede «ver como» un rol o una persona; el resto ve lo suyo (rol + cambios).
-  const previewAccess = useMemo(() => (isAdminUser ? accessFor(previewRole) : myAccess), [isAdminUser, previewRole, team, myAccess, roleStore.changes]);
+  const previewAccess = useMemo(() => (isAdminUser ? accessFor(previewRole) : myAccess), [isAdminUser, previewRole, team, myAccess, roleStore.changes, ownerTools]);
   // 03/12: Gerencia → Comisiones solo para felipe@, juan@, david@, perfil Gerencia y lectores de RRHH (nunca comerciales).
   const comisionesAllowed = useComisionesAccess(onlineConfigured && session ? supabase : null, signedEmail, myAccess.role || "");
   // Inicio adaptable: una tarjeta aparece si la persona ve su módulo y el rol que se está mirando también.
@@ -293,12 +297,12 @@ export default function App() {
   const rrhhAccess = useRrhhAccess(onlineConfigured && session ? supabase : null, signedEmail);
   // 03/12: además del perfil/«Qué ve» (rrhh), que la base lo deje.
   const canRrhh = rrhhAccess.ok && (isAdminUser ? previewRole === "admin" : accessAllows(myAccess, "rrhh"));
-  // 03/12 (Felipe): el Fichero lo ven solo Felipe y quienes él marque como lectores del agente RRHH (Mesa de agentes).
-  // 03/12 (Felipe): el Fichero no va con candado: lo ven Felipe, los lectores de RRHH y a quien se lo tilde en «Qué ve»
-  // (module_access fichero = true; por ejemplo Diego). La base vuelve a fijarse lo mismo (puede_ver_fichero).
-  const ficheroTildado = myAccess.overrides?.fichero === true;
-  const puedeFichero = (!isAdminUser || (previewAccess?.role || "admin") === "admin") && (canSeeAgent("rrhh", signedEmail, rrhhLectores) || ficheroTildado);
-  const viewAllowed = (id) => (id === "rrhh" ? canRrhh : id === "fichero" ? puedeFichero && accessAllows(previewAccess, id) : canSeeModule(signedEmail, deniedModules, id) && accessAllows(previewAccess, id));
+  // 03/12 (Felipe: «no me pongas el candado; el Fichero quiero habilitarlo para Diego»): oculto de fábrica; lo ven
+  // Felipe y los lectores de RRHH siempre, y a quien se lo tilden en «Qué ve» (module_access fichero = true). La base
+  // vuelve a fijarse lo mismo (puede_ver_fichero) y el servidor también (lib/fichero.mjs).
+  const selfView = !isAdminUser || previewRole === "admin";
+  const puedeFichero = accessAllows(previewAccess, "fichero") || (selfView && (rrhhAccess.ok || canSeeAgent("rrhh", signedEmail, rrhhLectores)));
+  const viewAllowed = (id) => (id === "rrhh" ? canRrhh : id === "fichero" ? puedeFichero : canSeeModule(signedEmail, deniedModules, id) && accessAllows(previewAccess, id));
   // 03/12 (Felipe: «que lo que sumás aparezca en Qué ve»): cada pestaña de una pantalla es un permiso (src/screen-tabs.mjs).
   const tabAllowed = (module, label) => viewAllowed(module) && accessAllows(previewAccess, module, label);
   const allowsTabOf = (module) => (label) => tabAllowed(module, label);
@@ -861,7 +865,8 @@ export default function App() {
   const isFelipeTools = ownsFelipeTools(session?.user?.email, onlineConfigured);
   const seesRapyp = canSeeRapypMap(session?.user?.email, onlineConfigured);
   // 03/12: cada mapa es un permiso de «Qué ve» (Mapa → Aplicadores / Ventas / Prospectos) además de sus reglas propias.
-  const mapTabs = visibleTabs(MAP_TABS, allowsTabOf("map")).filter((tab) => (tab.id !== "aplicadores" || seesRapyp) && (tab.id !== "prospectos" || isFelipeTools)).map((tab) => [tab.id, tab.label]);
+  // 03/12 (sin candados): Prospectos ya no es «solo Felipe»: oculto de fábrica, se tilda en «Qué ve» (lo decide allowsTabOf).
+  const mapTabs = visibleTabs(MAP_TABS, allowsTabOf("map")).filter((tab) => tab.id !== "aplicadores" || seesRapyp).map((tab) => [tab.id, tab.label]);
   const shownMapTab = mapTabs.some(([key]) => key === mapTab) ? mapTab : mapTabs[0]?.[0] || "";
   const clientsTabs = visibleTabs(CLIENTS_TABS, allowsTabOf("clients"));
   const shownClientsTab = clientsTabs.some((tab) => tab.id === clientsTab) ? clientsTab : clientsTabs[0]?.id || "";
@@ -1001,7 +1006,7 @@ export default function App() {
         {view === "facturacion" && !demo && <Suspense fallback={<Splash text="Cargando facturación…" />}><Facturacion supabase={onlineConfigured && session ? supabase : null} access={previewAccess} /></Suspense>}
         {view === "compras" && !demo && <Suspense fallback={<Splash text="Cargando compras…" />}><Compras supabase={onlineConfigured && session ? supabase : null} access={previewAccess} who={data.profileName || String(session?.user?.email || "").split("@")[0]} /></Suspense>}
         {(view === "facturacion" || view === "compras") && demo && <DemoModule key={view} id={view} access={previewAccess} />}
-        {view === "gastos" && <Suspense fallback={<Splash text="Cargando gastos…" />}><Gastos supabase={onlineConfigured && session && !demo ? supabase : null} who={String(session?.user?.email || "")} isAdmin={isChannelAdmin(session?.user?.email)} allowsTab={allowsTabOf("gastos")} /></Suspense>}
+        {view === "gastos" && <Suspense fallback={<Splash text="Cargando gastos…" />}><Gastos supabase={onlineConfigured && session && !demo ? supabase : null} who={String(session?.user?.email || "")} isAdmin={isChannelAdmin(session?.user?.email)} canCategorias={tabAllowed("gastos", "Categorías")} allowsTab={allowsTabOf("gastos")} /></Suspense>}
         {view === "recibos" && demo && <DemoModule key={view} id={view} access={previewAccess} />}
         {FUTURE_MODULES[view] && !LOGISTICS_NATIVE.has(view) && (demo ? <DemoModule key={view} id={view} access={previewAccess} /> : <ModulePreview id={view} />)}
         {view === "rrhh" && canRrhh && <Suspense fallback={<Splash text="Cargando RRHH…" />}><Rrhh supabase={supabase} email={signedEmail} allowsTab={isAdminUser ? null : allowsTabOf("rrhh")} /></Suspense>}
@@ -1121,6 +1126,7 @@ export default function App() {
             allows={allowsHomeModule}
             demo={demo}
             isAdmin={isAdminUser}
+            canAutomations={tabAllowed("tasks", "Automatizaciones")}
             allowsTab={allowsTabOf("tasks")}
             automations={data.automations}
             onAutomationsChange={(next) => setData((current) => ({ ...current, automations: next }))}
@@ -1212,11 +1218,11 @@ export default function App() {
         )}
         {view === "mercadolibre" && (
           <Suspense fallback={<Splash text="Cargando Mercado Libre…" />}>
-            <MercadoLibreBoard allowsTab={allowsTabOf("mercadolibre")} hiddenTabs={deniedModules} email={session?.user?.email} supabase={supabase} session={session} isAdmin={isChannelAdmin(session?.user?.email)} canSeeAds={isFelipeTools} ads={data.mlAds || {}} onAdsChange={(next) => setData((current) => ({ ...current, mlAds: next }))} />
+            <MercadoLibreBoard allowsTab={allowsTabOf("mercadolibre")} hiddenTabs={deniedModules} email={session?.user?.email} supabase={supabase} session={session} isAdmin={isChannelAdmin(session?.user?.email)} canSeeAds={isFelipeTools || tabAllowed("mercadolibre", "Publicidad")} ads={data.mlAds || {}} onAdsChange={(next) => setData((current) => ({ ...current, mlAds: next }))} />
           </Suspense>
         )}
         {/* 02/12 (testeo del orquestador): con «Ver como», Stock muestra lo de ese perfil (Clasificar, Se termina, precios) */}
-        {view === "stock" && <StockHub canClasificar={accessAllows(stockAccess, "stock", "Clasificar")} allowsTab={(label) => accessAllows(stockAccess, "stock", label)} deposito3d={viewAllowed("deposito3d") ? <Suspense fallback={<Splash text="Cargando el depósito…" />}><Deposito3D supabase={onlineConfigured && session ? supabase : null} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} puedeEditar={!isExpedition && (previewAccess.role || "admin") === "admin" && puedeEditarPlano3D(session?.user?.email)} quien={logisticaMe} /></Suspense> : null} getFirma={stockAdmin && onlineConfigured && session ? conteoFirma : null} persona={logisticaMe} sectionLinks={sectionTabs.filter(([id]) => id !== "stock").map(([id, label]) => [id, label, () => setView(id)])} supabase={onlineConfigured && session ? supabase : null} isAdmin={stockAdmin} productosKits={stockAdmin && onlineConfigured && session ? <Suspense fallback={<Splash text="Cargando productos y kits…" />}><div className="stock-productos-kits"><h3>Productos de Conteo</h3><ConteoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} pantalla="productos" /><h3>Kits de Dosificado</h3><DosificadoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} soloKits /></div></Suspense> : null} canRanking={stockAdmin || accessAllows(stockAccess, "productos")} canPrices={stockAdmin || accessAllows(stockAccess, "quoter", "Precios y condiciones")} who={String(session?.user?.email || "")} clients={data.clients} runningOut={onlineConfigured && session && (stockAdmin || (accessAllows(stockAccess, "compras") && accessAllows(stockAccess, "stock", "Se termina (columna y filtro)"))) ? <Suspense fallback={<p className="muted">Cargando…</p>}><RunningOutPanel supabase={supabase} /></Suspense> : null} />}
+        {view === "stock" && <StockHub canClasificar={accessAllows(stockAccess, "stock", "Clasificar")} allowsTab={(label) => accessAllows(stockAccess, "stock", label)} deposito3d={viewAllowed("deposito3d") ? <Suspense fallback={<Splash text="Cargando el depósito…" />}><Deposito3D supabase={onlineConfigured && session ? supabase : null} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} puedeEditar={!isExpedition && (previewAccess.role || "admin") === "admin" && puedeEditarPlano3D(session?.user?.email)} quien={logisticaMe} /></Suspense> : null} getFirma={stockAdmin && onlineConfigured && session ? conteoFirma : null} persona={logisticaMe} sectionLinks={sectionTabs.filter(([id]) => id !== "stock").map(([id, label]) => [id, label, () => setView(id)])} supabase={onlineConfigured && session ? supabase : null} isAdmin={stockAdmin} productosKits={(stockAdmin || accessAllows(stockAccess, "stock", "Productos y kits")) && onlineConfigured && session ? <Suspense fallback={<Splash text="Cargando productos y kits…" />}><div className="stock-productos-kits"><h3>Productos de Conteo</h3><ConteoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} pantalla="productos" /><h3>Kits de Dosificado</h3><DosificadoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} soloKits /></div></Suspense> : null} canRanking={stockAdmin || accessAllows(stockAccess, "productos")} canPrices={stockAdmin || accessAllows(stockAccess, "quoter", "Precios y condiciones")} who={String(session?.user?.email || "")} clients={data.clients} runningOut={onlineConfigured && session && (stockAdmin || (accessAllows(stockAccess, "compras") && accessAllows(stockAccess, "stock", "Se termina (columna y filtro)"))) ? <Suspense fallback={<p className="muted">Cargando…</p>}><RunningOutPanel supabase={supabase} /></Suspense> : null} />}
         {view === "gerencia" && (() => {
           const live = onlineConfigured && session ? supabase : null;
           const wait = (text, node) => <Suspense fallback={<Splash text={text} />}>{node}</Suspense>;
@@ -1304,7 +1310,7 @@ export default function App() {
             <Suspense fallback={<Splash text="Cargando mapa…" />}>
               {shownMapTab === "aplicadores" && <MapaCobertura key="aplicadores" clients={companyMapClients} onSetClientType={setClientType} onApplyLocations={applyClientLocations} userEmail={session?.user?.email} />}
               {shownMapTab === "ventas" && <MapaCobertura key="ventas" modo="ventas" clients={companyMapClients} onSetClientType={setClientType} onApplyLocations={applyClientLocations} userEmail={session?.user?.email} />}
-              {shownMapTab === "prospectos" && isFelipeTools && <MapaCobertura key="prospectos" modo="prospectos" prospects={data.prospects || []} clients={[]} onSetClientType={setClientType} onApplyLocations={applyClientLocations} userEmail={session?.user?.email} />}
+              {shownMapTab === "prospectos" && <MapaCobertura key="prospectos" modo="prospectos" prospects={data.prospects || []} clients={[]} onSetClientType={setClientType} onApplyLocations={applyClientLocations} userEmail={session?.user?.email} />}
             </Suspense>
           </>
         )}

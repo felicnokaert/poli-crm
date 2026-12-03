@@ -17,7 +17,15 @@ export const childKey = (module, label) => {
 // 01/12: «deposito3d» es nuevo: no lo ve nadie salvo los administradores hasta que Felipe lo habilite.
 // 02/12: «gerencia» también (una cuenta sin perfil no la ve).
 // 03/12: «tambores» y «fichero» también (antes iban por una lista fija en App.jsx y no figuraban en «Qué ve»).
-export const NEW_MODULES = new Set(['gerencia', 'etiquetas', 'conteo', 'dosificado', 'recibos', 'facturacion', 'compras', 'gastos', 'deposito3d', 'tambores', 'fichero']);
+// 03/12 (Felipe: «sacá los candados»): Prospección también (antes «solo Felipe» por código).
+export const NEW_MODULES = new Set(['gerencia', 'etiquetas', 'conteo', 'dosificado', 'recibos', 'facturacion', 'compras', 'gastos', 'deposito3d', 'tambores', 'fichero', 'prospecting']);
+
+// 03/12 (Felipe: «no me pongas el candado; habilito el módulo según lo que le sirva a cada uno»): lo que antes era
+// «solo Felipe» ya no tiene candado: arranca OCULTO para todos (también para los otros administradores) y se habilita
+// tildándolo en «Qué ve» (module_access = true). Felipe (access.owner) lo ve siempre. Los submódulos de esta lista
+// además están en OPT_IN (poliplast-app-plan.mjs). Lo que era «solo administradores» (Automatizaciones, Productos y
+// kits, Categorías de gastos) va en OPT_IN: los administradores lo ven siempre y al resto se le tilda.
+export const OWNER_KEYS = new Set(['prospecting', 'map.prospectos', 'mercadolibre.dinero', 'fichero']);
 
 // 02/12 (Felipe): Conteo real y Dosificado (elegir quién sos y sumar) son herramientas de Expedición y del jefe de
 // depósito. A nadie más le sirven, ni a los administradores: no les aparecen salvo que se los tilden a mano o miren
@@ -32,8 +40,13 @@ export function accessAllows(access = {}, module, child = '') {
     if (access.role && access.role !== 'admin' && roleHasChange(access.role, module, access.roleChanges)) return roleAllows(access.role, module, access.roleChanges);
     return access.role === 'expedicion' || access.role === 'deposito';
   }
-  if (access.role === 'admin') return true;
+  if (access.role === 'admin') {
+    const key = child ? childKey(module, child) : module;
+    if (child && OWNER_KEYS.has(module) && !accessAllows(access, module)) return false;
+    return !OWNER_KEYS.has(key) || Boolean(access.owner) || overrides[key] === true;
+  }
   if (module === 'profile') return true;
+  if (access.owner && OWNER_KEYS.has(child ? childKey(module, child) : module) && (!child || accessAllows(access, module))) return true;
   // Sin rol asignado (cuentas de antes): ve todo, como hoy; solo cuentan los módulos que se le sacaron.
   const base = module in overrides ? Boolean(overrides[module]) : (access.role ? roleAllows(access.role, module, access.roleChanges) : !NEW_MODULES.has(module));
   if (!base || !child) return base;
@@ -88,7 +101,7 @@ export function newPerson({ email, name, role }) {
 // 30/11 (Felipe): aparecen TODOS los módulos (también los nuevos) y todos sus submódulos, incluidos los que son solo
 // permiso. Se sacan los que no se pueden dar a nadie: Perfil (siempre) y los que son solo de administradores.
 // 03/12: suma las pantallas que no están en el menú lateral (Tambores, Depósito 3D, RRHH, Fichero: QUE_VE_EXTRA) y la
-// nota de cada una («solo Felipe», «además lo controla la base»…). `locked` = no lo decide el perfil (sin casilla).
+// nota de cada una («oculto de fábrica», «además lo controla la base»…). 03/12: sin candados, todo se puede tildar.
 export function moduleTree(groups) {
   const withExtra = groups.map(([group, items]) => [group, [...items, ...QUE_VE_EXTRA.filter(([where, id]) => where === group && !items.some(([itemId]) => itemId === id)).map(([, id, label]) => [id, label])]]);
   return withExtra
@@ -97,7 +110,7 @@ export function moduleTree(groups) {
       .map(([id, label]) => {
         const info = queVeInfo(id);
         return {
-          id, label, note: info?.note || '', locked: Boolean(info?.locked),
+          id, label, note: info?.note || '',
           children: SUBMODULES[id] || [],
           childInfo: Object.fromEntries((SUBMODULES[id] || []).map((child) => [child, queVeInfo(id, childKey(id, child)) || null])),
         };

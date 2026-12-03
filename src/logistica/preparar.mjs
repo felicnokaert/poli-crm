@@ -7,7 +7,7 @@ import { nombreOperario } from './operarios.mjs';
 export const normSku = (sku) => String(sku || '').trim().toUpperCase();
 const limpio = (v) => String(v ?? '').trim();
 // 01/12 (Diego): zonas A, B, C, D y P; los pasillos se numeran dentro de cada zona (A-1, A-2…).
-export const ZONAS = ['A', 'B', 'C', 'D', 'P'];
+export const ZONAS = ['A', 'B', 'C', 'D', 'E', 'P']; // 03/12: orden de fábrica; las zonas reales salen de «Zonas del depósito» (zonas-deposito.mjs)
 // Los nombres cortos de la planilla de Diego son las mismas personas (JUAN MANUEL = Juan, JERE = Jeremías, FACU = Facundo).
 // 02/12: un solo nombre por persona, el de la lista de operarios de Entregas (operarios.mjs).
 export const PREPARADORES = ['Juan', 'Jeremías', 'Facundo', 'Neyen'];

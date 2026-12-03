@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { conteoDb } from "./conteo-db.js";
 import { ubicacionesDe } from "./preparar.mjs";
 import { armarDeposito, colorFamilia } from "./deposito3d.mjs";
+import { useZonasDeposito } from "../hooks/useZonasDeposito.js";
+import { zonasDe } from "./zonas-deposito.mjs";
 import { maquetaPlano, planoBase } from "./deposito3d-plano.mjs";
 import { COLOR_ISO, COLOR_POLIOL, COLOR_TAMBOR, bultosDe, sinMedidas } from "./deposito3d-carga.mjs";
 import { cargarZipnova, conRespaldoZipnova } from "../zipnova.mjs";
@@ -96,9 +98,13 @@ export function Deposito3D({ supabase = null, deposito = "", puedeEditar = false
     return () => { vivo = false; };
   }, [supabase]);
 
-  const modelo = useMemo(() => (datos && !datos.error
-    ? armarDeposito({ conteos: datos.conteos, dep, ubic: datos.ubic, familiaDe: (sku) => datos.familias.get(sku) || "", slotDe: depotSlot })
-    : null), [datos, dep]);
+  // 03/12 (Diego): las zonas de «Zonas del depósito», cada una con su color
+  const zonasHook = useZonasDeposito(supabase);
+  const zonasDep = useMemo(() => zonasDe(zonasHook.config || {}, dep), [zonasHook.config, dep]);
+  const coloresZona = useMemo(() => Object.fromEntries(zonasDep.map((z) => [z.codigo, z.color])), [zonasDep]);
+  const modelo = useMemo(() => (datos && !datos.error && zonasHook.config
+    ? armarDeposito({ conteos: datos.conteos, dep, ubic: datos.ubic, familiaDe: (sku) => datos.familias.get(sku) || "", slotDe: depotSlot, zonasDep })
+    : null), [datos, dep, zonasDep, zonasHook.config]);
   // 02/12: el plano (el guardado o el de fábrica) y lo que dibuja el 3D a partir de él
   const original = useMemo(() => planoBase(dep, medidas, GALPONES[dep] || null), [dep, medidas]);
   const { guardado, guardar, enBase } = usePlanoGuardado(supabase, dep);
@@ -128,17 +134,18 @@ export function Deposito3D({ supabase = null, deposito = "", puedeEditar = false
       </div>
       {!datos ? <p className="muted">Leyendo conteos y ubicaciones…</p> : datos.error ? <p className="form-notice">No se pudo leer la app de conteo ({datos.error}).</p> : (
         <>
-          <p className="small d3-resumen">{modelo.total} productos contados · {modelo.ubicados} con zona y pasillo · {dibujo ? dibujo.sinUbicar : modelo.total - modelo.ubicados} sin ubicar{modelo.total && modelo.ubicados === 0 && (dibujo ? dibujo.sinUbicar : 1) > 0 ? " (todavía no hay zonas y pasillos cargados: se cargan en Etiquetas → Pendientes → Qué falta preparar → Editar)" : ""}</p>
+          <p className="small d3-resumen">{modelo.total} productos contados · {modelo.ubicados} con zona y pasillo · {dibujo ? dibujo.sinUbicar : modelo.total - modelo.ubicados} sin ubicar{modelo.total && modelo.ubicados === 0 && (dibujo ? dibujo.sinUbicar : 1) > 0 ? " (todavía no hay zonas y pasillos asignados: se asignan en Stock → Clasificar)" : ""}</p>
           {puedeEditar && !editando ? <div className="d3-editar-fila"><button type="button" className="secondary" onClick={() => { setEditando(true); setAvisoPlano(""); }}>✏️ Editar el plano</button>{!enBase ? <span className="muted small">(por ahora se guarda en este equipo)</span> : null}{avisoPlano ? <span className="small">{avisoPlano}</span> : null}</div> : null}
           {editando ? (
             <EditorPlano key={`${dep}-${guardado ? "g" : "o"}`} modelo={modelo} plano={plano} original={original} medidas={medidas} guardando={guardando} aviso={avisoPlano}
               onSalir={() => setEditando(false)}
               onGuardar={async (nuevo) => { setGuardando(true); const msg = await guardar(nuevo, quien); setGuardando(false); setAvisoPlano(msg || "Plano guardado."); if (!msg || msg.startsWith("Guardado")) setEditando(false); }} />
           ) : null}
-          <Escena key={`${dep}-${JSON.stringify(plano).length}-${plano.objetos.length}`} plano={dibujo} elegido={elegido} onElegir={setElegido} />
+          <Escena key={`${dep}-${JSON.stringify(plano).length}-${plano.objetos.length}-${JSON.stringify(coloresZona)}`} plano={dibujo} colores={coloresZona} elegido={elegido} onElegir={setElegido} />
           <p className="muted small">Girá con un dedo (o el mouse), acercá con dos dedos (o la rueda) y tocá un pasillo para ver qué hay.</p>
           {actual ? <ListaPasillo pasillo={actual} configDe={configDe} onCerrar={() => setElegido("")} /> : null}
           {/* 02/12: qué es cada color, y lo que falta medir */}
+          {zonasDep.length ? <div className="d3-leyenda d3-leyenda-zonas" aria-label="Zonas">{zonasDep.filter((z) => z.activa).map((z) => <span key={z.codigo} className="d3-ley" title={z.descripcion || undefined}><i className="d3-ley-zona" style={{ background: z.color }} />{z.nombre || `Zona ${z.codigo}`}</span>)}</div> : <p className="muted small">{dep === "mdq" ? "Mar del Plata todavía no tiene zonas cargadas (se cargan en Stock → Clasificar → Zonas del depósito)." : ""}</p>}
           <div className="d3-leyenda" aria-label="Colores">
             <span className="d3-ley"><i style={{ background: COLOR_ISO }} />Tambor isocianato</span>
             <span className="d3-ley"><i style={{ background: COLOR_POLIOL }} />Tambor poliol</span>
@@ -197,7 +204,7 @@ function ListaPasillo({ pasillo, onCerrar, configDe = () => ({}) }) {
 // La escena: se arma con Three.js importado recién acá. Si el equipo no tiene WebGL, queda la lista de pasillos.
 // 02/12: realista (ver deposito3d-escena.js) + modo «Caminar por el pasillo» con la cámara a la altura de una persona.
 const OJOS = 1.65;
-function Escena({ plano, elegido, onElegir }) {
+function Escena({ plano, colores = {}, elegido, onElegir }) {
   const caja = useRef(null);
   const estado = useRef({});
   const [error, setError] = useState("");
@@ -274,7 +281,7 @@ function Escena({ plano, elegido, onElegir }) {
           sol.shadow.bias = -0.0005;
         }
         scene.add(sol, sol.target);
-        const armado = construirEscena(THREE, scene, plano, { oscuro, sombras: !chico });
+        const armado = construirEscena(THREE, scene, plano, { oscuro, sombras: !chico, colores });
         estado.current.marcos = armado.marcos;
         estado.current.pasillos = armado.pasillos;
         // 02/12 (Felipe: «caminar más como Google Maps»): sin flechas. Se entra por el frente a la altura de una persona;

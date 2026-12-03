@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { RECIBOS_TABS } from "./screen-tabs.mjs";
 import { AlertTriangle, ExternalLink } from "lucide-react";
 import { supabase } from "./online.js";
 import { loadRecibosView } from "./recibos-direct.mjs";
@@ -14,7 +15,8 @@ const RecibosBandeja = lazy(() => import("./RecibosBandeja.jsx"));
 // 03/12: «Por revisar» ya SUBE comprobantes, asigna cliente y confirma desde la app (src/RecibosBandeja.jsx); la lectura la
 // hace el motor de PoliRecibos por la API (RECIBOS_API_KEY). Armar la cobranza o emitir recibos todavía se hace en PoliRecibos.
 
-const TABS = [["bandeja", "Por revisar"], ["resumen", "Resumen"], ["cheques", "Cheques"], ["cajas", "Cajas"], ["pagos", "Pagos"]];
+// 03/12: pestañas y permisos en src/screen-tabs.mjs.
+const TABS = RECIBOS_TABS.map((tab) => [tab.id, tab.label]);
 const FORMS = { transferencia: "Transferencia", efectivo: "Efectivo", cheque: "Cheque", echeq: "E-cheq", deposito: "Depósito", retencion: "Retenciones", tarjeta: "Tarjeta", mercadopago: "Mercado Pago" };
 const CHEQUE_STATES = [["en_cartera", "En cartera"], ["depositado", "Depositado"], ["endosado", "Endosado"], ["acreditado", "Acreditado"], ["rechazado", "Rechazado"]];
 const PAGO_STATES = [["pendiente", "Pendiente"], ["confirmado", "Confirmado"], ["recibo_emitido", "Recibo emitido"]];

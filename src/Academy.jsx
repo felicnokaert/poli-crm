@@ -24,6 +24,7 @@ import { ProductGuides } from "./ProductGuides.jsx";
 import { PracticeRoleplay } from "./PracticeRoleplay.jsx";
 import { buildBattlecard } from "./competitor-battlecard.mjs";
 import { Empty, Goal } from "./ui-primitives";
+import { ACADEMY_TABS, visibleTabs } from "./screen-tabs.mjs";
 
 export function QuickReplies({ myChannels }) {
   const replyChannels = myChannels.filter((key) => QUICK_REPLIES[key]);
@@ -150,12 +151,15 @@ export function CompetitorTalk({ supabase }) {
   );
 }
 
-function AcademyBase({ myChannels, interactions, data, setData, supabase, userEmail, technical = null }) {
+function AcademyBase({ myChannels, interactions, data, setData, supabase, userEmail, technical = null, allowsTab = null }) {
   // 22/10 (Felipe): "Preguntar" se sacó porque hacía lo mismo que el asistente (que además razona); el botón
   // de arriba abre el asistente. 5 pestañas: Productos (guías por producto armadas con las fichas, 19/10), Cómo vender (método,
   // objeciones y perfiles), Competencia (cómo hablar de cada uno + la lista), Equipo y Práctica.
   // 30/11 (Felipe): Base técnica es la pestaña «Fichas técnicas» de Academia (un módulo menos).
-  const [section, setSection] = useState(() => { try { const key = sessionStorage.getItem("poliplast-academy-section"); sessionStorage.removeItem("poliplast-academy-section"); return key === "technical" && technical ? key : "products"; } catch { return "products"; } });
+  const [pickedSection, setSection] = useState(() => { try { const key = sessionStorage.getItem("poliplast-academy-section"); sessionStorage.removeItem("poliplast-academy-section"); return key === "technical" && technical ? key : "products"; } catch { return "products"; } });
+  // 03/12: cada pestaña es un permiso de «Qué ve» (src/screen-tabs.mjs); Fichas técnicas además necesita su pantalla.
+  const sections = visibleTabs(ACADEMY_TABS, allowsTab).filter((tab) => tab.id !== "technical" || technical);
+  const section = sections.some((tab) => tab.id === pickedSection) ? pickedSection : sections[0]?.id || "";
   const [sellTopic, setSellTopic] = useState("method");
   const admin = isChannelAdmin(userEmail);
   const felipeNotes = useFelipeNotes(supabase, admin);
@@ -167,13 +171,8 @@ function AcademyBase({ myChannels, interactions, data, setData, supabase, userEm
           <p>Prepará conversaciones, practicá situaciones reales y convertí cada resultado en aprendizaje para el equipo.</p>
           <button type="button" className="secondary" onClick={() => window.dispatchEvent(new CustomEvent("poliplast:open-assistant"))}><Sparkles size={15} /> ¿Tenés una duda? Preguntale al asistente</button>
         </div>
-        <div className="segmented">
-          <button className={section === "products" ? "selected" : ""} onClick={() => setSection("products")}>Productos</button>
-          <button className={section === "sell" ? "selected" : ""} onClick={() => setSection("sell")}>Cómo vender</button>
-          <button className={section === "competition" ? "selected" : ""} onClick={() => setSection("competition")}>Competencia</button>
-          <button className={section === "team" ? "selected" : ""} onClick={() => setSection("team")}>Equipo</button>
-          <button className={section === "practice" ? "selected" : ""} onClick={() => setSection("practice")}>Práctica</button>
-          {technical ? <button className={section === "technical" ? "selected" : ""} onClick={() => setSection("technical")}>Fichas técnicas</button> : null}
+        <div className="segmented" role="tablist" aria-label="Academia">
+          {sections.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={section === tab.id} className={section === tab.id ? "selected" : ""} onClick={() => setSection(tab.id)}>{tab.label}</button>)}
         </div>
       </section>
       {section === "technical" && technical}

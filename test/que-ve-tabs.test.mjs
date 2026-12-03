@@ -1,0 +1,197 @@
+// 03/12 (Felipe: «fijate que los módulos que sumás aparezcan en "Qué ve", porque a veces no los veo»).
+// Esta prueba falla si se suma una pantalla o una barra de pestañas y no se registra en «Qué ve», o si una pestaña
+// registrada ya no existe. Cómo arreglarla: sumar la pestaña en src/screen-tabs.mjs (y dibujarla desde ahí) o, si es un
+// filtro (Período, Moneda, Cuenta…), anotarla en FILTROS de abajo con el motivo.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { loadJsxModule } from './helpers/load-jsx.mjs';
+import { SUBMODULES, OPT_IN, OPT_IN_ROLES, PERMISSION_ONLY, ROLES } from '../src/poliplast-app-plan.mjs';
+import { ADMIN_ONLY, PAUSED_MODULES } from '../src/module-access.mjs';
+import { accessAllows, childKey, moduleTree } from '../src/team-access.mjs';
+import { GERENCIA_SUBMODULES } from '../src/gerencia-tabs.mjs';
+import { ETQ_TABS } from '../src/logistica/etiquetas-tabs.mjs';
+import * as TABS from '../src/screen-tabs.mjs';
+
+const ROOT = new URL('..', import.meta.url).pathname;
+const { NAV_GROUPS, SECTION_TABS } = await loadJsxModule('src/AppSidebar.jsx');
+
+function jsxFiles(dir) {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return jsxFiles(path);
+    return /\.jsx$/.test(name) ? [path] : [];
+  });
+}
+
+// Barras de pestañas (role="tablist") de cada archivo → de qué módulo son. Las que son permisos tienen que salir de
+// src/screen-tabs.mjs (o de la lista de su módulo: Gerencia, Etiquetas) y el archivo tiene que importarla.
+const MODULE_TABLISTS = {
+  'src/Sales.jsx|Ventas': ['sales', 'SALES_TABS'],
+  'src/Tasks.jsx|Tareas y rutina': ['tasks', 'TASKS_TABS'],
+  'src/App.jsx|Clientes': ['clients', 'CLIENTS_TABS'],
+  'src/App.jsx|Tipo de mapa': ['map', 'MAP_TABS'],
+  'src/Prospeccion.jsx|Secciones de Prospección': ['prospecting', 'PROSPECT_GROUPS'],
+  'src/Prospeccion.jsx|`Partes de ${currentGroup.label}`': ['prospecting', 'PROSPECT_GROUPS'],
+  'src/MercadoLibreBoard.jsx|Sección': ['mercadolibre', 'ML_SECTIONS'],
+  'src/MercadoLibreBoard.jsx|currentGroup[1]': ['mercadolibre', 'ML_SECTIONS'],
+  'src/ShopifyBoard.jsx|Sección': ['shopify', 'SHOPIFY_TABS'],
+  'src/ProductHub.jsx|Productos': ['productos', 'PRODUCT_TABS'],
+  'src/StockView.jsx|Vista del stock': ['stock', 'STOCK_TABS'],
+  'src/RecibosNativo.jsx|Recibos': ['recibos', 'RECIBOS_TABS'],
+  'src/Gastos.jsx|Gastos': ['gastos', 'GASTOS_TABS'],
+  'src/Academy.jsx|Academia': ['academy', 'ACADEMY_TABS'],
+  'src/Rrhh.jsx|RRHH': ['rrhh', 'RRHH_TABS'],
+  'src/logistica/Dosificado.jsx|Dosificado': ['dosificado', 'tabs'], // las pestañas llegan filtradas de LogisticaNativo (DOSIF_TABS)
+  'src/logistica/Conteo.jsx|Conteo': ['conteo', 'Administración'],
+  'src/logistica/Etiquetas.jsx|Etiquetas': ['etiquetas', 'visibles'], // etiquetasTabs (etiquetas-tabs.mjs)
+  'src/Facturacion.jsx|Facturación': ['facturacion', 'tabSubs'],
+  'src/EntregasNativa.jsx|Submódulos de Entregas': ['entregas', 'tabSubs'],
+  'src/Gerencia.jsx|Gerencia': ['gerencia', 'tabs'], // gerenciaTabsFor (gerencia-tabs.mjs)
+};
+
+// Barras que NO son permisos (filtros o partes internas de algo que ya tiene su permiso), con el motivo.
+const FILTROS = {
+  'src/Academy.jsx|Cómo vender': 'parte de Academia → Cómo vender',
+  'src/ClientEmails.jsx|Vendedor': 'filtro',
+  'src/Comisiones.jsx|Comisiones': 'parte de Gerencia → Comisiones (la base controla quién la ve)',
+  'src/DailyQueues.jsx|`Hoy: ${title.toLocaleLowerCase(\'es-AR\')}`': 'parte de Prospección → Hoy',
+  'src/Dashboard.jsx|Tipo de alerta': 'filtro',
+  'src/DataSettings.jsx|Secciones de Datos': 'Datos: para quien no es administrador solo hay Respaldo y WhatsApp',
+  'src/DemoModules.jsx|Submódulos': 'maqueta de prueba (usa tabSubs)',
+  'src/Facturacion.jsx|Moneda': 'filtro', 'src/Facturacion.jsx|Período': 'filtro', 'src/Facturacion.jsx|Qué ver': 'filtro',
+  'src/Fichero.jsx|Fichero': 'parte del Fichero (solo Felipe y RRHH)',
+  'src/logistica/ZonasDeposito.jsx|Depósito de las zonas': 'filtro (Villa Domínico / Mar del Plata) dentro de Stock → Clasificar → Zonas del depósito',
+  'src/Gerencia.jsx|Período': 'filtro', 'src/Gerencia.jsx|tab.label': 'partes de cada pestaña de Gerencia (gerenciaTabsFor)',
+  'src/GerenciaAdmin.jsx|Lista': 'filtro', 'src/GerenciaStock.jsx|Grupo': 'filtro',
+  'src/ImprovementCenter.jsx|Canal': 'filtro',
+  'src/MaquetaFrame.jsx|label': 'maqueta de prueba (usa tabSubs)',
+  'src/MercadoLibreBoard.jsx|Cuenta': 'filtro', 'src/MercadoLibreBoard.jsx|Período': 'filtro', 'src/MercadoLibreBoard.jsx|Qué graficar': 'filtro',
+  'src/MlAds.jsx|Cuenta de publicidad': 'filtro', 'src/MlFixPanel.jsx|Qué arreglar': 'filtro',
+  'src/ModulePreview.jsx|`Submódulos de ${module.label}`': 'Cómo queda la app (solo administradores)',
+  'src/OutboxPanel.jsx|Estado de los mails': 'filtro', 'src/PhotoBulkUpload.jsx|Cómo subir las fotos': 'filtro',
+  'src/PriceAdmin.jsx|Precios y condiciones': 'parte de Gerencia → Condiciones (pide Precios y condiciones)',
+  'src/ProductCosts.jsx|Costos': 'solo administradores (costos)',
+  'src/ProductGuides.jsx|Familia': 'filtro',
+  'src/ProductRanking.jsx|Canal': 'filtro', 'src/ProductRanking.jsx|Medida del gráfico': 'filtro', 'src/ProductRanking.jsx|Medida': 'filtro', 'src/ProductRanking.jsx|Período': 'filtro', 'src/ProductRanking.jsx|Qué se ordena': 'filtro',
+  'src/ProspectParts.jsx|Canal del borrador': 'filtro',
+  'src/PurchaseOrders.jsx|Órdenes': 'filtro de órdenes (abiertas, atrasadas…)',
+  'src/QuickReplies.jsx|Tipo de respuesta': 'filtro', 'src/QuoteBuilder.jsx|Lista de precios': 'filtro',
+  'src/ReportProblem.jsx|Filtro': 'filtro', 'src/Rrhh.jsx|Vacaciones': 'filtro',
+  'src/ShopifyBoard.jsx|Estado': 'filtro', 'src/ShopifyBoard.jsx|Filtro': 'filtro', 'src/ShopifyBoard.jsx|Ordenar catálogo': 'filtro', 'src/ShopifyBoard.jsx|Período': 'filtro', 'src/ShopifyBoard.jsx|Qué mostrar': 'filtro',
+  'src/StockView.jsx|Ajustar o revisar': 'parte de Stock → Ajustar / Revisar',
+  'src/Tasks.jsx|Automatizaciones': 'parte de Tareas → Automatizaciones (Mesa de agentes e Ideas)',
+  'src/TechnicalDocuments.jsx|Base técnica': 'parte de Academia → Fichas técnicas',
+  'src/WhatsAppInbox.jsx|Línea de WhatsApp': 'Por revisar (en pausa, solo administradores)',
+  'src/logistica/Deposito3D.jsx|Depósito': 'filtro (Villa Domínico / Mar del Plata)',
+  'src/logistica/Devoluciones.jsx|': 'filtro', 'src/NotificationBell.jsx|': 'filtro de la campanita',
+};
+
+function tablists() {
+  const out = [];
+  for (const path of jsxFiles(join(ROOT, 'src'))) {
+    const file = relative(ROOT, path);
+    const source = readFileSync(path, 'utf8');
+    for (const match of source.matchAll(/<[a-zA-Z]+\b[^<>]*role="tablist"[^<>]*>/g)) {
+      const label = /aria-label=(?:"([^"]*)"|\{((?:[^{}]|\{[^{}]*\})*)\})/.exec(match[0]);
+      out.push(`${file}|${label ? (label[1] ?? label[2]) : ''}`);
+    }
+  }
+  return out;
+}
+
+test('Qué ve: toda barra de pestañas está registrada (permiso o filtro con motivo)', () => {
+  const found = tablists();
+  const missing = found.filter((key) => !(key in MODULE_TABLISTS) && !(key in FILTROS));
+  assert.deepEqual(missing, [], `Barra de pestañas nueva sin registrar en «Qué ve»: sumala en src/screen-tabs.mjs y en MODULE_TABLISTS, o en FILTROS si es un filtro.\n${missing.join('\n')}`);
+  const gone = [...Object.keys(MODULE_TABLISTS), ...Object.keys(FILTROS)].filter((key) => !found.includes(key));
+  assert.deepEqual(gone, [], `Registradas que ya no existen (sacalas de la prueba y de screen-tabs.mjs):\n${gone.join('\n')}`);
+});
+
+test('Qué ve: cada barra de un módulo dibuja su lista (la misma que usa «Qué ve»)', () => {
+  for (const [key, [module, constant]] of Object.entries(MODULE_TABLISTS)) {
+    const file = key.split('|')[0];
+    const source = readFileSync(join(ROOT, file), 'utf8');
+    assert.ok(source.includes(constant), `${file} tiene que dibujar sus pestañas desde ${constant}`);
+    assert.ok((SUBMODULES[module] || []).length > 0, `${module} no tiene pestañas en «Qué ve»`);
+  }
+});
+
+test('Qué ve: SUBMODULES = pestañas reales de cada pantalla (+ permisos que no son pestaña)', () => {
+  const labels = TABS.queLabels;
+  const extra = (module) => TABS.PERMISSION_TABS[module] || [];
+  const expected = {
+    sales: labels(TABS.SALES_TABS), tasks: labels(TABS.TASKS_TABS), clients: labels(TABS.CLIENTS_TABS), map: labels(TABS.MAP_TABS),
+    prospecting: labels(TABS.PROSPECT_TABS), mercadolibre: labels(TABS.ML_TABS), shopify: labels(TABS.SHOPIFY_TABS),
+    productos: labels(TABS.PRODUCT_TABS), stock: [...labels(TABS.STOCK_TABS), ...extra('stock')], recibos: [...labels(TABS.RECIBOS_TABS), ...extra('recibos')],
+    gastos: labels(TABS.GASTOS_TABS), academy: labels(TABS.ACADEMY_TABS), rrhh: labels(TABS.RRHH_TABS), dosificado: labels(TABS.DOSIF_TABS),
+    conteo: labels(TABS.CONTEO_TABS), quoter: extra('quoter'), compras: extra('compras'),
+    gerencia: GERENCIA_SUBMODULES, etiquetas: [...Object.values(ETQ_TABS), 'Productividad del equipo'],
+    entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Entregas parciales'], facturacion: ['Comprobantes (Contabilium)', 'Saldos'],
+  };
+  for (const [module, list] of Object.entries(expected)) assert.deepEqual(SUBMODULES[module], list, module);
+  assert.deepEqual(Object.keys(SUBMODULES).sort(), Object.keys(expected).sort(), 'SUBMODULES tiene módulos sin pantalla registrada (o al revés)');
+  // Las secciones de Mercado Libre usan permisos que existen.
+  const mlKeys = TABS.ML_TABS.map((tab) => tab.id);
+  for (const section of TABS.ML_SECTIONS) assert.ok(mlKeys.includes(section.permission), section.key);
+});
+
+test('Qué ve: toda pantalla del menú y toda pestaña de sección figura (salvo las de administradores y Perfil)', () => {
+  const tree = moduleTree(NAV_GROUPS);
+  const inTree = new Set(tree.flatMap(([, items]) => items.map((item) => item.id)));
+  const screens = new Set([...NAV_GROUPS.flatMap(([, items]) => items.map(([id]) => id)), ...Object.values(SECTION_TABS).flatMap((tabs) => tabs.map(([id]) => id)), 'rrhh']);
+  const outside = [...screens].filter((id) => !inTree.has(id) && id !== 'profile' && !ADMIN_ONLY.includes(id) && !PAUSED_MODULES.includes(id));
+  assert.deepEqual(outside, [], `Pantallas que no aparecen en «Qué ve»: ${outside.join(', ')} (sumalas a QUE_VE_EXTRA en src/screen-tabs.mjs)`);
+  for (const id of ['tambores', 'deposito3d', 'rrhh', 'fichero', 'conteo', 'dosificado', 'gerencia', 'gastos', 'compras']) assert.ok(inTree.has(id), id);
+  // Los submódulos se ven aunque haya uno solo (Presupuestos → Precios y condiciones, Conteo → Administración).
+  const byId = Object.fromEntries(tree.flatMap(([, items]) => items).map((item) => [item.id, item]));
+  assert.deepEqual(byId.quoter.children, ['Precios y condiciones']);
+  assert.deepEqual(byId.conteo.children, ['Administración']);
+  assert.ok(byId.prospecting.locked && byId.fichero.locked, 'lo que no decide el perfil va sin casilla');
+  assert.match(byId.rrhh.note, /base/);
+  assert.match(byId.gerencia.childInfo.Comisiones.note, /base/);
+});
+
+test('Qué ve: los permisos que lee el código existen en SUBMODULES (si no, la casilla no hace nada)', () => {
+  const wrong = [];
+  for (const path of jsxFiles(join(ROOT, 'src')).concat([join(ROOT, 'src/gerencia-tabs.mjs')])) {
+    const source = readFileSync(path, 'utf8');
+    for (const match of source.matchAll(/accessAllows\([^,()]+,\s*["']([a-z0-9]+)["'],\s*["']([^"']+)["']\)/g)) {
+      const [, module, label] = match;
+      if (!(SUBMODULES[module] || []).includes(label)) wrong.push(`${relative(ROOT, path)}: ${module} → «${label}»`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+  for (const key of [...OPT_IN, ...PERMISSION_ONLY, ...Object.keys(OPT_IN_ROLES)]) {
+    const [module, child] = key.split('.');
+    assert.ok((SUBMODULES[module] || []).some((label) => childKey(module, label) === `${module}.${child}`), `clave sin casilla en «Qué ve»: ${key}`);
+  }
+});
+
+test('Perfiles de fábrica: RRHH y Comisiones no para comercial ni Expedición; Tambores para depósito/Expedición/Gerencia', () => {
+  const sees = (role, module, child = '') => accessAllows({ role, overrides: {} }, module, child);
+  for (const role of ['comercial', 'jefe_ventas', 'expedicion']) assert.equal(sees(role, 'rrhh'), false, role);
+  for (const role of ['gerencia', 'administrativo', 'deposito']) assert.equal(sees(role, 'rrhh'), false, `RRHH oculto de fábrica (Felipe 3/12): ${role}`);
+  for (const role of ['comercial', 'jefe_ventas', 'administrativo', 'expedicion', 'deposito']) assert.equal(sees(role, 'gerencia', 'Comisiones'), false, role);
+  assert.equal(sees('gerencia', 'gerencia', 'Comisiones'), true);
+  for (const role of ['expedicion', 'deposito', 'gerencia', 'admin']) assert.equal(sees(role, 'tambores'), true, role);
+  for (const role of ['comercial', 'jefe_ventas', 'administrativo']) assert.equal(sees(role, 'tambores'), false, role);
+  assert.equal(accessAllows({ overrides: {} }, 'tambores'), false, 'sin perfil no ve Tambores (antes la veía por error)');
+  assert.equal(sees('deposito', 'stock', 'Clasificar'), true);
+  assert.equal(sees('gerencia', 'stock', 'Clasificar'), false);
+  assert.equal(sees('deposito', 'stock', 'Full'), false, 'Full arranca apagado');
+  for (const role of ROLES) assert.equal(sees(role.id, 'fichero'), role.id === 'admin', `Fichero: ${role.id}`);
+});
+
+test('Pestañas: lo que se quita en «Qué ve» se oculta en la pantalla', () => {
+  const tasks = TABS.visibleTabs(TABS.TASKS_TABS, (label) => label !== 'Tareas').map((tab) => tab.id);
+  assert.deepEqual(tasks, ['rutina', 'calendario', 'automatizaciones']);
+  const stock = TABS.visibleTabs(TABS.STOCK_TABS, () => false).map((tab) => tab.id);
+  assert.deepEqual(stock, ['hoja', 'deposito3d'], 'la Hoja y Depósito 3D (su propio módulo) no dependen de estas casillas');
+  // David (Gerencia) tenía «Tareas» quitado a mano: ahora se respeta.
+  const david = { role: 'gerencia', overrides: { 'tasks.tareas': false, 'mercadolibre.publicaciones': false } };
+  assert.equal(accessAllows(david, 'tasks', 'Tareas'), false);
+  assert.equal(accessAllows(david, 'mercadolibre', 'Publicaciones (todas, lo que preguntan, Full y SKU)'), false);
+  assert.equal(accessAllows(david, 'mercadolibre', 'Resumen'), true);
+});

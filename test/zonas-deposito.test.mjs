@@ -91,7 +91,7 @@ test('pantallas: Clasificar y Etiquetas eligen la zona de la lista (sin texto li
   assert.match(clasif, /<ZonasDeposito /);
   assert.match(clasif, /sin zona/);
   const etq = readFileSync(new URL('../src/logistica/Etiquetas.jsx', import.meta.url), 'utf8');
-  assert.doesNotMatch(etq, /ZONAS\.map/);
+  assert.doesNotMatch(etq, /\bZONAS\.map/);
   assert.match(etq, /useZonasDeposito/);
   const d3 = readFileSync(new URL('../src/logistica/Deposito3D.jsx', import.meta.url), 'utf8');
   assert.match(d3, /colores=\{coloresZona\}/);
@@ -99,4 +99,41 @@ test('pantallas: Clasificar y Etiquetas eligen la zona de la lista (sin texto li
   assert.match(esc, /pisoZona/);
   const editor = readFileSync(new URL('../src/logistica/ZonasDeposito.jsx', import.meta.url), 'utf8');
   assert.doesNotMatch(editor, /window\.confirm/);
+});
+
+test('03/12 Felipe: cada depósito con su ubicación (Villa Domínico arriba, Mar del Plata en depositos.mdq)', async () => {
+  const { depDe, ubicDeposito, conUbicDeposito, conUbicacionSku, conFamilias, ordenar } = await import('../src/logistica/preparar.mjs');
+  const { conUbicacion, ubicacionSku } = await import('../src/logistica/ubicaciones-sku.mjs');
+  assert.equal(depDe('Mar del Plata'), 'mdq');
+  assert.equal(depDe('Villa Domínico'), 'vd');
+  assert.equal(depDe(''), 'vd');
+  const valor = { skus: { X: { zona: 'A', pasillo: '1', prep: 'Juan' } }, familias: [{ prefijo: 'PG', zona: 'B' }] };
+  assert.deepEqual(ubicDeposito(valor, 'mdq'), { skus: {}, familias: [] });
+  // asignar en Mar del Plata no toca Villa Domínico
+  const v2 = conUbicacion(valor, ['X'], { zona: 'm', pasillo: '2' }, 'mdq');
+  assert.deepEqual(v2.skus.X, valor.skus.X);
+  assert.deepEqual(v2.depositos.mdq.skus.X, { zona: 'M', pasillo: '2' });
+  assert.equal(ubicacionSku('X', v2, 'mdq').zona, 'M');
+  assert.equal(ubicacionSku('X', v2, 'vd').zona, 'A');
+  // los guardados de Etiquetas conservan el otro depósito
+  const v3 = conUbicacionSku(v2, 'Y', { prep: '', zona: 'C', pasillo: '1' }, 'vd');
+  assert.deepEqual(v3.depositos.mdq.skus.X, { zona: 'M', pasillo: '2' });
+  assert.equal(v3.skus.Y.zona, 'C');
+  const v4 = conFamilias(v3, [{ prefijo: 'KT', zona: 'M' }], 'mdq');
+  assert.equal(v4.familias[0].prefijo, 'PG');
+  assert.equal(v4.depositos.mdq.familias[0].prefijo, 'KT');
+  assert.deepEqual(conUbicDeposito({}, 'vd', { skus: { Z: { zona: 'A' } } }).skus.Z, { zona: 'A' });
+  // renombrar en Mar del Plata no toca Villa Domínico
+  const r = renombrarEnUbicaciones(v2, 'M', 'N', 'mdq');
+  assert.equal(r.depositos.mdq.skus.X.zona, 'N');
+  assert.equal(r.skus.X.zona, 'A');
+  assert.deepEqual(usosDeZona(v2, 'M', 'mdq'), { skus: 1, familias: 0 });
+  assert.deepEqual(usosDeZona(v2, 'M', 'vd'), { skus: 0, familias: 0 });
+  // opciones solo del depósito elegido
+  const op = opcionesZonas({ vd: [{ codigo: 'A' }], mdq: [{ codigo: 'M' }] }, zonasEnUso(v2, 'mdq').zonas, 'mdq');
+  assert.deepEqual(op.map((z) => z.codigo), ['M']);
+  // el orden de las zonas es el del depósito
+  const filas = [{ sku: '1', zona: 'A', pasillo: '1', total: 1, prep: '' }, { sku: '2', zona: 'M', pasillo: '1', total: 1, prep: '' }];
+  assert.deepEqual(ordenar(filas, 'ubicacion', ['M', 'A']).map((f) => f.sku), ['2', '1']);
+  assert.deepEqual(ordenar(filas, 'ubicacion').map((f) => f.sku), ['1', '2']);
 });

@@ -3428,3 +3428,4 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 @media (max-width: 420px) {
   .ctb-diff-values { grid-template-columns: minmax(0, 1fr); }
 }
+.ctb-row-chip { margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 600; vertical-align: middle; background: var(--color-blue-cold); color: var(--color-blue-mid); }

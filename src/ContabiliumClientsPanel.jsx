@@ -1,38 +1,28 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { applyContabiliumValues, compareWithContabilium, contactsCsv, contactsForContabilium, ivaLabel } from "./contabilium-clients.mjs";
-import { loadClientesCompras } from "./contabilium-clients-data.js";
 import { adminFetch } from "./admin-api.mjs";
 import { today } from "./app-shared";
 
-// Empresas → Directorio e importar → «Clientes de Contabilium» (3/12, Felipe): la cartera se llena sola (ver
-// src/hooks/useContabiliumClientsSync.js). Acá se ve cuándo corrió, las DIFERENCIAS de lo fiscal entre la app y
+// Empresas → Directorio e importar → «Clientes de Contabilium» (3/12, Felipe): Empresas muestra en vivo los clientes de
+// Contabilium (src/hooks/useClientesCompras.js + contabiliumView). Acá se ve cuándo corrió, las DIFERENCIAS de lo fiscal entre la app y
 // Contabilium (nada se pisa sin elegirlo) y los teléfonos/mails que la app tiene y Contabilium no («Para cargar en
 // Contabilium»: copiar o CSV; cargarlos directo está apagado hasta el OK de Felipe).
 const SHOW = 40;
 const when = (iso) => (iso ? new Date(iso).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
 const shown = (field, value) => (field === "ivaCondition" ? `${value} · ${ivaLabel(value)}` : value);
 
-export function ContabiliumClientsPanel({ data, setData, supabase, sync, isAdmin = false }) {
-  const [rows, setRows] = useState(null);
-  const [error, setError] = useState("");
+export function ContabiliumClientsPanel({ data, setData, source, viewClients = [], isAdmin = false }) {
+  const rows = source?.at ? source.rows : null;
+  const error = source?.error || "";
   const [message, setMessage] = useState("");
   const [showAllDiffs, setShowAllDiffs] = useState(false);
   const [showAllContacts, setShowAllContacts] = useState(false);
   const [pushing, setPushing] = useState("");
-  const clients = data.clients || [];
-  const info = data.contabiliumClientsSync;
-
-  useEffect(() => {
-    let alive = true;
-    if (!supabase?.from) return undefined;
-    loadClientesCompras(supabase).then((list) => { if (alive) setRows(list); }).catch((failure) => { if (alive) setError(failure?.message || String(failure)); });
-    return () => { alive = false; };
-  }, [supabase, info?.stamp]);
-
-  const diffs = useMemo(() => (rows ? compareWithContabilium(clients, rows, data.contabiliumKept || {}) : []), [clients, rows, data.contabiliumKept]);
-  const toLoad = useMemo(() => (rows ? contactsForContabilium(clients, rows) : []), [clients, rows]);
-  const linked = useMemo(() => clients.filter((client) => client.contabilium?.fichas?.length).length, [clients]);
+  const diffs = useMemo(() => (rows ? compareWithContabilium(viewClients, rows, data.contabiliumKept || {}) : []), [viewClients, rows, data.contabiliumKept]);
+  const toLoad = useMemo(() => (rows ? contactsForContabilium(viewClients, rows) : []), [viewClients, rows]);
+  const linked = useMemo(() => viewClients.filter((client) => !client.virtual && client.contabilium?.fichas?.length).length, [viewClients]);
+  const onlyThere = useMemo(() => viewClients.filter((client) => client.virtual).length, [viewClients]);
 
   function applyFromContabilium(list) {
     setData((current) => ({ ...current, clients: applyContabiliumValues(current.clients || [], list) }));
@@ -71,23 +61,23 @@ export function ContabiliumClientsPanel({ data, setData, supabase, sync, isAdmin
     <section className="panel ctb-clients">
       <div className="panel-head">
         <div>
-          <span className="eyebrow">Automático · todos los días</span>
+          <span className="eyebrow">Automático · en vivo</span>
           <h2>Clientes de Contabilium</h2>
-          <p>Los clientes que compraron en las 4 empresas se suman solos a tu cartera. Lo fiscal (razón social, CUIT, IVA, domicilio) viene de Contabilium; tus notas, etapa y contactos no se tocan. Nada se borra.</p>
+          <p>Los clientes que compraron en las 4 empresas aparecen solos en Empresas, marcados «de Contabilium». Pasan a tu cartera recién cuando anotás algo (nota, etapa, tarea, contacto). Lo fiscal viene de Contabilium; tus notas, etapa y contactos no se tocan. Nada se borra.</p>
         </div>
-        <button type="button" className="secondary" disabled={sync?.running} onClick={() => sync?.run?.({ force: true })}>
-          <RefreshCw size={15} /> {sync?.running ? "Actualizando…" : "Actualizar ahora"}
+        <button type="button" className="secondary" disabled={source?.loading} onClick={() => source?.refresh?.({ force: true })}>
+          <RefreshCw size={15} /> {source?.loading ? "Actualizando…" : "Actualizar ahora"}
         </button>
       </div>
       <div className="ctb-clients-stats">
-        <div><strong>{linked}</strong><span>empresas vinculadas</span></div>
-        <div><strong>{info?.added ?? "—"}</strong><span>sumadas la última vez</span></div>
+        <div><strong>{linked}</strong><span>de tu cartera vinculadas</span></div>
+        <div><strong>{onlyThere}</strong><span>solo en Contabilium</span></div>
         <div><strong>{diffs.length}</strong><span>diferencias para revisar</span></div>
         <div><strong>{toLoad.length}</strong><span>datos para Contabilium</span></div>
       </div>
       <p className="muted small">
-        {info?.at ? `Última actualización: ${when(info.at)} · ${info.fichas} fichas leídas · ${info.updated} empresas al día.` : "Todavía no corrió en esta cuenta."}
-        {sync?.error || error ? ` No se pudo leer Contabilium: ${sync?.error || error}` : ""}
+        {source?.at ? `Leído: ${when(source.at)} · ${source.rows.length} fichas con compras.` : source?.loading ? "Leyendo…" : "Todavía no se leyó."}
+        {error ? ` No se pudo leer Contabilium: ${error}` : ""}
       </p>
 
       <h3>Diferencias: app vs. Contabilium</h3>

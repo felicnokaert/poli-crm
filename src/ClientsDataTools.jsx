@@ -8,7 +8,7 @@ import { today } from "./app-shared";
 
 // Empresas → «Directorio e importar» (27/11, Felipe: el directorio y la importación de clientes van en su módulo, no en
 // Datos). Mismo directorio compartido (shared_companies) y mismo importador/exportador CSV que antes estaban en Datos.
-export function ClientsDataTools({ data, setData, supabase, session, online, contabiliumSync = null, isAdmin = false }) {
+export function ClientsDataTools({ data, setData, supabase, session, online, clientesCompras = null, viewClients = null, isAdmin = false }) {
   const [exportFamily, setExportFamily] = useState("Todas");
   const [pending, setPending] = useState(null);
   const [message, setMessage] = useState({ text: "", error: false });
@@ -50,7 +50,7 @@ export function ClientsDataTools({ data, setData, supabase, session, online, con
 
   return (
     <div className="content-stack">
-      {online && <ContabiliumClientsPanel data={data} setData={setData} supabase={supabase} sync={contabiliumSync} isAdmin={isAdmin} />}
+      {online && <ContabiliumClientsPanel data={data} setData={setData} source={clientesCompras} viewClients={viewClients || data.clients || []} isAdmin={isAdmin} />}
       {online && <SharedDirectory supabase={supabase} session={session} clients={clients} setClients={(next) => setData((current) => ({ ...current, clients: next }))} />}
       <section className="panel">
         <div className="panel-head">
@@ -72,7 +72,7 @@ export function ClientsDataTools({ data, setData, supabase, session, online, con
           <article>
             <Upload size={24} />
             <h3>Importar clientes CSV</h3>
-            <p>Ya no hace falta para los clientes de Contabilium (se suman solos). Sirve para otras planillas: primero muestra una vista previa, deduplica por CUIT y empresa y nunca fusiona en silencio un teléfono compartido.</p>
+            <p>Ya no hace falta para los clientes de Contabilium (aparecen solos en Empresas). Sirve para otras planillas: primero muestra una vista previa, deduplica por CUIT y empresa y nunca fusiona en silencio un teléfono compartido.</p>
             <label className="secondary upload-button">
               Analizar CSV
               <input type="file" accept="text/csv,.csv" onChange={importClients} />

@@ -7,7 +7,8 @@
 //    ficha va sola.
 //  - Se empareja con la cartera por: id de ficha ya vinculada → CUIT → nombre (sin acentos, S.A., SRL, en cualquier
 //    orden; solo si la empresa de la cartera no tiene OTRO CUIT). Nunca se inventa una coincidencia.
-//  - Lo nuevo se SUMA (id fijo «ctb-…», así no se duplica entre computadoras). Lo que la persona borró no vuelve.
+//  - Lo que no está en la cartera se MUESTRA como fila «de Contabilium» (id fijo «ctb-…»): no se copia al espacio de
+//    trabajo hasta que alguien la usa. Lo que la persona borró no vuelve.
 //  - Nada se borra ni se pisa sin comparar: lo fiscal vacío en la app se completa solo; si la app tiene OTRO valor, queda
 //    como diferencia para revisar (compareWithContabilium) y la persona elige «Usar el de Contabilium» o «Dejar el de la app».
 //  - Lo comercial (notas, etapa, temperatura, contactos, vendedor, familia) lo manda la app y nunca se toca. Solo si la
@@ -116,7 +117,6 @@ function summaryOf(group, today) {
   };
 }
 
-const sameSummary = (a = {}, b = {}) => JSON.stringify({ ...a, syncedAt: undefined }) === JSON.stringify({ ...b, syncedAt: undefined });
 const hasPhone = (client) => clientContacts(client).some((contact) => digits(contact.phone || contact.whatsappId).length >= 6) || digits(client.phone).length >= 6;
 const hasEmail = (client) => clientContacts(client).some((contact) => /@/.test(contact.email || '')) || /@/.test(client.email || '');
 
@@ -150,7 +150,7 @@ export function findMatch(group, clients, indexes = buildIndexes(clients), claim
   return null;
 }
 
-function newClient(group, { today, stamp }) {
+function newClient(group, { today }) {
   let client = {
     id: clientIdFor(group.key),
     company: group.razon_social || `Cliente ${group.fichas[0]}`,
@@ -167,66 +167,73 @@ function newClient(group, { today, stamp }) {
     pipelineActive: false,
     sourceType: purchaseState(group.ultimaCompra, today) === 'perdido' ? 'Cliente histórico' : 'Cliente activo',
     source: SOURCE,
-    contabilium: { ...summaryOf(group, today), syncedAt: stamp },
-    createdAt: stamp,
-    updatedAt: stamp,
+    contabilium: summaryOf(group, today),
   };
   for (const key of Object.keys(client)) if (client[key] === '') delete client[key];
-  if (group.telefono || group.email) client = withClientContact(client, { name: '', phone: group.telefono, email: group.email, source: SOURCE });
+  if (group.telefono || group.email) client = withClientContact(client, { id: `${client.id}-contacto`, name: '', phone: group.telefono, email: group.email, source: SOURCE });
   return client;
 }
 
 /**
- * Suma y actualiza la cartera con las filas de clientes_compras.
- * @returns {{ clients, added, updated, linked, skippedDeleted, filled }}
+ * Vista de Empresas (3/12, ajuste del orquestador): NO se copia nada al espacio de trabajo. Devuelve la UNIÓN de la
+ * cartera propia + los clientes de Contabilium que no están en ella, leídos en vivo de clientes_compras:
+ *  - empresas propias emparejadas (ficha, CUIT, nombre): se muestran con el resumen de compras (client.contabilium) y
+ *    lo fiscal que les falta completado SOLO en pantalla (nada se guarda hasta que la persona edite esa empresa);
+ *  - clientes de Contabilium sin empresa propia: filas «de Contabilium» (virtual: true, id fijo ctb-…). Recién cuando
+ *    alguien hace algo con una (nota, etapa, tarea, conversación, contacto) se guarda en su espacio con ese mismo id.
+ * Lo que la persona borró de su cartera no vuelve a aparecer.
+ * @returns {{ list, virtualById: Map, matched: number, virtual: number }}
  */
-export function mergeContabiliumClients(clients = [], rows = [], { deletedIds = [], today = new Date().toISOString().slice(0, 10), now = new Date().toISOString() } = {}) {
-  const next = [...clients];
+export function contabiliumView(clients = [], rows = [], { deletedIds = [], today = new Date().toISOString().slice(0, 10) } = {}) {
+  const list = [...clients];
+  if (!rows?.length) return { list, virtualById: new Map(), matched: 0, virtual: 0 };
   const deleted = new Set(deletedIds);
-  const ids = new Set(next.map((client) => client.id));
-  const indexes = buildIndexes(next);
+  const ids = new Set(clients.map((client) => client.id));
+  const indexes = buildIndexes(clients);
   const claimed = new Set();
-  let added = 0, updated = 0, linked = 0, skippedDeleted = 0, filled = 0;
+  const overlays = new Map();
+  const virtualById = new Map();
   for (const group of groupRows(rows)) {
-    const match = findMatch(group, next, indexes, claimed);
+    const match = findMatch(group, clients, indexes, claimed);
     if (!match) {
       const id = clientIdFor(group.key);
-      if (deleted.has(id)) { skippedDeleted += 1; continue; }
-      if (ids.has(id)) continue;
-      const client = newClient(group, { today, stamp: now });
-      next.push(client);
-      ids.add(id);
-      const index = next.length - 1;
-      for (const ficha of group.fichas) indexes.byFicha.set(ficha, index);
-      if (group.cuit) indexes.byCuit.set(group.cuit, index);
-      added += 1;
+      if (deleted.has(id) || ids.has(id) || virtualById.has(id)) continue;
+      virtualById.set(id, { ...newClient(group, { today }), virtual: true });
       continue;
     }
     if (match.by === 'nombre') claimed.add(match.index);
-    const current = next[match.index];
-    let client = { ...current };
-    let changed = false;
-    if (!current.contabilium) linked += 1;
-    // Completar lo fiscal vacío (sin comparación: no se pisa nada).
-    for (const [field, column] of [...FISCAL_FIELDS.map(([f, c]) => [f, c]), ...FILL_ONLY]) {
-      const incoming = column === 'cuit' ? group.cuit : column === 'condicion_iva' ? group.condicion_iva : group[column];
-      if (incoming && !text(client[field])) { client[field] = incoming; changed = true; filled += 1; }
-    }
-    // Contacto: solo si la empresa no tiene NINGÚN teléfono / mail.
-    if (group.telefono && !hasPhone(client)) { client = withClientContact(client, { name: '', phone: group.telefono, source: SOURCE }); changed = true; filled += 1; }
-    if (group.email && !hasEmail(client)) { client = withClientContact(client, { name: '', email: group.email, source: SOURCE }); changed = true; filled += 1; }
+    const base = overlays.get(match.index) || clients[match.index];
     const summary = summaryOf(group, today);
-    const previousFichas = current.contabilium?.fichas || [];
-    summary.fichas = [...new Set([...previousFichas, ...summary.fichas])];
-    if (!sameSummary(current.contabilium, summary)) { client.contabilium = { ...summary, syncedAt: now }; changed = true; }
-    if (changed) {
-      client.updatedAt = now;
-      next[match.index] = client;
-      for (const ficha of summary.fichas) indexes.byFicha.set(ficha, match.index);
-      updated += 1;
+    const prev = base.contabilium?.fichas || [];
+    const overlay = { ...base, contabilium: { ...(base.contabilium || {}), ...summary, fichas: [...new Set([...prev, ...summary.fichas])] } };
+    for (const [field, column] of [...FISCAL_FIELDS.map(([f, c]) => [f, c]), ...FILL_ONLY]) {
+      const incoming = column === 'cuit' ? group.cuit : group[column];
+      if (incoming && !text(overlay[field])) overlay[field] = incoming;
     }
+    overlays.set(match.index, overlay);
   }
-  return { clients: next, added, updated, linked, skippedDeleted, filled };
+  for (const [index, overlay] of overlays) list[index] = overlay;
+  for (const client of virtualById.values()) list.push(client);
+  return { list, virtualById, matched: overlays.size, virtual: virtualById.size };
+}
+
+// Para guardar una fila «de Contabilium» en el espacio de la persona (cuando la usa): sin la marca de virtual.
+export const materialize = (client, now = new Date().toISOString()) => {
+  const { virtual: _virtual, ...rest } = client || {};
+  return { ...rest, createdAt: rest.createdAt || now, updatedAt: now };
+};
+
+// Si alguna tarea, conversación, oportunidad o venta apunta a una fila «de Contabilium» que todavía no está en la
+// cartera, se la agrega (con su id fijo). Devuelve el mismo estado si no hace falta nada.
+export function ensureReferencedClients(state = {}, virtualById = new Map(), now = new Date().toISOString()) {
+  if (!virtualById.size) return state;
+  const have = new Set((state.clients || []).map((client) => client.id));
+  const missing = new Set();
+  for (const collection of ['tasks', 'interactions', 'opportunities', 'sales']) {
+    for (const item of state[collection] || []) if (item?.clientId && !have.has(item.clientId) && virtualById.has(item.clientId)) missing.add(item.clientId);
+  }
+  if (!missing.size) return state;
+  return { ...state, clients: [...(state.clients || []), ...[...missing].map((id) => materialize(virtualById.get(id), now))] };
 }
 
 /**
@@ -238,6 +245,7 @@ export function compareWithContabilium(clients = [], rows = [], kept = {}) {
   const groups = new Map(groupRows(rows).flatMap((group) => group.fichas.map((ficha) => [ficha, group])));
   const out = [];
   for (const client of clients) {
+    if (client.virtual) continue;
     const fichas = client.contabilium?.fichas || [];
     const group = fichas.map((ficha) => groups.get(ficha)).find(Boolean);
     if (!group) continue;
@@ -268,6 +276,7 @@ export function contactsForContabilium(clients = [], rows = []) {
   const byFicha = new Map(rows.map((row) => [fichaKey(row), row]));
   const out = [];
   for (const client of clients) {
+    if (client.virtual) continue;
     const fichas = client.contabilium?.fichas || [];
     if (!fichas.length) continue;
     const contacts = clientContacts(client);

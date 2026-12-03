@@ -22,7 +22,7 @@ function ClientsBase({ clients, query, setQuery, onOpenClient, onMergeClients, m
   const duplicateCandidates = useMemo(
     // Las empresas del directorio del equipo (las trae cada uno, o quedaron de una copia) las depura
     // Felipe en su cuenta: al resto no se le piden "posibles duplicados" que no son suyos.
-    () => applyDuplicateReviewDecisions(detectDuplicateClientCandidates(clients.filter((client) => client.source !== "Directorio del equipo")), duplicateReviewDecisions),
+    () => applyDuplicateReviewDecisions(detectDuplicateClientCandidates(clients.filter((client) => client.source !== "Directorio del equipo" && !client.virtual)), duplicateReviewDecisions),
     [clients, duplicateReviewDecisions],
   );
   const duplicateCounts = duplicateCandidates.reduce(
@@ -71,7 +71,7 @@ function ClientsBase({ clients, query, setQuery, onOpenClient, onMergeClients, m
   const paged = visible.slice((safePage - 1) * pageSize, safePage * pageSize);
   useEffect(() => setPage(1), [query, family, portfolio, contact, review, purchases]);
   // 3/12 (Felipe): las empresas sin mail ni teléfono se avisan para completarlas; no se bloquea nada.
-  const withoutContact = useMemo(() => clients.filter(lacksPhoneAndEmail).length, [clients]);
+  const withoutContact = useMemo(() => clients.filter((client) => !client.virtual && lacksPhoneAndEmail(client)).length, [clients]);
   const fromContabilium = useMemo(() => clients.filter((client) => client.contabilium?.ultimaCompra).length, [clients]);
   return (
     <section className="panel">
@@ -149,12 +149,12 @@ function ClientsBase({ clients, query, setQuery, onOpenClient, onMergeClients, m
       </div>
       {withoutContact > 0 && contact !== "Sin mail ni teléfono" && (
         <div className="form-notice client-contact-notice">
-          <span>{withoutContact === 1 ? "1 empresa no tiene" : `${withoutContact} empresas no tienen`} ni mail ni teléfono. Completalos cuando puedas (al dar de alta una nueva ya se piden).</span>
+          <span>{withoutContact === 1 ? "1 empresa de tu cartera no tiene" : `${withoutContact} empresas de tu cartera no tienen`} ni mail ni teléfono. Completalos cuando puedas (al dar de alta una nueva ya se piden).</span>
           <button type="button" className="secondary" onClick={() => { setContact("Sin mail ni teléfono"); setReview("Todos"); }}>Ver cuáles</button>
         </div>
       )}
       {fromContabilium === 0 && purchases !== "Todas" && (
-        <p className="muted small">Todavía no hay datos de compras de Contabilium en tu cartera: se suman solos al abrir la app (Empresas → Directorio e importar muestra el estado).</p>
+        <p className="muted small">Todavía no llegaron los datos de compras de Contabilium (se leen solos al abrir la app; Directorio e importar muestra el estado).</p>
       )}
       {showDuplicates && (
         <div className="duplicate-review">
@@ -256,7 +256,7 @@ function ClientsBase({ clients, query, setQuery, onOpenClient, onMergeClients, m
                   {client.company.slice(0, 2).toUpperCase()}
                 </div>
                 <div>
-                  <strong>{client.company}</strong>
+                  <strong>{client.company}{client.virtual ? <small className="ctb-row-chip" title="Viene de Contabilium: pasa a tu cartera cuando anotás algo">de Contabilium</small> : null}</strong>
                   <span>
                     {client.contact ||
                       client.phone ||

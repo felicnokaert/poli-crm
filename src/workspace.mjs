@@ -165,9 +165,8 @@ export function mergeWorkspaceState(local = EMPTY_STATE, remote = EMPTY_STATE) {
     ...(local.commissionFloor || remote.commissionFloor ? { commissionFloor: local.commissionFloor || remote.commissionFloor } : {}),
     // Nombres de los vendedores de Contabilium (IDVendedor → persona), los pone un administrador en Empresas → Sin mail.
     ...(local.contabiliumVendors || remote.contabiliumVendors ? { contabiliumVendors: { ...(remote.contabiliumVendors || {}), ...(local.contabiliumVendors || {}) } } : {}),
-    // 3/12: clientes automáticos de Contabilium. Última sincronización (gana la más nueva) y las diferencias fiscales
-    // en las que la persona eligió «Dejar el de la app» (se juntan; por empresa y campo gana este navegador).
-    ...(local.contabiliumClientsSync || remote.contabiliumClientsSync ? { contabiliumClientsSync: String(local.contabiliumClientsSync?.at || '') >= String(remote.contabiliumClientsSync?.at || '') ? (local.contabiliumClientsSync || remote.contabiliumClientsSync) : remote.contabiliumClientsSync } : {}),
+    // 3/12: clientes de Contabilium. Diferencias fiscales en las que la persona eligió «Dejar el de la app» (se juntan;
+    // por empresa y campo gana este navegador).
     ...(local.contabiliumKept || remote.contabiliumKept ? { contabiliumKept: mergeKept(remote.contabiliumKept, local.contabiliumKept) } : {}),
     ...(local.weeklyTargets || remote.weeklyTargets ? { weeklyTargets: local.weeklyTargets || remote.weeklyTargets } : {}),
     ...(local.welcomeDismissed || remote.welcomeDismissed ? { welcomeDismissed: true } : {}),

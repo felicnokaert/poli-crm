@@ -82,7 +82,7 @@ function cartel(THREE, texto, { ancho = 1.6, rojo = false } = {}) {
  * Arma la escena. plano = maqueta(...) (racks con sus cajas en metros). Devuelve lo que hace falta para tocar, marcar y
  * recorrer los pasillos.
  */
-export function construirEscena(THREE, scene, plano, { oscuro = false, sombras = true } = {}) {
+export function construirEscena(THREE, scene, plano, { oscuro = false, sombras = true, colores = {} } = {}) {
   const { hormigon, perforada } = texturas(THREE);
   const recursos = [hormigon, perforada];
   // Piso de hormigón
@@ -97,7 +97,7 @@ export function construirEscena(THREE, scene, plano, { oscuro = false, sombras =
   scene.add(piso);
 
   // Contar piezas para las instancias
-  let nCol = 0; let nLar = 0; let nTrav = 0; let nPallet = 0; let nCaja = 0; let nBidon = 0; let nLinea = 0;
+  let nPiso = 0; let nCol = 0; let nLar = 0; let nTrav = 0; let nPallet = 0; let nCaja = 0; let nBidon = 0; let nLinea = 0;
   for (const r of plano.racks) {
     // 02/12: con carga real se cuentan los tambores y cajas de verdad; sin carga, los 4 de siempre
     const contar = (b) => { nPallet += 1; if (b.carga) { for (const it of b.carga) { if (it.forma === 'tambor') nBidon += 1; else nCaja += 1; } } else if (QUIMICOS.test(b.familia)) nBidon += 4; else nCaja += 4; };
@@ -107,6 +107,7 @@ export function construirEscena(THREE, scene, plano, { oscuro = false, sombras =
     nLar += r.modulos * r.niveles * 2;
     nTrav += (r.modulos + 1) * Math.max(1, Math.round(r.alto / 1)) * 2; // horizontal + diagonal por tramo de 1 m
     nLinea += r.vacio && !r.tocable ? 0 : 2;
+    if (colores[r.zona]) nPiso += 1;
     for (const b of r.cajas) contar(b);
   }
   const m4 = new THREE.Matrix4();
@@ -141,6 +142,9 @@ export function construirEscena(THREE, scene, plano, { oscuro = false, sombras =
   const bidones = inst(cilindro, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 }), nBidon);
   const lineas = inst(caja, new THREE.MeshBasicMaterial({ color: 0xfacc15 }), nLinea);
   lineas.castShadow = false;
+  // 03/12 (Diego): cada zona pintada en el piso con su color («Zonas del depósito»)
+  const pisoZona = inst(caja, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: oscuro ? 0.45 : 0.35, depthWrite: false }), nPiso);
+  pisoZona.castShadow = false; pisoZona.receiveShadow = false;
   const color = new THREE.Color();
   const carton = new THREE.Color(0xc8a272);
 
@@ -222,6 +226,18 @@ export function construirEscena(THREE, scene, plano, { oscuro = false, sombras =
     if (conEstructura && (r.tocable || !r.vacio)) {
       for (const x of [r.x - 0.12, r.x + r.ancho + 0.12]) pon(lineas, lineas.count++, x, y0 + 0.006, z0 + r.largo / 2, 0.08, 0.01, r.largo + 0.4);
     }
+    if (colores[r.zona] && r.tipo !== 'piso') {
+      const i = pisoZona.count++;
+      pon(pisoZona, i, r.x + r.ancho / 2, y0 + 0.004, z0 + r.largo / 2, r.ancho + 0.5, 0.008, r.largo + 0.5);
+      pisoZona.setColorAt(i, color.set(colores[r.zona]));
+    } else if (colores[r.zona]) {
+      const xs = r.cajas.map((b) => b.x); const zs = r.cajas.map((b) => b.z);
+      const i = pisoZona.count++;
+      const x0 = xs.length ? Math.min(...xs) - 0.7 : r.x; const x1 = xs.length ? Math.max(...xs) + 0.7 : r.x + r.ancho;
+      const zA = zs.length ? Math.min(...zs) - 0.8 : z0; const zB = zs.length ? Math.max(...zs) + 0.8 : z0 + r.largo;
+      pon(pisoZona, i, (x0 + x1) / 2, y0 + 0.004, (zA + zB) / 2, x1 - x0, 0.008, zB - zA);
+      pisoZona.setColorAt(i, color.set(colores[r.zona]));
+    }
     // Caja invisible para tocar el rack entero
     const zona = new THREE.Mesh(caja, pick);
     const anchoToque = r.tipo === 'piso' ? Math.max(...r.cajas.map((b) => b.x)) - r.x + 0.6 : r.ancho + 0.2;
@@ -263,7 +279,7 @@ export function construirEscena(THREE, scene, plano, { oscuro = false, sombras =
     }
     giro = null;
   }
-  for (const mesh of [columnas, largueros, travesanos, madera, cajas, bidones, lineas]) { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; mesh.computeBoundingSphere(); }
+  for (const mesh of [columnas, largueros, travesanos, madera, cajas, bidones, lineas, pisoZona]) { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; mesh.computeBoundingSphere(); }
   // Carteles de zona colgando, más grandes y rojos
   for (const e of plano.etiquetas) {
     const cart = cartel(THREE, e.texto, { ancho: 2.6, rojo: true });

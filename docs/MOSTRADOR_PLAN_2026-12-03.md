@@ -152,3 +152,19 @@ borradores o emite directo (con CAE). Para saberlo hace falta UNA prueba con OK 
 un cliente de confianza, `RefExterna` del pedido de mostrador; Felipe lo mira en Contabilium y lo borra o lo emite. Si
 sale emitido, se frena todo (una factura emitida solo se anula con nota de crédito). Antes de esa prueba hace falta:
 el id interno del punto de venta 0011 (no es «0011»), el `IdConcepto` de cada SKU y el `IdCliente` por CUIT.
+
+## 11. Caja solo en efectivo, pesos y dólares (3/12, noche)
+
+Felipe: el cobro de mostrador es SOLO EN EFECTIVO, con dos cajas en Mar del Plata (Resinplast). En el pedido se elige
+moneda (Pesos / Dólares) y monto; va a «Caja Resinplast MdP (pesos)» o «Caja Resinplast MdP (dólares)». Si esa caja
+existe en Cobros → Cajas (mismo nombre y moneda), el movimiento se anota también en `recibos.movimientos_caja`
+(concepto «cobro»; en dólares con el `tipo_cambio` BNA del momento). Al 3/12 `recibos.cajas` está vacía. Para crearlas
+(NO ejecutado; con OK de Felipe, saldo inicial real):
+
+```sql
+insert into recibos.cajas (nombre, tipo, moneda, unidad_id, responsable, saldo_inicial, saldo_inicial_fecha, orden, activa, notas)
+select t.nombre, 'caja', t.moneda, (select id from recibos.unidades_negocio where codigo = 'POLIPLAST'), 'Ezequiel', 0, current_date, t.orden, true,
+       'Mostrador Resinplast Mar del Plata (efectivo)'
+from (values ('Caja Resinplast MdP (pesos)', 'ARS', 1), ('Caja Resinplast MdP (dólares)', 'USD', 2)) as t(nombre, moneda, orden)
+where not exists (select 1 from recibos.cajas c where c.nombre = t.nombre);
+```

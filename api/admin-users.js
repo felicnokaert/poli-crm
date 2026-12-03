@@ -29,6 +29,7 @@ import { gerenciaConfigAdmin } from '../lib/gerencia-config.mjs';
 import { pricingEngineAdmin } from '../lib/pricing-engine.mjs';
 import { db as storeFor } from '../lib/mercadolibre.mjs';
 import { feriadosHandler } from '../lib/feriados.mjs';
+import { bcraAdmin } from '../lib/bcra.mjs';
 import { shopifyAdmin, shopifyCron } from '../lib/shopify.mjs';
 import { etiquetasHandler } from '../lib/etiquetas.mjs';
 import { mlMensajesCron, mlReclamosAdmin, mlReclamosCron } from '../lib/ml-reclamos.mjs';
@@ -190,6 +191,8 @@ export default async function handler(request, response) {
     : action === 'ai-exam' ? await examAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'agents' ? await agentsAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'training' ? await trainingAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
+    // 3/12: semáforo de CUIT (Central de Deudores del BCRA), todo el equipo menos expedición; caché en bcra_deudores.
+    : action === 'bcra' ? await bcraAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser })
     : action === 'assistant' ? await assistantAi(request)
     : await deleteUser(request);
   return response.status(result?.status || 500).json(result?.body ?? { error: 'La acción no devolvió respuesta.' });

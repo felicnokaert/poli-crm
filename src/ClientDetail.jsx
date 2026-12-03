@@ -1,4 +1,7 @@
 import { CustomerBasePanel } from "./CustomerBasePanel.jsx";
+import { BcraStatus } from "./BcraStatus.jsx";
+import { PURCHASE_STATES, clientPurchaseState, ivaLabel } from "./contabilium-clients.mjs";
+import { arToday } from "./ar-date.mjs";
 import { MissingEmailNotice } from "./ClientEmails.jsx";
 import { useEffect, useState } from "react";
 import { ExternalLink, X } from "lucide-react";
@@ -399,9 +402,13 @@ export function ClientDetail({
               </article>
             </div>
             <MissingEmailNotice client={client} supabase={supabase} onSave={onSave} />
+            <BcraStatus cuit={client.cuit} supabase={supabase} />
             <div className="client-facts">
               <Fact label="Tipo" value={client.sourceType} />
               <Fact label="CUIT" value={client.cuit} />
+              {client.ivaCondition ? <Fact label="Condición de IVA" value={`${client.ivaCondition} · ${ivaLabel(client.ivaCondition)}`} /> : null}
+              {client.fiscalAddress ? <Fact label="Domicilio fiscal" value={client.fiscalAddress} /> : null}
+              {client.contabilium?.ultimaCompra ? <Fact label="Compras (Contabilium)" value={`${PURCHASE_STATES[clientPurchaseState(client, arToday())] || ""} · última ${formatDate(client.contabilium.ultimaCompra)} · ${client.contabilium.compras12m} en 12 meses · ${(client.contabilium.empresas || []).join(", ")}`} /> : null}
               <Fact label="Teléfono" value={client.phone} />
               <Fact label="Email" value={client.email} />
               <Fact label="Familia" value={client.family} />

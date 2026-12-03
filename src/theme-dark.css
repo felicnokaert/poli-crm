@@ -431,6 +431,8 @@
 :root[data-theme="dark"] .tour-bubble { background: #1c1c1f; }
 :root[data-theme="dark"] .tour-close:hover { background: #26262a; }
 :root[data-theme="dark"] .tour-icon { background: #26262a; }
+:root[data-theme="dark"] .ctb-clients-stats div { background: #26262a; }
+:root[data-theme="dark"] .bcra-chip { background: #26262a; }
 :root[data-theme="dark"] .agent-question { background: #1c1c1f; }
 :root[data-theme="dark"] .agent-item { background: #1c1c1f; }
 :root[data-theme="dark"] .agent-card { background: #1c1c1f; }
@@ -1027,6 +1029,8 @@
   :root:not([data-theme="light"]) .tour-bubble { background: #1c1c1f; }
   :root:not([data-theme="light"]) .tour-close:hover { background: #26262a; }
   :root:not([data-theme="light"]) .tour-icon { background: #26262a; }
+  :root:not([data-theme="light"]) .ctb-clients-stats div { background: #26262a; }
+  :root:not([data-theme="light"]) .bcra-chip { background: #26262a; }
   :root:not([data-theme="light"]) .agent-question { background: #1c1c1f; }
   :root:not([data-theme="light"]) .agent-item { background: #1c1c1f; }
   :root:not([data-theme="light"]) .agent-card { background: #1c1c1f; }

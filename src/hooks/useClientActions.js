@@ -5,6 +5,7 @@ import { whatsappContactIdentity } from "../whatsapp-threads.mjs";
 import { docDe } from "../map-clients-adapter.mjs";
 import { conTipoManual } from "../client-type.mjs";
 import { aplicarUbicaciones } from "../client-location.mjs";
+import { materialize } from "../contabilium-clients.mjs";
 
 // Acciones sobre empresas (borrar, fusionar, deshacer fusión, duplicados, editar, tipo y ubicación desde
 // el mapa) y los borrados de conversaciones y tareas. Salieron de App.jsx (QA 16/10), sin cambios.
@@ -13,6 +14,12 @@ const CLIENT_MERGE_FIELDS = ["company", "legalName", "cuit", "temperature", "fam
 export function useClientActions({ data, setData, confirm, session }) {
   const deleteClient = useCallback(async (id) => {
     const client = data.clients.find((item) => item.id === id);
+    // 3/12: una fila «de Contabilium» que no está en la cartera no se borra de ningún lado: solo deja de verse en tu lista.
+    if (!client && String(id).startsWith("ctb-")) {
+      if (!(await confirm("Este cliente viene de Contabilium y no está en tu cartera. ¿Ocultarlo de tu lista? En Contabilium no se toca nada.", { confirmLabel: "Ocultar" }))) return false;
+      setData((current) => recordDeletions(current, { clients: [id] }));
+      return true;
+    }
     if (!client) return false;
     if (!(await confirm(`¿Eliminar "${client.company}" de la app? Esto no se puede deshacer.`, { danger: true, confirmLabel: "Eliminar" }))) return false;
     setData((current) => {
@@ -128,7 +135,10 @@ export function useClientActions({ data, setData, confirm, session }) {
         }));
       return {
         ...current,
-        clients: current.clients.map((client) => client.id === updatedClient.id ? { ...client, ...updatedClient, updatedAt: stamp } : client),
+        // 3/12: una fila «de Contabilium» (virtual, no está en la cartera) se guarda recién ahora, con su id fijo.
+        clients: current.clients.some((client) => client.id === updatedClient.id)
+          ? current.clients.map((client) => client.id === updatedClient.id ? { ...client, ...updatedClient, updatedAt: stamp } : client)
+          : [...current.clients, { ...materialize(updatedClient, stamp) }],
         tasks: current.tasks.map((task) => task.clientId === updatedClient.id ? { ...task, company: updatedClient.company || task.company, updatedAt: stamp } : task),
         ignoredWhatsAppContacts: [
           ...(current.ignoredWhatsAppContacts || []).filter((rule) => !belongsToEditedClient(rule)),

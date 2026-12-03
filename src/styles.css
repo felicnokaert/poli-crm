@@ -3424,6 +3424,53 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .tour-actions .primary { min-width: 120px; }
 }
 
+/* 3/12: clientes automáticos de Contabilium, alta con teléfono o mail y semáforo de CUIT (BCRA). */
+.form-error { color: var(--color-danger-text); background: var(--color-danger-bg); border-radius: var(--radius-md); padding: 8px 12px; margin: 0; font-size: var(--fs-sm); }
+.new-company-note { margin: 0; }
+.client-contact-notice { justify-content: space-between; flex-wrap: wrap; background: var(--color-amber-bg); color: var(--color-amber-text); }
+.purchase-chip { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; background: var(--color-success-bg); color: var(--color-success); }
+.purchase-chip.activo-12m { background: var(--color-amber-bg); color: var(--color-amber-text); }
+.purchase-chip.perdido { background: var(--color-danger-bg); color: var(--color-danger-text); }
+.ctb-clients h3 { margin: 18px 0 8px; font-size: var(--fs-md, 1rem); }
+.ctb-clients-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 4px 0 10px; }
+.ctb-clients-stats div { background: var(--color-panel-bg); border: 1px solid var(--color-border-light); border-radius: var(--radius-md); padding: 8px 10px; display: flex; flex-direction: column; min-width: 0; }
+.ctb-clients-stats strong { font-size: 1.15rem; }
+.ctb-clients-stats span { font-size: 12px; color: var(--color-text-muted); }
+.ctb-diff-list { display: grid; gap: 8px; }
+.ctb-diff { border: 1px solid var(--color-border-light); border-radius: var(--radius-md); padding: 10px 12px; display: grid; gap: 6px; min-width: 0; }
+.ctb-diff-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ctb-diff-values { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.ctb-diff-values span { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.ctb-diff-values small { color: var(--color-text-muted); font-size: 11px; }
+.ctb-diff-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.bcra-status { border: 1px solid var(--color-border-light); border-left: 4px solid var(--color-border); border-radius: var(--radius-md); padding: 10px 12px; margin: 0 0 14px; display: grid; gap: 6px; }
+.bcra-status.tone-ok { border-left-color: var(--color-success); }
+.bcra-status.tone-warn { border-left-color: var(--color-amber-dark); }
+.bcra-status.tone-bad { border-left-color: var(--color-danger-strong); }
+.bcra-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.bcra-head div { display: flex; flex-direction: column; min-width: 0; }
+.bcra-light { width: 14px; height: 14px; border-radius: 50%; background: var(--color-border); }
+.tone-ok .bcra-light { background: var(--color-success); }
+.tone-warn .bcra-light { background: var(--color-amber-dark); }
+.tone-bad .bcra-light { background: var(--color-danger-strong); }
+.bcra-facts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.bcra-facts li { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.bcra-facts small { color: var(--color-text-muted); font-size: 11px; }
+.bcra-chip { padding: 0 6px; border-radius: 999px; font-weight: 600; background: var(--color-bg-soft); color: var(--color-text-dark); }
+.bcra-chip.tone-ok { background: var(--color-success-bg); color: var(--color-success); }
+.bcra-chip.tone-warn { background: var(--color-amber-bg); color: var(--color-amber-text); }
+.bcra-chip.tone-bad { background: var(--color-danger-bg); color: var(--color-danger-text); }
+.bcra-batch { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+@media (max-width: 760px) {
+  .ctb-clients-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bcra-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bcra-head { grid-template-columns: auto minmax(0, 1fr); }
+  .bcra-head button { grid-column: 1 / -1; }
+}
+@media (max-width: 420px) {
+  .ctb-diff-values { grid-template-columns: minmax(0, 1fr); }
+}
+.ctb-row-chip { margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 600; vertical-align: middle; background: var(--color-blue-cold); color: var(--color-blue-mid); }
 /* 3/12 · Mesa de agentes (Tareas → Automatizaciones). Textos de una línea, lo importante primero. */
 .agent-line { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-line-strong { font-weight: 700; }

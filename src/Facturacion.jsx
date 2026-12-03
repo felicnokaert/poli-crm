@@ -11,6 +11,8 @@ import { arToday } from "./ar-date.mjs";
 import { STALE_DAYS, balanceMatches, balanceWeight, clientBalances, plural, sumBalances } from "./client-balances.mjs";
 import { loadSaldoCuits, loadSaldos } from "./balances-data.js";
 import { BalanceList } from "./BalanceDetail.jsx";
+import { adminFetch } from "./admin-api.mjs";
+import { isCuit11 } from "./bcra-view.mjs";
 
 const SIZE = 25;
 const PERIODS = [["30", "30 días"], ["60", "60 días"], ["90", "90 días"], ["365", "12 meses"], ["", "Todo"]];
@@ -187,6 +189,9 @@ function Balances({ supabase }) {
   const [order, setOrder] = useState("saldo");
   const [mode, setMode] = useState("deben");
   const [open, setOpen] = useState("");
+  // 3/12: semáforo de CUIT (BCRA) como columna chica. Se lee la caché; consultar es a pedido (botón), de a 15.
+  const [bcra, setBcra] = useState(() => new Map());
+  const [bcraBusy, setBcraBusy] = useState("");
   useEffect(() => {
     let alive = true;
     loadSaldos(supabase)
@@ -201,6 +206,23 @@ function Balances({ supabase }) {
     loadSaldoCuits(supabase, balances.clients).then((map) => { if (alive) setCuits(map); }).catch(() => {});
     return () => { alive = false; };
   }, [supabase, balances]);
+  useEffect(() => {
+    let alive = true;
+    const list = [...new Set([...(cuits?.values?.() || [])].filter(isCuit11))];
+    if (!list.length || !supabase?.from) return undefined;
+    (async () => {
+      const map = new Map();
+      for (let from = 0; from < list.length; from += 150) {
+        try {
+          const { data, error } = await supabase.from("bcra_deudores").select("cuit,estado,situacion_max,cheques_sin_pagar,consultado_at").in("cuit", list.slice(from, from + 150));
+          if (error) return;
+          for (const row of data || []) map.set(row.cuit, row);
+        } catch { return; }
+      }
+      if (alive) setBcra(map);
+    })();
+    return () => { alive = false; };
+  }, [supabase, cuits]);
   // Lo que cumple los filtros (sin mirar «nos deben / a favor»): de acá salen las tarjetas.
   const matching = useMemo(() => balances.clients.filter((client) => (!company || client.company === company) && balanceMatches(client, text, cuits?.get(client.key))), [balances, company, text, cuits]);
   const sums = useMemo(() => sumBalances(matching), [matching]);
@@ -231,9 +253,27 @@ function Balances({ supabase }) {
         {mode === "deben" ? <select value={order} onChange={(event) => setOrder(event.target.value)} aria-label="Orden"><option value="saldo">Mayor saldo primero</option><option value="dias">Más viejo primero</option></select> : null}
       </div>
       {state.error ? <p className="form-notice">No se pudo leer: {state.error}</p> : state.loading ? <p className="muted">Leyendo saldos…</p> : filtered.length === 0 ? <p className="muted">Nada con esos filtros.</p> : (
-        <BalanceList clients={paged.rows} cuits={cuits} mode={mode} open={open} onToggle={setOpen} companyLabel={companyLabel} />
+        <BalanceList clients={paged.rows} cuits={cuits} bcra={bcra} mode={mode} open={open} onToggle={setOpen} companyLabel={companyLabel} />
       )}
       <Pager paged={paged} label="clientes" />
+      {mode === "deben" && cuits ? (
+        <p className="small bcra-batch">
+          <button type="button" className="secondary" disabled={Boolean(bcraBusy) && bcraBusy !== "listo"} onClick={async () => {
+            const pending = paged.rows.map((client) => cuits.get(client.key)).filter((cuit) => isCuit11(cuit) && !bcra.has(cuit)).slice(0, 15);
+            if (!pending.length) { setBcraBusy("listo"); return; }
+            setBcraBusy("consultando");
+            try {
+              const response = await adminFetch({ action: "bcra", op: "lote", cuits: pending });
+              const body = await response.json().catch(() => ({}));
+              const next = new Map(bcra);
+              for (const row of body.rows || []) next.set(row.cuit, row);
+              setBcra(next);
+              setBcraBusy(response.ok ? (body.errors ? `${body.errors} sin respuesta del BCRA` : "listo") : body.error || "No se pudo consultar.");
+            } catch (failure) { setBcraBusy(failure?.message || "No se pudo consultar."); }
+          }}>{bcraBusy === "consultando" ? "Consultando BCRA…" : "Consultar BCRA de esta página"}</button>
+          <span className="muted"> {bcraBusy && bcraBusy !== "consultando" ? (bcraBusy === "listo" ? "Listo." : bcraBusy) : "Semáforo de la Central de Deudores (lo que informan los bancos). Se guarda 7 días."}</span>
+        </p>
+      ) : null}
     </section>
   );
 }

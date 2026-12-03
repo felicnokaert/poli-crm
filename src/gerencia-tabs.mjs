@@ -51,6 +51,11 @@ export const GERENCIA_TABS = [
   { id: 'condiciones', label: 'Condiciones', hint: 'Calcular precio, motor de precios, formas de pago, mínimos mayoristas y cambio por lote.', parts: [
     { id: 'condiciones', label: 'Condiciones', needs: '', prices: true },
   ] },
+  // 03/12 (Felipe: «lo replicable de Nubimetrics sin pagarles»): oportunidades de Mercado Libre con datos que ya tenemos
+  // (tendencias, catálogo, nuestras publicaciones y lo que queda por unidad). Lógica en src/ml-radar.mjs.
+  { id: 'radar-ml', label: 'Radar ML', hint: 'Oportunidades de Mercado Libre: búsquedas que crecen y no cubrimos, catálogos que podemos ganar y títulos para mejorar.', parts: [
+    { id: 'radar-ml', label: 'Radar ML', needs: 'mercadolibre' },
+  ] },
 ];
 
 // Rótulos de los submódulos (para SUBMODULES y el árbol de permisos), en el orden de las pestañas.

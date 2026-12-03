@@ -9,7 +9,7 @@ import { join, relative } from 'node:path';
 import { loadJsxModule } from './helpers/load-jsx.mjs';
 import { SUBMODULES, OPT_IN, OPT_IN_ROLES, PERMISSION_ONLY, ROLES } from '../src/poliplast-app-plan.mjs';
 import { ADMIN_ONLY, PAUSED_MODULES } from '../src/module-access.mjs';
-import { accessAllows, childKey, moduleTree } from '../src/team-access.mjs';
+import { accessAllows, childKey, ficheroPermitido, moduleTree } from '../src/team-access.mjs';
 import { GERENCIA_SUBMODULES } from '../src/gerencia-tabs.mjs';
 import { ETQ_TABS } from '../src/logistica/etiquetas-tabs.mjs';
 import * as TABS from '../src/screen-tabs.mjs';
@@ -144,14 +144,15 @@ test('Qué ve: toda pantalla del menú y toda pestaña de sección figura (salvo
   const screens = new Set([...NAV_GROUPS.flatMap(([, items]) => items.map(([id]) => id)), ...Object.values(SECTION_TABS).flatMap((tabs) => tabs.map(([id]) => id)), 'rrhh']);
   const outside = [...screens].filter((id) => !inTree.has(id) && id !== 'profile' && !ADMIN_ONLY.includes(id) && !PAUSED_MODULES.includes(id));
   assert.deepEqual(outside, [], `Pantallas que no aparecen en «Qué ve»: ${outside.join(', ')} (sumalas a QUE_VE_EXTRA en src/screen-tabs.mjs)`);
-  for (const id of ['tambores', 'deposito3d', 'rrhh', 'fichero', 'conteo', 'dosificado', 'gerencia', 'gastos', 'compras']) assert.ok(inTree.has(id), id);
+  for (const id of ['tambores', 'deposito3d', 'rrhh', 'conteo', 'dosificado', 'gerencia', 'gastos', 'compras']) assert.ok(inTree.has(id), id);
   // Los submódulos se ven aunque haya uno solo (Presupuestos → Precios y condiciones, Conteo → Administración).
   const byId = Object.fromEntries(tree.flatMap(([, items]) => items).map((item) => [item.id, item]));
   assert.deepEqual(byId.quoter.children, ['Precios y condiciones']);
   assert.deepEqual(byId.conteo.children, ['Administración']);
   // 03/12 (Felipe: «sacá los candados»): ninguna casilla bloqueada; las notas quedan como ayuda.
   for (const item of tree.flatMap(([, items]) => items)) assert.ok(!('locked' in item), `${item.id} sin candado`);
-  assert.match(byId.fichero.note, /oculto de fábrica; Felipe y RRHH lo ven siempre/);
+  assert.ok(!byId.fichero, 'Fichero es pestaña de RRHH (rrhh.fichero)');
+  assert.match(byId.rrhh.childInfo.Fichero.note, /oculto de fábrica; Felipe lo ve siempre/);
   assert.match(byId.prospecting.note, /oculto de fábrica/);
   assert.match(byId.rrhh.note, /base/);
   assert.match(byId.gerencia.childInfo.Comisiones.note, /base/);
@@ -185,9 +186,15 @@ test('Perfiles de fábrica: RRHH y Comisiones no para comercial ni Expedición; 
   assert.equal(sees('deposito', 'stock', 'Clasificar'), true);
   assert.equal(sees('gerencia', 'stock', 'Clasificar'), false);
   assert.equal(sees('deposito', 'stock', 'Full'), false, 'Full arranca apagado');
-  for (const role of ROLES) assert.equal(sees(role.id, 'fichero'), false, `Fichero oculto de fábrica: ${role.id}`);
-  assert.equal(accessAllows({ role: 'deposito', overrides: { fichero: true } }, 'fichero'), true, 'Diego (Jefe de depósito) con el tilde');
-  assert.equal(accessAllows({ role: 'admin', owner: true }, 'fichero'), true, 'Felipe');
+  // 03/12: RRHH → Fichero: ni los lectores de RRHH ni los otros administradores lo ven sin el tilde.
+  for (const role of ROLES) assert.equal(accessAllows({ role: role.id, overrides: { rrhh: true } }, 'rrhh', 'Fichero'), false, `Fichero oculto de fábrica: ${role.id}`);
+  assert.equal(accessAllows({ role: 'deposito', overrides: { rrhh: true, 'rrhh.fichero': true } }, 'rrhh', 'Fichero'), true, 'Diego (Jefe de depósito) con el tilde');
+  assert.equal(accessAllows({ role: 'admin', owner: true }, 'rrhh', 'Fichero'), true, 'Felipe');
+  assert.equal(ficheroPermitido({ owner: true }), true);
+  assert.equal(ficheroPermitido({ role: 'deposito', overrides: { 'rrhh.fichero': true } }), true, 'con el tilde, aunque no sea lector de RRHH');
+  assert.equal(ficheroPermitido({ role: 'deposito', overrides: { fichero: true } }), true, 'tilde viejo hasta la migración');
+  assert.equal(ficheroPermitido({ role: 'deposito', overrides: { fichero: false, 'rrhh.fichero': false } }), false);
+  assert.equal(ficheroPermitido({ role: 'admin', overrides: {} }), false, 'otro administrador sin tilde');
 });
 
 test('Pestañas: lo que se quita en «Qué ve» se oculta en la pantalla', () => {

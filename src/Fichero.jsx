@@ -1,21 +1,39 @@
-// 03/12 (Felipe): Equipo → Fichero «a tiempo real». Copia de la hoja «Fichajes» de la planilla del fichero (se lee por id) que el servidor
+// 03/12 (Felipe): RRHH → Fichero «a tiempo real» (antes Equipo → Fichero). Copia de la hoja «Fichajes» de la planilla del fichero (se lee por id) que el servidor
 // renueva cada 5 minutos (y al abrir esta pantalla). Quién está adentro ahora, horas del día y de la semana, llegadas
-// tarde, salidas, salidas sin marcar y distancia sospechosa (lejos del depósito). Solo Felipe y lectores de RRHH.
+// tarde, salidas, salidas sin marcar y distancia sospechosa (lejos del depósito). Solo Felipe y a quien se lo tilden.
 // Nunca muestra PIN, token ni rostro (la hoja «Usuarios» no se lee).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
 import { arToday } from "./ar-date.mjs";
-import { REGLAS_FICHERO, lugarTexto, tableroFichero, textoHoras } from "./fichero.mjs";
+import { FICHERO_PLANILLA_URL, REGLAS_FICHERO, lugarTexto, tableroFichero, textoHoras } from "./fichero.mjs";
 
 const REGLAS_KEY = "poliplast-fichero-reglas-v2"; // v2: 500 m (antes 200)
 const ESTADO = { adentro: ["Adentro", "ok"], almuerzo: ["Almuerzo", "warn"], "se-fue": ["Se fue", ""], "sin-fichar": ["Sin fichar hoy", "muted"] };
 const fechaCorta = (f) => { const [, m, d] = String(f).split("-"); return `${d}/${m}`; };
 const leerReglas = () => { try { return { ...REGLAS_FICHERO, ...JSON.parse(localStorage.getItem(REGLAS_KEY) || "{}") }; } catch { return { ...REGLAS_FICHERO }; } };
 
-export function Fichero({ supabase }) {
-  const [filas, setFilas] = useState(null);
-  const [estado, setEstado] = useState(null);
+// Pasos para conectar la planilla (solo los ve Felipe). Nunca se lee la hoja «Usuarios» (PIN y rostro).
+function PasosConexion({ motivo = "" }) {
+  return (
+    <div className="form-notice small fichero-pasos" role="note">
+      <strong>Falta conectar la planilla del fichero{motivo ? ` (${motivo})` : ""}. Pasos (una sola vez):</strong>
+      <ol>
+        <li>Entrá a <a href="https://console.cloud.google.com/iam-admin/serviceaccounts" target="_blank" rel="noreferrer">Google Cloud → Cuentas de servicio</a> con el proyecto «Poliplast CRM» y tocá <b>Crear cuenta de servicio</b> (nombre: «fichero-lector», sin roles).</li>
+        <li>En el mismo proyecto, habilitá la <a href="https://console.cloud.google.com/apis/library/sheets.googleapis.com" target="_blank" rel="noreferrer">API de Google Sheets</a>.</li>
+        <li>En la cuenta nueva: <b>Claves → Agregar clave → Crear clave nueva → JSON</b>. Se baja un archivo .json. No lo pegues en ningún chat.</li>
+        <li>En <a href="https://vercel.com" target="_blank" rel="noreferrer">Vercel</a> → proyecto poli-crm → Settings → Environment Variables: nombre <code>GOOGLE_SA_JSON</code>, valor = todo el contenido del archivo .json, solo <b>Production</b>. Guardá y volvé a publicar (Redeploy).</li>
+        <li>Abrí la <a href={FICHERO_PLANILLA_URL} target="_blank" rel="noreferrer">planilla del fichero</a> → <b>Compartir</b> → pegá el mail de la cuenta de servicio (termina en <code>iam.gserviceaccount.com</code>) como <b>Lector</b>.</li>
+        <li>Volvé acá y tocá <b>Actualizar</b>.</li>
+      </ol>
+      <span className="muted">Solo se lee la hoja «Fichajes». La hoja «Usuarios» (PIN y rostro) nunca se lee ni se copia.</span>
+    </div>
+  );
+}
+
+export function Fichero({ supabase = null, esFelipe = false, demo = null }) {
+  const [filas, setFilas] = useState(demo ? demo.filas || [] : null);
+  const [estado, setEstado] = useState(demo ? demo.estado || null : null);
   const [error, setError] = useState("");
   const [copiando, setCopiando] = useState(false);
   const [reglas, setReglas] = useState(leerReglas);
@@ -23,13 +41,15 @@ export function Fichero({ supabase }) {
   const [pestaña, setPestaña] = useState("ahora");
 
   const leer = useCallback(async () => {
+    if (demo || !supabase?.from) return;
     const desde = new Date(Date.now() - 40 * 86400000).toISOString().slice(0, 10);
     const { data, error: e } = await supabase.from("equipo_fichajes").select("id,fecha,hora,at,usuario_id,nombre,tipo,deposito,distancia_m,precision_m").gte("fecha", desde).order("at").limit(5000);
     if (e) { setError(/equipo_fichajes|does not exist|schema cache/i.test(e.message) ? "Falta aplicar la migración del Fichero (20261203_equipo_fichajes.sql)." : e.message); setFilas([]); return; }
     setFilas(data || []); setAhora(Date.now());
-  }, [supabase]);
+  }, [supabase, demo]);
 
   const copiar = useCallback(async (force = false) => {
+    if (demo) return;
     setCopiando(true);
     try {
       const r = await adminFetch({ action: "fichero", op: "sync", force });
@@ -39,7 +59,7 @@ export function Fichero({ supabase }) {
     } catch (e) { setError(String(e?.message || e)); }
     setCopiando(false);
     await leer();
-  }, [leer]);
+  }, [leer, demo]);
 
   useEffect(() => { leer(); copiar(false); }, [leer, copiar]);
   // Se refresca solo cada 2 minutos mientras la pantalla está abierta (lo copia el servidor cada 5).
@@ -49,7 +69,8 @@ export function Fichero({ supabase }) {
   const cambiarRegla = (k, v) => setReglas((r) => { const next = { ...r, [k]: v }; try { localStorage.setItem(REGLAS_KEY, JSON.stringify(next)); } catch { /* sin almacenamiento */ } return next; });
 
   if (!filas) return <section className="panel"><p className="muted">Leyendo el fichero…</p></section>;
-  const sinConfigurar = estado?.falta === "credenciales";
+  const sinConfigurar = estado?.falta === "credenciales" || estado?.configurado === false;
+  const sinPermiso = !sinConfigurar && /no puede abrir el archivo/i.test(String(estado?.error || error || ""));
   return (
     <div className="fichero">
       <section className="panel fichero-cabeza">
@@ -57,8 +78,8 @@ export function Fichero({ supabase }) {
           <div><h2>Fichero</h2><p className="muted small">De la planilla del fichero (hoja «Fichajes»). Se copia sola cada 5 minutos{estado?.last_run_at ? ` · última: ${new Date(estado.last_run_at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}` : ""}.</p></div>
           <button type="button" className="secondary" onClick={() => copiar(true)} disabled={copiando}><RefreshCw size={15} aria-hidden="true" /> {copiando ? "Copiando…" : "Actualizar"}</button>
         </div>
-        {sinConfigurar ? <p className="form-notice small">Todavía no está conectado a la hoja: falta la cuenta de servicio de Google (ver los pasos en el PR). Mientras tanto se ve lo último copiado.</p> : null}
-        {error ? <p className="form-notice small">{error}</p> : null}
+        {sinConfigurar || sinPermiso ? (esFelipe ? <PasosConexion motivo={sinPermiso ? "la cuenta de servicio no puede abrir la planilla" : ""} /> : <p className="form-notice small">Todavía no está conectado a la planilla del fichero: lo configura Felipe. Mientras tanto se ve lo último copiado.</p>) : null}
+        {error && !sinConfigurar && !sinPermiso ? <p className="form-notice small">{error}</p> : null}
         <div className="fichero-kpis">
           <div><strong>{tablero.adentro}</strong><span>adentro ahora</span></div>
           <div><strong>{tablero.almuerzo}</strong><span>en el almuerzo</span></div>

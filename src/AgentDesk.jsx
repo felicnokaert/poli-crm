@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, ChevronRight, MessageCircleQuestion, Play, X } from "lucide-react";
-import { AGENTS, AGENT_BY_ID, RRHH_OWNER, agentSummary, canSeeAgent, dailyQuestions, deskBoard, groupTitle, isMissingTable } from "./agent-desk.mjs";
+import { AGENTS, AGENT_BY_ID, RRHH_OWNER, agentSummary, arenaHistory, canSeeAgent, dailyQuestions, deskBoard, groupTitle, isMissingTable } from "./agent-desk.mjs";
+import { fichaText, formatUsd } from "./poli.mjs";
 import { CHECK_LABELS } from "./close-checks.mjs";
 import { arToday } from "./ar-date.mjs";
 import { adminFetch } from "./admin-api.mjs";
@@ -114,7 +115,7 @@ export function AgentDesk({ supabase }) {
           <div>
             <span className="eyebrow">Cada agente propone y pregunta · una persona decide</span>
             <h2>Mesa de agentes</h2>
-            <p>Nada se manda ni se corrige solo: aprobás o descartás con un toque.</p>
+            <p>Nada se manda ni se corrige solo: aprobás o descartás con un toque. Poli (el asistente) contesta con la ficha de cada agente.</p>
           </div>
           {canWrite && <button type="button" className="secondary" disabled={busy} onClick={runTesorero}><Play size={15} /> {busy ? "Revisando…" : "Correr el Tesorero ahora"}</button>}
         </div>
@@ -193,7 +194,55 @@ export function AgentDesk({ supabase }) {
             onSave={(patch) => saveProfile(agent.id, patch)} />
         ))}
       </section>
+
+      <ArenaHistory items={items.filter((item) => visible(item.agente))} ready={state === "ready"} />
     </div>
+  );
+}
+
+// Lo que se pensó con la arena de Poli (3 a 5 agentes + juez). Solo administradores; lo de RRHH solo quien ve RRHH.
+function ArenaHistory({ items, ready }) {
+  const [text, setText] = useState("");
+  const [agent, setAgent] = useState("");
+  const all = arenaHistory(items);
+  const rows = arenaHistory(items, { text, agent }).slice(0, 40);
+  const usd = all.reduce((sum, item) => sum + (Number(item.datos?.usd) || 0), 0);
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <div>
+          <span className="eyebrow">Poli · «Pensarlo con la mesa» · últimos 30 días</span>
+          <h3>Consultas a la mesa</h3>
+          <p>Varios agentes contestan desde su área y un juez arma una sola respuesta. {all.length ? `${all.length} consultas · ≈ ${formatUsd(usd)}.` : ""}</p>
+        </div>
+      </div>
+      {all.length > 0 && (
+        <div className="agent-arena-meta">
+          <input value={text} onChange={(event) => setText(event.target.value)} placeholder="Buscar en las consultas…" aria-label="Buscar en las consultas a la mesa" />
+          <select value={agent} onChange={(event) => setAgent(event.target.value)} aria-label="Filtrar por agente">
+            <option value="">Todos los agentes</option>
+            {AGENTS.filter((entry) => entry.id !== "asistente").map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+          </select>
+        </div>
+      )}
+      {!all.length && <p className="agent-empty">{ready ? "Todavía nadie pensó una pregunta con la mesa. Se hace desde Poli: «Pensarlo con la mesa» o con una pregunta de decisión («¿qué nos conviene…?»)." : "Cuando la mesa esté activa, acá quedan las consultas."}</p>}
+      {all.length > 0 && !rows.length && <p className="agent-empty">Nada coincide con el filtro.</p>}
+      <div className="agent-arena-list">
+        {rows.map((item) => (
+          <details key={item.id} className="agent-arena-item">
+            <summary><span className="agent-line">{item.titulo}</span></summary>
+            <div className="agent-arena-meta">
+              {(item.datos?.agents || []).map((entry) => {
+                const info = AGENT_BY_ID[entry.id] || { color: "#6b7280" };
+                return <span key={entry.id} className={`poli-chip${entry.ok === false ? " off" : ""}`} style={{ "--chip": info.color }}>{entry.name}</span>;
+              })}
+              <small className="muted">{item.datos?.by || ""} · {shortDate(item.creado)}{Number.isFinite(item.datos?.usd) ? ` · ≈ ${formatUsd(item.datos.usd)}` : ""}</small>
+            </div>
+            <p className="agent-detail agent-ficha-known">{String(item.detalle || "").replace(/\*\*/g, "")}</p>
+          </details>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -216,6 +265,8 @@ function QuestionRow({ question, disabled, onAnswer, onSkip }) {
 
 function AgentCard({ agent, profile, summary, open, onOpen, onFilter, canWrite, canEditReaders, onSave }) {
   const active = profile ? profile.activo !== false : true;
+  const { notas: _notas, ...rest } = profile?.ficha || {};
+  const known = fichaText(rest);
   const [notes, setNotes] = useState(profile?.ficha?.notas || "");
   const [readers, setReaders] = useState((profile?.lectores || []).join(", "));
   useEffect(() => { setNotes(profile?.ficha?.notas || ""); setReaders((profile?.lectores || []).join(", ")); }, [profile]);
@@ -245,6 +296,7 @@ function AgentCard({ agent, profile, summary, open, onOpen, onFilter, canWrite, 
             <textarea rows={4} value={notes} disabled={!canWrite} onChange={(event) => setNotes(event.target.value)} placeholder="Reglas, datos y criterios que tiene que tener en cuenta." />
           </label>
           {canWrite && <button type="button" className="secondary" onClick={() => onSave({ ficha: { ...(profile?.ficha || {}), notas: notes } })}>Guardar ficha</button>}
+          {known && <div><small className="muted">Lo que ya sabe de cómo trabaja la empresa (Poli lo usa al contestar):</small><p className="agent-ficha-known">{known}</p></div>}
           {canEditReaders && (
             <label>Quién más ve RRHH (mails, separados por coma)
               <input value={readers} onChange={(event) => setReaders(event.target.value)} />

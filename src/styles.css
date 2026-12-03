@@ -4123,3 +4123,22 @@ a.cobros-link { text-decoration: none; }
 @media (max-width: 900px) {
   .mostrador-jump { display: flex; justify-content: center; position: sticky; bottom: calc(84px + env(safe-area-inset-bottom)); margin-top: 10px; text-decoration: none; z-index: 5; }
 }
+
+/* Poli (3/12): con qué agente de la mesa contestó, botón de la arena y lo que dijo cada agente. */
+.poli-agents { display: grid; gap: 6px; margin-top: 8px; min-width: 0; }
+.poli-agent-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.poli-chip { --chip: #6b7280; display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: var(--fs-xs, 12px); font-weight: 700; color: var(--chip); background: color-mix(in srgb, var(--chip) 12%, transparent); border: 1px solid color-mix(in srgb, var(--chip) 35%, transparent); }
+.poli-chip.off { opacity: .55; text-decoration: line-through; }
+.poli-mesa-btn { justify-self: start; margin-top: 8px; border: 1px solid #f0c9cb; background: #fff6f6; color: #b5121a; border-radius: 999px; padding: 6px 12px; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
+.poli-mesa-btn:disabled { opacity: .6; cursor: default; }
+.poli-mesa-thinking { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); }
+.poli-mesa-thinking .assistant-typing { padding: 0; }
+.poli-arena-detail summary { cursor: pointer; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text-gray, #6b6c70); }
+.poli-arena-agent { display: grid; gap: 4px; margin-top: 8px; padding: 6px 10px; border-left: 3px solid #999; background: var(--color-white); border-radius: 6px; min-width: 0; overflow-wrap: anywhere; }
+.agent-arena-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.agent-arena-item summary .agent-line { display: inline; white-space: normal; }
+.agent-arena-item { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--color-border-light); border-radius: var(--radius-md); background: var(--color-white); min-width: 0; overflow-wrap: anywhere; }
+.agent-arena-item summary { cursor: pointer; font-weight: 600; }
+.agent-arena-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.agent-ficha-known { white-space: pre-wrap; font-size: var(--fs-sm); color: var(--color-text-gray, #6b6c70); max-height: 220px; overflow: auto; }
+.agent-arena-meta input { flex: 1 1 200px; min-width: 0; }

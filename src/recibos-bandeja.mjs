@@ -62,7 +62,23 @@ export function borradorDe(pago) {
     cliente_id: pago?.cliente_id || '',
     cliente_nombre: pago?.cliente?.razon_social || '',
     referencia: pago?.referencia || '',
+    tc: pago?.tc_aplicado == null ? '' : String(pago.tc_aplicado),
+    caja_id: pago?.caja_id || '',
   };
+}
+
+/** Emisión que se propone cuando el cheque no la trae: el día en que se recibió, nunca después de su fecha de pago (PoliRecibos). */
+export function emisionPorDefecto(recibido, pago) {
+  if (DATE.test(recibido || '') && DATE.test(pago || '')) return recibido < pago ? recibido : pago;
+  return DATE.test(recibido || '') ? recibido : DATE.test(pago || '') ? pago : '';
+}
+
+/** Tipo de cambio BNA billete (venta) del día o el último anterior (recibos.tipo_cambio). */
+export async function tcDelDia(db, fecha) {
+  if (!DATE.test(fecha || '')) return null;
+  const { data, error } = await db.from('tipo_cambio').select('fecha,venta').lte('fecha', fecha).order('fecha', { ascending: false }).limit(1);
+  if (error || !data?.length) return null;
+  return { fecha: data[0].fecha, venta: Number(data[0].venta) || null };
 }
 
 export const esCheque = (tipo) => tipo === 'cheque' || tipo === 'echeq';
@@ -74,6 +90,8 @@ export function faltantes(borrador, cheques = []) {
   if (!(parseMonto(borrador?.importe) > 0)) falta.push('el importe');
   if (!borrador?.cliente_id) falta.push('el cliente');
   if (!borrador?.unidad_id) falta.push('la empresa');
+  // La base exige el tipo de cambio para confirmar un cobro en dólares (pagos_usd_requiere_tc).
+  if (borrador?.moneda === 'USD' && !(parseMonto(borrador?.tc) > 0)) falta.push('el tipo de cambio');
   if (esCheque(borrador?.tipo)) {
     const del = borrador.tipo === 'echeq' ? 'del e-cheq' : 'del cheque';
     if (!cheques.length) falta.push(`los datos ${del}`);
@@ -96,13 +114,22 @@ export function cambiosDe(actual, borrador) {
     referencia: String(borrador.referencia || '').trim() || null,
     moneda: borrador.moneda === 'USD' ? 'USD' : 'ARS',
   };
+  // Dólares: TC aplicado (BNA billete venta, editable) e importe en pesos; pesos: el mismo importe.
+  const tc = cambios.moneda === 'USD' ? parseMonto(borrador.tc) : null;
+  if (cambios.moneda === 'USD') {
+    cambios.tc_aplicado = tc > 0 ? tc : null;
+    cambios.importe_ars = tc > 0 && cambios.importe != null ? Math.round(cambios.importe * tc * 100) / 100 : null;
+  } else {
+    cambios.tc_aplicado = null;
+    cambios.importe_ars = cambios.importe;
+  }
   // Los comprobantes de Contabilium elegidos valen para ese cliente y esa empresa: si cambian, se vacían.
   if ((cambios.cliente_id || null) !== (actual.cliente_id || null) || (unidad || actual.unidad_sugerida_id) !== (actual.unidad_id || actual.unidad_sugerida_id)) cambios.comprobantes_cb = null;
   return cambios;
 }
 
 /** Diferencias entre lo leído/sugerido y lo final, para medir dónde falla el lector (tabla correcciones_lectura). */
-export function correccionesDe(actual, cambios) {
+export function correccionesDe(actual, cambios, nombre = (_tipo, id) => id) {
   const num = (v) => (v == null || v === '' ? null : String(Number(v)));
   const filas = [];
   const cmp = (campo, a, b) => { if ((a ?? '') !== (b ?? '')) filas.push({ campo, leido: a ?? null, final: b ?? null }); };
@@ -111,9 +138,11 @@ export function correccionesDe(actual, cambios) {
   cmp('tipo', actual.tipo, cambios.tipo);
   cmp('moneda', actual.moneda, cambios.moneda);
   cmp('referencia', actual.referencia, cambios.referencia);
-  cmp('cliente', actual.cliente_id, cambios.cliente_id);
-  cmp('empresa', actual.unidad_id ?? actual.unidad_sugerida_id, cambios.unidad_id);
-  cmp('cuenta', actual.cuenta_destino_id, cambios.cuenta_destino_id);
+  // Cliente, empresa y cuenta se guardan con el NOMBRE (como PoliRecibos), así Entrenamiento se entiende.
+  const conNombre = (campo, tipo, a, b) => { if ((a ?? '') !== (b ?? '')) filas.push({ campo, leido: a ? nombre(tipo, a) : null, final: b ? nombre(tipo, b) : null }); };
+  conNombre('cliente', 'cliente', actual.cliente_id, cambios.cliente_id);
+  conNombre('empresa', 'empresa', actual.unidad_id ?? actual.unidad_sugerida_id, cambios.unidad_id);
+  conNombre('cuenta', 'cuenta', actual.cuenta_destino_id, cambios.cuenta_destino_id);
   return filas;
 }
 
@@ -124,7 +153,7 @@ export function unirSugerencias(...listas) {
   return [...vistos.values()];
 }
 
-const PAGO_COLS = 'id,estado,tipo,importe,moneda,fecha_operacion,referencia,banco_emisor,cliente_id,cliente_texto,cuenta_destino_id,unidad_id,unidad_sugerida_id,sugerencia_motivo,extraccion_json,archivo_path,origen,subido_por,created_at,comprobantes_cb,cliente:clientes(id,razon_social,cuit),cheques(nro,es_electronico)';
+const PAGO_COLS = 'id,estado,tipo,importe,moneda,fecha_operacion,referencia,banco_emisor,cliente_id,cliente_texto,cuenta_destino_id,unidad_id,unidad_sugerida_id,sugerencia_motivo,extraccion_json,archivo_path,origen,subido_por,created_at,comprobantes_cb,tc_aplicado,caja_id,cliente:clientes(id,razon_social,cuit),cheques(nro,es_electronico)';
 
 /** Pagos por revisar (de a página), con sus avisos de duplicado. */
 export async function listarBandeja(db, { page = 1, pageSize = 20 } = {}) {
@@ -144,12 +173,14 @@ export async function listarBandeja(db, { page = 1, pageSize = 20 } = {}) {
 }
 
 export async function catalogos(db) {
-  const [u, c] = await Promise.all([
+  const [u, c, k] = await Promise.all([
     db.from('unidades_negocio').select('id,codigo,nombre,tipo,activa').order('codigo'),
     db.from('cuentas_bancarias').select('id,unidad_id,banco,moneda,alias,cbu,activa').order('banco'),
+    db.from('cajas').select('id,nombre,tipo,moneda,activa').order('orden').order('nombre'),
   ]);
   fail(u.error); fail(c.error);
-  return { unidades: (u.data || []).filter((x) => x.activa !== false), cuentas: (c.data || []).filter((x) => x.activa !== false) };
+  // Las cajas son un extra (efectivo que entra a una caja): si no se pueden leer, la bandeja sigue.
+  return { unidades: (u.data || []).filter((x) => x.activa !== false), cuentas: (c.data || []).filter((x) => x.activa !== false), cajas: (k.data || []).filter((x) => x.activa !== false) };
 }
 
 export async function chequesDe(db, pagoId) {
@@ -195,7 +226,7 @@ export async function sugerirClientes(db, pago, texto = '') {
  */
 export async function guardarPago(db, { pago, borrador, cheques = [], confirmar = false, user, por }) {
   const { data: actual, error } = await db.from('pagos')
-    .select('id,tipo,cliente_texto,banco_emisor,estado,extraccion_json,importe,fecha_operacion,cliente_id,unidad_id,unidad_sugerida_id,cuenta_destino_id,referencia,moneda,archivo_path')
+    .select('id,tipo,cliente_texto,banco_emisor,estado,extraccion_json,importe,fecha_operacion,cliente_id,unidad_id,unidad_sugerida_id,cuenta_destino_id,referencia,moneda,archivo_path,caja_id')
     .eq('id', pago.id).maybeSingle();
   fail(error);
   if (!actual) return { ok: false, aviso: 'Ese pago ya no está.' };
@@ -231,9 +262,21 @@ export async function guardarPago(db, { pago, borrador, cheques = [], confirmar 
   if (!upd.data?.length) return { ok: false, aviso: 'Otra persona cambió este pago recién: actualizá la bandeja.' };
   const confirmado = cambios.estado === 'confirmado';
 
+  // Efectivo que entró a una caja: se anota el cobro en la caja (una sola vez por pago).
+  if (confirmado && cambios.tipo === 'efectivo' && borrador.caja_id && !actual.caja_id) {
+    try {
+      const { data: caja } = await db.from('cajas').select('id,nombre,moneda').eq('id', borrador.caja_id).maybeSingle();
+      if (caja && caja.moneda === cambios.moneda) {
+        const mov = await db.from('movimientos_caja').insert({ caja_id: caja.id, fecha: cambios.fecha_operacion, importe: cambios.importe, concepto: 'cobro', contraparte: borrador.cliente_nombre || actual.cliente_texto || null, descripcion: 'Cobro confirmado en Por revisar', tipo_cambio: cambios.tc_aplicado ?? null, pago_id: actual.id, creado_por: user?.id || null });
+        if (!mov.error) await db.from('pagos').update({ caja_id: caja.id, caja: caja.nombre }).eq('id', actual.id);
+        else aviso = `Confirmado, pero no se pudo anotar en la caja: ${mov.error.message}`;
+      } else if (caja) aviso = `Confirmado. No se anotó en la caja ${caja.nombre}: es en ${caja.moneda} y el cobro en ${cambios.moneda}.`;
+    } catch (error) { aviso = `Confirmado, pero no se pudo anotar en la caja: ${error?.message || error}`; }
+  }
+
   // Lo que sigue enseña al lector y deja constancia; si falla no frena lo guardado.
   const extras = [];
-  const filas = correccionesDe(actual, cambios);
+  const filas = correccionesDe(actual, cambios, await nombresPara(db, actual, cambios));
   if (filas.length) {
     extras.push(db.from('correcciones_lectura').insert(filas.map((f) => ({
       pago_id: actual.id, campo: f.campo, valor_leido: f.leido, valor_final: f.final,
@@ -247,6 +290,95 @@ export async function guardarPago(db, { pago, borrador, cheques = [], confirmar 
   extras.push(db.from('auditoria').insert({ user_id: user?.id || null, entidad: 'pagos', entidad_id: actual.id, accion: confirmado ? 'confirmar' : 'editar', detalle: { desde: 'poliplast-app', por: por || null } }));
   await Promise.allSettled(extras);
   return { ok: true, confirmado, aviso };
+}
+
+/** Nombres de cliente, empresa y cuenta para que las correcciones se lean (si falla, queda el id). */
+async function nombresPara(db, actual, cambios) {
+  const mapa = new Map();
+  const ids = (a, b) => [...new Set([a, b].filter(Boolean))];
+  const pedir = async (tipo, tabla, cols, lista, texto) => {
+    if (!lista.length) return;
+    try {
+      const { data } = await db.from(tabla).select(cols).in('id', lista);
+      for (const row of data || []) mapa.set(`${tipo}:${row.id}`, texto(row));
+    } catch { /* queda el id */ }
+  };
+  await Promise.all([
+    pedir('cliente', 'clientes', 'id,razon_social', ids(actual.cliente_id, cambios.cliente_id), (r) => r.razon_social),
+    pedir('empresa', 'unidades_negocio', 'id,codigo', ids(actual.unidad_id ?? actual.unidad_sugerida_id, cambios.unidad_id), (r) => r.codigo),
+    pedir('cuenta', 'cuentas_bancarias', 'id,banco,alias', ids(actual.cuenta_destino_id, cambios.cuenta_destino_id), (r) => [r.banco, r.alias].filter(Boolean).join(' · ')),
+  ]);
+  return (tipo, id) => mapa.get(`${tipo}:${id}`) || id;
+}
+
+/** El pago ya tenía recibo hecho en Contabilium: sale de «Por revisar» sin hacerlo de nuevo (marcarConRecibo de PoliRecibos). */
+export async function marcarConRecibo(db, { pago, nro = '', user, por }) {
+  const limpio = String(nro || '').trim().slice(0, 40);
+  const upd = await db.from('pagos').update({ estado: 'recibo_emitido', sugerencia_motivo: `Ya tenía recibo${limpio ? ` ${limpio}` : ''} emitido en Contabilium.` }).eq('id', pago.id).in('estado', PENDIENTES).select('id');
+  fail(upd.error);
+  if (!upd.data?.length) return { ok: false, aviso: 'Ese pago ya no está por revisar.' };
+  await Promise.allSettled([db.from('auditoria').insert({ user_id: user?.id || null, entidad: 'pagos', entidad_id: pago.id, accion: 'marcar_con_recibo', detalle: { desde: 'poliplast-app', por: por || null, recibo: limpio || null } })]);
+  return { ok: true };
+}
+
+/** Pago cargado a mano (efectivo o sin archivo): entra a «Por revisar» para asignar cliente y confirmar como cualquier otro. */
+export function pagoManual(form = {}) {
+  const importe = parseMonto(form.importe);
+  const fecha = DATE.test(form.fecha || '') ? form.fecha : null;
+  const tipo = TIPOS.some(([id]) => id === form.tipo) ? form.tipo : 'efectivo';
+  if (!(importe > 0)) return { error: 'Poné el importe.' };
+  if (!fecha) return { error: 'Poné la fecha.' };
+  return {
+    row: {
+      estado: 'extraido', origen: 'manual', tipo, fecha_operacion: fecha, importe, moneda: form.moneda === 'USD' ? 'USD' : 'ARS',
+      referencia: String(form.referencia || '').trim().slice(0, 80) || null, cliente_texto: String(form.pagador || '').trim().slice(0, 160) || null,
+      observaciones: String(form.nota || '').trim().slice(0, 300) || null, sugerencia_motivo: 'Cargado a mano: asigná el cliente y confirmalo.',
+    },
+  };
+}
+
+export async function crearPagoManual(db, form, { user, por } = {}) {
+  const armado = pagoManual(form);
+  if (armado.error) return { ok: false, aviso: armado.error };
+  const ins = await db.from('pagos').insert({ ...armado.row, subido_por: por || null }).select('id').single();
+  fail(ins.error);
+  await Promise.allSettled([db.from('auditoria').insert({ user_id: user?.id || null, entidad: 'pagos', entidad_id: ins.data?.id || null, accion: 'crear_manual', detalle: { desde: 'poliplast-app', por: por || null, tipo: armado.row.tipo, moneda: armado.row.moneda, importe: armado.row.importe } })]);
+  return { ok: true, id: ins.data?.id || null };
+}
+
+/** Lo que se descartó en los últimos días (a mano o porque la app vio que no era un pago), para recuperarlo si hace falta. */
+export async function listarDescartados(db, { dias = 30, hoy = new Date().toISOString().slice(0, 10) } = {}) {
+  const desde = new Date(Date.parse(`${hoy}T12:00:00Z`) - dias * 86400000).toISOString();
+  const { data, error } = await db.from('pagos').select(PAGO_COLS).eq('estado', 'descartado').gte('created_at', desde).order('created_at', { ascending: false }).limit(60);
+  fail(error);
+  return (data || []).map((p) => ({ ...p, duplicados: [] }));
+}
+
+export async function recuperarPago(db, { pago, user, por }) {
+  const upd = await db.from('pagos').update({ estado: 'extraido' }).eq('id', pago.id).eq('estado', 'descartado').select('id');
+  fail(upd.error);
+  if (!upd.data?.length) return { ok: false, aviso: 'Ese pago ya no está descartado.' };
+  await Promise.allSettled([db.from('auditoria').insert({ user_id: user?.id || null, entidad: 'pagos', entidad_id: pago.id, accion: 'recuperar', detalle: { desde: 'poliplast-app', por: por || null } })]);
+  return { ok: true };
+}
+
+/**
+ * Deshace la confirmación de un pago SIN recibo (desconfirmarPago de PoliRecibos): vuelve a «Por revisar» para corregirlo o
+ * descartarlo. Si el efectivo se había anotado en una caja, se saca ese movimiento; los cheques vuelven a cartera.
+ */
+export async function desconfirmarPago(db, { pago, user, por }) {
+  const { data: actual, error } = await db.from('pagos').select('id,estado,cobranza_id,caja_id').eq('id', pago.id).maybeSingle();
+  fail(error);
+  if (!actual || actual.estado !== 'confirmado') return { ok: false, aviso: 'Solo se puede deshacer un pago confirmado que todavía no tiene recibo.' };
+  if (actual.cobranza_id) return { ok: false, aviso: 'Ese pago está en una cobranza unificada: primero sacalo de la cobranza (Cobros → Cobranzas).' };
+  const upd = await db.from('pagos').update({ estado: 'extraido', confirmado_por: null, confirmado_at: null, caja_id: null, caja: null }).eq('id', actual.id).eq('estado', 'confirmado').select('id');
+  fail(upd.error);
+  if (!upd.data?.length) return { ok: false, aviso: 'Otra persona cambió este pago recién: actualizá.' };
+  const extras = [db.from('cheques').update({ estado: 'en_cartera' }).eq('pago_id', actual.id).eq('estado', 'acreditado').is('caja_deposito_id', null)];
+  if (actual.caja_id) extras.push(db.from('movimientos_caja').delete().eq('pago_id', actual.id).eq('concepto', 'cobro').is('cheque_id', null));
+  extras.push(db.from('auditoria').insert({ user_id: user?.id || null, entidad: 'pagos', entidad_id: actual.id, accion: 'desconfirmar', detalle: { desde: 'poliplast-app', por: por || null } }));
+  await Promise.allSettled(extras);
+  return { ok: true };
 }
 
 export async function descartarPago(db, { pago, user, por, motivo = '' }) {

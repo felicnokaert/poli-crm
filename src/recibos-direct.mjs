@@ -113,7 +113,7 @@ export function vistaPagos(rows = [], { page = 1, pageSize = 25, total = 0 } = {
     pagos: rows.map((x) => {
       const cuenta = uno(x.cuenta);
       return {
-        id: x.id, estado: x.estado, tipo: x.tipo,
+        id: x.id, estado: x.estado, tipo: x.tipo, cobranza_id: x.cobranza_id ?? null,
         importe: Number(x.importe), moneda: x.moneda, importe_ars: x.importe_ars == null ? null : Number(x.importe_ars),
         fecha_operacion: x.fecha_operacion, referencia: x.referencia,
         cuenta_destino: cuenta ? { banco: cuenta.banco, cbu: enmascarar(cuenta.cbu) } : null,
@@ -163,7 +163,7 @@ export async function loadRecibosView(supabase, view, params = {}, hoy) {
     const page = Math.max(1, Number(params.page) || 1);
     const pageSize = Math.min(50, Math.max(1, Number(params.pageSize) || 25));
     let query = db.from('pagos')
-      .select('id,estado,tipo,importe,moneda,importe_ars,fecha_operacion,referencia,cuenta:cuentas_bancarias(banco,cbu),unidad:unidades_negocio!pagos_unidad_id_fkey(codigo),cliente:clientes(razon_social),cheques(nro,es_electronico)', { count: 'exact' })
+      .select('id,estado,tipo,importe,moneda,importe_ars,fecha_operacion,referencia,cobranza_id,cuenta:cuentas_bancarias(banco,cbu),unidad:unidades_negocio!pagos_unidad_id_fkey(codigo),cliente:clientes(razon_social),cheques(nro,es_electronico)', { count: 'exact' })
       .neq('estado', 'descartado').order('fecha_operacion', { ascending: false }).order('id').range((page - 1) * pageSize, page * pageSize - 1);
     // «pendiente» no es un estado de la base: son los que todavía no se confirmaron (recibido, extraído, sugerido).
     if (params.estado === 'pendiente') query = query.in('estado', PENDIENTES);

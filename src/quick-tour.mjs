@@ -20,7 +20,7 @@ export function tourRoleOf(role = '') {
 
 // Partes que se repiten entre perfiles.
 const nav = (id, ...more) => [`nav:${id}`, ...more];
-const HELP = { id: 'ayuda', module: '', target: ['help'], icon: 'help', title: '¿Dudas? Tocá «?»', text: 'Ahí volvés a ver esta guía, la guía completa y los atajos.', guide: '' };
+const HELP = { id: 'ayuda', module: '', target: ['help', 'profile'], icon: 'help', title: '¿Dudas?', text: 'Arriba, en «?» o en tus iniciales: volvés a ver esta guía y la guía completa.', guide: '' };
 const ENTREGAS_DEPOSITO = { id: 'entregas', module: 'entregas', target: nav('entregas'), icon: 'entregas', title: 'Entregas', text: 'Marcá Impreso y Despachado, y subí la guía y el remito firmado.', guide: 'app:entregas', go: 'entregas', action: 'Ir a Entregas' };
 const ETIQUETAS = { id: 'etiquetas', module: 'etiquetas', target: nav('etiquetas'), icon: 'etiquetas', title: 'Etiquetas', text: 'Escaneá con la cámara o la pistola; en Pendientes y Cortes ves lo que falta.', guide: 'app:etiquetas', go: 'etiquetas', action: 'Ir a Etiquetas' };
 const DOSIFICADO = { id: 'dosificado', module: 'dosificado', target: nav('dosificado', 'nav:stock'), icon: 'dosificado', title: 'Dosificado', text: 'Elegí el kit y la cantidad: queda registrado con tu nombre.', guide: 'app:conteo', go: 'dosificado', action: 'Ir a Dosificado' };
@@ -41,7 +41,7 @@ export const TOURS = {
     ENTREGAS_DEPOSITO,
     { ...ETIQUETAS, text: 'Escaneá, mirá Pendientes y armá los Cortes del día.' },
     { id: 'stock', module: 'stock', target: nav('stock'), icon: 'stock', title: 'Stock', text: 'Hoja, Se termina, Full y Depósito 3D; arriba también Contar y Dosificar.', guide: 'app:stock', go: 'stock', action: 'Ir a Stock' },
-    { id: 'reclamos', module: 'gerencia', child: 'Reclamos', target: nav('gerencia'), icon: 'reclamos', title: 'Reclamos', text: 'En Gerencia → Reclamos: los de Mercado Libre por publicación y de quién fueron.', guide: 'gerencia', go: 'gerencia', action: 'Ver reclamos' },
+    { id: 'reclamos', module: 'gerencia', child: 'Reclamos', target: nav('gerencia'), icon: 'reclamos', title: 'Gerencia → Reclamos', text: 'En Gerencia → Reclamos: los de Mercado Libre por publicación y de quién fueron.', guide: 'gerencia', go: 'gerencia', action: 'Ver reclamos' },
     { id: 'compras', module: 'compras', target: nav('compras'), icon: 'compras', title: 'Recibir mercadería', text: 'En Compras, abrí la orden y tocá «Recibir mercadería» cuando llega.', guide: '', go: 'compras', action: 'Ir a Compras' },
     HELP,
   ],
@@ -66,11 +66,11 @@ export const TOURS = {
   ],
   gerencia: [
     { id: 'hola', module: 'gerencia', target: nav('gerencia'), icon: 'gerencia', title: 'Tablero de gerencia', text: 'Todo lo del negocio en un lugar, con números.', guide: 'gerencia', go: 'gerencia', action: 'Ir a Gerencia' },
-    { id: 'resumen', module: 'gerencia', child: 'Resumen', target: nav('gerencia'), icon: 'resumen', title: 'Resumen', text: 'Los números clave; arriba elegís el período (mes, trimestre, año).', guide: 'gerencia' },
-    { id: 'ventas', module: 'gerencia', child: 'Ventas', target: nav('gerencia'), icon: 'ventas', title: 'Ventas', text: 'Por vendedor, por canal y contra los objetivos.', guide: 'gerencia' },
-    { id: 'ganancia', module: 'gerencia', child: 'Ganancia', target: nav('gerencia'), icon: 'ganancia', title: 'Ganancia', text: 'Bruta con el costo del sistema y neta con los gastos del mes.', guide: 'gerencia' },
-    { id: 'saldos', module: 'gerencia', child: 'Administración', target: nav('gerencia'), icon: 'facturacion', title: 'Saldos', text: 'En Administración: quién nos debe y cuánta plata hay en cada cuenta.', guide: 'gerencia' },
-    { id: 'condiciones', module: 'gerencia', child: 'Condiciones', target: nav('gerencia'), icon: 'condiciones', title: 'Condiciones', text: 'Precios, formas de pago y mínimos mayoristas.', guide: 'gerencia' },
+    { id: 'resumen', module: 'gerencia', child: 'Resumen', target: nav('gerencia'), icon: 'resumen', title: 'Gerencia → Resumen', text: 'Los números clave; arriba elegís el período (mes, trimestre, año).', guide: 'gerencia' },
+    { id: 'ventas', module: 'gerencia', child: 'Ventas', target: nav('gerencia'), icon: 'ventas', title: 'Gerencia → Ventas', text: 'Por vendedor, por canal y contra los objetivos.', guide: 'gerencia' },
+    { id: 'ganancia', module: 'gerencia', child: 'Ganancia', target: nav('gerencia'), icon: 'ganancia', title: 'Gerencia → Ganancia', text: 'Bruta con el costo del sistema y neta con los gastos del mes.', guide: 'gerencia' },
+    { id: 'saldos', module: 'gerencia', child: 'Administración', target: nav('gerencia'), icon: 'facturacion', title: 'Gerencia → Saldos', text: 'En Administración: quién nos debe y cuánta plata hay en cada cuenta.', guide: 'gerencia' },
+    { id: 'condiciones', module: 'gerencia', child: 'Condiciones', target: nav('gerencia'), icon: 'condiciones', title: 'Gerencia → Condiciones', text: 'Precios, formas de pago y mínimos mayoristas.', guide: 'gerencia' },
     { id: 'canales', module: 'mercadolibre', target: nav('mercadolibre', 'nav:shopify'), icon: 'canales', title: 'Mercado Libre y Shopify', text: 'Ventas, reputación y qué publicación conviene mejorar.', guide: 'mercadolibre', go: 'mercadolibre', action: 'Ir a Mercado Libre' },
     HELP,
   ],

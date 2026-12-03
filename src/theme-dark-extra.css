@@ -155,3 +155,13 @@
   :root:not([data-theme="light"]) .quote-status.st-enviada { color: #60a5fa; }
   :root:not([data-theme="light"]) .quote-status.st-facturada { color: #c4b5fd; }
 }
+
+/* 02/12 Guía rápida: en oscuro el globo lleva borde y la sombra que oscurece es más fuerte (si no, no se distingue). */
+:root[data-theme="dark"] .tour-bubble { border: 1px solid #3a3a40; }
+:root[data-theme="dark"] .tour-spot { box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.72); }
+:root[data-theme="dark"] .tour-shade { background: rgba(0, 0, 0, 0.72); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .tour-bubble { border: 1px solid #3a3a40; }
+  :root:not([data-theme="light"]) .tour-spot { box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.72); }
+  :root:not([data-theme="light"]) .tour-shade { background: rgba(0, 0, 0, 0.72); }
+}

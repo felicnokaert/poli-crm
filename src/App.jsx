@@ -329,7 +329,7 @@ export default function App() {
     if (steps.length) setTour({ steps, role: tourRole });
   }, [tourRole, tourAllows]);
   const closeTour = useCallback(() => { setTour((current) => { if (current) saveTourSeen(signedEmail, current.role); return null; }); }, [signedEmail]);
-  const tourReady = Boolean(onlineConfigured && session && (isAdminUser || myAccess.loaded)) && !(isExpedition && !expeditionWho);
+  const tourReady = (!onlineConfigured || Boolean(session && (isAdminUser || myAccess.loaded))) && !(isExpedition && !expeditionWho);
   useEffect(() => {
     if (!tourReady || tour || !shouldAutoShowTour(readTourSeen(signedEmail), tourRole)) return undefined;
     const timer = setTimeout(openTour, 1200);

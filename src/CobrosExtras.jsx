@@ -3,7 +3,7 @@ import { AlertTriangle, KeyRound, Link2, MessageSquarePlus } from "lucide-react"
 import { adminFetch } from "./admin-api.mjs";
 import {
   CAMPOS_CORRECCION, PERMISOS_CLAVE, cambiarClave, cambiarEnlace, crearClave, crearEnlace, cuentasDeHoy, datosEntrenamiento, enlaceVencido,
-  enviarComentario, itemsDeHoy, listarClaves, listarEnlaces, marcarComentario, marcarCopias, porCampo, urlCarga,
+  enviarComentario, itemsDeHoy, listarClaves, listarEnlaces, marcarComentario, marcarCopias, resumenEntrenamiento, urlCarga,
 } from "./cobros-extra.mjs";
 import { Aviso, Copiar, SinBase, ars, dia, useCobros, useLoad } from "./CobrosParts.jsx";
 
@@ -61,6 +61,21 @@ export function CobrosHoy({ client, irA }) {
 
 // ─────────────────────────── Entrenamiento ───────────────────────────
 
+function MedidorCampos({ campos, vacio }) {
+  if (!campos.length) return <p className="small muted">{vacio}</p>;
+  return (
+    <ul className="cobros-lista">
+      {campos.map((c) => (
+        <li key={c.campo} className="cobros-medidor-fila">
+          <b>{c.nombre}</b>
+          <span className="cobros-medidor" aria-hidden="true"><span style={{ width: `${c.pct}%` }} /></span>
+          <span className="small muted">{c.veces} {c.veces === 1 ? "vez" : "veces"} · {c.pct} % de los pagos</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function CobrosEntrenamiento({ client }) {
   const { db } = useCobros(client);
   const datos = useLoad(() => datosEntrenamiento(db), "entrenamiento", !!db);
@@ -68,7 +83,7 @@ export function CobrosEntrenamiento({ client }) {
   const [aviso, setAviso] = useState(null);
   if (!db) return <SinBase />;
   const d = datos.data || { correcciones: [], comentarios: [] };
-  const campos = porCampo(d.correcciones, d.revisados);
+  const resumen = resumenEntrenamiento(d.correcciones, d.revisados);
   const pagosCorregidos = new Set(d.correcciones.map((f) => f.pago_id)).size;
   const comentarios = (d.comentarios || []).filter((c) => verResueltos || !c.resuelto);
   const marcar = async (c) => {
@@ -76,13 +91,15 @@ export function CobrosEntrenamiento({ client }) {
   };
   return (
     <div className="recibos-bandeja">
-      <p className="small muted">Qué corrige la gente sobre lo que la app leyó o sugirió (cada corrección es un ejemplo para mejorar la lectura) y lo que el equipo escribió en «¿Falta algo?».</p>
+      <p className="small muted">Qué corrige la gente sobre lo que la app leyó o sugirió y lo que el equipo escribió en «¿Falta algo?». Cada corrección de importe, fecha, forma de pago, moneda o Nº de operación se usa como ejemplo la próxima vez que la IA lee un comprobante (hasta 12 por lectura, los más parecidos primero).</p>
       <Aviso aviso={aviso} />
       <Estado load={datos}>
         <div className="metric-grid">
           <article className="metric-card"><span>Pagos en la app</span><strong>{d.total ?? "—"}</strong></article>
           <article className="metric-card"><span>Pagos corregidos</span><strong>{pagosCorregidos}</strong><small>con al menos un dato cambiado</small></article>
           <article className="metric-card"><span>Confirmados</span><strong>{d.revisados ?? "—"}</strong></article>
+          <article className="metric-card"><span>Ejemplos para la IA</span><strong>{resumen.ejemplos}</strong><small>correcciones de lectura</small></article>
+          {d.ia && <article className="metric-card"><span>Lecturas con IA este mes</span><strong>{d.ia.lecturas}</strong><small>US$ {d.ia.usd.toLocaleString("es-AR", { minimumFractionDigits: 2 })}</small></article>}
         </div>
 
         <h3 className="cobros-h3">Lo que dice el equipo</h3>
@@ -103,18 +120,10 @@ export function CobrosEntrenamiento({ client }) {
           </>
         )}
 
-        <h3 className="cobros-h3">Dónde corrige la gente</h3>
-        {!campos.length ? <p className="small muted">Todavía no hay correcciones. Aparecen cuando alguien guarda o confirma un pago cambiando algún dato.</p> : (
-          <ul className="cobros-lista">
-            {campos.map((c) => (
-              <li key={c.campo} className="cobros-medidor-fila">
-                <b>{c.nombre}</b>
-                <span className="cobros-medidor" aria-hidden="true"><span style={{ width: `${c.pct}%` }} /></span>
-                <span className="small muted">{c.veces} {c.veces === 1 ? "vez" : "veces"}</span>
-              </li>
-            ))}
-          </ul>
-        )}
+        <h3 className="cobros-h3">Qué corrige la gente de lo que leyó la IA</h3>
+        <MedidorCampos campos={resumen.lectura} vacio="Todavía no hay correcciones de lectura. Aparecen cuando alguien cambia el importe, la fecha, la forma de pago, la moneda o el Nº de operación al revisar un pago." />
+        <h3 className="cobros-h3">Qué asigna la persona (cliente, empresa, cuenta)</h3>
+        <MedidorCampos campos={resumen.asignacion} vacio="Todavía no hay cambios de cliente, empresa o cuenta." />
 
         {d.correcciones.length > 0 && (
           <details className="cobros-borrador">

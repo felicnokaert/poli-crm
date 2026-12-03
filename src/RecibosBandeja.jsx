@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, FileText, Trash2, Upload, X } from "lucide-react";
+import { AlertTriangle, Check, FileText, PencilLine, RefreshCw, Trash2, Undo2, Upload, X } from "lucide-react";
 import { supabase as defaultClient } from "./online.js";
 import { adminFetch } from "./admin-api.mjs";
 import { shrinkImage, toBase64 } from "./ReadSupplierDoc.jsx";
 import {
-  DOCUMENTOS, TIPOS, borradorDe, catalogos, chequesDe, descartarPago, esCheque, faltantes, guardarPago, leido, listarBandeja, parseMonto, sugerirClientes,
+  DOCUMENTOS, TIPOS, borradorDe, catalogos, chequesDe, crearPagoManual, descartarPago, emisionPorDefecto, esCheque, faltantes, guardarPago, leido, listarBandeja,
+  listarDescartados, marcarConRecibo, parseMonto, recuperarPago, sugerirClientes, tcDelDia,
 } from "./recibos-bandeja.mjs";
 import { medioDePago } from "./cheque-format.mjs";
 
 // Cobros → «Por revisar» (03/12): la bandeja de PoliRecibos dentro de la app. Se sube la foto o el PDF del comprobante
-// (desde el celular el sistema ofrece Cámara o Archivos), el motor de PoliRecibos lo lee y lo guarda en el esquema
-// «recibos», y acá se asigna el cliente (sugerido por CUIT, por nombre ya visto o parecido) y se confirma.
+// (desde el celular el sistema ofrece Cámara o Archivos), la app lo lee con IA en su servidor (lib/recibos-lector.mjs) y lo
+// guarda en el esquema «recibos», y acá se asigna el cliente (sugerido por CUIT, por nombre ya visto o parecido) y se
+// confirma. También: cargar a mano, volver a leer, «ya tenía recibo», ver/recuperar descartados, TC de dólares y caja.
 // Todo se escribe con la sesión de la persona: la base decide quién puede (recibos_puede()).
 
 const BUCKET = "recibos-comprobantes";
@@ -49,7 +51,7 @@ function Subida({ db, por, onDone }) {
           try { await db.from("pagos").update({ subido_por: por }).eq("id", result.pago_id); } catch { /* el nombre es un extra */ }
         }
         const text = result.archivo_repetido ? "Ese archivo ya estaba cargado." : result.aviso || (result.posible_duplicado ? "Leído. Ojo: puede estar repetido." : "Leído: quedó en la bandeja.");
-        setItems((current) => current.map((item) => (item.key === key ? { ...item, state: result.archivo_repetido || result.posible_duplicado ? "aviso" : "ok", text } : item)));
+        setItems((current) => current.map((item) => (item.key === key ? { ...item, state: result.archivo_repetido || result.posible_duplicado || result.manual ? "aviso" : "ok", text } : item)));
       } catch (error) {
         setItems((current) => current.map((item) => (item.key === key ? { ...item, state: "error", text: `No se pudo: ${error?.message || error}.` } : item)));
       }
@@ -60,12 +62,81 @@ function Subida({ db, por, onDone }) {
     <div className="recibos-subida">
       <input ref={inputRef} type="file" accept="image/*,application/pdf" multiple hidden onChange={pick} />
       <button type="button" className="primary" disabled={busy} onClick={() => inputRef.current?.click()}><Upload size={16} aria-hidden="true" /> {busy ? "Leyendo…" : "Subir comprobante"}</button>
-      <span className="muted small">Foto o PDF de la transferencia, cheque, depósito u orden de pago. Se lee solo (puede tardar unos segundos).</span>
+      <span className="muted small">Foto o PDF de la transferencia, cheque, e-cheq, depósito u orden de pago. La app lo lee sola con IA (tarda unos segundos por archivo).</span>
       {items.length > 0 && <ul className="recibos-subidas small">
         {items.map((item) => <li key={item.key} className={`is-${item.state}`}><span className="recibos-subida-nombre">{item.name}</span><span>{item.state === "leyendo" ? "Leyendo…" : item.state === "esperando" ? "En espera" : item.text}</span></li>)}
       </ul>}
     </div>
   );
+}
+
+/** Para quien recién empieza (Juan Manuel, administración): qué hacer en cada paso y qué hacer si no entiende algo. */
+export function AyudaBandeja() {
+  return (
+    <details className="cobros-borrador recibos-ayuda">
+      <summary>¿Cómo se usa «Por revisar»? (leelo la primera vez)</summary>
+      <ol className="small">
+        <li><b>Subí el comprobante.</b> Tocá «Subir comprobante» y elegí la foto o el PDF (podés elegir varios a la vez). En el celular te deja sacar la foto con la cámara. La app lo lee sola en unos segundos y aparece abajo.</li>
+        <li><b>Revisalo contra el archivo.</b> Tocá «Revisar y confirmar» y después «Ver archivo». Mirá que coincidan el <b>importe</b>, la <b>fecha</b>, la <b>forma de pago</b> y el <b>Nº de operación</b>. Si algo está mal, corregilo: cada corrección le enseña a la lectura y la próxima vez lee mejor.</li>
+        <li><b>Elegí el cliente y la empresa.</b> La app sugiere el cliente (por CUIT, por un pago anterior con ese nombre o por nombre parecido). Si no aparece, buscalo por nombre o CUIT. La empresa es la que emite el recibo (la cuenta donde entró la plata la dice).</li>
+        <li><b>Cheques y e-cheqs:</b> completá la fecha de emisión y la de pago de cada uno. <b>Dólares:</b> revisá el tipo de cambio (viene el BNA del día). <b>Efectivo:</b> elegí la caja donde entró.</li>
+        <li><b>Confirmá</b> solo cuando la plata llegó al banco (o el cheque está en mano). Si te falta algo, «Guardar sin confirmar» y seguís después.</li>
+      </ol>
+      <p className="small"><b>Si no entendés un comprobante:</b> no lo confirmes. Dejalo guardado sin confirmar y escribí qué pasa en «¿Falta algo?» (abajo de todo) o preguntale a Felipe o Yuliani. Algunos casos comunes:</p>
+      <ul className="small">
+        <li><b>La app no lo pudo leer</b> (dice «Guardado sin leer» o le falta el importe): tocá «Volver a leer» o completá los datos a mano mirando el archivo.</li>
+        <li><b>No es un pago</b> (factura, presupuesto, cuenta corriente, una <b>COT</b> = venta sin factura): la app lo descarta sola. Si se equivocó, buscalo en «Ver descartados» y tocá «Recuperar».</li>
+        <li><b>Orden de pago del cliente + su transferencia:</b> son un solo cobro. La app deja la orden de respaldo y queda para confirmar solo el pago.</li>
+        <li><b>Ya se hizo el recibo en Contabilium:</b> «Ya tenía recibo», así no se hace dos veces.</li>
+        <li><b>Aviso «puede estar repetido»:</b> abrí los dos y, si es el mismo pago, descartá este.</li>
+        <li><b>Pago sin comprobante</b> (efectivo, o te avisaron por teléfono): «Cargar a mano».</li>
+      </ul>
+    </details>
+  );
+}
+
+const MANUAL_VACIO = { fecha: "", importe: "", moneda: "ARS", tipo: "efectivo", pagador: "", referencia: "", nota: "" };
+
+function CargaManual({ db, user, por, onDone, onClose }) {
+  const [form, setForm] = useState(() => ({ ...MANUAL_VACIO, fecha: new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10) }));
+  const [state, setState] = useState({ busy: false, error: "" });
+  const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+  const guardar = async (event) => {
+    event.preventDefault();
+    setState({ busy: true, error: "" });
+    try {
+      const result = await crearPagoManual(db, form, { user, por });
+      if (!result.ok) return setState({ busy: false, error: result.aviso });
+      onDone?.(result.id);
+    } catch (error) { setState({ busy: false, error: `No se pudo guardar: ${error?.message || error}` }); }
+  };
+  return (
+    <form className="recibos-editor recibos-manual" onSubmit={guardar}>
+      <p className="small muted">Para un pago sin comprobante (efectivo, o te lo avisaron). Queda en la bandeja para elegir el cliente y confirmarlo.</p>
+      <div className="recibos-campos">
+        <label>Fecha<input type="date" value={form.fecha} onChange={(event) => set("fecha", event.target.value)} required /></label>
+        <label>Importe<input value={form.importe} inputMode="decimal" onChange={(event) => set("importe", event.target.value)} required /></label>
+        <label>Moneda<select value={form.moneda} onChange={(event) => set("moneda", event.target.value)}><option value="ARS">Pesos</option><option value="USD">Dólares</option></select></label>
+        <label>Forma<select value={form.tipo} onChange={(event) => set("tipo", event.target.value)}>{TIPOS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select></label>
+        <label className="recibos-ancho">Quién pagó<input value={form.pagador} onChange={(event) => set("pagador", event.target.value)} placeholder="Nombre como figura" /></label>
+        <label className="recibos-ancho">Nº de operación<input value={form.referencia} onChange={(event) => set("referencia", event.target.value)} /></label>
+        <label className="recibos-ancho">Nota<input value={form.nota} onChange={(event) => set("nota", event.target.value)} placeholder="Opcional" /></label>
+      </div>
+      {state.error && <p className="recibos-error small" role="alert">{state.error}</p>}
+      <div className="recibos-botones">
+        <button type="submit" className="primary" disabled={state.busy}>{state.busy ? "Guardando…" : "Guardar en la bandeja"}</button>
+        <button type="button" className="secondary" disabled={state.busy} onClick={onClose}><X size={15} aria-hidden="true" /> Cancelar</button>
+      </div>
+    </form>
+  );
+}
+
+/** «Volver a leer» con la IA (servidor). */
+export async function volverALeer(pagoId, fetcher = adminFetch) {
+  const response = await fetcher({ action: "recibos", op: "releer", pago_id: pagoId });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error || `el servidor respondió ${response.status}`);
+  return body;
 }
 
 function ClientePicker({ db, pago, value, onPick }) {
@@ -127,12 +198,22 @@ function PagoEditor({ db, pago, cat, user, por, onClose, onSaved }) {
   useEffect(() => {
     if (!esCheque(pago.tipo) && !esCheque(borrador.tipo)) return undefined;
     let alive = true;
-    chequesDe(db, pago.id).then((rows) => { if (alive) setCheques(rows); }).catch(() => {});
+    // Contabilium exige la emisión: si el cheque no la trae se propone el día en que se recibió (nunca después del pago).
+    chequesDe(db, pago.id).then((rows) => { if (alive) setCheques(rows.map((c) => (c.fecha_emision ? c : { ...c, fecha_emision: emisionPorDefecto(pago.fecha_operacion, c.fecha_pago) }))); }).catch(() => {});
     return () => { alive = false; };
-  }, [db, pago.id, pago.tipo, borrador.tipo]);
+  }, [db, pago.id, pago.tipo, pago.fecha_operacion, borrador.tipo]);
+  // Dólares: el TC BNA billete (venta) del día del cobro, editable.
+  const pideTc = borrador.moneda === "USD" && !borrador.tc && /^\d{4}-\d{2}-\d{2}$/.test(borrador.fecha || "");
+  useEffect(() => {
+    if (!pideTc) return undefined;
+    let alive = true;
+    tcDelDia(db, borrador.fecha).then((tc) => { if (alive && tc?.venta) setBorrador((current) => (current.tc ? current : { ...current, tc: String(tc.venta) })); }).catch(() => {});
+    return () => { alive = false; };
+  }, [db, pideTc, borrador.fecha]);
   const set = (key, value) => setBorrador((current) => ({ ...current, [key]: value }));
   const cuentas = useMemo(() => cat.cuentas.filter((c) => !borrador.unidad_id || c.unidad_id === borrador.unidad_id), [cat.cuentas, borrador.unidad_id]);
   const falta = faltantes(borrador, esCheque(borrador.tipo) ? cheques : []);
+  const cajas = (cat.cajas || []).filter((c) => c.moneda === borrador.moneda);
   const run = async (confirmar) => {
     setState({ busy: confirmar ? "Confirmando…" : "Guardando…", error: "", aviso: "" });
     try {
@@ -143,6 +224,24 @@ function PagoEditor({ db, pago, cat, user, por, onClose, onSaved }) {
     } catch (error) {
       setState({ busy: "", error: `No se pudo guardar: ${error?.message || error}`, aviso: "" });
     }
+  };
+  const releer = async () => {
+    setState({ busy: "Leyendo…", error: "", aviso: "" });
+    try {
+      const result = await volverALeer(pago.id);
+      if (result.ok === false) return setState({ busy: "", error: "", aviso: result.aviso || "No se pudo volver a leer." });
+      onSaved?.(`Leído de nuevo. ${result.aviso || ""}`.trim());
+    } catch (error) { setState({ busy: "", error: `No se pudo volver a leer: ${error?.message || error}`, aviso: "" }); }
+  };
+  const yaTeniaRecibo = async () => {
+    const nro = typeof window !== "undefined" ? window.prompt("Número del recibo que ya está en Contabilium (opcional):", "") : "";
+    if (nro === null) return;
+    setState({ busy: "Guardando…", error: "", aviso: "" });
+    try {
+      const result = await marcarConRecibo(db, { pago, nro, user, por });
+      if (!result.ok) return setState({ busy: "", error: result.aviso, aviso: "" });
+      onSaved?.("Marcado: ya tenía recibo.");
+    } catch (error) { setState({ busy: "", error: `No se pudo guardar: ${error?.message || error}`, aviso: "" }); }
   };
   const descartar = async () => {
     const motivo = typeof window !== "undefined" ? window.prompt("¿Por qué se descarta? (repetido, no es un pago, de prueba…)", "") : "";
@@ -164,6 +263,8 @@ function PagoEditor({ db, pago, cat, user, por, onClose, onSaved }) {
         <label>Empresa<select value={borrador.unidad_id} onChange={(event) => setBorrador((current) => ({ ...current, unidad_id: event.target.value, cuenta_id: "" }))}><option value="">Elegir…</option>{cat.unidades.map((u) => <option key={u.id} value={u.id}>{u.nombre || u.codigo}{u.tipo === "tercero" ? " (terceros)" : ""}</option>)}</select></label>
         <label>Cuenta destino<select value={borrador.cuenta_id} onChange={(event) => set("cuenta_id", event.target.value)}><option value="">Sin cuenta</option>{cuentas.map((c) => <option key={c.id} value={c.id}>{[c.banco, c.alias, c.moneda].filter(Boolean).join(" · ")}</option>)}</select></label>
         <label className="recibos-ancho">Nº de operación<input value={borrador.referencia} onChange={(event) => set("referencia", event.target.value)} /></label>
+        {borrador.moneda === "USD" && <label>Tipo de cambio<input value={borrador.tc} inputMode="decimal" onChange={(event) => set("tc", event.target.value)} placeholder="BNA del día" /></label>}
+        {borrador.tipo === "efectivo" && <label>Caja donde entró<select value={borrador.caja_id} onChange={(event) => set("caja_id", event.target.value)} disabled={!!pago.caja_id}><option value="">{cajas.length ? "Sin caja" : "No hay cajas en esa moneda"}</option>{cajas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select></label>}
       </div>
       <ClientePicker db={db} pago={pago} value={borrador} onPick={(row) => setBorrador((current) => ({ ...current, cliente_id: row?.id || "", cliente_nombre: row?.razon_social || "" }))} />
       {esCheque(borrador.tipo) && <ChequesForm cheques={cheques} onChange={setCheques} echeq={borrador.tipo === "echeq"} />}
@@ -173,6 +274,8 @@ function PagoEditor({ db, pago, cat, user, por, onClose, onSaved }) {
       <div className="recibos-botones">
         <button type="button" className="primary" disabled={!!state.busy || falta.length > 0} onClick={() => run(true)}><Check size={16} aria-hidden="true" /> {state.busy === "Confirmando…" ? state.busy : "Confirmar: llegó al banco"}</button>
         <button type="button" className="secondary" disabled={!!state.busy} onClick={() => run(false)}>{state.busy === "Guardando…" ? state.busy : "Guardar sin confirmar"}</button>
+        {pago.archivo_path && <button type="button" className="secondary" disabled={!!state.busy} onClick={releer} title="La app lee el archivo de nuevo con IA"><RefreshCw size={15} aria-hidden="true" /> {state.busy === "Leyendo…" ? state.busy : "Volver a leer"}</button>}
+        <button type="button" className="secondary" disabled={!!state.busy} onClick={yaTeniaRecibo}>Ya tenía recibo</button>
         <button type="button" className="secondary" disabled={!!state.busy} onClick={descartar}><Trash2 size={15} aria-hidden="true" /> Descartar</button>
         <button type="button" className="secondary" disabled={!!state.busy} onClick={onClose}><X size={15} aria-hidden="true" /> Cerrar</button>
       </div>
@@ -202,6 +305,9 @@ function PagoCard({ db, storage, pago, cat, user, por, open, onOpen, onClose, on
         </div>
         <div className="recibos-pago-chips">
           {datos.documento && datos.documento !== "comprobante_pago" && <span className="purchasing-chip">{DOCUMENTOS[datos.documento] || datos.documento}</span>}
+          {pago.estado === "recibido" && <span className="purchasing-chip is-sin-stock">Sin leer</span>}
+          {pago.origen === "manual" && <span className="purchasing-chip">Cargado a mano</span>}
+          {datos.confianza != null && datos.confianza > 0 && datos.confianza < 0.6 && <span className="purchasing-chip is-sin-stock">Lectura dudosa</span>}
           {repetido && <span className="purchasing-chip is-sin-stock"><AlertTriangle size={12} aria-hidden="true" /> {repetido.motivo === "referencia_e_importe" ? "Mismo Nº e importe que otro" : "Parecido a otro"}</span>}
         </div>
       </header>
@@ -224,6 +330,59 @@ function PagoCard({ db, storage, pago, cat, user, por, open, onOpen, onClose, on
   );
 }
 
+function DescartadoCard({ db, storage, pago, user, por, onSaved }) {
+  const [state, setState] = useState({ busy: "", error: "" });
+  const datos = leido(pago);
+  const recuperar = async () => {
+    setState({ busy: "Recuperando…", error: "" });
+    try {
+      const result = await recuperarPago(db, { pago, user, por });
+      if (!result.ok) return setState({ busy: "", error: result.aviso });
+      onSaved?.("Recuperado: volvió a «Por revisar».");
+    } catch (error) { setState({ busy: "", error: `No se pudo: ${error?.message || error}` }); }
+  };
+  const releer = async () => {
+    setState({ busy: "Leyendo…", error: "" });
+    try {
+      const result = await volverALeer(pago.id);
+      if (result.ok === false) return setState({ busy: "", error: result.aviso || "No se pudo volver a leer." });
+      onSaved?.(`Leído de nuevo. ${result.aviso || ""}`.trim());
+    } catch (error) { setState({ busy: "", error: `No se pudo volver a leer: ${error?.message || error}` }); }
+  };
+  return (
+    <article className="recibos-pago is-descartado">
+      <header className="recibos-pago-head">
+        <div>
+          <strong className="recibos-importe">{fmt(pago.importe, pago.moneda)}</strong>
+          <span className="muted small"> · {day(pago.fecha_operacion)} · subido {day(pago.created_at)}</span>
+        </div>
+        {datos.documento && <span className="purchasing-chip">{DOCUMENTOS[datos.documento] || datos.documento}</span>}
+      </header>
+      <p className="recibos-pago-quien">{datos.pagador || <span className="muted">Sin pagador leído</span>}</p>
+      {pago.sugerencia_motivo && <p className="muted small recibos-motivo">{pago.sugerencia_motivo}</p>}
+      {state.error && <p className="recibos-error small" role="alert">{state.error}</p>}
+      <div className="recibos-botones">
+        <button type="button" className="secondary" disabled={!!state.busy} onClick={recuperar}><Undo2 size={15} aria-hidden="true" /> {state.busy === "Recuperando…" ? state.busy : "Recuperar"}</button>
+        {pago.archivo_path && <button type="button" className="secondary" disabled={!!state.busy} onClick={releer}><RefreshCw size={15} aria-hidden="true" /> {state.busy === "Leyendo…" ? state.busy : "Volver a leer"}</button>}
+        {pago.archivo_path && <ArchivoBoton storage={storage} path={pago.archivo_path} />}
+      </div>
+    </article>
+  );
+}
+
+function ArchivoBoton({ storage, path }) {
+  const abrir = async () => {
+    if (!path || !storage) return;
+    const win = typeof window !== "undefined" ? window.open("", "_blank") : null;
+    try {
+      const { data, error } = await storage.from(BUCKET).createSignedUrl(path, 600);
+      if (error || !data?.signedUrl) throw error || new Error("sin link");
+      if (win) win.location.href = data.signedUrl; else window.location.href = data.signedUrl;
+    } catch { win?.close(); window.alert?.("No se pudo abrir el archivo."); }
+  };
+  return <button type="button" className="secondary" onClick={abrir}><FileText size={15} aria-hidden="true" /> Ver archivo</button>;
+}
+
 export default function RecibosBandeja({ client = defaultClient }) {
   const db = useMemo(() => (typeof client?.schema === "function" ? client.schema("recibos") : null), [client]);
   const [page, setPage] = useState(1);
@@ -233,6 +392,9 @@ export default function RecibosBandeja({ client = defaultClient }) {
   const [who, setWho] = useState({ user: null, por: "" });
   const [open, setOpen] = useState("");
   const [notice, setNotice] = useState("");
+  const [manual, setManual] = useState(false);
+  const [verDescartados, setVerDescartados] = useState(false);
+  const [descartados, setDescartados] = useState({ loading: false, error: "", pagos: [] });
   useEffect(() => {
     if (!client?.auth?.getUser) return;
     let alive = true;
@@ -260,12 +422,27 @@ export default function RecibosBandeja({ client = defaultClient }) {
       .catch((error) => { if (alive) setState({ loading: false, error: `No se pudo leer la bandeja: ${error?.message || error}`, total: 0, pagos: [] }); });
     return () => { alive = false; };
   }, [db, page, reload]);
+  useEffect(() => {
+    if (!db || !verDescartados) return undefined;
+    let alive = true;
+    setDescartados((current) => ({ ...current, loading: true, error: "" }));
+    listarDescartados(db)
+      .then((pagos) => { if (alive) setDescartados({ loading: false, error: "", pagos }); })
+      .catch((error) => { if (alive) setDescartados({ loading: false, error: `No se pudieron leer: ${error?.message || error}`, pagos: [] }); });
+    return () => { alive = false; };
+  }, [db, verDescartados, reload]);
   const refresh = useCallback(() => setReload((n) => n + 1), []);
   const saved = (text) => { setOpen(""); setNotice(text); refresh(); };
   const pages = Math.max(1, Math.ceil(state.total / PAGE));
   return (
     <div className="recibos-bandeja">
+      <AyudaBandeja />
       <Subida db={db} por={who.por} onDone={refresh} />
+      <div className="recibos-botones">
+        <button type="button" className="secondary" onClick={() => setManual((v) => !v)} aria-expanded={manual}><PencilLine size={15} aria-hidden="true" /> Cargar a mano</button>
+        <button type="button" className="secondary" onClick={() => setVerDescartados((v) => !v)} aria-expanded={verDescartados}>{verDescartados ? "Ocultar descartados" : "Ver descartados"}</button>
+      </div>
+      {manual && db && <CargaManual db={db} user={who.user} por={who.por} onClose={() => setManual(false)} onDone={(id) => { setManual(false); setNotice("Cargado: completá el cliente y confirmalo."); if (id) setOpen(id); refresh(); }} />}
       {notice && <p className="form-notice" role="status">{notice}</p>}
       <div className="recibos-bandeja-head">
         <h3>Por revisar {state.total ? <span className="muted">({state.total})</span> : null}</h3>
@@ -280,6 +457,14 @@ export default function RecibosBandeja({ client = defaultClient }) {
                   open={open === pago.id} onOpen={() => { setOpen(pago.id); setNotice(""); }} onClose={() => setOpen("")} onSaved={saved} />
               ))}
             </div>}
+      {verDescartados && <section className="recibos-descartados" aria-label="Descartados">
+        <h3>Descartados (últimos 30 días)</h3>
+        <p className="small muted">Lo que se descartó a mano o porque la app vio que no era un pago. Si alguno sí lo era, «Recuperar».</p>
+        {descartados.loading && !descartados.pagos.length ? <p className="muted">Cargando…</p>
+          : descartados.error ? <p className="recibos-error">{descartados.error}</p>
+            : descartados.pagos.length === 0 ? <p className="muted">No hay descartados en los últimos 30 días.</p>
+              : <div className="recibos-pagos">{descartados.pagos.map((pago) => <DescartadoCard key={pago.id} db={db} storage={client?.storage} pago={pago} user={who.user} por={who.por} onSaved={saved} />)}</div>}
+      </section>}
       {pages > 1 && <div className="recibos-botones recibos-paginas">
         <button type="button" className="secondary small" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Anterior</button>
         <span className="small">Página {page} de {pages}</span>

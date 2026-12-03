@@ -69,7 +69,7 @@ test('cobros claves: igual que PoliRecibos (pr_ + 43, hash sha256), solo admins'
 });
 
 test('cobros carga pública: valida el enlace, lee con el motor y anota quién subió', async () => {
-  const env = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'srv', RECIBOS_API_KEY: 'k' };
+  const env = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'srv', RECIBOS_API_KEY: 'k', RECIBOS_LECTOR: 'motor' };
   const token = 'A'.repeat(32);
   const calls = [];
   const http = async (url, init = {}) => {

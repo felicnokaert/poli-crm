@@ -2432,6 +2432,16 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 .recibos-cheque { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; align-items: end; }
 .recibos-error { color: var(--color-danger-text, #a33a2f); margin: 0; }
 .recibos-paginas { justify-content: center; }
+/* 03/12 noche: ayuda para quien empieza, carga a mano y descartados */
+.recibos-ayuda ol, .recibos-ayuda ul { margin: 8px 0; padding-left: 20px; display: grid; gap: 6px; }
+.recibos-ayuda p { margin: 6px 0 0; }
+.recibos-ayuda summary { color: var(--brand-red, #ed1c24); }
+.recibos-manual { border: 1px dashed var(--color-border, #d6d6d9); border-radius: 12px; padding: 12px 14px; }
+.recibos-manual p { margin: 0; }
+.recibos-descartados { display: grid; gap: 8px; }
+.recibos-descartados h3 { margin: 0; font-size: var(--fs-base); }
+.recibos-descartados p { margin: 0; }
+.recibos-pago.is-descartado { background: var(--color-bg-soft, #f6f6f7); }
 /* Compras → Órdenes de compra (28/11) */
 .purchase-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .purchase-head h2, .purchase-head h3 { margin: 0 0 4px; }

@@ -62,6 +62,7 @@ const FILTROS = {
   'src/DemoModules.jsx|Submódulos': 'maqueta de prueba (usa tabSubs)',
   'src/Facturacion.jsx|Moneda': 'filtro', 'src/Facturacion.jsx|Período': 'filtro', 'src/Facturacion.jsx|Qué ver': 'filtro',
   'src/Fichero.jsx|Fichero': 'parte del Fichero (solo Felipe y RRHH)',
+  'src/logistica/ZonasDeposito.jsx|Depósito de las zonas': 'filtro (Villa Domínico / Mar del Plata) dentro de Stock → Clasificar → Zonas del depósito',
   'src/Gerencia.jsx|Período': 'filtro', 'src/Gerencia.jsx|tab.label': 'partes de cada pestaña de Gerencia (gerenciaTabsFor)',
   'src/GerenciaAdmin.jsx|Lista': 'filtro', 'src/GerenciaStock.jsx|Grupo': 'filtro',
   'src/ImprovementCenter.jsx|Canal': 'filtro',

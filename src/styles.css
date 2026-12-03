@@ -4010,6 +4010,11 @@ a.cobros-link { text-decoration: none; }
 .ml-radar-score.is-alto { color: var(--color-success); }
 .ml-radar-todo { padding: 8px 10px; border-radius: var(--radius-sm); background: var(--color-bg-soft); }
 .ml-radar-impact a { white-space: nowrap; }
+/* 03/12: RADAR resumido en Gerencia → Canales (MlRadarResumen). */
+.ml-radar-resumen { display: grid; gap: 10px; margin-top: 12px; min-width: 0; }
+.ml-radar-resumen .panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.ml-radar-resumen h2 { margin: 0; }
+.ml-radar-card.is-compact { padding: 10px 12px; box-shadow: none; }
 
 /* 03/12: RRHH → Fichero, pasos para conectar la planilla (solo Felipe). */
 .fichero-pasos { display: grid; gap: 6px; }

@@ -36,13 +36,17 @@ export const ML_SECTIONS = [
   { key: 'resumen', label: 'Resumen', leaves: ['resumen'], permission: 'resumen' },
   { key: 'publicaciones', label: 'Publicaciones', leaves: ['publicaciones', 'preguntas', 'full', 'mejorar'], permission: 'publicaciones' },
   { key: 'sku', label: 'SKU', leaves: ['sku'], permission: 'publicaciones' },
-  { key: 'mercado', label: 'Mercado', leaves: ['competencia', 'tendencias', 'radar'], permission: 'mercado' }, // 03/12: Radar (src/MlRadar.jsx)
+  { key: 'mercado', label: 'Mercado', leaves: ['competencia', 'tendencias'], permission: 'mercado' },
+  // 03/12 (Felipe: «Radar ML me gustaría que sea RADAR, dentro de Mercado Libre en ciertos perfiles»): pestaña propia
+  // (src/MlRadar.jsx). Permiso mercadolibre.radar: de fábrica administradores, Gerencia y Comercial; al resto se le tilda.
+  { key: 'radar', label: 'RADAR', leaves: ['radar'], permission: 'radar' },
   { key: 'dinero', label: 'Publicidad', leaves: ['publicidad'], permission: 'dinero' },
 ];
 export const ML_TABS = [
   t('resumen', 'Resumen'),
   t('publicaciones', 'Publicaciones', 'Publicaciones (todas, lo que preguntan, Full y SKU)'),
-  t('mercado', 'Mercado', 'Mercado (competencia y tendencias)'), // rótulo = clave guardada: no cambiar (también trae el Radar)
+  t('mercado', 'Mercado', 'Mercado (competencia y tendencias)'), // rótulo = clave guardada: no cambiar
+  t('radar', 'RADAR'),
   t('dinero', 'Publicidad'),
 ];
 

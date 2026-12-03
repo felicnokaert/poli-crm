@@ -10,7 +10,7 @@ import { ACADEMY_TABS, CLIENTS_TABS, CONTEO_TABS, DOSIF_TABS, GASTOS_TABS, MAP_T
 // 30/11: «Entregas parciales» (módulo Entregas: la ven Expedición y Ventas/Administración) arranca oculta: la ve Felipe y él la habilita a quien corresponda.
 // 02/12 (Felipe: «Gerencia va a tener su sección en el menú»): las pestañas de Gerencia arrancan apagadas para todos;
 // las trae prendidas el perfil Gerencia (todas) y el Jefe de depósito (solo Reclamos). Se ajustan en Equipo y cuentas → Perfiles.
-export const GERENCIA_KEYS = ['gerencia.resumen', 'gerencia.ventas', 'gerencia.administracion', 'gerencia.compras-y-stock', 'gerencia.canales', 'gerencia.ganancia', 'gerencia.equipo', 'gerencia.reclamos', 'gerencia.comisiones', 'gerencia.condiciones', 'gerencia.radar-ml'];
+export const GERENCIA_KEYS = ['gerencia.resumen', 'gerencia.ventas', 'gerencia.administracion', 'gerencia.compras-y-stock', 'gerencia.canales', 'gerencia.ganancia', 'gerencia.equipo', 'gerencia.reclamos', 'gerencia.comisiones', 'gerencia.condiciones'];
 export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-del-equipo', 'entregas.entregas-parciales', 'etiquetas.historico', 'quoter.precios-y-condiciones', 'stock.full', 'stock.clasificar', 'recibos.claves-de-api' /* 03/12: Claves de API de Cobros, solo admins */, ...GERENCIA_KEYS,
   // 03/12 (sin candados): antes «solo Felipe» (Mapa → Prospectos, ML → Publicidad) o «solo administradores»
   // (Automatizaciones, Productos y kits, Categorías de gastos). Ocultos de fábrica: se tildan a quien le sirva.
@@ -18,13 +18,17 @@ export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-de
   // 03/12: RRHH → Fichero (solo Felipe y a quien se lo tilden).
   'rrhh.fichero',
   // 3/12: Ventas → Mostrador (pedidos de mostrador con respuesta del depósito).
-  'sales.mostrador']);
+  'sales.mostrador',
+  // 03/12: Mercado Libre → RADAR (oportunidades). De fábrica: administradores, Gerencia y Comercial (OPT_IN_ROLES).
+  'mercadolibre.radar']);
 // 30/11 (Felipe): el «Histórico» de cortes lo ven los administradores y el jefe de logística (rol Jefe de depósito) sin tildarlo a mano.
 // 02/12 (Felipe): «Reclamos» (pedidos con problemas y el reporte por publicación) lo ve Gerencia además de los admins.
 export const OPT_IN_ROLES = {
   'etiquetas.historico': ['deposito', 'gerencia'], 'etiquetas.reclamos': ['gerencia', 'deposito'],
   // 03/12: Stock → Clasificar (antes «administradores y Jefe de depósito» en el código): ahora es un permiso.
   'stock.clasificar': ['deposito'],
+  // 03/12 (Felipe): RADAR lo ven Gerencia y el perfil Comercial (Brenda maneja Mercado Libre); al resto se le tilda.
+  'mercadolibre.radar': ['gerencia', 'comercial'],
   ...Object.fromEntries(GERENCIA_KEYS.map((key) => [key, key === 'gerencia.reclamos' ? ['gerencia', 'deposito'] : ['gerencia']])),
 };
 // No son pestañas propias: solo permisos (se ven dentro de otra pestaña).
@@ -34,7 +38,7 @@ export const PERMISSION_ONLY = new Set(['etiquetas.productividad-del-equipo', 'q
 // lista que dibuja cada pantalla); test/que-ve-tabs.test.mjs controla que no quede nada afuera.
 export const SUBMODULES = {
   // 02/12: mismas pestañas que src/gerencia-tabs.mjs (una prueba lo controla).
-  gerencia: ['Resumen', 'Ventas', 'Administración', 'Compras y stock', 'Canales', 'Ganancia', 'Equipo', 'Reclamos', 'Comisiones', 'Condiciones', 'Radar ML'],
+  gerencia: ['Resumen', 'Ventas', 'Administración', 'Compras y stock', 'Canales', 'Ganancia', 'Equipo', 'Reclamos', 'Comisiones', 'Condiciones'],
   sales: queLabels(SALES_TABS),
   quoter: PERMISSION_TABS.quoter,
   prospecting: queLabels(PROSPECT_TABS),

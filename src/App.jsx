@@ -57,8 +57,8 @@ const GerenciaTerceros = lazyNamed(() => import("./GerenciaAdmin.jsx"), "Gerenci
 const GerenciaStock = lazyNamed(() => import("./GerenciaStock.jsx"), "GerenciaStock", { preload: false });
 const GerenciaCanales = lazyNamed(() => import("./GerenciaCanales.jsx"), "GerenciaCanales", { preload: false });
 const MlProfit = lazyNamed(() => import("./MlEconomics.jsx"), "MlProfit", { preload: false });
-// 03/12: Gerencia → Radar ML (oportunidades de Mercado Libre, src/ml-radar.mjs).
-const MlRadar = lazyNamed(() => import("./MlRadar.jsx"), "MlRadar", { preload: false });
+// 03/12: RADAR resumido en Gerencia → Canales (oportunidades de Mercado Libre, src/ml-radar.mjs; completo en Mercado Libre → RADAR).
+const MlRadarResumen = lazyNamed(() => import("./MlRadar.jsx"), "MlRadarResumen", { preload: false });
 const GerenciaEquipo = lazyNamed(() => import("./GerenciaEquipo.jsx"), "GerenciaEquipo", { preload: false });
 const Comisiones = lazyNamed(() => import("./Comisiones.jsx"), "default", { preload: false });
 const GerenciaReclamos = lazyNamed(() => import("./GerenciaReclamos.jsx"), "GerenciaReclamos", { preload: false });
@@ -1233,6 +1233,8 @@ export default function App() {
           // Resumen: cada número si el PERFIL incluye el módulo de donde sale (03/12: lo que se saca a mano por persona
           // solo cambia el menú; a David se le sacaron Ventas, Facturación… del menú y Gerencia le quedaba vacía).
           const sees = (module) => roleSees(previewAccess, module);
+          const radarEnGerencia = sees("mercadolibre") && roleSees(previewAccess, "mercadolibre", "RADAR");
+          const radarVerTodo = tabAllowed("mercadolibre", "RADAR") ? () => { try { sessionStorage.setItem("poliplast-open-ml", "tab:radar"); } catch { /* sin sessionStorage abre en Resumen */ } setView("mercadolibre"); } : null;
           const renderers = {
             resumen: () => wait("Cargando…", <GerenciaResumen supabase={live} bajosMinimo={veMinimos ? bajosMinimo : null} show={{ ventas: sees("sales"), saldos: sees("facturacion"), tesoreria: sees("recibos"), stock: veMinimos, reclamos: sees("etiquetas") }} />),
             vendedores: () => wait("Cargando ventas…", <GerenciaVendedores supabase={live} />),
@@ -1242,14 +1244,19 @@ export default function App() {
             tesoreria: () => (demo ? <DemoModule id="recibos" access={previewAccess} /> : wait("Cargando tesorería…", <GerenciaTesoreria supabase={live} />)),
             terceros: () => (demo ? <DemoModule id="recibos" access={previewAccess} /> : wait("Cargando…", <GerenciaTerceros supabase={live} />)),
             tambores: () => (live ? wait("Cargando tambores…", <GerenciaStock supabase={live} who={String(session?.user?.email || "")} />) : offline),
-            canales: () => (live ? wait("Cargando canales…", <GerenciaCanales supabase={live} />) : offline),
+            canales: () => (live ? (
+              <>
+                {wait("Cargando canales…", <GerenciaCanales supabase={live} />)}
+                {/* 03/12: RADAR (las 5 mejores) si el perfil ve Mercado Libre → RADAR; «Ver todo» abre esa pestaña. */}
+                {radarEnGerencia ? wait("Cargando RADAR…", <MlRadarResumen supabase={live} onVerTodo={radarVerTodo} />) : null}
+              </>
+            ) : offline),
             "ganancia-ml": () => (live ? wait("Cargando ganancia…", <MlProfit supabase={live} session={session} isAdmin={isChannelAdmin(session?.user?.email)} />) : offline),
             "ganancia-bruta": () => (live ? wait("Cargando ganancia…", <GerenciaGananciaBruta supabase={live} />) : offline),
             "ganancia-neta": () => (live ? wait("Cargando ganancia…", <GerenciaGananciaNeta supabase={live} />) : offline),
             equipo: () => (live ? wait("Cargando equipo…", <GerenciaEquipo supabase={live} />) : offline),
             comisiones: () => (live ? wait("Cargando comisiones…", <Comisiones supabase={live} email={String(session?.user?.email || "")} />) : offline),
             reclamos: () => wait("Cargando reclamos…", <GerenciaReclamos />),
-            "radar-ml": () => (live ? wait("Cargando el radar…", <MlRadar supabase={live} />) : offline),
             // 02/12 v3: Condiciones (antes en Stock), con el mismo permiso de precios.
             condiciones: () => (live ? wait("Cargando condiciones…", <PriceAdmin supabase={live} who={String(session?.user?.email || "")} clients={data.clients} sections={["motor", "pagos", "minimos", "lote"]} initialSection="motor" />) : offline),
           };

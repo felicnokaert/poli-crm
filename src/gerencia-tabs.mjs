@@ -30,6 +30,9 @@ export const GERENCIA_TABS = [
     // 02/12 (Felipe): «Stock y ganancia» de Mercado Libre pasó acá (todas las publicaciones, con filtros).
     { id: 'ganancia-ml', label: 'Ganancia ML', needs: 'mercadolibre' },
   ] },
+  // 03/12 (Felipe: «RADAR, para Gerencia dentro de Canales, no un módulo aparte»): la parte «Canales» muestra abajo el
+  // resumen de RADAR (las 5 mejores, src/MlRadar.jsx MlRadarResumen) si el perfil ve Mercado Libre → RADAR.
+  // Ya no hay pestaña «Radar ML» (gerencia.radar-ml): si quedó guardada en module_access no hace nada.
   // 02/12 (Felipe: «formular la ganancia real»): bruta (venta − costo del sistema − comisión y envío) y neta (− gastos).
   { id: 'ganancia', label: 'Ganancia', hint: 'Lo que queda de cada venta (USD sin IVA): bruta con el costo del sistema y neta con los gastos del mes.', parts: [
     { id: 'ganancia-bruta', label: 'Bruta', needs: 'sales' },
@@ -51,11 +54,6 @@ export const GERENCIA_TABS = [
   { id: 'condiciones', label: 'Condiciones', hint: 'Calcular precio, motor de precios, formas de pago, mínimos mayoristas y cambio por lote.', parts: [
     { id: 'condiciones', label: 'Condiciones', needs: '', prices: true },
   ] },
-  // 03/12 (Felipe: «lo replicable de Nubimetrics sin pagarles»): oportunidades de Mercado Libre con datos que ya tenemos
-  // (tendencias, catálogo, nuestras publicaciones y lo que queda por unidad). Lógica en src/ml-radar.mjs.
-  { id: 'radar-ml', label: 'Radar ML', hint: 'Oportunidades de Mercado Libre: búsquedas que crecen y no cubrimos, catálogos que podemos ganar y títulos para mejorar.', parts: [
-    { id: 'radar-ml', label: 'Radar ML', needs: 'mercadolibre' },
-  ] },
 ];
 
 // Rótulos de los submódulos (para SUBMODULES y el árbol de permisos), en el orden de las pestañas.
@@ -68,7 +66,7 @@ export const GERENCIA_SUBMODULES = GERENCIA_TABS.map((tab) => tab.label);
 // de Gerencia. Ahora lo que se saca a mano por persona solo cambia el menú; dentro de Gerencia manda el perfil y los
 // tildes «gerencia.<pestaña>». Para que alguien no vea una pestaña de Gerencia, se le saca esa pestaña.
 // canPrices: administrador o «Cotizador → Precios y condiciones» (para Condiciones).
-export const roleSees = (access = {}, module) => accessAllows({ role: access.role, overrides: {}, roleChanges: access.roleChanges }, module);
+export const roleSees = (access = {}, module, child = '') => accessAllows({ role: access.role, overrides: {}, roleChanges: access.roleChanges }, module, child);
 export function gerenciaTabsFor(access, _moduleAllowed = null, { canPrices = false, canComisiones = false } = {}) {
   if (!accessAllows(access, 'gerencia')) return [];
   return GERENCIA_TABS

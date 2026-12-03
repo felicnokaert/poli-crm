@@ -11,7 +11,8 @@ import { COBROS_TABS } from './cobros-logic.mjs';
 
 const t = (id, label, que = label) => ({ id, label, que });
 
-export const SALES_TABS = [t('ventas', 'Ventas'), t('ajustes', 'Ajustes de ventas')];
+// 3/12: «Mostrador» (Ezequiel, Resinplast MdP) arranca oculto (OPT_IN): se tilda a quien venda por mostrador y al depósito.
+export const SALES_TABS = [t('ventas', 'Ventas'), t('mostrador', 'Mostrador'), t('ajustes', 'Ajustes de ventas')];
 
 // La segunda pestaña dice «Rutina» para Felipe y «Cierre del día» para el resto: mismo permiso.
 export const TASKS_TABS = [t('tareas', 'Tareas'), t('rutina', 'Rutina', 'Rutina / Cierre del día'), t('calendario', 'Calendario'), t('automatizaciones', 'Automatizaciones')];
@@ -83,6 +84,7 @@ const OCULTO_FELIPE = 'oculto de fábrica; Felipe lo ve siempre';
 const OCULTO_ADMIN = 'oculto de fábrica; los administradores lo ven siempre';
 export const QUE_VE_INFO = {
   prospecting: { note: OCULTO_FELIPE },
+  'sales.mostrador': { note: `${OCULTO_ADMIN}; tildalo al comercial de mostrador (Ezequiel) y al depósito que responde (Braian)` },
   'map.aplicadores-rapyp': { note: 'además: solo Felipe, Juan y David' },
   'map.prospectos': { note: OCULTO_FELIPE },
   'tasks.rutina-cierre-del-dia': { note: 'la Rutina es de Felipe; el resto ve Cierre del día' },

@@ -14,7 +14,9 @@ export const GERENCIA_KEYS = ['gerencia.resumen', 'gerencia.ventas', 'gerencia.a
 export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-del-equipo', 'entregas.entregas-parciales', 'etiquetas.historico', 'quoter.precios-y-condiciones', 'stock.full', 'stock.clasificar', 'recibos.claves-de-api' /* 03/12: Claves de API de Cobros, solo admins */, ...GERENCIA_KEYS,
   // 03/12 (sin candados): antes «solo Felipe» (Mapa → Prospectos, ML → Publicidad) o «solo administradores»
   // (Automatizaciones, Productos y kits, Categorías de gastos). Ocultos de fábrica: se tildan a quien le sirva.
-  'map.prospectos', 'mercadolibre.dinero', 'tasks.automatizaciones', 'stock.productos-y-kits', 'gastos.categorias']);
+  'map.prospectos', 'mercadolibre.dinero', 'tasks.automatizaciones', 'stock.productos-y-kits', 'gastos.categorias',
+  // 3/12: Ventas → Mostrador (pedidos de mostrador con respuesta del depósito).
+  'sales.mostrador']);
 // 30/11 (Felipe): el «Histórico» de cortes lo ven los administradores y el jefe de logística (rol Jefe de depósito) sin tildarlo a mano.
 // 02/12 (Felipe): «Reclamos» (pedidos con problemas y el reporte por publicación) lo ve Gerencia además de los admins.
 export const OPT_IN_ROLES = {

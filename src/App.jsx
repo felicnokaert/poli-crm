@@ -24,6 +24,7 @@ const LOGISTICS_NATIVE = new Set(["dosificado", "conteo", "etiquetas"]);
 const Fichero = lazyNamed(() => import("./Fichero.jsx"), "Fichero", { preload: false });
 const Facturacion = lazyNamed(() => import("./Facturacion.jsx"), "default", { preload: false });
 const Compras = lazyNamed(() => import("./Compras.jsx"), "default", { preload: false });
+const Mostrador = lazyNamed(() => import("./Mostrador.jsx"), "default", { preload: false }); // 3/12: Ventas → Mostrador
 const Gastos = lazyNamed(() => import("./Gastos.jsx"), "default", { preload: false });
 // 3/12 (Felipe): RRHH (legajos, organigrama, vacaciones, indumentaria). Lo ven solo Felipe y los lectores de RRHH.
 const Rrhh = lazyNamed(() => import("./Rrhh.jsx"), "Rrhh", { preload: false });
@@ -1153,6 +1154,7 @@ export default function App() {
               onDeleteMany={deleteSales}
               settingsExtra={<WeeklyTargets data={data} setData={setData} />}
               allowsTab={allowsTabOf("sales")}
+              mostrador={<Suspense fallback={<Splash text="Cargando mostrador…" />}><Mostrador supabase={onlineConfigured && session ? supabase : null} clients={data.clients || EMPTY_ARRAY} sellerName={data.profileName || ""} email={signedEmail} /></Suspense>}
             />
           </Suspense>
         )}

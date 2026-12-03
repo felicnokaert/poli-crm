@@ -3987,3 +3987,65 @@ a.cobros-link { text-decoration: none; }
   .clasif-zona-sel, .clasif-pas-sel { max-width: 100%; }
 }
 .clasif-dep-ubic { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; }
+
+/* Ventas → Mostrador (3/12) */
+.mostrador-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mostrador-head .segmented { max-width: 100%; overflow-x: auto; }
+.mostrador-badge { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: var(--radius-pill); background: var(--brand-red); color: var(--color-white); font-size: var(--fs-xs); line-height: 18px; text-align: center; }
+.mostrador-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.mostrador-cart { position: sticky; top: 76px; }
+.mostrador-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.mostrador-chip { border: 1px solid var(--color-border); background: white; color: var(--color-text-mid); border-radius: var(--radius-pill); padding: 6px 12px; font-weight: 700; font-size: var(--fs-sm); cursor: pointer; }
+.mostrador-chip.is-on { background: var(--brand-charcoal); border-color: var(--brand-charcoal); color: var(--color-white); }
+.mostrador-search { display: flex; align-items: center; gap: 8px; border: 1px solid var(--color-border-input); border-radius: var(--radius-md); padding: 0 10px; background: var(--color-input-bg); margin-bottom: 6px; }
+.mostrador-search input { border: 0; background: transparent; flex: 1; min-width: 0; padding: 10px 0; font-size: var(--fs-base); }
+.mostrador-products, .mostrador-lines, .mostrador-order-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.mostrador-products li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--color-border-light); border-radius: var(--radius-md); background: white; }
+.mostrador-product-text, .mostrador-lines li > div:first-child { display: grid; gap: 2px; min-width: 0; }
+.mostrador-product-text strong, .mostrador-lines strong { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.mostrador-product-price { display: grid; justify-items: end; gap: 1px; font-size: var(--fs-sm); white-space: nowrap; }
+.mostrador-products .primary, .mostrador-products .secondary { padding: 7px 10px; font-size: var(--fs-sm); }
+.mostrador label.field { display: grid; gap: 4px; font-size: var(--fs-sm); font-weight: 700; color: var(--color-text-dark); margin-bottom: 8px; min-width: 0; }
+.mostrador label.field input, .mostrador label.field select { width: 100%; min-width: 0; box-sizing: border-box; }
+.mostrador-row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; }
+.mostrador-row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mostrador-lines li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--color-border-light); }
+.mostrador-qty { display: flex; align-items: center; gap: 4px; }
+.mostrador-qty .secondary, .mostrador-qty .danger-link { padding: 6px 8px; }
+.mostrador-qty input { width: 56px; text-align: center; padding: 6px 4px; }
+.mostrador-total { display: grid; gap: 2px; margin: 12px 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-panel-bg); font-size: var(--fs-sm); }
+.mostrador-total strong { font-size: var(--fs-xl); color: var(--color-forest); }
+.mostrador-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.mostrador-actions .primary, .mostrador-actions .secondary { padding: 9px 12px; font-size: var(--fs-sm); text-decoration: none; }
+.mostrador-actions a.is-disabled { opacity: .5; pointer-events: none; }
+.mostrador-orders { display: grid; gap: 12px; }
+.mostrador-order { border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 12px; background: white; display: grid; gap: 6px; }
+.mostrador-order header { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.mostrador-order header > div { display: grid; gap: 2px; min-width: 0; }
+.mostrador-order p { margin: 0; }
+.mostrador-order-lines li { display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: var(--fs-sm); flex-wrap: wrap; }
+.mostrador-status { border-radius: var(--radius-pill); padding: 3px 9px; font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; background: var(--color-bg-soft); color: var(--color-text-mid); }
+.mostrador-status.is-warn { background: var(--color-amber-bg); color: var(--color-amber-text); }
+.mostrador-status.is-info { background: var(--color-blue-cold); color: var(--color-blue-mid); }
+.mostrador-status.is-ok { background: var(--color-success-bg); color: var(--color-success); }
+.mostrador-falta { color: var(--color-danger-text); font-weight: 700; font-size: var(--fs-xs); }
+.mostrador-ok { color: var(--color-success); font-weight: 700; font-size: var(--fs-xs); }
+.mostrador-hay { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 700; }
+.mostrador-hay input { width: 64px; padding: 6px; }
+.mostrador-invoice { border-top: 1px dashed var(--color-border); padding-top: 8px; display: grid; gap: 6px; }
+.mostrador-invoice-text { white-space: pre-wrap; font-size: var(--fs-xs); background: var(--color-panel-bg); padding: 8px; border-radius: var(--radius-sm); margin: 0; overflow-wrap: anywhere; }
+.mostrador .checkbox-line { display: inline-flex; gap: 6px; align-items: center; font-size: var(--fs-sm); }
+@media (max-width: 900px) {
+  .mostrador-grid { grid-template-columns: minmax(0, 1fr); }
+  .mostrador-cart { position: static; }
+}
+@media (max-width: 520px) {
+  .mostrador-products li { grid-template-columns: minmax(0, 1fr) auto; }
+  .mostrador-products li > button { grid-column: 1 / -1; justify-content: center; }
+  .mostrador-row3 { grid-template-columns: minmax(0, 1fr); }
+  .mostrador-lines li { grid-template-columns: minmax(0, 1fr); }
+}
+.mostrador-jump { display: none; }
+@media (max-width: 900px) {
+  .mostrador-jump { display: flex; justify-content: center; position: sticky; bottom: calc(84px + env(safe-area-inset-bottom)); margin-top: 10px; text-decoration: none; z-index: 5; }
+}

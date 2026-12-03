@@ -1,4 +1,5 @@
 import { alertsAdmin, alertsCron } from '../lib/crm-alerts.mjs';
+import { ficheroAdmin, ficheroCron } from '../lib/fichero.mjs';
 import { devolucionesCron } from '../lib/devoluciones-aviso.mjs';
 import { trelloPlanAdmin, trelloPlanCron } from '../lib/trello-plan.mjs';
 import { deleteUser, isAdminEmail } from '../lib/admin-users.mjs';
@@ -112,6 +113,8 @@ const CRONS = {
   'devoluciones-2': devolucionesCron,
   'devoluciones-3': devolucionesCron,
   alertas: alertsCron,
+  // 3/12: Fichero (hoja Fichajes → equipo_fichajes), lo llama pg_cron cada 5 minutos.
+  fichero: ficheroCron,
   // 02/12: casi tiempo real. pg_cron de la base lo llama cada minuto SOLO si hay avisos de Mercado Libre pendientes
   // (ml_notifications) o Shopify avisó cambios de catálogo/stock (lib/ml-notifications.mjs).
   'tiempo-real': realtimeCron,
@@ -176,6 +179,8 @@ export default async function handler(request, response) {
     : action === 'contabilium-items' ? await contabiliumItemsAdmin(request)
     : action === 'shopify' ? await shopifyAdmin(request)
     : action === 'alerts' ? await alertsAdmin(request)
+    // 3/12: Equipo → Fichero (solo Felipe y lectores de RRHH).
+    : action === 'fichero' ? await ficheroAdmin(request)
     : action === 'trello-plan' ? await trelloPlanAdmin(request)
     : action === 'pricing-engine' ? await pricingEngineAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'recibos' ? await recibosAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser })

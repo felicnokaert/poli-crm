@@ -3,9 +3,10 @@
 // (ml_items), las ventas de 30 días (ml_item_economics.units_30d) y los nombres de las cuentas.
 // Una publicación está en Full si su logistic_type es 'fulfillment' (dato de envío de ML).
 // Misma regla que Canales (src/ml-full.mjs): se usa su isFull para que las dos pantallas no se separen.
-import { isFull } from '../ml-full.mjs';
+import { FULL_ALERT_DAYS, isFull } from '../ml-full.mjs';
 
-export const DIAS_ALERTA = 15;
+// Mismo umbral que la alerta «Reponer Full» (src/ml-full.mjs).
+export const DIAS_ALERTA = FULL_ALERT_DAYS;
 
 export const esFull = isFull;
 

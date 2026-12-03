@@ -7,6 +7,7 @@ export const NOTIFY_GROUPS = [
   ['Entregas', 'Novedades de Entregas (estado, guía, remito firmado, comentarios)'],
   ['Reclamos', 'Reclamos y quejas de Mercado Libre (pedidos con problemas)'],
   ['Stock mínimo', 'Tambores y máquinas/repuestos por debajo del stock mínimo'],
+  ['Reponer Full', 'Publicaciones de Mercado Libre en Full que hay que reponer (bajo el mínimo o menos de 15 días)'],
   ['Alertas', 'Alertas de Mercado Libre, Shopify (también pedidos despachados, retirados o cancelados) y del sistema'],
   ['Avisos del equipo', 'Lo que el equipo avisa desde la app'],
   ['Clientes', 'Clientes de mi cartera sin mail'],

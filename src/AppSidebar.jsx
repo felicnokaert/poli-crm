@@ -1,4 +1,4 @@
-import { Boxes, Building2, Calculator, ChevronRight, Menu, X, ClipboardList, Database, GraduationCap, Inbox, LayoutDashboard, MapPin, MessageCircle, ReceiptText, Search, ShoppingBag, Store, Truck, UserCog, Tags, PackageSearch, FlaskConical, Receipt, FileText, ShoppingCart, Map as MapIcon, Users, MessageSquareWarning, PanelLeftClose, PanelLeftOpen, Warehouse, Box, Briefcase, Wallet } from "lucide-react";
+import { Boxes, Building2, Calculator, ChevronRight, Menu, X, ClipboardList, Database, GraduationCap, Inbox, LayoutDashboard, MapPin, MessageCircle, ReceiptText, Search, ShoppingBag, Store, Truck, UserCog, Tags, PackageSearch, FlaskConical, Receipt, FileText, ShoppingCart, Map as MapIcon, Users, MessageSquareWarning, PanelLeftClose, PanelLeftOpen, Warehouse, Box, Briefcase, Wallet, IdCard } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { filterNav } from "./module-access.mjs";
@@ -6,6 +6,10 @@ import { navForAccess } from "./team-access.mjs";
 import { PIN_MAX, countUse, pinToggle, pinsFull, quickAccessIds, readQuick, saveQuick } from "./quick-access.mjs";
 import { Star } from "lucide-react";
 import { useDialogFocus } from "./use-dialog-focus.js";
+import { withRrhh } from "./rrhh-nav.mjs";
+
+// 3/12: RRHH no está en NAV_GROUPS (no es un permiso por perfil: lo decide la base). Se suma con la prop «rrhh».
+export const RRHH_ITEM = ["rrhh", "RRHH", IdCard];
 
 // Menú lateral de Poliplast App. 1/12 (revisión de UX, Felipe autorizó): de 26 entradas en 7 grupos a ~15 en 6:
 // Inicio · Vender · Productos y canales · Depósito · Administración · Aprender. Lo de configuración (Perfil, Datos,
@@ -65,13 +69,15 @@ export const NAV_GROUPS = [
 ];
 
 // Pantallas que no tienen entrada propia en el menú: se abren como pestaña de otra (y su entrada queda marcada).
-export const MENU_PARENT = { map: "clients", conteo: "stock", dosificado: "stock", tambores: "stock" };
+export const MENU_PARENT = { map: "clients", conteo: "stock", dosificado: "stock", tambores: "stock", fichero: "team" };
 export const MENU_HIDDEN = new Set(Object.keys(MENU_PARENT));
 // Pestañas de sección (arriba de la pantalla): [id, rótulo]. Se muestran las que la persona puede ver, si son 2 o más.
 export const SECTION_TABS = {
   clients: [["clients", "Empresas y contactos"], ["map", "Mapa"]],
   // 03/12 (Felipe): «Tambores y máquinas» va acá (Expedición la ve junto a Contar y Dosificar), no en el Inicio.
   stock: [["stock", "Stock hoy"], ["conteo", "Contar"], ["dosificado", "Dosificar"], ["tambores", "Tambores y máquinas"]],
+  // 03/12 (Felipe): el Fichero (entradas y salidas del equipo) va como pestaña de Equipo y cuentas. Solo Felipe y RRHH.
+  team: [["team", "Equipo y cuentas"], ["fichero", "Fichero"]],
 };
 export const sectionOf = (view) => SECTION_TABS[MENU_PARENT[view] || view] ? (MENU_PARENT[view] || view) : null;
 // Grupos del menú lateral, sin las pantallas que son pestaña de otra. 02/12 (Felipe: «Configuración no aparece más»):
@@ -108,8 +114,8 @@ export function tabbarIds(quickIds = [], allowedIds = []) {
   return [...(allowedSet.has("dashboard") ? ["dashboard"] : []), ...picked];
 }
 
-export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNavGroups, narrowScreen, overdueTaskCount, inboxSignalCount, email = "", denied = null, previewRole = "admin", previewAccess = null, previewName = "", onPreviewRole = null, mini = false, onToggleMini = null }) {
-  const baseGroups = navForAccess(filterNav(NAV_GROUPS, email, denied), previewAccess || { role: previewRole });
+export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNavGroups, narrowScreen, overdueTaskCount, inboxSignalCount, email = "", denied = null, previewRole = "admin", previewAccess = null, previewName = "", onPreviewRole = null, mini = false, onToggleMini = null, rrhh = false }) {
+  const baseGroups = withRrhh(navForAccess(filterNav(NAV_GROUPS, email, denied), previewAccess || { role: previewRole }), rrhh, RRHH_ITEM);
   // 1/12: la pantalla marcada en el menú (Mapa marca Clientes; Conteo y Dosificado marcan Stock).
   const allowedForActive = new Set(baseGroups.flatMap(([, items]) => items.map(([id]) => id)));
   const activeId = MENU_PARENT[view] && allowedForActive.has(MENU_PARENT[view]) ? MENU_PARENT[view] : view;
@@ -219,7 +225,7 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
                 const pinned = (quick.pins || []).includes(id);
                 // 1/12: la estrella es un botón propio, al lado (antes era un botón dentro de otro y no se alcanzaba con el teclado).
                 return (
-                <div className={`nav-item${mini ? "" : " has-pin"}`} key={id}>
+                <div className={`nav-item${mini || id === "dashboard" ? "" : " has-pin"}`} key={id}>
                 <button
                   type="button"
                   className={activeId === id ? "active" : ""}
@@ -244,7 +250,8 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
                     </span>
                   )}
                 </button>
-                {!mini && (
+                {/* 3/12 (Felipe): Inicio es fijo (siempre primero), no se marca como favorito */}
+                {!mini && id !== "dashboard" && (
                   <button
                     type="button"
                     className={`nav-pin${pinned ? " is-pinned" : ""}`}

@@ -201,3 +201,20 @@
   :root:not([data-theme="light"]) .ger-stat.is-bad { border-color: #7f2a2a; }
   :root:not([data-theme="light"]) .rec-causa.rec-filtro.is-on { box-shadow: inset 0 0 0 2px currentColor; }
 }
+/* 03/12 RRHH: colores por área más claros sobre fondo oscuro (líneas, bordes y «También:»). */
+:root[data-theme="dark"] .rrhh .tone-dir { --tone: #9ca3af; }
+:root[data-theme="dark"] .rrhh .tone-ventas { --tone: #ff7a7f; }
+:root[data-theme="dark"] .rrhh .tone-mkt { --tone: #b79cff; }
+:root[data-theme="dark"] .rrhh .tone-adm { --tone: #4fd1bf; }
+:root[data-theme="dark"] .rrhh .tone-vd { --tone: #7aa7ff; }
+:root[data-theme="dark"] .rrhh .tone-mdp { --tone: #f5b041; }
+:root[data-theme="dark"] .org-tree li::before, :root[data-theme="dark"] .org-tree li::after, :root[data-theme="dark"] .org-tree ul::before { border-color: #45454c; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .rrhh .tone-dir { --tone: #9ca3af; }
+  :root:not([data-theme="light"]) .rrhh .tone-ventas { --tone: #ff7a7f; }
+  :root:not([data-theme="light"]) .rrhh .tone-mkt { --tone: #b79cff; }
+  :root:not([data-theme="light"]) .rrhh .tone-adm { --tone: #4fd1bf; }
+  :root:not([data-theme="light"]) .rrhh .tone-vd { --tone: #7aa7ff; }
+  :root:not([data-theme="light"]) .rrhh .tone-mdp { --tone: #f5b041; }
+  :root:not([data-theme="light"]) .org-tree li::before, :root:not([data-theme="light"]) .org-tree li::after, :root:not([data-theme="light"]) .org-tree ul::before { border-color: #45454c; }
+}

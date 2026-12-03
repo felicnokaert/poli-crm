@@ -15,7 +15,8 @@ const NO_PRICES = ALL.filter((id) => id !== 'condiciones');
 test('las pestañas de la pantalla y los submódulos del árbol de permisos son los mismos', () => {
   assert.deepEqual(SUBMODULES.gerencia, GERENCIA_SUBMODULES);
   assert.deepEqual(GERENCIA_SUBMODULES.map((label) => childKey('gerencia', label)), GERENCIA_KEYS);
-  assert.deepEqual(GERENCIA_TABS.map((tab) => tab.id), ALL);
+  // 03/12: Comisiones existe pero solo aparece con canComisiones (test/commissions.test.mjs).
+  assert.deepEqual(GERENCIA_TABS.map((tab) => tab.id), [...ALL.slice(0, -1), 'comisiones', 'condiciones']);
   const node = moduleTree(NAV_GROUPS).find(([group]) => group === 'Gerencia')[1][0];
   assert.equal(node.id, 'gerencia');
   assert.deepEqual(node.children, GERENCIA_SUBMODULES);

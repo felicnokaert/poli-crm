@@ -43,6 +43,11 @@ export const GERENCIA_TABS = [
   ] },
   // 02/12 v3 (Felipe): Condiciones se mudó de Stock a Gerencia. Además del submódulo, pide el permiso de precios
   // (administrador o «Cotizador → Precios y condiciones»), el mismo que pedía en Stock.
+  // 03/12 (Felipe): comisiones y variables. Además del submódulo, lo ven solo felipe@, juan@, david@, el perfil Gerencia y
+  // los lectores de RRHH (canComisiones; la base lo vuelve a frenar con RLS). Nunca comerciales.
+  { id: 'comisiones', label: 'Comisiones', hint: 'Cuánto cobra cada uno: se paga lo que ya está cobrado; lo pendiente pasa al mes siguiente.', parts: [
+    { id: 'comisiones', label: 'Comisiones', needs: '', comisiones: true },
+  ] },
   { id: 'condiciones', label: 'Condiciones', hint: 'Calcular precio, motor de precios, formas de pago, mínimos mayoristas y cambio por lote.', parts: [
     { id: 'condiciones', label: 'Condiciones', needs: '', prices: true },
   ] },
@@ -59,11 +64,11 @@ export const GERENCIA_SUBMODULES = GERENCIA_TABS.map((tab) => tab.label);
 // tildes «gerencia.<pestaña>». Para que alguien no vea una pestaña de Gerencia, se le saca esa pestaña.
 // canPrices: administrador o «Cotizador → Precios y condiciones» (para Condiciones).
 export const roleSees = (access = {}, module) => accessAllows({ role: access.role, overrides: {}, roleChanges: access.roleChanges }, module);
-export function gerenciaTabsFor(access, _moduleAllowed = null, { canPrices = false } = {}) {
+export function gerenciaTabsFor(access, _moduleAllowed = null, { canPrices = false, canComisiones = false } = {}) {
   if (!accessAllows(access, 'gerencia')) return [];
   return GERENCIA_TABS
     .filter((tab) => accessAllows(access, 'gerencia', tab.label))
-    .map((tab) => ({ ...tab, parts: tab.parts.filter((part) => (!part.prices || canPrices) && (!part.needs || roleSees(access, part.needs))) }))
+    .map((tab) => ({ ...tab, parts: tab.parts.filter((part) => (!part.prices || canPrices) && (!part.comisiones || canComisiones) && (!part.needs || roleSees(access, part.needs))) }))
     .filter((tab) => tab.parts.length > 0);
 }
 

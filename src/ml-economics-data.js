@@ -65,5 +65,25 @@ export async function loadEconomics(supabase, { allStatuses = false } = {}) {
   } catch {
     // Sin la tabla de costos sigue con lo cargado a mano.
   }
-  return { economics, skus, listPrices, productCosts, costStatus, costsHidden };
+  // 03/12 (seguridad): el costo cargado a mano por publicación vive en ml_item_costs (solo lo devuelve la base a quien ve
+  // costos). Antes de la migración 20261203 sigue en ml_item_economics.unit_cost: si esta cuenta no ve costos, se
+  // descarta igual en pantalla. Comisión, envío y ventas siguen para todos.
+  let manualCosts = null;
+  try {
+    const rows = await readPaged(() => supabase.from("ml_item_costs").select("id,unit_cost,cost_note").order("id"));
+    manualCosts = new Map(rows.map((row) => [row.id, row]));
+  } catch {
+    manualCosts = null; // sin la tabla todavía: se usa la columna vieja
+  }
+  const economicsShown = economics.map((row) => {
+    if (costsHidden) return { ...row, unit_cost: null, cost_note: "" };
+    if (!manualCosts) return row;
+    const manual = manualCosts.get(row.id);
+    return { ...row, unit_cost: manual?.unit_cost ?? null, cost_note: manual?.cost_note || "" };
+  });
+  if (!costsHidden && manualCosts) {
+    const known = new Set(economics.map((row) => row.id));
+    for (const [id, manual] of manualCosts) if (!known.has(id)) economicsShown.push({ id, unit_cost: manual.unit_cost, cost_note: manual.cost_note || "" });
+  }
+  return { economics: economicsShown, skus, listPrices, productCosts, costStatus, costsHidden };
 }

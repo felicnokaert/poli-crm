@@ -7,13 +7,53 @@ import { purchaseCostRow } from "./product-costs.mjs";
 
 const ORDER_FIELDS = ["is_test", "supplier", "company", "depot", "status", "paid", "paid_at", "payment_ref", "invoice_ref", "ordered_at", "eta", "origin", "carrier", "tracking", "currency", "notes"];
 
+// 03/12 (seguridad, Felipe): el costo de cada renglón vive en purchase_order_item_costs (solo administradores, Gerencia,
+// Jefe de depósito o permiso «costos»; migración 20261203_costos_ordenes_y_ml.sql). purchase_order_items.unit_cost queda
+// siempre vacío: lo que se escribe ahí la base lo desvía a la tabla de costos. Mientras la migración no esté aplicada
+// (la tabla no existe) se usa la columna vieja como antes, así la app anda antes y después.
+export const ITEM_COSTS = "purchase_order_item_costs";
+const missingRelation = (error) => error?.code === "42P01" || error?.code === "PGRST205" || /does not exist|schema cache|could not find the table/i.test(String(error?.message || ""));
+
+/** ¿Esta cuenta puede ver costos? Lo decide la base (is_poliplast_costos); ante cualquier duda, NO. */
+export async function canSeeCosts(supabase) {
+  try {
+    if (typeof supabase?.rpc !== "function") return false;
+    const { data, error } = await supabase.rpc("is_poliplast_costos");
+    return !error && data === true;
+  } catch { return false; }
+}
+
+/** Costos de los renglones (item_id → costo). ready=false si la tabla todavía no existe (antes de la migración). */
+export async function readItemCosts(supabase, ids = []) {
+  const map = new Map();
+  for (let index = 0; index < ids.length; index += 150) {
+    let response;
+    try { response = await supabase.from(ITEM_COSTS).select("item_id,unit_cost").in("item_id", ids.slice(index, index + 150)); }
+    catch (failure) { response = { error: failure }; }
+    if (response?.error) return { ready: !missingRelation(response.error), map };
+    for (const row of response?.data || []) map.set(row.item_id, row.unit_cost == null ? null : Number(row.unit_cost));
+  }
+  return { ready: true, map };
+}
+
+/** Deja en cada renglón el costo que corresponde a quien mira: el de la tabla de costos, o ninguno si no tiene permiso. */
+export function withCosts(items = [], { visible = false, ready = false, map = new Map() } = {}) {
+  return items.map((item) => {
+    if (!visible) return { ...item, unit_cost: null };
+    if (ready && map.has(item.id)) return { ...item, unit_cost: map.get(item.id) };
+    return item;
+  });
+}
+
 export async function listOrders(supabase, limit = 200) {
   const { data: orders, error } = await supabase.from("purchase_orders").select("*").order("updated_at", { ascending: false }).limit(limit);
   if (error) throw error;
-  if (!orders?.length) return { orders: [], items: [] };
+  const costsVisible = await canSeeCosts(supabase);
+  if (!orders?.length) return { orders: [], items: [], costsVisible };
   const { data: items, error: itemsError } = await supabase.from("purchase_order_items").select("*").in("order_id", orders.map((order) => order.id)).order("created_at");
   if (itemsError) throw itemsError;
-  return { orders, items: items || [] };
+  const costs = costsVisible ? await readItemCosts(supabase, (items || []).map((item) => item.id)) : undefined;
+  return { orders, items: withCosts(items || [], { visible: costsVisible, ...costs }), costsVisible };
 }
 
 export async function listEvents(supabase, orderId) {
@@ -41,20 +81,34 @@ export async function updateOrder(supabase, id, changes = {}, before = {}) {
   return data;
 }
 
+const costValue = (value) => (value == null || value === "" ? null : Number(value));
+
+// La base devuelve el renglón con unit_cost vacío (se desvió a la tabla de costos): se le vuelve a poner el que se cargó.
 export async function addItem(supabase, orderId, item) {
-  const { data, error } = await supabase.from("purchase_order_items").insert({ order_id: orderId, sku: item.sku || "", name: item.name || "", unit: item.unit || "", quantity: Number(item.quantity) || 1, unit_cost: item.unit_cost == null || item.unit_cost === "" ? null : Number(item.unit_cost) }).select("*").single();
+  const unitCost = costValue(item.unit_cost);
+  const { data, error } = await supabase.from("purchase_order_items").insert({ order_id: orderId, sku: item.sku || "", name: item.name || "", unit: item.unit || "", quantity: Number(item.quantity) || 1, unit_cost: unitCost }).select("*").single();
   if (error) throw error;
-  return data;
+  return { ...data, unit_cost: data?.unit_cost ?? unitCost };
 }
 
+/**
+ * Cambia un renglón. Devuelve solo lo que cambió del renglón: si no se tocó el costo, NO trae unit_cost (la base lo
+ * devuelve vacío), así quien llama hace { ...renglón, ...devuelto } y no pierde el costo que estaba mostrando.
+ */
 export async function updateItem(supabase, id, changes) {
   const row = {};
   if ("quantity" in changes) row.quantity = Math.max(0, Number(changes.quantity) || 0);
-  if ("unit_cost" in changes) row.unit_cost = changes.unit_cost === "" || changes.unit_cost == null ? null : Number(changes.unit_cost);
+  if ("unit_cost" in changes) row.unit_cost = costValue(changes.unit_cost);
   if ("unit" in changes) row.unit = String(changes.unit || "");
   const { data, error } = await supabase.from("purchase_order_items").update(row).eq("id", id).select("*").single();
   if (error) throw error;
-  return data;
+  const out = { ...data };
+  if ("unit_cost" in changes) {
+    // Borrar el costo: la columna en NULL no alcanza (vive en la tabla de costos). Antes de la migración no existe: se ignora.
+    if (row.unit_cost == null) { try { await supabase.from(ITEM_COSTS).delete().eq("item_id", id); } catch { /* sin tabla todavía */ } }
+    out.unit_cost = row.unit_cost;
+  } else delete out.unit_cost;
+  return out;
 }
 
 export async function removeItem(supabase, id) {
@@ -90,7 +144,9 @@ export async function receive(supabase, order, items, receptions = [], toCount =
     const next = (Number(item.received_qty) || 0) + Number(qty);
     const { data, error } = await supabase.from("purchase_order_items").update({ received_qty: next, added_to_count: item.added_to_count || toCount.some((row) => row.sku === item.sku) }).eq("id", item.id).select("*").single();
     if (error) throw error;
-    updated.push(data);
+    // El costo no viene de la base (está en la tabla de costos): se conserva el del renglón.
+    const { unit_cost: _dropped, ...fresh } = data || {};
+    updated.push({ ...item, ...fresh });
   }
   const merged = items.map((item) => updated.find((row) => row.id === item.id) || item);
   // 29/11: el costo de lo que llegó pasa a ser el costo del SKU (la última compra manda sobre Contabilium).
@@ -98,7 +154,8 @@ export async function receive(supabase, order, items, receptions = [], toCount =
   // 1/12: una orden de PRÁCTICA (is_test) nunca toca costos ni el conteo: solo cuenta lo que habría hecho.
   // 02/12 (seguridad, Felipe): el costo lo cargan solo administradores, Gerencia, Jefe de depósito o quien tenga el
   // permiso «costos». Si quien recibe no lo tiene (p. ej. Administrativo), la base lo rechaza y el costo queda
-  // PENDIENTE en el historial de la orden para que lo cargue alguien habilitado (no se pierde ni se muestra en otro lado).
+  // PENDIENTE en el historial de la orden (solo el SKU, sin el valor). 03/12: con la migración 20261203 la base pasa el
+  // costo a product_costs sola al recibir, y a quien no tiene permiso el renglón ya le llega sin costo.
   let costsPending = [];
   if (costRows.length && !order.is_test) {
     let failed = false;
@@ -106,7 +163,9 @@ export async function receive(supabase, order, items, receptions = [], toCount =
       const { error: costError } = await supabase.from("product_costs").upsert(costRows, { onConflict: "sku" });
       failed = Boolean(costError);
     } catch { failed = true; }
-    if (failed) costsPending = costRows.map((row) => ({ sku: row.sku, cost: row.cost, currency: row.currency }));
+    // 03/12: el historial lo lee toda la oficina, así que guarda solo QUÉ SKU quedó pendiente, nunca el costo. Con la
+    // migración 20261203 aplicada la base pasa el costo a product_costs sola al recibir (purchase_item_apply_cost).
+    if (failed) costsPending = costRows.map((row) => ({ sku: row.sku, currency: row.currency }));
   }
   const status = statusAfterReception(merged);
   let counted = 0;
@@ -155,6 +214,7 @@ export async function confirmInvoice(supabase, order, reading, summary = {}) {
   if (reading?.number) changes.invoice_ref = String(reading.number).slice(0, 80);
   const { data, error } = await supabase.from("purchase_orders").update(changes).eq("id", order.id).select("*").single();
   if (error) throw error;
-  await event(supabase, order.id, "factura", { numero: reading?.number || "", total: reading?.total ?? null, coincide: Boolean(summary.matches), diferencias: summary.differences || [] });
+  // 03/12: el historial lo lee toda la oficina: sin el total de la factura (es un costo de compra).
+  await event(supabase, order.id, "factura", { numero: reading?.number || "", coincide: Boolean(summary.matches), diferencias: summary.differences || [] });
   return data;
 }

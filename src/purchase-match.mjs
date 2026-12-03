@@ -103,7 +103,8 @@ export function differenceSummary(result) {
     else if (row.kind === 'no-pedido') parts.push(`${name}: facturado sin estar en la orden`);
     else {
       if (row.issues.includes('cantidad')) parts.push(`${name}: pedido ${row.item.quantity}, facturado ${row.line.quantity}`);
-      if (row.issues.includes('precio')) parts.push(`${name}: costo ${row.item.unit_cost} → ${row.line.unit_cost}`);
+      // 03/12: sin números: el historial lo lee toda la oficina y los costos son solo para quien tiene permiso.
+      if (row.issues.includes('precio')) parts.push(`${name}: costo distinto al de la factura`);
     }
   }
   return parts.slice(0, 30);

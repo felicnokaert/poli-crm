@@ -50,7 +50,9 @@ export async function catalogFor(supabase, items, codeMap = new Map()) {
   return data || [];
 }
 
-export default function ReadSupplierDoc({ supabase, onCreated, onClose }) {
+// costsVisible (03/12): sin permiso de costos no se muestran costo unitario ni total del documento. La orden se arma
+// igual con esos costos (la base los guarda aparte, donde solo los ven administradores, Gerencia y Jefe de depósito).
+export default function ReadSupplierDoc({ supabase, costsVisible = false, onCreated, onClose }) {
   const [state, setState] = useState({ busy: "", error: "", reading: null, items: [], picked: new Set(), file: "" });
   const read = async (file) => {
     if (!file) return;
@@ -87,18 +89,18 @@ export default function ReadSupplierDoc({ supabase, onCreated, onClose }) {
       {state.error && <p className="form-notice">{state.error}</p>}
       {reading && !state.busy && (
         <>
-          <p className="small"><strong>{KIND_LABEL[reading.kind] || "Documento"}{reading.number ? ` ${reading.number}` : ""}</strong> · {reading.supplier || "sin proveedor"}{reading.cuit ? ` · CUIT ${reading.cuit}` : ""}{reading.date ? ` · ${reading.date.split("-").reverse().join("/")}` : ""} · {reading.currency}{reading.total != null ? ` · total ${reading.total.toLocaleString("es-AR")}` : ""}</p>
+          <p className="small"><strong>{KIND_LABEL[reading.kind] || "Documento"}{reading.number ? ` ${reading.number}` : ""}</strong> · {reading.supplier || "sin proveedor"}{reading.cuit ? ` · CUIT ${reading.cuit}` : ""}{reading.date ? ` · ${reading.date.split("-").reverse().join("/")}` : ""} · {reading.currency}{costsVisible && reading.total != null ? ` · total ${reading.total.toLocaleString("es-AR")}` : ""}</p>
           {reading.terms && <p className="small"><strong>Condiciones del proveedor:</strong> {reading.terms}</p>}
           {reading.notes && <p className="muted small">Nota de la IA: {reading.notes}</p>}
           {state.items.length === 0 ? <p className="muted">No encontró productos en el documento.</p> : (
             <div className="table-scroll"><table className="billing-table">
-              <thead><tr><th></th><th>Producto</th><th className="num">Cantidad</th><th className="num">Costo unit.</th><th>Catálogo</th></tr></thead>
+              <thead><tr><th></th><th>Producto</th><th className="num">Cantidad</th>{costsVisible && <th className="num">Costo unit.</th>}<th>Catálogo</th></tr></thead>
               <tbody>{state.items.map((item, index) => (
                 <tr key={index}>
                   <td><input type="checkbox" checked={state.picked.has(index)} onChange={() => toggle(index)} aria-label={`Incluir ${item.name}`} /></td>
                   <td data-label="Producto">{item.sku ? <strong>{item.sku} </strong> : null}{item.name}</td>
                   <td data-label="Cantidad" className="num">{item.quantity ?? "—"} {item.unit}</td>
-                  <td data-label="Costo unit." className="num">{item.unit_cost ?? "—"}</td>
+                  {costsVisible && <td data-label="Costo unit." className="num">{item.unit_cost ?? "—"}</td>}
                   <td data-label="Catálogo" className="small">{item.match ? <span className="purchasing-chip is-ok">{item.match.sku}{item.match.by === "codigo" ? " · código vinculado" : ""}</span> : <span className="purchasing-chip is-bajo">Sin SKU: elegilo después</span>}</td>
                 </tr>
               ))}</tbody>

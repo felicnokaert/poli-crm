@@ -19,7 +19,7 @@ const VIEWS = [["abiertas", "Abiertas"], ["atrasadas", "Atrasadas"], ["pagadas",
 const EVENT_TEXT = { creada: "Creó la orden", editada: "Editó", recibida: "Recibió mercadería", factura: "Comparó la factura del proveedor" };
 
 export function useOrders(supabase) {
-  const [state, setState] = useState({ orders: [], items: [], loading: true, error: "" });
+  const [state, setState] = useState({ orders: [], items: [], costsVisible: false, loading: true, error: "" });
   const reload = async () => {
     try { const data = await listOrders(supabase); setState({ ...data, loading: false, error: "" }); }
     catch (failure) { setState((current) => ({ ...current, loading: false, error: failure.message || String(failure) })); }
@@ -66,10 +66,12 @@ export default function PurchaseOrders({ supabase, who = "", data }) {
       const rows = [];
       for (const variant of variants) rows.push(await addItem(supabase, order.id, { sku: variant.sku, name: variant.name, unit: variant.unit || "unidad", quantity: 10, unit_cost: 1000 }));
       if (!rows.length) rows.push(await addItem(supabase, order.id, { name: "Producto de prueba", unit: "unidad", quantity: 10, unit_cost: 1000 }));
-      setState((current) => ({ ...current, orders: [order, ...current.orders], items: [...current.items, ...rows] }));
+      setState((current) => ({ ...current, orders: [order, ...current.orders], items: [...current.items, ...hideCosts(rows)] }));
       setView("abiertas"); setOpenId(order.id); setMessage("Orden de práctica creada: seguí los pasos de «Cómo practicar».");
     } catch (failure) { setMessage(`No se pudo crear la práctica: ${failure.message || failure}`); }
   };
+  // Sin permiso de costos, lo recién cargado tampoco queda con costo en pantalla.
+  const hideCosts = (rows) => (state.costsVisible ? rows : rows.map((row) => ({ ...row, unit_cost: null })));
   const dropOrder = (id) => setState((current) => ({ ...current, orders: current.orders.filter((row) => row.id !== id), items: current.items.filter((row) => row.order_id !== id) }));
   const replaceOrder = (order) => setState((current) => ({ ...current, orders: current.orders.map((row) => (row.id === order.id ? order : row)) }));
   const replaceItems = (orderId, items) => setState((current) => ({ ...current, items: [...current.items.filter((item) => item.order_id !== orderId), ...items] }));
@@ -84,8 +86,8 @@ export default function PurchaseOrders({ supabase, who = "", data }) {
           <button type="button" className="ghost" onClick={newPractice} title="Crea una orden de PRÁCTICA: no suma al stock ni cambia costos"><GraduationCap size={16} /> Practicar</button>
         </span>
       </div>
-      {reading && <ReadSupplierDoc supabase={supabase} onClose={() => setReading(false)} onCreated={(order, items) => {
-        setState((current) => ({ ...current, orders: [order, ...current.orders], items: [...current.items, ...items] }));
+      {reading && <ReadSupplierDoc supabase={supabase} costsVisible={Boolean(state.costsVisible)} onClose={() => setReading(false)} onCreated={(order, items) => {
+        setState((current) => ({ ...current, orders: [order, ...current.orders], items: [...current.items, ...hideCosts(items)] }));
         setReading(false); setView("abiertas"); setOpenId(order.id); setMessage("Orden creada en borrador con lo que leyó la IA: revisala.");
       }} />}
       {/* 02/12 (Felipe: «los módulos que me dijiste no están»): estaban, pero «Comparar con la factura» y «Recibir
@@ -126,7 +128,7 @@ export default function PurchaseOrders({ supabase, who = "", data }) {
                   </span>
                   <span className="purchase-eta small">{order.eta ? `Llega ${day(order.eta)}` : "Sin fecha"}<br /><span className="muted">{items.length} producto{items.length === 1 ? "" : "s"}{progress.ordered ? ` · ${progress.pct} % recibido` : ""}</span></span>
                 </button>
-                {open && <OrderDetail supabase={supabase} who={who} order={order} items={itemsOf(order.id)} onOrder={replaceOrder} onItems={(rows) => replaceItems(order.id, rows)} onReload={reload} onDeleted={() => { dropOrder(order.id); setOpenId(""); setMessage("Orden de práctica borrada."); }} />}
+                {open && <OrderDetail supabase={supabase} who={who} costsVisible={Boolean(state.costsVisible)} order={order} items={itemsOf(order.id)} onOrder={replaceOrder} onItems={(rows) => replaceItems(order.id, rows)} onReload={reload} onDeleted={() => { dropOrder(order.id); setOpenId(""); setMessage("Orden de práctica borrada."); }} />}
               </li>
             );
           })}
@@ -138,7 +140,9 @@ export default function PurchaseOrders({ supabase, who = "", data }) {
   );
 }
 
-function OrderDetail({ supabase, who, order, items, onOrder, onItems, onReload, onDeleted }) {
+// costsVisible (03/12): solo administradores, Gerencia, Jefe de depósito o permiso «costos». El resto de Compras arma y
+// recibe la orden (proveedor, cantidades, estado) sin ver costos; la base tampoco se los devuelve.
+function OrderDetail({ supabase, who, costsVisible = false, order, items, onOrder, onItems, onReload, onDeleted }) {
   const [draft, setDraft] = useState(order);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -179,7 +183,7 @@ function OrderDetail({ supabase, who, order, items, onOrder, onItems, onReload, 
     catch (failure) { setMessage(`No se pudo sumar: ${failure.message || failure}`); }
   };
   const changeItem = async (item, change) => {
-    try { const row = await updateItem(supabase, item.id, change); onItems(items.map((current) => (current.id === item.id ? row : current))); }
+    try { const row = await updateItem(supabase, item.id, change); onItems(items.map((current) => (current.id === item.id ? { ...current, ...row } : current))); }
     catch (failure) { setMessage(`No se pudo cambiar: ${failure.message || failure}`); }
   };
   const dropItem = async (item) => {
@@ -187,7 +191,7 @@ function OrderDetail({ supabase, who, order, items, onOrder, onItems, onReload, 
     try { await removeItem(supabase, item.id); onItems(items.filter((current) => current.id !== item.id)); }
     catch (failure) { setMessage(`No se pudo sacar: ${failure.message || failure}`); }
   };
-  const total = orderTotal(items);
+  const total = costsVisible ? orderTotal(items) : 0;
   const pending = items.some((item) => (Number(item.quantity) || 0) > (Number(item.received_qty) || 0));
   const removePractice = async () => {
     if (!window.confirm("¿Borrar esta orden de práctica con sus productos y su historial?")) return;
@@ -206,7 +210,7 @@ function OrderDetail({ supabase, who, order, items, onOrder, onItems, onReload, 
         {items.length > 0 && pending && order.status !== "cancelada" && <button type="button" className="primary" onClick={() => setReceiving(true)}><PackageCheck size={16} /> Recibir mercadería</button>}
         {items.length > 0 && <button type="button" className="secondary" onClick={() => setComparing((value) => !value)}>Comparar con la factura</button>}
       </div>
-      {comparing && <CompareInvoice supabase={supabase} order={order} items={items} onItems={onItems} onOrder={onOrder} onClose={() => setComparing(false)} />}
+      {comparing && <CompareInvoice supabase={supabase} costsVisible={costsVisible} order={order} items={items} onItems={onItems} onOrder={onOrder} onClose={() => setComparing(false)} />}
       <h4>Pedido</h4>
       <div className="purchase-form">
         <label>Proveedor<input value={draft.supplier || ""} onChange={set("supplier")} placeholder="Nombre del proveedor" /></label>
@@ -240,13 +244,13 @@ function OrderDetail({ supabase, who, order, items, onOrder, onItems, onReload, 
       <h4>Productos</h4>
       {items.length === 0 ? <p className="muted small">Sumá los productos de la orden.</p> : (
         <div className="table-scroll"><table className="billing-table">
-          <thead><tr><th>Producto</th><th className="num">Pedido</th><th>Unidad</th><th className="num">Costo c/u</th><th className="num">Recibido</th><th></th></tr></thead>
+          <thead><tr><th>Producto</th><th className="num">Pedido</th><th>Unidad</th>{costsVisible && <th className="num">Costo c/u</th>}<th className="num">Recibido</th><th></th></tr></thead>
           <tbody>{items.map((item) => (
             <tr key={item.id}>
               <td data-label="Producto"><strong>{item.name || item.sku}</strong>{item.sku ? <><br /><span className="muted small">{item.sku}</span></> : null}{item.added_to_count ? <><br /><span className="purchasing-chip is-ok">Sumado al conteo</span></> : null}</td>
               <td data-label="Pedido" className="num"><input className="purchase-num" type="number" min="0" step="any" defaultValue={item.quantity} onBlur={(event) => Number(event.target.value) !== Number(item.quantity) && changeItem(item, { quantity: event.target.value })} aria-label="Cantidad pedida" /></td>
               <td data-label="Unidad"><input className="purchase-unit" defaultValue={item.unit} placeholder="unidad, kg, tambor" onBlur={(event) => event.target.value !== item.unit && changeItem(item, { unit: event.target.value })} aria-label="Unidad" /></td>
-              <td data-label="Costo c/u" className="num"><input className="purchase-num" type="number" min="0" step="any" defaultValue={item.unit_cost ?? ""} placeholder="—" onBlur={(event) => String(event.target.value) !== String(item.unit_cost ?? "") && changeItem(item, { unit_cost: event.target.value })} aria-label="Costo unitario" /></td>
+              {costsVisible && <td data-label="Costo c/u" className="num"><input className="purchase-num" type="number" min="0" step="any" defaultValue={item.unit_cost ?? ""} placeholder="—" onBlur={(event) => String(event.target.value) !== String(item.unit_cost ?? "") && changeItem(item, { unit_cost: event.target.value })} aria-label="Costo unitario" /></td>}
               <td data-label="Recibido" className="num">{qty(item.received_qty)} / {qty(item.quantity)}</td>
               <td><button type="button" className="ghost" aria-label={`Sacar ${item.name}`} onClick={() => dropItem(item)}><Trash2 size={15} /></button></td>
             </tr>

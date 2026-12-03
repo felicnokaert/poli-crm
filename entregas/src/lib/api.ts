@@ -1,5 +1,5 @@
 import type {
-  Archivo, CamposEditables, Config, DatosCambio, Estado, Evento, Expreso, NuevoPedido, PasoShopify, Pedido, PedidoShopify, Rol, RolAsignado, TipoArchivo, Usuario,
+  Archivo, CamposEditables, Config, DatosCambio, Estado, Evento, Expreso, NuevoPedido, PasoShopify, Pedido, PedidoMostrador, PedidoShopify, Rol, RolAsignado, TipoArchivo, Usuario,
 } from './types'
 
 export interface DetallePedido {
@@ -48,6 +48,11 @@ export interface Api {
   pedidosShopify?(): Promise<PedidoShopify[]>
   /** Marca o desmarca un paso (factura, remito, producción). Con el remito queda cerrado. */
   marcarPasoShopify?(id: string, paso: PasoShopify, hecho: boolean): Promise<void>
+
+  /** Pedidos de mostrador del depósito (3/12, Mar del Plata). Opcional. `faltaActivar` = la tabla todavía no existe. */
+  pedidosMostrador?(): Promise<{ pedidos: PedidoMostrador[]; faltaActivar: boolean }>
+  /** El depósito responde: «ok» o «faltantes» con lo que hay por renglón. */
+  responderMostrador?(id: string, kind: 'ok' | 'faltantes', lines: { key: string; available: number }[], nota: string): Promise<void>
 
   /** Avisa cuando cambia algo en pedidos o eventos (tiempo real). Devuelve la función para dejar de escuchar. */
   escuchar(cb: () => void): () => void

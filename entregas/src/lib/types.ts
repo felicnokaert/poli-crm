@@ -194,3 +194,21 @@ export interface DatosCambio {
 export type CamposEditables = Partial<Pick<Pedido,
   'n_remito' | 'fecha_remito' | 'cliente' | 'cuit' | 'direccion' | 'localidad' | 'provincia' | 'cp' | 'telefono' |
   'contacto' | 'nota' | 'expreso_id' | 'n_guia' | 'bultos' | 'fecha_despacho' | 'fecha_entrega' | 'stock_estimado' | 'deposito_salida'>>
+
+/** Pedido de mostrador (3/12): lo arma el comercial en el CRM (Ventas → Mostrador) y el depósito responde desde acá. */
+export interface LineaMostrador { key: string; sku: string; name: string; unit: string; quantity: number }
+export interface RespuestaMostrador { kind: 'ok' | 'faltantes'; lines: { key: string; available: number }[]; nota: string; by: string; deposito?: string; at: string }
+export interface PedidoMostrador {
+  id: string
+  numero: number
+  created_at: string
+  updated_at: string
+  vendedor: string
+  cliente: string
+  deposito: string
+  estado: 'pendiente' | 'respondido' | 'confirmado' | 'rechazado' | 'facturado' | 'cancelado'
+  linea: string
+  nota: string
+  respuesta: RespuestaMostrador | null
+  lineas: LineaMostrador[]
+}

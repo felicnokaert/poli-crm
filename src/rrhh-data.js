@@ -63,8 +63,8 @@ const TABLES = {
 };
 
 export function useRrhhData(supabase, enabled = true) {
-  const [data, setData] = useState({ legajos: [], vacaciones: [], saldos: [], indumentaria: [] });
-  const [status, setStatus] = useState({ loading: Boolean(enabled), error: "", missing: false });
+  const [data, setData] = useState({ legajos: [], vacaciones: [], saldos: [], indumentaria: [], licencias: [] });
+  const [status, setStatus] = useState({ loading: Boolean(enabled), error: "", missing: false, licenciasMissing: false });
   const load = useCallback(async () => {
     if (!supabase?.from || !enabled) { setStatus({ loading: false, error: "", missing: false }); return; }
     setStatus((current) => ({ ...current, loading: true }));
@@ -82,8 +82,22 @@ export function useRrhhData(supabase, enabled = true) {
         return;
       }
     }
+    // Licencias van aparte (migración 20261203_rrhh_licencias.sql): si todavía no está, el resto de RRHH anda igual.
+    let licenciasMissing = false;
+    next.licencias = [];
+    try {
+      const { data: rows, error } = await supabase.from("rrhh_licencias").select("*").order("desde", { ascending: true }).limit(5000);
+      if (error) {
+        if (SIN_TABLA.test(`${error.code || ""} ${error.message || ""}`)) licenciasMissing = true;
+        else throw error;
+      } else next.licencias = rows || [];
+    } catch (error) {
+      setData(next);
+      setStatus({ loading: false, error: `No se pudieron leer las licencias: ${error.message || error}`, missing: false, licenciasMissing: false });
+      return;
+    }
     setData(next);
-    setStatus({ loading: false, error: "", missing: false });
+    setStatus({ loading: false, error: "", missing: false, licenciasMissing });
   }, [supabase, enabled]);
   useEffect(() => { load(); }, [load]);
 
@@ -138,7 +152,21 @@ export function useRrhhData(supabase, enabled = true) {
       (current, rows) => ({ ...current, indumentaria: upsertBy(current.indumentaria, rows || [clean], "id") }));
   }, [supabase, run]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { ...data, status, reload: load, saveLegajo, saveVacacion, resolverVacacion, saveSaldo, saveIndumentaria };
+  const saveLicencia = useCallback(async (row) => {
+    const by = await who();
+    const clean = row.id ? row : { ...row, created_by: by };
+    return run(() => (clean.id ? supabase.from("rrhh_licencias").update(clean).eq("id", clean.id).select() : supabase.from("rrhh_licencias").insert(clean).select()),
+      (current, rows) => ({ ...current, licencias: upsertBy(current.licencias, rows || [clean], "id") }));
+  }, [supabase, run]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const resolverLicencia = useCallback(async (id, estado) => {
+    const by = await who();
+    const patch = { estado, resuelto_por: by, resuelto_at: new Date().toISOString() };
+    return run(() => supabase.from("rrhh_licencias").update(patch).eq("id", id).select(),
+      (current, rows) => ({ ...current, licencias: upsertBy(current.licencias, rows?.length ? rows : [{ id, ...patch }], "id") }));
+  }, [supabase, run]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return { ...data, status, reload: load, saveLegajo, saveVacacion, resolverVacacion, saveSaldo, saveIndumentaria, saveLicencia, resolverLicencia };
 }
 
 export function upsertBy(list = [], rows = [], key = "id") {

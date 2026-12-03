@@ -3810,6 +3810,15 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .rrhh-cal-today { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--brand-red); z-index: 1; }
 .rrhh-cal-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .rrhh-cal-legend .rrhh-cal-bar { position: static; display: inline-block; width: 18px; height: 12px; padding: 0; }
+/* RRHH · licencias (3/12): violeta, distinto de vacaciones (verde) y pedidos (ámbar). */
+.rrhh-cal-bar.licencia { background: #6d28d9; }
+.rrhh-cal-bar.licencia.pedida { background: repeating-linear-gradient(135deg, #6d28d9 0 6px, #8b5cf6 6px 12px); }
+.rrhh-chip.rrhh-chip-licencia { background: #ede9fe; color: #5b21b6; }
+.rrhh-check { display: flex !important; align-items: center; gap: 8px; min-height: 44px; align-self: end; }
+.rrhh-check input { width: auto !important; margin: 0 !important; }
+.rrhh-lic-tipos { margin-top: 14px; }
+.rrhh-lic .rrhh-list em { white-space: normal; }
+.rrhh-lic-ficha ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: var(--fs-sm); }
 .rrhh-reglas details { border: 1px solid var(--color-border-light); border-radius: var(--radius-md); margin-bottom: 8px; background: var(--color-panel-bg); }
 .rrhh-reglas summary { min-height: 44px; display: flex; align-items: center; padding: 0 12px; font-weight: 700; cursor: pointer; }
 .rrhh-reglas ul { margin: 0; padding: 0 16px 12px 32px; display: grid; gap: 6px; font-size: var(--fs-sm); line-height: 1.45; }
@@ -3838,6 +3847,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .rrhh-role-row { grid-template-columns: minmax(0, 1fr) auto; }
   .rrhh-role-row select { grid-column: 1; }
   .rrhh-cal-row { grid-template-columns: 82px minmax(0, 1fr); }
+  .rrhh-lic .rrhh-toolbar > select, .rrhh-lic .rrhh-toolbar > .primary { flex: 1 1 100%; justify-content: center; }
   .rrhh-head-top > .primary { width: 100%; justify-content: center; }
   /* Organigrama en el celular: lista con sangría (las líneas van a la izquierda). */
   .rrhh-org .org-scroll { overflow: visible; }

@@ -9,9 +9,10 @@ import { OfflineNotice } from "./StateNotice.jsx";
 import { AGING_BUCKETS, reporteGeneral, saldosResumen, tesoreria } from "./gerencia-model.mjs";
 import { loadPoliochoCot, loadSaldos, loadSaldoCuits } from "./gerencia-data.js";
 import { STALE_DAYS, plural } from "./client-balances.mjs";
-import { BalanceList } from "./BalanceDetail.jsx";
+import { BalanceList, SaldosCorteNote } from "./BalanceDetail.jsx";
 import { useRecibos } from "./RecibosNativo.jsx";
 import { Kpi, useLoad } from "./Gerencia.jsx";
+import { saldoCuenta } from "./saldos-corte.mjs";
 
 const day = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}/${String(iso).slice(2, 4)}` : "—");
 const TIPO = { banco: "Banco", efectivo: "Efectivo", caja: "Caja", billetera: "Billetera" };
@@ -45,6 +46,7 @@ export function GerenciaSaldos({ supabase = null, today = arToday() }) {
   return (
     <section className="panel gerencia-saldos">
       <div className="panel-head"><div><span className="eyebrow">Contabilium · copia de la app</span><h2>Saldos de clientes</h2></div></div>
+      <SaldosCorteNote />
       {state.error ? <p className="form-notice">No se pudieron leer los saldos: {state.error}</p> : state.loading ? <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div> : (
         <>
           <div className="gerencia-kpi-grid">
@@ -136,7 +138,7 @@ export function GerenciaTerceros({ supabase = null, today = arToday() }) {
   const t = useMemo(() => tesoreria(cajas.data?.cajas || []), [cajas.data]);
   const sercobRow = (resumen.data?.empresas || []).find((row) => String(row.empresa).toUpperCase() === "SERCOB");
   const mastinRow = (resumen.data?.empresas || []).find((row) => String(row.empresa).toUpperCase() === "MASTIN");
-  const cotPendientes = useMemo(() => (saldos.data || []).filter((row) => /^COT/i.test(row.tipo || "") && Number(row.saldo) > 0.5 && Math.sign(Number(row.total) || 1) === 1), [saldos.data]);
+  const cotPendientes = useMemo(() => (saldos.data || []).filter((row) => /^COT/i.test(row.tipo || "") && saldoCuenta(row) > 0.5 && Math.sign(Number(row.total) || 1) === 1), [saldos.data]);
   const cotSaldo = cotPendientes.reduce((sum, row) => sum + (Number(row.saldo) || 0), 0);
   const cotViejas = cotPendientes.filter((row) => row.fecha && row.fecha < new Date(Date.parse(`${today}T12:00:00Z`) - 30 * 86400000).toISOString().slice(0, 10)).length;
   return (

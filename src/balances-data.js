@@ -9,10 +9,11 @@ const TTL = 5 * 60 * 1000;
 /** Comprobantes con saldo distinto de cero (todas las empresas), sin borradores. `asociado` = la factura que anula una
  *  nota de crédito; `tc` = dólar del comprobante; `synced_at` = cuándo se leyó ese saldo. La usan Facturación → Saldos y
  *  Gerencia → Saldos (una sola lectura compartida). */
-export const SALDO_COLUMNS = "company,id,numero,cliente_id,cliente,tipo,fecha,total,saldo,moneda,tc,synced_at,asociado:raw->>IdComprobanteAsociado";
+export const SALDO_COLUMNS = "company,id,numero,cliente_id,cliente,tipo,fecha,total,saldo,moneda,tc,synced_at,asociado:raw->>IdComprobanteAsociado,vendedor:raw->>IDVendedor,origen:raw->>Origen";
 // 03/12: con la migración 20261203_gerencia_rapida.sql la columna `asociado` ya viene calculada (leerla del JSON entero
 // de cada comprobante tardaba 1 s en la base; sin el JSON, 64 ms). Sin la migración, se lee como antes.
-export const SALDO_COLUMNS_FAST = "company,id,numero,cliente_id,cliente,tipo,fecha,total,saldo,moneda,tc,synced_at,asociado";
+// 03/12: + vendedor y origen (Ventas → Deudores: cada comercial ve lo suyo; lo de Mercado Libre no cuenta).
+export const SALDO_COLUMNS_FAST = "company,id,numero,cliente_id,cliente,tipo,fecha,total,saldo,moneda,tc,synced_at,asociado,vendedor,origen";
 export const loadSaldos = (supabase) => remember("gerencia:saldos", () => withFastColumns((fast) => readPages(() => withoutDrafts(
   supabase.from("contabilium_comprobantes").select(fast ? SALDO_COLUMNS_FAST : SALDO_COLUMNS).or("saldo.gt.0.5,saldo.lt.-0.5"),
 ).order("id"))), { ttlMs: TTL });

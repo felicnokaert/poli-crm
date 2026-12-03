@@ -4,6 +4,7 @@
 import { normCode } from './quote-stock.mjs';
 import { withoutDrafts } from './contabilium-draft.mjs';
 import { isNotProduct } from './stock-sheet.mjs';
+import { saldoCuenta } from './saldos-corte.mjs';
 
 const DAY = 86400000;
 const plain = (value) => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -53,7 +54,7 @@ export function clientHistory(comprobantes = [], items = [], now = Date.now()) {
     if (!current.name && item.nombre) current.name = item.nombre;
     products.set(code, current);
   }
-  const saldo = invoices.reduce((sum, row) => sum + (Number(row.saldo) > 0 ? Number(row.saldo) : 0), 0);
+  const saldo = invoices.reduce((sum, row) => sum + Math.max(0, saldoCuenta(row)), 0); // sin lo anterior al 01/01/2026
   return {
     found: comprobantes.length > 0,
     names: [...new Set(comprobantes.map((row) => row.cliente).filter(Boolean))].slice(0, 3),

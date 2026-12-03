@@ -1,0 +1,176 @@
+// Ventas → Deudores (03/12, hoja de ruta: «Saldos por comercial: cada uno ve SUS deudores»).
+// Misma cuenta que Facturación → Saldos y Gerencia → Saldos (clientBalances, src/client-balances.mjs); acá solo se reparte
+// lo pendiente por el vendedor de cada comprobante (src/seller-balances.mjs). Solo lee: el recordatorio se copia, no se envía.
+import { useEffect, useMemo, useState } from "react";
+import { Copy, ExternalLink, Search } from "lucide-react";
+import { arToday } from "./ar-date.mjs";
+import { COMPANIES, companyLabel, money } from "./billing-view.mjs";
+import { STALE_DAYS, clientBalances, formatCuit, plural } from "./client-balances.mjs";
+import { NO_SELLER, SELLER_AGING, fichaFinder, paymentReminder, sellerDebtors, sellerIdsFor, sellerName, sellerSummary } from "./seller-balances.mjs";
+import { loadLastPayments, loadSaldoCuits, loadSaldos, loadSellerNames } from "./seller-balances-data.js";
+import { BalanceAmounts, SaldosCorteNote } from "./BalanceDetail.jsx";
+import { Pager, usePaged } from "./Pager.jsx";
+import { OfflineNotice } from "./StateNotice.jsx";
+
+const SIZE = 25;
+const shortDate = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}` : "—");
+const digits = (text) => String(text || "").replace(/\D/g, "");
+const MINE = "mios";
+const ALL = "";
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+}
+
+function DebtorDetail({ row, cuit, payment, fichaId, contact, sender, names, showSeller, onOpenClient }) {
+  const [copied, setCopied] = useState("");
+  const reminder = useMemo(() => paymentReminder(row, { contact, sender }), [row, contact, sender]);
+  return (
+    <div className="balance-detail debtor-detail">
+      <p className="small balance-detail-head">
+        <span><b>CUIT:</b> {cuit ? formatCuit(cuit) : "sin dato"}</span>
+        <span><b>Último pago:</b> {payment ? `${shortDate(payment.fecha)} · ${money(payment.importe, payment.moneda)}` : "no figura en Cobros"}</span>
+        {row.usdEq && (row.debe.ARS || row.usdEqPartial) ? <span><b>Todo junto en dólares:</b> ≈ {money(row.usdEq, "USD")}{row.usdEqPartial ? " (falta el dólar de algún comprobante)" : ""}</span> : null}
+      </p>
+      {row.shared ? <p className="small balance-note">El cliente también debe comprobantes de otro comercial: en total debe <BalanceAmounts amounts={row.total} />.</p> : null}
+      {row.hasFavor ? <p className="small balance-note good">Tiene saldo a favor (<BalanceAmounts amounts={row.favor} tone="good" />): ya se descontó de lo más viejo; lo que queda a favor puede usarse en la próxima compra.</p> : null}
+      <div className="table-scroll"><table className="billing-table balance-items">
+        <thead><tr><th scope="col">Comprobante</th><th scope="col">Fecha</th><th scope="col" className="num">Días</th>{showSeller ? <th scope="col">Comercial</th> : null}<th scope="col" className="num">Pendiente</th></tr></thead>
+        <tbody>
+          {row.items.map((item) => (
+            <tr key={`${item.id}|${item.numero}`}>
+              <td data-label="Comprobante"><strong>{item.tipo}</strong> {item.numero}{item.notes.length ? <small className="balance-note">{item.notes.join(" · ")}</small> : null}{item.stale ? <small className="balance-note warn">Saldo leído el {shortDate(item.syncedAt)}: puede estar cobrado</small> : null}</td>
+              <td data-label="Fecha" className="small">{shortDate(item.fecha)}</td>
+              <td data-label="Días" className={`num${item.days > 60 ? " billing-due" : ""}`}>{item.days}</td>
+              {showSeller ? <td data-label="Comercial" className="small">{sellerName(item.vendedor || NO_SELLER, names)}</td> : null}
+              <td data-label="Pendiente" className="num"><strong>{money(item.pendiente, item.currency)}</strong></td>
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
+      <div className="debtor-actions">
+        <button type="button" className="primary" onClick={async () => setCopied((await copyText(reminder)) ? "Copiado: pegalo en WhatsApp." : "No se pudo copiar: seleccioná el texto de abajo.")}><Copy size={15} aria-hidden="true" /> Copiar recordatorio para WhatsApp</button>
+        {fichaId && onOpenClient ? <button type="button" className="secondary" onClick={() => onOpenClient(fichaId)}><ExternalLink size={15} aria-hidden="true" /> Ver ficha del cliente</button> : <span className="muted small">No está en la cartera todavía.</span>}
+        {copied ? <span className="small" role="status">{copied}</span> : null}
+      </div>
+      <details className="balance-settled"><summary>Ver el mensaje</summary><pre className="debtor-reminder">{reminder}</pre></details>
+    </div>
+  );
+}
+
+export default function SellerDebtors({ supabase = null, email = "", fullName = "", seeAll = false, appClients = [], onOpenClient = null }) {
+  const today = arToday();
+  const [state, setState] = useState({ rows: [], loading: true, error: "" });
+  const [sellerInfo, setSellerInfo] = useState({ names: {}, emails: {} });
+  const [cuits, setCuits] = useState(null);
+  const [payments, setPayments] = useState(() => new Map());
+  const [seller, setSeller] = useState(seeAll ? null : MINE); // null = todavía no se eligió
+  const [company, setCompany] = useState("");
+  const [aging, setAging] = useState("");
+  const [text, setText] = useState("");
+  const [order, setOrder] = useState("saldo");
+  const [open, setOpen] = useState("");
+  useEffect(() => {
+    let alive = true;
+    if (!supabase) return undefined;
+    (async () => {
+      try {
+        const [rows, info] = await Promise.all([loadSaldos(supabase), loadSellerNames(supabase)]);
+        if (!alive) return;
+        setSellerInfo(info);
+        setState({ rows, loading: false, error: "" });
+      } catch (failure) {
+        if (alive) setState({ rows: [], loading: false, error: failure?.message || String(failure) });
+      }
+      try { const map = await loadLastPayments(supabase); if (alive) setPayments(map); } catch { /* sin Cobros */ }
+    })();
+    return () => { alive = false; };
+  }, [supabase]);
+  const balances = useMemo(() => clientBalances(state.rows, { today }), [state.rows, today]);
+  const myIds = useMemo(() => sellerIdsFor(email, { ...sellerInfo, fullName }), [email, sellerInfo, fullName]);
+  const summary = useMemo(() => (seeAll ? sellerSummary(balances.clients, sellerInfo.names) : []), [seeAll, balances, sellerInfo]);
+  // Administradores, Gerencia y Jefe de ventas arrancan en «los míos» si tienen número de vendedor; si no, en todos.
+  const pick = seller ?? (myIds.size ? MINE : ALL);
+  const debtors = useMemo(() => sellerDebtors(balances.clients, pick === MINE ? myIds : pick === ALL ? null : new Set([pick])), [balances, pick, myIds]);
+  useEffect(() => {
+    let alive = true;
+    if (!supabase || !debtors.list.length) return undefined;
+    loadSaldoCuits(supabase, debtors.list).then((map) => { if (alive) setCuits(map); }).catch(() => {});
+    return () => { alive = false; };
+  }, [supabase, debtors]);
+  const findFicha = useMemo(() => fichaFinder(appClients), [appClients]);
+  const filtered = useMemo(() => {
+    const words = text.trim().toLowerCase();
+    const list = debtors.list.filter((row) => (!company || row.company === company)
+      && (!aging || row.aging[aging] > 0)
+      && (!words || row.cliente.toLowerCase().includes(words) || (digits(words).length >= 4 && digits(cuits?.get(row.key)).includes(digits(words)))));
+    return order === "dias" ? [...list].sort((a, b) => b.days - a.days) : list;
+  }, [debtors, company, aging, text, order, cuits]);
+  const paged = usePaged(filtered, SIZE, `${pick}|${company}|${aging}|${text}|${order}`);
+  if (!supabase) return <OfflineNotice what="Los saldos de tus clientes" />;
+  const totals = debtors.totals;
+  const mineMissing = pick === MINE && !myIds.size && !state.loading;
+  const sender = String(fullName || "").trim().split(/\s+/)[0] || "";
+  return (
+    <section className="panel debtors">
+      <div className="panel-head"><div><span className="eyebrow">Contabilium · copia de la app</span><h2>{seeAll ? "Deudores por comercial" : "Mis deudores"}</h2></div></div>
+      <p className="muted small">Clientes que deben comprobantes {seeAll ? "de cada comercial" : "hechos a tu nombre"} en Contabilium (facturas, notas de débito y ventas sin factura), ya descontadas sus notas de crédito y pagos de más: es la misma cuenta que Facturación → Saldos. Lo de Mercado Libre no cuenta. Tocá un cliente para ver qué debe y copiar un recordatorio amable para WhatsApp (la app no envía nada).</p>
+      <SaldosCorteNote />
+      {seeAll ? (
+        <div className="billing-filters">
+          <select value={pick} onChange={(event) => { setSeller(event.target.value); setOpen(""); }} aria-label="Comercial">
+            {myIds.size ? <option value={MINE}>Los míos</option> : null}
+            <option value={ALL}>Todos los comerciales</option>
+            {summary.map((entry) => <option key={entry.id} value={entry.id}>{entry.name} · {plural(entry.clientes, "cliente", "clientes")}</option>)}
+          </select>
+        </div>
+      ) : null}
+      {mineMissing ? <p className="form-notice">Tu cuenta todavía no está unida a un vendedor de Contabilium. Pedile a un administrador que cargue tu mail en Datos → Contabilium → Vendedores.</p> : null}
+      <div className="metric-grid billing-totals balance-cards">
+        <article className="metric-card"><span>Por cobrar en dólares</span><strong>{money(totals.debe.USD, "USD")}</strong></article>
+        <article className="metric-card"><span>Por cobrar en pesos</span><strong>{money(totals.debe.ARS, "ARS")}</strong></article>
+        <article className="metric-card"><span>Todo junto en dólares</span><strong>≈ {money(totals.usdEq, "USD")}</strong><small>{plural(totals.clientes, "cliente", "clientes")}{totals.partial ? " · falta el dólar de algún comprobante" : ""}</small></article>
+      </div>
+      <div className="debtor-aging" role="group" aria-label="Antigüedad de la deuda">
+        {SELLER_AGING.map(([key, label]) => (
+          <button key={key} type="button" className={`debtor-aging-chip aging-${key}${aging === key ? " selected" : ""}`} aria-pressed={aging === key} onClick={() => setAging(aging === key ? "" : key)}>
+            <span>{label}</span><strong>≈ {money(totals.aging[key], "USD")}</strong><small>{plural(totals.agingCount[key], "cliente", "clientes")}</small>
+          </button>
+        ))}
+      </div>
+      {totals.stale ? <p className="form-notice balance-stale-note">⚠ {plural(totals.stale, "saldo no se volvió a leer", "saldos no se volvieron a leer")} de Contabilium en los últimos {STALE_DAYS} días: pueden estar ya cobrados. Están marcados en el desglose.</p> : null}
+      <div className="billing-filters">
+        <label className="search"><Search size={15} aria-hidden="true" /><input value={text} onChange={(event) => setText(event.target.value)} placeholder="Buscar cliente o CUIT" aria-label="Buscar cliente o CUIT" /></label>
+        <select value={company} onChange={(event) => setCompany(event.target.value)} aria-label="Empresa"><option value="">Todas las empresas</option>{COMPANIES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
+        <select value={order} onChange={(event) => setOrder(event.target.value)} aria-label="Orden"><option value="saldo">Mayor saldo primero</option><option value="dias">Más viejo primero</option></select>
+      </div>
+      {state.error ? <p className="form-notice">No se pudo leer: {state.error}</p> : state.loading ? <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div> : filtered.length === 0 ? <p className="muted">{debtors.list.length ? "Nada con esos filtros." : mineMissing ? "" : "Nadie te debe nada. ¡Bien!"}</p> : (
+        <ul className="balance-list">
+          {paged.rows.map((row) => {
+            const cuit = cuits?.get(row.key) || "";
+            const isOpen = open === row.key;
+            const fichaId = findFicha(row, cuit);
+            const ficha = fichaId ? appClients.find((client) => client.id === fichaId) : null;
+            const contact = ficha?.contacts?.find((item) => item?.name)?.name || ficha?.contactName || "";
+            return (
+              <li key={row.key} className={isOpen ? "is-open" : ""}>
+                <button type="button" className="balance-row" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? "" : row.key)}>
+                  <span className="balance-who"><strong>{row.cliente}</strong><small>{companyLabel(row.company)}{seeAll && pick !== MINE ? ` · ${row.sellers.map((id) => sellerName(id, sellerInfo.names)).join(", ")}` : ""}</small></span>
+                  <span className="balance-meta">
+                    <small>{plural(row.count, "comprobante", "comprobantes")}</small>
+                    <small className={row.days > 60 ? "billing-due" : ""}>más viejo: {row.days} días</small>
+                    {row.stale ? <small className="balance-warn" title="Hay saldos que no se volvieron a leer de Contabilium en los últimos días">⚠ sin verificar</small> : null}
+                  </span>
+                  <BalanceAmounts amounts={row.debe} />
+                  <span className="balance-chevron" aria-hidden="true">{isOpen ? "▾" : "▸"}</span>
+                </button>
+                {isOpen ? <DebtorDetail row={row} cuit={cuit} payment={payments.get(digits(cuit))} fichaId={fichaId} contact={contact} sender={sender} names={sellerInfo.names} showSeller={seeAll && pick !== MINE && row.sellers.length > 1} onOpenClient={onOpenClient} /> : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <Pager paged={paged} label="clientes" />
+    </section>
+  );
+}

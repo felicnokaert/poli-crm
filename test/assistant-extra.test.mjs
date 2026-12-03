@@ -31,7 +31,10 @@ test('cuándo compró un cliente: nombre, última factura, 24 meses y cotizació
   const line = purchaseLine(summary, { today: '2026-10-21' });
   assert.match(line, /Última compra: 01\/10\/2026 \(hace 20 días/);
   assert.doesNotMatch(line, /última cotización/);
-  assert.match(line, /saldo pendiente \$ 200/);
+  // 03/12: el saldo de 2023 quedó compensado (corte 01/01/2026): no es saldo pendiente.
+  assert.doesNotMatch(line, /saldo pendiente/);
+  const withDebt = purchaseSummary([...rows, { company: 'POLIPLAST', tipo: 'FCA', numero: '4', fecha: '2026-03-01', cliente: 'LAVOPA ROLANDO', total: 300, saldo: 300 }], { today: '2026-10-21' })[0];
+  assert.match(purchaseLine(withDebt, { today: '2026-10-21' }), /saldo pendiente \$ 300/);
   assert.match(extraContext({ purchases: [summary], today: '2026-10-21' }), /LAVOPA ROLANDO \(POLIPLAST\)/);
 });
 

@@ -371,3 +371,11 @@
 .rec-causa.r-cliente { background: #dcfce7; color: #14532d; }
 .rec-causa.c-error_venta { background: #ede9fe; color: #4c1d95; }
 .rec-mes { min-height: 44px; max-width: 280px; }
+/* 03/12: los chips de «De quién fue» y de causas filtran la lista (Gerencia → Reclamos y Etiquetas → Reclamos). */
+.rec-causa.rec-filtro { appearance: none; border: 1px solid transparent; font-family: inherit; line-height: 1.3; min-height: 32px; padding: 4px 10px; cursor: pointer; transition: box-shadow .15s ease, opacity .15s ease, transform .1s ease; }
+.rec-causa.rec-filtro:hover { box-shadow: inset 0 0 0 1px currentColor; }
+.rec-causa.rec-filtro:active { transform: scale(.97); }
+.rec-causa.rec-filtro:focus-visible { outline: 2px solid var(--brand-red, #ed1c24); outline-offset: 2px; }
+.rec-causa.rec-filtro.is-on { box-shadow: inset 0 0 0 2px currentColor; }
+.rec-causas:has(.rec-filtro.is-on) .rec-filtro:not(.is-on) { opacity: .55; }
+.rec-filtro-activo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }

@@ -436,6 +436,18 @@
 :root[data-theme="dark"] .agent-question { background: #1c1c1f; }
 :root[data-theme="dark"] .agent-item { background: #1c1c1f; }
 :root[data-theme="dark"] .agent-card { background: #1c1c1f; }
+:root[data-theme="dark"] .ger-hero { background: #1c1c1f; }
+:root[data-theme="dark"] .ger-delta.is-good { background: #1c1c1f; }
+:root[data-theme="dark"] .ger-delta.is-bad { background: #26262a; }
+:root[data-theme="dark"] .ger-delta.is-flat { background: #26262a; }
+:root[data-theme="dark"] .ger-bars i { background: #26262a; }
+:root[data-theme="dark"] .ger-bars.is-loading i { background: #26262a; }
+:root[data-theme="dark"] .ger-company-bar { background: #26262a; }
+:root[data-theme="dark"] .ger-stat { background: #1c1c1f; }
+:root[data-theme="dark"] .ger-pill.is-warn { background: #26262a; }
+:root[data-theme="dark"] .ger-skel { background: #26262a; }
+:root[data-theme="dark"] .ger-history-bar { background: #26262a; }
+:root[data-theme="dark"] .gerencia-table tr.ger-detail-row td { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -588,6 +600,10 @@
 :root[data-theme="dark"] .balance-meta small.balance-warn { color: #b4b5b9; }
 :root[data-theme="dark"] .balance-note.warn { color: #b4b5b9; }
 :root[data-theme="dark"] .stock-full-estado.warn { color: #b4b5b9; }
+:root[data-theme="dark"] .ger-delta.is-good { color: #b4b5b9; }
+:root[data-theme="dark"] .ger-delta.is-bad { color: #e7e7e9; }
+:root[data-theme="dark"] .ger-stat.is-ok .ger-stat-value { color: #b4b5b9; }
+:root[data-theme="dark"] .ger-pill.is-warn { color: #b4b5b9; }
 :root[data-theme="dark"] body, :root[data-theme="dark"] .login-shell { background: #121214; }
 :root[data-theme="dark"] .commercial-guidance, :root[data-theme="dark"] .prospect-glass::before { background: #1c1c1f; }
 :root[data-theme="dark"] .segmented { background: #2a2a2e; }
@@ -1034,6 +1050,18 @@
   :root:not([data-theme="light"]) .agent-question { background: #1c1c1f; }
   :root:not([data-theme="light"]) .agent-item { background: #1c1c1f; }
   :root:not([data-theme="light"]) .agent-card { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .ger-hero { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .ger-delta.is-good { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .ger-delta.is-bad { background: #26262a; }
+  :root:not([data-theme="light"]) .ger-delta.is-flat { background: #26262a; }
+  :root:not([data-theme="light"]) .ger-bars i { background: #26262a; }
+  :root:not([data-theme="light"]) .ger-bars.is-loading i { background: #26262a; }
+  :root:not([data-theme="light"]) .ger-company-bar { background: #26262a; }
+  :root:not([data-theme="light"]) .ger-stat { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .ger-pill.is-warn { background: #26262a; }
+  :root:not([data-theme="light"]) .ger-skel { background: #26262a; }
+  :root:not([data-theme="light"]) .ger-history-bar { background: #26262a; }
+  :root:not([data-theme="light"]) .gerencia-table tr.ger-detail-row td { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }
@@ -1186,6 +1214,10 @@
   :root:not([data-theme="light"]) .balance-meta small.balance-warn { color: #b4b5b9; }
   :root:not([data-theme="light"]) .balance-note.warn { color: #b4b5b9; }
   :root:not([data-theme="light"]) .stock-full-estado.warn { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .ger-delta.is-good { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .ger-delta.is-bad { color: #e7e7e9; }
+  :root:not([data-theme="light"]) .ger-stat.is-ok .ger-stat-value { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .ger-pill.is-warn { color: #b4b5b9; }
   :root:not([data-theme="light"]) body, :root:not([data-theme="light"]) .login-shell { background: #121214; }
   :root:not([data-theme="light"]) .commercial-guidance, :root:not([data-theme="light"]) .prospect-glass::before { background: #1c1c1f; }
   :root:not([data-theme="light"]) .segmented { background: #2a2a2e; }

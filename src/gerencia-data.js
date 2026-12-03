@@ -9,7 +9,7 @@ import { diagnosticar } from "./logistica/reclamos-causas.mjs";
 import { cargarTamboresMaquinas } from "./tambores-datos.js";
 import { contabiliumIndex } from "./stock-sheet.mjs";
 import { pricesBySku } from "./stock-prices.mjs";
-import { tablaStock } from "./gerencia-model.mjs";
+import { salesRowsFromBreakdown, salesBreakdown, monthlyFromItems, tablaStock } from "./gerencia-model.mjs";
 
 const TTL = 5 * 60 * 1000;
 // Dólar BNA (el mismo /api/dolar de Productos y Stock).
@@ -27,10 +27,60 @@ const nextDay = (day) => { const d = new Date(`${day}T12:00:00Z`); d.setUTCDate(
  *  Libre (contabilium_comprobantes_ml, canal 'ml'; sus renglones ya vienen en contabilium_items) y el origen de cada
  *  comprobante (Shopify), para partir las ventas por canal. rows (por vendedor) sigue siendo SOLO lo directo. */
 export const loadPeriodSales = (supabase, { from, to }) => remember(`gerencia:ventas:${from}:${to}`, async () => {
-  const base = await loadSellerStats(supabase, { from, to });
-  const ml = await readPages(() => supabase.from("contabilium_comprobantes_ml").select("company,id,tipo,numero,fecha,total,moneda").gte("fecha", from).lte("fecha", to).order("id")).catch(() => []);
+  // 03/12: las facturas de ML se piden a la vez que el resto (antes, una atrás de la otra).
+  const [base, ml] = await Promise.all([
+    loadSellerStats(supabase, { from, to }),
+    readPages(() => supabase.from("contabilium_comprobantes_ml").select("company,id,tipo,numero,fecha,total,moneda").gte("fecha", from).lte("fecha", to).order("id")).catch(() => []),
+  ]);
   return { ...base, comprobantes: [...base.comprobantes, ...ml.map((row) => ({ ...row, canal: "ml" }))], mlCount: ml.length };
 }, { ttlMs: TTL });
+
+// ── 03/12: Resumen rápido ─────────────────────────────────────────────────────────────────────────────────────
+// Ventas agrupadas en la base (función gerencia_ventas, migración 20261203_gerencia_rapida.sql): ~30 filas en vez de
+// miles de renglones. Sin la migración, se calcula en el navegador con lo mismo de siempre (mismas filas, mismo criterio).
+const MISSING_FN = /PGRST202|42883|could not find the function|does not exist/i;
+let rpcState = { ventas: null, mensual: null };
+export function resetGerenciaRpc() { rpcState = { ventas: null, mensual: null }; }
+async function tryRpc(kind, supabase, name, args) {
+  if (rpcState[kind] === false || typeof supabase?.rpc !== "function") return null;
+  try {
+    const { data, error } = await supabase.rpc(name, args);
+    if (error) throw error;
+    rpcState[kind] = true;
+    return Array.isArray(data) ? data : [];
+  } catch (error) {
+    if (MISSING_FN.test(`${error?.code || ""} ${error?.message || error}`)) { rpcState[kind] = false; return null; }
+    throw error;
+  }
+}
+
+/** Ventas de un período por empresa, punto de venta, vendedor y canal: [{ company, pv, vendedor, canal, comprobantes,
+ *  usd, ars, sin_detalle }]. source: 'base' (función de la base) o 'app' (calculado acá). */
+export const loadVentasResumen = (supabase, { from, to }, { marked = null } = {}) => remember(`gerencia:ventas-resumen:${from}:${to}`, async () => {
+  const rows = await tryRpc("ventas", supabase, "gerencia_ventas", { desde: from, hasta: to });
+  if (rows) return { rows: rows.map((row) => ({ ...row, usd: Number(row.usd) || 0, ars: Number(row.ars) || 0, comprobantes: Number(row.comprobantes) || 0, sin_detalle: Number(row.sin_detalle) || 0 })), source: "base" };
+  const sales = await loadPeriodSales(supabase, { from, to });
+  return { rows: salesRowsFromBreakdown(salesBreakdown(sales, { marked })), source: "app" };
+}, { ttlMs: TTL });
+
+/** Ventas en dólares por mes y canal (mini gráficos): [{ mes: 'AAAA-MM', canal, usd }]. Sin la función de la base se
+ *  calcula con los renglones del período (más lento: se pide después de mostrar los números). */
+export const loadVentasMensual = (supabase, { from, to }) => remember(`gerencia:ventas-mes:${from}:${to}`, async () => {
+  const rows = await tryRpc("mensual", supabase, "gerencia_ventas_mensual", { desde: from, hasta: to });
+  if (rows) return rows.map((row) => ({ mes: String(row.mes), canal: row.canal, usd: Number(row.usd) || 0 }));
+  const sales = await loadSellerStats(supabase, { from, to, withDates: true });
+  return monthlyFromItems(sales);
+}, { ttlMs: 30 * 60 * 1000 });
+
+/** Avance del relleno histórico de renglones (crm_system_status 'contabilium-historico'). */
+export const loadHistorico = (supabase) => remember("gerencia:historico", async () => {
+  try {
+    const { data } = await supabase.from("crm_system_status").select("detail,updated_at").eq("key", "contabilium-historico").maybeSingle();
+    return data?.detail ? { ...data.detail, updatedAt: data.updated_at } : null;
+  } catch { return null; }
+}, { ttlMs: 10 * 60 * 1000 });
+
+export { loadNonProductMarks } from "./non-product-data.js";
 
 /** Desde cuándo hay datos de cada empresa (primera fecha de comprobantes, renglones y facturas de Mercado Libre).
  *  { POLIPLAST: { comprobantes, renglones, ml } }. Los dólares salen de los renglones. */

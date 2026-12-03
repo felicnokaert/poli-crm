@@ -1,4 +1,4 @@
-import { isInternalTaxLine } from './tax-lines.mjs';
+import { isNotSale } from './non-product.mjs';
 import { isDraftComprobante } from './contabilium-draft.mjs';
 // Ventas por vendedor (1/12, pedido de Felipe para Ventas y Gerencia). Función compartida y pura: recibe comprobantes
 // de Contabilium (con el vendedor ya sacado de raw.IDVendedor) y sus renglones (contabilium_items), y devuelve por
@@ -17,8 +17,10 @@ export function sellerOf(comprobante) {
 // names: { '34829': 'Brenda' } · from/to: 'AAAA-MM-DD' (incluidos)
 export function sellerStats({ comprobantes = [], items = [], names = {}, from = '', to = '' } = {}) {
   const linesOf = new Map();
+  const hadLines = new Set(); // con renglones aunque sean todos ajustes: no cuenta por su total
   for (const item of items) {
-    if (isInternalTaxLine(item)) continue; // impuesto interno de la COT: no es venta
+    hadLines.add(`${item.company}|${item.comprobante_id}`);
+    if (isNotSale(item)) continue; // impuesto interno de la COT y ajustes (03/12): no son venta
     const key = `${item.company}|${item.comprobante_id}`;
     if (!linesOf.has(key)) linesOf.set(key, []);
     linesOf.get(key).push(item);
@@ -28,9 +30,11 @@ export function sellerStats({ comprobantes = [], items = [], names = {}, from = 
     const day = String(comp.fecha || '').slice(0, 10);
     if ((from && day < from) || (to && day > to)) continue;
     if (isDraftComprobante(comp)) continue; // 2/12: borrador de Contabilium, no es venta
+    if (/mercado\s*(libre|pago)/i.test(String(comp.origen || ''))) continue; // 03/12: factura de ML = canal ML, no del vendedor
     const tipo = String(comp.tipo || '');
     const lines = linesOf.get(`${comp.company}|${comp.id}`) || [];
     if (!lines.length && !SALE.test(tipo) && !CREDIT.test(tipo)) continue; // recibos, remitos, etc.
+    if (!lines.length && hadLines.has(`${comp.company}|${comp.id}`)) continue; // solo ajustes o impuesto interno
     const seller = sellerOf(comp);
     if (!bySeller.has(seller)) bySeller.set(seller, { id: seller, name: seller === 'sin-vendedor' ? 'Sin vendedor' : names[seller] || `Vendedor ${seller}`, usd: 0, ars: 0, comprobantes: 0, units: 0, clients: new Set(), withoutLines: 0, companies: new Set() });
     const entry = bySeller.get(seller);

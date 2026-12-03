@@ -1,5 +1,6 @@
 import { draftKeys, withoutDraftItems } from "./contabilium-draft.mjs";
 import { useEffect, useMemo, useState } from "react";
+import { loadNonProductMarks } from "./non-product-data.js";
 import { barWidths, catalogIndex, CHANNELS, LEVELS, MEASURES, PERIODS, rankingCsv, rankItems, sinceDate, weeklySeries } from "./product-ranking.mjs";
 import { adminFetch } from "./admin-api.mjs";
 import { cargarEliminados, sinEliminados } from "./productos-eliminados.mjs";
@@ -133,7 +134,10 @@ export function ProductRanking({ supabase, isAdmin = false }) {
   const [eliminados, setEliminados] = useState(new Set());
   useEffect(() => { cargarEliminados(supabase).then((r) => setEliminados(r.set)).catch(() => {}); }, [supabase]);
   const items = useMemo(() => sinEliminados(state.items, eliminados, "codigo"), [state.items, eliminados]);
-  const result = useMemo(() => rankItems(items, { days, level, measure, channel, company, rubro, subrubro, query, catalog: index }), [items, days, level, measure, channel, company, rubro, subrubro, query, index]);
+  // 03/12: lo marcado como «No es producto» en Stock → Clasificar tampoco entra (además de la lista fija de non-product.mjs).
+  const [marked, setMarked] = useState(null);
+  useEffect(() => { loadNonProductMarks(supabase).then(setMarked).catch(() => {}); }, [supabase]);
+  const result = useMemo(() => rankItems(items, { days, level, measure, channel, company, rubro, subrubro, query, catalog: index, marked }), [items, days, level, measure, channel, company, rubro, subrubro, query, index, marked]);
   const shown = showAll ? result.rows : result.rows.slice(0, SHOWN);
   const widths = useMemo(() => barWidths(shown, measure), [shown, measure]);
   const fmt = measure === "unidades" ? units : money;

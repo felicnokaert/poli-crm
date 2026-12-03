@@ -94,8 +94,11 @@ export function aplicarCambio(anterior = {}, cambio = {}, nombre = '') {
 
 // 02/12 (Felipe: «elegir la familia» y «Productos y kits también dentro de Hoja»): familia propia (pisa la del
 // catálogo en la Hoja) y tipo: producto o combo/kit. Si el SKU es un kit de Dosificado, es combo aunque no se marque.
-export const TIPOS = [['producto', 'Producto'], ['combo', 'Combo / kit']];
-export const tipoDe = (fila = {}, esKit = false) => (fila?.tipo === 'producto' || fila?.tipo === 'combo' ? fila.tipo : esKit ? 'combo' : 'producto');
+// 03/12 (Felipe): «No es producto» (envíos, fletes, mano de obra, servicios por m²…): no entra al ranking, la ganancia
+// por producto ni Gerencia (src/non-product.mjs). Necesita la migración 20261203_gerencia_rapida.sql.
+export const TIPOS = [['producto', 'Producto'], ['combo', 'Combo / kit'], ['no_producto', 'No es producto']];
+const TIPO_IDS = new Set(TIPOS.map(([id]) => id));
+export const tipoDe = (fila = {}, esKit = false) => (TIPO_IDS.has(fila?.tipo) ? fila.tipo : esKit ? 'combo' : 'producto');
 /** Desglose de un kit de Dosificado: [{descripcion, cantidad, unidad}] (unidad kg, L o u). */
 export function desglose(kit) {
   return (Array.isArray(kit?.componentes) ? kit.componentes : []).map((c) => ({ descripcion: String(c.descripcion || c.sku || '').trim(), sku: c.sku || '', cantidad: Number(String(c.kg ?? '').replace(',', '.')) || 0, unidad: c.unidad || 'kg' }));
@@ -114,7 +117,7 @@ export function filaParaGuardar(sku, fila = {}, quien = '') {
     dosificado: tri(fila.dosificado),
     // familia y tipo (vacío = la del catálogo / la automática)
     familia: txt(fila.familia, 60),
-    tipo: fila.tipo === 'producto' || fila.tipo === 'combo' ? fila.tipo : null,
+    tipo: TIPO_IDS.has(fila.tipo) ? fila.tipo : null,
     // 02/12 (Depósito 3D con stock real): medidas de la caja y unidades por caja. Solo si la fila las trae (sin la
     // migración 20261202_stock_sku_config_caja la base no tiene esas columnas).
     ...(CAMPOS_CAJA.some((k) => k in fila) ? medidasCaja(fila) : {}),

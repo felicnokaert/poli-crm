@@ -5,6 +5,7 @@ import { cargarZipnova } from "./zipnova.mjs";
 import { ubicacionSku, zonasYPasillos } from "./logistica/ubicaciones-sku.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
 import { SKU_INTERRUPTOR } from "./tambores.mjs";
+import { forgetNonProductMarks } from "./non-product-data.js";
 import { CAMPOS_CAJA, TIPOS, completarPaquete, revisarPaquete, UNIDADES, aplicarCambio, clasificado, desglose, filaParaGuardar, filtrarClasificar, filtrarMas, normSku, opcionesPresentacion, sugerirUnidad, tipoDe } from "./stock-clasificar.mjs";
 
 // 02/12 (Diego, OK de Felipe): Stock → «Clasificar». Por cada SKU de la hoja (con los mismos filtros de arriba):
@@ -84,8 +85,9 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
     setGuardando(cambios.length > 1 ? `Guardando ${cambios.length}…` : "Guardando…");
     const { error: e } = await supabase.from("stock_sku_config").upsert(cambios.map(({ sku, fila }) => filaParaGuardar(sku, fila, who)), { onConflict: "sku" });
     setGuardando("");
-    if (e) { setConfig(antes); setAviso(/row-level|permission|policy/i.test(e.message || "") ? "No se guardó: solo un administrador puede clasificar." : /caja_|paquete_|unidades_por_caja|es_tambor|es_maquina|stock_minimo|demora_dias/.test(e.message || "") ? "No se guardó: falta crear en la base las columnas nuevas (lo aprueba Felipe)." : `No se guardó: ${e.message}`); return false; }
+    if (e) { setConfig(antes); setAviso(/tipo_check/i.test(e.message || "") ? "No se guardó: «No es producto» necesita un cambio en la base que todavía no se aplicó (lo aprueba Felipe)." : /row-level|permission|policy/i.test(e.message || "") ? "No se guardó: solo un administrador puede clasificar." : /caja_|paquete_|unidades_por_caja|es_tambor|es_maquina|stock_minimo|demora_dias/.test(e.message || "") ? "No se guardó: falta crear en la base las columnas nuevas (lo aprueba Felipe)." : `No se guardó: ${e.message}`); return false; }
     setAviso(cambios.length > 1 ? `Listo: ${cambios.length} productos clasificados.` : "");
+    if (cambios.some(({ fila }) => "tipo" in (fila || {}))) forgetNonProductMarks();
     return true;
   }
   const cambiar = (row, cambio) => {
@@ -160,7 +162,7 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
         <span className="muted small">Apagado: lo destildado no aparece y el resto sigue igual. Prendelo cuando termines de tildar.</span>
       </div>
       <div className="clasif-filtros" role="group" aria-label="Filtrar">
-        <select value={filtros.tipo} onChange={(e) => setFiltros({ ...filtros, tipo: e.target.value })} aria-label="Tipo"><option value="">Tipo: todos</option><option value="producto">Producto</option><option value="combo">Combo / kit</option></select>
+        <select value={filtros.tipo} onChange={(e) => setFiltros({ ...filtros, tipo: e.target.value })} aria-label="Tipo"><option value="">Tipo: todos</option><option value="producto">Producto</option><option value="combo">Combo / kit</option><option value="no_producto">No es producto</option></select>
         <select value={filtros.zona} onChange={(e) => setFiltros({ ...filtros, zona: e.target.value, pasillo: "" })} aria-label="Zona"><option value="">Zona: todas</option><option value="-">Sin zona</option>{opcionesUbic.zonas.map((z) => <option key={z} value={z}>Zona {z}</option>)}</select>
         {filtros.zona && filtros.zona !== "-" ? <select value={filtros.pasillo} onChange={(e) => setFiltros({ ...filtros, pasillo: e.target.value })} aria-label="Pasillo"><option value="">Pasillo: todos</option>{(opcionesUbic.pasillos[filtros.zona] || []).map((p) => <option key={p} value={p}>Pasillo {p}</option>)}</select> : null}
         <select value={filtros.um} onChange={(e) => setFiltros({ ...filtros, um: e.target.value })} aria-label="Unidad"><option value="">Unidad: todas</option><option value="-">Sin unidad</option>{UNIDADES.map((u) => <option key={u} value={u}>{u}</option>)}</select>

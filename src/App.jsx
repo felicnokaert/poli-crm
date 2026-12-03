@@ -64,7 +64,7 @@ const Academy = lazyNamed(() => import("./Academy"), "Academy", { preload: false
 import { LoginScreen } from "./Login";
 import { MfaChallenge, useMfaGate } from "./MfaPanel.jsx";
 import { canSeeWeeklySummary } from "./weekly-summary.mjs";
-import { CONDICIONES_TAB, GERENCIA_TAB_KEY, gerenciaTabsFor } from "./gerencia-tabs.mjs";
+import { CONDICIONES_TAB, GERENCIA_TAB_KEY, gerenciaTabsFor, roleSees } from "./gerencia-tabs.mjs";
 import { ErrorBoundary } from "./ErrorBoundary.jsx";
 const DataSettings = lazyNamed(() => import("./DataSettings"), "DataSettings", { preload: false });
 import { InteractionDetail } from "./Interactions";
@@ -1187,8 +1187,9 @@ export default function App() {
           const live = onlineConfigured && session ? supabase : null;
           const wait = (text, node) => <Suspense fallback={<Splash text={text} />}>{node}</Suspense>;
           const offline = <p className="muted">Se necesita estar conectado.</p>;
-          // Resumen: cada número solo si la persona ve el módulo de donde sale.
-          const sees = (module) => viewAllowed(module) && accessAllows(previewAccess, module);
+          // Resumen: cada número si el PERFIL incluye el módulo de donde sale (03/12: lo que se saca a mano por persona
+          // solo cambia el menú; a David se le sacaron Ventas, Facturación… del menú y Gerencia le quedaba vacía).
+          const sees = (module) => roleSees(previewAccess, module);
           const renderers = {
             resumen: () => wait("Cargando…", <GerenciaResumen supabase={live} bajosMinimo={veMinimos ? bajosMinimo : null} show={{ ventas: sees("sales"), saldos: sees("facturacion"), tesoreria: sees("recibos"), stock: veMinimos, reclamos: sees("etiquetas") }} />),
             vendedores: () => wait("Cargando ventas…", <GerenciaVendedores supabase={live} />),

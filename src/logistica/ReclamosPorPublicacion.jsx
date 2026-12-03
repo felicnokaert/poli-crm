@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { supabase as crmDb } from '../online.js';
 import { usePaged, Pager } from '../Pager.jsx';
 import { nombreOperario } from './operarios.mjs';
-import { mesesDe, nombreCausa, nombreResponsable, porCausa, porPublicacion, porResponsable } from './reclamos-causas.mjs';
+import { diagnosticar, mesesDe, nombreCausa, nombreResponsable, porCausa, porPublicacion, porResponsable } from './reclamos-causas.mjs';
 import './dosificado.css';
 import './etiquetas.css';
 
@@ -32,11 +32,18 @@ export function ReclamosPorPublicacion({ filas: dadas, mes: mesDado }) {
     return () => { vivo = false; };
   }, [dadas]);
 
-  const publicaciones = useMemo(() => porPublicacion(filas || [], mes), [filas, mes]);
-  const causas = useMemo(() => porCausa(filas || [], mes), [filas, mes]);
-  const responsables = useMemo(() => porResponsable(filas || [], mes), [filas, mes]);
+  // 03/12 (Felipe: «no pueden tocar los filtros»): «De quién fue» y las causas ahora filtran la lista (un toque prende,
+  // otro apaga). Cada fila de chips cuenta con el filtro de la otra.
+  const [resp, setResp] = useState('');
+  const [causa, setCausa] = useState('');
+  const conDiag = useMemo(() => (filas || []).map((r) => ({ r, d: diagnosticar(r) })), [filas]);
+  const solo = (fResp, fCausa) => conDiag.filter(({ d }) => (!fResp || d.responsable === fResp) && (!fCausa || d.causa === fCausa)).map(({ r }) => r);
+  const filtradas = useMemo(() => solo(resp, causa), [conDiag, resp, causa]); // eslint-disable-line react-hooks/exhaustive-deps
+  const publicaciones = useMemo(() => porPublicacion(filtradas, mes), [filtradas, mes]);
+  const causas = useMemo(() => porCausa(solo(resp, ''), mes), [conDiag, resp, mes]); // eslint-disable-line react-hooks/exhaustive-deps
+  const responsables = useMemo(() => porResponsable(solo('', causa), mes), [conDiag, causa, mes]); // eslint-disable-line react-hooks/exhaustive-deps
   const meses = useMemo(() => mesesDe(filas || []), [filas]);
-  const pag = usePaged(publicaciones, 20, mes);
+  const pag = usePaged(publicaciones, 20, `${mes}|${resp}|${causa}`);
 
   if (filas === null) return <div className="dz-muted">Cargando…</div>;
   return (
@@ -48,8 +55,9 @@ export function ReclamosPorPublicacion({ filas: dadas, mes: mesDado }) {
         </select>
       ) : null}
       {error ? <div className="form-notice" role="alert">{error}</div> : null}
-      {responsables.length ? <div className="dz-panel rec-causas" aria-label="Por responsable"><span className="dz-muted">De quién fue:</span>{responsables.map(([id, t, n]) => <span key={id} className={`rec-causa r-${id}`}>{t} <b>{n}</b></span>)}</div> : null}
-      {causas.length ? <div className="dz-panel rec-causas" aria-label="Por causa">{causas.map(([id, t, n]) => <span key={id} className={`rec-causa c-${id}`}>{t} <b>{n}</b></span>)}</div> : null}
+      {responsables.length ? <div className="dz-panel rec-causas" role="group" aria-label="Filtrar por de quién fue"><span className="dz-muted">De quién fue:</span>{responsables.map(([id, t, n]) => <button type="button" key={id} className={`rec-causa rec-filtro r-${id}${resp === id ? ' is-on' : ''}`} aria-pressed={resp === id} onClick={() => setResp(resp === id ? '' : id)}>{t} <b>{n}</b></button>)}</div> : null}
+      {causas.length ? <div className="dz-panel rec-causas" role="group" aria-label="Filtrar por causa">{causas.map(([id, t, n]) => <button type="button" key={id} className={`rec-causa rec-filtro c-${id}${causa === id ? ' is-on' : ''}`} aria-pressed={causa === id} onClick={() => setCausa(causa === id ? '' : id)}>{t} <b>{n}</b></button>)}</div> : null}
+      {resp || causa ? <div className="rec-filtro-activo small"><span className="dz-muted">Mostrando {publicaciones.length} {publicaciones.length === 1 ? 'publicación' : 'publicaciones'}{resp ? ` · ${nombreResponsable(resp)}` : ''}{causa ? ` · ${nombreCausa(causa)}` : ''}</span><button type="button" className="ghost small" onClick={() => { setResp(''); setCausa(''); }}>Quitar filtros</button></div> : null}
       {!publicaciones.length ? <div className="dz-card dz-muted">No hay problemas en ese período.</div> : pag.rows.map((g) => (
         <div key={g.item_id || g.sku || g.titulo} className="dz-card rec-pub">
           <div className="rec-top">

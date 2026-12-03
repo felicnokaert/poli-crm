@@ -1,4 +1,4 @@
-import { isInternalTaxLine } from './tax-lines.mjs';
+import { isNonProduct } from './non-product.mjs';
 // Ranking de productos por ventas de Contabilium (27/11, Felipe: «ranking por rubro, subrubro y producto, último mes,
 // 3 o 6 meses, con gráfico»). Lee los renglones de contabilium_items (FC y COT suman; NC y NCT restan: el signo ya viene
 // en cada renglón). El rubro y subrubro salen de Contabilium si los trae el renglón; si no, de la familia/subfamilia del
@@ -41,7 +41,9 @@ export function classify(item = {}, catalog = new Map()) {
 }
 
 // Junta los renglones del período (y filtros) por el nivel pedido y ordena de mayor a menor por la medida.
-export function rankItems(items = [], { days = 30, now = Date.now(), level = 'producto', measure = 'usd', channel = '', company = '', rubro = '', subrubro = '', query = '', catalog = new Map() } = {}) {
+// 03/12: lo que no es producto (ajustes, envíos, fletes, mano de obra, servicios, impuesto interno y lo marcado en
+// Stock → Clasificar) no entra al ranking (non-product.mjs). `marked`: SKU marcados como «No es producto».
+export function rankItems(items = [], { days = 30, now = Date.now(), level = 'producto', measure = 'usd', channel = '', company = '', rubro = '', subrubro = '', query = '', catalog = new Map(), marked = null } = {}) {
   const since = sinceDate(days, now);
   let noUsd = 0;
   const words = plain(query).split(/\s+/).filter(Boolean);
@@ -51,7 +53,7 @@ export function rankItems(items = [], { days = 30, now = Date.now(), level = 'pr
   let totalUnits = 0;
   for (const item of items) {
     if (!item || !item.fecha || item.fecha < since) continue;
-    if (isInternalTaxLine(item)) continue; // impuesto interno de la COT: no es un producto
+    if (isNonProduct(item, marked)) continue; // impuesto interno, ajustes, envíos, servicios: no son productos
     const sign = Number(item.signo) || 0;
     if (!sign) continue;
     if (channel && channelOf(item) !== channel) continue;
@@ -111,7 +113,7 @@ export function rankingCsv(rows = [], level = 'producto') {
 }
 
 // Semanas de un producto (o rubro/subrubro) en el período: unidades y USD por semana (lunes), para el gráfico al entrar.
-export function weeklySeries(items = [], { key = '', level = 'producto', days = 90, now = Date.now(), company = '', channel = '', catalog = new Map() } = {}) {
+export function weeklySeries(items = [], { key = '', level = 'producto', days = 90, now = Date.now(), company = '', channel = '', catalog = new Map(), marked = null } = {}) {
   const since = sinceDate(days, now);
   const monday = (date) => { const d = new Date(`${date}T12:00:00Z`); const day = (d.getUTCDay() + 6) % 7; d.setUTCDate(d.getUTCDate() - day); return d.toISOString().slice(0, 10); };
   const weeks = new Map();
@@ -123,7 +125,7 @@ export function weeklySeries(items = [], { key = '', level = 'producto', days = 
   for (const item of items) {
     if (!item?.fecha || item.fecha < since) continue;
     const sign = Number(item.signo) || 0;
-    if (!sign || (company && item.company !== company) || (channel && channelOf(item) !== channel)) continue;
+    if (!sign || (company && item.company !== company) || (channel && channelOf(item) !== channel) || isNonProduct(item, marked)) continue;
     const info = classify(item, catalog);
     const itemKey = level === 'rubro' ? info.rubro : level === 'subrubro' ? `${info.rubro}|${info.subrubro}` : info.key;
     if (itemKey !== key) continue;

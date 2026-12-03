@@ -107,8 +107,8 @@ test('Resumen: números clave de la empresa, sin «Qué atender hoy»', async ()
     await waitFor(() => assert.match(document.querySelector('.gerencia-resumen').textContent, /\$ 1\.000/));
     const text = document.querySelector('.gerencia-resumen').textContent;
     assert.match(text, /Nos deben/);
-    assert.match(text, /1 productos/);
-    assert.match(text, /A pagar a proveedores/);
+    assert.match(text, /1 producto/);
+    assert.ok(!/A pagar a proveedores/.test(text), '03/12: sin fuente, no se muestra');
     assert.ok(!/Qué atender hoy|Resumen de la semana/.test(text));
   } finally { cleanup(); }
 });

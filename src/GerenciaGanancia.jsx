@@ -83,11 +83,22 @@ export function GerenciaGananciaBruta({ supabase = null, today = arToday() }) {
         <>
           <p className="small">
             <strong>{data.productos.conCosto} de {data.productos.total}</strong> productos vendidos tienen costo; <strong>faltan {data.productos.sinCosto}</strong>
-            {data.total.sinCosto ? ` (${usd(data.total.sinCosto)} de venta sin costo)` : ""}{data.total.revisar ? ` y ${data.review.length} con un costo que no cierra (${usd(data.total.revisar)})` : ""}. Eso no entra en la ganancia.
+            {data.total.sinCosto ? ` (${usd(data.total.sinCosto)} de venta sin costo)` : ""}{data.total.revisar ? ` y ${data.review.length} con un costo que no cierra (${usd(data.total.revisar)})` : ""}. Eso no entra en la ganancia.{data.total.servicios ? ` Servicios y envíos: ${usd(data.total.servicios)} (no son productos).` : ""}
           </p>
           <ProfitTable title="Canal" rows={data.byCanal} showFees />
           <ProfitTable title="Empresa" rows={data.byCompany} showFees />
           <ProfitTable title="Familia" rows={data.byFamily} />
+          {data.sinFamilia?.length ? (
+            <details className="gerencia-fold">
+              <summary>Qué hay en «Sin familia» ({data.sinFamilia.length} productos · {usd(data.sinFamilia.reduce((sum, row) => sum + row.venta, 0))})</summary>
+              <p className="muted small">Productos que no están en el catálogo del cotizador ni tienen familia en Stock → Clasificar. Cargales la familia ahí y pasan a su grupo.</p>
+              <ul className="ger-detail-list">
+                {data.sinFamilia.slice(0, 40).map((row) => <li key={`${row.canal}|${row.company}|${row.sku}|${row.nombre}`}><span>{row.sku ? <strong>{row.sku} </strong> : null}<span className="small">{row.nombre}</span></span><span className="num">{usd(row.venta)}</span><span className="muted small">{row.canal === "ml" ? "Mercado Libre" : row.canal === "shopify" ? "Shopify" : "Directa"}</span></li>)}
+              </ul>
+              {data.sinFamilia.length > 40 && <p className="muted small">Se muestran los 40 que más venden.</p>}
+            </details>
+          ) : null}
+          {data.services?.length ? <MissingList title="Servicios y envíos (no son productos)" rows={data.services} hint="Envíos, fletes, mano de obra, aplicación por m² y lo marcado «No es producto» en Stock → Clasificar. Suman en la venta pero no en la ganancia por producto." /> : null}
           <MissingList title="Productos sin costo" rows={data.missing} hint="Cargá el costo en Stock → Hoja (panel del producto) o en Contabilium: la ganancia se recalcula sola." />
           <MissingList title="Costo a revisar" rows={data.review} hint="El costo es más del doble de lo vendido o 11 veces menos: casi siempre un costo por kilo contra una venta por unidad, un servicio (mano de obra) o un costo en otra moneda." />
           <p className="muted small">

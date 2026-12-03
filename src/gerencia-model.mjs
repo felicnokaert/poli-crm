@@ -2,6 +2,7 @@
 // Lógica pura de las pestañas de Gerencia: períodos para comparar, vendedores que son usuarios de la app, saldos por
 // antigüedad, efectividad del equipo y el CSV del reporte general. Las pantallas están en Gerencia*.jsx.
 import { isInternalTaxLine } from './tax-lines.mjs';
+import { isNonProduct, isNotSale } from './non-product.mjs';
 import { isDraftComprobante } from './contabilium-draft.mjs';
 import { currencyOf, kindOf } from './billing-view.mjs';
 import { BALANCE_BUCKETS, clientBalances } from './client-balances.mjs';
@@ -90,48 +91,67 @@ export function compareMaps(a = new Map(), b = new Map(), { top = 0, field = 'us
 // - Directa («por fuera»): el resto.
 export const CANALES = [['directo', 'Directa'], ['shopify', 'Shopify'], ['ml', 'Mercado Libre']];
 export const CANAL_LABEL = Object.fromEntries(CANALES);
-export const canalOf = (comp = {}, line = {}) => (comp.canal === 'ml' || line.canal === 'ml' ? 'ml' : /shopify/i.test(String(comp.origen || '')) ? 'shopify' : 'directo');
+// 03/12 (Felipe: «si una factura de ML la emite Brenda, contala como Mercado Libre»): el canal sale de la tabla
+// (facturas de ML aparte), del renglón (canal 'ml') o del origen del comprobante (MercadoLibre / MercadoPago / Shopify),
+// nunca del vendedor. Así una factura de ML hecha por un vendedor cuenta como Mercado Libre y no como venta suya.
+const ML_ORIGIN = /mercado\s*(libre|pago)/i;
+export const isMlComp = (comp = {}) => comp.canal === 'ml' || ML_ORIGIN.test(String(comp.origen || ''));
+export const canalOf = (comp = {}, line = {}) => (isMlComp(comp) || line.canal === 'ml' ? 'ml' : /shopify/i.test(String(comp.origen || '')) ? 'shopify' : 'directo');
+// Punto de venta = los 4 primeros números del comprobante («0006-00011425» → «0006»).
+export const pvOf = (comp = {}) => { const match = /^(\d{1,5})-/.exec(String(comp.numero || '').trim()); return match ? match[1].padStart(4, '0') : '—'; };
 const COMPANY_NAME = { POLIPLAST: 'Poliplast', FOAMFACTORY: 'Foam Factory', COMARG: 'Comarg', POLIOCHO: 'Poliocho' };
 export const companyName = (code) => COMPANY_NAME[code] || code || '—';
 export const ML_SELLER = 'ml';
 const emptyCanales = () => Object.fromEntries(CANALES.map(([id]) => [id, { usd: 0, ars: 0, comprobantes: 0 }]));
 
 /** Ventas por empresa y canal, por producto y por vendedor y canal. Mismo criterio que sellerStats: sin borradores ni
- *  impuesto interno, la COT es venta y las notas de crédito restan. comprobantes/items: lo que devuelve loadSellerStats
- *  (más las facturas de Mercado Libre con canal 'ml', que no tienen vendedor: van a ML_SELLER). */
-export function salesBreakdown({ comprobantes = [], items = [] } = {}) {
+ *  impuesto interno ni ajustes (non-product.mjs: no son ventas), la COT es venta y las notas de crédito restan.
+ *  comprobantes/items: lo que devuelve loadSellerStats (más las facturas de Mercado Libre con canal 'ml', que no tienen
+ *  vendedor: van a ML_SELLER). 03/12: `pv` = por vendedor, de qué empresa y punto de venta salió cada venta
+ *  (Map vendedor → Map «EMPRESA|PV» → { company, pv, canal, usd, ars, comprobantes }). Los servicios y envíos suman en
+ *  ventas pero no en `product` (no son productos). marked: SKU marcados como «No es producto» en Stock → Clasificar. */
+export function salesBreakdown({ comprobantes = [], items = [] } = {}, { marked = null } = {}) {
   const linesOf = new Map();
+  const hadLines = new Set(); // comprobantes con renglones aunque todos sean ajustes: no se cuentan por su total
+  let ajustes = 0;
   for (const item of items) {
-    if (isInternalTaxLine(item)) continue;
+    hadLines.add(`${item.company}|${item.comprobante_id}`);
+    if (isNotSale(item, marked)) { if (!isInternalTaxLine(item)) ajustes += Math.abs(Number(item.neto_usd) || 0); continue; }
     const key = `${item.company}|${item.comprobante_id}`;
     if (!linesOf.has(key)) linesOf.set(key, []);
     linesOf.get(key).push(item);
   }
-  const canal = new Map(); const product = new Map(); const sellers = new Map(); const byCanal = emptyCanales();
+  const canal = new Map(); const product = new Map(); const sellers = new Map(); const pv = new Map(); const byCanal = emptyCanales();
   const add = (map, key, label, usd, ars, extra = {}) => {
     const entry = map.get(key) || { label, usd: 0, ars: 0, ...extra };
     entry.usd += usd; entry.ars += ars; map.set(key, entry);
   };
-  const addSeller = (id, c, usd, ars, newComp) => {
+  const addSeller = (id, c, usd, ars, newComp, comp) => {
     if (!sellers.has(id)) sellers.set(id, emptyCanales());
     const bucket = sellers.get(id)[c];
     bucket.usd += usd; bucket.ars += ars; if (newComp) bucket.comprobantes += 1;
+    if (!pv.has(id)) pv.set(id, new Map());
+    const point = pvOf(comp);
+    const key = `${comp.company}|${point}|${c}`;
+    const entry = pv.get(id).get(key) || { company: comp.company, pv: point, canal: c, usd: 0, ars: 0, comprobantes: 0 };
+    entry.usd += usd; entry.ars += ars; if (newComp) entry.comprobantes += 1;
+    pv.get(id).set(key, entry);
   };
-  let usd = 0; let ars = 0;
+  let usd = 0; let ars = 0; let services = 0;
   for (const comp of comprobantes) {
     if (isDraftComprobante(comp)) continue;
     const lines = linesOf.get(`${comp.company}|${comp.id}`) || [];
     const company = companyName(comp.company);
-    const seller = comp.canal === 'ml' ? ML_SELLER : sellerOfComp(comp);
+    const seller = isMlComp(comp) ? ML_SELLER : sellerOfComp(comp);
     if (!lines.length) {
       const kind = kindOf(comp.tipo);
-      if (kind === 'otros') continue;
+      if (kind === 'otros' || hadLines.has(`${comp.company}|${comp.id}`)) continue;
       const total = (kind === 'creditos' ? -1 : 1) * Math.abs(Number(comp.total) || 0);
       const c = canalOf(comp);
       ars += total;
       add(canal, `${comp.company}|sin-detalle`, `${company} · sin detalle`, 0, total, { company: comp.company, canal: 'sin-detalle' });
       byCanal[c].ars += total; byCanal[c].comprobantes += 1;
-      addSeller(seller, c, 0, total, true);
+      addSeller(seller, c, 0, total, true, comp);
       continue;
     }
     let first = true;
@@ -143,14 +163,71 @@ export function salesBreakdown({ comprobantes = [], items = [] } = {}) {
       const c = canalOf(comp, line);
       add(canal, `${comp.company}|${c}`, `${company} · ${CANAL_LABEL[c]}`, lineUsd, lineArs, { company: comp.company, canal: c });
       byCanal[c].usd += lineUsd; byCanal[c].ars += lineArs; if (first) byCanal[c].comprobantes += 1;
-      addSeller(seller, c, lineUsd, lineArs, first);
+      addSeller(seller, c, lineUsd, lineArs, first, comp);
       first = false;
+      if (isNonProduct(line, marked)) { services += lineUsd; continue; }
       const code = String(line.codigo || '').trim().toUpperCase();
       add(product, code || `sin-codigo|${line.nombre}`, code ? `${line.nombre || code} (${code})` : (line.nombre || 'Sin código'), lineUsd, lineArs);
     }
   }
-  return { canal, product, sellers, byCanal, total: { usd, ars } };
+  return { canal, product, sellers, pv, byCanal, total: { usd, ars }, services, ajustes };
 }
+// ── 03/12: ventas agrupadas (Resumen rápido) ────────────────────────────────────────────────────────────────────
+// Las mismas filas que devuelve la función gerencia_ventas de la base: [{ company, pv, vendedor, canal, comprobantes,
+// usd, ars, sin_detalle }]. Así el Resumen dibuja igual venga de la base o del navegador.
+export function salesRowsFromBreakdown(breakdown = {}) {
+  const out = [];
+  for (const [vendedor, points] of breakdown.pv || []) {
+    for (const entry of points.values()) out.push({ company: entry.company, pv: entry.pv, vendedor, canal: entry.canal, comprobantes: entry.comprobantes, usd: Math.round(entry.usd * 100) / 100, ars: Math.round(entry.ars * 100) / 100, sin_detalle: 0 });
+  }
+  return out;
+}
+/** Totales de esas filas: { usd, ars, comprobantes, byCanal: { directo|shopify|ml: { usd, ars, comprobantes } },
+ *  byCompany: [{ company, name, usd, ars }] }. */
+export function summarizeSalesRows(rows = []) {
+  const byCanal = emptyCanales();
+  const companies = new Map();
+  let usd = 0; let ars = 0; let comprobantes = 0;
+  for (const row of rows) {
+    const c = byCanal[row.canal] ? row.canal : 'directo';
+    const u = Number(row.usd) || 0; const a = Number(row.ars) || 0; const n = Number(row.comprobantes) || 0;
+    usd += u; ars += a; comprobantes += n;
+    byCanal[c].usd += u; byCanal[c].ars += a; byCanal[c].comprobantes += n;
+    const entry = companies.get(row.company) || { company: row.company, name: companyName(row.company), usd: 0, ars: 0 };
+    entry.usd += u; entry.ars += a; companies.set(row.company, entry);
+  }
+  return { usd, ars, comprobantes, byCanal, byCompany: [...companies.values()].sort((a, b) => b.usd - a.usd) };
+}
+/** Ventas en dólares por mes y canal desde comprobantes + renglones (respaldo de gerencia_ventas_mensual). */
+export function monthlyFromItems({ comprobantes = [], items = [] } = {}) {
+  const comps = new Map(comprobantes.map((comp) => [`${comp.company}|${comp.id}`, comp]));
+  const acc = new Map();
+  for (const line of items) {
+    if (isNotSale(line)) continue;
+    const comp = comps.get(`${line.company}|${line.comprobante_id}`) || {};
+    if (isDraftComprobante(comp)) continue;
+    const mes = String(line.fecha || comp.fecha || '').slice(0, 7);
+    if (!mes) continue;
+    const c = canalOf(comp, line);
+    const key = `${mes}|${c}`;
+    acc.set(key, (acc.get(key) || 0) + (Number(line.signo) || 1) * (Number(line.neto_usd) || 0));
+  }
+  return [...acc].map(([key, usd]) => { const [mes, canal] = key.split('|'); return { mes, canal, usd: Math.round(usd * 100) / 100 }; });
+}
+/** Serie de los últimos `count` meses hasta `lastMonth` ('AAAA-MM'): [{ mes, usd, byCanal }], con 0 los que faltan. */
+export function monthSeries(rows = [], lastMonth, count = 12) {
+  const [year, month] = String(lastMonth).split('-').map(Number);
+  const out = [];
+  for (let i = count - 1; i >= 0; i -= 1) {
+    const idx = year * 12 + (month - 1) - i;
+    const mes = `${Math.floor(idx / 12)}-${pad((idx % 12) + 1)}`;
+    const byCanal = { directo: 0, shopify: 0, ml: 0 };
+    for (const row of rows) if (row.mes === mes) byCanal[byCanal[row.canal] == null ? 'directo' : row.canal] += Number(row.usd) || 0;
+    out.push({ mes, label: `${MONTHS[(idx % 12)]} ${String(Math.floor(idx / 12)).slice(2)}`, usd: byCanal.directo + byCanal.shopify + byCanal.ml, byCanal });
+  }
+  return out;
+}
+
 const sellerOfComp = (comp) => { const id = String(comp?.vendedor ?? comp?.raw?.IDVendedor ?? '').trim(); return id && id !== '0' ? id : 'sin-vendedor'; };
 
 // ── Vendedores que son usuarios de la app ─────────────────────────────────────────────────────────────────────
@@ -209,19 +286,29 @@ export function sellerDirectory({ names = {}, emails = {}, users = [], roles = n
 /** Filas de sellerStats → una por vendedor (con su nombre) y el resto junto en «Otros». users: sellerUsers (todos los
  *  usuarios cuentan) o sellerDirectory (solo los isSeller). canales: salesBreakdown().sellers, para partir cada vendedor
  *  en Directa / Shopify / Mercado Libre; las ventas de Mercado Libre sin vendedor van en su propia fila. */
-export function groupSellerRows(rows = [], users = new Map(), canales = null) {
+export function groupSellerRows(rows = [], users = new Map(), canales = null, pvMap = null) {
   const byUser = new Map();
-  const others = { id: 'otros', name: 'Otros', usd: 0, ars: 0, comprobantes: 0, clients: 0, units: 0, withoutLines: 0, others: [], last: true, canal: emptyCanales() };
+  const others = { id: 'otros', name: 'Otros', usd: 0, ars: 0, comprobantes: 0, clients: 0, units: 0, withoutLines: 0, others: [], parts: [], last: true, canal: emptyCanales(), detail: new Map() };
   const mergeCanal = (target, id) => {
     const part = canales?.get?.(String(id));
     if (!part) return;
     for (const [c, value] of Object.entries(part)) { target.canal[c].usd += value.usd; target.canal[c].ars += value.ars; target.canal[c].comprobantes += value.comprobantes; }
   };
+  // 03/12: de qué empresa y punto de venta salió cada venta del vendedor (desglose plegable en Ventas → Por vendedor).
+  const mergeDetail = (target, id) => {
+    const part = pvMap?.get?.(String(id));
+    if (!part) return;
+    for (const [key, value] of part) {
+      const entry = target.detail.get(key) || { company: value.company, pv: value.pv, canal: value.canal, usd: 0, ars: 0, comprobantes: 0 };
+      entry.usd += value.usd; entry.ars += value.ars; entry.comprobantes += value.comprobantes;
+      target.detail.set(key, entry);
+    }
+  };
   for (const row of rows) {
     const found = users.get(String(row.id));
     const user = found && found.isSeller !== false ? found : null;
     const key = user ? user.key || user.email : null;
-    const target = user ? (byUser.get(key) || byUser.set(key, { id: key, email: user.email || '', name: user.name, usd: 0, ars: 0, comprobantes: 0, clients: 0, units: 0, withoutLines: 0, canal: emptyCanales() }).get(key)) : others;
+    const target = user ? (byUser.get(key) || byUser.set(key, { id: key, email: user.email || '', name: user.name, usd: 0, ars: 0, comprobantes: 0, clients: 0, units: 0, withoutLines: 0, canal: emptyCanales(), detail: new Map() }).get(key)) : others;
     target.usd += Number(row.usd) || 0;
     target.ars += Number(row.ars) || 0;
     target.comprobantes += Number(row.comprobantes) || 0;
@@ -229,16 +316,29 @@ export function groupSellerRows(rows = [], users = new Map(), canales = null) {
     target.units += Number(row.units) || 0;
     target.withoutLines += Number(row.withoutLines) || 0;
     mergeCanal(target, row.id);
-    if (!user) others.others.push(row.name);
+    mergeDetail(target, row.id);
+    if (!user) {
+      others.others.push(row.name);
+      // Quién es cada parte de «Otros»: sin vendedor, un número de Contabilium sin nombre o alguien que no es vendedor.
+      const why = row.id === 'sin-vendedor' ? 'sin vendedor cargado en la factura' : found ? 'no está marcado como vendedor' : /^Vendedor \d/.test(row.name) ? 'número de Contabilium sin nombre' : 'sin cuenta en la app';
+      others.parts.push({ id: String(row.id), name: row.name, why, usd: Math.round((Number(row.usd) || 0) * 100) / 100, ars: Math.round((Number(row.ars) || 0) * 100) / 100, comprobantes: Number(row.comprobantes) || 0 });
+    }
   }
   const round = (n) => Math.round(n * 100) / 100;
-  const finish = (entry) => ({ ...entry, usd: round(entry.usd), ars: round(entry.ars), ticketUsd: entry.comprobantes ? round(entry.usd / entry.comprobantes) : 0 });
+  const detailList = (entry) => {
+    const list = [...(entry.detail?.values?.() || [])].map((item) => ({ ...item, usd: round(item.usd), ars: round(item.ars) }));
+    const total = list.reduce((sum, item) => sum + Math.max(0, item.usd), 0);
+    return list.map((item) => ({ ...item, pct: total > 0 ? Math.round((Math.max(0, item.usd) / total) * 100) : null })).sort((a, b) => b.usd - a.usd || b.ars - a.ars);
+  };
+  const finish = (entry) => ({ ...entry, usd: round(entry.usd), ars: round(entry.ars), ticketUsd: entry.comprobantes ? round(entry.usd / entry.comprobantes) : 0, detail: detailList(entry) });
   const out = [...byUser.values()].map(finish).sort((a, b) => b.usd - a.usd || b.ars - a.ars);
   const ml = canales?.get?.(ML_SELLER)?.ml;
   if (ml && (ml.comprobantes || Math.abs(ml.usd) > 0.004)) {
-    out.push(finish({ id: ML_SELLER, name: 'Mercado Libre (sin vendedor)', usd: ml.usd, ars: ml.ars, comprobantes: ml.comprobantes, clients: 0, units: 0, withoutLines: 0, channel: true, canal: { ...emptyCanales(), ml: { ...ml } } }));
+    const mlRow = { id: ML_SELLER, name: 'Mercado Libre (sin vendedor)', usd: ml.usd, ars: ml.ars, comprobantes: ml.comprobantes, clients: 0, units: 0, withoutLines: 0, channel: true, canal: { ...emptyCanales(), ml: { ...ml } }, detail: new Map() };
+    mergeDetail(mlRow, ML_SELLER);
+    out.push(finish(mlRow));
   }
-  if (others.comprobantes) out.push(finish(others));
+  if (others.comprobantes) out.push({ ...finish(others), parts: others.parts.sort((a, b) => b.usd - a.usd || b.ars - a.ars) });
   return out;
 }
 

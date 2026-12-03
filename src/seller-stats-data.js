@@ -2,28 +2,50 @@ import { sellerStats } from "./seller-stats.mjs";
 import { withoutDrafts } from "./contabilium-draft.mjs";
 import { readPages } from "./read-pages.mjs";
 
-// Lectura para sellerStats (Ventas y Gerencia): comprobantes del período con el vendedor (columna vendedor, sin traer
-// el raw entero; 02/12: también raw.Origen, para saber si vino de Shopify), sus renglones y los nombres (crm_system_status contabilium-vendedores). Solo lee.
+// Lectura para sellerStats (Ventas y Gerencia): comprobantes del período con el vendedor, sus renglones y los nombres
+// (crm_system_status contabilium-vendedores). Solo lee.
+// 03/12 (Felipe: «Gerencia, MUCHA DEMORA»): medido en la base, sacar `raw->>Origen` del JSON entero de cada comprobante
+// era lo lento (el saldo: 1.024 ms contra 64 ms sin el JSON). La migración 20261203_gerencia_rapida.sql agrega la
+// columna `origen` (y `asociado`) calculada una sola vez. Mientras no esté aplicada, se usa el JSON como antes. Y las
+// cuatro lecturas (comprobantes, renglones, nombres) van a la vez, no una atrás de otra.
 const readPaged = (query) => readPages(query);
+const MISSING_COLUMN = /42703|does not exist|column .* not found|could not find/i;
+
+// Recuerda si la base ya tiene las columnas rápidas (una sola prueba por pestaña).
+let fastColumns = null;
+export function resetFastColumns() { fastColumns = null; }
+/** Corre `run(fast)`: primero con las columnas nuevas; si la base todavía no las tiene, con el JSON. */
+export async function withFastColumns(run) {
+  if (fastColumns === false) return run(false);
+  try {
+    const out = await run(true);
+    fastColumns = true;
+    return out;
+  } catch (error) {
+    if (fastColumns === true || !MISSING_COLUMN.test(`${error?.code || ""} ${error?.message || error}`)) throw error;
+    fastColumns = false;
+    return run(false);
+  }
+}
 
 export async function loadSellerStats(supabase, { from, to, company = "" } = {}) {
-  const comps = await readPaged(() => {
-    let query = withoutDrafts(supabase.from("contabilium_comprobantes").select("company,id,tipo,numero,fecha,cliente_id,cliente,total,vendedor,origen:raw->>Origen").gte("fecha", from).lte("fecha", to)).order("id");
+  const comprobantes = () => withFastColumns((fast) => readPaged(() => {
+    let query = withoutDrafts(supabase.from("contabilium_comprobantes").select(`company,id,tipo,numero,fecha,cliente_id,cliente,total,vendedor,${fast ? "origen" : "origen:raw->>Origen"}`).gte("fecha", from).lte("fecha", to)).order("id");
     if (company) query = query.eq("company", company);
     return query;
-  });
-  const items = await readPaged(() => {
-    let query = supabase.from("contabilium_items").select("company,comprobante_id,codigo,nombre,signo,cantidad,neto,neto_usd,moneda,tc,canal").gte("fecha", from).lte("fecha", to).order("comprobante_id");
+  }));
+  const items = () => readPaged(() => {
+    let query = supabase.from("contabilium_items").select("company,comprobante_id,fecha,codigo,nombre,signo,cantidad,neto,neto_usd,moneda,tc,canal,rubro").gte("fecha", from).lte("fecha", to).order("comprobante_id");
     if (company) query = query.eq("company", company);
     return query;
   }).catch(() => []);
-  let names = {};
-  let emails = {};
-  try {
-    const { data } = await supabase.from("crm_system_status").select("detail").eq("key", "contabilium-vendedores").maybeSingle();
-    names = data?.detail?.names || {};
-    emails = data?.detail?.emails || {};
-  } catch { /* sin nombres: «Vendedor 34829» */ }
+  const vendedores = async () => {
+    try {
+      const { data } = await supabase.from("crm_system_status").select("detail").eq("key", "contabilium-vendedores").maybeSingle();
+      return { names: data?.detail?.names || {}, emails: data?.detail?.emails || {} };
+    } catch { return { names: {}, emails: {} }; } // sin nombres: «Vendedor 34829»
+  };
+  const [comps, lines, { names, emails }] = await Promise.all([comprobantes(), items(), vendedores()]);
   // 02/12 (Gerencia v2): también devuelve los comprobantes y renglones (Comparación y canales) y los mails de cada número.
-  return { rows: sellerStats({ comprobantes: comps, items, names, from, to }), names, emails, comprobantes: comps, items };
+  return { rows: sellerStats({ comprobantes: comps, items: lines, names, from, to }), names, emails, comprobantes: comps, items: lines };
 }

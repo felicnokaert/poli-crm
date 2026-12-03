@@ -289,10 +289,12 @@ export function GerenciaResumen({ supabase = null, today = arToday(), bajosMinim
   const change = (x, y) => (comparable && b ? pctChange(x, y) : null);
   const s = saldos.data;
   const cajasList = cajas.data?.cajas || [];
-  const plata = cajasList.length ? tesoreria(cajasList).total : null;
+  const plataRaw = cajasList.length ? tesoreria(cajasList).total : null;
+  // Sin saldo en ninguna caja no se muestra «$ 0» (sería un dato vacío): se explica abajo.
+  const plata = plataRaw && (Number(plataRaw.ARS) || Number(plataRaw.USD)) ? plataRaw : null;
   const canalTotal = a ? CANALES.reduce((sum, [id]) => sum + Math.max(0, a.byCanal[id].usd), 0) : 0;
   const notes = [];
-  if (show.tesoreria !== false && !cajas.loading && !plata) notes.push(cajas.code === "sin_permiso" ? "Plata en cajas: tu usuario no ve Cobros." : cajas.error && cajas.code !== "sin_clave" ? "Plata en cajas: no se pudo leer Cobros." : "Plata en cajas: todavía no hay cajas cargadas en Cobros.");
+  if (show.tesoreria !== false && !cajas.loading && !plata) notes.push(cajas.code === "sin_permiso" ? "Plata en cajas: tu usuario no ve Cobros." : cajas.error && cajas.code !== "sin_clave" ? "Plata en cajas: no se pudo leer Cobros." : cajasList.length ? "Plata en cajas: todas las cajas de Cobros están en cero." : "Plata en cajas: todavía no hay cajas cargadas en Cobros.");
   if (saldos.error) notes.push(`Saldos: no se pudieron leer (${saldos.error}).`);
   if (reclamos.error) notes.push("Reclamos: no se pudieron leer.");
   return (

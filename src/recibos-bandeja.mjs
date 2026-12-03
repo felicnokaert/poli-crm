@@ -1,0 +1,287 @@
+// Bandeja de pagos de Cobros (03/12, Felipe: «apagar el link de PoliRecibos y hacer todo desde la app»).
+// Copia de lo que hacía PoliRecibos en /pagos (web/src/app/(app)/pagos/actions.ts, lib/clientes.ts, lib/correcciones.ts,
+// lib/cuentas.ts) pero escribiendo el esquema «recibos» con la sesión de la persona: la RLS (public.recibos_puede())
+// decide quién puede. La LECTURA del comprobante la sigue haciendo el motor de PoliRecibos (lib/recibos-api.mjs, op 'leer').
+// db = supabase.schema('recibos').
+
+export const PENDIENTES = ['recibido', 'extraido', 'sugerido'];
+export const CONFIRMADOS = ['confirmado', 'recibo_emitido', 'enviado'];
+export const TIPOS = [['transferencia', 'Transferencia'], ['deposito', 'Depósito'], ['cheque', 'Cheque'], ['echeq', 'E-cheq'], ['efectivo', 'Efectivo'], ['otro', 'Otro']];
+export const DOCUMENTOS = {
+  comprobante_pago: 'Comprobante de pago', orden_pago: 'Orden de pago', certificado_retencion: 'Certificado de retención', factura: 'Factura',
+  recibo: 'Recibo', cuenta_corriente: 'Cuenta corriente', listado_cheques: 'Listado de cheques', presupuesto: 'Presupuesto',
+  orden_compra: 'Orden de compra', venta_sin_factura: 'Venta sin factura (COT)', otro: 'Otro',
+};
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const fail = (error) => { if (error) throw Object.assign(new Error(error.message || String(error)), { code: error.code || '' }); };
+
+export const normalizarNombre = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase()
+  .replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+export const soloDigitos = (s) => String(s ?? '').replace(/\D/g, '');
+/** Un CUIT se guarda con o sin guiones: se buscan las dos formas. */
+export function variantesCuit(cuit) {
+  const d = soloDigitos(cuit);
+  if (d.length !== 11) return [];
+  return [d, `${d.slice(0, 2)}-${d.slice(2, 10)}-${d.slice(10)}`];
+}
+
+/** "1.234,56", "5.000.000", "1500.5" → número (como lo escribe la gente acá). */
+export function parseMonto(raw) {
+  const s = String(raw ?? '').replace(/[^\d.,-]/g, '');
+  if (!s) return null;
+  const sinComa = /^-?\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '') : s;
+  const n = Number(sinComa.includes(',') ? sinComa.replace(/\./g, '').replace(',', '.') : sinComa);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Lo que leyó el motor y sirve para decidir (de extraccion_json). */
+export function leido(pago) {
+  const x = pago?.extraccion_json && typeof pago.extraccion_json === 'object' ? pago.extraccion_json : {};
+  return {
+    documento: x.documento || null,
+    pagador: x.pagador_nombre || pago?.cliente_texto || null,
+    pagadorCuit: soloDigitos(x.pagador_cuit) || null,
+    librador: x.librador_nombre || null,
+    libradorCuit: soloDigitos(x.librador_cuit) || null,
+    destino: [x.destino_banco, x.destino_alias].filter(Boolean).join(' · ') || null,
+    comentario: x.comentario || null,
+    facturas: Array.isArray(x.facturas_citadas) ? x.facturas_citadas : [],
+    confianza: x.confianza == null ? null : Number(x.confianza),
+  };
+}
+
+/** Borrador editable a partir del pago (lo que se ve en el formulario). */
+export function borradorDe(pago) {
+  return {
+    fecha: pago?.fecha_operacion || '',
+    importe: pago?.importe == null ? '' : String(pago.importe),
+    moneda: pago?.moneda === 'USD' ? 'USD' : 'ARS',
+    tipo: pago?.tipo || 'transferencia',
+    unidad_id: pago?.unidad_id || pago?.unidad_sugerida_id || '',
+    cuenta_id: pago?.cuenta_destino_id || '',
+    cliente_id: pago?.cliente_id || '',
+    cliente_nombre: pago?.cliente?.razon_social || '',
+    referencia: pago?.referencia || '',
+  };
+}
+
+export const esCheque = (tipo) => tipo === 'cheque' || tipo === 'echeq';
+
+/** Qué falta para poder confirmar (vacío = se puede). */
+export function faltantes(borrador, cheques = []) {
+  const falta = [];
+  if (!DATE.test(borrador?.fecha || '')) falta.push('la fecha');
+  if (!(parseMonto(borrador?.importe) > 0)) falta.push('el importe');
+  if (!borrador?.cliente_id) falta.push('el cliente');
+  if (!borrador?.unidad_id) falta.push('la empresa');
+  if (esCheque(borrador?.tipo)) {
+    if (!cheques.length) falta.push('los datos del cheque');
+    else if (cheques.some((c) => !DATE.test(c.fecha_emision || '') || !DATE.test(c.fecha_pago || ''))) falta.push('las fechas del cheque (emisión y pago)');
+    else if (cheques.some((c) => c.fecha_emision > c.fecha_pago)) falta.push('revisar el cheque: la emisión es después del pago');
+  }
+  return falta;
+}
+
+/** Lo que se guarda en recibos.pagos (mismas reglas que guardarPago de PoliRecibos). */
+export function cambiosDe(actual, borrador) {
+  const unidad = borrador.unidad_id || null;
+  const cambios = {
+    fecha_operacion: DATE.test(borrador.fecha || '') ? borrador.fecha : null,
+    importe: parseMonto(borrador.importe),
+    tipo: borrador.tipo || actual.tipo,
+    cliente_id: borrador.cliente_id || null,
+    unidad_id: unidad,
+    cuenta_destino_id: borrador.cuenta_id || null,
+    referencia: String(borrador.referencia || '').trim() || null,
+    moneda: borrador.moneda === 'USD' ? 'USD' : 'ARS',
+  };
+  // Los comprobantes de Contabilium elegidos valen para ese cliente y esa empresa: si cambian, se vacían.
+  if ((cambios.cliente_id || null) !== (actual.cliente_id || null) || (unidad || actual.unidad_sugerida_id) !== (actual.unidad_id || actual.unidad_sugerida_id)) cambios.comprobantes_cb = null;
+  return cambios;
+}
+
+/** Diferencias entre lo leído/sugerido y lo final, para medir dónde falla el lector (tabla correcciones_lectura). */
+export function correccionesDe(actual, cambios) {
+  const num = (v) => (v == null || v === '' ? null : String(Number(v)));
+  const filas = [];
+  const cmp = (campo, a, b) => { if ((a ?? '') !== (b ?? '')) filas.push({ campo, leido: a ?? null, final: b ?? null }); };
+  cmp('importe', num(actual.importe), num(cambios.importe));
+  cmp('fecha', actual.fecha_operacion, cambios.fecha_operacion);
+  cmp('tipo', actual.tipo, cambios.tipo);
+  cmp('moneda', actual.moneda, cambios.moneda);
+  cmp('referencia', actual.referencia, cambios.referencia);
+  cmp('cliente', actual.cliente_id, cambios.cliente_id);
+  cmp('empresa', actual.unidad_id ?? actual.unidad_sugerida_id, cambios.unidad_id);
+  cmp('cuenta', actual.cuenta_destino_id, cambios.cuenta_destino_id);
+  return filas;
+}
+
+/** Une las sugerencias sin repetir y con el motivo más fuerte primero. */
+export function unirSugerencias(...listas) {
+  const vistos = new Map();
+  for (const lista of listas) for (const s of lista || []) if (s?.id && !vistos.has(s.id)) vistos.set(s.id, s);
+  return [...vistos.values()];
+}
+
+const PAGO_COLS = 'id,estado,tipo,importe,moneda,fecha_operacion,referencia,banco_emisor,cliente_id,cliente_texto,cuenta_destino_id,unidad_id,unidad_sugerida_id,sugerencia_motivo,extraccion_json,archivo_path,origen,subido_por,created_at,comprobantes_cb,cliente:clientes(id,razon_social,cuit)';
+
+/** Pagos por revisar (de a página), con sus avisos de duplicado. */
+export async function listarBandeja(db, { page = 1, pageSize = 20 } = {}) {
+  const { data, error, count } = await db.from('pagos').select(PAGO_COLS, { count: 'exact' })
+    .in('estado', PENDIENTES).order('created_at', { ascending: false }).order('id').range((page - 1) * pageSize, page * pageSize - 1);
+  fail(error);
+  const pagos = data || [];
+  const ids = pagos.map((p) => p.id);
+  let duplicados = [];
+  if (ids.length) {
+    const dup = await db.from('pagos_duplicados').select('pago_id,otro_id,otro_estado,otro_fecha,otro_importe,otro_cliente,motivo').in('pago_id', ids);
+    if (!dup.error) duplicados = dup.data || [];
+  }
+  const porPago = new Map();
+  for (const d of duplicados) { if (!porPago.has(d.pago_id)) porPago.set(d.pago_id, []); porPago.get(d.pago_id).push(d); }
+  return { total: count ?? pagos.length, pagos: pagos.map((p) => ({ ...p, duplicados: porPago.get(p.id) || [] })) };
+}
+
+export async function catalogos(db) {
+  const [u, c] = await Promise.all([
+    db.from('unidades_negocio').select('id,codigo,nombre,tipo,activa').order('codigo'),
+    db.from('cuentas_bancarias').select('id,unidad_id,banco,moneda,alias,cbu,activa').order('banco'),
+  ]);
+  fail(u.error); fail(c.error);
+  return { unidades: (u.data || []).filter((x) => x.activa !== false), cuentas: (c.data || []).filter((x) => x.activa !== false) };
+}
+
+export async function chequesDe(db, pagoId) {
+  const { data, error } = await db.from('cheques').select('id,nro,banco,es_electronico,importe,fecha_emision,fecha_pago,estado,librador_nombre').eq('pago_id', pagoId).order('fecha_pago');
+  fail(error);
+  return data || [];
+}
+
+/** Clientes sugeridos: por CUIT leído, por nombre aprendido (alias), por nombre parecido y por lo que se escribió. */
+export async function sugerirClientes(db, pago, texto = '') {
+  const datos = leido(pago);
+  const listas = [];
+  const cuits = [...new Set([datos.pagadorCuit, datos.libradorCuit].filter(Boolean))].flatMap(variantesCuit);
+  if (cuits.length) {
+    const { data } = await db.from('clientes').select('id,razon_social,cuit').in('cuit', cuits).limit(5);
+    listas.push((data || []).map((c) => ({ ...c, motivo: 'mismo CUIT' })));
+  }
+  const nombre = String(datos.pagador || datos.librador || '').trim();
+  if (nombre) {
+    const alias = await db.from('clientes_alias').select('cliente:clientes(id,razon_social,cuit)').ilike('alias', nombre.replace(/[%_\\]/g, (m) => `\\${m}`)).limit(3);
+    listas.push((alias.data || []).map((a) => a.cliente).filter(Boolean).map((c) => ({ ...c, motivo: 'pagó antes con ese nombre' })));
+    const par = await db.rpc('clientes_parecidos', { q: nombre, lim: 4 });
+    listas.push((par.data || []).filter((c) => Number(c.score) >= 0.35).map((c) => ({ id: c.id, razon_social: c.razon_social, cuit: c.cuit, motivo: `nombre parecido (${Math.round(Number(c.score) * 100)} %)` })));
+  }
+  const q = String(texto || '').trim();
+  if (q.length >= 2) {
+    const digitos = soloDigitos(q);
+    if (digitos.length === 11) {
+      const { data } = await db.from('clientes').select('id,razon_social,cuit').in('cuit', variantesCuit(digitos)).limit(5);
+      listas.push((data || []).map((c) => ({ ...c, motivo: 'CUIT' })));
+    } else {
+      const { data } = await db.from('clientes').select('id,razon_social,cuit').ilike('razon_social', `%${q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`).order('razon_social').limit(8);
+      listas.push((data || []).map((c) => ({ ...c, motivo: 'búsqueda' })));
+    }
+  }
+  // lo escrito primero (la persona sabe lo que busca); si no escribió nada, CUIT > alias > parecido
+  return q.length >= 2 ? unirSugerencias(listas[listas.length - 1], ...listas.slice(0, -1)) : unirSugerencias(...listas);
+}
+
+/**
+ * Guarda lo corregido y, si confirmar, marca que llegó al banco. Devuelve { ok, confirmado, aviso }.
+ * Reglas de PoliRecibos: datos completos (fecha, importe, cliente, empresa y fechas de los cheques) y freno anti doble recibo.
+ */
+export async function guardarPago(db, { pago, borrador, cheques = [], confirmar = false, user, por }) {
+  const { data: actual, error } = await db.from('pagos')
+    .select('id,tipo,cliente_texto,banco_emisor,estado,extraccion_json,importe,fecha_operacion,cliente_id,unidad_id,unidad_sugerida_id,cuenta_destino_id,referencia,moneda,archivo_path')
+    .eq('id', pago.id).maybeSingle();
+  fail(error);
+  if (!actual) return { ok: false, aviso: 'Ese pago ya no está.' };
+  if (!PENDIENTES.includes(actual.estado)) return { ok: false, aviso: 'Ese pago ya no está por revisar (alguien lo confirmó o descartó).' };
+  const cambios = cambiosDe(actual, borrador);
+
+  // Cheques: se guardan las fechas y el número de cada uno; si no hay, se crea con lo cargado.
+  if (esCheque(cambios.tipo)) {
+    for (const c of cheques) {
+      const campos = { nro: c.nro || null, fecha_emision: DATE.test(c.fecha_emision || '') ? c.fecha_emision : null, fecha_pago: DATE.test(c.fecha_pago || '') ? c.fecha_pago : null };
+      if (c.importe !== undefined) campos.importe = parseMonto(c.importe);
+      if (c.id) fail((await db.from('cheques').update(campos).eq('id', c.id).eq('pago_id', actual.id)).error);
+      else fail((await db.from('cheques').insert({ ...campos, pago_id: actual.id, es_electronico: cambios.tipo === 'echeq', importe: campos.importe ?? cambios.importe }).error));
+    }
+  }
+  const falta = faltantes(borrador, esCheque(cambios.tipo) ? cheques : []);
+  let aviso = null;
+  if (confirmar && falta.length) aviso = `Falta ${falta.join(', ')} para confirmar.`;
+  if (confirmar && !falta.length) {
+    const { data: dup } = await db.from('pagos_duplicados').select('otro_id').eq('pago_id', actual.id).eq('motivo', 'referencia_e_importe').in('otro_estado', CONFIRMADOS).limit(1);
+    if (dup?.length) {
+      aviso = 'No se confirmó: ya hay un pago confirmado con el mismo número de operación e importe. Si es repetido, descartalo.';
+      cambios.sugerencia_motivo = aviso;
+    } else {
+      cambios.estado = 'confirmado';
+      cambios.confirmado_por = user?.id || null;
+      cambios.confirmado_at = new Date().toISOString();
+    }
+  }
+  // .in('estado', PENDIENTES): si otra persona lo confirmó en el medio, no se pisa.
+  const upd = await db.from('pagos').update(cambios).eq('id', actual.id).in('estado', PENDIENTES).select('id');
+  fail(upd.error);
+  if (!upd.data?.length) return { ok: false, aviso: 'Otra persona cambió este pago recién: actualizá la bandeja.' };
+  const confirmado = cambios.estado === 'confirmado';
+
+  // Lo que sigue enseña al lector y deja constancia; si falla no frena lo guardado.
+  const extras = [];
+  const filas = correccionesDe(actual, cambios);
+  if (filas.length) {
+    extras.push(db.from('correcciones_lectura').insert(filas.map((f) => ({
+      pago_id: actual.id, campo: f.campo, valor_leido: f.leido, valor_final: f.final,
+      documento: actual.extraccion_json?.documento ?? null, tipo_pago: actual.tipo,
+      archivo: actual.archivo_path?.split('/').pop() ?? null, por: por || user?.email || null, confirmado,
+    }))));
+  }
+  if (cambios.cliente_id) extras.push(aprenderAlias(db, cambios.cliente_id, actual.cliente_texto, actual.banco_emisor));
+  if (confirmado && cambios.cuenta_destino_id) extras.push(aprenderCuenta(db, cambios.cuenta_destino_id, actual.extraccion_json));
+  if (confirmado && esCheque(cambios.tipo)) extras.push(db.from('cheques').update({ estado: 'acreditado' }).eq('pago_id', actual.id));
+  extras.push(db.from('auditoria').insert({ user_id: user?.id || null, entidad: 'pagos', entidad_id: actual.id, accion: confirmado ? 'confirmar' : 'editar', detalle: { desde: 'poliplast-app', por: por || null } }));
+  await Promise.allSettled(extras);
+  return { ok: true, confirmado, aviso };
+}
+
+export async function descartarPago(db, { pago, user, por, motivo = '' }) {
+  const upd = await db.from('pagos').update({ estado: 'descartado', ...(motivo ? { observaciones: String(motivo).slice(0, 300) } : {}) }).eq('id', pago.id).in('estado', PENDIENTES).select('id');
+  fail(upd.error);
+  if (!upd.data?.length) return { ok: false, aviso: 'Ese pago ya no está por revisar.' };
+  await Promise.allSettled([db.from('auditoria').insert({ user_id: user?.id || null, entidad: 'pagos', entidad_id: pago.id, accion: 'descartar', detalle: { desde: 'poliplast-app', por: por || null, motivo: motivo || null } })]);
+  return { ok: true };
+}
+
+/** El que pagó figura con otro nombre: se recuerda para la próxima (clientes_alias). */
+export async function aprenderAlias(db, clienteId, nombrePagador, bancoEmisor) {
+  if (!nombrePagador) return;
+  const { data: c } = await db.from('clientes').select('razon_social').eq('id', clienteId).maybeSingle();
+  if (!c || normalizarNombre(c.razon_social) === normalizarNombre(nombrePagador)) return;
+  await db.from('clientes_alias').upsert({ cliente_id: clienteId, alias: String(nombrePagador).trim(), banco_emisor: bancoEmisor ?? null }, { onConflict: 'alias,banco_emisor', ignoreDuplicates: true });
+}
+
+/** La cuenta elegida aprende el CBU / alias que trajo el comprobante (igual que lib/cuentas.ts de PoliRecibos). */
+export async function aprenderCuenta(db, cuentaId, d) {
+  if (!d) return;
+  const { data: c } = await db.from('cuentas_bancarias').select('id,cbu,alias,aliases,nro_cuenta').eq('id', cuentaId).maybeSingle();
+  if (!c) return;
+  const cambios = {};
+  const cbu = soloDigitos(d.destino_cbu);
+  if (cbu.length === 22 && !c.cbu) {
+    const { data: otra } = await db.from('cuentas_bancarias').select('id').eq('cbu', cbu).limit(1);
+    if (!otra?.length) cambios.cbu = cbu;
+  }
+  const alias = String(d.destino_alias || '').trim().toLowerCase();
+  const conocidos = [c.alias, ...(c.aliases || [])].map((a) => String(a || '').toLowerCase());
+  if (alias && !conocidos.includes(alias)) {
+    if (!c.alias) cambios.alias = alias;
+    else cambios.aliases = [...(c.aliases || []), alias];
+  }
+  const nro = String(d.destino_cuenta || '').trim();
+  if (nro && !/x/i.test(nro) && !c.nro_cuenta) cambios.nro_cuenta = nro;
+  if (Object.keys(cambios).length) await db.from('cuentas_bancarias').update(cambios).eq('id', cuentaId);
+}

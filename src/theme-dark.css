@@ -566,6 +566,7 @@
 :root[data-theme="dark"] .quote-print-total { color: #b4b5b9; }
 :root[data-theme="dark"] .purchasing-chip.is-negativo { color: #b4b5b9; }
 :root[data-theme="dark"] .purchasing-state.is-negativo strong { color: #b4b5b9; }
+:root[data-theme="dark"] .recibos-subidas li.is-aviso { color: #b4b5b9; }
 :root[data-theme="dark"] .purchase-status { color: #b4b5b9; }
 :root[data-theme="dark"] .purchase-status.st-en_camino { color: #b4b5b9; }
 :root[data-theme="dark"] .purchase-status.st-pedida { color: #b4b5b9; }
@@ -1158,6 +1159,7 @@
   :root:not([data-theme="light"]) .quote-print-total { color: #b4b5b9; }
   :root:not([data-theme="light"]) .purchasing-chip.is-negativo { color: #b4b5b9; }
   :root:not([data-theme="light"]) .purchasing-state.is-negativo strong { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .recibos-subidas li.is-aviso { color: #b4b5b9; }
   :root:not([data-theme="light"]) .purchase-status { color: #b4b5b9; }
   :root:not([data-theme="light"]) .purchase-status.st-en_camino { color: #b4b5b9; }
   :root:not([data-theme="light"]) .purchase-status.st-pedida { color: #b4b5b9; }

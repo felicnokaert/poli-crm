@@ -9,6 +9,7 @@ import { MlEconomics } from "./MlEconomics.jsx";
 import { MlSku } from "./MlSku.jsx";
 import { MlFull, useFullAvailable } from "./MlFull.jsx";
 import { RefreshButton } from "./RefreshButton.jsx";
+import { useLiveTables } from "./hooks/useLiveTables.js";
 import { adminFetch } from "./admin-api.mjs";
 import { ArrowDownRight, ArrowUpRight, Clapperboard, Eye, MessageCircleQuestion, PauseCircle, Percent, PlayCircle, Search, ShoppingBag, Store, Wallet } from "lucide-react";
 import { ACCOUNT_COLORS, ML_ISSUES, ML_SORTS, ML_STATUS, accountTone, countQuestions, filterBoard, issueName, issuesOf, statusLabel, summarizeBoard, variantsWithoutSku } from "./ml-board.mjs";
@@ -372,6 +373,8 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
   const [seller, setSeller] = useState("");
   const [issue, setIssue] = useState(opened && !openTab && !toMejorar ? opened : "");
   const [reload, setReload] = useState(0);
+  // 03/12: Mercado Libre avisa solo (notificaciones) y el servidor actualiza la base en el minuto: la pantalla se recarga sola.
+  useLiveTables(supabase, [{ table: "ml_notifications", event: "UPDATE" }, "ml_account_metrics"], () => setReload((value) => value + 1), { delay: 5000, minInterval: 60000, name: "ml-board" });
   const hasFull = useFullAvailable(supabase);
 
   async function markClip(item, has) {

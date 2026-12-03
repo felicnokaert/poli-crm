@@ -127,15 +127,19 @@ test('el alta del aviso en Shopify no repite lo que ya existe', async () => {
     return { webhookSubscriptionCreate: { webhookSubscription: { id: 'w2' }, userErrors: [] } };
   };
   const result = await subscribeWebhooks(graphql);
-  assert.deepEqual(result.created, ['ORDERS_CANCELLED', 'ORDERS_UPDATED']);
-  assert.deepEqual(calls, ['list', 'ORDERS_CANCELLED', 'ORDERS_UPDATED']);
+  // 03/12: también los cambios de producto y de stock (casi tiempo real).
+  const expected = ['ORDERS_CANCELLED', 'ORDERS_UPDATED', 'PRODUCTS_CREATE', 'PRODUCTS_UPDATE', 'PRODUCTS_DELETE', 'INVENTORY_LEVELS_UPDATE'];
+  assert.deepEqual(result.created, expected);
+  assert.deepEqual(calls, ['list', ...expected]);
 });
 
 test('estado del aviso y detalle del pedido (con y sin datos del comprador)', async () => {
   const { webhookStatus, orderDetail, WEBHOOK_URL } = await import('../lib/shopify-orders.mjs');
   const both = await webhookStatus(async () => ({ webhookSubscriptions: { nodes: [{ topic: 'ORDERS_CREATE', uri: WEBHOOK_URL }, { topic: 'ORDERS_CANCELLED', uri: WEBHOOK_URL }] } }));
   assert.equal(both.active, false, 'sin ORDERS_UPDATED no se entera de despachados/retirados');
-  const all = await webhookStatus(async () => ({ webhookSubscriptions: { nodes: ['ORDERS_CREATE', 'ORDERS_CANCELLED', 'ORDERS_UPDATED'].map((topic) => ({ topic, uri: WEBHOOK_URL })) } }));
+  const orders = await webhookStatus(async () => ({ webhookSubscriptions: { nodes: ['ORDERS_CREATE', 'ORDERS_CANCELLED', 'ORDERS_UPDATED'].map((topic) => ({ topic, uri: WEBHOOK_URL })) } }));
+  assert.equal(orders.active, false, '03/12: faltan los avisos de productos y stock');
+  const all = await webhookStatus(async () => ({ webhookSubscriptions: { nodes: ['ORDERS_CREATE', 'ORDERS_CANCELLED', 'ORDERS_UPDATED', 'PRODUCTS_CREATE', 'PRODUCTS_UPDATE', 'PRODUCTS_DELETE', 'INVENTORY_LEVELS_UPDATE'].map((topic) => ({ topic, uri: WEBHOOK_URL })) } }));
   assert.equal(all.active, true);
   const one = await webhookStatus(async () => ({ webhookSubscriptions: { nodes: [{ topic: 'ORDERS_CREATE', uri: WEBHOOK_URL }] } }));
   assert.equal(one.active, false);

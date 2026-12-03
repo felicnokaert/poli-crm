@@ -2,6 +2,7 @@ import { Pager, usePaged } from "./Pager.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, ChevronDown, ChevronRight, Copy, ExternalLink, Layers, MessageCircle, PackageCheck, ShoppingBag, TriangleAlert, Truck, Wallet } from "lucide-react";
 import { RefreshButton } from "./RefreshButton.jsx";
+import { useLiveTables } from "./hooks/useLiveTables.js";
 import { adminFetch } from "./admin-api.mjs";
 import { SHOPIFY_ISSUES, SHOPIFY_SORTS, SHOPIFY_STATUS, boardRows, facets, filterRows, issueLabel, dailySeries, periodTotals, productsCsv, statusLabel, summarize } from "./shopify-board.mjs";
 import { canSee } from "./module-access.mjs";
@@ -474,6 +475,8 @@ export function ShopifyBoard({ supabase, session, isAdmin, hiddenTabs = null, em
   const allowedTabs = TABS.filter(([key]) => canSee(email, hiddenTabs, "shopify", key));
   const tab = pickedTab === "mejorar" && canSee(email, hiddenTabs, "shopify", "mejorar") ? "mejorar" : allowedTabs.some(([key]) => key === pickedTab) ? pickedTab : allowedTabs[0]?.[0] || "";
   const [reload, setReload] = useState(0);
+  // 03/12: pedido nuevo o cambio de producto/stock en la tienda → se recarga sola (Supabase Realtime).
+  useLiveTables(supabase, ["shopify_pedidos", { table: "crm_system_status", event: "UPDATE", filter: "key=eq.shopify-dirty" }], () => setReload((value) => value + 1), { delay: 4000, minInterval: 30000, name: "shopify-board" });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [issue, setIssue] = useState(openedTab ? "" : opened);

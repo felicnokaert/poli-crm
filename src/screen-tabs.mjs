@@ -99,7 +99,7 @@ export const QUE_VE_INFO = {
   facturacion: { note: 'además lo controla la base' },
   recibos: { note: 'además lo controla la base' },
   rrhh: { note: 'además lo controla la base: solo lectores de RRHH (Karen y Diego)' },
-  fichero: { note: 'solo Felipe y lectores de RRHH', locked: true },
+  fichero: { note: 'oculto de fábrica: tildalo a quien le sirva (Felipe y lectores de RRHH lo ven siempre)' },
   tambores: { note: 'pestaña de Stock' },
   deposito3d: { note: 'pestaña de Stock' },
   conteo: { note: 'Expedición y Jefe de depósito' },

@@ -294,7 +294,10 @@ export default function App() {
   // 03/12: además del perfil/«Qué ve» (rrhh), que la base lo deje.
   const canRrhh = rrhhAccess.ok && (isAdminUser ? previewRole === "admin" : accessAllows(myAccess, "rrhh"));
   // 03/12 (Felipe): el Fichero lo ven solo Felipe y quienes él marque como lectores del agente RRHH (Mesa de agentes).
-  const puedeFichero = isAdminUser && (previewAccess?.role || "admin") === "admin" && canSeeAgent("rrhh", signedEmail, rrhhLectores);
+  // 03/12 (Felipe): el Fichero no va con candado: lo ven Felipe, los lectores de RRHH y a quien se lo tilde en «Qué ve»
+  // (module_access fichero = true; por ejemplo Diego). La base vuelve a fijarse lo mismo (puede_ver_fichero).
+  const ficheroTildado = myAccess.overrides?.fichero === true;
+  const puedeFichero = (!isAdminUser || (previewAccess?.role || "admin") === "admin") && (canSeeAgent("rrhh", signedEmail, rrhhLectores) || ficheroTildado);
   const viewAllowed = (id) => (id === "rrhh" ? canRrhh : id === "fichero" ? puedeFichero && accessAllows(previewAccess, id) : canSeeModule(signedEmail, deniedModules, id) && accessAllows(previewAccess, id));
   // 03/12 (Felipe: «que lo que sumás aparezca en Qué ve»): cada pestaña de una pantalla es un permiso (src/screen-tabs.mjs).
   const tabAllowed = (module, label) => viewAllowed(module) && accessAllows(previewAccess, module, label);

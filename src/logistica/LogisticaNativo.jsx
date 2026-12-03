@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { DOSIF_TABS as DOSIF_TAB_LIST } from "../screen-tabs.mjs";
 import { accessAllows } from "../team-access.mjs";
 import { conteoDb } from "./conteo-db.js";
 import Dosificado from "./Dosificado.jsx";
@@ -53,7 +54,8 @@ export function useAdminLogistica(getFirma, persona, deposito, access = null) {
   return bloqueado ? null : admin;
 }
 
-const DOSIF_TABS = { cargar: "Cargar", kits: "Kits", registros: "Registros", resumen: "Resumen" };
+// 03/12: pestañas y permisos en src/screen-tabs.mjs.
+const DOSIF_TABS = Object.fromEntries(DOSIF_TAB_LIST.map((tab) => [tab.id, tab.que]));
 
 export function DosificadoNativo({ access = null, who = null, me = "", getFirma = null, soloKits = false }) {
   const persona = who?.who || me || "";

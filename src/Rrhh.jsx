@@ -4,17 +4,13 @@ import { arToday } from "./ar-date.mjs";
 import { useDialogFocus } from "./use-dialog-focus.js";
 import { AREAS, DEPOSITOS, ESTADOS_LEGAJO, UNIDADES, arbol, areaTone, creaCirculo, enOrganigrama, grupos, organigramaSvg, roles } from "./rrhh-org.mjs";
 import { ESTADOS, contarDias, corresponden, fechaCorta, hastaPara, obligatorios, revisarPedido, saldo, superposiciones, ventana } from "./rrhh-vacaciones.mjs";
+import { RRHH_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { useFeriados, useRrhhData } from "./rrhh-data.js";
 
 // RRHH (3/12, Felipe: «quiero ORDEN en RRHH»). Legajos, organigrama editable, vacaciones (CCT 797/22 + LCT), indumentaria
 // y el plan de horas extras y sueldos. Lo ven solo Felipe y los lectores de RRHH (lo decide la base: puede_ver_rrhh).
-const TABS = [
-  ["personas", "Personas", Users],
-  ["organigrama", "Organigrama", GitBranch],
-  ["vacaciones", "Vacaciones", CalendarDays],
-  ["indumentaria", "Indumentaria", Shirt],
-  ["sueldos", "Sueldos y horas", Wallet],
-];
+// 03/12: pestañas y permisos en src/screen-tabs.mjs (RRHH_TABS); acá solo el ícono de cada una.
+const ICONS = { personas: Users, organigrama: GitBranch, vacaciones: CalendarDays, indumentaria: Shirt, sueldos: Wallet };
 const TAB_KEY = "poliplast-rrhh-tab";
 const BASE_KEY = "poliplast-rrhh-base";
 const PRENDAS = ["Remera", "Pantalón", "Camisa", "Buzo", "Campera", "Calzado de seguridad", "Guantes", "Anteojos", "Protector auditivo", "Mameluco"];
@@ -33,11 +29,13 @@ const antiguedadTexto = (ingreso, hoy) => {
   return `${anios} ${anios === 1 ? "año" : "años"}${meses % 12 ? ` y ${meses % 12} m` : ""}`;
 };
 
-export function Rrhh({ supabase, email = "", demo = null }) {
+export function Rrhh({ supabase, email = "", demo = null, allowsTab = null }) {
   const live = useRrhhData(demo ? null : supabase, !demo);
   const [demoState, setDemoState] = useState(demo);
   const store = demo ? demoStore(demoState, setDemoState) : live;
-  const [tab, setTabState] = useState(() => readLocal(TAB_KEY, "personas"));
+  const [pickedTab, setTabState] = useState(() => readLocal(TAB_KEY, "personas"));
+  const tabs = visibleTabs(RRHH_TABS, allowsTab);
+  const tab = tabs.some((item) => item.id === pickedTab) ? pickedTab : tabs[0]?.id || "";
   const setTab = (value) => { setTabState(value); writeLocal(TAB_KEY, value); };
   const hoy = demo?.hoy || arToday();
   const year = Number(hoy.slice(0, 4));
@@ -80,9 +78,10 @@ export function Rrhh({ supabase, email = "", demo = null }) {
         </div>
       </section>
       <div className="rrhh-tabs" role="tablist" aria-label="RRHH">
-        {TABS.map(([id, label, Icon]) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "selected" : ""} onClick={() => setTab(id)}><Icon size={16} aria-hidden="true" /> {label}</button>
-        ))}
+        {tabs.map(({ id, label }) => {
+          const Icon = ICONS[id];
+          return <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "selected" : ""} onClick={() => setTab(id)}>{Icon ? <Icon size={16} aria-hidden="true" /> : null} {label}</button>;
+        })}
       </div>
       {tab === "personas" && <Personas legajos={legajos} hoy={hoy} onEdit={setEditando} />}
       {tab === "organigrama" && <Organigrama legajos={legajos} onSave={store.saveLegajo} onEdit={setEditando} hoy={hoy} />}

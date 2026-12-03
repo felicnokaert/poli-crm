@@ -2,7 +2,8 @@
 // a mano (overrides: { 'modulo': true/false, 'modulo.submodulo': false }). Solo administradores lo cambian.
 import { PERMISSION_ONLY, ROLES, SUBMODULES, cleanRoleChanges, factoryChildAllows, factoryRoleAllows, getRoleChanges, roleAllows, roleChildAllows, roleHasChange } from './poliplast-app-plan.mjs';
 import { demoTeam } from './demo-data.mjs';
-import { ADMIN_ONLY, MODULES } from './module-access.mjs';
+import { ADMIN_ONLY, MODULES, PAUSED_MODULES } from './module-access.mjs';
+import { QUE_VE_EXTRA, queVeInfo } from './screen-tabs.mjs';
 
 export const slug = (text = '') => String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 // Los submódulos que ya existían (Mercado Libre, Shopify) usan las mismas claves que module_access hoy.
@@ -15,7 +16,8 @@ export const childKey = (module, label) => {
 // una cuenta SIN rol no los ve; se habilitan dándole un rol (Jefe de depósito, Expedición…) o tildándolos en «Qué ve cada persona».
 // 01/12: «deposito3d» es nuevo: no lo ve nadie salvo los administradores hasta que Felipe lo habilite.
 // 02/12: «gerencia» también (una cuenta sin perfil no la ve).
-export const NEW_MODULES = new Set(['gerencia', 'etiquetas', 'conteo', 'dosificado', 'recibos', 'facturacion', 'compras', 'gastos', 'deposito3d']);
+// 03/12: «tambores» y «fichero» también (antes iban por una lista fija en App.jsx y no figuraban en «Qué ve»).
+export const NEW_MODULES = new Set(['gerencia', 'etiquetas', 'conteo', 'dosificado', 'recibos', 'facturacion', 'compras', 'gastos', 'deposito3d', 'tambores', 'fichero']);
 
 // 02/12 (Felipe): Conteo real y Dosificado (elegir quién sos y sumar) son herramientas de Expedición y del jefe de
 // depósito. A nadie más le sirven, ni a los administradores: no les aparecen salvo que se los tilden a mano o miren
@@ -85,11 +87,21 @@ export function newPerson({ email, name, role }) {
 // Lista de módulos y submódulos para el panel «Qué ve», por familia (grupo del menú) y en el orden del menú.
 // 30/11 (Felipe): aparecen TODOS los módulos (también los nuevos) y todos sus submódulos, incluidos los que son solo
 // permiso. Se sacan los que no se pueden dar a nadie: Perfil (siempre) y los que son solo de administradores.
+// 03/12: suma las pantallas que no están en el menú lateral (Tambores, Depósito 3D, RRHH, Fichero: QUE_VE_EXTRA) y la
+// nota de cada una («solo Felipe», «además lo controla la base»…). `locked` = no lo decide el perfil (sin casilla).
 export function moduleTree(groups) {
-  return groups
+  const withExtra = groups.map(([group, items]) => [group, [...items, ...QUE_VE_EXTRA.filter(([where, id]) => where === group && !items.some(([itemId]) => itemId === id)).map(([, id, label]) => [id, label])]]);
+  return withExtra
     .map(([group, items]) => [group, items
-      .filter(([id]) => id !== 'profile' && !ADMIN_ONLY.includes(id))
-      .map(([id, label]) => ({ id, label, children: SUBMODULES[id] && SUBMODULES[id].length > 1 ? SUBMODULES[id] : [] }))])
+      .filter(([id]) => id !== 'profile' && !ADMIN_ONLY.includes(id) && !PAUSED_MODULES.includes(id))
+      .map(([id, label]) => {
+        const info = queVeInfo(id);
+        return {
+          id, label, note: info?.note || '', locked: Boolean(info?.locked),
+          children: SUBMODULES[id] || [],
+          childInfo: Object.fromEntries((SUBMODULES[id] || []).map((child) => [child, queVeInfo(id, childKey(id, child)) || null])),
+        };
+      })])
     .filter(([, items]) => items.length);
 }
 

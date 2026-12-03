@@ -46,7 +46,8 @@ test('Equipo y cuentas: cambios a escribir en module_access y claves de submódu
   const { overrideChanges, overridesFromRows, childKey } = await import('../src/team-access.mjs');
   assert.deepEqual(overridesFromRows([{ module: 'sales', allowed: false }, { module: 'etiquetas', allowed: true }]), { sales: false, etiquetas: true });
   assert.deepEqual(overrideChanges({ sales: false, map: false }, { sales: true, etiquetas: false }), { upserts: [{ module: 'sales', allowed: true }, { module: 'etiquetas', allowed: false }], deletes: ['map'] });
-  assert.equal(childKey('mercadolibre', 'Dinero (stock, ganancia y publicidad)'), 'mercadolibre.dinero');
+  assert.equal(childKey('mercadolibre', 'Publicidad'), 'mercadolibre.dinero', '03/12: «Dinero» es solo Publicidad; la clave guardada no cambia');
+  assert.equal(childKey('mercadolibre', 'Publicaciones (todas, lo que preguntan, Full y SKU)'), 'mercadolibre.publicaciones');
   // Una cuenta de antes, sin rol: ve todo salvo lo que se le sacó.
   assert.equal(accessAllows({ role: '', overrides: { sales: false } }, 'map'), true);
   assert.equal(accessAllows({ role: '', overrides: { sales: false } }, 'sales'), false);

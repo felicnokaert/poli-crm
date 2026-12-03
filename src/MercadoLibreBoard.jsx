@@ -19,6 +19,7 @@ import { MEDAL, PERIODS, REPUTATION, change, combineMetrics, latestBySeller, per
 import { Empty } from "./ui-primitives";
 import { descriptionGaps, faqText } from "./ml-faq.mjs";
 import { MlAds } from "./MlAds.jsx";
+import { ML_SECTIONS, ML_TABS } from "./screen-tabs.mjs";
 import { readPages } from "./read-pages.mjs";
 
 // Ventas → Mercado Libre (21/10): Resumen (como el de Mercado Libre: ventas, visitas, conversión, preguntas,
@@ -356,7 +357,7 @@ function Listings({ items, accounts, nickname, questionCounts, seller, issue, se
   </>);
 }
 
-export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, canSeeAds = false, hiddenTabs = null, email = "", ads = {}, onAdsChange = () => {} }) {
+export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, canSeeAds = false, hiddenTabs = null, allowsTab = null, email = "", ads = {}, onAdsChange = () => {} }) {
   // 02/12 (velocidad): lo último leído queda en memoria; al volver a entrar se ve en el acto y se refresca por detrás.
   const [accounts, setAccounts] = useState(() => (lastBoard?.supabase === supabase ? lastBoard.accounts : null) || []);
   const [items, setItems] = useState(() => (lastBoard?.supabase === supabase ? lastBoard.items : null) || null);
@@ -413,18 +414,14 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
   const metricsBySeller = useMemo(() => Object.fromEntries(Object.entries(latestBySeller(metricRows)).map(([key, row]) => [key, row.data])), [metricRows]);
 
   // 24/10: 8 pestañas eran demasiadas; se agrupan en 4 (Felipe: "organizarlo mejor").
-  const tabGroups = [
-    ["resumen", "Resumen", ["resumen"]],
-    // 30/11 (Felipe: «una sola lista de mejoras»): «Qué mejorar» ya no es subpestaña; la lista está en
-    // Productos y canales → Productos → Mejoras y desde ahí se abre este detalle por publicación.
-    ["publicaciones", "Publicaciones", ["publicaciones", "preguntas", ...(hasFull ? ["full"] : []), ...(pickedTab === "mejorar" ? ["mejorar"] : [])]],
-    // 02/12 (Felipe): una sola sección SKU (mismo permiso que Publicaciones).
-    ["sku", "SKU", ["sku"], "publicaciones"],
-    ["mercado", "Mercado", ["competencia", "tendencias"]],
-    // 02/12: «Stock y ganancia» pasó a Gerencia → Canales → Ganancia ML; acá queda solo Publicidad (Felipe).
-    // La clave de permiso sigue siendo «dinero» para no perder lo guardado.
-    ...(canSeeAds ? [["dinero", "Publicidad", ["publicidad"]]] : []),
-  ].filter(([key, , , permission]) => canSee(email, hiddenTabs, "mercadolibre", permission || key));
+  // 30/11: «Qué mejorar» ya no es subpestaña (la lista está en Productos → Mejoras; se abre solo desde ahí).
+  // 02/12: SKU usa el permiso de Publicaciones; «Dinero» es solo Publicidad (solo Felipe).
+  // 03/12: secciones y permisos en src/screen-tabs.mjs (ML_SECTIONS); además del permiso por persona, el del perfil.
+  const ML_PERMISSION_LABEL = Object.fromEntries(ML_TABS.map((item) => [item.id, item.que]));
+  const tabGroups = ML_SECTIONS
+    .filter((section) => section.key !== "dinero" || canSeeAds)
+    .filter((section) => canSee(email, hiddenTabs, "mercadolibre", section.permission) && (!allowsTab || allowsTab(ML_PERMISSION_LABEL[section.permission]) !== false))
+    .map((section) => [section.key, section.label, section.leaves.filter((leaf) => (leaf !== "full" || hasFull) && (leaf !== "mejorar" || pickedTab === "mejorar"))]);
   const currentGroup = tabGroups.find(([, , leaves]) => leaves.includes(pickedTab)) || tabGroups[0] || ["", "", []];
   // Si la pestaña elegida no está permitida para esta cuenta, se muestra la primera que sí.
   const tab = currentGroup[2].includes(pickedTab) ? pickedTab : currentGroup[2][0] || "";

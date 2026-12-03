@@ -75,9 +75,10 @@ export function faltantes(borrador, cheques = []) {
   if (!borrador?.cliente_id) falta.push('el cliente');
   if (!borrador?.unidad_id) falta.push('la empresa');
   if (esCheque(borrador?.tipo)) {
-    if (!cheques.length) falta.push('los datos del cheque');
-    else if (cheques.some((c) => !DATE.test(c.fecha_emision || '') || !DATE.test(c.fecha_pago || ''))) falta.push('las fechas del cheque (emisión y pago)');
-    else if (cheques.some((c) => c.fecha_emision > c.fecha_pago)) falta.push('revisar el cheque: la emisión es después del pago');
+    const del = borrador.tipo === 'echeq' ? 'del e-cheq' : 'del cheque';
+    if (!cheques.length) falta.push(`los datos ${del}`);
+    else if (cheques.some((c) => !DATE.test(c.fecha_emision || '') || !DATE.test(c.fecha_pago || ''))) falta.push(`las fechas ${del} (emisión y pago)`);
+    else if (cheques.some((c) => c.fecha_emision > c.fecha_pago)) falta.push(`revisar ${borrador.tipo === 'echeq' ? 'el e-cheq' : 'el cheque'}: la emisión es después del pago`);
   }
   return falta;
 }
@@ -123,7 +124,7 @@ export function unirSugerencias(...listas) {
   return [...vistos.values()];
 }
 
-const PAGO_COLS = 'id,estado,tipo,importe,moneda,fecha_operacion,referencia,banco_emisor,cliente_id,cliente_texto,cuenta_destino_id,unidad_id,unidad_sugerida_id,sugerencia_motivo,extraccion_json,archivo_path,origen,subido_por,created_at,comprobantes_cb,cliente:clientes(id,razon_social,cuit)';
+const PAGO_COLS = 'id,estado,tipo,importe,moneda,fecha_operacion,referencia,banco_emisor,cliente_id,cliente_texto,cuenta_destino_id,unidad_id,unidad_sugerida_id,sugerencia_motivo,extraccion_json,archivo_path,origen,subido_por,created_at,comprobantes_cb,cliente:clientes(id,razon_social,cuit),cheques(nro,es_electronico)';
 
 /** Pagos por revisar (de a página), con sus avisos de duplicado. */
 export async function listarBandeja(db, { page = 1, pageSize = 20 } = {}) {

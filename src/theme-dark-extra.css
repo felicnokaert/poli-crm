@@ -191,3 +191,11 @@
   :root:not([data-theme="light"]) .rrhh .tone-mdp { --tone: #f5b041; }
   :root:not([data-theme="light"]) .org-tree li::before, :root:not([data-theme="light"]) .org-tree li::after, :root:not([data-theme="light"]) .org-tree ul::before { border-color: #45454c; }
 }
+
+/* 03/12 Cobros: avisos (diferencia de cambio que corresponde, casilla info@ sin conectar) en ámbar también de noche. */
+:root[data-theme="dark"] .cobros-resultado.is-alerta, :root[data-theme="dark"] .cobros-casilla.is-alerta { background: #2a2112; color: #f3c77a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cobros-resultado.is-alerta, :root:not([data-theme="light"]) .cobros-casilla.is-alerta { background: #2a2112; color: #f3c77a; } }
+/* 03/12: Cobros — e-cheq en azul legible y medidores sobre fondo oscuro */
+:root[data-theme="dark"] .cobros-tipo-cheque.is-echeq { color: #93c5fd; }
+:root[data-theme="dark"] .cobros-medidor { background: #2a2a2e; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cobros-tipo-cheque.is-echeq { color: #93c5fd; } :root:not([data-theme="light"]) .cobros-medidor { background: #2a2a2e; } }

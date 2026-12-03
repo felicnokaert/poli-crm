@@ -7,6 +7,7 @@ import { FAMILIES } from './families.mjs';
 import { useConfirm } from './ConfirmDialog';
 import { SalesHistory } from './SalesHistory.jsx';
 import PriceMemory from './PriceMemory';
+import { SALES_TABS, visibleTabs } from './screen-tabs.mjs';
 
 const money = (value) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 2 }).format(value || 0);
 const monthKey = (date) => String(date || '').slice(0, 7);
@@ -205,7 +206,7 @@ function GoalsPanel({ goals, sales, businessUnits, currentMonth, currentQuarter,
   );
 }
 
-function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onChangeCommissionFloor, onSaveGoal, onDeleteGoal, onSaveBusinessUnit, onDeleteBusinessUnit, onSave, onSaveMany, onDelete, onDeleteMany , settingsExtra = null}) {
+function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onChangeCommissionFloor, onSaveGoal, onDeleteGoal, onSaveBusinessUnit, onDeleteBusinessUnit, onSave, onSaveMany, onDelete, onDeleteMany , settingsExtra = null, allowsTab = null}) {
   const currentMonth = new Date().toISOString().slice(0, 7);
   const units = unitsMapFrom(businessUnits);
   const unitNames = Object.keys(units);
@@ -322,7 +323,10 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
     setBulkSelected((current) => current.includes(rowId) ? current.filter((id) => id !== rowId) : [...current, rowId]);
   }
 
-  const [salesTab, setSalesTab] = useState('ventas');
+  const [pickedSalesTab, setSalesTab] = useState('ventas');
+  // 03/12: cada pestaña es un permiso de «Qué ve» (src/screen-tabs.mjs).
+  const salesTabs = visibleTabs(SALES_TABS, allowsTab);
+  const salesTab = salesTabs.some((tab) => tab.id === pickedSalesTab) ? pickedSalesTab : salesTabs[0]?.id || '';
   function saveBulkSelected() {
     const toSave = bulkDrafts.filter((row) => bulkSelected.includes(row.rowId)).map((row) => normalizedSale(row, units));
     if (toSave.length) onSaveMany(toSave);
@@ -340,8 +344,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
   // «Ajustes de ventas» = unidades de negocio, piso de comisión y metas semanales (la configuración).
   return <div className="content-stack">
     <div className="segmented sales-tabs" role="tablist" aria-label="Ventas">
-      <button type="button" role="tab" aria-selected={salesTab === 'ventas'} className={salesTab === 'ventas' ? 'selected' : ''} onClick={() => setSalesTab('ventas')}>Ventas</button>
-      <button type="button" role="tab" aria-selected={salesTab === 'ajustes'} className={salesTab === 'ajustes' ? 'selected' : ''} onClick={() => setSalesTab('ajustes')}>Ajustes de ventas{!unitNames.length ? ' · falta tu unidad' : ''}</button>
+      {salesTabs.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={salesTab === tab.id} className={salesTab === tab.id ? 'selected' : ''} onClick={() => setSalesTab(tab.id)}>{tab.label}{tab.id === 'ajustes' && !unitNames.length ? ' · falta tu unidad' : ''}</button>)}
     </div>
     {salesTab === 'ajustes' && <>
     <BusinessUnitsPanel businessUnits={businessUnits} onSave={(unit) => { const frozen = freezeClosedMonths(commissionFloor, units, { firstMonth: firstSaleMonth }); if (frozen !== commissionFloor) onChangeCommissionFloor?.(frozen); return onSaveBusinessUnit(unit); }} onDelete={onDeleteBusinessUnit}/>

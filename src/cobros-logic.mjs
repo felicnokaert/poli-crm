@@ -3,13 +3,16 @@
 // mail-recibo.ts) más lo nuevo que contó administración el 03/12: MASTIN, SERCOB y diferencia de cambio de cheques.
 // Todo lo contable es un BORRADOR para validar con el contador: la app arma y avisa, una persona decide en Contabilium.
 import { parseMonto } from './recibos-bandeja.mjs';
+import { esEcheq, formatoCheque, medioDePago, numeroCheque } from './cheque-format.mjs';
 
 export { parseMonto };
+export { esEcheq, formatoCheque, medioDePago, numeroCheque, tipoCheque } from './cheque-format.mjs';
 // Los nombres son los submódulos de «Qué ve cada persona» (SUBMODULES.recibos en src/poliplast-app-plan.mjs).
 export const COBROS_TABS = [
-  ["bandeja", "Por revisar"], ["cobranzas", "Cobranzas"], ["recibos", "Recibos emitidos"], ["cheques", "Cheques"], ["cajas", "Cajas"],
+  ["hoy", "Hoy"], ["bandeja", "Por revisar"], ["cobranzas", "Cobranzas"], ["recibos", "Recibos emitidos"], ["cheques", "Cheques"], ["cajas", "Cajas"],
   ["salidas", "Salidas de caja"], ["cierre", "Cierre de caja"], ["terceros", "MASTIN y SERCOB"], ["cambio", "Diferencia de cambio"],
   ["resumen", "Resumen"], ["conciliacion", "Conciliación"], ["diario", "Cruce con el diario"], ["cuentas", "Cuentas"], ["clientes", "Clientes"], ["pagos", "Pagos"],
+  ["enlaces", "Enlaces de carga"], ["entrenamiento", "Entrenamiento"], ["diagnostico", "Diagnóstico"], ["claves", "Claves de API"],
 ];
 
 export const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -92,14 +95,19 @@ export function armarBorrador({ empresa, cliente, puntoVenta = null, pagos = [],
     if (formaDe(p.tipo) === 'Cheque' && cheques.length) continue; // los cheques van uno por uno
     formas.push({ forma: formaDe(p.tipo), importe: r2(importe), referencia: p.referencia || null, cuentaBancaria: cuenta });
   }
+  // En Contabilium el e-cheq va como forma «Cheque» (no aparece aparte); el texto dice E-cheq o Cheque.
+  const tipoDePago = new Map(pagos.filter((p) => p.id).map((p) => [p.id, p.tipo]));
+  const tipoUnico = pagos.length === 1 ? pagos[0].tipo : '';
   for (const c of cheques) {
+    const electronico = esEcheq(c, tipoDePago.get(c.pago_id) || tipoUnico);
     formas.push({
       forma: 'Cheque', importe: r2(c.importe), referencia: c.nro || null, cuentaBancaria: null,
-      cheque: { emisor: c.librador_nombre || null, banco: c.banco || null, numero: c.nro || null, fechaEmision: c.fecha_emision || null, fechaCobro: c.fecha_pago || null, electronico: !!c.es_electronico },
+      cheque: { emisor: c.librador_nombre || null, banco: c.banco || null, numero: numeroCheque(c.nro) || null, fechaEmision: c.fecha_emision || null, fechaCobro: c.fecha_pago || null, electronico },
     });
+    if (!c.nro || !c.fecha_pago) avisos.push(`${formatoCheque({ ...c, es_electronico: electronico })}: falta ${!c.nro ? 'el número' : 'la fecha de cobro'}.`);
   }
-  if (pagos.some((p) => formaDe(p.tipo) === 'Cheque') && !cheques.length) avisos.push('Hay un cheque sin detalle (número, banco, fechas): completalo antes de cargar.');
-  for (const c of cheques) if (!c.nro || !c.fecha_pago) avisos.push(`Cheque ${c.nro || 'sin número'}: falta ${!c.nro ? 'el número' : 'la fecha de cobro'}.`);
+  const sinDetalle = pagos.find((p) => formaDe(p.tipo) === 'Cheque');
+  if (sinDetalle && !cheques.length) avisos.push(`Hay un ${sinDetalle.tipo === 'echeq' ? 'e-cheq' : 'cheque'} sin detalle (número, banco, fechas): completalo antes de cargar.`);
   if (!pagos.every((p) => p.fecha_operacion)) avisos.push('Algún pago no tiene fecha.');
   if (pagos.some((p) => p.moneda === 'USD' && !p.importe_ars)) avisos.push('Hay un pago en dólares sin tipo de cambio: no se suma hasta ponérselo.');
 
@@ -140,7 +148,7 @@ export function textoContabilium(b) {
   if (b.cobranzaACuentaArs > 0.004) l.push(`  A cuenta: ${pesos(b.cobranzaACuentaArs)}`);
   l.push('Formas de cobro:');
   for (const f of b.formasDeCobro) {
-    const ch = f.cheque ? ` · ${f.cheque.electronico ? 'E-cheq' : 'Cheque'} ${f.cheque.numero || ''} ${f.cheque.banco || ''} emisión ${ddmmaa(f.cheque.fechaEmision)} cobro ${ddmmaa(f.cheque.fechaCobro)}${f.cheque.emisor ? ` · ${f.cheque.emisor}` : ''}` : '';
+    const ch = f.cheque ? ` · ${formatoCheque(f.cheque)}${f.cheque.banco ? ` ${f.cheque.banco}` : ''} · emisión ${ddmmaa(f.cheque.fechaEmision)} cobro ${ddmmaa(f.cheque.fechaCobro)}${f.cheque.emisor ? ` · ${f.cheque.emisor}` : ''}` : '';
     l.push(`  ${f.forma}: ${pesos(f.importe)}${f.referencia && !f.cheque ? ` · ref. ${f.referencia}` : ''}${f.cuentaBancaria ? ` · ${f.cuentaBancaria}` : ''}${ch}`);
   }
   if (b.retenciones.length) {
@@ -239,8 +247,10 @@ export function mailRecibo({ cliente = 'cliente', empresa = 'Grupo Poliplast', n
 }
 
 /** Texto para mandar por WhatsApp (el comercial lo copia; el PDF se adjunta a mano). */
-export function whatsappRecibo({ cliente = '', empresa = 'Grupo Poliplast', nro = '', importe = 0, fecha = '' } = {}) {
-  return `Hola${cliente ? ` ${cliente}` : ''}! Te paso el recibo ${nro} de ${empresa} por ${pesos(importe)}${fecha ? ` (pago del ${ddmmaa(fecha)})` : ''}. Gracias por el pago. Cualquier duda, avisame.`;
+export function whatsappRecibo({ cliente = '', empresa = 'Grupo Poliplast', nro = '', importe = 0, fecha = '', cheques = [] } = {}) {
+  const valores = (cheques || []).map((c) => formatoCheque(c, c?.tipo)).filter(Boolean);
+  const con = valores.length ? ` con ${valores.join(', ')}` : '';
+  return `Hola${cliente ? ` ${cliente}` : ''}! Te paso el recibo ${nro} de ${empresa} por ${pesos(importe)}${fecha ? ` (pago del ${ddmmaa(fecha)})` : ''}${con}. Gracias por el pago. Cualquier duda, avisame.`;
 }
 
 // ─────────────────────────── Cheques y e-cheqs ───────────────────────────
@@ -282,7 +292,7 @@ export function movimientoAcreditacion({ cheque, caja, cliente = 'cliente', fech
   if (caja.moneda && caja.moneda !== 'ARS') return { mov: null, aviso: `${caja.nombre} es una caja en dólares: el cheque quedó acreditado pero no se registró el ingreso.` };
   const importe = r2(cheque?.importe);
   if (!(importe > 0)) return { mov: null };
-  return { mov: { caja_id: caja.id, fecha, importe, concepto: 'cobro', contraparte: cliente, descripcion: `Cheque ${cheque.nro || 'sin número'} acreditado`, cheque_id: cheque.id, creado_por: userId } };
+  return { mov: { caja_id: caja.id, fecha, importe, concepto: 'cobro', contraparte: cliente, descripcion: `${formatoCheque(cheque, cheque?.pago?.tipo)} acreditado`, cheque_id: cheque.id, creado_por: userId } };
 }
 
 // ─────────────────────────── Cajas, salidas y cierre ───────────────────────────
@@ -404,7 +414,7 @@ export function arqueo(sistema, contadoRaw) {
 export function ordenMastin(pagos = [], { desde = '', hasta = '' } = {}) {
   const items = pagos
     .filter((p) => (!desde || (p.fecha_operacion || '') >= desde) && (!hasta || (p.fecha_operacion || '') <= hasta))
-    .map((p) => ({ id: p.id, fecha: p.fecha_operacion, cliente: p.cliente?.razon_social || p.cliente_texto || '—', banco: p.cuenta?.banco || '', referencia: p.referencia || '', tipo: p.tipo, importe: r2(p.moneda === 'USD' ? p.importe_ars : p.importe), liquidado: !!p.tercero_liquidacion_id }))
+    .map((p) => ({ id: p.id, fecha: p.fecha_operacion, cliente: p.cliente?.razon_social || p.cliente_texto || '—', banco: p.cuenta?.banco || '', referencia: p.referencia || '', tipo: p.tipo, medio: medioDePago(p), importe: r2(p.moneda === 'USD' ? p.importe_ars : p.importe), liquidado: !!p.tercero_liquidacion_id }))
     .sort((a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')));
   const total = r2(items.reduce((s, x) => s + x.importe, 0));
   return { items, total, cantidad: items.length };
@@ -412,7 +422,7 @@ export function ordenMastin(pagos = [], { desde = '', hasta = '' } = {}) {
 
 export function textoOrdenMastin({ items = [], total = 0 } = {}, { numero = '', fecha = '' } = {}) {
   const l = [`ORDEN DE PAGO MASTIN${numero ? ` Nº ${numero}` : ''}${fecha ? ` · ${ddmmaa(fecha)}` : ''}`, 'Comprobantes de clientes ingresados en cuentas de MASTIN:'];
-  for (const x of items) l.push(`  ${ddmmaa(x.fecha)} · ${x.cliente} · ${x.banco || x.tipo || ''}${x.referencia ? ` · ref. ${x.referencia}` : ''} · ${pesos(x.importe)}`);
+  for (const x of items) l.push(`  ${ddmmaa(x.fecha)} · ${x.cliente} · ${[x.medio, x.banco].filter(Boolean).join(' ') || x.tipo || ''}${x.referencia ? ` · ref. ${x.referencia}` : ''} · ${pesos(x.importe)}`);
   l.push(`Total: ${pesos(total)} (${items.length} comprobante${items.length === 1 ? '' : 's'})`);
   return l.join('\n');
 }
@@ -491,7 +501,7 @@ export function textoDiferenciaCambio(d, { cliente = '', empresa = '', cheque = 
   return [
     `${nombre} por diferencia de cambio · ${empresa}`,
     `Cliente: ${cliente}`,
-    cheque ? `Cheque: ${cheque}` : '',
+    cheque ? `Valor: ${cheque}` : '',
     `Dólares imputados en el recibo: ${dolares(d.usd)}`,
     `Dólar de referencia (${(CRITERIOS_CAMBIO.find(([id]) => id === criterio) || [, criterio])[1]}): ${String(d.tcReferencia).replace('.', ',')}`,
     `Neto: ${pesos(d.neto)} · IVA 21 %: ${pesos(d.iva)} · Total: ${pesos(d.total)}`,

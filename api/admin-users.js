@@ -5,6 +5,7 @@ import { trelloPlanAdmin, trelloPlanCron } from '../lib/trello-plan.mjs';
 import { deleteUser, isAdminEmail } from '../lib/admin-users.mjs';
 import { authenticatedCorporateUser } from '../lib/corporate-auth.mjs';
 import { recibosAdmin } from '../lib/recibos-api.mjs';
+import { cargaHandler } from '../lib/cobros-carga.mjs';
 import { purchaseReadAdmin } from '../lib/purchase-reader.mjs';
 import { expenseReadAdmin } from '../lib/expense-reader.mjs';
 import { whatsappAutoAdmin } from '../lib/whatsapp-autoreply.mjs';
@@ -144,6 +145,8 @@ export default async function handler(request, response) {
   if (request.query?.etiquetas) return etiquetasHandler(request, response);
   // Entregas para expedición sin login (20/11): /api/entregas/<ruta> → ?entregas=<ruta>. Clave ENTREGAS_API_KEY en X-Api-Key.
   if (request.query?.entregas) return entregasApiHandler(request, response);
+  // Cobros (03/12): carga pública de comprobantes por enlace (/subir?t=… → /api/cobros-carga → ?carga=1). Valida el token.
+  if (request.query?.carga) return cargaHandler(request, response);
   if (request.query?.dolar) return bnaDollarHandler(request, response);
   // Feriados nacionales + días cerrados de la empresa (lib/company-days.mjs), para el calendario y Entregas.
   if (request.query?.feriados) return feriadosHandler(request, response, fetch, async (year) => asHolidays(await readCompanyDays(storeFor(process.env, fetch)), year));

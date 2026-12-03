@@ -5,6 +5,7 @@ import { leido } from "./recibos-bandeja.mjs";
 import { agruparCobranzas, armarBorrador, arToday, parseMonto, primeroElegidas, puedeUnificar, sugerirFacturas, textoContabilium } from "./cobros-logic.mjs";
 import { datosCobranza, deshacerCobranza, marcarReciboEmitido, pagosParaCobranza, unificarPagos } from "./cobros-data.mjs";
 import { Aviso, Copiar, SinBase, TIPO_PAGO, ars, dia, plata, useCobros, useLoad, usd } from "./CobrosParts.jsx";
+import { medioDePago } from "./cheque-format.mjs";
 
 // Cobros → Cobranzas (03/12): de los pagos ya confirmados (llegaron al banco) se arma la cobranza para Contabilium.
 // Igual que «Preparar cobranza» de PoliRecibos: facturas abiertas del cliente (copia comprobantes_cache), imputación con el
@@ -73,7 +74,7 @@ function Armar({ db, grupo, user, onDone }) {
       empresa: primero.unidad?.codigo || "—",
       cliente: { razonSocial: primero.cliente?.razon_social || primero.cliente_texto || "—", cuit: primero.cliente?.cuit || null, idContabilium: d.idCb },
       puntoVenta: d.puntoVenta,
-      pagos: pagos.map((p) => ({ tipo: p.tipo, fecha_operacion: p.fecha_operacion, importe: p.importe, importe_ars: p.importe_ars, moneda: p.moneda, referencia: p.referencia, cuenta: p.cuenta })),
+      pagos: pagos.map((p) => ({ id: p.id, tipo: p.tipo, fecha_operacion: p.fecha_operacion, importe: p.importe, importe_ars: p.importe_ars, moneda: p.moneda, referencia: p.referencia, cuenta: p.cuenta })),
       cheques: d.cheques, retenciones: d.retenciones,
       facturas: facturasOrden.filter((f) => (elegidas || []).includes(f.id)),
       tipoCambio: tcNum || null, hoy: arToday(),
@@ -212,7 +213,7 @@ export default function CobrosCobranzas({ client }) {
                       <div>
                         {!g.cobranzaId && <input type="checkbox" className="cobros-check" aria-label="Elegir para unificar" checked={marcados.includes(p.id)} onChange={() => setMarcados((cur) => (cur.includes(p.id) ? cur.filter((x) => x !== p.id) : [...cur, p.id]))} />}
                         <span className="recibos-importe">{ars(g.totalArs)}</span>
-                        <span className="muted small"> · {dia(g.fecha)} · {g.pagos.length > 1 ? `${g.pagos.length} pagos unificados` : TIPO_PAGO[p.tipo] || p.tipo}</span>
+                        <span className="muted small"> · {dia(g.fecha)} · {g.pagos.length > 1 ? `${g.pagos.length} pagos unificados` : medioDePago(p) || TIPO_PAGO[p.tipo] || p.tipo}</span>
                       </div>
                       <div className="recibos-pago-chips">{p.unidad?.codigo && <span className="purchasing-chip">{p.unidad.codigo}</span>}{g.mezcla && <span className="purchasing-chip is-sin-stock">Clientes o empresas distintas</span>}</div>
                     </header>

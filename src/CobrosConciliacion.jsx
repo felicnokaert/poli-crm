@@ -161,8 +161,8 @@ export function CobrosDiario({ client }) {
           <article className="metric-card"><span>En el diario y no en la app</span><strong>{cruce.faltaEnApp.length}</strong><small>no llegó el comprobante</small></article>
         </div>
         {cruce.faltaEnDiario.length > 0 && <details className="cobros-borrador" open><summary>En la app y no en el diario ({cruce.faltaEnDiario.length})</summary>
-          <div className="table-scroll"><table className="billing-table"><thead><tr><th>Fecha</th><th>Cliente</th><th>Tipo</th><th className="num">Importe</th></tr></thead>
-            <tbody>{cruce.faltaEnDiario.map((p) => <tr key={p.id}><td data-label="Fecha">{dia(p.fecha)}</td><td data-label="Cliente">{p.cliente}</td><td data-label="Tipo" className="small">{p.tipo}</td><td data-label="Importe" className="num">{ars(p.importe)}</td></tr>)}</tbody></table></div>
+          <div className="table-scroll"><table className="billing-table"><thead><tr><th>Fecha</th><th>Cliente</th><th>Forma</th><th className="num">Importe</th></tr></thead>
+            <tbody>{cruce.faltaEnDiario.map((p) => <tr key={p.id}><td data-label="Fecha">{dia(p.fecha)}</td><td data-label="Cliente">{p.cliente}</td><td data-label="Forma" className="small">{p.medio || p.tipo}</td><td data-label="Importe" className="num">{ars(p.importe)}</td></tr>)}</tbody></table></div>
         </details>}
         {cruce.faltaEnApp.length > 0 && <details className="cobros-borrador" open><summary>En el diario y no en la app ({cruce.faltaEnApp.length})</summary>
           <div className="table-scroll"><table className="billing-table"><thead><tr><th>Fila</th><th>Fecha</th><th>Cliente</th><th>Cuenta</th><th className="num">Importe</th></tr></thead>

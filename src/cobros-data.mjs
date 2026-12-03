@@ -3,6 +3,7 @@
 import {
   DATE, arToday, arqueo, borrable, cajaDesde, estadosDeFiltro, movimientoAcreditacion, movimientoManual, paseEntreCajas, r2, repartirEntregaSercob, sumarDias, transicionCheque,
 } from './cobros-logic.mjs';
+import { medioDePago } from './cheque-format.mjs';
 
 export const fail = (error) => { if (error) throw Object.assign(new Error(error.message || String(error)), { code: error.code || '' }); };
 /** La base todavía no tiene la columna o la tabla de una migración sin aplicar. */
@@ -34,7 +35,7 @@ export async function tiposDeCambio(db, desde, hasta) {
 
 // ─────────────────────────── Cobranzas ───────────────────────────
 
-const PAGO_COBRANZA = 'id,estado,tipo,fecha_operacion,importe,moneda,importe_ars,tc_aplicado,referencia,cliente_id,cliente_texto,unidad_id,punto_venta_id,orden_pago_id,cobranza_id,cuenta_destino_id,extraccion_json,comprobantes_cb,cliente:clientes(id,razon_social,cuit,emails,telefonos),unidad:unidades_negocio!pagos_unidad_id_fkey(id,codigo,nombre,tipo),cuenta:cuentas_bancarias(banco,alias)';
+const PAGO_COBRANZA = 'id,estado,tipo,fecha_operacion,importe,moneda,importe_ars,tc_aplicado,referencia,cliente_id,cliente_texto,unidad_id,punto_venta_id,orden_pago_id,cobranza_id,cuenta_destino_id,extraccion_json,comprobantes_cb,cliente:clientes(id,razon_social,cuit,emails,telefonos),unidad:unidades_negocio!pagos_unidad_id_fkey(id,codigo,nombre,tipo),cuenta:cuentas_bancarias(banco,alias),cheques(nro,es_electronico)';
 
 /** Pagos confirmados sin recibo (los que hay que pasar a Contabilium), de empresas que emiten recibo. */
 export async function pagosParaCobranza(db) {
@@ -51,7 +52,7 @@ export async function datosCobranza(db, pagos) {
   const filtroRet = [`pago_id.in.(${ids.join(',')})`, ...(opIds.length ? [`orden_pago_id.in.(${opIds.join(',')})`] : [])].join(',');
   const [ret, ch, vinc, pv] = await Promise.all([
     db.from('retenciones').select('id,importe,tipo,jurisdiccion,nro_certificado').or(filtroRet),
-    db.from('cheques').select('id,nro,banco,importe,fecha_emision,fecha_pago,es_electronico,librador_nombre').in('pago_id', ids),
+    db.from('cheques').select('id,pago_id,nro,banco,importe,fecha_emision,fecha_pago,es_electronico,librador_nombre').in('pago_id', ids),
     primero.cliente_id && primero.unidad_id ? db.from('clientes_contabilium').select('contabilium_id').eq('cliente_id', primero.cliente_id).eq('unidad_id', primero.unidad_id).limit(1) : Promise.resolve({ data: [] }),
     primero.punto_venta_id ? db.from('puntos_venta').select('numero,nombre').eq('id', primero.punto_venta_id).limit(1) : Promise.resolve({ data: [] }),
   ]);
@@ -139,6 +140,16 @@ export async function marcarReciboEmitido(db, { pagos, cobranzaId = null, nro, i
 // ─────────────────────────── Recibos ───────────────────────────
 
 export const BUCKET_RECIBOS = 'recibos-recibos';
+/** Cheques y e-cheqs del recibo (de su pago o de todos los pagos de su cobranza), para el texto de WhatsApp. */
+export async function chequesDeRecibo(db, recibo) {
+  if (!recibo?.pago_id && !recibo?.cobranza_id) return [];
+  let q = db.from('pagos').select('id,tipo,cheques(nro,es_electronico)');
+  q = recibo.cobranza_id ? q.eq('cobranza_id', recibo.cobranza_id) : q.eq('id', recibo.pago_id);
+  const { data, error } = await q;
+  fail(error);
+  return (data || []).flatMap((p) => (p.cheques || []).map((c) => ({ ...c, tipo: p.tipo })));
+}
+
 export async function listarRecibos(db, { page = 1, pageSize = 20, q = '' } = {}) {
   let query = db.from('recibos').select('id,pago_id,cobranza_id,estado,importe,moneda,tipo_cambio,nro_recibo,recibo_pdf_path,cuenta_corriente_pdf_path,emitido_at,created_at,cliente:clientes(id,razon_social,cuit,emails,telefonos),unidad:unidades_negocio(codigo,nombre),envios(id,canal,destino,estado,created_at,error_detalle)', { count: 'exact' })
     .order('created_at', { ascending: false }).range((page - 1) * pageSize, page * pageSize - 1);
@@ -185,7 +196,7 @@ export async function anularRecibo(db, recibo, user) {
 
 export async function listarCheques(db, filtro = 'cartera') {
   let q = db.from('cheques')
-    .select('id,pago_id,nro,banco,es_electronico,importe,fecha_emision,fecha_pago,estado,estado_fecha,endosado_a,librador_nombre,librador_cuit,caja_deposito_id,rechazo_motivo,notas,pago:pagos!inner(id,estado,fecha_operacion,tc_aplicado,cliente_id,cliente_texto,cliente:clientes(id,razon_social),unidad:unidades_negocio!pagos_unidad_id_fkey(codigo))')
+    .select('id,pago_id,nro,banco,es_electronico,importe,fecha_emision,fecha_pago,estado,estado_fecha,endosado_a,librador_nombre,librador_cuit,caja_deposito_id,rechazo_motivo,notas,pago:pagos!inner(id,tipo,estado,fecha_operacion,tc_aplicado,cliente_id,cliente_texto,cliente:clientes(id,razon_social),unidad:unidades_negocio!pagos_unidad_id_fkey(codigo))')
     .neq('pago.estado', 'descartado').order('fecha_pago', { ascending: true, nullsFirst: false }).limit(1000);
   const estados = estadosDeFiltro(filtro);
   if (estados) q = q.in('estado', estados);
@@ -324,7 +335,7 @@ export async function reabrirCaja(db, cierre) {
 
 // ─────────────────────────── Terceros: MASTIN y SERCOB ───────────────────────────
 
-const PAGO_TERCERO = 'id,estado,tipo,fecha_operacion,importe,moneda,importe_ars,referencia,cliente_texto,sercob_estado,sercob_pagado,sercob_liquidacion_fecha,cliente:clientes(razon_social),cuenta:cuentas_bancarias(banco),unidad:unidades_negocio!pagos_unidad_id_fkey!inner(codigo)';
+const PAGO_TERCERO = 'id,estado,tipo,fecha_operacion,importe,moneda,importe_ars,referencia,cliente_texto,sercob_estado,sercob_pagado,sercob_liquidacion_fecha,cliente:clientes(razon_social),cuenta:cuentas_bancarias(banco),unidad:unidades_negocio!pagos_unidad_id_fkey!inner(codigo),cheques(nro,es_electronico)';
 
 /** Pagos que entraron a una cuenta de terceros (MASTIN o SERCOB) en el rango. Avisa si falta la migración de liquidaciones. */
 export async function pagosDeTercero(db, codigo, { desde, hasta }) {
@@ -375,7 +386,7 @@ export async function deshacerPagoSercob(db, pago, user) {
 
 /** Cheques y e-cheqs de los últimos días con su cliente (para calcular la diferencia). Lee el criterio si la migración está. */
 export async function chequesParaCambio(db, { desde, hasta }) {
-  const sel = (extra) => db.from('cheques').select(`id,nro,banco,es_electronico,importe,fecha_emision,fecha_pago,estado,estado_fecha,pago:pagos!inner(id,estado,fecha_operacion,tc_aplicado,unidad_id,cliente_id,cliente_texto,cliente:clientes(id,razon_social,cuit${extra}),unidad:unidades_negocio!pagos_unidad_id_fkey(codigo))`)
+  const sel = (extra) => db.from('cheques').select(`id,nro,banco,es_electronico,importe,fecha_emision,fecha_pago,estado,estado_fecha,pago:pagos!inner(id,tipo,estado,fecha_operacion,tc_aplicado,unidad_id,cliente_id,cliente_texto,cliente:clientes(id,razon_social,cuit${extra}),unidad:unidades_negocio!pagos_unidad_id_fkey(codigo))`)
     .neq('pago.estado', 'descartado').gte('fecha_pago', desde).lte('fecha_pago', hasta).order('fecha_pago', { ascending: false }).limit(300);
   let res = await sel(',criterio_cambio,tolerancia_usd');
   let sinMigracion = false;
@@ -433,10 +444,10 @@ export async function sistemaDeCuenta(db, cuenta, desde, hasta) {
 
 /** Pagos de la app en un rango, para cruzar con el DIARIO (importe en pesos). */
 export async function pagosParaDiario(db, desde, hasta) {
-  const { data, error } = await db.from('pagos').select('id,fecha_operacion,importe,importe_ars,moneda,tipo,estado,cliente_texto,cliente:clientes(razon_social)')
+  const { data, error } = await db.from('pagos').select('id,fecha_operacion,importe,importe_ars,moneda,tipo,estado,cliente_texto,cliente:clientes(razon_social),cheques(nro,es_electronico)')
     .in('estado', ['confirmado', 'recibo_emitido', 'enviado']).gte('fecha_operacion', sumarDias(desde, -3)).lte('fecha_operacion', sumarDias(hasta, 3)).limit(3000);
   fail(error);
-  return (data || []).filter((p) => p.fecha_operacion).map((p) => ({ id: p.id, fecha: p.fecha_operacion, importe: r2(p.moneda === 'USD' ? p.importe_ars : p.importe), cliente: uno(p.cliente)?.razon_social || p.cliente_texto || '—', tipo: p.tipo, estado: p.estado }));
+  return (data || []).filter((p) => p.fecha_operacion).map((p) => ({ id: p.id, fecha: p.fecha_operacion, importe: r2(p.moneda === 'USD' ? p.importe_ars : p.importe), cliente: uno(p.cliente)?.razon_social || p.cliente_texto || '—', tipo: p.tipo, medio: medioDePago(p), estado: p.estado }));
 }
 
 // ─────────────────────────── Cuentas y clientes ───────────────────────────

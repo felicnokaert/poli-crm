@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { arToday, estadoSercob, ordenMastin, sumarDias, textoOrdenMastin } from "./cobros-logic.mjs";
+import { arToday, estadoSercob, medioDePago, ordenMastin, sumarDias, textoOrdenMastin } from "./cobros-logic.mjs";
 import { deshacerPagoSercob, entregaSercob, guardarLiquidacionMastin, marcarSercob, pagosDeTercero } from "./cobros-data.mjs";
 import { Aviso, Copiar, SinBase, ars, bajarCsv, dia, useCobros, useLoad } from "./CobrosParts.jsx";
 
@@ -48,14 +48,14 @@ function Mastin({ db, user }) {
       <Aviso aviso={aviso} />
       {datos.loading && !datos.data ? <p className="muted">Cargando…</p> : datos.error ? <p className="recibos-error">No se pudo leer: {datos.error}</p> : !visibles.length ? <p className="muted">No hay comprobantes confirmados en cuentas de MASTIN en esas fechas.</p> : <>
         <div className="table-scroll"><table className="billing-table">
-          <thead><tr><th>Fecha</th><th>Cliente</th><th>Banco</th><th>Ref.</th><th className="num">Importe</th></tr></thead>
-          <tbody>{visibles.map((x) => <tr key={x.id} className={x.liquidado ? "is-inactiva" : ""}><td data-label="Fecha">{dia(x.fecha)}</td><td data-label="Cliente">{x.cliente}{x.liquidado ? <span className="muted small"> · liquidado</span> : null}</td><td data-label="Banco" className="small">{x.banco || "—"}</td><td data-label="Ref." className="small">{x.referencia || "—"}</td><td data-label="Importe" className="num">{ars(x.importe)}</td></tr>)}</tbody>
+          <thead><tr><th>Fecha</th><th>Cliente</th><th>Forma</th><th>Banco</th><th>Ref.</th><th className="num">Importe</th></tr></thead>
+          <tbody>{visibles.map((x) => <tr key={x.id} className={x.liquidado ? "is-inactiva" : ""}><td data-label="Fecha">{dia(x.fecha)}</td><td data-label="Cliente">{x.cliente}{x.liquidado ? <span className="muted small"> · liquidado</span> : null}</td><td data-label="Forma" className="small">{x.medio || "—"}</td><td data-label="Banco" className="small">{x.banco || "—"}</td><td data-label="Ref." className="small">{x.referencia || "—"}</td><td data-label="Importe" className="num">{ars(x.importe)}</td></tr>)}</tbody>
         </table></div>
         <p><b>A liquidar: {ars(aLiquidar.total)}</b> <span className="muted small">({aLiquidar.items.length} comprobantes)</span></p>
         <div className="recibos-botones">
           <input value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="Nº de orden (opcional)" aria-label="Número de orden" />
           <Copiar texto={texto} label="Copiar la orden" className="primary" />
-          <button type="button" className="secondary" onClick={() => bajarCsv(`orden-mastin-${arToday()}.csv`, [["Fecha", "Cliente", "Banco", "Referencia", "Importe"], ...aLiquidar.items.map((x) => [x.fecha, x.cliente, x.banco, x.referencia, String(x.importe).replace(".", ",")]), ["", "", "", "Total", String(aLiquidar.total).replace(".", ",")]])}>Descargar CSV</button>
+          <button type="button" className="secondary" onClick={() => bajarCsv(`orden-mastin-${arToday()}.csv`, [["Fecha", "Cliente", "Forma", "Banco", "Referencia", "Importe"], ...aLiquidar.items.map((x) => [x.fecha, x.cliente, x.medio, x.banco, x.referencia, String(x.importe).replace(".", ",")]), ["", "", "", "", "Total", String(aLiquidar.total).replace(".", ",")]])}>Descargar CSV</button>
           <button type="button" className="secondary" onClick={guardar} disabled={!aLiquidar.items.length}>Guardar y marcar liquidados</button>
         </div>
       </>}
@@ -108,7 +108,7 @@ function Sercob({ db, user }) {
           <tbody>{lista.map((p) => (
             <tr key={p.id}>
               <td data-label="Fecha">{dia(p.fecha_operacion)}</td>
-              <td data-label="Cliente">{p.cliente?.razon_social || p.cliente_texto || "—"}{p.referencia ? <span className="muted small"> · ref. {p.referencia}</span> : null}</td>
+              <td data-label="Cliente">{p.cliente?.razon_social || p.cliente_texto || "—"}<span className="muted small"> · {medioDePago(p) || "—"}</span>{p.referencia ? <span className="muted small"> · ref. {p.referencia}</span> : null}</td>
               <td data-label="Aviso"><select value={p.sercob_estado || "esperando"} onChange={(e) => avisoSercob(p, e.target.value)} aria-label="Aviso de SERCOB">{SERCOB_AVISO.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></td>
               <td data-label="Importe" className="num">{ars(p.s.importe)}</td>
               <td data-label="Falta" className="num">{p.s.estado === "pagado" ? <span className="purchasing-chip is-ok">Pagado {dia(p.sercob_liquidacion_fecha)}</span> : ars(p.s.falta)}</td>

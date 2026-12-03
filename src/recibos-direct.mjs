@@ -119,6 +119,7 @@ export function vistaPagos(rows = [], { page = 1, pageSize = 25, total = 0 } = {
         cuenta_destino: cuenta ? { banco: cuenta.banco, cbu: enmascarar(cuenta.cbu) } : null,
         empresa: uno(x.unidad)?.codigo ?? null,
         cliente: uno(x.cliente)?.razon_social ?? null,
+        cheques: (x.cheques || []).map((c) => ({ nro: c.nro, es_electronico: c.es_electronico })),
       };
     }),
   };
@@ -162,11 +163,13 @@ export async function loadRecibosView(supabase, view, params = {}, hoy) {
     const page = Math.max(1, Number(params.page) || 1);
     const pageSize = Math.min(50, Math.max(1, Number(params.pageSize) || 25));
     let query = db.from('pagos')
-      .select('id,estado,tipo,importe,moneda,importe_ars,fecha_operacion,referencia,cuenta:cuentas_bancarias(banco,cbu),unidad:unidades_negocio!pagos_unidad_id_fkey(codigo),cliente:clientes(razon_social)', { count: 'exact' })
+      .select('id,estado,tipo,importe,moneda,importe_ars,fecha_operacion,referencia,cuenta:cuentas_bancarias(banco,cbu),unidad:unidades_negocio!pagos_unidad_id_fkey(codigo),cliente:clientes(razon_social),cheques(nro,es_electronico)', { count: 'exact' })
       .neq('estado', 'descartado').order('fecha_operacion', { ascending: false }).order('id').range((page - 1) * pageSize, page * pageSize - 1);
     // «pendiente» no es un estado de la base: son los que todavía no se confirmaron (recibido, extraído, sugerido).
     if (params.estado === 'pendiente') query = query.in('estado', PENDIENTES);
     else if (params.estado) query = query.eq('estado', params.estado);
+    // Forma de pago: «cheque» (físico) y «echeq» van separados.
+    if (/^[a-z_]{2,20}$/.test(params.tipo || '')) query = query.eq('tipo', params.tipo);
     if (DATE.test(params.desde || '')) query = query.gte('fecha_operacion', params.desde);
     if (DATE.test(params.hasta || '')) query = query.lte('fecha_operacion', params.hasta);
     const { data, error, count } = await query;

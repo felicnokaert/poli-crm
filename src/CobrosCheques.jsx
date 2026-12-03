@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { CHEQUE_ESTADOS, CHEQUE_FILTROS, alertaCheque, arToday } from "./cobros-logic.mjs";
+import { FILTRO_TIPO_CHEQUE, contarPorTipo, filtrarPorTipoCheque, formatoCheque, numeroCheque, resumenTipos, tipoCheque } from "./cheque-format.mjs";
 import { listarCajas, listarCheques, moverCheque, notaCheque } from "./cobros-data.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
 import { Aviso, SinBase, ars, bajarCsv, dia, useCobros, useLoad } from "./CobrosParts.jsx";
@@ -23,7 +24,7 @@ function Mover({ db, cheque, accion, cajas, user, onDone, onCancel }) {
     setAviso(null);
     try {
       const r = await moverCheque(db, { cheque, accion, fecha, cajaId, endosadoA: texto, motivo: texto, cajas, user });
-      if (!r.ok) setAviso({ texto: r.aviso, error: true }); else onDone(r.aviso || `Cheque ${cheque.nro || ""}: ${NOMBRE[accion].toLowerCase()} listo.`);
+      if (!r.ok) setAviso({ texto: r.aviso, error: true }); else onDone(r.aviso || `${formatoCheque(cheque, cheque.pago?.tipo)}: ${NOMBRE[accion].toLowerCase()} listo.`);
     } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
   };
   return (
@@ -48,10 +49,13 @@ export default function CobrosCheques({ client }) {
   const [filtro, setFiltro] = useState("cartera");
   const [abierto, setAbierto] = useState({ id: "", accion: "" });
   const [aviso, setAviso] = useState(null);
+  const [tipo, setTipo] = useState("");
   const lista = useLoad(() => listarCheques(db, filtro), filtro, !!db);
   const cajas = useLoad(() => listarCajas(db), "cajas", !!db);
-  const cheques = lista.data || [];
-  const paged = usePaged(cheques, 25, filtro);
+  const todos = lista.data || [];
+  const cuenta = contarPorTipo(todos);
+  const cheques = filtrarPorTipoCheque(todos, tipo);
+  const paged = usePaged(cheques, 25, `${filtro}|${tipo}`);
   if (!db) return <SinBase />;
   const hoy = arToday();
   const vencidos = cheques.filter((c) => alertaCheque(c, hoy)?.tipo === "vencido").length;
@@ -62,12 +66,13 @@ export default function CobrosCheques({ client }) {
     if (texto == null) return;
     try { await notaCheque(db, c, texto, user); lista.reload(); } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
   };
-  const csv = () => bajarCsv(`cheques-${hoy}.csv`, [["Número", "Tipo", "Banco", "Librador", "Cliente", "Empresa", "Emisión", "Cobro", "Estado", "Endosado a", "Importe"], ...cheques.map((c) => [c.nro, c.es_electronico ? "E-cheq" : "Cheque", c.banco, c.librador_nombre, c.pago?.cliente?.razon_social || c.pago?.cliente_texto, c.pago?.unidad?.codigo, c.fecha_emision, c.fecha_pago, label(c.estado), c.endosado_a, String(c.importe).replace(".", ",")])]);
+  const csv = () => bajarCsv(`cheques-${hoy}.csv`, [["Tipo", "Número", "Banco", "Librador", "Cliente", "Empresa", "Emisión", "Cobro", "Estado", "Endosado a", "Importe"], ...cheques.map((c) => [tipoCheque(c, c.pago?.tipo), numeroCheque(c.nro), c.banco, c.librador_nombre, c.pago?.cliente?.razon_social || c.pago?.cliente_texto, c.pago?.unidad?.codigo, c.fecha_emision, c.fecha_pago, label(c.estado), c.endosado_a, String(c.importe).replace(".", ",")])]);
   return (
     <div className="recibos-bandeja">
       <div className="billing-filters">
         <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Qué cheques">{CHEQUE_FILTROS.map(([id, t]) => <option key={id} value={id}>{t}</option>)}</select>
-        {cheques.length > 0 && <span className="small">{cheques.length} cheques · {ars(total)}</span>}
+        <select value={tipo} onChange={(e) => setTipo(e.target.value)} aria-label="Cheques o e-cheqs">{FILTRO_TIPO_CHEQUE.map(([id, t]) => <option key={id} value={id}>{id === "cheques" ? `${t} (${cuenta.cheques})` : id === "echeqs" ? `${t} (${cuenta.echeqs})` : t}</option>)}</select>
+        {cheques.length > 0 && <span className="small">{resumenTipos(contarPorTipo(cheques))} · {ars(total)}</span>}
         {vencidos > 0 && <span className="purchasing-chip is-sin-stock"><AlertTriangle size={12} aria-hidden="true" /> {vencidos} vencidos sin depositar</span>}
         {pronto > 0 && <span className="purchasing-chip is-bajo">{pronto} vencen en 3 días</span>}
         {cheques.length > 0 && <button type="button" className="secondary" onClick={csv}>Descargar CSV</button>}
@@ -75,7 +80,7 @@ export default function CobrosCheques({ client }) {
       <Aviso aviso={aviso} />
       {lista.loading && !lista.data ? <p className="muted">Cargando…</p>
         : lista.error ? <p className="recibos-error">No se pudo leer: {lista.error}</p>
-          : cheques.length === 0 ? <p className="muted">No hay cheques en ese estado. Se cargan al confirmar un pago con cheque o e-cheq en «Por revisar».</p>
+          : cheques.length === 0 ? <p className="muted">No hay cheques ni e-cheqs en ese estado. Se cargan al confirmar un pago con cheque o e-cheq en «Por revisar».</p>
             : <div className="recibos-pagos">
               {paged.rows.map((c) => {
                 const alerta = alertaCheque(c, hoy);
@@ -83,7 +88,7 @@ export default function CobrosCheques({ client }) {
                 return (
                   <article key={c.id} className={`recibos-pago${open ? " is-open" : ""}`}>
                     <header className="recibos-pago-head">
-                      <div><span className="recibos-importe">{ars(c.importe)}</span><span className="muted small"> · {c.es_electronico ? "E-cheq" : "Cheque"} {c.nro || "sin número"} · {c.banco || "banco sin cargar"}</span></div>
+                      <div><span className="recibos-importe">{ars(c.importe)}</span><span className="muted small"> · <b className={`cobros-tipo-cheque${tipoCheque(c, c.pago?.tipo) === "E-cheq" ? " is-echeq" : ""}`}>{formatoCheque(c, c.pago?.tipo)}</b> · {c.banco || "banco sin cargar"}</span></div>
                       <div className="recibos-pago-chips">
                         {c.pago?.unidad?.codigo && <span className="purchasing-chip">{c.pago.unidad.codigo}</span>}
                         <span className="purchasing-chip">{label(c.estado)}{c.estado_fecha ? ` ${dia(c.estado_fecha)}` : ""}</span>

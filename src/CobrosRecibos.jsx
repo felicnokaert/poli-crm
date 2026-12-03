@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { FileText, Mail, Upload } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
 import { mailRecibo, validarMails, whatsappRecibo } from "./cobros-logic.mjs";
-import { anularRecibo, linkPdf, listarRecibos, registrarEnvio, subirPdfRecibo } from "./cobros-data.mjs";
+import { anularRecibo, chequesDeRecibo, linkPdf, listarRecibos, registrarEnvio, subirPdfRecibo } from "./cobros-data.mjs";
 import { Aviso, Copiar, SinBase, ars, dia, useCobros, useLoad } from "./CobrosParts.jsx";
 
 // Cobros → Recibos (03/12): los recibos emitidos (se registran al marcar «recibo emitido» en Cobranzas), con su PDF
@@ -65,7 +65,8 @@ function Envio({ db, storage, recibo, user, onDone }) {
       setAviso({ texto: `No se mandó: ${error?.message || error}`, error: true });
     } finally { setBusy(false); }
   };
-  const wa = whatsappRecibo({ cliente, empresa, nro: recibo.nro_recibo || "", importe: recibo.importe, fecha: recibo.emitido_at?.slice(0, 10) });
+  const valores = useLoad(() => chequesDeRecibo(db, recibo), recibo.id, !!db);
+  const wa = whatsappRecibo({ cliente, empresa, nro: recibo.nro_recibo || "", importe: recibo.importe, fecha: recibo.emitido_at?.slice(0, 10), cheques: valores.data || [] });
   const gmailWeb = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(mails.join(","))}&su=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
   return (
     <div className="recibos-editor">

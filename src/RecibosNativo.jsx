@@ -5,6 +5,7 @@ import { loadRecibosView } from "./recibos-direct.mjs";
 import { Pager } from "./Pager.jsx";
 import { accessAllows } from "./team-access.mjs";
 import { COBROS_TABS } from "./cobros-logic.mjs";
+import { medioDePago } from "./cheque-format.mjs";
 
 const RecibosBandeja = lazy(() => import("./RecibosBandeja.jsx"));
 const CobrosCobranzas = lazy(() => import("./CobrosCobranzas.jsx"));
@@ -19,6 +20,13 @@ const CobrosConciliacion = lazy(() => import("./CobrosConciliacion.jsx").then((m
 const CobrosDiario = lazy(() => import("./CobrosConciliacion.jsx").then((m) => ({ default: m.CobrosDiario })));
 const CobrosCuentas = lazy(() => import("./CobrosDatos.jsx").then((m) => ({ default: m.CobrosCuentas })));
 const CobrosClientes = lazy(() => import("./CobrosDatos.jsx").then((m) => ({ default: m.CobrosClientes })));
+const extra = (name) => lazy(() => import("./CobrosExtras.jsx").then((m) => ({ default: m[name] })));
+const CobrosHoy = extra("CobrosHoy");
+const CobrosEntrenamiento = extra("CobrosEntrenamiento");
+const CobrosEnlaces = extra("CobrosEnlaces");
+const CobrosDiagnostico = extra("CobrosDiagnostico");
+const CobrosClaves = extra("CobrosClaves");
+const FaltaAlgo = extra("FaltaAlgo");
 
 // Recibos NATIVO (28/11, Felipe: «todo tiene que ser parte de Poliplast App»): los datos de PoliRecibos se ven acá,
 // con el diseño de la app. Desde el 02/12 se leen DIRECTO del esquema «recibos» de esta base con la sesión de la persona
@@ -28,10 +36,13 @@ const CobrosClientes = lazy(() => import("./CobrosDatos.jsx").then((m) => ({ def
 // 03/12 (Felipe: «chau a los links de PoliRecibos»): TODO lo que eran links está acá como pestañas propias que escriben el
 // esquema «recibos» con la sesión de la persona: Cobranzas, Recibos, Cheques, Cajas, Salidas, Cierre, MASTIN y SERCOB,
 // Diferencia de cambio, Resumen, Conciliación, Cruce con el diario, Cuentas, Clientes y Pagos. La guía está en /guia/#cobros.
+// 03/12 (tarde): también Hoy, Entrenamiento (+ «¿Falta algo?» al pie), Enlaces de carga (página pública /subir/?t=…),
+// Diagnóstico de Contabilium y Claves de API (solo administradores) — src/CobrosExtras.jsx.
 
 const TAB_VIEWS = {
   bandeja: RecibosBandeja, cobranzas: CobrosCobranzas, recibos: CobrosRecibos, cheques: CobrosCheques, cajas: CobrosCajas, salidas: CobrosSalidas,
   cierre: CobrosCierre, terceros: CobrosTerceros, cambio: CobrosCambio, conciliacion: CobrosConciliacion, diario: CobrosDiario, cuentas: CobrosCuentas, clientes: CobrosClientes,
+  hoy: CobrosHoy, entrenamiento: CobrosEntrenamiento, enlaces: CobrosEnlaces, diagnostico: CobrosDiagnostico, claves: CobrosClaves,
 };
 const FORMS = { transferencia: "Transferencia", efectivo: "Efectivo", cheque: "Cheque", echeq: "E-cheq", deposito: "Depósito", retencion: "Retenciones", tarjeta: "Tarjeta", mercadopago: "Mercado Pago" };
 const PAGO_STATES = [["pendiente", "Pendiente"], ["confirmado", "Confirmado"], ["recibo_emitido", "Recibo emitido"]];
@@ -103,8 +114,9 @@ function Resumen() {
 
 function Pagos() {
   const [estado, setEstado] = useState("pendiente");
+  const [tipo, setTipo] = useState("");
   const [page, setPage] = useState(1);
-  const params = useMemo(() => ({ estado, page, pageSize: 25 }), [estado, page]);
+  const params = useMemo(() => ({ estado, tipo, page, pageSize: 25 }), [estado, tipo, page]);
   const state = useRecibos("pagos", params);
   const total = state.data?.total || 0;
   const pages = Math.max(1, Math.ceil(total / 25));
@@ -114,6 +126,7 @@ function Pagos() {
     <>
       <div className="billing-filters">
         <select value={estado} onChange={(event) => { setEstado(event.target.value); setPage(1); }} aria-label="Estado"><option value="">Todos</option>{PAGO_STATES.map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select>
+        <select value={tipo} onChange={(event) => { setTipo(event.target.value); setPage(1); }} aria-label="Forma de pago"><option value="">Todas las formas</option>{Object.entries(FORMS).filter(([id]) => id !== "retencion").map(([id, text]) => <option key={id} value={id}>{id === "cheque" ? "Cheques (físicos)" : id === "echeq" ? "E-cheqs" : text}</option>)}</select>
       </div>
       <Status state={state}>
         {pagos.length === 0 ? <p className="muted">No hay pagos en ese estado.</p> : (
@@ -123,7 +136,7 @@ function Pagos() {
               <tr key={row.id}>
                 <td data-label="Fecha">{day(row.fecha_operacion)}</td>
                 <td data-label="Cliente">{row.cliente || <span className="muted">Sin asignar</span>}</td>
-                <td data-label="Forma" className="small">{FORMS[row.tipo] || row.tipo || "—"}{row.cuenta_destino ? <><br /><span className="muted">{row.cuenta_destino.banco} {row.cuenta_destino.cbu || ""}</span></> : null}</td>
+                <td data-label="Forma" className="small">{medioDePago(row) || FORMS[row.tipo] || row.tipo || "—"}{row.cuenta_destino ? <><br /><span className="muted">{row.cuenta_destino.banco} {row.cuenta_destino.cbu || ""}</span></> : null}</td>
                 <td data-label="Empresa" className="small">{row.empresa || "—"}</td>
                 <td data-label="Estado" className="small">{label(PAGO_STATES, row.estado)}</td>
                 <td data-label="Importe" className="num">{money(row.importe, row.moneda)}</td>
@@ -160,9 +173,10 @@ export default function RecibosNativo({ access = null, client = supabase }) {
           <a className="cobros-ayuda" href="/guia/#cobros" target="_blank" rel="noreferrer" aria-label="Guía de Cobros" title="Cómo se usa Cobros"><HelpCircle size={20} aria-hidden="true" /></a>
         </div>
         {!tabs.length && <p className="muted">Tu usuario no tiene ninguna parte de Cobros habilitada. Pedísela a Felipe.</p>}
-        {View && <Suspense fallback={<p className="muted">Cargando…</p>}><View client={client} /></Suspense>}
+        {View && <Suspense fallback={<p className="muted">Cargando…</p>}><View client={client} irA={(id) => tabs.some(([k]) => k === id) && elegir(id)} /></Suspense>}
         {tab === "resumen" && <Resumen />}
         {tab === "pagos" && <Pagos />}
+        {tabs.length > 0 && <Suspense fallback={null}><FaltaAlgo client={client} pagina={`cobros:${tab}`} /></Suspense>}
       </section>
     </div>
   );

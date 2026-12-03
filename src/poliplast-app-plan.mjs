@@ -9,7 +9,7 @@
 // 02/12 (Felipe: «Gerencia va a tener su sección en el menú»): las pestañas de Gerencia arrancan apagadas para todos;
 // las trae prendidas el perfil Gerencia (todas) y el Jefe de depósito (solo Reclamos). Se ajustan en Equipo y cuentas → Perfiles.
 export const GERENCIA_KEYS = ['gerencia.resumen', 'gerencia.ventas', 'gerencia.administracion', 'gerencia.compras-y-stock', 'gerencia.canales', 'gerencia.ganancia', 'gerencia.equipo', 'gerencia.reclamos', 'gerencia.comisiones', 'gerencia.condiciones'];
-export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-del-equipo', 'entregas.entregas-parciales', 'etiquetas.historico', 'quoter.precios-y-condiciones', ...GERENCIA_KEYS]);
+export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-del-equipo', 'entregas.entregas-parciales', 'etiquetas.historico', 'quoter.precios-y-condiciones', 'recibos.claves-de-api', ...GERENCIA_KEYS]); // 03/12: Claves de API de Cobros, solo admins
 // 30/11 (Felipe): el «Histórico» de cortes lo ven los administradores y el jefe de logística (rol Jefe de depósito) sin tildarlo a mano.
 // 02/12 (Felipe): «Reclamos» (pedidos con problemas y el reporte por publicación) lo ve Gerencia además de los admins.
 export const OPT_IN_ROLES = {
@@ -38,7 +38,7 @@ export const SUBMODULES = {
   conteo: ['Categorías', 'Administración'],
   dosificado: ['Cargar', 'Kits', 'Registros', 'Resumen'],
   deposito3d: ['Maqueta 3D (zonas, pasillos y lo contado)'],
-  recibos: ['Por revisar', 'Cobranzas', 'Recibos emitidos', 'Cheques', 'Cajas', 'Salidas de caja', 'Cierre de caja', 'MASTIN y SERCOB', 'Diferencia de cambio', 'Resumen', 'Conciliación', 'Cruce con el diario', 'Cuentas', 'Clientes', 'Pagos'], // 03/12: todo PoliRecibos dentro de la app (sin links)
+  recibos: ['Hoy', 'Por revisar', 'Cobranzas', 'Recibos emitidos', 'Cheques', 'Cajas', 'Salidas de caja', 'Cierre de caja', 'MASTIN y SERCOB', 'Diferencia de cambio', 'Resumen', 'Conciliación', 'Cruce con el diario', 'Cuentas', 'Clientes', 'Pagos', 'Enlaces de carga', 'Entrenamiento', 'Diagnóstico', 'Claves de API'], // 03/12: todo PoliRecibos dentro de la app (sin links)
   facturacion: ['Comprobantes (Contabilium)', 'Saldos'],
   compras: ['Órdenes de compra'],
   // 02/12: Gastos con su ticket o factura (administradores, Gerencia y Administrativo; la base lo protege: is_poliplast_gastos).

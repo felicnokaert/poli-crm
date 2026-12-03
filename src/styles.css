@@ -3812,6 +3812,27 @@ a.cobros-link { text-decoration: none; }
 .cobros-casilla { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; background: var(--color-bg-soft, #f6f6f7); }
 .recibos-pago.is-inactiva, tr.is-inactiva { opacity: .6; }
 .recibos-nativo .recibos-bandeja button:not(.link-button):not(.icon-button) { min-height: 44px; }
+.cobros-tipo-cheque { font-weight: 700; color: var(--color-text-mid, #444); }
+.cobros-tipo-cheque.is-echeq { color: #1d4ed8; }
+.cobros-crece { flex: 1 1 240px; margin: 0; }
+.cobros-hoy { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.cobros-hoy-item { display: grid; gap: 6px; align-content: start; padding: 12px; border: 1px solid var(--color-border, #e3e3e5); border-radius: 12px; min-width: 0; }
+.cobros-hoy-item.is-urgente { border-color: var(--brand-red, #ed1c24); }
+.cobros-hoy-item p { margin: 0; }
+.cobros-hoy-item button { justify-self: start; }
+.cobros-hoy-cabeza { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.cobros-al-dia { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 4px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+.cobros-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cobros-lista > li { display: grid; gap: 4px; padding: 8px 10px; border-radius: 10px; background: var(--color-bg-soft, #f6f6f7); min-width: 0; }
+.cobros-lista > li.is-inactiva { opacity: .6; }
+.cobros-lista > li > button { justify-self: start; }
+.cobros-texto { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cobros-corta { overflow-wrap: anywhere; word-break: break-all; min-width: 0; }
+.cobros-medidor-fila { grid-template-columns: minmax(0, 1fr) minmax(60px, 160px) auto; align-items: center; }
+.cobros-medidor { display: block; height: 8px; border-radius: 99px; background: var(--color-border-light, #edf1ef); overflow: hidden; }
+.cobros-medidor > span { display: block; height: 100%; border-radius: inherit; background: var(--brand-red, #ed1c24); }
+.cobros-falta { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--color-border, #e3e3e5); display: grid; gap: 8px; }
+.cobros-falta > button { justify-self: start; }
 @media (max-width: 760px) {
   .recibos-nativo .cobros-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .recibos-nativo .cobros-tabs::-webkit-scrollbar { display: none; }

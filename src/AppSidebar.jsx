@@ -1,4 +1,4 @@
-import { Boxes, Building2, Calculator, ChevronRight, Menu, X, ClipboardList, Database, GraduationCap, Inbox, LayoutDashboard, MapPin, MessageCircle, ReceiptText, Search, ShoppingBag, Store, Truck, UserCog, Tags, PackageSearch, FlaskConical, Receipt, FileText, ShoppingCart, Map as MapIcon, Users, MessageSquareWarning, PanelLeftClose, PanelLeftOpen, Warehouse, Box, Briefcase, Wallet } from "lucide-react";
+import { Boxes, Building2, Calculator, ChevronRight, Menu, X, ClipboardList, Database, GraduationCap, Inbox, LayoutDashboard, MapPin, MessageCircle, ReceiptText, Search, ShoppingBag, Store, Truck, UserCog, Tags, PackageSearch, FlaskConical, Receipt, FileText, ShoppingCart, Map as MapIcon, Users, MessageSquareWarning, PanelLeftClose, PanelLeftOpen, Warehouse, Box, Briefcase, Wallet, IdCard } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { filterNav } from "./module-access.mjs";
@@ -6,6 +6,10 @@ import { navForAccess } from "./team-access.mjs";
 import { PIN_MAX, countUse, pinToggle, pinsFull, quickAccessIds, readQuick, saveQuick } from "./quick-access.mjs";
 import { Star } from "lucide-react";
 import { useDialogFocus } from "./use-dialog-focus.js";
+import { withRrhh } from "./rrhh-nav.mjs";
+
+// 3/12: RRHH no está en NAV_GROUPS (no es un permiso por perfil: lo decide la base). Se suma con la prop «rrhh».
+export const RRHH_ITEM = ["rrhh", "RRHH", IdCard];
 
 // Menú lateral de Poliplast App. 1/12 (revisión de UX, Felipe autorizó): de 26 entradas en 7 grupos a ~15 en 6:
 // Inicio · Vender · Productos y canales · Depósito · Administración · Aprender. Lo de configuración (Perfil, Datos,
@@ -108,8 +112,8 @@ export function tabbarIds(quickIds = [], allowedIds = []) {
   return [...(allowedSet.has("dashboard") ? ["dashboard"] : []), ...picked];
 }
 
-export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNavGroups, narrowScreen, overdueTaskCount, inboxSignalCount, email = "", denied = null, previewRole = "admin", previewAccess = null, previewName = "", onPreviewRole = null, mini = false, onToggleMini = null }) {
-  const baseGroups = navForAccess(filterNav(NAV_GROUPS, email, denied), previewAccess || { role: previewRole });
+export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNavGroups, narrowScreen, overdueTaskCount, inboxSignalCount, email = "", denied = null, previewRole = "admin", previewAccess = null, previewName = "", onPreviewRole = null, mini = false, onToggleMini = null, rrhh = false }) {
+  const baseGroups = withRrhh(navForAccess(filterNav(NAV_GROUPS, email, denied), previewAccess || { role: previewRole }), rrhh, RRHH_ITEM);
   // 1/12: la pantalla marcada en el menú (Mapa marca Clientes; Conteo y Dosificado marcan Stock).
   const allowedForActive = new Set(baseGroups.flatMap(([, items]) => items.map(([id]) => id)));
   const activeId = MENU_PARENT[view] && allowedForActive.has(MENU_PARENT[view]) ? MENU_PARENT[view] : view;

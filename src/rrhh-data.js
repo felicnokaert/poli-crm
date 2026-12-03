@@ -1,0 +1,152 @@
+import { useCallback, useEffect, useState } from "react";
+import { FALLBACK as FERIADOS_RESPALDO } from "../lib/feriados.mjs";
+
+// RRHH · datos (3/12). Todo pasa por la base con la sesión de quien mira: las políticas (puede_ver_rrhh) dejan leer y
+// escribir solo a Felipe y a los lectores de RRHH. Acá no se decide quién ve: solo se pregunta a la base.
+const OWNER = "felipe@grupopoliplast.com.ar";
+const SIN_TABLA = /does not exist|schema cache|Could not find the function|PGRST202|PGRST205|42P01|42883/i;
+
+// ¿Puede ver RRHH? Lo contesta la base (función puede_ver_rrhh). Sin la migración aplicada solo Felipe ve la pantalla
+// (con el aviso de que falta aplicarla).
+export function useRrhhAccess(supabase, email = "") {
+  const [state, setState] = useState({ ok: false, loading: Boolean(supabase), missing: false });
+  useEffect(() => {
+    if (!supabase?.rpc) { setState({ ok: false, loading: false, missing: false }); return undefined; }
+    let alive = true;
+    (async () => {
+      try {
+        const { data, error } = await supabase.rpc("puede_ver_rrhh");
+        if (!alive) return;
+        if (error) {
+          const missing = SIN_TABLA.test(`${error.code || ""} ${error.message || ""}`);
+          setState({ ok: missing && String(email).toLowerCase() === OWNER, loading: false, missing });
+        } else setState({ ok: data === true, loading: false, missing: false });
+      } catch {
+        if (alive) setState({ ok: false, loading: false, missing: false });
+      }
+    })();
+    return () => { alive = false; };
+  }, [supabase, email]);
+  return state;
+}
+
+// Feriados de los años pedidos (servidor; si no responde, el respaldo de lib/feriados.mjs).
+export function useFeriados(years = []) {
+  const key = [...new Set(years.map(Number).filter(Boolean))].sort().join(",");
+  const [list, setList] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const all = [];
+      for (const year of key.split(",").filter(Boolean)) {
+        try {
+          const response = await fetch(`/api/feriados/${year}`);
+          if (!response.ok) throw new Error(String(response.status));
+          const body = await response.json();
+          all.push(...(body?.holidays || []));
+        } catch {
+          all.push(...(FERIADOS_RESPALDO[year] || []));
+        }
+      }
+      if (alive) setList(all);
+    })();
+    return () => { alive = false; };
+  }, [key]);
+  return list;
+}
+
+const TABLES = {
+  legajos: ["rrhh_legajos", "*", "orden"],
+  vacaciones: ["rrhh_vacaciones", "*", "desde"],
+  saldos: ["rrhh_vac_saldos", "*", "periodo"],
+  indumentaria: ["rrhh_indumentaria", "id, legajo_id, prenda, talle, cantidad, entregada, proxima, recibio, estado, nota, created_at, created_by, firma", "entregada"],
+};
+
+export function useRrhhData(supabase, enabled = true) {
+  const [data, setData] = useState({ legajos: [], vacaciones: [], saldos: [], indumentaria: [] });
+  const [status, setStatus] = useState({ loading: Boolean(enabled), error: "", missing: false });
+  const load = useCallback(async () => {
+    if (!supabase?.from || !enabled) { setStatus({ loading: false, error: "", missing: false }); return; }
+    setStatus((current) => ({ ...current, loading: true }));
+    const next = {};
+    for (const [name, [table, columns, order]] of Object.entries(TABLES)) {
+      try {
+        const { data: rows, error } = await supabase.from(table).select(columns).order(order, { ascending: true, nullsFirst: true }).limit(5000);
+        if (error) {
+          if (SIN_TABLA.test(`${error.code || ""} ${error.message || ""}`)) { setStatus({ loading: false, error: "", missing: true }); return; }
+          throw error;
+        }
+        next[name] = rows || [];
+      } catch (error) {
+        setStatus({ loading: false, error: `No se pudo leer RRHH: ${error.message || error}`, missing: false });
+        return;
+      }
+    }
+    setData(next);
+    setStatus({ loading: false, error: "", missing: false });
+  }, [supabase, enabled]);
+  useEffect(() => { load(); }, [load]);
+
+  const run = useCallback(async (work, apply) => {
+    try {
+      const { data: rows, error } = await work();
+      if (error) throw error;
+      if (apply) setData((current) => apply(current, rows));
+      return { ok: true, rows };
+    } catch (error) {
+      return { ok: false, error: error.message || String(error) };
+    }
+  }, []);
+
+  const who = async () => {
+    try { const { data: session } = await supabase.auth.getSession(); return session?.session?.user?.email || ""; } catch { return ""; }
+  };
+
+  const saveLegajo = useCallback(async (row) => {
+    const by = await who();
+    const clean = { ...row, updated_at: new Date().toISOString(), updated_by: by };
+    // Con id: se cambia solo lo que vino (el organigrama manda solo «reporta a»). Sin id: alta.
+    return run(() => (clean.id ? supabase.from("rrhh_legajos").update(clean).eq("id", clean.id).select() : supabase.from("rrhh_legajos").insert(clean).select()),
+      (current, rows) => ({ ...current, legajos: upsertBy(current.legajos, rows || [clean], "id") }));
+  }, [supabase, run]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const saveVacacion = useCallback(async (row) => {
+    const by = await who();
+    const clean = row.id ? row : { ...row, pedido_por: by };
+    return run(() => (clean.id ? supabase.from("rrhh_vacaciones").update(clean).eq("id", clean.id).select() : supabase.from("rrhh_vacaciones").insert(clean).select()),
+      (current, rows) => ({ ...current, vacaciones: upsertBy(current.vacaciones, rows || [clean], "id") }));
+  }, [supabase, run]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const resolverVacacion = useCallback(async (id, estado) => {
+    const by = await who();
+    const patch = { estado, resuelto_por: by, resuelto_at: new Date().toISOString() };
+    return run(() => supabase.from("rrhh_vacaciones").update(patch).eq("id", id).select(),
+      (current, rows) => ({ ...current, vacaciones: upsertBy(current.vacaciones, rows?.length ? rows : [{ id, ...patch }], "id") }));
+  }, [supabase, run]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const saveSaldo = useCallback(async (row) => {
+    const by = await who();
+    const clean = { ...row, updated_at: new Date().toISOString(), updated_by: by };
+    return run(() => supabase.from("rrhh_vac_saldos").upsert(clean, { onConflict: "legajo_id,periodo" }).select(),
+      (current, rows) => ({ ...current, saldos: upsertBy(current.saldos, rows || [clean], (item) => `${item.legajo_id}|${item.periodo}`) }));
+  }, [supabase, run]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const saveIndumentaria = useCallback(async (row) => {
+    const by = await who();
+    const clean = row.id ? row : { ...row, created_by: by };
+    return run(() => (clean.id ? supabase.from("rrhh_indumentaria").update(clean).eq("id", clean.id).select() : supabase.from("rrhh_indumentaria").insert(clean).select()),
+      (current, rows) => ({ ...current, indumentaria: upsertBy(current.indumentaria, rows || [clean], "id") }));
+  }, [supabase, run]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return { ...data, status, reload: load, saveLegajo, saveVacacion, resolverVacacion, saveSaldo, saveIndumentaria };
+}
+
+export function upsertBy(list = [], rows = [], key = "id") {
+  const keyOf = typeof key === "function" ? key : (item) => item?.[key];
+  const out = [...list];
+  for (const row of rows) {
+    const index = out.findIndex((item) => keyOf(item) === keyOf(row));
+    if (index >= 0) out[index] = { ...out[index], ...row }; else out.push(row);
+  }
+  return out;
+}

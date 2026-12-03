@@ -436,6 +436,20 @@
 :root[data-theme="dark"] .agent-question { background: #1c1c1f; }
 :root[data-theme="dark"] .agent-item { background: #1c1c1f; }
 :root[data-theme="dark"] .agent-card { background: #1c1c1f; }
+:root[data-theme="dark"] .rrhh-kpis button { background: #26262a; }
+:root[data-theme="dark"] .rrhh-toolbar input[type="search"] { background: #26262a; }
+:root[data-theme="dark"] .rrhh-toolbar select { background: #26262a; }
+:root[data-theme="dark"] .rrhh-inline select { background: #26262a; }
+:root[data-theme="dark"] .rrhh-seg button { background: #26262a; }
+:root[data-theme="dark"] .rrhh-person { background: #1c1c1f; }
+:root[data-theme="dark"] .rrhh-chip { background: #26262a; }
+:root[data-theme="dark"] .org-card { background: #1c1c1f; }
+:root[data-theme="dark"] .org-boss { background: #26262a; }
+:root[data-theme="dark"] .rrhh-saldo-avisos em { background: #26262a; }
+:root[data-theme="dark"] .rrhh-list em { background: #26262a; }
+:root[data-theme="dark"] .rrhh-reglas details { background: #26262a; }
+:root[data-theme="dark"] .rrhh-firma canvas { background: #1c1c1f; }
+:root[data-theme="dark"] .rrhh-firma-mini { background: #1c1c1f; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1034,6 +1048,20 @@
   :root:not([data-theme="light"]) .agent-question { background: #1c1c1f; }
   :root:not([data-theme="light"]) .agent-item { background: #1c1c1f; }
   :root:not([data-theme="light"]) .agent-card { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .rrhh-kpis button { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-toolbar input[type="search"] { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-toolbar select { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-inline select { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-seg button { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-person { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .rrhh-chip { background: #26262a; }
+  :root:not([data-theme="light"]) .org-card { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .org-boss { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-saldo-avisos em { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-list em { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-reglas details { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-firma canvas { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .rrhh-firma-mini { background: #1c1c1f; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

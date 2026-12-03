@@ -3,7 +3,7 @@ import { CLASSIFICATIONS } from "./knowledge";
 import { FAMILIES } from "./families.mjs";
 import { CHANNELS, PIPELINE, commercialStage, useModalEscape } from "./app-shared";
 
-export function InteractionForm({ form, setForm, myChannels = [], editing = false, onClose, onSave }) {
+export function InteractionForm({ form, setForm, myChannels = [], editing = false, newCompany = false, contactError = "", onClose, onSave }) {
   const formChannels = Object.entries(CHANNELS).filter(([key]) => myChannels.includes(key) || ["call", "email"].includes(key));
   useModalEscape(onClose);
   const field = (name) => ({
@@ -47,6 +47,21 @@ export function InteractionForm({ form, setForm, myChannels = [], editing = fals
             Persona / cargo
             <input {...field("contact")} placeholder="Ej. María · Compras" />
           </label>
+          {newCompany && (
+            <>
+              {/* 3/12 (Felipe): empresa nueva = al menos un teléfono o un mail. */}
+              <p className="span-2 form-notice new-company-note">Es una empresa nueva: cargá al menos un teléfono o un mail.</p>
+              <label>
+                Teléfono
+                <input type="tel" inputMode="tel" autoComplete="tel" value={form.clientPhone || ""} onChange={(event) => setForm({ ...form, clientPhone: event.target.value })} placeholder="Ej. 11 5555-1234" required={!String(form.clientEmail || "").trim()} />
+              </label>
+              <label>
+                Mail
+                <input type="email" autoComplete="email" value={form.clientEmail || ""} onChange={(event) => setForm({ ...form, clientEmail: event.target.value })} placeholder="nombre@empresa.com" required={!String(form.clientPhone || "").trim()} />
+              </label>
+              {contactError ? <p className="span-2 form-error" role="alert">{contactError}</p> : null}
+            </>
+          )}
           <label>
             Canal
             <select {...field("channel")}>

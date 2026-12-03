@@ -6,13 +6,17 @@ import { Empty } from "./ui-primitives";
 import { clientContacts } from "./client-contacts.mjs";
 import { applyDuplicateReviewDecisions, detectDuplicateClientCandidates } from "./duplicate-candidates.mjs";
 import { canonicalFamily } from "./families.mjs";
+import { PURCHASE_STATES, clientPurchaseState, lacksPhoneAndEmail } from "./contabilium-clients.mjs";
+import { arToday } from "./ar-date.mjs";
 
 function ClientsBase({ clients, query, setQuery, onOpenClient, onMergeClients, mergeLogs = [], onUndoMerge, duplicateReviewDecisions = [], onMarkNotDuplicate, onPostponeDuplicate, searchInputRef }) {
   const [family, setFamily] = useState("Todas");
   const [portfolio, setPortfolio] = useState("Todos");
   const [contact, setContact] = useState("Todos");
   const [review, setReview] = useState("Por validar");
+  const [purchases, setPurchases] = useState("Todas");
   const [showDuplicates, setShowDuplicates] = useState(false);
+  const today = arToday();
   const [page, setPage] = useState(1);
   const pageSize = 50;
   const duplicateCandidates = useMemo(
@@ -39,7 +43,15 @@ function ClientsBase({ clients, query, setQuery, onOpenClient, onMergeClients, m
       (contact === "Todos" ||
         (contact === "Con contacto"
           ? Boolean(client.phone || client.email || client.contact)
-          : !client.phone && !client.email && !client.contact)) &&
+          : contact === "Sin mail ni teléfono"
+            ? lacksPhoneAndEmail(client)
+            : !client.phone && !client.email && !client.contact)) &&
+      (purchases === "Todas" ||
+        (purchases === "12m"
+          ? ["activo-6m", "activo-12m"].includes(clientPurchaseState(client, today))
+          : purchases === "sin"
+            ? !client.contabilium?.ultimaCompra
+            : clientPurchaseState(client, today) === purchases)) &&
       (review === "Todos" ||
         (review === "Por validar" &&
           (!client.sourceType || client.sourceType === "A confirmar")) ||
@@ -57,7 +69,10 @@ function ClientsBase({ clients, query, setQuery, onOpenClient, onMergeClients, m
   const pages = Math.max(1, Math.ceil(visible.length / pageSize));
   const safePage = Math.min(page, pages);
   const paged = visible.slice((safePage - 1) * pageSize, safePage * pageSize);
-  useEffect(() => setPage(1), [query, family, portfolio, contact, review]);
+  useEffect(() => setPage(1), [query, family, portfolio, contact, review, purchases]);
+  // 3/12 (Felipe): las empresas sin mail ni teléfono se avisan para completarlas; no se bloquea nada.
+  const withoutContact = useMemo(() => clients.filter(lacksPhoneAndEmail).length, [clients]);
+  const fromContabilium = useMemo(() => clients.filter((client) => client.contabilium?.ultimaCompra).length, [clients]);
   return (
     <section className="panel">
       <div className="panel-head">
@@ -113,6 +128,16 @@ function ClientsBase({ clients, query, setQuery, onOpenClient, onMergeClients, m
           <option>Todos</option>
           <option>Con contacto</option>
           <option>Falta contacto</option>
+          <option>Sin mail ni teléfono</option>
+        </select></label>
+        <label className="filter-field"><span>Compras (Contabilium)</span>
+        <select value={purchases} onChange={(e) => { setPurchases(e.target.value); if (e.target.value !== "Todas") setReview("Todos"); }}>
+          <option value="Todas">Todas</option>
+          <option value="activo-6m">Últimos 6 meses</option>
+          <option value="12m">Últimos 12 meses</option>
+          <option value="activo-12m">Hace 6 a 12 meses</option>
+          <option value="perdido">Perdidos (más de 12 meses)</option>
+          <option value="sin">Sin compras registradas</option>
         </select></label>
         <button
           type="button"
@@ -122,6 +147,15 @@ function ClientsBase({ clients, query, setQuery, onOpenClient, onMergeClients, m
           Posibles duplicados · {duplicateCandidates.length}
         </button>
       </div>
+      {withoutContact > 0 && contact !== "Sin mail ni teléfono" && (
+        <div className="form-notice client-contact-notice">
+          <span>{withoutContact === 1 ? "1 empresa no tiene" : `${withoutContact} empresas no tienen`} ni mail ni teléfono. Completalos cuando puedas (al dar de alta una nueva ya se piden).</span>
+          <button type="button" className="secondary" onClick={() => { setContact("Sin mail ni teléfono"); setReview("Todos"); }}>Ver cuáles</button>
+        </div>
+      )}
+      {fromContabilium === 0 && purchases !== "Todas" && (
+        <p className="muted small">Todavía no hay datos de compras de Contabilium en tu cartera: se suman solos al abrir la app (Empresas → Directorio e importar muestra el estado).</p>
+      )}
       {showDuplicates && (
         <div className="duplicate-review">
           <div className="duplicate-summary">
@@ -230,7 +264,10 @@ function ClientsBase({ clients, query, setQuery, onOpenClient, onMergeClients, m
                       "Datos de contacto pendientes"}
                   </span>
                 </div>
-                <span>{client.family}</span>
+                <span>
+                  {client.family}
+                  {clientPurchaseState(client, today) ? <small className={`purchase-chip ${clientPurchaseState(client, today)}`} title={PURCHASE_STATES[clientPurchaseState(client, today)]}>{clientPurchaseState(client, today) === "perdido" ? "Perdido" : clientPurchaseState(client, today) === "activo-6m" ? "Compra ≤ 6 m" : "Compra 6-12 m"}</small> : null}
+                </span>
                 <span
                   className={`temp ${(client.temperature || "Tibio").toLowerCase()}`}
                 >
@@ -263,7 +300,7 @@ function ClientsBase({ clients, query, setQuery, onOpenClient, onMergeClients, m
           text={
             clients.length
               ? "No hay empresas que coincidan con estos filtros."
-              : "Todavía no cargaste ninguna empresa. Probá importar un CSV desde Datos → Importar clientes CSV."
+              : "Todavía no hay empresas. Los clientes de Contabilium se suman solos al abrir la app; también podés importar un CSV en Directorio e importar."
           }
         />
       )}

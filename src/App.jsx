@@ -108,6 +108,7 @@ const ShortcutsHelp = lazyNamed(() => import("./ShortcutsHelp"), "ShortcutsHelp"
 const QuickTour = lazyNamed(() => import("./QuickTour.jsx"), "QuickTour");
 import {
   clientSearchText,
+  withClientContact,
 } from "./client-contacts.mjs";
 import { shouldCreateFollowup } from "./followup-policy.mjs";
 import { useWorkspaceSync } from "./hooks/useWorkspaceSync";
@@ -118,6 +119,8 @@ import { useNavGroups } from "./hooks/useNavGroups";
 import { useSalesActions } from "./hooks/useSalesActions";
 import { useInboxActions } from "./hooks/useInboxActions";
 import { useRapypClients } from "./hooks/useRapypClients";
+import { useContabiliumClientsSync } from "./hooks/useContabiliumClientsSync";
+import { contactRequirementError } from "./contabilium-clients.mjs";
 import { useClientActions } from "./hooks/useClientActions";
 import { AppSidebar, NAV_GROUPS, NAV_ITEMS, PROFILE_GROUP, SECTION_TABS, sectionOf } from "./AppSidebar.jsx";
 import { SectionTabs } from "./SectionTabs.jsx";
@@ -315,6 +318,9 @@ export default function App() {
     return local ? local.replace(/\b\w/g, (c) => c.toUpperCase()) : "";
   }, [session?.user?.user_metadata?.full_name, signedEmail]);
   const isExpedition = previewAccess.role === "expedicion" || signedEmail.toLowerCase() === "expedicion@grupopoliplast.com.ar";
+  // 3/12 (Felipe): la cartera se alimenta sola de Contabilium (clientes_compras), sin importar CSV. Nunca borra ni pisa
+  // lo comercial; las diferencias fiscales se revisan en Empresas → Directorio e importar.
+  const contabiliumClients = useContabiliumClientsSync(onlineConfigured && session ? supabase : null, Boolean(onlineConfigured && session && remoteReady && !isExpedition && viewAllowed("clients")), data, setData);
   // 02/12 (Felipe: «al poner Ver como Expedición no nos deja cambiar a otro módulo»): el «¿Quién sos?» tapaba TODAS las
   // pantallas y parecía trabado. Ahora solo lo pide la cuenta real de expedición; un administrador que mira «como»
   // Expedición entra con su propio nombre (y puede elegir otro con «Cambiar»).
@@ -390,6 +396,7 @@ export default function App() {
   const [taskForm, setTaskForm] = useState(blankTask);
   const [editingInteractionId, setEditingInteractionId] = useState(null);
   const [form, setForm] = useState(blankInteraction);
+  const [interactionContactError, setInteractionContactError] = useState("");
   const [inboxDraft, setInboxDraft] = useState(null);
   const [query, setQuery] = useState("");
   const {
@@ -547,6 +554,12 @@ export default function App() {
         (client) =>
           client.company.toLowerCase() === form.company.trim().toLowerCase(),
       );
+    // 3/12 (Felipe): una empresa nueva se da de alta con al menos un teléfono o un mail.
+    if (!existing && !editingInteraction) {
+      const contactError = contactRequirementError({ phone: form.clientPhone, email: form.clientEmail });
+      if (contactError) { setInteractionContactError(contactError); return; }
+    }
+    setInteractionContactError("");
     const clientId = existing?.id || crypto.randomUUID();
     const client = {
       id: clientId,
@@ -571,9 +584,10 @@ export default function App() {
       lastContact: today(),
       updatedAt: stamp,
     };
+    const { clientPhone: _clientPhone, clientEmail: _clientEmail, ...formData } = form;
     const interaction = {
       ...editingInteraction,
-      ...form,
+      ...formData,
       stage: commercialStage(form.stage),
       temperature: existing?.temperature || form.temperature || "Tibio",
       id: editingInteraction?.id || crypto.randomUUID(),
@@ -605,7 +619,7 @@ export default function App() {
         ? data.clients.map((item) =>
             item.id === clientId ? { ...item, ...client } : item,
           )
-        : [...data.clients, client],
+        : [...data.clients, withClientContact({ ...client, source: "Alta en la app", createdAt: stamp }, { name: form.contact.trim(), phone: String(form.clientPhone || "").trim(), email: String(form.clientEmail || "").trim(), source: "Alta en la app" })],
       interactions: editingInteraction
         ? data.interactions.map((item) =>
             item.id === interaction.id ? interaction : item,
@@ -626,6 +640,7 @@ export default function App() {
   }, [setSelectedInteractionId]);
 
   function closeInteractionForm() {
+    setInteractionContactError("");
     setForm(blankInteraction());
     setEditingInteractionId(null);
     setShowForm(false);
@@ -1099,7 +1114,7 @@ export default function App() {
         )}
         {view === "clients" && clientsTab === "directorio" && (
           <Suspense fallback={<Splash text="Cargando…" />}>
-            <ClientsDataTools data={data} setData={setData} supabase={supabase} session={session} online={Boolean(onlineConfigured && session)} />
+            <ClientsDataTools data={data} setData={setData} supabase={supabase} session={session} online={Boolean(onlineConfigured && session)} contabiliumSync={contabiliumClients} isAdmin={isAdminUser} />
           </Suspense>
         )}
         {view === "clients" && clientsTab === "sinmail" && (
@@ -1272,6 +1287,8 @@ export default function App() {
         <InteractionForm
           form={form}
           setForm={setForm}
+          newCompany={!editingInteractionId && Boolean(form.company.trim()) && !data.clients.some((client) => client.company.toLowerCase() === form.company.trim().toLowerCase())}
+          contactError={interactionContactError}
           myChannels={myChannels}
           editing={Boolean(editingInteractionId)}
           onClose={closeInteractionForm}

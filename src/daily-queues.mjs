@@ -58,9 +58,11 @@ export function quoteMessage(client = {}, quote = {}, sender = '') {
 // o de la importación POLIOCHO).
 const crmIso = (value) => { const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(value || '').trim()); return match ? `${match[3]}-${match[2]}-${match[1]}` : (/^\d{4}-\d{2}-\d{2}/.test(String(value || '')) ? String(value).slice(0, 10) : ''); };
 export function infoFromCrm(client = {}, today) {
-  const last = [crmIso(client.lastPurchase), client.polio8?.invoiced !== false ? crmIso(client.polio8?.lastDate) : ''].filter(Boolean).sort().pop();
+  // 3/12: también la última compra que trae sola la sincronización de Contabilium (client.contabilium), así los «perdidos»
+  // (más de 12 meses sin comprar) entran a Reactivar aunque nadie haya cargado la última compra a mano.
+  const last = [crmIso(client.lastPurchase), client.polio8?.invoiced !== false ? crmIso(client.polio8?.lastDate) : '', crmIso(client.contabilium?.ultimaCompra)].filter(Boolean).sort().pop();
   if (!last) return null;
-  const count = Number(client.polio8?.documents) || Number(client.totalPurchases) || 0;
+  const count = Number(client.polio8?.documents) || Number(client.totalPurchases) || Number(client.contabilium?.comprasTotal) || 0;
   const daysSince = daysBetween(last, today);
   return { lastPurchase: last, daysSince, purchases24: count, purchaseCount: count, recurrent: count >= 3, big: false, total24: 0, quotes: [], status: daysSince <= 90 ? 'activo' : daysSince <= 365 ? 'dormido' : 'inactivo', fromCrm: true };
 }

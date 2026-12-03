@@ -104,7 +104,7 @@ describe("Clients.jsx - interacción real", () => {
     );
     assert.ok(
       screen.getByText(
-        "Todavía no cargaste ninguna empresa. Probá importar un CSV desde Datos → Importar clientes CSV.",
+        "Todavía no hay empresas. Los clientes de Contabilium se suman solos al abrir la app; también podés importar un CSV en Directorio e importar.",
       ),
     );
     assert.equal(
@@ -138,7 +138,7 @@ describe("Clients.jsx - interacción real", () => {
     assert.ok(screen.getByText("No hay empresas que coincidan con estos filtros."));
     assert.equal(
       screen.queryByText(
-        "Todavía no cargaste ninguna empresa. Probá importar un CSV desde Datos → Importar clientes CSV.",
+        "Todavía no hay empresas. Los clientes de Contabilium se suman solos al abrir la app; también podés importar un CSV en Directorio e importar.",
       ),
       null,
     );

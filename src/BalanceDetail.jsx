@@ -2,6 +2,7 @@
 // Facturación → Saldos y Gerencia → Saldos. Solo muestra lo que calculó src/client-balances.mjs.
 import { money } from "./billing-view.mjs";
 import { formatCuit, plural } from "./client-balances.mjs";
+import { bcraChip, bcraHeadline, bcraTone } from "./bcra-view.mjs";
 
 const shortDate = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}` : "—");
 
@@ -50,7 +51,7 @@ export function BalanceDetail({ client, cuit = "" }) {
 }
 
 /** Lista de clientes con saldo: cada fila se toca y abre el desglose. mode = "deben" | "favor". */
-export function BalanceList({ clients, cuits = null, mode = "deben", open = "", onToggle, companyLabel = (key) => key }) {
+export function BalanceList({ clients, cuits = null, bcra = null, mode = "deben", open = "", onToggle, companyLabel = (key) => key }) {
   return (
     <ul className="balance-list">
       {clients.map((client) => {
@@ -65,6 +66,7 @@ export function BalanceList({ clients, cuits = null, mode = "deben", open = "", 
               </span>
               <span className="balance-meta">
                 {mode === "deben" ? <><small>{plural(client.count, "comprobante", "comprobantes")}</small><small className={client.days > 60 ? "billing-due" : ""}>más viejo: {client.days} días</small></> : <small>a favor</small>}
+                {cuit && bcra?.get(cuit) && bcraChip(bcra.get(cuit)) ? <small className={`bcra-chip tone-${bcraTone(bcra.get(cuit))}`} title={`Central de Deudores del BCRA: ${bcraHeadline(bcra.get(cuit))}`}>{bcraChip(bcra.get(cuit))}</small> : null}
                 {client.stale ? <small className="balance-warn" title="Hay saldos que no se volvieron a leer de Contabilium en los últimos días">⚠ sin verificar</small> : null}
               </span>
               <BalanceAmounts amounts={mode === "deben" ? client.debe : client.favor} tone={mode === "favor" ? "good" : ""} />

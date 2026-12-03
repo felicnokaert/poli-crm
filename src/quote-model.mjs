@@ -10,14 +10,24 @@
 export const MODES = [['minorista', 'Minorista'], ['mayorista', 'Mayorista']];
 
 // rows: las de currentListPrices (gross, net, vat, from, to, wholesale, currency, list).
+// Regla ÚNICA de tramos (3/12, la usan Presupuestos, Mostrador y el motor de precios):
+// - Se elige la lista (minorista o mayorista); si el producto no tiene precio en esa lista, cae en la que haya (fallback).
+// - Tramo = el de «desde» más alto que no pase la cantidad. Si la cantidad cae en un hueco entre tramos (ej. 4,995 con
+//   tramos 1–4,99 y 5+), sigue valiendo el tramo de abajo, nunca el más barato.
+// - Si la cantidad NO llega al primer tramo con precio (0,5 kg con tramos desde 1), se cobra ese PRIMER tramo
+//   (belowMin). Antes pickRow tomaba el tramo más barato: 0,5 kg de R-11 salía a precio de tambor.
 export function pickRow(rows = [], mode = 'minorista', quantity = 1) {
   const wholesale = mode === 'mayorista';
   const candidates = rows.filter((row) => row.wholesale === wholesale);
-  const pool = candidates.length ? candidates : rows; // si no hay lista de ese tipo, cae en la que haya
-  const qty = Number(quantity) || 1;
-  const fits = pool.filter((row) => qty >= row.from && (row.to == null || qty <= row.to));
-  const chosen = (fits.length ? fits : pool).slice().sort((a, b) => b.from - a.from)[0] || null;
-  return chosen ? { ...chosen, fallback: !candidates.length } : null;
+  const pool = (candidates.length ? candidates : rows).filter((row) => Number(row.gross) > 0); // un precio 0 es «sin precio», nunca se cotiza gratis
+  if (!pool.length) return null;
+  const qty = Number(quantity) > 0 ? Number(quantity) : 1;
+  const from = (row) => Number(row.from) || 0;
+  const sorted = pool.slice().sort((a, b) => from(a) - from(b));
+  const reached = sorted.filter((row) => qty >= from(row) - 1e-9);
+  const inRange = reached.filter((row) => row.to == null || qty <= Number(row.to) + 1e-9);
+  const chosen = inRange.length ? inRange[inRange.length - 1] : reached.length ? reached[reached.length - 1] : sorted[0];
+  return { ...chosen, fallback: !candidates.length, belowMin: !reached.length };
 }
 
 // 02/12 (Felipe): la lista se elige ARRIBA para todo el presupuesto. Si un producto no tiene precio en esa lista

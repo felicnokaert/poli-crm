@@ -9,6 +9,7 @@ import { loadRules, ruleRows } from "./quote-rules.mjs";
 import { deleteShared, deleteTemplate, loadShared, readTemplates, saveShared, templateFrom } from "./quote-templates.mjs";
 import { STATUSES, contabiliumNumber, deleteQuote, existsInContabilium, linesFromItems, listQuotes, missingColumn, quoteNumber, quoteRow, saveContabiliumNumber, saveQuote, setQuoteStatus } from "./quote-store.js";
 import { OfflineNotice } from "./StateNotice.jsx";
+import QtyInput from "./QtyInput.jsx";
 import { quoteContact, quoteMailLink, quoteMessage, quoteWhatsappLink } from "./quote-send.mjs";
 import { COMPANIES, POINTS_OF_SALE, companyLabel } from "./billing-view.mjs";
 
@@ -480,7 +481,7 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
                   {(() => { const rare = rarePrice(line, dollar?.rate); return rare ? <span className="quote-warn small" title="Revisá el precio de lista o si el SKU es de otro tamaño o pack.">⚠ Precio raro: {rare.channel} {ars(rare.price)} contra la lista minorista {ars(rare.listArs)} ({String(rare.ratio).replace(".", ",")} veces)</span> : null; })()}
                 </div>
                 <div className="quote-line-controls">
-                  <input type="number" min="0" step="any" inputMode="decimal" aria-label="Cantidad" value={line.quantity} onChange={(event) => update(line.key, { quantity: Number(event.target.value) > 0 ? Number(event.target.value) : 1 })} />
+                  <QtyInput aria-label="Cantidad" value={line.quantity} onChange={(qty) => update(line.key, { quantity: qty })} />
                   <div className="quote-line-price">
                     <span>{line.row ? `${usd(line.row.gross)} c/u` : "—"}</span>
                     <strong>{usd(total.gross)}</strong>

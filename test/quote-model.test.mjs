@@ -46,3 +46,32 @@ test('Cotizador: ⚠ precio raro cuando ML o Shopify están a menos de la mitad 
   assert.equal(rarePrice({ rows, refs: { shopify: { price: 3000 } } }, 1000).channel, 'Shopify');
   assert.equal(rarePrice({ rows, refs: { ml: { price: 40000 } } }, null), null);
 });
+
+test('3/12: tramos — pickRow y pickTier son la MISMA regla (no cobra el tramo más barato si no llega al primero)', async () => {
+  const { pickTier } = await import('../src/resinplast-rules.mjs');
+  assert.equal(pickTier, pickRow);
+  const r = (from, gross, to = null, wholesale = false) => ({ from, to, gross, net: gross / 1.21, vat: 0.21, wholesale, currency: 'USD' });
+  const R11 = [r(1, 7.33, 4.99), r(5, 6.75, 9.99), r(10, 6.37, 24.99), r(25, 5.4, 219.99), r(220, 5.02)];
+  // 0,5 kg: antes salía a precio de tambor (5,02); ahora paga el primer tramo.
+  const half = pickRow(R11, 'minorista', 0.5);
+  assert.equal(half.gross, 7.33);
+  assert.equal(half.belowMin, true);
+  // Hueco entre tramos (4,995 con 1–4,99 y 5+): sigue el tramo de abajo, no el más barato.
+  assert.equal(pickRow(R11, 'minorista', 4.995).gross, 7.33);
+  assert.equal(pickRow(R11, 'minorista', 5).gross, 6.75);
+  assert.equal(pickRow(R11, 'minorista', 300).gross, 5.02);
+  // Cantidad 0, vacía o negativa = 1.
+  assert.equal(pickRow(R11, 'minorista', '').gross, 7.33);
+  assert.equal(pickRow(R11, 'minorista', -3).gross, 7.33);
+  // Tramos desordenados.
+  assert.equal(pickRow([r(25, 5.4), r(1, 7.33, 24.99)], 'minorista', 30).gross, 5.4);
+  assert.equal(pickRow([], 'minorista', 1), null);
+});
+
+test('3/12: un precio 0 de la lista es «sin precio» (no se cotiza gratis)', async () => {
+  const { currentListPrices } = await import('../src/assistant-prices.mjs');
+  const lists = [{ id: 'L', name: 'Catalogo', status: 'vigente', valid_from: '2026-01-01', currency: 'USD', vat_rate: null }];
+  const zero = currentListPrices({ variants: [{ id: 'v' }], prices: [{ variant_id: 'v', price_list_id: 'L', min_quantity: 1, amount: 0, status: 'confirmado' }], lists, today: '2026-12-03' });
+  assert.equal(zero.length, 0);
+  assert.equal(pickRow([{ from: 1, to: null, gross: 0, net: 0, vat: 0.21, wholesale: false }], 'minorista', 1), null);
+});

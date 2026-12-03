@@ -4084,7 +4084,9 @@ a.cobros-link { text-decoration: none; }
 .mostrador-complement .secondary { padding: 5px 9px; font-size: var(--fs-sm); }
 .mostrador-cobro { border-top: 1px dashed var(--color-border); padding-top: 8px; display: grid; gap: 6px; }
 .mostrador-cobro-ok { display: flex; align-items: center; gap: 6px; color: var(--color-success); font-weight: 700; }
-.mostrador-caja-totals { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.mostrador-caja-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.mostrador-cobro-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
+.mostrador-cobro-row .field { flex: 1 1 180px; min-width: 0; }
 .mostrador-caja-totals > div { display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-panel-bg); min-width: 0; }
 .mostrador-caja-totals strong { font-size: var(--fs-lg); overflow-wrap: anywhere; }
 .mostrador-jump { display: none; }

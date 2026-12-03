@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Banknote, CheckCircle2, ClipboardCopy, Info, MessageCircle, Minus, PackageCheck, Plus, RefreshCw, Search, Send, Trash2, X } from 'lucide-react';
 import { ClientPicker } from './QuoteBuilder.jsx';
+import QtyInput from './QtyInput.jsx';
 import { loadDollar } from './product-hub-data.js';
 import { loadStock, normCode, stockLabel } from './quote-stock.mjs';
 import { ars, usd } from './quote-model.mjs';
 import {
-  CAJA_MOSTRADOR, DEFAULT_FAMILY, DEFAULT_LINEA, ESTADOS, LINEAS, LIST_MODES, MEDIOS_PAGO, MOSTRADOR_COMPANIES, MOSTRADOR_DEPOSITO,
-  MOSTRADOR_FAMILIES, TIPOS_COMPROBANTE, addToCart, adjustedLines, arDay, asPriced, buildCobro, cajaMovimiento, cajaReport, canMove,
-  cartTotals, depotSummary, inbox, invoiceDefaults, invoiceMissing, invoiceText, lineaInfo, medioLabel, orderLines, pointLabel, pointsFor,
+  CAJAS_MOSTRADOR, DEFAULT_FAMILY, DEFAULT_LINEA, ESTADOS, LINEAS, LIST_MODES, MONEDAS_CAJA, MOSTRADOR_COMPANIES, MOSTRADOR_DEPOSITO,
+  MOSTRADOR_FAMILIES, TIPOS_COMPROBANTE, addToCart, adjustedLines, arDay, asPriced, buildCobro, cajaFor, cajaMovimiento, cajaReport, canMove,
+  cartTotals, depotSummary, inbox, invoiceDefaults, invoiceMissing, invoiceText, lineaInfo, medioLabel, montoLabel, orderLines, pointLabel, pointsFor,
   presupuestoText, removeFromCart, resolveCart, setQuantity, suggestedCobro,
 } from './mostrador.mjs';
 import { RESINPLAST_CATEGORIES, categoryTitle, packHint, resinplastCategory, resinplastInfo, suggestComplements } from './resinplast-rules.mjs';
@@ -17,8 +18,8 @@ import { createOrder, filterItems, insertCajaMovement, listOrders, loadCajas, lo
 // con el catálogo (Resinplast primero, con las subfamilias y reglas del cotizador de Resinplast), saca el presupuesto
 // para WhatsApp y lo manda al depósito de Mar del Plata. El depósito (Braian, usuario de expedición) responde «Todo ok»
 // o «Faltantes» desde Entregas (app de conteo); el comercial acepta y queda «Listo para facturar». La factura o la COT
-// se carga A MANO en Contabilium con el detalle que arma acá (la app no escribe en Contabilium). El cobro se anota en
-// la caja (Cobros → Cajas si la caja existe; si no, queda en el pedido y en «Caja»).
+// se carga A MANO en Contabilium con el detalle que arma acá (la app no escribe en Contabilium). El cobro es solo en
+// efectivo, en pesos o en dólares, y va a la caja de esa moneda (Cobros → Cajas si existe; si no, queda en el pedido).
 // Solo administradores y quien tenga tildado Ventas → Mostrador. Plan: docs/MOSTRADOR_PLAN_2026-12-03.md.
 const VIEWS = [['vender', 'Vender'], ['pedidos', 'Mis pedidos'], ['caja', 'Caja']];
 const SHOWN = 40;
@@ -76,7 +77,7 @@ export default function Mostrador({ supabase = null, clients = [], sellerName = 
     return true;
   };
 
-  // Cobro: si la caja elegida existe en Cobros → Cajas, se registra el movimiento ahí; siempre queda en el pedido.
+  // Cobro: si la caja de esa moneda existe en Cobros → Cajas, se registra el movimiento ahí; siempre queda en el pedido.
   const saveCobro = async (order, cobro, caja) => {
     let final = cobro;
     let aviso = '';
@@ -85,7 +86,7 @@ export default function Mostrador({ supabase = null, clients = [], sellerName = 
       if (movement.error) aviso = `El cobro quedó en el pedido, pero no se pudo anotar en la caja «${caja.nombre}»: ${movement.error}`;
       else final = { ...cobro, movimiento_id: movement.id };
     }
-    const ok = await save(order, { cobro: final }, `Cobró ${pesos(final.monto)} · ${medioLabel(final.medio)} · ${final.caja}`);
+    const ok = await save(order, { cobro: final }, `Cobró ${montoLabel(final.monto, final.moneda)} en efectivo · ${final.caja}`);
     if (ok && aviso) setNotice(aviso);
     return ok;
   };
@@ -240,7 +241,7 @@ function SellView({ supabase, clients, lists, rate, stock, who, tableMissing, on
                   </div>
                   <div className="mostrador-qty">
                     <button type="button" className="secondary" aria-label="Uno menos" onClick={() => setCart((current) => setQuantity(current, line.key, line.quantity - 1))}><Minus size={14}/></button>
-                    <input type="number" min="0" step="any" value={line.quantity} aria-label={`Cantidad de ${line.name}`} onChange={(event) => setCart((current) => setQuantity(current, line.key, event.target.value))}/>
+                    <QtyInput value={line.quantity} aria-label={`Cantidad de ${line.name}`} onChange={(qty) => setCart((current) => setQuantity(current, line.key, qty))}/>
                     <button type="button" className="secondary" aria-label="Uno más" onClick={() => setCart((current) => setQuantity(current, line.key, line.quantity + 1))}><Plus size={14}/></button>
                     <button type="button" className="danger-link" aria-label={`Quitar ${line.name}`} onClick={() => setCart((current) => removeFromCart(current, line.key))}><Trash2 size={14}/></button>
                   </div>
@@ -396,19 +397,24 @@ function InvoicePanel({ order, rate, onSave }) {
 }
 
 function CobroDone({ cobro }) {
-  return <p className="mostrador-cobro-ok small"><Banknote size={14}/> Cobrado {pesos(cobro.monto)} · {medioLabel(cobro.medio)} · {cobro.caja}{cobro.movimiento_id ? ' (anotado en Cobros)' : ''}{cobro.by ? ` · ${cobro.by}` : ''}</p>;
+  const medio = cobro.medio && cobro.medio !== 'efectivo' ? ` · ${medioLabel(cobro.medio)}` : ' · efectivo';
+  return <p className="mostrador-cobro-ok small"><Banknote size={14}/> Cobrado {montoLabel(cobro.monto, cobro.moneda)}{medio} · {cobro.caja}{cobro.movimiento_id ? ' (anotado en Cobros)' : ''}{cobro.by ? ` · ${cobro.by}` : ''}</p>;
 }
 
 function CobroPanel({ order, rate, cajas, who, onCobro }) {
-  const suggested = suggestedCobro(order, rate);
-  const [medio, setMedio] = useState('efectivo');
+  const [moneda, setMoneda] = useState('ARS');
+  const suggested = suggestedCobro(order, rate, moneda);
   const [monto, setMonto] = useState(suggested ? String(suggested) : '');
-  const [cajaKey, setCajaKey] = useState('');
+  const [touched, setTouched] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const caja = cajas.find((item) => item.id === cajaKey) || null;
+  const caja = cajaFor(cajas, moneda);
+  const pickMoneda = (next) => {
+    setMoneda(next);
+    if (!touched) { const value = suggestedCobro(order, rate, next); setMonto(value ? String(value) : ''); }
+  };
   const submit = async () => {
-    const result = buildCobro({ medio, monto, caja: caja?.nombre || CAJA_MOSTRADOR, cajaId: caja?.id || null, by: who });
+    const result = buildCobro({ moneda, monto, cajaId: caja?.id || null, rate, by: who });
     if (result.error) { setError(result.error); return; }
     setError(''); setBusy(true);
     await onCobro(order, result.cobro, caja);
@@ -416,13 +422,14 @@ function CobroPanel({ order, rate, cajas, who, onCobro }) {
   };
   return (
     <div className="mostrador-cobro">
-      <strong>Cobro en caja</strong>
-      <div className="mostrador-row3">
-        <label className="field">Medio<select value={medio} onChange={(event) => setMedio(event.target.value)}>{MEDIOS_PAGO.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
-        <label className="field">Monto en pesos<input value={monto} onChange={(event) => setMonto(event.target.value)} inputMode="decimal" placeholder={suggested ? String(suggested) : 'Ej.: 150000'}/></label>
-        <label className="field">Caja<select value={cajaKey} onChange={(event) => setCajaKey(event.target.value)}><option value="">{CAJA_MOSTRADOR}</option>{cajas.map((item) => <option key={item.id} value={item.id}>{item.nombre} (Cobros)</option>)}</select></label>
+      <strong>Cobro en caja · efectivo</strong>
+      <div className="mostrador-cobro-row">
+        <div className="mostrador-chips" role="group" aria-label="Moneda">
+          {MONEDAS_CAJA.map(([id, label]) => <button key={id} type="button" className={`mostrador-chip${moneda === id ? ' is-on' : ''}`} aria-pressed={moneda === id} onClick={() => pickMoneda(id)}>{label}</button>)}
+        </div>
+        <label className="field">Monto en {moneda === 'USD' ? 'dólares' : 'pesos'}<input value={monto} onChange={(event) => { setMonto(event.target.value); setTouched(true); }} inputMode="decimal" placeholder={suggested ? String(suggested) : (moneda === 'USD' ? 'Ej.: 120' : 'Ej.: 150000')}/></label>
       </div>
-      {!caja ? <p className="muted small">Queda anotado en el pedido y en la pestaña Caja. Cuando exista la caja en Cobros → Cajas, elegila acá y se anota también allá.</p> : null}
+      <p className="muted small">Va a «{CAJAS_MOSTRADOR[moneda]}»{caja ? ' y se anota también en Cobros → Cajas.' : '. Queda en el pedido y en la pestaña Caja (la caja todavía no existe en Cobros).'}{moneda === 'USD' && rate ? ` Total al dólar BNA ${pesos(rate)}.` : ''}</p>
       {error ? <p className="form-warning small" role="alert">{error}</p> : null}
       <div className="mostrador-actions"><button type="button" className="primary" disabled={busy} onClick={submit}><Banknote size={15}/> {busy ? 'Guardando…' : 'Registrar cobro'}</button></div>
     </div>
@@ -441,27 +448,27 @@ function CajaView({ orders, cajas }) {
   const [period, setPeriod] = useState('hoy');
   const [desde, hasta] = rangeFor(period);
   const report = useMemo(() => cajaReport(orders, desde, hasta), [orders, desde, hasta]);
+  const enCobros = MONEDAS_CAJA.filter(([id]) => cajaFor(cajas, id)).length;
   return (
     <section className="panel">
       <div className="panel-head">
-        <div><span className="eyebrow">Caja de mostrador</span><h2>Lo cobrado</h2><p>Cobros registrados en los pedidos de mostrador, por día y por medio de pago. {cajas.length ? 'Los que van a una caja de Cobros también figuran allá.' : `Sin cajas en Cobros: todo queda en «${CAJA_MOSTRADOR}».`}</p></div>
+        <div><span className="eyebrow">Caja de mostrador · efectivo</span><h2>Lo cobrado</h2><p>Cobros en efectivo de los pedidos de mostrador, por moneda y por día. {enCobros ? 'Los que van a una caja de Cobros también figuran allá.' : 'Las cajas todavía no existen en Cobros: todo queda en los pedidos.'}</p></div>
         <div className="mostrador-chips" role="group" aria-label="Período">
           {PERIODS.map(([id, label]) => <button key={id} type="button" className={`mostrador-chip${period === id ? ' is-on' : ''}`} aria-pressed={period === id} onClick={() => setPeriod(id)}>{label}</button>)}
         </div>
       </div>
       <div className="mostrador-caja-totals">
-        <div><span className="muted small">Total</span><strong>{pesos(report.total)}</strong></div>
-        {MEDIOS_PAGO.map(([id, label]) => <div key={id}><span className="muted small">{label}</span><strong>{pesos(report.porMedio[id])}</strong></div>)}
+        {MONEDAS_CAJA.map(([id]) => <div key={id}><span className="muted small">{CAJAS_MOSTRADOR[id]}</span><strong>{montoLabel(report.porMoneda[id].total, id)}</strong><span className="muted small">{report.porMoneda[id].cantidad} cobro{report.porMoneda[id].cantidad === 1 ? '' : 's'}</span></div>)}
       </div>
       {!report.rows.length ? <p className="muted">No hay cobros en este período.</p> : (
         <>
           {report.dias.length > 1 ? (
             <ul className="mostrador-order-lines">
-              {report.dias.map((day) => <li key={day.dia}><span>{day.dia.split('-').reverse().join('/')} · {day.cantidad} cobro{day.cantidad === 1 ? '' : 's'}</span><strong>{pesos(day.total)}</strong></li>)}
+              {report.dias.map((day) => <li key={day.dia}><span>{day.dia.split('-').reverse().join('/')} · {day.cantidad} cobro{day.cantidad === 1 ? '' : 's'}</span><strong>{[day.ARS ? montoLabel(day.ARS, 'ARS') : '', day.USD ? montoLabel(day.USD, 'USD') : ''].filter(Boolean).join(' · ')}</strong></li>)}
             </ul>
           ) : null}
           <ul className="mostrador-order-lines">
-            {report.rows.map((row) => <li key={row.id}><span>N° {row.numero} · {row.cliente} <span className="muted small">{when(row.at)} · {medioLabel(row.medio)} · {row.caja}</span></span><strong>{pesos(row.monto)}</strong></li>)}
+            {report.rows.map((row) => <li key={row.id}><span>N° {row.numero} · {row.cliente} <span className="muted small">{when(row.at)} · {row.medio && row.medio !== 'efectivo' ? medioLabel(row.medio) : 'Efectivo'} · {row.caja}</span></span><strong>{montoLabel(row.monto, row.moneda)}</strong></li>)}
           </ul>
         </>
       )}

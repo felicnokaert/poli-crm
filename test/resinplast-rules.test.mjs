@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WHOLESALE_THRESHOLD_USD, autoList, packHint, pickTier, resinplastCategory, resinplastInfo, resinplastQuoteText, suggestComplements } from '../src/resinplast-rules.mjs';
-import { invoiceDefaults, resolveCart, buildCobro, cajaReport, cajaMovimiento, pointLabel, presupuestoText } from '../src/mostrador.mjs';
+import { CAJAS_MOSTRADOR, invoiceDefaults, resolveCart, buildCobro, cajaFor, cajaReport, cajaMovimiento, pointLabel, presupuestoText, suggestedCobro } from '../src/mostrador.mjs';
 
 const row = (from, gross, wholesale = false, to = null) => ({ from, to, gross, net: gross / 1.21, vat: 0.21, wholesale, currency: 'USD', list: wholesale ? 'May' : 'Min' });
 const R11 = [row(1, 7.33, false, 4.99), row(5, 6.75, false, 9.99), row(10, 6.37, false, 24.99), row(25, 5.4, false, 219.99), row(220, 5.02), row(1, 4.3, true)];
@@ -62,25 +62,47 @@ test('línea → empresa y punto de venta; cobro y caja', () => {
   assert.deepEqual(invoiceDefaults('imperpur'), { unidad: 'FOAMFACTORY', punto_venta: '0008', aConfirmar: true });
   assert.equal(pointLabel('FOAMFACTORY', '0008'), '0008 · a confirmar');
   assert.equal(pointLabel('POLIPLAST', '0011'), '0011 · FE Resinplast');
-  assert.ok(buildCobro({ medio: 'cheque', monto: 10 }).error);
-  assert.ok(buildCobro({ medio: 'efectivo', monto: '0' }).error);
-  assert.equal(buildCobro({ medio: 'efectivo', monto: '1.234.567,89' }).cobro.monto, 1234567.89);
-  assert.equal(buildCobro({ medio: 'tarjeta', monto: '1500.5' }).cobro.monto, 1500.5);
+  // 3/12 (Felipe): solo efectivo, caja en pesos o en dólares.
+  assert.ok(buildCobro({ moneda: 'EUR', monto: 10 }).error);
+  assert.ok(buildCobro({ moneda: 'ARS', monto: '0' }).error);
+  const ars = buildCobro({ moneda: 'ARS', monto: '1.234.567,89' }).cobro;
+  assert.equal(ars.monto, 1234567.89);
+  assert.equal(ars.medio, 'efectivo');
+  assert.equal(ars.caja, CAJAS_MOSTRADOR.ARS);
+  assert.equal(buildCobro({ moneda: 'ARS', monto: '1.500.000' }).cobro.monto, 1500000);
+  const dol = buildCobro({ moneda: 'USD', monto: '120,5', rate: 1500 }).cobro;
+  assert.equal(dol.monto, 120.5);
+  assert.equal(dol.caja, 'Caja Resinplast MdP (dólares)');
+  assert.equal(dol.tipo_cambio, 1500);
+  const order = { lineas: [{ quantity: 2, gross: 12.1, net: 10, vat: 0.21 }] };
+  assert.equal(suggestedCobro(order, 1000, 'USD'), 24.2);
+  assert.equal(suggestedCobro(order, 1000, 'ARS'), 24200);
+  assert.equal(suggestedCobro(order, null, 'ARS'), null);
   const at = '2026-12-03T14:00:00Z';
   const orders = [
-    { id: '1', numero: 1, cliente: 'A', estado: 'facturado', cobro: { medio: 'efectivo', monto: 1000, caja: 'Caja', at } },
-    { id: '2', numero: 2, cliente: 'B', estado: 'confirmado', cobro: { medio: 'transferencia', monto: 500, caja: 'Caja', at } },
-    { id: '3', numero: 3, cliente: 'C', estado: 'cancelado', cobro: { medio: 'efectivo', monto: 9, caja: 'Caja', at } },
-    { id: '4', numero: 4, cliente: 'D', estado: 'facturado', cobro: { medio: 'efectivo', monto: 70, caja: 'Caja', at: '2026-12-01T14:00:00Z' } },
+    { id: '1', numero: 1, cliente: 'A', estado: 'facturado', cobro: { medio: 'efectivo', moneda: 'ARS', monto: 1000, caja: 'Caja', at } },
+    { id: '2', numero: 2, cliente: 'B', estado: 'confirmado', cobro: { medio: 'efectivo', moneda: 'USD', monto: 50.25, caja: 'Caja', at } },
+    { id: '3', numero: 3, cliente: 'C', estado: 'cancelado', cobro: { medio: 'efectivo', moneda: 'ARS', monto: 9, caja: 'Caja', at } },
+    { id: '4', numero: 4, cliente: 'D', estado: 'facturado', cobro: { medio: 'transferencia', monto: 70, caja: 'Caja', at: '2026-12-01T14:00:00Z' } },
   ];
   const report = cajaReport(orders, '2026-12-03', '2026-12-03');
-  assert.equal(report.total, 1500);
-  assert.equal(report.porMedio.efectivo, 1000);
-  assert.equal(cajaReport(orders, '2026-12-01', '2026-12-03').dias.length, 2);
+  assert.equal(report.porMoneda.ARS.total, 1000);
+  assert.equal(report.porMoneda.USD.total, 50.25);
+  const week = cajaReport(orders, '2026-12-01', '2026-12-03');
+  assert.equal(week.dias.length, 2);
+  assert.equal(week.porMoneda.ARS.total, 1070); // un cobro viejo sin moneda cuenta como pesos
+  const cajas = [{ id: 'p', nombre: 'Caja Resinplast MdP (pesos)', moneda: 'ARS' }, { id: 'd', nombre: 'caja resinplast mdp (dolares)', moneda: 'USD' }];
+  assert.equal(cajaFor(cajas, 'ARS').id, 'p');
+  assert.equal(cajaFor(cajas, 'USD').id, 'd');
+  assert.equal(cajaFor([{ id: 'x', nombre: 'Otra', moneda: 'ARS' }], 'ARS'), null);
   assert.equal(cajaMovimiento({ numero: 1 }, { monto: 10 }, null), null);
-  assert.equal(cajaMovimiento({ numero: 1 }, { monto: 10 }, { id: 'c', moneda: 'USD' }), null);
-  const mov = cajaMovimiento({ numero: 5, cliente: 'Z' }, { monto: 10, medio: 'efectivo' }, { id: 'c', moneda: 'ARS' }, { today: '2026-12-03' });
+  assert.equal(cajaMovimiento({ numero: 1 }, { monto: 10, moneda: 'ARS' }, { id: 'c', moneda: 'USD' }), null);
+  const mov = cajaMovimiento({ numero: 5, cliente: 'Z' }, { monto: 10, moneda: 'ARS' }, { id: 'c', moneda: 'ARS' }, { today: '2026-12-03' });
   assert.equal(mov.concepto, 'cobro');
   assert.equal(mov.importe, 10);
-  assert.match(mov.descripcion, /Mostrador N° 5 · Efectivo/);
+  assert.equal(mov.tipo_cambio, null);
+  assert.match(mov.descripcion, /Mostrador N° 5 · Efectivo pesos/);
+  const movUsd = cajaMovimiento({ numero: 6 }, dol, { id: 'd', moneda: 'USD' }, { today: '2026-12-03' });
+  assert.equal(movUsd.importe, 120.5);
+  assert.equal(movUsd.tipo_cambio, 1500);
 });

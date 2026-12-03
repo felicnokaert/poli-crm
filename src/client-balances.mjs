@@ -8,7 +8,8 @@
 //   (127 de 127): ya están aplicadas, no cuentan.
 // - `asociado` (raw.IdComprobanteAsociado) dice qué factura anula la nota de crédito: esa factura deja de contarse.
 // - Factura, débito o COT con saldo negativo = el cliente pagó de más (a favor).
-// - Pesos y dólares no se suman. El «equivalente en dólares» pasa cada comprobante en pesos al dólar de ESE comprobante
+// - Pesos y dólares no se suman en una misma columna; lo que sobra de un crédito en una moneda compensa deudas de la otra
+//   al dólar de cada comprobante (03/12). El «equivalente en dólares» pasa cada comprobante en pesos al dólar de ESE comprobante
 //   (TipoDeCambio), que es como arma Contabilium su cuenta corriente en U$S.
 // - El saldo de un comprobante se lee cuando se copia: `synced_at` dice de cuándo es. Si es viejo puede estar ya cobrado.
 import { isDraftComprobante } from './contabilium-draft.mjs';
@@ -72,6 +73,19 @@ export function clientBalances(rows = [], { today = '' } = {}) {
       debt.notes.push(`${whole ? (amount >= debt.saldo - MIN ? 'Anulada' : 'Cancelada') : 'Descontado'} por ${label(credit)}`);
       credit.notes.push(`Aplicada a ${label(debt)}`);
     };
+    const backTo = (usd, item) => (item.currency === 'USD' ? usd : usd * Number(item.tc));
+    const applyCross = (credit, debt) => {
+      const creditUsd = toUsd(credit.left, credit.currency, credit.tc);
+      const debtUsd = toUsd(debt.left, debt.currency, debt.tc);
+      if (creditUsd === null || debtUsd === null) return; // sin dólar del comprobante no se puede convertir
+      const usd = Math.min(creditUsd, debtUsd);
+      if (usd <= 0) return;
+      // Tolerancia de medio dólar: al convertir con dos tipos de cambio quedan centavos sueltos.
+      debt.left = debtUsd - usd <= MIN ? 0 : round2(debt.left - backTo(usd, debt));
+      credit.left = creditUsd - usd <= MIN ? 0 : round2(credit.left - backTo(usd, credit));
+      debt.notes.push(`${debt.left <= MIN ? 'Compensada' : 'Descontado'} con ${label(credit)} (otra moneda, al dólar de cada comprobante)`);
+      credit.notes.push(`Aplicada a ${label(debt)} (otra moneda)`);
+    };
     // 1) la nota de crédito anula SU factura; 2) lo que sobra (y los pagos de más) descuenta de lo más viejo, misma moneda.
     for (const credit of client.credits) {
       if (!credit.asociado) continue;
@@ -82,6 +96,15 @@ export function clientBalances(rows = [], { today = '' } = {}) {
       for (const debt of client.debts) {
         if (credit.left <= MIN) break;
         if (debt.currency === credit.currency && debt.left > MIN) apply(credit, debt);
+      }
+    }
+    // 3) (03/12) Lo que sigue sobrando compensa deudas de la OTRA moneda, al dólar de cada comprobante (como arma
+    //    Contabilium la cuenta corriente en U$S). Ej.: una NCT en dólares que anuló una factura vieja en pesos, o una NCT
+    //    en pesos contra facturas en dólares: antes quedaban «debe $X» y «a favor U$S X» a la vez, sin compensar.
+    for (const credit of client.credits) {
+      for (const debt of client.debts) {
+        if (credit.left <= MIN) break;
+        if (debt.currency !== credit.currency && debt.left > MIN) applyCross(credit, debt);
       }
     }
     const debe = zero(); const favor = zero(); const cot = zero();

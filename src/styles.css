@@ -3746,4 +3746,36 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .rrhh-saldo { gap: 2px 8px; }
   .rrhh-saldo small { display: none; }
   .rrhh-talles { grid-template-columns: minmax(0, 1fr); }
+/* Gerencia → Comisiones (3/12) */
+.comisiones .comis-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-bottom: 8px; }
+.comisiones .comis-field { display: grid; gap: 4px; font-size: var(--fs-sm); min-width: 0; }
+.comisiones .comis-field > span { font-weight: 700; color: var(--color-text-gray); font-size: var(--fs-xs); }
+.comisiones .comis-field input, .comisiones .comis-field select { min-width: 0; width: 100%; }
+.comisiones .comis-chip { display: inline-block; padding: 2px 8px; margin: 1px 4px 1px 0; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; background: var(--color-bg-soft); color: var(--color-text-mid); }
+.comisiones .comis-chip.is-ok { background: var(--color-success-bg); color: var(--color-green-text); }
+.comisiones .comis-chip.is-warn { background: var(--color-amber-bg); color: var(--color-amber-text); }
+.comisiones .comis-chip.is-bad { background: var(--color-danger-bg); color: var(--color-danger-text); }
+.comisiones .comis-link { background: none; border: 0; padding: 0; font: inherit; font-weight: 800; color: var(--color-teal-strong); cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+.comisiones .comis-table tr.is-open td { background: var(--color-bg-soft); }
+.comisiones .comis-h3 { margin: 14px 0 4px; font-size: var(--fs-base); }
+.comisiones .comis-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+.comisiones .comis-schemes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 8px; }
+.comisiones .comis-scheme { display: grid; gap: 6px; align-content: start; padding: 12px; border: 1px solid var(--color-border-light); border-radius: var(--radius-md); min-width: 0; overflow-wrap: anywhere; }
+.comisiones .comis-scheme.is-off { opacity: 0.6; }
+.comisiones .comis-scheme p { margin: 0; }
+.comisiones .comis-scheme > button { justify-self: start; }
+.comisiones .comis-form { display: grid; gap: 10px; padding: 12px; margin: 8px 0; border: 1px solid var(--color-border-light); border-radius: var(--radius-md); grid-column: 1 / -1; min-width: 0; }
+.comisiones .comis-form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.comisiones .comis-fieldset { border: 1px solid var(--color-border-light); border-radius: var(--radius-md); padding: 8px 10px; margin: 0; min-width: 0; }
+.comisiones .comis-fieldset legend { font-size: var(--fs-xs); font-weight: 700; color: var(--color-text-gray); padding: 0 4px; }
+.comisiones .comis-checks { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--fs-sm); }
+.comisiones .comis-checks label { display: inline-flex; gap: 6px; align-items: center; }
+.comisiones .comis-rule { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.5fr) 90px auto; gap: 6px; align-items: center; margin-bottom: 6px; }
+.comisiones .comis-detail .panel-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+@media (max-width: 760px) {
+  .comisiones .comis-rule { grid-template-columns: minmax(0, 1fr) 80px; }
+  .comisiones .comis-rule input[aria-label="Valor"] { grid-column: 1 / -1; grid-row: 2; }
+  .comisiones .comis-toolbar > * { flex: 1 1 100%; }
+  .comisiones .comis-actions > button { flex: 1 1 auto; }
+  .comisiones .comis-chip { align-self: flex-start; }
 }

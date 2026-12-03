@@ -9,7 +9,7 @@ import { diagnosticar } from "./logistica/reclamos-causas.mjs";
 import { cargarTamboresMaquinas } from "./tambores-datos.js";
 import { contabiliumIndex } from "./stock-sheet.mjs";
 import { pricesBySku } from "./stock-prices.mjs";
-import { salesRowsFromBreakdown, salesBreakdown, monthlyFromItems, tablaStock } from "./gerencia-model.mjs";
+import { salesRowsFromBreakdown, salesBreakdown, sellersFromSalesRows, monthlyFromItems, tablaStock } from "./gerencia-model.mjs";
 
 const TTL = 5 * 60 * 1000;
 // Dólar BNA (el mismo /api/dolar de Productos y Stock).
@@ -39,8 +39,8 @@ export const loadPeriodSales = (supabase, { from, to }) => remember(`gerencia:ve
 // Ventas agrupadas en la base (función gerencia_ventas, migración 20261203_gerencia_rapida.sql): ~30 filas en vez de
 // miles de renglones. Sin la migración, se calcula en el navegador con lo mismo de siempre (mismas filas, mismo criterio).
 const MISSING_FN = /PGRST202|42883|could not find the function|does not exist/i;
-let rpcState = { ventas: null, mensual: null };
-export function resetGerenciaRpc() { rpcState = { ventas: null, mensual: null }; }
+let rpcState = { ventas: null, mensual: null, clientes: null };
+export function resetGerenciaRpc() { rpcState = { ventas: null, mensual: null, clientes: null }; }
 async function tryRpc(kind, supabase, name, args) {
   if (rpcState[kind] === false || typeof supabase?.rpc !== "function") return null;
   try {
@@ -63,13 +63,38 @@ export const loadVentasResumen = (supabase, { from, to }, { marked = null } = {}
   return { rows: salesRowsFromBreakdown(salesBreakdown(sales, { marked })), source: "app" };
 }, { ttlMs: TTL });
 
+// Nombres y mails de los IDVendedor (crm_system_status 'contabilium-vendedores'). Una lectura cada 10 minutos.
+export const loadSellerNames = (supabase) => remember("gerencia:vendedores-nombres", async () => {
+  try {
+    const { data } = await supabase.from("crm_system_status").select("detail").eq("key", "contabilium-vendedores").maybeSingle();
+    return { names: data?.detail?.names || {}, emails: data?.detail?.emails || {} };
+  } catch { return { names: {}, emails: {} }; }
+}, { ttlMs: 10 * 60 * 1000 });
+
+/** 03/12 (velocidad): «Ventas → Por vendedor» con la función de la base (las mismas ~30 filas que el Resumen, y la
+ *  comparte si ya se leyó) en vez de comprobantes y renglones. null si la base todavía no tiene las funciones. */
+export const loadSellersFast = (supabase, { from, to }) => remember(`gerencia:vendedores-rapido:${from}:${to}`, async () => {
+  const rows = await tryRpc("ventas", supabase, "gerencia_ventas", { desde: from, hasta: to });
+  if (!rows) return null;
+  const [clientes, { names, emails }] = await Promise.all([
+    tryRpc("clientes", supabase, "gerencia_vendedores_clientes", { desde: from, hasta: to }).catch(() => null),
+    loadSellerNames(supabase),
+  ]);
+  const built = sellersFromSalesRows(rows, clientes || [], names);
+  // El Resumen puede usar estas mismas filas (mismo período): no se vuelven a pedir.
+  remember(`gerencia:ventas-resumen:${from}:${to}`, () => ({ rows: rows.map((row) => ({ ...row, usd: Number(row.usd) || 0, ars: Number(row.ars) || 0, comprobantes: Number(row.comprobantes) || 0, sin_detalle: Number(row.sin_detalle) || 0 })), source: "base" }), { ttlMs: TTL });
+  return { ...built, names, emails, fast: true };
+}, { ttlMs: TTL });
+
 /** Ventas en dólares por mes y canal (mini gráficos): [{ mes: 'AAAA-MM', canal, usd }]. Sin la función de la base se
  *  calcula con los renglones del período (más lento: se pide después de mostrar los números). */
 export const loadVentasMensual = (supabase, { from, to }) => remember(`gerencia:ventas-mes:${from}:${to}`, async () => {
   const rows = await tryRpc("mensual", supabase, "gerencia_ventas_mensual", { desde: from, hasta: to });
   if (rows) return rows.map((row) => ({ mes: String(row.mes), canal: row.canal, usd: Number(row.usd) || 0 }));
-  const sales = await loadSellerStats(supabase, { from, to, withDates: true });
-  return monthlyFromItems(sales);
+  // Sin la función: solo los renglones con lo justo (sin comprobantes ni el JSON de cada uno). Para las barras alcanza:
+  // la factura de Mercado Libre trae canal 'ml' en el renglón; lo de Shopify queda como Directa hasta la migración.
+  const items = await readPages(() => supabase.from("contabilium_items").select("company,comprobante_id,fecha,codigo,nombre,signo,neto_usd,canal").gte("fecha", from).lte("fecha", to).order("fecha").order("comprobante_id"));
+  return monthlyFromItems({ comprobantes: [], items });
 }, { ttlMs: 30 * 60 * 1000 });
 
 /** Avance del relleno histórico de renglones (crm_system_status 'contabilium-historico'). */

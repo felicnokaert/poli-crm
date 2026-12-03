@@ -418,6 +418,7 @@
 :root[data-theme="dark"] .topbar .top-actions .icon-button:focus-visible { background: #1c1c1f; }
 :root[data-theme="dark"] .topbar .top-actions .profile-pill { background: #1c1c1f; }
 :root[data-theme="dark"] .viewas-strip { background: #1c1c1f; }
+:root[data-theme="dark"] .clasif-noprod { background: #1c1c1f; }
 :root[data-theme="dark"] .clasif-masivo { background: #26262a; }
 :root[data-theme="dark"] .clasif-chip { background: #26262a; }
 :root[data-theme="dark"] .gerencia-kpi { background: #1c1c1f; }
@@ -1054,6 +1055,7 @@
   :root:not([data-theme="light"]) .topbar .top-actions .icon-button:focus-visible { background: #1c1c1f; }
   :root:not([data-theme="light"]) .topbar .top-actions .profile-pill { background: #1c1c1f; }
   :root:not([data-theme="light"]) .viewas-strip { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .clasif-noprod { background: #1c1c1f; }
   :root:not([data-theme="light"]) .clasif-masivo { background: #26262a; }
   :root:not([data-theme="light"]) .clasif-chip { background: #26262a; }
   :root:not([data-theme="light"]) .gerencia-kpi { background: #1c1c1f; }

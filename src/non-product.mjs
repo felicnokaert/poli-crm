@@ -58,3 +58,12 @@ export const isNotSale = (line, marked = null) => { const kind = nonProductKind(
 
 /** Filas de stock_sku_config → Set de SKU marcados como «No es producto». */
 export const markedNonProducts = (config = []) => new Set((config || []).filter((row) => row?.tipo === 'no_producto').map((row) => clean(row.sku)));
+
+/** Lista central (Stock → Clasificar): los códigos fijos y los marcados en stock_sku_config (Map sku → fila).
+ *  [{ sku, clase, origen: 'fijo' | 'marcado' }], ordenada por código. */
+export function nonProductList(config = new Map()) {
+  const out = new Map();
+  for (const [sku, clase] of NON_PRODUCT_CODES) out.set(sku, { sku, clase, origen: 'fijo' });
+  for (const [sku, fila] of config || []) if (fila?.tipo === 'no_producto' && !out.has(clean(sku))) out.set(clean(sku), { sku: clean(sku), clase: 'servicio', origen: 'marcado' });
+  return [...out.values()].sort((a, b) => a.sku.localeCompare(b.sku));
+}

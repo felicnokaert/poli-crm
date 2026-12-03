@@ -41,7 +41,8 @@ test('Gerencia: el depósito ve solo Reclamos y sin pestañas muestra el aviso',
 
 function fakeSupabase(tables, rpcRows = []) {
   return {
-    rpc: async () => ({ data: rpcRows, error: null }),
+    // 03/12: las funciones gerencia_* son de la migración 20261203 (sin aplicar): acá «no existen» y se prueba el respaldo.
+    rpc: async (name) => (/^gerencia_/.test(name) ? { data: null, error: { code: 'PGRST202', message: `Could not find the function public.${name}` } } : { data: rpcRows, error: null }),
     from(table) {
       const chain = {
         select() { return chain; }, order() { return chain; }, gte() { return chain; }, lte() { return chain; }, eq() { return chain; }, range() { return chain; }, not() { return chain; }, neq() { return chain; }, or() { return chain; }, is() { return chain; }, lt() { return chain; }, like() { return chain; }, in() { return chain; }, limit() { return chain; },

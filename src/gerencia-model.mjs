@@ -182,6 +182,35 @@ export function salesRowsFromBreakdown(breakdown = {}) {
   }
   return out;
 }
+/** 03/12 (velocidad): lo que necesita «Ventas → Por vendedor» armado desde las filas agrupadas de la base
+ *  (gerencia_ventas) en vez de bajar comprobantes y renglones. clientes: [{ vendedor, clientes }]
+ *  (gerencia_vendedores_clientes). Devuelve { rows (como sellerStats), sellers (como salesBreakdown().sellers),
+ *  pv (como salesBreakdown().pv), total }. Las ventas de Mercado Libre van a ML_SELLER (no son de ningún vendedor). */
+export function sellersFromSalesRows(rows = [], clientes = [], names = {}) {
+  const clientsOf = new Map((clientes || []).map((row) => [String(row.vendedor), Number(row.clientes) || 0]));
+  const bySeller = new Map(); const sellers = new Map(); const pv = new Map();
+  let usd = 0; let ars = 0;
+  for (const row of rows) {
+    const id = String(row.vendedor || 'sin-vendedor');
+    const c = CANAL_LABEL[row.canal] ? row.canal : 'directo';
+    const u = Number(row.usd) || 0; const a = Number(row.ars) || 0; const n = Number(row.comprobantes) || 0;
+    usd += u; ars += a;
+    if (!sellers.has(id)) sellers.set(id, emptyCanales());
+    const bucket = sellers.get(id)[c]; bucket.usd += u; bucket.ars += a; bucket.comprobantes += n;
+    if (!pv.has(id)) pv.set(id, new Map());
+    const key = `${row.company}|${row.pv}|${c}`;
+    const entry = pv.get(id).get(key) || { company: row.company, pv: row.pv, canal: c, usd: 0, ars: 0, comprobantes: 0 };
+    entry.usd += u; entry.ars += a; entry.comprobantes += n; pv.get(id).set(key, entry);
+    if (id === ML_SELLER) continue;
+    const seller = bySeller.get(id) || { id, name: id === 'sin-vendedor' ? 'Sin vendedor' : names?.[id] || `Vendedor ${id}`, usd: 0, ars: 0, comprobantes: 0, units: 0, clients: clientsOf.get(id) || 0, withoutLines: 0 };
+    seller.usd += u; seller.ars += a; seller.comprobantes += n; seller.withoutLines += Number(row.sin_detalle) || 0;
+    bySeller.set(id, seller);
+  }
+  const round = (n) => Math.round(n * 100) / 100;
+  const out = [...bySeller.values()].map((row) => ({ ...row, usd: round(row.usd), ars: round(row.ars), ticketUsd: row.comprobantes ? round(row.usd / row.comprobantes) : 0 }))
+    .sort((a, b) => b.usd - a.usd || b.ars - a.ars);
+  return { rows: out, sellers, pv, total: { usd: round(usd), ars: round(ars) } };
+}
 /** Totales de esas filas: { usd, ars, comprobantes, byCanal: { directo|shopify|ml: { usd, ars, comprobantes } },
  *  byCompany: [{ company, name, usd, ars }] }. */
 export function summarizeSalesRows(rows = []) {
@@ -262,7 +291,10 @@ export function sellerUsers({ names = {}, emails = {}, users = [] } = {}) {
 // - DEFAULT_SELLER_OVERRIDES: lo que pidió Felipe aunque nadie lo haya marcado todavía.
 // Quien es vendedor y no tiene cuenta en la app (Ezequiel) aparece con su nombre de Contabilium.
 export const SELLER_ROLES = ['comercial', 'jefe_ventas', 'gerencia', 'admin'];
-export const DEFAULT_SELLER_OVERRIDES = { 34829: true, 27102: false }; // Ezequiel sí, Nahuel no (Felipe 02/12)
+// 03/12 (Felipe): Francisco (18003) tampoco es vendedor: va a «Otros» (probablemente sea Nicolás, a confirmar).
+export const DEFAULT_SELLER_OVERRIDES = { 34829: true, 27102: false, 18003: false }; // Ezequiel sí, Nahuel y Francisco no
+// Aclaración que se muestra en «Otros» para los números de Contabilium que todavía hay que confirmar quién son.
+export const SELLER_NOTES = { 18003: 'a confirmar quién es (¿Nicolás?)' };
 
 /** IDVendedor → { key, name, email, isSeller, role, marked }. roles: { email: perfil } (null = no se sabe). */
 export function sellerDirectory({ names = {}, emails = {}, users = [], roles = null, overrides = {} } = {}) {
@@ -320,7 +352,7 @@ export function groupSellerRows(rows = [], users = new Map(), canales = null, pv
     if (!user) {
       others.others.push(row.name);
       // Quién es cada parte de «Otros»: sin vendedor, un número de Contabilium sin nombre o alguien que no es vendedor.
-      const why = row.id === 'sin-vendedor' ? 'sin vendedor cargado en la factura' : found ? 'no está marcado como vendedor' : /^Vendedor \d/.test(row.name) ? 'número de Contabilium sin nombre' : 'sin cuenta en la app';
+      const why = SELLER_NOTES[row.id] ? `no se cuenta como vendedor · ${SELLER_NOTES[row.id]}` : row.id === 'sin-vendedor' ? 'sin vendedor cargado en la factura' : found ? 'no está marcado como vendedor' : /^Vendedor \d/.test(row.name) ? 'número de Contabilium sin nombre' : 'sin cuenta en la app';
       others.parts.push({ id: String(row.id), name: row.name, why, usd: Math.round((Number(row.usd) || 0) * 100) / 100, ars: Math.round((Number(row.ars) || 0) * 100) / 100, comprobantes: Number(row.comprobantes) || 0 });
     }
   }

@@ -47,12 +47,15 @@ export async function saveScheme(supabase, scheme, who = "") {
  */
 export async function loadSales(supabase, { from, period }) {
   const to = monthBounds(period).to;
-  const comprobantes = await readPages(() => supabase.from("contabilium_comprobantes")
-    .select("company,id,tipo,numero,fecha,cliente,total,saldo,synced_at,vendedor,origen:raw->>Origen")
-    .gte("fecha", from).lte("fecha", to).not("numero", "like", DRAFT_NUMBER).not("vendedor", "is", null).order("id"));
-  const items = await readPages(() => supabase.from("contabilium_items")
-    .select("company,comprobante_id,codigo,nombre,signo,neto_usd,rubro,canal")
-    .gte("fecha", from).lte("fecha", to).or("canal.is.null,canal.neq.ml").order("comprobante_id").order("linea"));
+  // 03/12 (velocidad): comprobantes y renglones a la vez (antes, uno atrás del otro).
+  const [comprobantes, items] = await Promise.all([
+    readPages(() => supabase.from("contabilium_comprobantes")
+      .select("company,id,tipo,numero,fecha,cliente,total,saldo,synced_at,vendedor,origen:raw->>Origen")
+      .gte("fecha", from).lte("fecha", to).not("numero", "like", DRAFT_NUMBER).not("vendedor", "is", null).order("id")),
+    readPages(() => supabase.from("contabilium_items")
+      .select("company,comprobante_id,codigo,nombre,signo,neto_usd,rubro,canal")
+      .gte("fecha", from).lte("fecha", to).or("canal.is.null,canal.neq.ml").order("comprobante_id").order("linea")),
+  ]);
   return { comprobantes, items };
 }
 

@@ -6,6 +6,7 @@ import { ubicacionSku, zonasYPasillos } from "./logistica/ubicaciones-sku.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
 import { SKU_INTERRUPTOR } from "./tambores.mjs";
 import { forgetNonProductMarks } from "./non-product-data.js";
+import { NON_PRODUCT_LABEL, nonProductList } from "./non-product.mjs";
 import { CAMPOS_CAJA, TIPOS, completarPaquete, revisarPaquete, UNIDADES, aplicarCambio, clasificado, desglose, filaParaGuardar, filtrarClasificar, filtrarMas, normSku, opcionesPresentacion, sugerirUnidad, tipoDe } from "./stock-clasificar.mjs";
 
 // 02/12 (Diego, OK de Felipe): Stock → «Clasificar». Por cada SKU de la hoja (con los mismos filtros de arriba):
@@ -148,6 +149,7 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
         {guardando ? <span className="muted small" role="status">{guardando}</span> : null}
         <button type="button" className="ghost" onClick={completarZipnova} title="Alto, ancho, largo y peso del paquete de envío (Zipnova), solo donde están vacíos">📦 Completar medidas del paquete (Zipnova)</button>
       </div>
+      <NoProductoPanel config={config} onAdd={(sku) => guardar([{ sku, fila: { ...(config.get(normSku(sku)) || {}), tipo: "no_producto" } }])} onRemove={(sku) => guardar([{ sku, fila: { ...(config.get(normSku(sku)) || {}), tipo: null } }])} />
       {/* 02/12: «solo lo tildado» se prende cuando Diego termina de tildar (apagado, un tilde no esconde el resto) */}
       <div className="clasif-interruptores" role="group" aria-label="Usar solo lo tildado">
         {[["conteo", "Conteo"], ["dosificado", "Dosificado"]].map(([campo, label]) => {
@@ -358,4 +360,39 @@ function NumeroCampo({ valor, etiqueta, guardar }) {
   useEffect(() => { setV(valor ?? ""); }, [valor]);
   return <input type="number" inputMode="decimal" min={0} className="clasif-ubic-inp" value={v} aria-label={etiqueta} onChange={(e) => setV(e.target.value)}
     onBlur={() => { if (String(v) !== String(valor ?? "")) guardar(v); }} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />;
+}
+
+// 03/12 (Felipe: «el ranking tiene AJUSTE, envíos, flete, mano de obra…»): UNA lista central de lo que no es producto.
+// La fija (non-product.mjs) se ve; lo que marca un administrador se suma o se quita acá aunque el código no esté en la
+// hoja de stock (FLETE, MO-…). Lo usan el ranking, la ganancia y Gerencia.
+function NoProductoPanel({ config, onAdd, onRemove }) {
+  const [codigo, setCodigo] = useState("");
+  const lista = useMemo(() => nonProductList(config), [config]);
+  const marcados = lista.filter((row) => row.origen === "marcado");
+  const agregar = async (event) => {
+    event.preventDefault();
+    const sku = normSku(codigo);
+    if (!sku) return;
+    if (await onAdd(sku)) setCodigo("");
+  };
+  return (
+    <details className="clasif-noprod">
+      <summary>No es producto: {lista.length} códigos ({marcados.length} marcados acá)</summary>
+      <p className="muted small">Envíos, fletes, mano de obra, servicios por m², ajustes e impuesto interno. No entran al ranking, ni a la ganancia por producto, ni a Gerencia como producto (los servicios sí suman en ventas; los ajustes y el impuesto interno no).</p>
+      <form className="clasif-noprod-add" onSubmit={agregar}>
+        <input value={codigo} onChange={(event) => setCodigo(event.target.value)} placeholder="Código (ej. FLETE-2)" aria-label="Código que no es producto" />
+        <button type="submit" className="secondary" disabled={!codigo.trim()}>Marcar como «No es producto»</button>
+      </form>
+      <ul className="clasif-noprod-list">
+        {lista.map((row) => (
+          <li key={row.sku}>
+            <code>{row.sku}</code>
+            <span className="muted small">{NON_PRODUCT_LABEL[row.clase] || "Servicio o envío"}{row.origen === "fijo" ? " · lista fija" : ""}</span>
+            {row.origen === "marcado" ? <button type="button" className="ghost small" onClick={() => onRemove(row.sku)} aria-label={`Quitar ${row.sku} de «No es producto»`}>Quitar</button> : <span />}
+          </li>
+        ))}
+      </ul>
+      <p className="muted small">Además se reconocen por el nombre: «mano de obra», «flete», «envío», «viáticos», «seña de trabajo», «aplicación … x m²» e «impuesto interno».</p>
+    </details>
+  );
 }

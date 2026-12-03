@@ -3100,6 +3100,14 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .clasif { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
 .clasif-barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; min-width: 0; }
 .clasif-barra .segmented { flex-wrap: wrap; max-width: 100%; }
+/* 03/12: lista central de «No es producto» */
+.clasif-noprod { border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); padding: 8px 12px; margin: 8px 0; background: var(--color-white); }
+.clasif-noprod summary { cursor: pointer; font-weight: 700; min-height: 32px; display: flex; align-items: center; }
+.clasif-noprod-add { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.clasif-noprod-add input { flex: 1 1 180px; min-width: 0; }
+.clasif-noprod-list { list-style: none; margin: 6px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 4px 12px; }
+.clasif-noprod-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 3px 0; border-bottom: 1px dashed var(--color-border-light); min-width: 0; }
+.clasif-noprod-list code { font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .clasif-masivo { min-width: 0; }
 .clasif-masivo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-panel-bg); position: sticky; top: 0; z-index: 5; }
 .clasif-masivo select, .clasif-masivo input { min-height: 40px; }

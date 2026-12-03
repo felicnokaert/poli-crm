@@ -7,7 +7,7 @@ import { GERENCIA_TAB_KEY } from "./gerencia-tabs.mjs";
 import { money } from "./billing-view.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { CANALES, PERIOD_TYPES, companyName, compareCanal, compareMaps, coverageText, defaultPick, goalFor, goalProgress, groupSellerRows, monthSeries, pctChange, periodGaps, periodOptions, previousPeriod, resolvePeriod, salesBreakdown, saldosResumen, sellerDirectory, sellerMap, summarizeSalesRows, tesoreria } from "./gerencia-model.mjs";
-import { loadCoverage, loadGerenciaConfig, loadHistorico, loadNonProductMarks, loadPeriodSales, loadReclamos, loadSaldos, loadTeamUsers, loadVentasMensual, loadVentasResumen, saveGerenciaConfig } from "./gerencia-data.js";
+import { loadCoverage, loadGerenciaConfig, loadHistorico, loadNonProductMarks, loadPeriodSales, loadReclamos, loadSaldos, loadSellersFast, loadTeamUsers, loadVentasMensual, loadVentasResumen, saveGerenciaConfig } from "./gerencia-data.js";
 import { useRecibos } from "./RecibosNativo.jsx";
 
 export const GERENCIA_GO = "poliplast:gerencia-ir";
@@ -65,7 +65,7 @@ export function Kpi({ label, value, sub = null, tone = "", loading = false }) {
   return (
     <article className={`gerencia-kpi${tone ? ` is-${tone}` : ""}${loading ? " is-loading" : ""}`} aria-busy={loading || undefined}>
       <span>{label}</span>
-      <strong>{loading ? "…" : value}</strong>
+      <strong>{loading ? <span className="ger-skel" style={{ width: "60%", height: 20 }} aria-hidden="true" /> : value}</strong>
       {sub && !loading ? <div className="gerencia-kpi-sub">{sub}</div> : null}
     </article>
   );
@@ -110,25 +110,48 @@ export function PeriodPicker({ value, onChange, today = arToday(), label = "Per�
 }
 
 // Vendedores marcados, objetivos y perfiles (servidor). Si falla (sin permiso, sin conexión), sigue con lo de antes.
+// 03/12 (velocidad): la configuración pasa por una función de Vercel (a veces tarda 1 o 2 s en despertar). Se guarda la
+// última en este navegador (sessionStorage) y se muestra enseguida; cuando llega la nueva, se actualiza.
+const CONFIG_KEY = "poliplast-gerencia-config";
+const readConfigCache = () => { try { const value = JSON.parse(sessionStorage.getItem(CONFIG_KEY) || "null"); return value && typeof value === "object" ? value : null; } catch { return null; } };
+const saveConfigCache = (data) => { try { sessionStorage.setItem(CONFIG_KEY, JSON.stringify(data)); } catch { /* sin almacenamiento */ } };
+let configPromise = null; let configAt = 0;
+const fetchConfig = () => {
+  if (!configPromise || Date.now() - configAt > 5 * 60 * 1000) {
+    configAt = Date.now();
+    configPromise = loadGerenciaConfig().then((data) => { saveConfigCache(data); return data; });
+    configPromise.catch(() => { configPromise = null; });
+  }
+  return configPromise;
+};
 function useGerenciaConfig(enabled) {
-  const [state, setState] = useState({ loading: Boolean(enabled), data: null, error: "" });
+  const [state, setState] = useState(() => {
+    const cached = enabled ? readConfigCache() : null;
+    return { loading: Boolean(enabled) && !cached, data: cached, error: "" };
+  });
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!enabled) return undefined;
     let alive = true;
-    loadGerenciaConfig().then((data) => { if (alive) setState({ loading: false, data, error: "" }); }).catch((failure) => { if (alive) setState({ loading: false, data: null, error: failure?.message || String(failure) }); });
+    if (tick) configPromise = null;
+    fetchConfig().then((data) => { if (alive) setState({ loading: false, data, error: "" }); }).catch((failure) => { if (alive) setState((current) => ({ loading: false, data: current.data, error: current.data ? "" : failure?.message || String(failure) })); });
     return () => { alive = false; };
   }, [enabled, tick]);
-  return { ...state, reload: () => setTick((n) => n + 1), set: (data) => setState({ loading: false, data, error: "" }) };
+  return { ...state, reload: () => setTick((n) => n + 1), set: (data) => { saveConfigCache(data); configPromise = Promise.resolve(data); setState({ loading: false, data, error: "" }); } };
 }
 
 // Ventas de un período agrupadas por vendedor (02/12 v3: con canal y la lista de vendedores configurable).
 // 03/12: las ventas se piden a la vez que la lista de vendedores (antes esperaban a que llegara la configuración).
-function useGroupedSales(supabase, period, config = null, configReady = true) {
+// fast: «Por vendedor» usa las filas ya agrupadas de la base (gerencia_ventas) si la migración está aplicada.
+function useGroupedSales(supabase, period, config = null, configReady = true, { fast = false } = {}) {
   const raw = useLoad(supabase && period ? async () => {
+    if (fast) {
+      const [quick, team] = await Promise.all([loadSellersFast(supabase, period), loadTeamUsers(supabase)]);
+      if (quick) return { sales: quick, team, breakdown: { sellers: quick.sellers, pv: quick.pv, total: quick.total } };
+    }
     const [sales, team, marked] = await Promise.all([loadPeriodSales(supabase, period), loadTeamUsers(supabase), loadNonProductMarks(supabase)]);
     return { sales, team, breakdown: salesBreakdown(sales, { marked }) };
-  } : null, [supabase, period?.from, period?.to]);
+  } : null, [supabase, period?.from, period?.to, fast]);
   const data = useMemo(() => {
     if (!raw.data || !configReady) return null;
     const { sales, team, breakdown } = raw.data;
@@ -367,7 +390,7 @@ export function GerenciaVendedores({ supabase = null, today = arToday() }) {
   const [pick, setPick] = useState(0);
   const period = useMemo(() => { const [type, index] = SELLER_PICKS[pick]; return resolvePeriod(defaultPick(type, today, index), today); }, [pick, today]);
   const config = useGerenciaConfig(Boolean(supabase));
-  const state = useGroupedSales(supabase, period, config.data, !config.loading);
+  const state = useGroupedSales(supabase, period, config.data, !config.loading, { fast: true });
   const coverage = useCoverage(supabase);
   const [open, setOpen] = useState(() => new Set());
   const toggle = (id) => setOpen((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });

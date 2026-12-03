@@ -1,0 +1,154 @@
+// 03/12 · Gerencia v4: velocidad (filas agrupadas de la base), vendedores (Francisco a «Otros»), «No es producto»,
+// histórico de renglones y los chips de Reclamos.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import React from 'react';
+import { render, cleanup, fireEvent } from '@testing-library/react';
+import { loadJsxModule } from './helpers/load-jsx.mjs';
+import { DEFAULT_SELLER_OVERRIDES, ML_SELLER, groupSellerRows, monthSeries, salesBreakdown, salesRowsFromBreakdown, sellerDirectory, sellersFromSalesRows, summarizeSalesRows } from '../src/gerencia-model.mjs';
+import { NON_PRODUCT_CODES, isNonProduct, isNotSale, nonProductKind, nonProductList } from '../src/non-product.mjs';
+import { contabiliumHistoryCron, historyProgress, nextHistoryCompany } from '../lib/contabilium-items.mjs';
+
+const comp = (over) => ({ company: 'POLIPLAST', tipo: 'FCA', numero: '0006-00000010', fecha: '2026-11-10', total: 1210, vendedor: '25011', cliente_id: 'c1', ...over });
+const line = (over) => ({ company: 'POLIPLAST', fecha: '2026-11-10', codigo: 'BL-20', nombre: 'Balde', signo: 1, neto: 1000, neto_usd: 1, moneda: 'ARS', tc: 1, canal: 'directo', ...over });
+
+test('Francisco (18003) no se cuenta como vendedor: va a «Otros» con la aclaración', () => {
+  assert.equal(DEFAULT_SELLER_OVERRIDES[18003], false);
+  const directory = sellerDirectory({ names: { 18003: 'Francisco', 25011: 'Brenda' }, emails: { 18003: 'francisco@grupopoliplast.com.ar', 25011: 'brenda@grupopoliplast.com.ar' }, users: [{ email: 'francisco@grupopoliplast.com.ar', full_name: 'Francisco' }, { email: 'brenda@grupopoliplast.com.ar', full_name: 'Brenda' }] });
+  assert.equal(directory.get('18003').isSeller, false);
+  const rows = [{ id: '18003', name: 'Francisco', usd: 100, ars: 0, comprobantes: 2 }, { id: '25011', name: 'Brenda', usd: 50, ars: 0, comprobantes: 1 }];
+  const grouped = groupSellerRows(rows, directory);
+  const otros = grouped.find((row) => row.id === 'otros');
+  assert.equal(otros.usd, 100);
+  assert.match(otros.parts[0].why, /a confirmar/);
+  assert.ok(grouped.some((row) => row.name === 'Brenda' && row.usd === 50));
+});
+
+test('una factura de Mercado Libre hecha por Brenda cuenta como canal ML, no como venta de Brenda', () => {
+  const sales = { comprobantes: [comp({ id: '1', origen: 'MercadoLibre' }), comp({ id: '2' })], items: [line({ comprobante_id: '1', neto_usd: 10 }), line({ comprobante_id: '2', neto_usd: 5 })] };
+  const breakdown = salesBreakdown(sales);
+  assert.equal(breakdown.sellers.get(ML_SELLER).ml.usd, 10);
+  assert.equal(breakdown.sellers.get('25011').directo.usd, 5);
+  assert.equal(breakdown.sellers.get('25011').ml.usd, 0);
+});
+
+test('las filas agrupadas de la base arman lo mismo que el cálculo en el navegador (Por vendedor y Resumen)', () => {
+  const sales = {
+    comprobantes: [comp({ id: '1' }), comp({ id: '2', numero: '0003-00000002', vendedor: '19719' }), comp({ id: '3', tipo: 'NCA', vendedor: '19719' }), comp({ id: '4', canal: 'ml', vendedor: '' }), comp({ id: '5', tipo: 'COT', vendedor: '' })],
+    items: [line({ comprobante_id: '1', neto_usd: 10 }), line({ comprobante_id: '1', codigo: 'AJUSTE', nombre: 'AJUSTE', neto_usd: 999 }), line({ comprobante_id: '2', neto_usd: 7 }), line({ comprobante_id: '3', signo: -1, neto_usd: 2 }), line({ comprobante_id: '4', canal: 'ml', neto_usd: 4 })],
+  };
+  const breakdown = salesBreakdown(sales);
+  const rows = salesRowsFromBreakdown(breakdown);
+  const fast = sellersFromSalesRows(rows, [{ vendedor: '19719', clientes: 1 }], { 19719: 'Felipe', 25011: 'Brenda' });
+  for (const [id, canales] of breakdown.sellers) for (const c of ['directo', 'shopify', 'ml']) assert.equal(Math.round(fast.sellers.get(id)[c].usd * 100), Math.round(canales[c].usd * 100), `${id} ${c}`);
+  assert.equal(fast.total.usd, Math.round(breakdown.total.usd * 100) / 100);
+  assert.equal(fast.rows.find((row) => row.id === '19719').clients, 1);
+  assert.ok(!fast.rows.some((row) => row.id === ML_SELLER), 'Mercado Libre no es un vendedor');
+  const pv = [...fast.pv.get('19719').values()].map((entry) => entry.pv).sort();
+  assert.deepEqual(pv, ['0003', '0006']);
+  const summary = summarizeSalesRows(rows);
+  assert.equal(Math.round(summary.usd * 100), Math.round(breakdown.total.usd * 100));
+  assert.equal(summary.byCanal.ml.usd, 4);
+});
+
+test('serie de 12 meses: completa con 0 los meses sin ventas y el último es el actual', () => {
+  const series = monthSeries([{ mes: '2026-12', canal: 'directo', usd: 5 }, { mes: '2026-01', canal: 'ml', usd: 3 }], '2026-12', 12);
+  assert.equal(series.length, 12);
+  assert.equal(series[0].mes, '2026-01');
+  assert.equal(series[0].usd, 3);
+  assert.equal(series[11].usd, 5);
+  assert.equal(series.filter((point) => point.usd === 0).length, 10);
+});
+
+test('No es producto: ajustes e impuesto no son venta; envíos, fletes y mano de obra son servicio; lo marcado también', () => {
+  assert.equal(nonProductKind({ codigo: 'AJUSTE' }), 'ajuste');
+  assert.ok(isNotSale({ nombre: 'IMPUESTO INTERNO' }));
+  assert.equal(nonProductKind({ codigo: 'X1', nombre: 'Costo de envío CABA' }), 'servicio');
+  assert.equal(nonProductKind({ codigo: 'MO-PISO', nombre: 'algo' }), 'servicio');
+  assert.equal(nonProductKind({ codigo: 'BL-20', nombre: 'Balde 20 L' }), '');
+  assert.ok(isNonProduct({ codigo: 'zz-9' }, new Set(['ZZ-9'])));
+  assert.ok(!isNotSale({ codigo: 'FLETE' }), 'un flete se cobró: suma en ventas');
+});
+
+test('lista central de «No es producto» (Stock → Clasificar): fijos y marcados, sin repetir', () => {
+  const config = new Map([['FLETE-2', { tipo: 'no_producto' }], ['BL-20', { tipo: 'producto' }], ['FLETE', { tipo: 'no_producto' }]]);
+  const list = nonProductList(config);
+  assert.equal(list.filter((row) => row.origen === 'fijo').length, NON_PRODUCT_CODES.size);
+  assert.deepEqual(list.filter((row) => row.origen === 'marcado').map((row) => row.sku), ['FLETE-2']);
+  assert.ok(!list.some((row) => row.sku === 'BL-20'));
+});
+
+test('histórico de renglones: rota por empresa, mide el avance y respeta el interruptor', async () => {
+  assert.equal(nextHistoryCompany({ empresas: {} }), 'POLIPLAST');
+  const progress = historyProgress({ empresas: { POLIPLAST: { total: 100, hechos: 40 }, COMARG: { total: 100, hechos: 100 } } });
+  assert.equal(progress.pct, 70);
+  assert.equal(progress.measured, 2);
+  const http = async (url, init = {}) => {
+    if (String(url).includes('crm_system_status') && (!init.method || init.method === 'GET')) return new Response(JSON.stringify([{ detail: { enabled: false } }]), { status: 200 });
+    throw new Error(`no debería pedir ${url}`);
+  };
+  const env = { CRON_SECRET: 's', SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k' };
+  const denied = await contabiliumHistoryCron({ headers: { authorization: 'Bearer otra' } }, env, http);
+  assert.equal(denied.status, 401);
+  const off = await contabiliumHistoryCron({ headers: { authorization: 'Bearer s' } }, env, http);
+  assert.equal(off.body.skipped, 'apagado');
+});
+
+test('Reclamos: los chips de «De quién fue» y de causa filtran la lista (un toque prende, otro apaga)', async () => {
+  const { ReclamosPorPublicacion } = await loadJsxModule('src/logistica/ReclamosPorPublicacion.jsx');
+  const filas = [
+    { claim_id: '1', fecha: '2026-11-10', item_id: 'MLA1', titulo: 'Balde', sku: 'BL', motivo: 'PDD', raw: {} },
+    { claim_id: '2', fecha: '2026-11-11', item_id: 'MLA2', titulo: 'Espuma', sku: 'PU', motivo: 'PNR', raw: {} },
+  ];
+  try {
+    render(React.createElement(ReclamosPorPublicacion, { filas, mes: '' }));
+    const chips = [...document.querySelectorAll('button.rec-filtro')];
+    assert.ok(chips.length >= 2, 'los chips son botones');
+    const before = document.querySelectorAll('.rec-pub').length;
+    fireEvent.click(chips[0]);
+    assert.equal(chips[0].getAttribute('aria-pressed'), 'true');
+    assert.ok(document.querySelector('.rec-filtro-activo'), 'avisa el filtro activo');
+    assert.ok(document.querySelectorAll('.rec-pub').length <= before);
+    fireEvent.click(chips[0]);
+    assert.equal(chips[0].getAttribute('aria-pressed'), 'false');
+    assert.equal(document.querySelectorAll('.rec-pub').length, before);
+  } finally { cleanup(); }
+});
+
+test('Ventas → Por vendedor con la función de la base: no baja comprobantes ni renglones, y Francisco va a «Otros»', async () => {
+  const { GerenciaVendedores } = await loadJsxModule('src/Gerencia.jsx');
+  const { forget } = await import('../src/read-pages.mjs');
+  const { resetGerenciaRpc } = await import('../src/gerencia-data.js').catch(() => ({}));
+  forget('gerencia:'); resetGerenciaRpc?.();
+  try { sessionStorage.clear(); } catch { /* */ }
+  const asked = [];
+  const supabase = {
+    rpc: async (name) => {
+      asked.push(`rpc:${name}`);
+      if (name === 'gerencia_ventas') return { data: [
+        { company: 'POLIPLAST', pv: '0006', vendedor: '25011', canal: 'directo', comprobantes: 2, usd: 100, ars: 150000, sin_detalle: 0 },
+        { company: 'POLIOCHO', pv: '0003', vendedor: '25011', canal: 'shopify', comprobantes: 1, usd: 20, ars: 30000, sin_detalle: 0 },
+        { company: 'POLIPLAST', pv: '0006', vendedor: '18003', canal: 'directo', comprobantes: 3, usd: 500, ars: 700000, sin_detalle: 0 },
+        { company: 'POLIPLAST', pv: '0010', vendedor: 'ml', canal: 'ml', comprobantes: 9, usd: 300, ars: 450000, sin_detalle: 0 },
+      ], error: null };
+      if (name === 'gerencia_vendedores_clientes') return { data: [{ vendedor: '25011', clientes: 2 }], error: null };
+      return { data: [{ email: 'brenda@grupopoliplast.com.ar', full_name: 'Brenda' }], error: null };
+    },
+    from(table) {
+      const chain = { select: (cols) => { asked.push(`${table}:${cols}`); return chain; }, eq: () => chain, order: () => chain, gte: () => chain, lte: () => chain, range: () => chain, like: () => chain, limit: () => chain,
+        maybeSingle: () => Promise.resolve({ data: table === 'crm_system_status' ? { detail: { names: { 25011: 'Brenda', 18003: 'Francisco' }, emails: { 25011: 'brenda@grupopoliplast.com.ar' } } } : null, error: null }),
+        then: (resolve) => resolve({ data: [], error: null }) };
+      return chain;
+    },
+  };
+  try {
+    render(React.createElement(GerenciaVendedores, { supabase, today: '2026-11-20' }));
+    const { waitFor } = await import('@testing-library/react');
+    await waitFor(() => assert.ok(document.querySelector('.gerencia-table')));
+    assert.ok(!asked.some((entry) => /^contabilium_(items|comprobantes).*(neto|vendedor)/.test(entry)), `no baja renglones ni comprobantes: ${asked.join(' · ')}`);
+    const names = [...document.querySelectorAll('.gerencia-table tbody tr td:first-child')].map((node) => node.textContent);
+    assert.deepEqual(names, ['Brenda', 'Mercado Libre (sin vendedor)', 'Otros']);
+    const text = document.querySelector('.gerencia-table tbody').textContent;
+    assert.match(text, /USD\s*120/);
+  } finally { cleanup(); }
+});

@@ -115,10 +115,33 @@ as $$
    group by 1, 2;
 $$;
 
+-- Clientes distintos por vendedor (la columna «Clientes» de Ventas → Por vendedor). Mismo criterio que
+-- src/seller-stats.mjs: sin borradores ni facturas de Mercado Libre; facturas, notas, COT o con renglones.
+create or replace function public.gerencia_vendedores_clientes(desde date, hasta date)
+returns table (vendedor text, clientes bigint)
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  select case when coalesce(nullif(btrim(c.vendedor), ''), '0') = '0' then 'sin-vendedor' else btrim(c.vendedor) end,
+         count(distinct c.company || '|' || coalesce(nullif(c.cliente_id::text, ''), c.cliente))
+    from public.contabilium_comprobantes c
+   where c.fecha between desde and hasta
+     and c.numero not like '%-00000000'
+     and coalesce(c.origen, '') !~* 'mercado\s*(libre|pago)'
+     and coalesce(nullif(c.cliente_id::text, ''), c.cliente) is not null
+     and (upper(c.tipo) ~ '^(FC|NC|ND|COT)'
+          or exists (select 1 from public.contabilium_items i where i.company = c.company and i.comprobante_id = c.id))
+   group by 1;
+$$;
+
 revoke all on function public.gerencia_ventas(date, date) from public, anon;
 revoke all on function public.gerencia_ventas_mensual(date, date) from public, anon;
 grant execute on function public.gerencia_ventas(date, date) to authenticated;
 grant execute on function public.gerencia_ventas_mensual(date, date) to authenticated;
+revoke all on function public.gerencia_vendedores_clientes(date, date) from public, anon;
+grant execute on function public.gerencia_vendedores_clientes(date, date) to authenticated;
 grant execute on function public.gerencia_no_es_venta(text, text) to authenticated;
 
 -- 3) Stock → Clasificar: «No es producto» (envíos, fletes, mano de obra, servicios por m²…). Lo usan el ranking, la

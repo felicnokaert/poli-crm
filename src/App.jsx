@@ -60,6 +60,7 @@ const ShopifyBoard = lazyNamed(() => import("./ShopifyBoard"), "ShopifyBoard", {
 const MercadoLibreBoard = lazyNamed(() => import("./MercadoLibreBoard"), "MercadoLibreBoard", { preload: false });
 const Academy = lazyNamed(() => import("./Academy"), "Academy", { preload: false });
 import { LoginScreen } from "./Login";
+import { MfaChallenge, useMfaGate } from "./MfaPanel.jsx";
 import { canSeeWeeklySummary } from "./weekly-summary.mjs";
 import { CONDICIONES_TAB, GERENCIA_TAB_KEY, gerenciaTabsFor } from "./gerencia-tabs.mjs";
 import { ErrorBoundary } from "./ErrorBoundary.jsx";
@@ -231,6 +232,8 @@ export default function App() {
   const [previewRole, setPreviewRole] = useState(() => { try { return localStorage.getItem(PREVIEW_ROLE_KEY) || "admin"; } catch { return "admin"; } });
   // Equipo y cuentas (prueba): roles y módulos de cada persona, guardados en este navegador.
   const signedEmail = session?.user?.email || "";
+  // 3/12 (seguridad): si la persona activó la verificación en dos pasos, después de la contraseña pide el código.
+  const mfaGate = useMfaGate(onlineConfigured ? supabase : null, session);
   // 02/12: lo que ve cada perfil lo puede cambiar el administrador (Equipo y cuentas → Perfiles).
   const roleStore = useRoleAccess({ online: Boolean(onlineConfigured && session), supabase, email: signedEmail });
   const myAccessRaw = useMyAccess({ online: Boolean(onlineConfigured && session), supabase, email: signedEmail });
@@ -822,6 +825,7 @@ export default function App() {
   // importar en qué rama de código termine el componente.
   if (!authReady) return <Splash text="Preparando acceso seguro…" />;
   if (onlineConfigured && !session) return <LoginScreen />;
+  if (onlineConfigured && session && mfaGate.needed) return <MfaChallenge supabase={supabase} email={signedEmail} onDone={mfaGate.recheck} />;
   // Mientras se descarga el workspace inicial de Supabase no había ningún
   // indicio visual - se veía la app vacía (o con datos locales viejos de
   // otro dispositivo) y parecía colgada. Si falla, se ofrece reintentar en

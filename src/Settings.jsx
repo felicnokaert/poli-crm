@@ -3,6 +3,7 @@ import { Database, UserCog } from "lucide-react";
 import { onlineConfigured, saveOnlineState, supabase } from "./online";
 import { removeExplicitTestData, testDataCandidates } from "./data-hygiene.mjs";
 import { MIN_PASSWORD, authErrorEs, passwordProblem } from "./password-policy.mjs";
+import { MfaPanel } from "./MfaPanel.jsx";
 
 export function TestCleanupPanel({ data, setData, session }) {
   const [message, setMessage] = useState("");
@@ -156,6 +157,7 @@ export function Profile({ data, setData, session }) {
         </form>
         {message && <div className="system-message">{message}</div>}
       </section>
+      {onlineConfigured && <MfaPanel supabase={supabase} />}
     </div>
   );
 }

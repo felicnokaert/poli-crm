@@ -57,8 +57,9 @@ const GerenciaTerceros = lazyNamed(() => import("./GerenciaAdmin.jsx"), "Gerenci
 const GerenciaStock = lazyNamed(() => import("./GerenciaStock.jsx"), "GerenciaStock", { preload: false });
 const GerenciaCanales = lazyNamed(() => import("./GerenciaCanales.jsx"), "GerenciaCanales", { preload: false });
 const MlProfit = lazyNamed(() => import("./MlEconomics.jsx"), "MlProfit", { preload: false });
-// 03/12: Gerencia → Radar ML (oportunidades de Mercado Libre, src/ml-radar.mjs).
-const MlRadar = lazyNamed(() => import("./MlRadar.jsx"), "MlRadar", { preload: false });
+// 03/12: RADAR (Mercado Libre, Shopify y venta directa en un solo lugar, src/radar.mjs): módulo propio y resumen en Gerencia → Canales.
+const Radar = lazyNamed(() => import("./Radar.jsx"), "Radar", { preload: false });
+const RadarResumen = lazyNamed(() => import("./Radar.jsx"), "RadarResumen", { preload: false });
 const GerenciaEquipo = lazyNamed(() => import("./GerenciaEquipo.jsx"), "GerenciaEquipo", { preload: false });
 const Comisiones = lazyNamed(() => import("./Comisiones.jsx"), "default", { preload: false });
 const GerenciaReclamos = lazyNamed(() => import("./GerenciaReclamos.jsx"), "GerenciaReclamos", { preload: false });
@@ -134,7 +135,7 @@ import { AppSidebar, NAV_GROUPS, NAV_ITEMS, PROFILE_GROUP, SECTION_TABS, section
 import { SectionTabs } from "./SectionTabs.jsx";
 import { FUTURE_MODULES, PREVIEW_ROLE_KEY, ROLES } from "./poliplast-app-plan.mjs";
 import { accessAllows, ficheroPermitido } from "./team-access.mjs";
-import { CLIENTS_TABS, MAP_TABS, visibleTabs } from "./screen-tabs.mjs";
+import { CLIENTS_TABS, MAP_TABS, RADAR_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { useMyAccess, useTeamStore } from "./team-store.js";
 import { useRrhhAccess } from "./rrhh-data.js";
 import { useRoleAccess } from "./role-access-store.js";
@@ -193,7 +194,7 @@ function loadState() {
 }
 
 const VIEW_KEY = "poliplast-current-view";
-const SAVED_VIEWS = new Set(["dashboard", "conversations", "inbox", "tasks", "sales", "clients", "prospecting", "mercadolibre", "shopify", "mejoras", "productos", "academy", "quoter", "entregas", "map", "techdocs", "profile", "settings", "plan", "team", "avisos", "etiquetas", "conteo", "dosificado", "recibos", "facturacion", "compras", "gastos", "stock", "deposito3d", "gerencia", "tambores", "fichero", "rrhh"]);
+const SAVED_VIEWS = new Set(["dashboard", "conversations", "inbox", "tasks", "sales", "clients", "prospecting", "mercadolibre", "shopify", "mejoras", "productos", "radar", "academy", "quoter", "entregas", "map", "techdocs", "profile", "settings", "plan", "team", "avisos", "etiquetas", "conteo", "dosificado", "recibos", "facturacion", "compras", "gastos", "stock", "deposito3d", "gerencia", "tambores", "fichero", "rrhh"]);
 function readSavedView() {
   try {
     const saved = sessionStorage.getItem(VIEW_KEY);
@@ -306,6 +307,22 @@ export default function App() {
   // 03/12 (Felipe: «que lo que sumás aparezca en Qué ve»): cada pestaña de una pantalla es un permiso (src/screen-tabs.mjs).
   const tabAllowed = (module, label) => viewAllowed(module) && accessAllows(previewAccess, module, label);
   const allowsTabOf = (module) => (label) => tabAllowed(module, label);
+  // 03/12: RADAR. Canales = pestañas con permiso (Mercado Libre, Shopify, Venta directa). openRadar lleva a la pantalla
+  // donde se resuelve cada oportunidad (con la pestaña o el filtro ya elegido, como hace «Qué atender hoy»).
+  const radarTabs = RADAR_TABS.filter((tab) => tab.que);
+  const openRadar = (go = {}) => {
+    const store = (key, value) => { try { sessionStorage.setItem(key, value); } catch { /* sin almacenamiento: abre la pantalla igual */ } };
+    if (go.view === "prospecting" && !viewAllowed("prospecting")) {
+      if (go.clientId) { setView("clients"); setSelectedClientId(go.clientId); }
+      return;
+    }
+    if (!go.view || !viewAllowed(go.view)) return;
+    if (go.view === "shopify") store("poliplast-open-shopify", go.issue || `tab:${go.tab || "mejorar"}`);
+    if (go.view === "mercadolibre" && go.tab) store("poliplast-open-ml", `tab:${go.tab}`);
+    if (go.view === "productos" && go.filter) store("poliplast-open-productos", go.filter);
+    if (go.view === "prospecting" && go.queue) store("poliplast-queue-view", go.queue);
+    setView(go.view);
+  };
   const view = viewAllowed(pickedView) ? pickedView : (viewAllowed("dashboard") ? "dashboard" : firstAllowedView(signedEmail, deniedModules));
   // 1/12 (revisión de UX): la configuración va al menú del perfil (las iniciales) y «Ver como» también.
   const profileItems = (NAV_GROUPS.find(([name]) => name === PROFILE_GROUP)?.[1] || [])
@@ -1233,6 +1250,9 @@ export default function App() {
           // Resumen: cada número si el PERFIL incluye el módulo de donde sale (03/12: lo que se saca a mano por persona
           // solo cambia el menú; a David se le sacaron Ventas, Facturación… del menú y Gerencia le quedaba vacía).
           const sees = (module) => roleSees(previewAccess, module);
+          // 03/12: RADAR de los canales que el PERFIL ve (radar.ml / radar.shopify / radar.directa); «Ver todo» abre el módulo.
+          const radarCanales = sees("radar") ? radarTabs.filter((tab) => roleSees(previewAccess, "radar", tab.que)).map((tab) => tab.id) : [];
+          const radarVerTodo = viewAllowed("radar") ? () => setView("radar") : null;
           const renderers = {
             resumen: () => wait("Cargando…", <GerenciaResumen supabase={live} bajosMinimo={veMinimos ? bajosMinimo : null} show={{ ventas: sees("sales"), saldos: sees("facturacion"), tesoreria: sees("recibos"), stock: veMinimos, reclamos: sees("etiquetas") }} />),
             vendedores: () => wait("Cargando ventas…", <GerenciaVendedores supabase={live} />),
@@ -1242,20 +1262,30 @@ export default function App() {
             tesoreria: () => (demo ? <DemoModule id="recibos" access={previewAccess} /> : wait("Cargando tesorería…", <GerenciaTesoreria supabase={live} />)),
             terceros: () => (demo ? <DemoModule id="recibos" access={previewAccess} /> : wait("Cargando…", <GerenciaTerceros supabase={live} />)),
             tambores: () => (live ? wait("Cargando tambores…", <GerenciaStock supabase={live} who={String(session?.user?.email || "")} />) : offline),
-            canales: () => (live ? wait("Cargando canales…", <GerenciaCanales supabase={live} />) : offline),
+            canales: () => (live ? (
+              <>
+                {wait("Cargando canales…", <GerenciaCanales supabase={live} />)}
+                {/* 03/12: RADAR (las 5 mejores de los canales que ve el perfil); «Ver todo» abre el módulo RADAR. */}
+                {radarCanales.length ? wait("Cargando RADAR…", <RadarResumen supabase={live} clients={data.clients} canales={radarCanales} onVerTodo={radarVerTodo} onGo={openRadar} />) : null}
+              </>
+            ) : offline),
             "ganancia-ml": () => (live ? wait("Cargando ganancia…", <MlProfit supabase={live} session={session} isAdmin={isChannelAdmin(session?.user?.email)} />) : offline),
             "ganancia-bruta": () => (live ? wait("Cargando ganancia…", <GerenciaGananciaBruta supabase={live} />) : offline),
             "ganancia-neta": () => (live ? wait("Cargando ganancia…", <GerenciaGananciaNeta supabase={live} />) : offline),
             equipo: () => (live ? wait("Cargando equipo…", <GerenciaEquipo supabase={live} />) : offline),
             comisiones: () => (live ? wait("Cargando comisiones…", <Comisiones supabase={live} email={String(session?.user?.email || "")} />) : offline),
             reclamos: () => wait("Cargando reclamos…", <GerenciaReclamos />),
-            "radar-ml": () => (live ? wait("Cargando el radar…", <MlRadar supabase={live} />) : offline),
             // 02/12 v3: Condiciones (antes en Stock), con el mismo permiso de precios.
             condiciones: () => (live ? wait("Cargando condiciones…", <PriceAdmin supabase={live} who={String(session?.user?.email || "")} clients={data.clients} sections={["motor", "pagos", "minimos", "lote"]} initialSection="motor" />) : offline),
           };
           const canPricesHere = stockAdmin || accessAllows(previewAccess, "quoter", "Precios y condiciones");
           return wait("Cargando gerencia…", <Gerencia tabs={gerenciaTabsFor(previewAccess, viewAllowed, { canPrices: canPricesHere, canComisiones: comisionesAllowed })} renderers={renderers} />);
         })()}
+        {view === "radar" && (
+          <Suspense fallback={<Splash text="Cargando RADAR…" />}>
+            <Radar supabase={onlineConfigured && session ? supabase : null} clients={data.clients} canales={radarTabs.filter((tab) => tabAllowed("radar", tab.que)).map((tab) => tab.id)} onGo={openRadar} />
+          </Suspense>
+        )}
         {view === "productos" && (
           <Suspense fallback={<Splash text="Cargando Productos…" />}>
             <ProductHub allowsTab={allowsTabOf("productos")} supabase={supabase} isAdmin={isChannelAdmin(session?.user?.email)} userEmail={session?.user?.email || ""} improvements={viewAllowed("productos") && accessAllows(previewAccess, "productos", "Mejoras") ? <Suspense fallback={<Splash text="Cargando mejoras…" />}><ImprovementCenter supabase={supabase} session={session} isAdmin={isChannelAdmin(session?.user?.email)} onOpen={setView} /></Suspense> : null} />

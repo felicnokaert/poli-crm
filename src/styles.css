@@ -4010,6 +4010,36 @@ a.cobros-link { text-decoration: none; }
 .ml-radar-score.is-alto { color: var(--color-success); }
 .ml-radar-todo { padding: 8px 10px; border-radius: var(--radius-sm); background: var(--color-bg-soft); }
 .ml-radar-impact a { white-space: nowrap; }
+/* 03/12: RADAR resumido en Gerencia → Canales (RadarResumen). */
+.ml-radar-resumen { display: grid; gap: 10px; margin-top: 12px; min-width: 0; }
+.ml-radar-resumen .panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.ml-radar-resumen h2 { margin: 0; }
+.ml-radar-card.is-compact { padding: 10px 12px; box-shadow: none; }
+/* 03/12: RADAR unificado (src/Radar.jsx): canal de cada tarjeta, pestañas de canal, filtros y botón «Resolver». */
+.radar > * { min-width: 0; }
+.radar-canales { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 10px; max-width: 100%; min-width: 0; }
+.radar-canales button { white-space: nowrap; }
+.radar-count { display: inline-block; min-width: 20px; margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--color-bg-soft); font-size: var(--fs-xs); font-weight: 800; }
+.radar-canal { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 800; border: 1px solid currentColor; }
+.radar-canal.is-ml { color: #8a6d00; background: #fff8d6; }
+.radar-canal.is-shopify { color: #2f6b1f; background: #eaf6e4; }
+.radar-canal.is-directa { color: #1d4f91; background: #e7f0fc; }
+.radar-kpis .gerencia-kpi.radar-kpi-alto strong { color: var(--color-success); }
+.radar-kpis .gerencia-kpi.radar-kpi-medio strong { color: #b5701f; }
+.radar-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.radar-field { display: grid; gap: 2px; min-width: 0; }
+.radar-field select { max-width: 100%; }
+.radar-search { flex: 1 1 220px; }
+.radar-search input[type="search"] { width: 100%; max-width: 420px; }
+.radar-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-top: 2px; }
+.radar-card-foot .ml-radar-impact { flex: 1 1 180px; }
+.radar-go { display: inline-flex; align-items: center; gap: 4px; }
+@media (max-width: 760px) {
+  .radar-canales { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .radar-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .radar-field, .radar-search { flex: 1 1 100%; }
+  .radar-field select { width: 100%; }
+}
 
 /* 03/12: RRHH → Fichero, pasos para conectar la planilla (solo Felipe). */
 .fichero-pasos { display: grid; gap: 6px; }

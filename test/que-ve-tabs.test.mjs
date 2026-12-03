@@ -38,6 +38,7 @@ const MODULE_TABLISTS = {
   'src/MercadoLibreBoard.jsx|currentGroup[1]': ['mercadolibre', 'ML_SECTIONS'],
   'src/ShopifyBoard.jsx|Sección': ['shopify', 'SHOPIFY_TABS'],
   'src/ProductHub.jsx|Productos': ['productos', 'PRODUCT_TABS'],
+  'src/Radar.jsx|Canal del RADAR': ['radar', 'RADAR_TABS'],
   'src/StockView.jsx|Vista del stock': ['stock', 'STOCK_TABS'],
   'src/RecibosNativo.jsx|Recibos': ['recibos', 'RECIBOS_TABS'],
   'src/Gastos.jsx|Gastos': ['gastos', 'GASTOS_TABS'],
@@ -126,7 +127,7 @@ test('Qué ve: SUBMODULES = pestañas reales de cada pantalla (+ permisos que no
   const expected = {
     sales: labels(TABS.SALES_TABS), tasks: labels(TABS.TASKS_TABS), clients: labels(TABS.CLIENTS_TABS), map: labels(TABS.MAP_TABS),
     prospecting: labels(TABS.PROSPECT_TABS), mercadolibre: labels(TABS.ML_TABS), shopify: labels(TABS.SHOPIFY_TABS),
-    productos: labels(TABS.PRODUCT_TABS), stock: [...labels(TABS.STOCK_TABS), ...extra('stock')], recibos: [...labels(TABS.RECIBOS_TABS), ...extra('recibos')],
+    productos: labels(TABS.PRODUCT_TABS), radar: labels(TABS.RADAR_TABS), stock: [...labels(TABS.STOCK_TABS), ...extra('stock')], recibos: [...labels(TABS.RECIBOS_TABS), ...extra('recibos')],
     gastos: labels(TABS.GASTOS_TABS), academy: labels(TABS.ACADEMY_TABS), rrhh: labels(TABS.RRHH_TABS), dosificado: labels(TABS.DOSIF_TABS),
     conteo: labels(TABS.CONTEO_TABS), quoter: extra('quoter'), compras: extra('compras'),
     gerencia: GERENCIA_SUBMODULES, etiquetas: [...Object.values(ETQ_TABS), 'Productividad del equipo'],

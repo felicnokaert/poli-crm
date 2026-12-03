@@ -1973,7 +1973,7 @@ main .metric:hover, main .channel-card:hover, main .unit-card:hover, main .histo
 .calendar-dots { display: flex; gap: 3px; justify-self: start; }
 .calendar-dots i { width: 6px; height: 6px; border-radius: 50%; }
 .calendar-dots .dot-entregas, .calendar-task.layer-entregas .calendar-tag { background: #2563eb; }
-.calendar-dots .dot-cortes, .calendar-task.layer-cortes .calendar-tag { background: #d97706; }
+.calendar-dots .dot-cortes, .calendar-task.layer-cortes .calendar-tag { background: #b45309; } /* 03/12 (QA): #d97706 con letra blanca no se leía bien (3,2:1) */
 .calendar-task.shared { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .calendar-tag { color: #fff; font-size: var(--fs-xs); border-radius: 999px; padding: 1px 8px; }
 .calendar-cell.half-day { background: linear-gradient(180deg, transparent 50%, rgba(237, 28, 36, .08) 50%); }
@@ -2393,6 +2393,43 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 .recibos-saldo { font-size: var(--fs-lg); font-weight: 800; }
 .recibos-saldo.is-negative { color: var(--color-danger-text, #a33a2f); }
 .recibos-acciones summary { cursor: pointer; font-weight: 700; }
+/* 03/12 Cobros → Por revisar (src/RecibosBandeja.jsx) */
+.recibos-bandeja { display: grid; gap: 12px; margin-top: 12px; min-width: 0; }
+.recibos-subida { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; border: 1px dashed var(--color-border, #d6d6d9); border-radius: 12px; }
+.recibos-subidas { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 4px; }
+.recibos-subidas li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 10px; border-radius: 8px; background: var(--color-bg-soft, #f6f6f7); }
+.recibos-subidas li.is-error { color: var(--color-danger-text, #a33a2f); }
+.recibos-subidas li.is-aviso { color: #8a5a00; }
+.recibos-subida-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.recibos-bandeja-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.recibos-bandeja-head h3 { margin: 0; font-size: var(--fs-base); }
+.recibos-pagos { display: grid; gap: 10px; }
+.recibos-pago { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--color-border, #e3e3e5); border-radius: 12px; min-width: 0; }
+.recibos-pago.is-open { border-color: var(--brand-red, #ed1c24); }
+.recibos-pago p { margin: 0; overflow-wrap: anywhere; }
+.recibos-pago-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
+.recibos-pago-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.recibos-importe { font-size: var(--fs-lg); font-weight: 800; }
+.recibos-motivo { font-style: italic; }
+.recibos-botones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.recibos-bandeja button, main .recibos-bandeja button:not(.link-button):not(.icon-button):not(.day-mode-candidate-label):not(.task-check) { min-height: 44px; } /* gana a la regla de 40 px del celular */
+.recibos-ver { justify-self: start; }
+.recibos-editor { display: grid; gap: 10px; border-top: 1px solid var(--color-border, #e3e3e5); padding-top: 10px; }
+.recibos-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.recibos-campos label, .recibos-cheque label { display: grid; gap: 3px; font-size: var(--fs-sm); font-weight: 600; min-width: 0; }
+.recibos-campos input, .recibos-campos select, .recibos-cheque input, .recibos-cliente input { min-height: 44px; min-width: 0; width: 100%; box-sizing: border-box; }
+.recibos-ancho { grid-column: 1 / -1; }
+.recibos-label { font-size: var(--fs-sm); font-weight: 600; }
+.recibos-cliente { display: grid; gap: 6px; }
+.recibos-elegido { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.recibos-sugerencias { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.recibos-sugerencias button { width: 100%; min-height: 44px; display: grid; gap: 2px; text-align: left; padding: 8px 10px; border: 1px solid var(--color-border, #e3e3e5); border-radius: 10px; background: var(--color-bg-soft, #f6f6f7); color: inherit; cursor: pointer; font: inherit; }
+.recibos-sugerencias button:hover { border-color: var(--brand-red, #ed1c24); }
+.recibos-cheques { border: 1px solid var(--color-border, #e3e3e5); border-radius: 10px; padding: 8px 10px; display: grid; gap: 8px; margin: 0; min-width: 0; }
+.recibos-cheques legend { font-weight: 700; font-size: var(--fs-sm); padding: 0 4px; }
+.recibos-cheque { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; align-items: end; }
+.recibos-error { color: var(--color-danger-text, #a33a2f); margin: 0; }
+.recibos-paginas { justify-content: center; }
 /* Compras → Órdenes de compra (28/11) */
 .purchase-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .purchase-head h2, .purchase-head h3 { margin: 0 0 4px; }
@@ -3344,6 +3381,10 @@ button.profile-pill:hover { border-color: var(--brand-red); }
    escondidas a la derecha (Mercado Libre, Shopify, Academia, Tareas, Clientes y los submódulos de Cobros/Entregas). */
 @media (max-width: 760px) {
   .ml-tabs[aria-label="Sección"], .routine-tabs, .academy-hero .segmented, .segmented.demo-tabs { flex-wrap: wrap !important; overflow-x: visible !important; row-gap: 2px; width: fit-content !important; max-width: 100%; -webkit-mask-image: none; mask-image: none; }
+  /* 03/12 (QA): también las subpestañas de Mercado Libre (a 360 px «Lo que preguntan» quedaba cortada) y los filtros de
+     estado de Automatizaciones («Pendiente» quedaba afuera) y las pestañas de Depósito (Stock hoy · Contar · Dosificar ·
+     Tambores y máquinas). */
+  .ml-subtabs, .segmented.automation-status, .segmented.section-tabs { flex-wrap: wrap !important; overflow-x: visible !important; row-gap: 6px; max-width: 100%; -webkit-mask-image: none; mask-image: none; }
 }
 
 /* 02/12 Guía rápida por perfil (src/QuickTour.jsx): globo paso a paso que señala el elemento real. */
@@ -3355,7 +3396,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .tour-bubble.is-centered { text-align: left; }
 .tour-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .tour-count { font-size: var(--fs-xs); font-weight: 700; color: var(--color-text-gray); text-transform: none; }
-.tour-close { border: 0; background: transparent; color: var(--color-text-gray); cursor: pointer; padding: 6px; border-radius: 8px; display: inline-flex; }
+.tour-close { border: 0; background: transparent; color: var(--color-text-gray); cursor: pointer; padding: 6px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: -8px -10px -8px 0; }
 .tour-close:hover { background: var(--color-bg-soft); }
 .tour-icon { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; background: var(--color-bg-soft); color: var(--brand-red); }
 .tour-hello { margin: 0; font-size: var(--fs-sm); font-weight: 700; color: var(--color-text-gray); }
@@ -3364,6 +3405,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .tour-text { margin: 0; font-size: var(--fs-md); line-height: 1.4; }
 .tour-hint { margin: 0; font-size: var(--fs-sm); color: var(--color-text-gray); }
 .tour-guide { font-size: var(--fs-sm); font-weight: 700; color: var(--brand-red); justify-self: start; }
+@media (pointer: coarse) { .tour-guide { display: inline-flex; align-items: center; min-height: 44px; margin-block: -14px; } }
 .tour-dots { display: flex; gap: 5px; margin-top: 2px; }
 .tour-dots span { width: 7px; height: 7px; border-radius: 999px; background: var(--color-border); }
 .tour-dots span.on { width: 18px; background: var(--brand-red); }
@@ -3382,6 +3424,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .tour-actions .primary { min-width: 120px; }
 }
 
+<<<<<<< HEAD
 /* 3/12: clientes automáticos de Contabilium, alta con teléfono o mail y semáforo de CUIT (BCRA). */
 .form-error { color: var(--color-danger-text); background: var(--color-danger-bg); border-radius: var(--radius-md); padding: 8px 12px; margin: 0; font-size: var(--fs-sm); }
 .new-company-note { margin: 0; }
@@ -3429,3 +3472,60 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .ctb-diff-values { grid-template-columns: minmax(0, 1fr); }
 }
 .ctb-row-chip { margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 600; vertical-align: middle; background: var(--color-blue-cold); color: var(--color-blue-mid); }
+=======
+/* 3/12 · Mesa de agentes (Tareas → Automatizaciones). Textos de una línea, lo importante primero. */
+.agent-line { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-line-strong { font-weight: 700; }
+.agent-totals { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: var(--fs-sm); color: var(--brand-gray); }
+.agent-totals strong { font-size: var(--fs-lg); color: inherit; margin-right: 4px; }
+.agent-empty { margin: 0; color: var(--brand-gray); font-size: var(--fs-sm); }
+.agent-questions { display: grid; gap: 10px; }
+.agent-question { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--color-border-light); border-left: 4px solid #999; border-radius: var(--radius-lg); background: var(--color-white); }
+.agent-question p { margin: 0; font-weight: 600; }
+.agent-question small { color: var(--brand-gray); }
+.agent-question-row { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.agent-question-row input { flex: 1; min-width: 0; }
+.agent-who { font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; }
+.agent-level { display: grid; gap: 8px; margin-top: 12px; }
+.agent-level h4 { margin: 0; font-size: var(--fs-base); display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.agent-level h4 small { font-weight: 400; color: var(--brand-gray); font-size: var(--fs-xs); }
+.agent-level-alta h4 { color: var(--brand-red-dark); }
+.agent-item { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--color-border-light); border-left: 4px solid #999; border-radius: var(--radius-md); background: var(--color-white); min-width: 0; }
+.agent-item-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: center; }
+.agent-toggle { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-align: left; cursor: pointer; }
+.agent-detail { margin: 0; font-size: var(--fs-sm); color: var(--brand-gray); }
+.agent-actions { display: inline-flex; gap: 4px; flex: none; }
+.agent-btn { padding: 4px 8px; min-height: 32px; font-size: var(--fs-sm); display: inline-flex; align-items: center; gap: 4px; }
+.agent-sublist { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.agent-sublist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding-top: 6px; border-top: 1px solid var(--color-border-light); font-size: var(--fs-sm); }
+.agent-sublist li small { color: var(--brand-gray); font-size: var(--fs-xs); }
+.agent-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.agent-card { display: grid; gap: 8px; align-content: start; padding: 12px 14px; border-radius: var(--radius-xl); background: var(--color-white); border: 1px solid var(--color-border-light); border-top: 4px solid #999; min-width: 0; }
+.agent-card.off { opacity: .65; }
+.agent-card-head { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; min-width: 0; }
+.agent-card-head > div { min-width: 0; }
+.agent-card-head small { color: var(--brand-gray); font-size: var(--fs-xs); }
+.agent-switch { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); font-weight: 700; flex: none; }
+.agent-watch { margin: 0; font-size: var(--fs-sm); color: var(--brand-gray); }
+.agent-facts { margin: 0; display: grid; gap: 4px; font-size: var(--fs-sm); }
+.agent-facts div { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 6px; }
+.agent-facts dt { font-weight: 700; color: var(--brand-gray); }
+.agent-facts dd { margin: 0; min-width: 0; }
+.agent-verdict { margin: 0; font-size: var(--fs-xs); color: var(--brand-gray); }
+.agent-link { padding: 0; border: 0; background: none; color: var(--brand-red-dark); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; text-align: left; justify-self: start; }
+.agent-ficha { display: grid; gap: 8px; font-size: var(--fs-sm); }
+.agent-ficha label { display: grid; gap: 4px; font-weight: 700; }
+.agent-ficha textarea, .agent-ficha input { width: 100%; box-sizing: border-box; font-weight: 400; }
+.agent-answers { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.agent-answers li { display: grid; gap: 2px; padding-top: 6px; border-top: 1px solid var(--color-border-light); }
+.agent-answers small { color: var(--brand-gray); font-size: var(--fs-xs); }
+@media (max-width: 560px) {
+  .agent-item-head { grid-template-columns: minmax(0, 1fr) auto; }
+  .agent-item-head > :first-child { grid-column: 1 / -1; }
+  .agent-item-head .agent-line-strong { white-space: normal; }
+  .agent-item-head .agent-who { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .agent-question-row { flex-wrap: wrap; }
+  .agent-question-row input { flex-basis: 100%; }
+  .agent-grid { grid-template-columns: minmax(0, 1fr); }
+}
+>>>>>>> origin/main

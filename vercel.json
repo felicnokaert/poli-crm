@@ -5,6 +5,7 @@
   "cleanUrls": true,
   "crons": [
     { "path": "/api/cron-daily-maintenance", "schedule": "0 6 * * *" },
+    { "path": "/api/admin-users?cron=agentes-tesorero", "schedule": "35 10 * * *" },
     { "path": "/api/admin-users?cron=mercadolibre-1", "schedule": "30 9 * * *" },
     { "path": "/api/admin-users?cron=ml-reclamos&run=1", "schedule": "20 12 * * 1-6" },
     { "path": "/api/admin-users?cron=ml-reclamos&run=2", "schedule": "20 20 * * 1-5" },

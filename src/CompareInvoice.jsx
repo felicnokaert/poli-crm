@@ -20,7 +20,9 @@ const KIND = {
 };
 const BY = { codigo: "código vinculado", sku: "mismo SKU", nombre: "nombre parecido" };
 
-export default function CompareInvoice({ supabase, order, items, onItems, onOrder, onClose }) {
+// costsVisible (03/12): sin permiso de costos no se muestran costos ni totales (ni los de la orden ni los de la factura)
+// y no se compara el precio. Cantidades, productos y faltantes se comparan igual.
+export default function CompareInvoice({ supabase, costsVisible = false, order, items, onItems, onOrder, onClose }) {
   const [state, setState] = useState({ busy: "", error: "", reading: null, file: "" });
   const [codes, setCodes] = useState([]);
   const [note, setNote] = useState("");
@@ -46,7 +48,7 @@ export default function CompareInvoice({ supabase, order, items, onItems, onOrde
     if (row.issues.includes("cantidad")) change.quantity = row.line.quantity;
     if (row.issues.includes("precio")) change.unit_cost = row.line.unit_cost;
     const saved = await updateItem(supabase, row.item.id, change);
-    onItems(items.map((item) => (item.id === saved.id ? saved : item)));
+    onItems(items.map((item) => (item.id === saved.id ? { ...item, ...saved } : item)));
   });
   const addLine = (row) => act("Sumado a la orden.", async () => {
     const saved = await addItem(supabase, order.id, { sku: "", name: [row.line.sku ? `[${row.line.sku}]` : "", row.line.name].filter(Boolean).join(" "), unit: row.line.unit, quantity: row.line.quantity || 1, unit_cost: row.line.unit_cost });
@@ -76,14 +78,14 @@ export default function CompareInvoice({ supabase, order, items, onItems, onOrde
           <p className={result.matches ? "purchasing-chip is-ok" : "purchasing-chip is-sin-stock"}>{result.matches ? "Todo coincide con la orden" : `${result.rows.filter((row) => row.kind !== "ok").length} renglón(es) para revisar`}</p>
           {result.warnings.map((text) => <p key={text} className="form-notice">{text}</p>)}
           <div className="table-scroll"><table className="billing-table">
-            <thead><tr><th>Estado</th><th>En la orden</th><th>En la factura</th><th className="num">Cant. OC / FC</th><th className="num">Costo OC / FC</th><th></th></tr></thead>
+            <thead><tr><th>Estado</th><th>En la orden</th><th>En la factura</th><th className="num">Cant. OC / FC</th>{costsVisible && <th className="num">Costo OC / FC</th>}<th></th></tr></thead>
             <tbody>{result.rows.map((row, index) => (
               <tr key={index}>
                 <td data-label="Estado"><span className={`purchasing-chip ${KIND[row.kind][1]}`}>{KIND[row.kind][0]}</span>{row.by ? <><br /><span className="muted small">{BY[row.by]}</span></> : null}</td>
                 <td data-label="En la orden">{row.item ? <>{row.item.name}{row.item.sku ? <><br /><span className="muted small">{row.item.sku}</span></> : null}</> : <span className="muted">—</span>}</td>
                 <td data-label="En la factura">{row.line ? <>{row.line.name}{row.line.sku ? <><br /><span className="muted small">{row.line.sku}</span></> : null}</> : <span className="muted">—</span>}</td>
                 <td data-label="Cant. OC / FC" className={`num${row.issues.includes("cantidad") ? " quote-warn" : ""}`}>{num(row.item?.quantity)} / {num(row.line?.quantity)}</td>
-                <td data-label="Costo OC / FC" className={`num${row.issues.includes("precio") ? " quote-warn" : ""}`}>{num(row.item?.unit_cost)} / {num(row.line?.unit_cost)}</td>
+                {costsVisible && <td data-label="Costo OC / FC" className={`num${row.issues.includes("precio") ? " quote-warn" : ""}`}>{num(row.item?.unit_cost)} / {num(row.line?.unit_cost)}</td>}
                 <td className="small">
                   {row.line?.sku && row.item?.sku && row.by === "nombre" && <button type="button" className="ghost small" onClick={() => link(row.line, row.item)}>Sí, es el mismo: vincular código</button>}
                   {row.kind === "distinto" && <button type="button" className="ghost small" onClick={() => compensate(row)}>Compensar: pasar la orden a lo facturado</button>}
@@ -96,7 +98,7 @@ export default function CompareInvoice({ supabase, order, items, onItems, onOrde
               </tr>
             ))}</tbody>
           </table></div>
-          <p className="small">Total de la orden: <b>{num(result.orderTotal)}</b> · total de la factura: <b>{num(result.invoiceTotal)}</b>{state.reading.notes ? <span className="muted"> · Nota de la IA: {state.reading.notes}</span> : null}</p>
+          <p className="small">{costsVisible && <>Total de la orden: <b>{num(result.orderTotal)}</b> · total de la factura: <b>{num(result.invoiceTotal)}</b></>}{state.reading.notes ? <span className="muted"> · Nota de la IA: {state.reading.notes}</span> : null}</p>
           <p><button type="button" className="primary" onClick={confirm}>{result.matches ? "Confirmar factura (coincide)" : "Confirmar factura con estas diferencias"}</button></p>
         </>
       )}

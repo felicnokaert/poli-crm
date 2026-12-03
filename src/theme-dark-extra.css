@@ -165,3 +165,11 @@
   :root:not([data-theme="light"]) .tour-spot { box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.72); }
   :root:not([data-theme="light"]) .tour-shade { background: rgba(0, 0, 0, 0.72); }
 }
+
+/* 03/12 Mesa de agentes: rojo y colores de cada agente más claros sobre fondo oscuro. */
+:root[data-theme="dark"] .agent-link, :root[data-theme="dark"] .agent-level-alta h4 { color: #ff7a7f; }
+:root[data-theme="dark"] .agent-who { filter: brightness(1.7) saturate(.9); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .agent-link, :root:not([data-theme="light"]) .agent-level-alta h4 { color: #ff7a7f; }
+  :root:not([data-theme="light"]) .agent-who { filter: brightness(1.7) saturate(.9); }
+}

@@ -7,6 +7,7 @@ import { logError } from '../lib/log.mjs';
 import { logWebhookCall, summarizePayload } from '../lib/webhook-log.mjs';
 import { handleShopifyWebhook } from '../lib/shopify-orders.mjs';
 import { db } from '../lib/mercadolibre.mjs';
+import { handleMlNotification } from '../lib/ml-notifications.mjs';
 
 export const config = { api: { bodyParser: false } };
 
@@ -52,6 +53,18 @@ export default async function handler(request, response) {
     if (error instanceof PayloadTooLargeError) return response.status(413).json({ ok: false, error: 'payload_too_large' });
     logError('whatsapp-webhook', 'failed reading request body', {}, error);
     return response.status(400).json({ ok: false, error: 'invalid_body' });
+  }
+
+  // 02/12: notificaciones de Mercado Libre (/api/ml-notificaciones se reescribe acá con ?ml=1). Solo se encolan
+  // (una escritura) y se responde enseguida; el procesador (pg_cron cada minuto) lee el dato. Ver lib/ml-notifications.mjs.
+  if (request.query?.ml) {
+    try {
+      const result = await handleMlNotification({ rawBody }, db(process.env, fetch));
+      return response.status(result.status).json(result.body);
+    } catch (error) {
+      logError('ml-notificaciones', 'failed queueing notification', {}, error);
+      return response.status(500).json({ ok: false });
+    }
   }
 
   // 28/11: avisos de pedidos nuevos de Shopify (/api/shopify-webhook se reescribe acá: el plan de Vercel limita las funciones

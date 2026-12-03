@@ -34,6 +34,8 @@ import { mlMensajesCron, mlReclamosAdmin, mlReclamosCron } from '../lib/ml-recla
 import { entregasApiHandler } from '../lib/entregas-api.mjs';
 import { bnaDollarHandler } from '../lib/bna-dollar.mjs';
 import { gmailAdmin, gmailAutoSendCron, gmailCallback } from '../lib/gmail-service.mjs';
+import { realtimeCron } from '../lib/ml-notifications.mjs';
+import { asCronRequest, pgCronAuthorized } from '../lib/pg-cron-auth.mjs';
 
 // Una sola función para las tareas de administrador (el plan de Vercel limita la cantidad de funciones):
 // borrar un usuario, revisar/limpiar espacios con datos de Felipe copiados (action: 'cleanup') o
@@ -104,6 +106,9 @@ const CRONS = {
   'devoluciones-2': devolucionesCron,
   'devoluciones-3': devolucionesCron,
   alertas: alertsCron,
+  // 02/12: casi tiempo real. pg_cron de la base lo llama cada minuto SOLO si hay avisos de Mercado Libre pendientes
+  // (ml_notifications) o Shopify avisó cambios de catálogo/stock (lib/ml-notifications.mjs).
+  'tiempo-real': realtimeCron,
   'trello-plan': trelloPlanCron,
   'gmail-envios': gmailAutoSendCron,
   // 21/11: entrenamiento intensivo del asistente (hasta el 25/11), una tanda por horario.
@@ -148,7 +153,10 @@ export default async function handler(request, response) {
   }
   const cron = request.method === 'GET' ? CRONS[request.query?.cron] : null;
   if (cron) {
-    const result = await runIntegrationCron(request.query.cron, (req) => cron(req), request);
+    // 02/12: pg_cron de la base (cada pocos minutos) entra con x-cron-token; los crons de Vercel, con CRON_SECRET.
+    const viaPg = request.headers?.['x-cron-token'] ? await pgCronAuthorized(request, storeFor(process.env, fetch)) : false;
+    const authorized = viaPg ? asCronRequest(request) : request;
+    const result = await runIntegrationCron(request.query.cron, (req) => cron(req), authorized);
     return response.status(result?.status || 500).json(result?.body ?? { error: 'La acción no devolvió respuesta.' });
   }
   if (request.method !== 'POST') return response.status(405).json({ error: 'Método no permitido.' });

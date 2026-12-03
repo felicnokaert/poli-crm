@@ -134,7 +134,7 @@ export function staleAlerts(latest = {}, now = Date.now()) {
     if (result.status !== 'late' && result.status !== 'old') return [];
     return [{
       type: 'datos-atrasados', entity_id: source.id, source: 'sistema', severity: result.status === 'old' ? 'alta' : 'media',
-      title: `${source.group} · ${source.label}: sin actualizar hace ${ageText(result.ageHours)}`,
+      title: `${source.group} · ${source.label}: sin actualizar, ${ageText(result.ageHours)}`,
       detail: 'Los números de esta fuente pueden estar viejos. Revisá Configuración → Datos y conexiones → Conexiones y apretá su botón de actualizar.', link: { view: 'settings', section: 'conexiones' },
     }];
   });

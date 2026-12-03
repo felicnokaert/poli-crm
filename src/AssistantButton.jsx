@@ -17,7 +17,7 @@ export function AssistantButton({ supabase, clients = [], workspace, firstName =
   return (
     <>
       {!open && (
-        <button type="button" className="assistant-fab" aria-label="Abrir el asistente" title="Asistente: preguntá lo que necesites" onClick={() => setOpen(true)}>
+        <button type="button" className="assistant-fab" data-tour="assistant" aria-label="Abrir el asistente" title="Asistente: preguntá lo que necesites" onClick={() => setOpen(true)}>
           <AssistantLogo size={40} />
         </button>
       )}

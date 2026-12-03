@@ -35,6 +35,7 @@ export function ProfileMenu({ profileLabel, theme, onThemeChange, onOpenShortcut
         ref={buttonRef}
         type="button"
         className="profile-pill"
+        data-tour="profile"
         aria-haspopup="true"
         aria-expanded={open}
         aria-label={`${profileInitials(profileLabel)}: tu cuenta y opciones${profileLabel ? ` (${profileLabel})` : ""}`}
@@ -127,6 +128,7 @@ export function AppTopbar({ viewAs = null, online = true, title, syncStatus, onR
         <button
           type="button"
           className="icon-button topbar-help"
+          data-tour="help"
           aria-label="Ayuda: guía de la app y atajos"
           title="Ayuda: guía de la app y atajos"
           onClick={onOpenShortcuts}

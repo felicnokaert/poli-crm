@@ -64,7 +64,7 @@ export function ExpeditionGate({ operators = DEFAULT_OPERATORS, onPick }) {
 export function ExpeditionChip({ value, onChange }) {
   if (!value) return null;
   return (
-    <div className="expedition-chip" role="status">
+    <div className="expedition-chip" role="status" data-tour="who">
       <span><b>{value.who}</b> · {value.deposit}</span>
       <button type="button" className="secondary" onClick={() => onChange(null)}>Cambiar</button>
     </div>

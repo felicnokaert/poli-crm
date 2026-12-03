@@ -193,6 +193,8 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
             {!solo && <button
               type="button"
               className="nav-group-title"
+              data-tour-items={items.map(([id]) => id).join(" ")}
+              data-tour-label={group}
               aria-expanded={!collapsed}
               onClick={() =>
                 // Acordeón (26/11, Felipe): al abrir un grupo se cierran los demás.
@@ -221,6 +223,7 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
                   type="button"
                   className={activeId === id ? "active" : ""}
                   aria-current={activeId === id ? "page" : undefined}
+                  data-tour={`nav:${id}`}
                   onClick={() => onSelect(id)}
                   aria-label={mini ? label : undefined}
                   onMouseEnter={(event) => showTip(event, label)}
@@ -261,12 +264,12 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
     {/* 1/12: «Ver como», el estado y los links legales pasaron al menú del perfil (arriba a la derecha). */}
     <nav className="mobile-tabbar" aria-label="Accesos rápidos">
       {tabbar.map(([id, label, Icon]) => (
-        <button key={id} type="button" className={activeId === id ? "active" : ""} onClick={() => pick(id)} aria-current={activeId === id ? "page" : undefined}>
+        <button key={id} type="button" data-tour={`nav:${id}`} className={activeId === id ? "active" : ""} onClick={() => pick(id)} aria-current={activeId === id ? "page" : undefined}>
           <Icon size={21} /><span>{shortLabel(label)}</span>
           {badgeFor(id) > 0 && <b className="nav-badge" aria-label={`${badgeFor(id)} pendientes`}>{badgeFor(id)}</b>}
         </button>
       ))}
-      <button type="button" className={!tabbar.some(([id]) => id === activeId) ? "active" : ""} onClick={() => setSheet(true)} aria-haspopup="dialog">
+      <button type="button" className={!tabbar.some(([id]) => id === activeId) ? "active" : ""} onClick={() => setSheet(true)} aria-haspopup="dialog" data-tour="menu">
         <Menu size={21} /><span>Menú</span>
         {/* 02/12: sin el número de «Por revisar» (está en pausa: confundía). */}
       </button>

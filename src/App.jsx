@@ -60,6 +60,7 @@ const ShopifyBoard = lazyNamed(() => import("./ShopifyBoard"), "ShopifyBoard", {
 const MercadoLibreBoard = lazyNamed(() => import("./MercadoLibreBoard"), "MercadoLibreBoard", { preload: false });
 const Academy = lazyNamed(() => import("./Academy"), "Academy", { preload: false });
 import { LoginScreen } from "./Login";
+import { MfaChallenge, useMfaGate } from "./MfaPanel.jsx";
 import { canSeeWeeklySummary } from "./weekly-summary.mjs";
 import { CONDICIONES_TAB, GERENCIA_TAB_KEY, gerenciaTabsFor } from "./gerencia-tabs.mjs";
 import { ErrorBoundary } from "./ErrorBoundary.jsx";
@@ -69,6 +70,7 @@ import { Dashboard } from "./Dashboard";
 import { useCronStatus } from "./hooks/useCronStatus";
 import { useWhatsAppHealth } from "./hooks/useWhatsAppHealth";
 import { shouldShowWelcome } from "./weekly-targets.mjs";
+import { TOUR_ROLE_LABELS, readTourSeen, saveTourSeen, shouldAutoShowTour, tourRoleOf, tourSteps } from "./quick-tour.mjs";
 import {
   onlineConfigured,
   supabase,
@@ -101,6 +103,7 @@ const InboxDraftModal = lazyNamed(() => import("./InboxComponents"), "InboxDraft
 const ClientDetail = lazyNamed(() => import("./ClientDetail"), "ClientDetail");
 const CommandPalette = lazyNamed(() => import("./CommandPalette"), "CommandPalette");
 const ShortcutsHelp = lazyNamed(() => import("./ShortcutsHelp"), "ShortcutsHelp");
+const QuickTour = lazyNamed(() => import("./QuickTour.jsx"), "QuickTour");
 import {
   clientSearchText,
 } from "./client-contacts.mjs";
@@ -231,6 +234,8 @@ export default function App() {
   const [previewRole, setPreviewRole] = useState(() => { try { return localStorage.getItem(PREVIEW_ROLE_KEY) || "admin"; } catch { return "admin"; } });
   // Equipo y cuentas (prueba): roles y módulos de cada persona, guardados en este navegador.
   const signedEmail = session?.user?.email || "";
+  // 3/12 (seguridad): si la persona activó la verificación en dos pasos, después de la contraseña pide el código.
+  const mfaGate = useMfaGate(onlineConfigured ? supabase : null, session);
   // 02/12: lo que ve cada perfil lo puede cambiar el administrador (Equipo y cuentas → Perfiles).
   const roleStore = useRoleAccess({ online: Boolean(onlineConfigured && session), supabase, email: signedEmail });
   const myAccessRaw = useMyAccess({ online: Boolean(onlineConfigured && session), supabase, email: signedEmail });
@@ -316,6 +321,23 @@ export default function App() {
   const expeditionWho = expeditionWhoSaved || (isExpedition && !isExpeditionAccount && !choosingWho ? { who: logisticaMe || "Administrador", deposit: "Villa Domínico", preview: true } : null);
   const expeditionOperators = useExpeditionOperators(onlineConfigured && session ? supabase : null);
   const setExpeditionWho = (value) => { setChoosingWho(!value); setExpeditionWhoState(value); saveExpeditionWho(value); };
+  // 02/12 (Felipe: «la bienvenida le dice a todos lo mismo»): guía rápida por perfil (src/quick-tour.mjs). Se abre sola
+  // la primera vez (y cuando cambia el perfil o la versión de la guía) y desde «?» → «Ver guía rápida».
+  const tourRole = isAdminUser ? (previewAccess.role || "admin") : (myAccess.role || "");
+  const tourAllows = useCallback((module, child = "") => viewAllowed(module) && (!child || accessAllows(previewAccess, module, child)), [previewAccess, signedEmail, deniedModules]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [tour, setTour] = useState(null);
+  const openTour = useCallback(async () => {
+    const { hasTourTarget } = await import("./QuickTour.jsx");
+    const steps = tourSteps(tourRole, tourAllows, { hasTarget: hasTourTarget });
+    if (steps.length) setTour({ steps, role: tourRole });
+  }, [tourRole, tourAllows]);
+  const closeTour = useCallback(() => { setTour((current) => { if (current) saveTourSeen(signedEmail, current.role); return null; }); }, [signedEmail]);
+  const tourReady = (!onlineConfigured || Boolean(session && (isAdminUser || myAccess.loaded))) && !(isExpedition && !expeditionWho);
+  useEffect(() => {
+    if (!tourReady || tour || !shouldAutoShowTour(readTourSeen(signedEmail), tourRole)) return undefined;
+    const timer = setTimeout(openTour, 1200);
+    return () => clearTimeout(timer);
+  }, [tourReady, tourRole, signedEmail]); // eslint-disable-line react-hooks/exhaustive-deps
   // Campanita (26/11): tareas vencidas o de hoy, alertas abiertas y, para administradores, avisos del equipo.
   const opsAlerts = useOpsAlerts(onlineConfigured && session ? supabase : null);
   const [teamReports, setTeamReports] = useState([]);
@@ -822,6 +844,7 @@ export default function App() {
   // importar en qué rama de código termine el componente.
   if (!authReady) return <Splash text="Preparando acceso seguro…" />;
   if (onlineConfigured && !session) return <LoginScreen />;
+  if (onlineConfigured && session && mfaGate.needed) return <MfaChallenge supabase={supabase} email={signedEmail} onDone={mfaGate.recheck} />;
   // Mientras se descarga el workspace inicial de Supabase no había ningún
   // indicio visual - se veía la app vacía (o con datos locales viejos de
   // otro dispositivo) y parecía colgada. Si falla, se ofrece reintentar en
@@ -940,6 +963,8 @@ export default function App() {
             showWelcome={shouldShowWelcome(data)}
             welcomeName={isExpedition && expeditionWho ? expeditionWho.who : data.profileName}
             onDismissWelcome={dismissWelcome}
+            tourRole={tourRole}
+            onOpenTour={openTour}
             onNewInteraction={openNewInteractionForm}
             dailySignals={data.dailySignals}
             cronStatus={cronStatus}
@@ -1350,7 +1375,16 @@ export default function App() {
         />
       )}
       {showShortcutsHelp && (
-        <ShortcutsHelp onClose={() => setShowShortcutsHelp(false)} />
+        <ShortcutsHelp onClose={() => setShowShortcutsHelp(false)} onTour={() => { setShowShortcutsHelp(false); openTour(); }} />
+      )}
+      {tour && (
+        <QuickTour
+          steps={tour.steps}
+          roleLabel={TOUR_ROLE_LABELS[tour.role] || TOUR_ROLE_LABELS[tourRoleOf(tour.role)] || ""}
+          name={(isExpedition && expeditionWho ? expeditionWho.who : String(data.profileName || session?.user?.user_metadata?.full_name || "")).trim().split(/\s+/)[0]}
+          preview={previewSite}
+          onClose={closeTour}
+        />
       )}
       </Suspense>
     </div>

@@ -169,7 +169,7 @@ function AcademyBase({ myChannels, interactions, data, setData, supabase, userEm
         <div>
           <h2 className="visually-hidden">Academia</h2>
           <p>Prepará conversaciones, practicá situaciones reales y convertí cada resultado en aprendizaje para el equipo.</p>
-          <button type="button" className="secondary" onClick={() => window.dispatchEvent(new CustomEvent("poliplast:open-assistant"))}><Sparkles size={15} /> ¿Tenés una duda? Preguntale al asistente</button>
+          <button type="button" className="secondary" onClick={() => window.dispatchEvent(new CustomEvent("poliplast:open-assistant"))}><Sparkles size={15} /> ¿Tenés una duda? Preguntale a Poli</button>
         </div>
         <div className="segmented" role="tablist" aria-label="Academia">
           {sections.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={section === tab.id} className={section === tab.id ? "selected" : ""} onClick={() => setSection(tab.id)}>{tab.label}</button>)}

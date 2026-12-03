@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cambiosDe, correccionesDe, faltantes, guardarPago, descartarPago, leido, parseMonto, sugerirClientes, variantesCuit } from '../src/recibos-bandeja.mjs';
+import { cambiosDe, correccionesDe, crearPagoManual, desconfirmarPago, emisionPorDefecto, faltantes, guardarPago, descartarPago, leido, marcarConRecibo, pagoManual, parseMonto, recuperarPago, sugerirClientes, variantesCuit } from '../src/recibos-bandeja.mjs';
+import { resumenEntrenamiento } from '../src/cobros-extra.mjs';
 import { recibosAdmin, resultadoLectura } from '../lib/recibos-api.mjs';
 
 // Cliente falso de Supabase: cada consulta es un objeto encadenable que anota lo que se pidió y responde según la tabla.
@@ -126,20 +127,20 @@ test('recibos bandeja: sugerencias por CUIT primero y sin repetir', async () => 
   assert.deepEqual(op(cuitQuery, 'in')[2], ['20123456786', '20-12345678-6']);
 });
 
-test('recibos: leer un comprobante va al motor con la clave y no la devuelve', async () => {
+test('recibos: leer un comprobante va al motor (si se pide) con la clave y no la devuelve', async () => {
   const authenticate = async () => ({ id: 'u', email: 'felipe@grupopoliplast.com.ar' });
   const scope = async () => ({ admin: true });
   const file = Buffer.from('hola').toString('base64');
   const sinClave = await recibosAdmin({ body: { op: 'leer', file, mime: 'image/jpeg' } }, {}, fetch, { authenticate, scope });
   assert.equal(sinClave.status, 503);
-  const malTipo = await recibosAdmin({ body: { op: 'leer', file, mime: 'text/plain' } }, { RECIBOS_API_KEY: 'pr_x' }, fetch, { authenticate, scope });
+  const malTipo = await recibosAdmin({ body: { op: 'leer', file, mime: 'text/plain' } }, { RECIBOS_API_KEY: 'pr_x', RECIBOS_LECTOR: 'motor' }, fetch, { authenticate, scope });
   assert.equal(malTipo.status, 400);
   let sent = null;
   const http = async (url, options) => {
     sent = { url, key: options.headers['X-Api-Key'], method: options.method, file: options.body.get('file') };
     return new Response(JSON.stringify({ archivo_repetido: false, posible_duplicado: true, aviso: null, comprobante: { id: 'p9', estado: 'extraido' } }), { status: 201 });
   };
-  const ok = await recibosAdmin({ body: { op: 'leer', file, mime: 'image/jpeg', name: 'foto rara!.jpeg' } }, { RECIBOS_API_KEY: 'pr_x' }, http, { authenticate, scope });
+  const ok = await recibosAdmin({ body: { op: 'leer', file, mime: 'image/jpeg', name: 'foto rara!.jpeg' } }, { RECIBOS_API_KEY: 'pr_x', RECIBOS_LECTOR: 'motor' }, http, { authenticate, scope });
   assert.equal(ok.status, 200);
   assert.equal(sent.url, 'https://poli-recibos.vercel.app/api/v1/comprobantes');
   assert.equal(sent.method, 'POST');
@@ -148,10 +149,10 @@ test('recibos: leer un comprobante va al motor con la clave y no la devuelve', a
   assert.equal(ok.body.pago_id, 'p9');
   assert.equal(ok.body.posible_duplicado, true);
   assert.ok(!JSON.stringify(ok.body).includes('pr_x'));
-  const sinPermiso = await recibosAdmin({ body: { op: 'leer', file, mime: 'image/jpeg' } }, { RECIBOS_API_KEY: 'pr_x' }, async () => new Response(JSON.stringify({ error: { codigo: 'sin_permiso' } }), { status: 403 }), { authenticate, scope });
+  const sinPermiso = await recibosAdmin({ body: { op: 'leer', file, mime: 'image/jpeg' } }, { RECIBOS_API_KEY: 'pr_x', RECIBOS_LECTOR: 'motor' }, async () => new Response(JSON.stringify({ error: { codigo: 'sin_permiso' } }), { status: 403 }), { authenticate, scope });
   assert.equal(sinPermiso.status, 502);
   assert.match(sinPermiso.body.error, /permiso «leer»/);
-  const denied = await recibosAdmin({ body: { op: 'leer', file, mime: 'image/jpeg' } }, { RECIBOS_API_KEY: 'pr_x' }, http, { authenticate, scope: async () => ({ admin: false, known: true, role: null, denied: new Set() }) });
+  const denied = await recibosAdmin({ body: { op: 'leer', file, mime: 'image/jpeg' } }, { RECIBOS_API_KEY: 'pr_x', RECIBOS_LECTOR: 'motor' }, http, { authenticate, scope: async () => ({ admin: false, known: true, role: null, denied: new Set() }) });
   assert.equal(denied.status, 403);
   assert.deepEqual(resultadoLectura({}), { pago_id: null, archivo_repetido: false, posible_duplicado: false, aviso: null, estado: null });
 });
@@ -184,4 +185,114 @@ test('recibos bandeja: pantalla — elegir el cliente sugerido habilita «Confir
     await waitFor(() => assert.ok(document.querySelector('.recibos-elegido')));
     assert.equal(confirmar().disabled, false);
   } finally { cleanup(); }
+});
+
+
+test('recibos bandeja: dólares piden y guardan el tipo de cambio (la base no deja confirmar USD sin TC)', () => {
+  const ok = { fecha: '2026-12-02', importe: '1000', cliente_id: 'c', unidad_id: 'u', tipo: 'transferencia', moneda: 'USD', tc: '' };
+  assert.deepEqual(faltantes(ok), ['el tipo de cambio']);
+  assert.deepEqual(faltantes({ ...ok, tc: '1.475,50' }), []);
+  const actual = { tipo: 'transferencia', moneda: 'USD', cliente_id: 'c', unidad_id: 'u' };
+  const usd = cambiosDe(actual, { ...ok, tc: '1.475,50' });
+  assert.equal(usd.tc_aplicado, 1475.5);
+  assert.equal(usd.importe_ars, 1475500);
+  const ars = cambiosDe(actual, { ...ok, moneda: 'ARS', tc: '1500' });
+  assert.equal(ars.tc_aplicado, null);
+  assert.equal(ars.importe_ars, 1000);
+});
+
+test('recibos bandeja: emisión del cheque por defecto = día recibido, nunca después del pago', () => {
+  assert.equal(emisionPorDefecto('2026-12-03', '2027-01-15'), '2026-12-03');
+  assert.equal(emisionPorDefecto('2026-12-03', '2026-11-30'), '2026-11-30');
+  assert.equal(emisionPorDefecto('', '2026-11-30'), '2026-11-30');
+  assert.equal(emisionPorDefecto('', ''), '');
+});
+
+test('recibos bandeja: las correcciones de cliente/empresa se guardan con el nombre, no con el id', () => {
+  const nombres = (tipo, id) => ({ 'cliente:c1': 'ACME SA', 'empresa:u1': 'POLIPLAST' })[`${tipo}:${id}`] || id;
+  const filas = correccionesDe({ cliente_id: null, unidad_sugerida_id: null }, { cliente_id: 'c1', unidad_id: 'u1' }, nombres);
+  assert.deepEqual(filas.map((f) => [f.campo, f.final]), [['cliente', 'ACME SA'], ['empresa', 'POLIPLAST']]);
+});
+
+test('recibos bandeja: cargar a mano, «ya tenía recibo» y recuperar descartados', async () => {
+  assert.equal(pagoManual({ importe: '', fecha: '2026-12-03' }).error, 'Poné el importe.');
+  assert.equal(pagoManual({ importe: '100', fecha: '' }).error, 'Poné la fecha.');
+  const { row } = pagoManual({ importe: '1.500', fecha: '2026-12-03', tipo: 'efectivo', pagador: ' Juan ' });
+  assert.equal(row.estado, 'extraido');
+  assert.equal(row.origen, 'manual');
+  assert.equal(row.importe, 1500);
+  assert.equal(row.cliente_texto, 'Juan');
+  const db = fakeDb((q) => {
+    if (q.table === 'pagos' && op(q, 'insert')) return { data: { id: 'nuevo' } };
+    if (q.table === 'pagos' && op(q, 'update')) return { data: [{ id: 'p1' }] };
+    return { data: [] };
+  });
+  assert.deepEqual(await crearPagoManual(db, { importe: '10', fecha: '2026-12-03' }, { por: 'Juan Manuel' }), { ok: true, id: 'nuevo' });
+  assert.equal(op(db.calls.find((q) => q.table === 'pagos' && op(q, 'insert')), 'insert')[1].subido_por, 'Juan Manuel');
+  assert.equal((await marcarConRecibo(db, { pago: { id: 'p1' }, nro: ' 0006-123 ' })).ok, true);
+  const marca = db.calls.filter((q) => q.table === 'pagos' && op(q, 'update')).pop();
+  assert.equal(op(marca, 'update')[1].estado, 'recibo_emitido');
+  assert.match(op(marca, 'update')[1].sugerencia_motivo, /0006-123/);
+  assert.deepEqual(op(marca, 'in'), ['in', 'estado', ['recibido', 'extraido', 'sugerido']]);
+  assert.equal((await recuperarPago(db, { pago: { id: 'p1' } })).ok, true);
+  const vuelta = db.calls.filter((q) => q.table === 'pagos' && op(q, 'update')).pop();
+  assert.ok(vuelta.ops.some(([n, col, v]) => n === 'eq' && col === 'estado' && v === 'descartado'));
+  assert.equal(op(vuelta, 'update')[1].estado, 'extraido');
+});
+
+test('cobros entrenamiento: separa lo que leyó la IA de lo que asignó la persona', () => {
+  const r = resumenEntrenamiento([
+    { pago_id: 'a', campo: 'importe', valor_leido: '1', valor_final: '10' },
+    { pago_id: 'a', campo: 'cliente', valor_leido: null, valor_final: 'ACME' },
+    { pago_id: 'b', campo: 'fecha', valor_leido: '2026-10-29', valor_final: null },
+  ], 4);
+  assert.deepEqual(r.lectura.map((c) => c.campo).sort(), ['fecha', 'importe']);
+  assert.deepEqual(r.asignacion.map((c) => c.campo), ['cliente']);
+  assert.equal(r.ejemplos, 1);
+});
+
+test('recibos bandeja: pantalla — ayuda para quien empieza, cargar a mano y TC en dólares', async () => {
+  const React = (await import('react')).default;
+  const { render, waitFor, cleanup, fireEvent } = await import('@testing-library/react');
+  const { loadJsxModule } = await import('./helpers/load-jsx.mjs');
+  const { default: RecibosBandeja } = await loadJsxModule('src/RecibosBandeja.jsx');
+  const pago = { ...PAGO, moneda: 'USD', importe: 100, extraccion_json: { pagador_nombre: 'Juan Perez' }, cliente: null, duplicados: [] };
+  const db = fakeDb((q) => {
+    if (q.table === 'pagos' && op(q, 'range')) return { data: [pago], count: 1 };
+    if (q.table === 'tipo_cambio') return { data: [{ fecha: '2026-12-02', venta: 1480 }] };
+    if (q.table === 'unidades_negocio') return { data: [{ id: 'u1', codigo: 'POLIPLAST', nombre: 'Poliplast', activa: true }] };
+    return { data: [] };
+  });
+  const client = { schema: () => db, auth: { getUser: async () => ({ data: { user: { id: 'u', email: 'juanmanuel@grupopoliplast.com.ar' } } }) }, storage: null };
+  try {
+    render(React.createElement(RecibosBandeja, { client }));
+    await waitFor(() => assert.ok(document.querySelector('.recibos-pago')));
+    const ayuda = document.querySelector('.recibos-ayuda');
+    assert.match(ayuda.textContent, /Si no entendés un comprobante/);
+    assert.match(ayuda.textContent, /COT/);
+    const manual = [...document.querySelectorAll('button')].find((b) => /Cargar a mano/.test(b.textContent));
+    fireEvent.click(manual);
+    await waitFor(() => assert.ok(document.querySelector('.recibos-manual')));
+    const revisar = [...document.querySelectorAll('.recibos-pago button')].find((b) => /Revisar/.test(b.textContent));
+    fireEvent.click(revisar);
+    await waitFor(() => {
+      const tc = [...document.querySelectorAll('.recibos-pago .recibos-campos label')].find((l) => /Tipo de cambio/.test(l.textContent));
+      assert.ok(tc && tc.querySelector('input').value === '1480');
+    });
+    assert.ok([...document.querySelectorAll('.recibos-editor button')].some((b) => /Ya tenía recibo/.test(b.textContent)));
+  } finally { cleanup(); }
+});
+
+test('recibos bandeja: deshacer una confirmación (sin cobranza) devuelve el pago y saca el efectivo de la caja', async () => {
+  const conCobranza = fakeDb((q) => (q.table === 'pagos' && op(q, 'maybeSingle') ? { data: { id: 'p1', estado: 'confirmado', cobranza_id: 'cb1' } } : { data: [] }));
+  assert.match((await desconfirmarPago(conCobranza, { pago: { id: 'p1' } })).aviso, /cobranza/);
+  const db = fakeDb((q) => {
+    if (q.table === 'pagos' && op(q, 'maybeSingle')) return { data: { id: 'p1', estado: 'confirmado', cobranza_id: null, caja_id: 'k1' } };
+    if (q.table === 'pagos' && op(q, 'update')) return { data: [{ id: 'p1' }] };
+    return { data: [] };
+  });
+  assert.equal((await desconfirmarPago(db, { pago: { id: 'p1' } })).ok, true);
+  assert.equal(op(db.calls.find((q) => q.table === 'pagos' && op(q, 'update')), 'update')[1].estado, 'extraido');
+  assert.ok(db.calls.some((q) => q.table === 'movimientos_caja' && op(q, 'delete')));
+  assert.ok(db.calls.some((q) => q.table === 'cheques' && op(q, 'update')[1].estado === 'en_cartera'));
 });

@@ -493,6 +493,9 @@
 :root[data-theme="dark"] .mostrador-invoice-text { background: #26262a; }
 :root[data-theme="dark"] .mostrador-tip { background: #26262a; }
 :root[data-theme="dark"] .mostrador-caja-totals > div { background: #26262a; }
+:root[data-theme="dark"] .poli-mesa-btn { background: #1c1c1f; }
+:root[data-theme="dark"] .poli-arena-agent { background: #1c1c1f; }
+:root[data-theme="dark"] .agent-arena-item { background: #1c1c1f; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -657,6 +660,7 @@
 :root[data-theme="dark"] .ml-radar-kind.is-warn { color: #b4b5b9; }
 :root[data-theme="dark"] .radar-canal.is-shopify { color: #b4b5b9; }
 :root[data-theme="dark"] .radar-canal.is-directa { color: #b4b5b9; }
+:root[data-theme="dark"] .poli-mesa-btn { color: #e7e7e9; }
 :root[data-theme="dark"] body, :root[data-theme="dark"] .login-shell { background: #121214; }
 :root[data-theme="dark"] .commercial-guidance, :root[data-theme="dark"] .prospect-glass::before { background: #1c1c1f; }
 :root[data-theme="dark"] .segmented { background: #2a2a2e; }
@@ -1160,6 +1164,9 @@
   :root:not([data-theme="light"]) .mostrador-invoice-text { background: #26262a; }
   :root:not([data-theme="light"]) .mostrador-tip { background: #26262a; }
   :root:not([data-theme="light"]) .mostrador-caja-totals > div { background: #26262a; }
+  :root:not([data-theme="light"]) .poli-mesa-btn { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .poli-arena-agent { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .agent-arena-item { background: #1c1c1f; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }
@@ -1324,6 +1331,7 @@
   :root:not([data-theme="light"]) .ml-radar-kind.is-warn { color: #b4b5b9; }
   :root:not([data-theme="light"]) .radar-canal.is-shopify { color: #b4b5b9; }
   :root:not([data-theme="light"]) .radar-canal.is-directa { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .poli-mesa-btn { color: #e7e7e9; }
   :root:not([data-theme="light"]) body, :root:not([data-theme="light"]) .login-shell { background: #121214; }
   :root:not([data-theme="light"]) .commercial-guidance, :root:not([data-theme="light"]) .prospect-glass::before { background: #1c1c1f; }
   :root:not([data-theme="light"]) .segmented { background: #2a2a2e; }

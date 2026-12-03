@@ -6,6 +6,7 @@ import { Pager } from "./Pager.jsx";
 import { accessAllows } from "./team-access.mjs";
 import { RECIBOS_TABS } from "./screen-tabs.mjs";
 import { medioDePago } from "./cheque-format.mjs";
+import { desconfirmarPago } from "./recibos-bandeja.mjs";
 
 const RecibosBandeja = lazy(() => import("./RecibosBandeja.jsx"));
 const CobrosCobranzas = lazy(() => import("./CobrosCobranzas.jsx"));
@@ -32,7 +33,7 @@ const FaltaAlgo = extra("FaltaAlgo");
 // con el diseño de la app. Desde el 02/12 se leen DIRECTO del esquema «recibos» de esta base con la sesión de la persona
 // (src/recibos-direct.mjs; la RLS decide quién ve). Solo lectura.
 // 03/12: «Por revisar» ya SUBE comprobantes, asigna cliente y confirma desde la app (src/RecibosBandeja.jsx); la lectura la
-// hace el motor de PoliRecibos por la API (RECIBOS_API_KEY).
+// hace la app con IA en su servidor (lib/recibos-lector.mjs, 03/12 noche; antes el motor de PoliRecibos con RECIBOS_API_KEY).
 // 03/12 (Felipe: «chau a los links de PoliRecibos»): TODO lo que eran links está acá como pestañas propias que escriben el
 // esquema «recibos» con la sesión de la persona: Cobranzas, Recibos, Cheques, Cajas, Salidas, Cierre, MASTIN y SERCOB,
 // Diferencia de cambio, Resumen, Conciliación, Cruce con el diario, Cuentas, Clientes y Pagos. La guía está en /guia/#cobros.
@@ -112,11 +113,25 @@ function Resumen() {
   );
 }
 
-function Pagos() {
+function Pagos({ client }) {
   const [estado, setEstado] = useState("pendiente");
+  const [reload, setReload] = useState(0);
+  const [aviso, setAviso] = useState("");
   const [tipo, setTipo] = useState("");
   const [page, setPage] = useState(1);
-  const params = useMemo(() => ({ estado, tipo, page, pageSize: 25 }), [estado, tipo, page]);
+  const params = useMemo(() => ({ estado, tipo, page, pageSize: 25, reload }), [estado, tipo, page, reload]);
+  // Deshacer una confirmación hecha por error (sin recibo ni cobranza): vuelve a «Por revisar».
+  const deshacer = async (row) => {
+    if (typeof window !== "undefined" && !window.confirm(`¿Volver a «Por revisar» el pago de ${row.cliente || "este cliente"} por ${money(row.importe, row.moneda)}?`)) return;
+    try {
+      const db = client?.schema?.("recibos");
+      const { data } = await client.auth.getUser();
+      const user = data?.user || null;
+      const result = await desconfirmarPago(db, { pago: row, user, por: user?.user_metadata?.full_name || user?.email || "" });
+      setAviso(result.ok ? "Listo: el pago volvió a «Por revisar»." : result.aviso);
+      if (result.ok) setReload((n) => n + 1);
+    } catch (error) { setAviso(`No se pudo: ${error?.message || error}`); }
+  };
   const state = useRecibos("pagos", params);
   const total = state.data?.total || 0;
   const pages = Math.max(1, Math.ceil(total / 25));
@@ -128,6 +143,7 @@ function Pagos() {
         <select value={estado} onChange={(event) => { setEstado(event.target.value); setPage(1); }} aria-label="Estado"><option value="">Todos</option>{PAGO_STATES.map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select>
         <select value={tipo} onChange={(event) => { setTipo(event.target.value); setPage(1); }} aria-label="Forma de pago"><option value="">Todas las formas</option>{Object.entries(FORMS).filter(([id]) => id !== "retencion").map(([id, text]) => <option key={id} value={id}>{id === "cheque" ? "Cheques (físicos)" : id === "echeq" ? "E-cheqs" : text}</option>)}</select>
       </div>
+      {aviso && <p className="form-notice" role="status">{aviso}</p>}
       <Status state={state}>
         {pagos.length === 0 ? <p className="muted">No hay pagos en ese estado.</p> : (
           <div className="table-scroll"><table className="billing-table">
@@ -138,7 +154,7 @@ function Pagos() {
                 <td data-label="Cliente">{row.cliente || <span className="muted">Sin asignar</span>}</td>
                 <td data-label="Forma" className="small">{medioDePago(row) || FORMS[row.tipo] || row.tipo || "—"}{row.cuenta_destino ? <><br /><span className="muted">{row.cuenta_destino.banco} {row.cuenta_destino.cbu || ""}</span></> : null}</td>
                 <td data-label="Empresa" className="small">{row.empresa || "—"}</td>
-                <td data-label="Estado" className="small">{label(PAGO_STATES, row.estado)}</td>
+                <td data-label="Estado" className="small">{label(PAGO_STATES, row.estado)}{row.estado === "confirmado" && !row.cobranza_id && client?.schema && <><br /><button type="button" className="secondary small" onClick={() => deshacer(row)}>Volver a revisar</button></>}</td>
                 <td data-label="Importe" className="num">{money(row.importe, row.moneda)}</td>
               </tr>
             ))}</tbody>
@@ -175,7 +191,7 @@ export default function RecibosNativo({ access = null, client = supabase }) {
         {!tabs.length && <p className="muted">Tu usuario no tiene ninguna parte de Cobros habilitada. Pedísela a Felipe.</p>}
         {View && <Suspense fallback={<p className="muted">Cargando…</p>}><View client={client} irA={(id) => tabs.some(([k]) => k === id) && elegir(id)} /></Suspense>}
         {tab === "resumen" && <Resumen />}
-        {tab === "pagos" && <Pagos />}
+        {tab === "pagos" && <Pagos client={client} />}
         {tabs.length > 0 && <Suspense fallback={null}><FaltaAlgo client={client} pagina={`cobros:${tab}`} /></Suspense>}
       </section>
     </div>

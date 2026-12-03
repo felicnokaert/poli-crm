@@ -19,6 +19,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { adminFetch } from "./admin-api.mjs";
 import { ChevronDown, Copy, GraduationCap, Search, Send, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { AssistantLogo } from "./AssistantLogo.jsx";
+import { formatUsd, isHardQuestion } from "./poli.mjs";
 import { KNOWLEDGE_TYPES } from "./knowledge-search.mjs";
 import { buildAiContext, detectIntent, guideFacts, matchTaught, mlQuery, productWords, teamAnswer } from "./assistant-answer.mjs";
 import { useKnowledge } from "./useKnowledge.js";
@@ -431,6 +432,34 @@ function Answer({ intent, facts, team, product, taught = [], isAdmin, onEdit }) 
   );
 }
 
+// Con qué agente(s) de la mesa contestó Poli; en la arena, qué dijo cada uno (plegado) y el juez.
+export function PoliAgents({ turn, showCost = false }) {
+  const agents = turn.agents || [];
+  return (
+    <div className="poli-agents">
+      <div className="poli-agent-chips">
+        <span className="muted small">{turn.arena ? "Pensado con la mesa:" : "Respondió:"}</span>
+        {agents.map((agent) => (
+          <span key={agent.id} className={`poli-chip${agent.ok === false ? " off" : ""}`} style={{ "--chip": agent.color }} title={agent.ok === false ? agent.error || "No llegó" : agent.name}>{agent.name}{agent.ok === false ? " (no llegó)" : ""}</span>
+        ))}
+        {turn.arena && <span className="muted small">{turn.judge ? "· juez armó la respuesta" : "· sin juez"}</span>}
+        {showCost && Number.isFinite(turn.usd) && <span className="muted small">· ≈ {formatUsd(turn.usd)}</span>}
+      </div>
+      {turn.arena && agents.some((agent) => agent.text) && (
+        <details className="poli-arena-detail">
+          <summary>Ver qué dijo cada agente</summary>
+          {agents.filter((agent) => agent.text).map((agent) => (
+            <div key={agent.id} className="poli-arena-agent" style={{ borderLeftColor: agent.color }}>
+              <strong>{agent.name}</strong>
+              <AiText text={agent.text} />
+            </div>
+          ))}
+        </details>
+      )}
+    </div>
+  );
+}
+
 export function AssistantWindow({ supabase, clients = [], workspace = {}, firstName = "", isAdmin = false, onClose, onAction = null, rapypClients = null }) {
   const [query, setQuery] = useState("");
   const inputRef = useRef(null);
@@ -532,6 +561,8 @@ export function AssistantWindow({ supabase, clients = [], workspace = {}, firstN
   const [chat, setChat] = useState([]);
   const [ai, setAi] = useState("unknown"); // unknown | on | off
   const [thinking, setThinking] = useState(false);
+  const [thinkingMesa, setThinkingMesa] = useState(false); // la arena tarda más: se avisa
+  const [mesaOff, setMesaOff] = useState(false); // la cuenta no tiene mesa (expedición): no se ofrece
   const [aiError, setAiError] = useState("");
   // Una sugerencia tocada se le pregunta a la IA apenas el buscador junta lo que encontró.
   const [autoAsk, setAutoAsk] = useState("");
@@ -602,11 +633,23 @@ export function AssistantWindow({ supabase, clients = [], workspace = {}, firstN
       [null, buildAiContext({ intent, facts, team: teamNow, result, mlRows: mlNow, taught: withEarlier(taught) })],
     ].filter(([, text]) => text).map(([module, text]) => ({ module, text }));
     const context = contextParts.map((part) => part.text).join("\n");
-    const reply = await askAi(supabase, { question: asked, context, contextParts, history, today: isoToday(), userName: firstName }).catch(() => ({ ok: false, reason: "red" }));
+    // Se guarda el contexto con la pregunta, para «Pensarlo con la mesa» después sin volver a buscar.
+    setChat((current) => current.map((turn, index) => (index === current.length - 1 && turn.role === "user" && turn.text === asked ? { ...turn, parts: contextParts } : turn)));
+    const base = { question: asked, context, contextParts, history, today: isoToday(), userName: firstName };
+    // Poli (3/12): las preguntas difíciles (decisiones, estrategia) van directo a la mesa; si la cuenta no tiene mesa, contesta Poli solo.
+    let reply = null;
+    if (!mesaOff && isHardQuestion(asked)) {
+      setThinkingMesa(true);
+      reply = await askAi(supabase, { ...base, mode: "arena" }).catch(() => null);
+      setThinkingMesa(false);
+      if (reply?.reason === "sin-mesa") setMesaOff(true);
+      if (!reply?.ok && reply?.reason !== "tope") reply = null;
+    }
+    if (!reply) reply = await askAi(supabase, { ...base, poli: true }).catch(() => ({ ok: false, reason: "red" }));
     setThinking(false);
     if (reply.ok) {
       setAi("on");
-      setChat((current) => [...current, { role: "assistant", text: reply.text, actions: reply.actions || [] }]);
+      setChat((current) => [...current, { role: "assistant", text: reply.text, actions: reply.actions || [], agents: reply.agents || [], arena: Boolean(reply.arena), judge: reply.judge || "", usd: reply.usd }]);
       // Si no tenía el dato, queda anotada para enseñársela (Configuración → Datos y conexiones → Asistente).
       if (answerHasGap(reply.text) && supabase?.from) Promise.resolve(supabase.from("assistant_feedback").insert({ question: asked, answer: String(reply.text).slice(0, 4000), source: "ia-sin-dato", vote: -1 })).catch(() => {});
       return;
@@ -617,6 +660,23 @@ export function AssistantWindow({ supabase, clients = [], workspace = {}, firstN
     if (reply.reason === "tope") { setAi("off"); setAiError(reply.error || "Llegaste al tope diario de la IA."); return; }
     if (reply.reason === "sin-clave" || reply.reason === "sin-credito" || reply.reason === "clave") { setAi("off"); setAiError(isAdmin && reply.error ? reply.error : "La IA no está disponible ahora; te muestro lo que hay cargado."); return; }
     setAiError(`${reply.error || "La IA no pudo responder ahora. Probá de nuevo."}${reply.detail ? ` Detalle: ${reply.detail}` : reply.reason && reply.reason !== "red" ? ` (${reply.reason})` : ""}`);
+  }
+
+  // «Pensarlo con la mesa»: la misma pregunta (con el contexto que ya se había armado) a 3-5 agentes y un juez.
+  async function askMesa(userIndex) {
+    const turn = chat[userIndex];
+    if (!turn || turn.role !== "user" || thinking || !supabase?.auth) return;
+    setThinking(true); setThinkingMesa(true); setAiError("");
+    const parts = turn.parts || [];
+    const history = chat.slice(0, userIndex).map((item) => ({ role: item.role, text: item.text }));
+    const reply = await askAi(supabase, { mode: "arena", question: turn.text, context: parts.map((part) => part.text).join("\n"), contextParts: parts, history, today: isoToday(), userName: firstName }).catch(() => ({ ok: false, reason: "red" }));
+    setThinking(false); setThinkingMesa(false);
+    if (reply.ok) {
+      setChat((current) => [...current, { role: "assistant", text: reply.text, actions: [], agents: reply.agents || [], arena: true, judge: reply.judge || "", usd: reply.usd, ofUser: userIndex }]);
+      return;
+    }
+    if (reply.reason === "sin-mesa") setMesaOff(true);
+    setAiError(reply.error || "La mesa no pudo contestar ahora. Probá de nuevo.");
   }
 
   useEffect(() => {
@@ -633,14 +693,14 @@ export function AssistantWindow({ supabase, clients = [], workspace = {}, firstN
   }, [onClose]);
 
   return (
-    <aside className="assistant-window" role="dialog" aria-label="Asistente">
+    <aside className="assistant-window" role="dialog" aria-label="Poli">
       <header className="assistant-window-head">
         <span className="assistant-window-logo"><AssistantLogo size={34} /></span>
         <div>
-          <strong>Asistente Poliplast</strong>
-          <span>Te ayudo con clientes, tareas, productos y Mercado Libre</span>
+          <strong>Poli</strong>
+          <span>Contesto con el agente de la mesa que sabe del tema</span>
         </div>
-        <button type="button" className="assistant-close" aria-label="Cerrar el asistente" onClick={onClose}><X size={18} /></button>
+        <button type="button" className="assistant-close" aria-label="Cerrar Poli" onClick={onClose}><X size={18} /></button>
       </header>
 
       <div className="assistant-window-body" ref={bodyRef}>
@@ -652,6 +712,10 @@ export function AssistantWindow({ supabase, clients = [], workspace = {}, firstN
             {turn.role === "assistant" && <span className="assistant-avatar" aria-hidden="true"><AssistantLogo size={18} /></span>}
             {turn.role === "assistant" ? <div className="assistant-ai-text"><AiText text={turn.text} /></div> : <p>{turn.text}</p>}
             {(turn.actions || []).map((action) => <ActionCard key={action.id || action.kind} action={action} onAction={handleAction} />)}
+            {turn.role === "assistant" && turn.agents?.length > 0 && <PoliAgents turn={turn} showCost={isAdmin} />}
+            {turn.role === "assistant" && !turn.arena && !mesaOff && index === chat.length - 1 && chat[index - 1]?.role === "user" && (
+              <button type="button" className="poli-mesa-btn" disabled={thinking} onClick={() => askMesa(index - 1)}>Pensarlo con la mesa</button>
+            )}
             {turn.role === "assistant" && (
               <div className="assistant-answer-meta">
                 <Votes supabase={supabase} question={chat[index - 1]?.text || ""} answer={turn.text} source="ia" onBad={isAdmin ? () => setTeach({ question: chat[index - 1]?.text || "", product: "", answer: turn.text }) : null} />
@@ -660,7 +724,9 @@ export function AssistantWindow({ supabase, clients = [], workspace = {}, firstN
             )}
           </div>
         ))}
-        {thinking && <div className="assistant-bubble assistant-typing" role="status" aria-label="Pensando"><span /><span /><span /></div>}
+        {thinking && (thinkingMesa
+          ? <div className="assistant-bubble poli-mesa-thinking" role="status"><span className="assistant-typing" aria-hidden="true"><span /><span /><span /></span> La mesa lo está pensando: varios agentes contestan y un juez arma la respuesta (hasta 1 minuto).</div>
+          : <div className="assistant-bubble assistant-typing" role="status" aria-label="Pensando"><span /><span /><span /></div>)}
         {aiError && <div className="assistant-bubble muted">{aiError}</div>}
         {!typed && !chat.length && (
           <div className="assistant-chips" aria-label="Sugerencias">
@@ -775,7 +841,7 @@ export function AssistantWindow({ supabase, clients = [], workspace = {}, firstN
       <footer className="assistant-window-foot">
         <form className="assistant-input" onSubmit={submit}>
           <Search size={17} />
-          <input ref={inputRef} aria-label="Preguntale al asistente" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={chat.length ? "Seguí la charla…" : "Ej.: contame todo de un cliente, o recordame llamarlo el lunes"} />
+          <input ref={inputRef} aria-label="Preguntale a Poli" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={chat.length ? "Seguí la charla…" : "Ej.: contame todo de un cliente, o recordame llamarlo el lunes"} />
           <button type="submit" className="assistant-send" aria-label="Preguntar" disabled={!typed || thinking}><Send size={16} /></button>
         </form>
         <small className="muted">{ai === "off" ? "La IA no respondió la última vez; apretá Enter para reintentar. Mientras, te muestro lo que hay cargado." : ai === "on" ? "Responde con lo cargado y con lo que más respondimos en Mercado Libre. Revisá antes de pasarle un dato a un cliente." : "Escribí y apretá Enter para preguntar. Responde con lo cargado y con lo que ya respondimos en Mercado Libre."}</small>

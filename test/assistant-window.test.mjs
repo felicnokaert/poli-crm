@@ -24,7 +24,7 @@ function fakeSupabase(tables = {}) {
 test('muestra la respuesta del equipo arriba y se puede copiar', async () => {
   try {
     render(React.createElement(AssistantWindow, { supabase: fakeSupabase(), onClose: () => {} }));
-    fireEvent.change(screen.getByLabelText('Preguntale al asistente'), { target: { value: 'cuanto rinde la epoxi' } });
+    fireEvent.change(screen.getByLabelText('Preguntale a Poli'), { target: { value: 'cuanto rinde la epoxi' } });
     await waitFor(() => screen.getByText(/Así lo respondemos en Mercado Libre · 3 de 3/), { timeout: 3000 });
     assert.ok(screen.getByText(/se calcula 1 kilo x M2/));
     assert.ok(screen.getAllByText('Copiar').length >= 1);
@@ -42,7 +42,7 @@ test('Felipe le enseña una respuesta y queda primera; el equipo vota', async ()
       return query;
     };
     render(React.createElement(AssistantWindow, { supabase, isAdmin: true, onClose: () => {} }));
-    fireEvent.change(screen.getByLabelText('Preguntale al asistente'), { target: { value: 'cuanto rinde el easy spray' } });
+    fireEvent.change(screen.getByLabelText('Preguntale a Poli'), { target: { value: 'cuanto rinde el easy spray' } });
     await waitFor(() => screen.getByText('Cada envase rinde 2 m² en 2 cm de espesor.'), { timeout: 3000 });
     assert.ok(screen.getByText(/Validada por Felipe/));
     fireEvent.click(screen.getByLabelText('No me sirvió'));

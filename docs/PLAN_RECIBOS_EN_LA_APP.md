@@ -11,9 +11,13 @@ Administración → Cobros.
   diario (`/api/diario/feed`, lo lee la planilla de Google con IMPORTDATA).
 - **La app hace todo lo demás** con la sesión de la persona: las políticas de `recibos.*` usan `public.recibos_puede()`
   (administradores, perfiles administrativo y gerencia, módulo «recibos» sumado a mano). No hizo falta migración.
-- **Leer un comprobante:** el navegador manda la foto/PDF a `/api/admin-users` (action `recibos`, op `leer`); el servidor de
-  la app lo reenvía a `POST https://poli-recibos.vercel.app/api/v1/comprobantes` con `RECIBOS_API_KEY` (nunca llega al
-  navegador). El motor lo guarda como pago y lo deja en la bandeja. El OCR pesado no entra en las funciones de la app.
+- **Leer un comprobante (desde el 03/12 noche):** el navegador manda la foto/PDF a `/api/admin-users` (action `recibos`,
+  op `leer`) y el servidor de la APP lo lee con IA (`lib/recibos-lector.mjs`, modelo `RECIBOS_READER_MODEL`, por defecto el
+  Sonnet actual; tope mensual `RECIBOS_IA_TOPE_USD`, por defecto US$ 40, contado en `recibos.uso_ia` modo `app-*`) y lo
+  guarda en el esquema `recibos` con la misma forma que PoliRecibos (pago, cheques, retenciones, orden de pago + transferencia
+  = un cobro, COT/facturas descartadas, varios pagos en un archivo). Las correcciones de la gente (`correcciones_lectura`)
+  van como ejemplos en cada lectura. `RECIBOS_API_KEY` ya NO hace falta (nunca se cargó); el motor de PoliRecibos solo se
+  usa con `RECIBOS_LECTOR=motor`.
 
 ## Qué hace hoy la gente en PoliRecibos y dónde queda
 
@@ -21,8 +25,9 @@ Administración → Cobros.
 |---|---|---|
 | `/pagos/subir`, enlaces `/cargar/<token>` | Cobros → **Por revisar** → «Subir comprobante» (foto o PDF; en el celular ofrece Cámara o Archivos; varios a la vez) | **Hecho (fase 1)**. Falta la clave. |
 | `/pagos` bandeja: revisar, asignar cliente, confirmar, descartar | Cobros → **Por revisar** (sugerencias por CUIT, nombre ya visto y nombre parecido; freno anti doble recibo; cheques con fechas) | **Hecho (fase 1)** |
-| `/pagos` asignar en lote, «ya tenía recibo», SERCOB, volver a leer | Por revisar | Pendiente (fase 2) |
-| `/pagos/nuevo` carga a mano (efectivo) | Por revisar → «Cargar a mano» | Pendiente (fase 2) |
+| `/pagos` «ya tenía recibo», volver a leer, descartados/recuperar, desconfirmar (Pagos) | Por revisar / Pagos | **Hecho (03/12 noche)** |
+| `/pagos` asignar en lote | Por revisar | Pendiente |
+| `/pagos/nuevo` carga a mano (efectivo, con caja al confirmar; USD con TC) | Por revisar → «Cargar a mano» | **Hecho (03/12 noche)** |
 | `/pagos/[id]/cobranza`, `/cobranzas` (armar cobranza, elegir facturas, borrador para Contabilium) | Cobros → Cobranzas | Pendiente (fase 3). La emisión en Contabilium sigue apagada en PoliRecibos (falta el formato del pedido). |
 | `/recibos` (recibos emitidos, PDF y envío) | Cobros → Recibos | Pendiente (fase 3; depende de lo anterior) |
 | `/cheques` (cartera: depositar, endosar, rechazar) | Cobros → Cheques | Hoy solo lectura. Pendiente: botones de estado (fase 2). |

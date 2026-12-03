@@ -7,8 +7,8 @@ export const RRHH_OWNER = 'felipe@grupopoliplast.com.ar';
 
 export const AGENTS = [
   {
-    id: 'asistente', name: 'Asistente', role: 'Puerta de entrada', color: '#2563eb', stage: 'Hoy: el chat del CRM',
-    watches: 'Recibe lo que pide cada persona y lo pasa al agente que corresponde.',
+    id: 'asistente', name: 'Poli', role: 'Puerta de entrada', color: '#2563eb', stage: 'El chat de la app',
+    watches: 'Recibe lo que pide cada persona y contesta con la ficha del agente que corresponde; lo difícil lo piensa con la mesa.',
     questions: [
       '¿Qué le pregunta más seguido el equipo al asistente y no sabe contestar?',
       '¿A quién derivo cuando nadie sabe la respuesta: a vos o a Yuliani?',
@@ -173,7 +173,7 @@ export function deskBoard(items = [], { filterAgent = '', maxLoose = 6 } = {}) {
 export function agentSummary(agentId, items = [], { today } = {}) {
   const mine = items.filter((item) => item.agente === agentId);
   const pending = mine.filter((item) => item.tipo === 'propuesta' && item.estado === 'pendiente');
-  const done = mine.filter((item) => item.tipo === 'hecho').sort((a, b) => String(b.creado || '').localeCompare(String(a.creado || '')))[0] || null;
+  const done = mine.filter((item) => item.tipo === 'hecho' && item.grupo !== 'arena').sort((a, b) => String(b.creado || '').localeCompare(String(a.creado || '')))[0] || null;
   const fresh = done && today && Date.parse(`${today}T12:00:00Z`) - Date.parse(done.creado) < 3 * 86400000 ? done : null;
   return {
     pending: pending.length,
@@ -193,4 +193,14 @@ export function groupTitle(row, labels = {}) {
 export function isMissingTable(error) {
   const text = `${error?.code || ''} ${error?.message || ''}`;
   return /42P01|PGRST205|does not exist|Could not find the table/i.test(text);
+}
+
+// Consultas a la arena de Poli (agent_items tipo 'hecho', grupo 'arena'), las más nuevas primero, con filtro de texto y agente.
+export function arenaHistory(items = [], { text = '', agent = '' } = {}) {
+  const needle = String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  return items
+    .filter((item) => item.tipo === 'hecho' && item.grupo === 'arena')
+    .filter((item) => !agent || (item.datos?.agents || []).some((entry) => entry.id === agent))
+    .filter((item) => !needle || `${item.titulo} ${item.detalle}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(needle))
+    .sort((a, b) => String(b.creado || '').localeCompare(String(a.creado || '')));
 }

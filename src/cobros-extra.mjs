@@ -67,14 +67,17 @@ export const CAMPOS_CORRECCION = {
 
 export async function datosEntrenamiento(db) {
   const head = { count: 'exact', head: true };
-  const [corr, revisados, total, comentarios] = await Promise.all([
+  const desdeMes = `${arToday().slice(0, 7)}-01T03:00:00Z`;
+  const [corr, revisados, total, comentarios, usoMes] = await Promise.all([
     db.from('correcciones_lectura').select('pago_id,campo,valor_leido,valor_final,archivo,por,created_at,confirmado,tipo_pago').order('created_at', { ascending: false }).limit(1000),
     contar(db.from('pagos').select('id', head).in('estado', ['confirmado', 'recibo_emitido', 'enviado'])),
     contar(db.from('pagos').select('id', head).neq('estado', 'descartado')),
     leer(db.from('comentarios_equipo').select('id,texto,pagina,por,resuelto,created_at').order('created_at', { ascending: false }).limit(80), null),
+    leer(db.from('uso_ia').select('costo_usd,modo').like('modo', 'app%').gte('creado_at', desdeMes).limit(5000), null),
   ]);
   fail(corr.error);
-  return { correcciones: corr.data || [], revisados, total, comentarios };
+  const ia = usoMes ? { lecturas: usoMes.length, usd: Math.round(usoMes.reduce((acc, u) => acc + (Number(u.costo_usd) || 0), 0) * 100) / 100 } : null;
+  return { correcciones: corr.data || [], revisados, total, comentarios, ia };
 }
 
 /** Dónde corrige la gente: [{ campo, nombre, veces, pct }] del más corregido al menos (función pura). */
@@ -84,6 +87,18 @@ export function porCampo(correcciones = [], revisados = 0) {
   const pagos = new Set(correcciones.map((f) => f.pago_id)).size;
   const base = Math.max(Number(revisados) || 0, pagos, 1);
   return [...cuenta.entries()].sort((a, b) => b[1] - a[1]).map(([campo, veces]) => ({ campo, nombre: CAMPOS_CORRECCION[campo] || campo, veces, pct: Math.min(100, Math.round((veces / base) * 100)) }));
+}
+
+// Campos que lee la IA (las correcciones de estos se usan como ejemplos al leer: lib/recibos-lector.mjs) y campos que
+// asigna la persona (cliente, empresa, cuenta: no son errores de lectura).
+export const CAMPOS_LECTURA = ['importe', 'fecha', 'tipo', 'moneda', 'referencia'];
+
+/** Entrenamiento separado en lo que leyó la IA y lo que asignó la persona, y cuántas correcciones sirven de ejemplo. */
+export function resumenEntrenamiento(correcciones = [], revisados = 0) {
+  const lectura = correcciones.filter((f) => CAMPOS_LECTURA.includes(f.campo));
+  const asignacion = correcciones.filter((f) => !CAMPOS_LECTURA.includes(f.campo));
+  const ejemplos = lectura.filter((f) => f.valor_final != null && String(f.valor_final) !== String(f.valor_leido ?? '')).length;
+  return { lectura: porCampo(lectura, revisados), asignacion: porCampo(asignacion, revisados), ejemplos };
 }
 
 export async function marcarComentario(db, id, resuelto) {

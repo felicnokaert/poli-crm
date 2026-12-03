@@ -171,7 +171,7 @@ test('Qué ve: los permisos que lee el código existen en SUBMODULES (si no, la 
 test('Perfiles de fábrica: RRHH y Comisiones no para comercial ni Expedición; Tambores para depósito/Expedición/Gerencia', () => {
   const sees = (role, module, child = '') => accessAllows({ role, overrides: {} }, module, child);
   for (const role of ['comercial', 'jefe_ventas', 'expedicion']) assert.equal(sees(role, 'rrhh'), false, role);
-  for (const role of ['gerencia', 'administrativo', 'deposito', 'admin']) assert.equal(sees(role, 'rrhh'), true, role);
+  for (const role of ['gerencia', 'administrativo', 'deposito']) assert.equal(sees(role, 'rrhh'), false, `RRHH oculto de fábrica (Felipe 3/12): ${role}`);
   for (const role of ['comercial', 'jefe_ventas', 'administrativo', 'expedicion', 'deposito']) assert.equal(sees(role, 'gerencia', 'Comisiones'), false, role);
   assert.equal(sees('gerencia', 'gerencia', 'Comisiones'), true);
   for (const role of ['expedicion', 'deposito', 'gerencia', 'admin']) assert.equal(sees(role, 'tambores'), true, role);

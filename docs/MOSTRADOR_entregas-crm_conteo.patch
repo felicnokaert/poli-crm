@@ -1,0 +1,25 @@
+--- a/supabase/functions/entregas-crm/index.ts
++++ b/supabase/functions/entregas-crm/index.ts
+@@ -10,7 +10,7 @@
+ const ESTADOS = ['cargado', 'impreso', 'bloqueado', 'despachado', 'entregado', 'incidencia'];
+ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+ const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+-const RUTAS = ['config', 'hoy', 'calendario', 'pedido', 'estado', 'subir-url', 'registrar-archivo', 'sin-asignar', 'asignar'];
++const RUTAS = ['config', 'hoy', 'calendario', 'pedido', 'estado', 'subir-url', 'registrar-archivo', 'sin-asignar', 'asignar', 'mostrador', 'mostrador-respuesta'];
+ const TIPOS = ['guia', 'remito', 'remito_firmado'];
+ const MIMES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
+ const MAX_BYTES = 15 * 1024 * 1024;
+@@ -67,6 +67,13 @@
+       if (!TIPOS.includes(tipo) || !/^expedicion\/[^\\\0]{1,250}$/.test(path) || path.includes('..') || (pedido !== null && !UUID.test(pedido))) throw new Error('datos');
+       return post(clave, 'registrar-archivo', { path, tipo, pedido, nombre: txt(q.nombre, 120), texto: txt(q.texto, 20000), n_guia: q.n_guia ? txt(q.n_guia, 40) : null, ...(q.nota ? { nota: txt(q.nota, 500) } : {}) });
+     }
++    // 3/12: pedidos de mostrador (Mar del Plata). El depósito responde «ok» o «faltantes» con lo que hay por renglón.
++    if (ruta === 'mostrador-respuesta') {
++      const pedido = String(q.pedido || ''); const kind = String(q.kind || '');
++      const lines = Array.isArray(q.lines) ? q.lines.slice(0, 200).map((l: any) => ({ key: txt(l && l.key, 80), available: Number(l && l.available) })) : [];
++      if (!UUID.test(pedido) || !['ok', 'faltantes'].includes(kind) || lines.some((l: any) => !l.key || !Number.isFinite(l.available) || l.available < 0)) throw new Error('datos');
++      return post(clave, 'mostrador-respuesta', { pedido, kind, lines, nota: txt(q.nota, 300) });
++    }
+     if (ruta === 'asignar') {
+       const archivo_id = String(q.archivo_id || ''); const pedido = String(q.pedido || '');
+       if (!archivo_id || archivo_id.length > 60 || !UUID.test(pedido)) throw new Error('datos');

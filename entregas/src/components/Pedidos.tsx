@@ -13,6 +13,7 @@ import {
 } from '../lib/filtros'
 import type { Estado, Pedido, Pelota } from '../lib/types'
 import { DepositoChip, Empty, EstadoChip, Faltantes, Listos, PelotaTag } from './ui'
+import { MostradorDeposito } from './MostradorDeposito'
 
 function filtrosDesdeQuery(q: URLSearchParams, yoId: string, esVendedor: boolean, recordado: string | null = null): Filtros {
   // 02/12 (Brenda): si la persona ya eligió un vendedor (o «Todos»), arranca con eso.
@@ -94,6 +95,7 @@ export function Pedidos({ query }: { query: URLSearchParams }) {
         </div>
       </div>
 
+      <MostradorDeposito /> {/* 3/12: pedidos de mostrador (Mar del Plata; en el CRM, administradores) */}
       <div className="panel toolbar">
         <div className="search">
           <Search size={16} />

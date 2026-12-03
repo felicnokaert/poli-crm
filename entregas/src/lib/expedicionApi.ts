@@ -1,7 +1,7 @@
 import { ApiError, type Api, type DetallePedido } from './api'
 import { comprimirFoto } from './comprimirFoto'
 import { depositoActual, operadorActual } from './operador'
-import { CONFIG_DEFAULT, type TipoArchivo, type Archivo, type Config, type Estado, type Evento, type Expreso, type Pedido, type Usuario } from './types'
+import { CONFIG_DEFAULT, type TipoArchivo, type Archivo, type Config, type Estado, type Evento, type Expreso, type Pedido, type PedidoMostrador, type Usuario } from './types'
 
 /* Expedición SIN login: «quién sos y desde qué depósito» viaja en cada pedido a la función de servidor entregas-crm de la app de conteo,
    que consulta el CRM con su propia clave (nunca llega acá, ni la sesión de expedicion@). Lo que el servidor todavía no entrega
@@ -191,6 +191,14 @@ export function crearExpedicionApi(): Api {
       await subirYRegistrar(archivo, tipo, { pedido: pedidoId, texto, n_guia })
     },
     borrarArchivo: noDisponible('Borrar un archivo'),
+    // Mostrador (3/12): pedidos de mostrador del depósito (Mar del Plata) y la respuesta «Todo ok» / «Faltantes».
+    async pedidosMostrador() {
+      const r = await pedir('mostrador')
+      return { pedidos: ((r.pedidos as PedidoMostrador[] | undefined) ?? []), faltaActivar: !!r.falta_activar }
+    },
+    async responderMostrador(id: string, kind: 'ok' | 'faltantes', lines: { key: string; available: number }[], nota: string) {
+      await pedir('mostrador-respuesta', { pedido: id, kind, lines, nota })
+    },
   }
   return api as Api
 }

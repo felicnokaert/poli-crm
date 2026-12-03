@@ -16,7 +16,9 @@ export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-de
   // (Automatizaciones, Productos y kits, Categorías de gastos). Ocultos de fábrica: se tildan a quien le sirva.
   'map.prospectos', 'mercadolibre.dinero', 'tasks.automatizaciones', 'stock.productos-y-kits', 'gastos.categorias',
   // 03/12: RRHH → Fichero (solo Felipe y a quien se lo tilden).
-  'rrhh.fichero']);
+  'rrhh.fichero',
+  // 3/12: Ventas → Mostrador (pedidos de mostrador con respuesta del depósito).
+  'sales.mostrador']);
 // 30/11 (Felipe): el «Histórico» de cortes lo ven los administradores y el jefe de logística (rol Jefe de depósito) sin tildarlo a mano.
 // 02/12 (Felipe): «Reclamos» (pedidos con problemas y el reporte por publicación) lo ve Gerencia además de los admins.
 export const OPT_IN_ROLES = {

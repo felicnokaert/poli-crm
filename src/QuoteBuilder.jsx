@@ -649,7 +649,7 @@ export function QuotePrint({ client, lines, totals, dollar, payment, validDays, 
 }
 
 // 01/12 (Felipe: «busco cliente y nada»): busca en la cartera Y en las fichas de Contabilium (todas las empresas).
-function ClientPicker({ supabase, clients = [], value, onChange }) {
+export function ClientPicker({ supabase, clients = [], value, onChange }) {
   const [found, setFound] = useState([]);
   const [open, setOpen] = useState(false);
   useEffect(() => {

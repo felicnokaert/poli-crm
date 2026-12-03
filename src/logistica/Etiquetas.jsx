@@ -153,6 +153,7 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
   const tab = visibles.some(([id]) => id === tabLocal) ? tabLocal : (visibles[0] || TABS_ETQ[0])[0];
   const [ultimo, setUltimo] = useState(null);
   const [cancelPend, setCancelPend] = useState(null);
+  const [sinDatosPend, setSinDatosPend] = useState(null);
   // El administrador lo da la sesión de Poliplast App (sin PIN ni botón propio).
   const admin = adminApp || adminDeApp();
   const [toast, setToast] = useState(null);
@@ -209,6 +210,10 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
     }
     // el sistema no lo conoce y no tiene forma de envío: la cámara leyó otro código de la etiqueta (no se guarda)
     if (!pareceEnvioML(envio)) return { tipo: 'error', msg: 'Ese código no es el número de envío. Escaneá el código de barras grande de la etiqueta (11 números).' };
+    // 03/12 (Felipe): una devolución de Full no la reconoce el sistema y antes se guardaba callada como «etiqueta nueva».
+    // Ahora, al escanear o escribir, se pregunta: ¿es una devolución de Full (no va en el despacho) o una venta nueva?
+    // La cola sin conexión y el escaneo masivo siguen como antes (no hay a quién preguntarle).
+    if (!confirmaCancelado && !at && (origen === 'camara' || origen === 'manual')) return { tipo: 'pide-sin-datos', envio, origen };
     // etiqueta nueva que el sistema todavía no tiene: se acepta igual y queda marcada
     return guardar(envio, null, origen, 'preparado', at);
   }, [por, porId, guardar]);
@@ -223,8 +228,8 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
         if (!cola.some((c) => c.envio === r.envio)) { cola.push({ envio: r.envio, origen, por, at: Date.now() }); lsSet(LS_COLA, cola); setEnCola(cola.length); }
         r = { tipo: 'cola', envio: r.envio, msg: 'Sin conexión: quedó guardada en este celular y se envía sola apenas vuelva.' };
       }
-      if (r.tipo === 'pide-cancelado') setCancelPend(r); else setUltimo({ ...r, t: Date.now() });
-      sonar(r.tipo === 'ok' || r.tipo === 'cancelado' ? 'ok' : r.tipo === 'dup' ? 'dup' : r.tipo === 'cola' ? 'dup' : 'err');
+      if (r.tipo === 'pide-cancelado') setCancelPend(r); else if (r.tipo === 'pide-sin-datos') setSinDatosPend(r); else setUltimo({ ...r, t: Date.now() });
+      sonar(r.tipo === 'pide-sin-datos' ? 'dup' : r.tipo === 'ok' || r.tipo === 'cancelado' ? 'ok' : r.tipo === 'dup' ? 'dup' : r.tipo === 'cola' ? 'dup' : 'err');
       if (r.tipo === 'ok' || r.tipo === 'cancelado') recargar();
       return r;
     } finally { ocupado.current = false; }
@@ -267,6 +272,13 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
     const t = setInterval(revisar, 120000);
     return () => { vivo = false; clearTimeout(primero); clearInterval(t); };
   }, []);
+
+  const sinDatos = async (esFull) => {
+    const c = sinDatosPend; setSinDatosPend(null);
+    if (esFull) { setUltimo({ tipo: 'devfull', envio: c.envio, t: Date.now() }); return; }
+    const r = await guardar(c.envio, null, c.origen, 'preparado');
+    setUltimo({ ...r, t: Date.now() }); if (r.tipo === 'ok') recargar();
+  };
 
   const confirmarCancelado = async () => {
     const c = cancelPend; setCancelPend(null);
@@ -331,6 +343,19 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
         </div>
       )}
 
+      {sinDatosPend && (
+        <div className="dz-overlay">
+          <div className="dz-modal etq-cancel" role="dialog" aria-label="Etiqueta que el sistema no conoce">
+            <h2 className="dz-h2">⚠ El sistema no conoce esta etiqueta</h2>
+            <div className="etq-num">{sinDatosPend.envio}</div>
+            <div className="dz-muted">¿Es una <b>devolución de Full</b> (Mercado Libre nos devuelve mercadería de su depósito)? Esa <b>no va en el despacho</b>: se carga en <b>Devoluciones</b>.</div>
+            <button type="button" className="dz-btn dz-primary" onClick={() => sinDatos(true)}>📦 Es una devolución de Full</button>
+            <button type="button" className="dz-btn dz-secondary" onClick={() => sinDatos(false)}>Es una venta nueva: guardarla igual</button>
+            <button type="button" className="dz-link" onClick={() => setSinDatosPend(null)}>Volver</button>
+          </div>
+        </div>
+      )}
+
       {toast && <div className={'dz-toast' + (toast.err ? ' err' : '')} role="status">{toast.msg}</div>}
     </section>
   );
@@ -373,7 +398,8 @@ function Resultado({ r, cerrar }) {
     ok: { cls: 'ok', tit: '✓ Cargada', },
     cancelado: { cls: 'warn', tit: '⚠ Cancelado confirmado' },
     dup: { cls: 'dup', tit: 'Ya estaba escaneada' },
-    full: { cls: 'warn', tit: 'Es Full: no va en este despacho' },
+    full: { cls: 'warn', tit: '📦 Es de FULL: no va en este despacho' },
+    devfull: { cls: 'warn', tit: '📦 Devolución de Full: NO va en el despacho' },
     cola: { cls: 'warn', tit: '📶 Guardada sin conexión' },
     error: { cls: 'err', tit: 'No se pudo' },
   };
@@ -386,6 +412,7 @@ function Resultado({ r, cerrar }) {
       {r.lineas && r.lineas.length > 0 && <div className="etq-lineas">{lineasTxt(r.lineas)}</div>}
       {r.aviso === 'sku_faltante' && <div className="etq-alerta">Falta el SKU en Mercado Libre. Avisá a Diego.</div>}
       {r.aviso === 'sin_datos' && <div className="etq-alerta">Etiqueta nueva: el sistema todavía no la tiene. Quedó guardada igual.</div>}
+      {(r.tipo === 'full' || r.tipo === 'devfull') && <div className="etq-alerta">No se guardó como despacho. {r.tipo === 'devfull' ? 'Cargala' : 'Si llegó de vuelta de Mercado Libre, cargala'} en <b>Etiquetas → Devoluciones</b>.</div>}
       {r.msg && <div className="etq-lineas">{r.msg}</div>}
     </div>
   );
@@ -459,7 +486,7 @@ function useUbicaciones() {
 }
 
 const LS_PEND = 'etq_pend_cache';
-const PEND_VALIDO_MS = 6 * 3600000;
+const PEND_VALIDO_MS = 15 * 60000; // 03/12: una lista vieja de horas mostraba envíos que «al segundo» desaparecían
 function pendGuardados() {
   const c = lsGet(LS_PEND, null);
   return c && Array.isArray(c.shipments) && Date.now() - Number(c.at) < PEND_VALIDO_MS ? c : null;
@@ -475,7 +502,7 @@ function usePendientesCrm(porId) {
     if (r && r.ok) {
       const at = Date.parse(r.at) || Date.now();
       setDatos(r.shipments || []); setErr(''); setAct(new Date(at));
-      lsSet(LS_PEND, { at, shipments: r.shipments || [] });
+      if (!r.partial) lsSet(LS_PEND, { at, shipments: r.shipments || [] });
     } else { setErr('No puedo consultar el sistema ahora.'); }
     setActualizando(false);
   }, []);

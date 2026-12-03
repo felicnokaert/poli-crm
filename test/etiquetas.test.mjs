@@ -202,3 +202,20 @@ test('3/12 Felipe «que quede en 0»: con corte guardado, los pedidos anteriores
   assert.equal(desdeCorte(snap.shipments, 0).length, 3, 'sin corte, todo');
 });
 
+test('3/12 Felipe «al pedir un reporte, al segundo cambia»: una lista recortada (ML no contestó todo) no reemplaza a la completa', async () => {
+  resetPendingCache();
+  const t0 = 1_800_000_000_000;
+  const snap = { at: t0 - 10 * 60000, done: {}, shipments: [{ id: '10', lines: [] }, { id: '20', lines: [] }, { id: '30', lines: [] }] };
+  let saved = snap;
+  const mem = {
+    select: async (path) => (path.startsWith('crm_system_status') && !path.includes('desde') ? [{ detail: saved }] : []),
+    upsert: async (table, rows) => { if (table === 'crm_system_status') saved = rows[0].detail; },
+  };
+  // la cuenta B falla: la lista nueva vendría solo con lo de A
+  const tokenMitad = async (a) => { if (a.seller_id === 2) throw new Error('sin token'); return 't'; };
+  const http = async (url) => (url.includes('/orders/search') ? reply(200, { results: [{ id: 1, shipping: { id: 10 }, order_items: [] }] }) : reply(200, { id: 10, status: 'ready_to_ship', substatus: 'ready_for_pickup', logistic_type: 'cross_docking' }));
+  const out = await pending({ http, store: mem, tokenFor: tokenMitad, accounts, now: t0 });
+  assert.deepEqual(out.shipments.map((s) => s.id), ['10', '20', '30'], 'sigue mostrando la lista completa guardada');
+  assert.equal(out.stale, true);
+  assert.equal(saved, snap, 'la recortada no pisa la guardada');
+});

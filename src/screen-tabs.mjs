@@ -1,0 +1,123 @@
+// Pestañas REALES de cada pantalla (03/12, Felipe: «fijate que los módulos que sumás aparezcan en "Qué ve", porque a
+// veces no los veo»). Esta es la única lista: las pantallas dibujan sus pestañas desde acá y «Qué ve» (Equipo y cuentas
+// y Perfiles) arma sus casillas desde acá (SUBMODULES en poliplast-app-plan.mjs). test/que-ve-tabs.test.mjs falla si
+// una pantalla suma una barra de pestañas que no está registrada o si una pestaña no figura en «Qué ve».
+//
+// Cada pestaña: { id, label, que }. `label` es lo que se ve en la pantalla; `que` es el rótulo en «Qué ve» y de él sale
+// la clave del permiso («módulo.<rótulo sin acentos>»). OJO: cambiar `que` cambia la clave y se pierde lo que Felipe
+// tildó; `que: null` = la pestaña no es un permiso (siempre se ve si se ve el módulo).
+// Sin imports a propósito (lo leen team-access y poliplast-app-plan sin ciclos).
+
+const t = (id, label, que = label) => ({ id, label, que });
+
+export const SALES_TABS = [t('ventas', 'Ventas'), t('ajustes', 'Ajustes de ventas')];
+
+// La segunda pestaña dice «Rutina» para Felipe y «Cierre del día» para el resto: mismo permiso.
+export const TASKS_TABS = [t('tareas', 'Tareas'), t('rutina', 'Rutina', 'Rutina / Cierre del día'), t('calendario', 'Calendario'), t('automatizaciones', 'Automatizaciones')];
+export const AUTOMATION_TABS = [t('mesa', 'Mesa de agentes', null), t('ideas', 'Ideas', null)];
+
+export const CLIENTS_TABS = [t('empresas', 'Empresas'), t('contactos', 'Personas de contacto'), t('sinmail', 'Sin mail'), t('directorio', 'Directorio e importar')];
+export const MAP_TABS = [t('aplicadores', 'Aplicadores (RAPYP)'), t('ventas', 'Ventas (sin aplicadores)', 'Ventas'), t('prospectos', 'Prospectos')];
+
+// Prospección: 4 grupos y sus partes (1/12).
+export const PROSPECT_GROUPS = [
+  { key: 'hoy', label: 'Hoy', tabs: [['hoy', 'Hoy']] },
+  { key: 'prospectos', label: 'Prospectos', tabs: [['prospectos', 'Lista'], ['buscar', 'Buscar con IA'], ['limpieza', 'Limpieza']] },
+  { key: 'mensajes', label: 'Mensajes', tabs: [['respuestas', 'Respuestas rápidas'], ['salida', 'Bandeja de salida']] },
+  { key: 'ajustes', label: 'Ajustes', tabs: [['reglas', 'Reglas'], ['nocontactar', 'No contactar']] },
+];
+export const PROSPECT_TABS = PROSPECT_GROUPS.flatMap((group) => group.tabs.map(([id, label]) => t(id, label)));
+
+// Mercado Libre: 4 secciones; cada una es un permiso (las claves resumen/publicaciones/mercado/dinero ya están guardadas).
+// «SKU» usa el permiso de Publicaciones. «Dinero» hoy es solo Publicidad (Stock y ganancia pasó a Gerencia → Canales).
+export const ML_SECTIONS = [
+  { key: 'resumen', label: 'Resumen', leaves: ['resumen'], permission: 'resumen' },
+  { key: 'publicaciones', label: 'Publicaciones', leaves: ['publicaciones', 'preguntas', 'full', 'mejorar'], permission: 'publicaciones' },
+  { key: 'sku', label: 'SKU', leaves: ['sku'], permission: 'publicaciones' },
+  { key: 'mercado', label: 'Mercado', leaves: ['competencia', 'tendencias'], permission: 'mercado' },
+  { key: 'dinero', label: 'Publicidad', leaves: ['publicidad'], permission: 'dinero' },
+];
+export const ML_TABS = [
+  t('resumen', 'Resumen'),
+  t('publicaciones', 'Publicaciones', 'Publicaciones (todas, lo que preguntan, Full y SKU)'),
+  t('mercado', 'Mercado', 'Mercado (competencia y tendencias)'),
+  t('dinero', 'Publicidad'),
+];
+
+export const SHOPIFY_TABS = [t('resumen', 'Resumen'), t('faltan', 'Faltan en Shopify'), t('operacion', 'Operación'), t('ordenar', 'Ordenar catálogo')];
+export const PRODUCT_TABS = [t('productos', 'Productos'), t('mejoras', 'Mejoras')];
+
+// Stock: la Hoja siempre (es la pantalla); el resto son permisos. Depósito 3D, Contar, Dosificar y Tambores son
+// módulos propios (se ven como pestañas de Stock).
+export const STOCK_TABS = [t('hoja', 'Hoja', null), t('clasificar', 'Clasificar'), t('revision', 'Ajustar / Revisar'), t('deposito3d', 'Depósito 3D', null), t('full', 'FULL', 'Full'), t('productos', 'Productos y kits')];
+
+export const RECIBOS_TABS = [t('bandeja', 'Por revisar'), t('resumen', 'Resumen'), t('cheques', 'Cheques'), t('cajas', 'Cajas'), t('pagos', 'Pagos')];
+export const GASTOS_TABS = [t('lista', 'Gastos'), t('tablero', 'Tablero'), t('categorias', 'Categorías')];
+export const ACADEMY_TABS = [t('products', 'Productos'), t('sell', 'Cómo vender'), t('competition', 'Competencia'), t('team', 'Equipo'), t('practice', 'Práctica'), t('technical', 'Fichas técnicas')];
+export const RRHH_TABS = [t('personas', 'Personas'), t('organigrama', 'Organigrama'), t('vacaciones', 'Vacaciones'), t('indumentaria', 'Indumentaria'), t('sueldos', 'Sueldos y horas')];
+export const DOSIF_TABS = [t('cargar', 'Cargar'), t('kits', 'Kits'), t('registros', 'Registros'), t('resumen', 'Resumen')];
+export const CONTEO_TABS = [t('contar', 'Contar', null), t('admin', 'Administración')];
+
+// Permisos que no son pestañas (botones o columnas dentro de una pantalla).
+export const PERMISSION_TABS = {
+  quoter: ['Precios y condiciones'],
+  stock: ['Se termina (columna y filtro)'],
+  compras: ['Leer documento del proveedor (IA)', 'Comparar con la factura (IA)'],
+  recibos: ['Accesos a PoliRecibos'],
+};
+
+// Rótulos de «Qué ve» de una lista de pestañas (sin las que no son permiso).
+export const queLabels = (tabs = []) => tabs.filter((tab) => tab.que).map((tab) => tab.que);
+// ¿Se puede ver la pestaña `id`? allowsTab recibe el rótulo de «Qué ve»; sin allowsTab, todo.
+export function tabVisible(tabs, id, allowsTab) {
+  const tab = tabs.find((item) => item.id === id);
+  if (!tab) return false;
+  return !tab.que || typeof allowsTab !== 'function' || allowsTab(tab.que) !== false;
+}
+export const visibleTabs = (tabs, allowsTab) => tabs.filter((tab) => tabVisible(tabs, tab.id, allowsTab));
+
+// Notas que muestra «Qué ve» al lado de un módulo o submódulo («además lo controla…»). `locked`: la casilla no se puede
+// tocar porque no lo decide el perfil (solo Felipe, solo administradores, la base…).
+export const QUE_VE_INFO = {
+  prospecting: { note: 'solo Felipe', locked: true },
+  'prospecting.*': { note: 'solo Felipe', locked: true },
+  'map.aplicadores-rapyp': { note: 'además: solo Felipe, Juan y David' },
+  'map.prospectos': { note: 'solo Felipe', locked: true },
+  'tasks.rutina-cierre-del-dia': { note: 'la Rutina es de Felipe; el resto ve Cierre del día' },
+  'tasks.automatizaciones': { note: 'Mesa de agentes (administradores) e Ideas (Felipe)', locked: true },
+  'mercadolibre.dinero': { note: 'solo Felipe', locked: true },
+  'stock.clasificar': { note: 'además lo controla la base' },
+  'stock.full': { note: 'arranca apagado: se habilita a mano' },
+  'stock.productos-y-kits': { note: 'solo administradores (costos)', locked: true },
+  'stock.se-termina-columna-y-filtro': { note: 'además pide Compras' },
+  'quoter.precios-y-condiciones': { note: 'arranca apagado: se habilita a mano; además lo controla la base' },
+  'gerencia.comisiones': { note: 'además lo controla la base (solo Felipe, Juan, David, Gerencia y RRHH)' },
+  'gerencia.condiciones': { note: 'además pide Precios y condiciones' },
+  'gerencia.ganancia': { note: 'costos: además lo controla la base' },
+  gastos: { note: 'además lo controla la base' },
+  'gastos.categorias': { note: 'solo administradores', locked: true },
+  facturacion: { note: 'además lo controla la base' },
+  recibos: { note: 'además lo controla la base' },
+  rrhh: { note: 'además lo controla la base: solo lectores de RRHH (Karen y Diego)' },
+  fichero: { note: 'solo Felipe y lectores de RRHH', locked: true },
+  tambores: { note: 'pestaña de Stock' },
+  deposito3d: { note: 'pestaña de Stock' },
+  conteo: { note: 'Expedición y Jefe de depósito' },
+  dosificado: { note: 'Expedición y Jefe de depósito' },
+  settings: { note: 'Respaldo y WhatsApp; lo demás es de administradores' },
+  'compras.leer-documento-del-proveedor-ia': { note: 'usa crédito de IA' },
+  'compras.comparar-con-la-factura-ia': { note: 'usa crédito de IA' },
+};
+export function queVeInfo(module, childKeyValue = '') {
+  if (childKeyValue) return QUE_VE_INFO[childKeyValue] || QUE_VE_INFO[`${module}.*`] || null;
+  return QUE_VE_INFO[module] || null;
+}
+
+// Pantallas que no están en el menú lateral (son pestañas de otra o las agrega la base) pero sí van en «Qué ve».
+// [grupo del menú, id, rótulo]
+export const QUE_VE_EXTRA = [
+  ['Depósito', 'tambores', 'Tambores y máquinas'],
+  ['Depósito', 'deposito3d', 'Depósito 3D'],
+  ['Administración', 'rrhh', 'RRHH'],
+  ['Configuración', 'fichero', 'Fichero (entradas y salidas)'],
+];

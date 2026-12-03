@@ -9,12 +9,17 @@ import { StockView } from "./StockView.jsx";
 import { VariantPriceEditor } from "./PriceAdmin.jsx";
 import { adminFetch } from "./admin-api.mjs";
 import StockFull from "./logistica/StockFull.jsx";
+import { STOCK_TABS } from "./screen-tabs.mjs";
+
+// Rótulo de una pestaña de Stock (la de «Qué ve» por defecto; "label" = la que se ve en la pantalla).
+const stockLabel = (id, field = "que") => STOCK_TABS.find((tab) => tab.id === id)?.[field] || id;
 
 // full (02/12): pestaña «FULL» (stock en Full de Mercado Libre). Módulo nuevo: solo administradores hasta que Felipe lo habilite.
-export function stockExtraTabIds({ isAdmin = false, canPrices = false, productosKits = false, deposito3d = false, full = false } = {}) {
+// 03/12: «Full» es permiso de «Qué ve» (Stock → Full, arranca apagado): los administradores siempre; el resto si se lo tildan.
+export function stockExtraTabIds({ isAdmin = false, canPrices = false, productosKits = false, deposito3d = false, full = false, canFull = false } = {}) {
   return [
     ...(deposito3d ? ["deposito3d"] : []),
-    ...(full && isAdmin ? ["full"] : []),
+    ...(full && (isAdmin || canFull) ? ["full"] : []),
     ...(isAdmin && productosKits ? ["productos"] : []),
   ];
 }
@@ -30,13 +35,14 @@ async function saveCost(sku, usd) {
 
 // productosKits (01/12, Felipe: «desde Stock se suman productos, se hacen kits»): alta y edición de productos de Conteo y
 // kits de Dosificado, las mismas pantallas (ya avisan si el SKU existe). Solo administradores.
-export function StockHub({ sectionLinks = [], supabase = null, isAdmin = false, canRanking = false, canPrices = false, runningOut = null, who = "", clients = [], productosKits = null, userEmail = "", getFirma = null, persona = "", deposito3d = null, canClasificar = false }) {
-  const ids = supabase ? stockExtraTabIds({ isAdmin, canPrices, productosKits: Boolean(productosKits), deposito3d: Boolean(deposito3d), full: true }) : [];
+export function StockHub({ sectionLinks = [], supabase = null, isAdmin = false, canRanking = false, canPrices = false, runningOut = null, who = "", clients = [], productosKits = null, userEmail = "", getFirma = null, persona = "", deposito3d = null, canClasificar = false, allowsTab = null }) {
+  const allows = (label) => !allowsTab || allowsTab(label) !== false;
+  const ids = supabase ? stockExtraTabIds({ isAdmin, canPrices, productosKits: Boolean(productosKits), deposito3d: Boolean(deposito3d), full: true, canFull: allows(stockLabel("full")) }) : [];
   const all = {
-    productos: () => ({ id: "productos", label: "Productos y kits", node: productosKits }),
+    productos: () => ({ id: "productos", label: stockLabel("productos", "label"), node: productosKits }),
     // 02/12 (Felipe): el Depósito 3D es una pestaña de Stock (mismos permisos: el editor solo admin/depósito)
-    deposito3d: () => ({ id: "deposito3d", label: "Depósito 3D", node: deposito3d }),
-    full: () => ({ id: "full", label: "FULL", node: <StockFull supabase={supabase} canEdit={isAdmin} /> }),
+    deposito3d: () => ({ id: "deposito3d", label: stockLabel("deposito3d", "label"), node: deposito3d }),
+    full: () => ({ id: "full", label: stockLabel("full", "label"), node: <StockFull supabase={supabase} canEdit={isAdmin} /> }),
   };
   return (
     <StockView
@@ -44,6 +50,7 @@ export function StockHub({ sectionLinks = [], supabase = null, isAdmin = false, 
       supabase={supabase}
       isAdmin={isAdmin}
       canClasificar={canClasificar}
+      canRevision={isAdmin || allows(stockLabel("revision"))}
       runningOut={runningOut}
       getFirma={getFirma}
       persona={persona}

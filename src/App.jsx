@@ -19,8 +19,8 @@ import { WhatsAppDerivations } from "./WhatsAppDerivations";
 const TechnicalDocumentsAdmin = lazyNamed(() => import("./TechnicalDocuments"), "TechnicalDocumentsAdmin", { preload: false });
 const MapaCobertura = lazyNamed(() => import("./MapaCobertura"), "MapaCobertura", { preload: false });
 const LOGISTICS_NATIVE = new Set(["dosificado", "conteo", "etiquetas"]);
-// 03/12 (Felipe): quién ve Stock → «Tambores y máquinas» (lo contado en tambores, máquinas y repuestos).
-const TAMBORES_ROLES = ["expedicion", "gerencia", "deposito", "admin"];
+// 03/12 (Felipe): quién ve Stock → «Tambores y máquinas»: es el permiso «tambores» (Expedición, depósito, Gerencia y
+// administradores de fábrica; se ajusta en «Qué ve»).
 const Fichero = lazyNamed(() => import("./Fichero.jsx"), "Fichero", { preload: false });
 const Facturacion = lazyNamed(() => import("./Facturacion.jsx"), "default", { preload: false });
 const Compras = lazyNamed(() => import("./Compras.jsx"), "default", { preload: false });
@@ -132,6 +132,7 @@ import { AppSidebar, NAV_GROUPS, NAV_ITEMS, PROFILE_GROUP, SECTION_TABS, section
 import { SectionTabs } from "./SectionTabs.jsx";
 import { FUTURE_MODULES, PREVIEW_ROLE_KEY, ROLES } from "./poliplast-app-plan.mjs";
 import { accessAllows } from "./team-access.mjs";
+import { CLIENTS_TABS, MAP_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { useMyAccess, useTeamStore } from "./team-store.js";
 import { useRrhhAccess } from "./rrhh-data.js";
 import { useRoleAccess } from "./role-access-store.js";
@@ -279,7 +280,7 @@ export default function App() {
   const pickPreviewRole = (role) => {
     setPreviewRole(role);
     try { localStorage.setItem(PREVIEW_ROLE_KEY, role); } catch { /* sin almacenamiento */ }
-    if (view === "tambores" ? !TAMBORES_ROLES.includes(role) : !accessAllows(accessFor(role), view)) setView("dashboard");
+    if (!accessAllows(accessFor(role), view)) setView("dashboard");
   };
   const demo = isDemoMode({ online: onlineConfigured });
   // Conteo/Dosificado/Cortes sin PIN: el servidor firma persona, depósito y si es administrador de Logística.
@@ -290,10 +291,14 @@ export default function App() {
   // Si a esta cuenta le quitaron la pantalla (por permiso o por su rol), cae en la primera que sí puede ver.
   // 3/12: RRHH lo decide la base (puede_ver_rrhh); al «ver como» otro perfil, un administrador no lo ve.
   const rrhhAccess = useRrhhAccess(onlineConfigured && session ? supabase : null, signedEmail);
-  const canRrhh = rrhhAccess.ok && (!isAdminUser || previewRole === "admin");
+  // 03/12: además del perfil/«Qué ve» (rrhh), que la base lo deje.
+  const canRrhh = rrhhAccess.ok && (isAdminUser ? previewRole === "admin" : accessAllows(myAccess, "rrhh"));
   // 03/12 (Felipe): el Fichero lo ven solo Felipe y quienes él marque como lectores del agente RRHH (Mesa de agentes).
   const puedeFichero = isAdminUser && (previewAccess?.role || "admin") === "admin" && canSeeAgent("rrhh", signedEmail, rrhhLectores);
-  const viewAllowed = (id) => (id === "rrhh" ? canRrhh : id === "tambores" ? TAMBORES_ROLES.includes(previewAccess?.role || "admin") : id === "fichero" ? puedeFichero : canSeeModule(signedEmail, deniedModules, id) && accessAllows(previewAccess, id));
+  const viewAllowed = (id) => (id === "rrhh" ? canRrhh : id === "fichero" ? puedeFichero && accessAllows(previewAccess, id) : canSeeModule(signedEmail, deniedModules, id) && accessAllows(previewAccess, id));
+  // 03/12 (Felipe: «que lo que sumás aparezca en Qué ve»): cada pestaña de una pantalla es un permiso (src/screen-tabs.mjs).
+  const tabAllowed = (module, label) => viewAllowed(module) && accessAllows(previewAccess, module, label);
+  const allowsTabOf = (module) => (label) => tabAllowed(module, label);
   const view = viewAllowed(pickedView) ? pickedView : (viewAllowed("dashboard") ? "dashboard" : firstAllowedView(signedEmail, deniedModules));
   // 1/12 (revisión de UX): la configuración va al menú del perfil (las iniciales) y «Ver como» también.
   const profileItems = (NAV_GROUPS.find(([name]) => name === PROFILE_GROUP)?.[1] || [])
@@ -852,7 +857,11 @@ export default function App() {
 
   const isFelipeTools = ownsFelipeTools(session?.user?.email, onlineConfigured);
   const seesRapyp = canSeeRapypMap(session?.user?.email, onlineConfigured);
-  const shownMapTab = !seesRapyp && mapTab === "aplicadores" ? "ventas" : mapTab;
+  // 03/12: cada mapa es un permiso de «Qué ve» (Mapa → Aplicadores / Ventas / Prospectos) además de sus reglas propias.
+  const mapTabs = visibleTabs(MAP_TABS, allowsTabOf("map")).filter((tab) => (tab.id !== "aplicadores" || seesRapyp) && (tab.id !== "prospectos" || isFelipeTools)).map((tab) => [tab.id, tab.label]);
+  const shownMapTab = mapTabs.some(([key]) => key === mapTab) ? mapTab : mapTabs[0]?.[0] || "";
+  const clientsTabs = visibleTabs(CLIENTS_TABS, allowsTabOf("clients"));
+  const shownClientsTab = clientsTabs.some((tab) => tab.id === clientsTab) ? clientsTab : clientsTabs[0]?.id || "";
   const companyMapClients = useRapypClients({ session, seesRapyp, isFelipeTools, clients: data.clients });
   useEffect(() => {
     if (!isFelipeTools) return undefined;
@@ -989,10 +998,10 @@ export default function App() {
         {view === "facturacion" && !demo && <Suspense fallback={<Splash text="Cargando facturación…" />}><Facturacion supabase={onlineConfigured && session ? supabase : null} access={previewAccess} /></Suspense>}
         {view === "compras" && !demo && <Suspense fallback={<Splash text="Cargando compras…" />}><Compras supabase={onlineConfigured && session ? supabase : null} access={previewAccess} who={data.profileName || String(session?.user?.email || "").split("@")[0]} /></Suspense>}
         {(view === "facturacion" || view === "compras") && demo && <DemoModule key={view} id={view} access={previewAccess} />}
-        {view === "gastos" && <Suspense fallback={<Splash text="Cargando gastos…" />}><Gastos supabase={onlineConfigured && session && !demo ? supabase : null} who={String(session?.user?.email || "")} isAdmin={isChannelAdmin(session?.user?.email)} /></Suspense>}
+        {view === "gastos" && <Suspense fallback={<Splash text="Cargando gastos…" />}><Gastos supabase={onlineConfigured && session && !demo ? supabase : null} who={String(session?.user?.email || "")} isAdmin={isChannelAdmin(session?.user?.email)} allowsTab={allowsTabOf("gastos")} /></Suspense>}
         {view === "recibos" && demo && <DemoModule key={view} id={view} access={previewAccess} />}
         {FUTURE_MODULES[view] && !LOGISTICS_NATIVE.has(view) && (demo ? <DemoModule key={view} id={view} access={previewAccess} /> : <ModulePreview id={view} />)}
-        {view === "rrhh" && canRrhh && <Suspense fallback={<Splash text="Cargando RRHH…" />}><Rrhh supabase={supabase} email={signedEmail} /></Suspense>}
+        {view === "rrhh" && canRrhh && <Suspense fallback={<Splash text="Cargando RRHH…" />}><Rrhh supabase={supabase} email={signedEmail} allowsTab={isAdminUser ? null : allowsTabOf("rrhh")} /></Suspense>}
         {view === "avisos" && isAdminUser && <AppReports online={Boolean(onlineConfigured && session)} />}
         {(view === "team" || view === "fichero") && sectionTabs.length > 1 && <SectionTabs tabs={sectionTabs} value={view} onChange={setView} />}
         {view === "fichero" && <Suspense fallback={<Splash text="Cargando el fichero…" />}>{onlineConfigured && session ? <Fichero supabase={supabase} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
@@ -1109,6 +1118,7 @@ export default function App() {
             allows={allowsHomeModule}
             demo={demo}
             isAdmin={isAdminUser}
+            allowsTab={allowsTabOf("tasks")}
             automations={data.automations}
             onAutomationsChange={(next) => setData((current) => ({ ...current, automations: next }))}
             myRoutine={data.myRoutine}
@@ -1133,24 +1143,25 @@ export default function App() {
               onDelete={deleteSale}
               onDeleteMany={deleteSales}
               settingsExtra={<WeeklyTargets data={data} setData={setData} />}
+              allowsTab={allowsTabOf("sales")}
             />
           </Suspense>
         )}
         {(view === "clients" || view === "map") && (
           // 1/12: el Mapa es una pestaña más de Clientes (ya no tiene entrada propia en el menú).
           <div className="segmented routine-tabs" role="tablist" aria-label="Clientes" style={{ marginBottom: 12, width: "fit-content" }}>
-            {[["empresas", "Empresas"], ["contactos", "Personas de contacto"], ["sinmail", `Sin mail${clientsWithoutEmail ? ` · ${clientsWithoutEmail}` : ""}`], ["directorio", "Directorio e importar"], ...(viewAllowed("map") ? [["mapa", "Mapa"]] : [])].map(([key, label]) => {
-              const selected = key === "mapa" ? view === "map" : view === "clients" && clientsTab === key;
+            {[...visibleTabs(CLIENTS_TABS, allowsTabOf("clients")).map((tab) => [tab.id, tab.id === "sinmail" && clientsWithoutEmail ? `${tab.label} · ${clientsWithoutEmail}` : tab.label]), ...(viewAllowed("map") ? [["mapa", "Mapa"]] : [])].map(([key, label]) => {
+              const selected = key === "mapa" ? view === "map" : view === "clients" && shownClientsTab === key;
               return <button key={key} type="button" role="tab" aria-selected={selected} className={selected ? "selected" : ""} onClick={() => { if (key === "mapa") setView("map"); else { setClientsTab(key); setView("clients"); } }}>{label}</button>;
             })}
           </div>
         )}
-        {view === "clients" && clientsTab === "directorio" && (
+        {view === "clients" && shownClientsTab === "directorio" && (
           <Suspense fallback={<Splash text="Cargando…" />}>
             <ClientsDataTools data={data} setData={setData} supabase={supabase} session={session} online={Boolean(onlineConfigured && session)} clientesCompras={clientesCompras} viewClients={ctbView.list} isAdmin={isAdminUser} />
           </Suspense>
         )}
-        {view === "clients" && clientsTab === "sinmail" && (
+        {view === "clients" && shownClientsTab === "sinmail" && (
           <Suspense fallback={<Splash text="Cargando…" />}>
             <ClientEmails
               clients={data.clients}
@@ -1163,7 +1174,7 @@ export default function App() {
             />
           </Suspense>
         )}
-        {view === "clients" && clientsTab === "contactos" && (
+        {view === "clients" && shownClientsTab === "contactos" && (
           <Suspense fallback={<Splash text="Cargando contactos…" />}>
             <Contacts
               clients={data.clients}
@@ -1174,7 +1185,7 @@ export default function App() {
             />
           </Suspense>
         )}
-        {view === "clients" && clientsTab === "empresas" && (
+        {view === "clients" && shownClientsTab === "empresas" && (
           <Suspense fallback={<Splash text="Cargando clientes…" />}>
             <Clients
               clients={filteredClients}
@@ -1198,11 +1209,11 @@ export default function App() {
         )}
         {view === "mercadolibre" && (
           <Suspense fallback={<Splash text="Cargando Mercado Libre…" />}>
-            <MercadoLibreBoard hiddenTabs={deniedModules} email={session?.user?.email} supabase={supabase} session={session} isAdmin={isChannelAdmin(session?.user?.email)} canSeeAds={isFelipeTools} ads={data.mlAds || {}} onAdsChange={(next) => setData((current) => ({ ...current, mlAds: next }))} />
+            <MercadoLibreBoard allowsTab={allowsTabOf("mercadolibre")} hiddenTabs={deniedModules} email={session?.user?.email} supabase={supabase} session={session} isAdmin={isChannelAdmin(session?.user?.email)} canSeeAds={isFelipeTools} ads={data.mlAds || {}} onAdsChange={(next) => setData((current) => ({ ...current, mlAds: next }))} />
           </Suspense>
         )}
         {/* 02/12 (testeo del orquestador): con «Ver como», Stock muestra lo de ese perfil (Clasificar, Se termina, precios) */}
-        {view === "stock" && <StockHub canClasificar={(stockAccess?.role || "") === "deposito"} deposito3d={viewAllowed("deposito3d") ? <Suspense fallback={<Splash text="Cargando el depósito…" />}><Deposito3D supabase={onlineConfigured && session ? supabase : null} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} puedeEditar={!isExpedition && (previewAccess.role || "admin") === "admin" && puedeEditarPlano3D(session?.user?.email)} quien={logisticaMe} /></Suspense> : null} getFirma={stockAdmin && onlineConfigured && session ? conteoFirma : null} persona={logisticaMe} sectionLinks={sectionTabs.filter(([id]) => id !== "stock").map(([id, label]) => [id, label, () => setView(id)])} supabase={onlineConfigured && session ? supabase : null} isAdmin={stockAdmin} productosKits={stockAdmin && onlineConfigured && session ? <Suspense fallback={<Splash text="Cargando productos y kits…" />}><div className="stock-productos-kits"><h3>Productos de Conteo</h3><ConteoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} pantalla="productos" /><h3>Kits de Dosificado</h3><DosificadoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} soloKits /></div></Suspense> : null} canRanking={stockAdmin || accessAllows(stockAccess, "productos")} canPrices={stockAdmin || accessAllows(stockAccess, "quoter", "Precios y condiciones")} who={String(session?.user?.email || "")} clients={data.clients} runningOut={onlineConfigured && session && (stockAdmin || accessAllows(stockAccess, "compras")) ? <Suspense fallback={<p className="muted">Cargando…</p>}><RunningOutPanel supabase={supabase} /></Suspense> : null} />}
+        {view === "stock" && <StockHub canClasificar={accessAllows(stockAccess, "stock", "Clasificar")} allowsTab={(label) => accessAllows(stockAccess, "stock", label)} deposito3d={viewAllowed("deposito3d") ? <Suspense fallback={<Splash text="Cargando el depósito…" />}><Deposito3D supabase={onlineConfigured && session ? supabase : null} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} puedeEditar={!isExpedition && (previewAccess.role || "admin") === "admin" && puedeEditarPlano3D(session?.user?.email)} quien={logisticaMe} /></Suspense> : null} getFirma={stockAdmin && onlineConfigured && session ? conteoFirma : null} persona={logisticaMe} sectionLinks={sectionTabs.filter(([id]) => id !== "stock").map(([id, label]) => [id, label, () => setView(id)])} supabase={onlineConfigured && session ? supabase : null} isAdmin={stockAdmin} productosKits={stockAdmin && onlineConfigured && session ? <Suspense fallback={<Splash text="Cargando productos y kits…" />}><div className="stock-productos-kits"><h3>Productos de Conteo</h3><ConteoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} pantalla="productos" /><h3>Kits de Dosificado</h3><DosificadoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} soloKits /></div></Suspense> : null} canRanking={stockAdmin || accessAllows(stockAccess, "productos")} canPrices={stockAdmin || accessAllows(stockAccess, "quoter", "Precios y condiciones")} who={String(session?.user?.email || "")} clients={data.clients} runningOut={onlineConfigured && session && (stockAdmin || (accessAllows(stockAccess, "compras") && accessAllows(stockAccess, "stock", "Se termina (columna y filtro)"))) ? <Suspense fallback={<p className="muted">Cargando…</p>}><RunningOutPanel supabase={supabase} /></Suspense> : null} />}
         {view === "gerencia" && (() => {
           const live = onlineConfigured && session ? supabase : null;
           const wait = (text, node) => <Suspense fallback={<Splash text={text} />}>{node}</Suspense>;
@@ -1233,12 +1244,12 @@ export default function App() {
         })()}
         {view === "productos" && (
           <Suspense fallback={<Splash text="Cargando Productos…" />}>
-            <ProductHub supabase={supabase} isAdmin={isChannelAdmin(session?.user?.email)} userEmail={session?.user?.email || ""} improvements={viewAllowed("productos") && accessAllows(previewAccess, "productos", "Mejoras") ? <Suspense fallback={<Splash text="Cargando mejoras…" />}><ImprovementCenter supabase={supabase} session={session} isAdmin={isChannelAdmin(session?.user?.email)} onOpen={setView} /></Suspense> : null} />
+            <ProductHub allowsTab={allowsTabOf("productos")} supabase={supabase} isAdmin={isChannelAdmin(session?.user?.email)} userEmail={session?.user?.email || ""} improvements={viewAllowed("productos") && accessAllows(previewAccess, "productos", "Mejoras") ? <Suspense fallback={<Splash text="Cargando mejoras…" />}><ImprovementCenter supabase={supabase} session={session} isAdmin={isChannelAdmin(session?.user?.email)} onOpen={setView} /></Suspense> : null} />
           </Suspense>
         )}
         {view === "shopify" && (
           <Suspense fallback={<Splash text="Cargando Shopify…" />}>
-            <ShopifyBoard hiddenTabs={deniedModules} email={session?.user?.email} supabase={supabase} session={session} isAdmin={isChannelAdmin(session?.user?.email)} />
+            <ShopifyBoard allowsTab={allowsTabOf("shopify")} hiddenTabs={deniedModules} email={session?.user?.email} supabase={supabase} session={session} isAdmin={isChannelAdmin(session?.user?.email)} />
           </Suspense>
         )}
         {view === "academy" && (
@@ -1250,6 +1261,7 @@ export default function App() {
               setData={setData}
               supabase={supabase}
               userEmail={session?.user?.email}
+              allowsTab={allowsTabOf("academy")}
               technical={viewAllowed("academy") && accessAllows(previewAccess, "academy", "Fichas técnicas") ? <Suspense fallback={<Splash text="Cargando fichas técnicas…" />}><TechnicalDocumentsAdmin session={session} /></Suspense> : null}
             />
           </Suspense>
@@ -1281,7 +1293,7 @@ export default function App() {
         {view === "map" && (
           <>
             <div className="segmented" role="tablist" aria-label="Tipo de mapa" style={{ marginBottom: 12, width: "fit-content" }}>
-              {[...(seesRapyp ? [["aplicadores", "Aplicadores (RAPYP)"]] : []), ["ventas", "Ventas (sin aplicadores)"], ...(isFelipeTools ? [["prospectos", "Prospectos"]] : [])].map(([key, label]) => (
+              {mapTabs.map(([key, label]) => (
                 <button key={key} type="button" role="tab" aria-selected={shownMapTab === key} className={shownMapTab === key ? "selected" : ""} onClick={() => setMapTab(key)}>{label}</button>
               ))}
             </div>

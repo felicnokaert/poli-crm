@@ -3229,6 +3229,12 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .tm-filtro button.selected { outline: 2px solid var(--color-danger-strong); background: var(--color-panel-bg); }
 .tm-cuenta { font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--color-border); }
 .tm-cuenta.bajo { background: var(--color-danger-bg, #fde2e2); color: var(--color-danger-text, #8a1116); }
+.tm-herramientas { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tm-buscar { display: flex; align-items: center; gap: 6px; flex: 1 1 220px; min-width: 0; padding: 0 10px; border: 1px solid var(--color-border-input); border-radius: var(--radius-sm); background: var(--color-input-bg); }
+.tm-buscar input { flex: 1; min-width: 0; min-height: 42px; border: 0; background: transparent; padding: 0; }
+.tm-herramientas select { min-height: 44px; }
+.tm-dep-fijo { font-weight: 700; padding: 8px 12px; border-radius: 999px; background: var(--color-bg-soft); }
+.tm-check { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: var(--fs-sm); }
 /* 02/12 (Felipe): «N productos bajo el mínimo» en Gerencia, arriba de Tambores y Máquinas */
 .minimo-resumen { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 12px; }
 .minimo-resumen .muted { flex: 1 1 220px; min-width: 0; }
@@ -3326,6 +3332,10 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .stock-full-cuentas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 8px; }
 .stock-full-kpi { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg-soft); font-size: var(--fs-sm); min-height: 44px; }
 .stock-full-kpi.selected { outline: 2px solid var(--color-danger-strong); }
+/* 03/12 (Felipe): Full con alertas para reponer y mínimo por SKU */
+.stock-full-reponer { display: grid; gap: 4px; margin: 10px 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--color-danger-bg); color: var(--color-danger-text); }
+.stock-full-reponer ul { margin: 0; padding-left: 18px; font-size: var(--fs-sm); }
+.stock-full-min { width: 84px; min-height: 40px; }
 .stock-full-alerta { color: var(--color-danger-text); font-weight: 600; }
 .stock-full-buscar { max-width: 360px; width: 100%; min-height: 40px; }
 .stock-full-estado { font-weight: 600; }
@@ -3526,3 +3536,26 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .agent-question-row input { flex-basis: 100%; }
   .agent-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* 03/12 (Felipe): Equipo → Fichero */
+.fichero { display: grid; gap: 12px; }
+.fichero-cabeza .panel-head { align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+.fichero-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 8px; margin-top: 8px; }
+.fichero-kpis > div { display: grid; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--color-bg-soft); }
+.fichero-kpis strong { font-size: 22px; }
+.fichero-kpis span { font-size: var(--fs-sm); color: var(--color-text-muted); }
+.fichero-lista { display: grid; gap: 6px; }
+.fichero-fila { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding: 10px 0; border-bottom: 1px solid var(--color-border-light); }
+.fichero-fila.simple { display: grid; gap: 2px; }
+.fichero-quien { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.fichero-quien small { flex-basis: 100%; }
+.fichero-horas { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--fs-sm); }
+.fichero-estado { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--color-bg-soft); }
+.fichero-estado.ok { background: var(--color-success-bg); color: var(--color-green-text); }
+.fichero-estado.warn { background: var(--color-amber-bg); color: var(--color-amber-text); }
+.fichero-estado.muted { color: var(--color-text-muted); }
+.fichero-antes { color: var(--color-danger-text); font-style: normal; font-weight: 600; }
+.fichero-reglas { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+.fichero-reglas p { grid-column: 1 / -1; }
+.fichero-reglas label { display: grid; gap: 4px; font-size: var(--fs-sm); }
+.fichero-reglas input { min-height: 44px; }

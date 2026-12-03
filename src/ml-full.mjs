@@ -67,3 +67,41 @@ export function coverText(row) {
   if (row.days == null) return row.units30 ? '—' : 'sin ventas';
   return `${row.days} días`;
 }
+
+// 03/12 (Felipe): ALERTA «Reponer Full». Una publicación en Full avisa si:
+//  - se quedó sin stock en Full y vendió en los últimos 30 días (alta),
+//  - el stock en Full está por debajo del mínimo cargado para ese SKU (stock_sku_config.full_minimo) (media),
+//  - al ritmo de los últimos 30 días alcanza menos de FULL_ALERT_DAYS días (media).
+// Sin ventas y sin mínimo no avisa (no hay cómo saber si falta). Pura: la usa el cron de alertas (crm_alerts) y las pantallas.
+export const FULL_ALERT_DAYS = 15;
+const normSku = (sku) => String(sku || '').trim().toUpperCase();
+
+/** minimos: Map o { SKU: número } con el mínimo en Full por SKU. → filas con { motivo, nivel } (las que hay que reponer). */
+export function fullToRestock({ items = [], economics = [], nickname = {}, minimos = {} } = {}) {
+  const min = minimos instanceof Map ? minimos : new Map(Object.entries(minimos || {}).map(([k, v]) => [normSku(k), v]));
+  const out = [];
+  for (const row of fullStockRows({ items, economics, nickname })) {
+    if (row.status === 'closed' || row.stock == null) continue;
+    const minimo = num(min.get(normSku(row.sku)));
+    let motivo = '';
+    let nivel = 'media';
+    if (row.stock === 0 && row.units30 > 0) { motivo = 'sin stock en Full y vendió en 30 días'; nivel = 'alta'; }
+    else if (minimo != null && minimo > 0 && row.stock < minimo) motivo = `quedan ${row.stock} en Full y el mínimo es ${minimo}`;
+    else if (row.days != null && row.days < FULL_ALERT_DAYS) motivo = `alcanza ${row.days} día${row.days === 1 ? '' : 's'} al ritmo de 30 días`;
+    if (motivo) out.push({ ...row, minimo, motivo, nivel });
+  }
+  return out.sort((a, b) => (a.nivel === 'alta' ? 0 : 1) - (b.nivel === 'alta' ? 0 : 1) || (a.days ?? Infinity) - (b.days ?? Infinity));
+}
+
+/** Alertas para crm_alerts (type 'full-reponer', una por publicación). */
+export function fullAlerts(data = {}) {
+  return fullToRestock(data).map((row) => ({
+    type: 'full-reponer',
+    entity_id: row.id,
+    severity: row.nivel,
+    source: 'mercadolibre',
+    title: `Reponer Full: ${row.title.slice(0, 70)}`,
+    detail: `${row.account}${row.sku ? ` · ${row.sku}` : ''} · ${row.motivo} (vendió ${row.units30} en 30 días)`,
+    link: { view: 'stock', tab: 'full', item: row.id },
+  }));
+}

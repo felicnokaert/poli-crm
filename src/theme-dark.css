@@ -423,6 +423,8 @@
 :root[data-theme="dark"] .gerencia-kpi { background: #1c1c1f; }
 :root[data-theme="dark"] .tm-filtro button { background: #26262a; }
 :root[data-theme="dark"] .tm-filtro button.selected { background: #26262a; }
+:root[data-theme="dark"] .tm-buscar { background: #26262a; }
+:root[data-theme="dark"] .tm-dep-fijo { background: #26262a; }
 :root[data-theme="dark"] .gerencia-canal-bar { background: #26262a; }
 :root[data-theme="dark"] .gerencia-goal-bar { background: #26262a; }
 :root[data-theme="dark"] .balance-list > li.is-open { background: #26262a; }
@@ -436,6 +438,8 @@
 :root[data-theme="dark"] .agent-question { background: #1c1c1f; }
 :root[data-theme="dark"] .agent-item { background: #1c1c1f; }
 :root[data-theme="dark"] .agent-card { background: #1c1c1f; }
+:root[data-theme="dark"] .fichero-kpis > div { background: #26262a; }
+:root[data-theme="dark"] .fichero-estado { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1021,6 +1025,8 @@
   :root:not([data-theme="light"]) .gerencia-kpi { background: #1c1c1f; }
   :root:not([data-theme="light"]) .tm-filtro button { background: #26262a; }
   :root:not([data-theme="light"]) .tm-filtro button.selected { background: #26262a; }
+  :root:not([data-theme="light"]) .tm-buscar { background: #26262a; }
+  :root:not([data-theme="light"]) .tm-dep-fijo { background: #26262a; }
   :root:not([data-theme="light"]) .gerencia-canal-bar { background: #26262a; }
   :root:not([data-theme="light"]) .gerencia-goal-bar { background: #26262a; }
   :root:not([data-theme="light"]) .balance-list > li.is-open { background: #26262a; }
@@ -1034,6 +1040,8 @@
   :root:not([data-theme="light"]) .agent-question { background: #1c1c1f; }
   :root:not([data-theme="light"]) .agent-item { background: #1c1c1f; }
   :root:not([data-theme="light"]) .agent-card { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .fichero-kpis > div { background: #26262a; }
+  :root:not([data-theme="light"]) .fichero-estado { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

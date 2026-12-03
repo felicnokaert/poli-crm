@@ -21,6 +21,7 @@ const MapaCobertura = lazyNamed(() => import("./MapaCobertura"), "MapaCobertura"
 const LOGISTICS_NATIVE = new Set(["dosificado", "conteo", "etiquetas"]);
 // 03/12 (Felipe): quién ve Stock → «Tambores y máquinas» (lo contado en tambores, máquinas y repuestos).
 const TAMBORES_ROLES = ["expedicion", "gerencia", "deposito", "admin"];
+const Fichero = lazyNamed(() => import("./Fichero.jsx"), "Fichero", { preload: false });
 const Facturacion = lazyNamed(() => import("./Facturacion.jsx"), "default", { preload: false });
 const Compras = lazyNamed(() => import("./Compras.jsx"), "default", { preload: false });
 const Gastos = lazyNamed(() => import("./Gastos.jsx"), "default", { preload: false });
@@ -130,6 +131,8 @@ import { accessAllows } from "./team-access.mjs";
 import { useMyAccess, useTeamStore } from "./team-store.js";
 import { useRoleAccess } from "./role-access-store.js";
 import { TeamAccess } from "./TeamAccess.jsx";
+import { useRrhhLectores } from "./hooks/useRrhhLectores.js";
+import { canSeeAgent } from "./agent-desk.mjs";
 import { DemoModule } from "./DemoModules.jsx";
 import { QuoteBuilder } from "./QuoteBuilder.jsx";
 import { StockHub } from "./StockHub.jsx";
@@ -184,7 +187,7 @@ function loadState() {
 }
 
 const VIEW_KEY = "poliplast-current-view";
-const SAVED_VIEWS = new Set(["dashboard", "conversations", "inbox", "tasks", "sales", "clients", "prospecting", "mercadolibre", "shopify", "mejoras", "productos", "academy", "quoter", "entregas", "map", "techdocs", "profile", "settings", "plan", "team", "avisos", "etiquetas", "conteo", "dosificado", "recibos", "facturacion", "compras", "gastos", "stock", "deposito3d", "gerencia", "tambores"]);
+const SAVED_VIEWS = new Set(["dashboard", "conversations", "inbox", "tasks", "sales", "clients", "prospecting", "mercadolibre", "shopify", "mejoras", "productos", "academy", "quoter", "entregas", "map", "techdocs", "profile", "settings", "plan", "team", "avisos", "etiquetas", "conteo", "dosificado", "recibos", "facturacion", "compras", "gastos", "stock", "deposito3d", "gerencia", "tambores", "fichero"]);
 function readSavedView() {
   try {
     const saved = sessionStorage.getItem(VIEW_KEY);
@@ -249,6 +252,7 @@ export default function App() {
   // 30/11: el perfil «Administrador» (Equipo y cuentas) también es administrador en toda la app.
   noteMyRole(signedEmail, myAccess.role);
   const isAdminUser = !onlineConfigured || isChannelAdmin(signedEmail);
+  const rrhhLectores = useRrhhLectores(onlineConfigured && session && isAdminUser ? supabase : null);
   const teamStore = useTeamStore({ online: Boolean(onlineConfigured && session), supabase, isAdmin: isAdminUser, accessToken: session?.access_token || "" });
   const team = teamStore.team;
   const accessFor = (value) => {
@@ -277,7 +281,9 @@ export default function App() {
   // Link de prueba (con tus datos reales o con datos inventados): módulos de otras apps desde el mismo link.
   const previewSite = isPreviewSite();
   // Si a esta cuenta le quitaron la pantalla (por permiso o por su rol), cae en la primera que sí puede ver.
-  const viewAllowed = (id) => (id === "tambores" ? TAMBORES_ROLES.includes(previewAccess?.role || "admin") : canSeeModule(signedEmail, deniedModules, id) && accessAllows(previewAccess, id));
+  // 03/12 (Felipe): el Fichero lo ven solo Felipe y quienes él marque como lectores del agente RRHH (Mesa de agentes).
+  const puedeFichero = isAdminUser && (previewAccess?.role || "admin") === "admin" && canSeeAgent("rrhh", signedEmail, rrhhLectores);
+  const viewAllowed = (id) => (id === "tambores" ? TAMBORES_ROLES.includes(previewAccess?.role || "admin") : id === "fichero" ? puedeFichero : canSeeModule(signedEmail, deniedModules, id) && accessAllows(previewAccess, id));
   const view = viewAllowed(pickedView) ? pickedView : (viewAllowed("dashboard") ? "dashboard" : firstAllowedView(signedEmail, deniedModules));
   // 1/12 (revisión de UX): la configuración va al menú del perfil (las iniciales) y «Ver como» también.
   const profileItems = (NAV_GROUPS.find(([name]) => name === PROFILE_GROUP)?.[1] || [])
@@ -921,7 +927,7 @@ export default function App() {
 
       <main>
         <AppTopbar
-          title={NAV_ITEMS.find(([id]) => id === view)?.[1] || (view === "tambores" ? "Tambores y máquinas" : undefined)}
+          title={NAV_ITEMS.find(([id]) => id === view)?.[1] || (view === "tambores" ? "Tambores y máquinas" : view === "fichero" ? "Fichero" : undefined)}
           compact={view !== "dashboard"}
           myChannels={myChannels}
           primaryChannel={data.primaryChannel}
@@ -965,7 +971,7 @@ export default function App() {
         {/* 28/11 (Felipe: «una sola app»): Dosificado, Conteo y Etiquetas son pantallas propias de la app (sin iframe). */}
         {view === "dosificado" && <Suspense fallback={<Splash text="Cargando dosificado…" />}><DosificadoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "deposito3d" && <StockRedirect onGo={() => { try { sessionStorage.setItem("poliplast-stock-tab", "deposito3d"); } catch { /* sin almacenamiento */ } setView("stock"); }} />}
-        {view === "tambores" && <Suspense fallback={<Splash text="Cargando tambores…" />}>{onlineConfigured && session ? <TamboresMaquinas supabase={supabase} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
+        {view === "tambores" && <Suspense fallback={<Splash text="Cargando tambores…" />}>{onlineConfigured && session ? <TamboresMaquinas supabase={supabase} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
         {view === "conteo" && <Suspense fallback={<Splash text="Cargando conteo…" />}><ConteoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "etiquetas" && <Suspense fallback={<Splash text="Cargando etiquetas…" />}><EtiquetasNativa access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} email={signedEmail} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "recibos" && !demo && <Suspense fallback={<Splash text="Cargando recibos…" />}><RecibosNativo access={previewAccess} /></Suspense>}
@@ -976,6 +982,8 @@ export default function App() {
         {view === "recibos" && demo && <DemoModule key={view} id={view} access={previewAccess} />}
         {FUTURE_MODULES[view] && !LOGISTICS_NATIVE.has(view) && (demo ? <DemoModule key={view} id={view} access={previewAccess} /> : <ModulePreview id={view} />)}
         {view === "avisos" && isAdminUser && <AppReports online={Boolean(onlineConfigured && session)} />}
+        {(view === "team" || view === "fichero") && sectionTabs.length > 1 && <SectionTabs tabs={sectionTabs} value={view} onChange={setView} />}
+        {view === "fichero" && <Suspense fallback={<Splash text="Cargando el fichero…" />}>{onlineConfigured && session ? <Fichero supabase={supabase} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
         {view === "team" && isAdminUser && <TeamAccess team={team} roleChanges={roleStore.changes} onSaveRoles={roleStore.save} onChange={teamStore.save} onRemove={teamStore.remove} me={signedEmail} rolesTable={teamStore.rolesTable} status={teamStore.status} groups={NAV_GROUPS} onViewAs={(person) => pickPreviewRole(`person:${person.email}`)} />}
         {view === "plan" && <AppPlanOverview groups={NAV_GROUPS} role={previewRole} onRole={pickPreviewRole} onResetDemo={demo ? () => { if (window.confirm("¿Volver a cargar los datos de prueba? Se pierde lo que tocaste en la prueba.")) { setData((current) => withDemoData(current, { force: true })); } } : null} />}
 

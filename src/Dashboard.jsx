@@ -1,6 +1,6 @@
 import { AttentionPanel } from "./AttentionPanel.jsx";
 import { Fragment, memo, useEffect, useMemo, useState } from "react";
-import { welcomeIntro, welcomeSteps } from "./welcome-steps.mjs";
+import { welcomeFor } from "./quick-tour.mjs";
 import { resolveWeeklyTargets } from "./weekly-targets.mjs";
 import {
   BarChart3,
@@ -336,29 +336,37 @@ export function DayMode({
 
 // Primeros pasos para un espacio recién creado (ver shouldShowWelcome en
 // src/weekly-targets.mjs). Desaparece sola apenas hay datos o al cerrarla.
-function WelcomePanel({ name, onNavigate, onNewInteraction, onDismiss, allows = () => true }) {
-  // 02/12: los pasos dependen de los módulos de la persona (Expedición no tiene Clientes, Tareas ni Metas).
-  const steps = welcomeSteps(allows).map((step, index) => [String(index + 1), step.title, step.text, step.action, () => onNavigate(step.go)]);
-  if (!steps.length) return null;
+function WelcomePanel({ name, onNavigate, onDismiss, allows = () => true, role = "", onOpenTour = null }) {
+  // 02/12 (Felipe: «le dice a todos lo mismo, como si fueran todos vendedores»): la frase y los accesos salen del perfil
+  // (src/quick-tour.mjs) y de los módulos que la persona ve. La guía rápida (globos) se abre con el botón.
+  const { intro, steps } = welcomeFor(role, allows);
   return (
-    <section className="panel">
+    <section className="panel welcome-panel">
       <div className="panel-head">
         <div>
           <h2>{name ? `Bienvenido/a, ${name}` : "Bienvenido/a"}</h2>
         </div>
       </div>
-      <p>{welcomeIntro(allows)} {steps.length === 1 ? "Para arrancar" : `${steps.length === 2 ? "Dos" : "Tres"} pasos para arrancar`} (y la <a href="/guia/" target="_blank" rel="noreferrer">guía de la app</a>, también en el botón «?» de arriba):</p>
-      <div className="day-mode-list">
-        {steps.map(([number, title, text, action, onClick]) => (
-          <div className="day-mode-item" key={number}>
-            <div>
-              <strong>{number}. {title}</strong>
-              <p>{text}</p>
+      <p>{intro}</p>
+      {onOpenTour && (
+        <p className="welcome-tour">
+          <button type="button" className="primary" onClick={onOpenTour}>Ver la guía rápida</button>
+          <span>Te muestra en pocos pasos dónde está cada cosa. También está en el botón «?» de arriba.</span>
+        </p>
+      )}
+      {steps.length > 0 && (
+        <div className="day-mode-list">
+          {steps.map((step, index) => (
+            <div className="day-mode-item" key={step.id}>
+              <div>
+                <strong>{index + 1}. {step.title}</strong>
+                <p>{step.text}</p>
+              </div>
+              <button type="button" className="secondary" onClick={() => onNavigate(step.go)}>{step.action}</button>
             </div>
-            <button type="button" className="secondary" onClick={onClick}>{action}</button>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
       <div className="modal-actions">
         <button type="button" className="link-button" onClick={onDismiss}>Ya entendí, ocultar esto</button>
       </div>
@@ -500,6 +508,8 @@ function DashboardBase({
   showWelcome,
   welcomeName,
   onDismissWelcome,
+  tourRole = "",
+  onOpenTour = null,
   onNewInteraction,
   supabase = null,
   prospects = [],
@@ -574,6 +584,8 @@ function DashboardBase({
           onNewInteraction={onNewInteraction}
           onDismiss={onDismissWelcome}
           allows={allows}
+          role={tourRole}
+          onOpenTour={onOpenTour}
         />
       )}
       {!showWelcome && !allows("tasks") && (

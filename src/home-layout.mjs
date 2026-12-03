@@ -17,8 +17,8 @@ export const HOME_BLOCKS = [
   { id: 'logistica', label: 'Logística de hoy', module: 'entregas', desc: 'Entregas, etiquetas y depósito del día.', words: 'logistica entregas etiquetas deposito expedicion envios stock' },
   // 02/12 (Felipe): para Expedición y depósito, el Inicio arranca con el Tablero del depósito (claro).
   { id: 'tablero', label: 'Tablero del depósito', module: 'entregas', desc: 'Lo que hay para despachar, lo frenado y las etiquetas, en vivo.', words: 'tablero deposito despachar expedicion etiquetas monitor pantalla' },
-  // 02/12 (Diego): los SKU tildados como «Tambores y máquinas» con lo contado y su presentación (Gerencia y Expedición)
-  { id: 'tambores', label: 'Tambores y máquinas', module: 'tambores', desc: 'Tambores y máquinas con lo último contado y su presentación (3 × 250 kg).', words: 'tambores maquinas tambor presentacion kilos stock contado' },
+  // 03/12 (Felipe: «en Inicio no»): «Tambores y máquinas» dejó de ser tarjeta del Inicio; es la pestaña de Stock
+  // (junto a Contar y Dosificar). Un Inicio guardado con 'tambores' la pierde sola (normalizeLayout saca lo desconocido).
   { id: 'conexiones', label: 'Actualizaciones automáticas', module: 'settings', admin: true, desc: 'Si alguna conexión (ML, Shopify, Contabilium) falló.', words: 'conexiones actualizaciones cron errores contabilium shopify mercado libre' },
 ];
 
@@ -56,8 +56,6 @@ export function visibleBlockIds(layout, allows = () => true, isAdmin) {
   // Quien vende no arranca con la tarjeta de Logística ni con el tablero (los tiene en el menú); depósito y expedición sí.
   if (allows('sales') && isNew('logistica')) hidden.push('logistica');
   if (allows('sales') && isNew('tablero')) hidden.push('tablero');
-  // Tambores y máquinas: Gerencia y administradores los tienen en Gerencia → Compras y stock; en Inicio, solo Expedición/depósito.
-  if (allows('sales') && isNew('tambores')) hidden.push('tambores');
   const ids = availableBlocks(layout, allows, isAdmin).map((block) => block.id).filter((id) => !hidden.includes(id));
   // Sin orden guardado, quien no vende arranca con el tablero arriba de todo.
   return !layout && ids.includes('tablero') ? ['tablero', ...ids.filter((id) => id !== 'tablero')] : ids;
@@ -99,7 +97,7 @@ const stamp = (layout) => ({ ...layout, updatedAt: new Date().toISOString() });
 // Lo de fábrica, igual que sin orden guardado (quien vende arranca sin Logística).
 export function factoryLayout(allows = () => true) {
   const hidden = [...DEFAULT_HIDDEN];
-  if (allows('sales')) hidden.push('logistica', 'tablero', 'tambores');
+  if (allows('sales')) hidden.push('logistica', 'tablero');
   const order = HOME_BLOCKS.map((block) => block.id);
   // Quien no vende: el tablero arriba de todo (igual que sin orden guardado).
   return stamp({ order: allows('sales') ? order : ['tablero', ...order.filter((id) => id !== 'tablero')], hidden });

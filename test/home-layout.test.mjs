@@ -96,3 +96,17 @@ test('Inicio: una tarjeta nueva de depósito no le aparece sola a quien vende y 
   // expedición (no vende) sí la ve
   assert.ok(visibleBlockIds(saved, (m) => m === 'entregas', false).includes('tablero'));
 });
+
+test('03/12 (Felipe): el Inicio de Expedición queda corto (tablero + Logística de hoy) y Tambores ya no es tarjeta', async () => {
+  const { HOME_BLOCKS, visibleBlockIds, normalizeLayout, factoryLayout } = await import('../src/home-layout.mjs');
+  const { accessAllows } = await import('../src/team-access.mjs');
+  const acc = { role: 'expedicion' };
+  const allows = (m) => (m === 'entregas-parciales' ? accessAllows(acc, 'entregas', 'Entregas parciales') : accessAllows(acc, m));
+  assert.deepEqual(visibleBlockIds(null, allows, false), ['tablero', 'logistica']);
+  assert.ok(!HOME_BLOCKS.some((b) => b.id === 'tambores'));
+  // un Inicio guardado con la tarjeta vieja la pierde solo
+  const viejo = { order: ['tablero', 'tambores', 'logistica'], hidden: [] };
+  assert.ok(!normalizeLayout(viejo).order.includes('tambores'));
+  assert.deepEqual(visibleBlockIds(viejo, allows, false), ['tablero', 'logistica']);
+  assert.ok(!factoryLayout(() => true).order.includes('tambores'));
+});

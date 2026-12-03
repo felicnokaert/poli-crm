@@ -421,6 +421,8 @@
 :root[data-theme="dark"] .clasif-masivo { background: #26262a; }
 :root[data-theme="dark"] .clasif-chip { background: #26262a; }
 :root[data-theme="dark"] .gerencia-kpi { background: #1c1c1f; }
+:root[data-theme="dark"] .tm-filtro button { background: #26262a; }
+:root[data-theme="dark"] .tm-filtro button.selected { background: #26262a; }
 :root[data-theme="dark"] .gerencia-canal-bar { background: #26262a; }
 :root[data-theme="dark"] .gerencia-goal-bar { background: #26262a; }
 :root[data-theme="dark"] .balance-list > li.is-open { background: #26262a; }
@@ -1011,6 +1013,8 @@
   :root:not([data-theme="light"]) .clasif-masivo { background: #26262a; }
   :root:not([data-theme="light"]) .clasif-chip { background: #26262a; }
   :root:not([data-theme="light"]) .gerencia-kpi { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .tm-filtro button { background: #26262a; }
+  :root:not([data-theme="light"]) .tm-filtro button.selected { background: #26262a; }
   :root:not([data-theme="light"]) .gerencia-canal-bar { background: #26262a; }
   :root:not([data-theme="light"]) .gerencia-goal-bar { background: #26262a; }
   :root:not([data-theme="light"]) .balance-list > li.is-open { background: #26262a; }

@@ -13,8 +13,9 @@ export const kindOf = (tipo = '') => {
   return t.startsWith('COT') ? 'cotizaciones' : t.startsWith('NC') ? 'creditos' : t.startsWith('ND') ? 'debitos' : t.startsWith('FC') ? 'facturas' : 'otros';
 };
 
-// Monedas en dólares de cada empresa (IDMoneda de Contabilium); COMARG solo factura en pesos.
-export const USD_MONEDAS = new Set(['12756', '14654', '57213']);
+// Monedas en dólares de cada empresa (IDMoneda de Contabilium). COMARG usó 86154 = dólares entre feb y mar 2025
+// (27 comprobantes, total ≈ 1.000 con dólar ≈ 1.090); hoy factura en pesos (86096).
+export const USD_MONEDAS = new Set(['12756', '14654', '57213', '86154']);
 export const currencyOf = (moneda) => (USD_MONEDAS.has(String(moneda ?? '')) ? 'USD' : 'ARS');
 export function money(value, currency = 'ARS') {
   const n = Number(value) || 0;

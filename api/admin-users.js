@@ -21,6 +21,7 @@ import { runIntegrationCron } from '../lib/integration-crons.mjs';
 import { contabiliumRecentCron, RECENT_CRON } from '../lib/contabilium-recent.mjs';
 import { recordCronRun } from '../lib/cron-status.mjs';
 import { contabiliumAdmin, contabiliumCron, contabiliumMlCron, contabiliumStockCron, contabiliumCostsCron } from '../lib/contabilium.mjs';
+import { contabiliumCuentasCron } from '../lib/contabilium-cuentas.mjs';
 import { contabiliumHistoryCron, contabiliumItemsAdmin, contabiliumItemsCron } from '../lib/contabilium-items.mjs';
 import { assistantAi } from '../lib/assistant-ai.mjs';
 import { appReportsAdmin } from '../lib/app-reports.mjs';
@@ -99,6 +100,8 @@ const CRONS = {
   // 03/12: renglones de TODA la historia (pg_cron 'contabilium-historico', de noche; interruptor en crm_system_status).
   'contabilium-historico': contabiliumHistoryCron,
   // 27/11: stock por depósito de Contabilium (Villa Domínico y Mar del Plata), 3 veces por día.
+  // 03/12: cuentas corrientes de clientes y proveedores, solo lectura (&empresa=POLIPLAST para una sola).
+  'contabilium-cuentas': contabiliumCuentasCron,
   'contabilium-stock-1': contabiliumStockCron,
   'contabilium-stock-2': contabiliumStockCron,
   'contabilium-stock-3': contabiliumStockCron,

@@ -272,7 +272,7 @@ function OrderDetail({ supabase, who, order, items, onOrder, onItems, onReload, 
         ))}</ul>
       )}
       {message && <p className="muted small" role="status">{message}</p>}
-      {receiving && <ReceiveDialog supabase={supabase} who={who} order={order} items={items} onClose={() => setReceiving(false)} onDone={(result) => { onOrder(result.order); onItems(result.items); setReceiving(false); setMessage(result.simulated ? `Práctica: recibido. En una orden real se habrían sumado ${result.simulated.count} producto(s) al conteo de ${depotLabel(order.depot)} y actualizado el costo de ${result.simulated.costs}. No se guardó nada en el stock ni en los costos.` : result.counted ? `Recibido y sumado al conteo de ${depotLabel(order.depot)} (${result.counted} productos).` : "Recibido."); onReload(); }} />}
+      {receiving && <ReceiveDialog supabase={supabase} who={who} order={order} items={items} onClose={() => setReceiving(false)} onDone={(result) => { onOrder(result.order); onItems(result.items); setReceiving(false); setMessage(result.simulated ? `Práctica: recibido. En una orden real se habrían sumado ${result.simulated.count} producto(s) al conteo de ${depotLabel(order.depot)} y actualizado el costo de ${result.simulated.costs}. No se guardó nada en el stock ni en los costos.` : `${result.counted ? `Recibido y sumado al conteo de ${depotLabel(order.depot)} (${result.counted} productos).` : "Recibido."}${result.costsPending ? ` El costo de ${result.costsPending} producto(s) quedó pendiente en el historial de la orden: lo carga un administrador, Gerencia o el jefe de depósito.` : ""}`); onReload(); }} />}
     </div>
   );
 }

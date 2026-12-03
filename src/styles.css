@@ -3811,3 +3811,4 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .zonas-lista { grid-template-columns: 1fr; }
   .clasif-zona-sel, .clasif-pas-sel { max-width: 100%; }
 }
+.clasif-dep-ubic { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; }

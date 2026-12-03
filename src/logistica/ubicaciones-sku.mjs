@@ -2,14 +2,14 @@
 // lugar: etq_config.ubicaciones de la base de conteo ({ skus: {SKU: {prep, zona, pasillo}}, familias: [{prefijo, …}] }),
 // la misma que leen Etiquetas (Qué falta preparar y la planilla impresa) y el Depósito 3D. Lo del SKU «pisa» a la familia;
 // si se borra, vuelve a valer la familia. Lógica pura.
-import { ubicacionDe, ubicacionesDe } from './preparar.mjs';
+import { conUbicDeposito, ubicDeposito, ubicacionDe, ubicacionesDe } from './preparar.mjs';
 
 const normSku = (s) => String(s || '').trim().toUpperCase();
 const limpio = (v) => String(v ?? '').trim().slice(0, 20);
 
 /** Cambia zona/pasillo de varios SKU sobre el valor CRUDO guardado (no toca el preparador ni las familias). */
-export function conUbicacion(valor = {}, skus = [], cambio = {}) {
-  const v = valor && typeof valor === 'object' ? valor : {};
+export function conUbicacion(valor = {}, skus = [], cambio = {}, dep = 'vd') {
+  const v = ubicDeposito(valor, dep); // 03/12: cada depósito con su ubicación
   const lista = { ...(v.skus || {}) };
   for (const s of skus) {
     const k = normSku(s);
@@ -23,12 +23,12 @@ export function conUbicacion(valor = {}, skus = [], cambio = {}) {
     if (!fila.prep) delete fila.prep;
     if (Object.keys(fila).length) lista[k] = fila; else delete lista[k];
   }
-  return { ...v, skus: lista };
+  return conUbicDeposito(valor, dep, { ...v, skus: lista });
 }
 
 /** Zona y pasillo de un SKU: { zona, pasillo, propia (lo del SKU), deFamilia (lo que valdría sin lo del SKU) }. */
-export function ubicacionSku(sku, valor = {}) {
-  const ubic = ubicacionesDe(valor);
+export function ubicacionSku(sku, valor = {}, dep = 'vd') {
+  const ubic = ubicacionesDe(ubicDeposito(valor, dep));
   const k = normSku(sku);
   const propia = ubic.skus[k] || {};
   const deFamilia = ubicacionDe(k, { skus: {}, familias: ubic.familias });

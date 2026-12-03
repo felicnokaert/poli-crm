@@ -5,7 +5,7 @@ import { cargarZipnova } from "./zipnova.mjs";
 import { ubicacionSku } from "./logistica/ubicaciones-sku.mjs";
 import { useZonasDeposito } from "./hooks/useZonasDeposito.js";
 import { ZonasDeposito } from "./logistica/ZonasDeposito.jsx";
-import { opcionesZonas, zonasEnUso } from "./logistica/zonas-deposito.mjs";
+import { DEPOSITOS_ZONAS, opcionesZonas, zonasEnUso } from "./logistica/zonas-deposito.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
 import { SKU_INTERRUPTOR } from "./tambores.mjs";
 import { CAMPOS_CAJA, TIPOS, completarPaquete, revisarPaquete, UNIDADES, aplicarCambio, clasificado, desglose, filaParaGuardar, filtrarClasificar, filtrarMas, normSku, opcionesPresentacion, sugerirUnidad, tipoDe } from "./stock-clasificar.mjs";
@@ -63,16 +63,18 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
   const [ubicBorrador, setUbicBorrador] = useState({});
   // 03/12 (Diego): la zona y el pasillo se eligen de «Zonas del depósito» (más las que ya se usan, para no perder nada)
   const zonasDep = useZonasDeposito(supabase);
+  // 03/12 (Felipe: «que cada depósito tenga sus zonas»): la zona y el pasillo de cada producto son POR DEPÓSITO
+  const [depUbic, setDepUbic] = useState("vd");
   const opcionesUbic = useMemo(() => {
-    const uso = zonasEnUso(ubic.valor || {});
-    const zonas = opcionesZonas(zonasDep.config || {}, uso.zonas);
+    const uso = zonasEnUso(ubic.valor || {}, depUbic);
+    const zonas = opcionesZonas(zonasDep.config || {}, uso.zonas, depUbic);
     const pasillos = Object.fromEntries(zonas.map((z) => [z.codigo, [...new Set([...z.pasillos, ...(uso.pasillos[z.codigo] || [])])].sort((a, b) => a.localeCompare(b, "es", { numeric: true }))]));
     return { zonas, pasillos };
-  }, [ubic.valor, zonasDep.config]);
-  const ubicDe = useMemo(() => { const cache = new Map(); return (sku) => { const k = normSku(sku); if (!cache.has(k)) cache.set(k, ubicacionSku(k, ubic.valor || {})); return cache.get(k); }; }, [ubic.valor]);
+  }, [ubic.valor, zonasDep.config, depUbic]);
+  const ubicDe = useMemo(() => { const cache = new Map(); return (sku) => { const k = normSku(sku); if (!cache.has(k)) cache.set(k, ubicacionSku(k, ubic.valor || {}, depUbic)); return cache.get(k); }; }, [ubic.valor, depUbic]);
   const guardarUbic = async (skus, cambio) => {
     setGuardando("Guardando ubicación…");
-    const msg = await ubic.guardar(skus, cambio);
+    const msg = await ubic.guardar(skus, cambio, depUbic);
     setGuardando("");
     setAviso(msg || (skus.length > 1 ? `Listo: ubicación de ${skus.length} productos.` : ""));
     return !msg;
@@ -150,8 +152,15 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
       {/* 03/12 (Diego): las zonas de cada depósito, editables (administradores y Jefe de depósito) */}
       <details className="clasif-zonas-dep">
         <summary>🗺️ Zonas del depósito <span className="muted small">({opcionesUbic.zonas.filter((z) => z.activa).map((z) => z.codigo).join(", ") || "sin zonas"})</span></summary>
-        {zonasDep.config ? <ZonasDeposito zonas={zonasDep} ubic={ubic} puedeEditar quien={who} /> : <p className="muted small">Leyendo las zonas…</p>}
+        {zonasDep.config ? <ZonasDeposito zonas={zonasDep} ubic={ubic} puedeEditar quien={who} depInicial={depUbic} onDep={(d) => { setDepUbic(d); setFiltros((f) => ({ ...f, zona: "", pasillo: "" })); }} /> : <p className="muted small">Leyendo las zonas…</p>}
       </details>
+      <div className="clasif-dep-ubic" role="group" aria-label="Zona y pasillo de qué depósito">
+        <span className="small">Zona y pasillo de:</span>
+        <div className="segmented">
+          {DEPOSITOS_ZONAS.map(([id, nombre]) => <button key={id} type="button" aria-pressed={depUbic === id} className={depUbic === id ? "selected" : ""} onClick={() => { setDepUbic(id); setFiltros((f) => ({ ...f, zona: "", pasillo: "" })); setMasivo((m) => ({ ...m, zona: "", pasillo: "" })); }}>{nombre}</button>)}
+        </div>
+        {zonasDep.config && !opcionesUbic.zonas.some((z) => z.activa) ? <span className="muted small">Todavía sin zonas: cargalas arriba, en «Zonas del depósito».</span> : null}
+      </div>
       {error ? <p className="form-notice">{error.includes("stock_sku_config") ? "Falta la tabla de clasificación en la base." : error}</p> : null}
       <div className="clasif-barra">
         <div className="segmented" role="group" aria-label="Qué mostrar">
@@ -221,7 +230,7 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
                 <th scope="col">Tipo</th>
                 <th scope="col">Unidad (UM)</th>
                 <th scope="col">Presentación</th>
-                <th scope="col" title="La misma ubicación que Etiquetas (Qué falta preparar) y el Depósito 3D. Vacío = la de su familia.">Zona / pasillo</th>
+                <th scope="col" title="La misma ubicación que Etiquetas (Qué falta preparar) y el Depósito 3D. Vacío = la de su familia.">Zona / pasillo <small className="muted">({depUbic === "mdq" ? "Mar del Plata" : "Villa Domínico"})</small></th>
                 <th scope="col" title="Tambores (Gerencia ve su stock)">Tambor</th>
                 <th scope="col" title="Máquinas y repuestos (sin tildar ninguno: la familia PURMAC)">Máquina</th>
                 <th scope="col" title="Stock mínimo: si queda por debajo, avisa a Gerencia, administradores y Diego">Mín.</th>

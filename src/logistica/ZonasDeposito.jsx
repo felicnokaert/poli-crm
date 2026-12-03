@@ -3,6 +3,7 @@
 // administradores y Jefe de depósito (la base lo controla con puede_editar_deposito_layout); el resto la ve.
 import { useEffect, useMemo, useState } from "react";
 import { useConfirm } from "../ConfirmDialog.jsx";
+import { cartelesDe, htmlCarteles } from "./carteles-zonas.mjs";
 import { DEPOSITOS_ZONAS, codigoZona, normalizarZonas, renombrarEnUbicaciones, renombres, usosDeZona, validarZonas, zonaNueva, zonasDe } from "./zonas-deposito.mjs";
 
 let ids = 0;
@@ -20,6 +21,7 @@ export function ZonasDeposito({ zonas, ubic = null, puedeEditar = false, quien =
   const [textos, setTextos] = useState({});
   const [aviso, setAviso] = useState("");
   const [guardando, setGuardando] = useState(false);
+  const [zonaCartel, setZonaCartel] = useState("");
   useEffect(() => { const l = conId(guardadas); setLista(l); setBase(l); setTextos({}); }, [guardadas]);
   const cambiado = JSON.stringify(normalizarZonas(lista)) !== JSON.stringify(normalizarZonas(base));
   const valor = ubic?.valor || {};
@@ -54,6 +56,17 @@ export function ZonasDeposito({ zonas, ubic = null, puedeEditar = false, quien =
     const msg = await zonas.guardar(dep, lista2, quien);
     setGuardando(false);
     setAviso(msg || "Listo: zonas guardadas.");
+  }
+
+  // 03/12 (Felipe): carteles para los racks (lo GUARDADO; si hay cambios sin guardar, primero guardar)
+  function imprimirCarteles() {
+    const carteles = cartelesDe(guardadas, { soloZona: zonaCartel });
+    if (!carteles.length) { setAviso("No hay zonas activas para imprimir."); return; }
+    const win = window.open("", "_blank");
+    if (!win) { setAviso("El navegador bloqueó la ventana: permití ventanas emergentes para imprimir."); return; }
+    const nombreDep = (DEPOSITOS_ZONAS.find(([d]) => d === dep) || [dep, dep])[1];
+    win.document.write(htmlCarteles({ deposito: nombreDep, carteles, logo: `${window.location.origin}/poliplast-logo.png` }));
+    win.document.close();
   }
 
   async function quitar(z) {
@@ -115,6 +128,16 @@ export function ZonasDeposito({ zonas, ubic = null, puedeEditar = false, quien =
             <button type="button" className="primary" onClick={guardar} disabled={guardando}>{guardando ? "Guardando…" : "Guardar zonas"}</button>
             <button type="button" className="ghost" onClick={() => { setLista(base); setTextos({}); setAviso(""); }}>Descartar</button>
           </> : null}
+        </div>
+      ) : null}
+      {guardadas.some((z) => z.activa) ? (
+        <div className="zonas-carteles">
+          <select value={zonaCartel} onChange={(e) => setZonaCartel(e.target.value)} aria-label="Carteles de qué zona">
+            <option value="">Todas las zonas</option>
+            {guardadas.filter((z) => z.activa).map((z) => <option key={z.codigo} value={z.codigo}>{z.nombre || `Zona ${z.codigo}`}</option>)}
+          </select>
+          <button type="button" className="secondary" onClick={imprimirCarteles} disabled={cambiado}>🖨️ Carteles para los racks ({cartelesDe(guardadas, { soloZona: zonaCartel }).length})</button>
+          {cambiado ? <span className="muted small">Guardá las zonas antes de imprimir.</span> : <span className="muted small">Uno por zona y uno por pasillo, A4 apaisado.</span>}
         </div>
       ) : null}
       {aviso ? <p className="form-notice small" role="status">{aviso}</p> : null}

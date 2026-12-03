@@ -3978,6 +3978,8 @@ a.cobros-link { text-decoration: none; }
 .zona-pie { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
 .zona-activa { display: inline-flex; gap: 4px; align-items: center; font-size: var(--fs-sm); min-height: 36px; }
 .zonas-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+.zonas-carteles { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.zonas-carteles select { min-height: 36px; max-width: 100%; }
 .clasif-zona-sel { border-left: 5px solid var(--color-border-input); min-height: 36px; max-width: 150px; }
 .clasif-pas-sel { min-height: 36px; max-width: 110px; }
 .clasif-sin-zona { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
@@ -3987,3 +3989,4 @@ a.cobros-link { text-decoration: none; }
   .zonas-lista { grid-template-columns: 1fr; }
   .clasif-zona-sel, .clasif-pas-sel { max-width: 100%; }
 }
+.clasif-dep-ubic { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; }

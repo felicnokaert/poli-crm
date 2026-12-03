@@ -3,6 +3,7 @@
 // administradores y Jefe de depósito (la base lo controla con puede_editar_deposito_layout); el resto la ve.
 import { useEffect, useMemo, useState } from "react";
 import { useConfirm } from "../ConfirmDialog.jsx";
+import { cartelesDe, htmlCarteles } from "./carteles-zonas.mjs";
 import { DEPOSITOS_ZONAS, codigoZona, normalizarZonas, renombrarEnUbicaciones, renombres, usosDeZona, validarZonas, zonaNueva, zonasDe } from "./zonas-deposito.mjs";
 
 let ids = 0;
@@ -10,15 +11,17 @@ const conId = (lista) => lista.map((z) => ({ ...z, _id: `z${(ids += 1)}` }));
 const pasillosTexto = (z) => (z.pasillos || []).join(", ");
 const leerPasillos = (t) => [...new Set(String(t || "").split(/[,;\s]+/).map((p) => p.trim().replace(/-/g, "")).filter(Boolean))].slice(0, 60);
 
-export function ZonasDeposito({ zonas, ubic = null, puedeEditar = false, quien = "", depInicial = "vd" }) {
+export function ZonasDeposito({ zonas, ubic = null, puedeEditar = false, quien = "", depInicial = "vd", onDep = null }) {
   const confirmar = useConfirm();
   const [dep, setDep] = useState(depInicial);
+  useEffect(() => { setDep(depInicial); }, [depInicial]);
   const guardadas = useMemo(() => zonasDe(zonas.config || {}, dep), [zonas.config, dep]);
   const [lista, setLista] = useState(() => conId(guardadas));
   const [base, setBase] = useState(lista);
   const [textos, setTextos] = useState({});
   const [aviso, setAviso] = useState("");
   const [guardando, setGuardando] = useState(false);
+  const [zonaCartel, setZonaCartel] = useState("");
   useEffect(() => { const l = conId(guardadas); setLista(l); setBase(l); setTextos({}); }, [guardadas]);
   const cambiado = JSON.stringify(normalizarZonas(lista)) !== JSON.stringify(normalizarZonas(base));
   const valor = ubic?.valor || {};
@@ -39,19 +42,15 @@ export function ZonasDeposito({ zonas, ubic = null, puedeEditar = false, quien =
     const error = validarZonas(lista2);
     if (error) { setAviso(error); return; }
     const cambios = renombres(base, lista2);
-    // Renombrar: los SKU y familias de esa zona pasan a la nueva (si el otro depósito no usa la letra vieja).
-    const otro = DEPOSITOS_ZONAS.map(([d]) => d).filter((d) => d !== dep).flatMap((d) => zonasDe(zonas.config || {}, d).map((z) => z.codigo));
-    const conUso = cambios.map((c) => ({ ...c, ...usosDeZona(valor, c.viejo), compartida: otro.includes(c.viejo) })).filter((c) => c.skus + c.familias > 0);
+    // Renombrar: los SKU y familias de ESTE depósito pasan a la letra nueva (cada depósito tiene su ubicación).
+    const conUso = cambios.map((c) => ({ ...c, ...usosDeZona(valor, c.viejo, dep) })).filter((c) => c.skus + c.familias > 0);
     if (conUso.length) {
-      const mover = conUso.filter((c) => !c.compartida);
-      if (mover.length && !ubic?.puedeEditar) { setAviso("Para renombrar una zona que ya tiene productos hace falta ser administrador de Logística (así se actualizan los SKU)."); return; }
-      const texto = conUso.map((c) => (c.compartida ? `«${c.viejo}» → «${c.nuevo}»: los productos quedan en «${c.viejo}» porque el otro depósito también la usa.` : `«${c.viejo}» → «${c.nuevo}»: se pasan ${c.skus} producto${c.skus === 1 ? "" : "s"}${c.familias ? ` y ${c.familias} familia${c.familias === 1 ? "" : "s"}` : ""}.`)).join("\n");
+      if (!ubic?.puedeEditar) { setAviso("Para renombrar una zona que ya tiene productos hace falta ser administrador de Logística (así se actualizan los productos)."); return; }
+      const texto = conUso.map((c) => `«${c.viejo}» → «${c.nuevo}»: se pasan ${c.skus} producto${c.skus === 1 ? "" : "s"}${c.familias ? ` y ${c.familias} familia${c.familias === 1 ? "" : "s"}` : ""}.`).join("\n");
       if (!(await confirmar({ title: "Renombrar zonas", message: texto, confirmLabel: "Renombrar y guardar" }))) return;
       setGuardando(true);
-      if (mover.length) {
-        const msg = await ubic.reemplazar((v) => mover.reduce((acc, c) => renombrarEnUbicaciones(acc, c.viejo, c.nuevo), v));
-        if (msg) { setAviso(msg); setGuardando(false); return; }
-      }
+      const msg = await ubic.reemplazar((v) => conUso.reduce((acc, c) => renombrarEnUbicaciones(acc, c.viejo, c.nuevo, dep), v));
+      if (msg) { setAviso(msg); setGuardando(false); return; }
     }
     setGuardando(true);
     const msg = await zonas.guardar(dep, lista2, quien);
@@ -59,8 +58,19 @@ export function ZonasDeposito({ zonas, ubic = null, puedeEditar = false, quien =
     setAviso(msg || "Listo: zonas guardadas.");
   }
 
+  // 03/12 (Felipe): carteles para los racks (lo GUARDADO; si hay cambios sin guardar, primero guardar)
+  function imprimirCarteles() {
+    const carteles = cartelesDe(guardadas, { soloZona: zonaCartel });
+    if (!carteles.length) { setAviso("No hay zonas activas para imprimir."); return; }
+    const win = window.open("", "_blank");
+    if (!win) { setAviso("El navegador bloqueó la ventana: permití ventanas emergentes para imprimir."); return; }
+    const nombreDep = (DEPOSITOS_ZONAS.find(([d]) => d === dep) || [dep, dep])[1];
+    win.document.write(htmlCarteles({ deposito: nombreDep, carteles, logo: `${window.location.origin}/poliplast-logo.png` }));
+    win.document.close();
+  }
+
   async function quitar(z) {
-    const u = usosDeZona(valor, codigoGuardado(z));
+    const u = usosDeZona(valor, codigoGuardado(z), dep);
     if (u.skus + u.familias > 0) { cambiar(z._id, { activa: false }); setAviso(`«${z.codigo}» tiene productos asignados: se desactiva (no se borra) para no perderlos.`); return; }
     if (!(await confirmar({ title: "Quitar zona", message: `¿Quitar la zona «${z.codigo || "nueva"}» de la lista? (Todavía no tiene productos.)`, confirmLabel: "Quitar", danger: true }))) return;
     setLista((l) => l.filter((x) => x._id !== z._id));
@@ -69,13 +79,13 @@ export function ZonasDeposito({ zonas, ubic = null, puedeEditar = false, quien =
   return (
     <div className="zonas-dep">
       <div className="segmented" role="tablist" aria-label="Depósito de las zonas">
-        {DEPOSITOS_ZONAS.map(([id, nombre]) => <button key={id} type="button" role="tab" aria-selected={dep === id} className={dep === id ? "selected" : ""} onClick={() => { setDep(id); setAviso(""); }}>{nombre}</button>)}
+        {DEPOSITOS_ZONAS.map(([id, nombre]) => <button key={id} type="button" role="tab" aria-selected={dep === id} className={dep === id ? "selected" : ""} onClick={() => { setDep(id); setAviso(""); onDep?.(id); }}>{nombre}</button>)}
       </div>
       {zonas.aviso ? <p className="form-notice small">{zonas.aviso}</p> : null}
       {!lista.length ? <p className="muted small">Todavía no hay zonas cargadas en {DEPOSITOS_ZONAS.find(([id]) => id === dep)?.[1]}.{puedeEditar ? " Agregá la primera." : ""}</p> : null}
       <div className="zonas-lista">
         {lista.map((z, i) => {
-          const u = usosDeZona(valor, codigoGuardado(z));
+          const u = usosDeZona(valor, codigoGuardado(z), dep);
           const uso = [u.skus ? `${u.skus} producto${u.skus === 1 ? "" : "s"}` : "", u.familias ? `${u.familias} familia${u.familias === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") || "sin productos";
           if (!puedeEditar) {
             return (
@@ -118,6 +128,16 @@ export function ZonasDeposito({ zonas, ubic = null, puedeEditar = false, quien =
             <button type="button" className="primary" onClick={guardar} disabled={guardando}>{guardando ? "Guardando…" : "Guardar zonas"}</button>
             <button type="button" className="ghost" onClick={() => { setLista(base); setTextos({}); setAviso(""); }}>Descartar</button>
           </> : null}
+        </div>
+      ) : null}
+      {guardadas.some((z) => z.activa) ? (
+        <div className="zonas-carteles">
+          <select value={zonaCartel} onChange={(e) => setZonaCartel(e.target.value)} aria-label="Carteles de qué zona">
+            <option value="">Todas las zonas</option>
+            {guardadas.filter((z) => z.activa).map((z) => <option key={z.codigo} value={z.codigo}>{z.nombre || `Zona ${z.codigo}`}</option>)}
+          </select>
+          <button type="button" className="secondary" onClick={imprimirCarteles} disabled={cambiado}>🖨️ Carteles para los racks ({cartelesDe(guardadas, { soloZona: zonaCartel }).length})</button>
+          {cambiado ? <span className="muted small">Guardá las zonas antes de imprimir.</span> : <span className="muted small">Uno por zona y uno por pasillo, A4 apaisado.</span>}
         </div>
       ) : null}
       {aviso ? <p className="form-notice small" role="status">{aviso}</p> : null}

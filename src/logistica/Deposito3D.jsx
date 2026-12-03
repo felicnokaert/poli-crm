@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { conteoDb } from "./conteo-db.js";
-import { ubicacionesDe } from "./preparar.mjs";
+import { ubicacionesDe, ubicDeposito } from "./preparar.mjs";
 import { armarDeposito, colorFamilia } from "./deposito3d.mjs";
 import { useZonasDeposito } from "../hooks/useZonasDeposito.js";
 import { zonasDe } from "./zonas-deposito.mjs";
@@ -92,7 +92,7 @@ export function Deposito3D({ supabase = null, deposito = "", puedeEditar = false
         }
         // 02/12: medidas del paquete de Zipnova como respaldo (la unidad, cuando el SKU no tiene medidas de caja)
         const zipnova = await cargarZipnova();
-        if (vivo) setDatos({ conteos: stockNow(latestCounts(logs)), ubic: ubicacionesDe(cfg), familias, skuCfg, zipnova });
+        if (vivo) setDatos({ conteos: stockNow(latestCounts(logs)), ubicCruda: cfg || {}, familias, skuCfg, zipnova });
       } catch (error) { if (vivo) setDatos({ error: String(error?.message || error) }); }
     })();
     return () => { vivo = false; };
@@ -103,7 +103,7 @@ export function Deposito3D({ supabase = null, deposito = "", puedeEditar = false
   const zonasDep = useMemo(() => zonasDe(zonasHook.config || {}, dep), [zonasHook.config, dep]);
   const coloresZona = useMemo(() => Object.fromEntries(zonasDep.map((z) => [z.codigo, z.color])), [zonasDep]);
   const modelo = useMemo(() => (datos && !datos.error && zonasHook.config
-    ? armarDeposito({ conteos: datos.conteos, dep, ubic: datos.ubic, familiaDe: (sku) => datos.familias.get(sku) || "", slotDe: depotSlot, zonasDep })
+    ? armarDeposito({ conteos: datos.conteos, dep, ubic: ubicacionesDe(ubicDeposito(datos.ubicCruda, dep)), familiaDe: (sku) => datos.familias.get(sku) || "", slotDe: depotSlot, zonasDep })
     : null), [datos, dep, zonasDep, zonasHook.config]);
   // 02/12: el plano (el guardado o el de fábrica) y lo que dibuja el 3D a partir de él
   const original = useMemo(() => planoBase(dep, medidas, GALPONES[dep] || null), [dep, medidas]);

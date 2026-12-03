@@ -13,6 +13,26 @@ export const ZONAS = ['A', 'B', 'C', 'D', 'E', 'P']; // 03/12: orden de fábrica
 export const PREPARADORES = ['Juan', 'Jeremías', 'Facundo', 'Neyen'];
 export const nombrePrep = (v) => nombreOperario(limpio(v));
 
+// 03/12 (Felipe: «que cada depósito tenga sus zonas»): la ubicación es POR DEPÓSITO. En etq_config.ubicaciones lo de
+// arriba ({skus, familias}) es Villa Domínico (como siempre: lo siguen leyendo el archivo en vivo y el link piloto) y
+// cada otro depósito va en `depositos.<id>` ({ mdq: {skus, familias} }).
+const objeto = (v) => (v && typeof v === 'object' ? v : {});
+/** 'vd' | 'mdq' a partir del nombre del depósito («Mar del Plata», «MDQ»…); cualquier otro → Villa Domínico. */
+export const depDe = (deposito) => (/mar\s*del\s*plata|\bmdq\b|\bmdp\b/i.test(String(deposito || '')) ? 'mdq' : 'vd');
+/** Lo guardado de UN depósito: { skus, familias } (crudo). */
+export function ubicDeposito(valor, dep = 'vd') {
+  const v = objeto(valor);
+  const sub = dep === 'vd' ? v : objeto(objeto(v.depositos)[dep]);
+  return { skus: objeto(sub.skus), familias: Array.isArray(sub.familias) ? sub.familias : [] };
+}
+/** Vuelve a armar el valor completo con lo nuevo de un depósito (sin tocar los otros). */
+export function conUbicDeposito(valor, dep = 'vd', sub = {}) {
+  const v = objeto(valor);
+  const limpio2 = { skus: objeto(sub.skus), familias: Array.isArray(sub.familias) ? sub.familias : [] };
+  if (dep === 'vd') return { ...v, ...limpio2 };
+  return { ...v, depositos: { ...objeto(v.depositos), [dep]: limpio2 } };
+}
+
 /** Config guardada → forma pareja. { skus: {SKU: {prep, zona, pasillo}}, familias: [{prefijo, prep, zona, pasillo}] } */
 export function ubicacionesDe(valor) {
   const v = valor && typeof valor === 'object' ? valor : {};
@@ -68,17 +88,19 @@ export function queFaltaPreparar(envios = [], { hechos = new Set(), hoy = '', ub
 
 const pasilloNum = (p) => { const n = parseFloat(String(p).replace(',', '.')); return Number.isFinite(n) ? n : Infinity; };
 
-const zonaIdx = (z) => { const i = ZONAS.indexOf(z); return z ? (i < 0 ? ZONAS.length : i) : ZONAS.length + 1; };
-const porUbicacion = (a, b) => zonaIdx(a.zona) - zonaIdx(b.zona) || String(a.zona).localeCompare(String(b.zona)) || pasilloNum(a.pasillo) - pasilloNum(b.pasillo) || String(a.pasillo).localeCompare(String(b.pasillo)) || b.total - a.total;
+// 03/12: el orden de las zonas es el de cada depósito («Zonas del depósito»); sin lista, el de fábrica.
+const zonaIdx = (z, zonas = ZONAS) => { const i = zonas.indexOf(z); return z ? (i < 0 ? zonas.length : i) : zonas.length + 1; };
+const porUbicacion = (a, b, zonas = ZONAS) => zonaIdx(a.zona, zonas) - zonaIdx(b.zona, zonas) || String(a.zona).localeCompare(String(b.zona)) || pasilloNum(a.pasillo) - pasilloNum(b.pasillo) || String(a.pasillo).localeCompare(String(b.pasillo)) || b.total - a.total;
 /** Orden: 'preparador' (por defecto, Diego: preparador → zona → pasillo; lo que falta al final), 'ubicacion' (zona →
  * pasillo, numérico: A-2 antes que A-10) u 'hoy' (como la planilla vieja). */
-export function ordenar(filas = [], orden = 'preparador') {
+export function ordenar(filas = [], orden = 'preparador', zonas = ZONAS) {
+  const porUbic = (a, b) => porUbicacion(a, b, zonas?.length ? zonas : ZONAS);
   if (orden === 'hoy') return filas;
   if (orden === 'sku') return [...filas].sort((a, b) => a.sku.localeCompare(b.sku));
   if (orden === 'total') return [...filas].sort((a, b) => b.total - a.total || a.sku.localeCompare(b.sku));
   if (orden === 'atrasadas') return [...filas].sort((a, b) => b.atrasadas - a.atrasadas || b.total - a.total || a.sku.localeCompare(b.sku));
-  if (orden === 'ubicacion') return [...filas].sort(porUbicacion);
-  return [...filas].sort((a, b) => (a.prep ? 0 : 1) - (b.prep ? 0 : 1) || String(a.prep).localeCompare(String(b.prep)) || porUbicacion(a, b));
+  if (orden === 'ubicacion') return [...filas].sort(porUbic);
+  return [...filas].sort((a, b) => (a.prep ? 0 : 1) - (b.prep ? 0 : 1) || String(a.prep).localeCompare(String(b.prep)) || porUbic(a, b));
 }
 
 /** Agrupa por preparador (los sin preparador al final), cada grupo con su total de unidades. */
@@ -120,18 +142,18 @@ export function csvPreparar(filas = []) {
 }
 
 /** Guarda o borra la ubicación de un SKU en la config (devuelve una config nueva). */
-export function conUbicacionSku(valor, sku, datos) {
-  const v = ubicacionesDe(valor);
+export function conUbicacionSku(valor, sku, datos, dep = 'vd') {
+  const v = ubicacionesDe(ubicDeposito(valor, dep));
   const k = normSku(sku);
   const fila = { prep: nombrePrep(datos.prep), zona: limpio(datos.zona).toUpperCase(), pasillo: limpio(datos.pasillo) };
   const skus = { ...v.skus };
   if (fila.prep || fila.zona || fila.pasillo) skus[k] = fila; else delete skus[k];
-  return { skus, familias: v.familias };
+  return conUbicDeposito(valor, dep, { skus, familias: v.familias });
 }
 
 /** Reemplaza las reglas por familia (prefijo de SKU). */
-export function conFamilias(valor, familias) {
-  return { skus: ubicacionesDe(valor).skus, familias: ubicacionesDe({ familias }).familias };
+export function conFamilias(valor, familias, dep = 'vd') {
+  return conUbicDeposito(valor, dep, { skus: ubicacionesDe(ubicDeposito(valor, dep)).skus, familias: ubicacionesDe({ familias }).familias });
 }
 
 /** 02/12 (Felipe: «que me dejes buscar por producto»): Etiquetas → Pendientes. Busca en el título de la publicación,

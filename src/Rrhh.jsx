@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, Download, FileDown, GitBranch, Pencil, Plus, Printer, Shirt, UserPlus, Users, Wallet, X } from "lucide-react";
+import { CalendarDays, Download, FileDown, GitBranch, HeartPulse, Pencil, Plus, Printer, Shirt, UserPlus, Users, Wallet, X } from "lucide-react";
 import { arToday } from "./ar-date.mjs";
 import { useDialogFocus } from "./use-dialog-focus.js";
 import { AREAS, DEPOSITOS, ESTADOS_LEGAJO, UNIDADES, arbol, areaTone, creaCirculo, enOrganigrama, grupos, organigramaSvg, roles } from "./rrhh-org.mjs";
 import { ESTADOS, contarDias, corresponden, fechaCorta, hastaPara, obligatorios, revisarPedido, saldo, superposiciones, ventana } from "./rrhh-vacaciones.mjs";
 import { RRHH_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { useFeriados, useRrhhData } from "./rrhh-data.js";
+import { ESTADOS_LICENCIA, TIPOS, TIPO_IDS, licenciaActual, revisarLicencia, sugerir, textoEstadoLicencia } from "./rrhh-licencias.mjs";
 
 // RRHH (3/12, Felipe: «quiero ORDEN en RRHH»). Legajos, organigrama editable, vacaciones (CCT 797/22 + LCT), indumentaria
 // y el plan de horas extras y sueldos. Lo ven solo Felipe y los lectores de RRHH (lo decide la base: puede_ver_rrhh).
 // 03/12: pestañas y permisos en src/screen-tabs.mjs (RRHH_TABS); acá solo el ícono de cada una.
-const ICONS = { personas: Users, organigrama: GitBranch, vacaciones: CalendarDays, indumentaria: Shirt, sueldos: Wallet };
+const ICONS = { personas: Users, organigrama: GitBranch, vacaciones: CalendarDays, licencias: HeartPulse, indumentaria: Shirt, sueldos: Wallet };
 const TAB_KEY = "poliplast-rrhh-tab";
 const BASE_KEY = "poliplast-rrhh-base";
 const PRENDAS = ["Remera", "Pantalón", "Camisa", "Buzo", "Campera", "Calzado de seguridad", "Guantes", "Anteojos", "Protector auditivo", "Mameluco"];
@@ -43,6 +44,7 @@ export function Rrhh({ supabase, email = "", demo = null, allowsTab = null }) {
   const feriados = useMemo(() => obligatorios(feriadosLista), [feriadosLista]);
   const [editando, setEditando] = useState(null);
   const legajos = store.legajos || [];
+  const licencias = store.licencias || [];
   const activos = legajos.filter((item) => item.estado === "activo");
   const deVacaciones = (store.vacaciones || []).filter((item) => item.estado === "aprobada" && item.desde && item.desde <= hoy && (item.hasta || item.desde) >= hoy);
   const porAprobar = (store.vacaciones || []).filter((item) => item.estado === "pedida");
@@ -83,12 +85,13 @@ export function Rrhh({ supabase, email = "", demo = null, allowsTab = null }) {
           return <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "selected" : ""} onClick={() => setTab(id)}>{Icon ? <Icon size={16} aria-hidden="true" /> : null} {label}</button>;
         })}
       </div>
-      {tab === "personas" && <Personas legajos={legajos} hoy={hoy} onEdit={setEditando} />}
+      {tab === "personas" && <Personas legajos={legajos} licencias={licencias} hoy={hoy} onEdit={setEditando} />}
       {tab === "organigrama" && <Organigrama legajos={legajos} onSave={store.saveLegajo} onEdit={setEditando} hoy={hoy} />}
       {tab === "vacaciones" && <Vacaciones store={store} hoy={hoy} feriados={feriados} feriadosLista={feriadosLista} />}
+      {tab === "licencias" && <Licencias store={store} hoy={hoy} feriados={feriados} />}
       {tab === "indumentaria" && <Indumentaria store={store} hoy={hoy} />}
       {tab === "sueldos" && <SueldosPlan />}
-      {editando ? <LegajoEditor legajo={editando} legajos={legajos} onClose={() => setEditando(null)} onSave={async (row) => { const r = await store.saveLegajo(row); if (r.ok) setEditando(null); return r; }} /> : null}
+      {editando ? <LegajoEditor legajo={editando} legajos={legajos} licencias={licencias} hoy={hoy} onClose={() => setEditando(null)} onSave={async (row) => { const r = await store.saveLegajo(row); if (r.ok) setEditando(null); return r; }} /> : null}
     </div>
   );
 }
@@ -107,16 +110,19 @@ function demoStore(state, setState) {
   };
   return {
     ...state,
-    status: { loading: false, error: "", missing: false },
+    licencias: state.licencias || [],
+    status: { loading: false, error: "", missing: false, licenciasMissing: Boolean(state.licenciasMissing) },
     saveLegajo: up("legajos"),
     saveVacacion: up("vacaciones"),
     resolverVacacion: async (id, estado) => { setState((c) => ({ ...c, vacaciones: c.vacaciones.map((v) => (v.id === id ? { ...v, estado } : v)) })); return { ok: true }; },
     saveSaldo: up("saldos", (item) => `${item.legajo_id}|${item.periodo}`),
     saveIndumentaria: up("indumentaria"),
+    saveLicencia: up("licencias"),
+    resolverLicencia: async (id, estado) => { setState((c) => ({ ...c, licencias: (c.licencias || []).map((l) => (l.id === id ? { ...l, estado } : l)) })); return { ok: true }; },
   };
 }
 
-function Personas({ legajos, hoy, onEdit }) {
+function Personas({ legajos, licencias = [], hoy, onEdit }) {
   const [filtro, setFiltro] = useState("activo");
   const [buscar, setBuscar] = useState("");
   const [sector, setSector] = useState("");
@@ -146,6 +152,7 @@ function Personas({ legajos, hoy, onEdit }) {
         <ul className="rrhh-people">
           {lista.map((item) => {
             const r = roles(item);
+            const lic = item.estado === "activo" ? licenciaActual(item.id, licencias, hoy) : null;
             return (
               <li key={item.id}>
                 <button type="button" className={`rrhh-person tone-${areaTone(item.sector)}`} onClick={() => onEdit(item)}>
@@ -155,6 +162,7 @@ function Personas({ legajos, hoy, onEdit }) {
                   </span>
                   <span className="rrhh-person-meta">
                     {item.sector ? <span className="rrhh-chip">{item.sector}</span> : null}
+                    {lic ? <span className="rrhh-chip rrhh-chip-licencia" title={TIPOS[lic.tipo]?.label}>{textoEstadoLicencia(lic)}</span> : null}
                     <span>{item.estado === "baja" ? `Baja${item.baja_fecha ? ` ${fechaCorta(item.baja_fecha)}` : ""}` : antiguedadTexto(item.ingreso_real || item.ingreso_recibo, hoy)}</span>
                   </span>
                   <Pencil size={15} aria-hidden="true" className="rrhh-person-edit" />
@@ -171,7 +179,7 @@ function Personas({ legajos, hoy, onEdit }) {
 const BLANK = { nombre: "", nombre_completo: "", cuil: "", sector: "", puesto: "", puestos_extra: [], deposito: "", unidades: [], ingreso_real: "", ingreso_recibo: "", convenio: "CCT 797/22", reporta_a: "", email: "", estado: "activo", baja_fecha: "", baja_motivo: "", talles: {}, notas: "" };
 const COLUMNS = Object.keys(BLANK).concat(["id", "orden"]);
 
-function LegajoEditor({ legajo, legajos, onClose, onSave }) {
+function LegajoEditor({ legajo, legajos, licencias = [], hoy = "", onClose, onSave }) {
   const [form, setForm] = useState(() => ({ ...BLANK, ...legajo, puestos_extra: legajo.puestos_extra || [], unidades: legajo.unidades || [], talles: legajo.talles || {} }));
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -238,6 +246,7 @@ function LegajoEditor({ legajo, legajos, onClose, onSave }) {
           {form.estado === "baja" ? <label>Fecha de baja<input type="date" value={form.baja_fecha || ""} onChange={(e) => set("baja_fecha", e.target.value)} /></label> : <span />}
           {form.estado === "baja" ? <label className="span-2">Motivo de la baja<input value={form.baja_motivo || ""} onChange={(e) => set("baja_motivo", e.target.value)} /></label> : null}
           <label className="span-2">Notas<textarea value={form.notas || ""} onChange={(e) => set("notas", e.target.value)} /></label>
+          {legajo.id ? <LicenciasDeLaPersona licencias={licencias.filter((item) => item.legajo_id === legajo.id)} hoy={hoy} /> : null}
         </div>
         {error ? <p className="form-warning" role="alert">{error}</p> : null}
         <div className="modal-actions">
@@ -433,7 +442,7 @@ function Vacaciones({ store, hoy, feriados, feriadosLista }) {
           </ul>
         )
       ) : null}
-      {vista === "calendario" ? <Calendario items={items} legajos={store.legajos || []} hoy={hoy} feriadosLista={feriadosLista} /> : null}
+      {vista === "calendario" ? <Calendario items={items} licencias={store.licencias || []} legajos={store.legajos || []} hoy={hoy} feriadosLista={feriadosLista} /> : null}
       {vista === "reglas" ? <Reglas /> : null}
       {pedido ? <PedidoEditor inicial={pedido} legajos={legajos} items={items} todos={store.legajos || []} feriados={feriados} hoy={hoy} onClose={() => setPedido(null)} onSave={async (row) => { const r = await store.saveVacacion(row); if (r.ok) setPedido(null); return r; }} /> : null}
       {ajuste ? <AjusteEditor ajuste={ajuste} periodo={periodo} actual={(store.saldos || []).find((item) => item.legajo_id === ajuste.legajo.id && Number(item.periodo) === periodo)} onClose={() => setAjuste(null)} onSave={async (row) => { const r = await store.saveSaldo(row); if (r.ok) setAjuste(null); return r; }} /> : null}
@@ -519,7 +528,7 @@ function AjusteEditor({ ajuste, periodo, actual, onClose, onSave }) {
 }
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-function Calendario({ items, legajos, hoy, feriadosLista }) {
+function Calendario({ items, licencias = [], legajos, hoy, feriadosLista }) {
   const [mes, setMes] = useState(hoy.slice(0, 7));
   const [y, m] = mes.split("-").map(Number);
   const dias = new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -527,8 +536,11 @@ function Calendario({ items, legajos, hoy, feriadosLista }) {
   const hastaMes = `${mes}-${String(dias).padStart(2, "0")}`;
   const mover = (delta) => { const d = new Date(Date.UTC(y, m - 1 + delta, 1)); setMes(d.toISOString().slice(0, 7)); };
   const vivos = items.filter((item) => (item.estado === "aprobada" || item.estado === "pedida") && item.desde && item.hasta && item.desde <= hastaMes && item.hasta >= desdeMes);
+  // Licencias en el mismo calendario, con otro color (sin fecha de fin = hasta fin de mes).
+  const lics = licencias.filter((item) => (item.estado === "aprobada" || item.estado === "pedida") && item.desde && item.desde <= hastaMes && (item.hasta || "9999-12-31") >= desdeMes)
+    .map((item) => ({ ...item, hasta: item.hasta || hastaMes, licencia: true, sinFin: !item.hasta }));
   const porSector = new Map();
-  for (const item of vivos) {
+  for (const item of [...vivos, ...lics]) {
     const persona = legajos.find((l) => l.id === item.legajo_id);
     const sector = persona?.sector || "Sin sector";
     if (!porSector.has(sector)) porSector.set(sector, []);
@@ -545,7 +557,7 @@ function Calendario({ items, legajos, hoy, feriadosLista }) {
         <button type="button" className="secondary" onClick={() => mover(1)} aria-label="Mes siguiente">›</button>
       </div>
       {feriadosMes.length ? <p className="muted small">Feriados: {feriadosMes.map((f) => `${f.fecha.slice(8)} ${f.nombre}`).join(" · ")}</p> : null}
-      {!vivos.length ? <p className="muted">Nadie de vacaciones en {MESES[m - 1]}.</p> : [...porSector.entries()].sort((a, b) => AREAS.indexOf(a[0]) - AREAS.indexOf(b[0])).map(([sector, filas]) => (
+      {!vivos.length && !lics.length ? <p className="muted">Nadie de vacaciones ni de licencia en {MESES[m - 1]}.</p> : [...porSector.entries()].sort((a, b) => AREAS.indexOf(a[0]) - AREAS.indexOf(b[0])).map(([sector, filas]) => (
         <div className="rrhh-cal-sector" key={sector}>
           <h3>{sector}</h3>
           {filas.map(({ item, persona }) => {
@@ -554,18 +566,20 @@ function Calendario({ items, legajos, hoy, feriadosLista }) {
             const left = pct(ini);
             const width = pct(fin) - left + 100 / dias;
             return (
-              <div className="rrhh-cal-row" key={item.id}>
+              <div className="rrhh-cal-row" key={`${item.licencia ? "l" : "v"}${item.id}`}>
                 <span>{persona?.nombre || "—"}</span>
                 <div className="rrhh-cal-track">
                   {hoy >= desdeMes && hoy <= hastaMes ? <i className="rrhh-cal-today" style={{ left: `${pct(hoy) + 50 / dias}%` }} aria-hidden="true" /> : null}
-                  <b className={`rrhh-cal-bar ${item.estado}${choques.has(item.id) ? " choque" : ""}`} style={{ left: `${left}%`, width: `${width}%` }} title={`${fechaCorta(item.desde)} al ${fechaCorta(item.hasta)} · ${ESTADOS[item.estado]}`}>{fechaCorta(item.desde).slice(0, 5)}–{fechaCorta(item.hasta).slice(0, 5)}</b>
+                  {item.licencia
+                    ? <b className={`rrhh-cal-bar licencia ${item.estado}`} style={{ left: `${left}%`, width: `${width}%` }} title={`${TIPOS[item.tipo]?.label || "Licencia"} · ${fechaCorta(item.desde)} al ${item.sinFin ? "sin fecha" : fechaCorta(item.hasta)} · ${ESTADOS_LICENCIA[item.estado]}`}>{TIPOS[item.tipo]?.label || "Licencia"}</b>
+                    : <b className={`rrhh-cal-bar ${item.estado}${choques.has(item.id) ? " choque" : ""}`} style={{ left: `${left}%`, width: `${width}%` }} title={`${fechaCorta(item.desde)} al ${fechaCorta(item.hasta)} · ${ESTADOS[item.estado]}`}>{fechaCorta(item.desde).slice(0, 5)}–{fechaCorta(item.hasta).slice(0, 5)}</b>}
                 </div>
               </div>
             );
           })}
         </div>
       ))}
-      <p className="rrhh-cal-legend muted small"><b className="rrhh-cal-bar aprobada" /> aprobada <b className="rrhh-cal-bar pedida" /> pedida <b className="rrhh-cal-bar choque" /> se pisa en el sector</p>
+      <p className="rrhh-cal-legend muted small"><b className="rrhh-cal-bar aprobada" /> aprobada <b className="rrhh-cal-bar pedida" /> pedida <b className="rrhh-cal-bar choque" /> se pisa en el sector <b className="rrhh-cal-bar licencia aprobada" /> licencia</p>
     </div>
   );
 }
@@ -601,6 +615,187 @@ function Reglas() {
           <li>¿Los días no laborables «puente» cuentan como hábiles? Hoy sí (solo se descuentan los feriados obligatorios).</li>
         </ul>
       </details>
+    </div>
+  );
+}
+
+// Licencias (3/12): maternidad, nacimiento, matrimonio, fallecimiento, examen, enfermedad, ART, excedencia, sin goce.
+// Días sugeridos de la LCT (src/rrhh-licencias.mjs), editables; avisa si se pisa con vacaciones pero no frena.
+const LIC_FILTROS = [["vigentes", "Vigentes y próximas"], ["pedida", "Por aprobar"], ["todas", "Todas"]];
+function Licencias({ store, hoy, feriados }) {
+  const [filtro, setFiltro] = useState("vigentes");
+  const [persona, setPersona] = useState("");
+  const [editor, setEditor] = useState(null);
+  const legajos = store.legajos || [];
+  const licencias = store.licencias || [];
+  const vacaciones = store.vacaciones || [];
+  if (store.status?.licenciasMissing) {
+    return (
+      <section className="panel rrhh-vacio">
+        <h3>Falta activar licencias</h3>
+        <p>Hay que aplicar en la base la migración <code>20261203_rrhh_licencias.sql</code> (con el OK de Felipe). El resto de RRHH sigue andando.</p>
+        <p className="muted small">Después se cargan acá maternidad, nacimiento, matrimonio, fallecimiento, exámenes, enfermedad, ART, excedencia y licencias sin goce, y se ven en el calendario de Vacaciones.</p>
+      </section>
+    );
+  }
+  const nombre = (id) => legajos.find((item) => item.id === id)?.nombre || "—";
+  const counts = {
+    vigentes: licencias.filter((item) => (item.estado === "aprobada" || item.estado === "pedida") && (item.hasta || "9999-12-31") >= hoy).length,
+    pedida: licencias.filter((item) => item.estado === "pedida").length,
+    todas: licencias.length,
+  };
+  const lista = licencias
+    .filter((item) => !persona || item.legajo_id === persona)
+    .filter((item) => (filtro === "todas" ? true : filtro === "pedida" ? item.estado === "pedida" : (item.estado === "aprobada" || item.estado === "pedida") && (item.hasta || "9999-12-31") >= hoy))
+    .sort((a, b) => (filtro === "todas" ? String(b.desde).localeCompare(String(a.desde)) : String(a.desde).localeCompare(String(b.desde))));
+  const activos = legajos.filter((item) => item.estado === "activo").sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), "es"));
+  return (
+    <section className="panel rrhh-lic">
+      <div className="rrhh-toolbar">
+        <div className="rrhh-seg" role="group" aria-label="Qué licencias ver">
+          {LIC_FILTROS.map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={filtro === id} className={filtro === id ? "selected" : ""} onClick={() => setFiltro(id)}>{label} · {counts[id]}</button>
+          ))}
+        </div>
+        <select value={persona} onChange={(e) => setPersona(e.target.value)} aria-label="Persona"><option value="">Todas las personas</option>{activos.map((item) => <option key={item.id} value={item.id}>{item.nombre}</option>)}</select>
+        <button type="button" className="primary" onClick={() => setEditor({ legajo_id: persona })}><Plus size={15} aria-hidden="true" /> Cargar licencia</button>
+      </div>
+      <p className="muted small">Los días que sugiere la app salen de la Ley de Contrato de Trabajo y se pueden cambiar. Es un borrador: lo valida el contador.</p>
+      {!lista.length ? <p className="muted">No hay licencias con este filtro.</p> : (
+        <ul className="rrhh-list">
+          {lista.map((item) => {
+            const avisos = item.estado === "aprobada" || item.estado === "pedida" ? revisarLicencia(item, { vacaciones, licencias }) : [];
+            const t = TIPOS[item.tipo] || TIPOS.otra;
+            return (
+              <li key={item.id}>
+                <div>
+                  <strong>{nombre(item.legajo_id)} · {t.label}</strong>
+                  <span>{fechaCorta(item.desde)} al {item.hasta ? fechaCorta(item.hasta) : "sin fecha de fin"}{item.dias ? ` · ${item.dias} días corridos` : ""} · {item.con_goce === false ? "sin goce" : t.paga ? `paga ${t.paga}` : "con goce"} · {ESTADOS_LICENCIA[item.estado] || item.estado}</span>
+                  {item.nota ? <span className="muted small">{item.nota}</span> : null}
+                  {item.certificado ? <span className="muted small">Certificado: {item.certificado}</span> : null}
+                  {avisos.map((a) => <em key={a} className="nivel-media">{a}</em>)}
+                </div>
+                <div className="rrhh-list-actions">
+                  <button type="button" className="ghost" onClick={() => setEditor(item)}>Editar</button>
+                  {item.estado === "pedida" ? <>
+                    <button type="button" className="secondary" onClick={() => store.resolverLicencia(item.id, "rechazada")}>Rechazar</button>
+                    <button type="button" className="primary" onClick={() => store.resolverLicencia(item.id, "aprobada")}>Aprobar</button>
+                  </> : null}
+                  {item.estado === "aprobada" && (item.hasta || "9999-12-31") >= hoy ? <button type="button" className="secondary" onClick={() => store.resolverLicencia(item.id, "cancelada")}>Cancelar</button> : null}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <TiposLicencia />
+      {editor ? <LicenciaEditor inicial={editor} legajos={activos} vacaciones={vacaciones} licencias={licencias} feriados={feriados} onClose={() => setEditor(null)} onSave={async (row) => { const r = await store.saveLicencia(row); if (r.ok) setEditor(null); return r; }} /> : null}
+    </section>
+  );
+}
+
+function LicenciaEditor({ inicial, legajos, vacaciones, licencias, feriados, onClose, onSave }) {
+  const ref = useDialogFocus(true, onClose);
+  const det = inicial.detalle || {};
+  const [form, setForm] = useState(() => ({
+    id: inicial.id || null, legajo_id: inicial.legajo_id || "", tipo: inicial.tipo || "maternidad", desde: inicial.desde || "", hasta: inicial.hasta || "",
+    dias: inicial.dias ?? "", con_goce: inicial.con_goce ?? TIPOS[inicial.tipo || "maternidad"].conGoce, estado: inicial.estado || "pedida",
+    nota: inicial.nota || "", certificado: inicial.certificado || "", fpp: det.fpp || "", dias_pre: det.dias_pre ?? 45, cargas: Boolean(det.cargas), meses: det.meses ?? 3,
+  }));
+  // Mientras no se toquen a mano, desde/hasta/días siguen la sugerencia.
+  const [manual, setManual] = useState(() => Boolean(inicial.id));
+  const [error, setError] = useState("");
+  const legajo = legajos.find((item) => item.id === form.legajo_id);
+  const sug = sugerir(form.tipo, { desde: form.desde, ingreso: legajo?.ingreso_real || legajo?.ingreso_recibo, cargas: form.cargas, fpp: form.fpp, diasPre: Number(form.dias_pre), meses: Number(form.meses) }, feriados);
+  const desde = manual ? form.desde : sug.desde || form.desde;
+  const hasta = manual ? form.hasta : sug.hasta;
+  const dias = manual ? form.dias : sug.dias ?? "";
+  const set = (key, value) => setForm((current) => ({ ...current, [key]: value, ...(key === "tipo" ? { con_goce: TIPOS[value]?.conGoce ?? true } : {}) }));
+  const fijar = (key, value) => { setManual(true); setForm((current) => ({ ...current, desde, hasta, dias, [key]: value })); };
+  const actual = { id: form.id, legajo_id: form.legajo_id, tipo: form.tipo, desde, hasta: hasta || null, dias: dias === "" ? null : Number(dias) };
+  const avisos = form.legajo_id && desde ? revisarLicencia(actual, { vacaciones, licencias }) : [];
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!legajo && !form.id) { setError("Elegí la persona."); return; }
+    if (!desde) { setError(form.tipo === "maternidad" ? "Falta la fecha probable de parto o el inicio." : "Falta la fecha de inicio."); return; }
+    if (hasta && hasta < desde) { setError("La fecha de fin es anterior al inicio."); return; }
+    const detalle = form.tipo === "maternidad" ? { fpp: form.fpp || null, dias_pre: Number(form.dias_pre) || 45 }
+      : form.tipo === "enfermedad" ? { cargas: form.cargas } : form.tipo === "excedencia" ? { meses: Number(form.meses) || 3 } : {};
+    const row = { legajo_id: form.legajo_id, tipo: form.tipo, desde, hasta: hasta || null, dias: dias === "" ? null : Number(dias), con_goce: Boolean(form.con_goce), estado: form.estado, nota: form.nota.trim() || null, certificado: form.certificado.trim() || null, detalle };
+    if (form.id) row.id = form.id;
+    const result = await onSave(row);
+    if (!result?.ok) setError(`No se pudo guardar: ${result?.error}`);
+  };
+  const t = TIPOS[form.tipo] || TIPOS.otra;
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="rrhh-lic-title">
+      <form className="modal rrhh-modal" ref={ref} onSubmit={submit}>
+        <div className="modal-head">
+          <div><h2 id="rrhh-lic-title">{form.id ? "Licencia" : "Cargar licencia"}</h2><p>La app sugiere los días según la ley; podés cambiarlos.</p></div>
+          <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar"><X size={18} /></button>
+        </div>
+        <div className="form-grid">
+          <label>Persona<select value={form.legajo_id} onChange={(e) => set("legajo_id", e.target.value)} required disabled={Boolean(form.id)}><option value="">Elegir…</option>{legajos.map((item) => <option key={item.id} value={item.id}>{item.nombre}</option>)}{form.id && !legajo ? <option value={form.legajo_id}>{form.legajo_id}</option> : null}</select></label>
+          <label>Tipo<select value={form.tipo} onChange={(e) => { setManual(false); set("tipo", e.target.value); }}>{TIPO_IDS.map((id) => <option key={id} value={id}>{TIPOS[id].label}</option>)}</select></label>
+          {form.tipo === "maternidad" ? <>
+            <label>Fecha probable de parto<input type="date" value={form.fpp} onChange={(e) => { setManual(false); set("fpp", e.target.value); }} /></label>
+            <label>Días antes del parto (30 a 45)<input type="number" min="30" max="45" value={form.dias_pre} onChange={(e) => { setManual(false); set("dias_pre", e.target.value); }} /></label>
+          </> : null}
+          {form.tipo === "enfermedad" ? <label className="rrhh-check"><input type="checkbox" checked={form.cargas} onChange={(e) => { setManual(false); set("cargas", e.target.checked); }} /> Tiene cargas de familia</label> : null}
+          {form.tipo === "excedencia" ? <label>Meses (3 a 6)<input type="number" min="3" max="6" value={form.meses} onChange={(e) => { setManual(false); set("meses", e.target.value); }} /></label> : null}
+          <label>Desde<input type="date" value={desde} onChange={(e) => (manual || (form.tipo === "maternidad" && form.fpp) ? fijar("desde", e.target.value) : set("desde", e.target.value))} required /></label>
+          <label>Hasta{t.unidad === "abierta" ? " (si se sabe)" : ""}<input type="date" value={hasta || ""} onChange={(e) => fijar("hasta", e.target.value)} /></label>
+          <label>Días corridos<input type="number" min="0" max="400" value={dias} onChange={(e) => fijar("dias", e.target.value)} /></label>
+          <label>Estado<select value={form.estado} onChange={(e) => set("estado", e.target.value)}>{Object.entries(ESTADOS_LICENCIA).filter(([id]) => form.id || id === "pedida" || id === "aprobada").map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+          <label className="rrhh-check"><input type="checkbox" checked={Boolean(form.con_goce)} onChange={(e) => set("con_goce", e.target.checked)} /> Con goce de sueldo{t.paga ? ` (paga ${t.paga})` : ""}</label>
+          <label>Certificado (dónde está)<input value={form.certificado} onChange={(e) => set("certificado", e.target.value)} placeholder="Ej. carpeta de RRHH, link de Drive" /></label>
+          <label className="span-2">Nota<input value={form.nota} onChange={(e) => set("nota", e.target.value)} /></label>
+        </div>
+        <p className="form-notice">{sug.regla}.{t.nota ? ` ${t.nota}` : ""}</p>
+        {manual && sug.hasta && (desde !== sug.desde || hasta !== sug.hasta) ? <p className="muted small">Sugerido: {fechaCorta(sug.desde)} al {fechaCorta(sug.hasta)} ({sug.dias} días). <button type="button" className="ghost" onClick={() => setManual(false)}>Usar lo sugerido</button></p> : null}
+        {[...sug.avisos, ...avisos].length ? <ul className="rrhh-avisos">{[...sug.avisos, ...avisos].map((a) => <li key={a}>{a}</li>)}</ul> : null}
+        {error ? <p className="form-warning" role="alert">{error}</p> : null}
+        <div className="modal-actions">
+          <button type="button" className="secondary" onClick={onClose}>Cancelar</button>
+          <button type="submit" className="primary">Guardar</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+// En la ficha de la persona: sus licencias (solo lectura; se cargan en la pestaña Licencias).
+function LicenciasDeLaPersona({ licencias, hoy }) {
+  const lista = [...licencias].filter((item) => item.estado !== "cancelada" && item.estado !== "rechazada").sort((a, b) => String(b.desde).localeCompare(String(a.desde)));
+  const ahora = licencias.length ? licenciaActual(licencias[0].legajo_id, licencias, hoy) : null;
+  return (
+    <div className="span-2 rrhh-lic-ficha">
+      <span className="rrhh-label">Licencias{ahora ? ` · ${textoEstadoLicencia(ahora)}` : ""}</span>
+      {!lista.length ? <p className="muted small">Sin licencias cargadas. Se cargan en RRHH → Licencias.</p> : (
+        <ul>
+          {lista.slice(0, 8).map((item) => (
+            <li key={item.id}><b>{TIPOS[item.tipo]?.label || item.tipo}</b> {fechaCorta(item.desde)} al {item.hasta ? fechaCorta(item.hasta) : "sin fecha"}{item.dias ? ` · ${item.dias} días` : ""} · {ESTADOS_LICENCIA[item.estado] || item.estado}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function TiposLicencia() {
+  return (
+    <div className="rrhh-reglas rrhh-lic-tipos">
+    <details>
+      <summary>Tipos y días sugeridos (borrador para el contador)</summary>
+      <ul>
+        {TIPO_IDS.map((id) => {
+          const t = TIPOS[id];
+          return <li key={id}><b>{t.label}</b>: {id === "enfermedad" ? "3, 6 o 12 meses pagos" : t.dias ? `${t.dias} días corridos` : "sin días fijos"}{t.conGoce ? "" : ", sin goce"}{t.ley ? ` (${t.ley})` : ""}.{t.nota ? ` ${t.nota}` : ""}{t.revisar ? ` ${t.revisar}` : ""}</li>;
+        })}
+        <li>Si una licencia se pisa con vacaciones, la app avisa. Con maternidad, las vacaciones se corren al terminar la licencia.</li>
+        <li>El convenio del plástico (CCT 797/22) puede dar más días que la ley: el contador lo confirma.</li>
+      </ul>
+    </details>
     </div>
   );
 }

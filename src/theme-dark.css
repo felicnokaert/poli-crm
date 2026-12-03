@@ -466,6 +466,7 @@
 :root[data-theme="dark"] .org-boss { background: #26262a; }
 :root[data-theme="dark"] .rrhh-saldo-avisos em { background: #26262a; }
 :root[data-theme="dark"] .rrhh-list em { background: #26262a; }
+:root[data-theme="dark"] .rrhh-chip.rrhh-chip-licencia { background: #26262a; }
 :root[data-theme="dark"] .rrhh-reglas details { background: #26262a; }
 :root[data-theme="dark"] .rrhh-firma canvas { background: #1c1c1f; }
 :root[data-theme="dark"] .rrhh-firma-mini { background: #1c1c1f; }
@@ -632,6 +633,7 @@
 :root[data-theme="dark"] .ger-delta.is-bad { color: #e7e7e9; }
 :root[data-theme="dark"] .ger-stat.is-ok .ger-stat-value { color: #b4b5b9; }
 :root[data-theme="dark"] .ger-pill.is-warn { color: #b4b5b9; }
+:root[data-theme="dark"] .rrhh-chip.rrhh-chip-licencia { color: #e7e7e9; }
 :root[data-theme="dark"] .cobros-resultado.is-alerta { color: #b4b5b9; }
 :root[data-theme="dark"] .cobros-casilla.is-alerta { color: #b4b5b9; }
 :root[data-theme="dark"] .cobros-tipo-cheque.is-echeq { color: #b4b5b9; }
@@ -1111,6 +1113,7 @@
   :root:not([data-theme="light"]) .org-boss { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-saldo-avisos em { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-list em { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-chip.rrhh-chip-licencia { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-reglas details { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-firma canvas { background: #1c1c1f; }
   :root:not([data-theme="light"]) .rrhh-firma-mini { background: #1c1c1f; }
@@ -1277,6 +1280,7 @@
   :root:not([data-theme="light"]) .ger-delta.is-bad { color: #e7e7e9; }
   :root:not([data-theme="light"]) .ger-stat.is-ok .ger-stat-value { color: #b4b5b9; }
   :root:not([data-theme="light"]) .ger-pill.is-warn { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .rrhh-chip.rrhh-chip-licencia { color: #e7e7e9; }
   :root:not([data-theme="light"]) .cobros-resultado.is-alerta { color: #b4b5b9; }
   :root:not([data-theme="light"]) .cobros-casilla.is-alerta { color: #b4b5b9; }
   :root:not([data-theme="light"]) .cobros-tipo-cheque.is-echeq { color: #b4b5b9; }

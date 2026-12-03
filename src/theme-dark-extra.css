@@ -226,3 +226,7 @@
 :root[data-theme="dark"] .cobros-tipo-cheque.is-echeq { color: #93c5fd; }
 :root[data-theme="dark"] .cobros-medidor { background: #2a2a2e; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cobros-tipo-cheque.is-echeq { color: #93c5fd; } :root:not([data-theme="light"]) .cobros-medidor { background: #2a2a2e; } }
+/* 03/12: RRHH licencias — chip y barra violeta legibles en oscuro */
+:root[data-theme="dark"] .rrhh-chip.rrhh-chip-licencia { background: #2e2447; color: #c4b5fd; }
+:root[data-theme="dark"] .rrhh-cal-bar.licencia { background: #7c3aed; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .rrhh-chip.rrhh-chip-licencia { background: #2e2447; color: #c4b5fd; } :root:not([data-theme="light"]) .rrhh-cal-bar.licencia { background: #7c3aed; } }

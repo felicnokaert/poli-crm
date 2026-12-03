@@ -55,6 +55,7 @@ const GerenciaStock = lazyNamed(() => import("./GerenciaStock.jsx"), "GerenciaSt
 const GerenciaCanales = lazyNamed(() => import("./GerenciaCanales.jsx"), "GerenciaCanales", { preload: false });
 const MlProfit = lazyNamed(() => import("./MlEconomics.jsx"), "MlProfit", { preload: false });
 const GerenciaEquipo = lazyNamed(() => import("./GerenciaEquipo.jsx"), "GerenciaEquipo", { preload: false });
+const Comisiones = lazyNamed(() => import("./Comisiones.jsx"), "default", { preload: false });
 const GerenciaReclamos = lazyNamed(() => import("./GerenciaReclamos.jsx"), "GerenciaReclamos", { preload: false });
 const PriceAdmin = lazyNamed(() => import("./PriceAdmin.jsx"), "PriceAdmin", { preload: false });
 const ProductRanking = lazyNamed(() => import("./ProductRanking.jsx"), "ProductRanking", { preload: false });
@@ -70,6 +71,7 @@ const DataSettings = lazyNamed(() => import("./DataSettings"), "DataSettings", {
 import { InteractionDetail } from "./Interactions";
 import { Dashboard } from "./Dashboard";
 import { useCronStatus } from "./hooks/useCronStatus";
+import { useComisionesAccess } from "./hooks/useComisionesAccess";
 import { useWhatsAppHealth } from "./hooks/useWhatsAppHealth";
 import { shouldShowWelcome } from "./weekly-targets.mjs";
 import { TOUR_ROLE_LABELS, readTourSeen, saveTourSeen, shouldAutoShowTour, tourRoleOf, tourSteps } from "./quick-tour.mjs";
@@ -257,6 +259,8 @@ export default function App() {
   };
   // Lo que se ve: el administrador puede «ver como» un rol o una persona; el resto ve lo suyo (rol + cambios).
   const previewAccess = useMemo(() => (isAdminUser ? accessFor(previewRole) : myAccess), [isAdminUser, previewRole, team, myAccess, roleStore.changes]);
+  // 03/12: Gerencia → Comisiones solo para felipe@, juan@, david@, perfil Gerencia y lectores de RRHH (nunca comerciales).
+  const comisionesAllowed = useComisionesAccess(onlineConfigured && session ? supabase : null, signedEmail, myAccess.role || "");
   // Inicio adaptable: una tarjeta aparece si la persona ve su módulo y el rol que se está mirando también.
   // 02/12: «entregas-parciales» es el submódulo de Entregas (la tarjeta de pendientes viejos de Inicio).
   // 03/12 (Felipe): «Tambores y máquinas» es una pestaña de Stock (no del Inicio). La ven Expedición, depósito, Gerencia y
@@ -1203,12 +1207,13 @@ export default function App() {
             "ganancia-bruta": () => (live ? wait("Cargando ganancia…", <GerenciaGananciaBruta supabase={live} />) : offline),
             "ganancia-neta": () => (live ? wait("Cargando ganancia…", <GerenciaGananciaNeta supabase={live} />) : offline),
             equipo: () => (live ? wait("Cargando equipo…", <GerenciaEquipo supabase={live} />) : offline),
+            comisiones: () => (live ? wait("Cargando comisiones…", <Comisiones supabase={live} email={String(session?.user?.email || "")} />) : offline),
             reclamos: () => wait("Cargando reclamos…", <GerenciaReclamos />),
             // 02/12 v3: Condiciones (antes en Stock), con el mismo permiso de precios.
             condiciones: () => (live ? wait("Cargando condiciones…", <PriceAdmin supabase={live} who={String(session?.user?.email || "")} clients={data.clients} sections={["motor", "pagos", "minimos", "lote"]} initialSection="motor" />) : offline),
           };
           const canPricesHere = stockAdmin || accessAllows(previewAccess, "quoter", "Precios y condiciones");
-          return wait("Cargando gerencia…", <Gerencia tabs={gerenciaTabsFor(previewAccess, viewAllowed, { canPrices: canPricesHere })} renderers={renderers} />);
+          return wait("Cargando gerencia…", <Gerencia tabs={gerenciaTabsFor(previewAccess, viewAllowed, { canPrices: canPricesHere, canComisiones: comisionesAllowed })} renderers={renderers} />);
         })()}
         {view === "productos" && (
           <Suspense fallback={<Splash text="Cargando Productos…" />}>

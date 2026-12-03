@@ -43,6 +43,11 @@ export const GERENCIA_TABS = [
   ] },
   // 02/12 v3 (Felipe): Condiciones se mudó de Stock a Gerencia. Además del submódulo, pide el permiso de precios
   // (administrador o «Cotizador → Precios y condiciones»), el mismo que pedía en Stock.
+  // 03/12 (Felipe): comisiones y variables. Además del submódulo, lo ven solo felipe@, juan@, david@, el perfil Gerencia y
+  // los lectores de RRHH (canComisiones; la base lo vuelve a frenar con RLS). Nunca comerciales.
+  { id: 'comisiones', label: 'Comisiones', hint: 'Cuánto cobra cada uno: se paga lo que ya está cobrado; lo pendiente pasa al mes siguiente.', parts: [
+    { id: 'comisiones', label: 'Comisiones', needs: '', comisiones: true },
+  ] },
   { id: 'condiciones', label: 'Condiciones', hint: 'Calcular precio, motor de precios, formas de pago, mínimos mayoristas y cambio por lote.', parts: [
     { id: 'condiciones', label: 'Condiciones', needs: '', prices: true },
   ] },
@@ -54,11 +59,11 @@ export const GERENCIA_SUBMODULES = GERENCIA_TABS.map((tab) => tab.label);
 // Pestañas y partes que ve un perfil/persona: el submódulo «gerencia.<id>» prendido y, para cada parte, su módulo de origen.
 // moduleAllowed(id) agrega lo que la cuenta puede ver de verdad (permisos por persona de la app); por defecto, todo.
 // canPrices: administrador o «Cotizador → Precios y condiciones» (para Condiciones).
-export function gerenciaTabsFor(access, moduleAllowed = () => true, { canPrices = false } = {}) {
+export function gerenciaTabsFor(access, moduleAllowed = () => true, { canPrices = false, canComisiones = false } = {}) {
   if (!accessAllows(access, 'gerencia')) return [];
   return GERENCIA_TABS
     .filter((tab) => accessAllows(access, 'gerencia', tab.label))
-    .map((tab) => ({ ...tab, parts: tab.parts.filter((part) => (!part.prices || canPrices) && (!part.needs || (accessAllows(access, part.needs) && moduleAllowed(part.needs)))) }))
+    .map((tab) => ({ ...tab, parts: tab.parts.filter((part) => (!part.prices || canPrices) && (!part.comisiones || canComisiones) && (!part.needs || (accessAllows(access, part.needs) && moduleAllowed(part.needs)))) }))
     .filter((tab) => tab.parts.length > 0);
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CircleCheck, TriangleAlert } from "lucide-react";
 import { RefreshButton } from "./RefreshButton.jsx";
+import { useLiveTables } from "./hooks/useLiveTables.js";
 import { adminFetch } from "./admin-api.mjs";
 import { useConfirm } from "./ConfirmDialog";
 import { SEVERITY_LABEL, groupAlerts } from "./crm-alerts.mjs";
@@ -34,6 +35,8 @@ export function AttentionPanel({ supabase, session, isAdmin, onNavigate, compact
     if (error) setMessage("Todavía no está la tabla de alertas.");
   }
   useEffect(() => { load(); }, [supabase]);
+  // 03/12: alerta nueva o resuelta → la lista se actualiza sola (Supabase Realtime).
+  useLiveTables(supabase, ["crm_alerts"], load, { delay: 2000, name: compact ? "alerts-home" : "alerts" });
 
   async function refresh() {
     setBusy(true); setMessage("");

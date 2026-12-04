@@ -468,6 +468,10 @@
 :root[data-theme="dark"] .rrhh-chip { background: #26262a; }
 :root[data-theme="dark"] .org-card { background: #1c1c1f; }
 :root[data-theme="dark"] .org-boss { background: #26262a; }
+:root[data-theme="dark"] .org-card-actions .icon-button { background: #26262a; }
+:root[data-theme="dark"] .org-orient button { background: #1c1c1f; }
+:root[data-theme="dark"] .org-mover-search { background: #26262a; }
+:root[data-theme="dark"] .org-mover-list button { background: #1c1c1f; }
 :root[data-theme="dark"] .rrhh-saldo-avisos em { background: #26262a; }
 :root[data-theme="dark"] .rrhh-list em { background: #26262a; }
 :root[data-theme="dark"] .rrhh-chip.rrhh-chip-licencia { background: #26262a; }
@@ -1155,6 +1159,10 @@
   :root:not([data-theme="light"]) .rrhh-chip { background: #26262a; }
   :root:not([data-theme="light"]) .org-card { background: #1c1c1f; }
   :root:not([data-theme="light"]) .org-boss { background: #26262a; }
+  :root:not([data-theme="light"]) .org-card-actions .icon-button { background: #26262a; }
+  :root:not([data-theme="light"]) .org-orient button { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .org-mover-search { background: #26262a; }
+  :root:not([data-theme="light"]) .org-mover-list button { background: #1c1c1f; }
   :root:not([data-theme="light"]) .rrhh-saldo-avisos em { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-list em { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-chip.rrhh-chip-licencia { background: #26262a; }

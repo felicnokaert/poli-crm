@@ -282,4 +282,8 @@
   :root:not([data-theme="light"]) .supplier-reco { background: #17302a; color: #bfe6d0; border-color: #2f6b55; }
   :root:not([data-theme="light"]) .billing-table tr.is-reco td { background: #17302a88; }
   :root:not([data-theme="light"]) .billing-table .is-down { color: #7fd3a8; }
+/* 04/12 Organigrama: el botón elegido (Vertical/Horizontal, equipo en fila/columna) sigue en rojo en oscuro. */
+:root[data-theme="dark"] .org-orient button.selected { background: var(--brand-red); color: #fff; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .org-orient button.selected { background: var(--brand-red); color: #fff; }
 }

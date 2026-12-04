@@ -3810,6 +3810,35 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .org-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: var(--fs-xs); color: var(--color-text-muted); }
 .org-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .org-legend i { width: 12px; height: 12px; border-radius: 3px; background: var(--tone); }
+/* 04/12 Organigrama movible: lienzo con posiciones calculadas (mismo dibujo que la imagen), vertical u horizontal. */
+.org-canvas { position: relative; margin: 0 auto; }
+.org-lines { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.org-lines path { fill: none; stroke: var(--color-border); stroke-width: 2; stroke-linejoin: round; }
+.org-slot { position: absolute; display: flex; }
+.org-slot > .org-card { width: 100%; height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+.org-slot .org-card-main { flex: 1; align-content: start; min-height: 0; }
+.org-slot .org-card-main strong, .org-slot .org-card-main span, .org-slot .org-card-main small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.org-card.is-blocked { opacity: .5; }
+.org-card-actions { display: flex; align-items: center; gap: 4px; padding: 0 8px 8px; }
+.org-card-actions .icon-button { min-width: 36px; min-height: 36px; border: 1px solid var(--color-border-light); border-radius: var(--radius-sm); background: var(--color-bg-soft); color: inherit; }
+.org-card-actions .icon-button:disabled { opacity: .35; cursor: default; }
+.org-card-actions .org-move { flex: 1; min-height: 36px; padding: 4px 8px; justify-content: center; font-size: var(--fs-xs); }
+.org-orient { display: inline-flex; border: 1px solid var(--color-border-input); border-radius: var(--radius-md); overflow: hidden; }
+.org-orient button { min-height: 44px; padding: 6px 12px; border: 0; border-right: 1px solid var(--color-border-input); background: var(--color-white); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.org-orient button:last-child { border-right: 0; }
+.org-orient button.selected { background: var(--brand-red); color: #fff; }
+.org-orient button:disabled { opacity: .5; cursor: default; }
+.org-undo { margin-top: -4px; }
+.org-mover { width: min(520px, 100%); }
+.org-mover h3 { margin: 14px 0 6px; }
+.org-mover-search { width: 100%; min-height: 44px; padding: 8px 11px; border: 1px solid var(--color-border-input); border-radius: var(--radius-md); background: var(--color-input-bg); color: inherit; font: inherit; }
+.org-mover-list { list-style: none; margin: 8px 0; padding: 0; max-height: 260px; overflow: auto; display: grid; gap: 6px; }
+.org-mover-list button { display: grid; gap: 2px; width: 100%; min-height: 48px; padding: 8px 12px; border: 1px solid var(--color-border-light); border-radius: var(--radius-md); background: var(--color-white); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.org-mover-list button:hover:not(:disabled) { border-color: var(--brand-red); }
+.org-mover-list button:disabled { opacity: .55; cursor: default; }
+.org-mover-list button span { font-size: var(--fs-xs); color: var(--color-text-muted); }
+.org-confirm { width: min(460px, 100%); }
+.org-confirm h2 { margin: 0 0 6px; font-size: var(--fs-md); }
 
 /* Vacaciones */
 .rrhh-saldos { display: grid; gap: 0; }
@@ -3894,6 +3923,11 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .org-tree .org-stack > ul { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 8px; margin: 0; padding: 0; border: 0; }
   .org-tree .org-stack { padding-top: 8px; }
   .org-card { width: 100%; }
+  .org-card-actions .icon-button { min-width: 44px; min-height: 44px; }
+  .org-card-actions .org-move { min-height: 44px; font-size: var(--fs-sm); }
+  .org-orient { flex: 1 1 100%; }
+  .org-orient button { flex: 1; }
+  .org-undo > button { flex: 1; justify-content: center; }
 }
 @media (max-width: 420px) {
   .rrhh-saldo { gap: 2px 8px; }

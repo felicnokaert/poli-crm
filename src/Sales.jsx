@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { monthLabel } from "./human-format.mjs";
 import { AlertTriangle, CalendarCheck, CheckCircle2, Download, FileUp, Pencil, Plus, ReceiptText, Target, Trash2, X } from 'lucide-react';
 import CommissionFloorPanel from './CommissionFloorPanel.jsx';
-import { blankSale, computeGoalProgress, duplicateSale, GOAL_METRICS, netAmountInArs, normalizedSale, pointOfSaleMapFrom, quarterKey, saleCommission, salesToCsv, unitByCuitFrom, unitsMapFrom, commissionFloorMonths, saleCommissionWithFloor, freezeClosedMonths } from './sales-model.mjs';
+import { blankSale, computeGoalProgress, duplicateSale, GOAL_METRICS, netAmountInArs, normalizedSale, pointOfSaleMapFrom, quarterKey, saleCommission, salesToCsv, unitByCuitFrom, unitsMapFrom, commissionFloorMonths, saleCommissionWithFloor, freezeClosedMonths, netAmountInUsd, normalizeCommissionFloor } from './sales-model.mjs';
 import { FAMILIES } from './families.mjs';
 import { useConfirm } from './ConfirmDialog';
 import { SalesHistory } from './SalesHistory.jsx';
@@ -10,6 +10,7 @@ import PriceMemory from './PriceMemory';
 import { SALES_TABS, visibleTabs } from './screen-tabs.mjs';
 
 const money = (value) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 2 }).format(value || 0);
+const moneyUsd = (value) => 'US' + new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 2 }).format(value || 0);
 const monthKey = (date) => String(date || '').slice(0, 7);
 const PDF_TIMEOUT_MS = 20000;
 
@@ -243,7 +244,11 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
   const firstSaleMonth = useMemo(() => items.reduce((first, item) => { const key = monthKey(item.date); return key && (!first || key < first) ? key : first; }, ''), [items]);
   const commissionOf = (item) => saleCommissionWithFloor(item, units, commissionFloor, floorMonths);
   const commission = filtered.reduce((sum, item) => sum + commissionOf(item), 0);
-  const collectedCommission = filtered.filter((item) => item.collected).reduce((sum, item) => sum + commissionOf(item), 0);
+  // 4/12 (Felipe): «Neto en dólares» en vez de «Comisión cobrada». Ventas en USD: su neto en dólares. Ventas en pesos:
+  // con el tipo de cambio de referencia del piso de comisión (si está cargado); si no hay, se avisan aparte, sin inventar.
+  const usdRate = Number(normalizeCommissionFloor(commissionFloor).fallbackRate) || 0;
+  const netUsd = filtered.reduce((sum, item) => sum + netAmountInUsd(item, usdRate), 0);
+  const arsSinConvertir = usdRate > 0 ? 0 : filtered.filter((item) => item.currency !== 'USD' && Number(item.netAmount) > 0).length;
 
   async function handlePdfSelected(event) {
     const files = [...(event.target.files || [])];
@@ -360,7 +365,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
       <article className="metric-card"><ReceiptText size={20}/><span>Ventas registradas{month ? ' (período elegido)' : ''}</span><strong>{filtered.length}</strong></article>
       <article className="metric-card"><Target size={20}/><span>Neto en pesos</span><strong>{money(net)}</strong></article>
       <article className="metric-card"><CheckCircle2 size={20}/><span>Comisión estimada</span><strong>{money(commission)}</strong></article>
-      <article className="metric-card"><CheckCircle2 size={20}/><span>Comisión cobrada</span><strong>{money(collectedCommission)}</strong></article>
+      <article className="metric-card" title={arsSinConvertir ? arsSinConvertir + ' venta(s) en pesos sin tipo de cambio de referencia: no se suman' : undefined}><Target size={20}/><span>Neto en dólares{arsSinConvertir ? ' (solo ventas en USD)' : ''}</span><strong>{moneyUsd(netUsd)}</strong></article>
       <article className="metric-card"><CalendarCheck size={20}/><span>Período</span><strong>{month ? monthLabel(month) : 'Todos'}</strong></article>
     </section>
     <section className="panel" id="ventas-realizadas">

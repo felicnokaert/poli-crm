@@ -810,6 +810,29 @@ export function QueFaltaPreparar({ envios, hechos, lineasPor, admin, avisar, vac
 }
 
 /* ---------------- pantalla: hecho (historial) + carga masiva de respaldo + borrado de administrador ---------------- */
+// 4/12: buscador de Hecho sobre TODO el historial. Etiqueta (número, parcial) y preparador por ilike; SKU exacto (sin
+// distinguir mayúsculas) dentro de lineas. Exportadas para test/etq-hecho-buscar.test.mjs.
+export const BUSCAR_MAX = 200;
+export function coincideEscaneo(e, texto) {
+  const t = String(texto || '').trim().toLowerCase();
+  if (!t) return true;
+  return String(e.envio || '').includes(t) || String(e.por || '').toLowerCase().includes(t)
+    || (Array.isArray(e.lineas) ? e.lineas : []).some((l) => String(l?.sku || '').toLowerCase().includes(t));
+}
+export async function buscarEscaneos(db, texto) {
+  const t = String(texto || '').trim().replace(/[%,()*]/g, '');
+  if (t.length < 3) return [];
+  const cols = 'envio,por,creado,estado,cuenta,lineas,aviso,origen,deposito';
+  const consultas = [db.from('etq_escaneos').select(cols).or('envio.ilike.%' + t + '%,por.ilike.%' + t + '%').order('creado', { ascending: false }).limit(BUSCAR_MAX)];
+  if (/^[A-Za-z0-9._-]+$/.test(t)) consultas.push(db.from('etq_escaneos').select(cols).contains('lineas', [{ sku: t.toUpperCase() }]).order('creado', { ascending: false }).limit(BUSCAR_MAX));
+  const res = await Promise.all(consultas);
+  const err = res.find((r) => r.error);
+  if (err && res.every((r) => r.error)) throw err.error;
+  const visto = new Map();
+  for (const r of res) for (const e of r.data || []) visto.set(e.envio, e);
+  return [...visto.values()].sort((a, b) => String(b.creado).localeCompare(String(a.creado))).slice(0, BUSCAR_MAX);
+}
+
 function Historial({ por, canceladas, escaneos, admin, recargar, avisar, escanear, operario = false }) {
   const confirm = useConfirm();
   const [masivo, setMasivo] = useState('');
@@ -844,28 +867,51 @@ function Historial({ por, canceladas, escaneos, admin, recargar, avisar, escanea
     if (data === true) { avisar('Deshecho.'); recargar(); } else avisar('Ya pasaron más de 10 minutos: pedile a un administrador.', true);
   };
 
-  // 4/12 (Felipe: arriba decía 34 y en Hecho había 5): Hecho = la semana, con «Hoy» y «Semana» contados igual que el
-  // número de Pendientes («Escaneadas hoy»). Lo anterior al lunes queda en el Drive (Reporte en vivo).
-  const [periodo, setPeriodo] = useState('semana');
+  // 4/12 (Felipe): Hecho arranca en HOY («Hoy · N» igual que «Escaneadas hoy» de Pendientes) y se puede ver la semana.
+  // Con 3+ letras en el buscador busca en TODO el historial de la base por número de etiqueta, preparador o SKU.
+  const [periodo, setPeriodo] = useState('hoy');
   const hoy0 = new Date(); hoy0.setHours(0, 0, 0, 0);
   const lunes = inicioSemana();
   const semana = escaneos.filter((e) => new Date(e.creado) >= lunes);
   const deHoy = semana.filter((e) => new Date(e.creado) >= hoy0);
   const base = periodo === 'hoy' ? deHoy : semana;
-  const lista = base.filter((e) => !filtro || e.envio.includes(filtro) || (e.por || '').toLowerCase().includes(filtro.toLowerCase()));
-  const listaPag = usePaged(lista, 25, filtro + periodo);
+  const texto = filtro.trim();
+  const [busq, setBusq] = useState({ q: '', filas: null, cargando: false, error: '' });
+  useEffect(() => {
+    if (texto.length < 3) { setBusq({ q: '', filas: null, cargando: false, error: '' }); return undefined; }
+    let vivo = true;
+    setBusq((b) => ({ ...b, cargando: true, error: '' }));
+    const t = setTimeout(async () => {
+      try {
+        const filas = await buscarEscaneos(supabase, texto);
+        if (vivo) setBusq({ q: texto, filas, cargando: false, error: '' });
+      } catch (e) {
+        if (vivo) setBusq({ q: texto, filas: null, cargando: false, error: String(e?.message || e) });
+      }
+    }, 350);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [texto]);
+  const enTodo = texto.length >= 3 && Array.isArray(busq.filas);
+  const lista = enTodo ? busq.filas : base.filter((e) => coincideEscaneo(e, texto));
+  const listaPag = usePaged(lista, 25, filtro + periodo + (enTodo ? 'todo' : ''));
   const cuando = (iso) => { const d = new Date(iso); return (d >= hoy0 ? '' : DIAS_CORTOS[d.getDay()] + ' ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + ' · ') + hhmm(iso); };
   return (
     <div className="dz-wrap etq-pad0">
       <div className="etq-admin-fila">
-        <input className="dz-inp" placeholder="Buscar por número o nombre" aria-label="Buscar" value={filtro} onChange={(e) => setFiltro(e.target.value)} />
+        <input className="dz-inp" type="search" placeholder="Buscar en todo: etiqueta, preparador o SKU" aria-label="Buscar en todo el historial por etiqueta, preparador o SKU" value={filtro} onChange={(e) => setFiltro(e.target.value)} />
       </div>
-      <div className="dz-chips" role="group" aria-label="Período">
-        <button type="button" className={'dz-chip dz-chip-sm' + (periodo === 'hoy' ? ' on' : '')} onClick={() => setPeriodo('hoy')}>Hoy · {deHoy.length}</button>
-        <button type="button" className={'dz-chip dz-chip-sm' + (periodo === 'semana' ? ' on' : '')} onClick={() => setPeriodo('semana')}>Esta semana · {semana.length}</button>
-      </div>
-      <div className="dz-muted etq-hecho-nota">Desde el lunes. Lo anterior está en el Drive (Reporte en vivo).</div>
-      {!lista.length ? <div className="dz-vacio">{filtro ? 'No hay escaneos con ese número o nombre.' : periodo === 'hoy' ? 'Todavía no hay escaneos hoy.' : 'Todavía no hay escaneos esta semana.'}</div> : (
+      {texto.length >= 3 ? (
+        <div className="dz-muted etq-hecho-nota" role="status">{busq.cargando ? 'Buscando en todo el historial…' : busq.error ? 'No se pudo buscar en el historial (' + busq.error + '); muestro lo de esta semana.' : enTodo ? lista.length + (lista.length === 1 ? ' escaneo' : ' escaneos') + ' en todo el historial' + (lista.length >= BUSCAR_MAX ? ' (los ' + BUSCAR_MAX + ' más nuevos)' : '') + '.' : ''}</div>
+      ) : (
+        <>
+          <div className="dz-chips" role="group" aria-label="Período">
+            <button type="button" className={'dz-chip dz-chip-sm' + (periodo === 'hoy' ? ' on' : '')} onClick={() => setPeriodo('hoy')}>Hoy · {deHoy.length}</button>
+            <button type="button" className={'dz-chip dz-chip-sm' + (periodo === 'semana' ? ' on' : '')} onClick={() => setPeriodo('semana')}>Esta semana · {semana.length}</button>
+          </div>
+          <div className="dz-muted etq-hecho-nota">Para algo más viejo, escribí la etiqueta, el preparador o el SKU: busca en todo el historial.</div>
+        </>
+      )}
+      {!lista.length ? <div className="dz-vacio">{busq.cargando && texto.length >= 3 ? 'Buscando…' : filtro ? 'No hay escaneos con esa etiqueta, preparador o SKU.' : periodo === 'hoy' ? 'Todavía no hay escaneos hoy.' : 'Todavía no hay escaneos esta semana.'}</div> : (
         <div className="dz-lista">
           {listaPag.rows.map((e) => (
             <div key={e.envio} className={'dz-card etq-item' + (e.estado === 'cancelado' || canceladas.includes(e.envio) ? ' canc' : '')}>

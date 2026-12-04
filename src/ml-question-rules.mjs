@@ -113,3 +113,10 @@ export function listingContext(item = {}, past = []) {
   }
   return lines.join('\n');
 }
+
+/** Link a la publicación: el permalink guardado o, si falta (publicación que todavía no se copió), el armado con su MLA. */
+export function listingUrl(item, itemId = '') {
+  if (item?.permalink && /^https:\/\/[\w.-]*mercadoli(b|v)re\.com(\.ar)?\//i.test(item.permalink)) return item.permalink;
+  const match = String(itemId || item?.id || '').match(/^MLA(\d+)$/);
+  return match ? `https://articulo.mercadolibre.com.ar/MLA-${match[1]}` : '';
+}

@@ -24,6 +24,8 @@ node scripts/smoke-app.mjs          # abre dist/ en 1280 y 390 px; falla si hay 
 
 ## 2. Según lo que cambió
 
+**Regla de Felipe (4/12):** después de cada publicación, test dirigido de lo que cambió y de lo que puede pisar, no un testeo general. Mirá el diff de la tanda, probá esas pantallas y funciones (con datos simulados y, en solo lectura, contra producción y la base) y buscá qué otros lugares usan lo mismo (funciones compartidas, estilos, permisos, avisos) para verificar que sigan andando.
+
 Mirá `git diff --stat origin/main` y revisá solo lo que aplica.
 
 **Celular (390 px) y modo oscuro.** La mayoría del equipo usa celular.

@@ -4217,6 +4217,9 @@ a.cobros-link { text-decoration: none; }
 .ml-q-item-text { display: grid; gap: 4px; min-width: 0; }
 .ml-q-item-text a, .ml-q-item-text > strong { color: inherit; font-size: var(--fs-sm); line-height: 1.35; overflow-wrap: anywhere; }
 .ml-q-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: var(--fs-xs); color: var(--color-text-muted); }
+.ml-q-sku { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 600; color: var(--color-text-dark); }
+.ml-q-open { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; font-weight: 600; text-decoration: none; }
+.ml-q-open:hover { text-decoration: underline; }
 .ml-q-question { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--radius-lg); background: var(--color-bg-soft); }
 .ml-q-question p { margin: 0; font-size: var(--fs-base); line-height: 1.45; overflow-wrap: anywhere; }
 .ml-q-question small { font-size: var(--fs-xs); }

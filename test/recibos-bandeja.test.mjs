@@ -294,5 +294,5 @@ test('recibos bandeja: deshacer una confirmación (sin cobranza) devuelve el pag
   assert.equal((await desconfirmarPago(db, { pago: { id: 'p1' } })).ok, true);
   assert.equal(op(db.calls.find((q) => q.table === 'pagos' && op(q, 'update')), 'update')[1].estado, 'extraido');
   assert.ok(db.calls.some((q) => q.table === 'movimientos_caja' && op(q, 'delete')));
-  assert.ok(db.calls.some((q) => q.table === 'cheques' && op(q, 'update')[1].estado === 'en_cartera'));
+  assert.ok(db.calls.some((q) => q.table === 'cheques' && op(q, 'update')?.[1].estado === 'en_cartera'));
 });

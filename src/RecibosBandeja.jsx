@@ -5,7 +5,7 @@ import { adminFetch } from "./admin-api.mjs";
 import { shrinkImage, toBase64 } from "./ReadSupplierDoc.jsx";
 import {
   DOCUMENTOS, TIPOS, borradorDe, catalogos, chequesDe, crearPagoManual, descartarPago, emisionPorDefecto, esCheque, faltantes, guardarPago, leido, listarBandeja,
-  listarDescartados, marcarConRecibo, parseMonto, recuperarPago, sugerirClientes, tcDelDia,
+  listarDescartados, marcarConRecibo, parseMonto, recuperarPago, sugerirClientes, tcDelDia, textoConfirmar, brutoDelRecibo, opcionesEmpresaYCuenta, terceroDeCuenta,
 } from "./recibos-bandeja.mjs";
 import { medioDePago } from "./cheque-format.mjs";
 
@@ -20,6 +20,9 @@ const MAX_BYTES = 3 * 1024 * 1024;
 const PAGE = 20;
 const fmt = (n, moneda) => (n == null || n === "" ? "Sin importe" : `${moneda === "USD" ? "USD " : "$ "}${Number(n).toLocaleString("es-AR", { minimumFractionDigits: moneda === "USD" ? 2 : 0, maximumFractionDigits: 2 })}`);
 const day = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}/${String(iso).slice(2, 4)}` : "sin fecha");
+// Estado del otro pago en palabras (no «extraido»).
+const ESTADOS_PAGO = { recibido: "por revisar", extraido: "por revisar", sugerido: "por revisar", confirmado: "confirmado", recibo_emitido: "con recibo", enviado: "con recibo enviado", descartado: "descartado" };
+export const estadoPago = (estado) => ESTADOS_PAGO[estado] || String(estado || "").replace(/_/g, " ");
 const tipoLabel = (id) => TIPOS.find(([key]) => key === id)?.[1] || id || "—";
 
 /** Sube un archivo al motor y devuelve { pago_id, archivo_repetido, posible_duplicado, aviso }. */
@@ -80,7 +83,8 @@ export function AyudaBandeja() {
         <li><b>Revisalo contra el archivo.</b> Tocá «Revisar y confirmar» y después «Ver archivo». Mirá que coincidan el <b>importe</b>, la <b>fecha</b>, la <b>forma de pago</b> y el <b>Nº de operación</b>. Si algo está mal, corregilo: cada corrección le enseña a la lectura y la próxima vez lee mejor.</li>
         <li><b>Elegí el cliente y la empresa.</b> La app sugiere el cliente (por CUIT, por un pago anterior con ese nombre o por nombre parecido). Si no aparece, buscalo por nombre o CUIT. La empresa es la que emite el recibo (la cuenta donde entró la plata la dice).</li>
         <li><b>Cheques y e-cheqs:</b> completá la fecha de emisión y la de pago de cada uno. <b>Dólares:</b> revisá el tipo de cambio (viene el BNA del día). <b>Efectivo:</b> elegí la caja donde entró.</li>
-        <li><b>Confirmá</b> solo cuando la plata llegó al banco (o el cheque está en mano). Si te falta algo, «Guardar sin confirmar» y seguís después.</li>
+        <li><b>Confirmá</b> solo cuando la plata llegó al banco, tenés el cheque en mano o recibiste el efectivo. Los cheques y e-cheqs confirmados quedan <b>en cartera</b> (pestaña Cheques) hasta que los depositás o endosás. Si te falta algo, «Guardar sin confirmar» y seguís después.</li>
+        <li><b>Orden de pago con retenciones:</b> la tarjeta te avisa el bruto. El recibo en Contabilium va por el bruto (lo cobrado + las retenciones, con su certificado).</li>
       </ol>
       <p className="small"><b>Si no entendés un comprobante:</b> no lo confirmes. Dejalo guardado sin confirmar y escribí qué pasa en «¿Falta algo?» (abajo de todo) o preguntale a Felipe o Yuliani. Algunos casos comunes:</p>
       <ul className="small">
@@ -211,7 +215,8 @@ function PagoEditor({ db, pago, cat, user, por, onClose, onSaved }) {
     return () => { alive = false; };
   }, [db, pideTc, borrador.fecha]);
   const set = (key, value) => setBorrador((current) => ({ ...current, [key]: value }));
-  const cuentas = useMemo(() => cat.cuentas.filter((c) => !borrador.unidad_id || c.unidad_id === borrador.unidad_id), [cat.cuentas, borrador.unidad_id]);
+  const { emisoras, cuentas } = useMemo(() => opcionesEmpresaYCuenta(cat, borrador.unidad_id), [cat, borrador.unidad_id]);
+  const tercero = terceroDeCuenta(cat, borrador.cuenta_id);
   const falta = faltantes(borrador, esCheque(borrador.tipo) ? cheques : []);
   const cajas = (cat.cajas || []).filter((c) => c.moneda === borrador.moneda);
   const run = async (confirmar) => {
@@ -260,19 +265,22 @@ function PagoEditor({ db, pago, cat, user, por, onClose, onSaved }) {
         <label>Importe<input value={borrador.importe} inputMode="decimal" onChange={(event) => set("importe", event.target.value)} onBlur={() => { const n = parseMonto(borrador.importe); if (n != null) set("importe", String(n)); }} /></label>
         <label>Moneda<select value={borrador.moneda} onChange={(event) => set("moneda", event.target.value)}><option value="ARS">Pesos</option><option value="USD">Dólares</option></select></label>
         <label>Forma<select value={borrador.tipo} onChange={(event) => set("tipo", event.target.value)}>{TIPOS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select></label>
-        <label>Empresa<select value={borrador.unidad_id} onChange={(event) => setBorrador((current) => ({ ...current, unidad_id: event.target.value, cuenta_id: "" }))}><option value="">Elegir…</option>{cat.unidades.map((u) => <option key={u.id} value={u.id}>{u.nombre || u.codigo}{u.tipo === "tercero" ? " (terceros)" : ""}</option>)}</select></label>
-        <label>Cuenta destino<select value={borrador.cuenta_id} onChange={(event) => set("cuenta_id", event.target.value)}><option value="">Sin cuenta</option>{cuentas.map((c) => <option key={c.id} value={c.id}>{[c.banco, c.alias, c.moneda].filter(Boolean).join(" · ")}</option>)}</select></label>
+        <label>Empresa que emite el recibo<select value={borrador.unidad_id} onChange={(event) => set("unidad_id", event.target.value)}><option value="">Elegir…</option>{emisoras.map((u) => <option key={u.id} value={u.id}>{u.nombre || u.codigo}</option>)}{borrador.unidad_id && !emisoras.some((u) => u.id === borrador.unidad_id) && <option value={borrador.unidad_id}>{cat.unidades.find((u) => u.id === borrador.unidad_id)?.codigo || "Otra"} (no emite recibos: elegí otra)</option>}</select></label>
+        <label>Cuenta donde entró<select value={borrador.cuenta_id} onChange={(event) => set("cuenta_id", event.target.value)}><option value="">Sin cuenta</option>{cuentas.map((c) => <option key={c.id} value={c.id}>{c.etiqueta}</option>)}</select></label>
         <label className="recibos-ancho">Nº de operación<input value={borrador.referencia} onChange={(event) => set("referencia", event.target.value)} /></label>
         {borrador.moneda === "USD" && <label>Tipo de cambio<input value={borrador.tc} inputMode="decimal" onChange={(event) => set("tc", event.target.value)} placeholder="BNA del día" /></label>}
         {borrador.tipo === "efectivo" && <label>Caja donde entró<select value={borrador.caja_id} onChange={(event) => set("caja_id", event.target.value)} disabled={!!pago.caja_id}><option value="">{cajas.length ? "Sin caja" : "No hay cajas en esa moneda"}</option>{cajas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select></label>}
       </div>
+      {tercero && <p className="muted small">Entró por la cuenta de {tercero}: la empresa es la del cliente (la que le facturó). {tercero === "SERCOB" ? "Si es de una venta sin factura (COT), no lleva recibo: queda en «MASTIN y SERCOB»." : "El recibo lo hace esa empresa y el pago aparece también en «MASTIN y SERCOB» para la orden de pago a MAS TIN."}</p>}
       <ClientePicker db={db} pago={pago} value={borrador} onPick={(row) => setBorrador((current) => ({ ...current, cliente_id: row?.id || "", cliente_nombre: row?.razon_social || "" }))} />
       {esCheque(borrador.tipo) && <ChequesForm cheques={cheques} onChange={setCheques} echeq={borrador.tipo === "echeq"} />}
+      {esCheque(borrador.tipo) && <p className="muted small">Al confirmar, {borrador.tipo === "echeq" ? "el e-cheq" : "el cheque"} queda <b>en cartera</b>: lo depositás, endosás o acreditás después en la pestaña Cheques.</p>}
+      {borrador.tipo === "efectivo" && !borrador.caja_id && !pago.caja_id && cajas.length > 0 && <p className="muted small">Sin caja elegida, el efectivo no se suma a ninguna caja (después no aparece en el cierre).</p>}
       {falta.length > 0 && <p className="muted small">Para confirmar falta {falta.join(", ")}.</p>}
       {state.error && <p className="recibos-error small" role="alert">{state.error}</p>}
       {state.aviso && <p className="quote-warn small" role="status">{state.aviso}</p>}
       <div className="recibos-botones">
-        <button type="button" className="primary" disabled={!!state.busy || falta.length > 0} onClick={() => run(true)}><Check size={16} aria-hidden="true" /> {state.busy === "Confirmando…" ? state.busy : "Confirmar: llegó al banco"}</button>
+        <button type="button" className="primary" disabled={!!state.busy || falta.length > 0} onClick={() => run(true)}><Check size={16} aria-hidden="true" /> {state.busy === "Confirmando…" ? state.busy : textoConfirmar(borrador.tipo)}</button>
         <button type="button" className="secondary" disabled={!!state.busy} onClick={() => run(false)}>{state.busy === "Guardando…" ? state.busy : "Guardar sin confirmar"}</button>
         {pago.archivo_path && <button type="button" className="secondary" disabled={!!state.busy} onClick={releer} title="La app lee el archivo de nuevo con IA"><RefreshCw size={15} aria-hidden="true" /> {state.busy === "Leyendo…" ? state.busy : "Volver a leer"}</button>}
         <button type="button" className="secondary" disabled={!!state.busy} onClick={yaTeniaRecibo}>Ya tenía recibo</button>
@@ -286,6 +294,7 @@ function PagoEditor({ db, pago, cat, user, por, onClose, onSaved }) {
 function PagoCard({ db, storage, pago, cat, user, por, open, onOpen, onClose, onSaved }) {
   const datos = leido(pago);
   const unidad = cat.unidades.find((u) => u.id === (pago.unidad_id || pago.unidad_sugerida_id));
+  const bruto = brutoDelRecibo(pago);
   const repetido = pago.duplicados.find((d) => d.motivo === "referencia_e_importe") || pago.duplicados[0];
   const verArchivo = async () => {
     if (!pago.archivo_path || !storage) return;
@@ -317,7 +326,8 @@ function PagoCard({ db, storage, pago, cat, user, por, open, onOpen, onClose, on
         {unidad && <span className="muted small"> · {unidad.codigo}</span>}
       </p>
       {pago.sugerencia_motivo && <p className="muted small recibos-motivo">{pago.sugerencia_motivo}</p>}
-      {repetido && <p className="quote-warn small">Otro pago {repetido.otro_estado ? `(${String(repetido.otro_estado).replace(/_/g, " ")})` : ""} del {day(repetido.otro_fecha)} por {fmt(repetido.otro_importe)}{repetido.otro_cliente ? ` de ${repetido.otro_cliente}` : ""}. Si es el mismo, descartalo.</p>}
+      {bruto && <p className="small recibos-bruto">Orden de pago{bruto.nroOp ? ` Nº ${bruto.nroOp}` : ""} con retenciones por <b>{fmt(bruto.retenciones)}</b>: el recibo va por el bruto{bruto.bruto ? <> (<b>{fmt(bruto.bruto)}</b> = lo cobrado + retenciones)</> : null}.</p>}
+      {repetido && <p className="quote-warn small">Otro pago {repetido.otro_estado ? `(${estadoPago(repetido.otro_estado)})` : ""} del {day(repetido.otro_fecha)} por {fmt(repetido.otro_importe)}{repetido.otro_cliente ? ` de ${repetido.otro_cliente}` : ""}. Si es el mismo, descartalo.</p>}
       {!open && <div className="recibos-botones">
         <button type="button" className="secondary" onClick={onOpen}>Revisar y confirmar</button>
         {pago.archivo_path && <button type="button" className="secondary" onClick={verArchivo}><FileText size={15} aria-hidden="true" /> Ver archivo</button>}

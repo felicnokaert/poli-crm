@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lineasDelPedido, motivoDe, resumenDe, sincronizarReclamos } from '../lib/ml-reclamos.mjs';
+import { lineasDelPedido, motivoDe, RECLAMOS_BUDGET_MS, resumenDe, sincronizarReclamos } from '../lib/ml-reclamos.mjs';
 import { variacionDe } from '../lib/etiquetas.mjs';
 import { queFaltaPreparar } from '../src/logistica/preparar.mjs';
 import { cambioInterno, filtrarReclamos, resumenReclamos, textoParaComercial } from '../src/logistica/reclamos.mjs';
@@ -178,4 +178,14 @@ test('reclamos v2: si el envío SÍ tiene reclamo de ML, se guarda el reclamo (n
   const out = await cargarManual({ http, store, tokenFor: async () => 't', accounts: [{ nickname: 'COMARG', seller_id: '9' }], envio: '111111111', quePaso: 'avisó Brenda' });
   assert.deepEqual([out.claim_id, out.reclamo_ml], ['333', true]);
   assert.equal(store.writes.upsert[0].nota, 'avisó Brenda');
+});
+
+test('reclamos: la tanda deja margen para guardar antes del corte de 60 s de Vercel (caso 03/12 21:00)', async () => {
+  assert.ok(RECLAMOS_BUDGET_MS <= 40000, 'después del tope todavía se buscan preparadores y se guarda fila por fila');
+  // Si el tope vence mientras ML contesta la primera página, no se piden más páginas de búsqueda.
+  const log = [];
+  const base = fakeHttp({ 'claims/search': { data: Array.from({ length: 50 }, (_, i) => ({ id: i + 1, status: 'opened' })) }, 'etq_escaneos?': [] }, log);
+  const http = async (url) => { if (url.includes('claims/search')) await new Promise((r) => setTimeout(r, 60)); return base(url); };
+  await sincronizarReclamos({ http, store: fakeStore(), tokenFor: async () => 't', accounts: [{ nickname: 'POLIPLAST SRL' }], deadline: Date.now() + 30 });
+  assert.equal(log.filter((u) => u.includes('claims/search')).length, 1);
 });

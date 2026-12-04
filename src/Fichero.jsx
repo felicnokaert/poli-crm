@@ -19,11 +19,8 @@ function PasosConexion({ motivo = "" }) {
     <div className="form-notice small fichero-pasos" role="note">
       <strong>Falta conectar la planilla del fichero{motivo ? ` (${motivo})` : ""}. Pasos (una sola vez):</strong>
       <ol>
-        <li>Entrá a <a href="https://console.cloud.google.com/iam-admin/serviceaccounts" target="_blank" rel="noreferrer">Google Cloud → Cuentas de servicio</a> con el proyecto «Poliplast CRM» y tocá <b>Crear cuenta de servicio</b> (nombre: «fichero-lector», sin roles).</li>
-        <li>En el mismo proyecto, habilitá la <a href="https://console.cloud.google.com/apis/library/sheets.googleapis.com" target="_blank" rel="noreferrer">API de Google Sheets</a>.</li>
-        <li>En la cuenta nueva: <b>Claves → Agregar clave → Crear clave nueva → JSON</b>. Se baja un archivo .json. No lo pegues en ningún chat.</li>
-        <li>En <a href="https://vercel.com" target="_blank" rel="noreferrer">Vercel</a> → proyecto poli-crm → Settings → Environment Variables: nombre <code>GOOGLE_SA_JSON</code>, valor = todo el contenido del archivo .json, solo <b>Production</b>. Guardá y volvé a publicar (Redeploy).</li>
-        <li>Abrí la <a href={FICHERO_PLANILLA_URL} target="_blank" rel="noreferrer">planilla del fichero</a> → <b>Compartir</b> → pegá el mail de la cuenta de servicio (termina en <code>iam.gserviceaccount.com</code>) como <b>Lector</b>.</li>
+        <li>Abrí la <a href={FICHERO_PLANILLA_URL} target="_blank" rel="noreferrer">planilla del fichero</a> → <b>Compartir</b> → agregá <code>info@grupopoliplast.com.ar</code> como <b>Lector</b>.</li>
+        <li>En <b>Administración → Cobros → Recibos emitidos</b>, volvé a conectar el Gmail de info@ (así Google le suma el permiso de leer hojas de cálculo).</li>
         <li>Volvé acá y tocá <b>Actualizar</b>.</li>
       </ol>
       <span className="muted">Solo se lee la hoja «Fichajes». La hoja «Usuarios» (PIN y rostro) nunca se lee ni se copia.</span>
@@ -78,7 +75,7 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null }) {
           <div><h2>Fichero</h2><p className="muted small">De la planilla del fichero (hoja «Fichajes»). Se copia sola cada 5 minutos{estado?.last_run_at ? ` · última: ${new Date(estado.last_run_at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}` : ""}.</p></div>
           <button type="button" className="secondary" onClick={() => copiar(true)} disabled={copiando}><RefreshCw size={15} aria-hidden="true" /> {copiando ? "Copiando…" : "Actualizar"}</button>
         </div>
-        {sinConfigurar || sinPermiso ? (esFelipe ? <PasosConexion motivo={sinPermiso ? "la cuenta de servicio no puede abrir la planilla" : ""} /> : <p className="form-notice small">Todavía no está conectado a la planilla del fichero: lo configura Felipe. Mientras tanto se ve lo último copiado.</p>) : null}
+        {sinConfigurar || sinPermiso ? (esFelipe ? <PasosConexion motivo={sinPermiso ? "info@ todavía no puede abrir la planilla" : ""} /> : <p className="form-notice small">Todavía no está conectado a la planilla del fichero: lo configura Felipe. Mientras tanto se ve lo último copiado.</p>) : null}
         {error && !sinConfigurar && !sinPermiso ? <p className="form-notice small">{error}</p> : null}
         <div className="fichero-kpis">
           <div><strong>{tablero.adentro}</strong><span>adentro ahora</span></div>

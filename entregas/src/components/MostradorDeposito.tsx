@@ -56,6 +56,7 @@ function TarjetaMostrador({ p, onListo }: { p: PedidoMostrador; onListo: (p: Ped
   const [nota, setNota] = useState('')
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  const [enviado, setEnviado] = useState('') // 4/12 (QA): confirmación clara después de contestar
   const pendiente = p.estado === 'pendiente'
 
   async function responder(todoOk: boolean) {
@@ -65,6 +66,7 @@ function TarjetaMostrador({ p, onListo }: { p: PedidoMostrador; onListo: (p: Ped
     try {
       await api.responderMostrador!(p.id, r.kind, r.lines, r.nota)
       const ahora = new Date().toISOString()
+      setEnviado(r.kind === 'ok' ? 'Todo ok enviado' : 'Faltantes enviados')
       onListo({ ...p, estado: 'respondido', updated_at: ahora, respuesta: { kind: r.kind, lines: r.lines, nota: r.nota, by: '', at: ahora } })
     } catch (e) {
       setError(mensajeError(e))
@@ -84,16 +86,19 @@ function TarjetaMostrador({ p, onListo }: { p: PedidoMostrador; onListo: (p: Ped
       <ul className="mostrador-dep-items">
         {p.lineas.map((l) => (
           <li key={l.key}>
-            <span>{cant(l.quantity)} {l.unit} × {l.name}{l.sku ? <span className="muted"> · {l.sku}</span> : null}</span>
+            <span>{cant(l.quantity)} {l.unit} × {l.name}{l.sku ? <> <span className="muted mostrador-dep-sku">· {l.sku}</span></> : null}</span>
             {faltantes && pendiente && (
               <label className="mostrador-dep-hay">Hay
-                <input className="control" type="number" inputMode="decimal" min="0" max={l.quantity} step="any" value={hay[l.key] ?? ''} placeholder={cant(l.quantity)}
-                  aria-label={`Cuánto hay de ${l.name}`} onChange={(e) => setHay((x) => ({ ...x, [l.key]: e.target.value }))} />
+                <input className="control" type="number" inputMode="decimal" min="0" max={l.quantity} step="any" value={hay[l.key] ?? ''}
+                  aria-label={`Cuánto hay de ${l.name} (se pidieron ${cant(l.quantity)})`} onChange={(e) => setHay((x) => ({ ...x, [l.key]: e.target.value }))} />
+                <span className="muted mostrador-dep-de">de {cant(l.quantity)}</span>
               </label>
             )}
           </li>
         ))}
       </ul>
+      {faltantes && pendiente && <div className="muted small">Poné cuánto hay solo de lo que falta. Lo que dejes vacío es que está todo.</div>}
+      {enviado && <div className="mostrador-dep-ok" role="status"><Check size={15} aria-hidden="true" /> {enviado} a {p.vendedor || 'el comercial'}</div>}
       {!pendiente && p.respuesta && <div className="small">{resumenRespuesta(p)}{p.respuesta.nota ? ` · «${p.respuesta.nota}»` : ''}</div>}
       {error && <div className="mostrador-dep-error" role="alert">{error}</div>}
       {pendiente && (

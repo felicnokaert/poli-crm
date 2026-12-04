@@ -105,22 +105,23 @@ function sonar(tipo) {
   } catch (e) { /* sin audio */ }
 }
 const opcionesSku = (l) => (Array.isArray(l.sku_options) ? l.sku_options.filter(Boolean) : []);
-const lineasTxt = (ls) => (ls || []).map((l) => (l.sku || (opcionesSku(l).length > 1 ? 'VARIOS SKU' : 'SIN SKU')) + ' × ' + l.qty).join(' · ');
+const lineasTxt = (ls) => (ls || []).map((l) => (l.sku || (opcionesSku(l).length > 1 ? 'VARIOS CÓDIGOS' : 'SIN CÓDIGO')) + ' × ' + l.qty).join(' · ');
 /* link a la publicación en Mercado Libre a partir del número (MLA123 → articulo.mercadolibre.com.ar/MLA-123) */
 const linkML = (item) => { const m = /^([A-Z]{3})(\d+)$/.exec(String(item || '')); return m ? 'https://articulo.mercadolibre.' + (m[1] === 'MLA' ? 'com.ar' : 'com') + '/' + m[1] + '-' + m[2] : null; };
 
 /* seguimiento: por cada producto, SKU × cantidad, título y la publicación con su link */
-function Publicaciones({ lineas }) {
+function Publicaciones({ lineas, sinLink = false }) {
   if (!lineas || !lineas.length) return <div className="etq-lineas">Sin datos todavía</div>;
   return (
     <div className="etq-pubs">
       {lineas.map((l, i) => (
         <div key={i} className="etq-pub">
-          <div className="etq-lineas"><b>{l.sku || (opcionesSku(l).length > 1 ? 'Varios SKU posibles' : 'SIN SKU')}</b> × {l.qty}</div>
+          <div className="etq-lineas"><b>{l.sku || (opcionesSku(l).length > 1 ? 'Varios códigos posibles' : 'SIN CÓDIGO')}</b> × {l.qty}</div>
           {!l.sku && opcionesSku(l).length > 1 && <div className="etq-meta">Puede ser: {opcionesSku(l).join(' · ')}</div>}
           {l.description && <div className="etq-tit">{l.description}</div>}
           {l.variacion && <div className="etq-variacion">Ojo, elegido: <b>{l.variacion}</b></div>}
-          {l.item_id && (linkML(l.item_id)
+          {/* 4/12 (QA): el operario no necesita ir a la publicación de Mercado Libre */}
+          {l.item_id && !sinLink && (linkML(l.item_id)
             ? <a className="etq-link" href={linkML(l.item_id)} target="_blank" rel="noopener noreferrer">{l.item_id} ↗</a>
             : <span className="etq-meta">{l.item_id}</span>)}
         </div>
@@ -132,7 +133,7 @@ function Publicaciones({ lineas }) {
 const TABS_ETQ = [['escanear', 'Escanear'], ['pendientes', 'Pendientes'], ['historial', 'Hecho'], ['devoluciones', 'Devoluciones'], ['reclamos', 'Reclamos'], ['cortes', 'Cortes'], ['historico', 'Histórico']];
 
 /** Props: persona y deposito (quién sos de la app), admin ({nombre, pin} de la sesión de la app o null), productividad (permiso), tabs (ids permitidos). */
-export default function Etiquetas({ persona = '', deposito = '', admin: adminApp = null, productividad = false, tabs = null, verMails = false }) {
+export default function Etiquetas({ persona = '', deposito = '', admin: adminApp = null, productividad = false, tabs = null, verMails = false, operario = false }) {
   setIdentidad({ persona, deposito, admin: adminApp });
   VER_PRODUCTIVIDAD = !!productividad;
   const visibles = TABS_ETQ.filter(([id]) => !tabs || tabs.includes(id));
@@ -294,9 +295,12 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
 
   return (
     <section className="panel logi-dosif logi-etq etq-root">
-      <div className="panel-head">
-        <div><h2>{(TABS_ETQ.find(([id]) => id === tab) || TABS_ETQ[0])[1]}</h2></div>
-      </div>
+      {/* 4/12 (QA): con pestañas, el título repetía el nombre de la pestaña («Escanear» dos veces) */}
+      {visibles.length <= 1 && (
+        <div className="panel-head">
+          <div><h2>{(TABS_ETQ.find(([id]) => id === tab) || TABS_ETQ[0])[1]}</h2></div>
+        </div>
+      )}
       {visibles.length > 1 && (
         <div className="segmented logi-tabs" role="tablist" aria-label="Etiquetas">
           {visibles.map(([id, l]) => <button type="button" key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'selected' : ''} onClick={() => setTab(id)}>{l}</button>)}
@@ -321,12 +325,12 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
         {enCola > 0 && <div className="etq-banner cola" role="status">📶 {enCola} escaneo{enCola === 1 ? '' : 's'} guardado{enCola === 1 ? '' : 's'} sin conexión: se envían solos apenas vuelva internet.</div>}
         <div key={tab} className="dz-vista">
           {tab === 'escanear' && <Escanear por={por} escanear={escanear} ultimo={ultimo} hoyCant={deHoy.length} cerrarUltimo={() => setUltimo(null)} />}
-          {tab === 'pendientes' && <Pendientes porId={porId} escaneos={escaneos} avisar={avisar} admin={admin} />}
+          {tab === 'pendientes' && <Pendientes porId={porId} escaneos={escaneos} avisar={avisar} admin={admin} operario={operario} />}
           {tab === 'devoluciones' && <Devoluciones avisar={avisar} />}
           {tab === 'reclamos' && <Reclamos avisar={avisar} />}
-          {tab === 'cortes' && <Cortes admin={admin} avisar={avisar} verMails={verMails} />}
+          {tab === 'cortes' && <Cortes admin={admin} avisar={avisar} verMails={verMails} operario={operario} />}
           {tab === 'historico' && <Historico />}
-          {tab === 'historial' &&<Historial por={por} canceladas={canceladas} escaneos={escaneos} admin={admin} recargar={recargar} avisar={avisar} escanear={escanear} />}
+          {tab === 'historial' &&<Historial por={por} canceladas={canceladas} escaneos={escaneos} admin={admin} recargar={recargar} avisar={avisar} escanear={escanear} operario={operario} />}
         </div>
       </div>
 
@@ -362,10 +366,21 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
 }
 
 /* ---------------- pantalla: escanear ---------------- */
+/* En la compu (mouse, no dedo) se escanea con la pistola lectora: el cursor tiene que estar siempre en el N° de envío. */
+const conPistola = () => { try { return window.matchMedia('(pointer: fine)').matches && !window.matchMedia('(pointer: coarse)').matches; } catch { return false; } };
+
 function Escanear({ por, escanear, ultimo, hoyCant, cerrarUltimo }) {
   const [camara, setCamara] = useState(false);
   const [manual, setManual] = useState('');
   const [ocup, setOcup] = useState(false);
+  const inputRef = useRef(null);
+  // 4/12 (QA): foco automático al abrir y de vuelta después de cada lectura (si no hay una ventana abierta).
+  const enfocar = useCallback(() => {
+    if (!conPistola() || !inputRef.current) return;
+    if (document.querySelector('.dz-overlay')) return;
+    inputRef.current.focus({ preventScroll: true });
+  }, []);
+  useEffect(() => { const t = setTimeout(enfocar, 60); return () => clearTimeout(t); }, [enfocar, por, ultimo, ocup]);
 
   const enviarManual = async (e) => {
     e.preventDefault();
@@ -383,7 +398,7 @@ function Escanear({ por, escanear, ultimo, hoyCant, cerrarUltimo }) {
           ? <Camara onLeer={alLeer} onCerrar={() => setCamara(false)} />
           : <button type="button" className="dz-btn dz-primary etq-cam-btn" disabled={!por} onClick={() => setCamara(true)}>📷 Escanear con la cámara</button>}
         <form className="etq-manual" onSubmit={enviarManual}>
-          <input className="dz-inp" inputMode="numeric" autoComplete="off" placeholder="o escribí el N° de envío" aria-label="Número de envío" value={manual} onChange={(e) => setManual(e.target.value)} />
+          <input ref={inputRef} className="dz-inp" inputMode="numeric" autoComplete="off" placeholder="o escribí el N° de envío" aria-label="Número de envío" value={manual} onChange={(e) => setManual(e.target.value)} />
           <button type="submit" className="dz-btn dz-secondary etq-ok" disabled={ocup || !por}>{ocup ? '…' : 'Cargar'}</button>
         </form>
         {!por && <div className="dz-muted">Elegí quién sos arriba para empezar.</div>}
@@ -410,7 +425,7 @@ function Resultado({ r, cerrar }) {
       {r.envio && <div className="etq-num">{r.envio}</div>}
       {r.tipo === 'dup' && <div className="etq-lineas">La escaneó {r.por} a las {r.hora}. No se suma de nuevo.{r.estadoPrev === 'cancelado' ? ' (estaba cancelada)' : ''}</div>}
       {r.lineas && r.lineas.length > 0 && <div className="etq-lineas">{lineasTxt(r.lineas)}</div>}
-      {r.aviso === 'sku_faltante' && <div className="etq-alerta">Falta el SKU en Mercado Libre. Avisá a Diego.</div>}
+      {r.aviso === 'sku_faltante' && <div className="etq-alerta">Falta el código (SKU) en Mercado Libre. Avisá a Diego.</div>}
       {r.aviso === 'sin_datos' && <div className="etq-alerta">Etiqueta nueva: el sistema todavía no la tiene. Quedó guardada igual.</div>}
       {(r.tipo === 'full' || r.tipo === 'devfull') && <div className="etq-alerta">No se guardó como despacho. {r.tipo === 'devfull' ? 'Cargala' : 'Si llegó de vuelta de Mercado Libre, cargala'} en <b>Etiquetas → Devoluciones</b>.</div>}
       {r.msg && <div className="etq-lineas">{r.msg}</div>}
@@ -525,7 +540,7 @@ function usePendientesCrm(porId) {
   return { datos, err, act, cargar, descs, actualizando };
 }
 
-function Pendientes({ porId, escaneos, avisar, admin = null }) {
+function Pendientes({ porId, escaneos, avisar, admin = null, operario = false }) {
   const { datos, err, act, cargar, descs, actualizando } = usePendientesCrm(porId);
   const [filtroTipo, setFiltroTipo] = useState('');
   // 02/12 (Felipe): filtros por cuenta y por preparador, que valen para la lista y para «Qué falta preparar».
@@ -585,7 +600,7 @@ function Pendientes({ porId, escaneos, avisar, admin = null }) {
       </div>
       {verPreparar ? <QueFaltaPreparar envios={paraPreparar} hechos={porId} lineasPor={descs} admin={admin} avisar={avisar} vacio /> : (<>
       <div className="etq-admin-fila">
-        <input className="dz-inp" type="search" placeholder="Buscar por envío, SKU, producto o cuenta" aria-label="Buscar en pendientes" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <input className="dz-inp" type="search" placeholder="Buscar por envío, código, producto o cuenta" aria-label="Buscar en pendientes" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <button type="button" className="dz-btn dz-secondary" aria-label="Buscar con la cámara" title="Buscar con la cámara (solo busca, no escanea)" onClick={() => setCamBusca((v) => !v)}>📷</button>
       </div>
       {camBusca && (
@@ -596,7 +611,7 @@ function Pendientes({ porId, escaneos, avisar, admin = null }) {
       )}
       {alertasSku.length > 0 && (
         <div className="dz-card etq-alerta-box">
-          <div className="dz-label">⚠ Falta el SKU en Mercado Libre</div>
+          <div className="dz-label">⚠ Falta el código (SKU) en Mercado Libre</div>
           {alertasSku.map((s) => (
             <div key={s.id} className="etq-fila"><span className="etq-env">{s.id}</span><span>{(s.lines || []).filter((l) => !l.sku && opcionesSku(l).length < 2).map((l) => (l.item_id || 'publicación') + ' × ' + l.qty).join(' · ')}</span></div>
           ))}
@@ -610,7 +625,7 @@ function Pendientes({ porId, escaneos, avisar, admin = null }) {
             <div key={s.id} className="dz-card etq-item">
               {limiteDespacho(s.dispatch_by) && <div className={'etq-limite ' + limiteDespacho(s.dispatch_by).nivel}>{limiteDespacho(s.dispatch_by).nivel === 'vencido' ? '⏰ Venció: ' : 'Despachar antes de '}{limiteDespacho(s.dispatch_by).txt}</div>}
               <div className="etq-item-top"><span className="etq-env">{s.id}</span><span>{tipoEnvio(s.logistic_type) && <span className="etq-emp etq-log">{tipoEnvio(s.logistic_type)}</span>} {s.account && <span className="etq-emp">{s.account}</span>}</span></div>
-              <Publicaciones lineas={descs[s.id] || s.lines} />
+              <Publicaciones lineas={descs[s.id] || s.lines} sinLink={operario} />
             </div>
           ))}
         </div>
@@ -789,7 +804,7 @@ export function QueFaltaPreparar({ envios, hechos, lineasPor, admin, avisar, vac
 }
 
 /* ---------------- pantalla: hecho (historial) + carga masiva de respaldo + borrado de administrador ---------------- */
-function Historial({ por, canceladas, escaneos, admin, recargar, avisar, escanear }) {
+function Historial({ por, canceladas, escaneos, admin, recargar, avisar, escanear, operario = false }) {
   const confirm = useConfirm();
   const [masivo, setMasivo] = useState('');
   const [prog, setProg] = useState(null);
@@ -827,12 +842,6 @@ function Historial({ por, canceladas, escaneos, admin, recargar, avisar, escanea
   const listaPag = usePaged(lista, 25, filtro);
   return (
     <div className="dz-wrap etq-pad0">
-      <div className="dz-panel">
-        <div className="dz-label">Carga masiva (respaldo)</div>
-        <div className="dz-muted">Pegá varios números de envío (uno por línea, o separados por coma). Se procesan de a uno, con las mismas reglas.</div>
-        <textarea className="dz-inp etq-area" rows={4} placeholder={'48485907441\n48577159608'} value={masivo} onChange={(e) => setMasivo(e.target.value)} />
-        <button type="button" className="dz-btn dz-primary" disabled={!!prog || !masivo.trim()} onClick={cargarMasivo}>{prog ? 'Cargando ' + prog.n + ' de ' + prog.de + '…' : 'Cargar lista'}</button>
-      </div>
       <div className="etq-admin-fila">
         <input className="dz-inp" placeholder="Buscar por número o nombre" aria-label="Buscar" value={filtro} onChange={(e) => setFiltro(e.target.value)} />
       </div>
@@ -842,8 +851,8 @@ function Historial({ por, canceladas, escaneos, admin, recargar, avisar, escanea
             <div key={e.envio} className={'dz-card etq-item' + (e.estado === 'cancelado' || canceladas.includes(e.envio) ? ' canc' : '')}>
               <div className="etq-item-top"><span className="etq-env">{e.envio}</span><span className="etq-meta">{e.por} · {hhmm(e.creado)}{e.estado === 'cancelado' ? ' · CANCELADO' : ''}</span></div>
               <div>{e.cuenta && <span className="etq-emp">{e.cuenta}</span>} {e.deposito && <span className="etq-emp">{e.deposito}</span>}</div>
-              <Publicaciones lineas={e.lineas} />
-              {e.aviso === 'sku_faltante' && <div className="etq-alerta">Falta SKU en Mercado Libre</div>}
+              <Publicaciones lineas={e.lineas} sinLink={operario} />
+              {e.aviso === 'sku_faltante' && <div className="etq-alerta">Falta el código (SKU) en Mercado Libre</div>}
               {canceladas.includes(e.envio) && <div className="etq-alerta">⚠ Cancelada después de escanearse: no despachar</div>}
               {!admin && e.por === por && Date.now() - new Date(e.creado).getTime() < 10 * 60000 && <button type="button" className="dz-link dz-link-chico" onClick={() => deshacer(e.envio)}>Deshacer (me equivoqué)</button>}
               {admin && <button type="button" className="dz-link dz-link-chico" onClick={() => borrar(e.envio)}>Borrar</button>}
@@ -852,6 +861,15 @@ function Historial({ por, canceladas, escaneos, admin, recargar, avisar, escanea
         </div>
       )}
       <Pager paged={listaPag} label="escaneos" />
+      {/* 4/12 (QA): la carga masiva es un respaldo de Diego: al final, plegada y nunca para el operario. */}
+      {!operario && (
+        <details className="dz-panel etq-masivo" open={!!prog}>
+          <summary className="dz-label">Carga masiva (respaldo)</summary>
+          <div className="dz-muted">Pegá varios números de envío (uno por línea, o separados por coma). Se procesan de a uno, con las mismas reglas.</div>
+          <textarea className="dz-inp etq-area" rows={4} placeholder={'48485907441\n48577159608'} value={masivo} onChange={(e) => setMasivo(e.target.value)} />
+          <button type="button" className="dz-btn dz-primary" disabled={!!prog || !masivo.trim()} onClick={cargarMasivo}>{prog ? 'Cargando ' + prog.n + ' de ' + prog.de + '…' : 'Cargar lista'}</button>
+        </details>
+      )}
     </div>
   );
 }
@@ -1097,7 +1115,7 @@ function Historico() {
 
 const iso = (y, m, d) => y + '-' + pad(m + 1) + '-' + pad(d);
 
-function Cortes({ admin, avisar, verMails = false }) {
+function Cortes({ admin, avisar, verMails = false, operario = false }) {
   const [cortes, setCortes] = useState(null);
   const [cal, setCal] = useState({});
   const [mes, setMes] = useState(() => { const h = new Date(); return { y: h.getFullYear(), m: h.getMonth() }; });
@@ -1161,7 +1179,10 @@ function Cortes({ admin, avisar, verMails = false }) {
       <div className="dz-panel">
         <div className="dz-label">Horarios de corte</div>
         <div className="dz-muted">A cada hora de corte, Diego recibe un mail con lo que falta escanear (solo los días con corte).</div>
-        <div className="dz-chips">{cortes.map((h) => <span key={h} className="dz-chip on etq-corte">{pad(h)}:00{admin && <button type="button" aria-label={'Quitar corte de las ' + h} onClick={() => quitarCorte(h)}>✕</button>}</span>)}{!cortes.length && <span className="dz-muted">Sin cortes.</span>}</div>
+        {/* 4/12 (QA): sin permiso de editar, las horas van como texto (los chips parecían botones) */}
+        {admin
+          ? <div className="dz-chips">{cortes.map((h) => <span key={h} className="dz-chip on etq-corte">{pad(h)}:00<button type="button" aria-label={'Quitar corte de las ' + h} onClick={() => quitarCorte(h)}>✕</button></span>)}{!cortes.length && <span className="dz-muted">Sin cortes.</span>}</div>
+          : <div className="etq-cortes-txt">{cortes.length ? cortes.map((h) => pad(h) + ':00').join(' · ') : 'Sin cortes.'}</div>}
         {admin && (
           <div className="etq-manual">
             <input className="dz-inp" inputMode="numeric" placeholder="Agregar hora (0 a 23)" aria-label="Nueva hora de corte" value={nuevo} onChange={(e) => setNuevo(e.target.value)} />
@@ -1169,8 +1190,9 @@ function Cortes({ admin, avisar, verMails = false }) {
           </div>
         )}
       </div>
-      {/* 30/11 (Diego): colecta 13:00 y Flex 14:00, editables. Lo que llega después del último corte se prepara hasta esa hora y sale hoy. */}
-      <div className="dz-panel">
+      {/* 30/11 (Diego): colecta 13:00 y Flex 14:00, editables. Lo que llega después del último corte se prepara hasta esa hora y sale hoy.
+          4/12 (QA): horario de despacho y calendario son de Diego: solo con sesión de administrador. */}
+      {admin && <div className="dz-panel">
         <div className="dz-label">Horario de despacho</div>
         <div className="dz-muted">Lo que llega después del último corte se prepara hasta que pasa la colecta o la Flex y sale ese mismo día; lo que llega después, al primer corte del día siguiente.</div>
         <div className="etq-despacho">
@@ -1184,8 +1206,8 @@ function Cortes({ admin, avisar, verMails = false }) {
             </label>
           ))}
         </div>
-      </div>
-      <div className="dz-panel">
+      </div>}
+      {admin && <div className="dz-panel">
         <div className="etq-cal-top">
           <button type="button" className="dz-chip" aria-label="Mes anterior" onClick={() => setMes((x) => (x.m === 0 ? { y: x.y - 1, m: 11 } : { y: x.y, m: x.m - 1 }))}>‹</button>
           <div className="dz-h2">{MESES[mes.m]} {mes.y}</div>
@@ -1206,8 +1228,8 @@ function Cortes({ admin, avisar, verMails = false }) {
           <span><i className="etq-dia sin" /> Sin corte</span>
           <span><i className="etq-dia feriado" /> Feriado</span>
         </div>
-        {admin && <div className="dz-muted">Tocá un día para cambiarlo: Normal → Con corte → Sin corte → Feriado.</div>}
-      </div>
+        <div className="dz-muted">Tocá un día para cambiarlo: Normal → Con corte → Sin corte → Feriado.</div>
+      </div>}
       {/* 28/11 (Felipe): solo en la sesión de Diego y solo los últimos 10. */}
       {verMails && <div className="dz-panel">
         <div className="dz-label">Últimos 10 mails que te llegaron</div>

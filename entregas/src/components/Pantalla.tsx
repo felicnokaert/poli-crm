@@ -71,12 +71,13 @@ export function Pantalla({ incrustado = false }: { incrustado?: boolean } = {}) 
       </header>
       {error && <div className="pantalla-error">{error}</div>}
       <div className="pantalla-cifras">
-        <div className="verde"><b>{cargando ? '·' : salieron}</b><span>Salieron hoy</span></div>
-        <div className={para.length ? 'rojo' : 'verde'}><b>{cargando ? '·' : para.length}</b><span>Para despachar</span></div>
-        <div className={frenados.length ? 'ambar' : 'verde'}><b>{cargando ? '·' : frenados.length}</b><span>Frenados</span></div>
-        <div className={problemas.length ? 'rojo' : 'verde'}><b>{cargando ? '·' : problemas.length}</b><span>Con problema</span></div>
-        <div className={etq && etq.vencidas ? 'rojo' : etq && etq.pendientes.length ? 'ambar' : 'verde'}><b>{etq ? etq.pendientes.length : '·'}</b><span>Etiquetas por despachar</span></div>
-        <div className="verde"><b>{etq ? etq.escaneadasHoy : '·'}</b><span>Etiquetas escaneadas hoy</span></div>
+        <div className="verde"><b>{cargando ? '…' : salieron}</b><span>Salieron hoy</span></div>
+        <div className={para.length ? 'rojo' : 'verde'}><b>{cargando ? '…' : para.length}</b><span>Para despachar</span></div>
+        <div className={frenados.length ? 'ambar' : 'verde'}><b>{cargando ? '…' : frenados.length}</b><span>Frenados</span></div>
+        <div className={problemas.length ? 'rojo' : 'verde'}><b>{cargando ? '…' : problemas.length}</b><span>Con problema</span></div>
+        {/* 4/12 (QA): sin el servidor de etiquetas se ve «—» y «sin conexión» (antes un «·» verde que parecía un 0) */}
+        <div className={!etq ? 'sin-dato' : etq.vencidas ? 'rojo' : etq.pendientes.length ? 'ambar' : 'verde'}><b>{etq ? etq.pendientes.length : etqError ? '—' : '…'}</b><span>Etiquetas por despachar</span>{!etq && etqError && <small className="pantalla-sin-con">sin conexión</small>}</div>
+        <div className={etq ? 'verde' : 'sin-dato'}><b>{etq ? etq.escaneadasHoy : etqError ? '—' : '…'}</b><span>Etiquetas escaneadas hoy</span>{!etq && etqError && <small className="pantalla-sin-con">sin conexión</small>}</div>
       </div>
       <div className="pantalla-cols">
         <section>

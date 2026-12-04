@@ -86,25 +86,28 @@ export function Empty({ icono: Icono, titulo, children }: { icono: LucideIcon; t
   )
 }
 
-export function Modal({ titulo, subtitulo, onClose, children, pie }: {
+export function Modal({ titulo, subtitulo, onClose, children, pie, enfocarCampo = true }: {
   titulo: string
   subtitulo?: ReactNode
   onClose: () => void
   children: ReactNode
   pie?: ReactNode
+  /** false: no pone el cursor en el primer campo (en el celular abría el teclado o el calendario sin pedirlo). */
+  enfocarCampo?: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', tecla)
     const previo = document.activeElement as HTMLElement | null
-    ref.current?.querySelector<HTMLElement>('input, select, textarea, button.opcion')?.focus()
+    if (enfocarCampo) ref.current?.querySelector<HTMLElement>('input, select, textarea, button.opcion')?.focus()
+    else ref.current?.focus()
     return () => { window.removeEventListener('keydown', tecla); previo?.focus?.() }
-  }, [onClose])
+  }, [onClose, enfocarCampo])
   // Se dibuja directo en <body>: dentro de la página, una animación con transform la dejaba fuera de la pantalla en el celular.
   return createPortal(
     <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={titulo} ref={ref}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label={titulo} ref={ref} tabIndex={-1}>
         <div className="modal-head">
           <div style={{ flex: 1 }}>
             <h2>{titulo}</h2>

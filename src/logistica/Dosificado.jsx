@@ -141,7 +141,7 @@ export default function Dosificado({ tab: tabApp = '', onTab = null, persona = '
       {estado === 'ok' && (
         <div key={tab} className="dz-vista">
           {/* 02/12 (Diego): para cargar, solo lo tildado «Dosificado» en Stock → Clasificar (lo destildado nunca) */}
-          {tab === 'cargar' && <Cargar catalogo={typeof skuFiltro === 'function' ? catalogo.filter((c) => skuFiltro(c.sku)) : catalogo} cfg={cfg} avisar={avisar} guardarEnCatalogo={guardarEnCatalogo} irKits={(sku) => { setKitEditor({ sku: sku || '' }); setTab('kits'); }} irRegistros={() => setTab('registros')} />}
+          {tab === 'cargar' && <Cargar identidadApp={persona && deposito ? { persona, deposito } : null} catalogo={typeof skuFiltro === 'function' ? catalogo.filter((c) => skuFiltro(c.sku)) : catalogo} cfg={cfg} avisar={avisar} guardarEnCatalogo={guardarEnCatalogo} irKits={(sku) => { setKitEditor({ sku: sku || '' }); setTab('kits'); }} irRegistros={() => setTab('registros')} />}
           {tab === 'registros' && <Registros avisar={avisar} cfg={cfg} admin={!!adminSes} adminSes={adminSes} />}
           {tab === 'resumen' && <Resumen avisar={avisar} cfg={cfg} catalogo={catalogo} admin={!!adminSes} />}
           {tab === 'stock' && <React.Suspense fallback={<Splash texto="Cargando stock de kits" />}><StockKits /></React.Suspense>}
@@ -174,7 +174,7 @@ function useBusqueda(catalogo, soloSimples) {
 }
 
 /* ---------------- pantalla: cargar (guardado automático en vivo) ---------------- */
-function Cargar({ catalogo, cfg, avisar, guardarEnCatalogo, irKits, irRegistros }) {
+function Cargar({ identidadApp = null, catalogo, cfg, avisar, guardarEnCatalogo, irKits, irRegistros }) {
   const confirm = useConfirm();
   const [otroOperario, setOtroOperario] = useState(null);
   const [deposito, setDeposito] = useState(() => { const d = getDeposito() || lsGet('dosif_deposito', ''); return cfg.depositos.includes(d) ? d : ''; });
@@ -372,12 +372,15 @@ function Cargar({ catalogo, cfg, avisar, guardarEnCatalogo, irKits, irRegistros 
   const guardando = lineas.some((l) => l.estado === 'guardando' || (l.estado === 'pendiente' && !faltaHdr));
   const incompletas = lineas.some((l) => l.estado === 'borrador');
   const totalUni = lineas.reduce((a, l) => a + n0(l.cant), 0);
+  const conError = lineas.filter((l) => l.estado === 'error').length;
+  // 4/12 (QA expedición): si la app ya muestra arriba «Marcos · Villa Domínico · Cambiar», no se repite acá.
+  const igualQueLaApp = !!identidadApp && identidadApp.deposito === deposito && identidadApp.persona === operario && fecha === hoyISO();
 
   if (cargando) return <div className="dz-wrap"><div className="dz-centro-bloque"><Splash texto="Retomando tu planilla" /></div></div>;
 
   return (
     <div className="dz-wrap">
-      {!faltaHdr && !editHdr ? (
+      {!faltaHdr && !editHdr && igualQueLaApp ? null : !faltaHdr && !editHdr ? (
         <div className="dz-panel dz-hdr-res">
           <div className="dz-hdr-txt"><b>{deposito}</b><span>· {operario}</span>{fecha !== hoyISO() && <span className="dz-badge">{fechaAR(fecha)}</span>}</div>
           <button type="button" className="dz-link" onClick={() => setEditHdr(true)}>Cambiar</button>
@@ -441,6 +444,12 @@ function Cargar({ catalogo, cfg, avisar, guardarEnCatalogo, irKits, irRegistros 
             {hayError ? '⚠ Hay líneas sin guardar' : esperandoHdr ? '⚠ Falta depósito u operario' : guardando ? 'Guardando…' : incompletas ? 'Completá las líneas marcadas' : guardadas ? '● Guardado en vivo' : 'Se guarda solo'}
           </span>
         </div>
+        {conError > 0 && (
+          <div className="dz-aviso dz-aviso-err" role="alert">
+            <span>{conError === 1 ? 'Una línea no se guardó' : conError + ' líneas no se guardaron'}: puede ser la señal. Tocá «Reintentar» y no cierres esta pantalla hasta que diga «Guardado».</span>
+            <button type="button" className="dz-btn dz-primary dz-sm" onClick={reintentarTodas}>Reintentar</button>
+          </div>
+        )}
         {faltaHdr && lineas.length > 0 && <div className="dz-aviso">Elegí {!deposito ? 'el depósito' : 'quién dosifica'} para que empiece a guardarse solo.</div>}
         {!lineas.length && <div className="dz-vacio">Buscá un kit o producto y tocalo para sumarlo. Cada línea se guarda sola apenas la completás.</div>}
         <div className="dz-lista dz-lista-compacta">
@@ -451,15 +460,16 @@ function Cargar({ catalogo, cfg, avisar, guardarEnCatalogo, irKits, irRegistros 
             return (
               <div key={l.key} className={'dz-item ' + l.estado}>
                 <div className="dz-item-main">
-                  <div className="dz-item-sku">
-                    <span className="dz-sku">{l.sku}</span>
-                    {kit && <button type="button" className="dz-badge dz-badge-btn" aria-expanded={!!abiertas[l.key]} onClick={() => setAbiertas((a) => ({ ...a, [l.key]: !a[l.key] }))}>KIT {abiertas[l.key] ? '▴' : '▾'}</button>}
-                  </div>
-                  <div className="dz-item-desc" title={l.descripcion}>{l.descripcion}</div>
+                  <div className="dz-item-sku"><span className="dz-sku">{l.sku}</span></div>
                 </div>
                 <input className="dz-qty" data-qty={l.key} inputMode="decimal" placeholder="Cant." aria-label={'Cantidad de ' + l.sku} value={l.cant} onChange={(e) => editar(l.key, 'cant', e.target.value)} />
                 <button type="button" className={'dz-mark ' + l.estado} title={ayuda} aria-label={ayuda} onClick={() => { if (l.estado === 'error') programar(l.key); }}>{marca}</button>
                 <button type="button" className="dz-x" onClick={() => quitar(l.key)} aria-label={'Quitar ' + l.sku}>✕</button>
+                {/* 4/12 (QA): el nombre y la presentación en su propio renglón a todo el ancho (10 kg y 20 kg se distinguen) */}
+                <div className="dz-item-desc">
+                  {kit && <button type="button" className="dz-badge dz-badge-btn" aria-expanded={!!abiertas[l.key]} aria-label={(abiertas[l.key] ? 'Ocultar' : 'Ver') + ' qué lleva el kit'} onClick={() => setAbiertas((a) => ({ ...a, [l.key]: !a[l.key] }))}>KIT <span aria-hidden="true">{abiertas[l.key] ? '▴' : '▾'}</span></button>}
+                  <span className="dz-item-desc-txt" title={l.descripcion}>{l.descripcion}</span>
+                </div>
                 {kit && abiertas[l.key] && <div className="dz-item-receta">{(l.componentes || []).map((c, i) => <span key={i}>{c.descripcion} <b>{qTxt(c.kg, c)}</b></span>)}</div>}
               </div>
             );
@@ -467,7 +477,7 @@ function Cargar({ catalogo, cfg, avisar, guardarEnCatalogo, irKits, irRegistros 
         </div>
       </div>
 
-      {lineas.length > 0 && <div className="dz-panel dz-resumen-vivo"><div><span className="dz-label">Esta planilla</span><div><b>{lineas.length}</b> líneas · <b>{fmt(totalUni)}</b> unidades · {guardadas} guardadas</div></div></div>}
+      {lineas.length > 0 && <div className="dz-panel dz-resumen-vivo"><div><span className="dz-label">Esta planilla</span><div><b>{lineas.length}</b> {lineas.length === 1 ? 'línea' : 'líneas'} · <b>{fmt(totalUni)}</b> {totalUni === 1 ? 'unidad' : 'unidades'} · {guardadas} {guardadas === 1 ? 'guardada' : 'guardadas'}</div>{igualQueLaApp && <button type="button" className="dz-link" onClick={() => setEditHdr(true)}>Otra fecha</button>}</div></div>}
       <div className="dz-fila-btns">
         <button type="button" className="dz-btn dz-secondary dz-sm" onClick={nuevaPlanilla}>＋ Planilla nueva</button>
         <button type="button" className="dz-btn dz-secondary dz-sm" onClick={irRegistros}>Ver registros →</button>

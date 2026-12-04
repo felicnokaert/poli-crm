@@ -31,6 +31,8 @@ import { foamContext, foamFor } from "./assistant-foam.mjs";
 import { AssistantSpray } from "./AssistantSpray.jsx";
 import { sprayContext, sprayFor } from "./assistant-spray.mjs";
 import { asksProductHub, findInHub, productHubContext } from "./product-hub.mjs";
+import { suppliersContext } from "./suppliers.mjs";
+import { loadSupplierBook } from "./supplier-store.js";
 import { loadProductHub } from "./product-hub-data.js";
 import { extraContext, invoiceLine, invoiceNumbersOf, purchaseLine, purchaseNameWords, purchaseSummary, rivalsFor } from "./assistant-extra.mjs";
 
@@ -460,8 +462,10 @@ export function PoliAgents({ turn, showCost = false }) {
   );
 }
 
-export function AssistantWindow({ supabase, clients = [], workspace = {}, firstName = "", isAdmin = false, onClose, onAction = null, rapypClients = null }) {
+export function AssistantWindow({ supabase, clients = [], workspace = {}, firstName = "", isAdmin = false, onClose, onAction = null, rapypClients = null, seed = null }) {
   const [query, setQuery] = useState("");
+  // 4/12: otra pantalla (Compras → Buscar nuevos) deja una pregunta escrita; la persona la revisa y aprieta Enter.
+  useEffect(() => { if (seed?.question) setQuery(seed.question); }, [seed]);
   const inputRef = useRef(null);
   const [showAll, setShowAll] = useState(false);
   const { result, guides, competitors, docs: techDocs } = useKnowledge(supabase, query, { clients });
@@ -530,6 +534,14 @@ export function AssistantWindow({ supabase, clients = [], workspace = {}, firstN
     if (!supabase?.from) return Promise.resolve(null);
     if (!hubRef.current) hubRef.current = loadProductHub(supabase).catch(() => { hubRef.current = null; return null; });
     return hubRef.current;
+  };
+  // 4/12: libreta de proveedores (Compras → Proveedores) para el agente Compras. Se lee una vez, con tope de 3 s para no
+  // demorar la respuesta; suppliersContext devuelve "" si la pregunta no es de proveedores ni nombra a uno.
+  const suppliersRef = useRef(null);
+  const supplierBook = () => {
+    if (!supabase?.from) return Promise.resolve(null);
+    if (!suppliersRef.current) suppliersRef.current = loadSupplierBook(supabase).then((data) => data.book).catch(() => { suppliersRef.current = null; return null; });
+    return Promise.race([suppliersRef.current, new Promise((resolve) => { setTimeout(() => resolve(null), 3000); })]);
   };
   const wantsMl = wantsImprove || wantsCompetition || wantsEconomics;
   const [mlOn, setMlOn] = useState(false);
@@ -622,12 +634,13 @@ export function AssistantWindow({ supabase, clients = [], workspace = {}, firstN
     const pricesNow = listPrices.key && !listPrices.ready ? await loadListPrices(supabase, listPrices.words, isoToday()).catch(() => []) : listPrices.entries;
     const hub = asksProductHub(asked) ? await productHub() : null;
     const hubText = hub ? productHubContext(findInHub(hub.rows, asked)) : "";
+    const suppliersText = suppliersContext((await supplierBook()) || [], asked);
     // Poliplast App: cada parte lleva su módulo; el servidor saca las que la persona no tiene habilitadas.
     const contextParts = [
       [null, rulesContext({ rules, competitors: competitors || [], rapyp })], [null, routesContext()],
       ["sales", wantsBusiness ? businessContext(business) : ""],
       [null, kryptonContext(kryptonFor(asked))], [null, foamContext(foamFor(asked, techDocs))], [null, sprayContext(sprayFor(asked, techDocs))],
-      ["mercadolibre", mlText], ["productos", opsText], ["productos", hubText], ["quoter", pricesContext(pricesNow)],
+      ["mercadolibre", mlText], ["productos", opsText], ["productos", hubText], ["compras", suppliersText], ["quoter", pricesContext(pricesNow)],
       ["clients", teamNotesContext(notes)], ["prospecting", learningText], ["clients", clientContext(clientsFound)],
       ["tasks", workspaceContext([...mine, ...agenda])], ["clients", extraContext({ rivals, purchases: purchasesNow, invoices: invoicesNow })],
       [null, buildAiContext({ intent, facts, team: teamNow, result, mlRows: mlNow, taught: withEarlier(taught) })],

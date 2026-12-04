@@ -1,0 +1,95 @@
+// Compras → Proveedores: lectura y escritura (tabla supplier_profiles, migración 20261204_supplier_profiles.sql) y la
+// libreta armada con src/suppliers.mjs. Sin la tabla (migración sin aplicar) todo se arma igual con las órdenes de
+// compra; solo no se pueden guardar condiciones ni prospectos (saveSupplierProfile lo avisa).
+import { buildSupplierBook, PROFILE_FIELDS } from "./suppliers.mjs";
+import { supplierKey } from "./purchase-match.mjs";
+import { listOrders } from "./purchase-store.js";
+
+export const PROFILES = "supplier_profiles";
+const DIRECTORY_CACHE = "poliplast-proveedores-contabilium-v1";
+const DIRECTORY_DAYS = 7;
+const missingRelation = (error) => error?.code === "42P01" || error?.code === "PGRST205" || /does not exist|schema cache|could not find the table/i.test(String(error?.message || ""));
+
+/** Fichas cargadas por Compras. ready=false si la tabla todavía no existe. */
+export async function listSupplierProfiles(supabase) {
+  try {
+    const { data, error } = await supabase.from(PROFILES).select("*").order("updated_at", { ascending: false }).limit(2000);
+    if (error) return { ready: !missingRelation(error), rows: [], error: missingRelation(error) ? "" : error.message };
+    return { ready: true, rows: data || [] };
+  } catch (failure) { return { ready: false, rows: [], error: String(failure?.message || failure) }; }
+}
+
+/** Primera recepción de cada orden (para el plazo real). */
+async function listReceptions(supabase, orderIds = []) {
+  const out = [];
+  for (let index = 0; index < orderIds.length; index += 150) {
+    try {
+      const { data, error } = await supabase.from("purchase_order_events").select("order_id,kind,at").eq("kind", "recibida").in("order_id", orderIds.slice(index, index + 150)).limit(2000);
+      if (error) break;
+      out.push(...(data || []));
+    } catch { break; }
+  }
+  return out;
+}
+
+/** Pagos a proveedores de Cobros (si la cuenta puede leerlos; si no, sin pagos). */
+async function listSupplierPayments(supabase) {
+  try {
+    if (typeof supabase?.schema !== "function") return [];
+    const { data, error } = await supabase.schema("recibos").from("pagos_proveedor").select("proveedor,fecha,moneda,importe_bruto,neto,anulada").order("fecha", { ascending: false }).limit(2000);
+    return error ? [] : data || [];
+  } catch { return []; }
+}
+
+/** Lista de proveedores de Contabilium guardada en este navegador (7 días). */
+export function cachedDirectory() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DIRECTORY_CACHE) || "null");
+    if (!saved?.rows || Date.now() - Date.parse(saved.at) > DIRECTORY_DAYS * 86400000) return null;
+    return saved;
+  } catch { return null; }
+}
+
+/** Trae la lista de proveedores de Contabilium (4 empresas; solo lee) por el servidor. */
+export async function fetchDirectory(supabase) {
+  const { data: { session } = {} } = await supabase.auth.getSession();
+  if (!session?.access_token) throw new Error("Sin sesión.");
+  const response = await fetch("/api/admin-users", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "purchase-read", op: "proveedores" }),
+  });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error || `Error ${response.status}`);
+  const saved = { at: new Date().toISOString(), rows: body.rows || [], errors: body.errors || [] };
+  try { localStorage.setItem(DIRECTORY_CACHE, JSON.stringify(saved)); } catch { /* sin almacenamiento: solo esta vez */ }
+  return saved;
+}
+
+/** Todo lo de Compras que arma la libreta: órdenes (con costos según permiso), recepciones, pagos y fichas. */
+export async function loadSupplierBook(supabase, { orders: given = null, directory = null } = {}) {
+  const base = given || await listOrders(supabase, 1000);
+  const ids = (base.orders || []).filter((order) => !order.is_test).map((order) => order.id);
+  const [events, payments, profiles] = await Promise.all([listReceptions(supabase, ids), listSupplierPayments(supabase), listSupplierProfiles(supabase)]);
+  const book = buildSupplierBook({ orders: base.orders || [], items: base.items || [], events, payments, profiles: profiles.rows, directory: directory?.rows || cachedDirectory()?.rows || [] });
+  return { book, profilesReady: profiles.ready, profilesError: profiles.error || "", costsVisible: Boolean(base.costsVisible), payments: payments.length };
+}
+
+const cleanInt = (value) => (value === "" || value == null || !Number.isFinite(Number(value)) ? null : Math.max(0, Math.min(365, Math.round(Number(value)))));
+
+/** Guarda (crea o actualiza) la ficha de un proveedor. */
+export async function saveSupplierProfile(supabase, fields = {}) {
+  const key = fields.supplier_key || supplierKey(fields.name);
+  if (!key) throw new Error("Falta el nombre del proveedor.");
+  const row = { supplier_key: key, updated_at: new Date().toISOString() };
+  for (const field of PROFILE_FIELDS) {
+    if (!(field in fields)) continue;
+    row[field] = field === "pago_dias" || field === "entrega_dias" ? cleanInt(fields[field]) : String(fields[field] ?? "").trim().slice(0, field === "notas" ? 4000 : 300);
+  }
+  const { data, error } = await supabase.from(PROFILES).upsert(row, { onConflict: "supplier_key" }).select("*").single();
+  if (error) {
+    if (missingRelation(error)) throw new Error("Falta aplicar la migración de proveedores (20261204_supplier_profiles.sql): por ahora no se pueden guardar fichas.");
+    throw error;
+  }
+  return data;
+}

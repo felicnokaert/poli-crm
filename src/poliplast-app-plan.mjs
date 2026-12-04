@@ -1,4 +1,4 @@
-import { ACADEMY_TABS, CLIENTS_TABS, CONTEO_TABS, DOSIF_TABS, GASTOS_TABS, MAP_TABS, ML_TABS, PERMISSION_TABS, PRODUCT_TABS, PROSPECT_TABS, RADAR_TABS, RECIBOS_TABS, RRHH_TABS, SALES_TABS, SHOPIFY_TABS, STOCK_TABS, TASKS_TABS, queLabels } from './screen-tabs.mjs';
+import { ACADEMY_TABS, CLIENTS_TABS, COMPRAS_TABS, CONTEO_TABS, DOSIF_TABS, GASTOS_TABS, MAP_TABS, ML_TABS, PERMISSION_TABS, PRODUCT_TABS, PROSPECT_TABS, RADAR_TABS, RECIBOS_TABS, RRHH_TABS, SALES_TABS, SHOPIFY_TABS, STOCK_TABS, TASKS_TABS, queLabels } from './screen-tabs.mjs';
 
 // Poliplast App (rama de prueba, 25/11): menú por grupos, roles como conjuntos de módulos y los módulos que todavía
 // no existen (Logística y Administración) mostrados como «próximamente» con sus submódulos.
@@ -64,7 +64,7 @@ export const SUBMODULES = {
   dosificado: queLabels(DOSIF_TABS),
   recibos: queLabels(RECIBOS_TABS), // 03/12: todo PoliRecibos dentro de la app (sin links)
   facturacion: ['Comprobantes (Contabilium)', 'Saldos'],
-  compras: PERMISSION_TABS.compras,
+  compras: [...queLabels(COMPRAS_TABS), ...PERMISSION_TABS.compras],
   // 02/12: Gastos con su ticket o factura (administradores, Gerencia y Administrativo; la base lo protege: is_poliplast_gastos).
   gastos: queLabels(GASTOS_TABS),
   tasks: queLabels(TASKS_TABS),

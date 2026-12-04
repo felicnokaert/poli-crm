@@ -4386,3 +4386,24 @@ a.cobros-link { text-decoration: none; }
 .pdfed-mini.is-cover { background: #fff; outline: 1px dashed #9ca3af; }
 .pdfed-mini.is-text { background: #2563eb33; border-radius: 2px; }
 .pdfed-mini img { width: 100%; height: 100%; display: block; }
+/* Compras → Proveedores, Comparar y Buscar nuevos (4/12) */
+.compras-tabs { align-self: flex-start; max-width: 100%; overflow-x: auto; }
+.suppliers .purchase-head { align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.suppliers .purchase-head p { margin: 4px 0 0; }
+.suppliers-counts, .supplier-stats { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin: 10px 0; }
+.supplier-rank { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-right: 6px; padding: 0 5px; border-radius: 99px; background: var(--brand-red, #ed1c24); color: #fff; font-size: var(--fs-xs); font-weight: 800; }
+.supplier-notes { white-space: pre-wrap; background: var(--color-bg-soft, #f6f6f7); border-radius: 8px; padding: 8px 10px; }
+.supplier-reco { border: 1px solid #22684a55; background: #e7f3ec; color: #1d4d38; border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
+.supplier-reco strong { display: flex; align-items: center; gap: 6px; }
+.supplier-reco ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+.supplier-reco p { margin: 6px 0 0; }
+.billing-table tr.is-reco td { background: #e7f3ec66; }
+.billing-table .is-up { color: var(--color-danger-text, #a33a2f); }
+.billing-table .is-down { color: #22684a; }
+.supplier-result { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 12px; }
+.supplier-result > button { flex: 0 0 auto; }
+@media (max-width: 760px) {
+  .supplier-result { flex-direction: column; align-items: stretch; }
+  .supplier-result > button { width: 100%; justify-content: center; }
+  .suppliers .purchase-actions > button { flex: 1 1 100%; justify-content: center; }
+}

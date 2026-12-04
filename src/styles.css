@@ -2213,14 +2213,29 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 
 
 /* Inicio: Logística de hoy en tarjetas (28/11). */
-.logistics-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
-.logistics-tile { display: flex; align-items: center; gap: 12px; padding: 14px; text-align: left; border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-panel-bg); color: inherit; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
-.logistics-tile:hover, .logistics-tile:focus-visible { transform: translateY(-1px); border-color: rgba(237, 28, 36, .35); box-shadow: 0 6px 18px rgba(0, 0, 0, .06); }
-.logistics-tile-icon { flex: 0 0 auto; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: rgba(237, 28, 36, .1); color: var(--brand-red); }
-.logistics-tile-text { display: grid; gap: 2px; min-width: 0; }
-.logistics-tile-text strong { font-size: var(--fs-base); color: var(--color-text-dark); }
-.logistics-tile-text small { color: var(--color-text-gray); font-size: var(--fs-sm); line-height: 1.35; }
-@media (prefers-reduced-motion: reduce) { .logistics-tile { transition: none; } .logistics-tile:hover { transform: none; } }
+.logistics-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+.logistics-tiles.count-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.logistics-tile { position: relative; display: grid; grid-template-rows: auto 1fr; align-content: start; gap: 10px; min-height: 118px; padding: 14px 14px 12px; text-align: left; border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-panel-bg); color: inherit; font: inherit; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease, background-color .15s ease; }
+.logistics-tile:hover { transform: translateY(-1px); border-color: rgba(237, 28, 36, .35); box-shadow: 0 6px 18px rgba(0, 0, 0, .06); }
+.logistics-tile:focus-visible { outline: 2px solid var(--color-focus-border); outline-offset: 2px; }
+.logistics-tile-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: rgba(237, 28, 36, .1); color: var(--brand-red); }
+.logistics-tile-text { display: grid; align-content: start; gap: 3px; min-width: 0; padding-right: 14px; }
+.logistics-tile-text strong { font-size: var(--fs-base); color: var(--color-text-dark); line-height: 1.25; }
+.logistics-tile-text small { color: var(--color-text-gray); font-size: var(--fs-xs); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.logistics-tile-go { position: absolute; top: 14px; right: 12px; color: var(--color-text-gray); opacity: .55; transition: opacity .15s ease, transform .15s ease; }
+.logistics-tile:hover .logistics-tile-go, .logistics-tile:focus-visible .logistics-tile-go { opacity: 1; transform: translateX(2px); color: var(--brand-red); }
+@media (max-width: 980px) { .logistics-tiles.count-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .logistics-tiles, .logistics-tiles.count-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .logistics-tile { min-height: 0; grid-template-rows: none; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 10px; }
+  .logistics-tile-icon { width: 32px; height: 32px; }
+  .logistics-tile-text small { display: none; }
+  .logistics-tile-text { padding-right: 0; }
+  .logistics-card .panel-head > svg { display: none; }
+  .logistics-tile-go { display: none; }
+  .logistics-tiles.count-5 .logistics-tile:last-child, .logistics-tiles.count-3 .logistics-tile:last-child, .logistics-tiles.count-1 .logistics-tile:last-child { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { .logistics-tile, .logistics-tile-go { transition: none; } .logistics-tile:hover { transform: none; } .logistics-tile:hover .logistics-tile-go { transform: none; } }
 
 /* Acceso rápido vacío: cómo fijar (28/11). La estrella se ve tenue siempre, no solo al pasar el mouse. */
 .nav-hint { margin: 2px 12px 8px; font-size: var(--fs-xs); line-height: 1.35; color: #9a9a9f; }

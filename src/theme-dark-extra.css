@@ -241,3 +241,15 @@
   :root:not([data-theme="light"]) .radar-canal.is-directa { background: #142238; color: #93c5fd; }
   :root:not([data-theme="light"]) .radar-kpis .gerencia-kpi.radar-kpi-medio strong { color: #f0b062; }
 }
+
+/* 4/12: la línea bajo el título de cada panel (#e9eeeb) quedaba blanca en oscuro; y los accesos de Logística de hoy. */
+:root[data-theme="dark"] .panel-head { border-bottom-color: #2e2e33; }
+:root[data-theme="dark"] .logistics-tile { border-color: #343438; }
+:root[data-theme="dark"] .logistics-tile:hover { border-color: rgba(255, 107, 112, .45); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+:root[data-theme="dark"] .logistics-tile-icon { background: rgba(255, 107, 112, .14); color: #ff8a8f; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .panel-head { border-bottom-color: #2e2e33; }
+  :root:not([data-theme="light"]) .logistics-tile { border-color: #343438; }
+  :root:not([data-theme="light"]) .logistics-tile:hover { border-color: rgba(255, 107, 112, .45); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+  :root:not([data-theme="light"]) .logistics-tile-icon { background: rgba(255, 107, 112, .14); color: #ff8a8f; }
+}

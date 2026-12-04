@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Banknote, CheckCircle2, ClipboardCopy, Info, MessageCircle, Minus, PackageCheck, Plus, RefreshCw, Search, Send, Trash2, X } from 'lucide-react';
 import { ClientPicker } from './QuoteBuilder.jsx';
 import QtyInput from './QtyInput.jsx';
+import { FrenoAviso } from './CobranzaReclamos.jsx';
 import { loadDollar } from './product-hub-data.js';
 import { loadStock, normCode, stockLabel } from './quote-stock.mjs';
 import { ars, usd } from './quote-model.mjs';
@@ -220,6 +221,7 @@ function SellView({ supabase, clients, lists, rate, stock, who, tableMissing, on
       <section className="panel mostrador-cart" id="mostrador-carrito">
         <div className="panel-head"><div><span className="eyebrow">Pedido · {MOSTRADOR_DEPOSITO}</span><h2>Carrito</h2></div></div>
         <label className="field">Cliente<ClientPicker supabase={supabase} clients={clients} value={client} onChange={(name, pickedCuit = '', extra = {}) => { setClient(name); if (pickedCuit) setCuit(pickedCuit); if (extra?.telefono) setPhone(extra.telefono); }}/></label>
+        <FrenoAviso supabase={supabase} cuit={cuit} cliente={client}/>
         <div className="mostrador-row2">
           <label className="field">CUIT<input value={cuit} onChange={(event) => setCuit(event.target.value)} inputMode="numeric" placeholder="Opcional"/></label>
           <label className="field">Teléfono<input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" placeholder="Para WhatsApp"/></label>

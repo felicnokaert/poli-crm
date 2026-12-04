@@ -306,6 +306,7 @@ export function crearDemoApi(): Api {
       guardar()
     },
     async telefonoCliente() { return null },
+    async frenosCobranza() { return [] },
     async pedidosMostrador() { return demora({ pedidos: mostrador.map((p) => ({ ...p, lineas: p.lineas.map((l) => ({ ...l })) })), faltaActivar: false }) },
     async responderMostrador(id: string, kind: 'ok' | 'faltantes', lines: { key: string; available: number }[], nota: string) {
       const p = mostrador.find((x) => x.id === id)

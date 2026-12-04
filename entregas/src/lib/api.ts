@@ -1,6 +1,7 @@
 import type {
   Archivo, CamposEditables, Config, DatosCambio, Estado, Evento, Expreso, NuevoPedido, PasoShopify, Pedido, PedidoMostrador, PedidoShopify, Rol, RolAsignado, TipoArchivo, Usuario,
 } from './types'
+import type { FrenoCobranza } from './frenoCobranza'
 
 export interface DetallePedido {
   pedido: Pedido
@@ -41,6 +42,8 @@ export interface Api {
   borrarArchivo(archivo: Archivo): Promise<void>
   /** Teléfono del cliente según la base de Contabilium del CRM (si está). */
   telefonoCliente(cuit: string | null, razonSocial: string): Promise<string | null>
+  /** Clientes con la mercadería frenada por deuda (vista cobranza_frenos del CRM). Vacío en expedición y sin la vista. */
+  frenosCobranza(): Promise<FrenoCobranza[]>
   /** Eventos recientes (para "Novedades"). */
   eventosRecientes(desde: string): Promise<Evento[]>
 

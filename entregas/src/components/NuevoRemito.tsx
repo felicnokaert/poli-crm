@@ -10,6 +10,7 @@ import { leerRemito, PEDIDO_VACIO, type Aviso } from '../lib/leerRemito'
 import { mensajeGrupo } from '../lib/mensajes'
 import { depositoActual } from '../lib/operador'
 import { faltaDeposito } from '../lib/depositoSalida'
+import { buscarFreno, textoFreno, type FrenoCobranza } from '../lib/frenoCobranza'
 import { normalizarNumeroRemito } from '../lib/remitoParser'
 import { ir } from '../lib/ruta'
 import type { ItemRemito, NuevoPedido, Pedido } from '../lib/types'
@@ -42,6 +43,15 @@ export function NuevoRemito() {
   const [faltaDep, setFaltaDep] = useState(false)
   const [creado, setCreado] = useState<Pedido | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  // Clientes con la mercadería frenada por deuda (cobranzas del CRM). Expedición no lo ve.
+  const [frenos, setFrenos] = useState<FrenoCobranza[]>([])
+  useEffect(() => {
+    if (yo.rol === 'expedicion') return
+    let vivo = true
+    void api.frenosCobranza().then((f) => { if (vivo) setFrenos(f) }).catch(() => {})
+    return () => { vivo = false }
+  }, [yo.rol])
+  const freno = buscarFreno(frenos, form.cuit, form.cliente)
 
   const set = <K extends keyof NuevoPedido>(k: K, v: NuevoPedido[K]) => setForm((f) => ({ ...f, [k]: v }))
   const activos = expresos.filter((e) => e.activo)
@@ -221,6 +231,7 @@ export function NuevoRemito() {
               <input className="control" value={form.cliente} onChange={(e) => set('cliente', e.target.value)} />
             </label>
           </div>
+          {freno && <div className="aviso warn" role="alert"><AlertTriangle size={16} /> <span>{textoFreno(freno)}</span></div>}
           <label className="field">
             <span>Dirección de entrega</span>
             <input className="control" value={form.direccion ?? ''} onChange={(e) => set('direccion', e.target.value || null)} />

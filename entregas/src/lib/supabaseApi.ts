@@ -5,6 +5,7 @@ import { comprimirFoto } from './comprimirFoto'
 import { avisarSinSesionAlCrm, isEmbeddedInCrm } from './embed'
 import { headerDeposito, headerOperador } from './operador'
 import { CONFIG_DEFAULT, type Archivo, type Config, type Evento, type Expreso, type Pedido, type PedidoMostrador, type PedidoShopify, type Rol, type RolAsignado, type Usuario } from './types'
+import type { FrenoCobranza } from './frenoCobranza'
 
 const BUCKET = 'entregas'
 
@@ -278,6 +279,15 @@ async function usuarioActualLento(): Promise<Usuario | null> {
         return tel || null
       } catch {
         return null
+      }
+    },
+
+    async frenosCobranza() {
+      try {
+        const { data, error } = await sb.from('cobranza_frenos').select('cliente,cuit,frenado_at,frenado_por').limit(1000)
+        return error ? [] : ((data ?? []) as FrenoCobranza[])
+      } catch {
+        return []
       }
     },
 

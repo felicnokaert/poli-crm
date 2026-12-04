@@ -4241,3 +4241,37 @@ a.cobros-link { text-decoration: none; }
   .ml-q-count { flex-basis: 100%; }
   .ml-q-filters { justify-content: space-between; }
 }
+
+/* 04/12 Cobranzas: nivel de reclamo (1 ameno, 2 firme, 3 serio, 4 mercadería frenada), registro y aviso de freno. */
+.cobranza-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600; line-height: 1.5; white-space: nowrap; }
+.cobranza-chip.nivel-1 { background: var(--color-success-bg); color: var(--color-success); }
+.cobranza-chip.nivel-2 { background: var(--color-amber-bg); color: var(--color-amber-text); }
+.cobranza-chip.nivel-3 { background: var(--color-danger-bg); color: var(--color-danger-text); }
+.cobranza-chip.nivel-4 { background: var(--color-danger-strong); color: var(--color-white); }
+.cobranza-panel { border: 1px solid var(--color-border-light); border-left: 4px solid var(--color-success); border-radius: var(--radius-md); padding: 10px 12px; margin-top: 12px; display: grid; gap: 8px; min-width: 0; }
+.cobranza-panel.nivel-2 { border-left-color: var(--color-amber-dark); }
+.cobranza-panel.nivel-3 { border-left-color: var(--color-danger-text); }
+.cobranza-panel.nivel-4 { border-left-color: var(--color-danger-strong); }
+.cobranza-head { display: flex; gap: 10px; align-items: flex-start; }
+.cobranza-head > div { display: grid; gap: 2px; min-width: 0; }
+.cobranza-head small { overflow-wrap: anywhere; }
+.cobranza-panel .debtor-reminder { margin: 0; }
+.cobranza-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 12px; align-items: end; }
+.cobranza-fields .field { min-width: 0; }
+.cobranza-wide { grid-column: 1 / -1; margin: 0; }
+.cobranza-check { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--fs-sm); }
+.cobranza-answer > summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; font-size: var(--fs-sm); font-weight: 600; }
+.cobranza-answer[open] > summary { margin-bottom: 6px; }
+.cobranza-permiso { border-top: 1px dashed var(--color-border-light); padding-top: 8px; display: grid; gap: 6px; }
+.cobranza-freno { display: flex; gap: 8px; align-items: flex-start; border-left: 4px solid var(--color-danger-strong); background: var(--color-danger-bg); color: var(--color-danger-text); }
+.cobranza-freno svg { flex: none; margin-top: 2px; color: var(--color-danger-strong); }
+.cobranza-history { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cobranza-history li { border: 1px solid var(--color-border-light); border-radius: 10px; padding: 8px 10px; display: grid; gap: 2px; min-width: 0; }
+.cobranza-history li.tipo-prorroga, .cobranza-history li.tipo-autoriza_salida { border-left: 3px solid var(--color-success); }
+.cobranza-history p { margin: 0; overflow-wrap: anywhere; }
+.cobranza-history-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; align-items: baseline; }
+.cobranza-ficha { border: 1px solid var(--color-border-light); border-radius: var(--radius-md); padding: 10px 12px; margin: 0 0 14px; display: grid; gap: 8px; }
+@media (max-width: 760px) {
+  .cobranza-panel .debtor-actions .primary, .cobranza-panel .debtor-actions .secondary { width: 100%; justify-content: center; }
+  .balance-meta .cobranza-chip { white-space: normal; }
+}

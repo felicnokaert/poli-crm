@@ -253,3 +253,9 @@
   :root:not([data-theme="light"]) .logistics-tile:hover { border-color: rgba(255, 107, 112, .45); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
   :root:not([data-theme="light"]) .logistics-tile-icon { background: rgba(255, 107, 112, .14); color: #ff8a8f; }
 }
+
+/* 04/12 Cobranzas: el chip de nivel 4 lleva texto oscuro sobre el rojo claro del modo oscuro. */
+:root[data-theme="dark"] .cobranza-chip.nivel-4 { color: #1c1c1f; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .cobranza-chip.nivel-4 { color: #1c1c1f; }
+}

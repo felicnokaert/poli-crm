@@ -19,7 +19,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { adminFetch } from "./admin-api.mjs";
 import { ChevronDown, Copy, GraduationCap, Search, Send, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { AssistantLogo } from "./AssistantLogo.jsx";
-import { formatUsd, isHardQuestion } from "./poli.mjs";
+import { isHardQuestion } from "./poli.mjs";
 import { KNOWLEDGE_TYPES } from "./knowledge-search.mjs";
 import { buildAiContext, detectIntent, guideFacts, matchTaught, mlQuery, productWords, teamAnswer } from "./assistant-answer.mjs";
 import { useKnowledge } from "./useKnowledge.js";
@@ -435,8 +435,10 @@ function Answer({ intent, facts, team, product, taught = [], isAdmin, onEdit }) 
 }
 
 // Con qué agente(s) de la mesa contestó Poli; en la arena, qué dijo cada uno (plegado) y el juez.
-export function PoliAgents({ turn, showCost = false }) {
+// 04/12 (Felipe): sin «Respondió: Poli · ≈ US$…» debajo de cada respuesta. Solo se muestra cuando pensó la mesa (arena).
+export function PoliAgents({ turn }) {
   const agents = turn.agents || [];
+  if (!turn.arena) return null;
   return (
     <div className="poli-agents">
       <div className="poli-agent-chips">
@@ -445,7 +447,6 @@ export function PoliAgents({ turn, showCost = false }) {
           <span key={agent.id} className={`poli-chip${agent.ok === false ? " off" : ""}`} style={{ "--chip": agent.color }} title={agent.ok === false ? agent.error || "No llegó" : agent.name}>{agent.name}{agent.ok === false ? " (no llegó)" : ""}</span>
         ))}
         {turn.arena && <span className="muted small">{turn.judge ? "· juez armó la respuesta" : "· sin juez"}</span>}
-        {showCost && Number.isFinite(turn.usd) && <span className="muted small">· ≈ {formatUsd(turn.usd)}</span>}
       </div>
       {turn.arena && agents.some((agent) => agent.text) && (
         <details className="poli-arena-detail">
@@ -725,7 +726,7 @@ export function AssistantWindow({ supabase, clients = [], workspace = {}, firstN
             {turn.role === "assistant" && <span className="assistant-avatar" aria-hidden="true"><AssistantLogo size={18} /></span>}
             {turn.role === "assistant" ? <div className="assistant-ai-text"><AiText text={turn.text} /></div> : <p>{turn.text}</p>}
             {(turn.actions || []).map((action) => <ActionCard key={action.id || action.kind} action={action} onAction={handleAction} />)}
-            {turn.role === "assistant" && turn.agents?.length > 0 && <PoliAgents turn={turn} showCost={isAdmin} />}
+            {turn.role === "assistant" && turn.agents?.length > 0 && <PoliAgents turn={turn} />}
             {turn.role === "assistant" && !turn.arena && !mesaOff && index === chat.length - 1 && chat[index - 1]?.role === "user" && (
               <button type="button" className="poli-mesa-btn" disabled={thinking} onClick={() => askMesa(index - 1)}>Pensarlo con la mesa</button>
             )}

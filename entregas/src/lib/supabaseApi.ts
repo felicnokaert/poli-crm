@@ -2,9 +2,11 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { SinAcceso, type Api } from './api'
 import { sha256Hex } from './hash'
 import { comprimirFoto } from './comprimirFoto'
+import { cuitDigitos, filtroMemoria, memoriaDesdeFilas, memoriaDesdePedidos, type FichaExpreso, type FilaMemoria, type PedidoPrevio } from './memoria'
 import { avisarSinSesionAlCrm, isEmbeddedInCrm } from './embed'
 import { headerDeposito, headerOperador } from './operador'
 import { CONFIG_DEFAULT, type Archivo, type Config, type Evento, type Expreso, type Pedido, type PedidoMostrador, type PedidoShopify, type Rol, type RolAsignado, type Usuario } from './types'
+import type { FrenoCobranza } from './frenoCobranza'
 
 const BUCKET = 'entregas'
 
@@ -279,6 +281,48 @@ async function usuarioActualLento(): Promise<Usuario | null> {
       } catch {
         return null
       }
+    },
+
+    async frenosCobranza() {
+      try {
+        const { data, error } = await sb.from('cobranza_frenos').select('cliente,cuit,frenado_at,frenado_por').limit(1000)
+        return error ? [] : ((data ?? []) as FrenoCobranza[])
+      } catch {
+        return []
+      }
+    },
+
+    async memoriaCliente(cuit, cliente) {
+      const filtro = filtroMemoria(cuit, cliente)
+      if (!filtro) return null
+      try {
+        const { data, error } = await sb.from('contact_memory').select('kind,value_key,value,uses,last_used,last_source,source,removed_at')
+          .eq('entity_kind', 'cliente').or(filtro).order('last_used', { ascending: false }).limit(200)
+        if (!error && data?.length) return memoriaDesdeFilas(data as FilaMemoria[])
+        // Sin la tabla (o sin nada guardado todavía): los últimos pedidos del mismo cliente.
+        const c = cuitDigitos(cuit)
+        let q = sb.from('entregas_pedidos').select('codigo,created_at,direccion,localidad,provincia,cp,telefono,contacto,expreso_id,estado').order('created_at', { ascending: false }).limit(10)
+        q = c ? q.eq('cuit', c) : q.ilike('cliente', cliente.trim())
+        const [{ data: pedidos }, { data: exp }] = await Promise.all([q, sb.from('entregas_expresos').select('id,nombre')])
+        const nombres = new Map(((exp ?? []) as { id: string; nombre: string }[]).map((e) => [e.id, e.nombre]))
+        return memoriaDesdePedidos((pedidos ?? []) as PedidoPrevio[], (id) => nombres.get(id))
+      } catch {
+        return null
+      }
+    },
+
+    async fichasExpresos() {
+      const { data, error } = await sb.from('expreso_fichas').select('*')
+      if (error) {
+        if (error.code === 'PGRST205' || error.code === '42P01' || /expreso_fichas/.test(error.message ?? '')) return { fichas: [], faltaActivar: true }
+        lanzar(error)
+      }
+      return { fichas: (data ?? []) as FichaExpreso[], faltaActivar: false }
+    },
+
+    async guardarFichaExpreso(ficha) {
+      const { error } = await sb.from('expreso_fichas').upsert({ ...ficha, updated_at: new Date().toISOString() }, { onConflict: 'expreso_id' })
+      if (error) lanzar(error)
     },
 
     async eventosRecientes(desde) {

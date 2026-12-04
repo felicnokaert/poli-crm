@@ -168,6 +168,7 @@ export function crearExpedicionApi(): Api {
       await pedir('estado', { pedido: id, estado, datos: datos ?? {}, nota: nota ?? '' })
     },
     async telefonoCliente() { return null },
+    async frenosCobranza() { return [] },
     async eventosRecientes() { return [] },
     async urlArchivo(archivo: Archivo) { const u = urlsArchivos.get(archivo.id); if (!u) throw new ApiError('El link del archivo venció. Volvé a abrir el pedido.'); return u },
     escuchar(cb) { const t = setInterval(cb, 45000); return () => clearInterval(t) },

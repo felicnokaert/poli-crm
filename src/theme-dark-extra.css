@@ -253,3 +253,45 @@
   :root:not([data-theme="light"]) .logistics-tile:hover { border-color: rgba(255, 107, 112, .45); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
   :root:not([data-theme="light"]) .logistics-tile-icon { background: rgba(255, 107, 112, .14); color: #ff8a8f; }
 }
+
+/* 04/12 Cobranzas: el chip de nivel 4 lleva texto oscuro sobre el rojo claro del modo oscuro. */
+:root[data-theme="dark"] .cobranza-chip.nivel-4 { color: #1c1c1f; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .cobranza-chip.nivel-4 { color: #1c1c1f; }
+}
+/* 04/12: Editor de PDF. Lo que va SOBRE la página del PDF (tapar, texto, firma) sigue blanco y negro como el papel. */
+:root[data-theme="dark"] .pdfed-item.is-cover, :root[data-theme="dark"] .pdfed-mini.is-cover { background: #fff; }
+:root[data-theme="dark"] .pdfed-item-text { color: #000; }
+:root[data-theme="dark"] .pdfed-pad { background: #fff; }
+:root[data-theme="dark"] .pdfed-sign { background: #fff; }
+:root[data-theme="dark"] .pdfed-note { background: #3a2f17; color: #f3d28b; }
+:root[data-theme="dark"] .pdfed-thumb { border-color: #343438; }
+:root[data-theme="dark"] .pdfed-modal { background: rgba(0, 0, 0, .7); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pdfed-item.is-cover, :root:not([data-theme="light"]) .pdfed-mini.is-cover { background: #fff; }
+  :root:not([data-theme="light"]) .pdfed-item-text { color: #000; }
+  :root:not([data-theme="light"]) .pdfed-pad { background: #fff; }
+  :root:not([data-theme="light"]) .pdfed-sign { background: #fff; }
+  :root:not([data-theme="light"]) .pdfed-note { background: #3a2f17; color: #f3d28b; }
+  :root:not([data-theme="light"]) .pdfed-thumb { border-color: #343438; }
+  :root:not([data-theme="light"]) .pdfed-modal { background: rgba(0, 0, 0, .7); }
+/* Compras → Comparar proveedores (4/12): la recomendación sigue verde en oscuro. */
+}
+:root[data-theme="dark"] .supplier-reco { background: #17302a; color: #bfe6d0; border-color: #2f6b55; }
+:root[data-theme="dark"] .billing-table tr.is-reco td { background: #17302a88; }
+:root[data-theme="dark"] .billing-table .is-down { color: #7fd3a8; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .supplier-reco { background: #17302a; color: #bfe6d0; border-color: #2f6b55; }
+  :root:not([data-theme="light"]) .billing-table tr.is-reco td { background: #17302a88; }
+  :root:not([data-theme="light"]) .billing-table .is-down { color: #7fd3a8; }
+/* 04/12 Organigrama: el botón elegido (Vertical/Horizontal, equipo en fila/columna) sigue en rojo en oscuro. */
+}
+:root[data-theme="dark"] .org-orient button.selected { background: var(--brand-red); color: #fff; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .org-orient button.selected { background: var(--brand-red); color: #fff; }
+/* 4/12: memoria del cliente: el filtro elegido se distingue en oscuro */
+}
+:root[data-theme="dark"] .memory-chip.active { background: #e7e7e9; border-color: #e7e7e9; color: #141416; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .memory-chip.active { background: #e7e7e9; border-color: #e7e7e9; color: #141416; }
+}

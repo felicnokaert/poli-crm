@@ -70,64 +70,253 @@ export function grupos(nodo) {
   return out;
 }
 
-// Posiciones para la imagen: x = izquierda de la tarjeta, y = arriba. Las pilas van una debajo de otra.
-export function layout(raices = [], { ancho = 200, alto = 84, sepX = 24, sepY = 48, sepPila = 12 } = {}) {
+// ---- Mover con sentido (4/12, Felipe: «que se puedan mover las cajitas, pero que tenga sentido, no como un PowerPoint») ----
+// Reglas: nadie reporta a alguien de su propio equipo (círculo), y arriba de todo queda UNA sola persona (la raíz, David).
+
+const vivosDe = (legajos) => legajos.filter(enOrganigrama);
+const nombreDe = (legajos, id) => legajos.find((item) => item.id === id)?.nombre || 'esa persona';
+
+// Quién está arriba de todo con un jefe válido (las raíces del árbol que no son huérfanos).
+export function raicesDe(legajos = []) {
+  const { raices, huerfanos } = arbol(legajos);
+  const sueltos = new Set(huerfanos.map((item) => item.id));
+  return raices.map((nodo) => nodo.persona).filter((persona) => !sueltos.has(persona.id));
+}
+
+// ¿Se puede poner a «id» debajo de «jefe»? Devuelve { ok, motivo } con un texto que entiende cualquiera.
+export function puedeMover(legajos = [], id, jefe) {
+  const persona = legajos.find((item) => item.id === id);
+  if (!persona || !enOrganigrama(persona)) return { ok: false, motivo: 'Esa persona no está en el organigrama.' };
+  const actual = persona.reporta_a || null;
+  if ((jefe || null) === actual) {
+    return { ok: false, motivo: jefe ? `${persona.nombre} ya reporta a ${nombreDe(legajos, jefe)}.` : `${persona.nombre} ya está arriba de todo.` };
+  }
+  if (!jefe) {
+    const otras = raicesDe(legajos).filter((item) => item.id !== id);
+    if (otras.length) return { ok: false, motivo: `Arriba de todo solo puede haber una persona (${otras.map((item) => item.nombre).join(', ')}). Elegí a quién reporta ${persona.nombre}.` };
+    return { ok: true, motivo: '' };
+  }
+  const nuevo = legajos.find((item) => item.id === jefe);
+  if (!nuevo || !enOrganigrama(nuevo)) return { ok: false, motivo: 'Ese jefe no está activo en el organigrama.' };
+  if (id === jefe) return { ok: false, motivo: 'Nadie puede reportarse a sí mismo.' };
+  if (creaCirculo(vivosDe(legajos), id, jefe)) return { ok: false, motivo: `No se puede: ${nuevo.nombre} es parte del equipo de ${persona.nombre}.` };
+  return { ok: true, motivo: '' };
+}
+
+// Jefes posibles para «id» (sin su propio equipo ni él mismo), ordenados por nombre.
+export function jefesPosibles(legajos = [], id) {
+  return vivosDe(legajos)
+    .filter((item) => item.id !== id && !creaCirculo(vivosDe(legajos), id, item.id))
+    .sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es'));
+}
+
+// Hermanos de «id» en el orden en que se dibujan (mismo jefe; o las raíces si está arriba).
+export function hermanos(legajos = [], id) {
+  const { raices } = arbol(legajos);
+  const buscar = (lista) => {
+    for (const nodo of lista) {
+      if (nodo.persona.id === id) return lista;
+      const dentro = buscar(nodo.hijos);
+      if (dentro) return dentro;
+    }
+    return null;
+  };
+  return (buscar(raices) || []).map((nodo) => nodo.persona);
+}
+
+// Renumera una lista (10, 20, 30…) y devuelve solo los cambios de «orden».
+const renumerar = (lista) => lista.map((persona, i) => ({ id: persona.id, orden: (i + 1) * 10, antes: persona.orden ?? null }))
+  .filter((item) => Number(item.antes) !== item.orden || item.antes === null)
+  .map(({ id, orden }) => ({ id, orden }));
+
+// Cambios para mover a «id» bajo «jefe»: «reporta a» nuevo y queda último entre sus nuevos compañeros.
+export function cambiosMover(legajos = [], id, jefe) {
+  const check = puedeMover(legajos, id, jefe);
+  if (!check.ok) return { ok: false, motivo: check.motivo, cambios: [] };
+  const companeros = vivosDe(legajos).filter((item) => item.id !== id && (item.reporta_a || null) === (jefe || null));
+  const ultimo = companeros.reduce((max, item) => Math.max(max, Number(item.orden ?? 0) || 0), 0);
+  return { ok: true, motivo: '', cambios: [{ id, reporta_a: jefe || null, orden: ultimo + 10 }] };
+}
+
+// Cambios para correr a «id» un lugar antes (-1) o después (+1) entre sus compañeros. Nunca cambia el jefe.
+export function cambiosOrden(legajos = [], id, paso) {
+  const lista = hermanos(legajos, id);
+  const i = lista.findIndex((item) => item.id === id);
+  const j = i + (paso < 0 ? -1 : 1);
+  if (i < 0 || j < 0 || j >= lista.length) return { ok: false, motivo: paso < 0 ? 'Ya está primero.' : 'Ya está último.', cambios: [] };
+  const nueva = [...lista];
+  [nueva[i], nueva[j]] = [nueva[j], nueva[i]];
+  return { ok: true, motivo: '', cambios: renumerar(nueva) };
+}
+
+// Foto de cómo está (para «Deshacer» y «Volver a como estaba»).
+export const foto = (legajos = []) => legajos.map((item) => ({ id: item.id, reporta_a: item.reporta_a || null, orden: item.orden ?? null }));
+
+// Lo que hay que guardar para que «legajos» vuelva a ser como «antes» (solo lo que cambió).
+export function cambiosParaVolver(legajos = [], antes = []) {
+  const actual = new Map(legajos.map((item) => [item.id, item]));
+  const out = [];
+  for (const fila of antes) {
+    const hoy = actual.get(fila.id);
+    if (!hoy) continue;
+    const patch = { id: fila.id };
+    if ((hoy.reporta_a || null) !== (fila.reporta_a || null)) patch.reporta_a = fila.reporta_a || null;
+    if ((hoy.orden ?? null) !== (fila.orden ?? null)) patch.orden = fila.orden ?? null;
+    if (Object.keys(patch).length > 1) out.push(patch);
+  }
+  return out;
+}
+
+// El inverso de unos cambios (lo que tenían antes esas personas en esos campos).
+export function inversos(legajos = [], cambios = []) {
+  const byId = new Map(legajos.map((item) => [item.id, item]));
+  return cambios.map((patch) => {
+    const before = byId.get(patch.id) || {};
+    const inv = { id: patch.id };
+    for (const key of Object.keys(patch)) if (key !== 'id') inv[key] = before[key] ?? null;
+    return inv;
+  });
+}
+
+// Cómo se muestra el equipo de cada jefe en el árbol vertical: «auto» (los que no tienen gente a cargo van en pila),
+// «fila» (todos al lado) o «columna» (uno debajo del otro, para equipos grandes).
+export const MODOS_EQUIPO = { auto: 'Automático', fila: 'En fila', columna: 'En columna' };
+export const modoEquipo = (persona, modos = {}) => {
+  const value = persona?.org_equipo || (typeof modos === 'function' ? modos(persona) : modos?.[persona?.id]) || 'auto';
+  return MODOS_EQUIPO[value] ? value : 'auto';
+};
+
+// Posiciones de las tarjetas: x = izquierda, y = arriba. Sirve para la pantalla y para la imagen (misma forma).
+// orientacion «v» = de arriba hacia abajo; «h» = de izquierda a derecha. Cada segmento es una línea con puntos.
+export function layout(raices = [], { ancho = 200, alto = 84, sepX = 24, sepY = 48, sepPila = 12, sangria = 30, orientacion = 'v', modos = {} } = {}) {
+  return orientacion === 'h' ? layoutH(raices, { ancho, alto, sepX: Math.max(sepX, 36), sepPila }) : layoutV(raices, { ancho, alto, sepX, sepY, sepPila, sangria, modos });
+}
+
+function layoutV(raices, { ancho, alto, sepX, sepY, sepPila, sangria, modos }) {
   const nodos = [];
   const segmentos = [];
-  const medir = (nodo) => {
-    const gs = grupos(nodo);
-    if (!gs.length) return ancho;
-    const total = gs.reduce((sum, g) => sum + (g.tipo === 'rama' ? medir(g.nodo) : ancho), 0) + sepX * (gs.length - 1);
-    return Math.max(ancho, total);
+  const cache = new Map();
+  const partes = (nodo) => {
+    const modo = modoEquipo(nodo.persona, modos);
+    if (modo === 'fila') return nodo.hijos.map((hijo) => ({ tipo: 'rama', nodo: hijo }));
+    return grupos(nodo);
   };
-  const ubicar = (nodo, x0, y, nivel) => {
-    const w = medir(nodo);
-    const x = x0 + (w - ancho) / 2;
+  // Ancho y alto de la rama completa.
+  const medir = (nodo) => {
+    if (cache.has(nodo)) return cache.get(nodo);
+    let size;
+    if (!nodo.hijos.length) size = { w: ancho, h: alto };
+    else if (modoEquipo(nodo.persona, modos) === 'columna') {
+      const hs = nodo.hijos.map(medir);
+      size = { w: Math.max(ancho, sangria + Math.max(...hs.map((item) => item.w))), h: alto + hs.reduce((sum, item) => sum + sepPila + item.h, 0) + sepPila };
+    } else {
+      const gs = partes(nodo);
+      const medidas = gs.map((g) => (g.tipo === 'rama' ? medir(g.nodo) : { w: ancho, h: g.nodos.length * alto + (g.nodos.length - 1) * sepPila }));
+      const total = medidas.reduce((sum, item) => sum + item.w, 0) + sepX * (gs.length - 1);
+      size = { w: Math.max(ancho, total), h: alto + sepY + Math.max(...medidas.map((item) => item.h)) };
+    }
+    cache.set(nodo, size);
+    return size;
+  };
+  // izq: dentro de una columna la tarjeta va a la izquierda de su rama (así la línea llega corta).
+  const ubicar = (nodo, x0, y, nivel, izq = false) => {
+    const { w } = medir(nodo);
+    const columna = nodo.hijos.length && modoEquipo(nodo.persona, modos) === 'columna';
+    const x = columna || izq ? x0 : x0 + (w - ancho) / 2;
     nodos.push({ persona: nodo.persona, x, y, nivel });
-    const gs = grupos(nodo);
-    if (!gs.length) return { x, y, bottom: y + alto };
-    const total = gs.reduce((sum, g) => sum + (g.tipo === 'rama' ? medir(g.nodo) : ancho), 0) + sepX * (gs.length - 1);
+    if (!nodo.hijos.length) return { x, y };
+    if (columna) {
+      const espina = x + Math.min(18, sangria / 2);
+      let yy = y + alto + sepPila;
+      for (const hijo of nodo.hijos) {
+        const r = ubicar(hijo, x + sangria, yy, nivel + 1, true);
+        segmentos.push({ puntos: [[espina, y + alto], [espina, r.y + alto / 2], [r.x, r.y + alto / 2]] });
+        yy += medir(hijo).h + sepPila;
+      }
+      return { x, y };
+    }
+    const gs = partes(nodo);
+    const anchoDe = (g) => (g.tipo === 'rama' ? medir(g.nodo).w : ancho);
+    const total = gs.reduce((sum, g) => sum + anchoDe(g), 0) + sepX * (gs.length - 1);
     let cx = x0 + (w - total) / 2;
     const yk = y + alto + sepY;
-    let bottom = y + alto;
-    const padre = { x: x + ancho / 2, y: y + alto };
+    const px = x + ancho / 2;
+    const py = y + alto;
+    const mid = py + sepY / 2;
     for (const g of gs) {
       if (g.tipo === 'rama') {
-        const gw = medir(g.nodo);
         const r = ubicar(g.nodo, cx, yk, nivel + 1);
-        segmentos.push({ x1: padre.x, y1: padre.y, x2: r.x + ancho / 2, y2: yk });
-        bottom = Math.max(bottom, r.bottom);
-        cx += gw + sepX;
+        segmentos.push({ puntos: [[px, py], [px, mid], [r.x + ancho / 2, mid], [r.x + ancho / 2, yk]] });
       } else {
-        segmentos.push({ x1: padre.x, y1: padre.y, x2: cx + ancho / 2, y2: yk });
+        segmentos.push({ puntos: [[px, py], [px, mid], [cx + ancho / 2, mid], [cx + ancho / 2, yk]] });
         g.nodos.forEach((hijo, i) => {
           const yy = yk + i * (alto + sepPila);
           nodos.push({ persona: hijo.persona, x: cx, y: yy, nivel: nivel + 1 });
-          if (i) segmentos.push({ x1: cx + 14, y1: yy - sepPila, x2: cx + 14, y2: yy, recto: true });
-          bottom = Math.max(bottom, yy + alto);
+          if (i) segmentos.push({ puntos: [[cx + 14, yy - sepPila], [cx + 14, yy]] });
         });
-        cx += ancho + sepX;
       }
+      cx += anchoDe(g) + sepX;
     }
-    return { x, y, bottom };
+    return { x, y };
   };
   let x0 = 0;
   let height = 0;
   for (const raiz of raices) {
-    const w = medir(raiz);
-    height = Math.max(height, ubicar(raiz, x0, 0, 0).bottom);
+    const { w, h } = medir(raiz);
+    ubicar(raiz, x0, 0, 0);
+    height = Math.max(height, h);
     x0 += w + sepX * 2;
   }
-  return { nodos, segmentos, width: Math.max(ancho, x0 - sepX * 2), height, ancho, alto };
+  return { nodos, segmentos, width: Math.max(ancho, x0 - sepX * 2), height: Math.max(height, raices.length ? alto : 0), ancho, alto, orientacion: 'v' };
 }
+
+function layoutH(raices, { ancho, alto, sepX, sepPila }) {
+  const nodos = [];
+  const segmentos = [];
+  const cache = new Map();
+  const medir = (nodo) => {
+    if (cache.has(nodo)) return cache.get(nodo);
+    const h = nodo.hijos.length ? Math.max(alto, nodo.hijos.reduce((sum, hijo) => sum + medir(hijo), 0) + sepPila * (nodo.hijos.length - 1)) : alto;
+    cache.set(nodo, h);
+    return h;
+  };
+  let width = ancho;
+  const ubicar = (nodo, y0, nivel) => {
+    const h = medir(nodo);
+    const x = nivel * (ancho + sepX);
+    const y = y0 + (h - alto) / 2;
+    width = Math.max(width, x + ancho);
+    nodos.push({ persona: nodo.persona, x, y, nivel });
+    const total = nodo.hijos.reduce((sum, hijo) => sum + medir(hijo), 0) + sepPila * (nodo.hijos.length - 1);
+    let cy = y0 + (h - total) / 2;
+    const px = x + ancho;
+    const py = y + alto / 2;
+    const mx = px + sepX / 2;
+    for (const hijo of nodo.hijos) {
+      const r = ubicar(hijo, cy, nivel + 1);
+      segmentos.push({ puntos: [[px, py], [mx, py], [mx, r.y + alto / 2], [r.x, r.y + alto / 2]] });
+      cy += medir(hijo) + sepPila;
+    }
+    return { x, y };
+  };
+  let y0 = 0;
+  for (const raiz of raices) {
+    ubicar(raiz, y0, 0);
+    y0 += medir(raiz) + sepPila * 3;
+  }
+  return { nodos, segmentos, width, height: Math.max(0, y0 - sepPila * 3), ancho, alto, orientacion: 'h' };
+}
+
+// Línea de un segmento como «d» de SVG (con un corrido opcional).
+export const segmentoD = (segmento, dx = 0, dy = 0) => segmento.puntos.map(([x, y], i) => `${i ? 'L' : 'M'}${x + dx} ${y + dy}`).join(' ');
 
 const escape = (text) => String(text ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const corto = (text, max) => (String(text || '').length > max ? `${String(text).slice(0, max - 1)}…` : String(text || ''));
 
 // Imagen del organigrama (SVG con letras del sistema) para descargar o pasar a PNG.
-export function organigramaSvg(legajos = [], { titulo = 'Organigrama · Grupo Poliplast', fecha = '' } = {}) {
+export function organigramaSvg(legajos = [], { titulo = 'Organigrama · Grupo Poliplast', fecha = '', orientacion = 'v', modos = {} } = {}) {
   const { raices } = arbol(legajos);
-  const L = layout(raices, { ancho: 196, alto: 84, sepX: 18, sepY: 44 });
+  const L = layout(raices, { ancho: 196, alto: 84, sepX: 18, sepY: 44, orientacion, modos });
   const pad = 24;
   const top = 56;
   const W = L.width + pad * 2;
@@ -136,10 +325,7 @@ export function organigramaSvg(legajos = [], { titulo = 'Organigrama · Grupo Po
     `<rect width="${W}" height="${H}" fill="#ffffff"/>`,
     `<text x="${pad}" y="32" font-size="18" font-weight="700" fill="#111827">${escape(titulo)}</text>`,
     fecha ? `<text x="${W - pad}" y="32" font-size="12" fill="#6b7280" text-anchor="end">${escape(fecha)}</text>` : ''];
-  for (const s of L.segmentos) {
-    const x1 = s.x1 + pad; const y1 = s.y1 + top; const x2 = s.x2 + pad; const y2 = s.y2 + top; const mid = (y1 + y2) / 2;
-    parts.push(s.recto ? `<path d="M${x1} ${y1} V${y2}" fill="none" stroke="#9ca3af" stroke-width="1.5"/>` : `<path d="M${x1} ${y1} V${mid} H${x2} V${y2}" fill="none" stroke="#9ca3af" stroke-width="1.5"/>`);
-  }
+  for (const s of L.segmentos) parts.push(`<path d="${segmentoD(s, pad, top)}" fill="none" stroke="#9ca3af" stroke-width="1.5"/>`);
   for (const nodo of L.nodos) {
     const p = nodo.persona;
     const x = nodo.x + pad; const y = nodo.y + top;
@@ -153,5 +339,5 @@ export function organigramaSvg(legajos = [], { titulo = 'Organigrama · Grupo Po
       `<text x="${x + 14}" y="${y + 74}" font-size="10" fill="#6b7280">${escape(corto((p.unidades || []).length ? p.unidades.join(' · ') : p.sector || '', 36))}</text></g>`);
   }
   parts.push('</svg>');
-  return { svg: parts.join(''), width: W, height: H };
+  return { svg: parts.join(''), width: W, height: H, orientacion: L.orientacion };
 }

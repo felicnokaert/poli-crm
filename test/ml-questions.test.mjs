@@ -270,8 +270,12 @@ test('pantalla: lista las pendientes, sugiere con Poli, avisa contacto y al resp
     assert.match(view.container.querySelector('.ml-q-problems').textContent, /teléfono/);
     const send = [...view.container.querySelectorAll('button')].find((button) => /Responder/.test(button.textContent));
     assert.equal(send.disabled, true);
-    fireEvent.click([...view.container.querySelectorAll('button')].find((button) => /Sugerir respuesta/.test(button.textContent)));
+    fireEvent.click([...view.container.querySelectorAll('button')].find((button) => /^\s*Sugerir$/.test(button.textContent)));
+    await waitFor(() => assert.ok(view.container.querySelector('.ml-q-suggestion')));
+    assert.match(view.container.querySelector('.ml-q-suggestion').textContent, /Sugerencia de Poli/);
+    fireEvent.click([...view.container.querySelectorAll('.ml-q-suggestion button')].find((button) => /Usar/.test(button.textContent)));
     await waitFor(() => assert.equal(view.container.querySelector('textarea').value, 'Hola! Sí, alcanza.'));
+    assert.ok(!view.container.querySelector('.ml-q-suggestion'), 'Usar cierra el cuadro');
     const asked = calls.find((body) => body.action === 'assistant');
     assert.equal(asked.mode, 'ml-pregunta');
     assert.match(asked.contextParts[0].text, /Precio publicado/);

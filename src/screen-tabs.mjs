@@ -70,12 +70,16 @@ export const PRODUCT_TABS = [t('productos', 'Productos'), t('mejoras', 'Mejoras'
 export const STOCK_TABS = [t('hoja', 'Hoja', null), t('clasificar', 'Clasificar'), t('revision', 'Ajustar / Revisar'), t('deposito3d', 'Depósito 3D', null), t('full', 'FULL', 'Full'), t('productos', 'Productos y kits')];
 
 export const RECIBOS_TABS = COBROS_TABS.map(([id, label]) => t(id, label)); // 03/12: todo PoliRecibos (src/cobros-logic.mjs)
+// 4/12 (Felipe: «Compras súper inteligente»): Órdenes siempre (es la pantalla); Proveedores, Comparar y Buscar nuevos
+// son permisos (compras.proveedores, compras.comparar-proveedores, compras.buscar-proveedores-nuevos).
+export const COMPRAS_TABS = [t('ordenes', 'Órdenes', null), t('proveedores', 'Proveedores'), t('comparar', 'Comparar', 'Comparar proveedores'), t('buscar', 'Buscar nuevos', 'Buscar proveedores nuevos')];
 export const GASTOS_TABS = [t('lista', 'Gastos'), t('tablero', 'Tablero'), t('categorias', 'Categorías')];
 export const ACADEMY_TABS = [t('products', 'Productos'), t('sell', 'Cómo vender'), t('competition', 'Competencia'), t('team', 'Equipo'), t('practice', 'Práctica'), t('technical', 'Fichas técnicas')];
 export const RRHH_TABS = [t('personas', 'Personas'), t('organigrama', 'Organigrama'), t('vacaciones', 'Vacaciones'), t('licencias', 'Licencias'), t('indumentaria', 'Indumentaria'), t('sueldos', 'Sueldos y horas'), t('fichero', 'Fichero')];
 // 03/12 (Felipe: «el Fichero que lo tengan Felipe y Diego nomás; que esté en RRHH»): «Fichero» es pestaña de RRHH
 // (permiso rrhh.fichero, oculto de fábrica: ni los lectores de RRHH lo ven solos).
-export const DOSIF_TABS = [t('cargar', 'Cargar'), t('kits', 'Kits'), t('registros', 'Registros'), t('resumen', 'Resumen')];
+// 04/12: «Stock de kits» (idea de Felipe) arranca oculto (OPT_IN): lo ve Felipe y él lo habilita (Diego, Gerencia).
+export const DOSIF_TABS = [t('cargar', 'Cargar'), t('kits', 'Kits'), t('registros', 'Registros'), t('resumen', 'Resumen'), t('stock', 'Stock de kits')];
 export const CONTEO_TABS = [t('contar', 'Contar', null), t('admin', 'Administración')];
 
 // Permisos que no son pestañas (botones o columnas dentro de una pantalla).
@@ -132,6 +136,7 @@ export const QUE_VE_INFO = {
   settings: { note: 'Respaldo y WhatsApp; lo demás es de administradores' },
   'compras.leer-documento-del-proveedor-ia': { note: 'usa crédito de IA' },
   'compras.comparar-con-la-factura-ia': { note: 'usa crédito de IA' },
+  'compras.buscar-proveedores-nuevos': { note: 'usa la búsqueda del mapa de Prospección (Google Maps con tope diario, o OpenStreetMap)' },
 };
 export function queVeInfo(module, childKeyValue = '') {
   if (childKeyValue) return QUE_VE_INFO[childKeyValue] || QUE_VE_INFO[`${module}.*`] || null;

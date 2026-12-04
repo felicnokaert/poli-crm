@@ -876,3 +876,19 @@ html.marco-poliplast .main { max-width: none; width: 100%; margin: 0; padding: 0
 .mostrador-dep-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
 .mostrador-dep-acciones .btn { min-height: 40px; }
 .mostrador-dep-error { color: var(--t-peligro); font-size: 13px; }
+
+/* Memoria del cliente al cargar un remito (4/12). */
+.memoria-cliente { display: grid; gap: 8px; padding: 12px 14px; border-radius: var(--radius); background: var(--t-ok-bg); color: var(--ink); border: 1px solid var(--line-soft); min-width: 0; }
+.memoria-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--t-ok); }
+.memoria-head .muted { color: var(--graphite); }
+.memoria-fila { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 8px; align-items: start; }
+.memoria-fila > span { padding-top: 7px; }
+.memoria-opciones { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.memoria-opciones .chip-btn { white-space: normal; text-align: left; min-height: 36px; overflow-wrap: anywhere; }
+.info-expreso { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--t-info-bg); color: var(--t-info); overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .memoria-fila { grid-template-columns: 1fr; gap: 4px; }
+  .memoria-fila > span { padding-top: 0; }
+}
+.ficha-expreso summary { cursor: pointer; font-size: 13px; font-weight: 650; color: var(--graphite); padding: 4px 0; }
+.ficha-sucursal { padding: 8px; border-radius: var(--radius-sm); background: var(--mist); margin-bottom: 6px; }

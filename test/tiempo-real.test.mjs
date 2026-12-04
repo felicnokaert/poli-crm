@@ -169,3 +169,15 @@ test('pantallas en vivo: tablas válidas y recargas sin tormenta', () => {
   assert.equal(waitFor(1000, 11000, { delay: 5000, minInterval: 60000 }), 50000, 'la recarga siguiente espera el mínimo');
   assert.equal(waitFor(1000, 100000, { delay: 5000, minInterval: 60000 }), 5000);
 });
+
+test('todo cron que la base llama con crm_call_cron está habilitado en el servidor (si no, responde 401)', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const dir = new URL('../supabase/migrations/', import.meta.url);
+  const names = new Set();
+  for (const file of readdirSync(dir)) {
+    if (!file.endsWith('.sql')) continue;
+    for (const match of readFileSync(new URL(file, dir), 'utf8').matchAll(/crm_call_cron\('([^']+)'/g)) names.add(match[1]);
+  }
+  assert.ok(names.has('contabilium-historico'));
+  for (const name of names) assert.ok(PG_CRON_ALLOWED.has(name), `falta '${name}' en PG_CRON_ALLOWED`);
+});

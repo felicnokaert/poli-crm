@@ -2,11 +2,14 @@
 // Misma cuenta que Facturación → Saldos y Gerencia → Saldos (clientBalances, src/client-balances.mjs); acá solo se reparte
 // lo pendiente por el vendedor de cada comprobante (src/seller-balances.mjs). Solo lee: el recordatorio se copia, no se envía.
 import { useEffect, useMemo, useState } from "react";
-import { Copy, ExternalLink, Search } from "lucide-react";
+import { ExternalLink, Search } from "lucide-react";
 import { arToday } from "./ar-date.mjs";
 import { COMPANIES, companyLabel, money } from "./billing-view.mjs";
 import { STALE_DAYS, clientBalances, formatCuit, plural } from "./client-balances.mjs";
-import { NO_SELLER, SELLER_AGING, fichaFinder, paymentReminder, sellerDebtors, sellerIdsFor, sellerName, sellerSummary } from "./seller-balances.mjs";
+import { NO_SELLER, SELLER_AGING, fichaFinder, sellerDebtors, sellerIdsFor, sellerName, sellerSummary } from "./seller-balances.mjs";
+import { NIVELES, cobranzaState, gestionKey, groupGestiones } from "./cobranza-reclamos.mjs";
+import { loadGestiones } from "./cobranza-data.js";
+import { NivelChip, ReclamoPanel } from "./CobranzaReclamos.jsx";
 import { loadLastPayments, loadSaldoCuits, loadSaldos, loadSellerNames } from "./seller-balances-data.js";
 import { BalanceAmounts, SaldosCorteNote } from "./BalanceDetail.jsx";
 import { Pager, usePaged } from "./Pager.jsx";
@@ -18,13 +21,7 @@ const digits = (text) => String(text || "").replace(/\D/g, "");
 const MINE = "mios";
 const ALL = "";
 
-async function copyText(text) {
-  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
-}
-
-function DebtorDetail({ row, cuit, payment, fichaId, contact, sender, names, showSeller, onOpenClient }) {
-  const [copied, setCopied] = useState("");
-  const reminder = useMemo(() => paymentReminder(row, { contact, sender }), [row, contact, sender]);
+function DebtorDetail({ row, cuit, payment, fichaId, contact, sender, names, showSeller, onOpenClient, cobranza, gestiones, gestionesMissing, supabase, email, fullName, canAuthorize, onSaved }) {
   return (
     <div className="balance-detail debtor-detail">
       <p className="small balance-detail-head">
@@ -49,11 +46,9 @@ function DebtorDetail({ row, cuit, payment, fichaId, contact, sender, names, sho
         </tbody>
       </table></div>
       <div className="debtor-actions">
-        <button type="button" className="primary" onClick={async () => setCopied((await copyText(reminder)) ? "Copiado: pegalo en WhatsApp." : "No se pudo copiar: seleccioná el texto de abajo.")}><Copy size={15} aria-hidden="true" /> Copiar recordatorio para WhatsApp</button>
         {fichaId && onOpenClient ? <button type="button" className="secondary" onClick={() => onOpenClient(fichaId)}><ExternalLink size={15} aria-hidden="true" /> Ver ficha del cliente</button> : <span className="muted small">No está en la cartera todavía.</span>}
-        {copied ? <span className="small" role="status">{copied}</span> : null}
       </div>
-      <details className="balance-settled"><summary>Ver el mensaje</summary><pre className="debtor-reminder">{reminder}</pre></details>
+      <ReclamoPanel supabase={supabase} row={row} state={cobranza} gestiones={gestiones} missing={gestionesMissing} cuit={cuit} contact={contact} sender={sender} email={email} fullName={fullName} canAuthorize={canAuthorize} onSaved={onSaved} />
     </div>
   );
 }
@@ -70,6 +65,16 @@ export default function SellerDebtors({ supabase = null, email = "", fullName = 
   const [text, setText] = useState("");
   const [order, setOrder] = useState("saldo");
   const [open, setOpen] = useState("");
+  const [nivel, setNivel] = useState("");
+  const [gestiones, setGestiones] = useState({ rows: [], missing: false });
+  useEffect(() => {
+    let alive = true;
+    if (!supabase) return undefined;
+    (async () => { const result = await loadGestiones(supabase); if (alive) setGestiones({ rows: result.rows, missing: result.missing }); })();
+    return () => { alive = false; };
+  }, [supabase]);
+  const grouped = useMemo(() => groupGestiones(gestiones.rows), [gestiones.rows]);
+  const savedGestion = (saved) => { if (saved) setGestiones((current) => ({ ...current, rows: [saved, ...current.rows.filter((g) => g.id !== saved.id)] })); };
   useEffect(() => {
     let alive = true;
     if (!supabase) return undefined;
@@ -99,14 +104,24 @@ export default function SellerDebtors({ supabase = null, email = "", fullName = 
     return () => { alive = false; };
   }, [supabase, debtors]);
   const findFicha = useMemo(() => fichaFinder(appClients), [appClients]);
+  // Nivel de reclamo de cada deudor (cobranza-reclamos.mjs): atraso + reclamos + promesas incumplidas − prórrogas.
+  const states = useMemo(() => new Map(debtors.list.map((row) => [row.key, cobranzaState(row, grouped.get(gestionKey(row.company, row.clienteId)) || [], today)])), [debtors, grouped, today]);
+  const levelCounts = useMemo(() => {
+    const counts = { 1: 0, 2: 0, 3: 0, 4: 0, vencidas: 0 };
+    for (const state of states.values()) { counts[state.nivel] += 1; if (state.incumplidas) counts.vencidas += 1; }
+    return counts;
+  }, [states]);
   const filtered = useMemo(() => {
     const words = text.trim().toLowerCase();
     const list = debtors.list.filter((row) => (!company || row.company === company)
       && (!aging || row.aging[aging] > 0)
+      && (!nivel || (nivel === "vencidas" ? states.get(row.key)?.incumplidas > 0 : String(states.get(row.key)?.nivel) === nivel))
       && (!words || row.cliente.toLowerCase().includes(words) || (digits(words).length >= 4 && digits(cuits?.get(row.key)).includes(digits(words)))));
-    return order === "dias" ? [...list].sort((a, b) => b.days - a.days) : list;
-  }, [debtors, company, aging, text, order, cuits]);
-  const paged = usePaged(filtered, SIZE, `${pick}|${company}|${aging}|${text}|${order}`);
+    if (order === "dias") return [...list].sort((a, b) => b.days - a.days);
+    if (order === "nivel") return [...list].sort((a, b) => (states.get(b.key)?.nivel || 0) - (states.get(a.key)?.nivel || 0) || b.usdEq - a.usdEq);
+    return list;
+  }, [debtors, company, aging, nivel, text, order, cuits, states]);
+  const paged = usePaged(filtered, SIZE, `${pick}|${company}|${aging}|${nivel}|${text}|${order}`);
   if (!supabase) return <OfflineNotice what="Los saldos de tus clientes" />;
   const totals = debtors.totals;
   const mineMissing = pick === MINE && !myIds.size && !state.loading;
@@ -114,7 +129,7 @@ export default function SellerDebtors({ supabase = null, email = "", fullName = 
   return (
     <section className="panel debtors">
       <div className="panel-head"><div><span className="eyebrow">Contabilium · copia de la app</span><h2>{seeAll ? "Deudores por comercial" : "Mis deudores"}</h2></div></div>
-      <p className="muted small">Clientes que deben comprobantes {seeAll ? "de cada comercial" : "hechos a tu nombre"} en Contabilium (facturas, notas de débito y ventas sin factura), ya descontadas sus notas de crédito y pagos de más: es la misma cuenta que Facturación → Saldos. Lo de Mercado Libre no cuenta. Tocá un cliente para ver qué debe y copiar un recordatorio amable para WhatsApp (la app no envía nada).</p>
+      <p className="muted small">Clientes que deben comprobantes {seeAll ? "de cada comercial" : "hechos a tu nombre"} en Contabilium (facturas, notas de débito y ventas sin factura), ya descontadas sus notas de crédito y pagos de más: es la misma cuenta que Facturación → Saldos. Lo de Mercado Libre no cuenta. Tocá un cliente para ver qué debe, copiar el reclamo para WhatsApp y anotar qué respondió (la app no envía nada). El tono sube solo: ameno al principio; más firme si pasan los 30 días, si se reclamó varias veces o si no cumplió lo que prometió.</p>
       <SaldosCorteNote />
       {seeAll ? (
         <div className="billing-filters">
@@ -142,7 +157,12 @@ export default function SellerDebtors({ supabase = null, email = "", fullName = 
       <div className="billing-filters">
         <label className="search"><Search size={15} aria-hidden="true" /><input value={text} onChange={(event) => setText(event.target.value)} placeholder="Buscar cliente o CUIT" aria-label="Buscar cliente o CUIT" /></label>
         <select value={company} onChange={(event) => setCompany(event.target.value)} aria-label="Empresa"><option value="">Todas las empresas</option>{COMPANIES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
-        <select value={order} onChange={(event) => setOrder(event.target.value)} aria-label="Orden"><option value="saldo">Mayor saldo primero</option><option value="dias">Más viejo primero</option></select>
+        <select value={order} onChange={(event) => setOrder(event.target.value)} aria-label="Orden"><option value="saldo">Mayor saldo primero</option><option value="dias">Más viejo primero</option><option value="nivel">Reclamo más serio primero</option></select>
+        <select value={nivel} onChange={(event) => setNivel(event.target.value)} aria-label="Nivel de reclamo">
+          <option value="">Todos los niveles</option>
+          {[1, 2, 3, 4].map((n) => <option key={n} value={String(n)}>{NIVELES[n].short} · {levelCounts[n]}</option>)}
+          <option value="vencidas">Promesas vencidas · {levelCounts.vencidas}</option>
+        </select>
       </div>
       {state.error ? <p className="form-notice">No se pudo leer: {state.error}</p> : state.loading ? <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div> : filtered.length === 0 ? <p className="muted">{debtors.list.length ? "Nada con esos filtros." : mineMissing ? "" : "Nadie te debe nada. ¡Bien!"}</p> : (
         <ul className="balance-list">
@@ -159,12 +179,13 @@ export default function SellerDebtors({ supabase = null, email = "", fullName = 
                   <span className="balance-meta">
                     <small>{plural(row.count, "comprobante", "comprobantes")}</small>
                     <small className={row.days > 60 ? "billing-due" : ""}>más viejo: {row.days} días</small>
+                    <NivelChip state={states.get(row.key)} />
                     {row.stale ? <small className="balance-warn" title="Hay saldos que no se volvieron a leer de Contabilium en los últimos días">⚠ sin verificar</small> : null}
                   </span>
                   <BalanceAmounts amounts={row.debe} />
                   <span className="balance-chevron" aria-hidden="true">{isOpen ? "▾" : "▸"}</span>
                 </button>
-                {isOpen ? <DebtorDetail row={row} cuit={cuit} payment={payments.get(digits(cuit))} fichaId={fichaId} contact={contact} sender={sender} names={sellerInfo.names} showSeller={seeAll && pick !== MINE && row.sellers.length > 1} onOpenClient={onOpenClient} /> : null}
+                {isOpen ? <DebtorDetail row={row} cuit={cuit} payment={payments.get(digits(cuit))} fichaId={fichaId} contact={contact} sender={sender} names={sellerInfo.names} showSeller={seeAll && pick !== MINE && row.sellers.length > 1} onOpenClient={onOpenClient} cobranza={states.get(row.key)} gestiones={grouped.get(gestionKey(row.company, row.clienteId)) || []} gestionesMissing={gestiones.missing} supabase={supabase} email={email} fullName={fullName} canAuthorize onSaved={savedGestion} /> : null}
               </li>
             );
           })}

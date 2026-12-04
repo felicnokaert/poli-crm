@@ -1,4 +1,4 @@
-import { ACADEMY_TABS, CLIENTS_TABS, CONTEO_TABS, DOSIF_TABS, GASTOS_TABS, MAP_TABS, ML_TABS, PERMISSION_TABS, PRODUCT_TABS, PROSPECT_TABS, RADAR_TABS, RECIBOS_TABS, RRHH_TABS, SALES_TABS, SHOPIFY_TABS, STOCK_TABS, TASKS_TABS, queLabels } from './screen-tabs.mjs';
+import { ACADEMY_TABS, CLIENTS_TABS, COMPRAS_TABS, CONTEO_TABS, DOSIF_TABS, GASTOS_TABS, MAP_TABS, ML_TABS, PERMISSION_TABS, PRODUCT_TABS, PROSPECT_TABS, RADAR_TABS, RECIBOS_TABS, RRHH_TABS, SALES_TABS, SHOPIFY_TABS, STOCK_TABS, TASKS_TABS, queLabels } from './screen-tabs.mjs';
 
 // Poliplast App (rama de prueba, 25/11): menú por grupos, roles como conjuntos de módulos y los módulos que todavía
 // no existen (Logística y Administración) mostrados como «próximamente» con sus submódulos.
@@ -24,7 +24,9 @@ export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-de
   // 04/12: Mercado Libre → Preguntas (responder desde la app). De fábrica: administradores y Comercial (Brenda).
   'mercadolibre.preguntas',
   // 03/12: RADAR → Venta directa (lee la facturación de toda la empresa). De fábrica: Gerencia y Jefe de ventas.
-  'radar.directa']);
+  'radar.directa',
+  // 04/12: Dosificado → Stock de kits (lee ventas de Contabilium): oculto hasta que Felipe lo habilite.
+  'dosificado.stock-de-kits']);
 // 30/11 (Felipe): el «Histórico» de cortes lo ven los administradores y el jefe de logística (rol Jefe de depósito) sin tildarlo a mano.
 // 02/12 (Felipe): «Reclamos» (pedidos con problemas y el reporte por publicación) lo ve Gerencia además de los admins.
 export const OPT_IN_ROLES = {
@@ -64,7 +66,7 @@ export const SUBMODULES = {
   dosificado: queLabels(DOSIF_TABS),
   recibos: queLabels(RECIBOS_TABS), // 03/12: todo PoliRecibos dentro de la app (sin links)
   facturacion: ['Comprobantes (Contabilium)', 'Saldos'],
-  compras: PERMISSION_TABS.compras,
+  compras: [...queLabels(COMPRAS_TABS), ...PERMISSION_TABS.compras],
   // 02/12: Gastos con su ticket o factura (administradores, Gerencia y Administrativo; la base lo protege: is_poliplast_gastos).
   gastos: queLabels(GASTOS_TABS),
   tasks: queLabels(TASKS_TABS),
@@ -87,31 +89,32 @@ export const FUTURE_MODULES = {
 // el permiso de administrador (Stock → columnas Costo/Margen y «Productos y kits»), nunca por rol.
 // Ojo: esto ordena lo que muestra la app; lo que protege los datos de verdad son las reglas de la base (RLS).
 // 03/12: «tambores» (Stock → Tambores y máquinas) es permiso: Expedición, depósito, Gerencia y administradores.
+// «pdf» (04/12): Editor de PDF, de fábrica para la oficina (todos menos Expedición).
 // «rrhh» (3/12, Felipe): OCULTO de fábrica para todos los perfiles; un administrador lo suma a mano en «Qué ve» (Karen, Diego) y la base decide quién es lector de RRHH.
 const ALL = null;
 export const ROLES = [
   { id: 'admin', label: 'Administrador', modules: ALL },
   {
     id: 'gerencia', label: 'Gerencia',
-    modules: ['dashboard', 'gerencia', 'sales', 'quoter', 'clients', 'map', 'radar', 'productos', 'mercadolibre', 'shopify', 'stock', 'tambores', 'entregas', 'etiquetas', 'recibos', 'facturacion', 'compras', 'gastos', 'tasks', 'academy'],
+    modules: ['dashboard', 'gerencia', 'sales', 'quoter', 'clients', 'map', 'radar', 'productos', 'mercadolibre', 'shopify', 'stock', 'tambores', 'entregas', 'etiquetas', 'recibos', 'facturacion', 'compras', 'gastos', 'tasks', 'academy', 'pdf'],
   },
   {
     id: 'jefe_ventas', label: 'Jefe de ventas',
-    modules: ['dashboard', 'sales', 'quoter', 'clients', 'map', 'radar', 'productos', 'mercadolibre', 'shopify', 'entregas', 'tasks', 'academy', 'settings'],
+    modules: ['dashboard', 'sales', 'quoter', 'clients', 'map', 'radar', 'productos', 'mercadolibre', 'shopify', 'entregas', 'tasks', 'academy', 'settings', 'pdf'],
   },
   {
     id: 'comercial', label: 'Comercial',
-    modules: ['dashboard', 'sales', 'quoter', 'clients', 'map', 'radar', 'productos', 'mercadolibre', 'shopify', 'entregas', 'tasks', 'academy', 'settings'],
+    modules: ['dashboard', 'sales', 'quoter', 'clients', 'map', 'radar', 'productos', 'mercadolibre', 'shopify', 'entregas', 'tasks', 'academy', 'settings', 'pdf'],
   },
   {
     id: 'administrativo', label: 'Administrativo',
-    modules: ['dashboard', 'clients', 'recibos', 'facturacion', 'compras', 'gastos', 'stock', 'entregas', 'tasks', 'settings'],
+    modules: ['dashboard', 'clients', 'recibos', 'facturacion', 'compras', 'gastos', 'stock', 'entregas', 'tasks', 'settings', 'pdf'],
   },
   {
     id: 'deposito', label: 'Jefe de depósito',
     // 02/12: Gerencia solo con la pestaña Reclamos (el resto de Gerencia arranca apagado, ver OPT_IN).
     // 02/12 (testeo por perfil): + Depósito 3D (lo arma y mueve el depósito; el stock no se edita).
-    modules: ['dashboard', 'gerencia', 'stock', 'deposito3d', 'tambores', 'entregas', 'etiquetas', 'conteo', 'dosificado', 'tasks', 'academy', 'settings'],
+    modules: ['dashboard', 'gerencia', 'stock', 'deposito3d', 'tambores', 'entregas', 'etiquetas', 'conteo', 'dosificado', 'tasks', 'academy', 'settings', 'pdf'],
   },
   {
     id: 'expedicion', label: 'Expedición',

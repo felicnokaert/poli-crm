@@ -30,6 +30,7 @@ export const MODULES = [
   { id: 'clients', label: 'Clientes y contactos' },
   { id: 'map', label: 'Mapa' },
   { id: 'academy', label: 'Academia' },
+  { id: 'pdf', label: 'Editor de PDF' },
 ];
 
 export const ALWAYS_ALLOWED = ['profile', 'settings'];

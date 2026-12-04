@@ -10,6 +10,7 @@ import { deleteShared, deleteTemplate, loadShared, readTemplates, saveShared, te
 import { STATUSES, contabiliumNumber, deleteQuote, existsInContabilium, linesFromItems, listQuotes, missingColumn, quoteNumber, quoteRow, saveContabiliumNumber, saveQuote, setQuoteStatus } from "./quote-store.js";
 import { OfflineNotice } from "./StateNotice.jsx";
 import QtyInput from "./QtyInput.jsx";
+import { FrenoAviso } from "./CobranzaReclamos.jsx";
 import { quoteContact, quoteMailLink, quoteMessage, quoteWhatsappLink } from "./quote-send.mjs";
 import { COMPANIES, POINTS_OF_SALE, companyLabel } from "./billing-view.mjs";
 
@@ -393,6 +394,7 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
         <label className="quote-client-field">Cliente
           <ClientPicker supabase={supabase} clients={clients} value={client} onChange={(name, cuit = "", extra = {}) => { setClient(name); setPickedCuit(cuit); setPickedExtra(extra || {}); }} />
         </label>
+        <FrenoAviso supabase={supabase} cuit={chosenCuit} cliente={client} />
         <div className="quote-setup">
           <label>Lista de precios
             <div className="segmented" role="tablist" aria-label="Lista de precios">

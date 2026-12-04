@@ -42,6 +42,7 @@ const MODULE_TABLISTS = {
   'src/StockView.jsx|Vista del stock': ['stock', 'STOCK_TABS'],
   'src/RecibosNativo.jsx|Recibos': ['recibos', 'RECIBOS_TABS'],
   'src/Gastos.jsx|Gastos': ['gastos', 'GASTOS_TABS'],
+  'src/Compras.jsx|Compras': ['compras', 'COMPRAS_TABS'],
   'src/Academy.jsx|Academia': ['academy', 'ACADEMY_TABS'],
   'src/Rrhh.jsx|RRHH': ['rrhh', 'RRHH_TABS'],
   'src/logistica/Dosificado.jsx|Dosificado': ['dosificado', 'tabs'], // las pestañas llegan filtradas de LogisticaNativo (DOSIF_TABS)
@@ -56,6 +57,7 @@ const MODULE_TABLISTS = {
 const FILTROS = {
   'src/Academy.jsx|Cómo vender': 'parte de Academia → Cómo vender',
   'src/ClientEmails.jsx|Vendedor': 'filtro',
+  'src/MlQuestions.jsx|Preguntas': 'parte de Mercado Libre → Preguntas (Sin responder / Historial, mismo permiso mercadolibre.preguntas)',
   'src/Comisiones.jsx|Comisiones': 'parte de Gerencia → Comisiones (la base controla quién la ve)',
   'src/DailyQueues.jsx|`Hoy: ${title.toLocaleLowerCase(\'es-AR\')}`': 'parte de Prospección → Hoy',
   'src/Dashboard.jsx|Tipo de alerta': 'filtro',
@@ -88,7 +90,7 @@ const FILTROS = {
   'src/TechnicalDocuments.jsx|Base técnica': 'parte de Academia → Fichas técnicas',
   'src/WhatsAppInbox.jsx|Línea de WhatsApp': 'Por revisar (en pausa, solo administradores)',
   'src/logistica/Deposito3D.jsx|Depósito': 'filtro (Villa Domínico / Mar del Plata)',
-  'src/logistica/Devoluciones.jsx|': 'filtro', 'src/NotificationBell.jsx|': 'filtro de la campanita',
+  'src/logistica/Devoluciones.jsx|': 'filtro', 'src/logistica/StockKits.jsx|Filtrar stock de kits': 'filtro por estado', 'src/NotificationBell.jsx|': 'filtro de la campanita',
 };
 
 function tablists() {
@@ -129,7 +131,7 @@ test('Qué ve: SUBMODULES = pestañas reales de cada pantalla (+ permisos que no
     prospecting: labels(TABS.PROSPECT_TABS), mercadolibre: labels(TABS.ML_TABS), shopify: labels(TABS.SHOPIFY_TABS),
     productos: labels(TABS.PRODUCT_TABS), radar: labels(TABS.RADAR_TABS), stock: [...labels(TABS.STOCK_TABS), ...extra('stock')], recibos: [...labels(TABS.RECIBOS_TABS), ...extra('recibos')],
     gastos: labels(TABS.GASTOS_TABS), academy: labels(TABS.ACADEMY_TABS), rrhh: labels(TABS.RRHH_TABS), dosificado: labels(TABS.DOSIF_TABS),
-    conteo: labels(TABS.CONTEO_TABS), quoter: extra('quoter'), compras: extra('compras'),
+    conteo: labels(TABS.CONTEO_TABS), quoter: extra('quoter'), compras: [...labels(TABS.COMPRAS_TABS), ...extra('compras')],
     gerencia: GERENCIA_SUBMODULES, etiquetas: [...Object.values(ETQ_TABS), 'Productividad del equipo'],
     entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Entregas parciales'], facturacion: ['Comprobantes (Contabilium)', 'Saldos'],
   };

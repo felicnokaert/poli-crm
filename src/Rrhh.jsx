@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, Download, FileDown, GitBranch, HeartPulse, Pencil, Plus, Printer, Shirt, UserPlus, Users, Wallet, X, Clock } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, FileDown, GitBranch, HeartPulse, Move, Pencil, Plus, Printer, RotateCcw, Shirt, Undo2, UserPlus, Users, Wallet, X, Clock } from "lucide-react";
 import { arToday } from "./ar-date.mjs";
 import { useDialogFocus } from "./use-dialog-focus.js";
-import { AREAS, DEPOSITOS, ESTADOS_LEGAJO, UNIDADES, arbol, areaTone, creaCirculo, enOrganigrama, grupos, organigramaSvg, roles } from "./rrhh-org.mjs";
+import { AREAS, DEPOSITOS, ESTADOS_LEGAJO, MODOS_EQUIPO, UNIDADES, arbol, areaTone, cambiosMover, cambiosOrden, cambiosParaVolver, creaCirculo, enOrganigrama, foto, grupos, hermanos, inversos, jefesPosibles, layout, modoEquipo, organigramaSvg, puedeMover, raicesDe, roles, segmentoD } from "./rrhh-org.mjs";
 import { ESTADOS, contarDias, corresponden, fechaCorta, hastaPara, obligatorios, revisarPedido, saldo, superposiciones, ventana } from "./rrhh-vacaciones.mjs";
 import { RRHH_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { useFeriados, useRrhhData } from "./rrhh-data.js";
@@ -218,6 +218,9 @@ function LegajoEditor({ legajo, legajos, licencias = [], hoy = "", onClose, onSa
     if (!form.nombre.trim()) { setError("Falta el nombre."); return; }
     if (form.estado === "baja" && !form.baja_fecha) { setError("Para dar de baja falta la fecha."); return; }
     if (form.cuil && !/^\d{2}-?\d{8}-?\d$/.test(form.cuil.trim())) { setError("El CUIL tiene 11 números (ej. 20-12345678-3)."); return; }
+    // Arriba de todo queda una sola persona (4/12): quien entra al organigrama sin jefe tiene que tener a quién reportar.
+    const otraRaiz = raicesDe(legajos).find((item) => item.id !== form.id);
+    if (enOrganigrama(form) && !form.reporta_a && otraRaiz) { setError(`Elegí a quién reporta: arriba de todo ya está ${otraRaiz.nombre}.`); return; }
     setSaving(true);
     const row = Object.fromEntries(COLUMNS.filter((key) => key in form).map((key) => [key, typeof form[key] === "string" ? form[key].trim() || null : form[key]]));
     row.nombre = form.nombre.trim();
@@ -285,26 +288,148 @@ function LegajoEditor({ legajo, legajos, licencias = [], hoy = "", onClose, onSa
   );
 }
 
+// Organigrama (4/12, Felipe: «que se puedan mover las cajitas… pero que tenga sentido, no como un PowerPoint»).
+// Mover = cambiar a quién reporta (con confirmación), nunca en círculo ni dejando a alguien suelto arriba; correr antes o
+// después entre compañeros (se guarda en «orden»); vertical u horizontal; equipo en fila o en columna; deshacer.
+const ORIENT_KEY = "poliplast-rrhh-org-orientacion";
+const EQUIPOS_KEY = "poliplast-rrhh-org-equipos";
+const SIN_COLUMNA_EQUIPO = /org_equipo|PGRST204|42703/i;
+const readEquipos = () => { try { const value = JSON.parse(localStorage.getItem(EQUIPOS_KEY) || "{}"); return value && typeof value === "object" ? value : {}; } catch { return {}; } };
+const writeEquipos = (value) => { try { localStorage.setItem(EQUIPOS_KEY, JSON.stringify(value)); } catch { /* sin almacenamiento */ } };
+
+function useNarrow(query = "(max-width: 760px)") {
+  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && Boolean(window.matchMedia?.(query).matches));
+  useEffect(() => {
+    const media = typeof window !== "undefined" ? window.matchMedia?.(query) : null;
+    if (!media) return undefined;
+    const onChange = () => setNarrow(media.matches);
+    onChange();
+    media.addEventListener?.("change", onChange);
+    return () => media.removeEventListener?.("change", onChange);
+  }, [query]);
+  return narrow;
+}
+
 function Organigrama({ legajos, onSave, onEdit, hoy }) {
+  const narrow = useNarrow();
   const [editar, setEditar] = useState(false);
   const [drag, setDrag] = useState(null);
   const [msg, setMsg] = useState("");
+  const [orient, setOrientState] = useState(() => (readLocal(ORIENT_KEY, "v") === "h" ? "h" : "v"));
+  const [equiposLocal, setEquiposLocal] = useState(readEquipos);
+  const [sinColumna, setSinColumna] = useState(false);
+  const [pendiente, setPendiente] = useState(null);
+  const [historial, setHistorial] = useState([]);
+  const [inicio, setInicio] = useState(null);
+  const [moverId, setMoverId] = useState(null);
+  const [guardando, setGuardando] = useState(false);
   const { raices, huerfanos } = useMemo(() => arbol(legajos), [legajos]);
   const vivos = legajos.filter(enOrganigrama);
-  const mover = async (id, jefe) => {
-    const persona = legajos.find((item) => item.id === id);
-    if (!persona || (persona.reporta_a || "") === (jefe || "")) return;
-    if (creaCirculo(legajos, id, jefe)) { setMsg("No se puede: esa persona le reporta (directa o indirectamente) a quien querés mover."); return; }
-    const result = await onSave({ id, reporta_a: jefe || null });
-    const nombreJefe = legajos.find((item) => item.id === jefe)?.nombre;
-    setMsg(result.ok ? `${persona.nombre} ahora reporta a ${nombreJefe || "nadie (arriba de todo)"}.` : `No se pudo guardar: ${result.error}`);
+  const nombre = (id) => legajos.find((item) => item.id === id)?.nombre || "";
+  const modoDe = (persona) => modoEquipo(persona, equiposLocal);
+  const setOrient = (value) => { setOrientState(value); writeLocal(ORIENT_KEY, value); };
+
+  const aplicar = async (cambios) => {
+    for (const patch of cambios) {
+      const result = await onSave(patch);
+      if (!result?.ok) return result || { ok: false, error: "error" };
+    }
+    return { ok: true };
   };
+  const guardarModo = async (id, modo) => {
+    const value = modo === "auto" ? null : modo;
+    const local = (next) => { setEquiposLocal(next); writeEquipos(next); };
+    const sinLocal = { ...equiposLocal }; delete sinLocal[id];
+    if (!sinColumna) {
+      const result = await onSave({ id, org_equipo: value });
+      if (result?.ok) { local(sinLocal); return { ok: true }; }
+      if (!SIN_COLUMNA_EQUIPO.test(result?.error || "")) return result;
+      setSinColumna(true);
+    }
+    local(value ? { ...equiposLocal, [id]: value } : sinLocal);
+    return { ok: true, local: true };
+  };
+
+  const empezar = () => {
+    setEditar(true); setMsg(""); setHistorial([]);
+    setInicio({ filas: foto(legajos), modos: Object.fromEntries(vivos.map((item) => [item.id, modoDe(item)])) });
+  };
+  const terminar = () => { setEditar(false); setMoverId(null); setPendiente(null); setMsg(""); };
+  const pedirMover = (id, jefe) => {
+    const result = cambiosMover(legajos, id, jefe);
+    if (!result.ok) { setMsg(result.motivo); return; }
+    setMoverId(null);
+    setPendiente({ tipo: "mover", texto: `${nombre(id)} pasa a reportar a ${nombre(jefe)}`.replace(/\.?$/, "."), detalle: `Hoy reporta a ${nombre(legajos.find((item) => item.id === id)?.reporta_a) || "nadie"}`.replace(/\.?$/, "."), cambios: result.cambios });
+  };
+  const correr = async (id, paso) => {
+    const result = cambiosOrden(legajos, id, paso);
+    if (!result.ok) { setMsg(result.motivo); return; }
+    const inv = inversos(legajos, result.cambios);
+    setGuardando(true);
+    const saved = await aplicar(result.cambios);
+    setGuardando(false);
+    if (!saved.ok) { setMsg(`No se pudo guardar: ${saved.error}`); return; }
+    const texto = `${nombre(id)} pasó ${paso < 0 ? "antes" : "después"} entre sus compañeros.`;
+    setHistorial((list) => [...list, { texto, inversos: inv }]);
+    setMsg(texto);
+  };
+  const cambiarModo = async (id, modo) => {
+    const persona = legajos.find((item) => item.id === id);
+    const antes = modoDe(persona);
+    if (antes === modo) return;
+    setGuardando(true);
+    const saved = await guardarModo(id, modo);
+    setGuardando(false);
+    if (!saved.ok) { setMsg(`No se pudo guardar: ${saved.error}`); return; }
+    const texto = `El equipo de ${persona?.nombre} se ve ${MODOS_EQUIPO[modo].toLowerCase()}.`;
+    setHistorial((list) => [...list, { texto, modo: { id, antes } }]);
+    setMsg(saved.local ? `${texto} (Guardado en este equipo: falta un cambio en la base para compartirlo.)` : texto);
+  };
+  const confirmar = async () => {
+    const accion = pendiente;
+    if (!accion) return;
+    setGuardando(true);
+    const inv = inversos(legajos, accion.cambios);
+    const saved = await aplicar(accion.cambios);
+    let okModos = true;
+    if (saved.ok && accion.modos) {
+      for (const item of vivos) {
+        const quiero = accion.modos[item.id] || "auto";
+        if (modoDe(item) !== quiero) { const r = await guardarModo(item.id, quiero); if (!r.ok) okModos = false; }
+      }
+    }
+    setGuardando(false);
+    setPendiente(null);
+    if (!saved.ok) { setMsg(`No se pudo guardar: ${saved.error}`); return; }
+    if (accion.tipo === "volver") { setHistorial([]); setMsg(okModos ? "Listo: el organigrama volvió a como estaba." : "Volvió a como estaba, salvo alguna forma de ver los equipos."); return; }
+    setHistorial((list) => [...list, { texto: accion.texto, inversos: inv }]);
+    setMsg(`${accion.texto} Guardado.`);
+  };
+  const deshacer = async () => {
+    const ultimo = historial[historial.length - 1];
+    if (!ultimo) return;
+    setGuardando(true);
+    const saved = ultimo.modo ? await guardarModo(ultimo.modo.id, ultimo.modo.antes) : await aplicar(ultimo.inversos);
+    setGuardando(false);
+    if (!saved.ok) { setMsg(`No se pudo deshacer: ${saved.error}`); return; }
+    setHistorial((list) => list.slice(0, -1));
+    setMsg(`Deshecho: ${ultimo.texto}`);
+  };
+  const cambiosVolver = inicio ? cambiosParaVolver(legajos, inicio.filas) : [];
+  const modosVolver = inicio ? vivos.filter((item) => modoDe(item) !== (inicio.modos[item.id] || "auto")).length : 0;
+  const pedirVolver = () => {
+    const total = cambiosVolver.length + modosVolver;
+    if (!total) { setMsg("No hay cambios para deshacer desde que empezaste a editar."); return; }
+    setPendiente({ tipo: "volver", texto: "Volver todo a como estaba al empezar a editar.", detalle: total === 1 ? "Se deshace 1 cambio." : `Se deshacen ${total} cambios.`, cambios: cambiosVolver, modos: inicio.modos });
+  };
+
   const exportar = (formato) => {
-    const { svg, width, height } = organigramaSvg(legajos, { fecha: fechaCorta(hoy) });
+    const { svg, width, height } = organigramaSvg(legajos, { fecha: fechaCorta(hoy), orientacion: orient, modos: equiposLocal });
     if (formato === "pdf") {
       const w = window.open("", "_blank");
       if (!w) { setMsg("El navegador bloqueó la ventana: permití ventanas emergentes para imprimir."); return; }
-      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Organigrama Poliplast</title><style>@page{size:A4 landscape;margin:10mm}html,body{margin:0}svg{width:100%;height:auto}</style></head><body>${svg}<script>window.onload=function(){setTimeout(function(){window.print()},200)}<\/script></body></html>`);
+      const hoja = width >= height ? "landscape" : "portrait";
+      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Organigrama Poliplast</title><style>@page{size:A4 ${hoja};margin:10mm}html,body{margin:0}svg{width:100%;height:auto;max-height:100vh}</style></head><body>${svg}<script>window.onload=function(){setTimeout(function(){window.print()},200)}<\/script></body></html>`);
       w.document.close();
       return;
     }
@@ -328,18 +453,34 @@ function Organigrama({ legajos, onSave, onEdit, hoy }) {
     img.onerror = () => { const a = document.createElement("a"); a.href = url; a.download = `organigrama-poliplast-${hoy}.svg`; a.click(); };
     img.src = url;
   };
+
+  // Hacia dónde se ven los compañeros de alguien (para las flechas de «antes / después»).
+  const enColumna = (persona) => {
+    if (narrow || orient === "h") return true;
+    const jefe = legajos.find((item) => item.id === persona.reporta_a);
+    if (!jefe) return false;
+    const modo = modoDe(jefe);
+    // En «automático» los que no tienen gente a cargo van en pila (uno debajo del otro).
+    return modo === "columna" || (modo === "auto" && !vivos.some((item) => item.reporta_a === persona.id));
+  };
   const card = (persona) => {
     const r = roles(persona);
-    const props = editar ? {
+    const lista = editar ? hermanos(legajos, persona.id) : [];
+    const pos = lista.findIndex((item) => item.id === persona.id);
+    const vertical = enColumna(persona);
+    const Antes = vertical ? ChevronUp : ChevronLeft;
+    const Despues = vertical ? ChevronDown : ChevronRight;
+    const props = editar && !narrow ? {
       draggable: true,
       onDragStart: (e) => { setDrag(persona.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", persona.id); },
       onDragEnd: () => setDrag(null),
-      onDragOver: (e) => { if (drag && drag !== persona.id) { e.preventDefault(); e.currentTarget.classList.add("is-target"); } },
+      onDragOver: (e) => { if (drag && drag !== persona.id && puedeMover(legajos, drag, persona.id).ok) { e.preventDefault(); e.currentTarget.classList.add("is-target"); } },
       onDragLeave: (e) => e.currentTarget.classList.remove("is-target"),
-      onDrop: (e) => { e.preventDefault(); e.currentTarget.classList.remove("is-target"); const id = e.dataTransfer.getData("text/plain") || drag; setDrag(null); if (id && id !== persona.id) mover(id, persona.id); },
+      onDrop: (e) => { e.preventDefault(); e.currentTarget.classList.remove("is-target"); const id = e.dataTransfer.getData("text/plain") || drag; setDrag(null); if (id && id !== persona.id) pedirMover(id, persona.id); },
     } : {};
+    const bloqueado = drag && drag !== persona.id && !puedeMover(legajos, drag, persona.id).ok;
     return (
-      <div className={`org-card tone-${areaTone(persona.sector)}${drag === persona.id ? " is-dragging" : ""}`} {...props}>
+      <div className={`org-card tone-${areaTone(persona.sector)}${drag === persona.id ? " is-dragging" : ""}${bloqueado ? " is-blocked" : ""}${editar ? " is-editing" : ""}`} {...props}>
         <button type="button" className="org-card-main" onClick={() => onEdit(persona)} aria-label={`Abrir legajo de ${persona.nombre}`}>
           <strong>{persona.nombre}</strong>
           <span>{r[0]?.titulo || "Sin puesto"}</span>
@@ -347,14 +488,16 @@ function Organigrama({ legajos, onSave, onEdit, hoy }) {
           {(persona.unidades || []).length ? <small>{persona.unidades.join(" · ")}</small> : null}
         </button>
         {editar ? (
-          <select className="org-boss" aria-label={`${persona.nombre} reporta a`} value={persona.reporta_a || ""} onChange={(e) => mover(persona.id, e.target.value)}>
-            <option value="">Arriba de todo</option>
-            {vivos.filter((item) => item.id !== persona.id && !creaCirculo(legajos, persona.id, item.id)).map((item) => <option key={item.id} value={item.id}>Reporta a {item.nombre}</option>)}
-          </select>
+          <div className="org-card-actions">
+            <button type="button" className="icon-button" disabled={guardando || pos <= 0} onClick={() => correr(persona.id, -1)} aria-label={`Correr a ${persona.nombre} antes que su compañero`} title="Antes"><Antes size={16} aria-hidden="true" /></button>
+            <button type="button" className="icon-button" disabled={guardando || pos < 0 || pos >= lista.length - 1} onClick={() => correr(persona.id, 1)} aria-label={`Correr a ${persona.nombre} después que su compañero`} title="Después"><Despues size={16} aria-hidden="true" /></button>
+            <button type="button" className="secondary org-move" disabled={guardando} onClick={() => setMoverId(persona.id)}><Move size={14} aria-hidden="true" /> Mover a…</button>
+          </div>
         ) : null}
       </div>
     );
   };
+  // Celular: lista con sangría (las mismas reglas, se mueve con «Mover a…»).
   const rama = (nodo) => (
     <li className="org-node" key={nodo.persona.id}>
       {card(nodo.persona)}
@@ -369,28 +512,137 @@ function Organigrama({ legajos, onSave, onEdit, hoy }) {
       ) : null}
     </li>
   );
+  const lienzo = narrow ? null : layout(raices, { ancho: 200, alto: editar ? 124 : 84, sepX: 24, sepY: 44, sepPila: 12, orientacion: orient, modos: equiposLocal });
+  const moviendo = moverId ? legajos.find((item) => item.id === moverId) : null;
   return (
     <section className="panel rrhh-org">
       <div className="rrhh-toolbar">
-        <button type="button" className={editar ? "primary" : "secondary"} aria-pressed={editar} onClick={() => { setEditar(!editar); setMsg(""); }}><Pencil size={15} aria-hidden="true" /> {editar ? "Listo" : "Editar"}</button>
+        <button type="button" className={editar ? "primary" : "secondary"} aria-pressed={editar} onClick={() => (editar ? terminar() : empezar())}><Pencil size={15} aria-hidden="true" /> {editar ? "Listo" : "Editar"}</button>
+        <div className="org-orient" role="group" aria-label="Orientación del organigrama">
+          <button type="button" className={orient === "v" ? "selected" : ""} aria-pressed={orient === "v"} onClick={() => setOrient("v")}>Vertical</button>
+          <button type="button" className={orient === "h" ? "selected" : ""} aria-pressed={orient === "h"} onClick={() => setOrient("h")}>Horizontal</button>
+        </div>
         <button type="button" className="secondary" onClick={() => exportar("png")}><Download size={15} aria-hidden="true" /> Imagen</button>
         <button type="button" className="secondary" onClick={() => exportar("pdf")}><Printer size={15} aria-hidden="true" /> PDF</button>
       </div>
-      <p className="muted small">{editar ? "Arrastrá una tarjeta sobre su nuevo jefe, o elegí «Reporta a» en cada tarjeta. Se guarda solo." : "Se arma solo desde los legajos («Reporta a»). Tocá una persona para abrir su legajo."}</p>
-      {msg ? <p className="form-notice" role="status">{msg}</p> : null}
-      {huerfanos.length ? <p className="form-warning">Sin jefe válido (quedaron arriba): {huerfanos.map((item) => item.nombre).join(", ")}.</p> : null}
       {editar ? (
-        <div className={`org-root-drop${drag ? " is-on" : ""}`} onDragOver={(e) => { if (drag) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); const id = e.dataTransfer.getData("text/plain") || drag; setDrag(null); if (id) mover(id, null); }}>Soltá acá para dejar a alguien arriba de todo</div>
+        <div className="rrhh-toolbar org-undo">
+          <button type="button" className="secondary" disabled={!historial.length || guardando} onClick={deshacer}><Undo2 size={15} aria-hidden="true" /> Deshacer{historial.length ? ` (${historial.length})` : ""}</button>
+          <button type="button" className="secondary" disabled={!(cambiosVolver.length + modosVolver) || guardando} onClick={pedirVolver}><RotateCcw size={15} aria-hidden="true" /> Volver a como estaba</button>
+        </div>
       ) : null}
-      {!raices.length ? <p className="muted">Todavía no hay personas activas.</p> : (
+      <p className="muted small">
+        {editar
+          ? (narrow ? "Tocá «Mover a…» para cambiar a quién reporta alguien, o las flechas para cambiar el orden entre compañeros." : "Arrastrá una tarjeta sobre su nuevo jefe (o tocá «Mover a…»). Las flechas cambian el orden entre compañeros. Antes de guardar te pregunta.")
+          : "Se arma solo desde los legajos («Reporta a»). Tocá una persona para abrir su legajo."}
+        {narrow && orient === "h" ? " En el celular se ve como lista; la imagen y el PDF salen horizontales." : ""}
+      </p>
+      {msg ? <p className="form-notice" role="status">{msg}</p> : null}
+      {huerfanos.length ? <p className="form-warning">Sin jefe válido (quedaron arriba): {huerfanos.map((item) => item.nombre).join(", ")}. {editar ? "Usá «Mover a…» para asignarles jefe." : "Tocá «Editar» y asignales jefe."}</p> : null}
+      {!raices.length ? <p className="muted">Todavía no hay personas activas.</p> : narrow ? (
         <div className="org-scroll">
           <ul className="org-tree">{raices.map((nodo) => rama(nodo))}</ul>
+        </div>
+      ) : (
+        <div className="org-scroll">
+          <div className={`org-canvas is-${orient}`} style={{ width: lienzo.width, height: lienzo.height }}>
+            <svg className="org-lines" width={lienzo.width} height={lienzo.height} aria-hidden="true">
+              {lienzo.segmentos.map((segmento, i) => <path key={i} d={segmentoD(segmento)} />)}
+            </svg>
+            {lienzo.nodos.map((nodo) => (
+              <div key={nodo.persona.id} className="org-slot" style={{ left: nodo.x, top: nodo.y, width: lienzo.ancho, height: lienzo.alto }}>{card(nodo.persona)}</div>
+            ))}
+          </div>
         </div>
       )}
       <div className="org-legend" aria-label="Colores por área">
         {[["dir", "Dirección y gerencia"], ["ventas", "Ventas"], ["mkt", "Marketing"], ["adm", "Administración y RRHH"], ["vd", "Villa Domínico"], ["mdp", "Mar del Plata"]].map(([tone, label]) => <span key={tone} className={`tone-${tone}`}><i aria-hidden="true" />{label}</span>)}
       </div>
+      {moviendo ? (
+        <MoverDialog
+          persona={moviendo}
+          legajos={legajos}
+          modo={modoDe(moviendo)}
+          tieneEquipo={vivos.some((item) => item.reporta_a === moviendo.id)}
+          orient={orient}
+          guardando={guardando}
+          onPick={(jefe) => pedirMover(moviendo.id, jefe)}
+          onCorrer={(paso) => correr(moviendo.id, paso)}
+          onModo={(modo) => cambiarModo(moviendo.id, modo)}
+          onClose={() => setMoverId(null)}
+        />
+      ) : null}
+      {pendiente ? <ConfirmarMovimiento accion={pendiente} guardando={guardando} onOk={confirmar} onCancel={() => setPendiente(null)} /> : null}
     </section>
+  );
+}
+
+function MoverDialog({ persona, legajos, modo, tieneEquipo, orient, guardando, onPick, onCorrer, onModo, onClose }) {
+  const ref = useDialogFocus(true, onClose);
+  const [buscar, setBuscar] = useState("");
+  const jefes = jefesPosibles(legajos, persona.id);
+  const actual = legajos.find((item) => item.id === persona.reporta_a);
+  const texto = buscar.trim().toLowerCase();
+  const filtrados = jefes.filter((item) => !texto || `${item.nombre} ${item.puesto || ""}`.toLowerCase().includes(texto));
+  const lista = hermanos(legajos, persona.id);
+  const pos = lista.findIndex((item) => item.id === persona.id);
+  const esRaiz = !persona.reporta_a || !actual || !enOrganigrama(actual);
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="org-mover-title">
+      <div className="modal rrhh-modal org-mover" ref={ref}>
+        <div className="modal-head">
+          <div><h2 id="org-mover-title">Mover a {persona.nombre}</h2><p>{actual && enOrganigrama(actual) ? `Hoy reporta a ${actual.nombre}`.replace(/\.?$/, ".") : "Hoy está arriba de todo."}</p></div>
+          <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar"><X size={18} /></button>
+        </div>
+        <h3 className="rrhh-label">Pasa a reportar a…</h3>
+        <input type="search" className="org-mover-search" placeholder="Buscar persona" value={buscar} onChange={(e) => setBuscar(e.target.value)} aria-label="Buscar a quién reporta" />
+        <ul className="org-mover-list">
+          {filtrados.map((item) => (
+            <li key={item.id}>
+              <button type="button" disabled={guardando || item.id === persona.reporta_a} onClick={() => onPick(item.id)}>
+                <strong>{item.nombre}</strong><span>{item.id === persona.reporta_a ? "Es su jefe hoy" : item.puesto || item.sector || ""}</span>
+              </button>
+            </li>
+          ))}
+          {!filtrados.length ? <li className="muted small">Nadie con ese nombre.</li> : null}
+        </ul>
+        <p className="muted small">No aparece su propio equipo: nadie puede reportar a alguien que tiene a cargo.{esRaiz ? " Arriba de todo queda una sola persona." : ""}</p>
+        <h3 className="rrhh-label">Lugar entre sus compañeros</h3>
+        <div className="rrhh-toolbar">
+          <button type="button" className="secondary" disabled={guardando || pos <= 0} onClick={() => onCorrer(-1)}><ChevronUp size={15} aria-hidden="true" /> Antes</button>
+          <button type="button" className="secondary" disabled={guardando || pos < 0 || pos >= lista.length - 1} onClick={() => onCorrer(1)}><ChevronDown size={15} aria-hidden="true" /> Después</button>
+          <span className="muted small">{pos >= 0 ? `Lugar ${pos + 1} de ${lista.length}` : ""}</span>
+        </div>
+        {tieneEquipo ? (
+          <>
+            <h3 className="rrhh-label">Su equipo se ve</h3>
+            <div className="org-orient" role="group" aria-label={`Cómo se ve el equipo de ${persona.nombre}`}>
+              {Object.entries(MODOS_EQUIPO).map(([key, label]) => <button key={key} type="button" className={modo === key ? "selected" : ""} aria-pressed={modo === key} disabled={guardando} onClick={() => onModo(key)}>{label}</button>)}
+            </div>
+            <p className="muted small">{orient === "h" ? "Se nota en el organigrama vertical (en el horizontal todos los equipos van en columna)." : "En columna: uno debajo del otro, para que un equipo grande no quede todo a lo ancho."}</p>
+          </>
+        ) : null}
+        <div className="modal-actions">
+          <button type="button" className="secondary" onClick={onClose}>Cerrar</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ConfirmarMovimiento({ accion, guardando, onOk, onCancel }) {
+  const ref = useDialogFocus(true, onCancel);
+  return (
+    <div className="modal-backdrop" role="alertdialog" aria-modal="true" aria-labelledby="org-confirm-title" aria-describedby="org-confirm-detail">
+      <div className="modal org-confirm" ref={ref}>
+        <h2 id="org-confirm-title">{accion.texto}</h2>
+        {accion.detalle ? <p id="org-confirm-detail" className="muted">{accion.detalle}{accion.tipo === "mover" ? " Después se puede deshacer." : ""}</p> : null}
+        <div className="modal-actions">
+          <button type="button" className="secondary" onClick={onCancel}>Cancelar</button>
+          <button type="button" className="primary" disabled={guardando} onClick={onOk}>{guardando ? "Guardando…" : "Confirmar"}</button>
+        </div>
+      </div>
+    </div>
   );
 }
 

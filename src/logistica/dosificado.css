@@ -262,3 +262,25 @@ div.dz-lm-row:active { background: transparent; }
 .dz-det-fila td { padding: 0 6px 4px !important; background: transparent !important; }
 .dz-fila-abierta td { background: rgba(237,28,36,.05); }
 .dz-lm-row.abierta { border-color: var(--red, #ed1c24); }
+
+/* 04/12: Stock de kits */
+.sk-wrap { display: grid; gap: 12px; }
+.sk-avisos { display: grid; gap: 6px; }
+.sk-filtros { display: flex; flex-wrap: wrap; gap: 8px; }
+.sk-aviso-tit { font-weight: 800; }
+.sk-aviso { font-weight: 600; overflow-wrap: anywhere; }
+.sk-lista { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.sk-fila { display: grid; gap: 6px; min-width: 0; }
+.sk-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sk-sku { font: 700 15px ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
+.sk-desc { font-size: 13px; color: #55565a; }
+.sk-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.sk-nums span { display: grid; font-size: 14px; }
+.sk-nums small { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #6f7175; }
+.sk-nums b { font-size: 18px; }
+.sk-pie, .sk-nota { font-size: 12px; color: #6f7175; }
+.sk-chip { font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.sk-mal { color: #a3191f; } .sk-chip.sk-mal { background: #fde3e4; }
+.sk-ok { color: #1f7a3f; } .sk-chip.sk-ok { background: #e1f4e7; }
+.sk-sobra { color: #8a5a00; } .sk-chip.sk-sobra { background: #fdf0d2; }
+.sk-gris { color: #55565a; } .sk-chip.sk-gris { background: #ececee; }

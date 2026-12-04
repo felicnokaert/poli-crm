@@ -33,6 +33,10 @@
 :root[data-theme="dark"] .dz-dia { background: #1c1c1f; }
 :root[data-theme="dark"] .dz-adminbtn { background: #1c1c1f; }
 :root[data-theme="dark"] .dz-adminbtn:hover { background: #1c1c1f; }
+:root[data-theme="dark"] .sk-chip.sk-mal { background: #26262a; }
+:root[data-theme="dark"] .sk-chip.sk-ok { background: #26262a; }
+:root[data-theme="dark"] .sk-chip.sk-sobra { background: #26262a; }
+:root[data-theme="dark"] .sk-chip.sk-gris { background: #26262a; }
 :root[data-theme="dark"] .logi-conteo .agenda { background: #1c1c1f; }
 :root[data-theme="dark"] .logi-conteo .agenda.metoca { background: #26262a; }
 :root[data-theme="dark"] .logi-conteo .sesionbar { background: #1c1c1f; }
@@ -150,6 +154,11 @@
 :root[data-theme="dark"] .dz-check { color: #b4b5b9; }
 :root[data-theme="dark"] .dz-adminbtn { color: #b4b5b9; }
 :root[data-theme="dark"] .dz-peligro-link { color: #b4b5b9; }
+:root[data-theme="dark"] .sk-desc { color: #b4b5b9; }
+:root[data-theme="dark"] .sk-mal { color: #e7e7e9; }
+:root[data-theme="dark"] .sk-ok { color: #b4b5b9; }
+:root[data-theme="dark"] .sk-sobra { color: #b4b5b9; }
+:root[data-theme="dark"] .sk-gris { color: #b4b5b9; }
 :root[data-theme="dark"] .logi-conteo .cargando-txt { color: rgba(231,231,233,0.80); }
 :root[data-theme="dark"] .logi-conteo .kicker { color: #b4b5b9; }
 :root[data-theme="dark"] .logi-conteo .sesionmeta { color: rgba(231,231,233,0.70); }
@@ -317,6 +326,10 @@
   :root:not([data-theme="light"]) .dz-dia { background: #1c1c1f; }
   :root:not([data-theme="light"]) .dz-adminbtn { background: #1c1c1f; }
   :root:not([data-theme="light"]) .dz-adminbtn:hover { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .sk-chip.sk-mal { background: #26262a; }
+  :root:not([data-theme="light"]) .sk-chip.sk-ok { background: #26262a; }
+  :root:not([data-theme="light"]) .sk-chip.sk-sobra { background: #26262a; }
+  :root:not([data-theme="light"]) .sk-chip.sk-gris { background: #26262a; }
   :root:not([data-theme="light"]) .logi-conteo .agenda { background: #1c1c1f; }
   :root:not([data-theme="light"]) .logi-conteo .agenda.metoca { background: #26262a; }
   :root:not([data-theme="light"]) .logi-conteo .sesionbar { background: #1c1c1f; }
@@ -434,6 +447,11 @@
   :root:not([data-theme="light"]) .dz-check { color: #b4b5b9; }
   :root:not([data-theme="light"]) .dz-adminbtn { color: #b4b5b9; }
   :root:not([data-theme="light"]) .dz-peligro-link { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .sk-desc { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .sk-mal { color: #e7e7e9; }
+  :root:not([data-theme="light"]) .sk-ok { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .sk-sobra { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .sk-gris { color: #b4b5b9; }
   :root:not([data-theme="light"]) .logi-conteo .cargando-txt { color: rgba(231,231,233,0.80); }
   :root:not([data-theme="light"]) .logi-conteo .kicker { color: #b4b5b9; }
   :root:not([data-theme="light"]) .logi-conteo .sesionmeta { color: rgba(231,231,233,0.70); }

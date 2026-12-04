@@ -12,7 +12,8 @@ const ESTADO = { adentro: ["Adentro", "ok"], almuerzo: ["Almuerzo", "warn"], "se
 const fechaCorta = (f) => { const [, m, d] = String(f).split("-"); return `${d}/${m}`; };
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const mesTexto = (mes) => { const [y, m] = mes.split("-"); return `${MESES[Number(m) - 1]} ${y}`; };
-const mesAnterior = (mes) => { const [y, m] = mes.split("-").map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`; };
+// Color del día: rojo = tarde o marcó mal; naranja = almuerzo largo o se fue antes; azul = hora extra; verde = en orden.
+const colorDia = (d) => (d.tarde || d.sinEntrada || d.entradaOlvidada || d.sinSalida || d.sinVuelta ? "fl-rojo" : d.almuerzoLargo || d.antes ? "fl-naranja" : d.extra ? "fl-azul" : "fl-verde");
 
 // Pasos para conectar la planilla (solo los ve Felipe). Nunca se lee la hoja «Usuarios» (PIN y rostro).
 function PasosConexion({ motivo = "" }) {
@@ -44,7 +45,7 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null }) {
 
   const leer = useCallback(async () => {
     if (demo || !supabase?.from) return;
-    const desde = `${mesAnterior(arToday().slice(0, 7))}-01`; // este mes y el anterior (resumen del mes)
+    const desde = "2026-01-01"; // todo lo copiado (el resumen se filtra por mes)
     const { data, error: e } = await supabase.from("equipo_fichajes").select("id,fecha,hora,at,usuario_id,nombre,tipo,deposito,distancia_m,precision_m").gte("fecha", desde).order("at").limit(10000);
     if (e) { setError(/equipo_fichajes|does not exist|schema cache/i.test(e.message) ? "Falta aplicar la migración del Fichero (20261203_equipo_fichajes.sql)." : e.message); setFilas([]); return; }
     setFilas(data || []); setAhora(Date.now());
@@ -75,6 +76,7 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null }) {
   const tablero = useMemo(() => tableroFichero(filas || [], { hoy: arToday(), ahora, reglas }), [filas, ahora, reglas]);
   const hoyAr = arToday();
   const reporte = useMemo(() => reporteDia(filas || [], hoyAr, reglas, { cerrado: new Date(ahora - 3 * 3600000).toISOString().slice(11, 16) >= reglas.salida }), [filas, hoyAr, reglas, ahora]);
+  const meses = useMemo(() => [...new Set([hoyAr.slice(0, 7), ...(filas || []).map((f) => String(f.fecha).slice(0, 7))])].sort().reverse(), [filas, hoyAr]);
   const resumen = useMemo(() => resumenMes(filas || [], mes, reglas, { hoy: hoyAr }), [filas, mes, reglas, hoyAr]);
   const editar = borrador || reglas;
   const cambiarRegla = (k, v) => setBorrador((b) => ({ ...(b || reglas), [k]: v }));
@@ -128,7 +130,7 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null }) {
               {reporte.ficharon.map((p) => {
                 const av = avisosTexto(p, reglas);
                 return (
-                  <div key={p.id} className="fichero-fila">
+                  <div key={p.id} className={`fichero-fila fl-dia ${colorDia(p)}`}>
                     <div className="fichero-quien"><strong>{p.nombre}</strong>{av.length ? <span className="fichero-estado warn">{av.length} aviso{av.length > 1 ? "s" : ""}</span> : <span className="fichero-estado ok">En orden</span>}</div>
                     <div className="fichero-horas"><span><b>Entrada</b> {p.entrada || "—"}</span><span><b>Almuerzo</b> {p.salidaAlmuerzo ? `${p.salidaAlmuerzo}–${p.vueltaAlmuerzo || "?"}` : "—"}</span><span><b>Salida</b> {p.salida || "—"}</span></div>
                     {av.length ? <small className="fichero-antes">{av.join(" · ")}</small> : null}
@@ -143,7 +145,8 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null }) {
       {pestaña === "mes" ? (
         <section className="panel">
           <div className="tm-filtro" role="group" aria-label="Mes">
-            {[hoyAr.slice(0, 7), mesAnterior(hoyAr.slice(0, 7))].map((m) => <button key={m} type="button" className={mes === m ? "selected" : ""} aria-pressed={mes === m} onClick={() => setMes(m)}>{mesTexto(m)}</button>)}
+            <label className="fichero-mes">Mes <select value={mes} onChange={(e) => setMes(e.target.value)}>{meses.map((m) => <option key={m} value={m}>{mesTexto(m)}</option>)}</select></label>
+            <span className="fichero-leyenda small"><i className="fl-rojo" /> tarde o marcó mal <i className="fl-naranja" /> almuerzo largo o se fue antes <i className="fl-azul" /> hora extra <i className="fl-verde" /> en orden</span>
           </div>
           {!resumen.length ? <p className="muted">Sin fichajes en {mesTexto(mes)}.</p> : (
             <div className="fichero-lista">
@@ -151,23 +154,23 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null }) {
                 <div key={p.id} className="fichero-fila">
                   <button type="button" className="fichero-quien fichero-abrir" aria-expanded={abierto === p.id} onClick={() => setAbierto(abierto === p.id ? "" : p.id)}><strong>{p.nombre}</strong><small className="muted">{p.dias} días · {textoHoras(p.trabajado)} trabajadas</small></button>
                   <div className="fichero-horas">
-                    <span><b>Tarde</b> {p.tarde}{p.tarde ? ` (${p.tardeMin} min)` : ""}</span>
-                    <span><b>Entrada sin marcar a la mañana</b> {p.olvidos}</span>
-                    <span><b>Almuerzo largo</b> {p.almuerzoLargo}</span>
-                    <span><b>Sin salida</b> {p.sinSalida}</span>
-                    <span><b>Se fue antes</b> {p.antes}</span>
-                    <span><b>Extra</b> {textoHoras(p.extraMin)}</span>
+                    <span className={p.tarde ? "fl-txt-rojo" : ""}><b>Tarde</b> {p.tarde}{p.tarde ? ` (${p.tardeMin} min)` : ""}</span>
+                    <span className={p.olvidos ? "fl-txt-rojo" : ""}><b>Entrada sin marcar a la mañana</b> {p.olvidos}</span>
+                    <span className={p.almuerzoLargo ? "fl-txt-naranja" : ""}><b>Almuerzo largo</b> {p.almuerzoLargo}</span>
+                    <span className={p.sinSalida ? "fl-txt-rojo" : ""}><b>Sin salida</b> {p.sinSalida}</span>
+                    <span className={p.antes ? "fl-txt-naranja" : ""}><b>Se fue antes</b> {p.antes}</span>
+                    <span className={p.extraMin ? "fl-txt-azul" : ""}><b>Horas extra</b> {textoHoras(p.extraMin)}</span>
                   </div>
                   {abierto === p.id ? (
                     <ul className="fichero-detalle small">
-                      {p.detalle.map((d) => { const av = avisosTexto(d, reglas); return <li key={d.fecha}>{fechaCorta(d.fecha)}: {d.entrada || "—"} · {d.salidaAlmuerzo ? `${d.salidaAlmuerzo}–${d.vueltaAlmuerzo || "?"}` : "sin almuerzo"} · {d.salida || "—"}{av.length ? <em className="fichero-antes"> · {av.join(", ")}</em> : null}</li>; })}
+                      {p.detalle.map((d) => { const av = avisosTexto(d, reglas); return <li key={d.fecha} className={`fl-dia ${colorDia(d)}`}>{fechaCorta(d.fecha)}: {d.entrada || "—"} · {d.salidaAlmuerzo ? `${d.salidaAlmuerzo}–${d.vueltaAlmuerzo || "?"}` : "sin almuerzo"} · {d.salida || "—"}{av.length ? <em className="fichero-antes"> · {av.join(", ")}</em> : null}</li>; })}
                     </ul>
                   ) : null}
                 </div>
               ))}
             </div>
           )}
-          <p className="muted small">Las horas extra se cuentan desde las {reglas.salida} cuando la salida pasa la tolerancia. Los días sin «Salida» no suman horas.</p>
+          <p className="muted small">Las horas extra se cuentan desde las {reglas.salida} cuando la salida pasa la tolerancia (salir tarde = hora extra). Los días sin «Salida» no suman horas.</p>
         </section>
       ) : null}
       {pestaña === "ahora" ? (

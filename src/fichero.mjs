@@ -212,7 +212,7 @@ export function avisosTexto(p, reglas = REGLAS_FICHERO) {
   if (p.sinVuelta) a.push('no marcó la vuelta del almuerzo');
   if (p.antes) a.push(`se fue ${p.antes} min antes`);
   if (p.sinSalida) a.push('no marcó la salida');
-  if (p.extra) a.push(`${p.extra} min de hora extra`);
+  if (p.extra) a.push(`hizo ${p.extra} min de hora extra`);
   if (p.lejos) a.push('fichó lejos del depósito');
   return a;
 }

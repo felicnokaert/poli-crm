@@ -90,7 +90,7 @@ const FILTROS = {
   'src/TechnicalDocuments.jsx|Base técnica': 'parte de Academia → Fichas técnicas',
   'src/WhatsAppInbox.jsx|Línea de WhatsApp': 'Por revisar (en pausa, solo administradores)',
   'src/logistica/Deposito3D.jsx|Depósito': 'filtro (Villa Domínico / Mar del Plata)',
-  'src/logistica/Devoluciones.jsx|': 'filtro', 'src/NotificationBell.jsx|': 'filtro de la campanita',
+  'src/logistica/Devoluciones.jsx|': 'filtro', 'src/logistica/StockKits.jsx|Filtrar stock de kits': 'filtro por estado', 'src/NotificationBell.jsx|': 'filtro de la campanita',
 };
 
 function tablists() {

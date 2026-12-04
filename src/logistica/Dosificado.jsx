@@ -5,6 +5,7 @@ import { usePaged, Pager } from '../Pager.jsx';
 import { FAMILIAS_QUIMICAS } from './catalogoApps.mjs';
 import { getPersona, getDeposito, setDeposito as setDepositoCompartido, setIdentidad } from './identidad.js';
 import './dosificado.css';
+const StockKits = React.lazy(() => import('./StockKits.jsx'));
 import { withTimeout } from '../friendly-error.mjs';
 import { avisoSkuRepetido, skuRepetido } from '../sku-repetido.mjs';
 
@@ -94,8 +95,8 @@ async function cargarConfig() {
 }
 
 /* ---------------- módulo ---------------- */
-const TABS = [['cargar', 'Cargar'], ['registros', 'Registros'], ['resumen', 'Resumen'], ['kits', 'Kits']];
-const TITULOS = { cargar: 'Dosificado en curso', registros: 'Registros de dosificado', resumen: 'Resumen de logística', kits: 'Kits y recetas' };
+const TABS = [['cargar', 'Cargar'], ['registros', 'Registros'], ['resumen', 'Resumen'], ['kits', 'Kits'], ['stock', 'Stock de kits']];
+const TITULOS = { cargar: 'Dosificado en curso', registros: 'Registros de dosificado', resumen: 'Resumen de logística', kits: 'Kits y recetas', stock: 'Stock de kits' };
 
 /** Props: tab/onTab (si la app maneja las pestañas desde su menú), persona y deposito (quién sos de la app), admin ({nombre, pin} de la sesión de la app o null). */
 export default function Dosificado({ tab: tabApp = '', onTab = null, persona = '', deposito = '', admin = null, tabs = null, skuFiltro = null }) {
@@ -143,6 +144,7 @@ export default function Dosificado({ tab: tabApp = '', onTab = null, persona = '
           {tab === 'cargar' && <Cargar catalogo={typeof skuFiltro === 'function' ? catalogo.filter((c) => skuFiltro(c.sku)) : catalogo} cfg={cfg} avisar={avisar} guardarEnCatalogo={guardarEnCatalogo} irKits={(sku) => { setKitEditor({ sku: sku || '' }); setTab('kits'); }} irRegistros={() => setTab('registros')} />}
           {tab === 'registros' && <Registros avisar={avisar} cfg={cfg} admin={!!adminSes} adminSes={adminSes} />}
           {tab === 'resumen' && <Resumen avisar={avisar} cfg={cfg} catalogo={catalogo} admin={!!adminSes} />}
+          {tab === 'stock' && <React.Suspense fallback={<Splash texto="Cargando stock de kits" />}><StockKits /></React.Suspense>}
           {tab === 'kits' && <Kits catalogo={catalogo} avisar={avisar} guardarEnCatalogo={guardarEnCatalogo} guardarVarios={guardarVarios} admin={!!adminSes} editor={kitEditor} setEditor={setKitEditor} />}
         </div>
       )}

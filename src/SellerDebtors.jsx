@@ -14,6 +14,7 @@ import { loadLastPayments, loadSaldoCuits, loadSaldos, loadSellerNames } from ".
 import { SaldosCorteNote } from "./BalanceDetail.jsx";
 import { Pager, usePaged } from "./Pager.jsx";
 import { OfflineNotice } from "./StateNotice.jsx";
+import { AvisoChip, AvisoMotivo, useAvisoAnswers } from "./AvisoMotivo.jsx";
 
 const SIZE = 25;
 const shortDate = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}` : "—");
@@ -24,7 +25,7 @@ const MINE = "mios";
 const usdText = (value, partial = false) => `${money(value, "USD")}${partial ? " + sin dólar" : ""}`;
 const ALL = "";
 
-function DebtorDetail({ row, cuit, payment, fichaId, contact, sender, names, showSeller, onOpenClient, cobranza, gestiones, gestionesMissing, supabase, email, fullName, canAuthorize, onSaved }) {
+function DebtorDetail({ row, cuit, payment, fichaId, contact, sender, names, showSeller, onOpenClient, cobranza, gestiones, gestionesMissing, supabase, email, fullName, canAuthorize, onSaved, aviso, onAviso }) {
   return (
     <div className="balance-detail debtor-detail">
       <p className="small balance-detail-head">
@@ -51,6 +52,8 @@ function DebtorDetail({ row, cuit, payment, fichaId, contact, sender, names, sho
       <div className="debtor-actions">
         {fichaId && onOpenClient ? <button type="button" className="secondary" onClick={() => onOpenClient(fichaId)}><ExternalLink size={15} aria-hidden="true" /> Ver ficha del cliente</button> : <span className="muted small">No está en la cartera todavía.</span>}
       </div>
+      {/* 04/12: aviso quincenal a comerciales: el motivo lo ve administración (Facturación → Respuestas de comerciales). */}
+      <AvisoMotivo key={aviso?.at || "nuevo"} row={row} answer={aviso} onSaved={onAviso} />
       <ReclamoPanel supabase={supabase} row={row} state={cobranza} gestiones={gestiones} missing={gestionesMissing} cuit={cuit} contact={contact} sender={sender} email={email} fullName={fullName} canAuthorize={canAuthorize} onSaved={onSaved} />
     </div>
   );
@@ -107,6 +110,8 @@ export default function SellerDebtors({ supabase = null, email = "", fullName = 
     return () => { alive = false; };
   }, [supabase, debtors]);
   const findFicha = useMemo(() => fichaFinder(appClients), [appClients]);
+  const avisoKeys = useMemo(() => debtors.list.map((row) => row.key), [debtors]);
+  const [avisos, saveAviso] = useAvisoAnswers(avisoKeys, Boolean(supabase));
   // Nivel de reclamo de cada deudor (cobranza-reclamos.mjs): atraso + reclamos + promesas incumplidas − prórrogas.
   const states = useMemo(() => new Map(debtors.list.map((row) => [row.key, cobranzaState(row, grouped.get(gestionKey(row.company, row.clienteId)) || [], today)])), [debtors, grouped, today]);
   const levelCounts = useMemo(() => {
@@ -181,12 +186,13 @@ export default function SellerDebtors({ supabase = null, email = "", fullName = 
                     <small>{plural(row.count, "comprobante", "comprobantes")}</small>
                     <small className={row.days > 60 ? "billing-due" : ""}>más viejo: {row.days} días</small>
                     <NivelChip state={states.get(row.key)} />
+                    <AvisoChip answer={avisos[row.key]} />
                     {row.stale ? <small className="balance-warn" title="Hay saldos que no se volvieron a leer de Contabilium en los últimos días">⚠ sin verificar</small> : null}
                   </span>
                   <span className="balance-amounts"><strong>{usdText(row.usdEq, row.usdEqPartial)}</strong></span>
                   <span className="balance-chevron" aria-hidden="true">{isOpen ? "▾" : "▸"}</span>
                 </button>
-                {isOpen ? <DebtorDetail row={row} cuit={cuit} payment={payments.get(digits(cuit))} fichaId={fichaId} contact={contact} sender={sender} names={sellerInfo.names} showSeller={seeAll && pick !== MINE && row.sellers.length > 1} onOpenClient={onOpenClient} cobranza={states.get(row.key)} gestiones={grouped.get(gestionKey(row.company, row.clienteId)) || []} gestionesMissing={gestiones.missing} supabase={supabase} email={email} fullName={fullName} canAuthorize onSaved={savedGestion} /> : null}
+                {isOpen ? <DebtorDetail row={row} cuit={cuit} payment={payments.get(digits(cuit))} fichaId={fichaId} contact={contact} sender={sender} names={sellerInfo.names} showSeller={seeAll && pick !== MINE && row.sellers.length > 1} onOpenClient={onOpenClient} cobranza={states.get(row.key)} gestiones={grouped.get(gestionKey(row.company, row.clienteId)) || []} gestionesMissing={gestiones.missing} supabase={supabase} email={email} fullName={fullName} canAuthorize onSaved={savedGestion} aviso={avisos[row.key] || null} onAviso={saveAviso} /> : null}
               </li>
             );
           })}

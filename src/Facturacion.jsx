@@ -17,6 +17,8 @@ import { isCuit11 } from "./bcra-view.mjs";
 // 04/12: reporte de saldos de Contabilium (clientes y proveedores) y preguntas para administración.
 const SaldosReporte = lazy(() => import("./SaldosReporte.jsx"));
 const AdminQuestions = lazy(() => import("./AdminQuestions.jsx"));
+// 04/12: aviso quincenal a comerciales y sus respuestas («¿por qué no pagó?»).
+const AvisoDeudasPanel = lazy(() => import("./AvisoDeudasPanel.jsx"));
 
 const SIZE = 25;
 const PERIODS = [["30", "30 días"], ["60", "60 días"], ["90", "90 días"], ["365", "12 meses"], ["", "Todo"]];
@@ -35,6 +37,7 @@ export default function Facturacion({ supabase = null, access = null }) {
       )}
       {tab === "Saldos" ? <Balances supabase={supabase} />
         : tab === "Reporte de saldos" ? <Suspense fallback={<p className="muted">Cargando…</p>}><SaldosReporte supabase={supabase} canSave={!access || access.role === "admin" || Boolean(access.owner)} /></Suspense>
+        : tab === "Respuestas de comerciales" ? <Suspense fallback={<p className="muted">Cargando…</p>}><AvisoDeudasPanel /></Suspense>
         : tab === "Preguntas" ? <Suspense fallback={<p className="muted">Cargando…</p>}><AdminQuestions supabase={supabase} /></Suspense>
         : <Vouchers key={tab} supabase={supabase} />}
     </div>

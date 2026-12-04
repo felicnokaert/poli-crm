@@ -135,7 +135,7 @@ test('Qué ve: SUBMODULES = pestañas reales de cada pantalla (+ permisos que no
     gastos: labels(TABS.GASTOS_TABS), academy: labels(TABS.ACADEMY_TABS), rrhh: labels(TABS.RRHH_TABS), dosificado: labels(TABS.DOSIF_TABS),
     conteo: labels(TABS.CONTEO_TABS), quoter: extra('quoter'), compras: [...labels(TABS.COMPRAS_TABS), ...extra('compras')],
     gerencia: GERENCIA_SUBMODULES, etiquetas: [...Object.values(ETQ_TABS), 'Productividad del equipo'],
-    entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Entregas parciales'], facturacion: ['Comprobantes (Contabilium)', 'Saldos', 'Reporte de saldos', 'Preguntas'],
+    entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Entregas parciales'], facturacion: ['Comprobantes (Contabilium)', 'Saldos', 'Reporte de saldos', 'Preguntas', 'Respuestas de comerciales'],
   };
   for (const [module, list] of Object.entries(expected)) assert.deepEqual(SUBMODULES[module], list, module);
   assert.deepEqual(Object.keys(SUBMODULES).sort(), Object.keys(expected).sort(), 'SUBMODULES tiene módulos sin pantalla registrada (o al revés)');

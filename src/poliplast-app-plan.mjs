@@ -67,7 +67,7 @@ export const SUBMODULES = {
   dosificado: queLabels(DOSIF_TABS),
   recibos: queLabels(RECIBOS_TABS), // 03/12: todo PoliRecibos dentro de la app (sin links)
   // 04/12: + Reporte de saldos (Excel de Contabilium, clientes y proveedores) y Preguntas para administración.
-  facturacion: ['Comprobantes (Contabilium)', 'Saldos', 'Reporte de saldos', 'Preguntas'],
+  facturacion: ['Comprobantes (Contabilium)', 'Saldos', 'Reporte de saldos', 'Preguntas', 'Respuestas de comerciales'],
   compras: [...queLabels(COMPRAS_TABS), ...PERMISSION_TABS.compras],
   // 02/12: Gastos con su ticket o factura (administradores, Gerencia y Administrativo; la base lo protege: is_poliplast_gastos).
   gastos: queLabels(GASTOS_TABS),

@@ -253,3 +253,9 @@
   :root:not([data-theme="light"]) .logistics-tile:hover { border-color: rgba(255, 107, 112, .45); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
   :root:not([data-theme="light"]) .logistics-tile-icon { background: rgba(255, 107, 112, .14); color: #ff8a8f; }
 }
+
+/* 04/12 Organigrama: el botón elegido (Vertical/Horizontal, equipo en fila/columna) sigue en rojo en oscuro. */
+:root[data-theme="dark"] .org-orient button.selected { background: var(--brand-red); color: #fff; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .org-orient button.selected { background: var(--brand-red); color: #fff; }
+}

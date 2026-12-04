@@ -158,3 +158,126 @@ test('RRHH: la migración tiene RLS solo RRHH, sin borrado y con la regla envuel
   assert.ok(/revoke delete, truncate/i.test(sql));
   assert.ok(sql.includes("p.agente = 'rrhh'"));
 });
+
+// 4/12 Organigrama movible: mover con sentido (sin círculos ni sueltos), orden entre compañeros, deshacer y orientación.
+import { cambiosMover, cambiosOrden, cambiosParaVolver, foto, hermanos, inversos, jefesPosibles, modoEquipo, puedeMover, raicesDe, segmentoD } from '../src/rrhh-org.mjs';
+
+const M = [
+  { id: 'david', nombre: 'David', estado: 'activo' },
+  { id: 'juan', nombre: 'Juan', reporta_a: 'david', estado: 'activo', orden: 10 },
+  { id: 'diego', nombre: 'Diego', reporta_a: 'juan', estado: 'activo', orden: 10 },
+  { id: 'op1', nombre: 'Marcos', reporta_a: 'diego', estado: 'activo', orden: 10 },
+  { id: 'op2', nombre: 'Neyen', reporta_a: 'diego', estado: 'activo', orden: 20 },
+  { id: 'op3', nombre: 'Braian', reporta_a: 'diego', estado: 'activo', orden: 30 },
+  { id: 'nahuel', nombre: 'Nahuel', reporta_a: 'juan', estado: 'activo', orden: 20 },
+  { id: 'baja', nombre: 'Gino', reporta_a: 'juan', estado: 'baja' },
+];
+const aplicarCambios = (lista, cambios) => lista.map((item) => ({ ...item, ...(cambios.find((c) => c.id === item.id) || {}) }));
+
+test('Organigrama: no se puede armar un círculo ni reportarse a sí mismo', () => {
+  assert.equal(puedeMover(M, 'juan', 'op1').ok, false);
+  assert.match(puedeMover(M, 'juan', 'op1').motivo, /Marcos es parte del equipo de Juan/);
+  assert.equal(puedeMover(M, 'diego', 'diego').ok, false);
+  assert.equal(puedeMover(M, 'david', 'juan').ok, false);
+  assert.equal(puedeMover(M, 'op1', 'nahuel').ok, true);
+  assert.equal(puedeMover(M, 'op1', 'baja').ok, false, 'no se reporta a alguien de baja');
+  assert.equal(puedeMover(M, 'op1', 'diego').ok, false, 'ya reporta a Diego');
+  const jefes = jefesPosibles(M, 'juan').map((item) => item.id);
+  assert.ok(!jefes.includes('juan') && !jefes.includes('diego') && !jefes.includes('op1') && !jefes.includes('nahuel'));
+  assert.deepEqual(jefes, ['david']);
+});
+
+test('Organigrama: nadie queda suelto arriba salvo la raíz', () => {
+  assert.deepEqual(raicesDe(M).map((item) => item.id), ['david']);
+  assert.equal(puedeMover(M, 'op1', null).ok, false);
+  assert.match(puedeMover(M, 'op1', null).motivo, /una persona \(David\)/);
+  assert.equal(puedeMover(M, 'david', null).ok, false, 'David ya está arriba');
+  // Un huérfano (jefe de baja) no cuenta como raíz: se le puede asignar jefe, pero no dejarlo arriba.
+  const conHuerfano = [...M, { id: 'h', nombre: 'Huérfano', reporta_a: 'baja', estado: 'activo' }];
+  assert.deepEqual(raicesDe(conHuerfano).map((item) => item.id), ['david']);
+  assert.equal(puedeMover(conHuerfano, 'h', null).ok, false);
+  assert.equal(puedeMover(conHuerfano, 'h', 'juan').ok, true);
+  // Si el que estaba arriba pasa a reportar a alguien que no es de su equipo, deja lugar.
+  const solo = [{ id: 'a', nombre: 'A', estado: 'activo' }];
+  assert.equal(puedeMover(solo, 'a', null).ok, false);
+});
+
+test('Organigrama: mover queda último entre los nuevos compañeros y se puede deshacer', () => {
+  const r = cambiosMover(M, 'op1', 'juan');
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.cambios, [{ id: 'op1', reporta_a: 'juan', orden: 30 }]);
+  const inv = inversos(M, r.cambios);
+  assert.deepEqual(inv, [{ id: 'op1', reporta_a: 'diego', orden: 10 }]);
+  const despues = aplicarCambios(M, r.cambios);
+  assert.deepEqual(hermanos(despues, 'op1').map((item) => item.id), ['diego', 'nahuel', 'op1']);
+  const vuelta = aplicarCambios(despues, inv);
+  assert.deepEqual(foto(vuelta), foto(M));
+  assert.equal(cambiosMover(M, 'juan', 'op1').ok, false);
+});
+
+test('Organigrama: correr antes/después entre compañeros, sin cambiar el jefe', () => {
+  assert.deepEqual(hermanos(M, 'op2').map((item) => item.id), ['op1', 'op2', 'op3']);
+  const r = cambiosOrden(M, 'op3', -1);
+  assert.equal(r.ok, true);
+  assert.ok(r.cambios.every((c) => !('reporta_a' in c)));
+  const despues = aplicarCambios(M, r.cambios);
+  assert.deepEqual(hermanos(despues, 'op1').map((item) => item.id), ['op1', 'op3', 'op2']);
+  assert.equal(cambiosOrden(M, 'op1', -1).ok, false);
+  assert.equal(cambiosOrden(M, 'op3', 1).ok, false);
+  // Sin «orden» cargado (la semilla) van por nombre; al correr uno se numeran todos (10, 20, 30).
+  const sinOrden = M.map(({ orden, ...item }) => item);
+  assert.deepEqual(hermanos(sinOrden, 'op1').map((item) => item.id), ['op3', 'op1', 'op2']);
+  const r2 = cambiosOrden(sinOrden, 'op2', -1);
+  assert.equal(r2.cambios.length, 3);
+  assert.deepEqual(hermanos(aplicarCambios(sinOrden, r2.cambios), 'op1').map((item) => item.id), ['op3', 'op2', 'op1']);
+});
+
+test('Organigrama: «Volver a como estaba» devuelve solo lo que cambió', () => {
+  const inicio = foto(M);
+  let actual = aplicarCambios(M, cambiosMover(M, 'op1', 'nahuel').cambios);
+  actual = aplicarCambios(actual, cambiosOrden(actual, 'op3', -1).cambios);
+  const volver = cambiosParaVolver(actual, inicio);
+  assert.ok(volver.length >= 2);
+  assert.deepEqual(foto(aplicarCambios(actual, volver)), inicio);
+  assert.deepEqual(cambiosParaVolver(M, inicio), []);
+});
+
+test('Organigrama: vertical/horizontal y equipo en columna; la imagen respeta la orientación', () => {
+  const { raices } = arbol(M);
+  const v = layout(raices, { orientacion: 'v' });
+  const h = layout(raices, { orientacion: 'h' });
+  assert.equal(v.nodos.length, 7);
+  assert.equal(h.nodos.length, 7);
+  const pos = (lay, id) => lay.nodos.find((n) => n.persona.id === id);
+  assert.ok(pos(v, 'juan').y > pos(v, 'david').y, 'vertical: el equipo va abajo');
+  assert.ok(pos(h, 'juan').x > pos(h, 'david').x && pos(h, 'juan').y === pos(h, 'david').y, 'horizontal: el equipo va a la derecha');
+  // Sin solaparse.
+  for (const lay of [v, h, layout(raices, { modos: { juan: 'columna', diego: 'fila' } })]) {
+    for (const a of lay.nodos) for (const b of lay.nodos) {
+      if (a === b) continue;
+      const pisa = Math.abs(a.x - b.x) < lay.ancho && Math.abs(a.y - b.y) < lay.alto;
+      assert.ok(!pisa, `${a.persona.id} pisa a ${b.persona.id}`);
+    }
+  }
+  // En columna el equipo de Juan va uno debajo del otro (misma x); en fila, uno al lado del otro.
+  const col = layout(raices, { modos: { juan: 'columna' } });
+  assert.equal(pos(col, 'diego').x, pos(col, 'nahuel').x);
+  assert.ok(pos(col, 'nahuel').y > pos(col, 'diego').y);
+  const fila = layout(raices, { modos: { diego: 'fila' } });
+  assert.equal(pos(fila, 'op1').y, pos(fila, 'op2').y);
+  assert.equal(modoEquipo({ id: 'x', org_equipo: 'columna' }, { x: 'fila' }), 'columna', 'manda lo guardado en la base');
+  assert.equal(modoEquipo({ id: 'x' }, { x: 'fila' }), 'fila');
+  assert.equal(modoEquipo({ id: 'x' }, { x: 'raro' }), 'auto');
+  assert.match(segmentoD({ puntos: [[0, 0], [0, 10]] }, 5, 5), /^M5 5 L5 15$/);
+  const sv = organigramaSvg(M, { orientacion: 'v' });
+  const sh = organigramaSvg(M, { orientacion: 'h' });
+  assert.equal(sh.orientacion, 'h');
+  assert.ok(sv.height > sh.height, 'vertical es más alto que horizontal');
+});
+
+test('Organigrama: la migración de «equipo en columna» no está aplicada a la fuerza y tiene el check', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261204_rrhh_organigrama_equipo.sql', import.meta.url), 'utf8');
+  assert.match(sql, /add column if not exists org_equipo/);
+  assert.match(sql, /'fila', 'columna'/);
+  assert.doesNotMatch(sql, /\b(drop|delete|truncate)\b/i);
+});

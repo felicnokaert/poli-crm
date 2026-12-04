@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ExternalLink, MessageCircleQuestion, RefreshCw, Search, Send, Sparkles } from "lucide-react";
+import { Check, ExternalLink, MessageCircleQuestion, RefreshCw, Repeat, Search, Send, Sparkles, X } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
 import { AccountTag } from "./MlAccountTag.jsx";
 import { Empty } from "./ui-primitives";
 import { useLiveTables } from "./hooks/useLiveTables.js";
 import { loadReplyKnowledge } from "./reply-knowledge.mjs";
-import { MAX_ANSWER, PENDING_TABLE, ago, answerProblems, filterQuestions, isLate, listingContext, listingUrl } from "./ml-question-rules.mjs";
+import { MAX_ANSWER, PENDING_TABLE, ago, answerProblems, filterQuestions, isLate, listingUrl } from "./ml-question-rules.mjs";
+import { listingContext } from "./assistant-answer.mjs";
+import { draftWarnings, repeatedAnswer, suggestionPrompt } from "./ml-question-suggest.mjs";
+import { loadSuggestionData } from "./ml-question-data.js";
+import { MlQuestionsHistory } from "./MlQuestionsHistory.jsx";
 
 // Canales online → Mercado Libre → Preguntas (04/12, hoja de ruta: «responder preguntas desde la app, sin ir a
 // Administrado; todas juntas; las atiende Brenda»). Las preguntas sin responder de las 6 cuentas, con su publicación,
@@ -20,28 +24,53 @@ async function readJson(response) {
   try { return await response.json(); } catch { return {}; }
 }
 
-/** Contexto para «Sugerir respuesta»: la publicación, lo ya respondido en ella y el conocimiento del asistente. */
-async function suggestionContext(supabase, row, item) {
-  let past = [];
-  let description = "";
-  if (supabase && row.item_id) {
-    try {
-      const { data } = await supabase.from("ml_questions").select("question,answer").eq("item_id", row.item_id).order("answered_at", { ascending: false }).limit(8);
-      past = data || [];
-    } catch { /* sigue sin lo ya respondido */ }
-    try {
-      const { data } = await supabase.from("ml_items").select("description").eq("id", row.item_id).maybeSingle();
-      description = data?.description || "";
-    } catch { /* sigue sin la descripción */ }
+/**
+ * «Sugerir» (04/12, ilimitado): primero una respuesta nuestra ya usada 3+ veces para una pregunta parecida (en esta
+ * publicación o en el mismo SKU), al instante y sin IA. Si no hay (o la descartaron), Poli redacta con lo ya respondido,
+ * la ficha técnica, la publicación y el envío (src/ml-question-suggest.mjs).
+ */
+async function buildSuggestion({ supabase, session, row, item, skipRepeated }) {
+  const data = await loadSuggestionData(supabase, row, item);
+  if (!skipRepeated) {
+    const repeated = repeatedAnswer(row.question, { sameItem: data.sameItem, sameProduct: data.sameProduct });
+    if (repeated) return { source: "repetida", text: repeated.text.slice(0, MAX_ANSWER), count: repeated.count, scope: repeated.scope, review: "", warnings: draftWarnings(repeated.text, row.question) };
   }
   let knowledge = "";
-  try { knowledge = await loadReplyKnowledge(supabase, `${row.question} ${item?.title || ""}`); } catch { knowledge = ""; }
-  return [listingContext({ ...(item || {}), description }, past), knowledge].filter(Boolean).join("\n\n");
+  try { knowledge = await loadReplyKnowledge(supabase, `${row.question} ${data.item?.title || ""}`); } catch { knowledge = ""; }
+  const context = suggestionPrompt({ item: data.item, question: row.question, sameItem: data.sameItem, sameProduct: data.sameProduct, ficha: data.ficha, listing: listingContext({ ...data.item, title: "" }), knowledge });
+  const response = await adminFetch({ action: "assistant", mode: "ml-pregunta", question: row.question, contextParts: [{ module: "mercadolibre", text: context }], today: today() }, session?.access_token);
+  const result = await readJson(response);
+  if (!response.ok || !result.ok) throw new Error(result.error || "No se pudo sugerir una respuesta.");
+  const text = String(result.draft || "").trim().slice(0, MAX_ANSWER);
+  if (!text) throw new Error("Poli no devolvió una respuesta. Probá de nuevo.");
+  return { source: "ia", text, review: result.review || "", warnings: draftWarnings(text, row.question), ficha: data.ficha?.title || "" };
+}
+
+/** Cuadro con la sugerencia: «Usar» la copia al cuadro de respuesta, «Descartar» la cierra. */
+function SuggestionBox({ suggestion, onUse, onDiscard }) {
+  const repeated = suggestion.source === "repetida";
+  return (
+    <div className={`ml-q-suggestion${repeated ? " repeated" : ""}`} role="region" aria-label="Respuesta sugerida">
+      <p className="ml-q-suggestion-head">
+        {repeated ? <Repeat size={14} /> : <Sparkles size={14} />}
+        <strong>{repeated ? `Respuesta que ya usamos ${suggestion.count} veces` : "Sugerencia de Poli"}</strong>
+        <span className="muted small">{repeated ? (suggestion.scope === "publicacion" ? "en esta publicación" : "en el mismo producto") : suggestion.ficha ? `con la ficha «${suggestion.ficha}»` : "revisala antes de mandar"}</span>
+      </p>
+      <p className="ml-q-suggestion-text">{suggestion.text}</p>
+      {suggestion.review && <p className="ml-q-review"><strong>Para revisar:</strong> {suggestion.review}</p>}
+      {(suggestion.warnings || []).map((warning) => <p key={warning} className="ml-q-review">{warning}</p>)}
+      <div className="ml-q-suggestion-actions">
+        <button type="button" className="primary" onClick={onUse}><Check size={15} /> Usar</button>
+        <button type="button" className="secondary" onClick={onDiscard}><X size={15} /> Descartar</button>
+      </div>
+    </div>
+  );
 }
 
 export function QuestionCard({ row, item, nickname, supabase, session, onAnswered }) {
   const [text, setText] = useState("");
-  const [review, setReview] = useState("");
+  const [suggestion, setSuggestion] = useState(null);
+  const [skipRepeated, setSkipRepeated] = useState(false);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const problems = text.trim() ? answerProblems(text) : [];
@@ -52,16 +81,23 @@ export function QuestionCard({ row, item, nickname, supabase, session, onAnswere
     setBusy("sugerir");
     setError("");
     try {
-      const context = await suggestionContext(supabase, row, item);
-      const response = await adminFetch({ action: "assistant", mode: "ml-pregunta", question: row.question, contextParts: [{ module: "mercadolibre", text: context }], today: today() }, session?.access_token);
-      const result = await readJson(response);
-      if (!response.ok || !result.ok) throw new Error(result.error || "No se pudo sugerir una respuesta.");
-      setText(String(result.draft || "").slice(0, MAX_ANSWER));
-      setReview(result.review || "");
+      setSuggestion(await buildSuggestion({ supabase, session, row, item, skipRepeated }));
     } catch (suggestError) {
       setError(suggestError.message || "No se pudo sugerir una respuesta.");
     }
     setBusy("");
+  }
+
+  function applySuggestion() {
+    setText(suggestion.text);
+    setSuggestion(null);
+    setError("");
+  }
+
+  // Descartar una «ya usada» hace que el próximo «Sugerir» le pida a Poli una nueva.
+  function discardSuggestion() {
+    if (suggestion?.source === "repetida") setSkipRepeated(true);
+    setSuggestion(null);
   }
 
   async function send() {
@@ -103,14 +139,14 @@ export function QuestionCard({ row, item, nickname, supabase, session, onAnswere
         <small className={late ? "ml-q-late" : "muted"}>{ago(row.asked_at) || "sin fecha"}{late ? " · más de 24 h sin respuesta" : ""}</small>
       </div>
       <label className="ml-q-answer">
-        <textarea aria-label={`Respuesta a: ${row.question.slice(0, 80)}`} rows={3} value={text} maxLength={MAX_ANSWER + 200} placeholder="Escribí la respuesta o tocá «Sugerir respuesta»" onChange={(event) => { setText(event.target.value); setError(""); }} disabled={busy === "responder"} />
+        <textarea aria-label={`Respuesta a: ${row.question.slice(0, 80)}`} rows={3} value={text} maxLength={MAX_ANSWER + 200} placeholder="Escribí la respuesta o tocá «Sugerir»" onChange={(event) => { setText(event.target.value); setError(""); }} disabled={busy === "responder"} />
       </label>
-      {review && <p className="ml-q-review"><strong>Para revisar:</strong> {review}</p>}
+      {suggestion && <SuggestionBox suggestion={suggestion} onUse={applySuggestion} onDiscard={discardSuggestion} />}
       {problems.length > 0 && <ul className="ml-q-problems">{problems.map((problem) => <li key={problem}>{problem}</li>)}</ul>}
       {error && <p className="ml-q-error" role="alert">{error}</p>}
       <div className="ml-q-actions">
         <span className={counterClass}>{text.trim().length} / {MAX_ANSWER}</span>
-        <button type="button" className="secondary" disabled={Boolean(busy)} onClick={suggest}><Sparkles size={15} /> {busy === "sugerir" ? "Pensando…" : "Sugerir respuesta"}</button>
+        <button type="button" className="secondary" disabled={Boolean(busy)} onClick={suggest}><Sparkles size={15} /> {busy === "sugerir" ? "Buscando…" : skipRepeated ? "Pedir a Poli" : "Sugerir"}</button>
         <button type="button" className="primary" disabled={Boolean(busy) || !text.trim() || problems.length > 0} onClick={send}><Send size={15} /> {busy === "responder" ? "Enviando…" : "Responder"}</button>
       </div>
     </li>
@@ -126,6 +162,7 @@ export function MlQuestions({ supabase, session, seller = "", nickname: boardNic
   const [onlyLate, setOnlyLate] = useState(false);
   const [done, setDone] = useState([]);
   const [tick, setTick] = useState(0);
+  const [view, setView] = useState("pendientes");
 
   const load = useCallback(async (op = "list") => {
     if (!session) { setData({ rows: [], items: {}, nicknames: {}, needsTable: false, errors: [] }); return; }
@@ -160,9 +197,17 @@ export function MlQuestions({ supabase, session, seller = "", nickname: boardNic
     setDone((list) => [{ id, note }, ...list].slice(0, 5));
   }
 
+  const tabs = (
+    <div className="ml-q-tabs" role="tablist" aria-label="Preguntas">
+      <button type="button" role="tab" aria-selected={view === "pendientes"} className={view === "pendientes" ? "active" : ""} onClick={() => setView("pendientes")}>Sin responder{data?.rows?.length ? ` (${total.length})` : ""}</button>
+      <button type="button" role="tab" aria-selected={view === "historial"} className={view === "historial" ? "active" : ""} onClick={() => setView("historial")}>Historial</button>
+    </div>
+  );
+  if (view === "historial") return <section className="panel ml-questions">{tabs}<MlQuestionsHistory session={session} seller={seller} nickname={nickname} /></section>;
   if (data === null) return <div className="ml-skeleton" role="status" aria-label="Cargando preguntas"><i /><i /><i /></div>;
   return (
     <section className="panel ml-questions">
+      {tabs}
       <div className="panel-head">
         <div>
           <h2>Preguntas sin responder</h2>

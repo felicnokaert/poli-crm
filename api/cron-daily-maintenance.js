@@ -73,7 +73,9 @@ async function saveWorkspaceRow(environment, workspaceKey, data, fetchImpl = fet
     return { ok: response.ok, status: response.status };
   });
   if (!result.ok) {
-    throw new Error(`No se pudo actualizar el workspace ${workspaceKey} (status ${result.status ?? 'sin respuesta'}).`);
+    const error = new Error(`No se pudo actualizar el workspace ${workspaceKey} (status ${result.status ?? 'sin respuesta'}).`);
+    error.status = result.status;
+    throw error;
   }
 }
 
@@ -126,7 +128,25 @@ export default async function handler(request, response) {
       results.push({ workspaceKey, changed, ok: true, ...summary });
     } catch (error) {
       logError('cron-daily-maintenance', 'failed processing workspace', { workspaceKey, ranAt: nowISO }, error);
-      results.push({ workspaceKey, changed: false, ok: false, error: error.message || 'Error desconocido.' });
+      results.push({ workspaceKey, changed: false, ok: false, error: error.message || 'Error desconocido.', retryable: !(error.status >= 400 && error.status < 500) });
+    }
+  }
+
+  // 04/12: el espacio de Felipe (1 MB) dio «statement timeout» (8 s) las 3 veces a las 06:30, cuando corre también el
+  // pg_cron nocturno de Contabilium. Segunda vuelta para los que fallaron, después de una pausa: suele ser carga pasajera.
+  const retryKeys = results.filter((item) => !item.ok && item.retryable).map((item) => item.workspaceKey);
+  if (retryKeys.length) {
+    await new Promise((resolve) => setTimeout(resolve, Number(process.env.MAINTENANCE_SECOND_PASS_MS ?? 20000)));
+    for (const workspaceKey of retryKeys) {
+      const row = rows.find((item) => item.workspace_key === workspaceKey);
+      const index = results.findIndex((item) => item.workspaceKey === workspaceKey);
+      try {
+        const { changed, nextState, summary } = buildFullDailyMaintenanceUpdate(row.data || {}, nowISO);
+        if (changed) await saveWorkspaceRow(process.env, workspaceKey, nextState);
+        results[index] = { workspaceKey, changed, ok: true, secondPass: true, ...summary };
+      } catch (error) {
+        logError('cron-daily-maintenance', 'failed processing workspace (second pass)', { workspaceKey, ranAt: nowISO }, error);
+      }
     }
   }
 
@@ -144,7 +164,7 @@ export default async function handler(request, response) {
   try {
     await recordCronRun(process.env, {
       ok: failed.length === 0,
-      detail: { workspacesProcessed: results.length, workspacesFailed: failed.length, backupOk: backupSummary.ok },
+      detail: { workspacesProcessed: results.length, workspacesFailed: failed.length, failedKeys: failed.map((item) => item.workspaceKey), backupOk: backupSummary.ok },
     }, nowISO);
   } catch (error) {
     logError('cron-daily-maintenance', 'failed at step "recordCronRun"', { ranAt: nowISO }, error);

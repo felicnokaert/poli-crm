@@ -56,6 +56,7 @@ const MODULE_TABLISTS = {
 const FILTROS = {
   'src/Academy.jsx|Cómo vender': 'parte de Academia → Cómo vender',
   'src/ClientEmails.jsx|Vendedor': 'filtro',
+  'src/MlQuestions.jsx|Preguntas': 'parte de Mercado Libre → Preguntas (Sin responder / Historial, mismo permiso mercadolibre.preguntas)',
   'src/Comisiones.jsx|Comisiones': 'parte de Gerencia → Comisiones (la base controla quién la ve)',
   'src/DailyQueues.jsx|`Hoy: ${title.toLocaleLowerCase(\'es-AR\')}`': 'parte de Prospección → Hoy',
   'src/Dashboard.jsx|Tipo de alerta': 'filtro',

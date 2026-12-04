@@ -4241,3 +4241,37 @@ a.cobros-link { text-decoration: none; }
   .ml-q-count { flex-basis: 100%; }
   .ml-q-filters { justify-content: space-between; }
 }
+/* 04/12: Preguntas → pestañas, «Sugerir» con Usar/Descartar e Historial con filtros. */
+.ml-q-tabs { display: flex; gap: 4px; margin: 0 0 12px; border-bottom: 1px solid var(--color-border-light); overflow-x: auto; }
+.ml-q-tabs button { min-height: 44px; padding: 8px 14px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--color-text-muted); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; white-space: nowrap; }
+.ml-q-tabs button.active { color: var(--color-text-dark); border-bottom-color: var(--brand-red); }
+.ml-q-tabs button:focus-visible { outline: 3px solid var(--brand-red); outline-offset: -3px; }
+.ml-q-suggestion { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--color-border); border-left: 3px solid var(--brand-red); border-radius: var(--radius-lg); background: var(--color-bg-soft); }
+.ml-q-suggestion.repeated { border-left-color: var(--color-success); }
+.ml-q-suggestion-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; font-size: var(--fs-sm); }
+.ml-q-suggestion-text { margin: 0; font-size: var(--fs-base); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ml-q-suggestion-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ml-q-suggestion-actions button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
+.ml-qh-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 4px 0 12px; }
+.ml-qh-filters label { display: grid; gap: 4px; font-size: var(--fs-xs); font-weight: 700; color: var(--color-text-muted); min-width: 0; }
+.ml-qh-filters select, .ml-qh-filters input { min-height: 40px; width: 100%; box-sizing: border-box; padding: 6px 9px; border: 1px solid var(--color-border-input); border-radius: var(--radius-md); background: var(--color-input-bg); color: inherit; font: inherit; font-size: var(--fs-sm); font-weight: 400; }
+.ml-qh-filters .ml-qh-text { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+.ml-qh-list { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; transition: opacity 0.2s; }
+.ml-qh-list.loading { opacity: 0.55; }
+.ml-qh-row { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--color-border-light); border-radius: var(--radius-xl); background: var(--color-panel-bg); min-width: 0; }
+.ml-qh-row.pending { border-left: 3px solid var(--color-amber-dark, #b45309); }
+.ml-qh-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: var(--fs-xs); min-width: 0; }
+.ml-qh-title { display: inline-flex; align-items: center; gap: 4px; min-width: 0; color: inherit; font-weight: 600; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.ml-qh-question, .ml-qh-answer { margin: 0; font-size: var(--fs-base); line-height: 1.45; overflow-wrap: anywhere; }
+.ml-qh-answer { padding: 8px 10px; border-radius: var(--radius-md); background: var(--color-bg-soft); }
+.ml-qh-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0; }
+.ml-qh-meta .badge.ok { color: var(--color-success); background: var(--color-success-bg); }
+.ml-qh-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.ml-qh-pager button { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
+@media (max-width: 760px) {
+  .ml-qh-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ml-qh-row { padding: 10px 12px; }
+  .ml-q-suggestion-actions button { flex: 1 1 120px; justify-content: center; }
+  .ml-qh-pager span { order: -1; flex-basis: 100%; text-align: center; }
+  .ml-qh-pager button { flex: 1 1 120px; justify-content: center; }
+}

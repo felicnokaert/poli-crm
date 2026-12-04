@@ -1,6 +1,6 @@
 // Facturación (28/11): comprobantes de Contabilium (facturas y notas de crédito juntas, 1/12) y saldos por cobrar, con filtros, orden y páginas.
 // Solo lee la copia de Contabilium (contabilium_comprobantes): no emite ni cambia nada.
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Pager, usePaged } from "./Pager.jsx";
 import { isDraftComprobante, withoutDrafts } from "./contabilium-draft.mjs";
@@ -13,6 +13,10 @@ import { loadSaldoCuits, loadSaldos } from "./balances-data.js";
 import { BalanceList, SaldosCorteNote } from "./BalanceDetail.jsx";
 import { adminFetch } from "./admin-api.mjs";
 import { isCuit11 } from "./bcra-view.mjs";
+
+// 04/12: reporte de saldos de Contabilium (clientes y proveedores) y preguntas para administración.
+const SaldosReporte = lazy(() => import("./SaldosReporte.jsx"));
+const AdminQuestions = lazy(() => import("./AdminQuestions.jsx"));
 
 const SIZE = 25;
 const PERIODS = [["30", "30 días"], ["60", "60 días"], ["90", "90 días"], ["365", "12 meses"], ["", "Todo"]];
@@ -29,7 +33,10 @@ export default function Facturacion({ supabase = null, access = null }) {
           {subs.map((sub) => <button key={sub} type="button" role="tab" aria-selected={tab === sub} className={tab === sub ? "selected" : ""} onClick={() => setTab(sub)}>{sub}</button>)}
         </div>
       )}
-      {tab === "Saldos" ? <Balances supabase={supabase} /> : <Vouchers key={tab} supabase={supabase} />}
+      {tab === "Saldos" ? <Balances supabase={supabase} />
+        : tab === "Reporte de saldos" ? <Suspense fallback={<p className="muted">Cargando…</p>}><SaldosReporte supabase={supabase} canSave={!access || access.role === "admin" || Boolean(access.owner)} /></Suspense>
+        : tab === "Preguntas" ? <Suspense fallback={<p className="muted">Cargando…</p>}><AdminQuestions supabase={supabase} /></Suspense>
+        : <Vouchers key={tab} supabase={supabase} />}
     </div>
   );
 }

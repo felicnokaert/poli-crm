@@ -4559,3 +4559,34 @@ a.cobros-link { text-decoration: none; }
 @media (max-width: 760px) {
   .gerencia-sellers td[data-label="Cumplimiento del objetivo"] .gerencia-goal { min-width: 0; }
 }
+
+/* 04/12: Facturación → Reporte de saldos (Contabilium vs app) y Preguntas para administración. */
+.saldos-reporte-upload { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
+.saldos-reporte-upload .primary { display: inline-flex; align-items: center; gap: 6px; }
+.saldos-reporte-picks, .saldos-causas { flex-wrap: wrap; margin: 8px 0; }
+.saldos-causa-texto { margin: 4px 0 8px; color: var(--color-text-body); }
+.saldos-compare-table .badge { margin-right: 4px; white-space: nowrap; }
+.saldos-compare-detail td { background: #f7f9f8; }
+.saldos-compare-detail p { margin: 4px 0; }
+.saldos-items { margin: 6px 0; padding-left: 18px; }
+.saldos-como { margin: 8px 0; }
+.saldos-como summary { cursor: pointer; font-weight: 600; }
+.saldos-como p { margin: 6px 0 0; line-height: 1.5; max-width: 80ch; }
+.saldos-proveedores .billing-filters label:not(.search) { display: inline-flex; align-items: center; gap: 6px; }
+.admin-questions { display: grid; gap: 14px; }
+.admin-question { border: 1px solid var(--color-border-light); border-radius: 12px; padding: 14px 16px; display: grid; gap: 8px; min-width: 0; }
+.admin-question.is-closed { opacity: 0.75; }
+.admin-question header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.admin-question h3 { margin: 0; font: 700 15px 'Manrope', 'DM Sans', system-ui, sans-serif; }
+.admin-question p { margin: 0; line-height: 1.5; }
+.admin-question-ask { padding: 8px 10px; border-left: 3px solid var(--brand-red); background: #fff7f7; border-radius: 6px; }
+.admin-question-data { min-width: 0; }
+.admin-question-answers { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.admin-question-answers li { padding: 8px 10px; border-radius: 8px; background: #f1f7f3; }
+.admin-question-answers li p { margin-top: 4px; white-space: pre-wrap; }
+.admin-question-form { display: grid; gap: 8px; }
+.admin-question-form textarea, .admin-question-new textarea, .admin-question-new input { width: 100%; box-sizing: border-box; }
+.admin-question-form label { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.admin-question-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.admin-question-new summary { cursor: pointer; font-weight: 600; }
+.admin-question-new form { display: grid; gap: 8px; margin-top: 8px; }

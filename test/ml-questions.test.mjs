@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { loadJsxModule } from './helpers/load-jsx.mjs';
-import { MAX_ANSWER, answerProblems, ago, filterQuestions, isLate, listingContext, pendingRow, questionNews } from '../src/ml-question-rules.mjs';
-import { mlAnswerError, mlQuestionsAdmin, scopeCanAnswer } from '../lib/ml-questions.mjs';
+import { MAX_ANSWER, answerProblems, ago, filterQuestions, isLate, listingContext, listingUrl, pendingRow, questionNews } from '../src/ml-question-rules.mjs';
+import { SYNC_KEY, mlAnswerError, mlQuestionsAdmin, scopeCanAnswer } from '../lib/ml-questions.mjs';
 import { saveQuestionState, syncPendingQuestions } from '../lib/ml-questions-sync.mjs';
 import { processOne } from '../lib/ml-notifications.mjs';
 import { ML_ANSWER_PROMPT, assistantAi } from '../lib/assistant-ai.mjs';
@@ -127,6 +127,7 @@ test('servidor: sin permiso → 403; sin sesión → 401', async () => {
 
 test('servidor: lista desde la tabla; sin la tabla la trae en vivo de ML y avisa «falta activar»', async () => {
   const withTable = memoryStore({ accounts: ACCOUNTS, pending: [{ id: '9001', seller_id: '111', item_id: 'MLA1', question: '¿Rinde?', asked_at: '2026-12-03T10:00:00Z', status: 'pendiente' }, { id: '9002', seller_id: '111', item_id: 'MLA1', question: 'vieja', status: 'respondida' }] });
+  withTable.tables.crm_system_status = [{ key: 'ml-questions-sync', last_run_at: new Date().toISOString() }];
   const ok = await call({ op: 'list' }, { store: withTable, http: async () => json({}) });
   assert.equal(ok.status, 200);
   assert.equal(ok.body.needsTable, false);
@@ -262,6 +263,8 @@ test('pantalla: lista las pendientes, sugiere con Poli, avisa contacto y al resp
     assert.match(view.container.textContent, /Falta activar el guardado/);
     assert.match(view.container.textContent, /POLIPLAST SRL/);
     assert.match(view.container.textContent, /más de 24 h sin respuesta/);
+    assert.match(view.container.textContent, /Sin SKU/, 'sin SKU en la publicación se avisa');
+    assert.equal(view.container.querySelector('.ml-q-open')?.getAttribute('href'), 'https://articulo.mercadolibre.com.ar/MLA-1', 'link a la publicación aunque no haya permalink');
     const box = view.container.querySelector('textarea');
     fireEvent.change(box, { target: { value: 'Escribime al 11 5262 7555' } });
     assert.match(view.container.querySelector('.ml-q-problems').textContent, /teléfono/);
@@ -281,4 +284,30 @@ test('pantalla: lista las pendientes, sugiere con Poli, avisa contacto y al resp
     globalThis.fetch = original;
     cleanup();
   }
+});
+
+test('servidor: si nunca se releyó (o hace más de 15 min), «list» trae las pendientes de ML antes de mostrar', async () => {
+  const store = memoryStore({ accounts: ACCOUNTS });
+  const http = async (url) => {
+    if (url.includes('/questions/search?seller_id=111')) return json({ total: 1, questions: [{ id: 7001, text: '¿Viene con pistola?', item_id: 'MLA1', status: 'UNANSWERED', date_created: '2026-12-04T09:00:00Z' }] });
+    if (url.includes('/questions/search')) return json({ total: 0, questions: [] });
+    return json({}, 404);
+  };
+  const first = await mlQuestionsAdmin({ body: { op: 'list' } }, ENV, http, { authenticate: brenda, scope: comercial, store, now: () => '2026-12-04T15:00:00Z' });
+  assert.equal(first.status, 200);
+  assert.deepEqual(first.body.rows.map((row) => row.id), ['7001'], 'la tabla vacía no dice «todas respondidas»');
+  assert.equal(store.tables.crm_system_status.find((row) => row.key === SYNC_KEY)?.last_run_at, '2026-12-04T15:00:00Z');
+  let calls = 0;
+  const counting = async (url) => { calls += 1; return http(url); };
+  await mlQuestionsAdmin({ body: { op: 'list' } }, ENV, counting, { authenticate: brenda, scope: comercial, store, now: () => '2026-12-04T15:05:00Z' });
+  assert.equal(calls, 0, 'reciente: lee solo de la tabla');
+  await mlQuestionsAdmin({ body: { op: 'list' } }, ENV, counting, { authenticate: brenda, scope: comercial, store, now: () => '2026-12-04T15:20:00Z' });
+  assert.ok(calls > 0, 'más de 15 min: relee');
+});
+
+test('pantalla: link a la publicación (permalink o armado con el MLA), nunca a otra página', () => {
+  assert.equal(listingUrl({ permalink: 'https://articulo.mercadolibre.com.ar/MLA-1-x' }, 'MLA1'), 'https://articulo.mercadolibre.com.ar/MLA-1-x');
+  assert.equal(listingUrl(undefined, 'MLA123'), 'https://articulo.mercadolibre.com.ar/MLA-123');
+  assert.equal(listingUrl({ permalink: 'https://malo.com/MLA-1' }, 'MLA9'), 'https://articulo.mercadolibre.com.ar/MLA-9');
+  assert.equal(listingUrl({}, ''), '');
 });

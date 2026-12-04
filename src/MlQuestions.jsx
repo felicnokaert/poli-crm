@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { MessageCircleQuestion, RefreshCw, Search, Send, Sparkles } from "lucide-react";
+import { ExternalLink, MessageCircleQuestion, RefreshCw, Search, Send, Sparkles } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
 import { AccountTag } from "./MlAccountTag.jsx";
 import { Empty } from "./ui-primitives";
 import { useLiveTables } from "./hooks/useLiveTables.js";
 import { loadReplyKnowledge } from "./reply-knowledge.mjs";
-import { MAX_ANSWER, PENDING_TABLE, ago, answerProblems, filterQuestions, isLate, listingContext } from "./ml-question-rules.mjs";
+import { MAX_ANSWER, PENDING_TABLE, ago, answerProblems, filterQuestions, isLate, listingContext, listingUrl } from "./ml-question-rules.mjs";
 
 // Canales online → Mercado Libre → Preguntas (04/12, hoja de ruta: «responder preguntas desde la app, sin ir a
 // Administrado; todas juntas; las atiende Brenda»). Las preguntas sin responder de las 6 cuentas, con su publicación,
@@ -46,6 +46,7 @@ export function QuestionCard({ row, item, nickname, supabase, session, onAnswere
   const [error, setError] = useState("");
   const problems = text.trim() ? answerProblems(text) : [];
   const late = isLate(row.asked_at);
+  const link = listingUrl(item, row.item_id);
 
   async function suggest() {
     setBusy("sugerir");
@@ -86,9 +87,11 @@ export function QuestionCard({ row, item, nickname, supabase, session, onAnswere
       <div className="ml-q-item">
         {item?.thumbnail ? <img src={item.thumbnail} alt="" width="56" height="56" loading="lazy" /> : <span className="ml-q-noimg" aria-hidden="true"><MessageCircleQuestion size={22} /></span>}
         <div className="ml-q-item-text">
-          {item?.permalink ? <a href={item.permalink} target="_blank" rel="noreferrer"><strong>{item?.title || row.item_id}</strong></a> : <strong>{item?.title || row.item_id || "Publicación"}</strong>}
+          {link ? <a href={link} target="_blank" rel="noreferrer"><strong>{item?.title || row.item_id}</strong></a> : <strong>{item?.title || row.item_id || "Publicación"}</strong>}
           <span className="ml-q-meta">
             <AccountTag name={nickname[row.seller_id] || row.seller_id} />
+            {item?.sku ? <span className="ml-q-sku">SKU {item.sku}</span> : item ? <span className="badge warn">Sin SKU</span> : null}
+            {link && <a className="ml-q-open" href={link} target="_blank" rel="noreferrer"><ExternalLink size={13} /> Ver publicación</a>}
             {money(item?.price, item?.currency) && <span>{money(item.price, item.currency)}</span>}
             {typeof item?.available_quantity === "number" && <span>Stock {item.available_quantity}</span>}
             {item?.status && item.status !== "active" && <span className="badge warn">{item.status === "paused" ? "Pausada" : item.status}</span>}

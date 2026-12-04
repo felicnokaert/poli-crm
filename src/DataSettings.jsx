@@ -36,15 +36,16 @@ import { CHANNELS, initialState, today } from "./app-shared";
 // nada acá - sin memo, cualquier otro estado ajeno de App.jsx (abrir el
 // modal de tarea, tipear en el buscador de otra pantalla, el tick de
 // syncStatus) volvía a renderizar todo este panel sin ningún prop distinto.
-function DataSettingsBase({ data, setData, session, syncStatus, myChannels: myChannelsProp, devPanel = null }) {
+function DataSettingsBase({ data, setData, session, syncStatus, myChannels: myChannelsProp, devPanel = null, memberView = false }) {
   const myChannels = myChannelsProp || channelsForEmail(session?.user?.email);
-  const isAdmin = isChannelAdmin(session?.user?.email);
+  // 4/12 (QA por rol): «Ver como» un perfil que no es administrador muestra lo que ve esa persona (sin Restaurar ni Errores y pruebas).
+  const isAdmin = isChannelAdmin(session?.user?.email) && !memberView;
   // Pestañas (QA 16/10: para Felipe eran ~10 paneles apilados). Cada uno ve solo las que puede usar.
   const sections = [
     ["respaldos", "Respaldo"],
     ...(myChannels.length > 0 || (onlineConfigured && isAdmin) ? [["whatsapp", "WhatsApp"]] : []),
     ...(onlineConfigured && isAdmin ? [["equipo", "Equipo y cuentas"], ["conexiones", "Conexiones"], ["mercadolibre", "Mercado Libre"], ["contabilium", "Contabilium"], ["asistente", "Asistente"]] : []),
-    ...((onlineConfigured && isAdmin) || devPanel || !onlineConfigured ? [["errores", "Errores y pruebas"]] : []),
+    ...(!memberView && ((onlineConfigured && isAdmin) || devPanel || !onlineConfigured) ? [["errores", "Errores y pruebas"]] : []),
   ];
   const [section, setSection] = useState(() => {
     if (mlCallbackParams()) return "mercadolibre";
@@ -449,14 +450,17 @@ function DataSettingsBase({ data, setData, session, syncStatus, myChannels: myCh
             <button className="secondary" onClick={exportBackup}>
               Descargar JSON
             </button>
-            <label className="secondary upload-button">
-              Restaurar JSON
-              <input
-                type="file"
-                accept="application/json,.json"
-                onChange={importBackup}
-              />
-            </label>
+            {/* Restaurar pisa todo el espacio: solo administradores (4/12, QA por rol). */}
+            {(isAdmin || (!onlineConfigured && !memberView)) && (
+              <label className="secondary upload-button">
+                Restaurar JSON
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={importBackup}
+                />
+              </label>
+            )}
           </article>
         </div>
       </section>

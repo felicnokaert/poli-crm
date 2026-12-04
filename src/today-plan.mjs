@@ -22,6 +22,7 @@ export function todayPlan(date, { planChecks = {}, tasks = [], nowMinutes = 0 } 
     next: next && !day.weekend ? { title: next.title, start: next.start, minutes: next.minutes, detail: next.detail, view: next.view || null } : null,
     events,
     leftover,
+    carried: last.carried.length,
     lastDate: last.date,
   };
 }

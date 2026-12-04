@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { OfflineNotice } from "./StateNotice.jsx";
 import { useUbicaciones } from "./hooks/useUbicaciones.js";
 import { useConfirm } from "./ConfirmDialog.jsx";
 import { cargarZipnova } from "./zipnova.mjs";
@@ -147,7 +148,7 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
   const visibles = paged.rows.map((row) => normSku(row.sku));
   const todosMarcados = visibles.length > 0 && visibles.every((sku) => marcados.has(sku));
 
-  if (!supabase?.from) return <p className="muted">Clasificar necesita estar conectado.</p>;
+  if (!supabase?.from) return <OfflineNotice what="Clasificar" />;
   if (!config) return <p className="muted">Leyendo la clasificación…</p>;
   return (
     <div className="clasif">

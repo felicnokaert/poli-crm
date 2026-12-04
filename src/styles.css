@@ -3130,11 +3130,12 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 /* 02/12 (Felipe: «no puedo cambiar a mi perfil»): el menú de las iniciales se desliza si no entra en la pantalla,
    y mirando como otro perfil queda una franja arriba con «Volver a mi vista». */
 .profile-menu { max-height: calc(100dvh - 80px); overflow-y: auto; overscroll-behavior: contain; }
-.viewas-strip { position: sticky; top: 8px; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid #f2c94c; border-radius: var(--radius-lg); background: #fff8e1; color: #5c4400; font-size: var(--fs-sm); }
+.viewas-strip { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid #f2c94c; border-radius: var(--radius-lg); background: #fff8e1; color: #5c4400; font-size: var(--fs-sm); }
 .viewas-strip span { flex: 1 1 220px; min-width: 0; }
 .viewas-strip select { min-height: 40px; max-width: 100%; }
 .viewas-strip .primary { min-height: 40px; }
-@media (max-width: 760px) { .viewas-strip { position: sticky; top: 60px; z-index: 30; } .viewas-strip select, .viewas-strip .primary { flex: 1 1 140px; } }
+/* 4/12 (QA por rol): en el flujo de la página, no fija: tapaba el menú del celular y las ventanas (fichas, formularios). */
+@media (max-width: 760px) { .viewas-strip select, .viewas-strip .primary { flex: 1 1 140px; } }
 /* 02/12: Stock → Clasificar (Diego) */
 .clasif { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
 .clasif-barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; min-width: 0; }
@@ -4475,3 +4476,33 @@ a.cobros-link { text-decoration: none; }
 }
 .mostrador-memory { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -4px 0 8px; }
 .mostrador-memory .secondary { padding: 8px 10px; min-height: 40px; font-size: var(--fs-xs); }
+/* 4/12 (QA por rol comercial): ficha del cliente con acciones de un toque arriba; en el celular bajan de renglón, nunca se deslizan. */
+.client-quick-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 14px; }
+.client-quick-actions > a, .client-quick-actions > button { min-height: 44px; text-decoration: none; justify-content: center; }
+.client-quick-actions > .primary { margin-left: auto; }
+.client-actions { flex-wrap: wrap; justify-content: flex-start; }
+.client-actions > * { min-height: 44px; }
+.client-facts-missing { margin: 10px 0 4px; padding: 10px 14px; border: 1px dashed var(--color-border-light); border-radius: var(--radius-xl); }
+.client-facts-missing summary { cursor: pointer; font-weight: 700; font-size: var(--fs-sm); min-height: 28px; display: flex; align-items: center; }
+.client-facts-missing p { margin: 6px 0 0; }
+.client-danger-zone { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--color-border-light); color: var(--color-text-gray); font-size: var(--fs-xs); }
+.client-danger-zone .danger-link { min-height: 40px; }
+@media (max-width: 560px) {
+  .client-quick-actions > a, .client-quick-actions > button { flex: 1 1 calc(50% - 4px); }
+  .client-quick-actions > .primary { flex-basis: 100%; margin-left: 0; }
+}
+.client-table-head { display: grid; grid-template-columns: 32px 2fr 1fr .7fr .8fr; gap: 12px; padding: 4px 4px 6px; border-bottom: 1px solid var(--color-border-light); color: var(--color-text-gray); font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.client-search-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 16px; border: 1px dashed var(--color-border-light); border-radius: var(--radius-xl); }
+.client-search-empty p { margin: 0; font-weight: 600; }
+.client-search-empty .primary { min-height: 44px; }
+@media (max-width: 760px) { .client-table-head { display: none; } }
+.myday-go { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding: 0 10px; justify-content: center; }
+.sales-unit-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 8px 0 4px; width: 100%; }
+.sales-unit-notice p { margin: 0; flex: 1 1 260px; }
+.sales-unit-notice .secondary { min-height: 44px; }
+/* 4/12 (QA por rol): en el celular las ventanas quedaban debajo de la barra de arriba (56 px) y de la de abajo (~64 px):
+   el final de la ficha («Eliminar cliente») no se podía tocar. Ahora la ventana entra entre las dos barras. */
+@media (max-width: 760px) {
+  .modal-backdrop { padding: 64px 10px calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .modal-backdrop > .modal { max-height: 100%; }
+}

@@ -9,7 +9,7 @@ import { canonicalFamily } from "./families.mjs";
 import { PURCHASE_STATES, clientPurchaseState, lacksPhoneAndEmail } from "./contabilium-clients.mjs";
 import { arToday } from "./ar-date.mjs";
 
-function ClientsBase({ clients, query, setQuery, onOpenClient, onMergeClients, mergeLogs = [], onUndoMerge, duplicateReviewDecisions = [], onMarkNotDuplicate, onPostponeDuplicate, searchInputRef }) {
+function ClientsBase({ clients, query, setQuery, onNewClient, onOpenClient, onMergeClients, mergeLogs = [], onUndoMerge, duplicateReviewDecisions = [], onMarkNotDuplicate, onPostponeDuplicate, searchInputRef }) {
   const [family, setFamily] = useState("Todas");
   const [portfolio, setPortfolio] = useState("Todos");
   const [contact, setContact] = useState("Todos");
@@ -127,7 +127,6 @@ function ClientsBase({ clients, query, setQuery, onOpenClient, onMergeClients, m
         <select value={contact} onChange={(e) => setContact(e.target.value)}>
           <option>Todos</option>
           <option>Con contacto</option>
-          <option>Falta contacto</option>
           <option>Sin mail ni teléfono</option>
         </select></label>
         <label className="filter-field"><span>Compras (Contabilium)</span>
@@ -246,6 +245,14 @@ function ClientsBase({ clients, query, setQuery, onOpenClient, onMergeClients, m
       {paged.length ? (
         <>
           <div className="client-table">
+            {/* 4/12 (QA por rol): cada columna con su título (la última decía «A confirmar» sin explicar qué). */}
+            <div className="client-table-head" aria-hidden="true">
+              <span />
+              <span>Empresa</span>
+              <span>Familia</span>
+              <span>Temperatura</span>
+              <span>Clasificación</span>
+            </div>
             {paged.map((client) => (
               <button
                 className="client-row"
@@ -277,7 +284,7 @@ function ClientsBase({ clients, query, setQuery, onOpenClient, onMergeClients, m
               </button>
             ))}
           </div>
-          <div className="pagination">
+          {pages > 1 && <div className="pagination">
             <button
               disabled={safePage === 1}
               onClick={() => setPage(safePage - 1)}
@@ -293,8 +300,13 @@ function ClientsBase({ clients, query, setQuery, onOpenClient, onMergeClients, m
             >
               Siguiente
             </button>
-          </div>
+          </div>}
         </>
+      ) : query.trim() ? (
+        <div className="client-search-empty" role="status">
+          <p>No encontré «{query.trim()}». Probá con otro nombre o CUIT.</p>
+          {onNewClient && <button type="button" className="primary" onClick={() => onNewClient(query.trim())}>Nueva empresa</button>}
+        </div>
       ) : (
         <Empty
           text={

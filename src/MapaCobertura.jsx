@@ -268,7 +268,7 @@ function MapaCoberturaBase({ clients: clientsProp, prospects, onSetClientType, o
         if (!activo) return;
         // Sin Georef igual mostramos el mapa por provincia (sin pines precisos).
         setMapClients(buildMapClients(clients || []));
-        setEstado({ fase: "aviso", detalle: `No se pudo consultar Georef (${error.message}). Se muestran solo las zonas.` });
+        setEstado({ fase: "aviso", detalle: "No se pudieron ubicar las localidades en el mapa (sin internet o el servicio no respondió). Por ahora se ven solo las provincias." });
       }
     })();
     return () => { activo = false; };
@@ -306,7 +306,7 @@ function MapaCoberturaBase({ clients: clientsProp, prospects, onSetClientType, o
       <section className="panel">
         <div className="panel-head">
           <div>
-            <span className="eyebrow">Solo para el equipo · requiere sesión</span>
+            <span className="eyebrow">Solo para el equipo</span>
             <h2>{prospectos ? "Mapa de prospectos" : ventas ? "Mapa de ventas (sin aplicadores)" : "Mapa de aplicadores (RAPYP)"}</h2>
             <p>
               {base.length} clientes ({compradores} con compra) · {mapClients ? `${conPin} con ubicación` : "ubicando…"}

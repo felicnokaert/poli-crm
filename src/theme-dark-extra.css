@@ -295,3 +295,11 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .memory-chip.active { background: #e7e7e9; border-color: #e7e7e9; color: #141416; }
 }
+
+/* 4/12 (QA por rol): botones apagados en oscuro legibles (con opacidad sola quedaban casi invisibles). */
+:root[data-theme="dark"] .primary:disabled, :root[data-theme="dark"] .secondary:disabled { opacity: 1; background: #2c2d31; color: #9fa1a8; box-shadow: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .primary:disabled, :root:not([data-theme="light"]) .secondary:disabled { opacity: 1; background: #2c2d31; color: #9fa1a8; box-shadow: none; }
+}
+:root[data-theme="dark"] .client-quick-actions .secondary { background: #26262a; border: 1px solid #3a3a40; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .client-quick-actions .secondary { background: #26262a; border: 1px solid #3a3a40; } }

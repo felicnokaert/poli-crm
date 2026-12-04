@@ -21,6 +21,13 @@ function timeOrder(a, b) {
   return (a.startTime || "99:99").localeCompare(b.startTime || "99:99");
 }
 
+// 4/12 (QA por rol): «Jueves 4 de diciembre de 2026» en vez de «2026-12-04».
+function dayTitle(iso = "") {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const text = new Intl.DateTimeFormat("es-AR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
+  return text.charAt(0).toUpperCase() + text.slice(1).replace(",", "");
+}
+
 export function Calendar({ tasks = [], date, onToggleTask, onOpenTask, onAddEvent, supabase = null, allows = () => true, demo = false, isAdmin = false }) {
   const [form, setForm] = useState(null);
   const [exportOpen, setExportOpen] = useState(false);
@@ -160,7 +167,7 @@ export function Calendar({ tasks = [], date, onToggleTask, onOpenTask, onAddEven
         })}
       </div>
       <div className="calendar-detail">
-        <h3>{selected}</h3>
+        <h3>{dayTitle(selected)}</h3>
         {dayHoliday && <p className="form-notice"><strong>{dayHoliday.nombre}</strong> · {holidayDetail(dayHoliday)}{holiday ? ". Sin carga de trabajo." : "."}</p>}
         {!dayHoliday && holiday && <p className="form-notice">Feriado. Sin carga de trabajo.</p>}
         {light && <p className="form-notice">Día liviano / puente (a confirmar): sin carga de trabajo.</p>}

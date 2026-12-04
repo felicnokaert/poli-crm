@@ -3,6 +3,7 @@ import { Check, ExternalLink, MessageCircleQuestion, RefreshCw, Repeat, Search, 
 import { adminFetch } from "./admin-api.mjs";
 import { AccountTag } from "./MlAccountTag.jsx";
 import { Empty } from "./ui-primitives";
+import { OfflineNotice } from "./StateNotice.jsx";
 import { useLiveTables } from "./hooks/useLiveTables.js";
 import { loadReplyKnowledge } from "./reply-knowledge.mjs";
 import { MAX_ANSWER, PENDING_TABLE, ago, answerProblems, filterQuestions, isLate, listingUrl } from "./ml-question-rules.mjs";
@@ -204,6 +205,8 @@ export function MlQuestions({ supabase, session, seller = "", nickname: boardNic
     </div>
   );
   if (view === "historial") return <section className="panel ml-questions">{tabs}<MlQuestionsHistory session={session} seller={seller} nickname={nickname} /></section>;
+  // 4/12 (QA por rol): sin sesión no se leyó nada; antes decía «No hay preguntas sin responder 👌».
+  if (!session) return <section className="panel ml-questions">{tabs}<OfflineNotice what="Las preguntas de Mercado Libre" /></section>;
   if (data === null) return <div className="ml-skeleton" role="status" aria-label="Cargando preguntas"><i /><i /><i /></div>;
   return (
     <section className="panel ml-questions">

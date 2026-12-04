@@ -6,7 +6,8 @@ import { PURCHASE_STATES, clientPurchaseState, ivaLabel } from "./contabilium-cl
 import { arToday } from "./ar-date.mjs";
 import { MissingEmailNotice } from "./ClientEmails.jsx";
 import { useEffect, useState } from "react";
-import { ExternalLink, X } from "lucide-react";
+import { ExternalLink, FileText, MessageCircle, MessageSquarePlus, Phone, X } from "lucide-react";
+import { lastPurchaseFact, quickContactLinks, splitFacts } from "./client-quick.mjs";
 import { formatDate } from "./utils.mjs";
 import { Empty, Fact } from "./ui-primitives";
 import { InteractionRow } from "./Interactions";
@@ -84,6 +85,33 @@ export function ClientDetail({
   const primaryContact = clientContacts(client).find((item) => item.primary) || clientContacts(client)[0];
   const cotizadorUrl = buildCotizadorUrl(client.company || client.legalName, client.phone || primaryContact?.phone || primaryContact?.whatsappId);
   const guidance = buildCommercialGuidance({ client, interactions });
+  const quick = quickContactLinks(client, clientContacts(client));
+  const lastPurchase = lastPurchaseFact({ detected: detectedPurchase, contabiliumDate: client.contabilium?.ultimaCompra, manual: client.lastPurchase });
+  // 4/12 (QA por rol): los datos sin cargar van juntos en un bloque plegable, no 15 recuadros «A confirmar».
+  const facts = splitFacts([
+    { label: "Tipo", value: client.sourceType },
+    { label: "CUIT", value: client.cuit },
+    ...(client.ivaCondition ? [{ label: "Condición de IVA", value: `${client.ivaCondition} · ${ivaLabel(client.ivaCondition)}` }] : []),
+    ...(client.fiscalAddress ? [{ label: "Domicilio fiscal", value: client.fiscalAddress }] : []),
+    ...(client.contabilium?.ultimaCompra ? [{ label: "Compras (Contabilium)", value: `${PURCHASE_STATES[clientPurchaseState(client, arToday())] || ""} · ${client.contabilium.compras12m} en 12 meses · ${(client.contabilium.empresas || []).join(", ")}` }] : []),
+    { label: "Teléfono", value: client.phone },
+    { label: "Email", value: client.email },
+    { label: "Familia", value: client.family },
+    { label: "Ubicación", value: [client.city, client.province].filter(Boolean).join(", ") },
+    { label: "Última compra", value: lastPurchase.value },
+    { label: "Compras", value: client.totalPurchases },
+    { label: "Producto principal", value: client.mainProduct },
+    { label: "Producto potencial", value: client.productPotential },
+    { label: "Proveedor actual", value: client.currentSupplier },
+    { label: "Aplica PU/Poliurea", value: client.puApplicationType },
+    { label: "Máquina / pistola", value: client.machine },
+    { label: "Zonas de trabajo", value: client.workZones },
+    { label: "Sistemas PU/mes", value: client.systemsPerMonth },
+    { label: "Decisor", value: client.decisionMaker },
+    { label: "Fuente", value: client.source },
+    { label: "Recompra", value: client.repurchaseDate ? `${formatDate(client.repurchaseDate)} · ${client.repurchaseTrigger || "sin motivo anotado"}` : client.repurchaseTrigger },
+    ...(client.lossReason ? [{ label: "Motivo de pausa/pérdida", value: client.lossReason }] : []),
+  ]);
   function changeContact(contactId, fieldName, value) {
     setDraft((current) => updateClientContact(current, contactId, { [fieldName]: value }));
   }
@@ -116,6 +144,24 @@ export function ClientDetail({
             <X />
           </button>
         </div>
+        {!editing && (
+          <div className="client-quick-actions" aria-label="Acciones rápidas">
+            {quick.call ? <a className="secondary" href={quick.call} title={`Llamar al ${quick.callLabel}`}><Phone size={16} aria-hidden="true" /> Llamar</a> : null}
+            {quick.whatsapp ? <a className="secondary" href={quick.whatsapp} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden="true" /> WhatsApp</a> : null}
+            {onQuote ? (
+              <button type="button" className="secondary" onClick={() => onQuote(client)} title="Abre el cotizador con esta empresa elegida. Al guardar la cotización se marca sola la fecha de «Coticé hoy» (no es una venta).">
+                <FileText size={16} aria-hidden="true" /> Cotizar
+              </button>
+            ) : (
+              <a className="secondary" href={cotizadorUrl} target="_blank" rel="noreferrer" title="Abre el cotizador en otra pestaña con esta empresa elegida.">
+                <ExternalLink size={16} aria-hidden="true" /> Cotizar
+              </a>
+            )}
+            <button className="primary" type="button" onClick={() => onNewInteraction(client)}>
+              <MessageSquarePlus size={16} aria-hidden="true" /> Registrar conversación
+            </button>
+          </div>
+        )}
         <div className="review-controls">
           <span>
             Clasificación: <strong>{client.sourceType || "A confirmar"}</strong>
@@ -153,7 +199,7 @@ export function ClientDetail({
         {!editing && (
           <div className="commercial-guidance">
             <div className="commercial-guidance-head">
-              <div><span className="eyebrow">Copiloto comercial · sin IA paga</span><h3>Cómo avanzar con esta cuenta</h3></div>
+              <div><span className="eyebrow">Sugerencias para vender</span><h3>Cómo avanzar con esta cuenta</h3></div>
               <span className="guidance-stage">{guidance.stage.label}</span>
             </div>
             <div className="guidance-grid">
@@ -408,57 +454,14 @@ export function ClientDetail({
             <CobranzaHistorial supabase={supabase} client={client} />
             <ClientMemory supabase={supabase} cuit={client.cuit || ""} name={client.legalName || client.company || ""} otherName={client.legalName ? client.company || "" : ""} client={client} />
             <div className="client-facts">
-              <Fact label="Tipo" value={client.sourceType} />
-              <Fact label="CUIT" value={client.cuit} />
-              {client.ivaCondition ? <Fact label="Condición de IVA" value={`${client.ivaCondition} · ${ivaLabel(client.ivaCondition)}`} /> : null}
-              {client.fiscalAddress ? <Fact label="Domicilio fiscal" value={client.fiscalAddress} /> : null}
-              {client.contabilium?.ultimaCompra ? <Fact label="Compras (Contabilium)" value={`${PURCHASE_STATES[clientPurchaseState(client, arToday())] || ""} · última ${formatDate(client.contabilium.ultimaCompra)} · ${client.contabilium.compras12m} en 12 meses · ${(client.contabilium.empresas || []).join(", ")}`} /> : null}
-              <Fact label="Teléfono" value={client.phone} />
-              <Fact label="Email" value={client.email} />
-              <Fact label="Familia" value={client.family} />
-              <Fact
-                label="Ubicación"
-                value={[client.city, client.province]
-                  .filter(Boolean)
-                  .join(", ")}
-              />
-              <Fact label="Última compra (manual)" value={client.lastPurchase} />
-              <Fact
-                label="Última compra según facturas"
-                value={
-                  detectedPurchase
-                    ? `${formatDate(detectedPurchase.date)} · ${detectedPurchase.products.join(", ") || "sin producto legible"}${detectedPurchase.unit ? ` · ${detectedPurchase.unit}` : ""}`
-                    : "Sin facturas a nombre exacto de este cliente (revisá Ventas si cargaste alguna con otro nombre)"
-                }
-              />
-              <Fact label="Compras" value={client.totalPurchases} />
-              <Fact label="Producto principal" value={client.mainProduct} />
-              <Fact
-                label="Producto potencial"
-                value={client.productPotential}
-              />
-              <Fact label="Proveedor actual" value={client.currentSupplier} />
-              <Fact label="Aplica PU/Poliurea" value={client.puApplicationType} />
-              <Fact label="Máquina / pistola" value={client.machine} />
-              <Fact label="Zonas de trabajo" value={client.workZones} />
-              <Fact label="Sistemas PU/mes" value={client.systemsPerMonth} />
-              <Fact label="Decisor" value={client.decisionMaker} />
-              <Fact label="Fuente" value={client.source} />
-              <Fact
-                label="Recompra"
-                value={
-                  client.repurchaseDate
-                    ? `${formatDate(client.repurchaseDate)} · ${client.repurchaseTrigger || "sin disparador"}`
-                    : client.repurchaseTrigger
-                }
-              />
-              {client.lossReason && (
-                <Fact
-                  label="Motivo de pausa/pérdida"
-                  value={client.lossReason}
-                />
-              )}
+              {facts.filled.map((fact) => <Fact key={fact.label} label={fact.label} value={fact.value} />)}
             </div>
+            {facts.missing.length > 0 && (
+              <details className="client-facts-missing">
+                <summary>Datos por completar ({facts.missing.length})</summary>
+                <p className="muted small">{facts.missing.map((fact) => fact.label).join(" · ")}. Cargalos con «Editar ficha».</p>
+              </details>
+            )}
             {clientContacts(client).length > 0 && (
               <div className="detail-block">
                 <span>Personas y medios de contacto</span>
@@ -513,33 +516,6 @@ export function ClientDetail({
               >
                 Nueva tarea
               </button>
-              {onQuote ? (
-                <button type="button" className="secondary" onClick={() => onQuote(client)} title="Abre el cotizador adentro de la app con esta empresa elegida. Al guardar la cotización se marca sola la fecha de «Coticé hoy» (no es una venta).">
-                  Cotizar
-                </button>
-              ) : (
-                <a className="secondary" style={{ textDecoration: "none" }} href={cotizadorUrl} target="_blank" rel="noreferrer" title="Abre el cotizador en otra pestaña con esta empresa elegida.">
-                  <ExternalLink size={14} /> Cotizar
-                </a>
-              )}
-              <button
-                className="primary"
-                type="button"
-                onClick={() => onNewInteraction(client)}
-              >
-                Registrar conversación
-              </button>
-              {onDelete && (
-                <button
-                  className="danger-link"
-                  type="button"
-                  onClick={async () => {
-                    if (await onDelete(client.id)) onClose();
-                  }}
-                >
-                  Eliminar cliente
-                </button>
-              )}
             </div>
             {onOpenTask && (
               <div className="history">
@@ -574,6 +550,20 @@ export function ClientDetail({
                 <Empty text="Sin conversaciones registradas." />
               )}
             </div>
+            {onDelete && (
+              <div className="client-danger-zone">
+                <span>Borra la ficha de la app. No toca Contabilium.</span>
+                <button
+                  className="danger-link"
+                  type="button"
+                  onClick={async () => {
+                    if (await onDelete(client.id)) onClose();
+                  }}
+                >
+                  Eliminar cliente
+                </button>
+              </div>
+            )}
           </>
         )}
       </section>

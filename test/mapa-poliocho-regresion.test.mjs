@@ -1,5 +1,6 @@
 // El mapa de cobertura de POLIOCHO no se toca al agregar la Prospección.
 // Si alguien cambia estos archivos a propósito, se actualizan los hashes acá.
+// 4/12/2026: solo textos de MapaCobertura.jsx (sin «requiere sesión» ni el error de Georef en inglés); la lógica no cambió.
 // 14/10/2026 (2): se agrega el modo ?modo=ventas (mismo mapa, clientes que no son aplicadores) y la familia en la ficha; el modo aplicadores no cambia.
 // 14/10/2026: a pedido de Felipe el mapa pasa a ser el de aplicadores (RAPYP): título, tipo
 // 'Aplicadores' por defecto y emails largos que se ajustan a la ficha. La lógica no cambió.
@@ -19,7 +20,7 @@ const BASELINE = {
   'public/mapa/nombres-ciudad.mjs': 'c294ef7eb55c7f70fbf77192dbbd588173a78ab03712a418f5744ad171ddb327',
   'public/mapa/index.html': 'ed1d929a8b196d066f4c607a51c488b6eea914e3ce24c5c4156e997bfb449bab',
   'public/mapa/styles.css': 'fc0a3c4fe9a7c68e94a737e1f5040ccb76de8584e635d348f4b5ad0231ec67c0',
-  'src/MapaCobertura.jsx': '6d073092a1175159f6aa8b20b694624234ad87d9afc34f93a6d9099baa272224',
+  'src/MapaCobertura.jsx': '651e9ba8bb1e67849f75cd9920cce3e5f755c8add2a46c9a11d407f82442a511',
   'src/map-clients-adapter.mjs': 'da3ab7945c08173f12babb42ff50af779f454a5c0b5c7cc7f69fc7a92867001c',
 };
 

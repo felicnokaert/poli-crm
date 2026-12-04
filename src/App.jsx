@@ -1,4 +1,5 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { OfflineNotice } from "./StateNotice.jsx";
 import { puedeEditarPlano3D } from "./logistica/plano3d-editores.mjs";
 import { useConfirm } from "./ConfirmDialog";
 import { Splash, PoliplastMark } from "./ui-primitives";
@@ -759,6 +760,8 @@ export default function App() {
     setData((current) => ({ ...current, welcomeDismissed: true }));
   }, [setData]);
   const openNewInteractionForm = useCallback(() => setShowForm(true), []);
+  // 4/12 (QA por rol): la búsqueda de Clientes sin resultados ofrece dar de alta la empresa (se crea al registrar la conversación).
+  const openNewCompany = useCallback((name) => { setForm({ ...blankInteraction(), company: name || "" }); setShowForm(true); }, []);
 
   const addEvent = useCallback((form) => {
     const stamp = new Date().toISOString();
@@ -1245,6 +1248,7 @@ export default function App() {
               duplicateReviewDecisions={data.duplicateReviewDecisions || EMPTY_ARRAY}
               onMarkNotDuplicate={markNotDuplicate}
               onPostponeDuplicate={postponeDuplicate}
+              onNewClient={openNewCompany}
             />
           </Suspense>
         )}
@@ -1263,7 +1267,7 @@ export default function App() {
         {view === "gerencia" && (() => {
           const live = onlineConfigured && session ? supabase : null;
           const wait = (text, node) => <Suspense fallback={<Splash text={text} />}>{node}</Suspense>;
-          const offline = <p className="muted">Se necesita estar conectado.</p>;
+          const offline = <OfflineNotice what="Gerencia" />;
           // Resumen: cada número si el PERFIL incluye el módulo de donde sale (03/12: lo que se saca a mano por persona
           // solo cambia el menú; a David se le sacaron Ventas, Facturación… del menú y Gerencia le quedaba vacía).
           const sees = (module) => roleSees(previewAccess, module);
@@ -1353,11 +1357,14 @@ export default function App() {
         {view === "entregas" && demo && <EntregasEmbed base="/entregas-maqueta/" access={previewAccess} who={isExpedition ? expeditionWho : null} />}
         {view === "map" && (
           <>
-            <div className="segmented" role="tablist" aria-label="Tipo de mapa" style={{ marginBottom: 12, width: "fit-content" }}>
-              {mapTabs.map(([key, label]) => (
-                <button key={key} type="button" role="tab" aria-selected={shownMapTab === key} className={shownMapTab === key ? "selected" : ""} onClick={() => setMapTab(key)}>{label}</button>
-              ))}
-            </div>
+            {/* 4/12 (QA por rol): con un solo mapa no se muestra la barra de pestañas. */}
+            {mapTabs.length > 1 && (
+              <div className="segmented" role="tablist" aria-label="Tipo de mapa" style={{ marginBottom: 12, width: "fit-content" }}>
+                {mapTabs.map(([key, label]) => (
+                  <button key={key} type="button" role="tab" aria-selected={shownMapTab === key} className={shownMapTab === key ? "selected" : ""} onClick={() => setMapTab(key)}>{label}</button>
+                ))}
+              </div>
+            )}
             <Suspense fallback={<Splash text="Cargando mapa…" />}>
               {shownMapTab === "aplicadores" && <MapaCobertura key="aplicadores" clients={companyMapClients} onSetClientType={setClientType} onApplyLocations={applyClientLocations} userEmail={session?.user?.email} />}
               {shownMapTab === "ventas" && <MapaCobertura key="ventas" modo="ventas" clients={companyMapClients} onSetClientType={setClientType} onApplyLocations={applyClientLocations} userEmail={session?.user?.email} />}
@@ -1380,6 +1387,7 @@ export default function App() {
               myChannels={myChannels}
               /* "Pruebas de desarrollo": herramienta de prueba, solo para Felipe (16/10). */
               devPanel={(!onlineConfigured || isChannelAdmin(session?.user?.email)) ? <TestCleanupPanel data={data} setData={setData} session={session} /> : null}
+              memberView={(previewAccess.role || "admin") !== "admin"}
             />
           </Suspense>
         )}

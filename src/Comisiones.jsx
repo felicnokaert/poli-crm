@@ -3,6 +3,7 @@
 // marcar pagada), Esquemas (cómo cobra cada uno; lo define gerencia) e Historial. Lo ven felipe@, juan@, david@,
 // el perfil Gerencia y los lectores de RRHH; nunca comerciales. Lógica: src/commissions.mjs.
 import { useEffect, useMemo, useState } from "react";
+import { OfflineNotice } from "./StateNotice.jsx";
 import { arToday } from "./ar-date.mjs";
 import { money } from "./billing-view.mjs";
 import { CHANNELS, RULE_FIELDS, SCHEME_TYPES, defaultSchemes, frozenLines, frozenSummary, historyRows, liquidate, liquidationCsv, mergeSchemes, monthLabel, normalizeScheme, paidKeys, payrollCsv, recentMonths } from "./commissions.mjs";
@@ -103,7 +104,7 @@ export default function Comisiones({ supabase = null, email = "", today = arToda
     });
   }, [active, sales, liqs, period, productividad, current]);
 
-  if (!supabase) return <section className="panel"><p className="muted">Se necesita estar conectado.</p></section>;
+  if (!supabase) return <OfflineNotice what="Las comisiones" />;
   if (state.loading) return <section className="panel"><div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div></section>;
   if (!access.access) return <section className="panel"><p className="muted">Comisiones lo ven solo gerencia y RRHH.</p></section>;
   const canEdit = access.access === "gerencia";

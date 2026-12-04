@@ -45,7 +45,7 @@ export function GerenciaSaldos({ supabase = null, today = arToday() }) {
   const shown = all ? list : list.slice(0, 15);
   return (
     <section className="panel gerencia-saldos">
-      <div className="panel-head"><div><span className="eyebrow">Contabilium · copia de la app</span><h2>Saldos de clientes</h2></div></div>
+      <div className="panel-head"><div><span className="eyebrow">Datos de Contabilium</span><h2>Saldos de clientes</h2></div></div>
       <SaldosCorteNote />
       {state.error ? <p className="form-notice">No se pudieron leer los saldos: {state.error}</p> : state.loading ? <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div> : (
         <>

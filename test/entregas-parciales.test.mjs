@@ -211,3 +211,44 @@ test('2/12 (opción B): a los 7 días se cierran solos solo lo por confirmar y l
   assert.equal(r.semaforo, 'rojo', 'el aviso de más de 30 días sigue andando con lo pagado sin retirar');
   assert.equal(r.diasPendiente, 62);
 });
+
+test('Entregas parciales: filtro por vendedor (factura, cliente_vendedores para 18003, remito)', async () => {
+  const m = await import('../src/entregas-parciales.mjs');
+  const dir = { names: { 34829: 'Brenda', 40001: 'Juan', 18003: 'Francisco' }, emails: { 34829: 'brenda@grupopoliplast.com.ar' } };
+  const porCliente = new Map([['cuit:30111111118', ['40001']], ['ficha:POLIOCHO:77', ['34829', '40001']]]);
+  const opt = { ...dir, porCliente };
+  // 1) vendedor del comprobante
+  assert.deepEqual(m.vendedoresDeCliente({ cuit: '30-22222222-2', facturas: [{ vendedorId: '34829', company: 'POLIPLAST', clienteId: 5 }], remitos: [{ vendedor: 'juan@x.com' }] }, opt), ['34829']);
+  // 2) 18003 (POLIOCHO 0003) → los vendedores del cliente, por CUIT o por ficha
+  assert.deepEqual(m.vendedoresDeCliente({ cuit: '30111111118', facturas: [{ vendedorId: '18003', company: 'POLIOCHO', clienteId: 9 }] }, opt), ['40001']);
+  assert.deepEqual(m.vendedoresDeCliente({ cuit: '', facturas: [{ vendedorId: '18003', company: 'POLIOCHO', clienteId: 77 }] }, opt).sort(), ['34829', '40001']);
+  // 3) sin vendedor de factura ni de ficha → quien subió el remito (mail cargado o mismo nombre; si no, el mail)
+  assert.deepEqual(m.vendedoresDeCliente({ facturas: [], remitos: [{ vendedor: 'brenda@grupopoliplast.com.ar' }] }, opt), ['34829']);
+  assert.deepEqual(m.vendedoresDeCliente({ facturas: [], remitos: [{ vendedor: 'juan@grupopoliplast.com.ar' }] }, opt), ['40001']);
+  assert.deepEqual(m.vendedoresDeCliente({ facturas: [{ vendedorId: '0' }], remitos: [{ vendedor: 'yuliani@grupopoliplast.com.ar' }] }, opt), ['mail:yuliani@grupopoliplast.com.ar']);
+  assert.equal(m.etiquetaVendedor('mail:yuliani@grupopoliplast.com.ar', dir.names), 'Yuliani');
+  // por defecto: comercial → Mis clientes; admin / gerencia → Todos; lo guardado manda
+  assert.equal(m.vendedorInicial({ rol: 'comercial' }), m.VENDEDOR_MIOS);
+  assert.equal(m.vendedorInicial({ rol: 'comercial', esAdmin: true }), m.VENDEDOR_TODOS);
+  assert.equal(m.vendedorInicial({ rol: 'gerencia' }), m.VENDEDOR_TODOS);
+  assert.equal(m.vendedorInicial({ rol: 'comercial', guardado: '40001' }), '40001');
+  // filtro, «Mis clientes» y opciones con cuántos (solo clientes con algo pendiente)
+  const cs = [
+    { clave: 'a', pendiente: 1, sinFactura: 0, porConfirmar: 0, ks: ['34829'] },
+    { clave: 'b', pendiente: 0, sinFactura: 1, porConfirmar: 0, ks: ['34829', '40001'] },
+    { clave: 'c', pendiente: 0, sinFactura: 0, porConfirmar: 0, ks: ['40001'] },
+  ];
+  const de = (c) => c.ks;
+  const mias = m.misClavesVendedor('brenda@grupopoliplast.com.ar', dir);
+  assert.ok(mias.has('34829'));
+  assert.deepEqual(cs.filter((c) => m.clienteDelVendedor(c, m.VENDEDOR_MIOS, de, mias)).map((c) => c.clave), ['a', 'b']);
+  assert.deepEqual(cs.filter((c) => m.clienteDelVendedor(c, '40001', de, mias)).map((c) => c.clave), ['b', 'c']);
+  assert.equal(cs.filter((c) => m.clienteDelVendedor(c, m.VENDEDOR_TODOS, de, mias)).length, 3);
+  assert.deepEqual(m.opcionesVendedor(cs, de, dir.names), [{ value: '34829', label: 'Brenda', count: 2 }, { value: '40001', label: 'Juan', count: 1 }]);
+});
+
+test('Entregas parciales: conciliar conserva el vendedor y la ficha de cada factura', () => {
+  const res = conciliar({ facturas: [{ id: 'P|1', numero: 'FCA 0006-1', fecha: '2026-11-10', cuit: '30111111118', cliente: 'X', company: 'POLIPLAST', clienteId: 9, vendedorId: '34829', vendedor: 'Brenda', tipo: 'FCA', lineas: [{ sku: 'A', cantidad: 2 }] }], remitos: [] });
+  assert.equal(res.clientes[0].facturas[0].vendedorId, '34829');
+  assert.equal(res.clientes[0].facturas[0].clienteId, 9);
+});

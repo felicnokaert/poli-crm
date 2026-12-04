@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Pager, usePaged } from "./Pager.jsx";
-import { cerrarSolos, DIAS_CIERRE_SOLO, conciliar, vinculosSugeridos, porRemito, vinculosDelRemito, planAsociacion, motivoSinConfirmar, DESDE_PARCIALES, resumenCliente, vinculosRetiro, historialCliente, puedeVerMontos } from "./entregas-parciales.mjs";
+import { cerrarSolos, DIAS_CIERRE_SOLO, nombreDeMail, vendedoresDeCliente, vendedorInicial, misClavesVendedor, clienteDelVendedor, opcionesVendedor, etiquetaVendedor, VENDEDOR_TODOS, VENDEDOR_MIOS, conciliar, vinculosSugeridos, porRemito, vinculosDelRemito, planAsociacion, motivoSinConfirmar, DESDE_PARCIALES, resumenCliente, vinculosRetiro, historialCliente, puedeVerMontos } from "./entregas-parciales.mjs";
 import { useConfirm } from "./ConfirmDialog.jsx";
 
 const shortDate = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}` : "—");
@@ -17,7 +17,10 @@ const ESTADO_R = { "cerrado-solo": [`Cerrado solo (más de ${DIAS_CIERRE_SOLO} d
 const DESDE_DEFAULT = DESDE_PARCIALES; // 30/11 noche (Felipe): arranca en 0 desde el 01/11; lo de atrás ya está
 const NO_CUENTA = ["cancelado", "anulado", "borrador"];
 
-const ULTIMOS = new Map(); // desde → últimos datos leídos (memoria de esta sesión)
+const ULTIMOS = new Map();
+const CLAVE_VENDEDOR = "poliplast-parciales-vendedor"; // 04/12: el filtro de vendedor se recuerda en este navegador
+const leerGuardado = () => { try { return window.localStorage.getItem(CLAVE_VENDEDOR) || ""; } catch { return ""; } };
+const guardarElegido = (v) => { try { window.localStorage.setItem(CLAVE_VENDEDOR, v); } catch { /* sin almacenamiento */ } }; // desde → últimos datos leídos (memoria de esta sesión)
 
 async function leerTodo(query, size = 1000, max = 20000) {
   const out = [];
@@ -60,7 +63,7 @@ export async function armarFacturas(supabase, comps, vendedores = {}) {
     if (!porComp.has(k)) porComp.set(k, []);
     porComp.get(k).push({ sku: it.codigo, nombre: it.nombre, cantidad: Number(it.cantidad || 0) * (it.signo || 1), usd: Math.abs(Number(it.neto_usd || 0)) });
   });
-  return comps.map((c) => ({ id: `${c.company}|${c.id}`, company: c.company, numero: `${c.tipo} ${c.numero}`, fecha: c.fecha, tipo: c.tipo, cliente: c.cliente, cuit: cuitDe.get(`${c.company}|${c.cliente_id}`) || "", vendedor: nombreVendedor(c.vendedor, vendedores), lineas: porComp.get(`${c.company}|${c.id}`) || [] }))
+  return comps.map((c) => ({ id: `${c.company}|${c.id}`, company: c.company, numero: `${c.tipo} ${c.numero}`, fecha: c.fecha, tipo: c.tipo, cliente: c.cliente, cuit: cuitDe.get(`${c.company}|${c.cliente_id}`) || "", clienteId: c.cliente_id ?? "", vendedorId: String(c.vendedor ?? ""), vendedor: nombreVendedor(c.vendedor, vendedores), lineas: porComp.get(`${c.company}|${c.id}`) || [] }))
     .filter((f) => (f.cuit || f.cliente) && f.lineas.length);
 }
 
@@ -70,18 +73,24 @@ export async function armarFacturas(supabase, comps, vendedores = {}) {
 async function nombresVendedores(supabase) {
   try {
     const { data } = await supabase.from("crm_system_status").select("detail").eq("key", "contabilium-vendedores").maybeSingle();
-    return data?.detail?.names || {};
-  } catch { return {}; }
+    return { names: data?.detail?.names || {}, emails: data?.detail?.emails || {} };
+  } catch { return { names: {}, emails: {} }; }
+}
+// 04/12: vendedor/es de cada cliente cargados en su ficha (cliente_vendedores). Sin la tabla o sin permiso: vacío.
+async function vendedoresPorCliente(supabase) {
+  try {
+    const rows = await leerTodo(() => supabase.from("cliente_vendedores").select("cliente_key,vendedor").order("cliente_key"));
+    const m = new Map();
+    rows.forEach((r) => { if (!r.vendedor) return; if (!m.has(r.cliente_key)) m.set(r.cliente_key, []); m.get(r.cliente_key).push(String(r.vendedor)); });
+    return m;
+  } catch { return new Map(); }
 }
 export function nombreVendedor(id, nombres = {}) {
   const k = String(id ?? "").trim();
   if (!k || k === "0") return "";
   return nombres[k] || `Vendedor ${k}`;
 }
-export function nombreDeMail(mail) {
-  const local = String(mail || "").split("@")[0].replace(/[._-]+/g, " ").trim();
-  return local ? local.replace(/\b\p{L}/gu, (c) => c.toUpperCase()) : "";
-}
+export { nombreDeMail };
 
 async function cargar(supabase, desde) {
   let guardar = true;
@@ -100,11 +109,11 @@ async function cargar(supabase, desde) {
     return data;
   }));
   comps.push(...sueltas.filter(Boolean));
-  const vendedores = await nombresVendedores(supabase);
-  const facturas = await armarFacturas(supabase, comps, vendedores);
+  const [dir, porCliente] = await Promise.all([nombresVendedores(supabase), vendedoresPorCliente(supabase)]);
+  const facturas = await armarFacturas(supabase, comps, dir.names);
   // cuenta todo remito SUBIDO a Entregas (no solo los despachados): desde que se carga, se compensa
   const remitos = pedidos.filter((p) => !NO_CUENTA.includes(p.estado) && Array.isArray(p.items) && p.items.length).map((p) => ({ id: p.id, numero: p.n_remito || `#${p.codigo}`, fecha: p.fecha_remito, cliente: p.cliente, cuit: p.cuit, deposito: p.deposito_salida || "", codigo: p.codigo, vendedor: p.vendedor_email || "", vendedorNombre: nombreDeMail(p.vendedor_email), estado: p.estado, items: p.items }));
-  return { facturas, remitos, vinculos, guardar };
+  return { facturas, remitos, vinculos, guardar, dir, porCliente };
 }
 
 /** Para Inicio (02/12): clientes con pendiente de hace más de 30 días (semáforo rojo), el más viejo primero. Sin montos. */
@@ -198,6 +207,8 @@ export default function EntregasParciales({ supabase, soloLectura = false, rol =
   const [texto, setTexto] = useState("");
   const [abierto, setAbierto] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  const [vendedor, setVendedor] = useState(() => vendedorInicial({ guardado: leerGuardado(), rol, esAdmin }));
+  const elegirVendedor = (v) => { setVendedor(v); guardarElegido(v); };
   const [aviso, setAviso] = useState("");
   const [asociar, setAsociar] = useState(null); // { item, lista, cargando, elegida, plan }
   const [confirmando, setConfirmando] = useState(null); // { item, filas }
@@ -220,10 +231,25 @@ export default function EntregasParciales({ supabase, soloLectura = false, rol =
     if (res) porRemito(res).filter((x) => verCerrados || x.remito.estado !== "cerrado-solo").forEach((x) => { if (!m.has(x.cliente.clave)) m.set(x.cliente.clave, []); m.get(x.cliente.clave).push(x); });
     return m;
   }, [res, verCerrados]);
+  // 04/12 (Felipe): filtro por vendedor (cada uno se ocupa de lo suyo). Las tarjetas de arriba cuentan según el filtro.
+  const vendedoresDe = useMemo(() => {
+    const cache = new Map();
+    const dir = { names: datos?.dir?.names || {}, emails: datos?.dir?.emails || {}, porCliente: datos?.porCliente || new Map() };
+    return (c) => { if (!cache.has(c.clave)) cache.set(c.clave, vendedoresDeCliente(c, dir)); return cache.get(c.clave); };
+  }, [datos]);
+  const mias = useMemo(() => misClavesVendedor(email, { names: datos?.dir?.names || {}, emails: datos?.dir?.emails || {} }), [email, datos]);
+  const conAjuste = useMemo(() => (res ? res.clientes.map((c) => ({ ...c, sinFactura: c.remitos.filter((r) => r.estado === "sin-factura" && !sinFacturaOk.has(r.id)).length })) : []), [res, sinFacturaOk]);
+  const delVendedor = useMemo(() => conAjuste.filter((c) => clienteDelVendedor(c, vendedor, vendedoresDe, mias)), [conAjuste, vendedor, vendedoresDe, mias]);
+  const opciones = useMemo(() => {
+    const ops = opcionesVendedor(conAjuste, vendedoresDe, datos?.dir?.names || {});
+    if (![VENDEDOR_TODOS, VENDEDOR_MIOS].includes(vendedor) && !ops.some((o) => o.value === vendedor)) ops.push({ value: vendedor, label: etiquetaVendedor(vendedor, datos?.dir?.names || {}), count: 0 });
+    return ops;
+  }, [conAjuste, vendedoresDe, datos, vendedor]);
+  const misPendientes = useMemo(() => conAjuste.filter((c) => c.porConfirmar + c.sinFactura + c.pendiente > 0 && clienteDelVendedor(c, VENDEDOR_MIOS, vendedoresDe, mias)).length, [conAjuste, vendedoresDe, mias]);
   const clientes = useMemo(() => {
     if (!res) return [];
     const palabras = texto.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    return res.clientes.map((c) => ({ ...c, sinFactura: c.remitos.filter((r) => r.estado === "sin-factura" && !sinFacturaOk.has(r.id)).length })).filter((c) => {
+    return delVendedor.filter((c) => {
       if (palabras.length && !palabras.every((p) => `${c.cliente} ${c.cuit} ${c.remitos.map((r) => r.numero).join(" ")}`.toLowerCase().includes(p))) return false;
       // 02/12 (testeo del orquestador): buscando, aparece el cliente aunque esté al día o cerrado solo; con «Ver también
       // los cerrados solos», también los que solo tienen cerrados solos.
@@ -235,9 +261,9 @@ export default function EntregasParciales({ supabase, soloLectura = false, rol =
       if (filtro === "viejos") return resumenCliente(c).semaforo === "rojo";
       return true;
     }).sort((a, b) => String(b.remitos[b.remitos.length - 1]?.fecha || "").localeCompare(String(a.remitos[a.remitos.length - 1]?.fecha || "")));
-  }, [res, texto, filtro, sinFacturaOk, verCerrados]);
-  const paged = usePaged(clientes, 20, `${filtro}|${texto}|${desde}`);
-  const totales = useMemo(() => (res ? { viejos: res.clientes.filter((c) => resumenCliente(c).semaforo === "rojo").length, porConfirmar: res.alertas.porConfirmar, sinFactura: res.clientes.reduce((s, c) => s + c.remitos.filter((r) => r.estado === "sin-factura" && !sinFacturaOk.has(r.id)).length, 0), pendientes: res.alertas.facturasPendientes } : null), [res, sinFacturaOk]);
+  }, [res, delVendedor, texto, filtro, verCerrados]);
+  const paged = usePaged(clientes, 20, `${filtro}|${texto}|${desde}|${vendedor}`);
+  const totales = useMemo(() => (res ? { viejos: delVendedor.filter((c) => resumenCliente(c).semaforo === "rojo").length, porConfirmar: delVendedor.reduce((s, c) => s + c.porConfirmar, 0), sinFactura: delVendedor.reduce((s, c) => s + c.sinFactura, 0), pendientes: delVendedor.reduce((s, c) => s + c.pendiente, 0) } : null), [res, delVendedor]);
 
   const guardarFilas = async (filas, cliente) => {
     if (!datos?.guardar) { setAviso("Todavía no se pueden guardar compensaciones."); return false; }
@@ -386,9 +412,14 @@ export default function EntregasParciales({ supabase, soloLectura = false, rol =
         </div>
         <div className="list-toolbar">
           <label className="search"><Search size={16} /><input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar cliente, CUIT o remito" aria-label="Buscar" /></label>
+          <label className="small ep-vendedor-filtro">Vendedor <select value={vendedor} onChange={(e) => elegirVendedor(e.target.value)} aria-label="Vendedor">
+            <option value={VENDEDOR_TODOS}>Todos</option>
+            <option value={VENDEDOR_MIOS}>Mis clientes ({misPendientes})</option>
+            {opciones.map((o) => <option key={o.value} value={o.value}>{o.label} ({o.count})</option>)}
+          </select></label>
           <label className="small">Desde <input type="date" value={desde} onChange={(e) => setDesde(e.target.value || DESDE_DEFAULT)} aria-label="Desde" /></label>
         </div>
-        {clientes.length === 0 ? <p className="muted">Nada pendiente. 👍</p> : paged.rows.map((c) => {
+        {clientes.length === 0 ? <p className="muted">{vendedor === VENDEDOR_TODOS ? "Nada pendiente. 👍" : <>Nada pendiente {vendedor === VENDEDOR_MIOS ? "de tus clientes" : `de ${etiquetaVendedor(vendedor, datos?.dir?.names || {})}`}. 👍 <button type="button" className="ghost" onClick={() => elegirVendedor(VENDEDOR_TODOS)}>Ver todos</button></>}</p> : paged.rows.map((c) => {
           const open = abierto === c.clave || (texto.trim() && clientes.length <= 3);
           const rems = remitosDe.get(c.clave) || [];
           const sueltas = c.facturas.filter((f) => (f.pendiente > 0 || (verCerrados && f.estado === "cerrada-sola")) && !rems.some((x) => x.facturas.some((y) => y.id === f.id)));

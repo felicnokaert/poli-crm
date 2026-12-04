@@ -5,6 +5,7 @@
 //   · la app SUGIERE qué remito compensa qué factura (mismo cliente por CUIT y mismo producto, lo más viejo primero),
 //   · una persona CONFIRMA (o corrige) la compensación,
 //   · alertas: remito sin factura · factura con mercadería pendiente de retirar.
+import { NO_COMERCIALES } from './commissions.mjs';
 // Lógica pura (test/entregas-parciales.test.mjs). Datos: renglones de contabilium_items (facturas y notas de crédito, canal directo) con el
 // CUIT del cliente, y remitos de Entregas (entregas_pedidos: cuit + items leídos del PDF).
 
@@ -96,7 +97,7 @@ export function conciliar({ facturas = [], remitos = [], vinculos = [] } = {}) {
       const estado = pendiente <= 0 && sugerido <= 0 ? 'compensada' : pendiente <= 0 ? 'por-confirmar' : confirmado + sugerido > 0 ? 'parcial' : 'pendiente';
       // nota de crédito del mismo cliente con el mismo SKU y la misma cantidad: probablemente anula esta factura (revisar)
       const ncIgual = x.nc.filter((nc) => (nc.lineas || []).some((l) => (f.lineas || []).some((fl) => !noEsProducto(fl) && normSku(fl.sku) === normSku(l.sku) && Math.abs(Number(fl.cantidad) || 0) === Math.abs(Number(l.cantidad) || 0)))).map((nc) => nc.numero);
-      return { id: f.id, numero: f.numero, fecha: f.fecha, company: f.company, vendedor: f.vendedor || '', lineas: ls, facturado, confirmado, sugerido, remitido: confirmado + sugerido, pendiente, estado, ncIgual };
+      return { id: f.id, numero: f.numero, fecha: f.fecha, company: f.company, clienteId: f.clienteId ?? '', vendedor: f.vendedor || '', vendedorId: f.vendedorId ?? '', lineas: ls, facturado, confirmado, sugerido, remitido: confirmado + sugerido, pendiente, estado, ncIgual };
     });
     // POLIOCHO 0003 (MAS TIN): solo se ve si un remito de Entregas la tocó (confirmado o sugerido)
     const fVisibles = fOut.filter((f) => !(fueraDeCompensacion(f) && f.confirmado + f.sugerido <= 0));
@@ -266,4 +267,88 @@ export function cerrarSolos(res, { dias = DIAS_CIERRE_SOLO, hoy = new Date().toI
   });
   const suma = (k) => clientes.reduce((s, c) => s + c[k], 0);
   return { ...res, clientes, cerradosSolos: cerrados, alertas: { facturasPendientes: suma('pendiente'), remitosSinFactura: suma('sinFactura'), porConfirmar: suma('porConfirmar') } };
+}
+
+
+// ── 04/12 (Felipe: «que se pueda filtrar por vendedor, así cada uno se ocupa de lo suyo, simple») ──────────────────
+// El vendedor de cada cliente sale, en este orden:
+//  1) el vendedor de sus comprobantes de Contabilium (IDVendedor). Si lo facturó alguien que no es vendedor (Nicolás /
+//     Francisco 18003 en POLIOCHO 0003, NO_COMERCIALES) o salió sin vendedor, el/los vendedor/es del cliente de la ficha
+//     (tabla cliente_vendedores, cliente_key 'cuit:<11>' o 'ficha:<EMPRESA>:<id>');
+//  2) si nada de eso da un vendedor, quien subió el remito a Entregas (vendedor_email).
+// Clave de cada vendedor: el IDVendedor de Contabilium; un mail que no se pudo emparejar queda como 'mail:<mail>'.
+export const VENDEDOR_TODOS = 'todos';
+export const VENDEDOR_MIOS = 'mios';
+const sinAcentos = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const primeraPalabra = (t) => sinAcentos(t).split(/[\s.@_-]+/)[0] || '';
+export function nombreDeMail(mail) {
+  const local = String(mail || '').split('@')[0].replace(/[._-]+/g, ' ').trim();
+  return local ? local.replace(/\b\p{L}/gu, (c) => c.toUpperCase()) : '';
+}
+
+/** IDVendedor de Contabilium de un mail: el mail cargado y, si no, el mismo primer nombre (la regla de Gerencia). */
+export function vendedoresDeMail(mail = '', { names = {}, emails = {} } = {}) {
+  const me = String(mail || '').trim().toLowerCase();
+  if (!me) return [];
+  const ids = Object.keys(emails || {}).filter((id) => String(emails[id] || '').toLowerCase() === me);
+  if (ids.length) return ids;
+  const palabra = primeraPalabra(me);
+  // por nombre, solo los que no tienen otro mail cargado (si tienen, no son esta persona)
+  return palabra ? Object.keys(names || {}).filter((id) => !emails?.[id] && primeraPalabra(names[id]) === palabra) : [];
+}
+const claveDeMail = (mail, dir) => { const ids = vendedoresDeMail(mail, dir); return ids.length ? ids : mail ? [`mail:${String(mail).toLowerCase()}`] : []; };
+
+/** Claves de cliente_vendedores para un cliente de la conciliación: su CUIT y cada ficha de Contabilium de sus facturas. */
+export function clavesClienteVendedores(c = {}) {
+  const out = new Set();
+  const cuit = normCuit(c.cuit);
+  if (cuit.length === 11) out.add(`cuit:${cuit}`);
+  for (const f of c.facturas || []) if (f.company && f.clienteId !== '' && f.clienteId != null) out.add(`ficha:${String(f.company).toUpperCase()}:${f.clienteId}`);
+  return [...out];
+}
+
+/** Vendedores de un cliente (claves, sin repetir). porCliente: Map cliente_key → [IDVendedor] (de cliente_vendedores). */
+export function vendedoresDeCliente(c = {}, { names = {}, emails = {}, porCliente = new Map(), noComerciales = NO_COMERCIALES } = {}) {
+  const out = new Set();
+  let delCliente = null;
+  const deLaFicha = () => {
+    if (!delCliente) delCliente = clavesClienteVendedores(c).flatMap((k) => porCliente.get(k) || []).map(String);
+    return delCliente;
+  };
+  for (const f of c.facturas || []) {
+    const id = String(f.vendedorId ?? '').trim();
+    if (id && id !== '0' && !noComerciales.has(id)) out.add(id);
+    else deLaFicha().forEach((v) => out.add(v));
+  }
+  if (!out.size) for (const r of c.remitos || []) claveDeMail(r.vendedor, { names, emails }).forEach((k) => out.add(k));
+  return [...out];
+}
+
+export const etiquetaVendedor = (clave, names = {}) => (String(clave).startsWith('mail:') ? nombreDeMail(String(clave).slice(5)) : names?.[clave] || `Vendedor ${clave}`);
+
+/** Mis claves de vendedor (para «Mis clientes»): mis IDVendedor y mi mail (los remitos que subí). */
+export const misClavesVendedor = (email = '', dir = {}) => new Set([...vendedoresDeMail(email, dir), ...(email ? [`mail:${String(email).toLowerCase()}`] : [])]);
+
+/** Con qué filtro arranca: lo guardado en el navegador; si no, el comercial ve «Mis clientes» y el resto «Todos». */
+export function vendedorInicial({ guardado = '', rol = '', esAdmin = false } = {}) {
+  if (guardado) return guardado;
+  return rol === 'comercial' && !esAdmin ? VENDEDOR_MIOS : VENDEDOR_TODOS;
+}
+
+/** ¿El cliente entra con el filtro elegido? vendedoresDe(c) → claves. mias: Set de mis claves. */
+export function clienteDelVendedor(c, sel, vendedoresDe, mias = new Set()) {
+  if (!sel || sel === VENDEDOR_TODOS) return true;
+  const ks = vendedoresDe(c);
+  if (sel === VENDEDOR_MIOS) return ks.some((k) => mias.has(k));
+  return ks.includes(sel);
+}
+
+/** Opciones del desplegable: cada vendedor con clientes con algo pendiente (por confirmar, sin factura o con pendiente) y cuántos. */
+export function opcionesVendedor(clientes = [], vendedoresDe, names = {}) {
+  const cuenta = new Map();
+  for (const c of clientes) {
+    if (!((c.porConfirmar || 0) + (c.sinFactura || 0) + (c.pendiente || 0) > 0)) continue;
+    for (const k of vendedoresDe(c)) cuenta.set(k, (cuenta.get(k) || 0) + 1);
+  }
+  return [...cuenta.entries()].map(([value, count]) => ({ value, label: etiquetaVendedor(value, names), count })).sort((a, b) => a.label.localeCompare(b.label, 'es'));
 }

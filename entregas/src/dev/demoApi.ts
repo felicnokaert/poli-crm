@@ -4,11 +4,15 @@ import type { Api, DetallePedido } from '../lib/api'
 import { puedeTransicionar } from '../lib/estados'
 import { aISO, hoyISO } from '../lib/fechas'
 import { depositoActual, operadorActual } from '../lib/operador'
+import { claveNombre, cuitDigitos, memoriaDesdePedidos, type FichaExpreso } from '../lib/memoria'
 import {
   CONFIG_DEFAULT, type Archivo, type Config, type Estado, type Evento, type Expreso, type PasoShopify, type Pedido, type PedidoMostrador, type PedidoShopify, type Rol, type Usuario,
 } from '../lib/types'
 
 const CLAVE = 'poli-entregas-maqueta-v2'
+
+// Fichas de expresos de ejemplo (4/12): solo en memoria.
+const fichasExpresos: FichaExpreso[] = []
 
 // Pedidos de Shopify de ejemplo (28/11): solo en memoria, se reinician al recargar.
 const shopify: PedidoShopify[] = [
@@ -306,7 +310,26 @@ export function crearDemoApi(): Api {
       guardar()
     },
     async telefonoCliente() { return null },
+<<<<<<< HEAD
     async frenosCobranza() { return [] },
+=======
+    async memoriaCliente(cuit, cliente) {
+      const c = cuitDigitos(cuit)
+      const n = claveNombre(cliente)
+      if (!c && !n) return null
+      const previos = db.pedidos.filter((p) => (c && cuitDigitos(p.cuit) === c) || (n && claveNombre(p.cliente) === n))
+        .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 10)
+      const nombres = new Map(db.expresos.map((e) => [e.id, e.nombre]))
+      return demora(memoriaDesdePedidos(previos, (id) => nombres.get(id)))
+    },
+    async fichasExpresos() { return demora({ fichas: fichasExpresos.map((f) => ({ ...f })), faltaActivar: false }) },
+    async guardarFichaExpreso(ficha) {
+      if (exigir().rol !== 'admin') throw new Error('No tenés permiso para hacer esto.')
+      const i = fichasExpresos.findIndex((f) => f.expreso_id === ficha.expreso_id)
+      if (i >= 0) fichasExpresos[i] = { ...ficha }
+      else fichasExpresos.push({ ...ficha })
+    },
+>>>>>>> origin/carga-rapida-memoria
     async pedidosMostrador() { return demora({ pedidos: mostrador.map((p) => ({ ...p, lineas: p.lineas.map((l) => ({ ...l })) })), faltaActivar: false }) },
     async responderMostrador(id: string, kind: 'ok' | 'faltantes', lines: { key: string; available: number }[], nota: string) {
       const p = mostrador.find((x) => x.id === id)

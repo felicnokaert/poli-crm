@@ -1,7 +1,11 @@
 import type {
   Archivo, CamposEditables, Config, DatosCambio, Estado, Evento, Expreso, NuevoPedido, PasoShopify, Pedido, PedidoMostrador, PedidoShopify, Rol, RolAsignado, TipoArchivo, Usuario,
 } from './types'
+<<<<<<< HEAD
 import type { FrenoCobranza } from './frenoCobranza'
+=======
+import type { FichaExpreso, MemoriaCliente } from './memoria'
+>>>>>>> origin/carga-rapida-memoria
 
 export interface DetallePedido {
   pedido: Pedido
@@ -42,8 +46,16 @@ export interface Api {
   borrarArchivo(archivo: Archivo): Promise<void>
   /** Teléfono del cliente según la base de Contabilium del CRM (si está). */
   telefonoCliente(cuit: string | null, razonSocial: string): Promise<string | null>
+<<<<<<< HEAD
   /** Clientes con la mercadería frenada por deuda (vista cobranza_frenos del CRM). Vacío en expedición y sin la vista. */
   frenosCobranza(): Promise<FrenoCobranza[]>
+=======
+  /** Memoria del cliente (4/12): últimas direcciones, expresos y teléfonos que usó. Opcional: expedición no la tiene. */
+  memoriaCliente?(cuit: string | null, cliente: string): Promise<MemoriaCliente | null>
+  /** Fichas de los expresos (sucursales, horarios, contacto). `faltaActivar` = la tabla todavía no existe. */
+  fichasExpresos?(): Promise<{ fichas: FichaExpreso[]; faltaActivar: boolean }>
+  guardarFichaExpreso?(ficha: FichaExpreso): Promise<void>
+>>>>>>> origin/carga-rapida-memoria
   /** Eventos recientes (para "Novedades"). */
   eventosRecientes(desde: string): Promise<Evento[]>
 

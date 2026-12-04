@@ -1,6 +1,7 @@
 import { CustomerBasePanel } from "./CustomerBasePanel.jsx";
 import { BcraStatus } from "./BcraStatus.jsx";
 import { CobranzaHistorial } from "./CobranzaReclamos.jsx";
+import { ClientMemory } from "./ClientMemory.jsx";
 import { PURCHASE_STATES, clientPurchaseState, ivaLabel } from "./contabilium-clients.mjs";
 import { arToday } from "./ar-date.mjs";
 import { MissingEmailNotice } from "./ClientEmails.jsx";
@@ -405,6 +406,7 @@ export function ClientDetail({
             <MissingEmailNotice client={client} supabase={supabase} onSave={onSave} />
             <BcraStatus cuit={client.cuit} supabase={supabase} />
             <CobranzaHistorial supabase={supabase} client={client} />
+            <ClientMemory supabase={supabase} cuit={client.cuit || ""} name={client.legalName || client.company || ""} otherName={client.legalName ? client.company || "" : ""} client={client} />
             <div className="client-facts">
               <Fact label="Tipo" value={client.sourceType} />
               <Fact label="CUIT" value={client.cuit} />

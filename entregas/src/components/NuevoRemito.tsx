@@ -16,6 +16,8 @@ import { ir } from '../lib/ruta'
 import type { ItemRemito, NuevoPedido, Pedido } from '../lib/types'
 import { CargaVarios } from './CargaVarios'
 import { DepositoSalida } from './DepositoSalida'
+import { InfoExpreso, MemoriaCliente } from './MemoriaCliente'
+import { autocompletar, hayMemoria, usarDireccion, type FichaExpreso, type MemoriaCliente as Memoria } from '../lib/memoria'
 import { SubirGuias } from './SubirGuias'
 import { EstadoChip, useCopiar } from './ui'
 
@@ -43,6 +45,7 @@ export function NuevoRemito() {
   const [faltaDep, setFaltaDep] = useState(false)
   const [creado, setCreado] = useState<Pedido | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+<<<<<<< HEAD
   // Clientes con la mercadería frenada por deuda (cobranzas del CRM). Expedición no lo ve.
   const [frenos, setFrenos] = useState<FrenoCobranza[]>([])
   useEffect(() => {
@@ -52,6 +55,15 @@ export function NuevoRemito() {
     return () => { vivo = false }
   }, [yo.rol])
   const freno = buscarFreno(frenos, form.cuit, form.cliente)
+=======
+  // Memoria del cliente (4/12): lo último que usó se completa solo (solo campos vacíos) y el resto se ofrece.
+  const [memoria, setMemoria] = useState<Memoria | null>(null)
+  const [completado, setCompletado] = useState<string[]>([])
+  const [fichas, setFichas] = useState<Map<string, FichaExpreso>>(new Map())
+  const formRef = useRef(form)
+  formRef.current = form
+  const autoPara = useRef('')
+>>>>>>> origin/carga-rapida-memoria
 
   const set = <K extends keyof NuevoPedido>(k: K, v: NuevoPedido[K]) => setForm((f) => ({ ...f, [k]: v }))
   const activos = expresos.filter((e) => e.activo)
@@ -67,6 +79,33 @@ export function NuevoRemito() {
     }, 350)
     return () => clearTimeout(t)
   }, [form.n_remito, form.remito_hash])
+
+  useEffect(() => {
+    if (!api.fichasExpresos) return
+    let vivo = true
+    void api.fichasExpresos().then((r) => { if (vivo) setFichas(new Map(r.fichas.map((f) => [f.expreso_id, f]))) }).catch(() => {})
+    return () => { vivo = false }
+  }, [])
+
+  useEffect(() => {
+    const cliente = form.cliente.trim()
+    const clave = `${form.cuit ?? ''}|${cliente.toLowerCase()}`
+    if (!api.memoriaCliente || (cliente.length < 3 && !form.cuit)) { setMemoria(null); setCompletado([]); return }
+    let vivo = true
+    const t = setTimeout(() => {
+      void api.memoriaCliente!(form.cuit, cliente).then((m) => {
+        if (!vivo) return
+        setMemoria(m)
+        if (!m || autoPara.current === clave) return
+        autoPara.current = clave
+        const activosIds = new Set(expresos.filter((e) => e.activo).map((e) => e.id))
+        const { completado: hecho } = autocompletar(formRef.current, m, activosIds)
+        setCompletado(hecho)
+        if (hecho.length) setForm((f) => ({ ...f, ...autocompletar(f, m, activosIds).cambio }))
+      }).catch(() => {})
+    }, 450)
+    return () => { vivo = false; clearTimeout(t) }
+  }, [form.cliente, form.cuit, expresos])
 
   async function procesar(f: File) {
     setError(null)
@@ -125,7 +164,7 @@ export function NuevoRemito() {
   }
 
   function otro() {
-    setForm(vacio()); setArchivo(null); setAviso(null); setGuia(null); setDuplicado(null); setCreado(null); setError(null); setFaltaDep(false)
+    setForm(vacio()); setArchivo(null); setAviso(null); setGuia(null); setDuplicado(null); setCreado(null); setError(null); setFaltaDep(false); setMemoria(null); setCompletado([]); autoPara.current = ''
   }
 
   if (lote) return <CargaVarios archivos={lote} onSalir={() => setLote(null)} />
@@ -205,6 +244,20 @@ export function NuevoRemito() {
           )}
         </div>
 
+        {memoria && hayMemoria(memoria) && (
+          <MemoriaCliente
+            memoria={memoria}
+            completado={completado}
+            expresos={expresos}
+            direccionActual={form.direccion ?? ''}
+            expresoActual={form.expreso_id}
+            telefonoActual={form.telefono ?? ''}
+            onDireccion={(d) => setForm((f) => ({ ...f, ...usarDireccion(d) }))}
+            onExpreso={(id) => set('expreso_id', id)}
+            onTelefono={(tel) => set('telefono', tel)}
+          />
+        )}
+
         <div className="panel panel-pad stack">
           <div className="field">
             <span>¿Por dónde va?</span>
@@ -217,6 +270,7 @@ export function NuevoRemito() {
               ))}
             </div>
           </div>
+          <InfoExpreso ficha={form.expreso_id ? fichas.get(form.expreso_id) : null} memoria={memoria} expresoId={form.expreso_id} />
           <DepositoSalida falta={faltaDep && !!faltaDeposito(form.deposito_salida)} valor={form.deposito_salida ?? null} onChange={(v) => set('deposito_salida', v)} />
         </div>
 

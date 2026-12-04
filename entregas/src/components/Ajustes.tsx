@@ -6,6 +6,7 @@ import { mensajeError } from '../lib/api'
 import { api } from '../lib/cliente'
 import { useDatos } from '../lib/datos'
 import type { Config, Expreso } from '../lib/types'
+import type { FichaExpreso } from '../lib/memoria'
 import { Empty, useToast } from './ui'
 import { Lock } from 'lucide-react'
 
@@ -35,6 +36,19 @@ function Expresos() {
   const avisar = useToast()
   const [filas, setFilas] = useState<(Partial<Expreso> & { nombre: string })[]>([])
   useEffect(() => { setFilas(expresos.map((e) => ({ ...e }))) }, [expresos])
+  // Ficha de cada expreso (4/12): sucursales, horarios, contacto y notas. Se edita SOLO acá y se ve donde se elige.
+  const [fichas, setFichas] = useState<Map<string, FichaExpreso> | null>(null)
+  const [fichasFaltan, setFichasFaltan] = useState(false)
+  useEffect(() => {
+    if (!api.fichasExpresos) return
+    let vivo = true
+    void api.fichasExpresos().then((r) => {
+      if (!vivo) return
+      setFichasFaltan(r.faltaActivar)
+      setFichas(new Map(r.fichas.map((f) => [f.expreso_id, f])))
+    }).catch(() => {})
+    return () => { vivo = false }
+  }, [])
 
   const set = (i: number, k: keyof Expreso, v: unknown) => setFilas((f) => f.map((x, j) => (j === i ? { ...x, [k]: v } : x)))
 
@@ -76,10 +90,83 @@ function Expresos() {
               <span className="spacer" />
               <button className="btn btn-sm btn-dark" onClick={() => void guardar(i)}><Save size={14} /> Guardar</button>
             </div>
+            {e.id && fichas && !fichasFaltan && (
+              <FichaExpresoEditor
+                expresoId={e.id}
+                inicial={fichas.get(e.id)}
+                onGuardada={(f) => setFichas((m) => new Map(m ?? []).set(f.expreso_id, f))}
+              />
+            )}
           </div>
         ))}
       </div>
     </section>
+  )
+}
+
+const FICHA_VACIA = (expresoId: string): FichaExpreso => ({ expreso_id: expresoId, telefono: '', contacto: '', mail: '', web: '', horario: '', sucursales: [], notas: '' })
+
+/** Ficha del expreso: sucursales, horarios, contacto y notas (se ve al elegir el expreso y en la ficha del cliente). */
+function FichaExpresoEditor({ expresoId, inicial, onGuardada }: { expresoId: string; inicial: FichaExpreso | undefined; onGuardada: (f: FichaExpreso) => void }) {
+  const avisar = useToast()
+  const [f, setF] = useState<FichaExpreso>(() => ({ ...FICHA_VACIA(expresoId), ...inicial }))
+  const [guardando, setGuardando] = useState(false)
+  const set = (k: keyof FichaExpreso, v: string) => setF((x) => ({ ...x, [k]: v }))
+  const setSuc = (i: number, k: 'nombre' | 'direccion' | 'horario' | 'telefono', v: string) =>
+    setF((x) => ({ ...x, sucursales: x.sucursales.map((s, j) => (j === i ? { ...s, [k]: v } : s)) }))
+  const conDatos = Boolean(inicial && (inicial.telefono || inicial.horario || inicial.notas || inicial.sucursales?.length))
+
+  async function guardar() {
+    if (!api.guardarFichaExpreso) return
+    setGuardando(true)
+    try {
+      const limpia = { ...f, sucursales: f.sucursales.filter((s) => s.nombre.trim() || s.direccion.trim()) }
+      await api.guardarFichaExpreso(limpia)
+      onGuardada(limpia)
+      setF(limpia)
+      avisar('Ficha del expreso guardada')
+    } catch (e) {
+      avisar(mensajeError(e), true)
+    } finally {
+      setGuardando(false)
+    }
+  }
+
+  return (
+    <details className="ficha-expreso">
+      <summary>Ficha del expreso {conDatos ? '· con datos' : '· sucursales, horario, contacto'}</summary>
+      <div className="stack" style={{ gap: 10, paddingTop: 10 }}>
+        <div className="grid-3">
+          <label className="field"><span>Teléfono</span><input className="control" type="tel" value={f.telefono} onChange={(ev) => set('telefono', ev.target.value)} /></label>
+          <label className="field"><span>Contacto</span><input className="control" value={f.contacto} onChange={(ev) => set('contacto', ev.target.value)} /></label>
+          <label className="field"><span>Horario</span><input className="control" value={f.horario} onChange={(ev) => set('horario', ev.target.value)} placeholder="lun-vie 8 a 17" /></label>
+        </div>
+        <div className="grid-2">
+          <label className="field"><span>Mail</span><input className="control" type="email" value={f.mail} onChange={(ev) => set('mail', ev.target.value)} /></label>
+          <label className="field"><span>Web</span><input className="control" value={f.web} onChange={(ev) => set('web', ev.target.value)} /></label>
+        </div>
+        <label className="field"><span>Notas</span><textarea className="control" value={f.notas} onChange={(ev) => set('notas', ev.target.value)} placeholder="Ej: retira por Villa Domínico martes y jueves, pide guía impresa…" /></label>
+        <div className="field">
+          <span>Sucursales</span>
+          {f.sucursales.map((s, i) => (
+            <div key={i} className="grid-2 ficha-sucursal">
+              <input className="control" aria-label="Nombre de la sucursal" value={s.nombre} onChange={(ev) => setSuc(i, 'nombre', ev.target.value)} placeholder="Nombre (ej. Barracas)" />
+              <input className="control" aria-label="Dirección de la sucursal" value={s.direccion} onChange={(ev) => setSuc(i, 'direccion', ev.target.value)} placeholder="Dirección" />
+              <input className="control" aria-label="Horario de la sucursal" value={s.horario} onChange={(ev) => setSuc(i, 'horario', ev.target.value)} placeholder="Horario" />
+              <div className="row">
+                <input className="control" aria-label="Teléfono de la sucursal" type="tel" value={s.telefono} onChange={(ev) => setSuc(i, 'telefono', ev.target.value)} placeholder="Teléfono" />
+                <button type="button" className="btn btn-sm btn-ghost" aria-label="Quitar sucursal" onClick={() => setF((x) => ({ ...x, sucursales: x.sucursales.filter((_, j) => j !== i) }))}><X size={14} /></button>
+              </div>
+            </div>
+          ))}
+          <div><button type="button" className="btn btn-sm" onClick={() => setF((x) => ({ ...x, sucursales: [...x.sucursales, { nombre: '', direccion: '', horario: '', telefono: '' }] }))}><Plus size={14} /> Sumar sucursal</button></div>
+        </div>
+        <div className="row">
+          <span className="spacer" />
+          <button type="button" className="btn btn-sm btn-dark" disabled={guardando} onClick={() => void guardar()}><Save size={14} /> {guardando ? 'Guardando…' : 'Guardar ficha'}</button>
+        </div>
+      </div>
+    </details>
   )
 }
 

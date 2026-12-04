@@ -468,10 +468,6 @@
 :root[data-theme="dark"] .rrhh-chip { background: #26262a; }
 :root[data-theme="dark"] .org-card { background: #1c1c1f; }
 :root[data-theme="dark"] .org-boss { background: #26262a; }
-:root[data-theme="dark"] .org-card-actions .icon-button { background: #26262a; }
-:root[data-theme="dark"] .org-orient button { background: #1c1c1f; }
-:root[data-theme="dark"] .org-mover-search { background: #26262a; }
-:root[data-theme="dark"] .org-mover-list button { background: #1c1c1f; }
 :root[data-theme="dark"] .rrhh-saldo-avisos em { background: #26262a; }
 :root[data-theme="dark"] .rrhh-list em { background: #26262a; }
 :root[data-theme="dark"] .rrhh-chip.rrhh-chip-licencia { background: #26262a; }
@@ -512,8 +508,8 @@
 :root[data-theme="dark"] .ml-q-noimg { background: #26262a; }
 :root[data-theme="dark"] .ml-q-question { background: #26262a; }
 :root[data-theme="dark"] .ml-q-answer textarea { background: #26262a; }
-:root[data-theme="dark"] .supplier-reco { background: #26262a; }
-:root[data-theme="dark"] .billing-table tr.is-reco td { background: #26262a; }
+:root[data-theme="dark"] .memory-chip { background: #1c1c1f; }
+:root[data-theme="dark"] .client-memory-list > li { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -679,8 +675,6 @@
 :root[data-theme="dark"] .radar-canal.is-shopify { color: #b4b5b9; }
 :root[data-theme="dark"] .radar-canal.is-directa { color: #b4b5b9; }
 :root[data-theme="dark"] .poli-mesa-btn { color: #e7e7e9; }
-:root[data-theme="dark"] .supplier-reco { color: #b4b5b9; }
-:root[data-theme="dark"] .billing-table .is-down { color: #b4b5b9; }
 :root[data-theme="dark"] body, :root[data-theme="dark"] .login-shell { background: #121214; }
 :root[data-theme="dark"] .commercial-guidance, :root[data-theme="dark"] .prospect-glass::before { background: #1c1c1f; }
 :root[data-theme="dark"] .segmented { background: #2a2a2e; }
@@ -1159,10 +1153,6 @@
   :root:not([data-theme="light"]) .rrhh-chip { background: #26262a; }
   :root:not([data-theme="light"]) .org-card { background: #1c1c1f; }
   :root:not([data-theme="light"]) .org-boss { background: #26262a; }
-  :root:not([data-theme="light"]) .org-card-actions .icon-button { background: #26262a; }
-  :root:not([data-theme="light"]) .org-orient button { background: #1c1c1f; }
-  :root:not([data-theme="light"]) .org-mover-search { background: #26262a; }
-  :root:not([data-theme="light"]) .org-mover-list button { background: #1c1c1f; }
   :root:not([data-theme="light"]) .rrhh-saldo-avisos em { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-list em { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-chip.rrhh-chip-licencia { background: #26262a; }
@@ -1203,8 +1193,8 @@
   :root:not([data-theme="light"]) .ml-q-noimg { background: #26262a; }
   :root:not([data-theme="light"]) .ml-q-question { background: #26262a; }
   :root:not([data-theme="light"]) .ml-q-answer textarea { background: #26262a; }
-  :root:not([data-theme="light"]) .supplier-reco { background: #26262a; }
-  :root:not([data-theme="light"]) .billing-table tr.is-reco td { background: #26262a; }
+  :root:not([data-theme="light"]) .memory-chip { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .client-memory-list > li { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }
@@ -1370,8 +1360,6 @@
   :root:not([data-theme="light"]) .radar-canal.is-shopify { color: #b4b5b9; }
   :root:not([data-theme="light"]) .radar-canal.is-directa { color: #b4b5b9; }
   :root:not([data-theme="light"]) .poli-mesa-btn { color: #e7e7e9; }
-  :root:not([data-theme="light"]) .supplier-reco { color: #b4b5b9; }
-  :root:not([data-theme="light"]) .billing-table .is-down { color: #b4b5b9; }
   :root:not([data-theme="light"]) body, :root:not([data-theme="light"]) .login-shell { background: #121214; }
   :root:not([data-theme="light"]) .commercial-guidance, :root:not([data-theme="light"]) .prospect-glass::before { background: #1c1c1f; }
   :root:not([data-theme="light"]) .segmented { background: #2a2a2e; }

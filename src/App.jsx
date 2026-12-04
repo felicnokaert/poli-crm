@@ -168,6 +168,8 @@ import { canSee as canSeeModule, firstAllowedView } from "./module-access.mjs";
 import { useModuleAccess } from "./hooks/useModuleAccess.js";
 import { AppTopbar } from "./AppTopbar.jsx";
 import { AssistantButton } from "./AssistantButton.jsx";
+import { entriesFromNote } from "./contact-memory.mjs";
+import { addToMemory } from "./contact-memory-data.js";
 
 // "Registrar conversación" solo tiene sentido donde se sigue a un cliente
 // puntual, no en todos los módulos.
@@ -696,6 +698,12 @@ export default function App() {
         : [interaction, ...data.interactions],
       tasks,
     });
+    // 4/12: lo que se anotó (contacto, teléfono, mail y lo escrito en el texto) suma solo a la memoria del cliente.
+    if (onlineConfigured && session) {
+      const memoryEntries = entriesFromNote(form);
+      const target = fromContabilium || existing || client;
+      if (memoryEntries.length) void addToMemory(supabase, { cuit: target.cuit || "", name: target.legalName || client.company }, memoryEntries, "nota", { bump: true });
+    }
     setForm(blankInteraction());
     setEditingInteractionId(null);
     setShowForm(false);

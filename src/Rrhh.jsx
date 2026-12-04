@@ -977,8 +977,8 @@ function LicenciaEditor({ inicial, legajos, vacaciones, licencias, feriados, onC
   const ref = useDialogFocus(true, onClose);
   const det = inicial.detalle || {};
   const [form, setForm] = useState(() => ({
-    id: inicial.id || null, legajo_id: inicial.legajo_id || "", tipo: inicial.tipo || "maternidad", desde: inicial.desde || "", hasta: inicial.hasta || "",
-    dias: inicial.dias ?? "", con_goce: inicial.con_goce ?? TIPOS[inicial.tipo || "maternidad"].conGoce, estado: inicial.estado || "pedida",
+    id: inicial.id || null, legajo_id: inicial.legajo_id || "", tipo: inicial.tipo || "", desde: inicial.desde || "", hasta: inicial.hasta || "",
+    dias: inicial.dias ?? "", con_goce: inicial.con_goce ?? (TIPOS[inicial.tipo]?.conGoce ?? true), estado: inicial.estado || "pedida",
     nota: inicial.nota || "", certificado: inicial.certificado || "", fpp: det.fpp || "", dias_pre: det.dias_pre ?? 45, cargas: Boolean(det.cargas), meses: det.meses ?? 3,
   }));
   // Mientras no se toquen a mano, desde/hasta/días siguen la sugerencia.
@@ -996,6 +996,7 @@ function LicenciaEditor({ inicial, legajos, vacaciones, licencias, feriados, onC
   const submit = async (event) => {
     event.preventDefault();
     if (!legajo && !form.id) { setError("Elegí la persona."); return; }
+    if (!form.tipo) { setError("Elegí el tipo de licencia."); return; }
     if (!desde) { setError(form.tipo === "maternidad" ? "Falta la fecha probable de parto o el inicio." : "Falta la fecha de inicio."); return; }
     if (hasta && hasta < desde) { setError("La fecha de fin es anterior al inicio."); return; }
     const detalle = form.tipo === "maternidad" ? { fpp: form.fpp || null, dias_pre: Number(form.dias_pre) || 45 }
@@ -1015,7 +1016,7 @@ function LicenciaEditor({ inicial, legajos, vacaciones, licencias, feriados, onC
         </div>
         <div className="form-grid">
           <label>Persona<select value={form.legajo_id} onChange={(e) => set("legajo_id", e.target.value)} required disabled={Boolean(form.id)}><option value="">Elegir…</option>{legajos.map((item) => <option key={item.id} value={item.id}>{item.nombre}</option>)}{form.id && !legajo ? <option value={form.legajo_id}>{form.legajo_id}</option> : null}</select></label>
-          <label>Tipo<select value={form.tipo} onChange={(e) => { setManual(false); set("tipo", e.target.value); }}>{TIPO_IDS.map((id) => <option key={id} value={id}>{TIPOS[id].label}</option>)}</select></label>
+          <label>Tipo<select value={form.tipo} required onChange={(e) => { setManual(false); set("tipo", e.target.value); }}><option value="">Elegir…</option>{TIPO_IDS.map((id) => <option key={id} value={id}>{TIPOS[id].label}</option>)}</select></label>
           {form.tipo === "maternidad" ? <>
             <label>Fecha probable de parto<input type="date" value={form.fpp} onChange={(e) => { setManual(false); set("fpp", e.target.value); }} /></label>
             <label>Días antes del parto (30 a 45)<input type="number" min="30" max="45" value={form.dias_pre} onChange={(e) => { setManual(false); set("dias_pre", e.target.value); }} /></label>
@@ -1030,7 +1031,7 @@ function LicenciaEditor({ inicial, legajos, vacaciones, licencias, feriados, onC
           <label>Certificado (dónde está)<input value={form.certificado} onChange={(e) => set("certificado", e.target.value)} placeholder="Ej. carpeta de RRHH, link de Drive" /></label>
           <label className="span-2">Nota<input value={form.nota} onChange={(e) => set("nota", e.target.value)} /></label>
         </div>
-        <p className="form-notice">{sug.regla}.{t.nota ? ` ${t.nota}` : ""}</p>
+        {form.tipo ? <p className="form-notice">{sug.regla}.{t.nota ? ` ${t.nota}` : ""}</p> : <p className="muted small">Elegí el tipo de licencia y la app sugiere los días según la ley.</p>}
         {manual && sug.hasta && (desde !== sug.desde || hasta !== sug.hasta) ? <p className="muted small">Sugerido: {fechaCorta(sug.desde)} al {fechaCorta(sug.hasta)} ({sug.dias} días). <button type="button" className="ghost" onClick={() => setManual(false)}>Usar lo sugerido</button></p> : null}
         {[...sug.avisos, ...avisos].length ? <ul className="rrhh-avisos">{[...sug.avisos, ...avisos].map((a) => <li key={a}>{a}</li>)}</ul> : null}
         {error ? <p className="form-warning" role="alert">{error}</p> : null}
@@ -1099,7 +1100,7 @@ function Indumentaria({ store, hoy }) {
             <li key={item.id}>
               <div>
                 <strong>{nombre(item.legajo_id)} · {item.prenda}{item.talle ? ` (${item.talle})` : ""}{item.cantidad > 1 ? ` ×${item.cantidad}` : ""}</strong>
-                <span>Entregada {fechaCorta(item.entregada) || "—"}{item.recibio ? ` · recibió ${item.recibio}` : ""}{item.firma ? " · firmó" : ""}</span>
+                <span>{fechaCorta(item.entregada) ? `Entregada el ${fechaCorta(item.entregada)}` : "Entregada (sin fecha)"}{item.recibio ? ` · recibió ${item.recibio}` : ""}{item.firma ? " · firmó" : ""}</span>
                 {item.proxima ? <em className={item.proxima <= hoy ? "nivel-media" : ""}>Próxima: {fechaCorta(item.proxima)}</em> : null}
               </div>
               {item.firma ? <img className="rrhh-firma-mini" src={item.firma} alt={`Firma de ${item.recibio || "quien recibió"}`} /> : null}

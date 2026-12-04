@@ -212,6 +212,8 @@
 :root[data-theme="dark"] main .prospect-sheet { background: #1c1c1f; }
 :root[data-theme="dark"] main .search-progress { background: #1c1c1f; }
 :root[data-theme="dark"] .secondary:hover:not(:disabled) { background: #1c1c1f; }
+:root[data-theme="dark"] .primary:disabled { background: #26262a; }
+:root[data-theme="dark"] .primary:disabled:hover { background: #26262a; }
 :root[data-theme="dark"] .queue-card { background: #1c1c1f; }
 :root[data-theme="dark"] .queue-notes { background: #1c1c1f; }
 :root[data-theme="dark"] .prospect-drawer { background: #1c1c1f; }
@@ -926,6 +928,8 @@
   :root:not([data-theme="light"]) main .prospect-sheet { background: #1c1c1f; }
   :root:not([data-theme="light"]) main .search-progress { background: #1c1c1f; }
   :root:not([data-theme="light"]) .secondary:hover:not(:disabled) { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .primary:disabled { background: #26262a; }
+  :root:not([data-theme="light"]) .primary:disabled:hover { background: #26262a; }
   :root:not([data-theme="light"]) .queue-card { background: #1c1c1f; }
   :root:not([data-theme="light"]) .queue-notes { background: #1c1c1f; }
   :root:not([data-theme="light"]) .prospect-drawer { background: #1c1c1f; }

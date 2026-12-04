@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CAJAS_SUGERIDAS, CONCEPTOS, CONCEPTOS_MANUALES, CONCEPTOS_SALIDA, TIPOS_CAJA, arToday, arqueo, borrable, resumenSalidas } from "./cobros-logic.mjs";
+import { CAJAS_SUGERIDAS, CONCEPTOS, CONCEPTOS_MANUALES, CONCEPTOS_SALIDA, TIPOS_CAJA, conceptoNombre, arToday, arqueo, borrable, resumenSalidas } from "./cobros-logic.mjs";
 import {
   borrarMovimiento, catalogosCobros, cerrarCaja, datosCierre, guardarCaja, listarCajas, movimientosDeCaja, pasarEntreCajas, reabrirCaja, registrarMovimiento, salidasDelMes,
 } from "./cobros-data.mjs";
@@ -8,7 +8,7 @@ import { Aviso, SinBase, bajarCsv, dia, plata, useCobros, useLoad } from "./Cobr
 // Cobros → Cajas, Salidas de caja y Cierre de caja (03/12), como /cajas de PoliRecibos: cajas en pesos, dólares, bancos y
 // billeteras con su saldo (saldo inicial + movimientos, lo calcula la base), movimientos a mano, pases entre cajas (con TC si
 // cambian de moneda), salidas del mes por concepto y el arqueo diario (lo contado contra el sistema, con ajuste opcional).
-// Preparado para las cajas de mostrador de Villa Domínico y Berazategui: se crean con saldo 0 y la persona carga el real.
+// Preparado para las cajas de mostrador de Villa Domínico y Mar del Plata: se crean con saldo 0 y la persona carga el real.
 
 const VACIA = { nombre: "", tipo: "caja", moneda: "ARS", unidad_id: "", cuenta_bancaria_id: "", responsable: "", saldo_inicial: "", saldo_inicial_fecha: "", notas: "", activa: true };
 
@@ -73,8 +73,8 @@ function Pase({ db, cajas, user, onDone }) {
   return (
     <div className="recibos-editor">
       <div className="recibos-campos">
-        <label>De<select value={f.origen} onChange={set("origen")}><option value="">Elegí</option>{cajas.map((c) => <option key={c.id} value={c.id}>{c.nombre} ({c.moneda})</option>)}</select></label>
-        <label>A<select value={f.destino} onChange={set("destino")}><option value="">Elegí</option>{cajas.map((c) => <option key={c.id} value={c.id}>{c.nombre} ({c.moneda})</option>)}</select></label>
+        <label>De<select value={f.origen} onChange={set("origen")}><option value="">Elegí la caja</option>{cajas.map((c) => <option key={c.id} value={c.id}>{c.nombre} ({c.moneda})</option>)}</select></label>
+        <label>A<select value={f.destino} onChange={set("destino")}><option value="">Elegí la caja</option>{cajas.map((c) => <option key={c.id} value={c.id}>{c.nombre} ({c.moneda})</option>)}</select></label>
         <label>Fecha<input type="date" value={f.fecha} onChange={set("fecha")} /></label>
         <label>Importe que sale<input inputMode="decimal" value={f.importe} onChange={set("importe")} /></label>
         {o && d && o.moneda !== d.moneda && <><label>Tipo de cambio<input inputMode="decimal" value={f.tc} onChange={set("tc")} /></label><label>Entra (opcional)<input inputMode="decimal" value={f.importeDestino} onChange={set("importeDestino")} /></label></>}
@@ -105,7 +105,7 @@ function Movimientos({ db, caja, onChange }) {
           <tbody>{lista.data.movimientos.map((m) => (
             <tr key={m.id}>
               <td data-label="Fecha">{dia(m.fecha)}</td>
-              <td data-label="Concepto" className="small">{CONCEPTOS[m.concepto] || m.concepto}</td>
+              <td data-label="Concepto" className="small">{conceptoNombre(m.concepto)}</td>
               <td data-label="Detalle" className="small">{[m.contraparte, m.descripcion, m.referencia].filter(Boolean).join(" · ") || "—"}</td>
               <td data-label="Importe" className={`num${Number(m.importe) < 0 ? " recibos-error" : ""}`}>{plata(m.importe, caja.moneda)}</td>
               <td data-label="">{!borrable(m) && <button type="button" className="danger-link small" onClick={() => borrar(m)}>Borrar</button>}</td>
@@ -143,7 +143,7 @@ export function CobrosCajas({ client }) {
       {modo.tipo === "pase" && <Pase db={db} cajas={cajas.filter((c) => c.activa !== false)} user={user} onDone={listo} />}
       {lista.loading && !lista.data ? <p className="muted">Cargando…</p>
         : lista.error ? <p className="recibos-error">No se pudo leer: {lista.error}</p>
-          : cajas.length === 0 ? <p className="muted">Todavía no hay cajas. Creá las de efectivo (mostrador de Villa Domínico y Berazategui), las de dólares y una por cada banco con su saldo de hoy.</p>
+          : cajas.length === 0 ? <p className="muted">Todavía no hay cajas. Creá las de efectivo (mostrador de Villa Domínico y Mar del Plata), las de dólares y una por cada banco con su saldo de hoy.</p>
             : <>
               <div className="metric-grid">
                 <article className="metric-card"><span>En pesos</span><strong>{plata(totArs, "ARS")}</strong><small>cajas activas</small></article>
@@ -160,7 +160,7 @@ export function CobrosCajas({ client }) {
                       </header>
                       <p className="muted small">{c.movimientos} movimientos{c.ultimo_movimiento ? ` · último ${dia(c.ultimo_movimiento)}` : ""}</p>
                       <div className="recibos-botones">
-                        <button type="button" className={open && modo.tipo === "mov" ? "secondary" : "primary"} onClick={() => setModo(open && modo.tipo === "mov" ? { tipo: "", id: "" } : { tipo: "mov", id: c.id })}>{open && modo.tipo === "mov" ? "Cerrar" : "Movimientos"}</button>
+                        <button type="button" className="secondary" onClick={() => setModo(open && modo.tipo === "mov" ? { tipo: "", id: "" } : { tipo: "mov", id: c.id })}>{open && modo.tipo === "mov" ? "Cerrar" : "Movimientos"}</button>
                         <button type="button" className="secondary" onClick={() => setModo(open && modo.tipo === "editar" ? { tipo: "", id: "" } : { tipo: "editar", id: c.id })}>Editar</button>
                       </div>
                       {open && modo.tipo === "editar" && <FormCaja db={db} cat={catalogo} id={c.id} inicial={{ ...VACIA, ...c, saldo_inicial: String(c.saldo_inicial).replace(".", ",") }} onDone={listo} onCancel={() => setModo({ tipo: "", id: "" })} />}
@@ -202,23 +202,23 @@ export function CobrosSalidas({ client }) {
       <section className="recibos-editor">
         <h3 className="cobros-h3">Registrar una salida</h3>
         <div className="recibos-campos">
-          <label>De qué caja<select value={f.cajaId} onChange={set("cajaId")}><option value="">Elegí</option>{activas.map((c) => <option key={c.id} value={c.id}>{c.nombre} ({c.moneda})</option>)}</select></label>
+          <label>De qué caja<select value={f.cajaId} onChange={set("cajaId")}><option value="">Elegí la caja</option>{activas.map((c) => <option key={c.id} value={c.id}>{c.nombre} ({c.moneda})</option>)}</select></label>
           <label>Concepto<select value={f.concepto} onChange={set("concepto")}>{CONCEPTOS_SALIDA.map((k) => <option key={k} value={k}>{CONCEPTOS[k]}</option>)}</select></label>
           <label>Fecha<input type="date" value={f.fecha} onChange={set("fecha")} /></label>
           <label>Importe<input inputMode="decimal" value={f.importe} onChange={set("importe")} /></label>
-          <label>A quién<input value={f.contraparte} onChange={set("contraparte")} placeholder={f.concepto === "pago_proveedor" ? "Proveedor (obligatorio)" : ""} /></label>
+          <label>{f.concepto === "pago_proveedor" ? "Proveedor" : "A quién"}<input value={f.contraparte} onChange={set("contraparte")} /></label>
           <label>Comprobante / ref.<input value={f.referencia} onChange={set("referencia")} /></label>
           <label className="recibos-ancho">Detalle<input value={f.descripcion} onChange={set("descripcion")} /></label>
         </div>
-        <div className="recibos-botones"><button type="button" className="primary" onClick={registrar} disabled={!activas.length}>Registrar salida</button>{!activas.length && <span className="small muted">Primero creá una caja en «Cajas».</span>}</div>
+        <div className="recibos-botones">{activas.length ? <button type="button" className="primary" onClick={registrar}>Registrar salida</button> : <span className="small muted">Primero creá una caja en «Cajas».</span>}</div>
         <Aviso aviso={aviso} />
       </section>
       <div className="billing-filters">
         <label className="small">Mes <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} /></label>
         <span className="small">Total {plata(res.ars, "ARS")}{res.usd ? ` + ${plata(res.usd, "USD")}` : ""}</span>
-        {(salidas.data || []).length > 0 && <button type="button" className="secondary" onClick={() => bajarCsv(`salidas-${mes}.csv`, [["Fecha", "Caja", "Concepto", "A quién", "Ref.", "Detalle", "Importe"], ...(salidas.data || []).map((m) => [m.fecha, porId.get(m.caja_id)?.nombre, CONCEPTOS[m.concepto] || m.concepto, m.contraparte, m.referencia, m.descripcion, String(Math.abs(m.importe)).replace(".", ",")])])}>Descargar CSV</button>}
+        {(salidas.data || []).length > 0 && <button type="button" className="secondary" onClick={() => bajarCsv(`salidas-${mes}.csv`, [["Fecha", "Caja", "Concepto", "A quién", "Ref.", "Detalle", "Importe"], ...(salidas.data || []).map((m) => [m.fecha, porId.get(m.caja_id)?.nombre, conceptoNombre(m.concepto), m.contraparte, m.referencia, m.descripcion, String(Math.abs(m.importe)).replace(".", ",")])])}>Descargar CSV</button>}
       </div>
-      {res.conceptos.length > 0 && <ul className="recibos-formas small cobros-conceptos">{res.conceptos.map((c) => <li key={c.concepto}><span>{c.nombre} <span className="muted">({c.cantidad})</span></span><span>{plata(c.ars, "ARS")}{c.usd ? ` + ${plata(c.usd, "USD")}` : ""}</span></li>)}</ul>}
+      {res.conceptos.length > 0 && <ul className="recibos-formas small cobros-conceptos">{res.conceptos.map((c) => <li key={c.concepto}><span>{c.nombre} <span className="muted">· {c.cantidad} {c.cantidad === 1 ? "salida" : "salidas"}</span></span><span>{plata(c.ars, "ARS")}{c.usd ? ` + ${plata(c.usd, "USD")}` : ""}</span></li>)}</ul>}
       {salidas.loading && !salidas.data ? <p className="muted">Cargando…</p> : salidas.error ? <p className="recibos-error">No se pudo leer: {salidas.error}</p> : !(salidas.data || []).length ? <p className="muted">Sin salidas en ese mes.</p> : (
         <div className="table-scroll"><table className="billing-table">
           <thead><tr><th>Fecha</th><th>Caja</th><th>Concepto</th><th>A quién</th><th className="num">Importe</th><th /></tr></thead>
@@ -226,7 +226,7 @@ export function CobrosSalidas({ client }) {
             <tr key={m.id}>
               <td data-label="Fecha">{dia(m.fecha)}</td>
               <td data-label="Caja" className="small">{porId.get(m.caja_id)?.nombre || "—"}</td>
-              <td data-label="Concepto" className="small">{CONCEPTOS[m.concepto] || m.concepto}</td>
+              <td data-label="Concepto" className="small">{conceptoNombre(m.concepto)}</td>
               <td data-label="A quién" className="small">{[m.contraparte, m.referencia, m.descripcion].filter(Boolean).join(" · ") || "—"}</td>
               <td data-label="Importe" className="num">{plata(Math.abs(m.importe), porId.get(m.caja_id)?.moneda)}</td>
               <td data-label="">{!borrable(m) && !m.grupo_id && <button type="button" className="danger-link small" onClick={() => borrar(m)}>Borrar</button>}</td>
@@ -274,7 +274,7 @@ function FilaCierre({ db, caja, saldo, cierre, fecha, user, onDone }) {
         </div>
         {previa && !previa.error && <p className={`small${previa.coincide ? "" : " quote-warn"}`}>{previa.coincide ? "Coincide con el sistema." : `Diferencia: ${plata(previa.diferencia, caja.moneda)}`}</p>}
         {previa && !previa.coincide && !previa.error && <label className="cobros-inline small"><input type="checkbox" checked={ajustar} onChange={(e) => setAjustar(e.target.checked)} /> Corregir el saldo con un ajuste por esa diferencia</label>}
-        <div className="recibos-botones"><button type="button" className="primary" onClick={cerrar} disabled={!contado}>Cerrar el día</button></div>
+        <div className="recibos-botones">{contado ? <button type="button" className="primary" onClick={cerrar}>Cerrar el día</button> : <span className="small muted">Escribí lo que contaste para cerrar el día.</span>}</div>
       </>}
       <Aviso aviso={aviso} />
     </article>

@@ -555,6 +555,8 @@ main .metric:hover, main .channel-card:hover, main .unit-card:hover, main .histo
 .primary:active:not(:disabled) { transform: translateY(0) scale(.985); }
 .secondary { background: #ffffffb3; border: 1px solid #29292914; color: #292929; transition: transform .2s ease, background .2s ease, box-shadow .2s ease; }
 .secondary:hover:not(:disabled) { background: #fff; transform: translateY(-1px); box-shadow: 0 6px 16px #29292914; }
+/* 4/12: el primario deshabilitado quedaba rosado (rojo a media opacidad): gris neutro con buen contraste. */
+.primary:disabled, .primary:disabled:hover { background: #e4e4e7; color: #55555b; box-shadow: none; opacity: 1; transform: none; }
 .sidebar nav button { transition: background .2s ease, transform .2s ease; }
 .sidebar nav button:hover { transform: translateX(2px); }
 .prospect-glass { position: relative; overflow: hidden; background: transparent; }
@@ -2462,7 +2464,8 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 /* 03/12 noche: ayuda para quien empieza, carga a mano y descartados */
 .recibos-ayuda ol, .recibos-ayuda ul { margin: 8px 0; padding-left: 20px; display: grid; gap: 6px; }
 .recibos-ayuda p { margin: 6px 0 0; }
-.recibos-ayuda summary { color: var(--brand-red, #ed1c24); }
+.recibos-ayuda summary { color: var(--color-text-dark, #292929); }
+.cobros-falta .link-button { font-size: inherit; color: inherit; min-height: 44px; padding: 0 4px; }
 .recibos-manual { border: 1px dashed var(--color-border, #d6d6d9); border-radius: 12px; padding: 12px 14px; }
 .recibos-manual p { margin: 0; }
 .recibos-descartados { display: grid; gap: 8px; }
@@ -3853,7 +3856,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .rrhh-saldo small { color: var(--color-text-gray); font-size: var(--fs-xs); }
 .rrhh-saldo .is-neg b { color: var(--brand-red); }
 .rrhh-saldo-actions { display: flex; gap: 6px; justify-content: flex-end; }
-.rrhh-saldo-actions .ghost { min-height: 40px; padding: 6px 10px; font-size: var(--fs-xs); }
+.rrhh-saldo-actions .ghost { min-height: 44px; padding: 6px 10px; font-size: var(--fs-xs); }
 .rrhh-saldo-avisos { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
 .rrhh-saldo-avisos em, .rrhh-list em { font-style: normal; font-size: var(--fs-xs); padding: 3px 8px; border-radius: var(--radius-pill); background: var(--color-bg-soft); color: var(--color-text-dark); }
 .rrhh-saldo-avisos em.nivel-alta { background: var(--color-danger-bg); color: var(--color-danger-text); }
@@ -4372,7 +4375,12 @@ a.cobros-link { text-decoration: none; }
 .pdfed-thumb-meta { display: grid; gap: 2px; min-width: 0; }
 .pdfed-thumb-meta .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pdfed-thumb-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-.pdfed-thumb-actions .secondary { justify-content: center; padding: 8px 0; }
+.pdfed-thumb-actions .secondary { justify-content: center; padding: 8px 0; min-width: 0; width: 100%; min-height: 44px; }
+/* 4/12: la vista previa no puede ser más ancha que su tarjeta (en celular se pisaban con la de al lado). */
+.pdfed-thumb-img { min-width: 0; overflow: hidden; }
+.pdfed-thumb-img .pdfed-thumb-page { max-width: 100%; }
+.pdfed-thumb-img .pdfed-canvas canvas { max-width: 100%; }
+@media (max-width: 420px) { .pdfed-thumb-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } }
 .pdfed-check { display: flex; gap: 8px; align-items: center; font-size: var(--fs-sm); min-height: 32px; cursor: pointer; }
 .pdfed-check input { width: 20px; height: 20px; flex: none; }
 .pdfed-field { display: grid; gap: 4px; font-size: var(--fs-sm); }
@@ -4506,3 +4514,13 @@ a.cobros-link { text-decoration: none; }
   .modal-backdrop { padding: 64px 10px calc(76px + env(safe-area-inset-bottom, 0px)); }
   .modal-backdrop > .modal { max-height: 100%; }
 }
+/* 4/12 (QA perfiles administrativo/gerencia): importes que no se parten («$» solo en un renglón), selects que
+   no se cortan en el celular y toques de 44 px en Cobros, Vacaciones y Facturación. */
+.metric-card strong, .recibos-importe, .recibos-formas li > span:last-child, .recibos-formas li > b:last-child, .gerencia-kpi-grid strong, td.num { white-space: nowrap; }
+@media (max-width: 700px) { .metric-card strong { font-size: clamp(1rem, 4.8vw, 1.25rem); } }
+@media (max-width: 420px) {
+  .recibos-campos label:has(> select) { grid-column: 1 / -1; }
+}
+.cobros-check-hit { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; margin: -10px 0 -10px -10px; cursor: pointer; vertical-align: middle; }
+.cobros-check-hit .cobros-check { margin: 0; }
+@media (max-width: 700px) { .pdfed-check { min-height: 44px; } .pdfed-tools .secondary, .pdfed-tools .pdfed-file { min-height: 44px; } }

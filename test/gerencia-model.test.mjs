@@ -160,3 +160,11 @@ test('reporte general: CSV con BOM, punto y coma, cajas y saldos', () => {
   assert.match(csv, /SALDOS DE CLIENTES/);
   assert.match(reporteGeneral({ cajas: [], today: TODAY }), /todavía no tiene cajas/);
 });
+
+test('4/12: tarjeta de antigüedad muestra grande la moneda que tiene saldo', async () => {
+  const { agingKpiValue } = await import('../src/gerencia-model.mjs');
+  assert.deepEqual(agingKpiValue(0, 4280000), { main: ['ARS', 4280000], sub: null, has: true });
+  assert.deepEqual(agingKpiValue(1200, 0), { main: ['USD', 1200], sub: null, has: true });
+  assert.deepEqual(agingKpiValue(1200, 5000), { main: ['USD', 1200], sub: ['ARS', 5000], has: true });
+  assert.equal(agingKpiValue(0, 0).has, false);
+});

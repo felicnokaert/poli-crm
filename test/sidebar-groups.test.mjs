@@ -78,3 +78,16 @@ test('2/12: sin Stock (Expedición), Conteo y Dosificado aparecen como entradas 
   const adm = menuGroups(navForAccess(NAV_GROUPS, { role: 'admin', overrides: {} })).flatMap(([, items]) => items.map(([id]) => id));
   assert.ok(adm.includes('stock') && !adm.includes('conteo'), 'quien ve Stock los tiene como pestañas de Stock');
 });
+
+test('4/12: barra del celular por perfil (administrativo con Cobros y Facturación, gerencia con Gerencia); la ⭐ manda', async () => {
+  const { loadJsxModule } = await import('./helpers/load-jsx.mjs');
+  const { tabbarIds } = await loadJsxModule('src/AppSidebar.jsx');
+  const adm = ['dashboard', 'tasks', 'clients', 'recibos', 'facturacion', 'compras', 'gastos'];
+  assert.deepEqual(tabbarIds([], adm, { role: 'administrativo' }), ['dashboard', 'recibos', 'facturacion', 'tasks', 'clients']);
+  assert.deepEqual(tabbarIds(['gastos'], adm, { role: 'administrativo', pins: ['gastos'] }), ['dashboard', 'gastos', 'recibos', 'facturacion', 'tasks']);
+  assert.deepEqual(tabbarIds(['compras'], adm, { role: 'administrativo' }).slice(0, 4), ['dashboard', 'recibos', 'facturacion', 'compras']);
+  const ger = ['dashboard', 'tasks', 'sales', 'clients', 'gerencia'];
+  assert.deepEqual(tabbarIds([], ger, { role: 'gerencia' }), ['dashboard', 'gerencia', 'tasks', 'sales', 'clients']);
+  // Si el perfil no ve esa pantalla, no aparece.
+  assert.deepEqual(tabbarIds([], ['dashboard', 'tasks'], { role: 'gerencia' }), ['dashboard', 'tasks']);
+});

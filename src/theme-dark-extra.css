@@ -303,3 +303,17 @@
 }
 :root[data-theme="dark"] .client-quick-actions .secondary { background: #26262a; border: 1px solid #3a3a40; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .client-quick-actions .secondary { background: #26262a; border: 1px solid #3a3a40; } }
+/* 4/12 (QA roles admin): botones secundarios y «ghost» se veían igual que el panel en oscuro (fondo #1c1c1f).
+   Fondo propio, borde claro y estado deshabilitado neutro (antes el primario deshabilitado quedaba rosado). */
+:root[data-theme="dark"] .secondary, :root[data-theme="dark"] .ghost, :root[data-theme="dark"] .home-edit-bar .secondary, :root[data-theme="dark"] .home-edit-bar .ghost { background: #2a2a30; border: 1px solid #4a4a52; color: #ececef; }
+:root[data-theme="dark"] .secondary:hover:not(:disabled), :root[data-theme="dark"] .ghost:hover:not(:disabled), :root[data-theme="dark"] .home-edit-bar .secondary:hover, :root[data-theme="dark"] .home-edit-bar .ghost:hover { background: #34343b; border-color: #5c5c66; box-shadow: 0 6px 16px rgba(0, 0, 0, .35); }
+:root[data-theme="dark"] .secondary:focus-visible, :root[data-theme="dark"] .ghost:focus-visible { outline: 2px solid #ff8a8f; outline-offset: 2px; }
+:root[data-theme="dark"] .primary:disabled, :root[data-theme="dark"] .primary:disabled:hover { background: #2c2c31; color: #a3a3aa; border: 1px solid #3c3c43; box-shadow: none; opacity: 1; transform: none; }
+:root[data-theme="dark"] .secondary:disabled, :root[data-theme="dark"] .ghost:disabled { background: #232327; border-color: #36363c; color: #8d8d94; opacity: 1; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .secondary, :root:not([data-theme="light"]) .ghost, :root:not([data-theme="light"]) .home-edit-bar .secondary, :root:not([data-theme="light"]) .home-edit-bar .ghost { background: #2a2a30; border: 1px solid #4a4a52; color: #ececef; }
+  :root:not([data-theme="light"]) .secondary:hover:not(:disabled), :root:not([data-theme="light"]) .ghost:hover:not(:disabled), :root:not([data-theme="light"]) .home-edit-bar .secondary:hover, :root:not([data-theme="light"]) .home-edit-bar .ghost:hover { background: #34343b; border-color: #5c5c66; box-shadow: 0 6px 16px rgba(0, 0, 0, .35); }
+  :root:not([data-theme="light"]) .secondary:focus-visible, :root:not([data-theme="light"]) .ghost:focus-visible { outline: 2px solid #ff8a8f; outline-offset: 2px; }
+  :root:not([data-theme="light"]) .primary:disabled, :root:not([data-theme="light"]) .primary:disabled:hover { background: #2c2c31; color: #a3a3aa; border: 1px solid #3c3c43; box-shadow: none; opacity: 1; transform: none; }
+  :root:not([data-theme="light"]) .secondary:disabled, :root:not([data-theme="light"]) .ghost:disabled { background: #232327; border-color: #36363c; color: #8d8d94; opacity: 1; }
+}

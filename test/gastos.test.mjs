@@ -18,7 +18,7 @@ test('gastoRow: valida y arma la fila; sin comprobante se puede', () => {
   assert.match(gastoRow({}).error, /fecha/);
   assert.match(gastoRow({ fecha: '2026-11-03', empresa: 'POLIPLAST', categoria: 'luz', total: '' }).error, /total/);
   assert.match(gastoRow({ fecha: '2026-11-03', empresa: 'POLIPLAST', categoria: 'luz', total: '100', iva: '200' }).error, /IVA/);
-  const { row } = gastoRow({ fecha: '2026-11-03', empresa: 'POLIPLAST', categoria: 'luz', total: '12.100,00', iva: '2.100', cuit: '30-71576484-5', deposito: 'Berazategui' }, { email: 'Ana@grupopoliplast.com.ar', tc: 1450 });
+  const { row } = gastoRow({ fecha: '2026-11-03', empresa: 'POLIPLAST', categoria: 'luz', total: '12.100,00', iva: '2.100', cuit: '30-71576484-5', deposito: 'Mar del Plata' }, { email: 'Ana@grupopoliplast.com.ar', tc: 1450 });
   assert.equal(row.total, 12100);
   assert.equal(row.iva, 2100);
   assert.equal(row.cuit, '30715764845');
@@ -112,4 +112,13 @@ test('migración de gastos: RLS estricta, bucket privado y sin expedición', () 
   assert.match(sql, /<> 'expedicion@grupopoliplast\.com\.ar'/);
   assert.match(sql, /r\.role in \('gerencia', 'administrativo'\)/);
   assert.doesNotMatch(sql, /to anon/);
+});
+
+test('4/12: Berazategui ya no es depósito; la caja sugerida del mostrador es la de Mar del Plata', async () => {
+  const { DEPOSITOS: dep, gastoRow: row } = await import('../src/gastos.mjs');
+  const { CAJAS_SUGERIDAS } = await import('../src/cobros-logic.mjs');
+  assert.deepEqual(dep, ['Villa Domínico', 'Mar del Plata']);
+  assert.match(row({ fecha: '2026-11-03', empresa: 'POLIPLAST', categoria: 'luz', total: '100', deposito: 'Berazategui' }).error, /Depósito/);
+  assert.ok(CAJAS_SUGERIDAS.some((c) => c.nombre === 'Mostrador Mar del Plata'));
+  assert.ok(!CAJAS_SUGERIDAS.some((c) => /beraz/i.test(c.nombre)));
 });

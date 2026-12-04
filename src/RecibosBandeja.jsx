@@ -319,7 +319,7 @@ function PagoCard({ db, storage, pago, cat, user, por, open, onOpen, onClose, on
       {pago.sugerencia_motivo && <p className="muted small recibos-motivo">{pago.sugerencia_motivo}</p>}
       {repetido && <p className="quote-warn small">Otro pago {repetido.otro_estado ? `(${String(repetido.otro_estado).replace(/_/g, " ")})` : ""} del {day(repetido.otro_fecha)} por {fmt(repetido.otro_importe)}{repetido.otro_cliente ? ` de ${repetido.otro_cliente}` : ""}. Si es el mismo, descartalo.</p>}
       {!open && <div className="recibos-botones">
-        <button type="button" className="primary" onClick={onOpen}>Revisar y confirmar</button>
+        <button type="button" className="secondary" onClick={onOpen}>Revisar y confirmar</button>
         {pago.archivo_path && <button type="button" className="secondary" onClick={verArchivo}><FileText size={15} aria-hidden="true" /> Ver archivo</button>}
       </div>}
       {open && <>

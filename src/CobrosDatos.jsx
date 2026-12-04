@@ -138,7 +138,7 @@ export function CobrosClientes({ client }) {
                     {s && (s.ars || s.usd) ? <span className="purchasing-chip">Debe {s.ars ? ars(s.ars) : ""}{s.ars && s.usd ? " + " : ""}{s.usd ? usd(s.usd) : ""}</span> : null}
                   </div>
                 </header>
-                <p className="small">{(c.emails || []).join(", ") || <span className="muted">sin mail</span>}{(c.telefonos || []).length ? ` · ${(c.telefonos || []).join(", ")}` : ""}{c.ciudad ? ` · ${c.ciudad}` : ""}</p>
+                {[(c.emails || []).join(", "), (c.telefonos || []).join(", "), c.ciudad].some(Boolean) && <p className="small">{[(c.emails || []).join(", "), (c.telefonos || []).join(", "), c.ciudad].filter(Boolean).join(" · ")}</p>}
                 {crit && <p className="small muted">Diferencia de cambio: {crit}{c.tolerancia_usd != null ? ` · perdona hasta USD ${c.tolerancia_usd}` : ""}</p>}
                 {abierto === c.id ? <EditarCliente db={db} cliente={c} user={user} onDone={(t) => { setAbierto(""); setAviso({ texto: t }); lista.reload(); }} />
                   : <div className="recibos-botones"><button type="button" className="secondary" onClick={() => setAbierto(c.id)}>{(c.emails || []).length ? "Editar contacto" : "Cargar mail"}</button></div>}

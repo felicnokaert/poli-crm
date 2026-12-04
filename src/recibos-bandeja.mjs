@@ -153,7 +153,7 @@ export function unirSugerencias(...listas) {
   return [...vistos.values()];
 }
 
-const PAGO_COLS = 'id,estado,tipo,importe,moneda,fecha_operacion,referencia,banco_emisor,cliente_id,cliente_texto,cuenta_destino_id,unidad_id,unidad_sugerida_id,sugerencia_motivo,extraccion_json,archivo_path,origen,subido_por,created_at,comprobantes_cb,tc_aplicado,caja_id,cliente:clientes(id,razon_social,cuit),cheques(nro,es_electronico)';
+const PAGO_COLS = 'id,estado,tipo,importe,moneda,fecha_operacion,referencia,banco_emisor,cliente_id,cliente_texto,cuenta_destino_id,unidad_id,unidad_sugerida_id,sugerencia_motivo,extraccion_json,archivo_path,origen,subido_por,created_at,comprobantes_cb,tc_aplicado,caja_id,cliente:clientes(id,razon_social,cuit),cheques(nro,es_electronico),orden_pago:ordenes_pago(nro_op,importe_bruto,importe_neto,total_retenciones)';
 
 /** Pagos por revisar (de a página), con sus avisos de duplicado. */
 export async function listarBandeja(db, { page = 1, pageSize = 20 } = {}) {
@@ -286,7 +286,8 @@ export async function guardarPago(db, { pago, borrador, cheques = [], confirmar 
   }
   if (cambios.cliente_id) extras.push(aprenderAlias(db, cambios.cliente_id, actual.cliente_texto, actual.banco_emisor));
   if (confirmado && cambios.cuenta_destino_id) extras.push(aprenderCuenta(db, cambios.cuenta_destino_id, actual.extraccion_json));
-  if (confirmado && esCheque(cambios.tipo)) extras.push(db.from('cheques').update({ estado: 'acreditado' }).eq('pago_id', actual.id));
+  // 04/12 (QA para Juan Manuel): confirmar un cheque o e-cheq NO lo acredita. Queda «en cartera» (así lo crea la base) y se
+  // deposita, endosa o acredita después en Cobros → Cheques; antes se marcaba acreditado y nunca aparecía en la cartera.
   extras.push(db.from('auditoria').insert({ user_id: user?.id || null, entidad: 'pagos', entidad_id: actual.id, accion: confirmado ? 'confirmar' : 'editar', detalle: { desde: 'poliplast-app', por: por || null } }));
   await Promise.allSettled(extras);
   return { ok: true, confirmado, aviso };
@@ -363,6 +364,50 @@ export async function recuperarPago(db, { pago, user, por }) {
 }
 
 /**
+ * Empresa y cuenta como en PoliRecibos: la EMPRESA es la que emite el recibo (solo emisoras) y la CUENTA es donde entró la
+ * plata (todas, también MASTIN y SERCOB, que «funcionan como un banco más»). Primero las cuentas de la empresa elegida.
+ */
+export function opcionesEmpresaYCuenta(cat = {}, unidadId = '') {
+  const unidades = cat.unidades || [];
+  const codigo = new Map(unidades.map((u) => [u.id, u.codigo]));
+  const emisoras = unidades.filter((u) => u.tipo !== 'tercero');
+  const cuentas = [...(cat.cuentas || [])].sort((a, b) => Number(b.unidad_id === unidadId) - Number(a.unidad_id === unidadId))
+    .map((c) => ({ ...c, etiqueta: [codigo.get(c.unidad_id), c.banco, c.moneda, c.alias].filter(Boolean).join(' · ') }));
+  return { emisoras, cuentas };
+}
+
+/** Si la plata entró a una cuenta de terceros (MASTIN o SERCOB), su código. */
+export function terceroDeCuenta(cat = {}, cuentaId = '') {
+  const cuenta = (cat.cuentas || []).find((c) => c.id === cuentaId);
+  const unidad = cuenta && (cat.unidades || []).find((u) => u.id === cuenta.unidad_id);
+  return unidad?.tipo === 'tercero' ? unidad.codigo : null;
+}
+
+/** El cheque ya tuvo movimiento en la cartera (lo viejo «acreditado» sin banco era el confirmar de antes, no cuenta). */
+export const chequeYaMovido = (c) => !!c && c.estado !== 'en_cartera' && !(c.estado === 'acreditado' && !c.caja_deposito_id);
+
+/** Texto del botón de confirmar según la forma de pago (un cheque en mano no «llegó al banco»). */
+export function textoConfirmar(tipo) {
+  if (tipo === 'cheque') return 'Confirmar: tengo el cheque';
+  if (tipo === 'echeq') return 'Confirmar: recibí el e-cheq';
+  if (tipo === 'efectivo') return 'Confirmar: recibí el efectivo';
+  return 'Confirmar: llegó al banco';
+}
+
+/**
+ * Lo que dice el pago sobre retenciones de su orden de pago: el recibo va por el BRUTO (neto cobrado + retenciones).
+ * Devuelve null si no hay retenciones.
+ */
+export function brutoDelRecibo(pago) {
+  const op = Array.isArray(pago?.orden_pago) ? pago.orden_pago[0] : pago?.orden_pago;
+  const ret = Number(op?.total_retenciones) || 0;
+  if (!(ret > 0)) return null;
+  const neto = Number(pago?.importe);
+  const bruto = Number.isFinite(neto) && neto > 0 ? Math.round((neto + ret) * 100) / 100 : (Number(op?.importe_bruto) || null);
+  return { nroOp: op?.nro_op || null, retenciones: ret, bruto };
+}
+
+/**
  * Deshace la confirmación de un pago SIN recibo (desconfirmarPago de PoliRecibos): vuelve a «Por revisar» para corregirlo o
  * descartarlo. Si el efectivo se había anotado en una caja, se saca ese movimiento; los cheques vuelven a cartera.
  */
@@ -371,6 +416,9 @@ export async function desconfirmarPago(db, { pago, user, por }) {
   fail(error);
   if (!actual || actual.estado !== 'confirmado') return { ok: false, aviso: 'Solo se puede deshacer un pago confirmado que todavía no tiene recibo.' };
   if (actual.cobranza_id) return { ok: false, aviso: 'Ese pago está en una cobranza unificada: primero sacalo de la cobranza (Cobros → Cobranzas).' };
+  // Un cheque que ya se depositó, endosó, acreditó en un banco o se rechazó tiene su historia en Cheques: primero volverlo a cartera.
+  const ch = await db.from('cheques').select('id,estado,caja_deposito_id').eq('pago_id', actual.id);
+  if (!ch.error && (ch.data || []).some((c) => chequeYaMovido(c))) return { ok: false, aviso: 'El cheque de este pago ya se movió en Cobros → Cheques (depositado, endosado, acreditado o rechazado): primero volvelo a cartera ahí.' };
   const upd = await db.from('pagos').update({ estado: 'extraido', confirmado_por: null, confirmado_at: null, caja_id: null, caja: null }).eq('id', actual.id).eq('estado', 'confirmado').select('id');
   fail(upd.error);
   if (!upd.data?.length) return { ok: false, aviso: 'Otra persona cambió este pago recién: actualizá.' };

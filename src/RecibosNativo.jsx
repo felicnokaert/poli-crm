@@ -79,9 +79,9 @@ function Status({ state, children }) {
   return children;
 }
 
-function Resumen() {
+function Resumen({ client = supabase }) {
   const [range, setRange] = useState(() => ({ desde: `${arToday().slice(0, 7)}-01`, hasta: arToday() }));
-  const state = useRecibos("resumen", range);
+  const state = useRecibos("resumen", range, true, client);
   const empresas = (state.data?.empresas || []).filter((row) => row.empresa);
   const total = empresas.filter((row) => !row.tercero).reduce((acc, row) => ({ ars: acc.ars + (row.cobrado?.ars || 0), usd: acc.usd + (row.cobrado?.usd || 0), n: acc.n + (row.cobrado?.cantidad || 0), pend: acc.pend + (row.pendientes?.cantidad || 0), pendArs: acc.pendArs + (row.pendientes?.ars || 0) }), { ars: 0, usd: 0, n: 0, pend: 0, pendArs: 0 });
   return (
@@ -132,7 +132,7 @@ function Pagos({ client }) {
       if (result.ok) setReload((n) => n + 1);
     } catch (error) { setAviso(`No se pudo: ${error?.message || error}`); }
   };
-  const state = useRecibos("pagos", params);
+  const state = useRecibos("pagos", params, true, client);
   const total = state.data?.total || 0;
   const pages = Math.max(1, Math.ceil(total / 25));
   const paged = { page, pages, total, from: total ? (page - 1) * 25 + 1 : 0, to: Math.min(total, page * 25), setPage };
@@ -190,7 +190,7 @@ export default function RecibosNativo({ access = null, client = supabase }) {
         </div>
         {!tabs.length && <p className="muted">Tu usuario no tiene ninguna parte de Cobros habilitada. Pedísela a Felipe.</p>}
         {View && <Suspense fallback={<p className="muted">Cargando…</p>}><View client={client} irA={(id) => tabs.some(([k]) => k === id) && elegir(id)} /></Suspense>}
-        {tab === "resumen" && <Resumen />}
+        {tab === "resumen" && <Resumen client={client} />}
         {tab === "pagos" && <Pagos client={client} />}
         {tabs.length > 0 && <Suspense fallback={null}><FaltaAlgo client={client} pagina={`cobros:${tab}`} /></Suspense>}
       </section>

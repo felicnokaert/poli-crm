@@ -550,12 +550,34 @@ export function conditionsEffect({ mode, payment, totals, validDays, hasLines })
 
 const shortDay = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}` : "—");
 
+// Resumen de una línea de lo que sabemos del cliente (se ve con el bloque plegado).
+export function clientHistoryLine(data) {
+  if (!data?.found) return "";
+  const parts = [];
+  if (data.lastPurchase) parts.push(`última compra ${shortDay(data.lastPurchase)}`);
+  parts.push(`${data.purchases12 || 0} ${data.purchases12 === 1 ? "compra" : "compras"} en 12 meses`);
+  if (data.usd12) parts.push(`${usd(data.usd12)} neto`);
+  if (data.saldo > 0) parts.push(`saldo ${ars(data.saldo)}`);
+  return parts.join(" · ");
+}
+
+const CLIENT_OPEN_KEY = "poliplast-quote-client-open";
+const readOpen = () => { try { return localStorage.getItem(CLIENT_OPEN_KEY) === "1"; } catch { return false; } };
+
 // Lo que compró el cliente según Contabilium (solo lectura). Sin datos no se muestra.
+// 04/12 (Felipe: «le encanta pero es invasivo para quien arma el presupuesto»): arranca PLEGADO con un resumen de una línea;
+// al tocarlo se abre con todo (productos, últimas facturas) y la app recuerda en este navegador si lo dejaste abierto.
 export function ClientHistory({ data, onAdd, onAddInvoice = null }) {
+  const [open, setOpen] = useState(readOpen);
   if (!data.found) return <section className="panel quote-client"><p className="muted small">Este nombre no aparece en las facturas de Contabilium de los últimos 2 años.</p></section>;
+  const toggle = (event) => { const next = event.currentTarget.open; setOpen(next); try { localStorage.setItem(CLIENT_OPEN_KEY, next ? "1" : "0"); } catch { /* sin almacenamiento */ } };
   return (
-    <section className="panel quote-client">
-      <h3>Lo que ya sabemos de {data.names[0] || "este cliente"}</h3>
+    <details className="panel quote-client" open={open} onToggle={toggle}>
+      <summary className="quote-client-summary">
+        <b>Lo que ya sabemos de {data.names[0] || "este cliente"}</b>
+        <span className="muted small">{clientHistoryLine(data)}</span>
+        {data.saldo > 0 && !open && <span className="quote-warn small">Tiene saldo pendiente</span>}
+      </summary>
       <div className="quote-client-facts small">
         <span>Última compra <b>{shortDay(data.lastPurchase)}</b></span>
         <span>Compras en 12 meses <b>{data.purchases12}</b></span>
@@ -601,7 +623,7 @@ export function ClientHistory({ data, onAdd, onAddInvoice = null }) {
           </ul>
         </details>
       )}
-    </section>
+    </details>
   );
 }
 

@@ -2387,6 +2387,9 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 /* Cotizador nativo (28/11): lo que compró el cliente, se suele comprar junto y vista para imprimir/PDF */
 .quote-client h3, .quote-together h3 { margin: 0 0 6px; font-size: var(--fs-base); }
 .quote-client-facts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 8px; }
+.quote-client-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; cursor: pointer; min-height: 44px; padding: 4px 0; list-style-position: inside; }
+.quote-client-summary b { font-size: var(--fs-base); }
+details.quote-client[open] > .quote-client-summary { margin-bottom: 8px; }
 .quote-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .quote-chips button { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; text-align: left; white-space: normal; }
 .quote-print-layer { position: fixed; inset: 0; z-index: 200; overflow: auto; background: rgba(20, 20, 24, .55); padding: 16px; }

@@ -35,7 +35,7 @@ export async function tiposDeCambio(db, desde, hasta) {
 
 // ─────────────────────────── Cobranzas ───────────────────────────
 
-const PAGO_COBRANZA = 'id,estado,tipo,fecha_operacion,importe,moneda,importe_ars,tc_aplicado,referencia,cliente_id,cliente_texto,unidad_id,punto_venta_id,orden_pago_id,cobranza_id,cuenta_destino_id,extraccion_json,comprobantes_cb,cliente:clientes(id,razon_social,cuit,emails,telefonos),unidad:unidades_negocio!pagos_unidad_id_fkey(id,codigo,nombre,tipo),cuenta:cuentas_bancarias(banco,alias),cheques(nro,es_electronico)';
+const PAGO_COBRANZA = 'id,estado,tipo,fecha_operacion,importe,moneda,importe_ars,tc_aplicado,referencia,cliente_id,cliente_texto,unidad_id,punto_venta_id,orden_pago_id,cobranza_id,cuenta_destino_id,extraccion_json,comprobantes_cb,cliente:clientes(id,razon_social,cuit,emails,telefonos),unidad:unidades_negocio!pagos_unidad_id_fkey(id,codigo,nombre,tipo),cuenta:cuentas_bancarias(banco,alias,dueno:unidades_negocio!cuentas_bancarias_unidad_id_fkey(codigo,tipo)),cheques(nro,es_electronico)';
 
 /** Pagos confirmados sin recibo (los que hay que pasar a Contabilium), de empresas que emiten recibo. */
 export async function pagosParaCobranza(db) {
@@ -206,6 +206,9 @@ export async function listarCheques(db, filtro = 'cartera') {
 }
 
 /** Mueve el cheque de estado; al acreditar en una caja-banco el importe entra a esa caja (y se rehace si se vuelve atrás). */
+// Un cheque rechazado no borra el cobro: la plata no entró y el cliente vuelve a deber.
+export const AVISO_RECHAZO = 'Cheque marcado como rechazado. El cobro sigue figurando como confirmado: avisale al cliente y, si ya se hizo el recibo en Contabilium, consultá con el contador si va una nota de débito por el cheque rechazado.';
+
 export async function moverCheque(db, { cheque, accion, fecha, cajaId = '', endosadoA = '', motivo = '', cajas = [], user }) {
   const t = transicionCheque(accion, { fecha, cajaId, endosadoA, motivo });
   if (t.error) return { ok: false, aviso: t.error };
@@ -219,6 +222,7 @@ export async function moverCheque(db, { cheque, accion, fecha, cajaId = '', endo
     if (m.mov) fail((await db.from('movimientos_caja').insert(m.mov)).error);
     aviso = m.aviso || '';
   }
+  if (accion === 'rechazar') aviso = AVISO_RECHAZO;
   await auditar(db, user, 'cheques', cheque.id, `cheque_${accion}`, t.cambios);
   return { ok: true, aviso };
 }
@@ -335,17 +339,27 @@ export async function reabrirCaja(db, cierre) {
 
 // ─────────────────────────── Terceros: MASTIN y SERCOB ───────────────────────────
 
-const PAGO_TERCERO = 'id,estado,tipo,fecha_operacion,importe,moneda,importe_ars,referencia,cliente_texto,sercob_estado,sercob_pagado,sercob_liquidacion_fecha,cliente:clientes(razon_social),cuenta:cuentas_bancarias(banco),unidad:unidades_negocio!pagos_unidad_id_fkey!inner(codigo),cheques(nro,es_electronico)';
+const PAGO_TERCERO = 'id,estado,tipo,fecha_operacion,importe,moneda,importe_ars,referencia,cliente_texto,sercob_estado,sercob_pagado,sercob_liquidacion_fecha,cliente:clientes(razon_social),unidad:unidades_negocio!pagos_unidad_id_fkey(codigo),cheques(nro,es_electronico)';
+const POR_CUENTA = 'cuenta:cuentas_bancarias!inner(banco,dueno:unidades_negocio!cuentas_bancarias_unidad_id_fkey!inner(codigo))';
+const POR_UNIDAD = 'cuenta:cuentas_bancarias(banco),tercero:unidades_negocio!pagos_unidad_id_fkey!inner(codigo)';
 
-/** Pagos que entraron a una cuenta de terceros (MASTIN o SERCOB) en el rango. Avisa si falta la migración de liquidaciones. */
+/**
+ * Pagos que entraron a una cuenta de terceros (MASTIN o SERCOB) en el rango. Avisa si falta la migración de liquidaciones.
+ * 04/12: se busca por la CUENTA donde entró (como PoliRecibos: la empresa del pago es la que emite el recibo) y, por lo
+ * cargado antes, también por la empresa elegida = MASTIN/SERCOB. Sin repetir.
+ */
 export async function pagosDeTercero(db, codigo, { desde, hasta }) {
-  const base = (cols) => db.from('pagos').select(cols).eq('unidad.codigo', codigo).in('estado', ['confirmado', 'recibo_emitido', 'enviado'])
+  const base = (cols, filtro) => db.from('pagos').select(cols).eq(filtro, codigo).in('estado', ['confirmado', 'recibo_emitido', 'enviado'])
     .gte('fecha_operacion', desde).lte('fecha_operacion', hasta).order('fecha_operacion').limit(1000);
-  let res = await base(`${PAGO_TERCERO},tercero_liquidacion_id`);
+  const leer = async (extra) => Promise.all([base(`${PAGO_TERCERO},${POR_CUENTA}${extra}`, 'cuenta.dueno.codigo'), base(`${PAGO_TERCERO},${POR_UNIDAD}${extra}`, 'tercero.codigo')]);
+  let res = await leer(',tercero_liquidacion_id');
   let sinMigracion = false;
-  if (res.error && faltaMigracion(res.error)) { sinMigracion = true; res = await base(PAGO_TERCERO); }
-  fail(res.error);
-  return { sinMigracion, pagos: (res.data || []).map((p) => ({ ...p, cliente: uno(p.cliente), cuenta: uno(p.cuenta), unidad: uno(p.unidad) })) };
+  if (res.some((r) => r.error && faltaMigracion(r.error))) { sinMigracion = true; res = await leer(''); }
+  for (const r of res) fail(r.error);
+  const vistos = new Map();
+  for (const p of [...(res[0].data || []), ...(res[1].data || [])]) if (!vistos.has(p.id)) vistos.set(p.id, p);
+  const pagos = [...vistos.values()].sort((a, b) => String(a.fecha_operacion).localeCompare(String(b.fecha_operacion)));
+  return { sinMigracion, pagos: pagos.map(({ tercero, ...p }) => { const cuenta = uno(p.cuenta); return { ...p, cliente: uno(p.cliente), cuenta: cuenta ? { banco: cuenta.banco } : null, unidad: uno(p.unidad) }; }) };
 }
 
 /** Guarda la orden de pago de MASTIN y marca esos pagos como liquidados (necesita la migración 20261203_cobros_app). */

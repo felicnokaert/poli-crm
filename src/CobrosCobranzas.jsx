@@ -169,6 +169,9 @@ function Armar({ db, grupo, user, onDone }) {
   );
 }
 
+/** Pago que no lleva recibo nuestro: empresa MASTIN/SERCOB (cargado así antes) o entró por la cuenta de SERCOB. */
+export const sinRecibo = (p) => p?.unidad?.tipo === "tercero" || (Array.isArray(p?.cuenta) ? p.cuenta[0] : p?.cuenta)?.dueno?.codigo === "SERCOB";
+
 export default function CobrosCobranzas({ client, irA }) {
   const { db, user } = useCobros(client);
   const lista = useLoad(() => pagosParaCobranza(db), "lista", !!db);
@@ -177,7 +180,8 @@ export default function CobrosCobranzas({ client, irA }) {
   const [aviso, setAviso] = useState(null);
   if (!db) return <SinBase />;
   const pagos = lista.data || [];
-  const propios = pagos.filter((p) => p.unidad?.tipo !== "tercero");
+  // SERCOB cobra ventas sin factura (COT): no llevan recibo. Lo que entró por MASTIN sí (lo hace la empresa del cliente).
+  const propios = pagos.filter((p) => !sinRecibo(p));
   const terceros = pagos.length - propios.length;
   const grupos = agruparCobranzas(propios);
   const elegidosPagos = propios.filter((p) => marcados.includes(p.id));
@@ -192,7 +196,7 @@ export default function CobrosCobranzas({ client, irA }) {
   const listo = (texto) => { setAbierta(""); setAviso({ texto }); lista.reload(); };
   return (
     <div className="recibos-bandeja">
-      <p className="muted small">Pagos ya confirmados que falta pasar a Contabilium. Elegí las facturas, copiá el borrador, cargalo en Contabilium y marcá el recibo con su número. {terceros ? `Los ${terceros} de MASTIN y SERCOB van en su pestaña (no llevan recibo nuestro).` : ""}</p>
+      <p className="muted small">Pagos ya confirmados que falta pasar a Contabilium. Elegí las facturas, copiá el borrador, cargalo en Contabilium y marcá el recibo con su número. {terceros ? `${terceros === 1 ? "1 pago entró" : `${terceros} pagos entraron`} por SERCOB o quedó con empresa MASTIN/SERCOB: está${terceros === 1 ? "" : "n"} en «MASTIN y SERCOB» (no lleva${terceros === 1 ? "" : "n"} recibo nuestro).` : ""}</p>
       <Aviso aviso={aviso} />
       {marcados.length > 0 && <div className="recibos-botones cobros-barra">
         <span className="small">{marcados.length} elegidos</span>

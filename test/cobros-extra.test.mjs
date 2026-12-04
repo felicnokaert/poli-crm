@@ -62,9 +62,8 @@ test('cobros claves: igual que PoliRecibos (pr_ + 43, hash sha256), solo admins'
   assert.ok(!('clave' in db.calls[0][1]), 'la clave completa no se guarda');
   const negado = await crearClave(fakeDb({ error: { message: 'new row violates row-level security policy', code: '42501' } }), { nombre: 'X', scopes: ['leer'] });
   assert.match(negado.aviso, /administrador/);
-  assert.ok(OPT_IN.has('recibos.claves-de-api'));
-  assert.equal(accessAllows({ role: 'administracion' }, 'recibos', 'Claves de API'), false);
-  assert.equal(accessAllows({ role: 'admin' }, 'recibos', 'Claves de API'), true);
+  // 04/12: la pestaña «Claves de API» salió de Cobros (la lógica queda por si vuelve).
+  assert.ok(!COBROS_TABS.some(([id]) => id === 'claves'));
   assert.deepEqual(COBROS_TABS.map(([, t]) => t), SUBMODULES.recibos);
 });
 

@@ -12,7 +12,7 @@ export const COBROS_TABS = [
   ["hoy", "Hoy"], ["bandeja", "Por revisar"], ["cobranzas", "Cobranzas"], ["recibos", "Recibos emitidos"], ["cheques", "Cheques"], ["cajas", "Cajas"],
   ["salidas", "Salidas de caja"], ["cierre", "Cierre de caja"], ["terceros", "MASTIN y SERCOB"], ["cambio", "Diferencia de cambio"],
   ["resumen", "Resumen"], ["conciliacion", "Conciliación"], ["diario", "Cruce con el diario"], ["cuentas", "Cuentas"], ["clientes", "Clientes"], ["pagos", "Pagos"],
-  ["enlaces", "Enlaces de carga"], ["entrenamiento", "Entrenamiento"], ["diagnostico", "Diagnóstico"], ["claves", "Claves de API"],
+  ["enlaces", "Enlaces de carga"], ["entrenamiento", "Entrenamiento"], ["diagnostico", "Diagnóstico"],
 ];
 
 export const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;

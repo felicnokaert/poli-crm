@@ -534,10 +534,16 @@
 :root[data-theme="dark"] .pdfed-pad { background: #1c1c1f; }
 :root[data-theme="dark"] .pdfed-sign { background: #1c1c1f; }
 :root[data-theme="dark"] .pdfed-mini.is-cover { background: #1c1c1f; }
+:root[data-theme="dark"] .pdfed-color input { background: #1c1c1f; }
+:root[data-theme="dark"] .pdfed-pick-btn { background: #26262a; }
+:root[data-theme="dark"] .pdfed-pick-btn canvas { background: #1c1c1f; }
 :root[data-theme="dark"] .supplier-reco { background: #26262a; }
 :root[data-theme="dark"] .billing-table tr.is-reco td { background: #26262a; }
 :root[data-theme="dark"] .memory-chip { background: #1c1c1f; }
 :root[data-theme="dark"] .client-memory-list > li { background: #26262a; }
+:root[data-theme="dark"] .saldos-compare-detail td { background: #1c1c1f; }
+:root[data-theme="dark"] .admin-question-ask { background: #1c1c1f; }
+:root[data-theme="dark"] .admin-question-answers li { background: #1c1c1f; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -704,6 +710,8 @@
 :root[data-theme="dark"] .radar-canal.is-directa { color: #b4b5b9; }
 :root[data-theme="dark"] .poli-mesa-btn { color: #e7e7e9; }
 :root[data-theme="dark"] .pdfed-item-text { color: #e7e7e9; }
+:root[data-theme="dark"] .pdfed .secondary.is-on { color: #b4b5b9; }
+:root[data-theme="dark"] .pdfed-modal .secondary.is-on { color: #b4b5b9; }
 :root[data-theme="dark"] .supplier-reco { color: #b4b5b9; }
 :root[data-theme="dark"] .billing-table .is-down { color: #b4b5b9; }
 :root[data-theme="dark"] body, :root[data-theme="dark"] .login-shell { background: #121214; }
@@ -1250,10 +1258,16 @@
   :root:not([data-theme="light"]) .pdfed-pad { background: #1c1c1f; }
   :root:not([data-theme="light"]) .pdfed-sign { background: #1c1c1f; }
   :root:not([data-theme="light"]) .pdfed-mini.is-cover { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .pdfed-color input { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .pdfed-pick-btn { background: #26262a; }
+  :root:not([data-theme="light"]) .pdfed-pick-btn canvas { background: #1c1c1f; }
   :root:not([data-theme="light"]) .supplier-reco { background: #26262a; }
   :root:not([data-theme="light"]) .billing-table tr.is-reco td { background: #26262a; }
   :root:not([data-theme="light"]) .memory-chip { background: #1c1c1f; }
   :root:not([data-theme="light"]) .client-memory-list > li { background: #26262a; }
+  :root:not([data-theme="light"]) .saldos-compare-detail td { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .admin-question-ask { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .admin-question-answers li { background: #1c1c1f; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }
@@ -1420,6 +1434,8 @@
   :root:not([data-theme="light"]) .radar-canal.is-directa { color: #b4b5b9; }
   :root:not([data-theme="light"]) .poli-mesa-btn { color: #e7e7e9; }
   :root:not([data-theme="light"]) .pdfed-item-text { color: #e7e7e9; }
+  :root:not([data-theme="light"]) .pdfed .secondary.is-on { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .pdfed-modal .secondary.is-on { color: #b4b5b9; }
   :root:not([data-theme="light"]) .supplier-reco { color: #b4b5b9; }
   :root:not([data-theme="light"]) .billing-table .is-down { color: #b4b5b9; }
   :root:not([data-theme="light"]) body, :root:not([data-theme="light"]) .login-shell { background: #121214; }

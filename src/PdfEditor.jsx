@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Download, EyeOff, FilePlus2, FileText, FileUp, ImagePlus, PenLine, RotateCw, Scissors, Trash2, Type, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Download, Eraser, EyeOff, FilePlus2, FileText, FileUp, ImagePlus, Lock, LockOpen, Minus, PenLine, Plus, Replace, RotateCw, Scissors, SquareDashedMousePointer, Trash2, Type, X } from "lucide-react";
 import {
-  MAX_FILE_MB, buildPdf, fileKind, formatSize, imageToPdf, movePage, norm, outputName, pagesOf, readSource,
-  removePage, rotatePage, textBoxSize,
+  MAX_FILE_MB, buildPdf, coversForWords, displaySize, expandToLines, fileKind, formatSize, imageToPdf, movePage, norm,
+  outputName, pageImageName, pagesOf, readSource, removePage, resizeRect, rotateItem, rotatePage, setSizeMm, sizeMm,
+  textBoxSize, wordsInRect, zipFiles,
 } from "./pdf-editor.mjs";
 import {
-  addRecent, dataUrlBytes, downloadBytes, fileBytes, listRecents, openForRender, rasterizer, readSignatures, removeRecent,
-  renderPage, saveSignatures,
+  addRecent, dataUrlBytes, downloadBytes, fileBytes, listRecents, openForRender, pageWords, pdfPageForInsert, pdfToImages,
+  rasterizer, readSignatures, removeRecent, renderPage, saveSignatures,
 } from "./pdf-browser.js";
 import { useDialogFocus } from "./use-dialog-focus.js";
 
@@ -61,14 +62,16 @@ function PageThumb({ page, source, assets, number, total, selected, onToggle, on
     return () => { alive = false; };
   }, [source, page.index, rotation]);
   const edited = (page.items || []).length;
+  const info = source?.info?.pages?.[page.index] || { width: 1, height: 1 };
+  const view = displaySize(info.width, info.height, rotation);
   return (
     <li className={`pdfed-thumb${selected ? " is-selected" : ""}`}>
       <button type="button" className="pdfed-thumb-img" onClick={onEdit} aria-label={`Editar la página ${number}`}>
         <span className="pdfed-thumb-page">
           <span ref={holder} className="pdfed-canvas" />
           {(page.items || []).map((item) => (
-            <span key={item.id} className={`pdfed-mini is-${item.type}`} style={{ left: `${item.x * 100}%`, top: `${item.y * 100}%`, width: `${item.w * 100}%`, height: `${item.h * 100}%` }}>
-              {(item.type === "image" || item.type === "pdf") && assets[item.asset]?.url ? <img src={assets[item.asset].url} alt="" /> : null}
+            <span key={item.id} className={`pdfed-mini is-${item.type}`} style={{ background: item.type === "cover" ? item.color || "#fff" : undefined, left: `${item.x * 100}%`, top: `${item.y * 100}%`, width: `${item.w * 100}%`, height: `${item.h * 100}%` }}>
+              {(item.type === "image" || item.type === "pdf") && assets[item.asset]?.url ? <img src={assets[item.asset].url} alt="" style={rotatedImgStyle(item, view.width, view.height)} /> : null}
             </span>
           ))}
         </span>
@@ -88,8 +91,20 @@ function PageThumb({ page, source, assets, number, total, selected, onToggle, on
   );
 }
 
-// Algo agregado sobre la página: se arrastra para moverlo y con la esquina se agranda.
-function OverlayItem({ item, asset, scale, selected, onSelect, onChange }) {
+// Imagen girada dentro de su recuadro: el recuadro es lo que ocupa COMO SE VE; la imagen va derecha y se gira con CSS.
+function rotatedImgStyle(item, pageW, pageH) {
+  const r = norm(item.rotate || 0);
+  if (!r) return undefined;
+  if (r === 180) return { transform: "rotate(180deg)" };
+  const ratio = (item.h * pageH) / Math.max(1e-9, item.w * pageW); // alto/ancho del recuadro, en puntos
+  return { position: "absolute", left: "50%", top: "50%", width: `${ratio * 100}%`, height: `${100 / ratio}%`, transform: `translate(-50%, -50%) rotate(${r}deg)` };
+}
+
+const CORNERS = ["nw", "ne", "sw", "se"];
+
+// Algo agregado sobre la página: se arrastra para moverlo y con las esquinas se agranda o achica.
+// Imagen, firma y PDF mantienen la proporción (salvo con el candado abierto o apretando Shift).
+function OverlayItem({ item, asset, scale, dims, keepRatio, selected, onSelect, onChange }) {
   const drag = useRef(null);
   const start = (event, mode) => {
     event.stopPropagation();
@@ -108,12 +123,9 @@ function OverlayItem({ item, asset, scale, selected, onSelect, onChange }) {
       } else if (d.item.type === "text") {
         const factor = clamp((d.item.w + dx) / d.item.w, 0.3, 6);
         onChange({ size: Math.round(clamp(d.item.size * factor, 6, 96)) });
-      } else if (d.item.type === "cover") {
-        onChange({ w: clamp(d.item.w + dx, ITEM_MIN, 1 - d.item.x), h: clamp(d.item.h + dy, ITEM_MIN, 1 - d.item.y) });
       } else {
-        const w = clamp(d.item.w + dx, ITEM_MIN, 1 - d.item.x);
-        const h = Math.min(1 - d.item.y, w * (d.item.h / d.item.w));
-        onChange({ w: h * (d.item.w / d.item.h), h });
+        const lock = d.item.type === "cover" ? ev.shiftKey : (keepRatio !== ev.shiftKey);
+        onChange(resizeRect(d.item, d.mode, dx, dy, { keepRatio: lock, pageW: dims.width, pageH: dims.height, min: ITEM_MIN }));
       }
     };
     const end = () => {
@@ -127,12 +139,98 @@ function OverlayItem({ item, asset, scale, selected, onSelect, onChange }) {
     window.addEventListener("pointercancel", end);
   };
   const style = { left: `${item.x * 100}%`, top: `${item.y * 100}%`, width: `${item.w * 100}%`, height: `${item.h * 100}%` };
+  if (item.type === "cover") style.background = item.color || "#ffffff";
+  const label = item.type === "text" ? `Texto: ${item.text}` : item.type === "cover" ? "Tapado" : item.type === "pdf" ? "PDF insertado" : "Imagen";
   return (
-    <div className={`pdfed-item is-${item.type}${selected ? " is-selected" : ""}`} style={style} onPointerDown={(event) => start(event, "move")} role="button" tabIndex={0} aria-label={item.type === "text" ? `Texto: ${item.text}` : "Elemento agregado"} onKeyDown={(event) => { if (event.key === "Enter") onSelect(); }}>
+    <div className={`pdfed-item is-${item.type}${selected ? " is-selected" : ""}`} style={style} onPointerDown={(event) => start(event, "move")} role="button" tabIndex={0} aria-label={label} aria-pressed={selected} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelect(); } }}>
       {item.type === "text" && <span className="pdfed-item-text" style={{ fontSize: `${item.size * scale}px` }}>{item.text}</span>}
-      {(item.type === "image" || item.type === "pdf") && asset?.url && <img src={asset.url} alt="" draggable={false} />}
-      {selected && <span className="pdfed-handle" onPointerDown={(event) => start(event, "resize")} aria-hidden="true" />}
+      {(item.type === "image" || item.type === "pdf") && asset?.url && <img src={asset.url} alt="" draggable={false} style={rotatedImgStyle(item, dims.width, dims.height)} />}
+      {selected && item.type === "text" && <span className="pdfed-handle is-se" onPointerDown={(event) => start(event, "resize")} aria-hidden="true" />}
+      {selected && item.type !== "text" && CORNERS.map((corner) => (
+        <span key={corner} className={`pdfed-handle is-${corner}`} onPointerDown={(event) => start(event, corner)} aria-hidden="true" />
+      ))}
     </div>
+  );
+}
+
+// «Seleccionar texto»: tocar una palabra la elige (o la saca); arrastrar un recuadro elige todo lo que toca.
+function TextSelectLayer({ words, chosen, onChoose }) {
+  const [band, setBand] = useState(null);
+  const drag = useRef(null);
+  const at = (event) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    return { x: clamp((event.clientX - box.left) / box.width, 0, 1), y: clamp((event.clientY - box.top) / box.height, 0, 1), box };
+  };
+  const down = (event) => {
+    event.stopPropagation();
+    event.preventDefault();
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    const p = at(event);
+    drag.current = { x: p.x, y: p.y, moved: false, add: event.shiftKey || event.ctrlKey || event.metaKey };
+  };
+  const move = (event) => {
+    const d = drag.current;
+    if (!d) return;
+    const p = at(event);
+    if (!d.moved && Math.hypot((p.x - d.x) * p.box.width, (p.y - d.y) * p.box.height) < 6) return;
+    d.moved = true;
+    setBand({ x: Math.min(d.x, p.x), y: Math.min(d.y, p.y), w: Math.abs(p.x - d.x), h: Math.abs(p.y - d.y) });
+  };
+  const up = (event) => {
+    const d = drag.current;
+    drag.current = null;
+    if (!d) return;
+    if (d.moved && band) {
+      const hit = wordsInRect(words, band).map((w) => w.id);
+      onChoose(new Set([...(d.add ? chosen : []), ...hit]));
+    } else {
+      const p = at(event);
+      const word = words.find((w) => p.x >= w.x && p.x <= w.x + w.w && p.y >= w.y && p.y <= w.y + w.h);
+      if (word) {
+        const next = new Set(chosen);
+        if (next.has(word.id)) next.delete(word.id); else next.add(word.id);
+        onChoose(next);
+      }
+    }
+    setBand(null);
+  };
+  return (
+    <div className="pdfed-textlayer" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setBand(null); }}>
+      {words.map((w) => (
+        <span key={w.id} className={`pdfed-word${chosen.has(w.id) ? " is-chosen" : ""}`} style={{ left: `${w.x * 100}%`, top: `${w.y * 100}%`, width: `${w.w * 100}%`, height: `${w.h * 100}%` }} />
+      ))}
+      {band && <span className="pdfed-band" style={{ left: `${band.x * 100}%`, top: `${band.y * 100}%`, width: `${band.w * 100}%`, height: `${band.h * 100}%` }} />}
+    </div>
+  );
+}
+
+// Elegir qué página de otro PDF se inserta (si tiene más de una).
+function PdfPagePicker({ doc, onPick, onCancel }) {
+  const dialog = useDialogFocus(true, onCancel);
+  const count = Math.min(doc.numPages, 40);
+  return (
+    <div className="pdfed-modal" role="dialog" aria-modal="true" aria-label="Elegir la página a insertar" ref={dialog}>
+      <div className="pdfed-modal-card is-wide">
+        <div className="pdfed-modal-head"><h3>¿Qué página insertás?</h3><button type="button" className="secondary" onClick={onCancel} aria-label="Cerrar"><X size={16} /></button></div>
+        <p className="muted small">Ese PDF tiene {doc.numPages} páginas. Tocá la que querés poner encima.{doc.numPages > count ? ` Se muestran las primeras ${count}.` : ""}</p>
+        <ol className="pdfed-pick">
+          {Array.from({ length: count }, (_, index) => <PickThumb key={index} doc={doc} index={index} onPick={() => onPick(index)} />)}
+        </ol>
+      </div>
+    </div>
+  );
+}
+
+function PickThumb({ doc, index, onPick }) {
+  const holder = useRef(null);
+  useEffect(() => {
+    let alive = true;
+    const el = holder.current;
+    renderPage(doc, index, { maxWidth: 120 }).then(({ canvas }) => { if (alive && el) el.replaceChildren(canvas); }).catch(() => {});
+    return () => { alive = false; };
+  }, [doc, index]);
+  return (
+    <li><button type="button" className="pdfed-pick-btn" onClick={onPick} aria-label={`Insertar la página ${index + 1}`}><span ref={holder} className="pdfed-canvas" /><span className="small">Pág. {index + 1}</span></button></li>
   );
 }
 
@@ -240,6 +338,27 @@ function SignaturePicker({ signatures, onPick, onDraw, onUpload, onForget, onCan
   );
 }
 
+// Un número en milímetros que se edita tranquilo (se aplica al salir del campo o con Enter).
+function MmField({ label, value, onCommit }) {
+  const [draft, setDraft] = useState("");
+  const [editing, setEditing] = useState(false);
+  const shown = editing ? draft : String(Math.round(value * 10) / 10).replace(".", ",");
+  const commit = () => {
+    setEditing(false);
+    const n = Number(String(draft).replace(",", "."));
+    if (n > 0) onCommit(n);
+  };
+  return (
+    <label className="pdfed-field pdfed-mm">
+      <span>{label}</span>
+      <span className="pdfed-mm-input">
+        <input type="text" inputMode="decimal" value={shown} onFocus={() => { setEditing(true); setDraft(shown); }} onChange={(event) => setDraft(event.target.value)} onBlur={commit} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commit(); event.currentTarget.blur(); } }} />
+        <span aria-hidden="true">mm</span>
+      </span>
+    </label>
+  );
+}
+
 // Editor de una página: la página grande y encima lo que se agrega.
 function PageEditor({ page, source, number, assets, signatures, onItems, onAddAsset, onSignatures, onClose, onError }) {
   const holder = useRef(null);
@@ -249,9 +368,16 @@ function PageEditor({ page, source, number, assets, signatures, onItems, onAddAs
   const [selected, setSelected] = useState("");
   const [picker, setPicker] = useState(false);
   const [drawing, setDrawing] = useState(false);
+  const [pdfPick, setPdfPick] = useState(null); // { doc, bytes } cuando el PDF a insertar tiene varias páginas
+  const [keepRatio, setKeepRatio] = useState(true);
+  const [mode, setMode] = useState("edit"); // 'edit' | 'text'
+  const [words, setWords] = useState(null);
+  const [chosen, setChosen] = useState(() => new Set());
+  const [coverColor, setCoverColor] = useState("#ffffff");
+  const [replaceText, setReplaceText] = useState("");
   const rotation = totalRotation(source, page);
   const items = page.items || [];
-  const dialog = useDialogFocus(!picker && !drawing, onClose);
+  const dialog = useDialogFocus(!picker && !drawing && !pdfPick, onClose);
 
   useEffect(() => {
     let alive = true;
@@ -273,6 +399,16 @@ function PageEditor({ page, source, number, assets, signatures, onItems, onAddAs
     return () => observer.disconnect();
   }, [dims]);
 
+  // El texto de la página se lee recién al entrar a «Seleccionar texto».
+  useEffect(() => {
+    if (mode !== "text" || words || !source?.render) return undefined;
+    let alive = true;
+    pageWords(source.render, page.index, rotation)
+      .then((list) => { if (alive) setWords(list); })
+      .catch(() => { if (alive) setWords([]); });
+    return () => { alive = false; };
+  }, [mode, words, source, page.index, rotation]);
+
   const scale = dims && cssWidth ? cssWidth / dims.width : 1;
   const update = (id, patch) => onItems(items.map((item) => {
     if (item.id !== id) return item;
@@ -284,6 +420,7 @@ function PageEditor({ page, source, number, assets, signatures, onItems, onAddAs
     }
     return next;
   }));
+  const replaceItem = (id, next) => onItems(items.map((item) => (item.id === id ? next : item)));
   const add = (item) => {
     const full = { id: newId(), ...item };
     onItems([...items, full]);
@@ -294,14 +431,18 @@ function PageEditor({ page, source, number, assets, signatures, onItems, onAddAs
     const size = 12;
     const text = "Escribí acá";
     const box = textBoxSize(text, size, dims.width, dims.height, (line) => measureLine(line, size));
+    setMode("edit");
     add({ type: "text", text, size, x: 0.1, y: 0.1, ...box });
   };
-  const addCover = () => add({ type: "cover", x: 0.3, y: 0.4, w: 0.3, h: 0.05 });
-  const addAssetItem = (assetId, ratio, type = "image", width = 0.3) => {
+  const addCover = () => { setMode("edit"); add({ type: "cover", color: coverColor, x: 0.3, y: 0.4, w: 0.3, h: 0.05 }); };
+  // ratio = alto/ancho de lo que se ve (en puntos).
+  const addAssetItem = (assetId, ratio, type = "image", width = 0.3, rotate = 0) => {
     if (!dims) return;
-    const w = width;
-    const h = Math.min(0.9, w * ratio * (dims.width / dims.height));
-    add({ type, asset: assetId, x: 0.5 - w / 2, y: 0.6, w, h: Math.max(ITEM_MIN, h) });
+    let w = width;
+    let h = w * ratio * (dims.width / dims.height);
+    if (h > 0.9) { w *= 0.9 / h; h = 0.9; }
+    setMode("edit");
+    add({ type, asset: assetId, rotate, x: clamp(0.5 - w / 2, 0, 1 - w), y: clamp(0.55, 0, 1 - Math.max(ITEM_MIN, h)), w, h: Math.max(ITEM_MIN, h) });
   };
   const fromDataUrl = async (dataUrl, type = "image", width = 0.25) => {
     const id = onAddAsset({ bytes: dataUrlBytes(dataUrl), kind: dataUrl.startsWith("data:image/png") ? "png" : "jpg", url: dataUrl });
@@ -316,20 +457,49 @@ function PageEditor({ page, source, number, assets, signatures, onItems, onAddAs
     const id = onAddAsset({ bytes, kind, url });
     addAssetItem(id, await imageRatio(url), "image", width);
   };
+  const insertPdfPage = async (doc, bytes, index) => {
+    try {
+      const info = await pdfPageForInsert(doc, index);
+      const id = onAddAsset({ bytes, kind: "pdf", page: index, clip: info.clip, url: info.url });
+      const turned = norm(info.rotation) % 180 !== 0;
+      addAssetItem(id, turned ? 1 / info.ratio : info.ratio, "pdf", 0.4, norm(info.rotation));
+    } catch { onError("No se pudo insertar esa página."); }
+  };
   const uploadPdf = async (file) => {
     if (!file) return;
     try {
       const bytes = await fileBytes(file);
       if (fileKind(bytes) !== "pdf") { onError("Elegí un archivo PDF."); return; }
       const doc = await openForRender(bytes);
-      const { canvas } = await renderPage(doc, 0, { maxWidth: 500 });
-      const url = canvas.toDataURL("image/png");
-      const id = onAddAsset({ bytes, kind: "pdf", page: 0, url });
-      addAssetItem(id, canvas.height / canvas.width, "pdf", 0.4);
-    } catch { onError("No se pudo abrir ese PDF."); }
+      if (doc.numPages > 1) setPdfPick({ doc, bytes });
+      else await insertPdfPage(doc, bytes, 0);
+    } catch { onError("No se pudo abrir ese PDF (¿tiene contraseña?)."); }
   };
   const current = items.find((item) => item.id === selected);
   const covered = items.some((item) => item.type === "cover");
+  const resizeBy = (factor) => {
+    if (!current || !dims) return;
+    const mm = sizeMm(current, dims.width, dims.height);
+    replaceItem(current.id, setSizeMm(current, { w: mm.w * factor, h: mm.h * factor }, dims.width, dims.height, false));
+  };
+
+  // Seleccionar texto
+  const chosenCount = chosen.size;
+  const eraseChosen = (withText = "") => {
+    if (!chosenCount || !words || !dims) return;
+    const covers = coversForWords(words, chosen, { color: coverColor }).map((cover) => ({ id: newId(), ...cover }));
+    const extra = [];
+    const text = withText.trim();
+    if (text && covers[0]) {
+      const first = covers[0];
+      const size = clamp(Math.round(first.fontSize || 12), 6, 96);
+      const box = textBoxSize(text, size, dims.width, dims.height, (line) => measureLine(line, size));
+      extra.push({ id: newId(), type: "text", text, size, x: clamp(first.x + 0.002, 0, 1 - box.w), y: clamp(first.y + 0.002 + (0.1 * size) / dims.height, 0, 1 - box.h), ...box });
+    }
+    onItems([...items, ...covers, ...extra]);
+    setChosen(new Set());
+    setReplaceText("");
+  };
 
   return (
     <div className="pdfed-modal pdfed-editor" role="dialog" aria-modal="true" aria-label={`Editar la página ${number}`} ref={dialog}>
@@ -344,8 +514,33 @@ function PageEditor({ page, source, number, assets, signatures, onItems, onAddAs
           <label className="secondary pdfed-file"><ImagePlus size={16} /> Imagen<input type="file" accept="image/png,image/jpeg" hidden onChange={(event) => { uploadImage(event.target.files?.[0]); event.target.value = ""; }} /></label>
           <label className="secondary pdfed-file"><FileText size={16} /> Otro PDF<input type="file" accept="application/pdf" hidden onChange={(event) => { uploadPdf(event.target.files?.[0]); event.target.value = ""; }} /></label>
           <button type="button" className="secondary" onClick={addCover}><EyeOff size={16} /> Tapar</button>
+          <button type="button" className={mode === "text" ? "primary" : "secondary"} aria-pressed={mode === "text"} onClick={() => { setMode(mode === "text" ? "edit" : "text"); setSelected(""); }}><SquareDashedMousePointer size={16} /> Seleccionar texto</button>
         </div>
-        {current && (
+
+        {mode === "text" && (
+          <div className="pdfed-selected pdfed-textbar" aria-live="polite">
+            {words === null && <p className="muted small">Leyendo el texto de la página…</p>}
+            {words && !words.length && <p className="muted small">Esta página no tiene texto para elegir (es una foto o un escaneo). Usá «Tapar» y ponelo encima.</p>}
+            {words && words.length > 0 && (
+              <>
+                <p className="small pdfed-textbar-help">{chosenCount ? <strong>{chosenCount} {chosenCount === 1 ? "palabra elegida" : "palabras elegidas"}</strong> : "Tocá las palabras o arrastrá un recuadro sobre lo que querés borrar."}</p>
+                <div className="pdfed-row">
+                  <button type="button" className="secondary" onClick={() => setChosen(expandToLines(words, chosen))} disabled={!chosenCount}>Todo el renglón</button>
+                  <button type="button" className="secondary" onClick={() => setChosen(new Set())} disabled={!chosenCount}>Ninguna</button>
+                  <label className="pdfed-color"><span>Fondo</span><input type="color" value={coverColor} onChange={(event) => setCoverColor(event.target.value)} aria-label="Color con el que se tapa" /></label>
+                  <button type="button" className="primary" onClick={() => eraseChosen("")} disabled={!chosenCount}><Eraser size={16} /> Borrar</button>
+                </div>
+                <div className="pdfed-row pdfed-replace">
+                  <label className="pdfed-field"><span>Reemplazar por</span><input type="text" value={replaceText} onChange={(event) => setReplaceText(event.target.value)} placeholder="Texto nuevo en el mismo lugar" /></label>
+                  <button type="button" className="secondary" onClick={() => eraseChosen(replaceText)} disabled={!chosenCount || !replaceText.trim()}><Replace size={16} /> Reemplazar</button>
+                </div>
+              </>
+            )}
+            <p className="pdfed-note small">Lo borrado se tapa con el color de fondo y, al guardar, esta página pasa a ser imagen: el texto borrado no se puede copiar ni recuperar.</p>
+          </div>
+        )}
+
+        {mode === "edit" && current && (
           <div className="pdfed-selected">
             {current.type === "text" && (
               <>
@@ -353,18 +548,33 @@ function PageEditor({ page, source, number, assets, signatures, onItems, onAddAs
                 <label className="pdfed-field pdfed-size"><span>Tamaño</span><input type="number" min={6} max={96} value={current.size} onChange={(event) => update(current.id, { size: clamp(Number(event.target.value) || 12, 6, 96) })} /></label>
               </>
             )}
-            {current.type === "cover" && <p className="muted small">Arrastralo sobre lo que querés tapar y agrandalo con la esquina.</p>}
-            {(current.type === "image" || current.type === "pdf") && <p className="muted small">Arrastralo a su lugar y agrandalo con la esquina.</p>}
+            {current.type !== "text" && dims && (
+              <>
+                <p className="muted small pdfed-selected-help">{current.type === "cover" ? "Arrastralo sobre lo que querés tapar y agrandalo con las esquinas." : "Arrastralo a su lugar y agrandalo con las esquinas (con el candado abierto, o apretando Shift, cambia la forma)."}</p>
+                <MmField label="Ancho" value={sizeMm(current, dims.width, dims.height).w} onCommit={(w) => replaceItem(current.id, setSizeMm(current, { w }, dims.width, dims.height, current.type !== "cover" && keepRatio))} />
+                <MmField label="Alto" value={sizeMm(current, dims.width, dims.height).h} onCommit={(h) => replaceItem(current.id, setSizeMm(current, { h }, dims.width, dims.height, current.type !== "cover" && keepRatio))} />
+                {current.type !== "cover" && (
+                  <button type="button" className={keepRatio ? "secondary is-on" : "secondary"} aria-pressed={keepRatio} onClick={() => setKeepRatio(!keepRatio)} title="Mantener proporción">{keepRatio ? <Lock size={16} /> : <LockOpen size={16} />} {keepRatio ? "Proporción fija" : "Forma libre"}</button>
+                )}
+                <div className="pdfed-row">
+                  <button type="button" className="secondary" onClick={() => resizeBy(1 / 1.1)} aria-label="Más chico"><Minus size={16} /></button>
+                  <button type="button" className="secondary" onClick={() => resizeBy(1.1)} aria-label="Más grande"><Plus size={16} /></button>
+                  {current.type !== "cover" && <button type="button" className="secondary" onClick={() => replaceItem(current.id, rotateItem(current, dims.width, dims.height))}><RotateCw size={16} /> Girar</button>}
+                  {current.type === "cover" && <label className="pdfed-color"><span>Color</span><input type="color" value={current.color || "#ffffff"} onChange={(event) => update(current.id, { color: event.target.value })} aria-label="Color del tapado" /></label>}
+                </div>
+              </>
+            )}
             <button type="button" className="danger-link" onClick={() => { onItems(items.filter((item) => item.id !== current.id)); setSelected(""); }}><Trash2 size={14} /> Sacar</button>
           </div>
         )}
-        {covered && <p className="pdfed-note small">Lo tapado se borra de verdad: esta página se guarda como imagen (no se puede copiar el texto de abajo).</p>}
+        {mode === "edit" && covered && <p className="pdfed-note small">Lo tapado se borra de verdad: esta página se guarda como imagen (no se puede copiar el texto de abajo).</p>}
         <div className="pdfed-stage-wrap">
-          <div className="pdfed-stage" ref={stageRef} onPointerDown={() => setSelected("")}>
+          <div className={`pdfed-stage${mode === "text" ? " is-text-mode" : ""}`} ref={stageRef} onPointerDown={() => setSelected("")}>
             <span ref={holder} className="pdfed-canvas" />
             {dims && items.map((item) => (
-              <OverlayItem key={item.id} item={item} asset={assets[item.asset]} scale={scale} selected={item.id === selected} onSelect={() => setSelected(item.id)} onChange={(patch) => update(item.id, patch)} />
+              <OverlayItem key={item.id} item={item} asset={assets[item.asset]} scale={scale} dims={dims} keepRatio={keepRatio} selected={mode === "edit" && item.id === selected} onSelect={() => { setMode("edit"); setSelected(item.id); }} onChange={(patch) => update(item.id, patch)} />
             ))}
+            {dims && mode === "text" && words && <TextSelectLayer words={words} chosen={chosen} onChoose={setChosen} />}
           </div>
         </div>
       </div>
@@ -386,6 +596,13 @@ function PageEditor({ page, source, number, assets, signatures, onItems, onAddAs
             if (keep) onSignatures([{ id: newId(), dataUrl, at: new Date().toISOString() }, ...signatures]);
             fromDataUrl(dataUrl, "image", 0.25);
           }}
+        />
+      )}
+      {pdfPick && (
+        <PdfPagePicker
+          doc={pdfPick.doc}
+          onCancel={() => setPdfPick(null)}
+          onPick={(index) => { const pick = pdfPick; setPdfPick(null); insertPdfPage(pick.doc, pick.bytes, index); }}
         />
       )}
     </div>
@@ -457,6 +674,7 @@ export default function PdfEditor() {
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState(null);
   const [compress, setCompress] = useState(false);
+  const [format, setFormat] = useState("pdf"); // 'pdf' | 'png' | 'jpg'
   const [name, setName] = useState("");
   const [recents, setRecents] = useState([]);
   const [signatures, setSignatures] = useState(() => readSignatures());
@@ -509,21 +727,40 @@ export default function PdfEditor() {
   const download = async (onlySelected = false) => {
     const list = onlySelected ? pages.filter((page) => selected.has(page.key)) : pages;
     if (!list.length) return;
-    setBusy(compress ? "Achicando y armando el PDF…" : "Armando el PDF…");
+    const asImage = format === "png" || format === "jpg";
+    const useCompress = compress && !asImage;
+    setBusy(asImage ? "Armando las imágenes…" : useCompress ? "Achicando y armando el PDF…" : "Armando el PDF…");
     setMessage(null);
     try {
-      const file = outputName(name, onlySelected ? `(${list.length} ${list.length === 1 ? "página" : "páginas"})` : "");
+      const suffix = onlySelected ? `(${list.length} ${list.length === 1 ? "página" : "páginas"})` : "";
       const bytes = await buildPdf({
-        sources, pages: list, assets, formValues, compress, title: name,
-        rasterize: rasterizer(compress ? { dpi: 110, quality: 0.62 } : { dpi: 150, quality: 0.85 }),
+        sources, pages: list, assets, formValues, compress: useCompress, title: name,
+        rasterize: rasterizer(useCompress ? { dpi: 110, quality: 0.62 } : { dpi: 150, quality: 0.85 }),
       });
-      downloadBytes(bytes, file);
-      const original = sources.reduce((sum, source) => sum + source.bytes.length, 0);
-      const sizeNote = !compress ? "" : bytes.length < original ? `, antes ${formatSize(original)}` : "; ya era liviano, no se pudo achicar más";
-      setMessage({ kind: "ok", text: `Listo: ${file} (${formatSize(bytes.length)}${sizeNote}).` });
-      if (await addRecent({ name: file, bytes })) setRecents(await listRecents());
+      if (asImage) {
+        const images = await pdfToImages(bytes, { format, dpi: 150, quality: 0.9 });
+        const base = outputName(name, suffix, "pdf").replace(/\.pdf$/, "");
+        const type = format === "jpg" ? "image/jpeg" : "image/png";
+        if (images.length === 1) {
+          const file = pageImageName(base, 0, 1, format);
+          downloadBytes(images[0], file, type);
+          setMessage({ kind: "ok", text: `Listo: ${file} (${formatSize(images[0].length)}).` });
+        } else {
+          const zip = zipFiles(images.map((img, i) => ({ name: pageImageName(base, i, images.length, format), bytes: img })));
+          const file = outputName(base, "", "zip");
+          downloadBytes(zip, file, "application/zip");
+          setMessage({ kind: "ok", text: `Listo: ${file} con ${images.length} imágenes ${format.toUpperCase()} (${formatSize(zip.length)}).` });
+        }
+      } else {
+        const file = outputName(name, suffix);
+        downloadBytes(bytes, file);
+        const original = sources.reduce((sum, source) => sum + source.bytes.length, 0);
+        const sizeNote = !useCompress ? "" : bytes.length < original ? `, antes ${formatSize(original)}` : "; ya era liviano, no se pudo achicar más";
+        setMessage({ kind: "ok", text: `Listo: ${file} (${formatSize(bytes.length)}${sizeNote}).` });
+        if (await addRecent({ name: file, bytes })) setRecents(await listRecents());
+      }
     } catch (error) {
-      setMessage({ kind: "error", text: error?.message || "No se pudo armar el PDF." });
+      setMessage({ kind: "error", text: error?.message || "No se pudo armar el archivo." });
     }
     setBusy("");
   };
@@ -550,7 +787,7 @@ export default function PdfEditor() {
       <section className="panel pdfed-head">
         <div className="pdfed-head-text">
           <h2>Editor de PDF</h2>
-          <p className="muted small">Todo pasa en este equipo: los archivos no se suben a ningún lado. Abrí uno o varios PDF (o fotos), ordená, girá o borrá páginas, firmá, escribí, tapá y descargá.</p>
+          <p className="muted small">Todo pasa en este equipo: los archivos no se suben a ningún lado. Abrí uno o varios PDF (o fotos), ordená, girá o borrá páginas, firmá, escribí, poné imágenes u otro PDF, borrá texto y guardá en PDF, PNG o JPG.</p>
         </div>
         <div className="pdfed-row">
           <label className="primary pdfed-file"><FileUp size={16} /> {sources.length ? "Sumar archivos" : "Abrir PDF o fotos"}<input type="file" accept="application/pdf,image/png,image/jpeg" multiple hidden onChange={(event) => { addFiles(event.target.files); event.target.value = ""; }} /></label>
@@ -572,7 +809,7 @@ export default function PdfEditor() {
           <section className="panel">
             <div className="pdfed-bar">
               <strong>{pages.length} {pages.length === 1 ? "página" : "páginas"}</strong>
-              <span className="muted small">Tocá una página para escribir, firmar o tapar.</span>
+              <span className="muted small">Tocá una página para escribir, firmar, poner una imagen o un PDF, tapar o borrar texto.</span>
               {selectedCount > 0 && (
                 <div className="pdfed-row">
                   <span className="small">{selectedCount} elegidas</span>
@@ -606,9 +843,16 @@ export default function PdfEditor() {
 
           <section className="panel pdfed-save">
             <label className="pdfed-field"><span>Nombre del archivo</span><input type="text" value={name} onChange={(event) => setName(event.target.value)} placeholder="documento" /></label>
-            <label className="pdfed-check"><input type="checkbox" checked={compress} onChange={(event) => setCompress(event.target.checked)} /> <span>Achicar el archivo (las páginas pasan a ser imagen: pesa menos, pero el texto no se puede copiar)</span></label>
-            {coveredPages > 0 && <p className="pdfed-note small">{coveredPages === 1 ? "1 página tiene" : `${coveredPages} páginas tienen`} algo tapado: se guarda como imagen para que no se pueda recuperar.</p>}
-            <button type="button" className="primary" onClick={() => download(false)} disabled={Boolean(busy)}><Download size={16} /> Descargar PDF</button>
+            <fieldset className="pdfed-format">
+              <legend>Guardar como</legend>
+              {[["pdf", "PDF"], ["png", "PNG"], ["jpg", "JPG"]].map(([value, label]) => (
+                <label key={value} className={`pdfed-format-opt${format === value ? " is-on" : ""}`}><input type="radio" name="pdfed-format" value={value} checked={format === value} onChange={() => setFormat(value)} /> <span>{label}</span></label>
+              ))}
+            </fieldset>
+            {format === "pdf" && <label className="pdfed-check"><input type="checkbox" checked={compress} onChange={(event) => setCompress(event.target.checked)} /> <span>Achicar el archivo (las páginas pasan a ser imagen: pesa menos, pero el texto no se puede copiar)</span></label>}
+            {format !== "pdf" && <p className="muted small">Una imagen por página{pages.length > 1 ? `: con ${pages.length} páginas se descarga un ZIP con todas` : ""}.</p>}
+            {coveredPages > 0 && <p className="pdfed-note small">{coveredPages === 1 ? "1 página tiene" : `${coveredPages} páginas tienen`} algo tapado o texto borrado: se guarda como imagen para que no se pueda recuperar.</p>}
+            <button type="button" className="primary" onClick={() => download(false)} disabled={Boolean(busy)}><Download size={16} /> Descargar {format.toUpperCase()}</button>
           </section>
         </>
       )}

@@ -73,7 +73,8 @@ test('prueba de cuenta corriente: solo GET y guarda formas, no importes', async 
   const db = { select: async () => [{ id: '188825109', cliente_id: '4282668' }], upsert: async (table, rows) => { saved = rows[0]; } };
   const result = await probeCuentaCorriente(ENV, http, db, {});
   assert.deepEqual([...methods], ['GET']);
-  assert.equal(result.results.length, ccProbePaths('1').length + 1);
+  assert.equal(result.results.length, ccProbePaths('1').length + 2, '+ cobranzas de la última semana (04/12) + el detalle');
+  assert.ok(result.results.some((row) => row.path.includes('cobranzas/search (última semana)')));
   const text = JSON.stringify(saved);
   assert.ok(!text.includes('MAS TIN') && !text.includes('156219') && !text.includes('4282668'), 'sin nombres, importes ni id del cliente');
   assert.equal(result.results[0].shape.Saldo, 'number');

@@ -317,3 +317,12 @@
   :root:not([data-theme="light"]) .primary:disabled, :root:not([data-theme="light"]) .primary:disabled:hover { background: #2c2c31; color: #a3a3aa; border: 1px solid #3c3c43; box-shadow: none; opacity: 1; transform: none; }
   :root:not([data-theme="light"]) .secondary:disabled, :root:not([data-theme="light"]) .ghost:disabled { background: #232327; border-color: #36363c; color: #8d8d94; opacity: 1; }
 }
+/* 04/12 (2.ª tanda) Editor de PDF: la vista de la página a insertar sigue blanca; botón activo legible. */
+:root[data-theme="dark"] .pdfed-pick-btn canvas { background: #fff; }
+:root[data-theme="dark"] .pdfed .secondary.is-on, :root[data-theme="dark"] .pdfed-modal .secondary.is-on { border-color: #6b8fe8; color: #a9c1ff; }
+:root[data-theme="dark"] .pdfed-format-opt.is-on { background: #ed1c241f; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pdfed-pick-btn canvas { background: #fff; }
+  :root:not([data-theme="light"]) .pdfed .secondary.is-on, :root:not([data-theme="light"]) .pdfed-modal .secondary.is-on { border-color: #6b8fe8; color: #a9c1ff; }
+  :root:not([data-theme="light"]) .pdfed-format-opt.is-on { background: #ed1c241f; }
+}

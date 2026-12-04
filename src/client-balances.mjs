@@ -41,10 +41,11 @@ export function toUsd(amount, currency, tc) {
 
 /**
  * rows: contabilium_comprobantes con saldo distinto de 0 (company, id, numero, cliente_id, cliente, tipo, fecha, total,
- * saldo, moneda, tc, asociado, synced_at; opcionales vendedor y origen). today = 'AAAA-MM-DD'.
+ * saldo, moneda, tc, asociado, synced_at; opcionales vendedor y origen). today = 'AAAA-MM-DD'. corte = aplicar el corte
+ * de saldos al 01/01/2026 (por defecto sí; false solo para comparar).
  * Devuelve { clients, totals }: un cliente por empresa, con lo que debe y lo que tiene a favor por moneda y el desglose.
  */
-export function clientBalances(rows = [], { today = '' } = {}) {
+export function clientBalances(rows = [], { today = '', corte = true } = {}) {
   const clients = new Map();
   let legacy = 0;
   for (const row of rows) {
@@ -60,7 +61,8 @@ export function clientBalances(rows = [], { today = '' } = {}) {
     const currency = currencyOf(row.moneda);
     const base = { id: String(row.id ?? ''), tipo: row.tipo || '', numero: row.numero || '', fecha: dayOf(row.fecha), kind, currency, tc: row.tc ?? null, total: Number(row.total) || 0, saldo: Math.abs(saldo), syncedAt: dayOf(row.synced_at), vendedor: sellerIdOf(row), ml: ML_ORIGIN.test(String(row.origen || '')), notes: [] };
     base.days = daysBetween(base.fecha, today);
-    base.old = antesDelCorte(base.fecha); // anterior al 01/01/2026: se da por compensado (src/saldos-corte.mjs)
+    // 04/12: corte:false = la cuenta SIN el corte (para comparar con el reporte de Contabilium y explicar diferencias).
+    base.old = corte && antesDelCorte(base.fecha); // anterior al 01/01/2026: se da por compensado (src/saldos-corte.mjs)
     base.stale = Boolean(today && base.syncedAt && daysBetween(base.syncedAt, today) > STALE_DAYS);
     if (kind === 'creditos' || saldo < 0) client.credits.push({ ...base, credit: true, why: kind === 'creditos' ? 'nc' : 'pago', asociado: assocId(row.asociado), left: Math.abs(saldo) });
     else client.debts.push({ ...base, credit: false, left: saldo });

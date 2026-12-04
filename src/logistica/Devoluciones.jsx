@@ -44,7 +44,7 @@ const hhmm = (iso) => new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit
 const fecha = (iso) => new Date(iso).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' });
 const lineaNueva = () => ({ sku: '', descripcion: '', esperado: null, recibido: 1, estado: '', nota: '' });
 
-export default function Devoluciones({ avisar }) {
+export default function Devoluciones({ avisar, inicial }) {
   const por = getPersona();
   const deposito = getDeposito();
   const [lista, setLista] = useState(null);
@@ -76,6 +76,8 @@ export default function Devoluciones({ avisar }) {
   }, []);
 
   const alLeer = useCallback((t) => { if (!buscando) buscar(t, 'camara'); }, [buscar, buscando]);
+  // 4/12: si se viene de Escanear con «ES DEVOLUCIÓN», se busca ese número solo (queda listo para cargar)
+  useEffect(() => { if (inicial && inicial.envio) buscar(inicial.envio, 'manual'); }, [inicial, buscar]);
 
   const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
   const l = lista || [];

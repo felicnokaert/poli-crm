@@ -18,8 +18,8 @@ export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-de
   'map.prospectos', 'mercadolibre.dinero', 'tasks.automatizaciones', 'stock.productos-y-kits', 'gastos.categorias',
   // 03/12: RRHH → Fichero (solo Felipe y a quien se lo tilden).
   'rrhh.fichero',
-  // 3/12: Ventas → Mostrador (pedidos de mostrador con respuesta del depósito).
-  'sales.mostrador',
+  // 4/12: Ventas → Mostrador dejó de ser pestaña (es su propia entrada del menú, src/mostrador-nav.mjs) y Comisiones
+  // salió de Ventas. La base sigue mirando module_access 'sales.mostrador' (puede_usar_mostrador): no se borra.
   // 03/12: Mercado Libre → RADAR (oportunidades). De fábrica: administradores, Gerencia y Comercial (OPT_IN_ROLES).
   'mercadolibre.radar',
   // 04/12: Mercado Libre → Preguntas (responder desde la app). De fábrica: administradores y Comercial (Brenda).
@@ -27,10 +27,7 @@ export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-de
   // 03/12: RADAR → Venta directa (lee la facturación de toda la empresa). De fábrica: Gerencia y Jefe de ventas.
   'radar.directa',
   // 04/12: Dosificado → Stock de kits (lee ventas de Contabilium): oculto hasta que Felipe lo habilite.
-  'dosificado.stock-de-kits',
-  // 04/12: Ventas → Comisiones (antes Gerencia → Comisiones). Además lo controla la base (solo Felipe, Juan, David,
-  // Gerencia y lectores de RRHH). De fábrica: perfil Gerencia.
-  'sales.comisiones']);
+  'dosificado.stock-de-kits']);
 // 30/11 (Felipe): el «Histórico» de cortes lo ven los administradores y el jefe de logística (rol Jefe de depósito) sin tildarlo a mano.
 // 02/12 (Felipe): «Reclamos» (pedidos con problemas y el reporte por publicación) lo ve Gerencia además de los admins.
 export const OPT_IN_ROLES = {
@@ -43,7 +40,6 @@ export const OPT_IN_ROLES = {
   // 03/12 (RADAR unificado): la venta directa la traen Gerencia y Jefe de ventas; a un comercial se le tilda.
   'radar.directa': ['gerencia', 'jefe_ventas'],
   ...Object.fromEntries(GERENCIA_KEYS.map((key) => [key, ['gerencia']])),
-  'sales.comisiones': ['gerencia'],
 };
 // No son pestañas propias: solo permisos (se ven dentro de otra pestaña).
 export const PERMISSION_ONLY = new Set(['etiquetas.productividad-del-equipo', 'quoter.precios-y-condiciones', 'stock.se-termina-columna-y-filtro', 'compras.leer-documento-del-proveedor-ia', 'compras.comparar-con-la-factura-ia']);

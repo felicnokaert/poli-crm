@@ -45,6 +45,8 @@ export function limiteDespacho(iso, ahora = Date.now()) {
   return { txt, nivel: h < 0 ? 'vencido' : h < 2 ? 'urgente' : mismoDia ? 'hoy' : 'ok', t };
 }
 const hhmm = (iso) => { const d = new Date(iso); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+// 4/12 (Felipe): «escaneada el 03/12 a las 14:52», con fecha, para que se entienda si fue otro día
+const diaHora = (iso) => { const d = new Date(iso); return 'el ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + ' a las ' + hhmm(iso); };
 const lsGet = (k, fb) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch (e) { return fb; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sin storage */ } };
 
@@ -162,6 +164,7 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
   const [ultimo, setUltimo] = useState(null);
   const [cancelPend, setCancelPend] = useState(null);
   const [sinDatosPend, setSinDatosPend] = useState(null);
+  const [devInicial, setDevInicial] = useState(null); // 4/12: «ES DEVOLUCIÓN» abre Devoluciones con el número ya buscado
   // El administrador lo da la sesión de Poliplast App (sin PIN ni botón propio).
   const admin = adminApp || adminDeApp();
   const [toast, setToast] = useState(null);
@@ -192,7 +195,7 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
     const aviso = !datos ? 'sin_datos' : faltaSku ? 'sku_faltante' : null;
     const { data, error } = await supabase.rpc('etq_escanear', { p_envio: envio, p_por: por, p_estado: estadoEnvio, p_cuenta: datos ? datos.account || null : null, p_lineas: lineas, p_aviso: aviso, p_origen: origen, p_deposito: getDeposito() || null, p_at: at ? new Date(at).toISOString() : null });
     if (error || !data || !data.ok) return { tipo: 'error', envio, msg: 'No se pudo guardar. Probá de nuevo.' };
-    if (data.duplicado) return { tipo: 'dup', envio, por: data.por, hora: hhmm(data.creado), estadoPrev: data.estado };
+    if (data.duplicado) return { tipo: 'dup', envio, por: data.por, hora: diaHora(data.creado), estadoPrev: data.estado };
     return { tipo: estadoEnvio === 'cancelado' ? 'cancelado' : 'ok', envio, lineas, aviso, cuenta: datos ? datos.account : null };
   }, [por]);
 
@@ -202,7 +205,7 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
     if (!envio) return { tipo: 'error', msg: /\d{6,}/.test(String(texto)) ? 'Este no es el código de envío. Probá con el otro código de la etiqueta.' : 'No reconozco ese código. Tiene que ser el número de envío.' };
     if (!por) return { tipo: 'error', msg: 'Primero elegí quién sos (arriba).' };
     const previo = porId.get(envio);
-    if (previo) return { tipo: 'dup', envio, por: previo.por, hora: hhmm(previo.creado), estadoPrev: previo.estado };
+    if (previo) return { tipo: 'dup', envio, por: previo.por, hora: diaHora(previo.creado), estadoPrev: previo.estado };
     const r = await crm({ ruta: 'lookup', ids: [envio], desc: true });
     if (!r || !r.ok) {
       if (r && r.error === 'limite') return { tipo: 'error', msg: 'Muchas consultas juntas. Esperá un minuto y reintentá.' };
@@ -283,7 +286,7 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
 
   const sinDatos = async (esFull) => {
     const c = sinDatosPend; setSinDatosPend(null);
-    if (esFull) { setUltimo({ tipo: 'devfull', envio: c.envio, t: Date.now() }); return; }
+    if (esFull) { setUltimo({ tipo: 'devfull', envio: c.envio, t: Date.now() }); setDevInicial({ envio: c.envio, t: Date.now() }); setTab('devoluciones'); return; }
     const r = await guardar(c.envio, null, c.origen, 'preparado');
     setUltimo({ ...r, t: Date.now() }); if (r.tipo === 'ok') recargar();
   };
@@ -326,14 +329,14 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
         {canceladas.length > 0 && (
           <div className="etq-banner canc" role="alert">
             <b>⚠ Se cancelaron después de escanearse: NO despachar</b>
-            {canceladas.map((id) => { const e = porId.get(id); return <div key={id} className="etq-fila"><span className="etq-env">{id}</span><span>{e ? e.por + ' · ' + hhmm(e.creado) : ''}</span></div>; })}
+            {canceladas.map((id) => { const e = porId.get(id); return <div key={id} className="etq-fila"><span className="etq-env">{id}</span><span>{e ? e.por + ' · ' + diaHora(e.creado) : ''}</span></div>; })}
           </div>
         )}
         {enCola > 0 && <div className="etq-banner cola" role="status">📶 {enCola} escaneo{enCola === 1 ? '' : 's'} guardado{enCola === 1 ? '' : 's'} sin conexión: se envían solos apenas vuelva internet.</div>}
         <div key={tab} className="dz-vista">
           {tab === 'escanear' && <Escanear por={por} escanear={escanear} ultimo={ultimo} hoyCant={deHoy.length} cerrarUltimo={() => setUltimo(null)} />}
           {tab === 'pendientes' && <Pendientes porId={porId} escaneos={escaneos} avisar={avisar} admin={admin} operario={operario} hoyCant={deHoy.length} />}
-          {tab === 'devoluciones' && <Devoluciones avisar={avisar} />}
+          {tab === 'devoluciones' && <Devoluciones avisar={avisar} inicial={devInicial} />}
           {tab === 'reclamos' && <Reclamos avisar={avisar} />}
           {tab === 'cortes' && <Cortes admin={admin} avisar={avisar} verMails={verMails} operario={operario} />}
           {tab === 'historico' && <Historico />}
@@ -359,8 +362,8 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
           <div className="dz-modal etq-cancel" role="dialog" aria-label="Etiqueta que el sistema no conoce">
             <h2 className="dz-h2">⚠ El sistema no conoce esta etiqueta</h2>
             <div className="etq-num">{sinDatosPend.envio}</div>
-            <div className="dz-muted">¿Es una <b>devolución de Full</b> (Mercado Libre nos devuelve mercadería de su depósito)? Esa <b>no va en el despacho</b>: se carga en <b>Devoluciones</b>.</div>
-            <button type="button" className="dz-btn dz-primary" onClick={() => sinDatos(true)}>📦 Es una devolución de Full</button>
+            <div className="dz-muted">¿Es una <b>DEVOLUCIÓN</b> (de Full o de Flex: mercadería que vuelve a nosotros)? Esa <b>no va en el despacho</b>: se carga en <b>Devoluciones</b>. Si es un paquete a nombre de alguien de la empresa (compra personal), tocá «Volver» y no lo escanees.</div>
+            <button type="button" className="dz-btn dz-primary" onClick={() => sinDatos(true)}>↩️ ES DEVOLUCIÓN: cargarla en Devoluciones</button>
             <button type="button" className="dz-btn dz-secondary" onClick={() => sinDatos(false)}>Es una venta nueva: guardarla igual</button>
             <button type="button" className="dz-link" onClick={() => setSinDatosPend(null)}>Volver</button>
           </div>
@@ -421,16 +424,17 @@ function Resultado({ r, cerrar }) {
     cancelado: { cls: 'warn', tit: '⚠ Cancelado confirmado' },
     dup: { cls: 'dup', tit: 'Ya estaba escaneada' },
     full: { cls: 'warn', tit: '📦 Es de FULL: no va en este despacho' },
-    devfull: { cls: 'warn', tit: '📦 Devolución de Full: NO va en el despacho' },
+    devfull: { cls: 'warn', tit: '↩️ ES DEVOLUCIÓN: NO va en el despacho' },
     cola: { cls: 'warn', tit: '📶 Guardada sin conexión' },
     error: { cls: 'err', tit: 'No se pudo' },
   };
   const t = tipos[r.tipo] || tipos.error;
   return (
     <div className={'etq-res ' + t.cls} role="status" onClick={cerrar}>
+      <button type="button" className="etq-res-x" aria-label="Cerrar" onClick={(e) => { e.stopPropagation(); cerrar(); }}>✕</button>
       <div className="etq-res-tit">{t.tit}</div>
       {r.envio && <div className="etq-num">{r.envio}</div>}
-      {r.tipo === 'dup' && <div className="etq-lineas">La escaneó {r.por} a las {r.hora}. No se suma de nuevo.{r.estadoPrev === 'cancelado' ? ' (estaba cancelada)' : ''}</div>}
+      {r.tipo === 'dup' && <div className="etq-lineas">La escaneó {r.por} {r.hora}. No se suma de nuevo.{r.estadoPrev === 'cancelado' ? ' (estaba cancelada)' : ''}</div>}
       {r.lineas && r.lineas.length > 0 && <div className="etq-lineas">{lineasTxt(r.lineas)}</div>}
       {r.aviso === 'sku_faltante' && <div className="etq-alerta">Falta el código (SKU) en Mercado Libre. Avisá a Diego.</div>}
       {r.aviso === 'sin_datos' && <div className="etq-alerta">Etiqueta nueva: el sistema todavía no la tiene. Quedó guardada igual.</div>}
@@ -487,6 +491,7 @@ export function Camara({ onLeer, onCerrar }) {
     <div className="etq-camara">
       {error ? <div className="dz-card dz-alerta">{error}</div> : <video ref={videoRef} playsInline muted className="etq-video" />}
       {!error && <div className="etq-mira" aria-hidden="true" />}
+      <button type="button" className="etq-cam-x" aria-label="Cerrar cámara" onClick={onCerrar}>✕</button>
       <button type="button" className="dz-btn dz-secondary" onClick={onCerrar}>Cerrar cámara</button>
     </div>
   );

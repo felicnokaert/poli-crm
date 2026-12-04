@@ -1442,6 +1442,23 @@ button.local-dollar:focus-visible{outline:2px solid var(--color-focus-border);ou
 .sales-bar-col.best .sales-bar-label { opacity: 1; font-weight: 700; }
 @media (max-width: 640px) { .sales-bars { height: 140px; } .sales-bar-value, .sales-bar-label { font-size: var(--fs-xs); } }
 @media (prefers-reduced-motion: reduce) { .sales-bar-fill { transition: none; } }
+/* 4/12: Ventas → Resumen. Dos colores: objetivo (gris azulado) y vendido (rojo de la marca). */
+.sales-sum-bars { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(3px, 1vw, 12px); height: 180px; margin: 8px 0 4px; padding-top: 6px; border-bottom: 1px solid var(--color-border-light); }
+.sales-sum-col { display: flex; flex-direction: column; align-items: stretch; height: 100%; min-width: 0; padding: 0; border: 0; background: none; cursor: pointer; color: inherit; font: inherit; border-radius: 8px; }
+.sales-sum-col:hover, .sales-sum-col:focus-visible { background: rgba(237, 28, 36, .05); outline: none; }
+.sales-sum-col:focus-visible { box-shadow: 0 0 0 2px var(--brand-red); }
+.sales-sum-col.picked { background: rgba(237, 28, 36, .08); }
+.sales-sum-pair { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 2px; }
+.sales-sum-bar { width: min(14px, 40%); border-radius: 4px 4px 1px 1px; transition: height .45s cubic-bezier(.2, .8, .2, 1); }
+.sales-sum-bar.goal, .sales-sum-dot.goal { background: #94a3b8; }
+.sales-sum-bar.sold, .sales-sum-dot.sold { background: #ed1c24; }
+.sales-sum-label { padding: 5px 0 4px; font-size: var(--fs-xs); text-align: center; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sales-sum-legend { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sales-sum-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-left: 6px; }
+.sales-sum-dot:first-child { margin-left: 0; }
+.sales-summary .sales-history-summary small { display: block; }
+@media (max-width: 640px) { .sales-sum-bars { height: 150px; gap: 2px; } .sales-sum-bar { width: 42%; } }
+@media (prefers-reduced-motion: reduce) { .sales-sum-bar { transition: none; } }
 
 /* Celular más compacto (Felipe, 24/10: "achicar los boxes, que no estén acumulados, no dan ganas de bajar tanto"):
    las tarjetas de números van de a dos, con menos aire y letra más chica, y los paneles ocupan menos alto. */
@@ -4643,3 +4660,16 @@ a.cobros-link { text-decoration: none; }
 .admin-question-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .admin-question-new summary { cursor: pointer; font-weight: 600; }
 .admin-question-new form { display: grid; gap: 8px; margin-top: 8px; }
+
+/* 04/12: Gerencia → Ventas por vendedor: barra por razón social (directa / Mercado Libre en amarillo / Shopify). */
+.ger-canal-razon { display: grid; gap: 10px; margin: 4px 0 12px; }
+.ger-canal-razon h3 { margin: 0; }
+.ger-canal-row { display: grid; gap: 4px; }
+.ger-canal-head { display: flex; justify-content: space-between; gap: 8px; }
+.ger-canal-bar { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: var(--color-border, #e5e5ea); }
+.ger-canal-seg { display: block; height: 100%; }
+.ger-canal-seg.is-directo, .ger-canal-dot.is-directo { background: #2563eb; }
+.ger-canal-seg.is-ml, .ger-canal-dot.is-ml { background: #facc15; }
+.ger-canal-seg.is-shopify, .ger-canal-dot.is-shopify { background: #16a34a; }
+.ger-canal-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--color-text-gray, #6b6c70); }
+.ger-canal-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }

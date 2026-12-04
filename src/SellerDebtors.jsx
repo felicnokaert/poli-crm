@@ -6,12 +6,12 @@ import { ExternalLink, Search } from "lucide-react";
 import { arToday } from "./ar-date.mjs";
 import { COMPANIES, companyLabel, money } from "./billing-view.mjs";
 import { STALE_DAYS, clientBalances, formatCuit, plural } from "./client-balances.mjs";
-import { NO_SELLER, SELLER_AGING, fichaFinder, sellerDebtors, sellerIdsFor, sellerName, sellerSummary } from "./seller-balances.mjs";
+import { NO_SELLER, SELLER_AGING, fichaFinder, itemUsd, sellerDebtors, sellerIdsFor, sellerName, sellerSummary } from "./seller-balances.mjs";
 import { NIVELES, cobranzaState, gestionKey, groupGestiones } from "./cobranza-reclamos.mjs";
 import { loadGestiones } from "./cobranza-data.js";
 import { NivelChip, ReclamoPanel } from "./CobranzaReclamos.jsx";
 import { loadLastPayments, loadSaldoCuits, loadSaldos, loadSellerNames } from "./seller-balances-data.js";
-import { BalanceAmounts, SaldosCorteNote } from "./BalanceDetail.jsx";
+import { SaldosCorteNote } from "./BalanceDetail.jsx";
 import { Pager, usePaged } from "./Pager.jsx";
 import { OfflineNotice } from "./StateNotice.jsx";
 
@@ -19,6 +19,9 @@ const SIZE = 25;
 const shortDate = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}` : "—");
 const digits = (text) => String(text || "").replace(/\D/g, "");
 const MINE = "mios";
+// 4/12 (Felipe): en Deudores todo en DÓLARES (cada comprobante en pesos al dólar de ese comprobante, como Contabilium arma
+// su cuenta corriente en U$S). Si un comprobante en pesos no trae dólar, se dice en vez de inventarlo.
+const usdText = (value, partial = false) => `${money(value, "USD")}${partial ? " + sin dólar" : ""}`;
 const ALL = "";
 
 function DebtorDetail({ row, cuit, payment, fichaId, contact, sender, names, showSeller, onOpenClient, cobranza, gestiones, gestionesMissing, supabase, email, fullName, canAuthorize, onSaved }) {
@@ -27,10 +30,10 @@ function DebtorDetail({ row, cuit, payment, fichaId, contact, sender, names, sho
       <p className="small balance-detail-head">
         <span><b>CUIT:</b> {cuit ? formatCuit(cuit) : "sin dato"}</span>
         <span><b>Último pago:</b> {payment ? `${shortDate(payment.fecha)} · ${money(payment.importe, payment.moneda)}` : "no figura en Cobros"}</span>
-        {row.usdEq && (row.debe.ARS || row.usdEqPartial) ? <span><b>Todo junto en dólares:</b> ≈ {money(row.usdEq, "USD")}{row.usdEqPartial ? " (falta el dólar de algún comprobante)" : ""}</span> : null}
+        {row.usdEqPartial ? <span className="balance-warn">Falta el dólar de algún comprobante en pesos: no se suma.</span> : null}
       </p>
-      {row.shared ? <p className="small balance-note">El cliente también debe comprobantes de otro comercial: en total debe <BalanceAmounts amounts={row.total} />.</p> : null}
-      {row.hasFavor ? <p className="small balance-note good">Tiene saldo a favor (<BalanceAmounts amounts={row.favor} tone="good" />): ya se descontó de lo más viejo; lo que queda a favor puede usarse en la próxima compra.</p> : null}
+      {row.shared ? <p className="small balance-note">El cliente también debe comprobantes de otro comercial: en total debe {money(row.totalUsd, "USD")}.</p> : null}
+      {row.hasFavor ? <p className="small balance-note good">Tiene saldo a favor ({money(row.favorUsd, "USD")}): ya se descontó de lo más viejo; lo que queda a favor puede usarse en la próxima compra.</p> : null}
       <div className="table-scroll"><table className="billing-table balance-items">
         <thead><tr><th scope="col">Comprobante</th><th scope="col">Fecha</th><th scope="col" className="num">Días</th>{showSeller ? <th scope="col">Comercial</th> : null}<th scope="col" className="num">Pendiente</th></tr></thead>
         <tbody>
@@ -40,7 +43,7 @@ function DebtorDetail({ row, cuit, payment, fichaId, contact, sender, names, sho
               <td data-label="Fecha" className="small">{shortDate(item.fecha)}</td>
               <td data-label="Días" className={`num${item.days > 60 ? " billing-due" : ""}`}>{item.days}</td>
               {showSeller ? <td data-label="Comercial" className="small">{sellerName(item.vendedor || NO_SELLER, names)}</td> : null}
-              <td data-label="Pendiente" className="num"><strong>{money(item.pendiente, item.currency)}</strong></td>
+              <td data-label="Pendiente" className="num"><strong>{itemUsd(item) === null ? "sin dólar" : money(itemUsd(item), "USD")}</strong></td>
             </tr>
           ))}
         </tbody>
@@ -129,7 +132,7 @@ export default function SellerDebtors({ supabase = null, email = "", fullName = 
   return (
     <section className="panel debtors">
       <div className="panel-head"><div><span className="eyebrow">Datos de Contabilium</span><h2>{seeAll ? "Deudores por comercial" : "Mis deudores"}</h2></div></div>
-      <p className="muted small">Clientes que deben comprobantes {seeAll ? "de cada comercial" : "hechos a tu nombre"} en Contabilium (facturas, notas de débito y ventas sin factura), ya descontadas sus notas de crédito y pagos de más: es la misma cuenta que Facturación → Saldos. Lo de Mercado Libre no cuenta. Tocá un cliente para ver qué debe, copiar el reclamo para WhatsApp y anotar qué respondió (la app no envía nada). El tono sube solo: ameno al principio; más firme si pasan los 30 días, si se reclamó varias veces o si no cumplió lo que prometió.</p>
+      <p className="muted small">Clientes que deben comprobantes {seeAll ? "de cada comercial" : "hechos a tu nombre"} en Contabilium (facturas, notas de débito y ventas sin factura), ya descontadas sus notas de crédito y pagos de más: es la misma cuenta que Facturación → Saldos. Todo en dólares: lo facturado en pesos se pasa al dólar de cada comprobante. Lo de Mercado Libre no cuenta. Tocá un cliente para ver qué debe, copiar el reclamo para WhatsApp y anotar qué respondió (la app no envía nada). El tono sube solo: ameno al principio; más firme si pasan los 30 días, si se reclamó varias veces o si no cumplió lo que prometió.</p>
       <SaldosCorteNote />
       {seeAll ? (
         <div className="billing-filters">
@@ -142,14 +145,12 @@ export default function SellerDebtors({ supabase = null, email = "", fullName = 
       ) : null}
       {mineMissing ? <p className="form-notice">Tu cuenta todavía no está unida a un vendedor de Contabilium. Pedile a un administrador que cargue tu mail en Datos → Contabilium → Vendedores.</p> : null}
       <div className="metric-grid billing-totals balance-cards">
-        <article className="metric-card"><span>Por cobrar en dólares</span><strong>{money(totals.debe.USD, "USD")}</strong></article>
-        <article className="metric-card"><span>Por cobrar en pesos</span><strong>{money(totals.debe.ARS, "ARS")}</strong></article>
-        <article className="metric-card"><span>Todo junto en dólares</span><strong>≈ {money(totals.usdEq, "USD")}</strong><small>{plural(totals.clientes, "cliente", "clientes")}{totals.partial ? " · falta el dólar de algún comprobante" : ""}</small></article>
+        <article className="metric-card"><span>Por cobrar (en dólares)</span><strong>{money(totals.usdEq, "USD")}</strong><small>{plural(totals.clientes, "cliente", "clientes")}{totals.partial ? " · falta el dólar de algún comprobante en pesos" : ""}</small></article>
       </div>
       <div className="debtor-aging" role="group" aria-label="Antigüedad de la deuda">
         {SELLER_AGING.map(([key, label]) => (
           <button key={key} type="button" className={`debtor-aging-chip aging-${key}${aging === key ? " selected" : ""}`} aria-pressed={aging === key} onClick={() => setAging(aging === key ? "" : key)}>
-            <span>{label}</span><strong>≈ {money(totals.aging[key], "USD")}</strong><small>{plural(totals.agingCount[key], "cliente", "clientes")}</small>
+            <span>{label}</span><strong>{money(totals.aging[key], "USD")}</strong><small>{plural(totals.agingCount[key], "cliente", "clientes")}</small>
           </button>
         ))}
       </div>
@@ -182,7 +183,7 @@ export default function SellerDebtors({ supabase = null, email = "", fullName = 
                     <NivelChip state={states.get(row.key)} />
                     {row.stale ? <small className="balance-warn" title="Hay saldos que no se volvieron a leer de Contabilium en los últimos días">⚠ sin verificar</small> : null}
                   </span>
-                  <BalanceAmounts amounts={row.debe} />
+                  <span className="balance-amounts"><strong>{usdText(row.usdEq, row.usdEqPartial)}</strong></span>
                   <span className="balance-chevron" aria-hidden="true">{isOpen ? "▾" : "▸"}</span>
                 </button>
                 {isOpen ? <DebtorDetail row={row} cuit={cuit} payment={payments.get(digits(cuit))} fichaId={fichaId} contact={contact} sender={sender} names={sellerInfo.names} showSeller={seeAll && pick !== MINE && row.sellers.length > 1} onOpenClient={onOpenClient} cobranza={states.get(row.key)} gestiones={grouped.get(gestionKey(row.company, row.clienteId)) || []} gestionesMissing={gestiones.missing} supabase={supabase} email={email} fullName={fullName} canAuthorize onSaved={savedGestion} /> : null}

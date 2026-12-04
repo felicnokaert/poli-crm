@@ -7,7 +7,7 @@ import { GERENCIA_TAB_KEY } from "./gerencia-tabs.mjs";
 import { money } from "./billing-view.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { CANALES, PERIOD_TYPES, SELLER_NOTES, companyName, defaultPick, monthSeries, pctChange, periodGaps, periodOptions, previousPeriod, resolvePeriod, saldosResumen, sellerDirectory, summarizeSalesRows, tesoreria } from "./gerencia-model.mjs";
-import { GOAL_DIMS, RAZONES, assignmentsMap, attributeRows, boardTotals, complianceLines, dimValues, goalKey, sellerBoard, sellerGoals } from "./gerencia-vendedores.mjs";
+import { GOAL_DIMS, RAZONES, assignmentsMap, attributeRows, boardTotals, canalesPorRazon, complianceLines, dimValues, goalKey, sellerBoard, sellerGoals } from "./gerencia-vendedores.mjs";
 import { loadCoverage, loadDollarRate, loadGerenciaConfig, loadHistorico, loadSaldos, loadTeamUsers, loadVendedoresBoard, loadVentasMensual, loadVentasResumen, saveGerenciaConfig } from "./gerencia-data.js";
 import { useRecibos } from "./RecibosNativo.jsx";
 
@@ -370,6 +370,27 @@ function BreakdownList({ title, map }) {
   );
 }
 
+// 04/12 (Felipe): por razón social, la venta directa y la de Mercado Libre (amarillo) y Shopify, en USD y %.
+function CanalesPorRazon({ rows = [] }) {
+  if (!rows.length) return null;
+  return (
+    <div className="ger-canal-razon">
+      <h3 className="small">Por razón social: venta directa y Mercado Libre</h3>
+      {rows.map((row) => (
+        <div key={row.id} className="ger-canal-row">
+          <div className="ger-canal-head"><strong>{row.label}</strong><span className="num">{money(row.total, "USD")}</span></div>
+          <div className="ger-canal-bar" role="img" aria-label={row.parts.map((part) => `${part.name} ${part.pct} %`).join(", ")}>
+            {row.parts.filter((part) => part.pct > 0).map((part) => <span key={part.canal} className={`ger-canal-seg is-${part.canal}`} style={{ width: `${Math.max(part.pct, 1.5)}%` }} />)}
+          </div>
+          <div className="ger-canal-legend small">
+            {row.parts.map((part) => <span key={part.canal}><i className={`ger-canal-dot is-${part.canal}`} />{part.name}: {money(part.usd, "USD")} ({part.pct.toLocaleString("es-AR")} %)</span>)}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function GerenciaVendedores({ supabase = null, today = arToday() }) {
   const [pick, setPick] = useState(0);
   const period = useMemo(() => { const [type, index] = SELLER_PICKS[pick]; return resolvePeriod(defaultPick(type, today, index), today); }, [pick, today]);
@@ -384,7 +405,7 @@ export function GerenciaVendedores({ supabase = null, today = arToday() }) {
     const isSeller = (id) => directory.get(String(id))?.isSeller === true;
     const rows = attributeRows(data.rows, { isSeller, assignments: assignmentsMap(data.assignments.rows) });
     const list = sellerBoard(rows, directory);
-    return { list, totals: boardTotals(list), directory, mlUsd: data.mlUsd, assignmentsMissing: data.assignments.missing, source: data.source };
+    return { list, totals: boardTotals(list), directory, mlUsd: data.mlUsd, canales: canalesPorRazon(data.canalRows || []), assignmentsMissing: data.assignments.missing, source: data.source };
   }, [raw.data, config.data, config.loading]);
   if (!supabase) return <OfflineNotice what="El reporte de ventas por vendedor" />;
   const meses = config.data?.meses || {};
@@ -397,6 +418,7 @@ export function GerenciaVendedores({ supabase = null, today = arToday() }) {
       </div>
       {raw.error ? <p className="form-notice">No se pudieron leer las ventas: {raw.error}</p> : raw.loading || !board ? <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div> : !board.list.length ? <p className="muted small">Sin ventas en el período.</p> : (
         <>
+          <CanalesPorRazon rows={board.canales} />
           <p className="small"><strong>Total venta directa:</strong> {money(board.totals.usd, "USD")}{board.mlUsd ? <span className="muted"> · Mercado Libre aparte: {money(board.mlUsd, "USD")}</span> : null}</p>
           <div className="table-scroll"><table className="sales-history-table gerencia-table gerencia-sellers">
             <thead><tr><th scope="col">Vendedor</th><th scope="col" className="num">Total</th>{companies.map(([id, label]) => <th key={id} scope="col" className="num">{label}</th>)}<th scope="col">Cumplimiento del objetivo</th><th scope="col" className="num">Clientes</th></tr></thead>

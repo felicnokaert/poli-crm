@@ -96,6 +96,12 @@ export function useRrhhData(supabase, enabled = true) {
       setStatus({ loading: false, error: `No se pudieron leer las licencias: ${error.message || error}`, missing: false, licenciasMissing: false });
       return;
     }
+    // Catálogo de prendas (migración 20261204_rrhh_legajo_datos.sql): sin la tabla se usa el de fábrica.
+    next.prendas = [];
+    try {
+      const { data: rows, error } = await supabase.from("rrhh_prendas").select("*").order("orden", { ascending: true, nullsFirst: false }).limit(500);
+      if (!error) next.prendas = rows || [];
+    } catch { /* sin catálogo: el de fábrica */ }
     setData(next);
     setStatus({ loading: false, error: "", missing: false, licenciasMissing });
   }, [supabase, enabled]);
@@ -152,6 +158,13 @@ export function useRrhhData(supabase, enabled = true) {
       (current, rows) => ({ ...current, indumentaria: upsertBy(current.indumentaria, rows || [clean], "id") }));
   }, [supabase, run]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const savePrenda = useCallback(async (row) => {
+    const by = await who();
+    const clean = row.id ? row : { ...row, created_by: by };
+    return run(() => (clean.id ? supabase.from("rrhh_prendas").update(clean).eq("id", clean.id).select() : supabase.from("rrhh_prendas").insert(clean).select()),
+      (current, rows) => ({ ...current, prendas: upsertBy(current.prendas || [], rows || [clean], "id") }));
+  }, [supabase, run]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const saveLicencia = useCallback(async (row) => {
     const by = await who();
     const clean = row.id ? row : { ...row, created_by: by };
@@ -166,7 +179,7 @@ export function useRrhhData(supabase, enabled = true) {
       (current, rows) => ({ ...current, licencias: upsertBy(current.licencias, rows?.length ? rows : [{ id, ...patch }], "id") }));
   }, [supabase, run]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { ...data, status, reload: load, saveLegajo, saveVacacion, resolverVacacion, saveSaldo, saveIndumentaria, saveLicencia, resolverLicencia };
+  return { ...data, status, reload: load, saveLegajo, saveVacacion, resolverVacacion, saveSaldo, saveIndumentaria, savePrenda, saveLicencia, resolverLicencia };
 }
 
 export function upsertBy(list = [], rows = [], key = "id") {

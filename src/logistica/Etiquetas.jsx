@@ -34,6 +34,7 @@ const LS_COLA = 'etq_cola';
 const TIPOS_ENVIO = { self_service: 'Flex', cross_docking: 'Colecta', drop_off: 'Punto de despacho', xd_drop_off: 'Punto de despacho', fulfillment: 'Full' };
 export const tipoEnvio = (t) => TIPOS_ENVIO[t] || '';
 const pad = (n) => String(n).padStart(2, '0');
+const DIAS_CORTOS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 /* fecha límite de despacho que manda Mercado Libre (vía CRM): texto y urgencia */
 export function limiteDespacho(iso, ahora = Date.now()) {
   if (!iso) return null;
@@ -82,9 +83,15 @@ async function cargarPersonas() {
   } catch (e) { return PERSONAS_FALLBACK; }
 }
 
+/* 4/12 (Felipe): «Hecho» muestra la SEMANA (desde el lunes); lo anterior lo busca Diego en el Drive. */
+export function inicioSemana(ahora = new Date()) {
+  const d = new Date(ahora); d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d;
+}
 async function cargarEscaneos() {
-  const desde = new Date(Date.now() - 3 * 86400000).toISOString();
-  const { data, error } = await supabase.from('etq_escaneos').select('envio,por,creado,estado,cuenta,lineas,aviso,origen,deposito').gte('creado', desde).order('creado', { ascending: false }).limit(1000);
+  const desde = new Date(Math.min(Date.now() - 3 * 86400000, inicioSemana().getTime())).toISOString();
+  const { data, error } = await supabase.from('etq_escaneos').select('envio,por,creado,estado,cuenta,lineas,aviso,origen,deposito').gte('creado', desde).order('creado', { ascending: false }).limit(3000);
   if (error) throw error;
   // 02/12: un solo nombre por preparador (lista de operarios), sin reescribir lo guardado
   return (data || []).map((e) => ({ ...e, por: nombreOperario(e.por) }));
@@ -325,7 +332,7 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
         {enCola > 0 && <div className="etq-banner cola" role="status">📶 {enCola} escaneo{enCola === 1 ? '' : 's'} guardado{enCola === 1 ? '' : 's'} sin conexión: se envían solos apenas vuelva internet.</div>}
         <div key={tab} className="dz-vista">
           {tab === 'escanear' && <Escanear por={por} escanear={escanear} ultimo={ultimo} hoyCant={deHoy.length} cerrarUltimo={() => setUltimo(null)} />}
-          {tab === 'pendientes' && <Pendientes porId={porId} escaneos={escaneos} avisar={avisar} admin={admin} operario={operario} />}
+          {tab === 'pendientes' && <Pendientes porId={porId} escaneos={escaneos} avisar={avisar} admin={admin} operario={operario} hoyCant={deHoy.length} />}
           {tab === 'devoluciones' && <Devoluciones avisar={avisar} />}
           {tab === 'reclamos' && <Reclamos avisar={avisar} />}
           {tab === 'cortes' && <Cortes admin={admin} avisar={avisar} verMails={verMails} operario={operario} />}
@@ -540,7 +547,7 @@ function usePendientesCrm(porId) {
   return { datos, err, act, cargar, descs, actualizando };
 }
 
-function Pendientes({ porId, escaneos, avisar, admin = null, operario = false }) {
+function Pendientes({ porId, escaneos, avisar, admin = null, operario = false, hoyCant = 0 }) {
   const { datos, err, act, cargar, descs, actualizando } = usePendientesCrm(porId);
   const [filtroTipo, setFiltroTipo] = useState('');
   // 02/12 (Felipe): filtros por cuenta y por preparador, que valen para la lista y para «Qué falta preparar».
@@ -567,7 +574,6 @@ function Pendientes({ porId, escaneos, avisar, admin = null, operario = false })
   const faltan = buscarPendientes(filtrarEnvios(todasFaltan.map(conLineas), filtros, ubic), busca, descs);
   const paraPreparar = filtrarEnvios(reales.map(conLineas), { tipo: filtroTipo, cuenta: filtroCuenta }, ubic);
   const vencidas = todasFaltan.filter((s) => limiteDespacho(s.dispatch_by)?.nivel === 'vencido').length;
-  const hechas = reales.length - todasFaltan.length;
   const sinSku = [...(datos || []).filter((s) => (s.lines || []).some((l) => !l.sku && opcionesSku(l).length < 2)), ...escaneos.filter((e) => e.aviso === 'sku_faltante').map((e) => ({ id: e.envio, lines: e.lineas, cuenta: e.cuenta }))];
   const vistos = new Set(); const alertasSku = sinSku.filter((s) => (vistos.has(s.id) ? false : (vistos.add(s.id), true)));
 
@@ -582,7 +588,7 @@ function Pendientes({ porId, escaneos, avisar, admin = null, operario = false })
       {!datos ? (err ? null : <div className="dz-centro-bloque"><Splash texto="Consultando pendientes" /></div>) : (<>
       <div className="etq-resumen">
         <div className="dz-metric etq-m"><div className="etq-m-n">{todasFaltan.length}</div><div className="dz-label">Pendientes</div></div>
-        <div className="dz-metric etq-m"><div className="etq-m-n ok">{hechas}</div><div className="dz-label">Ya escaneadas</div></div>
+        <div className="dz-metric etq-m"><div className="etq-m-n ok">{hoyCant}</div><div className="dz-label">Escaneadas hoy</div></div>
       </div>
       <button type="button" className={'dz-btn etq-btn-preparar' + (verPreparar ? '' : ' dz-secondary')} aria-expanded={verPreparar} onClick={() => setVerPreparar((v) => !v)}>{verPreparar ? '← Volver a la lista de pendientes' : '📋 Qué falta preparar'}</button>
       <div className="etq-filtros">
@@ -838,18 +844,32 @@ function Historial({ por, canceladas, escaneos, admin, recargar, avisar, escanea
     if (data === true) { avisar('Deshecho.'); recargar(); } else avisar('Ya pasaron más de 10 minutos: pedile a un administrador.', true);
   };
 
-  const lista = escaneos.filter((e) => !filtro || e.envio.includes(filtro) || (e.por || '').toLowerCase().includes(filtro.toLowerCase()));
-  const listaPag = usePaged(lista, 25, filtro);
+  // 4/12 (Felipe: arriba decía 34 y en Hecho había 5): Hecho = la semana, con «Hoy» y «Semana» contados igual que el
+  // número de Pendientes («Escaneadas hoy»). Lo anterior al lunes queda en el Drive (Reporte en vivo).
+  const [periodo, setPeriodo] = useState('semana');
+  const hoy0 = new Date(); hoy0.setHours(0, 0, 0, 0);
+  const lunes = inicioSemana();
+  const semana = escaneos.filter((e) => new Date(e.creado) >= lunes);
+  const deHoy = semana.filter((e) => new Date(e.creado) >= hoy0);
+  const base = periodo === 'hoy' ? deHoy : semana;
+  const lista = base.filter((e) => !filtro || e.envio.includes(filtro) || (e.por || '').toLowerCase().includes(filtro.toLowerCase()));
+  const listaPag = usePaged(lista, 25, filtro + periodo);
+  const cuando = (iso) => { const d = new Date(iso); return (d >= hoy0 ? '' : DIAS_CORTOS[d.getDay()] + ' ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + ' · ') + hhmm(iso); };
   return (
     <div className="dz-wrap etq-pad0">
       <div className="etq-admin-fila">
         <input className="dz-inp" placeholder="Buscar por número o nombre" aria-label="Buscar" value={filtro} onChange={(e) => setFiltro(e.target.value)} />
       </div>
-      {!lista.length ? <div className="dz-vacio">Todavía no hay escaneos.</div> : (
+      <div className="dz-chips" role="group" aria-label="Período">
+        <button type="button" className={'dz-chip dz-chip-sm' + (periodo === 'hoy' ? ' on' : '')} onClick={() => setPeriodo('hoy')}>Hoy · {deHoy.length}</button>
+        <button type="button" className={'dz-chip dz-chip-sm' + (periodo === 'semana' ? ' on' : '')} onClick={() => setPeriodo('semana')}>Esta semana · {semana.length}</button>
+      </div>
+      <div className="dz-muted etq-hecho-nota">Desde el lunes. Lo anterior está en el Drive (Reporte en vivo).</div>
+      {!lista.length ? <div className="dz-vacio">{filtro ? 'No hay escaneos con ese número o nombre.' : periodo === 'hoy' ? 'Todavía no hay escaneos hoy.' : 'Todavía no hay escaneos esta semana.'}</div> : (
         <div className="dz-lista">
           {listaPag.rows.map((e) => (
             <div key={e.envio} className={'dz-card etq-item' + (e.estado === 'cancelado' || canceladas.includes(e.envio) ? ' canc' : '')}>
-              <div className="etq-item-top"><span className="etq-env">{e.envio}</span><span className="etq-meta">{e.por} · {hhmm(e.creado)}{e.estado === 'cancelado' ? ' · CANCELADO' : ''}</span></div>
+              <div className="etq-item-top"><span className="etq-env">{e.envio}</span><span className="etq-meta">{e.por} · {cuando(e.creado)}{e.estado === 'cancelado' ? ' · CANCELADO' : ''}</span></div>
               <div>{e.cuenta && <span className="etq-emp">{e.cuenta}</span>} {e.deposito && <span className="etq-emp">{e.deposito}</span>}</div>
               <Publicaciones lineas={e.lineas} sinLink={operario} />
               {e.aviso === 'sku_faltante' && <div className="etq-alerta">Falta el código (SKU) en Mercado Libre</div>}

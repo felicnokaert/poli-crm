@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { conFamilias, conUbicacionSku, csvPreparar, ordenar, porPreparador, queFaltaPreparar, ubicacionDe, ubicacionesDe } from '../src/logistica/preparar.mjs';
+import { conFamilias, conUbicacionSku, csvPreparar, ordenar, porPreparador, queFaltaPreparar, ubicacionDe, ubicacionesDe , esAtrasada, arrastreDesde } from '../src/logistica/preparar.mjs';
 
 const ubic = ubicacionesDe({
   skus: { '3m-6001-1': { prep: 'jere', zona: 'p', pasillo: '1' }, 'SP-PU-750-1': { prep: 'FACU', zona: 'A', pasillo: '2' }, 'KT-PS-810ML-1': { prep: 'FACU' } },
@@ -97,4 +97,18 @@ test('2/12: los filtros de Qué falta preparar filtran de verdad (preparador, zo
   assert.deepEqual(buscarPendientes(envios, 'sp-pu').map((s) => s.id), ['45000000002']);
   assert.deepEqual(buscarPendientes(envios, '0002').map((s) => s.id), ['45000000002']);
   assert.equal(buscarPendientes(envios, '  ').length, 2);
+});
+
+test('atrasada: lo que entró después del último corte del día hábil anterior es de hoy; con fecha límite manda ML', () => {
+  const hoy = '2026-12-04'; // viernes
+  assert.equal(esAtrasada({ date_created: '2026-12-03T22:53:00-03:00' }, hoy), false); // después de las 14 del jueves → corte de las 8
+  assert.equal(esAtrasada({ date_created: '2026-12-03T14:01:00-03:00' }, hoy), false);
+  assert.equal(esAtrasada({ date_created: '2026-12-03T11:13:00-03:00' }, hoy), true);
+  assert.equal(esAtrasada({ date_created: '2026-12-03T11:13:00-03:00', dispatch_by: '2026-12-04T12:00:00-03:00' }, hoy), false); // ML da hasta hoy
+  assert.equal(esAtrasada({ date_created: '2026-12-03T23:00:00-03:00', dispatch_by: '2026-12-03T21:00:00-03:00' }, hoy), true); // límite ayer
+  // lunes: cuenta desde el viernes 14:00
+  assert.equal(esAtrasada({ date_created: '2026-12-05T10:00:00-03:00' }, '2026-12-07'), false); // sábado
+  assert.equal(esAtrasada({ date_created: '2026-12-04T15:00:00-03:00' }, '2026-12-07'), false); // viernes tarde
+  assert.equal(esAtrasada({ date_created: '2026-12-04T09:00:00-03:00' }, '2026-12-07'), true);
+  assert.equal(arrastreDesde('2026-12-07'), Date.parse('2026-12-04T14:00:00-03:00'));
 });

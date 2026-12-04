@@ -27,6 +27,7 @@ import { assistantAi } from '../lib/assistant-ai.mjs';
 import { appReportsAdmin } from '../lib/app-reports.mjs';
 import { appFirmaAdmin, publicKeyHandler } from '../lib/app-firma.mjs';
 import { adminQuestionsAdmin } from '../lib/admin-questions.mjs';
+import { avisoDeudasAdmin, avisoDeudasCron } from '../lib/aviso-deudas.mjs';
 import { asHolidays, companyDaysAdmin, readCompanyDays } from '../lib/company-days.mjs';
 import { roleAccessAdmin } from '../lib/role-access.mjs';
 import { gerenciaConfigAdmin } from '../lib/gerencia-config.mjs';
@@ -126,6 +127,8 @@ const CRONS = {
   'tiempo-real': realtimeCron,
   'trello-plan': trelloPlanCron,
   'gmail-envios': gmailAutoSendCron,
+  // 04/12: aviso quincenal a comerciales con sus clientes que deben (días 1 y 16; solo si está prendido).
+  'aviso-deudas': avisoDeudasCron,
   // 21/11: entrenamiento intensivo del asistente (hasta el 25/11), una tanda por horario.
   'entrenamiento-1': trainingCron,
   'entrenamiento-2': trainingCron,
@@ -198,6 +201,8 @@ export default async function handler(request, response) {
     : action === 'gerencia-config' ? await gerenciaConfigAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     // 04/12: Facturación → Preguntas para administración (lib/admin-questions.mjs).
     : action === 'admin-questions' ? await adminQuestionsAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
+    // 04/12: aviso quincenal a comerciales y sus respuestas («¿por qué no pagó?»), lib/aviso-deudas.mjs.
+    : action === 'aviso-deudas' ? await avisoDeudasAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'company-days' ? await companyDaysAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'whatsapp-auto' ? await whatsappAutoAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'automation-pause' ? await automationPauseAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })

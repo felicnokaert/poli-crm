@@ -3738,6 +3738,11 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .fichero-reglas p { grid-column: 1 / -1; }
 .fichero-reglas label { display: grid; gap: 4px; font-size: var(--fs-sm); }
 .fichero-reglas input { min-height: 44px; }
+.fichero-reglas .fichero-check { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+.fichero-reglas .fichero-check input { min-height: 0; width: 18px; height: 18px; }
+.fichero-botones { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.fichero-abrir { background: none; border: 0; padding: 0; text-align: left; color: inherit; cursor: pointer; display: grid; gap: 2px; }
+.fichero-detalle { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; }
 
 /* 03/12 (Yuliani): tablero de reposición de Full */
 .full-tablero { display: grid; gap: 12px; }

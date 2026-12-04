@@ -5,7 +5,7 @@ import CommissionFloorPanel from './CommissionFloorPanel.jsx';
 import { blankSale, computeGoalProgress, duplicateSale, GOAL_METRICS, netAmountInArs, normalizedSale, pointOfSaleMapFrom, quarterKey, saleCommission, salesToCsv, unitByCuitFrom, unitsMapFrom, commissionFloorMonths, saleCommissionWithFloor, freezeClosedMonths, netAmountInUsd, normalizeCommissionFloor } from './sales-model.mjs';
 import { FAMILIES } from './families.mjs';
 import { useConfirm } from './ConfirmDialog';
-import { SalesHistory } from './SalesHistory.jsx';
+import { SalesSummary } from './SalesSummary.jsx';
 import PriceMemory from './PriceMemory';
 import { SALES_TABS, visibleTabs } from './screen-tabs.mjs';
 
@@ -207,7 +207,7 @@ function GoalsPanel({ goals, sales, businessUnits, currentMonth, currentQuarter,
   );
 }
 
-function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onChangeCommissionFloor, onSaveGoal, onDeleteGoal, onSaveBusinessUnit, onDeleteBusinessUnit, onSave, onSaveMany, onDelete, onDeleteMany , settingsExtra = null, allowsTab = null, mostrador = null, deudores = null, comisiones = null}) {
+function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onChangeCommissionFloor, onSaveGoal, onDeleteGoal, onSaveBusinessUnit, onDeleteBusinessUnit, onSave, onSaveMany, onDelete, onDeleteMany , settingsExtra = null, allowsTab = null, deudores = null}) {
   const currentMonth = new Date().toISOString().slice(0, 7);
   const units = unitsMapFrom(businessUnits);
   const unitNames = Object.keys(units);
@@ -328,10 +328,9 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
     setBulkSelected((current) => current.includes(rowId) ? current.filter((id) => id !== rowId) : [...current, rowId]);
   }
 
-  const [pickedSalesTab, setSalesTab] = useState('ventas');
+  const [pickedSalesTab, setSalesTab] = useState('resumen');
   // 03/12: cada pestaña es un permiso de «Qué ve» (src/screen-tabs.mjs).
-  // 4/12: «Comisiones» solo si quien mira puede verlas (además del tilde, lo controla la base: comisiones = null).
-  const salesTabs = visibleTabs(SALES_TABS, allowsTab).filter((tab) => tab.id !== 'comisiones' || comisiones);
+  const salesTabs = visibleTabs(SALES_TABS, allowsTab);
   const salesTab = salesTabs.some((tab) => tab.id === pickedSalesTab) ? pickedSalesTab : salesTabs[0]?.id || '';
   function saveBulkSelected() {
     const toSave = bulkDrafts.filter((row) => bulkSelected.includes(row.rowId)).map((row) => normalizedSale(row, units));
@@ -346,16 +345,18 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
     setBulkSelected((current) => current.filter((id) => id !== rowId));
   }
 
-  // 1/12 (revisión de UX): Ventas en dos pestañas. «Ventas» = registrar, la lista, el gráfico y los objetivos;
-  // «Ajustes de ventas» = unidades de negocio, piso de comisión y metas semanales (la configuración).
+  // 4/12 (Felipe): «Resumen» = gráfico de ventas contra objetivos por mes; «Ventas» = registrar, la lista y la memoria
+  // de precios; «Objetivos» = objetivos, unidades de negocio, piso de comisión y metas semanales.
+  const goalsList = Array.isArray(goals) ? goals : [];
+  const openMonth = (key) => { setPeriodMode('month'); setMonth(key); if (salesTabs.some((tab) => tab.id === 'ventas')) setSalesTab('ventas'); };
   return <div className="content-stack">
     <div className="segmented sales-tabs" role="tablist" aria-label="Ventas">
       {salesTabs.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={salesTab === tab.id} className={salesTab === tab.id ? 'selected' : ''} onClick={() => setSalesTab(tab.id)}>{tab.label}{tab.id === 'ajustes' && !unitNames.length ? ' · falta tu unidad' : ''}</button>)}
     </div>
-    {salesTab === 'mostrador' && mostrador}
+    {salesTab === 'resumen' && <SalesSummary sales={items} goals={goalsList} units={units} fallbackRate={usdRate} onPickMonth={openMonth} onEditGoals={salesTabs.some((tab) => tab.id === 'ajustes') ? () => setSalesTab('ajustes') : null}/>}
     {salesTab === 'deudores' && deudores}
-    {salesTab === 'comisiones' && comisiones}
     {salesTab === 'ajustes' && <>
+    <GoalsPanel goals={goalsList} sales={items} businessUnits={businessUnits} currentMonth={currentMonth} currentQuarter={currentQuarter} onSaveGoal={onSaveGoal} onDeleteGoal={onDeleteGoal}/>
     <BusinessUnitsPanel businessUnits={businessUnits} onSave={(unit) => { const frozen = freezeClosedMonths(commissionFloor, units, { firstMonth: firstSaleMonth }); if (frozen !== commissionFloor) onChangeCommissionFloor?.(frozen); return onSaveBusinessUnit(unit); }} onDelete={onDeleteBusinessUnit}/>
     <CommissionFloorPanel floor={commissionFloor} units={units} months={floorMonths} month={month} firstMonth={firstSaleMonth} onChange={(next) => onChangeCommissionFloor?.(next)}/>
     {settingsExtra}
@@ -373,7 +374,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
       {!unitNames.length && (
         <div className="form-notice sales-unit-notice" role="status">
           <p><strong>«Registrar venta» y «Subir PDF» se activan cuando cargues tu unidad de negocio</strong> (CUIT, comisión y puntos de venta). Si no tenés esos datos, pedíselos a un administrador.</p>
-          {salesTabs.some((tab) => tab.id === 'ajustes') && <button type="button" className="secondary" onClick={() => setSalesTab('ajustes')}>Ir a Ajustes de ventas</button>}
+          {salesTabs.some((tab) => tab.id === 'ajustes') && <button type="button" className="secondary" onClick={() => setSalesTab('ajustes')}>Ir a Objetivos</button>}
         </div>
       )}
       <div className="panel-head">
@@ -443,13 +444,6 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
         </div>
       ))}{!filtered.length && <div className="empty-opportunities"><ReceiptText/><p>No hay ventas registradas en este período.</p></div>}</div>
     </section>
-    <SalesHistory sales={items} goals={Array.isArray(goals) ? goals : []} units={units} unitNames={unitNames} onPickPeriod={(mode, key) => {
-      if (mode === 'month') { setPeriodMode('month'); setMonth(key); }
-      else if (mode === 'quarter') { setPeriodMode('quarter'); setQuarter(key); }
-      else { setPeriodMode('all'); }
-      document.getElementById('ventas-realizadas')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-    }}/>
-    <GoalsPanel goals={Array.isArray(goals) ? goals : []} sales={items} businessUnits={businessUnits} currentMonth={currentMonth} currentQuarter={currentQuarter} onSaveGoal={onSaveGoal} onDeleteGoal={onDeleteGoal}/>
     <PriceMemory sales={items} />
     </>}
     {editing && (

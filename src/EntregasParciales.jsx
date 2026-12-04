@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Pager, usePaged } from "./Pager.jsx";
-import { cerrarSolos, DIAS_CIERRE_SOLO, nombreDeMail, vendedoresDeCliente, vendedorInicial, misClavesVendedor, clienteDelVendedor, opcionesVendedor, etiquetaVendedor, VENDEDOR_TODOS, VENDEDOR_MIOS, conciliar, vinculosSugeridos, porRemito, vinculosDelRemito, planAsociacion, motivoSinConfirmar, DESDE_PARCIALES, resumenCliente, vinculosRetiro, historialCliente, puedeVerMontos } from "./entregas-parciales.mjs";
+import { cerrarSolos, clientesParaInicio, DIAS_CIERRE_SOLO, nombreDeMail, vendedoresDeCliente, vendedorInicial, misClavesVendedor, clienteDelVendedor, opcionesVendedor, etiquetaVendedor, VENDEDOR_TODOS, VENDEDOR_MIOS, conciliar, vinculosSugeridos, porRemito, vinculosDelRemito, planAsociacion, motivoSinConfirmar, DESDE_PARCIALES, resumenCliente, vinculosRetiro, historialCliente, puedeVerMontos } from "./entregas-parciales.mjs";
 import { useConfirm } from "./ConfirmDialog.jsx";
 
 const shortDate = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}` : "—");
@@ -116,11 +116,12 @@ async function cargar(supabase, desde) {
   return { facturas, remitos, vinculos, guardar, dir, porCliente };
 }
 
-/** Para Inicio (02/12): clientes con pendiente de hace más de 30 días (semáforo rojo), el más viejo primero. Sin montos. */
-export async function pendientesViejos(supabase) {
+/** Para Inicio (02/12): clientes con pendiente de hace más de 30 días (semáforo rojo), el más viejo primero. Sin montos.
+ *  4/12: por comercial (clientesParaInicio): todos = administradores y gerencia; el resto, solo sus clientes. */
+export async function pendientesViejos(supabase, { email = "", todos = true } = {}) {
   const datos = await cargar(supabase, DESDE_DEFAULT);
   const res = cerrarSolos(conciliar({ facturas: datos.facturas, remitos: datos.remitos, vinculos: datos.vinculos.filter((v) => v.factura_id) }));
-  return res.clientes.map((c) => ({ cliente: c.cliente || c.cuit, ...resumenCliente(c) })).filter((x) => x.semaforo === "rojo").sort((a, b) => b.diasPendiente - a.diasPendiente).map((x) => ({ cliente: x.cliente, dias: x.diasPendiente, pendiente: x.pendiente }));
+  return clientesParaInicio(res.clientes, { email, todos, dir: datos.dir, porCliente: datos.porCliente }).map((c) => ({ cliente: c.cliente || c.cuit, ...resumenCliente(c) })).filter((x) => x.semaforo === "rojo").sort((a, b) => b.diasPendiente - a.diasPendiente).map((x) => ({ cliente: x.cliente, dias: x.diasPendiente, pendiente: x.pendiente }));
 }
 
 /** Facturas (y COT) de un cliente, de cualquier fecha, para «Asociar factura» a un remito. */

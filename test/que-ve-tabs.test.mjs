@@ -58,7 +58,7 @@ const FILTROS = {
   'src/Academy.jsx|Cómo vender': 'parte de Academia → Cómo vender',
   'src/ClientEmails.jsx|Vendedor': 'filtro',
   'src/MlQuestions.jsx|Preguntas': 'parte de Mercado Libre → Preguntas (Sin responder / Historial, mismo permiso mercadolibre.preguntas)',
-  'src/Comisiones.jsx|Comisiones': 'partes de Ventas → Comisiones (la base controla quién la ve)',
+  'src/Comisiones.jsx|Comisiones': 'Comisiones (4/12: salió de Ventas; hoy no la dibuja ninguna pantalla)',
   'src/DailyQueues.jsx|`Hoy: ${title.toLocaleLowerCase(\'es-AR\')}`': 'parte de Prospección → Hoy',
   'src/Dashboard.jsx|Tipo de alerta': 'filtro',
   'src/DataSettings.jsx|Secciones de Datos': 'Datos: para quien no es administrador solo hay Respaldo y WhatsApp',
@@ -74,7 +74,7 @@ const FILTROS = {
   'src/ImprovementCenter.jsx|Canal': 'filtro',
   'src/MaquetaFrame.jsx|label': 'maqueta de prueba (usa tabSubs)',
   'src/MercadoLibreBoard.jsx|Cuenta': 'filtro', 'src/MercadoLibreBoard.jsx|Período': 'filtro', 'src/MercadoLibreBoard.jsx|Qué graficar': 'filtro',
-  'src/Mostrador.jsx|Mostrador': 'partes de Ventas → Mostrador (Vender, Mis pedidos, Depósito)',
+  'src/Mostrador.jsx|Mostrador': 'partes de Vender → Mostrador (módulo propio, solo administradores y Ezequiel)',
   'src/MlAds.jsx|Cuenta de publicidad': 'filtro', 'src/MlFixPanel.jsx|Qué arreglar': 'filtro',
   'src/ModulePreview.jsx|`Submódulos de ${module.label}`': 'Cómo queda la app (solo administradores)',
   'src/OutboxPanel.jsx|Estado de los mails': 'filtro', 'src/PhotoBulkUpload.jsx|Cómo subir las fotos': 'filtro',
@@ -161,7 +161,6 @@ test('Qué ve: toda pantalla del menú y toda pestaña de sección figura (salvo
   assert.match(byId.rrhh.childInfo.Fichero.note, /oculto de fábrica; Felipe lo ve siempre/);
   assert.match(byId.prospecting.note, /oculto de fábrica/);
   assert.match(byId.rrhh.note, /base/);
-  assert.match(byId.sales.childInfo.Comisiones.note, /base/);
 });
 
 test('Qué ve: los permisos que lee el código existen en SUBMODULES (si no, la casilla no hace nada)', () => {
@@ -184,9 +183,8 @@ test('Perfiles de fábrica: RRHH y Comisiones no para comercial ni Expedición; 
   const sees = (role, module, child = '') => accessAllows({ role, overrides: {} }, module, child);
   for (const role of ['comercial', 'jefe_ventas', 'expedicion']) assert.equal(sees(role, 'rrhh'), false, role);
   for (const role of ['gerencia', 'administrativo', 'deposito']) assert.equal(sees(role, 'rrhh'), false, `RRHH oculto de fábrica (Felipe 3/12): ${role}`);
-  // 04/12: Comisiones pasó de Gerencia a Ventas (última pestaña).
-  for (const role of ['comercial', 'jefe_ventas', 'administrativo', 'expedicion', 'deposito']) assert.equal(sees(role, 'sales', 'Comisiones'), false, role);
-  assert.equal(sees('gerencia', 'sales', 'Comisiones'), true);
+  // 4/12: Comisiones salió de Ventas (y de Gerencia): ya no es una casilla.
+  assert.ok(!SUBMODULES.sales.includes('Comisiones'));
   for (const role of ['expedicion', 'deposito', 'gerencia', 'admin']) assert.equal(sees(role, 'tambores'), true, role);
   for (const role of ['comercial', 'jefe_ventas', 'administrativo']) assert.equal(sees(role, 'tambores'), false, role);
   assert.equal(accessAllows({ overrides: {} }, 'tambores'), false, 'sin perfil no ve Tambores (antes la veía por error)');

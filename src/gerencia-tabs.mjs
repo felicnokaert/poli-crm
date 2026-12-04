@@ -17,6 +17,8 @@ export const GERENCIA_TABS = [
   { id: 'ventas', label: 'Ventas', hint: 'Cuánto vendió cada vendedor en cada razón social (dólares sin IVA) y cuánto cumplió del objetivo.', parts: [
     { id: 'vendedores', label: 'Por vendedor', needs: 'sales' },
     { id: 'ranking', label: 'Ranking de productos', needs: 'sales' },
+    // 04/12 (Felipe: «Comisiones únicamente en Gerencia, en su tablero; sacalo YA de Ventas»). Solo quien puede verlas.
+    { id: 'comisiones', label: 'Comisiones', needs: 'sales', comisiones: true },
   ] },
   { id: 'administracion', label: 'Administración', hint: 'Quién nos debe, cuánta plata hay en cada cuenta y lo de MASTIN y SERCOB.', parts: [
     { id: 'saldos', label: 'Saldos', needs: 'facturacion' },
@@ -59,11 +61,11 @@ export const GERENCIA_SUBMODULES = GERENCIA_TABS.map((tab) => tab.label);
 // tildes «gerencia.<pestaña>». Para que alguien no vea una pestaña de Gerencia, se le saca esa pestaña.
 // canPrices: administrador o «Cotizador → Precios y condiciones» (para Condiciones).
 export const roleSees = (access = {}, module, child = '') => accessAllows({ role: access.role, overrides: {}, roleChanges: access.roleChanges }, module, child);
-export function gerenciaTabsFor(access, _moduleAllowed = null, { canPrices = false } = {}) {
+export function gerenciaTabsFor(access, _moduleAllowed = null, { canPrices = false, canComisiones = false } = {}) {
   if (!accessAllows(access, 'gerencia')) return [];
   return GERENCIA_TABS
     .filter((tab) => accessAllows(access, 'gerencia', tab.label))
-    .map((tab) => ({ ...tab, parts: tab.parts.filter((part) => (!part.prices || canPrices) && (!part.needs || roleSees(access, part.needs))) }))
+    .map((tab) => ({ ...tab, parts: tab.parts.filter((part) => (!part.prices || canPrices) && (!part.comisiones || canComisiones) && (!part.needs || roleSees(access, part.needs))) }))
     .filter((tab) => tab.parts.length > 0);
 }
 

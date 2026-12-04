@@ -73,3 +73,16 @@ export function seriesSummary(series = [], metric = 'netArs') {
   const reached = withTarget.reduce((sum, item) => sum + item.value, 0);
   return { total, best: best && best.value > 0 ? best : null, targetTotal: withTarget.length ? targetTotal : null, pct: targetTotal ? Math.round((reached / targetTotal) * 100) : null, format: GOAL_METRICS[metric]?.format };
 }
+
+// 4/12 (Felipe): Ventas → Resumen. Gráfico simple de dos colores (objetivo y vendido) por mes. Alturas en % del mayor
+// valor del año (objetivo o vendido) y el total del año contra la suma de los objetivos de los meses que tienen uno.
+export function goalVsSalesBars(series = []) {
+  const max = Math.max(0, ...series.map((item) => Math.max(Number(item.value) || 0, Number(item.target) || 0)));
+  const pct = (value) => (max > 0 ? Math.round(((Number(value) || 0) / max) * 1000) / 10 : 0);
+  const bars = series.map((item) => ({ key: item.key, label: item.label, value: Number(item.value) || 0, target: item.target ?? null, count: item.count || 0, valuePct: pct(item.value), targetPct: item.target ? pct(item.target) : 0, reached: item.target ? (Number(item.value) || 0) >= item.target : null }));
+  const total = bars.reduce((sum, item) => sum + item.value, 0);
+  const withTarget = bars.filter((item) => item.target);
+  const targetTotal = withTarget.reduce((sum, item) => sum + item.target, 0);
+  const soldVsTarget = withTarget.reduce((sum, item) => sum + item.value, 0);
+  return { bars, max, total, targetTotal: withTarget.length ? targetTotal : null, pct: targetTotal ? Math.round((soldVsTarget / targetTotal) * 100) : null, monthsReached: withTarget.filter((item) => item.reached).length, monthsWithTarget: withTarget.length };
+}

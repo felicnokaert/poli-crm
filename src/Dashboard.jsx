@@ -510,6 +510,7 @@ function DashboardBase({
   prospects = [],
   showWeekly = false,
   isAdmin = false,
+  entregasTodos = false,
   allowsModule = null,
   renderTablero = null,
   homeLayout = null,
@@ -664,7 +665,7 @@ function DashboardBase({
         if (id === "atrasados") return supabase ? <OverdueCard key={id} supabase={supabase} clients={clients} onNavigate={onNavigate} /> : null;
         if (id === "alertas") return <AlertsPanel key={id} showInbox={false /* 02/12: Por revisar en pausa */} hotLeads={hotLeads} coldQuotes={coldQuotes} expiredQuotes={expiredQuotes} staleClients={staleClients} repurchaseRadar={repurchaseRadar} onNavigate={onNavigate} />;
         if (id === "automatico") return <AutomationSummary key={id} tasks={tasks} cronStatus={cronStatus} />;
-        if (id === "pendientesViejos") return supabase ? <PendientesViejosCard key={id} supabase={supabase} onNavigate={onNavigate} /> : null;
+        if (id === "pendientesViejos") return supabase ? <PendientesViejosCard key={id} supabase={supabase} onNavigate={onNavigate} email={session?.user?.email || ""} todos={entregasTodos} /> : null;
         if (id === "logistica") return <LogisticsCard key={id} onNavigate={onNavigate} allows={allows} />;
         if (id === "tablero") return renderTablero ? <Fragment key={id}>{renderTablero()}</Fragment> : null;
         if (id === "conexiones") return supabase && isAdmin ? <IntegrationsAlert key={id} supabase={supabase} onNavigate={onNavigate} /> : null;
@@ -674,20 +675,21 @@ function DashboardBase({
 
 // 02/12 (Felipe): clientes que pagaron y no retiraron hace más de 30 días (Entregas parciales). Espera 3 s y trae su código
 // recién ahí, para no demorar la entrada a Inicio. Sin montos (eso queda en Entregas, según quién mira).
-function PendientesViejosCard({ supabase, onNavigate }) {
+// 4/12 (Felipe): por comercial. Cada uno ve solo SUS clientes; administradores y gerencia, todos (todos = true).
+function PendientesViejosCard({ supabase, onNavigate, email = "", todos = false }) {
   const [lista, setLista] = useState(null);
   useEffect(() => {
     let vivo = true;
     const timer = setTimeout(() => {
-      import("./EntregasParciales.jsx").then((m) => m.pendientesViejos(supabase)).then((rows) => { if (vivo) setLista(rows); }).catch(() => { if (vivo) setLista([]); });
+      import("./EntregasParciales.jsx").then((m) => m.pendientesViejos(supabase, { email, todos })).then((rows) => { if (vivo) setLista(rows); }).catch(() => { if (vivo) setLista([]); });
     }, 3000);
     return () => { vivo = false; clearTimeout(timer); };
-  }, [supabase]);
+  }, [supabase, email, todos]);
   if (!lista?.length) return null;
   const abrir = () => { try { window.location.hash = "#/parciales"; } catch { /* abre Entregas igual */ } onNavigate?.("entregas"); };
   return (
     <section className="panel overdue-card" aria-label="Entregas pendientes de más de 30 días">
-      <div className="panel-head"><div><span className="eyebrow">Entregas</span><h2>🔴 {lista.length} {lista.length === 1 ? "cliente tiene" : "clientes tienen"} mercadería sin retirar hace más de 30 días</h2></div></div>
+      <div className="panel-head"><div><span className="eyebrow">Entregas</span><h2>🔴 {lista.length} {todos ? (lista.length === 1 ? "cliente tiene" : "clientes tienen") : (lista.length === 1 ? "cliente tuyo tiene" : "clientes tuyos tienen")} mercadería sin retirar hace más de 30 días</h2></div></div>
       <p className="muted small">{lista.slice(0, 3).map((x) => `${x.cliente} (${x.dias} días)`).join(" · ")}{lista.length > 3 ? "…" : ""}</p>
       <button type="button" className="primary" onClick={abrir}>Ver en Entregas parciales</button>
     </section>

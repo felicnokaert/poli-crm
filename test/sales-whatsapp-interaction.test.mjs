@@ -48,6 +48,8 @@ describe("Sales.jsx - interacción real", () => {
         onDeleteMany: () => {},
       }),
     );
+    // 4/12: Ventas arranca en «Resumen»; la lista está en la pestaña «Ventas».
+    fireEvent.click(screen.getByRole("tab", { name: "Ventas" }));
     // Antes de filtrar, ambas ventas están visibles (el mes por defecto es
     // el actual y ambas fechas son "hoy").
     assert.ok(screen.getByText("Envases del Sur SA"));
@@ -87,6 +89,8 @@ describe("Sales.jsx - interacción real", () => {
         onDeleteMany: () => {},
       }),
     );
+    // 4/12: Ventas arranca en «Resumen»; la lista está en la pestaña «Ventas».
+    fireEvent.click(screen.getByRole("tab", { name: "Ventas" }));
     const searchInput = screen.getByPlaceholderText("Buscar cliente…");
     fireEvent.change(searchInput, { target: { value: "Foam" } });
 
@@ -124,6 +128,7 @@ describe("Sales.jsx - interacción real", () => {
       }),
     );
 
+    fireEvent.click(screen.getByRole("tab", { name: "Ventas" })); // 4/12: arranca en «Resumen»
     fireEvent.click(screen.getByText("Registrar venta"));
     assert.ok(screen.getByText("Ingresá el importe neto, sin IVA."), "debería abrirse el modal de venta");
 
@@ -159,6 +164,7 @@ describe("Sales.jsx - interacción real", () => {
       }),
     );
 
+    fireEvent.click(screen.getByRole("tab", { name: "Ventas" })); // 4/12: arranca en «Resumen»
     fireEvent.click(screen.getByText("Registrar venta"));
     fireEvent.change(screen.getByPlaceholderText("Razón social o nombre"), { target: { value: "Envases del Sur SA" } });
     fireEvent.change(screen.getByLabelText("Número (últimos 5)"), { target: { value: "789" } });

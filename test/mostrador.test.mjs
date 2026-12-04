@@ -6,7 +6,8 @@ import {
 } from '../src/mostrador.mjs';
 import { filterItems } from '../src/mostrador-store.js';
 import { SALES_TABS } from '../src/screen-tabs.mjs';
-import { OPT_IN, factoryChildAllows } from '../src/poliplast-app-plan.mjs';
+import { OPT_IN } from '../src/poliplast-app-plan.mjs';
+import { canSeeMostrador, withMostrador } from '../src/mostrador-nav.mjs';
 
 // Lista minorista 21 % (1-9 u.) y tramo desde 10 u.; mayorista aparte (igual que currentListPrices).
 const rows = [
@@ -123,8 +124,26 @@ test('Mostrador: búsqueda sin acentos por nombre o SKU y aviso de tabla faltant
   assert.ok(!missingTable({ code: '23505', message: 'duplicate' }));
 });
 
-test('Mostrador: pestaña de Ventas y oculta de fábrica (se tilda)', () => {
-  assert.ok(SALES_TABS.some((tab) => tab.id === 'mostrador'));
-  assert.ok(OPT_IN.has('sales.mostrador'));
-  assert.equal(factoryChildAllows('comercial', 'sales.mostrador'), false);
+test('4/12: Mostrador ya no es pestaña de Ventas: módulo propio solo para administradores y Ezequiel', () => {
+  assert.ok(!SALES_TABS.some((tab) => tab.id === 'mostrador'));
+  assert.ok(!OPT_IN.has('sales.mostrador'));
+  assert.equal(canSeeMostrador({ email: 'ezequiel@grupopoliplast.com.ar' }), true);
+  assert.equal(canSeeMostrador({ email: 'EZEQUIEL@grupopoliplast.com.ar ' }), true);
+  assert.equal(canSeeMostrador({ email: 'brenda@grupopoliplast.com.ar' }), false);
+  assert.equal(canSeeMostrador({ email: 'felipe@grupopoliplast.com.ar', isAdmin: true, previewRole: 'admin' }), true);
+  assert.equal(canSeeMostrador({ email: 'felipe@grupopoliplast.com.ar', isAdmin: true, previewRole: 'comercial' }), false, 'mirando como Comercial');
+  assert.equal(canSeeMostrador({ email: 'felipe@grupopoliplast.com.ar', isAdmin: true, previewRole: 'person:ezequiel@grupopoliplast.com.ar' }), true, 'mirando como Ezequiel');
+  assert.equal(canSeeMostrador({ email: 'felipe@grupopoliplast.com.ar', isAdmin: true, previewRole: 'person:brenda@grupopoliplast.com.ar' }), false);
+});
+
+test('4/12: Mostrador va en Vender después de Ventas (Clientes, Presupuestos, Ventas, Mostrador)', () => {
+  const item = ['mostrador', 'Mostrador', null];
+  const groups = [['Inicio', [['dashboard', 'Inicio']]], ['Vender', [['clients', 'C'], ['quoter', 'P'], ['sales', 'V'], ['tasks', 'T']]], ['Aprender', [['academy', 'A']]]];
+  const ids = (list, name) => list.find(([n]) => n === name)[1].map(([id]) => id);
+  assert.deepEqual(ids(withMostrador(groups, true, item), 'Vender'), ['clients', 'quoter', 'sales', 'mostrador', 'tasks']);
+  assert.deepEqual(ids(withMostrador(groups, false, item), 'Vender'), ['clients', 'quoter', 'sales', 'tasks']);
+  // sin Ventas: después de Presupuestos; sin grupo Vender: lo crea después de Inicio
+  assert.deepEqual(ids(withMostrador([['Vender', [['clients', 'C'], ['quoter', 'P']]]], true, item), 'Vender'), ['clients', 'quoter', 'mostrador']);
+  const created = withMostrador([['Inicio', [['dashboard', 'I']]], ['Depósito', [['entregas', 'E']]]], true, item);
+  assert.deepEqual(created.map(([n]) => n), ['Inicio', 'Vender', 'Depósito']);
 });

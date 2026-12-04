@@ -53,10 +53,25 @@ export function clientShare(client, sellers = null) {
     days, stale, count: items.length, items, owner, sellers: [...bySeller.keys()],
     // Lo que el cliente debe en total (si parte es de otro comercial, se avisa) y si tiene algo a favor.
     total: client.debe, shared: all.length > items.length, hasFavor: Boolean(client.hasFavor), favor: client.favor,
+    // 4/12 (Felipe: «Por cobrar solo en dólares»): lo mismo llevado a dólares con el dólar de cada comprobante.
+    totalUsd: round2(Number(client.debeUsd) || 0), favorUsd: favorInUsd(client),
   };
 }
 
 /** Clientes con deuda de esos vendedores, mayor saldo (en dólares) primero, con totales y antigüedad. */
+/** Pendiente de un comprobante en dólares, con el dólar de ese comprobante (null si está en pesos sin tipo de cambio). */
+export function itemUsd(item = {}) {
+  const usd = toUsd(Number(item.pendiente) || 0, item.currency, item.tc);
+  return usd === null ? null : round2(usd);
+}
+
+/** Lo que el cliente tiene a favor, en dólares (notas de crédito y pagos de más sin aplicar). */
+export function favorInUsd(client = {}) {
+  let total = 0;
+  for (const item of client.items || []) if (item.credit && item.pendiente > 0) total += toUsd(item.pendiente, item.currency, item.tc) || 0;
+  return round2(total);
+}
+
 export function sellerDebtors(clients = [], sellers = null) {
   const list = [];
   for (const client of clients) {

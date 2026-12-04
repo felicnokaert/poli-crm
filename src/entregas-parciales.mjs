@@ -352,3 +352,14 @@ export function opcionesVendedor(clientes = [], vendedoresDe, names = {}) {
   }
   return [...cuenta.entries()].map(([value, count]) => ({ value, label: etiquetaVendedor(value, names), count })).sort((a, b) => a.label.localeCompare(b.label, 'es'));
 }
+
+/** 4/12 (Felipe): la tarjeta de Inicio «mercadería sin retirar» es por comercial: cada uno ve solo SUS clientes (mismo
+ *  criterio que «Mis clientes» de Entregas parciales: su IDVendedor en las facturas o en la ficha del cliente, o el
+ *  remito que subió a Entregas con su mail). todos = administradores y gerencia (ven todo). */
+export function clientesParaInicio(clientes = [], { email = '', todos = false, dir = {}, porCliente = new Map() } = {}) {
+  if (todos) return clientes;
+  const mias = misClavesVendedor(email, dir);
+  if (!email || !mias.size) return [];
+  const datos = { names: dir.names || {}, emails: dir.emails || {}, porCliente };
+  return clientes.filter((c) => clienteDelVendedor(c, VENDEDOR_MIOS, (x) => vendedoresDeCliente(x, datos), mias));
+}

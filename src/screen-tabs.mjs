@@ -11,10 +11,13 @@ import { COBROS_TABS } from './cobros-logic.mjs';
 
 const t = (id, label, que = label) => ({ id, label, que });
 
-// 3/12: «Mostrador» (Ezequiel, Resinplast MdP) arranca oculto (OPT_IN): se tilda a quien venda por mostrador y al depósito.
 // 3/12: «Deudores» (hoja de ruta: cada comercial ve SUS deudores; administradores, Gerencia y Jefe de ventas, todos con filtro).
-// 4/12 (Felipe): «Comisiones» pasó de Gerencia a Ventas, como ÚLTIMA pestaña (además lo controla la base).
-export const SALES_TABS = [t('ventas', 'Ventas'), t('deudores', 'Deudores'), t('mostrador', 'Mostrador'), t('ajustes', 'Ajustes de ventas'), t('comisiones', 'Comisiones')];
+// 4/12 (Felipe): primera pestaña «Resumen» (ventas contra objetivos por mes, dos colores); «Ajustes de ventas» pasa a
+// llamarse «Objetivos» (con los objetivos, las unidades de negocio y el piso de comisión). El rótulo de permisos sigue
+// «Ajustes de ventas» (sales.ajustes-de-ventas) para no perder lo tildado. «Mostrador» salió de Ventas: es su propia
+// entrada del menú (Vender → Mostrador, solo administradores y Ezequiel; src/mostrador-nav.mjs). «Comisiones» salió de
+// Ventas (Felipe: solo en el tablero de Gerencia).
+export const SALES_TABS = [t('resumen', 'Resumen'), t('ventas', 'Ventas'), t('deudores', 'Deudores'), t('ajustes', 'Objetivos', 'Ajustes de ventas')];
 
 // La segunda pestaña dice «Rutina» para Felipe y «Cierre del día» para el resto: mismo permiso.
 export const TASKS_TABS = [t('tareas', 'Tareas'), t('rutina', 'Rutina', 'Rutina / Cierre del día'), t('calendario', 'Calendario'), t('automatizaciones', 'Automatizaciones')];
@@ -108,7 +111,6 @@ const OCULTO_FELIPE = 'oculto de fábrica; Felipe lo ve siempre';
 const OCULTO_ADMIN = 'oculto de fábrica; los administradores lo ven siempre';
 export const QUE_VE_INFO = {
   prospecting: { note: OCULTO_FELIPE },
-  'sales.mostrador': { note: `${OCULTO_ADMIN}; por ahora solo Ezequiel; el depósito de Mar del Plata responde desde Entregas (expedición)` },
   'map.aplicadores-rapyp': { note: 'además: solo Felipe, Juan y David' },
   'map.prospectos': { note: OCULTO_FELIPE },
   'tasks.rutina-cierre-del-dia': { note: 'la Rutina es de Felipe; el resto ve Cierre del día' },
@@ -122,7 +124,6 @@ export const QUE_VE_INFO = {
   'stock.productos-y-kits': { note: `${OCULTO_ADMIN}; da de alta productos de Conteo y kits (administración de Logística)` },
   'stock.se-termina-columna-y-filtro': { note: 'además pide Compras' },
   'quoter.precios-y-condiciones': { note: 'arranca apagado: se habilita a mano; además lo controla la base' },
-  'sales.comisiones': { note: `${OCULTO_ADMIN}; además lo controla la base (solo Felipe, Juan, David, Gerencia y RRHH)` },
   'gerencia.condiciones': { note: 'además pide Precios y condiciones' },
   'gerencia.canales': { note: 'ventas y ganancia (costos: además lo controla la base)' },
   gastos: { note: 'además lo controla la base' },

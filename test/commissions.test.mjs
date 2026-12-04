@@ -99,11 +99,11 @@ test('esquemas de partida y exportaciones', () => {
   assert.equal(historyRows([{ id: 1, periodo: '2026-11', persona: 'a', estado: 'anulada' }]).length, 0);
 });
 
-test('4/12: Comisiones es la última pestaña de Ventas (ya no de Gerencia), sin Nahuel ni Francisco, con el % cobrado', () => {
+test('4/12: Comisiones salió de Ventas (y Gerencia no la tiene); sin Nahuel ni Francisco, con el % cobrado', () => {
   assert.ok(!GERENCIA_TABS.some((tab) => tab.id === 'comisiones'));
   assert.deepEqual(SUBMODULES.gerencia, GERENCIA_TABS.map((tab) => tab.label));
-  assert.equal(SALES_TABS.at(-1).id, 'comisiones');
-  assert.ok(SUBMODULES.sales.includes('Comisiones'));
+  assert.ok(!SALES_TABS.some((tab) => tab.id === 'comisiones'));
+  assert.ok(!SUBMODULES.sales.includes('Comisiones'));
   assert.equal(isCommercialScheme({ tipo: 'ventas', vendedores: ['27102'] }), false, 'Nahuel');
   assert.equal(isCommercialScheme({ tipo: 'ventas', vendedores: ['18003'] }), false, 'Francisco');
   assert.equal(isCommercialScheme({ tipo: 'ventas', vendedores: ['20594'] }), true, 'Juan');

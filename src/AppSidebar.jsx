@@ -1,4 +1,4 @@
-import { Boxes, Building2, Calculator, ChevronRight, Menu, X, ClipboardList, Database, GraduationCap, Inbox, LayoutDashboard, MapPin, MessageCircle, ReceiptText, Search, ShoppingBag, Store, Truck, UserCog, Tags, PackageSearch, FlaskConical, Receipt, FileText, ShoppingCart, Map as MapIcon, Users, MessageSquareWarning, PanelLeftClose, PanelLeftOpen, Warehouse, Box, Briefcase, Wallet, IdCard, Radar, FilePen } from "lucide-react";
+import { Boxes, Building2, Calculator, ChevronRight, Menu, X, ClipboardList, Database, GraduationCap, Inbox, LayoutDashboard, MapPin, MessageCircle, ReceiptText, Search, ShoppingBag, Store, Truck, UserCog, Tags, PackageSearch, FlaskConical, Receipt, FileText, ShoppingCart, Map as MapIcon, Users, MessageSquareWarning, PanelLeftClose, PanelLeftOpen, Warehouse, Box, Briefcase, Wallet, IdCard, Radar, FilePen, ShoppingBasket } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { filterNav } from "./module-access.mjs";
@@ -7,9 +7,12 @@ import { PIN_MAX, countUse, pinToggle, pinsFull, quickAccessIds, readQuick, save
 import { Star } from "lucide-react";
 import { useDialogFocus } from "./use-dialog-focus.js";
 import { withRrhh } from "./rrhh-nav.mjs";
+import { withMostrador } from "./mostrador-nav.mjs";
 
 // 3/12: RRHH no está en NAV_GROUPS (no es un permiso por perfil: lo decide la base). Se suma con la prop «rrhh».
 export const RRHH_ITEM = ["rrhh", "RRHH", IdCard];
+// 4/12: Mostrador tampoco está en NAV_GROUPS (solo administradores y Ezequiel; src/mostrador-nav.mjs). Prop «mostrador».
+export const MOSTRADOR_ITEM = ["mostrador", "Mostrador", ShoppingBasket];
 
 // Menú lateral de Poliplast App. 1/12 (revisión de UX, Felipe autorizó): de 26 entradas en 7 grupos a ~15 en 6:
 // Inicio · Vender · Productos y canales · Depósito · Administración · Aprender. Lo de configuración (Perfil, Datos,
@@ -121,8 +124,8 @@ export function tabbarIds(quickIds = [], allowedIds = [], { pins = [], role = ""
   return [...(allowedSet.has("dashboard") ? ["dashboard"] : []), ...picked];
 }
 
-export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNavGroups, narrowScreen, overdueTaskCount, inboxSignalCount, email = "", denied = null, previewRole = "admin", previewAccess = null, previewName = "", onPreviewRole = null, mini = false, onToggleMini = null, rrhh = false }) {
-  const baseGroups = withRrhh(navForAccess(filterNav(NAV_GROUPS, email, denied), previewAccess || { role: previewRole }), rrhh, RRHH_ITEM);
+export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNavGroups, narrowScreen, overdueTaskCount, inboxSignalCount, email = "", denied = null, previewRole = "admin", previewAccess = null, previewName = "", onPreviewRole = null, mini = false, onToggleMini = null, rrhh = false, mostrador = false }) {
+  const baseGroups = withMostrador(withRrhh(navForAccess(filterNav(NAV_GROUPS, email, denied), previewAccess || { role: previewRole }), rrhh, RRHH_ITEM), mostrador, MOSTRADOR_ITEM);
   // 1/12: la pantalla marcada en el menú (Mapa marca Clientes; Conteo y Dosificado marcan Stock).
   const allowedForActive = new Set(baseGroups.flatMap(([, items]) => items.map(([id]) => id)));
   const activeId = MENU_PARENT[view] && allowedForActive.has(MENU_PARENT[view]) ? MENU_PARENT[view] : view;
@@ -161,7 +164,7 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
   // Al entrar a una pantalla se abre su sección; después se puede cerrar igual (23/10, Felipe: "Canales online
   // no deja minimizarlo": antes la sección donde estabas parado quedaba siempre abierta y el botón no hacía nada).
   useEffect(() => {
-    const group = NAV_GROUPS.find(([, items]) => items.some(([id]) => id === activeId))?.[0];
+    const group = activeId === MOSTRADOR_ITEM[0] ? "Vender" : NAV_GROUPS.find(([, items]) => items.some(([id]) => id === activeId))?.[0];
     if (group) setCollapsedNavGroups((current) => (current.includes(group) ? NAV_GROUPS.map(([name]) => name).filter((name) => name !== group) : current));
   }, [activeId, setCollapsedNavGroups]);
   // Sin barra de desplazamiento (27/11, Felipe): si lo abierto no entra en el alto de la pantalla, se cierran solos

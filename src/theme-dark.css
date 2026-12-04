@@ -499,6 +499,11 @@
 :root[data-theme="dark"] .debtor-aging-chip { background: #1c1c1f; }
 :root[data-theme="dark"] .debtor-aging-chip.selected { background: #26262a; }
 :root[data-theme="dark"] .debtor-reminder { background: #26262a; }
+:root[data-theme="dark"] .ml-q-card { background: #26262a; }
+:root[data-theme="dark"] .ml-q-item img { background: #26262a; }
+:root[data-theme="dark"] .ml-q-noimg { background: #26262a; }
+:root[data-theme="dark"] .ml-q-question { background: #26262a; }
+:root[data-theme="dark"] .ml-q-answer textarea { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1173,6 +1178,11 @@
   :root:not([data-theme="light"]) .debtor-aging-chip { background: #1c1c1f; }
   :root:not([data-theme="light"]) .debtor-aging-chip.selected { background: #26262a; }
   :root:not([data-theme="light"]) .debtor-reminder { background: #26262a; }
+  :root:not([data-theme="light"]) .ml-q-card { background: #26262a; }
+  :root:not([data-theme="light"]) .ml-q-item img { background: #26262a; }
+  :root:not([data-theme="light"]) .ml-q-noimg { background: #26262a; }
+  :root:not([data-theme="light"]) .ml-q-question { background: #26262a; }
+  :root:not([data-theme="light"]) .ml-q-answer textarea { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

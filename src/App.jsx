@@ -152,6 +152,8 @@ import { buildNotifications } from "./notifications.mjs";
 import { useOpsAlerts } from "./hooks/useOpsAlerts.js";
 import { useEntregasEvents } from "./hooks/useEntregasEvents.js";
 import { useReclamosRecientes } from "./hooks/useReclamosRecientes.js";
+import { useMlPendingQuestions } from "./hooks/useMlPendingQuestions.js";
+import { questionNews } from "./ml-question-rules.mjs";
 import { useStockMinimo } from "./hooks/useStockMinimo.js";
 import { abrirStockFiltro } from "./BajoMinimoResumen.jsx";
 import { applyPrefs, cleanPrefs, entregasNews, reclamosNews, shopifyOrderNews, stockMinimoNews } from "./notification-prefs.mjs";
@@ -432,13 +434,16 @@ export default function App() {
   // 02/12: avisos de «Pedidos con problemas» a quien ve Etiquetas → Reclamos (nunca a Expedición ni a los preparadores).
   const veReclamos = !isExpedition && accessAllows(previewAccess, "etiquetas", "Reclamos");
   const reclamosRows = useReclamosRecientes(onlineConfigured && session ? supabase : null, veReclamos && !notifyPrefs.off.includes("Reclamos"));
+  // 04/12: preguntas de Mercado Libre sin responder → campanita (grupo «Mercado Libre»), a quien ve ML → Preguntas.
+  const vePreguntasMl = !isExpedition && tabAllowed("mercadolibre", "Preguntas (responder)") && canSeeModule(signedEmail, deniedModules, "mercadolibre", "preguntas");
+  const mlPending = useMlPendingQuestions(onlineConfigured && session ? supabase : null, vePreguntasMl && !notifyPrefs.off.includes("Mercado Libre"));
   // 02/12: pedidos de Shopify que cambiaron (despachado, retirado, entregado, cancelado) → campanita, grupo Alertas.
   const veShopify = !isExpedition && accessAllows(previewAccess, "shopify");
   const shopifyOrderEvents = useShopifyOrderEvents(onlineConfigured && session ? supabase : null, veShopify && !notifyPrefs.off.includes("Alertas"));
   // 02/12: stock mínimo de tambores y máquinas → Gerencia, administradores (Diego incluido). Nunca Expedición.
   const veMinimos = !isExpedition && ["admin", "gerencia"].includes(previewAccess.role || "admin");
   const bajosMinimo = useStockMinimo(onlineConfigured && session ? supabase : null, veMinimos);
-  const notificationItems = useMemo(() => applyPrefs(buildNotifications({ tasks: data.tasks || [], alerts: opsAlerts || [], reports: teamReports, noEmail: clientAlertsRole ? clientsWithoutEmail : 0, noPhone: clientAlertsRole ? clientsWithoutPhone : 0, today: today(), allows: (module) => accessAllows(previewAccess, module), extra: [...entregasNews(entregasEvents, { email: signedEmail, userId: session?.user?.id || "", scope: notifyPrefs.entregas }), ...(veReclamos ? reclamosNews(reclamosRows) : []), ...(veShopify ? shopifyOrderNews(shopifyOrderEvents) : []), ...(veMinimos ? stockMinimoNews(bajosMinimo, today()) : [])] }), notifyPrefs), [data.tasks, opsAlerts, teamReports, previewAccess, clientsWithoutEmail, clientsWithoutPhone, clientAlertsRole, entregasEvents, signedEmail, notifyPrefs, veReclamos, reclamosRows, veShopify, shopifyOrderEvents, veMinimos, bajosMinimo]);
+  const notificationItems = useMemo(() => applyPrefs(buildNotifications({ tasks: data.tasks || [], alerts: opsAlerts || [], reports: teamReports, noEmail: clientAlertsRole ? clientsWithoutEmail : 0, noPhone: clientAlertsRole ? clientsWithoutPhone : 0, today: today(), allows: (module) => accessAllows(previewAccess, module), extra: [...entregasNews(entregasEvents, { email: signedEmail, userId: session?.user?.id || "", scope: notifyPrefs.entregas }), ...(veReclamos ? reclamosNews(reclamosRows) : []), ...(vePreguntasMl ? questionNews(mlPending.rows, { nickname: mlPending.nickname }) : []), ...(veShopify ? shopifyOrderNews(shopifyOrderEvents) : []), ...(veMinimos ? stockMinimoNews(bajosMinimo, today()) : [])] }), notifyPrefs), [data.tasks, opsAlerts, teamReports, previewAccess, clientsWithoutEmail, clientsWithoutPhone, clientAlertsRole, entregasEvents, signedEmail, notifyPrefs, veReclamos, reclamosRows, vePreguntasMl, mlPending, veShopify, shopifyOrderEvents, veMinimos, bajosMinimo]);
   const markNotificationsRead = useCallback((ids) => setData((current) => ({ ...current, notificationsRead: [...new Set([...(current.notificationsRead || []), ...ids])].slice(-600) })), []);
   const setHomeLayout = useCallback((layout) => setData((current) => ({ ...current, homeLayout: layout })), []);
   const [mapTab, setMapTab] = useState("aplicadores");
@@ -989,7 +994,7 @@ export default function App() {
           onOpenPalette={() => setShowPalette(true)}
           onOpenShortcuts={() => setShowShortcutsHelp(true)}
           onReport={() => setShowReport(true)}
-          notifications={<NotificationBell items={notificationItems} prefs={notifyPrefs} onPrefs={(next) => setData((current) => ({ ...current, notificationPrefs: cleanPrefs(next) }))} read={data.notificationsRead || EMPTY_ARRAY} onRead={markNotificationsRead} onNavigate={(item) => { if (item.taskId) setSelectedTaskId(item.taskId); else { if (item.clientsTab) setClientsTab(item.clientsTab); if (item.etqTab) { try { sessionStorage.setItem("poliplast-etq-tab", item.etqTab); } catch { /* sin almacenamiento */ } } if (item.stockStatus) abrirStockFiltro(item.stockStatus); if (item.shopifyTab) { try { sessionStorage.setItem("poliplast-open-shopify", `tab:${item.shopifyTab}`); } catch { /* sin almacenamiento */ } } setView(item.view); } }} />}
+          notifications={<NotificationBell items={notificationItems} prefs={notifyPrefs} onPrefs={(next) => setData((current) => ({ ...current, notificationPrefs: cleanPrefs(next) }))} read={data.notificationsRead || EMPTY_ARRAY} onRead={markNotificationsRead} onNavigate={(item) => { if (item.taskId) setSelectedTaskId(item.taskId); else { if (item.clientsTab) setClientsTab(item.clientsTab); if (item.etqTab) { try { sessionStorage.setItem("poliplast-etq-tab", item.etqTab); } catch { /* sin almacenamiento */ } } if (item.stockStatus) abrirStockFiltro(item.stockStatus); if (item.shopifyTab) { try { sessionStorage.setItem("poliplast-open-shopify", `tab:${item.shopifyTab}`); } catch { /* sin almacenamiento */ } } if (item.mlTab) { try { sessionStorage.setItem("poliplast-open-ml", `tab:${item.mlTab}`); window.dispatchEvent(new CustomEvent("poliplast:ml-tab", { detail: item.mlTab })); } catch { /* sin almacenamiento */ } } setView(item.view); } }} />}
           profileLabel={data.profileName || session?.user?.email || ""}
           onOpenProfile={() => setView("profile")}
           profileItems={profileItems}

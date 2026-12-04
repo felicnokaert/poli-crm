@@ -20,6 +20,7 @@ import { MEDAL, PERIODS, REPUTATION, change, combineMetrics, latestBySeller, per
 import { Empty } from "./ui-primitives";
 import { descriptionGaps, faqText } from "./ml-faq.mjs";
 import { MlAds } from "./MlAds.jsx";
+import { MlQuestions } from "./MlQuestions.jsx";
 import { ML_SECTIONS, ML_TABS } from "./screen-tabs.mjs";
 import { readPages } from "./read-pages.mjs";
 
@@ -47,7 +48,7 @@ function Trend({ value }) {
   );
 }
 
-const LEAF_LABELS = { resumen: "Resumen", publicaciones: "Todas las publicaciones", preguntas: "Lo que preguntan", full: "Full", mejorar: "Qué mejorar", sku: "SKU", competencia: "Competencia", tendencias: "Tendencias", radar: "RADAR", publicidad: "Publicidad" };
+const LEAF_LABELS = { resumen: "Resumen", responder: "Preguntas sin responder", publicaciones: "Todas las publicaciones", preguntas: "Lo que preguntan", full: "Full", mejorar: "Qué mejorar", sku: "SKU", competencia: "Competencia", tendencias: "Tendencias", radar: "RADAR", publicidad: "Publicidad" };
 
 // Lo que más preguntan y no está en la descripción (consejo del asistente de Mercado Libre). Se calcula al
 // tocar el botón: trae las preguntas y las descripciones de las activas con 3+ preguntas.
@@ -372,6 +373,12 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
   // «tab:competencia» (alertas del chequeo diario) abre esa pestaña sin filtro.
   const openTab = opened.startsWith("tab:") ? opened.slice(4) : "";
   const [pickedTab, setTab] = useState(openTab || (opened ? (toMejorar ? "mejorar" : "publicaciones") : "resumen"));
+  // 04/12: la campanita («Pregunta nueva en ML») abre Preguntas aunque la pantalla ya esté abierta.
+  useEffect(() => {
+    const onOpen = (event) => { if (event?.detail) { setTab(String(event.detail)); try { sessionStorage.removeItem("poliplast-open-ml"); } catch { /* sin almacenamiento */ } } };
+    window.addEventListener("poliplast:ml-tab", onOpen);
+    return () => window.removeEventListener("poliplast:ml-tab", onOpen);
+  }, []);
   const [seller, setSeller] = useState("");
   const [issue, setIssue] = useState(opened && !openTab && !toMejorar ? opened : "");
   const [reload, setReload] = useState(0);
@@ -459,8 +466,9 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
       <div key={tab} className="ml-pane">
       {tab === "publicidad" && canSeeAds && <MlAds ads={ads} onSave={onAdsChange} accounts={accounts} session={session} supabase={supabase} />}
       {tab === "publicidad" && !canSeeAds && null}
-      {tab !== "publicidad" && items === null && <div className="ml-skeleton" role="status" aria-label="Cargando Mercado Libre"><i /><i /><i /><i /></div>}
-      {tab !== "publicidad" && items && items.length === 0 && !error && <Empty text={supabase ? "Todavía no hay datos: conectá las cuentas en Configuración → Datos y conexiones → Mercado Libre." : "Mercado Libre necesita conexión: abrí la app con tu cuenta y con internet."} />}
+      {tab === "responder" && <MlQuestions supabase={supabase} session={session} seller={seller} nickname={nickname} />}
+      {tab !== "publicidad" && tab !== "responder" && items === null && <div className="ml-skeleton" role="status" aria-label="Cargando Mercado Libre"><i /><i /><i /><i /></div>}
+      {tab !== "publicidad" && tab !== "responder" && items && items.length === 0 && !error && <Empty text={supabase ? "Todavía no hay datos: conectá las cuentas en Configuración → Datos y conexiones → Mercado Libre." : "Mercado Libre necesita conexión: abrí la app con tu cuenta y con internet."} />}
       {items && items.length > 0 && tab === "resumen" && (
         <Summary ads={ads} canSeeAds={canSeeAds} accounts={accounts} metricsBySeller={metricsBySeller} seller={seller} items={items} nickname={nickname} permalinks={permalinks} isAdmin={isAdmin} session={session} supabase={supabase} onReload={() => setReload((value) => value + 1)} />
       )}

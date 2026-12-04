@@ -4176,3 +4176,38 @@ a.cobros-link { text-decoration: none; }
   .debtors .metric-grid.balance-cards .metric-card { padding: 10px 12px; }
   .debtor-actions .primary, .debtor-actions .secondary { width: 100%; justify-content: center; }
 }
+
+/* 04/12 · Mercado Libre → Preguntas (src/MlQuestions.jsx): preguntas sin responder, una tarjeta por pregunta. */
+.ml-q-toolbar { padding-top: 4px; }
+.ml-q-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: var(--fs-sm); }
+.ml-q-filters .check-row { display: flex; align-items: center; gap: 6px; }
+.ml-q-order { display: flex; align-items: center; gap: 6px; }
+.ml-q-list { display: grid; gap: 12px; padding: 0; margin: 12px 0 0; list-style: none; }
+.ml-q-card { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--color-border-light); border-radius: var(--radius-xl); background: var(--color-panel-bg); min-width: 0; }
+.ml-q-card.late { border-left: 3px solid var(--color-amber-dark, #b45309); }
+.ml-q-item { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 10px; align-items: center; }
+.ml-q-item img, .ml-q-noimg { width: 56px; height: 56px; border-radius: var(--radius-md); object-fit: cover; background: var(--color-bg-soft); display: grid; place-items: center; color: var(--color-text-muted); }
+.ml-q-item-text { display: grid; gap: 4px; min-width: 0; }
+.ml-q-item-text a, .ml-q-item-text > strong { color: inherit; font-size: var(--fs-sm); line-height: 1.35; overflow-wrap: anywhere; }
+.ml-q-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: var(--fs-xs); color: var(--color-text-muted); }
+.ml-q-question { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--radius-lg); background: var(--color-bg-soft); }
+.ml-q-question p { margin: 0; font-size: var(--fs-base); line-height: 1.45; overflow-wrap: anywhere; }
+.ml-q-question small { font-size: var(--fs-xs); }
+.ml-q-late { color: var(--color-amber-text, #7a5200); font-weight: 700; }
+.ml-q-answer textarea { width: 100%; box-sizing: border-box; min-height: 76px; resize: vertical; padding: 9px 11px; border: 1px solid var(--color-border-input); border-radius: var(--radius-md); background: var(--color-input-bg); color: inherit; font: inherit; font-size: var(--fs-base); line-height: 1.45; }
+.ml-q-answer textarea:focus-visible { outline: 3px solid var(--brand-red); outline-offset: 1px; }
+.ml-q-review { margin: 0; font-size: var(--fs-sm); color: var(--color-text-secondary); }
+.ml-q-problems { margin: 0; padding: 8px 12px 8px 28px; border-radius: var(--radius-md); background: var(--color-amber-bg, #fff1d6); color: var(--color-amber-text, #7a5200); font-size: var(--fs-sm); display: grid; gap: 2px; }
+.ml-q-error { margin: 0; font-size: var(--fs-sm); color: var(--color-danger-text); font-weight: 600; }
+.ml-q-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.ml-q-actions button { display: inline-flex; align-items: center; gap: 6px; }
+.ml-q-count { margin-right: auto; font-size: var(--fs-xs); color: var(--color-text-muted); }
+.ml-q-count.over { color: var(--color-danger-text); font-weight: 700; }
+.ml-q-notice { background: var(--color-amber-bg, #fff1d6); color: var(--color-amber-text, #7a5200); }
+@media (max-width: 760px) {
+  .ml-q-card { padding: 12px; }
+  .ml-q-actions { justify-content: stretch; }
+  .ml-q-actions button { flex: 1 1 140px; justify-content: center; }
+  .ml-q-count { flex-basis: 100%; }
+  .ml-q-filters { justify-content: space-between; }
+}

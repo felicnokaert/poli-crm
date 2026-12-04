@@ -21,6 +21,8 @@ export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-de
   'sales.mostrador',
   // 03/12: Mercado Libre → RADAR (oportunidades). De fábrica: administradores, Gerencia y Comercial (OPT_IN_ROLES).
   'mercadolibre.radar',
+  // 04/12: Mercado Libre → Preguntas (responder desde la app). De fábrica: administradores y Comercial (Brenda).
+  'mercadolibre.preguntas',
   // 03/12: RADAR → Venta directa (lee la facturación de toda la empresa). De fábrica: Gerencia y Jefe de ventas.
   'radar.directa']);
 // 30/11 (Felipe): el «Histórico» de cortes lo ven los administradores y el jefe de logística (rol Jefe de depósito) sin tildarlo a mano.
@@ -31,6 +33,7 @@ export const OPT_IN_ROLES = {
   'stock.clasificar': ['deposito'],
   // 03/12 (Felipe): RADAR lo ven Gerencia y el perfil Comercial (Brenda maneja Mercado Libre); al resto se le tilda.
   'mercadolibre.radar': ['gerencia', 'comercial'],
+  'mercadolibre.preguntas': ['comercial'],
   // 03/12 (RADAR unificado): la venta directa la traen Gerencia y Jefe de ventas; a un comercial se le tilda.
   'radar.directa': ['gerencia', 'jefe_ventas'],
   ...Object.fromEntries(GERENCIA_KEYS.map((key) => [key, key === 'gerencia.reclamos' ? ['gerencia', 'deposito'] : ['gerencia']])),

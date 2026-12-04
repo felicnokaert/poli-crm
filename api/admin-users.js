@@ -36,6 +36,7 @@ import { bcraAdmin } from '../lib/bcra.mjs';
 import { shopifyAdmin, shopifyCron } from '../lib/shopify.mjs';
 import { etiquetasHandler } from '../lib/etiquetas.mjs';
 import { mlMensajesCron, mlReclamosAdmin, mlReclamosCron } from '../lib/ml-reclamos.mjs';
+import { mlQuestionsAdmin } from '../lib/ml-questions.mjs';
 import { entregasApiHandler } from '../lib/entregas-api.mjs';
 import { bnaDollarHandler } from '../lib/bna-dollar.mjs';
 import { gmailAdmin, gmailAutoSendCron, gmailCallback } from '../lib/gmail-service.mjs';
@@ -199,6 +200,8 @@ export default async function handler(request, response) {
     : action === 'automation-pause' ? await automationPauseAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'app-firma' ? await appFirmaAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'ml-reclamos' ? await mlReclamosAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
+    // 4/12: Mercado Libre → Preguntas (ver y responder las preguntas sin responder de las 6 cuentas).
+    : action === 'ml-preguntas' ? await mlQuestionsAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser })
     : action === 'app-report' ? await appReportsAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'gmail' ? await gmailAdmin(request)
     : action === 'ai-exam' ? await examAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })

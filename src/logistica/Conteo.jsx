@@ -3,6 +3,7 @@ import { agendaHoy, agendaDe, alternar, DIAS, DIAS_CORTO } from './agendaConteo.
 import { conteoDb } from './conteo-db.js';
 import { usePaged, Pager } from '../Pager.jsx';
 import { getPersona, getDeposito, setDeposito, adminDeApp, setIdentidad } from './identidad.js';
+import { avisoSkuRepetido, skuRepetido } from '../sku-repetido.mjs';
 import './conteo.css';
 
 // Conteo NATIVO de Poliplast App (28/11, Felipe: «una sola app, como Contabilium»). Es la misma pantalla de la app de conteo
@@ -130,11 +131,11 @@ function catalogosDeSku(sku, extra) {
   });
   return out;
 }
-function existeSku(sku, extra) {
-  const s = sku.trim().toLowerCase();
-  const enBase = CATALOGO_BASE.ITEMS.some((i) => i.sku.toLowerCase() === s) || CATALOGO_BASE.ITEMS_PROD.some((i) => i.sku.toLowerCase() === s);
-  const enAgregados = extra.agregados.some((i) => i.sku.toLowerCase() === s);
-  return enBase || enAgregados;
+// 4/12: SKU repetido sin distinguir mayúsculas ni espacios, con el nombre del producto (y si está dado de baja).
+function skuExistente(sku, extra) {
+  const bajas = new Set((extra.eliminados || []).map((s) => String(s && typeof s === 'object' ? s.sku : s)));
+  const todos = [...CATALOGO_BASE.ITEMS, ...CATALOGO_BASE.ITEMS_PROD, ...(extra.agregados || [])].map((i) => ({ ...i, eliminado: bajas.has(String(i.sku)) }));
+  return skuRepetido(sku, todos);
 }
 function n(v) { return Number(v || 0).toLocaleString('es-AR'); }
 function medida(it) {
@@ -599,7 +600,8 @@ function ConteoInterno({ admin = null, pantalla = '' }) {
   async function guardarProductoNuevo() {
     const p = productoNuevo;
     if (!p.sku.trim() || !p.nombre.trim()) { showToast('Falta el SKU o el nombre.'); return; }
-    if (existeSku(p.sku, extra)) { showToast('Ya existe un producto con ese SKU.'); return; }
+    const repetido = skuExistente(p.sku, extra);
+    if (repetido) { showToast(avisoSkuRepetido(repetido)); return; }
     if (!p.catId && !p.catNueva.trim()) { showToast('Elegí una categoría o escribí una nueva.'); return; }
     await conBusy(async () => {
       let ex = { ...extra, categoriasExtra: { ...extra.categoriasExtra }, subsExtra: { ...extra.subsExtra }, agregados: [...extra.agregados] };
@@ -1036,6 +1038,7 @@ function ConteoInterno({ admin = null, pantalla = '' }) {
           const catalogoActivo = { catalogo: productoNuevo.catalogoTipo };
           const catsDisponibles = catsDe(catalogoActivo, extra);
           const catActual = catsDisponibles.find((c) => c.id === productoNuevo.catId);
+          const skuRepe = skuExistente(productoNuevo.sku, extra);
           const subsDisponibles = catActual ? catActual.subs : [];
           return (
             <div className="overlay">
@@ -1051,7 +1054,7 @@ function ConteoInterno({ admin = null, pantalla = '' }) {
                     <div className={'chip' + (productoNuevo.catalogoTipo === 'produccion' ? ' chipon' : '')} onClick={() => setProductoNuevo({ ...productoNuevo, catalogoTipo: 'produccion', catId: '', subId: '' })}>Producción</div>
                   </div>
                 </div>
-                <div className="block"><div className="label">SKU (código único)</div><input className="input" value={productoNuevo.sku} onChange={(e) => setProductoNuevo({ ...productoNuevo, sku: e.target.value })} /></div>
+                <div className="block"><div className="label">SKU (código único)</div><input className="input" value={productoNuevo.sku} aria-invalid={Boolean(skuRepe)} aria-describedby={skuRepe ? 'sku-repetido' : undefined} onChange={(e) => setProductoNuevo({ ...productoNuevo, sku: e.target.value })} />{skuRepe ? <div id="sku-repetido" className="sku-repetido" role="alert">{avisoSkuRepetido(skuRepe)}</div> : null}</div>
                 <div className="block"><div className="label">Nombre del producto</div><input className="input" value={productoNuevo.nombre} onChange={(e) => setProductoNuevo({ ...productoNuevo, nombre: e.target.value })} /></div>
                 <div className="block">
                   <div className="label">Categoría</div>
@@ -1083,7 +1086,7 @@ function ConteoInterno({ admin = null, pantalla = '' }) {
                   <div className="label">Kilos/metros por bulto cerrado (opcional)</div>
                   <input className="input" type="number" inputMode="decimal" value={productoNuevo.cap} onChange={(e) => setProductoNuevo({ ...productoNuevo, cap: e.target.value })} />
                 </div>
-                <div className="btn btnmarca" onClick={guardarProductoNuevo}>Agregar al catálogo</div>
+                <div className={'btn btnmarca' + (skuRepe ? ' btn-off' : '')} aria-disabled={Boolean(skuRepe)} onClick={skuRepe ? undefined : guardarProductoNuevo}>Agregar al catálogo</div>
               </div>
             </div>
           );

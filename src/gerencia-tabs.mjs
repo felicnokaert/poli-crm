@@ -22,8 +22,10 @@ export const GERENCIA_TABS = [
     { id: 'tesoreria', label: 'Tesorería', needs: 'recibos' },
     { id: 'terceros', label: 'MASTIN · Promo · SERCOB', needs: 'recibos' },
   ] },
-  { id: 'compras-y-stock', label: 'Compras y stock', hint: 'Tambores y máquinas: stock contado, Contabilium, costo y precio.', parts: [
-    { id: 'tambores', label: 'Tambores y máquinas', needs: 'stock' },
+  // 4/12 (Felipe): se llama «Stock». El rótulo de permisos sigue «Compras y stock» (gerencia.compras-y-stock) para no
+  // perder lo que ya está tildado en Equipo y cuentas; en pantalla se muestra `titulo`.
+  { id: 'compras-y-stock', label: 'Compras y stock', titulo: 'Stock', hint: 'Tambores, máquinas y repuestos que habilita Diego: stock contado, costo, precio y mínimo.', parts: [
+    { id: 'tambores', label: 'Stock', needs: 'stock' },
   ] },
   { id: 'canales', label: 'Canales', hint: 'Cuánto vende cada canal en 30 días, el TACoS y lo que queda.', parts: [
     { id: 'canales', label: 'Canales', needs: 'mercadolibre' },

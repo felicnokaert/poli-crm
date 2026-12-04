@@ -25,6 +25,24 @@ export function sinceDate(days, now = Date.now()) {
 export const usdOf = (item = {}) => (item.neto_usd == null || item.neto_usd === '' ? null : Number(item.neto_usd));
 
 // catalog: [{ sku, name, family, subfamily }] → Map por SKU.
+// 4/12: rubro de la ficha de Contabilium (product_costs.detail.rubro). Si Contabilium manda un número (el id del
+// rubro y no el nombre) no sirve para mostrar: se ignora.
+export const rubroLegible = (value) => (/[a-záéíóúñ]/i.test(String(value || '')) ? String(value).trim() : '');
+/** catálogo + rubros de Contabilium ([{sku, detail}]) → catálogo con familia/subfamilia para los SKU que faltaban. */
+export function withContabiliumRubros(catalog = [], costs = []) {
+  const out = [...catalog];
+  const seen = new Map(catalog.filter((row) => row?.sku).map((row) => [code(row.sku), row]));
+  for (const row of costs) {
+    const sku = code(row?.sku || ''); const rubro = rubroLegible(row?.detail?.rubro);
+    if (!sku || !rubro) continue;
+    const known = seen.get(sku);
+    if (known && known.family) continue;
+    const entry = { ...(known || { sku }), family: rubro, subfamily: known?.subfamily || rubroLegible(row?.detail?.subrubro) || '' };
+    seen.set(sku, entry); if (known) out[out.indexOf(known)] = entry; else out.push(entry);
+  }
+  return out;
+}
+
 export function catalogIndex(catalog = []) {
   const map = new Map();
   for (const row of catalog) if (row?.sku) map.set(code(row.sku), row);

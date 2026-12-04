@@ -4475,3 +4475,7 @@ a.cobros-link { text-decoration: none; }
 }
 .mostrador-memory { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -4px 0 8px; }
 .mostrador-memory .secondary { padding: 8px 10px; min-height: 40px; font-size: var(--fs-xs); }
+
+/* 4/12 Gerencia → Stock: quién contó y cuándo, buscador */
+.gerencia-stock-quien { display: block; font-size: 11.5px; color: var(--color-text-gray); font-weight: 400; white-space: nowrap; }
+.gerencia-stock-busca { min-width: 0; flex: 1 1 180px; max-width: 280px; }

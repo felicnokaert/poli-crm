@@ -26,6 +26,7 @@ const Compras = lazyNamed(() => import("./Compras.jsx"), "default", { preload: f
 const Mostrador = lazyNamed(() => import("./Mostrador.jsx"), "default", { preload: false }); // 3/12: Ventas → Mostrador
 const SellerDebtors = lazyNamed(() => import("./SellerDebtors.jsx"), "default", { preload: false }); // 3/12: Ventas → Deudores
 const Gastos = lazyNamed(() => import("./Gastos.jsx"), "default", { preload: false });
+const PdfEditor = lazyNamed(() => import("./PdfEditor.jsx"), "default", { preload: false }); // 04/12: Editor de PDF (reemplaza Nitro)
 // 3/12 (Felipe): RRHH (legajos, organigrama, vacaciones, indumentaria). Lo ven solo Felipe y los lectores de RRHH.
 const Rrhh = lazyNamed(() => import("./Rrhh.jsx"), "Rrhh", { preload: false });
 const GerenciaGananciaBruta = lazyNamed(() => import("./GerenciaGanancia.jsx"), "GerenciaGananciaBruta", { preload: false });
@@ -197,7 +198,7 @@ function loadState() {
 }
 
 const VIEW_KEY = "poliplast-current-view";
-const SAVED_VIEWS = new Set(["dashboard", "conversations", "inbox", "tasks", "sales", "clients", "prospecting", "mercadolibre", "shopify", "mejoras", "productos", "radar", "academy", "quoter", "entregas", "map", "techdocs", "profile", "settings", "plan", "team", "avisos", "etiquetas", "conteo", "dosificado", "recibos", "facturacion", "compras", "gastos", "stock", "deposito3d", "gerencia", "tambores", "fichero", "rrhh"]);
+const SAVED_VIEWS = new Set(["dashboard", "conversations", "inbox", "tasks", "sales", "clients", "prospecting", "mercadolibre", "shopify", "mejoras", "productos", "radar", "academy", "quoter", "entregas", "map", "techdocs", "profile", "settings", "plan", "team", "avisos", "etiquetas", "conteo", "dosificado", "recibos", "facturacion", "compras", "gastos", "stock", "deposito3d", "gerencia", "tambores", "fichero", "rrhh", "pdf"]);
 function readSavedView() {
   try {
     const saved = sessionStorage.getItem(VIEW_KEY);
@@ -1035,6 +1036,7 @@ export default function App() {
         {(view === "facturacion" || view === "compras") && demo && <DemoModule key={view} id={view} access={previewAccess} />}
         {view === "gastos" && <Suspense fallback={<Splash text="Cargando gastos…" />}><Gastos supabase={onlineConfigured && session && !demo ? supabase : null} who={String(session?.user?.email || "")} isAdmin={isChannelAdmin(session?.user?.email)} canCategorias={tabAllowed("gastos", "Categorías")} allowsTab={allowsTabOf("gastos")} /></Suspense>}
         {view === "recibos" && demo && <DemoModule key={view} id={view} access={previewAccess} />}
+        {view === "pdf" && <Suspense fallback={<Splash text="Cargando el editor de PDF…" />}><PdfEditor /></Suspense>}
         {FUTURE_MODULES[view] && !LOGISTICS_NATIVE.has(view) && (demo ? <DemoModule key={view} id={view} access={previewAccess} /> : <ModulePreview id={view} />)}
         {view === "rrhh" && veRrhh && <Suspense fallback={<Splash text="Cargando RRHH…" />}><Rrhh supabase={supabase} ficheroOnline={Boolean(onlineConfigured && session)} email={signedEmail} allowsTab={isAdminUser ? null : allowsTabOf("rrhh")} fichero={puedeFichero} soloFichero={!canRrhh} ficheroOwner={ownerTools} /></Suspense>}
         {view === "avisos" && isAdminUser && <AppReports online={Boolean(onlineConfigured && session)} />}

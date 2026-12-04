@@ -290,7 +290,7 @@ export const loadVendedoresBoard = (supabase, { from, to }) => remember(`gerenci
     source = "app";
   }
   const mlUsd = (resumen.rows || []).filter((row) => row.canal === "ml").reduce((sum, row) => sum + (Number(row.usd) || 0), 0);
-  return { rows: rows.map((row) => ({ ...row, usd: Number(row.usd) || 0, comprobantes: Number(row.comprobantes) || 0 })), names, emails, assignments, mlUsd: Math.round(mlUsd * 100) / 100, source };
+  return { rows: rows.map((row) => ({ ...row, usd: Number(row.usd) || 0, comprobantes: Number(row.comprobantes) || 0 })), names, emails, assignments, mlUsd: Math.round(mlUsd * 100) / 100, canalRows: (resumen.rows || []).map((row) => ({ company: row.company, canal: row.canal, usd: Number(row.usd) || 0 })), source };
 }, { ttlMs: TTL });
 /** Dólar BNA de hoy (o 0 si no se pudo leer). */
 export const loadDollarRate = () => remember("gerencia:dolar", async () => (await loadDollar())?.rate || 0, { ttlMs: 15 * 60 * 1000 });

@@ -255,3 +255,24 @@ export function dimValues(dim, board = []) {
   for (const row of board) for (const key of Object.keys(row[field] || {})) if (key !== SIN_CLASIFICAR) set.set(plainValue(key), key);
   return [...set.entries()].sort((a, b) => a[1].localeCompare(b[1], 'es'));
 }
+
+// 04/12 (Felipe): por razón social, cuánto es venta directa, cuánto Mercado Libre (amarillo) y cuánto Shopify, en USD y %.
+// Sale de gerencia_ventas (filas company × canal). Sin filas de Mercado Libre la barra es toda directa.
+export const CANALES_RAZON = [['directo', 'Directa'], ['ml', 'Mercado Libre'], ['shopify', 'Shopify']];
+export function canalesPorRazon(rows = []) {
+  const map = new Map();
+  for (const row of rows) {
+    const company = String(row.company || '');
+    if (!RAZONES.some(([id]) => id === company)) continue;
+    const canal = row.canal === 'ml' ? 'ml' : row.canal === 'shopify' ? 'shopify' : 'directo';
+    const entry = map.get(company) || { directo: 0, ml: 0, shopify: 0 };
+    entry[canal] += Number(row.usd) || 0;
+    map.set(company, entry);
+  }
+  return RAZONES.filter(([id]) => map.has(id)).map(([id, label]) => {
+    const entry = map.get(id);
+    const total = entry.directo + entry.ml + entry.shopify;
+    const parts = CANALES_RAZON.map(([canal, name]) => ({ canal, name, usd: round2(entry[canal]), pct: total > 0 ? Math.round((entry[canal] / total) * 1000) / 10 : 0 })).filter((part) => Math.abs(part.usd) >= 0.5);
+    return { id, label, total: round2(total), parts };
+  }).filter((row) => Math.abs(row.total) >= 0.5);
+}

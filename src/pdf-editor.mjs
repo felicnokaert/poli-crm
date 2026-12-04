@@ -164,8 +164,12 @@ async function embedAsset(doc, asset, cache) {
   if (kind === 'png') embedded = { kind: 'image', obj: await doc.embedPng(asset.bytes) };
   else if (kind === 'jpg') embedded = { kind: 'image', obj: await doc.embedJpg(asset.bytes) };
   else if (kind === 'pdf') {
-    const [page] = await doc.embedPdf(asset.bytes, [asset.page || 0]);
-    embedded = { kind: 'pdf', obj: page };
+    // Vectorial: la página del otro PDF se copia tal cual (un código de barras queda nítido a cualquier tamaño).
+    // `clip` = recorte al contenido, en puntos del PDF de origen { left, bottom, right, top }.
+    const src = await loadPdf(asset.bytes);
+    const page = src.getPage(asset.page || 0);
+    const [obj] = asset.clip ? await doc.embedPages([page], [asset.clip]) : await doc.embedPages([page]);
+    embedded = { kind: 'pdf', obj };
   }
   cache.set(asset, embedded);
   return embedded;
@@ -210,15 +214,16 @@ export async function buildPdf({ sources = [], pages = [], assets = {}, formValu
         });
       } else if (item.type === 'cover') {
         const rect = displayRectToPdf(item, box, rotation);
-        added.drawRectangle({ ...rect, color: rgb(1, 1, 1), borderWidth: 0 });
+        const [r, g, b] = hexToRgb(item.color);
+        added.drawRectangle({ ...rect, color: rgb(r, g, b), borderWidth: 0 });
       } else if (item.type === 'image' || item.type === 'pdf') {
         const asset = assets[item.asset];
         if (!asset) continue;
         const embedded = await embedAsset(out, asset, assetCache);
         if (!embedded) continue;
-        const rect = displayRectToPdf(item, box, rotation);
-        if (embedded.kind === 'image') added.drawImage(embedded.obj, rect);
-        else added.drawPage(embedded.obj, { x: rect.x, y: rect.y, width: rect.width, height: rect.height, rotate: rect.rotate });
+        const spec = itemDrawSpec(item, box, rotation);
+        if (embedded.kind === 'image') added.drawImage(embedded.obj, spec);
+        else added.drawPage(embedded.obj, spec);
       }
     }
   }
@@ -263,11 +268,238 @@ export async function rasterPages(bytes, indexes, rasterize, title = '') {
 
 // Nombre del archivo a descargar.
 // Sin acentos: algunos Chrome descargan como «download» si el nombre los tiene (visto en las pruebas).
-export function outputName(name = '', suffix = '') {
+export function outputName(name = '', suffix = '', ext = 'pdf') {
   const ascii = (text) => String(text).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]/g, '');
   suffix = ascii(suffix);
-  const base = ascii(name || 'documento').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'documento';
-  return `${base}${suffix ? ` ${suffix}` : ''}.pdf`;
+  const base = ascii(name || 'documento').replace(/\.(pdf|png|jpe?g|zip)$/i, '').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'documento';
+  return `${base}${suffix ? ` ${suffix}` : ''}.${ext}`;
 }
 
 export const formatSize = (bytes = 0) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+
+// ——— 04/12 (2.ª tanda): tamaño libre, giro de lo agregado, borrar texto del PDF y guardar como imagen ———
+
+export const PT_PER_MM = 72 / 25.4;
+
+// Color de tapado: «#rrggbb» → [r, g, b] de 0 a 1. Blanco si no se entiende.
+export function hexToRgb(hex = '#ffffff') {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  if (!m) return [1, 1, 1];
+  const n = parseInt(m[1], 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+// Agrandar o achicar un recuadro tirando de una esquina ('nw', 'ne', 'sw', 'se'). La esquina de enfrente queda fija.
+// dx, dy en fracciones de la página; pageW/pageH en puntos (para que «mantener proporción» sea la proporción real).
+export function resizeRect(rect, corner, dx, dy, { keepRatio = true, pageW = 1, pageH = 1, min = 0.02 } = {}) {
+  const west = corner.includes('w');
+  const north = corner.includes('n');
+  const ax = west ? rect.x + rect.w : rect.x; // esquina fija
+  const ay = north ? rect.y + rect.h : rect.y;
+  let w = rect.w + (west ? -dx : dx);
+  let h = rect.h + (north ? -dy : dy);
+  const maxW = west ? ax : 1 - ax;
+  const maxH = north ? ay : 1 - ay;
+  if (keepRatio && rect.w > 0 && rect.h > 0) {
+    // Manda el lado que más se movió (en puntos); después se limita sin perder la proporción.
+    const sw = w / rect.w;
+    const sh = h / rect.h;
+    let s = Math.abs(dx * pageW) >= Math.abs(dy * pageH) ? sw : sh;
+    s = Math.max(s, min / rect.w, min / rect.h);
+    s = Math.min(s, maxW / rect.w, maxH / rect.h);
+    w = rect.w * s;
+    h = rect.h * s;
+  } else {
+    w = Math.min(Math.max(w, min), maxW);
+    h = Math.min(Math.max(h, min), maxH);
+  }
+  return { x: west ? ax - w : ax, y: north ? ay - h : ay, w, h };
+}
+
+// Tamaño en milímetros de lo agregado (pageW/pageH = tamaño de la página como se ve, en puntos).
+export function sizeMm(item, pageW, pageH) {
+  return { w: (item.w * pageW) / PT_PER_MM, h: (item.h * pageH) / PT_PER_MM };
+}
+
+// Poner el tamaño en mm. Con keepRatio, el otro lado acompaña. Queda dentro de la página (se corre si hace falta).
+export function setSizeMm(item, { w, h } = {}, pageW, pageH, keepRatio = true) {
+  const cur = sizeMm(item, pageW, pageH);
+  let wMm = Number(w) > 0 ? Number(w) : cur.w;
+  let hMm = Number(h) > 0 ? Number(h) : cur.h;
+  if (keepRatio && cur.w > 0 && cur.h > 0) {
+    if (Number(w) > 0 && !(Number(h) > 0)) hMm = wMm * (cur.h / cur.w);
+    else if (Number(h) > 0 && !(Number(w) > 0)) wMm = hMm * (cur.w / cur.h);
+  }
+  const maxW = pageW / PT_PER_MM;
+  const maxH = pageH / PT_PER_MM;
+  if (keepRatio && (wMm > maxW || hMm > maxH)) {
+    const s = Math.min(maxW / wMm, maxH / hMm);
+    wMm *= s; hMm *= s;
+  }
+  const nw = Math.min(1, (Math.min(wMm, maxW) * PT_PER_MM) / pageW);
+  const nh = Math.min(1, (Math.min(hMm, maxH) * PT_PER_MM) / pageH);
+  return { ...item, w: nw, h: nh, x: Math.min(Math.max(0, item.x), 1 - nw), y: Math.min(Math.max(0, item.y), 1 - nh) };
+}
+
+// Girar 90° (como las agujas del reloj) una imagen o PDF agregado: gira sobre su centro y queda dentro de la página.
+export function rotateItem(item, pageW, pageH) {
+  const wPt = item.w * pageW;
+  const hPt = item.h * pageH;
+  let w = hPt / pageW;
+  let h = wPt / pageH;
+  if (w > 1 || h > 1) { const s = Math.min(1 / w, 1 / h); w *= s; h *= s; }
+  const cx = item.x + item.w / 2;
+  const cy = item.y + item.h / 2;
+  const x = Math.min(Math.max(0, cx - w / 2), 1 - w);
+  const y = Math.min(Math.max(0, cy - h / 2), 1 - h);
+  return { ...item, x, y, w, h, rotate: norm((item.rotate || 0) + 90) };
+}
+
+// Lo que necesita pdf-lib para dibujar una imagen o página agregada, con su propio giro (item.rotate, como las agujas
+// del reloj al verla) encima del giro de la página. El recuadro (x, y, w, h) es lo que ocupa COMO SE VE.
+export function itemDrawSpec(item, box, pageRotation) {
+  const R = norm(pageRotation);
+  const r = norm(item.rotate || 0);
+  const { width: DW, height: DH } = displaySize(box.width, box.height, R);
+  const bw = item.w * DW;
+  const bh = item.h * DH;
+  const left = item.x * DW;
+  const top = item.y * DH;
+  // Dónde cae la esquina de abajo a la izquierda del contenido (al verlo derecho) según su giro.
+  const corner = { 0: [left, top + bh], 90: [left, top], 180: [left + bw, top], 270: [left + bw, top + bh] }[r];
+  const point = displayPointToPdf(corner[0], corner[1], box.width, box.height, R);
+  const side = r % 180 === 0;
+  return { x: point.x + (box.x || 0), y: point.y + (box.y || 0), width: side ? bw : bh, height: side ? bh : bw, rotate: degrees(norm(R - r)) };
+}
+
+// Parte un texto en palabras con la posición de cada una (fracciones 0–1 del ancho del texto).
+// measure(texto) da el ancho relativo (por defecto, cantidad de letras).
+export function splitWords(str = '', measure = (text) => text.length) {
+  const text = String(str);
+  const total = measure(text) || 1;
+  const out = [];
+  const re = /\S+/g;
+  let m;
+  while ((m = re.exec(text))) {
+    const start = measure(text.slice(0, m.index)) / total;
+    const end = measure(text.slice(0, m.index + m[0].length)) / total;
+    out.push({ text: m[0], start: Math.max(0, start), end: Math.min(1, end) });
+  }
+  return out;
+}
+
+// Palabras de una página a partir del texto que da pdfjs (getTextContent). toView(x, y) pasa un punto del PDF a
+// puntos de la página como se ve (viewport.convertToViewportPoint con escala 1); viewW/viewH = tamaño como se ve.
+// Devuelve [{ id, line, text, x, y, w, h }] en fracciones de la página.
+export function textWords(items = [], { toView, viewW, viewH, measure = null } = {}) {
+  const words = [];
+  items.forEach((item, line) => {
+    if (!item || typeof item.str !== 'string' || !item.str.trim() || !(item.width > 0)) return;
+    const [a, b, c, d, e, f] = item.transform || [];
+    const len = Math.hypot(a, b) || 1;
+    const fontH = Math.hypot(c, d) || item.height || 10;
+    const ux = a / len; const uy = b / len; // hacia donde avanza el texto
+    const vx = -uy; const vy = ux; // hacia arriba del renglón
+    const parts = splitWords(item.str, measure ? (text) => measure(text, item) : undefined);
+    parts.forEach((part, i) => {
+      const s0 = part.start * item.width;
+      const s1 = part.end * item.width;
+      const corners = [[s0, -0.24], [s1, -0.24], [s0, 0.92], [s1, 0.92]].map(([s, k]) => toView(e + ux * s + vx * fontH * k, f + uy * s + vy * fontH * k));
+      const xs = corners.map((p) => p[0]);
+      const ys = corners.map((p) => p[1]);
+      const x0 = Math.max(0, Math.min(...xs)); const x1 = Math.min(viewW, Math.max(...xs));
+      const y0 = Math.max(0, Math.min(...ys)); const y1 = Math.min(viewH, Math.max(...ys));
+      if (x1 <= x0 || y1 <= y0) return;
+      words.push({ id: `${line}:${i}`, line, text: part.text, x: x0 / viewW, y: y0 / viewH, w: (x1 - x0) / viewW, h: (y1 - y0) / viewH, fontSize: fontH });
+    });
+  });
+  return words;
+}
+
+// Palabras que toca un recuadro (fracciones).
+export function wordsInRect(words, rect) {
+  return words.filter((w) => w.x < rect.x + rect.w && w.x + w.w > rect.x && w.y < rect.y + rect.h && w.y + w.h > rect.y);
+}
+
+// Todas las palabras de los renglones de las elegidas.
+export function expandToLines(words, ids) {
+  const lines = new Set(words.filter((w) => ids.has(w.id)).map((w) => w.line));
+  return new Set(words.filter((w) => lines.has(w.line)).map((w) => w.id));
+}
+
+// Las palabras elegidas pasan a ser rectángulos para tapar: las seguidas del mismo renglón se juntan en uno.
+export function coversForWords(words, ids, { color = '#ffffff', pad = 0.002 } = {}) {
+  const chosen = words.filter((w) => ids.has(w.id)).sort((p, q) => p.line - q.line || p.x - q.x);
+  const groups = [];
+  for (const w of chosen) {
+    const last = groups[groups.length - 1];
+    const idx = Number(String(w.id).split(':')[1]);
+    if (last && last.line === w.line && last.idx + 1 === idx) {
+      const x1 = Math.max(last.x + last.w, w.x + w.w); const y1 = Math.max(last.y + last.h, w.y + w.h);
+      last.x = Math.min(last.x, w.x); last.y = Math.min(last.y, w.y); last.w = x1 - last.x; last.h = y1 - last.y;
+      last.idx = idx; last.text += ` ${w.text}`; last.fontSize = Math.max(last.fontSize, w.fontSize || 0);
+    } else groups.push({ line: w.line, idx, x: w.x, y: w.y, w: w.w, h: w.h, text: w.text, fontSize: w.fontSize || 0 });
+  }
+  return groups.map((g) => {
+    const x = Math.max(0, g.x - pad); const y = Math.max(0, g.y - pad);
+    return { type: 'cover', color, fromText: true, x, y, w: Math.min(1 - x, g.w + pad * 2), h: Math.min(1 - y, g.h + pad * 2), text: g.text, fontSize: g.fontSize };
+  });
+}
+
+// ZIP sin comprimir (las imágenes ya vienen comprimidas): sin librerías.
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n += 1) {
+    let c = n;
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+export function crc32(bytes) {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i += 1) c = CRC_TABLE[(c ^ bytes[i]) & 255] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+export function zipFiles(files = [], date = new Date()) {
+  const enc = new TextEncoder();
+  const dosTime = ((date.getHours() << 11) | (date.getMinutes() << 5) | (date.getSeconds() >> 1)) & 0xffff;
+  const dosDate = (((date.getFullYear() - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate()) & 0xffff;
+  const locals = []; const centrals = [];
+  let offset = 0;
+  for (const file of files) {
+    const name = enc.encode(file.name);
+    const data = file.bytes;
+    const crc = crc32(data);
+    const local = new Uint8Array(30 + name.length);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true); lv.setUint16(8, 0, true);
+    lv.setUint16(10, dosTime, true); lv.setUint16(12, dosDate, true); lv.setUint32(14, crc, true);
+    lv.setUint32(18, data.length, true); lv.setUint32(22, data.length, true); lv.setUint16(26, name.length, true); lv.setUint16(28, 0, true);
+    local.set(name, 30);
+    const central = new Uint8Array(46 + name.length);
+    const cv = new DataView(central.buffer);
+    cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint16(8, 0x0800, true); cv.setUint16(10, 0, true);
+    cv.setUint16(12, dosTime, true); cv.setUint16(14, dosDate, true); cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true); cv.setUint16(28, name.length, true);
+    cv.setUint32(42, offset, true);
+    central.set(name, 46);
+    locals.push(local, data); centrals.push(central);
+    offset += local.length + data.length;
+  }
+  const centralSize = centrals.reduce((sum, c) => sum + c.length, 0);
+  const end = new Uint8Array(22);
+  const ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true);
+  ev.setUint32(12, centralSize, true); ev.setUint32(16, offset, true);
+  const out = new Uint8Array(offset + centralSize + 22);
+  let at = 0;
+  for (const part of [...locals, ...centrals, end]) { out.set(part, at); at += part.length; }
+  return out;
+}
+
+// Nombre de cada imagen al guardar como PNG/JPG: «documento - pag 01.png».
+export function pageImageName(name, index, total, ext) {
+  const digits = String(total).length;
+  return outputName(name, total > 1 ? `- pag ${String(index + 1).padStart(Math.max(2, digits), '0')}` : '', ext);
+}

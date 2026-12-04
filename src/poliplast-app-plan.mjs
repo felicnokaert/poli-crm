@@ -68,7 +68,7 @@ export const SUBMODULES = {
   recibos: queLabels(RECIBOS_TABS), // 03/12: todo PoliRecibos dentro de la app (sin links)
   // 04/12: + Reporte de saldos (Excel de Contabilium, clientes y proveedores) y Preguntas para administración.
   // 04/12: + Control de tipo de cambio (comprobantes en dólares y LP contra el dólar BNA del día o su factura).
-  facturacion: ['Comprobantes (Contabilium)', 'Saldos', 'Reporte de saldos', 'Control de tipo de cambio', 'Preguntas'],
+  facturacion: ['Comprobantes (Contabilium)', 'Saldos', 'Reporte de saldos', 'Control de tipo de cambio', 'Preguntas', 'Respuestas de comerciales'],
   compras: [...queLabels(COMPRAS_TABS), ...PERMISSION_TABS.compras],
   // 02/12: Gastos con su ticket o factura (administradores, Gerencia y Administrativo; la base lo protege: is_poliplast_gastos).
   gastos: queLabels(GASTOS_TABS),

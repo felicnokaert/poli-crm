@@ -28,6 +28,8 @@ function openedTab(subs) {
   } catch { /* sin sessionStorage */ }
   return subs[0] || "";
 }
+// 04/12: aviso quincenal a comerciales y sus respuestas («¿por qué no pagó?»).
+const AvisoDeudasPanel = lazy(() => import("./AvisoDeudasPanel.jsx"));
 
 const SIZE = 25;
 const PERIODS = [["30", "30 días"], ["60", "60 días"], ["90", "90 días"], ["365", "12 meses"], ["", "Todo"]];
@@ -47,6 +49,7 @@ export default function Facturacion({ supabase = null, access = null }) {
       {tab === "Saldos" ? <Balances supabase={supabase} />
         : tab === "Reporte de saldos" ? <Suspense fallback={<p className="muted">Cargando…</p>}><SaldosReporte supabase={supabase} canSave={!access || access.role === "admin" || Boolean(access.owner)} /></Suspense>
         : tab === "Control de tipo de cambio" ? <Suspense fallback={<p className="muted">Cargando…</p>}><ControlTc supabase={supabase} /></Suspense>
+        : tab === "Respuestas de comerciales" ? <Suspense fallback={<p className="muted">Cargando…</p>}><AvisoDeudasPanel /></Suspense>
         : tab === "Preguntas" ? <Suspense fallback={<p className="muted">Cargando…</p>}><AdminQuestions supabase={supabase} /></Suspense>
         : <Vouchers key={tab} supabase={supabase} />}
     </div>

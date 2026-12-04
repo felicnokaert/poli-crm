@@ -2,6 +2,7 @@ import { dibujarExtraPedido } from '../lib/extensiones'
 import {
   AlertCircle, ArrowLeft, Copy, ExternalLink, FileText, HandCoins, Image as ImageIcon, Link2, MessageCircle, MessageSquare, Paperclip,
   Mail, Pencil, PenLine, PlusCircle, Printer, Send, Share2, Trash2, Truck,
+  X,
 } from 'lucide-react'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { mensajeError, type DetallePedido } from '../lib/api'
@@ -129,6 +130,22 @@ export function PedidoDetalle({ idOCodigo }: { idOCodigo: string }) {
     : posibles.includes('entregado')
       ? { label: 'Marcar entregado hoy', hacer: () => api.cambiarEstado(p.id, 'entregado', { fecha_entrega: hoyISO() }) }
       : undefined
+  // 04/12 (Felipe): «✕ Borrar» un remito cargado por error, solo administrador o jefe de depósito (rol admin de Entregas).
+  // No se borra de la base: queda cancelado con la nota «cargado por error» (se ve en el historial y sale de las listas).
+  const puedeBorrar = yo.rol === 'admin' && p.estado !== 'cancelado'
+  async function borrarPorError() {
+    if (!window.confirm(`¿Borrar el remito ${p.n_remito} de ${p.cliente}? Úsalo solo si se cargó por error: sale de las listas y queda anotado en el historial.`)) return
+    setHaciendo(true)
+    try {
+      await api.cambiarEstado(p.id, 'cancelado', {}, 'Borrado: remito cargado por error')
+      avisar('Remito borrado (cargado por error)')
+      await cargar()
+    } catch (e) {
+      avisar(mensajeError(e), true)
+    } finally {
+      setHaciendo(false)
+    }
+  }
   const avisarCliente = p.estado === 'despachado' && Boolean(p.n_guia || p.tiene_guia_archivo)
 
   return (
@@ -142,6 +159,7 @@ export function PedidoDetalle({ idOCodigo }: { idOCodigo: string }) {
         <div className="head-actions">
           <button className="btn" onClick={() => void copiar(linkPedido(p), 'Link copiado')}><Link2 size={16} /> Copiar link</button>
           <button className="btn btn-dark" onClick={() => setMsgCliente(true)}><MessageCircle size={16} /> Responder al cliente</button>
+          {puedeBorrar && <button className="btn btn-ghost btn-danger" disabled={haciendo} onClick={() => void borrarPorError()} aria-label="Borrar remito cargado por error" title="Borrar remito cargado por error"><X size={16} /> Borrar</button>}
         </div>
       </div>
 

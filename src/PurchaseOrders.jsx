@@ -10,6 +10,7 @@ import { addItem, createOrder, deleteTestOrder, listEvents, listOrders, loadLate
 import { normCode } from "./quote-stock.mjs";
 import ReadSupplierDoc from "./ReadSupplierDoc.jsx";
 import CompareInvoice from "./CompareInvoice.jsx";
+import { ClientMemory } from "./ClientMemory.jsx";
 
 const qty = (value) => new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 }).format(Number(value) || 0);
 const money = (value, currency) => (currency === "ARS" ? `$ ${Math.round(Number(value) || 0).toLocaleString("es-AR")}` : `USD ${(Number(value) || 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
@@ -237,6 +238,12 @@ function OrderDetail({ canCompare = true, supabase, who, costsVisible = false, o
           <label className="span-all">Notas<textarea rows={2} value={draft.notes || ""} onChange={set("notes")} /></label>
         </div>
       </details>
+      {!order.is_test && order.supplier ? (
+        <details className="purchase-envio">
+          <summary>Memoria del proveedor</summary>
+          <ClientMemory supabase={supabase} name={order.supplier} entityKind="proveedor" who={who} />
+        </details>
+      ) : null}
       <div className="purchase-actions">
         <button type="button" className="primary" disabled={!dirty || saving} onClick={save}>{saving ? "Guardando…" : dirty ? "Guardar cambios" : "Sin cambios"}</button>
       </div>

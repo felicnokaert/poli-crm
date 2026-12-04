@@ -253,3 +253,9 @@
   :root:not([data-theme="light"]) .logistics-tile:hover { border-color: rgba(255, 107, 112, .45); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
   :root:not([data-theme="light"]) .logistics-tile-icon { background: rgba(255, 107, 112, .14); color: #ff8a8f; }
 }
+
+/* 4/12: memoria del cliente: el filtro elegido se distingue en oscuro */
+:root[data-theme="dark"] .memory-chip.active { background: #e7e7e9; border-color: #e7e7e9; color: #141416; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .memory-chip.active { background: #e7e7e9; border-color: #e7e7e9; color: #141416; }
+}

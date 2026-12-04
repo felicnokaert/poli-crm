@@ -12,6 +12,7 @@ import {
   presupuestoText, removeFromCart, resolveCart, setQuantity, suggestedCobro,
 } from './mostrador.mjs';
 import { RESINPLAST_CATEGORIES, categoryTitle, packHint, resinplastCategory, resinplastInfo, suggestComplements } from './resinplast-rules.mjs';
+import { loadMemory } from './contact-memory-data.js';
 import { createOrder, filterItems, insertCajaMovement, listOrders, loadCajas, loadFamily, loadLists, loadPrices, updateOrder } from './mostrador-store.js';
 
 // Ventas → Mostrador (3/12, Felipe): el comercial de mostrador (Ezequiel, Resinplast, Mar del Plata) arma el pedido
@@ -129,6 +130,21 @@ function SellView({ supabase, clients, lists, rate, stock, who, tableMissing, on
   const [nota, setNota] = useState('');
   const [copied, setCopied] = useState(false);
   const [sending, setSending] = useState(false);
+  // 4/12: teléfonos que ya usó este cliente (memoria): el último se completa solo si el campo está vacío.
+  const [memPhones, setMemPhones] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    const name = client.trim();
+    if (!supabase || (!name && !cuit)) { setMemPhones([]); return undefined; }
+    const timer = setTimeout(async () => {
+      const result = await loadMemory(supabase, { cuit, name });
+      if (!alive) return;
+      const phones = (result.groups?.telefono?.active || []).slice(0, 3).map((item) => item.value.telefono).filter(Boolean);
+      setMemPhones(phones);
+      if (phones[0]) setPhone((current) => current || phones[0]);
+    }, 400);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [supabase, client, cuit]);
 
   useEffect(() => {
     let alive = true;
@@ -224,6 +240,12 @@ function SellView({ supabase, clients, lists, rate, stock, who, tableMissing, on
           <label className="field">CUIT<input value={cuit} onChange={(event) => setCuit(event.target.value)} inputMode="numeric" placeholder="Opcional"/></label>
           <label className="field">Teléfono<input value={phone} onChange={(event) => setPhone(event.target.value)} inputMode="tel" placeholder="Para WhatsApp"/></label>
         </div>
+        {memPhones.length > 1 || (memPhones.length === 1 && memPhones[0] !== phone) ? (
+          <div className="mostrador-memory small" role="group" aria-label="Teléfonos que ya usó este cliente">
+            <span className="muted">Ya usó:</span>
+            {memPhones.map((item) => <button key={item} type="button" className="secondary" aria-pressed={item === phone} onClick={() => setPhone(item)}>{item}</button>)}
+          </div>
+        ) : null}
         <div className="mostrador-row2">
           <label className="field">Línea<select value={linea} onChange={(event) => pickLinea(event.target.value)}>{LINEAS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
           <label className="field">Lista<select value={mode} onChange={(event) => setMode(event.target.value)}>{LIST_MODES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>

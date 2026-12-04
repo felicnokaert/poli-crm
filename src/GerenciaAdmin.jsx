@@ -32,46 +32,41 @@ function RecibosPending({ state }) {
 }
 
 // ── Saldos ──────────────────────────────────────────────────────────────────────────────────────────────────────
-const both = (amounts) => [amounts.USD ? money(amounts.USD, "USD") : "", amounts.ARS ? money(amounts.ARS) : ""].filter(Boolean).join(" · ") || "—";
+// 04/12 (Felipe: «todo en dólares; el dinero a favor del cliente no interesa en gerencia»): lo que nos deben en DÓLARES
+// (cada comprobante en pesos al dólar de ese comprobante), por antigüedad y por empresa. Sin «a favor» ni pesos.
 export function GerenciaSaldos({ supabase = null, today = arToday() }) {
   const state = useLoad(supabase ? async () => saldosResumen(await loadSaldos(supabase), today) : null, [supabase, today]);
-  const cuits = useLoad(supabase && state.data ? () => loadSaldoCuits(supabase, [...state.data.deudores, ...state.data.aFavor]) : null, [supabase, state.data]);
-  const [view, setView] = useState("deben");
+  const cuits = useLoad(supabase && state.data ? () => loadSaldoCuits(supabase, state.data.deudores) : null, [supabase, state.data]);
   const [all, setAll] = useState(false);
   const [open, setOpen] = useState("");
   if (!supabase) return <OfflineNotice what="Los saldos de clientes" />;
   const s = state.data;
-  const list = s ? (view === "deben" ? s.deudores : s.aFavor) : [];
+  const list = s ? s.deudores : [];
   const shown = all ? list : list.slice(0, 15);
   return (
     <section className="panel gerencia-saldos">
-      <div className="panel-head"><div><span className="eyebrow">Contabilium · copia de la app</span><h2>Saldos de clientes</h2></div></div>
+      <div className="panel-head"><div><span className="eyebrow">Datos de Contabilium · en dólares</span><h2>Nos deben</h2></div></div>
       <SaldosCorteNote />
       {state.error ? <p className="form-notice">No se pudieron leer los saldos: {state.error}</p> : state.loading ? <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div> : (
         <>
           <div className="gerencia-kpi-grid">
-            <Kpi label="Nos deben (dólares)" value={money(s.deben.USD.total, "USD")} sub={<small className="muted">{plural(s.deben.USD.clientes, "cliente", "clientes")}</small>} />
-            <Kpi label="Nos deben (pesos)" value={money(s.deben.ARS.total)} sub={<small className="muted">{plural(s.deben.ARS.clientes, "cliente", "clientes")}</small>} />
-            {AGING_BUCKETS.map(([key, label]) => <Kpi key={key} label={label} tone={key === "mas" && (s.deben.ARS.mas > 0 || s.deben.USD.mas > 0) ? "bad" : key === "b60" && (s.deben.ARS.b60 > 0 || s.deben.USD.b60 > 0) ? "warn" : ""} value={money(s.deben.USD[key], "USD")} sub={<small className="muted">{money(s.deben.ARS[key])}</small>} />)}
-            <Kpi label="A favor de clientes" value={both({ USD: s.favor.USD.total, ARS: s.favor.ARS.total })} sub={<small className="muted">{plural(s.clientesFavor, "cliente", "clientes")}</small>} />
+            <Kpi label="Nos deben" value={money(s.debenUsd.total, "USD")} sub={<small className="muted">{plural(s.clientesDeben, "cliente", "clientes")}</small>} />
+            {AGING_BUCKETS.map(([key, label]) => (
+              <Kpi key={key} label={label} tone={!s.debenUsd[key] ? "" : key === "mas" ? "bad" : key === "b60" ? "warn" : ""} value={s.debenUsd[key] ? money(s.debenUsd[key], "USD") : "—"} sub={s.debenUsd[key] ? null : <small className="muted">Nada en este tramo</small>} />
+            ))}
           </div>
-          <p className="small">{plural(s.clientesDeben, "cliente nos debe", "clientes nos deben")}. Todo junto en dólares: <strong>≈ {money(s.usdEq, "USD")}</strong> <span className="muted">(cada comprobante en pesos al dólar de ese comprobante, ya descontado lo que está a favor).</span></p>
+          {s.debenUsd.partial ? <p className="muted small">Algún comprobante en pesos no trae su tipo de cambio: no entra en los dólares.</p> : null}
           {s.stale ? <p className="form-notice balance-stale-note">⚠ {plural(s.stale, "saldo no se volvió a leer", "saldos no se volvieron a leer")} de Contabilium en los últimos {STALE_DAYS} días: pueden estar ya cobrados. Están marcados en el desglose de cada cliente.</p> : null}
-          <div className="gerencia-split">
-            <div className="table-scroll"><table className="sales-history-table gerencia-table">
-              <thead><tr><th scope="col">Empresa</th><th scope="col" className="num">Clientes</th><th scope="col" className="num">Dólares</th><th scope="col" className="num">Pesos</th><th scope="col" className="num">De eso, sin factura (COT)</th></tr></thead>
-              <tbody>{s.empresas.map((emp) => (
-                <tr key={emp.company}><td data-label="Empresa"><strong>{companyLabel(emp.company)}</strong></td><td data-label="Clientes" className="num">{emp.clientes}</td><td data-label="Dólares" className="num">{emp.USD ? money(emp.USD, "USD") : "—"}</td><td data-label="Pesos" className="num">{emp.ARS ? money(emp.ARS) : "—"}</td><td data-label="De eso, COT" className="num">{both({ USD: emp.cotUSD, ARS: emp.cotARS })}</td></tr>
-              ))}</tbody>
-            </table></div>
-          </div>
-          <div className="segmented small gerencia-wrap" role="tablist" aria-label="Lista">
-            <button type="button" role="tab" aria-selected={view === "deben"} className={view === "deben" ? "selected" : ""} onClick={() => setView("deben")}>Nos deben ({s.deudores.length})</button>
-            <button type="button" role="tab" aria-selected={view === "favor"} className={view === "favor" ? "selected" : ""} onClick={() => setView("favor")}>A favor ({s.aFavor.length})</button>
-          </div>
-          {!list.length ? <p className="muted small">Nada para mostrar.</p> : <BalanceList clients={shown} cuits={cuits.data} mode={view} open={open} onToggle={setOpen} companyLabel={companyLabel} />}
+          <div className="table-scroll"><table className="sales-history-table gerencia-table">
+            <thead><tr><th scope="col">Empresa</th><th scope="col" className="num">Clientes</th><th scope="col" className="num">Nos deben</th></tr></thead>
+            <tbody>{s.empresas.filter((emp) => emp.clientes).map((emp) => (
+              <tr key={emp.company}><td data-label="Empresa"><strong>{companyLabel(emp.company)}</strong></td><td data-label="Clientes" className="num">{emp.clientes}</td><td data-label="Nos deben" className="num">{money(emp.usd, "USD")}</td></tr>
+            ))}</tbody>
+          </table></div>
+          <h3 className="gerencia-subtitle">Quién nos debe</h3>
+          {!list.length ? <p className="muted small">Nadie nos debe.</p> : <BalanceList clients={shown} cuits={cuits.data} mode="deben" open={open} onToggle={setOpen} companyLabel={companyLabel} usd />}
           {list.length > 15 ? <button type="button" className="secondary" onClick={() => setAll(!all)}>{all ? "Ver menos" : `Ver los ${list.length}`}</button> : null}
-          <p className="muted small">Nos deben = facturas, notas de débito y ventas sin factura (COT) con saldo, menos las notas de crédito sin usar (la factura que su nota de crédito anula no cuenta). A favor = lo que sobra de notas de crédito y pagos de más. Pesos y dólares no se suman. Tocá un cliente para ver sus comprobantes. La antigüedad cuenta desde la fecha del comprobante.</p>
+          <p className="muted small">Nos deben = facturas, notas de débito y ventas sin factura (COT) con saldo, menos sus notas de crédito. Cada comprobante en pesos va al dólar de ese comprobante. Tocá un cliente para ver sus comprobantes. La antigüedad cuenta desde la fecha del comprobante.</p>
         </>
       )}
     </section>

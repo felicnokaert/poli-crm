@@ -1,11 +1,12 @@
-// Gerencia → Comisiones (3/12, Felipe: «hasta que la factura no esté abonada no se paga la comisión»).
+// Ventas → Comisiones (antes Gerencia → Comisiones; 4/12 pasó a Ventas como última pestaña) (3/12, Felipe: «hasta que la factura no esté abonada no se paga la comisión»).
 // Tres partes: Liquidación del mes (por persona: facturado, cobrado, pendiente, arrastre y a pagar, con aprobar y
 // marcar pagada), Esquemas (cómo cobra cada uno; lo define gerencia) e Historial. Lo ven felipe@, juan@, david@,
 // el perfil Gerencia y los lectores de RRHH; nunca comerciales. Lógica: src/commissions.mjs.
 import { useEffect, useMemo, useState } from "react";
+import { OfflineNotice } from "./StateNotice.jsx";
 import { arToday } from "./ar-date.mjs";
 import { money } from "./billing-view.mjs";
-import { CHANNELS, RULE_FIELDS, SCHEME_TYPES, defaultSchemes, frozenLines, frozenSummary, historyRows, liquidate, liquidationCsv, mergeSchemes, monthLabel, normalizeScheme, paidKeys, payrollCsv, recentMonths } from "./commissions.mjs";
+import { CHANNELS, RULE_FIELDS, SCHEME_TYPES, cobradoPct, defaultSchemes, isCommercialScheme, frozenLines, frozenSummary, historyRows, liquidate, liquidationCsv, mergeSchemes, monthLabel, normalizeScheme, paidKeys, payrollCsv, recentMonths } from "./commissions.mjs";
 import { approveLiquidation, loadAccess, loadLiquidationLines, loadLiquidations, loadSales, loadSchemes, loadSellerNames, saveScheme, setLiquidationState } from "./commissions-data.js";
 
 const usd = (value) => money(value, "USD");
@@ -77,7 +78,8 @@ export default function Comisiones({ supabase = null, email = "", today = arToda
     return () => { alive = false; };
   }, [supabase, email, tick]);
 
-  const active = useMemo(() => schemes.filter((scheme) => scheme.activo), [schemes]);
+  // 4/12 (Felipe): sin quien no es comercial (Nahuel, Francisco).
+  const active = useMemo(() => schemes.filter((scheme) => scheme.activo && isCommercialScheme(scheme)), [schemes]);
   const from = useMemo(() => {
     const starts = active.filter((scheme) => scheme.tipo === "ventas").map((scheme) => scheme.desde).filter((month) => month <= period);
     return `${starts.length ? starts.sort()[0] : period}-01`;
@@ -103,7 +105,7 @@ export default function Comisiones({ supabase = null, email = "", today = arToda
     });
   }, [active, sales, liqs, period, productividad, current]);
 
-  if (!supabase) return <section className="panel"><p className="muted">Se necesita estar conectado.</p></section>;
+  if (!supabase) return <OfflineNotice what="Las comisiones" />;
   if (state.loading) return <section className="panel"><div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div></section>;
   if (!access.access) return <section className="panel"><p className="muted">Comisiones lo ven solo gerencia y RRHH.</p></section>;
   const canEdit = access.access === "gerencia";
@@ -151,14 +153,14 @@ export default function Comisiones({ supabase = null, email = "", today = arToda
               <>
                 <div className="gerencia-kpi-grid">
                   <article className="gerencia-kpi"><span>Facturado del mes</span><strong>{usd(totals.facturado)}</strong></article>
-                  <article className="gerencia-kpi"><span>Cobrado del mes</span><strong>{usd(totals.cobrado)}</strong>{totals.arrastre ? <div className="gerencia-kpi-sub"><small>+ {usd(totals.arrastre)} de meses anteriores</small></div> : null}</article>
+                  <article className="gerencia-kpi"><span>Cobrado del mes</span><strong>{usd(totals.cobrado)}</strong>{cobradoPct({ facturado: totals.facturado, cobradoMes: totals.cobrado }) != null ? <div className="gerencia-kpi-sub"><small>{cobradoPct({ facturado: totals.facturado, cobradoMes: totals.cobrado })} % de lo facturado</small></div> : null}{totals.arrastre ? <div className="gerencia-kpi-sub"><small>+ {usd(totals.arrastre)} de meses anteriores</small></div> : null}</article>
                   <article className={`gerencia-kpi${totals.pendiente ? " is-bad" : ""}`}><span>Pendiente de cobro</span><strong>{usd(totals.pendiente)}</strong></article>
                   <article className="gerencia-kpi"><span>Comisiones a pagar</span><strong>{usd(totals.aPagar)}</strong></article>
                 </div>
                 {totals.stale ? <p className="form-notice">{totals.stale} comprobante(s) pendientes con «saldo sin verificar»: su saldo no se releyó de Contabilium hace más de 3 días. Puede que ya estén cobrados.</p> : null}
                 {zeroPct.length ? <p className="form-notice">Sin % cargado: {zeroPct.map((scheme) => scheme.nombre).join(", ")}. Su comisión da 0 hasta que gerencia complete el esquema (pestaña Esquemas).</p> : null}
                 <div className="table-scroll"><table className="sales-history-table gerencia-table comis-table">
-                  <thead><tr><th scope="col">Persona</th><th scope="col" className="num">Facturado</th><th scope="col" className="num">Cobrado del mes</th><th scope="col" className="num">Arrastre cobrado</th><th scope="col" className="num">Pendiente</th><th scope="col" className="num">A pagar</th><th scope="col">Estado</th></tr></thead>
+                  <thead><tr><th scope="col">Persona</th><th scope="col" className="num">Facturado</th><th scope="col" className="num">Cobrado del mes</th><th scope="col" className="num">Arrastre cobrado</th><th scope="col" className="num">Pendiente</th><th scope="col" className="num" title="Qué parte de lo que facturó en el mes ya está cobrada">% cobrado</th><th scope="col" className="num">A pagar</th><th scope="col">Estado</th></tr></thead>
                   <tbody>{rows.map((row) => {
                     const [label, tone] = LIQ_STATE[row.estado] || ["Sin aprobar", "is-muted"];
                     return (
@@ -168,6 +170,7 @@ export default function Comisiones({ supabase = null, email = "", today = arToda
                         <td data-label="Cobrado del mes" className="num">{usd(row.totals.cobradoMes)}</td>
                         <td data-label="Arrastre cobrado" className="num">{usd(row.totals.arrastre)}</td>
                         <td data-label="Pendiente" className={`num${row.totals.pendienteMes > 0 ? " gerencia-down" : ""}`}>{usd(row.totals.pendienteMes)}</td>
+                        <td data-label="% cobrado" className="num">{cobradoPct(row.totals) == null ? "—" : `${cobradoPct(row.totals)} %`}</td>
                         <td data-label="A pagar" className="num"><strong>{usd(row.frozen ? row.frozen.monto_usd : row.totals.aPagar)}</strong></td>
                         <td data-label="Estado"><Chip tone={tone}>{label}</Chip></td>
                       </tr>

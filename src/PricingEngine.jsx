@@ -5,7 +5,7 @@ import { Pager, usePaged } from "./Pager.jsx";
 import { loadLineData, searchVariants } from "./QuoteBuilder.jsx";
 import { loadDollar } from "./product-hub-data.js";
 import { ars, pickRow, rarePrice } from "./quote-model.mjs";
-import { CLIENT_TYPES, DEFAULT_PARAMS, RULE_LEVELS, cleanParams, clientTypeFrom, computePrice, costUsd, findClientByCuit, normCuit, migrateMargins, paramsDiff, parseCostPaste, subfamilyKey } from "./pricing-engine.mjs";
+import { CLIENT_TYPES, DEFAULT_PARAMS, RULE_LEVELS, cleanParams, clientTypeFrom, computePrice, costUsd, findClientByCuit, normCuit, paramsDiff, subfamilyKey } from "./pricing-engine.mjs";
 
 // Motor de precios (27/11, idea de Juan). Calculadora para todo el equipo (dentro del cotizador) y, para administración,
 // Diego, Juan y David, los parámetros y los costos. El costo y el margen nunca se muestran a quien no maneja precios:
@@ -286,7 +286,7 @@ function ParamsEditor({ supabase, params, saved, onChange, onSave, status }) {
   );
 }
 
-function CostsEditor({ costs, onSaved }) {
+export function CostsEditor({ costs, onSaved }) {
   const [text, setText] = useState("");
   const [status, setStatus] = useState("");
   const entries = useMemo(() => Object.entries(costs || {}).sort((a, b) => a[0].localeCompare(b[0])), [costs]);
@@ -319,22 +319,8 @@ function CostsEditor({ costs, onSaved }) {
   );
 }
 
-// 02/12: lo que se movió al pasar las reglas de texto libre a selectores (los valores no cambiaron).
-const OLD_MARGINS = [{ match: "poliuretano", margin: 45 }, { match: "resinplast", margin: 70 }, { match: "penosil", margin: 40 }, { match: "purmac", margin: 35 }];
-function MigrationNote() {
-  const { changes } = migrateMargins(OLD_MARGINS);
-  return (
-    <details className="panel pricing-migration">
-      <summary>Qué cambió el 02/12</summary>
-      <ul className="small">
-        <li>La base del cálculo es el <strong>precio de lista vigente</strong> (el del cotizador), no costo + margen.</li>
-        <li>Costo + margen queda solo para productos sin precio de lista.</li>
-        <li>Las reglas se eligen por familia, subfamilia o SKU (antes, por texto). Mismos números:</li>
-        {changes.map((row) => <li key={row.from}>«{row.from}» → {row.to} (margen sobre costo igual; sobre lista 0 %)</li>)}
-      </ul>
-    </details>
-  );
-}
+// 04/12 (Felipe): «Costos a mano» salió de Gerencia → Condiciones (pasó a Stock → «Costos a mano»; CostsEditor sigue acá porque lo usa StockHub) y se sacó
+// «Qué cambió el 02/12».
 
 // Sección completa dentro de Precios y condiciones.
 export function PricingEngine({ supabase, clients = [] }) {
@@ -359,9 +345,7 @@ export function PricingEngine({ supabase, clients = [] }) {
       <PriceCalculator supabase={supabase} clients={clients} state={state} draftParams={draft ? cleanParams(draft) : null} />
       {state.editor ? (
         <>
-          <MigrationNote />
           <ParamsEditor supabase={supabase} params={params} saved={state.params} onChange={setDraft} onSave={saveParams} status={status} />
-          <CostsEditor costs={state.costs} onSaved={(costs) => setState({ ...state, costs })} />
         </>
       ) : null}
     </div>

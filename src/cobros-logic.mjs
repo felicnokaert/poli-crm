@@ -301,13 +301,15 @@ export const CONCEPTOS = {
   cobro: 'Cobro de cliente', pago_proveedor: 'Pago a proveedor', sueldo: 'Sueldos', gasto: 'Gasto', transferencia: 'Pase entre cajas',
   cambio_moneda: 'Cambio de moneda', retiro: 'Retiro', aporte: 'Aporte', ajuste: 'Ajuste de saldo', otro: 'Otro',
 };
+/** Nombre lindo de un concepto (si viene uno que no está en la lista, con mayúscula y sin guiones bajos). */
+export const conceptoNombre = (k) => CONCEPTOS[k] || (k ? String(k).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : '—');
 export const CONCEPTOS_SALIDA = ['pago_proveedor', 'sueldo', 'gasto', 'retiro', 'otro'];
 export const CONCEPTOS_MANUALES = ['gasto', 'pago_proveedor', 'sueldo', 'retiro', 'aporte', 'ajuste', 'otro'];
 export const TIPOS_CAJA = [['caja', 'Caja (efectivo)'], ['banco', 'Banco'], ['billetera', 'Billetera virtual']];
 // 03/12: cajas de mostrador que pidió administración. Se crean con saldo inicial 0 y la persona carga el real (no se inventan saldos).
 export const CAJAS_SUGERIDAS = [
   { nombre: 'Mostrador Villa Domínico', tipo: 'caja', moneda: 'ARS', responsable: '' },
-  { nombre: 'Mostrador Berazategui', tipo: 'caja', moneda: 'ARS', responsable: '' },
+  { nombre: 'Mostrador Mar del Plata', tipo: 'caja', moneda: 'ARS', responsable: '' },
 ];
 
 /** Valida y arma una caja nueva o editada. */
@@ -388,7 +390,7 @@ export function resumenSalidas(movs = [], cajasPorId = new Map()) {
     const imp = Number(m.importe);
     if (!(imp < 0)) continue;
     const moneda = cajasPorId.get(m.caja_id)?.moneda === 'USD' ? 'USD' : 'ARS';
-    const e = por.get(m.concepto) || { concepto: m.concepto, nombre: CONCEPTOS[m.concepto] || m.concepto, ars: 0, usd: 0, cantidad: 0 };
+    const e = por.get(m.concepto) || { concepto: m.concepto, nombre: conceptoNombre(m.concepto), ars: 0, usd: 0, cantidad: 0 };
     e[moneda === 'USD' ? 'usd' : 'ars'] = r2(e[moneda === 'USD' ? 'usd' : 'ars'] + Math.abs(imp));
     e.cantidad += 1;
     por.set(m.concepto, e);

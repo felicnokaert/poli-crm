@@ -368,9 +368,9 @@ export function FaltaAlgo({ client, pagina }) {
   };
   return (
     <div className="cobros-falta">
-      {!abierto ? <button type="button" className="secondary small" onClick={() => { setAbierto(true); setAviso(null); }}><MessageSquarePlus size={14} aria-hidden="true" /> ¿Falta algo?</button> : (
+      {!abierto ? <button type="button" className="secondary small" onClick={() => { setAbierto(true); setAviso(null); }}><MessageSquarePlus size={14} aria-hidden="true" /> ¿Falta algo? Mandanos una idea</button> : (
         <div className="recibos-editor">
-          <label className="recibos-ancho small">¿Qué te falta o qué se puede mejorar en esta pantalla?<textarea rows={3} value={texto} maxLength={2000} onChange={(e) => setTexto(e.target.value)} /></label>
+          <label className="recibos-ancho small">¿Qué te falta, qué te confunde o qué harías distinto en esta pantalla? Lo lee Felipe.<textarea rows={3} value={texto} maxLength={2000} onChange={(e) => setTexto(e.target.value)} /></label>
           <div className="recibos-botones">
             <button type="button" className="primary small" disabled={busy || texto.trim().length < 3} onClick={mandar}>{busy ? "Mandando…" : "Mandar"}</button>
             <button type="button" className="secondary small" onClick={() => setAbierto(false)}>Cancelar</button>

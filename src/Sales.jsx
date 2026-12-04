@@ -206,7 +206,7 @@ function GoalsPanel({ goals, sales, businessUnits, currentMonth, currentQuarter,
   );
 }
 
-function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onChangeCommissionFloor, onSaveGoal, onDeleteGoal, onSaveBusinessUnit, onDeleteBusinessUnit, onSave, onSaveMany, onDelete, onDeleteMany , settingsExtra = null, allowsTab = null, mostrador = null, deudores = null}) {
+function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onChangeCommissionFloor, onSaveGoal, onDeleteGoal, onSaveBusinessUnit, onDeleteBusinessUnit, onSave, onSaveMany, onDelete, onDeleteMany , settingsExtra = null, allowsTab = null, mostrador = null, deudores = null, comisiones = null}) {
   const currentMonth = new Date().toISOString().slice(0, 7);
   const units = unitsMapFrom(businessUnits);
   const unitNames = Object.keys(units);
@@ -325,7 +325,8 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
 
   const [pickedSalesTab, setSalesTab] = useState('ventas');
   // 03/12: cada pestaña es un permiso de «Qué ve» (src/screen-tabs.mjs).
-  const salesTabs = visibleTabs(SALES_TABS, allowsTab);
+  // 4/12: «Comisiones» solo si quien mira puede verlas (además del tilde, lo controla la base: comisiones = null).
+  const salesTabs = visibleTabs(SALES_TABS, allowsTab).filter((tab) => tab.id !== 'comisiones' || comisiones);
   const salesTab = salesTabs.some((tab) => tab.id === pickedSalesTab) ? pickedSalesTab : salesTabs[0]?.id || '';
   function saveBulkSelected() {
     const toSave = bulkDrafts.filter((row) => bulkSelected.includes(row.rowId)).map((row) => normalizedSale(row, units));
@@ -348,6 +349,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
     </div>
     {salesTab === 'mostrador' && mostrador}
     {salesTab === 'deudores' && deudores}
+    {salesTab === 'comisiones' && comisiones}
     {salesTab === 'ajustes' && <>
     <BusinessUnitsPanel businessUnits={businessUnits} onSave={(unit) => { const frozen = freezeClosedMonths(commissionFloor, units, { firstMonth: firstSaleMonth }); if (frozen !== commissionFloor) onChangeCommissionFloor?.(frozen); return onSaveBusinessUnit(unit); }} onDelete={onDeleteBusinessUnit}/>
     <CommissionFloorPanel floor={commissionFloor} units={units} months={floorMonths} month={month} firstMonth={firstSaleMonth} onChange={(next) => onChangeCommissionFloor?.(next)}/>
@@ -362,6 +364,13 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
       <article className="metric-card"><CalendarCheck size={20}/><span>Período</span><strong>{month ? monthLabel(month) : 'Todos'}</strong></article>
     </section>
     <section className="panel" id="ventas-realizadas">
+      {/* 4/12 (QA por rol): el motivo de los botones apagados, a la vista y antes de los botones (no solo en el title). */}
+      {!unitNames.length && (
+        <div className="form-notice sales-unit-notice" role="status">
+          <p><strong>«Registrar venta» y «Subir PDF» se activan cuando cargues tu unidad de negocio</strong> (CUIT, comisión y puntos de venta). Si no tenés esos datos, pedíselos a un administrador.</p>
+          {salesTabs.some((tab) => tab.id === 'ajustes') && <button type="button" className="secondary" onClick={() => setSalesTab('ajustes')}>Ir a Ajustes de ventas</button>}
+        </div>
+      )}
       <div className="panel-head">
         <div><span className="eyebrow">Resultado comercial</span><h2>Ventas realizadas</h2><p>Registro manual de Facturas y COT, o subí uno o varios PDF: los vas a poder revisar y editar todos juntos en una tabla antes de guardar. La comisión se calcula sobre el importe neto sin IVA (sin impuesto interno) convertido a pesos si la factura vino en dólares.</p></div>
         <div className="panel-head-actions">
@@ -374,7 +383,6 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
           <button className="primary" disabled={!unitNames.length} title={unitNames.length ? undefined : 'Primero creá tu unidad de negocio'} onClick={() => setEditing(blankSale(unitNames[0], units[unitNames[0]]?.invoicePoints[0]))}><Plus size={16}/> Registrar venta</button>
         </div>
       </div>
-      {!unitNames.length && <p className="form-notice">Para registrar ventas, primero creá tu unidad de negocio en la pestaña «Ajustes de ventas» (nombre, comisión y puntos de venta).</p>}
       {importProgress && <p className="form-notice">Leyendo {importProgress.done + 1} de {importProgress.total}: {importProgress.name}</p>}
       {bulkFailed.length > 0 && (
         <p className="form-warning">

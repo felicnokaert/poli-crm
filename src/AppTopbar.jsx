@@ -85,12 +85,13 @@ export function ProfileMenu({ profileLabel, theme, onThemeChange, onOpenShortcut
   );
 }
 
-export function AppTopbar({ viewAs = null, online = true, title, syncStatus, onRetrySave, theme, onThemeChange, onOpenPalette, onOpenShortcuts, onReport = null, notifications = null, profileLabel, onLogConversation, onOpenProfile = null, profileItems = [], compact = false }) {
+export function AppTopbar({ viewAs = null, online = true, title, syncStatus, onRetrySave, theme, onThemeChange, onOpenPalette, onOpenShortcuts, onReport = null, notifications = null, profileLabel, onLogConversation, onOpenProfile = null, profileItems = [], compact = false, hideLocalInfo = false }) {
   return (
     <header className={`topbar${compact ? " is-compact" : ""}`}>
       <div>
         <span className="eyebrow topbar-date">{longToday()}</span>
-        <LocalInfo />
+        {/* 4/12 (QA depósito/expedición): el clima y el dólar no le sirven a quien prepara pedidos; ocupaban una fila. */}
+        {!hideLocalInfo && <LocalInfo />}
         <h1>{title}</h1>
       </div>
       <div className="top-actions">

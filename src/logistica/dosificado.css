@@ -11,10 +11,10 @@
 .dz-centro { display: grid; place-items: center; }
 .dz-centro-bloque { display: grid; place-items: center; padding: 36px 0; }
 
-.dz-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #55565a; }
+.dz-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #55565a; }
 .dz-h1 { margin: 3px 0 0; font: 800 28px 'Manrope', sans-serif; color: var(--ink); letter-spacing: -.01em; }
 .dz-h2 { margin: 0; font: 700 17px 'Manrope', sans-serif; color: var(--ink); }
-.dz-vista { animation: modulo-in .35s ease both; }
+.dz-vista { animation: modulo-in .35s ease backwards; }
 .dz-wrap { padding: 12px 0 0; display: grid; gap: 16px; }
 
 /* vidrio */
@@ -23,12 +23,12 @@
   -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15); border-radius: var(--radius-xl, 12px);
   transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
 }
-.dz-panel { padding: 16px; display: grid; gap: 14px; animation: glass-rise .45s ease both; }
-.dz-card { padding: 14px 16px; animation: glass-rise .35s ease both; }
+.dz-panel { padding: 16px; display: grid; gap: 14px; animation: glass-rise .45s ease backwards; }
+.dz-card { padding: 14px 16px; animation: glass-rise .35s ease backwards; }
 .dz-card:hover, .dz-metric:hover { transform: translateY(-2px); box-shadow: 0 14px 34px #29292922, inset 0 1px 0 #fff; }
 .dz-alerta { border-color: #ed1c2433; color: #a34848; background: #fbe7e3d0; }
 
-.dz-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #55565a; margin-bottom: 6px; }
+.dz-label { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #55565a; margin-bottom: 6px; }
 .dz-muted { color: #5c5d60; font-size: 13px; }
 .dz-vacio { padding: 26px 16px; text-align: center; color: #5c5d60; border-style: dashed; border-color: #29292926; box-shadow: none; }
 
@@ -46,7 +46,7 @@
 .dz-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 
 /* buscador */
-.dz-results { max-height: 300px; overflow: auto; padding: 4px; animation: glass-rise .25s ease both; }
+.dz-results { max-height: 300px; overflow: auto; padding: 4px; animation: glass-rise .25s ease backwards; }
 .dz-res { padding: 10px 12px; border-radius: 8px; cursor: pointer; transition: background .15s ease, transform .15s ease; }
 .dz-res:hover, .dz-res:active { background: #fbe7e3; transform: translateX(2px); }
 .dz-sku { font: 700 12.5px ui-monospace, Menlo, monospace; color: var(--red-dark); letter-spacing: .02em; }
@@ -58,7 +58,7 @@
 .dz-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
 .dz-x { border: 0; background: #ededee; border-radius: 9px; width: 34px; height: 34px; font-size: 16px; cursor: pointer; color: #55565a; flex: none; transition: background .2s ease, color .2s ease, transform .2s ease; }
 .dz-x:hover { background: #fbe7e3; color: var(--red-dark); transform: scale(1.06); }
-.dz-foto { width: 100%; max-height: 360px; object-fit: contain; border-radius: 12px; background: #1c1c1c; display: block; margin-bottom: 10px; animation: glass-rise .35s ease both; }
+.dz-foto { width: 100%; max-height: 360px; object-fit: contain; border-radius: 12px; background: #1c1c1c; display: block; margin-bottom: 10px; animation: glass-rise .35s ease backwards; }
 
 /* botones (iguales a .primary/.secondary del CRM) */
 .dz-btn { display: block; width: 100%; padding: 15px 16px; border: 0; border-radius: var(--radius-lg, 10px); font: 700 16px 'DM Sans', sans-serif; cursor: pointer; text-align: center;
@@ -78,8 +78,8 @@
 
 /* métricas (como metric-card del Dashboard) */
 .dz-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.dz-metric { padding: 14px 16px; display: grid; gap: 4px; animation: glass-rise .45s ease both; }
-.dz-metric span { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #55565a; }
+.dz-metric { padding: 14px 16px; display: grid; gap: 4px; animation: glass-rise .45s ease backwards; }
+.dz-metric span { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #55565a; }
 .dz-metric strong { font: 800 26px 'Manrope', sans-serif; color: var(--ink); font-variant-numeric: tabular-nums; }
 .dz-metric.is-urgent strong { color: var(--red); }
 
@@ -104,14 +104,16 @@
 @media (prefers-reduced-transparency: reduce) { .dz-panel, .dz-card, .dz-metric, .dz-tablewrap, .dz-results, .dz-vacio { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; } }
 
 /* ---------- kits, guardado en vivo, consumo ---------- */
-.dz-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #fbe7e3; color: var(--red-dark); font: 700 10.5px 'DM Sans', sans-serif; letter-spacing: .04em; vertical-align: middle; }
+.dz-badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: #fbe7e3; color: var(--red-dark); font: 700 12px 'DM Sans', sans-serif; letter-spacing: .04em; vertical-align: middle; }
 .dz-fila { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .dz-live { font-size: 12px; font-weight: 700; letter-spacing: .02em; text-transform: none; color: #347663; transition: color .25s ease; }
 .dz-live.wait { color: #a3720f; }
 .dz-live.err { color: var(--red-dark); }
-.dz-aviso { padding: 10px 14px; border-radius: 10px; background: #fff3df; color: #855e15; font-size: 13px; margin-bottom: 10px; animation: glass-rise .3s ease both; }
+.dz-aviso.dz-aviso-err { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; background: #fbe7e3; color: var(--red-dark); font-weight: 600; }
+.dz-aviso.dz-aviso-err .dz-btn { flex: none; }
+.dz-aviso { padding: 10px 14px; border-radius: 10px; background: #fff3df; color: #855e15; font-size: 13px; margin-bottom: 10px; animation: glass-rise .3s ease backwards; }
 .dz-acciones { display: flex; align-items: center; gap: 8px; flex: none; }
-.dz-est { font-size: 11.5px; font-weight: 700; color: #6f7275; white-space: nowrap; transition: color .25s ease; }
+.dz-est { font-size: 12px; font-weight: 700; color: #6f7275; white-space: nowrap; transition: color .25s ease; }
 .dz-est.ok { color: #347663; }
 .dz-est.guardando, .dz-est.pendiente { color: #a3720f; }
 .dz-est.error { color: var(--red-dark); }
@@ -122,7 +124,7 @@
 .dz-consumo b { color: var(--ink); font-family: 'Manrope', sans-serif; }
 .dz-fila-btns { display: flex; flex-wrap: wrap; gap: 10px; }
 .dz-fila-btns .dz-btn { width: auto; }
-.dz-resumen-vivo { padding: 12px 16px; }
+.dz-resumen-vivo { padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .dz-modal-ancho { max-width: 640px; }
 .dz-comp { display: grid; grid-template-columns: 1fr 96px 34px; gap: 8px; align-items: start; }
 .dz-comp-main { position: relative; min-width: 0; }
@@ -163,12 +165,16 @@
 /* líneas que se cargan: una fila fina por producto, solo cantidad */
 .dz-lista-compacta { gap: 6px; }
 .dz-item { display: grid; grid-template-columns: minmax(0, 1fr) 88px 30px 34px; gap: 8px; align-items: center; padding: 7px 10px;
-  background: #ffffffd0; border: 1px solid #ffffffe0; border-radius: 12px; box-shadow: 0 4px 14px #29292910; animation: glass-rise .3s ease both; }
+  background: #ffffffd0; border: 1px solid #ffffffe0; border-radius: 12px; box-shadow: 0 4px 14px #29292910; animation: glass-rise .3s ease backwards; }
 .dz-item.error { border-color: #ed1c2455; background: #fbe7e3d0; }
 .dz-item-main { min-width: 0; }
-.dz-item-sku { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.dz-item-sku .dz-sku { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dz-item-desc { font-size: 12.5px; line-height: 1.25; color: #4a4a4a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dz-item-sku { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+.dz-item-sku .dz-sku { overflow-wrap: anywhere; }
+/* 4/12 (QA a 360): nombre y presentación a todo el ancho, hasta 2 renglones (antes «Kit Poliplus 618 1…» no dejaba ver 10 kg o 20 kg) */
+.dz-item-desc { grid-column: 1 / -1; grid-row: 2; display: flex; align-items: flex-start; gap: 8px; min-width: 0; font-size: 13px; line-height: 1.3; color: #4a4a4a; }
+.dz-item-desc-txt { min-width: 0; padding-top: 3px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.dz-item-desc .dz-badge-btn { flex: none; }
+.dz-item-receta { grid-row: 3; }
 .dz-qty { width: 100%; padding: 9px 6px; text-align: center; font: 700 18px 'Manrope', sans-serif; border: 1px solid #d9e1dd; border-radius: 10px; background: #fbfcfb; color: var(--ink); transition: border-color .2s ease, box-shadow .2s ease; }
 .dz-qty:focus { outline: none; border-color: var(--red); box-shadow: 0 0 0 3px #ed1c2422; }
 .dz-qty::placeholder { font: 500 13px 'DM Sans', sans-serif; color: #8c8d90; }
@@ -177,16 +183,16 @@
 .dz-mark.guardando, .dz-mark.pendiente { color: #a3720f; }
 .dz-mark.error { color: #fff; background: var(--red); cursor: pointer; }
 .dz-item-receta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: #4a4a4a; padding-top: 4px; border-top: 1px dashed #29292922; }
-.dz-badge-btn { border: 0; cursor: pointer; font-family: 'DM Sans', sans-serif; margin-left: 0; }
+.dz-badge-btn { border: 0; cursor: pointer; font-family: 'DM Sans', sans-serif; margin-left: 0; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; min-height: 26px; padding: 3px 10px; line-height: 1; }
 .dz-badge-btn:hover { background: #f7d2cc; }
 
 /* tablas densas: filas bajas, descripción en una línea */
 .dz-denso { min-width: 0; font-size: 13px; }
-.dz-denso th { padding: 7px 8px; font-size: 11.5px; }
+.dz-denso th { padding: 7px 8px; font-size: 12px; }
 .dz-denso td { padding: 4px 8px; line-height: 1.25; }
 .dz-td-desc { max-width: 360px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dz-denso td.dz-sku { white-space: nowrap; font-size: 12px; }
-.dz-denso .dz-badge { margin-left: 6px; padding: 1px 6px; font-size: 9.5px; }
+.dz-denso .dz-badge { margin-left: 6px; padding: 1px 6px; font-size: 12px; }
 .dz-nota { font-size: 12.5px; }
 
 /* listas de celular (reemplazan a las tablas) */
@@ -199,12 +205,12 @@ div.dz-lm-row:active { background: transparent; }
 .dz-lm-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .dz-lm-num { font: 800 17px 'Manrope', sans-serif; font-variant-numeric: tabular-nums; }
 .dz-lm-desc { font-size: 12.5px; line-height: 1.25; color: #3d3e40; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dz-lm-meta { font-size: 11.5px; color: #6f7275; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
-.dz-tipo { font-size: 11px; font-weight: 700; color: #4a4a4a; }
-.dz-link-chico { font-size: 11.5px; }
+.dz-lm-meta { font-size: 12px; color: #6f7275; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.dz-tipo { font-size: 12px; font-weight: 700; color: #4a4a4a; }
+.dz-link-chico { font-size: 12px; }
 
 /* qué se dosificó cada día */
-.dz-dia { background: #ffffffc4; border: 1px solid #ffffffd9; border-radius: 12px; padding: 8px 12px 10px; margin-bottom: 8px; box-shadow: 0 6px 20px #29292910; animation: glass-rise .3s ease both; }
+.dz-dia { background: #ffffffc4; border: 1px solid #ffffffd9; border-radius: 12px; padding: 8px 12px 10px; margin-bottom: 8px; box-shadow: 0 6px 20px #29292910; animation: glass-rise .3s ease backwards; }
 .dz-dia-head { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 4px; border-bottom: 1px solid #edeef0; font-size: 14px; }
 .dz-dia-head span { font: 700 12.5px 'DM Sans', sans-serif; color: #6f7275; }
 .dz-dia-op { padding-top: 6px; }
@@ -276,7 +282,7 @@ div.dz-lm-row:active { background: transparent; }
 .sk-desc { font-size: 13px; color: #55565a; }
 .sk-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .sk-nums span { display: grid; font-size: 14px; }
-.sk-nums small { font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #6f7175; }
+.sk-nums small { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #6f7175; }
 .sk-nums b { font-size: 18px; }
 .sk-pie, .sk-nota { font-size: 12px; color: #6f7175; }
 .sk-chip { font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
@@ -284,3 +290,6 @@ div.dz-lm-row:active { background: transparent; }
 .sk-ok { color: #1f7a3f; } .sk-chip.sk-ok { background: #e1f4e7; }
 .sk-sobra { color: #8a5a00; } .sk-chip.sk-sobra { background: #fdf0d2; }
 .sk-gris { color: #55565a; } .sk-chip.sk-gris { background: #ececee; }
+
+/* 4/12 (QA a 360): la columna de la cantidad más angosta en celular para que entre el código del kit completo */
+@media (max-width: 420px) { .dz-item { grid-template-columns: minmax(0, 1fr) 72px 30px 34px; gap: 6px; } }

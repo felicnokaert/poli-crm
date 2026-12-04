@@ -10,7 +10,6 @@ import {
 import {
   COMMERCIAL_STAGES,
   ECERA,
-  KNOWLEDGE_META,
   PLAYBOOKS,
   findObjections,
 } from "./commercial-knowledge.mjs";
@@ -296,7 +295,7 @@ export function CommercialKnowledge({ section }) {
     <section className="panel commercial-knowledge">
       <div className="panel-head">
         <div>
-          <span className="eyebrow">Contenido {KNOWLEDGE_META.status} · {KNOWLEDGE_META.version}</span>
+          <span className="eyebrow">Guía comercial de Poliplast</span>
           <h2>{section === "method" ? "Proceso y método E-C-E-R-A" : section === "objections" ? "Biblioteca única de objeciones" : "Perfiles y playbooks"}</h2>
         </div>
         {section === "objections" && <label className="search"><Search size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar objeción o respuesta…" /></label>}

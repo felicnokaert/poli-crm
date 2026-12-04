@@ -104,11 +104,16 @@ const QUICK_IDS = ["dashboard", "tasks", "sales", "clients"];
 const TABBAR_SLOTS = PIN_MAX; // 02/12: la barra muestra todas las fijadas (Inicio + 4 + Menú)
 const SHORT_LABELS = { "Clientes y contactos": "Clientes", "Mercado Libre": "M. Libre", "Datos y conexiones": "Datos", "Depósito 3D": "3D", "Presupuestos": "Presup.", "Prospección": "Prospec.", "Facturación": "Factur.", "Tablero de gerencia": "Gerencia", "Editor de PDF": "PDF" };
 export const shortLabel = (label = "") => SHORT_LABELS[label] || (label.length > 10 ? label.split(" ")[0] : label);
-export function tabbarIds(quickIds = [], allowedIds = []) {
+// 4/12 (QA por perfil): de fábrica, cada perfil arranca con lo suyo en la barra (administración con Cobros y
+// Facturación; gerencia con Gerencia). Lo fijado con ⭐ sigue mandando; lo más usado viene después.
+const ROLE_TABBAR = { administrativo: ["recibos", "facturacion"], gerencia: ["gerencia"] };
+export const roleTabbarIds = (role = "") => ROLE_TABBAR[role] || [];
+export function tabbarIds(quickIds = [], allowedIds = [], { pins = [], role = "" } = {}) {
   const allowedSet = new Set(allowedIds);
   const picked = [];
+  const pinned = quickIds.filter((id) => pins.includes(id));
   // 02/12 (informe nocturno): si el perfil no ve Tareas/Ventas/Clientes (Expedición, depósito), se completa con lo que sí ve.
-  for (const id of [...quickIds, ...QUICK_IDS.slice(1), ...allowedIds]) {
+  for (const id of [...pinned, ...roleTabbarIds(role), ...quickIds, ...QUICK_IDS.slice(1), ...allowedIds]) {
     if (id === "dashboard" || !allowedSet.has(id) || picked.includes(id)) continue;
     picked.push(id);
     if (picked.length === TABBAR_SLOTS) break;
@@ -148,7 +153,7 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
   const [tip, setTip] = useState(null);
   const showTip = (event, label) => { if (!mini) return; const rect = event.currentTarget.getBoundingClientRect(); setTip({ label, top: rect.top + rect.height / 2, left: rect.right + 10 }); };
   const allowed = allowedItems;
-  const tabbar = tabbarIds(quickIds, allowed.map(([id]) => id)).map((id) => allowed.find(([itemId]) => itemId === id)).filter(Boolean);
+  const tabbar = tabbarIds(quickIds, allowed.map(([id]) => id), { pins: quick.pins || [], role: previewAccess?.role || previewRole }).map((id) => allowed.find(([itemId]) => itemId === id)).filter(Boolean);
   const badgeFor = (id) => (id === "tasks" ? overdueTaskCount : id === "inbox" ? inboxSignalCount : 0);
   const pick = (id) => { setSheet(false); onSelect(id); };
   // 1/12: el menú del celular es una ventana accesible (foco adentro, Tab no se escapa, Escape cierra).

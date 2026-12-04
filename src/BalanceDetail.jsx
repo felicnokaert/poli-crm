@@ -21,7 +21,8 @@ export function BalanceAmounts({ amounts, tone = "" }) {
   return <span className={`balance-amounts ${tone}`}>{parts.map((part) => <strong key={part}>{part}</strong>)}</span>;
 }
 
-export function BalanceDetail({ client, cuit = "" }) {
+// hideFavor (04/12, Gerencia): sin la línea «A favor» (a un gerente no le sirve).
+export function BalanceDetail({ client, cuit = "", hideFavor = false }) {
   const pending = client.items.filter((item) => item.pendiente > 0);
   const settled = client.items.filter((item) => !(item.pendiente > 0));
   const mixed = Boolean(client.debe.ARS || client.favor.ARS) && Boolean(client.debe.USD || client.favor.USD);
@@ -30,7 +31,7 @@ export function BalanceDetail({ client, cuit = "" }) {
       <p className="small balance-detail-head">
         <span><b>CUIT:</b> {cuit ? formatCuit(cuit) : "sin dato en la ficha de Contabilium"}</span>
         {ajusteResumen(client.ajuste) ? <span className="balance-compensado">{ajusteResumen(client.ajuste)}</span> : null}
-        {client.hasFavor ? <span><b>A favor:</b> <BalanceAmounts amounts={client.favor} /></span> : null}
+        {client.hasFavor && !hideFavor ? <span><b>A favor:</b> <BalanceAmounts amounts={client.favor} /></span> : null}
         {mixed || client.debe.ARS ? <span title="Cada comprobante en pesos pasado al dólar de ese comprobante, como la cuenta corriente de Contabilium"><b>Todo junto en dólares:</b> ≈ {money(client.usdEq, "USD")}{client.usdEqPartial ? " (falta el dólar de algún comprobante)" : ""}</span> : null}
       </p>
       <div className="table-scroll"><table className="billing-table balance-items">
@@ -57,8 +58,9 @@ export function BalanceDetail({ client, cuit = "" }) {
   );
 }
 
-/** Lista de clientes con saldo: cada fila se toca y abre el desglose. mode = "deben" | "favor". */
-export function BalanceList({ clients, cuits = null, bcra = null, mode = "deben", open = "", onToggle, companyLabel = (key) => key }) {
+/** Lista de clientes con saldo: cada fila se toca y abre el desglose. mode = "deben" | "favor".
+ *  usd (04/12, Gerencia): lo que debe, todo en dólares (cada comprobante al dólar de ese comprobante). */
+export function BalanceList({ clients, cuits = null, bcra = null, mode = "deben", open = "", onToggle, companyLabel = (key) => key, usd = false }) {
   return (
     <ul className="balance-list">
       {clients.map((client) => {
@@ -76,10 +78,10 @@ export function BalanceList({ clients, cuits = null, bcra = null, mode = "deben"
                 {cuit && bcra?.get(cuit) && bcraChip(bcra.get(cuit)) ? <small className={`bcra-chip tone-${bcraTone(bcra.get(cuit))}`} title={`Central de Deudores del BCRA: ${bcraHeadline(bcra.get(cuit))}`}>{bcraChip(bcra.get(cuit))}</small> : null}
                 {client.stale ? <small className="balance-warn" title="Hay saldos que no se volvieron a leer de Contabilium en los últimos días">⚠ sin verificar</small> : null}
               </span>
-              <BalanceAmounts amounts={mode === "deben" ? client.debe : client.favor} tone={mode === "favor" ? "good" : ""} />
+              {usd && mode === "deben" ? <span className="balance-amounts"><strong>{money(client.debeUsd ?? client.usdEq, "USD")}</strong></span> : <BalanceAmounts amounts={mode === "deben" ? client.debe : client.favor} tone={mode === "favor" ? "good" : ""} />}
               <span className="balance-chevron" aria-hidden="true">{isOpen ? "▾" : "▸"}</span>
             </button>
-            {isOpen ? <BalanceDetail client={client} cuit={cuit} /> : null}
+            {isOpen ? <BalanceDetail client={client} cuit={cuit} hideFavor={usd} /> : null}
           </li>
         );
       })}

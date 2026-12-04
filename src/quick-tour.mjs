@@ -41,7 +41,7 @@ export const TOURS = {
     ENTREGAS_DEPOSITO,
     { ...ETIQUETAS, text: 'Escaneá, mirá Pendientes y armá los Cortes del día.' },
     { id: 'stock', module: 'stock', target: nav('stock'), icon: 'stock', title: 'Stock', text: 'Hoja, Se termina, Full y Depósito 3D; arriba también Contar y Dosificar.', guide: 'app:stock', go: 'stock', action: 'Ir a Stock' },
-    { id: 'reclamos', module: 'gerencia', child: 'Reclamos', target: nav('gerencia'), icon: 'reclamos', title: 'Gerencia → Reclamos', text: 'En Gerencia → Reclamos: los de Mercado Libre por publicación y de quién fueron.', guide: 'gerencia', go: 'gerencia', action: 'Ver reclamos' },
+    { id: 'reclamos', module: 'etiquetas', child: 'Reclamos', target: nav('etiquetas'), icon: 'reclamos', title: 'Etiquetas → Reclamos', text: 'En Etiquetas → Reclamos: los de Mercado Libre por publicación y de quién fueron.', guide: 'app:etiquetas', go: 'etiquetas', action: 'Ver reclamos' },
     { id: 'compras', module: 'compras', target: nav('compras'), icon: 'compras', title: 'Recibir mercadería', text: 'En Compras, abrí la orden y tocá «Recibir mercadería» cuando llega.', guide: '', go: 'compras', action: 'Ir a Compras' },
     HELP,
   ],
@@ -67,8 +67,8 @@ export const TOURS = {
   gerencia: [
     { id: 'hola', module: 'gerencia', target: nav('gerencia'), icon: 'gerencia', title: 'Tablero de gerencia', text: 'Todo lo del negocio en un lugar, con números.', guide: 'gerencia', go: 'gerencia', action: 'Ir a Gerencia' },
     { id: 'resumen', module: 'gerencia', child: 'Resumen', target: nav('gerencia'), icon: 'resumen', title: 'Gerencia → Resumen', text: 'Los números clave; arriba elegís el período (mes, trimestre, año).', guide: 'gerencia' },
-    { id: 'ventas', module: 'gerencia', child: 'Ventas', target: nav('gerencia'), icon: 'ventas', title: 'Gerencia → Ventas', text: 'Por vendedor, por canal y contra los objetivos.', guide: 'gerencia' },
-    { id: 'ganancia', module: 'gerencia', child: 'Ganancia', target: nav('gerencia'), icon: 'ganancia', title: 'Gerencia → Ganancia', text: 'Bruta con el costo del sistema y neta con los gastos del mes.', guide: 'gerencia' },
+    { id: 'ventas', module: 'gerencia', child: 'Ventas', target: nav('gerencia'), icon: 'ventas', title: 'Gerencia → Ventas', text: 'Cuánto vendió cada uno en cada razón social y cuánto cumplió del objetivo.', guide: 'gerencia' },
+    { id: 'ganancia', module: 'gerencia', child: 'Canales', target: nav('gerencia'), icon: 'ganancia', title: 'Gerencia → Canales', text: 'Ventas y ganancia por canal, empresa o familia, en dólares sin IVA.', guide: 'gerencia' },
     { id: 'saldos', module: 'gerencia', child: 'Administración', target: nav('gerencia'), icon: 'facturacion', title: 'Gerencia → Saldos', text: 'En Administración: quién nos debe y cuánta plata hay en cada cuenta.', guide: 'gerencia' },
     { id: 'condiciones', module: 'gerencia', child: 'Condiciones', target: nav('gerencia'), icon: 'condiciones', title: 'Gerencia → Condiciones', text: 'Precios, formas de pago y mínimos mayoristas.', guide: 'gerencia' },
     { id: 'canales', module: 'mercadolibre', target: nav('mercadolibre', 'nav:shopify'), icon: 'canales', title: 'Mercado Libre y Shopify', text: 'Ventas, reputación y qué publicación conviene mejorar.', guide: 'mercadolibre', go: 'mercadolibre', action: 'Ir a Mercado Libre' },
@@ -76,7 +76,7 @@ export const TOURS = {
   ],
   admin: [
     { id: 'hola', module: '', target: nav('dashboard'), icon: 'hola', title: 'Ves toda la app', text: 'Vender, Depósito, Administración y Gerencia, en el menú.', guide: 'inicio' },
-    { id: 'gerencia', module: 'gerencia', target: nav('gerencia'), icon: 'gerencia', title: 'Tablero de gerencia', text: 'Resumen, ventas, ganancia, saldos y condiciones.', guide: 'gerencia', go: 'gerencia', action: 'Ir a Gerencia' },
+    { id: 'gerencia', module: 'gerencia', target: nav('gerencia'), icon: 'gerencia', title: 'Tablero de gerencia', text: 'Resumen, ventas, canales y ganancia, saldos y condiciones.', guide: 'gerencia', go: 'gerencia', action: 'Ir a Gerencia' },
     { id: 'canales', module: 'mercadolibre', target: nav('mercadolibre', 'nav:productos'), icon: 'canales', title: 'Productos y canales', text: 'Mercado Libre, Shopify y Productos por SKU.', guide: 'mercadolibre', go: 'mercadolibre', action: 'Ir a Mercado Libre' },
     { id: 'equipo', module: 'team', target: nav('team', 'profile'), icon: 'equipo', title: 'Equipo y cuentas', text: 'El perfil de cada persona y qué módulos ve.', guide: 'app:equipo', go: 'team', action: 'Ir a Equipo' },
     { id: 'datos', module: 'settings', target: nav('settings', 'profile'), icon: 'datos', title: 'Datos y conexiones', text: 'Mercado Libre, Contabilium, Shopify y si las actualizaciones andan.', guide: 'perfil', go: 'settings', action: 'Ir a Datos' },

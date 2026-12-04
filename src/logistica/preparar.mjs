@@ -63,12 +63,32 @@ export function ubicacionDe(sku, ubic) {
  * hechos: Set de envíos ya escaneados · hoy: 'AAAA-MM-DD' · lineasPor: {envio: lines con título} (opcional)
  * → filas [{sku, producto, hoy, atrasadas, total, prep, zona, pasillo}] ordenadas como la planilla (hoy, después total).
  */
+/* 4/12 (Felipe: «el Drive dice 27 atrasados y muchos son del 03/12»): antes «atrasada» = creada un día anterior, y lo que
+   entra después del último corte (14:00) del día hábil anterior va en el primer corte de HOY, no está atrasado.
+   Regla: si Mercado Libre da fecha límite de despacho, atrasada = esa fecha ya pasó antes de hoy. Si no, atrasada = creada
+   antes de las 14:00 (hora argentina) del día hábil anterior (el lunes cuenta desde el viernes 14:00). */
+const DIA = 86400000;
+const fechaAR = (t) => new Date(t - 3 * 3600000).toISOString().slice(0, 10);
+export function arrastreDesde(hoy, corteFinal = 14) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(hoy || ''))) return null;
+  let t = Date.parse(hoy + 'T00:00:00-03:00') - DIA;
+  for (let i = 0; i < 7 && [0, 6].includes(new Date(t + 12 * 3600000).getUTCDay()); i++) t -= DIA;
+  return t + corteFinal * 3600000;
+}
+export function esAtrasada(s, hoy, corteFinal = 14) {
+  if (!s || !hoy) return false;
+  const lim = Date.parse(s.dispatch_by || '');
+  if (Number.isFinite(lim)) return fechaAR(lim) < hoy;
+  const creado = Date.parse(s.date_created || '');
+  const desde = arrastreDesde(hoy, corteFinal);
+  return Number.isFinite(creado) && desde != null && creado < desde;
+}
+
 export function queFaltaPreparar(envios = [], { hechos = new Set(), hoy = '', ubic = null, lineasPor = {} } = {}) {
   const por = new Map();
   for (const s of envios) {
     if (!s || s.full || s.cancelled || hechos.has(s.id)) continue;
-    const creado = String(s.date_created || '').slice(0, 10);
-    const atrasada = Boolean(creado && hoy && creado < hoy);
+    const atrasada = esAtrasada(s, hoy);
     for (const l of (lineasPor[s.id] || s.lines || [])) {
       const sku = normSku(l.sku) || `SIN SKU (${l.item_id || '?'})`;
       const fila = por.get(sku) || { sku, producto: '', hoy: 0, atrasadas: 0, total: 0 };

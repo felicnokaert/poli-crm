@@ -1,7 +1,7 @@
 import { draftKeys, withoutDraftItems } from "./contabilium-draft.mjs";
 import { useEffect, useMemo, useState } from "react";
 import { loadNonProductMarks } from "./non-product-data.js";
-import { barWidths, catalogIndex, CHANNELS, LEVELS, MEASURES, PERIODS, rankingCsv, rankItems, sinceDate, weeklySeries } from "./product-ranking.mjs";
+import { barWidths, catalogIndex, withContabiliumRubros, CHANNELS, LEVELS, MEASURES, PERIODS, rankingCsv, rankItems, sinceDate, weeklySeries } from "./product-ranking.mjs";
 import { adminFetch } from "./admin-api.mjs";
 import { cargarEliminados, sinEliminados } from "./productos-eliminados.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
@@ -38,10 +38,13 @@ const loadCatalog = (supabase) => remember(`ranking:catalogo:${tagOf(supabase)}`
       loadAll(() => supabase.from("catalog_products").select("id,name,family,subfamily").order("id")),
     ]);
     const byId = new Map(products.map((product) => [product.id, product]));
-    return variants.filter((variant) => variant.sku).map((variant) => {
+    const catalog = variants.filter((variant) => variant.sku).map((variant) => {
       const product = byId.get(variant.product_id) || {};
       return { sku: variant.sku, name: product.name, family: product.family, subfamily: product.subfamily };
     });
+    // 4/12: lo que no está en el catálogo del cotizador toma el rubro de la ficha de Contabilium (si ya se leyó).
+    const costs = await loadAll(() => supabase.from("product_costs").select("sku,detail").eq("source", "contabilium").order("sku")).catch(() => []);
+    return withContabiliumRubros(catalog, costs);
   } catch { return []; } // sin catálogo: el rubro sale solo de Contabilium
 }, { ttlMs: 30 * 60 * 1000 });
 

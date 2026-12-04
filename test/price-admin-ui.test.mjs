@@ -91,7 +91,7 @@ test('02/12 Condiciones: reglas con selectores de familia, «qué cambia» antes
     const text = document.body.textContent;
     assert.match(text, /Cliente \(nombre o CUIT\)/);
     assert.match(text, /Por familia, subfamilia o producto/);
-    assert.match(text, /«poliuretano» → Familia POLIURETANOS/);
+    assert.doesNotMatch(text, /Qué cambió el 02\/12|Costos a mano/, '04/12: sin la nota vieja ni «Costos a mano» (pasó a Stock)');
     await waitFor(() => assert.ok([...document.querySelectorAll('.pricing-rule select option')].some((option) => option.value === 'RESINPLAST|Epoxi' || option.value === 'POLIURETANOS')));
     assert.ok(!document.querySelector('.pricing-diff'), 'sin cambios no hay nada para guardar');
     const listInput = document.querySelector('.pricing-rule input[inputmode="decimal"]');

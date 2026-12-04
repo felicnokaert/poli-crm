@@ -26,7 +26,7 @@ function escapeTaskCsvCell(value) {
 function tasksToCsv(tasks = []) {
   const columns = [
     ["Acción", "title"], ["Empresa", "company"], ["Vencimiento", "dueDate"],
-    ["Prioridad", "priority"], ["Estado", "statusLabel"], ["Disparador / contexto", "trigger"],
+    ["Prioridad", "priority"], ["Estado", "statusLabel"], ["Por qué / contexto", "trigger"],
   ];
   const lines = [columns.map(([label]) => escapeTaskCsvCell(label)).join(";")];
   for (const task of tasks) {
@@ -427,7 +427,7 @@ export function TaskDetail({ task, client, onClose, onToggle, onSave, onOpenClie
                 </select>
               </label>
               <label className="span-2">
-                Disparador / contexto
+                Por qué hay que hacerla
                 <input
                   value={draft.trigger || ""}
                   onChange={(event) =>
@@ -597,7 +597,7 @@ export function TaskForm({ form, setForm, clients, onClose, onSave }) {
             </select>
           </label>
           <label className="span-2">
-            Disparador / contexto
+            Por qué hay que hacerla
             <input
               {...field("trigger")}
               placeholder="Ej. pasaron 7 días desde la propuesta"

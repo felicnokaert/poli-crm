@@ -1,4 +1,5 @@
 import { AccountTag } from "./MlAccountTag.jsx";
+import { OfflineNotice } from "./StateNotice.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
@@ -159,7 +160,7 @@ export function MlProfit({ supabase, session = null, isAdmin = false }) {
   const nickname = useMemo(() => Object.fromEntries(state.accounts.map((account) => [account.seller_id, account.nickname])), [state.accounts]);
   const view = useMemo(() => economicsView({ items: state.items, economics: state.economics, listPrices: state.listPrices, skus: state.skus, dollar: state.dollar, productCosts: state.productCosts || {}, costStatus: state.costStatus || {}, statuses: null }), [state]);
   function onSaved(id, cost) { setState((current) => ({ ...current, economics: current.economics.some((row) => row.id === id) ? current.economics.map((row) => (row.id === id ? { ...row, unit_cost: cost } : row)) : [...current.economics, { id, unit_cost: cost }] })); }
-  if (!supabase) return <p className="muted">Se necesita estar conectado.</p>;
+  if (!supabase) return <OfflineNotice what="Stock y ganancia" />;
   if (state.status === "loading") return <div className="ml-skeleton" role="status" aria-label="Cargando ganancia"><i /><i /><i /></div>;
   if (state.status === "missing") return <p className="muted">Falta la tabla de ganancia de Mercado Libre en la base.</p>;
   if (state.status === "error") return <p className="muted">No se pudo leer la ganancia de Mercado Libre.</p>;

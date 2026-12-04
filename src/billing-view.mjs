@@ -39,7 +39,7 @@ export function periodRange(days, today = new Date()) {
 }
 
 // Saldos por cliente: la cuenta vive en src/client-balances.mjs (02/12: las notas de crédito restan).
-export const AGING = [['', 'Todas'], ['30', 'Hasta 30 días'], ['90', '31 a 90 días'], ['mas', 'Más de 90 días']];
+export const AGING = [['', 'Cualquier antigüedad'], ['30', 'Hasta 30 días'], ['90', '31 a 90 días'], ['mas', 'Más de 90 días']];
 export function agingMatches(days, filter) {
   if (!filter) return true;
   if (filter === '30') return days <= 30;

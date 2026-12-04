@@ -128,7 +128,7 @@ export default function SellerDebtors({ supabase = null, email = "", fullName = 
   const sender = String(fullName || "").trim().split(/\s+/)[0] || "";
   return (
     <section className="panel debtors">
-      <div className="panel-head"><div><span className="eyebrow">Contabilium · copia de la app</span><h2>{seeAll ? "Deudores por comercial" : "Mis deudores"}</h2></div></div>
+      <div className="panel-head"><div><span className="eyebrow">Datos de Contabilium</span><h2>{seeAll ? "Deudores por comercial" : "Mis deudores"}</h2></div></div>
       <p className="muted small">Clientes que deben comprobantes {seeAll ? "de cada comercial" : "hechos a tu nombre"} en Contabilium (facturas, notas de débito y ventas sin factura), ya descontadas sus notas de crédito y pagos de más: es la misma cuenta que Facturación → Saldos. Lo de Mercado Libre no cuenta. Tocá un cliente para ver qué debe, copiar el reclamo para WhatsApp y anotar qué respondió (la app no envía nada). El tono sube solo: ameno al principio; más firme si pasan los 30 días, si se reclamó varias veces o si no cumplió lo que prometió.</p>
       <SaldosCorteNote />
       {seeAll ? (

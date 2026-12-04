@@ -13,7 +13,8 @@ const t = (id, label, que = label) => ({ id, label, que });
 
 // 3/12: «Mostrador» (Ezequiel, Resinplast MdP) arranca oculto (OPT_IN): se tilda a quien venda por mostrador y al depósito.
 // 3/12: «Deudores» (hoja de ruta: cada comercial ve SUS deudores; administradores, Gerencia y Jefe de ventas, todos con filtro).
-export const SALES_TABS = [t('ventas', 'Ventas'), t('deudores', 'Deudores'), t('mostrador', 'Mostrador'), t('ajustes', 'Ajustes de ventas')];
+// 4/12 (Felipe): «Comisiones» pasó de Gerencia a Ventas, como ÚLTIMA pestaña (además lo controla la base).
+export const SALES_TABS = [t('ventas', 'Ventas'), t('deudores', 'Deudores'), t('mostrador', 'Mostrador'), t('ajustes', 'Ajustes de ventas'), t('comisiones', 'Comisiones')];
 
 // La segunda pestaña dice «Rutina» para Felipe y «Cierre del día» para el resto: mismo permiso.
 export const TASKS_TABS = [t('tareas', 'Tareas'), t('rutina', 'Rutina', 'Rutina / Cierre del día'), t('calendario', 'Calendario'), t('automatizaciones', 'Automatizaciones')];
@@ -67,7 +68,8 @@ export const PRODUCT_TABS = [t('productos', 'Productos'), t('mejoras', 'Mejoras'
 
 // Stock: la Hoja siempre (es la pantalla); el resto son permisos. Depósito 3D, Contar, Dosificar y Tambores son
 // módulos propios (se ven como pestañas de Stock).
-export const STOCK_TABS = [t('hoja', 'Hoja', null), t('clasificar', 'Clasificar'), t('revision', 'Ajustar / Revisar'), t('deposito3d', 'Depósito 3D', null), t('full', 'FULL', 'Full'), t('productos', 'Productos y kits')];
+export const STOCK_TABS = [t('hoja', 'Hoja', null), t('clasificar', 'Clasificar'), t('revision', 'Ajustar / Revisar'), t('deposito3d', 'Depósito 3D', null), t('full', 'FULL', 'Full'), t('productos', 'Productos y kits'), t('costos-a-mano', 'Costos a mano')];
+// 4/12 (Felipe): «Costos a mano» (SKU;costo USD sin IVA) lo carga Diego desde Stock (antes solo en Gerencia → Condiciones).
 
 export const RECIBOS_TABS = COBROS_TABS.map(([id, label]) => t(id, label)); // 03/12: todo PoliRecibos (src/cobros-logic.mjs)
 // 4/12 (Felipe: «Compras súper inteligente»): Órdenes siempre (es la pantalla); Proveedores, Comparar y Buscar nuevos
@@ -120,9 +122,9 @@ export const QUE_VE_INFO = {
   'stock.productos-y-kits': { note: `${OCULTO_ADMIN}; da de alta productos de Conteo y kits (administración de Logística)` },
   'stock.se-termina-columna-y-filtro': { note: 'además pide Compras' },
   'quoter.precios-y-condiciones': { note: 'arranca apagado: se habilita a mano; además lo controla la base' },
-  'gerencia.comisiones': { note: 'además lo controla la base (solo Felipe, Juan, David, Gerencia y RRHH)' },
+  'sales.comisiones': { note: `${OCULTO_ADMIN}; además lo controla la base (solo Felipe, Juan, David, Gerencia y RRHH)` },
   'gerencia.condiciones': { note: 'además pide Precios y condiciones' },
-  'gerencia.ganancia': { note: 'costos: además lo controla la base' },
+  'gerencia.canales': { note: 'ventas y ganancia (costos: además lo controla la base)' },
   gastos: { note: 'además lo controla la base' },
   'gastos.categorias': { note: `${OCULTO_ADMIN}; además lo controla la base` },
   facturacion: { note: 'además lo controla la base' },

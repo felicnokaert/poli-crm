@@ -58,7 +58,7 @@ const FILTROS = {
   'src/Academy.jsx|Cómo vender': 'parte de Academia → Cómo vender',
   'src/ClientEmails.jsx|Vendedor': 'filtro',
   'src/MlQuestions.jsx|Preguntas': 'parte de Mercado Libre → Preguntas (Sin responder / Historial, mismo permiso mercadolibre.preguntas)',
-  'src/Comisiones.jsx|Comisiones': 'parte de Gerencia → Comisiones (la base controla quién la ve)',
+  'src/Comisiones.jsx|Comisiones': 'partes de Ventas → Comisiones (la base controla quién la ve)',
   'src/DailyQueues.jsx|`Hoy: ${title.toLocaleLowerCase(\'es-AR\')}`': 'parte de Prospección → Hoy',
   'src/Dashboard.jsx|Tipo de alerta': 'filtro',
   'src/DataSettings.jsx|Secciones de Datos': 'Datos: para quien no es administrador solo hay Respaldo y WhatsApp',
@@ -68,7 +68,7 @@ const FILTROS = {
   'src/logistica/ZonasDeposito.jsx|Depósito de las zonas': 'filtro (Villa Domínico / Mar del Plata) dentro de Stock → Clasificar → Zonas del depósito',
   'src/CobrosTerceros.jsx|Tercero': 'filtro (MASTIN / SERCOB) dentro de Cobros → MASTIN y SERCOB',
   'src/Gerencia.jsx|Período': 'filtro', 'src/Gerencia.jsx|tab.label': 'partes de cada pestaña de Gerencia (gerenciaTabsFor)',
-  'src/GerenciaAdmin.jsx|Lista': 'filtro', 'src/GerenciaStock.jsx|Grupo': 'filtro',
+  'src/GerenciaStock.jsx|Grupo': 'filtro',
   'src/ImprovementCenter.jsx|Canal': 'filtro',
   'src/MaquetaFrame.jsx|label': 'maqueta de prueba (usa tabSubs)',
   'src/MercadoLibreBoard.jsx|Cuenta': 'filtro', 'src/MercadoLibreBoard.jsx|Período': 'filtro', 'src/MercadoLibreBoard.jsx|Qué graficar': 'filtro',
@@ -159,7 +159,7 @@ test('Qué ve: toda pantalla del menú y toda pestaña de sección figura (salvo
   assert.match(byId.rrhh.childInfo.Fichero.note, /oculto de fábrica; Felipe lo ve siempre/);
   assert.match(byId.prospecting.note, /oculto de fábrica/);
   assert.match(byId.rrhh.note, /base/);
-  assert.match(byId.gerencia.childInfo.Comisiones.note, /base/);
+  assert.match(byId.sales.childInfo.Comisiones.note, /base/);
 });
 
 test('Qué ve: los permisos que lee el código existen en SUBMODULES (si no, la casilla no hace nada)', () => {
@@ -182,8 +182,9 @@ test('Perfiles de fábrica: RRHH y Comisiones no para comercial ni Expedición; 
   const sees = (role, module, child = '') => accessAllows({ role, overrides: {} }, module, child);
   for (const role of ['comercial', 'jefe_ventas', 'expedicion']) assert.equal(sees(role, 'rrhh'), false, role);
   for (const role of ['gerencia', 'administrativo', 'deposito']) assert.equal(sees(role, 'rrhh'), false, `RRHH oculto de fábrica (Felipe 3/12): ${role}`);
-  for (const role of ['comercial', 'jefe_ventas', 'administrativo', 'expedicion', 'deposito']) assert.equal(sees(role, 'gerencia', 'Comisiones'), false, role);
-  assert.equal(sees('gerencia', 'gerencia', 'Comisiones'), true);
+  // 04/12: Comisiones pasó de Gerencia a Ventas (última pestaña).
+  for (const role of ['comercial', 'jefe_ventas', 'administrativo', 'expedicion', 'deposito']) assert.equal(sees(role, 'sales', 'Comisiones'), false, role);
+  assert.equal(sees('gerencia', 'sales', 'Comisiones'), true);
   for (const role of ['expedicion', 'deposito', 'gerencia', 'admin']) assert.equal(sees(role, 'tambores'), true, role);
   for (const role of ['comercial', 'jefe_ventas', 'administrativo']) assert.equal(sees(role, 'tambores'), false, role);
   assert.equal(accessAllows({ overrides: {} }, 'tambores'), false, 'sin perfil no ve Tambores (antes la veía por error)');

@@ -6,6 +6,8 @@ import { isNonProduct, isNotSale } from './non-product.mjs';
 import { isDraftComprobante } from './contabilium-draft.mjs';
 import { currencyOf, kindOf } from './billing-view.mjs';
 import { BALANCE_BUCKETS, clientBalances } from './client-balances.mjs';
+import { compNetUsd, isGerenciaExcluded } from './gerencia-vendedores.mjs';
+import { NO_COMERCIALES } from './commissions.mjs';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const pad = (n) => String(n).padStart(2, '0');
@@ -116,7 +118,8 @@ export function salesBreakdown({ comprobantes = [], items = [] } = {}, { marked 
   let ajustes = 0;
   for (const item of items) {
     hadLines.add(`${item.company}|${item.comprobante_id}`);
-    if (isNotSale(item, marked)) { if (!isInternalTaxLine(item)) ajustes += Math.abs(Number(item.neto_usd) || 0); continue; }
+    // 04/12: tampoco envíos, fletes, intereses ni percepciones (misma regla que comisiones).
+    if (isGerenciaExcluded(item, marked)) { if (isNotSale(item, marked) && !isInternalTaxLine(item)) ajustes += Math.abs(Number(item.neto_usd) || 0); continue; }
     const key = `${item.company}|${item.comprobante_id}`;
     if (!linesOf.has(key)) linesOf.set(key, []);
     linesOf.get(key).push(item);
@@ -146,12 +149,15 @@ export function salesBreakdown({ comprobantes = [], items = [] } = {}, { marked 
     if (!lines.length) {
       const kind = kindOf(comp.tipo);
       if (kind === 'otros' || hadLines.has(`${comp.company}|${comp.id}`)) continue;
-      const total = (kind === 'creditos' ? -1 : 1) * Math.abs(Number(comp.total) || 0);
+      // 04/12: sin renglones, el NETO en dólares con el tipo de cambio de ese comprobante (las ND no suman).
+      if (/^ND/i.test(String(comp.tipo || ''))) continue;
+      const total = (kind === 'creditos' ? -1 : 1) * Math.abs(Number(comp.neto ?? comp.total) || 0);
+      const compUsd = compNetUsd(comp) || 0;
       const c = canalOf(comp);
-      ars += total;
-      add(canal, `${comp.company}|sin-detalle`, `${company} · sin detalle`, 0, total, { company: comp.company, canal: 'sin-detalle' });
-      byCanal[c].ars += total; byCanal[c].comprobantes += 1;
-      addSeller(seller, c, 0, total, true, comp);
+      ars += total; usd += compUsd;
+      add(canal, `${comp.company}|sin-detalle`, `${company} · sin detalle`, compUsd, total, { company: comp.company, canal: 'sin-detalle' });
+      byCanal[c].ars += total; byCanal[c].usd += compUsd; byCanal[c].comprobantes += 1;
+      addSeller(seller, c, compUsd, total, true, comp);
       continue;
     }
     let first = true;
@@ -254,7 +260,7 @@ export function monthlyFromItems({ comprobantes = [], items = [] } = {}) {
   const comps = new Map(comprobantes.map((comp) => [`${comp.company}|${comp.id}`, comp]));
   const acc = new Map();
   for (const line of items) {
-    if (isNotSale(line)) continue;
+    if (isGerenciaExcluded(line)) continue;
     const comp = comps.get(`${line.company}|${line.comprobante_id}`) || {};
     if (isDraftComprobante(comp)) continue;
     const mes = String(line.fecha || comp.fecha || '').slice(0, 7);
@@ -314,7 +320,7 @@ export function sellerUsers({ names = {}, emails = {}, users = [] } = {}) {
 // Quien es vendedor y no tiene cuenta en la app (Ezequiel) aparece con su nombre de Contabilium.
 export const SELLER_ROLES = ['comercial', 'jefe_ventas', 'gerencia', 'admin'];
 // 03/12 (Felipe): Francisco (18003) tampoco es vendedor: va a «Otros» (probablemente sea Nicolás, a confirmar).
-export const DEFAULT_SELLER_OVERRIDES = { 34829: true, 27102: false, 18003: false }; // Ezequiel sí, Nahuel y Francisco no
+export const DEFAULT_SELLER_OVERRIDES = { 34829: true, ...Object.fromEntries([...NO_COMERCIALES].map((id) => [id, false])) }; // Ezequiel sí, Nahuel y Francisco no
 // Aclaración que se muestra en «Otros» para los números de Contabilium que todavía hay que confirmar quién son.
 export const SELLER_NOTES = { 18003: 'a confirmar quién es (¿Nicolás?)' };
 
@@ -502,10 +508,10 @@ export function saldosResumen(rows = [], today) {
   const { clients, totals } = clientBalances(rows, { today });
   return {
     deben: totals.deben, favor: totals.favor,
-    usdEq: totals.usdEq, usdEqPartial: totals.usdEqPartial, stale: totals.stale,
+    usdEq: totals.usdEq, usdEqPartial: totals.usdEqPartial, stale: totals.stale, debenUsd: totals.debenUsd,
     clientesDeben: totals.clientesDeben, clientesFavor: totals.clientesFavor,
     empresas: totals.empresas,
-    deudores: clients.filter((client) => client.owes),
+    deudores: clients.filter((client) => client.owes).sort((a, b) => b.debeUsd - a.debeUsd),
     aFavor: clients.filter((client) => client.hasFavor).sort((a, b) => (b.favor.USD + b.favor.ARS / 1500) - (a.favor.USD + a.favor.ARS / 1500)),
   };
 }
@@ -625,13 +631,16 @@ export function tablaStock({ tambores = [], maquinas = [] } = {}, { cb = new Map
     const slots = { vd: null, mdq: null, otro: null };
     for (const dep of fila.depositos || []) {
       const slot = depotSlotOf(dep.deposito);
-      slots[slot] = { cantidad: (slots[slot]?.cantidad || 0) + (Number(dep.cantidad) || 0), unidad: dep.unidad || '', texto: dep.texto, at: dep.at };
+      // 4/12 (Felipe): quién contó y cuándo, para confirmarlo con esa persona (lo más nuevo si hay dos conteos en el depósito)
+      const prev = slots[slot];
+      const nuevo = !prev || String(dep.at || '') > String(prev.at || '');
+      slots[slot] = { cantidad: (prev?.cantidad || 0) + (Number(dep.cantidad) || 0), unidad: dep.unidad || '', texto: dep.texto, at: nuevo ? dep.at : prev.at, por: nuevo ? (dep.por || '') : prev.por };
     }
     const sku = normCode(fila.sku);
     const stockCb = cb.get(sku) || null;
     const price = prices.get(sku) || null;
     return {
-      sku, nombre: fila.nombre || '', grupo, um: fila.um || '', presentacion: fila.presentacion || '',
+      sku, nombre: fila.nombre || '', nombreCatalogo: fila.nombreCatalogo || '', grupo, um: fila.um || '', presentacion: fila.presentacion || '',
       vd: slots.vd, mdq: slots.mdq, otro: slots.otro,
       contabilium: stockCb?.total ?? null,
       costoUsd: price?.cost?.usd ?? null,
@@ -641,4 +650,14 @@ export function tablaStock({ tambores = [], maquinas = [] } = {}, { cb = new Map
     };
   };
   return [...tambores.map((f) => row(f, 'Tambor')), ...maquinas.map((f) => row(f, 'Máquina'))];
+}
+
+/** 4/12: valor de una tarjeta de antigüedad. Manda la moneda que tiene saldo: con solo pesos, los pesos van grandes
+ *  (antes salía «USD 0,00» en grande, en rojo, y los pesos chiquitos). Con las dos, dólares arriba y pesos abajo. */
+export function agingKpiValue(usd = 0, ars = 0) {
+  const u = Number(usd) || 0; const a = Number(ars) || 0;
+  if (u && a) return { main: ["USD", u], sub: ["ARS", a], has: true };
+  if (a) return { main: ["ARS", a], sub: null, has: true };
+  if (u) return { main: ["USD", u], sub: null, has: true };
+  return { main: null, sub: null, has: false };
 }

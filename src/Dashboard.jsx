@@ -235,14 +235,7 @@ export function DayMode({
       id: `task:${task.id}`,
       label: `${task.title}${task.company ? ` — ${task.company}` : ""}`,
     })),
-    ...(overdueTasks.length
-      ? [
-          {
-            id: "overdue:summary",
-            label: `Revisar ${overdueTasks.length} ${overdueTasks.length === 1 ? "seguimiento vencido" : "seguimientos vencidos"} en Tareas`,
-          },
-        ]
-      : []),
+    // 4/12 (QA por rol): las vencidas ya están en «Lo más urgente», arriba; acá no se repiten.
     // Solo lo del día: cotizaciones frías/vencidas, sin contacto y recompra ya están en Alertas, abajo
     // (antes aparecían dos veces en Inicio, 16/10). Se suman al plan desde ahí si hace falta.
     ...(myChannels || []).flatMap((channel) => PINNED_TASKS_BY_CHANNEL[channel] || []),
@@ -325,11 +318,6 @@ export function DayMode({
           <Plus size={15} /> Agregar
         </button>
       </form>
-      {overdueTasks.length > 0 && (
-        <button type="button" className="link-button day-mode-link" onClick={() => onNavigate("tasks")}>
-          Ver todas las tareas vencidas en Tareas
-        </button>
-      )}
       {/* 02/12: sin el enlace a «Por revisar» (en pausa hasta que vuelva WhatsApp). */}
     </section>
   );
@@ -413,7 +401,7 @@ function greetingFor(date = new Date()) {
 }
 
 // Saludo + resumen del día + las tres tareas más urgentes, arriba de todo.
-function DayHero({ name, overdueTasks, dueTodayTasks, hotLeads, tasks, onOpenTask, onToggle }) {
+function DayHero({ name, overdueTasks, dueTodayTasks, hotLeads, tasks, onOpenTask, onToggle, onNavigate }) {
   const date = new Date();
   const dateLabel = date.toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" });
   const urgent = [...overdueTasks]
@@ -441,6 +429,11 @@ function DayHero({ name, overdueTasks, dueTodayTasks, hotLeads, tasks, onOpenTas
         <div className="day-hero-urgent">
           <span className="day-mode-subhead">Lo más urgente</span>
           <TaskList items={urgent} onToggle={onToggle} onOpen={onOpenTask} emptyText="" />
+          {overdueTasks.length > urgent.filter((task) => overdueTasks.includes(task)).length && onNavigate && (
+            <button type="button" className="link-button day-mode-link" onClick={() => onNavigate("tasks")}>
+              Ver las {overdueTasks.length} vencidas en Tareas
+            </button>
+          )}
         </div>
       )}
     </section>
@@ -466,7 +459,7 @@ function MyDay({ planChecks, tasks, onNavigate }) {
         <div>
           <h3>Ahora toca</h3>
           {plan.next
-            ? <p><strong>{plan.next.start} · {plan.next.title}</strong> <span className="muted small">{plan.next.minutes} min</span><br /><span className="muted small">{plan.next.detail}</span>{plan.next.view && <> <button type="button" className="link-button" onClick={() => onNavigate?.(plan.next.view)}>Ir</button></>}</p>
+            ? <p><strong>{plan.next.start} · {plan.next.title}</strong> <span className="muted small">{plan.next.minutes} min</span><br /><span className="muted small">{plan.next.detail}</span>{plan.next.view && <> <button type="button" className="link-button myday-go" onClick={() => onNavigate?.(plan.next.view)}>Ir</button></>}</p>
             : <p className="muted small">Rutina completa. Buen día.</p>}
         </div>
         <div>
@@ -476,10 +469,11 @@ function MyDay({ planChecks, tasks, onNavigate }) {
             : <p className="muted small">Sin visitas ni reuniones cargadas.</p>}
         </div>
         <div>
-          <h3>Quedó del día anterior</h3>
-          {plan.leftover
-            ? <p>{plan.leftover} {plan.leftover === 1 ? "tarea" : "tareas"} sin hacer. <button type="button" className="link-button" onClick={() => onNavigate?.("tasks")}>Resolver</button></p>
-            : <p className="muted small">Nada pendiente.</p>}
+          {/* 4/12 (QA por rol): las tareas vencidas ya se ven en «Lo más urgente»; acá solo lo postergado en el Cierre del día. */}
+          <h3>Postergado ayer</h3>
+          {plan.carried
+            ? <p>{plan.carried} {plan.carried === 1 ? "cosa postergada" : "cosas postergadas"} en el Cierre del día. <button type="button" className="link-button myday-go" onClick={() => onNavigate?.("tasks")}>Ver</button></p>
+            : <p className="muted small">Nada postergado.</p>}
         </div>
       </div>
     </section>
@@ -602,6 +596,7 @@ function DashboardBase({
           tasks={tasks}
           onOpenTask={onOpenTask}
           onToggle={onToggle}
+          onNavigate={onNavigate}
         />
       )}
       {onHomeLayout && (

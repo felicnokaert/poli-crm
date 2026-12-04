@@ -1,4 +1,5 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { OfflineNotice } from "./StateNotice.jsx";
 import { puedeEditarPlano3D } from "./logistica/plano3d-editores.mjs";
 import { useConfirm } from "./ConfirmDialog";
 import { Splash, PoliplastMark } from "./ui-primitives";
@@ -29,8 +30,6 @@ const Gastos = lazyNamed(() => import("./Gastos.jsx"), "default", { preload: fal
 const PdfEditor = lazyNamed(() => import("./PdfEditor.jsx"), "default", { preload: false }); // 04/12: Editor de PDF (reemplaza Nitro)
 // 3/12 (Felipe): RRHH (legajos, organigrama, vacaciones, indumentaria). Lo ven solo Felipe y los lectores de RRHH.
 const Rrhh = lazyNamed(() => import("./Rrhh.jsx"), "Rrhh", { preload: false });
-const GerenciaGananciaBruta = lazyNamed(() => import("./GerenciaGanancia.jsx"), "GerenciaGananciaBruta", { preload: false });
-const GerenciaGananciaNeta = lazyNamed(() => import("./GerenciaGanancia.jsx"), "GerenciaGananciaNeta", { preload: false });
 const RunningOutPanel = lazyNamed(() => import("./Compras.jsx"), "RunningOutPanel", { preload: false });
 // 01/12: Depósito 3D (Three.js) se baja recién al entrar a la pantalla: no pesa en el arranque.
 const Deposito3D = lazyNamed(() => import("./logistica/Deposito3D.jsx"), "Deposito3D", { preload: false });
@@ -52,7 +51,6 @@ const Gerencia = lazyNamed(() => import("./Gerencia.jsx"), "Gerencia", { preload
 // 02/12 v2 (Felipe: «lo más resumido posible, números»): cada pestaña de Gerencia es su propio archivo.
 const GerenciaResumen = lazyNamed(() => import("./Gerencia.jsx"), "GerenciaResumen", { preload: false });
 const GerenciaVendedores = lazyNamed(() => import("./Gerencia.jsx"), "GerenciaVendedores", { preload: false });
-const GerenciaComparacion = lazyNamed(() => import("./Gerencia.jsx"), "GerenciaComparacion", { preload: false });
 const GerenciaSaldos = lazyNamed(() => import("./GerenciaAdmin.jsx"), "GerenciaSaldos", { preload: false });
 const GerenciaTesoreria = lazyNamed(() => import("./GerenciaAdmin.jsx"), "GerenciaTesoreria", { preload: false });
 const GerenciaTerceros = lazyNamed(() => import("./GerenciaAdmin.jsx"), "GerenciaTerceros", { preload: false });
@@ -64,7 +62,6 @@ const Radar = lazyNamed(() => import("./Radar.jsx"), "Radar", { preload: false }
 const RadarResumen = lazyNamed(() => import("./Radar.jsx"), "RadarResumen", { preload: false });
 const GerenciaEquipo = lazyNamed(() => import("./GerenciaEquipo.jsx"), "GerenciaEquipo", { preload: false });
 const Comisiones = lazyNamed(() => import("./Comisiones.jsx"), "default", { preload: false });
-const GerenciaReclamos = lazyNamed(() => import("./GerenciaReclamos.jsx"), "GerenciaReclamos", { preload: false });
 const PriceAdmin = lazyNamed(() => import("./PriceAdmin.jsx"), "PriceAdmin", { preload: false });
 const ProductRanking = lazyNamed(() => import("./ProductRanking.jsx"), "ProductRanking", { preload: false });
 const ShopifyBoard = lazyNamed(() => import("./ShopifyBoard"), "ShopifyBoard", { preload: false });
@@ -759,6 +756,8 @@ export default function App() {
     setData((current) => ({ ...current, welcomeDismissed: true }));
   }, [setData]);
   const openNewInteractionForm = useCallback(() => setShowForm(true), []);
+  // 4/12 (QA por rol): la búsqueda de Clientes sin resultados ofrece dar de alta la empresa (se crea al registrar la conversación).
+  const openNewCompany = useCallback((name) => { setForm({ ...blankInteraction(), company: name || "" }); setShowForm(true); }, []);
 
   const addEvent = useCallback((form) => {
     const stamp = new Date().toISOString();
@@ -993,6 +992,7 @@ export default function App() {
         <AppTopbar
           title={NAV_ITEMS.find(([id]) => id === view)?.[1] || (view === "tambores" ? "Tambores y máquinas" : view === "rrhh" ? "RRHH" : undefined)}
           compact={view !== "dashboard"}
+          hideLocalInfo={isExpedition || previewAccess.role === "deposito"}
           myChannels={myChannels}
           primaryChannel={data.primaryChannel}
           readiness={readiness}
@@ -1080,7 +1080,7 @@ export default function App() {
             allowsModule={allowsHomeModule}
             renderTablero={onlineConfigured && session ? () => <Suspense fallback={<Splash text="Cargando el tablero…" />}><TableroDeposito supabase={supabase} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /></Suspense> : null}
             homeLayout={data.homeLayout}
-            onHomeLayout={setHomeLayout}
+            onHomeLayout={isExpedition ? null : setHomeLayout}
             onToggle={toggleTask}
             onOpenTask={setSelectedTaskId}
             onOpenInteraction={setSelectedInteractionId}
@@ -1189,6 +1189,7 @@ export default function App() {
               settingsExtra={<WeeklyTargets data={data} setData={setData} />}
               allowsTab={allowsTabOf("sales")}
               deudores={<Suspense fallback={<Splash text="Cargando deudores…" />}><SellerDebtors supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} seeAll={["admin", "gerencia", "jefe_ventas"].includes(previewAccess?.role || "")} appClients={ctbView.list} onOpenClient={(id) => { setView("clients"); setSelectedClientId(id); }} /></Suspense>}
+              comisiones={comisionesAllowed && onlineConfigured && session ? <Suspense fallback={<Splash text="Cargando comisiones…" />}><Comisiones supabase={supabase} email={String(session?.user?.email || "")} /></Suspense> : null}
               mostrador={<Suspense fallback={<Splash text="Cargando mostrador…" />}><Mostrador supabase={onlineConfigured && session ? supabase : null} clients={data.clients || EMPTY_ARRAY} sellerName={data.profileName || ""} email={signedEmail} userId={session?.user?.id || null} /></Suspense>}
             />
           </Suspense>
@@ -1245,6 +1246,7 @@ export default function App() {
               duplicateReviewDecisions={data.duplicateReviewDecisions || EMPTY_ARRAY}
               onMarkNotDuplicate={markNotDuplicate}
               onPostponeDuplicate={postponeDuplicate}
+              onNewClient={openNewCompany}
             />
           </Suspense>
         )}
@@ -1263,7 +1265,7 @@ export default function App() {
         {view === "gerencia" && (() => {
           const live = onlineConfigured && session ? supabase : null;
           const wait = (text, node) => <Suspense fallback={<Splash text={text} />}>{node}</Suspense>;
-          const offline = <p className="muted">Se necesita estar conectado.</p>;
+          const offline = <OfflineNotice what="Gerencia" />;
           // Resumen: cada número si el PERFIL incluye el módulo de donde sale (03/12: lo que se saca a mano por persona
           // solo cambia el menú; a David se le sacaron Ventas, Facturación… del menú y Gerencia le quedaba vacía).
           const sees = (module) => roleSees(previewAccess, module);
@@ -1271,9 +1273,8 @@ export default function App() {
           const radarCanales = sees("radar") ? radarTabs.filter((tab) => roleSees(previewAccess, "radar", tab.que)).map((tab) => tab.id) : [];
           const radarVerTodo = viewAllowed("radar") ? () => setView("radar") : null;
           const renderers = {
-            resumen: () => wait("Cargando…", <GerenciaResumen supabase={live} bajosMinimo={veMinimos ? bajosMinimo : null} show={{ ventas: sees("sales"), saldos: sees("facturacion"), tesoreria: sees("recibos"), stock: veMinimos, reclamos: sees("etiquetas") }} />),
+            resumen: () => wait("Cargando…", <GerenciaResumen supabase={live} bajosMinimo={veMinimos ? bajosMinimo : null} show={{ ventas: sees("sales"), saldos: sees("facturacion"), tesoreria: sees("recibos"), stock: veMinimos }} />),
             vendedores: () => wait("Cargando ventas…", <GerenciaVendedores supabase={live} />),
-            comparacion: () => wait("Cargando ventas…", <GerenciaComparacion supabase={live} />),
             ranking: () => wait("Cargando ranking…", <ProductRanking supabase={live} isAdmin={stockAdmin} />),
             saldos: () => (demo ? <DemoModule id="facturacion" access={previewAccess} /> : wait("Cargando saldos…", <GerenciaSaldos supabase={live} />)),
             tesoreria: () => (demo ? <DemoModule id="recibos" access={previewAccess} /> : wait("Cargando tesorería…", <GerenciaTesoreria supabase={live} />)),
@@ -1281,22 +1282,18 @@ export default function App() {
             tambores: () => (live ? wait("Cargando tambores…", <GerenciaStock supabase={live} who={String(session?.user?.email || "")} />) : offline),
             canales: () => (live ? (
               <>
-                {wait("Cargando canales…", <GerenciaCanales supabase={live} />)}
+                {wait("Cargando canales…", <GerenciaCanales supabase={live} conGastos={sees("gastos")} />)}
                 {/* 03/12: RADAR (las 5 mejores de los canales que ve el perfil); «Ver todo» abre el módulo RADAR. */}
                 {radarCanales.length ? wait("Cargando RADAR…", <RadarResumen supabase={live} clients={data.clients} canales={radarCanales} onVerTodo={radarVerTodo} onGo={openRadar} />) : null}
               </>
             ) : offline),
             "ganancia-ml": () => (live ? wait("Cargando ganancia…", <MlProfit supabase={live} session={session} isAdmin={isChannelAdmin(session?.user?.email)} />) : offline),
-            "ganancia-bruta": () => (live ? wait("Cargando ganancia…", <GerenciaGananciaBruta supabase={live} />) : offline),
-            "ganancia-neta": () => (live ? wait("Cargando ganancia…", <GerenciaGananciaNeta supabase={live} />) : offline),
             equipo: () => (live ? wait("Cargando equipo…", <GerenciaEquipo supabase={live} />) : offline),
-            comisiones: () => (live ? wait("Cargando comisiones…", <Comisiones supabase={live} email={String(session?.user?.email || "")} />) : offline),
-            reclamos: () => wait("Cargando reclamos…", <GerenciaReclamos />),
             // 02/12 v3: Condiciones (antes en Stock), con el mismo permiso de precios.
             condiciones: () => (live ? wait("Cargando condiciones…", <PriceAdmin supabase={live} who={String(session?.user?.email || "")} clients={data.clients} sections={["motor", "pagos", "minimos", "lote"]} initialSection="motor" />) : offline),
           };
           const canPricesHere = stockAdmin || accessAllows(previewAccess, "quoter", "Precios y condiciones");
-          return wait("Cargando gerencia…", <Gerencia tabs={gerenciaTabsFor(previewAccess, viewAllowed, { canPrices: canPricesHere, canComisiones: comisionesAllowed })} renderers={renderers} />);
+          return wait("Cargando gerencia…", <Gerencia tabs={gerenciaTabsFor(previewAccess, viewAllowed, { canPrices: canPricesHere })} renderers={renderers} />);
         })()}
         {view === "radar" && (
           <Suspense fallback={<Splash text="Cargando RADAR…" />}>
@@ -1353,11 +1350,14 @@ export default function App() {
         {view === "entregas" && demo && <EntregasEmbed base="/entregas-maqueta/" access={previewAccess} who={isExpedition ? expeditionWho : null} />}
         {view === "map" && (
           <>
-            <div className="segmented" role="tablist" aria-label="Tipo de mapa" style={{ marginBottom: 12, width: "fit-content" }}>
-              {mapTabs.map(([key, label]) => (
-                <button key={key} type="button" role="tab" aria-selected={shownMapTab === key} className={shownMapTab === key ? "selected" : ""} onClick={() => setMapTab(key)}>{label}</button>
-              ))}
-            </div>
+            {/* 4/12 (QA por rol): con un solo mapa no se muestra la barra de pestañas. */}
+            {mapTabs.length > 1 && (
+              <div className="segmented" role="tablist" aria-label="Tipo de mapa" style={{ marginBottom: 12, width: "fit-content" }}>
+                {mapTabs.map(([key, label]) => (
+                  <button key={key} type="button" role="tab" aria-selected={shownMapTab === key} className={shownMapTab === key ? "selected" : ""} onClick={() => setMapTab(key)}>{label}</button>
+                ))}
+              </div>
+            )}
             <Suspense fallback={<Splash text="Cargando mapa…" />}>
               {shownMapTab === "aplicadores" && <MapaCobertura key="aplicadores" clients={companyMapClients} onSetClientType={setClientType} onApplyLocations={applyClientLocations} userEmail={session?.user?.email} />}
               {shownMapTab === "ventas" && <MapaCobertura key="ventas" modo="ventas" clients={companyMapClients} onSetClientType={setClientType} onApplyLocations={applyClientLocations} userEmail={session?.user?.email} />}
@@ -1380,6 +1380,7 @@ export default function App() {
               myChannels={myChannels}
               /* "Pruebas de desarrollo": herramienta de prueba, solo para Felipe (16/10). */
               devPanel={(!onlineConfigured || isChannelAdmin(session?.user?.email)) ? <TestCleanupPanel data={data} setData={setData} session={session} /> : null}
+              memberView={(previewAccess.role || "admin") !== "admin"}
             />
           </Suspense>
         )}
@@ -1461,6 +1462,8 @@ export default function App() {
           onDelete={deleteClient}
           supabase={supabase}
           allClients={data.clients}
+          canAssignSellers={isAdminUser || ["admin", "jefe_ventas"].includes(myAccess.role || "")}
+          signedEmail={signedEmail}
         />
       )}
       {selectedTaskId && (

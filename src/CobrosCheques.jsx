@@ -95,12 +95,12 @@ export default function CobrosCheques({ client }) {
                         {alerta && <span className={`purchasing-chip ${alerta.tipo === "vencido" ? "is-sin-stock" : "is-bajo"}`}>{alerta.tipo === "vencido" ? `Venció hace ${Math.abs(alerta.dias)} d` : alerta.dias === 0 ? "Vence hoy" : `Vence en ${alerta.dias} d`}</span>}
                       </div>
                     </header>
-                    <p className="recibos-pago-quien"><b>{c.pago?.cliente?.razon_social || c.pago?.cliente_texto || "—"}</b><span className="muted small"> · emisión {dia(c.fecha_emision)} · cobro {dia(c.fecha_pago)}{c.librador_nombre ? ` · librador ${c.librador_nombre}` : ""}</span></p>
+                    <p className="recibos-pago-quien"><b>{c.pago?.cliente?.razon_social || c.pago?.cliente_texto || "Sin cliente"}</b><span className="muted small"> · {[c.fecha_emision ? `emisión ${dia(c.fecha_emision)}` : "", c.fecha_pago ? `cobro ${dia(c.fecha_pago)}` : "", c.librador_nombre ? `librador ${c.librador_nombre}` : ""].filter(Boolean).join(" · ") || "sin fechas cargadas"}</span></p>
                     {c.endosado_a && <p className="small">Endosado a <b>{c.endosado_a}</b></p>}
                     {c.rechazo_motivo && <p className="small recibos-error">Rechazado: {c.rechazo_motivo}</p>}
                     {c.notas && <p className="small muted">Nota: {c.notas}</p>}
                     {!open && <div className="recibos-botones">
-                      {(ACCIONES[c.estado] || []).map((a) => <button key={a} type="button" className={a === "acreditar" || a === "depositar" ? "primary" : "secondary"} onClick={() => { setAbierto({ id: c.id, accion: a }); setAviso(null); }}>{NOMBRE[a]}</button>)}
+                      {(ACCIONES[c.estado] || []).map((a, i) => <button key={a} type="button" className={i === 0 && (a === "acreditar" || a === "depositar") ? "primary" : "secondary"} onClick={() => { setAbierto({ id: c.id, accion: a }); setAviso(null); }}>{NOMBRE[a]}</button>)}
                       <button type="button" className="secondary" onClick={() => nota(c)}>Nota</button>
                     </div>}
                     {open && <Mover db={db} cheque={c} accion={abierto.accion} cajas={cajas.data || []} user={user} onCancel={() => setAbierto({ id: "", accion: "" })} onDone={(texto) => { setAbierto({ id: "", accion: "" }); setAviso({ texto }); lista.reload(); }} />}

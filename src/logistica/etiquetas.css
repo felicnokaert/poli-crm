@@ -16,7 +16,7 @@
 .etq-video { width: 100%; max-height: 52vh; object-fit: cover; border-radius: 12px; background: #1c1c1c; }
 .etq-camara { position: relative; }
 .etq-mira { position: absolute; left: 12%; right: 12%; top: 18%; height: 28%; border: 3px solid #ffffffd9; border-radius: 14px; box-shadow: 0 0 0 9999px #0000003a; pointer-events: none; }
-.etq-res { margin-top: 12px; padding: 16px; border-radius: 14px; text-align: center; color: #fff; animation: glass-rise .25s ease both; cursor: pointer; }
+.etq-res { margin-top: 12px; padding: 16px; border-radius: 14px; text-align: center; color: #fff; animation: glass-rise .25s ease backwards; cursor: pointer; }
 .etq-res.ok { background: linear-gradient(135deg, #1d8a4b, #166e3b); }
 .etq-res.dup { background: linear-gradient(135deg, #b8860b, #946b08); }
 .etq-res.warn { background: linear-gradient(135deg, #d9622b, #b44a1b); }
@@ -44,7 +44,7 @@
 .etq-corte button { border: 0; background: #ffffff33; color: #fff; border-radius: 6px; width: 22px; height: 22px; cursor: pointer; }
 .etq-cal-top { display: flex; justify-content: space-between; align-items: center; }
 .etq-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.etq-cal-h { text-align: center; font-size: 11px; font-weight: 700; color: #55565a; padding: 4px 0; }
+.etq-cal-h { text-align: center; font-size: 12px; font-weight: 700; color: #55565a; padding: 4px 0; }
 .etq-dia { border: 1px solid #29292914; background: #ffffffb3; border-radius: 9px; height: 40px; font: 600 14px 'DM Sans', sans-serif; color: #282828; cursor: pointer; display: inline-block; }
 .etq-dia:disabled { cursor: default; }
 .etq-dia.finde { background: #ededee; color: #8a8b8e; }
@@ -95,7 +95,7 @@
 .dev-res.ok { background: #dcfce7; color: #166534; }
 .dev-res.revisar { background: #fde2e2; color: #a11218; }
 .dev-res.resuelta { background: #e5e7eb; color: #374151; }
-.dev-prueba { font: 800 11px 'DM Sans', sans-serif; letter-spacing: .04em; padding: 3px 8px; border-radius: 6px; background: #fff3cd; color: #7a5200; }
+.dev-prueba { font: 800 12px 'DM Sans', sans-serif; letter-spacing: .04em; padding: 3px 8px; border-radius: 6px; background: #fff3cd; color: #7a5200; }
 .dev-meta { font-size: 13.5px; color: #4a4b4e; overflow-wrap: anywhere; }
 .dev-linea { font-size: 14.5px; overflow-wrap: anywhere; }
 .dev-est { margin-left: 8px; font: 700 12px 'DM Sans', sans-serif; padding: 2px 8px; border-radius: 99px; background: #f0f0f1; white-space: nowrap; }
@@ -149,12 +149,12 @@
 @media (max-width:640px){.etq-tcortes{grid-template-columns:1fr}}
 .etq-tc{border-radius:14px;padding:12px;border:1.5px solid #e2e2e4;background:#fff}
 .etq-tc-top{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13px}
-.etq-tc-top span{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#eee;white-space:nowrap;flex:0 0 auto}
+.etq-tc-top span{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:#eee;white-space:nowrap;flex:0 0 auto}
 .etq-tc-top b{white-space:nowrap}
 .etq-tc-pend{white-space:nowrap}
 .etq-tc-num{display:flex;gap:16px;margin-top:8px}
 .etq-tc-num b{display:block;font-size:22px}
-.etq-tc-num span{font-size:11.5px;color:#5c5d60}
+.etq-tc-num span{font-size:12px;color:#5c5d60}
 .etq-tc-ok{border-color:#1f9d5566;background:#f1faf4}.etq-tc-ok .etq-tc-top span{background:#1f9d55;color:#fff}
 .etq-tc-ahora{border-color:#2563eb66;background:#f2f6ff}.etq-tc-ahora .etq-tc-top span{background:#2563eb;color:#fff}
 .etq-tc-prox{opacity:.75}
@@ -189,7 +189,7 @@
 .etq-tcortes{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
 @media (max-width:640px){.etq-tcortes{grid-template-columns:repeat(2,minmax(0,1fr))}.etq-tcortes .etq-tc-total{grid-column:1/-1}}
 .logi-dosif .etq-tc-num{gap:18px}
-.etq-tc-sub{font-size:11.5px;color:#5c5d60;margin-top:-2px}
+.etq-tc-sub{font-size:12px;color:#5c5d60;margin-top:-2px}
 .etq-tc-total{border-color:#242424;background:#f6f6f7}
 .etq-tc-total .etq-tc-top span{background:#242424;color:#fff}
 .etq-despacho{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px}
@@ -222,7 +222,7 @@
 /* 02/12 (Felipe): «filas chiquitas, como si fuera un Drive» */
 .prep-tabla { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .prep-tabla th, .prep-tabla td { padding: 4px 6px; border-bottom: 1px solid rgba(128,128,128,.28); text-align: left; vertical-align: top; }
-.prep-tabla thead th { font-size: 11px; text-transform: uppercase; letter-spacing: .02em; color: inherit; opacity: .72; background: rgba(128,128,128,.12); white-space: nowrap; position: sticky; top: 0; }
+.prep-tabla thead th { font-size: 12px; text-transform: uppercase; letter-spacing: .02em; color: inherit; opacity: .72; background: rgba(128,128,128,.12); white-space: nowrap; position: sticky; top: 0; }
 .prep-tabla .num { text-align: right; white-space: nowrap; }
 .prep-tabla tbody tr:nth-child(even) td { background: rgba(128,128,128,.07); }
 .prep-tabla tfoot th, .prep-tabla tfoot td { border-top: 2px solid rgba(128,128,128,.5); border-bottom: 0; font-weight: 700; }
@@ -230,7 +230,7 @@
 .prep-producto { min-width: 160px; max-width: 340px; }
 .prep-tabla .dz-link { min-height: 0; padding: 0; font-size: 12px; line-height: 1.25; }
 @media (pointer: coarse) { .prep-tabla .dz-link { padding: 4px 6px; } }
-.prep-sku-prod { display: none; font-weight: 400; font-size: 11px; opacity: .75; white-space: normal; }
+.prep-sku-prod { display: none; font-weight: 400; font-size: 12px; opacity: .75; white-space: normal; }
 /* 02/12 (testeo a 390 px): columna «Dónde» (preparador · zona-pasillo) solo en el celular */
 .prep-col-donde { display: none; }
 @media (max-width: 600px) {
@@ -251,7 +251,7 @@
 @media (max-width: 380px) {
   .prep-tabla .prep-sku, .prep-sku-prod { max-width: 112px; min-width: 84px; }
   .prep-tabla th, .prep-tabla td { padding-left: 4px; padding-right: 4px; }
-  .prep-col-donde { font-size: 11.5px; }
+  .prep-col-donde { font-size: 12px; }
 }
 .prep-atr { color: #c9151c; font-weight: 700; }
 .prep-edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; margin: 6px 0; }
@@ -271,7 +271,7 @@
 .etq-barra-dia{flex:1 0 20px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative;border:0;background:transparent;padding:0;cursor:pointer}
 .etq-barra-dia i{display:block;width:70%;min-width:8px;border-radius:4px 4px 0 0;background:#ed1c24;opacity:.75}
 .etq-barra-dia.on i{opacity:1;box-shadow:0 0 0 2px #fff,0 0 0 3px #ed1c24}
-.etq-barra-dia span{position:absolute;bottom:-16px;font-size:10px;color:#6b6c70;white-space:nowrap}
+.etq-barra-dia span{position:absolute;bottom:-16px;font-size:12px;color:#6b6c70;white-space:nowrap}
 .etq-barra-dia.on span{color:inherit;font-weight:700}
 
 /* 02/12: «Imprimir» de Qué falta preparar → solo la planilla, A4, como una hoja de Excel */
@@ -379,3 +379,17 @@
 .rec-causa.rec-filtro.is-on { box-shadow: inset 0 0 0 2px currentColor; }
 .rec-causas:has(.rec-filtro.is-on) .rec-filtro:not(.is-on) { opacity: .55; }
 .rec-filtro-activo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+
+/* 4/12 (QA operarios a 360): números de las tarjetas legibles, horas de corte como texto, carga masiva plegada */
+.etq-m .dz-label { font-size: 13px; }
+.etq-cortes-txt { font: 700 16px 'Manrope', sans-serif; color: #292929; letter-spacing: .01em; }
+.etq-masivo > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; min-height: 32px; margin: 0; }
+.etq-masivo > summary::-webkit-details-marker { display: none; }
+.etq-masivo > summary::before { content: '▸'; }
+.etq-masivo[open] > summary::before { content: '▾'; }
+.etq-masivo[open] { display: grid; gap: 10px; }
+
+/* 4/12 (Felipe): en Hecho la letra quedaba chica; nota de la semana */
+.etq-hecho-nota { margin: 2px 0 8px; font-size: 12.5px; }
+.etq-item .etq-meta { font-size: 13.5px; }
+.etq-item .etq-tit { font-size: 14px; }

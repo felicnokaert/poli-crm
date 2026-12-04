@@ -142,10 +142,10 @@ export function Expedicion() {
         </div>
       </div>
 
+      <MostradorDeposito /> {/* 3/12: pedidos de mostrador (Mar del Plata). 4/12 (QA): arriba de todo, es lo más urgente */}
       <AvisoCierre /> {/* PARCHE CONTEO: el aviso de las 15:30 estaba en Inicio */}
       {error && <div className="aviso err" role="alert" style={{ marginBottom: 12 }}>{error} <button className="btn btn-sm" onClick={() => void recargar()}>Reintentar</button></div>} {/* PARCHE CONTEO */}
       {CON_IMPRIMIR && <BarraImpresion />}
-      <MostradorDeposito /> {/* 3/12: pedidos de mostrador (Mar del Plata) */}
 
       <FiltroDeposito valor={filtroDep} onChange={setFiltroDep} /> {/* PARCHE CONTEO */}
       <div className="exp-tabs" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>

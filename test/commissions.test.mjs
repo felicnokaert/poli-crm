@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { defaultSchemes, liquidate, liquidationCsv, mergeSchemes, normalizeScheme, paidKeys, paymentState, payrollCsv, frozenLines, historyRows } from '../src/commissions.mjs';
-import { GERENCIA_TABS, gerenciaTabsFor } from '../src/gerencia-tabs.mjs';
+import { cobradoPct, defaultSchemes, isCommercialScheme, liquidate, liquidationCsv, mergeSchemes, normalizeScheme, paidKeys, paymentState, payrollCsv, frozenLines, historyRows } from '../src/commissions.mjs';
+import { GERENCIA_TABS } from '../src/gerencia-tabs.mjs';
+import { SALES_TABS } from '../src/screen-tabs.mjs';
 import { SUBMODULES } from '../src/poliplast-app-plan.mjs';
 
 const NOW = Date.parse('2026-12-03T12:00:00Z');
@@ -98,12 +99,18 @@ test('esquemas de partida y exportaciones', () => {
   assert.equal(historyRows([{ id: 1, periodo: '2026-11', persona: 'a', estado: 'anulada' }]).length, 0);
 });
 
-test('la pestaña solo con canComisiones, y está en los permisos', () => {
-  const admin = { role: 'admin' };
-  assert.ok(!gerenciaTabsFor(admin).some((tab) => tab.id === 'comisiones'));
-  assert.ok(gerenciaTabsFor(admin, () => true, { canComisiones: true }).some((tab) => tab.id === 'comisiones'));
+test('4/12: Comisiones es la última pestaña de Ventas (ya no de Gerencia), sin Nahuel ni Francisco, con el % cobrado', () => {
+  assert.ok(!GERENCIA_TABS.some((tab) => tab.id === 'comisiones'));
   assert.deepEqual(SUBMODULES.gerencia, GERENCIA_TABS.map((tab) => tab.label));
-  assert.ok(!gerenciaTabsFor({ role: 'comercial' }, () => true, { canComisiones: true }).some((tab) => tab.id === 'comisiones'));
+  assert.equal(SALES_TABS.at(-1).id, 'comisiones');
+  assert.ok(SUBMODULES.sales.includes('Comisiones'));
+  assert.equal(isCommercialScheme({ tipo: 'ventas', vendedores: ['27102'] }), false, 'Nahuel');
+  assert.equal(isCommercialScheme({ tipo: 'ventas', vendedores: ['18003'] }), false, 'Francisco');
+  assert.equal(isCommercialScheme({ tipo: 'ventas', vendedores: ['20594'] }), true, 'Juan');
+  assert.equal(isCommercialScheme({ tipo: 'fijo', vendedores: ['27102'] }), true, 'un monto fijo se sigue mostrando');
+  assert.equal(cobradoPct({ facturado: 1000, cobradoMes: 250 }), 25);
+  assert.equal(cobradoPct({ facturado: 0, cobradoMes: 0 }), null);
+  assert.equal(cobradoPct({ facturado: 100, cobradoMes: 130 }), 100);
 });
 
 test('migración: RLS en las tres tablas y lo aprobado congelado', () => {

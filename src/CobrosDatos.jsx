@@ -55,7 +55,9 @@ export function CobrosCuentas({ client }) {
       </div>
       <Aviso aviso={aviso} />
       {modo === "nueva" && <FormCuenta db={db} cat={data} inicial={VACIA} onDone={listo} onCancel={() => setModo("")} />}
-      {cat.loading && !cat.data ? <p className="muted">Cargando…</p> : cat.error ? <p className="recibos-error">No se pudo leer: {cat.error}</p> : grupos.map(({ u, cuentas }) => (
+      {cat.loading && !cat.data ? <p className="muted">Cargando…</p> : cat.error ? <p className="recibos-error">No se pudo leer: {cat.error}</p> : !grupos.length ? (
+        <p className="muted small cobros-vacio">Todavía no hay cuentas{verInactivas ? "" : " activas"}. Cargá acá las cuentas bancarias y billeteras donde los clientes transfieren (banco, CBU o alias y titular) de cada empresa: así la app sabe a qué empresa corresponde cada pago que entra.</p>
+      ) : grupos.map(({ u, cuentas }) => (
         <section key={u.id} className="recibos-empresa">
           <h3>{u.codigo}{u.tipo === "tercero" ? <span className="muted small"> · cuenta de terceros (no emite recibos)</span> : null}</h3>
           <div className="recibos-pagos">
@@ -119,7 +121,7 @@ export function CobrosClientes({ client }) {
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nombre o CUIT" aria-label="Buscar cliente" />
         <button type="submit" className="secondary">Buscar</button>
         <label className="cobros-inline small"><input type="checkbox" checked={sinMail} onChange={(e) => { setSinMail(e.target.checked); setPage(1); }} /> Solo sin mail</label>
-        {lista.data && <span className="small muted">{total.toLocaleString("es-AR")} clientes</span>}
+        {lista.data && <span className="small muted">{total.toLocaleString("es-AR")} {total === 1 ? "cliente" : "clientes"}</span>}
       </form>
       <Aviso aviso={aviso} />
       {lista.loading && !lista.data ? <p className="muted">Cargando…</p> : lista.error ? <p className="recibos-error">No se pudo leer: {lista.error}</p> : !(lista.data?.clientes || []).length ? <p className="muted">Sin clientes con ese filtro.</p> : (
@@ -130,13 +132,13 @@ export function CobrosClientes({ client }) {
             return (
               <article key={c.id} className="recibos-pago">
                 <header className="recibos-pago-head">
-                  <div><strong>{c.razon_social}</strong>{c.cuit && <span className="muted small"> · CUIT {c.cuit}</span>}</div>
+                  <div><strong>{c.razon_social || "Sin nombre cargado"}</strong>{c.cuit && <span className="muted small"> · CUIT {c.cuit}</span>}</div>
                   <div className="recibos-pago-chips">
                     {!(c.emails || []).length && <span className="purchasing-chip is-bajo">Sin mail</span>}
                     {s && (s.ars || s.usd) ? <span className="purchasing-chip">Debe {s.ars ? ars(s.ars) : ""}{s.ars && s.usd ? " + " : ""}{s.usd ? usd(s.usd) : ""}</span> : null}
                   </div>
                 </header>
-                <p className="small">{(c.emails || []).join(", ") || <span className="muted">sin mail</span>}{(c.telefonos || []).length ? ` · ${(c.telefonos || []).join(", ")}` : ""}{c.ciudad ? ` · ${c.ciudad}` : ""}</p>
+                {[(c.emails || []).join(", "), (c.telefonos || []).join(", "), c.ciudad].some(Boolean) && <p className="small">{[(c.emails || []).join(", "), (c.telefonos || []).join(", "), c.ciudad].filter(Boolean).join(" · ")}</p>}
                 {crit && <p className="small muted">Diferencia de cambio: {crit}{c.tolerancia_usd != null ? ` · perdona hasta USD ${c.tolerancia_usd}` : ""}</p>}
                 {abierto === c.id ? <EditarCliente db={db} cliente={c} user={user} onDone={(t) => { setAbierto(""); setAviso({ texto: t }); lista.reload(); }} />
                   : <div className="recibos-botones"><button type="button" className="secondary" onClick={() => setAbierto(c.id)}>{(c.emails || []).length ? "Editar contacto" : "Cargar mail"}</button></div>}

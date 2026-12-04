@@ -226,7 +226,7 @@ main { padding: 30px 36px 56px; min-width: 0; }
 .processed-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }.processed-actions .decision-tag { margin-top: 0; }.processed-actions button { border: 0; background: transparent; color: #557168; font-size: var(--fs-xs); font-weight: 700; padding: 6px 8px; }.processed-actions button:hover { text-decoration: underline; }.decision-buttons .danger-link, .processed-actions .danger-link { color: var(--color-danger-strong); }
 .contact-exclusion { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 8px 10px; color: #6a5440; background: #fff8ee; font-size: var(--fs-xs); font-weight: 700; }.decision-tag.excluded { background: #f5ede2; color: #7b5a36; }
 .batch-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 8px 0 10px; padding: 10px 12px; border: 1px solid var(--color-border-warm); border-radius: var(--radius-xl); background: #f7faf8; color: #52665f; font-size: var(--fs-xs); font-weight: 700; }.batch-toolbar > label { display: flex; align-items: center; gap: 7px; }.batch-toolbar input, .inbox-select input { width: 17px; height: 17px; accent-color: var(--color-teal-strong); }.batch-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-left: auto; }.batch-actions button, .batch-actions select { border: 1px solid #d5e0da; border-radius: var(--radius-sm); padding: 7px 9px; background: var(--color-white); color: var(--color-teal-mid); font-size: var(--fs-xs); font-weight: 700; }.batch-actions .danger-link { color: var(--color-danger-strong); }.inbox-row { position: relative; padding-left: 34px; }.inbox-select { position: absolute; left: 4px; top: 27px; z-index: 2; }.inbox-row.batch-selected { margin-inline: -8px; padding-right: 8px; border-radius: var(--radius-xl); background: #eef7f3; }
-.modal-backdrop { position: fixed; inset: 0; background: #102f2970; backdrop-filter: blur(4px); z-index: 10; display: grid; place-items: center; padding: 20px; }.modal { width: min(760px, 100%); max-height: calc(100vh - 40px); overflow: auto; background: white; border-radius: 18px; padding: 24px; box-shadow: 0 25px 80px #09241e50; }.modal-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; }.modal-head h2 { margin: 4px 0 0; font: 800 23px 'Manrope', 'DM Sans', system-ui, sans-serif; }.modal-head p { margin: 6px 0 0; color: var(--color-text-mid); font-size: var(--fs-sm); }.icon-button { border: 0; background: var(--color-bg-soft); border-radius: var(--radius-md); padding: 7px; color: #536a63; }.icon-button:hover:not(:disabled) { background: #dbe6e0; color: #2c3e37; }.source-message { margin-bottom: 18px; padding: 14px 16px; border: 1px solid #dfe7e3; border-radius: var(--radius-xl); background: #f6faf8; }.source-message strong { display: block; margin-bottom: 6px; color: #103b32; }.source-message p { margin: 0; white-space: pre-wrap; }.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }.form-grid label { color: var(--color-text-dark); font-size: var(--fs-xs); font-weight: 700; }.form-grid input, .form-grid select, .form-grid textarea { width: 100%; margin-top: 6px; border: 1px solid var(--color-border-input); border-radius: var(--radius-md); padding: 10px 11px; color: var(--color-forest); background: var(--color-input-bg); outline: none; }.form-grid textarea { min-height: 78px; resize: vertical; }.form-grid input:focus, .form-grid select:focus, .form-grid textarea:focus { border-color: var(--color-focus-border); box-shadow: 0 0 0 3px #4b8d7915; }.form-grid input:focus-visible, .form-grid select:focus-visible, .form-grid textarea:focus-visible { outline: 3px solid var(--brand-red); outline-offset: 2px; }.span-2 { grid-column: span 2; }
+.modal-backdrop { position: fixed; inset: 0; background: #102f2970; backdrop-filter: blur(4px); z-index: 65; display: grid; place-items: center; padding: 20px; }.modal { width: min(760px, 100%); max-height: calc(100vh - 40px); overflow: auto; background: white; border-radius: 18px; padding: 24px; box-shadow: 0 25px 80px #09241e50; }.modal-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; }.modal-head h2 { margin: 4px 0 0; font: 800 23px 'Manrope', 'DM Sans', system-ui, sans-serif; }.modal-head p { margin: 6px 0 0; color: var(--color-text-mid); font-size: var(--fs-sm); }.icon-button { border: 0; background: var(--color-bg-soft); border-radius: var(--radius-md); padding: 7px; color: #536a63; }.icon-button:hover:not(:disabled) { background: #dbe6e0; color: #2c3e37; }.source-message { margin-bottom: 18px; padding: 14px 16px; border: 1px solid #dfe7e3; border-radius: var(--radius-xl); background: #f6faf8; }.source-message strong { display: block; margin-bottom: 6px; color: #103b32; }.source-message p { margin: 0; white-space: pre-wrap; }.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }.form-grid label { color: var(--color-text-dark); font-size: var(--fs-xs); font-weight: 700; }.form-grid input, .form-grid select, .form-grid textarea { width: 100%; margin-top: 6px; border: 1px solid var(--color-border-input); border-radius: var(--radius-md); padding: 10px 11px; color: var(--color-forest); background: var(--color-input-bg); outline: none; }.form-grid textarea { min-height: 78px; resize: vertical; }.form-grid input:focus, .form-grid select:focus, .form-grid textarea:focus { border-color: var(--color-focus-border); box-shadow: 0 0 0 3px #4b8d7915; }.form-grid input:focus-visible, .form-grid select:focus-visible, .form-grid textarea:focus-visible { outline: 3px solid var(--brand-red); outline-offset: 2px; }.span-2 { grid-column: span 2; }
 .due-date-shortcuts { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
 .due-date-shortcut { border: 1px solid var(--color-border-input); border-radius: var(--radius-sm); padding: 4px 9px; background: var(--color-input-bg); color: var(--color-teal-mid); font-size: var(--fs-xs); font-weight: 700; cursor: pointer; }
 .due-date-shortcut:hover { border-color: var(--brand-red); color: var(--color-forest); }
@@ -548,13 +548,15 @@ main .panel, main .metric, main .channel-card, main .unit-card, main .prospect-s
   -webkit-backdrop-filter: blur(14px) saturate(1.15); backdrop-filter: blur(14px) saturate(1.15);
   transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease;
 }
-main .panel, main .metric, main .channel-card { animation: glass-rise .45s ease both; }
+main .panel, main .metric, main .channel-card { animation: glass-rise .45s ease backwards; }
 main .metric:hover, main .channel-card:hover, main .unit-card:hover, main .history-card:hover, main .prospect-steps > li:hover { transform: translateY(-2px); box-shadow: 0 14px 34px #29292922, inset 0 1px 0 #fff; }
 .primary { background: linear-gradient(135deg, #ed1c24, #c9151c); box-shadow: 0 6px 18px #ed1c2440; transition: transform .2s ease, box-shadow .2s ease, filter .2s ease; }
 .primary:hover:not(:disabled) { background: linear-gradient(135deg, #f0343b, #d4181f); transform: translateY(-1px); box-shadow: 0 10px 24px #ed1c2455; }
 .primary:active:not(:disabled) { transform: translateY(0) scale(.985); }
 .secondary { background: #ffffffb3; border: 1px solid #29292914; color: #292929; transition: transform .2s ease, background .2s ease, box-shadow .2s ease; }
 .secondary:hover:not(:disabled) { background: #fff; transform: translateY(-1px); box-shadow: 0 6px 16px #29292914; }
+/* 4/12: el primario deshabilitado quedaba rosado (rojo a media opacidad): gris neutro con buen contraste. */
+.primary:disabled, .primary:disabled:hover { background: #e4e4e7; color: #55555b; box-shadow: none; opacity: 1; transform: none; }
 .sidebar nav button { transition: background .2s ease, transform .2s ease; }
 .sidebar nav button:hover { transform: translateX(2px); }
 .prospect-glass { position: relative; overflow: hidden; background: transparent; }
@@ -571,8 +573,14 @@ main .metric:hover, main .channel-card:hover, main .unit-card:hover, main .histo
 @media (prefers-reduced-motion: reduce) { main *, .primary, .secondary, .sidebar nav button, .prospect-glass::before, .search-progress .bar::after { animation: none !important; transition: none !important; } }
 @media (prefers-reduced-transparency: reduce) { main .panel, main .metric, main .channel-card, main .unit-card, main .prospect-steps > li, main .history-card, main .prospect-sheet, main .search-progress { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; } }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { main .panel, main .metric, main .channel-card, main .unit-card, main .history-card { background: #fff; } }
+/* El vidrio (backdrop-filter) convierte la tarjeta en el marco de todo lo position:fixed que tenga adentro:
+   una ventana, una hoja o un aviso quedaba encerrado en el panel en vez de cubrir la pantalla (teclado del
+   Conteo tapado, «Envío cancelado» solo sobre el panel). Mientras haya una capa abierta adentro, la tarjeta
+   pierde el desenfoque (no se nota: la capa la tapa) y la capa vuelve a medirse contra la pantalla. */
+main :is(.panel, .metric, .channel-card, .unit-card, .prospect-steps > li, .history-card, .prospect-sheet, .search-progress, .dz-panel, .dz-card, .dz-metric, .dz-tablewrap, .dz-results, .dz-vacio):has(.modal-backdrop, .overlay, .dz-overlay, .dz-toast, .toastbox, .prospect-drawer, .stock-panel-fondo, .widget-gallery-backdrop, .pdfed-modal, .undo-toast, [aria-modal="true"]),
+.logi-conteo :is(.hdr, .itemcard, .skucard, .depcard, .chip, .vacio, .vaciodashed):has(.overlay, .toastbox, .dz-overlay, [aria-modal="true"]) { -webkit-backdrop-filter: none; backdrop-filter: none; transform: none; }
 
-.queue-card { display: grid; gap: 10px; padding: 22px; border-radius: 16px; background: #ffffffd0; border: 1px solid #ffffffe0; box-shadow: 0 14px 40px #29292914; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); animation: glass-rise .4s ease both; }
+.queue-card { display: grid; gap: 10px; padding: 22px; border-radius: 16px; background: #ffffffd0; border: 1px solid #ffffffe0; box-shadow: 0 14px 40px #29292914; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); animation: glass-rise .4s ease backwards; }
 .queue-card h3 { margin: 0; font-size: var(--fs-xl); }
 .queue-card p { margin: 0; }
 .queue-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
@@ -1160,7 +1168,7 @@ button.local-dollar:focus-visible{outline:2px solid var(--color-focus-border);ou
 @keyframes assistant-dot { 0%, 80%, 100% { transform: translateY(0); opacity: .35; } 40% { transform: translateY(-4px); opacity: 1; } }
 .assistant-window-head { background: linear-gradient(135deg, #fff 0%, #fff4f4 100%); }
 .assistant-window-body { scroll-behavior: smooth; }
-.assistant-window-body > * { animation: assistant-msg-in .28s cubic-bezier(.2, .8, .2, 1) both; }
+.assistant-window-body > * { animation: assistant-msg-in .28s cubic-bezier(.2, .8, .2, 1) backwards; }
 .assistant-msg-user { box-shadow: 0 4px 12px rgba(237, 28, 36, .22); }
 .assistant-msg-ai { position: relative; padding-left: 40px; box-shadow: 0 1px 3px rgba(20, 16, 16, .06); }
 .assistant-avatar { position: absolute; left: 10px; top: 11px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .12); }
@@ -1270,9 +1278,9 @@ button.local-dollar:focus-visible{outline:2px solid var(--color-focus-border);ou
 .ml-account-chip.selected i { background: #fff; }
 
 /* Entrada suave de cada pestaña y de las tarjetas */
-.ml-pane { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; animation: ml-pane-in .28s ease both; }
+.ml-pane { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; animation: ml-pane-in .28s ease backwards; }
 @keyframes ml-pane-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.ml-board .metric-card { transition: transform .18s ease, box-shadow .18s ease; animation: ml-pane-in .35s ease both; }
+.ml-board .metric-card { transition: transform .18s ease, box-shadow .18s ease; animation: ml-pane-in .35s ease backwards; }
 .ml-metric-grid .metric-card:nth-child(2) { animation-delay: .04s; } .ml-metric-grid .metric-card:nth-child(3) { animation-delay: .08s; } .ml-metric-grid .metric-card:nth-child(4) { animation-delay: .12s; } .ml-metric-grid .metric-card:nth-child(5) { animation-delay: .16s; }
 .ml-board .metric-card:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(20, 16, 16, .08); }
 .ml-board .metric-card strong { font-size: var(--fs-xl); letter-spacing: -.01em; }
@@ -1327,7 +1335,7 @@ button.local-dollar:focus-visible{outline:2px solid var(--color-focus-border);ou
 .chan-ml { background: #ffe600; color: #2d2a00; }
 .chan-shopify { background: #e3f1d8; color: #2f5b17; }
 .ic-health-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 8px; }
-.ic-health { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); background: var(--color-panel-bg); animation: ml-pane-in .35s ease both; }
+.ic-health { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); background: var(--color-panel-bg); animation: ml-pane-in .35s ease backwards; }
 .ic-health-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ic-pct { font-size: 2rem; letter-spacing: -.02em; line-height: 1; }
 .ic-bar { height: 8px; border-radius: 99px; background: var(--color-bg-soft); overflow: hidden; }
@@ -1779,8 +1787,9 @@ button.local-dollar:focus-visible{outline:2px solid var(--color-focus-border);ou
 .expedition-options { display: flex; flex-wrap: wrap; gap: 10px; }
 .expedition-options button { min-width: 130px; justify-content: center; padding: 14px 18px; font-size: var(--fs-md); }
 .expedition-go { justify-content: center; padding: 14px; font-size: var(--fs-md); }
-.expedition-chip { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; padding: 8px 12px; border-radius: 12px; background: var(--color-border-light); }
-.expedition-chip .secondary { padding: 6px 12px; }
+.expedition-chip { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; padding: 4px 4px 4px 12px; min-height: 44px; border-radius: 12px; background: var(--color-border-light); }
+.expedition-chip > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); }
+.expedition-chip .secondary { flex: none; min-height: 36px; padding: 6px 12px; font-size: var(--fs-sm); }
 /* Poliplast App: cotizador propio. */
 .quote-head { display: grid; gap: 14px; }
 .quote-fields { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); align-items: end; }
@@ -1880,8 +1889,8 @@ button.local-dollar:focus-visible{outline:2px solid var(--color-focus-border);ou
 @media (max-width: 760px) { .notif-panel { position: fixed; left: 12px; right: 12px; top: 64px; width: auto; } }
 @media (prefers-reduced-motion: reduce) { .notif-panel, .notif-count { animation: none; } }
 /* Poliplast App (26/11): efectos suaves. Entrada de cada pantalla, tarjetas escalonadas, levantado al pasar el mouse. */
-.view-enter { animation: view-in 320ms cubic-bezier(.2, .8, .2, 1) both; }
-.view-enter .content-stack > *, .view-enter > .content-stack > * { animation: view-rise 420ms cubic-bezier(.2, .8, .2, 1) both; }
+.view-enter { animation: view-in 320ms cubic-bezier(.2, .8, .2, 1) backwards; }
+.view-enter .content-stack > *, .view-enter > .content-stack > * { animation: view-rise 420ms cubic-bezier(.2, .8, .2, 1) backwards; }
 .view-enter .content-stack > *:nth-child(2) { animation-delay: 50ms; }
 .view-enter .content-stack > *:nth-child(3) { animation-delay: 100ms; }
 .view-enter .content-stack > *:nth-child(4) { animation-delay: 150ms; }
@@ -2079,7 +2088,7 @@ button.local-dollar:focus-visible{outline:2px solid var(--color-focus-border);ou
   .login-app .login-card > p:first-of-type { margin-top: 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .login-brand-name, .login-brand-line { animation: login-rise .6s ease both; }
+  .login-brand-name, .login-brand-line { animation: login-rise .6s ease backwards; }
   .login-brand-line { animation-delay: .12s; }
   @keyframes login-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 }
@@ -2378,6 +2387,9 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 /* Cotizador nativo (28/11): lo que compró el cliente, se suele comprar junto y vista para imprimir/PDF */
 .quote-client h3, .quote-together h3 { margin: 0 0 6px; font-size: var(--fs-base); }
 .quote-client-facts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-bottom: 8px; }
+.quote-client-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; cursor: pointer; min-height: 44px; padding: 4px 0; list-style-position: inside; }
+.quote-client-summary b { font-size: var(--fs-base); }
+details.quote-client[open] > .quote-client-summary { margin-bottom: 8px; }
 .quote-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .quote-chips button { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; text-align: left; white-space: normal; }
 .quote-print-layer { position: fixed; inset: 0; z-index: 200; overflow: auto; background: rgba(20, 20, 24, .55); padding: 16px; }
@@ -2462,7 +2474,8 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 /* 03/12 noche: ayuda para quien empieza, carga a mano y descartados */
 .recibos-ayuda ol, .recibos-ayuda ul { margin: 8px 0; padding-left: 20px; display: grid; gap: 6px; }
 .recibos-ayuda p { margin: 6px 0 0; }
-.recibos-ayuda summary { color: var(--brand-red, #ed1c24); }
+.recibos-ayuda summary { color: var(--color-text-dark, #292929); }
+.cobros-falta .link-button { font-size: inherit; color: inherit; min-height: 44px; padding: 0 4px; }
 .recibos-manual { border: 1px dashed var(--color-border, #d6d6d9); border-radius: 12px; padding: 12px 14px; }
 .recibos-manual p { margin: 0; }
 .recibos-descartados { display: grid; gap: 8px; }
@@ -3130,11 +3143,12 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 /* 02/12 (Felipe: «no puedo cambiar a mi perfil»): el menú de las iniciales se desliza si no entra en la pantalla,
    y mirando como otro perfil queda una franja arriba con «Volver a mi vista». */
 .profile-menu { max-height: calc(100dvh - 80px); overflow-y: auto; overscroll-behavior: contain; }
-.viewas-strip { position: sticky; top: 8px; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid #f2c94c; border-radius: var(--radius-lg); background: #fff8e1; color: #5c4400; font-size: var(--fs-sm); }
+.viewas-strip { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid #f2c94c; border-radius: var(--radius-lg); background: #fff8e1; color: #5c4400; font-size: var(--fs-sm); }
 .viewas-strip span { flex: 1 1 220px; min-width: 0; }
 .viewas-strip select { min-height: 40px; max-width: 100%; }
 .viewas-strip .primary { min-height: 40px; }
-@media (max-width: 760px) { .viewas-strip { position: sticky; top: 60px; z-index: 30; } .viewas-strip select, .viewas-strip .primary { flex: 1 1 140px; } }
+/* 4/12 (QA por rol): en el flujo de la página, no fija: tapaba el menú del celular y las ventanas (fichas, formularios). */
+@media (max-width: 760px) { .viewas-strip select, .viewas-strip .primary { flex: 1 1 140px; } }
 /* 02/12: Stock → Clasificar (Diego) */
 .clasif { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
 .clasif-barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; min-width: 0; }
@@ -3337,7 +3351,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .pricing-migration ul { margin: 6px 0 0; padding-left: 18px; }
 @media (max-width: 760px) {
   .gerencia-canal, .gerencia-goal { min-width: 0; }
-  .gerencia .gerencia-table.gerencia-sellers td[data-label="Canal"], .gerencia .gerencia-table.gerencia-sellers td[data-label="Objetivo"] { grid-column: 1 / -1; }
+  .gerencia .gerencia-table.gerencia-sellers td[data-label="Cumplimiento del objetivo"] { grid-column: 1 / -1; }
 }
 /* Saldos por cliente con desglose (02/12): Facturación → Saldos y Gerencia → Saldos */
 .balance-list { list-style: none; margin: 8px 0; padding: 0; border-top: 1px solid var(--color-border, #ececee); }
@@ -3852,7 +3866,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .rrhh-saldo small { color: var(--color-text-gray); font-size: var(--fs-xs); }
 .rrhh-saldo .is-neg b { color: var(--brand-red); }
 .rrhh-saldo-actions { display: flex; gap: 6px; justify-content: flex-end; }
-.rrhh-saldo-actions .ghost { min-height: 40px; padding: 6px 10px; font-size: var(--fs-xs); }
+.rrhh-saldo-actions .ghost { min-height: 44px; padding: 6px 10px; font-size: var(--fs-xs); }
 .rrhh-saldo-avisos { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
 .rrhh-saldo-avisos em, .rrhh-list em { font-style: normal; font-size: var(--fs-xs); padding: 3px 8px; border-radius: var(--radius-pill); background: var(--color-bg-soft); color: var(--color-text-dark); }
 .rrhh-saldo-avisos em.nivel-alta { background: var(--color-danger-bg); color: var(--color-danger-text); }
@@ -4371,7 +4385,12 @@ a.cobros-link { text-decoration: none; }
 .pdfed-thumb-meta { display: grid; gap: 2px; min-width: 0; }
 .pdfed-thumb-meta .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pdfed-thumb-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-.pdfed-thumb-actions .secondary { justify-content: center; padding: 8px 0; }
+.pdfed-thumb-actions .secondary { justify-content: center; padding: 8px 0; min-width: 0; width: 100%; min-height: 44px; }
+/* 4/12: la vista previa no puede ser más ancha que su tarjeta (en celular se pisaban con la de al lado). */
+.pdfed-thumb-img { min-width: 0; overflow: hidden; }
+.pdfed-thumb-img .pdfed-thumb-page { max-width: 100%; }
+.pdfed-thumb-img .pdfed-canvas canvas { max-width: 100%; }
+@media (max-width: 420px) { .pdfed-thumb-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } }
 .pdfed-check { display: flex; gap: 8px; align-items: center; font-size: var(--fs-sm); min-height: 32px; cursor: pointer; }
 .pdfed-check input { width: 20px; height: 20px; flex: none; }
 .pdfed-field { display: grid; gap: 4px; font-size: var(--fs-sm); }
@@ -4475,3 +4494,68 @@ a.cobros-link { text-decoration: none; }
 }
 .mostrador-memory { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -4px 0 8px; }
 .mostrador-memory .secondary { padding: 8px 10px; min-height: 40px; font-size: var(--fs-xs); }
+/* 4/12 (QA por rol comercial): ficha del cliente con acciones de un toque arriba; en el celular bajan de renglón, nunca se deslizan. */
+.client-quick-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 14px; }
+.client-quick-actions > a, .client-quick-actions > button { min-height: 44px; text-decoration: none; justify-content: center; }
+.client-quick-actions > .primary { margin-left: auto; }
+.client-actions { flex-wrap: wrap; justify-content: flex-start; }
+.client-actions > * { min-height: 44px; }
+.client-facts-missing { margin: 10px 0 4px; padding: 10px 14px; border: 1px dashed var(--color-border-light); border-radius: var(--radius-xl); }
+.client-facts-missing summary { cursor: pointer; font-weight: 700; font-size: var(--fs-sm); min-height: 28px; display: flex; align-items: center; }
+.client-facts-missing p { margin: 6px 0 0; }
+.client-danger-zone { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--color-border-light); color: var(--color-text-gray); font-size: var(--fs-xs); }
+.client-danger-zone .danger-link { min-height: 40px; }
+@media (max-width: 560px) {
+  .client-quick-actions > a, .client-quick-actions > button { flex: 1 1 calc(50% - 4px); }
+  .client-quick-actions > .primary { flex-basis: 100%; margin-left: 0; }
+}
+.client-table-head { display: grid; grid-template-columns: 32px 2fr 1fr .7fr .8fr; gap: 12px; padding: 4px 4px 6px; border-bottom: 1px solid var(--color-border-light); color: var(--color-text-gray); font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.client-search-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 16px; border: 1px dashed var(--color-border-light); border-radius: var(--radius-xl); }
+.client-search-empty p { margin: 0; font-weight: 600; }
+.client-search-empty .primary { min-height: 44px; }
+@media (max-width: 760px) { .client-table-head { display: none; } }
+.myday-go { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding: 0 10px; justify-content: center; }
+.sales-unit-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 8px 0 4px; width: 100%; }
+.sales-unit-notice p { margin: 0; flex: 1 1 260px; }
+.sales-unit-notice .secondary { min-height: 44px; }
+/* 4/12 (QA por rol): en el celular las ventanas quedaban debajo de la barra de arriba (56 px) y de la de abajo (~64 px):
+   el final de la ficha («Eliminar cliente») no se podía tocar. Ahora la ventana entra entre las dos barras. */
+@media (max-width: 760px) {
+  .modal-backdrop { padding: 64px 10px calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .modal-backdrop > .modal { max-height: 100%; }
+}
+/* 4/12 (QA perfiles administrativo/gerencia): importes que no se parten («$» solo en un renglón), selects que
+   no se cortan en el celular y toques de 44 px en Cobros, Vacaciones y Facturación. */
+.metric-card strong, .recibos-importe, .recibos-formas li > span:last-child, .recibos-formas li > b:last-child, .gerencia-kpi-grid strong, td.num { white-space: nowrap; }
+@media (max-width: 700px) { .metric-card strong { font-size: clamp(1rem, 4.8vw, 1.25rem); } }
+@media (max-width: 420px) {
+  .recibos-campos label:has(> select) { grid-column: 1 / -1; }
+}
+.cobros-check-hit { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; margin: -10px 0 -10px -10px; cursor: pointer; vertical-align: middle; }
+.cobros-check-hit .cobros-check { margin: 0; }
+@media (max-width: 700px) { .pdfed-check { min-height: 44px; } .pdfed-tools .secondary, .pdfed-tools .pdfed-file { min-height: 44px; } }
+
+/* 4/12 Gerencia → Stock: quién contó y cuándo, buscador */
+.gerencia-stock-quien { display: block; font-size: 11.5px; color: var(--color-text-gray); font-weight: 400; white-space: nowrap; }
+.gerencia-stock-busca { min-width: 0; flex: 1 1 180px; max-width: 280px; }
+/* 04/12 · Gerencia acotada: Por vendedor (razón social + cumplimiento), objetivos por dimensión y vendedor del cliente */
+.gerencia-goal-list { display: grid; gap: 6px; }
+.ger-attr { display: block; margin-top: 2px; font-size: var(--fs-xs); }
+.ger-breakdowns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px 18px; margin-top: 6px; }
+.ger-breakdown { min-width: 0; }
+.gerencia-goal-pick { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 8px 0; }
+.gerencia-goal-pick select { min-height: 40px; margin-left: 6px; }
+.gerencia-goal-table input { width: 100%; min-width: 70px; max-width: 120px; min-height: 36px; text-align: right; }
+.gerencia-subtitle { margin: 14px 0 6px; font-size: var(--fs-md, 16px); }
+.balance-favor-note { display: block; margin-top: 2px; font-size: var(--fs-xs); }
+.client-sellers { display: grid; gap: 6px; margin: 10px 0; padding: 10px 12px; border: 1px solid var(--color-border-light); border-radius: var(--radius-md); }
+.client-sellers-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.client-sellers-list { display: grid; gap: 6px; }
+.client-sellers-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.client-sellers-row select { min-height: 40px; flex: 1 1 180px; min-width: 0; }
+.client-sellers-pct { display: inline-flex; align-items: center; gap: 4px; }
+.client-sellers-pct input { width: 72px; min-height: 40px; text-align: right; }
+.client-sellers-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 760px) {
+  .gerencia-sellers td[data-label="Cumplimiento del objetivo"] .gerencia-goal { min-width: 0; }
+}

@@ -4,6 +4,7 @@
 // ml-radar, shopify-missing, shopify-prices, channel-stock y daily-queues); acá solo se lee y se dibuja.
 // No cambia nada en Mercado Libre, Shopify ni Contabilium.
 import { useEffect, useMemo, useState } from "react";
+import { OfflineNotice } from "./StateNotice.jsx";
 import { ArrowRight, ExternalLink } from "lucide-react";
 import { AccountTag } from "./MlAccountTag.jsx";
 import { mlRadar } from "./ml-radar.mjs";
@@ -113,7 +114,7 @@ export function Radar({ supabase = null, clients = EMPTY, canales = CANAL_IDS, o
   const rows = useMemo(() => filterRadarRows(delCanal, { kind, impact, text }), [delCanal, kind, impact, text]);
   const tipos = tiposDe(canales, activeCanal);
 
-  if (!demo && !supabase) return <p className="muted">Se necesita estar conectado.</p>;
+  if (!demo && !supabase) return <OfflineNotice what="El RADAR" />;
   if (!canales.length) return <p className="muted">No tenés canales del RADAR habilitados.</p>;
   const loading = state.status === "loading" && !junto.rows.length;
   const shown = all ? rows : rows.slice(0, 30);

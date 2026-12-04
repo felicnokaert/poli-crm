@@ -24,7 +24,9 @@ export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-de
   // 04/12: Mercado Libre → Preguntas (responder desde la app). De fábrica: administradores y Comercial (Brenda).
   'mercadolibre.preguntas',
   // 03/12: RADAR → Venta directa (lee la facturación de toda la empresa). De fábrica: Gerencia y Jefe de ventas.
-  'radar.directa']);
+  'radar.directa',
+  // 04/12: Dosificado → Stock de kits (lee ventas de Contabilium): oculto hasta que Felipe lo habilite.
+  'dosificado.stock-de-kits']);
 // 30/11 (Felipe): el «Histórico» de cortes lo ven los administradores y el jefe de logística (rol Jefe de depósito) sin tildarlo a mano.
 // 02/12 (Felipe): «Reclamos» (pedidos con problemas y el reporte por publicación) lo ve Gerencia además de los admins.
 export const OPT_IN_ROLES = {

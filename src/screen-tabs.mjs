@@ -75,7 +75,8 @@ export const ACADEMY_TABS = [t('products', 'Productos'), t('sell', 'Cómo vender
 export const RRHH_TABS = [t('personas', 'Personas'), t('organigrama', 'Organigrama'), t('vacaciones', 'Vacaciones'), t('licencias', 'Licencias'), t('indumentaria', 'Indumentaria'), t('sueldos', 'Sueldos y horas'), t('fichero', 'Fichero')];
 // 03/12 (Felipe: «el Fichero que lo tengan Felipe y Diego nomás; que esté en RRHH»): «Fichero» es pestaña de RRHH
 // (permiso rrhh.fichero, oculto de fábrica: ni los lectores de RRHH lo ven solos).
-export const DOSIF_TABS = [t('cargar', 'Cargar'), t('kits', 'Kits'), t('registros', 'Registros'), t('resumen', 'Resumen')];
+// 04/12: «Stock de kits» (idea de Felipe) arranca oculto (OPT_IN): lo ve Felipe y él lo habilita (Diego, Gerencia).
+export const DOSIF_TABS = [t('cargar', 'Cargar'), t('kits', 'Kits'), t('registros', 'Registros'), t('resumen', 'Resumen'), t('stock', 'Stock de kits')];
 export const CONTEO_TABS = [t('contar', 'Contar', null), t('admin', 'Administración')];
 
 // Permisos que no son pestañas (botones o columnas dentro de una pantalla).

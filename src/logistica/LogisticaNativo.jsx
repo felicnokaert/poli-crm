@@ -62,7 +62,7 @@ export function DosificadoNativo({ access = null, who = null, me = "", getFirma 
   const deposito = who?.deposit || "";
   const admin = useAdminLogistica(getFirma, persona, deposito, access);
   // 02/12 (Felipe): Expedición no ve «Resumen» ni «Kits» de Dosificado (le alcanza con Cargar y Registros).
-  const tabs = soloKits ? ["kits"] : Object.keys(DOSIF_TABS).filter((id) => (!access || accessAllows(access, "dosificado", DOSIF_TABS[id])) && !(esExpedicion(access) && (id === "resumen" || id === "kits")));
+  const tabs = soloKits ? ["kits"] : Object.keys(DOSIF_TABS).filter((id) => (!access || accessAllows(access, "dosificado", DOSIF_TABS[id])) && !(esExpedicion(access) && (id === "resumen" || id === "kits" || id === "stock")));
   const skuFiltro = useFiltroTildes("dosificado");
   return <Dosificado persona={persona} deposito={deposito} admin={admin} tabs={tabs} skuFiltro={skuFiltro} />;
 }

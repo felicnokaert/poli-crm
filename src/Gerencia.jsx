@@ -364,7 +364,10 @@ export function GerenciaResumen({ supabase = null, today = arToday(), bajosMinim
           </StatCard>
         )}
       </div>
-      {gaps.length > 0 && <p className="quote-warn small">Datos incompletos: {[...new Map(gaps.map((gap) => [gap.company, gap])).values()].map((gap) => `${gap.name} (${gap.text})`).join(" · ")}. No se muestra el %.</p>}
+      {gaps.length > 0 && (() => {
+        const uniq = [...new Map(gaps.map((gap) => [gap.company, gap])).values()];
+        return <p className="muted small ger-gap-note" title={uniq.map((gap) => `${gap.name}: ${gap.text}`).join(" · ")}>Faltan datos de {uniq.map((gap) => gap.name).join(", ")}: por eso no se ve el % de cambio.</p>;
+      })()}
       <footer className="ger-res-foot">
         <HistoryBadge data={historico.data} />
         {notes.map((note) => <p key={note} className="muted small">{note}</p>)}

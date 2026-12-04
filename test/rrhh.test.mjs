@@ -281,3 +281,27 @@ test('Organigrama: la migración de «equipo en columna» no está aplicada a la
   assert.match(sql, /'fila', 'columna'/);
   assert.doesNotMatch(sql, /\b(drop|delete|truncate)\b/i);
 });
+
+test('4/12: organigrama vertical, los compañeros apilados cuelgan del jefe por una línea al costado (no encadenados)', () => {
+  const people = [
+    { id: 'j', nombre: 'Jefe', estado: 'activo' },
+    { id: 'a', nombre: 'A', estado: 'activo', reporta_a: 'j' },
+    { id: 'b', nombre: 'B', estado: 'activo', reporta_a: 'j' },
+    { id: 'c', nombre: 'C', estado: 'activo', reporta_a: 'j' },
+  ];
+  const lay = layout(arbol(people).raices, { orientacion: 'v' });
+  const pos = (id) => lay.nodos.find((n) => n.persona.id === id);
+  const jefe = pos('j');
+  // Ninguna línea va de la base de una tarjeta del equipo a la de abajo (eso parecía «le reporta»).
+  for (const id of ['a', 'b']) {
+    const n = pos(id);
+    const bottom = n.y + lay.alto;
+    assert.ok(!lay.segmentos.some((seg) => seg.puntos.some(([x, y]) => y === bottom && x > n.x && x < n.x + lay.ancho)), `${id} no tiene línea saliendo por abajo`);
+  }
+  // Cada compañero recibe una línea a la altura de su mitad, desde la espina que baja del jefe.
+  for (const id of ['a', 'b', 'c']) {
+    const n = pos(id);
+    assert.ok(lay.segmentos.some((seg) => seg.puntos.some(([x, y]) => x === n.x && y === n.y + lay.alto / 2)), `${id} tiene su línea`);
+  }
+  assert.ok(lay.segmentos.some((seg) => seg.puntos[0][0] === jefe.x + lay.ancho / 2 && seg.puntos[0][1] === jefe.y + lay.alto), 'la espina sale del jefe');
+});

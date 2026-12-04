@@ -642,3 +642,13 @@ export function tablaStock({ tambores = [], maquinas = [] } = {}, { cb = new Map
   };
   return [...tambores.map((f) => row(f, 'Tambor')), ...maquinas.map((f) => row(f, 'Máquina'))];
 }
+
+/** 4/12: valor de una tarjeta de antigüedad. Manda la moneda que tiene saldo: con solo pesos, los pesos van grandes
+ *  (antes salía «USD 0,00» en grande, en rojo, y los pesos chiquitos). Con las dos, dólares arriba y pesos abajo. */
+export function agingKpiValue(usd = 0, ars = 0) {
+  const u = Number(usd) || 0; const a = Number(ars) || 0;
+  if (u && a) return { main: ["USD", u], sub: ["ARS", a], has: true };
+  if (a) return { main: ["ARS", a], sub: null, has: true };
+  if (u) return { main: ["USD", u], sub: null, has: true };
+  return { main: null, sub: null, has: false };
+}

@@ -93,14 +93,16 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
       }} />}
       {/* 02/12 (Felipe: «los módulos que me dijiste no están»): estaban, pero «Comparar con la factura» y «Recibir
           mercadería» viven DENTRO de cada orden. Esta guía dice dónde está cada cosa. */}
-      <ul className="purchase-guia small" aria-label="Qué se puede hacer en Compras">
-        <li><b>📄 Leer documento del proveedor</b>: subís la factura o el pedido y arma la orden en borrador (botón de arriba).</li>
-        <li><b>🔍 Comparar con la factura</b>: abrí una orden con productos → botón «Comparar con la factura».</li>
-        <li><b>📦 Recibir mercadería</b>: abrí una orden con algo pendiente → botón «Recibir mercadería» (suma al stock).</li>
-        <li><b>🎓 Practicar</b>: crea una orden de prueba que no toca stock ni costos (botón de arriba).</li>
-      </ul>
+      {/* 4/12 (QA): la ayuda va plegada para que la lista de órdenes quede arriba en el celular. */}
       <details className="purchase-practice-help">
-        <summary>Cómo practicar</summary>
+        <summary>¿Qué se puede hacer acá y cómo practicar?</summary>
+        <ul className="purchase-guia small" aria-label="Qué se puede hacer en Compras">
+          <li><b>Leer documento del proveedor</b>: subís la factura o el pedido y arma la orden en borrador (botón de arriba).</li>
+          <li><b>Comparar con la factura</b>: abrí una orden con productos → botón «Comparar con la factura».</li>
+          <li><b>Recibir mercadería</b>: abrí una orden con algo pendiente → botón «Recibir mercadería» (suma al stock).</li>
+          <li><b>Practicar</b>: crea una orden de prueba que no toca stock ni costos (botón de arriba).</li>
+        </ul>
+        <p className="small"><b>Cómo practicar</b></p>
         <ol className="small">{PRACTICE_STEPS.map((step) => <li key={step}>{step}</li>)}</ol>
       </details>
       <div className="purchase-views" role="tablist" aria-label="Órdenes">
@@ -110,7 +112,7 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
           </button>
         ))}
       </div>
-      <label className="search purchase-buscar"><Search size={15} /><input value={text} onChange={(event) => setText(event.target.value)} placeholder="Buscar proveedor, número o producto" aria-label="Buscar orden" /></label>
+      <label className="search purchase-buscar"><Search size={15} /><input value={text} onChange={(event) => setText(event.target.value)} placeholder="Buscar orden" aria-label="Buscar por proveedor, número de orden o producto" /></label>
       {state.error ? <p className="form-notice">No se pudo leer: {state.error}</p> : state.loading ? <p className="muted">Cargando…</p> : list.length === 0 ? (
         <p className="muted">{state.orders.length ? "No hay órdenes con ese filtro." : "Todavía no hay órdenes. Tocá «Nueva orden»."}</p>
       ) : (
@@ -121,7 +123,7 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
             return (
               <li key={order.id} className={open ? "is-open" : ""}>
                 <button type="button" className="purchase-row" onClick={() => setOpenId(open ? "" : order.id)} aria-expanded={open}>
-                  <span className="purchase-main"><strong>{order.is_test ? <span className="purchasing-chip is-bajo">PRUEBA</span> : null} {order.supplier || "Sin proveedor"}</strong><span className="muted small">{order.number} · {depotLabel(order.depot)}</span></span>
+                  <span className="purchase-main"><strong>{order.is_test ? <span className="purchasing-chip is-bajo">PRUEBA</span> : null} {order.supplier || "Sin proveedor"}</strong><span className="muted small">{[order.number, depotLabel(order.depot)].filter(Boolean).join(" · ") || "Sin número"}</span></span>
                   <span className="purchase-meta">
                     <span className={`purchase-status st-${order.status}`}>{statusLabel(order.status)}</span>
                     {order.paid ? <span className="purchasing-chip is-ok">Pagada</span> : <span className="purchasing-chip">Sin pagar</span>}

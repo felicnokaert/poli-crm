@@ -6,7 +6,7 @@ import { Download } from "lucide-react";
 import { arToday } from "./ar-date.mjs";
 import { companyLabel, money } from "./billing-view.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
-import { AGING_BUCKETS, reporteGeneral, saldosResumen, tesoreria } from "./gerencia-model.mjs";
+import { AGING_BUCKETS, agingKpiValue, reporteGeneral, saldosResumen, tesoreria } from "./gerencia-model.mjs";
 import { loadPoliochoCot, loadSaldos, loadSaldoCuits } from "./gerencia-data.js";
 import { STALE_DAYS, plural } from "./client-balances.mjs";
 import { BalanceList, SaldosCorteNote } from "./BalanceDetail.jsx";
@@ -45,14 +45,18 @@ export function GerenciaSaldos({ supabase = null, today = arToday() }) {
   const shown = all ? list : list.slice(0, 15);
   return (
     <section className="panel gerencia-saldos">
-      <div className="panel-head"><div><span className="eyebrow">Contabilium · copia de la app</span><h2>Saldos de clientes</h2></div></div>
+      <div className="panel-head"><div><span className="eyebrow">Datos de Contabilium</span><h2>Saldos de clientes</h2></div></div>
       <SaldosCorteNote />
       {state.error ? <p className="form-notice">No se pudieron leer los saldos: {state.error}</p> : state.loading ? <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div> : (
         <>
           <div className="gerencia-kpi-grid">
             <Kpi label="Nos deben (dólares)" value={money(s.deben.USD.total, "USD")} sub={<small className="muted">{plural(s.deben.USD.clientes, "cliente", "clientes")}</small>} />
             <Kpi label="Nos deben (pesos)" value={money(s.deben.ARS.total)} sub={<small className="muted">{plural(s.deben.ARS.clientes, "cliente", "clientes")}</small>} />
-            {AGING_BUCKETS.map(([key, label]) => <Kpi key={key} label={label} tone={key === "mas" && (s.deben.ARS.mas > 0 || s.deben.USD.mas > 0) ? "bad" : key === "b60" && (s.deben.ARS.b60 > 0 || s.deben.USD.b60 > 0) ? "warn" : ""} value={money(s.deben.USD[key], "USD")} sub={<small className="muted">{money(s.deben.ARS[key])}</small>} />)}
+            {AGING_BUCKETS.map(([key, label]) => {
+              const v = agingKpiValue(s.deben.USD[key], s.deben.ARS[key]);
+              const fmt = (pair) => (pair[0] === "USD" ? money(pair[1], "USD") : money(pair[1]));
+              return <Kpi key={key} label={label} tone={!v.has ? "" : key === "mas" ? "bad" : key === "b60" ? "warn" : ""} value={v.main ? fmt(v.main) : "—"} sub={v.sub ? <small className="muted">{fmt(v.sub)}</small> : <small className="muted">{v.has ? "" : "Nada en este tramo"}</small>} />;
+            })}
             <Kpi label="A favor de clientes" value={both({ USD: s.favor.USD.total, ARS: s.favor.ARS.total })} sub={<small className="muted">{plural(s.clientesFavor, "cliente", "clientes")}</small>} />
           </div>
           <p className="small">{plural(s.clientesDeben, "cliente nos debe", "clientes nos deben")}. Todo junto en dólares: <strong>≈ {money(s.usdEq, "USD")}</strong> <span className="muted">(cada comprobante en pesos al dólar de ese comprobante, ya descontado lo que está a favor).</span></p>

@@ -3,7 +3,7 @@
 // Tablas: gastos y gasto_categorias (migración 20261202_gastos.sql). Archivos en el bucket privado «gastos».
 
 export const EMPRESAS = [['POLIPLAST', 'Poliplast'], ['COMARG', 'Comarg'], ['FOAMFACTORY', 'Foam Factory'], ['POLIOCHO', 'Poliocho']];
-export const DEPOSITOS = ['Villa Domínico', 'Berazategui', 'Mar del Plata'];
+export const DEPOSITOS = ['Villa Domínico', 'Mar del Plata']; // 4/12: Berazategui ya no es depósito.
 export const MEDIOS_PAGO = ['Efectivo', 'Transferencia', 'Tarjeta de débito', 'Tarjeta de crédito', 'Cheque', 'Mercado Pago'];
 // Las mismas de la migración (si la tabla de categorías no responde, se usan estas).
 export const CATEGORIAS_BASE = [

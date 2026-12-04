@@ -211,13 +211,17 @@ function layoutV(raices, { ancho, alto, sepX, sepY, sepPila, sangria, modos }) {
       size = { w: Math.max(ancho, sangria + Math.max(...hs.map((item) => item.w))), h: alto + hs.reduce((sum, item) => sum + sepPila + item.h, 0) + sepPila };
     } else {
       const gs = partes(nodo);
-      const medidas = gs.map((g) => (g.tipo === 'rama' ? medir(g.nodo) : { w: ancho, h: g.nodos.length * alto + (g.nodos.length - 1) * sepPila }));
+      const medidas = gs.map((g) => (g.tipo === 'rama' ? medir(g.nodo) : { w: anchoPila(g), h: g.nodos.length * alto + (g.nodos.length - 1) * sepPila }));
       const total = medidas.reduce((sum, item) => sum + item.w, 0) + sepX * (gs.length - 1);
       size = { w: Math.max(ancho, total), h: alto + sepY + Math.max(...medidas.map((item) => item.h)) };
     }
     cache.set(nodo, size);
     return size;
   };
+  // 4/12: una pila de 2+ compañeros va corrida a la derecha con una línea al costado que llega a cada uno
+  // (antes iban encadenados por el medio y parecía que Marcos le reportaba a Braian).
+  const PILA_SANGRIA = 20;
+  const anchoPila = (g) => ancho + (g.nodos.length > 1 ? PILA_SANGRIA : 0);
   // izq: dentro de una columna la tarjeta va a la izquierda de su rama (así la línea llega corta).
   const ubicar = (nodo, x0, y, nivel, izq = false) => {
     const { w } = medir(nodo);
@@ -236,7 +240,7 @@ function layoutV(raices, { ancho, alto, sepX, sepY, sepPila, sangria, modos }) {
       return { x, y };
     }
     const gs = partes(nodo);
-    const anchoDe = (g) => (g.tipo === 'rama' ? medir(g.nodo).w : ancho);
+    const anchoDe = (g) => (g.tipo === 'rama' ? medir(g.nodo).w : anchoPila(g));
     const total = gs.reduce((sum, g) => sum + anchoDe(g), 0) + sepX * (gs.length - 1);
     let cx = x0 + (w - total) / 2;
     const yk = y + alto + sepY;
@@ -247,12 +251,17 @@ function layoutV(raices, { ancho, alto, sepX, sepY, sepPila, sangria, modos }) {
       if (g.tipo === 'rama') {
         const r = ubicar(g.nodo, cx, yk, nivel + 1);
         segmentos.push({ puntos: [[px, py], [px, mid], [r.x + ancho / 2, mid], [r.x + ancho / 2, yk]] });
-      } else {
+      } else if (g.nodos.length === 1) {
         segmentos.push({ puntos: [[px, py], [px, mid], [cx + ancho / 2, mid], [cx + ancho / 2, yk]] });
+        nodos.push({ persona: g.nodos[0].persona, x: cx, y: yk, nivel: nivel + 1 });
+      } else {
+        const espina = cx + PILA_SANGRIA / 2;
+        const ultimo = yk + (g.nodos.length - 1) * (alto + sepPila) + alto / 2;
+        segmentos.push({ puntos: [[px, py], [px, mid], [espina, mid], [espina, ultimo]] });
         g.nodos.forEach((hijo, i) => {
           const yy = yk + i * (alto + sepPila);
-          nodos.push({ persona: hijo.persona, x: cx, y: yy, nivel: nivel + 1 });
-          if (i) segmentos.push({ puntos: [[cx + 14, yy - sepPila], [cx + 14, yy]] });
+          nodos.push({ persona: hijo.persona, x: cx + PILA_SANGRIA, y: yy, nivel: nivel + 1 });
+          segmentos.push({ puntos: [[espina, yy + alto / 2], [cx + PILA_SANGRIA, yy + alto / 2]] });
         });
       }
       cx += anchoDe(g) + sepX;

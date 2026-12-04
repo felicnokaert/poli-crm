@@ -169,7 +169,7 @@ function Armar({ db, grupo, user, onDone }) {
   );
 }
 
-export default function CobrosCobranzas({ client }) {
+export default function CobrosCobranzas({ client, irA }) {
   const { db, user } = useCobros(client);
   const lista = useLoad(() => pagosParaCobranza(db), "lista", !!db);
   const [abierta, setAbierta] = useState("");
@@ -211,7 +211,7 @@ export default function CobrosCobranzas({ client }) {
                   <article key={g.key} className={`recibos-pago${open ? " is-open" : ""}`}>
                     <header className="recibos-pago-head">
                       <div>
-                        {!g.cobranzaId && <input type="checkbox" className="cobros-check" aria-label="Elegir para unificar" checked={marcados.includes(p.id)} onChange={() => setMarcados((cur) => (cur.includes(p.id) ? cur.filter((x) => x !== p.id) : [...cur, p.id]))} />}
+                        {!g.cobranzaId && <label className="cobros-check-hit"><input type="checkbox" className="cobros-check" aria-label="Elegir para unificar" checked={marcados.includes(p.id)} onChange={() => setMarcados((cur) => (cur.includes(p.id) ? cur.filter((x) => x !== p.id) : [...cur, p.id]))} /></label>}
                         <span className="recibos-importe">{ars(g.totalArs)}</span>
                         <span className="muted small"> · {dia(g.fecha)} · {g.pagos.length > 1 ? `${g.pagos.length} pagos unificados` : medioDePago(p) || TIPO_PAGO[p.tipo] || p.tipo}</span>
                       </div>
@@ -219,9 +219,10 @@ export default function CobrosCobranzas({ client }) {
                     </header>
                     <p className="recibos-pago-quien"><b>{p.cliente?.razon_social || p.cliente_texto || "Sin cliente"}</b>{p.cliente?.cuit && <span className="muted small"> · CUIT {p.cliente.cuit}</span>}</p>
                     {!open && <div className="recibos-botones">
-                      <button type="button" className="primary" disabled={g.sinDatos || g.mezcla} onClick={() => { setAbierta(g.key); setAviso(null); }}>Armar cobranza</button>
+                      {!(g.sinDatos || g.mezcla) && <button type="button" className="primary" onClick={() => { setAbierta(g.key); setAviso(null); }}>Armar cobranza</button>}
                       {g.cobranzaId && <button type="button" className="secondary" onClick={() => deshacer(g)}>Separar los pagos</button>}
-                      {g.sinDatos && <span className="small muted">Falta el cliente o la empresa: completalo en «Por revisar».</span>}
+                      {g.sinDatos && <span className="small muted cobros-falta">Para armar la cobranza falta el cliente o la empresa.{irA && <> <button type="button" className="link-button" onClick={() => irA("bandeja")}>Completar</button></>}</span>}
+                      {!g.sinDatos && g.mezcla && <span className="small muted cobros-falta">Son de clientes o empresas distintas: separá los pagos para armar cada cobranza.</span>}
                     </div>}
                     {open && <>
                       <button type="button" className="secondary small recibos-ver" onClick={() => setAbierta("")}>Cerrar</button>

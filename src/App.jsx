@@ -993,6 +993,7 @@ export default function App() {
         <AppTopbar
           title={NAV_ITEMS.find(([id]) => id === view)?.[1] || (view === "tambores" ? "Tambores y máquinas" : view === "rrhh" ? "RRHH" : undefined)}
           compact={view !== "dashboard"}
+          hideLocalInfo={isExpedition || previewAccess.role === "deposito"}
           myChannels={myChannels}
           primaryChannel={data.primaryChannel}
           readiness={readiness}
@@ -1080,7 +1081,7 @@ export default function App() {
             allowsModule={allowsHomeModule}
             renderTablero={onlineConfigured && session ? () => <Suspense fallback={<Splash text="Cargando el tablero…" />}><TableroDeposito supabase={supabase} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /></Suspense> : null}
             homeLayout={data.homeLayout}
-            onHomeLayout={setHomeLayout}
+            onHomeLayout={isExpedition ? null : setHomeLayout}
             onToggle={toggleTask}
             onOpenTask={setSelectedTaskId}
             onOpenInteraction={setSelectedInteractionId}

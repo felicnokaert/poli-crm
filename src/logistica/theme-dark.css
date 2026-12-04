@@ -19,6 +19,7 @@
 :root[data-theme="dark"] .dz-table tbody tr:hover td { background: #1c1c1f; }
 :root[data-theme="dark"] .dz-modal { background: #1c1c1f; }
 :root[data-theme="dark"] .dz-badge { background: #26262a; }
+:root[data-theme="dark"] .dz-aviso.dz-aviso-err { background: #26262a; }
 :root[data-theme="dark"] .dz-aviso { background: #1c1c1f; }
 :root[data-theme="dark"] .dz-consumo { background: #26262a; }
 :root[data-theme="dark"] .dz-comp-main .dz-results { background: #1c1c1f; }
@@ -193,6 +194,7 @@
 :root[data-theme="dark"] .logi-conteo .agtabla thead th { color: #b4b5b9; }
 :root[data-theme="dark"] .logi-conteo .agdia-res { color: #b4b5b9; }
 :root[data-theme="dark"] .logi-conteo .agdia-elegidas { color: #e7e7e9; }
+:root[data-theme="dark"] .logi-conteo .agenda-gris { color: rgba(231,231,233,0.75); }
 :root[data-theme="dark"] .etq-hoy { color: #b4b5b9; }
 :root[data-theme="dark"] .etq-hoy b { color: #e7e7e9; }
 :root[data-theme="dark"] .etq-lineas { color: #e7e7e9; }
@@ -265,6 +267,7 @@
 :root[data-theme="dark"] .rec-causa.r-proveedor { color: #e7e7e9; }
 :root[data-theme="dark"] .rec-causa.r-cliente { color: #b4b5b9; }
 :root[data-theme="dark"] .rec-causa.c-error_venta { color: #e7e7e9; }
+:root[data-theme="dark"] .etq-cortes-txt { color: #e7e7e9; }
 :root[data-theme="dark"] .logi-conteo .spinner { border-color: rgba(255,255,255,0.16); }
 :root[data-theme="dark"] .logi-conteo .hdr { border-color: rgba(255,255,255,0.11); }
 :root[data-theme="dark"] .logi-conteo .sesionbar { border-color: rgba(255,255,255,0.12); }
@@ -312,6 +315,7 @@
   :root:not([data-theme="light"]) .dz-table tbody tr:hover td { background: #1c1c1f; }
   :root:not([data-theme="light"]) .dz-modal { background: #1c1c1f; }
   :root:not([data-theme="light"]) .dz-badge { background: #26262a; }
+  :root:not([data-theme="light"]) .dz-aviso.dz-aviso-err { background: #26262a; }
   :root:not([data-theme="light"]) .dz-aviso { background: #1c1c1f; }
   :root:not([data-theme="light"]) .dz-consumo { background: #26262a; }
   :root:not([data-theme="light"]) .dz-comp-main .dz-results { background: #1c1c1f; }
@@ -486,6 +490,7 @@
   :root:not([data-theme="light"]) .logi-conteo .agtabla thead th { color: #b4b5b9; }
   :root:not([data-theme="light"]) .logi-conteo .agdia-res { color: #b4b5b9; }
   :root:not([data-theme="light"]) .logi-conteo .agdia-elegidas { color: #e7e7e9; }
+  :root:not([data-theme="light"]) .logi-conteo .agenda-gris { color: rgba(231,231,233,0.75); }
   :root:not([data-theme="light"]) .etq-hoy { color: #b4b5b9; }
   :root:not([data-theme="light"]) .etq-hoy b { color: #e7e7e9; }
   :root:not([data-theme="light"]) .etq-lineas { color: #e7e7e9; }
@@ -558,6 +563,7 @@
   :root:not([data-theme="light"]) .rec-causa.r-proveedor { color: #e7e7e9; }
   :root:not([data-theme="light"]) .rec-causa.r-cliente { color: #b4b5b9; }
   :root:not([data-theme="light"]) .rec-causa.c-error_venta { color: #e7e7e9; }
+  :root:not([data-theme="light"]) .etq-cortes-txt { color: #e7e7e9; }
   :root:not([data-theme="light"]) .logi-conteo .spinner { border-color: rgba(255,255,255,0.16); }
   :root:not([data-theme="light"]) .logi-conteo .hdr { border-color: rgba(255,255,255,0.11); }
   :root:not([data-theme="light"]) .logi-conteo .sesionbar { border-color: rgba(255,255,255,0.12); }

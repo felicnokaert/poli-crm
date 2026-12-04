@@ -94,6 +94,8 @@ function catsDe(dep, extra) {
 }
 // 02/12 (Diego): los tildes «Conteo» de Stock → Clasificar: lo destildado no se cuenta; si hay alguno tildado, solo esos.
 let FILTRO_SKU = null;
+/* 4/12 (QA): ¿lo usa un operario de expedición? (textos sin lo que es de Diego) */
+let OPERARIO = false;
 function itemsDe(dep, overrides, extra) {
   const todos = itemsDeTodos(dep, overrides, extra);
   return FILTRO_SKU ? todos.filter((i) => FILTRO_SKU(i.sku)) : todos;
@@ -432,7 +434,7 @@ function ConteoInterno({ admin = null, pantalla = '' }) {
     const contados = Object.keys(conteoActual).length;
     setSesion(null); setConteoActual({}); setCatSel(null); setSubSel(null); setModal(null); setSetupContador(null);
     setScreen('setup');
-    showToast('Conteo cerrado con ' + contados + (contados === 1 ? ' SKU contado.' : ' SKU contados.'));
+    showToast('Conteo cerrado con ' + contados + (contados === 1 ? ' producto contado.' : ' productos contados.'));
   }
 
   async function resetearDep(depId) {
@@ -663,7 +665,7 @@ function ConteoInterno({ admin = null, pantalla = '' }) {
   const hoyAg = agendaHoy(config, (sesion && sesion.contador) || setupContador || getPersona());
   const bannerAgenda = hoyAg && (
     <div className={'agenda' + (hoyAg.meToca ? ' metoca' : '')}>
-      📅 <b>{hoyAg.dia}:</b> {hoyAg.meToca ? <><b>hoy te toca contar</b>{hoyAg.familias.length ? <>: {hoyAg.familias.map(nombreCat).join(', ')}.</> : '. Diego todavía no eligió las familias.'}</> : <>hoy cuenta{hoyAg.personas.length > 1 ? 'n' : ''} {hoyAg.personas.join(' y ') || '—'}{hoyAg.familias.length ? <> · {hoyAg.familias.map(nombreCat).join(', ')}</> : ''}.</>}
+      📅 <b>{hoyAg.dia}:</b> {hoyAg.meToca ? <><b>hoy te toca contar</b>{hoyAg.familias.length ? <>: {hoyAg.familias.map(nombreCat).join(', ')}.</> : OPERARIO ? <span className="agenda-gris">. Las familias de hoy todavía no están elegidas.</span> : '. Diego todavía no eligió las familias.'}</> : <>hoy cuenta{hoyAg.personas.length > 1 ? 'n' : ''} {hoyAg.personas.join(' y ') || '—'}{hoyAg.familias.length ? <> · {hoyAg.familias.map(nombreCat).join(', ')}</> : ''}.</>}
     </div>
   );
   async function alternarAgenda(dia, campo, valor) {
@@ -773,7 +775,7 @@ function ConteoInterno({ admin = null, pantalla = '' }) {
             <div className="block">
               <div className="labelrow"><div className="label">Falta contar</div><div className="count">{pendientes.length} de {arr.length}</div></div>
               <div className="stack">
-                {pendientes.length === 0 && <div className="vacio"><div className="vaciotit">Todo contado acá</div><div className="vaciosub">No quedan SKU pendientes en esta selección.</div></div>}
+                {pendientes.length === 0 && <div className="vacio"><div className="vaciotit">Todo contado acá</div><div className="vaciosub">No quedan productos pendientes en esta selección.</div></div>}
                 {pendientes.map((p) => (
                   <div key={p.sku} className="skucard" onClick={() => tocarSku(p.sku)}>
                     <div className="itemmain">
@@ -1130,8 +1132,9 @@ function ConteoInterno({ admin = null, pantalla = '' }) {
 }
 
 /** Conteo dentro de Poliplast App. Props: persona y deposito (quién sos de la app) y admin ({nombre, pin} de la sesión de la app o null). */
-export default function Conteo({ persona = '', deposito = '', admin = null, pantalla = '', skuFiltro = null }) {
+export default function Conteo({ persona = '', deposito = '', admin = null, pantalla = '', skuFiltro = null, operario = false }) {
   setIdentidad({ persona, deposito, admin });
+  OPERARIO = !!operario;
   FILTRO_SKU = typeof skuFiltro === 'function' ? skuFiltro : null;
   return <section className="panel logi-conteo"><ConteoInterno admin={admin} pantalla={pantalla} /></section>;
 }
@@ -1201,7 +1204,7 @@ function Sheet({ sheet, sheetCant, item, prev, onTecla, onGuardar, onCerrar, bus
         </div>
         <div className="keypad">
           {teclas.map((k) => (
-            <div key={k} className={'tecla' + (k === 'c' || k === 'del' ? ' teclamuted' : '')} onClick={() => onTecla(k)}>{k === 'del' ? '⌫' : k === 'c' ? 'C' : k}</div>
+            <button type="button" key={k} className={'tecla' + (k === 'c' || k === 'del' ? ' teclamuted' : '')} aria-label={k === 'del' ? 'Borrar el último número' : k === 'c' ? 'Borrar todo' : k} onClick={() => onTecla(k)}>{k === 'del' ? '⌫' : k === 'c' ? 'C' : k}</button>
           ))}
         </div>
         <div className={'btn ' + (listo ? 'btnverde' : 'btnoff')} onClick={onGuardar}>
@@ -1225,7 +1228,7 @@ function Modal({ modal, onClose, onSalirSi, onResetSi, onCerrarSi, onReemplazar,
       <div className="mbtn mbtnghost" onClick={onClose}>Cancelar</div>
     </>);
   } else if (modal.tipo === 'salir') {
-    titulo = modal.faltan === 1 ? 'Falta contar 1 SKU' : 'Faltan contar ' + modal.faltan + ' SKU';
+    titulo = modal.faltan === 1 ? 'Falta contar 1 producto' : 'Faltan contar ' + modal.faltan + ' productos';
     texto = (modal.faltan === 1 ? 'Todavía queda 1 sin contar en ' : 'Todavía quedan ' + modal.faltan + ' sin contar en ') + modal.donde + '. ¿Querés salir igual?';
     botones = (<>
       <div className="mbtn mbtnnaranja" onClick={onSalirSi}>Salir igual</div>
@@ -1233,7 +1236,7 @@ function Modal({ modal, onClose, onSalirSi, onResetSi, onCerrarSi, onReemplazar,
     </>);
   } else if (modal.tipo === 'reset') {
     titulo = '¿Resetear el conteo de ' + depNombre(modal.dep) + '?';
-    texto = 'El avance vuelve a 0%: ' + (modal.hechos === 1 ? 'el SKU contado queda otra vez pendiente' : 'los ' + modal.hechos + ' SKU contados quedan otra vez pendientes') + ' para todos los contadores. El informe conserva todas las cargas ya hechas.';
+    texto = 'El avance vuelve a 0%: ' + (modal.hechos === 1 ? 'el producto contado queda otra vez pendiente' : 'los ' + modal.hechos + ' productos contados quedan otra vez pendientes') + ' para todos los contadores. El informe conserva todas las cargas ya hechas.';
     botones = (<>
       <div className="mbtn mbtnnaranja" onClick={onResetSi}>{busy ? 'Reseteando…' : 'Resetear a cero'}</div>
       <div className="mbtn mbtnlight" onClick={onClose}>Cancelar</div>
@@ -1241,8 +1244,8 @@ function Modal({ modal, onClose, onSalirSi, onResetSi, onCerrarSi, onReemplazar,
   } else if (modal.tipo === 'cerrar') {
     titulo = '¿Cerrar el conteo?';
     texto = modal.faltan === 0
-      ? 'Contaste los ' + modal.contados + ' SKU. Se guarda el informe con tu nombre, fecha y hora.'
-      : 'Contaste ' + modal.contados + ' de ' + (modal.contados + modal.faltan) + ' SKU. Quedan ' + modal.faltan + ' sin contar y no van a figurar en el informe.';
+      ? 'Contaste los ' + modal.contados + ' productos. Se guarda el informe con tu nombre, fecha y hora.'
+      : 'Contaste ' + modal.contados + ' de ' + (modal.contados + modal.faltan) + ' productos. Quedan ' + modal.faltan + ' sin contar y no van a figurar en el informe.';
     botones = (<>
       <div className="mbtn mbtndark" onClick={onCerrarSi}>Cerrar y guardar</div>
       <div className="mbtn mbtnlight" onClick={onClose}>Seguir contando</div>

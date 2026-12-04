@@ -155,10 +155,28 @@ export function useImpresion(): Impresion {
 }
 
 /** Barra de Expedición: lo nuevo para imprimir, el botón de tanda y si esta compu imprime sola. */
+/** 4/12 (QA expedición con celular): imprimir es cosa de la compu. ¿La pantalla es ancha (≥ 900 px)? */
+function usePantallaAncha() {
+  const consulta = '(min-width: 900px)'
+  const leer = () => { try { return window.matchMedia(consulta).matches } catch { return true } }
+  const [ancha, setAncha] = useState(leer)
+  useEffect(() => {
+    let mq: MediaQueryList | null = null
+    try { mq = window.matchMedia(consulta) } catch { return undefined }
+    const cambio = () => setAncha(mq!.matches)
+    mq.addEventListener?.('change', cambio)
+    return () => mq!.removeEventListener?.('change', cambio)
+  }, [])
+  return ancha
+}
+
 export function BarraImpresion() {
   const { pendientes, sinArchivo, trabajando, puedeImprimir, auto, setAuto, imprimir, ultima, reimprimirUltima, confirmarUltima } = useImpresion()
   const [ayuda, setAyuda] = useState(false)
+  const ancha = usePantallaAncha()
   if (!puedeImprimir) return null
+  // En el celular no se imprime: la barra solo aparece en pantalla ancha o en la compu marcada como impresora.
+  if (!ancha && !auto) return null
   const imprimibles = pendientes.filter((p) => !sinArchivo.has(p.id))
   const faltan = pendientes.filter((p) => sinArchivo.has(p.id))
 

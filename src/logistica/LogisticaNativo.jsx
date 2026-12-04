@@ -74,7 +74,7 @@ export function ConteoNativo({ access = null, who = null, me = "", getFirma = nu
   const puedeAdmin = !esExpedicion(access) && (!access || accessAllows(access, "conteo", "Administración"));
   // en «Productos» (alta y edición del catálogo) se ve todo; para contar, solo lo tildado
   const skuFiltro = useFiltroTildes("conteo");
-  return <Conteo persona={persona} deposito={deposito} admin={puedeAdmin ? admin : null} pantalla={pantalla} skuFiltro={pantalla === "productos" ? null : skuFiltro} />;
+  return <Conteo persona={persona} deposito={deposito} admin={puedeAdmin ? admin : null} pantalla={pantalla} skuFiltro={pantalla === "productos" ? null : skuFiltro} operario={esExpedicion(access)} />;
 }
 
 
@@ -89,5 +89,5 @@ export function EtiquetasNativa({ access = null, who = null, me = "", getFirma =
   // «Productividad del equipo»: permiso aparte que arranca apagado (OPT_IN); solo quien lo tiene tildado.
   const productividad = access ? accessAllows(access, "etiquetas", "Productividad del equipo") : false;
   const verMails = String(email || "").trim().toLowerCase() === MAIL_DIEGO;
-  return <Etiquetas persona={persona} deposito={deposito} admin={admin} productividad={productividad} tabs={tabs} verMails={verMails} />;
+  return <Etiquetas persona={persona} deposito={deposito} admin={admin} productividad={productividad} tabs={tabs} verMails={verMails} operario={esExpedicion(access)} />;
 }

@@ -253,3 +253,13 @@
   :root:not([data-theme="light"]) .logistics-tile:hover { border-color: rgba(255, 107, 112, .45); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
   :root:not([data-theme="light"]) .logistics-tile-icon { background: rgba(255, 107, 112, .14); color: #ff8a8f; }
 }
+
+/* Compras → Comparar proveedores (4/12): la recomendación sigue verde en oscuro. */
+:root[data-theme="dark"] .supplier-reco { background: #17302a; color: #bfe6d0; border-color: #2f6b55; }
+:root[data-theme="dark"] .billing-table tr.is-reco td { background: #17302a88; }
+:root[data-theme="dark"] .billing-table .is-down { color: #7fd3a8; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .supplier-reco { background: #17302a; color: #bfe6d0; border-color: #2f6b55; }
+  :root:not([data-theme="light"]) .billing-table tr.is-reco td { background: #17302a88; }
+  :root:not([data-theme="light"]) .billing-table .is-down { color: #7fd3a8; }
+}

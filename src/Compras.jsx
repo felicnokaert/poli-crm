@@ -1,7 +1,7 @@
 // Compras → «Qué se termina» (28/11): lo que se vende y se está por acabar según el stock de Contabilium.
 // Solo avisa: no compra ni pide nada. Proveedores y negociación llegan cuando haya lista de proveedores por producto.
 import { accessAllows } from "./team-access.mjs";
-import { PERMISSION_TABS } from "./screen-tabs.mjs";
+import { COMPRAS_TABS, PERMISSION_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { Pager, usePaged } from "./Pager.jsx";
@@ -11,6 +11,7 @@ import PurchaseOrders, { useOrders } from "./PurchaseOrders.jsx";
 import { incomingByCode } from "./purchase-orders.mjs";
 import { normCode } from "./quote-stock.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
+import { CompareSuppliers, SupplierList, SupplierSearch, useSupplierBook } from "./Suppliers.jsx";
 
 const qty = (value) => (value == null ? "—" : new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 }).format(value));
 const usd = (value) => `USD ${Math.round(Number(value) || 0).toLocaleString("es-AR")}`;
@@ -104,14 +105,29 @@ export function RunningOutPanel({ supabase = null }) {
   return <RunningOut supabase={supabase} incoming={incoming} />;
 }
 
-// Compras (30/11): solo órdenes de compra. «Qué se termina» pasó a Stock → Se termina.
+// Compras (30/11): órdenes de compra. «Qué se termina» pasó a Stock → Se termina.
 // 03/12: «Leer documento del proveedor (IA)» y «Comparar con la factura (IA)» son permisos de «Qué ve» (gastan crédito de IA).
+// 04/12 (Felipe: «Compras súper inteligente»): pestañas Proveedores (ranking por cantidad de compras + ficha con
+// condiciones), Comparar proveedores y Buscar nuevos (src/Suppliers.jsx). Pestañas y permisos en COMPRAS_TABS.
 export default function Compras({ supabase = null, who = "", access = null }) {
   const orders = useOrders(supabase);
+  const allowsTab = access ? (label) => accessAllows(access, "compras", label) : null;
+  const tabs = visibleTabs(COMPRAS_TABS, allowsTab);
+  const [tab, setTab] = useState("ordenes");
+  const current = tabs.some((item) => item.id === tab) ? tab : "ordenes";
+  const book = useSupplierBook(current === "ordenes" ? null : supabase, orders[0]);
   if (!supabase) return <OfflineNotice what="Compras" />;
   return (
     <div className="content-stack">
-      <PurchaseOrders supabase={supabase} who={who} data={orders} canRead={!access || accessAllows(access, "compras", PERMISSION_TABS.compras[0])} canCompare={!access || accessAllows(access, "compras", PERMISSION_TABS.compras[1])} />
+      {tabs.length > 1 && (
+        <div className="segmented compras-tabs" role="tablist" aria-label="Compras">
+          {tabs.map((item) => <button key={item.id} type="button" role="tab" aria-selected={current === item.id} className={current === item.id ? "selected" : ""} onClick={() => setTab(item.id)}>{item.label}</button>)}
+        </div>
+      )}
+      {current === "ordenes" && <PurchaseOrders supabase={supabase} who={who} data={orders} canRead={!access || accessAllows(access, "compras", PERMISSION_TABS.compras[0])} canCompare={!access || accessAllows(access, "compras", PERMISSION_TABS.compras[1])} />}
+      {current === "proveedores" && <SupplierList data={book} />}
+      {current === "comparar" && <CompareSuppliers data={book} />}
+      {current === "buscar" && <SupplierSearch supabase={supabase} data={book} />}
     </div>
   );
 }

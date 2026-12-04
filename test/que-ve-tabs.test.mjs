@@ -42,6 +42,7 @@ const MODULE_TABLISTS = {
   'src/StockView.jsx|Vista del stock': ['stock', 'STOCK_TABS'],
   'src/RecibosNativo.jsx|Recibos': ['recibos', 'RECIBOS_TABS'],
   'src/Gastos.jsx|Gastos': ['gastos', 'GASTOS_TABS'],
+  'src/Compras.jsx|Compras': ['compras', 'COMPRAS_TABS'],
   'src/Academy.jsx|Academia': ['academy', 'ACADEMY_TABS'],
   'src/Rrhh.jsx|RRHH': ['rrhh', 'RRHH_TABS'],
   'src/logistica/Dosificado.jsx|Dosificado': ['dosificado', 'tabs'], // las pestañas llegan filtradas de LogisticaNativo (DOSIF_TABS)
@@ -129,7 +130,7 @@ test('Qué ve: SUBMODULES = pestañas reales de cada pantalla (+ permisos que no
     prospecting: labels(TABS.PROSPECT_TABS), mercadolibre: labels(TABS.ML_TABS), shopify: labels(TABS.SHOPIFY_TABS),
     productos: labels(TABS.PRODUCT_TABS), radar: labels(TABS.RADAR_TABS), stock: [...labels(TABS.STOCK_TABS), ...extra('stock')], recibos: [...labels(TABS.RECIBOS_TABS), ...extra('recibos')],
     gastos: labels(TABS.GASTOS_TABS), academy: labels(TABS.ACADEMY_TABS), rrhh: labels(TABS.RRHH_TABS), dosificado: labels(TABS.DOSIF_TABS),
-    conteo: labels(TABS.CONTEO_TABS), quoter: extra('quoter'), compras: extra('compras'),
+    conteo: labels(TABS.CONTEO_TABS), quoter: extra('quoter'), compras: [...labels(TABS.COMPRAS_TABS), ...extra('compras')],
     gerencia: GERENCIA_SUBMODULES, etiquetas: [...Object.values(ETQ_TABS), 'Productividad del equipo'],
     entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Entregas parciales'], facturacion: ['Comprobantes (Contabilium)', 'Saldos'],
   };

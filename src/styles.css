@@ -3804,6 +3804,14 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .rrhh-role-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .rrhh-role-row input, .rrhh-role-row select { margin-top: 0 !important; }
 .rrhh-roles > .secondary { justify-self: start; }
+.rrhh-equipo { border: 1px solid var(--color-border-light); border-radius: var(--radius-md); padding: 10px 12px; margin: 0; display: grid; gap: 8px; }
+.rrhh-equipo legend { padding: 0 4px; font-size: var(--fs-xs); font-weight: 700; color: var(--color-text-dark); }
+.rrhh-pieza { display: grid; grid-template-columns: 130px repeat(3, minmax(0, 1fr)); gap: 8px; align-items: center; }
+.rrhh-check { display: flex; align-items: center; gap: 6px; }
+.rrhh-pedido { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.rrhh-pedido th, .rrhh-pedido td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--color-border-light); }
+.rrhh-pedido tfoot td { font-weight: 700; }
+@media (max-width: 760px) { .rrhh-pieza { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .rrhh-pieza .rrhh-label { grid-column: 1 / -1; } .rrhh-pedido td:last-child, .rrhh-pedido th:last-child { display: none; } }
 .rrhh-units, .rrhh-talles { border: 1px solid var(--color-border-light); border-radius: var(--radius-md); padding: 10px 12px; margin: 0; }
 .rrhh-units legend, .rrhh-talles legend { padding: 0 4px; font-size: var(--fs-xs); font-weight: 700; color: var(--color-text-dark); }
 .rrhh-units { display: flex; flex-wrap: wrap; gap: 4px 14px; }

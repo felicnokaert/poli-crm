@@ -45,7 +45,6 @@ export function NuevoRemito() {
   const [faltaDep, setFaltaDep] = useState(false)
   const [creado, setCreado] = useState<Pedido | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-<<<<<<< HEAD
   // Clientes con la mercadería frenada por deuda (cobranzas del CRM). Expedición no lo ve.
   const [frenos, setFrenos] = useState<FrenoCobranza[]>([])
   useEffect(() => {
@@ -55,7 +54,6 @@ export function NuevoRemito() {
     return () => { vivo = false }
   }, [yo.rol])
   const freno = buscarFreno(frenos, form.cuit, form.cliente)
-=======
   // Memoria del cliente (4/12): lo último que usó se completa solo (solo campos vacíos) y el resto se ofrece.
   const [memoria, setMemoria] = useState<Memoria | null>(null)
   const [completado, setCompletado] = useState<string[]>([])
@@ -63,7 +61,6 @@ export function NuevoRemito() {
   const formRef = useRef(form)
   formRef.current = form
   const autoPara = useRef('')
->>>>>>> origin/carga-rapida-memoria
 
   const set = <K extends keyof NuevoPedido>(k: K, v: NuevoPedido[K]) => setForm((f) => ({ ...f, [k]: v }))
   const activos = expresos.filter((e) => e.activo)

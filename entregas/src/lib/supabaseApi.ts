@@ -283,7 +283,6 @@ async function usuarioActualLento(): Promise<Usuario | null> {
       }
     },
 
-<<<<<<< HEAD
     async frenosCobranza() {
       try {
         const { data, error } = await sb.from('cobranza_frenos').select('cliente,cuit,frenado_at,frenado_por').limit(1000)
@@ -293,7 +292,6 @@ async function usuarioActualLento(): Promise<Usuario | null> {
       }
     },
 
-=======
     async memoriaCliente(cuit, cliente) {
       const filtro = filtroMemoria(cuit, cliente)
       if (!filtro) return null
@@ -327,7 +325,6 @@ async function usuarioActualLento(): Promise<Usuario | null> {
       if (error) lanzar(error)
     },
 
->>>>>>> origin/carga-rapida-memoria
     async eventosRecientes(desde) {
       const { data, error } = await sb.from('entregas_eventos').select('*').gte('created_at', desde).order('created_at', { ascending: false }).limit(300)
       if (error) lanzar(error)

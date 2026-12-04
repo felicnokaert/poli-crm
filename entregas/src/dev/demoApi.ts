@@ -310,9 +310,7 @@ export function crearDemoApi(): Api {
       guardar()
     },
     async telefonoCliente() { return null },
-<<<<<<< HEAD
     async frenosCobranza() { return [] },
-=======
     async memoriaCliente(cuit, cliente) {
       const c = cuitDigitos(cuit)
       const n = claveNombre(cliente)
@@ -329,7 +327,6 @@ export function crearDemoApi(): Api {
       if (i >= 0) fichasExpresos[i] = { ...ficha }
       else fichasExpresos.push({ ...ficha })
     },
->>>>>>> origin/carga-rapida-memoria
     async pedidosMostrador() { return demora({ pedidos: mostrador.map((p) => ({ ...p, lineas: p.lineas.map((l) => ({ ...l })) })), faltaActivar: false }) },
     async responderMostrador(id: string, kind: 'ok' | 'faltantes', lines: { key: string; available: number }[], nota: string) {
       const p = mostrador.find((x) => x.id === id)

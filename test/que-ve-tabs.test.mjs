@@ -63,6 +63,8 @@ const FILTROS = {
   'src/Dashboard.jsx|Tipo de alerta': 'filtro',
   'src/DataSettings.jsx|Secciones de Datos': 'Datos: para quien no es administrador solo hay Respaldo y WhatsApp',
   'src/DemoModules.jsx|Submódulos': 'maqueta de prueba (usa tabSubs)',
+  'src/SaldosReporte.jsx|Reporte': 'filtro (qué reporte de Contabilium mirar) dentro de Facturación → Reporte de saldos',
+  'src/SaldosReporte.jsx|Causa': 'filtro (por qué no coincide) dentro de Facturación → Reporte de saldos',
   'src/Facturacion.jsx|Moneda': 'filtro', 'src/Facturacion.jsx|Período': 'filtro', 'src/Facturacion.jsx|Qué ver': 'filtro',
   'src/Fichero.jsx|Fichero': 'parte del Fichero (solo Felipe y RRHH)',
   'src/logistica/ZonasDeposito.jsx|Depósito de las zonas': 'filtro (Villa Domínico / Mar del Plata) dentro de Stock → Clasificar → Zonas del depósito',
@@ -133,7 +135,7 @@ test('Qué ve: SUBMODULES = pestañas reales de cada pantalla (+ permisos que no
     gastos: labels(TABS.GASTOS_TABS), academy: labels(TABS.ACADEMY_TABS), rrhh: labels(TABS.RRHH_TABS), dosificado: labels(TABS.DOSIF_TABS),
     conteo: labels(TABS.CONTEO_TABS), quoter: extra('quoter'), compras: [...labels(TABS.COMPRAS_TABS), ...extra('compras')],
     gerencia: GERENCIA_SUBMODULES, etiquetas: [...Object.values(ETQ_TABS), 'Productividad del equipo'],
-    entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Entregas parciales'], facturacion: ['Comprobantes (Contabilium)', 'Saldos'],
+    entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Entregas parciales'], facturacion: ['Comprobantes (Contabilium)', 'Saldos', 'Reporte de saldos', 'Preguntas'],
   };
   for (const [module, list] of Object.entries(expected)) assert.deepEqual(SUBMODULES[module], list, module);
   assert.deepEqual(Object.keys(SUBMODULES).sort(), Object.keys(expected).sort(), 'SUBMODULES tiene módulos sin pantalla registrada (o al revés)');

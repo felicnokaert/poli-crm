@@ -17,6 +17,17 @@ import { isCuit11 } from "./bcra-view.mjs";
 // 04/12: reporte de saldos de Contabilium (clientes y proveedores) y preguntas para administración.
 const SaldosReporte = lazy(() => import("./SaldosReporte.jsx"));
 const AdminQuestions = lazy(() => import("./AdminQuestions.jsx"));
+// 04/12: control del tipo de cambio de los comprobantes en dólares y los LP (agente contador).
+const ControlTc = lazy(() => import("./ControlTc.jsx"));
+const OPEN_FACTURACION_KEY = "poliplast-open-facturacion";
+function openedTab(subs) {
+  try {
+    const wanted = sessionStorage.getItem(OPEN_FACTURACION_KEY);
+    if (wanted) sessionStorage.removeItem(OPEN_FACTURACION_KEY);
+    if (wanted && subs.includes(wanted)) return wanted;
+  } catch { /* sin sessionStorage */ }
+  return subs[0] || "";
+}
 
 const SIZE = 25;
 const PERIODS = [["30", "30 días"], ["60", "60 días"], ["90", "90 días"], ["365", "12 meses"], ["", "Todo"]];
@@ -24,7 +35,7 @@ const shortDate = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.
 
 export default function Facturacion({ supabase = null, access = null }) {
   const subs = tabSubs("facturacion").filter((sub) => !access || accessAllows(access, "facturacion", sub));
-  const [tab, setTab] = useState(subs[0] || "");
+  const [tab, setTab] = useState(() => openedTab(subs));
   if (!supabase) return <OfflineNotice what="Facturación" />;
   return (
     <div className="content-stack billing">
@@ -35,6 +46,7 @@ export default function Facturacion({ supabase = null, access = null }) {
       )}
       {tab === "Saldos" ? <Balances supabase={supabase} />
         : tab === "Reporte de saldos" ? <Suspense fallback={<p className="muted">Cargando…</p>}><SaldosReporte supabase={supabase} canSave={!access || access.role === "admin" || Boolean(access.owner)} /></Suspense>
+        : tab === "Control de tipo de cambio" ? <Suspense fallback={<p className="muted">Cargando…</p>}><ControlTc supabase={supabase} /></Suspense>
         : tab === "Preguntas" ? <Suspense fallback={<p className="muted">Cargando…</p>}><AdminQuestions supabase={supabase} /></Suspense>
         : <Vouchers key={tab} supabase={supabase} />}
     </div>

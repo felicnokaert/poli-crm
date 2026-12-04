@@ -6,8 +6,9 @@ import { arToday } from "./ar-date.mjs";
 import { GERENCIA_TAB_KEY } from "./gerencia-tabs.mjs";
 import { money } from "./billing-view.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
-import { CANALES, PERIOD_TYPES, companyName, compareCanal, compareMaps, coverageText, defaultPick, goalFor, goalProgress, groupSellerRows, monthSeries, pctChange, periodGaps, periodOptions, previousPeriod, resolvePeriod, salesBreakdown, saldosResumen, sellerDirectory, sellerMap, summarizeSalesRows, tesoreria } from "./gerencia-model.mjs";
-import { loadCoverage, loadGerenciaConfig, loadHistorico, loadNonProductMarks, loadPeriodSales, loadReclamos, loadSaldos, loadComparacionFast, loadSellersFast, loadTeamUsers, loadVentasMensual, loadVentasResumen, saveGerenciaConfig } from "./gerencia-data.js";
+import { CANALES, PERIOD_TYPES, SELLER_NOTES, companyName, defaultPick, monthSeries, pctChange, periodGaps, periodOptions, previousPeriod, resolvePeriod, saldosResumen, sellerDirectory, summarizeSalesRows, tesoreria } from "./gerencia-model.mjs";
+import { GOAL_DIMS, RAZONES, assignmentsMap, attributeRows, boardTotals, complianceLines, dimValues, goalKey, sellerBoard, sellerGoals } from "./gerencia-vendedores.mjs";
+import { loadCoverage, loadDollarRate, loadGerenciaConfig, loadHistorico, loadSaldos, loadTeamUsers, loadVendedoresBoard, loadVentasMensual, loadVentasResumen, saveGerenciaConfig } from "./gerencia-data.js";
 import { useRecibos } from "./RecibosNativo.jsx";
 
 export const GERENCIA_GO = "poliplast:gerencia-ir";
@@ -140,31 +141,6 @@ function useGerenciaConfig(enabled) {
   return { ...state, reload: () => setTick((n) => n + 1), set: (data) => { saveConfigCache(data); configPromise = Promise.resolve(data); setState({ loading: false, data, error: "" }); } };
 }
 
-// Ventas de un período agrupadas por vendedor (02/12 v3: con canal y la lista de vendedores configurable).
-// 03/12: las ventas se piden a la vez que la lista de vendedores (antes esperaban a que llegara la configuración).
-// fast: «Por vendedor» usa las filas ya agrupadas de la base (gerencia_ventas) si la migración está aplicada.
-function useGroupedSales(supabase, period, config = null, configReady = true, { fast = false } = {}) {
-  const raw = useLoad(supabase && period ? async () => {
-    if (fast === "comparacion") {
-      const [quick, team] = await Promise.all([loadComparacionFast(supabase, period), loadTeamUsers(supabase)]);
-      if (quick) return { sales: quick, team, breakdown: quick.breakdown };
-    } else if (fast) {
-      const [quick, team] = await Promise.all([loadSellersFast(supabase, period), loadTeamUsers(supabase)]);
-      if (quick) return { sales: quick, team, breakdown: { sellers: quick.sellers, pv: quick.pv, total: quick.total } };
-    }
-    const [sales, team, marked] = await Promise.all([loadPeriodSales(supabase, period), loadTeamUsers(supabase), loadNonProductMarks(supabase)]);
-    return { sales, team, breakdown: salesBreakdown(sales, { marked }) };
-  } : null, [supabase, period?.from, period?.to, fast]);
-  const data = useMemo(() => {
-    if (!raw.data || !configReady) return null;
-    const { sales, team, breakdown } = raw.data;
-    const users = team.complete ? team.users : [];
-    const directory = sellerDirectory({ names: sales.names, emails: sales.emails, users, roles: config?.roles && Object.keys(config.roles).length ? config.roles : null, overrides: config?.overrides || {} });
-    return { ...sales, directory, grouped: groupSellerRows(sales.rows, directory, breakdown.sellers, breakdown.pv), breakdown, teamComplete: team.complete };
-  }, [raw.data, config, configReady]);
-  return { loading: raw.loading || (Boolean(raw.data) && !configReady), error: raw.error, data };
-}
-
 function useCoverage(supabase) {
   return useLoad(supabase ? () => loadCoverage(supabase) : null, [supabase]);
 }
@@ -273,13 +249,9 @@ export function GerenciaResumen({ supabase = null, today = arToday(), bajosMinim
   const coverage = useCoverage(ventasOn ? supabase : null);
   const historico = useLoad(supabase && ventasOn ? () => loadHistorico(supabase) : null, [supabase]);
   const saldos = useLoad(supabase && show.saldos !== false ? async () => saldosResumen(await loadSaldos(supabase), today) : null, [supabase, today]);
-  const reclamos = useLoad(supabase && period && show.reclamos !== false ? async () => {
-    const from = prev && prev.from < period.from ? prev.from : period.from;
-    const rows = await loadReclamos(supabase, from);
-    const inRange = (range) => rows.filter((row) => { const d = String(row.fecha).slice(0, 10); return range && d >= range.from && d <= range.to; }).length;
-    return { now: inRange(period), before: prev ? inRange(prev) : null };
-  } : null, [supabase, period?.from, period?.to, prev?.from, prev?.to]);
   const cajas = useRecibos("cajas", {}, Boolean(supabase) && show.tesoreria !== false);
+  // 04/12: la plata de las cajas en pesos se muestra en dólares al dólar BNA de hoy (es plata de hoy, no un comprobante).
+  const dollar = useLoad(supabase && show.tesoreria !== false ? () => loadDollarRate() : null, [supabase]);
   if (!supabase) return <OfflineNotice what="El resumen de Gerencia" />;
   const a = now.data; const b = before.data;
   const gaps = [...periodGaps(coverage.data, period), ...periodGaps(coverage.data, prev)];
@@ -296,7 +268,6 @@ export function GerenciaResumen({ supabase = null, today = arToday(), bajosMinim
   const notes = [];
   if (show.tesoreria !== false && !cajas.loading && !plata) notes.push(cajas.code === "sin_permiso" ? "Plata en cajas: tu usuario no ve Cobros." : cajas.error && cajas.code !== "sin_clave" ? "Plata en cajas: no se pudo leer Cobros." : cajasList.length ? "Plata en cajas: todas las cajas de Cobros están en cero." : "Plata en cajas: todavía no hay cajas cargadas en Cobros.");
   if (saldos.error) notes.push(`Saldos: no se pudieron leer (${saldos.error}).`);
-  if (reclamos.error) notes.push("Reclamos: no se pudieron leer.");
   return (
     <section className="panel gerencia-resumen ger-res">
       <header className="ger-res-head">
@@ -310,7 +281,7 @@ export function GerenciaResumen({ supabase = null, today = arToday(), bajosMinim
             {now.error ? <p className="form-notice">No se pudieron leer las ventas: {now.error}</p> : now.loading || !a ? <><SkeletonLine width="55%" /><SkeletonLine width="35%" /></> : !a.comprobantes ? <p className="muted">Sin ventas cargadas en el período.</p> : (
               <>
                 <strong className="ger-hero-value">{money(a.usd, "USD")}</strong>
-                <div className="ger-stat-sub"><Delta value={change(a.usd, b?.usd)} against={prevShort} /><span className="muted">{money(a.ars)} · {a.comprobantes.toLocaleString("es-AR")} comprobantes</span></div>
+                <div className="ger-stat-sub"><Delta value={change(a.usd, b?.usd)} against={prevShort} /><span className="muted">{a.comprobantes.toLocaleString("es-AR")} comprobantes</span></div>
               </>
             )}
             <MonthBars series={monthly.data || []} loading={(monthly.loading || !monthsReady) && !monthly.data} />
@@ -344,24 +315,15 @@ export function GerenciaResumen({ supabase = null, today = arToday(), bajosMinim
       )}
       <div className="ger-res-grid">
         {show.saldos !== false && !saldos.error && (
-          <StatCard label="Nos deben hoy" loading={saldos.loading} tone={s && (s.deben.USD.mas > 0 || s.deben.ARS.mas > 0) ? "warn" : ""} value={s ? (s.deben.USD.total || !s.deben.ARS.total ? money(s.deben.USD.total, "USD") : pesosShort(s.deben.ARS.total)) : ""}
-            sub={s ? <><span className="muted">{s.deben.USD.total && s.deben.ARS.total ? `y ${pesosShort(s.deben.ARS.total)} en pesos · ` : ""}{s.clientesDeben} {s.clientesDeben === 1 ? "cliente" : "clientes"}</span>{s.deben.USD.mas > 0 || s.deben.ARS.mas > 0 ? <span className="ger-pill is-warn">Más de 60 días: {[s.deben.USD.mas ? usdShort(s.deben.USD.mas) : "", s.deben.ARS.mas ? pesosShort(s.deben.ARS.mas) : ""].filter(Boolean).join(" y ")}</span> : null}</> : null} />
+          <StatCard label="Nos deben hoy" loading={saldos.loading} tone={s && s.debenUsd.mas > 0 ? "warn" : ""} value={s ? money(s.debenUsd.total, "USD") : ""}
+            sub={s ? <><span className="muted">{s.clientesDeben} {s.clientesDeben === 1 ? "cliente" : "clientes"}</span>{s.debenUsd.mas > 0 ? <span className="ger-pill is-warn">Más de 60 días: {usdShort(s.debenUsd.mas)}</span> : null}</> : null} />
         )}
-        {show.saldos !== false && !saldos.error && (saldos.loading || (s && (s.favor.USD.total || s.favor.ARS.total))) ? (
-          <StatCard label="A favor de clientes" loading={saldos.loading} value={s ? (s.favor.USD.total ? money(s.favor.USD.total, "USD") : pesosShort(s.favor.ARS.total)) : ""} sub={s ? <span className="muted">{s.clientesFavor} clientes{s.favor.USD.total && s.favor.ARS.total ? ` · y ${pesosShort(s.favor.ARS.total)}` : ""}</span> : null} />
-        ) : null}
         {show.tesoreria !== false && (cajas.loading && !cajas.data ? <StatCard label="Plata en cuentas y cajas" loading /> : plata ? (
-          <StatCard label="Plata en cuentas y cajas" value={pesosShort(plata.ARS)} sub={<span className="muted">{plata.USD ? `${money(plata.USD, "USD")} · ` : ""}sin MASTIN ni SERCOB</span>} />
+          <StatCard label="Plata en cuentas y cajas" value={dollar.data ? usdShort((Number(plata.USD) || 0) + (Number(plata.ARS) || 0) / dollar.data) : pesosShort(plata.ARS)} sub={<span className="muted">{dollar.data ? `pesos al dólar BNA de hoy ($ ${dollar.data.toLocaleString("es-AR")}) · ` : ""}sin MASTIN ni SERCOB</span>} />
         ) : null)}
         {show.stock !== false && bajosMinimo != null && (
           <StatCard label="Bajo el stock mínimo" tone={bajosMinimo.length ? "bad" : "ok"} value={bajosMinimo.length ? `${bajosMinimo.length} ${bajosMinimo.length === 1 ? "producto" : "productos"}` : "Todo en orden"}
-            sub={<span className="muted">{bajosMinimo.length ? `${bajosMinimo.slice(0, 3).map((row) => row.nombre || row.sku).join(" · ")}${bajosMinimo.length > 3 ? "…" : ""}` : "de los que tienen mínimo cargado"}</span>} />
-        )}
-        {show.reclamos !== false && !reclamos.error && (
-          <StatCard label="Reclamos de Mercado Libre" loading={reclamos.loading} tone={reclamos.data?.now ? "warn" : ""} value={reclamos.data ? String(reclamos.data.now) : ""}
-            sub={reclamos.data ? <Delta value={reclamos.data.before ? pctChange(reclamos.data.now, reclamos.data.before) : null} against={reclamos.data.before ? prevShort : ""} good="down" /> : null}>
-            {reclamos.data && !reclamos.data.before ? <span className="muted small">{prevShort}: 0</span> : null}
-          </StatCard>
+            sub={bajosMinimo.length ? <span className="muted">{`${bajosMinimo.slice(0, 3).map((row) => row.nombre || row.sku).join(" · ")}${bajosMinimo.length > 3 ? "…" : ""}`}</span> : null} />
         )}
       </div>
       {gaps.length > 0 && (() => {
@@ -371,33 +333,39 @@ export function GerenciaResumen({ supabase = null, today = arToday(), bajosMinim
       <footer className="ger-res-foot">
         <HistoryBadge data={historico.data} />
         {notes.map((note) => <p key={note} className="muted small">{note}</p>)}
-        <p className="muted small">Ventas sin IVA, sin ajustes ni impuesto interno. Saldos, plata y stock son de hoy. Pesos y dólares nunca se suman.</p>
+        <p className="muted small">Todo en dólares sin IVA: cada factura en pesos al dólar de esa factura; no suman impuesto interno, envíos, fletes ni intereses. Saldos, plata y stock son de hoy.</p>
       </footer>
     </section>
   );
 }
 
-// ── Ventas → Por vendedor (con canal y objetivo) ─────────────────────────────────────────────────────────────────
+// ── Ventas → Por vendedor (04/12, Felipe: «la respuesta clara y acotada») ───────────────────────────────────────────
+// Dólares netos (cada factura en pesos al dólar de esa factura; sin impuesto interno, envíos, fletes ni intereses),
+// por razón social, con el % de cumplimiento del objetivo. Sin canal ni pesos. Lógica: src/gerencia-vendedores.mjs.
 const SELLER_PICKS = [["mes", 0, "Este mes"], ["mes", 1, "Mes anterior"], ["trimestre", 0, "Este trimestre"], ["anio", 0, "Este año"]];
+const usdCell = (value) => (Math.abs(Number(value) || 0) < 0.5 ? "—" : usdShort(value));
 
-function CanalSplit({ row }) {
-  const total = CANALES.reduce((sum, [id]) => sum + Math.max(0, row.canal?.[id]?.usd || 0), 0);
-  if (!total) return <span className="muted small">—</span>;
+function ComplianceCell({ lines = [] }) {
+  if (!lines.length) return <span className="muted small">sin objetivo</span>;
   return (
-    <div className="gerencia-canal">
-      <div className="gerencia-canal-bar" aria-hidden="true">{CANALES.map(([id]) => { const pct = Math.max(0, row.canal[id].usd) / total * 100; return pct > 0 ? <i key={id} className={`is-${id}`} style={{ width: `${pct}%` }} /> : null; })}</div>
-      <small className="gerencia-canal-text">{CANALES.filter(([id]) => Math.abs(row.canal[id].usd) > 0.004).map(([id, text]) => `${text} ${Math.round(Math.max(0, row.canal[id].usd) / total * 100)} %`).join(" · ")}</small>
+    <div className="gerencia-goal-list">
+      {lines.map((line) => (
+        <div key={`${line.dim}|${line.label}`} className="gerencia-goal">
+          <div className="gerencia-goal-bar" role="progressbar" aria-valuenow={Math.min(100, line.pct ?? 0)} aria-valuemin={0} aria-valuemax={100} aria-label={`Cumplimiento del objetivo ${line.label}`}><i className={line.pct >= 100 ? "is-done" : line.pct >= 70 ? "is-near" : ""} style={{ width: `${Math.min(100, line.pct ?? 0)}%` }} /></div>
+          <small><strong>{line.pct} %</strong> {line.dim === "total" ? "" : `${line.label} · `}de {usdShort(line.goal)}</small>
+        </div>
+      ))}
     </div>
   );
 }
 
-function GoalCell({ usd, goal }) {
-  if (!(goal > 0)) return <span className="muted small">sin objetivo</span>;
-  const pct = goalProgress(usd, goal);
+function BreakdownList({ title, map }) {
+  const entries = Object.entries(map || {}).filter(([, usd]) => Math.abs(usd) >= 0.5).sort((a, b) => b[1] - a[1]);
+  if (!entries.length) return null;
   return (
-    <div className="gerencia-goal">
-      <div className="gerencia-goal-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Avance del objetivo"><i className={pct >= 100 ? "is-done" : pct >= 70 ? "is-near" : ""} style={{ width: `${Math.min(100, pct)}%` }} /></div>
-      <small>{pct} % de {money(goal, "USD")}</small>
+    <div className="ger-breakdown">
+      <strong className="small">{title}</strong>
+      <ul className="ger-detail-list">{entries.map(([key, usd]) => <li key={key}><span>{key}</span><span className="num">{money(usd, "USD")}</span></li>)}</ul>
     </div>
   );
 }
@@ -406,70 +374,65 @@ export function GerenciaVendedores({ supabase = null, today = arToday() }) {
   const [pick, setPick] = useState(0);
   const period = useMemo(() => { const [type, index] = SELLER_PICKS[pick]; return resolvePeriod(defaultPick(type, today, index), today); }, [pick, today]);
   const config = useGerenciaConfig(Boolean(supabase));
-  const state = useGroupedSales(supabase, period, config.data, !config.loading, { fast: true });
-  const coverage = useCoverage(supabase);
+  const raw = useLoad(supabase && period ? () => Promise.all([loadVendedoresBoard(supabase, period), loadTeamUsers(supabase)]) : null, [supabase, period?.from, period?.to]);
   const [open, setOpen] = useState(() => new Set());
   const toggle = (id) => setOpen((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const board = useMemo(() => {
+    if (!raw.data || config.loading) return null;
+    const [data, team] = raw.data;
+    const directory = sellerDirectory({ names: data.names, emails: data.emails, users: team.complete ? team.users : [], roles: config.data?.roles && Object.keys(config.data.roles).length ? config.data.roles : null, overrides: config.data?.overrides || {} });
+    const isSeller = (id) => directory.get(String(id))?.isSeller === true;
+    const rows = attributeRows(data.rows, { isSeller, assignments: assignmentsMap(data.assignments.rows) });
+    const list = sellerBoard(rows, directory);
+    return { list, totals: boardTotals(list), directory, mlUsd: data.mlUsd, assignmentsMissing: data.assignments.missing, source: data.source };
+  }, [raw.data, config.data, config.loading]);
   if (!supabase) return <OfflineNotice what="El reporte de ventas por vendedor" />;
-  const rows = state.data?.grouped || [];
-  const total = rows.reduce((acc, row) => ({ usd: acc.usd + row.usd, ars: acc.ars + row.ars, comprobantes: acc.comprobantes + row.comprobantes }), { usd: 0, ars: 0, comprobantes: 0 });
-  const others = rows.find((row) => row.id === "otros");
   const meses = config.data?.meses || {};
-  const gaps = periodGaps(coverage.data, period);
+  const companies = RAZONES.filter(([id]) => board?.list.some((row) => Math.abs(row.byCompany[id] || 0) >= 0.5));
   return (
     <section className="panel gerencia-vendedores">
-      <div className="panel-head"><div><span className="eyebrow">Contabilium · sin IVA · {period?.label}</span><h2>Ventas por vendedor</h2></div></div>
+      <div className="panel-head"><div><span className="eyebrow">Contabilium · dólares sin IVA · {period?.label}</span><h2>Ventas por vendedor</h2></div></div>
       <div className="segmented small gerencia-wrap" role="tablist" aria-label="Período">
         {SELLER_PICKS.map(([, , text], index) => <button key={text} type="button" role="tab" aria-selected={pick === index} className={pick === index ? "selected" : ""} onClick={() => setPick(index)}>{text}</button>)}
       </div>
-      {state.error ? <p className="form-notice">No se pudieron leer las ventas: {state.error}</p> : state.loading || config.loading ? <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div> : !rows.length ? <p className="muted small">Sin ventas en el período.</p> : (
+      {raw.error ? <p className="form-notice">No se pudieron leer las ventas: {raw.error}</p> : raw.loading || !board ? <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div> : !board.list.length ? <p className="muted small">Sin ventas en el período.</p> : (
         <>
-          <p className="small"><strong>Total:</strong> {money(total.usd, "USD")} · {money(total.ars)} · {total.comprobantes.toLocaleString("es-AR")} comprobantes</p>
-          <div className="gerencia-canal-legend small" aria-hidden="true">{CANALES.map(([id, text]) => <span key={id}><i className={`is-${id}`} /> {text}</span>)}</div>
+          <p className="small"><strong>Total venta directa:</strong> {money(board.totals.usd, "USD")}{board.mlUsd ? <span className="muted"> · Mercado Libre aparte: {money(board.mlUsd, "USD")}</span> : null}</p>
           <div className="table-scroll"><table className="sales-history-table gerencia-table gerencia-sellers">
-            <thead><tr><th scope="col">Vendedor</th><th scope="col" className="num">Dólares</th><th scope="col">Canal</th><th scope="col">Objetivo</th><th scope="col" className="num">Pesos</th><th scope="col" className="num">Comprob.</th><th scope="col" className="num">Clientes</th></tr></thead>
+            <thead><tr><th scope="col">Vendedor</th><th scope="col" className="num">Total</th>{companies.map(([id, label]) => <th key={id} scope="col" className="num">{label}</th>)}<th scope="col">Cumplimiento del objetivo</th><th scope="col" className="num">Clientes</th></tr></thead>
             <tbody>
-              {rows.map((row) => {
+              {board.list.map((row) => {
                 const expanded = open.has(row.id);
-                const hasDetail = (row.detail?.length || 0) > 0 || (row.parts?.length || 0) > 0;
+                const goals = row.id === "otros" ? null : sellerGoals(meses, row.key, period?.from, period?.to);
+                const lines = goals ? complianceLines(row, goals) : [];
                 return (
                   <Fragment key={row.id}>
-                    <tr className={`${row.id === "otros" || row.channel ? "is-otros" : ""}${expanded ? " is-open" : ""}`}>
+                    <tr className={`${row.id === "otros" ? "is-otros" : ""}${expanded ? " is-open" : ""}`}>
                       <td data-label="Vendedor">
-                        {hasDetail ? (
-                          <button type="button" className="ger-row-toggle" aria-expanded={expanded} onClick={() => toggle(row.id)}>
-                            <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M3 1.5 7 5l-4 3.5z" fill="currentColor" /></svg>
-                            <strong>{row.name}</strong>
-                          </button>
-                        ) : <strong>{row.name}</strong>}
+                        <button type="button" className="ger-row-toggle" aria-expanded={expanded} onClick={() => toggle(row.id)}>
+                          <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M3 1.5 7 5l-4 3.5z" fill="currentColor" /></svg>
+                          <strong>{row.name}</strong>
+                        </button>
+                        {row.atribuido >= 0.5 ? <small className="muted ger-attr">incluye {usdShort(row.atribuido)} de clientes suyos facturados por otro</small> : null}
                       </td>
-                      <td data-label="Dólares" className="num">{money(row.usd, "USD")}</td>
-                      <td data-label="Canal"><CanalSplit row={row} /></td>
-                      <td data-label="Objetivo">{row.id === "otros" || row.channel ? <span className="muted small">—</span> : <GoalCell usd={row.usd} goal={goalFor(meses, row.id, period?.from, period?.to)} />}</td>
-                      <td data-label="Pesos" className="num">{money(row.ars)}</td>
-                      <td data-label="Comprobantes" className="num">{row.comprobantes}</td>
-                      <td data-label="Clientes" className="num">{row.channel ? "—" : row.clients}</td>
+                      <td data-label="Total" className="num"><strong>{money(row.usd, "USD")}</strong></td>
+                      {companies.map(([id, label]) => <td key={id} data-label={label} className="num">{usdCell(row.byCompany[id])}</td>)}
+                      <td data-label="Cumplimiento del objetivo">{row.id === "otros" ? <span className="muted small">—</span> : <ComplianceCell lines={lines} />}</td>
+                      <td data-label="Clientes" className="num">{row.clients}</td>
                     </tr>
                     {expanded ? (
-                      <tr className="ger-detail-row"><td colSpan={7} data-label="">
+                      <tr className="ger-detail-row"><td colSpan={4 + companies.length} data-label="">
                         {row.parts?.length ? (
                           <ul className="ger-detail-list">
                             {row.parts.map((part) => (
-                              <li key={part.id}><span><strong>{part.name}</strong> <span className="muted small">{part.why}{part.id !== "sin-vendedor" && /^\d+$/.test(part.id) ? ` · n.º ${part.id}` : ""}</span></span><span className="num">{money(part.usd, "USD")}</span><span className="muted small num">{part.comprobantes} comp.</span></li>
+                              <li key={part.id}><span><strong>{part.name}</strong> <span className="muted small">{SELLER_NOTES[part.id] || (part.id === "sin-vendedor" ? "sin vendedor en la factura" : "no se cuenta como vendedor")}</span></span><span className="num">{money(part.usd, "USD")}</span></li>
                             ))}
                           </ul>
                         ) : null}
-                        {row.detail?.length ? (
-                          <ul className="ger-detail-list">
-                            {row.detail.map((item) => (
-                              <li key={`${item.company}|${item.pv}|${item.canal}`}>
-                                <span><strong>{companyName(item.company)}</strong> <span className="muted small">PV {item.pv} · <span className="ger-dot"><i className={`is-${item.canal}`} />{CANAL_TEXT[item.canal] || item.canal}</span></span></span>
-                                <span className="num">{money(item.usd, "USD")}</span>
-                                <span className="muted small num">{item.pct == null ? "—" : `${item.pct} %`} · {item.comprobantes} comp.</span>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : null}
+                        <div className="ger-breakdowns">
+                          <BreakdownList title="Por unidad" map={row.byUnidad} />
+                          <BreakdownList title="Por familia" map={row.byFamilia} />
+                        </div>
                       </td></tr>
                     ) : null}
                   </Fragment>
@@ -477,151 +440,62 @@ export function GerenciaVendedores({ supabase = null, today = arToday() }) {
               })}
             </tbody>
           </table></div>
-          {gaps.length ? <p className="quote-warn small">Datos incompletos en el período: {gaps.map((gap) => `${gap.name} (${gap.text})`).join(" · ")}.</p> : null}
-          {others ? <p className="muted small">«Otros» junta a quien no está marcado como vendedor y las facturas sin vendedor: tocá «Otros» para ver quiénes son.</p> : null}
-          <p className="muted small">Tocá un vendedor para ver en qué empresa y punto de venta vendió. Canal: Mercado Libre = toda factura de ML, la haga quien la haga; Shopify = la tienda; Directa = el resto.</p>
+          {board.list.some((row) => row.id === "otros") ? <p className="muted small">«Otros» junta lo facturado sin vendedor o por quien no es vendedor (POLIOCHO 0003 lo factura Francisco). Para repartirlo, cargá el vendedor en la ficha del cliente (Clientes → la empresa → «Vendedor»).{board.assignmentsMissing ? " Falta aplicar la tabla de vendedores por cliente en la base (lo aprueba Felipe)." : ""}</p> : null}
+          <p className="muted small">Dólares sin IVA: cada factura en pesos al dólar de esa factura; no suman impuesto interno, envíos, fletes ni intereses. Mercado Libre va aparte (no es de un vendedor). Tocá un vendedor para verlo por unidad y familia.{board.source === "app" ? " Unidad y familia aparecen cuando se aplique la función nueva de la base." : ""}</p>
         </>
       )}
-      {config.data && state.data?.directory ? <SellersSetup config={config} directory={state.data.directory} today={today} /> : null}
+      {config.data?.canGoals && board ? <GoalsSetup config={config} board={board.list} today={today} /> : null}
       {config.error ? <p className="muted small">No se pudo leer quién es vendedor ({config.error}): se muestran todos los usuarios de la app.</p> : null}
     </section>
   );
 }
 
-// Quién es vendedor (administrador) y objetivos del mes (administrador o gerencia).
-function SellersSetup({ config, directory, today }) {
+// Objetivos del mes (administrador o gerencia). «Medir por»: total del vendedor, razón social, unidad o familia. Al ver
+// un trimestre o un año, los objetivos de cada mes se suman.
+function GoalsSetup({ config, board, today }) {
   const data = config.data;
-  const list = [...directory.values()].sort((x, y) => Number(y.isSeller) - Number(x.isSeller) || x.name.localeCompare(y.name, "es"));
-  const sellers = list.filter((row) => row.isSeller);
-  const [draft, setDraft] = useState(null);
+  const sellers = board.filter((row) => row.id !== "otros");
   const [month, setMonth] = useState(today.slice(0, 7));
-  const [goals, setGoals] = useState(null);
+  const [dim, setDim] = useState("total");
+  const [draft, setDraft] = useState(null);
   const [status, setStatus] = useState("");
   const months = useMemo(() => { const out = []; const [y, m] = today.slice(0, 7).split("-").map(Number); for (let i = -1; i < 4; i += 1) { const idx = y * 12 + (m - 1) + i; out.push(`${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}`); } return out; }, [today]);
-  const marks = draft || Object.fromEntries(list.map((row) => [row.id, row.isSeller]));
-  const goalDraft = goals || data.meses?.[month] || {};
-  async function saveSellers() {
-    const overrides = {};
-    for (const row of list) if (marks[row.id] !== row.byDefault || row.marked) overrides[row.id] = Boolean(marks[row.id]);
+  const saved = data.meses?.[month] || {};
+  const values = dim === "total" ? [["", "Total"]] : dimValues(dim, board);
+  const current = draft || saved;
+  const set = (key, value) => setDraft({ ...current, [key]: value });
+  async function save() {
+    // El servidor entiende «12.500,50» y «12500» (lib/gerencia-config.mjs cleanGoals); vacío = sin objetivo.
+    const clean = Object.fromEntries(Object.entries(current).filter(([, value]) => String(value ?? "").trim() !== ""));
     try {
-      const saved = await saveGerenciaConfig({ op: "save-sellers", overrides });
-      config.set({ ...data, overrides: saved.overrides });
-      setDraft(null); setStatus("Guardado: la lista de vendedores ya cambió.");
-    } catch (error) { setStatus(`No se pudo guardar: ${error.message}`); }
-  }
-  async function saveGoals() {
-    const clean = Object.fromEntries(Object.entries(goalDraft).map(([key, value]) => [key, Number(String(value).replace(",", "."))]).filter(([, value]) => value > 0));
-    try {
-      const saved = await saveGerenciaConfig({ op: "save-goals", month, goals: clean });
-      config.set({ ...data, meses: saved.meses });
-      setGoals(null); setStatus(`Objetivos de ${month.slice(5, 7)}/${month.slice(0, 4)} guardados.`);
+      const result = await saveGerenciaConfig({ op: "save-goals", month, goals: clean });
+      config.set({ ...data, meses: result.meses });
+      setDraft(null); setStatus(`Objetivos de ${month.slice(5, 7)}/${month.slice(0, 4)} guardados.`);
     } catch (error) { setStatus(`No se pudo guardar: ${error.message}`); }
   }
   return (
     <div className="gerencia-setup">
-      {data.canGoals && (
-        <details className="gerencia-setup-block">
-          <summary>Objetivos del mes (USD sin IVA)</summary>
-          <label className="small">Mes <select value={month} onChange={(event) => { setMonth(event.target.value); setGoals(null); }}>{months.map((value) => <option key={value} value={value}>{value.slice(5, 7)}/{value.slice(0, 4)}</option>)}</select></label>
-          <div className="gerencia-goal-form">
-            {sellers.map((row) => (
-              <label key={row.key} className="small">{row.name}<input inputMode="decimal" value={goalDraft[row.key] ?? ""} placeholder="Sin objetivo" onChange={(event) => setGoals({ ...goalDraft, [row.key]: event.target.value })} /></label>
-            ))}
-          </div>
-          <button type="button" className="primary" onClick={saveGoals} disabled={!goals}>Guardar objetivos</button>
-        </details>
-      )}
-      {data.canSellers && (
-        <details className="gerencia-setup-block">
-          <summary>Quién es vendedor</summary>
-          <p className="muted small">Por defecto: perfil comercial, jefe de ventas, gerencia o administrador.</p>
-          <ul className="gerencia-seller-marks">
-            {list.map((row) => (
-              <li key={row.id}>
-                <label><input type="checkbox" checked={Boolean(marks[row.id])} onChange={(event) => setDraft({ ...marks, [row.id]: event.target.checked })} /> <strong>{row.name}</strong></label>
-                <small className="muted">{row.email ? `${row.email.split("@")[0]}${row.role ? ` · ${row.role}` : ""}` : "sin cuenta en la app"} · n.º {row.id}</small>
-              </li>
-            ))}
-          </ul>
-          <button type="button" className="primary" onClick={saveSellers} disabled={!draft}>Guardar</button>
-        </details>
-      )}
+      <details className="gerencia-setup-block">
+        <summary>Objetivos (USD sin IVA)</summary>
+        <div className="gerencia-goal-pick">
+          <label className="small">Mes <select value={month} onChange={(event) => { setMonth(event.target.value); setDraft(null); }}>{months.map((value) => <option key={value} value={value}>{value.slice(5, 7)}/{value.slice(0, 4)}</option>)}</select></label>
+          <label className="small">Medir por <select value={dim} onChange={(event) => setDim(event.target.value)}>{GOAL_DIMS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select></label>
+        </div>
+        {!values.length ? <p className="muted small">Todavía no hay ventas clasificadas por {dim === "un" ? "unidad" : "familia"} (falta aplicar la función nueva de la base).</p> : (
+          <div className="table-scroll"><table className="sales-history-table gerencia-table gerencia-goal-table">
+            <thead><tr><th scope="col">Vendedor</th>{values.map(([id, label]) => <th key={id || "total"} scope="col" className="num">{label}</th>)}</tr></thead>
+            <tbody>{sellers.map((row) => (
+              <tr key={row.key}>
+                <td data-label="Vendedor"><strong>{row.name}</strong></td>
+                {values.map(([id, label]) => { const key = goalKey(row.key, dim, id); return <td key={id || "total"} data-label={label} className="num"><input inputMode="decimal" aria-label={`Objetivo de ${row.name}${id ? ` · ${label}` : ""}`} value={current[key] ?? ""} placeholder="—" onChange={(event) => set(key, event.target.value)} /></td>; })}
+              </tr>
+            ))}</tbody>
+          </table></div>
+        )}
+        <p className="muted small">Se puede cargar el total y además por razón social, unidad o familia: cada uno se mide aparte. Al elegir un trimestre o un año arriba, se suman los objetivos de sus meses.</p>
+        <button type="button" className="primary" onClick={save} disabled={!draft}>Guardar objetivos</button>
+      </details>
       {status && <p className="form-notice">{status}</p>}
     </div>
-  );
-}
-
-// ── Ventas → Comparación de dos períodos ─────────────────────────────────────────────────────────────────────────
-function Side({ value, status }) {
-  if (status && status.kind !== "parcial") return <span className="muted small">{status.text}</span>;
-  return <>{money(value, "USD")}{status ? <><br /><small className="muted">{status.text}</small></> : null}</>;
-}
-
-function CompareTable({ title, rows, la, lb, empty = "Sin ventas en los dos períodos." }) {
-  return (
-    <div className="gerencia-compare-block">
-      <h3>{title}</h3>
-      {!rows.length ? <p className="muted small">{empty}</p> : (
-        <div className="table-scroll"><table className="sales-history-table gerencia-table gerencia-compare">
-          <thead><tr><th scope="col">{title}</th><th scope="col" className="num">A · {la}</th><th scope="col" className="num">B · {lb}</th><th scope="col" className="num">Diferencia</th><th scope="col" className="num">%</th></tr></thead>
-          <tbody>{rows.map((row) => (
-            <tr key={row.key} className={row.last ? "is-otros" : ""}>
-              <td data-label={title}>{row.label}</td>
-              <td data-label={`A · ${la}`} className="num"><Side value={row.a} status={row.statusA} /></td>
-              <td data-label={`B · ${lb}`} className="num"><Side value={row.b} status={row.statusB} /></td>
-              <td data-label="Diferencia" className={`num ${row.diff == null ? "" : row.diff < 0 ? "gerencia-down" : row.diff > 0 ? "gerencia-up" : ""}`}>{row.diff == null ? "—" : `${row.diff > 0 ? "+" : ""}${money(row.diff, "USD")}`}</td>
-              <td data-label="%" className="num">{row.pct == null && (row.statusA || row.statusB || row.noPct) ? <small className="muted">no comparable</small> : <Change value={row.pct} />}</td>
-            </tr>
-          ))}</tbody>
-        </table></div>
-      )}
-    </div>
-  );
-}
-
-const CANAL_TEXT = Object.fromEntries(CANALES);
-const canalMap = (byCanal) => new Map(CANALES.map(([id, text]) => [id, { label: text, usd: byCanal[id].usd, ars: byCanal[id].ars }]));
-
-export function GerenciaComparacion({ supabase = null, today = arToday() }) {
-  const [pickA, setPickA] = useState(() => defaultPick("mes", today, 0));
-  const [pickB, setPickB] = useState(() => defaultPick("mes", today, 1));
-  const periodA = useMemo(() => resolvePeriod(pickA, today), [pickA, today]);
-  const periodB = useMemo(() => resolvePeriod(pickB, today), [pickB, today]);
-  const config = useGerenciaConfig(Boolean(supabase));
-  const a = useGroupedSales(supabase, periodA, config.data, !config.loading, { fast: "comparacion" });
-  const b = useGroupedSales(supabase, periodB, config.data, !config.loading, { fast: "comparacion" });
-  const coverage = useCoverage(supabase);
-  if (!supabase) return <OfflineNotice what="La comparación de ventas" />;
-  const ready = a.data && b.data;
-  const la = periodA?.label || "A"; const lb = periodB?.label || "B";
-  const gapsA = periodGaps(coverage.data, periodA); const gapsB = periodGaps(coverage.data, periodB);
-  const comparable = !gapsA.length && !gapsB.length;
-  const noPct = (rows) => (comparable ? rows : rows.map((row) => ({ ...row, pct: null, noPct: true })));
-  const totalRows = ready ? [{ key: "total", label: "Total", a: a.data.breakdown.total.usd, b: b.data.breakdown.total.usd }].map((row) => ({ ...row, diff: row.a - row.b, pct: comparable ? pctChange(row.a, row.b) : null })) : [];
-  const totalArs = ready ? { a: a.data.breakdown.total.ars, b: b.data.breakdown.total.ars } : null;
-  return (
-    <section className="panel gerencia-comparacion">
-      <div className="panel-head"><div><span className="eyebrow">Contabilium · dólares sin IVA (al dólar de cada factura)</span><h2>Comparar dos períodos</h2></div></div>
-      <div className="gerencia-pickers">
-        <PeriodPicker label="A" value={pickA} onChange={setPickA} today={today} />
-        <PeriodPicker label="B (contra)" value={pickB} onChange={setPickB} today={today} />
-      </div>
-      {a.error || b.error ? <p className="form-notice">No se pudieron leer las ventas: {a.error || b.error}</p> : !ready ? <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div> : (
-        <>
-          <div className="gerencia-kpi-grid">
-            <Kpi label={`A · ${la}`} value={money(totalRows[0].a, "USD")} sub={<small className="muted">{money(totalArs.a)}</small>} />
-            <Kpi label={`B · ${lb}`} value={money(totalRows[0].b, "USD")} sub={<small className="muted">{money(totalArs.b)}</small>} />
-            <Kpi label="Diferencia" tone={!comparable ? "muted" : totalRows[0].diff < 0 ? "bad" : "ok"} value={`${totalRows[0].diff > 0 ? "+" : ""}${money(totalRows[0].diff, "USD")}`} sub={comparable ? <Change value={totalRows[0].pct} /> : <small className="muted">no comparable: faltan datos</small>} />
-          </div>
-          {!comparable && <p className="quote-warn small">{[...gapsA.map((gap) => `A: ${gap.name} ${gap.text}`), ...gapsB.map((gap) => `B: ${gap.name} ${gap.text}`)].join(" · ")}. Los % de esas partes no se muestran.</p>}
-          <CompareTable title="Canal" rows={noPct(compareMaps(canalMap(a.data.breakdown.byCanal), canalMap(b.data.breakdown.byCanal)))} la={la} lb={lb} />
-          <CompareTable title="Vendedor" rows={noPct(compareMaps(sellerMap(a.data.grouped), sellerMap(b.data.grouped)))} la={la} lb={lb} />
-          <CompareTable title="Empresa y canal" rows={compareCanal(a.data.breakdown.canal, b.data.breakdown.canal, coverage.data, periodA, periodB)} la={la} lb={lb} />
-          <CompareTable title="Producto (los 15 que más venden)" rows={noPct(compareMaps(a.data.breakdown.product, b.data.breakdown.product, { top: 15 }))} la={la} lb={lb} />
-          <p className="muted small">Verde = A vendió más que B; rojo = menos. «Sin detalle»: comprobantes sin renglones (van en pesos, no en dólares).</p>
-          {coverage.data ? <p className="muted small">Hay datos en dólares desde: {coverageText(coverage.data)}.</p> : null}
-        </>
-      )}
-    </section>
   );
 }

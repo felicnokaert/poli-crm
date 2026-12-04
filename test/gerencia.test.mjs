@@ -8,46 +8,41 @@ import { loadJsxModule } from './helpers/load-jsx.mjs';
 
 const { NAV_GROUPS } = await loadJsxModule('src/AppSidebar.jsx');
 const tabIds = (access, canPrices = true) => gerenciaTabsFor(access, undefined, { canPrices }).map((tab) => tab.id);
-const ALL = ['resumen', 'ventas', 'administracion', 'compras-y-stock', 'canales', 'ganancia', 'equipo', 'reclamos', 'condiciones'];
+// 04/12: sin Ganancia (va en Canales), sin Reclamos (Etiquetas) ni Comisiones (Ventas).
+const ALL = ['resumen', 'ventas', 'administracion', 'compras-y-stock', 'canales', 'equipo', 'condiciones'];
 // 02/12 v3: Condiciones (antes en Stock) pide además el permiso de precios; sin él, la pestaña no aparece.
 const NO_PRICES = ALL.filter((id) => id !== 'condiciones');
 
 test('las pestañas de la pantalla y los submódulos del árbol de permisos son los mismos', () => {
   assert.deepEqual(SUBMODULES.gerencia, GERENCIA_SUBMODULES);
   assert.deepEqual(GERENCIA_SUBMODULES.map((label) => childKey('gerencia', label)), GERENCIA_KEYS);
-  // 03/12: Comisiones existe pero solo aparece con canComisiones (test/commissions.test.mjs).
-  assert.deepEqual(GERENCIA_TABS.map((tab) => tab.id), [...ALL.slice(0, -1), 'comisiones', 'condiciones']);
+  assert.deepEqual(GERENCIA_TABS.map((tab) => tab.id), ALL);
   const node = moduleTree(NAV_GROUPS).find(([group]) => group === 'Gerencia')[1][0];
   assert.equal(node.id, 'gerencia');
   assert.deepEqual(node.children, GERENCIA_SUBMODULES);
 });
 
-test('de fábrica: Gerencia y administradores ven todo, Jefe de depósito solo Reclamos, el resto nada', () => {
+test('de fábrica: Gerencia y administradores ven todo; el resto (depósito incluido) nada', () => {
   assert.deepEqual(tabIds({ role: 'admin' }), ALL);
   assert.deepEqual(tabIds({ role: 'gerencia' }), ALL);
-  assert.deepEqual(tabIds({ role: 'deposito' }), ['reclamos']);
-  for (const role of ['jefe_ventas', 'comercial', 'administrativo', 'expedicion']) {
-    assert.equal(accessAllows({ role }, 'gerencia'), false, role);
+  for (const role of ['deposito', 'jefe_ventas', 'comercial', 'administrativo', 'expedicion']) {
     assert.deepEqual(tabIds({ role }), [], role);
   }
   assert.equal(accessAllows({}, 'gerencia'), false, 'una cuenta sin perfil no la ve');
 });
 
-test('Gerencia completa trae todas las partes; el depósito solo el reporte de reclamos', () => {
+test('Gerencia completa trae todas las partes (sin Comparación, Ganancia aparte ni Reclamos)', () => {
   const parts = gerenciaTabsFor({ role: 'gerencia' }).flatMap((tab) => tab.parts.map((part) => part.id));
-  assert.deepEqual(parts, ['resumen', 'vendedores', 'comparacion', 'ranking', 'saldos', 'tesoreria', 'terceros', 'tambores', 'canales', 'ganancia-ml', 'ganancia-bruta', 'ganancia-neta', 'equipo', 'reclamos']);
+  assert.deepEqual(parts, ['resumen', 'vendedores', 'ranking', 'saldos', 'tesoreria', 'terceros', 'tambores', 'canales', 'ganancia-ml', 'equipo']);
   assert.deepEqual(tabIds({ role: 'gerencia' }, false), NO_PRICES, 'sin permiso de precios no ve Condiciones');
   assert.ok(gerenciaTabsFor({ role: 'gerencia' }, undefined, { canPrices: true }).some((tab) => tab.id === 'condiciones'));
   assert.ok(!parts.includes('compras') && !parts.includes('se-termina'), 'sin órdenes de compra ni «Se termina»');
-  assert.deepEqual(gerenciaTabsFor({ role: 'deposito' })[0].parts.map((part) => part.id), ['reclamos']);
 });
 
-test('Felipe tilda por perfil: sumar Ventas al Jefe de ventas o sacar Reclamos al depósito', () => {
+test('Felipe tilda por perfil: sumar Ventas al Jefe de ventas', () => {
   let changes = toggleRoleAccess({}, 'jefe_ventas', 'gerencia');
   changes = toggleRoleAccess(changes, 'jefe_ventas', 'gerencia', 'Ventas');
   assert.deepEqual(tabIds({ role: 'jefe_ventas', roleChanges: changes }), ['ventas']);
-  const sinReclamos = toggleRoleAccess({}, 'deposito', 'gerencia', 'Reclamos');
-  assert.deepEqual(tabIds({ role: 'deposito', roleChanges: sinReclamos }), []);
 });
 
 test('si al perfil le sacan el módulo de origen, esa parte no aparece en Gerencia', () => {

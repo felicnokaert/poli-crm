@@ -1,101 +1,121 @@
-// Gerencia → Canales (02/12 v2, Felipe: «resumen solamente»): cuánto vendió cada canal en 30 días (venta directa de
-// Contabilium, Mercado Libre por cuenta y Shopify), el TACoS de cada cuenta y lo que queda después de comisión y envío.
-// Nada de publicaciones, mejoras ni competencia: eso sigue en Mercado Libre, Shopify y Productos. Mismas cuentas que el
-// tablero de Mercado Libre (ml-summary, ml-tacos, ml-economics-view): no hay cálculos nuevos.
-import { useEffect, useState } from "react";
+// Gerencia → Canales (04/12, Felipe: «Ganancia: fusionala con Canales, una sola vista con filtros, sin info redundante»).
+// Una sola vista en DÓLARES sin IVA: cuánto se vendió y cuánto quedó en el período, con un filtro «Ver por» (canal,
+// empresa o familia) y, si se elige un mes y se ve Gastos, la ganancia neta (− gastos del mes). Abajo, el TACoS de cada
+// cuenta de Mercado Libre (lo único de canales que no sale de la ganancia). Lógica: src/profit.mjs, src/gastos.mjs y
+// src/ml-tacos.mjs; no hay cálculos nuevos. Antes eran dos pestañas (Canales con pesos de 30 días y Ganancia).
+import { useMemo, useState } from "react";
 import { arToday } from "./ar-date.mjs";
-import { money } from "./billing-view.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { latestBySeller, periodStats, change } from "./ml-summary.mjs";
 import { TACOS_TARGET, tacosFor } from "./ml-tacos.mjs";
-import { periodTotals } from "./shopify-board.mjs";
-import { economicsView } from "./ml-economics-view.mjs";
-import { loadEconomics } from "./ml-economics-data.js";
-import { readPages } from "./read-pages.mjs";
-import { isInternalTaxLine } from "./tax-lines.mjs";
-import { Change, Kpi } from "./Gerencia.jsx";
+import { defaultPick, resolvePeriod } from "./gerencia-model.mjs";
+import { Change, Kpi, PeriodPicker, useLoad } from "./Gerencia.jsx";
+import { MissingList, ProfitTable, pct, usd } from "./GerenciaGanancia.jsx";
+import { loadProfit } from "./profit-data.js";
+import { listGastos } from "./gastos-data.js";
+import { gananciaNeta } from "./gastos.mjs";
 
-const ago = (today, days) => new Date(Date.parse(`${today}T12:00:00Z`) - days * 86400000).toISOString().slice(0, 10);
-const safe = (promise, fallback) => Promise.resolve(promise).then((value) => value, () => fallback);
-const pct = (value) => (value == null ? null : Math.round(value * 100));
+// run: función (así un error al armar el pedido también cae en el respaldo).
+const safe = (run, fallback) => Promise.resolve().then(run).then((value) => value, () => fallback);
+const round = (value) => (value == null ? null : Math.round(value * 100));
+export const VER_POR = [["canal", "Canal"], ["empresa", "Empresa"], ["familia", "Familia"]];
 
-export async function loadCanales(supabase, today) {
-  const [names, metrics, ads, shopify, directo, econ, items, dollar] = await Promise.all([
-    safe(supabase.rpc("ml_account_names").then(({ data }) => data || []), []),
-    safe(supabase.from("ml_account_metrics").select("seller_id,taken_on,data").order("taken_on", { ascending: false }).limit(60).then(({ data }) => data || []), []),
-    safe(supabase.from("crm_system_status").select("key,detail").like("key", "ml-ads:%").then(({ data }) => data || []), []),
-    safe(supabase.from("shopify_daily").select("day,orders,amount").gte("day", ago(today, 70)).order("day").then(({ data }) => data || []), []),
-    safe(readPages(() => supabase.from("contabilium_items").select("company,comprobante_id,codigo,nombre,signo,neto,neto_usd,moneda,tc,fecha,canal").eq("canal", "directo").gte("fecha", ago(today, 59)).order("comprobante_id")), []),
-    safe(loadEconomics(supabase), null),
-    safe(readPages(() => supabase.from("ml_items").select("id,seller_id,status,price,available_quantity").eq("status", "active").order("id")), []),
-    safe(fetch("/api/dolar").then((response) => (response.ok ? response.json() : null)).then((body) => (Number(body?.rate) > 0 ? { rate: Number(body.rate) } : null)), null),
+/** TACoS y venta de 30 días de cada cuenta de Mercado Libre (los mismos números del tablero de Mercado Libre). Las
+ *  ventas de la cuenta vienen en pesos: se muestran en dólares al dólar BNA de hoy (aproximado). */
+export async function loadMlCuentas(supabase) {
+  const [names, metrics, ads, dollar] = await Promise.all([
+    safe(() => supabase.rpc("ml_account_names").then(({ data }) => data || []), []),
+    safe(() => supabase.from("ml_account_metrics").select("seller_id,taken_on,data").order("taken_on", { ascending: false }).limit(60).then(({ data }) => data || []), []),
+    safe(() => supabase.from("crm_system_status").select("key,detail").like("key", "ml-ads:%").then(({ data }) => data || []), []),
+    safe(() => fetch("/api/dolar").then((response) => (response.ok ? response.json() : null)).then((body) => (Number(body?.rate) > 0 ? Number(body.rate) : 0)), 0),
   ]);
   const nick = Object.fromEntries(names.map((row) => [String(row.seller_id), row.nickname]));
   const live = Object.fromEntries(ads.map((row) => [String(row.key).replace("ml-ads:", ""), row.detail]));
-  const latest = latestBySeller(metrics);
-  const cuentas = Object.entries(latest).map(([seller, row]) => {
+  const cuentas = Object.entries(latestBySeller(metrics)).map(([seller, row]) => {
     const stats = periodStats(row.data?.days || [], 30);
-    const sales30 = row.data?.sales || stats.current.amount ? stats.current.amount : null;
-    const tacos = tacosFor({ sales30, live: live[seller] });
-    const view = econ ? economicsView({ items, economics: econ.economics, listPrices: econ.listPrices, skus: econ.skus, seller, dollar, productCosts: econ.productCosts, costStatus: econ.costStatus }) : null;
-    const withMargin = view ? view.selling.filter((r) => r.margin != null) : [];
+    const sales30 = stats.current.amount || null;
     return {
-      seller, nombre: nick[seller] || seller,
-      ventas: stats.current.amount, antes: stats.previous?.amount ?? null, pedidos: stats.current.orders,
-      cambio: pct(change(stats.current.amount, stats.previous?.amount)),
-      tacos,
-      queda: view ? view.totals.net : null, comisiones: view ? view.totals.fees : null, envios: view ? view.totals.shipping : null, facturadoPub: view ? view.totals.revenue : null,
-      ganancia: withMargin.length ? withMargin.reduce((sum, r) => sum + r.margin * r.units, 0) : null,
-      conGanancia: withMargin.length, vendiendo: view ? view.selling.length : 0,
+      seller, nombre: nick[seller] || seller, pedidos: stats.current.orders,
+      ventasUsd: dollar && stats.current.amount ? stats.current.amount / dollar : null,
+      cambio: round(change(stats.current.amount, stats.previous?.amount)),
+      tacos: tacosFor({ sales30, live: live[seller] }),
     };
-  }).sort((a, b) => b.ventas - a.ventas);
-  const shop = periodTotals(shopify, 30, today);
-  const directSum = (from, to) => directo.filter((row) => !isInternalTaxLine(row) && row.fecha >= from && row.fecha <= to)
-    .reduce((acc, row) => { const sign = Number(row.signo) || 1; acc.ars += sign * (Number(row.neto) || 0) * (String(row.moneda || "").toUpperCase() === "USD" ? (Number(row.tc) || 1) : 1); acc.usd += sign * (Number(row.neto_usd) || 0); return acc; }, { ars: 0, usd: 0 });
-  return {
-    cuentas,
-    shopify: { ventas: shop.current.amount, antes: shop.previous.amount, pedidos: shop.current.orders, cambio: pct(shop.amountChange) },
-    directa: { ahora: directSum(ago(today, 29), today), antes: directSum(ago(today, 59), ago(today, 30)) },
-  };
+  }).sort((a, b) => (b.ventasUsd || 0) - (a.ventasUsd || 0));
+  return { cuentas, dollar };
 }
 
-export function GerenciaCanales({ supabase = null, today = arToday() }) {
-  const [state, setState] = useState({ loading: true, data: null, error: "" });
-  useEffect(() => {
-    if (!supabase?.from) return undefined;
-    let alive = true;
-    loadCanales(supabase, today).then((data) => { if (alive) setState({ loading: false, data, error: "" }); }, (failure) => { if (alive) setState({ loading: false, data: null, error: failure?.message || String(failure) }); });
-    return () => { alive = false; };
-  }, [supabase, today]);
-  if (!supabase) return <OfflineNotice what="El resumen de canales" />;
-  if (state.error) return <section className="panel"><p className="form-notice">No se pudo leer: {state.error}</p></section>;
-  if (state.loading) return <section className="panel"><div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div></section>;
-  const { cuentas, shopify, directa } = state.data;
-  const mlTotal = cuentas.reduce((sum, row) => sum + (row.ventas || 0), 0);
-  const mlAntes = cuentas.every((row) => row.antes != null) ? cuentas.reduce((sum, row) => sum + row.antes, 0) : null;
-  const directaCambio = directa.antes.ars ? Math.round(((directa.ahora.ars - directa.antes.ars) / Math.abs(directa.antes.ars)) * 100) : null;
+function MlCuentas({ supabase }) {
+  const state = useLoad(supabase ? () => loadMlCuentas(supabase) : null, [supabase]);
+  if (state.error || (!state.loading && !state.data?.cuentas?.length)) return null;
   return (
-    <section className="panel gerencia-canales">
-      <div className="panel-head"><div><span className="eyebrow">Últimos 30 días contra los 30 anteriores</span><h2>Ventas por canal</h2></div></div>
-      <div className="gerencia-kpi-grid">
-        <Kpi label="Venta directa (Contabilium, sin IVA)" value={money(directa.ahora.ars)} sub={<><Change value={directaCambio} /> <small className="muted">{money(directa.ahora.usd, "USD")}</small></>} />
-        <Kpi label="Mercado Libre (todas las cuentas)" value={money(mlTotal)} sub={<Change value={mlAntes ? Math.round(((mlTotal - mlAntes) / mlAntes) * 100) : null} />} />
-        <Kpi label="Shopify" value={money(shopify.ventas)} sub={<><Change value={shopify.cambio} /> <small className="muted">{shopify.pedidos} pedidos</small></>} />
-      </div>
-      <div className="table-scroll"><table className="sales-history-table gerencia-table">
-        <thead><tr><th scope="col">Cuenta de Mercado Libre</th><th scope="col" className="num">Vendido 30 días</th><th scope="col" className="num">Cambio</th><th scope="col" className="num">TACoS</th><th scope="col" className="num">Queda (comisión y envío)</th><th scope="col" className="num">Ganancia sobre costo</th></tr></thead>
-        <tbody>{cuentas.map((row) => (
-          <tr key={row.seller}>
-            <td data-label="Cuenta"><strong>{row.nombre}</strong><br /><span className="muted small">{row.pedidos} pedidos</span></td>
-            <td data-label="Vendido 30 días" className="num">{money(row.ventas)}</td>
-            <td data-label="Cambio" className="num"><Change value={row.cambio} /></td>
-            <td data-label="TACoS" className={`num${row.tacos.high ? " gerencia-down" : ""}`}>{row.tacos.tacos == null ? <span className="muted small">{row.tacos.state === "sin-ventas" ? "sin ventas" : "sin datos"}</span> : `${(row.tacos.tacos * 100).toFixed(1)} %`}</td>
-            <td data-label="Queda (comisión y envío)" className="num">{row.queda == null ? "—" : money(row.queda)}</td>
-            <td data-label="Ganancia sobre costo" className="num">{row.ganancia == null ? <span className="muted small">sin costos</span> : <>{money(row.ganancia)}<br /><span className="muted small">{row.conGanancia} de {row.vendiendo} publicaciones</span></>}</td>
-          </tr>
-        ))}</tbody>
-      </table></div>
-      <p className="muted small">TACoS = publicidad ÷ ventas de la cuenta (objetivo: menos de {Math.round(TACOS_TARGET * 100)} %). «Queda» = lo vendido menos comisión y envío (con IVA). «Ganancia sobre costo» = sin IVA, solo de las publicaciones con costo y envío medidos. Shopify: lo cobrado, sin descontar costos.</p>
+    <section className="panel gerencia-canales-ml">
+      <div className="panel-head"><div><span className="eyebrow">Últimos 30 días</span><h2>Mercado Libre por cuenta</h2></div></div>
+      {state.loading ? <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /></div> : (
+        <>
+          <div className="table-scroll"><table className="sales-history-table gerencia-table">
+            <thead><tr><th scope="col">Cuenta</th><th scope="col" className="num">Vendido (USD aprox.)</th><th scope="col" className="num">Cambio</th><th scope="col" className="num">TACoS</th></tr></thead>
+            <tbody>{state.data.cuentas.map((row) => (
+              <tr key={row.seller}>
+                <td data-label="Cuenta"><strong>{row.nombre}</strong><br /><span className="muted small">{row.pedidos} pedidos</span></td>
+                <td data-label="Vendido (USD aprox.)" className="num">{usd(row.ventasUsd)}</td>
+                <td data-label="Cambio" className="num"><Change value={row.cambio} /></td>
+                <td data-label="TACoS" className={`num${row.tacos.high ? " gerencia-down" : ""}`}>{row.tacos.tacos == null ? <span className="muted small">{row.tacos.state === "sin-ventas" ? "sin ventas" : "sin datos"}</span> : `${(row.tacos.tacos * 100).toFixed(1)} %`}</td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+          <p className="muted small">TACoS = publicidad ÷ ventas de la cuenta (objetivo: menos de {Math.round(TACOS_TARGET * 100)} %). Mercado Libre informa en pesos: los dólares son al dólar BNA de hoy{state.data.dollar ? ` ($ ${state.data.dollar.toLocaleString("es-AR")})` : ""}. Lo que quedó de cada venta (comisión, envío y costo) está arriba, en la ganancia.</p>
+        </>
+      )}
     </section>
+  );
+}
+
+// conGastos: quien ve Administración → Gastos (la ganancia neta resta los gastos del mes).
+export function GerenciaCanales({ supabase = null, today = arToday(), conGastos = false }) {
+  const [pick, setPick] = useState(() => defaultPick("mes", today, 0));
+  const period = useMemo(() => resolvePeriod(pick, today), [pick, today]);
+  const [verPor, setVerPor] = useState("canal");
+  const mes = pick.type === "mes" ? period?.from?.slice(0, 7) : "";
+  const state = useLoad(supabase && period ? async () => {
+    const [profit, gastos] = await Promise.all([loadProfit(supabase, period), conGastos && mes ? listGastos(supabase, `${mes}-01`).catch(() => null) : null]);
+    const neta = gastos && !gastos.missing ? gananciaNeta(profit.byCompany, gastos.rows, mes, { rate: profit.rate }) : null;
+    return { profit, neta };
+  } : null, [supabase, period?.from, period?.to, conGastos, mes]);
+  if (!supabase) return <OfflineNotice what="Canales y ganancia" />;
+  const data = state.data?.profit;
+  const neta = state.data?.neta;
+  const rows = data ? (verPor === "empresa" ? data.byCompany : verPor === "familia" ? data.byFamily : data.byCanal) : [];
+  const title = VER_POR.find(([id]) => id === verPor)?.[1] || "Canal";
+  return (
+    <div className="content-stack">
+      <section className="panel gerencia-ganancia">
+        <div className="panel-head"><div><span className="eyebrow">USD sin IVA · {period?.label}</span><h2>Ventas y ganancia por canal</h2></div></div>
+        <div className="gerencia-filters">
+          <PeriodPicker value={pick} onChange={setPick} today={today} />
+          <label className="gerencia-period"><span className="gerencia-period-label">Ver por</span>
+            <select aria-label="Ver por" value={verPor} onChange={(event) => setVerPor(event.target.value)}>{VER_POR.map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select>
+          </label>
+        </div>
+        {state.error && <p className="form-notice">No se pudo leer: {state.error}</p>}
+        <div className="gerencia-kpi-grid">
+          <Kpi loading={state.loading} label="Venta sin IVA" value={usd(data?.total.venta)} />
+          <Kpi loading={state.loading} label="Costo de lo vendido" value={usd(data?.total.costo)} sub={data ? <small className="muted">de {usd(data.total.ventaMedida)} con costo</small> : null} />
+          <Kpi loading={state.loading} label="Comisión y envío ML" value={usd(data ? data.total.comision + data.total.envio : null)} />
+          <Kpi loading={state.loading} label="Ganancia bruta" value={usd(data?.total.ganancia)} tone={data && data.total.ganancia < 0 ? "bad" : ""} sub={data ? <small className="muted">margen {pct(data.total.margen)}</small> : null} />
+          {neta ? <Kpi label="Gastos del mes" value={usd(neta.total.gastos)} /> : null}
+          {neta ? <Kpi label="Ganancia neta" value={usd(neta.total.neta)} tone={neta.total.neta < 0 ? "bad" : ""} /> : null}
+        </div>
+        {data && (
+          <>
+            <ProfitTable title={title} rows={rows} showFees={verPor !== "familia"} />
+            {data.productos.sinCosto ? <p className="small"><strong>{data.productos.conCosto} de {data.productos.total}</strong> productos vendidos tienen costo; {usd(data.total.sinCosto)} de venta sin costo no entra en la ganancia.</p> : null}
+            <MissingList title="Productos sin costo" rows={data.missing} hint="Cargá el costo en Stock (panel del producto o «Costos a mano»): la ganancia se recalcula sola." />
+            <MissingList title="Costo a revisar" rows={data.review} hint="El costo es más del doble de lo vendido o 11 veces menos: casi siempre un costo por kilo contra una venta por unidad o un costo en otra moneda." />
+            <p className="muted small">Ganancia = venta sin IVA − costo del sistema − comisión y envío de Mercado Libre. Cada factura en pesos va al dólar de esa factura; no suman impuesto interno, envíos, fletes ni intereses.{conGastos ? (mes ? " Neta = bruta − gastos del mes (Administración → Gastos)." : " La ganancia neta se ve eligiendo un mes.") : ""}</p>
+          </>
+        )}
+      </section>
+      <MlCuentas supabase={supabase} />
+    </div>
   );
 }

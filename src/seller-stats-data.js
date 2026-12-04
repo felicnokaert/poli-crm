@@ -34,7 +34,7 @@ export async function withFastColumns(run) {
 
 export async function loadSellerStats(supabase, { from, to, company = "" } = {}) {
   const comprobantes = () => withFastColumns((fast) => readPaged(() => {
-    let query = withoutDrafts(supabase.from("contabilium_comprobantes").select(`company,id,tipo,numero,fecha,cliente_id,cliente,total,vendedor,${fast ? "origen" : "origen:raw->>Origen"}`).gte("fecha", from).lte("fecha", to)).order("id").order("company");
+    let query = withoutDrafts(supabase.from("contabilium_comprobantes").select(`company,id,tipo,numero,fecha,cliente_id,cliente,total,vendedor,${fast ? "origen,neto,moneda,tc" : "origen:raw->>Origen"}`).gte("fecha", from).lte("fecha", to)).order("id").order("company");
     if (company) query = query.eq("company", company);
     return query;
   }));

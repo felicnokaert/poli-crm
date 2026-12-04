@@ -6,7 +6,7 @@ import { render, waitFor, cleanup, fireEvent, screen } from '@testing-library/re
 import { loadJsxModule } from './helpers/load-jsx.mjs';
 import { gerenciaTabsFor } from '../src/gerencia-tabs.mjs';
 
-const { Gerencia, GerenciaVendedores, GerenciaResumen, GerenciaComparacion } = await loadJsxModule('src/Gerencia.jsx');
+const { Gerencia, GerenciaVendedores, GerenciaResumen } = await loadJsxModule('src/Gerencia.jsx');
 const { forget } = await import('../src/read-pages.mjs');
 
 test('Gerencia: solo dibuja la parte abierta y cambia de pestaña y de parte', async () => {
@@ -27,12 +27,14 @@ test('Gerencia: solo dibuja la parte abierta y cambia de pestaña y de parte', a
   } finally { cleanup(); }
 });
 
-test('Gerencia: el depósito ve solo Reclamos y sin pestañas muestra el aviso', () => {
+test('Gerencia: sin Comparación, Reclamos ni Comisiones; sin pestañas muestra el aviso', () => {
   try {
     sessionStorage.clear();
-    render(React.createElement(Gerencia, { tabs: gerenciaTabsFor({ role: 'deposito' }), renderers: { reclamos: () => React.createElement('p', { 'data-part': 'reclamos' }, 'r') } }));
-    assert.deepEqual([...document.querySelectorAll('.gerencia-tabs [role="tab"]')].map((node) => node.textContent), ['Reclamos']);
-    assert.ok(document.querySelector('[data-part="reclamos"]'));
+    render(React.createElement(Gerencia, { tabs: gerenciaTabsFor({ role: 'gerencia' }), renderers: {} }));
+    const tabs = [...document.querySelectorAll('.gerencia-tabs [role="tab"]')].map((node) => node.textContent);
+    assert.ok(!tabs.includes('Reclamos') && !tabs.includes('Comisiones') && !tabs.includes('Ganancia'), tabs.join(','));
+    fireEvent.click(screen.getByRole('tab', { name: 'Ventas' }));
+    assert.ok(!screen.queryByRole('tab', { name: 'Comparación' }));
     cleanup();
     render(React.createElement(Gerencia, { tabs: [], renderers: {} }));
     assert.match(document.body.textContent, /Pedíselas a Felipe/);
@@ -54,44 +56,36 @@ function fakeSupabase(tables, rpcRows = []) {
   };
 }
 
-test('Ventas por vendedor: solo usuarios de la app con su nombre; el resto en «Otros»', async () => {
+test('Ventas por vendedor (04/12): dólares por razón social, sin canal ni pesos, y lo de Francisco repartido por la ficha del cliente', async () => {
   try {
     forget('gerencia:');
     const today = '2026-12-02';
     const supabase = fakeSupabase({
       contabilium_comprobantes: [
         { company: 'POLIPLAST', id: 1, tipo: 'FCA', numero: '0006-00000001', fecha: today, cliente_id: 10, total: 121, vendedor: '7' },
-        { company: 'POLIPLAST', id: 2, tipo: 'FCA', numero: '0006-00000002', fecha: today, cliente_id: 11, total: 242, vendedor: '7' },
+        { company: 'POLIOCHO', id: 2, tipo: 'FCA', numero: '0003-00000002', fecha: today, cliente_id: 20, total: 242, vendedor: '18003' },
         { company: 'POLIPLAST', id: 3, tipo: 'FCA', numero: '0006-00000003', fecha: today, cliente_id: 12, total: 121, vendedor: '9' },
       ],
       contabilium_items: [
-        { company: 'POLIPLAST', comprobante_id: 1, signo: 1, cantidad: 1, neto: 100, neto_usd: 1, moneda: 'ARS', canal: 'directo' },
-        { company: 'POLIPLAST', comprobante_id: 2, signo: 1, cantidad: 2, neto: 200, neto_usd: 2, moneda: 'ARS', canal: 'directo' },
-        { company: 'POLIPLAST', comprobante_id: 3, signo: 1, cantidad: 1, neto: 50, neto_usd: 0.5, moneda: 'ARS', canal: 'ml' },
+        { company: 'POLIPLAST', comprobante_id: 1, signo: 1, cantidad: 1, neto: 100, neto_usd: 100, moneda: 'ARS', canal: 'directo', nombre: 'Balde' },
+        { company: 'POLIPLAST', comprobante_id: 1, signo: 1, cantidad: 1, neto: 10, neto_usd: 10, moneda: 'ARS', canal: 'directo', nombre: 'Costo de envío' },
+        { company: 'POLIOCHO', comprobante_id: 2, signo: 1, cantidad: 2, neto: 200, neto_usd: 200, moneda: 'ARS', canal: 'directo', nombre: 'Sistema' },
+        { company: 'POLIPLAST', comprobante_id: 3, signo: 1, cantidad: 1, neto: 50, neto_usd: 50, moneda: 'ARS', canal: 'ml', nombre: 'Algo' },
       ],
+      cliente_vendedores: [{ cliente_key: 'ficha:POLIOCHO:20', vendedor: '7', pct: 100 }],
     });
     render(React.createElement(GerenciaVendedores, { supabase, today }));
     await waitFor(() => assert.ok(document.querySelector('.gerencia-table')));
-    const names = [...document.querySelectorAll('.gerencia-table tbody tr td:first-child')].map((node) => node.textContent);
-    assert.deepEqual(names, ['Brenda', 'Otros']);
-    assert.ok(!/Vendedor 9|Ezequiel/.test(document.querySelector('.gerencia-table tbody').textContent), 'quien no es usuario no aparece con su número ni su nombre en la tabla');
-    assert.match(document.querySelector('.gerencia-vendedores').textContent, /3 comprobantes/);
-  } finally { cleanup(); }
-});
-
-test('Comparación: dos períodos lado a lado con diferencia y %', async () => {
-  try {
-    forget('gerencia:');
-    const supabase = fakeSupabase({
-      contabilium_comprobantes: [{ company: 'POLIPLAST', id: 1, tipo: 'FCA', numero: '0006-00000001', fecha: '2026-12-01', cliente_id: 10, total: 121, vendedor: '7' }],
-      contabilium_items: [{ company: 'POLIPLAST', comprobante_id: 1, codigo: 'BL-10', nombre: 'Balde', signo: 1, cantidad: 1, neto: 100, neto_usd: 10, moneda: 'ARS', canal: 'directo' }],
-    });
-    render(React.createElement(GerenciaComparacion, { supabase, today: '2026-12-02' }));
-    await waitFor(() => assert.ok(document.querySelector('.gerencia-compare')));
-    const text = document.querySelector('.gerencia-comparacion').textContent;
-    assert.match(text, /Poliplast · Directa/);
-    assert.match(text, /Balde \(BL-10\)/);
-    assert.ok(document.querySelectorAll('.gerencia-period select').length >= 2, 'dos selectores de período');
+    const table = document.querySelector('.gerencia-table');
+    const names = [...table.querySelectorAll('tbody tr td:first-child strong')].map((node) => node.textContent);
+    assert.deepEqual(names, ['Brenda'], 'lo de Francisco pasó a Brenda; el envío y Mercado Libre no suman');
+    const heads = [...table.querySelectorAll('thead th')].map((node) => node.textContent);
+    assert.ok(heads.includes('Poliocho') && heads.includes('Poliplast'), heads.join(','));
+    assert.ok(heads.includes('Cumplimiento del objetivo'));
+    assert.ok(!heads.includes('Canal') && !heads.includes('Pesos'), 'sin canal ni pesos');
+    assert.match(table.textContent, /USD 300/);
+    assert.match(table.textContent, /incluye USD 200,00 de clientes suyos facturados por otro|incluye USD 200/);
+    assert.ok(!/Quién es vendedor/.test(document.body.textContent));
   } finally { cleanup(); }
 });
 
@@ -100,14 +94,16 @@ test('Resumen: números clave de la empresa, sin «Qué atender hoy»', async ()
     forget('gerencia:');
     const supabase = fakeSupabase({
       contabilium_comprobantes: [
-        { company: 'POLIPLAST', id: 5, tipo: 'FCA', numero: '0006-00000005', fecha: '2026-09-01', cliente: 'ACME', cliente_id: 1, total: 1000, saldo: 1000, moneda: '1' },
+        { company: 'POLIPLAST', id: 5, tipo: 'FCA', numero: '0006-00000005', fecha: '2026-09-01', cliente: 'ACME', cliente_id: 1, total: 1000, saldo: 1000, moneda: '12756' },
+        { company: 'POLIPLAST', id: 6, tipo: 'FCA', numero: '0006-00000006', fecha: '2026-09-02', cliente: 'ACME', cliente_id: 1, total: 200000, saldo: 200000, moneda: '12661', tc: '1000' },
       ],
       ml_reclamos: [{ claim_id: '1', fecha: '2026-12-01T10:00:00Z' }],
     });
     render(React.createElement(GerenciaResumen, { supabase, today: '2026-12-02', bajosMinimo: [{ sku: 'X', nombre: 'Poliol' }], show: { tesoreria: false } }));
-    await waitFor(() => assert.match(document.querySelector('.gerencia-resumen').textContent, /\$ 1\.000/));
+    await waitFor(() => assert.match(document.querySelector('.gerencia-resumen').textContent, /USD 1\.200/));
     const text = document.querySelector('.gerencia-resumen').textContent;
-    assert.match(text, /Nos deben/);
+    assert.match(text, /Nos deben/, '04/12: lo que nos deben en dólares, cada comprobante en pesos a su dólar (200.000 ÷ 1000 = 200)');
+    assert.ok(!/Reclamos|A favor|\$ 200\.000/.test(text), 'sin reclamos, sin «a favor» y sin pesos');
     assert.match(text, /1 producto/);
     assert.ok(!/A pagar a proveedores/.test(text), '03/12: sin fuente, no se muestra');
     assert.ok(!/Qué atender hoy|Resumen de la semana/.test(text));

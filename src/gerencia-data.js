@@ -246,3 +246,51 @@ export async function loadTablaStock(supabase) {
   const { data: config } = await safe(supabase.from("stock_sku_config").select("*").in("sku", skus.length ? skus : ["-"]), { data: [] });
   return { filas, porDefecto: grupos.porDefecto, config: config || [], rate: dollar?.rate || 0 };
 }
+
+// ── 04/12: Ventas → Por vendedor (dólares netos, por razón social, unidad y familia, con el reparto por cliente) ──────
+/** Vendedor/es de cada cliente (tabla cliente_vendedores, ficha del cliente). Sin la tabla (migración sin aplicar) o sin
+ *  permiso: lista vacía y `missing` (todo sigue como antes). */
+export const loadClientSellers = (supabase) => remember("gerencia:cliente-vendedores", async () => {
+  try {
+    const rows = await readPages(() => supabase.from("cliente_vendedores").select("cliente_key,vendedor,pct,cliente").order("cliente_key").order("vendedor"));
+    return { rows, missing: false };
+  } catch (error) {
+    return { rows: [], missing: true, error: error?.message || String(error) };
+  }
+}, { ttlMs: TTL });
+
+/** Ventas del período por vendedor, cliente, unidad y familia ({ company, vendedor, cliente_key, cliente, unidad,
+ *  familia, comprobantes, usd }) + lo de Mercado Libre aparte. Con la función de la base (gerencia_ventas_clientes) o,
+ *  sin ella, calculado acá con comprobantes y renglones (sin unidad ni familia). */
+export const loadVendedoresBoard = (supabase, { from, to }) => remember(`gerencia:vendedores-tabla:${from}:${to}`, async () => {
+  const [{ names, emails }, assignments, resumen] = await Promise.all([
+    loadSellerNames(supabase),
+    loadClientSellers(supabase),
+    loadVentasResumen(supabase, { from, to }).catch(() => ({ rows: [] })),
+  ]);
+  let rows = null; let source = "base";
+  if (rpcState.clientes2 !== false && typeof supabase?.rpc === "function") {
+    try {
+      // Por páginas (una función que devuelve filas también respeta el tope de 1000 por pedido).
+      rows = await readPages(() => {
+        const query = supabase.rpc("gerencia_ventas_clientes", { desde: from, hasta: to });
+        if (typeof query?.order !== "function") return { range: () => Promise.resolve(query).then((result) => result) };
+        return query.order("company").order("vendedor").order("cliente_key").order("unidad").order("familia");
+      });
+      rpcState.clientes2 = true;
+    } catch (error) {
+      if (!MISSING_FN.test(`${error?.code || ""} ${error?.message || error}`)) throw error;
+      rpcState.clientes2 = false;
+    }
+  }
+  if (!rows) {
+    const { clientRowsFromSales } = await import("./gerencia-vendedores.mjs");
+    const sales = await loadPeriodSales(supabase, { from, to });
+    rows = clientRowsFromSales(sales);
+    source = "app";
+  }
+  const mlUsd = (resumen.rows || []).filter((row) => row.canal === "ml").reduce((sum, row) => sum + (Number(row.usd) || 0), 0);
+  return { rows: rows.map((row) => ({ ...row, usd: Number(row.usd) || 0, comprobantes: Number(row.comprobantes) || 0 })), names, emails, assignments, mlUsd: Math.round(mlUsd * 100) / 100, source };
+}, { ttlMs: TTL });
+/** Dólar BNA de hoy (o 0 si no se pudo leer). */
+export const loadDollarRate = () => remember("gerencia:dolar", async () => (await loadDollar())?.rate || 0, { ttlMs: 15 * 60 * 1000 });

@@ -58,9 +58,9 @@ test('Gastos: sin la tabla en la base avisa que falta la migración', async () =
   await waitFor(() => assert.ok(container.textContent.includes('20261202_gastos.sql')));
 });
 
-test('Gerencia → Ganancia bruta: dibuja canales y cuántos productos no tienen costo', async () => {
+test('Gerencia → Canales (ventas y ganancia en una vista): dibuja canales y cuántos productos no tienen costo', async () => {
   globalThis.fetch = async () => ({ ok: true, json: async () => ({ rate: 1000 }) });
-  const { GerenciaGananciaBruta } = await loadJsxModule('src/GerenciaGanancia.jsx');
+  const { GerenciaCanales } = await loadJsxModule('src/GerenciaCanales.jsx');
   const supabase = fakeSupabase({
     contabilium_comprobantes: [{ company: 'POLIPLAST', id: 1, tipo: 'FCA', numero: '0006-00000001', fecha: `${thisMonth}-01` }],
     contabilium_items: [
@@ -69,8 +69,8 @@ test('Gerencia → Ganancia bruta: dibuja canales y cuántos productos no tienen
     ],
     v_costo_sku: [{ sku: 'BL-10-1', costo: 2, moneda: 'USD', fuente: 'contabilium' }],
   });
-  const { container } = render(React.createElement(GerenciaGananciaBruta, { supabase, today }));
-  await waitFor(() => assert.ok(container.textContent.includes('faltan 1')));
+  const { container } = render(React.createElement(GerenciaCanales, { supabase, today }));
+  await waitFor(() => assert.ok(container.textContent.includes('1 de 2')));
   assert.ok(container.textContent.includes('Directa'));
   assert.ok(container.textContent.includes('USD 30'));
 });

@@ -206,7 +206,7 @@ function GoalsPanel({ goals, sales, businessUnits, currentMonth, currentQuarter,
   );
 }
 
-function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onChangeCommissionFloor, onSaveGoal, onDeleteGoal, onSaveBusinessUnit, onDeleteBusinessUnit, onSave, onSaveMany, onDelete, onDeleteMany , settingsExtra = null, allowsTab = null, mostrador = null, deudores = null}) {
+function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onChangeCommissionFloor, onSaveGoal, onDeleteGoal, onSaveBusinessUnit, onDeleteBusinessUnit, onSave, onSaveMany, onDelete, onDeleteMany , settingsExtra = null, allowsTab = null, mostrador = null, deudores = null, comisiones = null}) {
   const currentMonth = new Date().toISOString().slice(0, 7);
   const units = unitsMapFrom(businessUnits);
   const unitNames = Object.keys(units);
@@ -325,7 +325,8 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
 
   const [pickedSalesTab, setSalesTab] = useState('ventas');
   // 03/12: cada pestaña es un permiso de «Qué ve» (src/screen-tabs.mjs).
-  const salesTabs = visibleTabs(SALES_TABS, allowsTab);
+  // 4/12: «Comisiones» solo si quien mira puede verlas (además del tilde, lo controla la base: comisiones = null).
+  const salesTabs = visibleTabs(SALES_TABS, allowsTab).filter((tab) => tab.id !== 'comisiones' || comisiones);
   const salesTab = salesTabs.some((tab) => tab.id === pickedSalesTab) ? pickedSalesTab : salesTabs[0]?.id || '';
   function saveBulkSelected() {
     const toSave = bulkDrafts.filter((row) => bulkSelected.includes(row.rowId)).map((row) => normalizedSale(row, units));
@@ -348,6 +349,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
     </div>
     {salesTab === 'mostrador' && mostrador}
     {salesTab === 'deudores' && deudores}
+    {salesTab === 'comisiones' && comisiones}
     {salesTab === 'ajustes' && <>
     <BusinessUnitsPanel businessUnits={businessUnits} onSave={(unit) => { const frozen = freezeClosedMonths(commissionFloor, units, { firstMonth: firstSaleMonth }); if (frozen !== commissionFloor) onChangeCommissionFloor?.(frozen); return onSaveBusinessUnit(unit); }} onDelete={onDeleteBusinessUnit}/>
     <CommissionFloorPanel floor={commissionFloor} units={units} months={floorMonths} month={month} firstMonth={firstSaleMonth} onChange={(next) => onChangeCommissionFloor?.(next)}/>

@@ -186,3 +186,37 @@ test('a broken row does not stop the cron from processing the other workspaces',
     process.env.SUPABASE_SERVICE_ROLE_KEY = previousKey;
   }
 });
+
+// 04/12: el espacio de Felipe dio statement timeout (500) las 3 veces seguidas a las 06:30; una segunda vuelta
+// después de una pausa lo guarda.
+test('cron: segunda vuelta para el workspace que falló con 500 en todos los reintentos', async (t) => {
+  const saved = { secret: process.env.CRON_SECRET, url: process.env.SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY, pause: process.env.MAINTENANCE_SECOND_PASS_MS };
+  process.env.CRON_SECRET = 'test-cron-secret';
+  process.env.SUPABASE_URL = 'https://example.supabase.co';
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-role-test-key';
+  process.env.MAINTENANCE_SECOND_PASS_MS = '0';
+  const originalFetch = global.fetch;
+  let patchAttempts = 0;
+  global.fetch = t.mock.fn(async (url, options) => {
+    const method = options?.method || 'GET';
+    if (!String(url).includes('/rest/v1/workspace_states')) return { ok: true, status: 200, json: async () => [] };
+    if (method === 'GET') {
+      return { ok: true, status: 200, json: async () => [{ workspace_key: 'felipe', data: { tasks: [{ id: 'vieja', dueDate: '2000-01-01', done: false }] } }] };
+    }
+    patchAttempts += 1;
+    return patchAttempts <= 3 ? { ok: false, status: 500 } : { ok: true, status: 204 };
+  });
+  try {
+    const response = responseRecorder();
+    await handler({ headers: { authorization: 'Bearer test-cron-secret' } }, response);
+    assert.equal(response.payload.ok, true);
+    assert.equal(response.payload.workspacesFailed, 0);
+    assert.equal(response.payload.results[0].secondPass, true);
+    assert.equal(patchAttempts, 4);
+  } finally {
+    global.fetch = originalFetch;
+    for (const [k, v] of [['CRON_SECRET', saved.secret], ['SUPABASE_URL', saved.url], ['SUPABASE_SERVICE_ROLE_KEY', saved.key], ['MAINTENANCE_SECOND_PASS_MS', saved.pause]]) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  }
+});

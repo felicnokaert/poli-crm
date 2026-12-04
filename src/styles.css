@@ -4308,6 +4308,7 @@ a.cobros-link { text-decoration: none; }
 @media (max-width: 760px) {
   .cobranza-panel .debtor-actions .primary, .cobranza-panel .debtor-actions .secondary { width: 100%; justify-content: center; }
   .balance-meta .cobranza-chip { white-space: normal; }
+}
 /* 04/12: Preguntas → pestañas, «Sugerir» con Usar/Descartar e Historial con filtros. */
 .ml-q-tabs { display: flex; gap: 4px; margin: 0 0 12px; border-bottom: 1px solid var(--color-border-light); overflow-x: auto; }
 .ml-q-tabs button { min-height: 44px; padding: 8px 14px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--color-text-muted); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; white-space: nowrap; }

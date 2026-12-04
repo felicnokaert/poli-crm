@@ -11,7 +11,7 @@ import { ACADEMY_TABS, CLIENTS_TABS, COMPRAS_TABS, CONTEO_TABS, DOSIF_TABS, GAST
 // 02/12 (Felipe: «Gerencia va a tener su sección en el menú»): las pestañas de Gerencia arrancan apagadas para todos;
 // las trae prendidas el perfil Gerencia (todas) y el Jefe de depósito (solo Reclamos). Se ajustan en Equipo y cuentas → Perfiles.
 export const GERENCIA_KEYS = ['gerencia.resumen', 'gerencia.ventas', 'gerencia.administracion', 'gerencia.compras-y-stock', 'gerencia.canales', 'gerencia.ganancia', 'gerencia.equipo', 'gerencia.reclamos', 'gerencia.comisiones', 'gerencia.condiciones'];
-export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-del-equipo', 'entregas.entregas-parciales', 'etiquetas.historico', 'quoter.precios-y-condiciones', 'stock.full', 'stock.clasificar', 'recibos.claves-de-api' /* 03/12: Claves de API de Cobros, solo admins */, ...GERENCIA_KEYS,
+export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-del-equipo', 'entregas.entregas-parciales', 'etiquetas.historico', 'quoter.precios-y-condiciones', 'stock.full', 'stock.clasificar', 'stock.costos-a-mano', 'recibos.claves-de-api' /* 03/12: Claves de API de Cobros, solo admins */, ...GERENCIA_KEYS,
   // 03/12 (sin candados): antes «solo Felipe» (Mapa → Prospectos, ML → Publicidad) o «solo administradores»
   // (Automatizaciones, Productos y kits, Categorías de gastos). Ocultos de fábrica: se tildan a quien le sirva.
   'map.prospectos', 'mercadolibre.dinero', 'tasks.automatizaciones', 'stock.productos-y-kits', 'gastos.categorias',

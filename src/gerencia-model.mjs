@@ -625,13 +625,16 @@ export function tablaStock({ tambores = [], maquinas = [] } = {}, { cb = new Map
     const slots = { vd: null, mdq: null, otro: null };
     for (const dep of fila.depositos || []) {
       const slot = depotSlotOf(dep.deposito);
-      slots[slot] = { cantidad: (slots[slot]?.cantidad || 0) + (Number(dep.cantidad) || 0), unidad: dep.unidad || '', texto: dep.texto, at: dep.at };
+      // 4/12 (Felipe): quién contó y cuándo, para confirmarlo con esa persona (lo más nuevo si hay dos conteos en el depósito)
+      const prev = slots[slot];
+      const nuevo = !prev || String(dep.at || '') > String(prev.at || '');
+      slots[slot] = { cantidad: (prev?.cantidad || 0) + (Number(dep.cantidad) || 0), unidad: dep.unidad || '', texto: dep.texto, at: nuevo ? dep.at : prev.at, por: nuevo ? (dep.por || '') : prev.por };
     }
     const sku = normCode(fila.sku);
     const stockCb = cb.get(sku) || null;
     const price = prices.get(sku) || null;
     return {
-      sku, nombre: fila.nombre || '', grupo, um: fila.um || '', presentacion: fila.presentacion || '',
+      sku, nombre: fila.nombre || '', nombreCatalogo: fila.nombreCatalogo || '', grupo, um: fila.um || '', presentacion: fila.presentacion || '',
       vd: slots.vd, mdq: slots.mdq, otro: slots.otro,
       contabilium: stockCb?.total ?? null,
       costoUsd: price?.cost?.usd ?? null,

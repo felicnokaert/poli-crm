@@ -286,7 +286,7 @@ function ParamsEditor({ supabase, params, saved, onChange, onSave, status }) {
   );
 }
 
-function CostsEditor({ costs, onSaved }) {
+export function CostsEditor({ costs, onSaved }) {
   const [text, setText] = useState("");
   const [status, setStatus] = useState("");
   const entries = useMemo(() => Object.entries(costs || {}).sort((a, b) => a[0].localeCompare(b[0])), [costs]);

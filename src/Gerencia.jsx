@@ -41,7 +41,7 @@ export function Gerencia({ tabs = [], renderers = {} }) {
     <div className="content-stack gerencia">
       <section className="panel gerencia-head">
         <div className="segmented gerencia-tabs" role="tablist" aria-label="Gerencia">
-          {tabs.map((item) => <button key={item.id} type="button" role="tab" aria-selected={item.id === tab.id} className={item.id === tab.id ? "selected" : ""} onClick={() => setTabId(item.id)}>{item.label}</button>)}
+          {tabs.map((item) => <button key={item.id} type="button" role="tab" aria-selected={item.id === tab.id} className={item.id === tab.id ? "selected" : ""} onClick={() => setTabId(item.id)}>{item.titulo || item.label}</button>)}
         </div>
         <p className="muted small gerencia-hint">{tab.hint}</p>
         {tab.parts.length > 1 && (

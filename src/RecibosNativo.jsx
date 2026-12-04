@@ -26,7 +26,6 @@ const CobrosHoy = extra("CobrosHoy");
 const CobrosEntrenamiento = extra("CobrosEntrenamiento");
 const CobrosEnlaces = extra("CobrosEnlaces");
 const CobrosDiagnostico = extra("CobrosDiagnostico");
-const CobrosClaves = extra("CobrosClaves");
 const FaltaAlgo = extra("FaltaAlgo");
 
 // Recibos NATIVO (28/11, Felipe: «todo tiene que ser parte de Poliplast App»): los datos de PoliRecibos se ven acá,
@@ -38,12 +37,12 @@ const FaltaAlgo = extra("FaltaAlgo");
 // esquema «recibos» con la sesión de la persona: Cobranzas, Recibos, Cheques, Cajas, Salidas, Cierre, MASTIN y SERCOB,
 // Diferencia de cambio, Resumen, Conciliación, Cruce con el diario, Cuentas, Clientes y Pagos. La guía está en /guia/#cobros.
 // 03/12 (tarde): también Hoy, Entrenamiento (+ «¿Falta algo?» al pie), Enlaces de carga (página pública /subir/?t=…),
-// Diagnóstico de Contabilium y Claves de API (solo administradores) — src/CobrosExtras.jsx.
+// Diagnóstico de Contabilium — src/CobrosExtras.jsx. 04/12: sin «Claves de API» ni la lista de últimas correcciones.
 
 const TAB_VIEWS = {
   bandeja: RecibosBandeja, cobranzas: CobrosCobranzas, recibos: CobrosRecibos, cheques: CobrosCheques, cajas: CobrosCajas, salidas: CobrosSalidas,
   cierre: CobrosCierre, terceros: CobrosTerceros, cambio: CobrosCambio, conciliacion: CobrosConciliacion, diario: CobrosDiario, cuentas: CobrosCuentas, clientes: CobrosClientes,
-  hoy: CobrosHoy, entrenamiento: CobrosEntrenamiento, enlaces: CobrosEnlaces, diagnostico: CobrosDiagnostico, claves: CobrosClaves,
+  hoy: CobrosHoy, entrenamiento: CobrosEntrenamiento, enlaces: CobrosEnlaces, diagnostico: CobrosDiagnostico,
 };
 const FORMS = { transferencia: "Transferencia", efectivo: "Efectivo", cheque: "Cheque", echeq: "E-cheq", deposito: "Depósito", retencion: "Retenciones", tarjeta: "Tarjeta", mercadopago: "Mercado Pago" };
 const PAGO_STATES = [["pendiente", "Pendiente"], ["confirmado", "Confirmado"], ["recibo_emitido", "Recibo emitido"]];

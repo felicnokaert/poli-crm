@@ -2,8 +2,8 @@ import { useState } from "react";
 import { AlertTriangle, KeyRound, Link2, MessageSquarePlus } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
 import {
-  CAMPOS_CORRECCION, PERMISOS_CLAVE, cambiarClave, cambiarEnlace, crearClave, crearEnlace, cuentasDeHoy, datosEntrenamiento, enlaceVencido,
-  enviarComentario, itemsDeHoy, listarClaves, listarEnlaces, marcarComentario, marcarCopias, resumenEntrenamiento, urlCarga,
+  cambiarEnlace, crearEnlace, cuentasDeHoy, datosEntrenamiento, enlaceVencido,
+  enviarComentario, itemsDeHoy, listarEnlaces, marcarComentario, marcarCopias, resumenEntrenamiento, urlCarga,
 } from "./cobros-extra.mjs";
 import { Aviso, Copiar, SinBase, ars, dia, useCobros, useLoad } from "./CobrosParts.jsx";
 
@@ -125,20 +125,6 @@ export function CobrosEntrenamiento({ client }) {
         <h3 className="cobros-h3">Qué asigna la persona (cliente, empresa, cuenta)</h3>
         <MedidorCampos campos={resumen.asignacion} vacio="Todavía no hay cambios de cliente, empresa o cuenta." />
 
-        {d.correcciones.length > 0 && (
-          <details className="cobros-borrador">
-            <summary>Últimas correcciones ({Math.min(40, d.correcciones.length)})</summary>
-            <ul className="cobros-lista">
-              {d.correcciones.slice(0, 40).map((f, i) => (
-                <li key={`${f.pago_id}-${f.campo}-${i}`}>
-                  <span><b>{CAMPOS_CORRECCION[f.campo] || f.campo}</b> <span className="small muted">· {f.por || "—"} · {dia(f.created_at)}{f.confirmado ? " · confirmado" : ""}</span></span>
-                  <span className="small"><s className="muted">{f.valor_leido ?? "vacío"}</s> → <b>{f.valor_final ?? "vacío"}</b></span>
-                  {f.archivo && <span className="small muted cobros-corta">{f.archivo}</span>}
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
       </Estado>
     </div>
   );
@@ -281,70 +267,6 @@ export function CobrosDiagnostico({ client }) {
           )}
         </>
       ))}
-    </div>
-  );
-}
-
-// ─────────────────────────── Claves de API ───────────────────────────
-
-export function CobrosClaves({ client }) {
-  const { db, user } = useCobros(client);
-  const lista = useLoad(() => listarClaves(db), "claves", !!db);
-  const [form, setForm] = useState({ nombre: "", entorno: "prueba", dias: "", scopes: ["leer", "evaluar"] });
-  const [nueva, setNueva] = useState(null);
-  const [aviso, setAviso] = useState(null);
-  const [busy, setBusy] = useState(false);
-  if (!db) return <SinBase />;
-  const toggle = (id) => setForm((f) => ({ ...f, scopes: f.scopes.includes(id) ? f.scopes.filter((s) => s !== id) : [...f.scopes, id] }));
-  const crear = async (event) => {
-    event.preventDefault();
-    setBusy(true); setAviso(null); setNueva(null);
-    try {
-      const r = await crearClave(db, { ...form, user });
-      if (!r.ok) setAviso({ texto: r.aviso, error: true });
-      else { setNueva(r); setForm((f) => ({ ...f, nombre: "", dias: "" })); lista.reload(); }
-    } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); } finally { setBusy(false); }
-  };
-  const cambiar = async (c) => {
-    try { await cambiarClave(db, c.id, !c.activa, user); lista.reload(); } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
-  };
-  const claves = lista.data || [];
-  return (
-    <div className="recibos-bandeja">
-      <p className="small muted">Una clave por persona o sistema para usar la API de lectura de comprobantes (la que usa la app para leer lo que se sube). Desactivarla corta el acceso al instante. Solo administradores.</p>
-      <form className="recibos-editor" onSubmit={crear}>
-        <div className="recibos-campos">
-          <label className="recibos-ancho">¿De quién es?<input value={form.nombre} maxLength={80} onChange={(e) => setForm((f) => ({ ...f, nombre: e.target.value }))} placeholder="Ej. Poliplast App, Pruebas de lectura" /></label>
-          <label>Entorno<select value={form.entorno} onChange={(e) => setForm((f) => ({ ...f, entorno: e.target.value }))}><option value="prueba">Prueba (no enseña a la app)</option><option value="real">Real (enseña alias de clientes)</option></select></label>
-          <label>Vence en (días)<input type="number" min={0} max={365} inputMode="numeric" value={form.dias} onChange={(e) => setForm((f) => ({ ...f, dias: e.target.value }))} placeholder="sin vencer" /></label>
-        </div>
-        <fieldset className="recibos-cheques">
-          <legend>Permisos</legend>
-          {PERMISOS_CLAVE.map(([id, texto, detalle]) => <label key={id} className="cobros-inline small"><input type="checkbox" checked={form.scopes.includes(id)} onChange={() => toggle(id)} /> {texto} <span className="muted">· {detalle}</span></label>)}
-        </fieldset>
-        <div className="recibos-botones"><button type="submit" className="primary" disabled={busy || !form.nombre.trim()}><KeyRound size={15} aria-hidden="true" /> {busy ? "Creando…" : "Crear clave"}</button></div>
-      </form>
-      {nueva && <div className="cobros-casilla is-alerta" role="status"><span className="small">Clave de <b>{nueva.nombre}</b>. Copiala ahora: no se vuelve a mostrar (en la base queda solo una huella). Si se pierde, desactivala y creá otra.</span><code className="cobros-corta">{nueva.clave}</code><Copiar texto={nueva.clave} label="Copiar clave" className="primary" /></div>}
-      <Aviso aviso={aviso} />
-      <Estado load={lista} vacio={lista.data && !claves.length ? <p className="muted">Todavía no hay claves.</p> : null}>
-        <div className="recibos-pagos">
-          {claves.map((c) => {
-            const vencida = enlaceVencido(c);
-            return (
-              <article key={c.id} className={`recibos-pago${c.activa && !vencida ? "" : " is-inactiva"}`}>
-                <header className="recibos-pago-head">
-                  <div><strong>{c.nombre}</strong><span className="muted small"> · <code>{c.prefijo}…</code> · {(c.scopes || []).join(", ")}{c.vence_at ? ` · vence ${fecha(c.vence_at)}` : ""} · {c.ultimo_uso ? `último uso ${fecha(c.ultimo_uso)}` : "sin uso"}</span></div>
-                  <div className="recibos-pago-chips">
-                    <span className={`purchasing-chip${c.entorno === "real" ? " is-sin-stock" : ""}`}>{c.entorno === "real" ? "Real" : "Prueba"}</span>
-                    {!c.activa ? <span className="purchasing-chip is-sin-stock">Desactivada</span> : vencida ? <span className="purchasing-chip is-bajo">Vencida</span> : null}
-                  </div>
-                </header>
-                <div className="recibos-botones"><button type="button" className={c.activa ? "danger-link" : "secondary"} onClick={() => cambiar(c)}>{c.activa ? "Desactivar" : "Reactivar"}</button></div>
-              </article>
-            );
-          })}
-        </div>
-      </Estado>
     </div>
   );
 }

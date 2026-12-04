@@ -769,6 +769,18 @@ main .metric:hover, main .channel-card:hover, main .unit-card:hover, main .histo
 .local-info{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;margin-left:10px;vertical-align:middle}
 .local-chip{display:inline-flex;gap:4px;align-items:center;font-size:var(--fs-xs);padding:2px 8px;border-radius:99px;background:var(--color-bg-soft);color:var(--color-text-dark);border:0}
 .local-chip small{color:var(--brand-gray)}
+button.local-dollar{font:inherit;font-size:var(--fs-xs);cursor:pointer}
+button.local-dollar:hover,button.local-dollar[aria-expanded="true"]{background:var(--color-border-light)}
+button.local-dollar:focus-visible{outline:2px solid var(--color-focus-border);outline-offset:2px}
+.dollar-day{position:fixed;top:64px;right:16px;z-index:60;width:min(300px,calc(100vw - 32px));display:grid;gap:10px;padding:14px;border-radius:12px;background:var(--color-panel-bg);color:var(--color-text-dark);border:1px solid var(--color-border);box-shadow:0 12px 32px rgba(0,0,0,.18)}
+.dollar-day-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dollar-day-field{display:grid;gap:4px;font-size:var(--fs-xs);color:var(--color-text-body)}
+.dollar-day-field input{min-height:38px;padding:6px 10px;border-radius:8px;border:1px solid var(--color-border-input);background:var(--color-input-bg);color:var(--color-text-dark);font:inherit}
+.dollar-day-result{min-height:44px}
+.dollar-day-result p{margin:0}
+.dollar-day-rate{font-size:1.6rem;font-weight:700;color:var(--color-text-dark)}
+.dollar-day-missing{font-weight:600;color:var(--color-amber-text)}
+.dollar-day-foot{margin:0}
 .local-add{cursor:pointer}
 .local-form{display:inline-flex;gap:6px;align-items:center}
 .local-form input{padding:2px 8px;font-size:var(--fs-sm);width:130px}

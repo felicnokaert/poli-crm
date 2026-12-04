@@ -3443,7 +3443,9 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   /* 03/12 (QA): también las subpestañas de Mercado Libre (a 360 px «Lo que preguntan» quedaba cortada) y los filtros de
      estado de Automatizaciones («Pendiente» quedaba afuera) y las pestañas de Depósito (Stock hoy · Contar · Dosificar ·
      Tambores y máquinas). */
-  .ml-subtabs, .segmented.automation-status, .segmented.section-tabs { flex-wrap: wrap !important; overflow-x: visible !important; row-gap: 6px; max-width: 100%; -webkit-mask-image: none; mask-image: none; }
+  /* 04/12 (QA): Ventas (Ventas · Deudores · Mostrador · Ajustes de ventas) quedaba cortada a 390 y 360 px y Prospección
+     (Hoy · Prospectos · Mensajes · Ajustes) a 360 px. */
+  .ml-subtabs, .segmented.automation-status, .segmented.section-tabs, .segmented.sales-tabs, .segmented.prospect-tabs { flex-wrap: wrap !important; overflow-x: visible !important; row-gap: 6px; max-width: 100%; -webkit-mask-image: none; mask-image: none; }
 }
 
 /* 02/12 Guía rápida por perfil (src/QuickTour.jsx): globo paso a paso que señala el elemento real. */

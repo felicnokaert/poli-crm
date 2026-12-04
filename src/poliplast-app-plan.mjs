@@ -87,31 +87,32 @@ export const FUTURE_MODULES = {
 // el permiso de administrador (Stock → columnas Costo/Margen y «Productos y kits»), nunca por rol.
 // Ojo: esto ordena lo que muestra la app; lo que protege los datos de verdad son las reglas de la base (RLS).
 // 03/12: «tambores» (Stock → Tambores y máquinas) es permiso: Expedición, depósito, Gerencia y administradores.
+// «pdf» (04/12): Editor de PDF, de fábrica para la oficina (todos menos Expedición).
 // «rrhh» (3/12, Felipe): OCULTO de fábrica para todos los perfiles; un administrador lo suma a mano en «Qué ve» (Karen, Diego) y la base decide quién es lector de RRHH.
 const ALL = null;
 export const ROLES = [
   { id: 'admin', label: 'Administrador', modules: ALL },
   {
     id: 'gerencia', label: 'Gerencia',
-    modules: ['dashboard', 'gerencia', 'sales', 'quoter', 'clients', 'map', 'radar', 'productos', 'mercadolibre', 'shopify', 'stock', 'tambores', 'entregas', 'etiquetas', 'recibos', 'facturacion', 'compras', 'gastos', 'tasks', 'academy'],
+    modules: ['dashboard', 'gerencia', 'sales', 'quoter', 'clients', 'map', 'radar', 'productos', 'mercadolibre', 'shopify', 'stock', 'tambores', 'entregas', 'etiquetas', 'recibos', 'facturacion', 'compras', 'gastos', 'tasks', 'academy', 'pdf'],
   },
   {
     id: 'jefe_ventas', label: 'Jefe de ventas',
-    modules: ['dashboard', 'sales', 'quoter', 'clients', 'map', 'radar', 'productos', 'mercadolibre', 'shopify', 'entregas', 'tasks', 'academy', 'settings'],
+    modules: ['dashboard', 'sales', 'quoter', 'clients', 'map', 'radar', 'productos', 'mercadolibre', 'shopify', 'entregas', 'tasks', 'academy', 'settings', 'pdf'],
   },
   {
     id: 'comercial', label: 'Comercial',
-    modules: ['dashboard', 'sales', 'quoter', 'clients', 'map', 'radar', 'productos', 'mercadolibre', 'shopify', 'entregas', 'tasks', 'academy', 'settings'],
+    modules: ['dashboard', 'sales', 'quoter', 'clients', 'map', 'radar', 'productos', 'mercadolibre', 'shopify', 'entregas', 'tasks', 'academy', 'settings', 'pdf'],
   },
   {
     id: 'administrativo', label: 'Administrativo',
-    modules: ['dashboard', 'clients', 'recibos', 'facturacion', 'compras', 'gastos', 'stock', 'entregas', 'tasks', 'settings'],
+    modules: ['dashboard', 'clients', 'recibos', 'facturacion', 'compras', 'gastos', 'stock', 'entregas', 'tasks', 'settings', 'pdf'],
   },
   {
     id: 'deposito', label: 'Jefe de depósito',
     // 02/12: Gerencia solo con la pestaña Reclamos (el resto de Gerencia arranca apagado, ver OPT_IN).
     // 02/12 (testeo por perfil): + Depósito 3D (lo arma y mueve el depósito; el stock no se edita).
-    modules: ['dashboard', 'gerencia', 'stock', 'deposito3d', 'tambores', 'entregas', 'etiquetas', 'conteo', 'dosificado', 'tasks', 'academy', 'settings'],
+    modules: ['dashboard', 'gerencia', 'stock', 'deposito3d', 'tambores', 'entregas', 'etiquetas', 'conteo', 'dosificado', 'tasks', 'academy', 'settings', 'pdf'],
   },
   {
     id: 'expedicion', label: 'Expedición',

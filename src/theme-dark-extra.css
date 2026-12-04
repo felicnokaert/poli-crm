@@ -253,3 +253,21 @@
   :root:not([data-theme="light"]) .logistics-tile:hover { border-color: rgba(255, 107, 112, .45); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
   :root:not([data-theme="light"]) .logistics-tile-icon { background: rgba(255, 107, 112, .14); color: #ff8a8f; }
 }
+
+/* 04/12: Editor de PDF. Lo que va SOBRE la página del PDF (tapar, texto, firma) sigue blanco y negro como el papel. */
+:root[data-theme="dark"] .pdfed-item.is-cover, :root[data-theme="dark"] .pdfed-mini.is-cover { background: #fff; }
+:root[data-theme="dark"] .pdfed-item-text { color: #000; }
+:root[data-theme="dark"] .pdfed-pad { background: #fff; }
+:root[data-theme="dark"] .pdfed-sign { background: #fff; }
+:root[data-theme="dark"] .pdfed-note { background: #3a2f17; color: #f3d28b; }
+:root[data-theme="dark"] .pdfed-thumb { border-color: #343438; }
+:root[data-theme="dark"] .pdfed-modal { background: rgba(0, 0, 0, .7); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pdfed-item.is-cover, :root:not([data-theme="light"]) .pdfed-mini.is-cover { background: #fff; }
+  :root:not([data-theme="light"]) .pdfed-item-text { color: #000; }
+  :root:not([data-theme="light"]) .pdfed-pad { background: #fff; }
+  :root:not([data-theme="light"]) .pdfed-sign { background: #fff; }
+  :root:not([data-theme="light"]) .pdfed-note { background: #3a2f17; color: #f3d28b; }
+  :root:not([data-theme="light"]) .pdfed-thumb { border-color: #343438; }
+  :root:not([data-theme="light"]) .pdfed-modal { background: rgba(0, 0, 0, .7); }
+}

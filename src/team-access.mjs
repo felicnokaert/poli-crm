@@ -19,7 +19,7 @@ export const childKey = (module, label) => {
 // 03/12: «tambores» y «fichero» también (antes iban por una lista fija en App.jsx y no figuraban en «Qué ve»).
 // 03/12 (Felipe: «sacá los candados»): Prospección también (antes «solo Felipe» por código).
 // 03/12: RADAR también (una cuenta sin perfil no lo ve; lo traen Gerencia, Jefe de ventas y Comercial).
-export const NEW_MODULES = new Set(['gerencia', 'etiquetas', 'conteo', 'dosificado', 'recibos', 'facturacion', 'compras', 'gastos', 'deposito3d', 'tambores', 'prospecting', 'radar']);
+export const NEW_MODULES = new Set(['gerencia', 'etiquetas', 'conteo', 'dosificado', 'recibos', 'facturacion', 'compras', 'gastos', 'deposito3d', 'tambores', 'prospecting', 'radar', 'pdf']);
 
 // 03/12 (Felipe: «no me pongas el candado; habilito el módulo según lo que le sirva a cada uno»): lo que antes era
 // «solo Felipe» ya no tiene candado: arranca OCULTO para todos (también para los otros administradores) y se habilita

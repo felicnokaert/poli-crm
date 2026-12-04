@@ -4442,6 +4442,56 @@ a.cobros-link { text-decoration: none; }
 .pdfed-mini.is-cover { background: #fff; outline: 1px dashed #9ca3af; }
 .pdfed-mini.is-text { background: #2563eb33; border-radius: 2px; }
 .pdfed-mini img { width: 100%; height: 100%; display: block; }
+/* 04/12 (2.ª tanda) · Editor de PDF: esquinas, giro, mm, seleccionar texto y guardar como imagen. */
+.pdfed-handle { right: auto; bottom: auto; }
+.pdfed-handle.is-nw { left: -11px; top: -11px; cursor: nwse-resize; }
+.pdfed-handle.is-ne { right: -11px; top: -11px; left: auto; cursor: nesw-resize; }
+.pdfed-handle.is-sw { left: -11px; bottom: -11px; top: auto; cursor: nesw-resize; }
+.pdfed-handle.is-se { right: -11px; bottom: -11px; left: auto; top: auto; cursor: nwse-resize; }
+.pdfed-handle::after { content: ""; position: absolute; inset: -10px; border-radius: 50%; }
+@media (pointer: coarse) {
+  .pdfed-handle { width: 28px; height: 28px; }
+  .pdfed-handle.is-nw { left: -14px; top: -14px; }
+  .pdfed-handle.is-ne { right: -14px; top: -14px; }
+  .pdfed-handle.is-sw { left: -14px; bottom: -14px; }
+  .pdfed-handle.is-se { right: -14px; bottom: -14px; }
+}
+.pdfed-item { overflow: visible; }
+.pdfed-item.is-image, .pdfed-item.is-pdf { overflow: visible; }
+.pdfed-item:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.pdfed-selected-help { flex: 1 1 100%; margin: 0; }
+.pdfed-mm { width: 116px; }
+.pdfed-mm-input { display: flex; align-items: center; gap: 6px; }
+.pdfed-mm-input input { width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
+.pdfed-mm-input > span { color: var(--color-text-muted); font-size: var(--fs-sm); }
+.pdfed .secondary.is-on, .pdfed-modal .secondary.is-on { border-color: #2563eb; color: #1d4ed8; }
+.pdfed-color { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--fs-sm); color: var(--color-text-muted); font-weight: 600; }
+.pdfed-color input { width: 44px; height: 36px; padding: 2px; border: 1px solid var(--color-border-input); border-radius: var(--radius-md); background: #fff; cursor: pointer; }
+.pdfed-textbar { display: grid; gap: 10px; align-items: stretch; }
+.pdfed-textbar p { margin: 0; }
+.pdfed-replace { align-items: end; }
+.pdfed-replace .pdfed-field { flex: 1 1 220px; }
+.pdfed-stage.is-text-mode { cursor: text; }
+.pdfed-textlayer { position: absolute; inset: 0; z-index: 3; touch-action: none; cursor: text; }
+.pdfed-word { position: absolute; border-radius: 2px; background: #2563eb12; pointer-events: none; }
+.pdfed-word.is-chosen { background: #2563eb59; outline: 1px solid #2563eb; }
+.pdfed-band { position: absolute; border: 1px solid #2563eb; background: #2563eb1f; pointer-events: none; }
+.pdfed-format { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pdfed-format legend { padding: 0; margin-bottom: 6px; font-size: var(--fs-sm); font-weight: 600; color: var(--color-text-muted); }
+.pdfed-format-opt { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); cursor: pointer; font-weight: 600; font-size: var(--fs-sm); }
+.pdfed-format-opt input { width: 18px; height: 18px; margin: 0; accent-color: var(--brand-red); }
+.pdfed-format-opt.is-on { border-color: var(--brand-red); background: #ed1c240f; }
+.pdfed-format-opt:has(input:focus-visible) { outline: 2px solid var(--brand-red); outline-offset: 2px; }
+.pdfed-modal-card.is-wide { width: min(100%, 720px); }
+.pdfed-pick { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; max-height: 60vh; overflow: auto; }
+.pdfed-pick-btn { width: 100%; display: grid; gap: 6px; justify-items: center; padding: 8px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: #eceeed; cursor: pointer; }
+.pdfed-pick-btn:hover, .pdfed-pick-btn:focus-visible { border-color: var(--brand-red); }
+.pdfed-pick-btn canvas { max-width: 100%; height: auto; background: #fff; box-shadow: 0 1px 4px #0000002e; }
+@media (max-width: 700px) {
+  .pdfed-tools .secondary, .pdfed-tools .primary, .pdfed-tools .pdfed-file { flex: 1 1 calc(33% - 6px); justify-content: center; padding: 10px 6px; font-size: var(--fs-sm); }
+  .pdfed-selected .pdfed-row .secondary { min-width: 48px; justify-content: center; }
+  .pdfed-mm { width: calc(50% - 6px); }
+}
 /* Compras → Proveedores, Comparar y Buscar nuevos (4/12) */
 .compras-tabs { align-self: flex-start; max-width: 100%; overflow-x: auto; }
 .suppliers .purchase-head { align-items: flex-start; gap: 10px; flex-wrap: wrap; }

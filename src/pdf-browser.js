@@ -1,6 +1,7 @@
 // Editor de PDF: lo que necesita el navegador (dibujar páginas con pdfjs, guardar recientes y firmas en ESTE equipo).
 // Nada sale del navegador: ni los PDF, ni las firmas, ni los recientes.
 import * as pdfjsLib from "pdfjs-dist";
+import { textWords } from "./pdf-editor.mjs";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).href;
 
@@ -59,8 +60,8 @@ export async function fileBytes(file) {
   return new Uint8Array(await file.arrayBuffer());
 }
 
-export function downloadBytes(bytes, name) {
-  const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+export function downloadBytes(bytes, name, type = "application/pdf") {
+  const url = URL.createObjectURL(new Blob([bytes], { type }));
   const link = document.createElement("a");
   link.href = url;
   link.download = name;
@@ -128,4 +129,84 @@ export async function addRecent({ name, bytes }) {
 }
 export async function removeRecent(id) {
   try { await run("readwrite", (store) => store.delete(id)); return true; } catch { return false; }
+}
+
+// Palabras de una página (para «Seleccionar texto»), en fracciones de la página como se ve. Vacío si es una foto.
+let wordCtx = null;
+export async function pageWords(doc, index, rotation) {
+  const page = await doc.getPage(index + 1);
+  const viewport = page.getViewport({ scale: 1, rotation });
+  const content = await page.getTextContent();
+  if (!wordCtx && typeof document !== "undefined") wordCtx = document.createElement("canvas").getContext("2d");
+  const measure = wordCtx ? (text, item) => {
+    const family = content.styles?.[item.fontName]?.fontFamily || "sans-serif";
+    wordCtx.font = `100px ${family}`;
+    return wordCtx.measureText(text).width;
+  } : null;
+  return textWords(content.items, { toView: (x, y) => viewport.convertToViewportPoint(x, y), viewW: viewport.width, viewH: viewport.height, measure });
+}
+
+// Una página de otro PDF para insertarla (el CAI): busca dónde hay tinta para recortar el blanco de alrededor.
+// Devuelve el recorte en puntos del PDF (para pdf-lib), la vista previa recortada y el giro que ya traía la página.
+export async function pdfPageForInsert(doc, index, { trim = true } = {}) {
+  const page = await doc.getPage(index + 1);
+  const base = page.getViewport({ scale: 1, rotation: 0 });
+  const scale = Math.min(3, 1400 / Math.max(base.width, base.height));
+  const viewport = page.getViewport({ scale, rotation: 0 });
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.floor(viewport.width));
+  canvas.height = Math.max(1, Math.floor(viewport.height));
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  await page.render({ canvas, canvasContext: ctx, viewport }).promise;
+  let x0 = 0; let y0 = 0; let x1 = canvas.width; let y1 = canvas.height;
+  if (trim) {
+    const { data, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    let minX = width; let minY = height; let maxX = -1; let maxY = -1;
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const i = (y * width + x) * 4;
+        if (data[i] < 240 || data[i + 1] < 240 || data[i + 2] < 240) {
+          if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX >= minX && maxY >= minY) {
+      const pad = Math.round(4 * scale); // 4 pt de aire
+      x0 = Math.max(0, minX - pad); y0 = Math.max(0, minY - pad);
+      x1 = Math.min(width, maxX + 1 + pad); y1 = Math.min(height, maxY + 1 + pad);
+    }
+  }
+  const out = document.createElement("canvas");
+  out.width = x1 - x0;
+  out.height = y1 - y0;
+  out.getContext("2d").drawImage(canvas, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+  // Siempre con recorte (aunque sea la página entera): así se usa la misma caja que se ve (CropBox), no la MediaBox.
+  const [vx0, , , vy1] = page.view; // [izq, abajo, der, arriba] del PDF
+  const clip = { left: vx0 + x0 / scale, right: vx0 + x1 / scale, top: vy1 - y0 / scale, bottom: vy1 - y1 / scale };
+  return { url: out.toDataURL("image/png"), ratio: out.height / out.width, clip, rotation: page.rotate || 0, pageCount: doc.numPages };
+}
+
+// Guardar como PNG o JPG: cada página del PDF ya armado, dibujada como imagen.
+export async function pdfToImages(bytes, { format = "png", dpi = 150, quality = 0.9 } = {}) {
+  const doc = await openForRender(bytes);
+  const type = format === "jpg" ? "image/jpeg" : "image/png";
+  const out = [];
+  try {
+    for (let i = 0; i < doc.numPages; i += 1) {
+      const page = await doc.getPage(i + 1);
+      const viewport = page.getViewport({ scale: dpi / 72 });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.floor(viewport.width);
+      canvas.height = Math.floor(viewport.height);
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvas, canvasContext: ctx, viewport }).promise;
+      out.push(await canvasBytes(canvas, type, quality));
+      canvas.width = 0; canvas.height = 0;
+    }
+  } finally { doc.destroy?.(); }
+  return out;
 }

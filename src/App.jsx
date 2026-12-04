@@ -1,4 +1,5 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useComisionesAccess } from "./hooks/useComisionesAccess";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { puedeEditarPlano3D } from "./logistica/plano3d-editores.mjs";
 import { useConfirm } from "./ConfirmDialog";
@@ -17,6 +18,7 @@ import { Tasks, TaskDetail, TaskForm } from "./Tasks";
 import { WhatsAppDerivations } from "./WhatsAppDerivations";
 // Cada pantalla se baja aparte y se precarga en segundo plano (ver lazy-screens.jsx): al tocar una pestaña ya está
 // en el navegador y se muestra en el acto. `{ preload: false }` = pesada u ocasional: va en la segunda tanda.
+const Comisiones = lazyNamed(() => import("./Comisiones.jsx"), "default", { preload: false });
 const TechnicalDocumentsAdmin = lazyNamed(() => import("./TechnicalDocuments"), "TechnicalDocumentsAdmin", { preload: false });
 const MapaCobertura = lazyNamed(() => import("./MapaCobertura"), "MapaCobertura", { preload: false });
 const LOGISTICS_NATIVE = new Set(["dosificado", "conteo", "etiquetas"]);
@@ -272,6 +274,8 @@ export default function App() {
     return { role: value, overrides: {}, roleChanges: roleStore.changes };
   };
   // Lo que se ve: el administrador puede «ver como» un rol o una persona; el resto ve lo suyo (rol + cambios).
+  // 04/12 (Felipe: «Comisiones únicamente en Gerencia, en su tablero»): Gerencia → Ventas → Comisiones.
+  const comisionesAllowed = useComisionesAccess(onlineConfigured && session ? supabase : null, signedEmail, myAccess.role || "");
   const previewAccess = useMemo(() => (isAdminUser ? accessFor(previewRole) : myAccess), [isAdminUser, previewRole, team, myAccess, roleStore.changes, ownerTools]);
   // Inicio adaptable: una tarjeta aparece si la persona ve su módulo y el rol que se está mirando también.
   // 02/12: «entregas-parciales» es el submódulo de Entregas (la tarjeta de pendientes viejos de Inicio).
@@ -1276,6 +1280,7 @@ export default function App() {
             resumen: () => wait("Cargando…", <GerenciaResumen supabase={live} bajosMinimo={veMinimos ? bajosMinimo : null} show={{ ventas: sees("sales"), saldos: sees("facturacion"), tesoreria: sees("recibos"), stock: veMinimos }} />),
             vendedores: () => wait("Cargando ventas…", <GerenciaVendedores supabase={live} />),
             ranking: () => wait("Cargando ranking…", <ProductRanking supabase={live} isAdmin={stockAdmin} />),
+            comisiones: () => (live ? <Suspense fallback={<Splash text="Cargando comisiones…" />}><Comisiones supabase={live} email={String(session?.user?.email || "")} /></Suspense> : offline),
             saldos: () => (demo ? <DemoModule id="facturacion" access={previewAccess} /> : wait("Cargando saldos…", <GerenciaSaldos supabase={live} />)),
             tesoreria: () => (demo ? <DemoModule id="recibos" access={previewAccess} /> : wait("Cargando tesorería…", <GerenciaTesoreria supabase={live} />)),
             terceros: () => (demo ? <DemoModule id="recibos" access={previewAccess} /> : wait("Cargando…", <GerenciaTerceros supabase={live} />)),
@@ -1293,7 +1298,7 @@ export default function App() {
             condiciones: () => (live ? wait("Cargando condiciones…", <PriceAdmin supabase={live} who={String(session?.user?.email || "")} clients={data.clients} sections={["motor", "pagos", "minimos", "lote"]} initialSection="motor" />) : offline),
           };
           const canPricesHere = stockAdmin || accessAllows(previewAccess, "quoter", "Precios y condiciones");
-          return wait("Cargando gerencia…", <Gerencia tabs={gerenciaTabsFor(previewAccess, viewAllowed, { canPrices: canPricesHere })} renderers={renderers} />);
+          return wait("Cargando gerencia…", <Gerencia tabs={gerenciaTabsFor(previewAccess, viewAllowed, { canPrices: canPricesHere, canComisiones: comisionesAllowed })} renderers={renderers} />);
         })()}
         {view === "radar" && (
           <Suspense fallback={<Splash text="Cargando RADAR…" />}>

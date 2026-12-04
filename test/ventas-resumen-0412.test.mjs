@@ -82,3 +82,11 @@ test('Inicio, mercadería sin retirar: cada comercial ve solo SUS clientes; admi
   assert.deepEqual(names(clientesParaInicio(clientes, { email: 'felipe@grupopoliplast.com.ar', todos: true, dir, porCliente })), ['a', 'b', 'c', 'd']);
   assert.deepEqual(names(clientesParaInicio(clientes, { email: '', dir, porCliente })), [], 'sin mail no muestra nada ajeno');
 });
+
+import { gerenciaTabsFor as tabsFor0412 } from '../src/gerencia-tabs.mjs';
+test('Comisiones vive solo en Gerencia → Ventas y solo para quien puede verlas', () => {
+  const access = { role: 'admin' };
+  const partsOf = (opts) => (tabsFor0412(access, null, opts).find((t) => t.id === 'ventas')?.parts || []).map((p) => p.id);
+  assert.ok(partsOf({ canComisiones: true }).includes('comisiones'));
+  assert.ok(!partsOf({ canComisiones: false }).includes('comisiones'));
+});

@@ -2,6 +2,7 @@ import { CustomerBasePanel } from "./CustomerBasePanel.jsx";
 import { BcraStatus } from "./BcraStatus.jsx";
 import { CobranzaHistorial } from "./CobranzaReclamos.jsx";
 import { ClientMemory } from "./ClientMemory.jsx";
+import { ClientSellers } from "./ClientSellers.jsx";
 import { PURCHASE_STATES, clientPurchaseState, ivaLabel } from "./contabilium-clients.mjs";
 import { arToday } from "./ar-date.mjs";
 import { MissingEmailNotice } from "./ClientEmails.jsx";
@@ -41,6 +42,8 @@ export function ClientDetail({
   onDelete,
   supabase,
   allClients,
+  canAssignSellers = false,
+  signedEmail = "",
 }) {
   useModalEscape(onClose);
   const [editing, setEditing] = useState(false);
@@ -450,6 +453,7 @@ export function ClientDetail({
               </article>
             </div>
             <MissingEmailNotice client={client} supabase={supabase} onSave={onSave} />
+            <ClientSellers supabase={supabase} client={client} canEdit={canAssignSellers} who={signedEmail} />
             <BcraStatus cuit={client.cuit} supabase={supabase} />
             <CobranzaHistorial supabase={supabase} client={client} />
             <ClientMemory supabase={supabase} cuit={client.cuit || ""} name={client.legalName || client.company || ""} otherName={client.legalName ? client.company || "" : ""} client={client} />

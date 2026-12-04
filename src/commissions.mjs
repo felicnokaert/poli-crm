@@ -19,6 +19,14 @@ export const SCHEME_TYPES = [['ventas', 'Por ventas cobradas'], ['fijo', 'Monto 
 export const RULE_FIELDS = [['empresa', 'Empresa (unidad de negocio)'], ['rubro', 'Familia (rubro)'], ['canal', 'Canal']];
 export const CHANNELS = [['directo', 'Directo'], ['ml', 'Mercado Libre'], ['shopify', 'Shopify']];
 export const STALE_DAYS = 3;
+// 4/12 (Felipe): quién NO es comercial (no comisiona por ventas ni cuenta como vendedor): Nahuel (27102, administración)
+// y Francisco (18003, factura POLIOCHO 0003). Lo usan Comisiones y Gerencia (DEFAULT_SELLER_OVERRIDES).
+export const NO_COMERCIALES = new Set(['27102', '18003']);
+/** ¿El esquema es de un comercial? Los de «Por ventas» de quien no es comercial no se muestran en Ventas → Comisiones. */
+/** 4/12 (Felipe: «que en la vista del vendedor se vea qué % de lo que vendió ya está cobrado»): cobrado del mes ÷
+ *  facturado del mes (null sin facturado). */
+export const cobradoPct = (totals = {}) => (Number(totals.facturado) > 0 ? Math.min(100, Math.round((Math.max(0, Number(totals.cobradoMes) || 0) / Number(totals.facturado)) * 100)) : null);
+export const isCommercialScheme = (scheme = {}) => scheme.tipo !== 'ventas' || !(scheme.vendedores || []).length || (scheme.vendedores || []).some((id) => !NO_COMERCIALES.has(String(id)));
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 // Renglones que no son venta (no comisionan nunca) y servicios (comisionan salvo excluir_servicios).
 const NOT_SALE = /\b(impuesto|imp\.? ?interno|percepcion|percepciones|retencion|retenciones|interes|intereses|recargo|recargos|flete|fletes|envio|envios|cheque|redondeo|gasto|gastos)\b/;

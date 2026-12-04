@@ -96,12 +96,12 @@ test('permisos: Gastos lo ven administrativo y gerencia, no comerciales ni exped
   assert.equal(accessAllows({}, 'gastos'), false); // cuenta sin perfil
 });
 
-test('Gerencia → Ganancia: la ve el perfil Gerencia; la neta pide Gastos', () => {
-  assert.ok(GERENCIA_TABS.some((tab) => tab.id === 'ganancia'));
+test('04/12: Ganancia se fusionó con Canales (una sola vista); la ve el perfil Gerencia', () => {
+  assert.ok(!GERENCIA_TABS.some((tab) => tab.id === 'ganancia'));
   const tabs = gerenciaTabsFor({ role: 'gerencia' });
-  const ganancia = tabs.find((tab) => tab.id === 'ganancia');
-  assert.deepEqual(ganancia.parts.map((part) => part.id), ['ganancia-bruta', 'ganancia-neta']);
-  assert.equal(gerenciaTabsFor({ role: 'deposito' }).some((tab) => tab.id === 'ganancia'), false);
+  const canales = tabs.find((tab) => tab.id === 'canales');
+  assert.equal(canales.parts[0].id, 'canales');
+  assert.equal(gerenciaTabsFor({ role: 'deposito' }).some((tab) => tab.id === 'canales'), false);
 });
 
 test('migración de gastos: RLS estricta, bucket privado y sin expedición', () => {

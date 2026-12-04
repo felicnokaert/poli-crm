@@ -9,7 +9,8 @@
 // - El renglón «IMPUESTO INTERNO» de las COT no es venta (isInternalTaxLine). Las notas de crédito restan (signo).
 // - Lo que no tiene costo, o tiene un costo que no cierra (más del doble de lo vendido o 11 veces menos), NO entra en
 //   la ganancia: se cuenta aparte para que se vea cuánto falta. Nunca se cuenta como 0.
-import { isNotSale, nonProductKind } from './non-product.mjs';
+import { nonProductKind } from './non-product.mjs';
+import { isGerenciaExcluded } from './gerencia-vendedores.mjs';
 import { isDraftComprobante } from './contabilium-draft.mjs';
 import { costForItem, normSku, skusOfItem } from './sku-cost.mjs';
 import { canalOf, CANALES, companyName } from './gerencia-model.mjs';
@@ -91,7 +92,8 @@ export const SERVICE_FAMILY = 'Servicios y envíos';
 export function periodProfit({ comprobantes = [], items = [], costs = new Map(), rate = 0, rates = { bySku: new Map(), overall: {} }, families = new Map(), shopifyFee = 0, marked = null, stockFamilies = new Map() } = {}) {
   const linesOf = new Map();
   for (const item of items) {
-    if (isNotSale(item, marked)) continue; // impuesto interno y ajustes: no son venta
+    // 04/12: impuesto interno, ajustes, envíos, fletes e intereses no son venta (Gerencia, misma regla que comisiones).
+    if (isGerenciaExcluded(item, marked)) continue;
     const key = `${item.company}|${item.comprobante_id}`;
     if (!linesOf.has(key)) linesOf.set(key, []);
     linesOf.get(key).push(item);

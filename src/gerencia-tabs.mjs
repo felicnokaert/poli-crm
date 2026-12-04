@@ -9,12 +9,13 @@ import { accessAllows } from './team-access.mjs';
 // semana» (son personales), sin órdenes de compra ni «Se termina», y Canales solo con números. Nueva pestaña Equipo.
 // Los rótulos de las pestañas son los permisos («gerencia.<rótulo>»): no cambiarlos sin migrar los permisos guardados.
 export const GERENCIA_TABS = [
-  { id: 'resumen', label: 'Resumen', hint: 'Los números clave de la empresa, de un vistazo.', parts: [
+  { id: 'resumen', label: 'Resumen', hint: 'Los números clave de la empresa, de un vistazo (dólares sin IVA).', parts: [
     { id: 'resumen', label: 'Resumen', needs: '' },
   ] },
-  { id: 'ventas', label: 'Ventas', hint: 'Ventas por vendedor y comparación entre dos períodos (Contabilium, sin IVA).', parts: [
+  // 04/12 (Felipe: «la respuesta clara y acotada»): sin «Comparación» por ahora; Por vendedor en dólares netos, por razón
+  // social, con el % de cumplimiento del objetivo.
+  { id: 'ventas', label: 'Ventas', hint: 'Cuánto vendió cada vendedor en cada razón social (dólares sin IVA) y cuánto cumplió del objetivo.', parts: [
     { id: 'vendedores', label: 'Por vendedor', needs: 'sales' },
-    { id: 'comparacion', label: 'Comparación', needs: 'sales' },
     { id: 'ranking', label: 'Ranking de productos', needs: 'sales' },
   ] },
   { id: 'administracion', label: 'Administración', hint: 'Quién nos debe, cuánta plata hay en cada cuenta y lo de MASTIN y SERCOB.', parts: [
@@ -25,33 +26,21 @@ export const GERENCIA_TABS = [
   { id: 'compras-y-stock', label: 'Compras y stock', hint: 'Tambores y máquinas: stock contado, Contabilium, costo y precio.', parts: [
     { id: 'tambores', label: 'Tambores y máquinas', needs: 'stock' },
   ] },
-  { id: 'canales', label: 'Canales', hint: 'Cuánto vende cada canal en 30 días, el TACoS y lo que queda.', parts: [
-    { id: 'canales', label: 'Canales', needs: 'mercadolibre' },
+  // 04/12 (Felipe): Ganancia se fusionó con Canales: una sola vista (USD sin IVA) con filtro «Ver por» canal, empresa o
+  // familia, la neta con gastos y el TACoS de Mercado Libre. Ya no hay pestaña «Ganancia» (gerencia.ganancia).
+  { id: 'canales', label: 'Canales', hint: 'Cuánto se vendió y cuánto quedó, por canal, empresa o familia (dólares sin IVA).', parts: [
+    { id: 'canales', label: 'Ventas y ganancia', needs: 'sales' },
     // 02/12 (Felipe): «Stock y ganancia» de Mercado Libre pasó acá (todas las publicaciones, con filtros).
-    { id: 'ganancia-ml', label: 'Ganancia ML', needs: 'mercadolibre' },
+    { id: 'ganancia-ml', label: 'Por publicación (ML)', needs: 'mercadolibre' },
   ] },
   // 03/12 (Felipe: «RADAR, para Gerencia dentro de Canales, no un módulo aparte»): la parte «Canales» muestra abajo el
-  // resumen de RADAR (las 5 mejores de Mercado Libre, Shopify y venta directa, src/Radar.jsx RadarResumen) según los
-  // canales del RADAR que trae el perfil (radar.ml / radar.shopify / radar.directa); «Ver todo» abre el módulo RADAR.
-  // Ya no hay pestaña «Radar ML» (gerencia.radar-ml): si quedó guardada en module_access no hace nada.
-  // 02/12 (Felipe: «formular la ganancia real»): bruta (venta − costo del sistema − comisión y envío) y neta (− gastos).
-  { id: 'ganancia', label: 'Ganancia', hint: 'Lo que queda de cada venta (USD sin IVA): bruta con el costo del sistema y neta con los gastos del mes.', parts: [
-    { id: 'ganancia-bruta', label: 'Bruta', needs: 'sales' },
-    { id: 'ganancia-neta', label: 'Neta (con gastos)', needs: 'gastos' },
-  ] },
-  { id: 'equipo', label: 'Equipo', hint: 'Cuánto hizo cada persona en el período (base para RRHH).', parts: [
+  // resumen de RADAR según los canales del RADAR que trae el perfil; «Ver todo» abre el módulo RADAR.
+  // 04/12 (Felipe): Equipo deja SOLO a los preparadores de expedición. Reclamos de Mercado Libre y Comisiones salen de
+  // Gerencia (Reclamos sigue en Etiquetas; Comisiones pasó a Ventas como última pestaña).
+  { id: 'equipo', label: 'Equipo', hint: 'Preparadores de expedición: envíos, unidades y reclamos suyos en el período.', parts: [
     { id: 'equipo', label: 'Equipo', needs: '' },
   ] },
-  { id: 'reclamos', label: 'Reclamos', hint: 'Reclamos de Mercado Libre por publicación y por mes, y de quién fue (el reporte de Logística).', parts: [
-    { id: 'reclamos', label: 'Reclamos', needs: 'etiquetas' },
-  ] },
-  // 02/12 v3 (Felipe): Condiciones se mudó de Stock a Gerencia. Además del submódulo, pide el permiso de precios
-  // (administrador o «Cotizador → Precios y condiciones»), el mismo que pedía en Stock.
-  // 03/12 (Felipe): comisiones y variables. Además del submódulo, lo ven solo felipe@, juan@, david@, el perfil Gerencia y
-  // los lectores de RRHH (canComisiones; la base lo vuelve a frenar con RLS). Nunca comerciales.
-  { id: 'comisiones', label: 'Comisiones', hint: 'Cuánto cobra cada uno: se paga lo que ya está cobrado; lo pendiente pasa al mes siguiente.', parts: [
-    { id: 'comisiones', label: 'Comisiones', needs: '', comisiones: true },
-  ] },
+  // 02/12 v3 (Felipe): Condiciones se mudó de Stock a Gerencia. Además del submódulo, pide el permiso de precios.
   { id: 'condiciones', label: 'Condiciones', hint: 'Calcular precio, motor de precios, formas de pago, mínimos mayoristas y cambio por lote.', parts: [
     { id: 'condiciones', label: 'Condiciones', needs: '', prices: true },
   ] },
@@ -68,11 +57,11 @@ export const GERENCIA_SUBMODULES = GERENCIA_TABS.map((tab) => tab.label);
 // tildes «gerencia.<pestaña>». Para que alguien no vea una pestaña de Gerencia, se le saca esa pestaña.
 // canPrices: administrador o «Cotizador → Precios y condiciones» (para Condiciones).
 export const roleSees = (access = {}, module, child = '') => accessAllows({ role: access.role, overrides: {}, roleChanges: access.roleChanges }, module, child);
-export function gerenciaTabsFor(access, _moduleAllowed = null, { canPrices = false, canComisiones = false } = {}) {
+export function gerenciaTabsFor(access, _moduleAllowed = null, { canPrices = false } = {}) {
   if (!accessAllows(access, 'gerencia')) return [];
   return GERENCIA_TABS
     .filter((tab) => accessAllows(access, 'gerencia', tab.label))
-    .map((tab) => ({ ...tab, parts: tab.parts.filter((part) => (!part.prices || canPrices) && (!part.comisiones || canComisiones) && (!part.needs || roleSees(access, part.needs))) }))
+    .map((tab) => ({ ...tab, parts: tab.parts.filter((part) => (!part.prices || canPrices) && (!part.needs || roleSees(access, part.needs))) }))
     .filter((tab) => tab.parts.length > 0);
 }
 

@@ -115,7 +115,7 @@ test('Reclamos: los chips de «De quién fue» y de causa filtran la lista (un t
   } finally { cleanup(); }
 });
 
-test('Ventas → Por vendedor con la función de la base: no baja comprobantes ni renglones, y Francisco va a «Otros»', async () => {
+test('Ventas → Por vendedor con la función de la base (04/12): no baja comprobantes ni renglones, Francisco va a «Otros» y Mercado Libre aparte', async () => {
   const { GerenciaVendedores } = await loadJsxModule('src/Gerencia.jsx');
   const { forget } = await import('../src/read-pages.mjs');
   const { resetGerenciaRpc } = await import('../src/gerencia-data.js').catch(() => ({}));
@@ -126,16 +126,17 @@ test('Ventas → Por vendedor con la función de la base: no baja comprobantes n
     rpc: async (name) => {
       asked.push(`rpc:${name}`);
       if (name === 'gerencia_ventas') return { data: [
-        { company: 'POLIPLAST', pv: '0006', vendedor: '25011', canal: 'directo', comprobantes: 2, usd: 100, ars: 150000, sin_detalle: 0 },
-        { company: 'POLIOCHO', pv: '0003', vendedor: '25011', canal: 'shopify', comprobantes: 1, usd: 20, ars: 30000, sin_detalle: 0 },
-        { company: 'POLIPLAST', pv: '0006', vendedor: '18003', canal: 'directo', comprobantes: 3, usd: 500, ars: 700000, sin_detalle: 0 },
         { company: 'POLIPLAST', pv: '0010', vendedor: 'ml', canal: 'ml', comprobantes: 9, usd: 300, ars: 450000, sin_detalle: 0 },
       ], error: null };
-      if (name === 'gerencia_vendedores_clientes') return { data: [{ vendedor: '25011', clientes: 2 }], error: null };
+      if (name === 'gerencia_ventas_clientes') return { data: [
+        { company: 'POLIPLAST', vendedor: '25011', cliente_key: 'cuit:30111111111', cliente: 'A', unidad: 'Resinplast', familia: 'RESINPLAST', comprobantes: 2, usd: 100 },
+        { company: 'POLIOCHO', vendedor: '25011', cliente_key: 'cuit:30222222222', cliente: 'B', unidad: '', familia: '', comprobantes: 1, usd: 20 },
+        { company: 'POLIPLAST', vendedor: '18003', cliente_key: 'cuit:30333333333', cliente: 'C', unidad: '', familia: '', comprobantes: 3, usd: 500 },
+      ], error: null };
       return { data: [{ email: 'brenda@grupopoliplast.com.ar', full_name: 'Brenda' }], error: null };
     },
     from(table) {
-      const chain = { select: (cols) => { asked.push(`${table}:${cols}`); return chain; }, eq: () => chain, order: () => chain, gte: () => chain, lte: () => chain, range: () => chain, like: () => chain, limit: () => chain,
+      const chain = { select: (cols) => { asked.push(`${table}:${cols}`); return chain; }, eq: () => chain, order: () => chain, gte: () => chain, lte: () => chain, range: () => chain, like: () => chain, limit: () => chain, in: () => chain,
         maybeSingle: () => Promise.resolve({ data: table === 'crm_system_status' ? { detail: { names: { 25011: 'Brenda', 18003: 'Francisco' }, emails: { 25011: 'brenda@grupopoliplast.com.ar' } } } : null, error: null }),
         then: (resolve) => resolve({ data: [], error: null }) };
       return chain;
@@ -145,11 +146,12 @@ test('Ventas → Por vendedor con la función de la base: no baja comprobantes n
     render(React.createElement(GerenciaVendedores, { supabase, today: '2026-11-20' }));
     const { waitFor } = await import('@testing-library/react');
     await waitFor(() => assert.ok(document.querySelector('.gerencia-table')));
-    assert.ok(!asked.some((entry) => /^contabilium_(items|comprobantes).*(neto|vendedor)/.test(entry)), `no baja renglones ni comprobantes: ${asked.join(' · ')}`);
-    const names = [...document.querySelectorAll('.gerencia-table tbody tr td:first-child')].map((node) => node.textContent);
-    assert.deepEqual(names, ['Brenda', 'Mercado Libre (sin vendedor)', 'Otros']);
+    assert.ok(!asked.some((entry) => /^contabilium_(items|comprobantes)/.test(entry)), `no baja renglones ni comprobantes: ${asked.join(' · ')}`);
+    const names = [...document.querySelectorAll('.gerencia-table tbody tr td:first-child strong')].map((node) => node.textContent);
+    assert.deepEqual(names, ['Brenda', 'Otros']);
     const text = document.querySelector('.gerencia-table tbody').textContent;
     assert.match(text, /USD\s*120/);
+    assert.match(document.querySelector('.gerencia-vendedores').textContent, /Mercado Libre aparte: USD\s*300/);
   } finally { cleanup(); }
 });
 
@@ -162,7 +164,8 @@ test('Comparación desde la base: mismo canal, empresa y producto que el cálcul
   const js = salesBreakdown(sales);
   // Como las devuelve gerencia_ventas: lo que no tiene renglones viene en su propia fila (sin_detalle).
   const rows = [
-    { company: 'POLIPLAST', pv: '0006', vendedor: '25011', canal: 'directo', comprobantes: 1, usd: 13, ars: 2000, sin_detalle: 0 },
+    // 04/12: el flete ya no suma en Gerencia (misma regla que comisiones).
+    { company: 'POLIPLAST', pv: '0006', vendedor: '25011', canal: 'directo', comprobantes: 1, usd: 10, ars: 1000, sin_detalle: 0 },
     { company: 'POLIOCHO', pv: '0006', vendedor: '25011', canal: 'shopify', comprobantes: 1, usd: 6, ars: 1000, sin_detalle: 0 },
     { company: 'POLIPLAST', pv: '0006', vendedor: '25011', canal: 'directo', comprobantes: 1, usd: 0, ars: 1210, sin_detalle: 1 },
   ];

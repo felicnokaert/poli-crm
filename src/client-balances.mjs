@@ -67,7 +67,9 @@ export function clientBalances(rows = [], { today = '' } = {}) {
   }
 
   const empty = () => ({ total: 0, b30: 0, b60: 0, mas: 0, clientes: 0, comprobantes: 0 });
-  const totals = { deben: { ARS: empty(), USD: empty() }, favor: { ARS: { total: 0, clientes: 0 }, USD: { total: 0, clientes: 0 } }, usdEq: 0, usdEqPartial: false, empresas: new Map(), stale: 0, legacy, compensados: { comprobantes: 0, clientes: 0, deuda: zero(), favor: zero() } };
+  const totals = { deben: { ARS: empty(), USD: empty() }, favor: { ARS: { total: 0, clientes: 0 }, USD: { total: 0, clientes: 0 } }, usdEq: 0, usdEqPartial: false, empresas: new Map(), stale: 0, legacy,
+    // 04/12 (Gerencia en dólares): lo que nos deben, al dólar de cada comprobante, sin descontar saldos a favor sueltos.
+    debenUsd: { total: 0, b30: 0, b60: 0, mas: 0, partial: false }, compensados: { comprobantes: 0, clientes: 0, deuda: zero(), favor: zero() } };
   const out = [];
   for (const client of clients.values()) {
     const byDate = (a, b) => a.fecha.localeCompare(b.fecha) || a.numero.localeCompare(b.numero);
@@ -130,7 +132,7 @@ export function clientBalances(rows = [], { today = '' } = {}) {
       }
     }
     const debe = zero(); const favor = zero(); const cot = zero();
-    let usdEq = 0; let partial = false; let days = 0; let count = 0; let stale = 0; let oldest = '';
+    let usdEq = 0; let debeUsd = 0; let partial = false; let days = 0; let count = 0; let stale = 0; let oldest = '';
     const items = [];
     for (const debt of client.debts) {
       const pending = debt.left > MIN ? debt.left : 0;
@@ -140,7 +142,7 @@ export function clientBalances(rows = [], { today = '' } = {}) {
         if (debt.days >= days) { days = debt.days; oldest = debt.fecha; }
         if (debt.stale) stale += 1;
         const usd = toUsd(pending, debt.currency, debt.tc);
-        if (usd === null) partial = true; else usdEq += usd;
+        if (usd === null) { partial = true; totals.debenUsd.partial = true; } else { usdEq += usd; debeUsd += usd; totals.debenUsd.total += usd; totals.debenUsd[bucketOf(debt.days)] += usd; }
         const bucket = totals.deben[debt.currency];
         bucket.total += pending; bucket[bucketOf(debt.days)] += pending; bucket.comprobantes += 1;
       }
@@ -163,19 +165,21 @@ export function clientBalances(rows = [], { today = '' } = {}) {
       if (favor[cur]) { totals.favor[cur].clientes += 1; totals.favor[cur].total += favor[cur]; }
     }
     totals.usdEq += usdEq; totals.usdEqPartial = totals.usdEqPartial || partial; totals.stale += stale;
-    const emp = totals.empresas.get(client.company) || { company: client.company, ARS: 0, USD: 0, cotARS: 0, cotUSD: 0, clientes: 0 };
+    const emp = totals.empresas.get(client.company) || { company: client.company, ARS: 0, USD: 0, cotARS: 0, cotUSD: 0, clientes: 0, usd: 0 };
+    emp.usd += debeUsd;
     emp.ARS += debe.ARS; emp.USD += debe.USD; emp.cotARS += cot.ARS; emp.cotUSD += cot.USD; if (debe.ARS || debe.USD) emp.clientes += 1;
     totals.empresas.set(client.company, emp);
     items.sort((a, b) => (b.pendiente > 0) - (a.pendiente > 0) || a.fecha.localeCompare(b.fecha));
-    out.push({ ajuste: { ARS: round2(ajuste.ARS), USD: round2(ajuste.USD) }, key: client.key, company: client.company, clienteId: client.clienteId, cliente: client.cliente, debe, favor, cot, usdEq: round2(usdEq), usdEqPartial: partial, days, oldest, count, stale, owes: Boolean(debe.ARS || debe.USD), hasFavor: Boolean(favor.ARS || favor.USD), items });
+    out.push({ ajuste: { ARS: round2(ajuste.ARS), USD: round2(ajuste.USD) }, key: client.key, company: client.company, clienteId: client.clienteId, cliente: client.cliente, debe, favor, cot, usdEq: round2(usdEq), debeUsd: round2(debeUsd), usdEqPartial: partial, days, oldest, count, stale, owes: Boolean(debe.ARS || debe.USD), hasFavor: Boolean(favor.ARS || favor.USD), items });
   }
   for (const cur of ['ARS', 'USD']) {
     for (const field of ['total', 'b30', 'b60', 'mas']) totals.deben[cur][field] = round2(totals.deben[cur][field]);
     totals.favor[cur].total = round2(totals.favor[cur].total);
   }
   totals.usdEq = round2(totals.usdEq);
+  for (const field of ['total', 'b30', 'b60', 'mas']) totals.debenUsd[field] = round2(totals.debenUsd[field]);
   for (const side of ['deuda', 'favor']) for (const cur of ['ARS', 'USD']) totals.compensados[side][cur] = round2(totals.compensados[side][cur]);
-  totals.empresas = [...totals.empresas.values()].sort((a, b) => (b.USD + b.ARS / 1500) - (a.USD + a.ARS / 1500));
+  totals.empresas = [...totals.empresas.values()].map((emp) => ({ ...emp, usd: round2(emp.usd) })).sort((a, b) => (b.USD + b.ARS / 1500) - (a.USD + a.ARS / 1500));
   totals.clientesDeben = out.filter((client) => client.owes).length;
   totals.clientesFavor = out.filter((client) => client.hasFavor).length;
   return { clients: out.sort((a, b) => balanceWeight(b) - balanceWeight(a)), totals };

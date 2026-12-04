@@ -35,6 +35,10 @@ export const PROSPECT_TABS = PROSPECT_GROUPS.flatMap((group) => group.tabs.map((
 // «SKU» usa el permiso de Publicaciones. «Dinero» hoy es solo Publicidad (Stock y ganancia pasó a Gerencia → Canales).
 export const ML_SECTIONS = [
   { key: 'resumen', label: 'Resumen', leaves: ['resumen'], permission: 'resumen' },
+  // 04/12: «Preguntas» = las preguntas SIN responder de las 6 cuentas, para responderlas desde la app (src/MlQuestions.jsx).
+  // Permiso mercadolibre.preguntas: de fábrica administradores y Comercial (Brenda). «Lo que preguntan» (leaf preguntas)
+  // es otra cosa: las respondidas que conviene sumar a la descripción.
+  { key: 'responder', label: 'Preguntas', leaves: ['responder'], permission: 'preguntas' },
   { key: 'publicaciones', label: 'Publicaciones', leaves: ['publicaciones', 'preguntas', 'full', 'mejorar'], permission: 'publicaciones' },
   { key: 'sku', label: 'SKU', leaves: ['sku'], permission: 'publicaciones' },
   { key: 'mercado', label: 'Mercado', leaves: ['competencia', 'tendencias'], permission: 'mercado' },
@@ -45,6 +49,7 @@ export const ML_SECTIONS = [
 ];
 export const ML_TABS = [
   t('resumen', 'Resumen'),
+  t('preguntas', 'Preguntas', 'Preguntas (responder)'),
   t('publicaciones', 'Publicaciones', 'Publicaciones (todas, lo que preguntan, Full y SKU)'),
   t('mercado', 'Mercado', 'Mercado (competencia y tendencias)'), // rótulo = clave guardada: no cambiar
   t('radar', 'RADAR'),
@@ -103,6 +108,7 @@ export const QUE_VE_INFO = {
   'tasks.rutina-cierre-del-dia': { note: 'la Rutina es de Felipe; el resto ve Cierre del día' },
   'tasks.automatizaciones': { note: `${OCULTO_ADMIN}; la Mesa de agentes además la controla la base` },
   'mercadolibre.dinero': { note: OCULTO_FELIPE },
+  'mercadolibre.preguntas': { note: 'responder las preguntas de Mercado Libre desde la app; de fábrica administradores y Comercial' },
   radar: { note: 'oportunidades de Mercado Libre, Shopify y venta directa; de fábrica Gerencia, Jefe de ventas y Comercial' },
   'radar.directa': { note: 'usa la facturación de toda la empresa: de fábrica Gerencia y Jefe de ventas; a un comercial se le tilda' },
   'stock.clasificar': { note: 'además lo controla la base' },

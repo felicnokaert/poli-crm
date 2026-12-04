@@ -6,6 +6,7 @@ import { FAMILIAS_QUIMICAS } from './catalogoApps.mjs';
 import { getPersona, getDeposito, setDeposito as setDepositoCompartido, setIdentidad } from './identidad.js';
 import './dosificado.css';
 import { withTimeout } from '../friendly-error.mjs';
+import { avisoSkuRepetido, skuRepetido } from '../sku-repetido.mjs';
 
 // Dosificado NATIVO de Poliplast App (28/11, Felipe: «una sola app, como Contabilium»). Es la misma pantalla de la app de
 // conteo (poliplast-app src/Dosificado.jsx), con la misma base y la misma lógica: guardado en vivo, kits, registros y resumen.
@@ -343,6 +344,9 @@ function Cargar({ catalogo, cfg, avisar, guardarEnCatalogo, irKits, irRegistros 
     const sku = nuevoSku.sku.trim().toUpperCase();
     const descripcion = nuevoSku.descripcion.trim();
     if (!sku || !descripcion) { avisar('Completá SKU y descripción.', true); return; }
+    // 4/12: antes el upsert pisaba en silencio un producto o kit que ya tenía ese SKU.
+    const repetido = skuRepetido(sku, catalogo);
+    if (repetido) { avisar(avisoSkuRepetido(repetido), true); return; }
     const it = { sku, descripcion, tipo: 'simple', componentes: null, activo: true };
     const { error } = await supabase.from('dosif_catalogo').upsert(it);
     if (error) { avisar('No se pudo guardar el SKU.', true); return; }
@@ -472,9 +476,9 @@ function Cargar({ catalogo, cfg, avisar, guardarEnCatalogo, irKits, irRegistros 
           <div className="dz-modal" onClick={(e) => e.stopPropagation()}>
             <h2 className="dz-h2">Producto simple nuevo</h2>
             <div className="dz-muted">Queda guardado en el catálogo para la próxima vez.</div>
-            <div><div className="dz-label">SKU</div><input className="dz-inp" value={nuevoSku.sku} onChange={(e) => setNuevoSku({ ...nuevoSku, sku: e.target.value })} autoCapitalize="characters" /></div>
+            <div><div className="dz-label">SKU</div><input className="dz-inp" value={nuevoSku.sku} aria-invalid={Boolean(skuRepetido(nuevoSku.sku, catalogo))} onChange={(e) => setNuevoSku({ ...nuevoSku, sku: e.target.value })} autoCapitalize="characters" />{skuRepetido(nuevoSku.sku, catalogo) ? <div className="dz-aviso dz-sku-repetido" role="alert">{avisoSkuRepetido(skuRepetido(nuevoSku.sku, catalogo))} Buscalo arriba y agregalo desde la lista.</div> : null}</div>
             <div><div className="dz-label">Descripción</div><input className="dz-inp" placeholder="ej: MEK en envase" value={nuevoSku.descripcion} onChange={(e) => setNuevoSku({ ...nuevoSku, descripcion: e.target.value })} /></div>
-            <button type="button" className="dz-btn dz-primary" onClick={guardarSkuNuevo}>Guardar y agregar</button>
+            <button type="button" className="dz-btn dz-primary" disabled={Boolean(skuRepetido(nuevoSku.sku, catalogo))} onClick={guardarSkuNuevo}>Guardar y agregar</button>
             <button type="button" className="dz-btn dz-secondary" onClick={() => setNuevoSku(null)}>Cancelar</button>
           </div>
         </div>
@@ -545,7 +549,6 @@ function Kits({ catalogo, avisar, guardarEnCatalogo, guardarVarios, admin, edito
 }
 
 function KitEditor({ catalogo, inicial, onCerrar, avisar, guardarEnCatalogo }) {
-  const confirm = useConfirm();
   const [sku, setSku] = useState(inicial.sku || '');
   const [descripcion, setDescripcion] = useState(inicial.descripcion || '');
   const [comps, setComps] = useState(() => (inicial.componentes && inicial.componentes.length ? inicial.componentes.map((c) => ({ ...c, kg: String(c.kg), unidad: unidadDe(c) })) : [{ sku: '', descripcion: '', kg: '', unidad: 'kg' }, { sku: '', descripcion: '', kg: '', unidad: 'kg' }]));
@@ -553,6 +556,7 @@ function KitEditor({ catalogo, inicial, onCerrar, avisar, guardarEnCatalogo }) {
   const [q, setQ, resultados] = useBusqueda(catalogo, true);
   const [guardando, setGuardando] = useState(false);
   const nQuim = comps.filter((c) => n0(c.kg) > 0).length;
+  const kitRepetido = inicial.existente ? null : skuRepetido(sku, catalogo);
 
   const setComp = (i, parche) => setComps((cs) => cs.map((c, j) => (j === i ? { ...c, ...parche } : c)));
 
@@ -562,8 +566,9 @@ function KitEditor({ catalogo, inicial, onCerrar, avisar, guardarEnCatalogo }) {
     if (!descripcion.trim()) { avisar('Poné una descripción.', true); return; }
     const limpias = comps.filter((c) => c.descripcion.trim() || c.sku.trim() || n0(c.kg) > 0);
     if (!limpias.length || limpias.some((c) => !(n0(c.kg) > 0) || !(c.descripcion.trim() || c.sku.trim()))) { avisar('Cada componente necesita nombre y cantidad.', true); return; }
-    const existente = catalogo.find((c) => c.sku === s);
-    if (!inicial.existente && existente && !await confirm('Ya existe ' + s + (existente.tipo === 'kit' ? ' como kit' : ' como producto') + '. ¿Reemplazarlo?')) return;
+    // 4/12: un kit NUEVO no puede usar un SKU que ya existe (antes ofrecía reemplazarlo). Para cambiarlo: «Editar».
+    const repetido = inicial.existente ? null : skuRepetido(s, catalogo);
+    if (repetido) { avisar(avisoSkuRepetido(repetido), true); return; }
     const it = { sku: s, descripcion: descripcion.trim(), tipo: 'kit', activo: true, componentes: limpias.map((c) => ({ sku: c.sku.trim().toUpperCase(), descripcion: c.descripcion.trim() || c.sku.trim(), kg: n0(c.kg), unidad: unidadDe(c) })) };
     setGuardando(true);
     const { error } = await supabase.from('dosif_catalogo').upsert(it);
@@ -577,7 +582,7 @@ function KitEditor({ catalogo, inicial, onCerrar, avisar, guardarEnCatalogo }) {
       <div className="dz-modal dz-modal-ancho" onClick={(e) => e.stopPropagation()}>
         <h2 className="dz-h2">{inicial.existente ? 'Editar kit' : 'Nuevo kit'}</h2>
         <div className="dz-row2">
-          <div><div className="dz-label">SKU del kit</div><input className="dz-inp" placeholder="ej: KT-740-47" value={sku} disabled={!!inicial.existente} onChange={(e) => setSku(e.target.value)} autoCapitalize="characters" /></div>
+          <div><div className="dz-label">SKU del kit</div><input className="dz-inp" placeholder="ej: KT-740-47" value={sku} disabled={!!inicial.existente} aria-invalid={Boolean(kitRepetido)} onChange={(e) => setSku(e.target.value)} autoCapitalize="characters" />{kitRepetido ? <div className="dz-aviso dz-sku-repetido" role="alert">{avisoSkuRepetido(kitRepetido)} Si es un kit, usá «Editar» en la lista.</div> : null}</div>
           <div><div className="dz-label">Descripción</div><input className="dz-inp" placeholder="ej: Poliuretano 740 kit 47 kg" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} /></div>
         </div>
         <div className="dz-label">Químicos que lleva (por cada kit)</div>
@@ -604,7 +609,7 @@ function KitEditor({ catalogo, inicial, onCerrar, avisar, guardarEnCatalogo }) {
         ))}
         <button type="button" className="dz-btn dz-secondary dz-sm" onClick={() => setComps((cs) => [...cs, { sku: '', descripcion: '', kg: '', unidad: 'kg' }])}>＋ Otro componente</button>
         <div className="dz-consumo">Químicos en la receta: <b>{nQuim}</b></div>
-        <button type="button" className="dz-btn dz-primary" disabled={guardando} onClick={guardar}>{guardando ? 'Guardando…' : 'Guardar kit'}</button>
+        <button type="button" className="dz-btn dz-primary" disabled={guardando || Boolean(kitRepetido)} onClick={guardar}>{guardando ? 'Guardando…' : 'Guardar kit'}</button>
         <button type="button" className="dz-btn dz-secondary" onClick={onCerrar}>Cancelar</button>
       </div>
     </div>

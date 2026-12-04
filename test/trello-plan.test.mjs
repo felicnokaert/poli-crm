@@ -75,3 +75,17 @@ test('si Trello falla, el error no deja ver la llave ni el token', async () => {
   const store = { select: async () => [alert({ severity: 'alta' })] };
   await assert.rejects(() => createPlan(env, http, store, now), (error) => !/secreto/.test(error.message) && /401/.test(error.message));
 });
+
+test('feriados de un solo lugar: el cron no arma plan un feriado ni un día cerrado de la empresa', async () => {
+  const feriado = fakeTrello();
+  assert.match((await createPlan(env, feriado.http, feriado.store, Date.parse('2026-12-08T12:00:00Z'))).skipped, /Inmaculada/);
+  assert.equal(feriado.calls.filter(([, path]) => path.startsWith('/1/')).length, 0);
+  const empresa = fakeTrello();
+  empresa.store.select = async (path) => (path.includes('company-days') ? [{ detail: { items: [{ fecha: '2026-10-26', nombre: 'Día del plástico', tipo: 'cerrado' }] } }] : path.startsWith('crm_system_status') ? [] : [alert({ severity: 'alta' })]);
+  assert.match((await createPlan(env, empresa.http, empresa.store, Date.parse('2026-10-26T12:00:00Z'))).skipped, /plástico/);
+  const puente = fakeTrello();
+  assert.equal((await createPlan(env, puente.http, puente.store, Date.parse('2026-12-07T12:00:00Z'))).items, 2);
+  // A mano (botón) se arma igual aunque sea feriado.
+  const forzado = fakeTrello();
+  assert.equal((await createPlan(env, forzado.http, forzado.store, Date.parse('2026-12-08T12:00:00Z'), { force: true })).items, 2);
+});

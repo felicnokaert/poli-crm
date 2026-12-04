@@ -86,3 +86,60 @@ test('el componente muestra la píldora del dólar BNA cuando el servidor respon
   assert.match(chip.getAttribute('title') || '', /Banco Nación/);
   cleanup();
 });
+
+test('dólar de un día: dice el dato o que no lo hay, sin inventar', async () => {
+  const { describeDollarDay, dollarDayUrl } = await import('../src/local-info.mjs');
+  assert.equal(dollarDayUrl('2026-12-03'), '/api/dolar?fecha=2026-12-03');
+  const hit = describeDollarDay({ fecha: '2026-12-03', found: true, rate: 1645 });
+  assert.equal(hit.ok, true);
+  assert.equal(hit.title, '$1.645');
+  const miss = describeDollarDay({ fecha: '2026-11-29', found: false, rate: null, previous: { fecha: '2026-11-28', rate: 1625 } });
+  assert.equal(miss.ok, false);
+  assert.match(miss.title, /No tenemos el dólar del 29\/11\/2026/);
+  assert.match(miss.note, /28\/11\/2026: \$1\.625/);
+  assert.match(describeDollarDay({ found: false, fecha: '2025-01-01' }).note, /No hay ningún dato/);
+  assert.equal(describeDollarDay({ error: 'Fecha inválida' }).title, 'Fecha inválida');
+});
+
+test('servidor: el dólar de un día sale del historial guardado (recibos.tipo_cambio)', async () => {
+  const { dollarOnDate } = await import('../lib/bna-dollar.mjs');
+  const env = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 's' };
+  let seen;
+  const http = (rows) => async (url, init) => { seen = { url, init }; return { ok: true, json: async () => rows }; };
+  const hit = await dollarOnDate('2026-12-03', env, http([{ fecha: '2026-12-03', venta: '1645.0000' }]));
+  assert.deepEqual([hit.status, hit.body.found, hit.body.rate], [200, true, 1645]);
+  assert.equal(seen.init.headers['Accept-Profile'], 'recibos');
+  assert.match(seen.url, /fecha=lte\.2026-12-03&fecha=gte\.2026-11-23/);
+  const miss = await dollarOnDate('2026-11-29', env, http([{ fecha: '2026-11-28', venta: '1625' }]));
+  assert.deepEqual([miss.body.found, miss.body.rate, miss.body.previous], [false, null, { fecha: '2026-11-28', rate: 1625 }]);
+  assert.equal((await dollarOnDate('29/11', env, http([]))).status, 400);
+  assert.equal((await dollarOnDate('2026-11-29', {}, http([]))).status, 503);
+});
+
+test('al tocar la píldora del dólar se abre el calendario chico con el dólar del día', async () => {
+  const React = (await import('react')).default;
+  const { render, screen, cleanup, fireEvent, waitFor } = await import('@testing-library/react');
+  const { loadJsxModule } = await import('./helpers/load-jsx.mjs');
+  const { LocalInfo } = await loadJsxModule('src/LocalInfo.jsx');
+  const asked = [];
+  const fetcher = async (url) => {
+    asked.push(String(url));
+    if (String(url).startsWith('/api/dolar?fecha=')) {
+      const fecha = String(url).split('=')[1];
+      return { ok: true, json: async () => (fecha === '2026-11-29' ? { fecha, found: false, rate: null, previous: { fecha: '2026-11-28', rate: 1625 } } : { fecha, found: true, rate: 1645 }) };
+    }
+    return { ok: true, json: async () => (String(url) === '/api/dolar' ? { rate: 1600, fetchedAt: '2026-12-01T20:00:00Z' } : { current: { temperature_2m: 12.2, weather_code: 0 }, timezone: 'America/Argentina/Buenos_Aires' }) };
+  };
+  render(React.createElement(LocalInfo, { fetcher }));
+  await screen.findAllByText(/12°/);
+  fireEvent.click(document.querySelector('button.local-dollar'));
+  await waitFor(() => assert.ok(document.querySelector('.dollar-day-rate')));
+  assert.equal(document.querySelector('.dollar-day-rate').textContent, '$1.645');
+  fireEvent.change(document.querySelector('.dollar-day input[type=date]'), { target: { value: '2026-11-29' } });
+  await waitFor(() => assert.ok(document.querySelector('.dollar-day-missing')));
+  assert.match(document.querySelector('.dollar-day-missing').textContent, /No tenemos el dólar del 29\/11\/2026/);
+  assert.ok(asked.includes('/api/dolar?fecha=2026-11-29'));
+  fireEvent.keyDown(document, { key: 'Escape' });
+  await waitFor(() => assert.ok(!document.querySelector('.dollar-day')));
+  cleanup();
+});

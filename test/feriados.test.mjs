@@ -32,3 +32,22 @@ test('Días cerrados: validación, forma de feriado y solo administradores escri
   const listed = await companyDaysAdmin({ body: { op: 'list' } }, env, http, { authenticate: async () => ({ id: 'u', email: 'brenda@grupopoliplast.com.ar' }), isAdmin: () => false });
   assert.equal(listed.status, 200);
 });
+
+test('closedDay: feriado o día cerrado de la empresa; el puente y el medio día no cierran', async () => {
+  const { closedDay } = await import('../lib/feriados.mjs');
+  const down = async () => ({ ok: false, status: 500 });
+  assert.equal((await closedDay('2026-12-25', down))?.nombre, 'Navidad');
+  assert.equal(await closedDay('2026-12-07', down), null);
+  assert.equal(await closedDay('2026-12-09', down), null);
+  const extra = async () => [{ fecha: '2026-12-30', nombre: 'Fin de año', tipo: 'empresa' }, { fecha: '2026-12-29', nombre: 'Medio', tipo: 'empresa-medio-dia' }];
+  assert.equal((await closedDay('2026-12-30', down, extra))?.nombre, 'Fin de año');
+  assert.equal(await closedDay('2026-12-29', down, extra), null);
+});
+
+test('/api/feriados se puede leer desde Entregas y la app de conteo (CORS)', async () => {
+  const { feriadosHandler } = await import('../lib/feriados.mjs');
+  const headers = {};
+  const response = { setHeader: (k, v) => { headers[k] = v; }, status() { return this; }, json(v) { return v; } };
+  await feriadosHandler({ query: { feriados: '2026' } }, response, async () => ({ ok: false, status: 500 }));
+  assert.equal(headers['Access-Control-Allow-Origin'], '*');
+});

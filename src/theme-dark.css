@@ -237,6 +237,10 @@
 :root[data-theme="dark"] .palette-list button.active { background: #26262a; }
 :root[data-theme="dark"] .my-day-bar { background: #26262a; }
 :root[data-theme="dark"] .local-chip { background: #26262a; }
+:root[data-theme="dark"] button.local-dollar:hover { background: #26262a; }
+:root[data-theme="dark"] button.local-dollar[aria-expanded="true"] { background: #26262a; }
+:root[data-theme="dark"] .dollar-day { background: #26262a; }
+:root[data-theme="dark"] .dollar-day-field input { background: #26262a; }
 :root[data-theme="dark"] .local-suggestions { background: #1c1c1f; }
 :root[data-theme="dark"] .local-suggestions button:hover { background: #26262a; }
 :root[data-theme="dark"] .local-suggestions button:focus-visible { background: #26262a; }
@@ -499,6 +503,11 @@
 :root[data-theme="dark"] .debtor-aging-chip { background: #1c1c1f; }
 :root[data-theme="dark"] .debtor-aging-chip.selected { background: #26262a; }
 :root[data-theme="dark"] .debtor-reminder { background: #26262a; }
+:root[data-theme="dark"] .ml-q-card { background: #26262a; }
+:root[data-theme="dark"] .ml-q-item img { background: #26262a; }
+:root[data-theme="dark"] .ml-q-noimg { background: #26262a; }
+:root[data-theme="dark"] .ml-q-question { background: #26262a; }
+:root[data-theme="dark"] .ml-q-answer textarea { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -911,6 +920,10 @@
   :root:not([data-theme="light"]) .palette-list button.active { background: #26262a; }
   :root:not([data-theme="light"]) .my-day-bar { background: #26262a; }
   :root:not([data-theme="light"]) .local-chip { background: #26262a; }
+  :root:not([data-theme="light"]) button.local-dollar:hover { background: #26262a; }
+  :root:not([data-theme="light"]) button.local-dollar[aria-expanded="true"] { background: #26262a; }
+  :root:not([data-theme="light"]) .dollar-day { background: #26262a; }
+  :root:not([data-theme="light"]) .dollar-day-field input { background: #26262a; }
   :root:not([data-theme="light"]) .local-suggestions { background: #1c1c1f; }
   :root:not([data-theme="light"]) .local-suggestions button:hover { background: #26262a; }
   :root:not([data-theme="light"]) .local-suggestions button:focus-visible { background: #26262a; }
@@ -1173,6 +1186,11 @@
   :root:not([data-theme="light"]) .debtor-aging-chip { background: #1c1c1f; }
   :root:not([data-theme="light"]) .debtor-aging-chip.selected { background: #26262a; }
   :root:not([data-theme="light"]) .debtor-reminder { background: #26262a; }
+  :root:not([data-theme="light"]) .ml-q-card { background: #26262a; }
+  :root:not([data-theme="light"]) .ml-q-item img { background: #26262a; }
+  :root:not([data-theme="light"]) .ml-q-noimg { background: #26262a; }
+  :root:not([data-theme="light"]) .ml-q-question { background: #26262a; }
+  :root:not([data-theme="light"]) .ml-q-answer textarea { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

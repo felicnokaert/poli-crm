@@ -769,6 +769,18 @@ main .metric:hover, main .channel-card:hover, main .unit-card:hover, main .histo
 .local-info{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;margin-left:10px;vertical-align:middle}
 .local-chip{display:inline-flex;gap:4px;align-items:center;font-size:var(--fs-xs);padding:2px 8px;border-radius:99px;background:var(--color-bg-soft);color:var(--color-text-dark);border:0}
 .local-chip small{color:var(--brand-gray)}
+button.local-dollar{font:inherit;font-size:var(--fs-xs);cursor:pointer}
+button.local-dollar:hover,button.local-dollar[aria-expanded="true"]{background:var(--color-border-light)}
+button.local-dollar:focus-visible{outline:2px solid var(--color-focus-border);outline-offset:2px}
+.dollar-day{position:fixed;top:64px;right:16px;z-index:60;width:min(300px,calc(100vw - 32px));display:grid;gap:10px;padding:14px;border-radius:12px;background:var(--color-panel-bg);color:var(--color-text-dark);border:1px solid var(--color-border);box-shadow:0 12px 32px rgba(0,0,0,.18)}
+.dollar-day-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.dollar-day-field{display:grid;gap:4px;font-size:var(--fs-xs);color:var(--color-text-body)}
+.dollar-day-field input{min-height:38px;padding:6px 10px;border-radius:8px;border:1px solid var(--color-border-input);background:var(--color-input-bg);color:var(--color-text-dark);font:inherit}
+.dollar-day-result{min-height:44px}
+.dollar-day-result p{margin:0}
+.dollar-day-rate{font-size:1.6rem;font-weight:700;color:var(--color-text-dark)}
+.dollar-day-missing{font-weight:600;color:var(--color-amber-text)}
+.dollar-day-foot{margin:0}
 .local-add{cursor:pointer}
 .local-form{display:inline-flex;gap:6px;align-items:center}
 .local-form input{padding:2px 8px;font-size:var(--fs-sm);width:130px}
@@ -2201,14 +2213,29 @@ th.nowrap, td.nowrap { white-space: nowrap; }
 
 
 /* Inicio: Logística de hoy en tarjetas (28/11). */
-.logistics-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
-.logistics-tile { display: flex; align-items: center; gap: 12px; padding: 14px; text-align: left; border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-panel-bg); color: inherit; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
-.logistics-tile:hover, .logistics-tile:focus-visible { transform: translateY(-1px); border-color: rgba(237, 28, 36, .35); box-shadow: 0 6px 18px rgba(0, 0, 0, .06); }
-.logistics-tile-icon { flex: 0 0 auto; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: rgba(237, 28, 36, .1); color: var(--brand-red); }
-.logistics-tile-text { display: grid; gap: 2px; min-width: 0; }
-.logistics-tile-text strong { font-size: var(--fs-base); color: var(--color-text-dark); }
-.logistics-tile-text small { color: var(--color-text-gray); font-size: var(--fs-sm); line-height: 1.35; }
-@media (prefers-reduced-motion: reduce) { .logistics-tile { transition: none; } .logistics-tile:hover { transform: none; } }
+.logistics-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+.logistics-tiles.count-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.logistics-tile { position: relative; display: grid; grid-template-rows: auto 1fr; align-content: start; gap: 10px; min-height: 118px; padding: 14px 14px 12px; text-align: left; border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-panel-bg); color: inherit; font: inherit; cursor: pointer; transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease, background-color .15s ease; }
+.logistics-tile:hover { transform: translateY(-1px); border-color: rgba(237, 28, 36, .35); box-shadow: 0 6px 18px rgba(0, 0, 0, .06); }
+.logistics-tile:focus-visible { outline: 2px solid var(--color-focus-border); outline-offset: 2px; }
+.logistics-tile-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: rgba(237, 28, 36, .1); color: var(--brand-red); }
+.logistics-tile-text { display: grid; align-content: start; gap: 3px; min-width: 0; padding-right: 14px; }
+.logistics-tile-text strong { font-size: var(--fs-base); color: var(--color-text-dark); line-height: 1.25; }
+.logistics-tile-text small { color: var(--color-text-gray); font-size: var(--fs-xs); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.logistics-tile-go { position: absolute; top: 14px; right: 12px; color: var(--color-text-gray); opacity: .55; transition: opacity .15s ease, transform .15s ease; }
+.logistics-tile:hover .logistics-tile-go, .logistics-tile:focus-visible .logistics-tile-go { opacity: 1; transform: translateX(2px); color: var(--brand-red); }
+@media (max-width: 980px) { .logistics-tiles.count-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .logistics-tiles, .logistics-tiles.count-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .logistics-tile { min-height: 0; grid-template-rows: none; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 10px; }
+  .logistics-tile-icon { width: 32px; height: 32px; }
+  .logistics-tile-text small { display: none; }
+  .logistics-tile-text { padding-right: 0; }
+  .logistics-card .panel-head > svg { display: none; }
+  .logistics-tile-go { display: none; }
+  .logistics-tiles.count-5 .logistics-tile:last-child, .logistics-tiles.count-3 .logistics-tile:last-child, .logistics-tiles.count-1 .logistics-tile:last-child { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { .logistics-tile, .logistics-tile-go { transition: none; } .logistics-tile:hover { transform: none; } .logistics-tile:hover .logistics-tile-go { transform: none; } }
 
 /* Acceso rápido vacío: cómo fijar (28/11). La estrella se ve tenue siempre, no solo al pasar el mouse. */
 .nav-hint { margin: 2px 12px 8px; font-size: var(--fs-xs); line-height: 1.35; color: #9a9a9f; }
@@ -4175,4 +4202,39 @@ a.cobros-link { text-decoration: none; }
   .debtors .metric-grid.balance-cards .metric-card:last-child { grid-column: 1 / -1; }
   .debtors .metric-grid.balance-cards .metric-card { padding: 10px 12px; }
   .debtor-actions .primary, .debtor-actions .secondary { width: 100%; justify-content: center; }
+}
+
+/* 04/12 · Mercado Libre → Preguntas (src/MlQuestions.jsx): preguntas sin responder, una tarjeta por pregunta. */
+.ml-q-toolbar { padding-top: 4px; }
+.ml-q-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: var(--fs-sm); }
+.ml-q-filters .check-row { display: flex; align-items: center; gap: 6px; }
+.ml-q-order { display: flex; align-items: center; gap: 6px; }
+.ml-q-list { display: grid; gap: 12px; padding: 0; margin: 12px 0 0; list-style: none; }
+.ml-q-card { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--color-border-light); border-radius: var(--radius-xl); background: var(--color-panel-bg); min-width: 0; }
+.ml-q-card.late { border-left: 3px solid var(--color-amber-dark, #b45309); }
+.ml-q-item { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 10px; align-items: center; }
+.ml-q-item img, .ml-q-noimg { width: 56px; height: 56px; border-radius: var(--radius-md); object-fit: cover; background: var(--color-bg-soft); display: grid; place-items: center; color: var(--color-text-muted); }
+.ml-q-item-text { display: grid; gap: 4px; min-width: 0; }
+.ml-q-item-text a, .ml-q-item-text > strong { color: inherit; font-size: var(--fs-sm); line-height: 1.35; overflow-wrap: anywhere; }
+.ml-q-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: var(--fs-xs); color: var(--color-text-muted); }
+.ml-q-question { display: grid; gap: 4px; padding: 10px 12px; border-radius: var(--radius-lg); background: var(--color-bg-soft); }
+.ml-q-question p { margin: 0; font-size: var(--fs-base); line-height: 1.45; overflow-wrap: anywhere; }
+.ml-q-question small { font-size: var(--fs-xs); }
+.ml-q-late { color: var(--color-amber-text, #7a5200); font-weight: 700; }
+.ml-q-answer textarea { width: 100%; box-sizing: border-box; min-height: 76px; resize: vertical; padding: 9px 11px; border: 1px solid var(--color-border-input); border-radius: var(--radius-md); background: var(--color-input-bg); color: inherit; font: inherit; font-size: var(--fs-base); line-height: 1.45; }
+.ml-q-answer textarea:focus-visible { outline: 3px solid var(--brand-red); outline-offset: 1px; }
+.ml-q-review { margin: 0; font-size: var(--fs-sm); color: var(--color-text-secondary); }
+.ml-q-problems { margin: 0; padding: 8px 12px 8px 28px; border-radius: var(--radius-md); background: var(--color-amber-bg, #fff1d6); color: var(--color-amber-text, #7a5200); font-size: var(--fs-sm); display: grid; gap: 2px; }
+.ml-q-error { margin: 0; font-size: var(--fs-sm); color: var(--color-danger-text); font-weight: 600; }
+.ml-q-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.ml-q-actions button { display: inline-flex; align-items: center; gap: 6px; }
+.ml-q-count { margin-right: auto; font-size: var(--fs-xs); color: var(--color-text-muted); }
+.ml-q-count.over { color: var(--color-danger-text); font-weight: 700; }
+.ml-q-notice { background: var(--color-amber-bg, #fff1d6); color: var(--color-amber-text, #7a5200); }
+@media (max-width: 760px) {
+  .ml-q-card { padding: 12px; }
+  .ml-q-actions { justify-content: stretch; }
+  .ml-q-actions button { flex: 1 1 140px; justify-content: center; }
+  .ml-q-count { flex-basis: 100%; }
+  .ml-q-filters { justify-content: space-between; }
 }

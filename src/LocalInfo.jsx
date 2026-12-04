@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { MapPin } from "lucide-react";
+import { DollarDay } from "./DollarDay.jsx";
 import { DEFAULT_PLACES, DOLLAR_URL, HOME_TZ, formatPesos, geocodeUrl, parseDollar, parseGeocodeList, parseWeather, timeIn, weatherUrl } from "./local-info.mjs";
 
 const STORE_KEY = "poliplast-custom-place";
@@ -21,6 +22,7 @@ export function LocalInfo({ fetcher = (...args) => fetch(...args) }) {
   const [suggestions, setSuggestions] = useState([]);
   const [weather, setWeather] = useState({});
   const [dollar, setDollar] = useState(null);
+  const [dollarOpen, setDollarOpen] = useState(false);
   const places = custom ? [...DEFAULT_PLACES, custom] : DEFAULT_PLACES;
   const placesKey = places.map((place) => place.name).join("|");
 
@@ -93,10 +95,11 @@ export function LocalInfo({ fetcher = (...args) => fetch(...args) }) {
     <span className="local-info" aria-label="Dólar y clima">
       {/* 02/12 (Felipe): sin reloj: la hora ya está en el celular y en la barra de la compu. */}
       {dollar && (
-        <span className="local-chip local-dollar" title={`Banco Nación · dólar billete vendedor${dollar.date ? ` · cotización del ${dollar.date}` : ""}${dollar.fetchedAt ? ` · consultado ${timeIn(HOME_TZ, new Date(dollar.fetchedAt))}` : ""}`}>
+        <button type="button" className="local-chip local-dollar" aria-expanded={dollarOpen} onClick={() => setDollarOpen((open) => !open)} title={`Banco Nación · dólar billete vendedor${dollar.date ? ` · cotización del ${dollar.date}` : ""}${dollar.fetchedAt ? ` · consultado ${timeIn(HOME_TZ, new Date(dollar.fetchedAt))}` : ""} · tocá para ver otro día`}>
           💵 <span className="local-dollar-label">Dólar BNA</span> {formatPesos(dollar.rate)}{dollar.fetchedAt ? <small>{timeIn(HOME_TZ, new Date(dollar.fetchedAt))}</small> : null}
-        </span>
+        </button>
       )}
+      {dollarOpen && <DollarDay fetcher={fetcher} onClose={() => setDollarOpen(false)} />}
       {places.map((place) => {
         const w = weather[place.name];
         const isCustom = custom && place.name === custom.name;

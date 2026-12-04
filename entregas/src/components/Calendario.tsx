@@ -1,7 +1,7 @@
 // Calendario mensual: qué salió cada día, qué se entregó y cuándo se espera stock.
-import { esFeriado } from '../lib/feriados'
+import { cargarFeriados, esFeriado, FERIADOS } from '../lib/feriados'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useDatos } from '../lib/datos'
 import { aISO, hoyISO, inicioSemana, sumarDiasHabiles, desdeISO } from '../lib/fechas'
 import type { Pedido } from '../lib/types'
@@ -33,6 +33,14 @@ export function Calendario() {
   const [mios, setMios] = useState(yo.rol === 'vendedor')
   /** Día abierto con su detalle (al tocar un día o «+N más»). */
   const [abierto, setAbierto] = useState<string | null>(null)
+  /** Feriados del servidor del CRM (respaldo a mano mientras carga o si no responde). */
+  const [feriados, setFeriados] = useState<string[]>(FERIADOS)
+  const anio = mes.getFullYear()
+  useEffect(() => {
+    let vivo = true
+    Promise.all([anio - 1, anio, anio + 1].map((a) => cargarFeriados(a))).then((listas) => { if (vivo) setFeriados([...new Set([...FERIADOS, ...listas.flat()])]) })
+    return () => { vivo = false }
+  }, [anio])
 
   const eventos = useMemo(() => {
     const porDia = new Map<string, EventoDia[]>()
@@ -111,7 +119,7 @@ export function Calendario() {
             const iso = aISO(d)
             const evs = eventos.get(iso) ?? []
             const fuera = d.getMonth() !== mes.getMonth()
-            const feriado = esFeriado(iso)
+            const feriado = esFeriado(iso, feriados)
             return (
               <div
                 key={iso}

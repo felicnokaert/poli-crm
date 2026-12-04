@@ -61,3 +61,17 @@ export function formatPesos(value) {
   const decimals = Number.isInteger(number) ? 0 : 2;
   return `$${number.toLocaleString('es-AR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
 }
+
+// Dólar de un día (4/12): al tocar la píldora se elige una fecha y se lee el historial guardado (BNA billete vendedor).
+export const DOLLAR_FIRST_DAY = '2025-12-29';
+export const dollarDayUrl = (fecha) => `${DOLLAR_URL}?fecha=${encodeURIComponent(fecha)}`;
+const ddmm = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(String(iso || '')) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
+/** Texto para mostrar: el dato del día, o que no hay dato (y cuál es el último anterior guardado). Nunca inventa. */
+export function describeDollarDay(json, fecha) {
+  if (!json || json.error) return { ok: false, title: json?.error || 'No se pudo consultar.', note: '' };
+  const day = ddmm(json.fecha || fecha);
+  const rate = Number(json.rate);
+  if (json.found && Number.isFinite(rate) && rate > 0) return { ok: true, title: formatPesos(rate), note: `Dólar BNA billete vendedor del ${day}.` };
+  const prev = json.previous && Number(json.previous.rate) > 0 ? `El último anterior guardado es del ${ddmm(json.previous.fecha)}: ${formatPesos(json.previous.rate)}.` : '';
+  return { ok: false, title: `No tenemos el dólar del ${day}.`, note: prev || 'No hay ningún dato guardado cerca de esa fecha (fines de semana y feriados no cotiza).' };
+}

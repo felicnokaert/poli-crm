@@ -5,6 +5,7 @@ import { resolveWeeklyTargets } from "./weekly-targets.mjs";
 import {
   BarChart3,
   Boxes,
+  ChevronRight,
   CheckCircle2,
   ClipboardCheck,
   FlaskConical,
@@ -838,16 +839,26 @@ const LOGISTICS_TILES = [
   ["conteo", "Conteo", "Cargar el conteo del día", ClipboardCheck],
   ["dosificado", "Dosificado", "Kits y planillas para dosificar", FlaskConical],
 ];
-function LogisticsCard({ onNavigate, allows }) {
+// 4/12 (Felipe: «Logística de hoy está feo»): mismo lenguaje que el resto del Inicio (eyebrow + título + ayuda corta),
+// accesos parejos (ícono arriba, nombre y una línea) y, en el celular, de a 2 para no tener que bajar tanto.
+export function LogisticsCard({ onNavigate, allows }) {
   const tiles = LOGISTICS_TILES.filter(([module]) => module === "entregas" || allows(module));
   return (
-    <section className="panel logistics-card">
-      <div className="panel-head"><div><h2>Depósito hoy</h2></div></div>
-      <div className="logistics-tiles">
+    <section className="panel logistics-card" aria-label="Logística de hoy">
+      <div className="panel-head">
+        <div>
+          <span className="eyebrow">Logística de hoy</span>
+          <h2>Depósito</h2>
+          <p>Entrá directo a lo que se hace hoy en el depósito.</p>
+        </div>
+        <Truck size={20} aria-hidden="true" />
+      </div>
+      <div className={`logistics-tiles count-${tiles.length}`}>
         {tiles.map(([module, title, text, Icon]) => (
-          <button key={module} type="button" className="logistics-tile" onClick={() => onNavigate(module)}>
-            <span className="logistics-tile-icon" aria-hidden="true"><Icon size={20} /></span>
+          <button key={module} type="button" className="logistics-tile" onClick={() => onNavigate(module)} title={text}>
+            <span className="logistics-tile-icon" aria-hidden="true"><Icon size={18} /></span>
             <span className="logistics-tile-text"><strong>{title}</strong><small>{text}</small></span>
+            <ChevronRight className="logistics-tile-go" size={16} aria-hidden="true" />
           </button>
         ))}
       </div>

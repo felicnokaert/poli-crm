@@ -92,7 +92,7 @@ test('tendencia: necesita dos palabras del producto en el título', () => {
 import { parseBnaHtml } from '../lib/bna-dollar.mjs';
 test('dólar BNA: lee la venta de billetes y no la de divisas', () => {
   const html = `<div id="billetes"><table><thead><tr><th class="fechaCot">20/11/2026</th></tr></thead><tbody><tr><td class="tit">Dolar U.S.A</td><td>1480,00</td><td>1530,00</td></tr></tbody></table></div><div id="divisas"><table><tr><td class="tit">Dolar U.S.A</td><td>1499</td><td>1508</td></tr></table></div>`;
-  assert.deepEqual(parseBnaHtml(html), { rate: 1530, quotationDate: '20/11/2026' });
+  assert.deepEqual(parseBnaHtml(html), { rate: 1530, buy: 1480, quotationDate: '20/11/2026' });
   assert.equal(parseBnaHtml('<html></html>'), null);
 });
 

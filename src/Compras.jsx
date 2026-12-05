@@ -12,6 +12,11 @@ import { incomingByCode } from "./purchase-orders.mjs";
 import { normCode } from "./quote-stock.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { CompareSuppliers, SupplierList, SupplierSearch, useSupplierBook } from "./Suppliers.jsx";
+import PurchaseNeeds from "./PurchaseNeeds.jsx";
+
+// 7/12: otra pantalla (Stock → «Se termina») puede abrir Compras en una pestaña.
+export const COMPRAS_OPEN_KEY = "poliplast-open-compras";
+const openedTab = () => { try { const tab = sessionStorage.getItem(COMPRAS_OPEN_KEY) || ""; sessionStorage.removeItem(COMPRAS_OPEN_KEY); return tab; } catch { return ""; } };
 
 const qty = (value) => (value == null ? "—" : new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 }).format(value));
 const usd = (value) => `USD ${Math.round(Number(value) || 0).toLocaleString("es-AR")}`;
@@ -109,11 +114,12 @@ export function RunningOutPanel({ supabase = null }) {
 // 03/12: «Leer documento del proveedor (IA)» y «Comparar con la factura (IA)» son permisos de «Qué ve» (gastan crédito de IA).
 // 04/12 (Felipe: «Compras súper inteligente»): pestañas Proveedores (ranking por cantidad de compras + ficha con
 // condiciones), Comparar proveedores y Buscar nuevos (src/Suppliers.jsx). Pestañas y permisos en COMPRAS_TABS.
+// 7/12: «Qué comprar» (src/PurchaseNeeds.jsx): qué pedir, cuánto y a quién; arma órdenes BORRADOR.
 export default function Compras({ supabase = null, who = "", access = null }) {
   const orders = useOrders(supabase);
   const allowsTab = access ? (label) => accessAllows(access, "compras", label) : null;
   const tabs = visibleTabs(COMPRAS_TABS, allowsTab);
-  const [tab, setTab] = useState("ordenes");
+  const [tab, setTab] = useState(() => openedTab() || "ordenes");
   const current = tabs.some((item) => item.id === tab) ? tab : "ordenes";
   const book = useSupplierBook(current === "ordenes" ? null : supabase, orders[0]);
   if (!supabase) return <OfflineNotice what="Compras" />;
@@ -125,6 +131,7 @@ export default function Compras({ supabase = null, who = "", access = null }) {
         </div>
       )}
       {current === "ordenes" && <PurchaseOrders supabase={supabase} who={who} data={orders} canRead={!access || accessAllows(access, "compras", PERMISSION_TABS.compras[0])} canCompare={!access || accessAllows(access, "compras", PERMISSION_TABS.compras[1])} />}
+      {current === "necesidades" && <PurchaseNeeds supabase={supabase} ordersData={orders} book={book.book || []} onOpenOrders={() => setTab("ordenes")} />}
       {current === "proveedores" && <SupplierList data={book} />}
       {current === "comparar" && <CompareSuppliers data={book} />}
       {current === "buscar" && <SupplierSearch supabase={supabase} data={book} />}

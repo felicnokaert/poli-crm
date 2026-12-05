@@ -346,13 +346,14 @@ export const SCREEN_HELP = {
   },
   compras: {
     name: 'Compras', guide: 'compras',
-    que: 'Órdenes de compra, proveedores y comparación de precios.',
+    que: 'Órdenes de compra, qué comprar (pronóstico y punto de pedido), proveedores y comparación de precios.',
     para: 'Comprar bien: saber qué llega, cuánto tarda cada proveedor y si nos conviene.',
     como: ['Cargá la orden al pedir, con el IVA de cada producto y, si va, «Impuestos y costo real» (percepciones, flete, importación).', 'Cuando llega, «Recibir mercadería» desde la orden: el costo del producto pasa a ser el costo real.', 'Compará la factura del proveedor con la orden.'],
     quien: `${OFICINA_ADMIN} También a quien se le tilde (Diego).`,
     datos: 'Las órdenes que carga Compras, documentos del proveedor leídos con IA y datos de Contabilium (solo lectura).',
     tabs: {
       'Órdenes': T('Las órdenes de compra con su estado.', 'Seguir lo que estamos por recibir y pagar.', ['«Nueva orden» o «Leer documento del proveedor».', 'Abrí la orden para recibir o comparar con la factura.', '«Practicar» crea una orden de prueba.']),
+      'Qué comprar': T('Qué pedir, cuánto y a quién: pronóstico con las ventas reales (Contabilium, también Mercado Libre; temporada si hay un año de historia), material de Producción y de los kits, menos stock y lo ya pedido, con el plazo real de cada proveedor. Muestra cuánto acertó el pronóstico el mes pasado.', 'Pedir a tiempo y sin sobrestock: que nada se acabe antes de que llegue lo pedido.', ['Mirá «Se acaba antes de que llegue» primero.', 'Tocá una fila para ver el porqué del número.', '«Armar orden de compra borrador» la deja en Órdenes para revisar (no se le manda nada al proveedor).', 'Abajo, «Qué falta» dice qué dato mejoraría la cuenta.']),
       Proveedores: T('Ranking de proveedores y ficha con «¿Nos conviene?» y condiciones.', 'Elegir con quién trabajar.', ['Abrí la ficha.', '«Editar ficha y condiciones».']),
       'Comparar proveedores': T('Para un SKU, los proveedores lado a lado con una recomendación (en pantalla: «Comparar»).', 'Decidir a quién comprarle.', ['Escribí el SKU o producto.']),
       'Buscar proveedores nuevos': T('Busca fabricantes y distribuidores en el mapa o arma la pregunta para Poli (en pantalla: «Buscar nuevos»).', 'Encontrar alternativas.', ['Escribí el producto y la zona.', 'Guardalos como prospectos de proveedor.']),

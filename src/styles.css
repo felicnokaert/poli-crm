@@ -5624,3 +5624,19 @@ main .recibos-bandeja .billetes-btn, .billetes-btn { min-width: 48px; width: 48p
   .xp-ask > div { flex-wrap: wrap; }
   .xp-ask button { flex: 1 1 100%; }
 }
+
+/* 7/12 Compras → «Qué comprar» (src/PurchaseNeeds.jsx) */
+.needs-accuracy { margin: 4px 0 10px; padding: 6px 10px; border-radius: 8px; background: #f4f6f9; color: #3d4250; }
+.needs-groups { display: grid; gap: 14px; }
+.needs-group { border: 1px solid var(--color-border, #e3e3e5); border-radius: 10px; padding: 10px 12px; background: var(--color-white); min-width: 0; }
+.needs-group-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-start; justify-content: space-between; margin-bottom: 6px; }
+.needs-group-head h3 { margin: 0; font-size: var(--fs-md, 1rem); }
+.needs-group-head p { margin: 2px 0 0; }
+.needs-row { cursor: pointer; }
+.needs-why { margin: 6px 0 0; max-width: 60ch; white-space: normal; }
+.needs-missing { margin-top: 12px; }
+.needs-missing ul { margin: 6px 0 0; padding-left: 18px; }
+.stock-termina-compras { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+@media (max-width: 760px) {
+  .needs-group-head .primary { width: 100%; }
+}

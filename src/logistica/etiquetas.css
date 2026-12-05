@@ -407,3 +407,10 @@
   .rec-casos summary, .rec-causa.rec-filtro, .etq-masivo > summary { min-height: 44px; }
   .etq-res-x { width: 44px; height: 44px; line-height: 44px; }
 }
+/* 5/12 (Felipe, sábado): día sin corte → aviso claro con lo que va al primer corte del próximo día hábil */
+.etq-sincorte{display:flex;flex-direction:column;gap:8px;border-radius:14px;padding:12px 14px;border:1.5px solid #2563eb44;background:#f2f6ff}
+.etq-sincorte-tit{font-size:17px;font-weight:800}
+.etq-sincorte-det{font-size:14px;color:#3a3b3e}
+.etq-sincorte .etq-tcortes{grid-template-columns:minmax(0,1fr);max-width:320px}
+.etq-sincorte .etq-tc{background:#fff}
+@media (max-width:640px){.etq-sincorte .etq-tcortes{max-width:none}}

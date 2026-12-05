@@ -327,16 +327,21 @@ export async function salidasDelMes(db, mes) {
 
 /** Para el cierre: saldo de cada caja al día (lo calcula la base) y los cierres ya hechos ese día. */
 export async function datosCierre(db, fecha) {
-  const [saldos, cierres] = await Promise.all([
+  const CAMPOS = 'id,caja_id,fecha,saldo_sistema,saldo_contado,diferencia,nota,ajuste_id,cerrado_at';
+  const [saldos, conBilletes] = await Promise.all([
     db.rpc('saldos_cajas_al', { p_fecha: fecha }),
-    db.from('cierres_caja').select('id,caja_id,fecha,saldo_sistema,saldo_contado,diferencia,nota,ajuste_id,cerrado_at').eq('fecha', fecha),
+    db.from('cierres_caja').select(`${CAMPOS},billetes`).eq('fecha', fecha),
   ]);
-  fail(saldos.error); fail(cierres.error);
+  fail(saldos.error);
+  let cierres = conBilletes;
+  // 07/12: sin la migración 20261207_cierre_billetes la columna no existe: se lee como antes (sin el detalle de billetes).
+  if (faltaMigracion(cierres.error)) cierres = await db.from('cierres_caja').select(CAMPOS).eq('fecha', fecha);
+  fail(cierres.error);
   return { saldos: (saldos.data || []).map((s) => ({ ...s, apertura: Number(s.apertura), entradas: Number(s.entradas), salidas: Number(s.salidas), cierre: Number(s.cierre) })), cierres: cierres.data || [] };
 }
 
 /** Cierra el día de una caja (el saldo del sistema se vuelve a calcular acá) y, si se pide, ajusta la diferencia. */
-export async function cerrarCaja(db, { cajaId, fecha, contado, nota = '', ajustar = false }, user) {
+export async function cerrarCaja(db, { cajaId, fecha, contado, nota = '', ajustar = false, billetes = null }, user) {
   if (!DATE.test(fecha || '')) return { ok: false, aviso: 'La fecha no es válida.' };
   const previo = await db.from('cierres_caja').select('id,ajuste_id').eq('caja_id', cajaId).eq('fecha', fecha).limit(1);
   fail(previo.error);
@@ -356,8 +361,17 @@ export async function cerrarCaja(db, { cajaId, fecha, contado, nota = '', ajusta
     fail(mov.error);
     ajusteId = mov.data.id;
   }
-  fail((await db.from('cierres_caja').upsert({ caja_id: cajaId, fecha, saldo_sistema: sistema, saldo_contado: r2(c), diferencia, nota: String(nota).trim() || null, ajuste_id: ajusteId, cerrado_por: user?.id || null, cerrado_at: new Date().toISOString() }, { onConflict: 'caja_id,fecha' })).error);
-  return { ok: true, diferencia, sistema };
+  const fila = { caja_id: cajaId, fecha, saldo_sistema: sistema, saldo_contado: r2(c), diferencia, nota: String(nota).trim() || null, ajuste_id: ajusteId, cerrado_por: user?.id || null, cerrado_at: new Date().toISOString() };
+  // 07/12: el detalle de billetes va en cierres_caja.billetes (jsonb). Sin esa columna (migración sin aplicar) el cierre
+  // se guarda igual con el total contado y se avisa que el detalle no quedó.
+  let sinBilletes = false;
+  let res = await db.from('cierres_caja').upsert(billetes ? { ...fila, billetes } : fila, { onConflict: 'caja_id,fecha' });
+  if (billetes && faltaMigracion(res.error)) {
+    sinBilletes = true;
+    res = await db.from('cierres_caja').upsert(fila, { onConflict: 'caja_id,fecha' });
+  }
+  fail(res.error);
+  return { ok: true, diferencia, sistema, sinBilletes };
 }
 
 export async function reabrirCaja(db, cierre) {

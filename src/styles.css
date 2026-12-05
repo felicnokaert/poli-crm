@@ -5426,3 +5426,27 @@ main:focus { outline: none; }
 @media (max-width: 480px) {
   .rrhh-sueldos-par { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
+
+/* 07/12 Cobros → Cierre de caja → «Contar billetes» (se usa en el celular en el mostrador): filas grandes para tocar. */
+.billetes { display: grid; gap: 8px; border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 10px; background: var(--color-bg-soft); min-width: 0; }
+.billetes-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.billetes-fila { display: grid; grid-template-columns: 4.6em auto minmax(0, 1fr); align-items: center; gap: 6px; min-width: 0; }
+.billetes-valor { font-weight: 700; font-variant-numeric: tabular-nums; }
+.billetes-cantidad { display: inline-flex; align-items: center; gap: 4px; }
+.billetes-cantidad input { width: 64px; min-height: 48px; text-align: center; font-size: var(--fs-base); font-variant-numeric: tabular-nums; box-sizing: border-box; }
+.billetes-fila:last-child .billetes-cantidad input[inputmode="decimal"] { width: 124px; }
+main .recibos-bandeja .billetes-btn, .billetes-btn { min-width: 48px; width: 48px; min-height: 48px; padding: 0; display: inline-flex; align-items: center; justify-content: center; text-align: center; font-size: 1.3rem; font-weight: 700; line-height: 1; }
+.billetes-sub { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--color-text-gray); font-size: var(--fs-sm); }
+.billetes-otros-btn { justify-self: start; }
+.billetes-total { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 2px 0 0; padding-top: 8px; border-top: 1px solid var(--color-border); }
+.billetes-total b { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+.billetes-guardados summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+@media (max-width: 420px) {
+  .billetes { padding: 8px; }
+  .billetes-cantidad input { width: 52px; }
+  .billetes-sub { font-size: var(--fs-xs); }
+}
+@media (max-width: 350px) {
+  .billetes-fila { grid-template-columns: 4.6em auto; }
+  .billetes-sub { grid-column: 1 / -1; text-align: left; margin-top: -4px; }
+}

@@ -9,7 +9,8 @@ import './etiquetas.css';
 import { withTimeout } from '../friendly-error.mjs';
 import Devoluciones from './Devoluciones.jsx';
 import Reclamos from './Reclamos.jsx';
-import { cortesDeHoy, cortesPorLlegada, equipo, despachoDe, historicoCortes, sumaHistorico } from './tableroCortes.mjs';
+import { cortesDeHoy, cortesPorLlegada, equipo, despachoDe, historicoCortes, sumaHistorico, textoProximoCorte, DIAS_NOMBRE } from './tableroCortes.mjs';
+import { loadHolidays } from '../hooks/useSharedCalendar.js';
 import { ATAJOS_HIST, MAX_DIAS_HIST, rangoHist, rangoValido, totalesHist } from './historico-rango.mjs';
 import { nombreOperario } from './operarios.mjs';
 import { buscarPendientes, filtrarEnvios, preparadoresDe, conFamilias, conUbicacionSku, filtrarPreparar, opcionesFiltro, ordenar, queFaltaPreparar, ubicacionesDe, ubicDeposito, depDe, PREPARADORES } from './preparar.mjs';
@@ -965,6 +966,36 @@ const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', '
 const ESTADOS = { '': 'Normal', con: 'Con corte', sin: 'Sin corte', feriado: 'Feriado' };
 const SIGUIENTE = { '': 'con', con: 'sin', sin: 'feriado', feriado: '' };
 
+/* 5/12 (Felipe, sábado): los cortes son de lunes a viernes, menos feriados (lista del servidor, /api/feriados) y los días
+   que Diego marca en el calendario. Se cargan este año y el que viene (para fin de diciembre). */
+function useFeriados() {
+  const [feriados, setFeriados] = useState([]);
+  useEffect(() => {
+    let vivo = true;
+    const y = Number(hoyAR().slice(0, 4));
+    Promise.all([loadHolidays(y), loadHolidays(y + 1)]).then((ls) => { if (vivo) setFeriados(ls.flat()); }, () => {});
+    return () => { vivo = false; };
+  }, []);
+  return feriados;
+}
+
+/* Día sin corte (sábado, domingo, feriado o marcado por Diego): en vez de los cortes de lunes a viernes, una tarjeta clara
+   con lo que va al primer corte del próximo día hábil. */
+function SinCorte({ s }) {
+  const p = s.proximo;
+  const ddmm = p.fecha.slice(8, 10) + '/' + p.fecha.slice(5, 7);
+  return (
+    <div className="etq-sincorte" role="status">
+      <div className="etq-sincorte-tit">{s.texto.titulo}</div>
+      <div className="etq-sincorte-det">{s.texto.detalle}</div>
+      <div className="etq-tcortes">
+        <TarjetaCorte t={{ ...s, estado: 'pendiente' }} titulo={(p.hora === null ? 'Primer corte' : pad(p.hora) + ':00') + ' · ' + DIAS_NOMBRE[p.dow] + ' ' + ddmm} />
+      </div>
+      {s.atrasadas > 0 && <div className="dz-muted">Incluye <b>{s.atrasadas}</b> {s.atrasadas === 1 ? 'etiqueta atrasada' : 'etiquetas atrasadas'} de antes que todavía no salieron.</div>}
+    </div>
+  );
+}
+
 /* Una tarjeta de «Cortes de hoy». 30/11 (Felipe: «sale primero verde y después amarilla»): sin la lista de pendientes no se
    sabe si faltó algo, así que un corte pasado no se pinta «✓ Cerrado» en verde hasta saberlo. */
 const ETQ_TC = { cerrado: ['etq-tc-ok', 'Cerrado'], preparacion: ['etq-tc-ahora', 'En preparación'], pendiente: ['etq-tc-prox', 'Pendiente'], total: ['etq-tc-total', ''] };
@@ -985,7 +1016,7 @@ function TarjetaCorte({ t, titulo, sub = '', total = false }) {
 }
 
 /* 27/11 (idea de la reunión de Diego): «Cortes de hoy» con colores y «Productividad del equipo». Lo ven todos; se actualiza solo cada minuto. */
-function Tablero({ cortes, admin, despacho = null }) {
+function Tablero({ cortes, admin, despacho = null, dias = null }) {
   const [esc, setEsc] = useState(null);
   const [pend, setPend] = useState(null);
   const [pendLista, setPendLista] = useState(null);
@@ -1028,7 +1059,7 @@ function Tablero({ cortes, admin, despacho = null }) {
   useEffect(() => { cargar(); const t = setInterval(() => { if (!document.hidden) cargar(); }, 60000); return () => clearInterval(t); }, [cargar]);
   if (!esc) return <div className="dz-panel"><div className="dz-muted">Cargando el tablero…</div></div>;
   const c = cortesDeHoy(esc, cortes, ahora, pend);
-  const cl = cortesPorLlegada(esc, cortes, ahora, pendLista, llegadas, despacho);
+  const cl = cortesPorLlegada(esc, cortes, ahora, pendLista, llegadas, despacho, dias || {});
   const eq = equipo(esc, ahora);
   return (
     <>
@@ -1044,13 +1075,15 @@ function Tablero({ cortes, admin, despacho = null }) {
       </div>
       <div className="dz-panel">
         <div className="dz-label">Cortes de hoy</div>
+        {cl.sinCorte ? <SinCorte s={cl.sinCorte} /> : <>
         <div className="dz-muted etq-tc-ayuda">Cada corte junta las etiquetas que llegaron hasta su hora y se preparan hasta el corte siguiente.</div>
         <div className="etq-tcortes">
           {cl.tarjetas.map((t) => <TarjetaCorte key={t.hora} t={t} titulo={pad(t.hora) + ':00'} />)}
           {cl.tramo && <TarjetaCorte t={cl.tramo} titulo={'Hasta ' + pad(Math.max(cl.tramo.colecta, cl.tramo.flex)) + ':00'} sub={'Colecta ' + pad(cl.tramo.colecta) + ':00 · Flex ' + pad(cl.tramo.flex) + ':00'} />}
           <TarjetaCorte t={{ ...cl.total, estado: 'total' }} titulo="Total del día" total />
         </div>
-        {cl.despues.envios > 0 && <div className="dz-muted">Llegaron después {cl.tramo ? 'de la Flex' : 'del último corte'}: <b>{cl.despues.envios}</b> etiquetas ({cl.despues.unidades} unidades) · van al primer corte del próximo día hábil.</div>}
+        {cl.despues.envios > 0 && <div className="dz-muted">Llegaron después {cl.tramo ? 'de la Flex' : 'del último corte'}: <b>{cl.despues.envios}</b> etiquetas ({cl.despues.unidades} unidades) · van {textoProximoCorte(cl.proximo).replace(/^el /, 'al ')}.</div>}
+        </>}
       </div>
       {/* 27/11 (Felipe): productividad por persona, nunca para operarios (ver verProductividad en tableroCortes.mjs) */}
       {VER_PRODUCTIVIDAD && <div className="dz-panel">
@@ -1124,6 +1157,7 @@ function BarrasDias({ dias }) {
 }
 
 function Historico() {
+  const feriados = useFeriados();
   const [per, setPer] = useState('semana');
   const [rango, setRango] = useState(() => rangoHist('semana', hoyAR()));
   const [datos, setDatos] = useState(null);
@@ -1134,7 +1168,7 @@ function Historico() {
     let vivo = true; setDatos(null);
     (async () => {
       const [desde, hasta] = rango;
-      const { data: cfg } = await supabase.from('etq_config').select('key,value').in('key', ['cortes', 'despacho']);
+      const { data: cfg } = await supabase.from('etq_config').select('key,value').in('key', ['cortes', 'despacho', 'calendario']);
       const c = {}; (cfg || []).forEach((r) => { c[r.key] = r.value; });
       const cortes = Array.isArray(c.cortes) ? c.cortes : [8, 10, 12];
       const ini = new Date(masDias(desde, -4) + 'T00:00:00-03:00').toISOString(); const fin = new Date(masDias(hasta, 2) + 'T00:00:00-03:00').toISOString();
@@ -1145,11 +1179,11 @@ function Historico() {
         filas = filas.concat(r.data || []);
         if (!r.data || r.data.length < 1000) break;
       }
-      const dias = historicoCortes(filas, cortes, despachoDe(c.despacho), desde, hasta);
+      const dias = historicoCortes(filas, cortes, despachoDe(c.despacho), desde, hasta, { calendario: c.calendario, feriados });
       if (vivo) setDatos({ cortes, despacho: despachoDe(c.despacho), dias, suma: sumaHistorico(dias, cortes), sinLlegada: filas.filter((e) => !e.llegada).length, n: filas.length });
     })().catch(() => { if (vivo) setDatos({ error: true }); });
     return () => { vivo = false; };
-  }, [rango]);
+  }, [rango, feriados]);
   return (
     <div className="dz-wrap etq-pad0">
       <div className="dz-panel">
@@ -1202,6 +1236,7 @@ function Historico() {
 const iso = (y, m, d) => y + '-' + pad(m + 1) + '-' + pad(d);
 
 function Cortes({ admin, avisar, verMails = false, operario = false }) {
+  const feriados = useFeriados();
   const [cortes, setCortes] = useState(null);
   const [cal, setCal] = useState({});
   const [mes, setMes] = useState(() => { const h = new Date(); return { y: h.getFullYear(), m: h.getMonth() }; });
@@ -1251,13 +1286,15 @@ function Cortes({ admin, avisar, verMails = false, operario = false }) {
   };
 
   if (!cortes) return <div className="dz-centro-bloque"><Splash texto="Cargando cortes" /></div>;
-  const tablero = <Tablero cortes={cortes} admin={admin} despacho={despacho} />;
+  const tablero = <Tablero cortes={cortes} admin={admin} despacho={despacho} dias={{ calendario: cal, feriados }} />;
   const cambiarDespacho = (k, v) => { const h = Number(v); if (!Number.isInteger(h) || h < 0 || h > 23) return; guardar('despacho', { ...despacho, [k]: h }, despacho, setDespacho); };
   const primero = new Date(mes.y, mes.m, 1);
   const offset = (primero.getDay() + 6) % 7; // semana desde el lunes
   const dias = new Date(mes.y, mes.m + 1, 0).getDate();
   const celdas = [...Array(offset).fill(null), ...Array.from({ length: dias }, (_, i) => i + 1)];
-  const claseDia = (f, dow) => { const s = cal[f]; if (s) return s; return dow === 0 || dow === 6 ? 'finde' : ''; };
+  // 5/12: los feriados nacionales tampoco tienen corte (salvo que Diego los marque «Con corte»): se ven como el fin de semana
+  const feriadoNac = new Set(feriados.filter((x) => x && x.tipo !== 'puente' && x.tipo !== 'empresa-medio-dia').map((x) => x.fecha));
+  const claseDia = (f, dow) => { const s = cal[f]; if (s) return s; return dow === 0 || dow === 6 || feriadoNac.has(f) ? 'finde' : ''; };
 
   return (
     <div className="dz-wrap etq-pad0">
@@ -1309,7 +1346,7 @@ function Cortes({ admin, avisar, verMails = false, operario = false }) {
           })}
         </div>
         <div className="etq-leyenda">
-          <span><i className="etq-dia" /> Normal (lun a vie con corte)</span>
+          <span><i className="etq-dia" /> Normal (lun a vie con corte; sábados, domingos y feriados sin corte)</span>
           <span><i className="etq-dia con" /> Con corte</span>
           <span><i className="etq-dia sin" /> Sin corte</span>
           <span><i className="etq-dia feriado" /> Feriado</span>

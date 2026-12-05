@@ -28,7 +28,7 @@ test('Entregas: con «todos los pedidos» ve también los de otros', () => {
 
 test('cada uno apaga los grupos que no quiere', () => {
   const prefs = cleanPrefs({ off: ['Alertas', 'inventado'], entregas: 'raro' });
-  assert.deepEqual(prefs, { off: ['Alertas'], entregas: 'mios' });
+  assert.deepEqual(prefs, { off: ['Alertas'], entregas: 'mios', sounds: {} });
   const items = [{ group: 'Alertas' }, { group: 'Tareas' }];
   assert.deepEqual(applyPrefs(items, prefs), [{ group: 'Tareas' }]);
 });

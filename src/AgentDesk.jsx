@@ -184,7 +184,7 @@ export function AgentDesk({ supabase }) {
                         {open[row.key] ? <ChevronDown size={16} /> : <ChevronRight size={16} />}<span className="agent-line">{groupTitle(row, CHECK_LABELS)}</span>
                       </button>
                     ) : <span className="agent-line agent-line-strong">{row.items[0].titulo}</span>}
-                    <span className="agent-who" style={{ color: agent.color }}>{agent.name}</span>
+                    <span className="agent-who" style={{ "--agent-color": agent.color }}>{agent.name}</span>
                     {canWrite && (
                       <span className="agent-actions">
                         <button type="button" className="secondary agent-btn" title={many ? "Aprobar todas: lo tomo" : "Aprobar: lo tomo"} onClick={() => resolve(row.items, "aprobado")}><Check size={15} /> {many ? "Todas" : "Aprobar"}</button>
@@ -275,7 +275,7 @@ function QuestionRow({ question, disabled, onAnswer, onSkip }) {
   const agent = AGENT_BY_ID[question.agent] || { name: question.agent, color: "#6b7280" };
   return (
     <form className="agent-question" style={{ borderLeftColor: agent.color }} onSubmit={(event) => { event.preventDefault(); onAnswer(question, text); setText(""); }}>
-      <span className="agent-who" style={{ color: agent.color }}>{agent.name}</span>
+      <span className="agent-who" style={{ "--agent-color": agent.color }}>{agent.name}</span>
       <p>{question.text}</p>
       {question.detail && <small>{question.detail}</small>}
       <div className="agent-question-row">

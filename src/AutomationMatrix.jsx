@@ -43,7 +43,7 @@ export function AutomationMatrix({ automations = {}, onChange }) {
           ))}
         </div>
         <div className="matrix-chart-wrap">
-          <div className="matrix-chart" role="img" aria-label="Gráfico de burbujas: facilidad hacia la derecha, impacto hacia arriba">
+          <div className="matrix-chart" role="group" aria-label="Gráfico de burbujas: facilidad hacia la derecha, impacto hacia arriba">
             <span className="matrix-axis matrix-axis-y">Impacto en el negocio →</span>
             <span className="matrix-axis matrix-axis-x">Facilidad de hacerlo →</span>
             <i className="matrix-mid matrix-mid-x" /><i className="matrix-mid matrix-mid-y" />

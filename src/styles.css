@@ -5090,3 +5090,13 @@ a.ml-q-go:hover .ml-q-open { text-decoration: underline; }
 .mesa-org-areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 8px; }
 .mesa-comms { color: var(--color-text-gray); }
 .mesa-comms-help li { font-size: 0.9em; }
+
+/* === Revisión Ventas y canales (7/12): contraste, letra mínima y detalles de accesibilidad === */
+.metric-card small { font-size: var(--fs-xs); }
+.calendar-cell.weekend { color: var(--color-text-gray); }
+.guidance-grid span { color: #56655f; }
+.agent-who { --agent-color: var(--color-text-gray); color: var(--color-text-dark); display: inline-flex; align-items: center; gap: 6px; }
+.agent-who::before { content: ""; flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--agent-color); }
+.tab-dot { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--brand-red); vertical-align: middle; }
+.empty { color: var(--color-text-gray); }
+/* === fin revisión Ventas y canales === */

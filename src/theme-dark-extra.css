@@ -416,3 +416,7 @@
   :root:not([data-theme="light"]) .ger-canal-bar, :root:not([data-theme="light"]) .gerencia-goal-bar { background: #26262a; }
   :root:not([data-theme="light"]) .ger-tree-units { border-left-color: #34343a; }
 }
+
+/* 7/12 revisión Ventas y canales: el veredicto de cada idea (color inline) no se leía en oscuro */
+:root[data-theme="dark"] .matrix-main small b { filter: brightness(1.9) saturate(.8); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .matrix-main small b { filter: brightness(1.9) saturate(.8); } }

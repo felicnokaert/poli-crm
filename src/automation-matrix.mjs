@@ -8,7 +8,7 @@ export const VERDICTS = {
   ya: { label: 'Automatizar ya', color: '#0d7764', help: 'Impacto alto, fácil y barato, sin riesgo: hacerlo.' },
   copiloto: { label: 'Copiloto (IA + humano)', color: '#2563eb', help: 'Impacto alto, pero difícil, caro o riesgoso: la IA propone y una persona decide.' },
   quick: { label: 'Quick win opcional', color: '#b45309', help: 'Impacto medio o bajo, pero fácil y barato: si sobra tiempo.' },
-  no: { label: 'No automatizar', color: '#7d8790', help: 'Poco impacto y difícil o caro: no vale la pena.' },
+  no: { label: 'No automatizar', color: '#5f6872', help: 'Poco impacto y difícil o caro: no vale la pena.' },
 };
 export const VERDICT_ORDER = ['ya', 'copiloto', 'quick', 'no'];
 export const COSTS = [

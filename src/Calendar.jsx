@@ -138,7 +138,7 @@ export function Calendar({ tasks = [], date, onToggleTask, onOpenTask, onAddEven
         <span className="calendar-layer mine"><i aria-hidden="true" style={{ "--layer": "#15803d" }} />Mis tareas y eventos (solo vos)</span>
         {shared.problems.length > 0 && <span className="muted small">No se pudo leer: {shared.problems.join(", ")}.</span>}
       </div>
-      <div className="calendar-grid" role="grid" aria-label="Calendario del mes">
+      <div className="calendar-grid" role="group" aria-label="Calendario del mes">
         {HEADS.map((name) => <div key={name} className="calendar-head">{name}</div>)}
         {cells.map((cell, index) => {
           if (!cell) return <div key={`e${index}`} className="calendar-cell empty" />;

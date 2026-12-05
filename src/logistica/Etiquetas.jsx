@@ -182,7 +182,13 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
     withTimeout(cargarEscaneos(), 7000).then((e) => { if (!vivo) return; setEscaneos(e); setEstado('ok'); }).catch(() => { if (vivo) setEstado('error'); });
     return () => { vivo = false; };
   }, [intento]);
-  useEffect(() => { const t = setInterval(recargar, 15000); return () => clearInterval(t); }, [recargar]);
+  // 7/12 (revisión): con la pantalla apagada no consulta cada 15 s; al volver a la app refresca enseguida.
+  useEffect(() => {
+    const t = setInterval(() => { if (!document.hidden) recargar(); }, 15000);
+    const alVolver = () => { if (!document.hidden) recargar(); };
+    document.addEventListener('visibilitychange', alVolver);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', alVolver); };
+  }, [recargar]);
 
   const porId = useMemo(() => new Map(escaneos.map((e) => [e.envio, e])), [escaneos]);
 
@@ -542,7 +548,7 @@ function usePendientesCrm(porId) {
     } else { setErr('No puedo consultar el sistema ahora.'); }
     setActualizando(false);
   }, []);
-  useEffect(() => { cargar(); const t = setInterval(cargar, 60000); return () => clearInterval(t); }, [cargar]);
+  useEffect(() => { cargar(); const t = setInterval(() => { if (!document.hidden) cargar(); }, 60000); return () => clearInterval(t); }, [cargar]);
 
   // títulos de los pendientes (una consulta con descripción, solo para los que todavía no se tienen)
   const [descs, setDescs] = useState({});
@@ -1019,7 +1025,7 @@ function Tablero({ cortes, admin, despacho = null }) {
     setEsc(lista); setAhora(new Date()); setLleg((n) => n + 1);
     if (faltan) { setPend(faltan.length); setPendLista(faltan); }
   }, []);
-  useEffect(() => { cargar(); const t = setInterval(cargar, 60000); return () => clearInterval(t); }, [cargar]);
+  useEffect(() => { cargar(); const t = setInterval(() => { if (!document.hidden) cargar(); }, 60000); return () => clearInterval(t); }, [cargar]);
   if (!esc) return <div className="dz-panel"><div className="dz-muted">Cargando el tablero…</div></div>;
   const c = cortesDeHoy(esc, cortes, ahora, pend);
   const cl = cortesPorLlegada(esc, cortes, ahora, pendLista, llegadas, despacho);

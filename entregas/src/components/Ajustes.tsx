@@ -217,12 +217,12 @@ function ListaConfig({ campo, titulo, ayuda, guardado, placeholder }: { campo: '
           {lista.map((n) => (
             <span key={n} className="chip tono-neutro" style={{ gap: 4 }}>
               {n}
-              <button className="link-btn" style={{ color: 'var(--steel)' }} aria-label={`Quitar a ${n}`} onClick={() => void guardar(lista.filter((x) => x !== n))}><X size={13} /></button>
+              <button type="button" className="link-btn quitar-chip" style={{ color: 'var(--steel)' }} aria-label={`Quitar a ${n}`} onClick={() => { if (window.confirm(`¿Quitar a ${n} de la lista?`)) void guardar(lista.filter((x) => x !== n)) }}><X size={15} /></button>
             </span>
           ))}
         </div>
         <div className="row">
-          <input className="control" style={{ maxWidth: 260 }} value={nuevo} onChange={(e) => setNuevo(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && agregar()} placeholder={placeholder} />
+          <input className="control" style={{ maxWidth: 260 }} value={nuevo} onChange={(e) => setNuevo(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && agregar()} placeholder={placeholder} aria-label={titulo} />
           <button className="btn btn-dark" onClick={agregar} disabled={!nuevo.trim()}><Plus size={15} /> Agregar</button>
         </div>
       </div>

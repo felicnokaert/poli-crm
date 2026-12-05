@@ -171,7 +171,7 @@ export function crearExpedicionApi(): Api {
     async frenosCobranza() { return [] },
     async eventosRecientes() { return [] },
     async urlArchivo(archivo: Archivo) { const u = urlsArchivos.get(archivo.id); if (!u) throw new ApiError('El link del archivo venció. Volvé a abrir el pedido.'); return u },
-    escuchar(cb) { const t = setInterval(cb, 45000); return () => clearInterval(t) },
+    escuchar(cb) { const t = setInterval(() => { if (!document.hidden) cb() }, 45000); return () => clearInterval(t) }, // 7/12: no consulta con la pantalla apagada
     listarRoles: async () => [],
     asignarRol: noDisponible('Cambiar roles'),
     guardarExpreso: noDisponible('Editar expresos'),

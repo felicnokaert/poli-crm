@@ -5,10 +5,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { adminFetch } from "./admin-api.mjs";
 import { AVISO_NO_ES_ASESORAMIENTO, COMPROMISO_TIPOS, cleanCompromisos, mercadoFilas, parseMonto, tipoLabel } from "./tesoreria-inversiones.mjs";
+import { CATEGORIAS_BASE } from "./gastos.mjs";
 
 const money = (n, moneda = "ARS") => `${moneda === "USD" ? "US$" : "$"} ${Math.round(Number(n) || 0).toLocaleString("es-AR")}`;
 const ddmm = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}` : "");
-const EMPTY = { concepto: "", tipo: "credito", monto: "", moneda: "ARS", fecha: "", repite: "" };
+const EMPTY = { concepto: "", tipo: "credito", monto: "", moneda: "ARS", fecha: "", repite: "", caja: "", categoria: "" };
 
 function Recomendacion({ item, onResolve, busy }) {
   const [abierto, setAbierto] = useState(false);
@@ -163,11 +164,11 @@ export function TesoreriaInversiones({ fetcher = adminFetch }) {
 
       <div className="tes-inv-manual">
         <h4>Compromisos que la app no ve</h4>
-        <p className="muted small">Cuotas de créditos, sueldos, impuestos, proveedores que no están en Compras. La mesa los descuenta antes de recomendar.{data.manualesAt ? ` Actualizado el ${ddmm(String(data.manualesAt).slice(0, 10))}.` : ""}</p>
+        <p className="muted small">Cuotas de créditos, impuestos, proveedores que no están en Compras. La mesa los descuenta antes de recomendar. Si elegís la caja, la proyección lo resta de esa caja; si elegís la categoría de gasto, esa categoría ya no se suma en «gastos habituales» (para no contarla dos veces). Los sueldos los calcula RRHH cuando tiene la escala cargada.{data.manualesAt ? ` Actualizado el ${ddmm(String(data.manualesAt).slice(0, 10))}.` : ""}</p>
         {data.manuales?.length ? (
           <ul className="tes-inv-lineas small">{data.manuales.map((row) => (
             <li key={row.id}>
-              <span>{tipoLabel(row.tipo)}: {row.concepto}{row.fecha ? ` · ${row.repite === "mensual" ? "todos los meses, día" : "vence"} ${row.repite === "mensual" ? row.fecha.slice(8, 10) : ddmm(row.fecha)}` : ""}</span>
+              <span>{tipoLabel(row.tipo)}: {row.concepto}{row.fecha ? ` · ${row.repite === "mensual" ? "todos los meses, día" : "vence"} ${row.repite === "mensual" ? row.fecha.slice(8, 10) : ddmm(row.fecha)}` : ""}{row.caja ? ` · sale de ${(data.cajas || []).find((caja) => caja.id === row.caja)?.nombre || "una caja"}` : ""}</span>
               <span className="num">{money(row.monto, row.moneda)}</span>
               {data.canEdit ? <button type="button" className="link-button" disabled={busy} onClick={() => remove(row.id)} aria-label={`Quitar ${row.concepto}`}>Quitar</button> : null}
             </li>
@@ -180,6 +181,8 @@ export function TesoreriaInversiones({ fetcher = adminFetch }) {
             <label>Monto<input inputMode="decimal" value={form.monto} onChange={(event) => setForm({ ...form, monto: event.target.value })} placeholder="1.250.000" /></label>
             <label>Moneda<select value={form.moneda} onChange={(event) => setForm({ ...form, moneda: event.target.value })}><option value="ARS">Pesos</option><option value="USD">Dólares</option></select></label>
             <label>Vence<input type="date" value={form.fecha} onChange={(event) => setForm({ ...form, fecha: event.target.value })} /></label>
+            <label>Sale de la caja<select value={form.caja} onChange={(event) => setForm({ ...form, caja: event.target.value })}><option value="">Sin elegir</option>{(data.cajas || []).filter((caja) => caja.moneda === form.moneda).map((caja) => <option key={caja.id} value={caja.id}>{caja.nombre}</option>)}</select></label>
+            <label>Es un gasto de<select value={form.categoria} onChange={(event) => setForm({ ...form, categoria: event.target.value })}><option value="">Ninguna categoría</option>{CATEGORIAS_BASE.map((cat) => <option key={cat.id} value={cat.id}>{cat.nombre}</option>)}</select></label>
             <label className="tes-inv-check"><input type="checkbox" checked={form.repite === "mensual"} onChange={(event) => setForm({ ...form, repite: event.target.checked ? "mensual" : "" })} /> Todos los meses</label>
             <button type="submit" className="primary" disabled={busy}>Sumar compromiso</button>
           </form>

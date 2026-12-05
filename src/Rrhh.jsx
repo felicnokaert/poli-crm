@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, FileDown, GitBranch, HeartPulse, Move, Pencil, Plus, Printer, RotateCcw, Shirt, Undo2, UserPlus, Users, Wallet, X, Clock } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, GitBranch, HeartPulse, Move, Pencil, Plus, Printer, RotateCcw, Shirt, Undo2, UserPlus, Users, Wallet, X, Clock } from "lucide-react";
 import { arToday } from "./ar-date.mjs";
 import { useDialogFocus } from "./use-dialog-focus.js";
 import { AREAS, DEPOSITOS, ESTADOS_LEGAJO, MODOS_EQUIPO, UNIDADES, arbol, areaTone, cambiosMover, cambiosOrden, cambiosParaVolver, creaCirculo, cuilValido, datosQueFaltan, enOrganigrama, foto, grupos, hermanos, inversos, jefesPosibles, layout, modoEquipo, organigramaSvg, puedeMover, raicesDe, roles, segmentoD } from "./rrhh-org.mjs";
@@ -10,6 +10,7 @@ import { printHtml } from "./print-inline.mjs";
 import { MESES as MESES_CAL, PALETA, afueraPorDia, colorDe, diasDelMes, filasAusencias, moverMes, sectoresDe } from "./rrhh-calendario.mjs";
 import { BORDADOS, CATEGORIAS, FRECUENCIAS, FRECUENCIA_DEFAULT, RAZONES_SOCIALES, catalogoActivo, constanciaHtml, csvPedido, equipoDe, proximosCumples, pedidoProveedor, prendaDe, proximaEntrega, tallesConEquipo, textoPedido, tiposDe } from "./rrhh-ropa.mjs";
 import { Fichero } from "./Fichero.jsx";
+import { RrhhSueldos } from "./RrhhSueldos.jsx";
 import { ESTADOS_LICENCIA, TIPOS, TIPO_IDS, licenciaActual, revisarLicencia, sugerir, textoEstadoLicencia } from "./rrhh-licencias.mjs";
 
 // RRHH (3/12, Felipe: «quiero ORDEN en RRHH»). Legajos, organigrama editable, vacaciones (CCT 797/22 + LCT), indumentaria
@@ -121,7 +122,7 @@ function RrhhCompleto({ supabase, email = "", demo = null, allowsTab = null, fic
       {tab === "vacaciones" && <Vacaciones store={store} hoy={hoy} feriados={feriados} feriadosLista={feriadosLista} />}
       {tab === "licencias" && <Licencias store={store} hoy={hoy} feriados={feriados} />}
       {tab === "indumentaria" && <Indumentaria store={store} hoy={hoy} />}
-      {tab === "sueldos" && <SueldosPlan />}
+      {tab === "sueldos" && <RrhhSueldos supabase={demo ? null : supabase} legajos={legajos} hoy={hoy} feriadosLista={feriadosLista} />}
       {tab === "fichero" && <FicheroPane supabase={supabase} online={ficheroOnline} owner={ficheroOwner} demo={demo?.fichero} esAdmin={esAdmin} onNavigate={onNavigate} />}
       {editando ? <LegajoEditor legajo={editando} legajos={legajos} catalogo={store.prendas} licencias={licencias} hoy={hoy} onClose={() => setEditando(null)} onSave={async (row) => { const r = await store.saveLegajo(row); if (r.ok) setEditando(null); return r; }} /> : null}
     </div>
@@ -1439,18 +1440,3 @@ function Firma({ value, onChange }) {
   );
 }
 
-function SueldosPlan() {
-  return (
-    <section className="panel rrhh-plan">
-      <h3>Horas extras y sueldos: qué viene</h3>
-      <p className="muted small">La estructura ya está en la base (vacía). Lo carga el agente de RRHH con los PDF de los recibos.</p>
-      <ol>
-        <li><b>Recibos de sueldo.</b> Se suben los PDF; el agente lee período, bruto, neto y conceptos, y los guarda por persona. RRHH revisa antes de confirmar.</li>
-        <li><b>Horas extras.</b> Del recibo (50 % y 100 %) y, cuando esté el Fichero, de las entradas y salidas. Se comparan las dos y se marca la diferencia.</li>
-        <li><b>Vacaciones en el recibo.</b> Se cruzan los días pagados con los aprobados acá, incluido el 15 % de mayo a septiembre.</li>
-        <li><b>Tablero por mes.</b> Costo total por sector y unidad de negocio, horas extras por persona y alertas (picos, faltantes).</li>
-      </ol>
-      <p className="muted small"><FileDown size={14} aria-hidden="true" /> Falta: crear el lugar privado para los PDF y decidir quién los sube.</p>
-    </section>
-  );
-}

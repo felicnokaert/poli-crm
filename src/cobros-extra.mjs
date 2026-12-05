@@ -3,6 +3,7 @@
 // Todo se lee y escribe en el esquema «recibos» con la sesión de la persona: la RLS decide (recibos_puede(); las claves,
 // recibos_admin()). Siempre try/await sobre las consultas (nunca .catch sobre el builder).
 import { arToday, sumarDias } from './cobros-logic.mjs';
+import { RECIBOS_RULES_KEY } from './recibos-reglas.mjs';
 
 const fail = (error) => { if (error) throw Object.assign(new Error(error.message || String(error)), { code: error.code || '' }); };
 export const PENDIENTES = ['recibido', 'extraido', 'sugerido'];
@@ -78,6 +79,18 @@ export async function datosEntrenamiento(db) {
   fail(corr.error);
   const ia = usoMes ? { lecturas: usoMes.length, usd: Math.round(usoMes.reduce((acc, u) => acc + (Number(u.costo_usd) || 0), 0) * 100) / 100 } : null;
   return { correcciones: corr.data || [], revisados, total, comentarios, ia };
+}
+
+/** Lo que aprendió el lector en el entrenamiento intensivo (crm_system_status 'recibos-reglas', esquema público): reglas
+ * aprobadas por los expertos y la última prueba contra pagos confirmados. null si no hay nada o no se pudo leer. */
+export async function entrenamientoLector(client) {
+  if (!client?.from) return null;
+  try {
+    const { data, error } = await client.from('crm_system_status').select('detail').eq('key', RECIBOS_RULES_KEY).maybeSingle();
+    if (error || !data?.detail) return null;
+    const detail = data.detail;
+    return { reglas: Array.isArray(detail.rules) ? detail.rules.length : 0, prueba: detail.eval || null, at: detail.updatedAt || null };
+  } catch { return null; }
 }
 
 /** Dónde corrige la gente: [{ campo, nombre, veces, pct }] del más corregido al menos (función pura). */

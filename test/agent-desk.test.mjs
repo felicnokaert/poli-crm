@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import React from 'react';
 import { render, cleanup, fireEvent } from '@testing-library/react';
 import { checkComprobante, closeReview, closeVerdict, ivaOf, monthsToReview } from '../src/close-checks.mjs';
-import { AGENTS, agentSummary, canSeeAgent, dailyQuestions, deskBoard, groupTitle } from '../src/agent-desk.mjs';
+import { AGENTS, AGENT_BY_ID, DESK_AGENTS, agentSummary, canSeeAgent, dailyQuestions, deskBoard, groupTitle, ownerAgent } from '../src/agent-desk.mjs';
 import { tesoreroRun } from '../lib/agents.mjs';
 import { loadJsxModule } from './helpers/load-jsx.mjs';
 
@@ -52,7 +52,12 @@ test('los primeros 7 días también revisa el mes anterior', () => {
 });
 
 test('cada agente tiene entre 5 y 8 preguntas y RRHH solo lo ve Felipe o un lector marcado', () => {
-  assert.equal(AGENTS.length, 9);
+  // 5/12: suma el Coach del equipo; Administración sigue como agente (sus preguntas y su ficha) pero sin tarjeta propia.
+  assert.equal(AGENTS.length, 10);
+  assert.equal(DESK_AGENTS.length, 9);
+  assert.equal(AGENT_BY_ID.administracion.mergedInto, 'tesorero');
+  assert.equal(ownerAgent('administracion'), 'tesorero');
+  assert.equal(AGENT_BY_ID.lider.name, 'CEO · Gerente general');
   for (const agent of AGENTS) assert.ok(agent.questions.length >= 5 && agent.questions.length <= 8, agent.id);
   assert.ok(canSeeAgent('rrhh', 'felipe@grupopoliplast.com.ar'));
   assert.ok(!canSeeAgent('rrhh', 'yuliani@grupopoliplast.com.ar'));

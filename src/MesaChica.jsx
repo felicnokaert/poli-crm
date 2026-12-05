@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Play, RefreshCw } from "lucide-react";
 import { AGENT_BY_ID, isMissingTable } from "./agent-desk.mjs";
-import { MESA_AREAS, MESA_AREA_IDS, MESA_DEFAULTS, SKIP_TEXT, areaName, dailyCostEstimate } from "./mesa-chica.mjs";
+import { EN_ESTUDIO, MESA_AREAS, MESA_AREA_IDS, MESA_DEFAULTS, SKIP_TEXT, areaName, dailyCostEstimate, morningBrief } from "./mesa-chica.mjs";
+import { MesaMorningBrief } from "./MesaMorningCard.jsx";
+import { arToday } from "./ar-date.mjs";
 import { formatUsd } from "./poli.mjs";
 import { adminFetch } from "./admin-api.mjs";
 
@@ -27,6 +29,7 @@ export function MesaChica({ supabase, visible }) {
   const [busy, setBusy] = useState("");
   const [budget, setBudget] = useState(String(MESA_DEFAULTS.dailyBudget));
   const [memArea, setMemArea] = useState("");
+  const [items, setItems] = useState([]);
 
   const load = useCallback(async () => {
     if (!supabase) return;
@@ -35,10 +38,12 @@ export function MesaChica({ supabase, visible }) {
       setStatus(next);
       setBudget(String(next.dailyBudget ?? MESA_DEFAULTS.dailyBudget));
     } catch (error) { setMessage(error.message); }
-    const [minutesRes, memoryRes] = await Promise.all([
+    const [minutesRes, memoryRes, itemsRes] = await Promise.all([
       supabase.from("agent_minutes").select("dia,acta,usd,error,creado").order("dia", { ascending: false }).limit(10),
       supabase.from("agent_memory").select("id,agente,hecho,fuente,confianza,origen,creado").eq("obsoleto", false).order("creado", { ascending: false }).limit(400),
+      supabase.from("agent_items").select("id,agente,tipo,estado,titulo,detalle,prioridad,para_quien,creado,datos,clave").in("estado", ["pendiente", EN_ESTUDIO]).like("clave", "mesa:%").order("creado", { ascending: false }).limit(400),
     ]);
+    if (!itemsRes.error) setItems(itemsRes.data || []);
     const error = minutesRes.error || memoryRes.error;
     if (error) { setTables(isMissingTable(error) ? "missing" : "error"); if (!isMissingTable(error)) setMessage(error.message); return; }
     setActas(minutesRes.data || []);
@@ -65,12 +70,24 @@ export function MesaChica({ supabase, visible }) {
     } catch (error) { setMessage(error.message); }
     setBusy("");
   }
+  // Cualquiera que ve la Mesa puede pasar a pendientes algo que quedó en estudio (no espera al CEO).
+  async function promote(row) {
+    const today = arToday();
+    let who = "a mano";
+    try { who = (await supabase.auth.getUser())?.data?.user?.email || who; } catch { /* sin usuario: queda «a mano» */ }
+    const datos = { ...(row.datos || {}), promovido_dia: today, promovido_por: who };
+    setItems((rows) => rows.map((entry) => (entry.id === row.id ? { ...entry, estado: "pendiente", datos } : entry)));
+    const { error } = await supabase.from("agent_items").update({ estado: "pendiente", datos }).eq("id", row.id).eq("estado", EN_ESTUDIO);
+    if (error) { setMessage(error.message); load(); } else setMessage("Pasó a pendientes: ya está en «Propuestas y preguntas».");
+  }
   async function forget(row) {
     setMemory((rows) => rows.filter((entry) => entry.id !== row.id));
     try { await callMesa({ op: "forget", id: row.id }); } catch (error) { setMessage(error.message); load(); }
   }
 
   const acta = actas.find((row) => row.dia === actaDay) || null;
+  const brief = morningBrief({ minutes: actas, items, today: arToday(), visible });
+  const studying = items.filter((row) => row.estado === EN_ESTUDIO && visible(row.agente));
   const areas = MESA_AREA_IDS.filter((id) => visible(id));
   const memRows = useMemo(() => memory.filter((row) => visible(row.agente) && (!memArea || row.agente === memArea)), [memory, memArea, visible]);
   const enabled = Boolean(status?.enabled);
@@ -82,7 +99,7 @@ export function MesaChica({ supabase, visible }) {
           <div>
             <span className="eyebrow">Siempre activa · cada área con 10 especialistas · solo propone</span>
             <h2>Mesa chica</h2>
-            <p>Cada área mira sus números cada 2 horas (lunes a sábado de 8 a 20), consulta a sus 10 especialistas y deja hasta 3 propuestas en la mesa. A la noche el Líder arma el acta del día. Nada se manda ni se cambia solo.</p>
+            <p>Cada área mira sus números cada 2 horas (lunes a sábado de 8 a 20), consulta a sus 10 especialistas y deja hasta 3 propuestas en la mesa. A la noche el CEO · Gerente general dirige la reunión: elige las 5 prioridades de mañana, cada una con un responsable, y le hace una pregunta difícil a cada área. Nada se manda ni se cambia solo.</p>
           </div>
           <label className="agent-switch" title={enabled ? "Prendida: trabaja sola" : "Apagada: no gasta nada"}>
             <input type="checkbox" checked={enabled} disabled={!status || busy === "config"} onChange={(event) => save({ enabled: event.target.checked })} />
@@ -106,9 +123,28 @@ export function MesaChica({ supabase, visible }) {
         </form>
       </section>
 
+      <section className="panel" aria-label="Resumen de la mañana del CEO">
+        <div className="panel-head"><div><span className="eyebrow">Resumen de la mañana · CEO · Gerente general</span><h3>Prioridades de hoy</h3></div></div>
+        <MesaMorningBrief brief={brief} />
+        <details className="mesa-study">
+          <summary className="agent-link">En estudio ({studying.length})</summary>
+          <p className="muted small">Lo que propusieron las áreas y todavía no le llega a nadie. Cada noche el CEO pasa a pendientes como mucho 5 propuestas y 3 preguntas; lo urgente (plata en riesgo hoy) pasa solo, hasta 2 por día. Si algo no puede esperar, pasalo a mano.</p>
+          {!studying.length && <p className="agent-empty">Nada en estudio.</p>}
+          <ul className="agent-answers">
+            {studying.slice(0, 120).map((row) => (
+              <li key={row.id} style={{ borderLeft: `3px solid ${colorOf(row.agente)}`, paddingLeft: 8 }}>
+                <strong>{areaName(row.agente)} · {row.tipo === "pregunta" ? "pregunta" : row.prioridad}</strong>
+                <span>{row.titulo}</span>
+                <small>{when(row.creado)} <button type="button" className="agent-link" onClick={() => promote(row)}>Pasar a pendientes</button></small>
+              </li>
+            ))}
+          </ul>
+        </details>
+      </section>
+
       <section className="panel">
         <div className="panel-head">
-          <div><span className="eyebrow">Reunión de la noche · la dirige el Líder</span><h3>Acta del día</h3></div>
+          <div><span className="eyebrow">Reunión de la noche · la dirige el CEO · Gerente general</span><h3>Acta del día</h3></div>
           <span className="agent-actions">
             {actas.length > 1 && (
               <select value={actaDay} onChange={(event) => setActaDay(event.target.value)} aria-label="Día del acta">
@@ -164,13 +200,20 @@ function ActaView({ acta, visible }) {
       {data.resumen && <p className="agent-detail">{data.resumen}</p>}
       {(data.top5 || []).length > 0 && (
         <div>
-          <h4>Top 5 para mañana</h4>
+          <h4>Top 5 para mañana (decide el CEO)</h4>
           <ol>{data.top5.filter((row) => visible(row.area)).map((row, index) => <li key={index}><strong style={{ color: colorOf(row.area) }}>{areaName(row.area)}</strong> · {row.titulo}{row.quien ? ` — ${row.quien}` : ""}</li>)}</ol>
+        </div>
+      )}
+      {(data.preguntas || []).filter((row) => visible(row.area)).length > 0 && (
+        <div>
+          <h4>Lo que el CEO le pregunta a cada área</h4>
+          <ul>{data.preguntas.filter((row) => visible(row.area)).map((row, index) => <li key={index}><strong style={{ color: colorOf(row.area) }}>{areaName(row.area)}</strong> · {row.pregunta}</li>)}</ul>
+          <small className="muted">Cada área la contesta en su próxima vuelta.</small>
         </div>
       )}
       {(data.decisiones || []).length > 0 && (
         <div>
-          <h4>Decisiones sugeridas</h4>
+          <h4>Decisiones para Felipe</h4>
           <ul>{data.decisiones.filter((row) => own(row.areas)).map((row, index) => <li key={index}><strong>{row.titulo}</strong>{row.porque ? ` — ${row.porque}` : ""}</li>)}</ul>
         </div>
       )}

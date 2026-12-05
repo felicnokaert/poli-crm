@@ -1,4 +1,5 @@
 import { AttentionPanel } from "./AttentionPanel.jsx";
+import { MesaMorningCard } from "./MesaMorningCard.jsx";
 import { Fragment, memo, useEffect, useMemo, useState } from "react";
 import { welcomeFor } from "./quick-tour.mjs";
 import { resolveWeeklyTargets } from "./weekly-targets.mjs";
@@ -662,6 +663,7 @@ function DashboardBase({
         );
         if (id === "semana") return supabase && showWeekly ? <WeeklySummaryCard key={id} supabase={supabase} clients={clients} prospects={prospects} tasks={tasks} isAdmin={isAdmin} /> : null;
         if (id === "atender") return supabase && isAdmin ? <AttentionPanel key={id} supabase={supabase} session={session} isAdmin={isAdmin} onNavigate={onNavigate} compact /> : null;
+        if (id === "mesaManana") return supabase && isAdmin ? <MesaMorningCard key={id} supabase={supabase} onNavigate={onNavigate} /> : null;
         if (id === "atrasados") return supabase ? <OverdueCard key={id} supabase={supabase} clients={clients} onNavigate={onNavigate} /> : null;
         if (id === "alertas") return <AlertsPanel key={id} showInbox={false /* 02/12: Por revisar en pausa */} hotLeads={hotLeads} coldQuotes={coldQuotes} expiredQuotes={expiredQuotes} staleClients={staleClients} repurchaseRadar={repurchaseRadar} onNavigate={onNavigate} />;
         if (id === "automatico") return <AutomationSummary key={id} tasks={tasks} cronStatus={cronStatus} />;

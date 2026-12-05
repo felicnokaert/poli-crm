@@ -170,7 +170,7 @@ test('apagada, en pausa, sin clave o agente apagado: no llama a la IA', async ()
   const call = async () => { calls += 1; return { ok: false }; };
   assert.equal((await runArea('ventas', ENV, okHttp, { store: fakeStore({ state: { enabled: false } }), call, now: NOW })).skipped, 'apagada');
   assert.equal((await runArea('ventas', { ...ENV, ANTHROPIC_API_KEY: '' }, okHttp, { store: fakeStore(), call, now: NOW })).skipped, 'falta-clave');
-  assert.equal((await runArea('ventas', ENV, okHttp, { store: fakeStore({ profile: [{ activo: false }] }), call, now: NOW })).skipped, 'area-apagada');
+  assert.equal((await runArea('ventas', ENV, okHttp, { store: fakeStore({ profile: [{ agente: 'ventas', activo: false }] }), call, now: NOW })).skipped, 'area-apagada');
   const pausedHttp = async (url) => ({ ok: true, status: 200, json: async () => (String(url).includes('automations-pause') ? [{ detail: { paused: true } }] : []) });
   assert.equal((await runArea('ventas', ENV, pausedHttp, { store: fakeStore(), call, now: NOW })).skipped, 'pausa-global');
   assert.equal(calls, 0);
@@ -244,5 +244,158 @@ test('pantalla: la Mesa de agentes abre la vista «Mesa chica» sin conexión y 
     assert.ok(view.container.textContent.includes('Sin conexión con la base'));
     assert.equal(view.container.querySelectorAll('.agent-card').length, 7, 'RRHH no se ve sin saber quién es');
     assert.ok(view.container.textContent.includes('Sus 10 especialistas'));
+  } finally { cleanup(); }
+});
+
+// --- 5/12 (tarde): CEO · Gerente general, Administración y finanzas, Ventas con los mejores vendedores y Coach ---
+
+test('la mesa: CEO (id lider), Administración y finanzas absorbe a Administración, ventas con métodos y coach para todos', async () => {
+  const { MESA_ALIASES, mesaAreaFor, areaAgentIds, AREA_ROLE, MINUTES_PROMPT } = await import('../src/mesa-chica.mjs');
+  assert.ok(MESA_AREA_IDS.includes('coach') && MESA_AREA_IDS.includes('lider') && !MESA_AREA_IDS.includes('administracion'));
+  assert.equal(AGENT_BY_ID.lider.name, 'CEO · Gerente general');
+  assert.equal(AGENT_BY_ID.tesorero.name, 'Administración y finanzas');
+  assert.equal(MESA_ALIASES.administracion, 'tesorero');
+  assert.equal(mesaAreaFor('administracion'), 'tesorero');
+  assert.equal(mesaAreaFor('asistente'), null);
+  assert.deepEqual(areaAgentIds('tesorero'), ['tesorero', 'administracion']);
+  const ventas = MESA_AREAS.ventas.map((row) => `${row.name} ${row.method}`).join(' ');
+  for (const who of ['Girard', 'Ziglar', 'Tracy', 'SPIN', 'Challenger', 'Sandler', 'E-C-E-R-A']) assert.match(ventas, new RegExp(who), who);
+  assert.ok(MESA_AREAS.ventas.every((row) => !/^Soy|soy Joe/.test(row.method)), 'aplica el método, no dice ser la persona');
+  const finanzas = MESA_AREAS.tesorero.map((row) => `${row.name} ${row.method}`).join(' ');
+  assert.match(finanzas, /Contador/);
+  assert.match(finanzas, /COT es una VENTA sin factura/);
+  assert.match(AREA_ROLE.coach, /NUNCA nombres ni juzgues/);
+  assert.match(MINUTES_PROMPT, /CEO · Gerente general/);
+  assert.match(MINUTES_PROMPT, /"preguntas"/);
+});
+
+test('el acta del CEO: top 5 con responsable y una pregunta por área (sin RRHH ni repetidas), alias mapeados', () => {
+  const acta = parseMinutes(JSON.stringify({
+    resumen: 'r', top5: [{ titulo: 'Cobrar lo vencido', area: 'administracion' }],
+    preguntas: [{ area: 'ventas', pregunta: '¿Por qué bajó la venta a fabricantes?' }, { area: 'ventas', pregunta: '¿Otra pregunta para ventas?' }, { area: 'rrhh', pregunta: '¿Quién se va de vacaciones?' }, { area: 'administracion', pregunta: '¿Cuánta caja hay para pagar proveedores?' }],
+  }));
+  assert.equal(acta.top5[0].area, 'tesorero');
+  assert.equal(acta.top5[0].quien, 'a definir');
+  assert.deepEqual(acta.preguntas.map((row) => row.area), ['ventas', 'tesorero']);
+});
+
+test('reunión: el CEO deja una pregunta por área que el área contesta después', async () => {
+  const call = async ({ model, system }) => {
+    if (system.includes('reunión de la noche')) return { ok: true, model, text: '{"apoyo":[],"objeta":[],"suma":""}', usage: {} };
+    return { ok: true, model, text: JSON.stringify({ resumen: 'Día.', top5: [{ titulo: 'Llamar dormidos', area: 'ventas', quien: 'Yuliani' }], preguntas: [{ area: 'cobranzas', pregunta: '¿Qué cliente grande paga hoy?' }] }), usage: {} };
+  };
+  const store = fakeStore();
+  const result = await runReunion(ENV, okHttp, { store, call, now: NOW });
+  assert.equal(result.preguntas, 1);
+  const items = store.writes.filter((row) => row.table.startsWith('agent_items')).flatMap((row) => row.rows);
+  const question = items.find((row) => row.clave === `ceo:cobranzas:${TODAY}`);
+  assert.equal(question.tipo, 'pregunta-poli');
+  assert.match(question.titulo, /^El CEO pregunta:/);
+});
+
+test('Administración y finanzas lee lo viejo de Administración y el reloj viejo no corre dos veces', async () => {
+  const paths = [];
+  const store = fakeStore();
+  const select = store.select.bind(store);
+  store.select = async (path) => { paths.push(path); return select(path); };
+  const call = async ({ model }) => ({ ok: true, model, text: '{"ideas":[]}', usage: {} });
+  const result = await runArea('administracion', ENV, okHttp, { store, call, now: NOW });
+  assert.equal(result.area, 'tesorero');
+  assert.ok(paths.some((path) => path.startsWith('agent_memory') && path.includes('agente=in.(tesorero,administracion)')));
+  assert.ok(paths.some((path) => path.startsWith('agent_items') && path.includes('tipo=eq.propuesta') && path.includes('agente=in.(tesorero,administracion)')));
+  const old = await MESA_CRONS['mesa-chica-administracion']();
+  assert.equal(old.body.skipped, 'fusionada');
+  assert.ok(MESA_CRONS['mesa-chica-coach']);
+  assert.ok(PG_CRON_ALLOWED.has('mesa-chica-coach'));
+});
+
+test('Poli: lo que no sabe de Administración va a Administración y finanzas', async () => {
+  const sent = [];
+  const http = async (url, options) => { sent.push(JSON.parse(options.body)); return { ok: true, status: 201, json: async () => ({}) }; };
+  await askMesa({ question: '¿Quién emite los recibos de los cheques?', agentId: 'administracion' }, ENV, http);
+  assert.equal(sent[0][0].agente, 'tesorero');
+});
+
+// --- 5/12 (noche): filtro diario. Lo de las áreas queda en estudio y el CEO pasa a pendientes 5 propuestas y 3 preguntas ---
+
+const synthesisWith = (propuestas, pregunta = '') => async ({ model, system }) => (system.includes('especialista de la')
+  ? { ok: true, model, text: '{"ideas":[{"titulo":"Idea de un especialista cualquiera","porque":"dato","impacto":"medio"}]}', usage: {} }
+  : { ok: true, model, text: JSON.stringify({ resumen: 'ok', propuestas, pregunta }), usage: {} });
+const upserted = (store) => store.writes.filter((row) => row.op === 'upsert' && row.table.startsWith('agent_items')).flatMap((row) => row.rows).filter((row) => row.tipo !== 'hecho');
+
+test('filtro: lo que propone un área queda en estudio; lo urgente pasa directo con tope de 2 por día entre todas', async () => {
+  const { EN_ESTUDIO } = await import('../src/mesa-chica.mjs');
+  const store = fakeStore({ state: { enabled: true, dailyBudget: 5, urgent: { [TODAY]: 1 } } });
+  const call = synthesisWith([
+    { titulo: 'Depositar el cheque que vence hoy', detalle: 'vence hoy', prioridad: 'alta', urgente: true },
+    { titulo: 'Cobrar a un cliente grande hoy mismo', detalle: 'se cae hoy', prioridad: 'alta', urgente: true },
+    { titulo: 'Ordenar la cartera de cheques del mes', detalle: 'd', prioridad: 'media' },
+  ], '¿Qué saldo mínimo querés en cada cuenta?');
+  const result = await runArea('cobranzas', ENV, okHttp, { store, call, now: NOW });
+  const rows = upserted(store);
+  assert.equal(rows.filter((row) => row.estado === 'pendiente').length, 1, 'solo queda 1 urgente en el día (ya se usó otro)');
+  assert.match(rows.find((row) => row.estado === 'pendiente').titulo, /^URGENTE: Depositar/);
+  assert.equal(rows.filter((row) => row.estado === EN_ESTUDIO).length, 3, '2 propuestas y la pregunta para Felipe');
+  assert.equal(result.urgentes, 1);
+  assert.equal(store.mesa.urgent[TODAY], 2);
+});
+
+test('filtro: si la base todavía no conoce «en_estudio» (falta la migración), se guarda como antes', async () => {
+  const store = fakeStore();
+  const upsert = store.upsert.bind(store);
+  store.upsert = async (table, rows) => {
+    if (table.startsWith('agent_items') && rows.some((row) => row.estado === 'en_estudio')) throw new Error('new row violates check constraint "agent_items_estado_check" (23514)');
+    return upsert(table, rows);
+  };
+  const result = await runArea('ventas', ENV, okHttp, { store, call: synthesisWith([{ titulo: 'Llamar a los aplicadores de Córdoba', detalle: 'd' }]), now: NOW });
+  assert.equal(result.nuevas, 1);
+  assert.ok(upserted(store).every((row) => row.estado === 'pendiente'));
+  assert.equal(store.mesa.sinEnEstudio, TODAY);
+});
+
+test('reunión: el CEO pasa a pendientes como mucho 5 propuestas y 3 preguntas, con responsable; el resto sigue en estudio', async () => {
+  const study = [
+    ...Array.from({ length: 8 }, (_, index) => ({ id: `db-p${index + 1}`, agente: index % 2 ? 'ventas' : 'cobranzas', tipo: 'propuesta', estado: 'en_estudio', titulo: `Propuesta número ${index + 1}`, detalle: 'd', prioridad: 'media', datos: { mesa: true }, creado: '2026-12-05T13:00:00Z' })),
+    ...Array.from({ length: 5 }, (_, index) => ({ id: `db-q${index + 1}`, agente: 'compras', tipo: 'pregunta', estado: 'en_estudio', titulo: `¿Pregunta número ${index + 1}?`, prioridad: 'media', datos: { mesa: true }, creado: '2026-12-04T13:00:00Z' })),
+  ];
+  const store = fakeStore();
+  const select = store.select.bind(store);
+  store.select = async (path) => (path.includes('tipo=in.(propuesta,pregunta)&clave=like.mesa') ? study : select(path));
+  const call = async ({ model, system, messages }) => {
+    if (system.includes('reunión de la noche')) return { ok: true, model, text: '{"apoyo":[],"objeta":[],"suma":""}', usage: {} };
+    assert.match(messages[0].content, /PREGUNTAS PARA FELIPE EN ESTUDIO/);
+    return { ok: true, model, text: JSON.stringify({ resumen: 'r', top5: ['p1', 'p2', 'p3', 'p4', 'p5'].map((id) => ({ id, titulo: id, area: 'ventas', quien: 'Yuliani' })).concat([{ id: 'p6', titulo: 'sobra', area: 'ventas', quien: 'x' }]), para_felipe: ['q1', 'q2', 'q3', 'q4'] }), usage: {} };
+  };
+  const result = await runReunion(ENV, okHttp, { store, call, now: NOW });
+  const promoted = store.writes.filter((row) => row.op === 'update' && row.table === 'agent_items' && row.values.estado === 'pendiente');
+  assert.equal(promoted.length, 8, '5 propuestas + 3 preguntas');
+  assert.equal(result.promovidas, 8);
+  assert.ok(promoted.filter((row) => row.filter.startsWith('id=eq.db-p')).every((row) => row.values.para_quien === 'Yuliani' && row.values.datos.promovido_por === 'CEO · reunión'));
+  assert.equal(result.enEstudio, 5, 'quedan 3 propuestas y 2 preguntas en estudio');
+});
+
+test('resumen de la mañana: 5 prioridades con responsable y lo pendiente de antes de hoy', async () => {
+  const { morningBrief } = await import('../src/mesa-chica.mjs');
+  const brief = morningBrief({
+    today: TODAY,
+    minutes: [{ dia: '2026-12-04', acta: { top5: [{ titulo: 'Cobrar X', area: 'cobranzas', quien: 'Karen' }, { titulo: 'Secreto', area: 'rrhh', quien: 'Felipe' }] } }],
+    items: [
+      { id: 1, agente: 'ventas', tipo: 'propuesta', estado: 'pendiente', titulo: 'Vieja', datos: { mesa: true, promovido_dia: '2026-12-03' } },
+      { id: 2, agente: 'ventas', tipo: 'propuesta', estado: 'pendiente', titulo: 'De hoy', datos: { mesa: true, promovido_dia: TODAY } },
+      { id: 3, agente: 'ventas', tipo: 'propuesta', estado: 'en_estudio', titulo: 'En estudio', datos: { mesa: true } },
+    ],
+    visible: (area) => area !== 'rrhh',
+  });
+  assert.deepEqual(brief.prioridades.map((row) => row.quien), ['Karen']);
+  assert.deepEqual(brief.sinResolver.map((row) => row.titulo), ['Vieja']);
+  assert.equal(brief.enEstudio, 1);
+  const React = (await import('react')).default;
+  const { render, cleanup } = await import('@testing-library/react');
+  const { loadJsxModule } = await import('./helpers/load-jsx.mjs');
+  const { MesaMorningBrief } = await loadJsxModule('src/MesaMorningCard.jsx');
+  const view = render(React.createElement(MesaMorningBrief, { brief }));
+  try {
+    assert.ok(view.container.textContent.includes('Cobrar X'));
+    assert.ok(view.container.textContent.includes('Sin resolver de antes (1)'));
   } finally { cleanup(); }
 });

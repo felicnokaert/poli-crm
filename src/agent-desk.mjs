@@ -18,8 +18,10 @@ export const AGENTS = [
     ],
   },
   {
-    id: 'lider', name: 'Líder', role: '7 hábitos', color: '#7c3aed', stage: 'Etapa 3',
-    watches: 'Piedras grandes, cierre del día, tareas vencidas y en qué se traba el equipo.',
+    // 5/12 (Felipe): el Líder pasa a ser el CEO · Gerente general que dirige la mesa chica. El id 'lider' no cambia
+    // (agent_items, agent_memory, agent_profiles y las actas ya lo usan).
+    id: 'lider', name: 'CEO · Gerente general', role: 'Dirige la mesa chica', color: '#7c3aed', stage: 'Dirige la reunión de cada noche',
+    watches: 'Lo que proponen todas las áreas, los cuellos de botella, las alertas viejas y las decisiones pendientes; cada noche elige las 5 prioridades de mañana con un responsable.',
     questions: [
       '¿Cuáles son las 3 metas del trimestre que el equipo tiene que tener siempre a la vista?',
       '¿Cómo te gusta que te marquen una falencia: directo, con ejemplo o en privado?',
@@ -30,8 +32,10 @@ export const AGENTS = [
     ],
   },
   {
-    id: 'tesorero', name: 'Tesorero + Contador', role: 'Que no se escape nada', color: '#16a34a', stage: 'Trabaja solo (cada mañana)',
-    watches: 'Cierre de mes en Contabilium: COT con IVA, facturas sin IVA o al 10,5 %, ND sin IVA y NC sin aplicar.',
+    // 5/12 (Felipe): «Administración y finanzas» = tesorería + contadores + administrativos en un solo agente. Se queda
+    // con el id 'tesorero' (su control de cierre de mes y sus propuestas ya lo usan); 'administracion' quedó adentro.
+    id: 'tesorero', name: 'Administración y finanzas', role: 'Tesorería, contadores y administrativos', color: '#16a34a', stage: 'Trabaja solo (cada mañana)',
+    watches: 'Cierre de mes en Contabilium (COT con IVA, facturas al 10,5 %, ND sin IVA, NC sin aplicar), saldos, recibos, cheques, cajas, liquidez y dólares/pesos.',
     questions: [
       '¿Qué cuentas bancarias tiene cada empresa (POLIPLAST, COMARG, FOAMFACTORY, POLIOCHO) y cuál se usa para qué?',
       '¿Quién es el contador de la empresa y cada cuánto se reúnen?',
@@ -43,7 +47,9 @@ export const AGENTS = [
     ],
   },
   {
-    id: 'administracion', name: 'Administración', role: 'Recibos, pagos y facturación', color: '#0f766e', stage: 'Etapa 2',
+    // Quedó dentro de «Administración y finanzas» (mergedInto): no tiene tarjeta propia, pero sus preguntas, su ficha y lo
+    // que propuso antes se siguen leyendo con este id.
+    id: 'administracion', name: 'Administración y finanzas (administrativos)', role: 'Recibos, pagos y facturación', color: '#0f766e', stage: 'Dentro de Administración y finanzas', mergedInto: 'tesorero',
     watches: 'Recibos de PoliRecibos, pagos a proveedores y facturas que faltan emitir.',
     questions: [
       '¿Quién emite los recibos y en cuántos días después de cobrar?',
@@ -66,7 +72,7 @@ export const AGENTS = [
     ],
   },
   {
-    id: 'ventas', name: 'Ventas', role: 'Estilo Girard / Covey', color: '#ed1c24', stage: 'Etapa 2',
+    id: 'ventas', name: 'Ventas', role: 'Los métodos de los mejores vendedores', color: '#ed1c24', stage: 'Etapa 2',
     watches: 'Cola del día, clientes que se pasaron de su frecuencia y cotizaciones sin respuesta.',
     questions: [
       '¿Cuántos contactos por día por comercial te parece un buen número?',
@@ -112,9 +118,27 @@ export const AGENTS = [
       '¿Cómo se registran hoy las horas extras?',
     ],
   },
+  {
+    // 5/12 (Felipe: «coach para todos»): acompaña a todas las áreas y a cada persona (en Poli, src/coach.mjs). Habla de
+    // prácticas y sistemas de trabajo, nunca nombra ni juzga a nadie.
+    id: 'coach', name: 'Coach del equipo', role: 'Liderazgo, proactividad, orden y acompañamiento', color: '#65a30d', stage: 'Para todas las áreas',
+    watches: 'Tareas y propuestas que se traban, pedidos que esperan, cómo se reparte el trabajo; propone hábitos y formas de trabajar, sin nombres ni juicios.',
+    questions: [
+      '¿Qué hábito de trabajo te gustaría que el equipo tenga dentro de 3 meses?',
+      '¿Qué reunión del equipo sobra o falta?',
+      '¿Cómo preferís que el coach le hable al equipo: con preguntas, con ejemplos o con pasos concretos?',
+      '¿Qué tema nunca tiene que tocar el coach (sueldos, evaluaciones, temas personales)?',
+      '¿Qué libro o idea de trabajo querés que el coach use primero (7 hábitos, Lo Único, Hábitos Atómicos…)?',
+    ],
+  },
 ];
 
+/** Agentes con tarjeta propia (los fusionados en otro se leen igual, pero no se muestran aparte). */
+export const DESK_AGENTS = AGENTS.filter((agent) => !agent.mergedInto);
+
 export const AGENT_BY_ID = Object.fromEntries(AGENTS.map((agent) => [agent.id, agent]));
+/** Dueño de un agente: el fusionado cuenta como el agente donde quedó (administracion → tesorero). */
+export const ownerAgent = (agentId) => AGENT_BY_ID[agentId]?.mergedInto || agentId;
 export const questionId = (agentId, index) => `${agentId}:q${index + 1}`;
 
 export function canSeeAgent(agentId, email = '', rrhhReaders = []) {
@@ -152,7 +176,7 @@ export const LEVELS = [
 // Lo pendiente, ordenado y agrupado: lo importante suelto (hasta 6), el resto en grupos por agente y tema.
 export function deskBoard(items = [], { filterAgent = '', maxLoose = 6 } = {}) {
   const pending = items
-    .filter((item) => item.tipo === 'propuesta' && item.estado === 'pendiente' && (!filterAgent || item.agente === filterAgent))
+    .filter((item) => item.tipo === 'propuesta' && item.estado === 'pendiente' && (!filterAgent || ownerAgent(item.agente) === filterAgent))
     .sort((a, b) => (RANK[a.prioridad] ?? 1) - (RANK[b.prioridad] ?? 1) || String(b.creado || '').localeCompare(String(a.creado || '')));
   const levels = LEVELS.map((level) => {
     const mine = pending.filter((item) => (item.prioridad || 'media') === level.key);
@@ -171,7 +195,7 @@ export function deskBoard(items = [], { filterAgent = '', maxLoose = 6 } = {}) {
 
 // Resumen de una tarjeta: cuántas propuestas pendientes, preguntas abiertas y lo último que hizo (últimos 3 días).
 export function agentSummary(agentId, items = [], { today } = {}) {
-  const mine = items.filter((item) => item.agente === agentId);
+  const mine = items.filter((item) => ownerAgent(item.agente) === agentId);
   const pending = mine.filter((item) => item.tipo === 'propuesta' && item.estado === 'pendiente');
   const done = mine.filter((item) => item.tipo === 'hecho' && item.grupo !== 'arena').sort((a, b) => String(b.creado || '').localeCompare(String(a.creado || '')))[0] || null;
   const fresh = done && today && Date.parse(`${today}T12:00:00Z`) - Date.parse(done.creado) < 3 * 86400000 ? done : null;

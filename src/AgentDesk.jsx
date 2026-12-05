@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, ChevronRight, MessageCircleQuestion, Play, X } from "lucide-react";
-import { AGENTS, AGENT_BY_ID, RRHH_OWNER, agentSummary, arenaHistory, canSeeAgent, dailyQuestions, deskBoard, groupTitle, isMissingTable } from "./agent-desk.mjs";
+import { DESK_AGENTS, AGENT_BY_ID, RRHH_OWNER, agentSummary, arenaHistory, canSeeAgent, dailyQuestions, deskBoard, groupTitle, isMissingTable } from "./agent-desk.mjs";
 import { fichaText, formatUsd } from "./poli.mjs";
 import { CHECK_LABELS } from "./close-checks.mjs";
 import { arToday } from "./ar-date.mjs";
@@ -29,7 +29,13 @@ export function AgentDesk({ supabase }) {
   const [open, setOpen] = useState({});
   const [openAgent, setOpenAgent] = useState("");
   const [busy, setBusy] = useState(false);
-  const [view, setView] = useState("propuestas");
+  const [view, setView] = useState(() => {
+    try {
+      if (window.sessionStorage.getItem("poliplast-open-mesa") !== "1") return "propuestas";
+      window.sessionStorage.removeItem("poliplast-open-mesa");
+      return "chica";
+    } catch { return "propuestas"; }
+  });
 
   const load = useCallback(async () => {
     if (!supabase) return;
@@ -205,7 +211,7 @@ export function AgentDesk({ supabase }) {
       </section>
 
       <section className="agent-grid">
-        {AGENTS.filter((agent) => visible(agent.id)).map((agent) => (
+        {DESK_AGENTS.filter((agent) => visible(agent.id)).map((agent) => (
           <AgentCard key={agent.id} agent={agent} profile={profiles[agent.id]} summary={agentSummary(agent.id, items, { today })}
             open={openAgent === agent.id} onOpen={() => setOpenAgent(openAgent === agent.id ? "" : agent.id)}
             onFilter={() => setFilterAgent(agent.id)} canWrite={canWrite} canEditReaders={agent.id === "rrhh" && email === RRHH_OWNER}
@@ -239,7 +245,7 @@ function ArenaHistory({ items, ready }) {
           <input value={text} onChange={(event) => setText(event.target.value)} placeholder="Buscar en las consultas…" aria-label="Buscar en las consultas a la mesa" />
           <select value={agent} onChange={(event) => setAgent(event.target.value)} aria-label="Filtrar por agente">
             <option value="">Todos los agentes</option>
-            {AGENTS.filter((entry) => entry.id !== "asistente").map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+            {DESK_AGENTS.filter((entry) => entry.id !== "asistente").map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
           </select>
         </div>
       )}

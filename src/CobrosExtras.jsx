@@ -2,7 +2,7 @@ import { useState } from "react";
 import { AlertTriangle, KeyRound, Link2, MessageSquarePlus } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
 import {
-  cambiarEnlace, crearEnlace, cuentasDeHoy, datosEntrenamiento, enlaceVencido,
+  cambiarEnlace, crearEnlace, cuentasDeHoy, datosEntrenamiento, enlaceVencido, entrenamientoLector,
   enviarComentario, itemsDeHoy, listarEnlaces, marcarComentario, marcarCopias, resumenEntrenamiento, urlCarga,
 } from "./cobros-extra.mjs";
 import { Aviso, Copiar, SinBase, ars, dia, useCobros, useLoad } from "./CobrosParts.jsx";
@@ -76,9 +76,37 @@ function MedidorCampos({ campos, vacio }) {
   );
 }
 
+// 5/12: lo que aprendió el lector en el entrenamiento intensivo (reglas de los expertos y prueba contra pagos confirmados).
+// Solo se ve; se maneja en Configuración → Asistente → Entrenamiento intensivo → Recibos (administradores).
+function LectorEntrenado({ datos }) {
+  if (!datos) return null;
+  const prueba = datos.prueba;
+  return (
+    <>
+      <h3 className="cobros-h3">Entrenamiento del lector</h3>
+      <p className="small muted">{datos.reglas} reglas de lectura aprobadas por los expertos (e-cheq, cheques, transferencias de cada banco, órdenes de pago con retenciones, lo que no es un pago). Cada lectura nueva usa las que le corresponden.</p>
+      {prueba?.porCampo?.length > 0 && (
+        <>
+          <p className="small muted">Prueba contra {prueba.leidos} pagos ya confirmados (sin tocarlos){prueba.perfectos != null ? `: ${prueba.perfectos} % sin ningún error` : ""}.</p>
+          <ul className="cobros-lista">
+            {prueba.porCampo.map((c) => (
+              <li key={c.campo} className="cobros-medidor-fila">
+                <b>{c.nombre}</b>
+                <span className="cobros-medidor" aria-hidden="true"><span style={{ width: `${c.pct || 0}%` }} /></span>
+                <span className="small muted">{c.pct} % acertado · {c.ok} de {c.total}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </>
+  );
+}
+
 export function CobrosEntrenamiento({ client }) {
   const { db } = useCobros(client);
   const datos = useLoad(() => datosEntrenamiento(db), "entrenamiento", !!db);
+  const lector = useLoad(() => entrenamientoLector(client), "entrenamiento-lector", !!client?.from);
   const [verResueltos, setVerResueltos] = useState(false);
   const [aviso, setAviso] = useState(null);
   if (!db) return <SinBase />;
@@ -101,6 +129,8 @@ export function CobrosEntrenamiento({ client }) {
           <article className="metric-card"><span>Ejemplos para la IA</span><strong>{resumen.ejemplos}</strong><small>correcciones de lectura</small></article>
           {d.ia && <article className="metric-card"><span>Lecturas con IA este mes</span><strong>{d.ia.lecturas}</strong><small>US$ {d.ia.usd.toLocaleString("es-AR", { minimumFractionDigits: 2 })}</small></article>}
         </div>
+
+        <LectorEntrenado datos={lector.data} />
 
         <h3 className="cobros-h3">Lo que dice el equipo</h3>
         {d.comentarios === null ? <p className="small muted">No se pudieron leer los comentarios.</p> : (

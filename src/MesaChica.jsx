@@ -82,7 +82,7 @@ export function MesaChica({ supabase, visible }) {
           <div>
             <span className="eyebrow">Siempre activa · cada área con 10 especialistas · solo propone</span>
             <h2>Mesa chica</h2>
-            <p>Cada área mira sus números cada 2 horas (lunes a sábado de 8 a 20), consulta a sus 10 especialistas y deja hasta 3 propuestas en la mesa. A la noche el Líder arma el acta del día. Nada se manda ni se cambia solo.</p>
+            <p>Cada área mira sus números cada 2 horas (lunes a sábado de 8 a 20), consulta a sus 10 especialistas y deja hasta 3 propuestas en la mesa. A la noche el CEO · Gerente general dirige la reunión: elige las 5 prioridades de mañana, cada una con un responsable, y le hace una pregunta difícil a cada área. Nada se manda ni se cambia solo.</p>
           </div>
           <label className="agent-switch" title={enabled ? "Prendida: trabaja sola" : "Apagada: no gasta nada"}>
             <input type="checkbox" checked={enabled} disabled={!status || busy === "config"} onChange={(event) => save({ enabled: event.target.checked })} />
@@ -108,7 +108,7 @@ export function MesaChica({ supabase, visible }) {
 
       <section className="panel">
         <div className="panel-head">
-          <div><span className="eyebrow">Reunión de la noche · la dirige el Líder</span><h3>Acta del día</h3></div>
+          <div><span className="eyebrow">Reunión de la noche · la dirige el CEO · Gerente general</span><h3>Acta del día</h3></div>
           <span className="agent-actions">
             {actas.length > 1 && (
               <select value={actaDay} onChange={(event) => setActaDay(event.target.value)} aria-label="Día del acta">
@@ -164,13 +164,20 @@ function ActaView({ acta, visible }) {
       {data.resumen && <p className="agent-detail">{data.resumen}</p>}
       {(data.top5 || []).length > 0 && (
         <div>
-          <h4>Top 5 para mañana</h4>
+          <h4>Top 5 para mañana (decide el CEO)</h4>
           <ol>{data.top5.filter((row) => visible(row.area)).map((row, index) => <li key={index}><strong style={{ color: colorOf(row.area) }}>{areaName(row.area)}</strong> · {row.titulo}{row.quien ? ` — ${row.quien}` : ""}</li>)}</ol>
+        </div>
+      )}
+      {(data.preguntas || []).filter((row) => visible(row.area)).length > 0 && (
+        <div>
+          <h4>Lo que el CEO le pregunta a cada área</h4>
+          <ul>{data.preguntas.filter((row) => visible(row.area)).map((row, index) => <li key={index}><strong style={{ color: colorOf(row.area) }}>{areaName(row.area)}</strong> · {row.pregunta}</li>)}</ul>
+          <small className="muted">Cada área la contesta en su próxima vuelta.</small>
         </div>
       )}
       {(data.decisiones || []).length > 0 && (
         <div>
-          <h4>Decisiones sugeridas</h4>
+          <h4>Decisiones para Felipe</h4>
           <ul>{data.decisiones.filter((row) => own(row.areas)).map((row, index) => <li key={index}><strong>{row.titulo}</strong>{row.porque ? ` — ${row.porque}` : ""}</li>)}</ul>
         </div>
       )}

@@ -87,6 +87,11 @@ export const PROFESSOR_AREAS = [
     'cómo hacer un seguimiento después de cotizar que aporte algo nuevo',
     'cómo detectar venta cruzada en un cliente que ya compra (ej. espuma + pistola + limpiador)',
     'cómo reactivar un cliente que dejó de comprar',
+    // 5/12 (Felipe: «Joe Girard o los mejores vendedores»): métodos aplicados, al final para no mover los ids de antes.
+    'cómo aplicar el método de Joe Girard (ley de 250, seguimiento constante, contacto personal) con la cartera de clientes',
+    'cómo calificar antes de cotizar con el método Sandler (dolor, presupuesto, decisión y próximo paso acordado)',
+    'cómo enseñarle algo nuevo al cliente con el método Challenger usando el dato técnico de la ficha',
+    'cómo armar el embudo diario de contactos para llegar al objetivo del mes (método de Brian Tracy)',
   ]),
   area('cobranzas', 'Cobranzas', 'profesor de gestión de créditos y cobranzas en empresas industriales argentinas', ['cobranzas'], [
     'cómo pedir un pago vencido sin perder al cliente',
@@ -123,14 +128,14 @@ export const PROFESSOR_AREAS = [
     'cómo armar contenido técnico simple para redes que genere consultas',
     'cómo cuidar la reputación y la experiencia de compra',
   ]),
-  area('liderazgo', 'Liderazgo', 'profesor de liderazgo y gestión de equipos (Covey, conversaciones difíciles, delegación)', ['lider', 'rrhh'], [
+  area('liderazgo', 'Liderazgo', 'profesor de liderazgo y gestión de equipos (Covey, conversaciones difíciles, delegación)', ['lider', 'rrhh', 'coach'], [
     'cómo delegar una tarea con resultado esperado, fecha y seguimiento',
     'cómo dar una devolución (feedback) clara y respetuosa',
     'cómo armar una reunión corta de equipo que sirva',
     'cómo priorizar la semana del equipo (importante y no urgente primero)',
     'cómo reconocer el buen trabajo de forma concreta',
   ]),
-  area('acompanamiento', 'Acompañamiento al equipo', 'profesor de desarrollo de personas y hábitos de trabajo (Hábitos Atómicos, Lo Único, Esencialismo)', ['rrhh'], [
+  area('acompanamiento', 'Acompañamiento al equipo', 'profesor de desarrollo de personas y hábitos de trabajo (Hábitos Atómicos, Lo Único, Esencialismo)', ['rrhh', 'coach'], [
     'cómo organizar el día para terminar lo importante',
     'cómo ser proactivo: proponer en vez de esperar',
     'cómo armar un hábito de orden que dure (empezar chico)',

@@ -159,7 +159,7 @@ test('el cron de entrenamiento no corre a los expertos si están apagados (sigue
   const result = await trainingCron({}, fake.environment, fake.http);
   assert.equal(result.status, 200);
   assert.equal(result.body.experts, undefined);
-  assert.equal(result.body.skipped, 'apagado');
+  assert.equal(result.body.classic.skipped, 'apagado', 'ahora el cuerpo va por etapa (5/12)');
 });
 
 test('coach: detecta pedidos de organización y liderazgo, no preguntas de producto', () => {

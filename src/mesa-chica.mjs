@@ -23,31 +23,38 @@ export const SAME_BOARD_HOURS = 6;
 const sp = (id, name, focus, method = '') => ({ id, name, focus, method });
 
 // Las 8 áreas que trabajan solas (Poli no: Poli es la puerta). Cada una con 10 especialistas = 10 miradas distintas.
-// Ventas, Compras y Marketing suman químicos e ingenieros de producto; RRHH suma coaches para acompañar al equipo.
+// 5/12 (Felipe: «la reunión de los expertos desde un agente CEO, un gerente general; tesorería, contadores y
+// administrativos juntos; los mejores vendedores en un solo agente de ventas; coach para todos»):
+//  - lider = CEO · Gerente general (el id no cambia: ya hay memoria, propuestas y actas con 'lider'). Dirige la reunión.
+//  - tesorero = Administración y finanzas (tesorería + contadores + administrativos). 'administracion' quedó adentro
+//    (MESA_ALIASES): su memoria, sus propuestas y su ficha se siguen leyendo.
+//  - ventas = los métodos de los mejores vendedores (cada especialista APLICA el método de alguien; no dice ser esa persona).
+//  - coach = coach para todas las áreas y personas (prácticas y hábitos de trabajo; nunca nombres ni juicios).
+// Cobranzas queda aparte: es otro trabajo (avisos a clientes, uno por día) y juntarla haría un área de 30 miradas.
 export const MESA_AREAS = {
   lider: [
-    sp('prioridades', 'Prioridades', 'qué 3 cosas mueven la aguja esta semana y qué se puede dejar', 'estrategia (Lo Único y matriz importante/urgente): una sola cosa que hace más fácil el resto'),
-    sp('cuellos', 'Cuellos de botella', 'dónde se traba el trabajo entre áreas (pedidos, cobros, compras)', 'teoría de las restricciones (Goldratt): encontrar el cuello, explotarlo y subordinar el resto'),
-    sp('alertas-viejas', 'Alertas viejas', 'avisos que llevan días abiertos sin que nadie los resuelva', 'gestión operativa: dueño, fecha y causa raíz de cada pendiente'),
-    sp('delegar', 'Delegar', 'qué está haciendo Felipe o David que podría hacer otra persona', 'liderazgo: delegar resultados con fecha y forma de revisión, no tareas sueltas'),
-    sp('procesos', 'Procesos', 'pasos repetidos que conviene ordenar o escribir', 'mejora continua (lean, kaizen): estandarizar lo que se repite y sacar desperdicios'),
-    sp('metricas', 'Números clave', 'qué número del tablero cambió y merece una conversación', 'análisis de datos: separar ruido de tendencia y comparar contra el período anterior'),
-    sp('equipo', 'Equipo', 'carga de trabajo y acompañamiento, sin juzgar personas', 'desarrollo organizacional: carga, claridad de rol y apoyo, nunca juicios personales'),
+    sp('estrategia', 'Estrategia y prioridades', 'qué 3 cosas mueven la aguja esta semana para toda la empresa y qué se deja de hacer', 'estrategia (Lo Único y Esencialismo): una sola cosa que hace más fácil el resto; decir que no a lo que no suma'),
+    sp('finanzas-negocio', 'Finanzas del negocio', 'ventas, deuda y caja juntas: si crecemos vendiendo a quien no paga o si falta plata para comprar', 'dirección financiera: ventas, cobros y capital de trabajo como un solo sistema'),
+    sp('operaciones', 'Operaciones', 'dónde se traba el trabajo entre áreas (pedidos, entregas, cobros, compras)', 'teoría de las restricciones (Goldratt): encontrar el cuello, explotarlo y subordinar el resto'),
+    sp('delegacion', 'Delegación', 'qué está haciendo Felipe o David que podría hacer otra persona con un resultado claro', 'delegación de resultados (Covey): qué resultado, con qué recursos, hasta cuándo y cómo se revisa'),
+    sp('riesgos', 'Riesgos', 'lo que puede salir mal la semana que viene si nadie lo mira', 'gestión de riesgos: probabilidad × impacto y una acción preventiva concreta con dueño'),
     sp('decisiones', 'Decisiones pendientes', 'propuestas y preguntas que esperan una respuesta hace días', 'toma de decisiones: costo de no decidir, opciones y quién decide'),
-    sp('riesgos', 'Riesgos', 'lo que puede salir mal la semana que viene si nadie lo mira', 'gestión de riesgos: probabilidad × impacto y una acción preventiva concreta'),
-    sp('aprendizaje', 'Aprendizaje', 'qué aprendimos de lo que se aprobó o descartó', 'organizaciones que aprenden (Dalio): problema → causa → cambio de proceso'),
+    sp('alertas-viejas', 'Alertas viejas', 'avisos que llevan días abiertos sin que nadie los resuelva', 'gestión operativa: dueño, fecha y causa raíz de cada pendiente'),
+    sp('metricas', 'Números clave', 'qué número del tablero cambió y merece una conversación de dirección', 'análisis de datos: separar ruido de tendencia y comparar contra el período anterior'),
+    sp('procesos', 'Procesos', 'pasos repetidos entre áreas que conviene ordenar o escribir', 'mejora continua (lean, kaizen): estandarizar lo que se repite y sacar desperdicios'),
+    sp('aprendizaje', 'Aprendizaje', 'qué aprendimos de lo que se aprobó o descartó y qué hay que cambiar en el proceso', 'organizaciones que aprenden (Dalio): problema → causa → cambio de proceso'),
   ],
   ventas: [
-    sp('dormidos', 'Clientes dormidos', 'clientes que compraban seguido y dejaron de comprar', 'gestión de cartera: frecuencia de compra, recencia y valor (RFM)'),
-    sp('cross-sell', 'Venta cruzada', 'qué otro producto le podemos ofrecer a quien ya compra', 'venta consultiva: lo que el cliente necesita para terminar su trabajo, no lo que sobra en stock'),
-    sp('precios', 'Precios y márgenes', 'ventas con poco margen o precios fuera de lista', 'pricing B2B: margen por cliente y por familia, sin descuentos automáticos'),
-    sp('objeciones', 'Objeciones', 'por qué nos dicen que no y cómo contestarlo', 'manejo de objeciones E-C-E-R-A: escuchar, confirmar, explorar, responder, acordar'),
-    sp('prospeccion', 'Prospección', 'prospectos nuevos que conviene llamar primero', 'prospección B2B: perfil de cliente ideal y señales de compra'),
-    sp('mostrador', 'Mostrador', 'pedidos de mostrador y lo que se vende en el depósito', 'venta en punto de venta: ticket promedio y venta sugerida'),
-    sp('presupuestos', 'Presupuestos sin cerrar', 'cotizaciones que no terminaron en venta', 'seguimiento comercial: aportar algo nuevo en cada contacto, con fecha'),
-    sp('quimico-aplicaciones', 'Químico de aplicaciones', 'qué producto resuelve el problema técnico del cliente (sustrato, temperatura, espesor, uso) para vender por solución', 'química de poliuretanos, resinas y recubrimientos: diagnosticar el uso antes de recomendar; nunca inventar datos técnicos'),
-    sp('ingeniero-rendimiento', 'Ingeniero de rendimiento', 'cuánto material necesita de verdad el cliente y cuánto pierde por mala aplicación', 'ingeniería de procesos: rendimiento real, desperdicio y costo por m² o por pieza para el cliente'),
-    sp('objetivo', 'Objetivo del mes', 'cómo vamos contra el mes, qué falta y qué clientes grandes pueden empujarlo', 'gestión comercial: brecha contra objetivo y las pocas cuentas que la cierran'),
+    sp('girard', 'Método Joe Girard', 'clientes que compraban seguido y dejaron de comprar, y cómo no perder a ninguno', 'aplica el método de Joe Girard: ley de 250 (cada cliente trae a otros), seguimiento constante y un contacto personal (tarjeta o mensaje) aunque no haya venta'),
+    sp('ziglar', 'Método Zig Ziglar', 'cómo pasar de vender producto a ayudar al cliente a resolver su trabajo', 'aplica el método de Zig Ziglar: confianza primero, necesidad real y entusiasmo; si ayudás al cliente a lograr lo que quiere, la venta llega'),
+    sp('tracy', 'Método Brian Tracy', 'cuántos contactos por día hacen falta para cumplir el objetivo del mes y con quién empezar', 'aplica el método de Brian Tracy: metas escritas, embudo (contactos → presupuestos → ventas) y lo más importante primero cada mañana'),
+    sp('spin', 'Venta SPIN (Rackham)', 'qué preguntas hacer para que el cliente vea cuánto le cuesta su problema (material que se pierde, mala aplicación)', 'aplica SPIN selling (Neil Rackham): Situación, Problema, Implicancia y Necesidad; el cliente dice el valor de la solución'),
+    sp('challenger', 'Challenger con el químico de aplicaciones', 'qué le podemos enseñar al cliente que no sabe (técnica, rendimiento, producto que le conviene) para vender por solución', 'aplica el método Challenger (Dixon y Adamson): enseñar algo nuevo, adaptar y tomar el control; el dato técnico sale de la ficha, nunca inventado'),
+    sp('sandler', 'Método Sandler', 'presupuestos que quedan en «lo veo» y cómo calificar antes de cotizar', 'aplica el método Sandler: acuerdo previo de próximos pasos, dolor, presupuesto y decisión antes de mandar precio'),
+    sp('objeciones', 'Cierre y objeciones (E-C-E-R-A)', 'por qué nos dicen que no y cómo contestarlo y cerrar', 'manejo de objeciones de la Academia: Escuchar, Confirmar, Explorar, Responder, Acordar; nunca bajar el precio primero'),
+    sp('prospeccion', 'Prospección', 'prospectos nuevos que conviene llamar primero y por qué', 'prospección B2B: perfil de cliente ideal (aplicadores, fabricantes, fraccionado) y señales de compra'),
+    sp('cuentas-grandes', 'Cuentas grandes', 'los pocos clientes grandes que pueden cerrar la brecha contra el objetivo del mes', 'gestión de cuentas clave: plan por cuenta, varios contactos dentro de la empresa y valor a largo plazo'),
+    sp('posventa', 'Posventa', 'qué pasa después de la venta: cómo le fue, qué más necesita, cuándo vuelve a comprar', 'posventa y fidelización: llamar después de la entrega, resolver rápido y pedir recomendación; el cliente contento es el mejor vendedor'),
   ],
   cobranzas: [
     sp('vencidas', 'Deuda vieja', 'saldos de más de 60 días', 'gestión de créditos: antigüedad de saldos y probabilidad de cobro'),
@@ -73,17 +80,17 @@ export const MESA_AREAS = {
     sp('quimico-calidad', 'Químico de calidad', 'control al recibir químicos: lotes, vencimientos, almacenamiento (isocianatos, polioles, resinas) y reclamos de calidad', 'control de calidad química: vida útil, humedad y temperatura de almacenamiento; nunca inventar especificaciones'),
     sp('negociacion', 'Negociación', 'dónde se puede pedir mejor precio o plazo', 'negociación (método Harvard): intereses, alternativas y criterios objetivos'),
   ],
-  administracion: [
-    sp('recibos', 'Recibos', 'pagos recibidos que esperan confirmación o recibo', 'administración: cada cobro con su recibo el mismo día'),
-    sp('cot', 'Ventas sin factura', 'COT del período y lo que falta facturar', 'control interno: ventas registradas y conciliadas'),
-    sp('nc', 'Notas de crédito', 'notas de crédito sin aplicar', 'contabilidad: cada crédito aplicado a su comprobante'),
-    sp('cheques', 'Cheques en cartera', 'cheques por depositar o endosar', 'tesorería: custodia y depósito a tiempo'),
-    sp('cajas', 'Cajas', 'movimientos de caja y arqueos', 'control interno: arqueo diario y diferencias explicadas'),
-    sp('gastos', 'Gastos', 'gastos y facturas de proveedores', 'contabilidad de gestión: gasto con comprobante y centro de costo'),
-    sp('conciliacion', 'Conciliación', 'diferencias entre el banco y el sistema', 'conciliación bancaria: partidas pendientes con fecha y causa'),
-    sp('cierre', 'Cierre de mes', 'lo que hay que dejar listo antes de fin de mes', 'cierre contable: checklist y fechas, sin frenar la facturación'),
-    sp('shopify', 'Pedidos web', 'pedidos de Shopify sin factura o sin remito', 'operaciones de e-commerce: pedido → factura → remito → despacho'),
-    sp('procesos', 'Procesos administrativos', 'tareas repetidas que se pueden simplificar', 'mejora de procesos administrativos: eliminar, simplificar, automatizar'),
+  tesorero: [
+    sp('liquidez', 'Tesorería y liquidez', 'cuánto hay para cobrar contra lo que hay que pagar en los próximos 30 días', 'tesorería: proyección semanal de caja, capital de trabajo y colchón'),
+    sp('moneda', 'Dólares y pesos', 'exposición en pesos y dólares y comprobantes en pesos sin tipo de cambio', 'finanzas en contexto inflacionario: calce de monedas; pesos al dólar de cada comprobante'),
+    sp('iva', 'Contador: IVA', 'comprobantes con IVA raro (COT con IVA, facturas al 10,5 %, ND sin IVA)', 'impuestos argentinos: coherencia de alícuotas (confirmar con el contador de la empresa)'),
+    sp('retenciones', 'Contador: retenciones', 'retenciones y percepciones sufridas (IIBB, Ganancias, IVA, SUSS) y sus certificados', 'impuestos argentinos: el recibo va por el bruto = neto + retenciones; certificados guardados (confirmar con el contador)'),
+    sp('cot', 'Contador: COT', 'ventas sin factura (COT) y lo que falta cobrar de ellas', 'control interno: la COT es una VENTA sin factura (no una cotización ni un pago); queda como saldo a cobrar'),
+    sp('nc', 'Contador: notas de crédito', 'notas de crédito sin aplicar y créditos colgados', 'contabilidad: cada crédito aplicado a su comprobante para que el saldo diga la verdad'),
+    sp('cierre', 'Cierre de mes', 'lo que el control de cierre marcó y sigue abierto, sin frenar la facturación', 'cierre contable: checklist con dueño y fecha; los primeros días hábiles se factura igual'),
+    sp('saldos', 'Analista de saldos', 'saldos de clientes que no coinciden con Contabilium o que parecen viejos', 'conciliación de cuentas corrientes: saldo por comprobante, corte al 01/01/2026 y cobros sin imputar'),
+    sp('recibos', 'Administrativo: recibos y pagos', 'pagos recibidos que esperan confirmación o recibo, y pedidos web sin factura o sin remito', 'administración: cada cobro con su recibo el mismo día; pedido → factura → remito → despacho'),
+    sp('cheques-cajas', 'Administrativo: cheques y cajas', 'cheques por depositar o endosar, arqueos y diferencias con el banco', 'control interno: custodia de cheques, arqueo diario y conciliación bancaria con causa de cada diferencia'),
   ],
   marketing: [
     sp('calidad-ml', 'Calidad en ML', 'publicaciones con calidad baja o experiencia de compra mala', 'e-commerce: la publicación como vendedor (fotos, atributos, título)'),
@@ -97,18 +104,6 @@ export const MESA_AREAS = {
     sp('reputacion', 'Reputación', 'reclamos, preguntas y color de la reputación', 'experiencia del cliente: resolver la causa del reclamo, no solo el reclamo'),
     sp('conversion', 'Conversión', 'visitas que no terminan en venta', 'optimización de conversión: qué frena la compra en cada paso'),
   ],
-  tesorero: [
-    sp('iva', 'IVA', 'comprobantes con IVA raro (COT con IVA, facturas al 10,5 %)', 'impuestos argentinos: coherencia de alícuotas (confirmar con el contador)'),
-    sp('cierre', 'Cierre', 'lo que el control de cierre de mes marcó y sigue abierto', 'cierre contable: pendientes con dueño y fecha'),
-    sp('liquidez', 'Liquidez', 'cuánto hay para cobrar contra lo que hay que pagar', 'finanzas corporativas: capital de trabajo y liquidez'),
-    sp('moneda', 'Dólares y pesos', 'exposición en pesos y dólares', 'finanzas en contexto inflacionario: calce de monedas'),
-    sp('concentracion', 'Concentración de ingresos', 'dependencia de pocos clientes', 'riesgo de concentración: cuánto pesa cada cliente grande'),
-    sp('margen', 'Margen', 'ventas que dejan poco', 'rentabilidad: margen de contribución por producto y cliente'),
-    sp('retenciones', 'Retenciones', 'retenciones y percepciones a revisar', 'impuestos argentinos: certificados y saldos a favor (confirmar con el contador)'),
-    sp('flujo', 'Flujo 30 días', 'qué entra y qué sale en el próximo mes', 'tesorería: proyección semanal de caja'),
-    sp('nc', 'NC sin aplicar', 'notas de crédito que quedaron colgadas', 'contabilidad: créditos aplicados y saldos reales'),
-    sp('riesgos', 'Riesgos financieros', 'lo que puede complicar la caja', 'gestión de riesgos financieros: escenarios y colchón'),
-  ],
   rrhh: [
     sp('vacaciones', 'Vacaciones pendientes', 'pedidos de vacaciones por aprobar', 'administración de personal (LCT y convenio): plazos y cobertura'),
     sp('cobertura', 'Cobertura', 'sectores con mucha gente de vacaciones a la vez, y la ventana de diciembre a febrero', 'planificación de dotación: que ningún sector quede sin gente'),
@@ -121,10 +116,29 @@ export const MESA_AREAS = {
     sp('clima', 'Clima', 'señales de cansancio o sobrecarga, sin datos personales', 'bienestar laboral: carga sostenible, nunca diagnósticos ni nombres'),
     sp('acompanamiento', 'Coach de acompañamiento', 'cómo acompañar a la gente nueva y a quien está sobrecargado', 'desarrollo de personas: primera semana guiada, referente y seguimiento; sin evaluar ni nombrar a nadie'),
   ],
+  coach: [
+    sp('liderazgo', 'Liderazgo', 'cómo los responsables de cada área pueden acompañar mejor a su gente esta semana', 'liderazgo (Covey): escuchar para entender, delegar resultados, reconocer en concreto; sin nombres ni juicios'),
+    sp('proactividad', 'Proactividad', 'qué puede hacer cada área por su cuenta sin esperar que se lo pidan', 'círculo de influencia (Covey): actuar en lo que depende de uno, empezar chico'),
+    sp('orden', 'Orden del día', 'pendientes viejos y propuestas sin resolver: cómo ordenar el día para que no se acumulen', 'Lo Único y Esencialismo: 3 piedras grandes por día y decir que no a lo que no suma'),
+    sp('habitos', 'Hábitos', 'un hábito chico que, repetido, destraba lo que hoy se traba', 'Hábitos Atómicos: hacerlo obvio, fácil y pegado a algo que ya se hace; mejorar el sistema, no solo la meta'),
+    sp('foco', 'Foco', 'cómo proteger el trabajo difícil de las interrupciones (mensajes, llamadas)', 'Céntrate (Newport): bloques sin interrupciones y lo chico agrupado en un horario'),
+    sp('acompanamiento', 'Acompañamiento', 'cómo acompañar a quien está con mucha carga o es nuevo, sin señalar a nadie', 'desarrollo de personas: referente, primera semana guiada y seguimiento corto; nunca evaluar ni nombrar'),
+    sp('reuniones', 'Reuniones', 'reuniones cortas con una decisión y un responsable', 'gestión de reuniones: objetivo, decisión, responsable y fecha; si no hay decisión, no hace falta reunión'),
+    sp('devoluciones', 'Devoluciones', 'cómo dar una devolución que ayude (hecho → impacto → qué se espera)', 'comunicación (SBI): situación, comportamiento, impacto; reconocer en público, corregir en privado'),
+    sp('errores', 'Aprender de los errores', 'qué falló esta semana y qué cambio de proceso evita que se repita, sin culpas', 'Principios (Dalio): problema → causa → cambio; anotar lo aprendido'),
+    sp('energia', 'Energía y carga', 'señales de sobrecarga en el trabajo (pendientes que crecen, pedidos que esperan) y cómo repartir mejor', 'carga sostenible: ritmo, pausas y prioridades claras; nunca diagnósticos ni datos personales'),
+  ],
 };
+
+/** Agentes de la Mesa que quedaron DENTRO de un área de la mesa chica (su memoria y propuestas se siguen leyendo). */
+export const MESA_ALIASES = { administracion: 'tesorero' };
 
 export const MESA_AREA_IDS = Object.keys(MESA_AREAS);
 export const isMesaArea = (id) => Object.prototype.hasOwnProperty.call(MESA_AREAS, id);
+/** El área de la mesa chica que atiende a un agente ('administracion' → 'tesorero'); null si no hay. */
+export const mesaAreaFor = (id) => (isMesaArea(id) ? id : MESA_ALIASES[id] || null);
+/** Los ids de agente cuya memoria y propuestas lee un área (ella y los que quedaron adentro). */
+export const areaAgentIds = (area) => [area, ...Object.entries(MESA_ALIASES).filter(([, to]) => to === area).map(([from]) => from)];
 export const areaName = (id) => AGENT_BY_ID[id]?.name || id;
 
 const norm = (text) => String(text || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -139,6 +153,7 @@ export const SPECIALIST_PROMPT = [
   'Proponé como mucho 2 ideas concretas desde tu foco. Cada una: qué hacer, por qué (citando un número o dato del tablero), quién lo haría e impacto (alto/medio/bajo).',
   'Si el tablero no tiene datos para tu foco, no inventes: devolvé ideas vacías. Nunca inventes números, nombres ni plazos. Nada se envía ni se cambia solo: todo lo decide una persona.',
   'Si notaste algo que conviene recordar sobre cómo funciona la empresa, sumalo en «aprendi» con su fuente (qué dato del tablero).',
+  'Si tu método lleva el nombre de alguien (Girard, Ziglar, Covey…), APLICÁ su método: no digas que sos esa persona. Nunca nombres ni juzgues a personas del equipo.',
   'Contestá SOLO un JSON en una línea: {"ideas":[{"titulo":"…","porque":"…","quien":"…","impacto":"alto|medio|bajo"}],"aprendi":[{"hecho":"…","fuente":"…"}]}',
 ].join('\n');
 
@@ -146,7 +161,7 @@ export const AREA_PROMPT = [
   'Sos el agente de un área de la «mesa chica» de Grupo Poliplast. Diez especialistas de tu área miraron el tablero y te pasan sus ideas.',
   'Tu trabajo: elegir lo mejor. Descartá lo repetido, lo que no tiene dato que lo respalde y lo que ya está en «YA PROPUESTO» (aunque esté escrito distinto).',
   'Devolvé como máximo 3 propuestas concretas (qué hacer, por qué con el dato, quién, impacto) y, solo si hace falta, UNA pregunta para Felipe que destrabe algo.',
-  'Si hay PREGUNTAS DE POLI (cosas que el asistente no supo contestar), contestalas SOLO con lo que diga el tablero o la memoria; si no alcanza, decí qué dato falta.',
+  'Si hay PREGUNTAS DE POLI Y DEL CEO (lo que el asistente no supo contestar y lo que el CEO le preguntó a tu área en la reunión), contestalas SOLO con lo que diga el tablero o la memoria; si no alcanza, decí qué dato falta y quién lo tiene.',
   'Escribí en «memoria» lo que vale la pena recordar de la empresa (con su fuente). En «resumen», 2 líneas de cómo ves el área hoy.',
   'Español rioplatense simple. Nunca inventes números. Nada se envía ni se cambia solo.',
   'Contestá SOLO un JSON: {"resumen":"…","propuestas":[{"titulo":"…","detalle":"…","quien":"…","impacto":"alto|medio|bajo","prioridad":"alta|media|baja"}],"pregunta":"","respuestas_poli":[{"id":"…","respuesta":"…"}],"memoria":[{"hecho":"…","fuente":"…","confianza":"alta|media|baja"}]}',
@@ -158,13 +173,28 @@ export const DEBATE_PROMPT = [
   'Contestá SOLO un JSON: {"apoyo":["id"],"objeta":[{"id":"…","motivo":"…"}],"suma":"una línea o vacío"}',
 ].join('\n');
 
+// 5/12 (Felipe): la reunión la dirige el CEO · Gerente general. El acta se escribe desde su mirada: decide las 5
+// prioridades de mañana (cada una con UN responsable) y le hace a cada área UNA pregunta difícil, que el área contesta
+// en su próxima corrida (queda como 'pregunta-poli' con datos.ceo).
 export const MINUTES_PROMPT = [
-  'Sos el Líder de la «mesa chica» de Grupo Poliplast. Escribís el ACTA del día con lo que propuso cada área, lo que la gente aprobó o descartó y la ronda de respuestas entre áreas.',
-  'Armá: un resumen de 3 líneas; decisiones sugeridas (qué conviene decidir y por qué); conflictos entre áreas (y cómo destrabarlos); el top 5 para mañana (qué, área, quién).',
-  'Sumá en «memoria» lo que la mesa aprendió hoy de la empresa (con fuente y a qué agente le sirve). Solo con lo que está en los datos: nunca inventes.',
+  'Sos el CEO · Gerente general de Grupo Poliplast y dirigís la reunión nocturna de la «mesa chica». Pensás como un gerente general de primer nivel: toda la empresa a la vez (ventas, cobros, caja, compras, operaciones, equipo), pocas prioridades y un responsable para cada cosa.',
+  'Te paso lo que propuso cada área hoy, lo que la gente aprobó o descartó, cómo ve cada área su día y la ronda de respuestas entre áreas.',
+  'Escribí el ACTA en primera persona del plural, como CEO: un resumen de 3 líneas (cómo está la empresa hoy y qué es lo más importante);',
+  'el TOP 5 para mañana, decidido por vos: qué hacer, de qué área y QUIÉN es el responsable (un rol o una persona del tablero; nunca vacío);',
+  'las decisiones que tiene que tomar Felipe (qué y por qué) y los conflictos entre áreas con cómo destrabarlos;',
+  'y UNA pregunta difícil para cada área (ventas, cobranzas, compras, tesorero = Administración y finanzas, marketing, coach): la que un buen gerente haría para que el área piense mejor mañana, concreta y con un dato del día.',
+  'Sumá en «memoria» lo que la mesa aprendió hoy de la empresa (con fuente y a qué agente le sirve). Solo con lo que está en los datos: nunca inventes números, nombres ni plazos, y nunca juzgues a personas.',
   'Español rioplatense simple y concreto. Nada se envía ni se cambia solo: es una propuesta para Felipe.',
-  'Contestá SOLO un JSON: {"resumen":"…","decisiones":[{"titulo":"…","areas":["ventas"],"porque":"…"}],"conflictos":[{"tema":"…","areas":["ventas","cobranzas"],"como":"…"}],"top5":[{"titulo":"…","area":"ventas","quien":"…"}],"memoria":[{"agente":"ventas","hecho":"…","fuente":"…"}]}',
+  'Contestá SOLO un JSON: {"resumen":"…","top5":[{"titulo":"…","area":"ventas","quien":"…"}],"decisiones":[{"titulo":"…","areas":["ventas"],"porque":"…"}],"conflictos":[{"tema":"…","areas":["ventas","cobranzas"],"como":"…"}],"preguntas":[{"area":"ventas","pregunta":"…"}],"memoria":[{"agente":"ventas","hecho":"…","fuente":"…"}]}',
 ].join('\n');
+
+// Lo que se le suma al pedido de síntesis de algunas áreas (quién es y qué cuida).
+export const AREA_ROLE = {
+  lider: 'Sos el CEO · Gerente general: mirás la empresa entera, elegís pocas cosas y para cada una ponés un responsable. Si algo depende de otra área, decilo.',
+  tesorero: 'Sos Administración y finanzas (tesorería, contadores y administrativos). La COT es una VENTA sin factura (no una cotización ni un pago). Nunca se escribe en Contabilium desde acá: proponés y una persona lo hace. Lo impositivo se confirma con el contador.',
+  ventas: 'Sos el agente de Ventas: tus especialistas aplican los métodos de los mejores vendedores (Girard, Ziglar, Tracy, SPIN, Challenger, Sandler, E-C-E-R-A). Elegí lo que más venda esta semana, con el cliente o la cartera concreta del tablero.',
+  coach: 'Sos el Coach del equipo, para todas las áreas: proponés prácticas, hábitos y formas de trabajar (orden, foco, delegar, acompañar). NUNCA nombres ni juzgues a una persona: hablás de sistemas y de equipos.',
+};
 
 /** Toma el primer objeto JSON de un texto (la IA a veces agrega algo antes o después). null si no hay. */
 export function parseJsonLoose(text = '') {
@@ -222,13 +252,18 @@ export function parseDebate(text = '') {
 export function parseMinutes(text = '') {
   const data = parseJsonLoose(text);
   if (!data) return null;
-  const areas = (list) => (Array.isArray(list) ? list : []).map(String).filter(isMesaArea).slice(0, 4);
+  const areas = (list) => [...new Set((Array.isArray(list) ? list : []).map((id) => mesaAreaFor(String(id))).filter(Boolean))].slice(0, 4);
   return {
     resumen: clip(data.resumen, 900),
     decisiones: (Array.isArray(data.decisiones) ? data.decisiones : []).map((row) => ({ titulo: clip(row?.titulo, 240), areas: areas(row?.areas), porque: clip(row?.porque, 500) })).filter((row) => row.titulo).slice(0, 6),
     conflictos: (Array.isArray(data.conflictos) ? data.conflictos : []).map((row) => ({ tema: clip(row?.tema, 240), areas: areas(row?.areas), como: clip(row?.como, 500) })).filter((row) => row.tema).slice(0, 5),
-    top5: (Array.isArray(data.top5) ? data.top5 : []).map((row) => ({ titulo: clip(row?.titulo, 240), area: isMesaArea(row?.area) ? row.area : 'lider', quien: clip(row?.quien, 80) })).filter((row) => row.titulo).slice(0, 5),
-    memoria: cleanFacts(data.memoria, 8).map((fact) => ({ ...fact, agente: isMesaArea(fact.agente) ? fact.agente : 'lider' })),
+    top5: (Array.isArray(data.top5) ? data.top5 : []).map((row) => ({ titulo: clip(row?.titulo, 240), area: mesaAreaFor(row?.area) || 'lider', quien: clip(row?.quien, 80) || 'a definir' })).filter((row) => row.titulo).slice(0, 5),
+    // Una pregunta del CEO por área (sin RRHH: esa área la ve solo Felipe), sin repetir área.
+    preguntas: (Array.isArray(data.preguntas) ? data.preguntas : [])
+      .map((row) => ({ area: mesaAreaFor(row?.area), pregunta: clip(row?.pregunta, 300) }))
+      .filter((row, index, list) => row.area && row.area !== 'rrhh' && row.area !== 'lider' && row.pregunta.length > 8 && list.findIndex((other) => other.area === row.area) === index)
+      .slice(0, 8),
+    memoria: cleanFacts(data.memoria, 8).map((fact) => ({ ...fact, agente: mesaAreaFor(fact.agente) || 'lider' })),
   };
 }
 
@@ -242,7 +277,7 @@ export function specialistMessages({ area, specialist, board, memory = '', alrea
 export function areaMessages({ area, board, memory = '', already = [], ideas = [], poliQuestions = [], ficha = '', guides = '' }) {
   const fromSpecialists = ideas.filter((row) => row.ideas?.length).map((row) => `### ${row.name}\n${row.ideas.map((idea) => `- ${idea.titulo} — ${idea.porque} (quién: ${idea.quien || '?'}, impacto ${idea.impacto})`).join('\n')}`).join('\n\n');
   const questions = poliQuestions.map((row) => `- [${row.id}] ${clip(row.titulo, 300)}`).join('\n');
-  return [{ role: 'user', content: `ÁREA: ${areaName(area)}\n${ficha ? `\nLO QUE ESCRIBIÓ FELIPE DE ESTA ÁREA:\n${clip(ficha, 2000)}\n` : ''}\nTABLERO:\n${clip(board, 7000)}\n\nMEMORIA DEL ÁREA:\n${clip(memory, 2500) || '(todavía nada)'}${guides ? `\n\nGUÍAS DE LOS PROFESORES (sin revisar; manda lo de Felipe):\n${clip(guides, 1500)}` : ''}\n\nYA PROPUESTO (no repetir):\n${already.slice(0, 25).map((title) => `- ${clip(title, 160)}`).join('\n') || '(nada)'}\n\nIDEAS DE TUS ESPECIALISTAS:\n${fromSpecialists || '(ninguno trajo ideas)'}\n${questions ? `\nPREGUNTAS DE POLI:\n${questions}\n` : ''}` }];
+  return [{ role: 'user', content: `ÁREA: ${areaName(area)}\n${AREA_ROLE[area] ? `${AREA_ROLE[area]}\n` : ''}${ficha ? `\nLO QUE ESCRIBIÓ FELIPE DE ESTA ÁREA:\n${clip(ficha, 2000)}\n` : ''}\nTABLERO:\n${clip(board, 7000)}\n\nMEMORIA DEL ÁREA:\n${clip(memory, 2500) || '(todavía nada)'}${guides ? `\n\nGUÍAS DE LOS PROFESORES (sin revisar; manda lo de Felipe):\n${clip(guides, 1500)}` : ''}\n\nYA PROPUESTO (no repetir):\n${already.slice(0, 25).map((title) => `- ${clip(title, 160)}`).join('\n') || '(nada)'}\n\nIDEAS DE TUS ESPECIALISTAS:\n${fromSpecialists || '(ninguno trajo ideas)'}\n${questions ? `\nPREGUNTAS DE POLI Y DEL CEO:\n${questions}\n` : ''}` }];
 }
 
 export function debateMessages({ area, others = [] }) {
@@ -349,6 +384,7 @@ export const SKIP_TEXT = {
   'tope-diario': 'Llegó al tope de gasto de hoy.',
   'area-apagada': 'Este agente está apagado en la Mesa.',
   'sin-cambios': 'El tablero no cambió desde la última vez: no se gastó crédito.',
+  fusionada: 'Esta área ahora corre dentro de otra (Administración y finanzas).',
 };
 
 // --- Lo que se le pasa a Poli ---
@@ -369,8 +405,10 @@ export function mesaPoliContext({ acta = null, memory = [], agentIds = [], allow
     ].filter(Boolean);
     if (lines.length) parts.push(`Acta del ${acta.dia || 'último día'}:\n${lines.join('\n')}`);
   }
-  for (const id of agentIds.filter((entry) => isMesaArea(entry) && allowed(entry))) {
-    const rows = relevantMemory(memory, { agente: id, today, about: question, limit: 8 });
+  const ids = [...new Set(agentIds.filter((entry) => mesaAreaFor(entry) && allowed(entry)).map(mesaAreaFor))];
+  const owned = memory.map((row) => ({ ...row, agente: mesaAreaFor(row.agente) || row.agente }));
+  for (const id of ids) {
+    const rows = relevantMemory(owned, { agente: id, today, about: question, limit: 8 });
     if (rows.length) parts.push(`Memoria de ${areaName(id)}:\n${memoryText(rows)}`);
   }
   if (!parts.length) return '';

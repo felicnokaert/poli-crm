@@ -16,6 +16,8 @@ export const POLI_TOPICS = {
   marketing: ['marketing', 'redes', 'instagram', 'facebook', 'tiktok', 'publicacion', 'campana', 'publicidad', 'anuncio', 'diseno', 'contenido', 'marca', 'shopify', 'seo', 'notion', 'posteo', 'video', 'clip'],
   rrhh: ['vacacion', 'sueldo', 'licencia', 'horas extra', 'legajo', 'empleado', 'contratar', 'despid', 'aguinaldo', 'prestamo', 'indumentaria', 'rrhh', 'recursos humanos', 'fichaje', 'ausencia', 'convenio', 'liquidacion de sueldo'],
   lider: ['equipo', 'organiz', 'priorid', 'delegar', 'reunion', 'habito', 'meta ', 'metas', 'objetivo', 'lider', 'motivar', 'proceso', 'falencia', 'semana', 'foco', 'plan del dia', 'piedras grandes', 'organigrama', 'responsable'],
+  // 5/12: coach para todos (organizarse, liderar, acompañar). Va último: si empata con el Líder (CEO), gana el Líder.
+  coach: ['coach', 'proactiv', 'acompan', 'procrastin', 'liderazgo', 'feedback', 'devolucion a', 'estres', 'agobiad', 'me ordeno', 'ordenar mi dia', 'habitos de trabajo', 'no llego'],
 };
 
 // Módulos de la app que habilitan cada agente (alcanza con uno). null = cualquiera del equipo.
@@ -29,6 +31,7 @@ export const AGENT_MODULES = {
   cobranzas: ['recibos', 'facturacion'],
   administracion: ['facturacion', 'recibos', 'gastos'],
   tesorero: ['facturacion', 'gerencia'],
+  coach: null,
 };
 
 // Roles que nunca usan agentes de oficina (expedicion@ y el depósito: solo el asistente general, sin arena).

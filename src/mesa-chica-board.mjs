@@ -118,12 +118,13 @@ export function shopifySection(rows = [], { today } = {}) {
 }
 
 /** Lo que anotó el equipo (contactos de la Cola del día): solo cuántos y con qué resultado. */
-export function notesSection(rows = [], { today } = {}) {
+export function notesSection(rows = [], { today, byPerson = true } = {}) {
   const recent = rows.filter((row) => day(row.noted_at) >= addDays(today, -14));
   return section('Lo que anotó el equipo (14 días)', [
     `Anotaciones: ${recent.length}.`,
     `Resultados: ${count(recent.filter((row) => row.outcome), (row) => row.outcome).slice(0, 8).map(([o, n]) => `${clip(o, 40)} ${n}`).join(', ') || 'sin resultados marcados'}.`,
-    `Por persona: ${count(recent, (row) => String(row.author_name || row.author_email || '?').split(/[ @]/)[0]).slice(0, 8).map(([who, n]) => `${who} ${n}`).join(', ') || '—'}.`,
+    // El coach no ve quién anotó cuánto (habla de prácticas, no de personas).
+    byPerson ? `Por persona: ${count(recent, (row) => String(row.author_name || row.author_email || '?').split(/[ @]/)[0]).slice(0, 8).map(([who, n]) => `${who} ${n}`).join(', ') || '—'}.` : '',
   ]);
 }
 
@@ -155,7 +156,7 @@ export function rrhhSection(legajos = [], vacaciones = [], { today } = {}) {
   ]);
 }
 
-/** Cómo está la Mesa: propuestas sin resolver por agente y lo más viejo (para el Líder). */
+/** Cómo está la Mesa: propuestas sin resolver por agente y lo más viejo (para el CEO y el coach). */
 export function deskSection(items = [], { today } = {}) {
   const pending = items.filter((row) => row.estado === 'pendiente' && (row.tipo === 'propuesta' || row.tipo === 'pregunta') && row.agente !== 'rrhh');
   const oldest = pending.reduce((min, row) => (!min || String(row.creado) < min ? String(row.creado) : min), '');
@@ -165,11 +166,11 @@ export function deskSection(items = [], { today } = {}) {
   ]);
 }
 
-/** Lo que el Tesorero (control de cierre, sin IA) dejó pendiente. */
+/** Lo que el control de cierre de mes (sin IA, agente 'tesorero' = Administración y finanzas) dejó pendiente. */
 export function closeSection(items = []) {
   const mine = items.filter((row) => row.agente === 'tesorero' && row.tipo === 'propuesta' && row.estado === 'pendiente');
   const last = items.filter((row) => row.agente === 'tesorero' && row.tipo === 'hecho' && row.grupo !== 'arena').sort((a, b) => String(b.creado).localeCompare(String(a.creado)))[0];
-  return section('Control de cierre de mes (Tesorero, sin IA)', [
+  return section('Control de cierre de mes (automático, sin IA)', [
     last ? `Última revisión: ${clip(last.titulo, 200)}` : 'Todavía no corrió.',
     `Avisos pendientes: ${mine.length} (${count(mine, (row) => row.grupo || 'otros').map(([g, n]) => `${g} ${n}`).join(', ') || 'ninguno'}).`,
   ]);
@@ -180,13 +181,15 @@ export function countSection(title, pairs = []) {
 }
 
 // Qué secciones ve cada área (las lee lib/mesa-chica.mjs y arma el texto con estas funciones).
+// 5/12: el CEO ve todo el negocio; Administración y finanzas (tesorero) suma lo que veía Administración; el coach ve
+// cómo fluye el trabajo (mesa, alertas, entregas, contactos) pero sin quién anotó cuánto.
 export const AREA_SECTIONS = {
-  lider: ['desk', 'alerts', 'entregas', 'sales', 'debt', 'orders'],
+  lider: ['desk', 'alerts', 'entregas', 'sales', 'debt', 'orders', 'close'],
   ventas: ['sales', 'dormant', 'notes', 'mostrador', 'alerts-ml'],
   cobranzas: ['debt', 'recibos', 'sales'],
   compras: ['orders', 'alerts-stock', 'entregas'],
-  administracion: ['recibos', 'shopify', 'close', 'debt', 'entregas'],
   marketing: ['alerts-canales', 'ml-counts', 'shopify'],
-  tesorero: ['close', 'debt', 'sales', 'recibos'],
+  tesorero: ['close', 'debt', 'recibos', 'sales', 'shopify'],
   rrhh: ['rrhh'],
+  coach: ['desk', 'alerts', 'entregas', 'team-notes'],
 };

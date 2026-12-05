@@ -16,7 +16,7 @@ export const MESA_MODELS = { especialista: 'claude-haiku-5-5', area: 'claude-son
 export const EST_RUN_USD = 0.05;
 export const EST_REUNION_USD = 0.2;
 // Si el tablero no cambió, no se vuelve a pensar antes de estas horas (ahorra crédito).
-export const SAME_BOARD_HOURS = 6;
+export const SAME_BOARD_HOURS = 4; // 7/12 (Felipe: «activos todo el tiempo»): antes 6; Ideas no se saltea nunca.
 // 5/12 (noche, «filtro diario»: un día dejó 48 propuestas y 13 preguntas = ruido). Lo que proponen las áreas queda
 // «en estudio» (no es la lista de pendientes de la gente). En la reunión el CEO pasa a pendientes como mucho 5 propuestas
 // y 3 preguntas, cada una con responsable. De día, un área solo puede saltear el filtro si es URGENTE (plata en riesgo

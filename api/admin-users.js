@@ -21,6 +21,7 @@ import { MESA_CRONS, mesaChicaAdmin } from '../lib/mesa-chica.mjs';
 import { runIntegrationCron } from '../lib/integration-crons.mjs';
 import { mercadoFinancieroCron } from '../lib/mercado-financiero.mjs';
 import { tesoreriaInversionesAdmin } from '../lib/tesoreria-inversiones.mjs';
+import { cajaProyeccionAdmin } from '../lib/caja-proyeccion.mjs';
 import { contabiliumRecentCron, RECENT_CRON } from '../lib/contabilium-recent.mjs';
 import { recordCronRun } from '../lib/cron-status.mjs';
 import { contabiliumAdmin, contabiliumCron, contabiliumMlCron, contabiliumStockCron, contabiliumCostsCron } from '../lib/contabilium.mjs';
@@ -223,6 +224,8 @@ export default async function handler(request, response) {
     : action === 'agents' ? await agentsAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     // 07/12: Tesorería → «Qué hacer con la plata» (administradores y Gerencia; nada se invierte desde la app).
     : action === 'tesoreria-inversiones' ? await tesoreriaInversionesAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
+    // 07/12: Tesorería → «Proyección de caja a 13 semanas» (administradores y Gerencia; solo lee, guarda la foto semanal).
+    : action === 'caja-proyeccion' ? await cajaProyeccionAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'mesa-chica' ? await mesaChicaAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'training' ? await trainingAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     // 3/12: semáforo de CUIT (Central de Deudores del BCRA), todo el equipo menos expedición; caché en bcra_deudores.

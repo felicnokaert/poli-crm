@@ -7,7 +7,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { FileUp, X } from "lucide-react";
 import { readSupplierFile } from "./ReadSupplierDoc.jsx";
-import { addItem, confirmInvoice, linkSupplierCode, listSupplierCodes, removeItem, supplierHistory, updateItem } from "./purchase-store.js";
+import { addItem, confirmInvoice, linkSupplierCode, listSupplierCodes, removeItem, saveCostTaxes, supplierHistory, updateItem } from "./purchase-store.js";
+import { CostSummaryBox } from "./CostTaxes.jsx";
+import { costSummary, docTaxesFromReading, hasTaxInfo, normalizeLineTaxes } from "./cost-taxes.mjs";
 import { codesToLearn, compareInvoice, differenceSummary, suggestFromHistory, supplierKey } from "./purchase-match.mjs";
 
 const num = (value) => (value == null || value === "" ? "—" : Number(value).toLocaleString("es-AR", { maximumFractionDigits: 2 }));
@@ -79,6 +81,18 @@ export default function CompareInvoice({ supabase, costsVisible = false, order, 
     } catch (failure) { setNote(`No se pudo: ${failure.message || failure}`); }
   };
   const missing = result ? result.rows.filter((row) => row.kind === "falta") : [];
+  // 07/12: impuestos de la factura (IVA por renglón, percepciones, flete, importación) → costo real vs crédito fiscal.
+  const invoiceDoc = useMemo(() => (state.reading ? docTaxesFromReading(state.reading) : null), [state.reading]);
+  const invoiceSummary = useMemo(() => (state.reading && costsVisible ? costSummary((state.reading.items || []).map((line, index) => ({ ...line, id: String(index) })), invoiceDoc, { currency: state.reading.currency }) : null), [state.reading, invoiceDoc, costsVisible]);
+  const invoiceHasTaxes = Boolean(state.reading && hasTaxInfo(state.reading.items || [], invoiceDoc));
+  const useInvoiceTaxes = () => act("Impuestos de la factura cargados en la orden: el costo real ya los tiene en cuenta.", async () => {
+    const byItem = new Map(result.rows.filter((row) => row.item && row.line).map((row) => [row.item.id, normalizeLineTaxes(row.line.taxes || {})]));
+    const next = items.map((item) => (byItem.has(item.id) && Object.keys(byItem.get(item.id)).length ? { ...item, taxes: { ...normalizeLineTaxes(item.taxes || {}), ...byItem.get(item.id) } } : item));
+    const saved = await saveCostTaxes(supabase, order, next, invoiceDoc);
+    if (saved.missing) throw new Error("falta aplicar en la base la migración de impuestos (20261207)");
+    onItems(next);
+    onOrder({ ...order, taxes: invoiceDoc });
+  });
   return (
     <div className="panel purchase-read" role="region" aria-label="Comparar con la factura del proveedor">
       <div className="purchase-head">
@@ -120,6 +134,8 @@ export default function CompareInvoice({ supabase, costsVisible = false, order, 
             ))}</tbody>
           </table></div>
           <p className="small">{costsVisible && <>Total de la orden: <b>{num(result.orderTotal)}</b> · total de la factura: <b>{num(result.invoiceTotal)}</b></>}{state.reading.notes ? <span className="muted"> · Nota de la IA: {state.reading.notes}</span> : null}</p>
+          {invoiceSummary && <CostSummaryBox summary={invoiceSummary} title="Impuestos de la factura" />}
+          {costsVisible && invoiceHasTaxes && <p><button type="button" className="secondary" onClick={useInvoiceTaxes}>Usar los impuestos de la factura en la orden</button></p>}
           <p><button type="button" className="primary" onClick={confirm}>{result.matches ? "Confirmar factura (coincide)" : "Confirmar factura con estas diferencias"}</button></p>
         </>
       )}

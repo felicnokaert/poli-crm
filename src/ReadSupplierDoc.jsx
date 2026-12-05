@@ -1,9 +1,11 @@
 // Compras → «Leer documento del proveedor»: se sube el PDF o una foto del presupuesto (con sus condiciones), factura
 // o remito de un proveedor (30/11: la orden de compra la emitimos nosotros), la IA lo lee en el servidor y queda una orden de compra en BORRADOR para revisar.
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { FileUp, X } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
-import { addItem, createOrder, linkSupplierCode, listSupplierCodes, supplierHistory } from "./purchase-store.js";
+import { addItem, createOrder, linkSupplierCode, listSupplierCodes, saveCostTaxes, supplierHistory } from "./purchase-store.js";
+import { CostSummaryBox, IvaSelect } from "./CostTaxes.jsx";
+import { costSummary, docTaxesFromReading, hasTaxInfo, ivaLabel, normalizeLineTaxes } from "./cost-taxes.mjs";
 import { codeMapFor, suggestFromHistory, supplierKey } from "./purchase-match.mjs";
 import { normCode } from "./quote-stock.mjs";
 import { KIND_LABEL, draftFromReading, matchItems } from "./purchase-reading.mjs";
@@ -74,18 +76,27 @@ export default function ReadSupplierDoc({ supabase, costsVisible = false, onCrea
     for (const item of chosen.filter((row) => row.match?.by === "historial" && row.sku)) {
       try { await linkSupplierCode(supabase, { supplierKey: key, supplier: state.reading?.supplier, code: item.sku, sku: item.match.sku, name: item.match.name }); } catch { /* vincular es un extra */ }
     }
-    const { order, rows } = draftFromReading(state.reading, chosen, { file: state.file });
+    const { order, rows, docTaxes } = draftFromReading(state.reading, chosen, { file: state.file });
     setState((current) => ({ ...current, busy: "Creando la orden…", error: "" }));
     try {
       const saved = await createOrder(supabase, order);
       const items = [];
-      for (const row of rows) items.push(await addItem(supabase, saved.id, row));
-      onCreated?.(saved, items);
+      for (const row of rows) items.push({ ...(await addItem(supabase, saved.id, row)), taxes: row.taxes || {} });
+      // 07/12: impuestos leídos (IVA por renglón, percepciones, flete, importación) → costo real. Solo quien ve costos
+      // (la base no deja escribirlos a los demás); si falla o falta la migración, la orden queda igual.
+      let withTaxes = saved;
+      if (costsVisible && hasTaxInfo(items, docTaxes)) {
+        try { const result = await saveCostTaxes(supabase, saved, items, docTaxes); if (!result.missing) withTaxes = { ...saved, taxes: docTaxes }; } catch { /* los impuestos son un extra */ }
+      }
+      onCreated?.(withTaxes, items);
     } catch (failure) { setState((current) => ({ ...current, busy: "", error: `No se pudo crear: ${failure.message || failure}` })); }
   };
   const applySuggestion = (index) => setState((current) => ({ ...current, items: current.items.map((item, at) => (at === index && item.suggestion ? { ...item, match: { sku: item.suggestion.sku, name: item.suggestion.name || item.name, unit: "", by: "historial" } } : item)) }));
+  const setLineIva = (index, iva) => setState((current) => ({ ...current, items: current.items.map((item, at) => (at === index ? { ...item, taxes: normalizeLineTaxes({ ...(item.taxes || {}), iva }) } : item)) }));
   const toggle = (index) => setState((current) => { const picked = new Set(current.picked); if (picked.has(index)) picked.delete(index); else picked.add(index); return { ...current, picked }; });
   const { reading } = state;
+  // 07/12: costo real vs crédito fiscal de lo elegido, con los impuestos que leyó la IA.
+  const summary = useMemo(() => (reading && costsVisible ? costSummary(state.items.filter((_, index) => state.picked.has(index)).map((item, index) => ({ ...item, id: String(index) })), docTaxesFromReading(reading), { currency: reading.currency }) : null), [reading, state.items, state.picked, costsVisible]);
   const unmatched = state.items.filter((item) => !item.match).length;
   return (
     <div className="panel purchase-read" role="region" aria-label="Leer documento del proveedor">
@@ -103,18 +114,20 @@ export default function ReadSupplierDoc({ supabase, costsVisible = false, onCrea
           {reading.notes && <p className="muted small">Nota de la IA: {reading.notes}</p>}
           {state.items.length === 0 ? <p className="muted">No encontró productos en el documento.</p> : (
             <div className="table-scroll"><table className="billing-table">
-              <thead><tr><th scope="col"><span className="visually-hidden">Elegir</span></th><th scope="col">Producto</th><th scope="col" className="num">Cantidad</th>{costsVisible && <th scope="col" className="num">Costo unit.</th>}<th scope="col">Catálogo</th></tr></thead>
+              <thead><tr><th scope="col"><span className="visually-hidden">Elegir</span></th><th scope="col">Producto</th><th scope="col" className="num">Cantidad</th>{costsVisible && <th scope="col" className="num">Costo unit.</th>}{costsVisible && <th scope="col">IVA</th>}<th scope="col">Catálogo</th></tr></thead>
               <tbody>{state.items.map((item, index) => (
                 <tr key={index}>
                   <td><input type="checkbox" checked={state.picked.has(index)} onChange={() => toggle(index)} aria-label={`Incluir ${item.name}`} /></td>
                   <td data-label="Producto">{item.sku ? <strong>{item.sku} </strong> : null}{item.name}</td>
                   <td data-label="Cantidad" className="num">{item.quantity ?? "—"} {item.unit}</td>
-                  {costsVisible && <td data-label="Costo unit." className="num">{item.unit_cost ?? "—"}</td>}
+                  {costsVisible && <td data-label="Costo unit." className="num">{item.unit_cost ?? "—"}{item.taxes?.imp_interno ? <><br /><span className="muted small">+ imp. interno {item.taxes.imp_interno}</span></> : null}</td>}
+                  {costsVisible && <td data-label="IVA"><IvaSelect value={item.taxes?.iva || ""} label={`IVA de ${item.name}`} onChange={(iva) => setLineIva(index, iva)} />{!item.taxes?.iva ? <><br /><span className="muted small">no lo dice: {ivaLabel("")}</span></> : null}</td>}
                   <td data-label="Catálogo" className="small">{item.match ? <span className="purchasing-chip is-ok">{item.match.sku}{item.match.by === "codigo" ? " · código vinculado" : item.match.by === "historial" ? " · de compras anteriores" : ""}</span> : item.suggestion ? <><span className="purchasing-chip is-bajo">¿Es {item.suggestion.sku}?</span> <span className="muted">(ya se lo compramos a este proveedor)</span> <button type="button" className="ghost small" onClick={() => applySuggestion(index)}>Usar</button></> : <span className="purchasing-chip is-bajo">Sin SKU: elegilo después</span>}</td>
                 </tr>
               ))}</tbody>
             </table></div>
           )}
+          {summary && state.picked.size > 0 && <CostSummaryBox summary={summary} title="Impuestos que leyó la IA (revisalos)" />}
           {unmatched > 0 && <p className="muted small">{unmatched} renglón{unmatched === 1 ? "" : "es"} sin SKU del catálogo: entran con el código del proveedor en el nombre y sin SKU, así no se guarda un costo con un código ajeno. Podés borrarlos y agregarlos buscando el producto.</p>}
           <p><button type="button" className="primary" disabled={!state.picked.size && state.items.length > 0} onClick={create}>Crear orden en borrador ({state.picked.size} producto{state.picked.size === 1 ? "" : "s"})</button></p>
         </>

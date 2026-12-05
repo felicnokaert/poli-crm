@@ -204,3 +204,57 @@ export function upsertBy(list = [], rows = [], key = "id") {
   }
   return out;
 }
+
+// RRHH → Sueldos (07/12). Configuración (escala, paritarias, cargas), datos de sueldo por persona y recibos cargados.
+// Lo decide la base (puede_ver_rrhh). Sin la migración 20261207_rrhh_sueldos.sql devuelve missing: la pantalla ofrece
+// ver un ejemplo local (no se guarda nada).
+export function useSueldosData(supabase, enabled = true) {
+  const [data, setData] = useState({ config: null, datos: [], recibos: [] });
+  const [status, setStatus] = useState({ loading: Boolean(enabled && supabase), error: "", missing: false });
+  const load = useCallback(async () => {
+    if (!supabase?.from || !enabled) { setStatus({ loading: false, error: "", missing: !supabase }); return; }
+    setStatus((current) => ({ ...current, loading: true }));
+    try {
+      const cfg = await supabase.from("rrhh_sueldos_config").select("id,datos,updated_at,updated_by").eq("id", "principal").limit(1);
+      if (cfg.error) {
+        if (SIN_TABLA.test(`${cfg.error.code || ""} ${cfg.error.message || ""}`)) { setStatus({ loading: false, error: "", missing: true }); return; }
+        throw cfg.error;
+      }
+      const datos = await supabase.from("rrhh_sueldo_legajo").select("*").limit(2000);
+      if (datos.error) throw datos.error;
+      let recibos = [];
+      try {
+        const res = await supabase.from("rrhh_recibos").select("legajo_id,periodo,tipo,bruto,neto").eq("tipo", "mensual").order("periodo", { ascending: false }).limit(5000);
+        if (!res.error) recibos = res.data || [];
+      } catch { /* sin recibos: se estima solo con la escala */ }
+      setData({ config: cfg.data?.[0] || null, datos: datos.data || [], recibos });
+      setStatus({ loading: false, error: "", missing: false });
+    } catch (error) {
+      setStatus({ loading: false, error: `No se pudo leer sueldos: ${error.message || error}`, missing: false });
+    }
+  }, [supabase, enabled]);
+  useEffect(() => { load(); }, [load]);
+
+  const who = async () => {
+    try { const { data: session } = await supabase.auth.getSession(); return session?.session?.user?.email || ""; } catch { return ""; }
+  };
+  const saveConfig = useCallback(async (datos) => {
+    try {
+      const row = { id: "principal", datos, updated_at: new Date().toISOString(), updated_by: await who() };
+      const { data: rows, error } = await supabase.from("rrhh_sueldos_config").upsert(row, { onConflict: "id" }).select();
+      if (error) throw error;
+      setData((current) => ({ ...current, config: rows?.[0] || row }));
+      return { ok: true };
+    } catch (error) { return { ok: false, error: error.message || String(error) }; }
+  }, [supabase]); // eslint-disable-line react-hooks/exhaustive-deps
+  const saveDatos = useCallback(async (row) => {
+    try {
+      const clean = { ...row, updated_at: new Date().toISOString(), updated_by: await who() };
+      const { data: rows, error } = await supabase.from("rrhh_sueldo_legajo").upsert(clean, { onConflict: "legajo_id" }).select();
+      if (error) throw error;
+      setData((current) => ({ ...current, datos: upsertBy(current.datos, rows || [clean], "legajo_id") }));
+      return { ok: true };
+    } catch (error) { return { ok: false, error: error.message || String(error) }; }
+  }, [supabase]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { ...data, status, reload: load, saveConfig, saveDatos };
+}

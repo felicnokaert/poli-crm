@@ -7,7 +7,7 @@ import { PURCHASE_STATES, clientPurchaseState, ivaLabel } from "./contabilium-cl
 import { arToday } from "./ar-date.mjs";
 import { MissingEmailNotice } from "./ClientEmails.jsx";
 import { useEffect, useState } from "react";
-import { ExternalLink, FileText, MessageCircle, MessageSquarePlus, Phone, X } from "lucide-react";
+import { FileText, MessageCircle, MessageSquarePlus, Phone, X } from "lucide-react";
 import { lastPurchaseFact, quickContactLinks, splitFacts } from "./client-quick.mjs";
 import { formatDate } from "./utils.mjs";
 import { Empty, Fact } from "./ui-primitives";
@@ -24,7 +24,7 @@ import {
 import { canonicalFamily, FAMILIES } from "./families.mjs";
 import { lastPurchaseForClient } from "./client-purchase-history.mjs";
 import { buildCommercialGuidance } from "./commercial-guidance.mjs";
-import { PIPELINE, commercialOutcome, commercialStage, cotizadorUrl as buildCotizadorUrl, useModalEscape } from "./app-shared";
+import { PIPELINE, commercialOutcome, commercialStage, useModalEscape } from "./app-shared";
 
 export function ClientDetail({
   onQuote,
@@ -79,14 +79,6 @@ export function ClientDetail({
     setEditing(false);
   }
   const contacts = clientContacts(draft);
-  // Link minimo hacia el cotizador (app separada, ver docs/ADR-001 en el
-  // repo del cotizador) - todavia no hay una API compartida entre ambos,
-  // asi que solo pasamos empresa/telefono por query string para precargar
-  // el formulario del lado del cotizador cuando ese lado los lea. Si el
-  // cotizador no los consume todavia, el link simplemente abre su home sin
-  // romper nada.
-  const primaryContact = clientContacts(client).find((item) => item.primary) || clientContacts(client)[0];
-  const cotizadorUrl = buildCotizadorUrl(client.company || client.legalName, client.phone || primaryContact?.phone || primaryContact?.whatsappId);
   const guidance = buildCommercialGuidance({ client, interactions });
   const quick = quickContactLinks(client, clientContacts(client));
   const lastPurchase = lastPurchaseFact({ detected: detectedPurchase, contabiliumDate: client.contabilium?.ultimaCompra, manual: client.lastPurchase });
@@ -151,15 +143,12 @@ export function ClientDetail({
           <div className="client-quick-actions" aria-label="Acciones rápidas">
             {quick.call ? <a className="secondary" href={quick.call} title={`Llamar al ${quick.callLabel}`}><Phone size={16} aria-hidden="true" /> Llamar</a> : null}
             {quick.whatsapp ? <a className="secondary" href={quick.whatsapp} target="_blank" rel="noreferrer"><MessageCircle size={16} aria-hidden="true" /> WhatsApp</a> : null}
+            {/* 5/12 (lanzamiento): «Cotizar» abre Ventas → Presupuestos dentro de la app (ya no el cotizador viejo en otra pestaña). */}
             {onQuote ? (
-              <button type="button" className="secondary" onClick={() => onQuote(client)} title="Abre el cotizador con esta empresa elegida. Al guardar la cotización se marca sola la fecha de «Coticé hoy» (no es una venta).">
+              <button type="button" className="secondary" onClick={() => onQuote(client)} title="Abre Presupuestos con esta empresa elegida. Al guardar el presupuesto se marca sola la fecha de «Coticé hoy» (no es una venta).">
                 <FileText size={16} aria-hidden="true" /> Cotizar
               </button>
-            ) : (
-              <a className="secondary" href={cotizadorUrl} target="_blank" rel="noreferrer" title="Abre el cotizador en otra pestaña con esta empresa elegida.">
-                <ExternalLink size={16} aria-hidden="true" /> Cotizar
-              </a>
-            )}
+            ) : null}
             <button className="primary" type="button" onClick={() => onNewInteraction(client)}>
               <MessageSquarePlus size={16} aria-hidden="true" /> Registrar conversación
             </button>

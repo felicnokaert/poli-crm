@@ -19,7 +19,8 @@ const t = (id, label, que = label) => ({ id, label, que });
 // Ventas (Felipe: solo en el tablero de Gerencia).
 // 5/12 (testeo de Felipe: «a los comerciales Ventas les sale vacío»): primera pestaña «Mis ventas» = ventas REALES de Contabilium
 // (src/MySales.jsx). Las cargadas a mano siguen en «Cargadas a mano» (misma clave de permiso sales.ventas).
-export const SALES_TABS = [t('mias', 'Mis ventas'), t('resumen', 'Resumen'), t('ventas', 'Cargadas a mano', 'Ventas'), t('deudores', 'Deudores'), t('ajustes', 'Objetivos', 'Ajustes de ventas')];
+// 7/12: «Embudo» = presupuestos como oportunidades (src/SalesPipeline.jsx); permiso sales.embudo.
+export const SALES_TABS = [t('mias', 'Mis ventas'), t('embudo', 'Embudo'), t('resumen', 'Resumen'), t('ventas', 'Cargadas a mano', 'Ventas'), t('deudores', 'Deudores'), t('ajustes', 'Objetivos', 'Ajustes de ventas')];
 
 // La segunda pestaña dice «Rutina» para Felipe y «Cierre del día» para el resto: mismo permiso.
 export const TASKS_TABS = [t('tareas', 'Tareas'), t('rutina', 'Rutina', 'Rutina / Cierre del día'), t('calendario', 'Calendario'), t('automatizaciones', 'Automatizaciones')];
@@ -92,6 +93,8 @@ export const RRHH_TABS = [t('personas', 'Personas'), t('organigrama', 'Organigra
 // 03/12 (Felipe: «el Fichero que lo tengan Felipe y Diego nomás; que esté en RRHH»): «Fichero» es pestaña de RRHH
 // (permiso rrhh.fichero, oculto de fábrica: ni los lectores de RRHH lo ven solos).
 // 04/12: «Stock de kits» (idea de Felipe) arranca oculto (OPT_IN): lo ve Felipe y él lo habilita (Diego, Gerencia).
+// 07/12: Producción (carrozados de Imperpur y aplicación de espuma; src/Produccion.jsx).
+export const PRODUCCION_TABS = [t('tablero', 'Tablero'), t('nuevo', 'Nuevo trabajo'), t('plan', 'Plan'), t('politicas', 'Políticas y ajustes', 'Políticas'), t('numeros', 'Números')];
 export const DOSIF_TABS = [t('cargar', 'Cargar'), t('kits', 'Kits'), t('registros', 'Registros'), t('resumen', 'Resumen'), t('stock', 'Stock de kits')];
 export const CONTEO_TABS = [t('contar', 'Contar', null), t('admin', 'Administración')];
 
@@ -139,6 +142,7 @@ export const QUE_VE_INFO = {
   facturacion: { note: 'además lo controla la base' },
   recibos: { note: 'además lo controla la base' },
   rrhh: { note: 'además lo controla la base: solo lectores de RRHH (Karen y Diego)' },
+  produccion: { note: 'carrozados y aplicación de espuma; de fábrica administradores y Gerencia; además lo controla la base' },
   'rrhh.fichero': { note: 'oculto de fábrica; Felipe lo ve siempre y a quien se lo tilden (ej. Diego). Los lectores de RRHH no lo ven solos; quien no es lector de RRHH ve solo esta pestaña' },
   tambores: { note: 'pestaña de Stock' },
   deposito3d: { note: 'pestaña de Stock' },

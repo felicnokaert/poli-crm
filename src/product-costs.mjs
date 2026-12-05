@@ -67,10 +67,17 @@ export function costOf(sku, { costs = new Map(), kits = new Map(), rate = 0 } = 
 
 export const SOURCE_LABEL = { compra: 'Última compra', manual: 'Cargado a mano', contabilium: 'Contabilium', kit: 'Kit (Dosificado)' };
 
-/** Fila de costo de compra para guardar al recibir una orden (solo si el renglón tiene SKU y costo). */
-export function purchaseCostRow(item = {}, order = {}, who = '') {
+/**
+ * Fila de costo de compra para guardar al recibir una orden (solo si el renglón tiene SKU y costo).
+ * real (07/12, opcional): { cost, detail } con el COSTO REAL (neto + lo no recuperable, sin el IVA que es crédito
+ * fiscal; src/cost-taxes.mjs). Sin real, queda como siempre: el costo c/u de la orden (neto sin IVA).
+ */
+export function purchaseCostRow(item = {}, order = {}, who = '', real = null) {
   const sku = normCode(item.sku);
-  const cost = Number(item.unit_cost);
-  if (!sku || !Number.isFinite(cost) || cost <= 0) return null;
-  return { sku, name: item.name || '', cost, currency: order.currency === 'ARS' ? 'ARS' : 'USD', source: 'compra', company: order.company || '', detail: { orden: order.number || '', proveedor: order.supplier || '', unidad: item.unit || '' }, updated_by: who || '', updated_at: new Date().toISOString() };
+  const neto = Number(item.unit_cost);
+  if (!sku || !Number.isFinite(neto) || neto <= 0) return null;
+  const useReal = real && Number.isFinite(Number(real.cost)) && Number(real.cost) > 0;
+  const cost = useReal ? Number(real.cost) : neto;
+  const detail = { orden: order.number || '', proveedor: order.supplier || '', unidad: item.unit || '', ...(useReal ? { costo_real: true, impuestos: real.detail || {} } : {}) };
+  return { sku, name: item.name || '', cost, currency: order.currency === 'ARS' ? 'ARS' : 'USD', source: 'compra', company: order.company || '', detail, updated_by: who || '', updated_at: new Date().toISOString() };
 }

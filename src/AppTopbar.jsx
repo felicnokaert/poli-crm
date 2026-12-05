@@ -85,14 +85,20 @@ export function ProfileMenu({ profileLabel, theme, onThemeChange, onOpenShortcut
   );
 }
 
-export function AppTopbar({ viewAs = null, online = true, title, syncStatus, onRetrySave, theme, onThemeChange, onOpenPalette, onOpenShortcuts, onReport = null, notifications = null, profileLabel, onLogConversation, onOpenProfile = null, profileItems = [], compact = false, hideLocalInfo = false }) {
+export function AppTopbar({ viewAs = null, online = true, title, syncStatus, onRetrySave, theme, onThemeChange, onOpenPalette, onOpenShortcuts, onReport = null, notifications = null, profileLabel, onLogConversation, onOpenProfile = null, profileItems = [], compact = false, hideLocalInfo = false, onExplain = null }) {
   return (
     <header className={`topbar${compact ? " is-compact" : ""}`}>
       <div>
         <span className="eyebrow topbar-date">{longToday()}</span>
         {/* 4/12 (QA depósito/expedición): el clima y el dólar no le sirven a quien prepara pedidos; ocupaban una fila. */}
         {!hideLocalInfo && <LocalInfo />}
-        <h1>{title}</h1>
+        {/* 05/12 (Felipe): «?» al lado del título: qué es esta pantalla y la pestaña abierta (src/ScreenHelp.jsx). */}
+        <div className="topbar-title">
+          <h1>{title}</h1>
+          {onExplain && title && (
+            <button type="button" className="screen-help-btn" aria-label={`Qué es ${title}`} title="Qué es esto y cómo se usa" onClick={onExplain}>?</button>
+          )}
+        </div>
       </div>
       <div className="top-actions">
         {/* 30/11 (Felipe): sin «Conectado» de WhatsApp (en pausa hasta que funcione) y la sincronización como un puntito. */}

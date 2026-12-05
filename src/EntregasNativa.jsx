@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { EntregasNativa as Entregas, TableroNativo, estilosEntregas, estilosTablero } from "../entregas/src/nativo.tsx";
 import { depositoActual, limpiarDeposito, setDeposito } from "../entregas/src/lib/operador";
 import { scopeCss } from "./scope-css.mjs";
+import { canPrintRemitos } from "./entregas-print.mjs";
 import { accessAllows, tabSubs } from "./team-access.mjs";
 import EntregasParciales from "./EntregasParciales.jsx";
 import PendientesDelCliente from "./PendientesDelCliente.jsx";
@@ -93,7 +94,7 @@ export default function EntregasNativa({ supabase, access = null, readOnly = fal
         <EntregasParciales supabase={supabase} soloLectura={readOnly || access?.role === "expedicion"} rol={access?.role || ""} email={email} esAdmin={esAdmin && access?.role !== "expedicion"} />
       ) : (
         <div className="ent-nativo embebido marco-poliplast">
-          <Entregas cliente={supabase} soloLectura={readOnly} apiPrueba={demoApi || undefined} extraPedido={verParciales && supabase ? extraPedido : undefined} />
+          <Entregas cliente={supabase} soloLectura={readOnly} apiPrueba={demoApi || undefined} extraPedido={verParciales && supabase ? extraPedido : undefined} imprimir={canPrintRemitos(access, esAdmin)} />
         </div>
       )}
     </section>

@@ -1,3 +1,4 @@
+import { ocultosPorClasificar, textoOcultos } from './conteo-ocultos.mjs';
 import React, { useState, useEffect, useRef, useCallback, createContext, useContext } from 'react';
 import { agendaHoy, agendaDe, alternar, DIAS, DIAS_CORTO } from './agendaConteo.mjs';
 import { conteoDb } from './conteo-db.js';
@@ -718,6 +719,7 @@ function ConteoInterno({ admin = null, pantalla = '' }) {
         <Header kicker={'Contando en ' + dep(sesion.depId).nombre} titulo="Elegí categoría" sesion={sesion} conteoActual={conteoActual} totalDep={itemsDe(dep(sesion.depId), overrides, extra).length} />
         <div className="scr">
           {bannerAgenda}
+          {(() => { const t = textoOcultos(ocultosPorClasificar(itemsDeTodos(dep(sesion.depId), overrides, extra), FILTRO_SKU)); return t ? <div className="agenda conteo-ocultos" role="note">{t}</div> : null; })()}
           {catsDe(dep(sesion.depId), extra).map((c) => {
             const p = progresoCat(c.id, null);
             const deHoy = !!hoyAg && hoyAg.familias.includes(c.id);

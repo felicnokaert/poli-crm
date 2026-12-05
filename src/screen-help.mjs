@@ -1,0 +1,569 @@
+// «Qué es esto» de cada pantalla y de cada pestaña (05/12, Felipe: «que vos, los agentes y los que lo usen sepan
+// explicar qué hace cada cosa del sistema»). Una explicación corta por módulo y por pestaña con cinco partes:
+//   que   = qué es (una línea) · para = para qué sirve · como = cómo se usa (2 a 4 pasos)
+//   quien = quién lo ve       · datos = de dónde salen los datos
+// Las pestañas heredan «quien» y «datos» del módulo si no dicen otra cosa. Las claves de las pestañas son los rótulos de
+// «Qué ve» (SUBMODULES en poliplast-app-plan.mjs) o, si la pestaña no es un permiso, su rótulo en pantalla.
+// test/guide-coverage.test.mjs FALLA si un módulo o una pestaña nueva no tiene explicación: al sumar una pantalla o una
+// pestaña, escribila acá (y la entrada larga en src/crm-guide.mjs si es un módulo nuevo).
+// Lo usan: el botón «?» de la barra de arriba (src/ScreenHelp.jsx), Poli (guideItems en crm-guide.mjs) y la mesa chica
+// (systemGuideForArea, solo los módulos de su área).
+import { ML_TABS, SALES_TABS, STOCK_TABS } from './screen-tabs.mjs';
+
+const T = (que, para, como, extra = {}) => ({ que, para, como, ...extra });
+
+const ADMINS = 'Los administradores siempre.';
+const VENTAS_PERFILES = `Gerencia, Jefe de ventas y Comercial. ${ADMINS}`;
+const OFICINA_ADMIN = `Gerencia y Administrativo (además lo controla la base). ${ADMINS}`;
+
+export const SCREEN_HELP = {
+  dashboard: {
+    name: 'Inicio', guide: 'inicio',
+    que: 'El resumen de tu día apenas entrás.',
+    para: 'Ver de un vistazo lo que tenés que hacer hoy sin abrir cada pantalla.',
+    como: ['Mirá «Mi día»: tareas vencidas y de hoy.', 'Tocá una tarjeta para ir directo a la tarea, el cliente o la pantalla.', 'Los administradores ven arriba «Qué atender hoy» (alertas) y la pausa de lo automático.'],
+    quien: 'Todos (cada perfil ve sus tarjetas).',
+    datos: 'Tus tareas y tu cartera, la facturación de Contabilium, Entregas (pedidos de Shopify y tablero del depósito) y las alertas que la app arma cada mañana.',
+  },
+  gerencia: {
+    name: 'Tablero de gerencia', guide: 'gerencia',
+    que: 'Los números de la empresa juntos, en dólares sin IVA.',
+    para: 'Que un gerente tenga la respuesta clara y acotada sin buscar en cada módulo.',
+    como: ['Elegí la pestaña de arriba (Resumen, Ventas, Administración…).', 'Si la pestaña tiene partes, elegí la parte y el período.', 'Tocá una fila (por ejemplo un vendedor) para ver el detalle.'],
+    quien: `Perfil Gerencia (cada pestaña es un permiso que se tilda en Equipo y cuentas → Perfiles). ${ADMINS}`,
+    datos: 'Facturación de Contabilium (cada comprobante al dólar de su día), Cobros, Stock, Mercado Libre, Shopify y Gastos. No escribe en ningún lado.',
+    tabs: {
+      Resumen: T('Ventas por canal contra el período anterior, cuánto nos deben, plata en cajas y stock bajo el mínimo.', 'Saber en un minuto cómo viene la empresa.', ['Elegí el período.', 'Tocá un número para ir a su detalle.']),
+      Ventas: T('Ventas por vendedor y razón social con el % del objetivo, ranking de productos, «Qué dicen los clientes» y Comisiones.', 'Medir a cada comercial y ver qué se vende y qué piden los clientes.', ['Elegí la parte (Por vendedor, Ranking…).', 'Tocá un vendedor para verlo por unidad y familia.', 'Los objetivos se cargan abajo, en «Objetivos».']),
+      'Administración': T('Saldos de clientes por antigüedad, tesorería (plata por caja y moneda, qué hacer con la plata y la proyección de caja a 13 semanas con cheques, cobros esperados, compras, compromisos por caja, sueldos y gastos) y MASTIN, cuenta promo y SERCOB.', 'Saber quién debe, cuánta plata hay y dónde.', ['Elegí Saldos, Tesorería o MASTIN · Promo · SERCOB.', 'Filtrá por razón social, unidad o vendedor.', 'En Tesorería mirá qué semana de la proyección queda en rojo; podés verla por caja.', '«Descargar reporte» baja un CSV.']),
+      'Compras y stock': T('Tabla de tambores, máquinas y repuestos: stock contado, costo, precio y mínimo (en pantalla se llama «Stock»).', 'Ver lo caro del depósito y qué está bajo el mínimo.', ['Filtrá por grupo (tambores, máquinas, repuestos).', 'Lo que está bajo el mínimo va arriba.']),
+      Canales: T('Ventas y ganancia por canal, empresa o familia, la ganancia neta con los gastos del mes, el TACoS de cada cuenta de ML y «Por publicación (ML)».', 'Ver qué canal deja más plata y no solo cuál vende más.', ['Elegí «Ver por» canal, empresa o familia.', 'Abajo, las 5 mejores oportunidades del RADAR.']),
+      Equipo: T('Preparadores de expedición: envíos, unidades y reclamos de cada uno.', 'Ver la carga y la calidad del trabajo del depósito.', ['Elegí el período.', 'Tocá un preparador para ver su detalle.']),
+      Condiciones: T('Calcular precio, motor de precios, formas de pago, mínimos y cambio de precios por lote.', 'Manejar las reglas de precios y condiciones de venta.', ['Abrí la parte que necesitás.', 'Revisá antes de guardar: cambia precios reales del cotizador.'], { quien: 'Quien tenga además el permiso «Precios y condiciones». Los administradores siempre.' }),
+    },
+  },
+  clients: {
+    name: 'Clientes', guide: 'empresas',
+    que: 'La cartera: una ficha por empresa con contactos, CUIT, etapa, notas y lo que compró.',
+    para: 'Tener todo de cada cliente en un lugar y anotar cada contacto.',
+    como: ['Buscá la empresa o filtrá (compras en Contabilium, sin mail ni teléfono…).', 'Abrí la ficha: contactos, facturación, memoria del cliente, BCRA.', 'Anotá cada llamado o visita en la ficha.'],
+    quien: `${VENTAS_PERFILES} También Administrativo.`,
+    datos: 'Lo que carga el equipo más las fichas y compras de Contabilium (clientes que compraron se suman solos).',
+    tabs: {
+      Empresas: T('La lista de empresas con filtros.', 'Encontrar un cliente y abrir su ficha.', ['Buscá por nombre, CUIT o teléfono.', 'Tocá la empresa para abrir la ficha.']),
+      'Personas de contacto': T('Las personas de cada empresa (nombre, teléfono, mail, cargo).', 'Encontrar a quién llamar sin abrir cada ficha.', ['Buscá por nombre o empresa.', 'Tocá una persona para ir a su empresa.']),
+      'Sin mail': T('Clientes que compraron y no tienen mail cargado, agrupados por vendedor.', 'Completar los mails para poder mandar recibos y avisos.', ['Elegí el vendedor.', 'Copiá el pedido de mail o cargalo en la ficha.']),
+      'Directorio e importar': T('El directorio compartido, importar/exportar clientes en CSV y las diferencias con Contabilium.', 'Traer empresas del directorio y ordenar los datos.', ['Traé el directorio que publica Felipe.', 'Importá un CSV con vista previa.', 'En «Clientes de Contabilium» elegí qué dato vale cuando no coinciden.']),
+    },
+  },
+  map: {
+    name: 'Mapa', guide: 'mapa',
+    que: 'Clientes, aplicadores y prospectos en el mapa.',
+    para: 'Planificar visitas por zona y ver quién queda cerca.',
+    como: ['Elegí qué mapa ver arriba.', 'Acercate a la zona y tocá un punto para ver la empresa.'],
+    quien: `${VENTAS_PERFILES}`,
+    datos: 'La cartera, la red RAPYP y los prospectos de Prospección (con su ubicación).',
+    tabs: {
+      'Aplicadores (RAPYP)': T('La red de aplicadores RAPYP en el mapa.', 'Recomendar un aplicador de la zona a un cliente.', ['Buscá la zona.', 'Tocá un aplicador para ver sus datos.'], { quien: 'Solo Felipe, Juan y David.' }),
+      Ventas: T('Los clientes (sin aplicadores) en el mapa.', 'Armar recorridos de visita.', ['Filtrá por zona o tipo.', 'Tocá un cliente para abrir su ficha.']),
+      Prospectos: T('Los prospectos de Prospección en el mapa.', 'Ver qué empresas nuevas hay cerca de una zona.', ['Filtrá por familia.', 'Tocá un prospecto para verlo.'], { quien: 'Oculto de fábrica: Felipe y a quien se lo tilde.' }),
+    },
+  },
+  quoter: {
+    name: 'Presupuestos', guide: 'cotizador',
+    que: 'Arma presupuestos para pasarle precio al cliente (no es una venta).',
+    para: 'Cotizar rápido con los precios de lista vigentes y mandarlo por WhatsApp o mail.',
+    como: ['Elegí cliente, lista (minorista o mayorista), unidad y punto de venta.', 'Sumá productos (también desde las últimas facturas del cliente).', 'Copiá para WhatsApp, abrí Gmail o imprimilo.', 'Cambiá el estado adentro del presupuesto.'],
+    quien: VENTAS_PERFILES,
+    datos: 'Catálogo y listas de precios del cotizador (precios en Stock → Hoja; reglas en Gerencia → Condiciones) y clientes de la cartera y de Contabilium.',
+  },
+  sales: {
+    name: 'Ventas', guide: 'ventas',
+    que: 'Tus ventas, tus objetivos y quién te debe.',
+    para: 'Saber cuánto vendiste de verdad, cuánto te falta del objetivo y a quién cobrarle.',
+    como: ['Abrí «Mis ventas» para ver lo facturado en Contabilium.', 'En «Deudores» copiá el reclamo para WhatsApp y anotá qué respondió.', 'Los objetivos se cargan en «Objetivos».'],
+    quien: `${VENTAS_PERFILES} Cada comercial ve lo suyo; administradores, Gerencia y Jefe de ventas eligen el comercial.`,
+    datos: 'Comprobantes de Contabilium (en dólares sin IVA), ventas cargadas a mano y los objetivos que carga cada uno.',
+    tabs: {
+      'Mis ventas': T('Tus ventas reales de Contabilium por razón social, unidad, familia y cliente, con el cumplimiento del objetivo.', 'Ver lo vendido sin cargar nada a mano.', ['Elegí mes, trimestre o año.', 'Tocá una razón social o unidad para abrirla.', 'Abajo, «Mi comisión» si gerencia la habilitó.']),
+      Embudo: T('Cada presupuesto del Cotizador y cada «Coticé hoy» es una oportunidad en dólares sin IVA, en columnas Presupuestado → En conversación → Negociación → Ganada / Perdida, con total y ponderado (monto × probabilidad de la etapa), «Pronóstico del mes» y «Por qué perdemos».', 'Saber qué negocios están abiertos, cuánto puede entrar este mes y por qué se pierden.', ['Mirá las columnas: pasa a Ganada sola cuando aparece en Contabilium la factura o COT del mismo CUIT (60 días, ≥ 70 % del monto).', 'Tocá una oportunidad para cambiar la etapa, la fecha de cierre o el motivo de pérdida.', 'Con más de 60 días sin movimiento te sugiere marcarla perdida.'], { quien: `Cada comercial ve las suyas; administradores, Gerencia y Jefe de ventas ven todas con filtro y la tabla por comercial.`, datos: 'Presupuestos del Cotizador, «Coticé hoy» de la cartera y facturas y COT de Contabilium; los cambios a mano se guardan en la tabla de oportunidades.' }),
+      Resumen: T('Gráfico por mes de lo cargado a mano: objetivo contra vendido.', 'Ver la tendencia del año.', ['Tocá un mes para ver sus ventas.']),
+      Ventas: T('Las ventas cargadas a mano y la Memoria de precios (en pantalla: «Cargadas a mano»).', 'Registrar una venta y saber a cuánto se vendió un producto.', ['Tocá «Nueva venta» y cargá cliente, producto y monto.', 'Abajo, en Memoria de precios, buscá el producto (todo + IVA).']),
+      Deudores: T('Los clientes que te deben, por antigüedad, con el reclamo sugerido según el nivel.', 'Cobrar a tiempo sin olvidarte de nadie.', ['Tocá el cliente.', '«Copiar para WhatsApp y registrar reclamo».', 'Anotá qué respondió o «¿Por qué no pagó?».']),
+      'Ajustes de ventas': T('Objetivos por mes o trimestre, unidades de negocio, piso de comisión y metas semanales (en pantalla: «Objetivos»).', 'Dejar cargado contra qué se mide cada uno.', ['Elegí el comercial y el período.', 'Cargá el objetivo y guardá.']),
+    },
+  },
+  mostrador: {
+    name: 'Mostrador', guide: 'mostrador',
+    que: 'Pedidos de mostrador de Resinplast en Mar del Plata, del presupuesto al cobro.',
+    para: 'Armar el pedido, que el depósito lo confirme y cobrarlo en caja, sin papeles.',
+    como: ['Armá el pedido con el catálogo (Resinplast primero) y elegí la condición de pago.', 'Mandalo al depósito: Braian responde «Todo ok» o «Faltantes».', 'Aceptá y queda «Listo para facturar»; la factura o COT se carga a mano en Contabilium.', 'Si pagó en efectivo, registrá el cobro en la caja de pesos o dólares.'],
+    quien: 'Administradores y Ezequiel (lo controla la base).',
+    datos: 'Catálogo y precios del cotizador, reglas de Resinplast y las cajas de Cobros. No escribe en Contabilium.',
+  },
+  tasks: {
+    name: 'Tareas', guide: 'tareas',
+    que: 'Tus pendientes con fecha, tu rutina y el calendario.',
+    para: 'No olvidarte de ningún llamado, seguimiento o entrega.',
+    como: ['Creá la tarea con fecha y, si va, el cliente.', 'Marcala hecha al terminar.', 'Usá los grupos Vender · Canales y gestión · Después para ordenarte.'],
+    quien: 'Todos menos Expedición.',
+    datos: 'Lo que cargás vos, más las tareas que crea la app (seguimientos de Prospección, presupuestos enviados, Poli) y lo importado de Trello.',
+    tabs: {
+      Tareas: T('La lista de tareas con la propuesta de cuáles marcar como Alta.', 'Saber qué hacer primero.', ['Filtrá por grupo.', 'Tocá una tarea para editarla o marcarla hecha.']),
+      'Rutina / Cierre del día': T('La Rutina (solo Felipe: propósito, 3 piedras grandes, bloques) o el Cierre del día para el resto.', 'Empezar por lo importante y cerrar el día anotando qué salió y qué queda.', ['A la mañana elegí hasta 3 piedras grandes.', 'A la tarde completá el cierre: salió bien, sin hacer, postergado, mañana.']),
+      Calendario: T('Las tareas en un calendario por mes.', 'Ver la semana o el mes de un vistazo.', ['Tocá un día para ver sus tareas.']),
+      Automatizaciones: T('La Mesa de agentes y la matriz de ideas para automatizar.', 'Decidir qué automatizar y revisar lo que proponen los agentes.', ['Elegí Mesa de agentes o Ideas.'], { quien: 'Oculto de fábrica: los administradores y a quien se lo tilde (la Mesa además la controla la base).' }),
+      'Mesa de agentes': T('Un agente por área que mira sus números, propone y pregunta; arriba la mesa chica con el CEO y las prioridades de hoy.', 'Que la app detecte problemas y oportunidades sola y vos decidas.', ['Aprobá o descartá cada propuesta.', 'Respondé las preguntas del día.', 'En «Ver ficha» anotá lo que el agente tiene que saber.'], { quien: 'Solo administradores (RRHH solo Felipe).', datos: 'Facturación, cobros, stock, Mercado Libre, Shopify, Entregas y lo que la gente aprobó o respondió.' }),
+      Ideas: T('Matriz de automatizaciones: impacto, facilidad y costo de cada idea, con veredicto y estado.', 'Elegir qué conviene automatizar primero.', ['Ajustá los puntajes de una idea.', 'Filtrá por estado (Hecho, En curso, Pendiente).']),
+    },
+  },
+  prospecting: {
+    name: 'Prospección', guide: 'prospeccion',
+    que: 'Buscar clientes nuevos y reactivar los que dejaron de comprar.',
+    para: 'Saber a quién contactar hoy, con el mensaje listo, y aprender qué funciona.',
+    como: ['Abrí «Hoy», copiá el mensaje y mandalo por tu WhatsApp.', 'Anotá el resultado en un toque (o el motivo del rechazo).', 'Para buscar más empresas: Prospectos → Buscar con IA.'],
+    quien: 'Oculto de fábrica: Felipe lo ve y lo tilda a quien le sirva.',
+    datos: 'Los prospectos cargados o buscados (Google Maps u OpenStreetMap), la facturación de Contabilium y lo que anota el equipo.',
+    tabs: {
+      Hoy: T('A quién contactar hoy: clientes (sorpresa, se pasaron de frecuencia, reactivar, cotizaron) y prospectos (nuevos, orden de llamada, qué aprendimos).', 'Trabajar primero lo que ya está, con el mensaje listo.', ['Elegí la lista.', 'Copiá el mensaje y mandalo.', 'Marcá el resultado: lo trabajado no vuelve por 14 días.']),
+      Lista: T('Todos los prospectos con filtros, mails y WhatsApp con el mensaje armado.', 'Revisar, completar y contactar prospectos.', ['Filtrá por familia, zona o estado.', 'Usá «Buscar mails en sus sitios web» o «Armar mails».']),
+      'Buscar con IA': T('Arma el pedido para buscar empresas nuevas con otra IA y carga lo que devuelve.', 'Sumar prospectos de una familia y zona.', ['Elegí familia, zona y cantidad.', '«Preparar pedido para otra IA» y pegalo en esa IA.', 'Pegá la tabla que devuelve y revisala antes de cargar.']),
+      Limpieza: T('Sugiere qué prospectos sirven y cuáles no (por tipo de teléfono y perfil).', 'Achicar la lista a los que valen la pena.', ['Filtrá por sugerencia.', '«Descartar» o «Dejar» cada uno (hay Deshacer).']),
+      'Respuestas rápidas': T('Textos para copiar: abrir la charla, objeciones, seguimiento y respuestas técnicas por producto.', 'Responder rápido y bien por WhatsApp.', ['Elegí el grupo o escribí el producto y el tema.', '«Copiar» y pegalo en WhatsApp.']),
+      'Bandeja de salida': T('Mails a prospectos en 3 pasos (primer contacto, recordatorio y cierre) para aprobar y mandar desde tu Gmail.', 'Prospectar por mail sin olvidarte de los recordatorios.', ['Aprobá los borradores.', '«Enviar ahora» o el envío automático con tope por día.', '«Buscar respuestas» frena los recordatorios de los que respondieron.']),
+      Reglas: T('Los puntos que ordenan la cola (teléfono, web, señales del sitio, encaje, zona) y el radio de búsqueda.', 'Ajustar a quién se le da prioridad.', ['Cambiá un valor y se guarda.', '«Valores de fábrica» vuelve atrás.']),
+      'No contactar': T('La lista de quienes no hay que contactar nunca (mail, teléfono, dominio o nombre).', 'Que nadie vuelva a escribirle a quien pidió la baja.', ['Sumá una entrada con el motivo.', 'Quitar la deja registrada para que no reaparezca.']),
+    },
+  },
+  inbox: {
+    name: 'Por revisar', guide: 'revisar',
+    que: 'Los mensajes de WhatsApp que entran para clasificar y atender.',
+    para: 'Atender consultas que llegan por WhatsApp (con respuesta sugerida por Poli).',
+    como: ['Hoy está EN PAUSA: no se ve hasta que WhatsApp vuelva a funcionar.'],
+    quien: 'En pausa para todos (cuando vuelva: solo administradores).',
+    datos: 'Los mensajes que Meta manda a la app (whatsapp_events).',
+  },
+  conversations: {
+    name: 'Historial', guide: 'historial',
+    que: 'Las conversaciones guardadas con cada cliente.',
+    para: 'Ver qué se habló con una empresa.',
+    como: ['Hoy está EN PAUSA: no se ve hasta que WhatsApp vuelva a funcionar.'],
+    quien: 'En pausa para todos (cuando vuelva: solo administradores).',
+    datos: 'WhatsApp y lo anotado a mano.',
+  },
+  radar: {
+    name: 'RADAR', guide: 'radar',
+    que: 'Una sola lista de oportunidades para vender más en los tres canales.',
+    para: 'Saber qué conviene hacer primero, con el porqué y el impacto.',
+    como: ['Elegí el canal arriba.', 'Filtrá por impacto o tipo, o buscá un producto o cliente.', 'Tocá «Resolver» para ir a la pantalla donde se hace.'],
+    quien: `${VENTAS_PERFILES} Cada canal es un permiso.`,
+    datos: 'Mercado Libre (tendencias, catálogo, títulos), Shopify, el cruce de stock y la facturación de Contabilium. Solo propone.',
+    tabs: {
+      Todos: T('Las oportunidades de todos los canales que ves, juntas.', 'Ver lo más importante sin importar el canal.', ['Ordená por impacto y empezá por arriba.']),
+      'Canal Mercado Libre': T('Búsquedas en alza que no cubrimos, títulos para mejorar y catálogos cerca de ganar.', 'Vender más en Mercado Libre.', ['Tocá «Resolver» para ir a la publicación.']),
+      'Canal Shopify': T('Lo que falta en la tienda, precios fuera de la regla ML − 10 %, posible sobreventa y reposición.', 'Tener la tienda completa y con precio correcto.', ['Tocá «Resolver» para ir a Shopify o Productos.']),
+      'Canal venta directa': T('Clientes que se pasaron de su frecuencia, cotizaron y no compraron, para reactivar y momentos de sorpresa.', 'Recuperar ventas de clientes que ya conocemos.', ['Tocá «Resolver» para ir a la ficha o a Prospección.'], { quien: 'De fábrica Gerencia y Jefe de ventas (usa la facturación de toda la empresa); a un comercial se le tilda.' }),
+    },
+  },
+  productos: {
+    name: 'Productos', guide: 'productos',
+    que: 'Una ficha por SKU con precios, publicaciones y avisos de todos los canales.',
+    para: 'Ver dónde conviene vender cada producto y qué hay que arreglar.',
+    como: ['Buscá por SKU o nombre.', 'Usá los filtros (⚠ Precio raro, Perdiendo catálogo, Sin foto…).', 'Tocá un producto para ver el detalle por canal.'],
+    quien: VENTAS_PERFILES,
+    datos: 'Catálogo del cotizador (con el dólar BNA del día), publicaciones activas de las 6 cuentas de Mercado Libre y la tienda Shopify. Solo mira.',
+    tabs: {
+      Productos: T('La lista por SKU con precios lado a lado, foto, combos y avisos.', 'Comparar precios y detectar errores de carga.', ['Filtrá y tocá un producto.', 'Los administradores pueden «Usar la foto de Mercado Libre».']),
+      Mejoras: T('El Centro de mejoras: qué arreglar en Mercado Libre y Shopify (sin clip, pocas fotos, sin descripción…) con el avance de 7 días.', 'Dejar limpias las publicaciones, de a un problema por vez.', ['Elegí el canal.', 'Tocá «Ver cuáles» para ir a esas publicaciones o productos.']),
+    },
+  },
+  mercadolibre: {
+    name: 'Mercado Libre', guide: 'mercadolibre',
+    que: 'Las 6 cuentas de Mercado Libre en un tablero.',
+    para: 'Ver ventas, publicaciones, competencia y preguntas sin entrar a cada cuenta.',
+    como: ['Elegí la sección arriba y la cuenta con los botones de color.', '«Actualizar» trae el dato del momento (la hora está al lado).', 'Solo responde preguntas: no cambia nada más en Mercado Libre.'],
+    quien: VENTAS_PERFILES,
+    datos: 'La API de Mercado Libre con el permiso de cada cuenta (se actualiza sola por cron y con los avisos de ML).',
+    tabs: {
+      Resumen: T('Ventas, visitas, conversión, preguntas sin responder, TACoS y reputación de cada cuenta.', 'Ver cómo viene cada cuenta.', ['Elegí la cuenta y el período.']),
+      'Preguntas (responder)': T('Las preguntas sin responder de todas las cuentas, con «Sugerir respuesta» y «Responder» (en pantalla: «Preguntas»).', 'Contestar rápido desde un solo lugar.', ['Tocá «Sugerir respuesta» y revisala.', '«Responder» la manda a Mercado Libre.'], { quien: 'De fábrica administradores y Comercial; a otros se les tilda.' }),
+      'Publicaciones (todas, lo que preguntan, Full y SKU)': T('Todas las publicaciones con estado, visitas, stock y clip; «Lo que preguntan»; Full y el orden de los SKU (en pantalla: «Publicaciones» y «SKU»).', 'Encontrar publicaciones con problemas y ordenar los SKU.', ['Filtrá por estado o problema.', 'En SKU descargá la hoja para corregir en ML.']),
+      'Mercado (competencia y tendencias)': T('Catálogo: quién gana cada producto y Tendencias de búsqueda de nuestras categorías (en pantalla: «Mercado»).', 'Saber contra quién competimos y qué busca la gente.', ['En Catálogo tocá «Comparar» para ver las ofertas.', 'En Tendencias, lo naranja es lo que no cubrimos.']),
+      RADAR: T('Las oportunidades del RADAR solo de Mercado Libre.', 'Ver qué conviene hacer primero en ML.', ['Tocá «Resolver».'], { quien: 'De fábrica administradores, Gerencia y Comercial.' }),
+      Publicidad: T('Campañas de Product Ads, inversión de 30 días y TACoS (en pantalla: «Publicidad»).', 'Saber si la publicidad rinde.', ['«Actualizar inversión (TACoS)».', 'Mirá las campañas contra su objetivo.'], { quien: 'Oculto de fábrica: Felipe y a quien se lo tilde.' }),
+    },
+  },
+  shopify: {
+    name: 'Shopify', guide: 'shopify',
+    que: 'La tienda online (Shopify) vista desde la app.',
+    para: 'Ver ventas y pedidos, qué falta en la tienda y cómo ordenar el catálogo.',
+    como: ['Elegí la pestaña.', '«Actualizar» trae el dato del momento.', 'Lo que hay que arreglar está en Productos → Mejoras.'],
+    quien: VENTAS_PERFILES,
+    datos: 'Copia de la tienda (productos, variantes, pedidos sin datos del comprador). Solo crea borradores cuando se pide.',
+    tabs: {
+      Resumen: T('Productos, variantes, pedidos y facturado contra el período anterior.', 'Ver cómo viene la tienda.', ['Elegí el período.']),
+      'Faltan en Shopify': T('Productos que se venden en Mercado Libre y no están en la tienda, con propuesta de precio, texto y agrupación.', 'Completar la tienda.', ['Abrí «Ver propuesta».', 'Marcá «Ya existe», «No lo vamos a subir» o «Más tarde».', '«Crear en Shopify como borrador» (Felipe).']),
+      'Operación': T('Envíos pagos sin despachar y retiros sin retirar.', 'Que ningún pedido quede olvidado (lo atiende Brenda).', ['Revisá los atrasados primero.']),
+      'Ordenar catálogo': T('Propuesta para juntar productos repetidos como variantes (tamaño, color, pack).', 'Tener una tienda más prolija.', ['Revisá cada grupo y sus avisos.', '«Crear este producto unificado como borrador» (no toca los originales).']),
+    },
+  },
+  entregas: {
+    name: 'Entregas', guide: 'entregas',
+    que: 'Los pedidos que salen del depósito: del remito a la entrega.',
+    para: 'Que comerciales y expedición sigan cada pedido y el cliente sepa cuándo le llega.',
+    como: ['Cargar remito: subí el PDF y elegí expreso y depósito de salida.', 'Seguí el estado: Cargado → Impreso → Despachado → Entregado.', 'Cuando sale, «Avisale al cliente» con la guía.', 'Guardá el remito firmado (foto o firma en el celular).'],
+    quien: 'Todos los perfiles (Expedición con su depósito).',
+    datos: 'Los remitos que sube cada comercial, lo que marca expedición y los pedidos de Shopify.',
+    tabs: {
+      Pedidos: T('Todos los pedidos con su estado y chips «Guía lista» y «Firmado».', 'Encontrar un pedido y ver cómo va.', ['Buscá por cliente o remito.', 'Tocá el pedido para ver el detalle y los archivos.']),
+      'Expedición hoy': T('Lo que hay que preparar y despachar hoy.', 'Que el depósito sepa qué sale hoy.', ['Marcá impreso y despachado con guía y bultos.']),
+      Calendario: T('Los pedidos por día, con colores por expreso y feriados.', 'Planificar la semana del depósito.', ['Tocá un día para ver el resumen.']),
+      'Entregas parciales': T('Lo que el cliente pagó (factura) contra lo que se llevó (remito).', 'Saber qué mercadería sigue pendiente de retirar.', ['Revisá lo sugerido.', 'Confirmá o corregí la compensación.'], { quien: 'Oculto de fábrica: Felipe lo habilita (Expedición la ve en solo lectura).', datos: 'Renglones de facturas de Contabilium y remitos de Entregas.' }),
+    },
+  },
+  etiquetas: {
+    name: 'Etiquetas', guide: 'etiquetas',
+    que: 'El control de las etiquetas de envío de Mercado Libre en el depósito.',
+    para: 'Que cada paquete se prepare a tiempo para el corte y no se mande nada dos veces.',
+    como: ['Elegí quién sos y el depósito arriba.', 'Escaneá la etiqueta: queda «preparado» con tu nombre y hora.', 'Mirá en Pendientes qué falta antes del próximo corte.'],
+    quien: `Expedición, Jefe de depósito y Gerencia. ${ADMINS}`,
+    datos: 'Mercado Libre (envíos de las 6 cuentas, por la app) y los escaneos del depósito.',
+    tabs: {
+      Escanear: T('La cámara para leer el código de barras o QR de la etiqueta.', 'Marcar un paquete como preparado.', ['Apuntá a la etiqueta.', 'Si avisa doble escaneo o cancelado, seguí lo que dice.']),
+      Pendientes: T('Lo que falta preparar, por corte, con «Qué falta preparar» por ubicación.', 'Llegar a cada corte con todo listo.', ['Empezá por el corte más cercano.']),
+      Hecho: T('Lo escaneado hoy y en la semana, con buscador.', 'Encontrar quién preparó un envío y cuándo.', ['Buscá por número, preparador o SKU.']),
+      Devoluciones: T('Paquetes que vuelven, con su estado en Mercado Libre.', 'Registrar y revisar las devoluciones.', ['Escaneá o escribí el número.', 'Cargá lo que vino.']),
+      Reclamos: T('Pedidos con problemas y reporte por publicación.', 'Ver qué falla y en qué publicaciones.', ['Elegí el mes.', 'Cargá un problema a mano con el número de envío.'], { quien: 'Oculto de fábrica: Gerencia y Jefe de depósito; nunca Expedición.' }),
+      Cortes: T('Los cortes del día (8, 10 y 12) con colores y la productividad del equipo.', 'Ver si se llega a cada corte.', ['Mirá el color de cada corte.']),
+      'Histórico': T('Los cortes de días anteriores, como la planilla de Diego.', 'Comparar días y semanas.', ['Elegí el rango de fechas.'], { quien: 'Jefe de depósito, Gerencia y administradores.' }),
+    },
+  },
+  stock: {
+    name: 'Stock', guide: 'stock',
+    que: 'El stock de cada producto con lo contado, Contabilium, ventas y precios.',
+    para: 'Saber qué hay, qué se termina y corregir lo que no cierra.',
+    como: ['Buscá el producto o SKU.', 'Elegí las columnas con «Columnas ▾».', 'Tocá una fila para ver el detalle por depósito, precios y costo.'],
+    quien: `Gerencia, Administrativo y Jefe de depósito (Expedición no). ${ADMINS}`,
+    datos: 'El último conteo de cada depósito, el stock de Contabilium, los remitos despachados de Entregas y los costos de compras.',
+    tabs: {
+      Hoja: T('Una fila por SKU, ordenada por más vendidos.', 'Ver todo el stock y sus precios en un lugar.', ['Buscá o filtrá «Solo sin stock o con poco».', 'Tocá la fila para editar precio o costo (con permiso).']),
+      Clasificar: T('Unidad, presentación, zona y pasillo, medidas y tildes (Tambores, Conteo, Dosificado) de cada SKU.', 'Ordenar cómo se cuenta y dónde está cada producto.', ['Marcá varios y aplicá lo mismo a todos.'], { quien: 'Jefe de depósito y administradores (además lo controla la base).' }),
+      'Ajustar / Revisar': T('Diferencias para ajustar, productos para revisar y eliminados.', 'Corregir lo que no cierra.', ['Revisá cada caso y ajustá o descartá.']),
+      'Depósito 3D': T('Maqueta 3D del depósito con lo contado en cada pasillo.', 'Ver dónde está cada cosa.', ['Girá y tocá un pasillo.']),
+      Full: T('Stock en Full de Mercado Libre por SKU con días de cobertura (en pantalla: «FULL»).', 'Saber qué mandar a Full antes de quedarse sin stock.', ['Mirá los de pocos días de cobertura.'], { quien: 'Oculto de fábrica: se habilita a mano.' }),
+      'Productos y kits': T('Alta y edición de productos de Conteo y kits.', 'Administrar el catálogo de Logística.', ['Buscá el producto o tocá «Nuevo».'], { quien: 'Oculto de fábrica: los administradores y a quien se lo tilde.' }),
+      'Costos a mano': T('Carga de costos en USD sin IVA por SKU (SKU;costo).', 'Completar costos que no vienen de compras ni de Contabilium.', ['Pegá las líneas y revisá antes de guardar.'], { quien: 'Oculto de fábrica: se habilita a mano (Diego).' }),
+    },
+  },
+  conteo: {
+    name: 'Conteo', guide: 'conteo',
+    que: 'El conteo físico del stock en cada depósito (pestaña «Contar» de Stock).',
+    para: 'Saber lo que hay de verdad en el depósito.',
+    como: ['Elegí quién sos y el depósito.', 'Buscá el producto y cargá lo contado (bultos cerrados, tambores o tiras).', 'Guardá: queda con tu nombre y hora.'],
+    quien: `Expedición y Jefe de depósito. ${ADMINS}`,
+    datos: 'Lo que cargan los operarios (base de la app de conteo).',
+    tabs: {
+      Contar: T('La planilla para contar producto por producto.', 'Cargar el conteo del día.', ['Buscá el producto.', 'Escribí la cantidad.']),
+      'Administración': T('Productos, unidades y presentaciones que se cuentan.', 'Mantener la lista de lo que se cuenta.', ['Editá o sumá productos.'], { quien: 'Solo administradores (lo da el perfil de la app).' }),
+    },
+  },
+  dosificado: {
+    name: 'Dosificado', guide: 'dosificado',
+    que: 'Registro de los kits químicos que se dosifican (solo cantidades).',
+    para: 'Saber qué se dosificó, cuándo y quién, y cuántos kits hay.',
+    como: ['Elegí quién sos y el depósito.', 'En «Cargar» sumá cada kit dosificado.', 'Revisá Registros y Resumen.'],
+    quien: `Expedición y Jefe de depósito. ${ADMINS}`,
+    datos: 'Lo que cargan los operarios (base de la app de conteo) y, para Stock de kits, las ventas.',
+    tabs: {
+      Cargar: T('La planilla del dosificado en curso.', 'Anotar lo dosificado mientras se hace.', ['Elegí el kit y la cantidad.', 'Se guarda en vivo.']),
+      Kits: T('Los kits y sus recetas.', 'Tener cada kit con lo que lleva.', ['Tocá un kit para ver o editar su receta.']),
+      Registros: T('Las planillas de cada día con su operario.', 'Ver qué se dosificó y quién.', ['Elegí la fecha.']),
+      Resumen: T('Resumen de logística por producto y período, con ajustes.', 'Ver cuánto se dosificó por producto.', ['Elegí depósito y período.']),
+      'Stock de kits': T('Lo dosificado menos lo vendido: qué preparar y qué sobra.', 'No quedarse sin kits armados.', ['Filtrá por estado.'], { quien: 'Oculto de fábrica: Felipe lo habilita.' }),
+    },
+  },
+  tambores: {
+    name: 'Tambores y máquinas', guide: 'tambores',
+    que: 'Tambores, máquinas y repuestos con lo último contado en cada depósito.',
+    para: 'Ver lo grande del depósito y qué está bajo el stock mínimo.',
+    como: ['Filtrá por Tambores, Máquinas o Repuestos.', 'Buscá con la lupa.', 'Lo que está bajo el mínimo va arriba, en rojo.'],
+    quien: `Expedición (su depósito), Jefe de depósito y Gerencia. ${ADMINS}`,
+    datos: 'El conteo del depósito y la clasificación de Stock → Clasificar. Sin costos ni precios.',
+  },
+  deposito3d: {
+    name: 'Depósito 3D', guide: 'deposito3d',
+    que: 'Maqueta 3D de Villa Domínico y Mar del Plata con racks y pasillos.',
+    para: 'Ver dónde está cada producto y cuánto hay en cada pasillo.',
+    como: ['Elegí el depósito.', 'Girá con un dedo y acercá con dos.', 'Tocá un pasillo para ver qué hay.'],
+    quien: `Jefe de depósito. ${ADMINS}`,
+    datos: 'Lo último contado y las zonas y pasillos de Stock → Clasificar. Solo mira.',
+  },
+  recibos: {
+    name: 'Cobros', guide: 'recibos',
+    que: 'Todos los cobros dentro de la app: comprobantes, cobranzas, recibos, cheques y cajas.',
+    para: 'Que cada pago llegue a Contabilium con su recibo y la plata esté en la caja correcta.',
+    como: ['Subí el comprobante en «Por revisar»: se lee solo.', 'Asigná el cliente y confirmá que llegó.', 'En «Cobranzas» armá el borrador, cargalo en Contabilium y anotá el número de recibo.'],
+    quien: OFICINA_ADMIN,
+    datos: 'Los comprobantes que sube el equipo (leídos con IA), las facturas abiertas de Contabilium y el dólar BNA. No escribe en Contabilium.',
+    tabs: {
+      Hoy: T('Lo urgente del día de cobros.', 'Saber por dónde empezar.', ['Tocá cada aviso para ir a resolverlo.']),
+      'Por revisar': T('Comprobantes subidos que falta revisar, asignar y confirmar.', 'Convertir una foto o PDF en un pago confirmado.', ['«Subir comprobante».', 'Revisá lo leído y asigná el cliente.', 'Confirmá o descartá.']),
+      Cobranzas: T('El borrador de cobranza para Contabilium con las facturas a imputar.', 'Cargar el recibo en Contabilium sin errores.', ['«Armar cobranza».', '«Copiar para Contabilium» y cargalo allá.', 'Anotá el número de recibo.']),
+      'Recibos emitidos': T('Los recibos con su PDF, para mandar al cliente.', 'Que el cliente reciba su recibo.', ['Subí el PDF.', '«Enviar al cliente» (mail desde info@) o texto para WhatsApp.']),
+      Cheques: T('La cartera de cheques y e-cheqs con vencimientos.', 'Depositar, endosar o acreditar a tiempo.', ['Elegí el cheque y la acción.']),
+      Cajas: T('Cada caja con su saldo y movimientos.', 'Saber cuánta plata hay en cada caja.', ['Tocá una caja para ver los movimientos o hacer un pase.']),
+      'Salidas de caja': T('Pagos y gastos que salen de una caja, con «Pagos a proveedores».', 'Registrar lo que sale con su comprobante.', ['Cargá la salida y adjuntá el comprobante.']),
+      'Cierre de caja': T('El arqueo de cada caja: lo contado contra el sistema.', 'Cerrar el día sin diferencias.', ['Contá la caja y cargá lo contado.']),
+      'MASTIN y SERCOB': T('Orden de pago de MASTIN y lo que SERCOB trae de las COT.', 'Seguir las cuentas de terceros.', ['Elegí MASTIN o SERCOB.']),
+      'Diferencia de cambio': T('Notas de débito o crédito por diferencia de cambio (perdona hasta USD 3).', 'Ajustar lo cobrado en pesos contra facturas en dólares.', ['Revisá la propuesta y copiala para Contabilium.']),
+      Resumen: T('Cobros del mes por empresa y forma de pago.', 'Ver el mes de un vistazo.', ['Elegí el mes.']),
+      'Conciliación': T('Cruce del extracto del banco con los cobros.', 'Encontrar lo que falta cargar.', ['Subí el extracto (Excel o CSV).', 'Revisá las filas sin pareja.']),
+      'Cruce con el diario': T('Cruce de una copia del diario de recibos con los pagos de la app.', 'Ver qué está en un lado y no en el otro.', ['Subí la copia del diario.']),
+      Cuentas: T('Las cuentas bancarias de cada empresa.', 'Saber a qué empresa va cada transferencia.', ['Editá o sumá una cuenta.']),
+      Clientes: T('Clientes de cobros, con los que no tienen mail.', 'Completar mails para mandar recibos.', ['Filtrá «sin mail» y cargalo.']),
+      Pagos: T('Todos los pagos confirmados.', 'Buscar un pago y, si hace falta, volverlo a revisar.', ['Buscá por cliente o importe.']),
+      'Enlaces de carga': T('Links para que un cliente o vendedor suba comprobantes sin usuario.', 'Recibir comprobantes sin pasarlos a mano.', ['Creá el enlace y mandalo.', 'Desactivalo cuando no sirva más.']),
+      Entrenamiento: T('Correcciones de lectura y reglas que aprende el lector.', 'Que el lector se equivoque menos.', ['Revisá las correcciones y lo que escribe el equipo.']),
+      'Diagnóstico': T('Contabilium en vivo para un cliente.', 'Ver qué tiene Contabilium cuando algo no cierra.', ['Buscá el cliente.']),
+    },
+  },
+  facturacion: {
+    name: 'Facturación', guide: 'facturacion',
+    que: 'Comprobantes, saldos y controles de Contabilium.',
+    para: 'Saber quién debe, controlar errores de facturación y responder dudas de administración.',
+    como: ['Elegí la pestaña.', 'Filtrá por empresa, período, moneda o punto de venta.', 'Usá «Copiar para Contabilium» para corregir allá.'],
+    quien: OFICINA_ADMIN,
+    datos: 'La copia de Contabilium (comprobantes y clientes) y los reportes que se suben. Nunca escribe en Contabilium.',
+    tabs: {
+      'Comprobantes (Contabilium)': T('Facturas y notas de crédito juntas, con filtros.', 'Encontrar cualquier comprobante.', ['Filtrá por empresa, tipo, punto de venta y período.']),
+      Saldos: T('Cuánto debe cada cliente, en dólares, con el corte al 01/01/2026, BCRA y reclamos.', 'Cobrar con la cuenta clara.', ['Buscá por nombre o CUIT.', 'Tocá el cliente para ver el desglose.']),
+      'Reporte de saldos': T('Compara el Excel de saldos de Contabilium con la app y dice por qué no coinciden.', 'Que los saldos cierren con Contabilium.', ['Bajá el reporte de Contabilium.', '«Subir reporte de Contabilium».', 'Revisá la causa de cada diferencia.']),
+      Controles: T('Errores probables: tipo de cambio, importes que no cierran, punto de venta inesperado.', 'Corregir antes del cierre de mes.', ['Elegí el control.', '«Copiar para Contabilium» y corregilo allá.']),
+      Preguntas: T('Dudas para administración con su respuesta.', 'Dejar por escrito cómo se resuelve cada caso.', ['Escribí la respuesta y tocá «Responder».']),
+      'Respuestas de comerciales': T('Por qué no pagó cada cliente, según su comercial (aviso quincenal).', 'Que administración sepa qué pasa con cada deuda.', ['Revisá las respuestas.', 'Asigná comercial a los «sin comercial».']),
+    },
+  },
+  compras: {
+    name: 'Compras', guide: 'compras',
+    que: 'Órdenes de compra, proveedores y comparación de precios.',
+    para: 'Comprar bien: saber qué llega, cuánto tarda cada proveedor y si nos conviene.',
+    como: ['Cargá la orden al pedir, con el IVA de cada producto y, si va, «Impuestos y costo real» (percepciones, flete, importación).', 'Cuando llega, «Recibir mercadería» desde la orden: el costo del producto pasa a ser el costo real.', 'Compará la factura del proveedor con la orden.'],
+    quien: `${OFICINA_ADMIN} También a quien se le tilde (Diego).`,
+    datos: 'Las órdenes que carga Compras, documentos del proveedor leídos con IA y datos de Contabilium (solo lectura).',
+    tabs: {
+      'Órdenes': T('Las órdenes de compra con su estado.', 'Seguir lo que estamos por recibir y pagar.', ['«Nueva orden» o «Leer documento del proveedor».', 'Abrí la orden para recibir o comparar con la factura.', '«Practicar» crea una orden de prueba.']),
+      Proveedores: T('Ranking de proveedores y ficha con «¿Nos conviene?» y condiciones.', 'Elegir con quién trabajar.', ['Abrí la ficha.', '«Editar ficha y condiciones».']),
+      'Comparar proveedores': T('Para un SKU, los proveedores lado a lado con una recomendación (en pantalla: «Comparar»).', 'Decidir a quién comprarle.', ['Escribí el SKU o producto.']),
+      'Buscar proveedores nuevos': T('Busca fabricantes y distribuidores en el mapa o arma la pregunta para Poli (en pantalla: «Buscar nuevos»).', 'Encontrar alternativas.', ['Escribí el producto y la zona.', 'Guardalos como prospectos de proveedor.']),
+    },
+  },
+  gastos: {
+    name: 'Gastos', guide: 'gastos',
+    que: 'Cada gasto de la empresa con su ticket o factura.',
+    para: 'Saber en qué se gasta de verdad (costo real contra crédito fiscal), calcular la ganancia neta y proyectar la caja.',
+    como: ['«+ Cargar gasto» y subí la foto o PDF (la IA completa los datos).', 'Elegí el IVA y la caja; si es ticket o factura B/C destildá «El IVA es crédito fiscal» y cargá percepciones o impuesto interno.', 'Revisá y guardá. Un gasto mal cargado se anula, no se borra.'],
+    quien: OFICINA_ADMIN,
+    datos: 'Lo que carga el equipo con su comprobante.',
+    tabs: {
+      Gastos: T('La lista de gastos; los sin comprobante en rojo.', 'Cargar y revisar gastos.', ['Filtrá por categoría, empresa o mes.']),
+      Tablero: T('Gastos por categoría, empresa y depósito en USD sin IVA contra el mes anterior.', 'Ver dónde subió el gasto.', ['Elegí el mes.']),
+      'Categorías': T('Las categorías de gasto.', 'Ordenar cómo se clasifica.', ['Editá o sumá una categoría.'], { quien: 'Oculto de fábrica: los administradores y a quien se lo tilde.' }),
+    },
+  },
+  produccion: {
+    name: 'Producción', guide: 'produccion',
+    que: 'Carrozados de Imperpur y aplicación de espuma en un tablero por etapas, con tope de trabajos en curso.',
+    para: 'Que cada trabajo salga en la fecha prometida: no arrancar sin kit completo, ver qué se atrasa y por qué.',
+    como: ['Cargá el trabajo en «Nuevo trabajo» mirando antes la fecha realista.', 'En el Tablero tocá la tarjeta: tildá el kit, «Arrancar producción» y «Pasar a…» la siguiente etapa.', 'Si se pasa del tiempo estándar, anotá el motivo de la demora.', '«Mensaje para el cliente» arma el aviso con el estado y la fecha (se copia, no se envía).'],
+    quien: `Gerencia (al resto se lo tildan en «Qué ve»). ${ADMINS}`,
+    datos: 'Los trabajos y movimientos que carga el taller; costos por SKU de Stock/Compras y el dólar BNA. Sin la tabla funciona en modo prueba con trabajos de ejemplo.',
+    tabs: {
+      Tablero: T('Los trabajos en curso por etapa (Recepción → Medición → Corte → … → Entrega), con la fecha prometida en verde, ámbar o rojo y los días en la etapa.', 'Ver de un vistazo qué está trabado y qué se atrasa.', ['Tocá una tarjeta para ver el detalle.', 'Tildá el kit completo y «Arrancar producción» (respeta el tope).', '«Pasar a…» la siguiente etapa; si se pasó del tiempo, elegí el motivo.']),
+      'Nuevo trabajo': T('Alta de un carrozado (vehículo, tamaño, fresco o congelado) o de una aplicación de espuma, con m², planchas, receta de materiales, costo por m², horas y margen.', 'Presupuestar y cargar el trabajo con números reales antes de comprometer fecha.', ['Elegí el tipo y el vehículo o las medidas.', 'Revisá la receta y el costo (lo sin costo queda marcado).', 'Mirá la fecha realista y guardá.']),
+      Plan: T('La fecha realista de cada trabajo con la carga de hoy, la sugerida con colchón y a quién atrasa un urgente.', 'Prometer fechas que se cumplen y decidir urgentes con datos.', ['Mirá la fila del trabajo.', 'Simulá un urgente para ver a quién atrasa; lo aprueba Gerencia.']),
+      'Políticas': T('«Si pasa X, hacemos Y», tiempos por etapa y tamaño, tope de trabajos en curso, receta y vehículos (en pantalla: «Políticas y ajustes»).', 'Que las reglas del taller estén escritas y la app calcule con ellas.', ['Editá la política o el tiempo.', '«Guardar cambios» (solo administradores o Gerencia).']),
+      'Números': T('% de trabajos a tiempo, días de entrada a salida, días por etapa y Pareto de motivos de demora.', 'Saber dónde se pierde tiempo y qué atacar primero.', ['Elegí el período.', 'Mirá el motivo de demora más repetido.']),
+    },
+  },
+  pdf: {
+    name: 'Editor de PDF', guide: 'pdf',
+    que: 'Un editor de PDF como Nitro, que corre en el navegador.',
+    para: 'Unir, ordenar, firmar, tapar o completar PDF sin subirlos a ningún lado.',
+    como: ['Abrí uno o varios PDF o fotos.', 'Usá la cinta de arriba (Editar, Firmar, Páginas, Convertir).', 'Guardá como PDF, PNG o JPG.'],
+    quien: 'Toda la oficina (Expedición no).',
+    datos: 'Tus archivos, solo en tu equipo.',
+  },
+  rrhh: {
+    name: 'RRHH', guide: 'rrhh',
+    que: 'Legajos, organigrama, vacaciones, licencias, ropa de trabajo y fichero.',
+    para: 'Tener el orden del personal en un lugar y calcular vacaciones según la ley y el convenio.',
+    como: ['Tocá una persona para abrir su legajo.', 'En Vacaciones cargá el pedido y RRHH lo aprueba.', 'En Indumentaria registrá la entrega con firma.'],
+    quien: 'Solo Felipe y los lectores de RRHH (Karen y Diego); lo decide la base.',
+    datos: 'Lo que carga RRHH; el Fichero sale de la planilla del reloj.',
+    tabs: {
+      Personas: T('Un legajo por persona: puesto, sector, ingreso, convenio, talles y estado.', 'Tener los datos de cada uno al día.', ['Abrí el legajo y editá.', '«Dar de baja» o «Reincorporar» arriba.']),
+      Organigrama: T('Quién reporta a quién, armado desde «reporta a».', 'Ver la estructura de la empresa.', ['Arrastrá para cambiar.', 'Descargalo como imagen o PDF.']),
+      Vacaciones: T('Saldo, pedidos y calendario de vacaciones (LCT y CCT 797/22).', 'Que nadie se pise y se tomen a tiempo.', ['«Cargar pedido».', 'RRHH aprueba o rechaza.']),
+      Licencias: T('Licencias con los días que sugiere la LCT.', 'Registrarlas y verlas en el calendario.', ['Elegí el tipo y las fechas.']),
+      Indumentaria: T('Ropa de trabajo: entregas con firma, pedido al proveedor y próxima entrega.', 'Saber qué se entregó y qué pedir.', ['Registrá la entrega y la constancia.']),
+      'Sueldos y horas': T('Sueldos estimados según la escala del CCT 797/22 por categoría (remunerativo y no remunerativo), las paritarias, las cargas del empleador y la antigüedad; costo empresa por persona y total por empresa.', 'Saber cuánto cuesta la nómina y que Tesorería proyecte los sueldos sin ver el de cada persona.', ['Abajo cargá la escala, las paritarias (desde qué mes rigen) y las cargas.', 'Tocá el nombre de cada persona para elegir su categoría (o lo que cobra si está fuera de convenio) y anotar su último recibo.', 'Arriba ves el próximo pago (primer día hábil del mes) y el total por empresa; horas extras y recibos vienen después.'], { datos: 'Lo que carga RRHH (escala, paritarias, categoría y último recibo de cada uno) y los legajos. A Tesorería solo le llega el total por empresa y el aguinaldo.' }),
+      Fichero: T('Entradas y salidas del reloj: hoy, calendario del mes y horarios.', 'Controlar llegadas tarde, almuerzos y horas extra.', ['Elegí Hoy o el mes.'], { quien: 'Oculto de fábrica: Felipe y a quien se lo tilde (Diego).' }),
+    },
+  },
+  academy: {
+    name: 'Academia', guide: 'academia',
+    que: 'Para estudiar productos, aprender a vender y practicar.',
+    para: 'Que todo el equipo sepa de producto y responda bien.',
+    como: ['Elegí la pestaña.', 'Para una duda concreta, «Preguntale a Poli».', 'Para entrenar, Práctica → Practicar con un cliente.'],
+    quien: `${VENTAS_PERFILES} También Jefe de depósito.`,
+    datos: 'Guías de producto, fichas técnicas validadas, lo que respondemos en Mercado Libre y lo que carga el equipo.',
+    tabs: {
+      Productos: T('Guías de producto por familia.', 'Aprender rendimientos, tiempos y usos.', ['Elegí la familia y el producto.']),
+      'Cómo vender': T('Método E-C-E-R-A, objeciones y perfiles de cliente.', 'Vender con un método.', ['Leé cada parte y practicá.']),
+      Competencia: T('Fichas de competidores por familia (venta directa).', 'Saber contra quién competimos y qué no recomendar.', ['Elegí la familia.']),
+      Equipo: T('Cada vendedor se describe a sí mismo.', 'Conocernos y saber a quién derivar.', ['Completá tu ficha.']),
+      'Práctica': T('Ensayo con la IA haciendo de cliente, con nota de 1 a 10.', 'Practicar objeciones sin riesgo.', ['Elegí tipo de cliente, objeción y producto.', 'Respondé y «Pedir evaluación».']),
+      'Fichas técnicas': T('Fichas técnicas y documentos de producto (antes «Base técnica»).', 'Tener la información oficial a mano.', ['Buscá la ficha.', 'Subí fichas nuevas desde «Subir fichas y documentos».']),
+    },
+  },
+  profile: {
+    name: 'Perfil', guide: 'perfil',
+    que: 'Tus datos y tu contraseña.',
+    para: 'Tener tu cuenta en orden.',
+    como: ['Revisá tus datos.', 'Cambiá la contraseña (mínimo 8 caracteres).'],
+    quien: 'Todos.',
+    datos: 'Tu cuenta.',
+  },
+  settings: {
+    name: 'Datos y conexiones', guide: 'datos',
+    que: 'Respaldo de lo tuyo y, para administradores, las conexiones con otros sistemas.',
+    para: 'Bajar un respaldo y, si sos administrador, ver que todo se actualice bien.',
+    como: ['Elegí la sección arriba.', 'En Respaldo, descargá tu copia.', 'En Conexiones mirá si algo está atrasado o con error.'],
+    quien: 'Todos menos Expedición (Respaldo y WhatsApp); el resto solo administradores.',
+    datos: 'Tu espacio de trabajo y el estado de cada conexión (Mercado Libre, Contabilium, Shopify, WhatsApp, Gmail, asistente).',
+    tabs: {
+      Respaldo: T('Descarga de todo tu espacio en un archivo.', 'Tener copia de lo tuyo.', ['«Descargar respaldo».']),
+      WhatsApp: T('Las líneas de WhatsApp, diagnóstico y respuesta automática.', 'Ver si cada línea recibe mensajes.', ['Mirá el diagnóstico de la línea.']),
+      'Equipo y cuentas': T('Cuentas del equipo, perfiles y qué ve cada persona.', 'Dar o quitar acceso.', ['Elegí el perfil de la persona.', '«Qué ve» para tildar módulos y pestañas.']),
+      Conexiones: T('Estado de cada actualización automática y de los datos, avisos por mail y pausa.', 'Saber si algo dejó de actualizarse.', ['Mirá las que están atrasadas o con error.']),
+      'Mercado Libre': T('Cuentas conectadas y actualizaciones de Mercado Libre.', 'Conectar cuentas y forzar una actualización.', ['«Actualizar todo».']),
+      Contabilium: T('Conexión con Contabilium, comprobantes, fichas y saldos.', 'Traer datos y probar la conexión.', ['«Traer comprobantes» o «Actualizar saldos ahora».']),
+      Asistente: T('Entrenamiento de Poli: respuestas sugeridas, evaluación y entrenamiento intensivo.', 'Que Poli responda mejor.', ['Aprobá respuestas o corré una evaluación.']),
+      'Errores y pruebas': T('Errores registrados y pruebas de la app.', 'Ver si algo falló.', ['Revisá el último error.']),
+    },
+  },
+  team: {
+    name: 'Equipo y cuentas', guide: 'equipo',
+    que: 'Cuentas del equipo, perfiles y qué ve cada persona.',
+    para: 'Dar de alta, cambiar el perfil o quitar acceso a módulos y pestañas.',
+    como: ['Elegí la persona.', 'Cambiá su perfil.', '«Qué ve» para tildar o destildar módulos y pestañas.'],
+    quien: 'Solo administradores.',
+    datos: 'Las cuentas de la app, sus perfiles y los permisos guardados.',
+  },
+  avisos: {
+    name: 'Avisos del equipo', guide: 'avisos',
+    que: 'Lo que el equipo avisa con «Algo no anda» (⚠ de la barra de arriba).',
+    para: 'Enterarse de errores e ideas y resolverlos.',
+    como: ['Revisá cada aviso con su pantalla y gravedad.', 'Marcalo resuelto.'],
+    quien: 'Solo administradores.',
+    datos: 'Los avisos que manda el equipo desde la app.',
+  },
+  plan: {
+    name: 'Cómo queda la app', guide: 'plan',
+    que: 'Vista previa del menú según el perfil.',
+    para: 'Ver qué le aparece a cada perfil antes de cambiar permisos.',
+    como: ['Elegí el perfil.', 'Recorré el menú que vería esa persona.'],
+    quien: 'Solo administradores.',
+    datos: 'Los perfiles y permisos de la app.',
+  },
+};
+
+// Pantallas que se abren con otro nombre o redirigen: a qué módulo pertenecen.
+const VIEW_ALIAS = { mejoras: 'productos', techdocs: 'academy', techdocs2: 'academy' };
+export const helpModuleFor = (view = '') => VIEW_ALIAS[view] || view;
+
+const norm = (text = '') => String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+// Rótulos que se ven en pantalla y no son la clave (la clave es el rótulo de «Qué ve»).
+const SCREEN_LABELS = {
+  sales: Object.fromEntries(SALES_TABS.filter((tab) => tab.que && tab.que !== tab.label).map((tab) => [tab.label, tab.que])),
+  mercadolibre: { ...Object.fromEntries(ML_TABS.filter((tab) => tab.que && tab.que !== tab.label).map((tab) => [tab.label, tab.que])), SKU: 'Publicaciones (todas, lo que preguntan, Full y SKU)' },
+  stock: Object.fromEntries(STOCK_TABS.filter((tab) => tab.que && tab.que !== tab.label).map((tab) => [tab.label, tab.que])),
+  compras: { Comparar: 'Comparar proveedores', 'Buscar nuevos': 'Buscar proveedores nuevos' },
+  radar: { 'Mercado Libre': 'Canal Mercado Libre', Shopify: 'Canal Shopify', 'Venta directa': 'Canal venta directa' },
+  map: { 'Ventas (sin aplicadores)': 'Ventas' },
+  tasks: { Rutina: 'Rutina / Cierre del día', 'Cierre del día': 'Rutina / Cierre del día' },
+  gerencia: { Stock: 'Compras y stock' },
+};
+
+/** La pestaña de un módulo a partir del texto de un botón de pestaña (puede traer números: «Pendientes 3»). */
+export function tabKeyFor(module, text = '') {
+  const tabs = SCREEN_HELP[module]?.tabs;
+  if (!tabs) return null;
+  const said = norm(text);
+  if (!said) return null;
+  const candidates = [...Object.keys(tabs).map((key) => [key, key]), ...Object.entries(SCREEN_LABELS[module] || {})];
+  let best = null;
+  for (const [label, key] of candidates) {
+    const want = norm(label);
+    if (said === want || said.startsWith(`${want} `)) {
+      if (!best || want.length > best[1]) best = [key, want.length];
+    }
+  }
+  return best ? best[0] : null;
+}
+
+/** Explicación de una pantalla (y de su pestaña, si se sabe). Las pestañas heredan «quien» y «datos». */
+export function screenHelp(view, tabKey = null) {
+  const module = helpModuleFor(view);
+  const entry = SCREEN_HELP[module];
+  if (!entry) return null;
+  const tab = tabKey && entry.tabs?.[tabKey] ? { name: tabKey, ...entry.tabs[tabKey], quien: entry.tabs[tabKey].quien || entry.quien, datos: entry.tabs[tabKey].datos || entry.datos } : null;
+  return { module, ...entry, tab };
+}
+
+const line = (entry) => `${entry.que} Para qué: ${entry.para} Cómo: ${entry.como.join(' ')}`;
+
+/** Ítems de ayuda para el buscador de Poli: uno por pestaña (los módulos ya están en crm-guide.mjs). */
+export function screenHelpItems() {
+  return Object.entries(SCREEN_HELP).flatMap(([module, entry]) => Object.entries(entry.tabs || {}).map(([key, tab]) => ({
+    type: 'ayuda', id: `pestana-${module}-${norm(key).replace(/ /g, '-')}`,
+    title: `${entry.name} → ${key}`, subtitle: `Menú → ${entry.name} → pestaña ${key}`,
+    text: `${entry.name} ${key} ${line(tab)} Quién lo ve: ${tab.quien || entry.quien} Datos: ${tab.datos || entry.datos}`,
+    snippet: `${line(tab)} Quién lo ve: ${tab.quien || entry.quien}`,
+  })));
+}
+
+// Qué módulos le tocan a cada área de la mesa chica (para que sepan explicar «cómo se usa» lo suyo).
+export const AREA_MODULES = {
+  lider: ['gerencia', 'radar', 'tasks'],
+  ventas: ['sales', 'clients', 'quoter', 'prospecting', 'radar', 'mostrador'],
+  cobranzas: ['recibos', 'facturacion', 'sales'],
+  compras: ['compras', 'stock'],
+  tesorero: ['recibos', 'facturacion', 'gastos', 'gerencia'],
+  marketing: ['mercadolibre', 'shopify', 'productos', 'radar'],
+  rrhh: ['rrhh'],
+  produccion: ['produccion', 'stock', 'conteo', 'dosificado', 'etiquetas', 'entregas'],
+  sistemas: Object.keys(SCREEN_HELP),
+  ideas: ['radar', 'tasks'],
+  coach: ['tasks', 'academy'],
+};
+
+/** Guía compacta del sistema para un área de la mesa chica (solo sus módulos; pestañas en una línea). */
+export function systemGuideForArea(area, limit = 1800) {
+  const ids = AREA_MODULES[area] || [];
+  const text = ids.filter((id) => SCREEN_HELP[id]).map((id) => {
+    const entry = SCREEN_HELP[id];
+    const tabs = Object.entries(entry.tabs || {}).map(([key, tab]) => `${key}: ${tab.que}`).join(' · ');
+    return `- ${entry.name}: ${entry.que} Quién: ${entry.quien}${tabs && area !== 'sistemas' ? ` Pestañas: ${tabs}` : ''}`;
+  }).join('\n');
+  return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
+}
+
+// Sección de la guía del equipo (public/guia/index.html) para cada módulo.
+const GUIA_ANCHORS = {
+  dashboard: 'inicio', recibos: 'cobros', tasks: 'tareas', sales: 'ventas', quoter: 'cotizador', prospecting: 'prospeccion',
+  clients: 'empresas', map: 'mapa', academy: 'academia', conteo: 'stock', dosificado: 'stock', tambores: 'stock', deposito3d: 'stock',
+  profile: 'perfil', settings: 'perfil', team: 'perfil', avisos: 'perfil', plan: 'perfil', inbox: 'inicio', conversations: 'inicio',
+};
+export const guiaAnchorFor = (module = '') => GUIA_ANCHORS[module] || module;

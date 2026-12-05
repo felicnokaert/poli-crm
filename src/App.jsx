@@ -29,10 +29,12 @@ const Compras = lazyNamed(() => import("./Compras.jsx"), "default", { preload: f
 const Mostrador = lazyNamed(() => import("./Mostrador.jsx"), "default", { preload: false }); // 4/12: Vender → Mostrador (módulo propio)
 const SellerDebtors = lazyNamed(() => import("./SellerDebtors.jsx"), "default", { preload: false }); // 3/12: Ventas → Deudores
 const MySales = lazyNamed(() => import("./MySales.jsx"), "default", { preload: false }); // 5/12: Ventas → Mis ventas (Contabilium)
+const SalesPipeline = lazyNamed(() => import("./SalesPipeline.jsx"), "default", { preload: false }); // 7/12: Ventas → Embudo
 const Gastos = lazyNamed(() => import("./Gastos.jsx"), "default", { preload: false });
 const PdfEditor = lazyNamed(() => import("./PdfEditor.jsx"), "default", { preload: false }); // 04/12: Editor de PDF (reemplaza Nitro)
 // 3/12 (Felipe): RRHH (legajos, organigrama, vacaciones, indumentaria). Lo ven solo Felipe y los lectores de RRHH.
 const Rrhh = lazyNamed(() => import("./Rrhh.jsx"), "Rrhh", { preload: false });
+const Produccion = lazyNamed(() => import("./Produccion.jsx"), "Produccion", { preload: false }); // 07/12: Fábrica → Producción (carrozados)
 const RunningOutPanel = lazyNamed(() => import("./Compras.jsx"), "RunningOutPanel", { preload: false });
 // 01/12: Depósito 3D (Three.js) se baja recién al entrar a la pantalla: no pesa en el arranque.
 const Deposito3D = lazyNamed(() => import("./logistica/Deposito3D.jsx"), "Deposito3D", { preload: false });
@@ -135,6 +137,8 @@ import { arToday } from "./ar-date.mjs";
 import { useClientActions } from "./hooks/useClientActions";
 import { AppSidebar, NAV_GROUPS, NAV_ITEMS, PROFILE_GROUP, SECTION_TABS, sectionOf } from "./AppSidebar.jsx";
 import { SectionTabs } from "./SectionTabs.jsx";
+import { ScreenHelp, currentTabKey } from "./ScreenHelp.jsx";
+import { helpModuleFor } from "./screen-help.mjs";
 import { FUTURE_MODULES, PREVIEW_ROLE_KEY, ROLES } from "./poliplast-app-plan.mjs";
 import { accessAllows, ficheroPermitido } from "./team-access.mjs";
 import { CLIENTS_TABS, MAP_TABS, RADAR_TABS, visibleTabs } from "./screen-tabs.mjs";
@@ -204,7 +208,7 @@ function loadState() {
 }
 
 const VIEW_KEY = "poliplast-current-view";
-const SAVED_VIEWS = new Set(["dashboard", "conversations", "inbox", "tasks", "sales", "clients", "prospecting", "mercadolibre", "shopify", "mejoras", "productos", "radar", "academy", "quoter", "entregas", "map", "techdocs", "profile", "settings", "plan", "team", "avisos", "etiquetas", "conteo", "dosificado", "recibos", "facturacion", "compras", "gastos", "stock", "deposito3d", "gerencia", "tambores", "fichero", "rrhh", "pdf", "mostrador"]);
+const SAVED_VIEWS = new Set(["dashboard", "conversations", "inbox", "tasks", "sales", "clients", "prospecting", "mercadolibre", "shopify", "mejoras", "productos", "radar", "academy", "quoter", "entregas", "map", "techdocs", "profile", "settings", "plan", "team", "avisos", "etiquetas", "conteo", "dosificado", "recibos", "facturacion", "compras", "gastos", "stock", "deposito3d", "gerencia", "tambores", "fichero", "rrhh", "pdf", "mostrador", "produccion"]);
 function readSavedView() {
   try {
     const saved = sessionStorage.getItem(VIEW_KEY);
@@ -482,6 +486,7 @@ export default function App() {
   const [collapsedNavGroups, setCollapsedNavGroups] = useNavGroups(NAV_GROUP_NAMES);
   const [showForm, setShowForm] = useState(false);
   const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
+  const [screenHelpTab, setScreenHelpTab] = useState(undefined); // 05/12: «?» de la pantalla (undefined = cerrado)
   const [showPalette, setShowPalette] = useState(false);
   const [showReport, setShowReport] = useState(false);
   // Menú minimizable (Felipe 26/11): solo íconos, con el nombre al pasar el mouse. Se recuerda en este equipo.
@@ -510,6 +515,7 @@ export default function App() {
     showForm ||
     showTaskForm ||
     showShortcutsHelp ||
+    screenHelpTab !== undefined ||
     showPalette ||
     Boolean(inboxDraft) ||
     Boolean(selectedInteractionId) ||
@@ -1035,6 +1041,7 @@ export default function App() {
           onThemeChange={setTheme}
           onOpenPalette={() => setShowPalette(true)}
           onOpenShortcuts={() => setShowShortcutsHelp(true)}
+          onExplain={() => setScreenHelpTab(currentTabKey(helpModuleFor(view)))}
           onReport={() => setShowReport(true)}
           notifications={<NotificationBell items={notificationItems} prefs={notifyPrefs} onPrefs={(next) => setData((current) => ({ ...current, notificationPrefs: cleanPrefs(next) }))} read={data.notificationsRead || EMPTY_ARRAY} onRead={markNotificationsRead} onNavigate={(item) => { if (item.taskId) setSelectedTaskId(item.taskId); else { if (item.entregasHash) { try { if (view === "entregas") window.location.hash = item.entregasHash; else window.history.replaceState(null, "", item.entregasHash); } catch { /* sin historial */ } } if (item.clientsTab) setClientsTab(item.clientsTab); if (item.etqTab) { try { sessionStorage.setItem("poliplast-etq-tab", item.etqTab); } catch { /* sin almacenamiento */ } } if (item.stockStatus) abrirStockFiltro(item.stockStatus); if (item.shopifyTab) { try { sessionStorage.setItem("poliplast-open-shopify", `tab:${item.shopifyTab}`); } catch { /* sin almacenamiento */ } } if (item.mlTab) { try { sessionStorage.setItem("poliplast-open-ml", `tab:${item.mlTab}`); window.dispatchEvent(new CustomEvent("poliplast:ml-tab", { detail: item.mlTab })); } catch { /* sin almacenamiento */ } } setView(item.view); } }} />}
           profileLabel={data.profileName || session?.user?.email || ""}
@@ -1075,6 +1082,7 @@ export default function App() {
         {view === "facturacion" && !demo && <Suspense fallback={<Splash text="Cargando facturación…" />}><Facturacion supabase={onlineConfigured && session ? supabase : null} access={previewAccess} /></Suspense>}
         {view === "compras" && !demo && <Suspense fallback={<Splash text="Cargando compras…" />}><Compras supabase={onlineConfigured && session ? supabase : null} access={previewAccess} who={data.profileName || String(session?.user?.email || "").split("@")[0]} /></Suspense>}
         {(view === "facturacion" || view === "compras") && demo && <DemoModule key={view} id={view} access={previewAccess} />}
+        {view === "produccion" && <Suspense fallback={<Splash text="Cargando producción…" />}><Produccion supabase={onlineConfigured && session && !demo ? supabase : null} email={signedEmail} isAdmin={isAdminUser} canApproveUrgent={isAdminUser || myAccess.role === "gerencia"} canEditConfig={isAdminUser || myAccess.role === "gerencia"} allowsTab={allowsTabOf("produccion")} /></Suspense>}
         {view === "gastos" && <Suspense fallback={<Splash text="Cargando gastos…" />}><Gastos supabase={onlineConfigured && session && !demo ? supabase : null} who={String(session?.user?.email || "")} isAdmin={isChannelAdmin(session?.user?.email)} canCategorias={tabAllowed("gastos", "Categorías")} allowsTab={allowsTabOf("gastos")} /></Suspense>}
         {view === "recibos" && demo && <DemoModule key={view} id={view} access={previewAccess} />}
         {view === "pdf" && <Suspense fallback={<Splash text="Cargando el editor de PDF…" />}><PdfEditor /></Suspense>}
@@ -1224,6 +1232,7 @@ export default function App() {
               settingsExtra={<WeeklyTargets data={data} setData={setData} />}
               allowsTab={allowsTabOf("sales")}
               misVentas={<Suspense fallback={<Splash text="Cargando tus ventas…" />}><MySales supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} seeAll={["admin", "gerencia", "jefe_ventas"].includes(previewAccess?.role || "")} /></Suspense>}
+              embudo={<Suspense fallback={<Splash text="Cargando el embudo…" />}><SalesPipeline supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} userId={session?.user?.id || ""} seeAll={["admin", "gerencia", "jefe_ventas"].includes(previewAccess?.role || "")} canEditProbabilities={["admin", "jefe_ventas"].includes(previewAccess?.role || "")} clients={data.clients || EMPTY_ARRAY} /></Suspense>}
               deudores={<Suspense fallback={<Splash text="Cargando deudores…" />}><SellerDebtors supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} seeAll={["admin", "gerencia", "jefe_ventas"].includes(previewAccess?.role || "")} appClients={ctbView.list} onOpenClient={(id) => { setView("clients"); setSelectedClientId(id); }} /></Suspense>}
             />
           </Suspense>
@@ -1493,7 +1502,7 @@ export default function App() {
           )}
           sales={data.sales}
           onClose={() => setSelectedClientId(null)}
-          onQuote={(client) => { setQuoterClient({ company: client.company || client.legalName || "", phone: client.phone || "" }); setSelectedClientId(null); setView("quoter"); }}
+          onQuote={viewAllowed("quoter") ? (client) => { setQuoterClient({ company: client.company || client.legalName || "", phone: client.phone || "" }); setSelectedClientId(null); setView("quoter"); } : null}
           onOpenInteraction={setSelectedInteractionId}
           onNewInteraction={startClientInteraction}
           onNewTask={startClientTask}
@@ -1545,6 +1554,7 @@ export default function App() {
           }}
         />
       )}
+      {screenHelpTab !== undefined && <ScreenHelp view={view} tabKey={screenHelpTab} onClose={() => setScreenHelpTab(undefined)} />}
       {showShortcutsHelp && (
         <ShortcutsHelp onClose={() => setShowShortcutsHelp(false)} onTour={() => { setShowShortcutsHelp(false); openTour(); }} />
       )}

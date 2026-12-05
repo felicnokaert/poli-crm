@@ -2,6 +2,7 @@
 // código coincide con un SKU del catálogo quedan con ese SKU; los demás quedan sin SKU (el código del proveedor va en el
 // nombre) para que nunca se guarde un costo con un código ajeno al catálogo.
 import { normCode } from './quote-stock.mjs';
+import { docTaxesFromReading, normalizeLineTaxes } from './cost-taxes.mjs';
 
 export const KIND_LABEL = { orden_compra: 'Orden de compra (nuestra)', factura: 'Factura', remito: 'Remito', presupuesto: 'Presupuesto', otro: 'Documento' };
 
@@ -36,6 +37,9 @@ export function draftFromReading(reading = {}, items = [], { file = '' } = {}) {
     unit: item.unit || item.match?.unit || '',
     quantity: Number(item.quantity) > 0 ? Number(item.quantity) : 1,
     unit_cost: Number.isFinite(Number(item.unit_cost)) && item.unit_cost !== null && item.unit_cost !== '' ? Number(item.unit_cost) : null,
+    // 07/12: impuestos del renglón que vio la IA (alícuota de IVA, impuesto interno por unidad).
+    taxes: normalizeLineTaxes(item.taxes || {}),
   }));
-  return { order, rows };
+  // 07/12: impuestos del comprobante (letra, percepciones, retenciones, flete, importación) para el costo real.
+  return { order, rows, docTaxes: docTaxesFromReading(reading) };
 }

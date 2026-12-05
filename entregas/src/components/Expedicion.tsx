@@ -18,7 +18,7 @@ import { AvisoCierre, BotonResumen } from './ResumenDia'
 import { depositoActual, operadorActual } from '../lib/operador'
 import { RelojLead } from './LeadTime'
 import { SubirGuias } from './SubirGuias'
-import { CON_IMPRIMIR, CON_SUBIR, CON_VER_ARCHIVOS, GUIA_LEIDA_AL_SUBIR, MODO_CONTEO } from '../lib/cliente' // en conteo: subir por la API del CRM (1b) e imprimir
+import { conImprimir, CON_SUBIR, CON_VER_ARCHIVOS, GUIA_LEIDA_AL_SUBIR, MODO_CONTEO } from '../lib/cliente' // en conteo: subir por la API del CRM (1b) e imprimir
 import { listarSinAsignar, type ArchivoSinAsignar } from '../lib/expedicionApi'
 import { SinAsignar } from './SinAsignar'
 import { FirmaRemito } from './FirmaRemito'
@@ -147,7 +147,7 @@ export function Expedicion() {
       <AvisoCierre /> {/* PARCHE CONTEO: el aviso de las 15:30 estaba en Inicio */}
       <AvisoTrabados pedidos={pedidos} /> {/* 5/12: impresos > 3 días hábiles y despachados > 5 sin entregar */}
       {error && <div className="aviso err" role="alert" style={{ marginBottom: 12 }}>{error} <button className="btn btn-sm" onClick={() => void recargar()}>Reintentar</button></div>} {/* PARCHE CONTEO */}
-      {CON_IMPRIMIR && <BarraImpresion />}
+      {conImprimir() && <BarraImpresion />}
 
       <FiltroDeposito valor={filtroDep} onChange={setFiltroDep} /> {/* PARCHE CONTEO */}
       <div className="exp-tabs" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))' }}>
@@ -210,7 +210,7 @@ export function Expedicion() {
                         </>
                       : puede('despachado', p) && <button className="btn btn-sm btn-dark" onClick={() => setCambio({ pedidos: [p], a: 'despachado' })}><Truck size={15} /> Despachar</button>}
                     {puede('bloqueado', p) && <button className="btn btn-sm" onClick={() => setCambio({ pedidos: [p], a: 'bloqueado' })}>{p.estado === 'cargado' ? 'Sin stock / frenar' : 'Frenar'}</button>}
-                    {CON_IMPRIMIR && p.estado === 'cargado' && impresion.puedeImprimir && <button className="btn btn-sm" disabled={impresion.trabajando} onClick={() => void impresion.imprimir([p])}><Printer size={15} /> Imprimir</button>}
+                    {conImprimir() && p.estado === 'cargado' && impresion.puedeImprimir && <button className="btn btn-sm" disabled={impresion.trabajando} onClick={() => void impresion.imprimir([p])}><Printer size={15} /> Imprimir</button>}
                     {CON_VER_ARCHIVOS && <button className="btn btn-sm" onClick={() => void abrirRemito(p)}><FileText size={15} /> Remito</button>}
                   </>
                 )}

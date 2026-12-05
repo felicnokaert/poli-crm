@@ -6,7 +6,7 @@
 import { Printer, Undo2 } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { mensajeError } from '../lib/api'
-import { api, CON_IMPRIMIR } from '../lib/cliente'
+import { api, conImprimir } from '../lib/cliente'
 import { useDatos } from '../lib/datos'
 import { puedeTransicionar } from '../lib/estados'
 import { imprimeSolo, imprimirPaginas, paginasDeArchivo, setImprimeSolo } from '../lib/impresion'
@@ -48,8 +48,8 @@ export function ImpresionProvider({ children }: { children: ReactNode }) {
   const [ultima, setUltima] = useState<Pedido[]>([])
   const ocupado = useRef(false)
 
-  // Solo expedición imprime, desde la app de conteo (25/11): en el CRM no se imprime ni sola ni a mano.
-  const puedeImprimir = CON_IMPRIMIR && puedeTransicionar('cargado', 'impreso', yo.rol, false)
+  // Imprime expedición: en la app de conteo y, desde el 5/12, en Poliplast App para Expedición, Depósito y administradores.
+  const puedeImprimir = conImprimir() && puedeTransicionar('cargado', 'impreso', yo.rol, false)
   const pendientes = useMemo(
     () => pedidos.filter((p) => p.estado === 'cargado').sort((a, b) => a.created_at.localeCompare(b.created_at)),
     [pedidos],

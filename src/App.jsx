@@ -1493,7 +1493,7 @@ export default function App() {
           )}
           sales={data.sales}
           onClose={() => setSelectedClientId(null)}
-          onQuote={(client) => { setQuoterClient({ company: client.company || client.legalName || "", phone: client.phone || "" }); setSelectedClientId(null); setView("quoter"); }}
+          onQuote={viewAllowed("quoter") ? (client) => { setQuoterClient({ company: client.company || client.legalName || "", phone: client.phone || "" }); setSelectedClientId(null); setView("quoter"); } : null}
           onOpenInteraction={setSelectedInteractionId}
           onNewInteraction={startClientInteraction}
           onNewTask={startClientTask}

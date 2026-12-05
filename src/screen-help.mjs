@@ -313,7 +313,7 @@ export const SCREEN_HELP = {
       Cheques: T('La cartera de cheques y e-cheqs con vencimientos.', 'Depositar, endosar o acreditar a tiempo.', ['Elegí el cheque y la acción.']),
       Cajas: T('Cada caja con su saldo y movimientos.', 'Saber cuánta plata hay en cada caja.', ['Tocá una caja para ver los movimientos o hacer un pase.']),
       'Salidas de caja': T('Pagos y gastos que salen de una caja, con «Pagos a proveedores».', 'Registrar lo que sale con su comprobante.', ['Cargá la salida y adjuntá el comprobante.']),
-      'Cierre de caja': T('El arqueo de cada caja: lo contado contra el sistema.', 'Cerrar el día sin diferencias.', ['Contá la caja y cargá lo contado.']),
+      'Cierre de caja': T('El arqueo de cada caja: lo contado contra el sistema.', 'Cerrar el día sin diferencias.', ['En las cajas de efectivo tocá «Contar billetes» y cargá cuántos hay de cada uno ($ 20.000, 10.000, 2.000, 1.000; los chicos y las monedas en «Otros»; en dólares de US$ 100 a 1).', 'El total se completa solo en «Lo que contaste» y se compara con el sistema.', 'Al cerrar, el detalle de billetes queda guardado con el cierre.']),
       'MASTIN y SERCOB': T('Orden de pago de MASTIN y lo que SERCOB trae de las COT.', 'Seguir las cuentas de terceros.', ['Elegí MASTIN o SERCOB.']),
       'Diferencia de cambio': T('Notas de débito o crédito por diferencia de cambio (perdona hasta USD 3).', 'Ajustar lo cobrado en pesos contra facturas en dólares.', ['Revisá la propuesta y copiala para Contabilium.']),
       Resumen: T('Cobros del mes por empresa y forma de pago.', 'Ver el mes de un vistazo.', ['Elegí el mes.']),

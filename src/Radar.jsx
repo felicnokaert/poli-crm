@@ -13,6 +13,7 @@ import { RADAR_TABS } from "./screen-tabs.mjs";
 import { readPages } from "./read-pages.mjs";
 import { buildCustomerBase } from "./customer-base.mjs";
 import { useComprobantes, argentinaToday } from "./CustomerBasePanel.jsx";
+import { useClientHealth } from "./hooks/useClientHealth.js";
 
 // Una sola lectura de ml_items con lo que necesitan Mercado Libre (títulos, categoría) y Shopify (SKU, stock, ventas).
 const ITEM_COLUMNS = "id,seller_id,title,permalink,status,price,category_id,sku,variation_skus,sold_quantity,visits_30d,pictures_count,available_quantity,picture_url,thumbnail";
@@ -57,6 +58,8 @@ function useRadar(supabase, { canales = CANAL_IDS, clients = EMPTY, demo = null 
   const billing = useComprobantes(ve("directa") && !demo ? supabase : null);
   const comprobantes = demo ? demo.comprobantes || EMPTY : billing.rows;
   const directaStatus = !ve("directa") ? "off" : demo ? "ready" : billing.status;
+  // 05/12: Salud del cliente (los grandes que bajan) como fuente de la venta directa.
+  const health = useClientHealth(ve("directa") && !demo ? supabase : null, clients);
   const nickname = useMemo(() => Object.fromEntries((state.accounts || []).map((account) => [String(account.seller_id), account.nickname])), [state.accounts]);
   const ml = useMemo(() => (ve("ml") && state.status === "ready" ? mlRadar({ trends: state.trends || EMPTY, catalog: state.catalog || EMPTY, items: state.items || EMPTY, economics: state.economics || EMPTY, nickname }) : null), [state, nickname, key]); // eslint-disable-line react-hooks/exhaustive-deps
   const shopify = useMemo(() => (ve("shopify") && state.status === "ready" ? shopifyRadar({ products: state.products || EMPTY, variants: state.variants || EMPTY, mlItems: state.items || EMPTY, decisions: state.decisions || {} }) : null), [state, key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -64,8 +67,8 @@ function useRadar(supabase, { canales = CANAL_IDS, clients = EMPTY, demo = null 
   const directa = useMemo(() => {
     if (directaStatus !== "ready") return null;
     const { byClient } = buildCustomerBase(comprobantes, clients, { today });
-    return directRadar({ clients, base: byClient, today });
-  }, [directaStatus, comprobantes, clients, today]);
+    return directRadar({ clients, base: byClient, today, health: health.index });
+  }, [directaStatus, comprobantes, clients, today, health.index]);
   const junto = useMemo(() => radarJunto({ ml, shopify, directa }), [ml, shopify, directa]);
   // Lo que falta para medir bien (de Mercado Libre, y si Shopify o la facturación no tienen datos).
   const faltan = [...(ml?.faltan || [])];

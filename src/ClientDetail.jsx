@@ -1,5 +1,6 @@
 import { CustomerBasePanel } from "./CustomerBasePanel.jsx";
 import { BcraStatus } from "./BcraStatus.jsx";
+import { ClientHealthCard } from "./ClientHealth.jsx";
 import { CobranzaHistorial } from "./CobranzaReclamos.jsx";
 import { ClientMemory } from "./ClientMemory.jsx";
 import { ClientSellers } from "./ClientSellers.jsx";
@@ -44,6 +45,7 @@ export function ClientDetail({
   allClients,
   canAssignSellers = false,
   signedEmail = "",
+  health = null,
 }) {
   useModalEscape(onClose);
   const [editing, setEditing] = useState(false);
@@ -139,6 +141,8 @@ export function ClientDetail({
             <X />
           </button>
         </div>
+        {/* 05/12: Salud del cliente arriba de todo (semáforo, por qué y qué hacer). */}
+        {!editing && <ClientHealthCard client={client} status={health?.status} index={health?.index} />}
         {!editing && (
           <div className="client-quick-actions" aria-label="Acciones rápidas">
             {quick.call ? <a className="secondary" href={quick.call} title={`Llamar al ${quick.callLabel}`}><Phone size={16} aria-hidden="true" /> Llamar</a> : null}

@@ -71,6 +71,7 @@ const FILTROS = {
   'src/CobrosTerceros.jsx|Tercero': 'filtro (MASTIN / SERCOB) dentro de Cobros → MASTIN y SERCOB',
   'src/Gerencia.jsx|Período': 'filtro', 'src/Gerencia.jsx|tab.label': 'partes de cada pestaña de Gerencia (gerenciaTabsFor)',
   'src/GerenciaStock.jsx|Grupo': 'filtro',
+  'src/PdfEditor.jsx|Pestañas de herramientas': 'cinta de herramientas del Editor de PDF (como Nitro): no esconde datos, es la misma pantalla',
   'src/ImprovementCenter.jsx|Canal': 'filtro',
   'src/MaquetaFrame.jsx|label': 'maqueta de prueba (usa tabSubs)',
   'src/MercadoLibreBoard.jsx|Cuenta': 'filtro', 'src/MercadoLibreBoard.jsx|Período': 'filtro', 'src/MercadoLibreBoard.jsx|Qué graficar': 'filtro',

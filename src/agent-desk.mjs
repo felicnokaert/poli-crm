@@ -144,6 +144,19 @@ export const AGENTS = [
     ],
   },
   {
+    // 07/12 (Felipe: «un ingeniero de imaginación e ideas, al día con las tendencias»). Propone como mucho 3 ideas por
+    // corrida, cada una con un experimento de 1 semana y cómo se mide; lo aprobado se puede sumar a Automatizaciones.
+    id: 'ideas', name: 'Imaginación e ideas', role: 'Tendencias, innovación y experimentos', color: '#c026d3', stage: 'Trabaja solo (2 veces por día)',
+    watches: 'La matriz de Automatizaciones, lo que proponen las áreas y los pedidos de mejora de Sistemas, las alertas, las búsquedas en alza y las preguntas de Mercado Libre, y lo que aprobaste o descartaste; propone qué implementar, automatizar o mejorar con un experimento chico.',
+    questions: [
+      '¿Qué idea te gustaría probar este mes si fuera barata y rápida?',
+      '¿Qué empresa (distribuidora, fabricante o tienda online) admirás y qué hace bien?',
+      '¿Cuánto podemos gastar en un experimento de una semana sin pedir permiso?',
+      '¿Qué cliente no estamos atendiendo hoy y te gustaría atender?',
+      '¿Qué tarea te gustaría no volver a hacer nunca a mano?',
+    ],
+  },
+  {
     // 5/12 (Felipe: «coach para todos»): acompaña a todas las áreas y a cada persona (en Poli, src/coach.mjs). Habla de
     // prácticas y sistemas de trabajo, nunca nombra ni juzga a nadie.
     id: 'coach', name: 'Coach del equipo', role: 'Liderazgo, proactividad, orden y acompañamiento', color: '#65a30d', stage: 'Para todas las áreas',

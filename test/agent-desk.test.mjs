@@ -53,8 +53,8 @@ test('los primeros 7 días también revisa el mes anterior', () => {
 
 test('cada agente tiene entre 5 y 8 preguntas y RRHH solo lo ve Felipe o un lector marcado', () => {
   // 5/12: suma el Coach del equipo; 07/12: Producción y Sistemas y procesos. Administración sigue como agente (sus preguntas y su ficha) pero sin tarjeta propia.
-  assert.equal(AGENTS.length, 12);
-  assert.equal(DESK_AGENTS.length, 11);
+  assert.equal(AGENTS.length, 13);
+  assert.equal(DESK_AGENTS.length, 12);
   assert.equal(AGENT_BY_ID.administracion.mergedInto, 'tesorero');
   assert.equal(ownerAgent('administracion'), 'tesorero');
   assert.equal(AGENT_BY_ID.lider.name, 'CEO · Gerente general');
@@ -155,7 +155,7 @@ test('la mesa se ve sin conexión: agentes y 3 preguntas, sin botones de guardar
   try {
     assert.ok(view.container.textContent.includes('Mesa de agentes'));
     assert.equal(view.container.querySelectorAll('.agent-question').length, 3);
-    assert.equal(view.container.querySelectorAll('.agent-card').length, 10, 'RRHH no se ve sin saber quién es');
+    assert.equal(view.container.querySelectorAll('.agent-card').length, 11, 'RRHH no se ve sin saber quién es');
     const ficha = view.container.querySelector('.agent-card .agent-link:last-of-type');
     fireEvent.click([...view.container.querySelectorAll('.agent-card button.agent-link')].find((b) => b.textContent === 'Ver ficha'));
     assert.ok(view.container.querySelector('.agent-ficha textarea'));

@@ -196,7 +196,7 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
             <button type="button" role="tab" aria-selected={current === "ideas"} className={current === "ideas" ? "selected" : ""} onClick={() => setAutoTab("ideas")}>Ideas</button>
           </div>
         )}
-        {current === "mesa" ? <AgentDesk supabase={supabase} /> : <AutomationMatrix automations={automations || {}} onChange={onAutomationsChange} />}
+        {current === "mesa" ? <AgentDesk supabase={supabase} automations={automations || {}} onAutomationsChange={onAutomationsChange} /> : <AutomationMatrix automations={automations || {}} onChange={onAutomationsChange} />}
       </div>
     );
   }

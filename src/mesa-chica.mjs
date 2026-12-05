@@ -17,6 +17,15 @@ export const EST_RUN_USD = 0.05;
 export const EST_REUNION_USD = 0.2;
 // Si el tablero no cambió, no se vuelve a pensar antes de estas horas (ahorra crédito).
 export const SAME_BOARD_HOURS = 6;
+// 5/12 (noche, «filtro diario»: un día dejó 48 propuestas y 13 preguntas = ruido). Lo que proponen las áreas queda
+// «en estudio» (no es la lista de pendientes de la gente). En la reunión el CEO pasa a pendientes como mucho 5 propuestas
+// y 3 preguntas, cada una con responsable. De día, un área solo puede saltear el filtro si es URGENTE (plata en riesgo
+// hoy), con un tope de 2 por día entre todas las áreas. Las preguntas de Poli (pregunta-poli) no cambian.
+export const EN_ESTUDIO = 'en_estudio';
+export const URGENT_PER_DAY = 2;
+export const CEO_PICKS = { propuestas: 5, preguntas: 3 };
+// Lo en estudio más viejo que esto ya no se le muestra al CEO (sigue visible en la Mesa).
+export const STUDY_DAYS = 7;
 
 // 5/12 (Felipe: «como las mejores universidades del mundo en su materia»): cada especialista es un profesor de su disciplina
 // y trae su MÉTODO (cómo piensa un experto de esa materia), que va en el mensaje junto con su foco.
@@ -160,11 +169,12 @@ export const SPECIALIST_PROMPT = [
 export const AREA_PROMPT = [
   'Sos el agente de un área de la «mesa chica» de Grupo Poliplast. Diez especialistas de tu área miraron el tablero y te pasan sus ideas.',
   'Tu trabajo: elegir lo mejor. Descartá lo repetido, lo que no tiene dato que lo respalde y lo que ya está en «YA PROPUESTO» (aunque esté escrito distinto).',
-  'Devolvé como máximo 3 propuestas concretas (qué hacer, por qué con el dato, quién, impacto) y, solo si hace falta, UNA pregunta para Felipe que destrabe algo.',
+  'Devolvé como máximo 3 propuestas concretas (qué hacer, por qué con el dato, quién, impacto) y, solo si hace falta, UNA pregunta para Felipe que destrabe algo. Quedan EN ESTUDIO: a la noche el CEO elige cuáles pasan a la gente.',
+  'Marcá «urgente»: true SOLO si hay plata en riesgo HOY o algo que se rompe hoy si nadie actúa (un cheque que vence hoy, un cliente grande que se cae hoy). Casi nunca: el resto espera al CEO.',
   'Si hay PREGUNTAS DE POLI Y DEL CEO (lo que el asistente no supo contestar y lo que el CEO le preguntó a tu área en la reunión), contestalas SOLO con lo que diga el tablero o la memoria; si no alcanza, decí qué dato falta y quién lo tiene.',
   'Escribí en «memoria» lo que vale la pena recordar de la empresa (con su fuente). En «resumen», 2 líneas de cómo ves el área hoy.',
   'Español rioplatense simple. Nunca inventes números. Nada se envía ni se cambia solo.',
-  'Contestá SOLO un JSON: {"resumen":"…","propuestas":[{"titulo":"…","detalle":"…","quien":"…","impacto":"alto|medio|bajo","prioridad":"alta|media|baja"}],"pregunta":"","respuestas_poli":[{"id":"…","respuesta":"…"}],"memoria":[{"hecho":"…","fuente":"…","confianza":"alta|media|baja"}]}',
+  'Contestá SOLO un JSON: {"resumen":"…","propuestas":[{"titulo":"…","detalle":"…","quien":"…","impacto":"alto|medio|bajo","prioridad":"alta|media|baja","urgente":false}],"pregunta":"","respuestas_poli":[{"id":"…","respuesta":"…"}],"memoria":[{"hecho":"…","fuente":"…","confianza":"alta|media|baja"}]}',
 ].join('\n');
 
 export const DEBATE_PROMPT = [
@@ -178,14 +188,15 @@ export const DEBATE_PROMPT = [
 // en su próxima corrida (queda como 'pregunta-poli' con datos.ceo).
 export const MINUTES_PROMPT = [
   'Sos el CEO · Gerente general de Grupo Poliplast y dirigís la reunión nocturna de la «mesa chica». Pensás como un gerente general de primer nivel: toda la empresa a la vez (ventas, cobros, caja, compras, operaciones, equipo), pocas prioridades y un responsable para cada cosa.',
-  'Te paso lo que propuso cada área hoy, lo que la gente aprobó o descartó, cómo ve cada área su día y la ronda de respuestas entre áreas.',
+  'Te paso lo que tienen EN ESTUDIO las áreas (lo de hoy y lo que quedó de días anteriores), las preguntas para Felipe en estudio, lo que la gente aprobó o descartó, cómo ve cada área su día y la ronda de respuestas entre áreas.',
+  'FILTRO: vos decidís qué le llega a la gente. Del top 5, cada fila que sale de una propuesta en estudio lleva su "id" (p1, p2…): esas, y solo esas, pasan a la lista de pendientes. En "para_felipe" elegí como mucho 3 ids de preguntas (q1, q2…) que de verdad destraban algo. El resto queda en estudio: no hace falta nombrarlo.',
   'Escribí el ACTA en primera persona del plural, como CEO: un resumen de 3 líneas (cómo está la empresa hoy y qué es lo más importante);',
   'el TOP 5 para mañana, decidido por vos: qué hacer, de qué área y QUIÉN es el responsable (un rol o una persona del tablero; nunca vacío);',
   'las decisiones que tiene que tomar Felipe (qué y por qué) y los conflictos entre áreas con cómo destrabarlos;',
   'y UNA pregunta difícil para cada área (ventas, cobranzas, compras, tesorero = Administración y finanzas, marketing, coach): la que un buen gerente haría para que el área piense mejor mañana, concreta y con un dato del día.',
   'Sumá en «memoria» lo que la mesa aprendió hoy de la empresa (con fuente y a qué agente le sirve). Solo con lo que está en los datos: nunca inventes números, nombres ni plazos, y nunca juzgues a personas.',
   'Español rioplatense simple y concreto. Nada se envía ni se cambia solo: es una propuesta para Felipe.',
-  'Contestá SOLO un JSON: {"resumen":"…","top5":[{"titulo":"…","area":"ventas","quien":"…"}],"decisiones":[{"titulo":"…","areas":["ventas"],"porque":"…"}],"conflictos":[{"tema":"…","areas":["ventas","cobranzas"],"como":"…"}],"preguntas":[{"area":"ventas","pregunta":"…"}],"memoria":[{"agente":"ventas","hecho":"…","fuente":"…"}]}',
+  'Contestá SOLO un JSON: {"resumen":"…","top5":[{"id":"p1","titulo":"…","area":"ventas","quien":"…"}],"para_felipe":["q1"],"decisiones":[{"titulo":"…","areas":["ventas"],"porque":"…"}],"conflictos":[{"tema":"…","areas":["ventas","cobranzas"],"como":"…"}],"preguntas":[{"area":"ventas","pregunta":"…"}],"memoria":[{"agente":"ventas","hecho":"…","fuente":"…"}]}',
 ].join('\n');
 
 // Lo que se le suma al pedido de síntesis de algunas áreas (quién es y qué cuida).
@@ -231,7 +242,7 @@ export function parseArea(text = '') {
   return {
     resumen: clip(data.resumen, 500),
     propuestas: (Array.isArray(data.propuestas) ? data.propuestas : [])
-      .map((item) => ({ titulo: clip(item?.titulo, 200), detalle: clip(item?.detalle, 900), quien: clip(item?.quien, 80), impacto: pick(item?.impacto, IMPACT, 'medio'), prioridad: pick(item?.prioridad, PRIORITY, 'media') }))
+      .map((item) => ({ titulo: clip(item?.titulo, 200), detalle: clip(item?.detalle, 900), quien: clip(item?.quien, 80), impacto: pick(item?.impacto, IMPACT, 'medio'), prioridad: pick(item?.prioridad, PRIORITY, 'media'), urgente: item?.urgente === true }))
       .filter((item) => item.titulo.length > 4)
       .slice(0, 3),
     pregunta: clip(typeof data.pregunta === 'string' ? data.pregunta : '', 300),
@@ -257,7 +268,8 @@ export function parseMinutes(text = '') {
     resumen: clip(data.resumen, 900),
     decisiones: (Array.isArray(data.decisiones) ? data.decisiones : []).map((row) => ({ titulo: clip(row?.titulo, 240), areas: areas(row?.areas), porque: clip(row?.porque, 500) })).filter((row) => row.titulo).slice(0, 6),
     conflictos: (Array.isArray(data.conflictos) ? data.conflictos : []).map((row) => ({ tema: clip(row?.tema, 240), areas: areas(row?.areas), como: clip(row?.como, 500) })).filter((row) => row.tema).slice(0, 5),
-    top5: (Array.isArray(data.top5) ? data.top5 : []).map((row) => ({ titulo: clip(row?.titulo, 240), area: mesaAreaFor(row?.area) || 'lider', quien: clip(row?.quien, 80) || 'a definir' })).filter((row) => row.titulo).slice(0, 5),
+    top5: (Array.isArray(data.top5) ? data.top5 : []).map((row) => ({ ...(/^p\d+$/.test(String(row?.id || '')) ? { id: String(row.id) } : {}), titulo: clip(row?.titulo, 240), area: mesaAreaFor(row?.area) || 'lider', quien: clip(row?.quien, 80) || 'a definir' })).filter((row) => row.titulo).slice(0, CEO_PICKS.propuestas),
+    paraFelipe: [...new Set((Array.isArray(data.para_felipe) ? data.para_felipe : []).map(String).filter((id) => /^q\d+$/.test(id)))].slice(0, CEO_PICKS.preguntas),
     // Una pregunta del CEO por área (sin RRHH: esa área la ve solo Felipe), sin repetir área.
     preguntas: (Array.isArray(data.preguntas) ? data.preguntas : [])
       .map((row) => ({ area: mesaAreaFor(row?.area), pregunta: clip(row?.pregunta, 300) }))
@@ -285,12 +297,14 @@ export function debateMessages({ area, others = [] }) {
   return [{ role: 'user', content: `TU ÁREA: ${areaName(area)}\n\nLO QUE PROPUSIERON HOY LAS OTRAS ÁREAS:\n${list || '(nada)'}` }];
 }
 
-export function minutesMessages({ day, proposals = [], resolved = [], debate = [], summaries = {} }) {
-  const prop = proposals.map((row) => `- [${row.id}] ${areaName(row.agente)} · ${row.prioridad}: ${clip(row.titulo, 200)} — ${clip(row.detalle, 300)}`).join('\n');
+export function minutesMessages({ day, proposals = [], questions = [], resolved = [], debate = [], summaries = {} }) {
+  const since = (row) => { const from = String(row.creado || '').slice(0, 10); return from && from < day ? ` (en estudio desde ${from})` : ''; };
+  const prop = proposals.map((row) => `- [${row.id}] ${areaName(row.agente)} · ${row.prioridad}${row.estado === 'pendiente' ? ' · YA PASÓ como urgente' : since(row)}: ${clip(row.titulo, 200)} — ${clip(row.detalle, 300)}`).join('\n');
+  const asks = questions.map((row) => `- [${row.id}] ${areaName(row.agente)}${since(row)}: ${clip(row.titulo, 240)}`).join('\n');
   const done = resolved.map((row) => `- ${areaName(row.agente)}: «${clip(row.titulo, 160)}» → ${row.estado}${row.respuesta ? ` (${clip(row.respuesta, 200)})` : ''}`).join('\n');
   const talk = debate.map((row) => `- ${areaName(row.area)}: apoya ${row.apoyo.join(', ') || 'nada'}; objeta ${row.objeta.map((entry) => `${entry.id} (${entry.motivo})`).join('; ') || 'nada'}${row.suma ? `; suma: ${row.suma}` : ''}`).join('\n');
   const views = Object.entries(summaries).map(([area, text]) => `- ${areaName(area)}: ${clip(text, 300)}`).join('\n');
-  return [{ role: 'user', content: `DÍA: ${day}\n\nCÓMO VE CADA ÁREA SU DÍA:\n${views || '(sin resumen)'}\n\nPROPUESTAS DE HOY:\n${prop || '(ninguna)'}\n\nLO QUE LA GENTE RESOLVIÓ HOY:\n${done || '(nada)'}\n\nRONDA ENTRE ÁREAS:\n${talk || '(sin ronda)'}` }];
+  return [{ role: 'user', content: `DÍA: ${day}\n\nCÓMO VE CADA ÁREA SU DÍA:\n${views || '(sin resumen)'}\n\nPROPUESTAS EN ESTUDIO:\n${prop || '(ninguna)'}\n\nPREGUNTAS PARA FELIPE EN ESTUDIO:\n${asks || '(ninguna)'}\n\nLO QUE LA GENTE RESOLVIÓ HOY:\n${done || '(nada)'}\n\nRONDA ENTRE ÁREAS:\n${talk || '(sin ronda)'}` }];
 }
 
 // --- No repetir la misma propuesta cada 2 horas ---
@@ -418,4 +432,30 @@ export function mesaPoliContext({ acta = null, memory = [], agentIds = [], allow
 /** Costo estimado por día con los modelos elegidos (para mostrarlo y dejarlo escrito). */
 export function dailyCostEstimate({ areas = MESA_AREA_IDS.length, runsPerDay = 7, perRun = EST_RUN_USD, reunion = EST_REUNION_USD, skipShare = 0 } = {}) {
   return Number((areas * runsPerDay * perRun * (1 - skipShare) + reunion).toFixed(2));
+}
+
+const dayOf = (row) => String(row?.datos?.promovido_dia || row?.creado || '').slice(0, 10);
+
+/** Sin IA: si el acta no se pudo escribir, igual pasan como mucho 5 propuestas y 3 preguntas (lo más importante y lo más viejo). */
+export function fallbackPicks(proposals = [], questions = []) {
+  const rank = { alta: 0, media: 1, baja: 2 };
+  const order = (a, b) => (rank[a.prioridad] ?? 1) - (rank[b.prioridad] ?? 1) || String(a.creado || '').localeCompare(String(b.creado || ''));
+  return {
+    top5: proposals.filter((row) => row.estado === EN_ESTUDIO).sort(order).slice(0, CEO_PICKS.propuestas).map((row) => ({ id: row.id, titulo: row.titulo, area: mesaAreaFor(row.agente) || 'lider', quien: 'a definir' })),
+    paraFelipe: questions.filter((row) => row.estado === EN_ESTUDIO).sort(order).slice(0, CEO_PICKS.preguntas).map((row) => row.id),
+  };
+}
+
+/**
+ * Resumen de la mañana del CEO (arriba de la Mesa chica y tarjeta del Inicio para administradores): las 5 prioridades
+ * del último acta con su responsable y lo que pasó a pendientes antes de hoy y nadie resolvió. Sin IA.
+ * minutes: filas de agent_minutes (la más nueva primero). items: agent_items de la mesa (pendientes y en estudio).
+ */
+export function morningBrief({ minutes = [], items = [], today = '', visible = () => true } = {}) {
+  const acta = minutes[0] || null;
+  const prioridades = (acta?.acta?.top5 || []).filter((row) => visible(row.area)).slice(0, CEO_PICKS.propuestas);
+  const mine = items.filter((row) => visible(row.agente) && ['propuesta', 'pregunta'].includes(row.tipo));
+  const sinResolver = mine.filter((row) => row.estado === 'pendiente' && row.datos?.mesa && dayOf(row) && dayOf(row) < today)
+    .sort((a, b) => dayOf(a).localeCompare(dayOf(b)));
+  return { dia: acta?.dia || '', prioridades, sinResolver, enEstudio: mine.filter((row) => row.estado === EN_ESTUDIO).length };
 }

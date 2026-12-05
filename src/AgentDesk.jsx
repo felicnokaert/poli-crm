@@ -29,7 +29,13 @@ export function AgentDesk({ supabase }) {
   const [open, setOpen] = useState({});
   const [openAgent, setOpenAgent] = useState("");
   const [busy, setBusy] = useState(false);
-  const [view, setView] = useState("propuestas");
+  const [view, setView] = useState(() => {
+    try {
+      if (window.sessionStorage.getItem("poliplast-open-mesa") !== "1") return "propuestas";
+      window.sessionStorage.removeItem("poliplast-open-mesa");
+      return "chica";
+    } catch { return "propuestas"; }
+  });
 
   const load = useCallback(async () => {
     if (!supabase) return;

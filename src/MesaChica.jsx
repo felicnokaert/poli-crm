@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Play, RefreshCw } from "lucide-react";
 import { AGENT_BY_ID, isMissingTable } from "./agent-desk.mjs";
-import { MESA_AREAS, MESA_AREA_IDS, MESA_DEFAULTS, SKIP_TEXT, areaName, dailyCostEstimate } from "./mesa-chica.mjs";
+import { EN_ESTUDIO, MESA_AREAS, MESA_AREA_IDS, MESA_DEFAULTS, SKIP_TEXT, areaName, dailyCostEstimate, morningBrief } from "./mesa-chica.mjs";
+import { MesaMorningBrief } from "./MesaMorningCard.jsx";
+import { arToday } from "./ar-date.mjs";
 import { formatUsd } from "./poli.mjs";
 import { adminFetch } from "./admin-api.mjs";
 
@@ -27,6 +29,7 @@ export function MesaChica({ supabase, visible }) {
   const [busy, setBusy] = useState("");
   const [budget, setBudget] = useState(String(MESA_DEFAULTS.dailyBudget));
   const [memArea, setMemArea] = useState("");
+  const [items, setItems] = useState([]);
 
   const load = useCallback(async () => {
     if (!supabase) return;
@@ -35,10 +38,12 @@ export function MesaChica({ supabase, visible }) {
       setStatus(next);
       setBudget(String(next.dailyBudget ?? MESA_DEFAULTS.dailyBudget));
     } catch (error) { setMessage(error.message); }
-    const [minutesRes, memoryRes] = await Promise.all([
+    const [minutesRes, memoryRes, itemsRes] = await Promise.all([
       supabase.from("agent_minutes").select("dia,acta,usd,error,creado").order("dia", { ascending: false }).limit(10),
       supabase.from("agent_memory").select("id,agente,hecho,fuente,confianza,origen,creado").eq("obsoleto", false).order("creado", { ascending: false }).limit(400),
+      supabase.from("agent_items").select("id,agente,tipo,estado,titulo,detalle,prioridad,para_quien,creado,datos,clave").in("estado", ["pendiente", EN_ESTUDIO]).like("clave", "mesa:%").order("creado", { ascending: false }).limit(400),
     ]);
+    if (!itemsRes.error) setItems(itemsRes.data || []);
     const error = minutesRes.error || memoryRes.error;
     if (error) { setTables(isMissingTable(error) ? "missing" : "error"); if (!isMissingTable(error)) setMessage(error.message); return; }
     setActas(minutesRes.data || []);
@@ -65,12 +70,24 @@ export function MesaChica({ supabase, visible }) {
     } catch (error) { setMessage(error.message); }
     setBusy("");
   }
+  // Cualquiera que ve la Mesa puede pasar a pendientes algo que quedó en estudio (no espera al CEO).
+  async function promote(row) {
+    const today = arToday();
+    let who = "a mano";
+    try { who = (await supabase.auth.getUser())?.data?.user?.email || who; } catch { /* sin usuario: queda «a mano» */ }
+    const datos = { ...(row.datos || {}), promovido_dia: today, promovido_por: who };
+    setItems((rows) => rows.map((entry) => (entry.id === row.id ? { ...entry, estado: "pendiente", datos } : entry)));
+    const { error } = await supabase.from("agent_items").update({ estado: "pendiente", datos }).eq("id", row.id).eq("estado", EN_ESTUDIO);
+    if (error) { setMessage(error.message); load(); } else setMessage("Pasó a pendientes: ya está en «Propuestas y preguntas».");
+  }
   async function forget(row) {
     setMemory((rows) => rows.filter((entry) => entry.id !== row.id));
     try { await callMesa({ op: "forget", id: row.id }); } catch (error) { setMessage(error.message); load(); }
   }
 
   const acta = actas.find((row) => row.dia === actaDay) || null;
+  const brief = morningBrief({ minutes: actas, items, today: arToday(), visible });
+  const studying = items.filter((row) => row.estado === EN_ESTUDIO && visible(row.agente));
   const areas = MESA_AREA_IDS.filter((id) => visible(id));
   const memRows = useMemo(() => memory.filter((row) => visible(row.agente) && (!memArea || row.agente === memArea)), [memory, memArea, visible]);
   const enabled = Boolean(status?.enabled);
@@ -104,6 +121,25 @@ export function MesaChica({ supabase, visible }) {
           <button type="submit" className="secondary" disabled={!status || busy === "config"}>Guardar tope</button>
           <button type="button" className="ghost" onClick={load}><RefreshCw size={15} /> Actualizar</button>
         </form>
+      </section>
+
+      <section className="panel" aria-label="Resumen de la mañana del CEO">
+        <div className="panel-head"><div><span className="eyebrow">Resumen de la mañana · CEO · Gerente general</span><h3>Prioridades de hoy</h3></div></div>
+        <MesaMorningBrief brief={brief} />
+        <details className="mesa-study">
+          <summary className="agent-link">En estudio ({studying.length})</summary>
+          <p className="muted small">Lo que propusieron las áreas y todavía no le llega a nadie. Cada noche el CEO pasa a pendientes como mucho 5 propuestas y 3 preguntas; lo urgente (plata en riesgo hoy) pasa solo, hasta 2 por día. Si algo no puede esperar, pasalo a mano.</p>
+          {!studying.length && <p className="agent-empty">Nada en estudio.</p>}
+          <ul className="agent-answers">
+            {studying.slice(0, 120).map((row) => (
+              <li key={row.id} style={{ borderLeft: `3px solid ${colorOf(row.agente)}`, paddingLeft: 8 }}>
+                <strong>{areaName(row.agente)} · {row.tipo === "pregunta" ? "pregunta" : row.prioridad}</strong>
+                <span>{row.titulo}</span>
+                <small>{when(row.creado)} <button type="button" className="agent-link" onClick={() => promote(row)}>Pasar a pendientes</button></small>
+              </li>
+            ))}
+          </ul>
+        </details>
       </section>
 
       <section className="panel">

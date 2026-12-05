@@ -8,6 +8,8 @@ export const HOME_BLOCKS = [
   { id: 'plan', label: 'Plan de hoy', module: 'tasks', desc: 'Tareas vencidas, las de hoy y lo que conviene atender primero.', words: 'tareas pendientes vencidas plan hacer' },
   { id: 'metricas', label: 'Números de la semana', module: 'sales', desc: 'Contactos, contactos efectivos y propuestas contra tu meta.', words: 'numeros metas contactos propuestas semana metricas objetivos' },
   { id: 'atender', label: 'Qué atender hoy', module: 'productos', admin: true, desc: 'Alertas de Mercado Libre, Shopify y las actualizaciones.', words: 'alertas mercado libre shopify urgente atender' },
+  // 5/12: resumen de la mañana del CEO de la mesa chica (5 prioridades con responsable y lo sin resolver).
+  { id: 'mesaManana', label: 'Prioridades del CEO', module: 'tasks', admin: true, desc: 'Las 5 prioridades del día que eligió el CEO de la mesa chica y lo que quedó sin resolver.', words: 'ceo gerente mesa chica prioridades agentes resumen manana' },
   { id: 'atrasados', label: 'Clientes que se pasaron de su frecuencia', module: 'prospecting', desc: 'Clientes que ya deberían haber vuelto a comprar.', words: 'clientes frecuencia atrasados recompra volver comprar facturacion' },
   { id: 'alertas', label: 'Radares (leads, cotizaciones, clientes quietos)', module: 'clients', desc: 'Leads sin respuesta, cotizaciones frías y clientes quietos.', words: 'radar leads cotizaciones frias clientes quietos seguimiento' },
   { id: 'semana', label: 'Resumen de la semana', module: 'sales', desc: 'Resumen para copiar y mandar por WhatsApp.', words: 'resumen semana informe reporte whatsapp' },

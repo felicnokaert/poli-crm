@@ -17,3 +17,18 @@ begin
 end $$;
 
 select cron.schedule('mesa-chica-coach', '22 11-23/2 * * 1-6', $cron$ select public.crm_call_cron('mesa-chica-coach', 60000) $cron$);
+
+-- Filtro diario (5/12, noche): lo que proponen las áreas queda 'en_estudio' (no es la lista de pendientes de la gente);
+-- el CEO pasa a 'pendiente' como mucho 5 propuestas y 3 preguntas por noche. Sin tabla nueva: un estado más en
+-- agent_items. Mientras esta parte no se aplique, el servidor guarda como 'pendiente' (como antes) y no se pierde nada.
+do $$
+declare c record;
+begin
+  for c in select conname from pg_constraint
+    where conrelid = 'public.agent_items'::regclass and contype = 'c' and pg_get_constraintdef(oid) ilike '%estado%'
+  loop
+    execute format('alter table public.agent_items drop constraint %I', c.conname);
+  end loop;
+end $$;
+alter table public.agent_items add constraint agent_items_estado_check
+  check (estado in ('pendiente', 'aprobado', 'descartado', 'respondido', 'resuelto', 'en_estudio'));

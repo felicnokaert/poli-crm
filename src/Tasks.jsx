@@ -130,7 +130,9 @@ function TrelloImport({ items, onImportTasks }) {
 }
 
 function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, onNavigate, onImportPlan, onImportTasks, onAddEvent, onPostpone, onUpdateTask, personal = true, plan = [], automations, onAutomationsChange, myRoutine = null, onMyRoutineChange = null, supabase = null, allows, demo = false, isAdmin = false, canAutomations = false, allowsTab = null }) {
-  const [pickedTab, setTab] = useState("tareas");
+  // 5/12: la tarjeta «Prioridades del CEO» del Inicio abre directo la Mesa (sessionStorage poliplast-open-mesa).
+  const openMesa = (() => { try { return window.sessionStorage.getItem("poliplast-open-mesa") === "1"; } catch { return false; } })();
+  const [pickedTab, setTab] = useState(openMesa ? "automatizaciones" : "tareas");
   const [autoTab, setAutoTab] = useState(isAdmin ? "mesa" : "ideas");
   // 03/12 (Felipe: «sacá los candados»): Automatizaciones la ven los administradores y Felipe siempre, y a quien se la
   // tilden en «Qué ve» (canAutomations). La Mesa de agentes la filtra la base (cada uno ve los agentes que puede leer).

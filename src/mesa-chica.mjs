@@ -7,6 +7,7 @@
 // Nunca mandan mails ni WhatsApp, nunca escriben en Contabilium, Mercado Libre, Shopify ni en datos de negocio.
 import { AGENT_BY_ID } from './agent-desk.mjs';
 import { INVERSIONES_REGLAS, INVERSIONES_TEMA } from './tesoreria-inversiones.mjs';
+import { CM_TEMA, MARKETING_ROLE, contentPieces, piecesText } from './mesa-contenido.mjs';
 
 export const MESA_KEY = 'mesa-chica';
 export const MESA_DEFAULTS = { enabled: false, dailyBudget: 5 };
@@ -114,7 +115,8 @@ export const MESA_AREAS = {
     sp('tendencias', 'Tendencias', 'búsquedas en alza en nuestras categorías', 'investigación de mercado: lo que el cliente busca con sus palabras'),
     sp('ingeniero-producto', 'Ingeniero de producto', 'datos técnicos que faltan en las publicaciones (medidas, rendimientos, compatibilidades) y frenan la venta', 'ingeniería de producto: el dato técnico correcto de la ficha responde la duda antes de la pregunta'),
     sp('publicidad', 'Publicidad', 'inversión y TACoS de Mercado Libre', 'marketing de performance: invertir donde el retorno es medible'),
-    sp('contenido', 'Contenido', 'qué contar en redes esta semana', 'marketing de contenidos: enseñar a resolver un problema real'),
+    // 07/12 (Felipe: «un genio CM, el mejor community manager»): reemplaza a «Contenido» (mismo foco, más método; siguen 10).
+    sp('genio-cm', 'Genio CM (community manager)', 'el plan de contenido de la semana por cuenta (Grupo Poliplast, Resinplast, Imperpur, PURMAC, RAPYP, Foam Factory): Reels, TikTok, YouTube Shorts, carruseles, historias y estados/difusión de WhatsApp, con lo que más se vende, lo que preguntan en Mercado Libre, lo nuevo y la temporada', 'estrategia de redes y contenido viral: gancho en los primeros 2 segundos; problema → demo → resultado; casos de clientes (UGC) y detrás de escena de la fábrica, el dosificado y los carrozados; demos con los números de la ficha; calendario semanal por cuenta; de una grabación salen 5 formatos; se mide con guardados, compartidos y retención (si no hay métricas conectadas, se piden: nunca se suponen); nunca inventar resultados, testimonios ni precios; solo propone, nunca publica. Cada idea = el plan de la semana de UNA cuenta: en «porque» 3 a 5 piezas (formato · gancho · guion · CTA) con el dato que la respalda'),
     sp('quimico-contenido', 'Químico divulgador', 'explicar cómo funcionan los productos en contenido simple (por qué se despega, cómo cura, cómo aplicar bien)', 'divulgación científica: química explicada con ejemplos cotidianos, sin inventar datos del producto'),
     sp('reputacion', 'Reputación', 'reclamos, preguntas y color de la reputación', 'experiencia del cliente: resolver la causa del reclamo, no solo el reclamo'),
     sp('conversion', 'Conversión', 'visitas que no terminan en venta', 'optimización de conversión: qué frena la compra en cada paso'),
@@ -271,6 +273,7 @@ export const AREA_ROLE = {
   produccion: 'Sos Producción: aplicás los métodos de Ford, Toyota, lean, Goldratt, Deming, 5S, SMED y Six Sigma al dosificado (kits fraccionados de poliol, iso y resinas), al depósito y a las entregas. Lo que no sabés de un proceso (por ejemplo carrozados) lo preguntás: nunca lo supongas.',
   sistemas: 'Sos Sistemas y procesos. Cada propuesta es un PEDIDO DE MEJORA que Felipe le puede reenviar a Claude: qué pantalla o proceso, qué dato, qué regla y cómo se prueba (criterio de aceptación). Nunca escribas código ni cambies nada; nunca muestres claves ni secretos.',
   ideas: IDEAS_ROLE,
+  marketing: MARKETING_ROLE,
   coach: 'Sos el Coach del equipo, para todas las áreas: proponés prácticas, hábitos y formas de trabajar (orden, foco, delegar, acompañar). NUNCA nombres ni juzgues a una persona: hablás de sistemas y de equipos.',
 };
 
@@ -286,10 +289,12 @@ export function parseJsonLoose(text = '') {
 const IMPACT = ['alto', 'medio', 'bajo'];
 const PRIORITY = ['alta', 'media', 'baja'];
 
-export function parseSpecialist(text = '') {
+// 07/12: el Genio CM escribe en «porque» las 3 a 5 piezas del plan: se le deja más lugar (long).
+export const LONG_SPECIALISTS = new Set(['genio-cm']);
+export function parseSpecialist(text = '', { long = false } = {}) {
   const data = parseJsonLoose(text) || {};
   const ideas = (Array.isArray(data.ideas) ? data.ideas : [])
-    .map((idea) => ({ titulo: clip(idea?.titulo, 200), porque: clip(idea?.porque, 400), quien: clip(idea?.quien, 80), impacto: pick(idea?.impacto, IMPACT, 'medio') }))
+    .map((idea) => ({ titulo: clip(idea?.titulo, 200), porque: clip(idea?.porque, long ? 1000 : 400), quien: clip(idea?.quien, 80), impacto: pick(idea?.impacto, IMPACT, 'medio') }))
     .filter((idea) => idea.titulo.length > 4)
     .slice(0, 2);
   return { ideas, aprendi: cleanFacts(data.aprendi, 2) };
@@ -309,7 +314,7 @@ export function parseArea(text = '') {
   return {
     resumen: clip(data.resumen, 500),
     propuestas: (Array.isArray(data.propuestas) ? data.propuestas : [])
-      .map((item) => ({ titulo: clip(item?.titulo, 200), detalle: clip(item?.detalle, 900), quien: clip(item?.quien, 80), impacto: pick(item?.impacto, IMPACT, 'medio'), prioridad: pick(item?.prioridad, PRIORITY, 'media'), urgente: item?.urgente === true, ...(item?.tema === INVERSIONES_TEMA ? { tema: INVERSIONES_TEMA } : {}), ...ideaFields(item) }))
+      .map((item) => ({ titulo: clip(item?.titulo, 200), detalle: clip(item?.detalle, 900), quien: clip(item?.quien, 80), impacto: pick(item?.impacto, IMPACT, 'medio'), prioridad: pick(item?.prioridad, PRIORITY, 'media'), urgente: item?.urgente === true, ...(item?.tema === INVERSIONES_TEMA ? { tema: INVERSIONES_TEMA } : {}), ...ideaFields(item), ...contentFields(item) }))
       .filter((item) => item.titulo.length > 4)
       .slice(0, 3),
     pregunta: clip(typeof data.pregunta === 'string' ? data.pregunta : '', 300),
@@ -319,6 +324,12 @@ export function parseArea(text = '') {
   };
 }
 
+/** Plan de contenido del Genio CM (Marketing): "tema":"contenido" y sus piezas, solo si vienen. */
+function contentFields(item = {}) {
+  const piezas = contentPieces(item?.piezas);
+  if (!piezas.length) return {};
+  return { tema: CM_TEMA, piezas };
+}
 const clampInt = (value, min, max) => { const n = Math.round(Number(value)); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null; };
 /** Campos opcionales de una idea (área Imaginación e ideas): solo se agregan si vienen. */
 function ideaFields(item = {}) {

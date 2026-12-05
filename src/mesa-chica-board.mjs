@@ -231,7 +231,8 @@ export const AREA_SECTIONS = {
   ventas: ['sales', 'dormant', 'notes', 'mostrador', 'alerts-ml'],
   cobranzas: ['debt', 'recibos', 'sales'],
   compras: ['orders', 'alerts-stock', 'entregas'],
-  marketing: ['alerts-canales', 'ml-counts', 'shopify'],
+  // 07/12: + Genio CM (contenido por cuenta, temporada, Notion), tendencias y preguntas de Mercado Libre.
+  marketing: ['alerts-canales', 'ml-counts', 'shopify', 'contenido', 'tendencias', 'ml-preguntas'],
   // 05/12: + controles del agente contador; 07/12: + calidad de datos.
   // 07/12: + plata sin usar y mercado (especialistas Inversiones y Mercado y coyuntura).
   tesorero: ['close', 'controles', 'debt', 'recibos', 'sales', 'shopify', 'calidad', 'inversiones'],

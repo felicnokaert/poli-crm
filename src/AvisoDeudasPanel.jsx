@@ -6,6 +6,8 @@ import { adminFetch } from "./admin-api.mjs";
 import { money } from "./billing-view.mjs";
 import { plural } from "./client-balances.mjs";
 import { AVISO_DIAS, MOTIVOS, fechaCorta } from "./aviso-deudas.mjs";
+import { sellerOptions, sellerRowsToSave } from "./ClientSellers.jsx";
+import { forget } from "./read-pages.mjs";
 
 const when = (iso) => (iso ? new Date(iso).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }) : "");
 
@@ -27,7 +29,71 @@ function RunLine({ run }) {
   );
 }
 
-function AdminCard({ status, onStatus }) {
+// 5/12 (testeo): los clientes con deuda que no tienen comercial (POLIOCHO 0003, sin vendedor) se asignan acá mismo, de a
+// uno, sin entrar a cada ficha. Guarda en cliente_vendedores (lo mismo que «Vendedor» de la ficha del cliente).
+function SinComercial({ supabase, list = [], total = 0, onSaved }) {
+  const [names, setNames] = useState({});
+  const [picked, setPicked] = useState({});
+  const [done, setDone] = useState({});
+  const [msg, setMsg] = useState("");
+  useEffect(() => {
+    if (!supabase?.from) return undefined;
+    let alive = true;
+    supabase.from("crm_system_status").select("detail").eq("key", "contabilium-vendedores").maybeSingle().then(({ data }) => { if (alive) setNames(data?.detail?.names || {}); });
+    return () => { alive = false; };
+  }, [supabase]);
+  const options = sellerOptions(names);
+  const save = async (row) => {
+    const vendedor = picked[row.key];
+    if (!vendedor || !row.keys?.length) return;
+    setMsg("");
+    try {
+      const rows = sellerRowsToSave(row.keys, [{ vendedor, pct: "" }], { cliente: row.cliente, who: "" });
+      const { error: delError } = await supabase.from("cliente_vendedores").delete().in("cliente_key", row.keys);
+      if (delError) throw delError;
+      const { error } = await supabase.from("cliente_vendedores").insert(rows);
+      if (error) throw error;
+      forget("gerencia:");
+      setDone((current) => ({ ...current, [row.key]: names[vendedor] || vendedor }));
+      onSaved?.();
+    } catch (error) {
+      setMsg(/row-level|permission|policy|42501/i.test(`${error?.code || ""} ${error?.message || ""}`) ? "No se guardó: solo administradores y el Jefe de ventas asignan vendedores." : `No se pudo guardar: ${error?.message || error}`);
+    }
+  };
+  if (!list.length) return null;
+  const hechos = Object.keys(done).length;
+  return (
+    <div className="aviso-sin-comercial">
+      <p className="small"><strong>Sin comercial: {total}</strong> (de mayor a menor deuda). Elegí el comercial de cada uno y tocá «Asignar»: queda en su ficha y desde el próximo aviso le llega a esa persona.{hechos ? ` Asignados ahora: ${hechos}.` : ""}</p>
+      {msg ? <p className="form-warning small">{msg}</p> : null}
+      <div className="table-scroll">
+        <table className="billing-table">
+          <thead><tr><th>Cliente</th><th>Empresa</th><th>Debe</th><th>Comercial</th></tr></thead>
+          <tbody>
+            {list.map((row) => (
+              <tr key={row.key}>
+                <td>{row.cliente}</td>
+                <td>{row.company}</td>
+                <td className="num">{money(row.usd, "USD")}{row.partial ? " + $" : ""}</td>
+                <td>{done[row.key] ? <span className="badge ok">{done[row.key]}</span> : (
+                  <span className="aviso-asignar">
+                    <select value={picked[row.key] || ""} onChange={(event) => setPicked((current) => ({ ...current, [row.key]: event.target.value }))} aria-label={`Comercial de ${row.cliente}`}>
+                      <option value="">Elegí…</option>
+                      {options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                    </select>
+                    <button type="button" className="secondary small" disabled={!picked[row.key] || !row.keys?.length} onClick={() => save(row)}>Asignar</button>
+                  </span>
+                )}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function AdminCard({ status, onStatus, supabase = null }) {
   const [preview, setPreview] = useState(null);
   const [mail, setMail] = useState(null);
   const [busy, setBusy] = useState("");
@@ -50,7 +116,7 @@ function AdminCard({ status, onStatus }) {
       {msg ? <p className="form-notice small">{msg}</p> : null}
       {preview ? (
         <div className="aviso-preview">
-          <p className="small"><strong>Al {fechaCorta(preview.today)}:</strong> {plural(preview.sellers.length, "comercial recibiría", "comerciales recibirían")} su mail.{preview.unassigned.clients ? ` ${plural(preview.unassigned.clients, "cliente queda", "clientes quedan")} sin comercial (${money(preview.unassigned.usd, "USD")}): cargale el vendedor en su ficha.` : ""}</p>
+          <p className="small"><strong>Al {fechaCorta(preview.today)}:</strong> {plural(preview.sellers.length, "comercial recibiría", "comerciales recibirían")} su mail.{preview.unassigned.clients ? ` ${plural(preview.unassigned.clients, "cliente queda", "clientes quedan")} sin comercial (${money(preview.unassigned.usd, "USD")}): asignales el comercial en la lista de abajo.` : ""}</p>
           <ul className="admin-question-answers">
             {preview.sellers.map((seller) => (
               <li key={seller.email}>
@@ -60,7 +126,7 @@ function AdminCard({ status, onStatus }) {
               </li>
             ))}
           </ul>
-          {preview.unassigned.list.length ? <details className="small"><summary>Sin comercial ({preview.unassigned.clients})</summary><ul>{preview.unassigned.list.map((row) => <li key={row.key}>{row.cliente} · {row.company} · {money(row.usd, "USD")}</li>)}</ul></details> : null}
+          <SinComercial supabase={supabase} list={preview.unassigned.list} total={preview.unassigned.clients} />
         </div>
       ) : null}
       {mail ? (
@@ -75,7 +141,7 @@ function AdminCard({ status, onStatus }) {
   );
 }
 
-export default function AvisoDeudasPanel() {
+export default function AvisoDeudasPanel({ supabase = null }) {
   const [state, setState] = useState({ loading: true, error: "", answers: [], admin: false, enabled: false, runs: [], testTo: "" });
   const [seller, setSeller] = useState("");
   const [reason, setReason] = useState("");
@@ -93,7 +159,7 @@ export default function AvisoDeudasPanel() {
   if (state.error) return <p className="form-notice">{state.error}</p>;
   return (
     <section className="panel admin-questions">
-      {state.admin ? <AdminCard status={state} onStatus={load} /> : null}
+      {state.admin ? <AdminCard status={state} onStatus={load} supabase={supabase} /> : null}
       <h3>Respuestas de los comerciales</h3>
       <p className="muted small">Por qué no pagó cada cliente, según su comercial (lo eligen en Ventas → Deudores). La más nueva primero.</p>
       <div className="billing-filters">

@@ -227,6 +227,6 @@ export function avisoToca(detail = {}, today = '') {
 export function previewSummary({ sellers = [], unassigned = { clients: [], usd: 0 } } = {}) {
   return {
     sellers: sellers.map((seller) => ({ email: seller.email, name: seller.name, ...seller.totals, companies: byCompany(seller.clients).map((group) => ({ company: group.company, label: group.label, clients: group.clients.length, usd: group.usd })) })),
-    unassigned: { clients: unassigned.clients.length, usd: unassigned.usd, list: unassigned.clients.slice(0, 30).map((row) => ({ key: row.key, cliente: row.cliente, company: row.companyLabel, usd: row.usd })) },
+    unassigned: { clients: unassigned.clients.length, usd: unassigned.usd, list: unassigned.clients.slice(0, 300).map((row) => ({ key: row.key, keys: clientSellerKeys({ company: row.company, clienteId: row.clienteId }, row.cuit), cliente: row.cliente, company: row.companyLabel, usd: row.usd, partial: row.partial, days: row.days })) },
   };
 }

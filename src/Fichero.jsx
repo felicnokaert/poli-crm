@@ -124,7 +124,7 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null }) {
       </div>
       {pestaña === "hoy" ? (
         <section className="panel">
-          <p className="muted small">Lo mismo que le llega a {reglas.mailPara || "nadie"} por mail{reglas.mailActivo ? ` a las ${reglas.mailHora}` : " (mail apagado)"}. Horario {reglas.entrada} a {reglas.salida}, {reglas.almuerzo} min de almuerzo, {reglas.tolerancia} min de tolerancia.</p>
+          <p className="muted small">Lo mismo que le llega a {(estado?.destinatarios?.configurado ? estado.destinatarios.para.join(", ") : reglas.mailPara) || "nadie"} por mail{(estado?.destinatarios?.configurado ? estado.destinatarios.activo : reglas.mailActivo) ? ` a las ${reglas.mailHora}` : " (mail apagado)"}. Horario {reglas.entrada} a {reglas.salida}, {reglas.almuerzo} min de almuerzo, {reglas.tolerancia} min de tolerancia.</p>
           {!reporte.ficharon.length ? <p className="muted">Hoy todavía no fichó nadie.</p> : (
             <div className="fichero-lista">
               {reporte.ficharon.map((p) => {
@@ -205,6 +205,7 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null }) {
           <label className="fichero-check"><input type="checkbox" checked={editar.mailActivo} onChange={(e) => cambiarRegla("mailActivo", e.target.checked)} /> Mandar el resumen del día por mail (desde info@, lunes a sábado)</label>
           <label>Hora del mail <input type="time" value={editar.mailHora} onChange={(e) => cambiarRegla("mailHora", e.target.value)} /></label>
           <label>A quién (separados por coma) <input type="text" value={editar.mailPara} onChange={(e) => cambiarRegla("mailPara", e.target.value)} /></label>
+          {estado?.destinatarios?.configurado ? <p className="muted small">Ojo: a quién va y si sale lo manda «Avisos por mail» (Configuración → Datos → Conexiones): hoy va a {estado.destinatarios.para.join(", ") || "nadie"}{estado.destinatarios.activo ? "" : " (apagado)"}. La hora sigue siendo esta.</p> : null}
           <div className="fichero-botones">
             <button type="button" className="primary" onClick={guardarReglas} disabled={!borrador || guardando === "guardando"}>{guardando === "guardando" ? "Guardando…" : "Guardar"}</button>
             <button type="button" className="secondary" onClick={mailPrueba} disabled={guardando === "mandando" || demo}>{guardando === "mandando" ? "Mandando…" : "Mandarme el mail de hoy (prueba)"}</button>

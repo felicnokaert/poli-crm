@@ -70,6 +70,7 @@ const FILTROS = {
   'src/Controles.jsx|Controles': 'filtro (qué control mirar: tipo de cambio, importes o punto de venta) dentro de Facturación → Controles',
   'src/SaldosReporte.jsx|Reporte': 'filtro (qué reporte de Contabilium mirar) dentro de Facturación → Reporte de saldos',
   'src/SaldosReporte.jsx|Causa': 'filtro (por qué no coincide) dentro de Facturación → Reporte de saldos',
+  'src/TesoreriaInformes.jsx|Informe': 'parte de Gerencia → Administración → Tesorería (qué informe de los lunes mirar: tenencias, saldos P8 o MAS TIN)',
   'src/CajaProyeccion.jsx|Moneda': 'filtro: pesos o dólares en la proyección de caja de Tesorería',
   'src/Facturacion.jsx|Moneda': 'filtro', 'src/Facturacion.jsx|Período': 'filtro', 'src/Facturacion.jsx|Qué ver': 'filtro',
   'src/Fichero.jsx|Fichero': 'parte del Fichero (solo Felipe y RRHH)',

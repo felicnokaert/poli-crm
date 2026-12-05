@@ -1,7 +1,7 @@
 // Editor de PDF: lo que necesita el navegador (dibujar páginas con pdfjs, guardar recientes y firmas en ESTE equipo).
 // Nada sale del navegador: ni los PDF, ni las firmas, ni los recientes.
 import * as pdfjsLib from "pdfjs-dist";
-import { textWords } from "./pdf-editor.mjs";
+import { dominantColors, readStyledWords } from "./pdf-fonts.mjs";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).href;
 
@@ -132,18 +132,42 @@ export async function removeRecent(id) {
 }
 
 // Palabras de una página (para «Seleccionar texto»), en fracciones de la página como se ve. Vacío si es una foto.
+// 5/12: cada palabra trae `style` (fuente estándar más parecida, tamaño, color y fondo; ver pdf-fonts.mjs). El fondo se
+// mide en la página dibujada (para tapar con el mismo color aunque el papel no sea blanco).
 let wordCtx = null;
 export async function pageWords(doc, index, rotation) {
   const page = await doc.getPage(index + 1);
-  const viewport = page.getViewport({ scale: 1, rotation });
-  const content = await page.getTextContent();
   if (!wordCtx && typeof document !== "undefined") wordCtx = document.createElement("canvas").getContext("2d");
-  const measure = wordCtx ? (text, item) => {
-    const family = content.styles?.[item.fontName]?.fontFamily || "sans-serif";
+  const measure = wordCtx ? (text, item, styles) => {
+    const family = styles?.[item.fontName]?.fontFamily || "sans-serif";
     wordCtx.font = `100px ${family}`;
     return wordCtx.measureText(text).width;
   } : null;
-  return textWords(content.items, { toView: (x, y) => viewport.convertToViewportPoint(x, y), viewW: viewport.width, viewH: viewport.height, measure });
+  let sample = null;
+  try {
+    const SCALE = 1.5;
+    const viewport = page.getViewport({ scale: SCALE, rotation });
+    const canvas = typeof document !== "undefined" ? document.createElement("canvas") : null;
+    const ctx = canvas?.getContext("2d", { willReadFrequently: true });
+    if (ctx) {
+      canvas.width = Math.max(1, Math.floor(viewport.width));
+      canvas.height = Math.max(1, Math.floor(viewport.height));
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvas, canvasContext: ctx, viewport }).promise;
+      sample = (word) => {
+        // Un poco más grande que la palabra: así entra el fondo de alrededor.
+        const pad = 2;
+        const x = Math.max(0, Math.floor(word.x * canvas.width) - pad);
+        const y = Math.max(0, Math.floor(word.y * canvas.height) - pad);
+        const w = Math.min(canvas.width - x, Math.ceil(word.w * canvas.width) + pad * 2);
+        const h = Math.min(canvas.height - y, Math.ceil(word.h * canvas.height) + pad * 2);
+        if (w < 1 || h < 1) return null;
+        try { return dominantColors(ctx.getImageData(x, y, w, h).data); } catch { return null; }
+      };
+    }
+  } catch { sample = null; }
+  return readStyledWords(page, { rotation, OPS: pdfjsLib.OPS, measure, sample });
 }
 
 // Una página de otro PDF para insertarla (el CAI): busca dónde hay tinta para recortar el blanco de alrededor.

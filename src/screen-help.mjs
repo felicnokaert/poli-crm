@@ -389,7 +389,7 @@ export const SCREEN_HELP = {
     name: 'Editor de PDF', guide: 'pdf',
     que: 'Un editor de PDF como Nitro, que corre en el navegador.',
     para: 'Unir, ordenar, firmar, tapar o completar PDF sin subirlos a ningún lado.',
-    como: ['Abrí uno o varios PDF o fotos.', 'Usá la cinta de arriba (Editar, Firmar, Páginas, Convertir).', 'Guardá como PDF, PNG o JPG.'],
+    como: ['Abrí uno o varios PDF o fotos.', 'Usá la cinta de arriba (Editar, Firmar, Páginas, Convertir).', 'Para cambiar un texto: Editar → «Seleccionar texto», tocá la palabra (abajo y a la derecha ves su fuente y tamaño), escribí el nuevo y «Reemplazar»: sale en el mismo renglón, con la misma letra o la más parecida.', 'Guardá como PDF, PNG o JPG.'],
     quien: 'Toda la oficina (Expedición no).',
     datos: 'Tus archivos, solo en tu equipo.',
   },

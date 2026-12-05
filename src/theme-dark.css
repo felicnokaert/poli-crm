@@ -551,6 +551,7 @@
 :root[data-theme="dark"] .pdfed-field select { background: #26262a; }
 :root[data-theme="dark"] .pdfed-color input { background: #1c1c1f; }
 :root[data-theme="dark"] .pdfed-status { background: #26262a; }
+:root[data-theme="dark"] .pdfed-detected { background: #26262a; }
 :root[data-theme="dark"] .pdfed-fit { background: #1c1c1f; }
 :root[data-theme="dark"] .pdfed-modal-card { background: #1c1c1f; }
 :root[data-theme="dark"] .pdfed-pad { background: #1c1c1f; }
@@ -795,6 +796,7 @@
 :root[data-theme="dark"] .pdfed-rb.is-on { color: #b4b5b9; }
 :root[data-theme="dark"] .pdfed-rb.is-on svg { color: #b4b5b9; }
 :root[data-theme="dark"] .pdfed-item-text { color: #e7e7e9; }
+:root[data-theme="dark"] .pdfed-status-font { color: #b4b5b9; }
 :root[data-theme="dark"] .pdfed-status-sel { color: #b4b5b9; }
 :root[data-theme="dark"] .pdfed-fit.is-on { color: #b4b5b9; }
 :root[data-theme="dark"] .supplier-reco { color: #b4b5b9; }
@@ -1378,6 +1380,7 @@
   :root:not([data-theme="light"]) .pdfed-field select { background: #26262a; }
   :root:not([data-theme="light"]) .pdfed-color input { background: #1c1c1f; }
   :root:not([data-theme="light"]) .pdfed-status { background: #26262a; }
+  :root:not([data-theme="light"]) .pdfed-detected { background: #26262a; }
   :root:not([data-theme="light"]) .pdfed-fit { background: #1c1c1f; }
   :root:not([data-theme="light"]) .pdfed-modal-card { background: #1c1c1f; }
   :root:not([data-theme="light"]) .pdfed-pad { background: #1c1c1f; }
@@ -1622,6 +1625,7 @@
   :root:not([data-theme="light"]) .pdfed-rb.is-on { color: #b4b5b9; }
   :root:not([data-theme="light"]) .pdfed-rb.is-on svg { color: #b4b5b9; }
   :root:not([data-theme="light"]) .pdfed-item-text { color: #e7e7e9; }
+  :root:not([data-theme="light"]) .pdfed-status-font { color: #b4b5b9; }
   :root:not([data-theme="light"]) .pdfed-status-sel { color: #b4b5b9; }
   :root:not([data-theme="light"]) .pdfed-fit.is-on { color: #b4b5b9; }
   :root:not([data-theme="light"]) .supplier-reco { color: #b4b5b9; }

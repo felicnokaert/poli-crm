@@ -13,7 +13,7 @@ import { filterDebtors } from "./debt-filters.mjs";
 import { sellerName, withOwners } from "./seller-balances.mjs";
 import { assignmentsMap } from "./gerencia-vendedores.mjs";
 import { loadTesoreriaExtras } from "./gerencia-data.js";
-import { tesoreriaHoy } from "./tesoreria.mjs";
+import { AGING_SERCOB, tesoreriaHoy } from "./tesoreria.mjs";
 import { STALE_DAYS, plural } from "./client-balances.mjs";
 import { BalanceList, SaldosCorteNote } from "./BalanceDetail.jsx";
 import { useRecibos } from "./RecibosNativo.jsx";
@@ -123,17 +123,6 @@ function TotalesGrupo({ total }) {
 
 function PendienteGrupo({ grupo }) {
   const p = grupo.pendiente;
-  if (grupo.id === "sercob" && p) {
-    const lines = [];
-    if (p.esperando) lines.push(`Esperan que confirme la imputación: ${p.esperando} · ${money(p.esperandoMonto)}`);
-    if (p.noImputado) lines.push(`Avisó que no imputó: ${p.noImputado} · ${money(p.noImputadoMonto)}`);
-    if (p.faltaTraer > 0.5) lines.push(`Efectivo que falta que traiga: ${money(p.faltaTraer)}`);
-    return <ul className="tes-pend">{lines.length ? lines.map((line) => <li key={line}>{line}</li>) : <li>Nada pendiente con SERCOB.</li>}</ul>;
-  }
-  if (grupo.id === "mastin" && p) {
-    if (p.sinMigracion) return <ul className="tes-pend"><li>Todavía no se guarda qué cobros ya se liquidaron.</li></ul>;
-    return <ul className="tes-pend"><li>{p.sinLiquidar ? `Cobros sin liquidar: ${p.sinLiquidar} · ${money(p.sinLiquidarMonto)}` : "Nada sin liquidar."}</li></ul>;
-  }
   if (grupo.id === "promo" && p) {
     return (
       <ul className="tes-pend">
@@ -143,6 +132,44 @@ function PendienteGrupo({ grupo }) {
     );
   }
   return null;
+}
+
+// 07/12 (Felipe): SERCOB y MAS TIN son cuentas de terceros, no cajas. SERCOB: cobrado (bruto) − comisión = neto que tiene
+// que traer; lo que ya trajo entró a una caja; la diferencia es lo que nos debe, por antigüedad.
+function TerceroCuenta({ tercero }) {
+  const c = tercero.cuenta;
+  if (tercero.id === "sercob") {
+    if (!c) return <p className="muted small">No se pudieron leer los cobros de SERCOB.</p>;
+    return (
+      <>
+        <dl className="tes-tercero-cuenta">
+          <div><dt>Cobrado por SERCOB</dt><dd>{money(c.bruto)}</dd></div>
+          <div><dt>Comisión{c.pctHoy != null ? ` (${String(c.pctHoy).replace(".", ",")} % hoy)` : ""}</dt><dd>− {money(c.comision)}</dd></div>
+          <div><dt>Neto que tiene que traer</dt><dd>{money(c.neto)}</dd></div>
+          <div><dt>Efectivo que ya trajo</dt><dd>− {money(c.recibido)}</dd></div>
+          <div className="is-total"><dt>SERCOB nos debe</dt><dd>{money(c.nosDebe)}</dd></div>
+        </dl>
+        {c.nosDebe > 0.5 ? (
+          <p className="tes-aging small">{AGING_SERCOB.filter(([key]) => c.aging[key] > 0.5).map(([key, label]) => <span key={key} className={key === "mas" || key === "d90" ? "is-warn" : ""}>{label}: <strong>{money(c.aging[key])}</strong></span>)}</p>
+        ) : null}
+        <ul className="tes-pend">
+          {c.esperando ? <li>Esperan que confirme la imputación: {c.esperando} · {money(c.esperandoMonto)}</li> : null}
+          {c.noImputado ? <li>Avisó que no imputó: {c.noImputado} · {money(c.noImputadoMonto)}</li> : null}
+          {c.sinComision && c.cobros ? <li>Falta cargar la comisión de SERCOB (Cobros → MASTIN y SERCOB): el neto sale sin descontarla.</li> : null}
+          {!c.esperando && !c.noImputado && !(c.sinComision && c.cobros) ? <li>Imputaciones al día.</li> : null}
+        </ul>
+      </>
+    );
+  }
+  if (!c) return <p className="muted small">No se pudieron leer los cobros de MAS TIN.</p>;
+  if (c.sinMigracion) return <ul className="tes-pend"><li>Todavía no se guarda qué cobros ya se liquidaron.</li></ul>;
+  return (
+    <dl className="tes-tercero-cuenta">
+      <div><dt>Entró a cuentas de MAS TIN</dt><dd>{money(c.cobrado)}</dd></div>
+      <div><dt>Ya liquidado</dt><dd>− {money(c.liquidado)}</dd></div>
+      <div className="is-total"><dt>Falta liquidarle</dt><dd>{money(c.sinLiquidarMonto)}{c.sinLiquidar ? <small className="muted"> · {c.sinLiquidar} cobros</small> : null}</dd></div>
+    </dl>
+  );
 }
 
 function CajaFila({ caja, abierta, onToggle }) {
@@ -241,6 +268,24 @@ export function GerenciaTesoreria({ supabase = null, today = arToday(), onOpenCo
             </div>
           ))}
 
+          <div className="tes-terceros">
+            <h3>Cuentas de terceros</h3>
+            <p className="muted small tes-hint">No son cajas nuestras: los clientes les pagan a ellos. Se ven los últimos 12 meses (SERCOB) y 4 meses (MAS TIN).</p>
+            {t.terceros.map((tercero) => (
+              <div key={tercero.id} className="tes-tercero">
+                <h4>{tercero.label}</h4>
+                <p className="muted small tes-hint">{tercero.hint}</p>
+                {extras.loading && !extras.data ? <p className="muted small">Cargando…</p> : <TerceroCuenta tercero={tercero} />}
+                {tercero.cajas.length ? (
+                  <div className="table-scroll"><table className="sales-history-table gerencia-table tes-table">
+                    <thead><tr><th scope="col">Cuenta</th><th scope="col">Moneda</th><th scope="col" className="num">Saldo</th><th scope="col" className="num">Último movimiento</th></tr></thead>
+                    <tbody>{tercero.cajas.map((caja) => <CajaFila key={caja.id} caja={caja} abierta={abierta === caja.id} onToggle={() => setAbierta(abierta === caja.id ? "" : caja.id)} />)}</tbody>
+                  </table></div>
+                ) : null}
+                {ir("terceros") ? <button type="button" className="link-button small" onClick={ir("terceros")}>{tercero.id === "sercob" ? "Anotar que SERCOB trajo efectivo" : "Armar la orden de pago"}</button> : null}
+              </div>
+            ))}
+          </div>
         </>
       )}
     </section>
@@ -304,9 +349,8 @@ export function GerenciaTerceros({ supabase = null, today = arToday() }) {
         <div className="gerencia-kpi-grid">
           <Kpi label="Cobrado por SERCOB este mes" loading={resumen.loading && !resumen.data} value={sercobRow ? money(sercobRow.cobrado?.ars) : resumen.error ? "—" : "$ 0"} sub={sercobRow?.pendientes?.cantidad ? <small className="muted">{sercobRow.pendientes.cantidad} sin confirmar · {money(sercobRow.pendientes.ars)}</small> : null} />
           <Kpi label="COT sin cobrar (todas las empresas)" loading={saldos.loading} tone={cotViejas ? "warn" : ""} value={money(cotSaldo)} sub={<small className="muted">{cotPendientes.length} comprobantes · {cotViejas} con más de 30 días</small>} />
-          <Kpi label="Plata en cuentas de SERCOB" value={t.sercob.cajas.length ? money(t.sercob.total.ARS) : "Sin cuenta"} tone={t.sercob.cajas.length ? "" : "muted"} sub={<small className="muted">{t.sercob.cajas.length ? `último movimiento ${day(t.sercob.ultimo)}` : "Todavía no está creada en Cobros → Cajas"}</small>} />
         </div>
-        <p className="muted small">Si SERCOB imputó o no cada cobro se marca en Cobros → MASTIN y SERCOB; lo que espera aviso se ve en Tesorería.</p>
+        <p className="muted small">SERCOB es una cuenta de tercero, no una caja: lo que nos debe (cobrado menos comisión menos efectivo que trajo) está en Tesorería. Si imputó o no cada cobro se marca en Cobros → MASTIN y SERCOB.</p>
       </section>
     </div>
   );

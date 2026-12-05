@@ -429,22 +429,35 @@ export function textoOrdenMastin({ items = [], total = 0 } = {}, { numero = '', 
   return l.join('\n');
 }
 
-/** SERCOB: lo que acumuló de ventas sin factura (COT) y cuánto ya trajo. sercob_pagado = lo que ya entregó de ese pago. */
-export function estadoSercob(pago) {
-  const importe = r2(pago?.moneda === 'USD' ? pago?.importe_ars : pago?.importe);
-  const pagado = r2(Math.min(importe, Number(pago?.sercob_pagado) || 0));
-  const falta = r2(importe - pagado);
-  return { importe, pagado, falta, estado: falta <= 0.004 ? 'pagado' : pagado > 0 ? 'parcial' : 'pendiente' };
+/** Comisión vigente (%) de un tercero en una fecha: la última carga con «desde» ≤ fecha. null si no hay ninguna. */
+export function comisionVigente(historial = [], fecha = '') {
+  const dia = String(fecha || '').slice(0, 10);
+  const vigentes = historial.filter((h) => h && Number.isFinite(Number(h.pct)) && (!dia || String(h.desde || '') <= dia))
+    .sort((a, b) => String(b.desde || '').localeCompare(String(a.desde || '')) || String(b.created_at || '').localeCompare(String(a.created_at || '')));
+  return vigentes.length ? Number(vigentes[0].pct) : null;
 }
 
-/** Reparte una entrega de SERCOB (efectivo que trae de a poco) entre los pendientes, del más viejo al más nuevo. */
-export function repartirEntregaSercob(pagos = [], montoRaw) {
+/** SERCOB (07/12, Felipe): el cliente le paga a SERCOB el bruto (el recibo va por el bruto) y SERCOB nos trae en efectivo
+ *  el bruto MENOS su comisión. neto = lo que tiene que traer; sercob_pagado = el efectivo que ya trajo de ese cobro.
+ *  pct = comisión vigente a la fecha del cobro (0 si todavía no se cargó). */
+export function estadoSercob(pago, pct = 0) {
+  const importe = r2(pago?.moneda === 'USD' ? pago?.importe_ars : pago?.importe);
+  const comision = r2(importe * (Number(pct) || 0) / 100);
+  const neto = r2(importe - comision);
+  const pagado = r2(Math.min(neto, Number(pago?.sercob_pagado) || 0));
+  const falta = r2(neto - pagado);
+  return { importe, comision, neto, pagado, falta, estado: falta <= 0.004 ? 'pagado' : pagado > 0 ? 'parcial' : 'pendiente' };
+}
+
+/** Reparte una entrega de SERCOB (efectivo que trae de a poco) entre los netos pendientes, del más viejo al más nuevo.
+ *  historial = comisiones cargadas (cada cobro usa la vigente en su fecha). */
+export function repartirEntregaSercob(pagos = [], montoRaw, historial = []) {
   let resto = parseMonto(montoRaw);
   if (!(resto > 0)) return { error: 'Escribí cuánto trajo SERCOB.' };
   const cambios = [];
   for (const p of [...pagos].sort((a, b) => String(a.fecha_operacion || '').localeCompare(String(b.fecha_operacion || '')))) {
     if (resto <= 0.004) break;
-    const e = estadoSercob(p);
+    const e = estadoSercob(p, comisionVigente(historial, p.fecha_operacion) ?? 0);
     if (e.falta <= 0.004) continue;
     const aplica = r2(Math.min(e.falta, resto));
     cambios.push({ id: p.id, sercob_pagado: r2(e.pagado + aplica), aplica });

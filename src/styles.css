@@ -5009,6 +5009,19 @@ a.cobros-link { text-decoration: none; }
   .tes-eq-toggle { margin: 6px 0 0; display: flex; }
   .tes-movs li { grid-template-columns: 54px minmax(0, 1fr) auto; gap: 6px; }
 }
+/* 07/12: Cuentas de terceros (SERCOB y MAS TIN no son cajas) */
+.tes-terceros { margin-top: 18px; }
+.tes-terceros > h3 { margin: 0; font-size: var(--fs-md, 16px); }
+.tes-tercero { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 10px; min-width: 0; }
+.tes-tercero h4 { margin: 0; font-size: .98rem; }
+.tes-tercero-cuenta { display: grid; gap: 2px; margin: 6px 0 8px; max-width: 420px; font-size: .92rem; }
+.tes-tercero-cuenta > div { display: flex; justify-content: space-between; gap: 12px; }
+.tes-tercero-cuenta dt { color: var(--color-text-gray); }
+.tes-tercero-cuenta dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+.tes-tercero-cuenta .is-total { border-top: 1px solid var(--color-border); padding-top: 4px; margin-top: 2px; font-weight: 700; }
+.tes-tercero-cuenta .is-total dt { color: inherit; }
+.tes-aging { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 8px; }
+.tes-aging .is-warn strong { color: var(--color-amber-text); }
 /* ── fin Tesorería ── */
 /* ===== lunes-compras (5/12): Compras → Proveedores (¿nos conviene?, buscar a mano) y Cobros → Pagos a proveedores ===== */
 .supplier-verdict { border: 1px solid var(--color-border); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; background: #f6f6f7; color: #292929; }

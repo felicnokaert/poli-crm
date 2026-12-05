@@ -344,21 +344,23 @@ export const loadDebtUnits = (supabase, clients = []) => {
  *  `errores` dice cuál no se pudo leer. Las cajas van aparte (useRecibos("cajas")), que ya distingue «sin permiso». */
 export async function loadTesoreriaExtras(supabase, today) {
   if (typeof supabase?.schema !== "function") return null;
-  const { listarCheques, pagosDeTercero } = await import("./cobros-data.mjs");
+  const { comisionesTercero, listarCheques, pagosDeTercero } = await import("./cobros-data.mjs");
   const db = supabase.schema("recibos");
   const desde = new Date(Date.parse(`${today}T12:00:00Z`) - 120 * 86400000).toISOString().slice(0, 10);
   const semana = new Date(Date.parse(`${today}T12:00:00Z`) - 7 * 86400000).toISOString().slice(0, 10);
   const errores = [];
   const parte = async (nombre, fn) => { try { return await fn(); } catch (error) { errores.push(`${nombre}: ${error?.message || error}`); return null; } };
   const rows = async (query) => { const { data, error } = await query; if (error) throw new Error(error.message || String(error)); return data || []; };
-  const [movimientos, cheques, sercob, mastin, cierres, promo, bna] = await Promise.all([
+  const [movimientos, cheques, sercob, mastin, cierres, promo, bna, comisiones] = await Promise.all([
     parte("movimientos", () => rows(db.from("movimientos_caja").select("id,caja_id,fecha,importe,concepto,contraparte,descripcion,created_at").order("fecha", { ascending: false }).order("created_at", { ascending: false }).limit(400))),
     parte("cheques", () => listarCheques(db, "cartera")),
-    parte("SERCOB", () => pagosDeTercero(db, "SERCOB", { desde, hasta: today })),
+    // SERCOB: un año, para que lo que nos debe hace más de 90 días no desaparezca de la cuenta.
+    parte("SERCOB", () => pagosDeTercero(db, "SERCOB", { desde: new Date(Date.parse(`${today}T12:00:00Z`) - 365 * 86400000).toISOString().slice(0, 10), hasta: today })),
     parte("MAS TIN", () => pagosDeTercero(db, "MASTIN", { desde, hasta: today })),
     parte("cierres", () => rows(db.from("cierres_caja").select("caja_id,fecha,diferencia").gte("fecha", semana))),
     parte("cuenta promo", () => loadPoliochoCot(supabase, `${today.slice(0, 7)}-01`)),
     parte("dólar", () => loadDollarRate()),
+    parte("comisión de SERCOB", async () => (await comisionesTercero(db, "SERCOB")).historial),
   ]);
-  return { movimientos: movimientos || [], cheques: cheques || [], sercob, mastin, cierres: cierres || [], promo, bna: bna || 0, errores };
+  return { movimientos: movimientos || [], cheques: cheques || [], sercob, mastin, comisiones: comisiones || [], cierres: cierres || [], promo, bna: bna || 0, errores };
 }

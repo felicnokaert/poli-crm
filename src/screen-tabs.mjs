@@ -19,7 +19,8 @@ const t = (id, label, que = label) => ({ id, label, que });
 // Ventas (Felipe: solo en el tablero de Gerencia).
 // 5/12 (testeo de Felipe: «a los comerciales Ventas les sale vacío»): primera pestaña «Mis ventas» = ventas REALES de Contabilium
 // (src/MySales.jsx). Las cargadas a mano siguen en «Cargadas a mano» (misma clave de permiso sales.ventas).
-export const SALES_TABS = [t('mias', 'Mis ventas'), t('resumen', 'Resumen'), t('ventas', 'Cargadas a mano', 'Ventas'), t('deudores', 'Deudores'), t('ajustes', 'Objetivos', 'Ajustes de ventas')];
+// 7/12: «Embudo» = presupuestos como oportunidades (src/SalesPipeline.jsx); permiso sales.embudo.
+export const SALES_TABS = [t('mias', 'Mis ventas'), t('embudo', 'Embudo'), t('resumen', 'Resumen'), t('ventas', 'Cargadas a mano', 'Ventas'), t('deudores', 'Deudores'), t('ajustes', 'Objetivos', 'Ajustes de ventas')];
 
 // La segunda pestaña dice «Rutina» para Felipe y «Cierre del día» para el resto: mismo permiso.
 export const TASKS_TABS = [t('tareas', 'Tareas'), t('rutina', 'Rutina', 'Rutina / Cierre del día'), t('calendario', 'Calendario'), t('automatizaciones', 'Automatizaciones')];

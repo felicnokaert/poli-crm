@@ -5218,3 +5218,44 @@ main:focus { outline: none; }
   .topbar .topbar-title { grid-column: 1; grid-row: 1; }
 }
 .screen-help-block.is-solo { border-top: 0; margin-top: 4px; padding-top: 0; }
+/* 7/12 · Ventas → Embudo de oportunidades (src/SalesPipeline.jsx) */
+.pipeline-board { display: grid; grid-template-columns: repeat(5, minmax(210px, 1fr)); gap: 10px; overflow-x: auto; padding-bottom: 4px; min-width: 0; }
+.pipeline-col { display: grid; align-content: start; gap: 8px; min-width: 0; padding: 10px; border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); background: var(--color-panel-bg); border-top: 3px solid var(--brand-gray); }
+.pipeline-col.stage-conversacion { border-top-color: #3c5a8a; }
+.pipeline-col.stage-negociacion { border-top-color: var(--color-amber-dark); }
+.pipeline-col.stage-ganada { border-top-color: var(--color-success); }
+.pipeline-col.stage-perdida { border-top-color: var(--color-danger-text); }
+.pipeline-col > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.pipeline-col-name { font-weight: 800; font-size: var(--fs-sm); }
+.pipeline-col-count { font-size: var(--fs-xs); font-weight: 700; padding: 1px 8px; border-radius: var(--radius-pill); background: var(--color-bg-soft); color: var(--color-text-dark); }
+.pipeline-col > header small { flex-basis: 100%; font-size: var(--fs-xs); color: var(--color-text-gray); }
+.pipeline-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pipeline-empty { margin: 0; }
+.pipeline-card { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--color-border-light); border-radius: var(--radius-md); background: var(--color-white); min-width: 0; }
+.pipeline-card.is-stale { border-color: #d98a35; }
+.pipeline-card-head { all: unset; cursor: pointer; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-width: 0; }
+.pipeline-card-head:focus-visible { outline: 2px solid var(--color-focus-border); outline-offset: 2px; border-radius: 4px; }
+.pipeline-card-head strong { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.pipeline-card-amount { font-size: var(--fs-sm); font-weight: 800; white-space: nowrap; }
+.pipeline-card-meta { display: flex; flex-wrap: wrap; gap: 2px 8px; margin: 0; font-size: var(--fs-xs); color: var(--color-text-gray); }
+.pipeline-chip { margin: 0; font-size: var(--fs-xs); padding: 2px 8px; border-radius: var(--radius-sm); background: var(--color-bg-soft); color: var(--color-text-dark); overflow-wrap: anywhere; }
+.pipeline-chip.good { background: var(--color-success-bg); color: var(--color-success); }
+.pipeline-chip.warn { background: var(--color-amber-bg); color: var(--color-amber-text); }
+.pipeline-card-body { display: grid; gap: 6px; padding-top: 4px; border-top: 1px dashed var(--color-border-light); }
+.pipeline-editor { display: grid; gap: 6px; }
+.pipeline-editor label { display: grid; gap: 2px; font-size: var(--fs-xs); font-weight: 700; color: var(--color-text-gray); }
+.pipeline-editor select, .pipeline-editor input { min-width: 0; width: 100%; box-sizing: border-box; }
+.pipeline-pareto { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pipeline-pareto li { display: grid; grid-template-columns: minmax(110px, 180px) minmax(60px, 1fr) auto; align-items: center; gap: 10px; font-size: var(--fs-sm); }
+.pipeline-pareto-bar { height: 10px; border-radius: var(--radius-pill); background: var(--color-bg-soft); overflow: hidden; }
+.pipeline-pareto-bar i { display: block; height: 100%; border-radius: inherit; background: var(--color-danger-text); }
+.pipeline-pareto-num { white-space: nowrap; }
+.pipeline-probs { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.pipeline-probs label { display: grid; gap: 2px; font-size: var(--fs-xs); font-weight: 700; color: var(--color-text-gray); }
+.pipeline-probs input { width: 70px; }
+@media (max-width: 760px) {
+  .pipeline-board { grid-template-columns: minmax(0, 1fr); overflow-x: visible; }
+  .pipeline-pareto li { grid-template-columns: minmax(0, 1fr) auto; }
+  .pipeline-pareto-bar { grid-column: 1 / -1; grid-row: 2; }
+  .pipeline-pareto-num { white-space: normal; text-align: right; }
+}

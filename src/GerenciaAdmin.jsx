@@ -150,7 +150,7 @@ function CajaFila({ caja, abierta, onToggle }) {
   return (
     <>
       <tr className={caja.falta ? "tes-falta" : ""}>
-        <td data-label="Caja"><strong>{caja.nombre}</strong>{caja.falta ? <span className="muted small"> · todavía no está creada</span> : null}</td>
+        <td data-label="Caja"><span className="tes-caja-nombre"><strong>{caja.nombre}</strong>{caja.falta ? <span className="muted small"> · todavía no está creada</span> : null}</span></td>
         <td data-label="Moneda"><span className={`tes-moneda is-${caja.moneda === "USD" ? "usd" : "ars"}`}>{caja.moneda === "USD" ? "Dólares" : "Pesos"}</span></td>
         <td data-label="Saldo" className={`num${Number(caja.saldo) < 0 ? " gerencia-down" : ""}`}>{caja.falta ? "—" : montoMoneda(caja.saldo, caja.moneda)}</td>
         <td data-label="Último movimiento" className="num">
@@ -210,6 +210,20 @@ export function GerenciaTesoreria({ supabase = null, today = arToday(), onOpenCo
             {!t.hayCajas ? <p className="muted small">Todavía no hay cajas cargadas. {ir("cajas") ? <button type="button" className="link-button" onClick={ir("cajas")}>Crearlas en Cobros → Cajas</button> : "Se crean en Cobros → Cajas."}</p> : null}
           </div>
 
+          <div className="tes-revisar">
+            <h3>Para revisar hoy</h3>
+            {extras.loading && !extras.data ? <p className="muted small">Buscando…</p> : !t.revisar.length ? <p className="muted small">Nada para revisar hoy.</p> : (
+              <ul>{t.revisar.slice(0, 6).map((item) => (
+                <li key={item.texto} className={`is-${item.tono}`}>
+                  <span className="tes-dot" aria-hidden="true" />
+                  <span className="tes-revisar-txt">{item.texto}{item.monto != null ? <strong> {montoMoneda(item.monto, item.moneda)}</strong> : null}</span>
+                  {ir(item.tab) ? <button type="button" className="link-button" onClick={ir(item.tab)}>Ver</button> : null}
+                </li>
+              ))}</ul>
+            )}
+            {extras.data?.errores?.length ? <p className="muted small">No se pudo leer: {extras.data.errores.map((e) => e.split(":")[0]).join(", ")}.</p> : null}
+          </div>
+
           {grupos.map((grupo) => (
             <div key={grupo.id} className="tes-grupo">
               <h3>{grupo.label}<TotalesGrupo total={grupo.total} /></h3>
@@ -227,19 +241,6 @@ export function GerenciaTesoreria({ supabase = null, today = arToday(), onOpenCo
             </div>
           ))}
 
-          <div className="tes-revisar">
-            <h3>Para revisar hoy</h3>
-            {extras.loading && !extras.data ? <p className="muted small">Buscando…</p> : !t.revisar.length ? <p className="muted small">Nada para revisar hoy.</p> : (
-              <ul>{t.revisar.slice(0, 6).map((item) => (
-                <li key={item.texto} className={`is-${item.tono}`}>
-                  <span className="tes-dot" aria-hidden="true" />
-                  <span className="tes-revisar-txt">{item.texto}{item.monto != null ? <strong> {montoMoneda(item.monto, item.moneda)}</strong> : null}</span>
-                  {ir(item.tab) ? <button type="button" className="link-button" onClick={ir(item.tab)}>Ver</button> : null}
-                </li>
-              ))}</ul>
-            )}
-            {extras.data?.errores?.length ? <p className="muted small">No se pudo leer: {extras.data.errores.map((e) => e.split(":")[0]).join(", ")}.</p> : null}
-          </div>
         </>
       )}
     </section>

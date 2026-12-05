@@ -48,7 +48,7 @@ function Mastin({ db, user }) {
       <Aviso aviso={aviso} />
       {datos.loading && !datos.data ? <p className="muted">Cargando…</p> : datos.error ? <p className="recibos-error">No se pudo leer: {datos.error}</p> : !visibles.length ? <p className="muted">No hay comprobantes confirmados en cuentas de MASTIN en esas fechas.</p> : <>
         <div className="table-scroll"><table className="billing-table">
-          <thead><tr><th>Fecha</th><th>Cliente</th><th>Forma</th><th>Banco</th><th>Ref.</th><th className="num">Importe</th></tr></thead>
+          <thead><tr><th scope="col">Fecha</th><th scope="col">Cliente</th><th scope="col">Forma</th><th scope="col">Banco</th><th scope="col">Ref.</th><th scope="col" className="num">Importe</th></tr></thead>
           <tbody>{visibles.map((x) => <tr key={x.id} className={x.liquidado ? "is-inactiva" : ""}><td data-label="Fecha">{dia(x.fecha)}</td><td data-label="Cliente">{x.cliente}{x.liquidado ? <span className="muted small"> · liquidado</span> : null}</td><td data-label="Forma" className="small">{x.medio || "—"}</td><td data-label="Banco" className="small">{x.banco || "—"}</td><td data-label="Ref." className="small">{x.referencia || "—"}</td><td data-label="Importe" className="num">{ars(x.importe)}</td></tr>)}</tbody>
         </table></div>
         <p><b>A liquidar: {ars(aLiquidar.total)}</b> <span className="muted small">({aLiquidar.items.length} comprobantes)</span></p>
@@ -104,7 +104,7 @@ function Sercob({ db, user }) {
       <Aviso aviso={aviso} />
       {datos.loading && !datos.data ? <p className="muted">Cargando…</p> : datos.error ? <p className="recibos-error">No se pudo leer: {datos.error}</p> : !lista.length ? <p className="muted">No hay comprobantes en esa lista.</p> : (
         <div className="table-scroll"><table className="billing-table">
-          <thead><tr><th>Fecha</th><th>Cliente</th><th>Aviso</th><th className="num">Importe</th><th className="num">Falta</th><th /></tr></thead>
+          <thead><tr><th scope="col">Fecha</th><th scope="col">Cliente</th><th scope="col">Aviso</th><th scope="col" className="num">Importe</th><th scope="col" className="num">Falta</th><th scope="col"><span className="visually-hidden">Acciones</span></th></tr></thead>
           <tbody>{lista.map((p) => (
             <tr key={p.id}>
               <td data-label="Fecha">{dia(p.fecha_operacion)}</td>

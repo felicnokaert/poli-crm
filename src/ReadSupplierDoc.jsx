@@ -103,7 +103,7 @@ export default function ReadSupplierDoc({ supabase, costsVisible = false, onCrea
           {reading.notes && <p className="muted small">Nota de la IA: {reading.notes}</p>}
           {state.items.length === 0 ? <p className="muted">No encontró productos en el documento.</p> : (
             <div className="table-scroll"><table className="billing-table">
-              <thead><tr><th></th><th>Producto</th><th className="num">Cantidad</th>{costsVisible && <th className="num">Costo unit.</th>}<th>Catálogo</th></tr></thead>
+              <thead><tr><th scope="col"><span className="visually-hidden">Elegir</span></th><th scope="col">Producto</th><th scope="col" className="num">Cantidad</th>{costsVisible && <th scope="col" className="num">Costo unit.</th>}<th scope="col">Catálogo</th></tr></thead>
               <tbody>{state.items.map((item, index) => (
                 <tr key={index}>
                   <td><input type="checkbox" checked={state.picked.has(index)} onChange={() => toggle(index)} aria-label={`Incluir ${item.name}`} /></td>

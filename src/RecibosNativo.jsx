@@ -146,7 +146,7 @@ function Pagos({ client }) {
       <Status state={state}>
         {pagos.length === 0 ? <p className="muted">No hay pagos en ese estado.</p> : (
           <div className="table-scroll"><table className="billing-table">
-            <thead><tr><th>Fecha</th><th>Cliente</th><th>Forma</th><th>Empresa</th><th>Estado</th><th className="num">Importe</th></tr></thead>
+            <thead><tr><th scope="col">Fecha</th><th scope="col">Cliente</th><th scope="col">Forma</th><th scope="col">Empresa</th><th scope="col">Estado</th><th scope="col" className="num">Importe</th></tr></thead>
             <tbody>{pagos.map((row) => (
               <tr key={row.id}>
                 <td data-label="Fecha">{day(row.fecha_operacion)}</td>

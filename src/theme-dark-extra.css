@@ -416,3 +416,9 @@
   :root:not([data-theme="light"]) .ger-canal-bar, :root:not([data-theme="light"]) .gerencia-goal-bar { background: #26262a; }
   :root:not([data-theme="light"]) .ger-tree-units { border-left-color: #34343a; }
 }
+
+/* 7/12 (revisión Administración): pestaña elegida de Compras legible en oscuro (rojo sobre gris daba 3,9:1). */
+:root[data-theme="dark"] .purchase-view.selected { color: #ff8a8f; border-color: #ff8a8f; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .purchase-view.selected { color: #ff8a8f; border-color: #ff8a8f; }
+}

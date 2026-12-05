@@ -102,7 +102,7 @@ function Movimientos({ db, caja, onChange }) {
       <Aviso aviso={aviso} />
       {lista.loading && !lista.data ? <p className="muted">Cargando…</p> : !(lista.data?.movimientos || []).length ? <p className="muted small">Sin movimientos todavía.</p> : (
         <div className="table-scroll"><table className="billing-table">
-          <thead><tr><th>Fecha</th><th>Concepto</th><th>Detalle</th><th className="num">Importe</th><th /></tr></thead>
+          <thead><tr><th scope="col">Fecha</th><th scope="col">Concepto</th><th scope="col">Detalle</th><th scope="col" className="num">Importe</th><th scope="col"><span className="visually-hidden">Acciones</span></th></tr></thead>
           <tbody>{lista.data.movimientos.map((m) => (
             <tr key={m.id}>
               <td data-label="Fecha">{dia(m.fecha)}</td>
@@ -147,8 +147,8 @@ export function CobrosCajas({ client }) {
           : cajas.length === 0 ? <p className="muted">Todavía no hay cajas. Creá las de efectivo (mostrador de Villa Domínico y Mar del Plata), las de dólares y una por cada banco con su saldo de hoy.</p>
             : <>
               <div className="metric-grid">
-                <article className="metric-card"><span>En pesos</span><strong>{plata(totArs, "ARS")}</strong><small>cajas activas</small></article>
-                {totUsd !== 0 && <article className="metric-card"><span>En dólares</span><strong>{plata(totUsd, "USD")}</strong><small>cajas activas</small></article>}
+                <article className="metric-card"><span>En pesos</span><strong>{plata(totArs, "ARS")}</strong><small>suma de las cajas activas</small></article>
+                {totUsd !== 0 && <article className="metric-card"><span>En dólares</span><strong>{plata(totUsd, "USD")}</strong><small>suma de las cajas activas</small></article>}
               </div>
               <div className="recibos-pagos">
                 {cajas.map((c) => {
@@ -224,7 +224,7 @@ export function CobrosSalidas({ client }) {
       {res.conceptos.length > 0 && <ul className="recibos-formas small cobros-conceptos">{res.conceptos.map((c) => <li key={c.concepto}><span>{c.nombre} <span className="muted">· {c.cantidad} {c.cantidad === 1 ? "salida" : "salidas"}</span></span><span>{plata(c.ars, "ARS")}{c.usd ? ` + ${plata(c.usd, "USD")}` : ""}</span></li>)}</ul>}
       {salidas.loading && !salidas.data ? <p className="muted">Cargando…</p> : salidas.error ? <p className="recibos-error">No se pudo leer: {salidas.error}</p> : !(salidas.data || []).length ? <p className="muted">Sin salidas en ese mes.</p> : (
         <div className="table-scroll"><table className="billing-table">
-          <thead><tr><th>Fecha</th><th>Caja</th><th>Concepto</th><th>A quién</th><th className="num">Importe</th><th /></tr></thead>
+          <thead><tr><th scope="col">Fecha</th><th scope="col">Caja</th><th scope="col">Concepto</th><th scope="col">A quién</th><th scope="col" className="num">Importe</th><th scope="col"><span className="visually-hidden">Acciones</span></th></tr></thead>
           <tbody>{salidas.data.map((m) => (
             <tr key={m.id}>
               <td data-label="Fecha">{dia(m.fecha)}</td>

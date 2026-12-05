@@ -15,6 +15,7 @@ import { assignmentsMap } from "./gerencia-vendedores.mjs";
 import { loadTesoreriaExtras } from "./gerencia-data.js";
 import { AGING_SERCOB, tesoreriaHoy } from "./tesoreria.mjs";
 import { TesoreriaInversiones } from "./TesoreriaInversiones.jsx";
+import { TesoreriaInformes } from "./TesoreriaInformes.jsx";
 import { CajaProyeccion } from "./CajaProyeccion.jsx";
 import { STALE_DAYS, plural } from "./client-balances.mjs";
 import { BalanceList, SaldosCorteNote } from "./BalanceDetail.jsx";
@@ -203,7 +204,7 @@ function CajaFila({ caja, abierta, onToggle }) {
   );
 }
 
-export function GerenciaTesoreria({ supabase = null, today = arToday(), onOpenCobros = null, inversionesFetcher = undefined, proyeccionFetcher = undefined }) {
+export function GerenciaTesoreria({ supabase = null, today = arToday(), onOpenCobros = null, inversionesFetcher = undefined, proyeccionFetcher = undefined, informesFetcher = undefined }) {
   const cajas = useRecibos("cajas", {}, Boolean(supabase), supabase || undefined);
   const extras = useLoad(supabase ? () => loadTesoreriaExtras(supabase, today) : null, [supabase, today]);
   const [enDolares, setEnDolares] = useState(false);
@@ -258,6 +259,9 @@ export function GerenciaTesoreria({ supabase = null, today = arToday(), onOpenCo
             )}
             {extras.data?.errores?.length ? <p className="muted small">No se pudo leer: {extras.data.errores.map((e) => e.split(":")[0]).join(", ")}.</p> : null}
           </div>
+
+          {/* 07/12: los tres informes de los lunes (tenencias y cheques, saldos P8, MAS TIN); administradores y Gerencia. */}
+          <TesoreriaInformes fetcher={informesFetcher} />
 
           {/* 07/12: proyección de caja a 13 semanas (solo administradores y Gerencia; el servidor decide). */}
           <CajaProyeccion fetcher={proyeccionFetcher} />

@@ -2,6 +2,7 @@
 // Solo números agregados y lo necesario: nombres de empresas clientes sí (son datos del negocio), datos de personas no.
 // RRHH: solo conteos por sector (nunca nombres, sueldos ni fechas de nacimiento).
 import { compNetUsd } from './gerencia-vendedores.mjs';
+import { NO_COMERCIALES } from './commissions.mjs';
 import { clientBalances } from './client-balances.mjs';
 import { AGENT_BY_ID } from './agent-desk.mjs';
 
@@ -28,7 +29,11 @@ export function salesSection(comps = [], { today, names = {} } = {}) {
     if (!value) continue;
     const recent = date >= cut;
     if (recent) now += value; else before += value;
-    const vendor = names[String(comp.vendedor || '')] || (comp.vendedor ? `vendedor ${comp.vendedor}` : 'sin vendedor');
+    // 5/12: quien factura POLIOCHO 0003 (18003) o administración (27102) NO es vendedor: son ventas de varios comerciales
+    // todavía sin asignar (cliente_vendedores). Se rotula así para que la mesa no lo trate como «un vendedor que concentra».
+    const id = String(comp.vendedor || '');
+    const vendor = NO_COMERCIALES.has(id) ? 'Facturado por administración / POLIOCHO 0003 (ventas de varios comerciales, sin asignar)'
+      : names[id] || (comp.vendedor ? `vendedor ${comp.vendedor}` : 'sin vendedor asignado');
     const row = byVendor.get(vendor) || { now: 0, before: 0 };
     row[recent ? 'now' : 'before'] += value;
     byVendor.set(vendor, row);

@@ -5458,3 +5458,19 @@ main .recibos-bandeja .billetes-btn, .billetes-btn { min-width: 48px; width: 48p
 .metrics-grid .metric-value small { display: inline; margin: 0; color: var(--color-text-gray); font-weight: 500; }
 .metrics-grid ul { margin: 6px 0 0; padding-left: 18px; color: var(--color-text-secondary); font-size: var(--fs-xs); line-height: 1.45; }
 .metrics-grid li + li { margin-top: 3px; }
+
+/* 7/12 Stock → Conciliar (src/StockConciliar.jsx) */
+.stock-row.stock-row-conciliar { grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, .8fr)) minmax(0, 1.3fr) minmax(0, .9fr) 110px; }
+.stock-conciliar-detail { grid-column: 1 / -1; display: grid; gap: 6px; background: var(--color-bg-soft); border-radius: var(--radius-sm); padding: 10px 12px; }
+.stock-conciliar-detail p { margin: 0; }
+.stock-conciliar-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.stock-conciliar-actions input { flex: 1 1 200px; min-width: 0; }
+.stock-conciliar-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.stock-conciliar-kpis > div { display: grid; gap: 2px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 10px 12px; background: var(--color-white); }
+.stock-conciliar-kpis strong { font-size: 1.35rem; }
+.stock-conciliar-weeks { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: var(--fs-xs); }
+.stock-conciliar-help summary { cursor: pointer; font-weight: 700; }
+@media (max-width: 760px) {
+  .stock-row.stock-row-conciliar { grid-template-columns: 1fr 1fr; }
+  .stock-row.stock-row-conciliar .stock-conciliar-more { grid-column: 1 / -1; }
+}

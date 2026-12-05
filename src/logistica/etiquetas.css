@@ -399,3 +399,11 @@
 .etq-cam-x, .etq-res-x { position: absolute; top: 8px; right: 8px; z-index: 3; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 22px; line-height: 44px; text-align: center; cursor: pointer; padding: 0; }
 .etq-res { position: relative; }
 .etq-res-x { background: rgba(0,0,0,.25); width: 36px; height: 36px; line-height: 36px; font-size: 18px; }
+
+/* ===== 7/12 Revisión de depósito: toques más grandes en el celular (operarios con guantes) ===== */
+@media (max-width: 760px) {
+  .dev-foto button { width: 36px; height: 36px; top: -10px; right: -10px; font-size: 20px; }
+  .etq-corte button { width: 32px; height: 32px; }
+  .rec-casos summary, .rec-causa.rec-filtro, .etq-masivo > summary { min-height: 44px; }
+  .etq-res-x { width: 44px; height: 44px; line-height: 44px; }
+}

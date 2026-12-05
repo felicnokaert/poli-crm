@@ -51,7 +51,7 @@ export function Expedicion() {
     if (!CON_SUBIR) return
     try { const archivos = await listarSinAsignar(); setSinAsig({ archivos, cargando: false, error: null }) } catch (e) { setSinAsig((x) => ({ ...x, cargando: false, error: mensajeError(e) })) }
   }
-  useEffect(() => { void cargarSinAsig(); const t = setInterval(() => void cargarSinAsig(), 60000); return () => clearInterval(t) }, [])
+  useEffect(() => { void cargarSinAsig(); const t = setInterval(() => { if (!document.hidden) void cargarSinAsig() }, 60000); return () => clearInterval(t) }, [])
   async function recargarTodo() { await Promise.all([recargar(), cargarSinAsig()]) }
 
   const [filtroDep, setFiltroDep, porDeposito] = useFiltroDeposito() // PARCHE CONTEO

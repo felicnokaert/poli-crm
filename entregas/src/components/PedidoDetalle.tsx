@@ -444,6 +444,7 @@ function Historial({ pedido, eventos, onComentado }: { pedido: Pedido; eventos: 
       <div className="comentar">
         <textarea
           className="control"
+          aria-label="Comentario del pedido"
           placeholder="Escribí una consulta o novedad (reemplaza el ida y vuelta del grupo)…"
           value={texto}
           onChange={(e) => setTexto(e.target.value)}

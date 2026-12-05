@@ -57,7 +57,7 @@ export default function Devoluciones({ avisar, inicial }) {
   const [resolver, setResolver] = useState(null);
 
   const recargar = useCallback(async () => { try { setLista(await cargarDev()); } catch (e) { setLista((l) => l || []); } }, []);
-  useEffect(() => { recargar(); const t = setInterval(recargar, 20000); return () => clearInterval(t); }, [recargar]);
+  useEffect(() => { recargar(); const t = setInterval(() => { if (!document.hidden) recargar(); }, 20000); return () => clearInterval(t); }, [recargar]); // 7/12: no consulta con la pantalla apagada
 
   const buscar = useCallback(async (texto, origen) => {
     const n = numeroEtiqueta(texto);

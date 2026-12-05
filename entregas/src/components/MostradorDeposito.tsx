@@ -28,13 +28,22 @@ export function MostradorDeposito() {
   }, [version, disponible, tick])
   useEffect(() => {
     if (!disponible) return
-    const t = setInterval(() => setTick((x) => x + 1), 60000)
+    // 7/12 (revisión): con la pantalla apagada o en otra pestaña no consulta; al volver refresca solo (datos sube `version`).
+    const t = setInterval(() => { if (!document.hidden) setTick((x) => x + 1) }, 60000)
     return () => clearInterval(t)
   }, [disponible])
+  // Los que se contestaron en esta pantalla siguen arriba (con su «enviado»); los respondidos antes, plegados.
+  const [recien, setRecien] = useState<Set<string>>(() => new Set())
 
   if (!disponible || !pedidos || pedidos.length === 0) return null
   const lista = ordenarMostrador(pedidos)
   const pendientes = lista.filter((p) => p.estado === 'pendiente').length
+  const arriba = lista.filter((p) => p.estado === 'pendiente' || recien.has(p.id))
+  const plegados = lista.filter((p) => !(p.estado === 'pendiente' || recien.has(p.id)))
+  const alResponder = (nuevo: PedidoMostrador) => {
+    setRecien((s) => new Set(s).add(nuevo.id))
+    setPedidos((xs) => (xs ?? []).map((x) => (x.id === nuevo.id ? nuevo : x)))
+  }
 
   return (
     <section className="panel mostrador-dep" aria-label="Pedidos de mostrador">
@@ -42,9 +51,19 @@ export function MostradorDeposito() {
         <h2><ClipboardList size={16} /> Pedidos de mostrador {pendientes ? <span className="mostrador-dep-cuenta">{pendientes}</span> : null}</h2>
         <span className="muted small">Mar del Plata · revisá y contestá «Todo ok» o «Faltantes»</span>
       </div>
-      <div className="mostrador-dep-lista">
-        {lista.map((p) => <TarjetaMostrador key={p.id} p={p} onListo={(nuevo) => setPedidos((xs) => (xs ?? []).map((x) => (x.id === nuevo.id ? nuevo : x)))} />)}
-      </div>
+      {arriba.length > 0 && (
+        <div className="mostrador-dep-lista">
+          {arriba.map((p) => <TarjetaMostrador key={p.id} p={p} onListo={alResponder} />)}
+        </div>
+      )}
+      {plegados.length > 0 && (
+        <details className="mostrador-dep-respondidos">
+          <summary>Ya respondidos ({plegados.length})</summary>
+          <div className="mostrador-dep-lista">
+            {plegados.map((p) => <TarjetaMostrador key={p.id} p={p} onListo={alResponder} />)}
+          </div>
+        </details>
+      )}
     </section>
   )
 }

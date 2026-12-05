@@ -8,7 +8,7 @@ import { useLiveTables } from "./hooks/useLiveTables.js";
 import { loadReplyKnowledge } from "./reply-knowledge.mjs";
 import { MAX_ANSWER, PENDING_TABLE, ago, answerProblems, filterQuestions, isLate, listingUrl } from "./ml-question-rules.mjs";
 import { listingContext } from "./assistant-answer.mjs";
-import { draftWarnings, repeatedAnswer, suggestionPrompt } from "./ml-question-suggest.mjs";
+import { draftWarnings, editedMuch, repeatedAnswer, suggestionFeedback, suggestionPrompt } from "./ml-question-suggest.mjs";
 import { loadSuggestionData } from "./ml-question-data.js";
 import { MlQuestionsHistory } from "./MlQuestionsHistory.jsx";
 
@@ -18,7 +18,6 @@ import { MlQuestionsHistory } from "./MlQuestionsHistory.jsx";
 // «Responder», que la manda a Mercado Libre con la cuenta dueña (lib/ml-questions.mjs). Al responder desaparece de la
 // lista y de la campanita. Nada se manda solo.
 
-const money = (value, currency) => (typeof value === "number" ? value.toLocaleString("es-AR", { style: "currency", currency: currency || "ARS", maximumFractionDigits: 0 }) : "");
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" });
 
 async function readJson(response) {
@@ -30,24 +29,30 @@ async function readJson(response) {
  * publicación o en el mismo SKU), al instante y sin IA. Si no hay (o la descartaron), Poli redacta con lo ya respondido,
  * la ficha técnica, la publicación y el envío (src/ml-question-suggest.mjs).
  */
-async function buildSuggestion({ supabase, session, row, item, skipRepeated }) {
+async function buildSuggestion({ supabase, session, row, item, skipRepeated, rejected = [] }) {
   const data = await loadSuggestionData(supabase, row, item);
   if (!skipRepeated) {
     const repeated = repeatedAnswer(row.question, { sameItem: data.sameItem, sameProduct: data.sameProduct });
-    if (repeated) return { source: "repetida", text: repeated.text.slice(0, MAX_ANSWER), count: repeated.count, scope: repeated.scope, review: "", warnings: draftWarnings(repeated.text, row.question) };
+    if (repeated) return { source: "repetida", text: repeated.text.slice(0, MAX_ANSWER), count: repeated.count, scope: repeated.scope, review: "", warnings: draftWarnings(repeated.text, row.question, data.item) };
   }
   let knowledge = "";
   try { knowledge = await loadReplyKnowledge(supabase, `${row.question} ${data.item?.title || ""}`); } catch { knowledge = ""; }
-  const context = suggestionPrompt({ item: data.item, question: row.question, sameItem: data.sameItem, sameProduct: data.sameProduct, ficha: data.ficha, listing: listingContext({ ...data.item, title: "" }), knowledge });
+  const context = suggestionPrompt({ item: data.item, question: row.question, sameItem: data.sameItem, sameProduct: data.sameProduct, ficha: data.ficha, listing: listingContext({ ...data.item, title: "" }), knowledge, rejected });
   const response = await adminFetch({ action: "assistant", mode: "ml-pregunta", question: row.question, contextParts: [{ module: "mercadolibre", text: context }], today: today() }, session?.access_token);
   const result = await readJson(response);
   if (!response.ok || !result.ok) throw new Error(result.error || "No se pudo sugerir una respuesta.");
   const text = String(result.draft || "").trim().slice(0, MAX_ANSWER);
   if (!text) throw new Error("Poli no devolvió una respuesta. Probá de nuevo.");
-  return { source: "ia", text, review: result.review || "", warnings: draftWarnings(text, row.question), ficha: data.ficha?.title || "" };
+  return { source: "ia", text, review: result.review || "", warnings: draftWarnings(text, row.question, data.item), ficha: data.ficha?.title || "" };
 }
 
-/** Cuadro con la sugerencia: «Usar» la copia al cuadro de respuesta, «Descartar» la cierra. */
+/** «Usar» / «No usar» quedan en assistant_feedback para que Poli aprenda. Si falla, no frena nada. */
+async function recordFeedback(supabase, payload) {
+  if (!supabase?.from) return;
+  try { await supabase.from("assistant_feedback").insert(suggestionFeedback(payload)); } catch { /* sin conexión: no se anota */ }
+}
+
+/** Cuadro con la sugerencia: «Usar» la copia al cuadro de respuesta, «No usar» la cierra (y Poli lo anota). */
 function SuggestionBox({ suggestion, onUse, onDiscard }) {
   const repeated = suggestion.source === "repetida";
   return (
@@ -60,18 +65,44 @@ function SuggestionBox({ suggestion, onUse, onDiscard }) {
       <p className="ml-q-suggestion-text">{suggestion.text}</p>
       {suggestion.review && <p className="ml-q-review"><strong>Para revisar:</strong> {suggestion.review}</p>}
       {(suggestion.warnings || []).map((warning) => <p key={warning} className="ml-q-review">{warning}</p>)}
+      <p className="muted small ml-q-learn">Lo que elijas le enseña a Poli qué sirve.</p>
       <div className="ml-q-suggestion-actions">
         <button type="button" className="primary" onClick={onUse}><Check size={15} /> Usar</button>
-        <button type="button" className="secondary" onClick={onDiscard}><X size={15} /> Descartar</button>
+        <button type="button" className="secondary" onClick={onDiscard}><X size={15} /> No usar</button>
       </div>
     </div>
   );
+}
+
+/**
+ * 5/12 (Felipe: «en vez del precio, un botón para ir a la publicación con nombre y SKU»): la publicación es un botón
+ * grande que abre Mercado Libre en otra pestaña, con foto, nombre y SKU.
+ */
+export function ListingButton({ item, row, link }) {
+  const title = item?.title || row?.item_id || "Publicación";
+  const body = (
+    <>
+      {item?.thumbnail ? <img src={item.thumbnail} alt="" width="56" height="56" loading="lazy" /> : <span className="ml-q-noimg" aria-hidden="true"><MessageCircleQuestion size={22} /></span>}
+      <span className="ml-q-item-text">
+        <strong>{title}</strong>
+        <span className="ml-q-go-line">
+          {item?.sku ? <span className="ml-q-sku">SKU {item.sku}</span> : item ? <span className="badge warn">Sin SKU</span> : null}
+          {link && <span className="ml-q-open"><ExternalLink size={13} /> Ir a la publicación</span>}
+        </span>
+      </span>
+    </>
+  );
+  return link
+    ? <a className="ml-q-item ml-q-go" href={link} target="_blank" rel="noreferrer" aria-label={`Ir a la publicación: ${title}${item?.sku ? `, SKU ${item.sku}` : ""} (abre Mercado Libre)`}>{body}</a>
+    : <div className="ml-q-item">{body}</div>;
 }
 
 export function QuestionCard({ row, item, nickname, supabase, session, onAnswered }) {
   const [text, setText] = useState("");
   const [suggestion, setSuggestion] = useState(null);
   const [skipRepeated, setSkipRepeated] = useState(false);
+  const [rejected, setRejected] = useState([]);
+  const [used, setUsed] = useState(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const problems = text.trim() ? answerProblems(text) : [];
@@ -82,7 +113,7 @@ export function QuestionCard({ row, item, nickname, supabase, session, onAnswere
     setBusy("sugerir");
     setError("");
     try {
-      setSuggestion(await buildSuggestion({ supabase, session, row, item, skipRepeated }));
+      setSuggestion(await buildSuggestion({ supabase, session, row, item, skipRepeated, rejected }));
     } catch (suggestError) {
       setError(suggestError.message || "No se pudo sugerir una respuesta.");
     }
@@ -91,13 +122,16 @@ export function QuestionCard({ row, item, nickname, supabase, session, onAnswere
 
   function applySuggestion() {
     setText(suggestion.text);
+    setUsed(suggestion);
     setSuggestion(null);
     setError("");
   }
 
-  // Descartar una «ya usada» hace que el próximo «Sugerir» le pida a Poli una nueva.
+  // «No usar»: queda anotado y el próximo «Sugerir» no la repite (si era una «ya usada», le pide a Poli una nueva).
   function discardSuggestion() {
     if (suggestion?.source === "repetida") setSkipRepeated(true);
+    if (suggestion?.text) setRejected((list) => [...list, suggestion.text].slice(-3));
+    recordFeedback(supabase, { question: row.question, item, suggestion, vote: "no-usada" });
     setSuggestion(null);
   }
 
@@ -111,6 +145,8 @@ export function QuestionCard({ row, item, nickname, supabase, session, onAnswere
       const result = await readJson(response);
       if (response.status === 409 && result.answered) { onAnswered(row.id, result.error); return; }
       if (!response.ok || !result.ok) throw new Error(result.error || "No se pudo responder.");
+      // Aprendizaje: la sugerencia se usó tal cual (+1) o se cambió bastante antes de mandarla (−1, con las dos).
+      if (used) recordFeedback(supabase, { question: row.question, item, suggestion: used, vote: editedMuch(used.text, text) ? "editada" : "usada", sent: text.trim() });
       onAnswered(row.id, "");
     } catch (sendError) {
       setError(sendError.message || "No se pudo responder.");
@@ -121,20 +157,12 @@ export function QuestionCard({ row, item, nickname, supabase, session, onAnswere
   const counterClass = text.trim().length > MAX_ANSWER ? "ml-q-count over" : "ml-q-count";
   return (
     <li className={`ml-q-card${late ? " late" : ""}`}>
-      <div className="ml-q-item">
-        {item?.thumbnail ? <img src={item.thumbnail} alt="" width="56" height="56" loading="lazy" /> : <span className="ml-q-noimg" aria-hidden="true"><MessageCircleQuestion size={22} /></span>}
-        <div className="ml-q-item-text">
-          {link ? <a href={link} target="_blank" rel="noreferrer"><strong>{item?.title || row.item_id}</strong></a> : <strong>{item?.title || row.item_id || "Publicación"}</strong>}
-          <span className="ml-q-meta">
-            <AccountTag name={nickname[row.seller_id] || row.seller_id} />
-            {item?.sku ? <span className="ml-q-sku">SKU {item.sku}</span> : item ? <span className="badge warn">Sin SKU</span> : null}
-            {link && <a className="ml-q-open" href={link} target="_blank" rel="noreferrer"><ExternalLink size={13} /> Ver publicación</a>}
-            {money(item?.price, item?.currency) && <span>{money(item.price, item.currency)}</span>}
-            {typeof item?.available_quantity === "number" && <span>Stock {item.available_quantity}</span>}
-            {item?.status && item.status !== "active" && <span className="badge warn">{item.status === "paused" ? "Pausada" : item.status}</span>}
-          </span>
-        </div>
-      </div>
+      <ListingButton item={item} row={row} link={link} />
+      <span className="ml-q-meta">
+        <AccountTag name={nickname[row.seller_id] || row.seller_id} />
+        {typeof item?.available_quantity === "number" && <span>Stock {item.available_quantity}</span>}
+        {item?.status && item.status !== "active" && <span className="badge warn">{item.status === "paused" ? "Pausada" : item.status}</span>}
+      </span>
       <div className="ml-q-question">
         <p>{row.question}</p>
         <small className={late ? "ml-q-late" : "muted"}>{ago(row.asked_at) || "sin fecha"}{late ? " · más de 24 h sin respuesta" : ""}</small>

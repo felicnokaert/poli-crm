@@ -64,6 +64,7 @@ const MlProfit = lazyNamed(() => import("./MlEconomics.jsx"), "MlProfit", { prel
 const Radar = lazyNamed(() => import("./Radar.jsx"), "Radar", { preload: false });
 const RadarResumen = lazyNamed(() => import("./Radar.jsx"), "RadarResumen", { preload: false });
 const GerenciaEquipo = lazyNamed(() => import("./GerenciaEquipo.jsx"), "GerenciaEquipo", { preload: false });
+const GerenciaClientes = lazyNamed(() => import("./GerenciaClientes.jsx"), "GerenciaClientes", { preload: false });
 const PriceAdmin = lazyNamed(() => import("./PriceAdmin.jsx"), "PriceAdmin", { preload: false });
 const ProductRanking = lazyNamed(() => import("./ProductRanking.jsx"), "ProductRanking", { preload: false });
 const ShopifyBoard = lazyNamed(() => import("./ShopifyBoard"), "ShopifyBoard", { preload: false });
@@ -153,10 +154,12 @@ import { useOpsAlerts } from "./hooks/useOpsAlerts.js";
 import { useEntregasEvents } from "./hooks/useEntregasEvents.js";
 import { useReclamosRecientes } from "./hooks/useReclamosRecientes.js";
 import { useMlPendingQuestions } from "./hooks/useMlPendingQuestions.js";
+import { useMostradorPending } from "./hooks/useMostradorPending.js";
+import { useNotifySounds } from "./hooks/useNotifySounds.js";
 import { questionNews } from "./ml-question-rules.mjs";
 import { useStockMinimo } from "./hooks/useStockMinimo.js";
 import { abrirStockFiltro } from "./BajoMinimoResumen.jsx";
-import { applyPrefs, cleanPrefs, entregasNews, reclamosNews, shopifyOrderNews, stockMinimoNews } from "./notification-prefs.mjs";
+import { applyPrefs, cleanPrefs, entregasNews, reclamosNews, shopifyOrderNews, stockMinimoNews, mostradorNews } from "./notification-prefs.mjs";
 import { useShopifyOrderEvents } from "./hooks/useShopifyOrderEvents.js";
 import { adminFetch } from "./admin-api.mjs";
 import { EntregasEmbed } from "./MaquetaFrame.jsx";
@@ -447,7 +450,7 @@ export default function App() {
   const clientsWithoutEmail = useMemo(() => myClientsWithoutEmail(data.clients || []).length, [data.clients]);
   const clientsWithoutPhone = useMemo(() => (data.clients || []).filter((client) => client && !client.deleted && !client.archived && !String(client.phone || client.whatsapp || '').replace(/\D/g, '') && !(client.contacts || []).some((contact) => String(contact?.phone || '').replace(/\D/g, ''))).length, [data.clients]);
   // 30/11: cada uno elige qué avisos recibe (data.notificationPrefs); de Entregas, sus pedidos o todos.
-  const notifyPrefs = useMemo(() => cleanPrefs(data.notificationPrefs), [data.notificationPrefs]);
+  const notifyPrefs = useMemo(() => cleanPrefs(data.notificationPrefs, { entregasDefault: isExpedition ? "todos" : "mios" }), [data.notificationPrefs, isExpedition]);
   const entregasEvents = useEntregasEvents(onlineConfigured && session ? supabase : null, accessAllows(previewAccess, "entregas") && !notifyPrefs.off.includes("Entregas"));
   // 02/12: avisos de «Pedidos con problemas» a quien ve Etiquetas → Reclamos (nunca a Expedición ni a los preparadores).
   const veReclamos = !isExpedition && accessAllows(previewAccess, "etiquetas", "Reclamos");
@@ -463,7 +466,12 @@ export default function App() {
   // 05/12 (Felipe): pedidos trabados de Entregas (crm_alerts entregas-*) → Diego (depósito), expedición y administradores.
   const veTrabados = isExpedition || ["admin", "deposito", "expedicion"].includes(previewAccess.role || "admin");
   const bajosMinimo = useStockMinimo(onlineConfigured && session ? supabase : null, veMinimos);
-  const notificationItems = useMemo(() => applyPrefs(buildNotifications({ tasks: data.tasks || [], alerts: opsAlerts || [], reports: teamReports, noEmail: clientAlertsRole ? clientsWithoutEmail : 0, noPhone: clientAlertsRole ? clientsWithoutPhone : 0, today: today(), allows: (module) => accessAllows(previewAccess, module), entregasTrabados: veTrabados, extra: [...entregasNews(entregasEvents, { email: signedEmail, userId: session?.user?.id || "", scope: notifyPrefs.entregas }), ...(veReclamos ? reclamosNews(reclamosRows) : []), ...(vePreguntasMl ? questionNews(mlPending.rows, { nickname: mlPending.nickname }) : []), ...(veShopify ? shopifyOrderNews(shopifyOrderEvents) : []), ...(veMinimos ? stockMinimoNews(bajosMinimo, today()) : [])] }), notifyPrefs), [data.tasks, opsAlerts, teamReports, previewAccess, clientsWithoutEmail, clientsWithoutPhone, clientAlertsRole, entregasEvents, signedEmail, notifyPrefs, veReclamos, reclamosRows, vePreguntasMl, mlPending, veShopify, shopifyOrderEvents, veMinimos, bajosMinimo, veTrabados]);
+  // 05/12 (Felipe): pedidos de Mostrador sin responder → depósito y expedición (Braian) y administradores. La base decide qué filas ve.
+  const veMostradorAviso = isExpedition || ["admin", "deposito", "expedicion"].includes(previewAccess.role || "admin");
+  const mostradorPendientes = useMostradorPending(onlineConfigured && session ? supabase : null, veMostradorAviso && !notifyPrefs.off.includes("Mostrador"));
+  const notificationItems = useMemo(() => applyPrefs(buildNotifications({ tasks: data.tasks || [], alerts: opsAlerts || [], reports: teamReports, noEmail: clientAlertsRole ? clientsWithoutEmail : 0, noPhone: clientAlertsRole ? clientsWithoutPhone : 0, today: today(), allows: (module) => accessAllows(previewAccess, module), entregasTrabados: veTrabados, extra: [...entregasNews(entregasEvents, { email: signedEmail, userId: session?.user?.id || "", scope: notifyPrefs.entregas }), ...(veReclamos ? reclamosNews(reclamosRows) : []), ...(vePreguntasMl ? questionNews(mlPending.rows, { nickname: mlPending.nickname }) : []), ...(veShopify ? shopifyOrderNews(shopifyOrderEvents) : []), ...(veMinimos ? stockMinimoNews(bajosMinimo, today()) : []), ...(veMostradorAviso ? mostradorNews(mostradorPendientes) : [])] }), notifyPrefs), [data.tasks, opsAlerts, teamReports, previewAccess, clientsWithoutEmail, clientsWithoutPhone, clientAlertsRole, entregasEvents, signedEmail, notifyPrefs, veReclamos, reclamosRows, vePreguntasMl, mlPending, veShopify, shopifyOrderEvents, veMinimos, bajosMinimo, veTrabados, veMostradorAviso, mostradorPendientes]);
+  // 05/12: sonido y vibración de los avisos nuevos que cada uno eligió (campanita → «Qué quiero recibir»).
+  useNotifySounds(notificationItems, { read: data.notificationsRead || EMPTY_ARRAY, sounds: notifyPrefs.sounds, enabled: Boolean(session) });
   const markNotificationsRead = useCallback((ids) => setData((current) => ({ ...current, notificationsRead: [...new Set([...(current.notificationsRead || []), ...ids])].slice(-600) })), []);
   const setHomeLayout = useCallback((layout) => setData((current) => ({ ...current, homeLayout: layout })), []);
   const [mapTab, setMapTab] = useState("aplicadores");
@@ -1298,6 +1306,8 @@ export default function App() {
             resumen: () => wait("Cargando…", <GerenciaResumen supabase={live} bajosMinimo={veMinimos ? bajosMinimo : null} show={{ ventas: sees("sales"), saldos: sees("facturacion"), tesoreria: sees("recibos"), stock: veMinimos }} />),
             vendedores: () => wait("Cargando ventas…", <GerenciaVendedores supabase={live} />),
             ranking: () => wait("Cargando ranking…", <ProductRanking supabase={live} isAdmin={stockAdmin} />),
+            // 05/12: reporte cualitativo semanal (preguntas de ML, motivos de rechazo, tiempos de respuesta, faltantes).
+            clientes: () => (live ? wait("Cargando…", <GerenciaClientes supabase={live} />) : offline),
             comisiones: () => (live ? <Suspense fallback={<Splash text="Cargando comisiones…" />}><Comisiones supabase={live} email={String(session?.user?.email || "")} /></Suspense> : offline),
             saldos: () => (demo ? <DemoModule id="facturacion" access={previewAccess} /> : wait("Cargando saldos…", <GerenciaSaldos supabase={live} />)),
             tesoreria: () => (demo ? <DemoModule id="recibos" access={previewAccess} /> : wait("Cargando tesorería…", <GerenciaTesoreria supabase={live} />)),

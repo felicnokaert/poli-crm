@@ -264,7 +264,7 @@ test('pantalla: lista las pendientes, sugiere con Poli, avisa contacto y al resp
     assert.match(view.container.textContent, /POLIPLAST SRL/);
     assert.match(view.container.textContent, /más de 24 h sin respuesta/);
     assert.match(view.container.textContent, /Sin SKU/, 'sin SKU en la publicación se avisa');
-    assert.equal(view.container.querySelector('.ml-q-open')?.getAttribute('href'), 'https://articulo.mercadolibre.com.ar/MLA-1', 'link a la publicación aunque no haya permalink');
+    assert.equal(view.container.querySelector('a.ml-q-go')?.getAttribute('href'), 'https://articulo.mercadolibre.com.ar/MLA-1', 'link a la publicación aunque no haya permalink');
     const box = view.container.querySelector('textarea');
     fireEvent.change(box, { target: { value: 'Escribime al 11 5262 7555' } });
     assert.match(view.container.querySelector('.ml-q-problems').textContent, /teléfono/);

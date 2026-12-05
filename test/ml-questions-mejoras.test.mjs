@@ -286,7 +286,7 @@ function fakeSupabase(tables) {
 
 const LIST = { ok: true, needsTable: false, errors: [], nicknames: { 111: 'POLIPLAST SRL' }, items: { MLA1: { id: 'MLA1', title: 'Espuma PU-46', sku: 'PS-PU46-1', price: 30320, currency: 'ARS', available_quantity: 4, status: 'active' } }, rows: [{ id: '9001', seller_id: '111', item_id: 'MLA1', question: 'Hola, ¿cuánto rinde por m2?', asked_at: '2026-12-04T10:00:00Z', status: 'pendiente' }] };
 
-test('pantalla: la respuesta ya usada 3 veces aparece al instante, sin IA; Descartar la cierra y el próximo pide a Poli', async () => {
+test('pantalla: la respuesta ya usada 3 veces aparece al instante, sin IA; «No usar» la cierra y el próximo pide a Poli', async () => {
   const { MlQuestions } = await loadJsxModule('src/MlQuestions.jsx');
   const calls = [];
   const original = globalThis.fetch;
@@ -316,7 +316,7 @@ test('pantalla: la respuesta ya usada 3 veces aparece al instante, sin IA; Desca
     assert.match(view.container.querySelector('.ml-q-suggestion').textContent, /Respuesta que ya usamos 3 veces/);
     assert.match(view.container.querySelector('.ml-q-suggestion').textContent, /mismo producto/);
     assert.ok(!calls.some((body) => body.action === 'assistant'), 'sin IA');
-    fireEvent.click([...view.container.querySelectorAll('.ml-q-suggestion button')].find((button) => /Descartar/.test(button.textContent)));
+    fireEvent.click([...view.container.querySelectorAll('.ml-q-suggestion button')].find((button) => /No usar/.test(button.textContent)));
     assert.ok(!view.container.querySelector('.ml-q-suggestion'));
     assert.equal(view.container.querySelector('textarea').value, '', 'descartar no toca el cuadro');
     assert.match(sugerir().textContent, /Pedir a Poli/);

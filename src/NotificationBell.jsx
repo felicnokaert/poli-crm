@@ -1,6 +1,32 @@
 import { useEffect, useRef, useState } from "react";
-import { Bell, CheckCheck, Settings2 } from "lucide-react";
+import { Bell, CheckCheck, Settings2, Volume2 } from "lucide-react";
 import { NOTIFY_GROUPS } from "./notification-prefs.mjs";
+import { SOUND_KINDS, TONES, canVibrate, ring, soundFor, unlockAudio } from "./notify-sound.mjs";
+
+// 5/12: sonido y vibración por tipo de aviso. «Probar» es un toque: destraba el audio y hace sonar el tono elegido.
+function SoundPrefs({ prefs, onPrefs }) {
+  const vibrates = canVibrate();
+  const set = (key, change) => onPrefs({ ...prefs, sounds: { ...(prefs.sounds || {}), [key]: { ...soundFor(prefs.sounds, key), ...change } } });
+  return (
+    <fieldset className="notif-sounds">
+      <legend><Volume2 size={14} /> Sonido{vibrates ? " y vibración" : ""}</legend>
+      {SOUND_KINDS.map(({ key, label }) => {
+        const pref = soundFor(prefs.sounds, key);
+        return (
+          <div key={key} className="notif-sound-row">
+            <span className="notif-sound-label">{label}</span>
+            <select aria-label={`Sonido: ${label}`} value={pref.tone} onChange={(event) => { unlockAudio(); set(key, { tone: event.target.value }); }}>
+              {TONES.map(([tone, text]) => <option key={tone} value={tone}>{text}</option>)}
+            </select>
+            {vibrates && <label className="check-row"><input type="checkbox" checked={pref.vibrate} onChange={(event) => set(key, { vibrate: event.target.checked })} /> Vibrar</label>}
+            <button type="button" className="secondary notif-sound-test" disabled={pref.tone === "ninguno" && !pref.vibrate} onClick={() => { unlockAudio(); ring(pref, { force: true }); }}>Probar</button>
+          </div>
+        );
+      })}
+      <p className="muted small">Suena solo con la app abierta y después de que tocaste algo en la página (así lo piden los navegadores).</p>
+    </fieldset>
+  );
+}
 
 // Poliplast App (26/11): campanita con una ventanita. Nada salta solo: el número chico avisa, y al tocar se ve la
 // lista. «Para hacer» y «Novedades»; tocar una lleva a la pantalla y la marca leída; «Marcar todo como leído».
@@ -49,6 +75,7 @@ export function NotificationBell({ items = [], read = [], onRead, onNavigate, pr
                   </select>
                 </label>
               )}
+              <SoundPrefs prefs={prefs} onPrefs={onPrefs} />
               <p className="muted small">Lo elegís vos y vale solo para tu cuenta.</p>
             </div>
           ) : <>

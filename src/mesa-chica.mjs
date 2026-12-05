@@ -50,7 +50,9 @@ export const MESA_AREAS = {
     sp('decisiones', 'Decisiones pendientes', 'propuestas y preguntas que esperan una respuesta hace días', 'toma de decisiones: costo de no decidir, opciones y quién decide'),
     sp('alertas-viejas', 'Alertas viejas', 'avisos que llevan días abiertos sin que nadie los resuelva', 'gestión operativa: dueño, fecha y causa raíz de cada pendiente'),
     sp('metricas', 'Números clave', 'qué número del tablero cambió y merece una conversación de dirección', 'análisis de datos: separar ruido de tendencia y comparar contra el período anterior'),
-    sp('procesos', 'Procesos', 'pasos repetidos entre áreas que conviene ordenar o escribir', 'mejora continua (lean, kaizen): estandarizar lo que se repite y sacar desperdicios'),
+    // 07/12 (Felipe: «productos sin rubro que sí tienen rubro: lo tienen que detectar los agentes»). Los procesos entre
+    // áreas pasaron a «Sistemas y procesos»; acá queda un analista que lee los controles automáticos de calidad de datos.
+    sp('calidad-datos', 'Calidad de datos', 'datos mal cargados que esconden la verdad del negocio (productos sin rubro que sí tienen, clientes sin comercial, comprobantes sin dólar, SKU de ML sin catálogo, stock negativo)', 'control de calidad de datos: medir cuántos, mostrar ejemplos, encontrar la causa en el proceso de carga y nombrar quién la corrige'),
     sp('aprendizaje', 'Aprendizaje', 'qué aprendimos de lo que se aprobó o descartó y qué hay que cambiar en el proceso', 'organizaciones que aprenden (Dalio): problema → causa → cambio de proceso'),
   ],
   ventas: [
@@ -91,7 +93,8 @@ export const MESA_AREAS = {
   ],
   tesorero: [
     sp('liquidez', 'Tesorería y liquidez', 'cuánto hay para cobrar contra lo que hay que pagar en los próximos 30 días', 'tesorería: proyección semanal de caja, capital de trabajo y colchón'),
-    sp('moneda', 'Dólares y pesos', 'exposición en pesos y dólares y comprobantes en pesos sin tipo de cambio', 'finanzas en contexto inflacionario: calce de monedas; pesos al dólar de cada comprobante'),
+    // 07/12: «Dólares y pesos» quedó dentro de Calidad de datos (los comprobantes sin tipo de cambio son su primer control).
+    sp('calidad-datos', 'Calidad de datos', 'comprobantes en pesos sin tipo de cambio, productos sin rubro que sí tienen, clientes sin comercial, SKU sin catálogo, legajos incompletos y stock negativo', 'control interno de datos: pesos al dólar de cada comprobante; cada dato mal cargado con cuántos, ejemplos, causa y responsable'),
     sp('iva', 'Contador: IVA', 'comprobantes con IVA raro (COT con IVA, facturas al 10,5 %, ND sin IVA)', 'impuestos argentinos: coherencia de alícuotas (confirmar con el contador de la empresa)'),
     sp('retenciones', 'Contador: retenciones', 'retenciones y percepciones sufridas (IIBB, Ganancias, IVA, SUSS) y sus certificados', 'impuestos argentinos: el recibo va por el bruto = neto + retenciones; certificados guardados (confirmar con el contador)'),
     sp('cot', 'Contador: COT', 'ventas sin factura (COT) y lo que falta cobrar de ellas', 'control interno: la COT es una VENTA sin factura (no una cotización ni un pago); queda como saldo a cobrar'),
@@ -125,6 +128,33 @@ export const MESA_AREAS = {
     sp('clima', 'Clima', 'señales de cansancio o sobrecarga, sin datos personales', 'bienestar laboral: carga sostenible, nunca diagnósticos ni nombres'),
     sp('acompanamiento', 'Coach de acompañamiento', 'cómo acompañar a la gente nueva y a quien está sobrecargado', 'desarrollo de personas: primera semana guiada, referente y seguimiento; sin evaluar ni nombrar a nadie'),
   ],
+  // 07/12 (Felipe: «experto en producción como si fuera Henry Ford o empresas así»). Cada uno APLICA un método.
+  produccion: [
+    sp('ford', 'Método Henry Ford', 'qué pasos del armado de kits y del fraccionado se pueden hacer siempre igual, en línea y sin esperas', 'aplica el método de Henry Ford: línea de trabajo, piezas y pasos estandarizados, cada puesto con una tarea clara'),
+    sp('toyota', 'Sistema Toyota (Ohno)', 'qué se produce antes de que se necesite y dónde hay que parar cuando algo sale mal', 'aplica el sistema Toyota de Taiichi Ohno: justo a tiempo, jidoka (parar ante el error) y los 7 desperdicios (sobreproducción, espera, transporte, proceso de más, stock, movimientos, defectos)'),
+    sp('lean', 'Lean (Womack)', 'el flujo de valor desde el pedido hasta la entrega: qué agrega valor y qué no', 'aplica lean thinking (Womack y Jones): valor para el cliente, flujo de valor, flujo continuo, pull y perfección'),
+    sp('goldratt', 'Teoría de restricciones (Goldratt)', 'el cuello de botella de producción y entregas esta semana (pedidos trabados, kits que faltan)', 'aplica la teoría de las restricciones de Goldratt: identificar el cuello, explotarlo, subordinar el resto, elevarlo y volver a empezar'),
+    sp('deming', 'Calidad (Deming)', 'errores que se repiten (kits mal armados, faltantes, reclamos) y cómo medirlos', 'aplica el método de Deming: PDCA (planificar, hacer, verificar, actuar) y mejorar el sistema, no culpar a la persona'),
+    sp('5s', '5S', 'orden del depósito y del puesto de dosificado: lo que se busca y no se encuentra', 'aplica las 5S: clasificar, ordenar, limpiar, estandarizar y sostener; un lugar para cada cosa'),
+    sp('smed', 'Cambios rápidos (SMED)', 'cuánto se tarda en pasar de un producto o kit a otro (limpieza, cambio de envase) y cómo acortarlo', 'aplica SMED (Shingo): separar lo que se prepara antes de parar de lo que se hace parado y acortar el cambio'),
+    sp('six-sigma', 'Six Sigma', 'variación en pesos y cantidades de los kits fraccionados (poliol, iso, resinas)', 'aplica Six Sigma (DMAIC): definir, medir, analizar, mejorar y controlar la variación; nunca inventar especificaciones'),
+    sp('planificacion', 'Planificación de producción y kits', 'qué kits dosificados armar esta semana según lo que se vende, el stock y lo que se termina', 'planificación de producción: demanda de 3 meses, stock de seguridad por kit y lotes que no dejen material quieto'),
+    sp('seguridad', 'Seguridad e higiene', 'riesgos al dosificar químicos (isocianatos, resinas): EPP, ventilación, derrames y rótulos', 'seguridad e higiene industrial: eliminar el riesgo primero, después proteger; EPP a tiempo y fichas de seguridad a mano'),
+  ],
+  // 07/12 (Felipe: «una empresa completa»). Sistemas y procesos: lo que propone sale como PEDIDO DE MEJORA que Felipe le
+  // puede reenviar a Claude (especificación clara, nunca código ni cambios directos).
+  sistemas: [
+    sp('procesos', 'Ingeniero de procesos', 'un circuito entre áreas que tiene pasos de más (pedido → factura → remito → despacho → cobro)', 'ingeniería de procesos (BPMN): dibujar el circuito como es hoy, quién hace cada paso, y simplificarlo'),
+    sp('kaizen', 'Mejora continua', 'una mejora chica que se pueda probar esta semana y medir', 'mejora continua (Kaizen, PDCA): cambios chicos, medidos y repetidos'),
+    sp('ux', 'Diseñador UX/UI', 'lo que confunde en las pantallas de la app (propuestas sin resolver, avisos que nadie mira, pasos que se repiten)', 'diseño de experiencia (UX/UI): partir del uso real y de los errores; una pantalla, una tarea clara'),
+    sp('arquitecto', 'Programador / arquitecto', 'un cambio en la app que ahorre trabajo, escrito como especificación', 'arquitectura de software: qué pantalla, qué dato, qué regla y cómo se prueba; NUNCA código ni cambios directos'),
+    sp('qa', 'QA / tester', 'datos inconsistentes, flujos rotos y actualizaciones automáticas que fallaron o se cortaron', 'control de calidad (QA): reproducir, acotar el caso, decir qué se esperaba y qué pasó'),
+    sp('datos', 'Analista de datos', 'calidad de datos: faltantes, duplicados y códigos que no coinciden', 'análisis de datos: cuántos, ejemplos y la causa en la carga; corregir en el origen'),
+    sp('seguridad-info', 'Seguridad de la información', 'permisos: quién ve qué y si algo delicado lo ve quien no debe', 'seguridad de la información: mínimo privilegio y revisar accesos; nunca mostrar ni pedir claves o secretos'),
+    sp('automatizaciones', 'Automatizaciones', 'qué tarea manual que se repite todos los días se puede automatizar', 'matriz de automatizaciones (impacto × facilidad × costo): automatizar lo seguro, copiloto donde decide una persona'),
+    sp('integraciones', 'Integraciones', 'Contabilium, Mercado Libre, Shopify, WhatsApp y Gmail: qué está caído o atrasado (Conexiones)', 'integración de sistemas: monitorear cada conexión, causa del corte y cómo se repara'),
+    sp('documentacion', 'Documentación y capacitación', 'qué no entiende la gente de la app y qué guía o explicación falta', 'documentación y capacitación: una guía corta por tarea, con el paso a paso y una captura'),
+  ],
   coach: [
     sp('liderazgo', 'Liderazgo', 'cómo los responsables de cada área pueden acompañar mejor a su gente esta semana', 'liderazgo (Covey): escuchar para entender, delegar resultados, reconocer en concreto; sin nombres ni juicios'),
     sp('proactividad', 'Proactividad', 'qué puede hacer cada área por su cuenta sin esperar que se lo pidan', 'círculo de influencia (Covey): actuar en lo que depende de uno, empezar chico'),
@@ -156,12 +186,16 @@ const pick = (value, allowed, fallback) => (allowed.includes(value) ? value : fa
 
 // --- Textos para la IA ---
 
+// 07/12 (Felipe: «que cada área trabaje como ingeniero de procesos»). Corta para no sumar tokens.
+export const PROCESS_RULE = 'Pensá como ingeniero de procesos: cada propuesta dice qué PROCESO mejora, el PASO de hoy que pierde tiempo o plata, el CAMBIO, QUIÉN lo hace y CÓMO SE MIDE (una línea cada uno).';
+
 export const SPECIALIST_PROMPT = [
   'Sos un especialista de la «mesa chica» de Grupo Poliplast (Argentina: poliuretano, resinas, espumas, adhesivos, máquinas; varias empresas del grupo), con el nivel de un profesor de la mejor universidad del mundo en tu disciplina.',
   'Mirás la empresa desde UN foco y pensás con el MÉTODO de tu disciplina (te lo paso). Te paso el TABLERO de tu área con datos reales de hoy, lo que el área ya sabe (MEMORIA), las GUÍAS de los profesores si hay, y lo que ya se propuso.',
   'Proponé como mucho 2 ideas concretas desde tu foco. Cada una: qué hacer, por qué (citando un número o dato del tablero), quién lo haría e impacto (alto/medio/bajo).',
   'Si el tablero no tiene datos para tu foco, no inventes: devolvé ideas vacías. Nunca inventes números, nombres ni plazos. Nada se envía ni se cambia solo: todo lo decide una persona.',
   'Si notaste algo que conviene recordar sobre cómo funciona la empresa, sumalo en «aprendi» con su fuente (qué dato del tablero).',
+  PROCESS_RULE,
   'Si tu método lleva el nombre de alguien (Girard, Ziglar, Covey…), APLICÁ su método: no digas que sos esa persona. Nunca nombres ni juzgues a personas del equipo.',
   'Contestá SOLO un JSON en una línea: {"ideas":[{"titulo":"…","porque":"…","quien":"…","impacto":"alto|medio|bajo"}],"aprendi":[{"hecho":"…","fuente":"…"}]}',
 ].join('\n');
@@ -171,7 +205,9 @@ export const AREA_PROMPT = [
   'Tu trabajo: elegir lo mejor. Descartá lo repetido, lo que no tiene dato que lo respalde y lo que ya está en «YA PROPUESTO» (aunque esté escrito distinto).',
   'Devolvé como máximo 3 propuestas concretas (qué hacer, por qué con el dato, quién, impacto) y, solo si hace falta, UNA pregunta para Felipe que destrabe algo. Quedan EN ESTUDIO: a la noche el CEO elige cuáles pasan a la gente.',
   'Marcá «urgente»: true SOLO si hay plata en riesgo HOY o algo que se rompe hoy si nadie actúa (un cheque que vence hoy, un cliente grande que se cae hoy). Casi nunca: el resto espera al CEO.',
+  PROCESS_RULE,
   'Si hay PREGUNTAS DE POLI Y DEL CEO (lo que el asistente no supo contestar y lo que el CEO le preguntó a tu área en la reunión), contestalas SOLO con lo que diga el tablero o la memoria; si no alcanza, decí qué dato falta y quién lo tiene.',
+  'Las marcadas [FELIPE] son de Felipe y van PRIMERO: contestalas completas y concretas desde tu área (podés proponer cómo mejorar, con pasos), sin inventar números.',
   'Escribí en «memoria» lo que vale la pena recordar de la empresa (con su fuente). En «resumen», 2 líneas de cómo ves el área hoy.',
   'Español rioplatense simple. Nunca inventes números. Nada se envía ni se cambia solo.',
   'Contestá SOLO un JSON: {"resumen":"…","propuestas":[{"titulo":"…","detalle":"…","quien":"…","impacto":"alto|medio|bajo","prioridad":"alta|media|baja","urgente":false}],"pregunta":"","respuestas_poli":[{"id":"…","respuesta":"…"}],"memoria":[{"hecho":"…","fuente":"…","confianza":"alta|media|baja"}]}',
@@ -193,7 +229,7 @@ export const MINUTES_PROMPT = [
   'Escribí el ACTA en primera persona del plural, como CEO: un resumen de 3 líneas (cómo está la empresa hoy y qué es lo más importante);',
   'el TOP 5 para mañana, decidido por vos: qué hacer, de qué área y QUIÉN es el responsable (un rol o una persona del tablero; nunca vacío);',
   'las decisiones que tiene que tomar Felipe (qué y por qué) y los conflictos entre áreas con cómo destrabarlos;',
-  'y UNA pregunta difícil para cada área (ventas, cobranzas, compras, tesorero = Administración y finanzas, marketing, coach): la que un buen gerente haría para que el área piense mejor mañana, concreta y con un dato del día.',
+  'y UNA pregunta difícil para cada área (ventas, cobranzas, compras, tesorero = Administración y finanzas, marketing, produccion = Producción, sistemas = Sistemas y procesos, coach): la que un buen gerente haría para que el área piense mejor mañana, concreta y con un dato del día.',
   'Sumá en «memoria» lo que la mesa aprendió hoy de la empresa (con fuente y a qué agente le sirve). Solo con lo que está en los datos: nunca inventes números, nombres ni plazos, y nunca juzgues a personas.',
   'Español rioplatense simple y concreto. Nada se envía ni se cambia solo: es una propuesta para Felipe.',
   'Contestá SOLO un JSON: {"resumen":"…","top5":[{"id":"p1","titulo":"…","area":"ventas","quien":"…"}],"para_felipe":["q1"],"decisiones":[{"titulo":"…","areas":["ventas"],"porque":"…"}],"conflictos":[{"tema":"…","areas":["ventas","cobranzas"],"como":"…"}],"preguntas":[{"area":"ventas","pregunta":"…"}],"memoria":[{"agente":"ventas","hecho":"…","fuente":"…"}]}',
@@ -204,6 +240,8 @@ export const AREA_ROLE = {
   lider: 'Sos el CEO · Gerente general: mirás la empresa entera, elegís pocas cosas y para cada una ponés un responsable. Si algo depende de otra área, decilo.',
   tesorero: 'Sos Administración y finanzas (tesorería, contadores y administrativos). La COT es una VENTA sin factura (no una cotización ni un pago). Nunca se escribe en Contabilium desde acá: proponés y una persona lo hace. Lo impositivo se confirma con el contador.',
   ventas: 'Sos el agente de Ventas: tus especialistas aplican los métodos de los mejores vendedores (Girard, Ziglar, Tracy, SPIN, Challenger, Sandler, E-C-E-R-A). Elegí lo que más venda esta semana, con el cliente o la cartera concreta del tablero.',
+  produccion: 'Sos Producción: aplicás los métodos de Ford, Toyota, lean, Goldratt, Deming, 5S, SMED y Six Sigma al dosificado (kits fraccionados de poliol, iso y resinas), al depósito y a las entregas. Lo que no sabés de un proceso (por ejemplo carrozados) lo preguntás: nunca lo supongas.',
+  sistemas: 'Sos Sistemas y procesos. Cada propuesta es un PEDIDO DE MEJORA que Felipe le puede reenviar a Claude: qué pantalla o proceso, qué dato, qué regla y cómo se prueba (criterio de aceptación). Nunca escribas código ni cambies nada; nunca muestres claves ni secretos.',
   coach: 'Sos el Coach del equipo, para todas las áreas: proponés prácticas, hábitos y formas de trabajar (orden, foco, delegar, acompañar). NUNCA nombres ni juzgues a una persona: hablás de sistemas y de equipos.',
 };
 
@@ -246,7 +284,7 @@ export function parseArea(text = '') {
       .filter((item) => item.titulo.length > 4)
       .slice(0, 3),
     pregunta: clip(typeof data.pregunta === 'string' ? data.pregunta : '', 300),
-    respuestasPoli: (Array.isArray(data.respuestas_poli) ? data.respuestas_poli : []).map((row) => ({ id: String(row?.id || ''), respuesta: clip(row?.respuesta, 900) })).filter((row) => row.id && row.respuesta),
+    respuestasPoli: (Array.isArray(data.respuestas_poli) ? data.respuestas_poli : []).map((row) => ({ id: String(row?.id || ''), respuesta: clip(row?.respuesta, 1500) })).filter((row) => row.id && row.respuesta),
     memoria: cleanFacts(data.memoria, 5),
   };
 }
@@ -288,7 +326,7 @@ export function specialistMessages({ area, specialist, board, memory = '', alrea
 
 export function areaMessages({ area, board, memory = '', already = [], ideas = [], poliQuestions = [], ficha = '', guides = '' }) {
   const fromSpecialists = ideas.filter((row) => row.ideas?.length).map((row) => `### ${row.name}\n${row.ideas.map((idea) => `- ${idea.titulo} — ${idea.porque} (quién: ${idea.quien || '?'}, impacto ${idea.impacto})`).join('\n')}`).join('\n\n');
-  const questions = poliQuestions.map((row) => `- [${row.id}] ${clip(row.titulo, 300)}`).join('\n');
+  const questions = poliQuestions.map((row) => `- [${row.id}]${isFelipeQuestion(row) ? ' [FELIPE]' : ''} ${clip(row.titulo, 300)}`).join('\n');
   return [{ role: 'user', content: `ÁREA: ${areaName(area)}\n${AREA_ROLE[area] ? `${AREA_ROLE[area]}\n` : ''}${ficha ? `\nLO QUE ESCRIBIÓ FELIPE DE ESTA ÁREA:\n${clip(ficha, 2000)}\n` : ''}\nTABLERO:\n${clip(board, 7000)}\n\nMEMORIA DEL ÁREA:\n${clip(memory, 2500) || '(todavía nada)'}${guides ? `\n\nGUÍAS DE LOS PROFESORES (sin revisar; manda lo de Felipe):\n${clip(guides, 1500)}` : ''}\n\nYA PROPUESTO (no repetir):\n${already.slice(0, 25).map((title) => `- ${clip(title, 160)}`).join('\n') || '(nada)'}\n\nIDEAS DE TUS ESPECIALISTAS:\n${fromSpecialists || '(ninguno trajo ideas)'}\n${questions ? `\nPREGUNTAS DE POLI Y DEL CEO:\n${questions}\n` : ''}` }];
 }
 
@@ -459,3 +497,58 @@ export function morningBrief({ minutes = [], items = [], today = '', visible = (
     .sort((a, b) => dayOf(a).localeCompare(dayOf(b)));
   return { dia: acta?.dia || '', prioridades, sinResolver, enEstudio: mine.filter((row) => row.estado === EN_ESTUDIO).length };
 }
+
+// --- 07/12: preguntas de Felipe, cómo se comunican y organigrama de la mesa ---
+
+/** ¿La pregunta-poli la hizo Felipe (datos.origen 'felipe' o clave 'felipe-…')? Van primero y su respuesta le llega a él. */
+export const isFelipeQuestion = (row = {}) => row?.datos?.origen === 'felipe' || String(row?.clave || '').startsWith('felipe-');
+const askRank = (row) => (isFelipeQuestion(row) ? 0 : String(row?.clave || '').startsWith('ceo:') || row?.datos?.ceo ? 1 : 2);
+/** Orden para contestar: primero Felipe, después el CEO, después Poli; dentro de cada grupo, lo más viejo primero. */
+export function sortPoliQuestions(rows = [], limit = 4) {
+  return [...rows].sort((a, b) => askRank(a) - askRank(b) || String(a.creado || '').localeCompare(String(b.creado || ''))).slice(0, limit);
+}
+
+/**
+ * La respuesta a una pregunta de Felipe se le muestra a ÉL como pendiente (no queda en estudio ni pasa por el CEO): una
+ * fila nueva en agent_items, estado 'pendiente', prioridad alta, con la respuesta en el detalle.
+ */
+export function felipeAnswerItem({ area, question, answer, today, nowIso }) {
+  const asked = String(question?.titulo || '').replace(/^Felipe pregunta:\s*/i, '');
+  return {
+    agente: area, tipo: 'propuesta', clave: `mesa:${area}:respuesta-felipe:${question.id}`,
+    titulo: `Respuesta a tu pregunta (${areaName(area)}): ${clip(asked, 200)}`.slice(0, 300),
+    detalle: answer, prioridad: 'alta', grupo: 'respuesta-felipe', para_quien: 'Felipe', estado: 'pendiente',
+    datos: { mesa: true, dia: today, origen: 'felipe', respuesta_a: question.id, promovido_dia: today, promovido_por: 'pregunta de Felipe' }, creado: nowIso,
+  };
+}
+
+/**
+ * Cómo se comunica cada área (sin tablas nuevas): lo que le preguntaron Poli, el CEO y Felipe (agent_items
+ * 'pregunta-poli') y cuántas contestó; lo que ella le preguntó a Felipe (tipo 'pregunta' de la mesa); y en el debate de la
+ * última reunión, a cuántas propuestas de otras áreas les respondió (apoyo u objeción) y cuántas objeciones recibió.
+ */
+export function areaComms({ asks = [], items = [], acta = null } = {}) {
+  const out = {};
+  const get = (area) => { if (!out[area]) out[area] = { poli: 0, ceo: 0, felipe: 0, contesto: 0, aFelipe: 0, debateRespondio: 0, debateRecibio: 0 }; return out[area]; };
+  for (const row of asks) {
+    const area = mesaAreaFor(row.agente); if (!area) continue;
+    const entry = get(area);
+    if (isFelipeQuestion(row)) entry.felipe += 1; else if (String(row.clave || '').startsWith('ceo:') || row.datos?.ceo) entry.ceo += 1; else entry.poli += 1;
+    if (row.estado === 'respondido') entry.contesto += 1;
+  }
+  for (const row of items) {
+    const area = mesaAreaFor(row.agente);
+    if (area && row.tipo === 'pregunta') get(area).aFelipe += 1;
+  }
+  const data = acta?.acta || acta || {};
+  const owner = new Map((data.propuestas || []).map((row) => [row.id, mesaAreaFor(row.agente)]));
+  for (const row of data.debate || []) {
+    const area = mesaAreaFor(row.area); if (!area) continue;
+    get(area).debateRespondio += (row.apoyo || []).length + (row.objeta || []).length;
+    for (const objection of row.objeta || []) { const target = owner.get(objection.id); if (target) get(target).debateRecibio += 1; }
+  }
+  return out;
+}
+
+/** Organigrama de la mesa: el CEO arriba y las áreas abajo (en este orden). */
+export const MESA_ORG = { ceo: 'lider', areas: ['ventas', 'cobranzas', 'compras', 'tesorero', 'marketing', 'rrhh', 'produccion', 'sistemas', 'coach'] };

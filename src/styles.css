@@ -4922,3 +4922,11 @@ a.cobros-link { text-decoration: none; }
 .expert-progress li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(60px, 1fr) auto; align-items: center; gap: 8px; }
 .expert-progress progress { width: 100%; height: 8px; accent-color: var(--brand-red); }
 @media (max-width: 480px) { .expert-progress li { grid-template-columns: minmax(0, 1fr) auto; } .expert-progress progress { grid-column: 1 / -1; grid-row: 2; } }
+/* Organigrama de la mesa chica (07/12): CEO arriba, áreas abajo; cada una con sus 10 especialistas plegados. */
+.mesa-org { display: grid; gap: 10px; }
+.mesa-org-ceo, .mesa-org-area { display: grid; gap: 4px; align-content: start; padding: 8px 12px; border-radius: var(--radius-xl); background: var(--color-white); border: 1px solid var(--color-border-light); border-top: 4px solid #999; min-width: 0; }
+.mesa-org-ceo { justify-self: center; width: min(100%, 360px); text-align: center; }
+.mesa-org-ceo details { text-align: left; }
+.mesa-org-areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 8px; }
+.mesa-comms { color: var(--color-text-gray); }
+.mesa-comms-help li { font-size: 0.9em; }

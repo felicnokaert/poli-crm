@@ -180,17 +180,63 @@ export function countSection(title, pairs = []) {
   return section(title, pairs.filter(([, n]) => n !== null && n !== undefined).map(([label, n]) => `${label}: ${n}`));
 }
 
+// --- Producción (07/12, Felipe: «experto en producción como si fuera Henry Ford») ---
+
+/** Dosificado de la app de conteo (otra base): kits armados en 30 días por SKU y por depósito. Solo cantidades. */
+export function dosificadoSection(planillas = [], lineas = [], { today } = {}) {
+  const since = addDays(today, -30);
+  const isoOf = (fecha) => { const text = String(fecha || ''); const m = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : text.slice(0, 10); };
+  const recent = new Map(planillas.filter((row) => isoOf(row.fecha) >= since && isoOf(row.fecha) <= today).map((row) => [String(row.id), row]));
+  const mine = lineas.filter((row) => recent.has(String(row.planilla_id)));
+  const bySku = new Map();
+  for (const row of mine) bySku.set(String(row.sku || '?').toUpperCase(), (bySku.get(String(row.sku || '?').toUpperCase()) || 0) + (Number(row.cantidad) || 0));
+  const total = [...bySku.values()].reduce((sum, n) => sum + n, 0);
+  return section('Dosificado (app de conteo, 30 días)', [
+    `Planillas: ${recent.size}; kits armados: ${Math.round(total)} (${count([...recent.values()], (row) => row.deposito || 'sin depósito').map(([d, n]) => `${d} ${n} planillas`).join(', ') || '—'}).`,
+    ...[...bySku.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([sku, n]) => `- ${sku}: ${Math.round(n)} kits`),
+  ]);
+}
+
+/** Venta de kits y productos dosificados (contabilium_ventas_por_codigo): último mes contra el promedio de 3 meses. */
+export function kitsSection(ventas = [], config = []) {
+  const dosif = new Set(config.filter((row) => row?.dosificado || row?.es_tambor).map((row) => String(row.sku || '').toUpperCase()));
+  const kits = ventas.filter((row) => dosif.has(String(row.codigo || '').toUpperCase()) || /^KT-/i.test(String(row.codigo || '')))
+    .map((row) => ({ codigo: row.codigo, nombre: row.nombre, mes: Number(row.unidades_1m) || 0, prom: (Number(row.unidades_3m) || 0) / 3 }))
+    .filter((row) => row.mes || row.prom).sort((a, b) => b.mes - a.mes);
+  return section('Kits y productos dosificados vendidos (unidades)', [
+    `Con ventas: ${kits.length}. Suben fuerte (último mes 1,5× el promedio de 3 meses): ${kits.filter((row) => row.prom && row.mes >= 1.5 * row.prom).length}.`,
+    ...kits.slice(0, 10).map((row) => `- ${row.codigo} ${clip(row.nombre, 40)}: ${row.mes} el último mes (promedio ${Math.round(row.prom)})`),
+  ]);
+}
+
+// El proceso de carrozados (Imperpur: planchas de poliuretano para cajas) lo explica Felipe más adelante (07/12).
+export const CARROZADOS_PENDIENTE = 'Proceso de CARROZADOS (Imperpur: planchas de poliuretano para cajas): todavía NO está descripto. Felipe lo va a explicar; hasta entonces no supongas cómo es: preguntá.';
+export const carrozadosSection = () => section('Carrozados (Imperpur)', [CARROZADOS_PENDIENTE]);
+
+/** Actualizaciones automáticas (crm_system_status integration:*): las que fallaron, se cortaron o no corren hace 26 h. */
+export function integrationsSection(rows = [], { now = Date.now() } = {}) {
+  const parsed = rows.map((row) => ({ name: String(row.key || '').replace(/^integration:/, ''), ok: row.ok !== false, running: Boolean(row.detail?.running), at: Date.parse(row.last_run_at || '') || 0, problems: row.detail?.problems }));
+  const bad = parsed.filter((row) => !row.ok || row.running || !row.at || now - row.at > 26 * 3600000);
+  return section('Actualizaciones automáticas (Conexiones)', [
+    `Revisadas: ${parsed.length}. Con problema: ${bad.length}.`,
+    ...bad.slice(0, 10).map((row) => `- ${row.name}: ${!row.ok ? 'falló' : row.running ? 'quedó corriendo (se cortó)' : 'no corre hace más de 26 h'}${Array.isArray(row.problems) && row.problems.length ? ` (${clip(row.problems.join('; '), 100)})` : ''}`),
+  ]);
+}
+
 // Qué secciones ve cada área (las lee lib/mesa-chica.mjs y arma el texto con estas funciones).
 // 5/12: el CEO ve todo el negocio; Administración y finanzas (tesorero) suma lo que veía Administración; el coach ve
 // cómo fluye el trabajo (mesa, alertas, entregas, contactos) pero sin quién anotó cuánto.
 export const AREA_SECTIONS = {
-  lider: ['desk', 'alerts', 'entregas', 'sales', 'debt', 'orders', 'close'],
+  lider: ['desk', 'alerts', 'entregas', 'sales', 'debt', 'orders', 'close', 'calidad'],
   ventas: ['sales', 'dormant', 'notes', 'mostrador', 'alerts-ml'],
   cobranzas: ['debt', 'recibos', 'sales'],
   compras: ['orders', 'alerts-stock', 'entregas'],
   marketing: ['alerts-canales', 'ml-counts', 'shopify'],
-  // 05/12: + controles del agente contador (tipo de cambio de LP y dólares, importes, punto de venta).
-  tesorero: ['close', 'controles', 'debt', 'recibos', 'sales', 'shopify'],
+  // 05/12: + controles del agente contador; 07/12: + calidad de datos.
+  tesorero: ['close', 'controles', 'debt', 'recibos', 'sales', 'shopify', 'calidad'],
   rrhh: ['rrhh'],
   coach: ['desk', 'alerts', 'entregas', 'team-notes'],
+  // 07/12: Producción (dosificado, kits, stock, entregas, órdenes) y Sistemas y procesos (conexiones, calidad, mesa).
+  produccion: ['carrozados', 'dosificado', 'kits', 'stock-neg', 'entregas', 'alerts-stock', 'orders'],
+  sistemas: ['integraciones', 'calidad', 'desk', 'alerts'],
 };

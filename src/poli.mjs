@@ -16,6 +16,9 @@ export const POLI_TOPICS = {
   marketing: ['marketing', 'redes', 'instagram', 'facebook', 'tiktok', 'publicacion', 'campana', 'publicidad', 'anuncio', 'diseno', 'contenido', 'marca', 'shopify', 'seo', 'notion', 'posteo', 'video', 'clip'],
   rrhh: ['vacacion', 'sueldo', 'licencia', 'horas extra', 'legajo', 'empleado', 'contratar', 'despid', 'aguinaldo', 'prestamo', 'indumentaria', 'rrhh', 'recursos humanos', 'fichaje', 'ausencia', 'convenio', 'liquidacion de sueldo'],
   lider: ['equipo', 'organiz', 'priorid', 'delegar', 'reunion', 'habito', 'meta ', 'metas', 'objetivo', 'lider', 'motivar', 'proceso', 'falencia', 'semana', 'foco', 'plan del dia', 'piedras grandes', 'organigrama', 'responsable'],
+  // 07/12: Producción (dosificado, kits, armado, carrozados) y Sistemas y procesos (la app, conexiones, automatizaciones).
+  produccion: ['produccion', 'producir', 'dosific', 'fraccion', 'armado de kit', 'armar kits', 'carrozad', 'inyeccion de', 'cuello de botella', 'desperdicio', 'seguridad e higiene', 'toyota', 'ford', '5s', 'smed', 'six sigma', 'linea de produccion'],
+  sistemas: ['sistema', 'la app', 'pantalla', 'automatiz', 'integracion', 'conexion', 'no anda', 'no funciona', 'error en la app', 'permiso', 'bpmn', 'circuito', 'pedido de mejora', 'kaizen', 'usabilidad'],
   // 5/12: coach para todos (organizarse, liderar, acompañar). Va último: si empata con el Líder (CEO), gana el Líder.
   coach: ['coach', 'proactiv', 'acompan', 'procrastin', 'liderazgo', 'feedback', 'devolucion a', 'estres', 'agobiad', 'me ordeno', 'ordenar mi dia', 'habitos de trabajo', 'no llego'],
 };
@@ -32,6 +35,8 @@ export const AGENT_MODULES = {
   administracion: ['facturacion', 'recibos', 'gastos'],
   tesorero: ['facturacion', 'gerencia'],
   coach: null,
+  produccion: ['stock', 'entregas', 'compras'],
+  sistemas: ['tasks'],
 };
 
 // Roles que nunca usan agentes de oficina (expedicion@ y el depósito: solo el asistente general, sin arena).

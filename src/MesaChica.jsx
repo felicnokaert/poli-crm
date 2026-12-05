@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Play, RefreshCw } from "lucide-react";
 import { AGENT_BY_ID, isMissingTable } from "./agent-desk.mjs";
-import { EN_ESTUDIO, MESA_AREAS, MESA_AREA_IDS, MESA_DEFAULTS, SKIP_TEXT, areaName, dailyCostEstimate, morningBrief } from "./mesa-chica.mjs";
+import { EN_ESTUDIO, MESA_AREAS, MESA_AREA_IDS, MESA_DEFAULTS, MESA_ORG, SKIP_TEXT, areaComms, areaName, dailyCostEstimate, morningBrief } from "./mesa-chica.mjs";
 import { MesaMorningBrief } from "./MesaMorningCard.jsx";
 import { arToday } from "./ar-date.mjs";
 import { formatUsd } from "./poli.mjs";
@@ -30,6 +30,7 @@ export function MesaChica({ supabase, visible }) {
   const [budget, setBudget] = useState(String(MESA_DEFAULTS.dailyBudget));
   const [memArea, setMemArea] = useState("");
   const [items, setItems] = useState([]);
+  const [asks, setAsks] = useState([]);
 
   const load = useCallback(async () => {
     if (!supabase) return;
@@ -38,12 +39,16 @@ export function MesaChica({ supabase, visible }) {
       setStatus(next);
       setBudget(String(next.dailyBudget ?? MESA_DEFAULTS.dailyBudget));
     } catch (error) { setMessage(error.message); }
-    const [minutesRes, memoryRes, itemsRes] = await Promise.all([
+    const since = new Date(Date.now() - 30 * 86400000).toISOString();
+    const [minutesRes, memoryRes, itemsRes, asksRes] = await Promise.all([
       supabase.from("agent_minutes").select("dia,acta,usd,error,creado").order("dia", { ascending: false }).limit(10),
       supabase.from("agent_memory").select("id,agente,hecho,fuente,confianza,origen,creado").eq("obsoleto", false).order("creado", { ascending: false }).limit(400),
       supabase.from("agent_items").select("id,agente,tipo,estado,titulo,detalle,prioridad,para_quien,creado,datos,clave").in("estado", ["pendiente", EN_ESTUDIO]).like("clave", "mesa:%").order("creado", { ascending: false }).limit(400),
+      // 07/12: lo que le preguntaron a cada área (Poli, el CEO, Felipe) en 30 días, para «Cómo se comunican».
+      supabase.from("agent_items").select("agente,tipo,estado,clave,datos").eq("tipo", "pregunta-poli").gte("creado", since).limit(600),
     ]);
     if (!itemsRes.error) setItems(itemsRes.data || []);
+    if (!asksRes?.error) setAsks(asksRes?.data || []);
     const error = minutesRes.error || memoryRes.error;
     if (error) { setTables(isMissingTable(error) ? "missing" : "error"); if (!isMissingTable(error)) setMessage(error.message); return; }
     setActas(minutesRes.data || []);
@@ -91,6 +96,7 @@ export function MesaChica({ supabase, visible }) {
   const areas = MESA_AREA_IDS.filter((id) => visible(id));
   const memRows = useMemo(() => memory.filter((row) => visible(row.agente) && (!memArea || row.agente === memArea)), [memory, memArea, visible]);
   const enabled = Boolean(status?.enabled);
+  const comms = useMemo(() => areaComms({ asks, items, acta: actas[0] || null }), [asks, items, actas]);
 
   return (
     <div className="content-stack">
@@ -158,10 +164,24 @@ export function MesaChica({ supabase, visible }) {
         {acta && <ActaView acta={acta} visible={visible} />}
       </section>
 
+      <section className="panel" aria-label="Organigrama de la mesa">
+        <div className="panel-head"><div><span className="eyebrow">Una empresa completa · cada área con 10 especialistas</span><h3>Organigrama de la mesa</h3></div></div>
+        <MesaOrg visible={visible} />
+      </section>
+
       <section className="panel">
         <div className="panel-head"><div><span className="eyebrow">Lo último que pensó cada área</span><h3>Qué está pensando cada área</h3></div></div>
+        <details className="mesa-study">
+          <summary className="agent-link">Cómo se comunican</summary>
+          <ul className="agent-sublist mesa-comms-help">
+            <li><strong>Con Poli:</strong> lo que Poli (el asistente) no sabe contestar queda como pregunta para el área que sabe del tema; el área la contesta en su próxima vuelta y Poli usa esa respuesta y la memoria del área (marcadas «sin revisar»).</li>
+            <li><strong>Con el CEO:</strong> cada área deja hasta 3 propuestas «en estudio»; a la noche el CEO elige 5 propuestas y 3 preguntas para la gente y le hace una pregunta difícil a cada área, que la contesta al día siguiente.</li>
+            <li><strong>Entre áreas:</strong> en la reunión cada área apoya u objeta lo que propusieron las otras (el debate queda en el acta).</li>
+            <li><strong>Con Felipe:</strong> las preguntas de Felipe van primero y su respuesta le llega como pendiente; las áreas le preguntan a Felipe solo lo que destraba algo.</li>
+          </ul>
+        </details>
         <div className="agent-grid">
-          {areas.map((area) => <AreaCard key={area} area={area} info={status?.areas?.[area]} busy={busy} canRun={Boolean(status)} onRun={() => run(area)} />)}
+          {areas.map((area) => <AreaCard key={area} area={area} info={status?.areas?.[area]} comms={comms[area]} busy={busy} canRun={Boolean(status)} onRun={() => run(area)} />)}
         </div>
       </section>
 
@@ -228,7 +248,47 @@ function ActaView({ acta, visible }) {
   );
 }
 
-function AreaCard({ area, info, busy, canRun, onRun }) {
+// 07/12 (Felipe: «una empresa completa»): el CEO arriba, las áreas abajo, cada una con sus 10 especialistas plegados.
+function MesaOrg({ visible }) {
+  const list = MESA_ORG.areas.filter((area) => visible(area));
+  const people = (area) => (
+    <details>
+      <summary className="agent-link">{MESA_AREAS[area].length} especialistas</summary>
+      <ul className="agent-sublist">{MESA_AREAS[area].map((row) => <li key={row.id}><small><strong>{row.name}</strong> — {row.focus}</small></li>)}</ul>
+    </details>
+  );
+  return (
+    <div className="mesa-org">
+      <div className="mesa-org-ceo" style={{ borderTopColor: colorOf(MESA_ORG.ceo) }}>
+        <strong>{areaName(MESA_ORG.ceo)}</strong>
+        <small className="muted">Dirige la reunión de cada noche</small>
+        {people(MESA_ORG.ceo)}
+      </div>
+      <div className="mesa-org-areas">
+        {list.map((area) => (
+          <div key={area} className="mesa-org-area" style={{ borderTopColor: colorOf(area) }}>
+            <strong>{areaName(area)}</strong>
+            {people(area)}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CommsLine({ comms }) {
+  if (!comms) return <small className="agent-line muted">Todavía nadie le preguntó nada (30 días).</small>;
+  const asked = [comms.felipe ? `Felipe ${comms.felipe}` : "", comms.ceo ? `el CEO ${comms.ceo}` : "", comms.poli ? `Poli ${comms.poli}` : ""].filter(Boolean).join(" · ");
+  return (
+    <small className="agent-line mesa-comms">
+      {asked ? `Le preguntaron: ${asked} · contestó ${comms.contesto}` : "Nadie le preguntó (30 días)"}
+      {comms.aFelipe ? ` · Le preguntó a Felipe: ${comms.aFelipe}` : ""}
+      {comms.debateRespondio || comms.debateRecibio ? ` · Debate: respondió a ${comms.debateRespondio}, le objetaron ${comms.debateRecibio}` : ""}
+    </small>
+  );
+}
+
+function AreaCard({ area, info, comms, busy, canRun, onRun }) {
   const specialists = MESA_AREAS[area];
   const results = Object.fromEntries((info?.especialistas || []).map((row) => [row.id, row]));
   return (
@@ -240,6 +300,7 @@ function AreaCard({ area, info, busy, canRun, onRun }) {
         </div>
         <button type="button" className="secondary agent-btn" disabled={Boolean(busy) || !canRun} onClick={onRun}><Play size={14} /> {busy === area ? "Pensando…" : "Correr ahora"}</button>
       </div>
+      <CommsLine comms={comms} />
       {info?.resumen && <p className="agent-watch">{info.resumen}</p>}
       {info?.error && <p className="agent-verdict">{info.error}</p>}
       <details>

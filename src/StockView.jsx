@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CONTEO_ANON, CONTEO_URL } from "./conteo-public.mjs";
 import { STOCK_TABS } from "./screen-tabs.mjs";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Info, Search } from "lucide-react";
@@ -24,8 +25,6 @@ import { withContabiliumPrices } from "./contabilium-precios.mjs";
 // Stock en una sola hoja (Felipe 27/11): una fila por producto con el último conteo de Villa Domínico y de Mar del Plata
 // (app de conteo, tal como se contó) y el stock de Contabilium de cada depósito. Solo lee.
 // Ventas: todavía NO se restan (cuando Diego lo defina: FC y COT restan, NC y NCOT suman).
-const CONTEO_URL = "https://coldwrbfxpdfutbekysr.supabase.co";
-const CONTEO_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNvbGR3cmJmeHBkZnV0YmVreXNyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgzNjE0MzAsImV4cCI6MjEwMzkzNzQzMH0.7CloDCuNcsm4E3TcEO712RNZdTUvL_BmCrmXWHRRrrc";
 const get = async (path) => {
   const response = await fetch(`${CONTEO_URL}/rest/v1/${path}`, { headers: { apikey: CONTEO_ANON, Authorization: `Bearer ${CONTEO_ANON}` } });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);

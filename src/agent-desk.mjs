@@ -119,6 +119,31 @@ export const AGENTS = [
     ],
   },
   {
+    // 07/12 (Felipe: «experto en producción como si fuera Henry Ford»). La PRIMERA pregunta es el proceso de carrozados:
+    // Felipe lo explica más adelante y hasta entonces el área no lo supone.
+    id: 'produccion', name: 'Producción', role: 'Ford, Toyota, lean y calidad', color: '#b45309', stage: 'Trabaja solo (cada 2 horas)',
+    watches: 'Dosificado (kits fraccionados de poliol, iso y resinas), venta de kits, stock negativo, entregas trabadas y órdenes de compra; propone cómo producir y despachar mejor.',
+    questions: [
+      '¿Cómo es hoy el proceso de CARROZADOS (Imperpur, planchas de poliuretano para cajas): quién lo hace, qué pasos tiene y dónde se traba?',
+      '¿Qué kits dosificados se arman más y en qué depósito?',
+      '¿Cuánto se tarda en armar un kit y en cambiar de un producto a otro?',
+      '¿Qué errores de armado o faltantes se repiten?',
+      '¿Qué elementos de seguridad usa quien dosifica isocianatos y resinas?',
+    ],
+  },
+  {
+    // 07/12 (Felipe: «una empresa completa»). Sus propuestas son PEDIDOS DE MEJORA para reenviarle a Claude.
+    id: 'sistemas', name: 'Sistemas y procesos', role: 'Procesos, la app y las conexiones', color: '#0ea5e9', stage: 'Trabaja solo (cada 2 horas)',
+    watches: 'Conexiones y actualizaciones automáticas, calidad de datos, pantallas que confunden y tareas manuales que se repiten; escribe pedidos de mejora (nunca toca la app).',
+    questions: [
+      '¿Qué tarea de la app te hace perder más tiempo cada semana?',
+      '¿Qué pantalla no entiende el equipo?',
+      '¿Qué proceso entre áreas querés dibujar primero (pedido → factura → remito → despacho → cobro)?',
+      '¿Quién recibe los pedidos de mejora y cada cuánto se revisan?',
+      '¿Qué conexión (Contabilium, Mercado Libre, Shopify, WhatsApp, Gmail) te preocupa más que se corte?',
+    ],
+  },
+  {
     // 5/12 (Felipe: «coach para todos»): acompaña a todas las áreas y a cada persona (en Poli, src/coach.mjs). Habla de
     // prácticas y sistemas de trabajo, nunca nombra ni juzga a nadie.
     id: 'coach', name: 'Coach del equipo', role: 'Liderazgo, proactividad, orden y acompañamiento', color: '#65a30d', stage: 'Para todas las áreas',

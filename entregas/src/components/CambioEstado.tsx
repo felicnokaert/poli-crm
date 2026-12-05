@@ -32,6 +32,9 @@ export function CambioEstado({ pedidos, a, onClose, onHecho }: {
   const [faltaComprobante, setFaltaComprobante] = useState(false) // 4/12: botón explícito «Despachar sin guía» en vez de «tocá de nuevo»
   const avisar = useToast()
   const uno = pedidos.length === 1 ? pedidos[0] : null
+  // 5/12 (QA): en lote también se avisa cuántos van sin guía / sin comprobante (antes el control era solo con uno).
+  const loteSinGuia = uno ? 0 : pedidos.filter((p) => !p.n_guia && !p.tiene_guia_archivo).length
+  const loteSinComprobante = uno ? 0 : pedidos.filter((p) => !p.tiene_comprobante && !p.n_guia && !p.tiene_guia_archivo).length
   const de = pedidos[0].estado
 
   const [motivoB, setMotivoB] = useState<MotivoBloqueo>('sin_stock')
@@ -83,6 +86,7 @@ export function CambioEstado({ pedidos, a, onClose, onHecho }: {
         setFaltaComprobante(true)
         return
       }
+      if (!uno && loteSinGuia && !sinComprobanteOk) { setFaltaComprobante(true); return }
       datos.fecha_despacho = fecha
       if (uno) {
         datos.n_guia = guia.trim() || null
@@ -96,6 +100,7 @@ export function CambioEstado({ pedidos, a, onClose, onHecho }: {
         setFaltaComprobante(true)
         return
       }
+      if (!uno && loteSinComprobante && !sinComprobanteOk) { setFaltaComprobante(true); return }
       datos.fecha_entrega = fecha
     }
     if (a === 'incidencia') {
@@ -290,9 +295,11 @@ export function CambioEstado({ pedidos, a, onClose, onHecho }: {
 
       {faltaComprobante && (
         <div className="aviso warn falta-comprobante" role="alert">
-          <span>{a === 'despachado' ? 'Falta la guía: sacale foto o cargá el número en «Más datos».' : 'Falta el remito firmado: sacale foto o adjuntalo.'}</span>
+          <span>{!uno
+            ? (a === 'despachado' ? `${loteSinGuia} de ${pedidos.length} pedidos van sin guía. Cargala después desde cada pedido.` : `${loteSinComprobante} de ${pedidos.length} pedidos no tienen remito firmado ni guía.`)
+            : a === 'despachado' ? 'Falta la guía: sacale foto o cargá el número en «Más datos».' : 'Falta el remito firmado: sacale foto o adjuntalo.'}</span>
           <button type="button" className="btn btn-sm" disabled={guardando} onClick={() => void confirmar(true)}>
-            {a === 'despachado' ? 'Despachar sin guía' : 'Marcar entregado sin remito'}
+            {a === 'despachado' ? (uno ? 'Despachar sin guía' : 'Despachar igual') : (uno ? 'Marcar entregado sin remito' : 'Marcar entregados igual')}
           </button>
         </div>
       )}

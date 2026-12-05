@@ -337,6 +337,7 @@ export function invoiceText(order = {}, rate = null) {
     `Empresa: ${mostradorCompanyLabel(order.unidad)} · Punto de venta: ${order.punto_venta ? pointLabel(order.unidad, order.punto_venta) : '—'} · Tipo: ${order.tipo_comprobante || '—'}`,
     `Cliente: ${order.cliente || '—'}${order.cuit ? ` · CUIT ${order.cuit}` : ''}`,
     `Depósito: ${order.deposito || '—'}`,
+    `Condición de pago: ${orderCondicion(order).efectivo ? (cobroRegistrado(order.cobro) ? 'Efectivo (cobrado en caja)' : 'Efectivo (a cobrar en caja)') : orderCondicion(order).label}`,
     '',
   ];
   for (const line of priced) {

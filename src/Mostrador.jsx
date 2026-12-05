@@ -78,7 +78,7 @@ export default function Mostrador({ supabase = null, clients = [], sellerName = 
 
   const save = async (order, patch, what) => {
     const result = await updateOrder(supabase, order, patch, what, who);
-    if (result.error) { setNotice(`No se guardó: ${result.error}`); return false; }
+    if (result.error) { setNotice(`No se guardó: ${result.error}`); if (result.stale) refresh(); return false; }
     setOrders((current) => current.map((item) => (item.id === order.id ? result.order : item)));
     setNotice('');
     return true;
@@ -86,16 +86,24 @@ export default function Mostrador({ supabase = null, clients = [], sellerName = 
 
   // Cobro: si la caja de esa moneda existe en Cobros → Cajas, se registra el movimiento ahí; siempre queda en el pedido.
   const saveCobro = async (order, cobro, caja) => {
-    let final = { ...(order.cobro || {}), ...cobro, efectivo: true };
+    // 5/12 (QA): primero queda el cobro en el pedido y DESPUÉS se anota en la caja; así un reintento nunca duplica el
+    // movimiento (el pedido ya figura cobrado).
+    const final = { ...(order.cobro || {}), ...cobro, efectivo: true };
+    const result = await updateOrder(supabase, order, { cobro: final }, `Cobró ${montoLabel(final.monto, final.moneda)} en efectivo · ${final.caja}`, who);
+    if (result.error) { setNotice(`No se guardó: ${result.error}`); if (result.stale) refresh(); return false; }
+    let saved = result.order;
     let aviso = '';
     if (caja?.id) {
       const movement = await insertCajaMovement(supabase, cajaMovimiento(order, cobro, caja, { userId }));
-      if (movement.error) aviso = `El cobro quedó en el pedido, pero no se pudo anotar en la caja «${caja.nombre}»: ${movement.error}`;
-      else final = { ...cobro, movimiento_id: movement.id };
+      if (movement.error) aviso = `El cobro quedó en el pedido, pero no se pudo anotar en la caja «${caja.nombre}»: ${movement.error}. Cargalo a mano en Cobros → Cajas.`;
+      else {
+        const linked = await updateOrder(supabase, saved, { cobro: { ...final, movimiento_id: movement.id } }, '', who);
+        if (!linked.error) saved = linked.order;
+      }
     }
-    const ok = await save(order, { cobro: final }, `Cobró ${montoLabel(final.monto, final.moneda)} en efectivo · ${final.caja}`);
-    if (ok && aviso) setNotice(aviso);
-    return ok;
+    setOrders((current) => current.map((item) => (item.id === order.id ? saved : item)));
+    setNotice(aviso);
+    return true;
   };
 
   if (!supabase) return <section className="panel"><p className="form-notice">Mostrador necesita la cuenta en línea (iniciá sesión).</p></section>;
@@ -441,7 +449,7 @@ function OrderCard({ order, rate, cajas, who, condiciones, onSave, onCobro, onEd
         : cond.efectivo ? <CobroPanel order={order} rate={rate} cajas={cajas} who={who} onCobro={onCobro}
           onUndo={() => onSave(order, { cobro: withCondicion(order.cobro, { ...cond, efectivo: false }) }, 'Sacó «pagó en efectivo»')}/>
           : <CondicionPanel order={order} condiciones={condiciones} onSave={onSave}/>)}
-      {canMove(order.estado, 'cancelado') && order.estado !== 'confirmado' && <button type="button" className="danger-link" onClick={() => onSave(order, { estado: 'cancelado' }, 'Canceló el pedido')}>Cancelar pedido</button>}
+      {canMove(order.estado, 'cancelado') && !(order.estado === 'confirmado' && cobroRegistrado(order.cobro)) && <button type="button" className="danger-link" onClick={() => onSave(order, { estado: 'cancelado' }, 'Canceló el pedido')}>Cancelar pedido</button>}
     </article>
   );
 }
@@ -452,11 +460,14 @@ function InvoicePanel({ order, rate, onSave }) {
   const [pv, setPv] = useState(order.punto_venta || defaults.punto_venta);
   const [tipo, setTipo] = useState(order.tipo_comprobante || '');
   const [numero, setNumero] = useState('');
+  const [cuit, setCuit] = useState(order.cuit || '');
   const [copied, setCopied] = useState(false);
-  const draft = { ...order, unidad, punto_venta: pv, tipo_comprobante: tipo };
+  const cuitDigits = cuit.replace(/\D/g, '');
+  const cuitMal = cuitDigits && cuitDigits.length !== 11;
+  const draft = { ...order, unidad, punto_venta: pv, tipo_comprobante: tipo, cuit: cuitDigits };
   const missing = invoiceMissing(draft);
   const text = invoiceText(draft, rate);
-  const changed = unidad !== (order.unidad || '') || pv !== (order.punto_venta || '') || tipo !== (order.tipo_comprobante || '');
+  const changed = unidad !== (order.unidad || '') || pv !== (order.punto_venta || '') || tipo !== (order.tipo_comprobante || '') || cuitDigits !== String(order.cuit || '').replace(/\D/g, '');
   const points = pointsFor(unidad);
   const isDefault = unidad === defaults.unidad && pv === defaults.punto_venta;
   return (
@@ -467,15 +478,16 @@ function InvoicePanel({ order, rate, onSave }) {
         <label className="field">Punto de venta<select value={pv} onChange={(event) => setPv(event.target.value)} disabled={!unidad}><option value="">Elegí…</option>{points.map((item) => <option key={item} value={item}>{pointLabel(unidad, item)}</option>)}</select></label>
         <label className="field">Tipo<select value={tipo} onChange={(event) => setTipo(event.target.value)}><option value="">Elegí…</option>{TIPOS_COMPROBANTE.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
       </div>
+      {tipo === 'FC' ? <label className="field">CUIT del cliente<input value={cuit} inputMode="numeric" onChange={(event) => setCuit(event.target.value)} placeholder="30-12345678-9"/>{cuitMal ? <small className="form-warning">El CUIT tiene que tener 11 números.</small> : null}</label> : null}
       {isDefault && defaults.aConfirmar ? <p className="form-notice small">Punto de venta {pv} para {lineaInfo(order.linea).label}: a confirmar con Felipe antes de facturar.</p> : null}
       {missing.length ? <p className="muted small">Falta: {missing.join(', ')}.</p> : <pre className="mostrador-invoice-text">{text}</pre>}
       <div className="mostrador-actions">
-        {changed && <button type="button" className="secondary" onClick={() => onSave(order, { unidad, punto_venta: pv, tipo_comprobante: tipo }, `Eligió ${tipo || '—'} ${unidad || ''} ${pv || ''}`.trim())}>Guardar datos</button>}
+        {changed && <button type="button" className="secondary" onClick={() => onSave(order, { unidad, punto_venta: pv, tipo_comprobante: tipo, cuit: cuitDigits || order.cuit || '' }, `Eligió ${tipo || '—'} ${unidad || ''} ${pv || ''}`.trim())}>Guardar datos</button>}
         <button type="button" className="secondary" disabled={missing.length > 0} onClick={async () => { setCopied(await copyText(text)); setTimeout(() => setCopied(false), 1800); }}><ClipboardCopy size={15}/> {copied ? 'Copiado ✓' : 'Copiar para Contabilium'}</button>
       </div>
       <div className="mostrador-row2">
         <label className="field">N° de comprobante (ya cargado en Contabilium)<input value={numero} onChange={(event) => setNumero(event.target.value)} placeholder="0011-00001234"/></label>
-        <button type="button" className="primary" disabled={missing.length > 0 || !numero.trim()} onClick={() => onSave(order, { unidad, punto_venta: pv, tipo_comprobante: tipo, comprobante: numero.trim(), estado: 'facturado' }, `Facturado: ${tipo} ${numero.trim()}`)}><PackageCheck size={15}/> Marcar facturado</button>
+        <button type="button" className="primary" disabled={missing.length > 0 || cuitMal || !numero.trim()} onClick={() => onSave(order, { unidad, punto_venta: pv, tipo_comprobante: tipo, cuit: cuitDigits || order.cuit || '', comprobante: numero.trim(), estado: 'facturado' }, `Facturado: ${tipo} ${numero.trim()}`)}><PackageCheck size={15}/> Marcar facturado</button>
       </div>
     </div>
   );

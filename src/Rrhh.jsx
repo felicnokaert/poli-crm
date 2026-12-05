@@ -85,7 +85,7 @@ function RrhhCompleto({ supabase, email = "", demo = null, allowsTab = null, fic
       <section className="panel rrhh-vacio">
         <h2>RRHH</h2>
         <p>Falta aplicar la migración de RRHH en la base (<code>20261203_rrhh.sql</code>) y cargar la semilla con los legajos. Se hace con el OK de Felipe.</p>
-        <p className="muted small">Hasta entonces esta pantalla la ve solo Felipe. Después la ven Felipe y quienes él marque como lectores de RRHH en la Mesa de agentes (Karen y Diego).</p>
+        <p className="muted small">Hasta entonces esta pantalla la ve solo Felipe. Después la ven Felipe y quienes él marque como lectores de RRHH en la Mesa de agentes (por ejemplo Karen).</p>
       </section>
     );
   }
@@ -97,7 +97,7 @@ function RrhhCompleto({ supabase, email = "", demo = null, allowsTab = null, fic
         <div className="rrhh-head-top">
           <div>
             <h2>RRHH</h2>
-            <p className="muted small">Datos sensibles: solo los ven Felipe y RRHH (Karen y Diego).</p>
+            <p className="muted small">Datos sensibles: solo los ven Felipe y quienes él habilite como lectores de RRHH (Tareas → Automatizaciones → Mesa de agentes).</p>
           </div>
           <button type="button" className="primary" onClick={() => setEditando({})}><UserPlus size={16} aria-hidden="true" /> Nueva persona</button>
         </div>
@@ -930,9 +930,9 @@ function Calendario({ items, licencias = [], legajos, hoy, feriadosLista, colore
         <p className="rrhh-cal-detalle small" role="status"><i style={{ background: colorDe(elegido.persona, colores, modo) }} aria-hidden="true" /><b>{elegido.persona.nombre}</b> · {elegido.c.tipo === "lic" ? (TIPOS[elegido.c.item.tipo]?.label || "Licencia") : "Vacaciones"} del {fechaCorta(elegido.c.item.desde)} al {elegido.c.item.hasta ? fechaCorta(elegido.c.item.hasta) : "sin fecha"} · {elegido.c.tipo === "lic" ? ESTADOS_LICENCIA[elegido.c.item.estado] : ESTADOS[elegido.c.item.estado]}{choques.has(elegido.c.item.id) ? " · se pisa con otro del sector" : ""} <button type="button" className="ghost small" onClick={() => setElegido(null)}>Cerrar</button></p>
       ) : null}
       <p className="rrhh-cal-legend muted small">
-        <span className="ley on vac aprobada" style={{ "--c": "#0f766e" }} /> vacaciones aprobadas
-        <span className="ley on vac pedida" style={{ "--c": "#0f766e" }} /> pedidas (sin aprobar)
-        <span className="ley on lic aprobada" style={{ "--c": "#0f766e" }}>L</span> licencia
+        <span className="ley on vac aprobada" style={{ "--c": "#6b7280" }} /> vacaciones aprobadas (color del sector o la persona)
+        <span className="ley on vac pedida" style={{ "--c": "#6b7280" }} /> pedidas (sin aprobar)
+        <span className="ley on lic aprobada" style={{ "--c": "#6b7280" }}>L</span> licencia
         <span className="ley choque" /> se pisa en el sector
         <span className="ley dom" /> domingo
         <span className="ley fer" /> feriado

@@ -29,6 +29,17 @@ export const INTEGRATIONS = [
   { key: 'integration:agentes-tesorero', name: 'Mesa de agentes: control de cierre del Tesorero', when: '07:35' },
   { key: 'integration:mercadolibre-publicidad', name: 'Mercado Libre: inversión en Publicidad (TACoS)', when: '08:30' },
   { key: 'integration:mercadolibre-mercado', name: 'Mercado Libre: competencia por catálogo y tendencias', when: '08:15' },
+  // 5/12 (QA): las que faltaban. staleHours = cada cuánto tiene que correr como mínimo (los fines de semana no corren algunas).
+  { key: 'integration:fichero', name: 'Fichero: copia de la planilla (cada 5 min, lun a sáb) y mail del día', when: 'cada 5 min', staleHours: 40 },
+  { key: 'integration:ml-reclamos', name: 'Mercado Libre: reclamos y devoluciones', when: '18:00', staleHours: 30 },
+  { key: 'integration:ml-reclamos-mensajes', name: 'Mercado Libre: mensajes de los reclamos', when: '20:30', staleHours: 30 },
+  { key: 'integration:contabilium-reciente', name: 'Contabilium: lo de hoy y saldos (cada 2 min, lun a sáb)', when: 'cada 2 min', staleHours: 40 },
+  { key: 'integration:contabilium-cuentas', name: 'Contabilium: cuentas corrientes', when: 'diario', staleHours: 50 },
+  { key: 'integration:contabilium-costos-1', name: 'Contabilium: costos de productos', when: '04:30', staleHours: 30 },
+  { key: 'integration:mercadolibre-clips-1', name: 'Mercado Libre: clips (revisión de madrugada)', when: '00:05', staleHours: 30 },
+  { key: 'integration:gmail-envios', name: 'Gmail: envíos automáticos aprobados (lun a vie)', when: '09:40', staleHours: 80 },
+  { key: 'integration:trello-plan', name: 'Trello: plan del día (lun a sáb)', when: '08:55', staleHours: 50 },
+  { key: 'integration:examen-1', name: 'Asistente: examen diario', when: '09:05', staleHours: 30 },
 ];
 // Vercel puede correr un cron hasta una hora tarde: se da por vencido a las 26 h.
 const STALE_HOURS = 26;
@@ -50,7 +61,7 @@ export function integrationsStatus(rows = [], { now = Date.now() } = {}) {
         ? { ...base, state: 'cut', label: 'Se cortó a mitad (pasó el minuto que da Vercel)' }
         : { ...base, state: 'running', label: 'Corriendo ahora' };
     }
-    if (hours > STALE_HOURS) return { ...base, state: 'stale', label: `No corre hace ${Math.round(hours / 24) || 1} día(s)` };
+    if (hours > (integration.staleHours || STALE_HOURS)) return { ...base, state: 'stale', label: `No corre hace ${Math.round(hours / 24) || 1} día(s)` };
     if (row.ok === false) return { ...base, state: 'failed', label: 'Falló' };
     if (base.skipped) return { ...base, state: 'skipped', label: `No corrió: ${base.skipped}` };
     return { ...base, state: problems.length ? 'partial' : 'ok', label: problems.length ? 'Anduvo, con avisos' : 'Anduvo bien' };

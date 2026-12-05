@@ -188,27 +188,27 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
 
 
   /* guarda un envío ya validado; la base decide si era duplicado (dos celulares a la vez) */
-  const guardar = useCallback(async (envio, datos, origen, estadoEnvio, at) => {
+  const guardar = useCallback(async (envio, datos, origen, estadoEnvio, at, quien = null) => {
     // el título y la publicación se guardan para el seguimiento (Pendientes, Hecho y reportes); al preparador no se le muestran al escanear
     const lineas = (datos && datos.lines ? datos.lines : []).map((l) => ({ sku: l.sku || null, qty: l.qty, item_id: l.item_id || null, description: l.description || null, sku_options: opcionesSku(l).length ? opcionesSku(l) : undefined }));
     const faltaSku = lineas.some((l) => !l.sku && opcionesSku(l).length < 2);
     const aviso = !datos ? 'sin_datos' : faltaSku ? 'sku_faltante' : null;
-    const { data, error } = await supabase.rpc('etq_escanear', { p_envio: envio, p_por: por, p_estado: estadoEnvio, p_cuenta: datos ? datos.account || null : null, p_lineas: lineas, p_aviso: aviso, p_origen: origen, p_deposito: getDeposito() || null, p_at: at ? new Date(at).toISOString() : null });
-    if (error || !data || !data.ok) return { tipo: 'error', envio, msg: 'No se pudo guardar. Probá de nuevo.' };
+    const { data, error } = await supabase.rpc('etq_escanear', { p_envio: envio, p_por: (quien && quien.por) || por, p_estado: estadoEnvio, p_cuenta: datos ? datos.account || null : null, p_lineas: lineas, p_aviso: aviso, p_origen: origen, p_deposito: (quien && quien.deposito) || getDeposito() || null, p_at: at ? new Date(at).toISOString() : null });
+    if (error || !data || !data.ok) return { tipo: 'error', reintentar: true, envio, msg: 'No se pudo guardar. Probá de nuevo.' };
     if (data.duplicado) return { tipo: 'dup', envio, por: data.por, hora: diaHora(data.creado), estadoPrev: data.estado };
     return { tipo: estadoEnvio === 'cancelado' ? 'cancelado' : 'ok', envio, lineas, aviso, cuenta: datos ? datos.account : null };
   }, [por]);
 
   /* flujo completo de un escaneo (cámara, manual o masivo) */
-  const procesar = useCallback(async (texto, origen, confirmaCancelado, at) => {
+  const procesar = useCallback(async (texto, origen, confirmaCancelado, at, quien = null) => {
     const envio = extraerEnvio(texto);
     if (!envio) return { tipo: 'error', msg: /\d{6,}/.test(String(texto)) ? 'Este no es el código de envío. Probá con el otro código de la etiqueta.' : 'No reconozco ese código. Tiene que ser el número de envío.' };
-    if (!por) return { tipo: 'error', msg: 'Primero elegí quién sos (arriba).' };
+    if (!por && !(quien && quien.por)) return { tipo: 'error', msg: 'Primero elegí quién sos (arriba).' };
     const previo = porId.get(envio);
     if (previo) return { tipo: 'dup', envio, por: previo.por, hora: diaHora(previo.creado), estadoPrev: previo.estado };
     const r = await crm({ ruta: 'lookup', ids: [envio], desc: true });
     if (!r || !r.ok) {
-      if (r && r.error === 'limite') return { tipo: 'error', msg: 'Muchas consultas juntas. Esperá un minuto y reintentá.' };
+      if (r && r.error === 'limite') return { tipo: 'error', reintentar: true, msg: 'Muchas consultas juntas. Esperá un minuto y reintentá.' };
       // sin conexión o el CRM no responde: el escaneo no se pierde, queda en el celular y se manda solo (ver cola)
       return { tipo: 'red', envio, msg: 'No puedo consultar el sistema ahora (' + ((r && r.error) || 'sin conexión') + ').' };
     }
@@ -217,7 +217,7 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
       guardarLlegada(envio, s.date_created);
       if (s.full) return { tipo: 'full', envio, lineas: s.lines };
       if (s.cancelled && !confirmaCancelado) return { tipo: 'pide-cancelado', envio, datos: s, origen };
-      return guardar(envio, s, origen, s.cancelled ? 'cancelado' : 'preparado', at);
+      return guardar(envio, s, origen, s.cancelled ? 'cancelado' : 'preparado', at, quien);
     }
     // el sistema no lo conoce y no tiene forma de envío: la cámara leyó otro código de la etiqueta (no se guarda)
     if (!pareceEnvioML(envio)) return { tipo: 'error', msg: 'Ese código no es el número de envío. Escaneá el código de barras grande de la etiqueta (11 números).' };
@@ -226,7 +226,7 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
     // La cola sin conexión y el escaneo masivo siguen como antes (no hay a quién preguntarle).
     if (!confirmaCancelado && !at && (origen === 'camara' || origen === 'manual')) return { tipo: 'pide-sin-datos', envio, origen };
     // etiqueta nueva que el sistema todavía no tiene: se acepta igual y queda marcada
-    return guardar(envio, null, origen, 'preparado', at);
+    return guardar(envio, null, origen, 'preparado', at, quien);
   }, [por, porId, guardar]);
 
   const escanear = useCallback(async (texto, origen) => {
@@ -236,7 +236,7 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
       let r = await procesar(texto, origen);
       if (r.tipo === 'red' && origen !== 'masivo') {
         const cola = lsGet(LS_COLA, []);
-        if (!cola.some((c) => c.envio === r.envio)) { cola.push({ envio: r.envio, origen, por, at: Date.now() }); lsSet(LS_COLA, cola); setEnCola(cola.length); }
+        if (!cola.some((c) => c.envio === r.envio)) { cola.push({ envio: r.envio, origen, por, deposito: getDeposito() || null, at: Date.now() }); lsSet(LS_COLA, cola); setEnCola(cola.length); }
         r = { tipo: 'cola', envio: r.envio, msg: 'Sin conexión: quedó guardada en este celular y se envía sola apenas vuelva.' };
       }
       if (r.tipo === 'pide-cancelado') setCancelPend(r); else if (r.tipo === 'pide-sin-datos') setSinDatosPend(r); else setUltimo({ ...r, t: Date.now() });
@@ -256,8 +256,17 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
       ocupado.current = true;
       try {
         const it = cola[0];
-        const r = await procesarRef.current(it.envio, it.origen, false, it.at);
+        // 5/12 (QA): se guarda a nombre de quien escaneó (no de quien tenga el celular cuando vuelve la señal) y un error
+        // pasajero (muchas consultas, no se pudo guardar) NO saca el escaneo de la cola: se reintenta.
+        const r = await procesarRef.current(it.envio, it.origen, false, it.at, { por: it.por, deposito: it.deposito });
         if (r.tipo === 'red') return; // sigue sin conexión
+        if (r.reintentar && (it.intentos || 0) < 40) {
+          const cola2 = lsGet(LS_COLA, []).filter((c) => c.envio !== it.envio);
+          cola2.push({ ...it, intentos: (it.intentos || 0) + 1 }); // al final, para no trabar a los demás
+          lsSet(LS_COLA, cola2); setEnCola(cola2.length);
+          return;
+        }
+        if (r.reintentar) avisar('No se pudo guardar el escaneo ' + it.envio + ' después de varios intentos: escanealo de nuevo.');
         const resto = lsGet(LS_COLA, []).filter((c) => c.envio !== it.envio);
         lsSet(LS_COLA, resto); setEnCola(resto.length);
         if (r.tipo === 'pide-cancelado') setCancelPend(r); else if (r.tipo === 'ok' || r.tipo === 'cancelado') { avisar('Se envió un escaneo guardado: ' + it.envio); recargar(); }

@@ -326,3 +326,37 @@
   :root:not([data-theme="light"]) .pdfed .secondary.is-on, :root:not([data-theme="light"]) .pdfed-modal .secondary.is-on { border-color: #6b8fe8; color: #a9c1ff; }
   :root:not([data-theme="light"]) .pdfed-format-opt.is-on { background: #ed1c241f; }
 }
+
+/* 5/12 (QA): calendario del Fichero y de Vacaciones con sus colores también en oscuro. */
+:root[data-theme="dark"] .rrhh-grid td.fl.fl-rojo { background: #4a1f22; color: #ffb4b4; }
+:root[data-theme="dark"] .rrhh-grid td.fl.fl-naranja { background: #4a3416; color: #f6c98a; }
+:root[data-theme="dark"] .rrhh-grid td.fl.fl-azul { background: #1d2d4f; color: #a9c4ff; }
+:root[data-theme="dark"] .rrhh-grid td.fl.fl-verde { background: #183826; color: #9be0b4; }
+:root[data-theme="dark"] .rrhh-grid td.fl-falta { color: #ff8a8f; }
+:root[data-theme="dark"] .rrhh-grid td.dom, :root[data-theme="dark"] .rrhh-grid th.dom { background-color: #232327; }
+:root[data-theme="dark"] .rrhh-grid td.fer, :root[data-theme="dark"] .rrhh-grid th.fer, :root[data-theme="dark"] .rrhh-cal-legend .ley.fer { background-color: #3a1d20; }
+:root[data-theme="dark"] .rrhh-grid th.fer b { color: #ff8a8f; }
+:root[data-theme="dark"] .fl-txt-rojo, :root[data-theme="dark"] .fl-txt-rojo b { color: #ff8a8f; }
+:root[data-theme="dark"] .fl-txt-naranja, :root[data-theme="dark"] .fl-txt-naranja b { color: #f6c98a; }
+:root[data-theme="dark"] .fl-txt-azul, :root[data-theme="dark"] .fl-txt-azul b { color: #a9c4ff; }
+:root[data-theme="dark"] .fichero-leyenda .fl-rojo { background: #4a1f22; }
+:root[data-theme="dark"] .fichero-leyenda .fl-naranja { background: #4a3416; }
+:root[data-theme="dark"] .fichero-leyenda .fl-azul { background: #1d2d4f; }
+:root[data-theme="dark"] .fichero-leyenda .fl-verde { background: #183826; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .rrhh-grid td.fl.fl-rojo { background: #4a1f22; color: #ffb4b4; }
+  :root:not([data-theme="light"]) .rrhh-grid td.fl.fl-naranja { background: #4a3416; color: #f6c98a; }
+  :root:not([data-theme="light"]) .rrhh-grid td.fl.fl-azul { background: #1d2d4f; color: #a9c4ff; }
+  :root:not([data-theme="light"]) .rrhh-grid td.fl.fl-verde { background: #183826; color: #9be0b4; }
+  :root:not([data-theme="light"]) .rrhh-grid td.fl-falta { color: #ff8a8f; }
+  :root:not([data-theme="light"]) .rrhh-grid td.dom, :root:not([data-theme="light"]) .rrhh-grid th.dom { background-color: #232327; }
+  :root:not([data-theme="light"]) .rrhh-grid td.fer, :root:not([data-theme="light"]) .rrhh-grid th.fer, :root:not([data-theme="light"]) .rrhh-cal-legend .ley.fer { background-color: #3a1d20; }
+  :root:not([data-theme="light"]) .rrhh-grid th.fer b { color: #ff8a8f; }
+  :root:not([data-theme="light"]) .fl-txt-rojo, :root:not([data-theme="light"]) .fl-txt-rojo b { color: #ff8a8f; }
+  :root:not([data-theme="light"]) .fl-txt-naranja, :root:not([data-theme="light"]) .fl-txt-naranja b { color: #f6c98a; }
+  :root:not([data-theme="light"]) .fl-txt-azul, :root:not([data-theme="light"]) .fl-txt-azul b { color: #a9c4ff; }
+  :root:not([data-theme="light"]) .fichero-leyenda .fl-rojo { background: #4a1f22; }
+  :root:not([data-theme="light"]) .fichero-leyenda .fl-naranja { background: #4a3416; }
+  :root:not([data-theme="light"]) .fichero-leyenda .fl-azul { background: #1d2d4f; }
+  :root:not([data-theme="light"]) .fichero-leyenda .fl-verde { background: #183826; }
+}

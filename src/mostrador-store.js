@@ -82,8 +82,13 @@ export async function createOrder(supabase, order, who = '') {
 export async function updateOrder(supabase, order, patch, what = '', who = '') {
   try {
     const historial = what ? [...(order.historial || []), historyEntry(what, who)] : order.historial;
-    const { data, error } = await supabase.from(TABLE).update({ ...patch, historial, updated_at: new Date().toISOString() }).eq('id', order.id).select('*').single();
+    // 5/12 (QA): solo se guarda si el pedido sigue en el mismo estado que se ve en pantalla (si el depósito respondió en el
+    // medio, no se pisa su respuesta: se avisa y se recarga).
+    let query = supabase.from(TABLE).update({ ...patch, historial, updated_at: new Date().toISOString() }).eq('id', order.id);
+    if (order.estado) query = query.eq('estado', order.estado);
+    const { data, error } = await query.select('*').maybeSingle();
     if (error) return { error: error.message };
+    if (!data) return { error: 'el pedido cambió mientras tanto (el depósito respondió o lo tocó otra persona). Tocá «Actualizar» y volvé a intentar.', stale: true };
     return { order: data };
   } catch (caught) { return { error: String(caught?.message || caught) }; }
 }

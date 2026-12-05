@@ -7,7 +7,7 @@ import { MAIL_DOMAIN, MAX_RECIPIENTS, REGLA_DIAS_HABILES, isCompanyMail } from "
 const when = (iso) => { try { return new Date(iso).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch { return ""; } };
 const same = (a = [], b = []) => a.length === b.length && a.every((item, index) => item === b[index]);
 
-export function AlertRow({ alert, team, busy, onSave, onReset }) {
+export function AlertRow({ alert, team, busy, onSave, onReset, onTest }) {
   const [activo, setActivo] = useState(alert.activo);
   const [para, setPara] = useState(alert.para);
   const [typed, setTyped] = useState("");
@@ -72,6 +72,7 @@ export function AlertRow({ alert, team, busy, onSave, onReset }) {
           {alert.configurado && alert.porDefecto?.length ? ` De siempre: ${alert.porDefecto.join(", ")}.` : ""}
         </span>
         <span className="mail-alert-actions">
+          {alert.prueba && onTest && <button type="button" className="secondary" disabled={busy} onClick={() => onTest(alert.id)}>Mandarme una prueba</button>}
           {alert.configurado && <button type="button" className="ghost" disabled={busy} onClick={() => onReset(alert.id)}>Volver a lo de siempre</button>}
           <button type="button" className="primary" disabled={busy || !dirty} onClick={save}>Guardar</button>
         </span>
@@ -108,6 +109,17 @@ export function MailAlerts({ supabase }) {
     return () => { alive = false; };
   }, [supabase]);
 
+  // 05/12: prueba de la rendición de caja del Mostrador: llega solo a quien la toca, con [PRUEBA].
+  async function test(id) {
+    if (id !== "cierre-mostrador") return;
+    setBusy(true); setMessage("");
+    try {
+      const response = await adminFetch({ action: "automation-pause", op: "cierre-mostrador-prueba" });
+      const data = await response.json().catch(() => null);
+      setMessage(response.ok && data?.ok ? `Prueba enviada a ${data.para}.` : (data?.error || "No se pudo mandar la prueba."));
+    } catch { setMessage("Sin conexión con el servidor."); } finally { setBusy(false); }
+  }
+
   const prendidos = useMemo(() => (alerts || []).filter((alert) => alert.activo).length, [alerts]);
 
   return (
@@ -123,7 +135,8 @@ export function MailAlerts({ supabase }) {
           {alerts.map((alert) => (
             <AlertRow key={alert.id} alert={alert} team={team} busy={busy}
               onSave={(id, value) => call({ op: "mail-alerts-save", config: { [id]: value } })}
-              onReset={(id) => call({ op: "mail-alerts-save", config: {}, reset: [id] })} />
+              onReset={(id) => call({ op: "mail-alerts-save", config: {}, reset: [id] })}
+              onTest={test} />
           ))}
         </ul>
       )}

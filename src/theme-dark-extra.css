@@ -326,3 +326,41 @@
   :root:not([data-theme="light"]) .pdfed .secondary.is-on, :root:not([data-theme="light"]) .pdfed-modal .secondary.is-on { border-color: #6b8fe8; color: #a9c1ff; }
   :root:not([data-theme="light"]) .pdfed-format-opt.is-on { background: #ed1c241f; }
 }
+/* 5/12 Editor de PDF tipo Nitro: la hoja sigue blanca, el fondo del documento más oscuro que los paneles y los
+   botones de la cinta, pestañas y miniaturas con acentos legibles. */
+:root[data-theme="dark"] .pdfed-handle, :root[data-theme="dark"] .pdfed-stage, :root[data-theme="dark"] .pdfed-thumb-page, :root[data-theme="dark"] .pdfed-canvas canvas, :root[data-theme="dark"] .pdfed-rb-sign { background: #fff; }
+:root[data-theme="dark"] .pdfed-doc, :root[data-theme="dark"] .pdfed-start { background: #121214; }
+:root[data-theme="dark"] .pdfed-stage { box-shadow: 0 2px 16px #000000a6; }
+:root[data-theme="dark"] .pdfed-rb, :root[data-theme="dark"] .pdfed-rb svg, :root[data-theme="dark"] .pdfed-ib, :root[data-theme="dark"] .pdfed-fit { color: #e7e7e9; }
+:root[data-theme="dark"] .pdfed-rb:hover:not(:disabled), :root[data-theme="dark"] .pdfed-ib:hover:not(:disabled), :root[data-theme="dark"] .pdfed-tab:hover, :root[data-theme="dark"] .pdfed-recent-open:hover { background: #2e2e33; }
+:root[data-theme="dark"] .pdfed-rb.is-on, :root[data-theme="dark"] .pdfed-ib.is-on, :root[data-theme="dark"] .pdfed-fit.is-on, :root[data-theme="dark"] .pdfed-status-sel { background: #2563eb33; border-color: #6b8fe8; color: #a9c1ff; }
+:root[data-theme="dark"] .pdfed-rb.is-on svg { color: #a9c1ff; }
+:root[data-theme="dark"] .pdfed-rb.is-primary svg, :root[data-theme="dark"] .pdfed-drop > svg, :root[data-theme="dark"] .pdfed-recent-open svg { color: #ff6b70; }
+:root[data-theme="dark"] .pdfed-tab.is-on { color: #fff; }
+:root[data-theme="dark"] .pdfed-thumb.is-selected .pdfed-thumb-img { background: #2563eb2e; border-color: #6b8fe8; }
+:root[data-theme="dark"] .pdfed-thumb.is-current .pdfed-thumb-img { border-color: #4b6cc0; }
+:root[data-theme="dark"] .pdfed-thumb.is-selected .pdfed-thumb-num, :root[data-theme="dark"] .pdfed-linkbtn { color: #a9c1ff; }
+:root[data-theme="dark"] .pdfed-drop { border-color: #4a4a52; }
+:root[data-theme="dark"] .pdfed-lock.is-on { border-color: #6b8fe8; color: #a9c1ff; background: #2563eb26; }
+:root[data-theme="dark"] .pdfed kbd { background: #2a2a30; border-color: #4a4a52; color: #e7e7e9; }
+:root[data-theme="dark"] .pdfed-msg.is-ok { background: #17302a; color: #bfe6d0; }
+:root[data-theme="dark"] .pdfed-msg.is-error { background: #3a1d1d; color: #ffb4b0; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pdfed-handle, :root:not([data-theme="light"]) .pdfed-stage, :root:not([data-theme="light"]) .pdfed-thumb-page, :root:not([data-theme="light"]) .pdfed-canvas canvas, :root:not([data-theme="light"]) .pdfed-rb-sign { background: #fff; }
+  :root:not([data-theme="light"]) .pdfed-doc, :root:not([data-theme="light"]) .pdfed-start { background: #121214; }
+  :root:not([data-theme="light"]) .pdfed-stage { box-shadow: 0 2px 16px #000000a6; }
+  :root:not([data-theme="light"]) .pdfed-rb, :root:not([data-theme="light"]) .pdfed-rb svg, :root:not([data-theme="light"]) .pdfed-ib, :root:not([data-theme="light"]) .pdfed-fit { color: #e7e7e9; }
+  :root:not([data-theme="light"]) .pdfed-rb:hover:not(:disabled), :root:not([data-theme="light"]) .pdfed-ib:hover:not(:disabled), :root:not([data-theme="light"]) .pdfed-tab:hover, :root:not([data-theme="light"]) .pdfed-recent-open:hover { background: #2e2e33; }
+  :root:not([data-theme="light"]) .pdfed-rb.is-on, :root:not([data-theme="light"]) .pdfed-ib.is-on, :root:not([data-theme="light"]) .pdfed-fit.is-on, :root:not([data-theme="light"]) .pdfed-status-sel { background: #2563eb33; border-color: #6b8fe8; color: #a9c1ff; }
+  :root:not([data-theme="light"]) .pdfed-rb.is-on svg { color: #a9c1ff; }
+  :root:not([data-theme="light"]) .pdfed-rb.is-primary svg, :root:not([data-theme="light"]) .pdfed-drop > svg, :root:not([data-theme="light"]) .pdfed-recent-open svg { color: #ff6b70; }
+  :root:not([data-theme="light"]) .pdfed-tab.is-on { color: #fff; }
+  :root:not([data-theme="light"]) .pdfed-thumb.is-selected .pdfed-thumb-img { background: #2563eb2e; border-color: #6b8fe8; }
+  :root:not([data-theme="light"]) .pdfed-thumb.is-current .pdfed-thumb-img { border-color: #4b6cc0; }
+  :root:not([data-theme="light"]) .pdfed-thumb.is-selected .pdfed-thumb-num, :root:not([data-theme="light"]) .pdfed-linkbtn { color: #a9c1ff; }
+  :root:not([data-theme="light"]) .pdfed-drop { border-color: #4a4a52; }
+  :root:not([data-theme="light"]) .pdfed-lock.is-on { border-color: #6b8fe8; color: #a9c1ff; background: #2563eb26; }
+  :root:not([data-theme="light"]) .pdfed kbd { background: #2a2a30; border-color: #4a4a52; color: #e7e7e9; }
+  :root:not([data-theme="light"]) .pdfed-msg.is-ok { background: #17302a; color: #bfe6d0; }
+  :root:not([data-theme="light"]) .pdfed-msg.is-error { background: #3a1d1d; color: #ffb4b0; }
+}

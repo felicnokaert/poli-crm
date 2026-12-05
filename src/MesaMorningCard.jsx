@@ -30,7 +30,7 @@ export function MesaMorningBrief({ brief, compact = false, onOpen }) {
           {compact && sinResolver.length > 3 && <small className="muted">y {sinResolver.length - 3} más.</small>}
         </div>
       )}
-      <small className="muted">{enEstudio} propuestas y preguntas en estudio (el CEO las filtra cada noche).</small>
+      <small className="muted">{enEstudio === 1 ? "1 propuesta o pregunta en estudio" : `${enEstudio} propuestas y preguntas en estudio`} (el CEO las filtra cada noche).</small>
       {onOpen && <div><button type="button" className="secondary" onClick={onOpen}>Abrir la Mesa chica</button></div>}
     </div>
   );

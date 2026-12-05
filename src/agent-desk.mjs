@@ -50,7 +50,7 @@ export const AGENTS = [
     // Quedó dentro de «Administración y finanzas» (mergedInto): no tiene tarjeta propia, pero sus preguntas, su ficha y lo
     // que propuso antes se siguen leyendo con este id.
     id: 'administracion', name: 'Administración y finanzas (administrativos)', role: 'Recibos, pagos y facturación', color: '#0f766e', stage: 'Dentro de Administración y finanzas', mergedInto: 'tesorero',
-    watches: 'Recibos de PoliRecibos, pagos a proveedores y facturas que faltan emitir.',
+    watches: 'Recibos de Cobros, pagos a proveedores y facturas que faltan emitir.',
     questions: [
       '¿Quién emite los recibos y en cuántos días después de cobrar?',
       '¿Qué días se pagan los proveedores?',

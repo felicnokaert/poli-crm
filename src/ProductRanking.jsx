@@ -188,7 +188,7 @@ export function ProductRanking({ supabase, isAdmin = false }) {
   return (
     <section className="panel ranking">
       <div className="panel-head"><div><span className="eyebrow">Ventas de Contabilium</span><h2>Ranking de {LEVELS.find(([key]) => key === level)?.[1].toLowerCase()}</h2>
-        <p className="muted small">{periodLabel}: {money(result.totalNet)} · {units(result.totalUnits)}.{result.noUsd ? ` ${result.noUsd} renglones todavía sin el dólar calculado.` : ""}</p></div></div>
+        <p className="muted small">{periodLabel}: {money(result.totalNet)} · {units(result.totalUnits)}{result.noUsd ? ` ${result.noUsd} renglones todavía sin el dólar calculado.` : ""}</p></div></div>
       {isAdmin && <SyncButton onDone={() => { forget("ranking:items"); setReload((value) => value + 1); }} />}
       {state.items.length === 0 ? <p className="muted">Todavía no hay renglones leídos de Contabilium. Se traen solos de madrugada{isAdmin ? " o con «Traer renglones ahora»" : ""}.</p> : <>
         <div className="ranking-filters">

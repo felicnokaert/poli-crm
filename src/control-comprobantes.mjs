@@ -44,7 +44,7 @@ export const CHECKS = {
   'neto-mayor': { label: 'Neto mayor que el total', grave: true, fix: 'El neto no puede superar al total: revisá los importes del comprobante en Contabilium.' },
   signo: { label: 'Signo al revés', grave: true, fix: 'Las facturas, débitos y COT van en positivo y las notas de crédito en negativo: revisá el comprobante.' },
   'saldo-mayor': { label: 'Saldo mayor que el total', grave: true, fix: 'Le falta cobrar más de lo que se facturó: revisá los cobros imputados en Contabilium.' },
-  'cot-con-iva': { label: 'COT con IVA', grave: true, fix: 'Una COT es venta sin factura: ningún producto lleva IVA. Corregila en Contabilium.' },
+  'cot-con-iva': { label: 'COT con IVA', grave: true, fix: 'Una COT no lleva IVA en ningún producto. Corregila en Contabilium.' },
   'factura-sin-iva': { label: 'Factura A o B sin IVA', grave: true, fix: 'Una factura A o B lleva IVA (salvo producto exento marcado como tal). Revisala en Contabilium.' },
   'factura-10-5': { label: 'Factura al 10,5 %', grave: false, fix: 'Solo si TODOS sus productos son de 10,5 %: confirmalo con administración.' },
   'nd-sin-iva': { label: 'Nota de débito sin IVA', grave: false, fix: 'Puede ser de intereses: confirmalo con administración.' },

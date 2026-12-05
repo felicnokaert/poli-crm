@@ -65,7 +65,8 @@ export function pendienteMastin(pagos = [], { sinMigracion = false } = {}) {
   const sinLiquidar = sinMigracion ? [] : pagos.filter((p) => !p.tercero_liquidacion_id);
   return {
     sinLiquidar: sinLiquidar.length,
-    sinLiquidarMonto: r2(sinLiquidar.reduce((s, p) => s + Number(p.moneda === 'USD' ? p.importe_ars : p.importe) || 0, 0)),
+    // QA 7/12: con paréntesis; antes un cobro sin importe (NaN) dejaba la suma en 0.
+    sinLiquidarMonto: r2(sinLiquidar.reduce((s, p) => s + (Number(p.moneda === 'USD' ? p.importe_ars : p.importe) || 0), 0)),
     sinMigracion,
   };
 }

@@ -118,3 +118,9 @@ test('migración de cajas de Tesorería: idempotente por nombre y moneda', () =>
   assert.match(sql, /where not exists[\s\S]*lower\(c\.nombre\) = lower\(t\.nombre\) and c\.moneda = t\.moneda/);
   assert.ok(!/\b(delete|drop|truncate|update)\b/i.test(sql.replace(/--.*$/gm, '')));
 });
+
+test('QA 7/12: un cobro de MAS TIN sin importe no borra lo sumado antes', () => {
+  const m = pendienteMastin([{ importe: 100, moneda: 'ARS' }, { moneda: 'USD', importe_ars: null }, { importe: 50, moneda: 'ARS' }]);
+  assert.equal(m.sinLiquidar, 3);
+  assert.equal(m.sinLiquidarMonto, 150);
+});

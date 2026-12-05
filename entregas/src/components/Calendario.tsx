@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useDatos } from '../lib/datos'
 import { aISO, hoyISO, inicioSemana, sumarDiasHabiles, desdeISO } from '../lib/fechas'
 import type { Pedido } from '../lib/types'
-import { DetalleDia } from './CalendarioDia'
+import { DetalleDia, ListaDias } from './CalendarioDia'
 
 // PARCHE CONTEO: colores por expreso (alternativa a colorear por tipo de movimiento)
 const PALETA = [['#e3edff', '#1d4fa3'], ['#e5f5ec', '#146c3a'], ['#fff1d6', '#8a5a00'], ['#f3e5ff', '#6b2bb0'], ['#ffe3e5', '#b3202b'], ['#ddf4f6', '#0e6a74'], ['#f1ecdf', '#6a5a2b'], ['#e8e8ec', '#3d3e41']]
@@ -21,6 +21,7 @@ export const CAPAS: { id: Capa; label: string; tono: string }[] = [
 ]
 
 const angosto = () => window.matchMedia('(max-width: 860px)').matches
+const celular = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 600px)').matches
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 
@@ -33,6 +34,8 @@ export function Calendario() {
   const [mios, setMios] = useState(yo.rol === 'vendedor')
   /** Día abierto con su detalle (al tocar un día o «+N más»). */
   const [abierto, setAbierto] = useState<string | null>(null)
+  /** 07/12: en el celular arranca en la lista de días (la grilla del mes se lee en 10 px); en la compu, el mes. */
+  const [vista, setVista] = useState<'lista' | 'mes'>(() => (celular() ? 'lista' : 'mes'))
   /** Feriados del servidor del CRM (respaldo a mano mientras carga o si no responde). */
   const [feriados, setFeriados] = useState<string[]>(FERIADOS)
   const anio = mes.getFullYear()
@@ -112,6 +115,12 @@ export function Calendario() {
         </div>
       )}
 
+      <div className="row cal-vista" role="group" aria-label="Cómo ver el calendario" style={{ marginBottom: 12 }}>
+        <button className="chip-btn" aria-pressed={vista === 'lista'} onClick={() => setVista('lista')}>Lista de días</button>
+        <button className="chip-btn" aria-pressed={vista === 'mes'} onClick={() => setVista('mes')}>Mes</button>
+      </div>
+
+      {vista === 'lista' ? <ListaDias dias={dias.filter((d) => d.getMonth() === mes.getMonth()).map((d) => ({ iso: aISO(d), eventos: eventos.get(aISO(d)) ?? [] })).filter((d) => d.eventos.length)} /> : <>
       <div className="panel" style={{ overflow: 'hidden' }}>
         <div className="cal">
           {['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map((d) => <div key={d} className="cal-h">{d}</div>)}
@@ -151,6 +160,7 @@ export function Calendario() {
         </div>
       </div>
       <p className="small muted" style={{ marginTop: 8 }}>Tocá un día para ver el detalle de lo que pasó.</p>
+      </>}
 
       {abierto && <DetalleDia iso={abierto} eventos={eventos.get(abierto) ?? []} onClose={() => setAbierto(null)} />}
     </div>

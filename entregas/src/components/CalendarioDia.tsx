@@ -20,14 +20,43 @@ function tituloDia(iso: string): string {
   return t.charAt(0).toUpperCase() + t.slice(1).replace(',', '')
 }
 
-export function DetalleDia({ iso, eventos, onClose }: { iso: string; eventos: EventoDia[]; onClose: () => void }) {
-  const { expresosPorId, usuariosPorId } = useDatos()
-  const grupos = CAPAS.map((c) => ({ ...c, lista: eventos.filter((e) => e.capa === c.id) })).filter((g) => g.lista.length)
-  const resumen = grupos.map((g) => `${g.lista.length} ${NOMBRE[g.id][g.lista.length === 1 ? 0 : 1]}`).join(' · ')
+function gruposDe(eventos: EventoDia[]) {
+  return CAPAS.map((c) => ({ ...c, lista: eventos.filter((e) => e.capa === c.id) })).filter((g) => g.lista.length)
+}
 
+function resumenDe(eventos: EventoDia[]): string {
+  return gruposDe(eventos).map((g) => `${g.lista.length} ${NOMBRE[g.id][g.lista.length === 1 ? 0 : 1]}`).join(' · ')
+}
+
+export function DetalleDia({ iso, eventos, onClose }: { iso: string; eventos: EventoDia[]; onClose: () => void }) {
   return (
-    <Modal titulo={tituloDia(iso)} subtitulo={resumen || 'Sin movimientos'} onClose={onClose}
+    <Modal titulo={tituloDia(iso)} subtitulo={resumenDe(eventos) || 'Sin movimientos'} onClose={onClose}
       pie={<button className="btn" onClick={onClose}>Cerrar</button>}>
+      <GruposDia eventos={eventos} />
+    </Modal>
+  )
+}
+
+/** 07/12: vista «Lista» del celular: cada día del mes con movimientos, uno debajo del otro (sin ventana). */
+export function ListaDias({ dias }: { dias: { iso: string; eventos: EventoDia[] }[] }) {
+  if (!dias.length) return <p className="muted">No hay movimientos este mes con estos filtros.</p>
+  return (
+    <div className="cal-lista">
+      {dias.map(({ iso, eventos }) => (
+        <section key={iso} className="cal-lista-dia" aria-label={tituloDia(iso)}>
+          <h2 className="cal-lista-titulo">{tituloDia(iso)} <span className="small muted">{resumenDe(eventos)}</span></h2>
+          <GruposDia eventos={eventos} />
+        </section>
+      ))}
+    </div>
+  )
+}
+
+function GruposDia({ eventos }: { eventos: EventoDia[] }) {
+  const { expresosPorId, usuariosPorId } = useDatos()
+  const grupos = gruposDe(eventos)
+  return (
+    <>
       {grupos.map((g) => (
         <section key={g.id} className="dia-grupo">
           <h3 className="dia-titulo"><span className={`chip ${g.tono}`}>{g.label}</span> <span className="muted">{g.lista.length}</span></h3>
@@ -62,6 +91,6 @@ export function DetalleDia({ iso, eventos, onClose }: { iso: string; eventos: Ev
           </div>
         </section>
       ))}
-    </Modal>
+    </>
   )
 }

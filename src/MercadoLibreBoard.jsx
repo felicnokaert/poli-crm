@@ -465,7 +465,7 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
       </section>
       {error && <div className="system-message error">{error}</div>}
       <div key={tab} className="ml-pane">
-      {tab === "publicidad" && canSeeAds && <MlAds ads={ads} onSave={onAdsChange} accounts={accounts} session={session} supabase={supabase} />}
+      {tab === "publicidad" && canSeeAds && <MlAds ads={ads} onSave={onAdsChange} accounts={accounts} session={session} supabase={supabase} seller={seller} />}
       {tab === "publicidad" && !canSeeAds && null}
       {tab === "responder" && <MlQuestions supabase={supabase} session={session} seller={seller} nickname={nickname} />}
       {tab !== "publicidad" && tab !== "responder" && items === null && <div className="ml-skeleton" role="status" aria-label="Cargando Mercado Libre"><i /><i /><i /><i /></div>}

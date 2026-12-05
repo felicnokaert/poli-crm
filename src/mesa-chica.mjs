@@ -6,6 +6,7 @@
 // REGLA DURA: los agentes SOLO proponen y escriben en sus propias tablas (agent_items, agent_memory, agent_minutes).
 // Nunca mandan mails ni WhatsApp, nunca escriben en Contabilium, Mercado Libre, Shopify ni en datos de negocio.
 import { AGENT_BY_ID } from './agent-desk.mjs';
+import { INVERSIONES_REGLAS, INVERSIONES_TEMA } from './tesoreria-inversiones.mjs';
 
 export const MESA_KEY = 'mesa-chica';
 export const MESA_DEFAULTS = { enabled: false, dailyBudget: 5 };
@@ -95,14 +96,16 @@ export const MESA_AREAS = {
     sp('liquidez', 'Tesorería y liquidez', 'cuánto hay para cobrar contra lo que hay que pagar en los próximos 30 días', 'tesorería: proyección semanal de caja, capital de trabajo y colchón'),
     // 07/12: «Dólares y pesos» quedó dentro de Calidad de datos (los comprobantes sin tipo de cambio son su primer control).
     sp('calidad-datos', 'Calidad de datos', 'comprobantes en pesos sin tipo de cambio, productos sin rubro que sí tienen, clientes sin comercial, SKU sin catálogo, legajos incompletos y stock negativo', 'control interno de datos: pesos al dólar de cada comprobante; cada dato mal cargado con cuántos, ejemplos, causa y responsable'),
-    sp('iva', 'Contador: IVA', 'comprobantes con IVA raro (COT con IVA, facturas al 10,5 %, ND sin IVA)', 'impuestos argentinos: coherencia de alícuotas (confirmar con el contador de la empresa)'),
-    sp('retenciones', 'Contador: retenciones', 'retenciones y percepciones sufridas (IIBB, Ganancias, IVA, SUSS) y sus certificados', 'impuestos argentinos: el recibo va por el bruto = neto + retenciones; certificados guardados (confirmar con el contador)'),
+    // 07/12: IVA y retenciones en un solo contador, para hacer lugar a Inversiones y Mercado (siguen siendo 10).
+    sp('impuestos', 'Contador: IVA y retenciones', 'comprobantes con IVA raro (COT con IVA, facturas al 10,5 %, ND sin IVA) y retenciones y percepciones sufridas (IIBB, Ganancias, IVA, SUSS) con sus certificados', 'impuestos argentinos: coherencia de alícuotas; el recibo va por el bruto = neto + retenciones; certificados guardados (confirmar con el contador de la empresa)'),
     sp('cot', 'Contador: COT', 'ventas sin factura (COT) y lo que falta cobrar de ellas', 'control interno: la COT es una VENTA sin factura (no una cotización ni un pago); queda como saldo a cobrar'),
-    sp('nc', 'Contador: notas de crédito', 'notas de crédito sin aplicar y créditos colgados', 'contabilidad: cada crédito aplicado a su comprobante para que el saldo diga la verdad'),
     sp('cierre', 'Cierre de mes', 'lo que el control de cierre marcó y sigue abierto, sin frenar la facturación', 'cierre contable: checklist con dueño y fecha; los primeros días hábiles se factura igual'),
-    sp('saldos', 'Analista de saldos', 'saldos de clientes que no coinciden con Contabilium o que parecen viejos', 'conciliación de cuentas corrientes: saldo por comprobante, corte al 01/01/2026 y cobros sin imputar'),
+    sp('saldos', 'Analista de saldos y notas de crédito', 'saldos de clientes que no coinciden con Contabilium o que parecen viejos, y notas de crédito sin aplicar o créditos colgados', 'conciliación de cuentas corrientes: saldo por comprobante, corte al 01/01/2026, cobros sin imputar y cada crédito aplicado a su comprobante'),
     sp('recibos', 'Administrativo: recibos y pagos', 'pagos recibidos que esperan confirmación o recibo, y pedidos web sin factura o sin remito', 'administración: cada cobro con su recibo el mismo día; pedido → factura → remito → despacho'),
     sp('cheques-cajas', 'Administrativo: cheques y cajas', 'cheques por depositar o endosar, arqueos y diferencias con el banco', 'control interno: custodia de cheques, arqueo diario y conciliación bancaria con causa de cada diferencia'),
+    // 07/12 (Felipe: «que recomienden qué hacer con la plata quieta»). Solo aconsejan; nada se invierte desde la app.
+    sp('inversiones', 'Inversiones de corto plazo', 'qué hacer con la plata sin usar de la sección «Plata sin usar y mercado»: cuánto, dónde (money market T+0, fondo T+1, plazo fijo, caución, LECAP, dólar MEP) y por cuánto tiempo, SIEMPRE después de saber qué plata está comprometida', 'finanzas corporativas de corto plazo: primero la liquidez para operar (sueldos, proveedores, cuotas, impuestos), después rendimiento; escalonar plazos, comparar con la inflación (tasa real), decir riesgo y liquidez de cada opción; nada de cripto ni acciones; si no hay compromisos cargados, la propuesta es preguntar'),
+    sp('mercado', 'Mercado y coyuntura', 'qué cambió en tasas, fondos y dólar (BCRA, CAFCI, MEP) y qué significa para la plata de la empresa esta semana', 'economía y mercados argentinos: leer la tasa de plazo fijo, BADLAR/TAMAR, rendimiento de los money market e inflación juntos; separar ruido de tendencia; solo con los datos y fechas del tablero, lo viejo se dice viejo'),
   ],
   marketing: [
     sp('calidad-ml', 'Calidad en ML', 'publicaciones con calidad baja o experiencia de compra mala', 'e-commerce: la publicación como vendedor (fotos, atributos, título)'),
@@ -225,7 +228,7 @@ export const AREA_PROMPT = [
   'Las marcadas [FELIPE] son de Felipe y van PRIMERO: contestalas completas y concretas desde tu área (podés proponer cómo mejorar, con pasos), sin inventar números.',
   'Escribí en «memoria» lo que vale la pena recordar de la empresa (con su fuente). En «resumen», 2 líneas de cómo ves el área hoy.',
   'Español rioplatense simple. Nunca inventes números. Nada se envía ni se cambia solo.',
-  'Contestá SOLO un JSON: {"resumen":"…","propuestas":[{"titulo":"…","detalle":"…","quien":"…","impacto":"alto|medio|bajo","prioridad":"alta|media|baja","urgente":false}],"pregunta":"","respuestas_poli":[{"id":"…","respuesta":"…"}],"memoria":[{"hecho":"…","fuente":"…","confianza":"alta|media|baja"}]}',
+  'Contestá SOLO un JSON: {"resumen":"…","propuestas":[{"titulo":"…","detalle":"…","quien":"…","impacto":"alto|medio|bajo","prioridad":"alta|media|baja","urgente":false,"tema":""}],"pregunta":"","pregunta_tema":"","respuestas_poli":[{"id":"…","respuesta":"…"}],"memoria":[{"hecho":"…","fuente":"…","confianza":"alta|media|baja"}]}',
 ].join('\n');
 
 export const DEBATE_PROMPT = [
@@ -263,7 +266,7 @@ export const IDEAS_ROLE = [
 // Lo que se le suma al pedido de síntesis de algunas áreas (quién es y qué cuida).
 export const AREA_ROLE = {
   lider: 'Sos el CEO · Gerente general: mirás la empresa entera, elegís pocas cosas y para cada una ponés un responsable. Si algo depende de otra área, decilo.',
-  tesorero: 'Sos Administración y finanzas (tesorería, contadores y administrativos). La COT es una VENTA sin factura (no una cotización ni un pago). Nunca se escribe en Contabilium desde acá: proponés y una persona lo hace. Lo impositivo se confirma con el contador.',
+  tesorero: `Sos Administración y finanzas (tesorería, contadores y administrativos). La COT es una VENTA sin factura (no una cotización ni un pago). Nunca se escribe en Contabilium ni en un banco desde acá: proponés y una persona lo hace. Lo impositivo se confirma con el contador. ${INVERSIONES_REGLAS} Las propuestas y preguntas sobre qué hacer con la plata llevan "tema":"inversiones".`,
   ventas: 'Sos el agente de Ventas: tus especialistas aplican los métodos de los mejores vendedores (Girard, Ziglar, Tracy, SPIN, Challenger, Sandler, E-C-E-R-A). Elegí lo que más venda esta semana, con el cliente o la cartera concreta del tablero.',
   produccion: 'Sos Producción: aplicás los métodos de Ford, Toyota, lean, Goldratt, Deming, 5S, SMED y Six Sigma al dosificado (kits fraccionados de poliol, iso y resinas), al depósito y a las entregas. Lo que no sabés de un proceso (por ejemplo carrozados) lo preguntás: nunca lo supongas.',
   sistemas: 'Sos Sistemas y procesos. Cada propuesta es un PEDIDO DE MEJORA que Felipe le puede reenviar a Claude: qué pantalla o proceso, qué dato, qué regla y cómo se prueba (criterio de aceptación). Nunca escribas código ni cambies nada; nunca muestres claves ni secretos.',
@@ -306,10 +309,11 @@ export function parseArea(text = '') {
   return {
     resumen: clip(data.resumen, 500),
     propuestas: (Array.isArray(data.propuestas) ? data.propuestas : [])
-      .map((item) => ({ titulo: clip(item?.titulo, 200), detalle: clip(item?.detalle, 900), quien: clip(item?.quien, 80), impacto: pick(item?.impacto, IMPACT, 'medio'), prioridad: pick(item?.prioridad, PRIORITY, 'media'), urgente: item?.urgente === true, ...ideaFields(item) }))
+      .map((item) => ({ titulo: clip(item?.titulo, 200), detalle: clip(item?.detalle, 900), quien: clip(item?.quien, 80), impacto: pick(item?.impacto, IMPACT, 'medio'), prioridad: pick(item?.prioridad, PRIORITY, 'media'), urgente: item?.urgente === true, ...(item?.tema === INVERSIONES_TEMA ? { tema: INVERSIONES_TEMA } : {}), ...ideaFields(item) }))
       .filter((item) => item.titulo.length > 4)
       .slice(0, 3),
     pregunta: clip(typeof data.pregunta === 'string' ? data.pregunta : '', 300),
+    preguntaTema: data.pregunta_tema === INVERSIONES_TEMA ? INVERSIONES_TEMA : '',
     respuestasPoli: (Array.isArray(data.respuestas_poli) ? data.respuestas_poli : []).map((row) => ({ id: String(row?.id || ''), respuesta: clip(row?.respuesta, 1500) })).filter((row) => row.id && row.respuesta),
     memoria: cleanFacts(data.memoria, 5),
   };

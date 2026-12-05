@@ -5152,3 +5152,45 @@ main:focus { outline: none; }
 .tab-dot { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--brand-red); vertical-align: middle; }
 .empty { color: var(--color-text-gray); }
 /* === fin revisión Ventas y canales === */
+
+/* === 07/12 mejoras seguras (de las revisiones del 7/12; no cambian lugares ni cuentas) === */
+/* Facturación: en la compu los desplegables se ven como siempre; en el celular quedan detrás de «Filtros (N activos)». */
+.billing-filters-toggle { display: none; }
+.billing-filter-selects { display: contents; }
+@media (max-width: 600px) {
+  .billing-filters-toggle { display: inline-flex; align-items: center; min-height: 40px; }
+  .billing-filter-selects { display: none; }
+  .billing-filter-selects.is-open { display: grid; gap: 8px; width: 100%; }
+  .billing-filter-selects.is-open select { width: 100%; min-height: 40px; }
+}
+/* Ventas → Objetivos: grilla pareja con etiqueta visible arriba de cada campo. */
+.goal-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); align-items: end; }
+.goal-field { display: grid; gap: 4px; min-width: 0; }
+.goal-field > span { font-size: var(--fs-xs); font-weight: 700; color: var(--color-text-gray); }
+.goal-field select, .goal-form .goal-field input[type="number"], .goal-form .goal-field input[placeholder="meta"] { width: 100%; min-width: 0; }
+.goal-form > button[type="submit"] { justify-self: start; min-height: 40px; }
+/* Letra mínima 12 px: rótulo del panel de propiedades del Editor de PDF. */
+.pdfed-props-kicker { font-size: 12px; }
+/* Compras: los filtros de órdenes medían 32 px; en pantallas táctiles, 40 px para tocarlos sin errar. */
+@media (pointer: coarse) { .purchase-view { min-height: 40px; } }
+/* === fin 07/12 mejoras seguras === */
+/* 07/12 · Tesorería → «Qué hacer con la plata» (src/TesoreriaInversiones.jsx). */
+.tes-inv { margin-top: 18px; padding: 14px 16px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-panel-bg); min-width: 0; }
+.tes-inv h3 { margin: 0 0 4px; font-size: var(--fs-md, 16px); }
+.tes-inv h4 { margin: 14px 0 6px; font-size: .95rem; }
+.tes-inv p { margin: 4px 0; }
+.tes-inv-sinusar { margin-top: 8px; }
+.tes-inv-lineas { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.tes-inv-lineas li { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; align-items: baseline; border-bottom: 1px dashed var(--color-border-light); padding-bottom: 3px; }
+.tes-inv-lineas .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tes-inv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tes-inv-reco { border-left: 3px solid var(--color-forest); padding: 6px 0 6px 10px; }
+.tes-inv-reco-head { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; justify-content: space-between; }
+.tes-inv-reco-det { white-space: pre-line; color: var(--color-text-gray); }
+.tes-inv-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.tes-inv-answer { display: grid; gap: 6px; margin-top: 6px; }
+.tes-inv-answer textarea { width: 100%; box-sizing: border-box; }
+.tes-inv-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; align-items: end; margin-top: 8px; }
+.tes-inv-form label { display: grid; gap: 3px; font-size: .85rem; min-width: 0; }
+.tes-inv-form input, .tes-inv-form select { width: 100%; box-sizing: border-box; }
+.tes-inv-form .tes-inv-check { display: flex; gap: 6px; align-items: center; }

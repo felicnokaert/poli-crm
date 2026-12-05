@@ -4922,3 +4922,27 @@ a.cobros-link { text-decoration: none; }
 .expert-progress li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(60px, 1fr) auto; align-items: center; gap: 8px; }
 .expert-progress progress { width: 100%; height: 8px; accent-color: var(--brand-red); }
 @media (max-width: 480px) { .expert-progress li { grid-template-columns: minmax(0, 1fr) auto; } .expert-progress progress { grid-column: 1 / -1; grid-row: 2; } }
+
+/* ===== lunes-compras (5/12): Compras → Proveedores (¿nos conviene?, buscar a mano) y Cobros → Pagos a proveedores ===== */
+.supplier-verdict { border: 1px solid var(--color-border); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; background: #f6f6f7; color: #292929; }
+.supplier-verdict.is-conviene { border-color: #22684a55; background: #e7f3ec; color: #1d4d38; }
+.supplier-verdict.is-revisar { border-color: #b4232355; background: #fbeaea; color: #7a1d1d; }
+.supplier-verdict ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+.supplier-manual { border: 1px dashed var(--color-border); border-radius: 12px; padding: 10px 12px; margin: 10px 0; display: grid; gap: 4px; min-width: 0; }
+.supplier-manual p { margin: 0; }
+.supplier-manual-links { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.supplier-manual-links a { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.pago-prov { margin-bottom: 14px; }
+.pago-prov-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.pago-prov-head .cobros-h3 { margin: 0; }
+.pago-prov-cheques { border: 1px solid #d9770655; background: #fdf3e6; color: #6b3a05; border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
+.pago-prov-cheques ul { margin: 6px 0 4px; padding-left: 18px; display: grid; gap: 2px; }
+.pago-prov-cheques p { margin: 0; }
+.pago-prov-ordenes { border: 1px solid var(--color-border); border-radius: 12px; padding: 8px 12px; margin: 10px 0; min-width: 0; }
+.pago-prov-ordenes ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.pago-prov-acciones { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+.pago-prov-adjuntar { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; position: relative; }
+.pago-prov-adjuntar input[type="file"] { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.billing-table tr.is-anulado td { opacity: 0.55; text-decoration: line-through; }
+.billing-table tr.is-anulado td:last-child { text-decoration: none; }
+/* ===== fin lunes-compras ===== */

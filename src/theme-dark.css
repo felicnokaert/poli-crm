@@ -586,6 +586,10 @@
 :root[data-theme="dark"] .mail-alert-state.on { background: #26262a; }
 :root[data-theme="dark"] .mail-alert-state.off { background: #26262a; }
 :root[data-theme="dark"] .mail-chip { background: #26262a; }
+:root[data-theme="dark"] .supplier-verdict { background: #1c1c1f; }
+:root[data-theme="dark"] .supplier-verdict.is-conviene { background: #26262a; }
+:root[data-theme="dark"] .supplier-verdict.is-revisar { background: #26262a; }
+:root[data-theme="dark"] .pago-prov-cheques { background: #1c1c1f; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -772,6 +776,10 @@
 :root[data-theme="dark"] .rrhh-grid td.fl-ausente { color: #b4b5b9; }
 :root[data-theme="dark"] .mail-alert-state.on { color: #b4b5b9; }
 :root[data-theme="dark"] .mail-chip { color: #e7e7e9; }
+:root[data-theme="dark"] .supplier-verdict { color: #e7e7e9; }
+:root[data-theme="dark"] .supplier-verdict.is-conviene { color: #b4b5b9; }
+:root[data-theme="dark"] .supplier-verdict.is-revisar { color: #e7e7e9; }
+:root[data-theme="dark"] .pago-prov-cheques { color: #b4b5b9; }
 :root[data-theme="dark"] body, :root[data-theme="dark"] .login-shell { background: #121214; }
 :root[data-theme="dark"] .commercial-guidance, :root[data-theme="dark"] .prospect-glass::before { background: #1c1c1f; }
 :root[data-theme="dark"] .segmented { background: #2a2a2e; }
@@ -1368,6 +1376,10 @@
   :root:not([data-theme="light"]) .mail-alert-state.on { background: #26262a; }
   :root:not([data-theme="light"]) .mail-alert-state.off { background: #26262a; }
   :root:not([data-theme="light"]) .mail-chip { background: #26262a; }
+  :root:not([data-theme="light"]) .supplier-verdict { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .supplier-verdict.is-conviene { background: #26262a; }
+  :root:not([data-theme="light"]) .supplier-verdict.is-revisar { background: #26262a; }
+  :root:not([data-theme="light"]) .pago-prov-cheques { background: #1c1c1f; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }
@@ -1554,6 +1566,10 @@
   :root:not([data-theme="light"]) .rrhh-grid td.fl-ausente { color: #b4b5b9; }
   :root:not([data-theme="light"]) .mail-alert-state.on { color: #b4b5b9; }
   :root:not([data-theme="light"]) .mail-chip { color: #e7e7e9; }
+  :root:not([data-theme="light"]) .supplier-verdict { color: #e7e7e9; }
+  :root:not([data-theme="light"]) .supplier-verdict.is-conviene { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .supplier-verdict.is-revisar { color: #e7e7e9; }
+  :root:not([data-theme="light"]) .pago-prov-cheques { color: #b4b5b9; }
   :root:not([data-theme="light"]) body, :root:not([data-theme="light"]) .login-shell { background: #121214; }
   :root:not([data-theme="light"]) .commercial-guidance, :root:not([data-theme="light"]) .prospect-glass::before { background: #1c1c1f; }
   :root:not([data-theme="light"]) .segmented { background: #2a2a2e; }

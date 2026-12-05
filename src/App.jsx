@@ -28,6 +28,7 @@ const Facturacion = lazyNamed(() => import("./Facturacion.jsx"), "default", { pr
 const Compras = lazyNamed(() => import("./Compras.jsx"), "default", { preload: false });
 const Mostrador = lazyNamed(() => import("./Mostrador.jsx"), "default", { preload: false }); // 4/12: Vender → Mostrador (módulo propio)
 const SellerDebtors = lazyNamed(() => import("./SellerDebtors.jsx"), "default", { preload: false }); // 3/12: Ventas → Deudores
+const MySales = lazyNamed(() => import("./MySales.jsx"), "default", { preload: false }); // 5/12: Ventas → Mis ventas (Contabilium)
 const Gastos = lazyNamed(() => import("./Gastos.jsx"), "default", { preload: false });
 const PdfEditor = lazyNamed(() => import("./PdfEditor.jsx"), "default", { preload: false }); // 04/12: Editor de PDF (reemplaza Nitro)
 // 3/12 (Felipe): RRHH (legajos, organigrama, vacaciones, indumentaria). Lo ven solo Felipe y los lectores de RRHH.
@@ -1210,6 +1211,7 @@ export default function App() {
               onDeleteMany={deleteSales}
               settingsExtra={<WeeklyTargets data={data} setData={setData} />}
               allowsTab={allowsTabOf("sales")}
+              misVentas={<Suspense fallback={<Splash text="Cargando tus ventas…" />}><MySales supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} seeAll={["admin", "gerencia", "jefe_ventas"].includes(previewAccess?.role || "")} /></Suspense>}
               deudores={<Suspense fallback={<Splash text="Cargando deudores…" />}><SellerDebtors supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} seeAll={["admin", "gerencia", "jefe_ventas"].includes(previewAccess?.role || "")} appClients={ctbView.list} onOpenClient={(id) => { setView("clients"); setSelectedClientId(id); }} /></Suspense>}
             />
           </Suspense>
@@ -1357,6 +1359,8 @@ export default function App() {
             canPrices={isAdminUser || accessAllows(myAccess, "quoter", "Precios y condiciones")}
             who={String(session?.user?.email || "")}
             onOpenClient={setSelectedClientId}
+            canMostrador={veMostrador}
+            onOpenMostrador={veMostrador ? () => setView("mostrador") : null}
             onFollowUp={({ number, client }) => setData((current) => ({ ...current, tasks: [...(current.tasks || []), { ...blankTask(), id: crypto.randomUUID(), company: client || "Sin empresa", clientId: (current.clients || []).find((item) => String(item.company || "").toLowerCase() === String(client || "").toLowerCase())?.id || "", title: `Seguimiento de cotización ${number}${client ? ` · ${client}` : ""}`, dueDate: businessDaysFromToday(2), priority: "Media", source: "quote-followup", quoteNumber: number, done: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }] }))}
             onCloseFollowUp={(number) => setData((current) => ({ ...current, tasks: (current.tasks || []).map((task) => (task.source === "quote-followup" && task.quoteNumber === number && !task.done ? { ...task, done: true, completedAt: new Date().toISOString(), updatedAt: new Date().toISOString() } : task)) }))}
             onQuoted={(clientId) => setData((current) => ({ ...current, clients: current.clients.map((client) => (client.id === clientId ? { ...client, lastQuotedAt: today(), updatedAt: new Date().toISOString() } : client)) }))}

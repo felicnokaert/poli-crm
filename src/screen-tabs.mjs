@@ -17,7 +17,9 @@ const t = (id, label, que = label) => ({ id, label, que });
 // «Ajustes de ventas» (sales.ajustes-de-ventas) para no perder lo tildado. «Mostrador» salió de Ventas: es su propia
 // entrada del menú (Vender → Mostrador, solo administradores y Ezequiel; src/mostrador-nav.mjs). «Comisiones» salió de
 // Ventas (Felipe: solo en el tablero de Gerencia).
-export const SALES_TABS = [t('resumen', 'Resumen'), t('ventas', 'Ventas'), t('deudores', 'Deudores'), t('ajustes', 'Objetivos', 'Ajustes de ventas')];
+// 5/12 (testeo de Felipe: «a los comerciales Ventas les sale vacío»): primera pestaña «Mis ventas» = ventas REALES de Contabilium
+// (src/MySales.jsx). Las cargadas a mano siguen en «Cargadas a mano» (misma clave de permiso sales.ventas).
+export const SALES_TABS = [t('mias', 'Mis ventas'), t('resumen', 'Resumen'), t('ventas', 'Cargadas a mano', 'Ventas'), t('deudores', 'Deudores'), t('ajustes', 'Objetivos', 'Ajustes de ventas')];
 
 // La segunda pestaña dice «Rutina» para Felipe y «Cierre del día» para el resto: mismo permiso.
 export const TASKS_TABS = [t('tareas', 'Tareas'), t('rutina', 'Rutina', 'Rutina / Cierre del día'), t('calendario', 'Calendario'), t('automatizaciones', 'Automatizaciones')];

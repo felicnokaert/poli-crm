@@ -5,6 +5,7 @@
 import { sellerUsers } from './gerencia-model.mjs';
 import { toUsd } from './client-balances.mjs';
 import { money } from './billing-view.mjs';
+import { clientSellerKeys, sellerOf } from './aviso-deudas.mjs';
 
 export const NO_SELLER = 'sin-vendedor';
 /** Antigüedad de lo que debe (desde la fecha del comprobante). */
@@ -23,13 +24,45 @@ export function sellerIdsFor(email = '', { names = {}, emails = {}, fullName = '
   return new Set([...mapped.entries()].filter(([, user]) => user.email === me).map(([id]) => id));
 }
 
+/**
+ * 5/12 (testeo de Felipe): de quién es cada comprobante pendiente, con la MISMA regla que el aviso quincenal
+ * (src/aviso-deudas.mjs): el vendedor del comprobante si es comercial (vendedor con mail); si lo facturó quien no es
+ * comercial (POLIOCHO 0003, Nahuel) o salió sin vendedor, el/los comercial(es) cargados en la ficha del cliente
+ * (cliente_vendedores). Si nada da un comercial, queda el número del comprobante (o «sin comercial»).
+ * Devuelve los clientes con `owners` (números de vendedor) y `via` ('comprobante' | 'ficha' | '') en cada comprobante.
+ *  directory: sellerDirectory (gerencia-model) · assignments: Map cliente_key → [{ vendedor }] · cuits: Map «EMPRESA|id» → CUIT
+ */
+export function withOwners(clients = [], { directory = new Map(), assignments = new Map(), cuits = new Map() } = {}) {
+  return clients.map((client) => {
+    const cuit = cuits?.get?.(client.key) || '';
+    const fichaIds = [];
+    const emails = new Set();
+    for (const key of clientSellerKeys(client, cuit)) {
+      for (const row of assignments?.get?.(key) || []) {
+        const id = String(row.vendedor || '');
+        const owner = sellerOf(id, directory);
+        if (owner && !emails.has(owner.email)) { emails.add(owner.email); fichaIds.push(id); }
+      }
+    }
+    const items = (client.items || []).map((item) => {
+      const own = item.vendedor ? sellerOf(item.vendedor, directory) : null;
+      if (own) return { ...item, owners: [String(item.vendedor)], via: 'comprobante' };
+      if (fichaIds.length) return { ...item, owners: fichaIds, via: 'ficha' };
+      return { ...item, owners: [String(item.vendedor || NO_SELLER)], via: '' };
+    });
+    return { ...client, items };
+  });
+}
+/** Números de vendedor de un comprobante (con withOwners) o, sin reparto, el del comprobante. */
+export const ownersOf = (item = {}) => (Array.isArray(item.owners) && item.owners.length ? item.owners : [String(item.vendedor || NO_SELLER)]);
+
 /** Nombre a mostrar de un número de vendedor. */
 export const sellerName = (id, names = {}) => (id === NO_SELLER ? 'Sin comercial en Contabilium' : names?.[id] || `Vendedor ${id}`);
 
 /** Lo pendiente de un cliente que corresponde a ciertos vendedores (sellers = Set de ids; null = todos).
  *  Devuelve null si no le queda nada de esos vendedores. */
 export function clientShare(client, sellers = null) {
-  const items = (client?.items || []).filter((item) => !item.credit && item.pendiente > 0 && !item.ml && (!sellers || sellers.has(item.vendedor || NO_SELLER)));
+  const items = (client?.items || []).filter((item) => !item.credit && item.pendiente > 0 && !item.ml && (!sellers || ownersOf(item).some((id) => sellers.has(id))));
   if (!items.length) return null;
   const debe = { ARS: 0, USD: 0 };
   const aging = { d30: 0, d60: 0, d90: 0, mas: 0 };
@@ -41,8 +74,7 @@ export function clientShare(client, sellers = null) {
     if (usd === null) partial = true; else { usdEq += usd; aging[agingKey(item.days)] += usd; }
     days = Math.max(days, item.days);
     if (item.stale) stale += 1;
-    const seller = item.vendedor || NO_SELLER;
-    bySeller.set(seller, (bySeller.get(seller) || 0) + (usd || 0));
+    for (const seller of ownersOf(item)) if (!sellers || sellers.has(seller)) bySeller.set(seller, (bySeller.get(seller) || 0) + (usd || 0));
   }
   const all = (client.items || []).filter((item) => !item.credit && item.pendiente > 0 && !item.ml);
   const owner = [...bySeller.entries()].sort((a, b) => b[1] - a[1])[0][0];
@@ -96,11 +128,12 @@ export function sellerSummary(clients = [], names = {}) {
   for (const client of clients) {
     for (const item of client.items || []) {
       if (item.credit || !(item.pendiente > 0) || item.ml) continue;
-      const id = item.vendedor || NO_SELLER;
-      const entry = map.get(id) || { id, name: sellerName(id, names), usdEq: 0, clients: new Set() };
-      entry.usdEq += toUsd(item.pendiente, item.currency, item.tc) || 0;
-      entry.clients.add(client.key);
-      map.set(id, entry);
+      for (const id of ownersOf(item)) {
+        const entry = map.get(id) || { id, name: sellerName(id, names), usdEq: 0, clients: new Set() };
+        entry.usdEq += toUsd(item.pendiente, item.currency, item.tc) || 0;
+        entry.clients.add(client.key);
+        map.set(id, entry);
+      }
     }
   }
   return [...map.values()].map((entry) => ({ id: entry.id, name: entry.name, usdEq: round2(entry.usdEq), clientes: entry.clients.size }))

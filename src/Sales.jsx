@@ -207,7 +207,7 @@ function GoalsPanel({ goals, sales, businessUnits, currentMonth, currentQuarter,
   );
 }
 
-function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onChangeCommissionFloor, onSaveGoal, onDeleteGoal, onSaveBusinessUnit, onDeleteBusinessUnit, onSave, onSaveMany, onDelete, onDeleteMany , settingsExtra = null, allowsTab = null, deudores = null}) {
+function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onChangeCommissionFloor, onSaveGoal, onDeleteGoal, onSaveBusinessUnit, onDeleteBusinessUnit, onSave, onSaveMany, onDelete, onDeleteMany , settingsExtra = null, allowsTab = null, deudores = null, misVentas = null}) {
   const currentMonth = new Date().toISOString().slice(0, 7);
   const units = unitsMapFrom(businessUnits);
   const unitNames = Object.keys(units);
@@ -328,9 +328,9 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
     setBulkSelected((current) => current.includes(rowId) ? current.filter((id) => id !== rowId) : [...current, rowId]);
   }
 
-  const [pickedSalesTab, setSalesTab] = useState('resumen');
+  const [pickedSalesTab, setSalesTab] = useState('mias');
   // 03/12: cada pestaña es un permiso de «Qué ve» (src/screen-tabs.mjs).
-  const salesTabs = visibleTabs(SALES_TABS, allowsTab);
+  const salesTabs = visibleTabs(SALES_TABS, allowsTab).filter((tab) => tab.id !== 'mias' || misVentas);
   const salesTab = salesTabs.some((tab) => tab.id === pickedSalesTab) ? pickedSalesTab : salesTabs[0]?.id || '';
   function saveBulkSelected() {
     const toSave = bulkDrafts.filter((row) => bulkSelected.includes(row.rowId)).map((row) => normalizedSale(row, units));
@@ -354,6 +354,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
       {salesTabs.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={salesTab === tab.id} className={salesTab === tab.id ? 'selected' : ''} onClick={() => setSalesTab(tab.id)}>{tab.label}{tab.id === 'ajustes' && !unitNames.length ? ' · falta tu unidad' : ''}</button>)}
     </div>
     {salesTab === 'resumen' && <SalesSummary sales={items} goals={goalsList} units={units} fallbackRate={usdRate} onPickMonth={openMonth} onEditGoals={salesTabs.some((tab) => tab.id === 'ajustes') ? () => setSalesTab('ajustes') : null}/>}
+    {salesTab === 'mias' && misVentas}
     {salesTab === 'deudores' && deudores}
     {salesTab === 'ajustes' && <>
     <GoalsPanel goals={goalsList} sales={items} businessUnits={businessUnits} currentMonth={currentMonth} currentQuarter={currentQuarter} onSaveGoal={onSaveGoal} onDeleteGoal={onDeleteGoal}/>
@@ -362,6 +363,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
     {settingsExtra}
     </>}
     {salesTab === 'ventas' && <>
+    {salesTabs.some((tab) => tab.id === 'mias') ? <p className="muted small">Acá están las ventas que cargás a mano (por ejemplo, subiendo la factura en PDF). Tus ventas reales de Contabilium están en <button type="button" className="link-button" onClick={() => setSalesTab('mias')}>Mis ventas</button>.</p> : null}
     <section className="metric-grid sales-metric-grid">
       <article className="metric-card"><ReceiptText size={20}/><span>Ventas registradas{month ? ' (período elegido)' : ''}</span><strong>{filtered.length}</strong></article>
       <article className="metric-card"><Target size={20}/><span>Neto en pesos</span><strong>{money(net)}</strong></article>

@@ -41,7 +41,7 @@ export function pointLabel(unidad, pv) {
 
 // Lista de precios: automática (regla del cotizador de Resinplast: mayorista desde USD 1.815), minorista o mayorista.
 export const LIST_MODES = [['auto', 'Automática'], ['minorista', 'Minorista'], ['mayorista', 'Mayorista']];
-export const TIPOS_COMPROBANTE = [['FC', 'Factura (FC)'], ['COT', 'Venta sin factura (COT)']];
+export const TIPOS_COMPROBANTE = [['FC', 'Factura'], ['COT', 'COT']];
 
 export const ESTADOS = {
   pendiente: { label: 'Esperando al depósito', tone: 'warn' },
@@ -161,13 +161,74 @@ export function adjustedLines(lines = [], response = null) {
 // ---------- Estados ----------
 const NEXT = {
   pendiente: ['respondido', 'cancelado'],
-  respondido: ['confirmado', 'rechazado', 'cancelado'],
+  respondido: ['confirmado', 'rechazado', 'pendiente', 'cancelado'],
   confirmado: ['facturado', 'cancelado'],
-  rechazado: [],
+  rechazado: ['pendiente', 'cancelado'],
   facturado: [],
   cancelado: [],
 };
 export const canMove = (from, to) => (NEXT[from] || []).includes(to);
+
+// ---------- Editar y reenviar (5/12, Felipe) ----------
+// Si el depósito respondió (sobre todo con faltantes) o el comercial rechazó la respuesta, el pedido se puede volver a
+// editar (productos, cantidades, cliente) y reenviar: es el MISMO pedido, vuelve a «Esperando al depósito» y se borra
+// la respuesta anterior (queda en el historial).
+export const canEdit = (order = {}) => ['respondido', 'rechazado'].includes(order.estado);
+/** Renglones guardados → carrito (con el precio guardado como respaldo hasta que lleguen los de la lista). */
+export function cartFromOrder(order = {}, pricesByVariant = new Map()) {
+  return (order.lineas || []).filter((line) => num(line.quantity) > 0).map((line) => {
+    const rows = (line.variant_id && pricesByVariant.get(line.variant_id)) || [];
+    const row = line.gross == null ? null : { gross: num(line.gross), net: num(line.net), vat: num(line.vat), currency: line.currency || 'USD', list: line.list || '' };
+    return { key: line.key, variant_id: line.variant_id || null, sku: line.sku || '', name: line.name || '', unit: line.unit || '', family: '', quantity: num(line.quantity), rows, row };
+  });
+}
+/** Qué decía la respuesta anterior (para el historial al reenviar). */
+export function resendNote(order = {}) {
+  const kind = order.respuesta?.kind;
+  const before = order.estado === 'rechazado' ? 'tras rechazar la respuesta' : kind === 'faltantes' ? 'el depósito había respondido faltantes' : kind === 'ok' ? 'el depósito había respondido todo ok' : '';
+  return `Editó el pedido y lo reenvió al depósito${before ? ` (${before})` : ''}`;
+}
+/** Cambio que se guarda al reenviar: mismo pedido, de nuevo en espera, sin respuesta. */
+export function resendPatch(fields = {}) {
+  return { ...fields, estado: 'pendiente', respuesta: null, lineas_finales: null };
+}
+
+// ---------- Condición de pago (5/12, Felipe) ----------
+// Las de Contabilium (Cuenta corriente, Mercado Pago, Efectivo) más las formas de pago del cotizador (payment_policies:
+// transferencia, contado, cheque, tarjeta). Por defecto «Cuenta corriente». Se guarda dentro de `cobro` (jsonb):
+// { condicion, condicion_label, efectivo } y, cuando se cobra en caja, el resto del cobro (medio, moneda, monto…).
+// «Pagó en efectivo» habilita el cobro en caja (efectivo en pesos o dólares).
+export const DEFAULT_CONDICION = 'cuenta_corriente';
+export const CONDICIONES_PAGO = [
+  ['cuenta_corriente', 'Cuenta corriente'], ['contado', 'Contado'], ['efectivo', 'Efectivo'], ['transferencia', 'Transferencia'],
+  ['mercadopago', 'Mercado Pago'], ['cheque', 'Cheque'], ['tarjeta', 'Tarjeta / cuotas'],
+];
+const condKey = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+/** Junta la lista fija con las formas de pago activas del sistema (payment_policies), sin repetir. */
+export function condicionesPago(policies = []) {
+  const out = [...CONDICIONES_PAGO];
+  const seen = new Set(out.flatMap(([id, label]) => [condKey(id), condKey(label)]));
+  for (const policy of policies) {
+    if (!policy?.id || policy.active === false) continue;
+    if (seen.has(condKey(policy.id)) || seen.has(condKey(policy.name))) continue;
+    seen.add(condKey(policy.id)); seen.add(condKey(policy.name));
+    out.push([String(policy.id), String(policy.name || policy.id)]);
+  }
+  return out;
+}
+export const condicionLabel = (id, list = CONDICIONES_PAGO) => list.find(([key]) => key === id)?.[1] || (id ? String(id) : 'Cuenta corriente');
+/** Condición del pedido (los viejos sin dato = cuenta corriente). */
+export function orderCondicion(order = {}) {
+  const cobro = order.cobro || {};
+  const condicion = cobro.condicion || DEFAULT_CONDICION;
+  return { condicion, label: cobro.condicion_label || condicionLabel(condicion), efectivo: Boolean(cobro.efectivo) || cobro.monto > 0 };
+}
+/** `cobro` con la condición elegida, sin pisar un cobro ya registrado. */
+export function withCondicion(cobro = null, { condicion = DEFAULT_CONDICION, label = '', efectivo = false } = {}) {
+  return { ...(cobro || {}), condicion: condicion || DEFAULT_CONDICION, condicion_label: label || condicionLabel(condicion), efectivo: Boolean(efectivo) };
+}
+/** ¿Ya se registró el cobro en caja? */
+export const cobroRegistrado = (cobro) => Number(cobro?.monto) > 0;
 
 // Lo que le toca a cada uno (para los contadores de arriba).
 export function inbox(orders = [], email = '') {
@@ -285,7 +346,6 @@ export function invoiceText(order = {}, rate = null) {
   }
   out.push('', `Neto: ${usd(totals.net)} · IVA: ${usd(totals.vat)} · Total: ${usd(totals.gross)}`);
   if (totals.ars) out.push(`En pesos (dólar BNA ${ars(totals.ars.rate)}): neto ${ars(totals.ars.net)} · total ${ars(totals.ars.gross)}`);
-  if (order.tipo_comprobante === 'COT') out.push('COT = venta sin factura (no es un presupuesto).');
   return out.join('\n');
 }
 

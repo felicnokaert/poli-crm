@@ -111,7 +111,7 @@ test('Mostrador: listo para facturar pide empresa, punto de venta, tipo y CUIT s
   assert.match(text, /N° 7/);
   assert.match(text, /Punto de venta: 0006 · Tipo: COT/);
   assert.match(text, /neto USD 100,00 \+ IVA 21 %/);
-  assert.match(text, /venta sin factura/);
+  assert.doesNotMatch(text, /venta sin factura/, "5/12: no se explica qué es la COT");
 });
 
 test('Mostrador: búsqueda sin acentos por nombre o SKU y aviso de tabla faltante', () => {

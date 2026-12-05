@@ -4226,6 +4226,8 @@ a.cobros-link { text-decoration: none; }
 .mostrador-invoice { border-top: 1px dashed var(--color-border); padding-top: 8px; display: grid; gap: 6px; }
 .mostrador-invoice-text { white-space: pre-wrap; font-size: var(--fs-xs); background: var(--color-panel-bg); padding: 8px; border-radius: var(--radius-sm); margin: 0; overflow-wrap: anywhere; }
 .mostrador .checkbox-line { display: inline-flex; gap: 6px; align-items: center; font-size: var(--fs-sm); }
+.mostrador-editing { display: grid; gap: 8px; justify-items: start; }
+.mostrador .mostrador-efectivo { padding-bottom: 10px; }
 @media (max-width: 900px) {
   .mostrador-grid { grid-template-columns: minmax(0, 1fr); }
   .mostrador-cart { position: static; }

@@ -545,6 +545,9 @@
 :root[data-theme="dark"] .admin-question-ask { background: #1c1c1f; }
 :root[data-theme="dark"] .admin-question-answers li { background: #1c1c1f; }
 :root[data-theme="dark"] .rrhh-baja-box.is-baja { background: #1c1c1f; }
+:root[data-theme="dark"] .rrhh-grid-wrap { background: #26262a; }
+:root[data-theme="dark"] .rrhh-grid thead th { background: #26262a; }
+:root[data-theme="dark"] .rrhh-grid .rrhh-grid-nombre { background: #26262a; }
 :root[data-theme="dark"] .rrhh-grid td.dom { background: #26262a; }
 :root[data-theme="dark"] .rrhh-grid th.dom { background: #26262a; }
 :root[data-theme="dark"] .rrhh-grid td.fer { background: #26262a; }
@@ -1299,6 +1302,9 @@
   :root:not([data-theme="light"]) .admin-question-ask { background: #1c1c1f; }
   :root:not([data-theme="light"]) .admin-question-answers li { background: #1c1c1f; }
   :root:not([data-theme="light"]) .rrhh-baja-box.is-baja { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .rrhh-grid-wrap { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-grid thead th { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-grid .rrhh-grid-nombre { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-grid td.dom { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-grid th.dom { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-grid td.fer { background: #26262a; }

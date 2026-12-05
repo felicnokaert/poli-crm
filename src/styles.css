@@ -4711,15 +4711,16 @@ a.cobros-link { text-decoration: none; }
 
 /* 5/12 RRHH: calendario mensual en grilla (vacaciones, licencias y fichero) y constancia dentro de la app. */
 .rrhh-cal2 .rrhh-cal-nav { flex-wrap: wrap; }
+.rrhh-grid, .rrhh-cal-legend { --c: #0f766e; }
 .rrhh-cal-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-left: auto; }
-.rrhh-grid-wrap { overflow-x: auto; border: 1px solid var(--color-border-light); border-radius: var(--radius-md); background: var(--color-surface); }
+.rrhh-grid-wrap { overflow-x: auto; border: 1px solid var(--color-border-light); border-radius: var(--radius-md); background: var(--color-panel-bg); }
 .rrhh-grid { border-collapse: separate; border-spacing: 0; font-size: 12px; min-width: 100%; }
 .rrhh-grid th, .rrhh-grid td { padding: 0; text-align: center; border-bottom: 1px solid var(--color-border-light); }
-.rrhh-grid thead th { position: sticky; top: 0; z-index: 2; background: var(--color-surface); padding: 6px 0 4px; min-width: 28px; font-weight: 600; color: var(--color-text-gray); }
+.rrhh-grid thead th { position: sticky; top: 0; z-index: 2; background: var(--color-panel-bg); padding: 6px 0 4px; min-width: 28px; font-weight: 600; color: var(--color-text-gray); }
 .rrhh-grid thead th span { display: block; font-size: 10px; text-transform: uppercase; }
-.rrhh-grid thead th b { display: block; font-size: 13px; color: var(--color-text); }
+.rrhh-grid thead th b { display: block; font-size: 13px; color: var(--color-text-dark); }
 .rrhh-grid thead th.hoy b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--brand-red); color: #fff; }
-.rrhh-grid .rrhh-grid-nombre { position: sticky; left: 0; z-index: 1; background: var(--color-surface); text-align: left; padding: 0 10px; min-width: 150px; max-width: 190px; white-space: nowrap; font-weight: 600; border-right: 1px solid var(--color-border-light); }
+.rrhh-grid .rrhh-grid-nombre { position: sticky; left: 0; z-index: 1; background: var(--color-panel-bg); text-align: left; padding: 0 10px; min-width: 150px; max-width: 190px; white-space: nowrap; font-weight: 600; border-right: 1px solid var(--color-border-light); }
 .rrhh-grid thead .rrhh-grid-nombre { z-index: 3; font-size: 11px; font-weight: 500; }
 .rrhh-grid tbody .rrhh-grid-nombre { display: flex; align-items: center; gap: 7px; height: 32px; }
 .rrhh-grid-nombre i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
@@ -4731,7 +4732,7 @@ a.cobros-link { text-decoration: none; }
 .rrhh-grid th.fer b { color: var(--brand-red); }
 .rrhh-grid td.hoy { box-shadow: inset 2px 0 0 var(--brand-red), inset -2px 0 0 var(--brand-red); }
 .rrhh-grid td.on { background: var(--c, #0f766e); cursor: pointer; }
-.rrhh-grid td.on.pedida { background: repeating-linear-gradient(135deg, var(--c, #0f766e) 0 5px, transparent 5px 9px); color: var(--color-text); }
+.rrhh-grid td.on.pedida { background: repeating-linear-gradient(135deg, var(--c, #0f766e) 0 5px, transparent 5px 9px); color: var(--color-text-dark); }
 .rrhh-grid td.on.lic { background-image: repeating-linear-gradient(45deg, rgb(255 255 255 / 0.28) 0 3px, transparent 3px 7px); }
 .rrhh-grid td.choque { box-shadow: inset 0 0 0 2px #c81e25; }
 .rrhh-grid tfoot th, .rrhh-grid tfoot td { color: var(--color-text-gray); font-weight: 600; height: 28px; border-bottom: 0; }
@@ -4753,13 +4754,13 @@ a.cobros-link { text-decoration: none; }
 .rrhh-hoja { background: #e9e9ec; border-radius: var(--radius-md); padding: 14px; max-height: 64vh; overflow: auto; }
 .rrhh-hoja iframe { display: block; width: 100%; max-width: 720px; height: 900px; margin: 0 auto; border: 0; background: #fff; box-shadow: 0 2px 10px rgb(0 0 0 / 0.15); }
 /* Fichero en la grilla: color del día y la hora de entrada adentro del casillero. */
-.rrhh-grid td.fl { color: var(--color-text); font-weight: 600; font-size: 10.5px; cursor: pointer; }
+.rrhh-grid td.fl { color: var(--color-text-dark); font-weight: 600; font-size: 10.5px; cursor: pointer; }
 .rrhh-grid td.fl.fl-rojo { background: #fde2e2; color: #991b1b; }
 .rrhh-grid td.fl.fl-naranja { background: #feecd2; color: #92400e; }
 .rrhh-grid td.fl.fl-azul { background: #dbe8fe; color: #1e40af; }
 .rrhh-grid td.fl.fl-verde { background: #dcf3e4; color: #166534; }
 .rrhh-grid td.fl-falta { color: #c81e25; font-weight: 700; }
-.rrhh-grid td.sel { box-shadow: inset 0 0 0 2px var(--color-text); }
+.rrhh-grid td.sel { box-shadow: inset 0 0 0 2px var(--color-text-dark); }
 @media (max-width: 760px) {
   .rrhh-grid .rrhh-grid-nombre { min-width: 104px; max-width: 120px; padding: 0 6px; }
   .rrhh-cal-tools { margin-left: 0; }

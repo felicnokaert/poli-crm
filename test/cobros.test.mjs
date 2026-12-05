@@ -232,11 +232,14 @@ test('cobros: mail con el PDF adjunto', () => {
   assert.match(texto, /Subject: =\?UTF-8\?B\?/);
 });
 
-test('casilla de la empresa: info@ primero, si no está la de respaldo avisando', async () => {
+test('casilla de la empresa: solo info@; respaldo solo con COMPANY_MAIL_FALLBACK=1', async () => {
   const store = (rows) => ({ select: async (path) => rows.filter((r) => path.includes(encodeURIComponent(r.email))) });
   const ambas = await senderFor(store([{ email: 'info@grupopoliplast.com.ar', refresh_token: 't' }, { email: 'nahuel@grupopoliplast.com.ar', refresh_token: 'u' }]), { fallback: 'nahuel@grupopoliplast.com.ar', environment: {} });
   assert.deepEqual([ambas.from, ambas.empresa, ambas.aviso], ['info@grupopoliplast.com.ar', true, '']);
-  const respaldo = await senderFor(store([{ email: 'nahuel@grupopoliplast.com.ar', refresh_token: 'u' }]), { fallback: 'Nahuel@grupopoliplast.com.ar', environment: {} });
+  const sinInfo = await senderFor(store([{ email: 'nahuel@grupopoliplast.com.ar', refresh_token: 'u' }]), { fallback: 'nahuel@grupopoliplast.com.ar', environment: {} });
+  assert.equal(sinInfo.account, null);
+  assert.match(sinInfo.aviso, /todavía no está conectada/);
+  const respaldo = await senderFor(store([{ email: 'nahuel@grupopoliplast.com.ar', refresh_token: 'u' }]), { fallback: 'Nahuel@grupopoliplast.com.ar', environment: { COMPANY_MAIL_FALLBACK: '1' } });
   assert.equal(respaldo.from, 'nahuel@grupopoliplast.com.ar');
   assert.match(respaldo.aviso, /info@grupopoliplast\.com\.ar todavía no está conectada/);
   const pausa = await senderFor(store([{ email: 'info@grupopoliplast.com.ar', refresh_token: 't', paused: true }]), { fallback: '', environment: {} });

@@ -31,7 +31,7 @@ export function CasillaEmpresa() {
   if (e.enabled === false) return <p className="small muted">El envío por Gmail no está configurado en el servidor.</p>;
   return (
     <div className={`cobros-casilla${e.connected && !e.paused ? "" : " is-alerta"}`}>
-      <span className="small">{e.connected && !e.paused ? <>Los recibos salen desde <b>{e.email}</b>.</> : <>{e.paused ? <>El envío desde <b>{e.email}</b> está en pausa</> : <>Todavía no se puede mandar desde <b>{e.email}</b></>}: los recibos salen desde tu Gmail.</>}{e.lastError ? ` (${e.lastError})` : ""}</span>
+      <span className="small">{e.connected && !e.paused ? <>Todos los mails de la app (recibos, cuenta corriente, avisos, fichero, Shopify, devoluciones) salen desde <b>{e.email}</b>.</> : <>{e.paused ? <>El envío desde <b>{e.email}</b> está en pausa</> : <>Todavía no se puede mandar desde <b>{e.email}</b></>}: hasta conectarla no sale ningún mail de la app.</>}{e.lastError ? ` (${e.lastError})` : ""}</span>
       {e.canConnect && <button type="button" className="secondary small" onClick={conectar}>{e.connected ? `Volver a conectar ${e.email}` : `Conectar ${e.email}`}</button>}
       {e.canConnect && <button type="button" className="secondary small" onClick={estado.reload}>Actualizar</button>}
       <Aviso aviso={aviso} />

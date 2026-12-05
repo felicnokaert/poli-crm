@@ -55,8 +55,8 @@ test('el pedido del aviso trae cliente, envío y productos', () => {
   assert.equal(retiro.delivery, 'PICK_UP');
 });
 
-test('pedido nuevo: se guarda y sale un mail a Brenda e info@ (sin info@ conectada, desde la casilla de Felipe); repetido no vuelve a avisar', async () => {
-  const store = fakeStore();
+test('pedido nuevo: se guarda y sale un mail a Brenda e info@ desde info@; repetido no vuelve a avisar', async () => {
+  const store = fakeStore(new Set(), ['info@grupopoliplast.com.ar']);
   const { http, sent } = fakeGmail();
   const body = Buffer.from(JSON.stringify(ORDER));
   const headers = { 'x-shopify-hmac-sha256': sign(body), 'x-shopify-topic': 'orders/create' };
@@ -65,11 +65,20 @@ test('pedido nuevo: se guarda y sale un mail a Brenda e info@ (sin info@ conecta
   assert.equal(first.body.notified, true);
   assert.equal(sent.length, 1);
   assert.match(sent[0], /To: brenda@grupopoliplast\.com\.ar,info@grupopoliplast\.com\.ar/);
-  assert.match(sent[0], /From: felipe@grupopoliplast\.com\.ar/);
+  assert.match(sent[0], /From: info@grupopoliplast\.com\.ar/);
   assert.ok(store.log.some(([kind, , , values]) => kind === 'update' && values?.avisado_at));
   const again = await handleShopifyWebhook({ rawBody: body, headers }, store, env, http);
   assert.equal(again.body.existed, true);
   assert.equal(sent.length, 1);
+});
+
+test('5/12: sin info@ conectada NO sale desde la casilla de Felipe', async () => {
+  const store = fakeStore(new Set(), ['felipe@grupopoliplast.com.ar']);
+  const { http, sent } = fakeGmail();
+  const body = Buffer.from(JSON.stringify(ORDER));
+  const r = await handleShopifyWebhook({ rawBody: body, headers: { 'x-shopify-hmac-sha256': sign(body), 'x-shopify-topic': 'orders/create' } }, store, env, http);
+  assert.equal(r.body.saved, true);
+  assert.equal(sent.length, 0);
 });
 
 test('03/12: con info@ conectada el aviso sale desde la casilla de la empresa', async () => {
@@ -104,14 +113,14 @@ test('sin Gmail conectado el pedido igual queda guardado (la tarjeta aparece en 
   const result = await handleShopifyWebhook({ rawBody: body, headers: { 'x-shopify-hmac-sha256': sign(body), 'x-shopify-topic': 'orders/create' } }, store, env, http);
   assert.equal(result.body.saved, true);
   assert.equal(result.body.notified, false);
-  assert.match(result.body.reason, /no tiene Gmail conectado/);
+  assert.match(result.body.reason, /todavía no está conectada/);
 });
 
 test('respaldo diario: suma los que faltan, sin pruebas ni cancelados, y no avisa los de más de 48 h', async () => {
   const now = Date.parse('2026-11-28T12:00:00Z');
   const node = (id, createdAt, extra = {}) => ({ id, name: `#${id}`, createdAt, currentTotalPriceSet: { shopMoney: { amount: '100', currencyCode: 'ARS' } }, shippingLine: { title: 'Retiro en Villa Domínico' }, lineItems: { nodes: [{ sku: 'A', name: 'A', quantity: 1 }] }, ...extra });
   const graphql = async () => ({ orders: { nodes: [node('1', '2026-11-28T10:00:00Z'), node('2', '2026-11-25T13:00:00Z'), node('3', '2026-11-28T10:00:00Z', { test: true }), node('4', '2026-11-28T10:00:00Z', { cancelledAt: 'x' })] } });
-  const store = fakeStore(new Set());
+  const store = fakeStore(new Set(), ['info@grupopoliplast.com.ar']);
   const { http, sent } = fakeGmail();
   const result = await backfillPedidos(graphql, store, env, http, now);
   assert.deepEqual(result, { checked: 2, added: 2 });

@@ -65,7 +65,7 @@
   <ul>
     <li><b>Primera vez:</b> cambiá la contraseña en <b>tus iniciales (arriba a la derecha) → Mi perfil</b> (mínimo 8 caracteres).</li>
     <li><b>En el celular, como una app:</b> en Android (Chrome), menú ⋮ → «Instalar app». En iPhone (Safari), Compartir → «Agregar a pantalla de inicio».</li>
-    <li>En el celular, abajo tenés Inicio, Tareas, Ventas, Empresas y <b>Menú</b> con todo lo demás. En la compu, el menú está a la izquierda.</li>
+    <li>En el celular, abajo tenés Inicio, tus accesos rápidos y <b>Menú</b> con todo lo demás. En la compu, el menú está a la izquierda.</li>
     <li><b>Ctrl + K</b> (en la compu) abre el buscador general: clientes, tareas, productos y pantallas.</li>
   </ul>
 </section>
@@ -81,26 +81,33 @@
   <ol class="indice">
     <li><a href="#inicio">Inicio</a></li>
     <li><a href="#gerencia">Gerencia</a></li>
-    <li><a href="#cobros">Cobros</a></li>
-    <li><a href="#tareas">Tareas</a></li>
-    <li><a href="#ventas">Ventas</a></li>
+    <li><a href="#empresas">Clientes</a></li>
+    <li><a href="#mapa">Mapa</a></li>
     <li><a href="#cotizador">Presupuestos</a></li>
-    <li><a href="#entregas">Entregas</a></li>
+    <li><a href="#ventas">Ventas</a></li>
+    <li><a href="#mostrador">Mostrador</a></li>
+    <li><a href="#tareas">Tareas</a></li>
     <li><a href="#prospeccion">Prospección</a></li>
-    <li><a href="#mejoras">Centro de mejoras</a></li>
-    <li><a href="#productos">Productos</a></li>
+    <li><a href="#radar">RADAR</a></li>
+    <li><a href="#productos">Productos y Mejoras</a></li>
     <li><a href="#mercadolibre">Mercado Libre</a></li>
     <li><a href="#shopify">Shopify</a></li>
-    <li><a href="#empresas">Empresas y contactos</a></li>
-    <li><a href="#mapa">Mapa</a></li>
-    <li><a href="#academia">Academia comercial</a></li>
-    <li><a href="#base">Base técnica</a></li>
+    <li><a href="#entregas">Entregas</a></li>
+    <li><a href="#etiquetas">Etiquetas</a></li>
+    <li><a href="#stock">Stock</a></li>
+    <li><a href="#cobros">Cobros</a></li>
+    <li><a href="#facturacion">Facturación</a></li>
+    <li><a href="#compras">Compras</a></li>
+    <li><a href="#gastos">Gastos</a></li>
+    <li><a href="#pdf">Editor de PDF</a></li>
+    <li><a href="#rrhh">RRHH</a></li>
+    <li><a href="#academia">Academia</a></li>
     <li><a href="#asistente">El asistente</a></li>
     <li><a href="#perfil">Perfil y Datos</a></li>
     <li><a href="#pronto">Próximamente</a></li>
     <li><a href="#dudas">Preguntas frecuentes</a></li>
   </ol>
-  <p class="muted">Tocá cada sección para abrirla.</p>
+  <p class="muted">Tocá cada sección para abrirla. Adentro de la app, el botón <b>?</b> al lado del título de cada pantalla explica esa pantalla y la pestaña que tenés abierta, y te deja preguntarle a Poli.</p>
 </section>
 
 <div class="grupo">Hoy</div>
@@ -108,7 +115,7 @@
 <details class="card" id="inicio">
   <summary><span class="ico">🏠</span><span>Inicio<span class="que">Tu resumen del día</span></span><span class="flecha">›</span></summary>
   <div class="cuerpo">
-    <span class="donde">Menú → Hoy → Inicio</span>
+    <span class="donde">Menú → Inicio (arriba de todo)</span>
     <p>Es la primera pantalla. Arrancá el día acá.</p>
     <ul>
       <li><b>Mi día:</b> tus tareas vencidas y las de hoy.</li>
@@ -120,93 +127,48 @@
 </details>
 
 <details class="card" id="gerencia">
-  <summary><span class="ico">💼</span><span>Gerencia<span class="que">Todo lo de gerencia en un solo lugar</span></span><span class="flecha">›</span></summary>
+  <summary><span class="ico">💼</span><span>Gerencia<span class="que">Los números de la empresa, en dólares sin IVA</span></span><span class="flecha">›</span></summary>
   <div class="cuerpo">
     <span class="donde">Menú → Gerencia → Tablero de gerencia</span>
-    <p>Para Juan y David (y los administradores). Solo números de la empresa, lo más resumido posible.</p>
+    <p>Para Juan y David (y los administradores). La respuesta clara y acotada, todo en <b>dólares sin IVA</b> (cada factura al dólar de su día; sin impuesto interno, envíos ni intereses).</p>
     <ul>
-      <li><b>Resumen:</b> elegí el período (mes, trimestre, semestre, año o rango) y se ven las ventas contra el período anterior (por canal: directa, Shopify y Mercado Libre), cuánto nos deben, saldos a favor, plata en cuentas y cajas, productos bajo el mínimo y reclamos.</li>
-      <li><b>Ventas:</b> por vendedor con su canal (directa, Shopify o Mercado Libre) y el avance de su <b>objetivo del mes</b>; gerencia carga los objetivos y un administrador marca quién es vendedor. <b>Comparación</b> de dos períodos por canal, vendedor, empresa y producto: si una empresa no tiene datos de ese período dice «sin datos» en vez de un 0. Y el ranking.</li>
-      <li><b>Administración:</b> saldos de clientes por antigüedad (0-30, 31-60, más de 60 días; las notas de crédito ya vienen restadas y, al tocar un cliente, se ven su CUIT y los comprobantes que debe), tesorería de todas las empresas con «Descargar reporte general», y MASTIN, cuenta promo y SERCOB aparte.</li>
-      <li><b>Compras y stock:</b> tambores y máquinas en una tabla: costo, contado en Villa Domínico y Mar del Plata, Contabilium, precio y mínimo.</li>
-      <li><b>Canales:</b> ventas de 30 días de la venta directa, cada cuenta de Mercado Libre y Shopify, TACoS y lo que queda. Abajo, <b>RADAR</b>: las 5 mejores oportunidades de Mercado Libre con «Ver todo» (lleva a Mercado Libre → RADAR).</li>
-      <li><b>Ganancia:</b> lo que queda de cada venta, en USD sin IVA. <b>Bruta</b> = venta − costo del sistema − comisión y envío de Mercado Libre, por canal, empresa y familia; dice cuántos productos no tienen costo (esos no entran). <b>Neta</b> = bruta − gastos del mes, por empresa.</li>
-      <li><b>Equipo:</b> cuánto hizo cada persona en el período (preparadores, vendedores, administración y expedición).</li>
-      <li><b>Reclamos:</b> reclamos de Mercado Libre por publicación y por mes, y de quién fue. El Jefe de depósito también lo ve.</li>
-      <li><b>Condiciones</b> (antes en Stock; solo con permiso de precios): <b>Calcular precio</b> parte del precio de lista y le aplica las reglas por familia, subfamilia o producto, el tipo de cliente (se busca por nombre o CUIT), la cantidad y la forma de pago; abajo muestra el costo y Mercado Libre / Shopify de referencia. También formas de pago, mínimos mayoristas y cambio por lote.</li>
+      <li><b>Resumen:</b> ventas por canal contra el período anterior, cuánto nos deben por antigüedad, plata en cajas y lo que está bajo el stock mínimo.</li>
+      <li><b>Ventas:</b> por vendedor en cada razón social (Poliocho, Poliplast, Foam Factory, COMARG) con el % del objetivo; ranking de productos; <b>Qué dicen los clientes</b> (qué preguntan, por qué no compran) y Comisiones.</li>
+      <li><b>Administración:</b> saldos por antigüedad con filtros, tesorería (plata por caja y moneda, «Para revisar hoy», qué hacer con la plata) y MASTIN, cuenta promo y SERCOB.</li>
+      <li><b>Stock:</b> tambores, máquinas y repuestos con lo contado, costo, precio y mínimo.</li>
+      <li><b>Canales:</b> ventas y ganancia por canal, empresa o familia, la neta con los gastos del mes, el TACoS de Mercado Libre y «Por publicación (ML)»; abajo las 5 mejores del RADAR.</li>
+      <li><b>Equipo:</b> los preparadores de expedición: envíos, unidades y reclamos.</li>
+      <li><b>Condiciones</b> (con permiso de precios): calcular precio, motor de precios, formas de pago, mínimos y cambio por lote.</li>
     </ul>
-    <p class="muted">Cada pestaña carga sus datos recién al tocarla. Si te falta una pestaña, pedísela a Felipe.</p>
+    <p class="muted">Los reclamos de Mercado Libre están en Etiquetas → Reclamos. Si te falta una pestaña, pedísela a Felipe.</p>
   </div>
 </details>
 
-<details class="card" id="cobros">
-  <summary><span class="ico">💵</span><span>Cobros<span class="que">Comprobantes, cobranzas, recibos, cheques y cajas</span></span><span class="flecha">›</span></summary>
-  <div class="cuerpo">
-    <span class="donde">Menú → Administración → Cobros</span>
-    <p>Para administración, gerencia y quien Felipe habilite. Todo lo que antes se hacía en PoliRecibos está acá. El botón <b>?</b> de arriba abre esta guía.</p>
-    <ol>
-      <li><b>Hoy:</b> lo que hay que hacer, de lo más urgente a lo menos (cheques y e-cheqs que vencen, SERCOB sin aviso, comprobantes por confirmar, recibos por enviar, clientes sin mail…). Cada tarjeta lleva a su pestaña.</li>
-      <li><b>Por revisar:</b> el vendedor manda el comprobante (foto o PDF) y lo subís con «Subir comprobante»: se lee solo. Revisá fecha, cliente, banco, referencia (últimos 6 números; en cheques el número; en e-cheq «E» + número), importe, tipo y cuenta destino. Verificalo en el banco y tocá «Confirmar» (el botón dice qué confirmás: «llegó al banco», «tengo el cheque», «recibí el e-cheq» o «recibí el efectivo»). La <b>empresa</b> es la que emite el recibo y la <b>cuenta</b> es donde entró la plata (si entró por MASTIN o SERCOB, la cuenta es esa y la empresa es la del cliente). Si es una orden de pago con retenciones, la tarjeta avisa el bruto: el recibo va por lo cobrado + las retenciones.</li>
-      <li><b>Cobranzas:</b> los pagos confirmados esperando recibo. «Armar cobranza» trae las facturas abiertas del cliente en Contabilium y elige a cuáles va (las que cita el comprobante, la del mismo saldo o las que suman el importe; también podés «Preguntarle a la IA»). El recibo va por el <b>bruto</b> (lo cobrado + retenciones) y las facturas en dólares se pasan con el dólar BNA. Varios pagos del mismo cliente se pueden «Unificar en una cobranza» (un solo recibo).</li>
-      <li>Tocá <b>Copiar para Contabilium</b>, cargá la cobranza en Contabilium (la carga automática sigue apagada) y volvé a escribir el <b>número de recibo</b>: «Marcar recibo emitido».</li>
-      <li><b>Recibos emitidos:</b> subí el PDF que baja de Contabilium (y la cuenta corriente si querés) y tocá «Enviar al cliente»: ves el mail antes de mandarlo y sale desde <b>info@grupopoliplast.com.ar</b> con el PDF adjunto. Para WhatsApp, «Copiar para WhatsApp» y le pasás el texto al comercial.</li>
-      <li><b>Cheques:</b> en toda la app el cheque electrónico dice <b>«E-cheq N° …»</b> y el de papel <b>«Cheque N° …»</b> (también en el texto para Contabilium, el de WhatsApp y el CSV); el filtro «Solo cheques / Solo e-cheqs» los separa. Al confirmar un cheque o e-cheq en «Por revisar» queda <b>en cartera</b>. Están los que están en cartera, depositados, endosados (a quién), acreditados o rechazados. Avisa los vencidos y los que vencen en 3 días. Al acreditar en un banco, la plata entra a esa caja. Si un cheque se rechaza, el cobro sigue confirmado: avisá al cliente y consultá con el contador si va una nota de débito.</li>
-      <li><b>Cajas, Salidas y Cierre:</b> cajas de efectivo (mostrador de Villa Domínico y Berazategui), dólares y bancos con su saldo; movimientos, pases entre cajas, pagos a proveedores, sueldos y gastos, y el cierre del día: contás la plata y la app la compara con el sistema.</li>
-      <li><b>MASTIN y SERCOB:</b> MASTIN arma la orden de pago con los comprobantes que entraron a sus cuentas. SERCOB muestra las COT que tiene y cuánto trajo de efectivo: «Anotar pago de SERCOB» lo reparte entre los pendientes.</li>
-      <li><b>Diferencia de cambio:</b> para cheques y e-cheqs que se cobran días después. Según el criterio del cliente (dólar del día que se acredita, el de la factura o no ajustar) dice si va nota de débito, de crédito o nada; las diferencias chicas (hasta USD 3) se perdonan. La nota se hace en Contabilium.</li>
-      <li><b>Resumen, Conciliación y Cruce con el diario:</b> totales por empresa y forma de pago; subir el extracto del banco (Excel o CSV) y ver qué falta de cada lado; subir una copia del DIARIO y ver qué no está en la app (el diario real no se toca).</li>
-      <li><b>Enlaces de carga:</b> creás un enlace para un cliente o vendedor y se lo mandás: abre una página de la app (sin usuario) para subir la foto o el PDF del pago, que entra a «Por revisar». Desactivarlo corta el acceso al instante.</li>
-      <li><b>Entrenamiento y «¿Falta algo?»:</b> al pie de cada pestaña está «¿Falta algo?» para escribir qué falta o qué mejorar; en «Entrenamiento» se ve eso y qué datos corrige la gente sobre lo que la app leyó.</li>
-      <li><b>Diagnóstico:</b> consulta Contabilium en vivo por un cliente y marca qué comprobantes faltan en la copia de Cobros (sirve cuando «no aparece una factura»).</li>
-      <li><b>Cuentas y Clientes:</b> las cuentas bancarias de cada empresa y los clientes con CUIT, saldo y mail. «Solo sin mail» muestra a quién falta pedirle el mail para mandarle el recibo.</li>
-    </ol>
-    <p class="muted">Las reglas de diferencia de cambio y de notas de débito o crédito son un borrador para validar con el contador.</p>
-  </div>
-</details>
+<div class="grupo">Vender</div>
 
-<details class="card" id="gastos">
-  <summary><span class="ico">🧾</span><span>Gastos<span class="que">Cada gasto con su ticket o factura</span></span><span class="flecha">›</span></summary>
+<details class="card" id="empresas">
+  <summary><span class="ico">🏢</span><span>Clientes<span class="que">Tu cartera de clientes</span></span><span class="flecha">›</span></summary>
   <div class="cuerpo">
-    <span class="donde">Menú → Administración → Gastos</span>
-    <p>Para administración, gerencia y los administradores. Sirve para pasar de la ganancia bruta a la neta.</p>
+    <span class="donde">Menú → Vender → Clientes</span>
     <ul>
-      <li><b>Cargar gasto:</b> subí la foto o el PDF del ticket o factura; la IA completa fecha, proveedor, CUIT, total e IVA. Revisalos, elegí categoría, empresa, depósito y medio de pago, y guardá.</li>
-      <li>Sin ticket se puede cargar igual, pero queda marcado en rojo «Sin comprobante».</li>
-      <li><b>Sueldos y cargas:</b> solo el total del mes, sin detalle por persona.</li>
-      <li>Si un gasto estaba mal, tocá <b>Anular</b>: deja de sumar pero queda registrado.</li>
-      <li><b>Tablero:</b> gastos del mes en USD sin IVA por categoría, empresa y depósito, contra el mes anterior y los últimos 6 meses.</li>
+      <li>Cada empresa con contacto, teléfono, mail, CUIT, ciudad, etapa, familia de producto y notas.</li>
+      <li>En la ficha, <b>Facturación</b> muestra lo que compró según Contabilium: última compra, cada cuánto compra y si es cliente grande o recurrente.</li>
+      <li>Anotá cada contacto en la ficha: queda la historia para vos y para el asistente.</li>
+      <li>Marcá <b>«Coticé hoy»</b> cuando le pasás precio, así después aparece en «Cotizaron y no compraron».</li>
+      <li>Pestañas: <b>Empresas</b>, <b>Personas de contacto</b>, <b>Sin mail</b> (clientes que compraron y no tienen mail) y <b>Directorio e importar</b> (directorio compartido, CSV y diferencias con Contabilium).</li>
     </ul>
   </div>
 </details>
 
-<details class="card" id="tareas">
-  <summary><span class="ico">✅</span><span>Tareas<span class="que">Tus pendientes con fecha</span></span><span class="flecha">›</span></summary>
+<details class="card" id="mapa">
+  <summary><span class="ico">📍</span><span>Mapa<span class="que">Clientes y prospectos por zona</span></span><span class="flecha">›</span></summary>
   <div class="cuerpo">
-    <span class="donde">Menú → Hoy → Tareas</span>
-    <p>Llamados, seguimientos, cotizaciones para mandar: todo lo que tenés que hacer, con fecha y cliente.</p>
+    <span class="donde">Menú → Vender → Clientes → pestaña Mapa</span>
+    <p>Para planificar visitas y ver quién queda cerca de una obra o de otro cliente.</p>
     <ul>
-      <li><b>Nueva tarea:</b> título, fecha, prioridad y, si corresponde, el cliente. Al terminarla, marcala hecha.</li>
-      <li>Se ordenan en tres grupos: <b>Vender</b> (tocan a un cliente o prospecto), <b>Canales y gestión</b> y <b>Después</b> (falta más de una semana).</li>
-      <li>Algunas se crean solas: por ejemplo, al marcar «Contactado» a un prospecto se crea el seguimiento a 2 días hábiles.</li>
-      <li><b>Calendario:</b> las mismas tareas vistas por mes.</li>
-      <li><b>Cierre del día:</b> dos minutos a la tarde para anotar qué salió bien, qué quedó sin hacer, qué se posterga y qué hacés mañana.</li>
-      <li>Si usás Trello, podés importar las tarjetas (archivo JSON exportado del tablero): suma solo las nuevas.</li>
-      <li><b>Mesa de agentes</b> (solo administradores, pestaña Automatizaciones): cada agente (Tesorero, Cobranzas, Ventas, Compras…) propone y pregunta; vos aprobás o descartás con un toque. Nada se manda ni se corrige solo.</li>
-    </ul>
-  </div>
-</details>
-
-<div class="grupo">Ventas</div>
-
-<details class="card" id="ventas">
-  <summary><span class="ico">🧾</span><span>Ventas<span class="que">Lo vendido, objetivos y precios anteriores</span></span><span class="flecha">›</span></summary>
-  <div class="cuerpo">
-    <span class="donde">Menú → Ventas → Ventas</span>
-    <ul>
-      <li>Cargá cada venta con cliente, producto y monto.</li>
-      <li><b>Historial en gráficos:</b> mensual, trimestral y semestral, con objetivos contra vendido.</li>
-      <li><b>Memoria de precios:</b> buscás un producto y te muestra a cuánto se vendió las últimas veces (siempre + IVA).</li>
-      <li><b>Piso de comisión:</b> cada uno carga su piso mensual y ve la comisión del mes.</li>
+      <li><b>Ventas:</b> tus clientes en el mapa.</li>
+      <li><b>Aplicadores (RAPYP):</b> la red de aplicadores (solo Felipe, Juan y David).</li>
+      <li><b>Prospectos:</b> los prospectos de Prospección (la habilita Felipe).</li>
     </ul>
   </div>
 </details>
@@ -214,22 +176,141 @@
 <details class="card" id="cotizador">
   <summary><span class="ico">🧮</span><span>Presupuestos<span class="que">Armar precios para el cliente</span></span><span class="flecha">›</span></summary>
   <div class="cuerpo">
-    <span class="donde">Menú → Presupuestos</span>
+    <span class="donde">Menú → Vender → Presupuestos</span>
     <ul>
       <li>Elegís productos y cantidades y te arma el presupuesto con fotos, lista para copiar por WhatsApp o pasar a PDF.</li>
       <li>El cliente se busca en tu cartera y en las fichas de Contabilium de todas las empresas (nombre, razón social o CUIT).</li>
       <li>Al enviarla, el precio queda congelado y se crea solo un seguimiento a 2 días hábiles.</li>
       <li><b>Un presupuesto NO es una venta:</b> no se guarda en Ventas (las COT de Contabilium sí son ventas).</li>
-      <li>Pestañas: <b>Nuevo presupuesto</b> e <b>Historial</b>. Precios, motor de precios, costos y formas de pago están en Stock → Precios y condiciones.</li>
+      <li>Pestañas: <b>Nuevo presupuesto</b> e <b>Historial</b>. Los precios por producto se editan en Stock → Hoja; el motor de precios, formas de pago y mínimos en Gerencia → Condiciones.</li>
     </ul>
   </div>
 </details>
 
+<details class="card" id="ventas">
+  <summary><span class="ico">🧾</span><span>Ventas<span class="que">Lo que vendiste, tus objetivos y quién te debe</span></span><span class="flecha">›</span></summary>
+  <div class="cuerpo">
+    <span class="donde">Menú → Vender → Ventas</span>
+    <ul>
+      <li><b>Mis ventas:</b> tus ventas reales de Contabilium (dólares sin IVA) por razón social, unidad, familia y cliente, con el cumplimiento de tu objetivo y abajo «Mi comisión» si gerencia la habilitó.</li>
+      <li><b>Resumen:</b> gráfico por mes de lo cargado a mano, objetivo contra vendido.</li>
+      <li><b>Cargadas a mano:</b> ventas que cargás vos y la <b>Memoria de precios</b> (a cuánto se vendió un producto, siempre + IVA).</li>
+      <li><b>Deudores:</b> quién te debe, por antigüedad, con el reclamo sugerido. «Copiar para WhatsApp y registrar reclamo» y anotá qué respondió o «¿Por qué no pagó?».</li>
+      <li><b>Objetivos:</b> objetivos por mes o trimestre, unidades de negocio, piso de comisión y metas semanales.</li>
+    </ul>
+  </div>
+</details>
+
+<details class="card" id="mostrador">
+  <summary><span class="ico">🏪</span><span>Mostrador<span class="que">Pedidos de mostrador de Resinplast (Mar del Plata)</span></span><span class="flecha">›</span></summary>
+  <div class="cuerpo">
+    <span class="donde">Menú → Vender → Mostrador (administradores y Ezequiel)</span>
+    <ul>
+      <li>Armás el pedido con el catálogo (Resinplast primero) y sacás el presupuesto para WhatsApp.</li>
+      <li>Lo mandás al depósito de Mar del Plata: responden «Todo ok» o «Faltantes» desde Entregas. Si faltó algo, «Editar y reenviar».</li>
+      <li>Aceptado, queda «Listo para facturar»: la factura o COT se carga a mano en Contabilium.</li>
+      <li>Si pagó en efectivo, el cobro va a la caja de pesos o de dólares.</li>
+    </ul>
+  </div>
+</details>
+
+<details class="card" id="tareas">
+  <summary><span class="ico">✅</span><span>Tareas<span class="que">Tus pendientes con fecha</span></span><span class="flecha">›</span></summary>
+  <div class="cuerpo">
+    <span class="donde">Menú → Vender → Tareas</span>
+    <p>Llamados, seguimientos, cotizaciones para mandar: todo lo que tenés que hacer, con fecha y cliente.</p>
+    <ul>
+      <li><b>Nueva tarea:</b> título, fecha, prioridad y, si corresponde, el cliente. Al terminarla, marcala hecha.</li>
+      <li>Se ordenan en tres grupos: <b>Vender</b> (tocan a un cliente o prospecto), <b>Canales y gestión</b> y <b>Después</b> (falta más de una semana).</li>
+      <li>Algunas se crean solas: por ejemplo, al marcar «Contactado» a un prospecto se crea el seguimiento a 2 días hábiles.</li>
+      <li><b>Calendario:</b> las mismas tareas vistas por mes.</li>
+      <li><b>Cierre del día</b> (Felipe ve su <b>Rutina</b>, con las 3 piedras grandes): dos minutos a la tarde para anotar qué salió bien, qué quedó sin hacer, qué se posterga y qué hacés mañana.</li>
+      <li>Si usás Trello, podés importar las tarjetas (archivo JSON exportado del tablero): suma solo las nuevas.</li>
+      <li><b>Mesa de agentes</b> (solo administradores, pestaña Automatizaciones): cada área (CEO, Ventas, Cobranzas, Compras, Administración y finanzas, Marketing, Producción, Sistemas, Coach…) mira sus números, propone y pregunta; a la noche el CEO arma las prioridades de mañana. Vos aprobás o descartás con un toque: nada se manda ni se corrige solo. Al lado está <b>Ideas</b>: qué conviene automatizar.</li>
+    </ul>
+  </div>
+</details>
+
+<details class="card" id="prospeccion">
+  <summary><span class="ico">🔎</span><span>Prospección<span class="que">Clientes nuevos y clientes para reactivar</span></span><span class="flecha">›</span></summary>
+  <div class="cuerpo">
+    <span class="donde">Menú → Vender → Prospección (la habilita Felipe)</span>
+    <p>Para salir a buscar ventas todos los días. Cuatro pestañas:</p>
+    <ul>
+      <li><b>Hoy:</b> a quién contactar, con el mensaje listo. Clientes (Momentos de sorpresa, Se pasaron de su frecuencia, Reactivar, Cotizaron y no compraron) y Prospectos (nuevos, Orden de llamada y Qué aprendimos). Anotás el resultado en un toque y lo trabajado no vuelve por 14 días.</li>
+      <li><b>Prospectos:</b> <b>Lista</b> (con WhatsApp y el primer mensaje armado), <b>Buscar con IA</b> (arma el pedido para otra IA y cargás lo que devuelve) y <b>Limpieza</b> (qué conviene descartar o priorizar).</li>
+      <li><b>Mensajes:</b> <b>Respuestas rápidas</b> (textos para WhatsApp y respuestas técnicas por producto) y <b>Bandeja de salida</b> (mails en 3 pasos para aprobar y mandar desde tu Gmail).</li>
+      <li><b>Ajustes:</b> <b>Reglas</b> (cómo se ordena la cola) y <b>No contactar</b> (a quien pidió que no lo contacten no le vuelve a aparecer).</li>
+    </ul>
+    <p class="muted">Nada se manda solo: la app arma el mensaje y vos lo mandás desde tu WhatsApp o tu mail.</p>
+  </div>
+</details>
+
+<div class="grupo">Productos y canales</div>
+
+<details class="card" id="radar">
+  <summary><span class="ico">📡</span><span>RADAR<span class="que">Oportunidades para vender más</span></span><span class="flecha">›</span></summary>
+  <div class="cuerpo">
+    <span class="donde">Menú → Productos y canales → RADAR</span>
+    <p>Una sola lista de oportunidades de los tres canales, con un puntaje de impacto (0 a 100), el porqué y qué hacer.</p>
+    <ul>
+      <li><b>Mercado Libre:</b> búsquedas en alza que no cubrimos, títulos para mejorar y catálogos cerca de ganar.</li>
+      <li><b>Shopify:</b> lo que falta en la tienda, precios fuera de la regla (tienda = ML − 10 %), posible sobreventa y reposición.</li>
+      <li><b>Venta directa</b> (Gerencia y Jefe de ventas): clientes que se pasaron de su frecuencia, que cotizaron y no compraron, para reactivar y momentos de sorpresa.</li>
+      <li>Tocá <b>Resolver</b> para ir a la pantalla donde se hace. Solo propone: no cambia nada en los canales.</li>
+    </ul>
+  </div>
+</details>
+
+<details class="card" id="productos">
+  <summary><span class="ico">📦</span><span>Productos<span class="que">Todo de un producto, por SKU, y qué arreglar</span></span><span class="flecha">›</span></summary>
+  <div class="cuerpo">
+    <span class="donde">Menú → Productos y canales → Productos</span>
+    <ul>
+      <li><b>Productos:</b> una ficha por SKU con el precio de lista del cotizador (en dólares y en pesos al dólar BNA del día), cada publicación de Mercado Libre de todas las cuentas y la tienda Shopify. Dice <b>dónde conviene vender</b> y avisa <b>⚠ Precio raro</b>, catálogo perdido, calidad básica y lo que no está en el cotizador.</li>
+      <li><b>Mejoras</b> (el Centro de mejoras): qué arreglar en Mercado Libre y Shopify (sin clip, pocas fotos, sin descripción, sin stock, sin SKU…), cuántas faltan y cómo vienen bajando en la semana. «Ver cuáles» lleva directo a esas publicaciones.</li>
+      <li>Sirve para responder rápido «¿cuánto sale en Mercado Libre?», «¿lo tenemos en la tienda?» o «¿está en el cotizador?».</li>
+    </ul>
+  </div>
+</details>
+
+<details class="card" id="mercadolibre">
+  <summary><span class="ico">🛒</span><span>Mercado Libre<span class="que">Ventas, preguntas, publicaciones y competencia</span></span><span class="flecha">›</span></summary>
+  <div class="cuerpo">
+    <span class="donde">Menú → Productos y canales → Mercado Libre</span>
+    <p>Las 6 cuentas en un solo lugar, cada una con su color (POLIPLAST, COMARG, FOAMFACTORY, FOAMHOME, HOMEARG1 y PURMAC).</p>
+    <ul>
+      <li><b>Resumen:</b> ventas, visitas, conversión, preguntas sin responder, TACoS y reputación.</li>
+      <li><b>Preguntas:</b> las preguntas sin responder de todas las cuentas: «Sugerir respuesta» arma un borrador y «Responder» la manda (es lo único que la app escribe en Mercado Libre).</li>
+      <li><b>Publicaciones:</b> estado, visitas, stock y clip de cada una, «Lo que preguntan» y Full. <b>SKU:</b> una lista para ordenar los SKU (sin SKU, repetidos, sin producto en el catálogo).</li>
+      <li><b>Mercado:</b> Catálogo (quién gana cada producto y el precio para ganar) y Tendencias (lo más buscado; en naranja lo que no cubrimos).</li>
+      <li><b>RADAR:</b> las oportunidades solo de Mercado Libre. <b>Publicidad</b> (la habilita Felipe): campañas e inversión.</li>
+    </ul>
+    <p class="muted">Lo que hay que arreglar está en Productos → Mejoras y la ganancia por publicación en Gerencia → Canales.</p>
+  </div>
+</details>
+
+<details class="card" id="shopify">
+  <summary><span class="ico">🛍️</span><span>Shopify<span class="que">La tienda online</span></span><span class="flecha">›</span></summary>
+  <div class="cuerpo">
+    <span class="donde">Menú → Productos y canales → Shopify</span>
+    <ul>
+      <li><b>Resumen:</b> productos, pedidos y facturado contra el período anterior.</li>
+      <li><b>Faltan en Shopify:</b> lo que se vende en Mercado Libre y no está en la tienda, con propuesta de precio y texto.</li>
+      <li><b>Operación:</b> pedidos pagos sin despachar y retiros sin retirar (los atiende Brenda).</li>
+      <li><b>Ordenar catálogo:</b> productos repetidos para juntar como variantes.</li>
+    </ul>
+    <p class="muted">Lo que hay que arreglar (descripciones, fotos, precios fuera de la regla) está en Productos. Los cambios en la tienda los aprueba Felipe.</p>
+  </div>
+</details>
+
+<div class="grupo">Depósito</div>
+
 <details class="card" id="entregas">
   <summary><span class="ico">🚚</span><span>Entregas<span class="que">Remitos, despachos y avisos al cliente</span></span><span class="flecha">›</span></summary>
   <div class="cuerpo">
-    <span class="donde">Menú → Ventas → Entregas</span>
-    <p>Reemplaza el ida y vuelta por el grupo de WhatsApp con expedición: vos cargás el remito y expedición lo ve en el momento. <b>Fechas:</b> prueba del 24/11 al 30/11; desde el <b>martes 01/12</b> es obligatorio en los dos depósitos (Villa Domínico y Mar del Plata).</p>
+    <span class="donde">Menú → Depósito → Entregas</span>
+    <p>Reemplaza el ida y vuelta por el grupo de WhatsApp con expedición: vos cargás el remito y expedición lo ve en el momento. Desde el <b>01/12</b> es obligatorio en los dos depósitos (Villa Domínico y Mar del Plata). Pestañas: <b>Pedidos</b>, <b>Expedición hoy</b>, <b>Calendario</b> y <b>Entregas parciales</b> (lo pagado contra lo que se llevó; la habilita Felipe).</p>
 
     <h3>1. El inicio de Entregas</h3>
     <p>Tus pedidos agrupados: por salir, sin stock, en viaje, sin guía o firma, con problema y entregados. «Mis pedidos» muestra los tuyos; «Todos», los del equipo. Abajo, las <b>Novedades</b>: cuando expedición imprime, despacha o sube la guía, te aparece ahí.</p>
@@ -272,131 +353,138 @@
   </div>
 </details>
 
-<details class="card" id="prospeccion">
-  <summary><span class="ico">🔎</span><span>Prospección<span class="que">Clientes nuevos y clientes para reactivar</span></span><span class="flecha">›</span></summary>
+<details class="card" id="etiquetas">
+  <summary><span class="ico">🏷️</span><span>Etiquetas<span class="que">Envíos de Mercado Libre en el depósito</span></span><span class="flecha">›</span></summary>
   <div class="cuerpo">
-    <span class="donde">Menú → Ventas → Prospección</span>
-    <p>Para salir a buscar ventas todos los días. Está en pestañas:</p>
+    <span class="donde">Menú → Depósito → Etiquetas</span>
     <ul>
-      <li><b>Cola del día:</b> listas cortas para trabajar hoy, con el mensaje listo para copiar: <b>Reactivar</b> (clientes que dejaron de comprar), <b>Cotizaron y no compraron</b>, <b>Se pasaron de su frecuencia</b>, <b>Prospectos nuevos</b> y <b>Momentos de sorpresa</b> (agradecer a quien compró grande, cumple años como cliente o volvió). Anotás el resultado en un toque (interesado, precio, ya tiene proveedor, no respondió…) y lo trabajado no vuelve por 14 días.</li>
-      <li><b>Qué aprendimos</b> (dentro de Cola del día): qué mensaje, familia y zona responden mejor, los motivos de rechazo más comunes y cuántas cotizaciones terminan en factura.</li>
-      <li><b>Prospectos:</b> la lista completa, con ficha, WhatsApp con el primer mensaje armado y botón para leer su sitio web.</li>
-      <li><b>Orden de llamada:</b> los prospectos que más valen, ordenados por zona y ciudad. Por cada uno: «Hablé», «No atendió» o «No le sirve…».</li>
-      <li><b>Limpieza:</b> sugiere cuáles conviene descartar y cuáles priorizar.</li>
-      <li><b>Buscar con IA:</b> pedís un rubro y una zona y trae empresas del mapa.</li>
-      <li><b>Respuestas rápidas:</b> textos listos para WhatsApp (abrir la charla, objeciones, seguimiento, pasarlo con alguien) y respuestas técnicas por producto.</li>
-      <li><b>Bandeja de salida:</b> mails de prospección en 3 pasos para aprobar y mandar desde tu Gmail.</li>
-      <li><b>No contactar:</b> a quien pidió que no lo contacten no le vuelve a aparecer.</li>
-      <li><b>Reglas:</b> cómo se puntúa y ordena la cola (normalmente no hace falta tocarlo).</li>
-    </ul>
-    <p class="muted">Nada se manda solo: la app arma el mensaje y vos lo mandás desde tu WhatsApp o tu mail.</p>
-  </div>
-</details>
-
-<div class="grupo">Productos y canales</div>
-
-<details class="card" id="mejoras">
-  <summary><span class="ico">🛠️</span><span>Centro de mejoras<span class="que">Qué arreglar en Mercado Libre y Shopify</span></span><span class="flecha">›</span></summary>
-  <div class="cuerpo">
-    <span class="donde">Menú → Productos y canales → Productos → Mejoras</span>
-    <p>Una lista de trabajo para dejar prolijas las publicaciones: el porcentaje que ya está «limpio» y qué arreglar primero (sin clip, pocas fotos, sin descripción, calidad baja, sin stock, sin SKU…), con cuántas faltan y cómo vienen bajando en la semana.</p>
-    <p>Tocá <b>Ver cuáles</b> para ir directo a esas publicaciones.</p>
-  </div>
-</details>
-
-<details class="card" id="productos">
-  <summary><span class="ico">📦</span><span>Productos<span class="que">Todo de un producto, por SKU</span></span><span class="flecha">›</span></summary>
-  <div class="cuerpo">
-    <span class="donde">Menú → Productos y canales → Productos</span>
-    <p>Una ficha por SKU que junta el precio de lista del cotizador (en dólares y en pesos al dólar BNA del día), todas las publicaciones de Mercado Libre de todas las cuentas y la tienda Shopify.</p>
-    <ul>
-      <li>Te dice <b>dónde conviene vender</b> (por fuera, ML Clásica, ML Premium o Shopify) según lo que queda por unidad.</li>
-      <li>Avisa <b>⚠ Precio raro</b> cuando el precio de ML y el de la lista no cierran, catálogo perdido, calidad básica y lo que está en tendencia.</li>
-      <li>Sirve para responder rápido «¿cuánto sale en Mercado Libre?», «¿lo tenemos en la tienda?» o «¿está en el cotizador?».</li>
+      <li><b>Escanear:</b> la cámara lee la etiqueta y queda «preparado» con tu nombre y hora. Si ya estaba escaneada o el envío está cancelado, avisa.</li>
+      <li><b>Pendientes:</b> lo que falta para cada corte, con «Qué falta preparar» por ubicación. <b>Hecho:</b> lo escaneado hoy y en la semana.</li>
+      <li><b>Devoluciones</b> y <b>Reclamos</b> (Gerencia y Jefe de depósito): lo que vuelve y lo que tuvo problemas.</li>
+      <li><b>Cortes:</b> los cortes de las 8, 10 y 12 con colores. <b>Histórico:</b> los días anteriores.</li>
     </ul>
   </div>
 </details>
 
-<details class="card" id="mercadolibre">
-  <summary><span class="ico">🛒</span><span>Mercado Libre<span class="que">Ventas, publicaciones, competencia y stock</span></span><span class="flecha">›</span></summary>
+<details class="card" id="stock">
+  <summary><span class="ico">📊</span><span>Stock<span class="que">Qué hay, qué se termina, contar y dosificar</span></span><span class="flecha">›</span></summary>
   <div class="cuerpo">
-    <span class="donde">Menú → Productos y canales → Mercado Libre</span>
-    <p>Todas nuestras cuentas en un solo lugar, cada una con su color (POLIPLAST, COMARG, FOAMFACTORY, FOAMHOME, HOMEARG1 y PURMAC). <b>Solo mira:</b> no cambia nada en Mercado Libre.</p>
+    <span class="donde">Menú → Depósito → Stock</span>
     <ul>
-      <li><b>Resumen:</b> ventas, visitas, conversión, reputación y alertas de los últimos 30 días, y «Lo que preguntan y no está en la descripción».</li>
-      <li><b>Publicaciones:</b> estado, visitas, SKU y qué le falta a cada una. En <b>Qué mejorar</b>: la calidad según Mercado Libre, reclamos y publicaciones con muchas visitas que no venden, con el motivo probable.</li>
-      <li><b>Mercado:</b> <b>Competencia</b> (en los productos de catálogo: si ganamos o perdemos, el precio para ganar y quién gana) y <b>Tendencias</b> (lo más buscado en nuestras categorías; en naranja lo que no cubrimos).</li>
-      <li><b>RADAR:</b> oportunidades con puntaje de 0 a 100, el porqué y qué hacer: búsquedas que crecen y no tenemos publicadas, títulos a los que les faltan palabras y catálogos que podemos ganar sin perder plata. Lo ven administradores, Gerencia y el perfil Comercial; al resto se lo habilita Felipe.</li>
-      <li><b>Dinero:</b> <b>Stock y ganancia</b>: qué reponer y cuánto queda de cada venta después de la comisión y el envío.</li>
-    </ul>
-    <p class="muted">Te sirve para saber cómo se mueve un producto antes de cotizarlo, qué precio tiene la competencia y qué está en alza. Las preguntas y reclamos de Mercado Libre los sigue atendiendo Brenda.</p>
-  </div>
-</details>
-
-<details class="card" id="shopify">
-  <summary><span class="ico">🛍️</span><span>Shopify<span class="que">La tienda online</span></span><span class="flecha">›</span></summary>
-  <div class="cuerpo">
-    <span class="donde">Menú → Productos y canales → Shopify</span>
-    <ul>
-      <li><b>Resumen:</b> productos activos, pedidos y facturado de 7 y 30 días.</li>
-      <li><b>Qué mejorar</b> y <b>Productos:</b> productos sin descripción, sin fotos, sin stock o sin SKU; buscador por nombre o SKU.</li>
-      <li><b>Operación:</b> pedidos pagos sin despachar, retiros pendientes y carritos abandonados.</li>
-      <li><b>Precios vs ML:</b> compara cada producto con Mercado Libre (regla: tienda = ML − 10 %).</li>
-      <li><b>Faltan en Shopify</b> y <b>Ordenar catálogo:</b> lo que se vende en Mercado Libre y no está en la tienda, y productos repetidos para juntar.</li>
-    </ul>
-    <p class="muted">Solo mira. Los cambios en la tienda los aprueba Felipe.</p>
-  </div>
-</details>
-
-<div class="grupo">Cartera</div>
-
-<details class="card" id="empresas">
-  <summary><span class="ico">🏢</span><span>Empresas y contactos<span class="que">Tu cartera de clientes</span></span><span class="flecha">›</span></summary>
-  <div class="cuerpo">
-    <span class="donde">Menú → Cartera → Empresas y contactos</span>
-    <ul>
-      <li>Cada empresa con contacto, teléfono, mail, CUIT, ciudad, etapa, familia de producto y notas.</li>
-      <li>En la ficha, <b>Facturación</b> muestra lo que compró según Contabilium: última compra, cada cuánto compra y si es cliente grande o recurrente.</li>
-      <li>Anotá cada contacto en la ficha: queda la historia para vos y para el asistente.</li>
-      <li>Marcá <b>«Coticé hoy»</b> cuando le pasás precio, así después aparece en «Cotizaron y no compraron».</li>
-      <li>El directorio compartido de empresas y el importar/exportar en CSV están en la pestaña <b>Directorio e importar</b>.</li>
+      <li><b>Hoja:</b> una fila por SKU con lo contado en cada depósito, Contabilium, ventas y precios (costo y margen solo administradores). Tocá una fila para ver el detalle.</li>
+      <li><b>Contar</b> y <b>Dosificar:</b> el conteo físico y el registro de kits químicos (Expedición y depósito).</li>
+      <li><b>Tambores y máquinas:</b> lo grande del depósito con su mínimo. <b>Depósito 3D:</b> la maqueta con lo que hay en cada pasillo.</li>
+      <li>Pestañas que se habilitan: Clasificar, Ajustar / Revisar, Full, Productos y kits y Costos a mano.</li>
     </ul>
   </div>
 </details>
 
-<details class="card" id="mapa">
-  <summary><span class="ico">📍</span><span>Mapa<span class="que">Clientes y prospectos por zona</span></span><span class="flecha">›</span></summary>
+<div class="grupo">Administración</div>
+
+<details class="card" id="cobros">
+  <summary><span class="ico">💵</span><span>Cobros<span class="que">Comprobantes, cobranzas, recibos, cheques y cajas</span></span><span class="flecha">›</span></summary>
   <div class="cuerpo">
-    <span class="donde">Menú → Cartera → Mapa</span>
-    <p>Tus clientes y prospectos en el mapa. Filtrá por tipo o zona para planificar visitas y ver quién queda cerca de una obra o de otro cliente.</p>
+    <span class="donde">Menú → Administración → Cobros</span>
+    <p>Para administración, gerencia y quien Felipe habilite. Todo se hace dentro de la app, en dos grupos: <b>Cobros</b> (lo del día) y <b>Cuentas</b> (clientes, números y controles). El <b>?</b> al lado del título explica la pestaña que tenés abierta.</p>
+    <ol>
+      <li><b>Hoy:</b> lo que hay que hacer, de lo más urgente a lo menos (cheques y e-cheqs que vencen, SERCOB sin aviso, comprobantes por confirmar, recibos por enviar, clientes sin mail…). Cada tarjeta lleva a su pestaña.</li>
+      <li><b>Por revisar:</b> el vendedor manda el comprobante (foto o PDF) y lo subís con «Subir comprobante»: se lee solo. Revisá fecha, cliente, banco, referencia (últimos 6 números; en cheques el número; en e-cheq «E» + número), importe, tipo y cuenta destino. Verificalo en el banco y tocá «Confirmar» (el botón dice qué confirmás: «llegó al banco», «tengo el cheque», «recibí el e-cheq» o «recibí el efectivo»). La <b>empresa</b> es la que emite el recibo y la <b>cuenta</b> es donde entró la plata (si entró por MASTIN o SERCOB, la cuenta es esa y la empresa es la del cliente). Si es una orden de pago con retenciones, la tarjeta avisa el bruto: el recibo va por lo cobrado + las retenciones.</li>
+      <li><b>Cobranzas:</b> los pagos confirmados esperando recibo. «Armar cobranza» trae las facturas abiertas del cliente en Contabilium y elige a cuáles va (las que cita el comprobante, la del mismo saldo o las que suman el importe; también podés «Preguntarle a la IA»). El recibo va por el <b>bruto</b> (lo cobrado + retenciones) y las facturas en dólares se pasan con el dólar BNA. Varios pagos del mismo cliente se pueden «Unificar en una cobranza» (un solo recibo).</li>
+      <li>Tocá <b>Copiar para Contabilium</b>, cargá la cobranza en Contabilium (la carga automática sigue apagada) y volvé a escribir el <b>número de recibo</b>: «Marcar recibo emitido».</li>
+      <li><b>Recibos emitidos:</b> subí el PDF que baja de Contabilium (y la cuenta corriente si querés) y tocá «Enviar al cliente»: ves el mail antes de mandarlo y sale desde <b>info@grupopoliplast.com.ar</b> con el PDF adjunto. Para WhatsApp, «Copiar para WhatsApp» y le pasás el texto al comercial.</li>
+      <li><b>Cheques:</b> en toda la app el cheque electrónico dice <b>«E-cheq N° …»</b> y el de papel <b>«Cheque N° …»</b> (también en el texto para Contabilium, el de WhatsApp y el CSV); el filtro «Solo cheques / Solo e-cheqs» los separa. Al confirmar un cheque o e-cheq en «Por revisar» queda <b>en cartera</b>. Están los que están en cartera, depositados, endosados (a quién), acreditados o rechazados. Avisa los vencidos y los que vencen en 3 días. Al acreditar en un banco, la plata entra a esa caja. Si un cheque se rechaza, el cobro sigue confirmado: avisá al cliente y consultá con el contador si va una nota de débito.</li>
+      <li><b>Cajas, Salidas y Cierre:</b> cajas de efectivo (mostrador de Villa Domínico y de Resinplast Mar del Plata), dólares y bancos con su saldo; movimientos, pases entre cajas, pagos a proveedores, sueldos y gastos, y el cierre del día: contás la plata y la app la compara con el sistema.</li>
+      <li><b>MASTIN y SERCOB:</b> MASTIN arma la orden de pago con los comprobantes que entraron a sus cuentas. SERCOB muestra las COT que tiene y cuánto trajo de efectivo: «Anotar pago de SERCOB» lo reparte entre los pendientes.</li>
+      <li><b>Diferencia de cambio:</b> para cheques y e-cheqs que se cobran días después. Según el criterio del cliente (dólar del día que se acredita, el de la factura o no ajustar) dice si va nota de débito, de crédito o nada; las diferencias chicas (hasta USD 3) se perdonan. La nota se hace en Contabilium.</li>
+      <li><b>Resumen, Conciliación y Cruce con el diario:</b> totales por empresa y forma de pago; subir el extracto del banco (Excel o CSV) y ver qué falta de cada lado; subir una copia del DIARIO y ver qué no está en la app (el diario real no se toca).</li>
+      <li><b>Enlaces de carga:</b> creás un enlace para un cliente o vendedor y se lo mandás: abre una página de la app (sin usuario) para subir la foto o el PDF del pago, que entra a «Por revisar». Desactivarlo corta el acceso al instante.</li>
+      <li><b>Entrenamiento y «¿Falta algo?»:</b> al pie de cada pestaña está «¿Falta algo?» para escribir qué falta o qué mejorar; en «Entrenamiento» se ve eso y qué datos corrige la gente sobre lo que la app leyó.</li>
+      <li><b>Diagnóstico:</b> consulta Contabilium en vivo por un cliente y marca qué comprobantes faltan en la copia de Cobros (sirve cuando «no aparece una factura»).</li>
+      <li><b>Cuentas y Clientes:</b> las cuentas bancarias de cada empresa y los clientes con CUIT, saldo y mail. «Solo sin mail» muestra a quién falta pedirle el mail para mandarle el recibo.</li>
+    </ol>
+    <p class="muted">Las reglas de diferencia de cambio y de notas de débito o crédito son un borrador para validar con el contador.</p>
+  </div>
+</details>
+
+<details class="card" id="facturacion">
+  <summary><span class="ico">📑</span><span>Facturación<span class="que">Comprobantes, saldos y controles de Contabilium</span></span><span class="flecha">›</span></summary>
+  <div class="cuerpo">
+    <span class="donde">Menú → Administración → Facturación</span>
+    <ul>
+      <li><b>Comprobantes:</b> facturas y notas de crédito juntas, con filtros.</li>
+      <li><b>Saldos:</b> cuánto debe cada cliente en dólares (con el corte al 01/01/2026), sus reclamos y el estado en el BCRA.</li>
+      <li><b>Reporte de saldos:</b> subís el Excel de Contabilium y dice por qué no coincide con la app.</li>
+      <li><b>Controles:</b> tipo de cambio, importes que no cierran y punto de venta inesperado, con «Copiar para Contabilium». <b>Preguntas</b> y <b>Respuestas de comerciales</b> (por qué no pagó cada cliente).</li>
+    </ul>
+    <p class="muted">Nunca escribe en Contabilium.</p>
+  </div>
+</details>
+
+<details class="card" id="compras">
+  <summary><span class="ico">🛒</span><span>Compras<span class="que">Órdenes, proveedores y precios</span></span><span class="flecha">›</span></summary>
+  <div class="cuerpo">
+    <span class="donde">Menú → Administración → Compras</span>
+    <ul>
+      <li><b>Órdenes:</b> lo que estamos por recibir; «Recibir mercadería», «Leer documento del proveedor» y comparar con su factura (con IA). «Practicar» crea una orden de prueba.</li>
+      <li><b>Proveedores:</b> ranking y ficha con «¿Nos conviene?», plazos reales y condiciones.</li>
+      <li><b>Comparar:</b> los proveedores de un producto lado a lado. <b>Buscar nuevos:</b> fabricantes y distribuidores en el mapa.</li>
+    </ul>
+  </div>
+</details>
+
+<details class="card" id="gastos">
+  <summary><span class="ico">🧾</span><span>Gastos<span class="que">Cada gasto con su ticket o factura</span></span><span class="flecha">›</span></summary>
+  <div class="cuerpo">
+    <span class="donde">Menú → Administración → Gastos</span>
+    <p>Para administración, gerencia y los administradores. Sirve para pasar de la ganancia bruta a la neta.</p>
+    <ul>
+      <li><b>Cargar gasto:</b> subí la foto o el PDF del ticket o factura; la IA completa fecha, proveedor, CUIT, total e IVA. Revisalos, elegí categoría, empresa, depósito y medio de pago, y guardá.</li>
+      <li>Sin ticket se puede cargar igual, pero queda marcado en rojo «Sin comprobante».</li>
+      <li><b>Sueldos y cargas:</b> solo el total del mes, sin detalle por persona.</li>
+      <li>Si un gasto estaba mal, tocá <b>Anular</b>: deja de sumar pero queda registrado.</li>
+      <li><b>Categorías</b> (administradores): las categorías de gasto.</li>
+      <li><b>Tablero:</b> gastos del mes en USD sin IVA por categoría, empresa y depósito, contra el mes anterior y los últimos 6 meses.</li>
+    </ul>
+  </div>
+</details>
+
+<details class="card" id="pdf">
+  <summary><span class="ico">📝</span><span>Editor de PDF<span class="que">Como Nitro, en el navegador</span></span><span class="flecha">›</span></summary>
+  <div class="cuerpo">
+    <span class="donde">Menú → Administración → Editor de PDF</span>
+    <ul>
+      <li>Abrí uno o varios PDF o fotos: se unen, se ordenan, se giran o se separan.</li>
+      <li>Escribí, firmá, poné imágenes, tapá partes o completá formularios.</li>
+      <li>Guardá como PDF, PNG o JPG. Los archivos no se suben a ningún lado.</li>
+    </ul>
+  </div>
+</details>
+
+<details class="card" id="rrhh">
+  <summary><span class="ico">👥</span><span>RRHH<span class="que">Legajos, vacaciones y ropa de trabajo</span></span><span class="flecha">›</span></summary>
+  <div class="cuerpo">
+    <span class="donde">Menú → Administración → RRHH (solo quien lo tiene habilitado)</span>
+    <ul>
+      <li><b>Personas</b> (legajos) y <b>Organigrama</b>.</li>
+      <li><b>Vacaciones</b> (según ley y convenio, con pedidos y calendario) y <b>Licencias</b>.</li>
+      <li><b>Indumentaria:</b> entregas de ropa con firma y constancia. <b>Fichero</b> (lo habilita Felipe): entradas y salidas.</li>
+    </ul>
   </div>
 </details>
 
 <div class="grupo">Aprender</div>
 
 <details class="card" id="academia">
-  <summary><span class="ico">🎓</span><span>Academia comercial<span class="que">Productos, cómo vender y práctica</span></span><span class="flecha">›</span></summary>
+  <summary><span class="ico">🎓</span><span>Academia<span class="que">Productos, cómo vender y práctica</span></span><span class="flecha">›</span></summary>
   <div class="cuerpo">
-    <span class="donde">Menú → Aprender → Academia comercial</span>
+    <span class="donde">Menú → Aprender → Academia</span>
     <ul>
       <li><b>Productos:</b> guías de cada producto.</li>
       <li><b>Cómo vender:</b> el método E-C-E-R-A, las objeciones más comunes y cómo responderlas, y perfiles de cliente.</li>
       <li><b>Competencia:</b> fichas de competidores por familia. Cualquiera puede sumar uno.</li>
       <li><b>Equipo:</b> cada uno se describe (lo ve solo esa persona y Felipe).</li>
       <li><b>Práctica:</b> «Practicar con un cliente (IA)»: elegís tipo de cliente y objeción, respondés como si fuera real y pedís la evaluación con nota de 1 a 10.</li>
-    </ul>
-  </div>
-</details>
-
-<details class="card" id="base">
-  <summary><span class="ico">📄</span><span>Base técnica<span class="que">Fichas técnicas y documentos</span></span><span class="flecha">›</span></summary>
-  <div class="cuerpo">
-    <span class="donde">Menú → Aprender → Base técnica</span>
-    <ul>
-      <li>Fichas técnicas, hojas de seguridad y documentos de cada producto, por familia.</li>
-      <li><b>Subir fichas y documentos:</b> archivos sueltos o una carpeta entera.</li>
-      <li><b>Qué productos tienen ficha:</b> qué productos del catálogo tienen documentación y cuáles no.</li>
-      <li>En <b>Productos → Catálogo y fotos → Descripción y preguntas</b> están la descripción que más vendió y las preguntas frecuentes de cada producto, para copiar.</li>
+      <li><b>Fichas técnicas</b> (antes «Base técnica»): fichas y documentos de cada producto por familia, «Subir fichas y documentos» y qué productos tienen ficha.</li>
     </ul>
   </div>
 </details>
@@ -422,10 +510,10 @@
 <details class="card" id="perfil">
   <summary><span class="ico">⚙️</span><span>Perfil y Datos<span class="que">Tu cuenta</span></span><span class="flecha">›</span></summary>
   <div class="cuerpo">
-    <span class="donde">Menú → Más</span>
+    <span class="donde">Menú → Configuración (o tus iniciales arriba a la derecha)</span>
     <ul>
       <li><b>Perfil:</b> tu nombre y cambiar la contraseña.</li>
-      <li><b>Datos:</b> descargar un respaldo de lo tuyo. Las metas semanales ahora están en <b>Ventas</b>.</li>
+      <li><b>Datos:</b> descargar un respaldo de lo tuyo. Las metas semanales están en <b>Ventas → Objetivos</b>.</li>
     </ul>
   </div>
 </details>
@@ -450,7 +538,7 @@
 </section>
 
 </main>
-<footer>Grupo Poliplast · Guía de la app · actualizada el 30/11/2026</footer>
+<footer>Grupo Poliplast · Guía de la app · actualizada el 05/12/2026</footer>
 <script src="guia.js"></script>
 </body>
 </html>

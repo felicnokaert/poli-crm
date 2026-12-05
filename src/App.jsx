@@ -135,6 +135,8 @@ import { arToday } from "./ar-date.mjs";
 import { useClientActions } from "./hooks/useClientActions";
 import { AppSidebar, NAV_GROUPS, NAV_ITEMS, PROFILE_GROUP, SECTION_TABS, sectionOf } from "./AppSidebar.jsx";
 import { SectionTabs } from "./SectionTabs.jsx";
+import { ScreenHelp, currentTabKey } from "./ScreenHelp.jsx";
+import { helpModuleFor } from "./screen-help.mjs";
 import { FUTURE_MODULES, PREVIEW_ROLE_KEY, ROLES } from "./poliplast-app-plan.mjs";
 import { accessAllows, ficheroPermitido } from "./team-access.mjs";
 import { CLIENTS_TABS, MAP_TABS, RADAR_TABS, visibleTabs } from "./screen-tabs.mjs";
@@ -482,6 +484,7 @@ export default function App() {
   const [collapsedNavGroups, setCollapsedNavGroups] = useNavGroups(NAV_GROUP_NAMES);
   const [showForm, setShowForm] = useState(false);
   const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
+  const [screenHelpTab, setScreenHelpTab] = useState(undefined); // 05/12: «?» de la pantalla (undefined = cerrado)
   const [showPalette, setShowPalette] = useState(false);
   const [showReport, setShowReport] = useState(false);
   // Menú minimizable (Felipe 26/11): solo íconos, con el nombre al pasar el mouse. Se recuerda en este equipo.
@@ -510,6 +513,7 @@ export default function App() {
     showForm ||
     showTaskForm ||
     showShortcutsHelp ||
+    screenHelpTab !== undefined ||
     showPalette ||
     Boolean(inboxDraft) ||
     Boolean(selectedInteractionId) ||
@@ -1035,6 +1039,7 @@ export default function App() {
           onThemeChange={setTheme}
           onOpenPalette={() => setShowPalette(true)}
           onOpenShortcuts={() => setShowShortcutsHelp(true)}
+          onExplain={() => setScreenHelpTab(currentTabKey(helpModuleFor(view)))}
           onReport={() => setShowReport(true)}
           notifications={<NotificationBell items={notificationItems} prefs={notifyPrefs} onPrefs={(next) => setData((current) => ({ ...current, notificationPrefs: cleanPrefs(next) }))} read={data.notificationsRead || EMPTY_ARRAY} onRead={markNotificationsRead} onNavigate={(item) => { if (item.taskId) setSelectedTaskId(item.taskId); else { if (item.entregasHash) { try { if (view === "entregas") window.location.hash = item.entregasHash; else window.history.replaceState(null, "", item.entregasHash); } catch { /* sin historial */ } } if (item.clientsTab) setClientsTab(item.clientsTab); if (item.etqTab) { try { sessionStorage.setItem("poliplast-etq-tab", item.etqTab); } catch { /* sin almacenamiento */ } } if (item.stockStatus) abrirStockFiltro(item.stockStatus); if (item.shopifyTab) { try { sessionStorage.setItem("poliplast-open-shopify", `tab:${item.shopifyTab}`); } catch { /* sin almacenamiento */ } } if (item.mlTab) { try { sessionStorage.setItem("poliplast-open-ml", `tab:${item.mlTab}`); window.dispatchEvent(new CustomEvent("poliplast:ml-tab", { detail: item.mlTab })); } catch { /* sin almacenamiento */ } } setView(item.view); } }} />}
           profileLabel={data.profileName || session?.user?.email || ""}
@@ -1545,6 +1550,7 @@ export default function App() {
           }}
         />
       )}
+      {screenHelpTab !== undefined && <ScreenHelp view={view} tabKey={screenHelpTab} onClose={() => setScreenHelpTab(undefined)} />}
       {showShortcutsHelp && (
         <ShortcutsHelp onClose={() => setShowShortcutsHelp(false)} onTour={() => { setShowShortcutsHelp(false); openTour(); }} />
       )}

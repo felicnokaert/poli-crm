@@ -600,6 +600,7 @@
 :root[data-theme="dark"] .mesa-org-ceo { background: #1c1c1f; }
 :root[data-theme="dark"] .mesa-org-area { background: #1c1c1f; }
 :root[data-theme="dark"] .tes-inv { background: #26262a; }
+:root[data-theme="dark"] .screen-help-btn { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1401,6 +1402,7 @@
   :root:not([data-theme="light"]) .mesa-org-ceo { background: #1c1c1f; }
   :root:not([data-theme="light"]) .mesa-org-area { background: #1c1c1f; }
   :root:not([data-theme="light"]) .tes-inv { background: #26262a; }
+  :root:not([data-theme="light"]) .screen-help-btn { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

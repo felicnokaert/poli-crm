@@ -228,8 +228,9 @@ export function integrationsSection(rows = [], { now = Date.now() } = {}) {
 // cómo fluye el trabajo (mesa, alertas, entregas, contactos) pero sin quién anotó cuánto.
 export const AREA_SECTIONS = {
   lider: ['desk', 'alerts', 'entregas', 'sales', 'debt', 'orders', 'close', 'calidad'],
-  ventas: ['sales', 'dormant', 'notes', 'mostrador', 'alerts-ml'],
-  cobranzas: ['debt', 'recibos', 'sales'],
+  // 05/12: + Salud del cliente (foto diaria compacta, crm_system_status 'salud-clientes').
+  ventas: ['sales', 'dormant', 'riesgo-ventas', 'notes', 'mostrador', 'alerts-ml'],
+  cobranzas: ['debt', 'riesgo-cobranzas', 'recibos', 'sales'],
   compras: ['orders', 'alerts-stock', 'entregas'],
   // 07/12: + Genio CM (contenido por cuenta, temporada, Notion), tendencias y preguntas de Mercado Libre.
   marketing: ['alerts-canales', 'ml-counts', 'shopify', 'contenido', 'tendencias', 'ml-preguntas'],

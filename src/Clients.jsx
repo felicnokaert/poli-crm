@@ -8,13 +8,17 @@ import { applyDuplicateReviewDecisions, detectDuplicateClientCandidates } from "
 import { canonicalFamily } from "./families.mjs";
 import { PURCHASE_STATES, clientPurchaseState, lacksPhoneAndEmail } from "./contabilium-clients.mjs";
 import { arToday } from "./ar-date.mjs";
+import { HEALTH_FILTERS, matchesHealth } from "./client-health.mjs";
+import { HealthChip } from "./ClientHealth.jsx";
 
-function ClientsBase({ clients, query, setQuery, onNewClient, onOpenClient, onMergeClients, mergeLogs = [], onUndoMerge, duplicateReviewDecisions = [], onMarkNotDuplicate, onPostponeDuplicate, searchInputRef }) {
+function ClientsBase({ health = null, clients, query, setQuery, onNewClient, onOpenClient, onMergeClients, mergeLogs = [], onUndoMerge, duplicateReviewDecisions = [], onMarkNotDuplicate, onPostponeDuplicate, searchInputRef }) {
   const [family, setFamily] = useState("Todas");
   const [portfolio, setPortfolio] = useState("Todos");
   const [contact, setContact] = useState("Todos");
   const [review, setReview] = useState("Por validar");
   const [purchases, setPurchases] = useState("Todas");
+  const [healthFilter, setHealthFilter] = useState("");
+  const healthIndex = health?.index;
   const [showDuplicates, setShowDuplicates] = useState(false);
   const today = arToday();
   const [page, setPage] = useState(1);
@@ -35,6 +39,7 @@ function ClientsBase({ clients, query, setQuery, onNewClient, onOpenClient, onMe
   ];
   const visible = clients.filter(
     (client) =>
+      (!healthFilter || matchesHealth(healthIndex?.get(client.id), healthFilter)) &&
       (family === "Todas" || (canonicalFamily(client.family) || "Sin definir") === family) &&
       (portfolio === "Todos" ||
         (portfolio === "Activos"
@@ -66,10 +71,12 @@ function ClientsBase({ clients, query, setQuery, onNewClient, onOpenClient, onMe
           ].includes(client.sourceType)) ||
         (review === "Descartados" && client.sourceType === "No corresponde")),
   );
+  // Con un filtro de salud, el peor primero.
+  if (healthFilter && healthFilter !== "sin") visible.sort((a, b) => (healthIndex?.get(a.id)?.score ?? 101) - (healthIndex?.get(b.id)?.score ?? 101));
   const pages = Math.max(1, Math.ceil(visible.length / pageSize));
   const safePage = Math.min(page, pages);
   const paged = visible.slice((safePage - 1) * pageSize, safePage * pageSize);
-  useEffect(() => setPage(1), [query, family, portfolio, contact, review, purchases]);
+  useEffect(() => setPage(1), [query, family, portfolio, contact, review, purchases, healthFilter]);
   // 3/12 (Felipe): las empresas sin mail ni teléfono se avisan para completarlas; no se bloquea nada.
   const withoutContact = useMemo(() => clients.filter((client) => !client.virtual && lacksPhoneAndEmail(client)).length, [clients]);
   const fromContabilium = useMemo(() => clients.filter((client) => client.contabilium?.ultimaCompra).length, [clients]);
@@ -137,6 +144,13 @@ function ClientsBase({ clients, query, setQuery, onNewClient, onOpenClient, onMe
           <option value="activo-12m">Hace 6 a 12 meses</option>
           <option value="perdido">Perdidos (más de 12 meses)</option>
           <option value="sin">Sin compras registradas</option>
+        </select></label>
+        {/* 05/12: Salud del cliente (verde / amarillo / rojo, y los grandes que bajan). */}
+        <label className="filter-field"><span>Salud del cliente</span>
+        <select value={healthFilter} onChange={(e) => { setHealthFilter(e.target.value); if (e.target.value) setReview("Todos"); }} disabled={health?.status !== "ready"} title={health?.status === "loading" ? "Calculando…" : ""}>
+          {HEALTH_FILTERS.map(([value, label]) => (
+            <option key={value} value={value}>{label}{value && value !== "sin" && health?.counts ? ` · ${health.counts[value] ?? 0}` : ""}</option>
+          ))}
         </select></label>
         <button
           type="button"
@@ -252,6 +266,7 @@ function ClientsBase({ clients, query, setQuery, onNewClient, onOpenClient, onMe
               <span>Familia</span>
               <span>Temperatura</span>
               <span>Clasificación</span>
+              <span>Salud</span>
             </div>
             {paged.map((client) => (
               <button
@@ -281,6 +296,7 @@ function ClientsBase({ clients, query, setQuery, onNewClient, onOpenClient, onMe
                   {client.temperature || "Tibio"}
                 </span>
                 <strong>{client.sourceType || "A confirmar"}</strong>
+                <span className="client-health-cell">{healthIndex?.get(client.id) ? <HealthChip health={healthIndex.get(client.id)} compact /> : health?.status === "loading" ? <small className="muted">…</small> : null}</span>
               </button>
             ))}
           </div>

@@ -5474,3 +5474,40 @@ main .recibos-bandeja .billetes-btn, .billetes-btn { min-width: 48px; width: 48p
 .metrics-grid .metric-value small { display: inline; margin: 0; color: var(--color-text-gray); font-weight: 500; }
 .metrics-grid ul { margin: 6px 0 0; padding-left: 18px; color: var(--color-text-secondary); font-size: var(--fs-xs); line-height: 1.45; }
 .metrics-grid li + li { margin-top: 3px; }
+
+/* 05/12: Salud del cliente (semáforo) en la ficha, Empresas, Deudores, RADAR y Cola del día. */
+.health-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; background: var(--color-bg-soft); color: var(--color-text-mid); }
+.health-chip i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+.health-chip.tone-verde { background: var(--color-success-bg); color: var(--color-success); }
+.health-chip.tone-amarillo { background: var(--color-amber-bg); color: var(--color-amber-text); }
+.health-chip.tone-rojo { background: var(--color-danger-bg); color: var(--color-danger-text); }
+.client-row, .client-table-head { grid-template-columns: 32px 2fr 1fr .7fr .8fr .5fr; }
+.client-health-cell { display: flex; align-items: center; }
+.client-health { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--color-border-light); border-left: 4px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-panel-bg); display: grid; gap: 8px; }
+.client-health > span { display: flex; align-items: center; gap: 6px; }
+.client-health.tone-verde { border-left-color: var(--color-success); }
+.client-health.tone-amarillo { border-left-color: var(--color-amber-text); }
+.client-health.tone-rojo { border-left-color: var(--color-danger-text); }
+.client-health-head { display: flex; align-items: center; gap: 12px; }
+.client-health-head > div { display: grid; gap: 2px; min-width: 0; }
+.client-health-score { display: inline-flex; align-items: baseline; gap: 1px; padding: 6px 10px; border-radius: var(--radius-md); background: var(--color-bg-soft); }
+.client-health-score strong { font-size: 22px; line-height: 1; }
+.client-health.tone-verde .client-health-score { background: var(--color-success-bg); color: var(--color-success); }
+.client-health.tone-amarillo .client-health-score { background: var(--color-amber-bg); color: var(--color-amber-text); }
+.client-health.tone-rojo .client-health-score { background: var(--color-danger-bg); color: var(--color-danger-text); }
+.client-health-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.client-health ul { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: var(--fs-sm); color: var(--color-text-secondary); }
+.client-health li b { display: inline-block; min-width: 28px; font-size: var(--fs-xs); }
+.client-health li b.neg { color: var(--color-danger-text); }
+.client-health li b.pos { color: var(--color-success); }
+.client-health li b.act { min-width: 0; margin-right: 4px; padding: 1px 6px; border-radius: 999px; background: var(--color-bg-soft); color: var(--color-text-mid); }
+.client-health li b.act-cobrar { background: var(--color-danger-bg); color: var(--color-danger-text); }
+.client-health li b.act-llamar { background: var(--color-amber-bg); color: var(--color-amber-text); }
+.client-health li b.act-ofrecer { background: var(--color-success-bg); color: var(--color-success); }
+.health-risk-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.health-risk-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); }
+.health-risk-list li p { grid-column: 1 / -1; margin: 0; font-size: var(--fs-xs); color: var(--color-text-secondary); }
+@media (max-width: 760px) {
+  .client-row { grid-template-columns: 38px minmax(0, 1fr) auto auto; }
+  .client-health-cols { grid-template-columns: 1fr; }
+}

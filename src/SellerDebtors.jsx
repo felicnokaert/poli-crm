@@ -19,6 +19,8 @@ import { SaldosCorteNote } from "./BalanceDetail.jsx";
 import { Pager, usePaged } from "./Pager.jsx";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { AvisoChip, AvisoMotivo, useAvisoAnswers } from "./AvisoMotivo.jsx";
+import { HealthChip } from "./ClientHealth.jsx";
+import { useClientHealth } from "./hooks/useClientHealth.js";
 
 const SIZE = 25;
 const shortDate = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}` : "—");
@@ -135,6 +137,8 @@ export default function SellerDebtors({ supabase = null, email = "", fullName = 
     return () => { alive = false; };
   }, [supabase, debtors]);
   const findFicha = useMemo(() => fichaFinder(appClients), [appClients]);
+  // 05/12: Salud del cliente de cada deudor (misma cuenta que la ficha y Empresas).
+  const health = useClientHealth(supabase, appClients, { enabled: Boolean(supabase && appClients.length) });
   const avisoKeys = useMemo(() => debtors.list.map((row) => row.key), [debtors]);
   const [avisos, saveAviso] = useAvisoAnswers(avisoKeys, Boolean(supabase));
   // Nivel de reclamo de cada deudor (cobranza-reclamos.mjs): atraso + reclamos + promesas incumplidas − prórrogas.
@@ -211,6 +215,7 @@ export default function SellerDebtors({ supabase = null, email = "", fullName = 
                   <span className="balance-meta">
                     <small>{plural(row.count, "comprobante", "comprobantes")}</small>
                     <small className={row.days > 60 ? "billing-due" : ""}>más viejo: {row.days} días</small>
+                    <HealthChip health={fichaId ? health.index.get(fichaId) : null} />
                     <NivelChip state={states.get(row.key)} />
                     <ReclamosResumen state={states.get(row.key)} />
                     <AvisoChip answer={avisos[row.key]} />

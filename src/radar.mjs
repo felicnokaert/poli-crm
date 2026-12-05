@@ -14,6 +14,7 @@ import { filterMissing, missingFromShopify } from './shopify-missing.mjs';
 import { priceCross } from './shopify-prices.mjs';
 import { channelStock } from './channel-stock.mjs';
 import { overdueQueue, quotedQueue, reactivationQueue, surpriseQueue } from './daily-queues.mjs';
+import { riskList } from './client-health.mjs';
 
 export const RADAR_CANALES = { ml: 'Mercado Libre', shopify: 'Shopify', directa: 'Venta directa' };
 export const CANAL_IDS = Object.keys(RADAR_CANALES);
@@ -26,6 +27,7 @@ export const RADAR_TIPOS = {
   sobreventa: { label: 'Posible sobreventa', tone: 'bad', canal: 'shopify' },
   reponer: { label: 'Cargar stock', tone: 'warn', canal: 'shopify' },
   atrasado: { label: 'Se pasó de su frecuencia', tone: 'bad', canal: 'directa' },
+  riesgo: { label: 'Cliente que baja', tone: 'bad', canal: 'directa' },
   cotizo: { label: 'Cotizó y no compró', tone: 'warn', canal: 'directa' },
   reactivar: { label: 'Reactivar cliente', tone: 'warn', canal: 'directa' },
   sorpresa: { label: 'Momento de sorpresa', tone: 'good', canal: 'directa' },
@@ -111,10 +113,26 @@ export function shopifyRadar({ products = [], variants = [], mlItems = [], decis
 // base = buildCustomerBase(...).byClient. Mismas colas que Prospección → Hoy (con su enfriamiento de 14/60 días).
 const company = (client) => client.company || client.name || 'Cliente';
 const goClient = (client, queue) => ({ view: 'prospecting', queue, clientId: client.id });
-export function directRadar({ clients = [], base = new Map(), today, max = 25 } = {}) {
+export function directRadar({ clients = [], base = new Map(), today, max = 25, health = null } = {}) {
   if (!clients.length || !base?.size) return [];
   const out = [];
+  // 05/12: Salud del cliente: los grandes o recurrentes que están comprando menos (o se pasaron de su ritmo).
+  const enRiesgo = health?.size ? riskList(health, clients, { max }) : [];
+  for (const { client, health: h } of enRiesgo) {
+    const m = h.metrics;
+    out.push(row({
+      id: `riesgo:${client.id}`, canal: 'directa', kind: 'riesgo',
+      score: 55 + (h.big ? 20 : 0) + Math.min(20, (70 - h.score) / 2),
+      what: company(client),
+      why: h.reasons.filter((r) => r.points < 0).map((r) => r.text).join(' ') || 'Está comprando menos.',
+      todo: h.actions.map((a) => a.text).join(' ') || 'Llamarlo para saber qué cambió.',
+      impactText: `Salud ${h.score}/100${m.usdPrev12 ? ` · año anterior US$ ${Math.round(m.usdPrev12).toLocaleString('es-AR')}` : ''}${h.big ? ' · cliente grande' : ''}.`,
+      go: goClient(client, 'riesgo'),
+    }));
+  }
+  const yaEnRiesgo = new Set(enRiesgo.map(({ client }) => client.id));
   for (const item of overdueQueue({ clients, base, today, limit: max })) {
+    if (yaEnRiesgo.has(item.client.id)) continue;
     out.push(row({
       id: `atrasado:${item.client.id}`, canal: 'directa', kind: 'atrasado',
       score: 50 + (item.info.big ? 20 : 0) + Math.min(25, item.late / 4),

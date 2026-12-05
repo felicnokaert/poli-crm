@@ -3,6 +3,9 @@ import { ExternalLink } from 'lucide-react';
 import { buildCustomerBase, coverageByCompany } from './customer-base.mjs';
 import { useBillingCustomers } from './hooks/useBillingCustomers.js';
 import { useComprobantes, argentinaToday } from './CustomerBasePanel.jsx';
+import { useClientHealth } from './hooks/useClientHealth.js';
+import { riskMessage, riskQueue } from './client-health.mjs';
+import { HealthChip } from './ClientHealth.jsx';
 import { QUEUE_SIZE, SURPRISE_SIZE, logClientContact, matchesFamily, queueFamilies, newProspectsQueue, overdueMessage, overdueQueue, quoteMessage, quotedQueue, reactivationMessage, reactivationQueue, surpriseMessage, surpriseQueue } from './daily-queues.mjs';
 import { blankTask } from './app-shared';
 import { buildOutreachDraft } from './prospect-outreach.mjs';
@@ -167,6 +170,9 @@ export function DailyQueues({ rules, supabase, clients: allClients = [], prospec
   const cotizaron = useMemo(() => quotedQueue({ clients, base: byClient, today }), [clients, byClient, today]);
   const atrasados = useMemo(() => overdueQueue({ clients, base: byClient, today }), [clients, byClient, today]);
   const sorpresas = useMemo(() => surpriseQueue({ clients, base: byClient, today }), [clients, byClient, today]);
+  // 05/12: Salud del cliente: los grandes o recurrentes que bajan (comprar menos o pasarse de su ritmo).
+  const health = useClientHealth(supabase, allClients);
+  const enRiesgo = useMemo(() => riskQueue({ clients, index: health.index, today, limit: QUEUE_SIZE }), [clients, health.index, today]);
   const billingCustomers = useBillingCustomers(supabase);
   const nuevos = useMemo(() => newProspectsQueue({ prospects, checks, skipped, rules, customers: billingCustomers }), [prospects, checks, skipped, rules, billingCustomers]);
   const coverage = useMemo(() => coverageByCompany(rows), [rows]);
@@ -207,10 +213,10 @@ export function DailyQueues({ rules, supabase, clients: allClients = [], prospec
 
   // 1/12 (Felipe): dos bloques, clientes y prospectos; «Qué aprendimos» queda aparte, al final.
   const blocks = [
-    ['Clientes', [['sorprender', 'Momentos de sorpresa', sorpresas.length], ['atrasados', 'Se pasaron de su frecuencia', atrasados.length], ['reactivar', 'Reactivar', reactivar.length], ['cotizaron', 'Cotizaron y no compraron', cotizaron.length]]],
+    ['Clientes', [['sorprender', 'Momentos de sorpresa', sorpresas.length], ['riesgo', 'Clientes en riesgo', health.status === 'ready' ? enRiesgo.length : null], ['atrasados', 'Se pasaron de su frecuencia', atrasados.length], ['reactivar', 'Reactivar', reactivar.length], ['cotizaron', 'Cotizaron y no compraron', cotizaron.length]]],
     ['Prospectos', [['nuevos', 'Prospectos nuevos', nuevos.length], ...(callsPanel ? [['llamadas', 'Orden de llamada', null]] : []), ['aprendido', 'Qué aprendimos', learning.contacted]]],
   ];
-  const needsData = ['sorprender', 'atrasados', 'reactivar', 'cotizaron'].includes(view);
+  const needsData = ['sorprender', 'riesgo', 'atrasados', 'reactivar', 'cotizaron'].includes(view);
   return (
     <div className="daily-queues">
       <p className="muted">Lo que conviene contactar hoy: hasta {QUEUE_SIZE} por lista, con el mensaje listo para copiar y editar. La app no envía nada: lo mandás vos y anotás qué respondieron para que el sistema aprenda por qué falla cada mensaje.</p>
@@ -255,6 +261,22 @@ export function DailyQueues({ rules, supabase, clients: allClients = [], prospec
             : sorpresas.map((item) => <ClientQueueCard key={item.client.id} item={item} queue="sorpresa" message={surpriseMessage(item, sender)} onOpenClient={onOpenClient} onResult={recordResult} />)}
         </>
       )}
+
+      {view === 'riesgo' && status === 'ready' && (health.status !== 'ready'
+        ? <p className="muted">Calculando la salud de cada cliente (ventas, saldos y cobros)…</p>
+        : enRiesgo.length === 0
+          ? <p className="muted">Ningún cliente grande o recurrente viene bajando (o ya los trabajaste en los últimos 14 días).</p>
+          : (
+            <>
+              <p className="muted small">Clientes que importan (grandes o que compran seguido) y están comprando menos que el año anterior o se pasaron de su ritmo. Tocá «Abrir empresa» para ver el porqué completo en su ficha.</p>
+              {enRiesgo.map((item) => (
+                <div key={item.client.id} className="risk-queue-item">
+                  <HealthChip health={item.health} />
+                  <ClientQueueCard item={item} queue="riesgo" message={riskMessage(item.client, item.health, sender)} onOpenClient={onOpenClient} onResult={recordResult} />
+                </div>
+              ))}
+            </>
+          ))}
 
       {view === 'atrasados' && status === 'ready' && (atrasados.length === 0
         ? <p className="muted">Ningún cliente frecuente se pasó de su frecuencia de compra (o ya los trabajaste en los últimos 14 días).</p>

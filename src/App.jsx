@@ -132,6 +132,7 @@ import { useSalesActions } from "./hooks/useSalesActions";
 import { useInboxActions } from "./hooks/useInboxActions";
 import { useRapypClients } from "./hooks/useRapypClients";
 import { useClientesCompras } from "./hooks/useClientesCompras";
+import { useClientHealth } from "./hooks/useClientHealth.js";
 import { contabiliumView, contactRequirementError, ensureReferencedClients, materialize } from "./contabilium-clients.mjs";
 import { arToday } from "./ar-date.mjs";
 import { useClientActions } from "./hooks/useClientActions";
@@ -509,6 +510,8 @@ export default function App() {
     selectedTaskId,
     setSelectedTaskId,
   } = useSelectedRecords();
+  // 05/12: Salud del cliente (semáforo) para Empresas y la ficha. Solo lee cuando se mira Empresas o una ficha.
+  const clientHealth = useClientHealth(onlineConfigured && session ? supabase : null, ctbView.list, { enabled: !isExpedition && (view === "clients" || Boolean(selectedClientId)) });
   const openTaskForm = useCallback(() => setShowTaskForm(true), []);
   const searchInputRef = useRef(null);
   const hasOpenModal =
@@ -1290,6 +1293,7 @@ export default function App() {
               onMarkNotDuplicate={markNotDuplicate}
               onPostponeDuplicate={postponeDuplicate}
               onNewClient={openNewCompany}
+              health={clientHealth}
             />
           </Suspense>
         )}
@@ -1514,6 +1518,7 @@ export default function App() {
           allClients={data.clients}
           canAssignSellers={isAdminUser || ["admin", "jefe_ventas"].includes(myAccess.role || "")}
           signedEmail={signedEmail}
+          health={clientHealth}
         />
       )}
       {selectedTaskId && (

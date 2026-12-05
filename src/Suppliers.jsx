@@ -2,9 +2,9 @@
 // proveedores por la CANTIDAD de compras (fidelización), sus condiciones y si nos conviene; comparar; buscar nuevos»).
 // La lógica está en src/suppliers.mjs; la lectura y el guardado en src/supplier-store.js. Nada contacta a un proveedor.
 import { useEffect, useMemo, useState } from "react";
-import { Copy, Download, MapPin, Plus, Search, Sparkles, Star, X } from "lucide-react";
+import { Copy, Download, ExternalLink, MapPin, Plus, Search, Sparkles, Star, X } from "lucide-react";
 import { Pager, usePaged } from "./Pager.jsx";
-import { ESTADOS, compareSuppliers, conditionsText, filterSuppliers, hasConditions, poliSearchPrompt, prospectFromResult, rankSuppliers, supplierSearchTerms } from "./suppliers.mjs";
+import { ESTADOS, compareSuppliers, conditionsText, filterSuppliers, hasConditions, poliSearchPrompt, prospectFromResult, rankSuppliers, supplierSearchLinks, supplierSearchTerms, supplierVerdict } from "./suppliers.mjs";
 import { cachedDirectory, fetchDirectory, loadSupplierBook, saveSupplierProfile } from "./supplier-store.js";
 import { supplierKey } from "./purchase-match.mjs";
 
@@ -102,6 +102,7 @@ export function SupplierList({ data }) {
                   <span className="purchase-meta">
                     <span className={`purchasing-chip ${LOYALTY_TONE[supplier.loyalty.id] || ""}`}>{supplier.loyalty.label}</span>
                     {supplier.onTimePct != null && <span className={`purchasing-chip ${supplier.onTimePct >= 80 ? "is-ok" : supplier.onTimePct < 60 ? "is-sin-stock" : "is-bajo"}`}>A tiempo {supplier.onTimePct} %</span>}
+                    {supplier.invoiceOpenDiffs > 0 && <span className="purchasing-chip is-sin-stock">Factura con diferencias</span>}
                     {!hasConditions(supplier.profile) && supplier.estado === "activo" && <span className="purchasing-chip is-bajo">Sin condiciones</span>}
                   </span>
                   <span className="purchase-eta small"><b>{supplier.orders12}</b> compras en 12 m · {supplier.orders} en total<br /><span className="muted">{supplier.lastDay ? `Última ${day(supplier.lastDay)}` : "Sin compras"}{supplier.costKnown ? ` · ${totalsText(supplier.totals)}` : ""}</span></span>
@@ -122,15 +123,22 @@ function SupplierCard({ supplier, data }) {
   const [editing, setEditing] = useState(false);
   const profile = supplier.profile || {};
   const conditions = conditionsText(profile);
+  const verdict = supplierVerdict(supplier);
   return (
     <div className="purchase-detail supplier-card">
+      <div className={`supplier-verdict is-${verdict.id}`}>
+        <strong>¿Nos conviene? {verdict.label}</strong>
+        <ul className="small">{verdict.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
+      </div>
       <div className="metric-grid supplier-stats">
         <div className="metric-card"><span>Compras (12 m / total)</span><strong>{supplier.orders12} / {supplier.orders}</strong></div>
         <div className="metric-card"><span>Cada cuánto le compramos</span><strong>{supplier.everyDays != null ? `${supplier.everyDays} días` : "—"}</strong></div>
         <div className="metric-card"><span>Plazo real de entrega</span><strong>{supplier.leadDays != null ? `${supplier.leadDays} días` : "—"}</strong></div>
         <div className="metric-card"><span>Entregas a tiempo</span><strong>{supplier.onTimePct != null ? `${supplier.onTimePct} %` : "—"}</strong></div>
+        <div className="metric-card"><span>Facturas con diferencias</span><strong>{supplier.invoices ? `${supplier.invoiceDiffs} de ${supplier.invoices}` : "—"}</strong></div>
+        <div className="metric-card"><span>Recibido sin pagar</span><strong>{supplier.unpaid ? `${supplier.unpaid} orden${supplier.unpaid === 1 ? "" : "es"}` : "—"}</strong></div>
       </div>
-      <p className="small muted">{supplier.loyalty.note ? `${supplier.loyalty.label}: ${supplier.loyalty.note}. ` : ""}{supplier.costKnown ? `Total comprado: ${totalsText(supplier.totals)}. ` : data.costsVisible ? "" : "Los montos se ven con el permiso de costos. "}{supplier.measured ? `Plazo y cumplimiento medidos en ${supplier.measured} entrega${supplier.measured === 1 ? "" : "s"} (pedido → primera recepción).` : "Plazo y cumplimiento: aparecen cuando se reciba mercadería de una orden con fecha de pedido y fecha estimada."}{supplier.payments ? ` Pagos en Cobros: ${supplier.payments}.` : ""}</p>
+      <p className="small muted">{supplier.loyalty.note ? `${supplier.loyalty.label}: ${supplier.loyalty.note}. ` : ""}{supplier.costKnown ? `Total comprado: ${totalsText(supplier.totals)}. ` : data.costsVisible ? "" : "Los montos se ven con el permiso de costos. "}{supplier.measured ? `Plazo y cumplimiento medidos en ${supplier.measured} entrega${supplier.measured === 1 ? "" : "s"} (pedido → primera recepción).` : "Plazo y cumplimiento: aparecen cuando se reciba mercadería de una orden con fecha de pedido y fecha estimada."}{supplier.payments ? ` Pagos en Cobros: ${supplier.payments}${supplier.lastPayment ? ` (último ${day(supplier.lastPayment)})` : ""}.` : ""}{supplier.invoices ? ` Facturas comparadas con la orden: ${supplier.invoices}${supplier.invoiceOpenDiffs ? `, ${supplier.invoiceOpenDiffs} con diferencias sin resolver` : ""}.` : " Las diferencias de factura aparecen al usar «Comparar con la factura del proveedor» en cada orden."}{supplier.noInvoice ? ` ${supplier.noInvoice} orden${supplier.noInvoice === 1 ? "" : "es"} pagada${supplier.noInvoice === 1 ? "" : "s"} o recibida${supplier.noInvoice === 1 ? "" : "s"} sin factura.` : ""}</p>
       <h4>Condiciones</h4>
       {editing ? (
         <SupplierForm initial={{ supplier_key: supplier.key, name: supplier.name, cuit: supplier.cuit, telefono: supplier.telefono, email: supplier.email, ciudad: supplier.ciudad, ...profile, estado: supplier.estado, origen: supplier.origen }} disabled={!data.profilesReady} onCancel={() => setEditing(false)} onSave={async (fields) => { await data.save(fields); setEditing(false); }} />
@@ -272,6 +280,20 @@ async function prospeccion(supabase, body) {
   return json;
 }
 
+/** Buscar a mano: links a buscadores públicos (la app no lee esas páginas ni usa APIs pagas). */
+function ManualSearch({ product, zone }) {
+  const links = supplierSearchLinks(product, zone);
+  const terms = supplierSearchTerms(product);
+  if (!links.length) return <p className="muted small">Escribí un producto o rubro: te armo las búsquedas para hacer a mano en Google, Maps, Mercado Libre y más.</p>;
+  return (
+    <div className="supplier-manual">
+      <strong className="small">Buscar a mano</strong>
+      <p className="muted small">Se abren en otra pestaña; la app no lee esas páginas. Lo que te sirva, guardalo como prospecto con «Agregar proveedor» en Proveedores. Probá también: {terms.map((term) => `«${term}»`).join(", ")}.</p>
+      <ul className="supplier-manual-links">{links.map((link) => <li key={link.id}><a href={link.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={13} aria-hidden="true" /> {link.label}</a></li>)}</ul>
+    </div>
+  );
+}
+
 export function SupplierSearch({ supabase, data }) {
   const [product, setProduct] = useState("");
   const [zone, setZone] = useState("caba");
@@ -321,6 +343,7 @@ export function SupplierSearch({ supabase, data }) {
         <button type="submit" className="primary" disabled={!product.trim() || state.busy}><MapPin size={16} /> {state.busy ? "Buscando…" : "Buscar en el mapa"}</button>
         <button type="button" className="secondary" disabled={!product.trim()} onClick={askPoli}><Sparkles size={16} /> Buscar con Poli</button>
       </form>
+      <ManualSearch product={product} zone={ZONES.find(([id]) => id === zone)?.[1] || ""} />
       <p className="muted small">{sources == null ? "Viendo qué buscadores hay…" : google ? "Busca en Google Maps (comparte el tope diario de búsquedas con Prospección)." : "Busca en OpenStreetMap (gratis; encuentra menos empresas que Google Maps). «Buscar con Poli» usa lo que sabe el asistente."}</p>
       {state.error && <p className="form-notice">No se pudo buscar: {state.error}</p>}
       {!state.busy && state.searched && !state.error && !state.results.length && <p className="muted">No apareció nada en {state.source || "el mapa"}. Probá con otra palabra (ej.: el nombre químico) o con «Buscar con Poli».</p>}

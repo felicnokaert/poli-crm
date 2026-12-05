@@ -4,6 +4,7 @@ import {
   borrarMovimiento, catalogosCobros, cerrarCaja, datosCierre, guardarCaja, listarCajas, movimientosDeCaja, pasarEntreCajas, reabrirCaja, registrarMovimiento, salidasDelMes,
 } from "./cobros-data.mjs";
 import { Aviso, SinBase, bajarCsv, dia, plata, useCobros, useLoad } from "./CobrosParts.jsx";
+import CobrosPagosProveedor from "./CobrosPagosProveedor.jsx";
 
 // Cobros → Cajas, Salidas de caja y Cierre de caja (03/12), como /cajas de PoliRecibos: cajas en pesos, dólares, bancos y
 // billeteras con su saldo (saldo inicial + movimientos, lo calcula la base), movimientos a mano, pases entre cajas (con TC si
@@ -175,7 +176,7 @@ export function CobrosCajas({ client }) {
 }
 
 export function CobrosSalidas({ client }) {
-  const { db, user } = useCobros(client);
+  const { db, user, client: base } = useCobros(client);
   const [mes, setMes] = useState(arToday().slice(0, 7));
   const salidas = useLoad(() => salidasDelMes(db, mes), mes, !!db);
   const cajas = useLoad(() => listarCajas(db), "cajas", !!db);
@@ -199,8 +200,10 @@ export function CobrosSalidas({ client }) {
   const activas = (cajas.data || []).filter((c) => c.activa !== false);
   return (
     <div className="recibos-bandeja">
+      <CobrosPagosProveedor db={db} client={base} user={user} cajas={cajas.data || []} mes={mes} onSaved={() => { salidas.reload(); cajas.reload(); }} />
       <section className="recibos-editor">
         <h3 className="cobros-h3">Registrar una salida</h3>
+        <p className="muted small">Para pagarle a un proveedor con comprobante, cheque propio u órdenes de compra, usá «Pagos a proveedores» (arriba). Acá van sueldos, gastos y salidas sueltas.</p>
         <div className="recibos-campos">
           <label>De qué caja<select value={f.cajaId} onChange={set("cajaId")}><option value="">Elegí la caja</option>{activas.map((c) => <option key={c.id} value={c.id}>{c.nombre} ({c.moneda})</option>)}</select></label>
           <label>Concepto<select value={f.concepto} onChange={set("concepto")}>{CONCEPTOS_SALIDA.map((k) => <option key={k} value={k}>{CONCEPTOS[k]}</option>)}</select></label>

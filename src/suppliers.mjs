@@ -6,6 +6,7 @@
 // También compara proveedores para un producto y arma el texto que usa Poli (agente Compras).
 import { supplierKey, nameScore } from './purchase-match.mjs';
 import { normCode } from './quote-stock.mjs';
+import { invoiceFlags } from './purchase-orders.mjs';
 
 const plain = (value) => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const DAY = 86400000;
@@ -43,6 +44,7 @@ function blankSupplier(key, name = '') {
   return {
     key, name, orders: 0, orders12: 0, firstDay: '', lastDay: '', totals: { USD: 0, ARS: 0 }, costKnown: false,
     products: new Map(), leads: [], onTime: 0, late: 0, open: 0, payments: 0, paymentsTotal: { USD: 0, ARS: 0 }, lastPayment: '',
+    invoices: 0, invoiceDiffs: 0, invoiceOpenDiffs: 0, unpaid: 0, noInvoice: 0,
     profile: null, directory: null,
   };
 }
@@ -52,7 +54,7 @@ function blankSupplier(key, name = '') {
  * orders/items/events: tablas de Compras (los costos ya vienen vacíos para quien no puede verlos).
  * payments: recibos.pagos_proveedor (opcional). profiles: supplier_profiles. directory: proveedores de Contabilium.
  */
-export function buildSupplierBook({ orders = [], items = [], events = [], payments = [], profiles = [], directory = [], today = '' } = {}) {
+export function buildSupplierBook({ orders = [], items = [], events = [], invoiceEvents = [], payments = [], profiles = [], directory = [], today = '' } = {}) {
   const now = today || new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
   const yearAgo = new Date(Date.parse(`${now}T12:00:00Z`) - 365 * DAY).toISOString().slice(0, 10);
   const byKey = new Map();
@@ -65,6 +67,13 @@ export function buildSupplierBook({ orders = [], items = [], events = [], paymen
   const itemsBy = new Map();
   for (const item of items) { if (!itemsBy.has(item.order_id)) itemsBy.set(item.order_id, []); itemsBy.get(item.order_id).push(item); }
   const received = firstReceptions(events);
+  // 05/12: facturas del proveedor comparadas contra la orden (eventos 'factura' / 'factura-resuelta').
+  const invoicesBy = new Map();
+  for (const row of [...events, ...invoiceEvents]) {
+    if (!row?.order_id || (row.kind !== 'factura' && row.kind !== 'factura-resuelta')) continue;
+    if (!invoicesBy.has(row.order_id)) invoicesBy.set(row.order_id, []);
+    invoicesBy.get(row.order_id).push(row);
+  }
 
   for (const order of [...orders].sort((a, b) => orderDay(a).localeCompare(orderDay(b)))) {
     if (!isPurchase(order)) continue;
@@ -101,6 +110,17 @@ export function buildSupplierBook({ orders = [], items = [], events = [], paymen
       if (lead >= 0) supplier.leads.push(lead);
     }
     if (arrival && order.eta) { if (arrival <= dayOf(order.eta)) supplier.onTime += 1; else supplier.late += 1; }
+    // Cómo factura: cuántas facturas comparamos, cuántas vinieron con diferencias y cuántas siguen sin resolver.
+    const orderInvoices = invoicesBy.get(order.id) || [];
+    const lastInvoice = orderInvoices.filter((row) => row.kind === 'factura').sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')))[0];
+    if (lastInvoice) {
+      supplier.invoices += 1;
+      if (!lastInvoice.detail?.coincide && (lastInvoice.detail?.diferencias || []).length) supplier.invoiceDiffs += 1;
+    }
+    const flags = invoiceFlags(order, orderInvoices);
+    if (flags.some((flag) => flag.id === 'factura-diferencias')) supplier.invoiceOpenDiffs += 1;
+    if (flags.some((flag) => flag.id === 'sin-factura')) supplier.noInvoice += 1;
+    if (!order.paid && (order.status === 'recibida' || order.status === 'recibida_parcial')) supplier.unpaid += 1;
   }
 
   for (const payment of payments) {
@@ -167,9 +187,45 @@ function finish(supplier, today) {
     payments: supplier.payments,
     paymentsTotal: supplier.paymentsTotal,
     lastPayment: supplier.lastPayment,
+    invoices: supplier.invoices,
+    invoiceDiffs: supplier.invoiceDiffs,
+    invoiceOpenDiffs: supplier.invoiceOpenDiffs,
+    noInvoice: supplier.noInvoice,
+    unpaid: supplier.unpaid,
     profile,
     loyalty: loyaltyOf(supplier.orders12, supplier.orders),
   };
+}
+
+/**
+ * ¿Nos conviene seguir con este proveedor? Una lectura simple y explicada con lo que hay cargado (no decide nada):
+ * cumplimiento de entregas, facturas con diferencias, condiciones cargadas y si el precio subió fuerte.
+ * Devuelve { id: 'conviene' | 'revisar' | 'sin-datos', label, reasons }.
+ */
+export function supplierVerdict(supplier = {}) {
+  const good = [];
+  const bad = [];
+  if (supplier.measured >= 2 && supplier.onTimePct != null) {
+    if (supplier.onTimePct >= 80) good.push(`Entrega a tiempo el ${supplier.onTimePct} % de las veces.`);
+    else if (supplier.onTimePct < 60) bad.push(`Entregó a tiempo solo el ${supplier.onTimePct} % de las veces.`);
+  }
+  if (supplier.invoices >= 1) {
+    const share = supplier.invoiceDiffs / supplier.invoices;
+    if (supplier.invoiceDiffs === 0) good.push(`Sus ${supplier.invoices} factura${supplier.invoices === 1 ? '' : 's'} comparada${supplier.invoices === 1 ? '' : 's'} coincidieron con la orden.`);
+    else if (share >= 0.5 && supplier.invoices >= 2) bad.push(`${supplier.invoiceDiffs} de ${supplier.invoices} facturas vinieron con diferencias.`);
+    else bad.push(`${supplier.invoiceDiffs} factura${supplier.invoiceDiffs === 1 ? '' : 's'} con diferencias.`);
+  }
+  if (supplier.invoiceOpenDiffs) bad.push(`${supplier.invoiceOpenDiffs} con diferencias sin resolver (reclamar nota de crédito).`);
+  const rising = (supplier.products || []).filter((product) => product.times > 1 && product.firstCost > 0 && product.lastCost != null && (product.lastCost - product.firstCost) / product.firstCost >= 0.15);
+  if (rising.length) bad.push(`Subió más de 15 % el precio de ${rising.length} producto${rising.length === 1 ? '' : 's'} desde la primera compra.`);
+  const profile = supplier.profile || {};
+  if (profile.pago_dias != null && profile.pago_dias !== '' && Number(profile.pago_dias) >= 30) good.push(`Da ${profile.pago_dias} días para pagar.`);
+  if (!hasConditions(profile) && supplier.orders) bad.push('Sin condiciones cargadas: no se puede comparar bien.');
+  if (!good.length && !bad.length) return { id: 'sin-datos', label: 'Sin datos para opinar', reasons: ['Aparece cuando haya entregas y facturas comparadas.'] };
+  const serious = bad.filter((reason) => !reason.startsWith('Sin condiciones')).length;
+  return serious > good.length || serious >= 2
+    ? { id: 'revisar', label: 'Revisar la relación', reasons: [...bad, ...good] }
+    : { id: 'conviene', label: serious ? 'Conviene, con ojo' : 'Conviene', reasons: [...good, ...bad] };
 }
 
 /** Fidelización por CANTIDAD de compras de los últimos 12 meses (Felipe: cantidad antes que monto). */
@@ -300,6 +356,26 @@ export function supplierSearchTerms(product = '') {
   const base = String(product || '').normalize('NFC').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 26);
   if (!base) return [];
   return [`proveedor ${base}`, `distribuidor ${base}`, `fabricante ${base}`];
+}
+
+/**
+ * Buscar a mano (5/12, sin raspar sitios ni APIs pagas): sugerencias de búsqueda y links a buscadores públicos.
+ * La persona abre el link, mira y, si le sirve, lo guarda como prospecto. La app no lee esas páginas.
+ */
+export function supplierSearchLinks(product = '', zone = '') {
+  const what = String(product || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (!what) return [];
+  const where = String(zone || '').trim();
+  const q = (text) => encodeURIComponent(text);
+  const place = where ? ` ${where}` : ' Argentina';
+  return [
+    { id: 'google', label: `Google: «proveedor ${what}»`, url: `https://www.google.com/search?q=${q(`proveedor ${what}${place}`)}` },
+    { id: 'fabricante', label: `Google: «fabricante o importador ${what}»`, url: `https://www.google.com/search?q=${q(`fabricante importador ${what}${place}`)}` },
+    { id: 'maps', label: 'Google Maps (mirar en el mapa)', url: `https://www.google.com/maps/search/${q(`${what} distribuidor${place}`)}` },
+    { id: 'ml', label: 'Mercado Libre (quién lo vende y a cuánto)', url: `https://listado.mercadolibre.com.ar/${q(what).replace(/%20/g, '-')}` },
+    { id: 'linkedin', label: 'LinkedIn (empresas)', url: `https://www.linkedin.com/search/results/companies/?keywords=${q(what)}` },
+    { id: 'alibaba', label: 'Alibaba (si conviene importar)', url: `https://www.alibaba.com/trade/search?SearchText=${q(what)}` },
+  ];
 }
 
 /** Lo que se le pide a Poli para buscar proveedores (el equipo lo manda; Poli nunca contacta a nadie). */

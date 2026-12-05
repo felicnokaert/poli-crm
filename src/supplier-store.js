@@ -71,7 +71,7 @@ export async function loadSupplierBook(supabase, { orders: given = null, directo
   const base = given || await listOrders(supabase, 1000);
   const ids = (base.orders || []).filter((order) => !order.is_test).map((order) => order.id);
   const [events, payments, profiles] = await Promise.all([listReceptions(supabase, ids), listSupplierPayments(supabase), listSupplierProfiles(supabase)]);
-  const book = buildSupplierBook({ orders: base.orders || [], items: base.items || [], events, payments, profiles: profiles.rows, directory: directory?.rows || cachedDirectory()?.rows || [] });
+  const book = buildSupplierBook({ orders: base.orders || [], items: base.items || [], events, invoiceEvents: base.invoiceEvents || [], payments, profiles: profiles.rows, directory: directory?.rows || cachedDirectory()?.rows || [] });
   return { book, profilesReady: profiles.ready, profilesError: profiles.error || "", costsVisible: Boolean(base.costsVisible), payments: payments.length };
 }
 

@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Copy, Mail, MessageCircle, Plus, Printer, Search, Trash2, X } from "lucide-react";
-import { currentListPrices } from "./assistant-prices.mjs";
 import { loadDollar } from "./product-hub-data.js";
 import { loadStock, normCode, stockLabel } from "./quote-stock.mjs";
-import { MODES, ars, channelRefs, lineTotals, listGap, pickRow, quoteTotals, rarePrice, usd, wholesaleWarnings } from "./quote-model.mjs";
+import { MODES, ars, lineTotals, listGap, pickRow, quoteTotals, rarePrice, usd, wholesaleWarnings } from "./quote-model.mjs";
 import { loadBoughtTogether, loadClientHistory } from "./quote-client.mjs";
 import { loadRules, ruleRows } from "./quote-rules.mjs";
 import { deleteShared, deleteTemplate, loadShared, readTemplates, saveShared, templateFrom } from "./quote-templates.mjs";
@@ -15,6 +14,11 @@ import { quoteContact, quoteMailLink, quoteMessage, quoteWhatsappLink } from "./
 import { COMPANIES, POINTS_OF_SALE, companyLabel } from "./billing-view.mjs";
 import { mostradorFromQuote, quoteMarker } from "./quote-to-mostrador.mjs";
 import { createOrder, findOrderFromQuote } from "./mostrador-store.js";
+import { loadLineData, searchVariants } from "./quote-catalog.js";
+import { ObraQuote } from "./ObraQuote.jsx";
+import { isObraQuote } from "./obra-quote.mjs";
+
+export { loadLineData, searchVariants };
 
 // Poliplast App (26/11): el cotizador adentro de la app, con el diseño de la app. Lee el catálogo y las listas de
 // precios de siempre (en USD), muestra de referencia el precio en Mercado Libre y Shopify por SKU, avisa el mínimo
@@ -22,41 +26,9 @@ import { createOrder, findOrderFromQuote } from "./mostrador-store.js";
 const today = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
 const plain = (value) => String(value || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export async function searchVariants(supabase, text) {
-  const words = plain(text).split(/[^a-z0-9.-]+/).filter((word) => word.length > 1).slice(0, 3);
-  if (!words.length) return [];
-  let query = supabase.from("catalog_variants").select("id,sku,name,product_id,unit,attributes").eq("active", true);
-  for (const word of words) query = query.or(`name.ilike.%${word}%,sku.ilike.%${word}%`);
-  let { data: variants } = await query.limit(20);
-  if (!variants?.length) {
-    let products = supabase.from("catalog_products").select("id");
-    for (const word of words) products = products.ilike("name", `%${word}%`);
-    const { data } = await products.limit(10);
-    if (data?.length) ({ data: variants } = await supabase.from("catalog_variants").select("id,sku,name,product_id,unit,attributes").eq("active", true).in("product_id", data.map((row) => row.id)).limit(20));
-  }
-  if (!variants?.length) return [];
-  const { data: products } = await supabase.from("catalog_products").select("id,name,brand,family").in("id", [...new Set(variants.map((variant) => variant.product_id))]);
-  const byId = new Map((products || []).map((product) => [product.id, product]));
-  return variants.map((variant) => {
-    const product = byId.get(variant.product_id) || {};
-    const base = product.name || "";
-    return { ...variant, brand: product.brand || "", family: product.family || "", name: base && !plain(variant.name).includes(plain(base)) ? `${base} · ${variant.name}` : variant.name };
-  });
-}
-
-export async function loadLineData(supabase, variant, lists) {
-  const [prices, photo, ml, shop] = await Promise.all([
-    supabase.from("variant_prices").select("price_list_id,variant_id,min_quantity,max_quantity,amount,status").eq("variant_id", variant.id),
-    supabase.from("catalog_product_photos").select("url").eq("product_id", variant.product_id).limit(1),
-    variant.sku ? supabase.from("ml_items").select("title,permalink,status,price,sold_quantity,sku,variation_skus").eq("sku", variant.sku).limit(20) : { data: [] },
-    variant.sku ? supabase.from("shopify_variants").select("sku,price,compare_at_price").eq("sku", variant.sku).limit(5) : { data: [] },
-  ]);
-  const [entry] = currentListPrices({ variants: [variant], prices: prices.data || [], lists, today: today() });
-  return { rows: entry?.rows || [], photo: photo.data?.[0]?.url || "", refs: channelRefs(variant.sku, { mlItems: ml.data || [], shopVariants: shop.data || [] }) };
-}
-
 export function QuoteBuilder({ supabase, userId = "", clients = [], initialClient = null, sellerName = "", onQuoted = null, onFollowUp = null, onCloseFollowUp = null, isAdmin = false, who = "", onOpenClient = null, canMostrador = false, onOpenMostrador = null }) {
   const [screen, setScreen] = useState("historial"); // 01/12 (Felipe): la pantalla principal es el historial
+  const [obraEntry, setObraEntry] = useState(null); // 7/12: presupuesto de obra abierto (null = nuevo)
   const [saved, setSaved] = useState(null); // { id, number, status, cbCompany, cbNumber }
   const [cbInput, setCbInput] = useState("");
   const [cbFound, setCbFound] = useState(null); // ¿el número cargado figura en la copia de Contabilium?
@@ -255,6 +227,12 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
     try { setHistory(await listQuotes(supabase)); } catch (failure) { setHistory([]); setMessage(`No se pudo leer el historial: ${failure.message || failure}`); }
   };
   const openQuote = (entry, duplicate = false) => {
+    if (isObraQuote(entry.quote)) {
+      // Presupuesto de obra: se abre en su propio editor. Duplicar = mismo cálculo, presupuesto nuevo.
+      setObraEntry(duplicate ? { quote: { ...entry.quote, id: null, quote_number: "", status: "borrador" }, duplicate: true } : entry);
+      setScreen("obra");
+      return;
+    }
     setClient(entry.quote.client_name || "");
     setMode(entry.summary.mode);
     setUnit(entry.summary.unit || "");
@@ -353,11 +331,18 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
   if (!supabase) return <OfflineNotice what="Presupuestos" />;
   const statusLabel = Object.fromEntries(STATUSES);
   const backToHistory = () => { setScreen("historial"); loadHistory(); };
+  if (screen === "obra") return (
+    <ObraQuote key={obraEntry?.quote?.id || (obraEntry ? "copia" : "nuevo")} supabase={supabase} userId={userId} clients={clients} sellerName={sellerName} who={who}
+      entry={obraEntry} Picker={ClientPicker} onBack={backToHistory} onFollowUp={onFollowUp} />
+  );
   if (screen === "historial") return (
     <div className="quote-builder content-stack">
       <div className="quote-top">
         <h2>Presupuestos</h2>
-        <button type="button" className="primary" onClick={startNew}><Plus size={16} /> Nuevo presupuesto</button>
+        <span className="quote-top-actions">
+          <button type="button" className="primary" onClick={startNew}><Plus size={16} /> Nuevo presupuesto</button>
+          <button type="button" className="secondary" onClick={() => { setObraEntry(null); setScreen("obra"); }} title="Obras de poliurea o espuma, carrozados y frigoríficos de Imperpur: materiales, mano de obra, traslado y margen"><Plus size={16} /> Presupuesto de obra</button>
+        </span>
       </div>
       <section className="panel">
         {history === null ? <p className="muted">Cargando…</p> : history.length === 0 ? <p className="muted">Todavía no hay presupuestos guardados. Tocá «Nuevo presupuesto» para armar el primero.</p> : (
@@ -365,7 +350,7 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
             {history.map((entry) => (
               <li key={entry.quote.id}>
                 <div className="quote-history-main">
-                  <strong>{entry.quote.client_name || "Sin cliente"}</strong>
+                  <strong>{entry.quote.client_name || "Sin cliente"}{isObraQuote(entry.quote) ? <span className="quote-obra-tag"> Obra</span> : null}</strong>
                   <span className="muted small">{entry.quote.quote_number} · {entry.summary.issued} · vence {entry.summary.expires} · {entry.summary.lines} producto{entry.summary.lines === 1 ? "" : "s"}{entry.summary.first ? ` (${entry.summary.first}${entry.summary.lines > 1 ? "…" : ""})` : ""}</span>
                 </div>
                 <strong className="quote-history-total">{usd(entry.summary.totals.gross)}</strong>

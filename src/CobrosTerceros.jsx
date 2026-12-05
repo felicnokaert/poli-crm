@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { arToday, comisionVigente, estadoSercob, medioDePago, ordenMastin, sumarDias, textoOrdenMastin } from "./cobros-logic.mjs";
 import { comisionesTercero, deshacerPagoSercob, entregaSercob, guardarComisionTercero, guardarLiquidacionMastin, listarCajas, marcarSercob, pagosDeTercero } from "./cobros-data.mjs";
-import { AGING_SERCOB, cuentaSercob } from "./tesoreria.mjs";
+import { AGING_SERCOB, cuentaSercob, promoDentroDeMastin } from "./tesoreria.mjs";
 import { Aviso, Copiar, SinBase, ars, bajarCsv, dia, useCobros, useLoad } from "./CobrosParts.jsx";
 
 // Cobros → MASTIN y SERCOB (03/12, administración): son cuentas de terceros, no emiten recibo nuestro.
@@ -18,6 +18,26 @@ function Rango({ rango, setRango }) {
     <label className="small">Desde <input type="date" value={rango.desde} onChange={(e) => e.target.value && setRango((r) => ({ ...r, desde: e.target.value }))} /></label>
     <label className="small">Hasta <input type="date" value={rango.hasta} onChange={(e) => e.target.value && setRango((r) => ({ ...r, hasta: e.target.value }))} /></label>
   </>;
+}
+
+// 05/12 (Felipe: «la promo puede estar en MAS TIN»): la cuenta promo (COT de POLIOCHO, para pagarle a MAS TIN) se ve acá
+// como una línea de MAS TIN, con el saldo de su caja; al tocar, el detalle. La caja no se toca: solo se agrupa.
+function PromoDeMastin({ db }) {
+  const cajas = useLoad(() => listarCajas(db), "mastin-promo-cajas");
+  if (cajas.loading && !cajas.data) return null;
+  if (cajas.error) return <p className="small muted">Cuenta promo (dentro de MAS TIN): no se pudo leer la caja.</p>;
+  const p = promoDentroDeMastin(cajas.data || []);
+  const saldo = p.creada ? [ars(p.total.ARS), p.total.USD ? `USD ${p.total.USD.toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ""].filter(Boolean).join(" · ") : "todavía no está creada";
+  return (
+    <details className="tes-promo">
+      <summary><span>Incluye la <strong>cuenta promo</strong> (COT de POLIOCHO para MAS TIN)</span><span className="num">{saldo}</span></summary>
+      <ul className="tes-pend small">
+        {p.cajas.map((c) => <li key={c.id}>{c.nombre}: {c.moneda === "USD" ? `USD ${c.saldo}` : ars(c.saldo)}{c.ultimo_movimiento ? ` · último movimiento ${dia(c.ultimo_movimiento)}` : ""}</li>)}
+        {!p.creada ? <li>Se crea en Cobros → Cajas con el nombre «Cuenta promo».</li> : null}
+        <li>Cuánto de la promo se le pasa a MAS TIN: a definir con Felipe. La orden de pago de abajo es solo lo que entró a cuentas de MAS TIN.</li>
+      </ul>
+    </details>
+  );
 }
 
 function Mastin({ db, user }) {
@@ -41,7 +61,8 @@ function Mastin({ db, user }) {
   };
   return (
     <section className="recibos-bandeja">
-      <h3 className="cobros-h3">MASTIN · orden de pago</h3>
+      <h3 className="cobros-h3">MAS TIN (incluye promo) · orden de pago</h3>
+      <PromoDeMastin db={db} />
       <div className="billing-filters">
         <Rango rango={rango} setRango={setRango} />
         {!datos.data?.sinMigracion && <label className="cobros-inline small"><input type="checkbox" checked={verLiquidados} onChange={(e) => setVerLiquidados(e.target.checked)} /> Ver los ya liquidados</label>}
@@ -187,7 +208,7 @@ export default function CobrosTerceros({ client }) {
   return (
     <div className="recibos-bandeja">
       <div className="segmented cobros-sub" role="tablist" aria-label="Tercero">
-        <button type="button" role="tab" aria-selected={cual === "mastin"} className={cual === "mastin" ? "selected" : ""} onClick={() => setCual("mastin")}>MASTIN</button>
+        <button type="button" role="tab" aria-selected={cual === "mastin"} className={cual === "mastin" ? "selected" : ""} onClick={() => setCual("mastin")}>MAS TIN (incluye promo)</button>
         <button type="button" role="tab" aria-selected={cual === "sercob"} className={cual === "sercob" ? "selected" : ""} onClick={() => setCual("sercob")}>SERCOB</button>
       </div>
       {cual === "mastin" ? <Mastin db={db} user={user} /> : <Sercob db={db} user={user} />}

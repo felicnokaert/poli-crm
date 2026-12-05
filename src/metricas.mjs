@@ -107,6 +107,7 @@ export const KPI_GROUPS = {
     k('quiebres', 'Quiebres de stock', 'Productos que se venden y hoy no tienen stock.', 'SKU con ventas en 3 meses y stock total de Contabilium ≤ 0.', 'Stock → Se termina', 'Pedir ya lo que más vende y revisar el punto de pedido.'),
     k('dias_stock', 'Días de stock', 'Para cuántos días alcanza el stock al ritmo de venta.', 'Mediana de stock ÷ (unidades de 3 meses ÷ 90) de los SKU vendidos.', 'Stock → Se termina', 'Menos de 15 días: reponer; más de 180: frenar compras.'),
     k('rotacion', 'Rotación', 'Cuántas veces por año se vende el stock.', 'Mediana de (unidades de 3 meses × 4) ÷ stock.', 'Stock', 'Rotación baja: no recomprar y empujar la venta.'),
+    k('exactitud_inventario', 'Exactitud de inventario', 'Qué parte del stock de la app coincide con Contabilium, por SKU y depósito.', 'SKU y depósito donde app y Contabilium coinciden (tolerancia 1 unidad o 2 %) ÷ los comparados; foto semanal.', 'Stock → Conciliar', 'Atacar primero lo de más USD en juego: pedir reconteo o cargar el ajuste en Contabilium.'),
     k('ordenes_atrasadas', 'Órdenes de compra atrasadas', 'Órdenes abiertas con la fecha de llegada vencida.', 'Atrasadas ÷ abiertas.', 'Compras → Órdenes', 'Llamar al proveedor y avisar a ventas.'),
     k('costo_vs_lista', 'Costo contra lista', 'Si lo que facturó el proveedor coincide con lo pactado.', 'Diferencias al comparar orden y factura.', 'Compras → orden → Comparar con la factura', 'Reclamar la diferencia antes de pagar.'),
   ] },
@@ -271,6 +272,16 @@ function cobranzasValues(d, today, fin) {
   return out;
 }
 
+/** Exactitud de inventario: la última foto semanal de Stock → Conciliar (crm_system_status 'stock-conciliacion'). */
+export function inventoryAccuracy(conciliacion) {
+  const weeks = Object.values(conciliacion?.accuracy || {}).filter((snap) => snap && snap.pct != null).sort((a, b) => String(a.week).localeCompare(String(b.week)));
+  const last = weeks[weeks.length - 1];
+  if (!last) return missing('nadie abrió todavía Stock → Conciliar');
+  const prev = weeks[weeks.length - 2];
+  const trend = prev ? ` (semana anterior ${prev.pct} %)` : '';
+  return v(last.pct, `${last.pct} % (${last.matching} de ${last.checked} SKU por depósito coinciden)${trend}`, 'Stock → Conciliar', `semana del ${String(last.week).split('-').reverse().join('/')}`);
+}
+
 const CLOSED_PO = /recib|cancel|anul|cerrad/i;
 function comprasValues(d, today) {
   const out = {};
@@ -296,6 +307,7 @@ function comprasValues(d, today) {
     out.ordenes_atrasadas = open.length ? v(pctOf(late, open.length), `${late} de ${open.length} abiertas`, 'Compras → Órdenes', 'hoy') : v(0, 'ninguna orden abierta', 'Compras', 'hoy');
   } else out.ordenes_atrasadas = missing('no se pudieron leer las órdenes');
   out.costo_vs_lista = missing('se ve orden por orden al comparar con la factura; no se resume todavía');
+  out.exactitud_inventario = inventoryAccuracy(d.conciliacion);
   return out;
 }
 

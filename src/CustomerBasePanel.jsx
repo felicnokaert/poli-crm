@@ -32,7 +32,7 @@ async function allPages(build, { parallel = 4, max = 50000 } = {}) {
 
 async function loadComprobantes(supabase) {
   const [rows, clientRows, syncResult] = await Promise.all([
-    allPages((options) => withoutDrafts(supabase.from('contabilium_comprobantes').select('company,tipo,fecha,cliente,cliente_id,total', options).or(SALE_FILTER)).order('fecha', { ascending: false }).order('company').order('id')),
+    allPages((options) => withoutDrafts(supabase.from('contabilium_comprobantes').select('company,tipo,fecha,cliente,cliente_id,total,moneda,tc', options).or(SALE_FILTER)).order('fecha', { ascending: false }).order('company').order('id')),
     // 22/10: CUIT y teléfono de la ficha de Contabilium, para emparejar con la cartera aunque el nombre difiera.
     allPages((options) => supabase.from('contabilium_clientes').select('company,id,cuit,telefono', options).order('company').order('id')).catch(() => []),
     supabase.from('contabilium_sync').select('company,history_done,cursor_date').not('company', 'like', '%:clientes'),

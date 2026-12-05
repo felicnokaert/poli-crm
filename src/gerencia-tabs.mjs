@@ -22,10 +22,10 @@ export const GERENCIA_TABS = [
     // 04/12 (Felipe: «Comisiones únicamente en Gerencia, en su tablero; sacalo YA de Ventas»). Solo quien puede verlas.
     { id: 'comisiones', label: 'Comisiones', needs: 'sales', comisiones: true },
   ] },
-  { id: 'administracion', label: 'Administración', hint: 'Quién nos debe, cuánta plata hay en cada cuenta y lo de MASTIN y SERCOB.', parts: [
+  { id: 'administracion', label: 'Administración', hint: 'Quién nos debe, cuánta plata hay en cada cuenta y lo de MAS TIN (con la promo) y SERCOB.', parts: [
     { id: 'saldos', label: 'Saldos', needs: 'facturacion' },
     { id: 'tesoreria', label: 'Tesorería', needs: 'recibos' },
-    { id: 'terceros', label: 'MASTIN · Promo · SERCOB', needs: 'recibos' },
+    { id: 'terceros', label: 'MAS TIN (incluye promo) · SERCOB', needs: 'recibos' },
   ] },
   // 4/12 (Felipe): se llama «Stock». El rótulo de permisos sigue «Compras y stock» (gerencia.compras-y-stock) para no
   // perder lo que ya está tildado en Equipo y cuentas; en pantalla se muestra `titulo`.
@@ -38,6 +38,11 @@ export const GERENCIA_TABS = [
     { id: 'canales', label: 'Ventas y ganancia', needs: 'sales' },
     // 02/12 (Felipe): «Stock y ganancia» de Mercado Libre pasó acá (todas las publicaciones, con filtros).
     { id: 'ganancia-ml', label: 'Por publicación (ML)', needs: 'mercadolibre' },
+  ] },
+  // 07/12 (Felipe: «mejor que Power BI»): Explorar = el gerente arma su propia vista (medida, dimensión, filtros,
+  // comparación, gráfico) sin código; «Preguntá en palabras» la arma Poli. Ver src/explore.mjs.
+  { id: 'explorar', label: 'Explorar', hint: 'Armá tu propia vista: elegí qué medir, por qué abrirlo, filtros y con qué comparar (dólares sin IVA).', parts: [
+    { id: 'explorar', label: 'Explorar', needs: 'sales' },
   ] },
   // 03/12 (Felipe: «RADAR, para Gerencia dentro de Canales, no un módulo aparte»): la parte «Canales» muestra abajo el
   // resumen de RADAR según los canales del RADAR que trae el perfil; «Ver todo» abre el módulo RADAR.

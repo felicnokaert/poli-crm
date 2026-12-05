@@ -6,7 +6,7 @@ import {
   X, ZoomIn, ZoomOut,
 } from "lucide-react";
 import {
-  MAX_FILE_MB, PT_PER_MM, PX_PER_PT, buildPdf, coversForWords, displaySize, emptyHistory, expandToLines, fileKind,
+  ASCENT, MAX_FILE_MB, PT_PER_MM, PX_PER_PT, buildPdf, coversForWords, displaySize, emptyHistory, expandToLines, fileKind,
   fitWidthZoom, formatSize, historyPush, historyRedo, historyUndo, imageToPdf, insertPages, movePage, movePagesBy, norm,
   outputName, pageImageName, pagesOf, pickPages, readSource, removePages, resizeRect, rotateItem, rotatePages, setSizeMm,
   sizeMm, textBoxSize, wordsInRect, zipFiles, zoomStep,
@@ -15,6 +15,7 @@ import {
   addRecent, dataUrlBytes, downloadBytes, fileBytes, listRecents, openForRender, pageWords, pdfPageForInsert, pdfToImages,
   rasterizer, readSignatures, removeRecent, renderPage, saveSignatures,
 } from "./pdf-browser.js";
+import { DEFAULT_FONT, FONT_KEYS, STANDARD_FONTS, commonStyle, cssFont, cssFontShorthand, fontLabel, formatPt, normalizeHex, replacementItem } from "./pdf-fonts.mjs";
 import { printHtml } from "./print-inline.mjs";
 import { useDialogFocus } from "./use-dialog-focus.js";
 
@@ -32,11 +33,11 @@ const newId = () => `i${Date.now().toString(36)}${Math.random().toString(36).sli
 const MOBILE_QUERY = "(max-width: 760px)";
 
 let measureCtx = null;
-function measureLine(line, size) {
+function measureLine(line, size, font = DEFAULT_FONT) {
   if (typeof document === "undefined") return line.length * size * 0.5;
   if (!measureCtx) measureCtx = document.createElement("canvas").getContext("2d");
   if (!measureCtx) return line.length * size * 0.5;
-  measureCtx.font = `${size}px Helvetica, Arial, sans-serif`;
+  measureCtx.font = cssFontShorthand(font, size);
   return measureCtx.measureText(line).width;
 }
 
@@ -274,7 +275,7 @@ function OverlayItem({ item, asset, scale, dims, keepRatio, selected, onSelect, 
   const label = item.type === "text" ? `Texto: ${item.text}` : item.type === "cover" ? "Tapado" : item.type === "pdf" ? "PDF insertado" : "Imagen";
   return (
     <div className={`pdfed-item is-${item.type}${selected ? " is-selected" : ""}`} style={style} onPointerDown={(event) => start(event, "move")} role="button" tabIndex={0} aria-label={label} aria-pressed={selected} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelect(); } }}>
-      {item.type === "text" && <span className="pdfed-item-text" style={{ fontSize: `${item.size * scale}px` }}>{item.text}</span>}
+      {item.type === "text" && <span className="pdfed-item-text" style={{ ...cssFont(item.font), fontSize: `${item.size * scale}px`, color: item.color || "#000000" }}>{item.text}</span>}
       {(item.type === "image" || item.type === "pdf") && asset?.url && <img src={asset.url} alt="" draggable={false} style={rotatedImgStyle(item, dims.width, dims.height)} />}
       {selected && item.type === "text" && <span className="pdfed-handle is-se" onPointerDown={(event) => start(event, "resize")} aria-hidden="true" />}
       {selected && item.type !== "text" && CORNERS.map((corner) => (
@@ -502,7 +503,8 @@ function ItemProps({ item, dims, number, keepRatio, onKeepRatio, onPatch, onRepl
       {item.type === "text" && (
         <>
           <label className="pdfed-field"><span>Texto</span><textarea rows={3} value={item.text} onChange={(event) => onPatch({ text: event.target.value }, `text:${item.id}`)} /></label>
-          <label className="pdfed-field pdfed-size"><span>Tamaño de letra</span><input type="number" min={6} max={96} value={item.size} onChange={(event) => onPatch({ size: clamp(Number(event.target.value) || 12, 6, 96) }, `size:${item.id}`)} /></label>
+          <FontFields font={item.font} size={item.size} color={item.color} onChange={(patch) => onPatch(patch, `font:${item.id}`)} />
+          {item.fontNote && <p className="pdfed-font-note small">{item.fontNote}</p>}
         </>
       )}
       {item.type !== "text" && (
@@ -531,7 +533,22 @@ function ItemProps({ item, dims, number, keepRatio, onKeepRatio, onPatch, onRepl
   );
 }
 
-function TextSelectProps({ words, chosenCount, coverColor, replaceText, onCoverColor, onReplaceText, onLines, onNone, onErase, onReplace, onExit }) {
+// Fuente, tamaño y color de un texto (lo que se escribe o reemplaza). Fuentes: las 14 estándar de PDF.
+function FontFields({ font, size, color, onChange }) {
+  return (
+    <div className="pdfed-font-fields">
+      <label className="pdfed-field pdfed-font"><span>Fuente</span>
+        <select value={font || DEFAULT_FONT} onChange={(event) => onChange({ font: event.target.value })}>
+          {FONT_KEYS.map((key) => <option key={key} value={key}>{STANDARD_FONTS[key].label}</option>)}
+        </select>
+      </label>
+      <label className="pdfed-field pdfed-size"><span>Tamaño</span><input type="number" min={4} max={96} step={0.5} value={size} onChange={(event) => onChange({ size: clamp(Number(event.target.value) || 12, 4, 96) })} /></label>
+      <label className="pdfed-color"><span>Color</span><input type="color" value={normalizeHex(color, "#000000")} onChange={(event) => onChange({ color: event.target.value })} aria-label="Color de la letra" /></label>
+    </div>
+  );
+}
+
+function TextSelectProps({ words, chosenCount, detected, replStyle, autoBg, coverColor, replaceText, onCoverColor, onAutoBg, onReplStyle, onReplaceText, onLines, onNone, onErase, onReplace, onExit }) {
   return (
     <div className="pdfed-props-body" aria-live="polite">
       <p className="pdfed-props-kicker">Seleccionar texto</p>
@@ -540,19 +557,29 @@ function TextSelectProps({ words, chosenCount, coverColor, replaceText, onCoverC
       {(words === undefined || (words && words.length > 0)) && (
         <>
           <p className="small">{chosenCount ? <strong>{chosenCount} {chosenCount === 1 ? "palabra elegida" : "palabras elegidas"}</strong> : "Tocá las palabras o arrastrá un recuadro sobre lo que querés borrar o cambiar."}</p>
+          {detected && (
+            <div className="pdfed-detected" data-testid="pdfed-detected">
+              <span className="pdfed-detected-kicker">Fuente detectada</span>
+              <strong style={{ ...cssFont(detected.font), color: detected.color }}>{STANDARD_FONTS[detected.font]?.label || detected.font} · {formatPt(detected.size)} pt</strong>
+              {!detected.fontExact && detected.fontOriginal && <span className="pdfed-font-note small">Fuente parecida: {detected.fontLabel}. El PDF usa «{detected.fontOriginal}».</span>}
+            </div>
+          )}
           <div className="pdfed-props-row">
             <button type="button" className="secondary" onClick={onLines} disabled={!chosenCount}>Todo el renglón</button>
             <button type="button" className="secondary" onClick={onNone} disabled={!chosenCount}>Ninguna</button>
           </div>
+          <label className="pdfed-field is-check"><span>Tapar con el color del papel</span><input type="checkbox" checked={autoBg} onChange={(event) => onAutoBg(event.target.checked)} /></label>
           <div className="pdfed-props-row">
-            <label className="pdfed-color"><span>Fondo</span><input type="color" value={coverColor} onChange={(event) => onCoverColor(event.target.value)} aria-label="Color con el que se tapa" /></label>
+            {!autoBg && <label className="pdfed-color"><span>Fondo</span><input type="color" value={coverColor} onChange={(event) => onCoverColor(event.target.value)} aria-label="Color con el que se tapa" /></label>}
+            {autoBg && detected?.background && <span className="pdfed-swatch small"><span style={{ background: detected.background }} aria-hidden="true" /> Fondo {detected.background}</span>}
             <button type="button" className="primary" onClick={onErase} disabled={!chosenCount}><Eraser size={16} /> Borrar</button>
           </div>
           <label className="pdfed-field"><span>Reemplazar por</span><input type="text" value={replaceText} onChange={(event) => onReplaceText(event.target.value)} placeholder="Texto nuevo en el mismo lugar" /></label>
+          {replStyle && <FontFields font={replStyle.font} size={replStyle.size} color={replStyle.color} onChange={onReplStyle} />}
           <button type="button" className="secondary" onClick={onReplace} disabled={!chosenCount || !replaceText.trim()}><Replace size={16} /> Reemplazar</button>
         </>
       )}
-      <p className="pdfed-note small">Lo borrado se tapa con el color de fondo y, al guardar, esa página pasa a ser imagen: el texto borrado no se puede copiar ni recuperar.</p>
+      <p className="pdfed-note small">Lo borrado se tapa con el color de fondo y, al guardar, esa página pasa a ser imagen: el texto borrado no se puede copiar ni recuperar. El texto nuevo va en el mismo renglón, con la misma letra o la más parecida.</p>
       <button type="button" className="secondary" onClick={onExit}><Check size={16} /> Terminar de seleccionar</button>
     </div>
   );
@@ -652,6 +679,9 @@ export default function PdfEditor() {
   const [words, setWords] = useState({}); // page.key → palabras (null mientras se leen)
   const [chosen, setChosen] = useState({ key: "", ids: new Set() });
   const [coverColor, setCoverColor] = useState("#ffffff");
+  const [autoBg, setAutoBg] = useState(true); // tapar con el fondo medido alrededor de la palabra
+  const [replEdit, setReplEdit] = useState(null); // cambios a mano sobre la fuente detectada (fuente, tamaño, color)
+  const [lastStyle, setLastStyle] = useState(null); // la última fuente detectada: «Escribir» la usa
   const [replaceText, setReplaceText] = useState("");
   const [keepRatio, setKeepRatio] = useState(true);
   const [tab, setTab] = useState("inicio");
@@ -874,8 +904,8 @@ export default function PdfEditor() {
     updateItems(key, (items) => items.map((it) => {
       if (it.id !== id) return it;
       const next = { ...it, ...patch };
-      if (next.type === "text" && ("text" in patch || "size" in patch)) {
-        const size = textBoxSize(next.text, next.size, dims.width, dims.height, (line) => measureLine(line, next.size));
+      if (next.type === "text" && ("text" in patch || "size" in patch || "font" in patch)) {
+        const size = textBoxSize(next.text, next.size, dims.width, dims.height, (line) => measureLine(line, next.size, next.font));
         next.w = size.w; next.h = size.h;
         next.x = clamp(next.x, 0, 1 - next.w); next.y = clamp(next.y, 0, 1 - next.h);
       }
@@ -895,10 +925,13 @@ export default function PdfEditor() {
   const addText = () => {
     if (!currentPage) return;
     const dims = dimsOf(currentPage);
-    const size = 12;
+    // Si antes se tocó un texto del PDF, se escribe con su misma letra, tamaño y color.
+    const size = lastStyle?.size || 12;
+    const font = lastStyle?.font || DEFAULT_FONT;
+    const color = lastStyle?.color || "#000000";
     const text = "Escribí acá";
-    const box = textBoxSize(text, size, dims.width, dims.height, (line) => measureLine(line, size));
-    addItem(currentPage.key, { type: "text", text, size, x: 0.1, y: clamp(visibleY(currentPage.key), 0, 1 - box.h), ...box });
+    const box = textBoxSize(text, size, dims.width, dims.height, (line) => measureLine(line, size, font));
+    addItem(currentPage.key, { type: "text", text, size, font, color, ...(lastStyle?.fontExact === false ? { fontNote: `Fuente parecida: ${lastStyle.fontLabel} (el PDF usa ${lastStyle.fontOriginal}).` } : {}), x: 0.1, y: clamp(visibleY(currentPage.key), 0, 1 - box.h), ...box });
   };
   const addCover = () => {
     if (!currentPage) return;
@@ -965,19 +998,29 @@ export default function PdfEditor() {
   const onChoose = useCallback((key, ids) => { setChosen({ key, ids }); setCurrentKey(key); }, []);
   const chosenKey = chosen.ids.size ? chosen.key : currentPage?.key || "";
   const chosenWords = words[chosenKey];
+  const detected = useMemo(() => {
+    const list = words[chosen.key];
+    if (!list || !chosen.ids.size) return null;
+    return commonStyle(list.filter((w) => chosen.ids.has(w.id)));
+  }, [words, chosen]);
+  useEffect(() => { if (detected) setLastStyle(detected); setReplEdit(null); }, [detected]);
+  const replStyle = detected ? { ...detected, ...(replEdit || {}) } : null;
   const eraseChosen = (withText = "") => {
     const page = pagesRef.current.find((p) => p.key === chosen.key);
     const list = words[chosen.key];
     if (!page || !chosen.ids.size || !list) return;
     const dims = dimsOf(page);
-    const covers = coversForWords(list, chosen.ids, { color: coverColor }).map((cover) => ({ id: newId(), ...cover }));
+    const raw = coversForWords(list, chosen.ids, { color: autoBg ? "auto" : coverColor });
+    const covers = raw.map(({ style: _style, baseline: _baseline, ...cover }) => ({ id: newId(), ...cover }));
     const extra = [];
     const text = withText.trim();
-    if (text && covers[0]) {
-      const first = covers[0];
-      const size = clamp(Math.round(first.fontSize || 12), 6, 96);
-      const box = textBoxSize(text, size, dims.width, dims.height, (line) => measureLine(line, size));
-      extra.push({ id: newId(), type: "text", text, size, x: clamp(first.x + 0.002, 0, 1 - box.w), y: clamp(first.y + 0.002 + (0.1 * size) / dims.height, 0, 1 - box.h), ...box });
+    if (text && raw[0]) {
+      // Mismo renglón (línea de base), mismo tamaño y la letra más parecida a la del PDF (o lo que se cambió a mano).
+      const first = raw[0];
+      const style = replStyle || first.style || { size: first.fontSize };
+      const repl = replacementItem(first, style, text, { pageW: dims.width, pageH: dims.height, baseline: first.baseline, ascent: ASCENT, measure: (line, size, font) => measureLine(line, size, font) });
+      const note = style.fontExact === false && style.fontOriginal && style.font === first.style?.font ? { fontNote: `Fuente parecida: ${style.fontLabel} (el PDF usa ${style.fontOriginal}).` } : {};
+      extra.push({ id: newId(), ...repl, ...note });
     }
     updateItems(page.key, (items) => [...items, ...covers, ...extra]);
     setChosen({ key: "", ids: new Set() });
@@ -1149,6 +1192,11 @@ export default function PdfEditor() {
         <TextSelectProps
           words={chosenWords}
           chosenCount={chosen.ids.size}
+          detected={detected}
+          replStyle={replStyle}
+          autoBg={autoBg}
+          onAutoBg={setAutoBg}
+          onReplStyle={(patch) => setReplEdit((cur) => ({ ...(cur || {}), ...patch }))}
           coverColor={coverColor}
           replaceText={replaceText}
           onCoverColor={setCoverColor}
@@ -1322,6 +1370,7 @@ export default function PdfEditor() {
             <IconButton icon={ChevronUp} label="Página anterior" onClick={() => pages[currentIndex - 1] && goTo(pages[currentIndex - 1].key)} disabled={currentIndex <= 0} />
             <span className="pdfed-status-page" aria-live="polite">Página <strong>{currentIndex + 1}</strong> de {pages.length}</span>
             <IconButton icon={ChevronDown} label="Página siguiente" onClick={() => pages[currentIndex + 1] && goTo(pages[currentIndex + 1].key)} disabled={currentIndex >= pages.length - 1} />
+            {mode === "text" && detected && <span className="pdfed-status-font small" title={fontLabel({ label: STANDARD_FONTS[detected.font]?.label, exact: detected.fontExact, original: detected.fontOriginal }, detected.size)}>{STANDARD_FONTS[detected.font]?.label} · {formatPt(detected.size)} pt</span>}
             {selected.size > 0 && <button type="button" className="pdfed-status-sel small" onClick={() => setSelected(new Set())} title="Dejar de elegir" aria-label={`${selected.size} ${selected.size === 1 ? "página elegida" : "páginas elegidas"}: tocá para dejar de elegir`}>{selected.size} {selected.size === 1 ? "elegida" : "elegidas"} <X size={12} aria-hidden="true" /></button>}
           </div>
           <div className="pdfed-zoom" role="group" aria-label="Zoom">

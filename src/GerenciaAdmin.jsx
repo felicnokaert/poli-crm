@@ -1,6 +1,6 @@
 // Gerencia → Administración (02/12 v2, Felipe: «no facturación ni cobros detallados»). Tres partes: Saldos (quién nos
 // debe y saldos a favor, por antigüedad), Tesorería (cuentas y cajas de todas las empresas, con el reporte general) y
-// MASTIN · Promo · SERCOB aparte. Saldos sale de Contabilium (copia diaria); cajas del esquema recibos de esta base (src/recibos-direct.mjs, solo lectura).
+// MAS TIN (con la cuenta promo adentro) y SERCOB aparte. Saldos sale de Contabilium (copia diaria); cajas del esquema recibos de esta base (src/recibos-direct.mjs, solo lectura).
 import { useMemo, useState } from "react";
 import { Download } from "lucide-react";
 import { arToday } from "./ar-date.mjs";
@@ -112,7 +112,7 @@ export function GerenciaSaldos({ supabase = null, today = arToday() }) {
 
 // ── Tesorería ───────────────────────────────────────────────────────────────────────────────────────────────────
 // 05/12 (Felipe): primero la plata disponible hoy por moneda, después cada caja con su moneda (empresas, Mostrador MdP,
-// bancos, cuenta promo, MAS TIN y SERCOB) con sus últimos movimientos y lo pendiente, y al final «Para revisar hoy».
+// bancos, MAS TIN con la cuenta promo adentro, y SERCOB) con sus últimos movimientos y lo pendiente, y al final «Para revisar hoy».
 // Pesos y dólares nunca se suman; «todo en dólares» es un total aparte al dólar BNA. Lógica en src/tesoreria.mjs.
 const montoMoneda = (value, moneda) => money(value, moneda === "USD" ? "USD" : "ARS");
 
@@ -123,17 +123,22 @@ function TotalesGrupo({ total }) {
   return parts.length ? <span className="muted small"> · {parts.join(" · ")}</span> : null;
 }
 
-function PendienteGrupo({ grupo }) {
-  const p = grupo.pendiente;
-  if (grupo.id === "promo" && p) {
-    return (
+// 05/12 (Felipe: «la promo puede estar en MAS TIN»): la cuenta promo es una línea DENTRO de MAS TIN. Se ve el saldo de un
+// vistazo y, al tocar, las COT de POLIOCHO del mes y lo que falta definir. Pesos y dólares por separado.
+function PromoDentro({ promo }) {
+  if (!promo) return null;
+  const cot = promo.cot;
+  const saldo = promo.creada ? [money(promo.total.ARS), promo.total.USD ? money(promo.total.USD, "USD") : ""].filter(Boolean).join(" · ") : "todavía no está creada";
+  return (
+    <details className="tes-promo">
+      <summary><span>De esto, <strong>cuenta promo</strong> (COT de POLIOCHO para MAS TIN)</span><span className="num">{saldo}</span></summary>
       <ul className="tes-pend">
-        <li>COT de POLIOCHO este mes: {p.cantidad} · {money(p.total)} · cobradas {money(p.cobradas)}{p.sinCobrar > 0.5 ? ` · sin cobrar ${money(p.sinCobrar)}` : ""}</li>
-        <li>Para pagarle a MAS TIN: a definir.</li>
+        {cot ? <li>COT de POLIOCHO este mes: {cot.cantidad} · {money(cot.total)} · cobradas {money(cot.cobradas)}{cot.sinCobrar > 0.5 ? ` · sin cobrar ${money(cot.sinCobrar)}` : ""}</li> : <li>No se pudieron leer las COT de POLIOCHO del mes.</li>}
+        <li>Cuánto de la promo se le pasa a MAS TIN: a definir con Felipe.</li>
+        <li>No suma en «Disponible hoy»: es plata para MAS TIN.</li>
       </ul>
-    );
-  }
-  return null;
+    </details>
+  );
 }
 
 // 07/12 (Felipe): SERCOB y MAS TIN son cuentas de terceros, no cajas. SERCOB: cobrado (bruto) − comisión = neto que tiene
@@ -163,15 +168,16 @@ function TerceroCuenta({ tercero }) {
       </>
     );
   }
-  if (!c) return <p className="muted small">No se pudieron leer los cobros de MAS TIN.</p>;
-  if (c.sinMigracion) return <ul className="tes-pend"><li>Todavía no se guarda qué cobros ya se liquidaron.</li></ul>;
-  return (
-    <dl className="tes-tercero-cuenta">
-      <div><dt>Entró a cuentas de MAS TIN</dt><dd>{money(c.cobrado)}</dd></div>
-      <div><dt>Ya liquidado</dt><dd>− {money(c.liquidado)}</dd></div>
-      <div className="is-total"><dt>Falta liquidarle</dt><dd>{money(c.sinLiquidarMonto)}{c.sinLiquidar ? <small className="muted"> · {c.sinLiquidar} cobros</small> : null}</dd></div>
-    </dl>
-  );
+  const base = !c ? <p className="muted small">No se pudieron leer los cobros de MAS TIN.</p>
+    : c.sinMigracion ? <ul className="tes-pend"><li>Todavía no se guarda qué cobros ya se liquidaron.</li></ul>
+    : (
+      <dl className="tes-tercero-cuenta">
+        <div><dt>Entró a cuentas de MAS TIN</dt><dd>{money(c.cobrado)}</dd></div>
+        <div><dt>Ya liquidado</dt><dd>− {money(c.liquidado)}</dd></div>
+        <div className="is-total"><dt>Falta liquidarle</dt><dd>{money(c.sinLiquidarMonto)}{c.sinLiquidar ? <small className="muted"> · {c.sinLiquidar} cobros</small> : null}</dd></div>
+      </dl>
+    );
+  return <>{base}<PromoDentro promo={tercero.promo} /></>;
 }
 
 function CajaFila({ caja, abierta, onToggle }) {
@@ -179,7 +185,7 @@ function CajaFila({ caja, abierta, onToggle }) {
   return (
     <>
       <tr className={caja.falta ? "tes-falta" : ""}>
-        <td data-label="Caja"><span className="tes-caja-nombre"><strong>{caja.nombre}</strong>{caja.falta ? <span className="muted small"> · todavía no está creada</span> : null}</span></td>
+        <td data-label="Caja"><span className="tes-caja-nombre"><strong>{caja.nombre}</strong>{caja.promo ? <span className="muted small"> · promo, dentro de MAS TIN</span> : null}{caja.falta ? <span className="muted small"> · todavía no está creada</span> : null}</span></td>
         <td data-label="Moneda"><span className={`tes-moneda is-${caja.moneda === "USD" ? "usd" : "ars"}`}>{caja.moneda === "USD" ? "Dólares" : "Pesos"}</span></td>
         <td data-label="Saldo" className={`num${Number(caja.saldo) < 0 ? " gerencia-down" : ""}`}>{caja.falta ? "—" : montoMoneda(caja.saldo, caja.moneda)}</td>
         <td data-label="Último movimiento" className="num">
@@ -233,7 +239,7 @@ export function GerenciaTesoreria({ supabase = null, today = arToday(), onOpenCo
               {enDolares && d.usdEq != null ? <strong className="tes-hoy-eq">≈ {money(d.usdEq, "USD")} <small className="muted">todo en dólares</small></strong> : null}
             </div>
             <p className="muted small">
-              Cajas de las empresas, Mostrador y bancos. Sin cuenta promo, MAS TIN ni SERCOB.
+              Cajas de las empresas, Mostrador y bancos. Sin MAS TIN (incluye la cuenta promo) ni SERCOB.
               {d.bna ? <label className="tes-eq-toggle"><input type="checkbox" checked={enDolares} onChange={(event) => setEnDolares(event.target.checked)} /> Ver todo en dólares (BNA {money(d.bna)})</label> : null}
             </p>
             {!t.hayCajas ? <p className="muted small">Todavía no hay cajas cargadas. {ir("cajas") ? <button type="button" className="link-button" onClick={ir("cajas")}>Crearlas en Cobros → Cajas</button> : "Se crean en Cobros → Cajas."}</p> : null}
@@ -263,7 +269,6 @@ export function GerenciaTesoreria({ supabase = null, today = arToday(), onOpenCo
             <div key={grupo.id} className="tes-grupo">
               <h3>{grupo.label}<TotalesGrupo total={grupo.total} /></h3>
               <p className="muted small tes-hint">{grupo.hint}</p>
-              <PendienteGrupo grupo={grupo} />
               {grupo.cajas.length ? (
                 <div className="table-scroll"><table className="sales-history-table gerencia-table tes-table">
                   <thead><tr><th scope="col">Caja</th><th scope="col">Moneda</th><th scope="col" className="num">Saldo</th><th scope="col" className="num">Último movimiento</th></tr></thead>
@@ -281,7 +286,7 @@ export function GerenciaTesoreria({ supabase = null, today = arToday(), onOpenCo
             <p className="muted small tes-hint">No son cajas nuestras: los clientes les pagan a ellos. Se ven los últimos 12 meses (SERCOB) y 4 meses (MAS TIN).</p>
             {t.terceros.map((tercero) => (
               <div key={tercero.id} className="tes-tercero">
-                <h4>{tercero.label}</h4>
+                <h4>{tercero.label}<TotalesGrupo total={tercero.total || { ARS: 0, USD: 0 }} /></h4>
                 <p className="muted small tes-hint">{tercero.hint}</p>
                 {extras.loading && !extras.data ? <p className="muted small">Cargando…</p> : <TerceroCuenta tercero={tercero} />}
                 {tercero.cajas.length ? (
@@ -316,7 +321,7 @@ function CajasTable({ cajas = [] }) {
   );
 }
 
-// ── MASTIN · Cuenta promo · SERCOB ──────────────────────────────────────────────────────────────────────────────
+// ── MAS TIN (incluye promo) · SERCOB ──────────────────────────────────────────────────────────────────────────────
 export function GerenciaTerceros({ supabase = null, today = arToday() }) {
   const monthFrom = `${today.slice(0, 7)}-01`;
   const cajas = useRecibos("cajas", {}, true);
@@ -332,25 +337,25 @@ export function GerenciaTerceros({ supabase = null, today = arToday() }) {
   return (
     <div className="content-stack">
       <section className="panel gerencia-tercero">
-        <div className="panel-head"><div><span className="eyebrow">Fabricante del poliuretano a granel</span><h2>MASTIN</h2></div></div>
+        <div className="panel-head"><div><span className="eyebrow">Fabricante del poliuretano a granel · la cuenta promo va adentro</span><h2>MAS TIN (incluye promo)</h2></div></div>
         {cajas.loading && !cajas.data ? <p className="muted">Cargando…</p> : cajas.error ? <RecibosPending state={cajas} /> : (
           <>
             <div className="gerencia-kpi-grid">
-              <Kpi label="Plata en cuentas de MASTIN (todas juntas)" value={money(t.mastin.total.ARS)} sub={<small className="muted">{t.mastin.cajas.length} cuentas{t.mastin.total.USD ? ` · ${money(t.mastin.total.USD, "USD")}` : ""} · último {day(t.mastin.ultimo)}</small>} />
-              <Kpi label="Cobrado para MASTIN este mes" loading={resumen.loading && !resumen.data} value={mastinRow ? money(mastinRow.cobrado?.ars) : "—"} sub={mastinRow ? <small className="muted">{mastinRow.cobrado?.cantidad || 0} cobros{mastinRow.pendientes?.cantidad ? ` · ${mastinRow.pendientes.cantidad} sin confirmar` : ""}</small> : <small className="muted">sin cobros este mes</small>} />
+              <Kpi label="Plata en cuentas de MAS TIN (con la promo)" value={money(t.mastin.total.ARS)} sub={<small className="muted">{t.mastin.cajas.length} cuentas{t.mastin.total.USD ? ` · ${money(t.mastin.total.USD, "USD")}` : ""}{t.mastin.ultimo ? ` · último ${day(t.mastin.ultimo)}` : ""}</small>} />
+              <Kpi label="Cobrado para MAS TIN este mes" loading={resumen.loading && !resumen.data} value={mastinRow ? money(mastinRow.cobrado?.ars) : "—"} sub={mastinRow ? <small className="muted">{mastinRow.cobrado?.cantidad || 0} cobros{mastinRow.pendientes?.cantidad ? ` · ${mastinRow.pendientes.cantidad} sin confirmar` : ""}</small> : <small className="muted">sin cobros este mes</small>} />
               <Kpi label="Cuánto se le debe pagar" tone="muted" value="A definir" sub={<small className="muted">Falta que Felipe explique el cálculo</small>} />
             </div>
+            <details className="tes-promo">
+              <summary><span>De esto, <strong>cuenta promo</strong> (COT de POLIOCHO para MAS TIN)</span><span className="num">{t.promo.cajas.length ? [money(t.promo.total.ARS), t.promo.total.USD ? money(t.promo.total.USD, "USD") : ""].filter(Boolean).join(" · ") : "todavía no está creada"}</span></summary>
+              <ul className="tes-pend">
+                <li>COT de POLIOCHO este mes: {promo.loading ? "cargando…" : promo.data ? `${promo.data.cantidad} comprobantes · ${money(promo.data.total)} · ${money(promo.data.saldo)} sin cobrar` : "no se pudieron leer"}</li>
+                {t.promo.cajas.length ? <li>Último movimiento de la cuenta promo: {day(t.promo.ultimo)}</li> : <li>La cuenta promo se crea en Cobros → Cajas.</li>}
+                <li>A definir con Felipe: qué entra exactamente en la promo y cuánto de eso va a MAS TIN.</li>
+              </ul>
+            </details>
             {t.mastin.cajas.length ? <CajasTable cajas={t.mastin.cajas} /> : <p className="muted small">Todavía no hay una caja de MAS TIN en Cobros.</p>}
           </>
         )}
-      </section>
-      <section className="panel gerencia-tercero">
-        <div className="panel-head"><div><span className="eyebrow">COT de POLIOCHO, para pagarle a MASTIN</span><h2>Cuenta promo</h2></div></div>
-        <div className="gerencia-kpi-grid">
-          <Kpi label="COT de POLIOCHO este mes" loading={promo.loading} value={promo.data ? money(promo.data.total) : "—"} sub={promo.data ? <small className="muted">{promo.data.cantidad} comprobantes · {money(promo.data.saldo)} sin cobrar</small> : null} />
-          <Kpi label="Plata en la cuenta promo" value={t.promo.cajas.length ? money(t.promo.total.ARS) : "Sin cuenta"} tone={t.promo.cajas.length ? "" : "muted"} sub={<small className="muted">{t.promo.cajas.length ? `último movimiento ${day(t.promo.ultimo)}` : "Todavía no está creada en Cobros → Cajas"}</small>} />
-        </div>
-        <p className="muted small">A definir con Felipe: qué entra exactamente en la cuenta promo y cuánto de eso va a MASTIN.</p>
       </section>
       <section className="panel gerencia-tercero">
         <div className="panel-head"><div><span className="eyebrow">Cobranza de las COT</span><h2>SERCOB</h2></div></div>

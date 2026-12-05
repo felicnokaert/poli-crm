@@ -82,6 +82,26 @@ test('07/12 SERCOB es cuenta de tercero: cobrado − comisión − efectivo tra�
     assert.match(cuenta, /5 % hoy/);
     assert.match(cuenta, /Neto que tiene que traer\$\s?950\.000/);
     assert.match(cuenta, /SERCOB nos debe\$\s?550\.000/);
-    assert.ok(!/SERCOB/.test(document.querySelector('.tes-hoy').textContent.replace('Sin cuenta promo, MAS TIN ni SERCOB', '')));
+    assert.ok(!/SERCOB/.test(document.querySelector('.tes-hoy').textContent.replace('Sin MAS TIN (incluye la cuenta promo) ni SERCOB', '')));
+  } finally { cleanup(); }
+});
+
+test('05/12 Tesorería: MAS TIN (incluye promo) es una sola cuenta y la promo se ve adentro al tocar', async () => {
+  const recibos = {
+    unidades_negocio: [...UNIDADES, { id: 'u3', codigo: 'POLIOCHO' }],
+    cajas: [
+      { id: 'c1', nombre: 'Galicia', tipo: 'banco', moneda: 'ARS', unidad_id: 'u1', saldo_inicial: 0, activa: true },
+      { id: 'c2', nombre: 'Cuenta promo', tipo: 'caja', moneda: 'ARS', unidad_id: 'u3', saldo_inicial: 0, activa: true },
+    ],
+    saldos_cajas: [{ caja_id: 'c1', saldo: 1000, movimientos: 0 }, { caja_id: 'c2', saldo: 4321, movimientos: 0 }],
+  };
+  try {
+    render(React.createElement(GerenciaTesoreria, { supabase: fakeSupabase(recibos), today: '2026-12-05' }));
+    await waitFor(() => assert.ok(document.querySelector('.tes-terceros .tes-promo')));
+    const terceros = document.querySelector('.tes-terceros').textContent;
+    assert.match(terceros, /MAS TIN \(incluye promo\)/);
+    assert.match(document.querySelector('.tes-promo summary').textContent, /cuenta promo.*4\.321/);
+    assert.ok(!/4\.321/.test(document.querySelector('.tes-hoy').textContent), 'la promo no suma en lo disponible');
+    assert.ok(![...document.querySelectorAll('.tes-grupo h3')].some((h) => /Cuenta promo/.test(h.textContent)), 'ya no hay un grupo «Cuenta promo» aparte');
   } finally { cleanup(); }
 });

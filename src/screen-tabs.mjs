@@ -74,7 +74,7 @@ export const PRODUCT_TABS = [t('productos', 'Productos'), t('mejoras', 'Mejoras'
 
 // Stock: la Hoja siempre (es la pantalla); el resto son permisos. Depósito 3D, Contar, Dosificar y Tambores son
 // módulos propios (se ven como pestañas de Stock).
-export const STOCK_TABS = [t('hoja', 'Hoja', null), t('clasificar', 'Clasificar'), t('revision', 'Ajustar / Revisar'), t('deposito3d', 'Depósito 3D', null), t('full', 'FULL', 'Full'), t('productos', 'Productos y kits'), t('costos-a-mano', 'Costos a mano')];
+export const STOCK_TABS = [t('hoja', 'Hoja', null), t('clasificar', 'Clasificar'), t('revision', 'Conciliar / Revisar', 'Ajustar / Revisar'), t('deposito3d', 'Depósito 3D', null), t('full', 'FULL', 'Full'), t('productos', 'Productos y kits'), t('costos-a-mano', 'Costos a mano')];
 // 4/12 (Felipe): «Costos a mano» (SKU;costo USD sin IVA) lo carga Diego desde Stock (antes solo en Gerencia → Condiciones).
 
 export const RECIBOS_TABS = COBROS_TABS.map(([id, label]) => t(id, label)); // 03/12: todo PoliRecibos (src/cobros-logic.mjs)
@@ -86,7 +86,8 @@ export const COBROS_GROUPS = [
 ];
 // 4/12 (Felipe: «Compras súper inteligente»): Órdenes siempre (es la pantalla); Proveedores, Comparar y Buscar nuevos
 // son permisos (compras.proveedores, compras.comparar-proveedores, compras.buscar-proveedores-nuevos).
-export const COMPRAS_TABS = [t('ordenes', 'Órdenes', null), t('proveedores', 'Proveedores'), t('comparar', 'Comparar', 'Comparar proveedores'), t('buscar', 'Buscar nuevos', 'Buscar proveedores nuevos')];
+// 7/12: «Qué comprar» (MRP: pronóstico, Producción, stock, lo pedido y el plazo real de cada proveedor; src/PurchaseNeeds.jsx).
+export const COMPRAS_TABS = [t('ordenes', 'Órdenes', null), t('necesidades', 'Qué comprar'), t('proveedores', 'Proveedores'), t('comparar', 'Comparar', 'Comparar proveedores'), t('buscar', 'Buscar nuevos', 'Buscar proveedores nuevos')];
 export const GASTOS_TABS = [t('lista', 'Gastos'), t('tablero', 'Tablero'), t('categorias', 'Categorías')];
 export const ACADEMY_TABS = [t('products', 'Productos'), t('sell', 'Cómo vender'), t('competition', 'Competencia'), t('team', 'Equipo'), t('practice', 'Práctica'), t('metricas', 'Métricas del negocio'), t('technical', 'Fichas técnicas')];
 export const RRHH_TABS = [t('personas', 'Personas'), t('organigrama', 'Organigrama'), t('vacaciones', 'Vacaciones'), t('licencias', 'Licencias'), t('indumentaria', 'Indumentaria'), t('sueldos', 'Sueldos y horas'), t('fichero', 'Fichero')];

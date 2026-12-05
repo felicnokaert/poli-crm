@@ -67,6 +67,8 @@ const Radar = lazyNamed(() => import("./Radar.jsx"), "Radar", { preload: false }
 const RadarResumen = lazyNamed(() => import("./Radar.jsx"), "RadarResumen", { preload: false });
 const GerenciaEquipo = lazyNamed(() => import("./GerenciaEquipo.jsx"), "GerenciaEquipo", { preload: false });
 const GerenciaClientes = lazyNamed(() => import("./GerenciaClientes.jsx"), "GerenciaClientes", { preload: false });
+// 07/12: Gerencia → Explorar (el gerente arma su propia vista; src/explore.mjs).
+const GerenciaExplorar = lazyNamed(() => import("./GerenciaExplorar.jsx"), "GerenciaExplorar", { preload: false });
 const PriceAdmin = lazyNamed(() => import("./PriceAdmin.jsx"), "PriceAdmin", { preload: false });
 const ProductRanking = lazyNamed(() => import("./ProductRanking.jsx"), "ProductRanking", { preload: false });
 const ShopifyBoard = lazyNamed(() => import("./ShopifyBoard"), "ShopifyBoard", { preload: false });
@@ -132,6 +134,7 @@ import { useSalesActions } from "./hooks/useSalesActions";
 import { useInboxActions } from "./hooks/useInboxActions";
 import { useRapypClients } from "./hooks/useRapypClients";
 import { useClientesCompras } from "./hooks/useClientesCompras";
+import { useClientHealth } from "./hooks/useClientHealth.js";
 import { contabiliumView, contactRequirementError, ensureReferencedClients, materialize } from "./contabilium-clients.mjs";
 import { arToday } from "./ar-date.mjs";
 import { useClientActions } from "./hooks/useClientActions";
@@ -211,6 +214,8 @@ const VIEW_KEY = "poliplast-current-view";
 const SAVED_VIEWS = new Set(["dashboard", "conversations", "inbox", "tasks", "sales", "clients", "prospecting", "mercadolibre", "shopify", "mejoras", "productos", "radar", "academy", "quoter", "entregas", "map", "techdocs", "profile", "settings", "plan", "team", "avisos", "etiquetas", "conteo", "dosificado", "recibos", "facturacion", "compras", "gastos", "stock", "deposito3d", "gerencia", "tambores", "fichero", "rrhh", "pdf", "mostrador", "produccion"]);
 function readSavedView() {
   try {
+    // 07/12: un link compartido de Gerencia → Explorar («#explorar=…») abre esa pestaña con la vista.
+    if (/[#&]explorar=/.test(window.location.hash || "")) { sessionStorage.setItem(GERENCIA_TAB_KEY, "explorar/explorar"); return "gerencia"; }
     const saved = sessionStorage.getItem(VIEW_KEY);
     return SAVED_VIEWS.has(saved) ? saved : "dashboard";
   } catch { return "dashboard"; }
@@ -509,6 +514,8 @@ export default function App() {
     selectedTaskId,
     setSelectedTaskId,
   } = useSelectedRecords();
+  // 05/12: Salud del cliente (semáforo) para Empresas y la ficha. Solo lee cuando se mira Empresas o una ficha.
+  const clientHealth = useClientHealth(onlineConfigured && session ? supabase : null, ctbView.list, { enabled: !isExpedition && (view === "clients" || Boolean(selectedClientId)) });
   const openTaskForm = useCallback(() => setShowTaskForm(true), []);
   const searchInputRef = useRef(null);
   const hasOpenModal =
@@ -1290,6 +1297,7 @@ export default function App() {
               onMarkNotDuplicate={markNotDuplicate}
               onPostponeDuplicate={postponeDuplicate}
               onNewClient={openNewCompany}
+              health={clientHealth}
             />
           </Suspense>
         )}
@@ -1304,7 +1312,7 @@ export default function App() {
           </Suspense>
         )}
         {/* 02/12 (testeo del orquestador): con «Ver como», Stock muestra lo de ese perfil (Clasificar, Se termina, precios) */}
-        {view === "stock" && <Suspense fallback={<Splash text="Cargando stock…" />}><StockHub canClasificar={accessAllows(stockAccess, "stock", "Clasificar")} allowsTab={(label) => accessAllows(stockAccess, "stock", label)} deposito3d={viewAllowed("deposito3d") ? <Suspense fallback={<Splash text="Cargando el depósito…" />}><Deposito3D supabase={onlineConfigured && session ? supabase : null} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} puedeEditar={!isExpedition && (previewAccess.role || "admin") === "admin" && puedeEditarPlano3D(session?.user?.email)} quien={logisticaMe} /></Suspense> : null} getFirma={stockAdmin && onlineConfigured && session ? conteoFirma : null} persona={logisticaMe} sectionLinks={sectionTabs.filter(([id]) => id !== "stock").map(([id, label]) => [id, label, () => setView(id)])} supabase={onlineConfigured && session ? supabase : null} isAdmin={stockAdmin} productosKits={(stockAdmin || accessAllows(stockAccess, "stock", "Productos y kits")) && onlineConfigured && session ? <Suspense fallback={<Splash text="Cargando productos y kits…" />}><div className="stock-productos-kits"><h3>Productos de Conteo</h3><ConteoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} pantalla="productos" /><h3>Kits de Dosificado</h3><DosificadoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} soloKits /></div></Suspense> : null} canRanking={stockAdmin || accessAllows(stockAccess, "productos")} canPrices={stockAdmin || accessAllows(stockAccess, "quoter", "Precios y condiciones")} who={String(session?.user?.email || "")} clients={data.clients} runningOut={onlineConfigured && session && (stockAdmin || (accessAllows(stockAccess, "compras") && accessAllows(stockAccess, "stock", "Se termina (columna y filtro)"))) ? <Suspense fallback={<p className="muted">Cargando…</p>}><RunningOutPanel supabase={supabase} /></Suspense> : null} /></Suspense>}
+        {view === "stock" && <Suspense fallback={<Splash text="Cargando stock…" />}><StockHub onOpenCompras={tabAllowed("compras", "Qué comprar") ? () => { try { sessionStorage.setItem("poliplast-open-compras", "necesidades"); } catch { /* abre Compras igual */ } setView("compras"); } : null} canClasificar={accessAllows(stockAccess, "stock", "Clasificar")} allowsTab={(label) => accessAllows(stockAccess, "stock", label)} deposito3d={viewAllowed("deposito3d") ? <Suspense fallback={<Splash text="Cargando el depósito…" />}><Deposito3D supabase={onlineConfigured && session ? supabase : null} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} puedeEditar={!isExpedition && (previewAccess.role || "admin") === "admin" && puedeEditarPlano3D(session?.user?.email)} quien={logisticaMe} /></Suspense> : null} getFirma={stockAdmin && onlineConfigured && session ? conteoFirma : null} persona={logisticaMe} sectionLinks={sectionTabs.filter(([id]) => id !== "stock").map(([id, label]) => [id, label, () => setView(id)])} supabase={onlineConfigured && session ? supabase : null} isAdmin={stockAdmin} productosKits={(stockAdmin || accessAllows(stockAccess, "stock", "Productos y kits")) && onlineConfigured && session ? <Suspense fallback={<Splash text="Cargando productos y kits…" />}><div className="stock-productos-kits"><h3>Productos de Conteo</h3><ConteoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} pantalla="productos" /><h3>Kits de Dosificado</h3><DosificadoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} soloKits /></div></Suspense> : null} canRanking={stockAdmin || accessAllows(stockAccess, "productos")} canPrices={stockAdmin || accessAllows(stockAccess, "quoter", "Precios y condiciones")} who={String(session?.user?.email || "")} clients={data.clients} runningOut={onlineConfigured && session && (stockAdmin || (accessAllows(stockAccess, "compras") && accessAllows(stockAccess, "stock", "Se termina (columna y filtro)"))) ? <Suspense fallback={<p className="muted">Cargando…</p>}><RunningOutPanel supabase={supabase} /></Suspense> : null} /></Suspense>}
         {view === "gerencia" && (() => {
           const live = onlineConfigured && session ? supabase : null;
           const wait = (text, node) => <Suspense fallback={<Splash text={text} />}>{node}</Suspense>;
@@ -1334,6 +1342,7 @@ export default function App() {
               </>
             ) : offline),
             "ganancia-ml": () => (live ? wait("Cargando ganancia…", <MlProfit supabase={live} session={session} isAdmin={isChannelAdmin(session?.user?.email)} />) : offline),
+            explorar: () => (live ? wait("Cargando Explorar…", <GerenciaExplorar supabase={live} sees={sees} />) : offline),
             equipo: () => (live ? wait("Cargando equipo…", <GerenciaEquipo supabase={live} />) : offline),
             // 02/12 v3: Condiciones (antes en Stock), con el mismo permiso de precios.
             condiciones: () => (live ? wait("Cargando condiciones…", <PriceAdmin supabase={live} who={String(session?.user?.email || "")} clients={data.clients} sections={["motor", "pagos", "minimos", "lote"]} initialSection="motor" />) : offline),
@@ -1514,6 +1523,7 @@ export default function App() {
           allClients={data.clients}
           canAssignSellers={isAdminUser || ["admin", "jefe_ventas"].includes(myAccess.role || "")}
           signedEmail={signedEmail}
+          health={clientHealth}
         />
       )}
       {selectedTaskId && (

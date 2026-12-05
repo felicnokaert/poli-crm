@@ -98,7 +98,7 @@ test('saldos: nos deben por antigüedad (con COT), a favor aparte, sin mezclar m
   assert.equal(s.empresas.find((row) => row.company === 'POLIOCHO').cotARS, 30);
 });
 
-test('tesorería: empresas sin terceros, MASTIN todo junto, SERCOB y cuenta promo aparte', () => {
+test('tesorería: empresas sin terceros, MASTIN todo junto con la cuenta promo adentro, SERCOB aparte', () => {
   const cajas = [
     { id: 1, empresa: 'POLIPLAST', nombre: 'Galicia', tipo: 'banco', moneda: 'ARS', saldo: 1000, ultimo_movimiento: '2026-12-01' },
     { id: 2, empresa: 'POLIPLAST', nombre: 'Caja USD', tipo: 'efectivo', moneda: 'USD', saldo: 50, ultimo_movimiento: '2026-11-28' },
@@ -108,12 +108,12 @@ test('tesorería: empresas sin terceros, MASTIN todo junto, SERCOB y cuenta prom
     { id: 6, empresa: 'POLIOCHO', nombre: 'Cuenta promo', tipo: 'efectivo', moneda: 'ARS', saldo: 40 },
   ];
   const t = tesoreria(cajas);
-  assert.deepEqual(t.total, { ARS: 1040, USD: 50 });
-  assert.deepEqual(t.mastin.total, { ARS: 500, USD: 0 });
+  assert.deepEqual(t.total, { ARS: 1000, USD: 50 }, 'la promo es plata para MAS TIN: no suma en lo nuestro');
+  assert.deepEqual(t.mastin.total, { ARS: 540, USD: 0 }, 'MAS TIN incluye la promo');
   assert.equal(t.mastin.ultimo, '2026-12-02');
   assert.equal(t.sercob.total.ARS, 70);
   assert.equal(t.promo.total.ARS, 40);
-  assert.deepEqual(t.empresas.map((row) => row.empresa), ['POLIOCHO', 'POLIPLAST']);
+  assert.deepEqual(t.empresas.map((row) => row.empresa), ['POLIPLAST']);
 });
 
 test('equipo: efectividad de preparadores, despachos por operario y cobros por persona', () => {

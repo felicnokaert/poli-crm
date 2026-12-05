@@ -5,8 +5,8 @@ import { useEffect, useMemo, useState } from "react";
 import { FileUp, GraduationCap, PackageCheck, Plus, Search, Trash2, X } from "lucide-react";
 import { searchVariants } from "./QuoteBuilder.jsx";
 import { Pager, usePaged } from "./Pager.jsx";
-import { DEPOTS, ORDER_STATUSES, PRACTICE_ORDER, PRACTICE_STEPS, depotLabel, isOpen, orderFlags, orderProgress, orderTotal, practiceEta, statusLabel } from "./purchase-orders.mjs";
-import { addItem, createOrder, deleteTestOrder, listEvents, listOrders, loadLatestCounts, receive, removeItem, updateItem, updateOrder } from "./purchase-store.js";
+import { DEPOTS, ORDER_STATUSES, PRACTICE_ORDER, PRACTICE_STEPS, depotLabel, invoiceFlags, isOpen, orderFlags, orderProgress, orderTotal, practiceEta, statusLabel } from "./purchase-orders.mjs";
+import { addItem, createOrder, deleteTestOrder, listEvents, listOrders, loadLatestCounts, receive, removeItem, resolveInvoiceDifferences, updateItem, updateOrder } from "./purchase-store.js";
 import { normCode } from "./quote-stock.mjs";
 import ReadSupplierDoc from "./ReadSupplierDoc.jsx";
 import CompareInvoice from "./CompareInvoice.jsx";
@@ -16,8 +16,10 @@ const qty = (value) => new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2
 const money = (value, currency) => (currency === "ARS" ? `$ ${Math.round(Number(value) || 0).toLocaleString("es-AR")}` : `USD ${(Number(value) || 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const day = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}/${String(iso).slice(2, 4)}` : "—");
 const plain = (value) => String(value || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-const VIEWS = [["abiertas", "Abiertas"], ["atrasadas", "Atrasadas"], ["pagadas", "Pagadas sin recibir"], ["todas", "Todas"]];
-const EVENT_TEXT = { creada: "Creó la orden", editada: "Editó", recibida: "Recibió mercadería", factura: "Comparó la factura del proveedor" };
+// 05/12: «Revisar factura» = factura confirmada con diferencias sin resolver, o pagada/recibida sin factura del proveedor.
+const VIEWS = [["abiertas", "Abiertas"], ["atrasadas", "Atrasadas"], ["pagadas", "Pagadas sin recibir"], ["factura", "Revisar factura"], ["todas", "Todas"]];
+const INVOICE_FLAGS = new Set(["factura-diferencias", "sin-factura"]);
+const EVENT_TEXT = { creada: "Creó la orden", editada: "Editó", recibida: "Recibió mercadería", factura: "Comparó la factura del proveedor", "factura-resuelta": "Dio por resueltas las diferencias de la factura" };
 
 export function useOrders(supabase) {
   const [state, setState] = useState({ orders: [], items: [], costsVisible: false, loading: true, error: "" });
@@ -37,16 +39,17 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
   const [message, setMessage] = useState("");
   const [reading, setReading] = useState(false);
   const itemsOf = (id) => state.items.filter((item) => item.order_id === id);
-  const flagged = useMemo(() => state.orders.map((order) => ({ order, flags: orderFlags(order), items: state.items.filter((item) => item.order_id === order.id) })), [state]);
+  const flagged = useMemo(() => state.orders.map((order) => ({ order, flags: [...orderFlags(order), ...invoiceFlags(order, (state.invoiceEvents || []).filter((row) => row.order_id === order.id))], items: state.items.filter((item) => item.order_id === order.id) })), [state]);
   const counts = useMemo(() => ({
     abiertas: flagged.filter(({ order }) => isOpen(order)).length,
     atrasadas: flagged.filter(({ flags }) => flags.some((flag) => flag.id === "atrasada")).length,
     pagadas: flagged.filter(({ flags }) => flags.some((flag) => flag.id === "pagada-sin-recibir")).length,
+    factura: flagged.filter(({ flags }) => flags.some((flag) => INVOICE_FLAGS.has(flag.id))).length,
     todas: flagged.length,
   }), [flagged]);
   const list = useMemo(() => {
     const words = plain(text.trim());
-    return flagged.filter(({ order, flags, items }) => (view === "todas" || (view === "abiertas" && isOpen(order)) || (view === "atrasadas" && flags.some((flag) => flag.id === "atrasada")) || (view === "pagadas" && flags.some((flag) => flag.id === "pagada-sin-recibir")))
+    return flagged.filter(({ order, flags, items }) => (view === "todas" || (view === "abiertas" && isOpen(order)) || (view === "atrasadas" && flags.some((flag) => flag.id === "atrasada")) || (view === "pagadas" && flags.some((flag) => flag.id === "pagada-sin-recibir")) || (view === "factura" && flags.some((flag) => INVOICE_FLAGS.has(flag.id))))
       && (!words || plain(`${order.number} ${order.supplier} ${order.origin} ${order.carrier} ${items.map((item) => `${item.sku} ${item.name}`).join(" ")}`).includes(words)))
       .sort((a, b) => String(a.order.eta || "9999").localeCompare(String(b.order.eta || "9999")));
   }, [flagged, view, text]);
@@ -75,6 +78,8 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
   const hideCosts = (rows) => (state.costsVisible ? rows : rows.map((row) => ({ ...row, unit_cost: null })));
   const dropOrder = (id) => setState((current) => ({ ...current, orders: current.orders.filter((row) => row.id !== id), items: current.items.filter((row) => row.order_id !== id) }));
   const replaceOrder = (order) => setState((current) => ({ ...current, orders: current.orders.map((row) => (row.id === order.id ? order : row)) }));
+  // 05/12: un evento de factura nuevo (confirmada o resuelta) actualiza el aviso sin recargar todo.
+  const addInvoiceEvent = (row) => setState((current) => ({ ...current, invoiceEvents: [row, ...(current.invoiceEvents || [])] }));
   const replaceItems = (orderId, items) => setState((current) => ({ ...current, items: [...current.items.filter((item) => item.order_id !== orderId), ...items] }));
 
   return (
@@ -107,7 +112,7 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
       </details>
       <div className="purchase-views" role="tablist" aria-label="Órdenes">
         {VIEWS.map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={view === id} className={`purchase-view${view === id ? " selected" : ""}${id === "atrasadas" && counts[id] ? " is-alerta" : ""}`} onClick={() => setView(id)}>
+          <button key={id} type="button" role="tab" aria-selected={view === id} className={`purchase-view${view === id ? " selected" : ""}${(id === "atrasadas" || id === "factura") && counts[id] ? " is-alerta" : ""}`} onClick={() => setView(id)}>
             {label} <b>{counts[id] || 0}</b>
           </button>
         ))}
@@ -131,7 +136,7 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
                   </span>
                   <span className="purchase-eta small">{order.eta ? `Llega ${day(order.eta)}` : "Sin fecha"}<br /><span className="muted">{items.length} producto{items.length === 1 ? "" : "s"}{progress.ordered ? ` · ${progress.pct} % recibido` : ""}</span></span>
                 </button>
-                {open && <OrderDetail canCompare={canCompare} supabase={supabase} who={who} costsVisible={Boolean(state.costsVisible)} order={order} items={itemsOf(order.id)} onOrder={replaceOrder} onItems={(rows) => replaceItems(order.id, rows)} onReload={reload} onDeleted={() => { dropOrder(order.id); setOpenId(""); setMessage("Orden de práctica borrada."); }} />}
+                {open && <OrderDetail invoiceFlag={flags.find((flag) => flag.id === "factura-diferencias") || null} onInvoiceEvent={addInvoiceEvent} canCompare={canCompare} supabase={supabase} who={who} costsVisible={Boolean(state.costsVisible)} order={order} items={itemsOf(order.id)} onOrder={replaceOrder} onItems={(rows) => replaceItems(order.id, rows)} onReload={reload} onDeleted={() => { dropOrder(order.id); setOpenId(""); setMessage("Orden de práctica borrada."); }} />}
               </li>
             );
           })}
@@ -145,7 +150,7 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
 
 // costsVisible (03/12): solo administradores, Gerencia, Jefe de depósito o permiso «costos». El resto de Compras arma y
 // recibe la orden (proveedor, cantidades, estado) sin ver costos; la base tampoco se los devuelve.
-function OrderDetail({ canCompare = true, supabase, who, costsVisible = false, order, items, onOrder, onItems, onReload, onDeleted }) {
+function OrderDetail({ invoiceFlag = null, onInvoiceEvent = null, canCompare = true, supabase, who, costsVisible = false, order, items, onOrder, onItems, onReload, onDeleted }) {
   const [draft, setDraft] = useState(order);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -196,6 +201,12 @@ function OrderDetail({ canCompare = true, supabase, who, costsVisible = false, o
   };
   const total = costsVisible ? orderTotal(items) : 0;
   const pending = items.some((item) => (Number(item.quantity) || 0) > (Number(item.received_qty) || 0));
+  const resolveDiffs = async () => {
+    const note = window.prompt("¿Cómo se resolvió? (por ejemplo: «el proveedor mandó nota de crédito», «se aceptó así»)", "");
+    if (note === null) return;
+    try { onInvoiceEvent?.(await resolveInvoiceDifferences(supabase, order, note)); setMessage("Listo: las diferencias de la factura quedaron resueltas."); setEvents(null); listEvents(supabase, order.id).then(setEvents).catch(() => setEvents([])); }
+    catch (failure) { setMessage(`No se pudo guardar: ${failure.message || failure}`); }
+  };
   const removePractice = async () => {
     if (!window.confirm("¿Borrar esta orden de práctica con sus productos y su historial?")) return;
     try { await deleteTestOrder(supabase, order); onDeleted?.(); }
@@ -213,7 +224,13 @@ function OrderDetail({ canCompare = true, supabase, who, costsVisible = false, o
         {items.length > 0 && pending && order.status !== "cancelada" && <button type="button" className="primary" onClick={() => setReceiving(true)}><PackageCheck size={16} /> Recibir mercadería</button>}
         {canCompare && items.length > 0 && <button type="button" className="secondary" onClick={() => setComparing((value) => !value)}>Comparar con la factura</button>}
       </div>
-      {comparing && <CompareInvoice supabase={supabase} costsVisible={costsVisible} order={order} items={items} onItems={onItems} onOrder={onOrder} onClose={() => setComparing(false)} />}
+      {invoiceFlag && (
+        <div className="form-notice purchase-practice" role="status">
+          <span><b>La factura del proveedor quedó con diferencias:</b> {invoiceFlag.diffs.slice(0, 4).join(" · ")}{invoiceFlag.diffs.length > 4 ? ` y ${invoiceFlag.diffs.length - 4} más` : ""}. Reclamale al proveedor (nota de crédito) o compensá la orden.</span>
+          <button type="button" className="secondary" onClick={resolveDiffs}>Ya se resolvió</button>
+        </div>
+      )}
+      {comparing && <CompareInvoice supabase={supabase} costsVisible={costsVisible} order={order} items={items} onItems={onItems} onOrder={onOrder} onInvoiceEvent={onInvoiceEvent} onClose={() => setComparing(false)} />}
       <h4>Pedido</h4>
       <div className="purchase-form">
         <label>Proveedor<input value={draft.supplier || ""} onChange={set("supplier")} placeholder="Nombre del proveedor" /></label>
@@ -279,7 +296,7 @@ function OrderDetail({ canCompare = true, supabase, who, costsVisible = false, o
         <ul className="purchase-events small">{events.map((row) => (
           <li key={row.id}><span className="muted">{new Date(row.at).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</span> · {row.by_email?.split("@")[0] || "—"}: {EVENT_TEXT[row.kind] || row.kind}
             {row.kind === "editada" && row.detail?.estado ? ` → ${statusLabel(row.detail.estado)}` : ""}{row.kind === "editada" && row.detail?.pagada ? " (marcó pagada)" : ""}
-            {row.kind === "factura" ? ` ${row.detail?.numero || ""}: ${row.detail?.coincide ? "coincide" : `${(row.detail?.diferencias || []).length} diferencia(s)`}` : ""}
+            {row.kind === "factura" ? ` ${row.detail?.numero || ""}: ${row.detail?.coincide ? "coincide" : `${(row.detail?.diferencias || []).length} diferencia(s)`}` : ""}{row.kind === "factura-resuelta" && row.detail?.nota ? `: ${row.detail.nota}` : ""}
             {row.kind === "recibida" ? ` (${(row.detail?.renglones || []).map((item) => `${qty(item.qty)} ${item.sku}`).join(", ")})${row.detail?.conteo ? ` · sumado al conteo de ${depotLabel(row.detail.conteo.deposito)}` : ""}${row.detail?.prueba ? " · práctica: no se sumó al stock" : ""}` : ""}
           </li>
         ))}</ul>

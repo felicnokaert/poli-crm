@@ -40,7 +40,8 @@ const MODULE_TABLISTS = {
   'src/ProductHub.jsx|Productos': ['productos', 'PRODUCT_TABS'],
   'src/Radar.jsx|Canal del RADAR': ['radar', 'RADAR_TABS'],
   'src/StockView.jsx|Vista del stock': ['stock', 'STOCK_TABS'],
-  'src/RecibosNativo.jsx|Recibos': ['recibos', 'RECIBOS_TABS'],
+  'src/RecibosNativo.jsx|Grupos de Cobros': ['recibos', 'COBROS_GROUPS'], // 05/12: Cobros · Cuentas
+  'src/RecibosNativo.jsx|`Partes de ${grupo.label}`': ['recibos', 'RECIBOS_TABS'],
   'src/Gastos.jsx|Gastos': ['gastos', 'GASTOS_TABS'],
   'src/Compras.jsx|Compras': ['compras', 'COMPRAS_TABS'],
   'src/Academy.jsx|Academia': ['academy', 'ACADEMY_TABS'],

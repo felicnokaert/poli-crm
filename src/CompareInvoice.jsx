@@ -7,8 +7,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { FileUp, X } from "lucide-react";
 import { readSupplierFile } from "./ReadSupplierDoc.jsx";
-import { addItem, confirmInvoice, linkSupplierCode, listSupplierCodes, removeItem, updateItem } from "./purchase-store.js";
-import { compareInvoice, differenceSummary, supplierKey } from "./purchase-match.mjs";
+import { addItem, confirmInvoice, linkSupplierCode, listSupplierCodes, removeItem, supplierHistory, updateItem } from "./purchase-store.js";
+import { codesToLearn, compareInvoice, differenceSummary, suggestFromHistory, supplierKey } from "./purchase-match.mjs";
 
 const num = (value) => (value == null || value === "" ? "—" : Number(value).toLocaleString("es-AR", { maximumFractionDigits: 2 }));
 const KIND = {
@@ -22,12 +22,15 @@ const BY = { codigo: "código vinculado", sku: "mismo SKU", nombre: "nombre pare
 
 // costsVisible (03/12): sin permiso de costos no se muestran costos ni totales (ni los de la orden ni los de la factura)
 // y no se compara el precio. Cantidades, productos y faltantes se comparan igual.
-export default function CompareInvoice({ supabase, costsVisible = false, order, items, onItems, onOrder, onClose }) {
+export default function CompareInvoice({ supabase, costsVisible = false, order, items, onItems, onOrder, onInvoiceEvent = null, onClose }) {
   const [state, setState] = useState({ busy: "", error: "", reading: null, file: "" });
   const [codes, setCodes] = useState([]);
   const [note, setNote] = useState("");
   const key = supplierKey(order.supplier || state.reading?.supplier || "");
   useEffect(() => { listSupplierCodes(supabase, key).then(setCodes).catch(() => setCodes([])); }, [supabase, key]);
+  // 05/12: lo que ya le compramos a este proveedor, para sugerir el SKU de un código sin vincular.
+  const [history, setHistory] = useState([]);
+  useEffect(() => { supplierHistory(supabase, key, supplierKey).then(setHistory).catch(() => setHistory([])); }, [supabase, key]);
   const result = useMemo(() => (state.reading ? compareInvoice(order, items, state.reading, codes) : null), [order, items, state.reading, codes]);
   const read = async (file) => {
     if (!file) return;
@@ -59,9 +62,22 @@ export default function CompareInvoice({ supabase, costsVisible = false, order, 
     await removeItem(supabase, row.item.id);
     onItems(items.filter((item) => item.id !== row.item.id));
   });
-  const confirm = () => act("Factura confirmada y anotada en el historial.", async () => {
-    onOrder(await confirmInvoice(supabase, order, state.reading, { matches: result.matches, differences: differenceSummary(result) }));
-  });
+  // 05/12: al confirmar también se aprende: los renglones emparejados por nombre que traen código del proveedor quedan
+  // vinculados, así la próxima factura de este proveedor los empareja sola.
+  const confirm = async () => {
+    setNote("");
+    try {
+      const differences = differenceSummary(result);
+      onOrder(await confirmInvoice(supabase, order, state.reading, { matches: result.matches, differences }));
+      onInvoiceEvent?.({ order_id: order.id, kind: "factura", detail: { numero: state.reading?.number || "", coincide: Boolean(result.matches), diferencias: differences }, at: new Date().toISOString() });
+      let learned = 0;
+      for (const row of codesToLearn(result)) {
+        try { await linkSupplierCode(supabase, { supplierKey: key, supplier: order.supplier || state.reading?.supplier, code: row.code, sku: row.sku, name: row.name }); learned += 1; } catch { /* vincular es un extra */ }
+      }
+      if (learned) setCodes(await listSupplierCodes(supabase, key));
+      setNote(`Factura confirmada y anotada en el historial.${learned ? ` Aprendí ${learned} código${learned === 1 ? "" : "s"} de este proveedor: la próxima factura los empareja sola.` : ""}${result.matches ? "" : " Las diferencias quedan como aviso en «Revisar factura» hasta que las des por resueltas."}`);
+    } catch (failure) { setNote(`No se pudo: ${failure.message || failure}`); }
+  };
   const missing = result ? result.rows.filter((row) => row.kind === "falta") : [];
   return (
     <div className="panel purchase-read" role="region" aria-label="Comparar con la factura del proveedor">
@@ -89,6 +105,11 @@ export default function CompareInvoice({ supabase, costsVisible = false, order, 
                 <td className="small">
                   {row.line?.sku && row.item?.sku && row.by === "nombre" && <button type="button" className="ghost small" onClick={() => link(row.line, row.item)}>Sí, es el mismo: vincular código</button>}
                   {row.kind === "distinto" && <button type="button" className="ghost small" onClick={() => compensate(row)}>Compensar: pasar la orden a lo facturado</button>}
+                  {row.kind === "no-pedido" && (() => {
+                    const hint = suggestFromHistory(row.line, history);
+                    const target = hint && missing.find((m) => m.item.sku === hint.sku);
+                    return hint ? <span className="muted small purchase-hint">Compras anteriores: parece <b>{hint.sku}</b>{hint.name ? ` (${hint.name})` : ""}.{target && row.line.sku ? <> <button type="button" className="ghost small" onClick={() => link(row.line, target.item)}>Es ese: vincular</button></> : null}<br /></span> : null;
+                  })()}
                   {row.kind === "no-pedido" && <>
                     {row.line.sku && missing.some((m) => m.item.sku) && <select defaultValue="" aria-label="Es el mismo que" onChange={(event) => { const target = missing.find((m) => m.item.id === event.target.value); if (target) link(row.line, target.item); }}><option value="">Es el mismo que…</option>{missing.filter((m) => m.item.sku).map((m) => <option key={m.item.id} value={m.item.id}>{m.item.sku} · {m.item.name}</option>)}</select>}
                     <button type="button" className="ghost small" onClick={() => addLine(row)}>Sumar a la orden</button>

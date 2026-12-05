@@ -53,7 +53,13 @@ export async function listOrders(supabase, limit = 200) {
   const { data: items, error: itemsError } = await supabase.from("purchase_order_items").select("*").in("order_id", orders.map((order) => order.id)).order("created_at");
   if (itemsError) throw itemsError;
   const costs = costsVisible ? await readItemCosts(supabase, (items || []).map((item) => item.id)) : undefined;
-  return { orders, items: withCosts(items || [], { visible: costsVisible, ...costs }), costsVisible };
+  // 05/12: eventos de factura (para avisar facturas con diferencias sin resolver). Si falla, la lista sale igual.
+  let invoiceEvents = [];
+  try {
+    const { data: rows, error: eventsError } = await supabase.from("purchase_order_events").select("order_id,kind,detail,at").in("kind", ["factura", "factura-resuelta"]).in("order_id", orders.map((order) => order.id)).order("at", { ascending: false }).limit(1000);
+    if (!eventsError) invoiceEvents = rows || [];
+  } catch { invoiceEvents = []; }
+  return { orders, items: withCosts(items || [], { visible: costsVisible, ...costs }), costsVisible, invoiceEvents };
 }
 
 export async function listEvents(supabase, orderId) {
@@ -133,6 +139,38 @@ async function appendCountLog(key, rows) {
   if (error) throw error;
 }
 
+const missingFunction = (error) => /PGRST202|42883|could not find the function|does not exist/i.test(`${error?.code || ""} ${error?.message || ""}`);
+
+/**
+ * 05/12 (testeo): suma lo que llegó al renglón SIN usar lo que había en pantalla. Antes se calculaba recibido + qty con
+ * el número de la pantalla: si dos personas recibían a la vez, la segunda pisaba a la primera. Primero intenta la función
+ * de la base purchase_item_receive (migración 20261205_compras_recibir_atomico.sql, suma en un solo paso); sin ella,
+ * relee el renglón y guarda solo si nadie lo cambió en el medio (hasta 4 intentos).
+ */
+export async function receiveItemQty(supabase, item, qty, added = false) {
+  const rpc = typeof supabase.rpc === "function"
+    ? await supabase.rpc("purchase_item_receive", { p_item: item.id, p_qty: qty, p_added: added })
+    : { error: { code: "PGRST202" } };
+  if (!rpc.error) {
+    const row = Array.isArray(rpc.data) ? rpc.data[0] : rpc.data;
+    if (row) return row;
+    throw new Error("No se encontró el renglón de la orden (¿lo borró otra persona?).");
+  }
+  if (!missingFunction(rpc.error)) throw rpc.error;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const { data: fresh, error: readError } = await supabase.from("purchase_order_items").select("id,received_qty,added_to_count").eq("id", item.id).maybeSingle();
+    if (readError) throw readError;
+    if (!fresh) throw new Error("No se encontró el renglón de la orden (¿lo borró otra persona?).");
+    const current = Number(fresh.received_qty) || 0;
+    const { data, error } = await supabase.from("purchase_order_items")
+      .update({ received_qty: current + qty, added_to_count: Boolean(fresh.added_to_count || added) })
+      .eq("id", item.id).eq("received_qty", fresh.received_qty).select("*");
+    if (error) throw error;
+    if (data?.length) return data[0];
+  }
+  throw new Error("Otra persona está recibiendo esta orden al mismo tiempo. Volvé a abrirla y probá de nuevo.");
+}
+
 /**
  * Recibir mercadería: receptions = [{ item, qty }] (cantidad que llegó ahora, en la unidad de la orden);
  * toCount = [{ sku, name, qty, unit }] (lo que se suma al conteo, en la unidad del conteo) o [] si no se suma.
@@ -141,9 +179,7 @@ export async function receive(supabase, order, items, receptions = [], toCount =
   const updated = [];
   for (const { item, qty } of receptions) {
     if (!(Number(qty) > 0)) continue;
-    const next = (Number(item.received_qty) || 0) + Number(qty);
-    const { data, error } = await supabase.from("purchase_order_items").update({ received_qty: next, added_to_count: item.added_to_count || toCount.some((row) => row.sku === item.sku) }).eq("id", item.id).select("*").single();
-    if (error) throw error;
+    const data = await receiveItemQty(supabase, item, Number(qty), Boolean(item.added_to_count || toCount.some((row) => row.sku === item.sku)));
     // El costo no viene de la base (está en la tabla de costos): se conserva el del renglón.
     const { unit_cost: _dropped, ...fresh } = data || {};
     updated.push({ ...item, ...fresh });
@@ -205,6 +241,30 @@ export async function linkSupplierCode(supabase, { supplierKey, supplier, code, 
   if (!supplierKey || !code || !sku) throw new Error("Falta el proveedor, el código o el SKU.");
   const { error } = await supabase.from("supplier_codes").upsert({ supplier_key: supplierKey, supplier: supplier || "", supplier_code: code, sku, name: name || "", updated_at: new Date().toISOString() }, { onConflict: "supplier_key,supplier_code" });
   if (error) throw error;
+}
+
+/** 05/12: las diferencias de la última factura quedaron resueltas (nota de crédito, reclamo, se aceptó así…). */
+export async function resolveInvoiceDifferences(supabase, order, note = "") {
+  const { error } = await event(supabase, order.id, "factura-resuelta", { nota: String(note || "").trim().slice(0, 300) });
+  if (error) throw error;
+  return { order_id: order.id, kind: "factura-resuelta", detail: { nota: String(note || "").trim().slice(0, 300) }, at: new Date().toISOString() };
+}
+
+/**
+ * 05/12: lo que ya le compramos a este proveedor (renglones con SKU de sus órdenes anteriores), para sugerir el SKU de
+ * un código que todavía no está vinculado. Solo lee nombre y SKU (nunca costos).
+ */
+export async function supplierHistory(supabase, supplierKeyValue, keyOf) {
+  if (!supplierKeyValue || typeof keyOf !== "function") return [];
+  try {
+    const { data: orders, error } = await supabase.from("purchase_orders").select("id,supplier").eq("is_test", false).order("updated_at", { ascending: false }).limit(1000);
+    if (error) return [];
+    const ids = (orders || []).filter((row) => keyOf(row.supplier) === supplierKeyValue).map((row) => row.id).slice(0, 300);
+    if (!ids.length) return [];
+    const { data: items, error: itemsError } = await supabase.from("purchase_order_items").select("sku,name").in("order_id", ids).neq("sku", "").limit(3000);
+    if (itemsError) return [];
+    return items || [];
+  } catch { return []; }
 }
 
 /** Confirma la factura del proveedor contra la orden: guarda el número y deja en el historial qué coincidió y qué no. */

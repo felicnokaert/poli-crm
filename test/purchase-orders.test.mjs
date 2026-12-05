@@ -66,7 +66,7 @@ test('recibir una orden de práctica no toca costos ni el conteo', async () => {
     };
     return q;
   };
-  const supabase = { from: chain };
+  const supabase = { from: chain, rpc: async () => ({ data: [{ id: 'i1', sku: 'BL-20', quantity: 10, received_qty: 10 }], error: null }) };
   const order = { id: 'o1', is_test: true, depot: 'otro', currency: 'ARS' };
   const item = { id: 'i1', sku: 'BL-20', name: 'Balde', quantity: 10, received_qty: 0, unit_cost: 1000 };
   const result = await receive(supabase, order, [item], [{ item, qty: 10 }], [], 'Diego');
@@ -91,8 +91,42 @@ test('recibir sin permiso de costos: el costo queda pendiente en el historial (n
   };
   const order = { id: 'o2', is_test: false, depot: 'otro', currency: 'ARS' };
   const item = { id: 'i2', sku: 'BL-20', name: 'Balde', quantity: 10, received_qty: 0, unit_cost: 1000 };
-  const result = await receive({ from: chain }, order, [item], [{ item, qty: 10 }], [], 'Nahuel');
+  const result = await receive({ from: chain, rpc: async () => ({ data: [{ id: 'i2', sku: 'BL-20', quantity: 10, received_qty: 10 }], error: null }) }, order, [item], [{ item, qty: 10 }], [], 'Nahuel');
   assert.equal(result.costsPending, 1);
   const evento = calls.find(([kind, table]) => kind === 'insert' && table !== 'product_costs');
   assert.deepEqual(JSON.stringify(evento).includes('costos_pendientes'), true);
+});
+
+test('recibir (05/12): suma sobre lo que hay en la base, no sobre la pantalla; sin la función, relee y reintenta', async () => {
+  const { receiveItemQty } = await import('../src/purchase-store.js');
+  // Con la función de la base: la suma la hace la base.
+  const rpcCalls = [];
+  const conFuncion = { rpc: async (name, args) => { rpcCalls.push([name, args]); return { data: [{ id: 'i1', received_qty: 7 }], error: null }; } };
+  const row = await receiveItemQty(conFuncion, { id: 'i1', received_qty: 0 }, 3, true);
+  assert.equal(row.received_qty, 7);
+  assert.deepEqual(rpcCalls, [['purchase_item_receive', { p_item: 'i1', p_qty: 3, p_added: true }]]);
+  // Sin la función: la pantalla dice 0 pero otra persona ya recibió 4; y en el medio alguien suma 2 más.
+  let base = 4;
+  const updates = [];
+  const sinFuncion = {
+    rpc: async () => ({ data: null, error: { code: 'PGRST202', message: 'Could not find the function' } }),
+    from() {
+      const q = { _upd: null, _eqs: [],
+        select() { return q; }, update(r) { q._upd = r; return q; }, eq(k, v) { q._eqs.push([k, v]); return q; },
+        maybeSingle() { const leido = base; return Promise.resolve({ data: { id: 'i1', received_qty: leido, added_to_count: false }, error: null }); },
+        then(resolve) {
+          const esperado = q._eqs.find(([k]) => k === 'received_qty')?.[1];
+          if (updates.length === 0) base += 2; // otra persona guardó en el medio
+          updates.push(q._upd);
+          if (esperado !== base) return Promise.resolve({ data: [], error: null }).then(resolve);
+          base = q._upd.received_qty;
+          return Promise.resolve({ data: [{ id: 'i1', received_qty: base }], error: null }).then(resolve);
+        },
+      };
+      return q;
+    },
+  };
+  const ok = await receiveItemQty(sinFuncion, { id: 'i1', received_qty: 0 }, 3);
+  assert.equal(ok.received_qty, 9, '4 + 2 de la otra persona + 3 de ahora');
+  assert.equal(updates.length, 2, 'el primer intento no pisó y se reintentó');
 });

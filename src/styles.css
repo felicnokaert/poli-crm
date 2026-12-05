@@ -4034,6 +4034,11 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .cobros-head { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
 .recibos-nativo .cobros-tabs { flex: 1 1 auto; flex-wrap: wrap; gap: 2px; min-width: 0; }
 .recibos-nativo .cobros-tabs button { white-space: nowrap; min-height: 40px; }
+.recibos-nativo .cobros-grupos { flex: 0 1 auto; gap: 2px; min-width: 0; }
+.recibos-nativo .cobros-grupos button { white-space: nowrap; min-height: 40px; font-weight: 700; }
+.recibos-nativo .cobros-head + .cobros-tabs { margin: 8px 0 12px; font-size: .92em; }
+.recibos-nativo .cobros-head .cobros-ayuda { margin-left: auto; }
+.cobros-otro-lugar { margin: 0 0 10px; }
 .cobros-ayuda { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-top: 8px; border-radius: 50%; color: var(--color-text-mid, #555); background: var(--color-bg-soft, #f6f6f7); }
 .cobros-ayuda:hover { color: var(--brand-red, #ed1c24); }
 .cobros-sub { width: fit-content; max-width: 100%; }

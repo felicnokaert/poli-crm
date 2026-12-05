@@ -251,3 +251,22 @@ test('cobros: las pestañas son los submódulos y ya no hay links a PoliRecibos'
   assert.deepEqual(COBROS_TABS.map(([, t]) => t), SUBMODULES.recibos);
   assert.ok(!SUBMODULES.recibos.includes('Accesos a PoliRecibos'));
 });
+
+test('cobros (05/12): recibo guardado a medias (el pago siguió «confirmado") se completa al reintentar', async () => {
+  const pagos = [{ id: 'p1', unidad_id: 'u', cliente_id: 'c' }];
+  const db = fakeDb((q) => {
+    if (q.table === 'recibos' && op(q, 'select')) return { data: [{ id: 'r9', nro_recibo: '0006-9' }], error: null };
+    if (q.table === 'pagos' && op(q, 'select')) return { data: [{ id: 'p1', estado: 'confirmado' }], error: null };
+    return { data: null, error: null };
+  });
+  const r = await marcarReciboEmitido(db, { pagos, nro: '0006-9', importe: 10 });
+  assert.equal(r.ok, true);
+  assert.equal(r.completado, true);
+  assert.equal(r.reciboId, 'r9');
+  const upd = db.calls.find((q) => q.table === 'pagos' && op(q, 'update'));
+  assert.equal(op(upd, 'update')[1].estado, 'recibo_emitido');
+  assert.equal(db.calls.some((q) => q.table === 'recibos' && op(q, 'insert')), false, 'no crea un segundo recibo');
+  // Con otro número escrito, avisa cuál quedó.
+  const otro = await marcarReciboEmitido(db, { pagos, nro: '0006-10', importe: 10 });
+  assert.match(otro.aviso, /0006-9/);
+});

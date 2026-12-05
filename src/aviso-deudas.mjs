@@ -46,8 +46,9 @@ export function clientSellerKeys(client = {}, cuit = '') {
   return keys;
 }
 
-/** Mail del comercial de un número de vendedor (solo si cuenta como vendedor). directory = sellerDirectory (gerencia-model). */
-function sellerOf(id, directory) {
+/** Mail del comercial de un número de vendedor (solo si cuenta como vendedor). directory = sellerDirectory (gerencia-model).
+ *  5/12: exportada para que Ventas → Deudores reparta con la MISMA regla (src/seller-balances.mjs withOwners). */
+export function sellerOf(id, directory) {
   if (!id || NO_COMERCIALES.has(String(id))) return null;
   const entry = directory?.get?.(String(id));
   return entry && entry.isSeller !== false && entry.email ? { email: entry.email.toLowerCase(), name: entry.name || entry.email.split('@')[0] } : null;

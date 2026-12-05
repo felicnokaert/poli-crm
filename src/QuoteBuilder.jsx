@@ -13,6 +13,8 @@ import QtyInput from "./QtyInput.jsx";
 import { FrenoAviso } from "./CobranzaReclamos.jsx";
 import { quoteContact, quoteMailLink, quoteMessage, quoteWhatsappLink } from "./quote-send.mjs";
 import { COMPANIES, POINTS_OF_SALE, companyLabel } from "./billing-view.mjs";
+import { mostradorFromQuote, quoteMarker } from "./quote-to-mostrador.mjs";
+import { createOrder, findOrderFromQuote } from "./mostrador-store.js";
 
 // Poliplast App (26/11): el cotizador adentro de la app, con el diseño de la app. Lee el catálogo y las listas de
 // precios de siempre (en USD), muestra de referencia el precio en Mercado Libre y Shopify por SKU, avisa el mínimo
@@ -53,7 +55,7 @@ export async function loadLineData(supabase, variant, lists) {
   return { rows: entry?.rows || [], photo: photo.data?.[0]?.url || "", refs: channelRefs(variant.sku, { mlItems: ml.data || [], shopVariants: shop.data || [] }) };
 }
 
-export function QuoteBuilder({ supabase, userId = "", clients = [], initialClient = null, sellerName = "", onQuoted = null, onFollowUp = null, onCloseFollowUp = null, isAdmin = false, who = "", onOpenClient = null }) {
+export function QuoteBuilder({ supabase, userId = "", clients = [], initialClient = null, sellerName = "", onQuoted = null, onFollowUp = null, onCloseFollowUp = null, isAdmin = false, who = "", onOpenClient = null, canMostrador = false, onOpenMostrador = null }) {
   const [screen, setScreen] = useState("historial"); // 01/12 (Felipe): la pantalla principal es el historial
   const [saved, setSaved] = useState(null); // { id, number, status, cbCompany, cbNumber }
   const [cbInput, setCbInput] = useState("");
@@ -322,6 +324,25 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
     finally { setBusy(false); }
   };
   const startNew = () => { setLines([]); setSaved(null); setClient(""); setPickedCuit(""); setPickedExtra({}); setUnit(""); setPv(""); setUnitFrom(""); setCbInput(""); setCbFound(null); setMessage(""); setScreen("nueva"); };
+  // 5/12 (testeo de Felipe): «Mandar al depósito (Mostrador)» desde un presupuesto guardado. Crea el pedido de Vender →
+  // Mostrador con el cliente, CUIT, teléfono, renglones (precio del presupuesto) y la condición de pago. No toca Contabilium.
+  const [mostradorOrder, setMostradorOrder] = useState(null);
+  const sendToMostrador = async () => {
+    if (!saved?.id || !supabase) return;
+    const { order, missing, withoutPrice } = mostradorFromQuote({ number: saved.number, client, cuit: chosenCuit, phone: contact.phone, mode, payment, lines: priced, seller: sellerName || who });
+    if (missing.length) { setMessage(`Para mandarlo al depósito falta ${missing.join(" y ")}.`); return; }
+    const already = await findOrderFromQuote(supabase, quoteMarker(saved.number));
+    const ask = already
+      ? `Este presupuesto ya se mandó al depósito (pedido N.º ${already.numero}). ¿Mandar otro pedido igual?`
+      : `¿Mandar el presupuesto ${saved.number} al depósito de ${order.deposito} como pedido de Mostrador?${withoutPrice ? ` Ojo: ${withoutPrice} producto(s) van sin precio.` : ""}`;
+    if (!window.confirm(ask)) return;
+    setBusy(true);
+    const result = await createOrder(supabase, order, sellerName || who);
+    setBusy(false);
+    if (result.error) { setMessage(`No se pudo mandar al depósito: ${result.error}`); return; }
+    setMostradorOrder(result.order);
+    setMessage(`Listo: pedido N.º ${result.order?.numero ?? ""} enviado al depósito (${order.deposito}). Lo seguís en Vender → Mostrador.`);
+  };
   const markQuoted = () => {
     const found = clients.find((item) => plain(item.company) === plain(client));
     if (!found || !onQuoted) { setMessage("Para marcar «Coticé hoy», elegí un cliente de tu cartera."); return; }
@@ -385,6 +406,8 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
                 <button type="button" className="secondary" onClick={keepCbNumber}>Guardar</button>
               </span>
             </label>
+            {canMostrador ? <button type="button" className="secondary" disabled={busy || !priced.length} onClick={sendToMostrador} title="Crea el pedido para el depósito con estos productos y precios">Mandar al depósito (Mostrador)</button> : null}
+            {mostradorOrder && onOpenMostrador ? <button type="button" className="link-button" onClick={onOpenMostrador}>Ver el pedido en Mostrador</button> : null}
             <button type="button" className="danger-link quote-delete" disabled={busy || Boolean(saved.cbNumber && cbFound)} title={saved.cbNumber && cbFound ? "Ya está en Contabilium" : ""} onClick={removeQuote}><Trash2 size={14} /> Borrar presupuesto</button>
           </div>
           {saved.cbNumber && <p className={`small quote-cb-state ${cbFound ? "is-both" : ""}`}>{cbFound ? `Está en la app y en Contabilium (N.º ${saved.cbNumber}).` : cbFound === false ? `N.º ${saved.cbNumber} cargado; todavía no aparece en la copia de Contabilium.` : `N.º ${saved.cbNumber} cargado.`}</p>}

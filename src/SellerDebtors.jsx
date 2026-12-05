@@ -6,7 +6,11 @@ import { ExternalLink, Search } from "lucide-react";
 import { arToday } from "./ar-date.mjs";
 import { COMPANIES, companyLabel, money } from "./billing-view.mjs";
 import { STALE_DAYS, clientBalances, formatCuit, plural } from "./client-balances.mjs";
-import { NO_SELLER, SELLER_AGING, fichaFinder, itemUsd, sellerDebtors, sellerIdsFor, sellerName, sellerSummary } from "./seller-balances.mjs";
+import { NO_SELLER, SELLER_AGING, fichaFinder, itemUsd, ownersOf, sellerDebtors, sellerIdsFor, sellerName, sellerSummary, withOwners } from "./seller-balances.mjs";
+import { sellerDirectory } from "./gerencia-model.mjs";
+import { assignmentsMap } from "./gerencia-vendedores.mjs";
+import { loadClientSellers } from "./gerencia-data.js";
+import { loadSellerConfig } from "./my-sales-data.js";
 import { NIVELES, cobranzaState, gestionKey, groupGestiones } from "./cobranza-reclamos.mjs";
 import { loadGestiones } from "./cobranza-data.js";
 import { NivelChip, ReclamoPanel } from "./CobranzaReclamos.jsx";
@@ -43,7 +47,7 @@ function DebtorDetail({ row, cuit, payment, fichaId, contact, sender, names, sho
               <td data-label="Comprobante"><strong>{item.tipo}</strong> {item.numero}{item.notes.length ? <small className="balance-note">{item.notes.join(" · ")}</small> : null}{item.stale ? <small className="balance-note warn">Saldo leído el {shortDate(item.syncedAt)}: puede estar cobrado</small> : null}</td>
               <td data-label="Fecha" className="small">{shortDate(item.fecha)}</td>
               <td data-label="Días" className={`num${item.days > 60 ? " billing-due" : ""}`}>{item.days}</td>
-              {showSeller ? <td data-label="Comercial" className="small">{sellerName(item.vendedor || NO_SELLER, names)}</td> : null}
+              {showSeller ? <td data-label="Comercial" className="small">{ownersOf(item).map((id) => sellerName(id, names)).join(", ")}{item.via === "ficha" ? <small className="muted"> · por la ficha (facturó {sellerName(item.vendedor || NO_SELLER, names)})</small> : null}</td> : null}
               <td data-label="Pendiente" className="num"><strong>{itemUsd(item) === null ? "sin dólar" : money(itemUsd(item), "USD")}</strong></td>
             </tr>
           ))}
@@ -63,6 +67,8 @@ export default function SellerDebtors({ supabase = null, email = "", fullName = 
   const today = arToday();
   const [state, setState] = useState({ rows: [], loading: true, error: "" });
   const [sellerInfo, setSellerInfo] = useState({ names: {}, emails: {} });
+  // 5/12: quién es comercial y el/los vendedor/es de la ficha de cada cliente (misma regla que el aviso quincenal).
+  const [owners, setOwners] = useState({ overrides: {}, assignments: [], cuits: new Map() });
   const [cuits, setCuits] = useState(null);
   const [payments, setPayments] = useState(() => new Map());
   const [seller, setSeller] = useState(seeAll ? null : MINE); // null = todavía no se eligió
@@ -97,7 +103,26 @@ export default function SellerDebtors({ supabase = null, email = "", fullName = 
     })();
     return () => { alive = false; };
   }, [supabase]);
-  const balances = useMemo(() => clientBalances(state.rows, { today }), [state.rows, today]);
+  const rawBalances = useMemo(() => clientBalances(state.rows, { today }), [state.rows, today]);
+  // CUIT de todos los que deben (para las claves «cuit:<11>» de la ficha) y los vendedores de la ficha.
+  useEffect(() => {
+    let alive = true;
+    if (!supabase || state.loading) return undefined;
+    (async () => {
+      const owing = rawBalances.clients.filter((client) => (client.items || []).some((item) => !item.credit && item.pendiente > 0 && !item.ml));
+      const [conf, assigned, cuitMap] = await Promise.all([
+        loadSellerConfig(supabase),
+        loadClientSellers(supabase),
+        owing.length ? loadSaldoCuits(supabase, owing).catch(() => new Map()) : Promise.resolve(new Map()),
+      ]);
+      if (alive) setOwners({ overrides: conf.overrides || {}, assignments: assigned.rows || [], cuits: cuitMap });
+    })();
+    return () => { alive = false; };
+  }, [supabase, state.loading, rawBalances]);
+  const balances = useMemo(() => {
+    const directory = sellerDirectory({ names: sellerInfo.names, emails: sellerInfo.emails, overrides: owners.overrides });
+    return { ...rawBalances, clients: withOwners(rawBalances.clients, { directory, assignments: assignmentsMap(owners.assignments), cuits: owners.cuits }) };
+  }, [rawBalances, sellerInfo, owners]);
   const myIds = useMemo(() => sellerIdsFor(email, { ...sellerInfo, fullName }), [email, sellerInfo, fullName]);
   const summary = useMemo(() => (seeAll ? sellerSummary(balances.clients, sellerInfo.names) : []), [seeAll, balances, sellerInfo]);
   // Administradores, Gerencia y Jefe de ventas arrancan en «los míos» si tienen número de vendedor; si no, en todos.
@@ -137,7 +162,7 @@ export default function SellerDebtors({ supabase = null, email = "", fullName = 
   return (
     <section className="panel debtors">
       <div className="panel-head"><div><span className="eyebrow">Datos de Contabilium</span><h2>{seeAll ? "Deudores por comercial" : "Mis deudores"}</h2></div></div>
-      <p className="muted small">Clientes que deben comprobantes {seeAll ? "de cada comercial" : "hechos a tu nombre"} en Contabilium (facturas, notas de débito y COT), ya descontadas sus notas de crédito y pagos de más: es la misma cuenta que Facturación → Saldos. Todo en dólares: lo facturado en pesos se pasa al dólar de cada comprobante. Lo de Mercado Libre no cuenta. Tocá un cliente para ver qué debe, copiar el reclamo para WhatsApp y anotar qué respondió (la app no envía nada). El tono sube solo: ameno al principio; más firme si pasan los 30 días, si se reclamó varias veces o si no cumplió lo que prometió.</p>
+      <p className="muted small">Clientes que deben comprobantes {seeAll ? "de cada comercial" : "tuyos"} en Contabilium (facturas, notas de débito y COT), ya descontadas sus notas de crédito y pagos de más: es la misma cuenta que Facturación → Saldos. De quién es cada deuda: del comercial que figura en el comprobante; si lo facturó alguien que no es comercial (por ejemplo POLIOCHO 0003) o salió sin vendedor, del comercial cargado en la ficha del cliente (la misma regla que el aviso cada 15 días). Todo en dólares: lo facturado en pesos se pasa al dólar de cada comprobante. Lo de Mercado Libre no cuenta. Tocá un cliente para ver qué debe, copiar el reclamo para WhatsApp y anotar qué respondió (la app no envía nada). El tono sube solo: ameno al principio; más firme si pasan los 30 días, si se reclamó varias veces o si no cumplió lo que prometió.</p>
       <SaldosCorteNote />
       {seeAll ? (
         <div className="billing-filters">

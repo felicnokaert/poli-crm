@@ -14,6 +14,7 @@
 import { kindOf, currencyOf } from './billing-view.mjs';
 import { isDraftComprobante } from './contabilium-draft.mjs';
 import { cleanCompromisos, proximaFecha, tipoLabel } from './tesoreria-inversiones.mjs';
+import { CATEGORIAS_BASE, slugCategoria } from './gastos.mjs';
 
 export const PROYECCION_KEY = 'caja-proyeccion-historial';
 export const SEMANAS = 13;
@@ -24,7 +25,7 @@ export const HISTORIAL_MAX = 26;
  *  `synced_at` dice casi el día del cobro. El 02-03/12 se pusieron al día cientos de saldos viejos de una vez (no sirven). */
 export const CONFIABLE_DESDE = '2026-12-04';
 /** Escenario base (el que se guarda en la foto semanal): sin ventas futuras, con gastos, sin lo dudoso. */
-export const OPCIONES_BASE = Object.freeze({ ventas: false, gastos: true, dudoso: false });
+export const OPCIONES_BASE = Object.freeze({ ventas: false, gastos: true, dudoso: false, grupo: '' });
 export const MONEDAS = ['ARS', 'USD'];
 
 export const ORIGENES = {
@@ -36,8 +37,19 @@ export const ORIGENES = {
   diferidos: 'Cheques propios y pagos diferidos',
   ordenes: 'Órdenes de compra',
   manual: 'Compromisos cargados a mano',
+  sueldos: 'Sueldos y cargas (estimado de RRHH)',
   gastos: 'Gastos habituales',
 };
+
+/** Grupos de caja para ver la proyección por caja (los mismos de Tesorería) + lo que no tiene caja asignada. */
+export const SIN_CAJA = 'sin-caja';
+export const GRUPOS_PROYECCION = [
+  { id: '', label: 'Todas las cajas' },
+  { id: 'empresas', label: 'Cajas de las empresas' },
+  { id: 'mostrador', label: 'Mostrador Mar del Plata' },
+  { id: 'bancos', label: 'Bancos' },
+  { id: SIN_CAJA, label: 'Sin caja asignada' },
+];
 
 const DAY = 86400000;
 const MIN = 0.5;
@@ -148,10 +160,10 @@ export function eventosCheques(cheques = [], today = '') {
 }
 
 /** Cheques propios y pagos diferidos: salidas de caja fechadas después de hoy (cajas propias). monedaDe = caja → moneda. */
-export function eventosDiferidos(movimientos = [], monedaDe = new Map(), today = '') {
+export function eventosDiferidos(movimientos = [], monedaDe = new Map(), today = '', grupoDeCaja = new Map()) {
   return movimientos
     .filter((m) => monedaDe.has(m.caja_id) && m.fecha > today && Number(m.importe) < -MIN)
-    .map((m) => ({ origen: 'diferidos', fecha: m.fecha, monto: r2(Math.abs(Number(m.importe))), moneda: cur(monedaDe.get(m.caja_id)), texto: [m.concepto === 'pago_proveedor' ? 'Pago a proveedor' : m.concepto, m.contraparte || m.descripcion].filter(Boolean).join(' · ') || 'Pago diferido' }));
+    .map((m) => ({ origen: 'diferidos', fecha: m.fecha, monto: r2(Math.abs(Number(m.importe))), moneda: cur(monedaDe.get(m.caja_id)), grupo: grupoDeCaja.get(m.caja_id) || '', caja: m.caja_id, texto: [m.concepto === 'pago_proveedor' ? 'Pago a proveedor' : m.concepto, m.contraparte || m.descripcion].filter(Boolean).join(' · ') || 'Pago diferido' }));
 }
 
 const ESTADOS_ORDEN = new Set(['pedida', 'en_camino', 'recibida_parcial', 'recibida']);
@@ -172,16 +184,20 @@ export function eventosOrdenes(ordenes = [], items = [], today = '') {
   return { eventos, sinCosto };
 }
 
-/** Compromisos cargados a mano: en su fecha (los mensuales se repiten hasta el final); sin fecha o vencidos, hoy. */
-export function eventosManuales(manuales = [], today = '', hasta = '') {
+/** Compromisos cargados a mano: en su fecha (los mensuales se repiten hasta el final); sin fecha o vencidos, hoy.
+ *  Cada uno sale de la caja que tenga asignada (grupoDeCaja: id de caja → grupo). excluirTipos: tipos que la app ya
+ *  calcula sola (p. ej. 'sueldos' cuando RRHH tiene la escala cargada) y no se cuentan dos veces. */
+export function eventosManuales(manuales = [], today = '', hasta = '', { grupoDeCaja = new Map(), excluirTipos = new Set() } = {}) {
   const out = [];
   for (const c of cleanCompromisos(manuales)) {
+    if (excluirTipos.has(c.tipo)) continue;
     const texto = `${tipoLabel(c.tipo)}: ${c.concepto}`;
+    const extra = { grupo: c.caja ? grupoDeCaja.get(c.caja) || '' : '', caja: c.caja || '' };
     if (c.repite === 'mensual' && c.fecha) {
       let fecha = proximaFecha(c, today);
       const dia = Number(c.fecha.slice(8, 10));
       for (let i = 0; i < 6 && fecha && fecha <= hasta; i += 1) {
-        out.push({ origen: 'manual', fecha, monto: c.monto, moneda: c.moneda, texto });
+        out.push({ origen: 'manual', fecha, monto: c.monto, moneda: c.moneda, texto, ...extra });
         const [y, m] = fecha.split('-').map(Number);
         const ny = m === 12 ? y + 1 : y; const nm = m === 12 ? 1 : m + 1;
         const last = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
@@ -191,9 +207,46 @@ export function eventosManuales(manuales = [], today = '', hasta = '') {
     }
     const fecha = c.fecha && c.fecha > today ? c.fecha : today;
     if (hasta && fecha > hasta) continue;
-    out.push({ origen: 'manual', fecha, monto: c.monto, moneda: c.moneda, texto: `${texto}${c.fecha ? '' : ' (sin fecha)'}` });
+    out.push({ origen: 'manual', fecha, monto: c.monto, moneda: c.moneda, texto: `${texto}${c.fecha ? '' : ' (sin fecha)'}`, ...extra });
   }
   return out;
+}
+
+const plainText = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Qué tipo de compromiso cubre qué categoría de gasto cuando no la eligieron a mano. */
+const TIPO_CATEGORIA = { sueldos: 'sueldos', impuestos: 'impuestos', alquiler: 'alquiler' };
+/** Palabras del concepto que dicen la categoría («Edenor» no: solo lo que nombra la categoría). */
+const PALABRAS_CATEGORIA = [
+  ['luz', /\b(luz|edenor|edesur|edea|electricidad)\b/], ['gas', /\b(gas|metrogas|camuzzi|naturgy)\b/], ['agua', /\b(agua|aysa|absa|osse)\b/],
+  ['alquiler', /\balquiler/], ['servicios', /\b(internet|telefono|telefonia|celular|fibertel|telecentro)\b/],
+  ['combustible', /\b(nafta|combustible|gasoil)\b/], ['sueldos', /\b(sueldo|sueldos|aguinaldo|cargas sociales|931)\b/],
+  ['impuestos', /\b(impuesto|impuestos|iibb|ingresos brutos|ganancias|iva|arca|afip|tasa|abl|municipal)\b/],
+  ['publicidad', /\b(publicidad|anuncios|ads)\b/], ['mantenimiento', /\bmantenimiento\b/],
+];
+
+/** Categoría de gasto que cubre un compromiso: la elegida a mano; si no, la del tipo o la que nombra el concepto. */
+export function categoriaDeCompromiso(c = {}) {
+  if (c.categoria) return slugCategoria(c.categoria);
+  const text = plainText(c.concepto);
+  for (const [id, re] of PALABRAS_CATEGORIA) if (re.test(text)) return id;
+  return TIPO_CATEGORIA[c.tipo] || '';
+}
+
+const nombreCategoria = (id, categorias = CATEGORIAS_BASE) => categorias.find((cat) => cat.id === id)?.nombre || id;
+
+/**
+ * Categorías de gasto que NO van en el ritmo de gastos porque ya entran por otro lado (compromisos cargados a mano con esa
+ * categoría o sueldos calculados por RRHH). Así no se cuentan dos veces. Devuelve Map categoría → motivo.
+ */
+export function categoriasCubiertas(manuales = [], { sueldosAuto = false, categorias = CATEGORIAS_BASE } = {}) {
+  const out = new Map();
+  if (sueldosAuto) out.set('sueldos', 'los calcula RRHH (sueldos y cargas)');
+  for (const c of cleanCompromisos(manuales)) {
+    if (sueldosAuto && c.tipo === 'sueldos') continue;
+    const cat = categoriaDeCompromiso(c);
+    if (cat && !out.has(cat)) out.set(cat, `está cargado como compromiso («${c.concepto}»)`);
+  }
+  return new Map([...out].map(([id, motivo]) => [id, { id, nombre: nombreCategoria(id, categorias), motivo }]));
 }
 
 /** Ventas por semana al ritmo de las últimas 8 semanas (con IVA: es la plata que entra), sin Mercado Libre ni borradores;
@@ -213,28 +266,53 @@ export function ritmoVentas(rows = [], today = '', dias = 56) {
   return { ARS: r2(Math.max(0, total.ARS) / semanas), USD: r2(Math.max(0, total.USD) / semanas) };
 }
 
-/** Gastos por semana al ritmo de las últimas 12 semanas (tabla gastos, sin anulados). Sin gastos cargados, 0. */
-export function ritmoGastos(gastos = [], today = '', dias = 84) {
+/**
+ * Gastos por semana al ritmo de las últimas 12 semanas (tabla gastos, sin anulados), por moneda, CAJA de la que salen y
+ * categoría. grupoDeNombre: nombre de caja (sin acentos, minúsculas) → grupo (empresas, mostrador, bancos); un gasto sin
+ * caja o con una caja desconocida va a «Sin caja asignada». excluir: categorías cubiertas por otro lado (no se cuentan).
+ * Devuelve totales por moneda (sin lo excluido), las líneas por caja y categoría, y lo que se dejó afuera.
+ */
+export function ritmoGastos(gastos = [], today = '', dias = 84, { grupoDeNombre = new Map(), excluir = new Map() } = {}) {
   const desde = addDays(today, -dias);
+  const semanas = dias / 7;
   const total = zero(); let n = 0;
+  const lineas = new Map(); const excluidos = new Map();
   for (const g of gastos) {
     if (g.anulado || dayOf(g.fecha) < desde || dayOf(g.fecha) > today) continue;
-    total[cur(g.moneda)] += Math.abs(Number(g.total) || 0); n += 1;
+    const moneda = cur(g.moneda); const monto = Math.abs(Number(g.total) || 0);
+    const categoria = slugCategoria(g.categoria || '') || 'varios';
+    if (excluir.has(categoria)) {
+      const e = excluidos.get(categoria) || { ...excluir.get(categoria), ARS: 0, USD: 0 };
+      e[moneda] = r2(e[moneda] + monto / semanas); excluidos.set(categoria, e);
+      continue;
+    }
+    total[moneda] += monto; n += 1;
+    const grupo = grupoDeNombre.get(plainText(g.caja).trim()) || SIN_CAJA;
+    const key = `${moneda}|${grupo}|${categoria}`;
+    const linea = lineas.get(key) || { moneda, grupo, categoria, monto: 0 };
+    linea.monto += monto / semanas; lineas.set(key, linea);
   }
-  const semanas = dias / 7;
-  return { ARS: r2(total.ARS / semanas), USD: r2(total.USD / semanas), cantidad: n };
+  return {
+    ARS: r2(total.ARS / semanas), USD: r2(total.USD / semanas), cantidad: n,
+    lineas: [...lineas.values()].map((l) => ({ ...l, monto: r2(l.monto) })).filter((l) => l.monto > 0),
+    excluidos: [...excluidos.values()],
+  };
 }
 
-const SALIDAS = new Set(['diferidos', 'ordenes', 'manual', 'gastos']);
+const SALIDAS = new Set(['diferidos', 'ordenes', 'manual', 'sueldos', 'gastos']);
 export const esSalida = (origen) => SALIDAS.has(origen);
 
 /**
- * Proyección. input = { today, saldoInicial: {ARS, USD} | null, eventos: [{origen, fecha, monto (>0), moneda, texto}],
- * ventasSemana: {ARS, USD}, gastosSemana: {ARS, USD}, demoraVentas: días }. opciones = { ventas, gastos, dudoso }.
+ * Proyección. input = { today, saldoInicial: {ARS, USD} | null, saldoPorGrupo: {grupo: {ARS, USD}}, eventos: [{origen,
+ * fecha, monto (>0), moneda, texto, grupo?}], ventasSemana: {ARS, USD}, gastosSemana: {ARS, USD} o [{moneda, grupo,
+ * categoria, monto}], demoraVentas: días }. opciones = { ventas, gastos, dudoso, grupo }. Con `grupo` ('' = todas) se
+ * proyecta solo esa caja: su saldo de hoy y lo que entra o sale por ella (lo que no tiene caja va en «Sin caja asignada»).
  * Devuelve por moneda las 13 semanas { n, desde, hasta, entra, sale, saldo, inicial, lineas } y la primera en rojo.
  */
 export function proyectarCaja(input = {}, opciones = OPCIONES_BASE) {
   const opt = { ...OPCIONES_BASE, ...(opciones || {}) };
+  const grupo = opt.grupo || '';
+  const enGrupo = (event) => !grupo || (event.grupo || SIN_CAJA) === grupo;
   const today = input.today;
   const semanas = semanasDesde(today);
   const hasta = semanas[semanas.length - 1].hasta;
@@ -243,13 +321,17 @@ export function proyectarCaja(input = {}, opciones = OPCIONES_BASE) {
     if (fecha > hasta) return -1;
     return Math.floor(diasEntre(semanas[0].desde, fecha) / 7);
   };
+  const saldoDe = (moneda) => (grupo ? Number(input.saldoPorGrupo?.[grupo]?.[moneda]) || 0 : Number(input.saldoInicial?.[moneda]) || 0);
+  const lineasGastos = Array.isArray(input.gastosSemana)
+    ? input.gastosSemana
+    : MONEDAS.map((moneda) => ({ moneda, grupo: '', categoria: '', monto: Number(input.gastosSemana?.[moneda]) || 0 }));
   const out = {};
   const lag = Math.max(0, Math.ceil((Number(input.demoraVentas) || DIAS_SIN_HISTORIA) / 7));
   let fuera = 0;
   for (const moneda of MONEDAS) {
     const filas = semanas.map((s) => ({ ...s, entra: 0, sale: 0, inicial: 0, saldo: 0, lineas: [] }));
     for (const event of input.eventos || []) {
-      if (cur(event.moneda) !== moneda || !(Number(event.monto) > 0)) continue;
+      if (cur(event.moneda) !== moneda || !(Number(event.monto) > 0) || !enGrupo(event)) continue;
       if (event.origen === 'dudoso' && !opt.dudoso) continue;
       const i = indexOf(event.fecha);
       if (i < 0) { fuera += 1; continue; }
@@ -257,13 +339,14 @@ export function proyectarCaja(input = {}, opciones = OPCIONES_BASE) {
       if (esSalida(event.origen)) fila.sale += Number(event.monto); else fila.entra += Number(event.monto);
       fila.lineas.push(event);
     }
-    const ventas = Number(input.ventasSemana?.[moneda]) || 0;
-    const gastos = Number(input.gastosSemana?.[moneda]) || 0;
+    const ventas = !grupo || grupo === SIN_CAJA ? Number(input.ventasSemana?.[moneda]) || 0 : 0;
+    const gastos = lineasGastos.filter((l) => cur(l.moneda) === moneda && Number(l.monto) > 0 && (!grupo || (l.grupo || SIN_CAJA) === grupo));
+    const gastoSemana = gastos.reduce((sum, l) => sum + Number(l.monto), 0);
     filas.forEach((fila, i) => {
       if (opt.ventas && ventas > 0 && i >= lag) { fila.entra += ventas; fila.lineas.push({ origen: 'ventas', fecha: fila.desde, monto: ventas, moneda, texto: 'Ventas de esta semana al ritmo de las últimas 8 (se cobran con la demora habitual)' }); }
-      if (opt.gastos && gastos > 0) { fila.sale += gastos; fila.lineas.push({ origen: 'gastos', fecha: fila.desde, monto: gastos, moneda, texto: 'Gastos al ritmo de las últimas 12 semanas' }); }
+      if (opt.gastos && gastoSemana > 0) { fila.sale += gastoSemana; fila.lineas.push({ origen: 'gastos', fecha: fila.desde, monto: r2(gastoSemana), moneda, texto: 'Gastos al ritmo de las últimas 12 semanas' }); }
     });
-    let saldo = Number(input.saldoInicial?.[moneda]) || 0;
+    let saldo = saldoDe(moneda);
     for (const fila of filas) {
       fila.inicial = r2(saldo);
       fila.entra = r2(fila.entra); fila.sale = r2(fila.sale);
@@ -275,13 +358,13 @@ export function proyectarCaja(input = {}, opciones = OPCIONES_BASE) {
     out[moneda] = {
       semanas: filas, rojo: rojo ? { n: rojo.n, desde: rojo.desde, saldo: rojo.saldo } : null,
       entra: r2(filas.reduce((s, f) => s + f.entra, 0)), sale: r2(filas.reduce((s, f) => s + f.sale, 0)), final: saldo,
-      inicial: r2(Number(input.saldoInicial?.[moneda]) || 0),
-      hayMovimiento: filas.some((f) => f.entra || f.sale) || Boolean(input.saldoInicial?.[moneda]),
+      inicial: r2(saldoDe(moneda)),
+      hayMovimiento: filas.some((f) => f.entra || f.sale) || Boolean(saldoDe(moneda)),
     };
   }
   const dudoso = zero();
-  for (const event of input.eventos || []) if (event.origen === 'dudoso') dudoso[cur(event.moneda)] += Number(event.monto) || 0;
-  return { today, desde: semanas[0].desde, hasta, ...out, dudoso: { ARS: r2(dudoso.ARS), USD: r2(dudoso.USD) }, fuera, sinSaldo: !input.saldoInicial, opciones: opt, lagVentas: lag };
+  for (const event of input.eventos || []) if (event.origen === 'dudoso' && enGrupo(event)) dudoso[cur(event.moneda)] += Number(event.monto) || 0;
+  return { today, desde: semanas[0].desde, hasta, ...out, dudoso: { ARS: r2(dudoso.ARS), USD: r2(dudoso.USD) }, fuera, sinSaldo: !input.saldoInicial, opciones: opt, lagVentas: lag, grupo };
 }
 
 const ddmm = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');

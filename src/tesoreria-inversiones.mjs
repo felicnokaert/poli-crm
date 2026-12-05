@@ -54,6 +54,9 @@ export function cleanCompromisos(list = []) {
       fecha: DATE.test(String(raw?.fecha || '')) ? raw.fecha : '',
       repite: raw?.repite === 'mensual' ? 'mensual' : '',
       nota: clip(raw?.nota, 200),
+      // 07/12: de qué caja sale (id de recibos.cajas) y qué categoría de gasto cubre (para no contarlo dos veces).
+      caja: /^[a-z0-9-]{1,60}$/i.test(String(raw?.caja || '')) ? String(raw.caja) : '',
+      categoria: /^[a-z0-9-]{1,40}$/.test(String(raw?.categoria || '')) ? String(raw.categoria) : '',
     });
     if (out.length >= 40) break;
   }

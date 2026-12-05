@@ -7,6 +7,7 @@ import { loadJsxModule } from './helpers/load-jsx.mjs';
 import {
   OPCIONES_BASE, PROYECCION_KEY, aciertos, diasDePago, entradasDeClientes, eventosCheques, eventosDiferidos, eventosManuales,
   eventosOrdenes, fotoDe, lunes, proyectarCaja, ritmoGastos, ritmoVentas, semanasDesde, sumarFoto, textoRojo,
+  categoriasCubiertas, categoriaDeCompromiso, SIN_CAJA,
 } from '../src/caja-proyeccion.mjs';
 import { clientBalances } from '../src/client-balances.mjs';
 import { cajaProyeccionAdmin, loadProyeccion } from '../lib/caja-proyeccion.mjs';
@@ -116,7 +117,9 @@ test('cheques, diferidos, órdenes, compromisos y ritmos', () => {
     { tipo: 'FCE', numero: '5', fecha: '2026-12-01', total: 80, moneda: '12756' },
   ], TODAY);
   assert.deepEqual(ventas, { ARS: 100, USD: 10 });
-  assert.deepEqual(ritmoGastos([{ fecha: '2026-12-01', moneda: 'ARS', total: 1200 }, { fecha: '2026-12-01', moneda: 'ARS', total: 999, anulado: true }], TODAY), { ARS: 100, USD: 0, cantidad: 1 });
+  const gastos = ritmoGastos([{ fecha: '2026-12-01', moneda: 'ARS', total: 1200 }, { fecha: '2026-12-01', moneda: 'ARS', total: 999, anulado: true }], TODAY);
+  assert.deepEqual({ ARS: gastos.ARS, USD: gastos.USD, cantidad: gastos.cantidad }, { ARS: 100, USD: 0, cantidad: 1 });
+  assert.deepEqual(gastos.lineas, [{ moneda: 'ARS', grupo: 'sin-caja', categoria: 'varios', monto: 100 }]);
 });
 
 test('proyección: monedas separadas, opciones y primera semana en rojo', () => {
@@ -170,6 +173,58 @@ test('foto semanal y «qué tan bien acertamos»', () => {
   assert.deepEqual(aciertos([], null), { filas: [], resumen: [] });
 });
 
+test('gastos por caja y categoría; lo que ya es compromiso o lo calcula RRHH no se cuenta dos veces', () => {
+  const manuales = [
+    { concepto: 'Alquiler depósito VD', tipo: 'alquiler', monto: 100, moneda: 'ARS', fecha: '2026-12-10', repite: 'mensual', caja: 'c1' },
+    { concepto: 'Edenor', tipo: 'otro', monto: 5, moneda: 'ARS', fecha: '2026-12-20' },
+    { concepto: 'Sueldos noviembre', tipo: 'sueldos', monto: 999, moneda: 'ARS', fecha: '2026-12-01' },
+    { concepto: 'Cuota', tipo: 'credito', monto: 7, moneda: 'ARS', categoria: 'impuestos' },
+  ];
+  assert.equal(categoriaDeCompromiso({ concepto: 'Edenor', tipo: 'otro' }), 'luz');
+  assert.equal(categoriaDeCompromiso({ concepto: 'Préstamo', tipo: 'credito' }), '');
+  const cubiertas = categoriasCubiertas(manuales, { sueldosAuto: true });
+  assert.deepEqual([...cubiertas.keys()].sort(), ['alquiler', 'impuestos', 'luz', 'sueldos']);
+  assert.match(cubiertas.get('alquiler').motivo, /Alquiler depósito VD/);
+  const gastos = ritmoGastos([
+    { fecha: '2026-12-01', moneda: 'ARS', total: 1200, categoria: 'alquiler', caja: 'Caja Poliplast' },
+    { fecha: '2026-12-01', moneda: 'ARS', total: 840, categoria: 'combustible', caja: 'Caja Poliplast' },
+    { fecha: '2026-12-01', moneda: 'ARS', total: 840, categoria: 'comida', caja: 'Caja desconocida' },
+    { fecha: '2026-12-01', moneda: 'ARS', total: 8400, categoria: 'sueldos' },
+  ], TODAY, 84, { grupoDeNombre: new Map([['caja poliplast', 'empresas']]), excluir: cubiertas });
+  assert.equal(gastos.ARS, 140, 'solo combustible y comida (alquiler y sueldos ya entran por otro lado)');
+  assert.deepEqual(gastos.lineas.map((l) => [l.grupo, l.categoria, l.monto]), [['empresas', 'combustible', 70], [SIN_CAJA, 'comida', 70]]);
+  assert.deepEqual(gastos.excluidos.map((e) => [e.id, e.ARS]).sort(), [['alquiler', 100], ['sueldos', 700]]);
+  // Compromisos: salen de su caja; los de tipo sueldos no se cuentan si RRHH los calcula.
+  const ev = eventosManuales(manuales, TODAY, '2027-03-07', { grupoDeCaja: new Map([['c1', 'empresas']]), excluirTipos: new Set(['sueldos']) });
+  assert.ok(ev.every((e) => !e.texto.includes('Sueldos')));
+  assert.ok(ev.filter((e) => e.texto.includes('Alquiler')).every((e) => e.grupo === 'empresas' && e.caja === 'c1'));
+});
+
+test('proyección por caja: saldo de esa caja y solo lo que entra o sale por ella', () => {
+  const input = {
+    today: TODAY, saldoInicial: { ARS: 1000, USD: 0 }, saldoPorGrupo: { empresas: { ARS: 600, USD: 0 }, bancos: { ARS: 400, USD: 0 } },
+    eventos: [
+      { origen: 'manual', fecha: TODAY, monto: 100, moneda: 'ARS', texto: 'Alquiler', grupo: 'empresas' },
+      { origen: 'clientes', fecha: TODAY, monto: 50, moneda: 'ARS', texto: 'ALFA' },
+      { origen: 'sueldos', fecha: '2027-01-04', monto: 300, moneda: 'ARS', texto: 'Sueldos de diciembre 2026 · Grande SA (3 personas)' },
+    ],
+    gastosSemana: [{ moneda: 'ARS', grupo: 'empresas', categoria: 'combustible', monto: 10 }, { moneda: 'ARS', grupo: SIN_CAJA, categoria: 'comida', monto: 5 }],
+  };
+  const todas = proyectarCaja(input, OPCIONES_BASE);
+  assert.equal(todas.ARS.inicial, 1000);
+  assert.equal(todas.ARS.semanas[0].sale, 115);
+  assert.ok(todas.ARS.semanas[4].lineas.some((l) => l.origen === 'sueldos'), 'los sueldos salen el primer día hábil');
+  const empresas = proyectarCaja(input, { ...OPCIONES_BASE, grupo: 'empresas' });
+  assert.equal(empresas.ARS.inicial, 600);
+  assert.equal(empresas.ARS.semanas[0].sale, 110);
+  assert.equal(empresas.ARS.semanas[0].entra, 0);
+  const sinCaja = proyectarCaja(input, { ...OPCIONES_BASE, grupo: SIN_CAJA });
+  assert.equal(sinCaja.ARS.inicial, 0);
+  assert.equal(sinCaja.ARS.semanas[0].entra, 50);
+  assert.equal(sinCaja.ARS.semanas[0].sale, 5);
+  assert.equal(sinCaja.ARS.sale, 5 * 13 + 300);
+});
+
 // --- Servidor ---
 
 function fakeHttp(routes, writes = []) {
@@ -200,6 +255,28 @@ test('servidor: arma saldo inicial y eventos; tolera lecturas que fallan', async
   assert.ok(data.eventos.some((e) => e.origen === 'diferidos' && e.monto === 10 && e.moneda === 'ARS'));
   assert.ok(data.errores.some((e) => e.startsWith('gastos')));
   assert.ok(data.avisos.some((a) => a.includes('compromisos')));
+});
+
+test('servidor: los sueldos de RRHH entran como total por empresa y sacan el compromiso «Sueldos» y la categoría', async () => {
+  const sueldos = [
+    ['rrhh_sueldos_config?', [{ id: 'principal', datos: { escala: [{ categoria: 'B', remunerativo: 1000, noRemunerativo: 0 }], cargasPct: 20 } }]],
+    ['rrhh_sueldo_legajo?', ['1', '2', '3'].map((id) => ({ legajo_id: id, categoria: 'B' }))],
+    ['rrhh_legajos?', ['1', '2', '3'].map((id) => ({ id, razon_social: 'Grande SA', estado: 'activo' }))],
+    ['crm_system_status?select=detail&key=eq.tesoreria-compromisos', [{ detail: { items: [{ id: 'c-sueldo', concepto: 'Sueldos', tipo: 'sueldos', monto: 99999, moneda: 'ARS', fecha: '2027-01-05' }] } }]],
+    ['/gastos?', [{ fecha: TODAY, moneda: 'ARS', total: 8400, categoria: 'sueldos' }, { fecha: TODAY, moneda: 'ARS', total: 840, categoria: 'combustible', caja: 'Caja Poliplast' }]],
+  ];
+  const http = fakeHttp([...sueldos, ...ROUTES]);
+  const data = await loadProyeccion({ select: async (path) => (await http(`${environment.SUPABASE_URL}/rest/v1/${path}`)).json(), upsert: async () => {} }, environment, http, { today: TODAY });
+  const ev = data.eventos.filter((e) => e.origen === 'sueldos');
+  assert.ok(ev.length >= 3);
+  assert.ok(ev.every((e) => /Grande SA \(3 personas\)|Aguinaldo/.test(e.texto)));
+  assert.ok(!data.eventos.some((e) => e.origen === 'manual' && e.monto === 99999), 'el compromiso «Sueldos» no se cuenta dos veces');
+  assert.ok(data.avisos.some((a) => a.includes('«Sueldos»')));
+  assert.deepEqual(data.gastosSemana.map((l) => [l.grupo, l.categoria]), [['empresas', 'combustible']]);
+  assert.equal(data.gastosExcluidos[0].id, 'sueldos');
+  assert.equal(data.sueldos.configurada, true);
+  assert.deepEqual(data.saldoPorGrupo.empresas, { ARS: 5000, USD: 0 });
+  assert.ok(!JSON.stringify(data).includes('legajo_id'), 'nada por persona llega a Gerencia');
 });
 
 test('servidor: solo administradores y Gerencia; la foto la guarda un administrador una vez por semana', async () => {
@@ -244,6 +321,8 @@ test('pantalla: tabla por moneda, aviso de la primera semana en rojo, opciones y
   assert.match(view.container.querySelector('.caja-rojo').textContent, /La semana 1 .* queda en rojo por \$ 2\.000/);
   assert.equal(view.container.querySelectorAll('.caja-table tbody tr').length, 13);
   assert.ok(view.container.querySelector('.caja-aciertos').textContent.includes('Todavía no hay con qué comparar'));
+  assert.ok(view.container.querySelector('.caja-aciertos').textContent.includes('Cómo nos fue con lo que proyectamos'));
+  assert.ok(view.container.querySelector('.caja-proy-grupo select'));
   // Contar la deuda dudosa saca el rojo.
   const dudoso = [...view.container.querySelectorAll('.caja-proy-opts input')][2];
   fireEvent.click(dudoso);

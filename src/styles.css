@@ -4705,3 +4705,4 @@ a.cobros-link { text-decoration: none; }
 .rrhh-baja-acciones { display: flex; gap: 8px; }
 .rrhh-acciones { display: flex; flex-wrap: wrap; gap: 6px; }
 .rrhh-prenda-form { margin: 8px 0 12px; padding: 10px; border: 1px solid var(--color-border-light); border-radius: var(--radius-md); }
+.rrhh-cumples { margin: 8px 0 0; color: var(--color-text-gray); }

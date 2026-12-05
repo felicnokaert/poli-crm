@@ -3,10 +3,10 @@ import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Downlo
 import { arToday } from "./ar-date.mjs";
 import { useDialogFocus } from "./use-dialog-focus.js";
 import { AREAS, DEPOSITOS, ESTADOS_LEGAJO, MODOS_EQUIPO, UNIDADES, arbol, areaTone, cambiosMover, cambiosOrden, cambiosParaVolver, creaCirculo, enOrganigrama, foto, grupos, hermanos, inversos, jefesPosibles, layout, modoEquipo, organigramaSvg, puedeMover, raicesDe, roles, segmentoD } from "./rrhh-org.mjs";
-import { ESTADOS, contarDias, corresponden, fechaCorta, hastaPara, obligatorios, revisarPedido, saldo, superposiciones, ventana } from "./rrhh-vacaciones.mjs";
+import { ESTADOS, contarDias, corresponden, fechaCorta, hastaPara, obligatorios, periodoParaFecha, revisarPedido, saldo, superposiciones, ventana } from "./rrhh-vacaciones.mjs";
 import { RRHH_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { useFeriados, useRrhhData } from "./rrhh-data.js";
-import { BORDADOS, CATEGORIAS, FRECUENCIAS, FRECUENCIA_DEFAULT, RAZONES_SOCIALES, catalogoActivo, csvPedido, equipoDe, pedidoProveedor, prendaDe, proximaEntrega, tallesConEquipo, textoPedido, tiposDe } from "./rrhh-ropa.mjs";
+import { BORDADOS, CATEGORIAS, FRECUENCIAS, FRECUENCIA_DEFAULT, RAZONES_SOCIALES, catalogoActivo, constanciaHtml, csvPedido, equipoDe, proximosCumples, pedidoProveedor, prendaDe, proximaEntrega, tallesConEquipo, textoPedido, tiposDe } from "./rrhh-ropa.mjs";
 import { Fichero } from "./Fichero.jsx";
 import { ESTADOS_LICENCIA, TIPOS, TIPO_IDS, licenciaActual, revisarLicencia, sugerir, textoEstadoLicencia } from "./rrhh-licencias.mjs";
 
@@ -74,6 +74,7 @@ function RrhhCompleto({ supabase, email = "", demo = null, allowsTab = null, fic
   const activos = legajos.filter((item) => item.estado === "activo");
   const deVacaciones = (store.vacaciones || []).filter((item) => item.estado === "aprobada" && item.desde && item.desde <= hoy && (item.hasta || item.desde) >= hoy);
   const porAprobar = (store.vacaciones || []).filter((item) => item.estado === "pedida");
+  const cumples = proximosCumples(store.legajos || [], hoy, 30);
   const indumentariaVencida = (store.indumentaria || []).filter((item) => item.estado !== "anulada" && item.proxima && item.proxima <= hoy);
 
   if (store.status?.missing) {
@@ -104,6 +105,7 @@ function RrhhCompleto({ supabase, email = "", demo = null, allowsTab = null, fic
           <button type="button" className={porAprobar.length ? "is-alert" : ""} onClick={() => setTab("vacaciones")}><strong>{porAprobar.length}</strong><span>pedidos por aprobar</span></button>
           <button type="button" className={indumentariaVencida.length ? "is-alert" : ""} onClick={() => setTab("indumentaria")}><strong>{indumentariaVencida.length}</strong><span>ropa para entregar</span></button>
         </div>
+        {cumples.length ? <p className="rrhh-cumples small">🎂 {cumples.map((c) => `${c.nombre} ${c.faltan === 0 ? "¡hoy!" : c.fecha}`).join(" · ")}</p> : null}
       </section>
       <div className="rrhh-tabs" role="tablist" aria-label="RRHH">
         {tabs.map(({ id, label }) => {
@@ -203,7 +205,7 @@ function Personas({ legajos, licencias = [], hoy, onEdit }) {
   );
 }
 
-const BLANK = { nombre: "", nombre_completo: "", cuil: "", sector: "", puesto: "", puestos_extra: [], deposito: "", unidades: [], ingreso_real: "", ingreso_recibo: "", convenio: "CCT 797/22", reporta_a: "", email: "", estado: "activo", baja_fecha: "", baja_motivo: "", talles: {}, notas: "", razon_social: "", domicilio: "", localidad: "" };
+const BLANK = { nombre: "", nombre_completo: "", cuil: "", sector: "", puesto: "", puestos_extra: [], deposito: "", unidades: [], ingreso_real: "", ingreso_recibo: "", convenio: "CCT 797/22", reporta_a: "", email: "", estado: "activo", baja_fecha: "", baja_motivo: "", talles: {}, notas: "", razon_social: "", domicilio: "", localidad: "", fecha_nacimiento: "" };
 const COLUMNS = Object.keys(BLANK).concat(["id", "orden"]);
 
 function LegajoEditor({ legajo, legajos, catalogo = [], licencias = [], hoy = "", onClose, onSave }) {
@@ -301,6 +303,8 @@ function LegajoEditor({ legajo, legajos, catalogo = [], licencias = [], hoy = ""
           <label>Convenio<input value={form.convenio || ""} onChange={(e) => set("convenio", e.target.value)} placeholder="CCT 797/22" /></label>
           <label>CUIL (opcional)<input inputMode="numeric" value={form.cuil || ""} onChange={(e) => set("cuil", e.target.value)} placeholder="20-12345678-3" /></label>
           <label className="span-2">Razón social (empleador)<select value={form.razon_social || ""} onChange={(e) => set("razon_social", e.target.value)}><option value="">Sin elegir</option>{RAZONES_SOCIALES.map((item) => <option key={item}>{item}</option>)}</select></label>
+          <label>Fecha de nacimiento<input type="date" value={form.fecha_nacimiento || ""} onChange={(e) => set("fecha_nacimiento", e.target.value)} /></label>
+          <span />
           <label className="span-2">Domicilio real<input value={form.domicilio || ""} onChange={(e) => set("domicilio", e.target.value)} placeholder="Calle y número" /></label>
           <label className="span-2">Localidad<input value={form.localidad || ""} onChange={(e) => set("localidad", e.target.value)} /></label>
           <label className="span-2">Mail de la app (si tiene)<input type="email" value={form.email || ""} onChange={(e) => set("email", e.target.value)} placeholder="nombre@grupopoliplast.com.ar" /></label>
@@ -700,7 +704,7 @@ function ConfirmarMovimiento({ accion, guardando, onOk, onCancel }) {
 function Vacaciones({ store, hoy, feriados, feriadosLista }) {
   const year = Number(hoy.slice(0, 4));
   // Antes de octubre se siguen gozando las del período anterior; desde octubre, las del año.
-  const [periodo, setPeriodo] = useState(() => (Number(hoy.slice(5, 7)) >= 10 ? year : year - 1));
+  const [periodo, setPeriodo] = useState(() => year - 1); // 5/12: en el año se toman las del año anterior
   const [base, setBaseState] = useState(() => readLocal(BASE_KEY, "real"));
   const setBase = (value) => { setBaseState(value); writeLocal(BASE_KEY, value); };
   const [pedido, setPedido] = useState(null);
@@ -727,7 +731,7 @@ function Vacaciones({ store, hoy, feriados, feriadosLista }) {
         </label>
         <button type="button" className="primary" onClick={() => setPedido({ periodo })}><Plus size={15} aria-hidden="true" /> Cargar pedido</button>
       </div>
-      <p className="muted small">Período {periodo}: se toman del {fechaCorta(win.desde)} al {fechaCorta(win.hasta)}. Antigüedad al 31/12/{periodo}. Lo valida el contador.</p>
+      <p className="muted small">Vacaciones del {periodo}: se toman en {periodo + 1} (del {fechaCorta(win.desde)} al {fechaCorta(win.hasta)}). Antigüedad al 31/12/{periodo}. Lo valida el contador.</p>
       <div className="rrhh-seg" role="tablist" aria-label="Vacaciones">
         {[["saldos", "Saldos"], ["pedidos", `Pedidos por aprobar · ${porAprobar.length}`], ["calendario", "Calendario"], ["reglas", "Reglas"]].map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={vista === id} className={vista === id ? "selected" : ""} onClick={() => setVista(id)}>{label}</button>
@@ -788,7 +792,7 @@ function PedidoEditor({ inicial, legajos, items, todos, feriados, hoy, onClose, 
   const tipo = legajo ? corresponden({ ingreso: legajo.ingreso_real || legajo.ingreso_recibo, periodo: form.periodo, convenio: legajo.convenio, feriados }).tipo : "habiles";
   const hasta = form.hasta || (form.desde && form.dias ? hastaPara(form.desde, form.dias, tipo, feriados) : "");
   const rev = revisarPedido({ legajo, desde: form.desde, hasta, items, legajos: todos, feriados, tipo });
-  const set = (key, value) => setForm((current) => ({ ...current, [key]: value, ...(key === "dias" || key === "desde" ? { hasta: "" } : {}) }));
+  const set = (key, value) => setForm((current) => ({ ...current, [key]: value, ...(key === "dias" || key === "desde" ? { hasta: "" } : {}), ...(key === "desde" && periodoParaFecha(value) ? { periodo: periodoParaFecha(value) } : {}) }));
   const submit = async (event) => {
     event.preventDefault();
     if (!legajo) { setError("Elegí la persona."); return; }
@@ -1229,6 +1233,14 @@ function CatalogoPrendas({ store }) {
   );
 }
 
+// Constancia de entrega (se abre la ventana ANTES de guardar para que el navegador no la bloquee).
+function abrirConstancia(ventana, datos) {
+  const w = ventana || window.open("", "_blank");
+  if (!w) return false;
+  w.document.open(); w.document.write(constanciaHtml({ ...datos, logo: `${window.location.origin}/poliplast-logo.png` })); w.document.close();
+  return true;
+}
+
 function Entregas({ store, hoy }) {
   const [nuevo, setNuevo] = useState(null);
   const [persona, setPersona] = useState("");
@@ -1253,18 +1265,19 @@ function Entregas({ store, hoy }) {
                 {item.proxima ? <em className={item.proxima <= hoy ? "nivel-media" : ""}>Próxima: {fechaCorta(item.proxima)}</em> : null}
               </div>
               {item.firma ? <img className="rrhh-firma-mini" src={item.firma} alt={`Firma de ${item.recibio || "quien recibió"}`} /> : null}
+              <button type="button" className="secondary small" onClick={() => { const legajo = (store.legajos || []).find((l) => l.id === item.legajo_id) || {}; const juntos = (store.indumentaria || []).filter((x) => x.legajo_id === item.legajo_id && x.entregada === item.entregada && x.estado !== "anulada"); abrirConstancia(null, { legajo, items: juntos, fecha: item.entregada || hoy, firma: item.firma || "" }); }}>Constancia</button>
             </li>
           ))}
         </ul>
       )}
-      {nuevo ? <EntregaEditor inicial={nuevo} legajos={legajos} catalogo={store.prendas} hoy={hoy} onClose={() => setNuevo(null)} onSave={async (row) => { const r = await store.saveIndumentaria(row); if (r.ok) setNuevo(null); return r; }} /> : null}
+      {nuevo ? <EntregaEditor inicial={nuevo} legajos={legajos} catalogo={store.prendas} hoy={hoy} onClose={() => setNuevo(null)} onSave={(row) => store.saveIndumentaria(row)} onDone={() => setNuevo(null)} /> : null}
     </section>
   );
 }
 
-function EntregaEditor({ inicial, legajos, catalogo = [], hoy, onClose, onSave }) {
+function EntregaEditor({ inicial, legajos, catalogo = [], hoy, onClose, onSave, onDone }) {
   const ref = useDialogFocus(true, onClose);
-  const [form, setForm] = useState({ legajo_id: inicial.legajo_id || "", prenda: "Remera", talle: "", bordado: "", cantidad: 1, entregada: hoy, cada: FRECUENCIA_DEFAULT, proxima: proximaEntrega(hoy, FRECUENCIA_DEFAULT), recibio: "", firma: "", nota: "", completo: true });
+  const [form, setForm] = useState({ legajo_id: inicial.legajo_id || "", prenda: "Remera", talle: "", bordado: "", cantidad: 1, entregada: hoy, cada: FRECUENCIA_DEFAULT, proxima: proximaEntrega(hoy, FRECUENCIA_DEFAULT), recibio: "", firma: "", nota: "", completo: true, constancia: true });
   const [error, setError] = useState("");
   const persona = legajos.find((item) => item.id === form.legajo_id);
   const talleSugerido = (prenda, p = persona) => {
@@ -1292,10 +1305,13 @@ function EntregaEditor({ inicial, legajos, catalogo = [], hoy, onClose, onSave }
     const filas = form.completo && persona
       ? CATEGORIAS.map((c) => equipoDe(persona, catalogo)[c.key]).filter((e) => e.tipo).map((e) => ({ ...base, prenda: e.tipo, talle: e.talle || null, nota: nota(e.bordado) }))
       : [{ ...base, prenda: form.prenda, talle: form.talle || null, nota: nota(form.bordado) }];
+    const ventana = form.constancia ? window.open("", "_blank") : null;
     for (const fila of filas) {
-      const result = await onSave(fila);
-      if (!result?.ok) { setError(`No se pudo guardar: ${result?.error}`); return; }
+      const result = await onSave(fila, { keepOpen: true });
+      if (!result?.ok) { if (ventana) ventana.close(); setError(`No se pudo guardar: ${result?.error}`); return; }
     }
+    if (form.constancia) abrirConstancia(ventana, { legajo: persona || {}, items: filas, fecha: form.entregada || hoy, firma: form.firma });
+    onDone?.();
   };
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="rrhh-ropa-title">
@@ -1317,6 +1333,7 @@ function EntregaEditor({ inicial, legajos, catalogo = [], hoy, onClose, onSave }
           <label>Se entrega cada<select value={form.cada} onChange={(e) => set("cada", Number(e.target.value))}>{FRECUENCIAS.map((m) => <option key={m} value={m}>{m} meses</option>)}</select></label>
           <label>Próxima entrega<input type="date" value={form.proxima} onChange={(e) => set("proxima", e.target.value)} /></label>
           <label className="span-2">Recibió (aclaración)<input value={form.recibio} onChange={(e) => set("recibio", e.target.value)} /></label>
+          <label className="span-2 rrhh-check"><input type="checkbox" checked={form.constancia} onChange={(e) => set("constancia", e.target.checked)} /> Armar la constancia para firmar (PDF con logo, nombre, DNI y lo entregado)</label>
           <div className="span-2"><span className="rrhh-label">Firma (con el dedo)</span><Firma value={form.firma} onChange={(value) => set("firma", value)} /></div>
         </div>
         {error ? <p className="form-warning" role="alert">{error}</p> : null}

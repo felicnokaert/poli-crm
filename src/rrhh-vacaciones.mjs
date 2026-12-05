@@ -150,8 +150,11 @@ export function diasPorEpoca(desde, hasta, tipo = 'habiles', feriados = new Set(
 export const ESTADOS = { pedida: 'Pedida', aprobada: 'Aprobada', rechazada: 'Rechazada', cancelada: 'Cancelada' };
 const cuenta = (item) => item && (item.estado === 'aprobada' || item.estado === 'pedida');
 
-// Ventana para gozar las vacaciones del período: 1/10 al 30/4 del año siguiente (LCT 154).
-export const ventana = (periodo) => ({ desde: `${periodo}-10-01`, hasta: `${Number(periodo) + 1}-04-30` });
+// 5/12 (Felipe): en la empresa las vacaciones van por AÑO CALENDARIO: las del período N se toman del 1/1 al 31/12 del
+// año N+1 (en 2026 se toman las del 2025). Antes era la ventana de la LCT (1/10 al 30/4).
+export const ventana = (periodo) => ({ desde: `${Number(periodo) + 1}-01-01`, hasta: `${Number(periodo) + 1}-12-31` });
+/** Período que se toma en un año (el anterior): fecha 2026-03-10 → 2025. */
+export const periodoParaFecha = (iso) => (/^\d{4}/.test(String(iso || '')) ? Number(String(iso).slice(0, 4)) - 1 : null);
 
 // Saldo de una persona en un período: corresponden, tomadas, pedidas sin aprobar, próximas y avisos.
 export function saldo({ legajo, periodo, items = [], ajuste = null, feriados = new Set(), hoy = '', base = 'real' } = {}) {
@@ -168,8 +171,8 @@ export function saldo({ legajo, periodo, items = [], ajuste = null, feriados = n
   const pendientes = total - tomadas - enProximas;
   const avisos = [];
   const win = ventana(periodo);
-  if (pendientes > 0 && hoy > win.hasta) avisos.push({ nivel: 'alta', texto: `Le quedaron ${pendientes} días del ${periodo} sin tomar después del 30/4: consultarlo con el contador` });
-  else if (pendientes > 0 && hoy >= `${Number(periodo) + 1}-03-01`) avisos.push({ nivel: 'media', texto: `Tiene ${pendientes} días del ${periodo} para tomar antes del 30/4/${Number(periodo) + 1}` });
+  if (pendientes > 0 && hoy > win.hasta) avisos.push({ nivel: 'alta', texto: `Le quedaron ${pendientes} días del ${periodo} sin tomar en ${Number(periodo) + 1}: consultarlo con el contador` });
+  else if (pendientes > 0 && hoy >= `${Number(periodo) + 1}-10-01`) avisos.push({ nivel: 'media', texto: `Tiene ${pendientes} días del ${periodo} para tomar antes del 31/12/${Number(periodo) + 1}` });
   if (pendientes < 0) avisos.push({ nivel: 'media', texto: `Tomó ${-pendientes} días de más (a cuenta del período siguiente)` });
   // Fraccionadas (más de un tramo con fechas): 40 % y al menos 6 días entre diciembre y febrero.
   const tramos = mine.filter((item) => cuenta(item) && item.desde && item.hasta);

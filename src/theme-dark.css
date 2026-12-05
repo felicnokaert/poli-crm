@@ -622,6 +622,8 @@
 :root[data-theme="dark"] .caja-proy { background: #26262a; }
 :root[data-theme="dark"] .rrhh-sueldos-table tr.is-missing td { background: #26262a; }
 :root[data-theme="dark"] .billetes { background: #26262a; }
+:root[data-theme="dark"] .quote-obra-tag { background: #26262a; }
+:root[data-theme="dark"] .obra-print-group td { background: #1c1c1f; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1449,6 +1451,8 @@
   :root:not([data-theme="light"]) .caja-proy { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-sueldos-table tr.is-missing td { background: #26262a; }
   :root:not([data-theme="light"]) .billetes { background: #26262a; }
+  :root:not([data-theme="light"]) .quote-obra-tag { background: #26262a; }
+  :root:not([data-theme="light"]) .obra-print-group td { background: #1c1c1f; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

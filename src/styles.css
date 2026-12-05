@@ -5458,3 +5458,34 @@ main .recibos-bandeja .billetes-btn, .billetes-btn { min-width: 48px; width: 48p
 .metrics-grid .metric-value small { display: inline; margin: 0; color: var(--color-text-gray); font-weight: 500; }
 .metrics-grid ul { margin: 6px 0 0; padding-left: 18px; color: var(--color-text-secondary); font-size: var(--fs-xs); line-height: 1.45; }
 .metrics-grid li + li { margin-top: 3px; }
+
+/* Presupuesto de obra (7/12): tipo dentro de Presupuestos para Imperpur. */
+.quote-top-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.quote-obra-tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: var(--fs-xs, 12px); font-weight: 600; background: var(--color-bg-soft); color: var(--color-text-gray); vertical-align: middle; }
+.obra-quote .check-inline { display: flex; align-items: center; gap: 6px; flex-direction: row; }
+.obra-money { display: flex; gap: 6px; min-width: 0; }
+.obra-money input { min-width: 0; flex: 1; }
+.obra-money select { width: auto; }
+.obra-resumen { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 2px; }
+.obra-lines-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.obra-margin { display: flex; align-items: center; gap: 6px; }
+.obra-margin input { width: 72px; }
+.obra-group { display: grid; gap: 8px; padding: 10px 0; border-top: 1px solid var(--color-border); }
+.obra-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.obra-line { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) auto auto auto auto; gap: 8px; align-items: end; }
+.obra-line > label { display: grid; gap: 2px; font-size: var(--fs-sm, 13px); min-width: 0; }
+.obra-line input, .obra-line select { min-width: 0; }
+.obra-line-name { grid-column: 1; }
+.obra-line-meta { grid-column: 1 / -1; order: 9; margin-top: -4px; }
+.obra-line-total { white-space: nowrap; text-align: right; }
+.obra-scope { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 2px; }
+.obra-wide { grid-column: 1 / -1; }
+.obra-print-group td { background: #f5f5f7; }
+.obra-print-scope { margin-top: 14px; font-size: var(--fs-sm, 13px); }
+.obra-print-scope h2 { font-size: var(--fs-base); margin: 0 0 6px; }
+.obra-print-scope ul { margin: 0; padding-left: 18px; }
+@media (max-width: 760px) {
+  .obra-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .obra-line-name { grid-column: 1 / -1; }
+  .obra-line-total { text-align: left; }
+}

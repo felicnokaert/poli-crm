@@ -73,7 +73,7 @@ export const SCREEN_HELP = {
     name: 'Presupuestos', guide: 'cotizador',
     que: 'Arma presupuestos para pasarle precio al cliente (no es una venta).',
     para: 'Cotizar rápido con los precios de lista vigentes y mandarlo por WhatsApp o mail.',
-    como: ['Elegí cliente, lista (minorista o mayorista), unidad y punto de venta.', 'Sumá productos (también desde las últimas facturas del cliente).', 'Copiá para WhatsApp, abrí Gmail o imprimilo.', 'Cambiá el estado adentro del presupuesto.'],
+    como: ['Elegí cliente, lista (minorista o mayorista), unidad y punto de venta.', 'Sumá productos (también desde las últimas facturas del cliente).', 'Copiá para WhatsApp, abrí Gmail o imprimilo.', 'Para Imperpur, «Presupuesto de obra»: elegí poliurea, espuma, carrozado o frigorífico, cargá m² o vehículo y tocá «Calcular» (materiales, mano de obra, traslado, margen e IVA por renglón).'],
     quien: VENTAS_PERFILES,
     datos: 'Catálogo y listas de precios del cotizador (precios en Stock → Hoja; reglas en Gerencia → Condiciones) y clientes de la cartera y de Contabilium.',
   },

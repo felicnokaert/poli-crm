@@ -586,6 +586,8 @@
 :root[data-theme="dark"] .mail-alert-state.on { background: #26262a; }
 :root[data-theme="dark"] .mail-alert-state.off { background: #26262a; }
 :root[data-theme="dark"] .mail-chip { background: #26262a; }
+:root[data-theme="dark"] .tes-hoy { background: #26262a; }
+:root[data-theme="dark"] .tes-moneda { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1368,6 +1370,8 @@
   :root:not([data-theme="light"]) .mail-alert-state.on { background: #26262a; }
   :root:not([data-theme="light"]) .mail-alert-state.off { background: #26262a; }
   :root:not([data-theme="light"]) .mail-chip { background: #26262a; }
+  :root:not([data-theme="light"]) .tes-hoy { background: #26262a; }
+  :root:not([data-theme="light"]) .tes-moneda { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

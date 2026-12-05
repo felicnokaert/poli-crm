@@ -605,7 +605,7 @@ export function reporteGeneral({ cajas = [], saldos = null, today = '' } = {}) {
   for (const caja of [...cajas].sort((a, b) => String(a.empresa).localeCompare(String(b.empresa)) || String(a.nombre).localeCompare(String(b.nombre), 'es'))) {
     rows.push([caja.empresa || 'Sin empresa', caja.nombre, caja.tipo || '', caja.moneda === 'USD' ? 'USD' : 'ARS', Number(caja.saldo) || 0, caja.ultimo_movimiento || '']);
   }
-  if (!cajas.length) rows.push(['(PoliRecibos todavía no tiene cajas cargadas)']);
+  if (!cajas.length) rows.push(['(Todavía no hay cajas cargadas en Cobros)']);
   if (saldos) {
     rows.push([], ['SALDOS DE CLIENTES (Contabilium)'], ['Empresa', 'Nos deben en pesos', 'Nos deben en dólares', 'De eso, COT en pesos', 'De eso, COT en dólares']);
     for (const emp of saldos.empresas) rows.push([emp.company, emp.ARS, emp.USD, emp.cotARS, emp.cotUSD]);

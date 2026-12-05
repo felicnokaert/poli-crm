@@ -1,4 +1,4 @@
-import { ACADEMY_TABS, CLIENTS_TABS, COMPRAS_TABS, CONTEO_TABS, DOSIF_TABS, GASTOS_TABS, MAP_TABS, ML_TABS, PERMISSION_TABS, PRODUCT_TABS, PROSPECT_TABS, RADAR_TABS, RECIBOS_TABS, RRHH_TABS, SALES_TABS, SHOPIFY_TABS, STOCK_TABS, TASKS_TABS, queLabels } from './screen-tabs.mjs';
+import { PRODUCCION_TABS, ACADEMY_TABS, CLIENTS_TABS, COMPRAS_TABS, CONTEO_TABS, DOSIF_TABS, GASTOS_TABS, MAP_TABS, ML_TABS, PERMISSION_TABS, PRODUCT_TABS, PROSPECT_TABS, RADAR_TABS, RECIBOS_TABS, RRHH_TABS, SALES_TABS, SHOPIFY_TABS, STOCK_TABS, TASKS_TABS, queLabels } from './screen-tabs.mjs';
 
 // Poliplast App (rama de prueba, 25/11): menú por grupos, roles como conjuntos de módulos y los módulos que todavía
 // no existen (Logística y Administración) mostrados como «próximamente» con sus submódulos.
@@ -76,6 +76,7 @@ export const SUBMODULES = {
   tasks: queLabels(TASKS_TABS),
   academy: queLabels(ACADEMY_TABS), // 30/11: Base técnica pasó a ser «Fichas técnicas»
   rrhh: queLabels(RRHH_TABS),
+  produccion: queLabels(PRODUCCION_TABS), // 07/12: carrozados (Imperpur) y aplicación de espuma
 };
 
 // Módulos que todavía no existen dentro de la app: se muestran como «próximamente».
@@ -100,7 +101,7 @@ export const ROLES = [
   { id: 'admin', label: 'Administrador', modules: ALL },
   {
     id: 'gerencia', label: 'Gerencia',
-    modules: ['dashboard', 'gerencia', 'sales', 'quoter', 'clients', 'map', 'radar', 'productos', 'mercadolibre', 'shopify', 'stock', 'tambores', 'entregas', 'etiquetas', 'recibos', 'facturacion', 'compras', 'gastos', 'tasks', 'academy', 'pdf'],
+    modules: ['dashboard', 'gerencia', 'sales', 'quoter', 'clients', 'map', 'radar', 'productos', 'mercadolibre', 'shopify', 'stock', 'tambores', 'entregas', 'etiquetas', 'recibos', 'facturacion', 'compras', 'gastos', 'tasks', 'academy', 'pdf', 'produccion'],
   },
   {
     id: 'jefe_ventas', label: 'Jefe de ventas',

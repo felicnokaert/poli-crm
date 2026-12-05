@@ -46,6 +46,7 @@ const MODULE_TABLISTS = {
   'src/Compras.jsx|Compras': ['compras', 'COMPRAS_TABS'],
   'src/Academy.jsx|Academia': ['academy', 'ACADEMY_TABS'],
   'src/Rrhh.jsx|RRHH': ['rrhh', 'RRHH_TABS'],
+  'src/Produccion.jsx|Producción': ['produccion', 'PRODUCCION_TABS'], // 07/12: carrozados y aplicación de espuma
   'src/logistica/Dosificado.jsx|Dosificado': ['dosificado', 'tabs'], // las pestañas llegan filtradas de LogisticaNativo (DOSIF_TABS)
   'src/logistica/Conteo.jsx|Conteo': ['conteo', 'Administración'],
   'src/logistica/Etiquetas.jsx|Etiquetas': ['etiquetas', 'visibles'], // etiquetasTabs (etiquetas-tabs.mjs)
@@ -136,7 +137,7 @@ test('Qué ve: SUBMODULES = pestañas reales de cada pantalla (+ permisos que no
     sales: labels(TABS.SALES_TABS), tasks: labels(TABS.TASKS_TABS), clients: labels(TABS.CLIENTS_TABS), map: labels(TABS.MAP_TABS),
     prospecting: labels(TABS.PROSPECT_TABS), mercadolibre: labels(TABS.ML_TABS), shopify: labels(TABS.SHOPIFY_TABS),
     productos: labels(TABS.PRODUCT_TABS), radar: labels(TABS.RADAR_TABS), stock: [...labels(TABS.STOCK_TABS), ...extra('stock')], recibos: [...labels(TABS.RECIBOS_TABS), ...extra('recibos')],
-    gastos: labels(TABS.GASTOS_TABS), academy: labels(TABS.ACADEMY_TABS), rrhh: labels(TABS.RRHH_TABS), dosificado: labels(TABS.DOSIF_TABS),
+    gastos: labels(TABS.GASTOS_TABS), academy: labels(TABS.ACADEMY_TABS), rrhh: labels(TABS.RRHH_TABS), produccion: labels(TABS.PRODUCCION_TABS), dosificado: labels(TABS.DOSIF_TABS),
     conteo: labels(TABS.CONTEO_TABS), quoter: extra('quoter'), compras: [...labels(TABS.COMPRAS_TABS), ...extra('compras')],
     gerencia: GERENCIA_SUBMODULES, etiquetas: [...Object.values(ETQ_TABS), 'Productividad del equipo'],
     entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Entregas parciales'], facturacion: ['Comprobantes (Contabilium)', 'Saldos', 'Reporte de saldos', 'Controles', 'Preguntas', 'Respuestas de comerciales'],

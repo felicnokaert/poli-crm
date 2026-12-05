@@ -1061,6 +1061,8 @@ function Tablero({ cortes, admin, despacho = null, dias = null }) {
   const c = cortesDeHoy(esc, cortes, ahora, pend);
   const cl = cortesPorLlegada(esc, cortes, ahora, pendLista, llegadas, despacho, dias || {});
   const eq = equipo(esc, ahora);
+  // 5/12: los días sin corte, lo pendiente va al próximo corte: hoy no «falta» nada.
+  const faltaHoy = cl.sinCorte ? 0 : pend;
   return (
     <>
       <div className="dz-panel">
@@ -1068,10 +1070,12 @@ function Tablero({ cortes, admin, despacho = null, dias = null }) {
         <div className="etq-kpis">
           <div><b>{c.total.envios}</b><span>Etiquetas escaneadas</span></div>
           <div><b>{c.total.unidades}</b><span>Unidades</span></div>
-          <div className={pend ? 'mal' : ''}><b>{pend === null ? '…' : pend}</b><span>Falta escanear</span></div>
+          <div className={faltaHoy ? 'mal' : ''}><b>{faltaHoy === null ? '…' : faltaHoy}</b><span>Falta escanear</span></div>
         </div>
+        {cl.sinCorte ? <div className="dz-muted">{cl.sinCorte.texto}{pend ? ` · ${pend} etiquetas pendientes van a ese corte.` : ''}</div> : <>
         {c.total.avance !== null && <div className="etq-barra"><i style={{ width: c.total.avance + '%' }} className={c.total.avance === 100 ? 'ok' : ''} /></div>}
         {c.total.avance !== null && <div className="dz-muted">{c.total.envios} de {c.total.envios + (pend || 0)} etiquetas de hoy ({c.total.avance}%)</div>}
+        </>}
       </div>
       <div className="dz-panel">
         <div className="dz-label">Cortes de hoy</div>

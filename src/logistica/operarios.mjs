@@ -3,6 +3,11 @@
 // (entregas_config.operadores), con alias. Se normaliza AL LEER (escaneos, ubicaciones, reclamos); los datos viejos no se
 // reescriben. Lógica pura.
 export const OPERARIOS = ['Marcos', 'Neyen', 'Jeremías', 'Facundo', 'Juan', 'Braian', 'Diego', 'Felipe'];
+// 7/12 (Felipe: «Diego es el jefe, no es preparador»): escanea a veces, pero no cuenta en las estadísticas de
+// preparadores (Gerencia → Equipo). Sigue en OPERARIOS porque puede cargar y escanear con su nombre.
+export const NO_PREPARADORES = ['Diego'];
+/** ¿Este nombre (ya normalizado con nombreOperario) es de alguien que no es preparador? */
+export const noEsPreparador = (nombre, lista = NO_PREPARADORES) => lista.some((n) => clave(n) === clave(nombre));
 // Apodos y nombres largos de la planilla de Diego → el de la lista
 const ALIAS = { 'JUAN MANUEL': 'Juan', 'JUAN M': 'Juan', JUANMA: 'Juan', JERE: 'Jeremías', FACU: 'Facundo', BRAIAN: 'Braian', BRIAN: 'Braian' };
 const clave = (v) => String(v || '').normalize('NFD').replace(/\p{M}/gu, '').toUpperCase().replace(/\./g, ' ').replace(/\s+/g, ' ').trim();

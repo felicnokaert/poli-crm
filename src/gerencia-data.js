@@ -3,6 +3,8 @@
 import { loadSellerStats } from "./seller-stats-data.js";
 import { adminFetch } from "./admin-api.mjs";
 import { readPages, remember } from "./read-pages.mjs";
+import { looseSku } from "./product-ranking.mjs";
+import { unitShares } from "./debt-filters.mjs";
 import { withoutDrafts } from "./contabilium-draft.mjs";
 import { conteoDb } from "./logistica/conteo-db.js";
 import { diagnosticar } from "./logistica/reclamos-causas.mjs";
@@ -294,3 +296,46 @@ export const loadVendedoresBoard = (supabase, { from, to }) => remember(`gerenci
 }, { ttlMs: TTL });
 /** Dólar BNA de hoy (o 0 si no se pudo leer). */
 export const loadDollarRate = () => remember("gerencia:dolar", async () => (await loadDollar())?.rate || 0, { ttlMs: 15 * 60 * 1000 });
+
+// ── 7/12: «Nos deben» con filtro por unidad ───────────────────────────────────────────────────────────────────────
+/** Unidad (marca del catálogo) de cada comprobante con saldo: Map «EMPRESA|id» → { unidad: parte } (src/debt-filters.mjs).
+ *  Lee solo los renglones de los comprobantes pendientes, de a 150 por empresa. Sin catálogo o sin renglones: vacío. */
+export const loadDebtUnits = (supabase, clients = []) => {
+  const byCompany = new Map();
+  for (const client of clients) {
+    for (const item of client.items || []) {
+      if (item.credit || !(item.pendiente > 0) || !item.id) continue;
+      if (!byCompany.has(client.company)) byCompany.set(client.company, new Set());
+      byCompany.get(client.company).add(item.id);
+    }
+  }
+  const size = [...byCompany.values()].reduce((sum, set) => sum + set.size, 0);
+  return remember(`gerencia:deuda-unidades:${size}`, async () => {
+    const safe = async (read) => { try { return await read(); } catch { return []; } };
+    const [variants, products] = await Promise.all([
+      safe(() => readPages(() => supabase.from("catalog_variants").select("sku,product_id").order("id"))),
+      safe(() => readPages(() => supabase.from("catalog_products").select("id,brand").order("id"))),
+    ]);
+    const brandOf = new Map(products.map((row) => [row.id, row.brand || ""]));
+    const exact = new Map(); const loose = new Map();
+    for (const variant of variants) {
+      const brand = brandOf.get(variant.product_id);
+      if (!variant.sku || !brand) continue;
+      const sku = String(variant.sku).trim().toUpperCase().replace(/\s+/g, "");
+      if (!exact.has(sku)) exact.set(sku, brand);
+      const key = looseSku(sku); if (key && !loose.has(key)) loose.set(key, brand);
+    }
+    const unitOf = (sku) => exact.get(sku) || loose.get(looseSku(sku)) || "";
+    const lines = [];
+    const reads = [];
+    for (const [company, ids] of byCompany) {
+      const list = [...ids].sort();
+      for (let from = 0; from < list.length; from += 150) {
+        const chunk = list.slice(from, from + 150);
+        reads.push(safe(() => readPages(() => supabase.from("contabilium_items").select("company,comprobante_id,codigo,nombre,neto,neto_usd").eq("company", company).in("comprobante_id", chunk).order("comprobante_id").order("linea"))).then((rows) => { lines.push(...rows); }));
+      }
+    }
+    await Promise.all(reads);
+    return unitShares(lines, unitOf);
+  }, { ttlMs: TTL });
+};

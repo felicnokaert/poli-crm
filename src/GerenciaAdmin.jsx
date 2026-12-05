@@ -6,8 +6,12 @@ import { Download } from "lucide-react";
 import { arToday } from "./ar-date.mjs";
 import { companyLabel, money } from "./billing-view.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
-import { AGING_BUCKETS, reporteGeneral, saldosResumen, tesoreria } from "./gerencia-model.mjs";
-import { loadPoliochoCot, loadSaldos, loadSaldoCuits } from "./gerencia-data.js";
+import { AGING_BUCKETS, reporteGeneral, saldosResumen, sellerDirectory, tesoreria } from "./gerencia-model.mjs";
+import { loadClientSellers, loadDebtUnits, loadPoliochoCot, loadSaldos, loadSaldoCuits, loadSellerNames } from "./gerencia-data.js";
+import { loadSellerConfig } from "./my-sales-data.js";
+import { filterDebtors } from "./debt-filters.mjs";
+import { sellerName, withOwners } from "./seller-balances.mjs";
+import { assignmentsMap } from "./gerencia-vendedores.mjs";
 import { STALE_DAYS, plural } from "./client-balances.mjs";
 import { BalanceList, SaldosCorteNote } from "./BalanceDetail.jsx";
 import { useRecibos } from "./RecibosNativo.jsx";
@@ -37,36 +41,65 @@ function RecibosPending({ state }) {
 export function GerenciaSaldos({ supabase = null, today = arToday() }) {
   const state = useLoad(supabase ? async () => saldosResumen(await loadSaldos(supabase), today) : null, [supabase, today]);
   const cuits = useLoad(supabase && state.data ? () => loadSaldoCuits(supabase, state.data.deudores) : null, [supabase, state.data]);
+  // 7/12 (Felipe): filtros por razón social, unidad y vendedor. De quién es cada deuda: la misma regla que Ventas →
+  // Deudores y el aviso quincenal (vendedor del comprobante o el de la ficha del cliente). Unidad: marca del catálogo.
+  const owners = useLoad(supabase && state.data ? () => Promise.all([loadSellerNames(supabase), loadSellerConfig(supabase), loadClientSellers(supabase)]) : null, [supabase, state.data]);
+  const units = useLoad(supabase && state.data ? () => loadDebtUnits(supabase, state.data.deudores) : null, [supabase, state.data]);
+  const [filters, setFilters] = useState({ company: "", unidad: "", seller: "" });
   const [all, setAll] = useState(false);
   const [open, setOpen] = useState("");
+  const names = owners.data?.[0]?.names || {};
+  const view = useMemo(() => {
+    if (!state.data) return null;
+    let clients = state.data.deudores;
+    if (owners.data) {
+      const [info, conf, assigned] = owners.data;
+      const directory = sellerDirectory({ names: info.names, emails: info.emails, overrides: conf.overrides || {} });
+      clients = withOwners(clients, { directory, assignments: assignmentsMap(assigned.rows || []), cuits: cuits.data || new Map() });
+    }
+    return filterDebtors(clients, filters, units.data || null);
+  }, [state.data, owners.data, units.data, cuits.data, filters]);
   if (!supabase) return <OfflineNotice what="Los saldos de clientes" />;
   const s = state.data;
-  const list = s ? s.deudores : [];
+  const filtering = Boolean(filters.company || filters.unidad || filters.seller);
+  const list = view ? view.list : [];
   const shown = all ? list : list.slice(0, 15);
+  const t = view?.totals;
+  const set = (key) => (event) => { setFilters((current) => ({ ...current, [key]: event.target.value })); setAll(false); setOpen(""); };
+  const empresas = filtering ? Object.values(list.reduce((acc, client) => { const row = acc[client.company] || { company: client.company, clientes: 0, usd: 0 }; row.clientes += 1; row.usd += client.debeUsd; acc[client.company] = row; return acc; }, {})).sort((a, b) => b.usd - a.usd) : (s?.empresas || []).filter((emp) => emp.clientes);
   return (
     <section className="panel gerencia-saldos">
       <div className="panel-head"><div><span className="eyebrow">Datos de Contabilium · en dólares</span><h2>Nos deben</h2></div></div>
       <SaldosCorteNote />
-      {state.error ? <p className="form-notice">No se pudieron leer los saldos: {state.error}</p> : state.loading ? <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div> : (
+      {state.error ? <p className="form-notice">No se pudieron leer los saldos: {state.error}</p> : state.loading || !view ? <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div> : (
         <>
-          <div className="gerencia-kpi-grid">
-            <Kpi label="Nos deben" value={money(s.debenUsd.total, "USD")} sub={<small className="muted">{plural(s.clientesDeben, "cliente", "clientes")}</small>} />
-            {AGING_BUCKETS.map(([key, label]) => (
-              <Kpi key={key} label={label} tone={!s.debenUsd[key] ? "" : key === "mas" ? "bad" : key === "b60" ? "warn" : ""} value={s.debenUsd[key] ? money(s.debenUsd[key], "USD") : "—"} sub={s.debenUsd[key] ? null : <small className="muted">Nada en este tramo</small>} />
-            ))}
+          <div className="gerencia-filters ger-debt-filters" role="group" aria-label="Filtrar lo que nos deben">
+            <label className="small">Razón social <select value={filters.company} onChange={set("company")}><option value="">Todas</option>{view.options.companies.map((id) => <option key={id} value={id}>{companyLabel(id)}</option>)}</select></label>
+            <label className="small">Unidad <select value={filters.unidad} onChange={set("unidad")} disabled={units.loading && !units.data}><option value="">{units.loading && !units.data ? "Cargando…" : "Todas"}</option>{view.options.unidades.map((id) => <option key={id} value={id}>{id}</option>)}</select></label>
+            <label className="small">Vendedor <select value={filters.seller} onChange={set("seller")} disabled={owners.loading && !owners.data}><option value="">{owners.loading && !owners.data ? "Cargando…" : "Todos"}</option>{view.options.sellers.map((id) => <option key={id} value={id}>{sellerName(id, names)}</option>)}</select></label>
+            {filtering ? <button type="button" className="secondary" onClick={() => { setFilters({ company: "", unidad: "", seller: "" }); setOpen(""); }}>Ver todo</button> : null}
           </div>
-          {s.debenUsd.partial ? <p className="muted small">Algún comprobante en pesos no trae su tipo de cambio: no entra en los dólares.</p> : null}
+          <div className="gerencia-kpi-grid">
+            <Kpi label={filtering ? "Nos deben (lo filtrado)" : "Nos deben"} value={money(filtering ? t.usd : s.debenUsd.total, "USD")} sub={<small className="muted">{plural(filtering ? t.clientes : s.clientesDeben, "cliente", "clientes")}</small>} />
+            {AGING_BUCKETS.map(([key, label]) => {
+              const value = filtering ? t[key] : s.debenUsd[key];
+              return <Kpi key={key} label={label} tone={!value ? "" : key === "mas" ? "bad" : key === "b60" ? "warn" : ""} value={value ? money(value, "USD") : "—"} sub={value ? null : <small className="muted">Nada en este tramo</small>} />;
+            })}
+          </div>
+          {(filtering ? t.partial : s.debenUsd.partial) ? <p className="muted small">Algún comprobante en pesos no trae su tipo de cambio: no entra en los dólares.</p> : null}
           {s.stale ? <p className="form-notice balance-stale-note">⚠ {plural(s.stale, "saldo no se volvió a leer", "saldos no se volvieron a leer")} de Contabilium en los últimos {STALE_DAYS} días: pueden estar ya cobrados. Están marcados en el desglose de cada cliente.</p> : null}
-          <div className="table-scroll"><table className="sales-history-table gerencia-table">
-            <thead><tr><th scope="col">Empresa</th><th scope="col" className="num">Clientes</th><th scope="col" className="num">Nos deben</th></tr></thead>
-            <tbody>{s.empresas.filter((emp) => emp.clientes).map((emp) => (
-              <tr key={emp.company}><td data-label="Empresa"><strong>{companyLabel(emp.company)}</strong></td><td data-label="Clientes" className="num">{emp.clientes}</td><td data-label="Nos deben" className="num">{money(emp.usd, "USD")}</td></tr>
-            ))}</tbody>
-          </table></div>
+          {empresas.length ? (
+            <div className="table-scroll"><table className="sales-history-table gerencia-table">
+              <thead><tr><th scope="col">Empresa</th><th scope="col" className="num">Clientes</th><th scope="col" className="num">Nos deben</th></tr></thead>
+              <tbody>{empresas.map((emp) => (
+                <tr key={emp.company}><td data-label="Empresa"><strong>{companyLabel(emp.company)}</strong></td><td data-label="Clientes" className="num">{emp.clientes}</td><td data-label="Nos deben" className="num">{money(emp.usd, "USD")}</td></tr>
+              ))}</tbody>
+            </table></div>
+          ) : null}
           <h3 className="gerencia-subtitle">Quién nos debe</h3>
-          {!list.length ? <p className="muted small">Nadie nos debe.</p> : <BalanceList clients={shown} cuits={cuits.data} mode="deben" open={open} onToggle={setOpen} companyLabel={companyLabel} usd />}
+          {!list.length ? <p className="muted small">{filtering ? "Nadie nos debe con esos filtros." : "Nadie nos debe."}</p> : <BalanceList clients={shown} cuits={cuits.data} mode="deben" open={open} onToggle={setOpen} companyLabel={companyLabel} usd />}
           {list.length > 15 ? <button type="button" className="secondary" onClick={() => setAll(!all)}>{all ? "Ver menos" : `Ver los ${list.length}`}</button> : null}
-          <p className="muted small">Nos deben = facturas, notas de débito y COT con saldo, menos sus notas de crédito. Cada comprobante en pesos va al dólar de ese comprobante. Tocá un cliente para ver sus comprobantes. La antigüedad cuenta desde la fecha del comprobante.</p>
+          <p className="muted small">Nos deben = facturas, notas de débito y COT con saldo, menos sus notas de crédito. Cada comprobante en pesos va al dólar de ese comprobante. Tocá un cliente para ver sus comprobantes. La antigüedad cuenta desde la fecha del comprobante.{filtering ? " Vendedor: el del comprobante o, si lo facturó quien no es comercial, el de la ficha del cliente. Unidad: la marca de los productos de cada comprobante; si una factura trae productos de varias unidades, a cada una le toca su parte." : ""}</p>
         </>
       )}
     </section>

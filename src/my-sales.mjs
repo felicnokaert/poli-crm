@@ -3,7 +3,7 @@
 // (src/gerencia-vendedores.mjs): dólares sin IVA, cada factura en pesos al dólar de esa factura, sin impuesto interno,
 // envíos ni intereses, y lo facturado por quien no es vendedor (POLIOCHO 0003) repartido por la ficha del cliente
 // (cliente_vendedores). Las ventas cargadas a mano siguen en su pestaña: no se tocan.
-import { attributeRows, complianceLines, sellerGoals } from './gerencia-vendedores.mjs';
+import { addCompanyUnidad, attributeRows, complianceLines, sellerGoals } from './gerencia-vendedores.mjs';
 import { sellerIdsFor } from './seller-balances.mjs';
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -37,7 +37,7 @@ export function myIds(email = '', { names = {}, emails = {}, fullName = '' } = {
 export function salesOf(rows = [], { ids = new Set(), directory = new Map(), assignments = new Map() } = {}) {
   const isSeller = (id) => directory.get?.(String(id))?.isSeller === true;
   const attributed = attributeRows(rows, { isSeller, assignments });
-  const out = { usd: 0, byCompany: {}, byUnidad: {}, byFamilia: {}, comprobantes: 0, atribuido: 0, clients: [] };
+  const out = { usd: 0, byCompany: {}, byUnidad: {}, byFamilia: {}, byCompanyUnidad: {}, comprobantes: 0, atribuido: 0, clients: [] };
   const clients = new Map();
   for (const row of attributed) {
     if (!ids.has(String(row.vendedor))) continue;
@@ -47,6 +47,7 @@ export function salesOf(rows = [], { ids = new Set(), directory = new Map(), ass
     const unidad = row.unidad || 'Sin clasificar'; const familia = row.familia || 'Sin clasificar';
     out.byUnidad[unidad] = (out.byUnidad[unidad] || 0) + usd;
     out.byFamilia[familia] = (out.byFamilia[familia] || 0) + usd;
+    addCompanyUnidad(out.byCompanyUnidad, row.company, unidad, usd);
     if (row.atribuido) out.atribuido += usd;
     const key = row.cliente_key || `${row.company}|${row.cliente}`;
     const client = clients.get(key) || { key, cliente: row.cliente || 'Sin nombre', usd: 0, perCompany: new Map(), atribuido: false };
@@ -63,6 +64,7 @@ export function salesOf(rows = [], { ids = new Set(), directory = new Map(), ass
   const roundMap = (map) => Object.fromEntries(Object.entries(map).map(([k, v]) => [k, round2(v)]));
   out.usd = round2(out.usd); out.atribuido = round2(out.atribuido);
   out.byCompany = roundMap(out.byCompany); out.byUnidad = roundMap(out.byUnidad); out.byFamilia = roundMap(out.byFamilia);
+  out.byCompanyUnidad = Object.fromEntries(Object.entries(out.byCompanyUnidad).map(([company, map]) => [company, roundMap(map)]));
   out.clients = [...clients.values()].map(({ perCompany, ...client }) => ({ ...client, usd: round2(client.usd), comprobantes: countOf({ perCompany }), companies: [...perCompany.keys()] }))
     .filter((client) => Math.abs(client.usd) >= 0.5)
     .sort((a, b) => b.usd - a.usd);

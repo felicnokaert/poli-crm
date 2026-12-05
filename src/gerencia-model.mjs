@@ -545,17 +545,20 @@ const units = (scan) => (scan.lineas || []).reduce((sum, line) => sum + (Number(
 
 /** Preparadores: envíos escaneados (sin cancelados) y reclamos que fueron del depósito (mal preparado / embalaje).
  *  reclamos: [{ preparo, responsable }] ya diagnosticados. Efectividad = envíos sin reclamo ÷ envíos. */
-export function preparadoresStats(scans = [], reclamos = [], nameOf = (n) => n) {
+// 7/12: `skip(nombre)` saca a quien no es preparador (Diego, el jefe: src/logistica/operarios.mjs noEsPreparador).
+export function preparadoresStats(scans = [], reclamos = [], nameOf = (n) => n, skip = () => false) {
   const map = new Map();
-  const get = (raw) => { const name = nameOf(raw) || raw || 'Sin nombre'; const key = plain(name); if (!map.has(key)) map.set(key, { nombre: name, envios: 0, unidades: 0, reclamos: 0 }); return map.get(key); };
+  const get = (raw) => { const name = nameOf(raw) || raw || 'Sin nombre'; if (skip(name)) return null; const key = plain(name); if (!map.has(key)) map.set(key, { nombre: name, envios: 0, unidades: 0, reclamos: 0 }); return map.get(key); };
   for (const scan of scans) {
     if (scan.estado === 'cancelado') continue;
     const row = get(scan.por || '');
+    if (!row) continue;
     row.envios += 1; row.unidades += units(scan);
   }
   for (const reclamo of reclamos) {
     if (reclamo.responsable !== 'preparador' || !reclamo.preparo) continue;
-    get(reclamo.preparo).reclamos += 1;
+    const row = get(reclamo.preparo);
+    if (row) row.reclamos += 1;
   }
   return [...map.values()].map((row) => ({ ...row, efectividad: row.envios ? Math.max(0, Math.round(((row.envios - row.reclamos) / row.envios) * 1000) / 10) : null }))
     .sort((a, b) => b.envios - a.envios);

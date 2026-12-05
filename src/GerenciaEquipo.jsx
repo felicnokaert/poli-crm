@@ -6,7 +6,7 @@ import { arToday } from "./ar-date.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { defaultPick, preparadoresStats, resolvePeriod } from "./gerencia-model.mjs";
 import { loadReclamos, loadScans } from "./gerencia-data.js";
-import { nombreOperario } from "./logistica/operarios.mjs";
+import { noEsPreparador, nombreOperario } from "./logistica/operarios.mjs";
 import { PeriodPicker, useLoad } from "./Gerencia.jsx";
 
 const n = (value) => Number(value || 0).toLocaleString("es-AR");
@@ -27,7 +27,7 @@ export function GerenciaEquipo({ supabase = null, today = arToday() }) {
   const key = [supabase, period?.from, period?.to];
   const preparadores = useLoad(supabase && period ? async () => {
     const [scans, reclamos] = await Promise.all([loadScans(period.from, period.to), loadReclamos(supabase, period.from, period.to).catch(() => [])]);
-    const rows = preparadoresStats(scans, reclamos, (name) => nombreOperario(name) || name);
+    const rows = preparadoresStats(scans, reclamos, (name) => nombreOperario(name) || name, noEsPreparador);
     return rows.length ? rows : null;
   } : null, key);
   if (!supabase) return <OfflineNotice what="El reporte del equipo" />;

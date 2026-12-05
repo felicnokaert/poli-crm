@@ -4922,3 +4922,58 @@ a.cobros-link { text-decoration: none; }
 .expert-progress li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(60px, 1fr) auto; align-items: center; gap: 8px; }
 .expert-progress progress { width: 100%; height: 8px; accent-color: var(--brand-red); }
 @media (max-width: 480px) { .expert-progress li { grid-template-columns: minmax(0, 1fr) auto; } .expert-progress progress { grid-column: 1 / -1; grid-row: 2; } }
+
+/* ── 7/12 lunes-gerencia (Felipe): colores de canal y cumplimiento, árbol razón social → unidad, filtros de «Nos deben»
+   y tabla de Stock con columnas fijas. Bloque propio: no mezclar con otros. ───────────────────────────────────────── */
+/* Canales: directa = azul pizarra, Mercado Libre = ámbar cálido apagado, Shopify = verde salvia (antes azul, amarillo y
+   verde puros). Las mismas variables pintan Ventas, Canales y el detalle por razón social. */
+:root { --canal-directo: #3c5a8a; --canal-ml: #c48a2c; --canal-shopify: #4d8a6a;
+  --goal-low: #b4544a; --goal-mid: #c48a2c; --goal-near: #5f9372; --goal-done: var(--color-success); }
+.ger-canal-bar { height: 10px; gap: 2px; background: var(--color-border-light); }
+.ger-canal-seg:first-child { border-radius: 999px 0 0 999px; }
+.ger-canal-seg:last-child { border-radius: 0 999px 999px 0; }
+.ger-canal-seg:only-child { border-radius: 999px; }
+.ger-canal-seg.is-directo, .ger-canal-dot.is-directo { background: var(--canal-directo); }
+.ger-canal-seg.is-ml, .ger-canal-dot.is-ml { background: var(--canal-ml); }
+.ger-canal-seg.is-shopify, .ger-canal-dot.is-shopify { background: var(--canal-shopify); }
+.ger-canal-dot { width: 8px; height: 8px; border-radius: 2px; }
+/* Cumplimiento del objetivo: una sola escala por % alcanzado (lejos → a mitad → cerca → cumplido). */
+.gerencia-goal-bar i, .gerencia-goal-bar i.is-low { background: var(--goal-low); }
+.gerencia-goal-bar i.is-mid { background: var(--goal-mid); }
+.gerencia-goal-bar i.is-near { background: var(--goal-near); }
+.gerencia-goal-bar i.is-done { background: var(--goal-done); }
+/* Árbol razón social → unidades (Por vendedor y Mis ventas). */
+.ger-tree-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+.ger-tree-list details > summary { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; padding: 4px 0; min-height: 32px; cursor: pointer; list-style: none; font-weight: 700; }
+.ger-tree-list details > summary::-webkit-details-marker { display: none; }
+.ger-tree-list details > summary::before { content: "▸"; color: var(--color-text-gray); font-size: 11px; width: 12px; flex: 0 0 12px; }
+.ger-tree-list details[open] > summary::before { content: "▾"; }
+.ger-tree-name { flex: 1 1 auto; min-width: 0; }
+.ger-tree-units { margin: 0 0 6px 18px; padding-left: 10px; border-left: 2px solid var(--color-border-light); }
+.ger-tree-list .num, .ger-tree-units .num { font-variant-numeric: tabular-nums; }
+.gerencia-goal-table tr.ger-goal-groups th { text-align: center; font-size: var(--fs-xs); color: var(--color-text-gray); border-bottom: 2px solid var(--color-border-light); }
+/* «Nos deben»: filtros combinados. */
+.ger-debt-filters { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-end; margin: 6px 0 10px; }
+.ger-debt-filters label { display: inline-flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ger-debt-filters select { min-height: 40px; min-width: 150px; max-width: 100%; }
+@media (max-width: 760px) { .ger-debt-filters label { flex: 1 1 140px; } .ger-debt-filters select { min-width: 0; width: 100%; } }
+/* Stock: mismas columnas en todas las pestañas, el nombre se corta con «…» (completo al pasar el mouse). */
+@media (min-width: 761px) {
+  .gerencia-stock-table { table-layout: fixed; width: 100%; }
+  .gerencia-stock-table col.gs-col-num { width: 112px; }
+  .gerencia-stock-table col.gs-col-dep { width: 132px; }
+  .gerencia-stock-table col.gs-col-min { width: 92px; }
+  .gerencia-stock-table td.gs-prod { white-space: nowrap; overflow: hidden; }
+  .gerencia-stock-table .gs-name, .gerencia-stock-table .gs-sku { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gerencia-stock-table th, .gerencia-stock-table td { vertical-align: top; }
+  .gerencia-stock-table td.num, .gerencia-stock-table th.num { overflow: hidden; text-overflow: ellipsis; }
+}
+.gerencia-stock-table td.num { font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .gerencia .gerencia-stock-table td.gs-prod { display: block; }
+  .gerencia-stock-table .gs-name, .gerencia-stock-table .gs-sku { display: block; }
+  .gerencia-stock-table colgroup { display: none; }
+}
+.ger-tree-units li, .gerencia .ger-tree-units li { grid-template-columns: minmax(0, 1fr) auto; }
+.ger-tree-units li > :last-child, .gerencia .ger-tree-units li > :last-child { grid-column: auto; text-align: right; }
+/* ── fin 7/12 lunes-gerencia ── */

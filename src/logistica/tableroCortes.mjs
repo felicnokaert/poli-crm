@@ -71,41 +71,67 @@ export function verProductividad(search, admin) {
  *  escaneos: etq_escaneos de hoy y días anteriores · pendientes: lo que el CRM dice que falta ({id, date_created, lines}) ·
  *  llegadas: Map envío → date_created de lo ya escaneado (si falta, se usa la hora de escaneo: la franja en que se preparó).
  *  Estado por corte: 'pendiente' (antes de su hora: todavía llegan), 'preparacion' (de su hora al corte siguiente) y
- *  'cerrado' (pasó la franja, o se escaneó todo). */
-export function cortesPorLlegada(escaneos, cortes, ahora = new Date(), pendientes = null, llegadas = new Map(), despacho = null) {
+ *  'cerrado' (pasó la franja, o se escaneó todo).
+ *  5/12 (Felipe, sábado): los cortes son de lunes a viernes (menos feriados y los días que Diego marca «sin corte» en el
+ *  calendario). dias = { calendario, feriados }. Un día sin corte NO muestra tarjetas: devuelve `sinCorte` con todo lo que
+ *  va al primer corte del próximo día hábil. El primer corte de un día hábil junta lo que llegó después de la colecta/Flex
+ *  del último día hábil más el fin de semana o feriado. */
+export function cortesPorLlegada(escaneos, cortes, ahora = new Date(), pendientes = null, llegadas = new Map(), despacho = null, dias = {}) {
   const a = partesAR(ahora);
+  const D = normDias(dias);
   const horas = [...new Set((cortes || []).map(Number))].filter((h) => h >= 0 && h <= 23).sort((x, y) => x - y);
-  const hoyIni = new Date(a.fecha + 'T00:00:00-03:00').getTime();
+  const hoyEsCorte = diaDeCorte(a.fecha, D);
+  // día al que se arman las tarjetas: hoy si tiene corte; si no, el próximo día con corte
+  const target = hoyEsCorte ? a.fecha : proximoDiaDeCorte(a.fecha, D);
+  const proximo = { fecha: proximoDiaDeCorte(a.fecha, D), hora: horas.length ? horas[0] : null };
+  proximo.dow = dowDeFecha(proximo.fecha);
+  // lo escaneado desde el día siguiente al último día con corte (fin de semana o feriado incluidos) cuenta como preparado para target
+  const anterior = diaDeCorteAnterior(target, D);
+  const ventanaIni = Date.parse(sumarDiasF(anterior, 1) + 'T00:00:00-03:00');
+  const hoyIni = Date.parse(target + 'T00:00:00-03:00');
   const inst = (h) => hoyIni + h * 3600000;
   const ahoraMs = ahora.getTime();
   const lineasU = (lineas) => (lineas || []).reduce((s, l) => s + (Number(l.qty) || 0), 0);
-  // a qué corte va una etiqueta que llegó en el instante t: el primero cuya hora es >= t; si llegó después del último, «después»
-  // 30/11 (Diego): lo que llega después del último corte y hasta la colecta/Flex sale hoy («último tramo»); después, mañana.
+  // 30/11 (Diego): lo que llega después del último corte y hasta la colecta/Flex sale ese día («último tramo»); después, al próximo día hábil.
   const desp = despachoDe(despacho);
   const finTramo = Math.max(desp.colecta, desp.flex);
   const hayTramo = horas.length > 0 && finTramo > horas[horas.length - 1];
-  const porLlegada = (t) => { const i = horas.findIndex((h) => t <= inst(h)); return i !== -1 ? i : hayTramo && t <= inst(finTramo) ? 'ultimo' : 'despues'; };
-  // sin hora de llegada: la franja de preparación en que se escaneó (el último corte cuya hora ya había pasado)
-  const porEscaneo = (t) => { let i = 0; horas.forEach((h, k) => { if (t >= inst(h)) i = k; }); return i; };
+  // a qué tramo de `target` va: índice del corte, 'ultimo', 'despues' (próximo día hábil) o null (no es de este día)
+  const clave = ({ fecha, tramo }) => (fecha > target ? 'despues' : fecha < target ? 0 : tramo === 'ultimo' && !hayTramo ? 'despues' : tramo);
   const tarj = horas.map((h, i) => ({ hora: h, envios: 0, unidades: 0, escaneadas: 0, pendientes: 0, fin: i + 1 < horas.length ? inst(horas[i + 1]) : hayTramo ? inst(finTramo) : inst(h) + 2 * 3600000 }));
   const despues = { envios: 0, unidades: 0, escaneadas: 0, pendientes: 0 };
   const ultimo = { envios: 0, unidades: 0, escaneadas: 0, pendientes: 0 };
-  const sumar = (k, u, escaneada) => { const d = k === 'despues' ? despues : k === 'ultimo' ? ultimo : tarj[k]; if (!d) return; d.envios++; d.unidades += u; if (escaneada) d.escaneadas++; else d.pendientes++; };
-  const deHoy = (escaneos || []).filter((e) => valido(e) && new Date(e.creado).getTime() >= hoyIni);
-  deHoy.forEach((e) => {
+  let atrasadas = 0;
+  const sumar = (k, u, escaneada) => { const d = k === 'despues' ? despues : k === 'ultimo' ? ultimo : tarj[k] || (horas.length ? null : ultimo); if (!d) return; d.envios++; d.unidades += u; if (escaneada) d.escaneadas++; else d.pendientes++; };
+  (escaneos || []).filter(valido).forEach((e) => {
+    const creado = new Date(e.creado).getTime();
     const lleg = llegadas.get(String(e.envio));
     const t = lleg ? Date.parse(lleg) : NaN;
-    sumar(Number.isFinite(t) ? porLlegada(t) : porEscaneo(new Date(e.creado).getTime()), lineasU(e.lineas), true);
+    const asig = Number.isFinite(t) ? tramoDeLlegada(t, horas, desp, D) : tramoDeEscaneo(creado, horas, desp, D);
+    // de un día anterior: solo si se preparó dentro de la ventana (se despacha con este día); si no, ya salió ese día
+    if (asig.fecha !== target && creado < ventanaIni) return;
+    if (asig.fecha < target) atrasadas++;
+    sumar(clave(asig), lineasU(e.lineas), true);
   });
   (pendientes || []).forEach((s) => {
     const t = Date.parse(s.date_created);
-    sumar(Number.isFinite(t) ? porLlegada(t) : 0, lineasU(s.lines), false);
+    const asig = Number.isFinite(t) ? tramoDeLlegada(t, horas, desp, D) : { fecha: target, tramo: 0 };
+    if (asig.fecha < target) atrasadas++;
+    sumar(clave(asig), lineasU(s.lines), false);
   });
-  const tarjetas = tarj.map((d, i) => {
+  const sabe = pendientes !== null;
+  if (!hoyEsCorte) {
+    // día sin corte: todo lo que no pasa más allá del próximo día hábil va a su primer corte
+    const todas = [...tarj, ultimo];
+    const s = ['envios', 'unidades', 'escaneadas', 'pendientes'].reduce((o, k) => ({ ...o, [k]: todas.reduce((x, t) => x + t[k], 0) }), {});
+    const sinCorte = { fecha: a.fecha, dow: a.dow, motivo: motivoSinCorte(a.fecha, D), proximo, ...s, atrasadas, sabePendientes: sabe, texto: textoSinCorte(a.fecha, D, horas) };
+    return { tarjetas: [], tramo: null, total: { ...s, sabePendientes: sabe }, despues: { envios: 0, unidades: 0, escaneadas: 0, pendientes: 0 }, sinCorte, proximo };
+  }
+  const tarjetas = tarj.map((d) => {
     const desde = inst(d.hora);
     const completo = d.envios > 0 && d.pendientes === 0;
     const estado = ahoraMs < desde ? 'pendiente' : ahoraMs >= d.fin || (completo && ahoraMs >= desde) ? 'cerrado' : 'preparacion';
-    return { ...d, estado, completo, sabePendientes: pendientes !== null, fin: undefined };
+    return { ...d, estado, completo, sabePendientes: sabe, fin: undefined };
   });
   // último tramo: se prepara desde el último corte hasta la colecta/Flex
   let tramo = null;
@@ -113,11 +139,11 @@ export function cortesPorLlegada(escaneos, cortes, ahora = new Date(), pendiente
     const desde = inst(horas[horas.length - 1]); const fin = inst(finTramo);
     const completo = ultimo.envios > 0 && ultimo.pendientes === 0;
     const estado = ahoraMs < desde ? 'pendiente' : ahoraMs >= fin || (completo && ahoraMs >= desde) ? 'cerrado' : 'preparacion';
-    tramo = { ...ultimo, colecta: desp.colecta, flex: desp.flex, estado, completo, sabePendientes: pendientes !== null };
+    tramo = { ...ultimo, colecta: desp.colecta, flex: desp.flex, estado, completo, sabePendientes: sabe };
   }
   const todas = [...tarjetas, ...(tramo ? [tramo] : [])];
   const total = ['envios', 'unidades', 'escaneadas', 'pendientes'].reduce((o, k) => ({ ...o, [k]: todas.reduce((s, t) => s + t[k], 0) }), {});
-  return { tarjetas, tramo, total: { ...total, sabePendientes: pendientes !== null }, despues };
+  return { tarjetas, tramo, total: { ...total, sabePendientes: sabe }, despues, sinCorte: null, proximo };
 }
 
 /* ---------------- 30/11 (respuestas de Diego) ----------------
@@ -131,29 +157,97 @@ export function despachoDe(v) {
   return { colecta: h(o.colecta, DESPACHO_DEF.colecta), flex: h(o.flex, DESPACHO_DEF.flex) };
 }
 const sumarDiasF = (fecha, n) => partesAR(new Date(new Date(fecha + 'T12:00:00-03:00').getTime() + n * 86400000)).fecha;
-const habil = (fecha) => { const w = partesAR(new Date(fecha + 'T12:00:00-03:00')).dow; return w !== 0 && w !== 6; };
-const siguienteHabil = (fecha) => { let f = sumarDiasF(fecha, 1); while (!habil(f)) f = sumarDiasF(f, 1); return f; };
+const dowDeFecha = (fecha) => partesAR(new Date(fecha + 'T12:00:00-03:00')).dow;
+const habil = (fecha) => { const w = dowDeFecha(fecha); return w !== 0 && w !== 6; };
+
+/* ---------------- 5/12 (Felipe, sábado): días con corte ----------------
+ * Los cortes son de lunes a viernes. No hay corte los feriados (los «puente» no cuentan: si el depósito no trabaja,
+ * Diego lo marca «Sin corte») ni los días que Diego marca «Sin corte» o «Feriado» en el calendario de Etiquetas
+ * (etq_config.calendario); «Con corte» obliga a que haya (por ejemplo, un sábado).
+ * Misma regla que hayCorte() de la función etiquetas-corte de la app de conteo, más los feriados nacionales. */
+export const DIAS_NOMBRE = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+/** dias = { calendario: {AAAA-MM-DD: 'con'|'sin'|'feriado'}, feriados: Set|array de fechas o de {fecha, tipo} } */
+export function normDias(dias = {}) {
+  if (dias && dias._norm) return dias;
+  const cal = dias && dias.calendario && typeof dias.calendario === 'object' ? dias.calendario : {};
+  const f = dias && dias.feriados;
+  const lista = f instanceof Set ? [...f] : Array.isArray(f) ? f : [];
+  const feriados = new Set(lista.map((x) => (typeof x === 'string' ? x : x && x.tipo !== 'puente' && x.tipo !== 'empresa-medio-dia' ? x.fecha : null)).filter(Boolean));
+  return { _norm: true, calendario: cal, feriados };
+}
+export function diaDeCorte(fecha, dias = {}) {
+  const D = normDias(dias);
+  const m = D.calendario[fecha];
+  if (m === 'con') return true;
+  if (m === 'sin' || m === 'feriado') return false;
+  if (D.feriados.has(fecha)) return false;
+  return habil(fecha);
+}
+/** El primer día con corte DESPUÉS de `fecha` (o desde `fecha` si incluir). */
+export function proximoDiaDeCorte(fecha, dias = {}, incluir = false) {
+  const D = normDias(dias);
+  let f = incluir ? fecha : sumarDiasF(fecha, 1);
+  for (let k = 0; k < 60 && !diaDeCorte(f, D); k++) f = sumarDiasF(f, 1);
+  return f;
+}
+/** El último día con corte ANTES de `fecha`. */
+export function diaDeCorteAnterior(fecha, dias = {}) {
+  const D = normDias(dias);
+  let f = sumarDiasF(fecha, -1);
+  for (let k = 0; k < 60 && !diaDeCorte(f, D); k++) f = sumarDiasF(f, -1);
+  return f;
+}
+export function motivoSinCorte(fecha, dias = {}) {
+  const D = normDias(dias);
+  const m = D.calendario[fecha];
+  if (m === 'feriado' || (!m && D.feriados.has(fecha))) return 'feriado';
+  if (m === 'sin') return 'día sin corte';
+  const w = dowDeFecha(fecha);
+  return w === 6 ? 'sábado' : w === 0 ? 'domingo' : 'día sin corte';
+}
+const ddmm = (fecha) => fecha.slice(8, 10) + '/' + fecha.slice(5, 7);
+const hh = (h) => String(h).padStart(2, '0') + ':00';
+/** «Hoy no hay cortes (sábado). Lo que llega hoy y mañana va al corte de las 08:00 del lunes 07/12.» */
+export function textoSinCorte(fecha, dias = {}, cortes = [8]) {
+  const D = normDias(dias);
+  const horas = [...new Set((cortes || []).map(Number))].filter((h) => h >= 0 && h <= 23).sort((x, y) => x - y);
+  const prox = proximoDiaDeCorte(fecha, D);
+  const libres = []; for (let f = fecha; f < prox && libres.length < 60; f = sumarDiasF(f, 1)) libres.push(f);
+  const cuando = libres.length <= 1 ? 'hoy' : libres.length === 2 ? 'hoy y mañana' : 'desde hoy hasta el ' + DIAS_NOMBRE[dowDeFecha(libres[libres.length - 1])] + ' ' + ddmm(libres[libres.length - 1]);
+  const destino = (horas.length ? 'al corte de las ' + hh(horas[0]) : 'al primer corte') + ' del ' + DIAS_NOMBRE[dowDeFecha(prox)] + ' ' + ddmm(prox);
+  return { titulo: 'Hoy no hay cortes (' + motivoSinCorte(fecha, D) + ')', detalle: 'Lo que llega ' + cuando + ' va ' + destino + '.', destino };
+}
+/** «el primer corte del lunes 07/12 (08:00)» para «Llegaron después de la Flex…». */
+export function textoProximoCorte(proximo) {
+  if (!proximo || !proximo.fecha) return 'el primer corte del próximo día hábil';
+  return 'el corte de las ' + (proximo.hora === null || proximo.hora === undefined ? '—' : hh(proximo.hora)) + ' del ' + DIAS_NOMBRE[dowDeFecha(proximo.fecha)] + ' ' + ddmm(proximo.fecha);
+}
 
 /** A qué día y tramo va una etiqueta según su hora de llegada: {fecha, tramo} con tramo = índice del corte o 'ultimo'.
  *  Lo que llega un sábado/domingo o después de la Flex va al primer corte del día hábil siguiente. */
-export function tramoDeLlegada(t, cortes, despacho = DESPACHO_DEF) {
+export function tramoDeLlegada(t, cortes, despacho = DESPACHO_DEF, dias = {}) {
+  const D = normDias(dias);
   const horas = [...new Set((cortes || []).map(Number))].filter((h) => h >= 0 && h <= 23).sort((x, y) => x - y);
   const { flex, colecta } = despachoDe(despacho);
   const fin = Math.max(flex, colecta);
   const p = partesAR(new Date(t));
   const x = p.hora + p.min / 60;
-  if (!habil(p.fecha)) { let f = p.fecha; while (!habil(f)) f = sumarDiasF(f, 1); return { fecha: f, tramo: 0 }; }
+  // 5/12: sábado, domingo, feriado o día marcado sin corte → primer corte del próximo día con corte
+  if (!diaDeCorte(p.fecha, D)) return { fecha: proximoDiaDeCorte(p.fecha, D), tramo: 0 };
   const i = horas.findIndex((h) => x <= h);
   if (i !== -1) return { fecha: p.fecha, tramo: i };
   if (horas.length && x <= fin) return { fecha: p.fecha, tramo: 'ultimo' };
-  return { fecha: siguienteHabil(p.fecha), tramo: 0 };
+  return { fecha: proximoDiaDeCorte(p.fecha, D), tramo: 0 };
 }
 
 /** Sin hora de llegada guardada (escaneos viejos): la franja en que se PREPARÓ, como en «Cortes de hoy»: el último corte cuya
  *  hora ya había pasado al escanear (antes del primer corte cuenta para el primero; después de la Flex, el último tramo). */
-export function tramoDeEscaneo(t, cortes, despacho = DESPACHO_DEF) {
+export function tramoDeEscaneo(t, cortes, despacho = DESPACHO_DEF, dias = {}) {
+  const D = normDias(dias);
   const horas = [...new Set((cortes || []).map(Number))].filter((h) => h >= 0 && h <= 23).sort((x, y) => x - y);
   const p = partesAR(new Date(t)); const x = p.hora + p.min / 60;
+  // 5/12: preparado un día sin corte → sale con el primer corte del próximo día con corte
+  if (!diaDeCorte(p.fecha, D)) return { fecha: proximoDiaDeCorte(p.fecha, D), tramo: 0 };
   if (!horas.length) return { fecha: p.fecha, tramo: 'ultimo' };
   let i = 0; horas.forEach((h, k) => { if (x >= h) i = k; });
   const { flex, colecta } = despachoDe(despacho);
@@ -166,14 +260,15 @@ export function tramoDeEscaneo(t, cortes, despacho = DESPACHO_DEF) {
 /** Histórico por día (lo escaneado, sin canceladas): [{fecha, dow, cortes:[{hora, envios, unidades}], ultimo:{envios, unidades},
  *  total:{envios, unidades}, pct:[% de etiquetas de cada corte], pctUltimo}] del más nuevo al más viejo.
  *  llegada de cada escaneo: e.llegada (hora de llegada guardada) o, si no está, la hora de escaneo. */
-export function historicoCortes(escaneos, cortes, despacho = DESPACHO_DEF, desde = '', hasta = '') {
+export function historicoCortes(escaneos, cortes, despacho = DESPACHO_DEF, desde = '', hasta = '', diasCorte = {}) {
+  const D = normDias(diasCorte);
   const horas = [...new Set((cortes || []).map(Number))].filter((h) => h >= 0 && h <= 23).sort((x, y) => x - y);
   const dias = new Map();
   const dia = (f) => { if (!dias.has(f)) dias.set(f, { fecha: f, dow: partesAR(new Date(f + 'T12:00:00-03:00')).dow, cortes: horas.map((h) => ({ hora: h, envios: 0, unidades: 0 })), ultimo: { envios: 0, unidades: 0 }, total: { envios: 0, unidades: 0 } }); return dias.get(f); };
   (escaneos || []).filter(valido).forEach((e) => {
     const t = Date.parse(e.llegada || e.creado);
     if (!Number.isFinite(t)) return;
-    const { fecha, tramo } = e.llegada ? tramoDeLlegada(t, horas, despacho) : tramoDeEscaneo(t, horas, despacho);
+    const { fecha, tramo } = e.llegada ? tramoDeLlegada(t, horas, despacho, D) : tramoDeEscaneo(t, horas, despacho, D);
     if ((desde && fecha < desde) || (hasta && fecha > hasta)) return;
     const d = dia(fecha); const u = unidades(e);
     const b = tramo === 'ultimo' ? d.ultimo : d.cortes[tramo];

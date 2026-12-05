@@ -10,7 +10,7 @@ const CONTEO_URL = 'https://coldwrbfxpdfutbekysr.supabase.co';
 const CONTEO_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNvbGR3cmJmeHBkZnV0YmVreXNyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgzNjE0MzAsImV4cCI6MjEwMzkzNzQzMH0.7CloDCuNcsm4E3TcEO712RNZdTUvL_BmCrmXWHRRrrc';
 const holidayCache = new Map();
 
-async function loadHolidays(year) {
+export async function loadHolidays(year) {
   if (holidayCache.has(year)) return holidayCache.get(year);
   let list = FALLBACK[year] || [];
   try {

@@ -1082,7 +1082,7 @@ function Tablero({ cortes, admin, despacho = null, dias = null }) {
           {cl.tramo && <TarjetaCorte t={cl.tramo} titulo={'Hasta ' + pad(Math.max(cl.tramo.colecta, cl.tramo.flex)) + ':00'} sub={'Colecta ' + pad(cl.tramo.colecta) + ':00 · Flex ' + pad(cl.tramo.flex) + ':00'} />}
           <TarjetaCorte t={{ ...cl.total, estado: 'total' }} titulo="Total del día" total />
         </div>
-        {cl.despues.envios > 0 && <div className="dz-muted">Llegaron después {cl.tramo ? 'de la Flex' : 'del último corte'}: <b>{cl.despues.envios}</b> etiquetas ({cl.despues.unidades} unidades) · van a {textoProximoCorte(cl.proximo)}.</div>}
+        {cl.despues.envios > 0 && <div className="dz-muted">Llegaron después {cl.tramo ? 'de la Flex' : 'del último corte'}: <b>{cl.despues.envios}</b> etiquetas ({cl.despues.unidades} unidades) · van {textoProximoCorte(cl.proximo).replace(/^el /, 'al ')}.</div>}
         </>}
       </div>
       {/* 27/11 (Felipe): productividad por persona, nunca para operarios (ver verProductividad en tableroCortes.mjs) */}

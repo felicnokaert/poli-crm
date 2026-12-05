@@ -24,7 +24,7 @@ export function FiltroDeposito({ valor, onChange }: { valor: FiltroDep; onChange
   return (
     <div className="filtro-dep" role="group" aria-label="Depósito de salida">
       {ops.map(([v, t]) => (
-        <button key={v || 'todos'} type="button" className={`chip${v ? ' dep-' + v : ''}${valor === v ? ' on' : ''}`} aria-pressed={valor === v} onClick={() => onChange(v)}>{t}</button>
+        <button key={v || 'todos'} type="button" className={`chip${v ? ' dep-' + v : ''}${valor === v ? ' on' : ''}`} aria-pressed={valor === v} onClick={() => onChange(v)}>{valor === v && <span className="dep-check" aria-hidden="true">✓</span>}{t}</button>
       ))}
     </div>
   )

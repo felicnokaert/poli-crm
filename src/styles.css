@@ -5152,3 +5152,25 @@ main:focus { outline: none; }
 .tab-dot { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--brand-red); vertical-align: middle; }
 .empty { color: var(--color-text-gray); }
 /* === fin revisión Ventas y canales === */
+
+/* === 07/12 mejoras seguras (de las revisiones del 7/12; no cambian lugares ni cuentas) === */
+/* Facturación: en la compu los desplegables se ven como siempre; en el celular quedan detrás de «Filtros (N activos)». */
+.billing-filters-toggle { display: none; }
+.billing-filter-selects { display: contents; }
+@media (max-width: 600px) {
+  .billing-filters-toggle { display: inline-flex; align-items: center; min-height: 40px; }
+  .billing-filter-selects { display: none; }
+  .billing-filter-selects.is-open { display: grid; gap: 8px; width: 100%; }
+  .billing-filter-selects.is-open select { width: 100%; min-height: 40px; }
+}
+/* Ventas → Objetivos: grilla pareja con etiqueta visible arriba de cada campo. */
+.goal-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); align-items: end; }
+.goal-field { display: grid; gap: 4px; min-width: 0; }
+.goal-field > span { font-size: var(--fs-xs); font-weight: 700; color: var(--color-text-gray); }
+.goal-field select, .goal-form .goal-field input[type="number"], .goal-form .goal-field input[placeholder="meta"] { width: 100%; min-width: 0; }
+.goal-form > button[type="submit"] { justify-self: start; min-height: 40px; }
+/* Letra mínima 12 px: rótulo del panel de propiedades del Editor de PDF. */
+.pdfed-props-kicker { font-size: 12px; }
+/* Compras: los filtros de órdenes medían 32 px; en pantallas táctiles, 40 px para tocarlos sin errar. */
+@media (pointer: coarse) { .purchase-view { min-height: 40px; } }
+/* === fin 07/12 mejoras seguras === */

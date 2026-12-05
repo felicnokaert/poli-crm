@@ -72,7 +72,7 @@ function Report({ report }) {
   );
 }
 
-export function MlAds({ ads = {}, onSave, accounts = [], session = null, supabase = null }) {
+export function MlAds({ ads = {}, onSave, accounts = [], session = null, supabase = null, seller = undefined }) {
   const [probe, setProbe] = useState(null);
   async function probeAds() {
     setProbe({ busy: true });
@@ -135,7 +135,7 @@ export function MlAds({ ads = {}, onSave, accounts = [], session = null, supabas
           {probe.results.length === 0 && <li><span className="muted">No hay cuentas conectadas.</span></li>}
         </ul>
       )}
-      <MlAdsLive supabase={supabase} accounts={accounts} />
+      <MlAdsLive supabase={supabase} accounts={accounts} seller={seller} />
       <details className="ml-ads-paste-fold">
         <summary>Respaldo: pegar la tabla del panel de Mercado Libre</summary>
       <div className="segmented" role="tablist" aria-label="Cuenta de publicidad">

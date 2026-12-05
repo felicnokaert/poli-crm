@@ -1,13 +1,13 @@
 // Matriz de automatizaciones (28/10, Felipe: "si yo fuese gerente de operaciones, cómo decido qué hay que hacer"): cada idea se puntúa por
 // IMPACTO sobre el negocio, FACILIDAD de hacerla y COSTO estimado, y el veredicto sale solo:
-//   Automatizar ya · Quick win opcional · Copiloto (IA + humano) · No automatizar.
+//   Automatizar ya · Rápida (opcional) · Copiloto (IA + humano) · No automatizar.
 // No es la matriz de Eisenhower (urgente × importante) sino una de impacto × esfuerzo, con el costo como tercera variable.
 // Todo es puro y sin red. Lo editado se guarda en el espacio de Felipe (data.automations: mapa id → cambios).
 
 export const VERDICTS = {
   ya: { label: 'Automatizar ya', color: '#0d7764', help: 'Impacto alto, fácil y barato, sin riesgo: hacerlo.' },
   copiloto: { label: 'Copiloto (IA + humano)', color: '#2563eb', help: 'Impacto alto, pero difícil, caro o riesgoso: la IA propone y una persona decide.' },
-  quick: { label: 'Quick win opcional', color: '#b45309', help: 'Impacto medio o bajo, pero fácil y barato: si sobra tiempo.' },
+  quick: { label: 'Rápida (opcional)', color: '#b45309', help: 'Impacto medio o bajo, pero fácil y barato: si sobra tiempo.' },
   no: { label: 'No automatizar', color: '#5f6872', help: 'Poco impacto y difícil o caro: no vale la pena.' },
 };
 export const VERDICT_ORDER = ['ya', 'copiloto', 'quick', 'no'];

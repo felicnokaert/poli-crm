@@ -176,31 +176,38 @@ function GoalsPanel({ goals, sales, businessUnits, currentMonth, currentQuarter,
         </p>
       )}
       <form className="goal-form" onSubmit={addGoal}>
+        <label className="goal-field"><span>Período</span>
         <select aria-label="Período del objetivo" value={draft.periodType} onChange={(e) => selectPeriodType(e.target.value)}>
           <option value="month">Este mes</option>
           <option value="quarter">Este trimestre</option>
-        </select>
+        </select></label>
+        <label className="goal-field"><span>Medir por</span>
         <select aria-label="Medida del objetivo" value={draft.metric} onChange={(e) => updateDraft('metric', e.target.value)}>
           {Object.entries(GOAL_METRICS).map(([key, meta]) => <option key={key} value={key}>{meta.label}</option>)}
-        </select>
+        </select></label>
+        <label className="goal-field"><span>Unidad</span>
         <select aria-label="Unidad de negocio" value={draft.unit} onChange={(e) => updateDraft('unit', e.target.value)}>
           <option value="Todas">Todas las unidades</option>
           {Object.keys(units).map((name) => <option key={name} value={name}>{name}</option>)}
-        </select>
+        </select></label>
         {draft.unit !== 'Todas' && (
+          <label className="goal-field"><span>Punto de venta</span>
           <select aria-label="Punto de venta" value={draft.pointOfSale} onChange={(e) => updateDraft('pointOfSale', e.target.value)}>
             <option value="Todas">Todos los puntos de venta</option>
             {(units[draft.unit]?.invoicePoints || []).map((point) => <option key={point} value={point}>{point}</option>)}
-          </select>
+          </select></label>
         )}
+        <label className="goal-field"><span>Familia</span>
         <select aria-label="Familia" value={draft.family} onChange={(e) => updateDraft('family', e.target.value)}>
           <option value="Todas">Todas las familias</option>
           {FAMILIES.map((item) => <option key={item} value={item}>{item}</option>)}
-        </select>
+        </select></label>
         {draft.metric === 'netUsd' && (
-          <input type="number" min="0" step="0.01" placeholder="T. cambio para ventas en $" value={draft.fallbackRate} onChange={(e) => updateDraft('fallbackRate', e.target.value)} title="Tipo de cambio para convertir a USD las ventas que se facturaron en pesos"/>
+          <label className="goal-field"><span>Tipo de cambio</span>
+          <input type="number" min="0" step="0.01" placeholder="T. cambio para ventas en $" value={draft.fallbackRate} onChange={(e) => updateDraft('fallbackRate', e.target.value)} title="Tipo de cambio para convertir a USD las ventas que se facturaron en pesos"/></label>
         )}
-        <input type="number" min="1" step="1" placeholder="meta" value={draft.target} onChange={(e) => updateDraft('target', e.target.value)}/>
+        <label className="goal-field"><span>Meta</span>
+        <input type="number" min="1" step="1" placeholder="meta" value={draft.target} onChange={(e) => updateDraft('target', e.target.value)}/></label>
         <button type="submit" className="secondary">{draft.id ? <><Pencil size={15}/> Guardar cambios</> : <><Plus size={15}/> Agregar objetivo</>}</button>
       </form>
     </section>

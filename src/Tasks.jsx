@@ -15,6 +15,9 @@ import { staleDailyPlanUpdates, trelloJsonSync } from "./trello-json-import.mjs"
 import { batchStamps, closedBySystem } from "./day-review.mjs";
 import { addDaysToToday, googleCalendarUrl, today, TRELLO_BOARD_URL, useModalEscape } from "./app-shared";
 import { TASKS_TABS, visibleTabs } from "./screen-tabs.mjs";
+import { Pager, usePaged } from "./Pager.jsx";
+
+const NO_TASKS = [];
 
 // Mismo patrón que clientsToCsv/salesToCsv (client-csv.mjs, sales-model.mjs):
 // punto y coma como separador, BOM para que Excel/Sheets abran los acentos
@@ -163,6 +166,11 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
         .includes(query.toLowerCase()),
   );
   }, [items, filter, group, query]);
+  // 07/12 (revisión): «Completadas» y «Todas» pueden ser cientos con meses de historia → de a 50 por página.
+  // Las pendientes se siguen viendo todas juntas.
+  const paginate = filter !== "pending";
+  const paged = usePaged(paginate ? filtered : NO_TASKS, 50, `${filter}|${group}|${query}`);
+  const shown = paginate ? paged.rows : filtered;
   const counts = useMemo(() => groupCounts(items, today()), [items]);
   const tabs = (
     <div className="segmented routine-tabs" role="tablist" aria-label="Tareas y rutina">
@@ -277,12 +285,13 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
         </button>
       </div>
       <TaskList
-        items={filtered}
+        items={shown}
         onToggle={onToggle}
         onPriority={onUpdateTask ? (task, priority) => onUpdateTask({ id: task.id, priority }) : null}
         onOpen={onOpen}
         emptyText={taskListEmptyText({ items, filtered, filter, query })}
       />
+      {paginate ? <Pager paged={paged} label="tareas" /> : null}
     </section>
     </div>
   );

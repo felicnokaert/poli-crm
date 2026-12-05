@@ -63,6 +63,20 @@ export default function Facturacion({ supabase = null, access = null }) {
   );
 }
 
+// 07/12: en el celular (≤600 px) los desplegables de filtros quedan plegados detrás de «Filtros (N activos)».
+// En la compu el contenedor usa display: contents y se ve todo como siempre.
+function FilterSelects({ active = 0, children }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="secondary billing-filters-toggle" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        {open ? "Ocultar filtros" : "Filtros"}{active ? ` (${active} ${active === 1 ? "activo" : "activos"})` : ""}
+      </button>
+      <div className={`billing-filter-selects${open ? " is-open" : ""}`}>{children}</div>
+    </>
+  );
+}
+
 // Comprobantes: la base pagina (25 por página) y filtra; nunca se trae todo.
 function Vouchers({ supabase, fixedKind = "" }) {
   const [company, setCompany] = useState("");
@@ -108,10 +122,12 @@ function Vouchers({ supabase, fixedKind = "" }) {
     <section className="panel">
       <div className="billing-filters">
         <label className="search"><Search size={15} /><input value={text} onChange={(event) => setText(event.target.value)} placeholder="Cliente o número de comprobante" aria-label="Buscar" /></label>
+        <FilterSelects active={[company, pos, !fixedKind && kind !== "facturas-nc" ? kind || "todos" : "", order !== "fecha" ? order : ""].filter(Boolean).length}>
         <select value={company} onChange={(event) => setCompany(event.target.value)} aria-label="Empresa"><option value="">Todas las empresas</option>{COMPANIES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
         <select value={pos} onChange={(event) => setPos(event.target.value)} aria-label="Punto de venta"><option value="">Todos los puntos de venta</option>{pointsOfSale(company).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
         {!fixedKind && <select value={kind} onChange={(event) => setKind(event.target.value)} aria-label="Tipo"><option value="">Todos los tipos</option>{KINDS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>}
         <select value={order} onChange={(event) => setOrder(event.target.value)} aria-label="Orden"><option value="fecha">Más nuevos primero</option><option value="total">Mayor importe primero</option></select>
+        </FilterSelects>
         <div className="segmented" role="tablist" aria-label="Período">{PERIODS.map(([id, label]) => <button key={id || "todo"} type="button" role="tab" aria-selected={period === id} className={period === id ? "selected" : ""} onClick={() => setPeriod(id)}>{label}</button>)}</div>
       </div>
       <BillingTotals supabase={supabase} company={company} pos={pos} kind={kind} period={period} query={query} />
@@ -292,9 +308,11 @@ function Balances({ supabase }) {
       </div>
       <div className="billing-filters">
         <label className="search"><Search size={15} /><input value={text} onChange={(event) => setText(event.target.value)} placeholder="Buscar cliente o CUIT" aria-label="Buscar cliente o CUIT" /></label>
+        <FilterSelects active={[company, mode === "deben" ? aging : "", mode === "deben" && order !== "saldo" ? order : ""].filter(Boolean).length}>
         <select value={company} onChange={(event) => setCompany(event.target.value)} aria-label="Empresa"><option value="">Todas las empresas</option>{COMPANIES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
         {mode === "deben" ? <select value={aging} onChange={(event) => setAging(event.target.value)} aria-label="Antigüedad">{AGING.map(([id, label]) => <option key={id || "todas"} value={id}>{label}</option>)}</select> : null}
         {mode === "deben" ? <select value={order} onChange={(event) => setOrder(event.target.value)} aria-label="Orden"><option value="saldo">Mayor saldo primero</option><option value="dias">Más viejo primero</option></select> : null}
+        </FilterSelects>
       </div>
       {state.error ? <p className="form-notice">No se pudo leer: {state.error}</p> : state.loading ? <p className="muted">Leyendo saldos…</p> : filtered.length === 0 ? <p className="muted">Nada con esos filtros.</p> : (
         <BalanceList clients={paged.rows} cuits={cuits} bcra={bcra} mode={mode} open={open} onToggle={setOpen} companyLabel={companyLabel} renderMeta={(client) => (cobranza.get(client.key) ? <><NivelChip state={cobranza.get(client.key)} /><ReclamosResumen state={cobranza.get(client.key)} /></> : null)} />

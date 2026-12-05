@@ -111,8 +111,11 @@ export function cobranzaState(row, gestiones = [], today) {
   }
   if (ultima?.respuesta_tipo === 'disputa') motivos.push('no está de acuerdo: revisalo con su comercial antes de seguir');
   const frenada = nivel === 4 && !autorizacion;
-  if (nivel === 4 && autorizacion) motivos.push(`salida autorizada por ${autorizacion.created_by_name || autorizacion.created_by} hasta el ${shortDate(autorizacion.hasta)}`);
-  return { nivel, nivelAtraso, reclamos: reclamos.length, incumplidas, ultima, promesa, prorroga, autorizacion, frenada, dijoQuePago, motivos, atraso, days, oldest, vence };
+  // 05/12 (Felipe): pasados los 30 días de la factura la mercadería no sale, salvo autorización del comercial, gerencia
+  // o David (o prórroga a un cliente fidelizado). Solo avisa: nada se bloquea solo.
+  const bloqueo = atraso > 0 && !autorizacion && !prorroga && !dijoQuePago;
+  if ((nivel === 4 || atraso > 0) && autorizacion) motivos.push(`salida autorizada por ${autorizacion.created_by_name || autorizacion.created_by} hasta el ${shortDate(autorizacion.hasta)}`);
+  return { nivel, nivelAtraso, reclamos: reclamos.length, incumplidas, ultima, promesa, prorroga, autorizacion, frenada, bloqueo, dijoQuePago, motivos, atraso, days, oldest, vence };
 }
 
 /** Advertencia si la fecha prometida (o el cheque) pasa el plazo de 30 días. */
@@ -189,4 +192,110 @@ export function frenoFor(frenos = [], { cuit = '', cliente = '' } = {}) {
   const name = plain(cliente);
   return frenos.find((row) => (digits.length === 11 && String(row.cuit || '').replace(/\D/g, '') === digits)
     || (name.length >= 4 && plain(row.cliente) === name)) || null;
+}
+
+// --- 05/12 (Felipe, «lunes cobranzas»): resumen corto, lectura de la respuesta y bloqueo de despacho ---
+
+/** «Reclamos: N · última respuesta: … · próximo tono: …» para la fila del deudor (Deudores y Facturación → Saldos). */
+export function resumenReclamos(state) {
+  if (!state) return '';
+  const partes = [`Reclamos: ${state.reclamos || 0}`];
+  const ultima = state.ultima;
+  if (ultima?.respuesta_tipo && ultima.respuesta_tipo !== 'sin_respuesta') {
+    const fecha = ultima.fecha_prometida ? ` (${shortDate(ultima.fecha_prometida)})` : '';
+    partes.push(`última respuesta: ${respuestaLabel(ultima.respuesta_tipo).toLowerCase()}${fecha}`);
+  } else if (ultima) {
+    partes.push('última respuesta: sin anotar');
+  }
+  partes.push(`próximo tono: ${NIVELES[state.nivel]?.label.toLowerCase() || 'ameno'}`);
+  return partes.join(' · ');
+}
+
+const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
+const weekday = (iso) => toDate(iso).getUTCDay();
+const lastOfMonth = (iso) => { const d = toDate(iso); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0, 12)).toISOString().slice(0, 10); };
+const plainText = (text) => String(text || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * Lee lo que dijo el cliente («te pago mañana», «la semana que viene», «el viernes», «a fin de mes», «el 15», «ya te
+ * transferí»…) y propone el tipo de respuesta y la fecha. Solo sugiere: la persona la confirma antes de guardar.
+ * Devuelve { tipo, fecha } o null si no entiende nada. today = 'AAAA-MM-DD' (día argentino).
+ */
+export function leerRespuesta(text, today) {
+  const t = plainText(text);
+  if (!t || !today) return null;
+  if (/\b(ya (te |les )?(pague|pagamos|transferi|transferimos|deposite|depositamos|mande el comprobante)|esta pago|esta pagad[ao]|te pase el comprobante)\b/.test(t)) return { tipo: 'pago', fecha: '' };
+  if (/\b(no (estoy|estamos) de acuerdo|no (te |les )?debo|no corresponde|esta mal facturad|reclamo|devolucion)\b/.test(t)) return { tipo: 'disputa', fecha: '' };
+  if (/\b(mas plazo|mas tiempo|prorroga|esperame|esperanos|aguantame|banca(me|nos))\b/.test(t) && !/\b(manana|semana|lunes|martes|miercoles|jueves|viernes|fin de mes|el \d)/.test(t)) return { tipo: 'pide_prorroga', fecha: '' };
+  let fecha = '';
+  let m;
+  if (/\bpasado manana\b/.test(t)) fecha = addDays(today, 2);
+  else if (/\bmanana\b/.test(t)) fecha = addDays(today, 1);
+  else if (/\bhoy\b/.test(t)) fecha = today;
+  else if (/\b(la semana que viene|la proxima semana|la semana proxima)\b/.test(t)) {
+    // El viernes de la semana que viene (el último día hábil de esa semana).
+    const toMonday = (8 - weekday(today)) % 7 || 7;
+    fecha = addDays(today, toMonday + 4);
+  } else if (/\b(fin de mes|a fin de mes|fines de mes|ultimo del mes)\b/.test(t)) fecha = lastOfMonth(today);
+  else if ((m = t.match(/\ben (\d{1,2}) dias\b/))) fecha = addDays(today, Number(m[1]));
+  else if ((m = t.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/))) {
+    const day = Number(m[1]); const month = Number(m[2]);
+    if (day >= 1 && day <= 31 && month >= 1 && month <= 12) {
+      let year = Number(today.slice(0, 4));
+      if (m[3]) year = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+      let iso = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      if (!m[3] && iso < today) iso = `${year + 1}${iso.slice(4)}`;
+      fecha = iso;
+    }
+  } else if ((m = t.match(/\b(?:el )?(lunes|martes|miercoles|jueves|viernes|sabado)\b/))) {
+    const target = DIAS_SEMANA.indexOf(m[1]);
+    const ahead = ((target - weekday(today)) + 7) % 7 || 7;
+    fecha = addDays(today, ahead);
+  } else if ((m = t.match(/\bel (\d{1,2})\b/))) {
+    const day = Number(m[1]);
+    if (day >= 1 && day <= 31) {
+      const [y, mo] = today.split('-').map(Number);
+      let iso = `${y}-${String(mo).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      if (iso < today) iso = mo === 12 ? `${y + 1}-01-${String(day).padStart(2, '0')}` : `${y}-${String(mo + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      fecha = iso;
+    }
+  }
+  if (!fecha) return null;
+  return { tipo: 'promete_fecha', fecha };
+}
+
+/**
+ * Clientes con facturas de MÁS de 30 días (bloqueo de despacho). clients = clientBalances(...).clients (ya con el corte
+ * al 01/01/2026 y las notas de crédito aplicadas). Solo lo pendiente, sin Mercado Libre ni saldos a favor.
+ * cuits = Map clave → CUIT. Devuelve [{ company, cliente_id, cliente, cuit, dias, oldest, vencido_usd, vencido_ars, comprobantes }].
+ */
+export function vencidosDespacho(clients = [], { cuits = new Map(), plazo = PLAZO_DIAS } = {}) {
+  const out = [];
+  for (const client of clients) {
+    const items = (client.items || []).filter((item) => !item.credit && item.pendiente > 0 && !item.ml && Number(item.days) > plazo);
+    if (!items.length) continue;
+    let usd = 0; let ars = 0; let dias = 0; let oldest = '';
+    for (const item of items) {
+      if (item.currency === 'USD') usd += item.pendiente;
+      else { ars += item.pendiente; const rate = Number(item.tc); if (rate > 1) usd += item.pendiente / rate; }
+      if (item.days >= dias) { dias = item.days; oldest = item.fecha; }
+    }
+    out.push({
+      company: client.company, cliente_id: String(client.clienteId || ''), cliente: client.cliente,
+      cuit: String(cuits?.get?.(client.key) || '').replace(/\D/g, '') || null,
+      dias, oldest, vencido_usd: Math.round(usd * 100) / 100, vencido_ars: Math.round(ars * 100) / 100,
+      comprobantes: items.slice(0, 10).map((item) => ({ tipo: item.tipo, numero: item.numero, fecha: item.fecha, pendiente: item.pendiente, moneda: item.currency })),
+    });
+  }
+  return out.sort((a, b) => b.dias - a.dias);
+}
+
+/** Texto del aviso de despacho (Entregas, Mostrador, presupuestos). freno = fila de la vista cobranza_frenos. */
+export function textoFreno(freno) {
+  if (!freno) return '';
+  const quien = 'No debería salir sin autorización del comercial, gerencia o David (se carga en Ventas → Deudores y queda anotado quién autorizó).';
+  if (freno.motivo === 'vencida') {
+    return `${freno.cliente} tiene facturas de más de ${PLAZO_DIAS} días sin pagar (la más vieja, de hace ${freno.dias} días). ${quien}`;
+  }
+  return `${freno.cliente} tiene la mercadería frenada por deuda (reclamo del ${shortDate(day(freno.frenado_at))}${freno.frenado_por ? `, ${freno.frenado_por}` : ''}). ${quien}`;
 }

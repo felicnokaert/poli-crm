@@ -65,6 +65,7 @@ const FILTROS = {
   'src/Dashboard.jsx|Tipo de alerta': 'filtro',
   'src/DataSettings.jsx|Secciones de Datos': 'Datos: para quien no es administrador solo hay Respaldo y WhatsApp',
   'src/DemoModules.jsx|Submódulos': 'maqueta de prueba (usa tabSubs)',
+  'src/Controles.jsx|Controles': 'filtro (qué control mirar: tipo de cambio, importes o punto de venta) dentro de Facturación → Controles',
   'src/SaldosReporte.jsx|Reporte': 'filtro (qué reporte de Contabilium mirar) dentro de Facturación → Reporte de saldos',
   'src/SaldosReporte.jsx|Causa': 'filtro (por qué no coincide) dentro de Facturación → Reporte de saldos',
   'src/Facturacion.jsx|Moneda': 'filtro', 'src/Facturacion.jsx|Período': 'filtro', 'src/Facturacion.jsx|Qué ver': 'filtro',
@@ -87,7 +88,7 @@ const FILTROS = {
   'src/ProductRanking.jsx|Canal': 'filtro', 'src/ProductRanking.jsx|Medida del gráfico': 'filtro', 'src/ProductRanking.jsx|Medida': 'filtro', 'src/ProductRanking.jsx|Período': 'filtro', 'src/ProductRanking.jsx|Qué se ordena': 'filtro',
   'src/ProspectParts.jsx|Canal del borrador': 'filtro',
   'src/PurchaseOrders.jsx|Órdenes': 'filtro de órdenes (abiertas, atrasadas…)',
-  'src/QuickReplies.jsx|Tipo de respuesta': 'filtro', 'src/QuoteBuilder.jsx|Lista de precios': 'filtro',
+  'src/QuoteBuilder.jsx|Lista de precios': 'filtro',
   'src/ReportProblem.jsx|Filtro': 'filtro', 'src/Rrhh.jsx|Vacaciones': 'filtro', 'src/Rrhh.jsx|Ropa de trabajo': 'parte de RRHH → Indumentaria (entregas, pedido y prendas)',
   'src/ShopifyBoard.jsx|Estado': 'filtro', 'src/ShopifyBoard.jsx|Filtro': 'filtro', 'src/ShopifyBoard.jsx|Ordenar catálogo': 'filtro', 'src/ShopifyBoard.jsx|Período': 'filtro', 'src/ShopifyBoard.jsx|Qué mostrar': 'filtro',
   'src/StockView.jsx|Ajustar o revisar': 'parte de Stock → Ajustar / Revisar',
@@ -138,7 +139,7 @@ test('Qué ve: SUBMODULES = pestañas reales de cada pantalla (+ permisos que no
     gastos: labels(TABS.GASTOS_TABS), academy: labels(TABS.ACADEMY_TABS), rrhh: labels(TABS.RRHH_TABS), dosificado: labels(TABS.DOSIF_TABS),
     conteo: labels(TABS.CONTEO_TABS), quoter: extra('quoter'), compras: [...labels(TABS.COMPRAS_TABS), ...extra('compras')],
     gerencia: GERENCIA_SUBMODULES, etiquetas: [...Object.values(ETQ_TABS), 'Productividad del equipo'],
-    entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Entregas parciales'], facturacion: ['Comprobantes (Contabilium)', 'Saldos', 'Reporte de saldos', 'Control de tipo de cambio', 'Preguntas', 'Respuestas de comerciales'],
+    entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Entregas parciales'], facturacion: ['Comprobantes (Contabilium)', 'Saldos', 'Reporte de saldos', 'Controles', 'Preguntas', 'Respuestas de comerciales'],
   };
   for (const [module, list] of Object.entries(expected)) assert.deepEqual(SUBMODULES[module], list, module);
   assert.deepEqual(Object.keys(SUBMODULES).sort(), Object.keys(expected).sort(), 'SUBMODULES tiene módulos sin pantalla registrada (o al revés)');

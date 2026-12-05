@@ -68,7 +68,7 @@ function SinComercial({ supabase, list = [], total = 0, onSaved }) {
       {msg ? <p className="form-warning small">{msg}</p> : null}
       <div className="table-scroll">
         <table className="billing-table">
-          <thead><tr><th>Cliente</th><th>Empresa</th><th>Debe</th><th>Comercial</th></tr></thead>
+          <thead><tr><th scope="col">Cliente</th><th scope="col">Empresa</th><th scope="col">Debe</th><th scope="col">Comercial</th></tr></thead>
           <tbody>
             {list.map((row) => (
               <tr key={row.key}>

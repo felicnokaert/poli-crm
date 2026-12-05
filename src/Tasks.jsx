@@ -143,13 +143,15 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
   const [filter, setFilter] = useState("pending");
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("all");
+  // Revisión 7/12: ordenar y filtrar solo cuando cambian las tareas o el filtro (antes, en cada tecla y cada render).
+  const filtered = useMemo(() => {
   const ordered = [...items].sort(
     (a, b) =>
       Number(a.done) - Number(b.done) ||
       (a.dueDate || "").localeCompare(b.dueDate || ""),
   );
   const stamps = batchStamps(items);
-  const filtered = ordered.filter(
+  return ordered.filter(
     (task) =>
       // Lo que el sistema cerró solo por vencido no figura como "hecho" (a Juan le aparecían
       // tareas completadas que nunca hizo, 16/10).
@@ -160,7 +162,8 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
         .toLowerCase()
         .includes(query.toLowerCase()),
   );
-  const counts = groupCounts(items, today());
+  }, [items, filter, group, query]);
+  const counts = useMemo(() => groupCounts(items, today()), [items]);
   const tabs = (
     <div className="segmented routine-tabs" role="tablist" aria-label="Tareas y rutina">
       {taskTabs.map((item) => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} className={tab === item.id ? "selected" : ""} onClick={() => setTab(item.id)}>{item.id === "rutina" && !(personal || onMyRoutineChange) ? "Cierre del día" : item.label}</button>)}
@@ -196,7 +199,7 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
             <button type="button" role="tab" aria-selected={current === "ideas"} className={current === "ideas" ? "selected" : ""} onClick={() => setAutoTab("ideas")}>Ideas</button>
           </div>
         )}
-        {current === "mesa" ? <AgentDesk supabase={supabase} /> : <AutomationMatrix automations={automations || {}} onChange={onAutomationsChange} />}
+        {current === "mesa" ? <AgentDesk supabase={supabase} automations={automations || {}} onAutomationsChange={onAutomationsChange} /> : <AutomationMatrix automations={automations || {}} onChange={onAutomationsChange} />}
       </div>
     );
   }

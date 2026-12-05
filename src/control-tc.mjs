@@ -180,6 +180,6 @@ export function tcAlerts(result) {
     type: 'tc-distinto', entity_id: 'todos', source: 'contabilium', severity: 'media',
     title: `${count} comprobante${count === 1 ? '' : 's'} con tipo de cambio distinto${lp ? ` (${lp} LP)` : ''}`,
     detail: `No coincide con el dólar BNA del día o con su factura. Diferencia ${Math.round(result.summary.impactArs).toLocaleString('es-AR')} pesos. Ej.: ${ej}. Se corrige en Contabilium.`,
-    link: { view: 'facturacion', tab: 'Control de tipo de cambio' },
+    link: { view: 'facturacion', tab: 'Controles' },
   }];
 }

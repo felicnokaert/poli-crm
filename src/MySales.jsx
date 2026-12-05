@@ -11,7 +11,7 @@ import { defaultPick, resolvePeriod, sellerDirectory } from "./gerencia-model.mj
 import { RAZONES, assignmentsMap } from "./gerencia-vendedores.mjs";
 import { goalLines, myIds, salesOf, sellerOptions } from "./my-sales.mjs";
 import { loadSellerConfig, loadVendedoresBoard } from "./my-sales-data.js";
-import { BreakdownList, ComplianceCell } from "./GerenciaParts.jsx";
+import { BreakdownList, CompanyUnitTree, ComplianceCell } from "./GerenciaParts.jsx";
 import { loadSellerNames } from "./gerencia-data.js";
 import MyCommission from "./MyCommission.jsx";
 
@@ -96,8 +96,7 @@ export default function MySales({ supabase = null, email = "", fullName = "", se
             </div>
             {companies.length ? (
               <div className="ger-breakdowns">
-                <BreakdownList title="Por razón social" map={Object.fromEntries(companies.map(([id, label]) => [label, summary.byCompany[id]]))} />
-                <BreakdownList title="Por unidad" map={summary.byUnidad} />
+                <CompanyUnitTree byCompanyUnidad={summary.byCompanyUnidad} />
                 <BreakdownList title="Por familia" map={summary.byFamilia} />
               </div>
             ) : <p className="muted">Sin ventas en {period?.label?.toLowerCase() || "el período"}.</p>}

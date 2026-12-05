@@ -4,6 +4,7 @@ import {
   borrarMovimiento, catalogosCobros, cerrarCaja, datosCierre, guardarCaja, listarCajas, movimientosDeCaja, pasarEntreCajas, reabrirCaja, registrarMovimiento, salidasDelMes,
 } from "./cobros-data.mjs";
 import { Aviso, SinBase, bajarCsv, dia, plata, useCobros, useLoad } from "./CobrosParts.jsx";
+import CobrosPagosProveedor from "./CobrosPagosProveedor.jsx";
 
 // Cobros → Cajas, Salidas de caja y Cierre de caja (03/12), como /cajas de PoliRecibos: cajas en pesos, dólares, bancos y
 // billeteras con su saldo (saldo inicial + movimientos, lo calcula la base), movimientos a mano, pases entre cajas (con TC si
@@ -101,7 +102,7 @@ function Movimientos({ db, caja, onChange }) {
       <Aviso aviso={aviso} />
       {lista.loading && !lista.data ? <p className="muted">Cargando…</p> : !(lista.data?.movimientos || []).length ? <p className="muted small">Sin movimientos todavía.</p> : (
         <div className="table-scroll"><table className="billing-table">
-          <thead><tr><th>Fecha</th><th>Concepto</th><th>Detalle</th><th className="num">Importe</th><th /></tr></thead>
+          <thead><tr><th scope="col">Fecha</th><th scope="col">Concepto</th><th scope="col">Detalle</th><th scope="col" className="num">Importe</th><th scope="col"><span className="visually-hidden">Acciones</span></th></tr></thead>
           <tbody>{lista.data.movimientos.map((m) => (
             <tr key={m.id}>
               <td data-label="Fecha">{dia(m.fecha)}</td>
@@ -146,8 +147,8 @@ export function CobrosCajas({ client }) {
           : cajas.length === 0 ? <p className="muted">Todavía no hay cajas. Creá las de efectivo (mostrador de Villa Domínico y Mar del Plata), las de dólares y una por cada banco con su saldo de hoy.</p>
             : <>
               <div className="metric-grid">
-                <article className="metric-card"><span>En pesos</span><strong>{plata(totArs, "ARS")}</strong><small>cajas activas</small></article>
-                {totUsd !== 0 && <article className="metric-card"><span>En dólares</span><strong>{plata(totUsd, "USD")}</strong><small>cajas activas</small></article>}
+                <article className="metric-card"><span>En pesos</span><strong>{plata(totArs, "ARS")}</strong><small>suma de las cajas activas</small></article>
+                {totUsd !== 0 && <article className="metric-card"><span>En dólares</span><strong>{plata(totUsd, "USD")}</strong><small>suma de las cajas activas</small></article>}
               </div>
               <div className="recibos-pagos">
                 {cajas.map((c) => {
@@ -175,7 +176,7 @@ export function CobrosCajas({ client }) {
 }
 
 export function CobrosSalidas({ client }) {
-  const { db, user } = useCobros(client);
+  const { db, user, client: base } = useCobros(client);
   const [mes, setMes] = useState(arToday().slice(0, 7));
   const salidas = useLoad(() => salidasDelMes(db, mes), mes, !!db);
   const cajas = useLoad(() => listarCajas(db), "cajas", !!db);
@@ -199,8 +200,10 @@ export function CobrosSalidas({ client }) {
   const activas = (cajas.data || []).filter((c) => c.activa !== false);
   return (
     <div className="recibos-bandeja">
+      <CobrosPagosProveedor db={db} client={base} user={user} cajas={cajas.data || []} mes={mes} onSaved={() => { salidas.reload(); cajas.reload(); }} />
       <section className="recibos-editor">
         <h3 className="cobros-h3">Registrar una salida</h3>
+        <p className="muted small">Para pagarle a un proveedor con comprobante, cheque propio u órdenes de compra, usá «Pagos a proveedores» (arriba). Acá van sueldos, gastos y salidas sueltas.</p>
         <div className="recibos-campos">
           <label>De qué caja<select value={f.cajaId} onChange={set("cajaId")}><option value="">Elegí la caja</option>{activas.map((c) => <option key={c.id} value={c.id}>{c.nombre} ({c.moneda})</option>)}</select></label>
           <label>Concepto<select value={f.concepto} onChange={set("concepto")}>{CONCEPTOS_SALIDA.map((k) => <option key={k} value={k}>{CONCEPTOS[k]}</option>)}</select></label>
@@ -221,7 +224,7 @@ export function CobrosSalidas({ client }) {
       {res.conceptos.length > 0 && <ul className="recibos-formas small cobros-conceptos">{res.conceptos.map((c) => <li key={c.concepto}><span>{c.nombre} <span className="muted">· {c.cantidad} {c.cantidad === 1 ? "salida" : "salidas"}</span></span><span>{plata(c.ars, "ARS")}{c.usd ? ` + ${plata(c.usd, "USD")}` : ""}</span></li>)}</ul>}
       {salidas.loading && !salidas.data ? <p className="muted">Cargando…</p> : salidas.error ? <p className="recibos-error">No se pudo leer: {salidas.error}</p> : !(salidas.data || []).length ? <p className="muted">Sin salidas en ese mes.</p> : (
         <div className="table-scroll"><table className="billing-table">
-          <thead><tr><th>Fecha</th><th>Caja</th><th>Concepto</th><th>A quién</th><th className="num">Importe</th><th /></tr></thead>
+          <thead><tr><th scope="col">Fecha</th><th scope="col">Caja</th><th scope="col">Concepto</th><th scope="col">A quién</th><th scope="col" className="num">Importe</th><th scope="col"><span className="visually-hidden">Acciones</span></th></tr></thead>
           <tbody>{salidas.data.map((m) => (
             <tr key={m.id}>
               <td data-label="Fecha">{dia(m.fecha)}</td>

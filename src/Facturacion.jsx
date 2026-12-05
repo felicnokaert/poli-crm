@@ -13,16 +13,23 @@ import { loadSaldoCuits, loadSaldos } from "./balances-data.js";
 import { BalanceList, SaldosCorteNote } from "./BalanceDetail.jsx";
 import { adminFetch } from "./admin-api.mjs";
 import { isCuit11 } from "./bcra-view.mjs";
+// 05/12 (Felipe, cobranzas): reclamos y bloqueo de despacho en cada cliente que debe (misma cuenta que Ventas → Deudores).
+import { clientShare } from "./seller-balances.mjs";
+import { cobranzaState, gestionKey, groupGestiones } from "./cobranza-reclamos.mjs";
+import { loadGestiones } from "./cobranza-data.js";
+import { NivelChip, ReclamosResumen } from "./CobranzaReclamos.jsx";
 
 // 04/12: reporte de saldos de Contabilium (clientes y proveedores) y preguntas para administración.
 const SaldosReporte = lazy(() => import("./SaldosReporte.jsx"));
 const AdminQuestions = lazy(() => import("./AdminQuestions.jsx"));
 // 04/12: control del tipo de cambio de los comprobantes en dólares y los LP (agente contador).
-const ControlTc = lazy(() => import("./ControlTc.jsx"));
+// 05/12: «Controles» = tipo de cambio + importes que no cierran + punto de venta inesperado.
+const Controles = lazy(() => import("./Controles.jsx"));
 const OPEN_FACTURACION_KEY = "poliplast-open-facturacion";
 function openedTab(subs) {
   try {
-    const wanted = sessionStorage.getItem(OPEN_FACTURACION_KEY);
+    let wanted = sessionStorage.getItem(OPEN_FACTURACION_KEY);
+    if (wanted === "Control de tipo de cambio") wanted = "Controles"; // nombre viejo (04/12)
     if (wanted) sessionStorage.removeItem(OPEN_FACTURACION_KEY);
     if (wanted && subs.includes(wanted)) return wanted;
   } catch { /* sin sessionStorage */ }
@@ -48,7 +55,7 @@ export default function Facturacion({ supabase = null, access = null }) {
       )}
       {tab === "Saldos" ? <Balances supabase={supabase} />
         : tab === "Reporte de saldos" ? <Suspense fallback={<p className="muted">Cargando…</p>}><SaldosReporte supabase={supabase} canSave={!access || access.role === "admin" || Boolean(access.owner)} /></Suspense>
-        : tab === "Control de tipo de cambio" ? <Suspense fallback={<p className="muted">Cargando…</p>}><ControlTc supabase={supabase} /></Suspense>
+        : tab === "Controles" ? <Suspense fallback={<p className="muted">Cargando…</p>}><Controles supabase={supabase} /></Suspense>
         : tab === "Respuestas de comerciales" ? <Suspense fallback={<p className="muted">Cargando…</p>}><AvisoDeudasPanel supabase={supabase} /></Suspense>
         : tab === "Preguntas" ? <Suspense fallback={<p className="muted">Cargando…</p>}><AdminQuestions supabase={supabase} /></Suspense>
         : <Vouchers key={tab} supabase={supabase} />}
@@ -222,6 +229,21 @@ function Balances({ supabase }) {
     return () => { alive = false; };
   }, [supabase]);
   const balances = useMemo(() => clientBalances(state.rows, { today }), [state.rows, today]);
+  const [gestiones, setGestiones] = useState(() => new Map());
+  useEffect(() => {
+    let alive = true;
+    (async () => { const result = await loadGestiones(supabase); if (alive && !result.missing) setGestiones(groupGestiones(result.rows)); })();
+    return () => { alive = false; };
+  }, [supabase]);
+  const cobranza = useMemo(() => {
+    const map = new Map();
+    for (const client of balances.clients) {
+      if (!client.owes) continue;
+      const share = clientShare(client);
+      if (share) map.set(client.key, cobranzaState(share, gestiones.get(gestionKey(client.company, client.clienteId)) || [], today));
+    }
+    return map;
+  }, [balances, gestiones, today]);
   useEffect(() => {
     let alive = true;
     if (!balances.clients.length) return undefined;
@@ -275,7 +297,7 @@ function Balances({ supabase }) {
         {mode === "deben" ? <select value={order} onChange={(event) => setOrder(event.target.value)} aria-label="Orden"><option value="saldo">Mayor saldo primero</option><option value="dias">Más viejo primero</option></select> : null}
       </div>
       {state.error ? <p className="form-notice">No se pudo leer: {state.error}</p> : state.loading ? <p className="muted">Leyendo saldos…</p> : filtered.length === 0 ? <p className="muted">Nada con esos filtros.</p> : (
-        <BalanceList clients={paged.rows} cuits={cuits} bcra={bcra} mode={mode} open={open} onToggle={setOpen} companyLabel={companyLabel} />
+        <BalanceList clients={paged.rows} cuits={cuits} bcra={bcra} mode={mode} open={open} onToggle={setOpen} companyLabel={companyLabel} renderMeta={(client) => (cobranza.get(client.key) ? <><NivelChip state={cobranza.get(client.key)} /><ReclamosResumen state={cobranza.get(client.key)} /></> : null)} />
       )}
       <Pager paged={paged} label="clientes" />
       {mode === "deben" && cuits ? (

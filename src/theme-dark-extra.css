@@ -367,6 +367,7 @@
   :root:not([data-theme="light"]) .fichero-leyenda .fl-naranja { background: #4a3416; }
   :root:not([data-theme="light"]) .fichero-leyenda .fl-azul { background: #1d2d4f; }
   :root:not([data-theme="light"]) .fichero-leyenda .fl-verde { background: #183826; }
+}
 /* 5/12 Editor de PDF tipo Nitro: la hoja sigue blanca, el fondo del documento más oscuro que los paneles y los
    botones de la cinta, pestañas y miniaturas con acentos legibles. */
 :root[data-theme="dark"] .pdfed-handle, :root[data-theme="dark"] .pdfed-stage, :root[data-theme="dark"] .pdfed-thumb-page, :root[data-theme="dark"] .pdfed-canvas canvas, :root[data-theme="dark"] .pdfed-rb-sign { background: #fff; }
@@ -405,3 +406,22 @@
   :root:not([data-theme="light"]) .pdfed-msg.is-ok { background: #17302a; color: #bfe6d0; }
   :root:not([data-theme="light"]) .pdfed-msg.is-error { background: #3a1d1d; color: #ffb4b0; }
 }
+
+/* 7/12 lunes-gerencia: canales y cumplimiento con tonos más claros sobre fondo oscuro. */
+:root[data-theme="dark"] { --canal-directo: #7b98c9; --canal-ml: #d6a14a; --canal-shopify: #6fae8c; --goal-low: #d27a70; --goal-mid: #d6a14a; --goal-near: #7fb38f; --goal-done: #5fb38f; }
+:root[data-theme="dark"] .ger-canal-bar, :root[data-theme="dark"] .gerencia-goal-bar { background: #26262a; }
+:root[data-theme="dark"] .ger-tree-units { border-left-color: #34343a; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --canal-directo: #7b98c9; --canal-ml: #d6a14a; --canal-shopify: #6fae8c; --goal-low: #d27a70; --goal-mid: #d6a14a; --goal-near: #7fb38f; --goal-done: #5fb38f; }
+  :root:not([data-theme="light"]) .ger-canal-bar, :root:not([data-theme="light"]) .gerencia-goal-bar { background: #26262a; }
+  :root:not([data-theme="light"]) .ger-tree-units { border-left-color: #34343a; }
+}
+
+/* 7/12 (revisión Administración): pestaña elegida de Compras legible en oscuro (rojo sobre gris daba 3,9:1). */
+:root[data-theme="dark"] .purchase-view.selected { color: #ff8a8f; border-color: #ff8a8f; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .purchase-view.selected { color: #ff8a8f; border-color: #ff8a8f; }
+}
+/* 7/12 revisión Ventas y canales: el veredicto de cada idea (color inline) no se leía en oscuro */
+:root[data-theme="dark"] .matrix-main small b { filter: brightness(1.9) saturate(.8); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .matrix-main small b { filter: brightness(1.9) saturate(.8); } }

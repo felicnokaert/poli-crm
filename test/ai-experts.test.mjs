@@ -45,8 +45,9 @@ test('unidades: 3 temas por ficha con texto, áreas intercaladas y familias alte
   const real = expertUnits(Array.from({ length: 62 }, (_, index) => ({ id: `r${index}`, family: 'Poliuretano', title: `Ficha ${index}`, extracted_text: text() })));
   const total = expertsCostEstimate(real);
   assert.ok(total < 30, `estimado ${total}`);
-  // Mesa chica: ~US$ 2,5 por día real (salta corridas cuando el tablero no cambió), del 6 al 24/12.
-  assert.ok(total + dailyCostEstimate({ skipShare: 0.2 }) * 19 < 80, 'expertos + mesa chica hasta el 24/12 debajo de US$ 80');
+  // Mesa chica: ~US$ 3 por día real con 10 áreas (07/12: + Producción y Sistemas; salta corridas cuando el tablero no
+  // cambió), del 6 al 24/12. Queda debajo de los ~US$ 100 de crédito; el tope diario (US$ 5) frena igual.
+  assert.ok(total + dailyCostEstimate({ skipShare: 0.2 }) * 19 < 90, 'expertos + mesa chica hasta el 24/12 debajo de US$ 90');
   const progress = expertProgress(units, { done: [units[0].id], saved: { [units[0].family]: 2 } });
   assert.equal(progress.families.find((row) => row.id === units[0].family).done, 1);
 });

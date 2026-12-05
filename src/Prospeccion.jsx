@@ -986,10 +986,10 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
       {visible.length > 0 && (
         <div className="queue-actions" role="group" aria-label="Mails a los prospectos">
           <span className="muted small">✉ {withMail.length} de {visible.length} prospectos tienen mail{visible.length - withMail.length ? ` (a ${visible.length - withMail.length} les falta: se pueden buscar con «Investigar»)` : ''} · {mailable.length} sin mails armados todavía</span>
-          <button type="button" className="primary" disabled={!mailable.length} onClick={() => { const batch = mailable.slice(0, 100); if (window.confirm(`Se arman los 3 mails (en borrador) de ${batch.length} prospecto(s). Después los revisás en Bandeja de salida y los aprobás. ¿Seguimos?`)) setMessage(armMails(batch)); }}>Armar los mails de {Math.min(100, mailable.length)} prospecto(s) con mail</button>
-          <button type="button" className="secondary" disabled={!readable.length || Boolean(siteBatch)} onClick={() => { if (window.confirm(`Se leen los sitios web de ${Math.min(100, readable.length)} prospecto(s) para buscar su mail (respeta robots.txt, de a 3 por vez). Podés detener cuando quieras.`)) readSitesInBatch(readable); }}>
+          {mailable.length > 0 && <button type="button" className="primary" onClick={() => { const batch = mailable.slice(0, 100); if (window.confirm(`Se arman los 3 mails (en borrador) de ${batch.length} ${batch.length === 1 ? 'prospecto' : 'prospectos'}. Después los revisás en Bandeja de salida y los aprobás. ¿Seguimos?`)) setMessage(armMails(batch)); }}>Armar los mails de {Math.min(100, mailable.length)} {Math.min(100, mailable.length) === 1 ? 'prospecto' : 'prospectos'} con mail</button>}
+          {(readable.length > 0 || siteBatch) && <button type="button" className="secondary" disabled={Boolean(siteBatch)} onClick={() => { if (window.confirm(`Se leen los sitios web de ${Math.min(100, readable.length)} prospecto(s) para buscar su mail (respeta robots.txt, de a 3 por vez). Podés detener cuando quieras.`)) readSitesInBatch(readable); }}>
             {siteBatch ? `Leyendo sitios… ${siteBatch.done} de ${siteBatch.total} · ${siteBatch.found} con mail` : `Buscar mails en sus sitios web (${readable.length} por leer)`}
-          </button>
+          </button>}
           {siteBatch && <button type="button" className="danger-link" onClick={() => { stopSites.current = true; }}>Detener</button>}
         </div>
       )}

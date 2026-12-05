@@ -17,7 +17,9 @@ import { toUsd } from './client-balances.mjs';
 
 export const RAZONES = [['POLIOCHO', 'Poliocho'], ['POLIPLAST', 'Poliplast'], ['FOAMFACTORY', 'Foam Factory'], ['COMARG', 'COMARG']];
 export const RAZON_LABEL = Object.fromEntries(RAZONES);
-export const GOAL_DIMS = [['total', 'Total del vendedor'], ['rs', 'Razón social'], ['un', 'Unidad'], ['fa', 'Familia']];
+// 7/12 (Felipe: «un árbol: razón social → sus unidades»): el objetivo por unidad se carga DENTRO de cada razón social
+// («vendedor|ru:poliplast.purmac»). Los objetivos viejos «vendedor|un:…» (unidad sin razón social) se siguen midiendo.
+export const GOAL_DIMS = [['total', 'Total del vendedor'], ['rs', 'Razón social'], ['ru', 'Unidad (dentro de cada razón social)'], ['fa', 'Familia']];
 export const SIN_CLASIFICAR = 'Sin clasificar';
 const USD_MONEDAS = new Set(['12756', '14654', '57213']);
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -140,7 +142,7 @@ export function attributeRows(rows = [], { isSeller = () => true, assignments = 
 export function sellerBoard(rows = [], directory = new Map()) {
   const sellers = new Map();
   const others = { id: 'otros', key: 'otros', name: 'Otros', last: true, parts: new Map() };
-  const blank = (extra) => ({ usd: 0, byCompany: {}, byUnidad: {}, byFamilia: {}, comprobantes: 0, clientKeys: new Set(), atribuido: 0, ...extra });
+  const blank = (extra) => ({ usd: 0, byCompany: {}, byUnidad: {}, byFamilia: {}, byCompanyUnidad: {}, comprobantes: 0, clientKeys: new Set(), atribuido: 0, ...extra });
   Object.assign(others, blank());
   for (const row of rows) {
     const id = String(row.vendedor || 'sin-vendedor');
@@ -164,17 +166,40 @@ export function sellerBoard(rows = [], directory = new Map()) {
     const unidad = row.unidad || SIN_CLASIFICAR; const familia = row.familia || SIN_CLASIFICAR;
     target.byUnidad[unidad] = (target.byUnidad[unidad] || 0) + usd;
     target.byFamilia[familia] = (target.byFamilia[familia] || 0) + usd;
+    addCompanyUnidad(target.byCompanyUnidad, row.company, unidad, usd);
     target.comprobantes += Number(row.comprobantes) || 0;
     if (row.cliente_key) target.clientKeys.add(row.cliente_key);
     if (row.atribuido) target.atribuido += usd;
   }
   const roundMap = (map) => Object.fromEntries(Object.entries(map).map(([k, v]) => [k, round2(v)]));
-  const finish = ({ clientKeys, ids, ...entry }) => ({ ...entry, usd: round2(entry.usd), atribuido: round2(entry.atribuido), byCompany: roundMap(entry.byCompany), byUnidad: roundMap(entry.byUnidad), byFamilia: roundMap(entry.byFamilia), clients: clientKeys.size });
+  const finish = ({ clientKeys, ids, ...entry }) => ({ ...entry, usd: round2(entry.usd), atribuido: round2(entry.atribuido), byCompany: roundMap(entry.byCompany), byUnidad: roundMap(entry.byUnidad), byFamilia: roundMap(entry.byFamilia), byCompanyUnidad: roundNested(entry.byCompanyUnidad), clients: clientKeys.size });
   const list = [...sellers.values()].map(finish).sort((a, b) => b.usd - a.usd);
   if (Math.abs(others.usd) > 0.004 || others.parts.size) {
     list.push({ ...finish(others), parts: [...others.parts.values()].map((part) => ({ ...part, usd: round2(part.usd) })).sort((a, b) => b.usd - a.usd) });
   }
   return list;
+}
+
+/** Suma a { razón social: { unidad: USD } }. */
+export function addCompanyUnidad(tree, company, unidad, usd) {
+  const id = String(company || '') || 'OTRA';
+  if (!tree[id]) tree[id] = {};
+  const key = unidad || SIN_CLASIFICAR;
+  tree[id][key] = (tree[id][key] || 0) + (Number(usd) || 0);
+  return tree;
+}
+const roundNested = (tree = {}) => Object.fromEntries(Object.entries(tree).map(([company, map]) => [company, Object.fromEntries(Object.entries(map).map(([k, v]) => [k, round2(v)]))]));
+
+/** Árbol razón social → unidades para mostrar: [{ id, label, usd, units: [{ label, usd }] }], de mayor a menor.
+ *  Sin las ramas y hojas en cero (menos de medio dólar). */
+export function companyUnitTree(byCompanyUnidad = {}) {
+  return Object.entries(byCompanyUnidad || {}).map(([id, map]) => {
+    const units = Object.entries(map || {}).filter(([, usd]) => Math.abs(usd) >= 0.5).map(([label, usd]) => ({ label, usd: round2(usd) })).sort((a, b) => b.usd - a.usd);
+    return { id, label: RAZON_LABEL[id] || id, usd: round2(units.reduce((sum, unit) => sum + unit.usd, 0)), units };
+  }).filter((branch) => branch.units.length).sort((a, b) => {
+    const order = (id) => { const i = RAZONES.findIndex(([key]) => key === id); return i < 0 ? 99 : i; };
+    return order(a.id) - order(b.id) || b.usd - a.usd;
+  });
 }
 
 /** Totales por razón social de la tabla (sin la fila de Mercado Libre). */
@@ -226,11 +251,26 @@ export function sellerGoals(meses = {}, sellerKey, from, to) {
   return { total: hasTotal ? round2(total) : null, parts: [...parts.values()].map((part) => ({ ...part, goal: round2(part.goal) })) };
 }
 const sameValue = (a, b) => plainValue(a) === plainValue(b);
-/** Lo vendido que corresponde a un objetivo por razón social, unidad o familia. */
+/** Clave de un objetivo de unidad dentro de una razón social: 'POLIPLAST' + 'PURMAC' → 'poliplast.purmac'. */
+export const ruValue = (company, unidad) => `${plainValue(company)}.${plainValue(unidad)}`.slice(0, 40);
+/** Lo vendido que corresponde a un objetivo por razón social, unidad (sola o dentro de una razón social) o familia. */
 export function soldFor(row = {}, dim, value) {
+  if (dim === 'ru') {
+    const [company, ...rest] = String(value || '').split('.');
+    const unidad = rest.join('.');
+    const entry = Object.entries(row.byCompanyUnidad || {}).find(([id]) => plainValue(id) === company);
+    if (!entry) return 0;
+    return round2(Object.entries(entry[1] || {}).filter(([key]) => sameValue(key, unidad)).reduce((sum, [, usd]) => sum + usd, 0));
+  }
   const map = dim === 'rs' ? row.byCompany : dim === 'un' ? row.byUnidad : dim === 'fa' ? row.byFamilia : null;
   if (!map) return Number(row.usd) || 0;
   return round2(Object.entries(map).filter(([key]) => sameValue(key, value)).reduce((sum, [, usd]) => sum + usd, 0));
+}
+// 7/12 (Felipe: barras «oliva y naranja», sin criterio): una sola escala por % alcanzado, la misma en todas las barras.
+export const GOAL_TONES = [[100, 'is-done', 'cumplido'], [80, 'is-near', 'cerca'], [50, 'is-mid', 'a mitad de camino'], [0, 'is-low', 'lejos']];
+export function goalTone(pct) {
+  const value = Number(pct) || 0;
+  return (GOAL_TONES.find(([min]) => value >= min) || GOAL_TONES[GOAL_TONES.length - 1])[1];
 }
 /** % de cumplimiento del objetivo (redondeado). */
 export const compliance = (usd, goal) => (goal > 0 ? Math.round(((Number(usd) || 0) / goal) * 100) : null);
@@ -240,7 +280,9 @@ export function complianceLines(row, goals) {
   if (goals?.total > 0) out.push({ dim: 'total', label: 'Total', goal: goals.total, sold: round2(row.usd), pct: compliance(row.usd, goals.total) });
   for (const part of goals?.parts || []) {
     const sold = soldFor(row, part.dim, part.value);
-    const label = part.dim === 'rs' ? (RAZONES.find(([id]) => sameValue(id, part.value))?.[1] || part.value) : part.value.replace(/(^|\s)\S/g, (m) => m.toUpperCase());
+    const cap = (text) => String(text || '').replace(/(^|\s)\S/g, (m) => m.toUpperCase());
+    const razon = (id) => RAZONES.find(([key]) => sameValue(key, id))?.[1] || cap(id);
+    const label = part.dim === 'rs' ? razon(part.value) : part.dim === 'ru' ? `${razon(part.value.split('.')[0])} · ${cap(part.value.split('.').slice(1).join('.'))}` : cap(part.value);
     out.push({ dim: part.dim, label, goal: part.goal, sold, pct: compliance(sold, part.goal) });
   }
   return out;
@@ -249,11 +291,29 @@ export function complianceLines(row, goals) {
  *  según lo vendido (sin «Sin clasificar»). */
 export function dimValues(dim, board = []) {
   if (dim === 'rs') return RAZONES.map(([id, label]) => [id, label]);
+  if (dim === 'ru') return goalTree(board).flatMap((branch) => branch.units.map(([id, label]) => [id, label, branch.label]));
   const field = dim === 'un' ? 'byUnidad' : dim === 'fa' ? 'byFamilia' : '';
   if (!field) return [];
   const set = new Map();
   for (const row of board) for (const key of Object.keys(row[field] || {})) if (key !== SIN_CLASIFICAR) set.set(plainValue(key), key);
   return [...set.entries()].sort((a, b) => a[1].localeCompare(b[1], 'es'));
+}
+
+/** Para cargar objetivos por unidad: árbol razón social → unidades que vendió el equipo (sin «Sin clasificar»).
+ *  [{ id, label, units: [[valor ('poliplast.purmac'), 'Purmac']] }]. */
+export function goalTree(board = []) {
+  const tree = new Map();
+  for (const row of board) {
+    for (const [company, map] of Object.entries(row.byCompanyUnidad || {})) {
+      for (const unidad of Object.keys(map || {})) {
+        if (unidad === SIN_CLASIFICAR) continue;
+        if (!tree.has(company)) tree.set(company, new Map());
+        tree.get(company).set(ruValue(company, unidad), unidad);
+      }
+    }
+  }
+  const order = (id) => { const i = RAZONES.findIndex(([key]) => key === id); return i < 0 ? 99 : i; };
+  return [...tree.entries()].sort((a, b) => order(a[0]) - order(b[0])).map(([id, units]) => ({ id, label: RAZON_LABEL[id] || id, units: [...units.entries()].sort((a, b) => a[1].localeCompare(b[1], 'es')) }));
 }
 
 // 04/12 (Felipe): por razón social, cuánto es venta directa, cuánto Mercado Libre (amarillo) y cuánto Shopify, en USD y %.

@@ -64,6 +64,7 @@ const MlProfit = lazyNamed(() => import("./MlEconomics.jsx"), "MlProfit", { prel
 const Radar = lazyNamed(() => import("./Radar.jsx"), "Radar", { preload: false });
 const RadarResumen = lazyNamed(() => import("./Radar.jsx"), "RadarResumen", { preload: false });
 const GerenciaEquipo = lazyNamed(() => import("./GerenciaEquipo.jsx"), "GerenciaEquipo", { preload: false });
+const GerenciaClientes = lazyNamed(() => import("./GerenciaClientes.jsx"), "GerenciaClientes", { preload: false });
 const PriceAdmin = lazyNamed(() => import("./PriceAdmin.jsx"), "PriceAdmin", { preload: false });
 const ProductRanking = lazyNamed(() => import("./ProductRanking.jsx"), "ProductRanking", { preload: false });
 const ShopifyBoard = lazyNamed(() => import("./ShopifyBoard"), "ShopifyBoard", { preload: false });
@@ -142,8 +143,10 @@ import { useRrhhAccess } from "./rrhh-data.js";
 import { useRoleAccess } from "./role-access-store.js";
 import { TeamAccess } from "./TeamAccess.jsx";
 import { DemoModule } from "./DemoModules.jsx";
-import { QuoteBuilder } from "./QuoteBuilder.jsx";
-import { StockHub } from "./StockHub.jsx";
+// 07/12 (revisión global): el cotizador se baja aparte (antes iba en el arranque: ~100 kB que no se usan en Inicio).
+const QuoteBuilder = lazyNamed(() => import("./QuoteBuilder.jsx"), "QuoteBuilder");
+// 07/12 (revisión global): Stock se baja aparte (arrastraba precios, costos y cotizador al arranque); se precarga igual.
+const StockHub = lazyNamed(() => import("./StockHub.jsx"), "StockHub");
 import { myClientsWithoutEmail } from "./client-emails.mjs";
 import { businessDaysFromToday } from "./quote-model.mjs";
 import { AppReports, ReportProblem } from "./ReportProblem.jsx";
@@ -153,10 +156,12 @@ import { useOpsAlerts } from "./hooks/useOpsAlerts.js";
 import { useEntregasEvents } from "./hooks/useEntregasEvents.js";
 import { useReclamosRecientes } from "./hooks/useReclamosRecientes.js";
 import { useMlPendingQuestions } from "./hooks/useMlPendingQuestions.js";
+import { useMostradorPending } from "./hooks/useMostradorPending.js";
+import { useNotifySounds } from "./hooks/useNotifySounds.js";
 import { questionNews } from "./ml-question-rules.mjs";
 import { useStockMinimo } from "./hooks/useStockMinimo.js";
 import { abrirStockFiltro } from "./BajoMinimoResumen.jsx";
-import { applyPrefs, cleanPrefs, entregasNews, reclamosNews, shopifyOrderNews, stockMinimoNews } from "./notification-prefs.mjs";
+import { applyPrefs, cleanPrefs, entregasNews, reclamosNews, shopifyOrderNews, stockMinimoNews, mostradorNews } from "./notification-prefs.mjs";
 import { useShopifyOrderEvents } from "./hooks/useShopifyOrderEvents.js";
 import { adminFetch } from "./admin-api.mjs";
 import { EntregasEmbed } from "./MaquetaFrame.jsx";
@@ -447,7 +452,7 @@ export default function App() {
   const clientsWithoutEmail = useMemo(() => myClientsWithoutEmail(data.clients || []).length, [data.clients]);
   const clientsWithoutPhone = useMemo(() => (data.clients || []).filter((client) => client && !client.deleted && !client.archived && !String(client.phone || client.whatsapp || '').replace(/\D/g, '') && !(client.contacts || []).some((contact) => String(contact?.phone || '').replace(/\D/g, ''))).length, [data.clients]);
   // 30/11: cada uno elige qué avisos recibe (data.notificationPrefs); de Entregas, sus pedidos o todos.
-  const notifyPrefs = useMemo(() => cleanPrefs(data.notificationPrefs), [data.notificationPrefs]);
+  const notifyPrefs = useMemo(() => cleanPrefs(data.notificationPrefs, { entregasDefault: isExpedition ? "todos" : "mios" }), [data.notificationPrefs, isExpedition]);
   const entregasEvents = useEntregasEvents(onlineConfigured && session ? supabase : null, accessAllows(previewAccess, "entregas") && !notifyPrefs.off.includes("Entregas"));
   // 02/12: avisos de «Pedidos con problemas» a quien ve Etiquetas → Reclamos (nunca a Expedición ni a los preparadores).
   const veReclamos = !isExpedition && accessAllows(previewAccess, "etiquetas", "Reclamos");
@@ -463,7 +468,12 @@ export default function App() {
   // 05/12 (Felipe): pedidos trabados de Entregas (crm_alerts entregas-*) → Diego (depósito), expedición y administradores.
   const veTrabados = isExpedition || ["admin", "deposito", "expedicion"].includes(previewAccess.role || "admin");
   const bajosMinimo = useStockMinimo(onlineConfigured && session ? supabase : null, veMinimos);
-  const notificationItems = useMemo(() => applyPrefs(buildNotifications({ tasks: data.tasks || [], alerts: opsAlerts || [], reports: teamReports, noEmail: clientAlertsRole ? clientsWithoutEmail : 0, noPhone: clientAlertsRole ? clientsWithoutPhone : 0, today: today(), allows: (module) => accessAllows(previewAccess, module), entregasTrabados: veTrabados, extra: [...entregasNews(entregasEvents, { email: signedEmail, userId: session?.user?.id || "", scope: notifyPrefs.entregas }), ...(veReclamos ? reclamosNews(reclamosRows) : []), ...(vePreguntasMl ? questionNews(mlPending.rows, { nickname: mlPending.nickname }) : []), ...(veShopify ? shopifyOrderNews(shopifyOrderEvents) : []), ...(veMinimos ? stockMinimoNews(bajosMinimo, today()) : [])] }), notifyPrefs), [data.tasks, opsAlerts, teamReports, previewAccess, clientsWithoutEmail, clientsWithoutPhone, clientAlertsRole, entregasEvents, signedEmail, notifyPrefs, veReclamos, reclamosRows, vePreguntasMl, mlPending, veShopify, shopifyOrderEvents, veMinimos, bajosMinimo, veTrabados]);
+  // 05/12 (Felipe): pedidos de Mostrador sin responder → depósito y expedición (Braian) y administradores. La base decide qué filas ve.
+  const veMostradorAviso = isExpedition || ["admin", "deposito", "expedicion"].includes(previewAccess.role || "admin");
+  const mostradorPendientes = useMostradorPending(onlineConfigured && session ? supabase : null, veMostradorAviso && !notifyPrefs.off.includes("Mostrador"));
+  const notificationItems = useMemo(() => applyPrefs(buildNotifications({ tasks: data.tasks || [], alerts: opsAlerts || [], reports: teamReports, noEmail: clientAlertsRole ? clientsWithoutEmail : 0, noPhone: clientAlertsRole ? clientsWithoutPhone : 0, today: today(), allows: (module) => accessAllows(previewAccess, module), entregasTrabados: veTrabados, extra: [...entregasNews(entregasEvents, { email: signedEmail, userId: session?.user?.id || "", scope: notifyPrefs.entregas }), ...(veReclamos ? reclamosNews(reclamosRows) : []), ...(vePreguntasMl ? questionNews(mlPending.rows, { nickname: mlPending.nickname }) : []), ...(veShopify ? shopifyOrderNews(shopifyOrderEvents) : []), ...(veMinimos ? stockMinimoNews(bajosMinimo, today()) : []), ...(veMostradorAviso ? mostradorNews(mostradorPendientes) : [])] }), notifyPrefs), [data.tasks, opsAlerts, teamReports, previewAccess, clientsWithoutEmail, clientsWithoutPhone, clientAlertsRole, entregasEvents, signedEmail, notifyPrefs, veReclamos, reclamosRows, vePreguntasMl, mlPending, veShopify, shopifyOrderEvents, veMinimos, bajosMinimo, veTrabados, veMostradorAviso, mostradorPendientes]);
+  // 05/12: sonido y vibración de los avisos nuevos que cada uno eligió (campanita → «Qué quiero recibir»).
+  useNotifySounds(notificationItems, { read: data.notificationsRead || EMPTY_ARRAY, sounds: notifyPrefs.sounds, enabled: Boolean(session) });
   const markNotificationsRead = useCallback((ids) => setData((current) => ({ ...current, notificationsRead: [...new Set([...(current.notificationsRead || []), ...ids])].slice(-600) })), []);
   const setHomeLayout = useCallback((layout) => setData((current) => ({ ...current, homeLayout: layout })), []);
   const [mapTab, setMapTab] = useState("aplicadores");
@@ -989,6 +999,8 @@ export default function App() {
 
   return (
     <div className={`app-shell${navMini && !narrowScreen ? " nav-mini" : ""} densa`}>
+      {/* 07/12 (accesibilidad): con teclado, el primer Tab ofrece saltar el menú e ir directo a la pantalla. */}
+      <a className="skip-link" href="#contenido">Saltar al contenido</a>
       <AppSidebar
         view={view}
         onSelect={(id) => { if (id === "quoter") setQuoterClient(null); setView(id); }}
@@ -1009,7 +1021,7 @@ export default function App() {
         mostrador={veMostrador}
       />
 
-      <main>
+      <main id="contenido" tabIndex={-1}>
         <AppTopbar
           title={NAV_ITEMS.find(([id]) => id === view)?.[1] || (view === "tambores" ? "Tambores y máquinas" : view === "rrhh" ? "RRHH" : view === "mostrador" ? "Mostrador" : undefined)}
           compact={view !== "dashboard"}
@@ -1283,7 +1295,7 @@ export default function App() {
           </Suspense>
         )}
         {/* 02/12 (testeo del orquestador): con «Ver como», Stock muestra lo de ese perfil (Clasificar, Se termina, precios) */}
-        {view === "stock" && <StockHub canClasificar={accessAllows(stockAccess, "stock", "Clasificar")} allowsTab={(label) => accessAllows(stockAccess, "stock", label)} deposito3d={viewAllowed("deposito3d") ? <Suspense fallback={<Splash text="Cargando el depósito…" />}><Deposito3D supabase={onlineConfigured && session ? supabase : null} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} puedeEditar={!isExpedition && (previewAccess.role || "admin") === "admin" && puedeEditarPlano3D(session?.user?.email)} quien={logisticaMe} /></Suspense> : null} getFirma={stockAdmin && onlineConfigured && session ? conteoFirma : null} persona={logisticaMe} sectionLinks={sectionTabs.filter(([id]) => id !== "stock").map(([id, label]) => [id, label, () => setView(id)])} supabase={onlineConfigured && session ? supabase : null} isAdmin={stockAdmin} productosKits={(stockAdmin || accessAllows(stockAccess, "stock", "Productos y kits")) && onlineConfigured && session ? <Suspense fallback={<Splash text="Cargando productos y kits…" />}><div className="stock-productos-kits"><h3>Productos de Conteo</h3><ConteoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} pantalla="productos" /><h3>Kits de Dosificado</h3><DosificadoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} soloKits /></div></Suspense> : null} canRanking={stockAdmin || accessAllows(stockAccess, "productos")} canPrices={stockAdmin || accessAllows(stockAccess, "quoter", "Precios y condiciones")} who={String(session?.user?.email || "")} clients={data.clients} runningOut={onlineConfigured && session && (stockAdmin || (accessAllows(stockAccess, "compras") && accessAllows(stockAccess, "stock", "Se termina (columna y filtro)"))) ? <Suspense fallback={<p className="muted">Cargando…</p>}><RunningOutPanel supabase={supabase} /></Suspense> : null} />}
+        {view === "stock" && <Suspense fallback={<Splash text="Cargando stock…" />}><StockHub canClasificar={accessAllows(stockAccess, "stock", "Clasificar")} allowsTab={(label) => accessAllows(stockAccess, "stock", label)} deposito3d={viewAllowed("deposito3d") ? <Suspense fallback={<Splash text="Cargando el depósito…" />}><Deposito3D supabase={onlineConfigured && session ? supabase : null} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} puedeEditar={!isExpedition && (previewAccess.role || "admin") === "admin" && puedeEditarPlano3D(session?.user?.email)} quien={logisticaMe} /></Suspense> : null} getFirma={stockAdmin && onlineConfigured && session ? conteoFirma : null} persona={logisticaMe} sectionLinks={sectionTabs.filter(([id]) => id !== "stock").map(([id, label]) => [id, label, () => setView(id)])} supabase={onlineConfigured && session ? supabase : null} isAdmin={stockAdmin} productosKits={(stockAdmin || accessAllows(stockAccess, "stock", "Productos y kits")) && onlineConfigured && session ? <Suspense fallback={<Splash text="Cargando productos y kits…" />}><div className="stock-productos-kits"><h3>Productos de Conteo</h3><ConteoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} pantalla="productos" /><h3>Kits de Dosificado</h3><DosificadoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} soloKits /></div></Suspense> : null} canRanking={stockAdmin || accessAllows(stockAccess, "productos")} canPrices={stockAdmin || accessAllows(stockAccess, "quoter", "Precios y condiciones")} who={String(session?.user?.email || "")} clients={data.clients} runningOut={onlineConfigured && session && (stockAdmin || (accessAllows(stockAccess, "compras") && accessAllows(stockAccess, "stock", "Se termina (columna y filtro)"))) ? <Suspense fallback={<p className="muted">Cargando…</p>}><RunningOutPanel supabase={supabase} /></Suspense> : null} /></Suspense>}
         {view === "gerencia" && (() => {
           const live = onlineConfigured && session ? supabase : null;
           const wait = (text, node) => <Suspense fallback={<Splash text={text} />}>{node}</Suspense>;
@@ -1298,9 +1310,11 @@ export default function App() {
             resumen: () => wait("Cargando…", <GerenciaResumen supabase={live} bajosMinimo={veMinimos ? bajosMinimo : null} show={{ ventas: sees("sales"), saldos: sees("facturacion"), tesoreria: sees("recibos"), stock: veMinimos }} />),
             vendedores: () => wait("Cargando ventas…", <GerenciaVendedores supabase={live} />),
             ranking: () => wait("Cargando ranking…", <ProductRanking supabase={live} isAdmin={stockAdmin} />),
+            // 05/12: reporte cualitativo semanal (preguntas de ML, motivos de rechazo, tiempos de respuesta, faltantes).
+            clientes: () => (live ? wait("Cargando…", <GerenciaClientes supabase={live} />) : offline),
             comisiones: () => (live ? <Suspense fallback={<Splash text="Cargando comisiones…" />}><Comisiones supabase={live} email={String(session?.user?.email || "")} /></Suspense> : offline),
             saldos: () => (demo ? <DemoModule id="facturacion" access={previewAccess} /> : wait("Cargando saldos…", <GerenciaSaldos supabase={live} />)),
-            tesoreria: () => (demo ? <DemoModule id="recibos" access={previewAccess} /> : wait("Cargando tesorería…", <GerenciaTesoreria supabase={live} />)),
+            tesoreria: () => (demo ? <DemoModule id="recibos" access={previewAccess} /> : wait("Cargando tesorería…", <GerenciaTesoreria supabase={live} onOpenCobros={viewAllowed("recibos") ? (tab) => { try { sessionStorage.setItem("poliplast-cobros-tab", tab); } catch { /* abre igual */ } setView("recibos"); } : null} />)),
             terceros: () => (demo ? <DemoModule id="recibos" access={previewAccess} /> : wait("Cargando…", <GerenciaTerceros supabase={live} />)),
             tambores: () => (live ? wait("Cargando tambores…", <GerenciaStock supabase={live} who={String(session?.user?.email || "")} />) : offline),
             canales: () => (live ? (
@@ -1349,6 +1363,7 @@ export default function App() {
         )}
         {/* 28/11 (Felipe: «ponelo en producción»): el cotizador es nativo para todos (antes, iframe del cotizador aparte). */}
         {view === "quoter" && (
+          <Suspense fallback={<Splash text="Cargando cotizador…" />}>
           <QuoteBuilder
             supabase={onlineConfigured && session ? supabase : null}
             clients={data.clients}
@@ -1365,6 +1380,7 @@ export default function App() {
             onCloseFollowUp={(number) => setData((current) => ({ ...current, tasks: (current.tasks || []).map((task) => (task.source === "quote-followup" && task.quoteNumber === number && !task.done ? { ...task, done: true, completedAt: new Date().toISOString(), updatedAt: new Date().toISOString() } : task)) }))}
             onQuoted={(clientId) => setData((current) => ({ ...current, clients: current.clients.map((client) => (client.id === clientId ? { ...client, lastQuotedAt: today(), updatedAt: new Date().toISOString() } : client)) }))}
           />
+          </Suspense>
         )}
         {/* 28/11 (Felipe: «una sola app, no una adentro de otra»): Entregas es una pantalla NATIVA (sin iframe). */}
         {view === "entregas" && !demo && (

@@ -1,4 +1,5 @@
 import { avisoMinimo } from './stock-minimo.mjs';
+import { cleanSounds } from './notify-sound.mjs';
 // Qué avisos recibe cada uno (30/11, Felipe: «que cada uno elija QUÉ quiere recibir; lo personal es de cada uno y lo
 // compartido es de todos, pero a Brenda le interesan SUS pedidos de Entregas, no los de otro»). Se guarda en el espacio
 // de cada persona (data.notificationPrefs = { off: [grupos], entregas: 'mios' | 'todos' }).
@@ -7,6 +8,7 @@ export const NOTIFY_GROUPS = [
   ['Entregas', 'Novedades de Entregas (estado, guía, remito firmado, comentarios)'],
   ['Reclamos', 'Reclamos y quejas de Mercado Libre (pedidos con problemas)'],
   ['Mercado Libre', 'Preguntas nuevas de Mercado Libre sin responder'],
+  ['Mostrador', 'Pedidos de Mostrador para revisar en el depósito'],
   ['Stock mínimo', 'Tambores y máquinas/repuestos por debajo del stock mínimo'],
   ['Reponer Full', 'Publicaciones de Mercado Libre en Full que hay que reponer (bajo el mínimo o menos de 15 días)'],
   ['Alertas', 'Alertas de Mercado Libre, Shopify (también pedidos despachados, retirados o cancelados) y del sistema'],
@@ -14,11 +16,15 @@ export const NOTIFY_GROUPS = [
   ['Clientes', 'Clientes de mi cartera sin mail'],
 ];
 
-export function cleanPrefs(prefs = {}) {
+// 5/12: `sounds` = sonido y vibración por tipo de aviso (src/notify-sound.mjs). entregasDefault: expedición arranca
+// con «todos los pedidos» (le interesa cada remito que se carga, no solo los suyos).
+export function cleanPrefs(prefs = {}, { entregasDefault = 'mios' } = {}) {
   const groups = new Set(NOTIFY_GROUPS.map(([key]) => key));
+  const entregas = prefs?.entregas === 'todos' || prefs?.entregas === 'mios' ? prefs.entregas : entregasDefault === 'todos' ? 'todos' : 'mios';
   return {
     off: [...new Set((Array.isArray(prefs?.off) ? prefs.off : []).filter((key) => groups.has(key)))],
-    entregas: prefs?.entregas === 'todos' ? 'todos' : 'mios',
+    entregas,
+    sounds: cleanSounds(prefs?.sounds),
   };
 }
 
@@ -53,6 +59,8 @@ export function entregasNews(events = [], { email = '', userId = '', scope = 'mi
       group: 'Entregas', view: 'entregas',
       title: `${pedido.codigo ? `#${pedido.codigo} ` : ''}${pedido.cliente || 'Pedido'}: ${what}`,
       detail: who ? `por ${who}` : '', at: String(event.created_at || '').slice(0, 10), weight: event.a_estado === 'incidencia' || event.a_estado === 'bloqueado' ? 2 : 0,
+      // 5/12: un remito recién cargado puede sonar (expedición).
+      ...(event.tipo === 'estado' && event.a_estado === 'cargado' ? { sound: 'remito' } : {}),
     });
   }
   return items;
@@ -96,4 +104,20 @@ export function shopifyOrderNews(events = [], now = Date.now()) {
     detail: event.delivery === 'PICK_UP' ? 'retiro' : event.delivery === 'SHIPPING' ? 'envío' : '',
     at: String(event.at || '').slice(0, 10), weight: event.kind === 'cancelado' ? 1 : 0,
   }));
+}
+
+// 5/12 (Felipe: «Braian cuando recibe un pedido de Mostrador»): pedidos de Mostrador esperando respuesta del depósito.
+// rows = mostrador_pedidos en estado pendiente (los que la persona puede leer: la base decide). Abre Entregas, donde
+// el depósito responde «Todo ok» o «Faltantes».
+export function mostradorNews(rows = []) {
+  return (rows || []).filter((row) => row && row.id && (row.estado || 'pendiente') === 'pendiente').map((row) => {
+    const lineas = Array.isArray(row.lineas) ? row.lineas : [];
+    return {
+      id: `mostrador:${row.id}`,
+      kind: 'action', group: 'Mostrador', view: 'entregas', sound: 'mostrador',
+      title: `Pedido de Mostrador${row.numero ? ` #${row.numero}` : ''}: ${row.cliente || 'cliente'}`,
+      detail: [lineas.length ? `${lineas.length} producto${lineas.length === 1 ? '' : 's'}` : '', row.vendedor_nombre ? `lo pidió ${row.vendedor_nombre}` : '', row.deposito || ''].filter(Boolean).join(' · '),
+      at: String(row.created_at || '').slice(0, 10), weight: 2,
+    };
+  });
 }

@@ -293,3 +293,9 @@ div.dz-lm-row:active { background: transparent; }
 
 /* 4/12 (QA a 360): la columna de la cantidad más angosta en celular para que entre el código del kit completo */
 @media (max-width: 420px) { .dz-item { grid-template-columns: minmax(0, 1fr) 72px 30px 34px; gap: 6px; } }
+
+/* ===== 7/12 Revisión de depósito: toques más grandes en el celular ===== */
+@media (max-width: 760px) {
+  .dz-x { width: 44px; height: 44px; }
+  .dz-badge-btn { min-height: 36px; padding: 6px 12px; }
+}

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, ChevronDown, ChevronRight, MessageCircleQuestion, Play, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Lightbulb, MessageCircleQuestion, Play, Plus, X } from "lucide-react";
 import { DESK_AGENTS, AGENT_BY_ID, RRHH_OWNER, agentSummary, arenaHistory, canSeeAgent, dailyQuestions, deskBoard, groupTitle, isMissingTable } from "./agent-desk.mjs";
 import { fichaText, formatUsd } from "./poli.mjs";
 import { CHECK_LABELS } from "./close-checks.mjs";
 import { arToday } from "./ar-date.mjs";
 import { adminFetch } from "./admin-api.mjs";
 import { MesaChica } from "./MesaChica.jsx";
+import { addIdeaToAutomations, approvedIdeas } from "./mesa-ideas.mjs";
 
 const SKIP_KEY = "poliplast-agent-skip";
 function readSkips(today) {
@@ -17,7 +18,9 @@ function writeSkips(today, ids) {
 const shortDate = (iso) => (iso ? new Date(iso).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" }) : "");
 
 // Tareas → Automatizaciones → Mesa de agentes (solo administradores). Cada agente propone y pregunta; una persona decide.
-export function AgentDesk({ supabase }) {
+// 07/12: automations/onAutomationsChange = la matriz de Automatizaciones (data.automations del espacio de Felipe): las
+// ideas aprobadas del área Imaginación e ideas se suman desde acá (en el navegador; el servidor no toca ese espacio).
+export function AgentDesk({ supabase, automations = null, onAutomationsChange = null }) {
   const today = arToday();
   const [items, setItems] = useState([]);
   const [profiles, setProfiles] = useState({});
@@ -154,6 +157,8 @@ export function AgentDesk({ supabase }) {
         </div>
       </section>
 
+      {onAutomationsChange && <IdeasToMatrix items={items.filter((item) => visible(item.agente))} automations={automations || {}} onChange={onAutomationsChange} />}
+
       {allQuestions.length > 0 && (
         <section className="panel">
           <div className="panel-head"><div><span className="eyebrow">Para llenarlos de información · de a 3 por día</span><h3><MessageCircleQuestion size={18} /> Preguntas de hoy</h3></div></div>
@@ -184,7 +189,7 @@ export function AgentDesk({ supabase }) {
                         {open[row.key] ? <ChevronDown size={16} /> : <ChevronRight size={16} />}<span className="agent-line">{groupTitle(row, CHECK_LABELS)}</span>
                       </button>
                     ) : <span className="agent-line agent-line-strong">{row.items[0].titulo}</span>}
-                    <span className="agent-who" style={{ color: agent.color }}>{agent.name}</span>
+                    <span className="agent-who" style={{ "--agent-color": agent.color }}>{agent.name}</span>
                     {canWrite && (
                       <span className="agent-actions">
                         <button type="button" className="secondary agent-btn" title={many ? "Aprobar todas: lo tomo" : "Aprobar: lo tomo"} onClick={() => resolve(row.items, "aprobado")}><Check size={15} /> {many ? "Todas" : "Aprobar"}</button>
@@ -221,6 +226,25 @@ export function AgentDesk({ supabase }) {
 
       <ArenaHistory items={items.filter((item) => visible(item.agente))} ready={state === "ready"} />
     </div>
+  );
+}
+
+// Ideas aprobadas de «Imaginación e ideas» que todavía no están en la matriz de Automatizaciones.
+function IdeasToMatrix({ items, automations, onChange }) {
+  const rows = approvedIdeas(items, automations);
+  if (!rows.length) return null;
+  return (
+    <section className="panel agent-ideas-matrix">
+      <div className="panel-head"><div><span className="eyebrow">Imaginación e ideas · aprobadas por vos</span><h3><Lightbulb size={18} /> Para sumar a Automatizaciones</h3><p>Pasan a la matriz como pendientes, con impacto, facilidad y costo estimados (los podés cambiar ahí).</p></div></div>
+      <ul className="agent-sublist">
+        {rows.map((item) => (
+          <li key={item.id}>
+            <div><span className="agent-line">{String(item.titulo).replace(/^idea:\s*/i, "")}</span>{item.detalle && <small className="agent-line">{item.detalle}</small>}</div>
+            <span className="agent-actions"><button type="button" className="secondary agent-btn" onClick={() => onChange(addIdeaToAutomations(automations, item))}><Plus size={14} /> Sumar a Automatizaciones</button></span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -275,7 +299,7 @@ function QuestionRow({ question, disabled, onAnswer, onSkip }) {
   const agent = AGENT_BY_ID[question.agent] || { name: question.agent, color: "#6b7280" };
   return (
     <form className="agent-question" style={{ borderLeftColor: agent.color }} onSubmit={(event) => { event.preventDefault(); onAnswer(question, text); setText(""); }}>
-      <span className="agent-who" style={{ color: agent.color }}>{agent.name}</span>
+      <span className="agent-who" style={{ "--agent-color": agent.color }}>{agent.name}</span>
       <p>{question.text}</p>
       {question.detail && <small>{question.detail}</small>}
       <div className="agent-question-row">

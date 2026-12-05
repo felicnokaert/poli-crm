@@ -7,10 +7,10 @@ import { GERENCIA_TAB_KEY } from "./gerencia-tabs.mjs";
 import { money } from "./billing-view.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { CANALES, PERIOD_TYPES, SELLER_NOTES, companyName, defaultPick, monthSeries, pctChange, periodGaps, periodOptions, previousPeriod, resolvePeriod, saldosResumen, sellerDirectory, summarizeSalesRows, tesoreria } from "./gerencia-model.mjs";
-import { GOAL_DIMS, RAZONES, assignmentsMap, attributeRows, boardTotals, canalesPorRazon, complianceLines, dimValues, goalKey, sellerBoard, sellerGoals } from "./gerencia-vendedores.mjs";
+import { GOAL_DIMS, RAZONES, assignmentsMap, attributeRows, boardTotals, canalesPorRazon, complianceLines, dimValues, goalKey, goalTree, sellerBoard, sellerGoals } from "./gerencia-vendedores.mjs";
 import { loadCoverage, loadDollarRate, loadGerenciaConfig, loadHistorico, loadSaldos, loadTeamUsers, loadVendedoresBoard, loadVentasMensual, loadVentasResumen, saveGerenciaConfig } from "./gerencia-data.js";
 import { useRecibos } from "./RecibosNativo.jsx";
-import { BreakdownList, ComplianceCell, usdShort } from "./GerenciaParts.jsx";
+import { BreakdownList, CompanyUnitTree, ComplianceCell, usdShort } from "./GerenciaParts.jsx";
 
 export const GERENCIA_GO = "poliplast:gerencia-ir";
 export const goToGerencia = (path) => { try { window.dispatchEvent(new CustomEvent(GERENCIA_GO, { detail: path })); } catch { /* sin ventana */ } };
@@ -422,7 +422,7 @@ export function GerenciaVendedores({ supabase = null, today = arToday() }) {
                           </ul>
                         ) : null}
                         <div className="ger-breakdowns">
-                          <BreakdownList title="Por unidad" map={row.byUnidad} />
+                          <CompanyUnitTree byCompanyUnidad={row.byCompanyUnidad} />
                           <BreakdownList title="Por familia" map={row.byFamilia} />
                         </div>
                       </td></tr>
@@ -433,7 +433,7 @@ export function GerenciaVendedores({ supabase = null, today = arToday() }) {
             </tbody>
           </table></div>
           {board.list.some((row) => row.id === "otros") ? <p className="muted small">«Otros» junta lo facturado sin vendedor o por quien no es vendedor (POLIOCHO 0003 lo factura Francisco). Para repartirlo, cargá el vendedor en la ficha del cliente (Clientes → la empresa → «Vendedor»).{board.assignmentsMissing ? " Falta aplicar la tabla de vendedores por cliente en la base (lo aprueba Felipe)." : ""}</p> : null}
-          <p className="muted small">Dólares sin IVA: cada factura en pesos al dólar de esa factura; no suman impuesto interno, envíos, fletes ni intereses. Mercado Libre va aparte (no es de un vendedor). Tocá un vendedor para verlo por unidad y familia.{board.source === "app" ? " Unidad y familia aparecen cuando se aplique la función nueva de la base." : ""}</p>
+          <p className="muted small">Dólares sin IVA: cada factura en pesos al dólar de esa factura; no suman impuesto interno, envíos, fletes ni intereses. Mercado Libre va aparte (no es de un vendedor). Tocá un vendedor para verlo por razón social → unidad, y por familia.{board.source === "app" ? " Unidad y familia aparecen cuando se aplique la función nueva de la base." : ""}</p>
         </>
       )}
       {config.data?.canGoals && board ? <GoalsSetup config={config} board={board.list} today={today} /> : null}
@@ -453,6 +453,7 @@ function GoalsSetup({ config, board, today }) {
   const [status, setStatus] = useState("");
   const months = useMemo(() => { const out = []; const [y, m] = today.slice(0, 7).split("-").map(Number); for (let i = -1; i < 4; i += 1) { const idx = y * 12 + (m - 1) + i; out.push(`${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}`); } return out; }, [today]);
   const saved = data.meses?.[month] || {};
+  const tree = dim === "ru" ? goalTree(board) : [];
   const values = dim === "total" ? [["", "Total"]] : dimValues(dim, board);
   const current = draft || saved;
   const set = (key, value) => setDraft({ ...current, [key]: value });
@@ -473,18 +474,21 @@ function GoalsSetup({ config, board, today }) {
           <label className="small">Mes <select value={month} onChange={(event) => { setMonth(event.target.value); setDraft(null); }}>{months.map((value) => <option key={value} value={value}>{value.slice(5, 7)}/{value.slice(0, 4)}</option>)}</select></label>
           <label className="small">Medir por <select value={dim} onChange={(event) => setDim(event.target.value)}>{GOAL_DIMS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select></label>
         </div>
-        {!values.length ? <p className="muted small">Todavía no hay ventas clasificadas por {dim === "un" ? "unidad" : "familia"} (falta aplicar la función nueva de la base).</p> : (
+        {!values.length ? <p className="muted small">Todavía no hay ventas clasificadas por {dim === "fa" ? "familia" : "unidad"} (falta aplicar la función nueva de la base).</p> : (
           <div className="table-scroll"><table className="sales-history-table gerencia-table gerencia-goal-table">
-            <thead><tr><th scope="col">Vendedor</th>{values.map(([id, label]) => <th key={id || "total"} scope="col" className="num">{label}</th>)}</tr></thead>
+            <thead>
+              {dim === "ru" ? <tr className="ger-goal-groups"><th scope="col" aria-hidden="true" />{tree.map((branch) => <th key={branch.id} scope="colgroup" colSpan={branch.units.length}>{branch.label}</th>)}</tr> : null}
+              <tr><th scope="col">Vendedor</th>{values.map(([id, label]) => <th key={id || "total"} scope="col" className="num">{label}</th>)}</tr>
+            </thead>
             <tbody>{sellers.map((row) => (
               <tr key={row.key}>
                 <td data-label="Vendedor"><strong>{row.name}</strong></td>
-                {values.map(([id, label]) => { const key = goalKey(row.key, dim, id); return <td key={id || "total"} data-label={label} className="num"><input inputMode="decimal" aria-label={`Objetivo de ${row.name}${id ? ` · ${label}` : ""}`} value={current[key] ?? ""} placeholder="—" onChange={(event) => set(key, event.target.value)} /></td>; })}
+                {values.map(([id, label]) => { const key = goalKey(row.key, dim, id); return <td key={id || "total"} data-label={dim === "ru" ? `${values.find((value) => value[0] === id)?.[2] || ""} · ${label}` : label} className="num"><input inputMode="decimal" aria-label={`Objetivo de ${row.name}${id ? ` · ${dim === "ru" ? `${values.find((value) => value[0] === id)?.[2] || ""} · ` : ""}${label}` : ""}`} value={current[key] ?? ""} placeholder="—" onChange={(event) => set(key, event.target.value)} /></td>; })}
               </tr>
             ))}</tbody>
           </table></div>
         )}
-        <p className="muted small">Se puede cargar el total y además por razón social, unidad o familia: cada uno se mide aparte. Al elegir un trimestre o un año arriba, se suman los objetivos de sus meses.</p>
+        <p className="muted small">Se puede cargar el total y además por razón social, por unidad dentro de cada razón social o por familia: cada uno se mide aparte. Al elegir un trimestre o un año arriba, se suman los objetivos de sus meses.</p>
         <button type="button" className="primary" onClick={save} disabled={!draft}>Guardar objetivos</button>
       </details>
       {status && <p className="form-notice">{status}</p>}

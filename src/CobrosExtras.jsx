@@ -207,7 +207,7 @@ export function CobrosEnlaces({ client }) {
                 <header className="recibos-pago-head">
                   <div><strong>{e.nombre}</strong><span className="muted small"> · {e.cargados} {e.cargados === 1 ? "comprobante" : "comprobantes"}{e.vence_at ? ` · vence ${fecha(e.vence_at)}` : " · no vence"}{e.ultimo_uso ? ` · último uso ${fecha(e.ultimo_uso)}` : ""}</span></div>
                   <div className="recibos-pago-chips">
-                    {deTrabajo ? <span className="purchasing-chip">De trabajo (PoliRecibos, ya no se usa)</span> : <span className="purchasing-chip">Carga</span>}
+                    {deTrabajo ? <span className="purchasing-chip">De trabajo (ya no se usa)</span> : <span className="purchasing-chip">Carga</span>}
                     {!e.activo ? <span className="purchasing-chip is-sin-stock">Desactivado</span> : vencido ? <span className="purchasing-chip is-bajo">Vencido</span> : null}
                   </div>
                 </header>
@@ -282,7 +282,7 @@ export function CobrosDiagnostico({ client }) {
           <p className="small muted">Comprobantes de {res.empresa} desde {dia(res.desde)} ({res.total} revisados{res.cortado ? "; se cortó antes de terminar: acotá la fecha" : ""}). Clientes: {res.clientes.map((c) => `${c.razon_social}${c.cuit ? ` (CUIT ${c.cuit})` : ""}`).join(" · ")}.</p>
           {!res.comprobantes.length ? <p className="muted">Sin comprobantes de ese cliente en esas fechas.</p> : (
             <div className="table-scroll"><table className="billing-table">
-              <thead><tr><th>Comprobante</th><th>Fecha</th><th className="num">Total</th><th className="num">Saldo</th><th>Copia de Cobros</th><th>Copia del CRM</th></tr></thead>
+              <thead><tr><th scope="col">Comprobante</th><th scope="col">Fecha</th><th scope="col" className="num">Total</th><th scope="col" className="num">Saldo</th><th scope="col">Copia de Cobros</th><th scope="col">Copia del CRM</th></tr></thead>
               <tbody>{res.comprobantes.map((c) => (
                 <tr key={c.id}>
                   <td data-label="Comprobante"><b>{c.tipo}</b> {c.numero}</td>

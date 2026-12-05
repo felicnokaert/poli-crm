@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { focusableIn, nextFocus } from "./use-dialog-focus.js";
 import { COMMERCIAL_STAGES } from "./commercial-knowledge.mjs";
 import { arToday, arAddDays } from "./ar-date.mjs";
 
@@ -157,12 +158,49 @@ export function googleCalendarUrl(task) {
   return `https://calendar.google.com/calendar/render?${parameters.toString()}`;
 }
 
+// Ventanas modales (revisión 7/12): además de cerrar con Escape, el foco entra en la ventana al abrirla, Tab queda
+// adentro, al cerrar vuelve al botón que la abrió y la ventana toma su título (h2) como nombre para lectores de
+// pantalla. Si hay dos ventanas abiertas (la ficha y encima «Registrar conversación»), Escape cierra solo la de arriba.
+let modalSeq = 0;
+function topModal() {
+  if (typeof document === "undefined") return null;
+  const modals = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+  if (modals.length) return modals[modals.length - 1];
+  const dialogs = document.querySelectorAll('[role="dialog"]');
+  return dialogs.length ? dialogs[dialogs.length - 1] : null;
+}
 export function useModalEscape(onClose) {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
-    const handleKey = (event) => event.key === "Escape" && onClose();
+    const dialog = topModal();
+    const previous = typeof document !== "undefined" ? document.activeElement : null;
+    if (dialog) {
+      if (!dialog.getAttribute("aria-label") && !dialog.getAttribute("aria-labelledby")) {
+        const title = dialog.querySelector("h1, h2, h3");
+        if (title) {
+          if (!title.id) title.id = `modal-title-${++modalSeq}`;
+          dialog.setAttribute("aria-labelledby", title.id);
+        }
+      }
+      if (!dialog.contains(document.activeElement)) {
+        const first = dialog.querySelector("[data-autofocus]") || focusableIn(dialog)[0];
+        first?.focus?.({ preventScroll: true });
+      }
+    }
+    const handleKey = (event) => {
+      if (dialog && dialog.isConnected && topModal() !== dialog) return;
+      if (event.key === "Escape") { closeRef.current?.(); return; }
+      if (event.key !== "Tab" || !dialog || !dialog.isConnected) return;
+      const target = nextFocus(focusableIn(dialog), document.activeElement, event.shiftKey);
+      if (target) { event.preventDefault(); target.focus(); }
+    };
     window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [onClose]);
+    return () => {
+      window.removeEventListener("keydown", handleKey);
+      if (previous && typeof previous.focus === "function" && document.contains(previous) && previous !== document.body) previous.focus({ preventScroll: true });
+    };
+  }, []);
 }
 
 export function blankInteraction() {

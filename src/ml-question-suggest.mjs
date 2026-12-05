@@ -60,6 +60,14 @@ const PLACES = /\b(caba|capital federal|capital|gba|amba|conurbano|zona (norte|s
 
 export const isShippingQuestion = (question = '') => SHIPPING_WORDS.test(String(question || ''));
 export const mentionsPlace = (question = '') => PLACES.test(String(question || ''));
+/** El lugar que nombra la pregunta («Santa Cruz», «Rosario»), tal como lo escribió. '' si no nombra ninguno. */
+export function placeNamed(question = '') {
+  const match = String(question || '').match(PLACES);
+  return match ? match[0].trim() : '';
+}
+// AMBA: donde suelen valer los envíos gratis o en el día (Flex). Fuera de acá conviene aclarar que el gratis puede no valer.
+const AMBA = /\b(caba|capital federal|capital|gba|amba|conurbano|zona (norte|sur|oeste)|buenos aires|bs\.? ?as|la plata)\b/i;
+export const outsideAmba = (question = '') => mentionsPlace(question) && !AMBA.test(String(question || ''));
 /** La pregunta toca el envío (de palabra o nombrando un lugar): ahí no se promete envío gratis. */
 export const shippingSensitive = (question = '') => isShippingQuestion(question) || mentionsPlace(question);
 /** ¿El texto promete envío gratis? */
@@ -121,7 +129,9 @@ export function shippingContext(item = {}, question = '') {
   if (shipping.local_pick_up === true) lines.push('- Acepta retiro en persona.');
   if (shipping.free_shipping === true) lines.push('- La publicación tiene envío gratis en ALGUNAS zonas o condiciones: no sabemos si aplica al comprador.');
   lines.push(`- Costo y plazo: Mercado Libre los calcula por código postal. NUNCA prometas envío gratis, un costo ni un plazo. Si preguntan por el envío o nombran un lugar, decí: "${SHIPPING_SAFE_LINE}"`);
-  if (mentionsPlace(question)) lines.push('- La pregunta nombra un lugar: no confirmes que el envío a ese lugar es gratis ni cuánto sale.');
+  if (mentionsPlace(question)) lines.push(`- La pregunta nombra un lugar${placeNamed(question) ? ` («${placeNamed(question)}»)` : ''}: no confirmes que el envío a ese lugar es gratis ni cuánto sale.`);
+  // 5/12 (Felipe: «envío gratis solo CABA: si el cliente es de Santa Cruz, aclararlo»).
+  if (shipping.free_shipping === true && outsideAmba(question)) lines.push(`- La publicación tiene envío gratis en algunas zonas y el comprador nombra un lugar fuera de CABA/GBA: ACLARÁ en la respuesta que el envío gratis puede no valer para ${placeNamed(question) || 'su zona'} y que el costo lo ve poniendo su código postal.`);
   return lines.join('\n');
 }
 
@@ -138,7 +148,7 @@ export function fichaSnippet(text = '', question = '', { max = 1500 } = {}) {
 }
 
 /** Contexto completo para la IA, en el orden que pidió Felipe. */
-export function suggestionPrompt({ item = {}, question = '', sameItem = [], sameProduct = [], ficha = null, listing = '', knowledge = '' } = {}) {
+export function suggestionPrompt({ item = {}, question = '', sameItem = [], sameProduct = [], ficha = null, listing = '', knowledge = '', rejected = [] } = {}) {
   const parts = [];
   const head = ['PUBLICACIÓN (único dato válido de precio y stock):'];
   if (item.title) head.push(`- Título: ${item.title}`);
@@ -155,10 +165,53 @@ export function suggestionPrompt({ item = {}, question = '', sameItem = [], same
   if (listing) parts.push(listing);
   parts.push(shippingContext(item, question));
   if (knowledge) parts.push(knowledge);
+  const discarded = (rejected || []).map((text) => String(text || '').trim()).filter(Boolean).slice(-3);
+  if (discarded.length) parts.push(['LA PERSONA DESCARTÓ ESTAS SUGERENCIAS («No usar»): no las repitas; proponé otra respuesta distinta.', ...discarded.map((text) => `- ${text.slice(0, 300)}`)].join('\n'));
   return parts.filter(Boolean).join('\n\n');
 }
 
+// ── Aprendizaje (5/12, Felipe: «Usar / No usar, que Poli aprenda») ─────────────────────────────────────────────────
+// Cada «Usar» o «No usar» queda en assistant_feedback (lo lee Felipe en Datos → Asistente → 👎 y el entrenamiento):
+//  - ml-sugerencia-usada (+1): la usó tal cual o casi.
+//  - ml-sugerencia-no-usada (−1): la descartó.
+//  - ml-sugerencia-editada (−1): la usó pero la cambió bastante antes de mandarla (queda la sugerida y la que salió).
+export const FEEDBACK_SOURCES = {
+  'ml-sugerencia-usada': 'Mercado Libre: usaron la sugerencia',
+  'ml-sugerencia-no-usada': 'Mercado Libre: descartaron la sugerencia («No usar»)',
+  'ml-sugerencia-editada': 'Mercado Libre: usaron la sugerencia pero la cambiaron (abajo, la que se mandó)',
+};
+
+/** ¿La respuesta que salió cambió bastante respecto de la sugerida? (no cuenta saludos, signos ni mayúsculas). */
+export function editedMuch(suggested = '', sent = '') {
+  const a = answerKey(suggested);
+  const b = answerKey(sent);
+  if (!a || !b) return Boolean(a) !== Boolean(b);
+  if (a === b) return false;
+  const left = a.split(' ');
+  const right = new Set(b.split(' '));
+  const kept = left.filter((word) => right.has(word)).length / left.length;
+  const lengthRatio = Math.min(a.length, b.length) / Math.max(a.length, b.length);
+  return kept < 0.8 || lengthRatio < 0.7;
+}
+
+/** Fila para assistant_feedback. vote: 'usada' | 'no-usada' | 'editada'. */
+export function suggestionFeedback({ question = '', item = null, suggestion = {}, vote = 'usada', sent = '' } = {}) {
+  const product = [item?.title, item?.sku ? `SKU ${item.sku}` : ''].filter(Boolean).join(' · ');
+  const origin = suggestion?.source === 'repetida' ? `[ya usada ${suggestion.count || 3}+ veces]` : '[Poli]';
+  const text = String(suggestion?.text || '').trim();
+  const answer = vote === 'editada' ? `Sugerida ${origin}: ${text}\n\nRespondida: ${String(sent || '').trim()}` : `${origin} ${text}`;
+  return {
+    question: `[ML${product ? ` · ${product}` : ''}] ${String(question || '').trim()}`.slice(0, 2000),
+    answer: answer.slice(0, 4000),
+    source: `ml-sugerencia-${vote}`,
+    vote: vote === 'usada' ? 1 : -1,
+  };
+}
+
 /** Aviso extra si el borrador de la IA igual promete envío gratis en una pregunta de envío o con un lugar. */
-export function draftWarnings(draft = '', question = '') {
-  return shippingSensitive(question) && promisesFreeShipping(draft) ? [`Promete envío gratis: Mercado Libre lo calcula por código postal. Mejor: «${SHIPPING_SAFE_LINE}»`] : [];
+export function draftWarnings(draft = '', question = '', item = null) {
+  const out = shippingSensitive(question) && promisesFreeShipping(draft) ? [`Promete envío gratis: Mercado Libre lo calcula por código postal. Mejor: «${SHIPPING_SAFE_LINE}»`] : [];
+  // 5/12: el comprador es de otra provincia y la publicación tiene envío gratis solo en algunas zonas: que la respuesta lo aclare.
+  if (item?.shipping?.free_shipping === true && outsideAmba(question) && !/codigo postal|\bcp\b|zona/.test(plainText(draft))) out.push(`El comprador nombra ${placeNamed(question) || 'otra zona'}: aclarale que el envío gratis puede no valer ahí y que lo ve con su código postal.`);
+  return out;
 }

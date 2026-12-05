@@ -702,7 +702,7 @@ export function AssistantWindow({ supabase, clients = [], workspace = {}, firstN
   });
 
   useEffect(() => {
-    const onKey = (event) => { if (event.key === "Escape") onClose(); };
+    const onKey = (event) => { if (event.key === "Escape" && !document.querySelector('[role="dialog"][aria-modal="true"]')) onClose(); };
     document.addEventListener("keydown", onKey);
     const timer = setTimeout(() => inputRef.current?.focus(), 80);
     return () => { document.removeEventListener("keydown", onKey); clearTimeout(timer); };
@@ -719,7 +719,7 @@ export function AssistantWindow({ supabase, clients = [], workspace = {}, firstN
         <button type="button" className="assistant-close" aria-label="Cerrar Poli" onClick={onClose}><X size={18} /></button>
       </header>
 
-      <div className="assistant-window-body" ref={bodyRef}>
+      <div className="assistant-window-body" ref={bodyRef} role="log" aria-live="polite" aria-label="Conversación con Poli">
         <div className="assistant-bubble">
           <strong>¡Hola{firstName ? `, ${firstName}` : ""}!</strong> {dayBrief(workspace.tasks)} Pedime lo que necesites: armar el plan del día, el resumen de un cliente, un mensaje para mandar, agendar un seguimiento o cualquier dato de producto.
         </div>

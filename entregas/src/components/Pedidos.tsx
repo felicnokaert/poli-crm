@@ -99,7 +99,7 @@ export function Pedidos({ query }: { query: URLSearchParams }) {
       <div className="panel toolbar">
         <div className="search">
           <Search size={16} />
-          <input className="control" type="search" placeholder="Buscar por cliente, N° de remito, guía, localidad o teléfono…" value={f.texto} onChange={(e) => set('texto', e.target.value)} />
+          <input className="control" type="search" aria-label="Buscar pedidos" placeholder="Buscar por cliente, N° de remito, guía, localidad o teléfono…" value={f.texto} onChange={(e) => set('texto', e.target.value)} />
         </div>
         <div className="chips-scroll" role="group" aria-label="Vista">
           {(Object.keys(VISTA_LABEL) as Vista[]).map((v) => (

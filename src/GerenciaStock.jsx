@@ -67,10 +67,12 @@ export function GerenciaStock({ supabase = null }) {
       </div>
       {state.error ? <p className="form-notice">No se pudo leer: {state.error}</p> : state.loading && !state.data ? <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div> : !filas.length ? <p className="muted small">{grupos[pestana].length ? "Nada para mostrar con ese filtro." : "Diego todavía no habilitó productos para esta pestaña (Stock → Clasificar)."}</p> : (
         <div className="table-scroll"><table className="sales-history-table gerencia-table gerencia-stock-table">
+          {/* 7/12 (Felipe: «las columnas se corren según el largo del título»): anchos fijos, iguales en todas las pestañas. */}
+          <colgroup><col className="gs-col-prod" /><col className="gs-col-num" /><col className="gs-col-dep" /><col className="gs-col-dep" /><col className="gs-col-num" /><col className="gs-col-min" /></colgroup>
           <thead><tr><th scope="col">Producto y SKU</th><th scope="col" className="num">Costo</th><th scope="col" className="num">V. Domínico</th><th scope="col" className="num">Mar del Plata</th><th scope="col" className="num">Precio</th><th scope="col" className="num">Mínimo</th></tr></thead>
           <tbody>{paged.rows.map((row) => (
             <tr key={`${row.grupo}|${row.sku}`} className={row.bajo ? "is-bajo" : ""}>
-              <td data-label="Producto"><strong>{row.nombre || row.sku}</strong><br /><span className="muted small">{row.sku}{row.presentacion ? ` · ${row.presentacion}` : ""}</span></td>
+              <td data-label="Producto" className="gs-prod" title={[row.nombre || row.sku, row.sku, row.presentacion].filter(Boolean).join(" · ")}><strong className="gs-name">{row.nombre || row.sku}</strong><span className="muted small gs-sku">{row.sku}{row.presentacion ? ` · ${row.presentacion}` : ""}</span></td>
               <td data-label="Costo" className="num">{row.costoUsd != null ? money(row.costoUsd, "USD") : "—"}</td>
               <td data-label="V. Domínico" className="num"><Contado slot={row.vd} /></td>
               <td data-label="Mar del Plata" className="num"><Contado slot={row.mdq} /></td>

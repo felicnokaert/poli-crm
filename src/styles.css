@@ -3466,7 +3466,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .gastos-table tr.is-anulado td:last-child { text-decoration: none; opacity: 1; }
 .gastos-cats { list-style: none; padding: 0; margin: 0 0 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 12px; }
 .gastos-cats li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--color-border); }
-@media (max-width: 480px) { .gastos-meses { height: 96px; gap: 4px; } .gastos-mes small { font-size: 10px; } }
+@media (max-width: 480px) { .gastos-meses { height: 96px; gap: 4px; } .gastos-mes small { font-size: var(--fs-xs); } }
 .gastos-subtitle { margin: 14px 0 4px; font-size: var(--fs-sm); }
 .gastos-form > .purchase-head { flex-direction: row; flex-wrap: nowrap; align-items: flex-start; } .gastos-form > .purchase-head > button { flex: 0 0 auto; }
 
@@ -3523,7 +3523,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .form-error { color: var(--color-danger-text); background: var(--color-danger-bg); border-radius: var(--radius-md); padding: 8px 12px; margin: 0; font-size: var(--fs-sm); }
 .new-company-note { margin: 0; }
 .client-contact-notice { justify-content: space-between; flex-wrap: wrap; background: var(--color-amber-bg); color: var(--color-amber-text); }
-.purchase-chip { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; background: var(--color-success-bg); color: var(--color-success); }
+.purchase-chip { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; background: var(--color-success-bg); color: var(--color-success); }
 .purchase-chip.activo-12m { background: var(--color-amber-bg); color: var(--color-amber-text); }
 .purchase-chip.perdido { background: var(--color-danger-bg); color: var(--color-danger-text); }
 .ctb-clients h3 { margin: 18px 0 8px; font-size: var(--fs-md, 1rem); }
@@ -3536,7 +3536,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .ctb-diff-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .ctb-diff-values { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .ctb-diff-values span { display: flex; flex-direction: column; overflow-wrap: anywhere; }
-.ctb-diff-values small { color: var(--color-text-muted); font-size: 11px; }
+.ctb-diff-values small { color: var(--color-text-muted); font-size: var(--fs-xs); }
 .ctb-diff-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .bcra-status { border: 1px solid var(--color-border-light); border-left: 4px solid var(--color-border); border-radius: var(--radius-md); padding: 10px 12px; margin: 0 0 14px; display: grid; gap: 6px; }
 .bcra-status.tone-ok { border-left-color: var(--color-success); }
@@ -3550,7 +3550,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .tone-bad .bcra-light { background: var(--color-danger-strong); }
 .bcra-facts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .bcra-facts li { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
-.bcra-facts small { color: var(--color-text-muted); font-size: 11px; }
+.bcra-facts small { color: var(--color-text-muted); font-size: var(--fs-xs); }
 .bcra-chip { padding: 0 6px; border-radius: 999px; font-weight: 600; background: var(--color-bg-soft); color: var(--color-text-dark); }
 .bcra-chip.tone-ok { background: var(--color-success-bg); color: var(--color-success); }
 .bcra-chip.tone-warn { background: var(--color-amber-bg); color: var(--color-amber-text); }
@@ -3565,7 +3565,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 @media (max-width: 420px) {
   .ctb-diff-values { grid-template-columns: minmax(0, 1fr); }
 }
-.ctb-row-chip { margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 600; vertical-align: middle; background: var(--color-blue-cold); color: var(--color-blue-mid); }
+.ctb-row-chip { margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600; vertical-align: middle; background: var(--color-blue-cold); color: var(--color-blue-mid); }
 /* 3/12 · Mesa de agentes (Tareas → Automatizaciones). Textos de una línea, lo importante primero. */
 .agent-line { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-line-strong { font-weight: 700; }
@@ -4749,7 +4749,7 @@ a.cobros-link { text-decoration: none; }
 @media (max-width: 700px) { .pdfed-check { min-height: 44px; } .pdfed-tools .secondary, .pdfed-tools .pdfed-file { min-height: 44px; } }
 
 /* 4/12 Gerencia → Stock: quién contó y cuándo, buscador */
-.gerencia-stock-quien { display: block; font-size: 11.5px; color: var(--color-text-gray); font-weight: 400; white-space: nowrap; }
+.gerencia-stock-quien { display: block; font-size: var(--fs-xs); color: var(--color-text-gray); font-weight: 400; white-space: nowrap; }
 .gerencia-stock-busca { min-width: 0; flex: 1 1 180px; max-width: 280px; }
 /* 04/12 · Gerencia acotada: Por vendedor (razón social + cumplimiento), objetivos por dimensión y vendedor del cliente */
 .gerencia-goal-list { display: grid; gap: 6px; }
@@ -4922,3 +4922,233 @@ a.cobros-link { text-decoration: none; }
 .expert-progress li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(60px, 1fr) auto; align-items: center; gap: 8px; }
 .expert-progress progress { width: 100%; height: 8px; accent-color: var(--brand-red); }
 @media (max-width: 480px) { .expert-progress li { grid-template-columns: minmax(0, 1fr) auto; } .expert-progress progress { grid-column: 1 / -1; grid-row: 2; } }
+
+/* ── 7/12 lunes-gerencia (Felipe): colores de canal y cumplimiento, árbol razón social → unidad, filtros de «Nos deben»
+   y tabla de Stock con columnas fijas. Bloque propio: no mezclar con otros. ───────────────────────────────────────── */
+/* Canales: directa = azul pizarra, Mercado Libre = ámbar cálido apagado, Shopify = verde salvia (antes azul, amarillo y
+   verde puros). Las mismas variables pintan Ventas, Canales y el detalle por razón social. */
+:root { --canal-directo: #3c5a8a; --canal-ml: #c48a2c; --canal-shopify: #4d8a6a;
+  --goal-low: #b4544a; --goal-mid: #c48a2c; --goal-near: #5f9372; --goal-done: var(--color-success); }
+.ger-canal-bar { height: 10px; gap: 2px; background: var(--color-border-light); }
+.ger-canal-seg:first-child { border-radius: 999px 0 0 999px; }
+.ger-canal-seg:last-child { border-radius: 0 999px 999px 0; }
+.ger-canal-seg:only-child { border-radius: 999px; }
+.ger-canal-seg.is-directo, .ger-canal-dot.is-directo { background: var(--canal-directo); }
+.ger-canal-seg.is-ml, .ger-canal-dot.is-ml { background: var(--canal-ml); }
+.ger-canal-seg.is-shopify, .ger-canal-dot.is-shopify { background: var(--canal-shopify); }
+.ger-canal-dot { width: 8px; height: 8px; border-radius: 2px; }
+/* Cumplimiento del objetivo: una sola escala por % alcanzado (lejos → a mitad → cerca → cumplido). */
+.gerencia-goal-bar i, .gerencia-goal-bar i.is-low { background: var(--goal-low); }
+.gerencia-goal-bar i.is-mid { background: var(--goal-mid); }
+.gerencia-goal-bar i.is-near { background: var(--goal-near); }
+.gerencia-goal-bar i.is-done { background: var(--goal-done); }
+/* Árbol razón social → unidades (Por vendedor y Mis ventas). */
+.ger-tree-list { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; }
+.ger-tree-list details > summary { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; padding: 4px 0; min-height: 32px; cursor: pointer; list-style: none; font-weight: 700; }
+.ger-tree-list details > summary::-webkit-details-marker { display: none; }
+.ger-tree-list details > summary::before { content: "▸"; color: var(--color-text-gray); font-size: 11px; width: 12px; flex: 0 0 12px; }
+.ger-tree-list details[open] > summary::before { content: "▾"; }
+.ger-tree-name { flex: 1 1 auto; min-width: 0; }
+.ger-tree-units { margin: 0 0 6px 18px; padding-left: 10px; border-left: 2px solid var(--color-border-light); }
+.ger-tree-list .num, .ger-tree-units .num { font-variant-numeric: tabular-nums; }
+.gerencia-goal-table tr.ger-goal-groups th { text-align: center; font-size: var(--fs-xs); color: var(--color-text-gray); border-bottom: 2px solid var(--color-border-light); }
+/* «Nos deben»: filtros combinados. */
+.ger-debt-filters { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-end; margin: 6px 0 10px; }
+.ger-debt-filters label { display: inline-flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ger-debt-filters select { min-height: 40px; min-width: 150px; max-width: 100%; }
+@media (max-width: 760px) { .ger-debt-filters label { flex: 1 1 140px; } .ger-debt-filters select { min-width: 0; width: 100%; } }
+/* Stock: mismas columnas en todas las pestañas, el nombre se corta con «…» (completo al pasar el mouse). */
+@media (min-width: 761px) {
+  .gerencia-stock-table { table-layout: fixed; width: 100%; }
+  .gerencia-stock-table col.gs-col-num { width: 112px; }
+  .gerencia-stock-table col.gs-col-dep { width: 132px; }
+  .gerencia-stock-table col.gs-col-min { width: 92px; }
+  .gerencia-stock-table td.gs-prod { white-space: nowrap; overflow: hidden; }
+  .gerencia-stock-table .gs-name, .gerencia-stock-table .gs-sku { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gerencia-stock-table th, .gerencia-stock-table td { vertical-align: top; }
+  .gerencia-stock-table td.num, .gerencia-stock-table th.num { overflow: hidden; text-overflow: ellipsis; }
+}
+.gerencia-stock-table td.num { font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  .gerencia .gerencia-stock-table td.gs-prod { display: block; }
+  .gerencia-stock-table .gs-name, .gerencia-stock-table .gs-sku { display: block; }
+  .gerencia-stock-table colgroup { display: none; }
+}
+.ger-tree-units li, .gerencia .ger-tree-units li { grid-template-columns: minmax(0, 1fr) auto; }
+.ger-tree-units li > :last-child, .gerencia .ger-tree-units li > :last-child { grid-column: auto; text-align: right; }
+/* ── fin 7/12 lunes-gerencia ── */
+/* ── 05/12 Tesorería (Gerencia → Administración): disponible hoy, cajas por grupo y «Para revisar hoy» ── */
+.tes-hoy { padding: 14px 16px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-panel-bg); margin: 4px 0 14px; }
+.tes-hoy-label { display: block; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-gray); }
+.tes-hoy-nums { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: baseline; margin: 4px 0 6px; }
+.tes-hoy-nums strong { font-size: 1.6rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.tes-hoy-nums .tes-hoy-eq { font-size: 1.1rem; font-weight: 600; }
+.tes-hoy p { margin: 0; }
+.tes-eq-toggle { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; cursor: pointer; }
+.tes-grupo { margin-top: 16px; min-width: 0; }
+.tes-grupo h3 { margin: 0; font-size: var(--fs-md, 16px); }
+.tes-hint { margin: 2px 0 6px; }
+.tes-pend { list-style: none; margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid var(--color-amber-dark); background: var(--color-amber-bg); border-radius: 6px; font-size: .9rem; display: grid; gap: 2px; }
+.tes-table .tes-falta td { color: var(--color-text-gray); }
+.tes-moneda { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .78rem; font-weight: 600; background: var(--color-bg-soft); }
+.tes-moneda.is-usd { background: var(--color-success-bg); color: var(--color-success); }
+.tes-movs td { padding-top: 0; }
+.tes-movs ul { list-style: none; margin: 0; padding: 6px 0 4px 12px; display: grid; gap: 3px; font-size: .88rem; }
+.tes-movs li { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 10px; }
+.tes-movs-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tes-bancos { margin: 4px 0 0; padding: 8px 10px; border: 1px dashed var(--color-border); border-radius: 8px; }
+.tes-revisar { margin-top: 18px; }
+.tes-revisar h3 { margin: 0 0 6px; font-size: var(--fs-md, 16px); }
+.tes-revisar ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tes-revisar li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; }
+.tes-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-blue-mid); align-self: center; }
+.tes-revisar li.is-warn .tes-dot { background: var(--color-amber-dark); }
+.tes-revisar li.is-bad .tes-dot { background: var(--color-danger-strong); }
+@media (max-width: 480px) {
+  .tes-hoy-nums strong { font-size: 1.3rem; }
+  .tes-eq-toggle { margin: 6px 0 0; display: flex; }
+  .tes-movs li { grid-template-columns: 54px minmax(0, 1fr) auto; gap: 6px; }
+}
+/* 07/12: Cuentas de terceros (SERCOB y MAS TIN no son cajas) */
+.tes-terceros { margin-top: 18px; }
+.tes-terceros > h3 { margin: 0; font-size: var(--fs-md, 16px); }
+.tes-tercero { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 10px; min-width: 0; }
+.tes-tercero h4 { margin: 0; font-size: .98rem; }
+.tes-tercero-cuenta { display: grid; gap: 2px; margin: 6px 0 8px; max-width: 420px; font-size: .92rem; }
+.tes-tercero-cuenta > div { display: flex; justify-content: space-between; gap: 12px; }
+.tes-tercero-cuenta dt { color: var(--color-text-gray); }
+.tes-tercero-cuenta dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+.tes-tercero-cuenta .is-total { border-top: 1px solid var(--color-border); padding-top: 4px; margin-top: 2px; font-weight: 700; }
+.tes-tercero-cuenta .is-total dt { color: inherit; }
+.tes-aging { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 8px; }
+.tes-aging .is-warn strong { color: var(--color-amber-text); }
+/* ── fin Tesorería ── */
+/* ===== lunes-compras (5/12): Compras → Proveedores (¿nos conviene?, buscar a mano) y Cobros → Pagos a proveedores ===== */
+.supplier-verdict { border: 1px solid var(--color-border); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; background: #f6f6f7; color: #292929; }
+.supplier-verdict.is-conviene { border-color: #22684a55; background: #e7f3ec; color: #1d4d38; }
+.supplier-verdict.is-revisar { border-color: #b4232355; background: #fbeaea; color: #7a1d1d; }
+.supplier-verdict ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+.supplier-manual { border: 1px dashed var(--color-border); border-radius: 12px; padding: 10px 12px; margin: 10px 0; display: grid; gap: 4px; min-width: 0; }
+.supplier-manual p { margin: 0; }
+.supplier-manual-links { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.supplier-manual-links a { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.pago-prov { margin-bottom: 14px; }
+.pago-prov-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.pago-prov-head .cobros-h3 { margin: 0; }
+.pago-prov-cheques { border: 1px solid #d9770655; background: #fdf3e6; color: #6b3a05; border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
+.pago-prov-cheques ul { margin: 6px 0 4px; padding-left: 18px; display: grid; gap: 2px; }
+.pago-prov-cheques p { margin: 0; }
+.pago-prov-ordenes { border: 1px solid var(--color-border); border-radius: 12px; padding: 8px 12px; margin: 10px 0; min-width: 0; }
+.pago-prov-ordenes ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.pago-prov-acciones { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+.pago-prov-adjuntar { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; position: relative; }
+.pago-prov-adjuntar input[type="file"] { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+.billing-table tr.is-anulado td { opacity: 0.55; text-decoration: line-through; }
+.billing-table tr.is-anulado td:last-child { text-decoration: none; }
+/* ===== fin lunes-compras ===== */
+/* === 05/12 lunes-cobranzas: resumen de reclamos, bloqueo de despacho y Facturación → Controles === */
+.cobranza-resumen { color: var(--color-text-muted); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.cobranza-bloqueo-chip { color: var(--color-danger-text); font-weight: 700; }
+.controles .segmented { flex-wrap: wrap; }
+.control-grave { border-left: 3px solid var(--color-danger-strong); padding: 4px 0 4px 8px; margin: 2px 0; }
+.control-revisar { border-left: 3px solid var(--color-amber-dark); padding: 4px 0 4px 8px; margin: 2px 0; }
+.control-pv-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.control-pv-list li { border: 1px solid var(--color-border-light); border-radius: 10px; padding: 8px 10px; min-width: 0; overflow-wrap: anywhere; }
+/* === fin 05/12 lunes-cobranzas === */
+/* ── 05/12 lunes-ventas: preguntas de ML (botón a la publicación), sonido de avisos y «Qué dicen los clientes» ── */
+a.ml-q-go { padding: 8px; margin: -8px -8px 0; border: 1px solid var(--color-border-light); border-radius: var(--radius-md); color: inherit; text-decoration: none; transition: border-color .15s ease, background-color .15s ease; }
+a.ml-q-go:hover, a.ml-q-go:focus-visible { border-color: var(--color-border); background: var(--color-panel-bg); }
+a.ml-q-go:hover .ml-q-open { text-decoration: underline; }
+.ml-q-go-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: var(--fs-xs); }
+.ml-q-learn { margin: 0; }
+.notif-sounds { border: 1px solid var(--color-border-light); border-radius: var(--radius-md); padding: 8px 10px; margin: 6px 0 0; display: grid; gap: 8px; min-width: 0; }
+.notif-sounds legend { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); font-weight: 600; padding: 0 4px; }
+.notif-sound-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; }
+.notif-sound-label { grid-column: 1 / -1; font-size: var(--fs-xs); color: var(--color-text-muted); }
+.notif-sound-row select { min-width: 0; }
+.notif-sound-row .check-row { display: flex; gap: 6px; align-items: center; font-size: var(--fs-xs); }
+.notif-sound-test { min-height: 32px; padding: 4px 10px; }
+.voice-head .panel-head-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.voice-period { display: grid; gap: 2px; font-size: var(--fs-xs); color: var(--color-text-muted); }
+.voice-ai { margin-top: 10px; padding: 12px; border-radius: var(--radius-md); background: var(--color-panel-bg); border: 1px solid var(--color-border-light); }
+.voice-ai p { white-space: pre-wrap; margin: 6px 0 0; line-height: 1.5; }
+.voice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px; }
+.voice-section h3 { margin: 0; }
+.voice-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.voice-list li { display: grid; gap: 3px; min-width: 0; }
+.voice-row { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; min-width: 0; }
+.voice-row > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.voice-row .num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.voice-bar { display: block; height: 6px; border-radius: 3px; background: var(--color-bg-soft); overflow: hidden; }
+.voice-bar i { display: block; height: 100%; background: var(--brand-red, #ed1c24); border-radius: 3px; }
+/* QA 7/12: la tabla vive en una tarjeta de 1/3 del ancho; sin esto se salía de la tarjeta en la compu. */
+.table-scroll:has(> .voice-table) { max-width: 100%; overflow-x: auto; }
+.voice-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.voice-table th, .voice-table td { padding: 6px 8px; border-bottom: 1px solid var(--color-border-light); text-align: left; }
+.voice-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.voice-warn { color: var(--color-danger-text); font-weight: 600; }
+.voice-note { margin-top: 10px; }
+@media (max-width: 640px) {
+  .voice-table thead { display: none; }
+  .voice-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; padding: 8px 0; border-bottom: 1px solid var(--color-border-light); }
+  .voice-table td { border: 0; padding: 2px 0; text-align: left; }
+  .voice-table td::before { content: attr(data-label); display: block; font-size: var(--fs-xs); color: var(--color-text-muted); }
+  .voice-table td:first-child { grid-column: 1 / -1; font-weight: 600; }
+  .voice-table td:first-child::before { content: none; }
+}
+/* ── fin 05/12 lunes-ventas ── */
+/* Organigrama de la mesa chica (07/12): CEO arriba, áreas abajo; cada una con sus 10 especialistas plegados. */
+.mesa-org { display: grid; gap: 10px; }
+.mesa-org-ceo, .mesa-org-area { display: grid; gap: 4px; align-content: start; padding: 8px 12px; border-radius: var(--radius-xl); background: var(--color-white); border: 1px solid var(--color-border-light); border-top: 4px solid #999; min-width: 0; }
+.mesa-org-ceo { justify-self: center; width: min(100%, 360px); text-align: center; }
+.mesa-org-ceo details { text-align: left; }
+.mesa-org-areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 8px; }
+.mesa-comms { color: var(--color-text-gray); }
+.mesa-comms-help li { font-size: 0.9em; }
+
+/* 07/12 · Revisión global de accesibilidad.
+   - «Saltar al contenido»: invisible hasta que alguien navega con teclado (primer Tab).
+   - Los buscadores con borde propio (.search, .quote-search) sacan el contorno del campo: el foco se marca en el recuadro.
+   - El contenido principal recibe el foco al saltar: sin contorno grande alrededor de toda la pantalla. */
+.skip-link { position: absolute; left: 12px; top: -60px; z-index: 200; padding: 10px 16px; border-radius: var(--radius-md); background: var(--brand-charcoal); color: #fff; font-weight: 700; text-decoration: none; transition: top .15s ease; }
+.skip-link:focus, .skip-link:focus-visible { top: 12px; outline: 3px solid var(--brand-red); outline-offset: 2px; }
+main:focus { outline: none; }
+.search:focus-within, .quote-search:focus-within { border-color: var(--brand-red); box-shadow: 0 0 0 3px rgba(237, 28, 36, .16); }
+@media (prefers-reduced-motion: reduce) { .skip-link { transition: none; } }
+/* ── Revisión Administración (7/12): letra mínima, contraste, columnas parejas ── */
+/* `<small>` sin clase quedaba en 11,7 px en Facturación, Cobros, Controles y Tesorería. */
+:is(.billing, .recibos-nativo, .gerencia-tesoreria, .purchasing, .rrhh) small:not([class]) { font-size: max(12px, .85em); }
+/* Editor de PDF: los rótulos de la cinta («Archivo», «Ver»…) estaban en 11 px. */
+.pdfed-rgroup-title, .pdfed-page-num, .pdfed-props-kicker { font-size: 12px; }
+@media (max-width: 760px) { .pdfed-rb { font-size: 12px; } }
+.purchase-chip { font-size: 12px; }
+/* Organigrama: «Vertical/Horizontal» elegido, blanco sobre rojo daba 4,4:1. */
+.org-orient button.selected { background: var(--brand-red-dark, #c9151c); }
+/* Compras: la pestaña elegida en rojo sobre blanco daba 4,4:1 (pide 4,5). */
+.purchase-view.selected { color: var(--brand-red-dark, #c9151c); border-color: var(--brand-red-dark, #c9151c); }
+/* Cobros → Hoy: el ícono y el número de la etiqueta se partían en dos renglones. */
+.cobros-hoy-cabeza .purchasing-chip { white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; flex: none; }
+/* Saldos: la columna del importe cambiaba de ancho en cada fila y la del medio quedaba torcida. */
+@media (min-width: 761px) {
+  .balance-row { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 11em 18px; }
+  /* Tesorería: las tablas de cada grupo con las mismas columnas (antes cada una se acomodaba sola). */
+  .tes-table { table-layout: fixed; width: 100%; }
+  .tes-table th:nth-child(1) { width: 46%; }
+  .tes-table th:nth-child(2) { width: 14%; }
+  .tes-table th:nth-child(3) { width: 18%; }
+}
+/* Tesorería en el celular: nombre de la caja y «todavía no está creada» juntos, a la derecha. */
+.tes-caja-nombre { min-width: 0; }
+@media (max-width: 760px) { .tes-caja-nombre { text-align: right; } }
+/* Tesorería: «Para revisar hoy» ahora va arriba, pegado a lo disponible. */
+.gerencia-tesoreria .tes-revisar { margin: 14px 0 4px; padding: 12px 14px; border: 1px solid var(--color-border, #e3e3e5); border-radius: 12px; }
+/* ── fin revisión Administración ── */
+/* === Revisión Ventas y canales (7/12): contraste, letra mínima y detalles de accesibilidad === */
+.metric-card small { font-size: var(--fs-xs); }
+.calendar-cell.weekend { color: var(--color-text-gray); }
+.guidance-grid span { color: #56655f; }
+.agent-who { --agent-color: var(--color-text-gray); color: var(--color-text-dark); display: inline-flex; align-items: center; gap: 6px; }
+.agent-who::before { content: ""; flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--agent-color); }
+.tab-dot { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--brand-red); vertical-align: middle; }
+.empty { color: var(--color-text-gray); }
+/* === fin revisión Ventas y canales === */

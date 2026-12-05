@@ -94,7 +94,7 @@ export default function CompareInvoice({ supabase, costsVisible = false, order, 
           <p className={result.matches ? "purchasing-chip is-ok" : "purchasing-chip is-sin-stock"}>{result.matches ? "Todo coincide con la orden" : `${result.rows.filter((row) => row.kind !== "ok").length} renglón(es) para revisar`}</p>
           {result.warnings.map((text) => <p key={text} className="form-notice">{text}</p>)}
           <div className="table-scroll"><table className="billing-table">
-            <thead><tr><th>Estado</th><th>En la orden</th><th>En la factura</th><th className="num">Cant. OC / FC</th>{costsVisible && <th className="num">Costo OC / FC</th>}<th></th></tr></thead>
+            <thead><tr><th scope="col">Estado</th><th scope="col">En la orden</th><th scope="col">En la factura</th><th scope="col" className="num">Cant. OC / FC</th>{costsVisible && <th scope="col" className="num">Costo OC / FC</th>}<th scope="col"><span className="visually-hidden">Elegir</span></th></tr></thead>
             <tbody>{result.rows.map((row, index) => (
               <tr key={index}>
                 <td data-label="Estado"><span className={`purchasing-chip ${KIND[row.kind][1]}`}>{KIND[row.kind][0]}</span>{row.by ? <><br /><span className="muted small">{BY[row.by]}</span></> : null}</td>

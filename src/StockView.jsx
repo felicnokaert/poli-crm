@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CONTEO_ANON, CONTEO_URL } from "./conteo-public.mjs";
 import { STOCK_TABS } from "./screen-tabs.mjs";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Info, Search } from "lucide-react";
@@ -24,12 +25,21 @@ import { withContabiliumPrices } from "./contabilium-precios.mjs";
 // Stock en una sola hoja (Felipe 27/11): una fila por producto con el último conteo de Villa Domínico y de Mar del Plata
 // (app de conteo, tal como se contó) y el stock de Contabilium de cada depósito. Solo lee.
 // Ventas: todavía NO se restan (cuando Diego lo defina: FC y COT restan, NC y NCOT suman).
-const CONTEO_URL = "https://coldwrbfxpdfutbekysr.supabase.co";
-const CONTEO_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNvbGR3cmJmeHBkZnV0YmVreXNyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgzNjE0MzAsImV4cCI6MjEwMzkzNzQzMH0.7CloDCuNcsm4E3TcEO712RNZdTUvL_BmCrmXWHRRrrc";
 const get = async (path) => {
   const response = await fetch(`${CONTEO_URL}/rest/v1/${path}`, { headers: { apikey: CONTEO_ANON, Authorization: `Bearer ${CONTEO_ANON}` } });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response.json();
+};
+// 7/12 (revisión): la base de la app de conteo corta cada consulta en 1.000 filas aunque se pida más (limit=10000).
+// dosif_catalogo ya tiene 1.311 y se perdían 311 SKU. Se lee de a 1.000 con un orden fijo hasta que no quede nada.
+const getAll = async (path, max = 50000) => {
+  const out = [];
+  for (let offset = 0; offset < max; offset += 1000) {
+    const rows = await get(`${path}&limit=1000&offset=${offset}`);
+    out.push(...(rows || []));
+    if (!rows || rows.length < 1000) break;
+  }
+  return out;
 };
 // Catálogo maestro (la limpieza con Diego): todas las variantes activas con su familia y subfamilia, en tandas de 1000.
 async function readCatalog(supabase) {
@@ -316,7 +326,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
     Promise.all([
       get("kv_store?select=key,value&key=like.log:*"),
       get("dosif_planillas?select=id,fecha,hora,deposito&order=fecha.desc&limit=500"),
-      get("dosif_lineas?select=planilla_id,sku,cantidad,componentes&limit=5000"),
+      getAll("dosif_lineas?select=planilla_id,sku,cantidad,componentes&order=id"),
     ]).then(([logs, planillas, lineas]) => {
       if (alive) setData({ rows: stockNow(latestCounts(logs), dosifiedSince(planillas, lineas)) });
     }).catch((error) => { if (alive) setData({ rows: [], error: `No se pudo leer la app de conteo (${error.message}).` }); });
@@ -329,7 +339,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
     Promise.all([
       get("kv_store?select=value&key=eq.catalogo:base"),
       get("kv_store?select=value&key=eq.catalogo_extra"),
-      get("dosif_catalogo?select=sku,activo,tipo,descripcion,componentes&limit=10000"),
+      getAll("dosif_catalogo?select=sku,activo,tipo,descripcion,componentes&order=sku"),
     ]).then(([base, extra, dosif]) => {
       // 02/12: los kits de Dosificado (con sus componentes) dan el desglose de los combos en Clasificar
       const kits = new Map((dosif || []).filter((d) => d.tipo === "kit" && d.activo !== false).map((d) => [String(d.sku || "").trim().toUpperCase(), d]));
@@ -353,8 +363,8 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
     let alive = true;
     const desde = new Date(Date.now() - 90 * 86400000).toISOString();
     Promise.all([
-      get(`etq_escaneos?select=envio,creado,estado,lineas,deposito&creado=gte.${desde}&estado=eq.preparado&limit=20000`).catch(() => []),
-      get(`etq_devoluciones?select=creado,deposito,lineas&creado=gte.${desde}&limit=5000`).catch(() => []),
+      getAll(`etq_escaneos?select=envio,creado,estado,lineas,deposito&creado=gte.${desde}&estado=eq.preparado&order=envio`).catch(() => []),
+      getAll(`etq_devoluciones?select=creado,deposito,lineas&creado=gte.${desde}&order=id`).catch(() => []),
     ]).then(([escaneos, devoluciones]) => { if (alive) setMl({ escaneos: escaneos || [], devoluciones: devoluciones || [] }); });
     return () => { alive = false; };
   }, []);

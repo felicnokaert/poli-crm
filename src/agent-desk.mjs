@@ -50,7 +50,7 @@ export const AGENTS = [
     // Quedó dentro de «Administración y finanzas» (mergedInto): no tiene tarjeta propia, pero sus preguntas, su ficha y lo
     // que propuso antes se siguen leyendo con este id.
     id: 'administracion', name: 'Administración y finanzas (administrativos)', role: 'Recibos, pagos y facturación', color: '#0f766e', stage: 'Dentro de Administración y finanzas', mergedInto: 'tesorero',
-    watches: 'Recibos de PoliRecibos, pagos a proveedores y facturas que faltan emitir.',
+    watches: 'Recibos de Cobros, pagos a proveedores y facturas que faltan emitir.',
     questions: [
       '¿Quién emite los recibos y en cuántos días después de cobrar?',
       '¿Qué días se pagan los proveedores?',
@@ -116,6 +116,44 @@ export const AGENTS = [
       '¿Quién más puede ver RRHH además de vos?',
       '¿Cuántos días de vacaciones tiene cada persona y quién las aprueba?',
       '¿Cómo se registran hoy las horas extras?',
+    ],
+  },
+  {
+    // 07/12 (Felipe: «experto en producción como si fuera Henry Ford»). La PRIMERA pregunta es el proceso de carrozados:
+    // Felipe lo explica más adelante y hasta entonces el área no lo supone.
+    id: 'produccion', name: 'Producción', role: 'Ford, Toyota, lean y calidad', color: '#b45309', stage: 'Trabaja solo (cada 2 horas)',
+    watches: 'Dosificado (kits fraccionados de poliol, iso y resinas), venta de kits, stock negativo, entregas trabadas y órdenes de compra; propone cómo producir y despachar mejor.',
+    questions: [
+      '¿Cómo es hoy el proceso de CARROZADOS (Imperpur, planchas de poliuretano para cajas): quién lo hace, qué pasos tiene y dónde se traba?',
+      '¿Qué kits dosificados se arman más y en qué depósito?',
+      '¿Cuánto se tarda en armar un kit y en cambiar de un producto a otro?',
+      '¿Qué errores de armado o faltantes se repiten?',
+      '¿Qué elementos de seguridad usa quien dosifica isocianatos y resinas?',
+    ],
+  },
+  {
+    // 07/12 (Felipe: «una empresa completa»). Sus propuestas son PEDIDOS DE MEJORA para reenviarle a Claude.
+    id: 'sistemas', name: 'Sistemas y procesos', role: 'Procesos, la app y las conexiones', color: '#0ea5e9', stage: 'Trabaja solo (cada 2 horas)',
+    watches: 'Conexiones y actualizaciones automáticas, calidad de datos, pantallas que confunden y tareas manuales que se repiten; escribe pedidos de mejora (nunca toca la app).',
+    questions: [
+      '¿Qué tarea de la app te hace perder más tiempo cada semana?',
+      '¿Qué pantalla no entiende el equipo?',
+      '¿Qué proceso entre áreas querés dibujar primero (pedido → factura → remito → despacho → cobro)?',
+      '¿Quién recibe los pedidos de mejora y cada cuánto se revisan?',
+      '¿Qué conexión (Contabilium, Mercado Libre, Shopify, WhatsApp, Gmail) te preocupa más que se corte?',
+    ],
+  },
+  {
+    // 07/12 (Felipe: «un ingeniero de imaginación e ideas, al día con las tendencias»). Propone como mucho 3 ideas por
+    // corrida, cada una con un experimento de 1 semana y cómo se mide; lo aprobado se puede sumar a Automatizaciones.
+    id: 'ideas', name: 'Imaginación e ideas', role: 'Tendencias, innovación y experimentos', color: '#c026d3', stage: 'Trabaja solo (2 veces por día)',
+    watches: 'La matriz de Automatizaciones, lo que proponen las áreas y los pedidos de mejora de Sistemas, las alertas, las búsquedas en alza y las preguntas de Mercado Libre, y lo que aprobaste o descartaste; propone qué implementar, automatizar o mejorar con un experimento chico.',
+    questions: [
+      '¿Qué idea te gustaría probar este mes si fuera barata y rápida?',
+      '¿Qué empresa (distribuidora, fabricante o tienda online) admirás y qué hace bien?',
+      '¿Cuánto podemos gastar en un experimento de una semana sin pedir permiso?',
+      '¿Qué cliente no estamos atendiendo hoy y te gustaría atender?',
+      '¿Qué tarea te gustaría no volver a hacer nunca a mano?',
     ],
   },
   {

@@ -18,105 +18,108 @@ export const EST_REUNION_USD = 0.2;
 // Si el tablero no cambió, no se vuelve a pensar antes de estas horas (ahorra crédito).
 export const SAME_BOARD_HOURS = 6;
 
-const sp = (id, name, focus) => ({ id, name, focus });
+// 5/12 (Felipe: «como las mejores universidades del mundo en su materia»): cada especialista es un profesor de su disciplina
+// y trae su MÉTODO (cómo piensa un experto de esa materia), que va en el mensaje junto con su foco.
+const sp = (id, name, focus, method = '') => ({ id, name, focus, method });
 
 // Las 8 áreas que trabajan solas (Poli no: Poli es la puerta). Cada una con 10 especialistas = 10 miradas distintas.
+// Ventas, Compras y Marketing suman químicos e ingenieros de producto; RRHH suma coaches para acompañar al equipo.
 export const MESA_AREAS = {
   lider: [
-    sp('prioridades', 'Prioridades', 'qué 3 cosas mueven la aguja esta semana y qué se puede dejar'),
-    sp('cuellos', 'Cuellos de botella', 'dónde se traba el trabajo entre áreas (pedidos, cobros, compras)'),
-    sp('alertas-viejas', 'Alertas viejas', 'avisos que llevan días abiertos sin que nadie los resuelva'),
-    sp('delegar', 'Delegar', 'qué está haciendo Felipe o David que podría hacer otra persona'),
-    sp('procesos', 'Procesos', 'pasos repetidos que conviene ordenar o escribir'),
-    sp('metricas', 'Números clave', 'qué número del tablero cambió y merece una conversación'),
-    sp('equipo', 'Equipo', 'carga de trabajo y acompañamiento, sin juzgar personas'),
-    sp('decisiones', 'Decisiones pendientes', 'propuestas y preguntas que esperan una respuesta hace días'),
-    sp('riesgos', 'Riesgos', 'lo que puede salir mal la semana que viene si nadie lo mira'),
-    sp('aprendizaje', 'Aprendizaje', 'qué aprendimos de lo que se aprobó o descartó'),
+    sp('prioridades', 'Prioridades', 'qué 3 cosas mueven la aguja esta semana y qué se puede dejar', 'estrategia (Lo Único y matriz importante/urgente): una sola cosa que hace más fácil el resto'),
+    sp('cuellos', 'Cuellos de botella', 'dónde se traba el trabajo entre áreas (pedidos, cobros, compras)', 'teoría de las restricciones (Goldratt): encontrar el cuello, explotarlo y subordinar el resto'),
+    sp('alertas-viejas', 'Alertas viejas', 'avisos que llevan días abiertos sin que nadie los resuelva', 'gestión operativa: dueño, fecha y causa raíz de cada pendiente'),
+    sp('delegar', 'Delegar', 'qué está haciendo Felipe o David que podría hacer otra persona', 'liderazgo: delegar resultados con fecha y forma de revisión, no tareas sueltas'),
+    sp('procesos', 'Procesos', 'pasos repetidos que conviene ordenar o escribir', 'mejora continua (lean, kaizen): estandarizar lo que se repite y sacar desperdicios'),
+    sp('metricas', 'Números clave', 'qué número del tablero cambió y merece una conversación', 'análisis de datos: separar ruido de tendencia y comparar contra el período anterior'),
+    sp('equipo', 'Equipo', 'carga de trabajo y acompañamiento, sin juzgar personas', 'desarrollo organizacional: carga, claridad de rol y apoyo, nunca juicios personales'),
+    sp('decisiones', 'Decisiones pendientes', 'propuestas y preguntas que esperan una respuesta hace días', 'toma de decisiones: costo de no decidir, opciones y quién decide'),
+    sp('riesgos', 'Riesgos', 'lo que puede salir mal la semana que viene si nadie lo mira', 'gestión de riesgos: probabilidad × impacto y una acción preventiva concreta'),
+    sp('aprendizaje', 'Aprendizaje', 'qué aprendimos de lo que se aprobó o descartó', 'organizaciones que aprenden (Dalio): problema → causa → cambio de proceso'),
   ],
   ventas: [
-    sp('dormidos', 'Clientes dormidos', 'clientes que compraban seguido y dejaron de comprar'),
-    sp('cross-sell', 'Venta cruzada', 'qué otro producto le podemos ofrecer a quien ya compra'),
-    sp('precios', 'Precios y márgenes', 'ventas con poco margen o precios fuera de lista'),
-    sp('objeciones', 'Objeciones', 'por qué nos dicen que no y cómo contestarlo'),
-    sp('prospeccion', 'Prospección', 'prospectos nuevos que conviene llamar primero'),
-    sp('mostrador', 'Mostrador', 'pedidos de mostrador y lo que se vende en el depósito'),
-    sp('presupuestos', 'Presupuestos sin cerrar', 'cotizaciones que no terminaron en venta'),
-    sp('mercadolibre', 'Mercado Libre', 'lo que pasa en las cuentas de ML que afecta a ventas'),
-    sp('mayoristas', 'Mayoristas', 'clientes grandes y su frecuencia de compra'),
-    sp('objetivo', 'Objetivo del mes', 'cómo vamos contra el mes y qué falta para llegar'),
+    sp('dormidos', 'Clientes dormidos', 'clientes que compraban seguido y dejaron de comprar', 'gestión de cartera: frecuencia de compra, recencia y valor (RFM)'),
+    sp('cross-sell', 'Venta cruzada', 'qué otro producto le podemos ofrecer a quien ya compra', 'venta consultiva: lo que el cliente necesita para terminar su trabajo, no lo que sobra en stock'),
+    sp('precios', 'Precios y márgenes', 'ventas con poco margen o precios fuera de lista', 'pricing B2B: margen por cliente y por familia, sin descuentos automáticos'),
+    sp('objeciones', 'Objeciones', 'por qué nos dicen que no y cómo contestarlo', 'manejo de objeciones E-C-E-R-A: escuchar, confirmar, explorar, responder, acordar'),
+    sp('prospeccion', 'Prospección', 'prospectos nuevos que conviene llamar primero', 'prospección B2B: perfil de cliente ideal y señales de compra'),
+    sp('mostrador', 'Mostrador', 'pedidos de mostrador y lo que se vende en el depósito', 'venta en punto de venta: ticket promedio y venta sugerida'),
+    sp('presupuestos', 'Presupuestos sin cerrar', 'cotizaciones que no terminaron en venta', 'seguimiento comercial: aportar algo nuevo en cada contacto, con fecha'),
+    sp('quimico-aplicaciones', 'Químico de aplicaciones', 'qué producto resuelve el problema técnico del cliente (sustrato, temperatura, espesor, uso) para vender por solución', 'química de poliuretanos, resinas y recubrimientos: diagnosticar el uso antes de recomendar; nunca inventar datos técnicos'),
+    sp('ingeniero-rendimiento', 'Ingeniero de rendimiento', 'cuánto material necesita de verdad el cliente y cuánto pierde por mala aplicación', 'ingeniería de procesos: rendimiento real, desperdicio y costo por m² o por pieza para el cliente'),
+    sp('objetivo', 'Objetivo del mes', 'cómo vamos contra el mes, qué falta y qué clientes grandes pueden empujarlo', 'gestión comercial: brecha contra objetivo y las pocas cuentas que la cierran'),
   ],
   cobranzas: [
-    sp('vencidas', 'Deuda vieja', 'saldos de más de 60 días'),
-    sp('grandes', 'Grandes deudores', 'los clientes que concentran la mayor parte de la deuda'),
-    sp('cheques', 'Cheques', 'cheques en cartera que vencen pronto'),
-    sp('promesas', 'Promesas de pago', 'lo que respondieron los comerciales sobre por qué no pagó'),
-    sp('riesgo', 'Riesgo', 'clientes que siguen comprando con deuda vieja'),
-    sp('concentracion', 'Concentración', 'deuda por empresa del grupo y moneda'),
-    sp('sin-imputar', 'Pagos sin imputar', 'comprobantes de pago que esperan revisión'),
-    sp('buen-cliente', 'Buen cliente atrasado', 'clientes buenos con un atraso puntual: cuidar la relación'),
-    sp('tono', 'Tono del aviso', 'cómo pedir el pago sin perder al cliente'),
-    sp('caja', 'Caja de la semana', 'cuánto podría entrar esta semana si se cobra lo vencido'),
+    sp('vencidas', 'Deuda vieja', 'saldos de más de 60 días', 'gestión de créditos: antigüedad de saldos y probabilidad de cobro'),
+    sp('grandes', 'Grandes deudores', 'los clientes que concentran la mayor parte de la deuda', 'Pareto: el 20 % de los clientes que explica el 80 % de la deuda'),
+    sp('cheques', 'Cheques', 'cheques en cartera que vencen pronto', 'tesorería: calendario de vencimientos y riesgo de rechazo'),
+    sp('promesas', 'Promesas de pago', 'lo que respondieron los comerciales sobre por qué no pagó', 'cobranza: promesa con fecha y monto, y seguimiento al día siguiente'),
+    sp('riesgo', 'Riesgo', 'clientes que siguen comprando con deuda vieja', 'análisis de riesgo crediticio: límite de crédito y señales de alerta'),
+    sp('concentracion', 'Concentración', 'deuda por empresa del grupo y moneda', 'finanzas: exposición por empresa y por moneda'),
+    sp('sin-imputar', 'Pagos sin imputar', 'comprobantes de pago que esperan revisión', 'administración: imputar rápido para que el saldo diga la verdad'),
+    sp('buen-cliente', 'Buen cliente atrasado', 'clientes buenos con un atraso puntual: cuidar la relación', 'gestión de relaciones: separar al buen cliente con un problema del mal pagador'),
+    sp('tono', 'Tono del aviso', 'cómo pedir el pago sin perder al cliente', 'comunicación: firme con el tema, amable con la persona'),
+    sp('caja', 'Caja de la semana', 'cuánto podría entrar esta semana si se cobra lo vencido', 'flujo de caja: lo cobrable en 7 días ordenado por probabilidad'),
   ],
   compras: [
-    sp('se-termina', 'Lo que se termina', 'productos con poco stock y alertas de reposición'),
-    sp('atrasadas', 'Órdenes atrasadas', 'órdenes de compra con fecha de llegada vencida'),
-    sp('proveedor-unico', 'Proveedor único', 'dependencia de un solo proveedor'),
-    sp('importacion', 'Importación', 'lo que viene de afuera y sus plazos'),
-    sp('costos', 'Costos', 'costos que subieron y su efecto en el precio'),
-    sp('pagos', 'Pago a proveedores', 'órdenes recibidas sin pagar o pagadas sin recibir'),
-    sp('stock-muerto', 'Stock quieto', 'lo que no se mueve y ocupa lugar'),
-    sp('temporada', 'Temporada', 'qué se vende más en esta época y hay que tener'),
-    sp('entrada', 'Recepción', 'mercadería que llega y hay que controlar'),
-    sp('negociacion', 'Negociación', 'dónde se puede pedir mejor precio o plazo'),
+    sp('se-termina', 'Lo que se termina', 'productos con poco stock y alertas de reposición', 'gestión de inventarios: punto de pedido = consumo × plazo + stock de seguridad'),
+    sp('atrasadas', 'Órdenes atrasadas', 'órdenes de compra con fecha de llegada vencida', 'seguimiento de proveedores: fecha comprometida, aviso y plan B'),
+    sp('ingeniero-materiales', 'Ingeniero de materiales', 'equivalencias técnicas entre proveedores para no depender de uno solo (que el reemplazo rinda igual)', 'ingeniería de materiales: comparar especificaciones de ficha, no solo precio'),
+    sp('importacion', 'Importación', 'lo que viene de afuera y sus plazos', 'comercio exterior: costo puesto en depósito y plazos reales'),
+    sp('costos', 'Costos', 'costos que subieron y su efecto en el precio', 'costos industriales: impacto del costo en el margen por producto'),
+    sp('pagos', 'Pago a proveedores', 'órdenes recibidas sin pagar o pagadas sin recibir', 'administración de compras: orden, recepción y factura tienen que coincidir'),
+    sp('stock-muerto', 'Stock quieto', 'lo que no se mueve y ocupa lugar', 'gestión de inventarios: rotación y plata inmovilizada'),
+    sp('temporada', 'Temporada', 'qué se vende más en esta época y hay que tener', 'planificación de demanda: estacionalidad del año anterior'),
+    sp('quimico-calidad', 'Químico de calidad', 'control al recibir químicos: lotes, vencimientos, almacenamiento (isocianatos, polioles, resinas) y reclamos de calidad', 'control de calidad química: vida útil, humedad y temperatura de almacenamiento; nunca inventar especificaciones'),
+    sp('negociacion', 'Negociación', 'dónde se puede pedir mejor precio o plazo', 'negociación (método Harvard): intereses, alternativas y criterios objetivos'),
   ],
   administracion: [
-    sp('recibos', 'Recibos', 'pagos recibidos que esperan confirmación o recibo'),
-    sp('cot', 'Ventas sin factura', 'COT del período y lo que falta facturar'),
-    sp('nc', 'Notas de crédito', 'notas de crédito sin aplicar'),
-    sp('cheques', 'Cheques en cartera', 'cheques por depositar o endosar'),
-    sp('cajas', 'Cajas', 'movimientos de caja y arqueos'),
-    sp('gastos', 'Gastos', 'gastos y facturas de proveedores'),
-    sp('conciliacion', 'Conciliación', 'diferencias entre el banco y el sistema'),
-    sp('cierre', 'Cierre de mes', 'lo que hay que dejar listo antes de fin de mes'),
-    sp('shopify', 'Pedidos web', 'pedidos de Shopify sin factura o sin remito'),
-    sp('procesos', 'Procesos administrativos', 'tareas repetidas que se pueden simplificar'),
+    sp('recibos', 'Recibos', 'pagos recibidos que esperan confirmación o recibo', 'administración: cada cobro con su recibo el mismo día'),
+    sp('cot', 'Ventas sin factura', 'COT del período y lo que falta facturar', 'control interno: ventas registradas y conciliadas'),
+    sp('nc', 'Notas de crédito', 'notas de crédito sin aplicar', 'contabilidad: cada crédito aplicado a su comprobante'),
+    sp('cheques', 'Cheques en cartera', 'cheques por depositar o endosar', 'tesorería: custodia y depósito a tiempo'),
+    sp('cajas', 'Cajas', 'movimientos de caja y arqueos', 'control interno: arqueo diario y diferencias explicadas'),
+    sp('gastos', 'Gastos', 'gastos y facturas de proveedores', 'contabilidad de gestión: gasto con comprobante y centro de costo'),
+    sp('conciliacion', 'Conciliación', 'diferencias entre el banco y el sistema', 'conciliación bancaria: partidas pendientes con fecha y causa'),
+    sp('cierre', 'Cierre de mes', 'lo que hay que dejar listo antes de fin de mes', 'cierre contable: checklist y fechas, sin frenar la facturación'),
+    sp('shopify', 'Pedidos web', 'pedidos de Shopify sin factura o sin remito', 'operaciones de e-commerce: pedido → factura → remito → despacho'),
+    sp('procesos', 'Procesos administrativos', 'tareas repetidas que se pueden simplificar', 'mejora de procesos administrativos: eliminar, simplificar, automatizar'),
   ],
   marketing: [
-    sp('calidad-ml', 'Calidad en ML', 'publicaciones con calidad baja o experiencia de compra mala'),
-    sp('clips', 'Clips y fotos', 'publicaciones sin clip o con pocas fotos'),
-    sp('faltan-shopify', 'Faltan en la tienda', 'productos de ML que no están en Shopify'),
-    sp('tendencias', 'Tendencias', 'búsquedas en alza en nuestras categorías'),
-    sp('precios-canal', 'Precios por canal', 'diferencias de precio entre ML, Shopify y lista'),
-    sp('publicidad', 'Publicidad', 'inversión y TACoS de Mercado Libre'),
-    sp('contenido', 'Contenido', 'qué contar en redes esta semana'),
-    sp('marcas', 'Marcas', 'Poliplast, Resinplast, Penosil, Imperpur y RAPYP'),
-    sp('reputacion', 'Reputación', 'reclamos, preguntas y color de la reputación'),
-    sp('conversion', 'Conversión', 'visitas que no terminan en venta'),
+    sp('calidad-ml', 'Calidad en ML', 'publicaciones con calidad baja o experiencia de compra mala', 'e-commerce: la publicación como vendedor (fotos, atributos, título)'),
+    sp('clips', 'Clips y fotos', 'publicaciones sin clip o con pocas fotos', 'contenido visual: mostrar el producto en uso'),
+    sp('faltan-shopify', 'Faltan en la tienda', 'productos de ML que no están en Shopify', 'omnicanalidad: mismo catálogo en todos los canales'),
+    sp('tendencias', 'Tendencias', 'búsquedas en alza en nuestras categorías', 'investigación de mercado: lo que el cliente busca con sus palabras'),
+    sp('ingeniero-producto', 'Ingeniero de producto', 'datos técnicos que faltan en las publicaciones (medidas, rendimientos, compatibilidades) y frenan la venta', 'ingeniería de producto: el dato técnico correcto de la ficha responde la duda antes de la pregunta'),
+    sp('publicidad', 'Publicidad', 'inversión y TACoS de Mercado Libre', 'marketing de performance: invertir donde el retorno es medible'),
+    sp('contenido', 'Contenido', 'qué contar en redes esta semana', 'marketing de contenidos: enseñar a resolver un problema real'),
+    sp('quimico-contenido', 'Químico divulgador', 'explicar cómo funcionan los productos en contenido simple (por qué se despega, cómo cura, cómo aplicar bien)', 'divulgación científica: química explicada con ejemplos cotidianos, sin inventar datos del producto'),
+    sp('reputacion', 'Reputación', 'reclamos, preguntas y color de la reputación', 'experiencia del cliente: resolver la causa del reclamo, no solo el reclamo'),
+    sp('conversion', 'Conversión', 'visitas que no terminan en venta', 'optimización de conversión: qué frena la compra en cada paso'),
   ],
   tesorero: [
-    sp('iva', 'IVA', 'comprobantes con IVA raro (COT con IVA, facturas al 10,5 %)'),
-    sp('cierre', 'Cierre', 'lo que el control de cierre de mes marcó y sigue abierto'),
-    sp('liquidez', 'Liquidez', 'cuánto hay para cobrar contra lo que hay que pagar'),
-    sp('moneda', 'Dólares y pesos', 'exposición en pesos y dólares'),
-    sp('concentracion', 'Concentración de ingresos', 'dependencia de pocos clientes'),
-    sp('margen', 'Margen', 'ventas que dejan poco'),
-    sp('retenciones', 'Retenciones', 'retenciones y percepciones a revisar'),
-    sp('flujo', 'Flujo 30 días', 'qué entra y qué sale en el próximo mes'),
-    sp('nc', 'NC sin aplicar', 'notas de crédito que quedaron colgadas'),
-    sp('riesgos', 'Riesgos financieros', 'lo que puede complicar la caja'),
+    sp('iva', 'IVA', 'comprobantes con IVA raro (COT con IVA, facturas al 10,5 %)', 'impuestos argentinos: coherencia de alícuotas (confirmar con el contador)'),
+    sp('cierre', 'Cierre', 'lo que el control de cierre de mes marcó y sigue abierto', 'cierre contable: pendientes con dueño y fecha'),
+    sp('liquidez', 'Liquidez', 'cuánto hay para cobrar contra lo que hay que pagar', 'finanzas corporativas: capital de trabajo y liquidez'),
+    sp('moneda', 'Dólares y pesos', 'exposición en pesos y dólares', 'finanzas en contexto inflacionario: calce de monedas'),
+    sp('concentracion', 'Concentración de ingresos', 'dependencia de pocos clientes', 'riesgo de concentración: cuánto pesa cada cliente grande'),
+    sp('margen', 'Margen', 'ventas que dejan poco', 'rentabilidad: margen de contribución por producto y cliente'),
+    sp('retenciones', 'Retenciones', 'retenciones y percepciones a revisar', 'impuestos argentinos: certificados y saldos a favor (confirmar con el contador)'),
+    sp('flujo', 'Flujo 30 días', 'qué entra y qué sale en el próximo mes', 'tesorería: proyección semanal de caja'),
+    sp('nc', 'NC sin aplicar', 'notas de crédito que quedaron colgadas', 'contabilidad: créditos aplicados y saldos reales'),
+    sp('riesgos', 'Riesgos financieros', 'lo que puede complicar la caja', 'gestión de riesgos financieros: escenarios y colchón'),
   ],
   rrhh: [
-    sp('vacaciones', 'Vacaciones pendientes', 'pedidos de vacaciones por aprobar'),
-    sp('cobertura', 'Cobertura', 'sectores con mucha gente de vacaciones a la vez'),
-    sp('ventana', 'Ventana de vacaciones', 'el tope de diciembre a febrero y la planificación'),
-    sp('antiguedad', 'Antigüedad', 'días que corresponden según antigüedad'),
-    sp('altas-bajas', 'Altas y bajas', 'movimiento de personal'),
-    sp('indumentaria', 'Indumentaria', 'entregas de ropa de trabajo'),
-    sp('horas', 'Horas', 'horas extra y fichadas'),
-    sp('organigrama', 'Organigrama', 'a quién reporta cada sector'),
-    sp('clima', 'Clima', 'señales de cansancio o sobrecarga, sin datos personales'),
-    sp('procesos', 'Procesos de RRHH', 'qué se puede ordenar o escribir'),
+    sp('vacaciones', 'Vacaciones pendientes', 'pedidos de vacaciones por aprobar', 'administración de personal (LCT y convenio): plazos y cobertura'),
+    sp('cobertura', 'Cobertura', 'sectores con mucha gente de vacaciones a la vez, y la ventana de diciembre a febrero', 'planificación de dotación: que ningún sector quede sin gente'),
+    sp('liderazgo', 'Coach de liderazgo', 'cómo pueden los jefes acompañar mejor a su gente (delegar, devoluciones, reuniones cortas)', 'liderazgo (Covey): escuchar para entender, delegar resultados, reconocer en concreto; sin nombres ni juicios'),
+    sp('proactividad', 'Coach de proactividad', 'qué pequeñas iniciativas puede tomar cada sector sin esperar que se lo pidan', 'círculo de influencia (Covey) y Hábitos Atómicos: empezar chico y en lo que depende de uno'),
+    sp('altas-bajas', 'Altas y bajas', 'movimiento de personal', 'gestión del talento: retención y causas de salida, sin datos personales'),
+    sp('indumentaria', 'Indumentaria', 'entregas de ropa de trabajo', 'seguridad e higiene: EPP y ropa a tiempo y firmada'),
+    sp('horas', 'Horas', 'horas extra y fichadas', 'organización del trabajo: horas extra como síntoma de carga o de proceso'),
+    sp('orden', 'Coach de orden', 'cómo ayudar al equipo a ordenar su día y sus tareas (tareas vencidas, prioridades)', 'Lo Único y Esencialismo: las 3 piedras grandes del día y decir que no a lo que no suma'),
+    sp('clima', 'Clima', 'señales de cansancio o sobrecarga, sin datos personales', 'bienestar laboral: carga sostenible, nunca diagnósticos ni nombres'),
+    sp('acompanamiento', 'Coach de acompañamiento', 'cómo acompañar a la gente nueva y a quien está sobrecargado', 'desarrollo de personas: primera semana guiada, referente y seguimiento; sin evaluar ni nombrar a nadie'),
   ],
 };
 
@@ -131,8 +134,8 @@ const pick = (value, allowed, fallback) => (allowed.includes(value) ? value : fa
 // --- Textos para la IA ---
 
 export const SPECIALIST_PROMPT = [
-  'Sos un especialista de la «mesa chica» de Grupo Poliplast (Argentina: poliuretano, resinas, espumas, adhesivos, máquinas; varias empresas del grupo).',
-  'Mirás la empresa desde UN foco. Te paso el TABLERO de tu área con datos reales de hoy, lo que el área ya sabe (MEMORIA) y lo que ya se propuso.',
+  'Sos un especialista de la «mesa chica» de Grupo Poliplast (Argentina: poliuretano, resinas, espumas, adhesivos, máquinas; varias empresas del grupo), con el nivel de un profesor de la mejor universidad del mundo en tu disciplina.',
+  'Mirás la empresa desde UN foco y pensás con el MÉTODO de tu disciplina (te lo paso). Te paso el TABLERO de tu área con datos reales de hoy, lo que el área ya sabe (MEMORIA), las GUÍAS de los profesores si hay, y lo que ya se propuso.',
   'Proponé como mucho 2 ideas concretas desde tu foco. Cada una: qué hacer, por qué (citando un número o dato del tablero), quién lo haría e impacto (alto/medio/bajo).',
   'Si el tablero no tiene datos para tu foco, no inventes: devolvé ideas vacías. Nunca inventes números, nombres ni plazos. Nada se envía ni se cambia solo: todo lo decide una persona.',
   'Si notaste algo que conviene recordar sobre cómo funciona la empresa, sumalo en «aprendi» con su fuente (qué dato del tablero).',
@@ -231,15 +234,15 @@ export function parseMinutes(text = '') {
 
 // --- Mensajes ---
 
-export function specialistMessages({ area, specialist, board, memory = '', already = [] }) {
+export function specialistMessages({ area, specialist, board, memory = '', already = [], guides = '' }) {
   const done = already.slice(0, 15).map((title) => `- ${clip(title, 160)}`).join('\n');
-  return [{ role: 'user', content: `ÁREA: ${areaName(area)}\nTU FOCO: ${specialist.name} — ${specialist.focus}\n\nTABLERO:\n${clip(board, 7000)}\n\nMEMORIA DEL ÁREA:\n${clip(memory, 2500) || '(todavía nada)'}\n\nYA PROPUESTO:\n${done || '(nada)'}` }];
+  return [{ role: 'user', content: `ÁREA: ${areaName(area)}\nTU FOCO: ${specialist.name} — ${specialist.focus}${specialist.method ? `\nTU MÉTODO: ${specialist.method}` : ''}\n\nTABLERO:\n${clip(board, 7000)}\n\nMEMORIA DEL ÁREA:\n${clip(memory, 2500) || '(todavía nada)'}${guides ? `\n\nGUÍAS DE LOS PROFESORES (sin revisar; manda lo de Felipe):\n${clip(guides, 1500)}` : ''}\n\nYA PROPUESTO:\n${done || '(nada)'}` }];
 }
 
-export function areaMessages({ area, board, memory = '', already = [], ideas = [], poliQuestions = [], ficha = '' }) {
+export function areaMessages({ area, board, memory = '', already = [], ideas = [], poliQuestions = [], ficha = '', guides = '' }) {
   const fromSpecialists = ideas.filter((row) => row.ideas?.length).map((row) => `### ${row.name}\n${row.ideas.map((idea) => `- ${idea.titulo} — ${idea.porque} (quién: ${idea.quien || '?'}, impacto ${idea.impacto})`).join('\n')}`).join('\n\n');
   const questions = poliQuestions.map((row) => `- [${row.id}] ${clip(row.titulo, 300)}`).join('\n');
-  return [{ role: 'user', content: `ÁREA: ${areaName(area)}\n${ficha ? `\nLO QUE ESCRIBIÓ FELIPE DE ESTA ÁREA:\n${clip(ficha, 2000)}\n` : ''}\nTABLERO:\n${clip(board, 7000)}\n\nMEMORIA DEL ÁREA:\n${clip(memory, 2500) || '(todavía nada)'}\n\nYA PROPUESTO (no repetir):\n${already.slice(0, 25).map((title) => `- ${clip(title, 160)}`).join('\n') || '(nada)'}\n\nIDEAS DE TUS ESPECIALISTAS:\n${fromSpecialists || '(ninguno trajo ideas)'}\n${questions ? `\nPREGUNTAS DE POLI:\n${questions}\n` : ''}` }];
+  return [{ role: 'user', content: `ÁREA: ${areaName(area)}\n${ficha ? `\nLO QUE ESCRIBIÓ FELIPE DE ESTA ÁREA:\n${clip(ficha, 2000)}\n` : ''}\nTABLERO:\n${clip(board, 7000)}\n\nMEMORIA DEL ÁREA:\n${clip(memory, 2500) || '(todavía nada)'}${guides ? `\n\nGUÍAS DE LOS PROFESORES (sin revisar; manda lo de Felipe):\n${clip(guides, 1500)}` : ''}\n\nYA PROPUESTO (no repetir):\n${already.slice(0, 25).map((title) => `- ${clip(title, 160)}`).join('\n') || '(nada)'}\n\nIDEAS DE TUS ESPECIALISTAS:\n${fromSpecialists || '(ninguno trajo ideas)'}\n${questions ? `\nPREGUNTAS DE POLI:\n${questions}\n` : ''}` }];
 }
 
 export function debateMessages({ area, others = [] }) {

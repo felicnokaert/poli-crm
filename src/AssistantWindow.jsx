@@ -20,6 +20,7 @@ import { adminFetch } from "./admin-api.mjs";
 import { ChevronDown, Copy, GraduationCap, Search, Send, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { AssistantLogo } from "./AssistantLogo.jsx";
 import { isHardQuestion } from "./poli.mjs";
+import { asksCoach } from "./coach.mjs";
 import { KNOWLEDGE_TYPES } from "./knowledge-search.mjs";
 import { buildAiContext, detectIntent, guideFacts, matchTaught, mlQuery, productWords, teamAnswer } from "./assistant-answer.mjs";
 import { useKnowledge } from "./useKnowledge.js";
@@ -43,7 +44,7 @@ import { extraContext, invoiceLine, invoiceNumbersOf, purchaseLine, purchaseName
 // "Enseñarle" (solo Felipe): la respuesta correcta queda en assistant_knowledge y va primero para todos.
 // 👍/👎 de cualquiera quedan en assistant_feedback para que Felipe corrija.
 // 22/10: sugerencias de asistente (hacer cosas), no solo de buscador.
-const SUGGESTIONS = ["¿qué hago hoy?", "armame un mensaje para reactivar un cliente", "recordame llamar mañana a un cliente", "¿cuánto rinde el Easyspray?", "competidores de poliuretano", "¿a cuánto vendimos el kit x12 de Easyspray?"];
+const SUGGESTIONS = ["¿qué hago hoy?", "ayudame a organizar mi día", "armame un mensaje para reactivar un cliente", "recordame llamar mañana a un cliente", "¿cuánto rinde el Easyspray?", "competidores de poliuretano", "¿a cuánto vendimos el kit x12 de Easyspray?"];
 
 const isoToday = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10); // hora de Argentina
 const dmyShort = (iso) => (/^\d{4}-\d{2}-\d{2}/.test(String(iso || "")) ? String(iso).slice(0, 10).split("-").reverse().slice(0, 2).join("/") : String(iso || ""));
@@ -652,7 +653,8 @@ export function AssistantWindow({ supabase, clients = [], workspace = {}, firstN
     const base = { question: asked, context, contextParts, history, today: isoToday(), userName: firstName };
     // Poli (3/12): las preguntas difíciles (decisiones, estrategia) van directo a la mesa; si la cuenta no tiene mesa, contesta Poli solo.
     let reply = null;
-    if (!mesaOff && isHardQuestion(asked)) {
+    // Coach (5/12): organizarse, liderar o acompañar es personal: lo contesta Poli en modo coach, no la mesa.
+    if (!mesaOff && isHardQuestion(asked) && !asksCoach(asked)) {
       setThinkingMesa(true);
       reply = await askAi(supabase, { ...base, mode: "arena" }).catch(() => null);
       setThinkingMesa(false);

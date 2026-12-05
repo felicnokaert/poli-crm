@@ -12,7 +12,10 @@ export function AlertRow({ alert, team, busy, onSave, onReset }) {
   const [para, setPara] = useState(alert.para);
   const [typed, setTyped] = useState("");
   const [error, setError] = useState("");
-  useEffect(() => { setActivo(alert.activo); setPara(alert.para); }, [alert]);
+  // 05/12 (testeo): al guardar OTRO aviso llega la lista entera de nuevo (objetos nuevos). Antes eso borraba lo que se
+  // estaba cambiando acá sin guardar. Ahora solo se vuelve a lo del servidor si cambió ESTE aviso.
+  const serverKey = `${alert.activo ? 1 : 0}|${(alert.para || []).join(",")}`;
+  useEffect(() => { setActivo(alert.activo); setPara(alert.para || []); }, [serverKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const dirty = activo !== alert.activo || !same(para, alert.para);
   const options = team.filter((person) => !para.includes(person.email));
   const nameOf = (email) => team.find((person) => person.email === email)?.name || "";

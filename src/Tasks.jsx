@@ -4,8 +4,9 @@ import { GROUPS, groupCounts, taskGroup } from "./task-groups.mjs";
 import { Bot, CheckCircle2, Download, Plus, Search, Upload, X } from "lucide-react";
 import { formatDate } from "./utils.mjs";
 import { Empty, Fact } from "./ui-primitives";
-import { Routine } from "./Routine.jsx";
+import { BigRocks, Purpose, Routine } from "./Routine.jsx";
 import { MyRoutine } from "./MyRoutine.jsx";
+import { setPurpose } from "./my-routine.mjs";
 import { Calendar } from "./Calendar.jsx";
 import { AutomationMatrix } from "./AutomationMatrix.jsx";
 import { AgentDesk } from "./AgentDesk.jsx";
@@ -167,6 +168,10 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
     return (
       <div className="content-stack">
         {tabs}
+        {/* 05/12 (hoja de ruta): cada uno tiene su Rutina con su propósito y sus 3 piedras grandes; lo de Felipe
+            (rutina de bloques, lecturas, plan Trello, Automatizaciones) sigue siendo solo de él. */}
+        {!personal && onMyRoutineChange && <section className="panel"><Purpose canEditCompany={false} personalValue={(myRoutine || {}).purpose || ""} onPersonalChange={(text) => onMyRoutineChange(setPurpose(myRoutine || {}, text))} /></section>}
+        {!personal && onMyRoutineChange && <BigRocks date={today()} planChecks={planChecks || {}} tasks={items} onToggle={onTogglePlan} onToggleTask={onToggle} lecturas={false} />}
         {!personal && onMyRoutineChange && <MyRoutine date={today()} routine={myRoutine || {}} planChecks={planChecks || {}} onChange={onMyRoutineChange} onTogglePlan={onTogglePlan} />}
         {!personal && <section className="panel"><DayReview date={today()} planChecks={planChecks || {}} tasks={items} onPostpone={onPostpone} onToggleTask={onToggle} includeRoutine={false} /></section>}
         {personal && <Routine date={today()} planChecks={planChecks || {}} onToggle={onTogglePlan} onNavigate={onNavigate} tasks={items} onToggleTask={onToggle} plan={plan} onImportPlan={onImportPlan} onPostpone={onPostpone} />}

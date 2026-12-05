@@ -49,7 +49,7 @@ export default function Facturacion({ supabase = null, access = null }) {
       {tab === "Saldos" ? <Balances supabase={supabase} />
         : tab === "Reporte de saldos" ? <Suspense fallback={<p className="muted">Cargando…</p>}><SaldosReporte supabase={supabase} canSave={!access || access.role === "admin" || Boolean(access.owner)} /></Suspense>
         : tab === "Control de tipo de cambio" ? <Suspense fallback={<p className="muted">Cargando…</p>}><ControlTc supabase={supabase} /></Suspense>
-        : tab === "Respuestas de comerciales" ? <Suspense fallback={<p className="muted">Cargando…</p>}><AvisoDeudasPanel /></Suspense>
+        : tab === "Respuestas de comerciales" ? <Suspense fallback={<p className="muted">Cargando…</p>}><AvisoDeudasPanel supabase={supabase} /></Suspense>
         : tab === "Preguntas" ? <Suspense fallback={<p className="muted">Cargando…</p>}><AdminQuestions supabase={supabase} /></Suspense>
         : <Vouchers key={tab} supabase={supabase} />}
     </div>

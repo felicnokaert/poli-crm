@@ -4897,3 +4897,8 @@ a.cobros-link { text-decoration: none; }
 .mail-alert-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .mail-alert-actions { display: inline-flex; gap: 8px; flex-wrap: wrap; }
 .mail-alert-error { color: var(--color-danger-strong); margin: 0; }
+
+/* 5/12: asignar comercial a los clientes con deuda sin comercial (Facturación → Respuestas de comerciales). */
+.aviso-sin-comercial { margin-top: 12px; }
+.aviso-asignar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.aviso-asignar select { min-width: 150px; }

@@ -43,3 +43,9 @@ test('empleador con razón social legal y CUIT (también con los nombres viejos)
   assert.equal(empleadorDe('Poliuretano y Plástico Proyectado SRL').cuit, '30-71576484-5');
   assert.equal(empleadorDe(''), null);
 });
+
+test('aviso de deudas: los «sin comercial» traen las claves para asignar desde la lista', async () => {
+  const { previewSummary } = await import('../src/aviso-deudas.mjs');
+  const out = previewSummary({ sellers: [], unassigned: { usd: 10, clients: [{ key: 'k1', company: 'POLIOCHO', clienteId: '123', cuit: '30715764845', cliente: 'X', companyLabel: 'Poliocho', usd: 10, partial: false, days: 3 }] } });
+  assert.deepEqual(out.unassigned.list[0].keys, ['cuit:30715764845', 'ficha:POLIOCHO:123']);
+});

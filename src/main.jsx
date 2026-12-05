@@ -7,6 +7,8 @@ import { ConfirmProvider } from './ConfirmDialog';
 import { ErrorBoundary } from './ErrorBoundary.jsx';
 import './styles.css';
 import './theme-dark.css';
+// 5/12 (rescatado del QA 3/12): el oscuro de Logística también al entrar directo a Gerencia → Reclamos.
+import './logistica/theme-dark.css';
 import './theme-dark-extra.css';
 import { applyTheme, readTheme } from './theme.mjs';
 import { installTabOverflowHints } from './tab-overflow.js';

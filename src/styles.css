@@ -5020,6 +5020,11 @@ a.cobros-link { text-decoration: none; }
 .tes-tercero-cuenta dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
 .tes-tercero-cuenta .is-total { border-top: 1px solid var(--color-border); padding-top: 4px; margin-top: 2px; font-weight: 700; }
 .tes-tercero-cuenta .is-total dt { color: inherit; }
+/* 05/12: la cuenta promo es una línea dentro de MAS TIN; al tocar se ve el detalle. */
+.tes-promo { margin: 4px 0 8px; max-width: 520px; font-size: .92rem; }
+.tes-promo > summary { display: flex; justify-content: space-between; gap: 12px; cursor: pointer; padding: 4px 0; flex-wrap: wrap; }
+.tes-promo > summary .num { font-variant-numeric: tabular-nums; font-weight: 600; }
+.tes-promo[open] > summary { margin-bottom: 4px; }
 .tes-aging { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 8px; }
 .tes-aging .is-warn strong { color: var(--color-amber-text); }
 /* ── fin Tesorería ── */

@@ -3,6 +3,10 @@
 // 07/12 (Felipe): SERCOB NO es una caja. Es una CUENTA DE TERCERO: el cliente le paga a SERCOB el bruto (el recibo va por
 // el bruto) y después SERCOB nos trae el efectivo menos su comisión. MAS TIN sigue el mismo patrón (los clientes le pagan
 // en sus cuentas y nosotros le liquidamos): las dos van en «Cuentas de terceros», no en cajas.
+// 05/12 (Felipe): «MAS TIN y PROMO pueden llegar a ser lo mismo: la promo puede estar en MAS TIN». La cuenta promo (COT de
+// POLIOCHO, la plata que se junta para pagarle a MAS TIN) ya no es un grupo aparte: es una línea DENTRO de la cuenta de
+// tercero «MAS TIN (incluye promo)». La caja «Cuenta promo» de recibos.cajas no se toca (ni se borra ni se renombra):
+// solo se agrupa bajo MAS TIN. Sigue sin sumar en «Disponible hoy».
 // Todo sale del esquema `recibos` de esta base (Cobros) y de la copia de Contabilium (COT de POLIOCHO).
 // Puro: sin React ni base, así se prueba solo. Pesos y dólares NUNCA se suman: el «todo en dólares» es aparte, al BNA.
 import { comisionVigente, estadoSercob } from './cobros-logic.mjs';
@@ -12,7 +16,7 @@ import { comisionVigente, estadoSercob } from './cobros-logic.mjs';
 export const CAJAS_FIJAS = [
   { key: 'mdp-ars', nombre: 'Caja Resinplast MdP (pesos)', moneda: 'ARS', grupo: 'mostrador' },
   { key: 'mdp-usd', nombre: 'Caja Resinplast MdP (dólares)', moneda: 'USD', grupo: 'mostrador' },
-  { key: 'promo', nombre: 'Cuenta promo', moneda: 'ARS', grupo: 'promo' },
+  { key: 'promo', nombre: 'Cuenta promo', moneda: 'ARS', grupo: 'mastin', promo: true },
 ];
 
 /** Grupos de CAJAS en el orden en que se muestran. propio = plata nuestra (entra en «disponible hoy»). */
@@ -20,13 +24,12 @@ export const GRUPOS = [
   { id: 'empresas', label: 'Cajas de las empresas', hint: 'Efectivo y billeteras de cada empresa.', propio: true },
   { id: 'mostrador', label: 'Mostrador Mar del Plata', hint: 'Cobros en efectivo de Resinplast.', propio: true },
   { id: 'bancos', label: 'Bancos', hint: 'Próximamente en modo lectura (extracto). Hoy se concilian subiendo el extracto.', propio: true },
-  { id: 'promo', label: 'Cuenta promo', hint: 'COT de POLIOCHO, para pagarle a MAS TIN.', propio: false },
 ];
 
 /** Cuentas de terceros: no son cajas nuestras. */
 export const TERCEROS_CUENTAS = [
   { id: 'sercob', label: 'SERCOB', hint: 'El cliente le paga a SERCOB; SERCOB nos trae el efectivo menos su comisión.' },
-  { id: 'mastin', label: 'MAS TIN', hint: 'El cliente le paga a MAS TIN en sus cuentas; nosotros le liquidamos.' },
+  { id: 'mastin', label: 'MAS TIN (incluye promo)', hint: 'El cliente le paga a MAS TIN en sus cuentas; nosotros le liquidamos. La cuenta promo (COT de POLIOCHO, para pagarle a MAS TIN) va adentro.' },
 ];
 
 export const AGING_SERCOB = [['d30', 'Hasta 30 días'], ['d60', '31 a 60'], ['d90', '61 a 90'], ['mas', 'Más de 90']];
@@ -39,6 +42,9 @@ const dias = (desde, hasta) => (desde && hasta ? Math.round((Date.parse(`${hasta
 const sumarDias = (iso, n) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 const FIJA_POR_NOMBRE = new Map(CAJAS_FIJAS.map((f) => [`${plain(f.nombre)}|${f.moneda}`, f]));
 
+/** ¿Es la cuenta promo (o una caja con «promo» en el nombre)? Va dentro de MAS TIN. */
+export const esPromo = (caja = {}) => /\bpromo\b/.test(plain(caja.nombre));
+
 /** A qué grupo va una caja de recibos.cajas (con `empresa` = código de su unidad, como vistaCajas). Si alguien creó una
  *  caja de SERCOB o MAS TIN, se muestra dentro de su cuenta de tercero (no suma en lo disponible). */
 export function grupoDe(caja = {}) {
@@ -46,7 +52,7 @@ export function grupoDe(caja = {}) {
   if (fija) return fija.grupo;
   const empresa = String(caja.empresa || '').toUpperCase();
   const name = plain(caja.nombre);
-  if (/\bpromo\b/.test(name)) return 'promo';
+  if (/\bpromo\b/.test(name)) return 'mastin';
   if (empresa === 'SERCOB' || /\bsercob\b/.test(name)) return 'sercob';
   if (empresa === 'MASTIN' || /\bmas ?tin\b/.test(name)) return 'mastin';
   if (caja.tipo === 'banco') return 'bancos';
@@ -104,6 +110,14 @@ export function cuentaMastin(pagos = [], { sinMigracion = false } = {}) {
   return { cobros: pagos.length, cobrado, liquidado: sinMigracion ? null : r2(cobrado - sinLiquidarMonto), sinLiquidar: sinLiquidar.length, sinLiquidarMonto, sinMigracion };
 }
 
+/** Línea «Cuenta promo» dentro de MAS TIN: sus cajas (plata juntada, sin las que faltan crear), el saldo por moneda (pesos
+ *  y dólares nunca se suman) y las COT de POLIOCHO del mes. */
+export function promoDentroDeMastin(cajas = [], cot = null) {
+  const list = cajas.filter((c) => c.promo || esPromo(c));
+  const creadas = list.filter((c) => !c.falta);
+  return { cajas: list, creada: creadas.length > 0, total: suma(creadas), cot: pendientePromo(cot) };
+}
+
 /** Cuenta promo: COT de POLIOCHO del mes (cobradas = total − saldo). Lo que se le debe a MAS TIN todavía no tiene regla. */
 export function pendientePromo(cot = null) {
   if (!cot) return null;
@@ -123,22 +137,27 @@ export function tesoreriaHoy({ cajas = [], movimientos = [], cheques = [], serco
     if (list.length < 5) list.push({ fecha: mov.fecha, importe: r2(mov.importe), concepto: mov.concepto || '', detalle: mov.contraparte || mov.descripcion || '' });
     movsPorCaja.set(mov.caja_id, list);
   }
-  const filas = cajas.map((caja) => ({ ...caja, moneda: cur(caja.moneda), grupo: grupoDe(caja), ultimos: movsPorCaja.get(caja.id) || [], falta: false }));
-  const faltantes = CAJAS_FIJAS.filter((f) => !filas.some((c) => c.grupo === f.grupo && c.moneda === f.moneda))
-    .map((f) => ({ id: `falta-${f.key}`, nombre: f.nombre, moneda: f.moneda, grupo: f.grupo, tipo: 'caja', saldo: null, ultimo_movimiento: null, ultimos: [], falta: true }));
+  const filas = cajas.map((caja) => ({ ...caja, moneda: cur(caja.moneda), grupo: grupoDe(caja), promo: esPromo(caja), ultimos: movsPorCaja.get(caja.id) || [], falta: false }));
+  const faltantes = CAJAS_FIJAS.filter((f) => !filas.some((c) => c.grupo === f.grupo && c.moneda === f.moneda && (!f.promo || c.promo)))
+    .map((f) => ({ id: `falta-${f.key}`, nombre: f.nombre, moneda: f.moneda, grupo: f.grupo, tipo: 'caja', saldo: null, ultimo_movimiento: null, ultimos: [], falta: true, promo: Boolean(f.promo) }));
   const todas = [...filas, ...faltantes];
   const orden = (list) => list.sort((a, b) => Number(a.falta) - Number(b.falta) || a.moneda.localeCompare(b.moneda) || String(a.nombre).localeCompare(String(b.nombre), 'es'));
 
-  const promoPend = pendientePromo(promo);
   const grupos = GRUPOS.map((g) => {
     const list = orden(todas.filter((c) => c.grupo === g.id));
-    return { ...g, cajas: list, total: suma(list), pendiente: g.id === 'promo' ? promoPend : null };
+    return { ...g, cajas: list, total: suma(list), pendiente: null };
   });
-  const terceros = TERCEROS_CUENTAS.map((t) => ({
-    ...t,
-    cajas: orden(filas.filter((c) => c.grupo === t.id)),
-    cuenta: t.id === 'sercob' ? (sercob ? cuentaSercob(sercob.pagos || [], comisiones, today) : null) : (mastin ? cuentaMastin(mastin.pagos || [], mastin) : null),
-  }));
+  const terceros = TERCEROS_CUENTAS.map((t) => {
+    // MAS TIN primero sus cuentas y la cuenta promo al final (incluida la fija si todavía no está creada).
+    const list = orden(todas.filter((c) => c.grupo === t.id)).sort((a, b) => Number(Boolean(a.promo)) - Number(Boolean(b.promo)));
+    return {
+      ...t,
+      cajas: list,
+      total: suma(list),
+      cuenta: t.id === 'sercob' ? (sercob ? cuentaSercob(sercob.pagos || [], comisiones, today) : null) : (mastin ? cuentaMastin(mastin.pagos || [], mastin) : null),
+      promo: t.id === 'mastin' ? promoDentroDeMastin(list, promo) : null,
+    };
+  });
 
   const propias = filas.filter((c) => GRUPOS.find((g) => g.id === c.grupo)?.propio);
   const disponible = suma(propias);

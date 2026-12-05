@@ -172,7 +172,7 @@ test('migración de comisión de terceros: repetible, solo lectura e inserción,
 });
 
 test('QA 7/12: un cobro de MAS TIN sin importe no borra lo sumado antes', () => {
-  const m = pendienteMastin([{ importe: 100, moneda: 'ARS' }, { moneda: 'USD', importe_ars: null }, { importe: 50, moneda: 'ARS' }]);
+  const m = cuentaMastin([{ importe: 100, moneda: 'ARS' }, { moneda: 'USD', importe_ars: null }, { importe: 50, moneda: 'ARS' }]);
   assert.equal(m.sinLiquidar, 3);
   assert.equal(m.sinLiquidarMonto, 150);
 });

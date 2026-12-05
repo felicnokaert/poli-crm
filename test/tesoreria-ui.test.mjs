@@ -1,0 +1,68 @@
+// 05/12 · Gerencia → Administración → Tesorería (pantalla): disponible hoy, cajas por grupo con su moneda y «Para revisar hoy».
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import React from 'react';
+import { render, waitFor, cleanup, fireEvent } from '@testing-library/react';
+import { loadJsxModule } from './helpers/load-jsx.mjs';
+
+const { GerenciaTesoreria } = await loadJsxModule('src/GerenciaAdmin.jsx');
+
+function fakeSupabase(recibos = {}, publicTables = {}) {
+  const chainFor = (rows) => {
+    const chain = {};
+    for (const name of ['select', 'order', 'gte', 'lte', 'eq', 'neq', 'in', 'is', 'like', 'limit', 'range', 'not', 'or', 'lt']) chain[name] = () => chain;
+    chain.then = (resolve) => resolve({ data: rows || [], error: null });
+    return chain;
+  };
+  return {
+    rpc: async () => ({ data: true, error: null }),
+    from: (table) => chainFor(publicTables[table]),
+    schema: () => ({ from: (table) => chainFor(recibos[table]), rpc: async () => ({ data: [], error: null }) }),
+  };
+}
+
+const UNIDADES = [{ id: 'u1', codigo: 'POLIPLAST' }, { id: 'u2', codigo: 'MASTIN' }];
+
+test('Tesorería sin cajas: muestra las fijas por crear, bancos próximamente y nada de PoliRecibos', async () => {
+  try {
+    render(React.createElement(GerenciaTesoreria, { supabase: fakeSupabase({ unidades_negocio: UNIDADES }), today: '2026-12-05', onOpenCobros: () => {} }));
+    await waitFor(() => assert.ok(document.querySelector('.tes-hoy')));
+    const text = document.body.textContent;
+    assert.match(text, /Disponible hoy/);
+    assert.match(text, /Cuenta promo/);
+    assert.match(text, /MAS TIN/);
+    assert.match(text, /SERCOB/);
+    assert.match(text, /Caja Resinplast MdP \(dólares\)/);
+    assert.match(text, /todavía no está creada/);
+    assert.match(text, /Bancos: próximamente en modo lectura \(extracto\)/);
+    assert.ok(!/PoliRecibos/.test(text));
+    await waitFor(() => assert.match(document.querySelector('.tes-revisar').textContent, /Falta crear 5 cajas/));
+  } finally { cleanup(); }
+});
+
+test('Tesorería con cajas: cada saldo en su moneda, movimientos al tocar y «Ver» lleva a Cobros', async () => {
+  const opened = [];
+  const recibos = {
+    unidades_negocio: UNIDADES,
+    cajas: [
+      { id: 'c1', nombre: 'Caja Resinplast MdP (dólares)', tipo: 'caja', moneda: 'USD', unidad_id: 'u1', saldo_inicial: 0, activa: true },
+      { id: 'c2', nombre: 'MAS TIN', tipo: 'caja', moneda: 'ARS', unidad_id: 'u2', saldo_inicial: 0, activa: true },
+    ],
+    saldos_cajas: [{ caja_id: 'c1', saldo: 120, movimientos: 1, ultimo_movimiento: '2026-12-04' }, { caja_id: 'c2', saldo: 5000, movimientos: 0 }],
+    movimientos_caja: [{ id: 'm1', caja_id: 'c1', fecha: '2026-12-04', importe: 120, concepto: 'cobro', contraparte: 'Cliente X' }],
+    cheques: [{ id: 'q1', estado: 'en_cartera', fecha_pago: '2026-12-01', importe: 900, pago: null }],
+  };
+  try {
+    render(React.createElement(GerenciaTesoreria, { supabase: fakeSupabase(recibos), today: '2026-12-05', onOpenCobros: (tab) => opened.push(tab) }));
+    await waitFor(() => assert.ok(document.querySelector('.tes-table')));
+    const hoy = document.querySelector('.tes-hoy').textContent;
+    assert.match(hoy, /USD\s?120/, 'los dólares quedan en dólares');
+    assert.ok(!/5\.000/.test(hoy), 'MAS TIN no entra en disponible');
+    const mov = await waitFor(() => { const b = [...document.querySelectorAll('.tes-table .link-button')][0]; assert.ok(b); return b; });
+    fireEvent.click(mov);
+    assert.match(document.querySelector('.tes-movs').textContent, /Cliente X/);
+    await waitFor(() => assert.match(document.querySelector('.tes-revisar').textContent, /ya venció/));
+    fireEvent.click(document.querySelector('.tes-revisar .link-button'));
+    assert.deepEqual(opened, ['cheques']);
+  } finally { cleanup(); }
+});

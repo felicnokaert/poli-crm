@@ -207,7 +207,7 @@ export function CobrosEnlaces({ client }) {
                 <header className="recibos-pago-head">
                   <div><strong>{e.nombre}</strong><span className="muted small"> · {e.cargados} {e.cargados === 1 ? "comprobante" : "comprobantes"}{e.vence_at ? ` · vence ${fecha(e.vence_at)}` : " · no vence"}{e.ultimo_uso ? ` · último uso ${fecha(e.ultimo_uso)}` : ""}</span></div>
                   <div className="recibos-pago-chips">
-                    {deTrabajo ? <span className="purchasing-chip">De trabajo (PoliRecibos, ya no se usa)</span> : <span className="purchasing-chip">Carga</span>}
+                    {deTrabajo ? <span className="purchasing-chip">De trabajo (ya no se usa)</span> : <span className="purchasing-chip">Carga</span>}
                     {!e.activo ? <span className="purchasing-chip is-sin-stock">Desactivado</span> : vencido ? <span className="purchasing-chip is-bajo">Vencido</span> : null}
                   </div>
                 </header>

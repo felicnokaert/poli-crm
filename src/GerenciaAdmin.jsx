@@ -12,6 +12,8 @@ import { loadSellerConfig } from "./my-sales-data.js";
 import { filterDebtors } from "./debt-filters.mjs";
 import { sellerName, withOwners } from "./seller-balances.mjs";
 import { assignmentsMap } from "./gerencia-vendedores.mjs";
+import { loadTesoreriaExtras } from "./gerencia-data.js";
+import { tesoreriaHoy } from "./tesoreria.mjs";
 import { STALE_DAYS, plural } from "./client-balances.mjs";
 import { BalanceList, SaldosCorteNote } from "./BalanceDetail.jsx";
 import { useRecibos } from "./RecibosNativo.jsx";
@@ -32,7 +34,7 @@ function download(name, text) {
 
 function RecibosPending({ state }) {
   if (state.code === "sin_permiso") return <p className="muted">Tu usuario no tiene permiso para ver las cuentas y cajas de Recibos.</p>;
-  return <p className="form-notice">No se pudo leer PoliRecibos: {state.error}</p>;
+  return <p className="form-notice">No se pudo leer Cobros: {state.error}</p>;
 }
 
 // ── Saldos ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -107,35 +109,139 @@ export function GerenciaSaldos({ supabase = null, today = arToday() }) {
 }
 
 // ── Tesorería ───────────────────────────────────────────────────────────────────────────────────────────────────
-export function GerenciaTesoreria({ supabase = null, today = arToday() }) {
-  const cajas = useRecibos("cajas", {}, true);
-  const saldos = useLoad(supabase ? async () => saldosResumen(await loadSaldos(supabase), today) : null, [supabase, today]);
-  const t = useMemo(() => tesoreria(cajas.data?.cajas || []), [cajas.data]);
-  const all = cajas.data?.cajas || [];
-  const report = () => download(`reporte-gerencia-${today}.csv`, reporteGeneral({ cajas: all, saldos: saldos.data, today }));
+// 05/12 (Felipe): primero la plata disponible hoy por moneda, después cada caja con su moneda (empresas, Mostrador MdP,
+// bancos, cuenta promo, MAS TIN y SERCOB) con sus últimos movimientos y lo pendiente, y al final «Para revisar hoy».
+// Pesos y dólares nunca se suman; «todo en dólares» es un total aparte al dólar BNA. Lógica en src/tesoreria.mjs.
+const montoMoneda = (value, moneda) => money(value, moneda === "USD" ? "USD" : "ARS");
+
+function TotalesGrupo({ total }) {
+  const parts = [];
+  if (total.ARS) parts.push(money(total.ARS));
+  if (total.USD) parts.push(money(total.USD, "USD"));
+  return parts.length ? <span className="muted small"> · {parts.join(" · ")}</span> : null;
+}
+
+function PendienteGrupo({ grupo }) {
+  const p = grupo.pendiente;
+  if (grupo.id === "sercob" && p) {
+    const lines = [];
+    if (p.esperando) lines.push(`Esperan que confirme la imputación: ${p.esperando} · ${money(p.esperandoMonto)}`);
+    if (p.noImputado) lines.push(`Avisó que no imputó: ${p.noImputado} · ${money(p.noImputadoMonto)}`);
+    if (p.faltaTraer > 0.5) lines.push(`Efectivo que falta que traiga: ${money(p.faltaTraer)}`);
+    return <ul className="tes-pend">{lines.length ? lines.map((line) => <li key={line}>{line}</li>) : <li>Nada pendiente con SERCOB.</li>}</ul>;
+  }
+  if (grupo.id === "mastin" && p) {
+    if (p.sinMigracion) return <ul className="tes-pend"><li>Todavía no se guarda qué cobros ya se liquidaron.</li></ul>;
+    return <ul className="tes-pend"><li>{p.sinLiquidar ? `Cobros sin liquidar: ${p.sinLiquidar} · ${money(p.sinLiquidarMonto)}` : "Nada sin liquidar."}</li></ul>;
+  }
+  if (grupo.id === "promo" && p) {
+    return (
+      <ul className="tes-pend">
+        <li>COT de POLIOCHO este mes: {p.cantidad} · {money(p.total)} · cobradas {money(p.cobradas)}{p.sinCobrar > 0.5 ? ` · sin cobrar ${money(p.sinCobrar)}` : ""}</li>
+        <li>Para pagarle a MAS TIN: a definir.</li>
+      </ul>
+    );
+  }
+  return null;
+}
+
+function CajaFila({ caja, abierta, onToggle }) {
+  const tieneMovs = caja.ultimos.length > 0;
   return (
-    <section className="panel gerencia-tesoreria">
+    <>
+      <tr className={caja.falta ? "tes-falta" : ""}>
+        <td data-label="Caja"><strong>{caja.nombre}</strong>{caja.falta ? <span className="muted small"> · todavía no está creada</span> : null}</td>
+        <td data-label="Moneda"><span className={`tes-moneda is-${caja.moneda === "USD" ? "usd" : "ars"}`}>{caja.moneda === "USD" ? "Dólares" : "Pesos"}</span></td>
+        <td data-label="Saldo" className={`num${Number(caja.saldo) < 0 ? " gerencia-down" : ""}`}>{caja.falta ? "—" : montoMoneda(caja.saldo, caja.moneda)}</td>
+        <td data-label="Último movimiento" className="num">
+          {tieneMovs ? <button type="button" className="link-button" aria-expanded={abierta} onClick={onToggle}>{day(caja.ultimo_movimiento || caja.ultimos[0]?.fecha)} {abierta ? "▴" : "▾"}</button> : day(caja.ultimo_movimiento)}
+        </td>
+      </tr>
+      {abierta && tieneMovs ? (
+        <tr className="tes-movs"><td colSpan={4}>
+          <ul>{caja.ultimos.map((mov, index) => (
+            <li key={index}><span>{day(mov.fecha)}</span><span className="tes-movs-txt">{[mov.concepto, mov.detalle].filter(Boolean).join(" · ") || "Movimiento"}</span><span className={`num${mov.importe < 0 ? " gerencia-down" : ""}`}>{montoMoneda(mov.importe, caja.moneda)}</span></li>
+          ))}</ul>
+        </td></tr>
+      ) : null}
+    </>
+  );
+}
+
+export function GerenciaTesoreria({ supabase = null, today = arToday(), onOpenCobros = null }) {
+  const cajas = useRecibos("cajas", {}, Boolean(supabase), supabase || undefined);
+  const extras = useLoad(supabase ? () => loadTesoreriaExtras(supabase, today) : null, [supabase, today]);
+  const [enDolares, setEnDolares] = useState(false);
+  const [abierta, setAbierta] = useState("");
+  const [bajando, setBajando] = useState(false);
+  const t = useMemo(() => tesoreriaHoy({ cajas: cajas.data?.cajas || [], ...(extras.data || {}), today }), [cajas.data, extras.data, today]);
+  if (!supabase) return <OfflineNotice what="La tesorería" />;
+  const all = cajas.data?.cajas || [];
+  const ir = (tab) => (typeof onOpenCobros === "function" ? () => onOpenCobros(tab) : null);
+  const report = async () => {
+    setBajando(true);
+    try {
+      let saldos = null;
+      try { saldos = saldosResumen(await loadSaldos(supabase), today); } catch { /* el reporte sale igual con las cajas */ }
+      download(`reporte-gerencia-${today}.csv`, reporteGeneral({ cajas: all, saldos, today }));
+    } finally { setBajando(false); }
+  };
+  const d = t.disponible;
+  const grupos = t.grupos.filter((g) => g.cajas.length || g.id === "bancos" || g.pendiente);
+  return (
+    <section className="panel gerencia-tesoreria tes">
       <div className="panel-head">
-        <div><span className="eyebrow">PoliRecibos · todas las empresas</span><h2>Tesorería</h2></div>
-        <button type="button" className="primary" onClick={report} disabled={cajas.loading && saldos.loading}><Download size={16} aria-hidden="true" /> Descargar reporte general</button>
+        <div><span className="eyebrow">Todas las empresas</span><h2>Tesorería</h2></div>
+        <button type="button" className="secondary" onClick={report} disabled={bajando || (cajas.loading && !cajas.data)}><Download size={16} aria-hidden="true" /> {bajando ? "Armando…" : "Descargar reporte"}</button>
       </div>
-      {cajas.loading && !cajas.data ? <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div> : cajas.error ? <RecibosPending state={cajas} /> : !t.empresas.length ? (
-        <p className="muted">PoliRecibos todavía no tiene cuentas ni cajas cargadas. El reporte general igual baja los saldos de clientes.</p>
-      ) : (
+      {cajas.loading && !cajas.data ? <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div> : cajas.error ? <RecibosPending state={cajas} /> : (
         <>
-          <div className="gerencia-kpi-grid">
-            <Kpi label="Total en pesos" value={money(t.total.ARS)} sub={<small className="muted">sin MASTIN ni SERCOB</small>} />
-            {t.total.USD ? <Kpi label="Total en dólares" value={money(t.total.USD, "USD")} /> : null}
+          <div className="tes-hoy" aria-label="Plata disponible hoy">
+            <span className="tes-hoy-label">Disponible hoy</span>
+            <div className="tes-hoy-nums">
+              <strong>{money(d.ARS)}</strong>
+              <strong>{money(d.USD, "USD")}</strong>
+              {enDolares && d.usdEq != null ? <strong className="tes-hoy-eq">≈ {money(d.usdEq, "USD")} <small className="muted">todo en dólares</small></strong> : null}
+            </div>
+            <p className="muted small">
+              Cajas de las empresas, Mostrador y bancos. Sin cuenta promo, MAS TIN ni SERCOB.
+              {d.bna ? <label className="tes-eq-toggle"><input type="checkbox" checked={enDolares} onChange={(event) => setEnDolares(event.target.checked)} /> Ver todo en dólares (BNA {money(d.bna)})</label> : null}
+            </p>
+            {!t.hayCajas ? <p className="muted small">Todavía no hay cajas cargadas. {ir("cajas") ? <button type="button" className="link-button" onClick={ir("cajas")}>Crearlas en Cobros → Cajas</button> : "Se crean en Cobros → Cajas."}</p> : null}
           </div>
-          {t.empresas.map((emp) => (
-            <div key={emp.empresa} className="gerencia-compare-block">
-              <h3>{companyLabel(emp.empresa)} <span className="muted small">· {money(emp.total.ARS)}{emp.total.USD ? ` · ${money(emp.total.USD, "USD")}` : ""} · último movimiento {day(emp.ultimo)}</span></h3>
-              <CajasTable cajas={emp.cajas} />
+
+          {grupos.map((grupo) => (
+            <div key={grupo.id} className="tes-grupo">
+              <h3>{grupo.label}<TotalesGrupo total={grupo.total} /></h3>
+              <p className="muted small tes-hint">{grupo.hint}</p>
+              <PendienteGrupo grupo={grupo} />
+              {grupo.cajas.length ? (
+                <div className="table-scroll"><table className="sales-history-table gerencia-table tes-table">
+                  <thead><tr><th scope="col">Caja</th><th scope="col">Moneda</th><th scope="col" className="num">Saldo</th><th scope="col" className="num">Último movimiento</th></tr></thead>
+                  <tbody>{grupo.cajas.map((caja) => <CajaFila key={caja.id} caja={caja} abierta={abierta === caja.id} onToggle={() => setAbierta(abierta === caja.id ? "" : caja.id)} />)}</tbody>
+                </table></div>
+              ) : null}
+              {grupo.id === "bancos" ? (
+                <p className="tes-bancos small"><strong>Bancos: próximamente en modo lectura (extracto).</strong> {ir("conciliacion") ? <button type="button" className="link-button" onClick={ir("conciliacion")}>Subir un extracto en Conciliación</button> : "Mientras tanto, se sube el extracto en Cobros → Conciliación."}</p>
+              ) : null}
             </div>
           ))}
+
+          <div className="tes-revisar">
+            <h3>Para revisar hoy</h3>
+            {extras.loading && !extras.data ? <p className="muted small">Buscando…</p> : !t.revisar.length ? <p className="muted small">Nada para revisar hoy.</p> : (
+              <ul>{t.revisar.slice(0, 6).map((item) => (
+                <li key={item.texto} className={`is-${item.tono}`}>
+                  <span className="tes-dot" aria-hidden="true" />
+                  <span className="tes-revisar-txt">{item.texto}{item.monto != null ? <strong> {montoMoneda(item.monto, item.moneda)}</strong> : null}</span>
+                  {ir(item.tab) ? <button type="button" className="link-button" onClick={ir(item.tab)}>Ver</button> : null}
+                </li>
+              ))}</ul>
+            )}
+            {extras.data?.errores?.length ? <p className="muted small">No se pudo leer: {extras.data.errores.map((e) => e.split(":")[0]).join(", ")}.</p> : null}
+          </div>
         </>
       )}
-      <p className="muted small">El reporte general (CSV, se abre con Excel) trae todas las cuentas y cajas y los saldos de clientes por empresa.</p>
     </section>
   );
 }
@@ -180,7 +286,7 @@ export function GerenciaTerceros({ supabase = null, today = arToday() }) {
               <Kpi label="Cobrado para MASTIN este mes" loading={resumen.loading && !resumen.data} value={mastinRow ? money(mastinRow.cobrado?.ars) : "—"} sub={mastinRow ? <small className="muted">{mastinRow.cobrado?.cantidad || 0} cobros{mastinRow.pendientes?.cantidad ? ` · ${mastinRow.pendientes.cantidad} sin confirmar` : ""}</small> : <small className="muted">sin cobros este mes</small>} />
               <Kpi label="Cuánto se le debe pagar" tone="muted" value="A definir" sub={<small className="muted">Falta que Felipe explique el cálculo</small>} />
             </div>
-            {t.mastin.cajas.length ? <CajasTable cajas={t.mastin.cajas} /> : <p className="muted small">Todavía no hay cuentas de MASTIN cargadas en PoliRecibos.</p>}
+            {t.mastin.cajas.length ? <CajasTable cajas={t.mastin.cajas} /> : <p className="muted small">Todavía no hay una caja de MAS TIN en Cobros.</p>}
           </>
         )}
       </section>
@@ -188,7 +294,7 @@ export function GerenciaTerceros({ supabase = null, today = arToday() }) {
         <div className="panel-head"><div><span className="eyebrow">COT de POLIOCHO, para pagarle a MASTIN</span><h2>Cuenta promo</h2></div></div>
         <div className="gerencia-kpi-grid">
           <Kpi label="COT de POLIOCHO este mes" loading={promo.loading} value={promo.data ? money(promo.data.total) : "—"} sub={promo.data ? <small className="muted">{promo.data.cantidad} comprobantes · {money(promo.data.saldo)} sin cobrar</small> : null} />
-          <Kpi label="Plata en la cuenta promo" value={t.promo.cajas.length ? money(t.promo.total.ARS) : "Sin cuenta"} tone={t.promo.cajas.length ? "" : "muted"} sub={<small className="muted">{t.promo.cajas.length ? `último movimiento ${day(t.promo.ultimo)}` : "No hay una caja «promo» en PoliRecibos"}</small>} />
+          <Kpi label="Plata en la cuenta promo" value={t.promo.cajas.length ? money(t.promo.total.ARS) : "Sin cuenta"} tone={t.promo.cajas.length ? "" : "muted"} sub={<small className="muted">{t.promo.cajas.length ? `último movimiento ${day(t.promo.ultimo)}` : "Todavía no está creada en Cobros → Cajas"}</small>} />
         </div>
         <p className="muted small">A definir con Felipe: qué entra exactamente en la cuenta promo y cuánto de eso va a MASTIN.</p>
       </section>
@@ -197,9 +303,9 @@ export function GerenciaTerceros({ supabase = null, today = arToday() }) {
         <div className="gerencia-kpi-grid">
           <Kpi label="Cobrado por SERCOB este mes" loading={resumen.loading && !resumen.data} value={sercobRow ? money(sercobRow.cobrado?.ars) : resumen.error ? "—" : "$ 0"} sub={sercobRow?.pendientes?.cantidad ? <small className="muted">{sercobRow.pendientes.cantidad} sin confirmar · {money(sercobRow.pendientes.ars)}</small> : null} />
           <Kpi label="COT sin cobrar (todas las empresas)" loading={saldos.loading} tone={cotViejas ? "warn" : ""} value={money(cotSaldo)} sub={<small className="muted">{cotPendientes.length} comprobantes · {cotViejas} con más de 30 días</small>} />
-          <Kpi label="Plata en cuentas de SERCOB" value={t.sercob.cajas.length ? money(t.sercob.total.ARS) : "Sin cuenta"} tone={t.sercob.cajas.length ? "" : "muted"} sub={<small className="muted">{t.sercob.cajas.length ? `último movimiento ${day(t.sercob.ultimo)}` : "No hay cuentas de SERCOB en PoliRecibos"}</small>} />
+          <Kpi label="Plata en cuentas de SERCOB" value={t.sercob.cajas.length ? money(t.sercob.total.ARS) : "Sin cuenta"} tone={t.sercob.cajas.length ? "" : "muted"} sub={<small className="muted">{t.sercob.cajas.length ? `último movimiento ${day(t.sercob.ultimo)}` : "Todavía no está creada en Cobros → Cajas"}</small>} />
         </div>
-        <p className="muted small">Falta para saber si SERCOB pagó TODO al día: que PoliRecibos comparta el estado «SERCOB imputó / no imputó» de cada cobro (hoy no sale por su API).</p>
+        <p className="muted small">Si SERCOB imputó o no cada cobro se marca en Cobros → MASTIN y SERCOB; lo que espera aviso se ve en Tesorería.</p>
       </section>
     </div>
   );

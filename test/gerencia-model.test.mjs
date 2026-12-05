@@ -158,7 +158,7 @@ test('reporte general: CSV con BOM, punto y coma, cajas y saldos', () => {
   assert.ok(csv.startsWith('﻿'));
   assert.match(csv, /POLIPLAST;"Galicia; CC";banco;ARS;1234,5;2026-12-01/);
   assert.match(csv, /SALDOS DE CLIENTES/);
-  assert.match(reporteGeneral({ cajas: [], today: TODAY }), /todavía no tiene cajas/);
+  assert.match(reporteGeneral({ cajas: [], today: TODAY }), /Todavía no hay cajas cargadas en Cobros/);
 });
 
 test('4/12: tarjeta de antigüedad muestra grande la moneda que tiene saldo', async () => {

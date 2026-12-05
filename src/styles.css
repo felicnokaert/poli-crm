@@ -4977,3 +4977,36 @@ a.cobros-link { text-decoration: none; }
 .ger-tree-units li, .gerencia .ger-tree-units li { grid-template-columns: minmax(0, 1fr) auto; }
 .ger-tree-units li > :last-child, .gerencia .ger-tree-units li > :last-child { grid-column: auto; text-align: right; }
 /* ── fin 7/12 lunes-gerencia ── */
+/* ── 05/12 Tesorería (Gerencia → Administración): disponible hoy, cajas por grupo y «Para revisar hoy» ── */
+.tes-hoy { padding: 14px 16px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-panel-bg); margin: 4px 0 14px; }
+.tes-hoy-label { display: block; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-gray); }
+.tes-hoy-nums { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: baseline; margin: 4px 0 6px; }
+.tes-hoy-nums strong { font-size: 1.6rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.tes-hoy-nums .tes-hoy-eq { font-size: 1.1rem; font-weight: 600; }
+.tes-hoy p { margin: 0; }
+.tes-eq-toggle { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; cursor: pointer; }
+.tes-grupo { margin-top: 16px; min-width: 0; }
+.tes-grupo h3 { margin: 0; font-size: var(--fs-md, 16px); }
+.tes-hint { margin: 2px 0 6px; }
+.tes-pend { list-style: none; margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid var(--color-amber-dark); background: var(--color-amber-bg); border-radius: 6px; font-size: .9rem; display: grid; gap: 2px; }
+.tes-table .tes-falta td { color: var(--color-text-gray); }
+.tes-moneda { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .78rem; font-weight: 600; background: var(--color-bg-soft); }
+.tes-moneda.is-usd { background: var(--color-success-bg); color: var(--color-success); }
+.tes-movs td { padding-top: 0; }
+.tes-movs ul { list-style: none; margin: 0; padding: 6px 0 4px 12px; display: grid; gap: 3px; font-size: .88rem; }
+.tes-movs li { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 10px; }
+.tes-movs-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tes-bancos { margin: 4px 0 0; padding: 8px 10px; border: 1px dashed var(--color-border); border-radius: 8px; }
+.tes-revisar { margin-top: 18px; }
+.tes-revisar h3 { margin: 0 0 6px; font-size: var(--fs-md, 16px); }
+.tes-revisar ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tes-revisar li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; }
+.tes-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-blue-mid); align-self: center; }
+.tes-revisar li.is-warn .tes-dot { background: var(--color-amber-dark); }
+.tes-revisar li.is-bad .tes-dot { background: var(--color-danger-strong); }
+@media (max-width: 480px) {
+  .tes-hoy-nums strong { font-size: 1.3rem; }
+  .tes-eq-toggle { margin: 6px 0 0; display: flex; }
+  .tes-movs li { grid-template-columns: 54px minmax(0, 1fr) auto; gap: 6px; }
+}
+/* ── fin Tesorería ── */

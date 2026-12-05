@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { adminFetch } from "./admin-api.mjs";
-import { MAIL_DOMAIN, MAX_RECIPIENTS, isCompanyMail } from "./mail-alerts.mjs";
+import { MAIL_DOMAIN, MAX_RECIPIENTS, REGLA_DIAS_HABILES, isCompanyMail } from "./mail-alerts.mjs";
 
 // Configuración → Datos → Conexiones → «Avisos por mail» (5/12, Felipe: «que se pueda configurar quiénes quieren las
 // alertas y a qué mails van, uno o varios»). Todos salen desde info@. Solo administradores (lo verifica el servidor).
@@ -114,6 +114,7 @@ export function MailAlerts({ supabase }) {
     <section className="panel mail-alerts">
       <div className="panel-head"><div><span className="eyebrow">Salen desde info@</span><h2>Avisos por mail</h2>
         <p className="muted small">Elegí quién recibe cada aviso automático: uno o varios mails del equipo. {alerts ? `${prendidos} de ${alerts.length} prendidos.` : ""}</p>
+        <p className="small mail-alert-rule"><b>{REGLA_DIAS_HABILES}</b></p>
       </div></div>
       {message && <p className="mail-alert-error small" role="alert">{message}</p>}
       {!alerts && !message && <p className="muted small">Cargando…</p>}

@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planItems, cardContent, itemText, createPlan, argentinaDate, trelloConfigured } from '../lib/trello-plan.mjs';
+import { __setCalendarForTests, fixedCalendar } from '../lib/working-day.mjs';
+
+// 5/12: estas pruebas son de días hábiles (los días no hábiles se prueban en test/working-day.test.mjs).
+__setCalendarForTests(fixedCalendar());
 
 const now = Date.parse('2026-10-24T15:00:00Z');
 const day = (n) => new Date(now - n * 86400000).toISOString();
@@ -76,7 +80,11 @@ test('si Trello falla, el error no deja ver la llave ni el token', async () => {
   await assert.rejects(() => createPlan(env, http, store, now), (error) => !/secreto/.test(error.message) && /401/.test(error.message));
 });
 
-test('feriados de un solo lugar: el cron no arma plan un feriado ni un día cerrado de la empresa', async () => {
+test('feriados de un solo lugar: el cron no arma plan un feriado ni un día cerrado de la empresa', async (t) => {
+  __setCalendarForTests(null); // calendario real (respaldo de feriados + días de la empresa)
+  t.after(() => __setCalendarForTests(fixedCalendar()));
+  const sabado = fakeTrello();
+  assert.match((await createPlan(env, sabado.http, sabado.store, Date.parse('2026-12-05T12:00:00Z'))).skipped, /sábado/);
   const feriado = fakeTrello();
   assert.match((await createPlan(env, feriado.http, feriado.store, Date.parse('2026-12-08T12:00:00Z'))).skipped, /Inmaculada/);
   assert.equal(feriado.calls.filter(([, path]) => path.startsWith('/1/')).length, 0);

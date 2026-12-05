@@ -69,7 +69,7 @@ function MailDestino({ estado = null, reglas = REGLAS_FICHERO, esAdmin = false, 
   const abrir = () => { try { sessionStorage.setItem(DATA_SECTION_KEY, "conexiones"); } catch { /* sin almacenamiento */ } onNavigate?.("settings"); };
   return (
     <div className="fichero-check fichero-mail-destino">
-      <p className="muted small">Mail del día (desde info@, lunes a sábado): {activo ? `va a ${para || "nadie"}` : "apagado"}. A quién va y si sale se cambia en <b>Configuración → Datos → Conexiones → Avisos por mail</b>.</p>
+      <p className="muted small">Mail del día (desde info@, lunes a viernes hábiles; sábados, domingos y feriados no sale): {activo ? `va a ${para || "nadie"}` : "apagado"}. A quién va y si sale se cambia en <b>Configuración → Datos → Conexiones → Avisos por mail</b>.</p>
       {esAdmin && onNavigate ? <button type="button" className="secondary" onClick={abrir}>Cambiar a quién le llega</button> : !esAdmin ? <p className="muted small">Lo cambia un administrador.</p> : null}
     </div>
   );

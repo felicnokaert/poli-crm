@@ -32,6 +32,7 @@ import { appReportsAdmin } from '../lib/app-reports.mjs';
 import { appFirmaAdmin, publicKeyHandler } from '../lib/app-firma.mjs';
 import { adminQuestionsAdmin } from '../lib/admin-questions.mjs';
 import { avisoDeudasAdmin, avisoDeudasCron } from '../lib/aviso-deudas.mjs';
+import { pendingNoticesCron } from '../lib/pending-notices-flush.mjs';
 import { asHolidays, companyDaysAdmin, readCompanyDays } from '../lib/company-days.mjs';
 import { roleAccessAdmin } from '../lib/role-access.mjs';
 import { gerenciaConfigAdmin } from '../lib/gerencia-config.mjs';
@@ -137,6 +138,8 @@ const CRONS = {
   'gmail-envios': gmailAutoSendCron,
   // 04/12: aviso quincenal a comerciales con sus clientes que deben (días 1 y 16; solo si está prendido).
   'aviso-deudas': avisoDeudasCron,
+  // 5/12: avisos que quedaron en espera por un día no hábil (pedidos de Shopify, mails de Logística, recibos). 08:00 ART.
+  'avisos-pendientes': pendingNoticesCron,
   // 21/11: entrenamiento intensivo del asistente (hasta el 25/11), una tanda por horario.
   'entrenamiento-1': trainingCron,
   'entrenamiento-2': trainingCron,

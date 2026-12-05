@@ -218,11 +218,19 @@ export function answersList(detail = {}) {
 }
 
 /** ¿Le toca salir solo hoy? enabled = interruptor de administración; una vez por día. */
-export function avisoToca(detail = {}, today = '') {
+export function avisoToca(detail = {}, today = '', { periodo = '', diaEnvio = '' } = {}) {
   if (detail.enabled !== true) return { toca: false, motivo: 'El envío automático está apagado.' };
   if (detail.lastAuto?.day === today) return { toca: false, motivo: 'Ya salió hoy.' };
+  // 5/12 (Felipe): si el 1 o el 16 cae sábado, domingo o feriado, sale el próximo día hábil (una sola vez por quincena).
+  if (periodo) {
+    if (detail.lastAuto?.periodo === periodo || (!detail.lastAuto?.periodo && detail.lastAuto?.day && detail.lastAuto.day >= periodo)) return { toca: false, motivo: 'Ya salió en esta quincena.' };
+    if (diaEnvio && today !== diaEnvio) return { toca: false, motivo: today < diaEnvio ? `Sale el ${diaEnvio} (próximo día hábil).` : `Le tocaba el ${diaEnvio}; la próxima quincena.` };
+  }
   return { toca: true, motivo: '' };
 }
+
+/** La quincena de una fecha: el 1 o el 16 del mes (AAAA-MM-01 / AAAA-MM-16). */
+export const quincenaDe = (today = '') => `${String(today).slice(0, 8)}${Number(String(today).slice(8, 10)) >= 16 ? '16' : '01'}`;
 
 /** Resumen corto de lo que mandaría (vista previa, sin HTML). */
 export function previewSummary({ sellers = [], unassigned = { clients: [], usd: 0 } } = {}) {

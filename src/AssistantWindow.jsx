@@ -5,6 +5,8 @@ import { answerHasGap } from "./assistant-training.mjs";
 import { asksClient, clientCards, clientContext, clientWords } from "./assistant-client.mjs";
 import { isRule, rapypFor, rulesContext } from "./assistant-rapyp.mjs";
 import { asksBusiness, businessContext, businessFacts, businessLines } from "./assistant-business.mjs";
+import { asksMetrics, metricsContext } from "./metricas.mjs";
+import { loadMetricas } from "./metricas-data.js";
 import { argentinaToday, useComprobantes } from "./CustomerBasePanel.jsx";
 import { asksPrice, currentListPrices, priceLine, priceWords, pricesContext } from "./assistant-prices.mjs";
 import { useTeamSharedNotes } from "./hooks/useSharedNotesSync";
@@ -637,12 +639,14 @@ export function AssistantWindow({ supabase, clients = [], workspace = {}, firstN
     const hub = asksProductHub(asked) ? await productHub() : null;
     const hubText = hub ? productHubContext(findInHub(hub.rows, asked)) : "";
     const suppliersText = suppliersContext((await supplierBook()) || [], asked);
+    // 07/12: «cómo venimos», métricas y público objetivo (foto diaria del servidor; sin ella, nada).
+    const metricsText = asksMetrics(asked) ? metricsContext({ ...(await loadMetricas(supabase)), question: asked }) : "";
     // Poliplast App: cada parte lleva su módulo; el servidor saca las que la persona no tiene habilitadas.
     const contextParts = [
       [null, rulesContext({ rules, competitors: competitors || [], rapyp })], [null, routesContext()],
       ["sales", wantsBusiness ? businessContext(business) : ""],
       [null, kryptonContext(kryptonFor(asked))], [null, foamContext(foamFor(asked, techDocs))], [null, sprayContext(sprayFor(asked, techDocs))],
-      ["mercadolibre", mlText], ["productos", opsText], ["productos", hubText], ["compras", suppliersText], ["quoter", pricesContext(pricesNow)],
+      ["mercadolibre", mlText], ["productos", opsText], ["productos", hubText], ["compras", suppliersText], [null, metricsText], ["quoter", pricesContext(pricesNow)],
       ["clients", teamNotesContext(notes)], ["prospecting", learningText], ["clients", clientContext(clientsFound)],
       ["tasks", workspaceContext([...mine, ...agenda])], ["clients", extraContext({ rivals, purchases: purchasesNow, invoices: invoicesNow })],
       [null, buildAiContext({ intent, facts, team: teamNow, result, mlRows: mlNow, taught: withEarlier(taught) })],

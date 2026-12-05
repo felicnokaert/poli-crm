@@ -6,6 +6,10 @@ import { automationPauseAdmin } from '../lib/automation-pause.mjs';
 import { mandarReporte, reporteSiToca } from '../lib/fichero.mjs';
 import { notifyPedido } from '../lib/shopify-orders.mjs';
 import { mandarLogistica } from '../lib/logistica-mail.mjs';
+import { __setCalendarForTests, fixedCalendar } from '../lib/working-day.mjs';
+
+// 5/12: estas pruebas son de días hábiles (los días no hábiles se prueban en test/working-day.test.mjs).
+__setCalendarForTests(fixedCalendar());
 
 const memoryStore = (status = {}, extra = () => []) => ({
   status,

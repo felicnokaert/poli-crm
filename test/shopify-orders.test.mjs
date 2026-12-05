@@ -2,6 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { avisoMail, backfillPedidos, handleShopifyWebhook, pedidoFromWebhook, subscribeWebhooks, verifyShopifyHmac, WEBHOOK_URL } from '../lib/shopify-orders.mjs';
+import { __setCalendarForTests, fixedCalendar } from '../lib/working-day.mjs';
+
+// 5/12: estas pruebas son de días hábiles (los días no hábiles se prueban en test/working-day.test.mjs).
+__setCalendarForTests(fixedCalendar());
 
 const SECRET = 'secreto-app';
 const sign = (body) => createHmac('sha256', SECRET).update(body).digest('base64');

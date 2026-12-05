@@ -239,4 +239,7 @@ export const AREA_SECTIONS = {
   // 07/12: Producción (dosificado, kits, stock, entregas, órdenes) y Sistemas y procesos (conexiones, calidad, mesa).
   produccion: ['carrozados', 'dosificado', 'kits', 'stock-neg', 'entregas', 'alerts-stock', 'orders'],
   sistemas: ['integraciones', 'calidad', 'desk', 'alerts'],
+  // 07/12: Imaginación e ideas (src/mesa-ideas.mjs): matriz de Automatizaciones, lo que propone la mesa y Sistemas,
+  // alertas, tendencias y preguntas de ML, y el gusto de Felipe (lo aprobado y descartado).
+  ideas: ['automatizaciones', 'mesa-ideas', 'gusto', 'alerts', 'tendencias', 'ml-preguntas'],
 };

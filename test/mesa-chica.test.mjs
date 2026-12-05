@@ -17,7 +17,7 @@ const ENV = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 
 const okHttp = async () => ({ ok: true, status: 200, json: async () => [] });
 
 test('cada área tiene 10 especialistas distintos y es un agente de la Mesa', () => {
-  assert.equal(MESA_AREA_IDS.length, 10);
+  assert.equal(MESA_AREA_IDS.length, 11);
   for (const area of MESA_AREA_IDS) {
     assert.ok(AGENT_BY_ID[area], area);
     assert.equal(MESA_AREAS[area].length, 10, area);
@@ -242,7 +242,7 @@ test('pantalla: la Mesa de agentes abre la vista «Mesa chica» sin conexión y 
     fireEvent.click(tab);
     assert.ok(view.container.textContent.includes('Acta del día'));
     assert.ok(view.container.textContent.includes('Sin conexión con la base'));
-    assert.equal(view.container.querySelectorAll('.agent-card').length, 9, 'RRHH no se ve sin saber quién es');
+    assert.equal(view.container.querySelectorAll('.agent-card').length, 10, 'RRHH no se ve sin saber quién es');
     assert.ok(view.container.textContent.includes('Sus 10 especialistas'));
   } finally { cleanup(); }
 });

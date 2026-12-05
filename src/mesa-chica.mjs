@@ -155,6 +155,21 @@ export const MESA_AREAS = {
     sp('integraciones', 'Integraciones', 'Contabilium, Mercado Libre, Shopify, WhatsApp y Gmail: qué está caído o atrasado (Conexiones)', 'integración de sistemas: monitorear cada conexión, causa del corte y cómo se repara'),
     sp('documentacion', 'Documentación y capacitación', 'qué no entiende la gente de la app y qué guía o explicación falta', 'documentación y capacitación: una guía corta por tarea, con el paso a paso y una captura'),
   ],
+  // 07/12 (Felipe: «un ingeniero de imaginación e ideas, siempre al día con las tendencias, que sepa qué podemos
+  // implementar, automatizar o mejorar»). Sin navegar la web: lo que no sale de nuestros datos va marcado
+  // «tendencia general, verificar». Cada idea trae un experimento chico (1 semana) y cómo se mide.
+  ideas: [
+    sp('design-thinking', 'Design thinking (IDEO)', 'un problema real de un cliente o del equipo (preguntas que se repiten, pedidos trabados) visto desde quien lo sufre', 'aplica design thinking de IDEO: empatizar con quien lo vive, definir el problema, idear muchas opciones, prototipar barato y probar con usuarios reales'),
+    sp('disrupcion', 'Innovación disruptiva (Christensen)', 'qué cliente que hoy no atendemos (o atendemos mal) podríamos servir con algo más simple y barato', 'aplica la innovación disruptiva de Clayton Christensen: entrar por abajo o por un no-consumidor con una solución «suficientemente buena», más simple y accesible'),
+    sp('oceano-azul', 'Océano azul', 'qué factor de la competencia podemos eliminar, reducir, aumentar o crear para no pelear solo por precio', 'aplica la estrategia del océano azul (Kim y Mauborgne): matriz eliminar-reducir-aumentar-crear y curva de valor distinta a la de la competencia'),
+    sp('jtbd', 'Jobs-to-be-done', 'qué «trabajo» contrata el cliente cuando compra (aislar un techo, reparar una lancha, armar un colchón) y qué lo frena', 'aplica jobs-to-be-done (Christensen y Ulwick): el trabajo funcional, emocional y social; el cliente no compra el producto, compra el resultado'),
+    sp('scamper', 'SCAMPER y pensamiento lateral (De Bono)', 'algo que ya hacemos (un kit, una pantalla, un proceso) dado vuelta para que rinda más', 'aplica SCAMPER (sustituir, combinar, adaptar, modificar, otro uso, eliminar, reordenar) y el pensamiento lateral de Edward de Bono (provocación y seis sombreros)'),
+    sp('ia-pymes', 'Tendencias de IA y automatización para pymes', 'qué tarea manual del tablero se podría hacer con IA o automatización simple, con una persona que decide', 'tendencias de IA aplicadas a pymes: copilotos, agentes con aprobación humana, lectura de documentos y alertas; lo que no sale de nuestros datos va como «tendencia general, verificar»'),
+    sp('tendencias-mercado', 'Tendencias del mercado', 'poliuretano, construcción, impermeabilización y e-commerce (Mercado Libre, Shopify): qué cambia y qué buscan los clientes', 'análisis de tendencias: búsquedas en alza de Mercado Libre y preguntas que se repiten primero; lo general (eficiencia energética, aislación, reparación, venta online B2B) marcado «tendencia general, verificar»'),
+    sp('benchmark', 'Benchmark de empresas líderes', 'qué hacen bien otras distribuidoras y fabricantes (atención, catálogo, logística, contenido técnico) que podamos copiar barato', 'benchmarking (Camp, Xerox): elegir una práctica de un líder, entender por qué funciona y adaptarla; sin inventar datos de otras empresas: «tendencia general, verificar»'),
+    sp('lean-startup', 'Experimentos baratos (lean startup)', 'cómo probar una idea en una semana con casi nada de plata antes de invertir', 'aplica lean startup (Eric Ries): hipótesis escrita, el experimento más chico posible, una métrica y la decisión (seguir, cambiar o dejar)'),
+    sp('priorizacion', 'Priorización (impacto × esfuerzo × costo)', 'cuáles de las ideas pendientes de la matriz de Automatizaciones conviene hacer primero y cuáles no', 'matriz de Automatizaciones de la app: impacto, facilidad y costo dan el veredicto (automatizar ya, quick win, copiloto IA + humano, no automatizar); lo que envía al cliente o escribe en otro sistema siempre con una persona'),
+  ],
   coach: [
     sp('liderazgo', 'Liderazgo', 'cómo los responsables de cada área pueden acompañar mejor a su gente esta semana', 'liderazgo (Covey): escuchar para entender, delegar resultados, reconocer en concreto; sin nombres ni juicios'),
     sp('proactividad', 'Proactividad', 'qué puede hacer cada área por su cuenta sin esperar que se lo pidan', 'círculo de influencia (Covey): actuar en lo que depende de uno, empezar chico'),
@@ -229,11 +244,21 @@ export const MINUTES_PROMPT = [
   'Escribí el ACTA en primera persona del plural, como CEO: un resumen de 3 líneas (cómo está la empresa hoy y qué es lo más importante);',
   'el TOP 5 para mañana, decidido por vos: qué hacer, de qué área y QUIÉN es el responsable (un rol o una persona del tablero; nunca vacío);',
   'las decisiones que tiene que tomar Felipe (qué y por qué) y los conflictos entre áreas con cómo destrabarlos;',
-  'y UNA pregunta difícil para cada área (ventas, cobranzas, compras, tesorero = Administración y finanzas, marketing, produccion = Producción, sistemas = Sistemas y procesos, coach): la que un buen gerente haría para que el área piense mejor mañana, concreta y con un dato del día.',
+  'y UNA pregunta difícil para cada área (ventas, cobranzas, compras, tesorero = Administración y finanzas, marketing, produccion = Producción, sistemas = Sistemas y procesos, ideas = Imaginación e ideas, coach): la que un buen gerente haría para que el área piense mejor mañana, concreta y con un dato del día.',
   'Sumá en «memoria» lo que la mesa aprendió hoy de la empresa (con fuente y a qué agente le sirve). Solo con lo que está en los datos: nunca inventes números, nombres ni plazos, y nunca juzgues a personas.',
   'Español rioplatense simple y concreto. Nada se envía ni se cambia solo: es una propuesta para Felipe.',
   'Contestá SOLO un JSON: {"resumen":"…","top5":[{"id":"p1","titulo":"…","area":"ventas","quien":"…"}],"para_felipe":["q1"],"decisiones":[{"titulo":"…","areas":["ventas"],"porque":"…"}],"conflictos":[{"tema":"…","areas":["ventas","cobranzas"],"como":"…"}],"preguntas":[{"area":"ventas","pregunta":"…"}],"memoria":[{"agente":"ventas","hecho":"…","fuente":"…"}]}',
 ].join('\n');
+
+// 07/12: Imaginación e ideas. Como mucho 3 ideas por corrida, cada una con experimento chico y cómo se mide.
+export const IDEAS_MODOS = { automatizar: 'Automatizar', copiloto: 'Copiloto IA + humano', 'no-automatizar': 'No automatizar' };
+export const IDEAS_ROLE = [
+  'Sos Imaginación e ideas: el ingeniero de ideas de la empresa, al día con las tendencias. Proponés qué implementar, automatizar o mejorar.',
+  'Cada propuesta es UNA idea: en «titulo» la idea; en «detalle» por qué AHORA (el dato del tablero o la tendencia), el EXPERIMENTO chico para probarla en 1 semana y lo que cuesta, y CÓMO SE MIDE.',
+  'Completá también "experimento", "medida", "modo" (automatizar | copiloto | no-automatizar), "facilidad" (1 a 5) y "costo" (0 gratis, 1 bajo, 2 medio, 3 alto).',
+  'Lo que no sale de nuestros datos (no navegás la web) va marcado «tendencia general, verificar». No repitas lo que ya está en la matriz de Automatizaciones ni lo que Felipe descartó: aprendé de lo que aprobó.',
+  'Lo que envía algo al cliente o escribe en otro sistema es siempre «copiloto» (una persona decide).',
+].join(' ');
 
 // Lo que se le suma al pedido de síntesis de algunas áreas (quién es y qué cuida).
 export const AREA_ROLE = {
@@ -242,6 +267,7 @@ export const AREA_ROLE = {
   ventas: 'Sos el agente de Ventas: tus especialistas aplican los métodos de los mejores vendedores (Girard, Ziglar, Tracy, SPIN, Challenger, Sandler, E-C-E-R-A). Elegí lo que más venda esta semana, con el cliente o la cartera concreta del tablero.',
   produccion: 'Sos Producción: aplicás los métodos de Ford, Toyota, lean, Goldratt, Deming, 5S, SMED y Six Sigma al dosificado (kits fraccionados de poliol, iso y resinas), al depósito y a las entregas. Lo que no sabés de un proceso (por ejemplo carrozados) lo preguntás: nunca lo supongas.',
   sistemas: 'Sos Sistemas y procesos. Cada propuesta es un PEDIDO DE MEJORA que Felipe le puede reenviar a Claude: qué pantalla o proceso, qué dato, qué regla y cómo se prueba (criterio de aceptación). Nunca escribas código ni cambies nada; nunca muestres claves ni secretos.',
+  ideas: IDEAS_ROLE,
   coach: 'Sos el Coach del equipo, para todas las áreas: proponés prácticas, hábitos y formas de trabajar (orden, foco, delegar, acompañar). NUNCA nombres ni juzgues a una persona: hablás de sistemas y de equipos.',
 };
 
@@ -280,13 +306,28 @@ export function parseArea(text = '') {
   return {
     resumen: clip(data.resumen, 500),
     propuestas: (Array.isArray(data.propuestas) ? data.propuestas : [])
-      .map((item) => ({ titulo: clip(item?.titulo, 200), detalle: clip(item?.detalle, 900), quien: clip(item?.quien, 80), impacto: pick(item?.impacto, IMPACT, 'medio'), prioridad: pick(item?.prioridad, PRIORITY, 'media'), urgente: item?.urgente === true }))
+      .map((item) => ({ titulo: clip(item?.titulo, 200), detalle: clip(item?.detalle, 900), quien: clip(item?.quien, 80), impacto: pick(item?.impacto, IMPACT, 'medio'), prioridad: pick(item?.prioridad, PRIORITY, 'media'), urgente: item?.urgente === true, ...ideaFields(item) }))
       .filter((item) => item.titulo.length > 4)
       .slice(0, 3),
     pregunta: clip(typeof data.pregunta === 'string' ? data.pregunta : '', 300),
     respuestasPoli: (Array.isArray(data.respuestas_poli) ? data.respuestas_poli : []).map((row) => ({ id: String(row?.id || ''), respuesta: clip(row?.respuesta, 1500) })).filter((row) => row.id && row.respuesta),
     memoria: cleanFacts(data.memoria, 5),
   };
+}
+
+const clampInt = (value, min, max) => { const n = Math.round(Number(value)); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null; };
+/** Campos opcionales de una idea (área Imaginación e ideas): solo se agregan si vienen. */
+function ideaFields(item = {}) {
+  const out = {};
+  if (item?.experimento) out.experimento = clip(item.experimento, 400);
+  if (item?.medida) out.medida = clip(item.medida, 300);
+  const modo = norm(item?.modo).replace(/ /g, '-');
+  if (IDEAS_MODOS[modo]) out.modo = modo;
+  const facilidad = clampInt(item?.facilidad, 1, 5);
+  if (facilidad !== null && item?.facilidad !== undefined && item?.facilidad !== '') out.facilidad = facilidad;
+  const costo = clampInt(item?.costo, 0, 3);
+  if (costo !== null && item?.costo !== undefined && item?.costo !== '') out.costo = costo;
+  return out;
 }
 
 export function parseDebate(text = '') {
@@ -551,4 +592,4 @@ export function areaComms({ asks = [], items = [], acta = null } = {}) {
 }
 
 /** Organigrama de la mesa: el CEO arriba y las áreas abajo (en este orden). */
-export const MESA_ORG = { ceo: 'lider', areas: ['ventas', 'cobranzas', 'compras', 'tesorero', 'marketing', 'rrhh', 'produccion', 'sistemas', 'coach'] };
+export const MESA_ORG = { ceo: 'lider', areas: ['ventas', 'cobranzas', 'compras', 'tesorero', 'marketing', 'rrhh', 'produccion', 'sistemas', 'ideas', 'coach'] };

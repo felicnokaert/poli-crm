@@ -1,0 +1,248 @@
+// Mesa chica (5/12): especialistas, síntesis, memoria, reunión y lo que se le pasa a Poli. Anthropic SIEMPRE simulado.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  MESA_AREAS, MESA_AREA_IDS, addSpend, canRunMesa, dailyCostEstimate, factsFromResolutions, isRepeated, mesaPoliContext, parseArea,
+  parseMinutes, parseSpecialist, proposalKey, relevantMemory, similarity,
+} from '../src/mesa-chica.mjs';
+import { rrhhSection, salesSection, debtSection } from '../src/mesa-chica-board.mjs';
+import { AGENT_BY_ID } from '../src/agent-desk.mjs';
+import { runArea, runReunion, mesaChicaAdmin, MESA_CRONS } from '../lib/mesa-chica.mjs';
+import { poliSystemAddon, askMesa } from '../lib/poli.mjs';
+import { PG_CRON_ALLOWED } from '../lib/pg-cron-auth.mjs';
+
+const TODAY = '2026-12-05';
+const NOW = Date.parse('2026-12-05T15:00:00Z');
+const ENV = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k', ANTHROPIC_API_KEY: 'sk-test' };
+const okHttp = async () => ({ ok: true, status: 200, json: async () => [] });
+
+test('cada área tiene 10 especialistas distintos y es un agente de la Mesa', () => {
+  assert.equal(MESA_AREA_IDS.length, 8);
+  for (const area of MESA_AREA_IDS) {
+    assert.ok(AGENT_BY_ID[area], area);
+    assert.equal(MESA_AREAS[area].length, 10, area);
+    assert.equal(new Set(MESA_AREAS[area].map((row) => row.id)).size, 10, area);
+  }
+  assert.ok(!MESA_AREA_IDS.includes('asistente'));
+});
+
+test('lee lo que contesta la IA aunque traiga texto alrededor, y sin fuente no guarda memoria', () => {
+  const spec = parseSpecialist('Acá va: {"ideas":[{"titulo":"Llamar a los 8 dormidos","porque":"8 dormidos en el tablero","quien":"Yuliani","impacto":"altísimo"}],"aprendi":[{"hecho":"Sin fuente no vale nada"},{"hecho":"POLIPLAST concentra la deuda","fuente":"saldos del tablero"}]} listo');
+  assert.equal(spec.ideas.length, 1);
+  assert.equal(spec.ideas[0].impacto, 'medio');
+  assert.equal(spec.aprendi.length, 1);
+  assert.equal(parseArea('no es json'), null);
+  const area = parseArea('{"resumen":"ok","propuestas":[{"titulo":"a"},{"titulo":"Uno largo"},{"titulo":"Dos largo"},{"titulo":"Tres largo"},{"titulo":"Cuatro largo"}],"pregunta":"¿Qué?"}');
+  assert.equal(area.propuestas.length, 3);
+  const minutes = parseMinutes('{"resumen":"r","top5":[{"titulo":"x","area":"inventada"}],"decisiones":[{"titulo":"d","areas":["ventas","marte"]}]}');
+  assert.equal(minutes.top5[0].area, 'lider');
+  assert.deepEqual(minutes.decisiones[0].areas, ['ventas']);
+});
+
+test('no repite la misma propuesta escrita distinto', () => {
+  assert.ok(similarity('Llamar a los clientes dormidos de POLIPLAST', 'Llamar clientes dormidos POLIPLAST esta semana') > 0.55);
+  assert.ok(isRepeated('Llamar a los clientes dormidos', ['Llamar clientes dormidos']));
+  assert.ok(!isRepeated('Pedir precio a proveedores de resina', ['Llamar clientes dormidos']));
+  assert.equal(proposalKey('ventas', 'Llamar a los clientes dormidos'), proposalKey('ventas', 'llamar a los CLIENTES dormidos'));
+});
+
+test('tope diario, interruptor y pausa global frenan antes de gastar', () => {
+  const state = { enabled: true, dailyBudget: 5, days: { [TODAY]: 4.98 } };
+  assert.equal(canRunMesa(state, { today: TODAY }), 'tope-diario');
+  assert.equal(canRunMesa({ ...state, days: {} }, { today: TODAY }), '');
+  assert.equal(canRunMesa({ ...state, enabled: false, days: {} }, { today: TODAY }), 'apagada');
+  assert.equal(canRunMesa({ ...state, days: {} }, { today: TODAY, paused: true }), 'pausa-global');
+  assert.equal(canRunMesa({ ...state, days: {} }, { today: TODAY, hasKey: false }), 'falta-clave');
+  const next = addSpend({ days: {}, months: {} }, 0.1234, TODAY);
+  assert.equal(next.days[TODAY], 0.1234);
+  assert.equal(next.months['2026-12'], 0.1234);
+  assert.ok(dailyCostEstimate() <= 5);
+});
+
+test('lo que la gente resolvió pasa a memoria con su fuente; la memoria descarta obsoletos y vencidos', () => {
+  const facts = factsFromResolutions([
+    { agente: 'ventas', tipo: 'propuesta', estado: 'aprobado', titulo: 'Llamar dormidos', resuelto_por: 'felipe@grupopoliplast.com.ar', resuelto_at: '2026-12-04T10:00:00Z' },
+    { agente: 'ventas', tipo: 'pregunta', estado: 'respondido', titulo: '¿Descuento máximo?', respuesta: '5 %', resuelto_por: 'felipe@x', resuelto_at: '2026-12-04T10:00:00Z' },
+  ]);
+  assert.equal(facts.length, 2);
+  assert.match(facts[0].fuente, /felipe el 2026-12-04/);
+  const rows = relevantMemory([
+    { agente: 'ventas', hecho: 'viejo', obsoleto: true, creado: '2026-12-01' },
+    { agente: 'ventas', hecho: 'vencido', vence: '2026-11-01', creado: '2026-10-01' },
+    { agente: 'ventas', hecho: 'vale', creado: '2026-12-02' },
+    { agente: 'compras', hecho: 'otro', creado: '2026-12-02' },
+  ], { agente: 'ventas', today: TODAY });
+  assert.deepEqual(rows.map((row) => row.hecho), ['vale']);
+});
+
+test('tablero: RRHH solo cuenta por sector (sin nombres) y ventas suma en dólares', () => {
+  const text = rrhhSection(
+    [{ id: 1, sector: 'Depósito', estado: 'activo', nombre: 'Juan Pérez' }, { id: 2, sector: 'Ventas', estado: 'activo', nombre: 'Ana' }],
+    [{ legajo_id: 1, desde: '2026-12-01', hasta: '2026-12-10', estado: 'aprobada' }],
+    { today: TODAY },
+  );
+  assert.match(text, /De vacaciones hoy: 1 \(Depósito 1\)/);
+  assert.doesNotMatch(text, /Juan|Ana/);
+  const sales = salesSection([{ company: 'POLIPLAST', tipo: 'FCA', fecha: '2026-12-01', neto: 1000, moneda: '12756', tc: 1500, vendedor: '7', cliente: 'Cliente SA' }], { today: TODAY, names: { 7: 'Yuliani' } });
+  assert.match(sales, /Yuliani: US\$ 1\.000/);
+  assert.match(debtSection([], { today: TODAY }), /Deben: US\$ 0/);
+});
+
+// --- Corrida de un área con base y Anthropic simulados ---
+
+function fakeStore({ state = { enabled: true, dailyBudget: 5 }, existing = [], poliQuestions = [], learn = [], profile = [] } = {}) {
+  const writes = [];
+  let mesa = state;
+  return {
+    writes,
+    get mesa() { return mesa; },
+    async select(path) {
+      if (path.startsWith('crm_system_status') && path.includes('mesa-chica')) return [{ detail: mesa }];
+      if (path.startsWith('agent_profiles')) return profile;
+      if (path.startsWith('agent_memory')) return [];
+      if (path.startsWith('agent_minutes')) return [];
+      if (path.startsWith('contabilium_comprobantes')) return path.includes('offset=0') ? [{ company: 'POLIPLAST', tipo: 'FCA', fecha: '2026-12-01', neto: 1500, moneda: '12756', tc: 1500, vendedor: '7', cliente: 'Cliente SA' }] : [];
+      if (path.startsWith('agent_items') && path.includes('pregunta-poli')) return poliQuestions;
+      if (path.startsWith('agent_items') && path.includes('select=titulo,clave')) return existing;
+      if (path.startsWith('agent_items') && path.includes('estado=in.(aprobado')) return learn;
+      if (path.startsWith('agent_items') && path.includes('tipo=eq.propuesta&clave=like')) return [
+        { id: 'u1', agente: 'ventas', titulo: 'Llamar dormidos', detalle: 'd', prioridad: 'alta' },
+        { id: 'u2', agente: 'cobranzas', titulo: 'Reclamar deuda vieja', detalle: 'd', prioridad: 'media' },
+      ];
+      return [];
+    },
+    async count() { return 0; },
+    async upsert(table, rows) { writes.push({ op: 'upsert', table, rows }); if (table === 'crm_system_status') mesa = rows[0].detail; },
+    async update(table, filter, values) { writes.push({ op: 'update', table, filter, values }); },
+    async insert(table, rows) { writes.push({ op: 'insert', table, rows }); return { conflict: false }; },
+  };
+}
+
+const ALLOWED_TABLES = /^(agent_items|agent_memory|agent_minutes|crm_system_status)/;
+
+test('corrida de Ventas: 10 especialistas baratos + síntesis, propone sin repetir, contesta a Poli y aprende', async () => {
+  const calls = [];
+  const call = async ({ model, system, messages }) => {
+    calls.push({ model, system });
+    if (system.includes('especialista de la «mesa chica»')) return { ok: true, model, text: '{"ideas":[{"titulo":"Llamar a los clientes dormidos","porque":"hay dormidos","quien":"Yuliani","impacto":"alto"}],"aprendi":[]}', usage: { input_tokens: 4000, output_tokens: 500 } };
+    assert.match(messages[0].content, /PREGUNTAS DE POLI/);
+    return { ok: true, model, text: JSON.stringify({ resumen: 'Ventas estable.', propuestas: [
+      { titulo: 'Llamar clientes dormidos', detalle: 'ya estaba', prioridad: 'alta' },
+      { titulo: 'Ofrecer resina a quien compra espuma', detalle: 'venta cruzada: 3 clientes', quien: 'Ezequiel', impacto: 'medio', prioridad: 'media' },
+    ], pregunta: '¿Cuál es el objetivo de diciembre?', respuestas_poli: [{ id: 'q1', respuesta: 'Según el tablero, 3 dormidos.' }], memoria: [{ hecho: 'Diciembre arranca flojo en POLIPLAST', fuente: 'ventas del tablero', confianza: 'media' }] }), usage: { input_tokens: 8000, output_tokens: 1500 } };
+  };
+  const store = fakeStore({
+    existing: [{ titulo: 'Llamar a los clientes dormidos' }],
+    poliQuestions: [{ id: 'q1', titulo: '¿Cuántos dormidos hay?' }],
+    learn: [{ id: 'a1', agente: 'ventas', tipo: 'propuesta', estado: 'aprobado', titulo: 'Subir precios', resuelto_por: 'felipe@x', resuelto_at: '2026-12-04T10:00:00Z', datos: {} }],
+  });
+  const result = await runArea('ventas', ENV, okHttp, { store, call, now: NOW });
+  assert.equal(result.ok, true);
+  assert.equal(calls.filter((row) => row.model === 'claude-haiku-5-5').length, 10);
+  assert.equal(calls.filter((row) => row.model === 'claude-sonnet-5-5').length, 1);
+  assert.equal(result.nuevas, 1, 'la de los dormidos ya estaba propuesta');
+  const items = store.writes.filter((row) => row.table.startsWith('agent_items') && row.op === 'upsert').flatMap((row) => row.rows);
+  assert.ok(items.some((row) => row.tipo === 'propuesta' && /resina/.test(row.titulo) && row.clave.startsWith('mesa:ventas:')));
+  assert.ok(items.some((row) => row.tipo === 'pregunta' && /objetivo/.test(row.titulo)));
+  assert.ok(store.writes.some((row) => row.op === 'update' && row.filter === 'id=eq.q1' && row.values.estado === 'respondido'));
+  assert.ok(store.writes.some((row) => row.op === 'update' && row.filter === 'id=eq.a1' && row.values.datos.mesa_aprendido));
+  const memory = store.writes.filter((row) => row.table.startsWith('agent_memory')).flatMap((row) => row.rows);
+  assert.ok(memory.some((row) => /aprobó/.test(row.fuente)));
+  assert.ok(memory.every((row) => row.fuente && row.agente === 'ventas'));
+  // Solo escribe en sus propias tablas.
+  for (const write of store.writes) assert.match(write.table, ALLOWED_TABLES);
+  assert.ok(store.mesa.days[TODAY] > 0);
+  assert.ok(store.mesa.areas.ventas.especialistas.length === 10);
+});
+
+test('sin síntesis (se cayó), igual quedan las ideas de los especialistas', async () => {
+  const call = async ({ model, system }) => (system.includes('especialista de la')
+    ? { ok: true, model, text: '{"ideas":[{"titulo":"Reclamar la deuda de más de 60 días","porque":"US$ 10.000","impacto":"alto"}]}', usage: {} }
+    : { ok: false, error: 'No llegó a tiempo.' });
+  const store = fakeStore();
+  const result = await runArea('cobranzas', ENV, okHttp, { store, call, now: NOW });
+  assert.equal(result.nuevas, 1);
+  assert.match(result.error, /No llegó/);
+});
+
+test('apagada, en pausa, sin clave o agente apagado: no llama a la IA', async () => {
+  let calls = 0;
+  const call = async () => { calls += 1; return { ok: false }; };
+  assert.equal((await runArea('ventas', ENV, okHttp, { store: fakeStore({ state: { enabled: false } }), call, now: NOW })).skipped, 'apagada');
+  assert.equal((await runArea('ventas', { ...ENV, ANTHROPIC_API_KEY: '' }, okHttp, { store: fakeStore(), call, now: NOW })).skipped, 'falta-clave');
+  assert.equal((await runArea('ventas', ENV, okHttp, { store: fakeStore({ profile: [{ activo: false }] }), call, now: NOW })).skipped, 'area-apagada');
+  const pausedHttp = async (url) => ({ ok: true, status: 200, json: async () => (String(url).includes('automations-pause') ? [{ detail: { paused: true } }] : []) });
+  assert.equal((await runArea('ventas', ENV, pausedHttp, { store: fakeStore(), call, now: NOW })).skipped, 'pausa-global');
+  assert.equal(calls, 0);
+});
+
+test('reunión de la noche: ronda entre áreas (sin RRHH) y acta guardada', async () => {
+  const seen = [];
+  const call = async ({ model, system, messages }) => {
+    seen.push({ model, content: messages[0].content });
+    if (system.includes('reunión de la noche')) return { ok: true, model, text: '{"apoyo":["p1"],"objeta":[],"suma":""}', usage: {} };
+    return { ok: true, model, text: JSON.stringify({ resumen: 'Día movido.', top5: [{ titulo: 'Llamar dormidos', area: 'ventas', quien: 'Yuliani' }], decisiones: [], conflictos: [{ tema: 'Vender a quien debe', areas: ['ventas', 'cobranzas'], como: 'pedir pago antes' }], memoria: [{ agente: 'rrhh', hecho: 'no debería guardarse en el acta', fuente: 'x' }] }), usage: { input_tokens: 10000, output_tokens: 2000 } };
+  };
+  const store = fakeStore();
+  const result = await runReunion(ENV, okHttp, { store, call, now: NOW });
+  assert.equal(result.ok, true);
+  assert.ok(!seen.some((row) => /TU ÁREA: RRHH/.test(row.content)));
+  assert.equal(seen.filter((row) => row.model === 'claude-opus-5-5').length, 1);
+  const minutes = store.writes.find((row) => row.table.startsWith('agent_minutes'));
+  assert.equal(minutes.rows[0].dia, TODAY);
+  assert.equal(minutes.rows[0].acta.conflictos.length, 1);
+  assert.ok(!store.writes.filter((row) => row.table.startsWith('agent_memory')).flatMap((row) => row.rows).some((row) => row.agente === 'rrhh'));
+});
+
+test('Poli recibe el acta solo de las áreas que la persona puede usar; expedición nada', () => {
+  const acta = { dia: TODAY, resumen: 'Resumen general', top5: [{ titulo: 'Cobrar a X', area: 'cobranzas' }, { titulo: 'Llamar dormidos', area: 'ventas' }], decisiones: [], conflictos: [] };
+  const desk = { profiles: {}, answers: [], mesa: { acta, memory: [{ agente: 'ventas', hecho: 'Diciembre flojo', fuente: 'tablero', creado: '2026-12-05' }] } };
+  const seller = { email: 'brenda@grupopoliplast.com.ar', admin: false, role: 'comercial', allows: (module) => module === 'sales', rrhhReaders: [] };
+  const text = poliSystemAddon(['ventas'], desk, { who: seller });
+  assert.match(text, /SIN REVISAR/);
+  assert.match(text, /Llamar dormidos/);
+  assert.doesNotMatch(text, /Cobrar a X/);
+  assert.doesNotMatch(text, /Resumen general/);
+  assert.match(text, /Diciembre flojo/);
+  const floor = { email: 'expedicion@grupopoliplast.com.ar', admin: false, role: 'expedicion', allows: () => true, rrhhReaders: [] };
+  assert.doesNotMatch(poliSystemAddon(['asistente'], desk, { who: floor }), /MESA CHICA/);
+  assert.equal(mesaPoliContext({ acta, allowed: () => false }), '');
+});
+
+test('Poli deja a la mesa lo que no supo (pregunta-poli)', async () => {
+  const sent = [];
+  const http = async (url, options) => { sent.push({ url, body: JSON.parse(options.body) }); return { ok: true, status: 201, json: async () => ({}) }; };
+  assert.equal(await askMesa({ question: '¿Cuánto rinde la resina náutica?', agentId: 'asistente', email: 'brenda@x' }, ENV, http), true);
+  assert.match(sent[0].url, /agent_items$/);
+  assert.equal(sent[0].body[0].tipo, 'pregunta-poli');
+  assert.equal(sent[0].body[0].agente, 'lider');
+});
+
+test('crons registrados y en la lista cerrada de pg_cron; la acción es solo de administradores', async () => {
+  for (const area of MESA_AREA_IDS) {
+    assert.ok(MESA_CRONS[`mesa-chica-${area}`]);
+    assert.ok(PG_CRON_ALLOWED.has(`mesa-chica-${area}`));
+  }
+  assert.ok(PG_CRON_ALLOWED.has('mesa-chica-reunion'));
+  const authenticate = async () => ({ id: 'u', email: 'brenda@grupopoliplast.com.ar' });
+  assert.equal((await mesaChicaAdmin({ body: { op: 'status' } }, ENV, okHttp, { authenticate, isAdmin: () => false })).status, 403);
+  const admin = async () => ({ id: 'u', email: 'yuliani@grupopoliplast.com.ar' });
+  const rrhh = await mesaChicaAdmin({ body: { op: 'run', area: 'rrhh' } }, ENV, okHttp, { authenticate: admin, isAdmin: () => true });
+  assert.equal(rrhh.status, 403);
+});
+
+test('pantalla: la Mesa de agentes abre la vista «Mesa chica» sin conexión y sin RRHH', async () => {
+  const React = (await import('react')).default;
+  const { render, cleanup, fireEvent } = await import('@testing-library/react');
+  const { loadJsxModule } = await import('./helpers/load-jsx.mjs');
+  const { AgentDesk } = await loadJsxModule('src/AgentDesk.jsx');
+  const view = render(React.createElement(AgentDesk, { supabase: null }));
+  try {
+    const tab = [...view.container.querySelectorAll('[role="tab"]')].find((button) => button.textContent === 'Mesa chica');
+    fireEvent.click(tab);
+    assert.ok(view.container.textContent.includes('Acta del día'));
+    assert.ok(view.container.textContent.includes('Sin conexión con la base'));
+    assert.equal(view.container.querySelectorAll('.agent-card').length, 7, 'RRHH no se ve sin saber quién es');
+    assert.ok(view.container.textContent.includes('Sus 10 especialistas'));
+  } finally { cleanup(); }
+});

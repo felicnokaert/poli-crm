@@ -28,7 +28,7 @@ export function diasDelMes(mes, { feriadosLista = [], hoy = '' } = {}) {
     const iso = `${mes}-${String(i + 1).padStart(2, '0')}`;
     const dow = new Date(Date.UTC(y, m - 1, i + 1)).getUTCDay();
     const f = fer.get(iso);
-    const feriado = f && !/empresa/.test(f.tipo || '') ? (f.nombre || 'Feriado') : '';
+    const feriado = f && !/empresa|puente/.test(f.tipo || '') ? (f.nombre || 'Feriado') : ''; // el puente cuenta como hábil: no se pinta
     return { iso, dia: i + 1, dow, letra: DIAS_CORTOS[dow], domingo: dow === 0, sabado: dow === 6, feriado, puente: Boolean(f && /puente/.test(f.tipo || '')), hoy: iso === hoy };
   });
 }

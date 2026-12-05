@@ -3717,7 +3717,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
   .ger-bars i, .ger-bars.is-loading i, .ger-skel { animation: none; }
 }
 /* 03/12 (Felipe): Equipo → Fichero */
-.fichero { display: grid; gap: 12px; }
+.fichero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
 .fichero-cabeza .panel-head { align-items: flex-start; gap: 8px; flex-wrap: wrap; }
 .fichero-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 8px; margin-top: 8px; }
 .fichero-kpis > div { display: grid; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--color-bg-soft); }
@@ -3778,7 +3778,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .full-plan-tabla .stock-full-estado.info { color: var(--color-blue-mid); }
 .full-plan-tabla tr.fila-alta td:first-child, .full-plan-tabla tr.fila-media td:first-child { padding-left: 10px; }
 /* 03/12 RRHH (Administración → RRHH): legajos, organigrama, vacaciones, indumentaria. Color por área con --tone. */
-.rrhh { display: grid; gap: 14px; min-width: 0; }
+.rrhh { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
 .rrhh .tone-dir { --tone: #1f2937; }
 .rrhh .tone-ventas { --tone: #c81e25; }
 .rrhh .tone-mkt { --tone: #7c3aed; }
@@ -4713,6 +4713,8 @@ a.cobros-link { text-decoration: none; }
 .rrhh-cal2 .rrhh-cal-nav { flex-wrap: wrap; }
 .rrhh-grid, .rrhh-cal-legend { --c: #0f766e; }
 .rrhh-cal-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-left: auto; }
+.rrhh-cal-tools .secondary.small { font-size: var(--fs-sm); padding: 4px 10px; min-height: 32px; }
+.rrhh-cal2, .rrhh-grid-wrap, .rrhh-vac { min-width: 0; max-width: 100%; }
 .rrhh-grid-wrap { overflow-x: auto; border: 1px solid var(--color-border-light); border-radius: var(--radius-md); background: var(--color-panel-bg); }
 .rrhh-grid { border-collapse: separate; border-spacing: 0; font-size: 12px; min-width: 100%; }
 .rrhh-grid th, .rrhh-grid td { padding: 0; text-align: center; border-bottom: 1px solid var(--color-border-light); }

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
 import { arToday } from "./ar-date.mjs";
+import { readPages } from "./read-pages.mjs";
 import { useFeriados } from "./rrhh-data.js";
 import { MESES as MESES_CAL, diasDelMes, moverMes } from "./rrhh-calendario.mjs";
 import { FICHERO_PLANILLA_URL, REGLAS_FICHERO, avisosTexto, lugarTexto, reglasLimpias, reporteDia, resumenMes, tableroFichero, textoHoras } from "./fichero.mjs";
@@ -47,8 +48,10 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null }) {
 
   const leer = useCallback(async () => {
     if (demo || !supabase?.from) return;
-    const desde = "2026-01-01"; // todo lo copiado (el resumen se filtra por mes)
-    const { data, error: e } = await supabase.from("equipo_fichajes").select("id,fecha,hora,at,usuario_id,nombre,tipo,deposito,distancia_m,precision_m").gte("fecha", desde).order("at").limit(10000);
+    const desde = "2026-01-01"; // todo lo copiado (el calendario se filtra por mes)
+    // 5/12 (QA): la base entrega hasta 1.000 filas por pedido; ya hay más, así que se lee de a páginas (antes faltaban los días nuevos).
+    let data = null; let e = null;
+    try { data = await readPages(() => supabase.from("equipo_fichajes").select("id,fecha,hora,at,usuario_id,nombre,tipo,deposito,distancia_m,precision_m").gte("fecha", desde).order("at").order("id")); } catch (caught) { e = caught; }
     if (e) { setError(/equipo_fichajes|does not exist|schema cache/i.test(e.message) ? "Falta aplicar la migración del Fichero (20261203_equipo_fichajes.sql)." : e.message); setFilas([]); return; }
     setFilas(data || []); setAhora(Date.now());
   }, [supabase, demo]);
@@ -210,7 +213,7 @@ function CalendarioFichero({ resumen, mes, setMes, meses, reglas, hoy, feriadosL
                       const sel = celda && celda.id === p.id && celda.fecha === d.iso ? " sel" : "";
                       const base = `${d.domingo ? "dom" : ""}${d.feriado ? " fer" : ""}${d.hoy ? " hoy" : ""}`;
                       if (dia) return <td key={d.iso} className={`${base} fl ${colorDia(dia)}${sel}`} title={`${fechaCorta(d.iso)}: ${dia.entrada || "—"} a ${dia.salida || "—"}`} onClick={() => setCelda({ id: p.id, fecha: d.iso })}>{(dia.entrada || "··").slice(0, 5)}</td>;
-                      const falta = !d.domingo && !d.feriado && d.iso < hoy;
+                      const falta = !d.domingo && !d.sabado && !d.feriado && d.iso < hoy; // sábado: se trabaja poco, no se marca falta
                       return <td key={d.iso} className={`${base}${falta ? " fl-falta" : ""}`} title={falta ? "No fichó" : d.feriado || undefined}>{falta ? "—" : ""}</td>;
                     })}
                   </tr>

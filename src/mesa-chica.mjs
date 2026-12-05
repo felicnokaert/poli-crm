@@ -86,7 +86,8 @@ export const MESA_AREAS = {
     sp('se-termina', 'Lo que se termina', 'productos con poco stock y alertas de reposición', 'gestión de inventarios: punto de pedido = consumo × plazo + stock de seguridad'),
     sp('atrasadas', 'Órdenes atrasadas', 'órdenes de compra con fecha de llegada vencida', 'seguimiento de proveedores: fecha comprometida, aviso y plan B'),
     sp('ingeniero-materiales', 'Ingeniero de materiales', 'equivalencias técnicas entre proveedores para no depender de uno solo (que el reemplazo rinda igual)', 'ingeniería de materiales: comparar especificaciones de ficha, no solo precio'),
-    sp('importacion', 'Importación', 'lo que viene de afuera y sus plazos', 'comercio exterior: costo puesto en depósito y plazos reales'),
+    // 07/12 (Felipe: «el agente comprador va a saber por dónde es mejor comprar»; Juan compra y COMARG compra por Alibaba).
+    sp('sourcing', 'Dónde comprar e importar', 'qué conviene comprar afuera (Alibaba, 1688, fabricantes) o en Argentina, con plazos reales', 'sourcing internacional: proveedor verificado con años y Trade Assurance, reseñas y tasa de respuesta, muestra antes del pedido, MOQ, Incoterm y costo puesto en depósito (flete, seguro, derechos, tasa, despachante e IVA) contra el precio local; nunca contactar a un proveedor sin OK'),
     sp('costos', 'Costos', 'costos que subieron y su efecto en el precio', 'costos industriales: impacto del costo en el margen por producto'),
     sp('pagos', 'Pago a proveedores', 'órdenes recibidas sin pagar o pagadas sin recibir', 'administración de compras: orden, recepción y factura tienen que coincidir'),
     sp('stock-muerto', 'Stock quieto', 'lo que no se mueve y ocupa lugar', 'gestión de inventarios: rotación y plata inmovilizada'),
@@ -276,6 +277,7 @@ export const AREA_ROLE = {
   ventas: 'Sos el agente de Ventas: tus especialistas aplican los métodos de los mejores vendedores (Girard, Ziglar, Tracy, SPIN, Challenger, Sandler, E-C-E-R-A). Elegí lo que más venda esta semana, con el cliente o la cartera concreta del tablero.',
   produccion: 'Sos Producción: aplicás los métodos de Ford, Toyota, lean, Goldratt, Deming, 5S, SMED y Six Sigma al dosificado (kits fraccionados de poliol, iso y resinas), al depósito y a las entregas. Lo que no sabés de un proceso (por ejemplo carrozados) lo preguntás: nunca lo supongas.',
   sistemas: 'Sos Sistemas y procesos. Cada propuesta es un PEDIDO DE MEJORA que Felipe le puede reenviar a Claude: qué pantalla o proceso, qué dato, qué regla y cómo se prueba (criterio de aceptación). Nunca escribas código ni cambies nada; nunca muestres claves ni secretos.',
+  compras: 'Sos Compras. Para cada compra importante comparás comprar en Argentina contra importar (Alibaba, 1688 o el fabricante): proveedor verificado y con años, reseñas, Trade Assurance, muestra antes del pedido grande, mínimo de compra, Incoterm y costo puesto en depósito. Sin datos reales del proveedor, decí qué hay que averiguar; nunca inventes precios ni proveedores y nunca propongas contactar a nadie sin el OK de Felipe o Juan.',
   ideas: IDEAS_ROLE,
   marketing: MARKETING_ROLE,
   coach: 'Sos el Coach del equipo, para todas las áreas: proponés prácticas, hábitos y formas de trabajar (orden, foco, delegar, acompañar). NUNCA nombres ni juzgues a una persona: hablás de sistemas y de equipos.',

@@ -16,6 +16,8 @@ export const MAIL_ALERTS = [
   { id: 'logistica', name: 'Logística (cortes, reportes y alertas)', description: 'Cortes de 8/10/12, reporte diario, resúmenes y avisos de cambios que manda la app de conteo.', para: ['diegoraul@grupopoliplast.com.ar'], env: 'LOGISTICA_MAIL_PARA', activo: true },
   { id: 'devoluciones', name: 'Devoluciones para revisar', description: 'Devoluciones de Mercado Libre que Logística marcó «revisar».', para: ['yuliani@grupopoliplast.com.ar', 'brenda@grupopoliplast.com.ar'], env: 'DEVOLUCIONES_AVISO_TO', activo: true },
   { id: 'shopify-pedidos', name: 'Pedido nuevo de Shopify', description: 'Un mail por cada pedido que entra a la tienda (si entra un sábado, domingo o feriado, sale el próximo día hábil a las 8).', para: ['brenda@grupopoliplast.com.ar', 'info@grupopoliplast.com.ar'], env: 'SHOPIFY_AVISO_TO', activo: true },
+  { id: 'cierre-mostrador', name: 'Rendición de caja Mostrador MdP', description: 'Al guardar el cierre de las cajas del Mostrador (o a las 17:30 si nadie lo guardó): billetes, saldo del sistema por caja y diferencia, con el Excel adjunto. Días hábiles, una vez por día.', para: ['juan@grupopoliplast.com.ar', 'david@grupopoliplast.com.ar', 'karen@grupopoliplast.com.ar'], activo: true, prueba: true },
+  { id: 'tenencias-semanal', name: 'Informes de tesorería de los lunes', description: 'Tenencias y cheques por vencimiento, saldos P8 (Poliocho / Promo) y saldo de MAS TIN (Benosilio y SRL). El lunes a la mañana o, si es feriado, el primer día hábil de la semana. Se ven también en Gerencia → Administración → Tesorería.', para: ['felipe@grupopoliplast.com.ar', 'yuliani@grupopoliplast.com.ar'], activo: true },
   { id: 'deudas-copia', name: 'Copia del aviso de deudas', description: 'El aviso quincenal de deudas va a cada comercial; acá se elige quién recibe una copia (administración).', para: [], activo: false },
 ];
 
@@ -81,6 +83,6 @@ export function alertsView(stored = {}, defaults = {}) {
   const config = cleanStored(stored);
   return MAIL_ALERTS.map((alert) => {
     const resolved = resolveRecipients(alert.id, stored, defaults[alert.id] || {});
-    return { id: alert.id, name: alert.name, description: alert.description, activo: resolved.activo, para: resolved.para, configurado: resolved.configurado, por: config[alert.id]?.por || '', at: config[alert.id]?.at || '', porDefecto: defaults[alert.id]?.fallback != null ? splitMails(defaults[alert.id].fallback) : [...alert.para] };
+    return { id: alert.id, name: alert.name, description: alert.description, prueba: alert.prueba === true, activo: resolved.activo, para: resolved.para, configurado: resolved.configurado, por: config[alert.id]?.por || '', at: config[alert.id]?.at || '', porDefecto: defaults[alert.id]?.fallback != null ? splitMails(defaults[alert.id].fallback) : [...alert.para] };
   });
 }

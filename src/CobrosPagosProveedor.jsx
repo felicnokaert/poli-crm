@@ -113,7 +113,7 @@ export default function CobrosPagosProveedor({ db, client, user, cajas = [], mes
       <Aviso aviso={aviso} />
       {datos.error ? <p className="recibos-error">No se pudo leer: {datos.error}</p> : (datos.data?.pagos || []).length > 0 && (
         <div className="table-scroll"><table className="billing-table">
-          <thead><tr><th>N°</th><th>Fecha</th><th>Proveedor</th><th>Forma</th><th>Órdenes</th><th className="num">Neto</th><th /></tr></thead>
+          <thead><tr><th scope="col">N°</th><th scope="col">Fecha</th><th scope="col">Proveedor</th><th scope="col">Forma</th><th scope="col">Órdenes</th><th scope="col" className="num">Neto</th><th scope="col"><span className="visually-hidden">Acciones</span></th></tr></thead>
           <tbody>{datos.data.pagos.map((pago) => (
             <tr key={pago.id} className={pago.anulada ? "is-anulado" : ""}>
               <td data-label="N°">{pago.numero}</td>

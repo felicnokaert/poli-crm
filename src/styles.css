@@ -5090,3 +5090,32 @@ a.ml-q-go:hover .ml-q-open { text-decoration: underline; }
 .mesa-org-areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 8px; }
 .mesa-comms { color: var(--color-text-gray); }
 .mesa-comms-help li { font-size: 0.9em; }
+
+/* ── Revisión Administración (7/12): letra mínima, contraste, columnas parejas ── */
+/* `<small>` sin clase quedaba en 11,7 px en Facturación, Cobros, Controles y Tesorería. */
+:is(.billing, .recibos-nativo, .gerencia-tesoreria, .purchasing, .rrhh) small:not([class]) { font-size: max(12px, .85em); }
+/* Editor de PDF: los rótulos de la cinta («Archivo», «Ver»…) estaban en 11 px. */
+.pdfed-rgroup-title, .pdfed-page-num, .pdfed-props-kicker { font-size: 12px; }
+@media (max-width: 760px) { .pdfed-rb { font-size: 12px; } }
+.purchase-chip { font-size: 12px; }
+/* Organigrama: «Vertical/Horizontal» elegido, blanco sobre rojo daba 4,4:1. */
+.org-orient button.selected { background: var(--brand-red-dark, #c9151c); }
+/* Compras: la pestaña elegida en rojo sobre blanco daba 4,4:1 (pide 4,5). */
+.purchase-view.selected { color: var(--brand-red-dark, #c9151c); border-color: var(--brand-red-dark, #c9151c); }
+/* Cobros → Hoy: el ícono y el número de la etiqueta se partían en dos renglones. */
+.cobros-hoy-cabeza .purchasing-chip { white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; flex: none; }
+/* Saldos: la columna del importe cambiaba de ancho en cada fila y la del medio quedaba torcida. */
+@media (min-width: 761px) {
+  .balance-row { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 11em 18px; }
+  /* Tesorería: las tablas de cada grupo con las mismas columnas (antes cada una se acomodaba sola). */
+  .tes-table { table-layout: fixed; width: 100%; }
+  .tes-table th:nth-child(1) { width: 46%; }
+  .tes-table th:nth-child(2) { width: 14%; }
+  .tes-table th:nth-child(3) { width: 18%; }
+}
+/* Tesorería en el celular: nombre de la caja y «todavía no está creada» juntos, a la derecha. */
+.tes-caja-nombre { min-width: 0; }
+@media (max-width: 760px) { .tes-caja-nombre { text-align: right; } }
+/* Tesorería: «Para revisar hoy» ahora va arriba, pegado a lo disponible. */
+.gerencia-tesoreria .tes-revisar { margin: 14px 0 4px; padding: 12px 14px; border: 1px solid var(--color-border, #e3e3e5); border-radius: 12px; }
+/* ── fin revisión Administración ── */

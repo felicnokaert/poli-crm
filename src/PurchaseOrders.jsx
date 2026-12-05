@@ -11,6 +11,7 @@ import { normCode } from "./quote-stock.mjs";
 import ReadSupplierDoc from "./ReadSupplierDoc.jsx";
 import CompareInvoice from "./CompareInvoice.jsx";
 import { ClientMemory } from "./ClientMemory.jsx";
+import { useDialogFocus } from "./use-dialog-focus.js";
 
 const qty = (value) => new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 }).format(Number(value) || 0);
 const money = (value, currency) => (currency === "ARS" ? `$ ${Math.round(Number(value) || 0).toLocaleString("es-AR")}` : `USD ${(Number(value) || 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
@@ -270,7 +271,7 @@ function OrderDetail({ invoiceFlag = null, onInvoiceEvent = null, canCompare = t
       <h4>Productos</h4>
       {items.length === 0 ? <p className="muted small">Sumá los productos de la orden.</p> : (
         <div className="table-scroll"><table className="billing-table">
-          <thead><tr><th>Producto</th><th className="num">Pedido</th><th>Unidad</th>{costsVisible && <th className="num">Costo c/u</th>}<th className="num">Recibido</th><th></th></tr></thead>
+          <thead><tr><th scope="col">Producto</th><th scope="col" className="num">Pedido</th><th scope="col">Unidad</th>{costsVisible && <th scope="col" className="num">Costo c/u</th>}<th scope="col" className="num">Recibido</th><th scope="col"><span className="visually-hidden">Elegir</span></th></tr></thead>
           <tbody>{items.map((item) => (
             <tr key={item.id}>
               <td data-label="Producto"><strong>{item.name || item.sku}</strong>{item.sku ? <><br /><span className="muted small">{item.sku}</span></> : null}{item.added_to_count ? <><br /><span className="purchasing-chip is-ok">Sumado al conteo</span></> : null}</td>
@@ -315,6 +316,7 @@ function ReceiveDialog({ supabase, who, order, items, onClose, onDone }) {
   const [countAmounts, setCountAmounts] = useState({});
   const [latest, setLatest] = useState(null);
   const [busy, setBusy] = useState(false);
+  const dialogRef = useDialogFocus(true, () => { if (!busy) onClose(); });
   const [error, setError] = useState("");
   useEffect(() => { if (canCount) loadLatestCounts(order.depot).then(setLatest).catch(() => setLatest([])); }, [order.depot, canCount]);
   const lastOf = (sku) => (latest || []).find((row) => normCode(row.sku) === normCode(sku)) || null;
@@ -332,11 +334,11 @@ function ReceiveDialog({ supabase, who, order, items, onClose, onDone }) {
   };
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Recibir mercadería">
-      <div className="modal purchase-receive">
+      <div className="modal purchase-receive" ref={dialogRef}>
         <div className="purchase-head"><h3>Recibir mercadería · {order.supplier || order.number}</h3><button type="button" className="ghost" onClick={onClose} aria-label="Cerrar"><X size={18} /></button></div>
         <p className="muted small">Poné lo que llegó ahora (si falta algo, queda «Recibida en parte»).</p>
         <div className="table-scroll"><table className="billing-table">
-          <thead><tr><th>Producto</th><th className="num">Llegó</th>{toCount && <th className="num">Suma al conteo</th>}</tr></thead>
+          <thead><tr><th scope="col">Producto</th><th scope="col" className="num">Llegó</th>{toCount && <th scope="col" className="num">Suma al conteo</th>}</tr></thead>
           <tbody>{pendingItems.map((item) => {
             const last = lastOf(item.sku);
             const differentUnit = last && last.unit && item.unit && plain(last.unit) !== plain(item.unit);

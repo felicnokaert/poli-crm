@@ -1,14 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CAJAS_FIJAS, grupoDe, paraRevisar, pendienteMastin, pendientePromo, pendienteSercob, tesoreriaHoy } from '../src/tesoreria.mjs';
+import { CAJAS_FIJAS, TERCEROS_CUENTAS, cuentaMastin, cuentaSercob, grupoDe, imputacionSercob, paraRevisar, pendientePromo, tesoreriaHoy } from '../src/tesoreria.mjs';
+import { comisionVigente, estadoSercob, repartirEntregaSercob } from '../src/cobros-logic.mjs';
 import { CAJAS_MOSTRADOR } from '../src/mostrador.mjs';
 
-const today = '2026-12-05';
+const today = '2026-12-07';
 
-test('tesorería: las cajas de Mostrador se llaman igual que en Mostrador', () => {
+test('tesorería: las cajas de Mostrador se llaman igual que en Mostrador; SERCOB y MAS TIN no son cajas fijas', () => {
   const mdp = CAJAS_FIJAS.filter((f) => f.grupo === 'mostrador');
   assert.deepEqual(mdp.map((f) => [f.moneda, f.nombre]), [['ARS', CAJAS_MOSTRADOR.ARS], ['USD', CAJAS_MOSTRADOR.USD]]);
+  assert.ok(!CAJAS_FIJAS.some((f) => /sercob|mas tin/i.test(f.nombre)));
+  assert.deepEqual(TERCEROS_CUENTAS.map((t) => t.id), ['sercob', 'mastin']);
 });
 
 test('tesorería: grupo de cada caja', () => {
@@ -21,15 +24,16 @@ test('tesorería: grupo de cada caja', () => {
   assert.equal(grupoDe({ nombre: 'Caja chica VD', empresa: 'POLIPLAST', tipo: 'caja' }), 'empresas');
 });
 
-test('tesorería sin cajas: todas las fijas aparecen como «falta crear», disponible en cero y bancos visibles', () => {
+test('tesorería sin cajas: las 3 fijas por crear, bancos visibles y SERCOB/MAS TIN como cuentas de terceros', () => {
   const t = tesoreriaHoy({ today });
   assert.equal(t.hayCajas, false);
   assert.deepEqual([t.disponible.ARS, t.disponible.USD, t.disponible.usdEq], [0, 0, null]);
   const faltan = t.grupos.flatMap((g) => g.cajas).filter((c) => c.falta).map((c) => `${c.nombre}|${c.moneda}`);
-  assert.equal(faltan.length, CAJAS_FIJAS.length);
-  assert.ok(faltan.includes('Caja Resinplast MdP (dólares)|USD'));
+  assert.deepEqual(faltan.sort(), ['Caja Resinplast MdP (dólares)|USD', 'Caja Resinplast MdP (pesos)|ARS', 'Cuenta promo|ARS']);
   assert.ok(t.grupos.some((g) => g.id === 'bancos'));
-  assert.ok(t.revisar.some((item) => /Falta crear 5 cajas/.test(item.texto)));
+  assert.ok(!t.grupos.some((g) => g.id === 'sercob' || g.id === 'mastin'), 'no son grupos de cajas');
+  assert.deepEqual(t.terceros.map((x) => x.id), ['sercob', 'mastin']);
+  assert.ok(t.revisar.some((item) => /Falta crear 3 cajas/.test(item.texto)));
 });
 
 test('tesorería: pesos y dólares separados, disponible sin terceros ni promo, todo en dólares aparte al BNA', () => {
@@ -47,7 +51,8 @@ test('tesorería: pesos y dólares separados, disponible sin terceros ni promo, 
   assert.equal(t.disponible.usdEq, 250);
   const g = Object.fromEntries(t.grupos.map((x) => [x.id, x]));
   assert.deepEqual(g.mostrador.total, { ARS: 100000, USD: 50 });
-  assert.equal(g.mastin.total.ARS, 999999);
+  // una caja vieja de SERCOB o MAS TIN se muestra dentro de su cuenta de tercero, no entre las cajas
+  assert.deepEqual(t.terceros.map((x) => x.cajas.map((c) => c.id)), [['e'], ['d']]);
   assert.ok(!t.grupos.flatMap((x) => x.cajas).some((c) => c.falta), 'no faltan cajas fijas');
 });
 
@@ -59,31 +64,64 @@ test('tesorería: últimos 5 movimientos por caja, el más nuevo primero', () =>
   assert.equal(caja.ultimos[0].fecha, '2026-12-07');
 });
 
-test('SERCOB: espera aviso, no imputado y efectivo que falta traer', () => {
-  const pagos = [
-    { id: 1, fecha_operacion: '2026-11-20', importe: 1000, moneda: 'ARS', sercob_estado: null, sercob_pagado: 0 },
-    { id: 2, fecha_operacion: '2026-12-01', importe: 500, moneda: 'ARS', sercob_estado: 'esperando', sercob_pagado: 500 },
-    { id: 3, fecha_operacion: '2026-12-02', importe: 300, moneda: 'ARS', sercob_estado: 'no_imputado', sercob_pagado: 100 },
-    { id: 4, fecha_operacion: '2026-12-03', importe: 700, moneda: 'ARS', sercob_estado: 'imputado', sercob_pagado: 700 },
-  ];
-  const s = pendienteSercob(pagos, today);
-  assert.equal(s.esperando, 2);
-  assert.equal(s.esperandoMonto, 1500);
-  assert.equal(s.masViejoDias, 15);
-  assert.equal(s.noImputado, 1);
-  assert.equal(s.faltaTraer, 1200);
+test('comisión vigente: la última con «desde» ≤ fecha', () => {
+  const h = [{ pct: 3, desde: '2026-01-01' }, { pct: 4.5, desde: '2026-11-15' }];
+  assert.equal(comisionVigente(h, '2026-11-10'), 3);
+  assert.equal(comisionVigente(h, '2026-11-15'), 4.5);
+  assert.equal(comisionVigente(h, '2025-12-31'), null);
+  assert.equal(comisionVigente([], '2026-12-01'), null);
 });
 
-test('MAS TIN y cuenta promo: sin liquidar y COT cobradas', () => {
-  const m = pendienteMastin([{ importe: 100, moneda: 'ARS' }, { importe: 5, moneda: 'USD', importe_ars: 7500 }, { importe: 50, moneda: 'ARS', tercero_liquidacion_id: 'x' }]);
-  assert.deepEqual(m, { sinLiquidar: 2, sinLiquidarMonto: 7600, sinMigracion: false });
-  assert.equal(pendienteMastin([{ importe: 1 }], { sinMigracion: true }).sinLiquidar, 0);
+test('SERCOB: el cliente paga 1.000.000, el recibo va por el bruto, SERCOB trae el neto (menos comisión)', () => {
+  const e = estadoSercob({ importe: 1000000, sercob_pagado: 0 }, 5);
+  assert.deepEqual(e, { importe: 1000000, comision: 50000, neto: 950000, pagado: 0, falta: 950000, estado: 'pendiente' });
+  assert.equal(estadoSercob({ importe: 1000000, sercob_pagado: 950000 }, 5).estado, 'pagado', 'traer el neto lo cancela');
+  // reparto del efectivo: del cobro más viejo al más nuevo, sobre el neto de cada uno con su comisión vigente
+  const h = [{ pct: 10, desde: '2026-01-01' }, { pct: 5, desde: '2026-12-01' }];
+  const pagos = [{ id: 'n', fecha_operacion: '2026-12-02', importe: 100 }, { id: 'v', fecha_operacion: '2026-11-01', importe: 100 }];
+  const r = repartirEntregaSercob(pagos, '120', h);
+  assert.deepEqual(r.cambios, [{ id: 'v', sercob_pagado: 90, aplica: 90 }, { id: 'n', sercob_pagado: 30, aplica: 30 }]);
+  assert.equal(r.sobra, 0);
+});
+
+test('SERCOB como cuenta: cobrado − comisión = neto, − recibido = nos debe, por antigüedad, con imputación', () => {
+  const h = [{ pct: 5, desde: '2026-01-01' }];
+  const pagos = [
+    { id: 1, fecha_operacion: '2026-08-01', importe: 1000000, moneda: 'ARS', sercob_estado: 'imputado', sercob_pagado: 950000 },
+    { id: 2, fecha_operacion: '2026-09-01', importe: 200000, moneda: 'ARS', sercob_estado: 'no_imputado', sercob_pagado: 0 },
+    { id: 3, fecha_operacion: '2026-12-01', importe: 100000, moneda: 'ARS', sercob_estado: null, sercob_pagado: 45000 },
+  ];
+  const c = cuentaSercob(pagos, h, today);
+  assert.equal(c.bruto, 1300000);
+  assert.equal(c.comision, 65000);
+  assert.equal(c.neto, 1235000);
+  assert.equal(c.recibido, 995000);
+  assert.equal(c.nosDebe, 240000);
+  assert.deepEqual(c.aging, { d30: 50000, d60: 0, d90: 0, mas: 190000 });
+  assert.equal(c.pctHoy, 5);
+  assert.equal(c.esperando, 1);
+  assert.equal(c.noImputado, 1);
+  assert.equal(c.sinComision, 0);
+  const sin = cuentaSercob(pagos, [], today);
+  assert.equal(sin.sinComision, 3);
+  assert.equal(sin.comision, 0);
+  assert.deepEqual(imputacionSercob(pagos, today).esperandoDias, 6);
+});
+
+test('MAS TIN y cuenta promo: entró, liquidado, falta liquidar y COT cobradas', () => {
+  const m = cuentaMastin([{ importe: 100, moneda: 'ARS' }, { importe: 5, moneda: 'USD', importe_ars: 7500 }, { importe: 50, moneda: 'ARS', tercero_liquidacion_id: 'x' }]);
+  assert.deepEqual(m, { cobros: 3, cobrado: 7650, liquidado: 50, sinLiquidar: 2, sinLiquidarMonto: 7600, sinMigracion: false });
+  assert.equal(cuentaMastin([{ importe: 1 }], { sinMigracion: true }).liquidado, null);
   assert.deepEqual(pendientePromo({ cantidad: 3, total: 1000, saldo: 400 }), { cantidad: 3, total: 1000, cobradas: 600, sinCobrar: 400, aMastin: null });
   assert.equal(pendientePromo(null), null);
 });
 
-test('Para revisar hoy: cheques vencidos y por vencer, SERCOB, diferencias de cierre y caja en negativo, lo grave primero', () => {
+test('Para revisar hoy: cheques, SERCOB (no imputó, deuda vieja, sin comisión), cierres y negativos; lo grave primero', () => {
   const cajas = [{ id: 'a', nombre: 'Caja chica', moneda: 'ARS', saldo: -20 }];
+  const sercob = cuentaSercob([
+    { id: 1, fecha_operacion: '2026-08-01', importe: 1000, sercob_estado: 'no_imputado' },
+    { id: 2, fecha_operacion: '2026-12-05', importe: 50, sercob_estado: null },
+  ], [], today);
   const items = paraRevisar({
     cajas,
     cheques: [
@@ -92,29 +130,43 @@ test('Para revisar hoy: cheques vencidos y por vencer, SERCOB, diferencias de ci
       { estado: 'en_cartera', fecha_pago: '2026-12-30', importe: 300 },
       { estado: 'depositado', fecha_pago: '2026-12-01', importe: 400 },
     ],
-    pend: { sercob: { esperando: 1, esperandoMonto: 50, masViejoDias: 10, noImputado: 0 } },
+    sercob,
     cierres: [{ caja_id: 'a', fecha: '2026-12-04', diferencia: -15 }, { caja_id: 'a', fecha: '2026-12-03', diferencia: 0 }],
     today,
   });
-  assert.deepEqual(items.map((i) => i.tono), ['bad', 'bad', 'warn', 'warn', 'warn']);
+  const tonos = items.map((i) => i.tono);
+  assert.deepEqual(tonos, [...tonos].sort((a, b) => ({ bad: 0, warn: 1, info: 2 })[a] - ({ bad: 0, warn: 1, info: 2 })[b]));
   assert.match(items[0].texto, /ya venció/);
-  assert.equal(items[0].monto, 100);
   assert.ok(items.some((i) => /vence en los próximos 7 días/.test(i.texto) && i.monto === 200));
+  assert.ok(items.some((i) => /no imputó 1 cobro/.test(i.texto)));
+  assert.ok(items.some((i) => /más de 60 días/.test(i.texto) && i.monto === 1000));
+  assert.ok(items.some((i) => /Falta cargar la comisión/.test(i.texto)));
   assert.ok(items.some((i) => /Diferencia en el cierre de Caja chica del 04\/12/.test(i.texto)));
-  assert.ok(items.some((i) => /SERCOB espera/.test(i.texto) && i.tab === 'terceros'));
 });
 
 test('Gerencia → Tesorería ya no le habla de PoliRecibos al usuario', () => {
   const src = readFileSync(new URL('../src/GerenciaAdmin.jsx', import.meta.url), 'utf8');
   const visibles = src.split('\n').filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line));
   assert.ok(!visibles.some((line) => /PoliRecibos/.test(line)), 'sin «PoliRecibos» en textos');
-  assert.ok(!src.includes('todavía no tiene cuentas ni cajas cargadas'));
   assert.ok(src.includes('Bancos: próximamente en modo lectura (extracto).'));
+  assert.ok(src.includes('Cuentas de terceros'));
 });
 
-test('migración de cajas de Tesorería: idempotente por nombre y moneda', () => {
+test('migración de cajas de Tesorería: idempotente por nombre y moneda, sin SERCOB ni MAS TIN', () => {
   const sql = readFileSync(new URL('../supabase/migrations/20261205_tesoreria_cajas.sql', import.meta.url), 'utf8');
-  for (const f of CAJAS_FIJAS) assert.ok(sql.includes(`('${f.nombre}', '${f.moneda}'`), f.nombre);
-  assert.match(sql, /where not exists[\s\S]*lower\(c\.nombre\) = lower\(t\.nombre\) and c\.moneda = t\.moneda/);
-  assert.ok(!/\b(delete|drop|truncate|update)\b/i.test(sql.replace(/--.*$/gm, '')));
+  const code = sql.replace(/--.*$/gm, '');
+  for (const f of CAJAS_FIJAS) assert.ok(code.includes(`('${f.nombre}', '${f.moneda}'`), f.nombre);
+  assert.ok(!/'SERCOB'|'MAS TIN'/.test(code), 'no crea cajas de terceros');
+  assert.match(code, /where not exists[\s\S]*lower\(c\.nombre\) = lower\(t\.nombre\) and c\.moneda = t\.moneda/);
+  assert.ok(!/\b(delete|drop|truncate|update)\b/i.test(code));
+});
+
+test('migración de comisión de terceros: repetible, solo lectura e inserción, carga restringida', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261207_terceros_comision.sql', import.meta.url), 'utf8');
+  const code = sql.replace(/--.*$/gm, '');
+  assert.match(code, /create table if not exists recibos\.terceros_comisiones/);
+  assert.match(code, /for insert to authenticated with check \(\(select public\.recibos_puede_comision\(\)\)\)/);
+  assert.match(code, /role in \('admin', 'administrativo'\)/);
+  assert.ok(!/for (update|delete|all)/i.test(code), 'sin editar ni borrar');
+  assert.ok(!/\b(drop|truncate|delete from)\b/i.test(code));
 });

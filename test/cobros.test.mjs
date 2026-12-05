@@ -168,13 +168,20 @@ test('cobros: MASTIN (orden de pago) y SERCOB (entregas de a poco)', async () =>
   const o = ordenMastin(pagos, { desde: '2026-11-15', hasta: '2026-12-31' });
   assert.deepEqual([o.cantidad, o.total], [1, 100]);
   assert.match(textoOrdenMastin(o, { numero: '7' }), /Nº 7[\s\S]*Total: \$ 100,00 \(1 comprobante\)/);
-  assert.deepEqual(estadoSercob({ importe: 100, sercob_pagado: 40 }), { importe: 100, pagado: 40, falta: 60, estado: 'parcial' });
+  assert.deepEqual(estadoSercob({ importe: 100, sercob_pagado: 40 }), { importe: 100, comision: 0, neto: 100, pagado: 40, falta: 60, estado: 'parcial' });
   const rep = repartirEntregaSercob([{ id: 'n', fecha_operacion: '2026-12-02', importe: 100 }, { id: 'v', fecha_operacion: '2026-11-01', importe: 30, sercob_pagado: 10 }], '50');
   assert.deepEqual(rep.cambios, [{ id: 'v', sercob_pagado: 30, aplica: 20 }, { id: 'n', sercob_pagado: 30, aplica: 30 }]);
   assert.ok(repartirEntregaSercob([], '').error);
   const db = fakeDb(() => ({ data: null, error: null }));
-  const e = await entregaSercob(db, { pagos: [{ id: 'v', importe: 30 }], monto: '100', fecha: '2026-12-03' });
-  assert.deepEqual([e.ok, e.sobra], [true, 70]);
+  // 07/12: el efectivo de SERCOB entra a una caja en pesos (movimiento «cobro», contraparte SERCOB) y se aplica al neto.
+  assert.match((await entregaSercob(db, { pagos: [{ id: 'v', importe: 30 }], monto: '100', fecha: '2026-12-03' })).aviso, /caja/);
+  assert.match((await entregaSercob(db, { pagos: [{ id: 'v', importe: 30 }], monto: '100', caja: { id: 'u', moneda: 'USD' } })).aviso, /pesos/);
+  const e = await entregaSercob(db, { pagos: [{ id: 'v', importe: 30 }], monto: '100', fecha: '2026-12-03', caja: { id: 'cj', moneda: 'ARS' }, historial: [{ pct: 10, desde: '2026-01-01' }] });
+  assert.deepEqual([e.ok, e.sobra], [true, 73]);
+  const mov = db.calls.find((q) => q.table === 'movimientos_caja');
+  assert.deepEqual(op(mov, 'insert')[1], { caja_id: 'cj', fecha: '2026-12-03', importe: 100, concepto: 'cobro', contraparte: 'SERCOB', descripcion: 'SERCOB trajo efectivo', referencia: 'sercob', creado_por: null });
+  const upd = db.calls.find((q) => q.table === 'pagos' && op(q, 'update'));
+  assert.deepEqual(op(upd, 'update')[1], { sercob_pagado: 27, sercob_liquidacion_fecha: '2026-12-03' });
   // Sin la migración, la orden no se guarda pero avisa.
   const sinMig = fakeDb((q) => (q.table === 'liquidaciones_terceros' ? { data: null, error: { code: 'PGRST205', message: 'Could not find the table' } } : { data: null, error: null }));
   const g = await guardarLiquidacionMastin(sinMig, { items: [{ id: '1', importe: 100 }] });

@@ -32,11 +32,12 @@ test('Tesorería sin cajas: muestra las fijas por crear, bancos próximamente y 
     assert.match(text, /Cuenta promo/);
     assert.match(text, /MAS TIN/);
     assert.match(text, /SERCOB/);
+    assert.match(text, /Cuentas de terceros/);
     assert.match(text, /Caja Resinplast MdP \(dólares\)/);
     assert.match(text, /todavía no está creada/);
     assert.match(text, /Bancos: próximamente en modo lectura \(extracto\)/);
     assert.ok(!/PoliRecibos/.test(text));
-    await waitFor(() => assert.match(document.querySelector('.tes-revisar').textContent, /Falta crear 5 cajas/));
+    await waitFor(() => assert.match(document.querySelector('.tes-revisar').textContent, /Falta crear 3 cajas/));
   } finally { cleanup(); }
 });
 
@@ -64,5 +65,23 @@ test('Tesorería con cajas: cada saldo en su moneda, movimientos al tocar y «Ve
     await waitFor(() => assert.match(document.querySelector('.tes-revisar').textContent, /ya venció/));
     fireEvent.click(document.querySelector('.tes-revisar .link-button'));
     assert.deepEqual(opened, ['cheques']);
+  } finally { cleanup(); }
+});
+
+test('07/12 SERCOB es cuenta de tercero: cobrado − comisión − efectivo traído = nos debe', async () => {
+  const recibos = {
+    unidades_negocio: UNIDADES,
+    pagos: [{ id: 'p1', estado: 'confirmado', fecha_operacion: '2026-12-01', importe: 1000000, moneda: 'ARS', sercob_estado: null, sercob_pagado: 400000 }],
+    terceros_comisiones: [{ tercero: 'SERCOB', pct: 5, desde: '2026-01-01' }],
+  };
+  try {
+    render(React.createElement(GerenciaTesoreria, { supabase: fakeSupabase(recibos), today: '2026-12-07' }));
+    await waitFor(() => assert.match(document.querySelector('.tes-terceros').textContent, /SERCOB nos debe/));
+    const cuenta = document.querySelector('.tes-tercero-cuenta').textContent;
+    assert.match(cuenta, /Cobrado por SERCOB\$\s?1\.000\.000/);
+    assert.match(cuenta, /5 % hoy/);
+    assert.match(cuenta, /Neto que tiene que traer\$\s?950\.000/);
+    assert.match(cuenta, /SERCOB nos debe\$\s?550\.000/);
+    assert.ok(!/SERCOB/.test(document.querySelector('.tes-hoy').textContent.replace('Sin cuenta promo, MAS TIN ni SERCOB', '')));
   } finally { cleanup(); }
 });

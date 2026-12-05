@@ -3,7 +3,8 @@
 -- si alguna ya tiene plata, cargar el saldo inicial real en Cobros → Cajas.
 --   * Caja Resinplast MdP (pesos / dólares): cobro en efectivo de Mostrador (mismo nombre que CAJAS_MOSTRADOR, src/mostrador.mjs).
 --   * Cuenta promo: COT de POLIOCHO para pagarle a MAS TIN.
---   * MAS TIN y SERCOB: cuentas de terceros (no emiten recibo nuestro).
+-- 07/12 (Felipe): SERCOB y MAS TIN NO son cajas, son cuentas de terceros (los clientes les pagan a ellos): no se crean acá.
+-- SERCOB se lleva por sus cobros y su comisión (migración 20261207_terceros_comision.sql).
 -- Las cuentas de banco NO se crean acá: se cargan en Cobros → Cajas (tipo banco) cuando se sumen.
 insert into recibos.cajas (nombre, tipo, moneda, unidad_id, saldo_inicial, saldo_inicial_fecha, orden, activa, notas)
 select t.nombre, 'caja', t.moneda,
@@ -12,9 +13,7 @@ select t.nombre, 'caja', t.moneda,
 from (values
   ('Caja Resinplast MdP (pesos)', 'ARS', 'POLIPLAST', 10, 'Mostrador Resinplast Mar del Plata (efectivo en pesos)'),
   ('Caja Resinplast MdP (dólares)', 'USD', 'POLIPLAST', 11, 'Mostrador Resinplast Mar del Plata (efectivo en dólares)'),
-  ('Cuenta promo', 'ARS', 'POLIOCHO', 20, 'COT de POLIOCHO, para pagarle a MAS TIN'),
-  ('MAS TIN', 'ARS', 'MASTIN', 30, 'Cuenta de tercero: cobros que entran a MAS TIN y se le liquidan'),
-  ('SERCOB', 'ARS', 'SERCOB', 40, 'Cuenta de tercero: cobra COT por nosotros y avisa si lo imputó')
+  ('Cuenta promo', 'ARS', 'POLIOCHO', 20, 'COT de POLIOCHO, para pagarle a MAS TIN')
 ) as t(nombre, moneda, unidad, orden, notas)
 where not exists (
   select 1 from recibos.cajas c

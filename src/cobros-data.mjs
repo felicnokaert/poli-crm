@@ -409,14 +409,40 @@ export async function marcarSercob(db, pago, estado, user) {
   await auditar(db, user, 'pagos', pago.id, 'sercob_estado', { estado });
 }
 
-/** SERCOB trajo efectivo: se reparte entre los pendientes (del más viejo) y se anota cuánto y cuándo. */
-export async function entregaSercob(db, { pagos, monto, fecha }, user) {
-  const r = repartirEntregaSercob(pagos, monto);
+/** Comisiones cargadas de un tercero (SERCOB). Sin la migración 20261207_terceros_comision devuelve historial vacío y sinMigracion. */
+export async function comisionesTercero(db, tercero = 'SERCOB') {
+  const { data, error } = await db.from('terceros_comisiones').select('id,tercero,pct,desde,nota,creado_email,created_at').eq('tercero', tercero).order('desde', { ascending: false }).limit(50);
+  if (error && faltaMigracion(error)) return { historial: [], sinMigracion: true };
+  fail(error);
+  return { historial: data || [], sinMigracion: false };
+}
+
+/** Carga una comisión nueva (no se edita la vieja: queda el historial). La base deja solo a administradores y Administrativo. */
+export async function guardarComisionTercero(db, { tercero = 'SERCOB', pct, desde, nota = '' }, user) {
+  const v = Number(String(pct ?? '').replace(',', '.'));
+  if (!Number.isFinite(v) || v < 0 || v >= 100) return { ok: false, aviso: 'Escribí el porcentaje (de 0 a 99,99).' };
+  if (!DATE.test(desde || '')) return { ok: false, aviso: 'Elegí desde qué fecha rige.' };
+  const res = await db.from('terceros_comisiones').insert({ tercero, pct: r2(v), desde, nota: String(nota).trim() || null, creado_por: user?.id || null, creado_email: user?.email || null });
+  if (res.error && faltaMigracion(res.error)) return { ok: false, aviso: 'Falta aplicar la migración 20261207_terceros_comision para guardar la comisión.' };
+  if (res.error && (res.error.code === '42501' || /row-level security/i.test(res.error.message || ''))) return { ok: false, aviso: 'Solo administradores o Administrativo pueden cargar la comisión.' };
+  fail(res.error);
+  await auditar(db, user, 'terceros_comisiones', null, 'comision', { tercero, pct: r2(v), desde });
+  return { ok: true };
+}
+
+/** SERCOB trajo efectivo: entra a la caja elegida (movimiento «cobro», contraparte SERCOB) y se aplica a los netos
+ *  pendientes, del más viejo al más nuevo (con la comisión vigente de cada cobro). */
+export async function entregaSercob(db, { pagos, monto, fecha, caja = null, historial = [] }, user) {
+  if (!caja?.id) return { ok: false, aviso: 'Elegí a qué caja entró el efectivo.' };
+  if ((caja.moneda || 'ARS') !== 'ARS') return { ok: false, aviso: 'SERCOB trae pesos: elegí una caja en pesos.' };
+  const r = repartirEntregaSercob(pagos, monto, historial);
   if (r.error) return { ok: false, aviso: r.error };
-  if (!r.cambios.length) return { ok: false, aviso: 'No hay comprobantes pendientes de SERCOB en la lista.' };
+  if (!r.cambios.length) return { ok: false, aviso: 'No hay cobros de SERCOB pendientes en la lista.' };
   const dia = DATE.test(fecha || '') ? fecha : arToday();
+  const mov = await registrarMovimiento(db, { cajaId: caja.id, fecha: dia, importe: monto, sentido: 'entra', concepto: 'cobro', contraparte: 'SERCOB', descripcion: 'SERCOB trajo efectivo', referencia: 'sercob' }, user);
+  if (!mov.ok) return mov;
   for (const c of r.cambios) fail((await db.from('pagos').update({ sercob_pagado: c.sercob_pagado, sercob_liquidacion_fecha: dia }).eq('id', c.id)).error);
-  await auditar(db, user, 'pagos', r.cambios[0].id, 'sercob_entrega', { monto, fecha: dia, pagos: r.cambios.map((c) => c.id) });
+  await auditar(db, user, 'pagos', r.cambios[0].id, 'sercob_entrega', { monto, fecha: dia, caja: caja.id, pagos: r.cambios.map((c) => c.id) });
   return { ok: true, aplicados: r.cambios.length, sobra: r.sobra };
 }
 

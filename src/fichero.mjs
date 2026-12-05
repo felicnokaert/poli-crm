@@ -7,7 +7,9 @@ export const TIPOS = ['Entrada', 'Salida almuerzo', 'Vuelta almuerzo', 'Salida']
 // 03/12 (Felipe): 500 m a la redonda del depósito = «en el depósito»; más lejos, aviso «a X m de Depósito …».
 // Planilla del fichero (la misma que lee lib/fichero.mjs, FICHERO_SHEET_ID). Solo para el enlace de los pasos de Felipe.
 export const FICHERO_PLANILLA_URL = 'https://docs.google.com/spreadsheets/d/1zZxRP_M42EivMfPWHJnQBXtvuwMymzA61CKKc5DOtC0/edit';
-export const REGLAS_FICHERO = { entrada: '08:00', tolerancia: 10, salida: '16:00', distancia: 500 };
+// 04/12 (Felipe): entrada 8, salida 16, 10 min de tolerancia, 30 min de almuerzo (sin hora fija: cada uno sale cuando le toca)
+// y un mail con el resumen del día a Diego a las 16:30. Lo edita quien ve el Fichero (Felipe y Diego) y se guarda en la base.
+export const REGLAS_FICHERO = { entrada: '08:00', tolerancia: 10, salida: '16:00', almuerzo: 30, distancia: 500, mailActivo: true, mailHora: '16:30', mailPara: 'diegoraul@grupopoliplast.com.ar' };
 
 const sinAcento = (s = '') => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 const num = (v) => { if (v == null || v === '') return null; const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
@@ -128,4 +130,145 @@ export function tableroFichero(filas = [], { hoy, ahora = Date.now(), reglas = R
     tarde: tarde.sort(porFecha), salidas: salidas.sort(porFecha), lejos: lejos.sort(porFecha), sinSalida: sinSalida.sort(porFecha),
     lunes,
   };
+}
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const MAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
+
+/** Reglas limpias (lo que no sirve vuelve al valor de fábrica). */
+export function reglasLimpias(raw = {}) {
+  const r = { ...REGLAS_FICHERO };
+  const x = raw && typeof raw === 'object' ? raw : {};
+  if (HHMM.test(x.entrada || '')) r.entrada = x.entrada;
+  if (HHMM.test(x.salida || '')) r.salida = x.salida;
+  if (HHMM.test(x.mailHora || '')) r.mailHora = x.mailHora;
+  const entero = (v, min, max, def) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= min && n <= max ? n : def; };
+  r.tolerancia = entero(x.tolerancia, 0, 60, r.tolerancia);
+  r.almuerzo = entero(x.almuerzo, 0, 180, r.almuerzo);
+  r.distancia = entero(x.distancia, 50, 20000, r.distancia);
+  if (typeof x.mailActivo === 'boolean') r.mailActivo = x.mailActivo;
+  if (x.mailPara != null) {
+    const lista = String(x.mailPara).split(/[,;\s]+/).map((m) => m.trim().toLowerCase()).filter((m) => MAIL.test(m));
+    r.mailPara = [...new Set(lista)].slice(0, 10).join(', ');
+  }
+  return r;
+}
+
+const primero = (eventos, tipo) => eventos.filter((e) => e.tipo === tipo).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0] || null;
+const ultimoDe = (eventos, tipo) => eventos.filter((e) => e.tipo === tipo).sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).pop() || null;
+
+/** Un día de una persona contra las reglas: tarde, almuerzo, salida antes, horas extra y lo que falta marcar.
+ *  cerrado = el día ya terminó (o ya es la hora del reporte): recién ahí «sin salida» cuenta. */
+export function diaPersona(eventos = [], reglas = REGLAS_FICHERO, { cerrado = true } = {}) {
+  const r = reglasLimpias(reglas);
+  const tol = r.tolerancia;
+  const entrada = primero(eventos, 'Entrada');
+  const salAlm = primero(eventos, 'Salida almuerzo');
+  const vueltaAlm = salAlm ? eventos.filter((e) => e.tipo === 'Vuelta almuerzo' && Date.parse(e.at) >= Date.parse(salAlm.at)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0] || null : null;
+  const salida = ultimoDe(eventos, 'Salida');
+  const d = { entrada: entrada?.hora?.slice(0, 5) || '', salidaAlmuerzo: salAlm?.hora?.slice(0, 5) || '', vueltaAlmuerzo: vueltaAlm?.hora?.slice(0, 5) || '', salida: salida?.hora?.slice(0, 5) || '', tarde: 0, almuerzoMin: null, almuerzoLargo: 0, sinVuelta: false, sinEntrada: !entrada, entradaOlvidada: false, sinSalida: false, antes: 0, extra: 0, trabajado: minutosDelDia(eventos).minutos };
+  // Entrada marcada recién al salir a almorzar (10 min o menos antes): se olvidó de fichar a la mañana, no «llegó 5 h tarde».
+  if (entrada && salAlm && Date.parse(salAlm.at) - Date.parse(entrada.at) <= 10 * 60000 && hDe(entrada.at) - minutos(r.entrada) > 60) d.entradaOlvidada = true;
+  else if (entrada) { const m = hDe(entrada.at) - minutos(r.entrada); if (m > tol) d.tarde = m; }
+  if (salAlm && vueltaAlm) { d.almuerzoMin = Math.round((Date.parse(vueltaAlm.at) - Date.parse(salAlm.at)) / 60000); if (d.almuerzoMin > r.almuerzo + tol) d.almuerzoLargo = d.almuerzoMin - r.almuerzo; }
+  if (salAlm && !vueltaAlm && (salida || cerrado)) d.sinVuelta = true;
+  if (salida) {
+    const m = hDe(salida.at) - minutos(r.salida);
+    if (m < -tol) d.antes = -m;
+    if (m > tol) d.extra = m;
+  } else if (cerrado && eventos.length) d.sinSalida = true;
+  return d;
+}
+
+/** Personas conocidas (usuario_id → nombre) en las filas. */
+function personasDe(filas = []) {
+  const m = new Map();
+  for (const f of filas) if (f.usuario_id) m.set(f.usuario_id, f.nombre || m.get(f.usuario_id) || f.usuario_id);
+  return m;
+}
+
+/** Reporte de un día (el del mail). Quién fichó, con sus marcas y avisos, y quién no fichó (los que ficharon en los 14 días anteriores). */
+export function reporteDia(filas = [], fecha, reglas = REGLAS_FICHERO, { cerrado = true } = {}) {
+  const r = reglasLimpias(reglas);
+  const delDia = filas.filter((f) => f.fecha === fecha);
+  const desde = new Date(Date.parse(`${fecha}T12:00:00Z`) - 14 * 86400000).toISOString().slice(0, 10);
+  const conocidos = personasDe(filas.filter((f) => f.fecha >= desde && f.fecha <= fecha));
+  const porPersona = new Map();
+  for (const f of delDia) { if (!porPersona.has(f.usuario_id)) porPersona.set(f.usuario_id, []); porPersona.get(f.usuario_id).push(f); }
+  const ficharon = [...porPersona.entries()].map(([id, eventos]) => ({ id, nombre: eventos.find((e) => e.nombre)?.nombre || id, deposito: eventos.find((e) => e.deposito)?.deposito || '', lejos: eventos.filter((e) => sospechosa(e, r)).length, ...diaPersona(eventos, r, { cerrado }) }))
+    .sort((a, b) => (a.entrada || '99').localeCompare(b.entrada || '99') || a.nombre.localeCompare(b.nombre, 'es'));
+  const noFicharon = [...conocidos.entries()].filter(([id]) => !porPersona.has(id)).map(([id, nombre]) => ({ id, nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  return { fecha, reglas: r, ficharon, noFicharon, avisos: ficharon.filter((p) => p.tarde || p.almuerzoLargo || p.sinVuelta || p.sinSalida || p.antes || p.sinEntrada || p.entradaOlvidada || p.lejos).length };
+}
+
+/** Avisos de una persona en un día, en palabras. */
+export function avisosTexto(p, reglas = REGLAS_FICHERO) {
+  const r = reglasLimpias(reglas);
+  const a = [];
+  if (p.sinEntrada) a.push('no marcó la entrada');
+  if (p.entradaOlvidada) a.push(`marcó la entrada recién a las ${p.entrada} (¿se olvidó a la mañana?)`);
+  if (p.tarde) a.push(`llegó ${p.tarde} min tarde`);
+  if (p.almuerzoLargo) a.push(`almuerzo de ${p.almuerzoMin} min (${p.almuerzoLargo} más de los ${r.almuerzo})`);
+  if (p.sinVuelta) a.push('no marcó la vuelta del almuerzo');
+  if (p.antes) a.push(`se fue ${p.antes} min antes`);
+  if (p.sinSalida) a.push('no marcó la salida');
+  if (p.extra) a.push(`hizo ${p.extra} min de hora extra`);
+  if (p.lejos) a.push('fichó lejos del depósito');
+  return a;
+}
+
+const fechaLarga = (fecha) => { const [y, m, d] = fecha.split('-'); const dia = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][new Date(`${fecha}T12:00:00Z`).getUTCDay()]; return `${dia} ${Number(d)}/${Number(m)}/${y}`; };
+
+/** Mail del día para Diego (texto plano). */
+export function mailDia(reporte) {
+  const r = reporte.reglas;
+  const lineas = [];
+  lineas.push(`Fichero del ${fechaLarga(reporte.fecha)}`);
+  lineas.push(`Horario: ${r.entrada} a ${r.salida}, ${r.almuerzo} min de almuerzo, ${r.tolerancia} min de tolerancia.`);
+  lineas.push('');
+  if (!reporte.ficharon.length) lineas.push('Hoy nadie fichó.');
+  else {
+    lineas.push(`Ficharon ${reporte.ficharon.length}:`);
+    for (const p of reporte.ficharon) {
+      const marcas = [p.entrada && `entrada ${p.entrada}`, p.salidaAlmuerzo && `almuerzo ${p.salidaAlmuerzo}${p.vueltaAlmuerzo ? `–${p.vueltaAlmuerzo}` : ''}`, p.salida && `salida ${p.salida}`].filter(Boolean).join(' · ');
+      const av = avisosTexto(p, r);
+      lineas.push(`- ${p.nombre}: ${marcas || 'sin marcas completas'}${av.length ? `. OJO: ${av.join(', ')}.` : '. Todo en orden.'}`);
+    }
+  }
+  if (reporte.noFicharon.length) { lineas.push(''); lineas.push(`No ficharon hoy (ficharon en las últimas 2 semanas): ${reporte.noFicharon.map((p) => p.nombre).join(', ')}.`); }
+  lineas.push('');
+  lineas.push('Detalle y resumen del mes: Poliplast App → RRHH → Fichero.');
+  const sub = reporte.avisos ? ` · ${reporte.avisos} con avisos` : ' · todo en orden';
+  return { subject: `Fichero ${fechaCorta(reporte.fecha)}: ${reporte.ficharon.length} ficharon${sub}`, body: lineas.join('\n') };
+}
+function fechaCorta(fecha) { const [, m, d] = String(fecha).split('-'); return `${d}/${m}`; }
+
+/** Resumen de un mes (AAAA-MM) por persona: días, llegadas tarde, almuerzos largos, sin salida, salidas antes, horas extra y trabajadas.
+ *  hoy: los días posteriores no cuentan y el de hoy no cuenta «sin salida» hasta cerrado. */
+export function resumenMes(filas = [], mes, reglas = REGLAS_FICHERO, { hoy = '9999-12-31', cerradoHoy = false } = {}) {
+  const r = reglasLimpias(reglas);
+  const personas = new Map();
+  for (const f of filas) {
+    if (!String(f.fecha).startsWith(mes) || f.fecha > hoy) continue;
+    const p = personas.get(f.usuario_id) || { id: f.usuario_id, nombre: f.nombre || f.usuario_id, dias: new Map() };
+    if (f.nombre) p.nombre = f.nombre;
+    if (!p.dias.has(f.fecha)) p.dias.set(f.fecha, []);
+    p.dias.get(f.fecha).push(f);
+    personas.set(f.usuario_id, p);
+  }
+  return [...personas.values()].map((p) => {
+    const t = { id: p.id, nombre: p.nombre, dias: p.dias.size, tarde: 0, tardeMin: 0, olvidos: 0, almuerzoLargo: 0, sinSalida: 0, antes: 0, extraMin: 0, trabajado: 0, detalle: [] };
+    for (const [fecha, eventos] of [...p.dias.entries()].sort()) {
+      const d = diaPersona(eventos, r, { cerrado: fecha < hoy || cerradoHoy });
+      if (d.tarde) { t.tarde += 1; t.tardeMin += d.tarde; }
+      if (d.entradaOlvidada) t.olvidos += 1;
+      if (d.almuerzoLargo) t.almuerzoLargo += 1;
+      if (d.sinSalida) t.sinSalida += 1;
+      if (d.antes) t.antes += 1;
+      t.extraMin += d.extra;
+      t.trabajado += d.trabajado;
+      t.detalle.push({ fecha, ...d });
+    }
+    return t;
+  }).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 }

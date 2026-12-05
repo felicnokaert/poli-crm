@@ -477,6 +477,7 @@
 :root[data-theme="dark"] .rrhh-saldo-avisos em { background: #26262a; }
 :root[data-theme="dark"] .rrhh-list em { background: #26262a; }
 :root[data-theme="dark"] .rrhh-chip.rrhh-chip-licencia { background: #26262a; }
+:root[data-theme="dark"] .rrhh-chip.rrhh-chip-falta { background: #26262a; }
 :root[data-theme="dark"] .rrhh-reglas details { background: #26262a; }
 :root[data-theme="dark"] .rrhh-firma canvas { background: #1c1c1f; }
 :root[data-theme="dark"] .rrhh-firma-mini { background: #1c1c1f; }
@@ -580,6 +581,7 @@
 :root[data-theme="dark"] .rrhh-grid td.fl.fl-naranja { background: #26262a; }
 :root[data-theme="dark"] .rrhh-grid td.fl.fl-azul { background: #26262a; }
 :root[data-theme="dark"] .rrhh-grid td.fl.fl-verde { background: #26262a; }
+:root[data-theme="dark"] .rrhh-grid td.fl-ausente { background: #26262a; }
 :root[data-theme="dark"] .mail-alert { background: #1c1c1f; }
 :root[data-theme="dark"] .mail-alert-state.on { background: #26262a; }
 :root[data-theme="dark"] .mail-alert-state.off { background: #26262a; }
@@ -745,6 +747,7 @@
 :root[data-theme="dark"] .fl-txt-azul b { color: #b4b5b9; }
 :root[data-theme="dark"] .fl-txt-azul { color: #b4b5b9; }
 :root[data-theme="dark"] .rrhh-chip.rrhh-chip-licencia { color: #e7e7e9; }
+:root[data-theme="dark"] .rrhh-chip.rrhh-chip-falta { color: #b4b5b9; }
 :root[data-theme="dark"] .cobros-resultado.is-alerta { color: #b4b5b9; }
 :root[data-theme="dark"] .cobros-casilla.is-alerta { color: #b4b5b9; }
 :root[data-theme="dark"] .cobros-tipo-cheque.is-echeq { color: #b4b5b9; }
@@ -766,6 +769,7 @@
 :root[data-theme="dark"] .rrhh-grid td.fl.fl-azul { color: #b4b5b9; }
 :root[data-theme="dark"] .rrhh-grid td.fl.fl-verde { color: #b4b5b9; }
 :root[data-theme="dark"] .rrhh-grid td.fl-falta { color: #b4b5b9; }
+:root[data-theme="dark"] .rrhh-grid td.fl-ausente { color: #b4b5b9; }
 :root[data-theme="dark"] .mail-alert-state.on { color: #b4b5b9; }
 :root[data-theme="dark"] .mail-chip { color: #e7e7e9; }
 :root[data-theme="dark"] body, :root[data-theme="dark"] .login-shell { background: #121214; }
@@ -1255,6 +1259,7 @@
   :root:not([data-theme="light"]) .rrhh-saldo-avisos em { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-list em { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-chip.rrhh-chip-licencia { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-chip.rrhh-chip-falta { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-reglas details { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-firma canvas { background: #1c1c1f; }
   :root:not([data-theme="light"]) .rrhh-firma-mini { background: #1c1c1f; }
@@ -1358,6 +1363,7 @@
   :root:not([data-theme="light"]) .rrhh-grid td.fl.fl-naranja { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-grid td.fl.fl-azul { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-grid td.fl.fl-verde { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-grid td.fl-ausente { background: #26262a; }
   :root:not([data-theme="light"]) .mail-alert { background: #1c1c1f; }
   :root:not([data-theme="light"]) .mail-alert-state.on { background: #26262a; }
   :root:not([data-theme="light"]) .mail-alert-state.off { background: #26262a; }
@@ -1523,6 +1529,7 @@
   :root:not([data-theme="light"]) .fl-txt-azul b { color: #b4b5b9; }
   :root:not([data-theme="light"]) .fl-txt-azul { color: #b4b5b9; }
   :root:not([data-theme="light"]) .rrhh-chip.rrhh-chip-licencia { color: #e7e7e9; }
+  :root:not([data-theme="light"]) .rrhh-chip.rrhh-chip-falta { color: #b4b5b9; }
   :root:not([data-theme="light"]) .cobros-resultado.is-alerta { color: #b4b5b9; }
   :root:not([data-theme="light"]) .cobros-casilla.is-alerta { color: #b4b5b9; }
   :root:not([data-theme="light"]) .cobros-tipo-cheque.is-echeq { color: #b4b5b9; }
@@ -1544,6 +1551,7 @@
   :root:not([data-theme="light"]) .rrhh-grid td.fl.fl-azul { color: #b4b5b9; }
   :root:not([data-theme="light"]) .rrhh-grid td.fl.fl-verde { color: #b4b5b9; }
   :root:not([data-theme="light"]) .rrhh-grid td.fl-falta { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .rrhh-grid td.fl-ausente { color: #b4b5b9; }
   :root:not([data-theme="light"]) .mail-alert-state.on { color: #b4b5b9; }
   :root:not([data-theme="light"]) .mail-chip { color: #e7e7e9; }
   :root:not([data-theme="light"]) body, :root:not([data-theme="light"]) .login-shell { background: #121214; }

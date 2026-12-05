@@ -187,8 +187,63 @@ function personasDe(filas = []) {
   return m;
 }
 
-/** Reporte de un día (el del mail). Quién fichó, con sus marcas y avisos, y quién no fichó (los que ficharon en los 14 días anteriores). */
-export function reporteDia(filas = [], fecha, reglas = REGLAS_FICHERO, { cerrado = true } = {}) {
+// 05/12 (testeo, OK de Felipe): cruce con RRHH. El fichero identifica por usuario_id y nombre («Juan Ursua»); el legajo
+// tiene «Juan Manuel» y «URSUA JUAN MANUEL». Se empareja por nombre: todas las palabras del nombre del fichero tienen que
+// estar en el legajo (nombre + nombre completo). Si hay más de uno, gana el activo; si sigue habiendo más de uno, no se
+// cruza (mejor no marcar nada que marcar a otro). Con una columna de vínculo (legajo.fichero_id) se usa esa primero.
+const palabras = (s = '') => sinAcento(s).replace(/[^a-z0-9ñ ]+/g, ' ').split(/\s+/).filter((w) => w.length > 1);
+
+/** Legajo de una persona del fichero, o null. */
+export function legajoDeFichero({ id = '', nombre = '' } = {}, legajos = []) {
+  const porId = legajos.find((l) => l?.fichero_id && String(l.fichero_id) === String(id));
+  if (porId) return porId;
+  const buscadas = palabras(nombre);
+  if (!buscadas.length) return null;
+  const candidatos = legajos.filter((l) => {
+    const tiene = new Set([...palabras(l?.nombre), ...palabras(l?.nombre_completo)]);
+    return buscadas.every((w) => tiene.has(w));
+  });
+  if (candidatos.length <= 1) return candidatos[0] || null;
+  const activos = candidatos.filter((l) => l.estado !== 'baja');
+  return activos.length === 1 ? activos[0] : null;
+}
+
+/** Contexto de RRHH para el Fichero: vacaciones y licencias APROBADAS por legajo, ingreso y baja.
+ *  Sin datos (quien ve el Fichero pero no es lector de RRHH) devuelve un contexto vacío: el Fichero anda como antes. */
+export function contextoRrhh({ legajos = [], vacaciones = [], licencias = [] } = {}) {
+  const ausencias = new Map();
+  const sumar = (legajoId, desde, hasta, marca, detalle) => {
+    if (!legajoId || !desde) return;
+    if (!ausencias.has(legajoId)) ausencias.set(legajoId, []);
+    ausencias.get(legajoId).push({ desde: String(desde).slice(0, 10), hasta: hasta ? String(hasta).slice(0, 10) : '9999-12-31', marca, detalle });
+  };
+  for (const v of vacaciones || []) if (v?.estado === 'aprobada') sumar(v.legajo_id, v.desde, v.hasta || v.desde, 'V', 'vacaciones');
+  for (const l of licencias || []) if (l?.estado === 'aprobada') sumar(l.legajo_id, l.desde, l.hasta, 'L', `licencia${l.tipo ? ` (${String(l.tipo).replace(/_/g, ' ')})` : ''}`);
+  const cache = new Map();
+  const legajoDe = (persona) => {
+    const k = `${persona.id}|${persona.nombre}`;
+    if (!cache.has(k)) cache.set(k, legajoDeFichero(persona, legajos || []));
+    return cache.get(k);
+  };
+  return {
+    vacio: !(legajos || []).length,
+    legajoDe,
+    /** { marca: 'V' | 'L' | '', detalle, fuera } de una persona del fichero en una fecha. fuera = antes del ingreso o después de la baja. */
+    dia(persona, fecha) {
+      const legajo = legajoDe(persona);
+      if (!legajo) return { marca: '', detalle: '', fuera: false };
+      const ingreso = String(legajo.ingreso_real || legajo.ingreso_recibo || '').slice(0, 10);
+      const baja = String(legajo.baja_fecha || '').slice(0, 10);
+      const fuera = Boolean((ingreso && fecha < ingreso) || (baja && fecha > baja) || (legajo.estado === 'baja' && !baja));
+      const a = (ausencias.get(legajo.id) || []).find((x) => x.desde <= fecha && fecha <= x.hasta);
+      return { marca: a?.marca || '', detalle: a?.detalle || '', fuera };
+    },
+  };
+}
+
+/** Reporte de un día (el del mail). Quién fichó, con sus marcas y avisos, y quién no fichó (los que ficharon en los 14 días anteriores).
+ *  rrhh (contextoRrhh): quien está de vacaciones o licencia aprobada, o ya no trabaja, no figura como «no fichó». */
+export function reporteDia(filas = [], fecha, reglas = REGLAS_FICHERO, { cerrado = true, rrhh = null } = {}) {
   const r = reglasLimpias(reglas);
   const delDia = filas.filter((f) => f.fecha === fecha);
   const desde = new Date(Date.parse(`${fecha}T12:00:00Z`) - 14 * 86400000).toISOString().slice(0, 10);
@@ -197,8 +252,10 @@ export function reporteDia(filas = [], fecha, reglas = REGLAS_FICHERO, { cerrado
   for (const f of delDia) { if (!porPersona.has(f.usuario_id)) porPersona.set(f.usuario_id, []); porPersona.get(f.usuario_id).push(f); }
   const ficharon = [...porPersona.entries()].map(([id, eventos]) => ({ id, nombre: eventos.find((e) => e.nombre)?.nombre || id, deposito: eventos.find((e) => e.deposito)?.deposito || '', lejos: eventos.filter((e) => sospechosa(e, r)).length, ...diaPersona(eventos, r, { cerrado }) }))
     .sort((a, b) => (a.entrada || '99').localeCompare(b.entrada || '99') || a.nombre.localeCompare(b.nombre, 'es'));
-  const noFicharon = [...conocidos.entries()].filter(([id]) => !porPersona.has(id)).map(([id, nombre]) => ({ id, nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-  return { fecha, reglas: r, ficharon, noFicharon, avisos: ficharon.filter((p) => p.tarde || p.almuerzoLargo || p.sinVuelta || p.sinSalida || p.antes || p.sinEntrada || p.entradaOlvidada || p.lejos).length };
+  const sinFichar = [...conocidos.entries()].filter(([id]) => !porPersona.has(id)).map(([id, nombre]) => ({ id, nombre, ...(rrhh ? rrhh.dia({ id, nombre }, fecha) : {}) }));
+  const noFicharon = sinFichar.filter((p) => !p.marca && !p.fuera).map(({ id, nombre }) => ({ id, nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const ausentes = sinFichar.filter((p) => p.marca && !p.fuera).map(({ id, nombre, marca, detalle }) => ({ id, nombre, marca, detalle })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  return { fecha, reglas: r, ficharon, noFicharon, ausentes, avisos: ficharon.filter((p) => p.tarde || p.almuerzoLargo || p.sinVuelta || p.sinSalida || p.antes || p.sinEntrada || p.entradaOlvidada || p.lejos).length };
 }
 
 /** Avisos de una persona en un día, en palabras. */
@@ -236,6 +293,7 @@ export function mailDia(reporte) {
     }
   }
   if (reporte.noFicharon.length) { lineas.push(''); lineas.push(`No ficharon hoy (ficharon en las últimas 2 semanas): ${reporte.noFicharon.map((p) => p.nombre).join(', ')}.`); }
+  if (reporte.ausentes?.length) { lineas.push(''); lineas.push(`De vacaciones o licencia: ${reporte.ausentes.map((p) => `${p.nombre} (${p.detalle})`).join(', ')}.`); }
   lineas.push('');
   lineas.push('Detalle y resumen del mes: Poliplast App → RRHH → Fichero.');
   const sub = reporte.avisos ? ` · ${reporte.avisos} con avisos` : ' · todo en orden';

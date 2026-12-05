@@ -14,6 +14,30 @@ const AREA_TONE = {
 export const areaTone = (area) => AREA_TONE[area] || 'otro';
 export const TONE_HEX = { dir: '#1f2937', ventas: '#c81e25', mkt: '#7c3aed', adm: '#0f766e', vd: '#2563eb', mdp: '#d97706', otro: '#6b7280' };
 
+// 05/12 (testeo, OK de Felipe): datos que faltan en un legajo. CUIL con dígito verificador (AFIP: pesos 5,4,3,2,7,6,5,4,3,2).
+export function cuilValido(cuil = '') {
+  const d = String(cuil || '').replace(/\D/g, '');
+  if (d.length !== 11) return false;
+  const pesos = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+  const suma = pesos.reduce((t, p, i) => t + p * Number(d[i]), 0);
+  let dv = 11 - (suma % 11);
+  if (dv === 11) dv = 0;
+  if (dv === 10) return false;
+  return dv === Number(d[10]);
+}
+
+/** Lo que le falta a un legajo, en palabras. A los dados de baja solo se les pide la fecha de baja. */
+export function datosQueFaltan(legajo = {}) {
+  if (!legajo) return [];
+  if (legajo.estado === 'baja') return legajo.baja_fecha ? [] : ['dado de baja sin fecha de baja'];
+  const falta = [];
+  if (!String(legajo.cuil || '').trim()) falta.push('sin CUIL');
+  else if (!cuilValido(legajo.cuil)) falta.push('CUIL inválido');
+  if (!legajo.ingreso_real && !legajo.ingreso_recibo) falta.push('sin fecha de ingreso');
+  if (!legajo.fecha_nacimiento) falta.push('sin fecha de nacimiento');
+  return falta;
+}
+
 export const enOrganigrama = (legajo) => legajo && legajo.estado !== 'baja' && legajo.estado !== 'revisar';
 
 // ¿Poner a «id» debajo de «jefe» arma un círculo? (no se puede reportar a uno mismo ni a alguien que te reporta).

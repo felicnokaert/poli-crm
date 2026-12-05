@@ -228,6 +228,8 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cobros-tipo-cheque.is-echeq { color: #93c5fd; } :root:not([data-theme="light"]) .cobros-medidor { background: #2a2a2e; } }
 /* 03/12: RRHH licencias — chip y barra violeta legibles en oscuro */
 :root[data-theme="dark"] .rrhh-chip.rrhh-chip-licencia { background: #2e2447; color: #c4b5fd; }
+:root[data-theme="dark"] .rrhh-chip.rrhh-chip-falta { background: #3f3115; color: #f6d38a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .rrhh-chip.rrhh-chip-falta { background: #3f3115; color: #f6d38a; } }
 :root[data-theme="dark"] .rrhh-cal-bar.licencia { background: #7c3aed; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .rrhh-chip.rrhh-chip-licencia { background: #2e2447; color: #c4b5fd; } :root:not([data-theme="light"]) .rrhh-cal-bar.licencia { background: #7c3aed; } }
 /* 03/12: RADAR unificado — etiqueta del canal legible de noche (amarillo ML, verde Shopify, azul venta directa). */
@@ -333,6 +335,12 @@
 :root[data-theme="dark"] .rrhh-grid td.fl.fl-azul { background: #1d2d4f; color: #a9c4ff; }
 :root[data-theme="dark"] .rrhh-grid td.fl.fl-verde { background: #183826; color: #9be0b4; }
 :root[data-theme="dark"] .rrhh-grid td.fl-falta { color: #ff8a8f; }
+:root[data-theme="dark"] .rrhh-grid td.fl-ausente { background: #2c2d33; color: #b4b6bd; }
+:root[data-theme="dark"] .fichero-leyenda .fl-ausente { background-color: #4a4b52; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .rrhh-grid td.fl-ausente { background: #2c2d33; color: #b4b6bd; }
+  :root:not([data-theme="light"]) .fichero-leyenda .fl-ausente { background-color: #4a4b52; }
+}
 :root[data-theme="dark"] .rrhh-grid td.dom, :root[data-theme="dark"] .rrhh-grid th.dom { background-color: #232327; }
 :root[data-theme="dark"] .rrhh-grid td.fer, :root[data-theme="dark"] .rrhh-grid th.fer, :root[data-theme="dark"] .rrhh-cal-legend .ley.fer { background-color: #3a1d20; }
 :root[data-theme="dark"] .rrhh-grid th.fer b { color: #ff8a8f; }

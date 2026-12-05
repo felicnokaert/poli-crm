@@ -5,6 +5,7 @@ import { fichaText, formatUsd } from "./poli.mjs";
 import { CHECK_LABELS } from "./close-checks.mjs";
 import { arToday } from "./ar-date.mjs";
 import { adminFetch } from "./admin-api.mjs";
+import { MesaChica } from "./MesaChica.jsx";
 
 const SKIP_KEY = "poliplast-agent-skip";
 function readSkips(today) {
@@ -28,6 +29,7 @@ export function AgentDesk({ supabase }) {
   const [open, setOpen] = useState({});
   const [openAgent, setOpenAgent] = useState("");
   const [busy, setBusy] = useState(false);
+  const [view, setView] = useState("propuestas");
 
   const load = useCallback(async () => {
     if (!supabase) return;
@@ -108,8 +110,24 @@ export function AgentDesk({ supabase }) {
     ...questions,
   ];
 
+  const viewTabs = (
+    <div className="segmented" role="tablist" aria-label="Vista de la mesa">
+      <button type="button" role="tab" aria-selected={view === "propuestas"} className={view === "propuestas" ? "selected" : ""} onClick={() => setView("propuestas")}>Propuestas y preguntas</button>
+      <button type="button" role="tab" aria-selected={view === "chica"} className={view === "chica" ? "selected" : ""} onClick={() => setView("chica")}>Mesa chica</button>
+    </div>
+  );
+  if (view === "chica") {
+    return (
+      <div className="content-stack agent-desk">
+        {viewTabs}
+        <MesaChica supabase={supabase} visible={visible} />
+      </div>
+    );
+  }
+
   return (
     <div className="content-stack agent-desk">
+      {viewTabs}
       <section className="panel">
         <div className="panel-head">
           <div>

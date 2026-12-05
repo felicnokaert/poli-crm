@@ -262,7 +262,7 @@ function StockRowPanel({ row, salidas, mov = {}, cbLoaded, canPrices, isAdmin, r
 }
 
 // 30/11 (Felipe): «Qué se termina» (antes en Compras) es una pestaña de Stock; solo la ve quien tiene Compras.
-export function StockView({ sectionLinks = [], supabase = null, isAdmin = false, runningOut = null, extraTabs = [], canPrices = false, userEmail = "", renderPriceEditor = null, saveCost = null, getFirma = null, persona = "", canClasificar = false, canRevision = true }) {
+export function StockView({ sectionLinks = [], supabase = null, isAdmin = false, runningOut = null, extraTabs = [], canPrices = false, userEmail = "", renderPriceEditor = null, saveCost = null, getFirma = null, persona = "", canClasificar = false, canRevision = true, onOpenCompras = null }) {
   const [data, setData] = useState(null);
   const [cb, setCb] = useState({ map: new Map(), at: "", loaded: false });
   const [query, setQuery] = useState("");
@@ -662,6 +662,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
           ) : null}
         </div> : null}
       </div>
+      {filters.status === "termina" && onOpenCompras ? <p className="form-notice stock-termina-compras">«Se termina» dice cuánto dura el stock. Para saber qué pedir, cuánto y a quién (con el plazo de cada proveedor, lo ya pedido y Producción) y armar la orden borrador: <button type="button" className="secondary" onClick={onOpenCompras}>Compras → Qué comprar</button></p> : null}
       {supabase?.from && ventasOpen ? (
         <section className="stock-ventas-panel" aria-label="Ventas">
           <div className="stock-ventas-panel-head">

@@ -935,3 +935,22 @@ html.marco-poliplast .main { max-width: none; width: 100%; margin: 0; padding: 0
 .mostrador-dep-respondidos > .mostrador-dep-lista { padding-top: 0; }
 /* Ajustes → quitar operario/depósito: la X era de 13 px y borraba al primer toque (ahora pide confirmar) */
 .quitar-chip { min-width: 32px; min-height: 32px; justify-content: center; margin: -6px -8px -6px -2px; }
+
+/* === 07/12 mejoras seguras (revisión depósito) === */
+/* Calendario: en el celular arranca en «Lista de días» (Calendario.tsx); cada día es una tarjeta con sus grupos. */
+.cal-lista { display: grid; gap: 14px; }
+.cal-lista-dia { display: grid; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px; min-width: 0; }
+.cal-lista-titulo { margin: 0; font-size: 15px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+/* Filtro de depósito: colores llenos (sin transparencia, se ven al sol) y tilde en el elegido. */
+.filtro-dep .chip { opacity: 1; }
+.filtro-dep .chip.on { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.filtro-dep .chip.on.dep-vd { background: var(--dep-vd, #1d4ed8); color: var(--panel); border-color: var(--dep-vd, #1d4ed8); }
+.filtro-dep .chip.on.dep-mdp { background: var(--dep-mdp, #b45309); color: var(--panel); border-color: var(--dep-mdp, #b45309); }
+.filtro-dep .dep-check { font-weight: 900; }
+/* Pedidos en el celular: los chips de estado son lo más importante de la tarjeta → 13 px. */
+@media (max-width: 600px) {
+  .pedido-chips .chip { font-size: 13px; }
+}
+/* Cabeceras de tablas y del calendario en mayúsculas: de 11 a 12 px (letra mínima). */
+.tabla th, .cal-h, .lista-head, .eyebrow { font-size: 12px; }
+/* === fin 07/12 mejoras seguras === */

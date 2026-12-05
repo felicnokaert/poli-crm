@@ -233,7 +233,8 @@ export const AREA_SECTIONS = {
   compras: ['orders', 'alerts-stock', 'entregas'],
   marketing: ['alerts-canales', 'ml-counts', 'shopify'],
   // 05/12: + controles del agente contador; 07/12: + calidad de datos.
-  tesorero: ['close', 'controles', 'debt', 'recibos', 'sales', 'shopify', 'calidad'],
+  // 07/12: + plata sin usar y mercado (especialistas Inversiones y Mercado y coyuntura).
+  tesorero: ['close', 'controles', 'debt', 'recibos', 'sales', 'shopify', 'calidad', 'inversiones'],
   rrhh: ['rrhh'],
   coach: ['desk', 'alerts', 'entregas', 'team-notes'],
   // 07/12: Producción (dosificado, kits, stock, entregas, órdenes) y Sistemas y procesos (conexiones, calidad, mesa).

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { BarChart3 } from "lucide-react";
 import { GOAL_METRICS } from "./sales-model.mjs";
 import { availableYears, defaultMetric, goalVsSalesBars, salesSeries } from "./sales-history.mjs";
@@ -15,14 +15,22 @@ export function SalesSummary({ sales = [], goals = [], units = {}, fallbackRate 
   const format = GOAL_METRICS[metric]?.format || ((value) => String(value));
   const [picked, setPicked] = useState("");
   const pickedBar = chart.bars.find((bar) => bar.key === picked);
-  const pick = (bar) => { setPicked(bar.key); onPickMonth?.(bar.key); };
+  // 07/12 (revisión): con el dedo, el primer toque muestra mes y monto abajo; el segundo abre las ventas de ese mes.
+  // Con el mouse sigue como antes (el valor se ve al pasar por encima y el clic abre el mes).
+  const pointer = useRef("mouse");
+  const pick = (bar) => {
+    const touch = pointer.current === "touch" || pointer.current === "pen";
+    setPicked(bar.key);
+    if (touch && picked !== bar.key) return;
+    onPickMonth?.(bar.key);
+  };
   return (
     <section className="panel sales-summary">
       <div className="panel-head">
         <div>
           <span className="eyebrow">Resumen</span>
           <h2><BarChart3 size={18} aria-hidden="true" /> Ventas contra objetivos</h2>
-          <p>Cada mes del año: el objetivo y lo vendido. Tocá un mes para ver sus ventas.</p>
+          <p>Cada mes del año: el objetivo y lo vendido. Tocá un mes para ver el monto y sus ventas.</p>
         </div>
         <div className="panel-head-actions">
           <select aria-label="Año" value={year} onChange={(event) => { setYear(event.target.value); setPicked(""); }}>{years.map((y) => <option key={y}>{y}</option>)}</select>
@@ -36,7 +44,7 @@ export function SalesSummary({ sales = [], goals = [], units = {}, fallbackRate 
       </div>
       <div className="sales-sum-bars" role="group" aria-label={`Objetivo y vendido por mes, ${year}`}>
         {chart.bars.map((bar) => (
-          <button key={bar.key} type="button" className={`sales-sum-col${bar.key === picked ? " picked" : ""}`} aria-pressed={bar.key === picked} onClick={() => pick(bar)}
+          <button key={bar.key} type="button" className={`sales-sum-col${bar.key === picked ? " picked" : ""}`} aria-pressed={bar.key === picked} onPointerDown={(event) => { pointer.current = event.pointerType || "mouse"; }} onClick={() => pick(bar)}
             title={`${bar.label} ${year}: vendido ${format(bar.value)}${bar.target ? ` · objetivo ${format(bar.target)}` : " · sin objetivo"}`}
             aria-label={`${bar.label}: vendido ${format(bar.value)}${bar.target ? `, objetivo ${format(bar.target)}` : ", sin objetivo"}`}>
             <span className="sales-sum-pair">
@@ -47,7 +55,7 @@ export function SalesSummary({ sales = [], goals = [], units = {}, fallbackRate 
           </button>
         ))}
       </div>
-      {pickedBar ? <p className="sales-bar-detail" role="status"><strong>{pickedBar.label} {year}:</strong> vendido {format(pickedBar.value)} · {pickedBar.count} {pickedBar.count === 1 ? "venta" : "ventas"}{pickedBar.target ? ` · objetivo ${format(pickedBar.target)}` : " · sin objetivo"}</p> : null}
+      {pickedBar ? <p className="sales-bar-detail" role="status"><strong>{pickedBar.label} {year}:</strong> vendido {format(pickedBar.value)} · {pickedBar.count} {pickedBar.count === 1 ? "venta" : "ventas"}{pickedBar.target ? ` · objetivo ${format(pickedBar.target)}` : " · sin objetivo"}{onPickMonth ? <> · <button type="button" className="link-button" onClick={() => onPickMonth(pickedBar.key)}>Ver sus ventas</button></> : null}</p> : null}
       <p className="muted small sales-sum-legend"><span className="sales-sum-dot goal" aria-hidden="true" /> Objetivo <span className="sales-sum-dot sold" aria-hidden="true" /> Vendido</p>
       {!chart.targetTotal && onEditGoals ? <p className="form-notice">Todavía no hay objetivos de «{GOAL_METRICS[metric]?.label}» en {year}. <button type="button" className="secondary" onClick={onEditGoals}>Cargar objetivos</button></p> : null}
     </section>

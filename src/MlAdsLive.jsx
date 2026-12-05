@@ -17,7 +17,9 @@ export function acosVerdict(campaign) {
   return ratio <= 1 ? ["Dentro del objetivo", "ok"] : ratio <= 1.15 ? ["Cerca del objetivo", "warn"] : ["Por encima del objetivo", "bad"];
 }
 
-export function MlAdsLive({ supabase, accounts = [] }) {
+// 07/12 (revisión): dentro del tablero de Mercado Libre la cuenta ya se elige arriba (chips en la compu, desplegable en el
+// celular): con `seller` definido se usa esa y no se muestra un segundo «Cuenta». Sin `seller`, el desplegable propio de siempre.
+export function MlAdsLive({ supabase, accounts = [], seller = undefined }) {
   const [rows, setRows] = useState(null);
   useEffect(() => {
     let alive = true;
@@ -34,18 +36,20 @@ export function MlAdsLive({ supabase, accounts = [] }) {
   const [pick, setPick] = useState("");
   if (rows === null) return <p className="muted" role="status">Leyendo campañas…</p>;
   if (!byAccount.length) return <p className="muted">Todavía no hay campañas leídas de la API. Tocá «Actualizar inversión (TACoS)».</p>;
-  const shown = pick ? byAccount.filter((detail) => detail.sellerId === pick) : byAccount;
+  const boardControls = seller !== undefined;
+  const chosen = boardControls ? String(seller ?? "") : pick;
+  const shown = chosen ? byAccount.filter((detail) => String(detail.sellerId) === chosen) : byAccount;
   const total = shown.reduce((sum, detail) => ({ spend: sum.spend + (detail.spend || 0), revenue: sum.revenue + (detail.adsRevenue || 0) }), { spend: 0, revenue: 0 });
   const last = byAccount.map((detail) => detail.fetchedAt).filter(Boolean).sort().at(-1);
   return (
     <div className="ml-ads-live">
       <p className="muted small">Leído de Mercado Libre el {when(last)} · últimos 30 días{byAccount[0]?.from ? ` (${byAccount[0].from} a ${byAccount[0].to})` : ""}. Solo lee: no cambia presupuestos ni pausa campañas.</p>
-      <label className="ml-accounts-select ml-ads-account">Cuenta
+      {boardControls ? null : <label className="ml-accounts-select ml-ads-account">Cuenta
         <select value={pick} onChange={(event) => setPick(event.target.value)}>
           <option value="">Todas las cuentas</option>
           {byAccount.map((detail) => <option key={detail.sellerId} value={detail.sellerId}>{detail.nickname}</option>)}
         </select>
-      </label>
+      </label>}
       <div className="ml-metrics">
         {[["Inversión 30 días", pesos(total.spend)], ["Ventas por publicidad", pesos(total.revenue)], ["ACOS", total.revenue > 0 ? pct(total.spend / total.revenue) : "—"], ["ROAS", roas(total.spend, total.revenue)]].map(([label, value]) => <div key={label} className="ml-metric"><span>{label}</span><strong>{value}</strong></div>)}
       </div>

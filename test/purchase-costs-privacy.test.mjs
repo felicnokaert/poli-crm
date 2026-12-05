@@ -85,7 +85,7 @@ test('recibir sin permiso: el historial no guarda el valor del costo', async () 
     return q;
   };
   const item = { id: 'i2', sku: 'BL-20', name: 'Balde', quantity: 10, received_qty: 0, unit_cost: 1234.5 };
-  const result = await receive({ from: chain }, { id: 'o2', is_test: false, depot: 'otro', currency: 'ARS' }, [item], [{ item, qty: 10 }], [], 'Nahuel');
+  const result = await receive({ from: chain, rpc: async () => ({ data: [{ id: 'i2', sku: 'BL-20', quantity: 10, received_qty: 10, unit_cost: null }], error: null }) }, { id: 'o2', is_test: false, depot: 'otro', currency: 'ARS' }, [item], [{ item, qty: 10 }], [], 'Nahuel');
   assert.equal(result.items[0].unit_cost, 1234.5, 'el renglón conserva su costo aunque la base lo devuelva vacío');
   const evento = JSON.stringify(calls.filter(([kind, table]) => kind === 'insert' && table === 'purchase_order_events'));
   assert.ok(evento.includes('costos_pendientes'));

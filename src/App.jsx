@@ -310,6 +310,20 @@ export default function App() {
   // 4/12 (Felipe): Mostrador es su propia entrada del menú (Vender), solo administradores y Ezequiel (src/mostrador-nav.mjs).
   const veMostrador = canSeeMostrador({ email: signedEmail, isAdmin: isAdminUser, previewRole });
   const viewAllowed = (id) => (id === "rrhh" ? veRrhh : id === "mostrador" ? veMostrador : id === "fichero" ? false : canSeeModule(signedEmail, deniedModules, id) && accessAllows(previewAccess, id));
+  // 05/12: Cobros → Clientes / Resumen tienen un acceso a su «hermana» (Facturación → Saldos, Gerencia → Tesorería).
+  // abrirDesdeCobros(destino, true) solo pregunta si la persona puede ir; sin el segundo argumento, navega.
+  const abrirDesdeCobros = (destino, soloConsulta = false) => {
+    const target = destino === "saldos" ? "facturacion" : destino === "tesoreria" ? "gerencia" : "";
+    if (!target || !viewAllowed(target)) return false;
+    if (destino === "saldos" && !accessAllows(previewAccess, "facturacion", "Saldos")) return false;
+    if (soloConsulta) return true;
+    try {
+      if (destino === "saldos") sessionStorage.setItem("poliplast-open-facturacion", "Saldos");
+      else sessionStorage.setItem(GERENCIA_TAB_KEY, "administracion/tesoreria");
+    } catch { /* abre igual */ }
+    setView(target);
+    return true;
+  };
   // 03/12 (Felipe: «que lo que sumás aparezca en Qué ve»): cada pestaña de una pantalla es un permiso (src/screen-tabs.mjs).
   const tabAllowed = (module, label) => viewAllowed(module) && accessAllows(previewAccess, module, label);
   const allowsTabOf = (module) => (label) => tabAllowed(module, label);
@@ -1042,7 +1056,7 @@ export default function App() {
         {view === "tambores" && <Suspense fallback={<Splash text="Cargando tambores…" />}>{onlineConfigured && session ? <TamboresMaquinas supabase={supabase} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
         {view === "conteo" && <Suspense fallback={<Splash text="Cargando conteo…" />}><ConteoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "etiquetas" && <Suspense fallback={<Splash text="Cargando etiquetas…" />}><EtiquetasNativa access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} email={signedEmail} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
-        {view === "recibos" && !demo && <Suspense fallback={<Splash text="Cargando recibos…" />}><RecibosNativo access={previewAccess} /></Suspense>}
+        {view === "recibos" && !demo && <Suspense fallback={<Splash text="Cargando recibos…" />}><RecibosNativo access={previewAccess} onOpen={abrirDesdeCobros} /></Suspense>}
         {view === "facturacion" && !demo && <Suspense fallback={<Splash text="Cargando facturación…" />}><Facturacion supabase={onlineConfigured && session ? supabase : null} access={previewAccess} /></Suspense>}
         {view === "compras" && !demo && <Suspense fallback={<Splash text="Cargando compras…" />}><Compras supabase={onlineConfigured && session ? supabase : null} access={previewAccess} who={data.profileName || String(session?.user?.email || "").split("@")[0]} /></Suspense>}
         {(view === "facturacion" || view === "compras") && demo && <DemoModule key={view} id={view} access={previewAccess} />}

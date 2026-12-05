@@ -4,7 +4,7 @@ import { supabase } from "./online.js";
 import { loadRecibosView } from "./recibos-direct.mjs";
 import { Pager } from "./Pager.jsx";
 import { accessAllows } from "./team-access.mjs";
-import { RECIBOS_TABS } from "./screen-tabs.mjs";
+import { COBROS_GROUPS, RECIBOS_TABS } from "./screen-tabs.mjs";
 import { medioDePago } from "./cheque-format.mjs";
 import { desconfirmarPago } from "./recibos-bandeja.mjs";
 
@@ -165,13 +165,31 @@ function Pagos({ client }) {
   );
 }
 
-export default function RecibosNativo({ access = null, client = supabase }) {
+// 05/12: donde una pestaña tiene «hermana» en otra pantalla, un acceso directo en vez de repetir números distintos.
+// Clientes de Cobros (mails, criterio de cambio, saldo en Recibos) ≠ Facturación → Saldos (cuenta de Contabilium);
+// Resumen de Cobros (lo cobrado) ≠ Gerencia → Tesorería (la plata de cada cuenta). Se avisa cuál es cuál.
+const OTRO_LUGAR = {
+  clientes: { destino: "saldos", texto: "Lo que debe cada cliente según Contabilium está en", boton: "Facturación → Saldos" },
+  resumen: { destino: "tesoreria", texto: "Cuánta plata hay en cada cuenta está en", boton: "Gerencia → Administración → Tesorería" },
+};
+
+export function OtroLugar({ tab, onOpen }) {
+  const item = OTRO_LUGAR[tab];
+  if (!item || typeof onOpen !== "function" || !onOpen(item.destino, true)) return null;
+  return <p className="muted small cobros-otro-lugar">{item.texto} <button type="button" className="link-button" onClick={() => onOpen(item.destino)}>{item.boton}</button>.</p>;
+}
+
+// onOpen(destino, soloConsulta): con soloConsulta = true devuelve si la persona puede ir; sin él, navega.
+export default function RecibosNativo({ access = null, client = supabase, onOpen = null }) {
   const tabs = RECIBOS_TABS.map((item) => [item.id, item.label]).filter(([, text]) => !access || accessAllows(access, "recibos", text));
   const [tab, setTab] = useState(() => {
     try { const saved = sessionStorage.getItem("poliplast-cobros-tab"); if (tabs.some(([id]) => id === saved)) return saved; } catch { /* sin almacenamiento */ }
     return tabs[0]?.[0] || "resumen";
   });
   const elegir = (id) => { setTab(id); try { sessionStorage.setItem("poliplast-cobros-tab", id); } catch { /* sin almacenamiento */ } };
+  // 05/12: dos grupos (Cobros · Cuentas) con sus partes; solo los que tienen alguna pestaña habilitada.
+  const grupos = COBROS_GROUPS.map((group) => ({ ...group, tabs: group.ids.map((id) => tabs.find(([key]) => key === id)).filter(Boolean) })).filter((group) => group.tabs.length);
+  const grupo = grupos.find((group) => group.tabs.some(([id]) => id === tab)) || grupos[0];
   const View = TAB_VIEWS[tab];
   // En el celular las pestañas se deslizan: la elegida queda a la vista.
   useEffect(() => {
@@ -182,12 +200,20 @@ export default function RecibosNativo({ access = null, client = supabase }) {
       <section className="panel">
         <div className="cobros-head">
           <h2 className="visually-hidden">Cobros</h2>
-          <div className="segmented cobros-tabs" role="tablist" aria-label="Recibos">
-            {tabs.map(([id, text]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "selected" : ""} onClick={() => elegir(id)}>{text}</button>)}
-          </div>
+          {grupos.length > 1 && (
+            <div className="segmented cobros-grupos" role="tablist" aria-label="Grupos de Cobros">
+              {grupos.map((group) => <button key={group.key} type="button" role="tab" aria-selected={grupo?.key === group.key} className={grupo?.key === group.key ? "selected" : ""} onClick={() => elegir(group.tabs[0][0])}>{group.label}</button>)}
+            </div>
+          )}
           <a className="cobros-ayuda" href="/guia/#cobros" target="_blank" rel="noreferrer" aria-label="Guía de Cobros" title="Cómo se usa Cobros"><HelpCircle size={20} aria-hidden="true" /></a>
         </div>
+        {grupo && (
+          <div className="segmented cobros-tabs" role="tablist" aria-label={`Partes de ${grupo.label}`}>
+            {grupo.tabs.map(([id, text]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "selected" : ""} onClick={() => elegir(id)}>{text}</button>)}
+          </div>
+        )}
         {!tabs.length && <p className="muted">Tu usuario no tiene ninguna parte de Cobros habilitada. Pedísela a Felipe.</p>}
+        <OtroLugar tab={tab} onOpen={onOpen} />
         {View && <Suspense fallback={<p className="muted">Cargando…</p>}><View client={client} irA={(id) => tabs.some(([k]) => k === id) && elegir(id)} /></Suspense>}
         {tab === "resumen" && <Resumen client={client} />}
         {tab === "pagos" && <Pagos client={client} />}

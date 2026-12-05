@@ -109,3 +109,47 @@ export function differenceSummary(result) {
   }
   return parts.slice(0, 30);
 }
+
+/**
+ * 05/12 (testeo): aprender del historial del proveedor. Cuando un código de la factura NO está vinculado a un SKU,
+ * propone el SKU que ya le compramos a ese proveedor: primero un renglón viejo que traía el mismo código entre corchetes
+ * («[AB-12] Poliol…», como quedan los renglones leídos sin SKU) y después el nombre más parecido (≥ 60 % de palabras;
+ * si empata, el que más veces se compró). Es solo una SUGERENCIA: la persona la confirma.
+ * history = [{ sku, name }] de renglones de órdenes anteriores del mismo proveedor (con SKU).
+ */
+export function suggestFromHistory(line = {}, history = []) {
+  const rows = history.filter((row) => row?.sku);
+  if (!rows.length || !(line.sku || line.name)) return null;
+  const code = normCode(line.sku);
+  if (code) {
+    const byCode = rows.find((row) => {
+      const tag = /^\s*\[([^\]]+)\]/.exec(String(row.name || ''));
+      return tag && normCode(tag[1]) === code;
+    });
+    if (byCode) return { sku: byCode.sku, name: byCode.name, by: 'codigo-previo', score: 1 };
+  }
+  const tally = new Map();
+  for (const row of rows) {
+    const current = tally.get(row.sku) || { sku: row.sku, name: row.name, times: 0, score: 0 };
+    current.times += 1;
+    const score = nameScore(line.name, row.name);
+    if (score > current.score) { current.score = score; current.name = row.name; }
+    tally.set(row.sku, current);
+  }
+  const best = [...tally.values()].filter((row) => row.score >= 0.6).sort((a, b) => b.score - a.score || b.times - a.times)[0];
+  return best ? { sku: best.sku, name: best.name, by: 'nombre', score: best.score, times: best.times } : null;
+}
+
+/**
+ * 05/12: al confirmar una factura se aprende lo que la persona dio por bueno: los renglones emparejados por NOMBRE que
+ * traen código del proveedor quedan vinculados (supplier_codes), así la próxima factura los empareja solos.
+ */
+export function codesToLearn(result = {}) {
+  const out = [];
+  for (const row of result.rows || []) {
+    if (row.by !== 'nombre' || !row.line?.sku || !row.item?.sku) continue;
+    if (normCode(row.line.sku) === normCode(row.item.sku)) continue;
+    if (!out.some((item) => normCode(item.code) === normCode(row.line.sku))) out.push({ code: row.line.sku, sku: row.item.sku, name: row.item.name || '' });
+  }
+  return out;
+}

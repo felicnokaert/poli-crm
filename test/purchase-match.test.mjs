@@ -55,3 +55,40 @@ test('leer documento: el código vinculado se empareja con nuestro SKU', () => {
   assert.equal(row.match.sku, 'PG-30GR-NE');
   assert.equal(row.match.by, 'codigo');
 });
+
+test('compras (05/12): sugerir SKU por lo que ya le compramos al proveedor y aprender al confirmar', async () => {
+  const { suggestFromHistory, codesToLearn } = await import('../src/purchase-match.mjs');
+  const history = [
+    { sku: 'POL-220', name: 'Poliol 770 tambor 220 kg' },
+    { sku: 'POL-220', name: 'Poliol 770 tambor 220 kg' },
+    { sku: 'ISO-250', name: 'Isocianato tambor 250 kg' },
+    { sku: 'BL-20', name: '[AX-9] Balde 20 L' },
+  ];
+  assert.equal(suggestFromHistory({ sku: 'AX-9', name: 'cualquier cosa' }, history).sku, 'BL-20', 'mismo código entre corchetes');
+  const byName = suggestFromHistory({ sku: 'Q-77', name: 'POLIOL 770 TAMBOR 220 KG' }, history);
+  assert.equal(byName.sku, 'POL-220');
+  assert.equal(byName.by, 'nombre');
+  assert.equal(suggestFromHistory({ sku: 'Z', name: 'Tornillo' }, history), null);
+  assert.equal(suggestFromHistory({ sku: 'Z', name: 'Poliol' }, []), null);
+  const learn = codesToLearn({ rows: [
+    { by: 'nombre', line: { sku: 'Q-77' }, item: { sku: 'POL-220', name: 'Poliol' } },
+    { by: 'sku', line: { sku: 'ISO-250' }, item: { sku: 'ISO-250' } },
+    { by: 'nombre', line: { sku: '' }, item: { sku: 'BL-20' } },
+  ] });
+  assert.deepEqual(learn, [{ code: 'Q-77', sku: 'POL-220', name: 'Poliol' }]);
+});
+
+test('compras (05/12): avisos de factura (diferencias sin resolver, pagada/recibida sin factura)', async () => {
+  const { invoiceFlags } = await import('../src/purchase-orders.mjs');
+  const order = { id: 'o', status: 'recibida', paid: true, invoice_ref: '' };
+  assert.deepEqual(invoiceFlags(order, []).map((f) => f.id), ['sin-factura']);
+  assert.deepEqual(invoiceFlags({ ...order, invoice_ref: 'A-1' }, []), []);
+  assert.deepEqual(invoiceFlags({ ...order, is_test: true }, []), [], 'las de práctica no avisan');
+  assert.deepEqual(invoiceFlags({ id: 'o', status: 'pedida', paid: false }, []), [], 'pedida sin pagar: todavía no corresponde factura');
+  const factura = { order_id: 'o', kind: 'factura', at: '2026-12-05T10:00:00Z', detail: { coincide: false, diferencias: ['A: pedido 10, facturado 8'] } };
+  const conDif = invoiceFlags({ ...order, invoice_ref: 'A-1' }, [factura]);
+  assert.deepEqual(conDif.map((f) => f.id), ['factura-diferencias']);
+  assert.match(conDif[0].text, /1 diferencia sin resolver/);
+  assert.deepEqual(invoiceFlags({ ...order, invoice_ref: 'A-1' }, [factura, { order_id: 'o', kind: 'factura-resuelta', at: '2026-12-05T11:00:00Z' }]), []);
+  assert.deepEqual(invoiceFlags({ ...order, invoice_ref: 'A-1' }, [{ ...factura, detail: { coincide: true, diferencias: [] } }]), []);
+});

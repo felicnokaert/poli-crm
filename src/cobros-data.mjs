@@ -112,7 +112,9 @@ export async function deshacerCobranza(db, cobranzaId, user) {
 
 /**
  * Se cargó a mano en Contabilium: queda el recibo con su número y los pagos pasan a «recibo emitido».
- * Freno anti doble recibo: si alguno de esos pagos ya tiene un recibo, no se hace nada.
+ * Freno anti doble recibo: si alguno de esos pagos ya tiene un recibo, no se crea otro.
+ * 05/12 (testeo): si el recibo se guardó pero falló el paso siguiente (los pagos siguen «confirmado»), el reintento
+ * COMPLETA lo que faltó con el recibo que ya existe, en vez de quedar trabado en «ya tiene recibo».
  */
 export async function marcarReciboEmitido(db, { pagos, cobranzaId = null, nro, importe, tipoCambio = null, user }) {
   const numero = String(nro || '').trim();
@@ -120,21 +122,48 @@ export async function marcarReciboEmitido(db, { pagos, cobranzaId = null, nro, i
   const ids = pagos.map((p) => p.id);
   const previo = await db.from('recibos').select('id,nro_recibo').in('pago_id', ids).neq('estado', 'anulado').limit(1);
   fail(previo.error);
-  if (previo.data?.length) return { ok: false, aviso: `Ese pago ya tiene el recibo ${previo.data[0].nro_recibo || '(sin número)'}.` };
+  if (previo.data?.length) return completarSiQuedoAMedias(db, { recibo: previo.data[0], ids, cobranzaId, numero, user });
   const primero = pagos[0];
   const ahora = new Date().toISOString();
+  const clave = `app:${[...ids].sort().join(',')}`;
   const { data, error } = await db.from('recibos').insert({
     pago_id: primero.id, cobranza_id: cobranzaId, unidad_id: primero.unidad_id, cliente_id: primero.cliente_id,
     estado: 'emitido', moneda: 'ARS', importe: r2(importe), tipo_cambio: tipoCambio || null, tipo_cambio_fecha: tipoCambio ? arToday() : null,
-    nro_recibo: numero.slice(0, 40), emitido_at: ahora, idempotency_key: `app:${[...ids].sort().join(',')}`,
+    nro_recibo: numero.slice(0, 40), emitido_at: ahora, idempotency_key: clave,
   }).select('id').single();
-  if (error?.code === '23505') return { ok: false, aviso: 'Ese recibo ya estaba registrado.' };
+  if (error?.code === '23505') {
+    const mismo = await db.from('recibos').select('id,nro_recibo').eq('idempotency_key', clave).neq('estado', 'anulado').limit(1);
+    if (!mismo.error && mismo.data?.length) return completarSiQuedoAMedias(db, { recibo: mismo.data[0], ids, cobranzaId, numero, user });
+    return { ok: false, aviso: 'Ese recibo ya estaba registrado.' };
+  }
   fail(error);
+  await pasarAReciboEmitido(db, ids, cobranzaId);
+  await auditar(db, user, 'recibos', data.id, 'recibo_emitido_a_mano', { nro: numero, pagos: ids });
+  return { ok: true, reciboId: data.id };
+}
+
+async function pasarAReciboEmitido(db, ids, cobranzaId) {
   const upd = await db.from('pagos').update({ estado: 'recibo_emitido' }).in('id', ids).eq('estado', 'confirmado');
   fail(upd.error);
   if (cobranzaId) { try { await db.from('cobranzas').update({ estado: 'emitida' }).eq('id', cobranzaId); } catch { /* el estado de la cobranza es informativo */ } }
-  await auditar(db, user, 'recibos', data.id, 'recibo_emitido_a_mano', { nro: numero, pagos: ids });
-  return { ok: true, reciboId: data.id };
+}
+
+// Hay un recibo para estos pagos. Si alguno sigue «confirmado», el guardado anterior quedó a medias: se completa.
+async function completarSiQuedoAMedias(db, { recibo, ids, cobranzaId, numero, user }) {
+  const nroPrevio = recibo.nro_recibo || '(sin número)';
+  const estados = await db.from('pagos').select('id,estado').in('id', ids);
+  fail(estados.error);
+  const pendientes = (estados.data || []).filter((p) => p.estado === 'confirmado').map((p) => p.id);
+  if (!pendientes.length) return { ok: false, aviso: `Ese pago ya tiene el recibo ${nroPrevio}.` };
+  await pasarAReciboEmitido(db, pendientes, cobranzaId);
+  await auditar(db, user, 'recibos', recibo.id, 'recibo_emitido_completado', { nro: recibo.nro_recibo || '', escrito: numero, pagos: pendientes });
+  const distinto = recibo.nro_recibo && recibo.nro_recibo !== numero.slice(0, 40);
+  return {
+    ok: true, reciboId: recibo.id, completado: true,
+    aviso: distinto
+      ? `El recibo ${nroPrevio} ya estaba guardado pero el pago había quedado sin marcar: se completó con ese número (no con ${numero}). Si el número correcto es otro, corregilo en Recibos emitidos.`
+      : `El recibo ${nroPrevio} ya estaba guardado pero el pago había quedado sin marcar: se completó.`,
+  };
 }
 
 // ─────────────────────────── Recibos ───────────────────────────

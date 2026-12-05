@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { FileUp, X } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
-import { addItem, createOrder, listSupplierCodes } from "./purchase-store.js";
-import { codeMapFor, supplierKey } from "./purchase-match.mjs";
+import { addItem, createOrder, linkSupplierCode, listSupplierCodes, supplierHistory } from "./purchase-store.js";
+import { codeMapFor, suggestFromHistory, supplierKey } from "./purchase-match.mjs";
 import { normCode } from "./quote-stock.mjs";
 import { KIND_LABEL, draftFromReading, matchItems } from "./purchase-reading.mjs";
 
@@ -60,12 +60,20 @@ export default function ReadSupplierDoc({ supabase, costsVisible = false, onCrea
     try {
       const body = await readSupplierFile(file);
       const codeMap = codeMapFor(await listSupplierCodes(supabase, supplierKey(body.reading.supplier)), body.reading.supplier);
-      const items = matchItems(body.reading.items, await catalogFor(supabase, body.reading.items, codeMap), codeMap);
+      const matched = matchItems(body.reading.items, await catalogFor(supabase, body.reading.items, codeMap), codeMap);
+      // 05/12: sin vínculo, se sugiere el SKU por lo que ya le compramos a este proveedor (la persona lo confirma).
+      const history = matched.some((item) => !item.match) ? await supplierHistory(supabase, supplierKey(body.reading.supplier), supplierKey) : [];
+      const items = matched.map((item) => (item.match ? item : { ...item, suggestion: suggestFromHistory(item, history) }));
       setState((current) => ({ ...current, busy: "", reading: body.reading, items, picked: new Set(items.map((_, index) => index)) }));
     } catch (failure) { setState((current) => ({ ...current, busy: "", error: failure.message || String(failure) })); }
   };
   const create = async () => {
     const chosen = state.items.filter((_, index) => state.picked.has(index));
+    // 05/12: lo que la persona confirmó del historial queda vinculado (código del proveedor → SKU) para la próxima.
+    const key = supplierKey(state.reading?.supplier || "");
+    for (const item of chosen.filter((row) => row.match?.by === "historial" && row.sku)) {
+      try { await linkSupplierCode(supabase, { supplierKey: key, supplier: state.reading?.supplier, code: item.sku, sku: item.match.sku, name: item.match.name }); } catch { /* vincular es un extra */ }
+    }
     const { order, rows } = draftFromReading(state.reading, chosen, { file: state.file });
     setState((current) => ({ ...current, busy: "Creando la orden…", error: "" }));
     try {
@@ -75,6 +83,7 @@ export default function ReadSupplierDoc({ supabase, costsVisible = false, onCrea
       onCreated?.(saved, items);
     } catch (failure) { setState((current) => ({ ...current, busy: "", error: `No se pudo crear: ${failure.message || failure}` })); }
   };
+  const applySuggestion = (index) => setState((current) => ({ ...current, items: current.items.map((item, at) => (at === index && item.suggestion ? { ...item, match: { sku: item.suggestion.sku, name: item.suggestion.name || item.name, unit: "", by: "historial" } } : item)) }));
   const toggle = (index) => setState((current) => { const picked = new Set(current.picked); if (picked.has(index)) picked.delete(index); else picked.add(index); return { ...current, picked }; });
   const { reading } = state;
   const unmatched = state.items.filter((item) => !item.match).length;
@@ -101,7 +110,7 @@ export default function ReadSupplierDoc({ supabase, costsVisible = false, onCrea
                   <td data-label="Producto">{item.sku ? <strong>{item.sku} </strong> : null}{item.name}</td>
                   <td data-label="Cantidad" className="num">{item.quantity ?? "—"} {item.unit}</td>
                   {costsVisible && <td data-label="Costo unit." className="num">{item.unit_cost ?? "—"}</td>}
-                  <td data-label="Catálogo" className="small">{item.match ? <span className="purchasing-chip is-ok">{item.match.sku}{item.match.by === "codigo" ? " · código vinculado" : ""}</span> : <span className="purchasing-chip is-bajo">Sin SKU: elegilo después</span>}</td>
+                  <td data-label="Catálogo" className="small">{item.match ? <span className="purchasing-chip is-ok">{item.match.sku}{item.match.by === "codigo" ? " · código vinculado" : item.match.by === "historial" ? " · de compras anteriores" : ""}</span> : item.suggestion ? <><span className="purchasing-chip is-bajo">¿Es {item.suggestion.sku}?</span> <span className="muted">(ya se lo compramos a este proveedor)</span> <button type="button" className="ghost small" onClick={() => applySuggestion(index)}>Usar</button></> : <span className="purchasing-chip is-bajo">Sin SKU: elegilo después</span>}</td>
                 </tr>
               ))}</tbody>
             </table></div>

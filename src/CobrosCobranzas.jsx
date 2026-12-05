@@ -101,7 +101,7 @@ function Armar({ db, grupo, user, onDone }) {
     try {
       const r = await marcarReciboEmitido(db, { pagos, cobranzaId: grupo.cobranzaId, nro, importe: borrador?.totales.totalCobranza || bruto, tipoCambio: borrador?.tipoCambio || null, user });
       if (!r.ok) setAviso({ texto: r.aviso, error: true });
-      else onDone(`Recibo ${nro} registrado. Lo ves en «Recibos emitidos» para subir el PDF y mandarlo.`);
+      else onDone(r.completado ? `${r.aviso} Lo ves en «Recibos emitidos».` : `Recibo ${nro} registrado. Lo ves en «Recibos emitidos» para subir el PDF y mandarlo.`);
     } catch (error) {
       setAviso({ texto: `No se pudo guardar: ${error?.message || error}`, error: true });
     } finally { setBusy(false); }

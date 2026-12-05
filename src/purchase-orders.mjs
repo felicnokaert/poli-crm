@@ -30,6 +30,30 @@ export function orderFlags(order = {}, now = Date.now()) {
   return flags;
 }
 
+/**
+ * 05/12 (testeo): avisos de la factura del proveedor.
+ * - «Factura con diferencias»: la última factura confirmada quedó con diferencias y nadie las marcó como resueltas
+ *   (nota de crédito del proveedor, reclamo, etc.).
+ * - «Sin factura»: la orden está pagada o recibida y no tiene factura del proveedor cargada.
+ * events = eventos de la orden ('factura' y 'factura-resuelta'), en cualquier orden. Las de práctica no avisan.
+ */
+export function invoiceFlags(order = {}, events = []) {
+  if (order.is_test || order.status === 'cancelada' || order.status === 'borrador') return [];
+  const flags = [];
+  const mine = events.filter((row) => row.order_id === order.id || row.order_id == null).sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+  const lastInvoice = mine.find((row) => row.kind === 'factura');
+  const resolved = lastInvoice && mine.some((row) => row.kind === 'factura-resuelta' && String(row.at || '') >= String(lastInvoice.at || ''));
+  const diffs = lastInvoice?.detail?.diferencias || [];
+  if (lastInvoice && !lastInvoice.detail?.coincide && diffs.length && !resolved) {
+    flags.push({ id: 'factura-diferencias', text: `Factura con ${diffs.length} diferencia${diffs.length === 1 ? '' : 's'} sin resolver`, tone: 'danger', diffs });
+  }
+  const received = order.status === 'recibida' || order.status === 'recibida_parcial';
+  if (!String(order.invoice_ref || '').trim() && !lastInvoice && (order.paid || received)) {
+    flags.push({ id: 'sin-factura', text: order.paid ? 'Pagada, sin factura del proveedor' : 'Recibida, sin factura del proveedor', tone: 'warn' });
+  }
+  return flags;
+}
+
 export function orderProgress(items = []) {
   const ordered = items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
   const received = items.reduce((sum, item) => sum + Math.min(Number(item.received_qty) || 0, Number(item.quantity) || 0), 0);

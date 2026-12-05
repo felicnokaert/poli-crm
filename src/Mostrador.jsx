@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Banknote, CheckCircle2, ClipboardCopy, Info, MessageCircle, Minus, PackageCheck, Plus, RefreshCw, Search, Send, Trash2, X } from 'lucide-react';
+import { Banknote, CheckCircle2, ClipboardCopy, Info, Pencil, MessageCircle, Minus, PackageCheck, Plus, RefreshCw, Search, Send, Trash2, X } from 'lucide-react';
 import { ClientPicker } from './QuoteBuilder.jsx';
 import QtyInput from './QtyInput.jsx';
 import { FrenoAviso } from './CobranzaReclamos.jsx';
@@ -11,10 +11,11 @@ import {
   MOSTRADOR_FAMILIES, TIPOS_COMPROBANTE, addToCart, adjustedLines, arDay, asPriced, buildCobro, cajaFor, cajaMovimiento, cajaReport, canMove,
   cartTotals, depotSummary, inbox, invoiceDefaults, invoiceMissing, invoiceText, lineaInfo, medioLabel, montoLabel, orderLines, pointLabel, pointsFor,
   presupuestoText, removeFromCart, resolveCart, setQuantity, suggestedCobro,
+  DEFAULT_CONDICION, canEdit, cartFromOrder, cobroRegistrado, condicionLabel, condicionesPago, orderCondicion, resendNote, resendPatch, withCondicion,
 } from './mostrador.mjs';
 import { RESINPLAST_CATEGORIES, categoryTitle, packHint, resinplastCategory, resinplastInfo, suggestComplements } from './resinplast-rules.mjs';
 import { loadMemory } from './contact-memory-data.js';
-import { createOrder, filterItems, insertCajaMovement, listOrders, loadCajas, loadFamily, loadLists, loadPrices, updateOrder } from './mostrador-store.js';
+import { createOrder, filterItems, insertCajaMovement, listOrders, loadCajas, loadFamily, loadLists, loadPaymentPolicies, loadPrices, updateOrder } from './mostrador-store.js';
 
 // Ventas → Mostrador (3/12, Felipe): el comercial de mostrador (Ezequiel, Resinplast, Mar del Plata) arma el pedido
 // con el catálogo (Resinplast primero, con las subfamilias y reglas del cotizador de Resinplast), saca el presupuesto
@@ -45,6 +46,9 @@ export default function Mostrador({ supabase = null, clients = [], sellerName = 
   const [orders, setOrders] = useState([]);
   const [tableMissing, setTableMissing] = useState(false);
   const [notice, setNotice] = useState('');
+  const [policies, setPolicies] = useState([]);
+  // Pedido que se está editando para reenviar al depósito (5/12): se carga en «Vender».
+  const [editing, setEditing] = useState(null);
 
   const refresh = useCallback(async () => {
     if (!supabase) return;
@@ -58,9 +62,9 @@ export default function Mostrador({ supabase = null, clients = [], sellerName = 
     if (!supabase) return undefined;
     let alive = true;
     (async () => {
-      const [listRows, rate, stockData, cajaRows] = await Promise.all([loadLists(supabase), loadDollar(), loadStock(supabase), loadCajas(supabase)]);
+      const [listRows, rate, stockData, cajaRows, policyRows] = await Promise.all([loadLists(supabase), loadDollar(), loadStock(supabase), loadCajas(supabase), loadPaymentPolicies(supabase)]);
       if (!alive) return;
-      setLists(listRows); setDollar(rate); setStock(stockData); setCajas(cajaRows);
+      setLists(listRows); setDollar(rate); setStock(stockData); setCajas(cajaRows); setPolicies(policyRows);
     })();
     refresh();
     const timer = setInterval(refresh, 60000);
@@ -68,6 +72,7 @@ export default function Mostrador({ supabase = null, clients = [], sellerName = 
   }, [supabase, refresh]);
 
   const counts = useMemo(() => inbox(orders, email), [orders, email]);
+  const condiciones = useMemo(() => condicionesPago(policies), [policies]);
   const rate = dollar?.rate || null;
   const who = sellerName || email;
 
@@ -81,7 +86,7 @@ export default function Mostrador({ supabase = null, clients = [], sellerName = 
 
   // Cobro: si la caja de esa moneda existe en Cobros → Cajas, se registra el movimiento ahí; siempre queda en el pedido.
   const saveCobro = async (order, cobro, caja) => {
-    let final = cobro;
+    let final = { ...(order.cobro || {}), ...cobro, efectivo: true };
     let aviso = '';
     if (caja?.id) {
       const movement = await insertCajaMovement(supabase, cajaMovimiento(order, cobro, caja, { userId }));
@@ -108,27 +113,35 @@ export default function Mostrador({ supabase = null, clients = [], sellerName = 
       </div>
       {tableMissing && <p className="form-notice">Falta activar Mostrador en la base: ya podés armar presupuestos, pero «Mandar al depósito» se habilita cuando Felipe apruebe la tabla de pedidos.</p>}
       {notice && <p className="form-warning" role="alert">{notice}</p>}
-      {view === 'vender' && <SellView supabase={supabase} clients={clients} lists={lists} rate={rate} stock={stock} who={who} tableMissing={tableMissing}
-        onCreated={(order) => { setOrders((current) => [order, ...current]); setView('pedidos'); setNotice(''); }} onError={setNotice}/>}
-      {view === 'pedidos' && <MyOrders orders={orders} email={email} rate={rate} cajas={cajas} who={who} onSave={save} onCobro={saveCobro}/>}
+      {view === 'vender' && <SellView key={editing?.id || 'nuevo'} supabase={supabase} clients={clients} lists={lists} rate={rate} stock={stock} who={who} tableMissing={tableMissing}
+        condiciones={condiciones} editing={editing} onSaveEdit={save}
+        onCancelEdit={() => { setEditing(null); setView('pedidos'); }}
+        onCreated={(order) => { setOrders((current) => [order, ...current]); setView('pedidos'); setNotice(''); }}
+        onResent={() => { setEditing(null); setView('pedidos'); }} onError={setNotice}/>}
+      {view === 'pedidos' && <MyOrders orders={orders} email={email} rate={rate} cajas={cajas} who={who} condiciones={condiciones} onSave={save} onCobro={saveCobro}
+        onEdit={(order) => { setEditing(order); setView('vender'); setNotice(''); window.scrollTo?.({ top: 0, behavior: 'smooth' }); }}/>}
       {view === 'caja' && <CajaView orders={orders} cajas={cajas}/>}
     </div>
   );
 }
 
-function SellView({ supabase, clients, lists, rate, stock, who, tableMissing, onCreated, onError }) {
-  const [linea, setLinea] = useState(DEFAULT_LINEA);
+function SellView({ supabase, clients, lists, rate, stock, who, tableMissing, condiciones = [], editing = null, onSaveEdit, onCancelEdit, onResent, onCreated, onError }) {
+  const start = editing || {};
+  const startCond = editing ? orderCondicion(editing) : { condicion: DEFAULT_CONDICION, efectivo: false };
+  const [linea, setLinea] = useState(start.linea || DEFAULT_LINEA);
   const [family, setFamily] = useState(DEFAULT_FAMILY);
   const [sub, setSub] = useState('');
   const [catalog, setCatalog] = useState({ items: [], loading: true, error: '' });
   const [text, setText] = useState('');
   const [prices, setPrices] = useState(new Map());
-  const [cart, setCart] = useState([]);
-  const [mode, setMode] = useState('auto');
-  const [client, setClient] = useState('');
-  const [cuit, setCuit] = useState('');
-  const [phone, setPhone] = useState('');
-  const [nota, setNota] = useState('');
+  const [cart, setCart] = useState(() => (editing ? cartFromOrder(editing) : []));
+  const [mode, setMode] = useState(() => (!editing || (start.linea || DEFAULT_LINEA) === 'resinplast' ? 'auto' : (start.modo || 'minorista')));
+  const [client, setClient] = useState(start.cliente || '');
+  const [cuit, setCuit] = useState(start.cuit || '');
+  const [phone, setPhone] = useState(start.telefono || '');
+  const [nota, setNota] = useState(start.nota || '');
+  const [condicion, setCondicion] = useState(startCond.condicion);
+  const [efectivo, setEfectivo] = useState(startCond.efectivo);
   const [copied, setCopied] = useState(false);
   const [sending, setSending] = useState(false);
   // 4/12: teléfonos que ya usó este cliente (memoria): el último se completa solo si el campo está vacío.
@@ -175,6 +188,23 @@ function SellView({ supabase, clients, lists, rate, stock, who, tableMissing, on
     return () => { alive = false; };
   }, [supabase, missingPrices, lists]);
 
+  // Al editar: los precios de lista vigentes de los productos del pedido (mientras tanto, el precio guardado).
+  useEffect(() => {
+    if (!editing || !lists.length) return undefined;
+    let alive = true;
+    (async () => {
+      const items = (editing.lineas || []).filter((line) => line.variant_id).map((line) => ({ variant_id: line.variant_id }));
+      const found = await loadPrices(supabase, items, lists);
+      if (!alive) return;
+      setPrices((current) => new Map([...current, ...found]));
+      setCart((current) => current.map((line) => {
+        const rows = line.variant_id ? found.get(line.variant_id) : null;
+        return rows?.length ? { ...line, rows } : line;
+      }));
+    })();
+    return () => { alive = false; };
+  }, [supabase, editing, lists]);
+
   const resolved = useMemo(() => resolveCart(cart, mode), [cart, mode]);
   const priced = resolved.priced;
   const totals = useMemo(() => cartTotals(priced, rate), [priced, rate]);
@@ -195,13 +225,22 @@ function SellView({ supabase, clients, lists, rate, stock, who, tableMissing, on
     setCart((current) => addToCart(current, { ...item, rows }, suggestion.quantity));
   };
   const onCopy = async () => { const ok = await copyText(quoteText); setCopied(ok); if (!ok) onError('No se pudo copiar: seleccioná el texto a mano.'); setTimeout(() => setCopied(false), 1800); };
+  const condicionPick = { condicion, label: condicionLabel(condicion, condiciones), efectivo };
   const send = async () => {
     if (!client.trim() || !cart.length) return;
     setSending(true);
-    const result = await createOrder(supabase, { vendedor_nombre: who, cliente: client.trim(), cuit: String(cuit || '').replace(/\D/g, ''), telefono: phone, deposito: MOSTRADOR_DEPOSITO, linea, modo: resolved.mode, lineas: lines, nota: nota.trim() }, who);
+    const fields = { cliente: client.trim(), cuit: String(cuit || '').replace(/\D/g, ''), telefono: phone, deposito: MOSTRADOR_DEPOSITO, linea, modo: resolved.mode, lineas: lines, nota: nota.trim() };
+    if (editing) {
+      // Mismo pedido: vuelve a «Esperando al depósito», sin la respuesta anterior (queda en el historial).
+      const ok = await onSaveEdit(editing, resendPatch({ ...fields, cobro: withCondicion(editing.cobro, condicionPick) }), resendNote(editing));
+      setSending(false);
+      if (ok) onResent();
+      return;
+    }
+    const result = await createOrder(supabase, { vendedor_nombre: who, ...fields, cobro: withCondicion(null, condicionPick) }, who);
     setSending(false);
     if (result.error) { onError(`No se mandó: ${result.error}`); return; }
-    setCart([]); setClient(''); setCuit(''); setPhone(''); setNota('');
+    setCart([]); setClient(''); setCuit(''); setPhone(''); setNota(''); setCondicion(DEFAULT_CONDICION); setEfectivo(false);
     onCreated(result.order);
   };
   const pickLinea = (id) => {
@@ -235,7 +274,14 @@ function SellView({ supabase, clients, lists, rate, stock, who, tableMissing, on
         {priced.length ? <a className="mostrador-jump primary" href="#mostrador-carrito">Ver carrito ({priced.length}) · {usd(totals.gross)}</a> : null}
       </section>
       <section className="panel mostrador-cart" id="mostrador-carrito">
-        <div className="panel-head"><div><span className="eyebrow">Pedido · {MOSTRADOR_DEPOSITO}</span><h2>Carrito</h2></div></div>
+        <div className="panel-head"><div><span className="eyebrow">Pedido · {MOSTRADOR_DEPOSITO}</span><h2>{editing ? `Editando el pedido N° ${editing.numero}` : 'Carrito'}</h2></div></div>
+        {editing ? (
+          <div className="form-notice mostrador-editing">
+            <span>Cambiá productos, cantidades o cliente y reenvialo: es el mismo pedido y vuelve a «Esperando al depósito».</span>
+            {editing.respuesta ? <OrderLines lines={editing.lineas || []} summary={depotSummary(editing.lineas || [], editing.respuesta)}/> : null}
+            <button type="button" className="secondary" onClick={onCancelEdit}><X size={15}/> Dejar de editar</button>
+          </div>
+        ) : null}
         <label className="field">Cliente<ClientPicker supabase={supabase} clients={clients} value={client} onChange={(name, pickedCuit = '', extra = {}) => { setClient(name); if (pickedCuit) setCuit(pickedCuit); if (extra?.telefono) setPhone(extra.telefono); }}/></label>
         <FrenoAviso supabase={supabase} cuit={cuit} cliente={client}/>
         <div className="mostrador-row2">
@@ -294,11 +340,15 @@ function SellView({ supabase, clients, lists, rate, stock, who, tableMissing, on
             : <span className="muted small">Consumidor final · faltan {usd(resolved.falta)} para mayorista</span>) : null}
           {totals.withoutPrice ? <span className="form-warning small">{totals.withoutPrice} sin precio de lista (precio a confirmar)</span> : null}
         </div>
+        <div className="mostrador-row2">
+          <label className="field">Condición de pago<select value={condicion} onChange={(event) => setCondicion(event.target.value)}>{condiciones.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+          <label className="checkbox-line mostrador-efectivo"><input type="checkbox" checked={efectivo} onChange={(event) => setEfectivo(event.target.checked)}/> Pagó en efectivo (cobro en caja)</label>
+        </div>
         <label className="field">Nota para el depósito<input value={nota} onChange={(event) => setNota(event.target.value)} placeholder="Ej.: lo retira hoy a la tarde"/></label>
         <div className="mostrador-actions">
           <button type="button" className="secondary" disabled={!priced.length} onClick={onCopy}><ClipboardCopy size={15}/> {copied ? 'Copiado ✓' : 'Presupuesto: copiar'}</button>
           <a className={`secondary button-link${priced.length ? '' : ' is-disabled'}`} aria-disabled={!priced.length} href={priced.length ? waLink(quoteText, phone) : undefined} target="_blank" rel="noreferrer"><MessageCircle size={15}/> Presupuesto por WhatsApp</a>
-          <button type="button" className="primary" disabled={!priced.length || !client.trim() || sending || tableMissing} title={tableMissing ? 'Falta activar Mostrador en la base' : !client.trim() ? 'Elegí el cliente' : undefined} onClick={send}><Send size={15}/> {sending ? 'Mandando…' : `Mandar a ${MOSTRADOR_DEPOSITO}`}</button>
+          <button type="button" className="primary" disabled={!priced.length || !client.trim() || sending || tableMissing} title={tableMissing ? 'Falta activar Mostrador en la base' : !client.trim() ? 'Elegí el cliente' : undefined} onClick={send}><Send size={15}/> {sending ? 'Mandando…' : editing ? `Reenviar a ${MOSTRADOR_DEPOSITO}` : `Mandar a ${MOSTRADOR_DEPOSITO}`}</button>
         </div>
       </section>
     </div>
@@ -344,21 +394,22 @@ function OrderLines({ lines, summary = null }) {
   );
 }
 
-function MyOrders({ orders, email, rate, cajas, who, onSave, onCobro }) {
+function MyOrders({ orders, email, rate, cajas, who, condiciones, onSave, onCobro, onEdit }) {
   const [all, setAll] = useState(false);
   const mine = orders.filter((order) => all || !email || String(order.vendedor_email || '').toLowerCase() === email.toLowerCase());
   return (
     <section className="panel">
       <div className="panel-head">
-        <div><span className="eyebrow">Mostrador</span><h2>Mis pedidos</h2><p>El depósito de {MOSTRADOR_DEPOSITO} responde desde Entregas. Cuando responde, aceptás (se ajusta a lo que hay) o rechazás. Aceptado, queda listo para facturar a mano en Contabilium y cobrar.</p></div>
+        <div><span className="eyebrow">Mostrador</span><h2>Mis pedidos</h2><p>El depósito de {MOSTRADOR_DEPOSITO} responde desde Entregas. Cuando responde, aceptás (se ajusta a lo que hay), rechazás o editás el pedido y lo reenviás. Aceptado, queda listo para facturar a mano en Contabilium y cobrar.</p></div>
         <label className="checkbox-line"><input type="checkbox" checked={all} onChange={(event) => setAll(event.target.checked)}/> Ver los de todos</label>
       </div>
-      {!mine.length ? <p className="muted">Todavía no hay pedidos.</p> : <div className="mostrador-orders">{mine.map((order) => <OrderCard key={order.id} order={order} rate={rate} cajas={cajas} who={who} onSave={onSave} onCobro={onCobro}/>)}</div>}
+      {!mine.length ? <p className="muted">Todavía no hay pedidos.</p> : <div className="mostrador-orders">{mine.map((order) => <OrderCard key={order.id} order={order} rate={rate} cajas={cajas} who={who} condiciones={condiciones} onSave={onSave} onCobro={onCobro} onEdit={onEdit}/>)}</div>}
     </section>
   );
 }
 
-function OrderCard({ order, rate, cajas, who, onSave, onCobro }) {
+function OrderCard({ order, rate, cajas, who, condiciones, onSave, onCobro, onEdit }) {
+  const cond = orderCondicion(order);
   const summary = order.respuesta ? depotSummary(order.lineas || [], order.respuesta) : null;
   const finalLines = order.lineas_finales || (summary ? adjustedLines(order.lineas || [], order.respuesta) : order.lineas || []);
   const totals = cartTotals(asPriced(finalLines), rate);
@@ -370,16 +421,26 @@ function OrderCard({ order, rate, cajas, who, onSave, onCobro }) {
       </header>
       <OrderLines lines={order.lineas || []} summary={summary}/>
       {order.respuesta?.nota ? <p className="small">Depósito: «{order.respuesta.nota}»{order.respuesta.by ? ` (${order.respuesta.by})` : ''}</p> : order.respuesta?.by ? <p className="muted small">Respondió {order.respuesta.by} · {when(order.respuesta.at)}</p> : null}
+      <p className="small muted">Condición de pago: {cond.label}{cond.efectivo ? ' · pagó en efectivo' : ''}</p>
       <p className="small"><strong>{usd(totals.gross)}</strong>{totals.ars ? ` · ${ars(totals.ars.gross)}` : ''}{summary?.kind === 'faltantes' && order.estado === 'respondido' ? ' (con lo que hay)' : ''}</p>
       {order.estado === 'respondido' && (
         <div className="mostrador-actions">
           <button type="button" className="primary" onClick={() => onSave(order, { estado: 'confirmado', lineas_finales: adjustedLines(order.lineas || [], order.respuesta) }, summary?.kind === 'faltantes' ? 'Aceptó los faltantes' : 'Confirmó')}><CheckCircle2 size={15}/> {summary?.kind === 'faltantes' ? 'Aceptar con lo que hay' : 'Confirmar'}</button>
+          <button type="button" className="secondary" onClick={() => onEdit(order)}><Pencil size={15}/> Editar y reenviar</button>
           <button type="button" className="secondary" onClick={() => onSave(order, { estado: 'rechazado' }, 'Rechazó la respuesta del depósito')}><X size={15}/> Rechazar</button>
+        </div>
+      )}
+      {order.estado === 'rechazado' && canEdit(order) && (
+        <div className="mostrador-actions">
+          <button type="button" className="primary" onClick={() => onEdit(order)}><Pencil size={15}/> Editar y reenviar</button>
         </div>
       )}
       {order.estado === 'confirmado' && <InvoicePanel order={order} rate={rate} onSave={onSave}/>}
       {order.estado === 'facturado' && order.comprobante ? <p className="small">Comprobante: {order.tipo_comprobante} {order.comprobante}</p> : null}
-      {['confirmado', 'facturado'].includes(order.estado) && (order.cobro ? <CobroDone cobro={order.cobro}/> : <CobroPanel order={order} rate={rate} cajas={cajas} who={who} onCobro={onCobro}/>)}
+      {['confirmado', 'facturado'].includes(order.estado) && (cobroRegistrado(order.cobro) ? <CobroDone cobro={order.cobro}/>
+        : cond.efectivo ? <CobroPanel order={order} rate={rate} cajas={cajas} who={who} onCobro={onCobro}
+          onUndo={() => onSave(order, { cobro: withCondicion(order.cobro, { ...cond, efectivo: false }) }, 'Sacó «pagó en efectivo»')}/>
+          : <CondicionPanel order={order} condiciones={condiciones} onSave={onSave}/>)}
       {canMove(order.estado, 'cancelado') && order.estado !== 'confirmado' && <button type="button" className="danger-link" onClick={() => onSave(order, { estado: 'cancelado' }, 'Canceló el pedido')}>Cancelar pedido</button>}
     </article>
   );
@@ -420,12 +481,28 @@ function InvoicePanel({ order, rate, onSave }) {
   );
 }
 
+// Condición de pago del pedido (sin cobro en caja): se puede cambiar o tildar «Pagó en efectivo» para cobrar en caja.
+function CondicionPanel({ order, condiciones = [], onSave }) {
+  const cond = orderCondicion(order);
+  const [condicion, setCondicion] = useState(cond.condicion);
+  const save = (next, efectivo) => onSave(order, { cobro: withCondicion(order.cobro, { condicion: next, label: condicionLabel(next, condiciones), efectivo }) },
+    efectivo ? 'Marcó que pagó en efectivo' : `Condición de pago: ${condicionLabel(next, condiciones)}`);
+  return (
+    <div className="mostrador-cobro">
+      <div className="mostrador-row2">
+        <label className="field">Condición de pago<select value={condicion} onChange={(event) => { setCondicion(event.target.value); save(event.target.value, false); }}>{condiciones.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+        <label className="checkbox-line mostrador-efectivo"><input type="checkbox" checked={false} onChange={() => save(condicion, true)}/> Pagó en efectivo (cobro en caja)</label>
+      </div>
+    </div>
+  );
+}
+
 function CobroDone({ cobro }) {
   const medio = cobro.medio && cobro.medio !== 'efectivo' ? ` · ${medioLabel(cobro.medio)}` : ' · efectivo';
   return <p className="mostrador-cobro-ok small"><Banknote size={14}/> Cobrado {montoLabel(cobro.monto, cobro.moneda)}{medio} · {cobro.caja}{cobro.movimiento_id ? ' (anotado en Cobros)' : ''}{cobro.by ? ` · ${cobro.by}` : ''}</p>;
 }
 
-function CobroPanel({ order, rate, cajas, who, onCobro }) {
+function CobroPanel({ order, rate, cajas, who, onCobro, onUndo = null }) {
   const [moneda, setMoneda] = useState('ARS');
   const suggested = suggestedCobro(order, rate, moneda);
   const [monto, setMonto] = useState(suggested ? String(suggested) : '');
@@ -455,7 +532,7 @@ function CobroPanel({ order, rate, cajas, who, onCobro }) {
       </div>
       <p className="muted small">Va a «{CAJAS_MOSTRADOR[moneda]}»{caja ? ' y se anota también en Cobros → Cajas.' : '. Queda en el pedido y en la pestaña Caja (la caja todavía no existe en Cobros).'}{moneda === 'USD' && rate ? ` Total al dólar BNA ${pesos(rate)}.` : ''}</p>
       {error ? <p className="form-warning small" role="alert">{error}</p> : null}
-      <div className="mostrador-actions"><button type="button" className="primary" disabled={busy} onClick={submit}><Banknote size={15}/> {busy ? 'Guardando…' : 'Registrar cobro'}</button></div>
+      <div className="mostrador-actions"><button type="button" className="primary" disabled={busy} onClick={submit}><Banknote size={15}/> {busy ? 'Guardando…' : 'Registrar cobro'}</button>{onUndo ? <button type="button" className="secondary" disabled={busy} onClick={onUndo}>No pagó en efectivo</button> : null}</div>
     </div>
   );
 }

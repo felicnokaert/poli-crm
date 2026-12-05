@@ -239,7 +239,13 @@ export async function guardarPago(db, { pago, borrador, cheques = [], confirmar 
       const campos = { nro: c.nro || null, fecha_emision: DATE.test(c.fecha_emision || '') ? c.fecha_emision : null, fecha_pago: DATE.test(c.fecha_pago || '') ? c.fecha_pago : null };
       if (c.importe !== undefined) campos.importe = parseMonto(c.importe);
       if (c.id) fail((await db.from('cheques').update(campos).eq('id', c.id).eq('pago_id', actual.id)).error);
-      else fail((await db.from('cheques').insert({ ...campos, pago_id: actual.id, es_electronico: cambios.tipo === 'echeq', importe: campos.importe ?? cambios.importe }).error));
+      else {
+        // 5/12 (QA): si un toque anterior ya lo guardó (y después frenó por «pago repetido» o por un error), se actualiza
+        // ese mismo cheque en vez de crear otro.
+        const { data: previo } = await db.from('cheques').select('id').eq('pago_id', actual.id).eq('nro', campos.nro || '').limit(1);
+        if (campos.nro && previo?.length) fail((await db.from('cheques').update(campos).eq('id', previo[0].id).eq('pago_id', actual.id)).error);
+        else fail((await db.from('cheques').insert({ ...campos, pago_id: actual.id, es_electronico: cambios.tipo === 'echeq', importe: campos.importe ?? cambios.importe }).error));
+      }
     }
   }
   const falta = faltantes(borrador, esCheque(cambios.tipo) ? cheques : []);

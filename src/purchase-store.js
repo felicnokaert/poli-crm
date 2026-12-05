@@ -186,12 +186,11 @@ export async function receive(supabase, order, items, receptions = [], toCount =
 /** Borra una orden de PRÁCTICA con sus productos y su historial. Las órdenes reales no se borran desde acá. */
 export async function deleteTestOrder(supabase, order) {
   if (!order?.is_test) throw new Error("Solo se pueden borrar las órdenes de práctica.");
-  for (const table of ["purchase_order_events", "purchase_order_items"]) {
-    const { error } = await supabase.from(table).delete().eq("order_id", order.id);
-    if (error) throw error;
-  }
-  const { error } = await supabase.from("purchase_orders").delete().eq("id", order.id).eq("is_test", true);
+  // 5/12 (QA): se borra la orden (sus productos e historial se van solos, en cascada) y se comprueba que se borró: antes,
+  // sin permiso, quedaba la orden vacía sin aviso.
+  const { data, error } = await supabase.from("purchase_orders").delete().eq("id", order.id).eq("is_test", true).select("id");
   if (error) throw error;
+  if (!data?.length) throw new Error("No se borró: borrar órdenes de práctica lo puede hacer un administrador.");
 }
 
 // 30/11: código del proveedor ↔ nuestro SKU (tabla supplier_codes).

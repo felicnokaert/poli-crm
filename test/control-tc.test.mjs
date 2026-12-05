@@ -101,7 +101,7 @@ test('alerta tc-distinto: media, con cuántos y link a la pestaña', async () =>
   assert.equal(alert.type, 'tc-distinto');
   assert.equal(alert.severity, 'media');
   assert.match(alert.title, /1 comprobante con tipo de cambio distinto \(1 LP\)/);
-  assert.deepEqual(alert.link, { view: 'facturacion', tab: 'Control de tipo de cambio' });
+  assert.deepEqual(alert.link, { view: 'facturacion', tab: 'Controles' });
 });
 
 test('dollarRange: valida el rango y lee recibos.tipo_cambio', async () => {

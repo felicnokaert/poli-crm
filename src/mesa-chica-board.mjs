@@ -189,7 +189,8 @@ export const AREA_SECTIONS = {
   cobranzas: ['debt', 'recibos', 'sales'],
   compras: ['orders', 'alerts-stock', 'entregas'],
   marketing: ['alerts-canales', 'ml-counts', 'shopify'],
-  tesorero: ['close', 'debt', 'recibos', 'sales', 'shopify'],
+  // 05/12: + controles del agente contador (tipo de cambio de LP y dólares, importes, punto de venta).
+  tesorero: ['close', 'controles', 'debt', 'recibos', 'sales', 'shopify'],
   rrhh: ['rrhh'],
   coach: ['desk', 'alerts', 'entregas', 'team-notes'],
 };

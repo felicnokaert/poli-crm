@@ -10,6 +10,9 @@ export interface FrenoCobranza {
   cuit: string | null
   frenado_at: string
   frenado_por: string | null
+  /** 05/12: 'reclamo' (último reclamo nivel 4) o 'vencida' (facturas de más de 30 días). Sin la vista nueva, no viene. */
+  motivo?: 'reclamo' | 'vencida' | null
+  dias?: number | null
 }
 
 const plano = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -24,8 +27,12 @@ export function buscarFreno(frenos: FrenoCobranza[], cuit: string | null, client
 }
 
 export function textoFreno(f: FrenoCobranza): string {
-  const d = f.frenado_at.slice(0, 10)
-  const fecha = `${d.slice(8, 10)}/${d.slice(5, 7)}`
-  return `${f.cliente} tiene la mercadería frenada por deuda (reclamo del ${fecha}${f.frenado_por ? `, ${f.frenado_por}` : ''}). `
-    + 'No debería salir sin autorización del comercial, gerencia o David. Si ya pagó, que su comercial lo anote en Ventas → Deudores.'
+  const quien = 'No debería salir sin autorización del comercial, gerencia o David (se carga en Ventas → Deudores y queda anotado quién). '
+    + 'Si ya pagó, que su comercial lo anote en Ventas → Deudores.'
+  if (f.motivo === 'vencida') {
+    return `${f.cliente} tiene facturas de más de 30 días sin pagar${f.dias ? ` (la más vieja, de hace ${f.dias} días)` : ''}. ${quien}`
+  }
+  const d = String(f.frenado_at ?? '').slice(0, 10)
+  const fecha = d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : ''
+  return `${f.cliente} tiene la mercadería frenada por deuda (reclamo${fecha ? ` del ${fecha}` : ''}${f.frenado_por ? `, ${f.frenado_por}` : ''}). ${quien}`
 }

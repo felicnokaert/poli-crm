@@ -69,6 +69,9 @@ export async function updateRespuesta(supabase, id, patch, email) {
 export async function loadFrenos(supabase) {
   if (!supabase?.from) return [];
   try {
+    // 05/12: la vista nueva suma motivo ('reclamo' | 'vencida') y días; sin la migración nueva, las columnas viejas.
+    const full = await supabase.from('cobranza_frenos').select('company,cliente_id,cliente,cuit,frenado_at,frenado_por,motivo,dias').limit(1000);
+    if (!full.error) return full.data || [];
     const { data, error } = await supabase.from('cobranza_frenos').select('company,cliente_id,cliente,cuit,frenado_at,frenado_por').limit(1000);
     return error ? [] : data || [];
   } catch { return []; }

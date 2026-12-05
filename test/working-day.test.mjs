@@ -86,7 +86,8 @@ test('Aviso de deudas: el 1 o el 16 en día no hábil pasa al próximo hábil, u
   assert.equal(avisoToca(on, '2026-05-20', { periodo: '2026-05-16', diaEnvio: '2026-05-18' }).toca, false);
   const vercel = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url)));
   assert.equal(vercel.crons.find((cron) => cron.path.endsWith('cron=aviso-deudas')).schedule, '30 12 * * *');
-  assert.equal(vercel.crons.find((cron) => cron.path.endsWith('cron=avisos-pendientes')).schedule, '0 11 * * *');
+  // Los avisos en espera los manda la corrida horaria de alertas (pg_cron), sin cron propio de Vercel.
+  assert.equal(vercel.crons.some((cron) => cron.path.endsWith('cron=avisos-pendientes')), false);
 });
 
 test('Gmail (prospectos): un feriado no sale aunque sea martes a las 10', () => {

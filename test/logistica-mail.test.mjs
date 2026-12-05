@@ -2,6 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { avisoHtml, mandarLogistica, mimeLogistica, pedidoMail } from '../lib/logistica-mail.mjs';
 import { etiquetasHandler } from '../lib/etiquetas.mjs';
+import { __setCalendarForTests, fixedCalendar } from '../lib/working-day.mjs';
+
+// 5/12: estas pruebas son de días hábiles (los días no hábiles se prueban en test/working-day.test.mjs).
+__setCalendarForTests(fixedCalendar());
 
 const KEY = 'k'.repeat(30);
 const env = { LABELS_API_KEY: KEY, SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 's', GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'sec' };

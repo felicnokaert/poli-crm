@@ -62,6 +62,7 @@ function Envio({ db, storage, recibo, user, onDone }) {
       const ok = response.ok && body.ok;
       await registrarEnvio(db, { recibo, canal: "email", destino: mails.join(", "), ok, error: ok ? "" : body.error, proveedorId: body.gmailId, user });
       if (!ok) setAviso({ texto: body.error || `No se mandó (${response.status}).`, error: true });
+      else if (body.queued) onDone(`Recibo para ${mails.join(", ")} en espera. ${body.aviso || ""}`);
       else onDone(`Recibo mandado a ${mails.join(", ")} desde ${body.from || "Gmail"}.${body.aviso ? ` Ojo: ${body.aviso}` : ""}`);
     } catch (error) {
       setAviso({ texto: `No se mandó: ${error?.message || error}`, error: true });

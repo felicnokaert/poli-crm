@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { avisarDevoluciones, avisoDevoluciones, pendientesDeAviso, DEV_KEY } from '../lib/devoluciones-aviso.mjs';
+import { __setCalendarForTests, fixedCalendar } from '../lib/working-day.mjs';
+
+// 5/12: estas pruebas son de días hábiles (los días no hábiles se prueban en test/working-day.test.mjs).
+__setCalendarForTests(fixedCalendar());
 
 const DEV = { id: 'd1', resultado: 'revisar', resuelto_at: null, prueba: false, activo: true, etiqueta: '45001', cuenta: 'POLIPLAST SRL', comprador: 'JUAN_X', motivo: 'Llegó dañado', transportista: 'Correo Argentino', lineas: [{ sku: 'RE-608-1', descripcion: 'Resina 1 kg', esperado: 2, recibido: 1, estado: 'roto', nota: 'tapa rota' }], nota: 'falta una', por: 'Marcos', deposito: 'Villa Domínico', creado: '2026-11-30T13:00:00Z', fotos: ['a.jpg'] };
 const env = { GOOGLE_CLIENT_ID: 'g', GOOGLE_CLIENT_SECRET: 's' };

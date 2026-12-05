@@ -1,4 +1,5 @@
 import { Pager, usePaged } from "./Pager.jsx";
+import { OfflineNotice } from "./StateNotice.jsx";
 import { canSee } from "./module-access.mjs";
 import { TACOS_STATE, TACOS_TARGET, tacosFor } from "./ml-tacos.mjs";
 import { useEffect, useMemo, useState } from "react";
@@ -468,7 +469,7 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
       {tab === "publicidad" && !canSeeAds && null}
       {tab === "responder" && <MlQuestions supabase={supabase} session={session} seller={seller} nickname={nickname} />}
       {tab !== "publicidad" && tab !== "responder" && items === null && <div className="ml-skeleton" role="status" aria-label="Cargando Mercado Libre"><i /><i /><i /><i /></div>}
-      {tab !== "publicidad" && tab !== "responder" && items && items.length === 0 && !error && <Empty text={supabase ? "Todavía no hay datos: conectá las cuentas en Configuración → Datos y conexiones → Mercado Libre." : "Mercado Libre necesita conexión: abrí la app con tu cuenta y con internet."} />}
+      {tab !== "publicidad" && tab !== "responder" && items && items.length === 0 && !error && (supabase ? <Empty text="Todavía no hay datos: conectá las cuentas en Configuración → Datos y conexiones → Mercado Libre." /> : <OfflineNotice what="Mercado Libre" />)}
       {items && items.length > 0 && tab === "resumen" && (
         <Summary ads={ads} canSeeAds={canSeeAds} accounts={accounts} metricsBySeller={metricsBySeller} seller={seller} items={items} nickname={nickname} permalinks={permalinks} isAdmin={isAdmin} session={session} supabase={supabase} onReload={() => setReload((value) => value + 1)} />
       )}

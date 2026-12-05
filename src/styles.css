@@ -5143,3 +5143,12 @@ main:focus { outline: none; }
 /* Tesorería: «Para revisar hoy» ahora va arriba, pegado a lo disponible. */
 .gerencia-tesoreria .tes-revisar { margin: 14px 0 4px; padding: 12px 14px; border: 1px solid var(--color-border, #e3e3e5); border-radius: 12px; }
 /* ── fin revisión Administración ── */
+/* === Revisión Ventas y canales (7/12): contraste, letra mínima y detalles de accesibilidad === */
+.metric-card small { font-size: var(--fs-xs); }
+.calendar-cell.weekend { color: var(--color-text-gray); }
+.guidance-grid span { color: #56655f; }
+.agent-who { --agent-color: var(--color-text-gray); color: var(--color-text-dark); display: inline-flex; align-items: center; gap: 6px; }
+.agent-who::before { content: ""; flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--agent-color); }
+.tab-dot { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: var(--brand-red); vertical-align: middle; }
+.empty { color: var(--color-text-gray); }
+/* === fin revisión Ventas y canales === */

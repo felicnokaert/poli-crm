@@ -76,9 +76,9 @@ export default function QuickReplies({ defaultSender = '', supabase = null }) {
         <input type="search" placeholder="Buscar (precio, proveedor, ficha…)" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Buscar respuesta" />
         <input placeholder="Nombre del contacto (opcional)" value={nombre} onChange={(event) => setNombre(event.target.value)} aria-label="Nombre del contacto" />
       </div>
-      <div className="queue-actions" role="tablist" aria-label="Tipo de respuesta">
-        <button type="button" className={group === '' ? 'primary' : 'secondary'} onClick={() => setGroup('')}>Todas</button>
-        {QUICK_GROUPS.map(([key, label]) => <button key={key} type="button" className={group === key ? 'primary' : 'secondary'} onClick={() => setGroup(key)}>{label}</button>)}
+      <div className="queue-actions" role="group" aria-label="Tipo de respuesta">
+        <button type="button" aria-pressed={group === ''} className={group === '' ? 'primary' : 'secondary'} onClick={() => setGroup('')}>Todas</button>
+        {QUICK_GROUPS.map(([key, label]) => <button key={key} type="button" aria-pressed={group === key} className={group === key ? 'primary' : 'secondary'} onClick={() => setGroup(key)}>{label}</button>)}
       </div>
       {list.length === 0 && <p className="muted">No hay respuestas con esa búsqueda.</p>}
       <div className="units-list">

@@ -208,7 +208,7 @@ export function ClientDetail({
             <div className="guidance-grid">
               <article><span>Objetivo de etapa</span><strong>{guidance.stage.objective}</strong><p>{guidance.stage.advanceWhen}</p></article>
               <article><span>Perfil sugerido</span><strong>{guidance.playbook?.label || "Pendiente de definir"}</strong><p>{guidance.playbook?.motivation || "Completá la familia o industria para recomendar un playbook."}</p></article>
-              <article><span>{guidance.objection ? "Objeción detectada" : "Próxima pregunta"}</span><strong>{guidance.objection?.label || guidance.nextQuestion}</strong><p>{guidance.objection ? guidance.objection.explore : guidance.playbook?.nextStep || "Conseguir contexto antes de recomendar."}</p></article>
+              <article><span>{guidance.objection ? "Objeción detectada" : "Próxima pregunta"}</span><strong>{guidance.objection?.label || guidance.nextQuestion}</strong>{(() => { const hint = guidance.objection ? guidance.objection.explore : guidance.playbook?.nextStep || "Conseguir contexto antes de recomendar."; return hint && hint !== (guidance.objection?.label || guidance.nextQuestion) ? <p>{hint}</p> : null; })()}</article>
             </div>
             {guidance.objection && <div className="guidance-response"><strong>Respuesta a construir con E-C-E-R-A</strong><p>{guidance.objection.response}</p><small>Escuchar → Confirmar → Explorar → Responder → Acordar. No enviar automáticamente.</small></div>}
             {!!guidance.crossSellFamilies.length && <p className="guidance-cross-sell"><strong>Venta cruzada posible:</strong> {guidance.crossSellFamilies.join(" · ")}. Confirmar necesidad antes de ofrecer.</p>}

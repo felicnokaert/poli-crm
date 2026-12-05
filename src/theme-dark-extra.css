@@ -422,3 +422,6 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .purchase-view.selected { color: #ff8a8f; border-color: #ff8a8f; }
 }
+/* 7/12 revisión Ventas y canales: el veredicto de cada idea (color inline) no se leía en oscuro */
+:root[data-theme="dark"] .matrix-main small b { filter: brightness(1.9) saturate(.8); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .matrix-main small b { filter: brightness(1.9) saturate(.8); } }

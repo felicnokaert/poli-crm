@@ -351,7 +351,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
   const openMonth = (key) => { setPeriodMode('month'); setMonth(key); if (salesTabs.some((tab) => tab.id === 'ventas')) setSalesTab('ventas'); };
   return <div className="content-stack">
     <div className="segmented sales-tabs" role="tablist" aria-label="Ventas">
-      {salesTabs.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={salesTab === tab.id} className={salesTab === tab.id ? 'selected' : ''} onClick={() => setSalesTab(tab.id)}>{tab.label}{tab.id === 'ajustes' && !unitNames.length ? ' · falta tu unidad' : ''}</button>)}
+      {salesTabs.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={salesTab === tab.id} className={salesTab === tab.id ? 'selected' : ''} onClick={() => setSalesTab(tab.id)}>{tab.label}{tab.id === 'ajustes' && !unitNames.length ? <span className="tab-dot" title="Falta elegir tu unidad de negocio" aria-label="(falta elegir tu unidad)" /> : null}</button>)}
     </div>
     {salesTab === 'resumen' && <SalesSummary sales={items} goals={goalsList} units={units} fallbackRate={usdRate} onPickMonth={openMonth} onEditGoals={salesTabs.some((tab) => tab.id === 'ajustes') ? () => setSalesTab('ajustes') : null}/>}
     {salesTab === 'mias' && misVentas}

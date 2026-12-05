@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { OfflineNotice } from './StateNotice.jsx';
 import { Banknote, CheckCircle2, ClipboardCopy, Info, Pencil, MessageCircle, Minus, PackageCheck, Plus, RefreshCw, Search, Send, Trash2, X } from 'lucide-react';
 import { ClientPicker } from './QuoteBuilder.jsx';
 import QtyInput from './QtyInput.jsx';
@@ -106,7 +107,7 @@ export default function Mostrador({ supabase = null, clients = [], sellerName = 
     return true;
   };
 
-  if (!supabase) return <section className="panel"><p className="form-notice">Mostrador necesita la cuenta en línea (iniciá sesión).</p></section>;
+  if (!supabase) return <OfflineNotice what="Mostrador" />;
 
   return (
     <div className="content-stack mostrador">

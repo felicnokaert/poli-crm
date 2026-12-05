@@ -88,7 +88,7 @@ const FILTROS = {
   'src/ProductRanking.jsx|Canal': 'filtro', 'src/ProductRanking.jsx|Medida del gráfico': 'filtro', 'src/ProductRanking.jsx|Medida': 'filtro', 'src/ProductRanking.jsx|Período': 'filtro', 'src/ProductRanking.jsx|Qué se ordena': 'filtro',
   'src/ProspectParts.jsx|Canal del borrador': 'filtro',
   'src/PurchaseOrders.jsx|Órdenes': 'filtro de órdenes (abiertas, atrasadas…)',
-  'src/QuickReplies.jsx|Tipo de respuesta': 'filtro', 'src/QuoteBuilder.jsx|Lista de precios': 'filtro',
+  'src/QuoteBuilder.jsx|Lista de precios': 'filtro',
   'src/ReportProblem.jsx|Filtro': 'filtro', 'src/Rrhh.jsx|Vacaciones': 'filtro', 'src/Rrhh.jsx|Ropa de trabajo': 'parte de RRHH → Indumentaria (entregas, pedido y prendas)',
   'src/ShopifyBoard.jsx|Estado': 'filtro', 'src/ShopifyBoard.jsx|Filtro': 'filtro', 'src/ShopifyBoard.jsx|Ordenar catálogo': 'filtro', 'src/ShopifyBoard.jsx|Período': 'filtro', 'src/ShopifyBoard.jsx|Qué mostrar': 'filtro',
   'src/StockView.jsx|Ajustar o revisar': 'parte de Stock → Ajustar / Revisar',

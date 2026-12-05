@@ -247,3 +247,12 @@ export function linkMail(destino: string | null, asunto: string, texto: string):
   const to = (destino ?? '').trim()
   return `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(textoPlano(texto))}`
 }
+
+/** 5/12 (testeo): las guías de OCA tienen 20 números. Aviso suave si el número cargado tiene otra cantidad (no frena nada). */
+export const DIGITOS_OCA = 20
+export function avisoLargoGuia(expreso: string | null | undefined, guia: string | null | undefined): string | null {
+  if (!/\boca\b/i.test(String(expreso ?? ''))) return null
+  const digitos = String(guia ?? '').replace(/\D/g, '').length
+  if (!digitos || digitos === DIGITOS_OCA) return null
+  return `Las guías de OCA tienen ${DIGITOS_OCA} números y esta tiene ${digitos}: revisá que no falte o sobre uno.`
+}

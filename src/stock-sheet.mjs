@@ -127,9 +127,17 @@ export const SORT_KEYS = Object.keys(SORTERS);
 
 /** 30/11 (Felipe): «Ventas» con el período elegido (1, 3, 6 o 12 meses): meses decide «con ventas» y «sin ventas». */
 export const ventasEn = (row, meses = 12) => (row.ventas ? row.ventas[meses] ?? null : meses === 12 ? row.sales12 ?? null : null);
-export function filterSheet(rows = [], { query = '', company = '', family = '', subfamily = '', status = '', meses = 12 } = {}) {
+// 5/12 (testeo): Contabilium trae ~1.000 SKU con stock negativo (ventas sin ingreso cargado). «Ocultar stock negativo»
+// saca de la hoja los que tienen el total de Contabilium (o algún depósito, si no hay total) por debajo de 0.
+export function contabiliumNegativo(row = {}) {
+  if (row.cbTotal != null) return Number(row.cbTotal) < 0;
+  return [row.cbVd, row.cbMdq, row.cbGen].some((value) => value != null && Number(value) < 0);
+}
+
+export function filterSheet(rows = [], { query = '', company = '', family = '', subfamily = '', status = '', meses = 12, hideNegative = false } = {}) {
   const words = plain(query).split(/\s+/).filter(Boolean);
   return rows.filter((row) => {
+    if (hideNegative && contabiliumNegativo(row)) return false;
     if (company && !row.companies.includes(company)) return false;
     if (family && row.family !== family) return false;
     if (subfamily && row.subfamily !== subfamily) return false;

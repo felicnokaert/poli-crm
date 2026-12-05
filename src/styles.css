@@ -4911,3 +4911,5 @@ a.cobros-link { text-decoration: none; }
 .aviso-sin-comercial { margin-top: 12px; }
 .aviso-asignar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .aviso-asignar select { min-width: 150px; }
+/* 5/12 (testeo): Stock → Hoja, «Ocultar stock negativo» de Contabilium */
+.stock-filters .stock-hide-negative { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); white-space: nowrap; cursor: pointer; }

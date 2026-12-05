@@ -5194,3 +5194,38 @@ main:focus { outline: none; }
 .tes-inv-form label { display: grid; gap: 3px; font-size: .85rem; min-width: 0; }
 .tes-inv-form input, .tes-inv-form select { width: 100%; box-sizing: border-box; }
 .tes-inv-form .tes-inv-check { display: flex; gap: 6px; align-items: center; }
+/* 07/12: Tesorería → Proyección de caja a 13 semanas (src/CajaProyeccion.jsx) */
+.caja-proy { margin-top: 18px; padding: 14px 16px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-panel-bg); min-width: 0; }
+.caja-proy h3 { margin: 0 0 4px; font-size: var(--fs-md, 16px); }
+.caja-proy h4 { margin: 16px 0 6px; font-size: .95rem; }
+.caja-proy p { margin: 4px 0; }
+.caja-proy-head { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin: 8px 0; }
+.caja-proy-opts { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.caja-proy-opts label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.caja-rojo { padding: 8px 10px; border-radius: 8px; background: var(--color-danger-bg); color: var(--color-danger-text); font-weight: 700; }
+.caja-ok { color: var(--color-green-text); }
+.caja-resumen { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+.caja-resumen div { min-width: 0; }
+.caja-resumen dt { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-gray); }
+.caja-resumen dd { margin: 2px 0 0; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.caja-resumen .is-total dd { font-size: 1.1rem; }
+.caja-bars { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 4px; height: 120px; align-items: end; margin: 8px 0 12px; }
+.caja-bar { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100%; min-width: 0; text-align: center; }
+.caja-bar-col { display: flex; align-items: flex-end; justify-content: center; min-height: 0; }
+.caja-bar-col i { display: block; width: 70%; max-width: 26px; border-radius: 4px 4px 0 0; background: var(--color-teal-mid); transition: height .4s ease; }
+.caja-bar.is-neg .caja-bar-col i { background: var(--color-danger-strong); border-radius: 0 0 4px 4px; }
+.caja-bar small { font-size: .7rem; color: var(--color-text-gray); }
+.caja-table tr.is-neg td { background: var(--color-danger-bg); }
+.caja-table tr.is-first-red td:first-child { box-shadow: inset 3px 0 0 var(--color-danger-strong); }
+.caja-lineas ul { list-style: none; margin: 0; padding: 4px 0; display: grid; gap: 4px; }
+.caja-lineas li { display: grid; grid-template-columns: minmax(90px, 160px) minmax(0, 1fr) auto; gap: 8px; align-items: baseline; font-size: .85rem; }
+.caja-linea-txt { min-width: 0; overflow-wrap: anywhere; }
+.caja-como summary { cursor: pointer; margin-top: 8px; }
+.caja-como ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+@media (max-width: 480px) {
+  .caja-resumen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .caja-bars { height: 90px; gap: 2px; }
+  .caja-lineas li { grid-template-columns: minmax(0, 1fr) auto; }
+  .caja-lineas li > span:first-child { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { .caja-bar-col i { transition: none; } }

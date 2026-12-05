@@ -6,7 +6,9 @@ import { FileUp, GraduationCap, PackageCheck, Plus, Search, Trash2, X } from "lu
 import { searchVariants } from "./QuoteBuilder.jsx";
 import { Pager, usePaged } from "./Pager.jsx";
 import { DEPOTS, ORDER_STATUSES, PRACTICE_ORDER, PRACTICE_STEPS, depotLabel, invoiceFlags, isOpen, orderFlags, orderProgress, orderTotal, practiceEta, statusLabel } from "./purchase-orders.mjs";
-import { addItem, createOrder, deleteTestOrder, listEvents, listOrders, loadLatestCounts, receive, removeItem, resolveInvoiceDifferences, updateItem, updateOrder } from "./purchase-store.js";
+import { addItem, createOrder, deleteTestOrder, listEvents, listOrders, loadLatestCounts, receive, removeItem, resolveInvoiceDifferences, saveCostTaxes, updateItem, updateOrder } from "./purchase-store.js";
+import { IvaSelect, OrderTaxesPanel } from "./CostTaxes.jsx";
+import { normalizeLineTaxes } from "./cost-taxes.mjs";
 import { normCode } from "./quote-stock.mjs";
 import ReadSupplierDoc from "./ReadSupplierDoc.jsx";
 import CompareInvoice from "./CompareInvoice.jsx";
@@ -137,7 +139,7 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
                   </span>
                   <span className="purchase-eta small">{order.eta ? `Llega ${day(order.eta)}` : "Sin fecha"}<br /><span className="muted">{items.length} producto{items.length === 1 ? "" : "s"}{progress.ordered ? ` · ${progress.pct} % recibido` : ""}</span></span>
                 </button>
-                {open && <OrderDetail invoiceFlag={flags.find((flag) => flag.id === "factura-diferencias") || null} onInvoiceEvent={addInvoiceEvent} canCompare={canCompare} supabase={supabase} who={who} costsVisible={Boolean(state.costsVisible)} order={order} items={itemsOf(order.id)} onOrder={replaceOrder} onItems={(rows) => replaceItems(order.id, rows)} onReload={reload} onDeleted={() => { dropOrder(order.id); setOpenId(""); setMessage("Orden de práctica borrada."); }} />}
+                {open && <OrderDetail taxesReady={state.taxesReady !== false} invoiceFlag={flags.find((flag) => flag.id === "factura-diferencias") || null} onInvoiceEvent={addInvoiceEvent} canCompare={canCompare} supabase={supabase} who={who} costsVisible={Boolean(state.costsVisible)} order={order} items={itemsOf(order.id)} onOrder={replaceOrder} onItems={(rows) => replaceItems(order.id, rows)} onReload={reload} onDeleted={() => { dropOrder(order.id); setOpenId(""); setMessage("Orden de práctica borrada."); }} />}
               </li>
             );
           })}
@@ -151,7 +153,7 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
 
 // costsVisible (03/12): solo administradores, Gerencia, Jefe de depósito o permiso «costos». El resto de Compras arma y
 // recibe la orden (proveedor, cantidades, estado) sin ver costos; la base tampoco se los devuelve.
-function OrderDetail({ invoiceFlag = null, onInvoiceEvent = null, canCompare = true, supabase, who, costsVisible = false, order, items, onOrder, onItems, onReload, onDeleted }) {
+function OrderDetail({ taxesReady = true, invoiceFlag = null, onInvoiceEvent = null, canCompare = true, supabase, who, costsVisible = false, order, items, onOrder, onItems, onReload, onDeleted }) {
   const [draft, setDraft] = useState(order);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -192,8 +194,26 @@ function OrderDetail({ invoiceFlag = null, onInvoiceEvent = null, canCompare = t
     catch (failure) { setMessage(`No se pudo sumar: ${failure.message || failure}`); }
   };
   const changeItem = async (item, change) => {
-    try { const row = await updateItem(supabase, item.id, change); onItems(items.map((current) => (current.id === item.id ? { ...current, ...row } : current))); }
+    try {
+      const row = await updateItem(supabase, item.id, change);
+      const next = items.map((current) => (current.id === item.id ? { ...current, ...row } : current));
+      onItems(next);
+      // 07/12: con impuestos cargados, la «foto» del costo real se rehace con el costo o la cantidad nuevos.
+      if (costsVisible && ("unit_cost" in change || "quantity" in change) && (order.taxes || next.some((row) => row.taxes))) { try { await saveCostTaxes(supabase, order, next, null, who); } catch { /* la foto es un extra */ } }
+    }
     catch (failure) { setMessage(`No se pudo cambiar: ${failure.message || failure}`); }
+  };
+  // 07/12: impuestos de un renglón (IVA, impuesto interno, peso) y del comprobante. Se guardan con la foto del costo real.
+  const changeLineTaxes = async (item, changes) => {
+    const next = items.map((current) => (current.id === item.id ? { ...current, taxes: normalizeLineTaxes({ ...(current.taxes || {}), ...changes }) } : current));
+    onItems(next);
+    try { const result = await saveCostTaxes(supabase, order, next, null, who); if (result.missing) setMessage("El IVA se ve en la cuenta, pero no se guardó: falta aplicar la migración de impuestos (20261207)."); }
+    catch (failure) { setMessage(`No se pudo guardar el impuesto: ${failure.message || failure}`); }
+  };
+  const saveDocTaxes = async (doc) => {
+    const result = await saveCostTaxes(supabase, order, items, doc, who);
+    if (!result.missing) onOrder({ ...order, taxes: doc });
+    return result;
   };
   const dropItem = async (item) => {
     if (Number(item.received_qty) > 0) { setMessage("Ese producto ya tiene mercadería recibida: no se puede sacar."); return; }
@@ -271,13 +291,14 @@ function OrderDetail({ invoiceFlag = null, onInvoiceEvent = null, canCompare = t
       <h4>Productos</h4>
       {items.length === 0 ? <p className="muted small">Sumá los productos de la orden.</p> : (
         <div className="table-scroll"><table className="billing-table">
-          <thead><tr><th scope="col">Producto</th><th scope="col" className="num">Pedido</th><th scope="col">Unidad</th>{costsVisible && <th scope="col" className="num">Costo c/u</th>}<th scope="col" className="num">Recibido</th><th scope="col"><span className="visually-hidden">Elegir</span></th></tr></thead>
+          <thead><tr><th scope="col">Producto</th><th scope="col" className="num">Pedido</th><th scope="col">Unidad</th>{costsVisible && <th scope="col" className="num">Costo c/u</th>}{costsVisible && <th scope="col">IVA</th>}<th scope="col" className="num">Recibido</th><th scope="col"><span className="visually-hidden">Elegir</span></th></tr></thead>
           <tbody>{items.map((item) => (
             <tr key={item.id}>
               <td data-label="Producto"><strong>{item.name || item.sku}</strong>{item.sku ? <><br /><span className="muted small">{item.sku}</span></> : null}{item.added_to_count ? <><br /><span className="purchasing-chip is-ok">Sumado al conteo</span></> : null}</td>
               <td data-label="Pedido" className="num"><input className="purchase-num" type="number" min="0" step="any" defaultValue={item.quantity} onBlur={(event) => Number(event.target.value) !== Number(item.quantity) && changeItem(item, { quantity: event.target.value })} aria-label="Cantidad pedida" /></td>
               <td data-label="Unidad"><input className="purchase-unit" defaultValue={item.unit} placeholder="unidad, kg, tambor" onBlur={(event) => event.target.value !== item.unit && changeItem(item, { unit: event.target.value })} aria-label="Unidad" /></td>
-              {costsVisible && <td data-label="Costo c/u" className="num"><input className="purchase-num" type="number" min="0" step="any" defaultValue={item.unit_cost ?? ""} placeholder="—" onBlur={(event) => String(event.target.value) !== String(item.unit_cost ?? "") && changeItem(item, { unit_cost: event.target.value })} aria-label="Costo unitario" /></td>}
+              {costsVisible && <td data-label="Costo c/u" className="num"><input className="purchase-num" type="number" min="0" step="any" defaultValue={item.unit_cost ?? ""} placeholder="—" onBlur={(event) => String(event.target.value) !== String(item.unit_cost ?? "") && changeItem(item, { unit_cost: event.target.value })} aria-label="Costo unitario (sin IVA)" /></td>}
+              {costsVisible && <td data-label="IVA"><IvaSelect value={item.taxes?.iva || ""} label={`IVA de ${item.name || item.sku}`} onChange={(iva) => changeLineTaxes(item, { iva })} /></td>}
               <td data-label="Recibido" className="num">{qty(item.received_qty)} / {qty(item.quantity)}</td>
               <td><button type="button" className="ghost" aria-label={`Sacar ${item.name}`} onClick={() => dropItem(item)}><Trash2 size={15} /></button></td>
             </tr>
@@ -285,6 +306,7 @@ function OrderDetail({ invoiceFlag = null, onInvoiceEvent = null, canCompare = t
         </table></div>
       )}
       {total > 0 && <p className="small"><b>Total {money(total, draft.currency)}</b> <span className="muted">sin impuestos</span></p>}
+      {costsVisible && items.length > 0 && <OrderTaxesPanel order={{ ...order, currency: draft.currency || order.currency }} items={items} ready={taxesReady} onSaveDoc={saveDocTaxes} onLine={changeLineTaxes} />}
       <div className="quote-search purchase-search">
         <Search size={16} />
         <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Sumar producto del catálogo (nombre o SKU)" aria-label="Sumar producto" />

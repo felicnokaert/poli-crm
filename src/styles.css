@@ -5194,3 +5194,26 @@ main:focus { outline: none; }
 .tes-inv-form label { display: grid; gap: 3px; font-size: .85rem; min-width: 0; }
 .tes-inv-form input, .tes-inv-form select { width: 100%; box-sizing: border-box; }
 .tes-inv-form .tes-inv-check { display: flex; gap: 6px; align-items: center; }
+
+/* 07/12 Impuestos de cada costo: costo real vs crédito fiscal (src/CostTaxes.jsx) */
+.cost-iva { min-width: 0; max-width: 130px; font-size: var(--fs-xs); }
+.cost-check { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.cost-sub { margin: 10px 0 4px; }
+.cost-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; }
+.cost-row select { min-width: 0; max-width: 100%; flex: 1 1 200px; }
+.cost-import { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--color-border, #d6d6d6); }
+.cost-summary { margin: 10px 0; padding: 10px 12px; border: 1px solid var(--color-border-light, #e6e6e6); border-radius: 10px; background: var(--color-bg-soft, #f7f7f8); }
+.cost-summary-title { margin: 0 0 6px; }
+.cost-summary-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cost-kpi { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--color-border-light, #e6e6e6); background: var(--color-panel-bg, #fff); min-width: 0; }
+.cost-kpi strong { font-size: 1.05rem; overflow-wrap: anywhere; }
+.cost-kpi.is-real strong { color: var(--color-text-dark, #1f1f22); }
+.cost-kpi.is-credito strong { color: var(--color-success, #22684a); }
+.cost-summary-rows { display: grid; gap: 2px; margin: 8px 0 0; }
+.cost-summary-rows div { display: flex; justify-content: space-between; gap: 8px; }
+.cost-summary-rows dt { color: var(--color-text-gray, #6b6c70); }
+.cost-summary-rows dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+.cost-summary-rows .is-total { border-top: 1px solid var(--color-border-light, #e6e6e6); padding-top: 3px; font-weight: 700; }
+.cost-summary-rows .is-total dt { color: inherit; }
+.cost-gasto-line { margin: 6px 0; }
+@media (max-width: 480px) { .cost-summary-kpis { grid-template-columns: 1fr; } .cost-iva { max-width: 100%; } }

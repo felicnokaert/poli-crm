@@ -5258,6 +5258,8 @@ main:focus { outline: none; }
   .pipeline-pareto li { grid-template-columns: minmax(0, 1fr) auto; }
   .pipeline-pareto-bar { grid-column: 1 / -1; grid-row: 2; }
   .pipeline-pareto-num { white-space: normal; text-align: right; }
+}
+
 /* 07/12: Producción (carrozados y aplicación de espuma; src/Produccion.jsx) */
 .prod-screen { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
 .prod-screen > * { min-width: 0; }

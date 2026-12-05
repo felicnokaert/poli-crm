@@ -4698,5 +4698,10 @@ a.cobros-link { text-decoration: none; }
 .ger-canal-seg.is-shopify, .ger-canal-dot.is-shopify { background: #16a34a; }
 .ger-canal-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--color-text-gray, #6b6c70); }
 .ger-canal-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+.rrhh-baja-box { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 10px 12px; margin: 0 0 12px; border: 1px solid var(--color-border-light); border-radius: var(--radius-md); }
+.rrhh-baja-box.is-baja { align-items: center; justify-content: space-between; background: #f4f4f5; }
+.rrhh-baja-box label { display: grid; gap: 4px; font-size: var(--fs-sm); }
+.rrhh-baja-cerrada { align-items: center; }
+.rrhh-baja-acciones { display: flex; gap: 8px; }
 .rrhh-acciones { display: flex; flex-wrap: wrap; gap: 6px; }
 .rrhh-prenda-form { margin: 8px 0 12px; padding: 10px; border: 1px solid var(--color-border-light); border-radius: var(--radius-md); }

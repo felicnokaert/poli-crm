@@ -4,7 +4,7 @@
 export const AREAS = ['Dirección', 'Gerencia', 'Ventas', 'Marketing', 'Administración', 'RRHH', 'Compras', 'Depósito Villa Domínico', 'Depósito Mar del Plata'];
 export const UNIDADES = ['Poliplast', 'Resinplast', 'Imperpur Carrozados', 'Imperpur Aplicación', 'Penosil', 'PURMAC', 'Poliocho (PV 0003)', 'MAS TIN'];
 export const DEPOSITOS = ['Villa Domínico', 'Mar del Plata'];
-export const ESTADOS_LEGAJO = { activo: 'Activo', revisar: 'A revisar', baja: 'Baja' };
+export const ESTADOS_LEGAJO = { activo: 'Activo', revisar: 'A revisar', baja: 'Dados de baja' };
 
 // Color por área (variables de styles.css); se usa en la tarjeta y en la imagen exportada.
 const AREA_TONE = {

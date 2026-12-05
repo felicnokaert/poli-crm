@@ -209,6 +209,22 @@ const COLUMNS = Object.keys(BLANK).concat(["id", "orden"]);
 function LegajoEditor({ legajo, legajos, catalogo = [], licencias = [], hoy = "", onClose, onSave }) {
   const [form, setForm] = useState(() => ({ ...BLANK, ...legajo, puestos_extra: legajo.puestos_extra || [], unidades: legajo.unidades || [], talles: legajo.talles || {} }));
   const [equipo, setEquipo] = useState(() => equipoDe(legajo, catalogo));
+  const [bajaAbierta, setBajaAbierta] = useState(false);
+  const [baja, setBaja] = useState({ fecha: hoy, motivo: "" });
+  // 5/12 (Felipe: «no me diste la opción de dar de baja»): botón visible arriba del legajo. Guarda en el momento.
+  const darDeBaja = async () => {
+    if (!baja.fecha) { setError("Para dar de baja falta la fecha."); return; }
+    setSaving(true);
+    const result = await onSave({ id: legajo.id, estado: "baja", baja_fecha: baja.fecha, baja_motivo: baja.motivo.trim() || null });
+    setSaving(false);
+    if (!result?.ok) setError(`No se pudo dar de baja: ${result?.error || "error"}`);
+  };
+  const reincorporar = async () => {
+    setSaving(true);
+    const result = await onSave({ id: legajo.id, estado: "activo", baja_fecha: null, baja_motivo: null });
+    setSaving(false);
+    if (!result?.ok) setError(`No se pudo: ${result?.error || "error"}`);
+  };
   const setPieza = (key, campo, value) => setEquipo((e) => { const next = { ...e[key], [campo]: value }; if (campo === "tipo" && prendaDe(value, catalogo)?.lleva_bordado === false) next.bordado = "Sin bordado"; return { ...e, [key]: next }; });
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -240,6 +256,22 @@ function LegajoEditor({ legajo, legajos, catalogo = [], licencias = [], hoy = ""
           <div><h2 id="rrhh-legajo-title">{legajo.id ? legajo.nombre : "Nueva persona"}</h2><p>Legajo. Todo se puede cambiar después.</p></div>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar"><X size={18} /></button>
         </div>
+        {legajo.id ? (
+          legajo.estado === "baja" ? (
+            <div className="rrhh-baja-box is-baja">
+              <span>Dado de baja{legajo.baja_fecha ? ` el ${fechaCorta(legajo.baja_fecha)}` : ""}{legajo.baja_motivo ? ` · ${legajo.baja_motivo}` : ""}. No aparece en el organigrama ni en la ropa de trabajo; su historial queda guardado.</span>
+              <button type="button" className="secondary" onClick={reincorporar} disabled={saving}>Reincorporar</button>
+            </div>
+          ) : bajaAbierta ? (
+            <div className="rrhh-baja-box">
+              <label>Fecha de baja<input type="date" value={baja.fecha} onChange={(e) => setBaja({ ...baja, fecha: e.target.value })} /></label>
+              <label>Motivo (opcional)<input value={baja.motivo} onChange={(e) => setBaja({ ...baja, motivo: e.target.value })} placeholder="Renuncia, despido, fin de contrato…" /></label>
+              <div className="rrhh-baja-acciones"><button type="button" className="secondary" onClick={() => setBajaAbierta(false)}>Cancelar</button><button type="button" className="danger-link" onClick={darDeBaja} disabled={saving}>Confirmar baja</button></div>
+            </div>
+          ) : (
+            <div className="rrhh-baja-box rrhh-baja-cerrada"><button type="button" className="danger-link" onClick={() => setBajaAbierta(true)}>Dar de baja</button><span className="muted small">Ya no trabaja en la empresa. Queda guardado en «Dados de baja», no se borra.</span></div>
+          )
+        ) : null}
         <div className="form-grid">
           <label>Cómo se lo llama<input value={form.nombre} onChange={(e) => set("nombre", e.target.value)} required /></label>
           <label>Apellido y nombre (recibo)<input value={form.nombre_completo || ""} onChange={(e) => set("nombre_completo", e.target.value)} /></label>

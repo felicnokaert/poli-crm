@@ -13,7 +13,7 @@ import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
 
 export const MAX_FILE_MB = 60;
 export const TEXT_LINE = 1.2; // alto de renglón (× tamaño de letra)
-const ASCENT = 0.82;
+export const ASCENT = 0.82; // dónde cae la línea de base: arriba del recuadro + tamaño × ASCENT
 
 export const norm = (angle = 0) => ((Math.round(Number(angle) / 90) * 90) % 360 + 360) % 360;
 
@@ -181,7 +181,13 @@ async function embedAsset(doc, asset, cache) {
 export async function buildPdf({ sources = [], pages = [], assets = {}, formValues = {}, rasterize = null, compress = false, title = '' } = {}) {
   if (!pages.length) throw new Error('No hay páginas para guardar.');
   const out = await PDFDocument.create();
-  const font = await out.embedFont(StandardFonts.Helvetica);
+  // Una fuente estándar por clave (item.font: 'Helvetica', 'Times-Bold'…; ver pdf-fonts.mjs). Helvetica si no dice.
+  const fonts = new Map();
+  const fontFor = async (key) => {
+    const name = Object.values(StandardFonts).includes(key) ? key : StandardFonts.Helvetica;
+    if (!fonts.has(name)) fonts.set(name, await out.embedFont(name));
+    return fonts.get(name);
+  };
   const loaded = new Map();
   const assetCache = new Map();
   for (const page of pages) {
@@ -204,13 +210,15 @@ export async function buildPdf({ sources = [], pages = [], assets = {}, formValu
     for (const item of page.items || []) {
       if (item.type === 'text') {
         const size = Math.max(4, Number(item.size) || 12);
+        const font = await fontFor(item.font);
+        const [cr, cg, cb] = hexToRgb(item.color || '#000000');
         const lines = safeText(font, item.text).split('\n');
         lines.forEach((line, i) => {
           if (!line) return;
           const u = item.x * DW;
           const v = item.y * DH + size * ASCENT + i * size * TEXT_LINE;
           const point = displayPointToPdf(u, v, box.width, box.height, rotation);
-          added.drawText(line, { x: point.x + box.x, y: point.y + box.y, size, font, color: rgb(0, 0, 0), rotate: degrees(rotation) });
+          added.drawText(line, { x: point.x + box.x, y: point.y + box.y, size, font, color: rgb(cr, cg, cb), rotate: degrees(rotation) });
         });
       } else if (item.type === 'cover') {
         const rect = displayRectToPdf(item, box, rotation);
@@ -410,7 +418,9 @@ export function textWords(items = [], { toView, viewW, viewH, measure = null } =
       const x0 = Math.max(0, Math.min(...xs)); const x1 = Math.min(viewW, Math.max(...xs));
       const y0 = Math.max(0, Math.min(...ys)); const y1 = Math.min(viewH, Math.max(...ys));
       if (x1 <= x0 || y1 <= y0) return;
-      words.push({ id: `${line}:${i}`, line, text: part.text, x: x0 / viewW, y: y0 / viewH, w: (x1 - x0) / viewW, h: (y1 - y0) / viewH, fontSize: fontH });
+      // Línea de base (como se ve): para escribir el reemplazo en el mismo renglón.
+      const base = toView(e + ux * s0, f + uy * s0);
+      words.push({ id: `${line}:${i}`, line, text: part.text, x: x0 / viewW, y: y0 / viewH, w: (x1 - x0) / viewW, h: (y1 - y0) / viewH, fontSize: fontH, baseline: base[1] / viewH, fontName: item.fontName || '', transform: item.transform || null });
     });
   });
   return words;
@@ -438,11 +448,13 @@ export function coversForWords(words, ids, { color = '#ffffff', pad = 0.002 } = 
       const x1 = Math.max(last.x + last.w, w.x + w.w); const y1 = Math.max(last.y + last.h, w.y + w.h);
       last.x = Math.min(last.x, w.x); last.y = Math.min(last.y, w.y); last.w = x1 - last.x; last.h = y1 - last.y;
       last.idx = idx; last.text += ` ${w.text}`; last.fontSize = Math.max(last.fontSize, w.fontSize || 0);
-    } else groups.push({ line: w.line, idx, x: w.x, y: w.y, w: w.w, h: w.h, text: w.text, fontSize: w.fontSize || 0 });
+    } else groups.push({ line: w.line, idx, x: w.x, y: w.y, w: w.w, h: w.h, text: w.text, fontSize: w.fontSize || 0, baseline: w.baseline ?? null, style: w.style || null });
   }
   return groups.map((g) => {
     const x = Math.max(0, g.x - pad); const y = Math.max(0, g.y - pad);
-    return { type: 'cover', color, fromText: true, x, y, w: Math.min(1 - x, g.w + pad * 2), h: Math.min(1 - y, g.h + pad * 2), text: g.text, fontSize: g.fontSize };
+    // Con `color: 'auto'` se tapa con el fondo medido alrededor de la palabra (style.background), si se conoce.
+    const fill = color === 'auto' ? (g.style?.background || '#ffffff') : color;
+    return { type: 'cover', color: fill, fromText: true, x, y, w: Math.min(1 - x, g.w + pad * 2), h: Math.min(1 - y, g.h + pad * 2), text: g.text, fontSize: g.fontSize, baseline: g.baseline, style: g.style };
   });
 }
 

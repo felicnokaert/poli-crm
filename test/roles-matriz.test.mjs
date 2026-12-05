@@ -13,7 +13,7 @@ const ALL_MODULES = NAV_GROUPS.flatMap(([, items]) => items.map(([id]) => id));
 const sees = (role) => ALL_MODULES.filter((id) => accessAllows({ role }, id)).sort();
 
 const EXPECTED = {
-  gerencia: ['pdf', 'academy', 'clients', 'gerencia', 'compras', 'dashboard', 'entregas', 'etiquetas', 'facturacion', 'gastos', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'radar', 'recibos', 'sales', 'shopify', 'stock', 'tasks'],
+  gerencia: ['pdf', 'academy', 'clients', 'gerencia', 'compras', 'dashboard', 'entregas', 'etiquetas', 'facturacion', 'gastos', 'map', 'mercadolibre', 'produccion', 'productos', 'profile', 'quoter', 'radar', 'recibos', 'sales', 'shopify', 'stock', 'tasks'], // 07/12: + Producción
   jefe_ventas: ['pdf', 'academy', 'clients', 'dashboard', 'entregas', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'radar', 'sales', 'settings', 'shopify', 'tasks'],
   comercial: ['pdf', 'academy', 'clients', 'dashboard', 'entregas', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'radar', 'sales', 'settings', 'shopify', 'tasks'],
   administrativo: ['pdf', 'clients', 'compras', 'dashboard', 'entregas', 'facturacion', 'gastos', 'profile', 'recibos', 'settings', 'stock', 'tasks'],

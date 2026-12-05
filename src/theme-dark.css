@@ -600,6 +600,19 @@
 :root[data-theme="dark"] .mesa-org-ceo { background: #1c1c1f; }
 :root[data-theme="dark"] .mesa-org-area { background: #1c1c1f; }
 :root[data-theme="dark"] .tes-inv { background: #26262a; }
+:root[data-theme="dark"] .prod-notice { background: #1c1c1f; }
+:root[data-theme="dark"] .prod-alert { background: #1c1c1f; }
+:root[data-theme="dark"] .prod-alert.tone-red { background: #26262a; }
+:root[data-theme="dark"] .prod-column { background: #1c1c1f; }
+:root[data-theme="dark"] .prod-column header b { background: #1c1c1f; }
+:root[data-theme="dark"] .prod-card { background: #1c1c1f; }
+:root[data-theme="dark"] .prod-warn { background: #1c1c1f; }
+:root[data-theme="dark"] .prod-promise { background: #1c1c1f; }
+:root[data-theme="dark"] .prod-sim > div { background: #1c1c1f; }
+:root[data-theme="dark"] .prod-estimate { background: #1c1c1f; }
+:root[data-theme="dark"] .prod-recipe { background: #1c1c1f; }
+:root[data-theme="dark"] .prod-sticky { background: #26262a; }
+:root[data-theme="dark"] .prod-bar { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -791,6 +804,10 @@
 :root[data-theme="dark"] .supplier-verdict.is-revisar { color: #e7e7e9; }
 :root[data-theme="dark"] .pago-prov-cheques { color: #b4b5b9; }
 :root[data-theme="dark"] .guidance-grid span { color: #b4b5b9; }
+:root[data-theme="dark"] .prod-notice { color: #b4b5b9; }
+:root[data-theme="dark"] .prod-card-days.is-over { color: #b4b5b9; }
+:root[data-theme="dark"] .prod-error { color: #b4b5b9; }
+:root[data-theme="dark"] .prod-recipe-table tr.is-missing td:first-child { color: #b4b5b9; }
 :root[data-theme="dark"] body, :root[data-theme="dark"] .login-shell { background: #121214; }
 :root[data-theme="dark"] .commercial-guidance, :root[data-theme="dark"] .prospect-glass::before { background: #1c1c1f; }
 :root[data-theme="dark"] .segmented { background: #2a2a2e; }
@@ -1401,6 +1418,19 @@
   :root:not([data-theme="light"]) .mesa-org-ceo { background: #1c1c1f; }
   :root:not([data-theme="light"]) .mesa-org-area { background: #1c1c1f; }
   :root:not([data-theme="light"]) .tes-inv { background: #26262a; }
+  :root:not([data-theme="light"]) .prod-notice { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .prod-alert { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .prod-alert.tone-red { background: #26262a; }
+  :root:not([data-theme="light"]) .prod-column { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .prod-column header b { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .prod-card { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .prod-warn { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .prod-promise { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .prod-sim > div { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .prod-estimate { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .prod-recipe { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .prod-sticky { background: #26262a; }
+  :root:not([data-theme="light"]) .prod-bar { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }
@@ -1592,6 +1622,10 @@
   :root:not([data-theme="light"]) .supplier-verdict.is-revisar { color: #e7e7e9; }
   :root:not([data-theme="light"]) .pago-prov-cheques { color: #b4b5b9; }
   :root:not([data-theme="light"]) .guidance-grid span { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .prod-notice { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .prod-card-days.is-over { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .prod-error { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .prod-recipe-table tr.is-missing td:first-child { color: #b4b5b9; }
   :root:not([data-theme="light"]) body, :root:not([data-theme="light"]) .login-shell { background: #121214; }
   :root:not([data-theme="light"]) .commercial-guidance, :root:not([data-theme="light"]) .prospect-glass::before { background: #1c1c1f; }
   :root:not([data-theme="light"]) .segmented { background: #2a2a2e; }

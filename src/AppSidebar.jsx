@@ -1,4 +1,4 @@
-import { Boxes, Building2, Calculator, ChevronRight, Menu, X, ClipboardList, Database, GraduationCap, Inbox, LayoutDashboard, MapPin, MessageCircle, ReceiptText, Search, ShoppingBag, Store, Truck, UserCog, Tags, PackageSearch, FlaskConical, Receipt, FileText, ShoppingCart, Map as MapIcon, Users, MessageSquareWarning, PanelLeftClose, PanelLeftOpen, Warehouse, Box, Briefcase, Wallet, IdCard, Radar, FilePen, ShoppingBasket } from "lucide-react";
+import { Boxes, Building2, Calculator, ChevronRight, Menu, X, ClipboardList, Database, GraduationCap, Inbox, LayoutDashboard, MapPin, MessageCircle, ReceiptText, Search, ShoppingBag, Store, Truck, UserCog, Tags, PackageSearch, FlaskConical, Receipt, FileText, ShoppingCart, Map as MapIcon, Users, MessageSquareWarning, PanelLeftClose, PanelLeftOpen, Warehouse, Box, Briefcase, Wallet, IdCard, Radar, FilePen, ShoppingBasket, Factory } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { filterNav } from "./module-access.mjs";
@@ -54,6 +54,9 @@ export const NAV_GROUPS = [
     ["stock", "Stock", Warehouse],
     ["conteo", "Conteo", PackageSearch],
     ["dosificado", "Dosificado", FlaskConical],
+    // 07/12 (Felipe): Producción de carrozados (Imperpur) y aplicación de espuma: tablero, plan y políticas.
+    // Va en Depósito (no un grupo nuevo: unificar antes que sumar). De fábrica: administradores y Gerencia.
+    ["produccion", "Producción", Factory],
   ]],
   ["Administración", [
     ["recibos", "Cobros", Receipt],

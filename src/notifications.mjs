@@ -3,7 +3,7 @@
 const DAY = 86400000;
 const daysBetween = (from, to) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / DAY);
 
-export function buildNotifications({ tasks = [], alerts = [], reports = [], noEmail = 0, noPhone = 0, today, allows = () => true, extra = [] } = {}) {
+export function buildNotifications({ tasks = [], alerts = [], reports = [], noEmail = 0, noPhone = 0, today, allows = () => true, extra = [], entregasTrabados = false } = {}) {
   const items = [...extra];
   if (allows('tasks')) {
     for (const task of tasks) {
@@ -24,6 +24,18 @@ export function buildNotifications({ tasks = [], alerts = [], reports = [], noEm
       items.push({
         id: `alert:${alert.type}:${alert.entity_id}:${today}`, kind: 'action', group: 'Reponer Full', view: allows('stock') ? 'stock' : 'mercadolibre',
         title: alert.title || 'Reponer Full', detail: alert.detail || '', at: String(alert.last_seen || alert.first_seen || '').slice(0, 10), weight: alert.severity === 'alta' ? 3 : 2,
+      });
+      continue;
+    }
+    // 05/12 (Felipe): pedidos trabados de Entregas → solo a quien atiende el depósito (Diego, expedición y administradores).
+    // Abren el pedido en Entregas (#/p/<código>).
+    if (String(alert.type || '').startsWith('entregas-')) {
+      if (!entregasTrabados || !allows('entregas')) continue;
+      const codigo = alert.link?.codigo;
+      items.push({
+        id: `alert:${alert.type}:${alert.entity_id}:${today}`, kind: 'action', group: 'Entregas', view: 'entregas',
+        entregasHash: codigo ? `#/p/${encodeURIComponent(codigo)}` : '#/pedidos?vista=atencion',
+        title: alert.title || 'Pedido trabado', detail: alert.detail || '', at: String(alert.last_seen || alert.first_seen || '').slice(0, 10), weight: alert.severity === 'alta' ? 3 : 2,
       });
       continue;
     }

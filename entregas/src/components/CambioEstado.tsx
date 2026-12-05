@@ -33,7 +33,9 @@ export function CambioEstado({ pedidos, a, onClose, onHecho }: {
   const avisar = useToast()
   const uno = pedidos.length === 1 ? pedidos[0] : null
   // 5/12 (QA): en lote también se avisa cuántos van sin guía / sin comprobante (antes el control era solo con uno).
-  const loteSinGuia = uno ? 0 : pedidos.filter((p) => !p.n_guia && !p.tiene_guia_archivo).length
+  // 5/12 (testeo): con «Retira el cliente» (u otro expreso sin guía: requiere_guia = false) no se pide guía al despachar.
+  const pideGuia = (expresoIdDe: string | null | undefined) => expresos.find((x) => x.id === expresoIdDe)?.requiere_guia ?? true
+  const loteSinGuia = uno ? 0 : pedidos.filter((p) => pideGuia(p.expreso_id) && !p.n_guia && !p.tiene_guia_archivo).length
   const loteSinComprobante = uno ? 0 : pedidos.filter((p) => !p.tiene_comprobante && !p.n_guia && !p.tiene_guia_archivo).length
   const de = pedidos[0].estado
 
@@ -44,6 +46,7 @@ export function CambioEstado({ pedidos, a, onClose, onHecho }: {
   const [guia, setGuia] = useState(uno?.n_guia ?? '')
   const [bultos, setBultos] = useState(uno?.bultos ? String(uno.bultos) : '')
   const [expresoId, setExpresoId] = useState(uno?.expreso_id ?? '')
+  const guiaRequerida = pideGuia(expresoId || null)
   const [motivoI, setMotivoI] = useState<MotivoIncidencia>('demora')
   const [nota, setNota] = useState('')
   const [archivo, setArchivo] = useState<File | null>(null)
@@ -82,7 +85,7 @@ export function CambioEstado({ pedidos, a, onClose, onHecho }: {
       if (pideOperario && !operario) { setError('Elegí quién lo despachó.'); return }
       if (pideOperario) datos.despacho_operador = operario
       // Sin guía: se avisa y se ofrece «Despachar sin guía» (después se carga desde el pedido)
-      if (uno && !guia.trim() && !archivo && !uno.n_guia && !uno.tiene_guia_archivo && !sinComprobanteOk) {
+      if (uno && guiaRequerida && !guia.trim() && !archivo && !uno.n_guia && !uno.tiene_guia_archivo && !sinComprobanteOk) {
         setFaltaComprobante(true)
         return
       }
@@ -198,7 +201,8 @@ export function CambioEstado({ pedidos, a, onClose, onHecho }: {
         </>
       )}
 
-      {despachoSimple && adjuntoVisible && adjuntoUI(true)}
+      {despachoSimple && adjuntoVisible && guiaRequerida && adjuntoUI(true)}
+      {despachoSimple && !guiaRequerida && <div className="aviso info small">{expresoNombre ?? 'Este envío'}: no hace falta guía.</div>}
 
       {a === 'despachado' && pideOperario && (
         <label className="field">
@@ -231,7 +235,7 @@ export function CambioEstado({ pedidos, a, onClose, onHecho }: {
               </label>
             </div>
             <div className="grid-2">
-              <CamposGuia valor={guia} onChange={setGuia}
+              <CamposGuia valor={guia} onChange={setGuia} expreso={expresoNombre}
                 pista={leyendoGuia ? '(leyendo la foto…)' : guiaLeida && guia === guiaLeida ? '(leído de la foto: revisalo)' : '(si ya la tenés)'} />
               <label className="field">
                 <span>Bultos</span>
@@ -284,7 +288,7 @@ export function CambioEstado({ pedidos, a, onClose, onHecho }: {
 
       {a === 'cancelado' && <div className="aviso warn">El pedido sale de las listas en curso. Queda en el historial y un admin lo puede reabrir.</div>}
 
-      {adjuntoVisible && !despachoSimple && adjuntoUI(false)}
+      {adjuntoVisible && (!despachoSimple || !guiaRequerida) && adjuntoUI(false)}
 
       {!despachoSimple && (
         <label className="field">

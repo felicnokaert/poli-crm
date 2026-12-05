@@ -10,7 +10,7 @@ import { bajoMinimoHoja, listaBajoMinimo, minimoDe } from "./stock-minimo.mjs";
 import { STOCK_FILTRO_KEY } from "./BajoMinimoResumen.jsx";
 import { runningOut as runningOut_ } from "./purchasing.mjs";
 import { normCode as normCodeT } from "./quote-stock.mjs";
-import { buildSheet, contabiliumIndex, facets, filterSheet, paginate, reviewList, salesIndex, sortSheet, ventasEn, salidasPorRemito, salidoDesde, remitosDesde, conSalidas, salidasPorEtiqueta, entradasPorDevolucion, esPedidoDeML } from "./stock-sheet.mjs";
+import { buildSheet, contabiliumIndex, facets, filterSheet, paginate, reviewList, salesIndex, sortSheet, ventasEn, salidasPorRemito, salidoDesde, remitosDesde, conSalidas, salidasPorEtiqueta, entradasPorDevolucion, esPedidoDeML, contabiliumNegativo } from "./stock-sheet.mjs";
 import { allowedGroups, gridTemplate, readColumns, saveColumns, toggleColumn, visibleColumns } from "./stock-columns.mjs";
 import { COST_SOURCE, pricesBySku } from "./stock-prices.mjs";
 import { loadDollar } from "./product-hub-data.js";
@@ -69,6 +69,7 @@ const shortDate = (at) => (at ? `${at.slice(8, 10)}/${at.slice(5, 7)}` : "—");
 const PAGE = 30;
 // 30/11 (Felipe): «Ventas» con un período arriba: 1, 3, 6 o 12 meses.
 const MESES = [1, 3, 6, 12];
+const HIDE_NEGATIVE_KEY = "poliplast-stock-ocultar-negativo";
 // 01/12 (Felipe): el remito descuenta stock recién cuando la mercadería SALIÓ (despachado o retirado/entregado); antes sigue en el depósito.
 const SALIO_DEL_DEPOSITO = ["despachado", "entregado", "incidencia"];
 
@@ -258,6 +259,9 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
   // 02/12: la campanita y Gerencia abren la Hoja ya filtrada («Bajo el mínimo»)
   const [filters, setFilters] = useState(() => { let status = ""; try { status = sessionStorage.getItem(STOCK_FILTRO_KEY) || ""; sessionStorage.removeItem(STOCK_FILTRO_KEY); } catch { /* sin almacenamiento */ } return { company: "", family: "", subfamily: "", status }; });
   const [meses, setMeses] = useState(12);
+  // 5/12 (testeo): «Ocultar stock negativo» (Contabilium), se recuerda en este navegador.
+  const [hideNegative, setHideNegative] = useState(() => { try { return localStorage.getItem(HIDE_NEGATIVE_KEY) === "1"; } catch { return false; } });
+  const toggleHideNegative = (value) => { setHideNegative(value); try { localStorage.setItem(HIDE_NEGATIVE_KEY, value ? "1" : "0"); } catch { /* sin almacenamiento */ } };
   // 01/12 (Felipe): el Ranking queda como orden de la hoja: más vendidos arriba (sin ventas leídas, por nombre).
   const [sort, setSort] = useState({ key: "ventas", dir: "desc" });
   const [chosen, setChosen] = useState(() => readColumns(userEmail));
@@ -482,19 +486,20 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
   const filtered = useMemo(() => {
     const termina = filters.status === "termina";
     const minimo = filters.status === "minimo";
-    const base = filterSheet(sheetNeto, { query, ...filters, status: termina || minimo ? "" : filters.status, meses })
+    const base = filterSheet(sheetNeto, { query, ...filters, status: termina || minimo ? "" : filters.status, meses, hideNegative })
       .map((row) => ({ ...row, ventasSel: ventasEn(row, meses), precio: precios?.map.get(row.sku) || null, alcanza: alcanza?.get(normCodeT(row.sku)) || null }));
     // «Se termina»: sin stock o menos de 15 días, lo que menos dura primero
     if (termina) return base.filter((row) => row.alcanza && (row.alcanza.state === "sin-stock" || row.alcanza.state === "critico")).sort((a, b) => a.alcanza.days - b.alcanza.days || b.alcanza.usd6 - a.alcanza.usd6);
     // 02/12 (Felipe): «Bajo el mínimo» para TODOS los productos con mínimo (Clasificar), lo que más falta primero
     if (minimo) return listaBajoMinimo(base, skuConfig.config || new Map());
     return sortSheet(base, sort.key, sort.dir);
-  }, [sheetNeto, query, filters, sort, meses, precios, alcanza, skuConfig.config]);
+  }, [sheetNeto, query, filters, sort, meses, precios, alcanza, skuConfig.config, hideNegative]);
   const hayMinimos = useMemo(() => [...(skuConfig.config?.values() || [])].some((f) => f?.stock_minimo != null && f.stock_minimo !== ""), [skuConfig.config]);
-  const filtersActive = Boolean(query.trim() || filters.company || filters.family || filters.subfamily || filters.status);
+  const filtersActive = Boolean(query.trim() || filters.company || filters.family || filters.subfamily || filters.status || hideNegative);
   const selectedRow = selected ? filtered.find((row) => row.sku === selected) || sheet.find((row) => row.sku === selected) : null;
   const paged = paginate(filtered, page, PAGE);
-  useEffect(() => { setPage(1); }, [query, filters, sort]);
+  useEffect(() => { setPage(1); }, [query, filters, sort, hideNegative]);
+  const negativosCb = useMemo(() => sheetNeto.filter(contabiliumNegativo).length, [sheetNeto]);
   const setFilter = (key, value) => setFilters((current) => ({ ...current, [key]: value, ...(key === "family" ? { subfamily: "" } : {}) }));
   const sortBy = (key) => setSort((current) => ({ key, dir: current.key === key && current.dir === "asc" ? "desc" : "asc" }));
   const adjust = useMemo(() => adjustList(products), [products]);
@@ -625,6 +630,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
         <select value={filters.family} onChange={(event) => setFilter("family", event.target.value)} aria-label="Familia"><option value="">Todas las familias</option>{facet.families.map((name) => <option key={name} value={name}>{name}</option>)}</select>
         {filters.family && facet.subfamilies(filters.family).length ? <select value={filters.subfamily} onChange={(event) => setFilter("subfamily", event.target.value)} aria-label="Subfamilia"><option value="">Todas las subfamilias</option>{facet.subfamilies(filters.family).map((name) => <option key={name} value={name}>{name}</option>)}</select> : null}
         <select value={filters.status} onChange={(event) => setFilter("status", event.target.value)} aria-label="Estado"><option value="">Todos los estados</option>{hayMinimos || filters.status === "minimo" ? <option value="minimo">Bajo el mínimo</option> : null}{alcanza ? <option value="termina">Se termina (sin stock o menos de 15 días)</option> : null}<option value="falta">Sin stock o con poco</option><option value="hay">Hay</option><option value="poco">Queda poco</option><option value="sin">Sin stock</option><option value="negativo">Negativo (salió más de lo contado)</option><option value="sin-conteo">Sin conteo</option>{apps ? <><option value="falta-conteo">Falta en la app de conteo</option><option value="falta-dosif">Falta en Dosificado (químicos)</option></> : null}{sales ? <><option value="vende">Con ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option><option value="obsoleto">Sin ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option></> : null}</select>
+        {negativosCb > 0 || hideNegative ? <label className="check-row stock-hide-negative" title="Contabilium trae productos con stock por debajo de 0"><input type="checkbox" checked={hideNegative} onChange={(event) => toggleHideNegative(event.target.checked)} /> Ocultar stock negativo{negativosCb ? ` (${negativosCb})` : ""}</label> : null}
         {sales ? <div className="stock-meses-wrap"><span className="stock-meses-title">Ventas</span><div className="segmented stock-meses" role="group" aria-label="Ventas de los últimos">{MESES.map((m) => <button key={m} type="button" className={meses === m ? "selected" : ""} aria-pressed={meses === m} onClick={() => setMeses(m)}>{m === 1 ? "1 mes" : `${m} meses`}</button>)}</div></div> : null}
         <select className="stock-sort-select" value={`${sort.key}:${sort.dir}`} onChange={(event) => { const [key, dir] = event.target.value.split(":"); setSort({ key, dir }); }} aria-label="Ordenar por">{sales ? <option value="ventas:desc">Más vendidos arriba</option> : null}{COLUMNS.flatMap(([key, label]) => [<option key={`${key}a`} value={`${key}:asc`}>Ordenar: {label} ▲</option>, <option key={`${key}d`} value={`${key}:desc`}>Ordenar: {label} ▼</option>])}</select>
         {/* 02/12 (Felipe): en Stock no va el gráfico de ventas (en dólares no le interesa a nadie acá); las unidades vendidas siguen en cada fila y en su detalle. */}

@@ -4787,3 +4787,6 @@ a.cobros-link { text-decoration: none; }
 .mail-alert-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .mail-alert-actions { display: inline-flex; gap: 8px; flex-wrap: wrap; }
 .mail-alert-error { color: var(--color-danger-strong); margin: 0; }
+
+/* 5/12 (testeo): Stock → Hoja, «Ocultar stock negativo» de Contabilium */
+.stock-filters .stock-hide-negative { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); white-space: nowrap; cursor: pointer; }

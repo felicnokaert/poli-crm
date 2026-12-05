@@ -35,7 +35,7 @@ const ENV = { GOOGLE_CLIENT_ID: 'c', GOOGLE_CLIENT_SECRET: 's' };
 
 test('cada aviso tiene id, nombre y destinatarios de siempre', () => {
   const ids = MAIL_ALERTS.map((alert) => alert.id);
-  assert.deepEqual(ids, ['fichero', 'logistica', 'devoluciones', 'shopify-pedidos', 'deudas-copia']);
+  assert.deepEqual(ids, ['fichero', 'logistica', 'devoluciones', 'shopify-pedidos', 'cierre-mostrador', 'deudas-copia']);
   assert.equal(new Set(ids).size, ids.length);
   for (const alert of MAIL_ALERTS) assert.ok(alert.name && alert.description && Array.isArray(alert.para));
 });

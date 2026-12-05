@@ -7,6 +7,8 @@ import { Aviso, SinBase, bajarCsv, dia, plata, useCobros, useLoad } from "./Cobr
 import { BilletesGuardados, ContarBilletes } from "./CashCount.jsx";
 import { billetesParaGuardar, coincideConContado, contarBilletes, puedeContarBilletes, totalComoTexto } from "./cash-count.mjs";
 import CobrosPagosProveedor from "./CobrosPagosProveedor.jsx";
+import { adminFetch } from "./admin-api.mjs";
+import { esCajaMostrador } from "./cierre-mostrador.mjs";
 
 // Cobros → Cajas, Salidas de caja y Cierre de caja (03/12), como /cajas de PoliRecibos: cajas en pesos, dólares, bancos y
 // billeteras con su saldo (saldo inicial + movimientos, lo calcula la base), movimientos a mano, pases entre cajas (con TC si
@@ -266,7 +268,18 @@ function FilaCierre({ db, caja, saldo, cierre, fecha, user, onDone }) {
     try {
       const r = await cerrarCaja(db, { cajaId: caja.id, fecha, contado, nota, ajustar, billetes }, user);
       const extra = r.sinBilletes ? " El detalle de billetes no se guardó (falta actualizar la base): quedó solo el total." : "";
-      if (!r.ok) setAviso({ texto: r.aviso, error: true }); else onDone((Math.abs(r.diferencia) < 0.005 ? `${caja.nombre}: cerrada, coincide con lo contado.` : `${caja.nombre}: cerrada con una diferencia de ${plata(r.diferencia, caja.moneda)}.`) + extra);
+      if (!r.ok) { setAviso({ texto: r.aviso, error: true }); return; }
+      // 05/12: caja del Mostrador MdP cerrada hoy → el servidor manda la rendición por mail si ya está todo cerrado.
+      let rendicion = "";
+      if (esCajaMostrador(caja) && fecha === arToday()) {
+        try {
+          const res = await adminFetch({ action: "recibos", op: "cierre-mostrador" });
+          const data = await res.json().catch(() => null);
+          if (data?.enviado) rendicion = " Rendición de caja enviada por mail.";
+          else if (data?.motivo === "todavía no") rendicion = " La rendición sale por mail cuando se cierren las otras cajas del Mostrador (o a las 17:30).";
+        } catch { /* el reloj de las 17:30 la manda igual */ }
+      }
+      onDone((Math.abs(r.diferencia) < 0.005 ? `${caja.nombre}: cerrada, coincide con lo contado.` : `${caja.nombre}: cerrada con una diferencia de ${plata(r.diferencia, caja.moneda)}.`) + extra + rendicion);
     } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
   };
   const reabrir = async () => {

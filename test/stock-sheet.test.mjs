@@ -72,3 +72,16 @@ test('Stock: con ventas por código, columnas de 6/12 meses, filtro obsoleto y R
   assert.deepEqual(reviewList(cb, sheet, sales).map((row) => row.sku), ['NUEVO-1', 'ZZ9']);
   assert.equal(buildSheet({ catalog, products, cb }).find((row) => row.sku === 'SP-618').sales12, null);
 });
+
+test('Hoja: «Ocultar stock negativo» saca los SKU con total de Contabilium < 0 (5/12)', async () => {
+  const { contabiliumNegativo } = await import('../src/stock-sheet.mjs');
+  const rows = [
+    { sku: 'A', name: 'a', companies: [], cbTotal: -3 },
+    { sku: 'B', name: 'b', companies: [], cbTotal: 4 },
+    { sku: 'C', name: 'c', companies: [], cbTotal: null, cbVd: -1 },
+    { sku: 'D', name: 'd', companies: [] },
+  ];
+  assert.deepEqual(rows.filter(contabiliumNegativo).map((r) => r.sku), ['A', 'C']);
+  assert.deepEqual(filterSheet(rows, { hideNegative: true }).map((r) => r.sku), ['B', 'D']);
+  assert.equal(filterSheet(rows).length, 4);
+});

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, FileDown, GitBranch, HeartPulse, Move, Pencil, Plus, Printer, RotateCcw, Shirt, Undo2, UserPlus, Users, Wallet, X, Clock } from "lucide-react";
 import { arToday } from "./ar-date.mjs";
 import { useDialogFocus } from "./use-dialog-focus.js";
-import { AREAS, DEPOSITOS, ESTADOS_LEGAJO, MODOS_EQUIPO, UNIDADES, arbol, areaTone, cambiosMover, cambiosOrden, cambiosParaVolver, creaCirculo, enOrganigrama, foto, grupos, hermanos, inversos, jefesPosibles, layout, modoEquipo, organigramaSvg, puedeMover, raicesDe, roles, segmentoD } from "./rrhh-org.mjs";
+import { AREAS, DEPOSITOS, ESTADOS_LEGAJO, MODOS_EQUIPO, UNIDADES, arbol, areaTone, cambiosMover, cambiosOrden, cambiosParaVolver, creaCirculo, cuilValido, datosQueFaltan, enOrganigrama, foto, grupos, hermanos, inversos, jefesPosibles, layout, modoEquipo, organigramaSvg, puedeMover, raicesDe, roles, segmentoD } from "./rrhh-org.mjs";
 import { ESTADOS, contarDias, corresponden, fechaCorta, hastaPara, obligatorios, periodoParaFecha, revisarPedido, saldo, superposiciones, ventana } from "./rrhh-vacaciones.mjs";
 import { RRHH_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { useFeriados, useRrhhData } from "./rrhh-data.js";
@@ -40,12 +40,12 @@ export function Rrhh({ soloFichero = false, ...props }) {
   return soloFichero ? <RrhhSoloFichero {...props} /> : <RrhhCompleto {...props} />;
 }
 
-function FicheroPane({ supabase, online = true, owner = false, demo = null }) {
-  if (demo) return <Fichero demo={demo} esFelipe={owner} />;
-  return online && supabase ? <Fichero supabase={supabase} esFelipe={owner} /> : <section className="panel"><p className="muted">El Fichero necesita conexión con la base.</p></section>;
+function FicheroPane({ supabase, online = true, owner = false, demo = null, esAdmin = false, onNavigate = null }) {
+  if (demo) return <Fichero demo={demo} esFelipe={owner} esAdmin={esAdmin} onNavigate={onNavigate} />;
+  return online && supabase ? <Fichero supabase={supabase} esFelipe={owner} esAdmin={esAdmin} onNavigate={onNavigate} /> : <section className="panel"><p className="muted">El Fichero necesita conexión con la base.</p></section>;
 }
 
-function RrhhSoloFichero({ supabase, fichero = false, ficheroOwner = false, ficheroOnline = true, demo = null }) {
+function RrhhSoloFichero({ supabase, fichero = false, ficheroOwner = false, ficheroOnline = true, demo = null, esAdmin = false, onNavigate = null }) {
   if (!fichero) return <section className="panel"><p className="muted">No tenés RRHH habilitado.</p></section>;
   return (
     <div className="rrhh">
@@ -53,12 +53,12 @@ function RrhhSoloFichero({ supabase, fichero = false, ficheroOwner = false, fich
         <h2>RRHH · Fichero</h2>
         <p className="muted small">Entradas y salidas del equipo. Lo ven Felipe y a quien él se lo habilite.</p>
       </section>
-      <FicheroPane supabase={supabase} online={ficheroOnline} owner={ficheroOwner} demo={demo?.fichero} />
+      <FicheroPane supabase={supabase} online={ficheroOnline} owner={ficheroOwner} demo={demo?.fichero} esAdmin={esAdmin} onNavigate={onNavigate} />
     </div>
   );
 }
 
-function RrhhCompleto({ supabase, email = "", demo = null, allowsTab = null, fichero = false, ficheroOwner = false, ficheroOnline = true }) {
+function RrhhCompleto({ supabase, email = "", demo = null, allowsTab = null, fichero = false, ficheroOwner = false, ficheroOnline = true, esAdmin = false, onNavigate = null }) {
   const live = useRrhhData(demo ? null : supabase, !demo);
   const [demoState, setDemoState] = useState(demo);
   const store = demo ? demoStore(demoState, setDemoState) : live;
@@ -122,7 +122,7 @@ function RrhhCompleto({ supabase, email = "", demo = null, allowsTab = null, fic
       {tab === "licencias" && <Licencias store={store} hoy={hoy} feriados={feriados} />}
       {tab === "indumentaria" && <Indumentaria store={store} hoy={hoy} />}
       {tab === "sueldos" && <SueldosPlan />}
-      {tab === "fichero" && <FicheroPane supabase={supabase} online={ficheroOnline} owner={ficheroOwner} demo={demo?.fichero} />}
+      {tab === "fichero" && <FicheroPane supabase={supabase} online={ficheroOnline} owner={ficheroOwner} demo={demo?.fichero} esAdmin={esAdmin} onNavigate={onNavigate} />}
       {editando ? <LegajoEditor legajo={editando} legajos={legajos} catalogo={store.prendas} licencias={licencias} hoy={hoy} onClose={() => setEditando(null)} onSave={async (row) => { const r = await store.saveLegajo(row); if (r.ok) setEditando(null); return r; }} /> : null}
     </div>
   );
@@ -159,10 +159,11 @@ function Personas({ legajos, licencias = [], hoy, onEdit }) {
   const [filtro, setFiltro] = useState("activo");
   const [buscar, setBuscar] = useState("");
   const [sector, setSector] = useState("");
-  const counts = Object.fromEntries(Object.keys(ESTADOS_LEGAJO).map((key) => [key, legajos.filter((item) => item.estado === key).length]));
+  // 05/12: «Datos que faltan» junta a todos (de cualquier estado) a los que les falta algo del legajo.
+  const counts = { ...Object.fromEntries(Object.keys(ESTADOS_LEGAJO).map((key) => [key, legajos.filter((item) => item.estado === key).length])), faltan: legajos.filter((item) => datosQueFaltan(item).length).length };
   const q = buscar.trim().toLowerCase();
   const lista = legajos
-    .filter((item) => item.estado === filtro && (!sector || item.sector === sector))
+    .filter((item) => (filtro === "faltan" ? datosQueFaltan(item).length > 0 : item.estado === filtro) && (!sector || item.sector === sector))
     .filter((item) => !q || `${item.nombre} ${item.nombre_completo || ""} ${item.puesto || ""} ${(item.unidades || []).join(" ")}`.toLowerCase().includes(q))
     .sort((a, b) => AREAS.indexOf(a.sector) - AREAS.indexOf(b.sector) || String(a.nombre).localeCompare(String(b.nombre), "es"));
   const sectores = [...new Set(legajos.map((item) => item.sector).filter(Boolean))].sort((a, b) => AREAS.indexOf(a) - AREAS.indexOf(b));
@@ -173,6 +174,7 @@ function Personas({ legajos, licencias = [], hoy, onEdit }) {
           {Object.entries(ESTADOS_LEGAJO).map(([key, label]) => (
             <button key={key} type="button" aria-pressed={filtro === key} className={filtro === key ? "selected" : ""} onClick={() => setFiltro(key)}>{label} · {counts[key] || 0}</button>
           ))}
+          <button type="button" aria-pressed={filtro === "faltan"} className={filtro === "faltan" ? "selected" : ""} onClick={() => setFiltro("faltan")}>Datos que faltan · {counts.faltan || 0}</button>
         </div>
         <input type="search" placeholder="Buscar persona, puesto o unidad" value={buscar} onChange={(e) => setBuscar(e.target.value)} aria-label="Buscar persona" />
         <select value={sector} onChange={(e) => setSector(e.target.value)} aria-label="Sector">
@@ -180,12 +182,14 @@ function Personas({ legajos, licencias = [], hoy, onEdit }) {
           {sectores.map((item) => <option key={item} value={item}>{item}</option>)}
         </select>
       </div>
+      {filtro === "faltan" && lista.length ? <p className="muted small">Legajos con CUIL vacío o mal escrito, sin fecha de ingreso, sin fecha de nacimiento, o dados de baja sin fecha de baja. Tocá a la persona para completarlo.</p> : null}
       {filtro === "revisar" && lista.length ? <p className="form-warning">Están en la planilla de vacaciones pero no en el organigrama del 3/12. Confirmá si siguen (pasalos a Activo) o si son bajas.</p> : null}
       {!lista.length ? <p className="muted">No hay personas con este filtro.</p> : (
         <ul className="rrhh-people">
           {lista.map((item) => {
             const r = roles(item);
             const lic = item.estado === "activo" ? licenciaActual(item.id, licencias, hoy) : null;
+            const faltan = datosQueFaltan(item);
             return (
               <li key={item.id}>
                 <button type="button" className={`rrhh-person tone-${areaTone(item.sector)}`} onClick={() => onEdit(item)}>
@@ -196,6 +200,7 @@ function Personas({ legajos, licencias = [], hoy, onEdit }) {
                   <span className="rrhh-person-meta">
                     {item.sector ? <span className="rrhh-chip">{item.sector}</span> : null}
                     {lic ? <span className="rrhh-chip rrhh-chip-licencia" title={TIPOS[lic.tipo]?.label}>{textoEstadoLicencia(lic)}</span> : null}
+                    {faltan.length ? <span className="rrhh-chip rrhh-chip-falta" title={`Falta: ${faltan.join(", ")}`}>{faltan.length === 1 ? faltan[0] : `Faltan ${faltan.length} datos`}</span> : null}
                     <span>{item.estado === "baja" ? `Baja${item.baja_fecha ? ` ${fechaCorta(item.baja_fecha)}` : ""}` : antiguedadTexto(item.ingreso_real || item.ingreso_recibo, hoy)}</span>
                   </span>
                   <Pencil size={15} aria-hidden="true" className="rrhh-person-edit" />
@@ -242,6 +247,7 @@ function LegajoEditor({ legajo, legajos, catalogo = [], licencias = [], hoy = ""
     if (!form.nombre.trim()) { setError("Falta el nombre."); return; }
     if (form.estado === "baja" && !form.baja_fecha) { setError("Para dar de baja falta la fecha."); return; }
     if (form.cuil && !/^\d{2}-?\d{8}-?\d$/.test(form.cuil.trim())) { setError("El CUIL tiene 11 números (ej. 20-12345678-3)."); return; }
+    if (form.cuil && !cuilValido(form.cuil)) { setError("El CUIL no da: revisá los números (el último es el dígito verificador)."); return; }
     // Arriba de todo queda una sola persona (4/12): quien entra al organigrama sin jefe tiene que tener a quién reportar.
     const otraRaiz = raicesDe(legajos).find((item) => item.id !== form.id);
     if (enOrganigrama(form) && !form.reporta_a && otraRaiz) { setError(`Elegí a quién reporta: arriba de todo ya está ${otraRaiz.nombre}.`); return; }
@@ -262,6 +268,7 @@ function LegajoEditor({ legajo, legajos, catalogo = [], licencias = [], hoy = ""
           <div><h2 id="rrhh-legajo-title">{legajo.id ? legajo.nombre : "Nueva persona"}</h2><p>Legajo. Todo se puede cambiar después.</p></div>
           <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar"><X size={18} /></button>
         </div>
+        {legajo.id && datosQueFaltan(legajo).length ? <p className="form-warning small" role="note">Falta completar: {datosQueFaltan(legajo).join(", ")}.</p> : null}
         {legajo.id ? (
           legajo.estado === "baja" ? (
             <div className="rrhh-baja-box is-baja">

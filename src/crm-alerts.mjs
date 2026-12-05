@@ -11,6 +11,7 @@ import { channelStockAlerts } from './channel-stock.mjs';
 import { fullAlerts } from './ml-full.mjs';
 import { recentShippingChanges } from './ml-shipping-change.mjs';
 import { catalogView } from './ml-catalog-view.mjs';
+import { entregasTrabadosAlerts } from './entregas-trabados.mjs';
 
 export const SEVERITY = { alta: 0, media: 1, baja: 2 };
 export const SEVERITY_LABEL = { alta: 'Urgente', media: 'Importante', baja: 'Para mejorar' };
@@ -170,6 +171,8 @@ export function buildCrmAlerts(data = {}, now = Date.now()) {
     // 03/12 (Felipe): reponer Full (stock en Full bajo el mínimo del SKU o menos de 15 días al ritmo de 30 días).
     ...fullAlerts({ items: data.mlItems || [], economics: data.mlEconomics || [], nickname: data.mlNames || {}, minimos: data.fullMinimos || {} }),
     ...shopifyAlerts({ products: data.products || [], variants: data.variants || [], orders: data.orders || [], checkouts: data.checkouts || [], days: data.days || [], now, mlItems: data.mlItems || [] }),
+    // 05/12 (Felipe): pedidos de Entregas trabados (impreso > 3 días hábiles, despachado > 5 sin entregar).
+    ...entregasTrabadosAlerts(data.entregas || [], now),
   ];
   return list.sort((a, b) => SEVERITY[a.severity] - SEVERITY[b.severity]);
 }

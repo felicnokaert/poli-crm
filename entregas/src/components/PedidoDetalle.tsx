@@ -171,7 +171,8 @@ export function PedidoDetalle({ idOCodigo }: { idOCodigo: string }) {
               <div className="grande">
                 <EstadoChip pedido={p} />
                 <PelotaTag pelota={pelotaEn(p)} />
-                <span className="muted small">· {hace(p.estado_desde)}</span>
+                {/* 5/12 (testeo): sin el «·» suelto: al cortar renglón en el celular quedaba solo adelante del texto */}
+                {hace(p.estado_desde) && <span className="muted small" title="Desde cuándo está en este estado">{hace(p.estado_desde)}</span>}
                 <Faltantes lista={falt} />
               </div>
               {alerta && <span className="alerta-txt"><AlertCircle size={14} /> {alerta.texto}</span>}
@@ -434,7 +435,7 @@ function Historial({ pedido, eventos, onComentado }: { pedido: Pedido; eventos: 
             <span className={`dot ${e.tipo}`}>{icono(e)}</span>
             <div>
               <div className="t-head">{describir(e)}</div>
-              <div className="t-meta">{fechaHora(e.created_at)} · {hace(e.created_at)}</div>
+              <div className="t-meta">{[fechaHora(e.created_at), hace(e.created_at)].filter(Boolean).join(' · ')}</div>
               {e.nota && <div className="t-nota">{e.nota}</div>}
             </div>
           </li>
@@ -618,7 +619,7 @@ function EditarPedido({ pedido, onClose, onHecho }: { pedido: Pedido; onClose: (
             {expresos.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
           </select>
         </label>
-        <CamposGuia valor={c.n_guia} onChange={(v) => set('n_guia', v || null)} />
+        <CamposGuia valor={c.n_guia} onChange={(v) => set('n_guia', v || null)} expreso={expresos.find((x) => x.id === c.expreso_id)?.nombre} />
         <label className="field"><span>Bultos</span><input className="control" type="number" min={0} value={c.bultos ?? ''} onChange={(e) => set('bultos', e.target.value === '' ? null : Number(e.target.value))} /></label>
       </div>
       <DepositoSalida valor={c.deposito_salida ?? null} onChange={(v) => set('deposito_salida', v)} />

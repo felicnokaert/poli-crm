@@ -28,6 +28,7 @@ const Facturacion = lazyNamed(() => import("./Facturacion.jsx"), "default", { pr
 const Compras = lazyNamed(() => import("./Compras.jsx"), "default", { preload: false });
 const Mostrador = lazyNamed(() => import("./Mostrador.jsx"), "default", { preload: false }); // 4/12: Vender → Mostrador (módulo propio)
 const SellerDebtors = lazyNamed(() => import("./SellerDebtors.jsx"), "default", { preload: false }); // 3/12: Ventas → Deudores
+const MySales = lazyNamed(() => import("./MySales.jsx"), "default", { preload: false }); // 5/12: Ventas → Mis ventas (Contabilium)
 const Gastos = lazyNamed(() => import("./Gastos.jsx"), "default", { preload: false });
 const PdfEditor = lazyNamed(() => import("./PdfEditor.jsx"), "default", { preload: false }); // 04/12: Editor de PDF (reemplaza Nitro)
 // 3/12 (Felipe): RRHH (legajos, organigrama, vacaciones, indumentaria). Lo ven solo Felipe y los lectores de RRHH.
@@ -310,6 +311,20 @@ export default function App() {
   // 4/12 (Felipe): Mostrador es su propia entrada del menú (Vender), solo administradores y Ezequiel (src/mostrador-nav.mjs).
   const veMostrador = canSeeMostrador({ email: signedEmail, isAdmin: isAdminUser, previewRole });
   const viewAllowed = (id) => (id === "rrhh" ? veRrhh : id === "mostrador" ? veMostrador : id === "fichero" ? false : canSeeModule(signedEmail, deniedModules, id) && accessAllows(previewAccess, id));
+  // 05/12: Cobros → Clientes / Resumen tienen un acceso a su «hermana» (Facturación → Saldos, Gerencia → Tesorería).
+  // abrirDesdeCobros(destino, true) solo pregunta si la persona puede ir; sin el segundo argumento, navega.
+  const abrirDesdeCobros = (destino, soloConsulta = false) => {
+    const target = destino === "saldos" ? "facturacion" : destino === "tesoreria" ? "gerencia" : "";
+    if (!target || !viewAllowed(target)) return false;
+    if (destino === "saldos" && !accessAllows(previewAccess, "facturacion", "Saldos")) return false;
+    if (soloConsulta) return true;
+    try {
+      if (destino === "saldos") sessionStorage.setItem("poliplast-open-facturacion", "Saldos");
+      else sessionStorage.setItem(GERENCIA_TAB_KEY, "administracion/tesoreria");
+    } catch { /* abre igual */ }
+    setView(target);
+    return true;
+  };
   // 03/12 (Felipe: «que lo que sumás aparezca en Qué ve»): cada pestaña de una pantalla es un permiso (src/screen-tabs.mjs).
   const tabAllowed = (module, label) => viewAllowed(module) && accessAllows(previewAccess, module, label);
   const allowsTabOf = (module) => (label) => tabAllowed(module, label);
@@ -445,8 +460,10 @@ export default function App() {
   const shopifyOrderEvents = useShopifyOrderEvents(onlineConfigured && session ? supabase : null, veShopify && !notifyPrefs.off.includes("Alertas"));
   // 02/12: stock mínimo de tambores y máquinas → Gerencia, administradores (Diego incluido). Nunca Expedición.
   const veMinimos = !isExpedition && ["admin", "gerencia"].includes(previewAccess.role || "admin");
+  // 05/12 (Felipe): pedidos trabados de Entregas (crm_alerts entregas-*) → Diego (depósito), expedición y administradores.
+  const veTrabados = isExpedition || ["admin", "deposito", "expedicion"].includes(previewAccess.role || "admin");
   const bajosMinimo = useStockMinimo(onlineConfigured && session ? supabase : null, veMinimos);
-  const notificationItems = useMemo(() => applyPrefs(buildNotifications({ tasks: data.tasks || [], alerts: opsAlerts || [], reports: teamReports, noEmail: clientAlertsRole ? clientsWithoutEmail : 0, noPhone: clientAlertsRole ? clientsWithoutPhone : 0, today: today(), allows: (module) => accessAllows(previewAccess, module), extra: [...entregasNews(entregasEvents, { email: signedEmail, userId: session?.user?.id || "", scope: notifyPrefs.entregas }), ...(veReclamos ? reclamosNews(reclamosRows) : []), ...(vePreguntasMl ? questionNews(mlPending.rows, { nickname: mlPending.nickname }) : []), ...(veShopify ? shopifyOrderNews(shopifyOrderEvents) : []), ...(veMinimos ? stockMinimoNews(bajosMinimo, today()) : [])] }), notifyPrefs), [data.tasks, opsAlerts, teamReports, previewAccess, clientsWithoutEmail, clientsWithoutPhone, clientAlertsRole, entregasEvents, signedEmail, notifyPrefs, veReclamos, reclamosRows, vePreguntasMl, mlPending, veShopify, shopifyOrderEvents, veMinimos, bajosMinimo]);
+  const notificationItems = useMemo(() => applyPrefs(buildNotifications({ tasks: data.tasks || [], alerts: opsAlerts || [], reports: teamReports, noEmail: clientAlertsRole ? clientsWithoutEmail : 0, noPhone: clientAlertsRole ? clientsWithoutPhone : 0, today: today(), allows: (module) => accessAllows(previewAccess, module), entregasTrabados: veTrabados, extra: [...entregasNews(entregasEvents, { email: signedEmail, userId: session?.user?.id || "", scope: notifyPrefs.entregas }), ...(veReclamos ? reclamosNews(reclamosRows) : []), ...(vePreguntasMl ? questionNews(mlPending.rows, { nickname: mlPending.nickname }) : []), ...(veShopify ? shopifyOrderNews(shopifyOrderEvents) : []), ...(veMinimos ? stockMinimoNews(bajosMinimo, today()) : [])] }), notifyPrefs), [data.tasks, opsAlerts, teamReports, previewAccess, clientsWithoutEmail, clientsWithoutPhone, clientAlertsRole, entregasEvents, signedEmail, notifyPrefs, veReclamos, reclamosRows, vePreguntasMl, mlPending, veShopify, shopifyOrderEvents, veMinimos, bajosMinimo, veTrabados]);
   const markNotificationsRead = useCallback((ids) => setData((current) => ({ ...current, notificationsRead: [...new Set([...(current.notificationsRead || []), ...ids])].slice(-600) })), []);
   const setHomeLayout = useCallback((layout) => setData((current) => ({ ...current, homeLayout: layout })), []);
   const [mapTab, setMapTab] = useState("aplicadores");
@@ -1007,7 +1024,7 @@ export default function App() {
           onOpenPalette={() => setShowPalette(true)}
           onOpenShortcuts={() => setShowShortcutsHelp(true)}
           onReport={() => setShowReport(true)}
-          notifications={<NotificationBell items={notificationItems} prefs={notifyPrefs} onPrefs={(next) => setData((current) => ({ ...current, notificationPrefs: cleanPrefs(next) }))} read={data.notificationsRead || EMPTY_ARRAY} onRead={markNotificationsRead} onNavigate={(item) => { if (item.taskId) setSelectedTaskId(item.taskId); else { if (item.clientsTab) setClientsTab(item.clientsTab); if (item.etqTab) { try { sessionStorage.setItem("poliplast-etq-tab", item.etqTab); } catch { /* sin almacenamiento */ } } if (item.stockStatus) abrirStockFiltro(item.stockStatus); if (item.shopifyTab) { try { sessionStorage.setItem("poliplast-open-shopify", `tab:${item.shopifyTab}`); } catch { /* sin almacenamiento */ } } if (item.mlTab) { try { sessionStorage.setItem("poliplast-open-ml", `tab:${item.mlTab}`); window.dispatchEvent(new CustomEvent("poliplast:ml-tab", { detail: item.mlTab })); } catch { /* sin almacenamiento */ } } setView(item.view); } }} />}
+          notifications={<NotificationBell items={notificationItems} prefs={notifyPrefs} onPrefs={(next) => setData((current) => ({ ...current, notificationPrefs: cleanPrefs(next) }))} read={data.notificationsRead || EMPTY_ARRAY} onRead={markNotificationsRead} onNavigate={(item) => { if (item.taskId) setSelectedTaskId(item.taskId); else { if (item.entregasHash) { try { if (view === "entregas") window.location.hash = item.entregasHash; else window.history.replaceState(null, "", item.entregasHash); } catch { /* sin historial */ } } if (item.clientsTab) setClientsTab(item.clientsTab); if (item.etqTab) { try { sessionStorage.setItem("poliplast-etq-tab", item.etqTab); } catch { /* sin almacenamiento */ } } if (item.stockStatus) abrirStockFiltro(item.stockStatus); if (item.shopifyTab) { try { sessionStorage.setItem("poliplast-open-shopify", `tab:${item.shopifyTab}`); } catch { /* sin almacenamiento */ } } if (item.mlTab) { try { sessionStorage.setItem("poliplast-open-ml", `tab:${item.mlTab}`); window.dispatchEvent(new CustomEvent("poliplast:ml-tab", { detail: item.mlTab })); } catch { /* sin almacenamiento */ } } setView(item.view); } }} />}
           profileLabel={data.profileName || session?.user?.email || ""}
           onOpenProfile={() => setView("profile")}
           profileItems={profileItems}
@@ -1042,7 +1059,7 @@ export default function App() {
         {view === "tambores" && <Suspense fallback={<Splash text="Cargando tambores…" />}>{onlineConfigured && session ? <TamboresMaquinas supabase={supabase} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
         {view === "conteo" && <Suspense fallback={<Splash text="Cargando conteo…" />}><ConteoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "etiquetas" && <Suspense fallback={<Splash text="Cargando etiquetas…" />}><EtiquetasNativa access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} email={signedEmail} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
-        {view === "recibos" && !demo && <Suspense fallback={<Splash text="Cargando recibos…" />}><RecibosNativo access={previewAccess} /></Suspense>}
+        {view === "recibos" && !demo && <Suspense fallback={<Splash text="Cargando recibos…" />}><RecibosNativo access={previewAccess} onOpen={abrirDesdeCobros} /></Suspense>}
         {view === "facturacion" && !demo && <Suspense fallback={<Splash text="Cargando facturación…" />}><Facturacion supabase={onlineConfigured && session ? supabase : null} access={previewAccess} /></Suspense>}
         {view === "compras" && !demo && <Suspense fallback={<Splash text="Cargando compras…" />}><Compras supabase={onlineConfigured && session ? supabase : null} access={previewAccess} who={data.profileName || String(session?.user?.email || "").split("@")[0]} /></Suspense>}
         {(view === "facturacion" || view === "compras") && demo && <DemoModule key={view} id={view} access={previewAccess} />}
@@ -1051,7 +1068,7 @@ export default function App() {
         {view === "pdf" && <Suspense fallback={<Splash text="Cargando el editor de PDF…" />}><PdfEditor /></Suspense>}
         {FUTURE_MODULES[view] && !LOGISTICS_NATIVE.has(view) && (demo ? <DemoModule key={view} id={view} access={previewAccess} /> : <ModulePreview id={view} />)}
         {view === "mostrador" && veMostrador && <Suspense fallback={<Splash text="Cargando mostrador…" />}><Mostrador supabase={onlineConfigured && session ? supabase : null} clients={data.clients || EMPTY_ARRAY} sellerName={data.profileName || ""} email={signedEmail} userId={session?.user?.id || null} /></Suspense>}
-        {view === "rrhh" && veRrhh && <Suspense fallback={<Splash text="Cargando RRHH…" />}><Rrhh supabase={supabase} ficheroOnline={Boolean(onlineConfigured && session)} email={signedEmail} allowsTab={isAdminUser ? null : allowsTabOf("rrhh")} fichero={puedeFichero} soloFichero={!canRrhh} ficheroOwner={ownerTools} /></Suspense>}
+        {view === "rrhh" && veRrhh && <Suspense fallback={<Splash text="Cargando RRHH…" />}><Rrhh supabase={supabase} ficheroOnline={Boolean(onlineConfigured && session)} email={signedEmail} allowsTab={isAdminUser ? null : allowsTabOf("rrhh")} fichero={puedeFichero} soloFichero={!canRrhh} ficheroOwner={ownerTools} esAdmin={isAdminUser} onNavigate={setView} /></Suspense>}
         {view === "avisos" && isAdminUser && <AppReports online={Boolean(onlineConfigured && session)} />}
         {view === "team" && isAdminUser && <TeamAccess team={team} roleChanges={roleStore.changes} onSaveRoles={roleStore.save} onChange={teamStore.save} onRemove={teamStore.remove} me={signedEmail} rolesTable={teamStore.rolesTable} status={teamStore.status} groups={NAV_GROUPS} onViewAs={(person) => pickPreviewRole(`person:${person.email}`)} />}
         {view === "plan" && <AppPlanOverview groups={NAV_GROUPS} role={previewRole} onRole={pickPreviewRole} onResetDemo={demo ? () => { if (window.confirm("¿Volver a cargar los datos de prueba? Se pierde lo que tocaste en la prueba.")) { setData((current) => withDemoData(current, { force: true })); } } : null} />}
@@ -1194,6 +1211,7 @@ export default function App() {
               onDeleteMany={deleteSales}
               settingsExtra={<WeeklyTargets data={data} setData={setData} />}
               allowsTab={allowsTabOf("sales")}
+              misVentas={<Suspense fallback={<Splash text="Cargando tus ventas…" />}><MySales supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} seeAll={["admin", "gerencia", "jefe_ventas"].includes(previewAccess?.role || "")} /></Suspense>}
               deudores={<Suspense fallback={<Splash text="Cargando deudores…" />}><SellerDebtors supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} seeAll={["admin", "gerencia", "jefe_ventas"].includes(previewAccess?.role || "")} appClients={ctbView.list} onOpenClient={(id) => { setView("clients"); setSelectedClientId(id); }} /></Suspense>}
             />
           </Suspense>
@@ -1341,6 +1359,8 @@ export default function App() {
             canPrices={isAdminUser || accessAllows(myAccess, "quoter", "Precios y condiciones")}
             who={String(session?.user?.email || "")}
             onOpenClient={setSelectedClientId}
+            canMostrador={veMostrador}
+            onOpenMostrador={veMostrador ? () => setView("mostrador") : null}
             onFollowUp={({ number, client }) => setData((current) => ({ ...current, tasks: [...(current.tasks || []), { ...blankTask(), id: crypto.randomUUID(), company: client || "Sin empresa", clientId: (current.clients || []).find((item) => String(item.company || "").toLowerCase() === String(client || "").toLowerCase())?.id || "", title: `Seguimiento de cotización ${number}${client ? ` · ${client}` : ""}`, dueDate: businessDaysFromToday(2), priority: "Media", source: "quote-followup", quoteNumber: number, done: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }] }))}
             onCloseFollowUp={(number) => setData((current) => ({ ...current, tasks: (current.tasks || []).map((task) => (task.source === "quote-followup" && task.quoteNumber === number && !task.done ? { ...task, done: true, completedAt: new Date().toISOString(), updatedAt: new Date().toISOString() } : task)) }))}
             onQuoted={(clientId) => setData((current) => ({ ...current, clients: current.clients.map((client) => (client.id === clientId ? { ...client, lastQuotedAt: today(), updatedAt: new Date().toISOString() } : client)) }))}

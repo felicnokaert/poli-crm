@@ -9,7 +9,8 @@ import { arToday } from "./ar-date.mjs";
 import { readPages } from "./read-pages.mjs";
 import { useFeriados } from "./rrhh-data.js";
 import { MESES as MESES_CAL, diasDelMes, moverMes } from "./rrhh-calendario.mjs";
-import { FICHERO_PLANILLA_URL, REGLAS_FICHERO, avisosTexto, lugarTexto, reglasLimpias, reporteDia, resumenMes, tableroFichero, textoHoras } from "./fichero.mjs";
+import { DATA_SECTION_KEY } from "./IntegrationsStatus.jsx";
+import { FICHERO_PLANILLA_URL, REGLAS_FICHERO, avisosTexto, contextoRrhh, lugarTexto, reglasLimpias, reporteDia, resumenMes, tableroFichero, textoHoras } from "./fichero.mjs";
 
 const ESTADO = { adentro: ["Adentro", "ok"], almuerzo: ["Almuerzo", "warn"], "se-fue": ["Se fue", ""], "sin-fichar": ["Sin fichar hoy", "muted"] };
 const fechaCorta = (f) => { const [, m, d] = String(f).split("-"); return `${d}/${m}`; };
@@ -31,7 +32,50 @@ function PasosConexion({ motivo = "" }) {
   );
 }
 
-export function Fichero({ supabase = null, esFelipe = false, demo = null }) {
+// 05/12 (testeo, OK de Felipe): vacaciones y licencias aprobadas, ingreso y baja de cada legajo. Lo deja leer la base
+// solo a los lectores de RRHH: si quien mira no lo es (Diego con el tilde del Fichero), vuelve vacío y el Fichero
+// funciona igual, sin cruzar. Nunca frena la pantalla.
+function useRrhhCruce(supabase, demo) {
+  const [datos, setDatos] = useState(demo?.rrhh || { legajos: [], vacaciones: [], licencias: [] });
+  useEffect(() => {
+    if (demo || !supabase?.from) return undefined;
+    let vivo = true;
+    const leerTabla = async (tabla, columnas, filtrar) => {
+      try {
+        let q = supabase.from(tabla).select(columnas);
+        if (filtrar) q = q.eq("estado", "aprobada");
+        const { data, error } = await q.limit(5000);
+        return error ? [] : data || [];
+      } catch { return []; }
+    };
+    (async () => {
+      const [legajos, vacaciones, licencias] = await Promise.all([
+        leerTabla("rrhh_legajos", "id,nombre,nombre_completo,estado,ingreso_real,ingreso_recibo,baja_fecha"),
+        leerTabla("rrhh_vacaciones", "legajo_id,desde,hasta,estado", true),
+        leerTabla("rrhh_licencias", "legajo_id,desde,hasta,estado,tipo", true),
+      ]);
+      if (vivo) setDatos({ legajos, vacaciones, licencias });
+    })();
+    return () => { vivo = false; };
+  }, [supabase, demo]);
+  return useMemo(() => contextoRrhh(datos), [datos]);
+}
+
+// Resumen del mail del día: a quién va (lo manda «Avisos por mail») y el enlace para cambiarlo (solo administradores).
+function MailDestino({ estado = null, reglas = REGLAS_FICHERO, esAdmin = false, onNavigate = null }) {
+  const configurado = Boolean(estado?.destinatarios?.configurado);
+  const para = configurado ? (estado.destinatarios.para || []).join(", ") : reglas.mailPara;
+  const activo = configurado ? estado.destinatarios.activo : reglas.mailActivo;
+  const abrir = () => { try { sessionStorage.setItem(DATA_SECTION_KEY, "conexiones"); } catch { /* sin almacenamiento */ } onNavigate?.("settings"); };
+  return (
+    <div className="fichero-check fichero-mail-destino">
+      <p className="muted small">Mail del día (desde info@, lunes a sábado): {activo ? `va a ${para || "nadie"}` : "apagado"}. A quién va y si sale se cambia en <b>Configuración → Datos → Conexiones → Avisos por mail</b>.</p>
+      {esAdmin && onNavigate ? <button type="button" className="secondary" onClick={abrir}>Cambiar a quién le llega</button> : !esAdmin ? <p className="muted small">Lo cambia un administrador.</p> : null}
+    </div>
+  );
+}
+
+export function Fichero({ supabase = null, esFelipe = false, demo = null, esAdmin = false, onNavigate = null }) {
   const [filas, setFilas] = useState(demo ? demo.filas || [] : null);
   const [estado, setEstado] = useState(demo ? demo.estado || null : null);
   const [error, setError] = useState("");
@@ -44,6 +88,7 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null }) {
   const [ahora, setAhora] = useState(Date.now());
   const [pestaña, setPestaña] = useState("hoy");
   const [celda, setCelda] = useState(null);
+  const rrhh = useRrhhCruce(supabase, demo);
   const feriadosLista = useFeriados([Number(arToday().slice(0, 4)) - 1, Number(arToday().slice(0, 4))]);
 
   const leer = useCallback(async () => {
@@ -80,7 +125,7 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null }) {
 
   const tablero = useMemo(() => tableroFichero(filas || [], { hoy: arToday(), ahora, reglas }), [filas, ahora, reglas]);
   const hoyAr = arToday();
-  const reporte = useMemo(() => reporteDia(filas || [], hoyAr, reglas, { cerrado: new Date(ahora - 3 * 3600000).toISOString().slice(11, 16) >= reglas.salida }), [filas, hoyAr, reglas, ahora]);
+  const reporte = useMemo(() => reporteDia(filas || [], hoyAr, reglas, { cerrado: new Date(ahora - 3 * 3600000).toISOString().slice(11, 16) >= reglas.salida, rrhh }), [filas, hoyAr, reglas, ahora, rrhh]);
   const meses = useMemo(() => [...new Set([hoyAr.slice(0, 7), ...(filas || []).map((f) => String(f.fecha).slice(0, 7))])].sort().reverse(), [filas, hoyAr]);
   const resumen = useMemo(() => resumenMes(filas || [], mes, reglas, { hoy: hoyAr }), [filas, mes, reglas, hoyAr]);
   const editar = borrador || reglas;
@@ -148,10 +193,11 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null }) {
             </div>
           )}
           {reporte.noFicharon.length ? <p className="muted small">No ficharon hoy: {reporte.noFicharon.map((p) => p.nombre).join(", ")}.</p> : null}
+          {reporte.ausentes?.length ? <p className="muted small">De vacaciones o licencia: {reporte.ausentes.map((p) => `${p.nombre} (${p.detalle})`).join(", ")}.</p> : null}
           {tablero.lejos.length ? <p className="form-warning small">Fichajes lejos del depósito esta semana: {tablero.lejos.slice(0, 6).map((l) => `${l.nombre} ${fechaCorta(l.fecha)} ${l.hora} (a ${Math.round(l.distancia).toLocaleString("es-AR")} m)`).join(" · ")}{tablero.lejos.length > 6 ? "…" : ""}</p> : null}
         </section>
       ) : null}
-      {pestaña === "mes" ? <CalendarioFichero resumen={resumen} mes={mes} setMes={setMes} meses={meses} reglas={reglas} hoy={hoyAr} feriadosLista={feriadosLista} celda={celda} setCelda={setCelda} abierto={abierto} setAbierto={setAbierto} /> : null}
+      {pestaña === "mes" ? <CalendarioFichero resumen={resumen} mes={mes} setMes={setMes} meses={meses} reglas={reglas} hoy={hoyAr} feriadosLista={feriadosLista} rrhh={rrhh} celda={celda} setCelda={setCelda} abierto={abierto} setAbierto={setAbierto} /> : null}
       {pestaña === "reglas" ? (
         <section className="panel fichero-reglas">
           <p className="muted small">Valen para todos los que ven el Fichero y para el mail del día. El almuerzo no tiene hora fija: se controla que dure lo que se pone acá.</p>
@@ -160,10 +206,9 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null }) {
           <label>Almuerzo (min) <input type="number" min="0" max="180" value={editar.almuerzo} onChange={(e) => cambiarRegla("almuerzo", Number(e.target.value) || 0)} /></label>
           <label>Tolerancia (min) <input type="number" min="0" max="60" value={editar.tolerancia} onChange={(e) => cambiarRegla("tolerancia", Number(e.target.value) || 0)} /></label>
           <label>«En el depósito» hasta (m) <input type="number" min="50" step="50" value={editar.distancia} onChange={(e) => cambiarRegla("distancia", Number(e.target.value) || 500)} /></label>
-          <label className="fichero-check"><input type="checkbox" checked={editar.mailActivo} onChange={(e) => cambiarRegla("mailActivo", e.target.checked)} /> Mandar el resumen del día por mail (desde info@, lunes a sábado)</label>
           <label>Hora del mail <input type="time" value={editar.mailHora} onChange={(e) => cambiarRegla("mailHora", e.target.value)} /></label>
-          <label>A quién (separados por coma) <input type="text" value={editar.mailPara} onChange={(e) => cambiarRegla("mailPara", e.target.value)} /></label>
-          {estado?.destinatarios?.configurado ? <p className="muted small">Ojo: a quién va y si sale lo manda «Avisos por mail» (Configuración → Datos → Conexiones): hoy va a {estado.destinatarios.para.join(", ") || "nadie"}{estado.destinatarios.activo ? "" : " (apagado)"}. La hora sigue siendo esta.</p> : null}
+          {/* 05/12 (testeo): a quién va y si sale se elige en UN solo lugar: «Avisos por mail». Acá queda solo la hora. */}
+          <MailDestino estado={estado} reglas={reglas} esAdmin={esAdmin} onNavigate={onNavigate} />
           <div className="fichero-botones">
             <button type="button" className="primary" onClick={guardarReglas} disabled={!borrador || guardando === "guardando"}>{guardando === "guardando" ? "Guardando…" : "Guardar"}</button>
             <button type="button" className="secondary" onClick={mailPrueba} disabled={guardando === "mandando" || demo}>{guardando === "mandando" ? "Mandando…" : "Mandarme el mail de hoy (prueba)"}</button>
@@ -179,7 +224,7 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null }) {
 // Calendario del mes: una fila por persona, un casillero por día con la hora de entrada y el color del día
 // (rojo = tarde o marcó mal, naranja = almuerzo largo o se fue antes, azul = hora extra, verde = en orden).
 // Los días hábiles sin fichar se marcan «—» en rojo. Abajo, el resumen del mes de cada uno.
-function CalendarioFichero({ resumen, mes, setMes, meses, reglas, hoy, feriadosLista, celda, setCelda, abierto, setAbierto }) {
+function CalendarioFichero({ resumen, mes, setMes, meses, reglas, hoy, feriadosLista, rrhh = null, celda, setCelda, abierto, setAbierto }) {
   const dias = useMemo(() => diasDelMes(mes, { feriadosLista, hoy }), [mes, feriadosLista, hoy]);
   const [y, m] = mes.split("-").map(Number);
   const puede = (delta) => meses.includes(moverMes(mes, delta)) || (delta > 0 && moverMes(mes, delta) <= hoy.slice(0, 7));
@@ -191,7 +236,7 @@ function CalendarioFichero({ resumen, mes, setMes, meses, reglas, hoy, feriadosL
         <button type="button" className="secondary" disabled={!puede(-1)} onClick={() => setMes(moverMes(mes, -1))} aria-label="Mes anterior">‹</button>
         <strong>{MESES_CAL[m - 1]} {y}</strong>
         <button type="button" className="secondary" disabled={!puede(1)} onClick={() => setMes(moverMes(mes, 1))} aria-label="Mes siguiente">›</button>
-        <span className="fichero-leyenda small"><i className="fl-rojo" /> tarde o marcó mal <i className="fl-naranja" /> almuerzo largo o se fue antes <i className="fl-azul" /> hora extra <i className="fl-verde" /> en orden</span>
+        <span className="fichero-leyenda small"><i className="fl-rojo" /> tarde o marcó mal <i className="fl-naranja" /> almuerzo largo o se fue antes <i className="fl-azul" /> hora extra <i className="fl-verde" /> en orden <i className="fl-ausente" /> V vacaciones · L licencia</span>
       </div>
       {!resumen.length ? <p className="muted">Sin fichajes en {MESES_CAL[m - 1]} {y}.</p> : (
         <div className="rrhh-grid-wrap">
@@ -213,8 +258,11 @@ function CalendarioFichero({ resumen, mes, setMes, meses, reglas, hoy, feriadosL
                       const sel = celda && celda.id === p.id && celda.fecha === d.iso ? " sel" : "";
                       const base = `${d.domingo ? "dom" : ""}${d.feriado ? " fer" : ""}${d.hoy ? " hoy" : ""}`;
                       if (dia) return <td key={d.iso} className={`${base} fl ${colorDia(dia)}${sel}`} title={`${fechaCorta(d.iso)}: ${dia.entrada || "—"} a ${dia.salida || "—"}`} onClick={() => setCelda({ id: p.id, fecha: d.iso })}>{(dia.entrada || "··").slice(0, 5)}</td>;
-                      const falta = !d.domingo && !d.sabado && !d.feriado && d.iso < hoy; // sábado: se trabaja poco, no se marca falta
-                      return <td key={d.iso} className={`${base}${falta ? " fl-falta" : ""}`} title={falta ? "No fichó" : d.feriado || undefined}>{falta ? "—" : ""}</td>;
+                      // 05/12: vacaciones («V») o licencia («L») aprobadas en gris; antes del ingreso o después de la baja, vacío.
+                      const rh = rrhh ? rrhh.dia(p, d.iso) : { marca: "", fuera: false };
+                      if (rh.marca && !rh.fuera) return <td key={d.iso} className={`${base} fl-ausente`} title={`${fechaCorta(d.iso)}: ${rh.detalle}`}>{rh.marca}</td>;
+                      const falta = !rh.fuera && !d.domingo && !d.sabado && !d.feriado && d.iso < hoy; // sábado: se trabaja poco, no se marca falta
+                      return <td key={d.iso} className={`${base}${falta ? " fl-falta" : ""}`} title={falta ? "No fichó" : rh.fuera ? "Fuera de su período en la empresa" : d.feriado || undefined}>{falta ? "—" : ""}</td>;
                     })}
                   </tr>
                 );

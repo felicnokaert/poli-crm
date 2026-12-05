@@ -1,5 +1,7 @@
 // Herramientas que hoy son de Felipe: su tablero de Trello, el plan Trello del 16/10 al 31/12 y su rutina
 // (Mercado Libre, Shopify, contenido). El resto del equipo no las ve hasta poder conectar las suyas.
+// 05/12: la Rutina (propósito, 3 piedras grandes, bloques propios y cierre) ya es de todos, cada uno con la suya
+// (Tasks.jsx). Lo que sigue siendo solo de Felipe: su rutina de bloques fija, las lecturas, el plan Trello y Automatizaciones.
 const OWNER_EMAILS = ['felipe@grupopoliplast.com.ar', 'felipecnokaert@gmail.com', 'marketing@grupopoliplast.com.ar'];
 
 export function ownsFelipeTools(email, onlineConfigured = true) {

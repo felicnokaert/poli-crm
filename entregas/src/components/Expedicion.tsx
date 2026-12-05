@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { mensajeError } from '../lib/api'
 import { api } from '../lib/cliente'
 import { useDatos, useNombre } from '../lib/datos'
+import { AvisoTrabados } from './AvisoTrabados'
 import { alertaDe, faltantesDe, MOTIVOS_BLOQUEO, pasosRetiro, puedeTransicionar } from '../lib/estados'
 import { fechaCorta, fechaLarga, hace } from '../lib/fechas'
 import { marcarRetirado } from '../lib/retiro'
@@ -144,6 +145,7 @@ export function Expedicion() {
 
       <MostradorDeposito /> {/* 3/12: pedidos de mostrador (Mar del Plata). 4/12 (QA): arriba de todo, es lo más urgente */}
       <AvisoCierre /> {/* PARCHE CONTEO: el aviso de las 15:30 estaba en Inicio */}
+      <AvisoTrabados pedidos={pedidos} /> {/* 5/12: impresos > 3 días hábiles y despachados > 5 sin entregar */}
       {error && <div className="aviso err" role="alert" style={{ marginBottom: 12 }}>{error} <button className="btn btn-sm" onClick={() => void recargar()}>Reintentar</button></div>} {/* PARCHE CONTEO */}
       {CON_IMPRIMIR && <BarraImpresion />}
 

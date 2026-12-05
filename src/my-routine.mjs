@@ -42,6 +42,11 @@ export function toggleDay(routine = {}, id, day, now = new Date().toISOString())
     return { ...block, days: days.length ? days : block.days };
   }) };
 }
+// 05/12: propósito personal de cada uno, guardado en su rutina (su espacio de trabajo, viaja entre sus dispositivos).
+export function setPurpose(routine = {}, text = '', now = new Date().toISOString()) {
+  const purpose = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  return { ...routine, purpose, updatedAt: now };
+}
 // Sugerencias para empezar (se agregan con un toque; nada viene cargado).
 export const SUGGESTIONS = [
   { time: '08:30', title: 'Revisar tareas y mensajes del día' },

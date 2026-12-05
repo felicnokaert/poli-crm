@@ -12,26 +12,33 @@ import { prospectLearning } from './assistant-team.mjs';
 import { coachingByPerson } from './team-coaching.mjs';
 import { useTeamSharedNotes } from './hooks/useSharedNotesSync.js';
 import { isChannelAdmin } from './user-channels.mjs';
-import { CLOSE_WINDOW_DAYS, quoteConversion } from './quote-conversion.mjs';
+import { CLOSE_WINDOW_DAYS, MIN_DECIDED, presupuestoConversion, quotesFromClients, quotesFromStore } from './quote-conversion.mjs';
+import { loadQuotesSince } from './quote-store.js';
 
-const pesos = (value) => `$ ${Math.round(value || 0).toLocaleString('es-AR')}`;
-// Cotizaciones de Contabilium que terminaron en factura (22/10): el resultado que antes no se medía.
+const usdAmount = (value) => `USD ${Math.round(value || 0).toLocaleString('es-AR')}`;
+// 5/12 (testeo de Felipe): presupuestos del cotizador (y «Coticé hoy» de la ficha) que terminaron en venta (factura o COT
+// de Contabilium del mismo cliente en 60 días, por CUIT o nombre). La COT es una venta: ya no se mide como cotización.
 function QuoteConversionPanel({ stats }) {
-  if (!stats?.quotes) return null;
+  if (!stats) return null;
   return (
     <section className="panel">
-      <h3>Cotizaciones de Contabilium: cuántas se cierran (últimos 12 meses)</h3>
-      <p>{stats.quotes} cotizaciones · <strong>{stats.closed} cerradas</strong> con factura en {CLOSE_WINDOW_DAYS} días{stats.crossCompany ? ` (${stats.crossCompany} compraron en otra empresa del grupo, mismo CUIT)` : ''} · {stats.lost} sin factura · {stats.pending} todavía en curso.{stats.rate != null ? <> Se cierra el <strong>{stats.rate} %</strong></> : ''}{stats.medianDays != null ? `, en ${stats.medianDays} días (mitad de los casos)` : ''}.</p>
-      <p className="muted small">Cotizado {pesos(stats.quotedAmount)} · de eso se facturó {pesos(stats.closedAmount)} (montos tal como figuran en Contabilium).</p>
-      <table className="learning-table">
-        <thead><tr><th>Empresa</th><th>Cotizaciones</th><th>Cerradas</th><th>%</th></tr></thead>
-        <tbody>{stats.byCompany.map((row) => <tr key={row.key}><td>{row.key}</td><td>{row.quotes}</td><td>{row.closed}</td><td>{row.rate != null ? `${row.rate} %` : '—'}</td></tr>)}</tbody>
-      </table>
-      <table className="learning-table">
-        <thead><tr><th>Mes</th><th>Cotizaciones</th><th>Cerradas</th><th>%</th></tr></thead>
-        <tbody>{stats.byMonth.map((row) => <tr key={row.key}><td>{row.key.split('-').reverse().join('/')}</td><td>{row.quotes}</td><td>{row.closed}</td><td>{row.rate != null ? `${row.rate} %` : 'en curso'}</td></tr>)}</tbody>
-      </table>
-      <p className="muted small">Cerrada = el mismo cliente tiene una factura dentro de los {CLOSE_WINDOW_DAYS} días de la cotización. Las de los últimos {CLOSE_WINDOW_DAYS} días sin factura cuentan como "en curso" y no entran en el porcentaje.</p>
+      <h3>Presupuestos que terminan en venta (últimos 12 meses)</h3>
+      {stats.error ? <p className="form-notice">No se pudieron leer los presupuestos: {stats.error}</p> : null}
+      {!stats.enough ? (
+        <p className="muted">{stats.quotes
+          ? `Todavía hay pocos presupuestos para medir: ${stats.quotes} en total y ${stats.decided} ya decididos (hacen falta al menos ${MIN_DECIDED}). Los de los últimos ${CLOSE_WINDOW_DAYS} días sin venta todavía están en curso.`
+          : 'Todavía no hay presupuestos para medir. Se arma solo con los presupuestos que se guardan en Vender → Presupuestos (y con «Coticé hoy» de la ficha del cliente).'}</p>
+      ) : (
+        <>
+          <p>{stats.quotes} presupuestos · <strong>{stats.closed} terminaron en venta</strong> en {CLOSE_WINDOW_DAYS} días · {stats.lost} sin venta · {stats.pending} todavía en curso.{stats.rate != null ? <> Se cierra el <strong>{stats.rate} %</strong>{stats.medianDays != null ? `, en ${stats.medianDays} días (mediana)` : ''}.</> : null}</p>
+          {stats.quotedAmount ? <p className="muted small">Presupuestado {usdAmount(stats.quotedAmount)} (con IVA) · de eso terminó en venta {usdAmount(stats.closedAmount)}.</p> : null}
+          <table className="learning-table">
+            <thead><tr><th>Mes</th><th>Presupuestos</th><th>En venta</th><th>%</th></tr></thead>
+            <tbody>{stats.byMonth.map((row) => <tr key={row.key}><td>{row.key.split('-').reverse().join('/')}</td><td>{row.quotes}</td><td>{row.closed}</td><td>{row.rate != null ? `${row.rate} %` : 'en curso'}</td></tr>)}</tbody>
+          </table>
+        </>
+      )}
+      <p className="muted small">En venta = el mismo cliente tiene una factura o COT en Contabilium dentro de los {CLOSE_WINDOW_DAYS} días del presupuesto (en cualquier empresa del grupo), por CUIT o, si el presupuesto no tiene CUIT, por nombre.{stats.byName ? ` ${stats.byName} se emparejaron por nombre.` : ''}{stats.manual ? ` ${stats.manual} marcados «Facturado» a mano sin venta encontrada.` : ''}{stats.noKey ? ` ${stats.noKey} sin cliente: no se pueden cruzar.` : ''}{stats.fromCotice ? ` Incluye ${stats.fromCotice} «Coticé hoy» de la ficha.` : ''} Ves los presupuestos que te deja ver la base (cada comercial, los suyos).</p>
     </section>
   );
 }
@@ -165,7 +172,24 @@ export function DailyQueues({ rules, supabase, clients: allClients = [], prospec
   const coverage = useMemo(() => coverageByCompany(rows), [rows]);
   const syncing = sync.filter((item) => !item.history_done).map((item) => item.company);
   const learning = useMemo(() => prospectLearning({ prospects, clients }), [prospects, clients]);
-  const quoteStats = useMemo(() => (status === 'ready' ? quoteConversion(rows, { today }) : null), [status, rows, today]);
+  // 5/12: presupuestos del cotizador de los últimos 12 meses (+ 60 días antes, por las ventas del borde).
+  const [savedQuotes, setSavedQuotes] = useState(null);
+  useEffect(() => {
+    if (!supabase) return undefined;
+    let alive = true;
+    (async () => {
+      const since = new Date(Date.now() - 400 * 86400000).toISOString();
+      const result = await loadQuotesSince(supabase, since);
+      if (alive) setSavedQuotes(result);
+    })();
+    return () => { alive = false; };
+  }, [supabase]);
+  const quoteStats = useMemo(() => {
+    if (status !== 'ready' || !savedQuotes) return null;
+    const fromStore = quotesFromStore(savedQuotes.quotes, savedQuotes.items);
+    const quotes = [...fromStore, ...quotesFromClients(allClients, fromStore)];
+    return { ...presupuestoConversion({ quotes, comprobantes: rows, today }), error: savedQuotes.error || '' };
+  }, [status, rows, today, savedQuotes, allClients]);
 
   // Tarea para llamarlo mañana (22/10, clientes atrasados): queda en Tareas con el cliente vinculado.
   function createTask(item) {

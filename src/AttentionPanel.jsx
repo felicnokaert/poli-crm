@@ -17,6 +17,8 @@ function openAlert(link = {}, onNavigate) {
   if (link.view === "facturacion" && link.tab) store("poliplast-open-facturacion", link.tab);
   if (link.view === "productos" && link.filter) store("poliplast-open-productos", link.filter);
   if (link.view === "settings" && link.section) store(DATA_SECTION_KEY, link.section);
+  // 05/12: pedido trabado de Entregas → abre el pedido (Entregas lee la dirección al abrir).
+  if (link.view === "entregas" && link.codigo) { try { window.history.replaceState(null, "", `#/p/${encodeURIComponent(link.codigo)}`); } catch { /* sin historial */ } }
   onNavigate?.(link.view);
 }
 

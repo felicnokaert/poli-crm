@@ -40,7 +40,8 @@ const MODULE_TABLISTS = {
   'src/ProductHub.jsx|Productos': ['productos', 'PRODUCT_TABS'],
   'src/Radar.jsx|Canal del RADAR': ['radar', 'RADAR_TABS'],
   'src/StockView.jsx|Vista del stock': ['stock', 'STOCK_TABS'],
-  'src/RecibosNativo.jsx|Recibos': ['recibos', 'RECIBOS_TABS'],
+  'src/RecibosNativo.jsx|Grupos de Cobros': ['recibos', 'COBROS_GROUPS'], // 05/12: Cobros · Cuentas
+  'src/RecibosNativo.jsx|`Partes de ${grupo.label}`': ['recibos', 'RECIBOS_TABS'],
   'src/Gastos.jsx|Gastos': ['gastos', 'GASTOS_TABS'],
   'src/Compras.jsx|Compras': ['compras', 'COMPRAS_TABS'],
   'src/Academy.jsx|Academia': ['academy', 'ACADEMY_TABS'],
@@ -71,6 +72,7 @@ const FILTROS = {
   'src/CobrosTerceros.jsx|Tercero': 'filtro (MASTIN / SERCOB) dentro de Cobros → MASTIN y SERCOB',
   'src/Gerencia.jsx|Período': 'filtro', 'src/Gerencia.jsx|tab.label': 'partes de cada pestaña de Gerencia (gerenciaTabsFor)',
   'src/GerenciaStock.jsx|Grupo': 'filtro',
+  'src/PdfEditor.jsx|Pestañas de herramientas': 'cinta de herramientas del Editor de PDF (como Nitro): no esconde datos, es la misma pantalla',
   'src/ImprovementCenter.jsx|Canal': 'filtro',
   'src/MaquetaFrame.jsx|label': 'maqueta de prueba (usa tabSubs)',
   'src/MercadoLibreBoard.jsx|Cuenta': 'filtro', 'src/MercadoLibreBoard.jsx|Período': 'filtro', 'src/MercadoLibreBoard.jsx|Qué graficar': 'filtro',

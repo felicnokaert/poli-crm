@@ -125,6 +125,32 @@ export async function listQuotes(supabase, limit = 60) {
   return quotes.map((quote) => ({ quote, items: byQuote.get(quote.id) || [], summary: quoteSummary(quote, byQuote.get(quote.id) || []) }));
 }
 
+/**
+ * 5/12: presupuestos desde una fecha (con el total de sus renglones), para medir cuántos terminan en venta
+ * (quote-conversion.mjs presupuestoConversion). La base decide cuáles se ven (cada vendedor, los suyos).
+ * Si no se puede leer devuelve { quotes: [], items: [], error }.
+ */
+export async function loadQuotesSince(supabase, sinceIso) {
+  try {
+    const quotes = [];
+    for (let from = 0; from < 5000; from += 1000) {
+      const { data, error } = await supabase.from("sales_quotes").select("*").gte("created_at", sinceIso).order("created_at").order("id").range(from, from + 999);
+      if (error) return { quotes: [], items: [], error: error.message };
+      quotes.push(...(data || []));
+      if (!data || data.length < 1000) break;
+    }
+    const items = [];
+    const ids = quotes.map((quote) => quote.id);
+    for (let start = 0; start < ids.length; start += 150) {
+      const { data, error } = await supabase.from("sales_quote_items").select("quote_id,quantity,unit_amount,active").in("quote_id", ids.slice(start, start + 150)).eq("active", true).limit(5000);
+      if (!error) items.push(...(data || []));
+    }
+    return { quotes, items, error: "" };
+  } catch (failure) {
+    return { quotes: [], items: [], error: failure?.message || String(failure) };
+  }
+}
+
 export async function setQuoteStatus(supabase, id, status, userId) {
   const { error } = await supabase.from("sales_quotes").update({ status, updated_by: userId, updated_at: new Date().toISOString() }).eq("id", id);
   if (error) throw error;

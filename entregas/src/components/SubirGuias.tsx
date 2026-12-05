@@ -34,7 +34,7 @@ function etiqueta(p: Pedido): string {
 }
 
 export function SubirGuias({ onClose, iniciales }: { onClose: () => void; /** Archivos que ya se eligieron en otra pantalla. */ iniciales?: File[] }) {
-  const { pedidos, recargar } = useDatos()
+  const { pedidos, recargar, expresosPorId } = useDatos()
   const avisar = useToast()
   const [filas, setFilas] = useState<Fila[]>([])
   const [guardando, setGuardando] = useState(false)
@@ -168,7 +168,7 @@ export function SubirGuias({ onClose, iniciales }: { onClose: () => void; /** Ar
                     <optgroup label="Otros pedidos sin guía">{resto.map((p) => <option key={p.id} value={p.id}>{etiqueta(p)}</option>)}</optgroup>
                   </select>
                 </label>
-                <CamposGuia valor={f.numero} onChange={(v) => cambiar(f.id, { numero: v })}
+                <CamposGuia valor={f.numero} onChange={(v) => cambiar(f.id, { numero: v })} expreso={expresosPorId.get(porId.get(f.pedidoId)?.expreso_id ?? '')?.nombre}
                   pista={f.numero ? '(leído del archivo: revisalo)' : '(no lo encontré: cargalo si lo ves)'} />
                 {repetidos.has(f.pedidoId) && <div className="aviso warn small"><TriangleAlert size={14} /> Elegiste el mismo pedido en dos guías.</div>}
                 {f.pedidoId && porId.get(f.pedidoId)?.n_guia && <div className="aviso info small">Ese pedido ya tiene N° de guía: se suma el archivo y no se cambia el número.</div>}

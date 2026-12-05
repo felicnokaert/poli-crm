@@ -79,6 +79,17 @@ export async function createOrder(supabase, order, who = '') {
   } catch (caught) { return { error: String(caught?.message || caught) }; }
 }
 
+// 5/12: ¿ya se mandó este presupuesto al depósito? (la nota del pedido lleva «Desde el presupuesto <número>.»).
+// Devuelve el pedido vivo (no cancelado) o null. Si no se puede leer, null: se pide confirmación igual.
+export async function findOrderFromQuote(supabase, marker = '') {
+  if (!marker) return null;
+  try {
+    const { data, error } = await supabase.from(TABLE).select('id,numero,estado').ilike('nota', `%${marker}%`).neq('estado', 'cancelado').limit(1);
+    if (error) return null;
+    return data?.[0] || null;
+  } catch { return null; }
+}
+
 export async function updateOrder(supabase, order, patch, what = '', who = '') {
   try {
     const historial = what ? [...(order.historial || []), historyEntry(what, who)] : order.historial;

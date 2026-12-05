@@ -3,6 +3,7 @@ import { ScanLine } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { mensajeError } from '../lib/api'
 import { api, GUIA_LEIDA_AL_SUBIR } from '../lib/cliente' // PARCHE CONTEO
+import { useDatos } from '../lib/datos'
 import { detectarGuia } from '../lib/leerGuia'
 import type { Pedido } from '../lib/types'
 import { CamposGuia } from './CamposGuia'
@@ -10,6 +11,7 @@ import { Modal, useToast } from './ui'
 
 export function useLeerGuia(onGuardada: () => Promise<void> | void): { revisar: (p: Pedido, f: File) => void; elemento: ReactNode } {
   const avisar = useToast()
+  const { expresosPorId } = useDatos()
   const [estado, setEstado] = useState<{ pedido: Pedido; numero: string; fuente: 'codigo' | 'texto' } | null>(null)
   const [guardando, setGuardando] = useState(false)
 
@@ -44,7 +46,7 @@ export function useLeerGuia(onGuardada: () => Promise<void> | void): { revisar: 
         <button className="btn btn-primary" disabled={guardando || !estado.numero.trim()} onClick={() => void guardar()}>{guardando ? 'Guardando…' : 'Sí, cargarlo'}</button>
       </>}>
       <div className="aviso info"><ScanLine size={16} /> Lo leí {estado.fuente === 'codigo' ? 'del código de barras' : 'del texto'} de la foto. Revisalo antes de guardarlo.</div>
-      <CamposGuia grande valor={estado.numero} onChange={(v) => setEstado({ ...estado, numero: v })} />
+      <CamposGuia grande valor={estado.numero} onChange={(v) => setEstado({ ...estado, numero: v })} expreso={expresosPorId.get(estado.pedido.expreso_id ?? '')?.nombre} />
     </Modal>
   )
   return { revisar, elemento }

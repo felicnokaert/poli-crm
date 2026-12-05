@@ -46,8 +46,9 @@ export function clientSellerKeys(client = {}, cuit = '') {
   return keys;
 }
 
-/** Mail del comercial de un número de vendedor (solo si cuenta como vendedor). directory = sellerDirectory (gerencia-model). */
-function sellerOf(id, directory) {
+/** Mail del comercial de un número de vendedor (solo si cuenta como vendedor). directory = sellerDirectory (gerencia-model).
+ *  5/12: exportada para que Ventas → Deudores reparta con la MISMA regla (src/seller-balances.mjs withOwners). */
+export function sellerOf(id, directory) {
   if (!id || NO_COMERCIALES.has(String(id))) return null;
   const entry = directory?.get?.(String(id));
   return entry && entry.isSeller !== false && entry.email ? { email: entry.email.toLowerCase(), name: entry.name || entry.email.split('@')[0] } : null;
@@ -227,6 +228,6 @@ export function avisoToca(detail = {}, today = '') {
 export function previewSummary({ sellers = [], unassigned = { clients: [], usd: 0 } } = {}) {
   return {
     sellers: sellers.map((seller) => ({ email: seller.email, name: seller.name, ...seller.totals, companies: byCompany(seller.clients).map((group) => ({ company: group.company, label: group.label, clients: group.clients.length, usd: group.usd })) })),
-    unassigned: { clients: unassigned.clients.length, usd: unassigned.usd, list: unassigned.clients.slice(0, 30).map((row) => ({ key: row.key, cliente: row.cliente, company: row.companyLabel, usd: row.usd })) },
+    unassigned: { clients: unassigned.clients.length, usd: unassigned.usd, list: unassigned.clients.slice(0, 300).map((row) => ({ key: row.key, keys: clientSellerKeys({ company: row.company, clienteId: row.clienteId }, row.cuit), cliente: row.cliente, company: row.companyLabel, usd: row.usd, partial: row.partial, days: row.days })) },
   };
 }

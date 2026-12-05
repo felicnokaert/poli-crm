@@ -503,3 +503,86 @@ export function pageImageName(name, index, total, ext) {
   const digits = String(total).length;
   return outputName(name, total > 1 ? `- pag ${String(index + 1).padStart(Math.max(2, digits), '0')}` : '', ext);
 }
+
+// ── 5/12 · Pantalla tipo Nitro PDF Pro: deshacer/rehacer, zoom y operaciones sobre varias páginas ──
+// Historial simple: `past` guarda las listas de páginas anteriores (lo último al final) y `future` lo deshecho.
+export const HISTORY_LIMIT = 60;
+export const emptyHistory = () => ({ past: [], future: [] });
+export function historyPush(history, snapshot, limit = HISTORY_LIMIT) {
+  const past = [...(history?.past || []), snapshot];
+  return { past: past.length > limit ? past.slice(past.length - limit) : past, future: [] };
+}
+export function historyUndo(history, current) {
+  const past = history?.past || [];
+  if (!past.length) return null;
+  return { history: { past: past.slice(0, -1), future: [current, ...(history.future || [])] }, value: past[past.length - 1] };
+}
+export function historyRedo(history, current) {
+  const future = history?.future || [];
+  if (!future.length) return null;
+  return { history: { past: [...(history.past || []), current], future: future.slice(1) }, value: future[0] };
+}
+
+// Zoom: 1 = tamaño real (1 punto del PDF = 96/72 píxeles CSS, como Nitro al 100 %).
+export const PX_PER_PT = 96 / 72;
+export const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
+export const ZOOM_MIN = ZOOM_STEPS[0];
+export const ZOOM_MAX = ZOOM_STEPS[ZOOM_STEPS.length - 1];
+export function zoomStep(zoom, dir) {
+  const z = Number(zoom) || 1;
+  if (dir > 0) return ZOOM_STEPS.find((step) => step > z * 1.02) ?? ZOOM_MAX;
+  return [...ZOOM_STEPS].reverse().find((step) => step < z / 1.02) ?? ZOOM_MIN;
+}
+// Zoom para que la página más ancha entre justo en el ancho disponible (con su margen).
+export function fitWidthZoom(availablePx, widestPt, margin = 48) {
+  if (!(availablePx > 0) || !(widestPt > 0)) return 1;
+  return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, (availablePx - margin) / (widestPt * PX_PER_PT)));
+}
+
+// Varias páginas a la vez (las elegidas en las miniaturas). `keys` es un Set de page.key.
+export function insertPages(pages, at, added) {
+  const pos = Math.max(0, Math.min(Number.isFinite(at) ? at : pages.length, pages.length));
+  return [...pages.slice(0, pos), ...added, ...pages.slice(pos)];
+}
+// Girar: las páginas que ya tienen algo agregado no se giran (se movería lo agregado); se informan aparte.
+export function rotatePages(pages, keys, delta = 90) {
+  const skipped = [];
+  const next = pages.map((page) => {
+    if (!keys.has(page.key)) return page;
+    if ((page.items || []).length) { skipped.push(page.key); return page; }
+    return { ...page, rotate: norm((page.rotate || 0) + delta) };
+  });
+  return { pages: skipped.length === keys.size ? pages : next, skipped };
+}
+export function removePages(pages, keys) {
+  return pages.filter((page) => !keys.has(page.key));
+}
+// Mover las elegidas un lugar antes (-1) o después (+1), en bloque, sin pasar los bordes.
+export function movePagesBy(pages, keys, delta) {
+  const next = [...pages];
+  const order = delta < 0 ? next.map((_, i) => i) : next.map((_, i) => next.length - 1 - i);
+  for (const i of order) {
+    if (!keys.has(next[i].key)) continue;
+    const j = i + (delta < 0 ? -1 : 1);
+    if (j < 0 || j >= next.length || keys.has(next[j].key)) continue;
+    [next[i], next[j]] = [next[j], next[i]];
+  }
+  return next.every((page, i) => page === pages[i]) ? pages : next;
+}
+// Elegir en las miniaturas como en Nitro/Windows: clic = solo esa; Ctrl = sumar/sacar; Mayús = el tramo.
+export function pickPages(pages, current, key, { ctrl = false, shift = false, anchor = '' } = {}) {
+  if (shift && anchor) {
+    const a = pages.findIndex((page) => page.key === anchor);
+    const b = pages.findIndex((page) => page.key === key);
+    if (a >= 0 && b >= 0) {
+      const [from, to] = a < b ? [a, b] : [b, a];
+      return new Set(pages.slice(from, to + 1).map((page) => page.key));
+    }
+  }
+  if (ctrl) {
+    const next = new Set(current);
+    if (next.has(key)) next.delete(key); else next.add(key);
+    return next;
+  }
+  return new Set([key]);
+}

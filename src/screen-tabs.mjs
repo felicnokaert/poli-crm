@@ -17,7 +17,9 @@ const t = (id, label, que = label) => ({ id, label, que });
 // «Ajustes de ventas» (sales.ajustes-de-ventas) para no perder lo tildado. «Mostrador» salió de Ventas: es su propia
 // entrada del menú (Vender → Mostrador, solo administradores y Ezequiel; src/mostrador-nav.mjs). «Comisiones» salió de
 // Ventas (Felipe: solo en el tablero de Gerencia).
-export const SALES_TABS = [t('resumen', 'Resumen'), t('ventas', 'Ventas'), t('deudores', 'Deudores'), t('ajustes', 'Objetivos', 'Ajustes de ventas')];
+// 5/12 (testeo de Felipe: «a los comerciales Ventas les sale vacío»): primera pestaña «Mis ventas» = ventas REALES de Contabilium
+// (src/MySales.jsx). Las cargadas a mano siguen en «Cargadas a mano» (misma clave de permiso sales.ventas).
+export const SALES_TABS = [t('mias', 'Mis ventas'), t('resumen', 'Resumen'), t('ventas', 'Cargadas a mano', 'Ventas'), t('deudores', 'Deudores'), t('ajustes', 'Objetivos', 'Ajustes de ventas')];
 
 // La segunda pestaña dice «Rutina» para Felipe y «Cierre del día» para el resto: mismo permiso.
 export const TASKS_TABS = [t('tareas', 'Tareas'), t('rutina', 'Rutina', 'Rutina / Cierre del día'), t('calendario', 'Calendario'), t('automatizaciones', 'Automatizaciones')];
@@ -75,6 +77,12 @@ export const STOCK_TABS = [t('hoja', 'Hoja', null), t('clasificar', 'Clasificar'
 // 4/12 (Felipe): «Costos a mano» (SKU;costo USD sin IVA) lo carga Diego desde Stock (antes solo en Gerencia → Condiciones).
 
 export const RECIBOS_TABS = COBROS_TABS.map(([id, label]) => t(id, label)); // 03/12: todo PoliRecibos (src/cobros-logic.mjs)
+// 05/12 (testeo, Felipe): de 19 pestañas sueltas a 2 grupos. «Cobros» = lo del día; «Cuentas» = clientes, números,
+// controles y configuración. Los rótulos de permiso NO cambian (siguen saliendo de COBROS_TABS): solo se ordenan.
+export const COBROS_GROUPS = [
+  { key: 'cobros', label: 'Cobros', ids: ['hoy', 'bandeja', 'pagos', 'cobranzas', 'recibos', 'cheques', 'cajas', 'salidas', 'cierre', 'terceros', 'cambio'] },
+  { key: 'cuentas', label: 'Cuentas', ids: ['clientes', 'resumen', 'conciliacion', 'diario', 'cuentas', 'enlaces', 'entrenamiento', 'diagnostico'] },
+];
 // 4/12 (Felipe: «Compras súper inteligente»): Órdenes siempre (es la pantalla); Proveedores, Comparar y Buscar nuevos
 // son permisos (compras.proveedores, compras.comparar-proveedores, compras.buscar-proveedores-nuevos).
 export const COMPRAS_TABS = [t('ordenes', 'Órdenes', null), t('proveedores', 'Proveedores'), t('comparar', 'Comparar', 'Comparar proveedores'), t('buscar', 'Buscar nuevos', 'Buscar proveedores nuevos')];

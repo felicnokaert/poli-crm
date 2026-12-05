@@ -33,6 +33,7 @@ import { appFirmaAdmin, publicKeyHandler } from '../lib/app-firma.mjs';
 import { adminQuestionsAdmin } from '../lib/admin-questions.mjs';
 import { avisoDeudasAdmin, avisoDeudasCron } from '../lib/aviso-deudas.mjs';
 import { pendingNoticesCron } from '../lib/pending-notices-flush.mjs';
+import { exploreAdmin } from '../lib/explore-schedule.mjs';
 import { asHolidays, companyDaysAdmin, readCompanyDays } from '../lib/company-days.mjs';
 import { roleAccessAdmin } from '../lib/role-access.mjs';
 import { gerenciaConfigAdmin } from '../lib/gerencia-config.mjs';
@@ -233,6 +234,8 @@ export default async function handler(request, response) {
     : action === 'training' ? await trainingAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     // 3/12: semáforo de CUIT (Central de Deudores del BCRA), todo el equipo menos expedición; caché en bcra_deudores.
     : action === 'bcra' ? await bcraAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser })
+    // 07/12: Gerencia → Explorar: vistas que cada uno pide recibir por mail los lunes (lib/explore-schedule.mjs).
+    : action === 'explorar' ? await exploreAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'assistant' ? await assistantAi(request)
     : await deleteUser(request);
   return response.status(result?.status || 500).json(result?.body ?? { error: 'La acción no devolvió respuesta.' });

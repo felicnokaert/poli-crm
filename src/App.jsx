@@ -67,6 +67,8 @@ const Radar = lazyNamed(() => import("./Radar.jsx"), "Radar", { preload: false }
 const RadarResumen = lazyNamed(() => import("./Radar.jsx"), "RadarResumen", { preload: false });
 const GerenciaEquipo = lazyNamed(() => import("./GerenciaEquipo.jsx"), "GerenciaEquipo", { preload: false });
 const GerenciaClientes = lazyNamed(() => import("./GerenciaClientes.jsx"), "GerenciaClientes", { preload: false });
+// 07/12: Gerencia → Explorar (el gerente arma su propia vista; src/explore.mjs).
+const GerenciaExplorar = lazyNamed(() => import("./GerenciaExplorar.jsx"), "GerenciaExplorar", { preload: false });
 const PriceAdmin = lazyNamed(() => import("./PriceAdmin.jsx"), "PriceAdmin", { preload: false });
 const ProductRanking = lazyNamed(() => import("./ProductRanking.jsx"), "ProductRanking", { preload: false });
 const ShopifyBoard = lazyNamed(() => import("./ShopifyBoard"), "ShopifyBoard", { preload: false });
@@ -211,6 +213,8 @@ const VIEW_KEY = "poliplast-current-view";
 const SAVED_VIEWS = new Set(["dashboard", "conversations", "inbox", "tasks", "sales", "clients", "prospecting", "mercadolibre", "shopify", "mejoras", "productos", "radar", "academy", "quoter", "entregas", "map", "techdocs", "profile", "settings", "plan", "team", "avisos", "etiquetas", "conteo", "dosificado", "recibos", "facturacion", "compras", "gastos", "stock", "deposito3d", "gerencia", "tambores", "fichero", "rrhh", "pdf", "mostrador", "produccion"]);
 function readSavedView() {
   try {
+    // 07/12: un link compartido de Gerencia → Explorar («#explorar=…») abre esa pestaña con la vista.
+    if (/[#&]explorar=/.test(window.location.hash || "")) { sessionStorage.setItem(GERENCIA_TAB_KEY, "explorar/explorar"); return "gerencia"; }
     const saved = sessionStorage.getItem(VIEW_KEY);
     return SAVED_VIEWS.has(saved) ? saved : "dashboard";
   } catch { return "dashboard"; }
@@ -1334,6 +1338,7 @@ export default function App() {
               </>
             ) : offline),
             "ganancia-ml": () => (live ? wait("Cargando ganancia…", <MlProfit supabase={live} session={session} isAdmin={isChannelAdmin(session?.user?.email)} />) : offline),
+            explorar: () => (live ? wait("Cargando Explorar…", <GerenciaExplorar supabase={live} sees={sees} />) : offline),
             equipo: () => (live ? wait("Cargando equipo…", <GerenciaEquipo supabase={live} />) : offline),
             // 02/12 v3: Condiciones (antes en Stock), con el mismo permiso de precios.
             condiciones: () => (live ? wait("Cargando condiciones…", <PriceAdmin supabase={live} who={String(session?.user?.email || "")} clients={data.clients} sections={["motor", "pagos", "minimos", "lote"]} initialSection="motor" />) : offline),

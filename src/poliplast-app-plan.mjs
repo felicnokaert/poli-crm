@@ -11,7 +11,7 @@ import { PRODUCCION_TABS, ACADEMY_TABS, CLIENTS_TABS, COMPRAS_TABS, CONTEO_TABS,
 // 02/12 (Felipe: «Gerencia va a tener su sección en el menú»): las pestañas de Gerencia arrancan apagadas para todos;
 // las trae prendidas el perfil Gerencia (todas) y el Jefe de depósito (solo Reclamos). Se ajustan en Equipo y cuentas → Perfiles.
 // 04/12 (Felipe): Ganancia se fusionó con Canales; Reclamos y Comisiones salieron de Gerencia (Comisiones → Ventas).
-export const GERENCIA_KEYS = ['gerencia.resumen', 'gerencia.ventas', 'gerencia.administracion', 'gerencia.compras-y-stock', 'gerencia.canales', 'gerencia.equipo', 'gerencia.condiciones'];
+export const GERENCIA_KEYS = ['gerencia.resumen', 'gerencia.ventas', 'gerencia.administracion', 'gerencia.compras-y-stock', 'gerencia.canales', 'gerencia.explorar', 'gerencia.equipo', 'gerencia.condiciones'];
 export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-del-equipo', 'entregas.entregas-parciales', 'etiquetas.historico', 'quoter.precios-y-condiciones', 'stock.full', 'stock.clasificar', 'stock.costos-a-mano', ...GERENCIA_KEYS,
   // 03/12 (sin candados): antes «solo Felipe» (Mapa → Prospectos, ML → Publicidad) o «solo administradores»
   // (Automatizaciones, Productos y kits, Categorías de gastos). Ocultos de fábrica: se tildan a quien le sirva.
@@ -48,7 +48,7 @@ export const PERMISSION_ONLY = new Set(['etiquetas.productividad-del-equipo', 'q
 // lista que dibuja cada pantalla); test/que-ve-tabs.test.mjs controla que no quede nada afuera.
 export const SUBMODULES = {
   // 02/12: mismas pestañas que src/gerencia-tabs.mjs (una prueba lo controla).
-  gerencia: ['Resumen', 'Ventas', 'Administración', 'Compras y stock', 'Canales', 'Equipo', 'Condiciones'],
+  gerencia: ['Resumen', 'Ventas', 'Administración', 'Compras y stock', 'Canales', 'Explorar', 'Equipo', 'Condiciones'],
   sales: queLabels(SALES_TABS),
   quoter: PERMISSION_TABS.quoter,
   prospecting: queLabels(PROSPECT_TABS),

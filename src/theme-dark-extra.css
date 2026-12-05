@@ -425,3 +425,12 @@
 /* 7/12 revisión Ventas y canales: el veredicto de cada idea (color inline) no se leía en oscuro */
 :root[data-theme="dark"] .matrix-main small b { filter: brightness(1.9) saturate(.8); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .matrix-main small b { filter: brightness(1.9) saturate(.8); } }
+/* 07/12 Gerencia → Explorar: pasos oscuros de la misma paleta (no un invertido automático). */
+:root[data-theme="dark"] .xp-root { --xp-1: #338ced; --xp-2: #e76624; --xp-3: #00a888; --xp-4: #d28e05; --xp-5: #e24d8b; --xp-6: #9887ef; --xp-otros: #7a7a7e; --xp-cmp: #5d5d62; --xp-grid: #303034; }
+:root[data-theme="dark"] .xp-chip.is-on, :root[data-theme="dark"] .xp-chart-switch button.is-on { background: #f2f2f2; color: #111; border-color: #f2f2f2; }
+:root[data-theme="dark"] .xp-skel { background: linear-gradient(90deg, #26262a 25%, #2f2f34 50%, #26262a 75%); background-size: 200% 100%; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .xp-root { --xp-1: #338ced; --xp-2: #e76624; --xp-3: #00a888; --xp-4: #d28e05; --xp-5: #e24d8b; --xp-6: #9887ef; --xp-otros: #7a7a7e; --xp-cmp: #5d5d62; --xp-grid: #303034; }
+  :root:not([data-theme="light"]) .xp-chip.is-on, :root:not([data-theme="light"]) .xp-chart-switch button.is-on { background: #f2f2f2; color: #111; border-color: #f2f2f2; }
+  :root:not([data-theme="light"]) .xp-skel { background: linear-gradient(90deg, #26262a 25%, #2f2f34 50%, #26262a 75%); background-size: 200% 100%; }
+}

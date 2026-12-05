@@ -30,8 +30,16 @@ export async function saveCategoria(supabase, categoria) {
   if (error) throw new Error(error.message);
 }
 
+// 07/12: si la base todavía no tiene la columna impuestos (migración 20261207), se guarda el gasto sin ella.
+const missingImpuestos = (error) => /impuestos/i.test(String(error?.message || "")) && /column|schema cache/i.test(String(error?.message || ""));
+
 export async function insertGasto(supabase, row) {
-  const { data, error } = await supabase.from("gastos").insert(row).select("*").single();
+  let { data, error } = await supabase.from("gastos").insert(row).select("*").single();
+  if (error && row.impuestos && missingImpuestos(error)) {
+    const { impuestos: _skipped, ...rest } = row;
+    ({ data, error } = await supabase.from("gastos").insert(rest).select("*").single());
+    if (!error) return { ...data, impuestosSinGuardar: true };
+  }
   if (error) throw new Error(error.message);
   return data;
 }

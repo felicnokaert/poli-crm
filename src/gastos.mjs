@@ -1,6 +1,9 @@
 // Gastos (02/12, Felipe: «pasar de ganancia bruta a ganancia neta»). Lógica pura: validar un gasto, pasarlo a USD sin IVA
 // y armar el tablero (por categoría, por empresa y por mes, contra el mes anterior) y la ganancia neta por empresa.
 // Tablas: gastos y gasto_categorias (migración 20261202_gastos.sql). Archivos en el bucket privado «gastos».
+// 07/12: gastos.impuestos (alícuota, si el IVA es crédito fiscal, percepciones, impuesto interno; migración
+// 20261207_costos_impuestos.sql) → costo real (src/cost-taxes.mjs gastoTaxes). Sin impuestos, total − IVA como siempre.
+import { gastoImpuestos, gastoTaxes } from './cost-taxes.mjs';
 
 export const EMPRESAS = [['POLIPLAST', 'Poliplast'], ['COMARG', 'Comarg'], ['FOAMFACTORY', 'Foam Factory'], ['POLIOCHO', 'Poliocho']];
 export const DEPOSITOS = ['Villa Domínico', 'Mar del Plata']; // 4/12: Berazategui ya no es depósito.
@@ -41,6 +44,8 @@ export function gastoRow(form = {}, { email = '', tc = 0, categorias = CATEGORIA
   if (iva != null && (iva < 0 || iva > total)) return { error: 'El IVA no puede ser mayor que el total.' };
   if (form.deposito && !DEPOSITOS.includes(form.deposito)) return { error: 'Depósito desconocido.' };
   const clean = (text, max = 200) => (String(text || '').trim().slice(0, max) || null);
+  const impuestos = gastoImpuestos(form);
+  if (impuestos && gastoTaxes({ total, iva: iva || 0, impuestos }).neto < 0) return { error: 'IVA, percepciones e impuesto interno suman más que el total.' };
   return {
     row: {
       fecha, empresa: form.empresa, deposito: form.deposito || null, categoria: form.categoria,
@@ -50,19 +55,20 @@ export function gastoRow(form = {}, { email = '', tc = 0, categorias = CATEGORIA
       medio_pago: clean(form.medio_pago, 60), caja: clean(form.caja, 80),
       comprobante_path: form.comprobante_path || null, comprobante_tipo: form.comprobante_path ? (['ticket', 'factura'].includes(form.comprobante_tipo) ? form.comprobante_tipo : 'otro') : null,
       leido_ia: Boolean(form.leido_ia), cargado_por: String(email || '').toLowerCase(),
+      ...(impuestos ? { impuestos } : {}),
     },
   };
 }
 
-/** Neto sin IVA de un gasto en USD (ARS ÷ el dólar del día de carga, o el de hoy si no lo tiene). null si no hay dólar. */
+/** Costo real de un gasto en USD (sin el IVA y las percepciones que se recuperan; con impuestos cargados, src/cost-taxes.mjs) (ARS ÷ el dólar del día de carga, o el de hoy si no lo tiene). null si no hay dólar. */
 export function gastoUsd(gasto = {}, rateNow = 0) {
-  const neto = (Number(gasto.total) || 0) - (Number(gasto.iva) || 0);
+  const neto = gastoTaxes(gasto).costoReal;
   if (gasto.moneda === 'USD') return neto;
   const rate = Number(gasto.tc) > 0 ? Number(gasto.tc) : rateNow;
   return rate > 0 ? neto / rate : null;
 }
 export const gastoArs = (gasto = {}, rateNow = 0) => {
-  const neto = (Number(gasto.total) || 0) - (Number(gasto.iva) || 0);
+  const neto = gastoTaxes(gasto).costoReal;
   if (gasto.moneda !== 'USD') return neto;
   const rate = Number(gasto.tc) > 0 ? Number(gasto.tc) : rateNow;
   return rate > 0 ? neto * rate : null;

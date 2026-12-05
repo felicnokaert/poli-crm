@@ -10,9 +10,10 @@ import { arToday } from "./ar-date.mjs";
 import { money } from "./billing-view.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { shrinkImage, toBase64 } from "./ReadSupplierDoc.jsx";
-import { CATEGORIAS_BASE, DEPOSITOS, EMPRESAS, MEDIOS_PAGO, empresaName, gastoRow, gastoUsd, gastosTablero, previousMonth, slugCategoria } from "./gastos.mjs";
+import { CATEGORIAS_BASE, DEPOSITOS, EMPRESAS, MEDIOS_PAGO, empresaName, gastoRow, parseAmount, gastoUsd, gastosTablero, previousMonth, slugCategoria } from "./gastos.mjs";
 import { comprobanteUrl, insertGasto, listCajas, listCategorias, listGastos, saveCategoria, updateGasto, uploadComprobante } from "./gastos-data.js";
 import { loadDollarRate } from "./profit-data.js";
+import { IVA_RATES, gastoImpuestos, gastoTaxes, ivaFromTotal } from "./cost-taxes.mjs";
 import { GASTOS_TABS, visibleTabs } from "./screen-tabs.mjs";
 
 const MAX_READ_BYTES = 3 * 1024 * 1024;
@@ -20,7 +21,8 @@ const usd = (value) => `USD ${Math.round(Number(value) || 0).toLocaleString("es-
 const dmy = (day) => String(day || "").slice(0, 10).split("-").reverse().join("/");
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const monthLabel = (mes) => `${MONTHS[Number(mes.slice(5, 7)) - 1]} ${mes.slice(0, 4)}`;
-const blankForm = (today) => ({ fecha: today, empresa: "POLIPLAST", deposito: "", categoria: "", proveedor: "", cuit: "", numero: "", descripcion: "", moneda: "ARS", total: "", iva: "", medio_pago: "", caja: "", comprobante_tipo: "", leido_ia: false });
+const blankForm = (today) => ({ fecha: today, empresa: "POLIPLAST", deposito: "", categoria: "", proveedor: "", cuit: "", numero: "", descripcion: "", moneda: "ARS", total: "", iva: "", medio_pago: "", caja: "", comprobante_tipo: "", leido_ia: false, iva_alicuota: "", credito_fiscal: true, percepcion_iva: "", percepcion_iibb: "", imp_interno: "" });
+const decimal = (value) => (value != null ? String(value).replace(".", ",") : "");
 
 function Change({ value }) {
   if (value == null) return <small className="muted">sin mes anterior</small>;
@@ -52,6 +54,10 @@ function GastoForm({ supabase, who, categorias, cajas, rate, onSaved, onClose })
         descripcion: current.descripcion || r.detail, moneda: r.currency || current.moneda,
         total: current.total || (r.total != null ? String(r.total).replace(".", ",") : ""), iva: current.iva || (r.iva != null ? String(r.iva).replace(".", ",") : ""),
         categoria: current.categoria || (categorias.some((cat) => cat.id === r.category) ? r.category : ""), comprobante_tipo: r.kind, leido_ia: true,
+        // 07/12: impuestos leídos. Ticket o factura B/C: el IVA no se recupera (es costo).
+        iva_alicuota: current.iva_alicuota || r.ivaRate || "", percepcion_iva: current.percepcion_iva || decimal(r.percepcionIva ?? null),
+        percepcion_iibb: current.percepcion_iibb || decimal(r.percepcionIibb ?? null), imp_interno: current.imp_interno || decimal(r.impInterno ?? null),
+        credito_fiscal: r.kind === "ticket" || r.letter === "B" || r.letter === "C" ? false : current.credito_fiscal,
       }));
       setState({ busy: "", error: "", note: "Leído con IA: revisá los datos antes de guardar." });
     } catch (failure) {
@@ -69,6 +75,17 @@ function GastoForm({ supabase, who, categorias, cajas, rate, onSaved, onClose })
     } catch (failure) { setState({ busy: "", error: `No se pudo guardar: ${failure.message || failure}`, note: "" }); }
   };
   const activas = categorias.filter((cat) => cat.activa !== false);
+  // 07/12: costo real y crédito fiscal del gasto, en vivo.
+  const impuestos = gastoImpuestos(form);
+  const taxes = gastoTaxes({ total: parseAmount(form.total) || 0, iva: parseAmount(form.iva) || 0, impuestos: impuestos || undefined });
+  const setAlicuota = (event) => {
+    const value = event.target.value;
+    setForm((current) => {
+      const otros = (parseAmount(current.percepcion_iva) || 0) + (parseAmount(current.percepcion_iibb) || 0) + (parseAmount(current.imp_interno) || 0);
+      const iva = !current.iva && value && current.total ? ivaFromTotal(current.total, value, otros) : null;
+      return { ...current, iva_alicuota: value, ...(iva != null && iva > 0 ? { iva: decimal(iva) } : {}) };
+    });
+  };
   return (
     <section className="panel gastos-form" aria-label="Cargar gasto">
       <div className="purchase-head">
@@ -86,6 +103,8 @@ function GastoForm({ supabase, who, categorias, cajas, rate, onSaved, onClose })
         <label>Categoría<select value={form.categoria} onChange={set("categoria")}><option value="">Elegí…</option>{activas.map((cat) => <option key={cat.id} value={cat.id}>{cat.nombre}</option>)}</select></label>
         <label>Total pagado<input inputMode="decimal" value={form.total} onChange={set("total")} placeholder="Con IVA" /></label>
         <label>IVA<input inputMode="decimal" value={form.iva} onChange={set("iva")} placeholder="Si figura" /></label>
+        <label>Alícuota de IVA<select value={form.iva_alicuota} onChange={setAlicuota}><option value="">Sin dato</option>{IVA_RATES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+        <label className="purchase-paid cost-check"><input type="checkbox" checked={form.credito_fiscal} onChange={(event) => setForm((current) => ({ ...current, credito_fiscal: event.target.checked }))} /> El IVA es crédito fiscal (factura A)</label>
         <label>Moneda<select value={form.moneda} onChange={set("moneda")}><option value="ARS">Pesos</option><option value="USD">USD</option></select></label>
         <label>Medio de pago<select value={form.medio_pago} onChange={set("medio_pago")}><option value="">Elegí…</option>{MEDIOS_PAGO.map((name) => <option key={name} value={name}>{name}</option>)}</select></label>
         <label>Caja<input list="gastos-cajas" value={form.caja} onChange={set("caja")} placeholder="Opcional" /><datalist id="gastos-cajas">{cajas.map((name) => <option key={name} value={name} />)}</datalist></label>
@@ -94,6 +113,15 @@ function GastoForm({ supabase, who, categorias, cajas, rate, onSaved, onClose })
         <label>Número<input value={form.numero} onChange={set("numero")} placeholder="Del ticket o factura" /></label>
         <label className="span-all">Detalle<input value={form.descripcion} onChange={set("descripcion")} placeholder="Qué se compró o pagó" /></label>
       </div>
+      <details className="purchase-envio" open={Boolean(form.percepcion_iva || form.percepcion_iibb || form.imp_interno)}>
+        <summary>Percepciones e impuesto interno</summary>
+        <div className="purchase-form">
+          <label>Percepción de IVA<input inputMode="decimal" value={form.percepcion_iva} onChange={set("percepcion_iva")} placeholder="Si figura" /></label>
+          <label>Percepción de IIBB<input inputMode="decimal" value={form.percepcion_iibb} onChange={set("percepcion_iibb")} placeholder="Todas las provincias" /></label>
+          <label>Impuesto interno<input inputMode="decimal" value={form.imp_interno} onChange={set("imp_interno")} placeholder="Si figura" /></label>
+        </div>
+      </details>
+      {taxes.total > 0 && <p className="small cost-gasto-line"><b>Costo real {money(taxes.costoReal, form.moneda)}</b> <span className="muted">· crédito fiscal {money(taxes.credito, form.moneda)}{form.credito_fiscal ? "" : " (el IVA queda como costo)"}</span></p>}
       {form.categoria === "sueldos" && <p className="muted small">Sueldos y cargas: solo el total del mes, sin detalle por persona.</p>}
       {state.error && <p className="form-notice">{state.error}</p>}
       <p><button type="button" className="primary" disabled={Boolean(state.busy)} onClick={save}>Guardar gasto</button></p>
@@ -126,7 +154,7 @@ function GastosLista({ supabase, rows, categorias, rate, onChange }) {
               <td data-label="Categoría">{catName[row.categoria] || row.categoria}</td>
               <td data-label="Empresa">{empresaName(row.empresa)}{row.deposito ? <div className="muted small">{row.deposito}</div> : null}</td>
               <td data-label="Detalle">{row.proveedor || row.descripcion || "—"}{row.proveedor && row.descripcion ? <div className="muted small">{row.descripcion}</div> : null}<div className="muted small">{[row.medio_pago, row.caja, row.cargado_por ? row.cargado_por.split("@")[0] : ""].filter(Boolean).join(" · ")}</div></td>
-              <td data-label="Total" className="num">{money(row.total, row.moneda)}<div className="muted small">{neto == null ? "sin dólar" : `${usd(neto)} sin IVA`}</div></td>
+              <td data-label="Total" className="num">{money(row.total, row.moneda)}<div className="muted small">{neto == null ? "sin dólar" : `${usd(neto)} costo real`}{row.impuestos?.credito_fiscal === false ? " · IVA sin crédito" : ""}</div></td>
               <td data-label="Comprobante">{row.comprobante_path ? <button type="button" className="secondary small" onClick={() => open(row.comprobante_path)}>Ver {row.comprobante_tipo === "factura" ? "factura" : "ticket"}</button> : <span className="purchasing-chip is-sin-stock">Sin comprobante</span>}</td>
               <td data-label="">{row.anulado ? <span className="muted small">Anulado </span> : null}<button type="button" className="danger-link" onClick={() => anular(row)}>{row.anulado ? "Volver a contar" : "Anular"}</button></td>
             </tr>
@@ -202,6 +230,7 @@ export default function Gastos({ supabase = null, who = "", isAdmin = false, can
   const [mes, setMes] = useState(today.slice(0, 7));
   const [pickedTab, setTab] = useState("lista");
   const [adding, setAdding] = useState(false);
+  const [notice, setNotice] = useState("");
   const [state, setState] = useState({ loading: true, rows: [], missing: false, error: "", categorias: CATEGORIAS_BASE, cajas: [], rate: 0 });
   const tick = useRef(0);
   const [reload, setReload] = useState(0);
@@ -222,7 +251,7 @@ export default function Gastos({ supabase = null, who = "", isAdmin = false, can
   if (state.loading) return <section className="panel"><div className="ml-skeleton" role="status" aria-label="Cargando gastos"><i /><i /><i /></div></section>;
   if (state.missing) return <section className="panel"><h2>Gastos</h2><p className="muted">Falta crear las tablas de gastos en la base (migración 20261202_gastos.sql). Cuando se aplique, esta pantalla anda sola.</p></section>;
   if (state.error) return <section className="panel"><p className="form-notice">No se pudo leer: {state.error}</p></section>;
-  const onSaved = (row) => { setAdding(false); setState((current) => ({ ...current, rows: [row, ...current.rows] })); };
+  const onSaved = (row) => { setAdding(false); setState((current) => ({ ...current, rows: [row, ...current.rows] })); setNotice(row?.impuestosSinGuardar ? "Gasto guardado. Los impuestos (alícuota, percepciones) todavía no se guardan: falta aplicar la migración 20261207 en la base." : ""); };
   const onChange = (row) => setState((current) => ({ ...current, rows: current.rows.map((item) => (item.id === row.id ? row : item)) }));
   // 03/12: pestañas y permisos en src/screen-tabs.mjs (GASTOS_TABS). Categorías: administradores siempre y a quien se la
   // tilden en «Qué ve» (canCategorias; la base vuelve a fijarse: migración 20261203_sin_candados.sql).
@@ -241,6 +270,7 @@ export default function Gastos({ supabase = null, who = "", isAdmin = false, can
           {tab !== "categorias" && <label className="gastos-mes-pick">Mes<select value={mes} onChange={(event) => setMes(event.target.value)}>{lastMonths(today).map((value) => <option key={value} value={value}>{monthLabel(value)}</option>)}</select></label>}
         </div>
       </section>
+      {notice && <p className="form-notice" role="status">{notice}</p>}
       {adding && <GastoForm supabase={supabase} who={who} categorias={state.categorias} cajas={state.cajas} rate={state.rate} onSaved={onSaved} onClose={() => setAdding(false)} />}
       {tab === "lista" && (
         <section className="panel">

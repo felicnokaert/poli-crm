@@ -4,6 +4,7 @@ import { conteoDb } from "./logistica/conteo-db.js";
 import { latestCounts } from "./stock-model.mjs";
 import { COUNT_DEPOTS, countEntries, countLogKey, statusAfterReception } from "./purchase-orders.mjs";
 import { purchaseCostRow } from "./product-costs.mjs";
+import { costDetail, costSummary, lineSnapshots, normalizeDocTaxes, normalizeLineTaxes } from "./cost-taxes.mjs";
 
 const ORDER_FIELDS = ["is_test", "supplier", "company", "depot", "status", "paid", "paid_at", "payment_ref", "invoice_ref", "ordered_at", "eta", "origin", "carrier", "tracking", "currency", "notes"];
 
@@ -23,26 +24,88 @@ export async function canSeeCosts(supabase) {
   } catch { return false; }
 }
 
-/** Costos de los renglones (item_id → costo). ready=false si la tabla todavía no existe (antes de la migración). */
+// 07/12: columna nueva purchase_order_item_costs.taxes (migración 20261207_costos_impuestos.sql). Sin la columna, error 42703.
+const missingColumn = (error) => error?.code === "42703" || /column .* does not exist|could not find the .* column/i.test(String(error?.message || ""));
+
+/**
+ * Costos de los renglones (item_id → costo) y sus impuestos (item_id → taxes). ready=false si la tabla todavía no
+ * existe (antes de la migración del 03/12); taxesReady=false si falta la columna de impuestos (antes de la del 07/12).
+ */
 export async function readItemCosts(supabase, ids = []) {
+  const map = new Map();
+  const taxes = new Map();
+  let taxesReady = true;
+  for (let index = 0; index < ids.length; index += 150) {
+    const chunk = ids.slice(index, index + 150);
+    let response;
+    try { response = await supabase.from(ITEM_COSTS).select(taxesReady ? "item_id,unit_cost,taxes" : "item_id,unit_cost").in("item_id", chunk); }
+    catch (failure) { response = { error: failure }; }
+    if (response?.error && taxesReady && missingColumn(response.error)) {
+      taxesReady = false;
+      try { response = await supabase.from(ITEM_COSTS).select("item_id,unit_cost").in("item_id", chunk); }
+      catch (failure) { response = { error: failure }; }
+    }
+    if (response?.error) return { ready: !missingRelation(response.error), map, taxes, taxesReady: false };
+    for (const row of response?.data || []) {
+      map.set(row.item_id, row.unit_cost == null ? null : Number(row.unit_cost));
+      if (row.taxes && typeof row.taxes === "object") taxes.set(row.item_id, row.taxes);
+    }
+  }
+  return { ready: true, map, taxes, taxesReady };
+}
+
+/** Deja en cada renglón el costo que corresponde a quien mira: el de la tabla de costos, o ninguno si no tiene permiso. */
+export function withCosts(items = [], { visible = false, ready = false, map = new Map(), taxes = new Map() } = {}) {
+  return items.map((item) => {
+    if (!visible) return { ...item, unit_cost: null };
+    const withTaxes = taxes.has(item.id) ? { ...item, taxes: taxes.get(item.id) } : item;
+    if (ready && map.has(item.id)) return { ...withTaxes, unit_cost: map.get(item.id) };
+    return withTaxes;
+  });
+}
+
+// 07/12: impuestos del comprobante (letra, percepciones, retenciones, flete, costos de importación) por orden. Viven en
+// una tabla aparte con la misma regla que los costos (is_poliplast_costos): el flete o los derechos también son costos.
+export const ORDER_TAXES = "purchase_order_taxes";
+
+/** order_id → impuestos del comprobante. ready=false si la tabla todavía no existe. */
+export async function readOrderTaxes(supabase, ids = []) {
   const map = new Map();
   for (let index = 0; index < ids.length; index += 150) {
     let response;
-    try { response = await supabase.from(ITEM_COSTS).select("item_id,unit_cost").in("item_id", ids.slice(index, index + 150)); }
+    try { response = await supabase.from(ORDER_TAXES).select("order_id,data").in("order_id", ids.slice(index, index + 150)); }
     catch (failure) { response = { error: failure }; }
-    if (response?.error) return { ready: !missingRelation(response.error), map };
-    for (const row of response?.data || []) map.set(row.item_id, row.unit_cost == null ? null : Number(row.unit_cost));
+    if (response?.error) return { ready: false, map };
+    for (const row of response?.data || []) if (row?.data) map.set(row.order_id, row.data);
   }
   return { ready: true, map };
 }
 
-/** Deja en cada renglón el costo que corresponde a quien mira: el de la tabla de costos, o ninguno si no tiene permiso. */
-export function withCosts(items = [], { visible = false, ready = false, map = new Map() } = {}) {
-  return items.map((item) => {
-    if (!visible) return { ...item, unit_cost: null };
-    if (ready && map.has(item.id)) return { ...item, unit_cost: map.get(item.id) };
-    return item;
-  });
+/**
+ * Guarda los impuestos de la orden y de cada renglón (con la «foto» del costo real c/u, que usa la base al recibir).
+ * Devuelve { saved, missing } — missing = falta aplicar la migración 20261207 (no se guardó nada, la pantalla lo avisa).
+ */
+export async function saveCostTaxes(supabase, order, items = [], doc = null, who = "") {
+  const at = new Date().toISOString();
+  let missing = false;
+  if (doc) {
+    try {
+      const { error } = await supabase.from(ORDER_TAXES).upsert({ order_id: order.id, data: normalizeDocTaxes(doc), updated_at: at, updated_by: who || "" }, { onConflict: "order_id" });
+      if (error) { if (missingRelation(error)) missing = true; else throw error; }
+    } catch (failure) { if (missingRelation(failure)) missing = true; else throw failure; }
+  }
+  if (missing) return { saved: 0, missing: true };
+  const snaps = lineSnapshots(items, doc || order.taxes || {}, { currency: order.currency });
+  let saved = 0;
+  for (const item of items) {
+    if (!item?.id) continue;
+    const taxes = { ...normalizeLineTaxes(item.taxes || {}), costo_real_unit: undefined, neto_ref: undefined, ...(snaps.get(item.id) || {}) };
+    for (const key of Object.keys(taxes)) if (taxes[key] === undefined) delete taxes[key];
+    const { error } = await supabase.from(ITEM_COSTS).upsert({ item_id: item.id, taxes, updated_at: at, updated_by: who || "" }, { onConflict: "item_id" });
+    if (error) { if (missingColumn(error) || missingRelation(error)) return { saved, missing: true }; throw error; }
+    saved += 1;
+  }
+  return { saved, missing: false };
 }
 
 export async function listOrders(supabase, limit = 200) {
@@ -53,13 +116,16 @@ export async function listOrders(supabase, limit = 200) {
   const { data: items, error: itemsError } = await supabase.from("purchase_order_items").select("*").in("order_id", orders.map((order) => order.id)).order("created_at");
   if (itemsError) throw itemsError;
   const costs = costsVisible ? await readItemCosts(supabase, (items || []).map((item) => item.id)) : undefined;
+  // 07/12: impuestos del comprobante de cada orden (solo quien ve costos).
+  const orderTaxes = costsVisible ? await readOrderTaxes(supabase, orders.map((order) => order.id)) : { ready: false, map: new Map() };
+  const withTaxes = orders.map((order) => (orderTaxes.map.has(order.id) ? { ...order, taxes: orderTaxes.map.get(order.id) } : order));
   // 05/12: eventos de factura (para avisar facturas con diferencias sin resolver). Si falla, la lista sale igual.
   let invoiceEvents = [];
   try {
     const { data: rows, error: eventsError } = await supabase.from("purchase_order_events").select("order_id,kind,detail,at").in("kind", ["factura", "factura-resuelta"]).in("order_id", orders.map((order) => order.id)).order("at", { ascending: false }).limit(1000);
     if (!eventsError) invoiceEvents = rows || [];
   } catch { invoiceEvents = []; }
-  return { orders, items: withCosts(items || [], { visible: costsVisible, ...costs }), costsVisible, invoiceEvents };
+  return { orders: withTaxes, items: withCosts(items || [], { visible: costsVisible, ...costs }), costsVisible, invoiceEvents, taxesReady: Boolean(costs?.taxesReady && orderTaxes.ready) };
 }
 
 export async function listEvents(supabase, orderId) {
@@ -186,7 +252,12 @@ export async function receive(supabase, order, items, receptions = [], toCount =
   }
   const merged = items.map((item) => updated.find((row) => row.id === item.id) || item);
   // 29/11: el costo de lo que llegó pasa a ser el costo del SKU (la última compra manda sobre Contabilium).
-  const costRows = updated.map((item) => purchaseCostRow(item, order, who)).filter(Boolean);
+  // 07/12: si la orden tiene impuestos cargados, el costo del SKU es el COSTO REAL (neto + lo que no se recupera:
+  // impuesto interno, flete, costos de importación, IVA sin crédito fiscal), nunca el IVA recuperable. Sin impuestos
+  // cargados, queda igual que antes (el costo c/u de la orden).
+  const summary = costSummary(merged, order.taxes || {}, { currency: order.currency });
+  const lineOf = new Map(summary.lines.map((line) => [line.id, line]));
+  const costRows = updated.map((item) => purchaseCostRow(item, order, who, realCostFor(item, lineOf.get(item.id), summary))).filter(Boolean);
   // 1/12: una orden de PRÁCTICA (is_test) nunca toca costos ni el conteo: solo cuenta lo que habría hecho.
   // 02/12 (seguridad, Felipe): el costo lo cargan solo administradores, Gerencia, Jefe de depósito o quien tenga el
   // permiso «costos». Si quien recibe no lo tiene (p. ej. Administrativo), la base lo rechaza y el costo queda
@@ -217,6 +288,16 @@ export async function receive(supabase, order, items, receptions = [], toCount =
   if (error) throw error;
   await event(supabase, order.id, "recibida", { renglones: receptions.filter((row) => Number(row.qty) > 0).map((row) => ({ sku: row.item.sku, qty: Number(row.qty) })), conteo: counted ? { deposito: order.depot, renglones: counted } : null, prueba: order.is_test ? { conteo: wouldCount, costos: costRows.length } : undefined, ...(costsPending.length ? { costos_pendientes: costsPending } : {}) });
   return { order: saved, items: merged, counted, costsPending: costsPending.length, simulated: order.is_test ? { count: wouldCount, costs: costRows.length } : null };
+}
+
+/** Costo real para guardar en product_costs, o null si la orden no tiene impuestos cargados (queda el de siempre). */
+export function realCostFor(item, line, summary) {
+  if (!line || !line.hasCost) return null;
+  const own = normalizeLineTaxes(item?.taxes || {});
+  const hasOwn = own.iva || own.imp_interno;
+  const doc = summary?.imported || line.extraCost || line.importCost || summary?.creditoFiscal === false;
+  if (!hasOwn && !doc) return null;
+  return { cost: line.costoRealUnit, detail: costDetail(line, summary) };
 }
 
 /** Borra una orden de PRÁCTICA con sus productos y su historial. Las órdenes reales no se borran desde acá. */

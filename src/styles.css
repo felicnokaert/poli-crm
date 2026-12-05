@@ -3466,7 +3466,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .gastos-table tr.is-anulado td:last-child { text-decoration: none; opacity: 1; }
 .gastos-cats { list-style: none; padding: 0; margin: 0 0 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 12px; }
 .gastos-cats li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--color-border); }
-@media (max-width: 480px) { .gastos-meses { height: 96px; gap: 4px; } .gastos-mes small { font-size: 10px; } }
+@media (max-width: 480px) { .gastos-meses { height: 96px; gap: 4px; } .gastos-mes small { font-size: var(--fs-xs); } }
 .gastos-subtitle { margin: 14px 0 4px; font-size: var(--fs-sm); }
 .gastos-form > .purchase-head { flex-direction: row; flex-wrap: nowrap; align-items: flex-start; } .gastos-form > .purchase-head > button { flex: 0 0 auto; }
 
@@ -3523,7 +3523,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .form-error { color: var(--color-danger-text); background: var(--color-danger-bg); border-radius: var(--radius-md); padding: 8px 12px; margin: 0; font-size: var(--fs-sm); }
 .new-company-note { margin: 0; }
 .client-contact-notice { justify-content: space-between; flex-wrap: wrap; background: var(--color-amber-bg); color: var(--color-amber-text); }
-.purchase-chip { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; background: var(--color-success-bg); color: var(--color-success); }
+.purchase-chip { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; background: var(--color-success-bg); color: var(--color-success); }
 .purchase-chip.activo-12m { background: var(--color-amber-bg); color: var(--color-amber-text); }
 .purchase-chip.perdido { background: var(--color-danger-bg); color: var(--color-danger-text); }
 .ctb-clients h3 { margin: 18px 0 8px; font-size: var(--fs-md, 1rem); }
@@ -3536,7 +3536,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .ctb-diff-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .ctb-diff-values { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .ctb-diff-values span { display: flex; flex-direction: column; overflow-wrap: anywhere; }
-.ctb-diff-values small { color: var(--color-text-muted); font-size: 11px; }
+.ctb-diff-values small { color: var(--color-text-muted); font-size: var(--fs-xs); }
 .ctb-diff-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .bcra-status { border: 1px solid var(--color-border-light); border-left: 4px solid var(--color-border); border-radius: var(--radius-md); padding: 10px 12px; margin: 0 0 14px; display: grid; gap: 6px; }
 .bcra-status.tone-ok { border-left-color: var(--color-success); }
@@ -3550,7 +3550,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .tone-bad .bcra-light { background: var(--color-danger-strong); }
 .bcra-facts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .bcra-facts li { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
-.bcra-facts small { color: var(--color-text-muted); font-size: 11px; }
+.bcra-facts small { color: var(--color-text-muted); font-size: var(--fs-xs); }
 .bcra-chip { padding: 0 6px; border-radius: 999px; font-weight: 600; background: var(--color-bg-soft); color: var(--color-text-dark); }
 .bcra-chip.tone-ok { background: var(--color-success-bg); color: var(--color-success); }
 .bcra-chip.tone-warn { background: var(--color-amber-bg); color: var(--color-amber-text); }
@@ -3565,7 +3565,7 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 @media (max-width: 420px) {
   .ctb-diff-values { grid-template-columns: minmax(0, 1fr); }
 }
-.ctb-row-chip { margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 600; vertical-align: middle; background: var(--color-blue-cold); color: var(--color-blue-mid); }
+.ctb-row-chip { margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600; vertical-align: middle; background: var(--color-blue-cold); color: var(--color-blue-mid); }
 /* 3/12 · Mesa de agentes (Tareas → Automatizaciones). Textos de una línea, lo importante primero. */
 .agent-line { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-line-strong { font-weight: 700; }
@@ -4749,7 +4749,7 @@ a.cobros-link { text-decoration: none; }
 @media (max-width: 700px) { .pdfed-check { min-height: 44px; } .pdfed-tools .secondary, .pdfed-tools .pdfed-file { min-height: 44px; } }
 
 /* 4/12 Gerencia → Stock: quién contó y cuándo, buscador */
-.gerencia-stock-quien { display: block; font-size: 11.5px; color: var(--color-text-gray); font-weight: 400; white-space: nowrap; }
+.gerencia-stock-quien { display: block; font-size: var(--fs-xs); color: var(--color-text-gray); font-weight: 400; white-space: nowrap; }
 .gerencia-stock-busca { min-width: 0; flex: 1 1 180px; max-width: 280px; }
 /* 04/12 · Gerencia acotada: Por vendedor (razón social + cumplimiento), objetivos por dimensión y vendedor del cliente */
 .gerencia-goal-list { display: grid; gap: 6px; }
@@ -5092,3 +5092,13 @@ a.ml-q-go:hover .ml-q-open { text-decoration: underline; }
 .mesa-org-areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 8px; }
 .mesa-comms { color: var(--color-text-gray); }
 .mesa-comms-help li { font-size: 0.9em; }
+
+/* 07/12 · Revisión global de accesibilidad.
+   - «Saltar al contenido»: invisible hasta que alguien navega con teclado (primer Tab).
+   - Los buscadores con borde propio (.search, .quote-search) sacan el contorno del campo: el foco se marca en el recuadro.
+   - El contenido principal recibe el foco al saltar: sin contorno grande alrededor de toda la pantalla. */
+.skip-link { position: absolute; left: 12px; top: -60px; z-index: 200; padding: 10px 16px; border-radius: var(--radius-md); background: var(--brand-charcoal); color: #fff; font-weight: 700; text-decoration: none; transition: top .15s ease; }
+.skip-link:focus, .skip-link:focus-visible { top: 12px; outline: 3px solid var(--brand-red); outline-offset: 2px; }
+main:focus { outline: none; }
+.search:focus-within, .quote-search:focus-within { border-color: var(--brand-red); box-shadow: 0 0 0 3px rgba(237, 28, 36, .16); }
+@media (prefers-reduced-motion: reduce) { .skip-link { transition: none; } }

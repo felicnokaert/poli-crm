@@ -148,7 +148,7 @@ export function AppTopbar({ viewAs = null, online = true, title, syncStatus, onR
           online={online}
         />
         {onLogConversation && (
-          <button className="primary" onClick={onLogConversation}>
+          <button type="button" className="primary" onClick={onLogConversation}>
             <Plus size={18} aria-hidden="true" /> Registrar conversación
           </button>
         )}

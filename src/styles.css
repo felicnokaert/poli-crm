@@ -4765,3 +4765,22 @@ a.cobros-link { text-decoration: none; }
   .rrhh-cal-tools { margin-left: 0; }
   .rrhh-hoja iframe { height: 760px; }
 }
+/* Avisos por mail (5/12, src/MailAlerts.jsx): a quién va cada mail automático. */
+.mail-alert-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.mail-alert { border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 12px 14px; background: var(--color-white); display: grid; gap: 8px; min-width: 0; }
+.mail-alert-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.mail-alert-switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.mail-alert-state { font-size: var(--fs-xs); font-weight: 700; padding: 3px 10px; border-radius: var(--radius-pill); }
+.mail-alert-state.on { background: #e3f4e8; color: #1f6b3a; }
+.mail-alert-state.off { background: #f1f1f1; color: #6b6c70; }
+.mail-alert .muted { margin: 0; }
+.mail-alert-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mail-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 4px 6px 4px 10px; border-radius: var(--radius-pill); background: #f6eceb; color: #292929; font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.mail-chip button { border: 0; background: transparent; color: inherit; font-size: 16px; line-height: 1; padding: 0 4px; cursor: pointer; }
+.mail-alert-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mail-alert-add select { max-width: 100%; }
+.mail-alert-add form { display: flex; gap: 6px; flex: 1 1 220px; min-width: 0; }
+.mail-alert-add form input { flex: 1; min-width: 0; }
+.mail-alert-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.mail-alert-actions { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+.mail-alert-error { color: var(--color-danger-strong); margin: 0; }

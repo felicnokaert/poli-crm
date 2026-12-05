@@ -2,6 +2,7 @@
 // Agregar, renombrar (se actualizan los SKU y familias que la usan) y desactivar sin perder lo asignado. La editan
 // administradores y Jefe de depósito (la base lo controla con puede_editar_deposito_layout); el resto la ve.
 import { useEffect, useMemo, useState } from "react";
+import { printHtml } from "../print-inline.mjs";
 import { useConfirm } from "../ConfirmDialog.jsx";
 import { cartelesDe, htmlCarteles } from "./carteles-zonas.mjs";
 import { DEPOSITOS_ZONAS, codigoZona, normalizarZonas, renombrarEnUbicaciones, renombres, usosDeZona, validarZonas, zonaNueva, zonasDe } from "./zonas-deposito.mjs";
@@ -62,11 +63,8 @@ export function ZonasDeposito({ zonas, ubic = null, puedeEditar = false, quien =
   function imprimirCarteles() {
     const carteles = cartelesDe(guardadas, { soloZona: zonaCartel });
     if (!carteles.length) { setAviso("No hay zonas activas para imprimir."); return; }
-    const win = window.open("", "_blank");
-    if (!win) { setAviso("El navegador bloqueó la ventana: permití ventanas emergentes para imprimir."); return; }
     const nombreDep = (DEPOSITOS_ZONAS.find(([d]) => d === dep) || [dep, dep])[1];
-    win.document.write(htmlCarteles({ deposito: nombreDep, carteles, logo: `${window.location.origin}/poliplast-logo.png` }));
-    win.document.close();
+    printHtml(htmlCarteles({ deposito: nombreDep, carteles, logo: `${window.location.origin}/poliplast-logo.png` }));
   }
 
   async function quitar(z) {

@@ -89,7 +89,7 @@ export function AyudaBandeja() {
       <p className="small"><b>Si no entendés un comprobante:</b> no lo confirmes. Dejalo guardado sin confirmar y escribí qué pasa en «¿Falta algo?» (abajo de todo) o preguntale a Felipe o Yuliani. Algunos casos comunes:</p>
       <ul className="small">
         <li><b>La app no lo pudo leer</b> (dice «Guardado sin leer» o le falta el importe): tocá «Volver a leer» o completá los datos a mano mirando el archivo.</li>
-        <li><b>No es un pago</b> (factura, presupuesto, cuenta corriente, una <b>COT</b> = venta sin factura): la app lo descarta sola. Si se equivocó, buscalo en «Ver descartados» y tocá «Recuperar».</li>
+        <li><b>No es un pago</b> (factura, presupuesto, cuenta corriente, una <b>COT</b>): la app lo descarta sola. Si se equivocó, buscalo en «Ver descartados» y tocá «Recuperar».</li>
         <li><b>Orden de pago del cliente + su transferencia:</b> son un solo cobro. La app deja la orden de respaldo y queda para confirmar solo el pago.</li>
         <li><b>Ya se hizo el recibo en Contabilium:</b> «Ya tenía recibo», así no se hace dos veces.</li>
         <li><b>Aviso «puede estar repetido»:</b> abrí los dos y, si es el mismo pago, descartá este.</li>
@@ -271,7 +271,7 @@ function PagoEditor({ db, pago, cat, user, por, onClose, onSaved }) {
         {borrador.moneda === "USD" && <label>Tipo de cambio<input value={borrador.tc} inputMode="decimal" onChange={(event) => set("tc", event.target.value)} placeholder="BNA del día" /></label>}
         {borrador.tipo === "efectivo" && <label>Caja donde entró<select value={borrador.caja_id} onChange={(event) => set("caja_id", event.target.value)} disabled={!!pago.caja_id}><option value="">{cajas.length ? "Sin caja" : "No hay cajas en esa moneda"}</option>{cajas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select></label>}
       </div>
-      {tercero && <p className="muted small">Entró por la cuenta de {tercero}: la empresa es la del cliente (la que le facturó). {tercero === "SERCOB" ? "Si es de una venta sin factura (COT), no lleva recibo: queda en «MASTIN y SERCOB»." : "El recibo lo hace esa empresa y el pago aparece también en «MASTIN y SERCOB» para la orden de pago a MAS TIN."}</p>}
+      {tercero && <p className="muted small">Entró por la cuenta de {tercero}: la empresa es la del cliente (la que le facturó). {tercero === "SERCOB" ? "Si es de una COT, no lleva recibo: queda en «MASTIN y SERCOB»." : "El recibo lo hace esa empresa y el pago aparece también en «MASTIN y SERCOB» para la orden de pago a MAS TIN."}</p>}
       <ClientePicker db={db} pago={pago} value={borrador} onPick={(row) => setBorrador((current) => ({ ...current, cliente_id: row?.id || "", cliente_nombre: row?.razon_social || "" }))} />
       {esCheque(borrador.tipo) && <ChequesForm cheques={cheques} onChange={setCheques} echeq={borrador.tipo === "echeq"} />}
       {esCheque(borrador.tipo) && <p className="muted small">Al confirmar, {borrador.tipo === "echeq" ? "el e-cheq" : "el cheque"} queda <b>en cartera</b>: lo depositás, endosás o acreditás después en la pestaña Cheques.</p>}

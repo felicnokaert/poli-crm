@@ -77,6 +77,5 @@ footer b{font-weight:800;letter-spacing:.04em}
 @media print{html,body{background:#fff}.hoja{margin:0}}
 </style></head><body>
 ${carteles.map((c) => hoja(c, deposito, logo)).join('\n')}
-<script>window.onload=function(){setTimeout(function(){window.print()},600)}<\/script>
 </body></html>`;
 }

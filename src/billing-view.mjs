@@ -4,7 +4,7 @@ export const COMPANIES = [['POLIPLAST', 'Poliplast'], ['FOAMFACTORY', 'Foam Fact
 export const companyLabel = (key) => (COMPANIES.find(([id]) => id === key)?.[1] || key || '—');
 
 // Grupos de tipos de comprobante (FCA, FCB, FCE, FCM = facturas; NC* notas de crédito; ND* notas de débito; COT).
-export const KINDS = [['facturas-nc', 'Facturas y notas de crédito', ''], ['facturas', 'Facturas', 'FC'], ['creditos', 'Notas de crédito', 'NC'], ['debitos', 'Notas de débito', 'ND'], ['cotizaciones', 'Ventas sin factura (COT)', 'COT']];
+export const KINDS = [['facturas-nc', 'Facturas y notas de crédito', ''], ['facturas', 'Facturas', 'FC'], ['creditos', 'Notas de crédito', 'NC'], ['debitos', 'Notas de débito', 'ND'], ['cotizaciones', 'COT', 'COT']];
 // «Facturas y notas de crédito» (Felipe 1/12: las notas de crédito también son comprobantes) = FC% o NC%.
 export const kindFilter = (kind) => (kind === 'facturas-nc' ? 'tipo.like.FC%,tipo.like.NC%' : '');
 export const kindPrefix = (kind) => KINDS.find(([id]) => id === kind)?.[2] || '';

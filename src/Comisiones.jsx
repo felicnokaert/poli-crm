@@ -3,6 +3,7 @@
 // marcar pagada), Esquemas (cómo cobra cada uno; lo define gerencia) e Historial. Lo ven felipe@, juan@, david@,
 // el perfil Gerencia y los lectores de RRHH; nunca comerciales. Lógica: src/commissions.mjs.
 import { useEffect, useMemo, useState } from "react";
+import { printHtml } from "./print-inline.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { arToday } from "./ar-date.mjs";
 import { money } from "./billing-view.mjs";
@@ -25,10 +26,8 @@ function download(name, text) {
 const esc = (text) => String(text ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 /** Hoja para imprimir o guardar como PDF (detalle para explicarle a la persona). */
 function printSheet({ nombre, period, totals, lines, frozen = null }) {
-  const win = window.open("", "_blank");
-  if (!win) return false;
   const row = (line) => `<tr><td>${esc(line.estado === "paga" ? "Se paga" : "Pendiente")}</td><td>${esc(line.origen === "mes" ? "Del mes" : "Arrastre")}</td><td>${esc(line.company)}</td><td>${esc(line.tipo)} ${esc(line.numero)}</td><td>${esc(day(line.fecha))}</td><td>${esc(line.cliente)}</td><td class="n">${esc(usd(line.base))}</td><td class="n">${esc(usd(line.comision))}</td></tr>`;
-  win.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Comisión ${esc(nombre)} ${esc(period)}</title><style>
+  return printHtml(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Comisión ${esc(nombre)} ${esc(period)}</title><style>
     body{font:13px/1.4 system-ui,sans-serif;color:#111;margin:24px}h1{font-size:18px;margin:0 0 4px}p{margin:2px 0}
     table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border-bottom:1px solid #ddd;padding:4px 6px;text-align:left}.n{text-align:right;white-space:nowrap}
     .tot{margin-top:12px;font-size:14px}.tot strong{font-size:16px}</style></head><body>
@@ -37,7 +36,7 @@ function printSheet({ nombre, period, totals, lines, frozen = null }) {
     ${frozen ? `<p>Aprobada por ${esc(frozen.by)} el ${esc(day(frozen.at))}${frozen.paid ? ` · pagada el ${esc(day(frozen.paid))}` : ""}.</p>` : "<p>Borrador sin aprobar.</p>"}
     <div class="tot"><p>A pagar este mes: <strong>${esc(usd(totals.aPagar))}</strong></p><p>Comisión que queda pendiente de cobro: ${esc(usd(totals.comisionPendiente))}</p></div>
     <table><thead><tr><th>Estado</th><th>Origen</th><th>Empresa</th><th>Comprobante</th><th>Fecha</th><th>Cliente</th><th class="n">Base USD</th><th class="n">Comisión</th></tr></thead><tbody>${lines.map(row).join("")}</tbody></table>
-    <script>window.onload=function(){window.print()}<\/script></body></html>`);
+    </body></html>`);
   win.document.close();
   return true;
 }

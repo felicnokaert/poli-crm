@@ -256,7 +256,7 @@ function Balances({ supabase }) {
   const paged = usePaged(filtered, SIZE, `${company}|${aging}|${text}|${order}|${mode}`);
   return (
     <section className="panel">
-      <p className="muted small">Lo que debe cada cliente según Contabilium: facturas, notas de débito y ventas sin factura (COT) con saldo, <strong>menos</strong> sus notas de crédito sin usar. Pesos y dólares van separados. Tocá un cliente para ver qué comprobantes debe.</p>
+      <p className="muted small">Lo que debe cada cliente según Contabilium: facturas, notas de débito y COT con saldo, <strong>menos</strong> sus notas de crédito sin usar. Pesos y dólares van separados. Tocá un cliente para ver qué comprobantes debe.</p>
       <SaldosCorteNote />
       <div className="metric-grid billing-totals balance-cards">
         <article className="metric-card"><span>Por cobrar en dólares</span><strong>{money(sums.debe.USD, "USD")}</strong><small>{plural(sums.enDolares, "cliente", "clientes")}</small></article>

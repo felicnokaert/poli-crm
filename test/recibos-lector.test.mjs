@@ -145,7 +145,7 @@ test('lector: una COT (venta sin factura) no es un pago: queda descartada con el
   const { http, calls } = mundo({ ia: { documento: 'venta_sin_factura', fecha_operacion: '2026-12-01', importe: 90000, pagador_nombre: 'X' } });
   const r = await recibosLeerDirecto({ body: { file: FILE, mime: 'image/jpeg', name: 'cot.jpg' } }, ENV, http, { now: NOW });
   assert.equal(r.body.estado, 'descartado');
-  assert.match(r.body.aviso, /venta sin factura \(COT\)/);
+  assert.match(r.body.aviso, /Es una COT: no es un pago/);
   const pago = patchPago(calls);
   assert.equal(pago.estado, 'descartado');
   assert.equal(pago.importe, null);

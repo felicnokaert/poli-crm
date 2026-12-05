@@ -32,7 +32,7 @@ export function checkComprobante(row) {
   const isNC = /^NC[ABC]$/.test(tipo);
   const isND = /^ND[ABC]$/.test(tipo);
   if (tipo === 'COT' && (iva === '21' || iva === '10.5')) {
-    add('cot-iva', 'alta', 'cot-iva', `COT con IVA ${iva === '21' ? '21' : '10,5'} %: ${label}`, `Una COT es venta sin factura: ningún producto lleva IVA. Total $ ${money(row.total)}${who(row)}. Corregir en Contabilium.`);
+    add('cot-iva', 'alta', 'cot-iva', `COT con IVA ${iva === '21' ? '21' : '10,5'} %: ${label}`, `Una COT no lleva IVA en ningún producto. Total $ ${money(row.total)}${who(row)}. Corregir en Contabilium.`);
   } else if (tipo === 'NCT' && (iva === '21' || iva === '10.5')) {
     add('nct-iva', 'alta', 'nct-iva', `NCT con IVA: ${label}`, `La nota de crédito de una COT va sin IVA. Total $ ${money(row.total)}${who(row)}.`);
   } else if (isFactura && iva === '0') {

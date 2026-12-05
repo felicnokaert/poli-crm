@@ -6,6 +6,8 @@ import { AREAS, DEPOSITOS, ESTADOS_LEGAJO, MODOS_EQUIPO, UNIDADES, arbol, areaTo
 import { ESTADOS, contarDias, corresponden, fechaCorta, hastaPara, obligatorios, periodoParaFecha, revisarPedido, saldo, superposiciones, ventana } from "./rrhh-vacaciones.mjs";
 import { RRHH_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { useFeriados, useRrhhData } from "./rrhh-data.js";
+import { printHtml } from "./print-inline.mjs";
+import { MESES as MESES_CAL, PALETA, afueraPorDia, colorDe, diasDelMes, filasAusencias, moverMes, sectoresDe } from "./rrhh-calendario.mjs";
 import { BORDADOS, CATEGORIAS, FRECUENCIAS, FRECUENCIA_DEFAULT, RAZONES_SOCIALES, catalogoActivo, constanciaHtml, csvPedido, equipoDe, proximosCumples, pedidoProveedor, prendaDe, proximaEntrega, tallesConEquipo, textoPedido, tiposDe } from "./rrhh-ropa.mjs";
 import { Fichero } from "./Fichero.jsx";
 import { ESTADOS_LICENCIA, TIPOS, TIPO_IDS, licenciaActual, revisarLicencia, sugerir, textoEstadoLicencia } from "./rrhh-licencias.mjs";
@@ -16,6 +18,7 @@ import { ESTADOS_LICENCIA, TIPOS, TIPO_IDS, licenciaActual, revisarLicencia, sug
 const ICONS = { personas: Users, organigrama: GitBranch, vacaciones: CalendarDays, licencias: HeartPulse, indumentaria: Shirt, sueldos: Wallet, fichero: Clock };
 const TAB_KEY = "poliplast-rrhh-tab";
 const BASE_KEY = "poliplast-rrhh-base";
+const COLOR_MODO_KEY = "poliplast-rrhh-color-modo";
 const PRENDAS = ["Remera", "Pantalón", "Camisa", "Buzo", "Campera", "Calzado de seguridad", "Guantes", "Anteojos", "Protector auditivo", "Mameluco"];
 
 const readLocal = (key, fallback) => { try { return localStorage.getItem(key) || fallback; } catch { return fallback; } };
@@ -147,6 +150,7 @@ function demoStore(state, setState) {
     saveSaldo: up("saldos", (item) => `${item.legajo_id}|${item.periodo}`),
     saveIndumentaria: up("indumentaria"),
     saveLicencia: up("licencias"),
+    saveColor: async (clave, color) => { setState((c) => ({ ...c, colores: [...(c.colores || []).filter((x) => x.clave !== clave), { clave, color }] })); return { ok: true }; },
     resolverLicencia: async (id, estado) => { setState((c) => ({ ...c, licencias: (c.licencias || []).map((l) => (l.id === id ? { ...l, estado } : l)) })); return { ok: true }; },
   };
 }
@@ -481,11 +485,8 @@ function Organigrama({ legajos, onSave, onEdit, hoy }) {
   const exportar = (formato) => {
     const { svg, width, height } = organigramaSvg(legajos, { fecha: fechaCorta(hoy), orientacion: orient, modos: equiposLocal });
     if (formato === "pdf") {
-      const w = window.open("", "_blank");
-      if (!w) { setMsg("El navegador bloqueó la ventana: permití ventanas emergentes para imprimir."); return; }
       const hoja = width >= height ? "landscape" : "portrait";
-      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Organigrama Poliplast</title><style>@page{size:A4 ${hoja};margin:10mm}html,body{margin:0}svg{width:100%;height:auto;max-height:100vh}</style></head><body>${svg}<script>window.onload=function(){setTimeout(function(){window.print()},200)}<\/script></body></html>`);
-      w.document.close();
+      printHtml(`<!doctype html><html><head><meta charset="utf-8"><title>Organigrama Poliplast</title><style>@page{size:A4 ${hoja};margin:10mm}html,body{margin:0}svg{width:100%;height:auto;max-height:100vh}</style></head><body>${svg}</body></html>`);
       return;
     }
     const blob = new Blob([svg], { type: "image/svg+xml" });
@@ -709,7 +710,7 @@ function Vacaciones({ store, hoy, feriados, feriadosLista }) {
   const setBase = (value) => { setBaseState(value); writeLocal(BASE_KEY, value); };
   const [pedido, setPedido] = useState(null);
   const [ajuste, setAjuste] = useState(null);
-  const [vista, setVista] = useState("saldos");
+  const [vista, setVista] = useState("calendario"); // 5/12: lo primero es el calendario
   const legajos = (store.legajos || []).filter((item) => item.estado === "activo");
   const items = store.vacaciones || [];
   const filas = legajos.map((legajo) => ({
@@ -733,7 +734,7 @@ function Vacaciones({ store, hoy, feriados, feriadosLista }) {
       </div>
       <p className="muted small">Vacaciones del {periodo}: se toman en {periodo + 1} (del {fechaCorta(win.desde)} al {fechaCorta(win.hasta)}). Antigüedad al 31/12/{periodo}. Lo valida el contador.</p>
       <div className="rrhh-seg" role="tablist" aria-label="Vacaciones">
-        {[["saldos", "Saldos"], ["pedidos", `Pedidos por aprobar · ${porAprobar.length}`], ["calendario", "Calendario"], ["reglas", "Reglas"]].map(([id, label]) => (
+        {[["calendario", "Calendario"], ["saldos", "Saldos"], ["pedidos", `Pedidos por aprobar · ${porAprobar.length}`], ["reglas", "Reglas"]].map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={vista === id} className={vista === id ? "selected" : ""} onClick={() => setVista(id)}>{label}</button>
         ))}
       </div>
@@ -776,7 +777,7 @@ function Vacaciones({ store, hoy, feriados, feriadosLista }) {
           </ul>
         )
       ) : null}
-      {vista === "calendario" ? <Calendario items={items} licencias={store.licencias || []} legajos={store.legajos || []} hoy={hoy} feriadosLista={feriadosLista} /> : null}
+      {vista === "calendario" ? <Calendario items={items} licencias={store.licencias || []} legajos={store.legajos || []} hoy={hoy} feriadosLista={feriadosLista} colores={store.colores || []} onColor={store.saveColor || null} /> : null}
       {vista === "reglas" ? <Reglas /> : null}
       {pedido ? <PedidoEditor inicial={pedido} legajos={legajos} items={items} todos={store.legajos || []} feriados={feriados} hoy={hoy} onClose={() => setPedido(null)} onSave={async (row) => { const r = await store.saveVacacion(row); if (r.ok) setPedido(null); return r; }} /> : null}
       {ajuste ? <AjusteEditor ajuste={ajuste} periodo={periodo} actual={(store.saldos || []).find((item) => item.legajo_id === ajuste.legajo.id && Number(item.periodo) === periodo)} onClose={() => setAjuste(null)} onSave={async (row) => { const r = await store.saveSaldo(row); if (r.ok) setAjuste(null); return r; }} /> : null}
@@ -861,59 +862,105 @@ function AjusteEditor({ ajuste, periodo, actual, onClose, onSave }) {
   );
 }
 
-const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-function Calendario({ items, licencias = [], legajos, hoy, feriadosLista }) {
+// 5/12 (Felipe): calendario claro: una fila por persona, un casillero por día; domingos y feriados marcados; vacaciones
+// y licencias pintadas con el color que elija RRHH (por sector o por persona).
+function Calendario({ items, licencias = [], legajos, hoy, feriadosLista, colores = [], onColor = null }) {
   const [mes, setMes] = useState(hoy.slice(0, 7));
+  const [modo, setModoState] = useState(() => readLocal(COLOR_MODO_KEY, "sector"));
+  const setModo = (v) => { setModoState(v); writeLocal(COLOR_MODO_KEY, v); };
+  const [todos, setTodos] = useState(false);
+  const [editarColores, setEditarColores] = useState(false);
+  const [elegido, setElegido] = useState(null);
   const [y, m] = mes.split("-").map(Number);
-  const dias = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const desdeMes = `${mes}-01`;
-  const hastaMes = `${mes}-${String(dias).padStart(2, "0")}`;
-  const mover = (delta) => { const d = new Date(Date.UTC(y, m - 1 + delta, 1)); setMes(d.toISOString().slice(0, 7)); };
-  const vivos = items.filter((item) => (item.estado === "aprobada" || item.estado === "pedida") && item.desde && item.hasta && item.desde <= hastaMes && item.hasta >= desdeMes);
-  // Licencias en el mismo calendario, con otro color (sin fecha de fin = hasta fin de mes).
-  const lics = licencias.filter((item) => (item.estado === "aprobada" || item.estado === "pedida") && item.desde && item.desde <= hastaMes && (item.hasta || "9999-12-31") >= desdeMes)
-    .map((item) => ({ ...item, hasta: item.hasta || hastaMes, licencia: true, sinFin: !item.hasta }));
-  const porSector = new Map();
-  for (const item of [...vivos, ...lics]) {
-    const persona = legajos.find((l) => l.id === item.legajo_id);
-    const sector = persona?.sector || "Sin sector";
-    if (!porSector.has(sector)) porSector.set(sector, []);
-    porSector.get(sector).push({ item, persona });
-  }
-  const choques = new Set(superposiciones(vivos, legajos).flatMap((c) => [c.a.id, c.b.id]));
-  const pct = (iso) => ((Number(iso.slice(8, 10)) - 1) / dias) * 100;
-  const feriadosMes = feriadosLista.filter((f) => f.fecha >= desdeMes && f.fecha <= hastaMes && !/puente|empresa/.test(f.tipo || ""));
+  const dias = useMemo(() => diasDelMes(mes, { feriadosLista, hoy }), [mes, feriadosLista, hoy]);
+  const filas = useMemo(() => filasAusencias({ mes, legajos, vacaciones: items, licencias, soloConAusencias: !todos }), [mes, legajos, items, licencias, todos]);
+  const afuera = afueraPorDia(filasAusencias({ mes, legajos, vacaciones: items, licencias }));
+  const choques = new Set(superposiciones(items.filter((item) => item.estado === "aprobada" || item.estado === "pedida"), legajos).flatMap((c) => [c.a.id, c.b.id]));
+  const feriadosMes = dias.filter((d) => d.feriado);
+  const total = filasAusencias({ mes, legajos, vacaciones: items, licencias, soloConAusencias: true }).length;
   return (
-    <div className="rrhh-cal">
+    <div className="rrhh-cal2">
       <div className="rrhh-cal-nav">
-        <button type="button" className="secondary" onClick={() => mover(-1)} aria-label="Mes anterior">‹</button>
-        <strong>{MESES[m - 1]} {y}</strong>
-        <button type="button" className="secondary" onClick={() => mover(1)} aria-label="Mes siguiente">›</button>
+        <button type="button" className="secondary" onClick={() => setMes(moverMes(mes, -1))} aria-label="Mes anterior">‹</button>
+        <strong>{MESES_CAL[m - 1]} {y}</strong>
+        <button type="button" className="secondary" onClick={() => setMes(moverMes(mes, 1))} aria-label="Mes siguiente">›</button>
+        {mes !== hoy.slice(0, 7) ? <button type="button" className="ghost small" onClick={() => setMes(hoy.slice(0, 7))}>Hoy</button> : null}
+        <span className="rrhh-cal-tools">
+          <label className="rrhh-inline">Color por <select value={modo} onChange={(e) => setModo(e.target.value)}><option value="sector">Sector</option><option value="persona">Persona</option></select></label>
+          <label className="rrhh-check"><input type="checkbox" checked={todos} onChange={(e) => setTodos(e.target.checked)} /> Ver a todos</label>
+          {onColor ? <button type="button" className="secondary small" onClick={() => setEditarColores(!editarColores)}>Colores</button> : null}
+        </span>
       </div>
-      {feriadosMes.length ? <p className="muted small">Feriados: {feriadosMes.map((f) => `${f.fecha.slice(8)} ${f.nombre}`).join(" · ")}</p> : null}
-      {!vivos.length && !lics.length ? <p className="muted">Nadie de vacaciones ni de licencia en {MESES[m - 1]}.</p> : [...porSector.entries()].sort((a, b) => AREAS.indexOf(a[0]) - AREAS.indexOf(b[0])).map(([sector, filas]) => (
-        <div className="rrhh-cal-sector" key={sector}>
-          <h3>{sector}</h3>
-          {filas.map(({ item, persona }) => {
-            const ini = item.desde < desdeMes ? desdeMes : item.desde;
-            const fin = item.hasta > hastaMes ? hastaMes : item.hasta;
-            const left = pct(ini);
-            const width = pct(fin) - left + 100 / dias;
-            return (
-              <div className="rrhh-cal-row" key={`${item.licencia ? "l" : "v"}${item.id}`}>
-                <span>{persona?.nombre || "—"}</span>
-                <div className="rrhh-cal-track">
-                  {hoy >= desdeMes && hoy <= hastaMes ? <i className="rrhh-cal-today" style={{ left: `${pct(hoy) + 50 / dias}%` }} aria-hidden="true" /> : null}
-                  {item.licencia
-                    ? <b className={`rrhh-cal-bar licencia ${item.estado}`} style={{ left: `${left}%`, width: `${width}%` }} title={`${TIPOS[item.tipo]?.label || "Licencia"} · ${fechaCorta(item.desde)} al ${item.sinFin ? "sin fecha" : fechaCorta(item.hasta)} · ${ESTADOS_LICENCIA[item.estado]}`}>{TIPOS[item.tipo]?.label || "Licencia"}</b>
-                    : <b className={`rrhh-cal-bar ${item.estado}${choques.has(item.id) ? " choque" : ""}`} style={{ left: `${left}%`, width: `${width}%` }} title={`${fechaCorta(item.desde)} al ${fechaCorta(item.hasta)} · ${ESTADOS[item.estado]}`}>{fechaCorta(item.desde).slice(0, 5)}–{fechaCorta(item.hasta).slice(0, 5)}</b>}
-                </div>
-              </div>
-            );
-          })}
+      {editarColores && onColor ? <ColoresEditor legajos={legajos} colores={colores} modo={modo} onColor={onColor} /> : null}
+      {!filas.length ? <p className="muted">Nadie de vacaciones ni de licencia en {MESES_CAL[m - 1]}.{todos ? "" : " Tildá «Ver a todos» para ver el mes completo del equipo."}</p> : (
+        <div className="rrhh-grid-wrap">
+          <table className="rrhh-grid">
+            <thead>
+              <tr>
+                <th className="rrhh-grid-nombre" scope="col">{total} con ausencias</th>
+                {dias.map((d) => <th key={d.iso} scope="col" className={`${d.domingo ? "dom" : ""}${d.feriado ? " fer" : ""}${d.hoy ? " hoy" : ""}`} title={d.feriado || undefined}><span>{d.letra}</span><b>{d.dia}</b></th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {filas.map(({ persona, celdas, dias: n }) => {
+                const color = colorDe(persona, colores, modo);
+                return (
+                  <tr key={persona.id}>
+                    <th scope="row" className="rrhh-grid-nombre"><i style={{ background: color }} aria-hidden="true" /><span>{persona.nombre}</span>{n ? <small>{n} d</small> : null}</th>
+                    {celdas.map((c, i) => {
+                      const d = dias[i];
+                      const cls = `${d.domingo ? "dom" : ""}${d.feriado ? " fer" : ""}${d.hoy ? " hoy" : ""}${c ? ` on ${c.tipo} ${c.estado}` : ""}${c && choques.has(c.item.id) ? " choque" : ""}`;
+                      const titulo = c ? `${persona.nombre} · ${c.tipo === "lic" ? (TIPOS[c.item.tipo]?.label || "Licencia") : "Vacaciones"} ${fechaCorta(c.item.desde)} al ${c.item.hasta ? fechaCorta(c.item.hasta) : "sin fecha"} · ${c.tipo === "lic" ? ESTADOS_LICENCIA[c.item.estado] : ESTADOS[c.item.estado]}` : d.feriado || undefined;
+                      return <td key={d.iso} className={cls} style={c ? { "--c": color } : undefined} title={titulo} onClick={c ? () => setElegido({ persona, c }) : undefined}>{c?.tipo === "lic" ? "L" : ""}</td>;
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row" className="rrhh-grid-nombre">Afuera por día</th>
+                {afuera.map((n, i) => <td key={dias[i].iso} className={`${dias[i].domingo ? "dom" : ""}${dias[i].feriado ? " fer" : ""}${n >= 3 ? " mucho" : ""}`}>{n || ""}</td>)}
+              </tr>
+            </tfoot>
+          </table>
         </div>
-      ))}
-      <p className="rrhh-cal-legend muted small"><b className="rrhh-cal-bar aprobada" /> aprobada <b className="rrhh-cal-bar pedida" /> pedida <b className="rrhh-cal-bar choque" /> se pisa en el sector <b className="rrhh-cal-bar licencia aprobada" /> licencia</p>
+      )}
+      {elegido ? (
+        <p className="rrhh-cal-detalle small" role="status"><i style={{ background: colorDe(elegido.persona, colores, modo) }} aria-hidden="true" /><b>{elegido.persona.nombre}</b> · {elegido.c.tipo === "lic" ? (TIPOS[elegido.c.item.tipo]?.label || "Licencia") : "Vacaciones"} del {fechaCorta(elegido.c.item.desde)} al {elegido.c.item.hasta ? fechaCorta(elegido.c.item.hasta) : "sin fecha"} · {elegido.c.tipo === "lic" ? ESTADOS_LICENCIA[elegido.c.item.estado] : ESTADOS[elegido.c.item.estado]}{choques.has(elegido.c.item.id) ? " · se pisa con otro del sector" : ""} <button type="button" className="ghost small" onClick={() => setElegido(null)}>Cerrar</button></p>
+      ) : null}
+      <p className="rrhh-cal-legend muted small">
+        <span className="ley on vac aprobada" style={{ "--c": "#0f766e" }} /> vacaciones aprobadas
+        <span className="ley on vac pedida" style={{ "--c": "#0f766e" }} /> pedidas (sin aprobar)
+        <span className="ley on lic aprobada" style={{ "--c": "#0f766e" }}>L</span> licencia
+        <span className="ley choque" /> se pisa en el sector
+        <span className="ley dom" /> domingo
+        <span className="ley fer" /> feriado
+      </p>
+      {feriadosMes.length ? <p className="muted small">Feriados: {feriadosMes.map((d) => `${d.dia} ${d.feriado}`).join(" · ")}</p> : null}
+    </div>
+  );
+}
+
+function ColoresEditor({ legajos, colores, modo, onColor }) {
+  const [aviso, setAviso] = useState("");
+  const guardar = async (clave, color) => { const r = await onColor(clave, color); setAviso(r?.ok === false ? `No se pudo guardar: ${r.error}` : ""); };
+  const lista = modo === "persona"
+    ? legajos.filter((l) => l.estado !== "baja").sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), "es")).map((l) => ({ clave: `persona:${l.id}`, nombre: l.nombre, color: colorDe(l, colores, "persona") }))
+    : sectoresDe(legajos).map((sector) => ({ clave: `sector:${sector}`, nombre: sector, color: colorDe({ sector }, colores, "sector") }));
+  return (
+    <div className="rrhh-colores">
+      <p className="muted small">Elegí el color de cada {modo === "persona" ? "persona (si no tiene, usa el de su sector)" : "sector"}. Lo ve todo RRHH.</p>
+      <div className="rrhh-colores-lista">
+        {lista.map((x) => (
+          <label key={x.clave} className="rrhh-color">
+            <input type="color" value={x.color} onChange={(e) => guardar(x.clave, e.target.value)} aria-label={`Color de ${x.nombre}`} />
+            <span>{x.nombre}</span>
+          </label>
+        ))}
+      </div>
+      <div className="rrhh-paleta" aria-hidden="true">{PALETA.map((c) => <i key={c} style={{ background: c }} />)}</div>
+      {aviso ? <p className="form-warning small">{aviso}</p> : null}
     </div>
   );
 }
@@ -945,7 +992,7 @@ function Reglas() {
         <summary>Para el contador</summary>
         <ul>
           <li>¿La antigüedad se cuenta desde el ingreso real o el del recibo? Hoy, el real (se cambia arriba).</li>
-          <li>¿El mínimo de 17 aplica a todos o solo al personal del convenio del plástico?</li>
+          <li>Todo el personal está en el convenio del plástico (CCT 797/22): el mínimo de 17 aplica a todos.</li>
           <li>¿Los días no laborables «puente» cuentan como hábiles? Hoy sí (solo se descuentan los feriados obligatorios).</li>
         </ul>
       </details>
@@ -1233,16 +1280,31 @@ function CatalogoPrendas({ store }) {
   );
 }
 
-// Constancia de entrega (se abre la ventana ANTES de guardar para que el navegador no la bloquee).
-function abrirConstancia(ventana, datos) {
-  const w = ventana || window.open("", "_blank");
-  if (!w) return false;
-  w.document.open(); w.document.write(constanciaHtml({ ...datos, logo: `${window.location.origin}/poliplast-logo.png` })); w.document.close();
-  return true;
+// Constancia de entrega: se ve DENTRO de la app (5/12: sin pestaña nueva) y desde ahí se imprime o se guarda como PDF.
+const htmlConstancia = (datos) => constanciaHtml({ ...datos, logo: `${window.location.origin}/poliplast-logo.png` });
+function ConstanciaVista({ datos, onClose }) {
+  const ref = useDialogFocus(true, onClose);
+  const html = useMemo(() => htmlConstancia(datos), [datos]);
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="rrhh-const-title">
+      <div className="modal rrhh-modal rrhh-constancia" ref={ref}>
+        <div className="modal-head">
+          <div><h2 id="rrhh-const-title">Constancia de entrega</h2><p>{datos.legajo?.nombre_completo || datos.legajo?.nombre || ""} · lista para imprimir o guardar como PDF.</p></div>
+          <button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar"><X size={18} /></button>
+        </div>
+        <div className="rrhh-hoja"><iframe title="Constancia" srcDoc={html} /></div>
+        <div className="modal-actions">
+          <button type="button" className="secondary" onClick={onClose}>Cerrar</button>
+          <button type="button" className="primary" onClick={() => printHtml(html)}>Imprimir o guardar PDF</button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function Entregas({ store, hoy }) {
   const [nuevo, setNuevo] = useState(null);
+  const [vista, setVista] = useState(null);
   const [persona, setPersona] = useState("");
   const legajos = (store.legajos || []).filter((item) => item.estado === "activo");
   const lista = (store.indumentaria || []).filter((item) => item.estado !== "anulada" && (!persona || item.legajo_id === persona)).sort((a, b) => String(b.entregada || "").localeCompare(String(a.entregada || "")));
@@ -1265,12 +1327,13 @@ function Entregas({ store, hoy }) {
                 {item.proxima ? <em className={item.proxima <= hoy ? "nivel-media" : ""}>Próxima: {fechaCorta(item.proxima)}</em> : null}
               </div>
               {item.firma ? <img className="rrhh-firma-mini" src={item.firma} alt={`Firma de ${item.recibio || "quien recibió"}`} /> : null}
-              <button type="button" className="secondary small" onClick={() => { const legajo = (store.legajos || []).find((l) => l.id === item.legajo_id) || {}; const juntos = (store.indumentaria || []).filter((x) => x.legajo_id === item.legajo_id && x.entregada === item.entregada && x.estado !== "anulada"); abrirConstancia(null, { legajo, items: juntos, fecha: item.entregada || hoy, firma: item.firma || "" }); }}>Constancia</button>
+              <button type="button" className="secondary small" onClick={() => { const legajo = (store.legajos || []).find((l) => l.id === item.legajo_id) || {}; const juntos = (store.indumentaria || []).filter((x) => x.legajo_id === item.legajo_id && x.entregada === item.entregada && x.estado !== "anulada"); setVista({ legajo, items: juntos, fecha: item.entregada || hoy, firma: item.firma || "" }); }}>Constancia</button>
             </li>
           ))}
         </ul>
       )}
-      {nuevo ? <EntregaEditor inicial={nuevo} legajos={legajos} catalogo={store.prendas} hoy={hoy} onClose={() => setNuevo(null)} onSave={(row) => store.saveIndumentaria(row)} onDone={() => setNuevo(null)} /> : null}
+      {nuevo ? <EntregaEditor inicial={nuevo} legajos={legajos} catalogo={store.prendas} hoy={hoy} onClose={() => setNuevo(null)} onSave={(row) => store.saveIndumentaria(row)} onDone={(datos) => { setNuevo(null); if (datos) setVista(datos); }} /> : null}
+      {vista ? <ConstanciaVista datos={vista} onClose={() => setVista(null)} /> : null}
     </section>
   );
 }
@@ -1305,13 +1368,11 @@ function EntregaEditor({ inicial, legajos, catalogo = [], hoy, onClose, onSave, 
     const filas = form.completo && persona
       ? CATEGORIAS.map((c) => equipoDe(persona, catalogo)[c.key]).filter((e) => e.tipo).map((e) => ({ ...base, prenda: e.tipo, talle: e.talle || null, nota: nota(e.bordado) }))
       : [{ ...base, prenda: form.prenda, talle: form.talle || null, nota: nota(form.bordado) }];
-    const ventana = form.constancia ? window.open("", "_blank") : null;
     for (const fila of filas) {
       const result = await onSave(fila, { keepOpen: true });
-      if (!result?.ok) { if (ventana) ventana.close(); setError(`No se pudo guardar: ${result?.error}`); return; }
+      if (!result?.ok) { setError(`No se pudo guardar: ${result?.error}`); return; }
     }
-    if (form.constancia) abrirConstancia(ventana, { legajo: persona || {}, items: filas, fecha: form.entregada || hoy, firma: form.firma });
-    onDone?.();
+    onDone?.(form.constancia ? { legajo: persona || {}, items: filas, fecha: form.entregada || hoy, firma: form.firma } : null);
   };
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="rrhh-ropa-title">
@@ -1333,7 +1394,7 @@ function EntregaEditor({ inicial, legajos, catalogo = [], hoy, onClose, onSave, 
           <label>Se entrega cada<select value={form.cada} onChange={(e) => set("cada", Number(e.target.value))}>{FRECUENCIAS.map((m) => <option key={m} value={m}>{m} meses</option>)}</select></label>
           <label>Próxima entrega<input type="date" value={form.proxima} onChange={(e) => set("proxima", e.target.value)} /></label>
           <label className="span-2">Recibió (aclaración)<input value={form.recibio} onChange={(e) => set("recibio", e.target.value)} /></label>
-          <label className="span-2 rrhh-check"><input type="checkbox" checked={form.constancia} onChange={(e) => set("constancia", e.target.checked)} /> Armar la constancia para firmar (PDF con logo, nombre, DNI y lo entregado)</label>
+          <label className="span-2 rrhh-check"><input type="checkbox" checked={form.constancia} onChange={(e) => set("constancia", e.target.checked)} /> Ver la constancia para imprimir o guardar como PDF (logo, empresa con CUIT, nombre, DNI y lo entregado)</label>
           <div className="span-2"><span className="rrhh-label">Firma (con el dedo)</span><Firma value={form.firma} onChange={(value) => set("firma", value)} /></div>
         </div>
         {error ? <p className="form-warning" role="alert">{error}</p> : null}

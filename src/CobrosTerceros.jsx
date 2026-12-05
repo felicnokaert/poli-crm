@@ -86,7 +86,7 @@ function Sercob({ db, user }) {
   const deshacer = async (p) => { try { await deshacerPagoSercob(db, p, user); datos.reload(); } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); } };
   return (
     <section className="recibos-bandeja">
-      <h3 className="cobros-h3">SERCOB · ventas sin factura (COT)</h3>
+      <h3 className="cobros-h3">SERCOB · COT</h3>
       <div className="billing-filters">
         <Rango rango={rango} setRango={setRango} />
         <select value={ver} onChange={(e) => setVer(e.target.value)} aria-label="Cuáles"><option value="pendientes">Pendientes de pago</option><option value="pagados">Ya pagados</option><option value="todos">Todos</option></select>

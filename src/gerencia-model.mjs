@@ -607,7 +607,7 @@ export function reporteGeneral({ cajas = [], saldos = null, today = '' } = {}) {
   }
   if (!cajas.length) rows.push(['(PoliRecibos todavía no tiene cajas cargadas)']);
   if (saldos) {
-    rows.push([], ['SALDOS DE CLIENTES (Contabilium)'], ['Empresa', 'Nos deben en pesos', 'Nos deben en dólares', 'De eso, sin factura (COT) en pesos', 'De eso, sin factura (COT) en dólares']);
+    rows.push([], ['SALDOS DE CLIENTES (Contabilium)'], ['Empresa', 'Nos deben en pesos', 'Nos deben en dólares', 'De eso, COT en pesos', 'De eso, COT en dólares']);
     for (const emp of saldos.empresas) rows.push([emp.company, emp.ARS, emp.USD, emp.cotARS, emp.cotUSD]);
     rows.push([], ['Antigüedad', 'Pesos', 'Dólares']);
     for (const [key, label] of AGING_BUCKETS) rows.push([label, saldos.deben.ARS[key], saldos.deben.USD[key]]);

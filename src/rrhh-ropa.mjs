@@ -124,13 +124,25 @@ export function proximaEntrega(entregada, meses = FRECUENCIA_DEFAULT) {
   return new Date(Date.UTC(y, m - 1 + Number(meses), Math.min(d, ultimo))).toISOString().slice(0, 10);
 }
 
-/** Razones sociales del grupo (empleador). */
-export const RAZONES_SOCIALES = [
-  'Poliuretano y Plástico Proyectado (Poliplast)',
-  'Foam Factory Latam (COMARG)',
-  'David Alejandro Benosilio (Foam Factory)',
-  'Poliocho',
+/** Razones sociales del grupo (empleador), con su CUIT (5/12: la constancia lleva razón social y CUIT, no el nombre interno). */
+export const EMPLEADORES = [
+  { nombre: 'Poliuretano y Plástico Proyectado SRL', cuit: '30-71576484-5' },
+  { nombre: 'Foam Factory Latam', cuit: '30-71907863-6' },
+  { nombre: 'David Alejandro Benosilio', cuit: '20-24539520-6' },
+  { nombre: 'Poliocho Arg. SA', cuit: '30-71836186-5' },
 ];
+export const RAZONES_SOCIALES = EMPLEADORES.map((e) => e.nombre);
+// Los nombres viejos que quedaron guardados («… (Poliplast)», «… (COMARG)») siguen sirviendo.
+const VIEJOS = { poliplast: 0, comarg: 1, 'foam factory latam': 1, benosilio: 2, poliocho: 3 };
+/** Empleador (nombre legal y CUIT) a partir de lo guardado en el legajo. */
+export function empleadorDe(razon = '') {
+  const t = String(razon || '').toLowerCase();
+  if (!t) return null;
+  const exacto = EMPLEADORES.find((e) => e.nombre.toLowerCase() === t);
+  if (exacto) return exacto;
+  const k = Object.keys(VIEJOS).find((key) => t.includes(key));
+  return k ? EMPLEADORES[VIEJOS[k]] : { nombre: razon, cuit: '' };
+}
 
 /** DNI a partir del CUIL (los 8 números del medio): 20-12345678-3 → 12345678. */
 export const dniDeCuil = (cuil = '') => { const d = String(cuil).replace(/\D/g, ''); return d.length === 11 ? d.slice(2, 10) : (d.length >= 7 && d.length <= 8 ? d : ''); };
@@ -146,6 +158,7 @@ const cuilLindo = (cuil = '') => { const d = String(cuil).replace(/\D/g, ''); re
 export function constanciaHtml({ legajo = {}, items = [], fecha = '', lugar = '', firma = '', logo = '/poliplast-logo.png' } = {}) {
   const nombre = legajo.nombre_completo || legajo.nombre || '';
   const dni = dniDeCuil(legajo.cuil);
+  const emp = empleadorDe(legajo.razon_social);
   const filas = items.map((it, i) => `<tr><td>${i + 1}</td><td>${esc(it.prenda)}${it.nota && /bordado/i.test(it.nota) ? `<small> · ${esc(it.nota.split(' · ').find((x) => /bordado/i.test(x)))}</small>` : ''}</td><td>${esc(it.talle || '—')}</td><td>${esc(it.cantidad || 1)}</td></tr>`).join('');
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Entrega de uniforme · ${esc(nombre)}</title>
 <style>
@@ -153,6 +166,7 @@ export function constanciaHtml({ legajo = {}, items = [], fecha = '', lugar = ''
 body { font-family: Arial, Helvetica, sans-serif; color: #111; font-size: 12pt; }
 header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #ed1c24; padding-bottom: 8px; }
 header img { height: 46px; }
+.emp { text-align: right; font-size: 10.5pt; line-height: 1.4; }
 h1 { font-size: 14pt; text-align: center; margin: 18px 0 6px; }
 .lugar { text-align: right; margin: 10px 0 14px; }
 table { width: 100%; border-collapse: collapse; margin: 14px 0 22px; }
@@ -166,7 +180,7 @@ small { color: #555; }
 .linea { border-bottom: 1px solid #111; width: 280px; height: 60px; }
 .pie { margin-top: 30px; font-size: 9pt; color: #666; }
 </style></head><body>
-<header><img src="${esc(logo)}" alt="Grupo Poliplast"><span>${esc(legajo.razon_social || 'Grupo Poliplast')}</span></header>
+<header><img src="${esc(logo)}" alt="Grupo Poliplast"><span class="emp">${emp ? `<b>${esc(emp.nombre)}</b>${emp.cuit ? `<br>CUIT ${esc(emp.cuit)}` : ''}` : 'Grupo Poliplast'}</span></header>
 <h1>CONFORMIDAD Y REGISTRO DE ENTREGA DE UNIFORMES Y EPP</h1>
 <p class="lugar">${esc(lugar || legajo.deposito || '')}${lugar || legajo.deposito ? ', ' : ''}${esc(fechaLarga(fecha))}</p>
 <p>El que suscribe declara haber recibido, en correcto estado y en la fecha, por parte de la organización los siguientes elementos para desempeñar sus tareas:</p>
@@ -177,7 +191,6 @@ small { color: #555; }
 </div>
 <div class="firma"><b>Firma:</b>${firma ? `<img src="${esc(firma)}" alt="Firma">` : '<div class="linea"></div>'}</div>
 <p class="pie">Generado por Poliplast App · RRHH → Indumentaria.</p>
-<script>window.onload = () => setTimeout(() => window.print(), 300);</script>
 </body></html>`;
 }
 

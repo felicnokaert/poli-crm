@@ -634,6 +634,8 @@
 :root[data-theme="dark"] .xp-tip { background: #1c1c1f; }
 :root[data-theme="dark"] .needs-accuracy { background: #1c1c1f; }
 :root[data-theme="dark"] .needs-group { background: #1c1c1f; }
+:root[data-theme="dark"] .stock-conciliar-detail { background: #26262a; }
+:root[data-theme="dark"] .stock-conciliar-kpis > div { background: #1c1c1f; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1475,6 +1477,8 @@
   :root:not([data-theme="light"]) .xp-tip { background: #1c1c1f; }
   :root:not([data-theme="light"]) .needs-accuracy { background: #1c1c1f; }
   :root:not([data-theme="light"]) .needs-group { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .stock-conciliar-detail { background: #26262a; }
+  :root:not([data-theme="light"]) .stock-conciliar-kpis > div { background: #1c1c1f; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

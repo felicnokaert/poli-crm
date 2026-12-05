@@ -3,7 +3,7 @@ import { CONTEO_ANON, CONTEO_URL } from "./conteo-public.mjs";
 import { STOCK_TABS } from "./screen-tabs.mjs";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Info, Search } from "lucide-react";
-import { adjustCsv, adjustList, contabiliumByCode, countInfo, dosifiedSince, latestCounts, pivotStock, searchStock, stockNow } from "./stock-model.mjs";
+import { contabiliumByCode, countInfo, dosifiedSince, latestCounts, pivotStock, searchStock, stockNow } from "./stock-model.mjs";
 import { adminFetch } from "./admin-api.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
 import { StockClasificar, useSkuConfig } from "./StockClasificar.jsx";
@@ -11,7 +11,7 @@ import { bajoMinimoHoja, listaBajoMinimo, minimoDe } from "./stock-minimo.mjs";
 import { STOCK_FILTRO_KEY } from "./BajoMinimoResumen.jsx";
 import { runningOut as runningOut_ } from "./purchasing.mjs";
 import { normCode as normCodeT } from "./quote-stock.mjs";
-import { buildSheet, contabiliumIndex, facets, filterSheet, paginate, reviewList, salesIndex, sortSheet, ventasEn, salidasPorRemito, salidoDesde, remitosDesde, conSalidas, salidasPorEtiqueta, entradasPorDevolucion, esPedidoDeML, contabiliumNegativo } from "./stock-sheet.mjs";
+import { normCode as normSheet, buildSheet, contabiliumIndex, facets, filterSheet, paginate, reviewList, salesIndex, sortSheet, ventasEn, salidasPorRemito, salidoDesde, remitosDesde, conSalidas, salidasPorEtiqueta, entradasPorDevolucion, esPedidoDeML, contabiliumNegativo } from "./stock-sheet.mjs";
 import { allowedGroups, gridTemplate, readColumns, saveColumns, toggleColumn, visibleColumns } from "./stock-columns.mjs";
 import { COST_SOURCE, pricesBySku } from "./stock-prices.mjs";
 import { loadDollar } from "./product-hub-data.js";
@@ -20,6 +20,8 @@ import { WeeklyBars } from "./WeeklyBars.jsx";
 import { MOTIVOS, avisoSkuExistente, cargarEliminados, eliminarProducto, restaurarProducto, sinEliminados } from "./productos-eliminados.mjs";
 import { conteoSkus, dosifSkus, esQuimico, faltantes, faltantesCsv } from "./logistica/catalogoApps.mjs";
 import { ErrorNotice } from "./StateNotice.jsx";
+import { StockConciliar } from "./StockConciliar.jsx";
+import { invoicedIndex, physicalCounts } from "./stock-reconcile.mjs";
 import { withContabiliumPrices } from "./contabilium-precios.mjs";
 
 // Stock en una sola hoja (Felipe 27/11): una fila por producto con el último conteo de Villa Domínico y de Mar del Plata
@@ -286,7 +288,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
   // 02/12: «Ventas por semana» pasó a ser un botón de la barra (antes un desplegable que no se entendía).
   const [ventasOpen, setVentasOpen] = useState(false);
   const [selected, setSelected] = useState("");
-  const [subview, setSubview] = useState("ajustar");
+  const [subview, setSubview] = useState("conciliar");
   const [precios, setPrecios] = useState(null);
   const [ventasItems, setVentasItems] = useState({ status: "idle", items: null });
   const [page, setPage] = useState(1);
@@ -328,7 +330,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
       get("dosif_planillas?select=id,fecha,hora,deposito&order=fecha.desc&limit=500"),
       getAll("dosif_lineas?select=planilla_id,sku,cantidad,componentes&order=id"),
     ]).then(([logs, planillas, lineas]) => {
-      if (alive) setData({ rows: stockNow(latestCounts(logs), dosifiedSince(planillas, lineas)) });
+      if (alive) setData({ rows: stockNow(latestCounts(logs), dosifiedSince(planillas, lineas)), logs });
     }).catch((error) => { if (alive) setData({ rows: [], error: `No se pudo leer la app de conteo (${error.message}).` }); });
     return () => { alive = false; };
   }, []);
@@ -512,13 +514,27 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
   const negativosCb = useMemo(() => sheetNeto.filter(contabiliumNegativo).length, [sheetNeto]);
   const setFilter = (key, value) => setFilters((current) => ({ ...current, [key]: value, ...(key === "family" ? { subfamily: "" } : {}) }));
   const sortBy = (key) => setSort((current) => ({ key, dir: current.key === key && current.dir === "asc" ? "desc" : "asc" }));
-  const adjust = useMemo(() => adjustList(products), [products]);
-  const downloadAdjust = () => {
-    const url = URL.createObjectURL(new Blob([adjustCsv(adjust.rows)], { type: "text/csv;charset=utf-8" }));
-    const link = Object.assign(document.createElement("a"), { href: url, download: `para-ajustar-${new Date().toISOString().slice(0, 10)}.csv` });
-    link.click();
-    URL.revokeObjectURL(url);
-  };
+  // 7/12 (Felipe: «los stocks los vamos a hacer coincidir»): Conciliar reemplaza a «Para ajustar». Lo facturado en
+  // Contabilium (renglones de 120 días) se lee recién al abrir la pestaña, para explicar «remito sin factura».
+  const [invoicedRows, setInvoicedRows] = useState(null);
+  useEffect(() => {
+    if (view !== "revision" || invoicedRows || !supabase?.from) return undefined;
+    let alive = true;
+    const since = new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10);
+    (async () => {
+      try { const rows = await pageItems(() => supabase.from("contabilium_items").select("fecha,signo,codigo,cantidad").gte("fecha", since).order("fecha", { ascending: false })); if (alive) setInvoicedRows(rows); }
+      catch { if (alive) setInvoicedRows([]); }
+    })();
+    return () => { alive = false; };
+  }, [view, invoicedRows, supabase, pageItems]);
+  const conciliar = useMemo(() => ({
+    counts: physicalCounts(data?.logs || []),
+    invoiced: invoicedRows ? invoicedIndex(invoicedRows) : null,
+    costs: new Map([...(precios?.map?.entries() || [])].filter(([, row]) => row?.cost?.usd != null).map(([sku, row]) => [normSheet(sku), row.cost.usd])),
+    names: new Map(sheet.map((row) => [normSheet(row.sku), row.name])),
+    companies: new Map([...cbIndex.entries()].map(([code, item]) => [code, item.companies.map(companyName)])),
+    moves: { remitos: salidas, ml: movML.ml, dev: movML.dev },
+  }), [data, invoicedRows, precios, sheet, cbIndex, salidas, movML]);
   const downloadMissing = () => {
     const url = URL.createObjectURL(new Blob([faltantesCsv(missing)], { type: "text/csv;charset=utf-8" }));
     const link = Object.assign(document.createElement("a"), { href: url, download: `faltan-en-conteo-y-dosificado-${new Date().toISOString().slice(0, 10)}.csv` });
@@ -567,7 +583,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
       {elimMsg ? <p className="form-notice" role="status">{elimMsg}</p> : null}
       {view === "revision" ? (
         <div className="segmented stock-subvistas" role="tablist" aria-label="Ajustar o revisar">
-          {[...(cbHasDepots ? [["ajustar", `Para ajustar (${adjust.rows.length})`], ["revisar", `Revisar (${review.length})`]] : []), ...(puedeEliminar && elim.filas.length ? [["eliminados", `Eliminados (${elim.filas.length})`]] : [])].map(([id, label]) => (
+          {[...(cbHasDepots ? [["conciliar", "Conciliar"], ["revisar", `Revisar (${review.length})`]] : []), ...(puedeEliminar && elim.filas.length ? [["eliminados", `Eliminados (${elim.filas.length})`]] : [])].map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={subview === id} className={subview === id ? "selected" : ""} onClick={() => setSubview(id)}>{label}</button>
           ))}
         </div>
@@ -584,26 +600,8 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
           ))}
         </div>
       ) : null}
-      {cbHasDepots && view === "revision" && subview === "ajustar" ? (
-        <div className="stock-adjust">
-          {adjust.pct == null ? null : <p className="small"><strong>{adjust.pct} %</strong> coincide con Contabilium ({adjust.matching} de {adjust.checked}).</p>}
-          {adjust.rows.length ? <button type="button" className="secondary" onClick={downloadAdjust}>Descargar CSV para el ajuste</button> : null}
-          {adjust.rows.length === 0 ? <p className="muted">Nada para ajustar.</p> : (
-            <div className="stock-table" role="table">
-              <div className="stock-row stock-head" role="row"><span>Producto</span><span>Depósito</span><span>Contado</span><span>Contabilium</span><span>Diferencia</span><span>Contó</span></div>
-              {adjust.rows.map((row) => (
-                <div className="stock-row" role="row" key={`${row.sku}|${row.depot}`}>
-                  <span><strong>{row.name}</strong><br /><span className="muted small">{row.sku}</span></span>
-                  <span data-label="Depósito">{row.depot}</span>
-                  <span data-label="Contado">{row.counted == null ? "—" : qty(row.counted)}</span>
-                  <span data-label="Contabilium" style={row.cb < 0 ? { color: "var(--color-danger-text)" } : undefined}>{qty(row.cb)}</span>
-                  <span data-label="Diferencia"><span className={`badge ${row.reason === "negativo" ? "danger" : "warn"}`}>{row.diff == null ? "negativo" : `${row.diff > 0 ? "+" : ""}${qty(row.diff)}`}</span></span>
-                  <span data-label="Contó" className="muted small">{row.by || "—"}{row.at ? ` · ${row.at.slice(8, 10)}/${row.at.slice(5, 7)}` : ""}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+      {cbHasDepots && view === "revision" && subview === "conciliar" ? (
+        <StockConciliar counts={conciliar.counts} cb={cb.map} moves={conciliar.moves} invoiced={conciliar.invoiced} costs={conciliar.costs} names={conciliar.names} companies={conciliar.companies} esQuimico={esQuimico} showUsd={isAdmin && conciliar.costs.size > 0} today={new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10)} />
       ) : null}
       {cbHasDepots && view === "revision" && subview === "revisar" ? (
         <div className="stock-adjust">

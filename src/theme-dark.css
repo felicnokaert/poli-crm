@@ -545,6 +545,26 @@
 :root[data-theme="dark"] .admin-question-ask { background: #1c1c1f; }
 :root[data-theme="dark"] .admin-question-answers li { background: #1c1c1f; }
 :root[data-theme="dark"] .rrhh-baja-box.is-baja { background: #1c1c1f; }
+:root[data-theme="dark"] .rrhh-grid-wrap { background: #26262a; }
+:root[data-theme="dark"] .rrhh-grid thead th { background: #26262a; }
+:root[data-theme="dark"] .rrhh-grid .rrhh-grid-nombre { background: #26262a; }
+:root[data-theme="dark"] .rrhh-grid td.dom { background: #26262a; }
+:root[data-theme="dark"] .rrhh-grid th.dom { background: #26262a; }
+:root[data-theme="dark"] .rrhh-grid td.fer { background: #26262a; }
+:root[data-theme="dark"] .rrhh-grid th.fer { background: #26262a; }
+:root[data-theme="dark"] .rrhh-cal-legend .ley.dom { background: #26262a; }
+:root[data-theme="dark"] .rrhh-cal-legend .ley.fer { background: #26262a; }
+:root[data-theme="dark"] .rrhh-cal-detalle { background: #26262a; }
+:root[data-theme="dark"] .rrhh-hoja { background: #26262a; }
+:root[data-theme="dark"] .rrhh-hoja iframe { background: #1c1c1f; }
+:root[data-theme="dark"] .rrhh-grid td.fl.fl-rojo { background: #26262a; }
+:root[data-theme="dark"] .rrhh-grid td.fl.fl-naranja { background: #26262a; }
+:root[data-theme="dark"] .rrhh-grid td.fl.fl-azul { background: #26262a; }
+:root[data-theme="dark"] .rrhh-grid td.fl.fl-verde { background: #26262a; }
+:root[data-theme="dark"] .mail-alert { background: #1c1c1f; }
+:root[data-theme="dark"] .mail-alert-state.on { background: #26262a; }
+:root[data-theme="dark"] .mail-alert-state.off { background: #26262a; }
+:root[data-theme="dark"] .mail-chip { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -719,6 +739,14 @@
 :root[data-theme="dark"] .pdfed-modal .secondary.is-on { color: #b4b5b9; }
 :root[data-theme="dark"] .supplier-reco { color: #b4b5b9; }
 :root[data-theme="dark"] .billing-table .is-down { color: #b4b5b9; }
+:root[data-theme="dark"] .rrhh-grid tfoot td.mucho { color: #b4b5b9; }
+:root[data-theme="dark"] .rrhh-grid td.fl.fl-rojo { color: #e7e7e9; }
+:root[data-theme="dark"] .rrhh-grid td.fl.fl-naranja { color: #b4b5b9; }
+:root[data-theme="dark"] .rrhh-grid td.fl.fl-azul { color: #b4b5b9; }
+:root[data-theme="dark"] .rrhh-grid td.fl.fl-verde { color: #b4b5b9; }
+:root[data-theme="dark"] .rrhh-grid td.fl-falta { color: #b4b5b9; }
+:root[data-theme="dark"] .mail-alert-state.on { color: #b4b5b9; }
+:root[data-theme="dark"] .mail-chip { color: #e7e7e9; }
 :root[data-theme="dark"] body, :root[data-theme="dark"] .login-shell { background: #121214; }
 :root[data-theme="dark"] .commercial-guidance, :root[data-theme="dark"] .prospect-glass::before { background: #1c1c1f; }
 :root[data-theme="dark"] .segmented { background: #2a2a2e; }
@@ -1274,6 +1302,26 @@
   :root:not([data-theme="light"]) .admin-question-ask { background: #1c1c1f; }
   :root:not([data-theme="light"]) .admin-question-answers li { background: #1c1c1f; }
   :root:not([data-theme="light"]) .rrhh-baja-box.is-baja { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .rrhh-grid-wrap { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-grid thead th { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-grid .rrhh-grid-nombre { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-grid td.dom { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-grid th.dom { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-grid td.fer { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-grid th.fer { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-cal-legend .ley.dom { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-cal-legend .ley.fer { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-cal-detalle { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-hoja { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-hoja iframe { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .rrhh-grid td.fl.fl-rojo { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-grid td.fl.fl-naranja { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-grid td.fl.fl-azul { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-grid td.fl.fl-verde { background: #26262a; }
+  :root:not([data-theme="light"]) .mail-alert { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .mail-alert-state.on { background: #26262a; }
+  :root:not([data-theme="light"]) .mail-alert-state.off { background: #26262a; }
+  :root:not([data-theme="light"]) .mail-chip { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }
@@ -1448,6 +1496,14 @@
   :root:not([data-theme="light"]) .pdfed-modal .secondary.is-on { color: #b4b5b9; }
   :root:not([data-theme="light"]) .supplier-reco { color: #b4b5b9; }
   :root:not([data-theme="light"]) .billing-table .is-down { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .rrhh-grid tfoot td.mucho { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .rrhh-grid td.fl.fl-rojo { color: #e7e7e9; }
+  :root:not([data-theme="light"]) .rrhh-grid td.fl.fl-naranja { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .rrhh-grid td.fl.fl-azul { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .rrhh-grid td.fl.fl-verde { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .rrhh-grid td.fl-falta { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .mail-alert-state.on { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .mail-chip { color: #e7e7e9; }
   :root:not([data-theme="light"]) body, :root:not([data-theme="light"]) .login-shell { background: #121214; }
   :root:not([data-theme="light"]) .commercial-guidance, :root:not([data-theme="light"]) .prospect-glass::before { background: #1c1c1f; }
   :root:not([data-theme="light"]) .segmented { background: #2a2a2e; }

@@ -108,3 +108,12 @@ export async function insertCajaMovement(supabase, movimiento) {
     return { id: data?.id || null };
   } catch (caught) { return { error: String(caught?.message || caught) }; }
 }
+
+// Formas de pago del sistema (payment_policies, las del cotizador). Sin permiso o sin tabla: lista fija de mostrador.mjs.
+export async function loadPaymentPolicies(supabase) {
+  try {
+    const { data, error } = await supabase.from('payment_policies').select('id,name,active,sort_order').eq('active', true).order('sort_order');
+    if (error) return [];
+    return data || [];
+  } catch { return []; }
+}

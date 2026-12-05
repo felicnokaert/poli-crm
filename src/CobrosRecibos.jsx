@@ -29,6 +29,8 @@ export function CasillaEmpresa() {
   if (estado.loading && !e) return null;
   if (estado.error || !e) return <p className="small muted">No se pudo ver la casilla de la empresa: {estado.error || "sin datos"}.</p>;
   if (e.enabled === false) return <p className="small muted">El envío por Gmail no está configurado en el servidor.</p>;
+  // 5/12 (Felipe): «que sea automático»: si info@ anda, no se muestra nada (Conexiones avisa si algo falla).
+  if (e.connected && !e.paused && !e.lastError && !aviso) return null;
   return (
     <div className={`cobros-casilla${e.connected && !e.paused ? "" : " is-alerta"}`}>
       <span className="small">{e.connected && !e.paused ? <>Todos los mails de la app (recibos, cuenta corriente, avisos, fichero, Shopify, devoluciones) salen desde <b>{e.email}</b>.</> : <>{e.paused ? <>El envío desde <b>{e.email}</b> está en pausa</> : <>Todavía no se puede mandar desde <b>{e.email}</b></>}: hasta conectarla no sale ningún mail de la app.</>}{e.lastError ? ` (${e.lastError})` : ""}</span>

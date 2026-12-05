@@ -66,7 +66,7 @@ export function GerenciaSaldos({ supabase = null, today = arToday() }) {
           <h3 className="gerencia-subtitle">Quién nos debe</h3>
           {!list.length ? <p className="muted small">Nadie nos debe.</p> : <BalanceList clients={shown} cuits={cuits.data} mode="deben" open={open} onToggle={setOpen} companyLabel={companyLabel} usd />}
           {list.length > 15 ? <button type="button" className="secondary" onClick={() => setAll(!all)}>{all ? "Ver menos" : `Ver los ${list.length}`}</button> : null}
-          <p className="muted small">Nos deben = facturas, notas de débito y ventas sin factura (COT) con saldo, menos sus notas de crédito. Cada comprobante en pesos va al dólar de ese comprobante. Tocá un cliente para ver sus comprobantes. La antigüedad cuenta desde la fecha del comprobante.</p>
+          <p className="muted small">Nos deben = facturas, notas de débito y COT con saldo, menos sus notas de crédito. Cada comprobante en pesos va al dólar de ese comprobante. Tocá un cliente para ver sus comprobantes. La antigüedad cuenta desde la fecha del comprobante.</p>
         </>
       )}
     </section>
@@ -152,15 +152,15 @@ export function GerenciaTerceros({ supabase = null, today = arToday() }) {
         )}
       </section>
       <section className="panel gerencia-tercero">
-        <div className="panel-head"><div><span className="eyebrow">Ventas POLIOCHO sin factura, para pagarle a MASTIN</span><h2>Cuenta promo</h2></div></div>
+        <div className="panel-head"><div><span className="eyebrow">COT de POLIOCHO, para pagarle a MASTIN</span><h2>Cuenta promo</h2></div></div>
         <div className="gerencia-kpi-grid">
-          <Kpi label="Ventas POLIOCHO sin factura (COT) este mes" loading={promo.loading} value={promo.data ? money(promo.data.total) : "—"} sub={promo.data ? <small className="muted">{promo.data.cantidad} comprobantes · {money(promo.data.saldo)} sin cobrar</small> : null} />
+          <Kpi label="COT de POLIOCHO este mes" loading={promo.loading} value={promo.data ? money(promo.data.total) : "—"} sub={promo.data ? <small className="muted">{promo.data.cantidad} comprobantes · {money(promo.data.saldo)} sin cobrar</small> : null} />
           <Kpi label="Plata en la cuenta promo" value={t.promo.cajas.length ? money(t.promo.total.ARS) : "Sin cuenta"} tone={t.promo.cajas.length ? "" : "muted"} sub={<small className="muted">{t.promo.cajas.length ? `último movimiento ${day(t.promo.ultimo)}` : "No hay una caja «promo» en PoliRecibos"}</small>} />
         </div>
         <p className="muted small">A definir con Felipe: qué entra exactamente en la cuenta promo y cuánto de eso va a MASTIN.</p>
       </section>
       <section className="panel gerencia-tercero">
-        <div className="panel-head"><div><span className="eyebrow">Cobranza de las ventas sin factura (COT)</span><h2>SERCOB</h2></div></div>
+        <div className="panel-head"><div><span className="eyebrow">Cobranza de las COT</span><h2>SERCOB</h2></div></div>
         <div className="gerencia-kpi-grid">
           <Kpi label="Cobrado por SERCOB este mes" loading={resumen.loading && !resumen.data} value={sercobRow ? money(sercobRow.cobrado?.ars) : resumen.error ? "—" : "$ 0"} sub={sercobRow?.pendientes?.cantidad ? <small className="muted">{sercobRow.pendientes.cantidad} sin confirmar · {money(sercobRow.pendientes.ars)}</small> : null} />
           <Kpi label="COT sin cobrar (todas las empresas)" loading={saldos.loading} tone={cotViejas ? "warn" : ""} value={money(cotSaldo)} sub={<small className="muted">{cotPendientes.length} comprobantes · {cotViejas} con más de 30 días</small>} />

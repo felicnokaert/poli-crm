@@ -520,7 +520,9 @@ export function saldosResumen(rows = [], today) {
 export const TERCEROS = ['MASTIN', 'SERCOB'];
 export const isPromo = (caja = {}) => /promo/i.test(`${caja.nombre || ''} ${caja.tipo || ''}`);
 
-/** Cajas de PoliRecibos (API v1 /cajas) → por empresa (sin terceros), MASTIN junto, SERCOB y la cuenta promo. */
+/** Cajas de Cobros → por empresa (sin terceros), MASTIN junto (con la cuenta promo adentro), SERCOB y, aparte para el
+ *  detalle, la cuenta promo. 05/12 (Felipe: «la promo puede estar en MAS TIN»): la cuenta promo es plata para MAS TIN,
+ *  así que va dentro de MAS TIN y NO suma en el total de la empresa (POLIOCHO) ni en «Plata en cuentas y cajas». */
 export function tesoreria(cajas = []) {
   const sumBy = (list) => list.reduce((acc, caja) => { const cur = caja.moneda === 'USD' ? 'USD' : 'ARS'; acc[cur] += Number(caja.saldo) || 0; return acc; }, { ARS: 0, USD: 0 });
   const last = (list) => list.reduce((max, caja) => (caja.ultimo_movimiento && caja.ultimo_movimiento > max ? caja.ultimo_movimiento : max), '');
@@ -528,7 +530,7 @@ export function tesoreria(cajas = []) {
   const mastin = []; const sercob = []; const promo = [];
   for (const caja of cajas) {
     const empresa = String(caja.empresa || '').toUpperCase();
-    if (isPromo(caja)) promo.push(caja);
+    if (isPromo(caja)) { promo.push(caja); mastin.push(caja); continue; }
     if (empresa === 'MASTIN') { mastin.push(caja); continue; }
     if (empresa === 'SERCOB') { sercob.push(caja); continue; }
     const key = empresa || 'SIN EMPRESA';
@@ -537,7 +539,7 @@ export function tesoreria(cajas = []) {
   }
   const block = (list) => ({ cajas: [...list].sort((a, b) => String(a.tipo).localeCompare(String(b.tipo)) || String(a.nombre).localeCompare(String(b.nombre), 'es')), total: sumBy(list), ultimo: last(list) });
   const byCompany = [...empresas.entries()].map(([empresa, list]) => ({ empresa, ...block(list) })).sort((a, b) => a.empresa.localeCompare(b.empresa));
-  return { empresas: byCompany, total: sumBy(cajas.filter((caja) => !TERCEROS.includes(String(caja.empresa || '').toUpperCase()))), mastin: block(mastin), sercob: block(sercob), promo: block(promo) };
+  return { empresas: byCompany, total: sumBy(cajas.filter((caja) => !isPromo(caja) && !TERCEROS.includes(String(caja.empresa || '').toUpperCase()))), mastin: block(mastin), sercob: block(sercob), promo: block(promo) };
 }
 
 // ── Equipo ────────────────────────────────────────────────────────────────────────────────────────────────────

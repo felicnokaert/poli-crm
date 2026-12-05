@@ -22,10 +22,10 @@ export const GERENCIA_TABS = [
     // 04/12 (Felipe: «Comisiones únicamente en Gerencia, en su tablero; sacalo YA de Ventas»). Solo quien puede verlas.
     { id: 'comisiones', label: 'Comisiones', needs: 'sales', comisiones: true },
   ] },
-  { id: 'administracion', label: 'Administración', hint: 'Quién nos debe, cuánta plata hay en cada cuenta y lo de MASTIN y SERCOB.', parts: [
+  { id: 'administracion', label: 'Administración', hint: 'Quién nos debe, cuánta plata hay en cada cuenta y lo de MAS TIN (con la promo) y SERCOB.', parts: [
     { id: 'saldos', label: 'Saldos', needs: 'facturacion' },
     { id: 'tesoreria', label: 'Tesorería', needs: 'recibos' },
-    { id: 'terceros', label: 'MASTIN · Promo · SERCOB', needs: 'recibos' },
+    { id: 'terceros', label: 'MAS TIN (incluye promo) · SERCOB', needs: 'recibos' },
   ] },
   // 4/12 (Felipe): se llama «Stock». El rótulo de permisos sigue «Compras y stock» (gerencia.compras-y-stock) para no
   // perder lo que ya está tildado en Equipo y cuentas; en pantalla se muestra `titulo`.

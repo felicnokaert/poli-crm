@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CAJAS_FIJAS, TERCEROS_CUENTAS, cuentaMastin, cuentaSercob, grupoDe, imputacionSercob, paraRevisar, pendientePromo, tesoreriaHoy } from '../src/tesoreria.mjs';
+import { CAJAS_FIJAS, GRUPOS, TERCEROS_CUENTAS, cuentaMastin, esPromo, promoDentroDeMastin, cuentaSercob, grupoDe, imputacionSercob, paraRevisar, pendientePromo, tesoreriaHoy } from '../src/tesoreria.mjs';
 import { comisionVigente, estadoSercob, repartirEntregaSercob } from '../src/cobros-logic.mjs';
 import { CAJAS_MOSTRADOR } from '../src/mostrador.mjs';
 
@@ -18,7 +18,7 @@ test('tesorería: grupo de cada caja', () => {
   assert.equal(grupoDe({ nombre: 'MAS TIN', moneda: 'ARS' }), 'mastin');
   assert.equal(grupoDe({ nombre: 'Galicia', empresa: 'MASTIN', tipo: 'banco' }), 'mastin');
   assert.equal(grupoDe({ nombre: 'Sercob', moneda: 'ARS' }), 'sercob');
-  assert.equal(grupoDe({ nombre: 'Cuenta promo', empresa: 'POLIOCHO' }), 'promo');
+  assert.equal(grupoDe({ nombre: 'Cuenta promo', empresa: 'POLIOCHO' }), 'mastin', 'la promo va dentro de MAS TIN');
   assert.equal(grupoDe({ nombre: 'Caja Resinplast MdP (dólares)', moneda: 'USD' }), 'mostrador');
   assert.equal(grupoDe({ nombre: 'Santander', empresa: 'POLIPLAST', tipo: 'banco' }), 'bancos');
   assert.equal(grupoDe({ nombre: 'Caja chica VD', empresa: 'POLIPLAST', tipo: 'caja' }), 'empresas');
@@ -28,7 +28,7 @@ test('tesorería sin cajas: las 3 fijas por crear, bancos visibles y SERCOB/MAS 
   const t = tesoreriaHoy({ today });
   assert.equal(t.hayCajas, false);
   assert.deepEqual([t.disponible.ARS, t.disponible.USD, t.disponible.usdEq], [0, 0, null]);
-  const faltan = t.grupos.flatMap((g) => g.cajas).filter((c) => c.falta).map((c) => `${c.nombre}|${c.moneda}`);
+  const faltan = [...t.grupos, ...t.terceros].flatMap((g) => g.cajas).filter((c) => c.falta).map((c) => `${c.nombre}|${c.moneda}`);
   assert.deepEqual(faltan.sort(), ['Caja Resinplast MdP (dólares)|USD', 'Caja Resinplast MdP (pesos)|ARS', 'Cuenta promo|ARS']);
   assert.ok(t.grupos.some((g) => g.id === 'bancos'));
   assert.ok(!t.grupos.some((g) => g.id === 'sercob' || g.id === 'mastin'), 'no son grupos de cajas');
@@ -52,7 +52,7 @@ test('tesorería: pesos y dólares separados, disponible sin terceros ni promo, 
   const g = Object.fromEntries(t.grupos.map((x) => [x.id, x]));
   assert.deepEqual(g.mostrador.total, { ARS: 100000, USD: 50 });
   // una caja vieja de SERCOB o MAS TIN se muestra dentro de su cuenta de tercero, no entre las cajas
-  assert.deepEqual(t.terceros.map((x) => x.cajas.map((c) => c.id)), [['e'], ['d']]);
+  assert.deepEqual(t.terceros.map((x) => x.cajas.map((c) => c.id)), [['e'], ['d', 'f']], 'la cuenta promo va dentro de MAS TIN, al final');
   assert.ok(!t.grupos.flatMap((x) => x.cajas).some((c) => c.falta), 'no faltan cajas fijas');
 });
 
@@ -175,4 +175,36 @@ test('QA 7/12: un cobro de MAS TIN sin importe no borra lo sumado antes', () => 
   const m = cuentaMastin([{ importe: 100, moneda: 'ARS' }, { moneda: 'USD', importe_ars: null }, { importe: 50, moneda: 'ARS' }]);
   assert.equal(m.sinLiquidar, 3);
   assert.equal(m.sinLiquidarMonto, 150);
+});
+
+test('05/12 MAS TIN incluye la promo: una sola cuenta, la promo como línea adentro y fuera de lo disponible', () => {
+  assert.ok(!GRUPOS.some((g) => g.id === 'promo'), 'la cuenta promo ya no es un grupo de cajas aparte');
+  assert.equal(TERCEROS_CUENTAS.find((x) => x.id === 'mastin').label, 'MAS TIN (incluye promo)');
+  assert.equal(CAJAS_FIJAS.find((f) => f.key === 'promo').grupo, 'mastin');
+  assert.ok(esPromo({ nombre: 'Cuenta Promo' }) && !esPromo({ nombre: 'Promocion Galicia' }) && !esPromo({ nombre: 'MAS TIN' }));
+  const cajas = [
+    { id: 'g', nombre: 'Galicia', moneda: 'ARS', empresa: 'POLIPLAST', tipo: 'banco', saldo: 1000 },
+    { id: 'm', nombre: 'MAS TIN Galicia', moneda: 'ARS', empresa: 'MASTIN', tipo: 'banco', saldo: 500 },
+    { id: 'p', nombre: 'Cuenta promo', moneda: 'ARS', empresa: 'POLIOCHO', tipo: 'caja', saldo: 300 },
+    { id: 'pu', nombre: 'Cuenta promo USD', moneda: 'USD', empresa: 'POLIOCHO', tipo: 'caja', saldo: 20 },
+  ];
+  const t = tesoreriaHoy({ cajas, promo: { cantidad: 2, total: 900, saldo: 100 }, today });
+  assert.deepEqual([t.disponible.ARS, t.disponible.USD], [1000, 0], 'ni MAS TIN ni la promo suman en lo disponible');
+  const m = t.terceros.find((x) => x.id === 'mastin');
+  assert.deepEqual(m.cajas.map((c) => c.id), ['m', 'p', 'pu']);
+  assert.deepEqual(m.total, { ARS: 800, USD: 20 }, 'pesos y dólares nunca se suman');
+  assert.equal(m.promo.creada, true);
+  assert.deepEqual(m.promo.total, { ARS: 300, USD: 20 });
+  assert.deepEqual(m.promo.cot, { cantidad: 2, total: 900, cobradas: 800, sinCobrar: 100, aMastin: null });
+  assert.equal(t.terceros.find((x) => x.id === 'sercob').promo, null);
+  assert.ok(!m.cajas.some((c) => c.falta), 'la promo ya existe: no falta crearla');
+});
+
+test('05/12 promo sin crear: aparece por crear dentro de MAS TIN y no como saldo', () => {
+  const t = tesoreriaHoy({ cajas: [{ id: 'm', nombre: 'MAS TIN', moneda: 'ARS', empresa: 'MASTIN', tipo: 'caja', saldo: 50 }], today });
+  const m = t.terceros.find((x) => x.id === 'mastin');
+  assert.deepEqual(m.cajas.map((c) => [c.nombre, c.falta]), [['MAS TIN', false], ['Cuenta promo', true]], 'una caja de MAS TIN no reemplaza a la promo');
+  assert.equal(m.promo.creada, false);
+  assert.deepEqual(m.promo.total, { ARS: 0, USD: 0 });
+  assert.deepEqual(promoDentroDeMastin([{ nombre: 'Cuenta promo', moneda: 'ARS', saldo: 10 }]).total, { ARS: 10, USD: 0 });
 });

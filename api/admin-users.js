@@ -19,6 +19,8 @@ import { mercadoLibreAccountCron, mercadoLibreAdmin, mercadoLibreAdsCron, mercad
 import { agentsAdmin, tesoreroCron } from '../lib/agents.mjs';
 import { MESA_CRONS, mesaChicaAdmin } from '../lib/mesa-chica.mjs';
 import { runIntegrationCron } from '../lib/integration-crons.mjs';
+import { mercadoFinancieroCron } from '../lib/mercado-financiero.mjs';
+import { tesoreriaInversionesAdmin } from '../lib/tesoreria-inversiones.mjs';
 import { contabiliumRecentCron, RECENT_CRON } from '../lib/contabilium-recent.mjs';
 import { recordCronRun } from '../lib/cron-status.mjs';
 import { contabiliumAdmin, contabiliumCron, contabiliumMlCron, contabiliumStockCron, contabiliumCostsCron } from '../lib/contabilium.mjs';
@@ -123,6 +125,8 @@ const CRONS = {
   'devoluciones-2': devolucionesCron,
   'devoluciones-3': devolucionesCron,
   alertas: alertsCron,
+  // 07/12: fondos money market (CAFCI), tasas del BCRA y dólar BNA/MEP, solo lectura (pg_cron lun-vie 10:33 ART).
+  'mercado-financiero': mercadoFinancieroCron,
   // 3/12: Fichero (hoja Fichajes → equipo_fichajes), lo llama pg_cron cada 5 minutos.
   fichero: ficheroCron,
   // 02/12: casi tiempo real. pg_cron de la base lo llama cada minuto SOLO si hay avisos de Mercado Libre pendientes
@@ -217,6 +221,8 @@ export default async function handler(request, response) {
     : action === 'gmail' ? await gmailAdmin(request)
     : action === 'ai-exam' ? await examAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'agents' ? await agentsAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
+    // 07/12: Tesorería → «Qué hacer con la plata» (administradores y Gerencia; nada se invierte desde la app).
+    : action === 'tesoreria-inversiones' ? await tesoreriaInversionesAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'mesa-chica' ? await mesaChicaAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'training' ? await trainingAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     // 3/12: semáforo de CUIT (Central de Deudores del BCRA), todo el equipo menos expedición; caché en bcra_deudores.

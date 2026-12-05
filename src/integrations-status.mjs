@@ -39,6 +39,7 @@ export const INTEGRATIONS = [
   { key: 'integration:mercadolibre-clips-1', name: 'Mercado Libre: clips (revisión de madrugada)', when: '00:05', staleHours: 30 },
   { key: 'integration:gmail-envios', name: 'Gmail: envíos automáticos aprobados (lun a vie)', when: '09:40', staleHours: 80 },
   { key: 'integration:trello-plan', name: 'Trello: plan del día (lun a sáb)', when: '08:55', staleHours: 50 },
+  { key: 'integration:mercado-financiero', name: 'Mercado financiero: fondos (CAFCI), tasas del BCRA y dólar (lun a vie)', when: '10:33', staleHours: 80 },
   { key: 'integration:examen-1', name: 'Asistente: examen diario', when: '09:05', staleHours: 30 },
 ];
 // Vercel puede correr un cron hasta una hora tarde: se da por vencido a las 26 h.

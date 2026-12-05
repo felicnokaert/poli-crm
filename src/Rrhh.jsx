@@ -6,6 +6,7 @@ import { AREAS, DEPOSITOS, ESTADOS_LEGAJO, MODOS_EQUIPO, UNIDADES, arbol, areaTo
 import { ESTADOS, contarDias, corresponden, fechaCorta, hastaPara, obligatorios, revisarPedido, saldo, superposiciones, ventana } from "./rrhh-vacaciones.mjs";
 import { RRHH_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { useFeriados, useRrhhData } from "./rrhh-data.js";
+import { BORDADOS, CATEGORIAS, FRECUENCIAS, FRECUENCIA_DEFAULT, RAZONES_SOCIALES, catalogoActivo, csvPedido, equipoDe, pedidoProveedor, prendaDe, proximaEntrega, tallesConEquipo, textoPedido, tiposDe } from "./rrhh-ropa.mjs";
 import { Fichero } from "./Fichero.jsx";
 import { ESTADOS_LICENCIA, TIPOS, TIPO_IDS, licenciaActual, revisarLicencia, sugerir, textoEstadoLicencia } from "./rrhh-licencias.mjs";
 
@@ -16,7 +17,6 @@ const ICONS = { personas: Users, organigrama: GitBranch, vacaciones: CalendarDay
 const TAB_KEY = "poliplast-rrhh-tab";
 const BASE_KEY = "poliplast-rrhh-base";
 const PRENDAS = ["Remera", "Pantalón", "Camisa", "Buzo", "Campera", "Calzado de seguridad", "Guantes", "Anteojos", "Protector auditivo", "Mameluco"];
-const TALLES = [["remera", "Remera / camisa"], ["pantalon", "Pantalón"], ["buzo", "Buzo / campera"], ["calzado", "Calzado"], ["guantes", "Guantes"]];
 
 const readLocal = (key, fallback) => { try { return localStorage.getItem(key) || fallback; } catch { return fallback; } };
 const writeLocal = (key, value) => { try { localStorage.setItem(key, value); } catch { /* sin almacenamiento */ } };
@@ -118,7 +118,7 @@ function RrhhCompleto({ supabase, email = "", demo = null, allowsTab = null, fic
       {tab === "indumentaria" && <Indumentaria store={store} hoy={hoy} />}
       {tab === "sueldos" && <SueldosPlan />}
       {tab === "fichero" && <FicheroPane supabase={supabase} online={ficheroOnline} owner={ficheroOwner} demo={demo?.fichero} />}
-      {editando ? <LegajoEditor legajo={editando} legajos={legajos} licencias={licencias} hoy={hoy} onClose={() => setEditando(null)} onSave={async (row) => { const r = await store.saveLegajo(row); if (r.ok) setEditando(null); return r; }} /> : null}
+      {editando ? <LegajoEditor legajo={editando} legajos={legajos} catalogo={store.prendas} licencias={licencias} hoy={hoy} onClose={() => setEditando(null)} onSave={async (row) => { const r = await store.saveLegajo(row); if (r.ok) setEditando(null); return r; }} /> : null}
     </div>
   );
 }
@@ -203,11 +203,13 @@ function Personas({ legajos, licencias = [], hoy, onEdit }) {
   );
 }
 
-const BLANK = { nombre: "", nombre_completo: "", cuil: "", sector: "", puesto: "", puestos_extra: [], deposito: "", unidades: [], ingreso_real: "", ingreso_recibo: "", convenio: "CCT 797/22", reporta_a: "", email: "", estado: "activo", baja_fecha: "", baja_motivo: "", talles: {}, notas: "" };
+const BLANK = { nombre: "", nombre_completo: "", cuil: "", sector: "", puesto: "", puestos_extra: [], deposito: "", unidades: [], ingreso_real: "", ingreso_recibo: "", convenio: "CCT 797/22", reporta_a: "", email: "", estado: "activo", baja_fecha: "", baja_motivo: "", talles: {}, notas: "", razon_social: "", domicilio: "", localidad: "" };
 const COLUMNS = Object.keys(BLANK).concat(["id", "orden"]);
 
-function LegajoEditor({ legajo, legajos, licencias = [], hoy = "", onClose, onSave }) {
+function LegajoEditor({ legajo, legajos, catalogo = [], licencias = [], hoy = "", onClose, onSave }) {
   const [form, setForm] = useState(() => ({ ...BLANK, ...legajo, puestos_extra: legajo.puestos_extra || [], unidades: legajo.unidades || [], talles: legajo.talles || {} }));
+  const [equipo, setEquipo] = useState(() => equipoDe(legajo, catalogo));
+  const setPieza = (key, campo, value) => setEquipo((e) => { const next = { ...e[key], [campo]: value }; if (campo === "tipo" && prendaDe(value, catalogo)?.lleva_bordado === false) next.bordado = "Sin bordado"; return { ...e, [key]: next }; });
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const ref = useDialogFocus(true, onClose);
@@ -224,6 +226,7 @@ function LegajoEditor({ legajo, legajos, licencias = [], hoy = "", onClose, onSa
     setSaving(true);
     const row = Object.fromEntries(COLUMNS.filter((key) => key in form).map((key) => [key, typeof form[key] === "string" ? form[key].trim() || null : form[key]]));
     row.nombre = form.nombre.trim();
+    row.talles = tallesConEquipo(form.talles || {}, equipo);
     row.puestos_extra = form.puestos_extra.filter((item) => item.titulo?.trim());
     if (!row.id) delete row.id;
     const result = await onSave(row);
@@ -265,12 +268,28 @@ function LegajoEditor({ legajo, legajos, licencias = [], hoy = "", onClose, onSa
           <label>Ingreso en el recibo<input type="date" value={form.ingreso_recibo || ""} onChange={(e) => set("ingreso_recibo", e.target.value)} /></label>
           <label>Convenio<input value={form.convenio || ""} onChange={(e) => set("convenio", e.target.value)} placeholder="CCT 797/22" /></label>
           <label>CUIL (opcional)<input inputMode="numeric" value={form.cuil || ""} onChange={(e) => set("cuil", e.target.value)} placeholder="20-12345678-3" /></label>
+          <label className="span-2">Razón social (empleador)<select value={form.razon_social || ""} onChange={(e) => set("razon_social", e.target.value)}><option value="">Sin elegir</option>{RAZONES_SOCIALES.map((item) => <option key={item}>{item}</option>)}</select></label>
+          <label className="span-2">Domicilio real<input value={form.domicilio || ""} onChange={(e) => set("domicilio", e.target.value)} placeholder="Calle y número" /></label>
+          <label className="span-2">Localidad<input value={form.localidad || ""} onChange={(e) => set("localidad", e.target.value)} /></label>
           <label className="span-2">Mail de la app (si tiene)<input type="email" value={form.email || ""} onChange={(e) => set("email", e.target.value)} placeholder="nombre@grupopoliplast.com.ar" /></label>
-          <fieldset className="span-2 rrhh-talles">
-            <legend>Talles para la ropa</legend>
-            {TALLES.map(([key, label]) => (
-              <label key={key}>{label}<input value={form.talles?.[key] || ""} onChange={(e) => set("talles", { ...form.talles, [key]: e.target.value })} /></label>
-            ))}
+          <fieldset className="span-2 rrhh-equipo">
+            <legend>Ropa de trabajo</legend>
+            {CATEGORIAS.map((c) => {
+              const lleva = prendaDe(equipo[c.key].tipo, catalogo)?.lleva_bordado ?? c.bordado;
+              return (
+                <div className="rrhh-pieza" key={c.key}>
+                  <span className="rrhh-label">{c.label}</span>
+                  <select aria-label={`${c.label}: prenda`} value={equipo[c.key].tipo} onChange={(e) => setPieza(c.key, "tipo", e.target.value)}><option value="">No lleva</option>{tiposDe(c.key, catalogo).map((t) => <option key={t}>{t}</option>)}</select>
+                  <input aria-label={`${c.label}: talle`} placeholder="Talle" value={equipo[c.key].talle} onChange={(e) => setPieza(c.key, "talle", e.target.value)} disabled={!equipo[c.key].tipo} />
+                  {lleva ? <select aria-label={`${c.label}: bordado`} value={equipo[c.key].bordado} onChange={(e) => setPieza(c.key, "bordado", e.target.value)} disabled={!equipo[c.key].tipo}>{BORDADOS.map((b) => <option key={b}>{b}</option>)}</select> : <span className="muted small">Sin bordado</span>}
+                </div>
+              );
+            })}
+            <div className="rrhh-pieza">
+              <span className="rrhh-label">Guantes</span>
+              <input aria-label="Talle de guantes" placeholder="Talle" value={form.talles?.guantes || ""} onChange={(e) => set("talles", { ...form.talles, guantes: e.target.value })} />
+            </div>
+            <p className="muted small">¿Falta una prenda? Sumala en RRHH → Indumentaria → Prendas.</p>
           </fieldset>
           <label>Estado<select value={form.estado} onChange={(e) => set("estado", e.target.value)}>{Object.entries(ESTADOS_LEGAJO).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
           {form.estado === "baja" ? <label>Fecha de baja<input type="date" value={form.baja_fecha || ""} onChange={(e) => set("baja_fecha", e.target.value)} /></label> : <span />}
@@ -1081,6 +1100,104 @@ function TiposLicencia() {
 }
 
 function Indumentaria({ store, hoy }) {
+  const [vista, setVista] = useState("entregas");
+  if (vista === "pedido") return <><VistaRopa vista={vista} setVista={setVista} /><PedidoRopa legajos={store.legajos || []} catalogo={store.prendas} /></>;
+  if (vista === "prendas") return <><VistaRopa vista={vista} setVista={setVista} /><CatalogoPrendas store={store} /></>;
+  return <><VistaRopa vista={vista} setVista={setVista} /><Entregas store={store} hoy={hoy} /></>;
+}
+
+function VistaRopa({ vista, setVista }) {
+  return (
+    <div className="tm-filtro" role="tablist" aria-label="Ropa de trabajo">
+      {[["entregas", "Entregas"], ["pedido", "Pedido al proveedor"], ["prendas", "Prendas"]].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={vista === id} className={vista === id ? "selected" : ""} onClick={() => setVista(id)}>{label}</button>)}
+    </div>
+  );
+}
+
+function PedidoRopa({ legajos, catalogo }) {
+  const [piezas, setPiezas] = useState(CATEGORIAS.map((c) => c.key));
+  const [bordado, setBordado] = useState("");
+  const [copiado, setCopiado] = useState("");
+  const activos = legajos.filter((item) => item.estado === "activo");
+  const pedido = useMemo(() => {
+    const p = pedidoProveedor(activos, { piezas, catalogo });
+    if (!bordado) return p;
+    const filas = p.filas.filter((f) => f.bordado === bordado);
+    return { ...p, filas, total: filas.reduce((n, f) => n + f.cantidad, 0) };
+  }, [activos, piezas, bordado, catalogo]);
+  const copiar = async () => { try { await navigator.clipboard.writeText(textoPedido(pedido)); setCopiado("Copiado: pegalo en WhatsApp o en el mail al proveedor."); } catch { setCopiado("No se pudo copiar."); } };
+  const bajar = () => { const blob = new Blob(["\ufeff" + csvPedido(pedido)], { type: "text/csv;charset=utf-8" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `pedido-ropa-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(a.href); };
+  return (
+    <section className="panel">
+      <p className="muted small">Una prenda de cada tipo por persona activa, con el talle y el bordado de su legajo (Personas → editar → Ropa de trabajo).</p>
+      <div className="rrhh-toolbar">
+        {CATEGORIAS.map((c) => <label key={c.key} className="rrhh-check"><input type="checkbox" checked={piezas.includes(c.key)} onChange={(e) => setPiezas(e.target.checked ? [...piezas, c.key] : piezas.filter((k) => k !== c.key))} /> {c.label}</label>)}
+        <select value={bordado} onChange={(e) => setBordado(e.target.value)} aria-label="Bordado"><option value="">Todos los bordados</option>{BORDADOS.map((b) => <option key={b}>{b}</option>)}</select>
+        <button type="button" className="primary" onClick={copiar} disabled={!pedido.filas.length}>Copiar pedido</button>
+        <button type="button" className="secondary" onClick={bajar} disabled={!pedido.filas.length}><Download size={15} aria-hidden="true" /> Planilla</button>
+      </div>
+      {copiado ? <p className="muted small" role="status">{copiado}</p> : null}
+      {!pedido.filas.length ? <p className="muted">Todavía no hay talles cargados para armar el pedido.</p> : (
+        <table className="rrhh-pedido">
+          <thead><tr><th scope="col">Prenda</th><th scope="col">Bordado</th><th scope="col">Talle</th><th scope="col">Cant.</th><th scope="col">Quiénes</th></tr></thead>
+          <tbody>{pedido.filas.map((f) => <tr key={`${f.prenda}-${f.bordado}-${f.talle}`}><td>{f.prenda}{f.descripcion ? <small className="muted"><br />{[f.codigo, f.descripcion].filter(Boolean).join(" · ")}</small> : null}</td><td>{f.bordado}</td><td>{f.talle}</td><td>{f.cantidad}</td><td className="muted small">{f.personas.join(", ")}</td></tr>)}</tbody>
+          <tfoot><tr><td colSpan={3}>Total</td><td>{pedido.total}</td><td /></tr></tfoot>
+        </table>
+      )}
+      {pedido.sinTalle.length ? <p className="form-warning small">Falta el talle de: {pedido.sinTalle.map((x) => `${x.nombre} (${x.pieza})`).join(", ")}. No entran en el pedido.</p> : null}
+    </section>
+  );
+}
+
+const PIEZA_LABEL = { ...Object.fromEntries(CATEGORIAS.map((c) => [c.key, c.label])), otro: "Otro" };
+function CatalogoPrendas({ store }) {
+  const [form, setForm] = useState(null);
+  const [aviso, setAviso] = useState("");
+  const propias = store.prendas || [];
+  const lista = propias.length ? propias : catalogoActivo([]);
+  const guardar = async (event) => {
+    event.preventDefault();
+    if (!form.nombre.trim()) { setAviso("Falta el nombre de la prenda."); return; }
+    const row = { pieza: form.pieza, nombre: form.nombre.trim(), descripcion_proveedor: form.descripcion_proveedor.trim() || null, codigo_proveedor: form.codigo_proveedor.trim() || null, lleva_bordado: Boolean(form.lleva_bordado) };
+    if (form.id) row.id = form.id; else row.orden = (propias.length || 0) + 10;
+    const r = await store.savePrenda(row);
+    if (r.ok) { setForm(null); setAviso("Guardada."); } else setAviso(/rrhh_prendas|does not exist|schema cache/i.test(r.error) ? "Falta aplicar la migración del catálogo de prendas." : `No se pudo guardar: ${r.error}`);
+  };
+  const desactivar = async (p) => { const r = await store.savePrenda({ id: p.id, activa: !(p.activa !== false) }); setAviso(r.ok ? "" : `No se pudo: ${r.error}`); };
+  return (
+    <section className="panel">
+      <div className="rrhh-toolbar">
+        <p className="muted small">Las prendas que se eligen en cada legajo y que van al pedido. La descripción y el código son los del proveedor, así el pedido sale con sus nombres.</p>
+        <button type="button" className="primary" onClick={() => setForm({ pieza: "arriba", nombre: "", descripcion_proveedor: "", codigo_proveedor: "", lleva_bordado: true })}><Plus size={15} aria-hidden="true" /> Sumar prenda</button>
+      </div>
+      {aviso ? <p className="muted small" role="status">{aviso}</p> : null}
+      {form ? (
+        <form className="form-grid rrhh-prenda-form" onSubmit={guardar}>
+          <label>Tipo<select value={form.pieza} onChange={(e) => setForm({ ...form, pieza: e.target.value })}>{Object.entries(PIEZA_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <label>Nombre<input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} placeholder="Ej. Zapato de seguridad" required /></label>
+          <label>Descripción del proveedor<input value={form.descripcion_proveedor} onChange={(e) => setForm({ ...form, descripcion_proveedor: e.target.value })} /></label>
+          <label>Código del proveedor<input value={form.codigo_proveedor} onChange={(e) => setForm({ ...form, codigo_proveedor: e.target.value })} /></label>
+          <label className="rrhh-check span-2"><input type="checkbox" checked={form.lleva_bordado} onChange={(e) => setForm({ ...form, lleva_bordado: e.target.checked })} /> Lleva bordado</label>
+          <div className="span-2 modal-actions"><button type="button" className="secondary" onClick={() => setForm(null)}>Cancelar</button><button type="submit" className="primary">Guardar</button></div>
+        </form>
+      ) : null}
+      <ul className="rrhh-list">
+        {lista.map((p) => (
+          <li key={p.id || p.nombre} className={p.activa === false ? "muted" : ""}>
+            <div>
+              <strong>{p.nombre}</strong>
+              <span>{PIEZA_LABEL[p.pieza] || p.pieza}{p.lleva_bordado ? " · con bordado" : " · sin bordado"}{p.activa === false ? " · no se usa" : ""}</span>
+              {p.descripcion_proveedor || p.codigo_proveedor ? <em>{[p.codigo_proveedor, p.descripcion_proveedor].filter(Boolean).join(" · ")}</em> : null}
+            </div>
+            {p.id ? <div className="rrhh-acciones"><button type="button" className="secondary" onClick={() => setForm({ id: p.id, pieza: p.pieza, nombre: p.nombre, descripcion_proveedor: p.descripcion_proveedor || "", codigo_proveedor: p.codigo_proveedor || "", lleva_bordado: p.lleva_bordado !== false })}><Pencil size={14} aria-hidden="true" /> Editar</button><button type="button" className="secondary" onClick={() => desactivar(p)}>{p.activa === false ? "Volver a usar" : "No usar más"}</button></div> : null}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Entregas({ store, hoy }) {
   const [nuevo, setNuevo] = useState(null);
   const [persona, setPersona] = useState("");
   const legajos = (store.legajos || []).filter((item) => item.estado === "activo");
@@ -1108,20 +1225,20 @@ function Indumentaria({ store, hoy }) {
           ))}
         </ul>
       )}
-      {nuevo ? <EntregaEditor inicial={nuevo} legajos={legajos} hoy={hoy} onClose={() => setNuevo(null)} onSave={async (row) => { const r = await store.saveIndumentaria(row); if (r.ok) setNuevo(null); return r; }} /> : null}
+      {nuevo ? <EntregaEditor inicial={nuevo} legajos={legajos} catalogo={store.prendas} hoy={hoy} onClose={() => setNuevo(null)} onSave={async (row) => { const r = await store.saveIndumentaria(row); if (r.ok) setNuevo(null); return r; }} /> : null}
     </section>
   );
 }
 
-const sumarMeses = (iso, meses) => { const [y, m, d] = iso.split("-").map(Number); return new Date(Date.UTC(y, m - 1 + meses, d)).toISOString().slice(0, 10); };
-function EntregaEditor({ inicial, legajos, hoy, onClose, onSave }) {
+function EntregaEditor({ inicial, legajos, catalogo = [], hoy, onClose, onSave }) {
   const ref = useDialogFocus(true, onClose);
-  const [form, setForm] = useState({ legajo_id: inicial.legajo_id || "", prenda: "Remera", talle: "", cantidad: 1, entregada: hoy, proxima: sumarMeses(hoy, 6), recibio: "", firma: "", nota: "" });
+  const [form, setForm] = useState({ legajo_id: inicial.legajo_id || "", prenda: "Remera", talle: "", bordado: "", cantidad: 1, entregada: hoy, cada: FRECUENCIA_DEFAULT, proxima: proximaEntrega(hoy, FRECUENCIA_DEFAULT), recibio: "", firma: "", nota: "", completo: true });
   const [error, setError] = useState("");
   const persona = legajos.find((item) => item.id === form.legajo_id);
   const talleSugerido = (prenda, p = persona) => {
     const t = p?.talles || {};
-    if (/remera|camisa/i.test(prenda)) return t.remera || "";
+    if (p) { const eq = equipoDe(p, catalogo); const pieza = CATEGORIAS.find((x) => eq[x.key].tipo === prenda); if (pieza && eq[pieza.key].talle) return eq[pieza.key].talle; }
+    if (/remera|camisa|chomba/i.test(prenda)) return t.remera || "";
     if (/pantal|mameluco/i.test(prenda)) return t.pantalon || "";
     if (/buzo|campera/i.test(prenda)) return t.buzo || "";
     if (/calzado/i.test(prenda)) return t.calzado || "";
@@ -1132,13 +1249,21 @@ function EntregaEditor({ inicial, legajos, hoy, onClose, onSave }) {
     const next = { ...current, [key]: value };
     if (key === "legajo_id") { const p = legajos.find((item) => item.id === value); next.talle = talleSugerido(next.prenda, p); next.recibio = p?.nombre_completo || p?.nombre || ""; }
     if (key === "prenda") next.talle = talleSugerido(value);
+    if (key === "entregada" || key === "cada") next.proxima = proximaEntrega(next.entregada, next.cada);
     return next;
   });
   const submit = async (event) => {
     event.preventDefault();
-    if (!form.legajo_id || !form.prenda) { setError("Elegí la persona y la prenda."); return; }
-    const result = await onSave({ legajo_id: form.legajo_id, prenda: form.prenda, talle: form.talle || null, cantidad: Number(form.cantidad) || 1, entregada: form.entregada || null, proxima: form.proxima || null, recibio: form.recibio || null, firma: form.firma || null, estado: "entregada", nota: form.nota || null });
-    if (!result?.ok) setError(`No se pudo guardar: ${result?.error}`);
+    if (!form.legajo_id || (!form.completo && !form.prenda)) { setError("Elegí la persona y la prenda."); return; }
+    const base = { legajo_id: form.legajo_id, cantidad: Number(form.cantidad) || 1, entregada: form.entregada || null, proxima: form.proxima || null, recibio: form.recibio || null, firma: form.firma || null, estado: "entregada" };
+    const nota = (bordado) => [bordado && bordado !== "Sin bordado" ? `Bordado ${bordado}` : "", `Cada ${form.cada} meses`, form.nota].filter(Boolean).join(" · ") || null;
+    const filas = form.completo && persona
+      ? CATEGORIAS.map((c) => equipoDe(persona, catalogo)[c.key]).filter((e) => e.tipo).map((e) => ({ ...base, prenda: e.tipo, talle: e.talle || null, nota: nota(e.bordado) }))
+      : [{ ...base, prenda: form.prenda, talle: form.talle || null, nota: nota(form.bordado) }];
+    for (const fila of filas) {
+      const result = await onSave(fila);
+      if (!result?.ok) { setError(`No se pudo guardar: ${result?.error}`); return; }
+    }
   };
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="rrhh-ropa-title">
@@ -1149,10 +1274,15 @@ function EntregaEditor({ inicial, legajos, hoy, onClose, onSave }) {
         </div>
         <div className="form-grid">
           <label>Persona<select value={form.legajo_id} onChange={(e) => set("legajo_id", e.target.value)} required><option value="">Elegir…</option>{legajos.map((item) => <option key={item.id} value={item.id}>{item.nombre}</option>)}</select></label>
-          <label>Prenda<input list="rrhh-prendas" value={form.prenda} onChange={(e) => set("prenda", e.target.value)} required /><datalist id="rrhh-prendas">{PRENDAS.map((item) => <option key={item} value={item} />)}</datalist></label>
-          <label>Talle<input value={form.talle} onChange={(e) => set("talle", e.target.value)} /></label>
-          <label>Cantidad<input type="number" min="1" max="20" value={form.cantidad} onChange={(e) => set("cantidad", e.target.value)} /></label>
+          <label className="span-2 rrhh-check"><input type="checkbox" checked={form.completo} onChange={(e) => set("completo", e.target.checked)} /> Equipo completo de su legajo{persona ? ` (${CATEGORIAS.map((c) => equipoDe(persona, catalogo)[c.key]).filter((e) => e.tipo).map((e) => `${e.tipo}${e.talle ? ` ${e.talle}` : " sin talle"}`).join(", ")})` : ""}</label>
+          {!form.completo ? <>
+            <label>Prenda<input list="rrhh-prendas" value={form.prenda} onChange={(e) => set("prenda", e.target.value)} required /><datalist id="rrhh-prendas">{[...new Set([...catalogoActivo(catalogo).map((x) => x.nombre), ...PRENDAS])].map((item) => <option key={item} value={item} />)}</datalist></label>
+            <label>Talle<input value={form.talle} onChange={(e) => set("talle", e.target.value)} /></label>
+            <label>Bordado<select value={form.bordado} onChange={(e) => set("bordado", e.target.value)}><option value="">—</option>{BORDADOS.map((b) => <option key={b}>{b}</option>)}</select></label>
+          </> : null}
+          <label>Cantidad (de cada una)<input type="number" min="1" max="20" value={form.cantidad} onChange={(e) => set("cantidad", e.target.value)} /></label>
           <label>Entregada<input type="date" value={form.entregada} onChange={(e) => set("entregada", e.target.value)} /></label>
+          <label>Se entrega cada<select value={form.cada} onChange={(e) => set("cada", Number(e.target.value))}>{FRECUENCIAS.map((m) => <option key={m} value={m}>{m} meses</option>)}</select></label>
           <label>Próxima entrega<input type="date" value={form.proxima} onChange={(e) => set("proxima", e.target.value)} /></label>
           <label className="span-2">Recibió (aclaración)<input value={form.recibio} onChange={(e) => set("recibio", e.target.value)} /></label>
           <div className="span-2"><span className="rrhh-label">Firma (con el dedo)</span><Firma value={form.firma} onChange={(value) => set("firma", value)} /></div>

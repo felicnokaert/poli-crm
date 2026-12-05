@@ -4,6 +4,8 @@ import {
   borrarMovimiento, catalogosCobros, cerrarCaja, datosCierre, guardarCaja, listarCajas, movimientosDeCaja, pasarEntreCajas, reabrirCaja, registrarMovimiento, salidasDelMes,
 } from "./cobros-data.mjs";
 import { Aviso, SinBase, bajarCsv, dia, plata, useCobros, useLoad } from "./CobrosParts.jsx";
+import { BilletesGuardados, ContarBilletes } from "./CashCount.jsx";
+import { billetesParaGuardar, coincideConContado, contarBilletes, puedeContarBilletes, totalComoTexto } from "./cash-count.mjs";
 import CobrosPagosProveedor from "./CobrosPagosProveedor.jsx";
 
 // Cobros → Cajas, Salidas de caja y Cierre de caja (03/12), como /cajas de PoliRecibos: cajas en pesos, dólares, bancos y
@@ -246,12 +248,25 @@ function FilaCierre({ db, caja, saldo, cierre, fecha, user, onDone }) {
   const [nota, setNota] = useState("");
   const [ajustar, setAjustar] = useState(false);
   const [aviso, setAviso] = useState(null);
+  const [contando, setContando] = useState(false);
+  const [conteo, setConteo] = useState({});
   const previa = contado ? arqueo(saldo?.cierre || 0, contado) : null;
+  const conBilletes = puedeContarBilletes(caja);
+  const cuenta = contarBilletes(caja.moneda, conteo);
+  // Si cambiaron «Lo que contaste» a mano después de contar, el detalle no se guarda (no coincidiría con lo cerrado).
+  const coincide = !cuenta.vacio && previa && !previa.error && coincideConContado(cuenta.total, previa.contado);
+  const billetes = contando && coincide ? billetesParaGuardar(caja.moneda, conteo) : null;
+  const cambiarConteo = (nuevo) => {
+    setConteo(nuevo);
+    const c = contarBilletes(caja.moneda, nuevo);
+    setContado(c.vacio ? "" : totalComoTexto(c.total));
+  };
   const cerrar = async () => {
     setAviso(null);
     try {
-      const r = await cerrarCaja(db, { cajaId: caja.id, fecha, contado, nota, ajustar }, user);
-      if (!r.ok) setAviso({ texto: r.aviso, error: true }); else onDone(Math.abs(r.diferencia) < 0.005 ? `${caja.nombre}: cerrada, coincide con lo contado.` : `${caja.nombre}: cerrada con una diferencia de ${plata(r.diferencia, caja.moneda)}.`);
+      const r = await cerrarCaja(db, { cajaId: caja.id, fecha, contado, nota, ajustar, billetes }, user);
+      const extra = r.sinBilletes ? " El detalle de billetes no se guardó (falta actualizar la base): quedó solo el total." : "";
+      if (!r.ok) setAviso({ texto: r.aviso, error: true }); else onDone((Math.abs(r.diferencia) < 0.005 ? `${caja.nombre}: cerrada, coincide con lo contado.` : `${caja.nombre}: cerrada con una diferencia de ${plata(r.diferencia, caja.moneda)}.`) + extra);
     } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
   };
   const reabrir = async () => {
@@ -269,8 +284,14 @@ function FilaCierre({ db, caja, saldo, cierre, fecha, user, onDone }) {
       </ul>
       {cierre ? <>
         <p className={`small${Math.abs(Number(cierre.diferencia)) < 0.005 ? "" : " quote-warn"}`}>Cerrada: contaron {plata(cierre.saldo_contado, caja.moneda)}{Math.abs(Number(cierre.diferencia)) < 0.005 ? " (coincide)" : ` · diferencia ${plata(cierre.diferencia, caja.moneda)}${cierre.ajuste_id ? " (ajustada)" : ""}`}{cierre.nota ? ` · ${cierre.nota}` : ""}</p>
+        <BilletesGuardados billetes={cierre.billetes} moneda={caja.moneda} />
         <div className="recibos-botones"><button type="button" className="secondary" onClick={reabrir}>Reabrir el día</button></div>
       </> : <>
+        {conBilletes && <div className="recibos-botones">
+          <button type="button" className={contando ? "secondary" : "primary"} aria-expanded={contando} onClick={() => setContando((v) => !v)}>{contando ? "Ocultar billetes" : "Contar billetes"}</button>
+        </div>}
+        {contando && <ContarBilletes moneda={caja.moneda} conteo={conteo} onChange={cambiarConteo} />}
+        {contando && !cuenta.vacio && contado && !coincide && <p className="small quote-warn">Lo escrito en «Lo que contaste» no es lo que suman los billetes: se cierra con lo escrito y sin el detalle.</p>}
         <div className="recibos-campos">
           <label>Lo que contaste<input inputMode="decimal" value={contado} onChange={(e) => setContado(e.target.value)} /></label>
           <label>Nota<input value={nota} onChange={(e) => setNota(e.target.value)} /></label>
@@ -302,7 +323,7 @@ export function CobrosCierre({ client }) {
         <label className="small">Día <input type="date" value={fecha} onChange={(e) => e.target.value && setFecha(e.target.value)} /></label>
         <span className="small muted">{cierres.size} de {(cajas.data || []).length} cajas cerradas ese día</span>
       </div>
-      <p className="small muted">Contá la plata de cada caja y escribí lo que hay: la app lo compara con lo que dice el sistema. Si no coincide, podés dejar la diferencia anotada o corregir el saldo con un ajuste.</p>
+      <p className="small muted">Contá la plata de cada caja y escribí lo que hay (en las cajas de efectivo podés «Contar billetes» y el total se completa solo): la app lo compara con lo que dice el sistema. Si no coincide, podés dejar la diferencia anotada o corregir el saldo con un ajuste.</p>
       <Aviso aviso={aviso} />
       {(cajas.loading || datos.loading) && !datos.data ? <p className="muted">Cargando…</p>
         : datos.error ? <p className="recibos-error">No se pudo leer: {datos.error}</p>

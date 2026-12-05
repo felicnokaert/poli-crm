@@ -143,8 +143,10 @@ import { useRrhhAccess } from "./rrhh-data.js";
 import { useRoleAccess } from "./role-access-store.js";
 import { TeamAccess } from "./TeamAccess.jsx";
 import { DemoModule } from "./DemoModules.jsx";
-import { QuoteBuilder } from "./QuoteBuilder.jsx";
-import { StockHub } from "./StockHub.jsx";
+// 07/12 (revisión global): el cotizador se baja aparte (antes iba en el arranque: ~100 kB que no se usan en Inicio).
+const QuoteBuilder = lazyNamed(() => import("./QuoteBuilder.jsx"), "QuoteBuilder");
+// 07/12 (revisión global): Stock se baja aparte (arrastraba precios, costos y cotizador al arranque); se precarga igual.
+const StockHub = lazyNamed(() => import("./StockHub.jsx"), "StockHub");
 import { myClientsWithoutEmail } from "./client-emails.mjs";
 import { businessDaysFromToday } from "./quote-model.mjs";
 import { AppReports, ReportProblem } from "./ReportProblem.jsx";
@@ -997,6 +999,8 @@ export default function App() {
 
   return (
     <div className={`app-shell${navMini && !narrowScreen ? " nav-mini" : ""} densa`}>
+      {/* 07/12 (accesibilidad): con teclado, el primer Tab ofrece saltar el menú e ir directo a la pantalla. */}
+      <a className="skip-link" href="#contenido">Saltar al contenido</a>
       <AppSidebar
         view={view}
         onSelect={(id) => { if (id === "quoter") setQuoterClient(null); setView(id); }}
@@ -1017,7 +1021,7 @@ export default function App() {
         mostrador={veMostrador}
       />
 
-      <main>
+      <main id="contenido" tabIndex={-1}>
         <AppTopbar
           title={NAV_ITEMS.find(([id]) => id === view)?.[1] || (view === "tambores" ? "Tambores y máquinas" : view === "rrhh" ? "RRHH" : view === "mostrador" ? "Mostrador" : undefined)}
           compact={view !== "dashboard"}
@@ -1291,7 +1295,7 @@ export default function App() {
           </Suspense>
         )}
         {/* 02/12 (testeo del orquestador): con «Ver como», Stock muestra lo de ese perfil (Clasificar, Se termina, precios) */}
-        {view === "stock" && <StockHub canClasificar={accessAllows(stockAccess, "stock", "Clasificar")} allowsTab={(label) => accessAllows(stockAccess, "stock", label)} deposito3d={viewAllowed("deposito3d") ? <Suspense fallback={<Splash text="Cargando el depósito…" />}><Deposito3D supabase={onlineConfigured && session ? supabase : null} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} puedeEditar={!isExpedition && (previewAccess.role || "admin") === "admin" && puedeEditarPlano3D(session?.user?.email)} quien={logisticaMe} /></Suspense> : null} getFirma={stockAdmin && onlineConfigured && session ? conteoFirma : null} persona={logisticaMe} sectionLinks={sectionTabs.filter(([id]) => id !== "stock").map(([id, label]) => [id, label, () => setView(id)])} supabase={onlineConfigured && session ? supabase : null} isAdmin={stockAdmin} productosKits={(stockAdmin || accessAllows(stockAccess, "stock", "Productos y kits")) && onlineConfigured && session ? <Suspense fallback={<Splash text="Cargando productos y kits…" />}><div className="stock-productos-kits"><h3>Productos de Conteo</h3><ConteoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} pantalla="productos" /><h3>Kits de Dosificado</h3><DosificadoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} soloKits /></div></Suspense> : null} canRanking={stockAdmin || accessAllows(stockAccess, "productos")} canPrices={stockAdmin || accessAllows(stockAccess, "quoter", "Precios y condiciones")} who={String(session?.user?.email || "")} clients={data.clients} runningOut={onlineConfigured && session && (stockAdmin || (accessAllows(stockAccess, "compras") && accessAllows(stockAccess, "stock", "Se termina (columna y filtro)"))) ? <Suspense fallback={<p className="muted">Cargando…</p>}><RunningOutPanel supabase={supabase} /></Suspense> : null} />}
+        {view === "stock" && <Suspense fallback={<Splash text="Cargando stock…" />}><StockHub canClasificar={accessAllows(stockAccess, "stock", "Clasificar")} allowsTab={(label) => accessAllows(stockAccess, "stock", label)} deposito3d={viewAllowed("deposito3d") ? <Suspense fallback={<Splash text="Cargando el depósito…" />}><Deposito3D supabase={onlineConfigured && session ? supabase : null} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} puedeEditar={!isExpedition && (previewAccess.role || "admin") === "admin" && puedeEditarPlano3D(session?.user?.email)} quien={logisticaMe} /></Suspense> : null} getFirma={stockAdmin && onlineConfigured && session ? conteoFirma : null} persona={logisticaMe} sectionLinks={sectionTabs.filter(([id]) => id !== "stock").map(([id, label]) => [id, label, () => setView(id)])} supabase={onlineConfigured && session ? supabase : null} isAdmin={stockAdmin} productosKits={(stockAdmin || accessAllows(stockAccess, "stock", "Productos y kits")) && onlineConfigured && session ? <Suspense fallback={<Splash text="Cargando productos y kits…" />}><div className="stock-productos-kits"><h3>Productos de Conteo</h3><ConteoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} pantalla="productos" /><h3>Kits de Dosificado</h3><DosificadoNativo access={previewAccess} me={logisticaMe} getFirma={conteoFirma} soloKits /></div></Suspense> : null} canRanking={stockAdmin || accessAllows(stockAccess, "productos")} canPrices={stockAdmin || accessAllows(stockAccess, "quoter", "Precios y condiciones")} who={String(session?.user?.email || "")} clients={data.clients} runningOut={onlineConfigured && session && (stockAdmin || (accessAllows(stockAccess, "compras") && accessAllows(stockAccess, "stock", "Se termina (columna y filtro)"))) ? <Suspense fallback={<p className="muted">Cargando…</p>}><RunningOutPanel supabase={supabase} /></Suspense> : null} /></Suspense>}
         {view === "gerencia" && (() => {
           const live = onlineConfigured && session ? supabase : null;
           const wait = (text, node) => <Suspense fallback={<Splash text={text} />}>{node}</Suspense>;
@@ -1359,6 +1363,7 @@ export default function App() {
         )}
         {/* 28/11 (Felipe: «ponelo en producción»): el cotizador es nativo para todos (antes, iframe del cotizador aparte). */}
         {view === "quoter" && (
+          <Suspense fallback={<Splash text="Cargando cotizador…" />}>
           <QuoteBuilder
             supabase={onlineConfigured && session ? supabase : null}
             clients={data.clients}
@@ -1375,6 +1380,7 @@ export default function App() {
             onCloseFollowUp={(number) => setData((current) => ({ ...current, tasks: (current.tasks || []).map((task) => (task.source === "quote-followup" && task.quoteNumber === number && !task.done ? { ...task, done: true, completedAt: new Date().toISOString(), updatedAt: new Date().toISOString() } : task)) }))}
             onQuoted={(clientId) => setData((current) => ({ ...current, clients: current.clients.map((client) => (client.id === clientId ? { ...client, lastQuotedAt: today(), updatedAt: new Date().toISOString() } : client)) }))}
           />
+          </Suspense>
         )}
         {/* 28/11 (Felipe: «una sola app, no una adentro de otra»): Entregas es una pantalla NATIVA (sin iframe). */}
         {view === "entregas" && !demo && (

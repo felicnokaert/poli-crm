@@ -29,6 +29,7 @@ const Compras = lazyNamed(() => import("./Compras.jsx"), "default", { preload: f
 const Mostrador = lazyNamed(() => import("./Mostrador.jsx"), "default", { preload: false }); // 4/12: Vender → Mostrador (módulo propio)
 const SellerDebtors = lazyNamed(() => import("./SellerDebtors.jsx"), "default", { preload: false }); // 3/12: Ventas → Deudores
 const MySales = lazyNamed(() => import("./MySales.jsx"), "default", { preload: false }); // 5/12: Ventas → Mis ventas (Contabilium)
+const SalesPipeline = lazyNamed(() => import("./SalesPipeline.jsx"), "default", { preload: false }); // 7/12: Ventas → Embudo
 const Gastos = lazyNamed(() => import("./Gastos.jsx"), "default", { preload: false });
 const PdfEditor = lazyNamed(() => import("./PdfEditor.jsx"), "default", { preload: false }); // 04/12: Editor de PDF (reemplaza Nitro)
 // 3/12 (Felipe): RRHH (legajos, organigrama, vacaciones, indumentaria). Lo ven solo Felipe y los lectores de RRHH.
@@ -1224,6 +1225,7 @@ export default function App() {
               settingsExtra={<WeeklyTargets data={data} setData={setData} />}
               allowsTab={allowsTabOf("sales")}
               misVentas={<Suspense fallback={<Splash text="Cargando tus ventas…" />}><MySales supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} seeAll={["admin", "gerencia", "jefe_ventas"].includes(previewAccess?.role || "")} /></Suspense>}
+              embudo={<Suspense fallback={<Splash text="Cargando el embudo…" />}><SalesPipeline supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} userId={session?.user?.id || ""} seeAll={["admin", "gerencia", "jefe_ventas"].includes(previewAccess?.role || "")} canEditProbabilities={["admin", "jefe_ventas"].includes(previewAccess?.role || "")} clients={data.clients || EMPTY_ARRAY} /></Suspense>}
               deudores={<Suspense fallback={<Splash text="Cargando deudores…" />}><SellerDebtors supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} seeAll={["admin", "gerencia", "jefe_ventas"].includes(previewAccess?.role || "")} appClients={ctbView.list} onOpenClient={(id) => { setView("clients"); setSelectedClientId(id); }} /></Suspense>}
             />
           </Suspense>

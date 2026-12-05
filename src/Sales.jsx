@@ -214,7 +214,7 @@ function GoalsPanel({ goals, sales, businessUnits, currentMonth, currentQuarter,
   );
 }
 
-function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onChangeCommissionFloor, onSaveGoal, onDeleteGoal, onSaveBusinessUnit, onDeleteBusinessUnit, onSave, onSaveMany, onDelete, onDeleteMany , settingsExtra = null, allowsTab = null, deudores = null, misVentas = null}) {
+function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onChangeCommissionFloor, onSaveGoal, onDeleteGoal, onSaveBusinessUnit, onDeleteBusinessUnit, onSave, onSaveMany, onDelete, onDeleteMany , settingsExtra = null, allowsTab = null, deudores = null, misVentas = null, embudo = null}) {
   const currentMonth = new Date().toISOString().slice(0, 7);
   const units = unitsMapFrom(businessUnits);
   const unitNames = Object.keys(units);
@@ -337,7 +337,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
 
   const [pickedSalesTab, setSalesTab] = useState('mias');
   // 03/12: cada pestaña es un permiso de «Qué ve» (src/screen-tabs.mjs).
-  const salesTabs = visibleTabs(SALES_TABS, allowsTab).filter((tab) => tab.id !== 'mias' || misVentas);
+  const salesTabs = visibleTabs(SALES_TABS, allowsTab).filter((tab) => (tab.id !== 'mias' || misVentas) && (tab.id !== 'embudo' || embudo));
   const salesTab = salesTabs.some((tab) => tab.id === pickedSalesTab) ? pickedSalesTab : salesTabs[0]?.id || '';
   function saveBulkSelected() {
     const toSave = bulkDrafts.filter((row) => bulkSelected.includes(row.rowId)).map((row) => normalizedSale(row, units));
@@ -362,6 +362,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
     </div>
     {salesTab === 'resumen' && <SalesSummary sales={items} goals={goalsList} units={units} fallbackRate={usdRate} onPickMonth={openMonth} onEditGoals={salesTabs.some((tab) => tab.id === 'ajustes') ? () => setSalesTab('ajustes') : null}/>}
     {salesTab === 'mias' && misVentas}
+    {salesTab === 'embudo' && embudo}
     {salesTab === 'deudores' && deudores}
     {salesTab === 'ajustes' && <>
     <GoalsPanel goals={goalsList} sales={items} businessUnits={businessUnits} currentMonth={currentMonth} currentQuarter={currentQuarter} onSaveGoal={onSaveGoal} onDeleteGoal={onDeleteGoal}/>

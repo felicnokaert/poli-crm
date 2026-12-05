@@ -58,6 +58,7 @@ const MODULE_TABLISTS = {
 // Barras que NO son permisos (filtros o partes internas de algo que ya tiene su permiso), con el motivo.
 const FILTROS = {
   'src/Academy.jsx|Cómo vender': 'parte de Academia → Cómo vender',
+  'src/AcademyMetrics.jsx|Área': 'parte de Academia → Métricas del negocio (elige el área del glosario)',
   'src/AgentDesk.jsx|Vista de la mesa': 'parte de Tareas → Automatizaciones → Mesa de agentes (solo administradores): propuestas o mesa chica',
   'src/ClientEmails.jsx|Vendedor': 'filtro',
   'src/MlQuestions.jsx|Preguntas': 'parte de Mercado Libre → Preguntas (Sin responder / Historial, mismo permiso mercadolibre.preguntas)',

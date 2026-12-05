@@ -327,8 +327,8 @@ test('filtro: lo que propone un área queda en estudio; lo urgente pasa directo 
   const { EN_ESTUDIO } = await import('../src/mesa-chica.mjs');
   const store = fakeStore({ state: { enabled: true, dailyBudget: 5, urgent: { [TODAY]: 1 } } });
   const call = synthesisWith([
-    { titulo: 'Depositar el cheque que vence hoy', detalle: 'vence hoy', prioridad: 'alta', urgente: true },
-    { titulo: 'Cobrar a un cliente grande hoy mismo', detalle: 'se cae hoy', prioridad: 'alta', urgente: true },
+    { titulo: 'Depositar el cheque que vence hoy', detalle: 'vence hoy', prioridad: 'alta', urgente: true, metrica: { nombre: 'Cheques vencidos', actual: '1 hoy (Cobros)', objetivo: '0' } },
+    { titulo: 'Cobrar a un cliente grande hoy mismo', detalle: 'se cae hoy', prioridad: 'alta', urgente: true, metrica: { nombre: 'Deuda vencida', actual: '40 % (Saldos)', objetivo: '30 %' } },
     { titulo: 'Ordenar la cartera de cheques del mes', detalle: 'd', prioridad: 'media' },
   ], '¿Qué saldo mínimo querés en cada cuenta?');
   const result = await runArea('cobranzas', ENV, okHttp, { store, call, now: NOW });
@@ -398,4 +398,22 @@ test('resumen de la mañana: 5 prioridades con responsable y lo pendiente de ant
     assert.ok(view.container.textContent.includes('Cobrar X'));
     assert.ok(view.container.textContent.includes('Sin resolver de antes (1)'));
   } finally { cleanup(); }
+});
+
+test('métricas primero: una propuesta urgente SIN métrica queda en estudio, marcada y con «SIN MÉTRICA» en el detalle', async () => {
+  const { EN_ESTUDIO } = await import('../src/mesa-chica.mjs');
+  const store = fakeStore({ state: { enabled: true, dailyBudget: 5 } });
+  const call = synthesisWith([
+    { titulo: 'Cobrar a un cliente grande hoy mismo', detalle: 'se cae hoy', prioridad: 'alta', urgente: true },
+    { titulo: 'Llamar a los dormidos de Resinplast', detalle: 'd', prioridad: 'media', metrica: { nombre: 'Clientes activos', actual: '370 (Contabilium, 12 meses)', objetivo: '400', medicion: 'cada lunes', publico: 'Resinplast' } },
+  ], '');
+  await runArea('cobranzas', ENV, okHttp, { store, call, now: NOW });
+  const rows = upserted(store).filter((row) => row.tipo === 'propuesta' && row.grupo === 'mesa-chica');
+  const sinMetrica = rows.find((row) => /Cobrar/.test(row.titulo));
+  assert.equal(sinMetrica.estado, EN_ESTUDIO);
+  assert.equal(sinMetrica.datos.sin_metrica, true);
+  assert.match(sinMetrica.detalle, /SIN MÉTRICA/);
+  const conMetrica = rows.find((row) => /dormidos/.test(row.titulo));
+  assert.equal(conMetrica.datos.sin_metrica, undefined);
+  assert.match(conMetrica.detalle, /Métrica: Clientes activos → hoy 370/);
 });

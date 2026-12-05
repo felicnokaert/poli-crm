@@ -8,6 +8,7 @@
 import { AGENT_BY_ID } from './agent-desk.mjs';
 import { INVERSIONES_REGLAS, INVERSIONES_TEMA } from './tesoreria-inversiones.mjs';
 import { CM_TEMA, MARKETING_ROLE, contentPieces, piecesText } from './mesa-contenido.mjs';
+import { CEO_METRICS_RULE, METRICS_RULE, METRIC_JSON, parseMetric } from './metricas.mjs';
 
 export const MESA_KEY = 'mesa-chica';
 export const MESA_DEFAULTS = { enabled: false, dailyBudget: 5 };
@@ -216,8 +217,9 @@ export const SPECIALIST_PROMPT = [
   'Si el tablero no tiene datos para tu foco, no inventes: devolvé ideas vacías. Nunca inventes números, nombres ni plazos. Nada se envía ni se cambia solo: todo lo decide una persona.',
   'Si notaste algo que conviene recordar sobre cómo funciona la empresa, sumalo en «aprendi» con su fuente (qué dato del tablero).',
   PROCESS_RULE,
+  METRICS_RULE,
   'Si tu método lleva el nombre de alguien (Girard, Ziglar, Covey…), APLICÁ su método: no digas que sos esa persona. Nunca nombres ni juzgues a personas del equipo.',
-  'Contestá SOLO un JSON en una línea: {"ideas":[{"titulo":"…","porque":"…","quien":"…","impacto":"alto|medio|bajo"}],"aprendi":[{"hecho":"…","fuente":"…"}]}',
+  'Contestá SOLO un JSON en una línea: {"ideas":[{"titulo":"…","porque":"…","quien":"…","impacto":"alto|medio|bajo","metrica":"métrica que mueve → valor de hoy → objetivo"}],"aprendi":[{"hecho":"…","fuente":"…"}]}',
 ].join('\n');
 
 export const AREA_PROMPT = [
@@ -226,11 +228,12 @@ export const AREA_PROMPT = [
   'Devolvé como máximo 3 propuestas concretas (qué hacer, por qué con el dato, quién, impacto) y, solo si hace falta, UNA pregunta para Felipe que destrabe algo. Quedan EN ESTUDIO: a la noche el CEO elige cuáles pasan a la gente.',
   'Marcá «urgente»: true SOLO si hay plata en riesgo HOY o algo que se rompe hoy si nadie actúa (un cheque que vence hoy, un cliente grande que se cae hoy). Casi nunca: el resto espera al CEO.',
   PROCESS_RULE,
+  METRICS_RULE,
   'Si hay PREGUNTAS DE POLI Y DEL CEO (lo que el asistente no supo contestar y lo que el CEO le preguntó a tu área en la reunión), contestalas SOLO con lo que diga el tablero o la memoria; si no alcanza, decí qué dato falta y quién lo tiene.',
   'Las marcadas [FELIPE] son de Felipe y van PRIMERO: contestalas completas y concretas desde tu área (podés proponer cómo mejorar, con pasos), sin inventar números.',
   'Escribí en «memoria» lo que vale la pena recordar de la empresa (con su fuente). En «resumen», 2 líneas de cómo ves el área hoy.',
   'Español rioplatense simple. Nunca inventes números. Nada se envía ni se cambia solo.',
-  'Contestá SOLO un JSON: {"resumen":"…","propuestas":[{"titulo":"…","detalle":"…","quien":"…","impacto":"alto|medio|bajo","prioridad":"alta|media|baja","urgente":false,"tema":""}],"pregunta":"","pregunta_tema":"","respuestas_poli":[{"id":"…","respuesta":"…"}],"memoria":[{"hecho":"…","fuente":"…","confianza":"alta|media|baja"}]}',
+  'Contestá SOLO un JSON: {"resumen":"…","propuestas":[{"titulo":"…","detalle":"…","quien":"…","impacto":"alto|medio|bajo","prioridad":"alta|media|baja","urgente":false,"tema":"",'+METRIC_JSON+'}],"pregunta":"","pregunta_tema":"","respuestas_poli":[{"id":"…","respuesta":"…"}],"memoria":[{"hecho":"…","fuente":"…","confianza":"alta|media|baja"}]}',
 ].join('\n');
 
 export const DEBATE_PROMPT = [
@@ -245,6 +248,7 @@ export const DEBATE_PROMPT = [
 export const MINUTES_PROMPT = [
   'Sos el CEO · Gerente general de Grupo Poliplast y dirigís la reunión nocturna de la «mesa chica». Pensás como un gerente general de primer nivel: toda la empresa a la vez (ventas, cobros, caja, compras, operaciones, equipo), pocas prioridades y un responsable para cada cosa.',
   'Te paso lo que tienen EN ESTUDIO las áreas (lo de hoy y lo que quedó de días anteriores), las preguntas para Felipe en estudio, lo que la gente aprobó o descartó, cómo ve cada área su día y la ronda de respuestas entre áreas.',
+  CEO_METRICS_RULE,
   'FILTRO: vos decidís qué le llega a la gente. Del top 5, cada fila que sale de una propuesta en estudio lleva su "id" (p1, p2…): esas, y solo esas, pasan a la lista de pendientes. En "para_felipe" elegí como mucho 3 ids de preguntas (q1, q2…) que de verdad destraban algo. El resto queda en estudio: no hace falta nombrarlo.',
   'Escribí el ACTA en primera persona del plural, como CEO: un resumen de 3 líneas (cómo está la empresa hoy y qué es lo más importante);',
   'el TOP 5 para mañana, decidido por vos: qué hacer, de qué área y QUIÉN es el responsable (un rol o una persona del tablero; nunca vacío);',
@@ -294,7 +298,7 @@ export const LONG_SPECIALISTS = new Set(['genio-cm']);
 export function parseSpecialist(text = '', { long = false } = {}) {
   const data = parseJsonLoose(text) || {};
   const ideas = (Array.isArray(data.ideas) ? data.ideas : [])
-    .map((idea) => ({ titulo: clip(idea?.titulo, 200), porque: clip(idea?.porque, long ? 1000 : 400), quien: clip(idea?.quien, 80), impacto: pick(idea?.impacto, IMPACT, 'medio') }))
+    .map((idea) => ({ titulo: clip(idea?.titulo, 200), porque: `${clip(idea?.porque, long ? 1000 : 400)}${typeof idea?.metrica === 'string' && idea.metrica.trim() ? ` · Métrica: ${clip(idea.metrica, 160)}` : ''}`, quien: clip(idea?.quien, 80), impacto: pick(idea?.impacto, IMPACT, 'medio') }))
     .filter((idea) => idea.titulo.length > 4)
     .slice(0, 2);
   return { ideas, aprendi: cleanFacts(data.aprendi, 2) };
@@ -314,7 +318,7 @@ export function parseArea(text = '') {
   return {
     resumen: clip(data.resumen, 500),
     propuestas: (Array.isArray(data.propuestas) ? data.propuestas : [])
-      .map((item) => ({ titulo: clip(item?.titulo, 200), detalle: clip(item?.detalle, 900), quien: clip(item?.quien, 80), impacto: pick(item?.impacto, IMPACT, 'medio'), prioridad: pick(item?.prioridad, PRIORITY, 'media'), urgente: item?.urgente === true, ...(item?.tema === INVERSIONES_TEMA ? { tema: INVERSIONES_TEMA } : {}), ...ideaFields(item), ...contentFields(item) }))
+      .map((item) => ({ titulo: clip(item?.titulo, 200), detalle: clip(item?.detalle, 900), quien: clip(item?.quien, 80), impacto: pick(item?.impacto, IMPACT, 'medio'), prioridad: pick(item?.prioridad, PRIORITY, 'media'), urgente: item?.urgente === true, metrica: parseMetric(item?.metrica), ...(item?.tema === INVERSIONES_TEMA ? { tema: INVERSIONES_TEMA } : {}), ...ideaFields(item), ...contentFields(item) }))
       .filter((item) => item.titulo.length > 4)
       .slice(0, 3),
     pregunta: clip(typeof data.pregunta === 'string' ? data.pregunta : '', 300),
@@ -394,7 +398,7 @@ export function debateMessages({ area, others = [] }) {
 
 export function minutesMessages({ day, proposals = [], questions = [], resolved = [], debate = [], summaries = {} }) {
   const since = (row) => { const from = String(row.creado || '').slice(0, 10); return from && from < day ? ` (en estudio desde ${from})` : ''; };
-  const prop = proposals.map((row) => `- [${row.id}] ${areaName(row.agente)} · ${row.prioridad}${row.estado === 'pendiente' ? ' · YA PASÓ como urgente' : since(row)}: ${clip(row.titulo, 200)} — ${clip(row.detalle, 300)}`).join('\n');
+  const prop = proposals.map((row) => `- [${row.id}] ${areaName(row.agente)} · ${row.prioridad}${row.estado === 'pendiente' ? ' · YA PASÓ como urgente' : since(row)}: ${clip(row.titulo, 200)} — ${clip(row.detalle, 300)}${row.datos?.metrica?.nombre ? ` [métrica: ${clip(row.datos.metrica.nombre, 60)} · hoy ${clip(row.datos.metrica.actual || 'sin dato', 60)} → ${clip(row.datos.metrica.objetivo || '?', 60)}]` : ''}${row.datos?.sin_metrica ? ' [SIN MÉTRICA]' : ''}`).join('\n');
   const asks = questions.map((row) => `- [${row.id}] ${areaName(row.agente)}${since(row)}: ${clip(row.titulo, 240)}`).join('\n');
   const done = resolved.map((row) => `- ${areaName(row.agente)}: «${clip(row.titulo, 160)}» → ${row.estado}${row.respuesta ? ` (${clip(row.respuesta, 200)})` : ''}`).join('\n');
   const talk = debate.map((row) => `- ${areaName(row.area)}: apoya ${row.apoyo.join(', ') || 'nada'}; objeta ${row.objeta.map((entry) => `${entry.id} (${entry.motivo})`).join('; ') || 'nada'}${row.suma ? `; suma: ${row.suma}` : ''}`).join('\n');

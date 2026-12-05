@@ -60,7 +60,7 @@ export function BalanceDetail({ client, cuit = "", hideFavor = false }) {
 
 /** Lista de clientes con saldo: cada fila se toca y abre el desglose. mode = "deben" | "favor".
  *  usd (04/12, Gerencia): lo que debe, todo en dólares (cada comprobante al dólar de ese comprobante). */
-export function BalanceList({ clients, cuits = null, bcra = null, mode = "deben", open = "", onToggle, companyLabel = (key) => key, usd = false }) {
+export function BalanceList({ clients, cuits = null, bcra = null, mode = "deben", open = "", onToggle, companyLabel = (key) => key, usd = false, renderMeta = null }) {
   return (
     <ul className="balance-list">
       {clients.map((client) => {
@@ -77,6 +77,7 @@ export function BalanceList({ clients, cuits = null, bcra = null, mode = "deben"
                 {mode === "deben" ? <><small>{plural(client.count, "comprobante", "comprobantes")}</small><small className={client.days > 60 ? "billing-due" : ""}>más viejo: {client.days} días</small></> : <small>a favor</small>}
                 {cuit && bcra?.get(cuit) && bcraChip(bcra.get(cuit)) ? <small className={`bcra-chip tone-${bcraTone(bcra.get(cuit))}`} title={`Central de Deudores del BCRA: ${bcraHeadline(bcra.get(cuit))}`}>{bcraChip(bcra.get(cuit))}</small> : null}
                 {client.stale ? <small className="balance-warn" title="Hay saldos que no se volvieron a leer de Contabilium en los últimos días">⚠ sin verificar</small> : null}
+                {mode === "deben" && renderMeta ? renderMeta(client) : null}
               </span>
               {usd && mode === "deben" ? <span className="balance-amounts"><strong>{money(client.debeUsd ?? client.usdEq, "USD")}</strong></span> : <BalanceAmounts amounts={mode === "deben" ? client.debe : client.favor} tone={mode === "favor" ? "good" : ""} />}
               <span className="balance-chevron" aria-hidden="true">{isOpen ? "▾" : "▸"}</span>

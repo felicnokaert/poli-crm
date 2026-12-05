@@ -13,7 +13,7 @@ import { loadClientSellers } from "./gerencia-data.js";
 import { loadSellerConfig } from "./my-sales-data.js";
 import { NIVELES, cobranzaState, gestionKey, groupGestiones } from "./cobranza-reclamos.mjs";
 import { loadGestiones } from "./cobranza-data.js";
-import { NivelChip, ReclamoPanel } from "./CobranzaReclamos.jsx";
+import { NivelChip, ReclamoPanel, ReclamosResumen } from "./CobranzaReclamos.jsx";
 import { loadLastPayments, loadSaldoCuits, loadSaldos, loadSellerNames } from "./seller-balances-data.js";
 import { SaldosCorteNote } from "./BalanceDetail.jsx";
 import { Pager, usePaged } from "./Pager.jsx";
@@ -140,15 +140,15 @@ export default function SellerDebtors({ supabase = null, email = "", fullName = 
   // Nivel de reclamo de cada deudor (cobranza-reclamos.mjs): atraso + reclamos + promesas incumplidas − prórrogas.
   const states = useMemo(() => new Map(debtors.list.map((row) => [row.key, cobranzaState(row, grouped.get(gestionKey(row.company, row.clienteId)) || [], today)])), [debtors, grouped, today]);
   const levelCounts = useMemo(() => {
-    const counts = { 1: 0, 2: 0, 3: 0, 4: 0, vencidas: 0 };
-    for (const state of states.values()) { counts[state.nivel] += 1; if (state.incumplidas) counts.vencidas += 1; }
+    const counts = { 1: 0, 2: 0, 3: 0, 4: 0, vencidas: 0, bloqueo: 0 };
+    for (const state of states.values()) { counts[state.nivel] += 1; if (state.incumplidas) counts.vencidas += 1; if (state.bloqueo) counts.bloqueo += 1; }
     return counts;
   }, [states]);
   const filtered = useMemo(() => {
     const words = text.trim().toLowerCase();
     const list = debtors.list.filter((row) => (!company || row.company === company)
       && (!aging || row.aging[aging] > 0)
-      && (!nivel || (nivel === "vencidas" ? states.get(row.key)?.incumplidas > 0 : String(states.get(row.key)?.nivel) === nivel))
+      && (!nivel || (nivel === "vencidas" ? states.get(row.key)?.incumplidas > 0 : nivel === "bloqueo" ? Boolean(states.get(row.key)?.bloqueo) : String(states.get(row.key)?.nivel) === nivel))
       && (!words || row.cliente.toLowerCase().includes(words) || (digits(words).length >= 4 && digits(cuits?.get(row.key)).includes(digits(words)))));
     if (order === "dias") return [...list].sort((a, b) => b.days - a.days);
     if (order === "nivel") return [...list].sort((a, b) => (states.get(b.key)?.nivel || 0) - (states.get(a.key)?.nivel || 0) || b.usdEq - a.usdEq);
@@ -193,6 +193,7 @@ export default function SellerDebtors({ supabase = null, email = "", fullName = 
           <option value="">Todos los niveles</option>
           {[1, 2, 3, 4].map((n) => <option key={n} value={String(n)}>{NIVELES[n].short} · {levelCounts[n]}</option>)}
           <option value="vencidas">Promesas vencidas · {levelCounts.vencidas}</option>
+          <option value="bloqueo">Despacho bloqueado (más de 30 días) · {levelCounts.bloqueo}</option>
         </select>
       </div>
       {state.error ? <p className="form-notice">No se pudo leer: {state.error}</p> : state.loading ? <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div> : filtered.length === 0 ? <p className="muted">{debtors.list.length ? "Nada con esos filtros." : mineMissing ? "" : "Nadie te debe nada. ¡Bien!"}</p> : (
@@ -211,6 +212,7 @@ export default function SellerDebtors({ supabase = null, email = "", fullName = 
                     <small>{plural(row.count, "comprobante", "comprobantes")}</small>
                     <small className={row.days > 60 ? "billing-due" : ""}>más viejo: {row.days} días</small>
                     <NivelChip state={states.get(row.key)} />
+                    <ReclamosResumen state={states.get(row.key)} />
                     <AvisoChip answer={avisos[row.key]} />
                     {row.stale ? <small className="balance-warn" title="Hay saldos que no se volvieron a leer de Contabilium en los últimos días">⚠ sin verificar</small> : null}
                   </span>

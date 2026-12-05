@@ -285,6 +285,9 @@ async function usuarioActualLento(): Promise<Usuario | null> {
 
     async frenosCobranza() {
       try {
+        // 05/12: la vista nueva suma motivo ('reclamo' | 'vencida') y días; sin la migración nueva, las columnas viejas.
+        const full = await sb.from('cobranza_frenos').select('cliente,cuit,frenado_at,frenado_por,motivo,dias').limit(1000)
+        if (!full.error) return (full.data ?? []) as FrenoCobranza[]
         const { data, error } = await sb.from('cobranza_frenos').select('cliente,cuit,frenado_at,frenado_por').limit(1000)
         return error ? [] : ((data ?? []) as FrenoCobranza[])
       } catch {

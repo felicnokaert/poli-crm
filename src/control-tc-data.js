@@ -37,3 +37,19 @@ export async function loadControlTc(supabase, days = 60, http = fetch) {
   } catch (error) { ratesError = String(error?.message || error); }
   return { rows, related, rates, ratesError, desde, hasta };
 }
+
+// 05/12 (Facturación → Controles): todos los comprobantes del período (importes y punto de venta).
+const ALL_COLUMNS = "company,id,tipo,numero,fecha,cliente,total,neto,saldo,moneda";
+export async function loadControlComprobantes(supabase, days = 60) {
+  const hasta = arToday();
+  const desde = minusDays(hasta, days);
+  const rows = [];
+  for (let offset = 0; offset < 15000; offset += PAGE) {
+    const { data, error } = await supabase.from("contabilium_comprobantes").select(ALL_COLUMNS)
+      .gte("fecha", desde).order("fecha", { ascending: false }).order("id").range(offset, offset + PAGE - 1);
+    if (error) throw new Error(error.message);
+    rows.push(...(data || []));
+    if (!data || data.length < PAGE) break;
+  }
+  return { rows, desde, hasta };
+}

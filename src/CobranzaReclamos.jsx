@@ -9,7 +9,8 @@ import { AlertTriangle, CalendarClock, Copy, MessageSquareText, ShieldCheck } fr
 import { arToday } from "./ar-date.mjs";
 import { money } from "./billing-view.mjs";
 import {
-  CANALES, FORMAS_PAGO, NIVELES, RESPUESTAS, addDays, canalLabel, cobranzaMessage, frenoFor, promesaAviso, reclamoComprobantes, respuestaLabel,
+  CANALES, FORMAS_PAGO, NIVELES, RESPUESTAS, addDays, canalLabel, cobranzaMessage, frenoFor, leerRespuesta, promesaAviso, reclamoComprobantes, respuestaLabel,
+  resumenReclamos, textoFreno,
 } from "./cobranza-reclamos.mjs";
 import { insertGestion, loadFrenos, loadGestionesCliente, updateRespuesta } from "./cobranza-data.js";
 
@@ -17,6 +18,17 @@ const shortDate = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).sli
 
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+}
+
+/** 05/12: «Reclamos: N · última respuesta · próximo tono» (y si el despacho está bloqueado) en la fila del deudor. */
+export function ReclamosResumen({ state }) {
+  if (!state) return null;
+  return (
+    <small className="cobranza-resumen">
+      {resumenReclamos(state)}
+      {state.bloqueo ? <b className="cobranza-bloqueo-chip"> · despacho bloqueado</b> : null}
+    </small>
+  );
 }
 
 /** Chip con el nivel de reclamo (y cuántos reclamos y la última promesa). */
@@ -71,21 +83,33 @@ const EMPTY_ANSWER = { respuesta_tipo: "sin_respuesta", respuesta: "", fecha_pro
 
 function AnswerFields({ value, onChange, oldest }) {
   const set = (key, v) => onChange({ ...value, [key]: v });
+  // 05/12: lo que escribe en «sus palabras» propone el tipo y la fecha («te pago mañana» → promete, mañana).
+  const setWords = (text) => {
+    const next = { ...value, respuesta: text };
+    const guess = leerRespuesta(text, arToday());
+    if (guess && (!value.respuesta_tipo || value.respuesta_tipo === "sin_respuesta" || value.respuesta_tipo === guess.tipo || value.autoTipo)) {
+      next.respuesta_tipo = guess.tipo;
+      next.autoTipo = true;
+      if (guess.fecha && (!value.fecha_prometida || value.autoFecha)) { next.fecha_prometida = guess.fecha; next.autoFecha = true; }
+    }
+    onChange(next);
+  };
   const needsDate = value.respuesta_tipo === "promete_fecha" || value.respuesta_tipo === "pide_prorroga";
   const aviso = promesaAviso({ oldest, fechaPrometida: value.fecha_prometida, formaPago: value.forma_pago, chequeFecha: value.cheque_fecha });
   return (
     <div className="cobranza-fields">
       <label className="field">¿Qué respondió?
-        <select value={value.respuesta_tipo} onChange={(event) => set("respuesta_tipo", event.target.value)}>
+        <select value={value.respuesta_tipo} onChange={(event) => onChange({ ...value, respuesta_tipo: event.target.value, autoTipo: false })}>
           {RESPUESTAS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
       </label>
       <label className="field">En sus palabras (opcional)
-        <input value={value.respuesta} maxLength={200} onChange={(event) => set("respuesta", event.target.value)} placeholder="Ej: «te pago la semana que viene»" />
+        <input value={value.respuesta} maxLength={200} onChange={(event) => setWords(event.target.value)} placeholder="Ej: «te pago la semana que viene»" />
       </label>
+      {value.autoTipo ? <p className="muted small cobranza-wide">Lo leímos de lo que escribiste: revisá el tipo{value.fecha_prometida ? " y la fecha" : ""} antes de guardar.</p> : null}
       {needsDate ? (
         <>
-          <label className="field">Fecha que promete<input type="date" value={value.fecha_prometida} onChange={(event) => set("fecha_prometida", event.target.value)} /></label>
+          <label className="field">Fecha que promete<input type="date" value={value.fecha_prometida} onChange={(event) => onChange({ ...value, fecha_prometida: event.target.value, autoFecha: false })} /></label>
           <label className="field">Cómo va a pagar
             <select value={value.forma_pago} onChange={(event) => set("forma_pago", event.target.value)}>
               <option value="">Sin dato</option>
@@ -189,7 +213,8 @@ export function ReclamoPanel({ supabase, row, state, gestiones = [], missing = f
           {state.motivos.length ? <small className="muted">{state.motivos.join(" · ")}</small> : <small className="muted">Primer aviso: en plazo hasta el {shortDate(state.vence)}.</small>}
         </div>
       </div>
-      {state.frenada ? <p className="form-notice cobranza-freno"><AlertTriangle size={15} aria-hidden="true" /> Mercadería frenada: no debería salir nada nuevo hasta que pague, salvo autorización del comercial, gerencia o David.</p> : null}
+      {state.frenada ? <p className="form-notice cobranza-freno"><AlertTriangle size={15} aria-hidden="true" /> Mercadería frenada: no debería salir nada nuevo hasta que pague, salvo autorización del comercial, gerencia o David.</p>
+        : state.bloqueo ? <p className="form-notice cobranza-freno"><AlertTriangle size={15} aria-hidden="true" /> Despacho bloqueado: tiene facturas de más de 30 días. La mercadería no sale salvo que la autorice su comercial, gerencia o David (queda anotado quién).</p> : null}
       {missing ? <p className="form-notice small">Falta activar el registro de reclamos en la base: podés copiar el mensaje, pero todavía no queda anotado ni se cuentan los reclamos.</p> : null}
       <pre className="debtor-reminder">{message}</pre>
       {!missing && pendingAnswer ? (
@@ -215,7 +240,7 @@ export function ReclamoPanel({ supabase, row, state, gestiones = [], missing = f
       {canAuthorize && !missing && !permiso ? (
         <div className="debtor-actions">
           <button type="button" className="secondary" onClick={() => setPermiso("prorroga")}><CalendarClock size={15} aria-hidden="true" /> Dar prórroga</button>
-          {state.nivel === 4 ? <button type="button" className="secondary" onClick={() => setPermiso("autoriza_salida")}><ShieldCheck size={15} aria-hidden="true" /> Autorizar salida de mercadería</button> : null}
+          {state.nivel === 4 || state.bloqueo ? <button type="button" className="secondary" onClick={() => setPermiso("autoriza_salida")}><ShieldCheck size={15} aria-hidden="true" /> Autorizar salida de mercadería</button> : null}
         </div>
       ) : null}
       {permiso ? <PermisoForm kind={permiso} busy={busy} onSave={savePermiso} onCancel={() => setPermiso("")} /> : null}
@@ -271,7 +296,7 @@ export function FrenoAviso({ supabase, cuit = "", cliente = "" }) {
   if (!freno) return null;
   return (
     <p className="form-notice cobranza-freno" role="alert">
-      <AlertTriangle size={15} aria-hidden="true" /> <span><b>{freno.cliente}</b> tiene la mercadería frenada por deuda (reclamo del {shortDate(freno.frenado_at)}{freno.frenado_por ? `, ${freno.frenado_por}` : ""}). No debería salir nada sin autorización del comercial, gerencia o David. Si ya pagó, que su comercial lo anote en Ventas → Deudores.</span>
+      <AlertTriangle size={15} aria-hidden="true" /> <span>{textoFreno(freno)} Si ya pagó, que su comercial lo anote en Ventas → Deudores.</span>
     </p>
   );
 }

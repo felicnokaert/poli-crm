@@ -82,7 +82,8 @@ test('refreshAlerts lee, compara y guarda sin tocar nada más', async () => {
   assert.equal(result.ok, true);
   assert.ok(result.active >= 6);
   assert.equal(result.resolved, 1);
-  assert.deepEqual(saved.map(([table]) => table), ['crm_alerts']);
+  // 05/12: además de las alertas guarda la foto de clientes con facturas de más de 30 días (cobranza-vencidos).
+  assert.deepEqual(saved.map(([table]) => table), ['crm_system_status', 'crm_alerts']);
   assert.match(patched[0][1], /type=eq.viejo/);
 });
 

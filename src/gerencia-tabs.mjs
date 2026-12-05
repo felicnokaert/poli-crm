@@ -39,6 +39,11 @@ export const GERENCIA_TABS = [
     // 02/12 (Felipe): «Stock y ganancia» de Mercado Libre pasó acá (todas las publicaciones, con filtros).
     { id: 'ganancia-ml', label: 'Por publicación (ML)', needs: 'mercadolibre' },
   ] },
+  // 07/12 (Felipe: «mejor que Power BI»): Explorar = el gerente arma su propia vista (medida, dimensión, filtros,
+  // comparación, gráfico) sin código; «Preguntá en palabras» la arma Poli. Ver src/explore.mjs.
+  { id: 'explorar', label: 'Explorar', hint: 'Armá tu propia vista: elegí qué medir, por qué abrirlo, filtros y con qué comparar (dólares sin IVA).', parts: [
+    { id: 'explorar', label: 'Explorar', needs: 'sales' },
+  ] },
   // 03/12 (Felipe: «RADAR, para Gerencia dentro de Canales, no un módulo aparte»): la parte «Canales» muestra abajo el
   // resumen de RADAR según los canales del RADAR que trae el perfil; «Ver todo» abre el módulo RADAR.
   // 04/12 (Felipe): Equipo deja SOLO a los preparadores de expedición. Reclamos de Mercado Libre y Comisiones salen de

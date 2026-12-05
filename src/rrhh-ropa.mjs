@@ -131,3 +131,65 @@ export const RAZONES_SOCIALES = [
   'David Alejandro Benosilio (Foam Factory)',
   'Poliocho',
 ];
+
+/** DNI a partir del CUIL (los 8 números del medio): 20-12345678-3 → 12345678. */
+export const dniDeCuil = (cuil = '') => { const d = String(cuil).replace(/\D/g, ''); return d.length === 11 ? d.slice(2, 10) : (d.length >= 7 && d.length <= 8 ? d : ''); };
+const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const fechaLarga = (iso) => { const [y, m, d] = String(iso || '').split('-'); return y ? `${d}/${m}/${y}` : ''; };
+const cuilLindo = (cuil = '') => { const d = String(cuil).replace(/\D/g, ''); return d.length === 11 ? `${d.slice(0, 2)}-${d.slice(2, 10)}-${d.slice(10)}` : ''; };
+
+/**
+ * Constancia «Conformidad y registro de entrega de uniformes y EPP» (la hoja «Entrega Uniforme» de la planilla, pero
+ * armada sola): logo, lugar y fecha, la declaración, los elementos con talle y cantidad, nombre, DNI y CUIL del legajo,
+ * empleador y la firma (la del dedo si la hay; si no, la línea para firmar en papel). Se imprime o se guarda como PDF.
+ */
+export function constanciaHtml({ legajo = {}, items = [], fecha = '', lugar = '', firma = '', logo = '/poliplast-logo.png' } = {}) {
+  const nombre = legajo.nombre_completo || legajo.nombre || '';
+  const dni = dniDeCuil(legajo.cuil);
+  const filas = items.map((it, i) => `<tr><td>${i + 1}</td><td>${esc(it.prenda)}${it.nota && /bordado/i.test(it.nota) ? `<small> · ${esc(it.nota.split(' · ').find((x) => /bordado/i.test(x)))}</small>` : ''}</td><td>${esc(it.talle || '—')}</td><td>${esc(it.cantidad || 1)}</td></tr>`).join('');
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Entrega de uniforme · ${esc(nombre)}</title>
+<style>
+@page { size: A4; margin: 18mm; }
+body { font-family: Arial, Helvetica, sans-serif; color: #111; font-size: 12pt; }
+header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #ed1c24; padding-bottom: 8px; }
+header img { height: 46px; }
+h1 { font-size: 14pt; text-align: center; margin: 18px 0 6px; }
+.lugar { text-align: right; margin: 10px 0 14px; }
+table { width: 100%; border-collapse: collapse; margin: 14px 0 22px; }
+th, td { border: 1px solid #999; padding: 6px 8px; text-align: left; }
+th { background: #f2f2f2; }
+td:first-child { width: 28px; text-align: center; }
+small { color: #555; }
+.datos p { margin: 6px 0; }
+.firma { margin-top: 34px; }
+.firma img { height: 70px; display: block; }
+.linea { border-bottom: 1px solid #111; width: 280px; height: 60px; }
+.pie { margin-top: 30px; font-size: 9pt; color: #666; }
+</style></head><body>
+<header><img src="${esc(logo)}" alt="Grupo Poliplast"><span>${esc(legajo.razon_social || 'Grupo Poliplast')}</span></header>
+<h1>CONFORMIDAD Y REGISTRO DE ENTREGA DE UNIFORMES Y EPP</h1>
+<p class="lugar">${esc(lugar || legajo.deposito || '')}${lugar || legajo.deposito ? ', ' : ''}${esc(fechaLarga(fecha))}</p>
+<p>El que suscribe declara haber recibido, en correcto estado y en la fecha, por parte de la organización los siguientes elementos para desempeñar sus tareas:</p>
+<table><thead><tr><th>#</th><th>Elemento</th><th>Talle</th><th>Cantidad</th></tr></thead><tbody>${filas}</tbody></table>
+<div class="datos">
+<p><b>Nombre y apellido:</b> ${esc(nombre)}</p>
+<p><b>DNI:</b> ${esc(dni || '________________')}${legajo.cuil ? ` &nbsp; <b>CUIL:</b> ${esc(cuilLindo(legajo.cuil))}` : ''}</p>
+</div>
+<div class="firma"><b>Firma:</b>${firma ? `<img src="${esc(firma)}" alt="Firma">` : '<div class="linea"></div>'}</div>
+<p class="pie">Generado por Poliplast App · RRHH → Indumentaria.</p>
+<script>window.onload = () => setTimeout(() => window.print(), 300);</script>
+</body></html>`;
+}
+
+/** Cumpleaños de los próximos `dias` días (incluye hoy), ordenados. legajos con fecha_nacimiento AAAA-MM-DD. */
+export function proximosCumples(legajos = [], hoy = '', dias = 30) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(hoy)) return [];
+  const base = Date.parse(`${hoy}T12:00:00Z`);
+  return legajos.filter((l) => l.estado !== 'baja' && /^\d{4}-\d{2}-\d{2}$/.test(String(l.fecha_nacimiento || ''))).map((l) => {
+    const [, m, d] = l.fecha_nacimiento.split('-');
+    let y = Number(hoy.slice(0, 4));
+    let t = Date.parse(`${y}-${m}-${d}T12:00:00Z`);
+    if (t < base) { y += 1; t = Date.parse(`${y}-${m}-${d}T12:00:00Z`); }
+    return { id: l.id, nombre: l.nombre, fecha: `${d}/${m}`, faltan: Math.round((t - base) / 86400000), cumple: y - Number(l.fecha_nacimiento.slice(0, 4)) };
+  }).filter((c) => c.faltan <= dias).sort((a, b) => a.faltan - b.faltan);
+}

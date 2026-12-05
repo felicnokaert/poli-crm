@@ -72,11 +72,13 @@ test('RRHH: recargo de mayo a septiembre y fraccionamiento', () => {
 test('RRHH: saldo con ajuste a mano, arrastre y aviso de vencimiento', () => {
   const legajo = { id: 'b', ingreso_real: '2025-03-17', convenio: 'CCT 797/22' };
   const items = [{ legajo_id: 'b', periodo: 2025, dias: 10, estado: 'aprobada' }];
-  const s = saldo({ legajo, periodo: 2025, items, ajuste: { corresponden: 12, arrastre: 2 }, hoy: '2026-05-10' });
+  const s = saldo({ legajo, periodo: 2025, items, ajuste: { corresponden: 12, arrastre: 2 }, hoy: '2027-01-10' });
   assert.equal(s.total, 14);
   assert.equal(s.tomadas, 10);
   assert.equal(s.pendientes, 4);
-  assert.ok(s.avisos.some((a) => a.nivel === 'alta'));
+  assert.ok(s.avisos.some((a) => a.nivel === 'alta')); // 5/12: las del 2025 se toman en 2026 (año calendario)
+  const enAnio = saldo({ legajo, periodo: 2025, items, ajuste: { corresponden: 12, arrastre: 2 }, hoy: '2026-05-10' });
+  assert.ok(!enAnio.avisos.some((a) => a.nivel === 'alta'));
   const recibo = saldo({ legajo: { id: 'c', ingreso_real: '2015-01-01', ingreso_recibo: '2024-01-01' }, periodo: 2026, hoy: '2026-12-03', base: 'recibo' });
   assert.equal(recibo.total, 17);
 });
@@ -304,4 +306,10 @@ test('4/12: organigrama vertical, los compañeros apilados cuelgan del jefe por 
     assert.ok(lay.segmentos.some((seg) => seg.puntos.some(([x, y]) => x === n.x && y === n.y + lay.alto / 2)), `${id} tiene su línea`);
   }
   assert.ok(lay.segmentos.some((seg) => seg.puntos[0][0] === jefe.x + lay.ancho / 2 && seg.puntos[0][1] === jefe.y + lay.alto), 'la espina sale del jefe');
+});
+
+test('RRHH 5/12: vacaciones por año calendario (las del 2025 se toman en 2026)', async () => {
+  const { ventana, periodoParaFecha } = await import('../src/rrhh-vacaciones.mjs');
+  assert.deepEqual(ventana(2025), { desde: '2026-01-01', hasta: '2026-12-31' });
+  assert.equal(periodoParaFecha('2026-03-09'), 2025);
 });

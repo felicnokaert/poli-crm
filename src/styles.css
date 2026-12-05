@@ -3738,6 +3738,23 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .fichero-reglas p { grid-column: 1 / -1; }
 .fichero-reglas label { display: grid; gap: 4px; font-size: var(--fs-sm); }
 .fichero-reglas input { min-height: 44px; }
+.fichero-reglas .fichero-check { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+.fichero-reglas .fichero-check input { min-height: 0; width: 18px; height: 18px; }
+.fichero-botones { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.fichero-mes { display: inline-flex; gap: 6px; align-items: center; }
+.fichero-leyenda { display: inline-flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; color: var(--color-text-gray); }
+.fichero-leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.fl-dia { border-left: 4px solid transparent; padding-left: 8px; }
+.fl-dia.fl-rojo, .fichero-leyenda .fl-rojo { border-left-color: #dc2626; background-color: #dc2626; }
+.fl-dia.fl-naranja, .fichero-leyenda .fl-naranja { border-left-color: #ea580c; background-color: #ea580c; }
+.fl-dia.fl-azul, .fichero-leyenda .fl-azul { border-left-color: #2563eb; background-color: #2563eb; }
+.fl-dia.fl-verde, .fichero-leyenda .fl-verde { border-left-color: #16a34a; background-color: #16a34a; }
+.fl-dia.fl-rojo, .fl-dia.fl-naranja, .fl-dia.fl-azul, .fl-dia.fl-verde { background-color: transparent; }
+.fl-txt-rojo b, .fl-txt-rojo { color: #dc2626; }
+.fl-txt-naranja b, .fl-txt-naranja { color: #ea580c; }
+.fl-txt-azul b, .fl-txt-azul { color: #2563eb; }
+.fichero-abrir { background: none; border: 0; padding: 0; text-align: left; color: inherit; cursor: pointer; display: grid; gap: 2px; }
+.fichero-detalle { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; }
 
 /* 03/12 (Yuliani): tablero de reposición de Full */
 .full-tablero { display: grid; gap: 12px; }

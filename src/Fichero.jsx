@@ -6,12 +6,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
 import { arToday } from "./ar-date.mjs";
-import { FICHERO_PLANILLA_URL, REGLAS_FICHERO, lugarTexto, tableroFichero, textoHoras } from "./fichero.mjs";
+import { FICHERO_PLANILLA_URL, REGLAS_FICHERO, avisosTexto, lugarTexto, reglasLimpias, reporteDia, resumenMes, tableroFichero, textoHoras } from "./fichero.mjs";
 
-const REGLAS_KEY = "poliplast-fichero-reglas-v2"; // v2: 500 m (antes 200)
 const ESTADO = { adentro: ["Adentro", "ok"], almuerzo: ["Almuerzo", "warn"], "se-fue": ["Se fue", ""], "sin-fichar": ["Sin fichar hoy", "muted"] };
 const fechaCorta = (f) => { const [, m, d] = String(f).split("-"); return `${d}/${m}`; };
-const leerReglas = () => { try { return { ...REGLAS_FICHERO, ...JSON.parse(localStorage.getItem(REGLAS_KEY) || "{}") }; } catch { return { ...REGLAS_FICHERO }; } };
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const mesTexto = (mes) => { const [y, m] = mes.split("-"); return `${MESES[Number(m) - 1]} ${y}`; };
+// Color del día: rojo = tarde o marcó mal; naranja = almuerzo largo o se fue antes; azul = hora extra; verde = en orden.
+const colorDia = (d) => (d.tarde || d.sinEntrada || d.entradaOlvidada || d.sinSalida || d.sinVuelta ? "fl-rojo" : d.almuerzoLargo || d.antes ? "fl-naranja" : d.extra ? "fl-azul" : "fl-verde");
 
 // Pasos para conectar la planilla (solo los ve Felipe). Nunca se lee la hoja «Usuarios» (PIN y rostro).
 function PasosConexion({ motivo = "" }) {
@@ -33,14 +35,18 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null }) {
   const [estado, setEstado] = useState(demo ? demo.estado || null : null);
   const [error, setError] = useState("");
   const [copiando, setCopiando] = useState(false);
-  const [reglas, setReglas] = useState(leerReglas);
+  const [reglas, setReglas] = useState(REGLAS_FICHERO);
+  const [borrador, setBorrador] = useState(null);
+  const [guardando, setGuardando] = useState("");
+  const [mes, setMes] = useState(arToday().slice(0, 7));
+  const [abierto, setAbierto] = useState("");
   const [ahora, setAhora] = useState(Date.now());
-  const [pestaña, setPestaña] = useState("ahora");
+  const [pestaña, setPestaña] = useState("hoy");
 
   const leer = useCallback(async () => {
     if (demo || !supabase?.from) return;
-    const desde = new Date(Date.now() - 40 * 86400000).toISOString().slice(0, 10);
-    const { data, error: e } = await supabase.from("equipo_fichajes").select("id,fecha,hora,at,usuario_id,nombre,tipo,deposito,distancia_m,precision_m").gte("fecha", desde).order("at").limit(5000);
+    const desde = "2026-01-01"; // todo lo copiado (el resumen se filtra por mes)
+    const { data, error: e } = await supabase.from("equipo_fichajes").select("id,fecha,hora,at,usuario_id,nombre,tipo,deposito,distancia_m,precision_m").gte("fecha", desde).order("at").limit(10000);
     if (e) { setError(/equipo_fichajes|does not exist|schema cache/i.test(e.message) ? "Falta aplicar la migración del Fichero (20261203_equipo_fichajes.sql)." : e.message); setFilas([]); return; }
     setFilas(data || []); setAhora(Date.now());
   }, [supabase, demo]);
@@ -52,18 +58,45 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null }) {
       const r = await adminFetch({ action: "fichero", op: "sync", force });
       const body = await r.json().catch(() => ({}));
       setEstado(body);
+      if (body?.reglas) setReglas(reglasLimpias(body.reglas));
       if (!r.ok) setError(body.error || `No se pudo copiar (${r.status}).`);
     } catch (e) { setError(String(e?.message || e)); }
     setCopiando(false);
     await leer();
   }, [leer, demo]);
 
-  useEffect(() => { leer(); copiar(false); }, [leer, copiar]);
+  const leerEstado = useCallback(async () => {
+    if (demo) return;
+    try { const r = await adminFetch({ action: "fichero", op: "status" }); const body = await r.json().catch(() => ({})); if (r.ok) { setEstado((e) => ({ ...body, ...(e?.ok === false ? { error: e.error } : {}) })); if (body.reglas) setReglas(reglasLimpias(body.reglas)); } } catch { /* sigue con las de fábrica */ }
+  }, [demo]);
+  useEffect(() => { leer(); copiar(false).then(leerEstado); }, [leer, copiar, leerEstado]);
   // Se refresca solo cada 2 minutos mientras la pantalla está abierta (lo copia el servidor cada 5).
   useEffect(() => { const t = setInterval(() => { leer(); }, 120000); return () => clearInterval(t); }, [leer]);
 
   const tablero = useMemo(() => tableroFichero(filas || [], { hoy: arToday(), ahora, reglas }), [filas, ahora, reglas]);
-  const cambiarRegla = (k, v) => setReglas((r) => { const next = { ...r, [k]: v }; try { localStorage.setItem(REGLAS_KEY, JSON.stringify(next)); } catch { /* sin almacenamiento */ } return next; });
+  const hoyAr = arToday();
+  const reporte = useMemo(() => reporteDia(filas || [], hoyAr, reglas, { cerrado: new Date(ahora - 3 * 3600000).toISOString().slice(11, 16) >= reglas.salida }), [filas, hoyAr, reglas, ahora]);
+  const meses = useMemo(() => [...new Set([hoyAr.slice(0, 7), ...(filas || []).map((f) => String(f.fecha).slice(0, 7))])].sort().reverse(), [filas, hoyAr]);
+  const resumen = useMemo(() => resumenMes(filas || [], mes, reglas, { hoy: hoyAr }), [filas, mes, reglas, hoyAr]);
+  const editar = borrador || reglas;
+  const cambiarRegla = (k, v) => setBorrador((b) => ({ ...(b || reglas), [k]: v }));
+  const guardarReglas = async () => {
+    setGuardando("guardando");
+    try {
+      const r = await adminFetch({ action: "fichero", op: "reglas-save", reglas: editar });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(body.error || `No se pudo guardar (${r.status}).`);
+      setReglas(reglasLimpias(body.reglas)); setBorrador(null); setGuardando("Guardado.");
+    } catch (e) { setGuardando(String(e?.message || e)); }
+  };
+  const mailPrueba = async () => {
+    setGuardando("mandando");
+    try {
+      const r = await adminFetch({ action: "fichero", op: "mail-prueba" });
+      const body = await r.json().catch(() => ({}));
+      setGuardando(r.ok ? `Te lo mandé a ${body.para}.` : (body.error || `No se pudo (${r.status}).`));
+    } catch (e) { setGuardando(String(e?.message || e)); }
+  };
 
   if (!filas) return <section className="panel"><p className="muted">Leyendo el fichero…</p></section>;
   const sinConfigurar = estado?.falta === "credenciales" || estado?.configurado === false;
@@ -85,10 +118,61 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null }) {
         </div>
       </section>
       <div className="tm-filtro" role="tablist" aria-label="Fichero">
-        {[["ahora", "Ahora y horas"], ["tarde", `Llegadas tarde (${tablero.tarde.length})`], ["salidas", "Salidas"], ["lejos", `Lejos del depósito (${tablero.lejos.length})`], ["reglas", "Horarios"]].map(([id, label]) => (
+        {[["hoy", `Hoy (${reporte.ficharon.length})`], ["mes", "Resumen del mes"], ["ahora", "Ahora y horas"], ["tarde", `Llegadas tarde (${tablero.tarde.length})`], ["salidas", "Salidas"], ["lejos", `Lejos del depósito (${tablero.lejos.length})`], ["reglas", "Horarios y mail"]].map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={pestaña === id} className={pestaña === id ? "selected" : ""} onClick={() => setPestaña(id)}>{label}</button>
         ))}
       </div>
+      {pestaña === "hoy" ? (
+        <section className="panel">
+          <p className="muted small">Lo mismo que le llega a {reglas.mailPara || "nadie"} por mail{reglas.mailActivo ? ` a las ${reglas.mailHora}` : " (mail apagado)"}. Horario {reglas.entrada} a {reglas.salida}, {reglas.almuerzo} min de almuerzo, {reglas.tolerancia} min de tolerancia.</p>
+          {!reporte.ficharon.length ? <p className="muted">Hoy todavía no fichó nadie.</p> : (
+            <div className="fichero-lista">
+              {reporte.ficharon.map((p) => {
+                const av = avisosTexto(p, reglas);
+                return (
+                  <div key={p.id} className={`fichero-fila fl-dia ${colorDia(p)}`}>
+                    <div className="fichero-quien"><strong>{p.nombre}</strong>{av.length ? <span className="fichero-estado warn">{av.length} aviso{av.length > 1 ? "s" : ""}</span> : <span className="fichero-estado ok">En orden</span>}</div>
+                    <div className="fichero-horas"><span><b>Entrada</b> {p.entrada || "—"}</span><span><b>Almuerzo</b> {p.salidaAlmuerzo ? `${p.salidaAlmuerzo}–${p.vueltaAlmuerzo || "?"}` : "—"}</span><span><b>Salida</b> {p.salida || "—"}</span></div>
+                    {av.length ? <small className="fichero-antes">{av.join(" · ")}</small> : null}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {reporte.noFicharon.length ? <p className="muted small">No ficharon hoy: {reporte.noFicharon.map((p) => p.nombre).join(", ")}.</p> : null}
+        </section>
+      ) : null}
+      {pestaña === "mes" ? (
+        <section className="panel">
+          <div className="tm-filtro" role="group" aria-label="Mes">
+            <label className="fichero-mes">Mes <select value={mes} onChange={(e) => setMes(e.target.value)}>{meses.map((m) => <option key={m} value={m}>{mesTexto(m)}</option>)}</select></label>
+            <span className="fichero-leyenda small"><i className="fl-rojo" /> tarde o marcó mal <i className="fl-naranja" /> almuerzo largo o se fue antes <i className="fl-azul" /> hora extra <i className="fl-verde" /> en orden</span>
+          </div>
+          {!resumen.length ? <p className="muted">Sin fichajes en {mesTexto(mes)}.</p> : (
+            <div className="fichero-lista">
+              {resumen.map((p) => (
+                <div key={p.id} className="fichero-fila">
+                  <button type="button" className="fichero-quien fichero-abrir" aria-expanded={abierto === p.id} onClick={() => setAbierto(abierto === p.id ? "" : p.id)}><strong>{p.nombre}</strong><small className="muted">{p.dias} días · {textoHoras(p.trabajado)} trabajadas</small></button>
+                  <div className="fichero-horas">
+                    <span className={p.tarde ? "fl-txt-rojo" : ""}><b>Tarde</b> {p.tarde}{p.tarde ? ` (${p.tardeMin} min)` : ""}</span>
+                    <span className={p.olvidos ? "fl-txt-rojo" : ""}><b>Entrada sin marcar a la mañana</b> {p.olvidos}</span>
+                    <span className={p.almuerzoLargo ? "fl-txt-naranja" : ""}><b>Almuerzo largo</b> {p.almuerzoLargo}</span>
+                    <span className={p.sinSalida ? "fl-txt-rojo" : ""}><b>Sin salida</b> {p.sinSalida}</span>
+                    <span className={p.antes ? "fl-txt-naranja" : ""}><b>Se fue antes</b> {p.antes}</span>
+                    <span className={p.extraMin ? "fl-txt-azul" : ""}><b>Horas extra</b> {textoHoras(p.extraMin)}</span>
+                  </div>
+                  {abierto === p.id ? (
+                    <ul className="fichero-detalle small">
+                      {p.detalle.map((d) => { const av = avisosTexto(d, reglas); return <li key={d.fecha} className={`fl-dia ${colorDia(d)}`}>{fechaCorta(d.fecha)}: {d.entrada || "—"} · {d.salidaAlmuerzo ? `${d.salidaAlmuerzo}–${d.vueltaAlmuerzo || "?"}` : "sin almuerzo"} · {d.salida || "—"}{av.length ? <em className="fichero-antes"> · {av.join(", ")}</em> : null}</li>; })}
+                    </ul>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="muted small">Las horas extra se cuentan desde las {reglas.salida} cuando la salida pasa la tolerancia (salir tarde = hora extra). Los días sin «Salida» no suman horas.</p>
+        </section>
+      ) : null}
       {pestaña === "ahora" ? (
         <section className="panel">
           {!tablero.gente.length ? <p className="muted">Sin fichajes en los últimos 40 días.</p> : (
@@ -112,11 +196,21 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null }) {
       {pestaña === "lejos" ? <Lista filas={tablero.lejos} vacio={`Todos los fichajes de la semana fueron en el depósito (a menos de ${reglas.distancia} m).`} render={(l) => <><strong>{l.nombre}</strong><span>{fechaCorta(l.fecha)} {l.hora} · {l.tipo} · a {Math.round(l.distancia).toLocaleString("es-AR")} m de {l.deposito || "el depósito"}{l.precision != null ? ` (GPS ±${Math.round(l.precision)} m)` : ""}</span></>} /> : null}
       {pestaña === "reglas" ? (
         <section className="panel fichero-reglas">
-          <p className="muted small">Horarios para marcar llegadas tarde, salidas antes y distancia rara. Se guardan en este navegador.</p>
-          <label>Entrada <input type="time" value={reglas.entrada} onChange={(e) => cambiarRegla("entrada", e.target.value)} /></label>
-          <label>Tolerancia (min) <input type="number" min="0" max="60" value={reglas.tolerancia} onChange={(e) => cambiarRegla("tolerancia", Number(e.target.value) || 0)} /></label>
-          <label>Salida <input type="time" value={reglas.salida} onChange={(e) => cambiarRegla("salida", e.target.value)} /></label>
-          <label>«En el depósito» hasta (m) <input type="number" min="50" step="50" value={reglas.distancia} onChange={(e) => cambiarRegla("distancia", Number(e.target.value) || 500)} /></label>
+          <p className="muted small">Valen para todos los que ven el Fichero y para el mail del día. El almuerzo no tiene hora fija: se controla que dure lo que se pone acá.</p>
+          <label>Entrada <input type="time" value={editar.entrada} onChange={(e) => cambiarRegla("entrada", e.target.value)} /></label>
+          <label>Salida <input type="time" value={editar.salida} onChange={(e) => cambiarRegla("salida", e.target.value)} /></label>
+          <label>Almuerzo (min) <input type="number" min="0" max="180" value={editar.almuerzo} onChange={(e) => cambiarRegla("almuerzo", Number(e.target.value) || 0)} /></label>
+          <label>Tolerancia (min) <input type="number" min="0" max="60" value={editar.tolerancia} onChange={(e) => cambiarRegla("tolerancia", Number(e.target.value) || 0)} /></label>
+          <label>«En el depósito» hasta (m) <input type="number" min="50" step="50" value={editar.distancia} onChange={(e) => cambiarRegla("distancia", Number(e.target.value) || 500)} /></label>
+          <label className="fichero-check"><input type="checkbox" checked={editar.mailActivo} onChange={(e) => cambiarRegla("mailActivo", e.target.checked)} /> Mandar el resumen del día por mail (desde info@, lunes a sábado)</label>
+          <label>Hora del mail <input type="time" value={editar.mailHora} onChange={(e) => cambiarRegla("mailHora", e.target.value)} /></label>
+          <label>A quién (separados por coma) <input type="text" value={editar.mailPara} onChange={(e) => cambiarRegla("mailPara", e.target.value)} /></label>
+          <div className="fichero-botones">
+            <button type="button" className="primary" onClick={guardarReglas} disabled={!borrador || guardando === "guardando"}>{guardando === "guardando" ? "Guardando…" : "Guardar"}</button>
+            <button type="button" className="secondary" onClick={mailPrueba} disabled={guardando === "mandando" || demo}>{guardando === "mandando" ? "Mandando…" : "Mandarme el mail de hoy (prueba)"}</button>
+          </div>
+          {guardando && guardando !== "guardando" && guardando !== "mandando" ? <p className="muted small" role="status">{guardando}</p> : null}
+          {estado?.mail?.dia ? <p className="muted small">Último mail: {fechaCorta(estado.mail.dia)}{estado.mail.ok ? ` a ${estado.mail.para}` : ` · no salió: ${estado.mail.error}`}.</p> : null}
         </section>
       ) : null}
     </div>

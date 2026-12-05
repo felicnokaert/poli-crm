@@ -5450,3 +5450,11 @@ main .recibos-bandeja .billetes-btn, .billetes-btn { min-width: 48px; width: 48p
   .billetes-fila { grid-template-columns: 4.6em auto; }
   .billetes-sub { grid-column: 1 / -1; text-align: left; margin-top: -4px; }
 }
+
+/* 07/12 Academia → Métricas del negocio (src/AcademyMetrics.jsx) */
+.metrics-groups { max-width: 100%; overflow-x: auto; margin: 10px 0 14px; }
+.metrics-grid .metric-value { margin: 6px 0 4px; color: var(--color-forest); font-size: var(--fs-sm, 14px); font-weight: 700; line-height: 1.35; }
+.metrics-grid .metric-value.is-missing { color: var(--color-text-gray); font-weight: 600; }
+.metrics-grid .metric-value small { display: inline; margin: 0; color: var(--color-text-gray); font-weight: 500; }
+.metrics-grid ul { margin: 6px 0 0; padding-left: 18px; color: var(--color-text-secondary); font-size: var(--fs-xs); line-height: 1.45; }
+.metrics-grid li + li { margin-top: 3px; }

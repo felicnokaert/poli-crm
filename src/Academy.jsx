@@ -24,6 +24,7 @@ import { PracticeRoleplay } from "./PracticeRoleplay.jsx";
 import { buildBattlecard } from "./competitor-battlecard.mjs";
 import { Empty, Goal } from "./ui-primitives";
 import { ACADEMY_TABS, visibleTabs } from "./screen-tabs.mjs";
+import { AcademyMetrics } from "./AcademyMetrics.jsx";
 
 export function QuickReplies({ myChannels }) {
   const replyChannels = myChannels.filter((key) => QUICK_REPLIES[key]);
@@ -197,6 +198,7 @@ function AcademyBase({ myChannels, interactions, data, setData, supabase, userEm
           {admin && <SellerProfiles profiles={felipeNotes} />}
         </>
       )}
+      {section === "metricas" && <AcademyMetrics supabase={supabase} isAdmin={admin} />}
       {section === "products" && <ProductGuides supabase={supabase} isAdmin={admin} userEmail={userEmail} />}
       {section === "practice" && (
         <>

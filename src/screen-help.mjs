@@ -423,6 +423,7 @@ export const SCREEN_HELP = {
       Competencia: T('Fichas de competidores por familia (venta directa).', 'Saber contra quién competimos y qué no recomendar.', ['Elegí la familia.']),
       Equipo: T('Cada vendedor se describe a sí mismo.', 'Conocernos y saber a quién derivar.', ['Completá tu ficha.']),
       'Práctica': T('Ensayo con la IA haciendo de cliente, con nota de 1 a 10.', 'Practicar objeciones sin riesgo.', ['Elegí tipo de cliente, objeción y producto.', 'Respondé y «Pedir evaluación».']),
+      'Métricas del negocio': T('Glosario de las métricas de cada área (qué es, cómo se calcula, valor de hoy, dónde verla y qué hacer si baja) y el público objetivo de cada línea de negocio.', 'Que todos decidan y propongan con números: qué métrica mueve, cuánto da hoy y a qué público apunta.', ['Elegí el área arriba.', 'Mirá el valor de hoy y «Si baja».', 'Abajo, quién nos compra en cada línea.'], { datos: 'Foto diaria calculada en el servidor con Contabilium, Mercado Libre, Shopify, Compras, Entregas y Producción (RRHH solo definiciones).' }),
       'Fichas técnicas': T('Fichas técnicas y documentos de producto (antes «Base técnica»).', 'Tener la información oficial a mano.', ['Buscá la ficha.', 'Subí fichas nuevas desde «Subir fichas y documentos».']),
     },
   },

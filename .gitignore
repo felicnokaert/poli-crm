@@ -11,3 +11,4 @@ tmp/
 package-lock.json
 !entregas/package-lock.json
 .render-tmp/
+.claude/worktrees/

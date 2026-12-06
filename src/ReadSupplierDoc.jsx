@@ -12,28 +12,9 @@ import { KIND_LABEL, draftFromReading, matchItems } from "./purchase-reading.mjs
 
 const MAX_BYTES = 3 * 1024 * 1024;
 
-export function toBase64(blob) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ""));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(blob);
-  });
-}
-
-/** Fotos: se achican a 2000 px JPEG (una foto de celular pesa 4-8 MB). */
-export async function shrinkImage(file) {
-  if (!/^image\//.test(file.type) || typeof createImageBitmap !== "function") return file;
-  try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
-    return blob ? new File([blob], file.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
-  } catch { return file; }
-}
+// 6/12: toBase64 y shrinkImage viven en src/image-shrink.mjs (también los usa Stock); se reexportan para Gastos y Cobros.
+import { shrinkImage, toBase64 } from "./image-shrink.mjs";
+export { shrinkImage, toBase64 };
 
 /** Lee un PDF o foto de un documento del proveedor con la IA (servidor). Devuelve { reading, file }. */
 export async function readSupplierFile(file) {

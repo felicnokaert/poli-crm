@@ -86,6 +86,8 @@
 .logi-conteo .sheetcantunidad{font:500 16px/1 'DM Sans',system-ui,sans-serif;color:rgba(0,0,0,.45)}
 .logi-conteo .sheetnota{font:400 12px/1.3 system-ui,sans-serif;color:rgba(0,0,0,.45)}
 .logi-conteo .keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.logi-conteo .sheetfotos{display:flex;flex-wrap:wrap;gap:8px}
+.logi-conteo .sheetfotos .stock-foto-btn{flex:1 1 140px;min-height:44px}
 .logi-conteo .tecla{height:56px;width:100%;padding:0;color:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation;display:flex;align-items:center;justify-content:center;border-radius:11px;cursor:pointer;background:#fff;border:1px solid rgba(0,0,0,.08);font:500 23px/1 'DM Sans',system-ui,sans-serif}
 .logi-conteo .teclamuted{background:transparent;color:rgba(0,0,0,.5)}
 .logi-conteo .modalbox{width:calc(100% - 56px);max-width:420px;background:#fbfaf8;border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:16px;margin:28px}

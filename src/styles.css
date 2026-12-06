@@ -5903,3 +5903,28 @@ main .recibos-bandeja .billetes-btn, .billetes-btn { min-width: 48px; width: 48p
   .quote-top-actions > button { width: 100%; justify-content: center; }
 }
 main small { font-size: max(12px, 0.8em); }
+
+/* 6/12: Stock / Conteo → «📷 Foto» y «Contar con foto» (src/StockPhotoTools.jsx). Botones de 44 px, ventana sobre todo. */
+.stock-foto-btn { min-height: 44px; white-space: nowrap; }
+.stock-foto-btn.is-compact { min-height: 44px; padding: 6px 10px; font-size: var(--fs-sm, 0.9rem); }
+.stock-foto-fondo { position: fixed; inset: 0; z-index: 140; background: #0005; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
+.stock-foto-dialog { width: min(460px, 100%); max-height: 90vh; overflow-y: auto; background: var(--color-panel-bg); color: var(--color-text-dark); border: 1px solid var(--color-border); border-radius: 14px; padding: 14px 16px 18px; box-shadow: 0 18px 50px #0004; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; }
+.stock-foto-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.stock-foto-cerrar { min-width: 44px; min-height: 44px; }
+.stock-foto-acciones { display: flex; flex-direction: column; gap: 6px; }
+.stock-foto-pick { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 16px; border-radius: 10px; cursor: pointer; font-weight: 600; text-align: center; }
+.stock-foto-pick.is-busy { opacity: .6; cursor: progress; }
+.stock-foto-miniaturas { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.stock-foto-miniaturas li { display: flex; flex-direction: column; gap: 2px; width: 88px; }
+.stock-foto-miniaturas img { width: 88px; height: 88px; object-fit: cover; border-radius: 8px; border: 1px solid var(--color-border); background: var(--color-bg-soft); display: block; }
+.stock-foto-preview { width: 100%; max-height: 220px; object-fit: contain; border-radius: 10px; background: var(--color-bg-soft); }
+.stock-conteo-resultado { border: 1px solid var(--color-border); border-radius: 12px; padding: 12px; background: var(--color-bg-soft); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.stock-conteo-numero { font-size: 3rem; font-weight: 700; line-height: 1; color: var(--color-text-dark); font-variant-numeric: tabular-nums; }
+.stock-conteo-codigo { display: inline-block; margin: 0 6px 0 0; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--color-border); background: var(--color-panel-bg); font-family: ui-monospace, monospace; }
+.stock-foto-usar { min-height: 48px; width: 100%; }
+.stock-panel-fotos { display: flex; flex-wrap: wrap; gap: 8px; }
+.stock-vistas-extra { display: flex; justify-content: flex-end; margin: 4px 0; }
+@media (max-width: 760px) {
+  .stock-foto-fondo { align-items: flex-end; padding: 0; }
+  .stock-foto-dialog { width: 100%; max-height: 88vh; border-radius: 16px 16px 0 0; }
+}

@@ -1,0 +1,1 @@
+Respaldo 6/12: 25 respuestas aprendidas mal por el examen (ia-entrenamiento, 30/11–6/12), borradas con OK de Felipe. Ids en supabase/assistant_knowledge.

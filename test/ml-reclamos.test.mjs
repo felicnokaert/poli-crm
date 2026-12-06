@@ -113,8 +113,8 @@ test('reclamos (pantalla): filtros, resumen por quién preparó, lo que se guard
   assert.match(t, /Preparó: Juan M\./);
 });
 
-test('reclamos: administradores y Jefe de depósito (02/12, como la base); Expedición no', () => {
-  assert.ok(etiquetasTabs({ role: 'admin' }).includes('reclamos'));
+test('reclamos: administradores y Jefe de depósito (02/12, como la base); Expedición no. 6/12: el admin los ve en Mercado Libre', () => {
+  assert.ok(!etiquetasTabs({ role: 'admin' }).includes('reclamos'));
   assert.ok(!etiquetasTabs({ role: 'expedicion' }).includes('reclamos'));
   assert.ok(etiquetasTabs({ role: 'deposito' }).includes('reclamos'));
 });

@@ -43,13 +43,18 @@ export const PROSPECT_TABS = PROSPECT_GROUPS.flatMap((group) => group.tabs.map((
 // Mercado Libre: 4 secciones; cada una es un permiso (las claves resumen/publicaciones/mercado/dinero ya están guardadas).
 // «SKU» usa el permiso de Publicaciones. «Dinero» hoy es solo Publicidad (Stock y ganancia pasó a Gerencia → Canales).
 export const ML_SECTIONS = [
-  { key: 'resumen', label: 'Resumen', leaves: ['resumen'], permission: 'resumen' },
+  // 6/12 (Felipe: «tipo Nubimetrics»): «Análisis» = cómo se reparte lo vendido (categoría, envío, logística, exposición,
+  // 80/20) y la tabla de publicaciones para exportar (src/MlAnalysis.jsx). Mismo permiso que Resumen.
+  { key: 'resumen', label: 'Resumen', leaves: ['resumen', 'analisis'], permission: 'resumen' },
   // 04/12: «Preguntas» = las preguntas SIN responder de las 6 cuentas, para responderlas desde la app (src/MlQuestions.jsx).
   // Permiso mercadolibre.preguntas: de fábrica administradores y Comercial (Brenda). «Lo que preguntan» (leaf preguntas)
   // es otra cosa: las respondidas que conviene sumar a la descripción.
   { key: 'responder', label: 'Preguntas', leaves: ['responder'], permission: 'preguntas' },
   { key: 'publicaciones', label: 'Publicaciones', leaves: ['publicaciones', 'preguntas', 'full', 'mejorar'], permission: 'publicaciones' },
   { key: 'sku', label: 'SKU', leaves: ['sku'], permission: 'publicaciones' },
+  // 6/12 (Felipe: «los reclamos en Mercado Libre, no en Etiquetas»): casos y «por publicación» juntos (src/logistica/Reclamos.jsx).
+  // No es un permiso propio: lo decide el de siempre, etiquetas.reclamos (el que mira la base: puede_ver_reclamos).
+  { key: 'reclamos', label: 'Reclamos', leaves: ['reclamos'], permission: 'reclamos', gate: 'etiquetas.reclamos' },
   { key: 'mercado', label: 'Mercado', leaves: ['competencia', 'tendencias'], permission: 'mercado' },
   // 6/12 (Felipe: «RADAR aparece dos veces»): la pestaña RADAR de Mercado Libre se sacó; queda el módulo RADAR del menú
   // (Productos y canales → RADAR, con su canal Mercado Libre).
@@ -59,6 +64,7 @@ export const ML_TABS = [
   t('resumen', 'Resumen'),
   t('preguntas', 'Preguntas', 'Preguntas (responder)'),
   t('publicaciones', 'Publicaciones', 'Publicaciones (todas, lo que preguntan, Full y SKU)'),
+  t('reclamos', 'Reclamos', null), // 6/12: se ve con el permiso Etiquetas → Reclamos (ver ML_SECTIONS)
   t('mercado', 'Mercado', 'Mercado (competencia y tendencias)'), // rótulo = clave guardada: no cambiar
   t('dinero', 'Publicidad'),
 ];

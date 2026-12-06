@@ -27,7 +27,8 @@ function memoryStore({ pendingMissing = false, pending = [], accounts = [] } = {
       if (table === 'ml_questions_pending') {
         const id = path.match(/[?&]id=eq\.(\d+)/)?.[1];
         const seller = path.match(/seller_id=eq\.(\d+)/)?.[1];
-        return tables.ml_questions_pending.filter((row) => (!id || row.id === id) && (!seller || row.seller_id === seller) && (path.includes('status=eq.pendiente') ? row.status === 'pendiente' : true));
+        const before = path.match(/asked_at=lt\.([^&]+)/)?.[1];
+        return tables.ml_questions_pending.filter((row) => (!id || row.id === id) && (!seller || row.seller_id === seller) && (path.includes('status=eq.pendiente') ? row.status === 'pendiente' : true) && (!before || String(row.asked_at || '') < decodeURIComponent(before)));
       }
       return tables[table] || [];
     },
@@ -207,7 +208,7 @@ test('sincronización: guarda las nuevas y da por respondidas las que ya no est�
   const store = memoryStore({ pending: [{ id: '1', seller_id: '111', status: 'pendiente', question: 'vieja' }, { id: '2', seller_id: '111', status: 'pendiente', question: 'sigue' }] });
   const http = async () => json({ total: 2, questions: [{ id: 2, text: 'sigue', item_id: 'MLA1', status: 'UNANSWERED' }, { id: 3, text: 'nueva', item_id: 'MLA1', status: 'UNANSWERED' }] });
   const result = await syncPendingQuestions({ seller_id: '111' }, 'tok', { http, store, now: () => '2026-12-04T00:00:00Z' });
-  assert.deepEqual(result, { pending: 2, closed: 1, complete: true });
+  assert.deepEqual(result, { pending: 2, closed: 1, complete: true, rechecked: 0 });
   const byId = Object.fromEntries(store.tables.ml_questions_pending.map((row) => [row.id, row]));
   assert.equal(byId['1'].status, 'respondida');
   assert.equal(byId['1'].answered_via, 'ml');
@@ -291,7 +292,7 @@ test('pantalla: lista las pendientes, sugiere con Poli, avisa contacto y al resp
   }
 });
 
-test('servidor: si nunca se releyó (o hace más de 15 min), «list» trae las pendientes de ML antes de mostrar', async () => {
+test('servidor: si nunca se releyó (o hace más de 3 min), «list» trae las pendientes de ML antes de mostrar', async () => {
   const store = memoryStore({ accounts: ACCOUNTS });
   const http = async (url) => {
     if (url.includes('/questions/search?seller_id=111')) return json({ total: 1, questions: [{ id: 7001, text: '¿Viene con pistola?', item_id: 'MLA1', status: 'UNANSWERED', date_created: '2026-12-04T09:00:00Z' }] });
@@ -304,10 +305,10 @@ test('servidor: si nunca se releyó (o hace más de 15 min), «list» trae las p
   assert.equal(store.tables.crm_system_status.find((row) => row.key === SYNC_KEY)?.last_run_at, '2026-12-04T15:00:00Z');
   let calls = 0;
   const counting = async (url) => { calls += 1; return http(url); };
-  await mlQuestionsAdmin({ body: { op: 'list' } }, ENV, counting, { authenticate: brenda, scope: comercial, store, now: () => '2026-12-04T15:05:00Z' });
+  await mlQuestionsAdmin({ body: { op: 'list' } }, ENV, counting, { authenticate: brenda, scope: comercial, store, now: () => '2026-12-04T15:02:00Z' });
   assert.equal(calls, 0, 'reciente: lee solo de la tabla');
   await mlQuestionsAdmin({ body: { op: 'list' } }, ENV, counting, { authenticate: brenda, scope: comercial, store, now: () => '2026-12-04T15:20:00Z' });
-  assert.ok(calls > 0, 'más de 15 min: relee');
+  assert.ok(calls > 0, 'más de 3 min: relee');
 });
 
 test('pantalla: link a la publicación (permalink o armado con el MLA), nunca a otra página', () => {
@@ -315,4 +316,41 @@ test('pantalla: link a la publicación (permalink o armado con el MLA), nunca a 
   assert.equal(listingUrl(undefined, 'MLA123'), 'https://articulo.mercadolibre.com.ar/MLA-123');
   assert.equal(listingUrl({ permalink: 'https://malo.com/MLA-1' }, 'MLA9'), 'https://articulo.mercadolibre.com.ar/MLA-9');
   assert.equal(listingUrl({}, ''), '');
+});
+
+
+test('6/12 preguntas viejas: las de más de 24 h se releen una por una; respondidas, borradas o sacadas de la publicación dejan de estar pendientes', async () => {
+  const { recheckOldPending } = await import('../lib/ml-questions-sync.mjs');
+  const old = (id) => ({ id, seller_id: '111', status: 'pendiente', question: 'q', asked_at: '2026-09-29T00:25:12Z' });
+  const store = memoryStore({ pending: [old('13666448096'), old('13666448097'), old('13666448098'), old('13666448099'), { ...old('13666448100'), asked_at: '2026-12-04T10:00:00Z' }] });
+  const asked = [];
+  const http = async (url) => {
+    asked.push(url);
+    const id = url.match(/questions\/(\d+)/)[1];
+    if (id === '13666448096') return json({ id, text: 'q', status: 'ANSWERED', answer: { text: 'Sí, rinde.', date_created: '2026-10-01T00:00:00Z' } });
+    if (id === '13666448097') return json({}, 404);
+    if (id === '13666448098') return json({ id, text: 'q', status: 'UNANSWERED', deleted_from_listing: true });
+    return json({ id, text: 'q', status: 'UNANSWERED' });
+  };
+  const result = await recheckOldPending({ seller_id: '111' }, 'tok', { http, store, now: () => '2026-12-04T15:00:00Z' });
+  assert.equal(result.checked, 4, 'la de hace 5 h no se relee');
+  assert.equal(result.closed, 3);
+  const byId = Object.fromEntries(store.tables.ml_questions_pending.map((row) => [row.id, row.status]));
+  assert.deepEqual(byId, { 13666448096: 'respondida', 13666448097: 'cerrada', 13666448098: 'cerrada', 13666448099: 'pendiente', 13666448100: 'pendiente' });
+  assert.ok(asked.every((url) => url.includes('api_version=4')));
+});
+
+test('6/12 pendingRow: sacada de la publicación o retenida = cerrada; aviso de solo lectura con los pasos', async () => {
+  const { pendingRow, readOnlyNotice, isVeryOld } = await import('../src/ml-question-rules.mjs');
+  assert.equal(pendingRow({ id: 1, text: 'x', status: 'UNANSWERED' }, '1').status, 'pendiente');
+  assert.equal(pendingRow({ id: 1, text: 'x', status: 'UNANSWERED', deleted_from_listing: true }, '1').status, 'cerrada');
+  assert.equal(pendingRow({ id: 1, text: 'x', status: 'UNANSWERED', hold: true }, '1').status, 'cerrada');
+  assert.equal(readOnlyNotice({ 1: { answer: true } }), null);
+  const all = readOnlyNotice({ 1: { answer: false }, 2: { answer: false } }, { 1: 'POLIPLAST SRL' });
+  assert.equal(all.all, true);
+  assert.match(all.steps.join(' '), /Comunicación pre y post venta/);
+  assert.match(all.steps.join(' '), /reconectá/);
+  assert.equal(readOnlyNotice({ 1: { answer: false }, 2: { answer: true } }, { 1: 'POLIPLAST SRL' }).accounts[0], 'POLIPLAST SRL');
+  assert.ok(isVeryOld('2026-09-29T00:00:00Z', Date.parse('2026-12-06T00:00:00Z')));
+  assert.ok(!isVeryOld('2026-12-01T00:00:00Z', Date.parse('2026-12-06T00:00:00Z')));
 });

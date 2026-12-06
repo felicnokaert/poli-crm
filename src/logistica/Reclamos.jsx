@@ -4,8 +4,9 @@ import { adminFetch } from '../admin-api.mjs';
 import { usePaged, Pager } from '../Pager.jsx';
 import { getPersona } from './identidad.js';
 import { nombreOperario } from './operarios.mjs';
-import { diagnosticar, mesesDe, nombreCausa, nombreResponsable } from './reclamos-causas.mjs';
-import { ReclamosPorPublicacion } from './ReclamosPorPublicacion.jsx';
+import { diagnosticar, mesesDe, nombreCausa, nombreResponsable, porCausa, porPublicacion, porResponsable } from './reclamos-causas.mjs';
+import './dosificado.css';
+import './etiquetas.css';
 import { CATEGORIAS, ESTADOS, MOTIVOS_REALES, cambioInterno, filtrarReclamos, preparadoresDeReclamos, resumenReclamos, textoParaComercial } from './reclamos.mjs';
 
 /* «Pedidos con problemas» (02/12, Felipe vía orquestador): reclamos de Mercado Libre de las 6 cuentas, vinculados con el
@@ -16,8 +17,11 @@ const fecha = (v) => (v ? new Date(v).toLocaleDateString('es-AR', { day: '2-digi
 const hhmm = (v) => (v ? new Date(v).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Argentina/Buenos_Aires' }) : '');
 const COLUMNAS = 'claim_id,cuenta,tipo,etapa,estado_ml,order_id,shipment_id,motivo_codigo,motivo_cliente,categoria,resumen,lineas,fecha,preparo,preparado_at,deposito,motivo_real,nota,estado,revisado_por,revisado_at,synced_at';
 
-export default function Reclamos({ avisar = () => {} }) {
-  const [filas, setFilas] = useState(null);
+/* 6/12 (Felipe): «Casos por publicación» se unificó acá: son los mismos casos agrupados. Arriba, las publicaciones con más
+   casos (un toque filtra la lista) y un selector «Publicación». La pantalla vive en Mercado Libre → Reclamos y, para quien no
+   ve Mercado Libre (Jefe de depósito), sigue en Etiquetas → Reclamos. */
+export default function Reclamos({ avisar = () => {}, seller = '', cuentas = {}, datos = null }) {
+  const [filas, setFilas] = useState(datos);
   const [error, setError] = useState('');
   const [actualizando, setActualizando] = useState(false);
   const [filtro, setFiltro] = useState({ vista: 'preparacion', estado: '', q: '', preparo: '' });
@@ -25,17 +29,19 @@ export default function Reclamos({ avisar = () => {} }) {
   const [cargando, setCargando] = useState(false);
   const [manual, setManual] = useState({ envio: '', que: '' });
   const [enviandoManual, setEnviandoManual] = useState(false);
-  // 02/12 (Gerencia): «Casos» o «Por publicación», y el mes
-  const [modo, setModo] = useState('casos');
   const [mes, setMes] = useState('');
+  const [pub, setPub] = useState('');
+  const [causa, setCausa] = useState('');
+  const [resp, setResp] = useState('');
 
   const cargar = useCallback(async () => {
+    if (datos) return; // pruebas: filas dadas
     if (!crmDb?.from) { setError('Reclamos necesita estar conectado.'); setFilas([]); return; }
     const desde = new Date(Date.now() - 185 * 86400000).toISOString();
     const { data, error: e } = await crmDb.from('ml_reclamos').select(COLUMNAS).gte('fecha', desde).order('fecha', { ascending: false }).limit(1500);
     if (e) { setError(/ml_reclamos|schema cache|does not exist/i.test(e.message || '') ? 'Falta crear la tabla de reclamos en la base (lo aprueba Felipe).' : e.message); setFilas([]); return; }
     setError(''); setFilas((data || []).map((r) => ({ ...r, preparo: r.preparo ? nombreOperario(r.preparo) : r.preparo })));
-  }, []);
+  }, [datos]);
   useEffect(() => { cargar(); }, [cargar]);
 
   const actualizar = async () => {
@@ -80,13 +86,28 @@ export default function Reclamos({ avisar = () => {} }) {
     avisar('Guardado.'); return true;
   };
 
-  const delMes = useMemo(() => (mes ? (filas || []).filter((r) => String(r.fecha || '').slice(0, 7) === mes) : (filas || [])), [filas, mes]);
-  const lista = useMemo(() => filtrarReclamos(delMes, filtro), [delMes, filtro]);
+  // La cuenta elegida arriba en Mercado Libre (por apodo: ml_reclamos guarda el apodo en «cuenta»).
+  const cuenta = seller ? String(cuentas[seller] || '') : '';
+  const delMes = useMemo(() => (filas || []).filter((r) => (!mes || String(r.fecha || '').slice(0, 7) === mes) && (!cuenta || r.cuenta === cuenta)), [filas, mes, cuenta]);
+  const publicaciones = useMemo(() => porPublicacion(delMes), [delMes]);
+  const grupo = useMemo(() => publicaciones.find((g) => (g.item_id || g.sku || g.titulo) === pub) || null, [publicaciones, pub]);
+  const lista = useMemo(() => {
+    const libre = grupo || causa || resp;
+    let base = filtrarReclamos(delMes, libre ? { ...filtro, vista: 'todos' } : filtro);
+    if (causa || resp) base = base.filter((r) => { const d = diagnosticar(r); return (!causa || d.causa === causa) && (!resp || d.responsable === resp); });
+    if (!grupo) return base;
+    const ids = new Set(grupo.casos.map(({ r }) => r.claim_id));
+    return base.filter((r) => ids.has(r.claim_id));
+  }, [delMes, filtro, grupo, causa, resp]);
+  // «De quién fue» y la causa (lo que antes estaba solo en «Por publicación»): un toque filtra, otro apaga.
+  const causas = useMemo(() => porCausa(delMes), [delMes]);
+  const responsables = useMemo(() => porResponsable(delMes), [delMes]);
   const meses = useMemo(() => mesesDe(filas || []), [filas]);
 
   const res = useMemo(() => resumenReclamos(filas || []), [filas]);
   const quienes = useMemo(() => preparadoresDeReclamos(filas || []), [filas]);
-  const paged = usePaged(lista, 20, JSON.stringify(filtro) + mes);
+  const paged = usePaged(lista, 20, JSON.stringify(filtro) + mes + pub + cuenta + causa + resp);
+  const masCasos = publicaciones.filter((g) => g.total >= 2).slice(0, 5);
 
   const ultima = (filas || []).reduce((m, f) => (f.synced_at && f.synced_at > m ? f.synced_at : m), '');
 
@@ -120,15 +141,31 @@ export default function Reclamos({ avisar = () => {} }) {
         ) : null}
         {error ? <div className="form-notice" role="alert">{error}</div> : null}
         <div className="rec-filtros">
-          <div className="segmented" role="group" aria-label="Cómo ver">
-            {[['casos', 'Casos'], ['publicaciones', 'Por publicación (Gerencia)']].map(([id, t]) => <button type="button" key={id} aria-pressed={modo === id} className={modo === id ? 'selected' : ''} onClick={() => setModo(id)}>{t}</button>)}
-          </div>
           <select className="dz-inp" aria-label="Mes" value={mes} onChange={(e) => setMes(e.target.value)}>
             <option value="">Últimos 6 meses</option>
             {meses.map((m) => <option key={m} value={m}>{new Date(`${m}-15T12:00:00Z`).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' })}</option>)}
           </select>
+          <select className="dz-inp" aria-label="Publicación" value={pub} onChange={(e) => setPub(e.target.value)}>
+            <option value="">Todas las publicaciones</option>
+            {publicaciones.map((g) => { const k = g.item_id || g.sku || g.titulo; return <option key={k} value={k}>{`${(g.titulo || g.sku || 'Sin título').slice(0, 60)} (${g.total})`}</option>; })}
+          </select>
         </div>
-        {modo === 'casos' && filas && filas.length ? (
+        {responsables.length ? <div className="rec-causas" role="group" aria-label="Filtrar por de quién fue"><span className="dz-muted">De quién fue:</span>{responsables.map(([id, t, n]) => <button type="button" key={id} className={`rec-causa rec-filtro r-${id}${resp === id ? ' is-on' : ''}`} aria-pressed={resp === id} onClick={() => setResp(resp === id ? '' : id)}>{t} <b>{n}</b></button>)}</div> : null}
+        {causas.length ? <div className="rec-causas" role="group" aria-label="Filtrar por causa"><span className="dz-muted">Causa:</span>{causas.map(([id, t, n]) => <button type="button" key={id} className={`rec-causa rec-filtro c-${id}${causa === id ? ' is-on' : ''}`} aria-pressed={causa === id} onClick={() => setCausa(causa === id ? '' : id)}>{t} <b>{n}</b></button>)}</div> : null}
+        {masCasos.length && !grupo ? (
+          <div className="rec-causas rec-mas-casos" role="group" aria-label="Publicaciones con más casos">
+            <span className="dz-muted">Publicaciones con más casos:</span>
+            {masCasos.map((g) => { const k = g.item_id || g.sku || g.titulo; return <button type="button" key={k} className="rec-causa rec-filtro" onClick={() => setPub(k)}>{(g.titulo || g.sku || 'Sin título').slice(0, 40)} <b>{g.total}</b></button>; })}
+          </div>
+        ) : null}
+        {grupo ? (
+          <div className="rec-filtro-activo small" role="status">
+            <span><b>{grupo.titulo || grupo.sku || 'Sin título'}</b>{grupo.sku ? ` · ${grupo.sku}` : ''} · {grupo.total} {grupo.total === 1 ? 'caso' : 'casos'}{grupo.item_id ? <> · <a href={`https://articulo.mercadolibre.com.ar/${grupo.item_id.replace(/^MLA/, 'MLA-')}`} target="_blank" rel="noopener noreferrer">ver publicación ↗</a></> : null}</span>
+            {grupo.accion ? <span className="rec-hacer"><b>Qué hacer:</b> {grupo.accion}</span> : null}
+            <button type="button" className="ghost small" onClick={() => setPub('')}>Ver todas</button>
+          </div>
+        ) : null}
+        {filas && filas.length ? (
           <div className="rec-resumen">
             <span><b>{res.preparacion}</b> posibles errores de preparación</span>
             <span><b>{res.sinRevisar}</b> sin revisar</span>
@@ -137,7 +174,7 @@ export default function Reclamos({ avisar = () => {} }) {
             {res.porMotivo.length ? <span className="rec-quien">Motivo real: {res.porMotivo.map(([q, n]) => `${q} ${n}`).join(' · ')}</span> : null}
           </div>
         ) : null}
-        {modo === 'casos' ? <div className="rec-filtros">
+        <div className="rec-filtros">
           <div className="segmented" role="group" aria-label="Qué reclamos">
             {[['preparacion', 'De preparación'], ['todos', 'Todos']].map(([id, t]) => <button type="button" key={id} aria-pressed={filtro.vista === id} className={filtro.vista === id ? 'selected' : ''} onClick={() => setFiltro({ ...filtro, vista: id })}>{t}</button>)}
           </div>
@@ -151,13 +188,12 @@ export default function Reclamos({ avisar = () => {} }) {
             <option value="-">Sin escaneo</option>
           </select>
           <input className="dz-inp" type="search" aria-label="Buscar reclamo" placeholder="Buscar envío, pedido, SKU, producto" value={filtro.q} onChange={(e) => setFiltro({ ...filtro, q: e.target.value })} />
-        </div> : null}
+        </div>
       </div>
-      {modo === 'publicaciones' ? <ReclamosPorPublicacion filas={filas || []} mes={mes} /> : null}
-      {modo !== 'casos' ? null : filas === null ? <div className="dz-muted">Cargando…</div>
-        : !lista.length ? <div className="dz-card dz-muted">{filas.length ? 'No hay reclamos con ese filtro.' : 'Todavía no hay reclamos guardados. Tocá «↻ Actualizar».'}</div>
+      {filas === null ? <div className="dz-muted">Cargando…</div>
+        : !lista.length ? <div className="dz-card dz-muted">{filas.length ? (filtro.vista === 'preparacion' && !grupo ? 'No hay reclamos de preparación con ese filtro. Probá «Todos».' : 'No hay reclamos con ese filtro.') : 'Todavía no hay reclamos guardados. Tocá «↻ Actualizar».'}</div>
           : paged.rows.map((r) => <Reclamo key={r.claim_id} r={r} abierto={abierto === r.claim_id} abrir={() => setAbierto(abierto === r.claim_id ? '' : r.claim_id)} guardar={guardar} avisar={avisar} />)}
-      {modo === 'casos' ? <Pager paged={paged} label="reclamos" /> : null}
+      <Pager paged={paged} label="reclamos" />
     </div>
   );
 }

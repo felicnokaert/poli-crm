@@ -108,7 +108,7 @@ test('Qué ve: un permiso viejo guardado de algo que ya no existe no se muestra 
   assert.equal(isKnownKey('sales.mostrador'), true);
   assert.equal(isKnownKey('rrhh.fichero'), true);
   assert.equal(isKnownKey('fichero'), true, 'tilde viejo del Fichero (hasta la migración)');
-  assert.equal(isKnownKey('clients.directorio-e-importar'), true, 'Clientes → Directorio e importar sigue existiendo');
+  assert.equal(isKnownKey('clients.diferencias-con-contabilium'), true, '06/12: Directorio e importar se sacó; queda «Diferencias con Contabilium»');
 });
 
 test('Mostrador: en «Qué ve» por persona (clave sales.mostrador, la que mira la base); de fábrica Ezequiel y los administradores', () => {

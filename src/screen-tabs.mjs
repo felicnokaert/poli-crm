@@ -28,7 +28,7 @@ export const SALES_TABS = [t('mias', 'Mis ventas'), t('embudo', 'Embudo'), t('re
 export const TASKS_TABS = [t('tareas', 'Tareas'), t('rutina', 'Rutina', 'Rutina / Cierre del día'), t('calendario', 'Calendario'), t('automatizaciones', 'Automatizaciones')];
 export const AUTOMATION_TABS = [t('mesa', 'Mesa de agentes', null), t('ideas', 'Ideas', null)];
 
-export const CLIENTS_TABS = [t('empresas', 'Empresas'), t('contactos', 'Personas de contacto'), t('sinmail', 'Sin mail'), t('directorio', 'Directorio e importar')];
+export const CLIENTS_TABS = [t('empresas', 'Empresas'), t('contactos', 'Personas de contacto'), t('sinmail', 'Sin mail'), t('directorio', 'Diferencias con Contabilium')];
 export const MAP_TABS = [t('aplicadores', 'Aplicadores (RAPYP)'), t('ventas', 'Ventas (sin aplicadores)', 'Ventas (sin aplicadores)', 'ventas'), t('prospectos', 'Prospectos')];
 
 // Prospección: 4 grupos y sus partes (1/12).

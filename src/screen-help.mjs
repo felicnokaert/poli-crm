@@ -54,7 +54,7 @@ export const SCREEN_HELP = {
       Empresas: T('La lista de empresas con filtros y la columna Salud (puntaje 0 a 100 en verde, amarillo o rojo).', 'Encontrar un cliente y abrir su ficha; ver quién está bajando.', ['Buscá por nombre, CUIT o teléfono.', 'Filtro «Salud del cliente»: rojo, amarillo, verde o «Grandes que bajan» (el peor primero).', 'Tocá la empresa para abrir la ficha con el porqué.']),
       'Personas de contacto': T('Las personas de cada empresa (nombre, teléfono, mail, cargo).', 'Encontrar a quién llamar sin abrir cada ficha.', ['Buscá por nombre o empresa.', 'Tocá una persona para ir a su empresa.']),
       'Sin mail': T('Clientes que compraron y no tienen mail cargado, agrupados por vendedor.', 'Completar los mails para poder mandar recibos y avisos.', ['Elegí el vendedor.', 'Copiá el pedido de mail o cargalo en la ficha.']),
-      'Directorio e importar': T('El directorio compartido, importar/exportar clientes en CSV y las diferencias con Contabilium.', 'Traer empresas del directorio y ordenar los datos.', ['Traé el directorio que publica Felipe.', 'Importá un CSV con vista previa.', 'En «Clientes de Contabilium» elegí qué dato vale cuando no coinciden.']),
+      'Diferencias con Contabilium': T('Los datos fiscales de cada cliente que no coinciden entre la app y su ficha de Contabilium, y los teléfonos y mails que faltan cargar allá.', 'Que la ficha del cliente diga lo mismo en la app y en Contabilium.', ['Mirá cada diferencia campo por campo.', 'Elegí «Usar el de Contabilium» o «Dejar el de la app».', 'Copiá o descargá «Para cargar en Contabilium».']),
     },
   },
   map: {

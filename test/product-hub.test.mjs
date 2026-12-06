@@ -126,3 +126,9 @@ test('ficha por SKU: precio y costo de Contabilium, combo con lo que trae (sin e
   assert.equal(usd.contabilium.ars, 36723);
   assert.equal(usd.contabilium.usd, 22.53, 'regla de Felipe: pesos ÷ dólar BNA, en USD');
 });
+
+test('productos: sin foto propia muestra la de Mercado Libre aunque la miniatura venga con http:// (06/12)', () => {
+  const rows = buildProductHub({ items: [{ id: 'MLA1', seller_id: 1, title: 'EASYSPRAY', status: 'active', price: 100, sku: 'PS-810ML-1', thumbnail: 'http://http2.mlstatic.com/D_1.jpg', picture_url: '' }] });
+  const row = rows.find((r) => r.sku === 'PS-810ML-1');
+  assert.equal(row.photo, 'https://http2.mlstatic.com/D_1.jpg');
+});

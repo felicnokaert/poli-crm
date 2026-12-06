@@ -64,7 +64,7 @@ export function mlListing(item, { economics, health, catalog, nickname, question
     account: nickname || String(item.seller_id || ''),
     title: item.title || '',
     permalink: item.permalink || '',
-    thumbnail: item.thumbnail || '',
+    thumbnail: String(item.thumbnail || '').replace(/^http:\/\//, 'https://'),
     picture: /^https:\/\//.test(item.picture_url || '') ? item.picture_url : '',
     status: item.status,
     type: item.listing_type || '',
@@ -203,10 +203,12 @@ function finishRow(row) {
   row.ml.sort((a, b) => b.units30 - a.units30 || b.sold - a.sold);
   const main = row.ml[0] || null;
   row.name = row.name || main?.title || row.shopify[0]?.title || row.sku;
-  row.photo = row.photo || main?.thumbnail || '';
   // La foto de ML que se podría usar: la grande de la publicación que más vende (o su miniatura).
   const source = row.ml.find((listing) => listing.picture || /^https:\/\//.test(listing.thumbnail || ''));
   row.mlPhoto = source ? { url: source.picture || source.thumbnail, itemId: source.id } : null;
+  // 06/12 (Felipe: «dice sin foto pero la publicación la tiene»): sin foto propia se muestra la de ML (las miniaturas
+  // venían con http:// y la ficha solo dibuja https://).
+  row.photo = row.photo || row.mlPhoto?.url || '';
   row.catalogPhoto = row.catalogPhoto || '';
   row.photoReview = Boolean(row.photoReview);
   row.units30 = row.ml.reduce((sum, listing) => sum + listing.units30, 0);

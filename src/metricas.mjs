@@ -137,6 +137,19 @@ export const KPI_GROUPS = {
   ] },
 };
 
+/** Umbrales que YA figuran en las definiciones (TACoS < 17 %; días de stock: < 15 reponer, > 180 frenar compras).
+ * Devuelve 'bien' | 'atencion' | 'mal' o null (sin objetivo definido o sin valor): solo es para mostrar, no cambia ningún cálculo. */
+export const KPI_TARGETS = {
+  tacos: (n) => (n < 17 ? 'bien' : 'mal'),
+  dias_stock: (n) => (n < 15 ? 'mal' : n > 180 ? 'atencion' : 'bien'),
+};
+export function kpiStatus(id, value) {
+  const rule = KPI_TARGETS[id];
+  const n = value?.valor;
+  if (!rule || n == null || !Number.isFinite(Number(n))) return null;
+  return rule(Number(n));
+}
+
 /** Qué grupos de métricas ve cada área de la mesa chica (el CEO ve los de la empresa). */
 export const AREA_KPI_GROUPS = {
   lider: ['ventas', 'canales', 'finanzas', 'produccion'],

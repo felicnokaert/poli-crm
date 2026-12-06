@@ -5738,3 +5738,22 @@ main .recibos-bandeja .billetes-btn, .billetes-btn { min-width: 48px; width: 48p
   .academia-ml-progress { width: 100%; min-width: 0; }
   .academia-ml-actions .secondary { flex: 1 1 100%; }
 }
+
+/* Planilla de cajas (06/12) */
+.planilla-tabla .num { text-align: right; white-space: nowrap; }
+.planilla-fila { cursor: pointer; }
+.planilla-mal { color: var(--color-danger-text, #c62828); font-weight: 700; }
+.planilla-estado { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: #e8e8e8; }
+.planilla-cerrado { background: #dff3e4; color: #1b5e20; }
+.planilla-parcial, .planilla-sin-cerrar { background: #fdebd0; color: #8a4b08; }
+.planilla-detalle { display: flex; flex-wrap: wrap; gap: 16px; padding: 6px 0; }
+.planilla-bloque { flex: 1 1 260px; min-width: 0; }
+.planilla-bloque h4 { margin: 0 0 4px; }
+.planilla-totales { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--color-border, #ddd); border-radius: 10px; }
+.planilla-aviso { color: #8a4b08; }
+@media (max-width: 760px) {
+  .planilla-tabla thead { display: none; }
+  .planilla-tabla tr.planilla-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; padding: 8px 0; }
+  .planilla-tabla tr.planilla-fila td { display: block; border: 0; padding: 2px 0; text-align: left !important; }
+  .planilla-tabla td[data-label]::before { content: attr(data-label) ": "; color: var(--color-text-gray, #6b6c70); font-size: 12px; }
+}

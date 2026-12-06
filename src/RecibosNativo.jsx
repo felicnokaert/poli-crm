@@ -17,6 +17,7 @@ const CobrosCambio = lazy(() => import("./CobrosCambio.jsx"));
 const CobrosCajas = lazy(() => import("./CobrosCajas.jsx").then((m) => ({ default: m.CobrosCajas })));
 const CobrosSalidas = lazy(() => import("./CobrosCajas.jsx").then((m) => ({ default: m.CobrosSalidas })));
 const CobrosCierre = lazy(() => import("./CobrosCajas.jsx").then((m) => ({ default: m.CobrosCierre })));
+const CobrosPlanilla = lazy(() => import("./PlanillaCajas.jsx"));
 const CobrosConciliacion = lazy(() => import("./CobrosConciliacion.jsx").then((m) => ({ default: m.CobrosConciliacion })));
 const CobrosDiario = lazy(() => import("./CobrosConciliacion.jsx").then((m) => ({ default: m.CobrosDiario })));
 const CobrosCuentas = lazy(() => import("./CobrosDatos.jsx").then((m) => ({ default: m.CobrosCuentas })));
@@ -41,7 +42,7 @@ const FaltaAlgo = extra("FaltaAlgo");
 
 const TAB_VIEWS = {
   bandeja: RecibosBandeja, cobranzas: CobrosCobranzas, recibos: CobrosRecibos, cheques: CobrosCheques, cajas: CobrosCajas, salidas: CobrosSalidas,
-  cierre: CobrosCierre, terceros: CobrosTerceros, cambio: CobrosCambio, conciliacion: CobrosConciliacion, diario: CobrosDiario, cuentas: CobrosCuentas, clientes: CobrosClientes,
+  cierre: CobrosCierre, planilla: CobrosPlanilla, terceros: CobrosTerceros, cambio: CobrosCambio, conciliacion: CobrosConciliacion, diario: CobrosDiario, cuentas: CobrosCuentas, clientes: CobrosClientes,
   hoy: CobrosHoy, entrenamiento: CobrosEntrenamiento, enlaces: CobrosEnlaces, diagnostico: CobrosDiagnostico,
 };
 const FORMS = { transferencia: "Transferencia", efectivo: "Efectivo", cheque: "Cheque", echeq: "E-cheq", deposito: "Depósito", retencion: "Retenciones", tarjeta: "Tarjeta", mercadopago: "Mercado Pago" };

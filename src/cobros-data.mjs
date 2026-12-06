@@ -4,6 +4,8 @@ import {
   DATE, arToday, arqueo, borrable, cajaDesde, estadosDeFiltro, movimientoAcreditacion, movimientoManual, paseEntreCajas, r2, repartirEntregaSercob, sumarDias, transicionCheque,
 } from './cobros-logic.mjs';
 import { medioDePago } from './cheque-format.mjs';
+import { esCajaMostrador } from './cierre-mostrador.mjs';
+import { diasDelRango } from './planilla-cajas.mjs';
 
 export const fail = (error) => { if (error) throw Object.assign(new Error(error.message || String(error)), { code: error.code || '' }); };
 /** La base todavía no tiene la columna o la tabla de una migración sin aplicar. */
@@ -602,4 +604,29 @@ export async function guardarContactoCliente(db, clienteId, { emails = [], telef
   fail((await db.from('clientes').update(cambios).eq('id', clienteId)).error);
   await auditar(db, user, 'clientes', clienteId, 'contacto', { emails: emails.length, telefonos: telefonos.length });
   return { ok: true };
+}
+
+/**
+ * Planilla de cajas (06/12): cierres del rango y, solo para los dias con cajas del Mostrador sin cerrar, el saldo del sistema
+ * de ese dia (saldos_cajas_al). Maximo 31 dias por consulta (lo recorta acotarRango).
+ */
+export async function datosPlanilla(db, desde, hasta, cajas) {
+  const CAMPOS = 'caja_id,fecha,saldo_sistema,saldo_contado,diferencia,cerrado_por,cerrado_at';
+  let res = await db.from('cierres_caja').select(`${CAMPOS},billetes`).gte('fecha', desde).lte('fecha', hasta).limit(2000);
+  if (faltaMigracion(res.error)) res = await db.from('cierres_caja').select(CAMPOS).gte('fecha', desde).lte('fecha', hasta).limit(2000);
+  fail(res.error);
+  const cierres = res.data || [];
+  const ids = (cajas || []).filter(esCajaMostrador).map((c) => c.id);
+  const cerradasPor = new Map();
+  for (const c of cierres) { const s = cerradasPor.get(c.fecha) || new Set(); s.add(c.caja_id); cerradasPor.set(c.fecha, s); }
+  const faltan = diasDelRango(desde, hasta, new Set(cerradasPor.keys())).filter((f) => ids.some((id) => !cerradasPor.get(f)?.has(id)));
+  const saldosPorDia = {};
+  for (let i = 0; i < faltan.length; i += 6) {
+    await Promise.all(faltan.slice(i, i + 6).map(async (fecha) => {
+      const { data, error } = await db.rpc('saldos_cajas_al', { p_fecha: fecha });
+      fail(error);
+      saldosPorDia[fecha] = (data || []).map((s) => ({ ...s, apertura: Number(s.apertura), entradas: Number(s.entradas), salidas: Number(s.salidas), cierre: Number(s.cierre) }));
+    }));
+  }
+  return { cierres, saldosPorDia };
 }

@@ -5928,3 +5928,83 @@ main small { font-size: max(12px, 0.8em); }
   .stock-foto-fondo { align-items: flex-end; padding: 0; }
   .stock-foto-dialog { width: 100%; max-height: 88vh; border-radius: 16px 16px 0 0; }
 }
+
+/* 6/12 (Felipe): Clientes → Empresas con sus personas de contacto adentro. */
+.client-item { border-bottom: 1px solid var(--color-border-light); }
+.client-item .client-row { border-bottom: 0; }
+.client-item.is-open { background: var(--color-bg-soft); }
+.client-people-toggle { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 6px 48px; padding: 4px 10px; border: 1px solid var(--color-border-light); border-radius: var(--radius-pill); background: var(--color-white); color: var(--color-text-mid); font-size: var(--fs-xs); font-weight: 700; cursor: pointer; min-height: 32px; }
+.client-people-toggle:hover { border-color: var(--color-border-alt); }
+.client-people { margin: 0 8px 10px 48px; display: grid; gap: 8px; }
+.people-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.people-card { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--color-border-light); border-radius: var(--radius-md); background: var(--color-white); min-width: 0; }
+.people-card.is-match { border-color: var(--brand-red); box-shadow: 0 0 0 2px var(--color-danger-bg); }
+.people-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.people-head strong { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.people-role { padding: 1px 8px; border-radius: var(--radius-pill); background: var(--color-panel-bg); color: var(--color-text-mid); font-size: var(--fs-xs); font-weight: 600; }
+.people-primary { padding: 1px 8px; border-radius: var(--radius-pill); background: var(--color-success-bg); color: var(--color-success); font-size: var(--fs-xs); font-weight: 700; }
+.people-ways { display: flex; flex-wrap: wrap; gap: 6px 12px; min-width: 0; }
+.people-card a.people-way, .people-way { display: inline-flex; align-items: center; gap: 4px; color: var(--color-text-body); font-size: var(--fs-xs); text-decoration: none; overflow-wrap: anywhere; min-height: 28px; }
+.people-way:hover { text-decoration: underline; }
+.people-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.people-actions button { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); padding: 5px 9px; min-height: 32px; }
+.people-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 10px 12px; border: 1px dashed var(--color-border-alt); border-radius: var(--radius-md); background: var(--color-white); }
+.people-form input { min-width: 0; }
+.people-form-error, .people-form-actions { grid-column: 1 / -1; margin: 0; }
+.people-form-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.people-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.people-footer .secondary { display: inline-flex; align-items: center; gap: 4px; }
+@media (max-width: 760px) {
+  .client-people-toggle { margin-left: 46px; }
+  .client-people { margin: 0 4px 10px; }
+  .people-list, .people-form { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* 6/12 (Felipe): Ventas → Mis ventas más claro, y la carga manual dentro de Mis ventas. */
+.my-sales-upload { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.my-sales-upload > .form-notice, .my-sales-upload > .form-warning, .my-sales-upload > .bulk-import { flex-basis: 100%; }
+.my-sales-upload-text { display: grid; gap: 2px; min-width: 0; flex: 1 1 260px; }
+.manual-sales-toggle { padding: 0; }
+.manual-sales-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; width: 100%; padding: 12px 16px; border: 0; background: transparent; color: var(--color-text-dark); font-weight: 700; text-align: left; cursor: pointer; min-height: 44px; }
+.ms-filters { margin: 0; }
+.ms-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 6px 0 10px; }
+.ms-kpi { display: grid; gap: 4px; align-content: start; padding: 14px 16px; border: 1px solid var(--color-border-light); border-radius: var(--radius-md); background: var(--color-white); min-width: 0; }
+.ms-kpi > span { font-size: var(--fs-xs); font-weight: 700; color: var(--color-text-gray); text-transform: uppercase; letter-spacing: .03em; }
+.ms-kpi > strong { font-size: var(--fs-2xl); line-height: 1.1; color: var(--color-text-dark); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ms-delta { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 3px; font-weight: 700; font-size: var(--fs-xs); }
+.ms-delta.is-up { color: var(--color-success); }
+.ms-delta.is-down { color: var(--color-danger-text); }
+.ms-delta.is-same, .ms-delta.is-new { color: var(--color-text-gray); }
+.ms-delta-diff { font-weight: 600; opacity: .85; }
+.ms-chart { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: 10px; height: 190px; padding: 6px 2px 0; }
+.ms-chart-col { display: grid; grid-template-rows: 18px 1fr auto; gap: 4px; height: 100%; min-width: 0; text-align: center; }
+.ms-chart-value { font-size: var(--fs-xs); font-weight: 700; color: var(--color-text-mid); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.ms-chart-track { display: flex; align-items: flex-end; justify-content: center; min-height: 0; border-bottom: 1px solid var(--color-border-light); }
+.ms-chart-track i { display: block; width: min(46px, 70%); border-radius: 6px 6px 2px 2px; background: var(--color-border-alt); transition: height .3s ease; }
+.ms-chart-col.is-selected .ms-chart-track i { background: var(--brand-red); }
+.ms-chart-col.is-selected .ms-chart-value { color: var(--color-text-dark); }
+.ms-chart-label { font-size: var(--fs-xs); color: var(--color-text-gray); text-transform: capitalize; }
+.ms-views { width: fit-content; max-width: 100%; overflow-x: auto; margin-bottom: 12px; }
+.ms-views button { white-space: nowrap; }
+.billing-filters .ms-chips, .ms-chips { flex-wrap: wrap; overflow: visible; }
+.ms-chips button { white-space: nowrap; }
+.ms-share { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-width: 720px; }
+.ms-share li { display: grid; gap: 3px; }
+.ms-share-line { display: flex; justify-content: space-between; gap: 10px; font-size: var(--fs-sm); }
+.ms-share-line span { min-width: 0; overflow-wrap: anywhere; }
+.ms-share-track { height: 8px; border-radius: var(--radius-pill); background: var(--color-panel-bg); overflow: hidden; }
+.ms-share-track i { display: block; height: 100%; border-radius: inherit; background: var(--brand-red); }
+.ms-tag { margin-left: 6px; padding: 1px 7px; border-radius: var(--radius-pill); font-size: var(--fs-xs); font-weight: 700; }
+.ms-tag.is-new { background: var(--color-success-bg); color: var(--color-success); }
+.ms-tag.is-gone { background: var(--color-danger-bg); color: var(--color-danger-text); }
+.ms-table td.ms-down { color: var(--color-danger-text); }
+.ms-table td.ms-up { color: var(--color-success); }
+@media (prefers-reduced-motion: reduce) { .ms-chart-track i { transition: none; } }
+@media (max-width: 900px) { .ms-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .ms-kpi { padding: 10px 12px; }
+  .ms-kpi > strong { font-size: var(--fs-lg); }
+  .ms-chart { height: 150px; gap: 6px; }
+  .my-sales-upload .panel-head-actions { width: 100%; }
+  .my-sales-upload .panel-head-actions button { flex: 1 1 auto; }
+}

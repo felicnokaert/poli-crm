@@ -106,7 +106,6 @@ const Sales = lazyNamed(() => import("./Sales"), "default");
 
 const Clients = lazyNamed(() => import("./Clients"), "Clients");
 const Prospeccion = lazyNamed(() => import("./Prospeccion"), "Prospeccion");
-const Contacts = lazyNamed(() => import("./Clients"), "Contacts");
 const ClientEmails = lazyNamed(() => import("./ClientEmails.jsx"), "ClientEmails", { preload: false });
 const ClientsDataTools = lazyNamed(() => import("./ClientsDataTools.jsx"), "ClientsDataTools", { preload: false });
 const WeeklyTargets = lazyNamed(() => import("./WeeklyTargets.jsx"), "WeeklyTargets", { preload: false });
@@ -1298,17 +1297,6 @@ export default function App() {
             />
           </Suspense>
         )}
-        {view === "clients" && shownClientsTab === "contactos" && (
-          <Suspense fallback={<Splash text="Cargando contactos…" />}>
-            <Contacts
-              clients={data.clients}
-              query={query}
-              setQuery={setQuery}
-              searchInputRef={searchInputRef}
-              onOpenClient={setSelectedClientId}
-            />
-          </Suspense>
-        )}
         {view === "clients" && shownClientsTab === "empresas" && (
           <Suspense fallback={<Splash text="Cargando clientes…" />}>
             <Clients
@@ -1324,6 +1312,7 @@ export default function App() {
               onMarkNotDuplicate={markNotDuplicate}
               onPostponeDuplicate={postponeDuplicate}
               onNewClient={openNewCompany}
+              onSaveClient={updateClient}
               health={clientHealth}
             />
           </Suspense>

@@ -49,7 +49,7 @@ describe("Sales.jsx - interacción real", () => {
       }),
     );
     // 4/12: Ventas arranca en «Resumen»; la lista está en la pestaña «Ventas».
-    fireEvent.click(screen.getByRole("tab", { name: "Cargadas a mano" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Mis ventas" })); fireEvent.click(screen.getByRole("button", { name: /Ventas cargadas a mano/ })); // 6/12: la lista vive plegada dentro de «Mis ventas»
     // Antes de filtrar, ambas ventas están visibles (el mes por defecto es
     // el actual y ambas fechas son "hoy").
     assert.ok(screen.getByText("Envases del Sur SA"));
@@ -90,7 +90,7 @@ describe("Sales.jsx - interacción real", () => {
       }),
     );
     // 4/12: Ventas arranca en «Resumen»; la lista está en la pestaña «Ventas».
-    fireEvent.click(screen.getByRole("tab", { name: "Cargadas a mano" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Mis ventas" })); fireEvent.click(screen.getByRole("button", { name: /Ventas cargadas a mano/ })); // 6/12: la lista vive plegada dentro de «Mis ventas»
     const searchInput = screen.getByPlaceholderText("Buscar cliente…");
     fireEvent.change(searchInput, { target: { value: "Foam" } });
 
@@ -128,8 +128,8 @@ describe("Sales.jsx - interacción real", () => {
       }),
     );
 
-    fireEvent.click(screen.getByRole("tab", { name: "Cargadas a mano" })); // 4/12: arranca en «Resumen»
-    fireEvent.click(screen.getByText("Registrar venta"));
+    fireEvent.click(screen.getByRole("tab", { name: "Mis ventas" })); fireEvent.click(screen.getByRole("button", { name: /Ventas cargadas a mano/ })); // 6/12: la lista vive plegada dentro de «Mis ventas» // 4/12: arranca en «Resumen»
+    fireEvent.click(screen.getByText("Cargar sin PDF"));
     assert.ok(screen.getByText("Ingresá el importe neto, sin IVA."), "debería abrirse el modal de venta");
 
     const customerInput = screen.getByPlaceholderText("Razón social o nombre");
@@ -164,8 +164,8 @@ describe("Sales.jsx - interacción real", () => {
       }),
     );
 
-    fireEvent.click(screen.getByRole("tab", { name: "Cargadas a mano" })); // 4/12: arranca en «Resumen»
-    fireEvent.click(screen.getByText("Registrar venta"));
+    fireEvent.click(screen.getByRole("tab", { name: "Mis ventas" })); fireEvent.click(screen.getByRole("button", { name: /Ventas cargadas a mano/ })); // 6/12: la lista vive plegada dentro de «Mis ventas» // 4/12: arranca en «Resumen»
+    fireEvent.click(screen.getByText("Cargar sin PDF"));
     fireEvent.change(screen.getByPlaceholderText("Razón social o nombre"), { target: { value: "Envases del Sur SA" } });
     fireEvent.change(screen.getByLabelText("Número (últimos 5)"), { target: { value: "789" } });
     fireEvent.change(screen.getByLabelText("Importe neto sin IVA"), { target: { value: "5000" } });

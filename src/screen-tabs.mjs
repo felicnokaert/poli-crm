@@ -22,13 +22,15 @@ const t = (id, label, que = label, key = '') => (key ? { id, label, que, key } :
 // 5/12 (testeo de Felipe: «a los comerciales Ventas les sale vacío»): primera pestaña «Mis ventas» = ventas REALES de Contabilium
 // (src/MySales.jsx). Las cargadas a mano siguen en «Cargadas a mano» (misma clave de permiso sales.ventas).
 // 7/12: «Embudo» = presupuestos como oportunidades (src/SalesPipeline.jsx); permiso sales.embudo.
-export const SALES_TABS = [t('mias', 'Mis ventas'), t('embudo', 'Embudo'), t('resumen', 'Resumen'), t('ventas', 'Cargadas a mano', 'Cargadas a mano', 'ventas'), t('deudores', 'Deudores'), t('ajustes', 'Objetivos', 'Objetivos', 'ajustes-de-ventas')];
+// 6/12 (Felipe): sale la pestaña «Cargadas a mano»: la carga manual (PDF o formulario) y su lista están dentro de «Mis ventas».
+export const SALES_TABS = [t('mias', 'Mis ventas'), t('embudo', 'Embudo'), t('resumen', 'Resumen'), t('deudores', 'Deudores'), t('ajustes', 'Objetivos', 'Objetivos', 'ajustes-de-ventas')];
 
 // La segunda pestaña dice «Rutina» para Felipe y «Cierre del día» para el resto: mismo permiso.
 export const TASKS_TABS = [t('tareas', 'Tareas'), t('rutina', 'Rutina', 'Rutina / Cierre del día'), t('calendario', 'Calendario'), t('automatizaciones', 'Automatizaciones')];
 export const AUTOMATION_TABS = [t('mesa', 'Mesa de agentes', null), t('ideas', 'Ideas', null)];
 
-export const CLIENTS_TABS = [t('empresas', 'Empresas'), t('contactos', 'Personas de contacto'), t('sinmail', 'Sin mail'), t('directorio', 'Diferencias con Contabilium')];
+// 6/12 (Felipe): «Personas de contacto» se unificó con «Empresas»: cada empresa muestra sus personas adentro.
+export const CLIENTS_TABS = [t('empresas', 'Empresas'), t('sinmail', 'Sin mail'), t('directorio', 'Diferencias con Contabilium')];
 export const MAP_TABS = [t('aplicadores', 'Aplicadores (RAPYP)'), t('ventas', 'Ventas (sin aplicadores)', 'Ventas (sin aplicadores)', 'ventas'), t('prospectos', 'Prospectos')];
 
 // Prospección: 4 grupos y sus partes (1/12).

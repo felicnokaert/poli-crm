@@ -3,15 +3,17 @@ import { MERGE_UNDO_DAYS, canUndoMerge, mergeUndoDaysLeft } from "./workspace.mj
 import { Search } from "lucide-react";
 import { formatDate } from "./utils.mjs";
 import { Empty } from "./ui-primitives";
-import { clientContacts } from "./client-contacts.mjs";
 import { applyDuplicateReviewDecisions, detectDuplicateClientCandidates } from "./duplicate-candidates.mjs";
 import { canonicalFamily } from "./families.mjs";
 import { PURCHASE_STATES, clientPurchaseState, lacksPhoneAndEmail } from "./contabilium-clients.mjs";
 import { arToday } from "./ar-date.mjs";
 import { HEALTH_FILTERS, matchesHealth } from "./client-health.mjs";
 import { HealthChip } from "./ClientHealth.jsx";
+import { Pager, usePaged } from "./Pager.jsx";
+import ClientPeople from "./ClientPeople.jsx";
+import { matchingPeople, peopleOf, personLabel } from "./client-people.mjs";
 
-function ClientsBase({ health = null, clients, query, setQuery, onNewClient, onOpenClient, onMergeClients, mergeLogs = [], onUndoMerge, duplicateReviewDecisions = [], onMarkNotDuplicate, onPostponeDuplicate, searchInputRef }) {
+function ClientsBase({ health = null, clients, query, onSaveClient = null, setQuery, onNewClient, onOpenClient, onMergeClients, mergeLogs = [], onUndoMerge, duplicateReviewDecisions = [], onMarkNotDuplicate, onPostponeDuplicate, searchInputRef }) {
   const [family, setFamily] = useState("Todas");
   const [portfolio, setPortfolio] = useState("Todos");
   const [contact, setContact] = useState("Todos");
@@ -21,8 +23,11 @@ function ClientsBase({ health = null, clients, query, setQuery, onNewClient, onO
   const healthIndex = health?.index;
   const [showDuplicates, setShowDuplicates] = useState(false);
   const today = arToday();
-  const [page, setPage] = useState(1);
-  const pageSize = 50;
+  // 6/12: empresas desplegadas para ver sus personas de contacto (Empresas y Personas de contacto, unificadas).
+  // Si la búsqueda coincide con una persona, la empresa se abre sola (y se puede cerrar igual).
+  const [openMap, setOpenMap] = useState({});
+  useEffect(() => setOpenMap({}), [query]);
+  const toggleOpen = (id, open) => setOpenMap((current) => ({ ...current, [id]: !open }));
   const duplicateCandidates = useMemo(
     // Las empresas del directorio del equipo (las trae cada uno, o quedaron de una copia) las depura
     // Felipe en su cuenta: al resto no se le piden "posibles duplicados" que no son suyos.
@@ -73,10 +78,9 @@ function ClientsBase({ health = null, clients, query, setQuery, onNewClient, onO
   );
   // Con un filtro de salud, el peor primero.
   if (healthFilter && healthFilter !== "sin") visible.sort((a, b) => (healthIndex?.get(a.id)?.score ?? 101) - (healthIndex?.get(b.id)?.score ?? 101));
-  const pages = Math.max(1, Math.ceil(visible.length / pageSize));
-  const safePage = Math.min(page, pages);
-  const paged = visible.slice((safePage - 1) * pageSize, safePage * pageSize);
-  useEffect(() => setPage(1), [query, family, portfolio, contact, review, purchases, healthFilter]);
+  const pager = usePaged(visible, 40, [query, family, portfolio, contact, review, purchases, healthFilter].join("|"));
+  const paged = pager.rows;
+  const peopleCount = useMemo(() => clients.reduce((sum, client) => sum + peopleOf(client).length, 0), [clients]);
   // 3/12 (Felipe): las empresas sin mail ni teléfono se avisan para completarlas; no se bloquea nada.
   const withoutContact = useMemo(() => clients.filter((client) => !client.virtual && lacksPhoneAndEmail(client)).length, [clients]);
   const fromContabilium = useMemo(() => clients.filter((client) => client.contabilium?.ultimaCompra).length, [clients]);
@@ -85,12 +89,12 @@ function ClientsBase({ health = null, clients, query, setQuery, onNewClient, onO
       <div className="panel-head">
         <div>
           <span className="eyebrow">
-            Cartera unificada · {visible.length} visibles
+            Cartera unificada · {visible.length} visibles · {peopleCount === 1 ? "1 persona" : `${peopleCount} personas`} de contacto
           </span>
-          <h2>Empresas y prospectos</h2>
+          <h2>Empresas y sus personas</h2>
           <p>
-            Revisá manualmente la cartera; dentro de cada ficha podés editar
-            su tipo de registro.
+            Cada empresa con sus personas de contacto adentro: tocá «personas» para verlas, sumarlas o editarlas.
+            Si buscás el nombre, teléfono o mail de una persona, aparece su empresa.
           </p>
         </div>
         <label className="search">
@@ -99,8 +103,8 @@ function ClientsBase({ health = null, clients, query, setQuery, onNewClient, onO
             ref={searchInputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Empresa, CUIT, contacto, teléfono…"
-            aria-label="Buscar empresa, CUIT, contacto o teléfono"
+            placeholder="Empresa, CUIT, persona, teléfono o mail…"
+            aria-label="Buscar empresa, CUIT, persona de contacto, teléfono o mail"
             title="Presioná / para buscar"
           />
         </label>
@@ -268,55 +272,47 @@ function ClientsBase({ health = null, clients, query, setQuery, onNewClient, onO
               <span>Clasificación</span>
               <span>Salud</span>
             </div>
-            {paged.map((client) => (
-              <button
-                className="client-row"
-                onClick={() => onOpenClient(client.id)}
-                key={client.id}
-              >
-                <div className="avatar">
-                  {client.company.slice(0, 2).toUpperCase()}
+            {paged.map((client) => {
+              const people = peopleOf(client);
+              const matches = query.trim() ? matchingPeople(client, query) : [];
+              const open = client.id in openMap ? openMap[client.id] : matches.length > 0;
+              const state = clientPurchaseState(client, today);
+              return (
+                <div className={`client-item${open ? " is-open" : ""}`} key={client.id}>
+                  <button className="client-row" type="button" onClick={() => onOpenClient(client.id)}>
+                    <div className="avatar">
+                      {client.company.slice(0, 2).toUpperCase()}
+                    </div>
+                    <div>
+                      <strong>{client.company}{client.virtual ? <small className="ctb-row-chip" title="Viene de Contabilium: pasa a tu cartera cuando anotás algo">de Contabilium</small> : null}</strong>
+                      <span>
+                        {matches.length
+                          ? `Coincide: ${matches.map(personLabel).join(", ")}`
+                          : people.length ? people.slice(0, 2).map(personLabel).join(" · ") + (people.length > 2 ? ` y ${people.length - 2} más` : "")
+                            : client.phone || client.email || "Datos de contacto pendientes"}
+                      </span>
+                    </div>
+                    <span>
+                      {client.family}
+                      {state ? <small className={`purchase-chip ${state}`} title={PURCHASE_STATES[state]}>{state === "perdido" ? "Perdido" : state === "activo-6m" ? "Compra ≤ 6 m" : "Compra 6-12 m"}</small> : null}
+                    </span>
+                    <span
+                      className={`temp ${(client.temperature || "Tibio").toLowerCase()}`}
+                    >
+                      {client.temperature || "Tibio"}
+                    </span>
+                    <strong>{client.sourceType || "A confirmar"}</strong>
+                    <span className="client-health-cell">{healthIndex?.get(client.id) ? <HealthChip health={healthIndex.get(client.id)} compact /> : health?.status === "loading" ? <small className="muted">…</small> : null}</span>
+                  </button>
+                  <button type="button" className="client-people-toggle" aria-expanded={open} onClick={() => toggleOpen(client.id, open)}>
+                    {open ? "▾" : "▸"} {people.length === 0 ? "Sin personas · sumar" : people.length === 1 ? "1 persona" : `${people.length} personas`}{matches.length ? " · coincide tu búsqueda" : ""}
+                  </button>
+                  {open ? <ClientPeople client={client} highlight={matches} onSave={onSaveClient} onOpenClient={onOpenClient} /> : null}
                 </div>
-                <div>
-                  <strong>{client.company}{client.virtual ? <small className="ctb-row-chip" title="Viene de Contabilium: pasa a tu cartera cuando anotás algo">de Contabilium</small> : null}</strong>
-                  <span>
-                    {client.contact ||
-                      client.phone ||
-                      client.email ||
-                      "Datos de contacto pendientes"}
-                  </span>
-                </div>
-                <span>
-                  {client.family}
-                  {clientPurchaseState(client, today) ? <small className={`purchase-chip ${clientPurchaseState(client, today)}`} title={PURCHASE_STATES[clientPurchaseState(client, today)]}>{clientPurchaseState(client, today) === "perdido" ? "Perdido" : clientPurchaseState(client, today) === "activo-6m" ? "Compra ≤ 6 m" : "Compra 6-12 m"}</small> : null}
-                </span>
-                <span
-                  className={`temp ${(client.temperature || "Tibio").toLowerCase()}`}
-                >
-                  {client.temperature || "Tibio"}
-                </span>
-                <strong>{client.sourceType || "A confirmar"}</strong>
-                <span className="client-health-cell">{healthIndex?.get(client.id) ? <HealthChip health={healthIndex.get(client.id)} compact /> : health?.status === "loading" ? <small className="muted">…</small> : null}</span>
-              </button>
-            ))}
+              );
+            })}
           </div>
-          {pages > 1 && <div className="pagination">
-            <button
-              disabled={safePage === 1}
-              onClick={() => setPage(safePage - 1)}
-            >
-              Anterior
-            </button>
-            <span>
-              Página {safePage} de {pages}
-            </span>
-            <button
-              disabled={safePage === pages}
-              onClick={() => setPage(safePage + 1)}
-            >
-              Siguiente
-            </button>
-          </div>}
+          <Pager paged={pager} label="empresas" />
         </>
       ) : query.trim() ? (
         <div className="client-search-empty" role="status">
@@ -339,76 +335,3 @@ function ClientsBase({ health = null, clients, query, setQuery, onNewClient, onO
 // Memoizado: App() re-renderiza seguido por motivos ajenos a esta vista
 // (sync, otras pantallas), y detectar duplicados/candidatos es trabajo real.
 export const Clients = memo(ClientsBase);
-
-export function Contacts({ clients, query, setQuery, onOpenClient, searchInputRef }) {
-  const rows = clients.flatMap((client) =>
-    clientContacts(client).map((contact) => ({
-      ...contact,
-      clientId: client.id,
-      company: client.company,
-      family: client.family || "Sin definir",
-    })),
-  );
-  const normalizedQuery = query.trim().toLocaleLowerCase("es-AR");
-  const visible = rows.filter(
-    (item) =>
-      !normalizedQuery ||
-      `${item.company} ${item.name} ${item.role} ${item.phone} ${item.email} ${item.family}`
-        .toLocaleLowerCase("es-AR")
-        .includes(normalizedQuery),
-  );
-  return (
-    <section className="panel">
-      <div className="panel-head">
-        <div>
-          <span className="eyebrow">
-            Directorio unificado · {visible.length} contactos
-          </span>
-          <h2>Personas y números</h2>
-          <p>
-            Una empresa puede tener varios contactos. Cada WhatsApp se vincula a
-            su empresa sin duplicarla.
-          </p>
-        </div>
-        <label className="search">
-          <Search size={17} />
-          <input
-            ref={searchInputRef}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Persona, empresa, teléfono o email…"
-            aria-label="Buscar persona, empresa, teléfono o email"
-            title="Presioná / para buscar"
-          />
-        </label>
-      </div>
-      {visible.length ? (
-        <div className="client-table">
-          {visible.map((item) => (
-            <button
-              className="client-row"
-              onClick={() => onOpenClient(item.clientId)}
-              key={`${item.clientId}-${item.id}`}
-            >
-              <div className="avatar">
-                {(item.name || item.company).slice(0, 2).toUpperCase()}
-              </div>
-              <div>
-                <strong>{item.name || "Contacto sin nombre"}</strong>
-                <span>
-                  {item.phone || item.email || "Datos pendientes"}
-                  {item.role ? ` · ${item.role}` : ""}
-                </span>
-              </div>
-              <span>{item.company}</span>
-              <span>{item.family}</span>
-              <strong>{item.primary ? "Principal" : "Adicional"}</strong>
-            </button>
-          ))}
-        </div>
-      ) : (
-        <Empty text="Todavía no hay contactos que coincidan con la búsqueda." />
-      )}
-    </section>
-  );
-}

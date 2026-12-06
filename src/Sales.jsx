@@ -8,6 +8,7 @@ import { useConfirm } from './ConfirmDialog';
 import { SalesSummary } from './SalesSummary.jsx';
 import PriceMemory from './PriceMemory';
 import { SALES_TABS, visibleTabs } from './screen-tabs.mjs';
+import { Pager, usePaged } from './Pager.jsx';
 
 const money = (value) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 2 }).format(value || 0);
 const moneyUsd = (value) => 'US' + new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 2 }).format(value || 0);
@@ -246,6 +247,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
       (!normalizedSearch || (item.customer || '').toLocaleLowerCase('es-AR').includes(normalizedSearch))
     ).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
   }, [items, month, unit, periodMode, quarter, search]);
+  const manualPaged = usePaged(filtered, 25, [periodMode, month, quarter, unit, search].join('|'));
   const net = filtered.reduce((sum, item) => sum + netAmountInArs(item), 0);
   const floorMonths = useMemo(() => commissionFloorMonths(items, commissionFloor), [items, commissionFloor]);
   const firstSaleMonth = useMemo(() => items.reduce((first, item) => { const key = monthKey(item.date); return key && (!first || key < first) ? key : first; }, ''), [items]);
@@ -336,8 +338,11 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
   }
 
   const [pickedSalesTab, setSalesTab] = useState('mias');
-  // 03/12: cada pestaña es un permiso de «Qué ve» (src/screen-tabs.mjs).
-  const salesTabs = visibleTabs(SALES_TABS, allowsTab).filter((tab) => (tab.id !== 'mias' || misVentas) && (tab.id !== 'embudo' || embudo));
+  // 6/12 (Felipe): sin la pestaña «Cargadas a mano»: la carga manual (PDF o formulario) vive dentro de «Mis ventas»,
+  // con el botón «Subir PDF y registrar venta» y la lista plegada «Ventas cargadas a mano». Siguen contando igual
+  // (Resumen, Objetivos, piso de comisión). «Mis ventas» se ve siempre (sin conexión queda solo la carga manual).
+  const [manualOpen, setManualOpen] = useState(false);
+  const salesTabs = visibleTabs(SALES_TABS, allowsTab).filter((tab) => tab.id !== 'embudo' || embudo);
   const salesTab = salesTabs.some((tab) => tab.id === pickedSalesTab) ? pickedSalesTab : salesTabs[0]?.id || '';
   function saveBulkSelected() {
     const toSave = bulkDrafts.filter((row) => bulkSelected.includes(row.rowId)).map((row) => normalizedSale(row, units));
@@ -355,50 +360,30 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
   // 4/12 (Felipe): «Resumen» = gráfico de ventas contra objetivos por mes; «Ventas» = registrar, la lista y la memoria
   // de precios; «Objetivos» = objetivos, unidades de negocio, piso de comisión y metas semanales.
   const goalsList = Array.isArray(goals) ? goals : [];
-  const openMonth = (key) => { setPeriodMode('month'); setMonth(key); if (salesTabs.some((tab) => tab.id === 'ventas')) setSalesTab('ventas'); };
+  const openMonth = (key) => { setPeriodMode('month'); setMonth(key); if (salesTabs.some((tab) => tab.id === 'mias')) { setSalesTab('mias'); setManualOpen(true); } };
+  const pickPdf = () => { setManualOpen(true); fileInputRef.current?.click(); };
   return <div className="content-stack">
     <div className="segmented sales-tabs" role="tablist" aria-label="Ventas">
       {salesTabs.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={salesTab === tab.id} className={salesTab === tab.id ? 'selected' : ''} onClick={() => setSalesTab(tab.id)}>{tab.label}{tab.id === 'ajustes' && !unitNames.length ? <span className="tab-dot" title="Falta elegir tu unidad de negocio" aria-label="(falta elegir tu unidad)" /> : null}</button>)}
     </div>
     {salesTab === 'resumen' && <SalesSummary sales={items} goals={goalsList} units={units} fallbackRate={usdRate} onPickMonth={openMonth} onEditGoals={salesTabs.some((tab) => tab.id === 'ajustes') ? () => setSalesTab('ajustes') : null}/>}
-    {salesTab === 'mias' && misVentas}
-    {salesTab === 'embudo' && embudo}
-    {salesTab === 'deudores' && deudores}
-    {salesTab === 'ajustes' && <>
-    <GoalsPanel goals={goalsList} sales={items} businessUnits={businessUnits} currentMonth={currentMonth} currentQuarter={currentQuarter} onSaveGoal={onSaveGoal} onDeleteGoal={onDeleteGoal}/>
-    <BusinessUnitsPanel businessUnits={businessUnits} onSave={(unit) => { const frozen = freezeClosedMonths(commissionFloor, units, { firstMonth: firstSaleMonth }); if (frozen !== commissionFloor) onChangeCommissionFloor?.(frozen); return onSaveBusinessUnit(unit); }} onDelete={onDeleteBusinessUnit}/>
-    <CommissionFloorPanel floor={commissionFloor} units={units} months={floorMonths} month={month} firstMonth={firstSaleMonth} onChange={(next) => onChangeCommissionFloor?.(next)}/>
-    {settingsExtra}
-    </>}
-    {salesTab === 'ventas' && <>
-    {salesTabs.some((tab) => tab.id === 'mias') ? <p className="muted small">Acá están las ventas que cargás a mano (por ejemplo, subiendo la factura en PDF). Tus ventas reales de Contabilium están en <button type="button" className="link-button" onClick={() => setSalesTab('mias')}>Mis ventas</button>.</p> : null}
-    <section className="metric-grid sales-metric-grid">
-      <article className="metric-card"><ReceiptText size={20}/><span>Ventas registradas{month ? ' (período elegido)' : ''}</span><strong>{filtered.length}</strong></article>
-      <article className="metric-card"><Target size={20}/><span>Neto en pesos</span><strong>{money(net)}</strong></article>
-      <article className="metric-card"><CheckCircle2 size={20}/><span>Comisión estimada</span><strong>{money(commission)}</strong></article>
-      <article className="metric-card" title={arsSinConvertir ? arsSinConvertir + ' venta(s) en pesos sin tipo de cambio de referencia: no se suman' : undefined}><Target size={20}/><span>Neto en dólares{arsSinConvertir ? ' (solo ventas en USD)' : ''}</span><strong>{moneyUsd(netUsd)}</strong></article>
-      <article className="metric-card"><CalendarCheck size={20}/><span>Período</span><strong>{month ? monthLabel(month) : 'Todos'}</strong></article>
-    </section>
-    <section className="panel" id="ventas-realizadas">
-      {/* 4/12 (QA por rol): el motivo de los botones apagados, a la vista y antes de los botones (no solo en el title). */}
+    {salesTab === 'mias' && <>
+    <section className="panel my-sales-upload" aria-label="Registrar una venta a mano">
+      <div className="my-sales-upload-text">
+        <strong>¿Una venta que todavía no está en Contabilium?</strong>
+        <span className="muted small">Subí la factura o COT en PDF (una o varias) y revisala antes de guardar, o cargala con el formulario. Cuenta para tu comisión y tus objetivos.</span>
+      </div>
+      <div className="panel-head-actions">
+        <input ref={fileInputRef} type="file" accept="application/pdf" multiple hidden onChange={handlePdfSelected}/>
+        <button type="button" className="primary" onClick={pickPdf} disabled={importing || !unitNames.length} title={unitNames.length ? undefined : 'Primero creá tu unidad de negocio'}><FileUp size={16}/> {importing ? 'Leyendo…' : 'Subir PDF y registrar venta'}</button>
+        <button type="button" className="secondary" disabled={!unitNames.length} title={unitNames.length ? undefined : 'Primero creá tu unidad de negocio'} onClick={() => { setManualOpen(true); setEditing(blankSale(unitNames[0], units[unitNames[0]]?.invoicePoints[0])); }}><Plus size={16}/> Cargar sin PDF</button>
+      </div>
       {!unitNames.length && (
         <div className="form-notice sales-unit-notice" role="status">
-          <p><strong>«Registrar venta» y «Subir PDF» se activan cuando cargues tu unidad de negocio</strong> (CUIT, comisión y puntos de venta). Si no tenés esos datos, pedíselos a un administrador.</p>
+          <p><strong>Para registrar ventas a mano primero cargá tu unidad de negocio</strong> (CUIT, comisión y puntos de venta). Si no tenés esos datos, pedíselos a un administrador.</p>
           {salesTabs.some((tab) => tab.id === 'ajustes') && <button type="button" className="secondary" onClick={() => setSalesTab('ajustes')}>Ir a Objetivos</button>}
         </div>
       )}
-      <div className="panel-head">
-        <div><span className="eyebrow">Resultado comercial</span><h2>Ventas realizadas</h2><p>Registro manual de Facturas y COT, o subí uno o varios PDF: los vas a poder revisar y editar todos juntos en una tabla antes de guardar. La comisión se calcula sobre el importe neto sin IVA (sin impuesto interno) convertido a pesos si la factura vino en dólares.</p></div>
-        <div className="panel-head-actions">
-          <input ref={fileInputRef} type="file" accept="application/pdf" multiple hidden onChange={handlePdfSelected}/>
-          <button type="button" className="secondary" onClick={() => fileInputRef.current?.click()} disabled={importing || !unitNames.length} title={unitNames.length ? undefined : 'Primero creá tu unidad de negocio'}><FileUp size={16}/> {importing ? 'Leyendo…' : 'Subir PDF'}</button>
-          <label className="secondary upload-button">
-            <FileUp size={16}/> Importar histórico
-            <input type="file" accept="application/json,.json" hidden onChange={handleHistoricalJsonSelected}/>
-          </label>
-          <button className="primary" disabled={!unitNames.length} title={unitNames.length ? undefined : 'Primero creá tu unidad de negocio'} onClick={() => setEditing(blankSale(unitNames[0], units[unitNames[0]]?.invoicePoints[0]))}><Plus size={16}/> Registrar venta</button>
-        </div>
-      </div>
       {importProgress && <p className="form-notice">Leyendo {importProgress.done + 1} de {importProgress.total}: {importProgress.name}</p>}
       {bulkFailed.length > 0 && (
         <p className="form-warning">
@@ -419,6 +404,32 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
           onSaveSelected={saveBulkSelected}
         />
       )}
+    </section>
+    {misVentas}
+    <section className="panel manual-sales-toggle">
+      <button type="button" className="manual-sales-head" aria-expanded={manualOpen} onClick={() => setManualOpen(!manualOpen)}>
+        <span>{manualOpen ? '▾' : '▸'} Ventas cargadas a mano · {items.length}</span>
+        <small className="muted">{manualOpen ? 'Ocultar' : 'Ver la lista, editar o borrar, y la memoria de precios'}</small>
+      </button>
+    </section>
+    {manualOpen && <>
+    <section className="metric-grid sales-metric-grid">
+      <article className="metric-card"><ReceiptText size={20}/><span>Ventas registradas{month ? ' (período elegido)' : ''}</span><strong>{filtered.length}</strong></article>
+      <article className="metric-card"><Target size={20}/><span>Neto en pesos</span><strong>{money(net)}</strong></article>
+      <article className="metric-card"><CheckCircle2 size={20}/><span>Comisión estimada</span><strong>{money(commission)}</strong></article>
+      <article className="metric-card" title={arsSinConvertir ? arsSinConvertir + ' venta(s) en pesos sin tipo de cambio de referencia: no se suman' : undefined}><Target size={20}/><span>Neto en dólares{arsSinConvertir ? ' (solo ventas en USD)' : ''}</span><strong>{moneyUsd(netUsd)}</strong></article>
+      <article className="metric-card"><CalendarCheck size={20}/><span>Período</span><strong>{month ? monthLabel(month) : 'Todos'}</strong></article>
+    </section>
+    <section className="panel" id="ventas-realizadas">
+      <div className="panel-head">
+        <div><span className="eyebrow">Resultado comercial</span><h2>Ventas realizadas a mano</h2><p>Las facturas y COT que cargaste vos (con PDF o con el formulario). La comisión se calcula sobre el importe neto sin IVA (sin impuesto interno) convertido a pesos si la factura vino en dólares.</p></div>
+        <div className="panel-head-actions">
+          <label className="secondary upload-button">
+            <FileUp size={16}/> Importar histórico
+            <input type="file" accept="application/json,.json" hidden onChange={handleHistoricalJsonSelected}/>
+          </label>
+        </div>
+      </div>
       <div className="list-toolbar">
         <select aria-label="Período" value={periodMode} onChange={(event) => setPeriodMode(event.target.value)}>
           <option value="month">Por mes</option>
@@ -441,7 +452,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
           <button type="button" className="danger-link" onClick={() => { onDeleteMany(selectedIds); setSelectedIds([]); }}><Trash2 size={15}/> Eliminar seleccionadas</button>
         </div>
       )}
-      <div className="opportunity-list">{filtered.map((item) => (
+      <div className="opportunity-list">{manualPaged.rows.map((item) => (
         <div className={`opportunity-row sale-row${selectedIds.includes(item.id) ? ' is-selected' : ''}`} key={item.id}>
           <label className="sale-row-check" onClick={(e) => e.stopPropagation()}>
             <input type="checkbox" checked={selectedIds.includes(item.id)} onChange={() => toggleSelectedId(item.id)}/>
@@ -453,8 +464,18 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
           </button>
         </div>
       ))}{!filtered.length && <div className="empty-opportunities"><ReceiptText/><p>No hay ventas registradas en este período.</p></div>}</div>
+      <Pager paged={manualPaged} label="ventas" />
     </section>
     <PriceMemory sales={items} />
+    </>}
+    </>}
+    {salesTab === 'embudo' && embudo}
+    {salesTab === 'deudores' && deudores}
+    {salesTab === 'ajustes' && <>
+    <GoalsPanel goals={goalsList} sales={items} businessUnits={businessUnits} currentMonth={currentMonth} currentQuarter={currentQuarter} onSaveGoal={onSaveGoal} onDeleteGoal={onDeleteGoal}/>
+    <BusinessUnitsPanel businessUnits={businessUnits} onSave={(unit) => { const frozen = freezeClosedMonths(commissionFloor, units, { firstMonth: firstSaleMonth }); if (frozen !== commissionFloor) onChangeCommissionFloor?.(frozen); return onSaveBusinessUnit(unit); }} onDelete={onDeleteBusinessUnit}/>
+    <CommissionFloorPanel floor={commissionFloor} units={units} months={floorMonths} month={month} firstMonth={firstSaleMonth} onChange={(next) => onChangeCommissionFloor?.(next)}/>
+    {settingsExtra}
     </>}
     {editing && (
       <SaleModal

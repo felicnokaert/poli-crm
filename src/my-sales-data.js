@@ -2,7 +2,7 @@
 // Quién es vendedor y los objetivos están en crm_system_status (lo lee todo el equipo; escribe solo el servidor), así un
 // comercial los ve sin pasar por la configuración de Gerencia (que pide el módulo Gerencia).
 // Regla del repo: try/await con Supabase, nunca .catch() sobre la consulta.
-import { remember } from "./read-pages.mjs";
+import { readPages, remember } from "./read-pages.mjs";
 
 export { loadVendedoresBoard } from "./gerencia-data.js";
 
@@ -17,3 +17,29 @@ export const loadSellerConfig = (supabase) => remember("mis-ventas:config", asyn
     return { overrides: {}, meses: {} };
   }
 }, { ttlMs: 5 * 60 * 1000 });
+
+/** 6/12: renglones (productos) de los comprobantes facturados a nombre de estos números de vendedor en el período.
+ *  Solo lo facturado a su nombre: la parte de POLIOCHO 0003 repartida por la ficha del cliente no tiene renglones
+ *  por comercial y no entra acá (la pantalla lo avisa). Sin borradores ni Mercado Libre. Lee de a 150 comprobantes. */
+export const loadSellerItems = (supabase, { from, to }, ids = []) => {
+  const list = [...ids].map(String).filter(Boolean).sort();
+  return remember(`mis-ventas:items:${from}:${to}:${list.join(",")}`, async () => {
+    if (!supabase || !list.length) return [];
+    const comps = await readPages(() => supabase.from("contabilium_comprobantes").select("company,id,numero,origen").in("vendedor", list).gte("fecha", from).lte("fecha", to).order("company").order("id"));
+    const byCompany = new Map();
+    for (const comp of comps) {
+      if (String(comp.numero || "").endsWith("-00000000") || /mercado\s*(libre|pago)/i.test(String(comp.origen || ""))) continue;
+      const set = byCompany.get(comp.company) || [];
+      set.push(String(comp.id));
+      byCompany.set(comp.company, set);
+    }
+    const chunks = [];
+    for (const [company, compIds] of byCompany) for (let i = 0; i < compIds.length; i += 150) chunks.push([company, compIds.slice(i, i + 150)]);
+    const out = [];
+    for (let i = 0; i < chunks.length; i += 4) {
+      const parts = await Promise.all(chunks.slice(i, i + 4).map(([company, part]) => readPages(() => supabase.from("contabilium_items").select("codigo,nombre,cantidad,neto_usd,signo,tipo,canal,comprobante_id,linea").eq("company", company).in("comprobante_id", part).order("comprobante_id").order("linea"))));
+      for (const rows of parts) out.push(...rows);
+    }
+    return out;
+  }, { ttlMs: 10 * 60 * 1000 });
+};

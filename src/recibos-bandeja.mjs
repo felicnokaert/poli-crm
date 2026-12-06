@@ -10,7 +10,7 @@ export const TIPOS = [['transferencia', 'Transferencia'], ['deposito', 'Depósit
 export const DOCUMENTOS = {
   comprobante_pago: 'Comprobante de pago', orden_pago: 'Orden de pago', certificado_retencion: 'Certificado de retención', factura: 'Factura',
   recibo: 'Recibo', cuenta_corriente: 'Cuenta corriente', listado_cheques: 'Listado de cheques', presupuesto: 'Presupuesto',
-  orden_compra: 'Orden de compra', venta_sin_factura: 'COT', otro: 'Otro',
+  orden_compra: 'Orden de compra', venta_sin_factura: 'COT', pago_emitido: 'Pago emitido por el grupo', otro: 'Otro',
 };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const fail = (error) => { if (error) throw Object.assign(new Error(error.message || String(error)), { code: error.code || '' }); };

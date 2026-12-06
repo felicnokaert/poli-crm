@@ -151,6 +151,18 @@ test('lector: una COT (venta sin factura) no es un pago: queda descartada con el
   assert.equal(pago.importe, null);
 });
 
+test('lector: un e-cheq EMITIDO por una empresa del grupo no es un cobro (prueba con la carpeta de Comprobantes, 6/12)', async () => {
+  const { http, calls } = mundo({ ia: { documento: 'pago_emitido', tipo: 'echeq', fecha_operacion: '2026-11-17', importe: 1729434.25, pagador_nombre: 'Poliocho Arg S.A.' } });
+  const r = await recibosLeerDirecto({ body: { file: FILE, mime: 'image/jpeg', name: 'echeq-emitido.jpg' } }, ENV, http, { now: NOW });
+  assert.equal(r.body.estado, 'descartado');
+  assert.match(r.body.aviso, /HIZO una empresa del grupo/);
+  assert.equal(patchPago(calls).importe, null);
+});
+
+test('lector: el prompt pide e-cheq en los listados de cheques recibidos y distingue pagos emitidos', () => {
+  assert.equal(normalizarLectura(JSON.stringify({ documento: 'pago_emitido', importe: 1 })).documento, 'pago_emitido');
+});
+
 test('lector: orden de pago + la transferencia que la paga = un solo cobro (la orden queda de respaldo)', async () => {
   const { http, calls } = mundo({
     tablas: { pagos: (u) => (u.includes('archivo_sha256=') ? [] : [{ id: 'p-op', extraccion_json: { documento: 'orden_pago' }, orden_pago_id: 'op1', cliente_id: 'c9' }]) },

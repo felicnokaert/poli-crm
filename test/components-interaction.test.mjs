@@ -81,7 +81,7 @@ describe("Clients.jsx - interacción real", () => {
         onMergeClients: () => {},
       }),
     );
-    const searchInput = screen.getByPlaceholderText("Empresa, CUIT, contacto, teléfono…");
+    const searchInput = screen.getByPlaceholderText("Empresa, CUIT, persona, teléfono o mail…");
     fireEvent.change(searchInput, { target: { value: "Envases" } });
     assert.deepEqual(calls, ["Envases"]);
   });

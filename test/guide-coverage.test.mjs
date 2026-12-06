@@ -84,7 +84,7 @@ test('crm-guide no habla de cosas que ya no existen', () => {
 });
 
 test('el «?» reconoce la pestaña por el texto del botón', () => {
-  assert.equal(tabKeyFor('sales', 'Cargadas a mano'), 'Cargadas a mano');
+  assert.equal(tabKeyFor('sales', 'Mis ventas'), 'Mis ventas');
   assert.equal(tabKeyFor('etiquetas', 'Pendientes 12'), 'Pendientes');
   assert.equal(tabKeyFor('mercadolibre', 'Preguntas'), 'Preguntas (responder)');
   assert.equal(tabKeyFor('stock', 'FULL'), 'FULL');

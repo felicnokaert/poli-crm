@@ -10,13 +10,13 @@ import { favorInUsd, itemUsd, sellerDebtors } from '../src/seller-balances.mjs';
 import { clientesParaInicio } from '../src/entregas-parciales.mjs';
 
 test('Ventas: Resumen primero, sin Mostrador ni Comisiones; «Ajustes de ventas» se llama Objetivos (misma clave de permiso)', () => {
-  assert.deepEqual(SALES_TABS.map((tab) => tab.id), ['mias', 'embudo', 'resumen', 'ventas', 'deudores', 'ajustes']);
+  assert.deepEqual(SALES_TABS.map((tab) => tab.id), ['mias', 'embudo', 'resumen', 'deudores', 'ajustes']);
   const ajustes = SALES_TABS.find((tab) => tab.id === 'ajustes');
   assert.equal(ajustes.label, 'Objetivos');
   // 06/12: «Qué ve» usa el mismo nombre que la pantalla; la clave guardada no cambia.
   assert.equal(ajustes.que, 'Objetivos');
   assert.equal(ajustes.key, 'ajustes-de-ventas', 'la clave sales.ajustes-de-ventas no cambia');
-  assert.deepEqual(SUBMODULES.sales, ['Mis ventas', 'Embudo', 'Resumen', 'Cargadas a mano', 'Deudores', 'Objetivos']);
+  assert.deepEqual(SUBMODULES.sales, ['Mis ventas', 'Embudo', 'Resumen', 'Deudores', 'Objetivos']);
 });
 
 test('Resumen: barras de objetivo y vendido por mes, % cumplido solo con los meses que tienen objetivo', () => {

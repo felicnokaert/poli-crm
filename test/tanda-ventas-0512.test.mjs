@@ -14,12 +14,9 @@ const names = { 19719: 'Felipe', 20594: 'Juan', 18003: 'Francisco', 25011: 'Bren
 const emails = { 19719: 'felipe@grupopoliplast.com.ar', 20594: 'juan@grupopoliplast.com.ar', 25011: 'brenda@grupopoliplast.com.ar' };
 const directory = sellerDirectory({ names, emails });
 
-test('Ventas: «Mis ventas» es la primera pestaña; lo cargado a mano sigue con la misma clave de permiso', () => {
+test('Ventas: «Mis ventas» es la primera pestaña; lo cargado a mano vive dentro de Mis ventas (sin pestaña propia)', () => {
   assert.equal(SALES_TABS[0].id, 'mias');
-  const manual = SALES_TABS.find((tab) => tab.id === 'ventas');
-  assert.equal(manual.label, 'Cargadas a mano');
-  assert.equal(manual.que, 'Cargadas a mano', '06/12: mismo nombre que la pantalla');
-  assert.equal(manual.key, 'ventas', 'sales.ventas no cambia');
+  assert.equal(SALES_TABS.find((tab) => tab.id === 'ventas'), undefined, '06/12 (Felipe): «Cargadas a mano» pasó a «Subir PDF y registrar venta» en Mis ventas');
 });
 
 test('Mis ventas: solo lo del comercial, y POLIOCHO 0003 (Francisco) repartido por la ficha del cliente', () => {

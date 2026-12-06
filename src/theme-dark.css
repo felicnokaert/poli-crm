@@ -669,6 +669,13 @@
 :root[data-theme="dark"] .product-combo-list button:hover { background: #26262a; }
 :root[data-theme="dark"] .product-combo-list button.is-active { background: #26262a; }
 :root[data-theme="dark"] .client-picker-list button.is-active { background: #26262a; }
+:root[data-theme="dark"] .client-item.is-open { background: #26262a; }
+:root[data-theme="dark"] .client-people-toggle { background: #1c1c1f; }
+:root[data-theme="dark"] .people-card { background: #1c1c1f; }
+:root[data-theme="dark"] .people-role { background: #26262a; }
+:root[data-theme="dark"] .people-form { background: #1c1c1f; }
+:root[data-theme="dark"] .ms-kpi { background: #1c1c1f; }
+:root[data-theme="dark"] .ms-share-track { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1549,6 +1556,13 @@
   :root:not([data-theme="light"]) .product-combo-list button:hover { background: #26262a; }
   :root:not([data-theme="light"]) .product-combo-list button.is-active { background: #26262a; }
   :root:not([data-theme="light"]) .client-picker-list button.is-active { background: #26262a; }
+  :root:not([data-theme="light"]) .client-item.is-open { background: #26262a; }
+  :root:not([data-theme="light"]) .client-people-toggle { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .people-card { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .people-role { background: #26262a; }
+  :root:not([data-theme="light"]) .people-form { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .ms-kpi { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .ms-share-track { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

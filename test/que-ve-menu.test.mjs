@@ -85,7 +85,7 @@ test('Qué ve: cada pestaña se llama igual que en la pantalla', () => {
 
 test('Qué ve: los rótulos nuevos conservan la clave guardada (no se pierde lo tildado)', () => {
   const keys = {
-    'sales|Cargadas a mano': 'sales.ventas', 'sales|Objetivos': 'sales.ajustes-de-ventas', 'map|Ventas (sin aplicadores)': 'map.ventas',
+    'sales|Objetivos': 'sales.ajustes-de-ventas', 'map|Ventas (sin aplicadores)': 'map.ventas',
     'stock|Conciliar / Revisar': 'stock.ajustar-revisar', 'stock|FULL': 'stock.full', 'compras|Comparar': 'compras.comparar-proveedores',
     'compras|Buscar nuevos': 'compras.buscar-proveedores-nuevos', 'produccion|Políticas y ajustes': 'produccion.politicas',
     'compras|Subir comprobante de compra (IA)': 'compras.leer-documento-del-proveedor-ia', 'mercadolibre|Publicidad': 'mercadolibre.dinero',
@@ -103,8 +103,8 @@ test('Qué ve: los rótulos nuevos conservan la clave guardada (no se pierde lo 
 });
 
 test('Qué ve: un permiso viejo guardado de algo que ya no existe no se muestra ni se cuenta', () => {
-  const person = { email: 'x@grupopoliplast.com.ar', role: 'comercial', overrides: { 'compras.comparar-con-la-factura-ia': false, 'shopify.mejorar': false, 'shopify.productos': false, techdocs: false, 'sales.ventas': false } };
-  assert.equal(changesCount(person), 1, 'solo cuenta sales.ventas');
+  const person = { email: 'x@grupopoliplast.com.ar', role: 'comercial', overrides: { 'compras.comparar-con-la-factura-ia': false, 'shopify.mejorar': false, 'shopify.productos': false, techdocs: false, 'sales.ventas': false, 'clients.personas-de-contacto': false, 'sales.deudores': false } };
+  assert.equal(changesCount(person), 1, 'solo cuenta sales.deudores (06/12: «Cargadas a mano» y «Personas de contacto» ya no son pestañas)');
   assert.equal(isKnownKey('sales.mostrador'), true);
   assert.equal(isKnownKey('rrhh.fichero'), true);
   assert.equal(isKnownKey('fichero'), true, 'tilde viejo del Fichero (hasta la migración)');

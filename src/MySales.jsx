@@ -2,31 +2,187 @@
 // Contabilium del comercial, con la misma cuenta que Gerencia → Ventas → Por vendedor (dólares sin IVA, POLIOCHO 0003
 // repartido por la ficha del cliente). Cada comercial ve SOLO lo suyo; administradores, Gerencia y Jefe de ventas eligen
 // el comercial. Abajo, «Mi comisión» (solo la propia, si gerencia la habilitó). Solo lee.
+// 6/12 (Felipe: «mejorá el tablero»): números grandes con el cambio contra el período anterior, gráfico de los últimos
+// 6 meses y «Ver por» razón social y unidad, familia, cliente o producto (listas por páginas).
 import { useEffect, useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Minus, Search } from "lucide-react";
 import { arToday } from "./ar-date.mjs";
 import { money } from "./billing-view.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
-import { defaultPick, resolvePeriod, sellerDirectory } from "./gerencia-model.mjs";
-import { RAZONES, assignmentsMap } from "./gerencia-vendedores.mjs";
-import { goalLines, myIds, salesOf, sellerOptions } from "./my-sales.mjs";
-import { loadSellerConfig, loadVendedoresBoard } from "./my-sales-data.js";
-import { BreakdownList, CompanyUnitTree, ComplianceCell } from "./GerenciaParts.jsx";
+import { sellerDirectory } from "./gerencia-model.mjs";
+import { assignmentsMap } from "./gerencia-vendedores.mjs";
+import { barHeights, compareClients, delta, goalLines, lastMonths, myIds, periodPair, productsOf, salesOf, sellerOptions, shareRows, ticketOf } from "./my-sales.mjs";
+import { loadSellerConfig, loadSellerItems, loadVendedoresBoard } from "./my-sales-data.js";
+import { CompanyUnitTree, ComplianceCell, usdShort } from "./GerenciaParts.jsx";
 import { loadSellerNames } from "./gerencia-data.js";
+import { Pager, usePaged } from "./Pager.jsx";
 import MyCommission from "./MyCommission.jsx";
 
 const PICKS = [["mes", 0, "Este mes"], ["mes", 1, "Mes anterior"], ["trimestre", 0, "Este trimestre"], ["anio", 0, "Este año"]];
+const PREV_LABEL = { mes: "el mes anterior", trimestre: "el trimestre anterior", anio: "el año anterior" };
 const MINE = "__mios";
-const CLIENTS_SHOWN = 40;
+const VIEWS = [["clientes", "Clientes"], ["razon", "Razón social y unidad"], ["familia", "Familia"], ["productos", "Productos"]];
+const CLIENT_FILTERS = [["todos", "Todos"], ["nuevos", "Nuevos"], ["bajaron", "Compraron menos"], ["dejaron", "Dejaron de comprar"]];
+
+function Delta({ change, money: isMoney = false, label = "" }) {
+  if (!change?.dir) return null;
+  if (change.dir === "new") return <small className="ms-delta is-new" title={`Contra ${label}`}>nuevo (antes 0)</small>;
+  const Icon = change.dir === "up" ? ArrowUpRight : change.dir === "down" ? ArrowDownRight : Minus;
+  const diff = isMoney ? usdShort(Math.abs(change.diff)) : Math.abs(change.diff).toLocaleString("es-AR");
+  return (
+    <small className={`ms-delta is-${change.dir}`} title={`Contra ${label}`} aria-label={`${change.pct} % contra ${label}`}>
+      <Icon size={14} aria-hidden="true" />
+      {change.pct > 0 ? "+" : ""}{change.pct} % <span className="ms-delta-diff">· {change.diff >= 0 ? "+" : "−"}{diff}</span>
+    </small>
+  );
+}
+
+// Valor corto para arriba de cada barra: «51 mil», «850».
+const barLabel = (usd) => { const n = Number(usd) || 0; return Math.abs(n) >= 1000 ? `${Math.round(n / 1000).toLocaleString("es-AR")} mil` : Math.round(n).toLocaleString("es-AR"); };
+
+function Kpi({ title, value, children }) {
+  return (
+    <article className="ms-kpi">
+      <span>{title}</span>
+      <strong>{value}</strong>
+      {children}
+    </article>
+  );
+}
+
+function MonthsChart({ months = [], selectedFrom = "", selectedTo = "" }) {
+  if (!months.length) return null;
+  const heights = barHeights(months.map((month) => month.usd));
+  const best = months.reduce((top, month, index) => (month.usd > (months[top]?.usd ?? -Infinity) ? index : top), 0);
+  return (
+    <div className="ms-chart" role="img" aria-label={`Ventas de los últimos ${months.length} meses: ${months.map((month) => `${month.label} ${usdShort(month.usd)}`).join(", ")}`}>
+      {months.map((month, index) => {
+        const inPeriod = month.from <= selectedTo && month.to >= selectedFrom;
+        return (
+          <div key={month.key} className={`ms-chart-col${inPeriod ? " is-selected" : ""}`} title={`${month.label}: ${money(month.usd, "USD")}`}>
+            <span className="ms-chart-value">{index === best || inPeriod ? barLabel(month.usd) : ""}</span>
+            <div className="ms-chart-track"><i style={{ height: `${Math.max(heights[index], month.usd > 0 ? 2 : 0)}%` }} /></div>
+            <span className="ms-chart-label">{month.label.replace(/ \d{4}$/, "")}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ShareBars({ rows = [], empty = "Sin ventas en el período." }) {
+  if (!rows.length) return <p className="muted small">{empty}</p>;
+  return (
+    <ul className="ms-share">
+      {rows.map((row) => (
+        <li key={row.label}>
+          <div className="ms-share-line"><span>{row.label}</span><strong className="num">{money(row.usd, "USD")}</strong></div>
+          <div className="ms-share-track" aria-hidden="true"><i style={{ width: `${Math.min(100, row.pct)}%` }} /></div>
+          <small className="muted">{row.pct} % del total</small>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ClientsView({ current = [], previous = [], prevLabel = "" }) {
+  const [text, setText] = useState("");
+  const [filter, setFilter] = useState("todos");
+  const rows = useMemo(() => compareClients(current, previous), [current, previous]);
+  const counts = useMemo(() => ({
+    todos: rows.filter((row) => !row.gone).length,
+    nuevos: rows.filter((row) => row.isNew).length,
+    bajaron: rows.filter((row) => !row.gone && !row.isNew && row.usd < row.prevUsd).length,
+    dejaron: rows.filter((row) => row.gone).length,
+  }), [rows]);
+  const visible = useMemo(() => {
+    const words = text.trim().toLowerCase();
+    return rows.filter((row) => (filter === "todos" ? !row.gone : filter === "nuevos" ? row.isNew : filter === "bajaron" ? !row.gone && !row.isNew && row.usd < row.prevUsd : row.gone)
+      && (!words || String(row.cliente).toLowerCase().includes(words)));
+  }, [rows, filter, text]);
+  const paged = usePaged(visible, 20, `${filter}|${text}`);
+  return (
+    <>
+      <div className="billing-filters">
+        <label className="search"><Search size={15} aria-hidden="true" /><input value={text} onChange={(event) => setText(event.target.value)} placeholder="Buscar cliente" aria-label="Buscar cliente" /></label>
+        <div className="segmented ms-chips" role="group" aria-label="Qué clientes ver">
+          {CLIENT_FILTERS.map(([id, label]) => <button key={id} type="button" className={filter === id ? "selected" : ""} aria-pressed={filter === id} onClick={() => setFilter(id)}>{label} · {counts[id]}</button>)}
+        </div>
+      </div>
+      {visible.length ? (
+        <>
+          <div className="table-scroll"><table className="sales-history-table gerencia-table ms-table">
+            <thead><tr><th scope="col">Cliente</th><th scope="col" className="num">Vendido</th><th scope="col" className="num">{prevLabel ? `En ${prevLabel}` : "Antes"}</th><th scope="col" className="num">Cambio</th><th scope="col" className="num">Comprobantes</th></tr></thead>
+            <tbody>
+              {paged.rows.map((client) => (
+                <tr key={client.key}>
+                  <td data-label="Cliente"><strong>{client.cliente}</strong>{client.isNew ? <small className="ms-tag is-new">nuevo</small> : null}{client.gone ? <small className="ms-tag is-gone">dejó de comprar</small> : null}{client.atribuido ? <small className="muted"> · parte facturada por otro</small> : null}</td>
+                  <td data-label="Vendido" className="num">{money(client.usd, "USD")}</td>
+                  <td data-label={prevLabel ? `En ${prevLabel}` : "Antes"} className="num">{client.prevUsd ? money(client.prevUsd, "USD") : "—"}</td>
+                  <td data-label="Cambio" className={`num${!client.prevUsd ? "" : client.usd < client.prevUsd ? " ms-down" : client.usd > client.prevUsd ? " ms-up" : ""}`}>{client.prevUsd ? `${client.usd >= client.prevUsd ? "+" : "−"}${usdShort(Math.abs(client.usd - client.prevUsd))}` : "—"}</td>
+                  <td data-label="Comprobantes" className="num">{client.comprobantes || "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+          <Pager paged={paged} label="clientes" />
+        </>
+      ) : <p className="muted small">No hay clientes con este filtro.</p>}
+    </>
+  );
+}
+
+function ProductsView({ state }) {
+  const [text, setText] = useState("");
+  const products = useMemo(() => productsOf(state.items || []), [state.items]);
+  const total = useMemo(() => products.reduce((sum, row) => sum + Math.max(0, row.usd), 0), [products]);
+  const visible = useMemo(() => {
+    const words = text.trim().toLowerCase();
+    return products.filter((row) => !words || `${row.codigo} ${row.nombre}`.toLowerCase().includes(words));
+  }, [products, text]);
+  const paged = usePaged(visible, 20, text);
+  if (state.loading) return <div className="ml-skeleton" role="status" aria-label="Cargando productos"><i /><i /><i /></div>;
+  if (state.error) return <p className="form-notice">No se pudieron leer los productos: {state.error}</p>;
+  return (
+    <>
+      <p className="muted small">Por producto se ve lo facturado a tu nombre (sin la parte de POLIOCHO repartida por la ficha del cliente, que no trae renglones por comercial).</p>
+      <div className="billing-filters">
+        <label className="search"><Search size={15} aria-hidden="true" /><input value={text} onChange={(event) => setText(event.target.value)} placeholder="Buscar producto o código" aria-label="Buscar producto o código" /></label>
+      </div>
+      {visible.length ? (
+        <>
+          <div className="table-scroll"><table className="sales-history-table gerencia-table ms-table">
+            <thead><tr><th scope="col">Producto</th><th scope="col" className="num">Cantidad</th><th scope="col" className="num">Vendido</th><th scope="col" className="num">% del total</th></tr></thead>
+            <tbody>
+              {paged.rows.map((row) => (
+                <tr key={row.key}>
+                  <td data-label="Producto"><strong>{row.nombre}</strong>{row.codigo ? <small className="muted"> · {row.codigo}</small> : null}</td>
+                  <td data-label="Cantidad" className="num">{row.cantidad.toLocaleString("es-AR")}</td>
+                  <td data-label="Vendido" className="num">{money(row.usd, "USD")}</td>
+                  <td data-label="% del total" className="num">{total > 0 ? `${Math.round((Math.max(0, row.usd) / total) * 1000) / 10} %` : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+          <Pager paged={paged} label="productos" />
+        </>
+      ) : <p className="muted small">{products.length ? "Ningún producto coincide con la búsqueda." : "Sin productos facturados a tu nombre en el período."}</p>}
+    </>
+  );
+}
 
 export default function MySales({ supabase = null, email = "", fullName = "", seeAll = false, today = arToday() }) {
   const [pick, setPick] = useState(0);
   const [who, setWho] = useState(MINE);
-  const [text, setText] = useState("");
-  const [state, setState] = useState({ loading: true, error: "", data: null });
+  const [view, setView] = useState("clientes");
+  const [state, setState] = useState({ loading: true, error: "", data: null, prev: null });
+  const [trend, setTrend] = useState({ loading: true, rows: [] });
+  const [itemsState, setItemsState] = useState({ loading: false, error: "", items: null, key: "" });
   const [names, setNames] = useState({ names: {}, emails: {} });
   const [config, setConfig] = useState({ overrides: {}, meses: {} });
-  const period = useMemo(() => { const [type, index] = PICKS[pick]; return resolvePeriod(defaultPick(type, today, index), today); }, [pick, today]);
+  const [type, index] = PICKS[pick];
+  const { current: period, previous } = useMemo(() => periodPair(type, index, today), [type, index, today]);
+  const months = useMemo(() => lastMonths(today, 6), [today]);
 
   useEffect(() => {
     if (!supabase) return undefined;
@@ -44,85 +200,122 @@ export default function MySales({ supabase = null, email = "", fullName = "", se
     setState((current) => ({ ...current, loading: true, error: "" }));
     (async () => {
       try {
-        const data = await loadVendedoresBoard(supabase, period);
-        if (alive) setState({ loading: false, error: "", data });
+        const [data, prev] = await Promise.all([
+          loadVendedoresBoard(supabase, period),
+          previous ? loadVendedoresBoard(supabase, previous).catch(() => null) : Promise.resolve(null),
+        ]);
+        if (alive) setState({ loading: false, error: "", data, prev });
       } catch (failure) {
-        if (alive) setState({ loading: false, error: failure?.message || String(failure), data: null });
+        if (alive) setState({ loading: false, error: failure?.message || String(failure), data: null, prev: null });
       }
     })();
     return () => { alive = false; };
-  }, [supabase, period?.from, period?.to]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [supabase, period?.from, period?.to, previous?.from, previous?.to]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Los últimos 6 meses, después de lo principal (cada mes se guarda en memoria: el actual ya está leído).
+  useEffect(() => {
+    if (!supabase || state.loading) return undefined;
+    let alive = true;
+    (async () => {
+      const rows = await Promise.all(months.map((month) => loadVendedoresBoard(supabase, month).catch(() => null)));
+      if (alive) setTrend({ loading: false, rows });
+    })();
+    return () => { alive = false; };
+  }, [supabase, months, state.loading]);
 
   const directory = useMemo(() => sellerDirectory({ names: names.names, emails: names.emails, overrides: config.overrides }), [names, config.overrides]);
   const mine = useMemo(() => myIds(email, { ...names, fullName }), [email, names, fullName]);
   const options = useMemo(() => (seeAll ? sellerOptions(directory) : []), [seeAll, directory]);
   const picked = who === MINE ? null : options.find((option) => option.key === who) || null;
   const ids = picked ? picked.ids : mine;
+  const idsKey = [...ids].sort().join(",");
   const sellerKey = picked ? picked.key : (directory.get([...mine][0] || "")?.key || String(email).toLowerCase());
-  const summary = useMemo(() => (state.data ? salesOf(state.data.rows, { ids, directory, assignments: assignmentsMap(state.data.assignments?.rows || []) }) : null), [state.data, ids, directory]);
+  const summarize = (data) => (data ? salesOf(data.rows, { ids, directory, assignments: assignmentsMap(data.assignments?.rows || []) }) : null);
+  const summary = useMemo(() => summarize(state.data), [state.data, idsKey, directory]); // eslint-disable-line react-hooks/exhaustive-deps
+  const prevSummary = useMemo(() => summarize(state.prev), [state.prev, idsKey, directory]); // eslint-disable-line react-hooks/exhaustive-deps
+  const monthRows = useMemo(() => months.map((month, i) => ({ ...month, usd: summarize(trend.rows[i])?.usd || 0 })), [months, trend.rows, idsKey, directory]); // eslint-disable-line react-hooks/exhaustive-deps
   const goals = useMemo(() => (summary ? goalLines(summary, config.meses, sellerKey, period) : []), [summary, config.meses, sellerKey, period]);
-  const clients = useMemo(() => {
-    const words = text.trim().toLowerCase();
-    return (summary?.clients || []).filter((client) => !words || client.cliente.toLowerCase().includes(words));
-  }, [summary, text]);
+  const itemsKey = `${period?.from}|${period?.to}|${idsKey}`;
+
+  // Productos: se leen recién cuando se elige «Productos».
+  useEffect(() => {
+    if (view !== "productos" || !supabase || !period || !ids.size || itemsState.key === itemsKey) return undefined;
+    let alive = true;
+    setItemsState({ loading: true, error: "", items: null, key: itemsKey });
+    (async () => {
+      try {
+        const items = await loadSellerItems(supabase, period, ids);
+        if (alive) setItemsState({ loading: false, error: "", items, key: itemsKey });
+      } catch (failure) {
+        if (alive) setItemsState({ loading: false, error: failure?.message || String(failure), items: null, key: itemsKey });
+      }
+    })();
+    return () => { alive = false; };
+  }, [view, supabase, itemsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!supabase) return <OfflineNotice what="Tus ventas de Contabilium" />;
   const notLinked = !picked && !mine.size;
-  const companies = RAZONES.filter(([id]) => Math.abs(summary?.byCompany?.[id] || 0) >= 0.5);
   const title = picked ? `Ventas de ${picked.name}` : "Mis ventas";
+  const prevLabel = previous ? `${PREV_LABEL[type]}${previous.partial ? " (mismos días)" : ""}` : "";
+  const prevShort = previous?.label || "";
   return (
     <div className="content-stack my-sales">
       <section className="panel">
-        <div className="panel-head"><div><span className="eyebrow">Contabilium · dólares sin IVA · {period?.label}</span><h2>{title}</h2></div></div>
-        <p className="muted small">Lo que facturaste en Contabilium (facturas y COT, menos notas de crédito), con la misma cuenta que usa Gerencia: cada factura en pesos al dólar de esa factura, sin impuesto interno, envíos, fletes ni intereses. Mercado Libre no cuenta. Lo que facturó POLIOCHO a un cliente tuyo se reparte según el vendedor cargado en la ficha del cliente.</p>
-        <div className="billing-filters">
-          <select value={pick} onChange={(event) => setPick(Number(event.target.value))} aria-label="Período">
-            {PICKS.map(([, , label], index) => <option key={label} value={index}>{label}</option>)}
-          </select>
-          {seeAll ? (
-            <select value={who} onChange={(event) => setWho(event.target.value)} aria-label="Comercial">
-              <option value={MINE}>{mine.size ? "Las mías" : "Elegí un comercial"}</option>
-              {options.map((option) => <option key={option.key} value={option.key}>{option.name}</option>)}
+        <div className="panel-head">
+          <div><span className="eyebrow">Contabilium · dólares sin IVA · {period?.label}</span><h2>{title}</h2></div>
+          <div className="billing-filters ms-filters">
+            <select value={pick} onChange={(event) => setPick(Number(event.target.value))} aria-label="Período">
+              {PICKS.map(([, , label], i) => <option key={label} value={i}>{label}</option>)}
             </select>
-          ) : null}
+            {seeAll ? (
+              <select value={who} onChange={(event) => setWho(event.target.value)} aria-label="Comercial">
+                <option value={MINE}>{mine.size ? "Las mías" : "Elegí un comercial"}</option>
+                {options.map((option) => <option key={option.key} value={option.key}>{option.name}</option>)}
+              </select>
+            ) : null}
+          </div>
         </div>
         {notLinked ? <p className="form-notice">Tu cuenta todavía no está unida a un vendedor de Contabilium. Pedile a un administrador que cargue tu mail en Datos → Contabilium → Vendedores.{seeAll ? " Mientras tanto, elegí un comercial arriba." : ""}</p> : null}
         {notLinked ? null : state.error ? <p className="form-notice">No se pudieron leer las ventas: {state.error}</p> : state.loading || !summary ? <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div> : (
           <>
-            <div className="gerencia-kpi-grid">
-              <article className="gerencia-kpi"><span>Vendido</span><strong>{money(summary.usd, "USD")}</strong>{summary.atribuido >= 0.5 ? <div className="gerencia-kpi-sub"><small className="muted">incluye {money(summary.atribuido, "USD")} de clientes tuyos facturados por otro</small></div> : null}</article>
-              <article className="gerencia-kpi"><span>Clientes que compraron</span><strong>{summary.clients.length}</strong><div className="gerencia-kpi-sub"><small className="muted">{summary.comprobantes} comprobantes</small></div></article>
-              <article className="gerencia-kpi"><span>Cumplimiento del objetivo</span><ComplianceCell lines={goals} /></article>
+            <div className="ms-kpis">
+              <Kpi title="Vendido" value={money(summary.usd, "USD")}>
+                <Delta change={prevSummary ? delta(summary.usd, prevSummary.usd) : null} money label={prevLabel} />
+                {summary.atribuido >= 0.5 ? <small className="muted">incluye {money(summary.atribuido, "USD")} de clientes tuyos facturados por otro</small> : null}
+              </Kpi>
+              <Kpi title="Clientes que compraron" value={summary.clients.length.toLocaleString("es-AR")}>
+                <Delta change={prevSummary ? delta(summary.clients.length, prevSummary.clients.length) : null} label={prevLabel} />
+              </Kpi>
+              <Kpi title="Ticket promedio" value={money(ticketOf(summary), "USD")}>
+                <Delta change={prevSummary ? delta(ticketOf(summary), ticketOf(prevSummary)) : null} money label={prevLabel} />
+                <small className="muted">{summary.comprobantes} comprobantes</small>
+              </Kpi>
+              <Kpi title="Cumplimiento del objetivo" value={goals.length ? `${goals[0].pct} %` : "—"}>
+                <ComplianceCell lines={goals} />
+              </Kpi>
             </div>
-            {companies.length ? (
-              <div className="ger-breakdowns">
-                <CompanyUnitTree byCompanyUnidad={summary.byCompanyUnidad} />
-                <BreakdownList title="Por familia" map={summary.byFamilia} />
-              </div>
-            ) : <p className="muted">Sin ventas en {period?.label?.toLowerCase() || "el período"}.</p>}
-            {summary.clients.length ? (
-              <>
-                <div className="billing-filters">
-                  <label className="search"><Search size={15} aria-hidden="true" /><input value={text} onChange={(event) => setText(event.target.value)} placeholder="Buscar cliente" aria-label="Buscar cliente" /></label>
-                </div>
-                <div className="table-scroll"><table className="sales-history-table gerencia-table">
-                  <thead><tr><th scope="col">Cliente</th><th scope="col" className="num">Vendido</th><th scope="col" className="num">Comprobantes</th></tr></thead>
-                  <tbody>
-                    {clients.slice(0, CLIENTS_SHOWN).map((client) => (
-                      <tr key={client.key}>
-                        <td data-label="Cliente"><strong>{client.cliente}</strong>{client.atribuido ? <small className="muted"> · parte facturada por otro</small> : null}</td>
-                        <td data-label="Vendido" className="num">{money(client.usd, "USD")}</td>
-                        <td data-label="Comprobantes" className="num">{client.comprobantes}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table></div>
-                {clients.length > CLIENTS_SHOWN ? <p className="muted small">Se muestran los {CLIENTS_SHOWN} que más compraron de {clients.length}. Buscá por nombre para ver otro.</p> : null}
-              </>
-            ) : null}
+            <p className="muted small">Facturas y COT menos notas de crédito; cada factura en pesos al dólar de esa factura, sin impuesto interno, envíos, fletes ni intereses. Mercado Libre no cuenta. Lo que facturó POLIOCHO a un cliente tuyo se reparte según el vendedor de la ficha del cliente.{prevShort ? ` Comparado con ${prevShort}${previous?.partial ? " hasta el mismo día" : ""}.` : ""}</p>
           </>
         )}
       </section>
+      {notLinked || state.error || state.loading || !summary ? null : (
+        <>
+          <section className="panel ms-trend">
+            <div className="panel-head"><div><span className="eyebrow">Tendencia · dólares sin IVA</span><h3>Últimos 6 meses</h3></div></div>
+            {trend.loading ? <div className="ml-skeleton" role="status" aria-label="Cargando meses"><i /><i /></div> : <MonthsChart months={monthRows} selectedFrom={period?.from} selectedTo={period?.to} />}
+          </section>
+          <section className="panel">
+            <div className="panel-head"><div><span className="eyebrow">Desglose · {period?.label}</span><h3>Ver por</h3></div></div>
+            <div className="segmented ms-views" role="tablist" aria-label="Ver las ventas por">
+              {VIEWS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? "selected" : ""} onClick={() => setView(id)}>{label}</button>)}
+            </div>
+            {view === "clientes" ? <ClientsView current={summary.clients} previous={prevSummary?.clients || []} prevLabel={prevShort} /> : null}
+            {view === "razon" ? (Object.keys(summary.byCompanyUnidad || {}).length ? <CompanyUnitTree byCompanyUnidad={summary.byCompanyUnidad} /> : <p className="muted small">Sin ventas en el período.</p>) : null}
+            {view === "familia" ? <ShareBars rows={shareRows(summary.byFamilia)} /> : null}
+            {view === "productos" ? <ProductsView state={itemsState.key === itemsKey ? itemsState : { loading: true }} /> : null}
+          </section>
+        </>
+      )}
       {notLinked ? null : <MyCommission supabase={supabase} persona={sellerKey} name={picked?.name || ""} today={today} />}
     </div>
   );

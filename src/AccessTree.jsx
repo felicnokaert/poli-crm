@@ -20,10 +20,12 @@ export function AccessTree({ person, groups, onChange, allows, onToggle, mark, n
           <fieldset key={group}>
             <legend>{group}</legend>
             {items.map((item) => {
-              const on = isOn(item.id);
+              // 06/12: Mostrador se da por persona (la base mira el tilde de cada uno): en un perfil se ve sin casilla activa.
+              const byPerson = Boolean(item.personOnly && allows);
+              const on = byPerson ? false : isOn(item.id);
               return (
                 <div key={item.id} className="team-access-module">
-                  <div className="access-row"><label><input type="checkbox" checked={on} onChange={() => toggle(item.id)} /> {item.label}</label>{badge(markOf(item.id))}{info(item.note)}</div>
+                  <div className="access-row"><label><input type="checkbox" checked={on} disabled={byPerson} onChange={() => toggle(item.id)} /> {item.label}</label>{badge(markOf(item.id))}{info(byPerson ? "se habilita por persona (Equipo y cuentas → Qué ve)" : item.note)}</div>
                   {item.children.length > 0 && (
                     <div className={`team-access-children${on ? "" : " is-off"}`}>
                       {item.children.map((child) => {

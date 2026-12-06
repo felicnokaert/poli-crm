@@ -3,13 +3,14 @@
 import { PERMISSION_ONLY, ROLES, SUBMODULES, cleanRoleChanges, factoryChildAllows, factoryRoleAllows, getRoleChanges, roleAllows, roleChildAllows, roleHasChange } from './poliplast-app-plan.mjs';
 import { demoTeam } from './demo-data.mjs';
 import { ADMIN_ONLY, MODULES, PAUSED_MODULES } from './module-access.mjs';
-import { QUE_VE_EXTRA, queVeInfo } from './screen-tabs.mjs';
+import { QUE_VE_EXTRA, STANDALONE_KEYS, queVeInfo, savedTabKey } from './screen-tabs.mjs';
+import { MOSTRADOR_EMAILS } from './mostrador-nav.mjs';
 
 export const slug = (text = '') => String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 // Los submódulos que ya existían (Mercado Libre, Shopify) usan las mismas claves que module_access hoy.
 export const childKey = (module, label) => {
   const known = MODULES.find((item) => item.id === module)?.children?.find(([, name]) => name === label);
-  return `${module}.${known ? known[0] : slug(label)}`;
+  return `${module}.${known ? known[0] : savedTabKey(module, label) || slug(label)}`;
 };
 
 // Módulos nuevos de Poliplast App (28/11, regla de Felipe: «todo módulo nuevo lo ve solo Felipe hasta que él lo habilite»):
@@ -45,8 +46,20 @@ export function ficheroPermitido(access = {}) {
 // «como Expedición». Los reportes de conteo quedan en Stock para quien esté habilitado y el jefe de depósito.
 export const EXPEDITION_ONLY = new Set(['conteo', 'dosificado']);
 
+// Clave guardada de un módulo o submódulo (Mostrador guarda «sales.mostrador», que es lo que mira la base).
+export const permissionKey = (module, child = '') => (child ? childKey(module, child) : STANDALONE_KEYS[module] || module);
+
 export function accessAllows(access = {}, module, child = '') {
   const overrides = access.overrides || {};
+  // 06/12: Mostrador (Vender → Mostrador). Los administradores lo ven siempre; el resto, con el tilde de «Qué ve»
+  // (module_access sales.mostrador, el mismo que mira la base). De fábrica, Ezequiel. No depende del perfil.
+  if (module in STANDALONE_KEYS) {
+    if (child) return false;
+    if (access.role === 'admin') return true;
+    const key = STANDALONE_KEYS[module];
+    if (key in overrides) return Boolean(overrides[key]);
+    return MOSTRADOR_EMAILS.has(String(access.email || '').toLowerCase());
+  }
   if (EXPEDITION_ONLY.has(module) && !child) {
     if (module in overrides) return Boolean(overrides[module]);
     // Si el administrador cambió este módulo en el perfil, manda el perfil.
@@ -84,6 +97,13 @@ export function setRole(person, role) {
 // Prender/apagar un módulo o submódulo. Si queda igual que el rol, se borra la excepción.
 export function toggleAccess(person, module, child = '') {
   const overrides = { ...(person.overrides || {}) };
+  if (module in STANDALONE_KEYS && !child) {
+    const key = STANDALONE_KEYS[module];
+    const byDefault = accessAllows({ ...person, overrides: {} }, module);
+    const next = !accessAllows(person, module);
+    if (next === byDefault) delete overrides[key]; else overrides[key] = next;
+    return { ...person, overrides };
+  }
   if (child) {
     const key = childKey(module, child);
     const byDefault = roleChildAllows(person.role, key);
@@ -97,8 +117,20 @@ export function toggleAccess(person, module, child = '') {
   return { ...person, overrides };
 }
 
+// 06/12: claves de module_access que todavía corresponden a algo de la app. Una fila vieja (una pestaña que se borró
+// o se fusionó, ej. compras.comparar-con-la-factura-ia) queda en la base pero no se muestra ni se cuenta.
+export function isKnownKey(key = '') {
+  const [module, child] = String(key).split('.');
+  if (Object.values(STANDALONE_KEYS).includes(key)) return true;
+  if (!child) {
+    return module === 'fichero' || module in SUBMODULES || NEW_MODULES.has(module) || MODULES.some((item) => item.id === module)
+      || QUE_VE_EXTRA.some(([, id]) => id === module) || ROLES.some((role) => Array.isArray(role.modules) && role.modules.includes(module));
+  }
+  return (SUBMODULES[module] || []).some((label) => childKey(module, label) === key);
+}
+
 export function changesCount(person) {
-  return Object.keys(person.overrides || {}).length;
+  return Object.keys(person.overrides || {}).filter(isKnownKey).length;
 }
 
 export const CORPORATE = /@grupopoliplast\.com\.ar$/i;
@@ -115,8 +147,18 @@ export function newPerson({ email, name, role }) {
 // permiso. Se sacan los que no se pueden dar a nadie: Perfil (siempre) y los que son solo de administradores.
 // 03/12: suma las pantallas que no están en el menú lateral (Tambores, Depósito 3D, RRHH, Fichero: QUE_VE_EXTRA) y la
 // nota de cada una («oculto de fábrica», «además lo controla la base»…). 03/12: sin candados, todo se puede tildar.
+// 06/12 (Felipe: «la lista de Qué ve no coincide con el menú»): cada pantalla extra va donde la ve la persona (después
+// de su ancla) y Mostrador figura en Vender. test/que-ve-menu.test.mjs falla si el árbol y el menú se desfasan.
 export function moduleTree(groups) {
-  const withExtra = groups.map(([group, items]) => [group, [...items, ...QUE_VE_EXTRA.filter(([where, id]) => where === group && !items.some(([itemId]) => itemId === id)).map(([, id, label]) => [id, label])]]);
+  const withExtra = groups.map(([group, items]) => {
+    const list = [...items];
+    for (const [where, id, label, after] of QUE_VE_EXTRA) {
+      if (where !== group || list.some(([itemId]) => itemId === id)) continue;
+      const at = after ? list.findIndex(([itemId]) => itemId === after) : -1;
+      list.splice(at >= 0 ? at + 1 : list.length, 0, [id, label]);
+    }
+    return [group, list];
+  });
   return withExtra
     .map(([group, items]) => [group, items
       .filter(([id]) => id !== 'profile' && !ADMIN_ONLY.includes(id) && !PAUSED_MODULES.includes(id))
@@ -124,6 +166,7 @@ export function moduleTree(groups) {
         const info = queVeInfo(id);
         return {
           id, label, note: info?.note || '',
+          ...(id in STANDALONE_KEYS ? { personOnly: true } : {}),
           children: SUBMODULES[id] || [],
           childInfo: Object.fromEntries((SUBMODULES[id] || []).map((child) => [child, queVeInfo(id, childKey(id, child)) || null])),
         };
@@ -166,7 +209,7 @@ export const roleAccess = (role, changes) => ({ role, overrides: {}, ...(changes
 
 // Marca de cada módulo en «Qué ve» de una persona: «sumado» o «quitado» a mano encima de su perfil.
 export function personMark(person, module, child = '') {
-  const key = child ? childKey(module, child) : module;
+  const key = permissionKey(module, child);
   const overrides = person?.overrides || {};
   if (!(key in overrides)) return '';
   return overrides[key] ? 'sumado' : 'quitado';

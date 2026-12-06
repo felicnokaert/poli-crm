@@ -34,7 +34,7 @@ export function useOrders(supabase) {
   return [state, setState, reload];
 }
 
-export default function PurchaseOrders({ supabase, who = "", data, canRead = true, canCompare = true }) {
+export default function PurchaseOrders({ supabase, who = "", data, canRead = true }) {
   const [state, setState, reload] = data;
   const [view, setView] = useState("abiertas");
   const [text, setText] = useState("");
@@ -138,7 +138,7 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
                   </span>
                   <span className="purchase-eta small">{order.eta ? `Llega ${day(order.eta)}` : "Sin fecha"}<br /><span className="muted">{items.length} producto{items.length === 1 ? "" : "s"}{progress.ordered ? ` · ${progress.pct} % recibido` : ""}</span></span>
                 </button>
-                {open && <OrderDetail taxesReady={state.taxesReady !== false} invoiceFlag={flags.find((flag) => flag.id === "factura-diferencias") || null} onInvoiceEvent={addInvoiceEvent} canCompare={canCompare} supabase={supabase} who={who} costsVisible={Boolean(state.costsVisible)} order={order} items={itemsOf(order.id)} onOrder={replaceOrder} onItems={(rows) => replaceItems(order.id, rows)} onReload={reload} onDeleted={() => { dropOrder(order.id); setOpenId(""); setMessage("Orden de práctica borrada."); }} />}
+                {open && <OrderDetail taxesReady={state.taxesReady !== false} invoiceFlag={flags.find((flag) => flag.id === "factura-diferencias") || null} onInvoiceEvent={addInvoiceEvent} supabase={supabase} who={who} costsVisible={Boolean(state.costsVisible)} order={order} items={itemsOf(order.id)} onOrder={replaceOrder} onItems={(rows) => replaceItems(order.id, rows)} onReload={reload} onDeleted={() => { dropOrder(order.id); setOpenId(""); setMessage("Orden de práctica borrada."); }} />}
               </li>
             );
           })}
@@ -152,7 +152,7 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
 
 // costsVisible (03/12): solo administradores, Gerencia, Jefe de depósito o permiso «costos». El resto de Compras arma y
 // recibe la orden (proveedor, cantidades, estado) sin ver costos; la base tampoco se los devuelve.
-function OrderDetail({ taxesReady = true, invoiceFlag = null, onInvoiceEvent = null, canCompare = true, supabase, who, costsVisible = false, order, items, onOrder, onItems, onReload, onDeleted }) {
+function OrderDetail({ taxesReady = true, invoiceFlag = null, onInvoiceEvent = null, supabase, who, costsVisible = false, order, items, onOrder, onItems, onReload, onDeleted }) {
   const [draft, setDraft] = useState(order);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");

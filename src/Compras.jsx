@@ -111,7 +111,8 @@ export function RunningOutPanel({ supabase = null }) {
 }
 
 // Compras (30/11): órdenes de compra. «Qué se termina» pasó a Stock → Se termina.
-// 03/12: «Leer documento del proveedor (IA)» y «Comparar con la factura (IA)» son permisos de «Qué ve» (gastan crédito de IA).
+// 03/12: los botones con IA son permisos de «Qué ve». 06/12: queda uno, «Subir comprobante de compra (IA)» (#589 sacó
+// «Leer documento del proveedor» y «Comparar con la factura»; la clave sigue siendo compras.leer-documento-del-proveedor-ia).
 // 04/12 (Felipe: «Compras súper inteligente»): pestañas Proveedores (ranking por cantidad de compras + ficha con
 // condiciones), Comparar proveedores y Buscar nuevos (src/Suppliers.jsx). Pestañas y permisos en COMPRAS_TABS.
 // 7/12: «Qué comprar» (src/PurchaseNeeds.jsx): qué pedir, cuánto y a quién; arma órdenes BORRADOR.
@@ -130,7 +131,7 @@ export default function Compras({ supabase = null, who = "", access = null }) {
           {tabs.map((item) => <button key={item.id} type="button" role="tab" aria-selected={current === item.id} className={current === item.id ? "selected" : ""} onClick={() => setTab(item.id)}>{item.label}</button>)}
         </div>
       )}
-      {current === "ordenes" && <PurchaseOrders supabase={supabase} who={who} data={orders} canRead={!access || accessAllows(access, "compras", PERMISSION_TABS.compras[0])} canCompare={!access || accessAllows(access, "compras", PERMISSION_TABS.compras[1])} />}
+      {current === "ordenes" && <PurchaseOrders supabase={supabase} who={who} data={orders} canRead={!access || accessAllows(access, "compras", PERMISSION_TABS.compras[0])} />}
       {current === "necesidades" && <PurchaseNeeds supabase={supabase} ordersData={orders} book={book.book || []} onOpenOrders={() => setTab("ordenes")} />}
       {current === "proveedores" && <SupplierList data={book} supabase={supabase} who={who} />}
       {current === "comparar" && <CompareSuppliers data={book} />}

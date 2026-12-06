@@ -557,7 +557,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
       {cb.loaded ? (cbHasDepots ? (cbAt ? <p className="muted small">Contabilium al {new Date(cbAt).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</p> : null) : <p className="form-notice small">{cbNoDepots ? `Contabilium no muestra los depósitos a la API${cbDepotNames.length ? ` (ve: ${cbDepotNames.join(", ")})` : ""}.` : "Contabilium: falta la primera sincronización por depósito."}</p>) : null}
       {(() => {
         // 01/12 (Felipe, boceto): Hoja · Condiciones · Se termina · Ajustar/Revisar · Productos y kits.
-        // 03/12: rótulos en src/screen-tabs.mjs (STOCK_TABS); Clasificar y Ajustar / Revisar son permisos de «Qué ve».
+        // 03/12: rótulos en src/screen-tabs.mjs (STOCK_TABS); Clasificar y Conciliar / Revisar (clave stock.ajustar-revisar) son permisos de «Qué ve».
         const rotulo = (id) => STOCK_TABS.find((tab) => tab.id === id)?.label || id;
         const vistas = [["hoja", rotulo("hoja")]];
         for (const tab of extraTabs.filter((item) => item.id === "condiciones")) vistas.push([tab.id, tab.label]);

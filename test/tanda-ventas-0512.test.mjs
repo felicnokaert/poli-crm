@@ -18,7 +18,8 @@ test('Ventas: «Mis ventas» es la primera pestaña; lo cargado a mano sigue con
   assert.equal(SALES_TABS[0].id, 'mias');
   const manual = SALES_TABS.find((tab) => tab.id === 'ventas');
   assert.equal(manual.label, 'Cargadas a mano');
-  assert.equal(manual.que, 'Ventas', 'sales.ventas no cambia');
+  assert.equal(manual.que, 'Cargadas a mano', '06/12: mismo nombre que la pantalla');
+  assert.equal(manual.key, 'ventas', 'sales.ventas no cambia');
 });
 
 test('Mis ventas: solo lo del comercial, y POLIOCHO 0003 (Francisco) repartido por la ficha del cliente', () => {

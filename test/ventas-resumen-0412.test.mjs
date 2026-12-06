@@ -13,8 +13,10 @@ test('Ventas: Resumen primero, sin Mostrador ni Comisiones; «Ajustes de ventas�
   assert.deepEqual(SALES_TABS.map((tab) => tab.id), ['mias', 'embudo', 'resumen', 'ventas', 'deudores', 'ajustes']);
   const ajustes = SALES_TABS.find((tab) => tab.id === 'ajustes');
   assert.equal(ajustes.label, 'Objetivos');
-  assert.equal(ajustes.que, 'Ajustes de ventas', 'la clave sales.ajustes-de-ventas no cambia');
-  assert.deepEqual(SUBMODULES.sales, ['Mis ventas', 'Embudo', 'Resumen', 'Ventas', 'Deudores', 'Ajustes de ventas']);
+  // 06/12: «Qué ve» usa el mismo nombre que la pantalla; la clave guardada no cambia.
+  assert.equal(ajustes.que, 'Objetivos');
+  assert.equal(ajustes.key, 'ajustes-de-ventas', 'la clave sales.ajustes-de-ventas no cambia');
+  assert.deepEqual(SUBMODULES.sales, ['Mis ventas', 'Embudo', 'Resumen', 'Cargadas a mano', 'Deudores', 'Objetivos']);
 });
 
 test('Resumen: barras de objetivo y vendido por mes, % cumplido solo con los meses que tienen objetivo', () => {

@@ -42,7 +42,7 @@ export const OPT_IN_ROLES = {
   ...Object.fromEntries(GERENCIA_KEYS.map((key) => [key, ['gerencia']])),
 };
 // No son pestañas propias: solo permisos (se ven dentro de otra pestaña).
-export const PERMISSION_ONLY = new Set(['etiquetas.productividad-del-equipo', 'quoter.precios-y-condiciones', 'stock.se-termina-columna-y-filtro', 'compras.leer-documento-del-proveedor-ia', 'compras.comparar-con-la-factura-ia']);
+export const PERMISSION_ONLY = new Set(['etiquetas.productividad-del-equipo', 'quoter.precios-y-condiciones', 'stock.se-termina-columna-y-filtro', 'compras.leer-documento-del-proveedor-ia']);
 
 // 03/12 (Felipe: «que los módulos que sumás aparezcan en Qué ve»): las pestañas salen de src/screen-tabs.mjs (la misma
 // lista que dibuja cada pantalla); test/que-ve-tabs.test.mjs controla que no quede nada afuera.

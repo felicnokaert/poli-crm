@@ -358,6 +358,17 @@ export default function App() {
     if (go.view === "prospecting" && go.queue) store("poliplast-queue-view", go.queue);
     setView(go.view);
   };
+  // 06/12: Academia → Mercado Libre abre la pantalla real de cada lección (misma memoria que usan el RADAR y las alertas).
+  const openFromAcademy = (go = {}) => {
+    if (!go.view || !viewAllowed(go.view)) return;
+    try {
+      if (go.view === "productos" && go.productosTab) sessionStorage.setItem("poliplast-productos-tab", go.productosTab);
+      if (go.view === "gerencia" && go.gerenciaTab) sessionStorage.setItem(GERENCIA_TAB_KEY, go.gerenciaTab);
+    } catch { /* sin almacenamiento: abre la pantalla igual */ }
+    if (go.view === "mercadolibre") { openRadar(go); return; }
+    setView(go.view);
+  };
+  const canOpenFromAcademy = (go = {}) => Boolean(go.view) && viewAllowed(go.view);
   const view = viewAllowed(pickedView) ? pickedView : (viewAllowed("dashboard") ? "dashboard" : firstAllowedView(signedEmail, deniedModules));
   // 1/12 (revisión de UX): la configuración va al menú del perfil (las iniciales) y «Ver como» también.
   const profileItems = (NAV_GROUPS.find(([name]) => name === PROFILE_GROUP)?.[1] || [])
@@ -1375,6 +1386,8 @@ export default function App() {
               supabase={supabase}
               userEmail={session?.user?.email}
               allowsTab={allowsTabOf("academy")}
+              onOpenScreen={openFromAcademy}
+              canOpenScreen={canOpenFromAcademy}
               technical={viewAllowed("academy") && accessAllows(previewAccess, "academy", "Fichas técnicas") ? <Suspense fallback={<Splash text="Cargando fichas técnicas…" />}><TechnicalDocumentsAdmin session={session} /></Suspense> : null}
             />
           </Suspense>

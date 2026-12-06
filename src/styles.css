@@ -5656,3 +5656,41 @@ main .recibos-bandeja .billetes-btn, .billetes-btn { min-width: 48px; width: 48p
   .stock-row.stock-row-conciliar { grid-template-columns: 1fr 1fr; }
   .stock-row.stock-row-conciliar .stock-conciliar-more { grid-column: 1 / -1; }
 }
+
+/* 06/12: Academia → Mercado Libre (src/AcademiaMl.jsx). Solo variables: el modo oscuro las redefine. */
+.academia-ml-head { display: flex; gap: 18px; align-items: flex-start; justify-content: space-between; }
+.academia-ml-head h2 { margin: 4px 0 6px; }
+.academia-ml-head p { margin: 0; max-width: 640px; line-height: 1.5; }
+.academia-ml-progress { display: grid; gap: 6px; min-width: 180px; }
+.academia-ml-bar { display: block; height: 8px; border-radius: var(--radius-pill); background: var(--color-border-light); overflow: hidden; }
+.academia-ml-bar i { display: block; height: 100%; background: var(--color-success); border-radius: inherit; transition: width .3s ease; }
+.academia-ml-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.academia-ml-lesson { padding: 0; overflow: hidden; }
+.academia-ml-toggle { all: unset; box-sizing: border-box; width: 100%; display: flex; gap: 12px; align-items: center; padding: 14px 16px; cursor: pointer; }
+.academia-ml-toggle:focus-visible { outline: 2px solid var(--color-focus-border); outline-offset: -2px; }
+.academia-ml-num { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--color-bg-soft); color: var(--color-text-secondary); }
+.academia-ml-lesson.is-hecha .academia-ml-num { background: var(--color-success-bg); color: var(--color-success); }
+.academia-ml-title { display: grid; gap: 2px; min-width: 0; }
+.academia-ml-body { padding: 0 16px 16px; border-top: 1px solid var(--color-border-light); }
+.academia-ml-body h3 { font-size: var(--fs-base); margin: 14px 0 4px; }
+.academia-ml-body p { margin: 0 0 6px; line-height: 1.5; }
+.academia-ml-steps { margin: 0 0 8px; padding-left: 20px; line-height: 1.5; }
+.academia-ml-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.academia-ml-check { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; min-height: 36px; }
+.academia-ml-verify { font-size: var(--fs-sm); margin-top: 8px; }
+.academia-ml-verify a { display: inline-flex; gap: 4px; align-items: center; }
+.academia-ml-quiz { margin: 0; padding-left: 20px; display: grid; gap: 12px; }
+.academia-ml-options { display: grid; gap: 6px; }
+.academia-ml-option { text-align: left; padding: 9px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: transparent; color: inherit; font: inherit; cursor: pointer; min-height: 40px; }
+.academia-ml-option:hover { border-color: var(--color-focus-border); }
+.academia-ml-option.is-right, .academia-ml-option.is-answer { border-color: var(--color-success); background: var(--color-success-bg); color: var(--color-success); }
+.academia-ml-option.is-wrong { border-color: var(--color-danger-text); background: var(--color-danger-bg); color: var(--color-danger-text); }
+.academia-ml-feedback { font-size: var(--fs-sm); margin-top: 6px; }
+.academia-ml-feedback.is-right { color: var(--color-success); }
+.academia-ml-feedback.is-wrong { color: var(--color-danger-text); }
+.academia-ml-result { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+@media (max-width: 760px) {
+  .academia-ml-head { flex-direction: column; }
+  .academia-ml-progress { width: 100%; min-width: 0; }
+  .academia-ml-actions .secondary { flex: 1 1 100%; }
+}

@@ -332,6 +332,8 @@ export default function App() {
   // completo ve una entrada «Cajas» = Cobros con solo Cajas, Salidas, Cierre y Planilla (src/cajas-acceso.mjs).
   const misCajas = useMisCajas(onlineConfigured && session && signedEmail.toLowerCase() !== "expedicion@grupopoliplast.com.ar" ? supabase : null, signedEmail);
   const cobrosCompleto = canSeeModule(signedEmail, deniedModules, "recibos") && accessAllows(previewAccess, "recibos");
+  // 06/12: Poli en vivo lee solo lo que la persona ve en el menú (src/assistant-live.mjs); el servidor vuelve a filtrar.
+  const liveAccess = useMemo(() => ({ email: signedEmail, fullName: data.profileName || "", userId: session?.user?.id || null, role: previewAccess?.role || (isAdminUser ? "admin" : ""), allows: (module) => (module === "recibos" ? cobrosCompleto : allowsHomeModule(module)) }), [signedEmail, data.profileName, session?.user?.id, previewAccess?.role, isAdminUser, cobrosCompleto, allowsHomeModule]);
   const veSoloCajas = !cobrosCompleto && !isAdminUser && tieneSoloCajas(misCajas);
   const viewAllowed = (id) => (id === "tambores" && accessAllows(previewAccess, "gerencia") ? false : id === "rrhh" ? veRrhh : id === "mostrador" ? veMostrador : id === "fichero" ? false : id === "recibos" ? cobrosCompleto || veSoloCajas : canSeeModule(signedEmail, deniedModules, id) && accessAllows(previewAccess, id));
   // 05/12: Cobros → Clientes / Resumen tienen un acceso a su «hermana» (Facturación → Saldos, Gerencia → Tesorería).
@@ -1576,7 +1578,7 @@ export default function App() {
           }}
         />
       )}
-      {onlineConfigured && session && <AssistantButton supabase={supabase} isAdmin={isChannelAdmin(session?.user?.email)} clients={data.clients || EMPTY_ARRAY} workspace={assistantWorkspace} onAction={assistantAction} rapypClients={seesRapyp ? companyMapClients : null} firstName={String(session.user?.user_metadata?.full_name || "").trim().split(/\s+/)[0]} />}
+      {onlineConfigured && session && <AssistantButton supabase={supabase} liveAccess={liveAccess} isAdmin={isChannelAdmin(session?.user?.email)} clients={data.clients || EMPTY_ARRAY} workspace={assistantWorkspace} onAction={assistantAction} rapypClients={seesRapyp ? companyMapClients : null} firstName={String(session.user?.user_metadata?.full_name || "").trim().split(/\s+/)[0]} />}
       {showPalette && (
         <CommandPalette
           clients={data.clients || []}

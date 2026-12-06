@@ -9,25 +9,27 @@ import { COBROS_TABS } from './cobros-logic.mjs';
 // tildó; `que: null` = la pestaña no es un permiso (siempre se ve si se ve el módulo).
 // Sin imports a propósito (lo leen team-access y poliplast-app-plan sin ciclos).
 
-const t = (id, label, que = label) => ({ id, label, que });
+// `key` (opcional): la clave del permiso cuando el rótulo de «Qué ve» cambió y la clave guardada no (06/12: «Qué ve» usa
+// los mismos nombres que la pantalla; lo que Felipe ya tildó sigue valiendo porque la clave no cambia).
+const t = (id, label, que = label, key = '') => (key ? { id, label, que, key } : { id, label, que });
 
 // 3/12: «Deudores» (hoja de ruta: cada comercial ve SUS deudores; administradores, Gerencia y Jefe de ventas, todos con filtro).
 // 4/12 (Felipe): primera pestaña «Resumen» (ventas contra objetivos por mes, dos colores); «Ajustes de ventas» pasa a
-// llamarse «Objetivos» (con los objetivos, las unidades de negocio y el piso de comisión). El rótulo de permisos sigue
-// «Ajustes de ventas» (sales.ajustes-de-ventas) para no perder lo tildado. «Mostrador» salió de Ventas: es su propia
-// entrada del menú (Vender → Mostrador, solo administradores y Ezequiel; src/mostrador-nav.mjs). «Comisiones» salió de
+// llamarse «Objetivos» (con los objetivos, las unidades de negocio y el piso de comisión). La clave de permisos sigue
+// siendo sales.ajustes-de-ventas (06/12: en «Qué ve» se llama «Objetivos», como en pantalla). «Mostrador» salió de
+// Ventas: es su propia entrada del menú (Vender → Mostrador; en «Qué ve» por persona con la clave sales.mostrador). «Comisiones» salió de
 // Ventas (Felipe: solo en el tablero de Gerencia).
 // 5/12 (testeo de Felipe: «a los comerciales Ventas les sale vacío»): primera pestaña «Mis ventas» = ventas REALES de Contabilium
 // (src/MySales.jsx). Las cargadas a mano siguen en «Cargadas a mano» (misma clave de permiso sales.ventas).
 // 7/12: «Embudo» = presupuestos como oportunidades (src/SalesPipeline.jsx); permiso sales.embudo.
-export const SALES_TABS = [t('mias', 'Mis ventas'), t('embudo', 'Embudo'), t('resumen', 'Resumen'), t('ventas', 'Cargadas a mano', 'Ventas'), t('deudores', 'Deudores'), t('ajustes', 'Objetivos', 'Ajustes de ventas')];
+export const SALES_TABS = [t('mias', 'Mis ventas'), t('embudo', 'Embudo'), t('resumen', 'Resumen'), t('ventas', 'Cargadas a mano', 'Cargadas a mano', 'ventas'), t('deudores', 'Deudores'), t('ajustes', 'Objetivos', 'Objetivos', 'ajustes-de-ventas')];
 
 // La segunda pestaña dice «Rutina» para Felipe y «Cierre del día» para el resto: mismo permiso.
 export const TASKS_TABS = [t('tareas', 'Tareas'), t('rutina', 'Rutina', 'Rutina / Cierre del día'), t('calendario', 'Calendario'), t('automatizaciones', 'Automatizaciones')];
 export const AUTOMATION_TABS = [t('mesa', 'Mesa de agentes', null), t('ideas', 'Ideas', null)];
 
 export const CLIENTS_TABS = [t('empresas', 'Empresas'), t('contactos', 'Personas de contacto'), t('sinmail', 'Sin mail'), t('directorio', 'Directorio e importar')];
-export const MAP_TABS = [t('aplicadores', 'Aplicadores (RAPYP)'), t('ventas', 'Ventas (sin aplicadores)', 'Ventas'), t('prospectos', 'Prospectos')];
+export const MAP_TABS = [t('aplicadores', 'Aplicadores (RAPYP)'), t('ventas', 'Ventas (sin aplicadores)', 'Ventas (sin aplicadores)', 'ventas'), t('prospectos', 'Prospectos')];
 
 // Prospección: 4 grupos y sus partes (1/12).
 export const PROSPECT_GROUPS = [
@@ -74,7 +76,7 @@ export const PRODUCT_TABS = [t('productos', 'Productos'), t('mejoras', 'Mejoras'
 
 // Stock: la Hoja siempre (es la pantalla); el resto son permisos. Depósito 3D, Contar, Dosificar y Tambores son
 // módulos propios (se ven como pestañas de Stock).
-export const STOCK_TABS = [t('hoja', 'Hoja', null), t('clasificar', 'Clasificar'), t('revision', 'Conciliar / Revisar', 'Ajustar / Revisar'), t('deposito3d', 'Depósito 3D', null), t('full', 'FULL', 'Full'), t('productos', 'Productos y kits'), t('costos-a-mano', 'Costos a mano')];
+export const STOCK_TABS = [t('hoja', 'Hoja', null), t('clasificar', 'Clasificar'), t('revision', 'Conciliar / Revisar', 'Conciliar / Revisar', 'ajustar-revisar'), t('deposito3d', 'Depósito 3D', null), t('full', 'FULL'), t('productos', 'Productos y kits'), t('costos-a-mano', 'Costos a mano')];
 // 4/12 (Felipe): «Costos a mano» (SKU;costo USD sin IVA) lo carga Diego desde Stock (antes solo en Gerencia → Condiciones).
 
 export const RECIBOS_TABS = COBROS_TABS.map(([id, label]) => t(id, label)); // 03/12: todo PoliRecibos (src/cobros-logic.mjs)
@@ -87,7 +89,7 @@ export const COBROS_GROUPS = [
 // 4/12 (Felipe: «Compras súper inteligente»): Órdenes siempre (es la pantalla); Proveedores, Comparar y Buscar nuevos
 // son permisos (compras.proveedores, compras.comparar-proveedores, compras.buscar-proveedores-nuevos).
 // 7/12: «Qué comprar» (MRP: pronóstico, Producción, stock, lo pedido y el plazo real de cada proveedor; src/PurchaseNeeds.jsx).
-export const COMPRAS_TABS = [t('ordenes', 'Órdenes', null), t('necesidades', 'Qué comprar'), t('proveedores', 'Proveedores'), t('comparar', 'Comparar', 'Comparar proveedores'), t('buscar', 'Buscar nuevos', 'Buscar proveedores nuevos')];
+export const COMPRAS_TABS = [t('ordenes', 'Órdenes', null), t('necesidades', 'Qué comprar'), t('proveedores', 'Proveedores'), t('comparar', 'Comparar', 'Comparar', 'comparar-proveedores'), t('buscar', 'Buscar nuevos', 'Buscar nuevos', 'buscar-proveedores-nuevos')];
 export const GASTOS_TABS = [t('lista', 'Gastos'), t('tablero', 'Tablero'), t('categorias', 'Categorías')];
 export const ACADEMY_TABS = [t('products', 'Productos'), t('sell', 'Cómo vender'), t('competition', 'Competencia'), t('team', 'Equipo'), t('practice', 'Práctica'), t('mercadolibre', 'Mercado Libre'), t('metricas', 'Métricas del negocio'), t('technical', 'Fichas técnicas')];
 export const RRHH_TABS = [t('personas', 'Personas'), t('organigrama', 'Organigrama'), t('vacaciones', 'Vacaciones'), t('licencias', 'Licencias'), t('indumentaria', 'Indumentaria'), t('sueldos', 'Sueldos y horas'), t('fichero', 'Fichero')];
@@ -95,7 +97,7 @@ export const RRHH_TABS = [t('personas', 'Personas'), t('organigrama', 'Organigra
 // (permiso rrhh.fichero, oculto de fábrica: ni los lectores de RRHH lo ven solos).
 // 04/12: «Stock de kits» (idea de Felipe) arranca oculto (OPT_IN): lo ve Felipe y él lo habilita (Diego, Gerencia).
 // 07/12: Producción (carrozados de Imperpur y aplicación de espuma; src/Produccion.jsx).
-export const PRODUCCION_TABS = [t('tablero', 'Tablero'), t('nuevo', 'Nuevo trabajo'), t('plan', 'Plan'), t('politicas', 'Políticas y ajustes', 'Políticas'), t('numeros', 'Números')];
+export const PRODUCCION_TABS = [t('tablero', 'Tablero'), t('nuevo', 'Nuevo trabajo'), t('plan', 'Plan'), t('politicas', 'Políticas y ajustes', 'Políticas y ajustes', 'politicas'), t('numeros', 'Números')];
 export const DOSIF_TABS = [t('cargar', 'Cargar'), t('kits', 'Kits'), t('registros', 'Registros'), t('resumen', 'Resumen'), t('stock', 'Stock de kits')];
 export const CONTEO_TABS = [t('contar', 'Contar', null), t('admin', 'Administración')];
 
@@ -103,8 +105,12 @@ export const CONTEO_TABS = [t('contar', 'Contar', null), t('admin', 'Administrac
 export const PERMISSION_TABS = {
   quoter: ['Precios y condiciones'],
   stock: ['Se termina (columna y filtro)'],
-  compras: ['Leer documento del proveedor (IA)', 'Comparar con la factura (IA)'],
+  // 06/12: «Leer documento del proveedor» y «Comparar con la factura» salieron (#589); el permiso que quedó habilita
+  // «Subir comprobante de compra» (lee con IA). Misma clave de antes (compras.leer-documento-del-proveedor-ia).
+  compras: ['Subir comprobante de compra (IA)'],
 };
+// Clave guardada de los permisos que no son pestaña y cambiaron de rótulo.
+export const PERMISSION_TAB_KEYS = { compras: { 'Subir comprobante de compra (IA)': 'leer-documento-del-proveedor-ia' } };
 
 // Rótulos de «Qué ve» de una lista de pestañas (sin las que no son permiso).
 export const queLabels = (tabs = []) => tabs.filter((tab) => tab.que).map((tab) => tab.que);
@@ -148,11 +154,12 @@ export const QUE_VE_INFO = {
   tambores: { note: 'pestaña de Stock' },
   expresos: { note: 'pestaña de Stock; la ficha la edita la oficina (Expedición solo mira)' },
   deposito3d: { note: 'pestaña de Stock' },
-  conteo: { note: 'Expedición y Jefe de depósito' },
-  dosificado: { note: 'Expedición y Jefe de depósito' },
+  conteo: { note: 'pestaña «Contar» de Stock; Expedición y Jefe de depósito' },
+  dosificado: { note: 'pestaña «Dosificar» de Stock; Expedición y Jefe de depósito' },
+  map: { note: 'pestaña de Clientes' },
+  mostrador: { note: 'oculto de fábrica (de fábrica solo Ezequiel); los administradores lo ven siempre. Se habilita por persona: la base mira este tilde (sales.mostrador). Solo depósito Mar del Plata' },
   settings: { note: 'Respaldo y WhatsApp; lo demás es de administradores' },
-  'compras.leer-documento-del-proveedor-ia': { note: 'usa crédito de IA' },
-  'compras.comparar-con-la-factura-ia': { note: 'usa crédito de IA' },
+  'compras.leer-documento-del-proveedor-ia': { note: 'botón «Subir comprobante de compra» (lee con IA, usa crédito)' },
   'compras.buscar-proveedores-nuevos': { note: 'usa la búsqueda del mapa de Prospección (Google Maps con tope diario, o OpenStreetMap)' },
 };
 export function queVeInfo(module, childKeyValue = '') {
@@ -160,11 +167,29 @@ export function queVeInfo(module, childKeyValue = '') {
   return QUE_VE_INFO[module] || null;
 }
 
-// Pantallas que no están en el menú lateral (son pestañas de otra o las agrega la base) pero sí van en «Qué ve».
-// [grupo del menú, id, rótulo]
+// Pantallas que no están en NAV_GROUPS (son pestañas de otra o se suman al menú aparte) pero sí van en «Qué ve».
+// [grupo del menú, id, rótulo, va después de] — en el mismo lugar donde la persona las ve (06/12: «Qué ve» = el menú).
+// Mostrador se suma al menú con withMostrador (Vender, después de Ventas) y su permiso es la clave «sales.mostrador»
+// (la base: puede_usar_mostrador); RRHH al final de Administración (withRrhh). Tambores, Expresos y Depósito 3D son
+// pestañas de Stock (SECTION_TABS y STOCK_TABS).
 export const QUE_VE_EXTRA = [
-  ['Depósito', 'tambores', 'Tambores y máquinas'],
-  ['Depósito', 'expresos', 'Expresos'],
-  ['Depósito', 'deposito3d', 'Depósito 3D'],
-  ['Administración', 'rrhh', 'RRHH'],
+  ['Vender', 'mostrador', 'Mostrador', 'sales'],
+  ['Depósito', 'tambores', 'Tambores y máquinas', 'dosificado'],
+  ['Depósito', 'expresos', 'Expresos', 'tambores'],
+  ['Depósito', 'deposito3d', 'Depósito 3D', 'expresos'],
+  ['Administración', 'rrhh', 'RRHH', ''],
 ];
+// Pantallas cuyo permiso es la clave de otro módulo (así la mira la base): solo se dan por persona.
+export const STANDALONE_KEYS = { mostrador: 'sales.mostrador' };
+
+// Pestañas de cada módulo (las que dibuja cada pantalla). Sirve para saber la clave guardada de cada rótulo (`key`).
+export const MODULE_TABS = {
+  sales: SALES_TABS, tasks: TASKS_TABS, clients: CLIENTS_TABS, map: MAP_TABS, prospecting: PROSPECT_TABS, mercadolibre: ML_TABS,
+  radar: RADAR_TABS, shopify: SHOPIFY_TABS, productos: PRODUCT_TABS, stock: STOCK_TABS, recibos: RECIBOS_TABS, compras: COMPRAS_TABS,
+  gastos: GASTOS_TABS, academy: ACADEMY_TABS, rrhh: RRHH_TABS, produccion: PRODUCCION_TABS, dosificado: DOSIF_TABS, conteo: CONTEO_TABS,
+};
+// Clave (sin el módulo) de un rótulo de «Qué ve», si no sale del rótulo: `key` de la pestaña o PERMISSION_TAB_KEYS.
+export function savedTabKey(module, label) {
+  const tab = (MODULE_TABS[module] || []).find((item) => item.que === label && item.key);
+  return tab ? tab.key : PERMISSION_TAB_KEYS[module]?.[label] || '';
+}

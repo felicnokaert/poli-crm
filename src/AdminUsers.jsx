@@ -128,7 +128,7 @@ export function AdminUsers({ supabase, session, adminEmails = [] }) {
         <div>
           <span className="eyebrow">Solo para Felipe</span>
           <h2><Users size={18} /> Equipo y cuentas {users ? `(${users.length})` : ""}</h2>
-          <p>Quién se registró en la app y qué ve cada persona. En "Qué ve" tildás o destildás módulos y submódulos, ordenados por familia como en el menú . Cada persona tiene un perfil y arranca viendo lo de ese perfil (lo que ve cada perfil se cambia en «Perfiles»); encima se le puede sumar o sacar algo a mano. Ojo: el perfil «Administrador» ve todos los módulos, pero las funciones de administrador de verdad (Precios y condiciones, borrar usuarios, conexiones, Por revisar) siguen siendo solo de Felipe y Yuliani. Esto oculta pantallas y pestañas; los datos delicados además los protege la base.</p>
+          <p>Quién se registró en la app y qué ve cada persona. En "Qué ve" tildás o destildás módulos y submódulos, ordenados por familia como en el menú . Cada persona tiene un perfil y arranca viendo lo de ese perfil (lo que ve cada perfil se cambia en «Perfiles»); encima se le puede sumar o sacar algo a mano. Ojo: el perfil «Administrador» ve todos los módulos, pero las funciones de administrador de verdad (Precios y condiciones, borrar usuarios, conexiones, Por revisar) siguen siendo solo de los administradores fijos. Esto oculta pantallas y pestañas; los datos delicados además los protege la base.</p>
         </div>
       </div>
       <button type="button" className="secondary" aria-expanded={showProfiles} onClick={() => setShowProfiles(!showProfiles)}>

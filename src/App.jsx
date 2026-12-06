@@ -85,7 +85,6 @@ const DataSettings = lazyNamed(() => import("./DataSettings"), "DataSettings", {
 import { InteractionDetail } from "./Interactions";
 import { Dashboard } from "./Dashboard";
 import { useCronStatus } from "./hooks/useCronStatus";
-import { canSeeMostrador } from "./mostrador-nav.mjs";
 import { useWhatsAppHealth } from "./hooks/useWhatsAppHealth";
 import { shouldShowWelcome } from "./weekly-targets.mjs";
 import { TOUR_ROLE_LABELS, readTourSeen, saveTourSeen, shouldAutoShowTour, tourRoleOf, tourSteps } from "./quick-tour.mjs";
@@ -326,8 +325,9 @@ export default function App() {
   // La base (puede_ver_fichero) y el servidor (lib/fichero.mjs) vuelven a fijarse lo mismo.
   const puedeFichero = ficheroPermitido(previewAccess);
   const veRrhh = canRrhh || puedeFichero;
-  // 4/12 (Felipe): Mostrador es su propia entrada del menú (Vender), solo administradores y Ezequiel (src/mostrador-nav.mjs).
-  const veMostrador = canSeeMostrador({ email: signedEmail, isAdmin: isAdminUser, previewRole });
+  // 4/12 (Felipe): Mostrador es su propia entrada del menú (Vender). 06/12: además de administradores y Ezequiel, lo ve
+  // quien tenga el tilde Mostrador en «Qué ve» (module_access sales.mostrador, el mismo que mira la base).
+  const veMostrador = accessAllows({ email: isAdminUser ? "" : signedEmail, ...previewAccess }, "mostrador");
   // 06/12 (Felipe: «las cajas las ve quien esté habilitado»): quien tiene cajas asignadas (recibos.caja_accesos) sin Cobros
   // completo ve una entrada «Cajas» = Cobros con solo Cajas, Salidas, Cierre y Planilla (src/cajas-acceso.mjs).
   const misCajas = useMisCajas(onlineConfigured && session && signedEmail.toLowerCase() !== "expedicion@grupopoliplast.com.ar" ? supabase : null, signedEmail);

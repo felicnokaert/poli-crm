@@ -45,6 +45,7 @@ function blankSupplier(key, name = '') {
     key, name, orders: 0, orders12: 0, firstDay: '', lastDay: '', totals: { USD: 0, ARS: 0 }, costKnown: false,
     products: new Map(), leads: [], onTime: 0, late: 0, open: 0, payments: 0, paymentsTotal: { USD: 0, ARS: 0 }, lastPayment: '',
     invoices: 0, invoiceDiffs: 0, invoiceOpenDiffs: 0, unpaid: 0, noInvoice: 0,
+    purchases: [], overdue: [], currencies: { USD: 0, ARS: 0 },
     profile: null, directory: null,
   };
 }
@@ -86,12 +87,19 @@ export function buildSupplierBook({ orders = [], items = [], events = [], invoic
     if (day > supplier.lastDay) supplier.lastDay = day;
     if (order.status !== 'recibida') supplier.open += 1;
     const currency = order.currency === 'ARS' ? 'ARS' : 'USD';
+    supplier.currencies[currency] += 1;
+    // 06/12: órdenes pedidas cuya fecha estimada ya pasó sin recibirse del todo (cómo viene el proveedor).
+    if (order.status !== 'recibida' && order.eta && dayOf(order.eta) < now) supplier.overdue.push({ id: order.id, number: order.number || order.code || '', eta: dayOf(order.eta), days: daysBetween(order.eta, now) });
+    // 06/12: cada compra por separado, para el ranking por período (3/6/12 meses).
+    const purchase = { day, currency, amount: null, lines: [] };
+    supplier.purchases.push(purchase);
     for (const item of itemsBy.get(order.id) || []) {
       const quantity = Number(item.quantity) || 0;
       const cost = item.unit_cost == null || item.unit_cost === '' ? null : Number(item.unit_cost);
-      if (cost != null && Number.isFinite(cost)) { supplier.totals[currency] += cost * quantity; supplier.costKnown = true; }
+      if (cost != null && Number.isFinite(cost)) { supplier.totals[currency] += cost * quantity; supplier.costKnown = true; purchase.amount = (purchase.amount || 0) + cost * quantity; }
       const code = normCode(item.sku) || `#${plain(item.name).trim()}`;
       if (code === '#') continue;
+      purchase.lines.push({ code, sku: normCode(item.sku), name: item.name || '', quantity, unit: item.unit || '' });
       const product = supplier.products.get(code) || { sku: normCode(item.sku), name: item.name || '', times: 0, quantity: 0, unit: item.unit || '', lastDay: '', lastCost: null, currency, firstCost: null };
       product.times += 1;
       product.quantity += quantity;
@@ -194,7 +202,55 @@ function finish(supplier, today) {
     unpaid: supplier.unpaid,
     profile,
     loyalty: loyaltyOf(supplier.orders12, supplier.orders),
+    purchases: supplier.purchases,
+    overdue: supplier.overdue.sort((a, b) => b.days - a.days),
+    currencies: supplier.currencies,
+    asOf: today,
   };
+}
+
+// 06/12 (Felipe): el ranking se puede ver en 3, 6 o 12 meses (o todo).
+export const PERIODS = [[3, '3 meses'], [6, '6 meses'], [12, '12 meses'], [0, 'Todo']];
+const PERIOD_DAYS = { 3: 91, 6: 182, 12: 365 };
+
+/**
+ * Lo que le compramos a un proveedor en el período: cantidad de compras, montos por moneda (pesos y dólares nunca se
+ * suman), última compra y los productos más comprados (por veces, después por cantidad). months 0 = todo.
+ */
+export function periodView(supplier = {}, months = 12, today = '') {
+  const purchases = Array.isArray(supplier.purchases) ? supplier.purchases : null;
+  if (!purchases) {
+    // Fichas armadas a mano (pruebas, contexto viejo): sin detalle por compra, 12 meses = orders12.
+    return { months, orders: months ? supplier.orders12 || 0 : supplier.orders || 0, totals: supplier.totals || { USD: 0, ARS: 0 }, costKnown: Boolean(supplier.costKnown), lastDay: supplier.lastDay || '', top: (supplier.products || []).slice(0, 3), currencies: supplier.currencies || { USD: 0, ARS: 0 } };
+  }
+  const now = today || supplier.asOf || new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+  const from = months ? new Date(Date.parse(`${now}T12:00:00Z`) - (PERIOD_DAYS[months] || months * 30.5) * DAY).toISOString().slice(0, 10) : '';
+  const inside = purchases.filter((purchase) => !from || purchase.day >= from);
+  const totals = { USD: 0, ARS: 0 };
+  const currencies = { USD: 0, ARS: 0 };
+  const products = new Map();
+  let costKnown = false;
+  let lastDay = '';
+  for (const purchase of inside) {
+    currencies[purchase.currency] += 1;
+    if (purchase.amount != null) { totals[purchase.currency] += purchase.amount; costKnown = true; }
+    if (purchase.day > lastDay) lastDay = purchase.day;
+    for (const line of purchase.lines) {
+      const product = products.get(line.code) || { sku: line.sku, name: line.name, unit: line.unit, times: 0, quantity: 0 };
+      product.times += 1;
+      product.quantity += line.quantity;
+      if (line.name) product.name = line.name;
+      products.set(line.code, product);
+    }
+  }
+  const top = [...products.values()].sort((a, b) => b.times - a.times || b.quantity - a.quantity).slice(0, 3);
+  return { months, orders: inside.length, totals, costKnown, lastDay, top, currencies };
+}
+
+/** «USD» / «Pesos» / «USD y pesos» según en qué moneda se le compró. */
+export function currencyLabel(currencies = {}) {
+  const list = [currencies.USD > 0 && 'USD', currencies.ARS > 0 && 'Pesos'].filter(Boolean);
+  return list.length === 2 ? 'USD y pesos' : list[0] || '';
 }
 
 /**
@@ -241,11 +297,14 @@ export function loyaltyOf(orders12 = 0, orders = 0) {
  * Ranking: primero por CANTIDAD de compras (12 meses, después total), después por monto (dólares; los pesos se pasan
  * con el dólar si viene, si no van después) y por la compra más reciente. Prospectos y descartados al final.
  */
-export function rankSuppliers(list = [], { dollar = 0 } = {}) {
-  const amount = (supplier) => supplier.totals.USD + (dollar > 0 ? supplier.totals.ARS / dollar : 0);
+export function rankSuppliers(list = [], { dollar = 0, months = 12, today = '' } = {}) {
+  // Cada ficha sale con `period` (lo del período elegido). El dólar solo se usa para ORDENAR: en pantalla los montos
+  // en pesos y en dólares se muestran por separado, nunca sumados.
+  const withPeriod = list.map((supplier) => ({ ...supplier, period: periodView(supplier, months, today) }));
+  const amount = (supplier) => supplier.period.totals.USD + (dollar > 0 ? supplier.period.totals.ARS / dollar : 0);
   const stage = (supplier) => (supplier.estado === 'descartado' ? 2 : supplier.estado === 'prospecto' && !supplier.orders ? 1 : 0);
-  return [...list].sort((a, b) => stage(a) - stage(b) || b.orders12 - a.orders12 || b.orders - a.orders || amount(b) - amount(a)
-    || (dollar > 0 ? 0 : b.totals.ARS - a.totals.ARS) || String(b.lastDay).localeCompare(String(a.lastDay)) || a.name.localeCompare(b.name, 'es'));
+  return withPeriod.sort((a, b) => stage(a) - stage(b) || b.period.orders - a.period.orders || b.orders - a.orders || amount(b) - amount(a)
+    || (dollar > 0 ? 0 : b.period.totals.ARS - a.period.totals.ARS) || String(b.period.lastDay || b.lastDay).localeCompare(String(a.period.lastDay || a.lastDay)) || a.name.localeCompare(b.name, 'es'));
 }
 
 /** Filtros de la lista. */

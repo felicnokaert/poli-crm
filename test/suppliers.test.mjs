@@ -192,3 +192,28 @@ test('Contabilium: lista de proveedores de las 4 empresas, une por CUIT y una em
   assert.ok(calls.every((url) => !/proveedores\/(?!search)/.test(url)), 'solo la búsqueda (lectura)');
   assert.equal(directoryRow({}), null);
 });
+
+test('Ranking por período (3/6/12 meses): cantidad primero, montos por moneda sin sumar, más comprado y atrasadas', async () => {
+  const { periodView, currencyLabel } = await import('../src/suppliers.mjs');
+  const { orders, items, events } = fixture();
+  const ars = order('Plaquimet', { day: '2026-11-20', currency: 'ARS', status: 'pedida', eta: '2026-11-25' });
+  const book = buildSupplierBook({ orders: [...orders, ars], items: [...items, item(ars.id, 'PIG-1', 4, 15000)], events, today: TODAY });
+  // 3 meses: Poliresinas no compró desde agosto → Plaquimet arriba.
+  assert.deepEqual(rankSuppliers(book, { months: 3 }).map((supplier) => supplier.key).slice(0, 2), ['plaquimet', 'poliresinas']);
+  // 6 meses: Poliresinas 3 (jun, jul, ago) contra Plaquimet 3 → desempata el monto.
+  const six = rankSuppliers(book, { months: 6 });
+  assert.equal(six.find((supplier) => supplier.key === 'poliresinas').period.orders, 3);
+  // Todo: Poliresinas 5 compras.
+  assert.equal(rankSuppliers(book, { months: 0 })[0].key, 'poliresinas');
+  const plaquimet = book.find((supplier) => supplier.key === 'plaquimet');
+  const view = periodView(plaquimet, 3);
+  assert.equal(view.orders, 2);
+  assert.equal(view.totals.ARS, 60000, 'los pesos van aparte');
+  assert.equal(view.totals.USD, 5000 * 9.7 + 30);
+  assert.equal(view.top[0].sku, 'PIG-1', 'el más comprado (2 veces) primero');
+  assert.equal(currencyLabel(plaquimet.currencies), 'USD y pesos');
+  assert.equal(plaquimet.overdue.length, 1, 'la orden en pesos pasó su fecha estimada sin recibirse');
+  assert.equal(plaquimet.overdue[0].days, 9);
+  // Ficha sin detalle por compra: 12 meses = orders12.
+  assert.equal(periodView({ orders12: 4, orders: 9, totals: { USD: 1, ARS: 0 } }, 12).orders, 4);
+});

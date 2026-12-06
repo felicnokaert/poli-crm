@@ -132,7 +132,7 @@ export default function Compras({ supabase = null, who = "", access = null }) {
       )}
       {current === "ordenes" && <PurchaseOrders supabase={supabase} who={who} data={orders} canRead={!access || accessAllows(access, "compras", PERMISSION_TABS.compras[0])} canCompare={!access || accessAllows(access, "compras", PERMISSION_TABS.compras[1])} />}
       {current === "necesidades" && <PurchaseNeeds supabase={supabase} ordersData={orders} book={book.book || []} onOpenOrders={() => setTab("ordenes")} />}
-      {current === "proveedores" && <SupplierList data={book} />}
+      {current === "proveedores" && <SupplierList data={book} supabase={supabase} who={who} />}
       {current === "comparar" && <CompareSuppliers data={book} />}
       {current === "buscar" && <SupplierSearch supabase={supabase} data={book} />}
     </div>

@@ -4,9 +4,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Copy, Download, ExternalLink, MapPin, Plus, Search, Sparkles, Star, X } from "lucide-react";
 import { Pager, usePaged } from "./Pager.jsx";
-import { ESTADOS, compareSuppliers, conditionsText, filterSuppliers, hasConditions, poliSearchPrompt, prospectFromResult, rankSuppliers, supplierSearchLinks, supplierSearchTerms, supplierVerdict } from "./suppliers.mjs";
+import { ESTADOS, PERIODS, currencyLabel, compareSuppliers, conditionsText, filterSuppliers, hasConditions, poliSearchPrompt, prospectFromResult, rankSuppliers, supplierSearchLinks, supplierSearchTerms, supplierVerdict } from "./suppliers.mjs";
 import { cachedDirectory, fetchDirectory, loadSupplierBook, saveSupplierProfile } from "./supplier-store.js";
 import { supplierKey } from "./purchase-match.mjs";
+import { listSupplierCodes } from "./purchase-store.js";
+import { ClientMemory } from "./ClientMemory.jsx";
 
 const day = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}/${String(iso).slice(2, 4)}` : "—");
 const money = (value, currency) => (currency === "ARS" ? `$ ${Math.round(Number(value) || 0).toLocaleString("es-AR")}` : `USD ${(Number(value) || 0).toLocaleString("es-AR", { maximumFractionDigits: 2 })}`);
@@ -40,24 +42,26 @@ export function useSupplierBook(supabase, orders) {
 
 // --- Proveedores ---
 
-export function SupplierList({ data }) {
+export function SupplierList({ data, supabase = null, who = "" }) {
   const [text, setText] = useState("");
+  const [months, setMonths] = useState(12);
   const [estado, setEstado] = useState("activo");
   const [conditions, setConditions] = useState("");
   const [openKey, setOpenKey] = useState("");
   const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const ranked = useMemo(() => rankSuppliers(data.book, { dollar: data.dollar }), [data.book, data.dollar]);
+  const ranked = useMemo(() => rankSuppliers(data.book, { dollar: data.dollar, months }), [data.book, data.dollar, months]);
   const list = useMemo(() => filterSuppliers(ranked, { text, estado, withConditions: conditions }), [ranked, text, estado, conditions]);
-  const paged = usePaged(list, 20, `${text}|${estado}|${conditions}`);
+  const paged = usePaged(list, 20, `${text}|${estado}|${conditions}|${months}`);
   const counts = useMemo(() => ({
     activos: ranked.filter((supplier) => supplier.estado === "activo").length,
     conCompras: ranked.filter((supplier) => supplier.orders).length,
     sinCondiciones: ranked.filter((supplier) => supplier.estado === "activo" && !hasConditions(supplier.profile)).length,
     prospectos: ranked.filter((supplier) => supplier.estado === "prospecto").length,
   }), [ranked]);
-  const position = new Map(ranked.filter((supplier) => supplier.orders).map((supplier, index) => [supplier.key, index + 1]));
+  const periodName = PERIODS.find(([value]) => value === months)?.[1].toLowerCase() || "12 meses";
+  const position = new Map(ranked.filter((supplier) => supplier.period.orders).map((supplier, index) => [supplier.key, index + 1]));
   const getDirectory = async () => {
     setBusy(true); setMessage("");
     try {
@@ -70,7 +74,7 @@ export function SupplierList({ data }) {
   return (
     <section className="panel suppliers">
       <div className="purchase-head">
-        <div><h2>Proveedores</h2><p className="muted small">Ordenados por <b>cantidad de compras</b> de los últimos 12 meses (fidelización) y después por monto. Las compras salen de las órdenes de compra (sin borradores ni prácticas); las condiciones las carga Compras en cada ficha.</p></div>
+        <div><h2>Proveedores</h2><p className="muted small">Ordenados por <b>cantidad de compras</b> del período que elijas (fidelización) y después por monto. Pesos y dólares se muestran por separado. Las compras salen de las órdenes de compra (sin borradores ni prácticas); las condiciones las carga Compras en cada ficha.</p></div>
         <span className="purchase-actions">
           <button type="button" className="primary" onClick={() => setAdding((value) => !value)}><Plus size={16} /> Agregar proveedor</button>
           <button type="button" className="secondary" disabled={busy} onClick={getDirectory}><Download size={16} /> {busy ? "Trayendo…" : "Traer CUIT y contacto de Contabilium"}</button>
@@ -87,6 +91,7 @@ export function SupplierList({ data }) {
       <div className="billing-filters">
         <label className="search"><Search size={15} /><input value={text} onChange={(event) => setText(event.target.value)} placeholder="Proveedor, CUIT, producto o rubro" aria-label="Buscar proveedor" /></label>
         <select value={estado} onChange={(event) => setEstado(event.target.value)} aria-label="Estado"><option value="">Todos</option>{ESTADOS.map(([id, label]) => <option key={id} value={id}>{label}s</option>)}</select>
+        <select value={months} onChange={(event) => setMonths(Number(event.target.value))} aria-label="Período">{PERIODS.map(([value, label]) => <option key={value} value={value}>{value ? `Últimos ${label}` : "Todo el historial"}</option>)}</select>
         <select value={conditions} onChange={(event) => setConditions(event.target.value)} aria-label="Condiciones"><option value="">Con y sin condiciones</option><option value="con">Con condiciones</option><option value="sin">Sin condiciones</option></select>
       </div>
       {data.error ? <p className="form-notice">No se pudo leer: {data.error}</p> : data.loading ? <p className="muted">Armando la lista…</p> : list.length === 0 ? (
@@ -104,10 +109,12 @@ export function SupplierList({ data }) {
                     {supplier.onTimePct != null && <span className={`purchasing-chip ${supplier.onTimePct >= 80 ? "is-ok" : supplier.onTimePct < 60 ? "is-sin-stock" : "is-bajo"}`}>A tiempo {supplier.onTimePct} %</span>}
                     {supplier.invoiceOpenDiffs > 0 && <span className="purchasing-chip is-sin-stock">Factura con diferencias</span>}
                     {!hasConditions(supplier.profile) && supplier.estado === "activo" && <span className="purchasing-chip is-bajo">Sin condiciones</span>}
+                    {supplier.overdue?.length > 0 && <span className="purchasing-chip is-sin-stock">{supplier.overdue.length} atrasada{supplier.overdue.length === 1 ? "" : "s"}</span>}
+                    {currencyLabel(supplier.currencies) && <span className="purchasing-chip">{currencyLabel(supplier.currencies)}</span>}
                   </span>
-                  <span className="purchase-eta small"><b>{supplier.orders12}</b> compras en 12 m · {supplier.orders} en total<br /><span className="muted">{supplier.lastDay ? `Última ${day(supplier.lastDay)}` : "Sin compras"}{supplier.costKnown ? ` · ${totalsText(supplier.totals)}` : ""}</span></span>
+                  <span className="purchase-eta small"><b>{supplier.period.orders}</b> compra{supplier.period.orders === 1 ? "" : "s"} en {periodName} · {supplier.orders} en total<br /><span className="muted">{supplier.lastDay ? `Última ${day(supplier.lastDay)}` : "Sin compras"}{supplier.period.costKnown ? ` · ${totalsText(supplier.period.totals)}` : ""}</span>{supplier.period.top.length > 0 && <><br /><span className="muted supplier-top">Más comprado: {supplier.period.top.map((product) => product.sku || product.name).join(", ")}</span></>}</span>
                 </button>
-                {open && <SupplierCard supplier={supplier} data={data} />}
+                {open && <SupplierCard supplier={supplier} data={data} supabase={supabase} who={who} />}
               </li>
             );
           })}
@@ -119,8 +126,14 @@ export function SupplierList({ data }) {
   );
 }
 
-function SupplierCard({ supplier, data }) {
+function SupplierCard({ supplier, data, supabase = null, who = "" }) {
   const [editing, setEditing] = useState(false);
+  const [codes, setCodes] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    if (supabase) listSupplierCodes(supabase, supplier.key).then((rows) => { if (alive) setCodes(rows); }, () => {});
+    return () => { alive = false; };
+  }, [supabase, supplier.key]);
   const profile = supplier.profile || {};
   const conditions = conditionsText(profile);
   const verdict = supplierVerdict(supplier);
@@ -139,6 +152,10 @@ function SupplierCard({ supplier, data }) {
         <div className="metric-card"><span>Recibido sin pagar</span><strong>{supplier.unpaid ? `${supplier.unpaid} orden${supplier.unpaid === 1 ? "" : "es"}` : "—"}</strong></div>
       </div>
       <p className="small muted">{supplier.loyalty.note ? `${supplier.loyalty.label}: ${supplier.loyalty.note}. ` : ""}{supplier.costKnown ? `Total comprado: ${totalsText(supplier.totals)}. ` : data.costsVisible ? "" : "Los montos se ven con el permiso de costos. "}{supplier.measured ? `Plazo y cumplimiento medidos en ${supplier.measured} entrega${supplier.measured === 1 ? "" : "s"} (pedido → primera recepción).` : "Plazo y cumplimiento: aparecen cuando se reciba mercadería de una orden con fecha de pedido y fecha estimada."}{supplier.payments ? ` Pagos en Cobros: ${supplier.payments}${supplier.lastPayment ? ` (último ${day(supplier.lastPayment)})` : ""}.` : ""}{supplier.invoices ? ` Facturas comparadas con la orden: ${supplier.invoices}${supplier.invoiceOpenDiffs ? `, ${supplier.invoiceOpenDiffs} con diferencias sin resolver` : ""}.` : " Las diferencias de factura aparecen al usar «Comparar con la factura del proveedor» en cada orden."}{supplier.noInvoice ? ` ${supplier.noInvoice} orden${supplier.noInvoice === 1 ? "" : "es"} pagada${supplier.noInvoice === 1 ? "" : "s"} o recibida${supplier.noInvoice === 1 ? "" : "s"} sin factura.` : ""}</p>
+      {supplier.overdue?.length > 0 && (
+        <p className="form-notice small"><b>Órdenes atrasadas:</b> {supplier.overdue.slice(0, 5).map((row) => `${row.number ? `#${row.number}` : "orden"} (esperada ${day(row.eta)}, ${row.days} día${row.days === 1 ? "" : "s"} tarde)`).join(" · ")}</p>
+      )}
+      {currencyLabel(supplier.currencies) && <p className="small"><b>Nos factura en:</b> {[supplier.currencies.USD && `dólares (${supplier.currencies.USD} orden${supplier.currencies.USD === 1 ? "" : "es"})`, supplier.currencies.ARS && `pesos (${supplier.currencies.ARS} orden${supplier.currencies.ARS === 1 ? "" : "es"})`].filter(Boolean).join(" y ")}.</p>}
       <h4>Condiciones</h4>
       {editing ? (
         <SupplierForm initial={{ supplier_key: supplier.key, name: supplier.name, cuit: supplier.cuit, telefono: supplier.telefono, email: supplier.email, ciudad: supplier.ciudad, ...profile, estado: supplier.estado, origen: supplier.origen }} disabled={!data.profilesReady} onCancel={() => setEditing(false)} onSave={async (fields) => { await data.save(fields); setEditing(false); }} />
@@ -166,6 +183,19 @@ function SupplierCard({ supplier, data }) {
           ))}</tbody>
         </table></div>
       ) : <p className="muted small">Todavía no hay órdenes de compra a este proveedor.</p>}
+      {codes.length > 0 && (
+        <details className="supplier-codes">
+          <summary>Sus códigos vinculados a nuestros SKU ({codes.length})</summary>
+          <ul className="small">{codes.slice(0, 60).map((row) => <li key={row.supplier_code}><b>{row.supplier_code}</b> → {row.sku}{row.name ? <span className="muted"> · {row.name}</span> : null}</li>)}</ul>
+          <p className="muted small">Se vinculan solos al usar «Comparar con la factura del proveedor» en una orden.</p>
+        </details>
+      )}
+      {supabase && (
+        <details className="supplier-memory">
+          <summary>Memoria del proveedor</summary>
+          <ClientMemory supabase={supabase} cuit={supplier.cuit || ""} name={supplier.name} entityKind="proveedor" who={who} />
+        </details>
+      )}
     </div>
   );
 }

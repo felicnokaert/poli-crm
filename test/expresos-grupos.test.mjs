@@ -79,12 +79,12 @@ test('un expreso de clientes que ya está en Entregas trae su ficha y se une por
   assert.equal(lista[0].nombre, 'Brecia', 'primero el que más clientes tiene');
 });
 
-test('los dados de alta como «de clientes» salen aunque nadie los use; «Otro» y «Retira el cliente» no son expresos', () => {
+test('los dados de alta como «de clientes» salen aunque nadie los use; «Otro» no es expreso y «Retira el cliente» sí se ve (Felipe 6/12)', () => {
   const lista = armarExpresosClientes({
     expresos: [E('x', 'Lancioni', { es_empresa: false, activo: false }), E('y', 'Diagonal', { es_empresa: true })],
     memoria: [M('Fulano', { nombre: 'Otro' }), M('Mengano', { nombre: 'Retira el cliente' }), M('Zutano', { expreso_id: 'y', nombre: 'Diagonal' })],
   });
-  assert.deepEqual(lista.map((e) => e.nombre).sort(), ['Diagonal', 'Lancioni']);
+  assert.deepEqual(lista.map((e) => e.nombre).sort(), ['Diagonal', 'Lancioni', 'Retira el cliente']);
   assert.equal(lista.find((e) => e.nombre === 'Lancioni').clientes.length, 0);
 });
 

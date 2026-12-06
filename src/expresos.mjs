@@ -191,7 +191,8 @@ export function esDeEmpresa(expreso = {}) {
   return expreso.es_empresa === undefined || expreso.es_empresa === null ? true : expreso.es_empresa === true;
 }
 
-const esGenerico = (nombre) => NO_ES_EXPRESO.has(plain(nombre).trim());
+// 6/12 (Felipe): «Retira el cliente» SÍ se ve en «Expresos de clientes» (es lo que más eligen); «Otro» no.
+const esGenerico = (nombre) => plain(nombre).trim() === 'otro';
 
 /** Expreso de entregas_expresos que corresponde a lo guardado en la memoria (por id; si no, por nombre normalizado). */
 export function resolverExpreso(value = {}, expresos = []) {

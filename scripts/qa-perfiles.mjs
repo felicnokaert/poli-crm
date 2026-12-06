@@ -107,6 +107,8 @@ async function setupRoutes(context, profile, session) {
   await context.route(`${origin}/api/**`, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
 }
 
+// --demo: siembra la copia local con los datos inventados de src/demo-data.mjs (clientes, tareas…) para ver pantallas con contenido.
+const demoState = args.demo ? { ...(await import('../src/demo-data.mjs')).demoWorkspace(), demo: false } : null;
 const BAD_TEXT = /(?<![\w.])(undefined|NaN|\[object Object\]|null)(?![\w])/;
 const IGNORED_ERRORS = /Failed to load resource|net::ERR|favicon|ResizeObserver|Failed to fetch|AbortError|NetworkError|Load failed|status of (4\d\d|5\d\d)|Refused to connect|Content Security Policy|WebSocket|Realtime|\bmanifest\b|serviceWorker/i;
 
@@ -121,6 +123,19 @@ async function inspect(page, label, ctx) {
       loading: /Cargando…|Cargando\.\.\./.test(text),
     };
   });
+  if (args.medir) {
+    // Medidas de celular (solo informan): botones/pestañas/campos de menos de 40 px de alto y letra de menos de 12 px.
+    const small = await page.evaluate(() => {
+      const visible = (node) => { const r = node.getBoundingClientRect(); const st = getComputedStyle(node); return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && st.display !== 'none' && node.closest('#contenido'); };
+      const name = (node) => `${node.tagName.toLowerCase()}${node.className && typeof node.className === 'string' ? '.' + node.className.trim().split(/\s+/).slice(0, 2).join('.') : ''}`;
+      const taps = [...document.querySelectorAll('#contenido button, #contenido [role="tab"], #contenido select, #contenido input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"])')].filter(visible).map((node) => ({ node, r: node.getBoundingClientRect() })).filter(({ r }) => r.height < 40).map(({ node, r }) => `${name(node)} ${Math.round(r.width)}x${Math.round(r.height)} «${(node.innerText || node.placeholder || '').trim().slice(0, 28)}»`);
+      const fonts = [];
+      const walker = document.createTreeWalker(document.querySelector('#contenido') || document.body, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) { const t = walker.currentNode; if (!t.textContent.trim()) continue; const el = t.parentElement; if (!el || !visible(el)) continue; const size = parseFloat(getComputedStyle(el).fontSize); if (size < 12) fonts.push(`${name(el)} ${size}px «${t.textContent.trim().slice(0, 24)}»`); }
+      return { taps: [...new Set(taps)], fonts: [...new Set(fonts)] };
+    });
+    (ctx.medidas ||= []).push({ screen: label, ...small });
+  }
   const found = [];
   if (info.crashed) found.push({ kind: 'js', msg: '«Algo falló en la app»' });
   if (info.text.trim().length < 15) found.push({ kind: 'blanco', msg: 'pantalla en blanco' });
@@ -139,7 +154,7 @@ async function runPass(browser, key, size, theme) {
   const profile = PROFILES[key];
   const session = sessionFor(profile);
   const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, colorScheme: theme, deviceScaleFactor: 1, isMobile: size.name === 'cel', hasTouch: size.name === 'cel' });
-  await context.addInitScript(([storageKey, value]) => { try { localStorage.setItem(storageKey, value); localStorage.setItem('poliplast-tour-done', '1'); } catch { /* sin almacenamiento */ } }, [`sb-${REF}-auth-token`, JSON.stringify(session)]);
+  await context.addInitScript(([storageKey, value, demo, owner]) => { try { localStorage.setItem(storageKey, value); localStorage.setItem('poliplast-tour-done', '1'); if (demo) { localStorage.setItem('poliplast-sales-copilot-v1', demo); localStorage.setItem('poliplast-sales-copilot-v1-owner', owner); } } catch { /* sin almacenamiento */ } }, [`sb-${REF}-auth-token`, JSON.stringify(session), demoState ? JSON.stringify(demoState) : '', session.user.id]);
   await setupRoutes(context, profile, session);
   const base = { profile: key, size: size.name, theme: theme === 'dark' ? 'oscuro' : 'claro' };
   const ctx = { problems: [], base };
@@ -215,7 +230,7 @@ async function runPass(browser, key, size, theme) {
     }
     screens += 1;
     await inspect(page, entry.label, ctx);
-    if (shots && (args.capturas && (args['capturas-perfiles'] || 'admin,comercial,expedicion').split(',').includes(key))) await page.screenshot({ path: join(shots, `${key}-${size.name}-${theme === 'dark' ? 'oscuro-' : ''}${slug(entry.label)}.png`) }).catch(() => {});
+    if (shots && (args.capturas && (args['capturas-perfiles'] || 'admin,comercial,expedicion').split(',').includes(key))) await page.screenshot({ fullPage: !!args.completa, path: join(shots, `${key}-${size.name}-${theme === 'dark' ? 'oscuro-' : ''}${slug(entry.label)}.png`) }).catch(() => {});
     if (args['sin-pestanas']) continue;
     // Pestañas visibles de la pantalla (hasta 2 niveles).
     const done = new Set();
@@ -237,7 +252,7 @@ async function runPass(browser, key, size, theme) {
     tabsSeen[entry.label] = done.size;
   }
   await context.close();
-  results.push({ ...base, menu: menu.map((entry) => entry.label), menuIds: menu.map((entry) => entry.id), screens, problems: ctx.problems, tabsSeen });
+  results.push({ ...base, medidas: ctx.medidas || [], menu: menu.map((entry) => entry.label), menuIds: menu.map((entry) => entry.id), screens, problems: ctx.problems, tabsSeen });
 }
 
 const browser = await chromium.launch();
@@ -298,5 +313,6 @@ if (grouped.size) {
   console.log('\n== Problemas (agrupados) ==');
   for (const g of grouped.values()) console.log(`- [${g.kind}] ${g.screen}: ${g.msg}\n    en: ${[...g.where].slice(0, 8).join(', ')}${g.where.size > 8 ? ` y ${g.where.size - 8} más` : ''}`);
 }
+if (args.medir) for (const r of results) for (const m of r.medidas) if (m.taps.length || m.fonts.length) console.log(`\n[medida] ${r.profile}/${r.size}/${r.theme} ${m.screen}${m.taps.length ? `\n  chicos: ${m.taps.slice(0, 8).join(' | ')}${m.taps.length > 8 ? ` (+${m.taps.length - 8})` : ''}` : ''}${m.fonts.length ? `\n  letra: ${m.fonts.slice(0, 6).join(' | ')}${m.fonts.length > 6 ? ` (+${m.fonts.length - 6})` : ''}` : ''}`);
 console.log(`\nqa-perfiles: ${results.reduce((n, r) => n + r.screens, 0)} vistas recorridas, ${grouped.size} problemas distintos, ${jsErrors} errores de JavaScript, ${menuMismatch} perfiles con menú distinto al esperado.`);
 process.exit(jsErrors > 0 ? 1 : 0);

@@ -2932,14 +2932,17 @@ button.ranking-week { border: 0; background: transparent; padding: 0; cursor: po
 .sidebar .nav-group-title:hover { color: #e3e7e5; }
 .sidebar .nav-group-count { color: #d3d8d6; font-size: var(--fs-xs); }
 .sidebar .nav-item { position: relative; display: block; }
-.sidebar .nav-item.has-pin > button:first-child { padding-right: 34px; }
+/* 7/12: la estrella tiene su propia columna (antes flotaba encima del botón y pisaba el contador de pendientes):
+   contador y estrella no pueden quedar en el mismo lugar. */
+.sidebar .nav-item.has-pin { display: flex; align-items: center; gap: 4px; }
+.sidebar .nav-item.has-pin > button:first-child { flex: 1 1 auto; min-width: 0; width: auto; padding-right: 6px; }
 .sidebar nav .nav-item > .nav-pin {
-  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
-  width: 28px; height: 28px; min-width: 0; padding: 0; margin: 0; display: grid; place-items: center;
+  position: static; flex: 0 0 28px; margin-right: 2px;
+  width: 28px; height: 28px; min-width: 0; padding: 0; margin-left: 0; display: grid; place-items: center;
   border: 0; border-radius: 6px; background: transparent; color: #a0a0a5; opacity: 0; cursor: pointer; box-shadow: none;
   transition: opacity .15s ease, color .15s ease, background .15s ease;
 }
-.sidebar nav .nav-item > .nav-pin:hover { transform: translateY(-50%); background: #ffffff14; color: #fbbf24; }
+.sidebar nav .nav-item > .nav-pin:hover { transform: none; background: #ffffff14; color: #fbbf24; }
 .sidebar nav .nav-item:hover > .nav-pin, .sidebar nav .nav-item > .nav-pin:focus-visible, .sidebar nav .nav-item > .nav-pin.is-pinned { opacity: 1; }
 .sidebar nav .nav-item > .nav-pin.is-pinned { color: #fbbf24; }
 .sidebar nav .nav-item > .nav-pin.is-pinned svg { fill: currentColor; }

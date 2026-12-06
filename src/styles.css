@@ -5656,3 +5656,28 @@ main .recibos-bandeja .billetes-btn, .billetes-btn { min-width: 48px; width: 48p
   .stock-row.stock-row-conciliar { grid-template-columns: 1fr 1fr; }
   .stock-row.stock-row-conciliar .stock-conciliar-more { grid-column: 1 / -1; }
 }
+
+/* 06/12 Depósito → Stock → Expresos (src/Expresos.jsx): ficha de cada expreso, misma fuente que Entregas. */
+.expresos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; }
+.expresos-card { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.expresos-card.inactivo { opacity: .7; }
+.expresos-card h3 { margin: 0; font-size: var(--fs-md, 1.05rem); }
+.expresos-card p { margin: 0; overflow-wrap: anywhere; }
+.expresos-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+.expresos-zonas { display: flex; flex-wrap: wrap; gap: 6px; }
+.expresos-zona { display: inline-block; padding: 2px 10px; border-radius: 999px; background: var(--color-bg-soft); border: 1px solid var(--color-border); font-size: var(--fs-sm); }
+.expresos-datos { display: grid; gap: 6px; }
+.expresos-tel { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.expresos-tel a.secondary { padding: 6px 12px; min-height: 40px; text-decoration: none; }
+.expresos-links { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.expresos-links a { display: inline-flex; align-items: center; gap: 4px; overflow-wrap: anywhere; }
+.expresos-sucursales ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.expresos-sucursales li { display: grid; gap: 3px; padding: 8px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg-soft); min-width: 0; }
+.expresos-sucursales li a { display: inline-flex; align-items: center; gap: 4px; overflow-wrap: anywhere; }
+.expresos-notas { white-space: pre-wrap; font-size: var(--fs-sm); padding: 8px 10px; border-left: 3px solid var(--color-border); }
+.expresos-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px; }
+.expresos-form label, .expresos-form-nota { display: grid; gap: 4px; font-size: var(--fs-sm); font-weight: 600; min-width: 0; }
+.expresos-form input, .expresos-form-nota textarea { min-height: 42px; width: 100%; box-sizing: border-box; }
+.expresos-form .ancho { grid-column: 1 / -1; }
+.expresos-form.sucursal { padding: 8px; border: 1px dashed var(--color-border); border-radius: var(--radius-sm); }
+.expresos-acciones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

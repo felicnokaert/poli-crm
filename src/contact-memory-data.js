@@ -105,3 +105,23 @@ export async function saveExpresoFicha(supabase, ficha) {
     return { ok: false, error: error?.message || String(error) };
   }
 }
+
+/**
+ * Lo que salió con cada expreso (Logística → Expresos): pedidos de Entregas despachados o entregados en los últimos
+ * `dias` días, solo expreso, estado y fecha de despacho (nada del cliente). Respeta la RLS de entregas_pedidos.
+ */
+export async function loadDespachosExpresos(supabase, { dias = 180 } = {}) {
+  if (!supabase) return { rows: [], error: '' };
+  const desde = new Date(Date.now() - dias * 86400000).toISOString().slice(0, 10);
+  try {
+    const { data, error } = await supabase.from('entregas_pedidos')
+      .select('expreso_id,estado,fecha_despacho')
+      .not('expreso_id', 'is', null)
+      .gte('fecha_despacho', desde)
+      .in('estado', ['despachado', 'entregado'])
+      .limit(5000);
+    return { rows: data || [], error: error?.message || '' };
+  } catch (error) {
+    return { rows: [], error: error?.message || String(error) };
+  }
+}

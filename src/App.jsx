@@ -2,6 +2,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useComisionesAccess } from "./hooks/useComisionesAccess";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { puedeEditarPlano3D } from "./logistica/plano3d-editores.mjs";
+import { puedeEditarExpresos } from "./expresos.mjs";
 import { useConfirm } from "./ConfirmDialog";
 import { Splash, PoliplastMark } from "./ui-primitives";
 import { lazyNamed, preloadScreens } from "./lazy-screens.jsx";
@@ -41,6 +42,7 @@ const Deposito3D = lazyNamed(() => import("./logistica/Deposito3D.jsx"), "Deposi
 const RecibosNativo = lazyNamed(() => import("./RecibosNativo.jsx"), "default", { preload: false });
 const EntregasNativa = lazyNamed(() => import("./EntregasNativa"), "default", { preload: false });
 const TableroDeposito = lazyNamed(() => import("./EntregasNativa"), "TableroDeposito", { preload: false });
+const Expresos = lazyNamed(() => import("./Expresos.jsx"), "Expresos", { preload: false });
 const TamboresMaquinas = lazyNamed(() => import("./TamboresMaquinas.jsx"), "TamboresMaquinas", { preload: false });
 const DosificadoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "DosificadoNativo", { preload: false });
 const ConteoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "ConteoNativo", { preload: false });
@@ -211,7 +213,7 @@ function loadState() {
 }
 
 const VIEW_KEY = "poliplast-current-view";
-const SAVED_VIEWS = new Set(["dashboard", "conversations", "inbox", "tasks", "sales", "clients", "prospecting", "mercadolibre", "shopify", "mejoras", "productos", "radar", "academy", "quoter", "entregas", "map", "techdocs", "profile", "settings", "plan", "team", "avisos", "etiquetas", "conteo", "dosificado", "recibos", "facturacion", "compras", "gastos", "stock", "deposito3d", "gerencia", "tambores", "fichero", "rrhh", "pdf", "mostrador", "produccion"]);
+const SAVED_VIEWS = new Set(["dashboard", "conversations", "inbox", "tasks", "sales", "clients", "prospecting", "mercadolibre", "shopify", "mejoras", "productos", "radar", "academy", "quoter", "entregas", "map", "techdocs", "profile", "settings", "plan", "team", "avisos", "etiquetas", "conteo", "dosificado", "recibos", "facturacion", "compras", "gastos", "stock", "deposito3d", "gerencia", "tambores", "expresos", "fichero", "rrhh", "pdf", "mostrador", "produccion"]);
 function readSavedView() {
   try {
     // 07/12: un link compartido de Gerencia → Explorar («#explorar=…») abre esa pestaña con la vista.
@@ -1036,7 +1038,7 @@ export default function App() {
 
       <main id="contenido" tabIndex={-1}>
         <AppTopbar
-          title={NAV_ITEMS.find(([id]) => id === view)?.[1] || (view === "tambores" ? "Tambores y máquinas" : view === "rrhh" ? "RRHH" : view === "mostrador" ? "Mostrador" : undefined)}
+          title={NAV_ITEMS.find(([id]) => id === view)?.[1] || (view === "tambores" ? "Tambores y máquinas" : view === "expresos" ? "Expresos" : view === "rrhh" ? "RRHH" : view === "mostrador" ? "Mostrador" : undefined)}
           compact={view !== "dashboard"}
           hideLocalInfo={isExpedition || previewAccess.role === "deposito"}
           myChannels={myChannels}
@@ -1075,13 +1077,14 @@ export default function App() {
           </div>
         )}
         {isExpedition && <ExpeditionChip value={expeditionWho} onChange={setExpeditionWho} />}
-        {!(isExpedition && !expeditionWho) && (view === "conteo" || view === "dosificado" || view === "tambores") && sectionTabs.length > 1 && <SectionTabs tabs={sectionTabs} value={view} onChange={setView} />}
+        {!(isExpedition && !expeditionWho) && (view === "conteo" || view === "dosificado" || view === "tambores" || view === "expresos") && sectionTabs.length > 1 && <SectionTabs tabs={sectionTabs} value={view} onChange={setView} />}
         {isExpedition && !expeditionWho ? <ExpeditionGate operators={expeditionOperators} onPick={setExpeditionWho} /> : (
         <ErrorBoundary key={view} view={view}>
         <div className="view-enter">
         {/* 28/11 (Felipe: «una sola app»): Dosificado, Conteo y Etiquetas son pantallas propias de la app (sin iframe). */}
         {view === "dosificado" && <Suspense fallback={<Splash text="Cargando dosificado…" />}><DosificadoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "deposito3d" && <StockRedirect onGo={() => { try { sessionStorage.setItem("poliplast-stock-tab", "deposito3d"); } catch { /* sin almacenamiento */ } setView("stock"); }} />}
+        {view === "expresos" && <Suspense fallback={<Splash text="Cargando expresos…" />}>{onlineConfigured && session ? <Expresos supabase={supabase} canEdit={!isExpedition && puedeEditarExpresos({ role: previewAccess.role, email: signedEmail })} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
         {view === "tambores" && <Suspense fallback={<Splash text="Cargando tambores…" />}>{onlineConfigured && session ? <TamboresMaquinas supabase={supabase} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
         {view === "conteo" && <Suspense fallback={<Splash text="Cargando conteo…" />}><ConteoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "etiquetas" && <Suspense fallback={<Splash text="Cargando etiquetas…" />}><EtiquetasNativa access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} email={signedEmail} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}

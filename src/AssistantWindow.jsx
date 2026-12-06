@@ -4,6 +4,8 @@ import { useOpsAlerts } from "./hooks/useOpsAlerts.js";
 import { answerHasGap } from "./assistant-training.mjs";
 import { asksClient, asksOffer, clientCards, clientContext, clientPurchaseWords, clientWords, offerContext } from "./assistant-client.mjs";
 import { whereFor, whereParts } from "./assistant-where.mjs";
+import { loadLiveParts } from "./assistant-live.mjs";
+import { liveReaders } from "./assistant-live-data.js";
 import { loadBoughtTogether, loadClientHistory } from "./quote-client.mjs";
 import { isRule, rapypFor, rulesContext } from "./assistant-rapyp.mjs";
 import { asksBusiness, businessContext, businessFacts, businessLines } from "./assistant-business.mjs";
@@ -468,7 +470,7 @@ export function PoliAgents({ turn }) {
   );
 }
 
-export function AssistantWindow({ supabase, clients = [], workspace = {}, firstName = "", isAdmin = false, onClose, onAction = null, rapypClients = null, seed = null }) {
+export function AssistantWindow({ supabase, clients = [], workspace = {}, firstName = "", isAdmin = false, onClose, onAction = null, rapypClients = null, seed = null, liveAccess = null }) {
   const [query, setQuery] = useState("");
   // 4/12: otra pantalla (Compras → Buscar nuevos) deja una pregunta escrita; la persona la revisa y aprieta Enter.
   useEffect(() => { if (seed?.question) setQuery(seed.question); }, [seed]);
@@ -627,6 +629,8 @@ export function AssistantWindow({ supabase, clients = [], workspace = {}, firstN
     };
     setChat((current) => [...current, { role: "user", text: asked }]);
     setQuery("");
+    // Se larga ya (en paralelo con lo demás); se espera recién al armar el contexto.
+    const livePromise = liveAccess && supabase?.from ? loadLiveParts(asked, { readers: liveReaders(supabase, liveAccess), access: liveAccess }).catch(() => null) : Promise.resolve(null);
     // La agenda va siempre: así puede planificar el día o proponer un seguimiento.
     const agenda = mine.some((block) => block.key === "tareas") ? [] : workspaceAnswer("tareas pendientes", workspace);
     let mlNow = teamRows;
@@ -654,13 +658,16 @@ export function AssistantWindow({ supabase, clients = [], workspace = {}, firstN
       const bought = new Set((history?.products || []).map((product) => product.code));
       offerText = offerContext(card?.name || name, history, (together || []).filter((item) => !bought.has(item.code)));
     }
+    // 06/12: Poli en vivo. Cheques, cobros, etiquetas, pedidos, preguntas de ML, presupuestos, deudores y ventas del mes:
+    // un resumen chico leído con la sesión de quien pregunta (3 s como mucho); si no llega, queda la derivación de siempre.
+    const live = await livePromise;
     // Poliplast App: cada parte lleva su módulo; el servidor saca las que la persona no tiene habilitadas.
     const contextParts = [
       [null, rulesContext({ rules, competitors: competitors || [], rapyp })], [null, routesContext()],
       ["sales", wantsBusiness ? businessContext(business) : ""],
       [null, kryptonContext(kryptonFor(asked))], [null, foamContext(foamFor(asked, techDocs))], [null, sprayContext(sprayFor(asked, techDocs))],
       ["mercadolibre", mlText], ["productos", opsText], ["productos", hubText], ["compras", suppliersText], ["quoter", pricesContext(pricesNow)],
-      ...metricsNow.map((part) => [part.module, part.text]), ...whereParts(whereFor(asked)).map((part) => [part.module, part.text]), ["clients", offerText],
+      ...metricsNow.map((part) => [part.module, part.text]), ...(live?.parts || []).map((part) => [part.module, part.text]), ...whereParts(whereFor(asked)).map((part) => [part.module, part.text]), ["clients", offerText],
       ["clients", teamNotesContext(notes)], ["prospecting", learningText], ["clients", clientContext(clientsFound)],
       ["tasks", workspaceContext([...mine, ...agenda])], ["clients", extraContext({ rivals, purchases: purchasesNow, invoices: invoicesNow })],
       // 06/12: los clientes que encontró el buscador son de la cartera: van aparte, con el módulo Clientes.

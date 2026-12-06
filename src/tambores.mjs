@@ -1,6 +1,6 @@
 // 02/12 (Diego, vía orquestador): «Tambores y máquinas» = los SKU tildados en Stock → Clasificar. Para Gerencia y
 // Expedición (y administradores): lo último contado en cada depósito con la presentación al lado, p. ej.
-// «3 × 250 kg = 750 kg». Lógica pura (la pantalla es TamboresMaquinas.jsx).
+// «3 × 250 kg = 750 kg». Lógica pura (la pantalla es GerenciaStock.jsx (sinPlata)).
 const norm = (sku) => String(sku || '').trim().toUpperCase();
 const nf = (n) => Number(n).toLocaleString('es-AR', { maximumFractionDigits: 1 });
 
@@ -64,7 +64,8 @@ export function gruposTM(config = new Map(), familias = new Map()) {
   for (const [sku, f] of config) {
     if (sku === SKU_INTERRUPTOR) continue;
     if (esTamborCfg(f)) tambores.add(norm(sku));
-    if (esMaquinaCfg(f)) maquinas.add(norm(sku));
+    // 6/12 (Felipe): «Repuesto» también se tilda en Clasificar; los repuestos viven en el grupo de máquinas y repuestos
+    if (esMaquinaCfg(f) || f?.es_repuesto === true) maquinas.add(norm(sku));
   }
   if (!diegoTildoMaquinas) {
     for (const [sku, fam] of familias) {
@@ -89,6 +90,7 @@ export function filasGrupo(skus = new Set(), config = new Map(), counts = [], no
       sku, nombre: (contados[0]?.name && norm(contados[0].name) !== sku ? contados[0].name : '') || nombres.get(sku) || '', nombreCatalogo: nombres.get(sku) || '', um: f.um || '', presentacion: f.presentacion || '',
       depositos: contados.map((c) => ({ deposito: c.depot, texto: textoConteo(c, f.presentacion, f.um), at: c.at, por: c.by, cantidad: Number(c.count) || 0, unidad: c.unit || '' })),
       contado: contados.length > 0, total, minimo, demora: f.demora_dias ?? null,
+      repuesto: f.es_repuesto === true ? true : f.es_repuesto === false ? false : null,
       bajo: minimo != null && total < minimo,
     };
   });
@@ -124,7 +126,12 @@ export const esMaquinaPorNombre = (nombre = '') => NOMBRE_MAQUINA.test(String(no
 /** Filas del grupo de máquinas → { maquinas, repuestos } (sin nombre: queda como máquina, para no esconderla). */
 export function separarMaquinas(filas = []) {
   const maquinas = []; const repuestos = [];
-  for (const f of filas) { const n = f?.nombreCatalogo || f?.nombre || ''; (!n || esMaquinaPorNombre(n) ? maquinas : repuestos).push(f); }
+  for (const f of filas) {
+    const n = f?.nombreCatalogo || f?.nombre || '';
+    // 6/12: lo que Diego tildó (Repuesto sí / no) manda; sin tilde, el nombre decide como antes
+    const esRepuesto = f?.repuesto === true ? true : f?.repuesto === false ? false : !(!n || esMaquinaPorNombre(n));
+    (esRepuesto ? repuestos : maquinas).push(f);
+  }
   return { maquinas, repuestos };
 }
 

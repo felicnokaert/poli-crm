@@ -7,7 +7,7 @@ import { ubicacionDe, ubicacionesDe } from '../src/logistica/preparar.mjs';
 const VALOR = { skus: { 'PU-46': { prep: 'Neyen', zona: 'A', pasillo: '2' } }, familias: [{ prefijo: 'BL', zona: 'B', pasillo: '10' }, { prefijo: 'RE-', zona: 'A', pasillo: '1' }] };
 
 test('Clasificar 2/12: zona/pasillo por SKU sobre la MISMA ubicación de Etiquetas y el 3D (el SKU pisa a la familia)', () => {
-  assert.deepEqual(ubicacionSku('BLRO-10-1', VALOR), { zona: 'B', pasillo: '10', propia: { zona: '', pasillo: '' }, deFamilia: { zona: 'B', pasillo: '10' } });
+  assert.deepEqual(ubicacionSku('BLRO-10-1', VALOR), { zona: 'B', pasillo: '10', prep: '', propia: { zona: '', pasillo: '', prep: '' }, deFamilia: { zona: 'B', pasillo: '10', prep: '' } });
   const v2 = conUbicacion(VALOR, ['blro-10-1'], { zona: 'c', pasillo: '3' });
   assert.deepEqual(v2.skus['BLRO-10-1'], { zona: 'C', pasillo: '3' });
   assert.deepEqual(v2.familias, VALOR.familias, 'las familias no se tocan');

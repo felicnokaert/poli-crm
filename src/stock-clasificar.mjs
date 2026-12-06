@@ -125,6 +125,9 @@ export function filaParaGuardar(sku, fila = {}, quien = '') {
     ...(CAMPOS_PAQUETE.some((k) => k in fila) ? medidasPaquete(fila) : {}),
     // 02/12: Tambores / Máquinas separados, stock mínimo y demora (solo si la fila los trae: migración 20261202_stock_tambores_maquinas)
     ...(CAMPOS_TM.some((k) => k in fila) ? camposTM(fila) : {}),
+    // 6/12 (Felipe): «Repuesto» junto a Tambor y Máquina. Solo si la fila lo trae (la base tiene la columna es_repuesto
+    // únicamente con la migración 20261206_stock_repuesto_preparador; sin ella nunca se manda y nada se rompe).
+    ...('es_repuesto' in fila ? { es_repuesto: fila.es_repuesto === true ? true : fila.es_repuesto === false ? false : null } : {}),
     updated_at: new Date().toISOString(),
     updated_by: String(quien || '').slice(0, 120) || null,
   };
@@ -151,12 +154,16 @@ export function filtrarMas(rows = [], config = new Map(), f = {}, ubicDe = () =>
     const fila = config.get(normSku(row.sku)) || {};
     if (f.tipo && (row.tipo || 'producto') !== f.tipo) return false;
     if (f.um === '-' ? fila.um : f.um && fila.um !== f.um) return false;
-    for (const k of ['tambor_maquina', 'es_tambor', 'es_maquina', 'conteo', 'dosificado']) if (!tilde(fila[k] ?? null, f[k])) return false;
+    for (const k of ['tambor_maquina', 'es_tambor', 'es_maquina', 'es_repuesto', 'conteo', 'dosificado']) if (!tilde(fila[k] ?? null, f[k])) return false;
     if (f.zona || f.pasillo) {
       const u = ubicDe(row.sku);
       if (f.zona === '-' ? u.zona : f.zona && u.zona !== f.zona) return false;
       if (f.pasillo && u.pasillo !== f.pasillo) return false;
     }
+    // 6/12: preparador ('-' = sin preparador) y medidas del paquete ('faltan' | 'completas')
+    if (f.prep) { const p = ubicDe(row.sku).prep || ''; if (f.prep === '-' ? p : p !== f.prep) return false; }
+    if (f.medidas === 'faltan' && paqueteCompleto(fila)) return false;
+    if (f.medidas === 'completas' && !paqueteCompleto(fila)) return false;
     return true;
   });
 }
@@ -188,6 +195,9 @@ export function medidasPaquete(fila = {}) {
     paquete_largo_cm: num(fila.paquete_largo_cm, 1, 300, 1), paquete_peso_kg: num(fila.paquete_peso_kg, 0.001, 2000, 3),
   };
 }
+
+/** 6/12: ¿el paquete de envío tiene alto, ancho, largo y peso? (lo que el botón «Medidas del paquete» busca) */
+export const paqueteCompleto = (fila = {}) => CAMPOS_PAQUETE.every((k) => fila?.[k] != null && fila[k] !== '' && Number(fila[k]) > 0);
 
 // Lo que acepta la base (CHECK de 20261202_stock_sku_config_paquete): cm entre 1 y 300; peso > 0 y hasta 2000 kg.
 export const paqueteValido = (k, v) => { const n = Number(v); return Number.isFinite(n) && (k === 'paquete_peso_kg' ? n > 0 && n <= 2000 : n >= 1 && n <= 300); };

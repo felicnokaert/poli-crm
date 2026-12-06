@@ -5843,3 +5843,10 @@ main .recibos-bandeja .billetes-btn, .billetes-btn { min-width: 48px; width: 48p
 }
 .import-states { flex-wrap: wrap; margin: 4px 0 10px; }
 .import-count { display: inline-block; min-width: 1.4em; margin-left: 4px; padding: 0 6px; border-radius: 99px; background: rgba(0, 0, 0, 0.07); font-size: var(--fs-xs); font-weight: 700; }
+
+/* 6/12 (Felipe): Clasificar con Preparador / Zona / Pasillo en columnas propias y un solo indicador de medidas por fila */
+.clasif-prep-sel { min-height: 36px; max-width: 130px; }
+.clasif-sug.clasif-medidas-ind { display: inline-block; font-weight: 600; text-decoration: none; padding: 2px 8px; border-radius: 99px; }
+.clasif-sug.clasif-medidas-ind.ok { color: var(--color-success); background: var(--color-success-bg); }
+.clasif-sug.clasif-medidas-ind.falta { color: var(--color-amber-text); background: var(--color-amber-bg); }
+.clasif-barra .ghost.selected { border-color: var(--brand-red); color: var(--brand-red); }

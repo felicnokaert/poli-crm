@@ -59,11 +59,20 @@ test('Tambores: filtra por depósito, texto y «solo lo que hay» sin mostrar ot
   assert.deepEqual(filtrarTM(filas, { soloBajos: true }).map((f) => f.sku), ['T2']);
 });
 
-test('Tambores: la pantalla nunca lee costos ni precios', () => {
-  const src = readFileSync(new URL('../src/TamboresMaquinas.jsx', import.meta.url), 'utf8').split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
-  assert.doesNotMatch(src, /\b(costo|cost_|price|precio_)/i);
-  const datos = readFileSync(new URL('../src/tambores-datos.js', import.meta.url), 'utf8').split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
+test('Tambores (6/12): Expedición ve la tabla de Gerencia sin leer costos, precios ni mínimo', () => {
+  const quitarComentarios = (t) => t.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
+  const data = quitarComentarios(readFileSync(new URL('../src/gerencia-data.js', import.meta.url), 'utf8'));
+  const ini = data.indexOf('export async function loadTablaStock');
+  const fin = data.indexOf('product_costs', ini);
+  const corte = data.indexOf('if (sinPlata)', ini);
+  assert.ok(ini > 0 && corte > ini && corte < fin, 'con sinPlata sale antes de leer costos, precios y dólar');
+  assert.doesNotMatch(data.slice(corte, data.indexOf('const chunks', corte)), /product_costs|variant_prices|price_lists|v_costo_sku|contabilium-stock/);
+  const datos = quitarComentarios(readFileSync(new URL('../src/tambores-datos.js', import.meta.url), 'utf8'));
   assert.doesNotMatch(datos, /variant_prices|price_lists|\bcost/i);
+  const pantalla = quitarComentarios(readFileSync(new URL('../src/GerenciaStock.jsx', import.meta.url), 'utf8'));
+  assert.ok(pantalla.includes('{!sinPlata ? <th scope="col" className="num">Costo</th> : null}'), 'sin columna Costo');
+  assert.ok(pantalla.includes('{!sinPlata ? <><th scope="col" className="num">Precio</th><th scope="col" className="num">Mínimo</th></> : null}'), 'sin columnas Precio y Mínimo');
+  assert.match(pantalla, /sinPlata \? null : <label/, 'sin el filtro «bajo el mínimo»');
 });
 
 const hoja = [

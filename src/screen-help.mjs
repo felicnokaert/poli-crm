@@ -253,7 +253,6 @@ export const SCREEN_HELP = {
       'Depósito 3D': T('Maqueta 3D del depósito con lo contado en cada pasillo.', 'Ver dónde está cada cosa.', ['Girá y tocá un pasillo.']),
       FULL: T('Stock en Full de Mercado Libre por SKU con días de cobertura.', 'Saber qué mandar a Full antes de quedarse sin stock.', ['Mirá los de pocos días de cobertura.'], { quien: 'Oculto de fábrica: se habilita a mano.' }),
       'Productos y kits': T('Alta y edición de productos de Conteo y kits.', 'Administrar el catálogo de Logística.', ['Buscá el producto o tocá «Nuevo».'], { quien: 'Oculto de fábrica: los administradores y a quien se lo tilde.' }),
-      'Costos a mano': T('Carga de costos en USD sin IVA por SKU (SKU;costo).', 'Completar costos que no vienen de compras ni de Contabilium.', ['Pegá las líneas y revisá antes de guardar.'], { quien: 'Oculto de fábrica: se habilita a mano (Diego).' }),
     },
   },
   conteo: {

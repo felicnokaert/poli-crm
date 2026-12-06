@@ -43,7 +43,6 @@ const RecibosNativo = lazyNamed(() => import("./RecibosNativo.jsx"), "default", 
 const EntregasNativa = lazyNamed(() => import("./EntregasNativa"), "default", { preload: false });
 const TableroDeposito = lazyNamed(() => import("./EntregasNativa"), "TableroDeposito", { preload: false });
 const Expresos = lazyNamed(() => import("./Expresos.jsx"), "Expresos", { preload: false });
-const TamboresMaquinas = lazyNamed(() => import("./TamboresMaquinas.jsx"), "TamboresMaquinas", { preload: false });
 const DosificadoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "DosificadoNativo", { preload: false });
 const ConteoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "ConteoNativo", { preload: false });
 const EtiquetasNativa = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "EtiquetasNativa", { preload: false });
@@ -333,7 +332,7 @@ export default function App() {
   const misCajas = useMisCajas(onlineConfigured && session && signedEmail.toLowerCase() !== "expedicion@grupopoliplast.com.ar" ? supabase : null, signedEmail);
   const cobrosCompleto = canSeeModule(signedEmail, deniedModules, "recibos") && accessAllows(previewAccess, "recibos");
   const veSoloCajas = !cobrosCompleto && !isAdminUser && tieneSoloCajas(misCajas);
-  const viewAllowed = (id) => (id === "rrhh" ? veRrhh : id === "mostrador" ? veMostrador : id === "fichero" ? false : id === "recibos" ? cobrosCompleto || veSoloCajas : canSeeModule(signedEmail, deniedModules, id) && accessAllows(previewAccess, id));
+  const viewAllowed = (id) => (id === "tambores" && accessAllows(previewAccess, "gerencia") ? false : id === "rrhh" ? veRrhh : id === "mostrador" ? veMostrador : id === "fichero" ? false : id === "recibos" ? cobrosCompleto || veSoloCajas : canSeeModule(signedEmail, deniedModules, id) && accessAllows(previewAccess, id));
   // 05/12: Cobros → Clientes / Resumen tienen un acceso a su «hermana» (Facturación → Saldos, Gerencia → Tesorería).
   // abrirDesdeCobros(destino, true) solo pregunta si la persona puede ir; sin el segundo argumento, navega.
   const abrirDesdeCobros = (destino, soloConsulta = false) => {
@@ -1104,7 +1103,7 @@ export default function App() {
         {view === "dosificado" && <Suspense fallback={<Splash text="Cargando dosificado…" />}><DosificadoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "deposito3d" && <StockRedirect onGo={() => { try { sessionStorage.setItem("poliplast-stock-tab", "deposito3d"); } catch { /* sin almacenamiento */ } setView("stock"); }} />}
         {view === "expresos" && <Suspense fallback={<Splash text="Cargando expresos…" />}>{onlineConfigured && session ? <Expresos supabase={supabase} canEdit={!isExpedition && puedeEditarExpresos({ role: previewAccess.role, email: signedEmail })} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
-        {view === "tambores" && <Suspense fallback={<Splash text="Cargando tambores…" />}>{onlineConfigured && session ? <TamboresMaquinas supabase={supabase} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
+        {view === "tambores" && <Suspense fallback={<Splash text="Cargando tambores…" />}>{onlineConfigured && session ? <GerenciaStock supabase={supabase} sinPlata deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
         {view === "conteo" && <Suspense fallback={<Splash text="Cargando conteo…" />}><ConteoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "etiquetas" && <Suspense fallback={<Splash text="Cargando etiquetas…" />}><EtiquetasNativa access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} email={signedEmail} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "recibos" && !demo && <Suspense fallback={<Splash text="Cargando recibos…" />}><RecibosNativo access={previewAccess} onOpen={abrirDesdeCobros} soloCajas={veSoloCajas} /></Suspense>}

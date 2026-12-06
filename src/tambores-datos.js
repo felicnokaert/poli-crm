@@ -31,8 +31,12 @@ export async function ultimosConteos(skus, tope = 160) {
 }
 
 async function leerConfig(supabase) {
-  const nuevas = await supabase.from("stock_sku_config").select("*")
-    .or("tambor_maquina.eq.true,es_tambor.eq.true,es_maquina.eq.true,es_maquina.eq.false,stock_minimo.not.is.null,familia.ilike.*purmac*");
+  // 6/12: con la columna es_repuesto (migración 20261206_stock_repuesto_preparador) también trae los repuestos tildados;
+  // sin ella la consulta falla y se repite como antes (nada se rompe).
+  const base = "tambor_maquina.eq.true,es_tambor.eq.true,es_maquina.eq.true,es_maquina.eq.false,stock_minimo.not.is.null,familia.ilike.*purmac*";
+  const conRepuesto = await supabase.from("stock_sku_config").select("*").or(`${base},es_repuesto.eq.true,es_repuesto.eq.false`);
+  if (!conRepuesto.error) return conRepuesto.data || [];
+  const nuevas = await supabase.from("stock_sku_config").select("*").or(base);
   if (!nuevas.error) return nuevas.data || [];
   // sin la migración nueva: el tilde de antes
   const viejas = await supabase.from("stock_sku_config").select("sku,um,presentacion,tambor_maquina,familia").eq("tambor_maquina", true);

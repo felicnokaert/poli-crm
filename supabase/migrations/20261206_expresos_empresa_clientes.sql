@@ -1,7 +1,7 @@
 -- 06/12 (Felipe): Expresos en dos grupos. «De la empresa» = los que usamos nosotros para despachar (Via Cargo, OCA,
 -- Diagonal, Lancioni…); «De clientes» = los que usan los clientes (Brecia, etc.): un solo registro por expreso con su
 -- ficha completa; lo particular de cada cliente (sucursal, contacto, nota) sigue en contact_memory (tipo expreso).
--- NO APLICADA. El código anda sin esto: sin la columna, todos los de entregas_expresos son «de la empresa» y los que
+-- APLICADA el 6/12. El código anda sin esto: sin la columna, todos los de entregas_expresos son «de la empresa» y los que
 -- solo aparecen en la memoria de clientes son «de clientes».
 --
 -- Por defecto es_empresa = true: los que se dan de alta en Entregas → Ajustes → Expresos son los nuestros. Los expresos
@@ -17,8 +17,9 @@ comment on column public.entregas_expresos.es_empresa is 'true = expreso que usa
 do $$
 begin
   if not exists (select 1 from pg_policies where tablename = 'entregas_expresos' and policyname = 'entregas_expresos_oficina_alta') then
+    -- La oficina da de alta solo expresos «de clientes» (inactivos para Entregas); los de la empresa los carga el admin.
     create policy entregas_expresos_oficina_alta on public.entregas_expresos for insert to authenticated
-      with check ((select public.is_poliplast_oficina()));
+      with check ((select public.is_poliplast_oficina()) and es_empresa = false and activo = false);
   end if;
   if not exists (select 1 from pg_policies where tablename = 'entregas_expresos' and policyname = 'entregas_expresos_oficina_editar') then
     -- La oficina edita solo los «de clientes» (y puede pasarlos a «de la empresa»); editar los de la empresa sigue siendo del admin de Entregas.

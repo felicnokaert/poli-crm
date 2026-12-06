@@ -4,7 +4,7 @@
 import { normCode } from './quote-stock.mjs';
 import { docTaxesFromReading, normalizeLineTaxes } from './cost-taxes.mjs';
 
-export const KIND_LABEL = { orden_compra: 'Orden de compra (nuestra)', factura: 'Factura', remito: 'Remito', presupuesto: 'Presupuesto', otro: 'Documento' };
+export const KIND_LABEL = { orden_compra: 'Orden de compra (nuestra)', factura: 'Factura', ticket: 'Ticket', remito: 'Remito', presupuesto: 'Presupuesto', otro: 'Documento' };
 
 /** Une cada renglón con el catálogo (variants = [{sku,name,unit}]). */
 export function matchItems(items = [], variants = [], codeMap = new Map()) {

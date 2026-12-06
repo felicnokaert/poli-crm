@@ -2505,6 +2505,15 @@ details.quote-client[open] > .quote-client-summary { margin-bottom: 8px; }
 .purchase-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .purchase-read { margin: 12px 0; border: 1px dashed var(--color-border, #d6d6d6); }
 .purchase-read-file { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; margin: 4px 0 8px; }
+/* 06/12: Compras → «Subir comprobante de compra» (botón grande y una tarjeta por comprobante). */
+.purchase-voucher-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; width: 100%; justify-content: center; padding: 14px 16px; font-size: 1.05rem; margin: 0 0 12px; }
+.purchase-voucher-cta .small { flex-basis: 100%; text-align: center; font-weight: 400; opacity: 0.85; }
+.purchase-voucher-pick { padding: 10px 16px; }
+.purchase-voucher-pick.is-busy { opacity: 0.6; cursor: progress; }
+.purchase-voucher-card { border: 1px solid var(--color-border, #d6d6d6); border-radius: 10px; padding: 10px 12px; margin: 10px 0; display: grid; gap: 6px; min-width: 0; }
+.purchase-voucher-card.is-done { border-color: var(--color-success, #2e7d32); }
+.purchase-voucher-card .purchase-head p { margin: 0; overflow-wrap: anywhere; }
+.purchase-voucher-card select { max-width: 100%; }
 .purchase-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
 .purchase-list > li { border: 1px solid var(--color-border, #e3e3e5); border-radius: 12px; overflow: hidden; }
 .purchase-list > li.is-open { border-color: var(--brand-red, #ed1c24); }

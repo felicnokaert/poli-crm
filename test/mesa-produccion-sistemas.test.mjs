@@ -277,7 +277,8 @@ test('pantalla: organigrama (CEO arriba, áreas abajo con sus especialistas) y �
   const { AgentDesk } = await loadJsxModule('src/AgentDesk.jsx');
   const view = render(React.createElement(AgentDesk, { supabase: null }));
   try {
-    fireEvent.click([...view.container.querySelectorAll('[role="tab"]')].find((button) => button.textContent === 'Mesa chica'));
+    fireEvent.click(view.container.querySelector('.mesa-more-toggle'));
+    fireEvent.click([...view.container.querySelectorAll('[role="tab"]')].find((button) => button.textContent === 'Los agentes'));
     const org = view.container.querySelector('.mesa-org');
     assert.ok(org);
     assert.match(org.querySelector('.mesa-org-ceo').textContent, /CEO · Gerente general/);

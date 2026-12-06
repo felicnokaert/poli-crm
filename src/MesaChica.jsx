@@ -17,9 +17,12 @@ async function callMesa(body) {
   return json;
 }
 
-// Tareas → Automatizaciones → Mesa de agentes → «Mesa chica» (solo administradores). Lo que piensa cada área, el acta de
-// la reunión de la noche y lo que aprendió cada agente. Los agentes SOLO proponen: nada se manda ni se cambia solo.
-export function MesaChica({ supabase, visible }) {
+// Tareas → Automatizaciones → Mesa de agentes → «Todo lo demás» (solo administradores). Lo que piensa cada área, el acta
+// de la reunión de la noche y lo que aprendió cada agente. Los agentes SOLO proponen: nada se manda ni se cambia solo.
+// 6/12 (Felipe: «es larguísimo»): se muestra por partes dentro de la Mesa unificada. part = 'acta' (prioridades del CEO
+// y el acta), 'areas' (organigrama, qué pensó cada área y su memoria) o 'ajustes' (prender/apagar y tope de gasto).
+// Lo que está en estudio ahora vive en la lista única de la Mesa (src/AgentDesk.jsx).
+export function MesaChica({ supabase, visible, part = "acta" }) {
   const [status, setStatus] = useState(null);
   const [actas, setActas] = useState([]);
   const [actaDay, setActaDay] = useState("");
@@ -75,16 +78,6 @@ export function MesaChica({ supabase, visible }) {
     } catch (error) { setMessage(error.message); }
     setBusy("");
   }
-  // Cualquiera que ve la Mesa puede pasar a pendientes algo que quedó en estudio (no espera al CEO).
-  async function promote(row) {
-    const today = arToday();
-    let who = "a mano";
-    try { who = (await supabase.auth.getUser())?.data?.user?.email || who; } catch { /* sin usuario: queda «a mano» */ }
-    const datos = { ...(row.datos || {}), promovido_dia: today, promovido_por: who };
-    setItems((rows) => rows.map((entry) => (entry.id === row.id ? { ...entry, estado: "pendiente", datos } : entry)));
-    const { error } = await supabase.from("agent_items").update({ estado: "pendiente", datos }).eq("id", row.id).eq("estado", EN_ESTUDIO);
-    if (error) { setMessage(error.message); load(); } else setMessage("Pasó a pendientes: ya está en «Propuestas y preguntas».");
-  }
   async function forget(row) {
     setMemory((rows) => rows.filter((entry) => entry.id !== row.id));
     try { await callMesa({ op: "forget", id: row.id }); } catch (error) { setMessage(error.message); load(); }
@@ -92,14 +85,14 @@ export function MesaChica({ supabase, visible }) {
 
   const acta = actas.find((row) => row.dia === actaDay) || null;
   const brief = morningBrief({ minutes: actas, items, today: arToday(), visible });
-  const studying = items.filter((row) => row.estado === EN_ESTUDIO && visible(row.agente));
   const areas = MESA_AREA_IDS.filter((id) => visible(id));
   const memRows = useMemo(() => memory.filter((row) => visible(row.agente) && (!memArea || row.agente === memArea)), [memory, memArea, visible]);
   const enabled = Boolean(status?.enabled);
   const comms = useMemo(() => areaComms({ asks, items, acta: actas[0] || null }), [asks, items, actas]);
 
-  return (
-    <div className="content-stack">
+  if (part === "ajustes") {
+    return (
+      <div className="content-stack">
       <section className="panel">
         <div className="panel-head">
           <div>
@@ -129,41 +122,15 @@ export function MesaChica({ supabase, visible }) {
         </form>
       </section>
 
-      <section className="panel" aria-label="Resumen de la mañana del CEO">
-        <div className="panel-head"><div><span className="eyebrow">Resumen de la mañana · CEO · Gerente general</span><h3>Prioridades de hoy</h3></div></div>
-        <MesaMorningBrief brief={brief} />
-        <details className="mesa-study">
-          <summary className="agent-link">En estudio ({studying.length})</summary>
-          <p className="muted small">Lo que propusieron las áreas y todavía no le llega a nadie. Cada noche el CEO pasa a pendientes como mucho 5 propuestas y 3 preguntas; lo urgente (plata en riesgo hoy) pasa solo, hasta 2 por día. Si algo no puede esperar, pasalo a mano.</p>
-          {!studying.length && <p className="agent-empty">Nada en estudio.</p>}
-          <ul className="agent-answers">
-            {studying.slice(0, 120).map((row) => (
-              <li key={row.id} style={{ borderLeft: `3px solid ${colorOf(row.agente)}`, paddingLeft: 8 }}>
-                <strong>{areaName(row.agente)} · {row.tipo === "pregunta" ? "pregunta" : row.prioridad}</strong>
-                <span>{row.titulo}</span>
-                <small>{when(row.creado)} <button type="button" className="agent-link" onClick={() => promote(row)}>Pasar a pendientes</button></small>
-              </li>
-            ))}
-          </ul>
-        </details>
-      </section>
-
-      <section className="panel">
-        <div className="panel-head">
-          <div><span className="eyebrow">Reunión de la noche · la dirige el CEO · Gerente general</span><h3>Acta del día</h3></div>
-          <span className="agent-actions">
-            {actas.length > 1 && (
-              <select value={actaDay} onChange={(event) => setActaDay(event.target.value)} aria-label="Día del acta">
-                {actas.map((row) => <option key={row.dia} value={row.dia}>{row.dia}</option>)}
-              </select>
-            )}
-            <button type="button" className="secondary" disabled={Boolean(busy) || !status} onClick={() => run("reunion")}><Play size={15} /> {busy === "reunion" ? "Reunidos…" : "Reunir ahora"}</button>
-          </span>
-        </div>
-        {!acta && <p className="agent-empty">{tables === "ready" ? "Todavía no hay acta. Se escribe sola a las 20:50 (lunes a sábado) o con «Reunir ahora»." : "Cuando la mesa esté activa, acá queda el acta de cada día."}</p>}
-        {acta && <ActaView acta={acta} visible={visible} />}
-      </section>
-
+      </div>
+    );
+  }
+  if (part === "areas") {
+    return (
+      <div className="content-stack">
+      {tables === "missing" && <div className="system-message">Falta aplicar la migración de la mesa chica (20261205_mesa_chica.sql): todavía no hay actas ni memoria.</div>}
+      {tables === "offline" && <div className="system-message">Sin conexión con la base.</div>}
+      {message && <div className="system-message" role="status">{message}</div>}
       <section className="panel" aria-label="Organigrama de la mesa">
         <div className="panel-head"><div><span className="eyebrow">Una empresa completa · cada área con 10 especialistas</span><h3>Organigrama de la mesa</h3></div></div>
         <MesaOrg visible={visible} />
@@ -177,12 +144,15 @@ export function MesaChica({ supabase, visible }) {
             <li><strong>Con Poli:</strong> lo que Poli (el asistente) no sabe contestar queda como pregunta para el área que sabe del tema; el área la contesta en su próxima vuelta y Poli usa esa respuesta y la memoria del área (marcadas «sin revisar»).</li>
             <li><strong>Con el CEO:</strong> cada área deja hasta 3 propuestas «en estudio»; a la noche el CEO elige 5 propuestas y 3 preguntas para la gente y le hace una pregunta difícil a cada área, que la contesta al día siguiente.</li>
             <li><strong>Entre áreas:</strong> en la reunión cada área apoya u objeta lo que propusieron las otras (el debate queda en el acta).</li>
-            <li><strong>Con Felipe:</strong> las preguntas de Felipe van primero y su respuesta le llega como pendiente; las áreas le preguntan a Felipe solo lo que destraba algo.</li>
+            <li><strong>Con Felipe:</strong> las preguntas de Felipe van primero y su respuesta le llega arriba, en «Para vos hoy». Antes de preguntarle algo, cada área busca la respuesta en su memoria, en lo que Felipe ya contestó y en las actas; entre todas, como mucho 3 preguntas por día. Lo que nadie contesta en 7 días se archiva solo.</li>
           </ul>
         </details>
-        <div className="agent-grid">
-          {areas.map((area) => <AreaCard key={area} area={area} info={status?.areas?.[area]} comms={comms[area]} busy={busy} canRun={Boolean(status)} onRun={() => run(area)} />)}
-        </div>
+        <details className="mesa-study">
+          <summary className="agent-link">Ver lo que pensó cada área ({areas.length})</summary>
+          <div className="agent-grid">
+            {areas.map((area) => <AreaCard key={area} area={area} info={status?.areas?.[area]} comms={comms[area]} busy={busy} canRun={Boolean(status)} onRun={() => run(area)} />)}
+          </div>
+        </details>
       </section>
 
       <section className="panel">
@@ -208,6 +178,34 @@ export function MesaChica({ supabase, visible }) {
           ))}
         </ul>
       </section>
+      </div>
+    );
+  }
+  return (
+    <div className="content-stack">
+      {tables === "missing" && <div className="system-message">Falta aplicar la migración de la mesa chica (20261205_mesa_chica.sql): todavía no hay actas ni memoria.</div>}
+      {tables === "offline" && <div className="system-message">Sin conexión con la base.</div>}
+      {message && <div className="system-message" role="status">{message}</div>}
+      <section className="panel" aria-label="Resumen de la mañana del CEO">
+        <div className="panel-head"><div><span className="eyebrow">Resumen de la mañana · CEO · Gerente general</span><h3>Prioridades de hoy</h3><p>Las 5 cosas que el CEO eligió anoche, cada una con su responsable. Son para el equipo: lo que necesita tu OK ya está arriba, en «Para vos hoy».</p></div></div>
+        <MesaMorningBrief brief={brief} />
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <div><span className="eyebrow">Reunión de la noche · la dirige el CEO · Gerente general</span><h3>Acta del día</h3></div>
+          <span className="agent-actions">
+            {actas.length > 1 && (
+              <select value={actaDay} onChange={(event) => setActaDay(event.target.value)} aria-label="Día del acta">
+                {actas.map((row) => <option key={row.dia} value={row.dia}>{row.dia}</option>)}
+              </select>
+            )}
+            <button type="button" className="secondary" disabled={Boolean(busy) || !status} onClick={() => run("reunion")}><Play size={15} /> {busy === "reunion" ? "Reunidos…" : "Reunir ahora"}</button>
+          </span>
+        </div>
+        {!acta && <p className="agent-empty">{tables === "ready" ? "Todavía no hay acta. Se escribe sola a las 20:50 (lunes a sábado) o con «Reunir ahora»." : "Cuando la mesa esté activa, acá queda el acta de cada día."}</p>}
+        {acta && <ActaView acta={acta} visible={visible} />}
+      </section>
+
     </div>
   );
 }

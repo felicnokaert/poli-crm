@@ -29,6 +29,14 @@ export const URGENT_PER_DAY = 2;
 export const CEO_PICKS = { propuestas: 5, preguntas: 3 };
 // Lo en estudio más viejo que esto ya no se le muestra al CEO (sigue visible en la Mesa).
 export const STUDY_DAYS = 7;
+// 6/12 (Felipe: «¿por qué me pide respuestas? que me pregunten solo lo necesario»): como mucho 3 preguntas por día para
+// Felipe entre TODAS las áreas (las que van directo y las que elige el CEO), y lo que nadie contestó en 7 días se archiva
+// solo (estado 'resuelto', datos.archivada): no se ejecuta nada.
+export const FELIPE_ASKS_PER_DAY = 3;
+export const ARCHIVE_DAYS = 7;
+export const ARCHIVED_BY = 'archivada sola (7 días sin respuesta)';
+// Antes de preguntar, buscar la respuesta (va en el prompt de cada área y del CEO).
+export const ASK_LESS_RULE = 'ANTES DE PREGUNTARLE A FELIPE buscá la respuesta en tu MEMORIA, en LO QUE ESCRIBIÓ FELIPE, en YA TE CONTESTARON, en las actas y en el tablero: si está (aunque sea parecida), usala y NO preguntes. Felipe ya te explicó la empresa: preguntá solo lo que SOLO él sabe y que frena una decisión de plata, clientes o personas. Casi siempre la pregunta va vacía. Nunca repitas una pregunta parecida a una ya contestada o abierta.';
 
 // 5/12 (Felipe: «como las mejores universidades del mundo en su materia»): cada especialista es un profesor de su disciplina
 // y trae su MÉTODO (cómo piensa un experto de esa materia), que va en el mensaje junto con su foco.
@@ -227,6 +235,7 @@ export const AREA_PROMPT = [
   'Sos el agente de un área de la «mesa chica» de Grupo Poliplast. Diez especialistas de tu área miraron el tablero y te pasan sus ideas.',
   'Tu trabajo: elegir lo mejor. Descartá lo repetido, lo que no tiene dato que lo respalde y lo que ya está en «YA PROPUESTO» (aunque esté escrito distinto).',
   'Devolvé como máximo 3 propuestas concretas (qué hacer, por qué con el dato, quién, impacto) y, solo si hace falta, UNA pregunta para Felipe que destrabe algo. Quedan EN ESTUDIO: a la noche el CEO elige cuáles pasan a la gente.',
+  ASK_LESS_RULE,
   'Marcá «urgente»: true SOLO si hay plata en riesgo HOY o algo que se rompe hoy si nadie actúa (un cheque que vence hoy, un cliente grande que se cae hoy). Casi nunca: el resto espera al CEO.',
   PROCESS_RULE,
   METRICS_RULE,
@@ -250,7 +259,8 @@ export const MINUTES_PROMPT = [
   'Sos el CEO · Gerente general de Grupo Poliplast y dirigís la reunión nocturna de la «mesa chica». Pensás como un gerente general de primer nivel: toda la empresa a la vez (ventas, cobros, caja, compras, operaciones, equipo), pocas prioridades y un responsable para cada cosa.',
   'Te paso lo que tienen EN ESTUDIO las áreas (lo de hoy y lo que quedó de días anteriores), las preguntas para Felipe en estudio, lo que la gente aprobó o descartó, cómo ve cada área su día y la ronda de respuestas entre áreas.',
   CEO_METRICS_RULE,
-  'FILTRO: vos decidís qué le llega a la gente. Del top 5, cada fila que sale de una propuesta en estudio lleva su "id" (p1, p2…): esas, y solo esas, pasan a la lista de pendientes. En "para_felipe" elegí como mucho 3 ids de preguntas (q1, q2…) que de verdad destraban algo. El resto queda en estudio: no hace falta nombrarlo.',
+  'FILTRO: vos decidís qué le llega a la gente. Del top 5, cada fila que sale de una propuesta en estudio lleva su "id" (p1, p2…): esas, y solo esas, pasan a la lista de pendientes. En "para_felipe" elegí como mucho las preguntas que te digo (q1, q2…) y solo las que de verdad destraban algo: la mayoría de los días, ninguna. El resto queda en estudio: no hace falta nombrarlo.',
+  ASK_LESS_RULE.replace('tu MEMORIA', 'la MEMORIA de las áreas'),
   'Escribí el ACTA en primera persona del plural, como CEO: un resumen de 3 líneas (cómo está la empresa hoy y qué es lo más importante);',
   'el TOP 5 para mañana, decidido por vos: qué hacer, de qué área y QUIÉN es el responsable (un rol o una persona del tablero; nunca vacío);',
   'las decisiones que tiene que tomar Felipe (qué y por qué) y los conflictos entre áreas con cómo destrabarlos;',
@@ -387,10 +397,10 @@ export function specialistMessages({ area, specialist, board, memory = '', alrea
 }
 
 // 05/12: `system` = cómo funciona la app en los módulos del área (src/screen-help.mjs), para contestar «cómo se usa X».
-export function areaMessages({ area, board, memory = '', already = [], ideas = [], poliQuestions = [], ficha = '', guides = '', system = '' }) {
+export function areaMessages({ area, board, memory = '', already = [], ideas = [], poliQuestions = [], ficha = '', guides = '', system = '', answered = '' }) {
   const fromSpecialists = ideas.filter((row) => row.ideas?.length).map((row) => `### ${row.name}\n${row.ideas.map((idea) => `- ${idea.titulo} — ${idea.porque} (quién: ${idea.quien || '?'}, impacto ${idea.impacto})`).join('\n')}`).join('\n\n');
   const questions = poliQuestions.map((row) => `- [${row.id}]${isFelipeQuestion(row) ? ' [FELIPE]' : ''} ${clip(row.titulo, 300)}`).join('\n');
-  return [{ role: 'user', content: `ÁREA: ${areaName(area)}\n${AREA_ROLE[area] ? `${AREA_ROLE[area]}\n` : ''}${ficha ? `\nLO QUE ESCRIBIÓ FELIPE DE ESTA ÁREA:\n${clip(ficha, 2000)}\n` : ''}\nTABLERO:\n${clip(board, 7000)}\n\nMEMORIA DEL ÁREA:\n${clip(memory, 2500) || '(todavía nada)'}${guides ? `\n\nGUÍAS DE LOS PROFESORES (sin revisar; manda lo de Felipe):\n${clip(guides, 1500)}` : ''}\n\nYA PROPUESTO (no repetir):\n${already.slice(0, 25).map((title) => `- ${clip(title, 160)}`).join('\n') || '(nada)'}\n\nIDEAS DE TUS ESPECIALISTAS:\n${fromSpecialists || '(ninguno trajo ideas)'}\n${questions ? `\nPREGUNTAS DE POLI Y DEL CEO:\n${questions}\n` : ''}${system ? `\nCÓMO FUNCIONA LA APP EN TU ÁREA (para explicar qué hace cada pantalla; no inventes funciones que no estén acá):\n${clip(system, 1800)}\n` : ''}` }];
+  return [{ role: 'user', content: `ÁREA: ${areaName(area)}\n${AREA_ROLE[area] ? `${AREA_ROLE[area]}\n` : ''}${ficha ? `\nLO QUE ESCRIBIÓ FELIPE DE ESTA ÁREA:\n${clip(ficha, 2000)}\n` : ''}\nTABLERO:\n${clip(board, 7000)}\n\nMEMORIA DEL ÁREA:\n${clip(memory, 2500) || '(todavía nada)'}${guides ? `\n\nGUÍAS DE LOS PROFESORES (sin revisar; manda lo de Felipe):\n${clip(guides, 1500)}` : ''}${answered ? `\n\nYA TE CONTESTARON (no volver a preguntar; usá estas respuestas):\n${clip(answered, 2500)}` : ''}\n\nYA PROPUESTO (no repetir):\n${already.slice(0, 25).map((title) => `- ${clip(title, 160)}`).join('\n') || '(nada)'}\n\nIDEAS DE TUS ESPECIALISTAS:\n${fromSpecialists || '(ninguno trajo ideas)'}\n${questions ? `\nPREGUNTAS DE POLI Y DEL CEO:\n${questions}\n` : ''}${system ? `\nCÓMO FUNCIONA LA APP EN TU ÁREA (para explicar qué hace cada pantalla; no inventes funciones que no estén acá):\n${clip(system, 1800)}\n` : ''}` }];
 }
 
 export function debateMessages({ area, others = [] }) {
@@ -398,14 +408,14 @@ export function debateMessages({ area, others = [] }) {
   return [{ role: 'user', content: `TU ÁREA: ${areaName(area)}\n\nLO QUE PROPUSIERON HOY LAS OTRAS ÁREAS:\n${list || '(nada)'}` }];
 }
 
-export function minutesMessages({ day, proposals = [], questions = [], resolved = [], debate = [], summaries = {} }) {
+export function minutesMessages({ day, proposals = [], questions = [], resolved = [], debate = [], summaries = {}, answered = '', asksLeft = FELIPE_ASKS_PER_DAY }) {
   const since = (row) => { const from = String(row.creado || '').slice(0, 10); return from && from < day ? ` (en estudio desde ${from})` : ''; };
   const prop = proposals.map((row) => `- [${row.id}] ${areaName(row.agente)} · ${row.prioridad}${row.estado === 'pendiente' ? ' · YA PASÓ como urgente' : since(row)}: ${clip(row.titulo, 200)} — ${clip(row.detalle, 300)}${row.datos?.metrica?.nombre ? ` [métrica: ${clip(row.datos.metrica.nombre, 60)} · hoy ${clip(row.datos.metrica.actual || 'sin dato', 60)} → ${clip(row.datos.metrica.objetivo || '?', 60)}]` : ''}${row.datos?.sin_metrica ? ' [SIN MÉTRICA]' : ''}`).join('\n');
   const asks = questions.map((row) => `- [${row.id}] ${areaName(row.agente)}${since(row)}: ${clip(row.titulo, 240)}`).join('\n');
   const done = resolved.map((row) => `- ${areaName(row.agente)}: «${clip(row.titulo, 160)}» → ${row.estado}${row.respuesta ? ` (${clip(row.respuesta, 200)})` : ''}`).join('\n');
   const talk = debate.map((row) => `- ${areaName(row.area)}: apoya ${row.apoyo.join(', ') || 'nada'}; objeta ${row.objeta.map((entry) => `${entry.id} (${entry.motivo})`).join('; ') || 'nada'}${row.suma ? `; suma: ${row.suma}` : ''}`).join('\n');
   const views = Object.entries(summaries).map(([area, text]) => `- ${areaName(area)}: ${clip(text, 300)}`).join('\n');
-  return [{ role: 'user', content: `DÍA: ${day}\n\nCÓMO VE CADA ÁREA SU DÍA:\n${views || '(sin resumen)'}\n\nPROPUESTAS EN ESTUDIO:\n${prop || '(ninguna)'}\n\nPREGUNTAS PARA FELIPE EN ESTUDIO:\n${asks || '(ninguna)'}\n\nLO QUE LA GENTE RESOLVIÓ HOY:\n${done || '(nada)'}\n\nRONDA ENTRE ÁREAS:\n${talk || '(sin ronda)'}` }];
+  return [{ role: 'user', content: `DÍA: ${day}\n\nCÓMO VE CADA ÁREA SU DÍA:\n${views || '(sin resumen)'}\n\nPROPUESTAS EN ESTUDIO:\n${prop || '(ninguna)'}\n\nPREGUNTAS PARA FELIPE EN ESTUDIO (podés pasarle como mucho ${asksLeft}):\n${asks || '(ninguna)'}${answered ? `\n\nLO QUE FELIPE YA CONTESTÓ (no se vuelve a preguntar):\n${clip(answered, 2000)}` : ''}\n\nLO QUE LA GENTE RESOLVIÓ HOY:\n${done || '(nada)'}\n\nRONDA ENTRE ÁREAS:\n${talk || '(sin ronda)'}` }];
 }
 
 // --- No repetir la misma propuesta cada 2 horas ---
@@ -425,6 +435,47 @@ export function similarity(a, b) {
 }
 export function isRepeated(title, known = [], threshold = 0.55) {
   return known.some((other) => similarity(title, other) >= threshold);
+}
+/** 6/12: la pregunta ya contestada más parecida (rows = {titulo, respuesta}) o null. Más laxo que isRepeated. */
+export const ANSWERED_THRESHOLD = 0.45;
+export function answeredMatch(title, rows = [], threshold = ANSWERED_THRESHOLD) {
+  let best = null; let score = 0;
+  for (const row of rows) {
+    if (!row?.respuesta) continue;
+    const value = similarity(String(title || '').replace(/^El CEO pregunta:\s*/i, ''), row.titulo);
+    if (value >= threshold && value > score) { best = row; score = value; }
+  }
+  return best;
+}
+/** Las respuestas de Felipe para el prompt: primero las del área, después las demás (más nuevas primero). */
+export function answeredText(rows = [], { area = '', limit = 12 } = {}) {
+  const mine = (row) => (area && mesaAreaFor(row.agente) === area ? 0 : 1);
+  return rows.filter((row) => row?.respuesta && row?.titulo)
+    .sort((a, b) => mine(a) - mine(b) || String(b.resuelto_at || '').localeCompare(String(a.resuelto_at || '')))
+    .slice(0, limit)
+    .map((row) => `- ${clip(row.titulo, 180)} → ${clip(row.respuesta, 220)}`).join('\n');
+}
+/** Cuántas preguntas más se le pueden hacer hoy a Felipe (tope entre todas las áreas). */
+export function felipeAsksLeft(state = {}, today = '') {
+  return Math.max(0, FELIPE_ASKS_PER_DAY - (Number(state?.felipeAsks?.[today]) || 0));
+}
+export function addFelipeAsks(state = {}, today = '', used = 0) {
+  if (!used) return state;
+  const counts = { ...(state.felipeAsks || {}), [today]: (Number(state.felipeAsks?.[today]) || 0) + used };
+  return { ...state, felipeAsks: Object.fromEntries(Object.entries(counts).sort().slice(-10)) };
+}
+/** Día desde el que espera una respuesta (cuando pasó a pendientes o cuando se creó). */
+export const waitingSince = (row) => String(row?.datos?.promovido_dia || row?.creado || '').slice(0, 10);
+/**
+ * 6/12: lo de la mesa (propuestas y preguntas, pendientes o en estudio) que espera hace más de ARCHIVE_DAYS días sin
+ * respuesta. Se archiva solo: NO se ejecuta. Los controles del Tesorero (clave sin «mesa:») no: se cierran solos al
+ * corregirse en Contabilium.
+ */
+export function staleMesaItems(items = [], today = '', days = ARCHIVE_DAYS) {
+  const limit = Date.parse(`${today}T12:00:00Z`) - days * 86400000;
+  return items.filter((row) => ['propuesta', 'pregunta'].includes(row.tipo) && ['pendiente', EN_ESTUDIO].includes(row.estado)
+    && (String(row.clave || '').startsWith('mesa:') || row.datos?.mesa) && waitingSince(row)
+    && Date.parse(`${waitingSince(row)}T12:00:00Z`) < limit);
 }
 export function proposalKey(area, title) {
   return `mesa:${area}:${norm(title).split(' ').slice(0, 12).join('-').slice(0, 120)}`;

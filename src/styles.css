@@ -5764,3 +5764,43 @@ main .recibos-bandeja .billetes-btn, .billetes-btn { min-width: 48px; width: 48p
 .cajas-acceso-lista { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
 .cajas-acceso-lista li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .cajas-acceso-lista li > label:first-child { flex: 1 1 260px; min-width: 0; }
+
+/* 6/12 Mesa de agentes unificada: «Para vos hoy» arriba (máx. 5) y «Todo lo demás» plegado. */
+.mesa-hoy-count { display: inline-flex; align-items: baseline; gap: 6px; padding: 6px 12px; border-radius: var(--radius-pill); background: var(--color-panel-bg); font-size: var(--fs-sm); color: var(--color-text-dark); white-space: nowrap; }
+.mesa-hoy-count strong { font: 800 22px 'Manrope', 'DM Sans', system-ui, sans-serif; color: var(--brand-red); }
+.mesa-rules { margin: 12px 0 0; padding: 10px 12px 10px 28px; border-radius: var(--radius-lg); background: var(--color-panel-bg); font-size: var(--fs-sm); line-height: 1.5; color: var(--color-text-dark); }
+.mesa-rules li + li { margin-top: 2px; }
+.mesa-hoy-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.mesa-hoy-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 16px; padding: 10px 12px; border: 1px solid var(--color-border-light); border-left: 4px solid #999; border-radius: var(--radius-lg); background: var(--color-white); min-width: 0; }
+.mesa-hoy-item.urgent { box-shadow: inset 0 0 0 1px var(--brand-red); }
+.mesa-hoy-text { display: grid; gap: 3px; min-width: 0; }
+.mesa-hoy-form { grid-column: 1 / -1; }
+.mesa-hoy-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.mesa-kind { font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-gray); }
+.mesa-hoy-item.urgent .mesa-kind { color: var(--brand-red); }
+.mesa-hoy-title { margin: 0; font-weight: 700; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.mesa-hoy-detail { margin: 0; font-size: var(--fs-sm); color: var(--color-text-gray); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.mesa-hoy-detail.open { display: block; white-space: pre-line; }
+.mesa-more-link { justify-self: start; font-size: var(--fs-xs); }
+.mesa-hoy-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.mesa-hoy-actions button { min-height: 40px; min-width: 88px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.mesa-hoy-notes { margin: 10px 0 0; padding-left: 18px; font-size: var(--fs-sm); color: var(--color-text-gray); line-height: 1.5; }
+.mesa-hoy-notes .agent-link { margin-left: 6px; }
+.mesa-more { padding-top: 10px; padding-bottom: 10px; }
+.mesa-more-toggle { width: 100%; display: flex; align-items: center; gap: 10px; padding: 6px 2px; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-md); }
+.mesa-more-toggle:hover, .mesa-more-toggle:focus-visible { background: var(--color-panel-bg); }
+.mesa-more-toggle span { display: grid; gap: 2px; min-width: 0; }
+.mesa-more-toggle small { color: var(--color-text-gray); font-size: var(--fs-xs); }
+.mesa-more-body { margin-top: 10px; }
+.mesa-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.mesa-filters select, .mesa-filters input { min-width: 0; flex: 1 1 160px; }
+.mesa-rest { display: grid; gap: 6px; }
+.mesa-rest-detail { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 600px) {
+  .mesa-hoy .panel-head { flex-wrap: wrap; gap: 8px; }
+  .mesa-hoy-count { align-self: flex-start; width: auto; padding: 4px 10px; }
+  .mesa-hoy-item { grid-template-columns: minmax(0, 1fr); }
+  .mesa-hoy-actions { justify-content: stretch; }
+  .mesa-hoy-actions button { flex: 1 1 0; }
+  .mesa-more-body .segmented { overflow-x: auto; flex-wrap: nowrap; }
+}

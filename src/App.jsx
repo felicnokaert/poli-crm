@@ -67,7 +67,6 @@ const MlProfit = lazyNamed(() => import("./MlEconomics.jsx"), "MlProfit", { prel
 const Radar = lazyNamed(() => import("./Radar.jsx"), "Radar", { preload: false });
 const RadarResumen = lazyNamed(() => import("./Radar.jsx"), "RadarResumen", { preload: false });
 const GerenciaEquipo = lazyNamed(() => import("./GerenciaEquipo.jsx"), "GerenciaEquipo", { preload: false });
-const GerenciaClientes = lazyNamed(() => import("./GerenciaClientes.jsx"), "GerenciaClientes", { preload: false });
 // 07/12: Gerencia → Explorar (el gerente arma su propia vista; src/explore.mjs).
 const GerenciaExplorar = lazyNamed(() => import("./GerenciaExplorar.jsx"), "GerenciaExplorar", { preload: false });
 const PriceAdmin = lazyNamed(() => import("./PriceAdmin.jsx"), "PriceAdmin", { preload: false });
@@ -1340,11 +1339,9 @@ export default function App() {
           const radarCanales = sees("radar") ? radarTabs.filter((tab) => roleSees(previewAccess, "radar", tab.que)).map((tab) => tab.id) : [];
           const radarVerTodo = viewAllowed("radar") ? () => setView("radar") : null;
           const renderers = {
-            resumen: () => wait("Cargando…", <GerenciaResumen supabase={live} bajosMinimo={veMinimos ? bajosMinimo : null} show={{ ventas: sees("sales"), saldos: sees("facturacion"), tesoreria: sees("recibos"), stock: veMinimos }} />),
+            resumen: () => wait("Cargando…", <GerenciaResumen supabase={live} show={{ ventas: sees("sales"), saldos: sees("facturacion"), tesoreria: sees("recibos") }} />),
             vendedores: () => wait("Cargando ventas…", <GerenciaVendedores supabase={live} />),
             ranking: () => wait("Cargando ranking…", <ProductRanking supabase={live} isAdmin={stockAdmin} />),
-            // 05/12: reporte cualitativo semanal (preguntas de ML, motivos de rechazo, tiempos de respuesta, faltantes).
-            clientes: () => (live ? wait("Cargando…", <GerenciaClientes supabase={live} />) : offline),
             comisiones: () => (live ? <Suspense fallback={<Splash text="Cargando comisiones…" />}><Comisiones supabase={live} email={String(session?.user?.email || "")} /></Suspense> : offline),
             saldos: () => (demo ? <DemoModule id="facturacion" access={previewAccess} /> : wait("Cargando saldos…", <GerenciaSaldos supabase={live} />)),
             tesoreria: () => (demo ? <DemoModule id="recibos" access={previewAccess} /> : wait("Cargando tesorería…", <GerenciaTesoreria supabase={live} onOpenCobros={viewAllowed("recibos") ? (tab) => { try { sessionStorage.setItem("poliplast-cobros-tab", tab); } catch { /* abre igual */ } setView("recibos"); } : null} />)),

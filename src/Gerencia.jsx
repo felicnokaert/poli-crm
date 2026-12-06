@@ -6,9 +6,11 @@ import { arToday } from "./ar-date.mjs";
 import { GERENCIA_TAB_KEY } from "./gerencia-tabs.mjs";
 import { money } from "./billing-view.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
-import { CANALES, PERIOD_TYPES, SELLER_NOTES, companyName, defaultPick, monthSeries, pctChange, periodGaps, periodOptions, previousPeriod, resolvePeriod, saldosResumen, sellerDirectory, summarizeSalesRows, tesoreria } from "./gerencia-model.mjs";
-import { GOAL_DIMS, RAZONES, assignmentsMap, attributeRows, boardTotals, canalesPorRazon, complianceLines, dimValues, goalKey, goalTree, sellerBoard, sellerGoals } from "./gerencia-vendedores.mjs";
-import { loadCoverage, loadDollarRate, loadGerenciaConfig, loadHistorico, loadSaldos, loadTeamUsers, loadVendedoresBoard, loadVentasMensual, loadVentasResumen, saveGerenciaConfig } from "./gerencia-data.js";
+import { CANALES, PERIOD_TYPES, SELLER_NOTES, companyGoal, defaultPick, monthSeries, pctChange, periodGaps, periodOptions, previousPeriod, resolvePeriod, saldosResumen, sellerDirectory, summarizeSalesRows, tesoreria, vencidosResumen } from "./gerencia-model.mjs";
+import { GOAL_DIMS, RAZONES, assignmentsMap, attributeRows, boardTotals, canalesPorRazon, complianceLines, dimValues, goalKey, goalTone, goalTree, sellerBoard, sellerGoals } from "./gerencia-vendedores.mjs";
+import { OPCIONES_BASE, proyectarCaja } from "./caja-proyeccion.mjs";
+import { adminFetch } from "./admin-api.mjs";
+import { loadCoverage, loadDollarRate, loadGerenciaConfig, loadSaldos, loadTeamUsers, loadVendedoresBoard, loadVentasMensual, loadVentasResumen, saveGerenciaConfig } from "./gerencia-data.js";
 import { useRecibos } from "./RecibosNativo.jsx";
 import { BreakdownList, CompanyUnitTree, ComplianceCell, usdShort } from "./GerenciaParts.jsx";
 
@@ -45,7 +47,7 @@ export function Gerencia({ tabs = [], renderers = {} }) {
         <div className="segmented gerencia-tabs" role="tablist" aria-label="Gerencia">
           {tabs.map((item) => <button key={item.id} type="button" role="tab" aria-selected={item.id === tab.id} className={item.id === tab.id ? "selected" : ""} onClick={() => setTabId(item.id)}>{item.titulo || item.label}</button>)}
         </div>
-        <p className="muted small gerencia-hint">{tab.hint}</p>
+        {tab.id !== "resumen" ? <p className="muted small gerencia-hint">{tab.hint}</p> : null}
         {tab.parts.length > 1 && (
           <div className="segmented small gerencia-parts" role="tablist" aria-label={tab.label}>
             {tab.parts.map((item) => <button key={item.id} type="button" role="tab" aria-selected={item.id === part.id} className={item.id === part.id ? "selected" : ""} onClick={() => setParts((current) => ({ ...current, [tab.id]: item.id }))}>{item.label}</button>)}
@@ -146,17 +148,21 @@ function useCoverage(supabase) {
   return useLoad(supabase ? () => loadCoverage(supabase) : null, [supabase]);
 }
 
-// ── Resumen (03/12 v4, Felipe: «¿vos creés que dan ganas de verlo?»): números grandes con flecha contra el período
-// anterior, ventas de 12 meses en barras, canales, empresas. Lo que no tiene dato no se muestra (se explica en una
-// línea abajo). Velocidad: ventas agrupadas en la base (gerencia_ventas) y todo se pide a la vez.
+// ── Resumen (6/12 v5, Felipe: «feo, no me gusta»): en el primer pantallazo lo que le importa al gerente. Cuatro números
+// grandes con su cambio (ventas contra el objetivo y el período anterior, plata disponible hoy, lo vencido que nos deben
+// y cómo queda la caja en 13 semanas), el gráfico de ventas de 12 meses por canal y, al costado, los canales y quién
+// nos debe vencido. Sin notas de relleno: «USD sin IVA ⓘ» explica la cuenta al tocarlo. Todo se pide a la vez.
 const RESUMEN_TYPES = [["mes", "Mes"], ["trimestre", "Trimestre"], ["semestre", "Semestre"], ["anio", "Año"], ["rango", "Rango"]];
+const VENCIDO_DIAS = 30;
 
 const pesosShort = (value) => {
   const n = Number(value) || 0;
   if (Math.abs(n) >= 1e6) return `$ ${(n / 1e6).toLocaleString("es-AR", { maximumFractionDigits: 1 })} M`;
   return money(n);
 };
-const shortDate = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}` : "");
+const shortDate = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : "");
+// Dólares del Resumen sin centavos («USD 9.620», «USD 18 mil»): son números para mirar de un vistazo.
+const usdNice = (value) => (Math.abs(Number(value) || 0) >= 1e4 ? usdShort(value) : `USD ${Math.round(Number(value) || 0).toLocaleString("es-AR")}`);
 
 function Arrow({ down = false }) {
   return <svg viewBox="0 0 10 10" width="10" height="10" aria-hidden="true" className="ger-arrow"><path d={down ? "M5 9 1 4h8z" : "M5 1 9 6H1z"} fill="currentColor" /></svg>;
@@ -174,34 +180,17 @@ export function Delta({ value, against = "", good = "up" }) {
   );
 }
 
-/** Barras de los últimos 12 meses (el último es el período en curso). */
-function MonthBars({ series = [], loading = false }) {
-  if (loading) return <div className="ger-bars is-loading" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <i key={i} style={{ height: `${30 + ((i * 37) % 60)}%` }} />)}</div>;
-  if (!series.length || !series.some((point) => point.usd > 0)) return null;
-  const max = Math.max(...series.map((point) => point.usd), 1);
-  const best = series.reduce((top, point) => (point.usd > top.usd ? point : top), series[0]);
-  return (
-    <figure className="ger-bars-wrap">
-      <div className="ger-bars" role="img" aria-label={`Ventas por mes en dólares, últimos ${series.length} meses. El mejor: ${best.label} con ${usdShort(best.usd)}.`}>
-        {series.map((point, index) => (
-          <i key={point.mes} className={index === series.length - 1 ? "is-now" : point === best ? "is-best" : ""} style={{ height: `${Math.max(3, (Math.max(0, point.usd) / max) * 100)}%` }} title={`${point.label}: ${usdShort(point.usd)}`} />
-        ))}
-      </div>
-      <figcaption><span>{series[0].label}</span><span>Mejor: {best.label} · {usdShort(best.usd)}</span><span>{series[series.length - 1].label}</span></figcaption>
-    </figure>
-  );
-}
-
 function SkeletonLine({ width = "60%" }) { return <span className="ger-skel" style={{ width }} aria-hidden="true" />; }
 
-function StatCard({ label, value, sub = null, tone = "", loading = false, children = null }) {
+/** Número grande del Resumen: rótulo, valor y una o dos líneas abajo. */
+function Tile({ label, value, sub = null, tone = "", loading = false, title = undefined, children = null }) {
   return (
-    <article className={`ger-stat${tone ? ` is-${tone}` : ""}`} aria-busy={loading || undefined}>
-      <span className="ger-stat-label">{label}</span>
+    <article className={`grs-tile${tone ? ` is-${tone}` : ""}`} aria-busy={loading || undefined}>
+      <span className="grs-label">{label}</span>
       {loading ? <><SkeletonLine width="70%" /><SkeletonLine width="45%" /></> : (
         <>
-          <strong className="ger-stat-value">{value}</strong>
-          {sub ? <div className="ger-stat-sub">{sub}</div> : null}
+          <strong className="grs-value" title={title}>{value}</strong>
+          {sub ? <div className="grs-sub">{sub}</div> : null}
           {children}
         </>
       )}
@@ -209,127 +198,207 @@ function StatCard({ label, value, sub = null, tone = "", loading = false, childr
   );
 }
 
-function HistoryBadge({ data }) {
-  if (!data) return null;
-  const empresas = Object.entries(data.empresas || {});
-  if (!empresas.length && data.enabled !== false) return <p className="ger-history muted small">Histórico de productos: arranca esta noche (lee los renglones desde la primera factura).</p>;
-  if (data.enabled === false) return <p className="ger-history muted small">Histórico de productos: pausado.</p>;
-  const pct = Number(data.pct);
-  const desde = empresas.map(([company, value]) => `${companyName(company)} ${shortDate(value.desde) || "—"}`).join(" · ");
+/** «USD sin IVA ⓘ»: un toque abre la explicación de cómo se cuenta todo. */
+function UsdInfo() {
   return (
-    <div className="ger-history" title={desde}>
-      <span className="small"><strong>Histórico de productos:</strong> {data.terminado ? "completo" : `${Number.isFinite(pct) ? pct : 0} %`}{desde ? <span className="muted"> · desde {desde}</span> : null}</span>
-      {!data.terminado ? <span className="ger-history-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Number.isFinite(pct) ? pct : 0} aria-label="Avance del histórico"><i style={{ width: `${Number.isFinite(pct) ? pct : 0}%` }} /></span> : null}
-    </div>
+    <details className="grs-info">
+      <summary aria-label="USD sin IVA: cómo se cuentan los números">USD sin IVA <span aria-hidden="true">ⓘ</span></summary>
+      <p>Ventas en dólares sin IVA: cada factura en pesos al dólar de esa factura. No suman impuesto interno, envíos, fletes ni intereses. Lo que nos deben y la plata son de hoy; la plata en pesos va al dólar BNA del día. «Vencido» = comprobantes de más de {VENCIDO_DIAS} días.</p>
+    </details>
   );
 }
 
-export function GerenciaResumen({ supabase = null, today = arToday(), bajosMinimo = null, show = {} }) {
+/** Ventas de 12 meses apiladas por canal. Se toca una barra para ver su detalle (en el celular no hay «pasar el mouse»). */
+function SalesChart({ series = [], loading = false }) {
+  const [picked, setPicked] = useState(-1);
+  if (loading) return <div className="grs-chart is-loading" aria-hidden="true"><div className="grs-bars">{Array.from({ length: 12 }, (_, i) => <span key={i} className="grs-col"><span className="grs-area"><span className="grs-stack" style={{ height: `${30 + ((i * 37) % 60)}%` }} /></span><small>&nbsp;</small></span>)}</div></div>;
+  if (!series.length || !series.some((point) => point.usd > 0)) return <p className="muted small">Todavía no hay ventas en dólares para dibujar.</p>;
+  const max = Math.max(...series.map((point) => point.usd), 1);
+  const bestIndex = series.reduce((top, point, index) => (point.usd > series[top].usd ? index : top), 0);
+  const index = picked >= 0 && picked < series.length ? picked : series.length - 1;
+  const point = series[index];
+  const total = Math.max(0, point.usd);
+  const shares = CANALES.map(([id, text]) => ({ id, text, usd: Math.max(0, point.byCanal?.[id] || 0) })).filter((part) => part.usd >= 0.5);
+  return (
+    <figure className="grs-chart">
+      <figcaption className="grs-readout" aria-live="polite">
+        <strong>{point.label}{index === series.length - 1 ? " (en curso)" : ""}</strong>
+        <span className="grs-readout-value">{usdNice(point.usd)}</span>
+        {shares.map((part) => <span key={part.id} className="grs-readout-part"><i className={`ger-canal-dot is-${part.id}`} />{part.text} {total ? Math.round((part.usd / total) * 100) : 0} %</span>)}
+      </figcaption>
+      <div className="grs-bars" role="group" aria-label={`Ventas por mes en dólares, últimos ${series.length} meses. El mejor: ${series[bestIndex].label} con ${usdNice(series[bestIndex].usd)}.`}>
+        {series.map((item, i) => {
+          const h = Math.max(2, (Math.max(0, item.usd) / max) * 100);
+          const sum = Math.max(0, item.usd) || 1;
+          return (
+            <button key={item.mes} type="button" className={`grs-col${i === index ? " is-picked" : ""}${i === series.length - 1 ? " is-now" : ""}`} aria-pressed={i === index} aria-label={`${item.label}: ${usdNice(item.usd)}`} onClick={() => setPicked(i)}>
+              <span className="grs-area">
+                <span className="grs-stack" style={{ height: `${h}%` }}>
+                  {i === bestIndex ? <span className="grs-max">{usdNice(item.usd).replace("USD ", "")}</span> : null}
+                  {CANALES.map(([id]) => { const part = Math.max(0, item.byCanal?.[id] || 0); return part > 0 ? <i key={id} className={`is-${id}`} style={{ height: `${(part / sum) * 100}%` }} /> : null; })}
+                </span>
+              </span>
+              <small>{item.label.split(" ")[0]}</small>
+            </button>
+          );
+        })}
+      </div>
+    </figure>
+  );
+}
+
+// Caja a 13 semanas (Tesorería): solo administradores y Gerencia; si el servidor dice que no (o falla), no se muestra.
+function useCajaProyeccion(fetcher, enabled) {
+  return useLoad(enabled && fetcher ? async () => {
+    const response = await fetcher({ action: "caja-proyeccion", op: "read" });
+    if (!response || response.status !== 200) return null;
+    const json = await response.json().catch(() => null);
+    return json ? proyectarCaja(json, OPCIONES_BASE) : null;
+  } : null, [fetcher, enabled]);
+}
+
+export function GerenciaResumen({ supabase = null, today = arToday(), show = {}, cajaFetcher = adminFetch }) {
   const [pick, setPick] = useState(() => defaultPick("mes", today, 0));
   const period = useMemo(() => resolvePeriod(pick, today), [pick, today]);
   const prev = useMemo(() => previousPeriod(pick, today), [pick, today]);
   const ventasOn = show.ventas !== false;
+  const saldosOn = show.saldos !== false;
+  const plataOn = show.tesoreria !== false;
   const now = useLoad(supabase && period && ventasOn ? async () => summarizeSalesRows((await loadVentasResumen(supabase, period)).rows) : null, [supabase, period?.from, period?.to]);
   const before = useLoad(supabase && prev && ventasOn ? async () => summarizeSalesRows((await loadVentasResumen(supabase, prev)).rows) : null, [supabase, prev?.from, prev?.to]);
-  const yearFrom = useMemo(() => { const [y, m] = today.slice(0, 7).split("-").map(Number); const idx = y * 12 + (m - 1) - 11; return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}-01`; }, [today]);
-  // Barras de 12 meses (a la vez que lo demás). Sin la función de la base se dibujan los últimos 6 meses: un año entero
-  // de renglones tardaba varios segundos.
-  const monthsReady = Boolean(supabase && ventasOn);
-  const sixFrom = useMemo(() => { const [y, m] = today.slice(0, 7).split("-").map(Number); const idx = y * 12 + (m - 1) - 5; return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}-01`; }, [today]);
-  const monthly = useLoad(monthsReady ? async () => {
-    const rows = await loadVentasMensual(supabase, { from: yearFrom, to: today, fallbackFrom: sixFrom });
-    const months = rows.partial ? 6 : 12;
-    return monthSeries(rows, today.slice(0, 7), months);
-  } : null, [monthsReady, supabase, yearFrom, sixFrom, today]);
+  const monthFrom = (back) => { const [y, m] = today.slice(0, 7).split("-").map(Number); const idx = y * 12 + (m - 1) - back; return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}-01`; };
+  // Sin la función de la base se dibujan los últimos 6 meses: un año entero de renglones tardaba varios segundos.
+  const monthly = useLoad(supabase && ventasOn ? async () => {
+    const rows = await loadVentasMensual(supabase, { from: monthFrom(11), to: today, fallbackFrom: monthFrom(5) });
+    return monthSeries(rows, today.slice(0, 7), rows.partial ? 6 : 12);
+  } : null, [supabase, ventasOn, today]); // eslint-disable-line react-hooks/exhaustive-deps
   const coverage = useCoverage(ventasOn ? supabase : null);
-  const historico = useLoad(supabase && ventasOn ? () => loadHistorico(supabase) : null, [supabase]);
-  const saldos = useLoad(supabase && show.saldos !== false ? async () => saldosResumen(await loadSaldos(supabase), today) : null, [supabase, today]);
-  const cajas = useRecibos("cajas", {}, Boolean(supabase) && show.tesoreria !== false);
-  // 04/12: la plata de las cajas en pesos se muestra en dólares al dólar BNA de hoy (es plata de hoy, no un comprobante).
-  const dollar = useLoad(supabase && show.tesoreria !== false ? () => loadDollarRate() : null, [supabase]);
+  const config = useGerenciaConfig(Boolean(supabase) && ventasOn);
+  const saldos = useLoad(supabase && saldosOn ? async () => saldosResumen(await loadSaldos(supabase), today) : null, [supabase, today]);
+  const cajas = useRecibos("cajas", {}, Boolean(supabase) && plataOn, supabase || undefined);
+  const dollar = useLoad(supabase && plataOn ? () => loadDollarRate() : null, [supabase]);
+  const caja13 = useCajaProyeccion(cajaFetcher, Boolean(supabase) && plataOn);
+  const vencidos = useMemo(() => (saldos.data ? vencidosResumen(saldos.data.deudores, { minDays: VENCIDO_DIAS, top: 5 }) : null), [saldos.data]);
   if (!supabase) return <OfflineNotice what="El resumen de Gerencia" />;
+
   const a = now.data; const b = before.data;
   const gaps = [...periodGaps(coverage.data, period), ...periodGaps(coverage.data, prev)];
   const comparable = !gaps.length;
-  const prevText = prev ? `${prev.partial ? "mismos días de " : ""}${prev.label}` : "";
-  const prevShort = prev ? prev.label : "";
+  const prevShort = prev ? `${prev.partial ? "mismos días de " : ""}${prev.label}` : "";
   const change = (x, y) => (comparable && b ? pctChange(x, y) : null);
-  const s = saldos.data;
-  const cajasList = cajas.data?.cajas || [];
-  const plataRaw = cajasList.length ? tesoreria(cajasList).total : null;
-  // Sin saldo en ninguna caja no se muestra «$ 0» (sería un dato vacío): se explica abajo.
-  const plata = plataRaw && (Number(plataRaw.ARS) || Number(plataRaw.USD)) ? plataRaw : null;
+  const goal = pick.type !== "rango" && period ? companyGoal(config.data?.meses || {}, period.from, period.to) : null;
+  const directa = a ? a.byCanal.directo.usd : 0;
+  const goalPct = goal ? Math.round((directa / goal) * 100) : null;
   const canalTotal = a ? CANALES.reduce((sum, [id]) => sum + Math.max(0, a.byCanal[id].usd), 0) : 0;
-  const notes = [];
-  if (show.tesoreria !== false && !cajas.loading && !plata) notes.push(cajas.code === "sin_permiso" ? "Plata en cajas: tu usuario no ve Cobros." : cajas.error && cajas.code !== "sin_clave" ? "Plata en cajas: no se pudo leer Cobros." : cajasList.length ? "Plata en cajas: todas las cajas de Cobros están en cero." : "Plata en cajas: todavía no hay cajas cargadas en Cobros.");
-  if (saldos.error) notes.push(`Saldos: no se pudieron leer (${saldos.error}).`);
+  const cajasList = cajas.data?.cajas || [];
+  const plata = cajasList.length ? tesoreria(cajasList).total : null;
+  const hayPlata = Boolean(plata && (Number(plata.ARS) || Number(plata.USD)));
+  const plataUsd = hayPlata && dollar.data ? (Number(plata.USD) || 0) + (Number(plata.ARS) || 0) / dollar.data : null;
+  const p13 = caja13.data;
+  const rojo13 = p13 ? ["ARS", "USD"].map((moneda) => (p13[moneda]?.rojo ? { moneda, ...p13[moneda].rojo } : null)).filter(Boolean)[0] || null : null;
+  const s = saldos.data;
+  const gapNames = [...new Set(gaps.map((gap) => gap.name))];
+
   return (
-    <section className="panel gerencia-resumen ger-res">
-      <header className="ger-res-head">
-        <div><h2>Resumen de la empresa</h2><p className="muted small">{period?.label}{prev ? ` · comparado con ${prevText}` : ""}</p></div>
+    <section className="panel gerencia-resumen grs">
+      <header className="grs-head">
+        <div className="grs-title"><h2>Resumen</h2><span className="muted small">{period?.label}</span><UsdInfo /></div>
         <PeriodPicker label="Período" value={pick} onChange={setPick} today={today} types={RESUMEN_TYPES} />
       </header>
-      {ventasOn && (
-        <div className="ger-res-hero">
-          <article className="ger-hero" aria-busy={now.loading || undefined}>
-            <span className="ger-stat-label">Ventas sin IVA</span>
-            {now.error ? <p className="form-notice">No se pudieron leer las ventas: {now.error}</p> : now.loading || !a ? <><SkeletonLine width="55%" /><SkeletonLine width="35%" /></> : !a.comprobantes ? <p className="muted">Sin ventas cargadas en el período.</p> : (
+
+      <div className="grs-tiles">
+        {ventasOn && (
+          <Tile label="Ventas" loading={!now.error && (now.loading || !a)} tone="main"
+            value={now.error ? "—" : a ? usdNice(a.usd) : ""} title={a ? money(a.usd, "USD") : undefined}
+            sub={now.error ? <span className="muted">No se pudieron leer las ventas.</span> : a ? <Delta value={change(a.usd, b?.usd)} against={prevShort} /> : null}>
+            {goalPct != null ? (
+              <div className="grs-goal">
+                <div className="gerencia-goal-bar" role="progressbar" aria-valuenow={Math.min(100, goalPct)} aria-valuemin={0} aria-valuemax={100} aria-label="Cumplimiento del objetivo de venta directa"><i className={goalTone(goalPct)} style={{ width: `${Math.min(100, goalPct)}%` }} /></div>
+                <small><strong>{goalPct} %</strong> del objetivo de venta directa ({usdNice(goal)})</small>
+              </div>
+            ) : null}
+          </Tile>
+        )}
+        {plataOn && (
+          <Tile label="Plata disponible hoy" loading={cajas.loading && !cajas.data}
+            value={hayPlata ? (plataUsd != null ? usdNice(plataUsd) : pesosShort(plata.ARS)) : "—"}
+            sub={hayPlata ? <span className="muted">{[Number(plata.ARS) ? pesosShort(plata.ARS) : "", Number(plata.USD) ? usdNice(plata.USD) : ""].filter(Boolean).join(" + ")}</span>
+              : <span className="muted">{cajas.code === "sin_permiso" ? "Tu usuario no ve Cobros." : cajas.error && cajas.code !== "sin_clave" ? "No se pudo leer Cobros." : "Sin saldos cargados en Cobros."}</span>} />
+        )}
+        {saldosOn && (
+          <Tile label={`Nos deben vencido (+${VENCIDO_DIAS} días)`} loading={saldos.loading} tone={vencidos?.total > 0 ? "warn" : ""}
+            value={saldos.error ? "—" : vencidos ? usdNice(vencidos.total) : ""}
+            sub={saldos.error ? <span className="muted">No se pudieron leer los saldos.</span> : s ? <span className="muted">de {usdNice(s.debenUsd.total)} en total · {vencidos.clientes} {vencidos.clientes === 1 ? "cliente" : "clientes"}</span> : null} />
+        )}
+        {plataOn && (caja13.loading || p13) ? (
+          <Tile label="Caja en 13 semanas" loading={caja13.loading} tone={rojo13 ? "bad" : ""}
+            value={p13 ? pesosShort(p13.ARS.final) : ""}
+            sub={p13 ? (
               <>
-                <strong className="ger-hero-value">{money(a.usd, "USD")}</strong>
-                <div className="ger-stat-sub"><Delta value={change(a.usd, b?.usd)} against={prevShort} /><span className="muted">{a.comprobantes.toLocaleString("es-AR")} comprobantes</span></div>
+                {p13.USD.final ? <span className="muted">+ {usdNice(p13.USD.final)}</span> : null}
+                {rojo13 ? <span className="grs-flag is-bad">Semana {rojo13.n} ({shortDate(rojo13.desde)}) en rojo{rojo13.moneda === "USD" ? " en dólares" : ""}</span> : <span className="grs-flag is-ok">No queda en rojo</span>}
               </>
+            ) : null}>
+            {p13 ? <button type="button" className="link-button small grs-link" onClick={() => goToGerencia("administracion/tesoreria")}>Ver la proyección</button> : null}
+          </Tile>
+        ) : null}
+      </div>
+
+      {(ventasOn || saldosOn) && (
+        <div className={`grs-main${ventasOn ? "" : " is-solo"}`}>
+          {ventasOn && (
+            <article className="grs-card grs-card-chart">
+              <div className="grs-card-head">
+                <h3>Ventas por mes</h3>
+                <span className="grs-legend">{CANALES.map(([id, text]) => <span key={id}><i className={`ger-canal-dot is-${id}`} />{text}</span>)}</span>
+              </div>
+              <SalesChart series={monthly.data || []} loading={monthly.loading && !monthly.data} />
+            </article>
+          )}
+          <div className="grs-side">
+            {ventasOn && (
+              <article className="grs-card" aria-busy={now.loading || undefined}>
+                <h3>Por canal</h3>
+                {now.loading || !a ? <><SkeletonLine width="100%" /><SkeletonLine width="80%" /><SkeletonLine width="70%" /></> : !canalTotal ? <p className="muted small">Sin ventas en el período.</p> : (
+                  <>
+                    <div className="ger-canal-bar grs-share" aria-hidden="true">{CANALES.map(([id]) => { const share = Math.max(0, a.byCanal[id].usd) / canalTotal * 100; return share > 0 ? <span key={id} className={`ger-canal-seg is-${id}`} style={{ width: `${share}%` }} /> : null; })}</div>
+                    <ul className="grs-rows">
+                      {CANALES.map(([id, text]) => (
+                        <li key={id}>
+                          <span className="grs-row-name"><i className={`ger-canal-dot is-${id}`} />{text}</span>
+                          <span className="grs-row-pct muted">{Math.round(Math.max(0, a.byCanal[id].usd) / canalTotal * 100)} %</span>
+                          <strong className="grs-row-value">{usdNice(a.byCanal[id].usd)}</strong>
+                          <span className="grs-row-delta"><Delta value={change(a.byCanal[id].usd, b?.byCanal?.[id]?.usd)} /></span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </article>
             )}
-            <MonthBars series={monthly.data || []} loading={(monthly.loading || !monthsReady) && !monthly.data} />
-          </article>
-          <article className="ger-hero ger-hero-canal" aria-busy={now.loading || undefined}>
-            <span className="ger-stat-label">Por canal</span>
-            {now.loading || !a ? <><SkeletonLine width="100%" /><SkeletonLine width="80%" /><SkeletonLine width="70%" /></> : !canalTotal ? <p className="muted small">Sin ventas en dólares para repartir por canal.</p> : (
-              <>
-                <div className="gerencia-canal-bar is-big" aria-hidden="true">{CANALES.map(([id]) => { const pct = canalTotal ? Math.max(0, a.byCanal[id].usd) / canalTotal * 100 : 0; return pct > 0 ? <i key={id} className={`is-${id}`} style={{ width: `${pct}%` }} /> : null; })}</div>
-                <ul className="ger-canal-list">
-                  {CANALES.map(([id, text]) => (
-                    <li key={id}>
-                      <span className="ger-dot"><i className={`is-${id}`} />{text}</span>
-                      <strong>{usdShort(a.byCanal[id].usd)}</strong>
-                      <span className="muted small">{canalTotal ? `${Math.round(Math.max(0, a.byCanal[id].usd) / canalTotal * 100)} %` : "—"}</span>
-                      <Delta value={change(a.byCanal[id].usd, b?.byCanal?.[id]?.usd)} />
-                    </li>
-                  ))}
-                </ul>
-                {a.byCompany.length > 1 ? (
-                  <div className="ger-companies" aria-label="Por empresa">
-                    {a.byCompany.map((row) => { const max = Math.max(...a.byCompany.map((x) => x.usd), 1); return (
-                      <div key={row.company} className="ger-company"><span>{row.name}</span><span className="ger-company-bar" aria-hidden="true"><i style={{ width: `${Math.max(2, Math.max(0, row.usd) / max * 100)}%` }} /></span><strong>{usdShort(row.usd)}</strong></div>
-                    ); })}
-                  </div>
-                ) : null}
-              </>
+            {saldosOn && !saldos.error && (
+              <article className="grs-card" aria-busy={saldos.loading || undefined}>
+                <h3>Quién nos debe vencido</h3>
+                {saldos.loading || !vencidos ? <><SkeletonLine width="100%" /><SkeletonLine width="80%" /></> : !vencidos.top.length ? <p className="muted small">Nadie nos debe vencido.</p> : (
+                  <>
+                    <ol className="grs-rows grs-debtors">
+                      {vencidos.top.map((row) => (
+                        <li key={row.key}>
+                          <span className="grs-row-name" title={row.name}>{row.name}</span>
+                          <span className="grs-row-pct muted">{row.days} días</span>
+                          <strong className="grs-row-value">{usdNice(row.usd)}</strong>
+                        </li>
+                      ))}
+                    </ol>
+                    <button type="button" className="link-button small grs-link" onClick={() => goToGerencia("administracion/saldos")}>{vencidos.clientes > vencidos.top.length ? `Ver los ${vencidos.clientes}` : "Ver el detalle"}</button>
+                  </>
+                )}
+              </article>
             )}
-          </article>
+          </div>
         </div>
       )}
-      <div className="ger-res-grid">
-        {show.saldos !== false && !saldos.error && (
-          <StatCard label="Nos deben hoy" loading={saldos.loading} tone={s && s.debenUsd.mas > 0 ? "warn" : ""} value={s ? money(s.debenUsd.total, "USD") : ""}
-            sub={s ? <><span className="muted">{s.clientesDeben} {s.clientesDeben === 1 ? "cliente" : "clientes"}</span>{s.debenUsd.mas > 0 ? <span className="ger-pill is-warn">Más de 60 días: {usdShort(s.debenUsd.mas)}</span> : null}</> : null} />
-        )}
-        {show.tesoreria !== false && (cajas.loading && !cajas.data ? <StatCard label="Plata en cuentas y cajas" loading /> : plata ? (
-          <StatCard label="Plata en cuentas y cajas" value={dollar.data ? usdShort((Number(plata.USD) || 0) + (Number(plata.ARS) || 0) / dollar.data) : pesosShort(plata.ARS)} sub={<span className="muted">{dollar.data ? `pesos al dólar BNA de hoy ($ ${dollar.data.toLocaleString("es-AR")}) · ` : ""}sin MASTIN ni SERCOB</span>} />
-        ) : null)}
-        {show.stock !== false && bajosMinimo != null && (
-          <StatCard label="Bajo el stock mínimo" tone={bajosMinimo.length ? "bad" : "ok"} value={bajosMinimo.length ? `${bajosMinimo.length} ${bajosMinimo.length === 1 ? "producto" : "productos"}` : "Todo en orden"}
-            sub={bajosMinimo.length ? <span className="muted">{`${bajosMinimo.slice(0, 3).map((row) => row.nombre || row.sku).join(" · ")}${bajosMinimo.length > 3 ? "…" : ""}`}</span> : null} />
-        )}
-      </div>
-      {gaps.length > 0 && (() => {
-        const uniq = [...new Map(gaps.map((gap) => [gap.company, gap])).values()];
-        return <p className="muted small ger-gap-note" title={uniq.map((gap) => `${gap.name}: ${gap.text}`).join(" · ")}>Faltan datos de {uniq.map((gap) => gap.name).join(", ")}: por eso no se ve el % de cambio.</p>;
-      })()}
-      <footer className="ger-res-foot">
-        <HistoryBadge data={historico.data} />
-        {notes.map((note) => <p key={note} className="muted small">{note}</p>)}
-        <p className="muted small">Todo en dólares sin IVA: cada factura en pesos al dólar de esa factura; no suman impuesto interno, envíos, fletes ni intereses. Saldos, plata y stock son de hoy.</p>
-      </footer>
+      {gapNames.length ? <p className="muted small grs-gap">Sin % de cambio: faltan datos de {gapNames.join(", ")}.</p> : null}
     </section>
   );
 }

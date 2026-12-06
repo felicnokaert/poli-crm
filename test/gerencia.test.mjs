@@ -33,7 +33,7 @@ test('de fábrica: Gerencia y administradores ven todo; el resto (depósito incl
 
 test('Gerencia completa trae todas las partes (sin Comparación, Ganancia aparte ni Reclamos)', () => {
   const parts = gerenciaTabsFor({ role: 'gerencia' }).flatMap((tab) => tab.parts.map((part) => part.id));
-  assert.deepEqual(parts, ['resumen', 'vendedores', 'ranking', 'clientes', 'saldos', 'tesoreria', 'terceros', 'tambores', 'canales', 'ganancia-ml', 'explorar', 'equipo']);
+  assert.deepEqual(parts, ['resumen', 'vendedores', 'ranking', 'saldos', 'tesoreria', 'terceros', 'tambores', 'canales', 'ganancia-ml', 'explorar', 'equipo']);
   assert.deepEqual(tabIds({ role: 'gerencia' }, false), NO_PRICES, 'sin permiso de precios no ve Condiciones');
   assert.ok(gerenciaTabsFor({ role: 'gerencia' }, undefined, { canPrices: true }).some((tab) => tab.id === 'condiciones'));
   assert.ok(!parts.includes('compras') && !parts.includes('se-termina'), 'sin órdenes de compra ni «Se termina»');

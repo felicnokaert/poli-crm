@@ -5,7 +5,7 @@ import { isInternalTaxLine } from './tax-lines.mjs';
 import { isNonProduct, isNotSale } from './non-product.mjs';
 import { isDraftComprobante } from './contabilium-draft.mjs';
 import { currencyOf, kindOf } from './billing-view.mjs';
-import { BALANCE_BUCKETS, clientBalances } from './client-balances.mjs';
+import { BALANCE_BUCKETS, clientBalances, toUsd } from './client-balances.mjs';
 import { compNetUsd, isGerenciaExcluded } from './gerencia-vendedores.mjs';
 import { NO_COMERCIALES } from './commissions.mjs';
 
@@ -514,6 +514,40 @@ export function saldosResumen(rows = [], today) {
     deudores: clients.filter((client) => client.owes).sort((a, b) => b.debeUsd - a.debeUsd),
     aFavor: clients.filter((client) => client.hasFavor).sort((a, b) => (b.favor.USD + b.favor.ARS / 1500) - (a.favor.USD + a.favor.ARS / 1500)),
   };
+}
+
+/** 6/12 (Resumen v5): lo VENCIDO (comprobantes de más de `minDays` días) de los deudores de saldosResumen, en dólares
+ *  (cada comprobante al dólar de ese comprobante; el que no trae tipo de cambio no entra). Devuelve { total, clientes,
+ *  top: [{ key, name, company, usd, days }] } con los que más deben vencido primero. */
+export function vencidosResumen(deudores = [], { minDays = 30, top = 5 } = {}) {
+  const list = [];
+  let total = 0;
+  for (const client of deudores || []) {
+    let usd = 0; let days = 0;
+    for (const item of client.items || []) {
+      if (item.sign !== 1 || !(Number(item.pendiente) > 0) || !(Number(item.days) > minDays)) continue;
+      const value = toUsd(Number(item.pendiente), item.currency, item.tc);
+      if (value == null) continue;
+      usd += value; days = Math.max(days, Number(item.days) || 0);
+    }
+    if (usd >= 0.5) { list.push({ key: client.key, name: client.cliente, company: client.company, usd: Math.round(usd * 100) / 100, days }); total += usd; }
+  }
+  list.sort((a, b) => b.usd - a.usd);
+  return { total: Math.round(total * 100) / 100, clientes: list.length, top: list.slice(0, top) };
+}
+
+/** Objetivo de la EMPRESA en un período (venta directa): la suma de los objetivos TOTALES de cada vendedor (claves sin
+ *  «|») de los meses que toca. null si no hay ninguno cargado. */
+export function companyGoal(meses = {}, from, to) {
+  let total = 0; let found = false;
+  for (const month of monthsIn(from, to)) {
+    for (const [key, raw] of Object.entries(meses?.[month] || {})) {
+      const value = Number(raw);
+      if (key.includes('|') || !(value > 0)) continue;
+      total += value; found = true;
+    }
+  }
+  return found ? Math.round(total * 100) / 100 : null;
 }
 
 // ── Tesorería y cuentas de terceros (MASTIN, SERCOB) ──────────────────────────────────────────────────────────

@@ -5,11 +5,12 @@ import { barWidths, catalogIndex, withContabiliumRubros, CHANNELS, LEVELS, MEASU
 import { adminFetch } from "./admin-api.mjs";
 import { cargarEliminados, sinEliminados } from "./productos-eliminados.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
+import { Pager, usePaged } from "./Pager.jsx";
 
 // 27/11: Ranking de ventas (Contabilium) dentro de Productos. FC y COT suman; NC y NCT restan.
 // Los renglones los trae el servidor de madrugada (lib/contabilium-items.mjs → contabilium_items).
 import { forget, readPages, remember } from "./read-pages.mjs";
-const SHOWN = 15;
+const RANK_PAGE = 25;
 const PAGE = 1000;
 const money = (value) => `$ ${Math.round(Number(value) || 0).toLocaleString("es-AR")}`;
 const units = (value) => `${(Number(value) || 0).toLocaleString("es-AR", { maximumFractionDigits: 1 })} u.`;
@@ -141,7 +142,6 @@ export function ProductRanking({ supabase, isAdmin = false }) {
   const [rubro, setRubro] = useState("");
   const [subrubro, setSubrubro] = useState("");
   const [query, setQuery] = useState("");
-  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
     if (!supabase?.from) { setState({ status: "offline", items: [], catalog: [] }); return undefined; }
@@ -172,8 +172,11 @@ export function ProductRanking({ supabase, isAdmin = false }) {
   const [marked, setMarked] = useState(null);
   useEffect(() => { loadNonProductMarks(supabase).then(setMarked).catch(() => {}); }, [supabase]);
   const result = useMemo(() => rankItems(items, { days, level, measure, channel, company, rubro, subrubro, query, catalog: index, marked }), [items, days, level, measure, channel, company, rubro, subrubro, query, index, marked]);
-  const shown = showAll ? result.rows : result.rows.slice(0, SHOWN);
-  const widths = useMemo(() => barWidths(shown, measure), [shown, measure]);
+  // 6/12 (Felipe): por páginas (1 · 2 · 3 …). Las barras se miden contra el primero de TODA la lista, no de la página.
+  const paged = usePaged(result.rows, RANK_PAGE, [days, level, measure, channel, company, rubro, subrubro, query].join("|"));
+  const shown = paged.rows;
+  const allWidths = useMemo(() => barWidths(result.rows, measure), [result.rows, measure]);
+  const widths = allWidths.slice((paged.page - 1) * RANK_PAGE, (paged.page - 1) * RANK_PAGE + shown.length);
   const fmt = measure === "unidades" ? units : money;
 
   if (state.status === "loading") return <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div>;
@@ -222,10 +225,10 @@ export function ProductRanking({ supabase, isAdmin = false }) {
               </li>
             ))}
           </ol>
+          <Pager paged={paged} label={level === "producto" ? "productos" : level === "rubro" ? "rubros" : "subrubros"} />
           {open && <WeeklyChart items={state.items} rowKey={open} level={level} days={days} company={company} channel={channel} catalog={index} label={result.rows.find((row) => row.key === open)?.label || ""} onClose={() => setOpen(null)} />}
           <p className="small">
-            {result.rows.length > SHOWN && <button type="button" className="secondary" onClick={() => setShowAll(!showAll)}>{showAll ? `Ver solo los ${SHOWN} primeros` : `Ver los ${result.rows.length}`}</button>}{" "}
-            <button type="button" className="secondary" onClick={() => download(rankingCsv(result.rows, level), `ranking-${level}-${days}d.csv`)}>Descargar CSV</button>
+                        <button type="button" className="secondary" onClick={() => download(rankingCsv(result.rows, level), `ranking-${level}-${days}d.csv`)}>Descargar CSV</button>
           </p>
         </>}
       </>}

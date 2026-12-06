@@ -1,14 +1,20 @@
 // Piezas de la ganancia (02/12, Felipe: «formular la ganancia real»). 04/12: la pantalla es Gerencia → Canales
 // (src/GerenciaCanales.jsx, canales y ganancia en una sola vista). La lógica está en src/profit.mjs y src/gastos.mjs.
+import { useMemo } from "react";
+import { Pager, usePaged } from "./Pager.jsx";
 
 export const usd = (value) => (value == null ? "—" : `USD ${Math.round(Number(value) || 0).toLocaleString("es-AR")}`);
 export const pct = (value) => (value == null ? "—" : `${value.toLocaleString("es-AR")} %`);
 const tone = (value) => (value < 0 ? "gerencia-down" : "");
 
 export function ProfitTable({ title, rows, showFees = false }) {
-  const shown = rows.filter((row) => Math.abs(row.venta) > 0.5 || Math.abs(row.ganancia) > 0.5);
-  if (!shown.length) return null;
+  const visible = useMemo(() => rows.filter((row) => Math.abs(row.venta) > 0.5 || Math.abs(row.ganancia) > 0.5), [rows]);
+  // 6/12 (Felipe): por familia la lista es larga: va por páginas (1 · 2 · 3 …).
+  const paged = usePaged(visible, 25, title);
+  const shown = paged.rows;
+  if (!visible.length) return null;
   return (
+    <>
     <div className="table-scroll"><table className="sales-history-table gerencia-table">
       <thead><tr><th scope="col">{title}</th><th scope="col" className="num">Venta sin IVA</th><th scope="col" className="num">Costo</th>{showFees && <th scope="col" className="num">Comisión y envío</th>}<th scope="col" className="num">Ganancia</th><th scope="col" className="num">Margen</th><th scope="col" className="num" title="Venta sin costo o con un costo a revisar: no entra en la ganancia">Sin medir</th></tr></thead>
       <tbody>{shown.map((row) => (
@@ -23,10 +29,13 @@ export function ProfitTable({ title, rows, showFees = false }) {
         </tr>
       ))}</tbody>
     </table></div>
+    <Pager paged={paged} label="filas" />
+    </>
   );
 }
 
 export function MissingList({ title, rows, hint }) {
+  const paged = usePaged(rows, 25, title);
   if (!rows.length) return null;
   return (
     <details className="gerencia-fold">
@@ -34,7 +43,7 @@ export function MissingList({ title, rows, hint }) {
       <p className="muted small">{hint}</p>
       <div className="table-scroll"><table className="sales-history-table gerencia-table">
         <thead><tr><th scope="col">Producto</th><th scope="col">Canal</th><th scope="col" className="num">Cantidad</th><th scope="col" className="num">Venta sin IVA</th><th scope="col">Motivo</th></tr></thead>
-        <tbody>{rows.slice(0, 60).map((row) => (
+        <tbody>{paged.rows.map((row) => (
           <tr key={`${row.canal}|${row.company}|${row.sku}|${row.nombre}`}>
             <td data-label="Producto">{row.sku ? <strong>{row.sku} </strong> : null}{row.nombre}</td>
             <td data-label="Canal">{row.canal === "ml" ? "Mercado Libre" : row.canal === "shopify" ? "Shopify" : "Directa"}</td>
@@ -44,7 +53,7 @@ export function MissingList({ title, rows, hint }) {
           </tr>
         ))}</tbody>
       </table></div>
-      {rows.length > 60 && <p className="muted small">Se muestran los 60 que más venden.</p>}
+      <Pager paged={paged} label="productos" top />
     </details>
   );
 }

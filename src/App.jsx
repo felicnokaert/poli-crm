@@ -339,7 +339,7 @@ export default function App() {
   // 05/12: Cobros → Clientes / Resumen tienen un acceso a su «hermana» (Facturación → Saldos, Gerencia → Tesorería).
   // abrirDesdeCobros(destino, true) solo pregunta si la persona puede ir; sin el segundo argumento, navega.
   const abrirDesdeCobros = (destino, soloConsulta = false) => {
-    const target = destino === "saldos" ? "facturacion" : destino === "tesoreria" ? "gerencia" : "";
+    const target = destino === "saldos" ? "facturacion" : destino === "tesoreria" ? "gerencia" : destino === "clientes" ? "clients" : "";
     if (!target || !viewAllowed(target)) return false;
     if (destino === "saldos" && !accessAllows(previewAccess, "facturacion", "Saldos")) return false;
     if (soloConsulta) return true;
@@ -1112,7 +1112,7 @@ export default function App() {
         {view === "tambores" && <Suspense fallback={<Splash text="Cargando tambores…" />}>{onlineConfigured && session ? <GerenciaStock supabase={supabase} sinPlata deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
         {view === "conteo" && <Suspense fallback={<Splash text="Cargando conteo…" />}><ConteoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "etiquetas" && <Suspense fallback={<Splash text="Cargando etiquetas…" />}><EtiquetasNativa access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} email={signedEmail} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
-        {view === "recibos" && !demo && <Suspense fallback={<Splash text="Cargando recibos…" />}><RecibosNativo access={previewAccess} onOpen={abrirDesdeCobros} soloCajas={veSoloCajas} /></Suspense>}
+        {view === "recibos" && !demo && <Suspense fallback={<Splash text="Cargando recibos…" />}><RecibosNativo access={previewAccess} onOpen={abrirDesdeCobros} soloCajas={veSoloCajas} esAdmin={isAdminUser} /></Suspense>}
         {view === "facturacion" && !demo && <Suspense fallback={<Splash text="Cargando facturación…" />}><Facturacion supabase={onlineConfigured && session ? supabase : null} access={previewAccess} /></Suspense>}
         {view === "compras" && !demo && <Suspense fallback={<Splash text="Cargando compras…" />}><Compras supabase={onlineConfigured && session ? supabase : null} access={previewAccess} who={data.profileName || String(session?.user?.email || "").split("@")[0]} /></Suspense>}
         {(view === "facturacion" || view === "compras") && demo && <DemoModule key={view} id={view} access={previewAccess} />}

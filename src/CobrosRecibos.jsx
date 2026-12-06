@@ -3,6 +3,7 @@ import { FileText, Mail, Upload } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
 import { mailRecibo, validarMails, whatsappRecibo } from "./cobros-logic.mjs";
 import { anularRecibo, chequesDeRecibo, linkPdf, listarRecibos, registrarEnvio, subirPdfRecibo } from "./cobros-data.mjs";
+import { Pager, serverPaged } from "./Pager.jsx";
 import { Aviso, Copiar, SinBase, ars, dia, useCobros, useLoad } from "./CobrosParts.jsx";
 
 // Cobros → Recibos (03/12): los recibos emitidos (se registran al marcar «recibo emitido» en Cobranzas), con su PDF
@@ -80,7 +81,7 @@ function Envio({ db, storage, recibo, user, onDone }) {
         <label className="recibos-ancho">Texto<textarea rows={6} value={cuerpo} onChange={(e) => setCuerpo(e.target.value)} /></label>
       </div>
       {!recibo.recibo_pdf_path && <p className="quote-warn small">Primero subí el PDF del recibo.</p>}
-      {!(recibo.cliente?.emails || []).length && <p className="small muted">El cliente no tiene mail guardado: cargalo en «Clientes» para la próxima.</p>}
+      {!(recibo.cliente?.emails || []).length && <p className="small muted">El cliente no tiene mail guardado: escribilo arriba para este envío (los clientes sin mail se ven en Vender → Clientes → «Sin mail»).</p>}
       <div className="recibos-botones">
         <button type="button" className="primary" disabled={busy || !mails.length || !recibo.recibo_pdf_path} onClick={mandar}><Mail size={15} aria-hidden="true" /> {busy ? "Mandando…" : "Mandar por mail"}</button>
         <a className="secondary cobros-link" href={gmailWeb} target="_blank" rel="noreferrer">Abrir en Gmail (adjuntás el PDF vos)</a>
@@ -102,7 +103,6 @@ export default function CobrosRecibos({ client }) {
   const subiendo = useRef({ recibo: null, tipo: "recibo" });
   if (!db) return <SinBase />;
   const total = lista.data?.total || 0;
-  const pages = Math.max(1, Math.ceil(total / PAGE));
   const elegir = (recibo, tipo) => { subiendo.current = { recibo, tipo }; inputRef.current?.click(); };
   const subir = async (event) => {
     const file = event.target.files?.[0];
@@ -165,11 +165,7 @@ export default function CobrosRecibos({ client }) {
                 );
               })}
             </div>}
-      {pages > 1 && <div className="recibos-botones recibos-paginas">
-        <button type="button" className="secondary small" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Anterior</button>
-        <span className="small">Página {page} de {pages}</span>
-        <button type="button" className="secondary small" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>Siguiente</button>
-      </div>}
+      <Pager paged={serverPaged(page, total, PAGE, setPage)} label="recibos" />
     </div>
   );
 }

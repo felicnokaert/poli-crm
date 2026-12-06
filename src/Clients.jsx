@@ -48,7 +48,11 @@ function ClientsBase({ health = null, clients, query, setQuery, onNewClient, onO
       (contact === "Todos" ||
         (contact === "Con contacto"
           ? Boolean(client.phone || client.email || client.contact)
-          : contact === "Sin mail ni teléfono"
+          : contact === "Sin mail"
+            ? !String(client.email || "").trim()
+            : contact === "Sin teléfono"
+              ? !String(client.phone || "").trim()
+              : contact === "Sin mail ni teléfono"
             ? lacksPhoneAndEmail(client)
             : !client.phone && !client.email && !client.contact)) &&
       (purchases === "Todas" ||
@@ -134,6 +138,8 @@ function ClientsBase({ health = null, clients, query, setQuery, onNewClient, onO
         <select value={contact} onChange={(e) => setContact(e.target.value)}>
           <option>Todos</option>
           <option>Con contacto</option>
+          <option>Sin mail</option>
+          <option>Sin teléfono</option>
           <option>Sin mail ni teléfono</option>
         </select></label>
         <label className="filter-field"><span>Compras (Contabilium)</span>

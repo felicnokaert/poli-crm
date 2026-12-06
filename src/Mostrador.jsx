@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { OfflineNotice } from './StateNotice.jsx';
-import { Banknote, CheckCircle2, ClipboardCopy, Info, Pencil, MessageCircle, Minus, PackageCheck, Plus, RefreshCw, Search, Send, Trash2, X } from 'lucide-react';
+import { Banknote, CheckCircle2, ClipboardCopy, Pencil, MessageCircle, Minus, PackageCheck, Plus, RefreshCw, Send, Trash2, X } from 'lucide-react';
 import { ClientPicker } from './QuoteBuilder.jsx';
 import QtyInput from './QtyInput.jsx';
 import { FrenoAviso } from './CobranzaReclamos.jsx';
 import { loadDollar } from './product-hub-data.js';
-import { loadStock, normCode, stockLabel } from './quote-stock.mjs';
+import { loadStock } from './quote-stock.mjs';
 import { ars, usd } from './quote-model.mjs';
 import {
   CAJAS_MOSTRADOR, DEFAULT_FAMILY, DEFAULT_LINEA, ESTADOS, LINEAS, LIST_MODES, MONEDAS_CAJA, MOSTRADOR_COMPANIES, MOSTRADOR_DEPOSITO,
@@ -14,8 +14,10 @@ import {
   presupuestoText, removeFromCart, resolveCart, setQuantity, suggestedCobro,
   DEFAULT_CONDICION, canEdit, cartFromOrder, cobroRegistrado, condicionLabel, condicionesPago, orderCondicion, resendNote, resendPatch, withCondicion,
 } from './mostrador.mjs';
-import { RESINPLAST_CATEGORIES, categoryTitle, packHint, resinplastCategory, resinplastInfo, suggestComplements } from './resinplast-rules.mjs';
+import { RESINPLAST_CATEGORIES, categoryTitle, packHint, resinplastCategory, suggestComplements } from './resinplast-rules.mjs';
 import { loadMemory } from './contact-memory-data.js';
+import ProductCombobox from './ProductCombobox.jsx';
+import { topOptions } from './combobox-nav.mjs';
 import { createOrder, filterItems, insertCajaMovement, listOrders, loadCajas, loadFamily, loadLists, loadPaymentPolicies, loadPrices, updateOrder } from './mostrador-store.js';
 
 // Ventas → Mostrador (3/12, Felipe): el comercial de mostrador (Ezequiel, Resinplast, Mar del Plata) arma el pedido
@@ -26,7 +28,6 @@ import { createOrder, filterItems, insertCajaMovement, listOrders, loadCajas, lo
 // efectivo, en pesos o en dólares, y va a la caja de esa moneda (Cobros → Cajas si existe; si no, queda en el pedido).
 // Solo administradores y quien tenga tildado Ventas → Mostrador. Plan: docs/MOSTRADOR_PLAN_2026-12-03.md.
 const VIEWS = [['vender', 'Vender'], ['pedidos', 'Mis pedidos'], ['caja', 'Caja']];
-const SHOWN = 40;
 
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
@@ -185,7 +186,7 @@ function SellView({ supabase, clients, lists, rate, stock, who, tableMissing, co
     return [...RESINPLAST_CATEGORIES.map((category) => category.id), 'otros'].filter((id, index, all) => present.has(id) && all.indexOf(id) === index);
   }, [catalog.items, family]);
   const matching = useMemo(() => filterItems(sub ? catalog.items.filter((item) => item.sub === sub) : catalog.items, text), [catalog.items, text, sub]);
-  const shown = useMemo(() => matching.slice(0, SHOWN), [matching]);
+  const shown = useMemo(() => topOptions(matching, text), [matching, text]);
   const missingPrices = useMemo(() => shown.filter((item) => !prices.has(item.variant_id)), [shown, prices]);
   useEffect(() => {
     if (!missingPrices.length || !lists.length) return undefined;
@@ -271,14 +272,8 @@ function SellView({ supabase, clients, lists, rate, stock, who, tableMissing, co
             {subs.map((id) => <button key={id} type="button" className={`mostrador-chip${sub === id ? ' is-on' : ''}`} aria-pressed={sub === id} onClick={() => setSub(id)}>{categoryTitle(id)}</button>)}
           </div>
         )}
-        <label className="mostrador-search"><Search size={15}/><input type="search" value={text} onChange={(event) => setText(event.target.value)} placeholder="Buscar por nombre o SKU" aria-label="Buscar producto"/></label>
         {catalog.loading ? <p className="muted">Cargando catálogo…</p> : catalog.error ? <p className="form-warning">No pude leer el catálogo: {catalog.error}</p> : (
-          <>
-            <p className="muted small">{matching.length} productos{matching.length > SHOWN ? ` · se ven los primeros ${SHOWN}, buscá para achicar` : ''}</p>
-            <ul className="mostrador-products">
-              {shown.map((item) => <ProductRow key={item.key} item={item} rows={prices.get(item.variant_id)} mode={resolved.mode} rate={rate} stock={stock} inCart={cart.find((line) => line.key === item.key)?.quantity || 0} onAdd={() => add(item)}/>)}
-            </ul>
-          </>
+          <ProductCombobox matching={matching} text={text} onText={setText} prices={prices} mode={resolved.mode} rate={rate} stock={stock} quantityOf={(key) => cart.find((line) => line.key === key)?.quantity || 0} onPick={(item) => add(item)}/>
         )}
         {priced.length ? <a className="mostrador-jump primary" href="#mostrador-carrito">Ver carrito ({priced.length}) · {usd(totals.gross)}</a> : null}
       </section>
@@ -361,29 +356,6 @@ function SellView({ supabase, clients, lists, rate, stock, who, tableMissing, co
         </div>
       </section>
     </div>
-  );
-}
-
-function ProductRow({ item, rows, mode, rate, stock, inCart, onAdd }) {
-  const [tip, setTip] = useState(false);
-  const priced = resolveCart([{ key: item.key, quantity: 1, rows: rows || [] }], mode).priced[0];
-  const label = item.sku ? stockLabel(stock.map.get(normCode(item.sku))) : null;
-  const info = resinplastInfo(item.sku);
-  return (
-    <li>
-      <div className="mostrador-product-text">
-        <strong>{item.name}</strong>
-        <span className="muted small">{item.sku || 's/SKU'}{label ? ` · ${label.text}` : ''}{info?.pack ? ` · ${info.pack}` : ''}</span>
-        {tip && info?.tip ? <span className="mostrador-tip small">{info.tip}</span> : null}
-      </div>
-      <div className="mostrador-product-price">
-        {rows === undefined ? <span className="muted small">…</span> : priced.row ? <><strong>{usd(priced.row.gross)}</strong>{rate ? <span className="muted small">{ars(priced.row.gross * rate)}</span> : null}</> : <span className="muted small">sin precio</span>}
-      </div>
-      <div className="mostrador-product-actions">
-        {info?.tip ? <button type="button" className="secondary" aria-pressed={tip} aria-label={`Datos técnicos de ${item.name}`} onClick={() => setTip((value) => !value)}><Info size={14}/></button> : null}
-        <button type="button" className={inCart ? 'primary' : 'secondary'} onClick={onAdd} aria-label={`Agregar ${item.name}`}><Plus size={14}/> {inCart ? inCart : 'Agregar'}</button>
-      </div>
-    </li>
   );
 }
 

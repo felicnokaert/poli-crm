@@ -1,3 +1,4 @@
+import { PagedTable } from "./Pager.jsx";
 import { useMemo, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { conciliar, cruzarDiario, filasATexto, leerDiario, leerExtracto } from "./cobros-conciliacion.mjs";
@@ -97,19 +98,14 @@ export function CobrosConciliacion({ client }) {
         {[["Solo en el banco (cargalos o ignoralos si son comisiones)", resultado.soloBanco, true], ["Ignoradas", resultado.ignoradas, true]].map(([titulo, filas, conBoton]) => filas.length > 0 && (
           <details key={titulo} open={titulo.startsWith("Solo")} className="cobros-borrador">
             <summary>{titulo} ({filas.length})</summary>
-            <div className="table-scroll"><table className="billing-table">
-              <thead><tr><th scope="col">Fecha</th><th scope="col">Descripción</th><th scope="col" className="num">Importe</th><th scope="col"><span className="visually-hidden">Acciones</span></th></tr></thead>
-              <tbody>{filas.map((f) => <tr key={f.id}><td data-label="Fecha">{dia(f.fecha)}</td><td data-label="Descripción" className="small">{f.descripcion}</td><td data-label="Importe" className={`num${f.importe < 0 ? " recibos-error" : ""}`}>{ars(f.importe)}</td><td data-label="">{conBoton && <button type="button" className="secondary small" onClick={() => toggle(f.id)}>{ignoradas.has(f.id) ? "Volver" : "Ignorar"}</button>}</td></tr>)}</tbody>
-            </table></div>
+            <PagedTable rows={filas} label="movimientos" head={<><tr><th scope="col">Fecha</th><th scope="col">Descripción</th><th scope="col" className="num">Importe</th><th scope="col"><span className="visually-hidden">Acciones</span></th></tr></>} renderRow={(f) => <tr key={f.id}><td data-label="Fecha">{dia(f.fecha)}</td><td data-label="Descripción" className="small">{f.descripcion}</td><td data-label="Importe" className={`num${f.importe < 0 ? " recibos-error" : ""}`}>{ars(f.importe)}</td><td data-label="">{conBoton && <button type="button" className="secondary small" onClick={() => toggle(f.id)}>{ignoradas.has(f.id) ? "Volver" : "Ignorar"}</button>}</td></tr>} />
           </details>
         ))}
         {resultado.soloSistema.length > 0 && <details className="cobros-borrador" open><summary>Solo en el sistema ({resultado.soloSistema.length})</summary>
-          <div className="table-scroll"><table className="billing-table"><thead><tr><th scope="col">Fecha</th><th scope="col">Qué</th><th scope="col" className="num">Importe</th></tr></thead>
-            <tbody>{resultado.soloSistema.map((s) => <tr key={s.clave}><td data-label="Fecha">{dia(s.fecha)}</td><td data-label="Qué" className="small">{s.descripcion}</td><td data-label="Importe" className="num">{ars(s.importe)}</td></tr>)}</tbody></table></div>
+          <PagedTable rows={resultado.soloSistema} label="movimientos" head={<><tr><th scope="col">Fecha</th><th scope="col">Qué</th><th scope="col" className="num">Importe</th></tr></>} renderRow={(s) => <tr key={s.clave}><td data-label="Fecha">{dia(s.fecha)}</td><td data-label="Qué" className="small">{s.descripcion}</td><td data-label="Importe" className="num">{ars(s.importe)}</td></tr>} />
         </details>}
         {resultado.coinciden.length > 0 && <details className="cobros-borrador"><summary>Coinciden ({resultado.coinciden.length})</summary>
-          <div className="table-scroll"><table className="billing-table"><thead><tr><th scope="col">Fecha</th><th scope="col">Banco</th><th scope="col">Sistema</th><th scope="col" className="num">Importe</th></tr></thead>
-            <tbody>{resultado.coinciden.map((x) => <tr key={x.fila.id}><td data-label="Fecha">{dia(x.fila.fecha)}</td><td data-label="Banco" className="small">{x.fila.descripcion}</td><td data-label="Sistema" className="small">{x.sistema?.descripcion}</td><td data-label="Importe" className="num">{ars(x.fila.importe)}</td></tr>)}</tbody></table></div>
+          <PagedTable rows={resultado.coinciden} label="movimientos" head={<><tr><th scope="col">Fecha</th><th scope="col">Banco</th><th scope="col">Sistema</th><th scope="col" className="num">Importe</th></tr></>} renderRow={(x) => <tr key={x.fila.id}><td data-label="Fecha">{dia(x.fila.fecha)}</td><td data-label="Banco" className="small">{x.fila.descripcion}</td><td data-label="Sistema" className="small">{x.sistema?.descripcion}</td><td data-label="Importe" className="num">{ars(x.fila.importe)}</td></tr>} />
         </details>}
       </>}
       {!resultado && !extracto && <p className="small muted">Elegí la cuenta, bajá el extracto del home banking en Excel o CSV y subilo. PDF todavía no.</p>}
@@ -161,12 +157,10 @@ export function CobrosDiario({ client }) {
           <article className="metric-card"><span>En el diario y no en la app</span><strong>{cruce.faltaEnApp.length}</strong><small>no llegó el comprobante</small></article>
         </div>
         {cruce.faltaEnDiario.length > 0 && <details className="cobros-borrador" open><summary>En la app y no en el diario ({cruce.faltaEnDiario.length})</summary>
-          <div className="table-scroll"><table className="billing-table"><thead><tr><th scope="col">Fecha</th><th scope="col">Cliente</th><th scope="col">Forma</th><th scope="col" className="num">Importe</th></tr></thead>
-            <tbody>{cruce.faltaEnDiario.map((p) => <tr key={p.id}><td data-label="Fecha">{dia(p.fecha)}</td><td data-label="Cliente">{p.cliente}</td><td data-label="Forma" className="small">{p.medio || p.tipo}</td><td data-label="Importe" className="num">{ars(p.importe)}</td></tr>)}</tbody></table></div>
+          <PagedTable rows={cruce.faltaEnDiario} label="pagos" head={<><tr><th scope="col">Fecha</th><th scope="col">Cliente</th><th scope="col">Forma</th><th scope="col" className="num">Importe</th></tr></>} renderRow={(p) => <tr key={p.id}><td data-label="Fecha">{dia(p.fecha)}</td><td data-label="Cliente">{p.cliente}</td><td data-label="Forma" className="small">{p.medio || p.tipo}</td><td data-label="Importe" className="num">{ars(p.importe)}</td></tr>} />
         </details>}
         {cruce.faltaEnApp.length > 0 && <details className="cobros-borrador" open><summary>En el diario y no en la app ({cruce.faltaEnApp.length})</summary>
-          <div className="table-scroll"><table className="billing-table"><thead><tr><th scope="col">Fila</th><th scope="col">Fecha</th><th scope="col">Cliente</th><th scope="col">Cuenta</th><th scope="col" className="num">Importe</th></tr></thead>
-            <tbody>{cruce.faltaEnApp.map((f) => <tr key={f.fila}><td data-label="Fila">{f.fila}</td><td data-label="Fecha">{dia(f.fecha)}</td><td data-label="Cliente">{f.cliente}</td><td data-label="Cuenta" className="small">{f.cuenta}</td><td data-label="Importe" className="num">{ars(f.importe)}</td></tr>)}</tbody></table></div>
+          <PagedTable rows={cruce.faltaEnApp} label="filas" head={<><tr><th scope="col">Fila</th><th scope="col">Fecha</th><th scope="col">Cliente</th><th scope="col">Cuenta</th><th scope="col" className="num">Importe</th></tr></>} renderRow={(f) => <tr key={f.fila}><td data-label="Fila">{f.fila}</td><td data-label="Fecha">{dia(f.fecha)}</td><td data-label="Cliente">{f.cliente}</td><td data-label="Cuenta" className="small">{f.cuenta}</td><td data-label="Importe" className="num">{ars(f.importe)}</td></tr>} />
         </details>}
         <div className="recibos-botones"><button type="button" className="secondary" onClick={() => bajarCsv(`cruce-diario-${rango.desde}-${rango.hasta}.csv`, [["Resultado", "Fecha", "Cliente", "Importe", "Fila del diario"], ...cruce.coinciden.map((x) => ["Coincide", x.diario.fecha, x.diario.cliente, String(x.diario.importe).replace(".", ","), x.diario.fila]), ...cruce.faltaEnDiario.map((p) => ["Falta en el diario", p.fecha, p.cliente, String(p.importe).replace(".", ","), ""]), ...cruce.faltaEnApp.map((f) => ["Falta en la app", f.fecha, f.cliente, String(f.importe).replace(".", ","), f.fila])])}>Descargar CSV</button></div>
       </>}

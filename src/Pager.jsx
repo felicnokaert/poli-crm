@@ -36,3 +36,22 @@ export function Pager({ paged, label = "", top = false }) {
     </div>
   );
 }
+
+// 6/12 (Felipe: «toda lista larga de Administración paginada con números»).
+// serverPaged: lo mismo que usePaged, para listas que la base ya entrega por páginas (page, total, size).
+export function serverPaged(page, total, size, setPage) {
+  const pages = Math.max(1, Math.ceil(total / size));
+  return { page, pages, total, from: total ? (page - 1) * size + 1 : 0, to: Math.min(total, page * size), setPage };
+}
+
+// PagedTable: tabla corta por páginas. head = <tr> del encabezado, renderRow(fila) = <tr>. Es un componente de módulo
+// (los hooks de usePaged viven acá, así se puede usar dentro de un .map sin romper las reglas de React).
+export function PagedTable({ rows = [], head, renderRow, size = PAGE_SIZE, resetKey = "", label = "", className = "billing-table" }) {
+  const paged = usePaged(rows, size, resetKey || String(rows.length));
+  return (
+    <>
+      <div className="table-scroll"><table className={className}><thead>{head}</thead><tbody>{paged.rows.map(renderRow)}</tbody></table></div>
+      <Pager paged={paged} label={label} />
+    </>
+  );
+}

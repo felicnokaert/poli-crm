@@ -166,3 +166,9 @@ test('pantalla: sin la tabla avisa y permite ver un ejemplo marcado «ejemplo»'
   assert.ok(view.container.textContent.includes('ejemplo'));
   cleanup();
 });
+
+test('6/12 Felipe: en Sueldos solo los activos (un dado de baja no cobra, ni con fecha de baja este mes)', async () => {
+  const { cobraEnMes } = await import('../src/rrhh-sueldos.mjs');
+  assert.equal(cobraEnMes({ estado: 'baja', baja_fecha: '2026-12-05' }, '2026-12'), false);
+  assert.equal(cobraEnMes({ estado: 'activo' }, '2026-12'), true);
+});

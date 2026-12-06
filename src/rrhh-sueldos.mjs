@@ -181,7 +181,8 @@ export function ajustePorRecibo(legajo, datos, config, recibos = []) {
 
 /** ¿Cobra el sueldo de `mes`? Activo (o «a revisar») y ya ingresado ese mes. */
 export function cobraEnMes(legajo = {}, mes = '') {
-  if (legajo.estado === 'baja') return Boolean(legajo.baja_fecha && ymOf(legajo.baja_fecha) >= mes && ymOf(legajo.baja_fecha) !== '');
+  // 6/12 (Felipe): en Sueldos van solo las personas ACTIVAS; un legajo dado de baja no aparece, tenga o no fecha.
+  if (legajo.estado === 'baja') return false;
   const ingreso = legajo.ingreso_recibo || legajo.ingreso_real || '';
   return !ingreso || ymOf(ingreso) <= mes;
 }

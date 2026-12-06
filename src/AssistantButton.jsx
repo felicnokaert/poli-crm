@@ -5,7 +5,7 @@ import { AssistantLogo } from "./AssistantLogo.jsx";
 // asistente (src/AssistantWindow.jsx), que se baja recién la primera vez que alguien la abre.
 const AssistantWindow = lazy(() => import("./AssistantWindow.jsx").then((m) => ({ default: m.AssistantWindow })));
 
-export function AssistantButton({ supabase, clients = [], workspace, firstName = "", isAdmin = false, onAction = null, rapypClients = null }) {
+export function AssistantButton({ supabase, clients = [], workspace, firstName = "", isAdmin = false, onAction = null, rapypClients = null, liveAccess = null }) {
   const [open, setOpen] = useState(false);
   const [seed, setSeed] = useState(null); // 4/12: pregunta que deja escrita otra pantalla (detail.question)
   const close = useCallback(() => setOpen(false), []);
@@ -24,7 +24,7 @@ export function AssistantButton({ supabase, clients = [], workspace, firstName =
       )}
       {open && (
         <Suspense fallback={<div className="assistant-window assistant-loading" role="status"><AssistantLogo size={40} /></div>}>
-          <AssistantWindow supabase={supabase} clients={clients} workspace={workspace} firstName={firstName} isAdmin={isAdmin} onClose={close} onAction={onAction} rapypClients={rapypClients} seed={seed} />
+          <AssistantWindow supabase={supabase} clients={clients} workspace={workspace} firstName={firstName} isAdmin={isAdmin} onClose={close} onAction={onAction} rapypClients={rapypClients} seed={seed} liveAccess={liveAccess} />
         </Suspense>
       )}
     </>

@@ -21,6 +21,7 @@ import { STALE_DAYS, plural } from "./client-balances.mjs";
 import { BalanceList, SaldosCorteNote } from "./BalanceDetail.jsx";
 import { useRecibos } from "./RecibosNativo.jsx";
 import { Kpi, useLoad } from "./Gerencia.jsx";
+import { Pager, usePaged } from "./Pager.jsx";
 import { saldoCuenta } from "./saldos-corte.mjs";
 
 const day = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}/${String(iso).slice(2, 4)}` : "—");
@@ -51,7 +52,6 @@ export function GerenciaSaldos({ supabase = null, today = arToday() }) {
   const owners = useLoad(supabase && state.data ? () => Promise.all([loadSellerNames(supabase), loadSellerConfig(supabase), loadClientSellers(supabase)]) : null, [supabase, state.data]);
   const units = useLoad(supabase && state.data ? () => loadDebtUnits(supabase, state.data.deudores) : null, [supabase, state.data]);
   const [filters, setFilters] = useState({ company: "", unidad: "", seller: "" });
-  const [all, setAll] = useState(false);
   const [open, setOpen] = useState("");
   const names = owners.data?.[0]?.names || {};
   const view = useMemo(() => {
@@ -68,9 +68,10 @@ export function GerenciaSaldos({ supabase = null, today = arToday() }) {
   const s = state.data;
   const filtering = Boolean(filters.company || filters.unidad || filters.seller);
   const list = view ? view.list : [];
-  const shown = all ? list : list.slice(0, 15);
+  // 6/12 (Felipe): la lista larga va por páginas (1 · 2 · 3 …) en vez de «Ver los N».
+  const paged = usePaged(list, 25, `${filters.company}|${filters.unidad}|${filters.seller}`);
   const t = view?.totals;
-  const set = (key) => (event) => { setFilters((current) => ({ ...current, [key]: event.target.value })); setAll(false); setOpen(""); };
+  const set = (key) => (event) => { setFilters((current) => ({ ...current, [key]: event.target.value })); setOpen(""); };
   const empresas = filtering ? Object.values(list.reduce((acc, client) => { const row = acc[client.company] || { company: client.company, clientes: 0, usd: 0 }; row.clientes += 1; row.usd += client.debeUsd; acc[client.company] = row; return acc; }, {})).sort((a, b) => b.usd - a.usd) : (s?.empresas || []).filter((emp) => emp.clientes);
   return (
     <section className="panel gerencia-saldos">
@@ -102,8 +103,8 @@ export function GerenciaSaldos({ supabase = null, today = arToday() }) {
             </table></div>
           ) : null}
           <h3 className="gerencia-subtitle">Quién nos debe</h3>
-          {!list.length ? <p className="muted small">{filtering ? "Nadie nos debe con esos filtros." : "Nadie nos debe."}</p> : <BalanceList clients={shown} cuits={cuits.data} mode="deben" open={open} onToggle={setOpen} companyLabel={companyLabel} usd />}
-          {list.length > 15 ? <button type="button" className="secondary" onClick={() => setAll(!all)}>{all ? "Ver menos" : `Ver los ${list.length}`}</button> : null}
+          {!list.length ? <p className="muted small">{filtering ? "Nadie nos debe con esos filtros." : "Nadie nos debe."}</p> : <BalanceList clients={paged.rows} cuits={cuits.data} mode="deben" open={open} onToggle={setOpen} companyLabel={companyLabel} usd />}
+          <Pager paged={paged} label="clientes" />
           <p className="muted small">Nos deben = facturas, notas de débito y COT con saldo, menos sus notas de crédito. Cada comprobante en pesos va al dólar de ese comprobante. Tocá un cliente para ver sus comprobantes. La antigüedad cuenta desde la fecha del comprobante.{filtering ? " Vendedor: el del comprobante o, si lo facturó quien no es comercial, el de la ficha del cliente. Unidad: la marca de los productos de cada comprobante; si una factura trae productos de varias unidades, a cada una le toca su parte." : ""}</p>
         </>
       )}

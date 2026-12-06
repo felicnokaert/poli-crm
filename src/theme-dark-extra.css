@@ -174,31 +174,19 @@
   :root:not([data-theme="light"]) .agent-who { filter: brightness(1.7) saturate(.9); }
 }
 
-/* 03/12 Gerencia → Resumen v4: flechas, barras y chips legibles en oscuro. */
-:root[data-theme="dark"] .ger-delta.is-good { color: #86efac; background: rgba(34, 197, 94, .16); }
-:root[data-theme="dark"] .ger-delta.is-bad { color: #fca5a5; background: rgba(239, 68, 68, .16); }
-:root[data-theme="dark"] .ger-pill.is-warn { color: #fcd34d; background: rgba(245, 158, 11, .16); }
-:root[data-theme="dark"] .ger-bars i { background: #3a3a40; }
-:root[data-theme="dark"] .ger-bars i.is-best { background: #6b6c72; }
-:root[data-theme="dark"] .ger-bars i.is-now { background: #ff5a60; }
-:root[data-theme="dark"] .ger-company-bar i { background: #c9cacd; }
-:root[data-theme="dark"] .ger-stat.is-ok .ger-stat-value { color: #86efac; }
-:root[data-theme="dark"] .ger-stat.is-bad .ger-stat-value { color: #fca5a5; }
-:root[data-theme="dark"] .ger-stat.is-warn { border-color: #8a5a1c; }
-:root[data-theme="dark"] .ger-stat.is-bad { border-color: #7f2a2a; }
+/* 6/12 Gerencia → Resumen v5: flechas, números en alerta y chips legibles en oscuro. */
+:root[data-theme="dark"] .ger-delta.is-good, :root[data-theme="dark"] .grs-flag.is-ok { color: #86efac; background: rgba(34, 197, 94, .16); }
+:root[data-theme="dark"] .ger-delta.is-bad, :root[data-theme="dark"] .grs-flag.is-bad { color: #fca5a5; background: rgba(239, 68, 68, .16); }
+:root[data-theme="dark"] .grs-tile.is-warn .grs-value { color: #fcd34d; }
+:root[data-theme="dark"] .grs-tile.is-bad .grs-value { color: #fca5a5; }
+:root[data-theme="dark"] .grs-tile.is-bad { border-color: #7f2a2a; }
 :root[data-theme="dark"] .rec-causa.rec-filtro.is-on { box-shadow: inset 0 0 0 2px currentColor; }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .ger-delta.is-good { color: #86efac; background: rgba(34, 197, 94, .16); }
-  :root:not([data-theme="light"]) .ger-delta.is-bad { color: #fca5a5; background: rgba(239, 68, 68, .16); }
-  :root:not([data-theme="light"]) .ger-pill.is-warn { color: #fcd34d; background: rgba(245, 158, 11, .16); }
-  :root:not([data-theme="light"]) .ger-bars i { background: #3a3a40; }
-  :root:not([data-theme="light"]) .ger-bars i.is-best { background: #6b6c72; }
-  :root:not([data-theme="light"]) .ger-bars i.is-now { background: #ff5a60; }
-  :root:not([data-theme="light"]) .ger-company-bar i { background: #c9cacd; }
-  :root:not([data-theme="light"]) .ger-stat.is-ok .ger-stat-value { color: #86efac; }
-  :root:not([data-theme="light"]) .ger-stat.is-bad .ger-stat-value { color: #fca5a5; }
-  :root:not([data-theme="light"]) .ger-stat.is-warn { border-color: #8a5a1c; }
-  :root:not([data-theme="light"]) .ger-stat.is-bad { border-color: #7f2a2a; }
+  :root:not([data-theme="light"]) .ger-delta.is-good, :root:not([data-theme="light"]) .grs-flag.is-ok { color: #86efac; background: rgba(34, 197, 94, .16); }
+  :root:not([data-theme="light"]) .ger-delta.is-bad, :root:not([data-theme="light"]) .grs-flag.is-bad { color: #fca5a5; background: rgba(239, 68, 68, .16); }
+  :root:not([data-theme="light"]) .grs-tile.is-warn .grs-value { color: #fcd34d; }
+  :root:not([data-theme="light"]) .grs-tile.is-bad .grs-value { color: #fca5a5; }
+  :root:not([data-theme="light"]) .grs-tile.is-bad { border-color: #7f2a2a; }
   :root:not([data-theme="light"]) .rec-causa.rec-filtro.is-on { box-shadow: inset 0 0 0 2px currentColor; }
 }
 /* 03/12 RRHH: colores por área más claros sobre fondo oscuro (líneas, bordes y «También:»). */

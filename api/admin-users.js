@@ -33,6 +33,7 @@ import { appReportsAdmin } from '../lib/app-reports.mjs';
 import { appFirmaAdmin, publicKeyHandler } from '../lib/app-firma.mjs';
 import { adminQuestionsAdmin } from '../lib/admin-questions.mjs';
 import { avisoDeudasAdmin, avisoDeudasCron } from '../lib/aviso-deudas.mjs';
+import { mailDeudaClienteAdmin } from '../lib/mail-deuda-cliente.mjs';
 import { pendingNoticesCron } from '../lib/pending-notices-flush.mjs';
 import { exploreAdmin } from '../lib/explore-schedule.mjs';
 import { asHolidays, companyDaysAdmin, readCompanyDays } from '../lib/company-days.mjs';
@@ -217,6 +218,8 @@ export default async function handler(request, response) {
     : action === 'admin-questions' ? await adminQuestionsAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     // 04/12: aviso quincenal a comerciales y sus respuestas («¿por qué no pagó?»), lib/aviso-deudas.mjs.
     : action === 'aviso-deudas' ? await avisoDeudasAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
+    // 06/12: mail de estado de cuenta al CLIENTE (vista previa y «Mandar», lo manda una persona), lib/mail-deuda-cliente.mjs.
+    : action === 'mail-deuda-cliente' ? await mailDeudaClienteAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     // 7/12: Stock → Conciliar (decisiones, pedir reconteo a Diego y exactitud semanal; nunca escribe en Contabilium).
     : action === 'stock-conciliar' ? await stockConciliarAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'company-days' ? await companyDaysAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })

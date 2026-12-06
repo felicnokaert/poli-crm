@@ -79,13 +79,14 @@ export const NAV_GROUPS = [
 ];
 
 // Pantallas que no tienen entrada propia en el menú: se abren como pestaña de otra (y su entrada queda marcada).
-export const MENU_PARENT = { map: "clients", conteo: "stock", dosificado: "stock", tambores: "stock" };
+export const MENU_PARENT = { map: "clients", conteo: "stock", dosificado: "stock", tambores: "stock", expresos: "stock" };
 export const MENU_HIDDEN = new Set(Object.keys(MENU_PARENT));
 // Pestañas de sección (arriba de la pantalla): [id, rótulo]. Se muestran las que la persona puede ver, si son 2 o más.
 export const SECTION_TABS = {
   clients: [["clients", "Empresas y contactos"], ["map", "Mapa"]],
   // 03/12 (Felipe): «Tambores y máquinas» va acá (Expedición la ve junto a Contar y Dosificar), no en el Inicio.
-  stock: [["stock", "Stock hoy"], ["conteo", "Contar"], ["dosificado", "Dosificar"], ["tambores", "Tambores y máquinas"]],
+  stock: [["stock", "Stock hoy"], ["conteo", "Contar"], ["dosificado", "Dosificar"], ["tambores", "Tambores y máquinas"], ["expresos", "Expresos"]],
+  // 06/12 (Felipe): «Expresos» = la ficha de cada expreso de Entregas (sucursales, horarios, contacto) a mano en Depósito.
 };
 export const sectionOf = (view) => SECTION_TABS[MENU_PARENT[view] || view] ? (MENU_PARENT[view] || view) : null;
 // Grupos del menú lateral, sin las pantallas que son pestaña de otra. 02/12 (Felipe: «Configuración no aparece más»):

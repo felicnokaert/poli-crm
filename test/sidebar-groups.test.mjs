@@ -66,7 +66,7 @@ test('Mapa, Conteo y Dosificado marcan a Clientes y Stock, y se abren como pesta
   assert.equal(sectionOf('conteo'), 'stock');
   assert.equal(sectionOf('stock'), 'stock');
   assert.equal(sectionOf('sales'), null);
-  assert.deepEqual(SECTION_TABS.stock.map(([id]) => id), ['stock', 'conteo', 'dosificado', 'tambores']);
+  assert.deepEqual(SECTION_TABS.stock.map(([id]) => id), ['stock', 'conteo', 'dosificado', 'tambores', 'expresos']);
 });
 
 test('2/12: sin Stock (Expedición), Conteo y Dosificado aparecen como entradas propias del menú', async () => {

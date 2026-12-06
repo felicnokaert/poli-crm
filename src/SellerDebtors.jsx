@@ -19,6 +19,7 @@ import { SaldosCorteNote } from "./BalanceDetail.jsx";
 import { Pager, usePaged } from "./Pager.jsx";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { AvisoChip, AvisoMotivo, useAvisoAnswers } from "./AvisoMotivo.jsx";
+import { MailDeudaCliente } from "./MailDeudaCliente.jsx";
 import { HealthChip } from "./ClientHealth.jsx";
 import { useClientHealth } from "./hooks/useClientHealth.js";
 
@@ -31,7 +32,7 @@ const MINE = "mios";
 const usdText = (value, partial = false) => `${money(value, "USD")}${partial ? " + sin dólar" : ""}`;
 const ALL = "";
 
-function DebtorDetail({ row, cuit, payment, fichaId, contact, sender, names, showSeller, onOpenClient, cobranza, gestiones, gestionesMissing, supabase, email, fullName, canAuthorize, onSaved, aviso, onAviso }) {
+function DebtorDetail({ row, cuit, payment, fichaId, contact, sender, names, showSeller, onOpenClient, cobranza, gestiones, gestionesMissing, supabase, email, fullName, canAuthorize, onSaved, aviso, onAviso, onClientNote }) {
   return (
     <div className="balance-detail debtor-detail">
       <p className="small balance-detail-head">
@@ -58,6 +59,8 @@ function DebtorDetail({ row, cuit, payment, fichaId, contact, sender, names, sho
       <div className="debtor-actions">
         {fichaId && onOpenClient ? <button type="button" className="secondary" onClick={() => onOpenClient(fichaId)}><ExternalLink size={15} aria-hidden="true" /> Ver ficha del cliente</button> : <span className="muted small">No está en la cartera todavía.</span>}
       </div>
+      {/* 06/12: mail al cliente con el detalle de lo que debe (lo manda una persona; desde info@ con copia al comercial). */}
+      <MailDeudaCliente keys={[row.key]} onLogged={(nota) => { if (fichaId) onClientNote?.(fichaId, nota); }} />
       {/* 04/12: aviso quincenal a comerciales: el motivo lo ve administración (Facturación → Respuestas de comerciales). */}
       <AvisoMotivo key={aviso?.at || "nuevo"} row={row} answer={aviso} onSaved={onAviso} />
       <ReclamoPanel supabase={supabase} row={row} state={cobranza} gestiones={gestiones} missing={gestionesMissing} cuit={cuit} contact={contact} sender={sender} email={email} fullName={fullName} canAuthorize={canAuthorize} onSaved={onSaved} />
@@ -65,7 +68,7 @@ function DebtorDetail({ row, cuit, payment, fichaId, contact, sender, names, sho
   );
 }
 
-export default function SellerDebtors({ supabase = null, email = "", fullName = "", seeAll = false, appClients = [], onOpenClient = null }) {
+export default function SellerDebtors({ supabase = null, email = "", fullName = "", seeAll = false, appClients = [], onOpenClient = null, onClientNote = null }) {
   const today = arToday();
   const [state, setState] = useState({ rows: [], loading: true, error: "" });
   const [sellerInfo, setSellerInfo] = useState({ names: {}, emails: {} });
@@ -224,7 +227,7 @@ export default function SellerDebtors({ supabase = null, email = "", fullName = 
                   <span className="balance-amounts"><strong>{usdText(row.usdEq, row.usdEqPartial)}</strong></span>
                   <span className="balance-chevron" aria-hidden="true">{isOpen ? "▾" : "▸"}</span>
                 </button>
-                {isOpen ? <DebtorDetail row={row} cuit={cuit} payment={payments.get(digits(cuit))} fichaId={fichaId} contact={contact} sender={sender} names={sellerInfo.names} showSeller={seeAll && pick !== MINE && row.sellers.length > 1} onOpenClient={onOpenClient} cobranza={states.get(row.key)} gestiones={grouped.get(gestionKey(row.company, row.clienteId)) || []} gestionesMissing={gestiones.missing} supabase={supabase} email={email} fullName={fullName} canAuthorize onSaved={savedGestion} aviso={avisos[row.key] || null} onAviso={saveAviso} /> : null}
+                {isOpen ? <DebtorDetail row={row} cuit={cuit} payment={payments.get(digits(cuit))} fichaId={fichaId} contact={contact} sender={sender} names={sellerInfo.names} showSeller={seeAll && pick !== MINE && row.sellers.length > 1} onOpenClient={onOpenClient} cobranza={states.get(row.key)} gestiones={grouped.get(gestionKey(row.company, row.clienteId)) || []} gestionesMissing={gestiones.missing} supabase={supabase} email={email} fullName={fullName} canAuthorize onSaved={savedGestion} aviso={avisos[row.key] || null} onAviso={saveAviso} onClientNote={onClientNote} /> : null}
               </li>
             );
           })}

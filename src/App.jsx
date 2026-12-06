@@ -2,6 +2,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useComisionesAccess } from "./hooks/useComisionesAccess";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { puedeEditarPlano3D } from "./logistica/plano3d-editores.mjs";
+import { puedeEditarExpresos } from "./expresos.mjs";
 import { useConfirm } from "./ConfirmDialog";
 import { Splash, PoliplastMark } from "./ui-primitives";
 import { lazyNamed, preloadScreens } from "./lazy-screens.jsx";
@@ -41,6 +42,7 @@ const Deposito3D = lazyNamed(() => import("./logistica/Deposito3D.jsx"), "Deposi
 const RecibosNativo = lazyNamed(() => import("./RecibosNativo.jsx"), "default", { preload: false });
 const EntregasNativa = lazyNamed(() => import("./EntregasNativa"), "default", { preload: false });
 const TableroDeposito = lazyNamed(() => import("./EntregasNativa"), "TableroDeposito", { preload: false });
+const Expresos = lazyNamed(() => import("./Expresos.jsx"), "Expresos", { preload: false });
 const TamboresMaquinas = lazyNamed(() => import("./TamboresMaquinas.jsx"), "TamboresMaquinas", { preload: false });
 const DosificadoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "DosificadoNativo", { preload: false });
 const ConteoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "ConteoNativo", { preload: false });
@@ -211,7 +213,7 @@ function loadState() {
 }
 
 const VIEW_KEY = "poliplast-current-view";
-const SAVED_VIEWS = new Set(["dashboard", "conversations", "inbox", "tasks", "sales", "clients", "prospecting", "mercadolibre", "shopify", "mejoras", "productos", "radar", "academy", "quoter", "entregas", "map", "techdocs", "profile", "settings", "plan", "team", "avisos", "etiquetas", "conteo", "dosificado", "recibos", "facturacion", "compras", "gastos", "stock", "deposito3d", "gerencia", "tambores", "fichero", "rrhh", "pdf", "mostrador", "produccion"]);
+const SAVED_VIEWS = new Set(["dashboard", "conversations", "inbox", "tasks", "sales", "clients", "prospecting", "mercadolibre", "shopify", "mejoras", "productos", "radar", "academy", "quoter", "entregas", "map", "techdocs", "profile", "settings", "plan", "team", "avisos", "etiquetas", "conteo", "dosificado", "recibos", "facturacion", "compras", "gastos", "stock", "deposito3d", "gerencia", "tambores", "expresos", "fichero", "rrhh", "pdf", "mostrador", "produccion"]);
 function readSavedView() {
   try {
     // 07/12: un link compartido de Gerencia → Explorar («#explorar=…») abre esa pestaña con la vista.
@@ -358,6 +360,17 @@ export default function App() {
     if (go.view === "prospecting" && go.queue) store("poliplast-queue-view", go.queue);
     setView(go.view);
   };
+  // 06/12: Academia → Mercado Libre abre la pantalla real de cada lección (misma memoria que usan el RADAR y las alertas).
+  const openFromAcademy = (go = {}) => {
+    if (!go.view || !viewAllowed(go.view)) return;
+    try {
+      if (go.view === "productos" && go.productosTab) sessionStorage.setItem("poliplast-productos-tab", go.productosTab);
+      if (go.view === "gerencia" && go.gerenciaTab) sessionStorage.setItem(GERENCIA_TAB_KEY, go.gerenciaTab);
+    } catch { /* sin almacenamiento: abre la pantalla igual */ }
+    if (go.view === "mercadolibre") { openRadar(go); return; }
+    setView(go.view);
+  };
+  const canOpenFromAcademy = (go = {}) => Boolean(go.view) && viewAllowed(go.view);
   const view = viewAllowed(pickedView) ? pickedView : (viewAllowed("dashboard") ? "dashboard" : firstAllowedView(signedEmail, deniedModules));
   // 1/12 (revisión de UX): la configuración va al menú del perfil (las iniciales) y «Ver como» también.
   const profileItems = (NAV_GROUPS.find(([name]) => name === PROFILE_GROUP)?.[1] || [])
@@ -1036,7 +1049,7 @@ export default function App() {
 
       <main id="contenido" tabIndex={-1}>
         <AppTopbar
-          title={NAV_ITEMS.find(([id]) => id === view)?.[1] || (view === "tambores" ? "Tambores y máquinas" : view === "rrhh" ? "RRHH" : view === "mostrador" ? "Mostrador" : undefined)}
+          title={NAV_ITEMS.find(([id]) => id === view)?.[1] || (view === "tambores" ? "Tambores y máquinas" : view === "expresos" ? "Expresos" : view === "rrhh" ? "RRHH" : view === "mostrador" ? "Mostrador" : undefined)}
           compact={view !== "dashboard"}
           hideLocalInfo={isExpedition || previewAccess.role === "deposito"}
           myChannels={myChannels}
@@ -1075,13 +1088,14 @@ export default function App() {
           </div>
         )}
         {isExpedition && <ExpeditionChip value={expeditionWho} onChange={setExpeditionWho} />}
-        {!(isExpedition && !expeditionWho) && (view === "conteo" || view === "dosificado" || view === "tambores") && sectionTabs.length > 1 && <SectionTabs tabs={sectionTabs} value={view} onChange={setView} />}
+        {!(isExpedition && !expeditionWho) && (view === "conteo" || view === "dosificado" || view === "tambores" || view === "expresos") && sectionTabs.length > 1 && <SectionTabs tabs={sectionTabs} value={view} onChange={setView} />}
         {isExpedition && !expeditionWho ? <ExpeditionGate operators={expeditionOperators} onPick={setExpeditionWho} /> : (
         <ErrorBoundary key={view} view={view}>
         <div className="view-enter">
         {/* 28/11 (Felipe: «una sola app»): Dosificado, Conteo y Etiquetas son pantallas propias de la app (sin iframe). */}
         {view === "dosificado" && <Suspense fallback={<Splash text="Cargando dosificado…" />}><DosificadoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "deposito3d" && <StockRedirect onGo={() => { try { sessionStorage.setItem("poliplast-stock-tab", "deposito3d"); } catch { /* sin almacenamiento */ } setView("stock"); }} />}
+        {view === "expresos" && <Suspense fallback={<Splash text="Cargando expresos…" />}>{onlineConfigured && session ? <Expresos supabase={supabase} canEdit={!isExpedition && puedeEditarExpresos({ role: previewAccess.role, email: signedEmail })} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
         {view === "tambores" && <Suspense fallback={<Splash text="Cargando tambores…" />}>{onlineConfigured && session ? <TamboresMaquinas supabase={supabase} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
         {view === "conteo" && <Suspense fallback={<Splash text="Cargando conteo…" />}><ConteoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "etiquetas" && <Suspense fallback={<Splash text="Cargando etiquetas…" />}><EtiquetasNativa access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} email={signedEmail} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
@@ -1240,7 +1254,7 @@ export default function App() {
               allowsTab={allowsTabOf("sales")}
               misVentas={<Suspense fallback={<Splash text="Cargando tus ventas…" />}><MySales supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} seeAll={["admin", "gerencia", "jefe_ventas"].includes(previewAccess?.role || "")} /></Suspense>}
               embudo={<Suspense fallback={<Splash text="Cargando el embudo…" />}><SalesPipeline supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} userId={session?.user?.id || ""} seeAll={["admin", "gerencia", "jefe_ventas"].includes(previewAccess?.role || "")} canEditProbabilities={["admin", "jefe_ventas"].includes(previewAccess?.role || "")} clients={data.clients || EMPTY_ARRAY} /></Suspense>}
-              deudores={<Suspense fallback={<Splash text="Cargando deudores…" />}><SellerDebtors supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} seeAll={["admin", "gerencia", "jefe_ventas"].includes(previewAccess?.role || "")} appClients={ctbView.list} onOpenClient={(id) => { setView("clients"); setSelectedClientId(id); }} /></Suspense>}
+              deudores={<Suspense fallback={<Splash text="Cargando deudores…" />}><SellerDebtors supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} seeAll={["admin", "gerencia", "jefe_ventas"].includes(previewAccess?.role || "")} appClients={ctbView.list} onOpenClient={(id) => { setView("clients"); setSelectedClientId(id); }} onClientNote={(id, line) => { const client = ctbView.list.find((item) => item.id === id); if (client) updateClient({ ...client, notes: [String(client.notes || "").trim(), line].filter(Boolean).join("\n") }); }} /></Suspense>}
             />
           </Suspense>
         )}
@@ -1375,6 +1389,8 @@ export default function App() {
               supabase={supabase}
               userEmail={session?.user?.email}
               allowsTab={allowsTabOf("academy")}
+              onOpenScreen={openFromAcademy}
+              canOpenScreen={canOpenFromAcademy}
               technical={viewAllowed("academy") && accessAllows(previewAccess, "academy", "Fichas técnicas") ? <Suspense fallback={<Splash text="Cargando fichas técnicas…" />}><TechnicalDocumentsAdmin session={session} /></Suspense> : null}
             />
           </Suspense>

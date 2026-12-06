@@ -4672,6 +4672,10 @@ a.cobros-link { text-decoration: none; }
 .suppliers .purchase-head p { margin: 4px 0 0; }
 .suppliers-counts, .supplier-stats { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin: 10px 0; }
 .supplier-rank { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-right: 6px; padding: 0 5px; border-radius: 99px; background: var(--brand-red, #ed1c24); color: #fff; font-size: var(--fs-xs); font-weight: 800; }
+.supplier-codes, .supplier-memory { margin-top: 10px; }
+.supplier-codes summary, .supplier-memory summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
+.supplier-codes ul { margin: 6px 0; padding-left: 18px; columns: 2 220px; }
+.supplier-top { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
 .supplier-notes { white-space: pre-wrap; background: var(--color-bg-soft, #f6f6f7); border-radius: 8px; padding: 8px 10px; }
 .supplier-reco { border: 1px solid #22684a55; background: #e7f3ec; color: #1d4d38; border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
 .supplier-reco strong { display: flex; align-items: center; gap: 6px; }
@@ -5655,4 +5659,73 @@ main .recibos-bandeja .billetes-btn, .billetes-btn { min-width: 48px; width: 48p
 @media (max-width: 760px) {
   .stock-row.stock-row-conciliar { grid-template-columns: 1fr 1fr; }
   .stock-row.stock-row-conciliar .stock-conciliar-more { grid-column: 1 / -1; }
+}
+
+/* 06/12 Depósito → Stock → Expresos (src/Expresos.jsx): ficha de cada expreso, misma fuente que Entregas. */
+.expresos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; }
+.expresos-card { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.expresos-card.inactivo { opacity: .7; }
+.expresos-card h3 { margin: 0; font-size: var(--fs-md, 1.05rem); }
+.expresos-card p { margin: 0; overflow-wrap: anywhere; }
+.expresos-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+.expresos-zonas { display: flex; flex-wrap: wrap; gap: 6px; }
+.expresos-zona { display: inline-block; padding: 2px 10px; border-radius: 999px; background: var(--color-bg-soft); border: 1px solid var(--color-border); font-size: var(--fs-sm); }
+.expresos-datos { display: grid; gap: 6px; }
+.expresos-tel { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.expresos-tel a.secondary { padding: 6px 12px; min-height: 40px; text-decoration: none; }
+.expresos-links { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.expresos-links a { display: inline-flex; align-items: center; gap: 4px; overflow-wrap: anywhere; }
+.expresos-sucursales ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.expresos-sucursales li { display: grid; gap: 3px; padding: 8px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg-soft); min-width: 0; }
+.expresos-sucursales li a { display: inline-flex; align-items: center; gap: 4px; overflow-wrap: anywhere; }
+.expresos-notas { white-space: pre-wrap; font-size: var(--fs-sm); padding: 8px 10px; border-left: 3px solid var(--color-border); }
+.expresos-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px; }
+.expresos-form label, .expresos-form-nota { display: grid; gap: 4px; font-size: var(--fs-sm); font-weight: 600; min-width: 0; }
+.expresos-form input, .expresos-form-nota textarea { min-height: 42px; width: 100%; box-sizing: border-box; }
+.expresos-form .ancho { grid-column: 1 / -1; }
+.expresos-form.sucursal { padding: 8px; border: 1px dashed var(--color-border); border-radius: var(--radius-sm); }
+.expresos-acciones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* 06/12: «Armar mail al cliente» (Ventas → Deudores y ficha del cliente). */
+.mail-deuda { margin-top: 12px; padding: 12px; border: 1px solid var(--color-border, #e3e3e6); border-radius: 10px; background: var(--color-panel-bg); display: grid; gap: 8px; }
+.mail-deuda-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.mail-deuda-to { border: 0; margin: 0; padding: 0; display: grid; gap: 4px; min-width: 0; }
+.mail-deuda-to label { overflow-wrap: anywhere; }
+.mail-deuda-preview summary { cursor: pointer; font-size: 13px; overflow-wrap: anywhere; }
+.mail-deuda-frame { width: 100%; min-height: 380px; border: 1px solid var(--color-border, #e3e3e6); border-radius: 8px; background: #fff; margin-top: 6px; }
+/* 06/12: Academia → Mercado Libre (src/AcademiaMl.jsx). Solo variables: el modo oscuro las redefine. */
+.academia-ml-head { display: flex; gap: 18px; align-items: flex-start; justify-content: space-between; }
+.academia-ml-head h2 { margin: 4px 0 6px; }
+.academia-ml-head p { margin: 0; max-width: 640px; line-height: 1.5; }
+.academia-ml-progress { display: grid; gap: 6px; min-width: 180px; }
+.academia-ml-bar { display: block; height: 8px; border-radius: var(--radius-pill); background: var(--color-border-light); overflow: hidden; }
+.academia-ml-bar i { display: block; height: 100%; background: var(--color-success); border-radius: inherit; transition: width .3s ease; }
+.academia-ml-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.academia-ml-lesson { padding: 0; overflow: hidden; }
+.academia-ml-toggle { all: unset; box-sizing: border-box; width: 100%; display: flex; gap: 12px; align-items: center; padding: 14px 16px; cursor: pointer; }
+.academia-ml-toggle:focus-visible { outline: 2px solid var(--color-focus-border); outline-offset: -2px; }
+.academia-ml-num { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--color-bg-soft); color: var(--color-text-secondary); }
+.academia-ml-lesson.is-hecha .academia-ml-num { background: var(--color-success-bg); color: var(--color-success); }
+.academia-ml-title { display: grid; gap: 2px; min-width: 0; }
+.academia-ml-body { padding: 0 16px 16px; border-top: 1px solid var(--color-border-light); }
+.academia-ml-body h3 { font-size: var(--fs-base); margin: 14px 0 4px; }
+.academia-ml-body p { margin: 0 0 6px; line-height: 1.5; }
+.academia-ml-steps { margin: 0 0 8px; padding-left: 20px; line-height: 1.5; }
+.academia-ml-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.academia-ml-check { display: inline-flex; gap: 8px; align-items: center; font-weight: 600; min-height: 36px; }
+.academia-ml-verify { font-size: var(--fs-sm); margin-top: 8px; }
+.academia-ml-verify a { display: inline-flex; gap: 4px; align-items: center; }
+.academia-ml-quiz { margin: 0; padding-left: 20px; display: grid; gap: 12px; }
+.academia-ml-options { display: grid; gap: 6px; }
+.academia-ml-option { text-align: left; padding: 9px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: transparent; color: inherit; font: inherit; cursor: pointer; min-height: 40px; }
+.academia-ml-option:hover { border-color: var(--color-focus-border); }
+.academia-ml-option.is-right, .academia-ml-option.is-answer { border-color: var(--color-success); background: var(--color-success-bg); color: var(--color-success); }
+.academia-ml-option.is-wrong { border-color: var(--color-danger-text); background: var(--color-danger-bg); color: var(--color-danger-text); }
+.academia-ml-feedback { font-size: var(--fs-sm); margin-top: 6px; }
+.academia-ml-feedback.is-right { color: var(--color-success); }
+.academia-ml-feedback.is-wrong { color: var(--color-danger-text); }
+.academia-ml-result { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+@media (max-width: 760px) {
+  .academia-ml-head { flex-direction: column; }
+  .academia-ml-progress { width: 100%; min-width: 0; }
+  .academia-ml-actions .secondary { flex: 1 1 100%; }
 }

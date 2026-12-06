@@ -1,6 +1,7 @@
 
 import { mergeBlocks } from './do-not-contact.mjs';
 import { mergeOutbox } from './mail-sequence.mjs';
+import { mergeAcademiaMl } from './academia-ml.mjs';
 
 const EMPTY_STATE = { clients: [], interactions: [], tasks: [], inbox: [], opportunities: [], sales: [], boardLists: [], boardCards: [], salesGoals: [], businessUnits: [], deletedRecordIds: {}, dismissedInboxEventIds: [], ignoredWhatsAppContacts: [], planChecks: {}, commercialMasterVersion: '', historyResetVersion: '', tasksClosedThrough: '', primaryChannel: 'general', profileName: '', mergeLogs: [], duplicateReviewDecisions: [], prospects: [], prospectSearches: [], researchJobs: [] };
 const RECORD_COLLECTIONS = ['clients', 'interactions', 'tasks', 'opportunities', 'sales', 'boardLists', 'boardCards', 'salesGoals', 'businessUnits', 'prospects', 'prospectSearches', 'researchJobs'];
@@ -172,6 +173,8 @@ export function mergeWorkspaceState(local = EMPTY_STATE, remote = EMPTY_STATE) {
     ...(local.welcomeDismissed || remote.welcomeDismissed ? { welcomeDismissed: true } : {}),
     // Poliplast App: notificaciones leídas (se juntan las de todos los equipos de la persona; últimas 600).
     ...(local.notificationsRead || remote.notificationsRead ? { notificationsRead: [...new Set([...(remote.notificationsRead || []), ...(local.notificationsRead || [])])].slice(-600) } : {}),
+    // 06/12: progreso de Academia → Mercado Libre (por lección gana la copia más nueva).
+    ...(local.academiaMl || remote.academiaMl ? { academiaMl: mergeAcademiaMl(remote.academiaMl, local.academiaMl) } : {}),
     // 30/11: qué avisos recibe cada uno; gana lo de este navegador.
     ...(local.notificationPrefs || remote.notificationPrefs ? { notificationPrefs: local.notificationPrefs || remote.notificationPrefs } : {}),
     // Poliplast App: orden y tarjetas ocultas del Inicio de cada uno; gana el cambio más reciente.

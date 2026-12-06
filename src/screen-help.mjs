@@ -90,7 +90,7 @@ export const SCREEN_HELP = {
       Embudo: T('Cada presupuesto del Cotizador y cada «Coticé hoy» es una oportunidad en dólares sin IVA, en columnas Presupuestado → En conversación → Negociación → Ganada / Perdida, con total y ponderado (monto × probabilidad de la etapa), «Pronóstico del mes» y «Por qué perdemos».', 'Saber qué negocios están abiertos, cuánto puede entrar este mes y por qué se pierden.', ['Mirá las columnas: pasa a Ganada sola cuando aparece en Contabilium la factura o COT del mismo CUIT (60 días, ≥ 70 % del monto).', 'Tocá una oportunidad para cambiar la etapa, la fecha de cierre o el motivo de pérdida.', 'Con más de 60 días sin movimiento te sugiere marcarla perdida.'], { quien: `Cada comercial ve las suyas; administradores, Gerencia y Jefe de ventas ven todas con filtro y la tabla por comercial.`, datos: 'Presupuestos del Cotizador, «Coticé hoy» de la cartera y facturas y COT de Contabilium; los cambios a mano se guardan en la tabla de oportunidades.' }),
       Resumen: T('Gráfico por mes de lo cargado a mano: objetivo contra vendido.', 'Ver la tendencia del año.', ['Tocá un mes para ver sus ventas.']),
       Ventas: T('Las ventas cargadas a mano y la Memoria de precios (en pantalla: «Cargadas a mano»).', 'Registrar una venta y saber a cuánto se vendió un producto.', ['Tocá «Nueva venta» y cargá cliente, producto y monto.', 'Abajo, en Memoria de precios, buscá el producto (todo + IVA).']),
-      Deudores: T('Los clientes que te deben, por antigüedad, con el reclamo sugerido según el nivel y la salud de cada cliente.', 'Cobrar a tiempo sin olvidarte de nadie.', ['Tocá el cliente.', '«Copiar para WhatsApp y registrar reclamo».', 'Anotá qué respondió o «¿Por qué no pagó?».']),
+      Deudores: T('Los clientes que te deben, por antigüedad, con el reclamo sugerido según el nivel y la salud de cada cliente.', 'Cobrar a tiempo sin olvidarte de nadie.', ['Tocá el cliente.', '«Copiar para WhatsApp y registrar reclamo».', '«Armar mail al cliente»: revisá la vista previa y los mails (van todos tildados) y tocá «Mandar» (sale de info@ con copia al comercial; una vez cada 7 días).', 'Anotá qué respondió o «¿Por qué no pagó?».']),
       'Ajustes de ventas': T('Objetivos por mes o trimestre, unidades de negocio, piso de comisión y metas semanales (en pantalla: «Objetivos»).', 'Dejar cargado contra qué se mide cada uno.', ['Elegí el comercial y el período.', 'Cargá el objetivo y guardá.']),
     },
   },
@@ -291,6 +291,14 @@ export const SCREEN_HELP = {
     quien: `Expedición (su depósito), Jefe de depósito y Gerencia. ${ADMINS}`,
     datos: 'El conteo del depósito y la clasificación de Stock → Clasificar. Sin costos ni precios.',
   },
+  expresos: {
+    name: 'Expresos', guide: 'expresos',
+    que: 'La ficha de cada expreso: sucursales con su dirección y horario, contacto, teléfono, mail, web y notas.',
+    para: 'Tener a mano a quién llamar y dónde queda cada sucursal al despachar, sin entrar a Entregas.',
+    como: ['Buscá por expreso, sucursal, localidad o teléfono, y filtrá por zona.', 'Tocá el teléfono para llamar, WhatsApp si es celular o la dirección para abrir el mapa.', 'Con permiso, «Editar ficha» para cargar o corregir datos.'],
+    quien: `Expedición (solo mira), Jefe de depósito, Administrativo y Gerencia. Editan la ficha todos menos Expedición. ${ADMINS}`,
+    datos: 'La misma ficha y lista de expresos de Entregas (lo que se edita acá se ve allá); lo despachado sale de los pedidos de Entregas. La zona se lee de las direcciones de las sucursales.',
+  },
   deposito3d: {
     name: 'Depósito 3D', guide: 'deposito3d',
     que: 'Maqueta 3D de Villa Domínico y Mar del Plata con racks y pasillos.',
@@ -354,7 +362,7 @@ export const SCREEN_HELP = {
     tabs: {
       'Órdenes': T('Las órdenes de compra con su estado.', 'Seguir lo que estamos por recibir y pagar.', ['«Nueva orden» o «Leer documento del proveedor».', 'Abrí la orden para recibir o comparar con la factura.', '«Practicar» crea una orden de prueba.']),
       'Qué comprar': T('Qué pedir, cuánto y a quién: pronóstico con las ventas reales (Contabilium, también Mercado Libre; temporada si hay un año de historia), material de Producción y de los kits, menos stock y lo ya pedido, con el plazo real de cada proveedor. Muestra cuánto acertó el pronóstico el mes pasado.', 'Pedir a tiempo y sin sobrestock: que nada se acabe antes de que llegue lo pedido.', ['Mirá «Se acaba antes de que llegue» primero.', 'Tocá una fila para ver el porqué del número.', '«Armar orden de compra borrador» la deja en Órdenes para revisar (no se le manda nada al proveedor).', 'Abajo, «Qué falta» dice qué dato mejoraría la cuenta.']),
-      Proveedores: T('Ranking de proveedores y ficha con «¿Nos conviene?» y condiciones.', 'Elegir con quién trabajar.', ['Abrí la ficha.', '«Editar ficha y condiciones».']),
+      Proveedores: T('Ranking de proveedores por cantidad de compras (después por monto) en 3, 6 o 12 meses o todo, con última compra, lo más comprado y moneda; ficha con «¿Nos conviene?», condiciones, órdenes atrasadas, sus códigos vinculados a nuestros SKU y la memoria del proveedor.', 'Elegir con quién trabajar y premiar a los que más usamos.', ['Elegí el período y buscá por nombre, CUIT o producto.', 'Abrí la ficha.', '«Editar ficha y condiciones».']),
       'Comparar proveedores': T('Para un SKU, los proveedores lado a lado con una recomendación (en pantalla: «Comparar»).', 'Decidir a quién comprarle.', ['Escribí el SKU o producto.']),
       'Buscar proveedores nuevos': T('Busca fabricantes y distribuidores en el mapa o arma la pregunta para Poli (en pantalla: «Buscar nuevos»).', 'Encontrar alternativas.', ['Escribí el producto y la zona.', 'Guardalos como prospectos de proveedor.']),
     },
@@ -425,6 +433,7 @@ export const SCREEN_HELP = {
       Competencia: T('Fichas de competidores por familia (venta directa).', 'Saber contra quién competimos y qué no recomendar.', ['Elegí la familia.']),
       Equipo: T('Cada vendedor se describe a sí mismo.', 'Conocernos y saber a quién derivar.', ['Completá tu ficha.']),
       'Práctica': T('Ensayo con la IA haciendo de cliente, con nota de 1 a 10.', 'Practicar objeciones sin riesgo.', ['Elegí tipo de cliente, objeción y producto.', 'Respondé y «Pedir evaluación».']),
+      'Mercado Libre': T('Escuela propia de Mercado Libre: 8 lecciones de 5 minutos (auditoría de la cuenta, embudo de visitas a ventas, calidad y clips, catálogo, rentabilidad por publicación, preguntas y reputación, Full/Flex/colecta y publicidad con TACoS).', 'Que todo el equipo entienda cómo se gana plata en Mercado Libre sin pagar consultoras, practicando sobre nuestras publicaciones.', ['Abrí una lección y leé qué es y por qué importa en plata.', 'Tocá el botón para ver la pantalla real de la app.', 'Hacé la práctica, marcá «La hice» y respondé las 3 preguntas (hacen falta 2 bien).'], { datos: 'Textos propios; lo que es regla de Mercado Libre lleva el link oficial para verificar. Tu progreso se guarda en tu espacio de trabajo.' }),
       'Métricas del negocio': T('Glosario de las métricas de cada área (qué es, cómo se calcula, valor de hoy, dónde verla y qué hacer si baja) y el público objetivo de cada línea de negocio.', 'Que todos decidan y propongan con números: qué métrica mueve, cuánto da hoy y a qué público apunta.', ['Elegí el área arriba.', 'Mirá el valor de hoy y «Si baja».', 'Abajo, quién nos compra en cada línea.'], { datos: 'Foto diaria calculada en el servidor con Contabilium, Mercado Libre, Shopify, Compras, Entregas y Producción (RRHH solo definiciones).' }),
       'Fichas técnicas': T('Fichas técnicas y documentos de producto (antes «Base técnica»).', 'Tener la información oficial a mano.', ['Buscá la ficha.', 'Subí fichas nuevas desde «Subir fichas y documentos».']),
     },
@@ -546,7 +555,7 @@ export const AREA_MODULES = {
   tesorero: ['recibos', 'facturacion', 'gastos', 'gerencia'],
   marketing: ['mercadolibre', 'shopify', 'productos', 'radar'],
   rrhh: ['rrhh'],
-  produccion: ['produccion', 'stock', 'conteo', 'dosificado', 'etiquetas', 'entregas'],
+  produccion: ['produccion', 'stock', 'conteo', 'dosificado', 'etiquetas', 'entregas', 'expresos'],
   sistemas: Object.keys(SCREEN_HELP),
   ideas: ['radar', 'tasks'],
   coach: ['tasks', 'academy'],
@@ -566,7 +575,7 @@ export function systemGuideForArea(area, limit = 1800) {
 // Sección de la guía del equipo (public/guia/index.html) para cada módulo.
 const GUIA_ANCHORS = {
   dashboard: 'inicio', recibos: 'cobros', tasks: 'tareas', sales: 'ventas', quoter: 'cotizador', prospecting: 'prospeccion',
-  clients: 'empresas', map: 'mapa', academy: 'academia', conteo: 'stock', dosificado: 'stock', tambores: 'stock', deposito3d: 'stock',
+  clients: 'empresas', map: 'mapa', academy: 'academia', conteo: 'stock', dosificado: 'stock', tambores: 'stock', expresos: 'entregas', deposito3d: 'stock',
   profile: 'perfil', settings: 'perfil', team: 'perfil', avisos: 'perfil', plan: 'perfil', inbox: 'inicio', conversations: 'inicio',
 };
 export const guiaAnchorFor = (module = '') => GUIA_ANCHORS[module] || module;

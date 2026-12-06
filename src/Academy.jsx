@@ -24,6 +24,7 @@ import { PracticeRoleplay } from "./PracticeRoleplay.jsx";
 import { buildBattlecard } from "./competitor-battlecard.mjs";
 import { Empty, Goal } from "./ui-primitives";
 import { ACADEMY_TABS, visibleTabs } from "./screen-tabs.mjs";
+import { AcademiaMl } from "./AcademiaMl.jsx";
 import { AcademyMetrics } from "./AcademyMetrics.jsx";
 
 export function QuickReplies({ myChannels }) {
@@ -151,7 +152,7 @@ export function CompetitorTalk({ supabase }) {
   );
 }
 
-function AcademyBase({ myChannels, interactions, data, setData, supabase, userEmail, technical = null, allowsTab = null }) {
+function AcademyBase({ myChannels, interactions, data, setData, supabase, userEmail, technical = null, allowsTab = null, onOpenScreen = null, canOpenScreen = null }) {
   // 22/10 (Felipe): "Preguntar" se sacó porque hacía lo mismo que el asistente (que además razona); el botón
   // de arriba abre el asistente. 5 pestañas: Productos (guías por producto armadas con las fichas, 19/10), Cómo vender (método,
   // objeciones y perfiles), Competencia (cómo hablar de cada uno + la lista), Equipo y Práctica.
@@ -198,6 +199,7 @@ function AcademyBase({ myChannels, interactions, data, setData, supabase, userEm
           {admin && <SellerProfiles profiles={felipeNotes} />}
         </>
       )}
+      {section === "mercadolibre" && <AcademiaMl data={data} setData={setData} onOpen={onOpenScreen} canOpen={canOpenScreen} />}
       {section === "metricas" && <AcademyMetrics supabase={supabase} isAdmin={admin} />}
       {section === "products" && <ProductGuides supabase={supabase} isAdmin={admin} userEmail={userEmail} />}
       {section === "practice" && (

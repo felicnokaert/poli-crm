@@ -89,7 +89,7 @@ export const COBROS_GROUPS = [
 // 7/12: «Qué comprar» (MRP: pronóstico, Producción, stock, lo pedido y el plazo real de cada proveedor; src/PurchaseNeeds.jsx).
 export const COMPRAS_TABS = [t('ordenes', 'Órdenes', null), t('necesidades', 'Qué comprar'), t('proveedores', 'Proveedores'), t('comparar', 'Comparar', 'Comparar proveedores'), t('buscar', 'Buscar nuevos', 'Buscar proveedores nuevos')];
 export const GASTOS_TABS = [t('lista', 'Gastos'), t('tablero', 'Tablero'), t('categorias', 'Categorías')];
-export const ACADEMY_TABS = [t('products', 'Productos'), t('sell', 'Cómo vender'), t('competition', 'Competencia'), t('team', 'Equipo'), t('practice', 'Práctica'), t('metricas', 'Métricas del negocio'), t('technical', 'Fichas técnicas')];
+export const ACADEMY_TABS = [t('products', 'Productos'), t('sell', 'Cómo vender'), t('competition', 'Competencia'), t('team', 'Equipo'), t('practice', 'Práctica'), t('mercadolibre', 'Mercado Libre'), t('metricas', 'Métricas del negocio'), t('technical', 'Fichas técnicas')];
 export const RRHH_TABS = [t('personas', 'Personas'), t('organigrama', 'Organigrama'), t('vacaciones', 'Vacaciones'), t('licencias', 'Licencias'), t('indumentaria', 'Indumentaria'), t('sueldos', 'Sueldos y horas'), t('fichero', 'Fichero')];
 // 03/12 (Felipe: «el Fichero que lo tengan Felipe y Diego nomás; que esté en RRHH»): «Fichero» es pestaña de RRHH
 // (permiso rrhh.fichero, oculto de fábrica: ni los lectores de RRHH lo ven solos).
@@ -146,6 +146,7 @@ export const QUE_VE_INFO = {
   produccion: { note: 'carrozados y aplicación de espuma; de fábrica administradores y Gerencia; además lo controla la base' },
   'rrhh.fichero': { note: 'oculto de fábrica; Felipe lo ve siempre y a quien se lo tilden (ej. Diego). Los lectores de RRHH no lo ven solos; quien no es lector de RRHH ve solo esta pestaña' },
   tambores: { note: 'pestaña de Stock' },
+  expresos: { note: 'pestaña de Stock; la ficha la edita la oficina (Expedición solo mira)' },
   deposito3d: { note: 'pestaña de Stock' },
   conteo: { note: 'Expedición y Jefe de depósito' },
   dosificado: { note: 'Expedición y Jefe de depósito' },
@@ -163,6 +164,7 @@ export function queVeInfo(module, childKeyValue = '') {
 // [grupo del menú, id, rótulo]
 export const QUE_VE_EXTRA = [
   ['Depósito', 'tambores', 'Tambores y máquinas'],
+  ['Depósito', 'expresos', 'Expresos'],
   ['Depósito', 'deposito3d', 'Depósito 3D'],
   ['Administración', 'rrhh', 'RRHH'],
 ];

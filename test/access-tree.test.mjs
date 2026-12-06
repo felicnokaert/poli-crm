@@ -24,7 +24,7 @@ test('Qué ve: por familia, con los módulos nuevos y todos sus submódulos; sin
   const byId = Object.fromEntries(tree.flatMap(([, items]) => items).map((item) => [item.id, item]));
   assert.ok(byId.etiquetas.children.includes('Productividad del equipo'));
   assert.ok(byId.entregas.children.includes('Entregas parciales'));
-  assert.deepEqual(byId.compras.children, ['Qué comprar', 'Proveedores', 'Comparar', 'Buscar nuevos', 'Subir comprobante de compra (IA)'], 'Qué se termina pasó a Stock (30/11); 04/12: Proveedores, Comparar y Buscar nuevos; 07/12: Qué comprar; 06/12: el único botón con IA que quedó es «Subir comprobante de compra» y los nombres son los de la pantalla');
+  assert.deepEqual(byId.compras.children, ['Qué comprar', 'Importación', 'Proveedores', 'Comparar', 'Buscar nuevos', 'Subir comprobante de compra (IA)'], 'Qué se termina pasó a Stock (30/11); 04/12: Proveedores, Comparar y Buscar nuevos; 07/12: Qué comprar; 06/12: el único botón con IA que quedó es «Subir comprobante de compra» y los nombres son los de la pantalla');
 });
 
 test('Qué ve: Diego (depósito + Compras a mano) ve Compras tildado, Recibos no, y los submódulos aunque el módulo esté apagado', async () => {

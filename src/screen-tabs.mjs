@@ -89,7 +89,8 @@ export const COBROS_GROUPS = [
 // 4/12 (Felipe: «Compras súper inteligente»): Órdenes siempre (es la pantalla); Proveedores, Comparar y Buscar nuevos
 // son permisos (compras.proveedores, compras.comparar-proveedores, compras.buscar-proveedores-nuevos).
 // 7/12: «Qué comprar» (MRP: pronóstico, Producción, stock, lo pedido y el plazo real de cada proveedor; src/PurchaseNeeds.jsx).
-export const COMPRAS_TABS = [t('ordenes', 'Órdenes', null), t('necesidades', 'Qué comprar'), t('proveedores', 'Proveedores'), t('comparar', 'Comparar', 'Comparar', 'comparar-proveedores'), t('buscar', 'Buscar nuevos', 'Buscar nuevos', 'buscar-proveedores-nuevos')];
+// 7/12: «Importación» (la planilla de solicitudes de importación de Juan, que se completa sola; src/PurchaseImport.jsx).
+export const COMPRAS_TABS = [t('ordenes', 'Órdenes', null), t('necesidades', 'Qué comprar'), t('importacion', 'Importación'), t('proveedores', 'Proveedores'), t('comparar', 'Comparar', 'Comparar', 'comparar-proveedores'), t('buscar', 'Buscar nuevos', 'Buscar nuevos', 'buscar-proveedores-nuevos')];
 export const GASTOS_TABS = [t('lista', 'Gastos'), t('tablero', 'Tablero'), t('categorias', 'Categorías')];
 export const ACADEMY_TABS = [t('products', 'Productos'), t('sell', 'Cómo vender'), t('competition', 'Competencia'), t('team', 'Equipo'), t('practice', 'Práctica'), t('mercadolibre', 'Mercado Libre'), t('metricas', 'Métricas del negocio'), t('technical', 'Fichas técnicas')];
 export const RRHH_TABS = [t('personas', 'Personas'), t('organigrama', 'Organigrama'), t('vacaciones', 'Vacaciones'), t('licencias', 'Licencias'), t('indumentaria', 'Indumentaria'), t('sueldos', 'Sueldos y horas'), t('fichero', 'Fichero')];

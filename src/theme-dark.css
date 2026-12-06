@@ -651,6 +651,11 @@
 :root[data-theme="dark"] .mesa-hoy-item { background: #1c1c1f; }
 :root[data-theme="dark"] .mesa-more-toggle:hover { background: #26262a; }
 :root[data-theme="dark"] .mesa-more-toggle:focus-visible { background: #26262a; }
+:root[data-theme="dark"] .import-options button:hover { background: #1c1c1f; }
+:root[data-theme="dark"] .import-options button:focus-visible { background: #1c1c1f; }
+:root[data-theme="dark"] .import-photo img { background: #1c1c1f; }
+:root[data-theme="dark"] .import-nophoto { background: #1c1c1f; }
+:root[data-theme="dark"] .import-edit { background: #1c1c1f; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1513,6 +1518,11 @@
   :root:not([data-theme="light"]) .mesa-hoy-item { background: #1c1c1f; }
   :root:not([data-theme="light"]) .mesa-more-toggle:hover { background: #26262a; }
   :root:not([data-theme="light"]) .mesa-more-toggle:focus-visible { background: #26262a; }
+  :root:not([data-theme="light"]) .import-options button:hover { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .import-options button:focus-visible { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .import-photo img { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .import-nophoto { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .import-edit { background: #1c1c1f; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

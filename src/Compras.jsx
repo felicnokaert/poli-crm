@@ -13,6 +13,7 @@ import { normCode } from "./quote-stock.mjs";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { CompareSuppliers, SupplierList, SupplierSearch, useSupplierBook } from "./Suppliers.jsx";
 import PurchaseNeeds from "./PurchaseNeeds.jsx";
+import PurchaseImport from "./PurchaseImport.jsx";
 
 // 7/12: otra pantalla (Stock → «Se termina») puede abrir Compras en una pestaña.
 export const COMPRAS_OPEN_KEY = "poliplast-open-compras";
@@ -116,6 +117,7 @@ export function RunningOutPanel({ supabase = null }) {
 // 04/12 (Felipe: «Compras súper inteligente»): pestañas Proveedores (ranking por cantidad de compras + ficha con
 // condiciones), Comparar proveedores y Buscar nuevos (src/Suppliers.jsx). Pestañas y permisos en COMPRAS_TABS.
 // 7/12: «Qué comprar» (src/PurchaseNeeds.jsx): qué pedir, cuánto y a quién; arma órdenes BORRADOR.
+// 7/12: «Importación» (src/PurchaseImport.jsx): la planilla de solicitudes de importación de Juan, que se completa sola.
 export default function Compras({ supabase = null, who = "", access = null }) {
   const orders = useOrders(supabase);
   const allowsTab = access ? (label) => accessAllows(access, "compras", label) : null;
@@ -133,6 +135,7 @@ export default function Compras({ supabase = null, who = "", access = null }) {
       )}
       {current === "ordenes" && <PurchaseOrders supabase={supabase} who={who} data={orders} canRead={!access || accessAllows(access, "compras", PERMISSION_TABS.compras[0])} />}
       {current === "necesidades" && <PurchaseNeeds supabase={supabase} ordersData={orders} book={book.book || []} onOpenOrders={() => setTab("ordenes")} />}
+      {current === "importacion" && <PurchaseImport supabase={supabase} ordersData={orders} book={book.book || []} />}
       {current === "proveedores" && <SupplierList data={book} supabase={supabase} who={who} />}
       {current === "comparar" && <CompareSuppliers data={book} />}
       {current === "buscar" && <SupplierSearch supabase={supabase} data={book} />}

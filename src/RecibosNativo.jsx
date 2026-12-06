@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { supabase } from "./online.js";
 import { loadRecibosView } from "./recibos-direct.mjs";
-import { Pager } from "./Pager.jsx";
+import { Pager, serverPaged } from "./Pager.jsx";
 import { accessAllows } from "./team-access.mjs";
 import { COBROS_GROUPS, RECIBOS_TABS } from "./screen-tabs.mjs";
 import { medioDePago } from "./cheque-format.mjs";
@@ -21,7 +21,6 @@ const CobrosPlanilla = lazy(() => import("./PlanillaCajas.jsx"));
 const CobrosConciliacion = lazy(() => import("./CobrosConciliacion.jsx").then((m) => ({ default: m.CobrosConciliacion })));
 const CobrosDiario = lazy(() => import("./CobrosConciliacion.jsx").then((m) => ({ default: m.CobrosDiario })));
 const CobrosCuentas = lazy(() => import("./CobrosDatos.jsx").then((m) => ({ default: m.CobrosCuentas })));
-const CobrosClientes = lazy(() => import("./CobrosDatos.jsx").then((m) => ({ default: m.CobrosClientes })));
 const extra = (name) => lazy(() => import("./CobrosExtras.jsx").then((m) => ({ default: m[name] })));
 const CobrosHoy = extra("CobrosHoy");
 const CobrosEntrenamiento = extra("CobrosEntrenamiento");
@@ -36,15 +35,16 @@ const FaltaAlgo = extra("FaltaAlgo");
 // hace la app con IA en su servidor (lib/recibos-lector.mjs, 03/12 noche; antes el motor de PoliRecibos con RECIBOS_API_KEY).
 // 03/12 (Felipe: «chau a los links de PoliRecibos»): TODO lo que eran links está acá como pestañas propias que escriben el
 // esquema «recibos» con la sesión de la persona: Cobranzas, Recibos, Cheques, Cajas, Salidas, Cierre, MASTIN y SERCOB,
-// Diferencia de cambio, Resumen, Conciliación, Cruce con el diario, Cuentas, Clientes y Pagos. La guía está en /guia/#cobros.
+// Diferencia de cambio, Resumen, Conciliación, Cruce con el diario, Cuentas y Pagos. La guía está en /guia/#cobros.
 // 03/12 (tarde): también Hoy, Entrenamiento (+ «¿Falta algo?» al pie), Enlaces de carga (página pública /subir/?t=…),
 // Diagnóstico de Contabilium — src/CobrosExtras.jsx. 04/12: sin «Claves de API» ni la lista de últimas correcciones.
 
 const TAB_VIEWS = {
   bandeja: RecibosBandeja, cobranzas: CobrosCobranzas, recibos: CobrosRecibos, cheques: CobrosCheques, cajas: CobrosCajas, salidas: CobrosSalidas,
-  cierre: CobrosCierre, planilla: CobrosPlanilla, terceros: CobrosTerceros, cambio: CobrosCambio, conciliacion: CobrosConciliacion, diario: CobrosDiario, cuentas: CobrosCuentas, clientes: CobrosClientes,
+  cierre: CobrosCierre, planilla: CobrosPlanilla, terceros: CobrosTerceros, cambio: CobrosCambio, conciliacion: CobrosConciliacion, diario: CobrosDiario, cuentas: CobrosCuentas,
   hoy: CobrosHoy, entrenamiento: CobrosEntrenamiento, enlaces: CobrosEnlaces, diagnostico: CobrosDiagnostico,
 };
+const SOLO_ADMIN = ["entrenamiento"];
 const FORMS = { transferencia: "Transferencia", efectivo: "Efectivo", cheque: "Cheque", echeq: "E-cheq", deposito: "Depósito", retencion: "Retenciones", tarjeta: "Tarjeta", mercadopago: "Mercado Pago" };
 const PAGO_STATES = [["pendiente", "Pendiente"], ["confirmado", "Confirmado"], ["recibo_emitido", "Recibo emitido"]];
 const ars = (value) => `$ ${Math.round(Number(value) || 0).toLocaleString("es-AR")}`;
@@ -134,8 +134,7 @@ function Pagos({ client }) {
   };
   const state = useRecibos("pagos", params, true, client);
   const total = state.data?.total || 0;
-  const pages = Math.max(1, Math.ceil(total / 25));
-  const paged = { page, pages, total, from: total ? (page - 1) * 25 + 1 : 0, to: Math.min(total, page * 25), setPage };
+  const paged = serverPaged(page, total, 25, setPage);
   const pagos = state.data?.pagos || [];
   return (
     <>
@@ -167,10 +166,10 @@ function Pagos({ client }) {
 }
 
 // 05/12: donde una pestaña tiene «hermana» en otra pantalla, un acceso directo en vez de repetir números distintos.
-// Clientes de Cobros (mails, criterio de cambio, saldo en Recibos) ≠ Facturación → Saldos (cuenta de Contabilium);
 // Resumen de Cobros (lo cobrado) ≠ Gerencia → Tesorería (la plata de cada cuenta). Se avisa cuál es cuál.
 const OTRO_LUGAR = {
-  clientes: { destino: "saldos", texto: "Lo que debe cada cliente según Contabilium está en", boton: "Facturación → Saldos" },
+  // 6/12 (Felipe): la lista de clientes está en Vender → Clientes (con los filtros «Sin mail» y «Sin teléfono»); acá no se repite.
+  cuentas: { destino: "clientes", texto: "Los clientes (mails, teléfonos, los que no tienen mail) están en", boton: "Vender → Clientes" },
   resumen: { destino: "tesoreria", texto: "Cuánta plata hay en cada cuenta está en", boton: "Gerencia → Administración → Tesorería" },
 };
 
@@ -183,8 +182,9 @@ export function OtroLugar({ tab, onOpen }) {
 // onOpen(destino, soloConsulta): con soloConsulta = true devuelve si la persona puede ir; sin él, navega.
 // 06/12: soloCajas = la persona tiene cajas asignadas (recibos.caja_accesos) sin Cobros completo: ve solo Cajas, Salidas,
 // Cierre y Planilla, y solo sus cajas (lo filtra la base).
-export default function RecibosNativo({ access = null, client = supabase, onOpen = null, soloCajas = false }) {
-  const todas = RECIBOS_TABS.map((item) => [item.id, item.label]);
+// esAdmin: «Entrenamiento» (lo que aprende el lector) es solo de administradores; a administración no le sirve (6/12, Felipe).
+export default function RecibosNativo({ access = null, client = supabase, onOpen = null, soloCajas = false, esAdmin = false }) {
+  const todas = RECIBOS_TABS.filter((item) => esAdmin || !SOLO_ADMIN.includes(item.id)).map((item) => [item.id, item.label]);
   const tabs = soloCajas ? pestanasCobros(todas, { soloCajas: true }) : todas.filter(([, text]) => !access || accessAllows(access, "recibos", text));
   const [tab, setTab] = useState(() => {
     try { const saved = sessionStorage.getItem("poliplast-cobros-tab"); if (tabs.some(([id]) => id === saved)) return saved; } catch { /* sin almacenamiento */ }

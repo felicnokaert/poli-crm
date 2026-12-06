@@ -1,3 +1,4 @@
+import { Pager, usePaged } from "./Pager.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Sparkles } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
@@ -178,12 +179,13 @@ export default function CobrosCobranzas({ client, irA }) {
   const [abierta, setAbierta] = useState("");
   const [marcados, setMarcados] = useState([]);
   const [aviso, setAviso] = useState(null);
-  if (!db) return <SinBase />;
   const pagos = lista.data || [];
   // SERCOB cobra ventas sin factura (COT): no llevan recibo. Lo que entró por MASTIN sí (lo hace la empresa del cliente).
   const propios = pagos.filter((p) => !sinRecibo(p));
   const terceros = pagos.length - propios.length;
   const grupos = agruparCobranzas(propios);
+  const gruposPaged = usePaged(grupos, 15, "grupos");
+  if (!db) return <SinBase />;
   const elegidosPagos = propios.filter((p) => marcados.includes(p.id));
   const motivoNo = puedeUnificar(elegidosPagos);
   const unificar = async () => {
@@ -208,7 +210,7 @@ export default function CobrosCobranzas({ client, irA }) {
         : lista.error ? <p className="recibos-error">No se pudo leer: {lista.error}</p>
           : grupos.length === 0 ? <p className="muted">No hay pagos confirmados esperando recibo. Cuando confirmes uno en «Por revisar», aparece acá.</p>
             : <div className="recibos-pagos">
-              {grupos.map((g) => {
+              {gruposPaged.rows.map((g) => {
                 const p = g.pagos[0];
                 const open = abierta === g.key;
                 return (
@@ -236,6 +238,7 @@ export default function CobrosCobranzas({ client, irA }) {
                 );
               })}
             </div>}
+      {grupos.length > 0 && <Pager paged={gruposPaged} label="cobros para armar" />}
     </div>
   );
 }

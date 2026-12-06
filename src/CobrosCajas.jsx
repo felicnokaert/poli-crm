@@ -1,3 +1,4 @@
+import { Pager, serverPaged, usePaged } from "./Pager.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { CAJAS_SUGERIDAS, CONCEPTOS, CONCEPTOS_MANUALES, CONCEPTOS_SALIDA, TIPOS_CAJA, conceptoNombre, arToday, arqueo, borrable, resumenSalidas } from "./cobros-logic.mjs";
 import {
@@ -104,7 +105,6 @@ function Movimientos({ db, caja, onChange, puedeBorrar = true }) {
     try { const r = await borrarMovimiento(db, m); if (!r.ok) setAviso({ texto: r.aviso, error: true }); else { lista.reload(); onChange(); } } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
   };
   const total = lista.data?.total || 0;
-  const pages = Math.max(1, Math.ceil(total / 25));
   return (
     <div>
       <Aviso aviso={aviso} />
@@ -122,7 +122,7 @@ function Movimientos({ db, caja, onChange, puedeBorrar = true }) {
           ))}</tbody>
         </table></div>
       )}
-      {pages > 1 && <div className="recibos-botones recibos-paginas"><button type="button" className="secondary small" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Anterior</button><span className="small">Página {page} de {pages}</span><button type="button" className="secondary small" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>Siguiente</button></div>}
+      <Pager paged={serverPaged(page, total, 25, setPage)} label="movimientos" />
     </div>
   );
 }
@@ -197,6 +197,7 @@ export function CobrosSalidas({ client, soloCajas = false }) {
   const { db, user, client: base } = useCobros(client);
   const [mes, setMes] = useState(arToday().slice(0, 7));
   const salidas = useLoad(() => salidasDelMes(db, mes), mes, !!db);
+  const salidasPaged = usePaged(salidas.data || [], 25, mes);
   const cajas = useLoad(() => listarCajas(db), "cajas", !!db);
   const [f, setF] = useState({ cajaId: "", concepto: "pago_proveedor", fecha: arToday(), importe: "", contraparte: "", referencia: "", descripcion: "" });
   const [aviso, setAviso] = useState(null);
@@ -246,9 +247,10 @@ export function CobrosSalidas({ client, soloCajas = false }) {
       </div>
       {res.conceptos.length > 0 && <ul className="recibos-formas small cobros-conceptos">{res.conceptos.map((c) => <li key={c.concepto}><span>{c.nombre} <span className="muted">· {c.cantidad} {c.cantidad === 1 ? "salida" : "salidas"}</span></span><span>{plata(c.ars, "ARS")}{c.usd ? ` + ${plata(c.usd, "USD")}` : ""}</span></li>)}</ul>}
       {salidas.loading && !salidas.data ? <p className="muted">Cargando…</p> : salidas.error ? <p className="recibos-error">No se pudo leer: {salidas.error}</p> : !(salidas.data || []).length ? <p className="muted">Sin salidas en ese mes.</p> : (
+        <>
         <div className="table-scroll"><table className="billing-table">
           <thead><tr><th scope="col">Fecha</th><th scope="col">Caja</th><th scope="col">Concepto</th><th scope="col">A quién</th><th scope="col" className="num">Importe</th><th scope="col"><span className="visually-hidden">Acciones</span></th></tr></thead>
-          <tbody>{salidas.data.map((m) => (
+          <tbody>{salidasPaged.rows.map((m) => (
             <tr key={m.id}>
               <td data-label="Fecha">{dia(m.fecha)}</td>
               <td data-label="Caja" className="small">{porId.get(m.caja_id)?.nombre || "—"}</td>
@@ -259,6 +261,8 @@ export function CobrosSalidas({ client, soloCajas = false }) {
             </tr>
           ))}</tbody>
         </table></div>
+        <Pager paged={salidasPaged} label="salidas" />
+        </>
       )}
     </div>
   );

@@ -11,7 +11,7 @@ export { esEcheq, formatoCheque, medioDePago, numeroCheque, tipoCheque } from '.
 export const COBROS_TABS = [
   ["hoy", "Hoy"], ["bandeja", "Por revisar"], ["cobranzas", "Cobranzas"], ["recibos", "Recibos emitidos"], ["cheques", "Cheques"], ["cajas", "Cajas"],
   ["salidas", "Salidas de caja"], ["cierre", "Cierre de caja"], ["planilla", "Planilla de cajas"], ["terceros", "MAS TIN (incluye promo) y SERCOB"], ["cambio", "Diferencia de cambio"],
-  ["resumen", "Resumen"], ["conciliacion", "Conciliación"], ["diario", "Cruce con el diario"], ["cuentas", "Cuentas"], ["clientes", "Clientes"], ["pagos", "Pagos"],
+  ["resumen", "Resumen"], ["conciliacion", "Conciliación"], ["diario", "Cruce con el diario"], ["cuentas", "Cuentas"], ["pagos", "Pagos"],
   ["enlaces", "Enlaces de carga"], ["entrenamiento", "Entrenamiento"], ["diagnostico", "Diagnóstico"],
 ];
 

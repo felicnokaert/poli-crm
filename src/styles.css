@@ -5967,3 +5967,25 @@ main small { font-size: max(12px, 0.8em); }
   .ml-an-table td.num { text-align: left; }
   .ml-an-table td[data-label="Publicación"]::before { content: none; }
 }
+/* 6/12 Cobros → Cuentas: un color por banco (mapa en src/bank-colors.mjs). Punto y borde, nunca texto: se lee igual en oscuro. */
+.cuenta-banco { --banco: #8a8d93; border-left: 4px solid var(--banco); }
+.banco-galicia { --banco: #f28c28; }
+.banco-icbc { --banco: #c8102e; }
+.banco-macro { --banco: #2aa7df; }
+.banco-otro { --banco: #8a8d93; }
+.banco-punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--banco, #8a8d93); margin-right: 6px; vertical-align: baseline; }
+.cuentas-filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 8px 0; }
+.cuentas-filtros .filter-field { min-width: 140px; }
+.cuentas-total { margin-left: auto; }
+@media (max-width: 760px) { .cuentas-filtros .filter-field { flex: 1 1 100%; } .cuentas-total { margin-left: 0; } }
+
+/* 6/12 Mostrador y clientes: buscador con desplegable (src/ProductCombobox.jsx). */
+.product-combo { position: relative; }
+.product-combo-list { position: absolute; z-index: 40; left: 0; right: 0; top: calc(100% + 2px); margin: 0; padding: 4px; list-style: none; max-height: min(420px, 60vh); overflow-y: auto; background: var(--color-panel-bg); border: 1px solid var(--color-border); border-radius: var(--radius-sm); box-shadow: 0 8px 24px #0003; }
+.product-combo-list button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 48px; text-align: left; border: 0; background: transparent; padding: 8px 10px; border-radius: 6px; cursor: pointer; color: inherit; font-weight: 400; }
+.product-combo-list button:hover, .product-combo-list button.is-active, .client-picker-list button.is-active { background: var(--color-bg-soft); }
+.product-combo-text { display: grid; gap: 2px; min-width: 0; }
+.product-combo-text strong { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.product-combo-price { display: grid; justify-items: end; gap: 1px; font-size: var(--fs-sm); white-space: nowrap; }
+.product-combo-tip { padding: 6px 10px; color: var(--color-text-gray); }
+.product-combo-empty, .product-combo-hint { margin: 4px 2px 0; }

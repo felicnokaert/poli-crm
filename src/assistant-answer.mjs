@@ -6,16 +6,16 @@
 import { plain } from './knowledge-search.mjs';
 
 export const INTENTS = [
-  { key: 'rendimiento', label: 'Rendimiento', ask: ['rinde', 'rinden', 'rendimiento', 'cubre', 'cubro', 'alcanza', 'necesito', 'cantidad', 'm2', 'metro', 'metros', 'kilo', 'kilos', 'kg', 'litro', 'litros', 'gramos', 'consumo'], search: ['rinde', 'rendimiento', 'cubre', 'm2'], line: ['rendimiento', 'rinde', 'm2', 'm²', 'por metro', 'kilo x', 'kg por', 'kg/m'], evidence: /\d[\d.,]*\s*(?:g|gr|gramos|kg|kilos?|litros?)\b.*?(?:m2|m²|metro)/i },
+  { key: 'rendimiento', label: 'Rendimiento', ask: ['rinde', 'rinden', 'rendimiento', 'cubre', 'cubro', 'alcanza', 'cantidad', 'm2', 'metro', 'metros', 'kilo', 'kilos', 'kg', 'litro', 'litros', 'gramos', 'consumo'], search: ['rinde', 'rendimiento', 'cubre', 'm2'], line: ['rendimiento', 'rinde', 'm2', 'm²', 'por metro', 'kilo x', 'kg por', 'kg/m'], evidence: /\d[\d.,]*\s*(?:g|gr|gramos|kg|kilos?|litros?)\b.*?(?:m2|m²|metro)/i },
   { key: 'tiempos', label: 'Tiempos de secado y curado', ask: ['seca', 'secado', 'secar', 'curado', 'cura', 'curar', 'tarda', 'demora', 'tiempo', 'tiempos', 'horas', 'gelificacion', 'gelifica', 'endurece'], search: ['secado', 'curado', 'tarda'], line: ['curado', 'secado', 'seca', 'tacto', 'gelific', 'tiempo de trabajo', 'tiempo abierto', 'horas', ' h ', ' min', 'dias'], evidence: /\d+\s*(?:a|y|-)?\s*\d*\s*(?:h|hs|horas|min|minutos|d[ií]as|semanas?)\b/i },
   { key: 'mezcla', label: 'Mezcla y proporción', ask: ['mezcla', 'mezclar', 'proporcion', 'relacion', 'catalizador', 'partes', 'endurecedor', 'dosifica'], search: ['mezcla', 'proporcion', 'catalizador'], line: ['mezcla', 'relacion', 'partes', 'proporcion', 'catalizador', '1:1', '2:1'], evidence: /\d\s*(?::|a|x|\/)\s*\d|partes?/i },
-  { key: 'alimentos', label: 'Contacto con alimentos y toxicidad', ask: ['alimento', 'alimentos', 'comida', 'toxico', 'toxica', 'peces', 'acuario', 'fda', 'mate', 'vaso', 'potable', 'bebida', 'bebidas'], search: ['alimentos', 'toxico', 'peces'], line: ['alimento', 'toxic', 'fda', 'peces', 'inerte'] },
+  { key: 'alimentos', label: 'Contacto con alimentos y toxicidad', ask: ['alimento', 'alimentos', 'alimentacion', 'alimenticio', 'alimenticia', 'comida', 'toxico', 'toxica', 'peces', 'acuario', 'fda', 'mate', 'vaso', 'potable', 'bebida', 'bebidas'], search: ['alimentos', 'toxico', 'peces'], line: ['alimento', 'toxic', 'fda', 'peces', 'inerte'] },
   { key: 'temperatura', label: 'Temperatura', ask: ['temperatura', 'calor', 'frio', 'grados', 'sol', 'resiste'], search: ['temperatura', 'calor'], line: ['°c', 'temperatura', 'calor', 'grados', 'frio'] },
   { key: 'espesor', label: 'Espesor', ask: ['espesor', 'capa', 'capas', 'grosor', 'alto', 'profundidad', 'colada'], search: ['espesor', 'capa'], line: ['espesor', 'capa', ' mm', ' cm'] },
   // 21/10: los temas que más preguntan en Mercado Libre y faltaban (sirve para, aplicación, medidas, envíos, color, diferencias).
-  { key: 'usos', label: 'Para qué sirve', ask: ['sirve', 'apto', 'apta', 'techo', 'techos', 'chapa', 'madera', 'piso', 'pisos', 'pared', 'paredes', 'mesada', 'mesadas', 'molde', 'moldes', 'exterior', 'interior', 'humedad', 'goteras', 'pileta', 'tanque', 'banera', 'heladera', 'camion', 'aislar'], search: ['sirve', 'apto', 'recomendamos'], line: ['sirve', 'apto', 'apta', 'ideal', 'recomend', 'se puede', 'puede aplicar', 'perfectamente'] },
+  { key: 'usos', label: 'Para qué sirve', ask: ['sirve', 'apto', 'apta', 'techo', 'techos', 'chapa', 'madera', 'piso', 'pisos', 'pared', 'paredes', 'mesada', 'mesadas', 'molde', 'moldes', 'exterior', 'interior', 'humedad', 'goteras', 'pileta', 'tanque', 'banera', 'heladera', 'camion', 'aislar', 'flexible', 'flexibilidad', 'compatible'], search: ['sirve', 'apto', 'recomendamos'], line: ['sirve', 'apto', 'apta', 'ideal', 'recomend', 'se puede', 'puede aplicar', 'perfectamente'] },
   { key: 'aplicacion', label: 'Cómo se aplica', ask: ['aplicar', 'aplica', 'aplico', 'colocar', 'coloca', 'poner', 'pongo', 'pegar', 'rellenar', 'pistola', 'limpiador', 'pico', 'agitar', 'proyectar', 'preparar', 'lijar', 'imprimacion'], search: ['aplicar', 'pistola', 'aplicacion'], line: ['aplic', 'pistola', 'limpiador', 'agit', 'proyect', 'lij', 'capa', 'pico', 'imprim'] },
-  { key: 'medidas', label: 'Medidas y presentación', ask: ['ancho', 'largo', 'alto', 'medida', 'medidas', 'rollo', 'dimensiones', 'tamano', 'presentacion', 'presentaciones', 'viene', 'gramos', 'mililitros'], search: ['medidas', 'ancho', 'largo'], line: ['ancho', 'largo', 'medida', 'mts', ' cm', ' x ', 'rollo', 'presentacion', 'viene en'], evidence: /\d[\d.,]*\s*(?:x|por)\s*\d|\d[\d.,]*\s*(?:mts?|metros|cm|mm|ml|cc|gr|kg)\b/i },
+  { key: 'medidas', label: 'Medidas y presentación', ask: ['ancho', 'largo', 'alto', 'medida', 'medidas', 'rollo', 'dimensiones', 'tamano', 'presentacion', 'presentaciones', 'viene', 'gramos', 'mililitros', 'capacidad', 'incluye', 'incluido', 'incluida', 'incluidos', 'incluidas', 'cortes'], search: ['medidas', 'ancho', 'largo'], line: ['ancho', 'largo', 'medida', 'mts', ' cm', ' x ', 'rollo', 'presentacion', 'viene en'], evidence: /\d[\d.,]*\s*(?:x|por)\s*\d|\d[\d.,]*\s*(?:mts?|metros|cm|mm|ml|cc|gr|kg)\b/i },
   { key: 'envios', label: 'Envíos y retiro', ask: ['envio', 'envios', 'envian', 'mandan', 'llegaria', 'llega', 'llegar', 'llegan', 'retiro', 'retirar', 'retira', 'flete', 'correo', 'domicilio', 'local'], search: ['envio', 'retiro'], line: ['envio', 'envios', 'retir', 'llega', 'flex', 'correo', 'local', 'domicilio'] },
   { key: 'color', label: 'Colores', ask: ['color', 'colores', 'blanco', 'negro', 'gris', 'rojo', 'transparente', 'pigmento', 'pigmentos', 'tenir', 'colorear'], search: ['color', 'colores', 'pigmento'], line: ['color', 'pigment', 'blanco', 'transparente', 'negro', 'gris', 'tonos'] },
   { key: 'fuego', label: 'Fuego e inflamabilidad', ask: ['ignifuga', 'ignifugo', 'ignifugas', 'fuego', 'llama', 'llamas', 'inflamable', 'incendio', 'quema', 'autoextinguible'], search: ['ignifuga', 'llama', 'fuego'], line: ['llama', 'ignif', 'fuego', 'autoextingu', 'inflamable', 'incendio'] },
@@ -39,6 +39,14 @@ const SAYINGS = [
   [/\b(es toxic[oa]|apto (para )?alimentos?|para (el )?mate|tablas? de picar|contacto con comida)\b/g, 'alimentos'],
   [/\b(cuanto aguanta|aguanta el calor|soporta (el )?calor|al sol)\b/g, 'temperatura'],
   [/\bembase\b/g, 'envase'],
+  // 6/12 (examen con preguntas reales de ML): lo que se entendía mal.
+  [/\bapto (para )?(alimentacion|uso alimenticio|alimenticio)\b/g, 'alimentos'],
+  [/\b(le |me )?(entra|entran|cabe|caben)\b/g, 'capacidad medida'],
+  [/\b\d+(?:[.,]\d+)?\s*(?:metros?|mts?|mtrs?|cm)\s+de\s+(largo|ancho)\b/g, 'medida $1'],
+  [/\b\d+(?:[.,]\d+)?\s*(?:metros?|mts?|mtrs?|cm)\s*x\s*\d+(?:[.,]\d+)?\s*(?:metros?|mts?|mtrs?|cm)?/g, 'medidas'],
+  [/\b(darle (un )?color|colorearl[ao]|tenirl[ao])\b/g, 'color pigmento'],
+  [/\bque no (pase|trasmita|transmita) el (frio|calor)\b/g, 'aislar'],
+  [/\bse puede (fijar|pegar|usar)\b/g, 'sirve para $1'],
 ];
 
 export function understand(query) {
@@ -200,7 +208,27 @@ export function listingContext(item = {}, { maxDescription = 1500, maxAttributes
   return lines.length > 1 ? lines.join('\n') : '';
 }
 
-export function buildAiContext({ intent = null, facts = [], team = null, result = null, mlRows = [], taught = [], listing = '' } = {}) {
+// 6/12: «Preguntas parecidas» eran las 6 PRIMERAS filas (en el examen, las más viejas de la publicación), no las parecidas: muchas
+// «sin dato» tenían la respuesta en otra pregunta de la misma publicación que nunca llegaba a la IA. Ahora se ordenan por palabras en
+// común con la pregunta (+ mismo tema, + misma publicación antes que la familia) y van las que más se parecen.
+export function rankRows(rows = [], query = '', intent = null, { max = 8 } = {}) {
+  const list = (rows || []).filter((row) => row?.kind === 'pregunta');
+  if (!query) return list.slice(0, max);
+  const words = new Set(productWords(query, null).filter((word) => !/^\d+$/.test(word)));
+  const scored = list.map((row, index) => {
+    const asked = String(row.body || '').replace(/^(\[[^\]]*\]\s*)?Pregunta: /, '').split('\nRespuesta: ')[0];
+    const theirs = productWords(asked, null);
+    // Misma raíz cuenta («alimentacion» ~ «alimenticio», «boquilla» ~ «boquillas»).
+    const stem = (word) => word.slice(0, word.length > 6 ? 6 : 5);
+    let score = [...words].filter((word) => theirs.some((other) => other === word || (word.length > 4 && other.length > 4 && stem(other) === stem(word)))).length;
+    if (intent && detectIntent(asked)?.key === intent.key) score += 2;
+    if (/^\[Otra publicaci/.test(String(row.body || ''))) score -= 0.5;
+    return { row, score, index };
+  });
+  return scored.sort((a, b) => b.score - a.score || a.index - b.index).slice(0, max).map((entry) => entry.row);
+}
+
+export function buildAiContext({ intent = null, facts = [], team = null, result = null, mlRows = [], taught = [], listing = '', query = '' } = {}) {
   const lines = [];
   if (intent) lines.push(`Tema detectado: ${intent.label}`);
   // 21/11: lo que aprendió solo el entrenamiento intensivo (created_by_email 'ia-entrenamiento') va aparte: sale de respuestas
@@ -220,7 +248,7 @@ export function buildAiContext({ intent = null, facts = [], team = null, result 
     if (!items?.length) continue;
     lines.push(`[${key}]`, ...items.slice(0, 4).map((item) => `- ${item.title}${item.subtitle ? ` (${item.subtitle})` : ''}: ${String(item.snippet || item.text || '').replace(/\s+/g, ' ').slice(0, 400)}`));
   }
-  const answers = (mlRows || []).filter((row) => row.kind === 'pregunta').slice(0, 6)
+  const answers = (query ? rankRows(mlRows, query, intent) : (mlRows || []).filter((row) => row.kind === 'pregunta').slice(0, 6))
     .map((row) => { const [question, answer] = String(row.body || '').replace(/^Pregunta: /, '').split('\nRespuesta: '); return `- P: ${question.slice(0, 200)} | R: ${cleanAnswer(answer || '').slice(0, 300)}`; });
   if (answers.length) lines.push('Preguntas parecidas respondidas en Mercado Libre:', ...answers);
   return lines.join('\n');

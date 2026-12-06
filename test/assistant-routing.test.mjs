@@ -75,3 +75,22 @@ test('número de comprobante escrito en la pregunta (26/10)', async () => {
   assert.deepEqual(invoiceNumbersOf('cuándo compró Thorne'), []);
   assert.match(invoiceLine({ fecha: '2026-10-13', tipo: 'FCA', numero: '0006-00011425', company: 'POLIPLAST', cliente: 'THORNE SRL', total: 114671.7 }), /13\/10\/2026 · FCA 0006-00011425 · POLIPLAST · THORNE SRL/);
 });
+
+// Examen del 30/11 (80 preguntas reales de Mercado Libre): temas que se entendían mal.
+test('asistente: tema de las preguntas reales del examen del 30/11', () => {
+  const cases = [
+    ['Es apto alimentación', 'alimentos'],
+    ['Le entra la bolsa de 15kg del perro pero sin pasar la comida?', 'medidas'],
+    ['Hola, podria ser de 10 metros de largo?', 'medidas'],
+    ['Necesito que venga sin cortes de 150cm x120cm', 'medidas'],
+    ['Hola existe forma de darle un color a la mezcla final.?', 'color'],
+    ['Ya viene con la boquilla incluida para usar con latex interior?', 'medidas'],
+    ['Para un deck de 5 x 5 que está suspendido a 60 cm del suelo y lo quiero aislar desde abajo para que no trasmita el frio.', 'usos'],
+    ['Hola,se puede fijar con en producto Fijaciones de Suprabon,es para una heladera "pozo de frio" de una embarcación', 'usos'],
+    ['Necesito una resina para domes pero que tenga cierta flexibilidad ustedes venden?', 'usos'],
+    ['Hola buenas tardes necesito comprar solamente 6 tarros y el limpiador. Me pasas el link?', 'aplicacion'],
+  ];
+  for (const [query, key] of cases) assert.equal(detectIntent(query)?.key, key, query);
+  // «necesito» solo ya no es una pregunta de rendimiento; «cuántos kilos necesito para 20 m2» sí.
+  assert.equal(detectIntent('cuantos kilos necesito para 20 m2')?.key, 'rendimiento');
+});

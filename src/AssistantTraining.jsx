@@ -143,7 +143,7 @@ export function AssistantTraining({ supabase }) {
     let fatal = false;
     async function work(row) {
       const question = trainingQuestion(row);
-      const siblings = questions.filter((other) => other.item_id === row.item_id).slice(0, 40);
+      const siblings = questions.filter((other) => other.item_id === row.item_id).slice(-200);
       const family = familySiblings(row, questions, titles);
       const { team, context } = trainingContext(row, siblings, { guides, taught: matchTaught(taught, question), listing: listings[row.item_id] || null, family });
       const reply = await askAi(supabase, { question, context }).catch(() => ({ ok: false, reason: "red" }));

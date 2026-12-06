@@ -19,6 +19,6 @@ export async function loadReplyKnowledge(supabase, text, { today, loadPrices = n
   // Las reglas de la empresa ya van en el prompt; acá solo lo enseñado sobre el tema.
   const taught = matchTaught(taughtAll.filter((entry) => entry.product !== 'regla'), query);
   const team = intent ? teamAnswer(mlRows, intent) : null;
-  const joined = [pricesContext(prices), buildAiContext({ intent, team, mlRows, taught })].filter(Boolean).join('\n');
+  const joined = [pricesContext(prices), buildAiContext({ intent, team, mlRows, taught, query })].filter(Boolean).join('\n');
   return withSources ? { text: joined, taught: (taught || []).filter((entry) => entry?.id).map(({ id, question, product, answer, created_by_email: by }) => ({ id, question, product, answer, by })) } : joined;
 }

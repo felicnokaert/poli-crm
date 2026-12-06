@@ -540,8 +540,40 @@ export function publicosSection(publicos) {
 
 // --- Poli ---
 
-const METRIC_ASK = /\b(c[oó]mo (venimos|vamos|estamos)|m[eé]tric|kpi|indicador|ticket (medio|promedio)|conversi[oó]n|tacos|dso|d[ií]as de cobro|rotaci[oó]n|quiebre|p[uú]blico objetivo|qui[eé]n (nos )?compra|a qui[eé]n le vendemos|cliente ideal|facturaci[oó]n (del|de este) mes|clientes activos|frecuencia de compra)/;
+const METRIC_ASK = /\b(c[oó]mo (venimos|vamos|estamos|viene)|m[eé]tric|kpi|indicador|ticket (medio|promedio)|conversi[oó]n|tacos|dso|d[ií]as de cobro|rotaci[oó]n|quiebre|p[uú]blico objetivo|qui[eé]n (nos )?compra|a qui[eé]n le vendemos|cliente ideal|facturaci[oó]n (del|de este) mes|clientes activos|frecuencia de compra|cuanto (nos )?deben|nos deben|deuda (total|vencida)|deudores|por revisar|cumplimiento|objetivo del mes|d[ií]as de stock|clientes perdidos|cuanto vendimos|vendimos en (mercado ?libre|ml)|visitas de (mercado ?libre|ml)|reputaci[oó]n|pedidos de (shopify|la tienda))/;
 export const asksMetrics = (question = '') => METRIC_ASK.test(norm(question));
+
+// 06/12 (pulido de Poli): cada grupo de métricas con los módulos que lo ven (alcanza con uno). Todas están en
+// Academia → Métricas del negocio; además las ve quien tiene la pantalla de ese tema (ej. Administrativo, sin Academia,
+// ve las de cobranzas porque tiene Cobros). Expedición (sin Academia) no recibe las de ventas ni las de finanzas.
+export const METRIC_GROUP_MODULES = {
+  ventas: ['academy', 'sales', 'gerencia'],
+  canales: ['academy', 'mercadolibre', 'shopify'],
+  marketing: ['academy', 'mercadolibre'],
+  finanzas: ['academy', 'facturacion', 'recibos', 'gerencia'],
+  cobranzas: ['academy', 'recibos', 'facturacion'],
+  compras: ['academy', 'stock', 'compras'],
+  produccion: ['academy', 'entregas', 'produccion'],
+  coach: ['academy', 'tasks'],
+  sistemas: ['academy', 'settings'],
+};
+
+/** Lo mismo que metricsContext, partido por grupo con su módulo, para que el servidor recorte según quién pregunta. */
+export function metricsParts({ metricas = null, publicos = null, question = '' } = {}) {
+  if (!metricas && !publicos) return [];
+  const head = 'MÉTRICAS DEL NEGOCIO (valores de hoy calculados por la app; nombrá período y fuente; si dice «sin dato», decí qué falta)';
+  const at = metricas?.at ? ` · calculado el ${String(metricas.at).slice(0, 16).replace('T', ' ')}` : '';
+  const values = metricas?.values || {};
+  const parts = [];
+  for (const [group, def] of Object.entries(KPI_GROUPS)) {
+    if (PRIVATE_GROUPS.has(group) || !values[group]) continue;
+    parts.push({ module: METRIC_GROUP_MODULES[group] || ['academy'], text: `${head}${at} · ${def.name}: ${def.kpis.map((kpi) => `${kpi.nombre} = ${values[group][kpi.id]?.texto || 'sin dato'} (se ve en ${kpi.donde})`).join('; ')}` });
+  }
+  if (publicos?.lines?.length && /p[uú]blico|qui[eé]n (nos )?compra|le vendemos|cliente ideal|l[ií]nea|resinplast|penosil|purmac|imperpur|rapyp|hogar|poliuretano|carrozad/.test(norm(question))) {
+    parts.push({ module: ['academy', 'sales', 'gerencia'], text: ['PÚBLICO OBJETIVO POR LÍNEA:', ...publicos.lines.map((line) => `- ${publicoText(line)}`)].join('\n') });
+  }
+  return parts;
+}
 
 /** Contexto para Poli: el árbol con los valores de hoy (sin RRHH) y el público de cada línea. */
 export function metricsContext({ metricas = null, publicos = null, question = '' } = {}) {

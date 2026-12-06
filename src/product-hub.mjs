@@ -336,7 +336,8 @@ export function filterHub(rows, { filter = 'todos', query = '' } = {}) {
 }
 
 // Para el asistente: la ficha de los productos que nombra la pregunta (por SKU o por palabras del nombre).
-export const asksProductHub = (query) => /\b(conviene|convendria|donde vender|en que canal|cuotas|premium|clasica|un pago|por fuera|tendencia|en alza|precio raro|que producto|sku)\b/.test(plain(query)) || /\b[A-Z0-9]{2,}-[A-Z0-9.\-]+\b/.test(String(query || ''));
+// 06/12: el SKU también en minúscula («precio del re-608-1»), siempre con una letra al principio y algún número.
+export const asksProductHub = (query) => /\b(conviene|convendria|donde vender|en que canal|cuotas|premium|clasica|un pago|por fuera|tendencia|en alza|precio raro|que producto|sku)\b/.test(plain(query)) || /\b[A-Z0-9]{2,}-[A-Z0-9.\-]+\b/.test(String(query || '')) || /\b[a-z][a-z0-9]{0,6}-[a-z0-9.\-]*\d/.test(plain(query));
 
 export function findInHub(rows, query, { max = 3 } = {}) {
   const raw = String(query || '');

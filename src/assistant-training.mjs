@@ -16,6 +16,20 @@ function shuffle(list, seed) {
   return copy;
 }
 
+// 6/12: preguntas que no miden lo que sabe el asistente: la respuesta real depende del momento (stock, precio, costo de envío,
+// un link de compra) o la pregunta es una continuación sin contexto («1 metro aproximadamente»). La IA no puede ni debe
+// saberlo: en el examen bajaban el puntaje sin enseñar nada.
+const TIME_BOUND = /\$\s*\d|\b(sin stock|no (tenemos|hay|contamos con) stock|no tenemos (en )?stock|stock disponible|nos ingresa|ingresa(n)? (la|el|en)|semana (pr[oó]xima|que viene)|el (costo|valor) (del|de) env[ií]o|env[ií]o (te )?(sale|cuesta|tiene un costo)|aproximadamente \$)/i;
+export function examinable(row = {}) {
+  const question = String(row.question || '').replace(/\s+/g, ' ').trim();
+  const answer = String(row.answer || '');
+  if (TIME_BOUND.test(answer)) return false;
+  const plainAnswer = answer.replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
+  if (/https?:\/\//.test(answer) && plainAnswer.length < 90) return false; // la respuesta es casi solo un link
+  if (/^\d/.test(question) && question.split(' ').length <= 4) return false; // continuación de otra pregunta
+  return true;
+}
+
 // Preguntas con un tema reconocible (rendimiento, tiempos, mezcla…), una por publicación, de publicaciones
 // con 3 o más preguntas (ahí hay respuesta del equipo para comparar).
 export function pickQuestions(questions = [], titles = {}, { count = 10, seed = Date.now() } = {}) {
@@ -25,7 +39,7 @@ export function pickQuestions(questions = [], titles = {}, { count = 10, seed = 
     perItem.set(row.item_id, (perItem.get(row.item_id) || 0) + 1);
   }
   const candidates = shuffle(questions.filter((row) => row?.item_id && perItem.get(row.item_id) >= 3 && String(row.answer || '').trim()
-    && detectIntent(row.question)), seed);
+    && detectIntent(row.question) && examinable(row)), seed);
   const used = new Set();
   const picked = [];
   for (const row of candidates) {
@@ -62,7 +76,7 @@ export function trainingContext(row, siblings = [], { guides = [], taught = [], 
   const intent = row.intent || detectIntent(row.question);
   const team = intent ? teamAnswer(others, intent) : null;
   const facts = intent ? guideFacts(guides, `${row.title} ${row.question}`, intent) : [];
-  return { team, context: buildAiContext({ intent, facts, team, mlRows: others, taught, listing: listing ? listingContext(listing) : '' }) };
+  return { team, context: buildAiContext({ intent, facts, team, mlRows: others, taught, listing: listing ? listingContext(listing) : '', query: row.question }) };
 }
 
 export const realAnswer = (row) => cleanAnswer(row.answer || '') || String(row.answer || '');

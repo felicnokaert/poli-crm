@@ -338,7 +338,7 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
   if (screen === "historial") return (
     <div className="quote-builder content-stack">
       <div className="quote-top">
-        <h2>Presupuestos</h2>
+        <h2 className="quote-top-title">Mis presupuestos</h2>
         <span className="quote-top-actions">
           <button type="button" className="primary" onClick={startNew}><Plus size={16} /> Nuevo presupuesto</button>
           <button type="button" className="secondary" onClick={() => { setObraEntry(null); setScreen("obra"); }} title="Obras de poliurea o espuma, carrozados y frigoríficos de Imperpur: materiales, mano de obra, traslado y margen"><Plus size={16} /> Presupuesto de obra</button>

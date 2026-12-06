@@ -61,7 +61,7 @@ export function ImprovementCenter({ supabase, session = null, isAdmin, onOpen })
       readAll(() => supabase.from("ml_items").select(ML_COLUMNS).order("id")),
       optional(readAll(() => supabase.from("ml_item_health").select("id,quality_level,quality_score,px_color").order("id"))),
       optional(readAll(() => supabase.from("shopify_products").select("*").order("id"))),
-      optional(readAll(() => supabase.from("shopify_variants").select("id,product_id,sku,price,inventory_quantity").order("id"))),
+      optional(readAll(() => supabase.from("shopify_variants").select("id,product_id,sku,price,inventory_quantity,inventory_policy,weight_grams").order("id"))),
       optional(readAll(() => supabase.from("improvement_snapshots").select("*").gte("day", since).order("day"))),
     ])
       .then(([items, health, products, variants, history]) => { if (alive) setState({ status: "ready", items, health, products, variants, history }); })

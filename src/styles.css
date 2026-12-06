@@ -4401,6 +4401,10 @@ a.cobros-link { text-decoration: none; }
 .ml-q-suggestion-text { margin: 0; font-size: var(--fs-base); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ml-q-suggestion-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .ml-q-suggestion-actions button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
+.ml-q-wrong-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ml-q-taught ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.ml-q-taught li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.ml-q-taught li > span { flex: 1 1 220px; min-width: 0; }
 .ml-qh-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 4px 0 12px; }
 .ml-qh-filters label { display: grid; gap: 4px; font-size: var(--fs-xs); font-weight: 700; color: var(--color-text-muted); min-width: 0; }
 .ml-qh-filters select, .ml-qh-filters input { min-height: 40px; width: 100%; box-sizing: border-box; padding: 6px 9px; border: 1px solid var(--color-border-input); border-radius: var(--radius-md); background: var(--color-input-bg); color: inherit; font: inherit; font-size: var(--fs-sm); font-weight: 400; }

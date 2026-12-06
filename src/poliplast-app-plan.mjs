@@ -20,8 +20,6 @@ export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-de
   'rrhh.fichero',
   // 4/12: Ventas → Mostrador dejó de ser pestaña (es su propia entrada del menú, src/mostrador-nav.mjs) y Comisiones
   // salió de Ventas. La base sigue mirando module_access 'sales.mostrador' (puede_usar_mostrador): no se borra.
-  // 03/12: Mercado Libre → RADAR (oportunidades). De fábrica: administradores, Gerencia y Comercial (OPT_IN_ROLES).
-  'mercadolibre.radar',
   // 04/12: Mercado Libre → Preguntas (responder desde la app). De fábrica: administradores y Comercial (Brenda).
   'mercadolibre.preguntas',
   // 03/12: RADAR → Venta directa (lee la facturación de toda la empresa). De fábrica: Gerencia y Jefe de ventas.
@@ -34,8 +32,6 @@ export const OPT_IN_ROLES = {
   'etiquetas.historico': ['deposito', 'gerencia'], 'etiquetas.reclamos': ['gerencia', 'deposito'],
   // 03/12: Stock → Clasificar (antes «administradores y Jefe de depósito» en el código): ahora es un permiso.
   'stock.clasificar': ['deposito'],
-  // 03/12 (Felipe): RADAR lo ven Gerencia y el perfil Comercial (Brenda maneja Mercado Libre); al resto se le tilda.
-  'mercadolibre.radar': ['gerencia', 'comercial'],
   'mercadolibre.preguntas': ['comercial'],
   // 03/12 (RADAR unificado): la venta directa la traen Gerencia y Jefe de ventas; a un comercial se le tilda.
   'radar.directa': ['gerencia', 'jefe_ventas'],

@@ -6,9 +6,10 @@ import { asksPrice, pricesContext, priceWords } from './assistant-prices.mjs';
 
 const safe = async (promise, fallback) => { try { return await promise; } catch { return fallback; } };
 
-export async function loadReplyKnowledge(supabase, text, { today, loadPrices = null } = {}) {
+// 6/12: con `withSources` devuelve { text, taught } (las filas enseñadas que se usaron, para poder borrarlas si están mal).
+export async function loadReplyKnowledge(supabase, text, { today, loadPrices = null, withSources = false } = {}) {
   const query = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
-  if (!query || !supabase) return '';
+  if (!query || !supabase) return withSources ? { text: '', taught: [] } : '';
   const intent = detectIntent(query);
   const [mlRows, taughtAll, prices] = await Promise.all([
     intent && supabase.rpc ? safe(supabase.rpc('search_ml_knowledge', { q: mlQuery(query, intent), max_rows: 40 }).then(({ data, error }) => (error ? [] : data || [])), []) : [],
@@ -18,5 +19,6 @@ export async function loadReplyKnowledge(supabase, text, { today, loadPrices = n
   // Las reglas de la empresa ya van en el prompt; acá solo lo enseñado sobre el tema.
   const taught = matchTaught(taughtAll.filter((entry) => entry.product !== 'regla'), query);
   const team = intent ? teamAnswer(mlRows, intent) : null;
-  return [pricesContext(prices), buildAiContext({ intent, team, mlRows, taught })].filter(Boolean).join('\n');
+  const joined = [pricesContext(prices), buildAiContext({ intent, team, mlRows, taught })].filter(Boolean).join('\n');
+  return withSources ? { text: joined, taught: (taught || []).filter((entry) => entry?.id).map(({ id, question, product, answer, created_by_email: by }) => ({ id, question, product, answer, by })) } : joined;
 }

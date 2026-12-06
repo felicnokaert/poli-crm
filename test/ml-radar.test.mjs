@@ -94,22 +94,15 @@ test('RADAR: cada oportunidad trae su canal (hoy Mercado Libre) y se puede filtr
   assert.equal(filterRadar(radar.rows, { canal: 'ml' }).length, radar.rows.length);
 });
 
-test('RADAR: pestaña propia de Mercado Libre (mercadolibre.radar) para administradores, Gerencia y Comercial; el resto con tilde', async () => {
+test('RADAR: ya no es pestaña de Mercado Libre (6/12, aparecía dos veces); queda el módulo RADAR con su canal ML', async () => {
   const { ML_SECTIONS, ML_TABS } = await import('../src/screen-tabs.mjs');
-  const { accessAllows, childKey } = await import('../src/team-access.mjs');
   const { GERENCIA_KEYS, SUBMODULES, OPT_IN } = await import('../src/poliplast-app-plan.mjs');
-  assert.deepEqual(ML_SECTIONS.find((section) => section.key === 'radar'), { key: 'radar', label: 'RADAR', leaves: ['radar'], permission: 'radar' });
-  assert.ok(!ML_SECTIONS.find((section) => section.key === 'mercado').leaves.includes('radar'));
-  assert.ok(ML_TABS.some((tab) => tab.id === 'radar' && tab.label === 'RADAR'));
-  assert.equal(childKey('mercadolibre', 'RADAR'), 'mercadolibre.radar');
-  assert.ok(OPT_IN.has('mercadolibre.radar'));
-  const sees = (role, overrides = {}) => accessAllows({ role, overrides }, 'mercadolibre', 'RADAR');
-  assert.equal(sees('admin'), true);
-  assert.equal(sees('gerencia'), true);
-  assert.equal(sees('comercial'), true);
-  assert.equal(sees('jefe_ventas'), false);
-  assert.equal(sees('jefe_ventas', { 'mercadolibre.radar': true }), true);
-  assert.equal(sees('comercial', { 'mercadolibre.radar': false }), false);
+  assert.ok(!ML_SECTIONS.some((section) => section.key === 'radar' || section.leaves.includes('radar')));
+  assert.ok(!ML_TABS.some((tab) => tab.id === 'radar'));
+  assert.ok(!OPT_IN.has('mercadolibre.radar'));
+  assert.ok(!(SUBMODULES.mercadolibre || []).includes('RADAR'));
+  const { RADAR_TABS } = await import('../src/screen-tabs.mjs');
+  assert.ok(RADAR_TABS.some((tab) => tab.id === 'ml'), 'el módulo RADAR sigue con su canal Mercado Libre');
   // Gerencia ya no tiene la pestaña «Radar ML».
   assert.ok(!GERENCIA_KEYS.includes('gerencia.radar-ml'));
   assert.ok(!SUBMODULES.gerencia.includes('Radar ML'));

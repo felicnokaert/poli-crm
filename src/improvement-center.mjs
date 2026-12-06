@@ -21,10 +21,20 @@ const ML_WHY = {
   'sin-ventas': 'Activa y nunca vendió: revisar título, precio o fotos.',
   'visitas-sin-ventas': 'Muchas visitas y nunca vendió: algo del precio o de la ficha frena la compra.',
   'calidad-ml': 'Nivel de calidad menor a Profesional según Mercado Libre.',
-  'experiencia-compra': 'La experiencia de compra está en rojo, naranja o amarillo.',
+  'experiencia-compra': 'La experiencia de compra está en rojo, naranja o amarillo por reclamos o demoras de ESTA publicación.',
+  'experiencia-categoria': 'Mercado Libre no tiene datos de la publicación y la calcula con los reclamos y demoras de toda la categoría: no se arregla editándola (no cuenta para el % limpio).',
 };
 
 const PX_BAD = new Set(['red', 'orange', 'yellow']);
+
+// 6/12 (meta de Felipe «50 % limpio en ML»): 300 de las 309 publicaciones con experiencia de compra en naranja/rojo la
+// tienen POR LA CATEGORÍA: Mercado Libre dice «Como no tenemos suficiente información, lo calculamos a partir de tus
+// ventas de productos en la misma categoría». Eso no se arregla tocando la publicación (son reclamos y demoras de toda la
+// categoría), así que se sigue mostrando como dato pero NO cuenta para el % limpio. La propia (con datos de la
+// publicación) sí cuenta. px_reason sale de raw_px (lo pide la pantalla con PX_REASON_SELECT).
+export const PX_REASON_SELECT = 'px_reason:raw_px->reasoning->subtitles->0->>text';
+export const pxFromCategory = (h) => /no tenemos suficiente informaci/i.test(String(h?.px_reason || ''));
+const pxBad = (h) => Boolean(h) && PX_BAD.has(String(h.px_color || '').toLowerCase());
 
 // Entradas de Mercado Libre: sobre las publicaciones activas.
 export function mlEntries(items = [], health = []) {
@@ -34,12 +44,13 @@ export function mlEntries(items = [], health = []) {
   const checked = active.filter((item) => byId.has(String(item.id)));
   if (checked.length) {
     entries.push({ channel: 'ml', key: 'calidad-ml', label: 'Calidad menor a Profesional', count: checked.filter((item) => lowQuality(byId.get(String(item.id)))).length, total: checked.length, why: ML_WHY['calidad-ml'], clean: true, partial: checked.length < active.length });
-    entries.push({ channel: 'ml', key: 'experiencia-compra', label: 'Experiencia de compra con problemas', count: checked.filter((item) => PX_BAD.has(String(byId.get(String(item.id)).px_color || '').toLowerCase())).length, total: checked.length, why: ML_WHY['experiencia-compra'], clean: true, partial: checked.length < active.length });
+    entries.push({ channel: 'ml', key: 'experiencia-compra', label: 'Experiencia de compra con problemas', count: checked.filter((item) => { const h = byId.get(String(item.id)); return pxBad(h) && !pxFromCategory(h); }).length, total: checked.length, why: ML_WHY['experiencia-compra'], clean: true, partial: checked.length < active.length });
+    entries.push({ channel: 'ml', key: 'experiencia-categoria', label: 'Experiencia de compra baja por la categoría', count: checked.filter((item) => { const h = byId.get(String(item.id)); return pxBad(h) && pxFromCategory(h); }).length, total: checked.length, why: ML_WHY['experiencia-categoria'], clean: false, partial: checked.length < active.length });
   }
   const accionables = ML_ISSUES.filter(([key]) => ML_CLEAN.has(key)).map(([, , test]) => test);
   const sucia = (item) => {
     const h = byId.get(String(item.id));
-    return accionables.some((test) => test(item)) || Boolean(h && (lowQuality(h) || PX_BAD.has(String(h.px_color || '').toLowerCase())));
+    return accionables.some((test) => test(item)) || Boolean(h && (lowQuality(h) || (pxBad(h) && !pxFromCategory(h))));
   };
   return { entries, total: active.length, clean: active.filter((item) => !sucia(item)).length };
 }

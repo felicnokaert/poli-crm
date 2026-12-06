@@ -190,7 +190,6 @@ export const SCREEN_HELP = {
       'Preguntas (responder)': T('Las preguntas sin responder de todas las cuentas, con «Sugerir respuesta» y «Responder» (en pantalla: «Preguntas»).', 'Contestar rápido desde un solo lugar.', ['Tocá «Sugerir respuesta» y revisala.', '«Responder» la manda a Mercado Libre.'], { quien: 'De fábrica administradores y Comercial; a otros se les tilda.' }),
       'Publicaciones (todas, lo que preguntan, Full y SKU)': T('Todas las publicaciones con estado, visitas, stock y clip; «Lo que preguntan»; Full y el orden de los SKU (en pantalla: «Publicaciones» y «SKU»).', 'Encontrar publicaciones con problemas y ordenar los SKU.', ['Filtrá por estado o problema.', 'En SKU descargá la hoja para corregir en ML.']),
       'Mercado (competencia y tendencias)': T('Catálogo: quién gana cada producto y Tendencias de búsqueda de nuestras categorías (en pantalla: «Mercado»).', 'Saber contra quién competimos y qué busca la gente.', ['En Catálogo tocá «Comparar» para ver las ofertas.', 'En Tendencias, lo naranja es lo que no cubrimos.']),
-      RADAR: T('Las oportunidades del RADAR solo de Mercado Libre.', 'Ver qué conviene hacer primero en ML.', ['Tocá «Resolver».'], { quien: 'De fábrica administradores, Gerencia y Comercial.' }),
       Publicidad: T('Campañas de Product Ads, inversión de 30 días y TACoS (en pantalla: «Publicidad»).', 'Saber si la publicidad rinde.', ['«Actualizar inversión (TACoS)».', 'Mirá las campañas contra su objetivo.'], { quien: 'Oculto de fábrica: Felipe y a quien se lo tilde.' }),
     },
   },

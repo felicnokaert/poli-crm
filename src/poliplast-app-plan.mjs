@@ -118,9 +118,10 @@ export const ROLES = [
   },
   {
     id: 'deposito', label: 'Jefe de depósito',
-    // 02/12: Gerencia solo con la pestaña Reclamos (el resto de Gerencia arranca apagado, ver OPT_IN).
     // 02/12 (testeo por perfil): + Depósito 3D (lo arma y mueve el depósito; el stock no se edita).
-    modules: ['dashboard', 'gerencia', 'stock', 'deposito3d', 'tambores', 'expresos', 'entregas', 'etiquetas', 'conteo', 'dosificado', 'tasks', 'academy', 'settings', 'pdf'],
+    // 06/12 (QA por perfil): sin «gerencia»: desde que Reclamos salió de Gerencia (4/12) no le quedaba ninguna pestaña y
+    // el menú mostraba «Tablero de gerencia» vacío. Si Felipe quiere darle una pestaña, la tilda en «Qué ve».
+    modules: ['dashboard', 'stock', 'deposito3d', 'tambores', 'expresos', 'entregas', 'etiquetas', 'conteo', 'dosificado', 'tasks', 'academy', 'settings', 'pdf'],
   },
   {
     id: 'expedicion', label: 'Expedición',

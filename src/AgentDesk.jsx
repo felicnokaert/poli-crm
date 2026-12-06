@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, ChevronRight, Lightbulb, MessageCircleQuestion, Play, Plus, X } from "lucide-react";
-import { DESK_AGENTS, AGENT_BY_ID, RRHH_OWNER, agentSummary, arenaHistory, canSeeAgent, dailyQuestions, deskBoard, groupTitle, isMissingTable } from "./agent-desk.mjs";
+import { DESK_AGENTS, AGENT_BY_ID, RRHH_OWNER, agentSummary, arenaHistory, canSeeAgent, dailyQuestions, groupTitle, isMissingTable } from "./agent-desk.mjs";
 import { fichaText, formatUsd } from "./poli.mjs";
 import { CHECK_LABELS } from "./close-checks.mjs";
 import { arToday } from "./ar-date.mjs";
 import { adminFetch } from "./admin-api.mjs";
 import { MesaChica } from "./MesaChica.jsx";
 import { addIdeaToAutomations, approvedIdeas } from "./mesa-ideas.mjs";
+import { ARCHIVED_BY, EN_ESTUDIO } from "./mesa-chica.mjs";
+import { BANK_PER_DAY, KINDS, STATES, areaOptions, forYouToday, restList, stateOf } from "./mesa-hoy.mjs";
 
 const SKIP_KEY = "poliplast-agent-skip";
 function readSkips(today) {
@@ -16,10 +18,24 @@ function writeSkips(today, ids) {
   try { localStorage.setItem(SKIP_KEY, JSON.stringify({ day: today, ids })); } catch { /* sin almacenamiento */ }
 }
 const shortDate = (iso) => (iso ? new Date(iso).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" }) : "");
+const colorOf = (id) => AGENT_BY_ID[id]?.color || "#6b7280";
+const nameOf = (id) => AGENT_BY_ID[id]?.name || id;
 
-// Tareas → Automatizaciones → Mesa de agentes (solo administradores). Cada agente propone y pregunta; una persona decide.
-// 07/12: automations/onAutomationsChange = la matriz de Automatizaciones (data.automations del espacio de Felipe): las
-// ideas aprobadas del área Imaginación e ideas se suman desde acá (en el navegador; el servidor no toca ese espacio).
+// Partes de «Todo lo demás» (una sola barra, «Vista de la mesa»).
+const MORE_TABS = [
+  { id: "lista", label: "Todo lo que proponen" },
+  { id: "acta", label: "Acta del CEO" },
+  { id: "agentes", label: "Los agentes" },
+  { id: "poli", label: "Consultas a Poli" },
+  { id: "ajustes", label: "Ajustes" },
+];
+const LIST_PAGE = 40;
+
+// Tareas → Automatizaciones → Mesa de agentes (solo administradores). 6/12 (Felipe: «lo unificaría todo, es larguísimo;
+// que me pregunten solo lo necesario»): UNA sola vista. Arriba «Para vos hoy» (como mucho 5: preguntas que solo Felipe
+// puede contestar y decisiones que piden su OK, con como mucho 3 preguntas, ordenadas por impacto). Todo lo demás
+// (en estudio, ideas, controles del Tesorero, historial, acta, agentes, consultas a Poli y ajustes) queda plegado abajo.
+// automations/onAutomationsChange = la matriz de Automatizaciones: las ideas aprobadas se suman desde acá.
 export function AgentDesk({ supabase, automations = null, onAutomationsChange = null }) {
   const today = arToday();
   const [items, setItems] = useState([]);
@@ -28,16 +44,16 @@ export function AgentDesk({ supabase, automations = null, onAutomationsChange = 
   const [state, setState] = useState(supabase ? "loading" : "offline");
   const [message, setMessage] = useState("");
   const [skips, setSkips] = useState(() => readSkips(today));
-  const [filterAgent, setFilterAgent] = useState("");
-  const [open, setOpen] = useState({});
   const [openAgent, setOpenAgent] = useState("");
   const [busy, setBusy] = useState(false);
-  const [view, setView] = useState(() => {
+  const [filters, setFilters] = useState({ area: "", kind: "", state: "", text: "" });
+  // Desde el Inicio («Prioridades del CEO») se abre directo el acta.
+  const [more, setMore] = useState(() => {
     try {
-      if (window.sessionStorage.getItem("poliplast-open-mesa") !== "1") return "propuestas";
+      if (window.sessionStorage.getItem("poliplast-open-mesa") !== "1") return "";
       window.sessionStorage.removeItem("poliplast-open-mesa");
-      return "chica";
-    } catch { return "propuestas"; }
+      return "acta";
+    } catch { return ""; }
   });
 
   const load = useCallback(async () => {
@@ -46,7 +62,7 @@ export function AgentDesk({ supabase, automations = null, onAutomationsChange = 
     setEmail(String(session?.session?.user?.email || "").toLowerCase());
     const since = new Date(Date.now() - 30 * 86400000).toISOString();
     const [itemsRes, profilesRes] = await Promise.all([
-      supabase.from("agent_items").select("*").or(`estado.eq.pendiente,creado.gte.${since},tipo.eq.pregunta`).order("creado", { ascending: false }).limit(800),
+      supabase.from("agent_items").select("*").or(`estado.eq.pendiente,estado.eq.${EN_ESTUDIO},creado.gte.${since},tipo.eq.pregunta`).order("creado", { ascending: false }).limit(900),
       supabase.from("agent_profiles").select("*"),
     ]);
     const error = itemsRes.error || profilesRes.error;
@@ -61,37 +77,59 @@ export function AgentDesk({ supabase, automations = null, onAutomationsChange = 
   const visible = useCallback((id) => canSeeAgent(id, email, rrhhReaders), [email, rrhhReaders]);
   const answered = useMemo(() => new Set(items.filter((item) => item.tipo === "pregunta" && item.estado === "respondido" && String(item.clave || "").startsWith("banco:")).map((item) => item.clave.slice(6))), [items]);
   const answeredToday = items.filter((item) => item.tipo === "pregunta" && item.estado === "respondido" && String(item.clave || "").startsWith("banco:") && String(item.resuelto_at || "").slice(0, 10) === today).length;
-  const questions = state === "ready" || state === "missing" || state === "offline" ? dailyQuestions({ today, answered, answeredToday, skipped: skips, visible }) : [];
-  const agentQuestions = items.filter((item) => item.tipo === "pregunta" && item.estado === "pendiente" && visible(item.agente));
-  const board = deskBoard(items.filter((item) => visible(item.agente)), { filterAgent });
+  const showBank = state === "ready" || state === "missing" || state === "offline";
+  const bank = showBank && answeredToday < BANK_PER_DAY ? dailyQuestions({ today, answered, answeredToday: 0, skipped: skips, perDay: 3, visible }) : [];
+  const forYou = forYouToday({ items, bank, today, visible });
+  const topIds = forYou.top.map((entry) => entry.item?.id).filter(Boolean);
+  const studyCount = items.filter((item) => visible(item.agente) && ["propuesta", "pregunta"].includes(item.tipo) && item.estado === EN_ESTUDIO).length;
+  const moreSummary = [
+    forYou.waiting.length ? `${forYou.waiting.length} más esperando` : "",
+    studyCount ? `${studyCount} en estudio` : "",
+    forYou.controls ? `${forYou.controls} controles` : "",
+    "acta del CEO, agentes y ajustes",
+  ].filter(Boolean).join(" · ");
   const canWrite = state === "ready";
 
-  async function resolve(rows, estado) {
-    if (!canWrite) return;
+  async function resolve(rows, estado, extra = {}) {
+    if (!canWrite || !rows.length) return;
     const ids = rows.map((row) => row.id);
     const at = new Date().toISOString();
-    setItems((current) => current.map((item) => (ids.includes(item.id) ? { ...item, estado, resuelto_por: email, resuelto_at: at } : item)));
-    const { error } = await supabase.from("agent_items").update({ estado, resuelto_por: email, resuelto_at: at }).in("id", ids);
+    setItems((current) => current.map((item) => (ids.includes(item.id) ? { ...item, estado, resuelto_por: extra.resuelto_por || email, resuelto_at: at, ...(extra.respuesta ? { respuesta: extra.respuesta } : {}), ...(extra.datos ? { datos: { ...(item.datos || {}), ...extra.datos } } : {}) } : item)));
+    const patch = { estado, resuelto_por: extra.resuelto_por || email, resuelto_at: at, ...(extra.respuesta ? { respuesta: extra.respuesta } : {}) };
+    let error = null;
+    if (extra.datos) {
+      for (const row of rows) {
+        const result = await supabase.from("agent_items").update({ ...patch, datos: { ...(row.datos || {}), ...extra.datos } }).eq("id", row.id);
+        error = error || result.error;
+      }
+    } else error = (await supabase.from("agent_items").update(patch).in("id", ids)).error;
     if (error) { setMessage(`No se guardó: ${error.message}`); load(); }
   }
-  async function answer(question, text) {
-    const respuesta = text.trim();
-    if (!respuesta || !canWrite) return;
+  async function answer(entry, text) {
+    const respuesta = String(text || "").trim();
+    if (!respuesta || !canWrite) return false;
     const at = new Date().toISOString();
-    const row = question.dbId
-      ? { estado: "respondido", respuesta, resuelto_por: email, resuelto_at: at }
-      : { agente: question.agent, tipo: "pregunta", clave: `banco:${question.id}`, titulo: question.text, para_quien: "Felipe", estado: "respondido", respuesta, resuelto_por: email, resuelto_at: at };
-    const { error } = question.dbId
-      ? await supabase.from("agent_items").update(row).eq("id", question.dbId)
-      : await supabase.from("agent_items").upsert(row, { onConflict: "clave" });
-    if (error) { setMessage(`No se guardó: ${error.message}`); return; }
-    setMessage(`Guardado en la ficha de ${AGENT_BY_ID[question.agent]?.name || question.agent}.`);
+    const question = entry.bank;
+    const { error } = question
+      ? await supabase.from("agent_items").upsert({ agente: question.agent, tipo: "pregunta", clave: `banco:${question.id}`, titulo: question.text, para_quien: "Felipe", estado: "respondido", respuesta, resuelto_por: email, resuelto_at: at }, { onConflict: "clave" })
+      : await supabase.from("agent_items").update({ estado: "respondido", respuesta, resuelto_por: email, resuelto_at: at }).eq("id", entry.item.id);
+    if (error) { setMessage(`No se guardó: ${error.message}`); return false; }
+    setMessage(`Guardado: ${nameOf(entry.agent)} lo suma a lo que sabe y no te lo vuelve a preguntar.`);
     load();
+    return true;
   }
-  function skip(question) {
-    const next = [...skips, question.id];
+  function skip(entry) {
+    if (!entry.bank) return;
+    const next = [...skips, entry.bank.id];
     setSkips(next);
     writeSkips(today, next);
+  }
+  async function promote(row) {
+    if (!canWrite) return;
+    const datos = { ...(row.datos || {}), promovido_dia: today, promovido_por: email || "a mano" };
+    setItems((rows) => rows.map((entry) => (entry.id === row.id ? { ...entry, estado: "pendiente", datos } : entry)));
+    const { error } = await supabase.from("agent_items").update({ estado: "pendiente", datos }).eq("id", row.id).eq("estado", EN_ESTUDIO);
+    if (error) { setMessage(error.message); load(); } else setMessage("Pasó a esperando tu respuesta.");
   }
   async function saveProfile(agentId, patch) {
     if (!canWrite) return;
@@ -113,119 +151,239 @@ export function AgentDesk({ supabase, automations = null, onAutomationsChange = 
     } catch (error) { setMessage(error.message); }
     setBusy(false);
   }
-
-  const allQuestions = [
-    ...agentQuestions.map((item) => ({ id: item.id, dbId: item.id, agent: item.agente, text: item.titulo, detail: item.detalle })),
-    ...questions,
-  ];
-
-  const viewTabs = (
-    <div className="segmented" role="tablist" aria-label="Vista de la mesa">
-      <button type="button" role="tab" aria-selected={view === "propuestas"} className={view === "propuestas" ? "selected" : ""} onClick={() => setView("propuestas")}>Propuestas y preguntas</button>
-      <button type="button" role="tab" aria-selected={view === "chica"} className={view === "chica" ? "selected" : ""} onClick={() => setView("chica")}>Mesa chica</button>
-    </div>
-  );
-  if (view === "chica") {
-    return (
-      <div className="content-stack agent-desk">
-        {viewTabs}
-        <MesaChica supabase={supabase} visible={visible} />
-      </div>
-    );
-  }
+  const closeRepeated = () => Promise.all(forYou.repeated.filter((row) => row.match).map(({ item, match }) => resolve([item], "respondido", { respuesta: match.respuesta, resuelto_por: "mesa (ya la habías contestado)" })));
+  const archiveStale = () => resolve(forYou.stale, "resuelto", { resuelto_por: ARCHIVED_BY, datos: { archivada: true } });
+  const openList = (patch) => { setFilters((all) => ({ ...all, ...patch })); setMore("lista"); };
 
   return (
     <div className="content-stack agent-desk">
-      {viewTabs}
-      <section className="panel">
+      <section className="panel mesa-hoy" aria-label="Para vos hoy">
         <div className="panel-head">
           <div>
-            <span className="eyebrow">Cada agente propone y pregunta · una persona decide</span>
-            <h2>Mesa de agentes</h2>
-            <p>Nada se manda ni se corrige solo: aprobás o descartás con un toque. Poli (el asistente) contesta con la ficha de cada agente.</p>
+            <span className="eyebrow">Mesa de agentes · los agentes trabajan solos</span>
+            <h2>Para vos hoy</h2>
           </div>
-          {canWrite && <button type="button" className="secondary" disabled={busy} onClick={runTesorero}><Play size={15} /> {busy ? "Revisando…" : "Correr el Tesorero ahora"}</button>}
+          <span className="mesa-hoy-count" aria-live="polite"><strong>{forYou.top.length}</strong> para vos hoy</span>
         </div>
+        <ul className="mesa-rules">
+          <li><strong>Sí</strong> = estás de acuerdo: lo hace la persona que figura. <strong>No</strong> = se descarta y el agente aprende a no proponerlo.</li>
+          <li><strong>Contestar</strong> = le enseñás algo que solo vos sabés; no te lo vuelve a preguntar.</li>
+          <li>Si no contestás, <strong>no pasa nada</strong>: nada se ejecuta solo y a los 7 días se archiva.</li>
+        </ul>
         {state === "missing" && <div className="system-message">Falta aplicar la migración de la mesa (20261203_mesa_agentes.sql): se ven los agentes y las preguntas, pero todavía no se guarda nada.</div>}
         {state === "offline" && <div className="system-message">Sin conexión con la base: se ven los agentes y las preguntas, sin guardar.</div>}
         {state === "error" && <div className="system-message">No se pudo leer la mesa: {message}</div>}
         {message && state === "ready" && <div className="system-message" role="status">{message}</div>}
-        <div className="agent-totals">
-          <span><strong>{board.total}</strong> propuestas</span>
-          <span><strong>{board.levels.find((level) => level.key === "alta")?.count || 0}</strong> importantes</span>
-          <span><strong>{allQuestions.length}</strong> preguntas hoy</span>
-        </div>
+        {forYou.top.length > 0 ? (
+          <ol className="mesa-hoy-list">
+            {forYou.top.map((entry) => (
+              <ForYouRow key={entry.key} entry={entry} canWrite={canWrite}
+                onYes={() => resolve([entry.item], entry.kind === "respuesta" ? "resuelto" : "aprobado")}
+                onNo={() => resolve([entry.item], "descartado")}
+                onAnswer={(text) => answer(entry, text)}
+                onSkip={entry.bank ? () => skip(entry) : null} />
+            ))}
+          </ol>
+        ) : (
+          <p className="agent-empty">{state === "loading" ? "Cargando…" : "Nada para vos hoy. Los agentes siguen trabajando solos; si algo necesita tu OK, aparece acá."}</p>
+        )}
+        {(forYou.repeated.length > 0 || forYou.stale.length > 0 || forYou.controls > 0) && (
+          <ul className="mesa-hoy-notes">
+            {forYou.repeated.length > 0 && (
+              <li>{forYou.repeated.length === 1 ? "1 pregunta se parece" : `${forYou.repeated.length} preguntas se parecen`} a otra que ya contestaste: no te la muestro.
+                {canWrite && forYou.repeated.some((row) => row.match) && <button type="button" className="agent-link" onClick={closeRepeated}>Cerrarlas con tu respuesta anterior</button>}</li>
+            )}
+            {forYou.stale.length > 0 && (
+              <li>{forYou.stale.length === 1 ? "1 cosa espera" : `${forYou.stale.length} cosas esperan`} hace más de 7 días: se archivan solas esta noche (no se hace nada).
+                {canWrite && <button type="button" className="agent-link" onClick={archiveStale}>Archivar ahora</button>}</li>
+            )}
+            {forYou.controls > 0 && (
+              <li>{forYou.controls} {forYou.controls === 1 ? "comprobante" : "comprobantes"} para corregir en Contabilium (Tesorero): los resuelve Administración, no necesitan tu OK.
+                <button type="button" className="agent-link" onClick={() => openList({ kind: "control", state: "", area: "" })}>Ver</button></li>
+            )}
+          </ul>
+        )}
       </section>
 
       {onAutomationsChange && <IdeasToMatrix items={items.filter((item) => visible(item.agente))} automations={automations || {}} onChange={onAutomationsChange} />}
 
-      {allQuestions.length > 0 && (
-        <section className="panel">
-          <div className="panel-head"><div><span className="eyebrow">Para llenarlos de información · de a 3 por día</span><h3><MessageCircleQuestion size={18} /> Preguntas de hoy</h3></div></div>
-          <div className="agent-questions">
-            {allQuestions.map((question) => <QuestionRow key={question.id} question={question} disabled={!canWrite} onAnswer={answer} onSkip={question.dbId ? null : skip} />)}
-          </div>
-        </section>
-      )}
-
-      <section className="panel">
-        <div className="panel-head">
-          <div><span className="eyebrow">Primero lo importante · lo chico agrupado</span><h3>Propone</h3></div>
-          {filterAgent && <button type="button" className="secondary" onClick={() => setFilterAgent("")}>Ver todos los agentes</button>}
-        </div>
-        {!board.total && <p className="agent-empty">{state === "ready" ? (filterAgent ? "Este agente no tiene nada pendiente." : "Nada pendiente. Que no haya avisos no prueba que esté todo bien: mirá «Hoy hizo» en cada agente.") : "Cuando la mesa esté activa, acá aparecen las propuestas."}</p>}
-        {board.levels.map((level) => (
-          <div key={level.key} className={`agent-level agent-level-${level.key}`}>
-            <h4>{level.label} <small>{level.count} · {level.help}</small></h4>
-            {level.rows.map((row) => {
-              const agent = AGENT_BY_ID[row.agente] || { name: row.agente, color: "#6b7280" };
-              const many = row.items.length > 1;
-              const expanded = !many || open[row.key];
-              return (
-                <article key={row.key} className="agent-item" style={{ borderLeftColor: agent.color }}>
-                  <div className="agent-item-head">
-                    {many ? (
-                      <button type="button" className="agent-toggle" aria-expanded={!!open[row.key]} onClick={() => setOpen((all) => ({ ...all, [row.key]: !all[row.key] }))}>
-                        {open[row.key] ? <ChevronDown size={16} /> : <ChevronRight size={16} />}<span className="agent-line">{groupTitle(row, CHECK_LABELS)}</span>
-                      </button>
-                    ) : <span className="agent-line agent-line-strong">{row.items[0].titulo}</span>}
-                    <span className="agent-who" style={{ "--agent-color": agent.color }}>{agent.name}</span>
-                    {canWrite && (
-                      <span className="agent-actions">
-                        <button type="button" className="secondary agent-btn" title={many ? "Aprobar todas: lo tomo" : "Aprobar: lo tomo"} onClick={() => resolve(row.items, "aprobado")}><Check size={15} /> {many ? "Todas" : "Aprobar"}</button>
-                        <button type="button" className="ghost agent-btn" title={many ? "Descartar todas: está bien así" : "Descartar: está bien así"} onClick={() => resolve(row.items, "descartado")}><X size={15} /> {many ? "Descartar" : "Descartar"}</button>
-                      </span>
-                    )}
+      <section className="panel mesa-more">
+        <button type="button" className="mesa-more-toggle" aria-expanded={Boolean(more)} onClick={() => setMore(more ? "" : "lista")}>
+          {more ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
+          <span><strong>Todo lo demás</strong><small>{moreSummary}</small></span>
+        </button>
+        {more && (
+          <div className="content-stack mesa-more-body">
+            <div className="segmented" role="tablist" aria-label="Vista de la mesa">
+              {MORE_TABS.map((tab) => <button key={tab.id} type="button" role="tab" aria-selected={more === tab.id} className={more === tab.id ? "selected" : ""} onClick={() => setMore(tab.id)}>{tab.label}</button>)}
+            </div>
+            {more === "lista" && (
+              <RestList items={items} exclude={topIds} filters={filters} onFilters={(patch) => setFilters((all) => ({ ...all, ...patch }))} visible={visible} today={today} canWrite={canWrite}
+                onResolve={resolve} onPromote={promote} onAnswer={(item, text) => answer({ item, agent: item.agente }, text)} />
+            )}
+            {more === "acta" && <MesaChica supabase={supabase} visible={visible} part="acta" />}
+            {more === "agentes" && (
+              <>
+                <section className="panel" aria-label="Fichas de los agentes">
+                  <div className="panel-head"><div><span className="eyebrow">Lo que sabe cada agente</span><h3>Fichas de los agentes</h3><p>Prendelo o apagalo, y en «Ver ficha» anotá lo que tiene que saber: así te pregunta menos.</p></div></div>
+                  <div className="agent-grid agent-fichas">
+                  {DESK_AGENTS.filter((agent) => visible(agent.id)).map((agent) => (
+                    <AgentCard key={agent.id} agent={agent} profile={profiles[agent.id]} summary={agentSummary(agent.id, items, { today })}
+                      open={openAgent === agent.id} onOpen={() => setOpenAgent(openAgent === agent.id ? "" : agent.id)}
+                      onFilter={() => openList({ area: agent.id, kind: "", state: "" })} canWrite={canWrite} canEditReaders={agent.id === "rrhh" && email === RRHH_OWNER}
+                      onSave={(patch) => saveProfile(agent.id, patch)} />
+                  ))}
                   </div>
-                  {!many && row.items[0].detalle && <p className="agent-detail">{row.items[0].detalle}</p>}
-                  {many && expanded && (
-                    <ul className="agent-sublist">
-                      {row.items.map((item) => (
-                        <li key={item.id}>
-                          <div><span className="agent-line">{item.titulo.replace(/^[^:]+:\s*/, "")}</span>{item.detalle && <small className="agent-line">{item.detalle}</small>}</div>
-                          {canWrite && <span className="agent-actions"><button type="button" className="secondary agent-btn" aria-label={`Aprobar ${item.titulo}`} onClick={() => resolve([item], "aprobado")}><Check size={14} /></button><button type="button" className="ghost agent-btn" aria-label={`Descartar ${item.titulo}`} onClick={() => resolve([item], "descartado")}><X size={14} /></button></span>}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </article>
-              );
-            })}
+                </section>
+                <MesaChica supabase={supabase} visible={visible} part="areas" />
+              </>
+            )}
+            {more === "poli" && <ArenaHistory items={items.filter((item) => visible(item.agente))} ready={state === "ready"} />}
+            {more === "ajustes" && (
+              <>
+                {canWrite && (
+                  <section className="panel">
+                    <div className="panel-head">
+                      <div><span className="eyebrow">Administración y finanzas · cada mañana solo</span><h3>Control de cierre del Tesorero</h3><p>Revisa los comprobantes de Contabilium del mes y deja lo que hay que corregir para Administración.</p></div>
+                      <button type="button" className="secondary" disabled={busy} onClick={runTesorero}><Play size={15} /> {busy ? "Revisando…" : "Correr el Tesorero ahora"}</button>
+                    </div>
+                  </section>
+                )}
+                <MesaChica supabase={supabase} visible={visible} part="ajustes" />
+              </>
+            )}
           </div>
-        ))}
+        )}
       </section>
-
-      <section className="agent-grid">
-        {DESK_AGENTS.filter((agent) => visible(agent.id)).map((agent) => (
-          <AgentCard key={agent.id} agent={agent} profile={profiles[agent.id]} summary={agentSummary(agent.id, items, { today })}
-            open={openAgent === agent.id} onOpen={() => setOpenAgent(openAgent === agent.id ? "" : agent.id)}
-            onFilter={() => setFilterAgent(agent.id)} canWrite={canWrite} canEditReaders={agent.id === "rrhh" && email === RRHH_OWNER}
-            onSave={(patch) => saveProfile(agent.id, patch)} />
-        ))}
-      </section>
-
-      <ArenaHistory items={items.filter((item) => visible(item.agente))} ready={state === "ready"} />
     </div>
+  );
+}
+
+// Un renglón de «Para vos hoy»: quién, qué (1-2 renglones) y un botón claro.
+function ForYouRow({ entry, canWrite, onYes, onNo, onAnswer, onSkip }) {
+  const [answering, setAnswering] = useState(false);
+  const [text, setText] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const color = colorOf(entry.agent);
+  const full = entry.item?.detalle || entry.detail || "";
+  const long = full.length > (entry.detail || "").length;
+  return (
+    <li className={`mesa-hoy-item kind-${entry.kind}${entry.urgent ? " urgent" : ""}`} style={{ borderLeftColor: color }}>
+      <div className="mesa-hoy-text">
+      <div className="mesa-hoy-meta">
+        <span className="agent-who" style={{ "--agent-color": color }}>{nameOf(entry.agent)}</span>
+        <span className="mesa-kind">{entry.urgent ? "Urgente" : KINDS[entry.kind]}</span>
+      </div>
+      <p className="mesa-hoy-title" title={entry.title}>{entry.title}</p>
+      {entry.detail && <p className={`mesa-hoy-detail${expanded ? " open" : ""}`}>{expanded ? full : entry.detail}</p>}
+      {long && <button type="button" className="agent-link mesa-more-link" onClick={() => setExpanded(!expanded)}>{expanded ? "Ver menos" : "Ver más"}</button>}
+      </div>
+      {entry.kind === "pregunta" ? (
+        answering ? (
+          <form className="agent-question-row mesa-hoy-form" onSubmit={async (event) => { event.preventDefault(); if (await onAnswer(text)) { setText(""); setAnswering(false); } }}>
+            <input value={text} onChange={(event) => setText(event.target.value)} placeholder="Tu respuesta…" aria-label={`Respuesta: ${entry.title}`} disabled={!canWrite} autoFocus />
+            <button type="submit" className="primary" disabled={!canWrite || !text.trim()}>Guardar</button>
+            <button type="button" className="ghost" onClick={() => setAnswering(false)}>Cancelar</button>
+          </form>
+        ) : (
+          <div className="mesa-hoy-actions">
+            <button type="button" className="primary" onClick={() => setAnswering(true)}><MessageCircleQuestion size={15} /> Contestar</button>
+            {onSkip && <button type="button" className="ghost" onClick={onSkip}>Ahora no</button>}
+          </div>
+        )
+      ) : entry.kind === "respuesta" ? (
+        <div className="mesa-hoy-actions"><button type="button" className="primary" disabled={!canWrite} onClick={onYes}><Check size={15} /> Leída</button></div>
+      ) : (
+        <div className="mesa-hoy-actions">
+          <button type="button" className="primary" disabled={!canWrite} onClick={onYes} aria-label={`Sí: ${entry.title}`}><Check size={15} /> Sí</button>
+          <button type="button" className="secondary" disabled={!canWrite} onClick={onNo} aria-label={`No: ${entry.title}`}><X size={15} /> No</button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+// «Todo lo que proponen»: una sola lista con filtros (área, tipo, estado y texto). Los controles del Tesorero van
+// agrupados por tema. Lo en estudio se puede pasar a «esperando» a mano.
+function RestList({ items, exclude, filters, onFilters, visible, today, canWrite, onResolve, onPromote, onAnswer }) {
+  const [shown, setShown] = useState(LIST_PAGE);
+  const [open, setOpen] = useState({});
+  const list = restList(items, { exclude, ...filters, visible, today });
+  const areas = areaOptions(items, visible);
+  const groups = list.groups.slice(0, shown);
+  return (
+    <section className="panel" aria-label="Todo lo que proponen">
+      <div className="mesa-filters">
+        <select value={filters.area} onChange={(event) => onFilters({ area: event.target.value })} aria-label="Filtrar por área">
+          <option value="">Todas las áreas</option>
+          {areas.map((area) => <option key={area.id} value={area.id}>{area.name}</option>)}
+        </select>
+        <select value={filters.kind} onChange={(event) => onFilters({ kind: event.target.value })} aria-label="Filtrar por tipo">
+          <option value="">Todos los tipos</option>
+          {Object.entries(KINDS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+        <select value={filters.state} onChange={(event) => onFilters({ state: event.target.value })} aria-label="Filtrar por estado">
+          <option value="">Esperando y en estudio</option>
+          {Object.entries(STATES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+        <input value={filters.text} onChange={(event) => onFilters({ text: event.target.value })} placeholder="Buscar…" aria-label="Buscar en lo que proponen" />
+      </div>
+      <p className="muted small">{list.total ? `${list.total} ${list.total === 1 ? "cosa" : "cosas"}, lo de más impacto primero.` : "Nada coincide con el filtro."} Lo «en estudio» lo filtra el CEO cada noche: no te hace falta mirarlo.</p>
+      <div className="mesa-rest">
+        {groups.map((group) => <RestRow key={group.key} group={group} open={Boolean(open[group.key])} onToggle={() => setOpen((all) => ({ ...all, [group.key]: !all[group.key] }))} canWrite={canWrite} onResolve={onResolve} onPromote={onPromote} onAnswer={onAnswer} />)}
+      </div>
+      {list.groups.length > shown && <button type="button" className="secondary" onClick={() => setShown(shown + LIST_PAGE)}>Mostrar {Math.min(LIST_PAGE, list.groups.length - shown)} más</button>}
+    </section>
+  );
+}
+
+function RestRow({ group, open, onToggle, canWrite, onResolve, onPromote, onAnswer }) {
+  const [text, setText] = useState("");
+  const [answering, setAnswering] = useState(false);
+  const first = group.items[0];
+  const many = group.items.length > 1;
+  const color = colorOf(group.agent);
+  const status = stateOf(first);
+  const waiting = status === "pendiente";
+  const title = many ? groupTitle({ items: group.items, grupo: group.grupo }, CHECK_LABELS) : first.titulo;
+  return (
+    <article className="agent-item" style={{ borderLeftColor: color }}>
+      <div className="agent-item-head">
+        {many ? (
+          <button type="button" className="agent-toggle" aria-expanded={open} onClick={onToggle}>
+            {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}<span className="agent-line">{title}</span>
+          </button>
+        ) : <span className="agent-line agent-line-strong" title={title}>{title}</span>}
+        <span className="agent-who" style={{ "--agent-color": color }}>{nameOf(group.agent)} · {KINDS[group.kind] || ""}{status !== "pendiente" && group.kind !== "estudio" ? ` · ${STATES[status] || status}` : ""}</span>
+        {canWrite && (
+          <span className="agent-actions">
+            {status === EN_ESTUDIO && <button type="button" className="secondary agent-btn" onClick={() => onPromote(first)} title="Pasa a esperando tu respuesta">A esperando</button>}
+            {waiting && first.tipo === "pregunta" && !many && <button type="button" className="secondary agent-btn" onClick={() => setAnswering(!answering)}>Contestar</button>}
+            {(waiting || status === EN_ESTUDIO) && first.tipo === "propuesta" && <button type="button" className="secondary agent-btn" onClick={() => onResolve(group.items, "aprobado")} aria-label={`Sí: ${title}`}><Check size={14} /> {many ? "Todas" : "Sí"}</button>}
+            {(waiting || status === EN_ESTUDIO) && <button type="button" className="ghost agent-btn" onClick={() => onResolve(group.items, "descartado")} aria-label={`No: ${title}`}><X size={14} /> No</button>}
+          </span>
+        )}
+      </div>
+      {!many && first.detalle && <p className="agent-detail mesa-rest-detail">{first.detalle}</p>}
+      {!many && first.respuesta && <p className="agent-detail"><strong>Respuesta:</strong> {first.respuesta}</p>}
+      {!many && first.resuelto_por && !waiting && status !== EN_ESTUDIO && <small className="muted">{first.resuelto_por} · {shortDate(first.resuelto_at)}</small>}
+      {answering && (
+        <form className="agent-question-row" onSubmit={async (event) => { event.preventDefault(); if (await onAnswer(first, text)) { setText(""); setAnswering(false); } }}>
+          <input value={text} onChange={(event) => setText(event.target.value)} placeholder="Tu respuesta…" aria-label={`Respuesta: ${first.titulo}`} />
+          <button type="submit" className="primary" disabled={!text.trim()}>Guardar</button>
+        </form>
+      )}
+      {many && open && (
+        <ul className="agent-sublist">
+          {group.items.map((item) => (
+            <li key={item.id}>
+              <div><span className="agent-line">{item.titulo.replace(/^[^:]+:\s*/, "")}</span>{item.detalle && <small className="agent-line">{item.detalle}</small>}</div>
+              {canWrite && stateOf(item) === "pendiente" && <span className="agent-actions"><button type="button" className="secondary agent-btn" aria-label={`Sí: ${item.titulo}`} onClick={() => onResolve([item], "aprobado")}><Check size={14} /></button><button type="button" className="ghost agent-btn" aria-label={`No: ${item.titulo}`} onClick={() => onResolve([item], "descartado")}><X size={14} /></button></span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </article>
   );
 }
 
@@ -294,22 +452,6 @@ function ArenaHistory({ items, ready }) {
   );
 }
 
-function QuestionRow({ question, disabled, onAnswer, onSkip }) {
-  const [text, setText] = useState("");
-  const agent = AGENT_BY_ID[question.agent] || { name: question.agent, color: "#6b7280" };
-  return (
-    <form className="agent-question" style={{ borderLeftColor: agent.color }} onSubmit={(event) => { event.preventDefault(); onAnswer(question, text); setText(""); }}>
-      <span className="agent-who" style={{ "--agent-color": agent.color }}>{agent.name}</span>
-      <p>{question.text}</p>
-      {question.detail && <small>{question.detail}</small>}
-      <div className="agent-question-row">
-        <input value={text} onChange={(event) => setText(event.target.value)} placeholder="Tu respuesta…" aria-label={`Respuesta: ${question.text}`} disabled={disabled} />
-        <button type="submit" className="primary" disabled={disabled || !text.trim()}>Responder</button>
-        {onSkip && <button type="button" className="ghost" onClick={() => onSkip(question)}>Ahora no</button>}
-      </div>
-    </form>
-  );
-}
 
 function AgentCard({ agent, profile, summary, open, onOpen, onFilter, canWrite, canEditReaders, onSave }) {
   const active = profile ? profile.activo !== false : true;

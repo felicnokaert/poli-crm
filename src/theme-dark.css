@@ -646,6 +646,11 @@
 :root[data-theme="dark"] .planilla-cerrado { background: #26262a; }
 :root[data-theme="dark"] .planilla-parcial { background: #26262a; }
 :root[data-theme="dark"] .planilla-sin-cerrar { background: #26262a; }
+:root[data-theme="dark"] .mesa-hoy-count { background: #26262a; }
+:root[data-theme="dark"] .mesa-rules { background: #26262a; }
+:root[data-theme="dark"] .mesa-hoy-item { background: #1c1c1f; }
+:root[data-theme="dark"] .mesa-more-toggle:hover { background: #26262a; }
+:root[data-theme="dark"] .mesa-more-toggle:focus-visible { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1503,6 +1508,11 @@
   :root:not([data-theme="light"]) .planilla-cerrado { background: #26262a; }
   :root:not([data-theme="light"]) .planilla-parcial { background: #26262a; }
   :root:not([data-theme="light"]) .planilla-sin-cerrar { background: #26262a; }
+  :root:not([data-theme="light"]) .mesa-hoy-count { background: #26262a; }
+  :root:not([data-theme="light"]) .mesa-rules { background: #26262a; }
+  :root:not([data-theme="light"]) .mesa-hoy-item { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .mesa-more-toggle:hover { background: #26262a; }
+  :root:not([data-theme="light"]) .mesa-more-toggle:focus-visible { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

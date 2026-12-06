@@ -226,3 +226,86 @@ test('lector: «Volver a leer» limpia cheques y retenciones del pago y conserva
   assert.ok(calls.some((c) => c.method === 'PATCH' && c.body?.cliente_id === 'c-elegido'));
   assert.equal(patchPago(calls.filter((c) => c.body?.estado !== 'recibido')).fecha_operacion, '2026-12-03'); // cheque físico: el día que se recibe
 });
+
+// ─────────── Listado de cheques recibidos (home banking): cada cheque es un cobro (Felipe, 6/12) ───────────
+
+const LISTADO = {
+  documento: 'listado_cheques', tipo: 'echeq', fecha_operacion: '2026-11-20', importe: 600, moneda: 'ARS', banco_emisor: 'Galicia',
+  cheques: [
+    { nro: '1001', banco: 'Galicia', importe: 100, fecha_emision: '2026-11-18', fecha_pago: '2027-01-10', es_electronico: true, librador_nombre: 'Comimet SA', librador_cuit: '30111111118' },
+    { nro: '1002', banco: 'Galicia', importe: 200, fecha_emision: '2026-11-19', fecha_pago: '2027-01-20', es_electronico: true, librador_nombre: 'Nicastro SRL', librador_cuit: '30222222228' },
+    { nro: '1003', banco: 'Nación', importe: 300, fecha_emision: '2026-11-20', fecha_pago: '2027-02-01', es_electronico: true, librador_nombre: 'Comimet SA', librador_cuit: '30111111118' },
+  ],
+  confianza: 0.9,
+};
+const pagosCreados = (calls) => calls.filter((c) => c.method === 'POST' && /\/rest\/v1\/pagos$/.test(c.url)).map((c) => c.body[0]).filter((p) => p.extraccion_json?._de_archivo_multiple);
+const chequesCargados = (calls) => calls.filter((c) => c.method === 'POST' && c.url.endsWith('/cheques')).flatMap((c) => c.body);
+
+test('lector: un listado de 3 cheques recibidos = 3 cobros, cada uno con su cheque y la fecha de emisión', async () => {
+  const { http, calls } = mundo({ ia: LISTADO });
+  const r = await recibosLeerDirecto({ body: { file: FILE, mime: 'application/pdf', name: 'listado-cheques.pdf' } }, ENV, http, { now: NOW });
+  assert.equal(r.body.ok, true);
+  assert.notEqual(r.body.estado, 'descartado');
+  const principal = patchPago(calls);
+  assert.equal(principal.estado, 'extraido');
+  assert.equal(principal.tipo, 'echeq');
+  assert.equal(principal.importe, 100);
+  assert.equal(principal.referencia, '1001');
+  assert.equal(principal.cliente_texto, 'Comimet SA');
+  assert.equal(principal.fecha_operacion, '2026-11-18'); // e-cheq: la emisión
+  const hermanos = pagosCreados(calls);
+  assert.equal(hermanos.length, 2);
+  assert.deepEqual(hermanos.map((p) => [p.importe, p.referencia, p.cliente_texto, p.fecha_operacion, p.tipo]), [[200, '1002', 'Nicastro SRL', '2026-11-19', 'echeq'], [300, '1003', 'Comimet SA', '2026-11-20', 'echeq']]);
+  assert.ok(hermanos.every((p) => p.archivo_path));
+  assert.deepEqual(chequesCargados(calls).map((c) => c.nro).sort(), ['1001', '1002', '1003']);
+  assert.ok(!calls.some((c) => c.method === 'POST' && c.url.endsWith('/cobranzas'))); // libradores distintos: no se agrupan
+  assert.match(r.body.aviso, /3 cheques nuevos/);
+});
+
+test('lector: en un listado, el cheque que ya estaba cargado (mismo número e importe) no se crea de nuevo', async () => {
+  const { http, calls } = mundo({
+    ia: LISTADO,
+    tablas: {
+      cheques: (u) => (u.includes('nro=in.') ? [{ pago_id: 'p-captura', nro: '1002', importe: 200, librador_nombre: 'NICASTRO S.R.L.', librador_cuit: null }] : []),
+      pagos: (u) => (u.includes('id=in.') ? [{ id: 'p-captura', estado: 'extraido' }] : []),
+    },
+  });
+  const r = await recibosLeerDirecto({ body: { file: FILE, mime: 'application/pdf', name: 'listado-cheques.pdf' } }, ENV, http, { now: NOW });
+  assert.match(r.body.aviso, /Cheque ya cargado: Nº 1002/);
+  assert.equal(patchPago(calls).importe, 100);
+  assert.deepEqual(pagosCreados(calls).map((p) => p.referencia), ['1003']);
+  assert.deepEqual(chequesCargados(calls).map((c) => c.nro).sort(), ['1001', '1003']);
+});
+
+test('lector: listado sin cheques legibles o de cheques emitidos por el grupo sigue descartado', async () => {
+  const vacio = mundo({ ia: { documento: 'listado_cheques', cheques: [] } });
+  const r = await recibosLeerDirecto({ body: { file: FILE, mime: 'application/pdf', name: 'listado.pdf' } }, ENV, vacio.http, { now: NOW });
+  assert.equal(r.body.estado, 'descartado');
+  assert.match(r.body.aviso, /listado de cheques/);
+  assert.equal(patchPago(vacio.calls).importe, null);
+  assert.ok(!chequesCargados(vacio.calls).length);
+  const emitidos = mundo({
+    ia: { ...LISTADO, cheques: LISTADO.cheques.map((c) => ({ ...c, librador_cuit: '30715764845' })) },
+    tablas: { unidades_negocio: [{ id: 'u1', codigo: 'POLIPLAST', nombre: 'Poliuretano y Plástico Proyectado', cuit: '30715764845', tipo: 'emisora' }] },
+  });
+  const e = await recibosLeerDirecto({ body: { file: FILE, mime: 'application/pdf', name: 'emitidos.pdf' } }, ENV, emitidos.http, { now: NOW });
+  assert.equal(e.body.estado, 'descartado');
+  assert.match(e.body.aviso, /EMITIDOS/);
+  assert.ok(!pagosCreados(emitidos.calls).length);
+});
+
+test('lector: «Volver a leer» un listado limpia los cobros hermanos y sus cheques antes de cargar de nuevo', async () => {
+  const id = '55555555-5555-5555-5555-555555555555';
+  const { http, calls } = mundo({
+    ia: LISTADO,
+    tablas: { pagos: (u) => (u.includes(`id=eq.${id}`) && u.includes('archivo_path') ? [{ id, estado: 'extraido', archivo_path: '2026-12/l.pdf', archivo_sha256: 'e'.repeat(64), extraccion_json: { documento: 'listado_cheques' } }] : u.includes('archivo_path=eq.') ? [{ id: 'h1', estado: 'extraido' }, { id: 'h2', estado: 'sugerido' }] : u.includes('select=cliente_id,unidad_id') ? [{}] : []) },
+  });
+  const r = await recibosReleer({ body: { pago_id: id } }, ENV, http, { caller: { id: 'u' }, now: NOW });
+  assert.equal(r.status, 200);
+  assert.ok(calls.some((c) => c.method === 'DELETE' && c.url.includes('/cheques?pago_id=in.')));
+  assert.ok(calls.some((c) => c.method === 'PATCH' && c.url.includes('/pagos?id=in.') && c.body.estado === 'descartado'));
+  assert.equal(pagosCreados(calls).length, 2);
+  const conHermano = mundo({ tablas: { pagos: [{ id, estado: 'extraido', archivo_path: '2026-12/l.pdf', extraccion_json: { documento: 'listado_cheques', _de_archivo_multiple: true } }] } });
+  const r2 = await recibosReleer({ body: { pago_id: id } }, ENV, conHermano.http, { now: NOW });
+  assert.equal(r2.status, 400);
+});

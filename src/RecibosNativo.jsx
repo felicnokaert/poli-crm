@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { HelpCircle } from "lucide-react";
 import { supabase } from "./online.js";
 import { loadRecibosView } from "./recibos-direct.mjs";
 import { Pager } from "./Pager.jsx";
@@ -210,7 +209,6 @@ export default function RecibosNativo({ access = null, client = supabase, onOpen
               {grupos.map((group) => <button key={group.key} type="button" role="tab" aria-selected={grupo?.key === group.key} className={grupo?.key === group.key ? "selected" : ""} onClick={() => elegir(group.tabs[0][0])}>{group.label}</button>)}
             </div>
           )}
-          <a className="cobros-ayuda" href="/guia/#cobros" target="_blank" rel="noreferrer" aria-label="Guía de Cobros" title="Cómo se usa Cobros"><HelpCircle size={20} aria-hidden="true" /></a>
         </div>
         {grupo && (
           <div className="segmented cobros-tabs" role="tablist" aria-label={`Partes de ${grupo.label}`}>

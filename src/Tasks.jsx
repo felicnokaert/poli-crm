@@ -227,10 +227,7 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
     {tabs}
     <section className="panel">
       <div className="panel-head">
-        <div>
-          <span className="eyebrow">Agenda única</span>
-          <h2>Tareas comerciales</h2>
-        </div>
+        <h2 className="visually-hidden">Tareas comerciales</h2>
         <div className="panel-head-actions">
           {onImportTasks && <TrelloImport items={items} onImportTasks={onImportTasks} />}
           <button className="primary" type="button" onClick={onNew} title="Nueva tarea (n)">
@@ -274,15 +271,16 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
             {GROUPS.map((entry) => <option key={entry.key} value={entry.key}>{entry.label} · {counts[entry.key]}</option>)}
           </select>
         </label>
-        <button
-          className="secondary"
-          type="button"
-          onClick={() => exportTasksCsv(filtered, filter)}
-          disabled={!filtered.length}
-          title="Exportar a CSV la lista de tareas visible con este filtro"
-        >
-          <Download size={15} /> Exportar CSV
-        </button>
+        {filtered.length > 0 && (
+          <button
+            className="secondary"
+            type="button"
+            onClick={() => exportTasksCsv(filtered, filter)}
+            title="Exportar a CSV la lista de tareas visible con este filtro"
+          >
+            <Download size={15} /> Exportar CSV
+          </button>
+        )}
       </div>
       <TaskList
         items={shown}

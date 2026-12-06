@@ -1552,7 +1552,7 @@ button.local-dollar:focus-visible{outline:2px solid var(--color-focus-border);ou
   .sidebar .mobile-tabbar button.active { color: #fff; background: #ffffff1c; box-shadow: none; border: 0; }
   .sidebar .mobile-tabbar button::before, .sidebar .mobile-tabbar button::after { content: none; }
   .mobile-tabbar .nav-badge { position: absolute; top: 2px; right: 18%; font-size: var(--fs-xs); min-width: 16px; padding: 1px 4px; border-radius: 999px; background: var(--brand-red); color: #fff; text-align: center; }
-  main { padding-bottom: calc(84px + env(safe-area-inset-bottom)) !important; }
+  main { padding-bottom: calc(150px + env(safe-area-inset-bottom)) !important; } /* 6/12: deja lugar al asistente flotante */
   .mobile-sheet { display: flex; flex-direction: column; position: fixed; inset: 0; z-index: 60; background: var(--color-white); }
   .mobile-sheet-head { color: #222; display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid #dfe5e1; font-size: var(--fs-lg); }
   .mobile-sheet-head button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: #ededee; color: #333; border-radius: 999px; padding: 9px 14px; font-weight: 700; font-size: var(--fs-base); cursor: pointer; }
@@ -5928,3 +5928,19 @@ main small { font-size: max(12px, 0.8em); }
   .stock-foto-fondo { align-items: flex-end; padding: 0; }
   .stock-foto-dialog { width: 100%; max-height: 88vh; border-radius: 16px 16px 0 0; }
 }
+
+/* 6/12 pulido: bienvenida compacta, espacio para el asistente flotante, pestañas que se deslizan, Shopify técnico plegado */
+.welcome-compact { padding: 10px 14px; }
+.welcome-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.welcome-line strong { flex: 1 1 auto; min-width: 0; }
+.welcome-line .primary { min-height: 36px; padding: 6px 14px; }
+.welcome-close { font-size: 20px; line-height: 1; min-width: 36px; min-height: 36px; }
+.welcome-steps { margin-top: 8px; }
+.welcome-steps summary { cursor: pointer; font-size: var(--fs-sm); color: var(--color-text-gray); }
+.shopify-tech { margin-top: 10px; }
+.shopify-tech summary { cursor: pointer; font-size: var(--fs-sm); color: var(--color-text-gray); }
+@media (max-width: 760px) {
+  /* Pestañas que se deslizan: el borde derecho se desvanece para que se note que hay más (sin texto cortado a la fuerza). */
+  .recibos-nativo .cobros-tabs, .ml-tabs, .ml-subtabs, .ml-filter-tabs { padding-right: 32px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 34px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 34px), transparent); }
+}
+.panel-head > .panel-head-actions:only-child { margin-left: auto; }

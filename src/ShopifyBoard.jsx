@@ -82,14 +82,18 @@ function Setup({ status, isAdmin }) {
     <section className="panel shopify-setup">
       <span className="eyebrow">Falta un paso</span>
       <h2>Conectar Shopify</h2>
-      <p className="muted">{status === "missing" ? "Falta crear las tablas: pegar el SQL de supabase/migrations/20261024_shopify.sql en Supabase (SQL Editor → Run)." : "Todavía no hay datos de la tienda."}</p>
+      <p className="muted">{status === "missing" ? "Falta conectar la tienda: pedíselo a Felipe." : "Todavía no hay datos de la tienda. Falta conectar la tienda: pedíselo a Felipe."}</p>
       {isAdmin && (
-        <ol className="shopify-steps">
-          <li>La app de solo lectura ya está creada en el Dev Dashboard de Shopify (con <code>read_products</code>, <code>read_inventory</code> y <code>read_orders</code>) e instalada en la tienda.</li>
-          <li>En el Dev Dashboard → tu app → Resumen → tarjeta “Credenciales”: copiá el <strong>ID de cliente</strong> y el <strong>Secreto del cliente</strong>.</li>
-          <li>En Vercel (Settings → Environment Variables, Production) cargá <code>SHOPIFY_STORE_DOMAIN</code> (<code>poliplastarg.myshopify.com</code>), <code>SHOPIFY_CLIENT_ID</code> y <code>SHOPIFY_CLIENT_SECRET</code>. El secreto va solo ahí: no lo pegues en un chat ni en una página.</li>
-          <li>Volvé a publicar la app (Redeploy) para que tome las variables y tocá “Actualizar”. La app canjea esas credenciales por un token de 24 horas y lo renueva solo.</li>
-        </ol>
+        <details className="shopify-tech">
+          <summary>Detalle técnico (solo administradores)</summary>
+          {status === "missing" && <p className="muted">Faltan las tablas: pegar el SQL de supabase/migrations/20261024_shopify.sql en Supabase (SQL Editor → Run).</p>}
+          <ol className="shopify-steps">
+            <li>La app de solo lectura ya está creada en el Dev Dashboard de Shopify (con <code>read_products</code>, <code>read_inventory</code> y <code>read_orders</code>) e instalada en la tienda.</li>
+            <li>En el Dev Dashboard → tu app → Resumen → tarjeta “Credenciales”: copiá el <strong>ID de cliente</strong> y el <strong>Secreto del cliente</strong>.</li>
+            <li>En Vercel (Settings → Environment Variables, Production) cargá <code>SHOPIFY_STORE_DOMAIN</code> (<code>poliplastarg.myshopify.com</code>), <code>SHOPIFY_CLIENT_ID</code> y <code>SHOPIFY_CLIENT_SECRET</code>. El secreto va solo ahí: no lo pegues en un chat ni en una página.</li>
+            <li>Volvé a publicar la app (Redeploy) para que tome las variables y tocá “Actualizar”. La app canjea esas credenciales por un token de 24 horas y lo renueva solo.</li>
+          </ol>
+        </details>
       )}
     </section>
   );

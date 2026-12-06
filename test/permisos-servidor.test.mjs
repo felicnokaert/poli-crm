@@ -34,12 +34,12 @@ test('pestaña de Gerencia en pantalla = en el servidor', () => {
   }
 });
 
-test('cajas y resumen de Recibos: Gerencia sí, Jefe de depósito (Gerencia solo Reclamos) no', () => {
+test('cajas y resumen de Recibos: Gerencia sí, Jefe de depósito (sin Gerencia desde el 6/12) no', () => {
   assert.equal(canReadRecibos(scopeOf('gerencia'), 'cajas'), true);
   assert.equal(canReadRecibos(scopeOf('gerencia', { denied: ['recibos'] }), 'cajas'), true, 'a David se le sacó Recibos y sigue viendo cajas en Gerencia');
-  assert.equal(canReadRecibos(scopeOf('deposito'), 'cajas'), false, 'deposito tiene Gerencia solo para Reclamos');
+  assert.equal(canReadRecibos(scopeOf('deposito'), 'cajas'), false, 'deposito no tiene Gerencia');
   assert.equal(canReadRecibos(scopeOf('deposito'), 'resumen'), false);
-  assert.equal(canReadRecibos(scopeOf('deposito', { granted: ['gerencia.administracion'] }), 'cajas'), true, 'si se la tildan, la ve');
+  assert.equal(canReadRecibos(scopeOf('deposito', { granted: ['gerencia', 'gerencia.administracion'] }), 'cajas'), true, 'si se la tildan, la ve');
   assert.equal(canReadRecibos(scopeOf('gerencia', { denied: ['recibos', 'gerencia.resumen', 'gerencia.administracion'] }), 'cajas'), false);
   assert.equal(canReadRecibos(scopeOf('expedicion'), 'cajas'), false);
   assert.equal(canReadRecibos(scopeOf('comercial'), 'resumen'), false);

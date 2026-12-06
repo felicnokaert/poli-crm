@@ -66,12 +66,18 @@ test('03/12: Repuestos = lo del grupo de máquinas que por el nombre no es una m
   assert.deepEqual([maquinas.map((f) => f.sku), repuestos.map((f) => f.sku)], [['A', 'C'], ['B']]);
 });
 
-test('03/12: «Tambores y máquinas» es pestaña de Stock (al lado de Contar y Dosificar), no del menú', async () => {
+test('03/12: «Tambores y máquinas» es pestaña de Stock (al lado de Contar y Dosificar); 06/12: entrada propia para quien no ve Stock', async () => {
   const { loadJsxModule } = await import('./helpers/load-jsx.mjs');
-  const { SECTION_TABS, MENU_PARENT, NAV_GROUPS } = await loadJsxModule('src/AppSidebar.jsx');
+  const { SECTION_TABS, MENU_PARENT, NAV_GROUPS, menuGroups } = await loadJsxModule('src/AppSidebar.jsx');
   assert.ok(SECTION_TABS.stock.some(([id]) => id === 'tambores'));
   assert.equal(MENU_PARENT.tambores, 'stock');
-  assert.ok(!NAV_GROUPS.some(([, items]) => items.some(([id]) => id === 'tambores')));
+  const deposito = NAV_GROUPS.find(([name]) => name === 'Depósito');
+  const ids = (groups) => groups.flatMap(([, items]) => items.map(([id]) => id));
+  // Con Stock a la vista (administrador, Jefe de depósito) va como pestaña de Stock, no en el menú.
+  assert.ok(!ids(menuGroups([deposito])).includes('tambores'));
+  // Expedición no ve Stock: le aparece en el menú, como Conteo y Dosificado.
+  const sinStock = [['Depósito', deposito[1].filter(([id]) => id !== 'stock')]];
+  assert.ok(ids(menuGroups(sinStock)).includes('tambores'));
 });
 
 test('03/12: un conteo sin nombre no tapa el nombre del catálogo, y se clasifica por el del catálogo', async () => {

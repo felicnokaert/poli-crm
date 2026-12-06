@@ -438,3 +438,25 @@
 /* 06/12: la vista previa del mail al cliente se ve como el mail real (fondo blanco) también en oscuro. */
 :root[data-theme="dark"] .mail-deuda-frame { background: #fff; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mail-deuda-frame { background: #fff; } }
+
+/* 06/12: pantalla de ingreso y «Mi menú» en oscuro. */
+:root[data-theme="dark"] .login-inline-link, :root[data-theme="dark"] .login-text-link { color: #ff8a8f; text-decoration-color: #ff8a8f66; }
+:root[data-theme="dark"] .login-brand { background: radial-gradient(120% 90% at 0% 100%, #d8323a 0%, transparent 55%), linear-gradient(155deg, #9e0f15 0%, #c4161d 55%, #7d0a0f 100%); }
+:root[data-theme="dark"] .menu-switch.is-on { color: #8fd9ad; border-color: #8fd9ad55; background: #8fd9ad14; }
+:root[data-theme="dark"] .mobile-sheet-customize { border-color: #3b3b41; }
+:root[data-theme="dark"] .login-app .login-card { background: transparent; }
+:root[data-theme="dark"] .login-app .login-legal a { color: #a0a0a6; }
+:root[data-theme="dark"] .login-app { background: #1c1c1f; }
+:root[data-theme="dark"] .login-brand-list li::before { background: #ffd2d4; }
+:root[data-theme="dark"] .login-app .login-logo { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .login-inline-link, :root:not([data-theme="light"]) .login-text-link { color: #ff8a8f; text-decoration-color: #ff8a8f66; }
+  :root:not([data-theme="light"]) .login-brand { background: radial-gradient(120% 90% at 0% 100%, #d8323a 0%, transparent 55%), linear-gradient(155deg, #9e0f15 0%, #c4161d 55%, #7d0a0f 100%); }
+  :root:not([data-theme="light"]) .menu-switch.is-on { color: #8fd9ad; border-color: #8fd9ad55; background: #8fd9ad14; }
+  :root:not([data-theme="light"]) .mobile-sheet-customize { border-color: #3b3b41; }
+  :root:not([data-theme="light"]) .login-app .login-card { background: transparent; }
+  :root:not([data-theme="light"]) .login-app .login-legal a { color: #a0a0a6; }
+  :root:not([data-theme="light"]) .login-app { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .login-brand-list li::before { background: #ffd2d4; }
+  :root:not([data-theme="light"]) .login-app .login-logo { display: none; }
+}

@@ -1,8 +1,29 @@
 import { useState } from "react";
+import { Eye, EyeOff, Mail } from "lucide-react";
 import { supabase } from "./online";
 import { MIN_PASSWORD, authErrorEs, passwordProblem } from "./password-policy.mjs";
 
 const SIGNUP_DOMAIN = "@grupopoliplast.com.ar";
+
+// 06/12 (Felipe: «está muy bueno pero quizás podemos hacerlo mejor»): misma marca (rojo Poliplast, logo, la P de
+// fondo) con el formulario más grande y legible: campos de 48 px, letra de 16 px, una acción principal clara y el resto
+// (enlace por correo, contraseña olvidada, crear cuenta) a la vista pero sin competir. En el celular, una columna con la
+// marca arriba compacta.
+const COPY = {
+  signin: { title: "Ingresar", lead: "Con tu correo y tu contraseña." },
+  signup: { title: "Crear cuenta", lead: `Con tu correo ${SIGNUP_DOMAIN}. Cada persona tiene su propio espacio de trabajo.` },
+  magic: { title: "Ingresar sin contraseña", lead: "Te mandamos un enlace al correo y entrás con un toque." },
+  reset: { title: "Elegir contraseña nueva", lead: "Te mandamos un enlace al correo para elegir una contraseña nueva." },
+};
+
+function EmailField({ value, onChange, placeholder = `nombre${SIGNUP_DOMAIN}` }) {
+  return (
+    <label className="login-field">
+      <span>Correo</span>
+      <input type="email" required inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} />
+    </label>
+  );
+}
 
 export function LoginScreen() {
   const [mode, setMode] = useState("signin"); // 'signin' | 'signup' | 'magic' | 'reset'
@@ -10,6 +31,10 @@ export function LoginScreen() {
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+
+  const go = (next) => { setMode(next); setMessage(""); setShowPassword(false); };
 
   async function submitPassword(event) {
     event.preventDefault();
@@ -21,6 +46,7 @@ export function LoginScreen() {
       setMessage(passwordProblem(password));
       return;
     }
+    setBusy(true);
     setMessage(mode === "signup" ? "Creando tu cuenta…" : "Ingresando…");
     const { error, data } =
       mode === "signup"
@@ -33,6 +59,7 @@ export function LoginScreen() {
             email: email.trim(),
             password,
           });
+    setBusy(false);
     if (error) {
       setMessage(authErrorEs(error));
       return;
@@ -46,24 +73,28 @@ export function LoginScreen() {
 
   async function submitReset(event) {
     event.preventDefault();
+    setBusy(true);
     setMessage("Enviando enlace…");
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
       redirectTo: window.location.origin,
     });
+    setBusy(false);
     setMessage(
       error
-        ? error.message
+        ? authErrorEs(error)
         : "Si ese correo tiene una cuenta, te llegó un enlace para elegir una contraseña nueva.",
     );
   }
 
   async function submitMagicLink(event) {
     event.preventDefault();
+    setBusy(true);
     setMessage("Enviando acceso…");
     const { error } = await supabase.auth.signInWithOtp({
       email: email.trim(),
       options: { emailRedirectTo: window.location.origin, shouldCreateUser: false },
     });
+    setBusy(false);
     setMessage(
       error
         ? "No se pudo enviar el acceso. Verificá que el usuario esté habilitado."
@@ -71,123 +102,84 @@ export function LoginScreen() {
     );
   }
 
+  const copy = COPY[mode] || COPY.signin;
+  const usesPassword = mode === "signin" || mode === "signup";
+  const onSubmit = mode === "reset" ? submitReset : mode === "magic" ? submitMagicLink : submitPassword;
+  const submitLabel = mode === "signup" ? "Crear cuenta" : mode === "magic" ? "Enviar enlace de acceso" : mode === "reset" ? "Enviar enlace" : "Ingresar";
+
   return (
     <div className="login-shell login-app">
-      <aside className="login-brand" aria-hidden="true">
+      <aside className="login-brand">
         <p className="login-brand-name"><img src="/poliplast-logo-blanco.png" alt="Grupo Poliplast" /><span>App</span></p>
-        <p className="login-brand-line">Ventas, entregas, depósito y canales online en un solo lugar.</p>
+        <div className="login-brand-copy">
+          <p className="login-brand-line">Todo el trabajo de Poliplast, en un solo lugar.</p>
+          <ul className="login-brand-list" aria-label="Qué hay en la app">
+            <li>Clientes, presupuestos y ventas</li>
+            <li>Entregas, etiquetas y depósito</li>
+            <li>Cobros, compras y canales online</li>
+          </ul>
+        </div>
       </aside>
-      <section className="login-card">
-        <img
-          className="login-logo"
-          src="/poliplast-logo.png"
-          alt="Grupo Poliplast"
-        />
-        <h1>Poliplast App</h1>
-        <p>
-          {mode === "signup"
-            ? `Creá tu cuenta con un correo ${SIGNUP_DOMAIN} — cada usuario tiene su propio espacio de trabajo.`
-            : mode === "magic"
-              ? "Ingresá con el correo habilitado. No necesitás recordar una contraseña."
-              : mode === "reset"
-                ? "Ingresá tu correo y te mandamos un enlace para elegir una contraseña nueva."
-                : "Ingresá con tu correo y contraseña."}
-        </p>
-        {mode === "reset" ? (
-          <form onSubmit={submitReset}>
-            <label>
-              Correo
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="nombre@grupopoliplast.com.ar"
-              />
+      <main className="login-card" aria-labelledby="login-title">
+        <img className="login-logo" src="/poliplast-logo.png" alt="Grupo Poliplast" />
+        <h1 id="login-title">{copy.title}</h1>
+        <p className="login-lead">{copy.lead}</p>
+        <form className="login-form" onSubmit={onSubmit}>
+          {mode === "signup" && (
+            <label className="login-field">
+              <span>Nombre y apellido</span>
+              <input type="text" required value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="Ej.: Brenda Pérez" autoComplete="name" />
             </label>
-            <button className="primary" type="submit">
-              Enviar enlace
-            </button>
-          </form>
-        ) : mode === "magic" ? (
-          <form onSubmit={submitMagicLink}>
-            <label>
-              Correo
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="nombre@empresa.com"
-              />
-            </label>
-            <button className="primary" type="submit">
-              Enviar enlace de acceso
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={submitPassword}>
-            {mode === "signup" && (
-              <label>
-                Nombre y apellido
-                <input type="text" required value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="Ej.: Brenda Pérez" autoComplete="name" />
-              </label>
-            )}
-            <label>
-              Correo
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="nombre@grupopoliplast.com.ar"
-              />
-            </label>
-            <label>
-              Contraseña
-              <input
-                type="password"
-                required
-                minLength={mode === "signup" ? MIN_PASSWORD : undefined}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="••••••••"
-              />
-            </label>
-            <button className="primary" type="submit">
-              {mode === "signup" ? "Crear cuenta" : "Ingresar"}
-            </button>
-          </form>
-        )}
-        {message && <div className="system-message">{message}</div>}
-        <div className="login-switch">
-          {mode !== "signin" && (
-            <button type="button" className="link-button" onClick={() => { setMode("signin"); setMessage(""); }}>
-              Ya tengo cuenta
-            </button>
           )}
-          {mode !== "signup" && (
-            <button type="button" className="link-button" onClick={() => { setMode("signup"); setMessage(""); }}>
-              Crear cuenta nueva
-            </button>
+          <EmailField value={email} onChange={setEmail} />
+          {usesPassword && (
+            <div className="login-field">
+              <span className="login-field-row">
+                <label htmlFor="login-password">Contraseña</label>
+                {mode === "signin" && <button type="button" className="login-inline-link" onClick={() => go("reset")}>Olvidé mi contraseña</button>}
+              </span>
+              <div className="login-password">
+                <input
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
+                  required
+                  minLength={mode === "signup" ? MIN_PASSWORD : undefined}
+                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder={mode === "signup" ? `Mínimo ${MIN_PASSWORD} caracteres` : "Tu contraseña"}
+                />
+                <button type="button" className="login-eye" onClick={() => setShowPassword((value) => !value)} aria-pressed={showPassword} aria-label={showPassword ? "Ocultar la contraseña" : "Mostrar la contraseña"}>
+                  {showPassword ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
+                </button>
+              </div>
+            </div>
           )}
+          <button className="primary login-submit" type="submit" disabled={busy}>{submitLabel}</button>
+        </form>
+        {message && <div className="system-message login-message" role="status">{message}</div>}
+        <div className="login-alt">
           {mode === "signin" && (
-            <button type="button" className="link-button" onClick={() => { setMode("reset"); setMessage(""); }}>
-              Olvidé mi contraseña
-            </button>
+            <>
+              <span className="login-or" aria-hidden="true">o</span>
+              <button type="button" className="secondary login-secondary" onClick={() => go("magic")}><Mail size={18} aria-hidden="true" /> Ingresar con un enlace por correo</button>
+            </>
           )}
-          {mode !== "magic" && (
-            <button type="button" className="link-button" onClick={() => { setMode("magic"); setMessage(""); }}>
-              Prefiero un enlace por correo
-            </button>
+          {(mode === "magic" || mode === "reset") && (
+            <button type="button" className="login-text-link" onClick={() => go("signin")}>Volver a ingresar con contraseña</button>
+          )}
+          {mode !== "signup" ? (
+            <p className="login-foot">¿Primera vez? <button type="button" className="login-text-link" onClick={() => go("signup")}>Crear cuenta</button></p>
+          ) : (
+            <p className="login-foot">¿Ya tenés cuenta? <button type="button" className="login-text-link" onClick={() => go("signin")}>Ingresar</button></p>
           )}
         </div>
-        <div className="login-legal">
+        <nav className="login-legal" aria-label="Información legal">
           <a href="/privacidad.html">Privacidad</a>
           <a href="/terminos.html">Términos</a>
           <a href="/eliminacion-datos.html">Eliminación de datos</a>
-        </div>
-      </section>
+        </nav>
+      </main>
     </div>
   );
 }

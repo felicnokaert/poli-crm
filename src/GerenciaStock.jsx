@@ -69,7 +69,7 @@ export function GerenciaStock({ supabase = null, sinPlata = false, deposito = ""
         <input className="gerencia-stock-busca" type="search" aria-label="Buscar producto o SKU" placeholder="Buscar producto o SKU" value={busca} onChange={(event) => setBusca(event.target.value)} />
         {sinPlata ? null : <label className="small gerencia-check"><input type="checkbox" checked={soloBajos} onChange={(event) => setSoloBajos(event.target.checked)} /> Solo bajo el mínimo</label>}
       </div>
-      {state.error ? <p className="form-notice">No se pudo leer: {state.error}</p> : state.loading && !state.data ? <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div> : !filas.length ? <p className="muted small">{grupos[pestana].length ? "Nada para mostrar con ese filtro." : "Diego todavía no habilitó productos para esta pestaña (Stock → Clasificar)."}</p> : (
+      {state.error ? <p className="form-notice">No se pudo leer: {state.error}</p> : state.loading && !state.data ? <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div> : !filas.length ? <p className="muted small">{grupos[pestana].length ? "Nada para mostrar con ese filtro." : (sinPlata ? "Todavía no hay productos para mostrar acá. Si falta alguno, avisale a Diego." : "Diego todavía no habilitó productos para esta pestaña (Stock → Clasificar).")}</p> : (
         <div className="table-scroll"><table className="sales-history-table gerencia-table gerencia-stock-table">
           {/* 7/12 (Felipe: «las columnas se corren según el largo del título»): anchos fijos, iguales en todas las pestañas. */}
           <colgroup><col className="gs-col-prod" />{!sinPlata ? <col className="gs-col-num" /> : null}{verSlot !== "mdq" ? <col className="gs-col-dep" /> : null}{verSlot !== "vd" ? <col className="gs-col-dep" /> : null}{!sinPlata ? <><col className="gs-col-num" /><col className="gs-col-min" /></> : null}</colgroup>
@@ -87,7 +87,8 @@ export function GerenciaStock({ supabase = null, sinPlata = false, deposito = ""
         </table></div>
       )}
       <Pager paged={paged} label="productos" />
-      <p className="muted small">Stock = lo último contado en la app de conteo (abajo, quién lo contó y cuándo, para confirmarlo con esa persona). {sinPlata ? "" : "Costo y precio en dólares (precio de lista minorista con IVA; si no hay, el de Contabilium en pesos). "}Qué productos aparecen lo elige Diego en Stock → Clasificar.{state.data?.porDefecto ? " Máquinas y repuestos: mientras Diego no tilde ninguna, entra toda la familia PURMAC." : ""}</p>
+      {/* 06/12: a Expedición (sin plata) se le explica en una línea, sin rutas de pantallas que no ve. */}
+      {sinPlata ? <p className="muted small">Lo que se ve es lo último contado: abajo dice quién lo contó y cuándo.</p> : <p className="muted small">Stock = lo último contado en la app de conteo (abajo, quién lo contó y cuándo, para confirmarlo con esa persona). {sinPlata ? "" : "Costo y precio en dólares (precio de lista minorista con IVA; si no hay, el de Contabilium en pesos). "}Qué productos aparecen lo elige Diego en Stock → Clasificar.{state.data?.porDefecto ? " Máquinas y repuestos: mientras Diego no tilde ninguna, entra toda la familia PURMAC." : ""}</p>}
     </section>
   );
 }

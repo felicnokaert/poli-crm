@@ -42,14 +42,26 @@ export function ficheroPermitido(access = {}) {
 }
 
 // 02/12 (Felipe): Conteo real y Dosificado (elegir quién sos y sumar) son herramientas de Expedición y del jefe de
-// depósito. A nadie más le sirven, ni a los administradores: no les aparecen salvo que se los tilden a mano o miren
-// «como Expedición». Los reportes de conteo quedan en Stock para quien esté habilitado y el jefe de depósito.
+// depósito. A nadie más le sirven: no les aparecen salvo que se los tilden a mano. 06/12: los administradores sí los ven
+// (ven todo); el que no los quiere los oculta en «Mi menú». Los reportes de conteo quedan en Stock para quien esté habilitado y el jefe de depósito.
 export const EXPEDITION_ONLY = new Set(['conteo', 'dosificado']);
 
 // Clave guardada de un módulo o submódulo (Mostrador guarda «sales.mostrador», que es lo que mira la base).
 export const permissionKey = (module, child = '') => (child ? childKey(module, child) : STANDALONE_KEYS[module] || module);
 
+// 06/12 (Felipe: «quiero usarlo tranquilo y sacarme módulos que no quiero ver»): «Mi menú». Cada persona oculta para SÍ
+// misma pestañas que tiene permitidas (data.menuHidden, src/menu-hidden.mjs). No es un permiso: los que son solo permiso
+// (PERMISSION_ONLY: precios, productividad…) nunca se ocultan así. Los módulos enteros se sacan del menú en AppSidebar.
+const hiddenByMe = (access, module, child) => {
+  const hidden = access?.menuHidden;
+  if (!child || !hidden || !(hidden.size || hidden.length)) return false;
+  const key = childKey(module, child);
+  if (PERMISSION_ONLY.has(key)) return false;
+  return typeof hidden.has === 'function' ? hidden.has(key) : hidden.includes(key);
+};
+
 export function accessAllows(access = {}, module, child = '') {
+  if (hiddenByMe(access, module, child)) return false;
   const overrides = access.overrides || {};
   // 06/12: Mostrador (Vender → Mostrador). Los administradores lo ven siempre; el resto, con el tilde de «Qué ve»
   // (module_access sales.mostrador, el mismo que mira la base). De fábrica, Ezequiel. No depende del perfil.
@@ -62,6 +74,9 @@ export function accessAllows(access = {}, module, child = '') {
   }
   if (EXPEDITION_ONLY.has(module) && !child) {
     if (module in overrides) return Boolean(overrides[module]);
+    // 06/12 (Felipe: «en modo administrador quiero ver absolutamente todo, así no tengo que ir a otros perfiles»):
+    // el administrador ve también Contar y Dosificar (si no los quiere, los oculta en «Mi menú»).
+    if (access.role === 'admin') return true;
     // Si el administrador cambió este módulo en el perfil, manda el perfil.
     if (access.role && access.role !== 'admin' && roleHasChange(access.role, module, access.roleChanges)) return roleAllows(access.role, module, access.roleChanges);
     return access.role === 'expedicion' || access.role === 'deposito';

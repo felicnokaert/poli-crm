@@ -640,6 +640,8 @@
 :root[data-theme="dark"] .expresos-sucursales li { background: #26262a; }
 :root[data-theme="dark"] .mail-deuda { background: #26262a; }
 :root[data-theme="dark"] .mail-deuda-frame { background: #1c1c1f; }
+:root[data-theme="dark"] .academia-ml-bar { background: #26262a; }
+:root[data-theme="dark"] .academia-ml-num { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1487,6 +1489,8 @@
   :root:not([data-theme="light"]) .expresos-sucursales li { background: #26262a; }
   :root:not([data-theme="light"]) .mail-deuda { background: #26262a; }
   :root:not([data-theme="light"]) .mail-deuda-frame { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .academia-ml-bar { background: #26262a; }
+  :root:not([data-theme="light"]) .academia-ml-num { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

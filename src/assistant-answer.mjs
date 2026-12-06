@@ -41,7 +41,7 @@ const SAYINGS = [
   [/\bembase\b/g, 'envase'],
   // 6/12 (examen con preguntas reales de ML): lo que se entendía mal.
   [/\bapto (para )?(alimentacion|uso alimenticio|alimenticio)\b/g, 'alimentos'],
-  [/\b(le |me )?(entra|entran|cabe|caben)\b/g, 'capacidad medida'],
+  [/\b((le|me|les) (entra|entran)|cabe|caben)\b/g, 'capacidad medida'], // «cuándo entra» es stock (client-voice): no se toca
   [/\b\d+(?:[.,]\d+)?\s*(?:metros?|mts?|mtrs?|cm)\s+de\s+(largo|ancho)\b/g, 'medida $1'],
   [/\b\d+(?:[.,]\d+)?\s*(?:metros?|mts?|mtrs?|cm)\s*x\s*\d+(?:[.,]\d+)?\s*(?:metros?|mts?|mtrs?|cm)?/g, 'medidas'],
   [/\b(darle (un )?color|colorearl[ao]|tenirl[ao])\b/g, 'color pigmento'],

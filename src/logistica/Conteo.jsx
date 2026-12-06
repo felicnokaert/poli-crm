@@ -6,6 +6,8 @@ import { usePaged, Pager } from '../Pager.jsx';
 import { getPersona, getDeposito, setDeposito, adminDeApp, setIdentidad } from './identidad.js';
 import { avisoSkuRepetido, skuRepetido } from '../sku-repetido.mjs';
 import './conteo.css';
+import { supabase as appSupabase } from '../online.js';
+import { CountPhotoButton, StockPhotoButton } from '../StockPhotoTools.jsx';
 
 // Conteo NATIVO de Poliplast App (28/11, Felipe: «una sola app, como Contabilium»). Es la misma pantalla de la app de conteo
 // (poliplast-app src/App.jsx), con la misma base (kv_store) y la misma lógica. Cambia el marco: sin logo ni barra de abajo
@@ -808,7 +810,7 @@ function ConteoInterno({ admin = null, pantalla = '' }) {
             </div>
           </div>
           <Tabs enConteo={enConteo} enAdmin={enAdmin} setScreen={setScreen} sesion={sesion} adminUnlocked={adminUnlocked} />
-          {sheet && <Sheet sheet={sheet} sheetCant={sheetCant} item={itemBySku(d, sheet.sku, overrides, extra)} prev={conteoActual[sheet.sku]} onTecla={teclaSheet} onGuardar={guardarConteo} onCerrar={() => { setSheet(null); setSheetCant(''); }} busy={busy} />}
+          {sheet && <Sheet sheet={sheet} sheetCant={sheetCant} item={itemBySku(d, sheet.sku, overrides, extra)} prev={conteoActual[sheet.sku]} onTecla={teclaSheet} onGuardar={guardarConteo} onCerrar={() => { setSheet(null); setSheetCant(''); }} busy={busy} onUsarNumero={(numero) => setSheetCant(String(Math.max(0, Math.round(Number(numero) || 0))))} />}
           {modal && <Modal modal={modal} onClose={() => setModal(null)} onSalirSi={() => { setScreen(modal.destino); setModal(null); }} onReemplazar={() => { const sku = modal.sku; setModal(null); setSheet({ sku, modo: 'reemplazar' }); setSheetCant(''); }} onSumar={() => { const sku = modal.sku; setModal(null); setSheet({ sku, modo: 'sumar' }); setSheetCant(''); }} itemBySku={(sku) => itemBySku(d, sku, overrides, extra)} conteoActual={conteoActual} busy={busy} />}
         </>);
       })()}
@@ -1187,7 +1189,7 @@ function TabsViejas({ enConteo, enAdmin, setScreen, sesion, adminUnlocked }) {
 }
 
 
-function Sheet({ sheet, sheetCant, item, prev, onTecla, onGuardar, onCerrar, busy }) {
+function Sheet({ sheet, sheetCant, item, prev, onTecla, onGuardar, onCerrar, busy, onUsarNumero = null }) {
   const nota = sheet.modo === 'sumar' ? 'Suma a los ' + n(prev) + ' ya contados'
     : sheet.modo === 'reemplazar' ? 'Reemplaza los ' + n(prev) + ' ya contados'
     : 'Si no hay nada, cargá 0';
@@ -1203,6 +1205,11 @@ function Sheet({ sheet, sheetCant, item, prev, onTecla, onGuardar, onCerrar, bus
         <div className="sheetcant">
           <div className="sheetcantrow"><div className="sheetcantnum">{sheetCant === '' ? '0' : n(parseInt(sheetCant, 10))}</div><div className="sheetcantunidad">{item.unidad}</div></div>
           <div className="sheetnota">{nota}</div>
+        </div>
+        {/* 6/12 (Felipe, repuestos): foto del producto y «Contar con foto» (la IA cuenta; el número se usa solo si se toca). */}
+        <div className="sheetfotos">
+          <StockPhotoButton supabase={appSupabase} sku={item.sku} name={item.nombre} who={getPersona()} canUpload />
+          <CountPhotoButton sku={item.sku} name={item.nombre} onUse={onUsarNumero} label="🔢 Contar con foto" />
         </div>
         <div className="keypad">
           {teclas.map((k) => (

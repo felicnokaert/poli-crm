@@ -1,0 +1,59 @@
+# Repuestos Graco y compatibles Purmac — investigación 6/12/2026
+
+Estado: BORRADOR para que Felipe apruebe. Sin precios ni stock.
+Limitaciones: graco.com y mexipol.com.mx NO se pudieron abrir desde esta red. Mexipol no apareció en ninguna búsqueda (no se confirmó que exista ni qué vende). Los datos salen de fragmentos de búsqueda de Graco (manuales/páginas de producto) y de revendedores (IDI, Sprayez, Intech, Spray Works, Bedford, etc.). Lo que dice solo un revendedor figura como "revendedor". Lo que no apareció: "sin confirmar".
+
+## 1. Qué tenemos cargado (medido en la base, 6/12)
+- Catálogo del cotizador (catalog_variants): más de 100 SKU de repuestos con número Graco puro (6 dígitos, 24x/15x/26x/29x, AR/AF de cámaras) o PM-<número>. Ejemplos: 246347 a 246360, 248128 a 248137, 15C851, 24X056, 247883, 262034, 246420, 261847, 261854, AR2020, AF2929, 296xxx (Gusmer/GAP).
+- Mercado Libre (activas): 244194 (PM244194-1), picos PMRAC-X/-V, portaboquillas (PMRAC246215, PMXHD001), extensiones EX-RODS30/50CM, mangueras PM227/PM500, repuesto pistola PMXTR-7+-1, kits de empaquetadura 390/395/490/495/595/3400 y 695/795/3900 (sin SKU en ML).
+- Shopify: picos RAC-V / RAC-X / RACX-HD, portaboquillas, extensiones PM9090-RAC-30/50, PMXTR-7, filtros pulmón.
+- Lo que más salió en Contabilium (últimos 12 meses, unidades): PM248130 (410), PM248128 (382), PM248129 (304), PM248133 (214), PM248131 (110), PM246354 (60), PM246357 (51), picos RAC-V/X 521 y 519 (~35 c/u), PMRAC246215 (34), PM246359-1 (24), PM244194-1 (12), 118665 pomada (10).
+
+## 2. Tabla resumen (los más vendidos primero)
+
+| Código | Nuestro nombre | Qué es según fuente | Para qué equipos | Qué trae | Fuente | Estado |
+|---|---|---|---|---|---|---|
+| 244194 (PM244194-1) | Kit empaquetaduras pistola Graco 295/390/395/490/495 | Kit de empaquetaduras de la sección de fluido de máquina airless (reemplaza o-rings, empaquetaduras y bolillas). Es un número viejo: Graco lo reemplazó por 18B260. NO es de pistola: es de la BOMBA de la máquina. | Revendedores lo listan para 295, 390, 395, 490, 495, 595 y LineLazer 3400 (Ultra Max II 490/495, Ultra 395/495, FinishPro 390/395). Hay una reseña que dice que no sirve para la 490ST: verificar con el manual | O-rings, empaquetaduras y bolillas (sin detalle de piezas) | https://portlandcompressor.com/store/graco-packing-kit-for-stx-390-ultra-395-495-595 ; https://sprayersandparts.com/home/117-graco-18b260-pump-packing-repair-kit.html ; https://fastoolnow.com/graco-244194-pump-repair-kit | Parcial. Corregir el título de ML ("pistola") |
+| 246355 | Kit reparación completo o-rings (Fusion AP) | "KIT RPR, COMPL., O-RINGS", kit completo de o-rings de la pistola Fusion AP | Pistola Graco Fusion AP (Air Purge) | Cantidad de piezas sin confirmar | https://sprayez.com/product/graco-complete-o-ring-kit-ap-fusion-246355 ; https://www.idi-insulation.com/246355-ap-complete-o-ring-kit.html | Parcial |
+| 246354 | Gun repair kit air valve o-rings | Kit chico solo de o-rings (no es rebuild completo). Contabilium lo llama "O-ring gatillo (07)" | Fusion AP | O-rings (cantidad sin confirmar) | https://www.idi-insulation.com/246354-kit-repair-007-o-rings.html | Parcial |
+| 246347 | Kit side seal o-ring | Kit de o-rings del cartucho de sello lateral | Fusion AP | 4 x 248130 (o-ring cartucho) + 2 x 248128 (o-ring sello lateral) | https://www.intechequipment.com/store/product/20688/graco-fusion-side-seal-oring-kit-246347 (resumen de búsqueda) | Revendedor |
+| 246348 | Repair kit car seal | Kit de sellos laterales | Fusion AP | 2 sellos laterales de acero inoxidable + 2 o-rings 248128 | https://www.intechequipment.com/store/p-20689-graco-fusion-ap-side-seal-repair-kit-246348.aspx | Revendedor |
+| 246349 / 246350 | Repair kit cartucho sello lateral lado A / lado B | Cartucho de sello lateral completo, lado A (246349) y lado B (246350) | Fusion AP | Cuerpo de cartucho con resorte 117491, sello 246348 y 6 o-rings 248128 (descripción del 246349) | https://sprayez.com/product/graco-ap-fusion-repair-kit-side-seal-cartridge-a-246349 ; https://store.sprayworksequipment.com/products/246349 | Revendedor. Contenido del 246350 sin confirmar |
+| 246352 | Válvula retención lado B | Kit de reparación válvula de retención lado B | Fusion AP | Sin detalle | https://store.sprayworksequipment.com/products/246349 (referencia cruzada, resumen) | Sin confirmar |
+| 246356 | Manifold fluid shutoff valve | Válvula de corte de fluido | Fusion AP | Sin detalle | resumen de búsqueda de revendedores (Fusion AP) | Sin confirmar |
+| 248128, 248130 | O-ring (18 E) / porta sello (18 D) | Son los o-rings que componen los kits 246347/246348/246349 | Fusion AP | 1 o-ring (o paquete) | ver 246347 | Parcial: solo su uso dentro de los kits. 248129/131/133/137: sin confirmar |
+| AR2020 / AF2929 / AR4242 | Cámara de mezcla | AR = chorro redondo, AF = abanico plano. AR2020: orificio 0,020 in (-000), abanico aprox. 5 in. AR2929: 0,029 in (-00), 8 in. AR4242: 0,042 in (-01), 11 in. La AR4242 es la de la Fusion AP Round estándar (246101) | Fusion AP | 1 cámara | https://graco.com/us/en/contractor/product/246101-fusion-ap-round.html ; https://www.idi-insulation.com/ar4242-ap-01-mix-chamber-round.html | Graco. AF4242 y AF2929: ver nota del manual |
+| 15C851 | Kit reparación juntas Reactor E-XP2 y A-25 | Kit de reparación de bomba LADO A (ISO). El lado B es 246421 | Reactor E-XP2 y A-25 (los manuales 406889/406891/406892 de Graco lo tratan) | Lista de sellos sin confirmar | https://www.idi-insulation.com/15c851-kit-repair-pump.html ; https://graco.com/content/dam/graco/tech_documents/manuals/406/406891/406891EN.pdf | Parcial. Nuestro título dice "E-XP2 y A-25" sin lado: agregar "lado A" |
+| 246420 | Kit reparación bomba P20/XP1 | Revendedores: kit de bomba lado resina (B) para Reactor E-20 y E-XP1. Una publicación lo llama "Silver Plus Gun": conflicto | Reactor E-20 / E-XP1 | Sin confirmar | https://www.ebay.com/p/6012051210 | Conflicto: no usar hasta confirmar |
+| 247883 / 262034 / 24X056 | Kit sellos T2 inferior / superior / combinado | Bomba de transferencia T2 (relación 2:1). 247883 sellos inferiores, 262034 superiores, 24X056 = ambos | Bomba T2 (NO Reactor) | 24X056 = contenido de 262034 + 247883 | https://fastoolnow.com/graco-247883-repair-kit-seals-lower-t2 ; https://www.idi-insulation.com/262034-t2-air-rebuild-kit-upper.html ; https://www.sprayersandparts.com/home/18951-graco-24x056-kitrepair.html | Revendedor |
+| 261847 / 261854 | Kit pistón 80 / kit garganta 80 | 261847 sello de pistón, 261854 kit de garganta, tamaño de bomba 80 | Revendedor menciona proporcionadores H-XP2/H-XP3; NO confirma Reactor E-30/E-20 | Sin confirmar | https://www.idi-insulation.com/261847-80-piston-kit.html ; https://www.idi-insulation.com/261854-80-throat-kit.html | Conflicto con nuestro título "kit pistón 80" sin aclarar equipo |
+| RAC X 515/517/519/521 (PMRAC-X) | Pico airless Purmac | Numeración Graco: primer dígito x 2 = ancho de abanico en pulgadas (a 12 in); últimos 2 = orificio en milésimas de pulgada. 515 = 0,015 in, 517 = 0,017, 519 = 0,019 | Tapas/portaboquilla RAC X (HandTite) | 1 pico | https://graco.com/au/en/contractor/solutions/articles/choosing-understanding-airless-spray-tips.html ; https://www.graco.com/tip | Graco para la regla. La equivalencia con el pico Purmac es del fabricante Purmac: sin confirmar contra Graco |
+| 246215 / 243161 | Protector (portaboquilla) RAC X HandTite | 246215 figura como guarda RAC X HandTite (Graco); 243161 es otro guarda (HandTite, rojo en nuestro nombre) | Picos RAC X | 1 protector | https://graco.com/au/en/contractor/product/ltx519-rac-x-switchtip.html (menciona 246215) | Parcial: 243161 sin confirmar |
+| 117491 | Resorte sello lateral | Resorte del cartucho de sello lateral (dentro del 246349) | Fusion AP | 1 | ver 246349 | Revendedor |
+| 296xxx, 299xxx, 247958, etc. | Repuestos Gusmer / GAP / D-Gun, T2, Reactor varios | No se investigaron | — | — | — | Sin confirmar |
+
+Nota Mexipol: no se encontró ninguna página de mexipol.com.mx. Hay que abrirla desde una compu de la oficina y pegar acá los números de pieza y modelos que figuran.
+
+## 3. Respuestas cortas para el asistente (para que Felipe apruebe; sin precios ni stock)
+
+1. ¿El kit 244194 sirve para la pistola 390? → El 244194 no es de pistola: es el kit de empaquetaduras (o-rings, empaquetaduras y bolillas) de la bomba de la máquina airless. Revendedores lo listan para 295, 390, 395, 490, 495 y 595. Graco lo reemplazó por el 18B260; verificar el modelo exacto con el manual. Fuente: https://sprayersandparts.com/home/117-graco-18b260-pump-packing-repair-kit.html
+2. ¿El 244194 sirve para la 490ST? → Sin confirmar: hay una reseña que dice que no es la pieza correcta. Revisar el manual del equipo.
+3. ¿Qué es el 246355? → Kit de reparación completo de o-rings de la pistola Fusion AP (Air Purge). Fuente: https://sprayez.com/product/graco-complete-o-ring-kit-ap-fusion-246355
+4. ¿Diferencia entre 246354 y 246355? → El 246354 es un kit chico de o-rings (no un rebuild completo); el 246355 es el kit completo. Fuente: https://www.idi-insulation.com/246354-kit-repair-007-o-rings.html
+5. ¿Qué trae el 246347? → 4 o-rings 248130 (cartucho) y 2 o-rings 248128 (sello lateral), para la Fusion AP. Fuente: https://www.intechequipment.com/store/product/20688/graco-fusion-side-seal-oring-kit-246347
+6. ¿Qué trae el 246348? → 2 sellos laterales de acero inoxidable y 2 o-rings 248128. Fuente: https://www.intechequipment.com/store/p-20689-graco-fusion-ap-side-seal-repair-kit-246348.aspx
+7. ¿Qué es el 246349? ¿y el 246350? → Cartuchos de sello lateral de la Fusion AP: 246349 lado A, 246350 lado B. El A incluye cuerpo, resorte 117491, sello 246348 y 6 o-rings 248128. Fuente: https://sprayez.com/product/graco-ap-fusion-repair-kit-side-seal-cartridge-a-246349
+8. ¿Qué cámara de mezcla uso, AR2020, AR2929 o AR4242? → Son tamaños de orificio de la Fusion AP: 2020 = 0,020 in (abanico ~5 in), 2929 = 0,029 in (~8 in), 4242 = 0,042 in (~11 in); la AR4242 viene en la pistola Fusion AP Round estándar. AF = abanico plano. El material y el caudal definen cuál conviene: consultar a Juan. Fuente: https://graco.com/us/en/contractor/product/246101-fusion-ap-round.html
+9. ¿El 15C851 sirve para el Reactor E-30? → Está listado para Reactor E-XP2 y A-25 (lado A). Para E-30 no hay confirmación. Fuente: https://www.idi-insulation.com/15c851-kit-repair-pump.html
+10. ¿Cuál es el kit del lado B de la A-25 / E-XP2? → El 246421 (lado B). Fuente: https://www.idi-insulation.com/15c851-kit-repair-pump.html
+11. ¿El 24X056 sirve para el Reactor? → No: es para la bomba de transferencia T2 (sellos superiores + inferiores, o sea 262034 + 247883). Fuente: https://www.sprayersandparts.com/home/18951-graco-24x056-kitrepair.html
+12. ¿Qué significa pico 517 / 519? → Primer dígito x 2 = ancho de abanico en pulgadas; últimos dos = orificio en milésimas de pulgada. 517 = abanico de 10 in, orificio 0,017 in. Fuente: https://graco.com/au/en/contractor/solutions/articles/choosing-understanding-airless-spray-tips.html
+13. ¿Qué pico RAC X uso para paredes y techos con poco material? → Sin confirmar: depende del material. Un 519 da más caudal que un 517 con el mismo ancho. Derivar a Juan o Adrián.
+14. ¿El protector 246215 sirve para picos RAC X? → Graco lo menciona como guarda RAC X HandTite. Fuente: https://graco.com/au/en/contractor/product/ltx519-rac-x-switchtip.html
+
+## 4. Qué conviene corregir
+- Título ML de 244194: dice "pistola"; es de bomba.
+- 15C851: agregar "lado A" al título; el lado B es otro (246421).
+- 246420: conflicto de descripción entre revendedores: confirmar con el proveedor antes de publicar compatibilidad.
+- 261847/261854: no decir "Reactor" hasta confirmar equipo.
+- Pasarle a Juan o a quien tenga el manual 406889/406891/406892 de Graco las listas de piezas para completar contenidos de kits.

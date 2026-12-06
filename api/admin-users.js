@@ -8,6 +8,7 @@ import { recibosAdmin } from '../lib/recibos-api.mjs';
 import { cargaHandler } from '../lib/cobros-carga.mjs';
 import { purchaseReadAdmin } from '../lib/purchase-reader.mjs';
 import { expenseReadAdmin } from '../lib/expense-reader.mjs';
+import { stockVisionAdmin } from '../lib/stock-vision.mjs';
 import { whatsappAutoAdmin } from '../lib/whatsapp-autoreply.mjs';
 import { automationPauseAdmin } from '../lib/automation-pause.mjs';
 import { trainingAdmin, trainingCron } from '../lib/ai-training.mjs';
@@ -213,6 +214,8 @@ export default async function handler(request, response) {
     : action === 'recibos' ? await recibosAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser })
     : action === 'purchase-read' ? await purchaseReadAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser })
     : action === 'expense-read' ? await expenseReadAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser })
+    // 6/12: Stock / Conteo → «Contar con foto» (la IA cuenta piezas iguales; nunca escribe el stock), lib/stock-vision.mjs.
+    : action === 'stock-foto' ? await stockVisionAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser })
     : action === 'role-access' ? await roleAccessAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'gerencia-config' ? await gerenciaConfigAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     // 04/12: Facturación → Preguntas para administración (lib/admin-questions.mjs).

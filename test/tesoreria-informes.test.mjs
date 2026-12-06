@@ -148,12 +148,12 @@ test('el mail sale el lunes o, si es feriado, el primer día hábil de la semana
   assert.match(mail.body, /Saldos P8[\s\S]*Saldo MAS TIN/);
 });
 
-test('aviso por mail registrado: por defecto a los administradores', () => {
+test('aviso por mail registrado: por defecto a Felipe y Juan', () => {
   const alert = MAIL_ALERTS.find((a) => a.id === 'tenencias-semanal');
   assert.ok(alert);
   const r = resolveRecipients('tenencias-semanal', {});
   assert.equal(r.activo, true);
-  assert.deepEqual(r.para, ['felipe@grupopoliplast.com.ar', 'yuliani@grupopoliplast.com.ar']);
+  assert.deepEqual(r.para, ['felipe@grupopoliplast.com.ar', 'juan@grupopoliplast.com.ar']);
 });
 
 function fakeStore(status = {}) {

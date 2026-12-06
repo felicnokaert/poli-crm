@@ -656,6 +656,7 @@
 :root[data-theme="dark"] .import-photo img { background: #1c1c1f; }
 :root[data-theme="dark"] .import-nophoto { background: #1c1c1f; }
 :root[data-theme="dark"] .import-edit { background: #1c1c1f; }
+:root[data-theme="dark"] .pdfed-checker { background: #1c1c1f; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1523,6 +1524,7 @@
   :root:not([data-theme="light"]) .import-photo img { background: #1c1c1f; }
   :root:not([data-theme="light"]) .import-nophoto { background: #1c1c1f; }
   :root:not([data-theme="light"]) .import-edit { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .pdfed-checker { background: #1c1c1f; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

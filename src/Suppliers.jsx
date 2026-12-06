@@ -187,7 +187,7 @@ function SupplierCard({ supplier, data, supabase = null, who = "" }) {
         <details className="supplier-codes">
           <summary>Sus códigos vinculados a nuestros SKU ({codes.length})</summary>
           <ul className="small">{codes.slice(0, 60).map((row) => <li key={row.supplier_code}><b>{row.supplier_code}</b> → {row.sku}{row.name ? <span className="muted"> · {row.name}</span> : null}</li>)}</ul>
-          <p className="muted small">Se vinculan solos al usar «Comparar con la factura del proveedor» en una orden.</p>
+          <p className="muted small">Se vinculan solos al subir el comprobante de compra («Subir comprobante de compra»).</p>
         </details>
       )}
       {supabase && (

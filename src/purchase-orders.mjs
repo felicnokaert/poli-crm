@@ -135,7 +135,7 @@ export const PRACTICE_STEPS = [
   'Tocá «Practicar» y abrí la orden PRUEBA.',
   'Cambiá cantidades, poné «Llega aprox.» y guardá.',
   'Marcala «Pagada».',
-  'Probá «Comparar con la factura» si tenés una a mano.',
+  'Probá «Subir comprobante de compra» con una factura que tengas a mano.',
   '«Recibir mercadería»: poné lo que llegó (probá una parte).',
   'Al terminar, «Borrar orden de práctica».',
 ];

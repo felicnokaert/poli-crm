@@ -2,7 +2,7 @@
 // sale y por dónde viene. Al recibir, pregunta si se suma al conteo del depósito (app de conteo). Pago y llegada van
 // por separado: a veces se paga y no llega.
 import { useEffect, useMemo, useState } from "react";
-import { FileUp, GraduationCap, PackageCheck, Plus, Search, Trash2, X } from "lucide-react";
+import { Camera, FileUp, GraduationCap, PackageCheck, Paperclip, Plus, Search, Trash2, X } from "lucide-react";
 import { searchVariants } from "./QuoteBuilder.jsx";
 import { Pager, usePaged } from "./Pager.jsx";
 import { DEPOTS, ORDER_STATUSES, PRACTICE_ORDER, PRACTICE_STEPS, depotLabel, invoiceFlags, isOpen, orderFlags, orderProgress, orderTotal, practiceEta, statusLabel } from "./purchase-orders.mjs";
@@ -12,6 +12,8 @@ import { normalizeLineTaxes } from "./cost-taxes.mjs";
 import { normCode } from "./quote-stock.mjs";
 import ReadSupplierDoc from "./ReadSupplierDoc.jsx";
 import CompareInvoice from "./CompareInvoice.jsx";
+import PurchaseVoucher from "./PurchaseVoucher.jsx";
+import { documentUrl, listOrderDocuments } from "./purchase-voucher-data.js";
 import { ClientMemory } from "./ClientMemory.jsx";
 import { useDialogFocus } from "./use-dialog-focus.js";
 
@@ -41,6 +43,7 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
   const [openId, setOpenId] = useState("");
   const [message, setMessage] = useState("");
   const [reading, setReading] = useState(false);
+  const [voucher, setVoucher] = useState(false);
   const itemsOf = (id) => state.items.filter((item) => item.order_id === id);
   const flagged = useMemo(() => state.orders.map((order) => ({ order, flags: [...orderFlags(order), ...invoiceFlags(order, (state.invoiceEvents || []).filter((row) => row.order_id === order.id))], items: state.items.filter((item) => item.order_id === order.id) })), [state]);
   const counts = useMemo(() => ({
@@ -87,6 +90,10 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
 
   return (
     <section className="panel purchase-orders">
+      {/* 06/12 (Felipe): un solo botón grande para NUESTROS comprobantes de compra (factura, ticket, remito): la IA dice
+          si es mercadería (compara con la orden y suma stock), gasto o servicio (va a Gastos). */}
+      {canRead && <button type="button" className="primary purchase-voucher-cta" onClick={() => setVoucher((value) => !value)} aria-expanded={voucher}><Camera size={20} /> Subir comprobante de compra<span className="small">Factura, ticket o remito: foto o archivo</span></button>}
+      {voucher && <PurchaseVoucher supabase={supabase} who={who} data={data} onClose={() => setVoucher(false)} />}
       <div className="purchase-head">
         <h2>Órdenes de compra</h2>
         <span className="purchase-actions">
@@ -105,6 +112,7 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
       <details className="purchase-practice-help">
         <summary>¿Qué se puede hacer acá y cómo practicar?</summary>
         <ul className="purchase-guia small" aria-label="Qué se puede hacer en Compras">
+          <li><b>Subir comprobante de compra</b>: foto o PDF de una factura, ticket o remito nuestro. Si es mercadería la compara con la orden (coincide, llegó parcial, falta, sobra) y al confirmar suma stock; si es un gasto (nafta, ropa…) o un servicio, lo guarda en Gastos.</li>
           <li><b>Leer documento del proveedor</b>: subís la factura o el pedido y arma la orden en borrador (botón de arriba).</li>
           <li><b>Comparar con la factura</b>: abrí una orden con productos → botón «Comparar con la factura».</li>
           <li><b>Recibir mercadería</b>: abrí una orden con algo pendiente → botón «Recibir mercadería» (suma al stock).</li>
@@ -314,6 +322,7 @@ function OrderDetail({ taxesReady = true, invoiceFlag = null, onInvoiceEvent = n
       </div>
       {results.length > 0 && <ul className="quote-results">{results.map((variant) => <li key={variant.id}><button type="button" onClick={() => add(variant)}><strong>{variant.name}</strong><span className="muted small">{variant.sku || "sin SKU"}</span></button></li>)}</ul>}
 
+      <OrderDocuments supabase={supabase} orderId={order.id} updatedAt={order.updated_at} />
       <h4>Historial</h4>
       {events === null ? <p className="muted small">Cargando…</p> : events.length === 0 ? <p className="muted small">Sin movimientos.</p> : (
         <ul className="purchase-events small">{events.map((row) => (
@@ -327,6 +336,27 @@ function OrderDetail({ taxesReady = true, invoiceFlag = null, onInvoiceEvent = n
       {message && <p className="muted small" role="status">{message}</p>}
       {receiving && <ReceiveDialog supabase={supabase} who={who} order={order} items={items} onClose={() => setReceiving(false)} onDone={(result) => { onOrder(result.order); onItems(result.items); setReceiving(false); setMessage(result.simulated ? `Práctica: recibido. En una orden real se habrían sumado ${result.simulated.count} producto(s) al conteo de ${depotLabel(order.depot)} y actualizado el costo de ${result.simulated.costs}. No se guardó nada en el stock ni en los costos.` : `${result.counted ? `Recibido y sumado al conteo de ${depotLabel(order.depot)} (${result.counted} productos).` : "Recibido."}${result.costsPending ? ` El costo de ${result.costsPending} producto(s) quedó pendiente en el historial de la orden: lo carga un administrador, Gerencia o el jefe de depósito.` : ""}`); onReload(); }} />}
     </div>
+  );
+}
+
+// 06/12: comprobantes de compra adjuntos a la orden (los que se subieron con «Subir comprobante de compra»).
+function OrderDocuments({ supabase, orderId, updatedAt }) {
+  const [docs, setDocs] = useState([]);
+  const [error, setError] = useState("");
+  useEffect(() => { let alive = true; listOrderDocuments(supabase, orderId).then((rows) => { if (alive) setDocs(rows); }); return () => { alive = false; }; }, [supabase, orderId, updatedAt]);
+  if (!docs.length) return null;
+  const open = async (doc) => {
+    setError("");
+    try { const url = await documentUrl(supabase, doc); if (url) window.open(url, "_blank", "noopener"); } catch (failure) { setError(failure.message || String(failure)); }
+  };
+  return (
+    <>
+      <h4>Comprobantes adjuntos</h4>
+      <ul className="purchase-events small">{docs.map((doc) => (
+        <li key={doc.id}><Paperclip size={13} /> {doc.doc_type === "ticket" ? "Ticket" : doc.doc_type === "remito" ? "Remito" : "Factura"} {doc.number || ""} · {doc.created_by?.split("@")[0] || "—"} {day(doc.created_at)} {doc.storage_path ? <button type="button" className="ghost small" onClick={() => open(doc)}>Ver</button> : <span className="muted">(sin archivo)</span>}</li>
+      ))}</ul>
+      {error && <p className="form-notice">{error}</p>}
+    </>
   );
 }
 

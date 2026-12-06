@@ -651,6 +651,7 @@ export function tablaStock({ tambores = [], maquinas = [] } = {}, { cb = new Map
       costoUsd: price?.cost?.usd ?? null,
       precioUsd: price?.minorista?.usd ?? null,
       precioArs: price?.contabilium?.ars ?? null,
+      repuesto: fila.repuesto ?? null,
       minimo: fila.minimo ?? null, total: fila.total ?? 0, bajo: Boolean(fila.bajo), contado: Boolean(fila.contado),
     };
   };

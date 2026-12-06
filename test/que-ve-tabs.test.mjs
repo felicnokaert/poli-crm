@@ -58,7 +58,6 @@ const MODULE_TABLISTS = {
 // Barras que NO son permisos (filtros o partes internas de algo que ya tiene su permiso), con el motivo.
 const FILTROS = {
   'src/Academy.jsx|Cómo vender': 'parte de Academia → Cómo vender',
-  'src/AcademyMetrics.jsx|Área': 'parte de Academia → Métricas del negocio (elige el área del glosario)',
   'src/AgentDesk.jsx|Vista de la mesa': 'parte de Tareas → Automatizaciones → Mesa de agentes (solo administradores): propuestas o mesa chica',
   'src/ClientEmails.jsx|Vendedor': 'filtro',
   'src/MlQuestions.jsx|Preguntas': 'parte de Mercado Libre → Preguntas (Sin responder / Historial, mismo permiso mercadolibre.preguntas)',
@@ -67,6 +66,7 @@ const FILTROS = {
   'src/Dashboard.jsx|Tipo de alerta': 'filtro',
   'src/DataSettings.jsx|Secciones de Datos': 'Datos: para quien no es administrador solo hay Respaldo y WhatsApp',
   'src/DemoModules.jsx|Submódulos': 'maqueta de prueba (usa tabSubs)',
+  'src/Expresos.jsx|Expresos': 'parte de Depósito → Stock → Expresos (de la empresa / de clientes; mismo permiso expresos)',
   'src/Controles.jsx|Controles': 'filtro (qué control mirar: tipo de cambio, importes o punto de venta) dentro de Facturación → Controles',
   'src/SaldosReporte.jsx|Reporte': 'filtro (qué reporte de Contabilium mirar) dentro de Facturación → Reporte de saldos',
   'src/SaldosReporte.jsx|Causa': 'filtro (por qué no coincide) dentro de Facturación → Reporte de saldos',
@@ -188,14 +188,14 @@ test('Qué ve: los permisos que lee el código existen en SUBMODULES (si no, la 
   }
 });
 
-test('Perfiles de fábrica: RRHH y Comisiones no para comercial ni Expedición; Tambores para depósito/Expedición/Gerencia', () => {
+test('Perfiles de fábrica: RRHH y Comisiones no para comercial ni Expedición; Tambores para depósito y Expedición (Gerencia lo ve en su tablero)', () => {
   const sees = (role, module, child = '') => accessAllows({ role, overrides: {} }, module, child);
   for (const role of ['comercial', 'jefe_ventas', 'expedicion']) assert.equal(sees(role, 'rrhh'), false, role);
   for (const role of ['gerencia', 'administrativo', 'deposito']) assert.equal(sees(role, 'rrhh'), false, `RRHH oculto de fábrica (Felipe 3/12): ${role}`);
   // 4/12: Comisiones salió de Ventas (y de Gerencia): ya no es una casilla.
   assert.ok(!SUBMODULES.sales.includes('Comisiones'));
-  for (const role of ['expedicion', 'deposito', 'gerencia', 'admin']) assert.equal(sees(role, 'tambores'), true, role);
-  for (const role of ['comercial', 'jefe_ventas', 'administrativo']) assert.equal(sees(role, 'tambores'), false, role);
+  for (const role of ['expedicion', 'deposito', 'admin']) assert.equal(sees(role, 'tambores'), true, role);
+  for (const role of ['comercial', 'jefe_ventas', 'administrativo', 'gerencia']) assert.equal(sees(role, 'tambores'), false, role);
   assert.equal(accessAllows({ overrides: {} }, 'tambores'), false, 'sin perfil no ve Tambores (antes la veía por error)');
   assert.equal(sees('deposito', 'stock', 'Clasificar'), true);
   assert.equal(sees('gerencia', 'stock', 'Clasificar'), false);

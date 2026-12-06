@@ -9,6 +9,7 @@ import { useDialogFocus } from "./use-dialog-focus.js";
 import { withRrhh } from "./rrhh-nav.mjs";
 import { withMostrador } from "./mostrador-nav.mjs";
 import { withCajasNav } from "./cajas-acceso.mjs";
+import { badgeText } from "./ml-question-rules.mjs";
 
 // 3/12: RRHH no está en NAV_GROUPS (no es un permiso por perfil: lo decide la base). Se suma con la prop «rrhh».
 export const RRHH_ITEM = ["rrhh", "RRHH", IdCard];
@@ -131,7 +132,7 @@ export function tabbarIds(quickIds = [], allowedIds = [], { pins = [], role = ""
   return [...(allowedSet.has("dashboard") ? ["dashboard"] : []), ...picked];
 }
 
-export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNavGroups, narrowScreen, overdueTaskCount, inboxSignalCount, email = "", denied = null, previewRole = "admin", previewAccess = null, previewName = "", onPreviewRole = null, mini = false, onToggleMini = null, rrhh = false, mostrador = false, cajas = false }) {
+export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNavGroups, narrowScreen, overdueTaskCount, inboxSignalCount, email = "", denied = null, previewRole = "admin", previewAccess = null, previewName = "", onPreviewRole = null, mini = false, onToggleMini = null, rrhh = false, mostrador = false, cajas = false, mlQuestionCount = 0 }) {
   const baseGroups = withCajasNav(withMostrador(withRrhh(navForAccess(filterNav(NAV_GROUPS, email, denied), previewAccess || { role: previewRole }), rrhh, RRHH_ITEM), mostrador, MOSTRADOR_ITEM), cajas, CAJAS_ITEM);
   // 1/12: la pantalla marcada en el menú (Mapa marca Clientes; Conteo y Dosificado marcan Stock).
   const allowedForActive = new Set(baseGroups.flatMap(([, items]) => items.map(([id]) => id)));
@@ -164,7 +165,8 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
   const showTip = (event, label) => { if (!mini) return; const rect = event.currentTarget.getBoundingClientRect(); setTip({ label, top: rect.top + rect.height / 2, left: rect.right + 10 }); };
   const allowed = allowedItems;
   const tabbar = tabbarIds(quickIds, allowed.map(([id]) => id), { pins: quick.pins || [], role: previewAccess?.role || previewRole }).map((id) => allowed.find(([itemId]) => itemId === id)).filter(Boolean);
-  const badgeFor = (id) => (id === "tasks" ? overdueTaskCount : id === "inbox" ? inboxSignalCount : 0);
+  // 6/12 (Felipe): Mercado Libre muestra cuántas preguntas hay sin responder, como el número de Tareas.
+  const badgeFor = (id) => (id === "tasks" ? overdueTaskCount : id === "inbox" ? inboxSignalCount : id === "mercadolibre" ? mlQuestionCount : 0);
   const pick = (id) => { setSheet(false); onSelect(id); };
   // 1/12: el menú del celular es una ventana accesible (foco adentro, Tab no se escapa, Escape cierra).
   const sheetRef = useDialogFocus(sheet, () => setSheet(false));
@@ -261,6 +263,11 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
                       {overdueTaskCount}
                     </span>
                   )}
+                  {id === "mercadolibre" && mlQuestionCount > 0 && (
+                    <span className="nav-badge" aria-label={`${mlQuestionCount} ${mlQuestionCount === 1 ? "pregunta" : "preguntas"} de Mercado Libre sin responder`}>
+                      {badgeText(mlQuestionCount)}
+                    </span>
+                  )}
                   {id === "inbox" && inboxSignalCount > 0 && (
                     <span className="nav-badge" aria-label={`${inboxSignalCount} leads calientes o cotizaciones frías sin atender`}>
                       {inboxSignalCount}
@@ -291,7 +298,7 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
       {tabbar.map(([id, label, Icon]) => (
         <button key={id} type="button" data-tour={`nav:${id}`} className={activeId === id ? "active" : ""} onClick={() => pick(id)} aria-current={activeId === id ? "page" : undefined}>
           <Icon size={21} /><span>{shortLabel(label)}</span>
-          {badgeFor(id) > 0 && <b className="nav-badge" aria-label={`${badgeFor(id)} pendientes`}>{badgeFor(id)}</b>}
+          {badgeFor(id) > 0 && <b className="nav-badge" aria-label={`${badgeFor(id)} pendientes`}>{badgeText(badgeFor(id))}</b>}
         </button>
       ))}
       <button type="button" className={!tabbar.some(([id]) => id === activeId) ? "active" : ""} onClick={() => setSheet(true)} aria-haspopup="dialog" data-tour="menu">
@@ -315,7 +322,7 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
                   <div key={id} className="mobile-sheet-row">
                     <button type="button" className={activeId === id ? "active" : ""} aria-current={activeId === id ? "page" : undefined} onClick={() => pick(id)}>
                       <Icon size={22} aria-hidden="true" /><span>{label}</span>
-                      {badgeFor(id) > 0 && <b className="nav-badge">{badgeFor(id)}</b>}
+                      {badgeFor(id) > 0 && <b className="nav-badge">{badgeText(badgeFor(id))}</b>}
                     </button>
                     {id !== "dashboard" && group !== "Tu cuenta" && <button type="button" className={`mobile-sheet-pin${(quick.pins || []).includes(id) ? " is-pinned" : ""}`} aria-pressed={(quick.pins || []).includes(id)} aria-label={(quick.pins || []).includes(id) ? `Sacar ${label} de la barra de abajo` : `Poner ${label} en la barra de abajo`} onClick={() => togglePin(id)}><Star size={18} /></button>}
                   </div>

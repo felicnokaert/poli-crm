@@ -51,9 +51,8 @@ export const ML_SECTIONS = [
   { key: 'publicaciones', label: 'Publicaciones', leaves: ['publicaciones', 'preguntas', 'full', 'mejorar'], permission: 'publicaciones' },
   { key: 'sku', label: 'SKU', leaves: ['sku'], permission: 'publicaciones' },
   { key: 'mercado', label: 'Mercado', leaves: ['competencia', 'tendencias'], permission: 'mercado' },
-  // 03/12 (Felipe: «Radar ML me gustaría que sea RADAR, dentro de Mercado Libre en ciertos perfiles»): pestaña propia
-  // (src/Radar.jsx, filtrado a Mercado Libre). Permiso mercadolibre.radar: de fábrica administradores, Gerencia y Comercial; al resto se le tilda.
-  { key: 'radar', label: 'RADAR', leaves: ['radar'], permission: 'radar' },
+  // 6/12 (Felipe: «RADAR aparece dos veces»): la pestaña RADAR de Mercado Libre se sacó; queda el módulo RADAR del menú
+  // (Productos y canales → RADAR, con su canal Mercado Libre).
   { key: 'dinero', label: 'Publicidad', leaves: ['publicidad'], permission: 'dinero' },
 ];
 export const ML_TABS = [
@@ -61,7 +60,6 @@ export const ML_TABS = [
   t('preguntas', 'Preguntas', 'Preguntas (responder)'),
   t('publicaciones', 'Publicaciones', 'Publicaciones (todas, lo que preguntan, Full y SKU)'),
   t('mercado', 'Mercado', 'Mercado (competencia y tendencias)'), // rótulo = clave guardada: no cambiar
-  t('radar', 'RADAR'),
   t('dinero', 'Publicidad'),
 ];
 
@@ -76,8 +74,8 @@ export const PRODUCT_TABS = [t('productos', 'Productos'), t('mejoras', 'Mejoras'
 
 // Stock: la Hoja siempre (es la pantalla); el resto son permisos. Depósito 3D, Contar, Dosificar y Tambores son
 // módulos propios (se ven como pestañas de Stock).
-export const STOCK_TABS = [t('hoja', 'Hoja', null), t('clasificar', 'Clasificar'), t('revision', 'Conciliar / Revisar', 'Conciliar / Revisar', 'ajustar-revisar'), t('deposito3d', 'Depósito 3D', null), t('full', 'FULL'), t('productos', 'Productos y kits'), t('costos-a-mano', 'Costos a mano')];
-// 4/12 (Felipe): «Costos a mano» (SKU;costo USD sin IVA) lo carga Diego desde Stock (antes solo en Gerencia → Condiciones).
+export const STOCK_TABS = [t('hoja', 'Hoja', null), t('clasificar', 'Clasificar'), t('revision', 'Conciliar / Revisar', 'Conciliar / Revisar', 'ajustar-revisar'), t('deposito3d', 'Depósito 3D', null), t('full', 'FULL'), t('productos', 'Productos y kits')];
+// 6/12 (Felipe): «Costos a mano» salió de Stock.
 
 export const RECIBOS_TABS = COBROS_TABS.map(([id, label]) => t(id, label)); // 03/12: todo PoliRecibos (src/cobros-logic.mjs)
 // 05/12 (testeo, Felipe): de 19 pestañas sueltas a 2 grupos. «Cobros» = lo del día; «Cuentas» = clientes, números,

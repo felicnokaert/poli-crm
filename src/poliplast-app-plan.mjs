@@ -12,7 +12,7 @@ import { PRODUCCION_TABS, ACADEMY_TABS, CLIENTS_TABS, COMPRAS_TABS, CONTEO_TABS,
 // las trae prendidas el perfil Gerencia (todas) y el Jefe de depósito (solo Reclamos). Se ajustan en Equipo y cuentas → Perfiles.
 // 04/12 (Felipe): Ganancia se fusionó con Canales; Reclamos y Comisiones salieron de Gerencia (Comisiones → Ventas).
 export const GERENCIA_KEYS = ['gerencia.resumen', 'gerencia.ventas', 'gerencia.administracion', 'gerencia.compras-y-stock', 'gerencia.canales', 'gerencia.explorar', 'gerencia.equipo', 'gerencia.condiciones'];
-export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-del-equipo', 'entregas.entregas-parciales', 'etiquetas.historico', 'quoter.precios-y-condiciones', 'stock.full', 'stock.clasificar', 'stock.costos-a-mano', ...GERENCIA_KEYS,
+export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-del-equipo', 'entregas.entregas-parciales', 'etiquetas.historico', 'quoter.precios-y-condiciones', 'stock.full', 'stock.clasificar', ...GERENCIA_KEYS,
   // 03/12 (sin candados): antes «solo Felipe» (Mapa → Prospectos, ML → Publicidad) o «solo administradores»
   // (Automatizaciones, Productos y kits, Categorías de gastos). Ocultos de fábrica: se tildan a quien le sirva.
   'map.prospectos', 'mercadolibre.dinero', 'tasks.automatizaciones', 'stock.productos-y-kits', 'gastos.categorias',
@@ -20,8 +20,6 @@ export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-de
   'rrhh.fichero',
   // 4/12: Ventas → Mostrador dejó de ser pestaña (es su propia entrada del menú, src/mostrador-nav.mjs) y Comisiones
   // salió de Ventas. La base sigue mirando module_access 'sales.mostrador' (puede_usar_mostrador): no se borra.
-  // 03/12: Mercado Libre → RADAR (oportunidades). De fábrica: administradores, Gerencia y Comercial (OPT_IN_ROLES).
-  'mercadolibre.radar',
   // 04/12: Mercado Libre → Preguntas (responder desde la app). De fábrica: administradores y Comercial (Brenda).
   'mercadolibre.preguntas',
   // 03/12: RADAR → Venta directa (lee la facturación de toda la empresa). De fábrica: Gerencia y Jefe de ventas.
@@ -34,8 +32,6 @@ export const OPT_IN_ROLES = {
   'etiquetas.historico': ['deposito', 'gerencia'], 'etiquetas.reclamos': ['gerencia', 'deposito'],
   // 03/12: Stock → Clasificar (antes «administradores y Jefe de depósito» en el código): ahora es un permiso.
   'stock.clasificar': ['deposito'],
-  // 03/12 (Felipe): RADAR lo ven Gerencia y el perfil Comercial (Brenda maneja Mercado Libre); al resto se le tilda.
-  'mercadolibre.radar': ['gerencia', 'comercial'],
   'mercadolibre.preguntas': ['comercial'],
   // 03/12 (RADAR unificado): la venta directa la traen Gerencia y Jefe de ventas; a un comercial se le tilda.
   'radar.directa': ['gerencia', 'jefe_ventas'],
@@ -93,7 +89,7 @@ export const FUTURE_MODULES = {
 // Comercial ve su trabajo (sin Stock ni Prospección, que hoy es solo de Felipe). Los costos y márgenes se ven solo con
 // el permiso de administrador (Stock → columnas Costo/Margen y «Productos y kits»), nunca por rol.
 // Ojo: esto ordena lo que muestra la app; lo que protege los datos de verdad son las reglas de la base (RLS).
-// 03/12: «tambores» (Stock → Tambores y máquinas) es permiso: Expedición, depósito, Gerencia y administradores.
+// 03/12: «tambores» (Stock → Tambores y máquinas) es permiso: Expedición y depósito (6/12: Gerencia y administradores ya lo ven en Gerencia → Stock, no se repite en Stock).
 // 06/12: «expresos» (Stock → Expresos, ficha de cada expreso de Entregas): los mismos más Administrativo.
 // «pdf» (04/12): Editor de PDF, de fábrica para la oficina (todos menos Expedición).
 // «rrhh» (3/12, Felipe): OCULTO de fábrica para todos los perfiles; un administrador lo suma a mano en «Qué ve» (Karen, Diego) y la base decide quién es lector de RRHH.
@@ -102,7 +98,7 @@ export const ROLES = [
   { id: 'admin', label: 'Administrador', modules: ALL },
   {
     id: 'gerencia', label: 'Gerencia',
-    modules: ['dashboard', 'gerencia', 'sales', 'quoter', 'clients', 'map', 'radar', 'productos', 'mercadolibre', 'shopify', 'stock', 'tambores', 'expresos', 'entregas', 'etiquetas', 'recibos', 'facturacion', 'compras', 'gastos', 'tasks', 'academy', 'pdf', 'produccion'],
+    modules: ['dashboard', 'gerencia', 'sales', 'quoter', 'clients', 'map', 'radar', 'productos', 'mercadolibre', 'shopify', 'stock', 'expresos', 'entregas', 'etiquetas', 'recibos', 'facturacion', 'compras', 'gastos', 'tasks', 'academy', 'pdf', 'produccion'],
   },
   {
     id: 'jefe_ventas', label: 'Jefe de ventas',

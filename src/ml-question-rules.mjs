@@ -120,3 +120,84 @@ export function listingUrl(item, itemId = '') {
   const match = String(itemId || item?.id || '').match(/^MLA(\d+)$/);
   return match ? `https://articulo.mercadolibre.com.ar/MLA-${match[1]}` : '';
 }
+
+// ── 6/12 (Felipe): permisos de escritura de cada cuenta, firma de las respuestas y respuestas marcadas «mal» ──────────
+
+/**
+ * Qué deja hacer el token de una cuenta según los permisos que guarda Mercado Libre (crm_system_status «ml-scope:<id>»).
+ * El permiso genérico «write» NO alcanza: la app tiene permisos por área (urn:ml:…:comunication, urn:ml:…:publish-sync)
+ * en «/read-only» o «/read-write». true = puede, false = solo lectura, null = no se sabe (token sin ese detalle).
+ */
+export function scopeAbilities(scopes = []) {
+  const list = (Array.isArray(scopes) ? scopes : String(scopes || '').split(/[\s,]+/)).map(String).filter(Boolean);
+  const area = (name) => {
+    const own = list.filter((scope) => scope.startsWith('urn:ml:') && scope.includes(`:${name}:`));
+    if (!own.length) return null;
+    return own.some((scope) => /\/read-write$/.test(scope));
+  };
+  return { answer: area('comunication'), publish: area('publish-sync') };
+}
+
+export const ML_APP_NAME = 'Poliplast CRM';
+const reconnect = (nick) => `Después, en Configuración → Datos → Mercado Libre, reconectá la cuenta ${nick} (el permiso nuevo recién entra al reconectar; hay que hacerlo con cada cuenta).`;
+
+/** Mensaje cuando Mercado Libre no deja responder: qué cuenta, por qué y el paso concreto. */
+export function answerPermissionMessage(nickname = '', abilities = {}) {
+  const nick = String(nickname || 'esta cuenta');
+  if (abilities?.answer === false) {
+    return `Mercado Libre no dejó responder con la cuenta ${nick}: la app «${ML_APP_NAME}» tiene «Comunicación pre y post venta» solo en lectura. Paso 1: developers.mercadolibre.com.ar → Mis aplicaciones → «${ML_APP_NAME}» → Permisos → «Comunicación pre y post venta» en lectura y escritura → Guardar. ${reconnect(nick)}`;
+  }
+  return `Mercado Libre no dejó responder con la cuenta ${nick} (sin permiso o con el acceso vencido). Revisá en developers.mercadolibre.com.ar → «${ML_APP_NAME}» → Permisos que «Comunicación pre y post venta» esté en lectura y escritura. ${reconnect(nick)}`;
+}
+
+/**
+ * Nombre comercial para firmar las respuestas, por apodo de la cuenta de Mercado Libre. Se cambia acá.
+ * POLIPLAST y FOAMFACTORY: como ya firma Brenda en Mercado Libre. El resto: a confirmar con Felipe.
+ */
+export const ML_SIGNATURE_NAMES = {
+  'POLIPLAST SRL': 'Grupo Poliplast',
+  POLIPLAST: 'Grupo Poliplast',
+  FOAMFACTORY: 'Foam Factory',
+  COMARG: 'Comarg',
+  FOAMHOME: 'Foam Home',
+  HOMEARG1: 'Home Arg',
+  PURMAC: 'Purmac',
+};
+
+/** Nombre para la firma: el del mapa o, si la cuenta es nueva, el apodo con mayúscula inicial. */
+export function signatureName(nickname = '') {
+  const nick = String(nickname || '').trim();
+  if (!nick) return 'Grupo Poliplast';
+  if (ML_SIGNATURE_NAMES[nick.toUpperCase()]) return ML_SIGNATURE_NAMES[nick.toUpperCase()];
+  return nick.toLowerCase().replace(/(^|\s)\S/g, (letter) => letter.toUpperCase());
+}
+
+// Firmas viejas al final: «Saludos Brenda de Grupo Poliplast», «Saludos, GRUPO POLIPLAST.-», «… de Grupo Poliplast».
+const OLD_CLOSING = /(?:^|\s+)saludos\b[^.!?\n]{0,70}[.!-]*\s*$/i;
+const OLD_BRAND_TAIL = /\s+(?:de|desde)\s+(?:grupo poliplast|poliplast|foam factory|comarg|foam home|home arg|purmac)[\s.!-]*$/i;
+// «Hola ESGA3225222»: el apodo de OTRO comprador (las respuestas repetidas lo traen de la pregunta original).
+const BUYER_GREETING = /^(\s*[Hh]ola)\s+[A-Z0-9_.-]{4,}(?![a-záéíóúñ])[\s,!.]*/;
+
+/**
+ * Deja la respuesta lista para mandar: saca el apodo de otro comprador del saludo, saca la firma vieja y termina con
+ * «Saludos, <empresa>» de la cuenta dueña de la publicación. No duplica si ya termina así.
+ */
+export function withSignature(text = '', nickname = '') {
+  const name = signatureName(nickname);
+  let body = String(text || '').trim();
+  if (!body) return '';
+  body = body.replace(BUYER_GREETING, (_match, hola) => `${hola.trim()}! `).trim();
+  for (let round = 0; round < 2; round += 1) body = body.replace(OLD_CLOSING, '').replace(OLD_BRAND_TAIL, '').trim();
+  if (!body) return `Saludos, ${name}`;
+  const end = /[.!?…)]$/.test(body) ? '' : '.';
+  return `${body}${end} Saludos, ${name}`;
+}
+
+/** Número del circulito del menú (Mercado Libre): preguntas pendientes. 0 = no se muestra. Más de 99 = «99+». */
+export function questionBadgeCount(rows = []) {
+  return (Array.isArray(rows) ? rows : []).filter((row) => row && row.id && (row.status || 'pendiente') === 'pendiente').length;
+}
+export const badgeText = (count = 0) => (count > 99 ? '99+' : String(count));
+
+// Respuestas marcadas «Esta respuesta está mal: no usarla» (crm_system_status «ml-answers-blocked», las escribe el servidor).
+export const BLOCKED_ANSWERS_KEY = 'ml-answers-blocked';

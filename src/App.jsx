@@ -43,7 +43,6 @@ const RecibosNativo = lazyNamed(() => import("./RecibosNativo.jsx"), "default", 
 const EntregasNativa = lazyNamed(() => import("./EntregasNativa"), "default", { preload: false });
 const TableroDeposito = lazyNamed(() => import("./EntregasNativa"), "TableroDeposito", { preload: false });
 const Expresos = lazyNamed(() => import("./Expresos.jsx"), "Expresos", { preload: false });
-const TamboresMaquinas = lazyNamed(() => import("./TamboresMaquinas.jsx"), "TamboresMaquinas", { preload: false });
 const DosificadoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "DosificadoNativo", { preload: false });
 const ConteoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "ConteoNativo", { preload: false });
 const EtiquetasNativa = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "EtiquetasNativa", { preload: false });
@@ -168,7 +167,7 @@ import { useReclamosRecientes } from "./hooks/useReclamosRecientes.js";
 import { useMlPendingQuestions } from "./hooks/useMlPendingQuestions.js";
 import { useMostradorPending } from "./hooks/useMostradorPending.js";
 import { useNotifySounds } from "./hooks/useNotifySounds.js";
-import { questionNews } from "./ml-question-rules.mjs";
+import { questionBadgeCount, questionNews } from "./ml-question-rules.mjs";
 import { useStockMinimo } from "./hooks/useStockMinimo.js";
 import { abrirStockFiltro } from "./BajoMinimoResumen.jsx";
 import { applyPrefs, cleanPrefs, entregasNews, reclamosNews, shopifyOrderNews, stockMinimoNews, mostradorNews } from "./notification-prefs.mjs";
@@ -333,7 +332,7 @@ export default function App() {
   const misCajas = useMisCajas(onlineConfigured && session && signedEmail.toLowerCase() !== "expedicion@grupopoliplast.com.ar" ? supabase : null, signedEmail);
   const cobrosCompleto = canSeeModule(signedEmail, deniedModules, "recibos") && accessAllows(previewAccess, "recibos");
   const veSoloCajas = !cobrosCompleto && !isAdminUser && tieneSoloCajas(misCajas);
-  const viewAllowed = (id) => (id === "rrhh" ? veRrhh : id === "mostrador" ? veMostrador : id === "fichero" ? false : id === "recibos" ? cobrosCompleto || veSoloCajas : canSeeModule(signedEmail, deniedModules, id) && accessAllows(previewAccess, id));
+  const viewAllowed = (id) => (id === "tambores" && accessAllows(previewAccess, "gerencia") ? false : id === "rrhh" ? veRrhh : id === "mostrador" ? veMostrador : id === "fichero" ? false : id === "recibos" ? cobrosCompleto || veSoloCajas : canSeeModule(signedEmail, deniedModules, id) && accessAllows(previewAccess, id));
   // 05/12: Cobros → Clientes / Resumen tienen un acceso a su «hermana» (Facturación → Saldos, Gerencia → Tesorería).
   // abrirDesdeCobros(destino, true) solo pregunta si la persona puede ir; sin el segundo argumento, navega.
   const abrirDesdeCobros = (destino, soloConsulta = false) => {
@@ -488,7 +487,9 @@ export default function App() {
   const reclamosRows = useReclamosRecientes(onlineConfigured && session ? supabase : null, veReclamos && !notifyPrefs.off.includes("Reclamos"));
   // 04/12: preguntas de Mercado Libre sin responder → campanita (grupo «Mercado Libre»), a quien ve ML → Preguntas.
   const vePreguntasMl = !isExpedition && tabAllowed("mercadolibre", "Preguntas (responder)") && canSeeModule(signedEmail, deniedModules, "mercadolibre", "preguntas");
-  const mlPending = useMlPendingQuestions(onlineConfigured && session ? supabase : null, vePreguntasMl && !notifyPrefs.off.includes("Mercado Libre"));
+  // 6/12 (Felipe): el número del menú se ve aunque la campanita de Mercado Libre esté apagada.
+  const mlPending = useMlPendingQuestions(onlineConfigured && session ? supabase : null, vePreguntasMl);
+  const mlQuestionCount = vePreguntasMl ? questionBadgeCount(mlPending.rows) : 0;
   // 02/12: pedidos de Shopify que cambiaron (despachado, retirado, entregado, cancelado) → campanita, grupo Alertas.
   const veShopify = !isExpedition && accessAllows(previewAccess, "shopify");
   const shopifyOrderEvents = useShopifyOrderEvents(onlineConfigured && session ? supabase : null, veShopify && !notifyPrefs.off.includes("Alertas"));
@@ -500,7 +501,7 @@ export default function App() {
   // 05/12 (Felipe): pedidos de Mostrador sin responder → depósito y expedición (Braian) y administradores. La base decide qué filas ve.
   const veMostradorAviso = isExpedition || ["admin", "deposito", "expedicion"].includes(previewAccess.role || "admin");
   const mostradorPendientes = useMostradorPending(onlineConfigured && session ? supabase : null, veMostradorAviso && !notifyPrefs.off.includes("Mostrador"));
-  const notificationItems = useMemo(() => applyPrefs(buildNotifications({ tasks: data.tasks || [], alerts: opsAlerts || [], reports: teamReports, noEmail: clientAlertsRole ? clientsWithoutEmail : 0, noPhone: clientAlertsRole ? clientsWithoutPhone : 0, today: today(), allows: (module) => accessAllows(previewAccess, module), entregasTrabados: veTrabados, extra: [...entregasNews(entregasEvents, { email: signedEmail, userId: session?.user?.id || "", scope: notifyPrefs.entregas }), ...(veReclamos ? reclamosNews(reclamosRows) : []), ...(vePreguntasMl ? questionNews(mlPending.rows, { nickname: mlPending.nickname }) : []), ...(veShopify ? shopifyOrderNews(shopifyOrderEvents) : []), ...(veMinimos ? stockMinimoNews(bajosMinimo, today()) : []), ...(veMostradorAviso ? mostradorNews(mostradorPendientes) : [])] }), notifyPrefs), [data.tasks, opsAlerts, teamReports, previewAccess, clientsWithoutEmail, clientsWithoutPhone, clientAlertsRole, entregasEvents, signedEmail, notifyPrefs, veReclamos, reclamosRows, vePreguntasMl, mlPending, veShopify, shopifyOrderEvents, veMinimos, bajosMinimo, veTrabados, veMostradorAviso, mostradorPendientes]);
+  const notificationItems = useMemo(() => applyPrefs(buildNotifications({ tasks: data.tasks || [], alerts: opsAlerts || [], reports: teamReports, noEmail: clientAlertsRole ? clientsWithoutEmail : 0, noPhone: clientAlertsRole ? clientsWithoutPhone : 0, today: today(), allows: (module) => accessAllows(previewAccess, module), entregasTrabados: veTrabados, extra: [...entregasNews(entregasEvents, { email: signedEmail, userId: session?.user?.id || "", scope: notifyPrefs.entregas }), ...(veReclamos ? reclamosNews(reclamosRows) : []), ...(vePreguntasMl && !notifyPrefs.off.includes("Mercado Libre") ? questionNews(mlPending.rows, { nickname: mlPending.nickname }) : []), ...(veShopify ? shopifyOrderNews(shopifyOrderEvents) : []), ...(veMinimos ? stockMinimoNews(bajosMinimo, today()) : []), ...(veMostradorAviso ? mostradorNews(mostradorPendientes) : [])] }), notifyPrefs), [data.tasks, opsAlerts, teamReports, previewAccess, clientsWithoutEmail, clientsWithoutPhone, clientAlertsRole, entregasEvents, signedEmail, notifyPrefs, veReclamos, reclamosRows, vePreguntasMl, mlPending, veShopify, shopifyOrderEvents, veMinimos, bajosMinimo, veTrabados, veMostradorAviso, mostradorPendientes]);
   // 05/12: sonido y vibración de los avisos nuevos que cada uno eligió (campanita → «Qué quiero recibir»).
   useNotifySounds(notificationItems, { read: data.notificationsRead || EMPTY_ARRAY, sounds: notifyPrefs.sounds, enabled: Boolean(session) });
   const markNotificationsRead = useCallback((ids) => setData((current) => ({ ...current, notificationsRead: [...new Set([...(current.notificationsRead || []), ...ids])].slice(-600) })), []);
@@ -1053,6 +1054,7 @@ export default function App() {
         rrhh={veRrhh}
         mostrador={veMostrador}
         cajas={veSoloCajas}
+        mlQuestionCount={mlQuestionCount}
       />
 
       <main id="contenido" tabIndex={-1}>
@@ -1104,7 +1106,7 @@ export default function App() {
         {view === "dosificado" && <Suspense fallback={<Splash text="Cargando dosificado…" />}><DosificadoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "deposito3d" && <StockRedirect onGo={() => { try { sessionStorage.setItem("poliplast-stock-tab", "deposito3d"); } catch { /* sin almacenamiento */ } setView("stock"); }} />}
         {view === "expresos" && <Suspense fallback={<Splash text="Cargando expresos…" />}>{onlineConfigured && session ? <Expresos supabase={supabase} canEdit={!isExpedition && puedeEditarExpresos({ role: previewAccess.role, email: signedEmail })} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
-        {view === "tambores" && <Suspense fallback={<Splash text="Cargando tambores…" />}>{onlineConfigured && session ? <TamboresMaquinas supabase={supabase} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
+        {view === "tambores" && <Suspense fallback={<Splash text="Cargando tambores…" />}>{onlineConfigured && session ? <GerenciaStock supabase={supabase} sinPlata deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
         {view === "conteo" && <Suspense fallback={<Splash text="Cargando conteo…" />}><ConteoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "etiquetas" && <Suspense fallback={<Splash text="Cargando etiquetas…" />}><EtiquetasNativa access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} email={signedEmail} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "recibos" && !demo && <Suspense fallback={<Splash text="Cargando recibos…" />}><RecibosNativo access={previewAccess} onOpen={abrirDesdeCobros} soloCajas={veSoloCajas} /></Suspense>}

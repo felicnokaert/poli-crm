@@ -1,73 +1,129 @@
 import { useEffect, useMemo, useState } from "react";
 import { Globe, Mail, MapPin, MessageCircle, Phone, Search } from "lucide-react";
-import { loadDespachosExpresos, loadExpresos, saveExpresoFicha } from "./contact-memory-data.js";
-import { armarExpresos, fechaCorta, filtrarExpresos, mapaLink, resumenDespachos, telLink, webLink, whatsappDe, zonasDisponibles } from "./expresos.mjs";
+import { createExpreso, loadDespachosExpresos, loadExpresos, loadMemoriaExpresos, pasarAEmpresa, saveExpresoFicha } from "./contact-memory-data.js";
+import { armarExpresosClientes, armarExpresosEmpresa, fechaCorta, filtrarExpresos, filtrarExpresosClientes, mapaLink, resumenDespachos, telLink, webLink, whatsappDe, zonasDisponibles } from "./expresos.mjs";
 
 // 06/12 (Felipe): la ficha de cada expreso a mano en Depósito → Stock → pestaña «Expresos». Misma fuente que Entregas
 // (entregas_expresos + expreso_fichas): lo que se edita acá se ve en Entregas y al revés. La lista de expresos (alta,
 // baja, orden) se sigue manejando en Entregas → Ajustes → Expresos. Quién escribe la ficha lo decide la base (la oficina:
 // todo el equipo menos Expedición); si no deja, la tarjeta queda solo para mirar.
-const CACHE = "poliplast-expresos-v1";
+const CACHE = "poliplast-expresos-v2";
+const GRUPOS = [["empresa", "Expresos de la empresa"], ["clientes", "Expresos de clientes"]];
 
 export function Expresos({ supabase = null, canEdit = false }) {
   const [base, setBase] = useState(() => { try { return JSON.parse(sessionStorage.getItem(CACHE) || "null"); } catch { return null; } });
   const [error, setError] = useState("");
+  const [grupo, setGrupo] = useState("empresa");
   const [texto, setTexto] = useState("");
   const [zona, setZona] = useState("");
   const [soloActivos, setSoloActivos] = useState(true);
   const [editando, setEditando] = useState("");
+  const [alta, setAlta] = useState(false);
+  const [aviso, setAviso] = useState("");
+  const guardarCache = (datos) => { try { sessionStorage.setItem(CACHE, JSON.stringify(datos)); } catch { /* sin memoria */ } };
   useEffect(() => {
     if (!supabase?.from) return undefined;
     let vivo = true;
     (async () => {
-      const [lista, despachos] = await Promise.all([loadExpresos(supabase), loadDespachosExpresos(supabase)]);
+      const [lista, despachos, memoria] = await Promise.all([loadExpresos(supabase), loadDespachosExpresos(supabase), loadMemoriaExpresos(supabase)]);
       if (!vivo) return;
       if (lista.error && !lista.expresos.length) { setError(lista.error); return; }
-      const datos = { expresos: lista.expresos, fichas: [...lista.fichas.values()], pedidos: despachos.rows, missing: lista.missing, avisoPedidos: despachos.error };
+      const datos = { expresos: lista.expresos, fichas: [...lista.fichas.values()], pedidos: despachos.rows, missing: lista.missing, hasColumn: lista.hasColumn, memoria: memoria.rows, avisoPedidos: despachos.error, avisoMemoria: memoria.error };
       setBase(datos);
-      try { sessionStorage.setItem(CACHE, JSON.stringify(datos)); } catch { /* sin memoria */ }
+      guardarCache(datos);
     })();
     return () => { vivo = false; };
   }, [supabase]);
-  const lista = useMemo(() => {
-    if (!base) return [];
-    const fichas = new Map((base.fichas || []).map((f) => [f.expreso_id, f]));
-    return armarExpresos(base.expresos, fichas, resumenDespachos(base.pedidos));
-  }, [base]);
+  const fichas = useMemo(() => new Map((base?.fichas || []).map((f) => [f.expreso_id, f])), [base]);
+  const empresa = useMemo(() => (base ? armarExpresosEmpresa(base.expresos, fichas, resumenDespachos(base.pedidos)) : []), [base, fichas]);
+  const clientes = useMemo(() => (base ? armarExpresosClientes({ expresos: base.expresos, fichas, memoria: base.memoria }) : []), [base, fichas]);
+  const lista = grupo === "empresa" ? empresa : clientes;
   const zonas = useMemo(() => zonasDisponibles(lista), [lista]);
-  const visibles = useMemo(() => filtrarExpresos(lista, { texto, zona, soloActivos }), [lista, texto, zona, soloActivos]);
-  const guardada = (ficha) => setBase((b) => {
-    const next = { ...b, fichas: [...(b.fichas || []).filter((f) => f.expreso_id !== ficha.expreso_id), ficha] };
-    try { sessionStorage.setItem(CACHE, JSON.stringify(next)); } catch { /* sin memoria */ }
-    return next;
-  });
+  const visibles = useMemo(() => (grupo === "empresa" ? filtrarExpresos(empresa, { texto, zona, soloActivos }) : filtrarExpresosClientes(clientes, { texto, zona })), [grupo, empresa, clientes, texto, zona, soloActivos]);
+  const actualizar = (fn) => setBase((b) => { const next = fn(b); guardarCache(next); return next; });
+  const guardada = (ficha) => actualizar((b) => ({ ...b, fichas: [...(b.fichas || []).filter((f) => f.expreso_id !== ficha.expreso_id), ficha] }));
+  const sumarFila = (row) => actualizar((b) => ({ ...b, expresos: [...b.expresos.filter((x) => x.id !== row.id), row] }));
+  const cambiarGrupo = (id) => { setGrupo(id); setZona(""); setEditando(""); setAlta(false); setAviso(""); };
+
+  async function editar(e) {
+    setAviso("");
+    if (!e.virtual) { setEditando(e.id); return; }
+    // Expreso que solo figura en la memoria de clientes: se crea su registro (único) antes de cargarle la ficha.
+    const r = await createExpreso(supabase, { nombre: e.nombre, grupo: "clientes", hasColumn: base.hasColumn });
+    if (!r.ok) { setAviso(r.error || "No se pudo crear el expreso."); return; }
+    sumarFila(r.row);
+    setEditando(r.row.id);
+  }
+  async function pasar(e) {
+    const r = await pasarAEmpresa(supabase, e.id);
+    if (!r.ok) { setAviso(r.error || "No se pudo pasar a la empresa."); return; }
+    actualizar((b) => ({ ...b, expresos: b.expresos.map((x) => (x.id === e.id ? { ...x, es_empresa: true, activo: true } : x)) }));
+    setAviso(`${e.nombre} pasó a «Expresos de la empresa» y ya se ofrece en Entregas.`);
+  }
 
   if (!supabase) return <section className="panel"><p className="muted small">Necesita conexión con la base.</p></section>;
   if (error && !base) return <section className="panel"><p className="muted small">No se pudieron leer los expresos ({error}).</p></section>;
   if (!base) return <section className="panel"><p className="muted small">Leyendo expresos…</p></section>;
-  if (!lista.length) return <section className="panel"><p className="muted small">No hay expresos cargados. Se dan de alta en Entregas → Ajustes → Expresos.</p></section>;
-  const inactivos = lista.filter((e) => e.activo === false).length;
+  const inactivos = empresa.filter((e) => e.activo === false).length;
   return (
     <div className="tm-vista expresos-vista">
+      <div className="segmented expresos-grupos" role="tablist" aria-label="Expresos">
+        {GRUPOS.map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={grupo === id} className={grupo === id ? "selected" : ""} onClick={() => cambiarGrupo(id)}>
+            {label} <small>({id === "empresa" ? empresa.length : clientes.length})</small>
+          </button>
+        ))}
+      </div>
       <div className="tm-herramientas">
-        <label className="tm-buscar"><Search size={16} aria-hidden="true" /><input type="search" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar expreso, sucursal, localidad o teléfono" aria-label="Buscar expreso" /></label>
+        <label className="tm-buscar"><Search size={16} aria-hidden="true" /><input type="search" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={grupo === "empresa" ? "Buscar expreso, sucursal, localidad o teléfono" : "Buscar expreso o cliente"} aria-label="Buscar expreso" /></label>
         <select value={zona} onChange={(e) => setZona(e.target.value)} aria-label="Zona o provincia">
           <option value="">Todas las zonas</option>
           {zonas.map((z) => <option key={z} value={z}>{z}</option>)}
         </select>
-        {inactivos ? <label className="tm-check"><input type="checkbox" checked={soloActivos} onChange={(e) => setSoloActivos(e.target.checked)} /> Solo activos</label> : null}
+        {grupo === "empresa" && inactivos ? <label className="tm-check"><input type="checkbox" checked={soloActivos} onChange={(e) => setSoloActivos(e.target.checked)} /> Solo activos</label> : null}
+        {canEdit && !alta ? <button type="button" className="secondary" onClick={() => { setAlta(true); setAviso(""); }}>+ Agregar expreso</button> : null}
       </div>
-      <p className="muted small">La misma ficha que usa Entregas. {canEdit ? "La podés editar acá." : "Solo para mirar: la edita la oficina."} Alta y baja de expresos: Entregas → Ajustes → Expresos.{zonas.length ? "" : " La zona sale de las direcciones de las sucursales: cargalas para poder filtrar."}</p>
+      {alta ? <AltaExpreso grupo={grupo} supabase={supabase} hasColumn={base.hasColumn} onCancel={() => setAlta(false)} onSaved={(row) => { sumarFila(row); setAlta(false); setAviso(`${row.nombre} agregado${grupo === "clientes" ? ": tocá «Editar ficha» para cargarle los datos." : "."}`); }} /> : null}
+      {aviso ? <p className="small" role="status">{aviso}</p> : null}
+      {grupo === "empresa"
+        ? <p className="muted small">Los que usamos nosotros para despachar: la misma ficha que usa Entregas. {canEdit ? "La podés editar acá." : "Solo para mirar: la edita la oficina."}{zonas.length ? "" : " La zona sale de las direcciones de las sucursales: cargalas para poder filtrar."}</p>
+        : <p className="muted small">Los que usan nuestros clientes: cada expreso figura una sola vez (Brecia, Brecia S.A. y «Expreso Brecia» son el mismo), con su ficha completa y los clientes que lo usan. De cada cliente solo se guarda lo particular (sucursal, horario, teléfono, nota); se carga desde la ficha del cliente → Memoria.</p>}
       {base.missing ? <p className="muted small">Falta la tabla de fichas de expresos en la base: se ve solo la lista.</p> : null}
-      {base.avisoPedidos ? <p className="muted small">No se pudo leer lo despachado ({base.avisoPedidos}).</p> : null}
-      {!visibles.length ? <section className="panel"><p className="muted small">Nada coincide con la búsqueda o los filtros.</p></section> : (
-        <div className="expresos-grid">
-          {visibles.map((e) => editando === e.id
-            ? <FichaEditor key={e.id} expreso={e} supabase={supabase} onCancel={() => setEditando("")} onSaved={(f) => { guardada(f); setEditando(""); }} />
-            : <Tarjeta key={e.id} expreso={e} canEdit={canEdit && !base.missing} onEdit={() => setEditando(e.id)} />)}
-        </div>
-      )}
+      {base.hasColumn === false ? <p className="muted small">Falta aplicar la migración que separa expresos de la empresa y de clientes: mientras tanto, todos los de Entregas figuran como de la empresa y los de clientes salen de su memoria (sin poder cargarles ficha).</p> : null}
+      {base.avisoPedidos && grupo === "empresa" ? <p className="muted small">No se pudo leer lo despachado ({base.avisoPedidos}).</p> : null}
+      {base.avisoMemoria && grupo === "clientes" ? <p className="muted small">No se pudo leer lo que usan los clientes ({base.avisoMemoria}).</p> : null}
+      {!lista.length ? <section className="panel"><p className="muted small">{grupo === "empresa" ? "No hay expresos de la empresa cargados. Podés sumar uno con «+ Agregar expreso»." : "Todavía ningún cliente tiene un expreso en su memoria."}</p></section>
+        : !visibles.length ? <section className="panel"><p className="muted small">Nada coincide con la búsqueda o los filtros.</p></section> : (
+          <div className="expresos-grid">
+            {visibles.map((e) => editando === e.id
+              ? <FichaEditor key={e.id} expreso={e} supabase={supabase} onCancel={() => setEditando("")} onSaved={(f) => { guardada(f); setEditando(""); }} />
+              : <Tarjeta key={e.id} expreso={e} grupo={grupo} canEdit={canEdit && !base.missing && (!e.virtual || base.hasColumn !== false)} onEdit={() => editar(e)} onPasar={canEdit && grupo === "clientes" && e.expreso && !e.tambienEmpresa ? () => pasar(e) : null} />)}
+          </div>
+        )}
     </div>
+  );
+}
+
+function AltaExpreso({ grupo, supabase, hasColumn, onCancel, onSaved }) {
+  const [nombre, setNombre] = useState("");
+  const [estado, setEstado] = useState("");
+  async function guardar(event) {
+    event.preventDefault();
+    setEstado("Guardando…");
+    const r = await createExpreso(supabase, { nombre, grupo, hasColumn });
+    if (r.ok) onSaved(r.row); else setEstado(r.error || "No se pudo agregar.");
+  }
+  return (
+    <form className="panel expresos-alta" onSubmit={guardar}>
+      <label className="field">{grupo === "empresa" ? "Nuevo expreso de la empresa (ej. Diagonal, Lancioni)" : "Nuevo expreso de clientes (ej. Brecia)"}
+        <input value={nombre} onChange={(e) => setNombre(e.target.value)} autoFocus />
+      </label>
+      <div className="expresos-acciones">
+        <button type="submit" className="primary" disabled={!nombre.trim() || estado === "Guardando…"}>Agregar</button>
+        <button type="button" className="secondary" onClick={onCancel}>Cancelar</button>
+        {estado && estado !== "Guardando…" ? <span className="muted small" role="alert">{estado}</span> : null}
+      </div>
+    </form>
   );
 }
 
@@ -83,7 +139,7 @@ function Contacto({ telefono, nombre = "" }) {
   );
 }
 
-function Tarjeta({ expreso, canEdit, onEdit }) {
+function Tarjeta({ expreso, grupo = "empresa", canEdit, onEdit, onPasar = null }) {
   const f = expreso.ficha || {};
   const sucursales = Array.isArray(f.sucursales) ? f.sucursales : [];
   return (
@@ -91,13 +147,24 @@ function Tarjeta({ expreso, canEdit, onEdit }) {
       <div className="expresos-head">
         <div>
           <h3>{expreso.nombre}{expreso.activo === false ? <small className="muted"> · inactivo</small> : null}</h3>
-          <p className="muted small">
-            {expreso.ultimos30 ? `${expreso.ultimos30} ${expreso.ultimos30 === 1 ? "pedido salió" : "pedidos salieron"} en 30 días` : "Sin despachos en 30 días"}
-            {expreso.ultimo ? ` · último despacho ${fechaCorta(expreso.ultimo)}` : ""}
-            {expreso.dias_esperados ? ` · tarda ~${expreso.dias_esperados} días` : ""}
-          </p>
+          {grupo === "clientes" ? (
+            <p className="muted small">
+              {expreso.clientes.length ? `${expreso.clientes.length} ${expreso.clientes.length === 1 ? "cliente lo usa" : "clientes lo usan"}` : "Ningún cliente lo usa todavía"}
+              {expreso.tambienEmpresa ? " · también lo usamos nosotros" : ""}
+              {expreso.virtual ? " · sin ficha todavía" : ""}
+            </p>
+          ) : (
+            <p className="muted small">
+              {expreso.ultimos30 ? `${expreso.ultimos30} ${expreso.ultimos30 === 1 ? "pedido salió" : "pedidos salieron"} en 30 días` : "Sin despachos en 30 días"}
+              {expreso.ultimo ? ` · último despacho ${fechaCorta(expreso.ultimo)}` : ""}
+              {expreso.dias_esperados ? ` · tarda ~${expreso.dias_esperados} días` : ""}
+            </p>
+          )}
         </div>
-        {canEdit ? <button type="button" className="secondary" onClick={onEdit}>Editar ficha</button> : null}
+        <div className="expresos-acciones">
+          {onPasar ? <button type="button" className="secondary" onClick={onPasar}>Pasar a la empresa</button> : null}
+          {canEdit ? <button type="button" className="secondary" onClick={onEdit}>Editar ficha</button> : null}
+        </div>
       </div>
       {expreso.zonas.length ? <div className="expresos-zonas">{expreso.zonas.map((z) => <span key={z} className="expresos-zona">{z}</span>)}</div> : null}
       {!expreso.conDatos ? <p className="muted small">Sin ficha todavía{canEdit ? ": tocá «Editar ficha» para cargar teléfono, horario y sucursales." : "."}</p> : (
@@ -133,6 +200,17 @@ function Tarjeta({ expreso, canEdit, onEdit }) {
           {f.notas ? <p className="expresos-notas">{f.notas}</p> : null}
         </div>
       )}
+      {grupo === "clientes" && expreso.clientes.length ? (
+        <div className="expresos-clientes">
+          <b>Clientes que lo usan ({expreso.clientes.length})</b>
+          <ul>
+            {expreso.clientes.map((c) => {
+              const lo = [c.particular.sucursal ? `Sucursal: ${c.particular.sucursal}` : "", c.particular.horario ? `Horario: ${c.particular.horario}` : "", c.particular.telefono ? `Tel.: ${c.particular.telefono}` : "", c.particular.nota].filter(Boolean);
+              return <li key={c.entity_key}><strong>{c.nombre}</strong>{lo.length ? <span className="muted">{lo.join(" · ")}</span> : null}</li>;
+            })}
+          </ul>
+        </div>
+      ) : null}
       {f.updated_at ? <p className="muted small">Actualizada {fechaCorta(String(f.updated_at))}{f.updated_by ? ` por ${String(f.updated_by).split("@")[0]}` : ""}</p> : null}
     </section>
   );

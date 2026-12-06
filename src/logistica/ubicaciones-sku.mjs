@@ -2,12 +2,12 @@
 // lugar: etq_config.ubicaciones de la base de conteo ({ skus: {SKU: {prep, zona, pasillo}}, familias: [{prefijo, …}] }),
 // la misma que leen Etiquetas (Qué falta preparar y la planilla impresa) y el Depósito 3D. Lo del SKU «pisa» a la familia;
 // si se borra, vuelve a valer la familia. Lógica pura.
-import { conUbicDeposito, ubicDeposito, ubicacionDe, ubicacionesDe } from './preparar.mjs';
+import { conUbicDeposito, nombrePrep, ubicDeposito, ubicacionDe, ubicacionesDe } from './preparar.mjs';
 
 const normSku = (s) => String(s || '').trim().toUpperCase();
 const limpio = (v) => String(v ?? '').trim().slice(0, 20);
 
-/** Cambia zona/pasillo de varios SKU sobre el valor CRUDO guardado (no toca el preparador ni las familias). */
+/** Cambia zona, pasillo y/o preparador de varios SKU sobre el valor CRUDO guardado (las familias no se tocan). */
 export function conUbicacion(valor = {}, skus = [], cambio = {}, dep = 'vd') {
   const v = ubicDeposito(valor, dep); // 03/12: cada depósito con su ubicación
   const lista = { ...(v.skus || {}) };
@@ -18,6 +18,7 @@ export function conUbicacion(valor = {}, skus = [], cambio = {}, dep = 'vd') {
     const fila = { ...antes };
     if ('zona' in cambio) fila.zona = limpio(cambio.zona).toUpperCase();
     if ('pasillo' in cambio) fila.pasillo = limpio(cambio.pasillo);
+    if ('prep' in cambio) fila.prep = nombrePrep(cambio.prep); // 6/12: el preparador del SKU (Diego lo elige en Clasificar)
     if (!fila.zona) delete fila.zona;
     if (!fila.pasillo) delete fila.pasillo;
     if (!fila.prep) delete fila.prep;
@@ -33,7 +34,7 @@ export function ubicacionSku(sku, valor = {}, dep = 'vd') {
   const propia = ubic.skus[k] || {};
   const deFamilia = ubicacionDe(k, { skus: {}, familias: ubic.familias });
   const efectiva = ubicacionDe(k, ubic);
-  return { zona: efectiva.zona, pasillo: efectiva.pasillo, propia: { zona: propia.zona || '', pasillo: propia.pasillo || '' }, deFamilia: { zona: deFamilia.zona, pasillo: deFamilia.pasillo } };
+  return { zona: efectiva.zona, pasillo: efectiva.pasillo, prep: efectiva.prep || '', propia: { zona: propia.zona || '', pasillo: propia.pasillo || '', prep: propia.prep || '' }, deFamilia: { zona: deFamilia.zona, pasillo: deFamilia.pasillo, prep: deFamilia.prep || '' } };
 }
 
 /** Zonas y pasillos que ya existen (de los SKU y de «Ubicación por familia»), para elegir de una lista. */

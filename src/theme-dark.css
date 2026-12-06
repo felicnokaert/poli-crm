@@ -623,6 +623,7 @@
 :root[data-theme="dark"] .caja-proy { background: #26262a; }
 :root[data-theme="dark"] .rrhh-sueldos-table tr.is-missing td { background: #26262a; }
 :root[data-theme="dark"] .billetes { background: #26262a; }
+:root[data-theme="dark"] .mt-card { background: #1c1c1f; }
 :root[data-theme="dark"] .health-chip { background: #26262a; }
 :root[data-theme="dark"] .client-health { background: #26262a; }
 :root[data-theme="dark"] .client-health-score { background: #26262a; }
@@ -656,6 +657,8 @@
 :root[data-theme="dark"] .import-photo img { background: #1c1c1f; }
 :root[data-theme="dark"] .import-nophoto { background: #1c1c1f; }
 :root[data-theme="dark"] .import-edit { background: #1c1c1f; }
+:root[data-theme="dark"] .expresos-clientes li { background: #26262a; }
+:root[data-theme="dark"] .pdfed-checker { background: #1c1c1f; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1490,6 +1493,7 @@
   :root:not([data-theme="light"]) .caja-proy { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-sueldos-table tr.is-missing td { background: #26262a; }
   :root:not([data-theme="light"]) .billetes { background: #26262a; }
+  :root:not([data-theme="light"]) .mt-card { background: #1c1c1f; }
   :root:not([data-theme="light"]) .health-chip { background: #26262a; }
   :root:not([data-theme="light"]) .client-health { background: #26262a; }
   :root:not([data-theme="light"]) .client-health-score { background: #26262a; }
@@ -1523,6 +1527,8 @@
   :root:not([data-theme="light"]) .import-photo img { background: #1c1c1f; }
   :root:not([data-theme="light"]) .import-nophoto { background: #1c1c1f; }
   :root:not([data-theme="light"]) .import-edit { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .expresos-clientes li { background: #26262a; }
+  :root:not([data-theme="light"]) .pdfed-checker { background: #1c1c1f; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

@@ -17,6 +17,7 @@ import {
 } from "./pdf-browser.js";
 import { DEFAULT_FONT, FONT_KEYS, STANDARD_FONTS, commonStyle, cssFont, cssFontShorthand, fontLabel, formatPt, normalizeHex, replacementItem } from "./pdf-fonts.mjs";
 import { printHtml } from "./print-inline.mjs";
+import { DEFAULT_INTENSITY, intensityToThreshold, removeBackground, transparentShare } from "./remove-background.mjs";
 import { useDialogFocus } from "./use-dialog-focus.js";
 
 // Editor de PDF (04/12, Felipe: «reemplazar Nitro PDF»). Todo pasa en el navegador: los archivos no se suben a ningún
@@ -492,8 +493,93 @@ function MmField({ label, value, onCommit }) {
 }
 
 
+// Quitar fondo (6/12): el papel blanco o casi blanco de una foto, firma o sello pasa a transparente (PNG).
+// Procesa en un <canvas> con src/remove-background.mjs; la imagen original queda guardada para deshacer.
+function processImage(url, maxSide, options) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight, 1));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const out = removeBackground(data.data, canvas.width, canvas.height, options);
+        ctx.putImageData(new ImageData(out, canvas.width, canvas.height), 0, 0);
+        resolve({ dataUrl: canvas.toDataURL("image/png"), share: transparentShare(out, canvas.width, canvas.height) });
+      } catch (error) { reject(error); }
+    };
+    img.onerror = () => reject(new Error("No se pudo leer la imagen."));
+    img.src = url;
+  });
+}
+
+function RemoveBackground({ asset, onAsset }) {
+  const original = asset.original || asset;
+  const [open, setOpen] = useState(false);
+  const [intensity, setIntensity] = useState(DEFAULT_INTENSITY);
+  const [edgeOnly, setEdgeOnly] = useState(false);
+  const [preview, setPreview] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const options = useMemo(() => ({ threshold: intensityToThreshold(intensity), edgeOnly }), [intensity, edgeOnly]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    let alive = true;
+    const timer = setTimeout(() => {
+      processImage(original.url, 480, options)
+        .then((result) => { if (alive) { setPreview(result); setError(""); } })
+        .catch((e) => { if (alive) setError(e.message); });
+    }, 120);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [open, original.url, options]);
+
+  const apply = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await processImage(original.url, 3000, options);
+      if (result.share < 0.01) { setError("No se encontró fondo claro para quitar. Probá subir la intensidad."); return; }
+      onAsset({ bytes: dataUrlBytes(result.dataUrl), kind: "png", url: result.dataUrl, original: { bytes: original.bytes, kind: original.kind, url: original.url } });
+      setOpen(false);
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
+  };
+  const undo = () => { onAsset({ bytes: original.bytes, kind: original.kind, url: original.url }); setPreview(null); setError(""); };
+
+  return (
+    <div className="pdfed-bg">
+      {asset.original && <p className="pdfed-bg-done small">Fondo quitado: la imagen es un PNG con transparencia.</p>}
+      {!open ? (
+        <div className="pdfed-props-row">
+          <button type="button" className="secondary" onClick={() => setOpen(true)}><Eraser size={16} /> {asset.original ? "Cambiar el fondo quitado" : "Quitar fondo"}</button>
+          {asset.original && <button type="button" className="secondary" onClick={undo}>Deshacer</button>}
+        </div>
+      ) : (
+        <div className="pdfed-bg-panel">
+          <div className="pdfed-bg-compare">
+            <figure><img className="pdfed-checker" src={original.url} alt="Antes" /><figcaption className="small">Antes</figcaption></figure>
+            <figure>{preview ? <img className="pdfed-checker" src={preview.dataUrl} alt="Después" /> : <span className="pdfed-checker pdfed-bg-wait" />}<figcaption className="small">Después</figcaption></figure>
+          </div>
+          <label className="pdfed-field"><span>Intensidad: {intensity}</span><input type="range" min="0" max="100" step="1" value={intensity} onChange={(event) => setIntensity(Number(event.target.value))} /></label>
+          <label className="pdfed-check"><input type="checkbox" checked={edgeOnly} onChange={(event) => setEdgeOnly(event.target.checked)} /> Solo el fondo que toca el borde (no borra los blancos de adentro del logo)</label>
+          {error && <p className="pdfed-note small" role="alert">{error}</p>}
+          <div className="pdfed-props-row">
+            <button type="button" className="primary" onClick={apply} disabled={busy}>{busy ? "Quitando…" : "Quitar fondo"}</button>
+            <button type="button" className="secondary" onClick={() => { setOpen(false); setError(""); }}>Cancelar</button>
+            {asset.original && <button type="button" className="secondary" onClick={undo}>Deshacer</button>}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Panel derecho: propiedades de lo elegido ──
-function ItemProps({ item, dims, number, keepRatio, onKeepRatio, onPatch, onReplace, onRemove }) {
+function ItemProps({ item, asset, dims, number, keepRatio, onKeepRatio, onPatch, onReplace, onAsset, onRemove }) {
   const typeName = item.type === "text" ? "Texto" : item.type === "cover" ? "Tapado" : item.type === "pdf" ? "PDF insertado" : "Imagen o firma";
   const mm = sizeMm(item, dims.width, dims.height);
   const resizeBy = (factor) => onReplace(setSizeMm(item, { w: mm.w * factor, h: mm.h * factor }, dims.width, dims.height, false));
@@ -527,6 +613,7 @@ function ItemProps({ item, dims, number, keepRatio, onKeepRatio, onPatch, onRepl
           </div>
         </>
       )}
+      {item.type === "image" && asset?.url && <RemoveBackground key={item.asset} asset={asset} onAsset={onAsset} />}
       <button type="button" className="danger-link pdfed-props-remove" onClick={onRemove}><Trash2 size={14} /> Sacar de la página <kbd>Supr</kbd></button>
       {item.type === "cover" && <p className="pdfed-note small">Lo tapado se borra de verdad: esta página se guarda como imagen.</p>}
     </div>
@@ -1213,6 +1300,8 @@ export default function PdfEditor() {
         <ItemProps
           key={currentItem.id}
           item={currentItem}
+          asset={assets[currentItem.asset]}
+          onAsset={(next) => setAssets((current) => ({ ...current, [currentItem.asset]: next }))}
           dims={dimsOf(itemPage)}
           number={pages.indexOf(itemPage) + 1}
           keepRatio={keepRatio}

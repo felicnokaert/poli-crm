@@ -4401,6 +4401,10 @@ a.cobros-link { text-decoration: none; }
 .ml-q-suggestion-text { margin: 0; font-size: var(--fs-base); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ml-q-suggestion-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .ml-q-suggestion-actions button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
+.ml-q-wrong-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ml-q-taught ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.ml-q-taught li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.ml-q-taught li > span { flex: 1 1 220px; min-width: 0; }
 .ml-qh-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 4px 0 12px; }
 .ml-qh-filters label { display: grid; gap: 4px; font-size: var(--fs-xs); font-weight: 700; color: var(--color-text-muted); min-width: 0; }
 .ml-qh-filters select, .ml-qh-filters input { min-height: 40px; width: 100%; box-sizing: border-box; padding: 6px 9px; border: 1px solid var(--color-border-input); border-radius: var(--radius-md); background: var(--color-input-bg); color: inherit; font: inherit; font-size: var(--fs-sm); font-weight: 400; }
@@ -5483,13 +5487,36 @@ main .recibos-bandeja .billetes-btn, .billetes-btn { min-width: 48px; width: 48p
   .billetes-sub { grid-column: 1 / -1; text-align: left; margin-top: -4px; }
 }
 
-/* 07/12 Academia → Métricas del negocio (src/AcademyMetrics.jsx) */
-.metrics-groups { max-width: 100%; overflow-x: auto; margin: 10px 0 14px; }
-.metrics-grid .metric-value { margin: 6px 0 4px; color: var(--color-forest); font-size: var(--fs-sm, 14px); font-weight: 700; line-height: 1.35; }
-.metrics-grid .metric-value.is-missing { color: var(--color-text-gray); font-weight: 600; }
-.metrics-grid .metric-value small { display: inline; margin: 0; color: var(--color-text-gray); font-weight: 500; }
-.metrics-grid ul { margin: 6px 0 0; padding-left: 18px; color: var(--color-text-secondary); font-size: var(--fs-xs); line-height: 1.45; }
-.metrics-grid li + li { margin-top: 3px; }
+/* 07/12 Academia → Métricas del negocio (src/AcademyMetrics.jsx): tablero de tarjetas compactas. */
+.mt-area { margin-top: 16px; }
+.mt-area-title { margin: 0 0 8px; font-size: var(--fs-md); }
+.mt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; align-items: start; }
+.mt-card { border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-white); min-width: 0; }
+.mt-card.is-open { grid-column: 1 / -1; }
+.mt-card.is-bien { border-left: 4px solid var(--color-success); }
+.mt-card.is-atencion { border-left: 4px solid var(--color-amber-dark); }
+.mt-card.is-mal { border-left: 4px solid var(--color-danger-strong); }
+.mt-card-btn { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 72px; padding: 10px 28px 10px 12px; border: 0; background: transparent; color: inherit; text-align: left; border-radius: var(--radius-lg); }
+.mt-name { font-size: var(--fs-xs); font-weight: 600; color: var(--color-text-secondary); line-height: 1.3; }
+.mt-big { font-size: var(--fs-xl); font-weight: 800; line-height: 1.15; color: var(--color-forest); overflow-wrap: anywhere; }
+.mt-big small { font-size: var(--fs-xs); font-weight: 600; color: var(--color-text-gray); }
+.mt-big.is-long { font-size: var(--fs-sm); line-height: 1.3; }
+.mt-state { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); font-weight: 700; }
+.mt-card.is-bien .mt-state { color: var(--color-success); }
+.mt-card.is-atencion .mt-state { color: var(--color-amber-text); }
+.mt-card.is-mal .mt-state { color: var(--color-danger-text); }
+.mt-chev { position: absolute; top: 12px; right: 10px; color: var(--color-text-gray); }
+.mt-detail { padding: 0 12px 12px; }
+.mt-detail ul { margin: 0; padding-left: 18px; color: var(--color-text-secondary); font-size: var(--fs-xs); line-height: 1.5; }
+.mt-detail li + li { margin-top: 4px; }
+.mt-missing { margin-top: 18px; border-top: 1px solid var(--color-border-light); padding-top: 10px; font-size: var(--fs-xs); color: var(--color-text-secondary); }
+.mt-missing summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+.mt-missing ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.45; }
+.mt-missing li + li { margin-top: 8px; }
+@media (max-width: 760px) {
+  .mt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .mt-big { font-size: var(--fs-lg); }
+}
 
 /* 05/12: Salud del cliente (semáforo) en la ficha, Empresas, Deudores, RADAR y Cola del día. */
 .health-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; background: var(--color-bg-soft); color: var(--color-text-mid); }
@@ -5843,3 +5870,25 @@ main .recibos-bandeja .billetes-btn, .billetes-btn { min-width: 48px; width: 48p
 }
 .import-states { flex-wrap: wrap; margin: 4px 0 10px; }
 .import-count { display: inline-block; min-width: 1.4em; margin-left: 4px; padding: 0 6px; border-radius: 99px; background: rgba(0, 0, 0, 0.07); font-size: var(--fs-xs); font-weight: 700; }
+
+/* 6/12 (Felipe): Clasificar con Preparador / Zona / Pasillo en columnas propias y un solo indicador de medidas por fila */
+.clasif-prep-sel { min-height: 36px; max-width: 130px; }
+.clasif-sug.clasif-medidas-ind { display: inline-block; font-weight: 600; text-decoration: none; padding: 2px 8px; border-radius: 99px; }
+.clasif-sug.clasif-medidas-ind.ok { color: var(--color-success); background: var(--color-success-bg); }
+.clasif-sug.clasif-medidas-ind.falta { color: var(--color-amber-text); background: var(--color-amber-bg); }
+.clasif-barra .ghost.selected { border-color: var(--brand-red); color: var(--brand-red); }
+.expresos-grupos { margin-bottom: 4px; }
+.expresos-grupos button small { opacity: .75; }
+.expresos-alta { display: grid; gap: 8px; }
+.expresos-clientes ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.expresos-clientes li { display: grid; gap: 2px; padding: 6px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg-soft); min-width: 0; overflow-wrap: anywhere; }
+/* Quitar fondo de una imagen (6/12): antes/después sobre cuadritos */
+.pdfed-bg { display: grid; gap: 8px; }
+.pdfed-bg-panel { display: grid; gap: 10px; }
+.pdfed-bg-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pdfed-bg-compare figure { margin: 0; display: grid; gap: 4px; text-align: center; min-width: 0; }
+.pdfed-bg-compare figcaption { color: var(--color-text-muted); }
+.pdfed-checker { display: block; width: 100%; height: 120px; object-fit: contain; border: 1px solid var(--color-border-input); border-radius: var(--radius-md); background-color: #fff; background-image: linear-gradient(45deg, #d9d9d9 25%, transparent 25%, transparent 75%, #d9d9d9 75%), linear-gradient(45deg, #d9d9d9 25%, transparent 25%, transparent 75%, #d9d9d9 75%); background-size: 16px 16px; background-position: 0 0, 8px 8px; }
+.pdfed-bg-done { margin: 0; color: var(--color-text-muted); }
+.pdfed-bg .pdfed-props-row .primary, .pdfed-bg .pdfed-props-row .secondary { min-height: 44px; }
+.pdfed-bg input[type="range"] { width: 100%; min-height: 44px; padding: 0; }

@@ -226,8 +226,13 @@ export const loadQuotes = (supabase, from, to) => remember(`gerencia:presupuesto
 // ── Tambores y máquinas como tabla ─────────────────────────────────────────────────────────────────────────────
 /** Lo mismo que la tarjeta «Tambores / Máquinas y repuestos» (cargarTamboresMaquinas) + stock de Contabilium, precio de
  *  lista, precio de Contabilium y costo (las mismas fuentes que Stock: pricesBySku y v_costo_sku). Solo de esos SKU. */
-export async function loadTablaStock(supabase) {
+export async function loadTablaStock(supabase, { sinPlata = false } = {}) {
   const grupos = await cargarTamboresMaquinas(supabase);
+  // 6/12 (Felipe): Expedición y depósito ven la misma tabla SIN costo, precio ni mínimo: ni siquiera se leen.
+  if (sinPlata) {
+    const limpio = (lista) => lista.map((f) => ({ ...f, minimo: null, bajo: false, demora: null }));
+    return { filas: tablaStock({ tambores: limpio(grupos.tambores), maquinas: limpio(grupos.maquinas) }), porDefecto: grupos.porDefecto, config: [], rate: 0 };
+  }
   const skus = [...new Set([...grupos.tambores, ...grupos.maquinas].map((row) => row.sku))];
   const chunks = (list, size = 150) => { const out = []; for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size)); return out; };
   const safe = (promise, fallback) => Promise.resolve(promise).then((value) => value, () => fallback);

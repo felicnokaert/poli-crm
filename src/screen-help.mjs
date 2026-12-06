@@ -190,7 +190,6 @@ export const SCREEN_HELP = {
       'Preguntas (responder)': T('Las preguntas sin responder de todas las cuentas, con «Sugerir respuesta» y «Responder» (en pantalla: «Preguntas»).', 'Contestar rápido desde un solo lugar.', ['Tocá «Sugerir respuesta» y revisala.', '«Responder» la manda a Mercado Libre.'], { quien: 'De fábrica administradores y Comercial; a otros se les tilda.' }),
       'Publicaciones (todas, lo que preguntan, Full y SKU)': T('Todas las publicaciones con estado, visitas, stock y clip; «Lo que preguntan»; Full y el orden de los SKU (en pantalla: «Publicaciones» y «SKU»).', 'Encontrar publicaciones con problemas y ordenar los SKU.', ['Filtrá por estado o problema.', 'En SKU descargá la hoja para corregir en ML.']),
       'Mercado (competencia y tendencias)': T('Catálogo: quién gana cada producto y Tendencias de búsqueda de nuestras categorías (en pantalla: «Mercado»).', 'Saber contra quién competimos y qué busca la gente.', ['En Catálogo tocá «Comparar» para ver las ofertas.', 'En Tendencias, lo naranja es lo que no cubrimos.']),
-      RADAR: T('Las oportunidades del RADAR solo de Mercado Libre.', 'Ver qué conviene hacer primero en ML.', ['Tocá «Resolver».'], { quien: 'De fábrica administradores, Gerencia y Comercial.' }),
       Publicidad: T('Campañas de Product Ads, inversión de 30 días y TACoS (en pantalla: «Publicidad»).', 'Saber si la publicidad rinde.', ['«Actualizar inversión (TACoS)».', 'Mirá las campañas contra su objetivo.'], { quien: 'Oculto de fábrica: Felipe y a quien se lo tilde.' }),
     },
   },
@@ -253,7 +252,6 @@ export const SCREEN_HELP = {
       'Depósito 3D': T('Maqueta 3D del depósito con lo contado en cada pasillo.', 'Ver dónde está cada cosa.', ['Girá y tocá un pasillo.']),
       FULL: T('Stock en Full de Mercado Libre por SKU con días de cobertura.', 'Saber qué mandar a Full antes de quedarse sin stock.', ['Mirá los de pocos días de cobertura.'], { quien: 'Oculto de fábrica: se habilita a mano.' }),
       'Productos y kits': T('Alta y edición de productos de Conteo y kits.', 'Administrar el catálogo de Logística.', ['Buscá el producto o tocá «Nuevo».'], { quien: 'Oculto de fábrica: los administradores y a quien se lo tilde.' }),
-      'Costos a mano': T('Carga de costos en USD sin IVA por SKU (SKU;costo).', 'Completar costos que no vienen de compras ni de Contabilium.', ['Pegá las líneas y revisá antes de guardar.'], { quien: 'Oculto de fábrica: se habilita a mano (Diego).' }),
     },
   },
   conteo: {
@@ -293,9 +291,9 @@ export const SCREEN_HELP = {
   },
   expresos: {
     name: 'Expresos', guide: 'expresos',
-    que: 'La ficha de cada expreso: sucursales con su dirección y horario, contacto, teléfono, mail, web y notas.',
+    que: 'La ficha de cada expreso (sucursales con dirección y horario, contacto, teléfono, mail, web y notas) en dos grupos: los expresos de la empresa (los que usamos para despachar) y los expresos de clientes (los que usan nuestros clientes, cada uno una sola vez con los clientes que lo usan).',
     para: 'Tener a mano a quién llamar y dónde queda cada sucursal al despachar, sin entrar a Entregas.',
-    como: ['Buscá por expreso, sucursal, localidad o teléfono, y filtrá por zona.', 'Tocá el teléfono para llamar, WhatsApp si es celular o la dirección para abrir el mapa.', 'Con permiso, «Editar ficha» para cargar o corregir datos.'],
+    como: ['Buscá por expreso, sucursal, localidad o teléfono, y filtrá por zona.', 'Tocá el teléfono para llamar, WhatsApp si es celular o la dirección para abrir el mapa.', 'Con permiso, «Editar ficha» para cargar o corregir datos y «+ Agregar expreso» para sumar uno al grupo que estás viendo.', 'En «Expresos de clientes» ves qué clientes usan cada expreso y lo particular de cada uno (sucursal, horario, nota); eso se carga en la ficha del cliente → Memoria.'],
     quien: `Expedición (solo mira), Jefe de depósito, Administrativo y Gerencia. Editan la ficha todos menos Expedición. ${ADMINS}`,
     datos: 'La misma ficha y lista de expresos de Entregas (lo que se edita acá se ve allá); lo despachado sale de los pedidos de Entregas. La zona se lee de las direcciones de las sucursales.',
   },

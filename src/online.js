@@ -4,7 +4,7 @@ import { whatsappContactIdentity, whatsappContactKey } from './whatsapp-threads.
 import { withRetry } from '../lib/retry.mjs';
 export { completeTasksThrough, mergeClients, mergeWorkspaceState, recordDeletions, recordDuplicateReviewDecision, restoreRecordId, undoClientMerge, validateWorkspaceStateShape, workspaceStatesEqual } from './workspace.mjs';
 import { mergeWorkspaceState, validateWorkspaceStateShape } from './workspace.mjs';
-import { saveWithConcurrency } from './workspace-save.mjs';
+import { isMissingFunctionError, saveWithConcurrency, snapshotWorkspace } from './workspace-save.mjs';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -71,7 +71,7 @@ export async function loadOnlineState(userId, allowedChannels = ['general']) {
   if (eventsError) throw eventsError;
   if (statusError) throw statusError;
   const state = stateRow?.data || null;
-  if (stateRow?.updated_at) knownVersions.set(userId, stateRow.updated_at);
+  if (stateRow?.updated_at) rememberSaved(userId, stateRow.updated_at, state);
   const savedEvents = new Map((state?.inbox || []).map((item) => [item.event_id, item]));
   const ignored = new Map((state?.ignoredWhatsAppContacts || []).filter((item) => !item.removed).map((item) => [item.contactIdentity || whatsappContactIdentity({ customer_wa_id: item.customerWaId, customer_name: item.customerName }), item]));
   const inbox = filterDismissedEvents(events || [], state?.dismissedInboxEventIds || []).map((event) => {
@@ -140,6 +140,23 @@ export async function loadWhatsAppHealth() {
 // intake, cron) u otra pestaña escribieron mientras tanto, no pisa: une lo de
 // afuera con lo local y devuelve { data, merged } para que la UI lo adopte.
 const knownVersions = new Map();
+// Lo que hay guardado en la base para esa versión (para mandar solo lo que cambió). Va siempre en pareja con
+// la versión: un parche sobre una base que no es la de esa versión sería un error, así que si no coinciden no se usa.
+const knownBases = new Map();
+function rememberSaved(userId, version, data) {
+  knownVersions.set(userId, version);
+  if (version && data && typeof data === 'object') {
+    snapshotWorkspace(data); // foto de lo guardado ahora (no después, por si el objeto cambia en el lugar)
+    knownBases.set(userId, { version, data });
+  }
+  else knownBases.delete(userId);
+}
+function knownBaseFor(userId, version) {
+  const entry = knownBases.get(userId);
+  return entry && version && entry.version === version ? entry.data : undefined;
+}
+// Si la función workspace_patch no está en la base (migración sin aplicar), no se vuelve a probar en esta pestaña.
+let patchAvailable = true;
 
 // PostgREST devuelve el error sin el status HTTP adentro; lo sumamos para que
 // withRetry pueda decidir si un fallo es reintentable.
@@ -158,6 +175,20 @@ export async function saveOnlineState(userId, email, data) {
       const saved = await saveWithConcurrency({
         data,
         version: knownVersions.get(userId),
+        base: knownBaseFor(userId, knownVersions.get(userId)),
+        tryPatch: patchAvailable ? async ({ changes, removed }, version) => {
+          const { data: newVersion, error, status } = await supabase.rpc('workspace_patch', {
+            p_key: userId, p_changes: changes, p_removed: removed, p_expected: version,
+          });
+          if (error) {
+            if (isMissingFunctionError(error, status)) {
+              patchAvailable = false;
+              throw Object.assign(error, { patchUnavailable: true });
+            }
+            throw Object.assign(error, { httpStatus: status });
+          }
+          return newVersion ? { ok: true, version: newVersion } : { ok: false };
+        } : undefined,
         tryUpdate: async (next, version) => {
           const rows = checked(await supabase
             .from('workspace_states')
@@ -188,6 +219,6 @@ export async function saveOnlineState(userId, email, data) {
     }
   });
   if (!result.ok) throw result.error;
-  knownVersions.set(userId, result.saved.version);
+  rememberSaved(userId, result.saved.version, result.saved.data);
   return { data: result.saved.data, merged: result.saved.merged };
 }

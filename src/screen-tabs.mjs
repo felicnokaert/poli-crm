@@ -51,9 +51,8 @@ export const ML_SECTIONS = [
   { key: 'publicaciones', label: 'Publicaciones', leaves: ['publicaciones', 'preguntas', 'full', 'mejorar'], permission: 'publicaciones' },
   { key: 'sku', label: 'SKU', leaves: ['sku'], permission: 'publicaciones' },
   { key: 'mercado', label: 'Mercado', leaves: ['competencia', 'tendencias'], permission: 'mercado' },
-  // 03/12 (Felipe: «Radar ML me gustaría que sea RADAR, dentro de Mercado Libre en ciertos perfiles»): pestaña propia
-  // (src/Radar.jsx, filtrado a Mercado Libre). Permiso mercadolibre.radar: de fábrica administradores, Gerencia y Comercial; al resto se le tilda.
-  { key: 'radar', label: 'RADAR', leaves: ['radar'], permission: 'radar' },
+  // 6/12 (Felipe: «RADAR aparece dos veces»): la pestaña RADAR de Mercado Libre se sacó; queda el módulo RADAR del menú
+  // (Productos y canales → RADAR, con su canal Mercado Libre).
   { key: 'dinero', label: 'Publicidad', leaves: ['publicidad'], permission: 'dinero' },
 ];
 export const ML_TABS = [
@@ -61,7 +60,6 @@ export const ML_TABS = [
   t('preguntas', 'Preguntas', 'Preguntas (responder)'),
   t('publicaciones', 'Publicaciones', 'Publicaciones (todas, lo que preguntan, Full y SKU)'),
   t('mercado', 'Mercado', 'Mercado (competencia y tendencias)'), // rótulo = clave guardada: no cambiar
-  t('radar', 'RADAR'),
   t('dinero', 'Publicidad'),
 ];
 

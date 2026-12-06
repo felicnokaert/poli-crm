@@ -167,7 +167,7 @@ import { useReclamosRecientes } from "./hooks/useReclamosRecientes.js";
 import { useMlPendingQuestions } from "./hooks/useMlPendingQuestions.js";
 import { useMostradorPending } from "./hooks/useMostradorPending.js";
 import { useNotifySounds } from "./hooks/useNotifySounds.js";
-import { questionNews } from "./ml-question-rules.mjs";
+import { questionBadgeCount, questionNews } from "./ml-question-rules.mjs";
 import { useStockMinimo } from "./hooks/useStockMinimo.js";
 import { abrirStockFiltro } from "./BajoMinimoResumen.jsx";
 import { applyPrefs, cleanPrefs, entregasNews, reclamosNews, shopifyOrderNews, stockMinimoNews, mostradorNews } from "./notification-prefs.mjs";
@@ -487,7 +487,9 @@ export default function App() {
   const reclamosRows = useReclamosRecientes(onlineConfigured && session ? supabase : null, veReclamos && !notifyPrefs.off.includes("Reclamos"));
   // 04/12: preguntas de Mercado Libre sin responder → campanita (grupo «Mercado Libre»), a quien ve ML → Preguntas.
   const vePreguntasMl = !isExpedition && tabAllowed("mercadolibre", "Preguntas (responder)") && canSeeModule(signedEmail, deniedModules, "mercadolibre", "preguntas");
-  const mlPending = useMlPendingQuestions(onlineConfigured && session ? supabase : null, vePreguntasMl && !notifyPrefs.off.includes("Mercado Libre"));
+  // 6/12 (Felipe): el número del menú se ve aunque la campanita de Mercado Libre esté apagada.
+  const mlPending = useMlPendingQuestions(onlineConfigured && session ? supabase : null, vePreguntasMl);
+  const mlQuestionCount = vePreguntasMl ? questionBadgeCount(mlPending.rows) : 0;
   // 02/12: pedidos de Shopify que cambiaron (despachado, retirado, entregado, cancelado) → campanita, grupo Alertas.
   const veShopify = !isExpedition && accessAllows(previewAccess, "shopify");
   const shopifyOrderEvents = useShopifyOrderEvents(onlineConfigured && session ? supabase : null, veShopify && !notifyPrefs.off.includes("Alertas"));
@@ -499,7 +501,7 @@ export default function App() {
   // 05/12 (Felipe): pedidos de Mostrador sin responder → depósito y expedición (Braian) y administradores. La base decide qué filas ve.
   const veMostradorAviso = isExpedition || ["admin", "deposito", "expedicion"].includes(previewAccess.role || "admin");
   const mostradorPendientes = useMostradorPending(onlineConfigured && session ? supabase : null, veMostradorAviso && !notifyPrefs.off.includes("Mostrador"));
-  const notificationItems = useMemo(() => applyPrefs(buildNotifications({ tasks: data.tasks || [], alerts: opsAlerts || [], reports: teamReports, noEmail: clientAlertsRole ? clientsWithoutEmail : 0, noPhone: clientAlertsRole ? clientsWithoutPhone : 0, today: today(), allows: (module) => accessAllows(previewAccess, module), entregasTrabados: veTrabados, extra: [...entregasNews(entregasEvents, { email: signedEmail, userId: session?.user?.id || "", scope: notifyPrefs.entregas }), ...(veReclamos ? reclamosNews(reclamosRows) : []), ...(vePreguntasMl ? questionNews(mlPending.rows, { nickname: mlPending.nickname }) : []), ...(veShopify ? shopifyOrderNews(shopifyOrderEvents) : []), ...(veMinimos ? stockMinimoNews(bajosMinimo, today()) : []), ...(veMostradorAviso ? mostradorNews(mostradorPendientes) : [])] }), notifyPrefs), [data.tasks, opsAlerts, teamReports, previewAccess, clientsWithoutEmail, clientsWithoutPhone, clientAlertsRole, entregasEvents, signedEmail, notifyPrefs, veReclamos, reclamosRows, vePreguntasMl, mlPending, veShopify, shopifyOrderEvents, veMinimos, bajosMinimo, veTrabados, veMostradorAviso, mostradorPendientes]);
+  const notificationItems = useMemo(() => applyPrefs(buildNotifications({ tasks: data.tasks || [], alerts: opsAlerts || [], reports: teamReports, noEmail: clientAlertsRole ? clientsWithoutEmail : 0, noPhone: clientAlertsRole ? clientsWithoutPhone : 0, today: today(), allows: (module) => accessAllows(previewAccess, module), entregasTrabados: veTrabados, extra: [...entregasNews(entregasEvents, { email: signedEmail, userId: session?.user?.id || "", scope: notifyPrefs.entregas }), ...(veReclamos ? reclamosNews(reclamosRows) : []), ...(vePreguntasMl && !notifyPrefs.off.includes("Mercado Libre") ? questionNews(mlPending.rows, { nickname: mlPending.nickname }) : []), ...(veShopify ? shopifyOrderNews(shopifyOrderEvents) : []), ...(veMinimos ? stockMinimoNews(bajosMinimo, today()) : []), ...(veMostradorAviso ? mostradorNews(mostradorPendientes) : [])] }), notifyPrefs), [data.tasks, opsAlerts, teamReports, previewAccess, clientsWithoutEmail, clientsWithoutPhone, clientAlertsRole, entregasEvents, signedEmail, notifyPrefs, veReclamos, reclamosRows, vePreguntasMl, mlPending, veShopify, shopifyOrderEvents, veMinimos, bajosMinimo, veTrabados, veMostradorAviso, mostradorPendientes]);
   // 05/12: sonido y vibración de los avisos nuevos que cada uno eligió (campanita → «Qué quiero recibir»).
   useNotifySounds(notificationItems, { read: data.notificationsRead || EMPTY_ARRAY, sounds: notifyPrefs.sounds, enabled: Boolean(session) });
   const markNotificationsRead = useCallback((ids) => setData((current) => ({ ...current, notificationsRead: [...new Set([...(current.notificationsRead || []), ...ids])].slice(-600) })), []);
@@ -1052,6 +1054,7 @@ export default function App() {
         rrhh={veRrhh}
         mostrador={veMostrador}
         cajas={veSoloCajas}
+        mlQuestionCount={mlQuestionCount}
       />
 
       <main id="contenido" tabIndex={-1}>

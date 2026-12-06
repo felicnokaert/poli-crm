@@ -8,7 +8,7 @@
 //   titulo:   la búsqueda crece y tenemos una publicación en esa categoría que casi la nombra (le faltan palabras).
 //   catalogo: perdemos o compartimos el catálogo y el precio para ganar está cerca, contando lo que nos queda.
 // No escribe nada en Mercado Libre: solo propone.
-// 03/12 (Felipe: «que sea RADAR»): se ve como «RADAR» en Mercado Libre → RADAR y, resumido, en Gerencia → Canales.
+// 03/12 (Felipe: «que sea RADAR»): se ve en el módulo RADAR (canal Mercado Libre; 6/12 dejó de ser pestaña de Mercado Libre) y, resumido, en Gerencia → Canales.
 // Cada oportunidad lleva `canal` ('ml' hoy) para sumar después Shopify o ventas directas con la misma tarjeta.
 import { plain } from './knowledge-search.mjs';
 import { catalogView } from './ml-catalog-view.mjs';

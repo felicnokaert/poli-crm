@@ -39,12 +39,24 @@ const GREETING = /^\s*(hola|buen(os|as)?( (dias?|tardes?|noches?))?)\b[\s!,.]*/;
 
 /** Clave de una respuesta para contar repeticiones: sin saludo, despedida, signos ni mayúsculas. */
 export function answerKey(text = '') {
-  return plainText(text)
+  // 6/12: «Hola ESGA3225222 …» lleva el apodo del comprador: sin sacarlo, la misma respuesta a 3 compradores distintos
+  // no contaba como repetida.
+  return plainText(String(text || '').replace(/^\s*[Hh]ola\s+[A-Z0-9_.-]{4,}(?![a-záéíóúñ])/, 'hola '))
     .replace(/https?:\/\/\S+/g, ' ')
     .replace(GREETING, '').replace(GREETING, '')
     .replace(/(saludos|muchas gracias|gracias por (tu|su) (consulta|pregunta)|quedamos a (tu|su) disposicion|te esperamos)[^.!?]*[.!?]*\s*$/g, '')
     .replace(/[^a-z0-9ñ]+/g, ' ')
     .trim();
+}
+
+/**
+ * 6/12 (Felipe: «borrar una respuesta aprendida mal»): saca las respuestas que alguien marcó «Esta respuesta está mal: no
+ * usarla». `blocked` = claves (answerKey) o un Set de claves. Sin bloqueadas devuelve la misma lista.
+ */
+export function withoutBlocked(rows = [], blocked = null) {
+  const keys = blocked instanceof Set ? blocked : new Set(Array.isArray(blocked) ? blocked : []);
+  if (!keys.size) return rows || [];
+  return (rows || []).filter((row) => !keys.has(answerKey(row?.answer || '')));
 }
 
 // Respuestas cortas sin ningún dato («Hola, sí») no cuentan como «la que ya usamos».
@@ -81,11 +93,11 @@ export const SHIPPING_SAFE_LINE = 'El costo y el plazo de envío los ves en la p
  * producto (mismo SKU en otras publicaciones o cuentas).
  * rows: [{ question, answer, answered_at, item_id }]. Devuelve { text, count, scope: 'publicacion'|'producto' } o null.
  */
-export function repeatedAnswer(question = '', { sameItem = [], sameProduct = [], minRepeats = MIN_REPEATS, minSimilarity = 0.5 } = {}) {
+export function repeatedAnswer(question = '', { sameItem = [], sameProduct = [], minRepeats = MIN_REPEATS, minSimilarity = 0.5, blocked = null } = {}) {
   const sensitive = shippingSensitive(question);
   const pick = (rows, scope) => {
     const groups = new Map();
-    for (const row of rows || []) {
+    for (const row of withoutBlocked(rows, blocked)) {
       if (!row?.question || !String(row.answer || '').trim()) continue;
       if (similarity(question, row.question) < minSimilarity) continue;
       if (!worthReusing(row.answer)) continue;

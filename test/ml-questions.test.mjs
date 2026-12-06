@@ -199,7 +199,8 @@ test('servidor: no manda si el texto tiene contacto, si ya la respondieron o si 
   }, { authenticate: brenda, scope: comercial, store: store() });
   assert.equal(refused.status, 502);
   assert.match(refused.body.error, /datos de contacto o un link/);
-  assert.match(mlAnswerError(403, {}), /permiso de escritura/);
+  assert.match(mlAnswerError(403, {}), /lectura y escritura/);
+  assert.match(mlAnswerError(403, {}, { nickname: 'PURMAC', abilities: { answer: false } }), /cuenta PURMAC.*solo en lectura.*reconectá la cuenta PURMAC/);
 });
 
 test('sincronización: guarda las nuevas y da por respondidas las que ya no están (contestadas desde ML o Administrado)', async () => {
@@ -274,7 +275,7 @@ test('pantalla: lista las pendientes, sugiere con Poli, avisa contacto y al resp
     await waitFor(() => assert.ok(view.container.querySelector('.ml-q-suggestion')));
     assert.match(view.container.querySelector('.ml-q-suggestion').textContent, /Sugerencia de Poli/);
     fireEvent.click([...view.container.querySelectorAll('.ml-q-suggestion button')].find((button) => /Usar/.test(button.textContent)));
-    await waitFor(() => assert.equal(view.container.querySelector('textarea').value, 'Hola! Sí, alcanza.'));
+    await waitFor(() => assert.equal(view.container.querySelector('textarea').value, 'Hola! Sí, alcanza. Saludos, Grupo Poliplast'));
     assert.ok(!view.container.querySelector('.ml-q-suggestion'), 'Usar cierra el cuadro');
     const asked = calls.find((body) => body.action === 'assistant');
     assert.equal(asked.mode, 'ml-pregunta');
@@ -283,7 +284,7 @@ test('pantalla: lista las pendientes, sugiere con Poli, avisa contacto y al resp
     await waitFor(() => assert.ok(!view.container.querySelector('.ml-q-card')));
     assert.match(view.container.textContent, /Respondida/);
     const answer = calls.find((body) => body.op === 'answer');
-    assert.deepEqual({ questionId: answer.questionId, sellerId: answer.sellerId, text: answer.text }, { questionId: '9001', sellerId: '111', text: 'Hola! Sí, alcanza.' });
+    assert.deepEqual({ questionId: answer.questionId, sellerId: answer.sellerId, text: answer.text }, { questionId: '9001', sellerId: '111', text: 'Hola! Sí, alcanza. Saludos, Grupo Poliplast' });
   } finally {
     globalThis.fetch = original;
     cleanup();

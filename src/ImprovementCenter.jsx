@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
-import { CHANNELS, mlEntries, percentClean, shopifyEntries, snapshotRows, trendOf, workList } from "./improvement-center.mjs";
+import { CHANNELS, PX_REASON_SELECT, mlEntries, percentClean, shopifyEntries, snapshotRows, trendOf, workList } from "./improvement-center.mjs";
 import { Empty } from "./ui-primitives";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { readPages } from "./read-pages.mjs";
@@ -59,7 +59,9 @@ export function ImprovementCenter({ supabase, session = null, isAdmin, onOpen })
     const optional = (promise) => Promise.resolve(promise).catch(() => []);
     Promise.all([
       readAll(() => supabase.from("ml_items").select(ML_COLUMNS).order("id")),
-      optional(readAll(() => supabase.from("ml_item_health").select("id,quality_level,quality_score,px_color").order("id"))),
+      // 6/12: px_reason = el «¿Por qué tengo este desempeño?» de ML (si es por la categoría, no cuenta para el % limpio).
+      optional(Promise.resolve(readAll(() => supabase.from("ml_item_health").select(`id,quality_level,quality_score,px_color,${PX_REASON_SELECT}`).order("id")))
+        .catch(() => readAll(() => supabase.from("ml_item_health").select("id,quality_level,quality_score,px_color").order("id")))),
       optional(readAll(() => supabase.from("shopify_products").select("*").order("id"))),
       optional(readAll(() => supabase.from("shopify_variants").select("id,product_id,sku,price,inventory_quantity,inventory_policy,weight_grams").order("id"))),
       optional(readAll(() => supabase.from("improvement_snapshots").select("*").gte("day", since).order("day"))),

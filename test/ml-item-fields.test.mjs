@@ -19,7 +19,7 @@ test('el SKU de cada variación sale del atributo SELLER_SKU', () => {
 
 test('scopeInfo: detecta si el token de Mercado Libre trae permiso de escritura', async () => {
   const { scopeInfo } = await import('../lib/mercadolibre.mjs');
-  assert.deepEqual(scopeInfo('offline_access read write'), { scopes: ['offline_access', 'read', 'write'], write: true });
+  assert.deepEqual(scopeInfo('offline_access read write'), { scopes: ['offline_access', 'read', 'write'], write: true, answer: null, publish: null });
   assert.equal(scopeInfo('offline_access read').write, false);
   assert.equal(scopeInfo('').write, false);
 });

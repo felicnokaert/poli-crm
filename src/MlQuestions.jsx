@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, ExternalLink, MessageCircleQuestion, RefreshCw, Repeat, Search, Send, Sparkles, X } from "lucide-react";
+import { Ban, Check, ExternalLink, MessageCircleQuestion, RefreshCw, Repeat, Search, Send, Sparkles, Trash2, X } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
 import { AccountTag } from "./MlAccountTag.jsx";
 import { Empty } from "./ui-primitives";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { useLiveTables } from "./hooks/useLiveTables.js";
 import { loadReplyKnowledge } from "./reply-knowledge.mjs";
-import { MAX_ANSWER, PENDING_TABLE, ago, answerProblems, filterQuestions, isLate, listingUrl } from "./ml-question-rules.mjs";
+import { MAX_ANSWER, PENDING_TABLE, ago, answerPermissionMessage, answerProblems, filterQuestions, isLate, listingUrl, withSignature } from "./ml-question-rules.mjs";
 import { listingContext } from "./assistant-answer.mjs";
-import { draftWarnings, editedMuch, repeatedAnswer, suggestionFeedback, suggestionPrompt } from "./ml-question-suggest.mjs";
+import { answerKey, draftWarnings, editedMuch, repeatedAnswer, suggestionFeedback, suggestionPrompt, withoutBlocked } from "./ml-question-suggest.mjs";
+import { isChannelAdmin } from "./user-channels.mjs";
 import { loadSuggestionData } from "./ml-question-data.js";
 import { MlQuestionsHistory } from "./MlQuestionsHistory.jsx";
 
@@ -29,21 +30,27 @@ async function readJson(response) {
  * publicación o en el mismo SKU), al instante y sin IA. Si no hay (o la descartaron), Poli redacta con lo ya respondido,
  * la ficha técnica, la publicación y el envío (src/ml-question-suggest.mjs).
  */
-async function buildSuggestion({ supabase, session, row, item, skipRepeated, rejected = [] }) {
+async function buildSuggestion({ supabase, session, row, item, skipRepeated, rejected = [], nickname = "", blocked = [] }) {
   const data = await loadSuggestionData(supabase, row, item);
+  // 6/12: las marcadas «Esta respuesta está mal» no se proponen ni van de ejemplo a Poli.
+  const keys = new Set(blocked);
+  const sameItem = withoutBlocked(data.sameItem, keys);
+  const sameProduct = withoutBlocked(data.sameProduct, keys);
+  // 6/12 (Felipe): toda sugerencia termina con «Saludos, <empresa de la cuenta>» (src/ml-question-rules.mjs withSignature).
+  const sign = (text) => withSignature(text, nickname).slice(0, MAX_ANSWER);
   if (!skipRepeated) {
-    const repeated = repeatedAnswer(row.question, { sameItem: data.sameItem, sameProduct: data.sameProduct });
-    if (repeated) return { source: "repetida", text: repeated.text.slice(0, MAX_ANSWER), count: repeated.count, scope: repeated.scope, review: "", warnings: draftWarnings(repeated.text, row.question, data.item) };
+    const repeated = repeatedAnswer(row.question, { sameItem, sameProduct });
+    if (repeated) return { source: "repetida", text: sign(repeated.text), original: repeated.text, count: repeated.count, scope: repeated.scope, review: "", warnings: draftWarnings(repeated.text, row.question, data.item), taught: [] };
   }
-  let knowledge = "";
-  try { knowledge = await loadReplyKnowledge(supabase, `${row.question} ${data.item?.title || ""}`); } catch { knowledge = ""; }
-  const context = suggestionPrompt({ item: data.item, question: row.question, sameItem: data.sameItem, sameProduct: data.sameProduct, ficha: data.ficha, listing: listingContext({ ...data.item, title: "" }), knowledge, rejected });
+  let knowledge = { text: "", taught: [] };
+  try { knowledge = await loadReplyKnowledge(supabase, `${row.question} ${data.item?.title || ""}`, { withSources: true }); } catch { knowledge = { text: "", taught: [] }; }
+  const context = suggestionPrompt({ item: data.item, question: row.question, sameItem, sameProduct, ficha: data.ficha, listing: listingContext({ ...data.item, title: "" }), knowledge: knowledge?.text || "", rejected });
   const response = await adminFetch({ action: "assistant", mode: "ml-pregunta", question: row.question, contextParts: [{ module: "mercadolibre", text: context }], today: today() }, session?.access_token);
   const result = await readJson(response);
   if (!response.ok || !result.ok) throw new Error(result.error || "No se pudo sugerir una respuesta.");
-  const text = String(result.draft || "").trim().slice(0, MAX_ANSWER);
-  if (!text) throw new Error("Poli no devolvió una respuesta. Probá de nuevo.");
-  return { source: "ia", text, review: result.review || "", warnings: draftWarnings(text, row.question, data.item), ficha: data.ficha?.title || "" };
+  const raw = String(result.draft || "").trim();
+  if (!raw) throw new Error("Poli no devolvió una respuesta. Probá de nuevo.");
+  return { source: "ia", text: sign(raw), original: raw, review: result.review || "", warnings: draftWarnings(raw, row.question, data.item), ficha: data.ficha?.title || "", taught: knowledge?.taught || [] };
 }
 
 /** «Usar» / «No usar» quedan en assistant_feedback para que Poli aprenda. Si falla, no frena nada. */
@@ -52,9 +59,15 @@ async function recordFeedback(supabase, payload) {
   try { await supabase.from("assistant_feedback").insert(suggestionFeedback(payload)); } catch { /* sin conexión: no se anota */ }
 }
 
-/** Cuadro con la sugerencia: «Usar» la copia al cuadro de respuesta, «No usar» la cierra (y Poli lo anota). */
-function SuggestionBox({ suggestion, onUse, onDiscard }) {
+/**
+ * Cuadro con la sugerencia: «Usar» la copia al cuadro de respuesta, «No usar» la cierra (y Poli lo anota).
+ * 6/12 (Felipe): «Esta respuesta está mal: no usarla» la bloquea para todos (no vuelve a sugerirse) y, si Poli se
+ * apoyó en algo enseñado (assistant_knowledge), un administrador puede borrarlo ahí mismo.
+ */
+export function SuggestionBox({ suggestion, onUse, onDiscard, onWrong, canDeleteTaught = false, onDeleteTaught }) {
   const repeated = suggestion.source === "repetida";
+  const [confirm, setConfirm] = useState(false);
+  const taught = suggestion.taught || [];
   return (
     <div className={`ml-q-suggestion${repeated ? " repeated" : ""}`} role="region" aria-label="Respuesta sugerida">
       <p className="ml-q-suggestion-head">
@@ -65,10 +78,31 @@ function SuggestionBox({ suggestion, onUse, onDiscard }) {
       <p className="ml-q-suggestion-text">{suggestion.text}</p>
       {suggestion.review && <p className="ml-q-review"><strong>Para revisar:</strong> {suggestion.review}</p>}
       {(suggestion.warnings || []).map((warning) => <p key={warning} className="ml-q-review">{warning}</p>)}
+      {suggestion.wrongNote && <p className="ml-q-review" role="status">{suggestion.wrongNote}</p>}
+      {canDeleteTaught && taught.length > 0 && (
+        <div className="ml-q-taught">
+          <p className="muted small">Poli se apoyó en esto que se le enseñó:</p>
+          <ul>
+            {taught.map((entry) => (
+              <li key={entry.id}>
+                <span><strong>{entry.product || "General"}</strong>{/^ia-/.test(entry.by || "") ? <> <span className="badge warn">aprendido solo, sin revisar</span></> : null} {String(entry.answer || "").slice(0, 220)}</span>
+                <button type="button" className="danger-link" onClick={() => onDeleteTaught?.(entry)}><Trash2 size={13} /> Borrar lo enseñado</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <p className="muted small ml-q-learn">Lo que elijas le enseña a Poli qué sirve.</p>
       <div className="ml-q-suggestion-actions">
         <button type="button" className="primary" onClick={onUse}><Check size={15} /> Usar</button>
         <button type="button" className="secondary" onClick={onDiscard}><X size={15} /> No usar</button>
+        {onWrong && !suggestion.wrongDone && (confirm
+          ? <span className="ml-q-wrong-confirm" role="group" aria-label="Confirmar">
+              <span className="small">¿Seguro? No se va a sugerir más.</span>
+              <button type="button" className="danger-link" onClick={() => { setConfirm(false); onWrong(); }}>Sí, no usarla</button>
+              <button type="button" className="secondary" onClick={() => setConfirm(false)}>Cancelar</button>
+            </span>
+          : <button type="button" className="danger-link" onClick={() => setConfirm(true)}><Ban size={14} /> Esta respuesta está mal: no usarla</button>)}
       </div>
     </div>
   );
@@ -97,7 +131,7 @@ export function ListingButton({ item, row, link }) {
     : <div className="ml-q-item">{body}</div>;
 }
 
-export function QuestionCard({ row, item, nickname, supabase, session, onAnswered }) {
+export function QuestionCard({ row, item, nickname, supabase, session, onAnswered, blocked = [], onBlocked, permission = null }) {
   const [text, setText] = useState("");
   const [suggestion, setSuggestion] = useState(null);
   const [skipRepeated, setSkipRepeated] = useState(false);
@@ -113,7 +147,7 @@ export function QuestionCard({ row, item, nickname, supabase, session, onAnswere
     setBusy("sugerir");
     setError("");
     try {
-      setSuggestion(await buildSuggestion({ supabase, session, row, item, skipRepeated, rejected }));
+      setSuggestion(await buildSuggestion({ supabase, session, row, item, skipRepeated, rejected, nickname: nickname[row.seller_id] || "", blocked }));
     } catch (suggestError) {
       setError(suggestError.message || "No se pudo sugerir una respuesta.");
     }
@@ -133,6 +167,37 @@ export function QuestionCard({ row, item, nickname, supabase, session, onAnswere
     if (suggestion?.text) setRejected((list) => [...list, suggestion.text].slice(-3));
     recordFeedback(supabase, { question: row.question, item, suggestion, vote: "no-usada" });
     setSuggestion(null);
+  }
+
+  // 6/12: «Esta respuesta está mal: no usarla». Se bloquea en el servidor (para todos) y se anota para Poli.
+  async function markWrong() {
+    const current = suggestion;
+    if (!current) return;
+    const original = current.original || current.text;
+    try {
+      const response = await adminFetch({ action: "ml-preguntas", op: "block-answer", text: original, itemId: row.item_id, question: row.question, source: current.source }, session?.access_token);
+      const result = await readJson(response);
+      if (!response.ok || !result.ok) throw new Error(result.error || "No se pudo marcar.");
+      onBlocked?.(result.blocked || [answerKey(original)]);
+      recordFeedback(supabase, { question: row.question, item, suggestion: current, vote: "mal" });
+      if (current.source === "repetida") setSkipRepeated(true);
+      setRejected((list) => [...list, original].slice(-3));
+      const hint = (current.taught || []).length && isChannelAdmin(session?.user?.email) ? " Si lo enseñado de arriba está mal, borralo." : "";
+      setSuggestion({ ...current, wrongDone: true, wrongNote: `Listo: esta respuesta no se va a sugerir más.${hint}` });
+    } catch (markError) {
+      setError(markError.message || "No se pudo marcar la respuesta.");
+    }
+  }
+
+  async function deleteTaught(entry) {
+    if (!supabase?.from || !entry?.id) return;
+    try {
+      const { error: deleteError } = await supabase.from("assistant_knowledge").delete().eq("id", entry.id);
+      if (deleteError) throw deleteError;
+      setSuggestion((current) => (current ? { ...current, taught: (current.taught || []).filter((other) => other.id !== entry.id), wrongNote: "Borrado de lo enseñado." } : current));
+    } catch (deleteError) {
+      setError(`No se pudo borrar lo enseñado (solo administradores): ${deleteError.message || deleteError}`);
+    }
   }
 
   async function send() {
@@ -170,7 +235,8 @@ export function QuestionCard({ row, item, nickname, supabase, session, onAnswere
       <label className="ml-q-answer">
         <textarea aria-label={`Respuesta a: ${row.question.slice(0, 80)}`} rows={3} value={text} maxLength={MAX_ANSWER + 200} placeholder="Escribí la respuesta o tocá «Sugerir»" onChange={(event) => { setText(event.target.value); setError(""); }} disabled={busy === "responder"} />
       </label>
-      {suggestion && <SuggestionBox suggestion={suggestion} onUse={applySuggestion} onDiscard={discardSuggestion} />}
+      {permission?.answer === false && <p className="ml-q-review" role="note">{answerPermissionMessage(nickname[row.seller_id] || row.seller_id, permission)}</p>}
+      {suggestion && <SuggestionBox suggestion={suggestion} onUse={applySuggestion} onDiscard={discardSuggestion} onWrong={markWrong} canDeleteTaught={isChannelAdmin(session?.user?.email)} onDeleteTaught={deleteTaught} />}
       {problems.length > 0 && <ul className="ml-q-problems">{problems.map((problem) => <li key={problem}>{problem}</li>)}</ul>}
       {error && <p className="ml-q-error" role="alert">{error}</p>}
       <div className="ml-q-actions">
@@ -266,7 +332,7 @@ export function MlQuestions({ supabase, session, seller = "", nickname: boardNic
       </div>
       {rows.length === 0 ? <Empty text={total.length ? "Ninguna pregunta coincide con el filtro." : "No hay preguntas sin responder. 👌"} /> : (
         <ul className="ml-q-list">
-          {rows.map((row) => <QuestionCard key={row.id} row={row} item={data.items?.[row.item_id]} nickname={nickname} supabase={supabase} session={session} onAnswered={answered} />)}
+          {rows.map((row) => <QuestionCard key={row.id} row={row} item={data.items?.[row.item_id]} nickname={nickname} supabase={supabase} session={session} onAnswered={answered} blocked={data.blocked || []} onBlocked={(keys) => setData((current) => (current ? { ...current, blocked: keys } : current))} permission={data.abilities?.[row.seller_id] || null} />)}
         </ul>
       )}
     </section>

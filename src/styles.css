@@ -6093,6 +6093,7 @@ main small { font-size: max(12px, 0.8em); }
   .ms-chart { height: 150px; gap: 6px; }
   .my-sales-upload .panel-head-actions { width: 100%; }
   .my-sales-upload .panel-head-actions button { flex: 1 1 auto; }
+}
 /* 6/12 (Felipe, Stock v2): una sola pestaña «Productos» con «Mostrar», acciones chicas por fila (ojo tachado y tachito),
    panel más corto, «¿Contó mal? Corregir», fotos en Presupuestos y stock contado en Productos. */
 .stock-origen { margin: 4px 0 8px; max-width: 72ch; }

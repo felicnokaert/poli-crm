@@ -146,6 +146,7 @@ export const QUE_VE_INFO = {
   produccion: { note: 'carrozados y aplicación de espuma; de fábrica administradores y Gerencia; además lo controla la base' },
   'rrhh.fichero': { note: 'oculto de fábrica; Felipe lo ve siempre y a quien se lo tilden (ej. Diego). Los lectores de RRHH no lo ven solos; quien no es lector de RRHH ve solo esta pestaña' },
   tambores: { note: 'pestaña de Stock' },
+  expresos: { note: 'pestaña de Stock; la ficha la edita la oficina (Expedición solo mira)' },
   deposito3d: { note: 'pestaña de Stock' },
   conteo: { note: 'Expedición y Jefe de depósito' },
   dosificado: { note: 'Expedición y Jefe de depósito' },
@@ -163,6 +164,7 @@ export function queVeInfo(module, childKeyValue = '') {
 // [grupo del menú, id, rótulo]
 export const QUE_VE_EXTRA = [
   ['Depósito', 'tambores', 'Tambores y máquinas'],
+  ['Depósito', 'expresos', 'Expresos'],
   ['Depósito', 'deposito3d', 'Depósito 3D'],
   ['Administración', 'rrhh', 'RRHH'],
 ];

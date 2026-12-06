@@ -291,6 +291,14 @@ export const SCREEN_HELP = {
     quien: `Expedición (su depósito), Jefe de depósito y Gerencia. ${ADMINS}`,
     datos: 'El conteo del depósito y la clasificación de Stock → Clasificar. Sin costos ni precios.',
   },
+  expresos: {
+    name: 'Expresos', guide: 'expresos',
+    que: 'La ficha de cada expreso: sucursales con su dirección y horario, contacto, teléfono, mail, web y notas.',
+    para: 'Tener a mano a quién llamar y dónde queda cada sucursal al despachar, sin entrar a Entregas.',
+    como: ['Buscá por expreso, sucursal, localidad o teléfono, y filtrá por zona.', 'Tocá el teléfono para llamar, WhatsApp si es celular o la dirección para abrir el mapa.', 'Con permiso, «Editar ficha» para cargar o corregir datos.'],
+    quien: `Expedición (solo mira), Jefe de depósito, Administrativo y Gerencia. Editan la ficha todos menos Expedición. ${ADMINS}`,
+    datos: 'La misma ficha y lista de expresos de Entregas (lo que se edita acá se ve allá); lo despachado sale de los pedidos de Entregas. La zona se lee de las direcciones de las sucursales.',
+  },
   deposito3d: {
     name: 'Depósito 3D', guide: 'deposito3d',
     que: 'Maqueta 3D de Villa Domínico y Mar del Plata con racks y pasillos.',
@@ -546,7 +554,7 @@ export const AREA_MODULES = {
   tesorero: ['recibos', 'facturacion', 'gastos', 'gerencia'],
   marketing: ['mercadolibre', 'shopify', 'productos', 'radar'],
   rrhh: ['rrhh'],
-  produccion: ['produccion', 'stock', 'conteo', 'dosificado', 'etiquetas', 'entregas'],
+  produccion: ['produccion', 'stock', 'conteo', 'dosificado', 'etiquetas', 'entregas', 'expresos'],
   sistemas: Object.keys(SCREEN_HELP),
   ideas: ['radar', 'tasks'],
   coach: ['tasks', 'academy'],
@@ -566,7 +574,7 @@ export function systemGuideForArea(area, limit = 1800) {
 // Sección de la guía del equipo (public/guia/index.html) para cada módulo.
 const GUIA_ANCHORS = {
   dashboard: 'inicio', recibos: 'cobros', tasks: 'tareas', sales: 'ventas', quoter: 'cotizador', prospecting: 'prospeccion',
-  clients: 'empresas', map: 'mapa', academy: 'academia', conteo: 'stock', dosificado: 'stock', tambores: 'stock', deposito3d: 'stock',
+  clients: 'empresas', map: 'mapa', academy: 'academia', conteo: 'stock', dosificado: 'stock', tambores: 'stock', expresos: 'entregas', deposito3d: 'stock',
   profile: 'perfil', settings: 'perfil', team: 'perfil', avisos: 'perfil', plan: 'perfil', inbox: 'inicio', conversations: 'inicio',
 };
 export const guiaAnchorFor = (module = '') => GUIA_ANCHORS[module] || module;

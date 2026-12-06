@@ -148,7 +148,7 @@ export function textoContabilium(b) {
   if (b.cobranzaACuentaArs > 0.004) l.push(`  A cuenta: ${pesos(b.cobranzaACuentaArs)}`);
   l.push('Formas de cobro:');
   for (const f of b.formasDeCobro) {
-    const ch = f.cheque ? ` · ${formatoCheque(f.cheque)}${f.cheque.banco ? ` ${f.cheque.banco}` : ''} · emisión ${ddmmaa(f.cheque.fechaEmision)} cobro ${ddmmaa(f.cheque.fechaCobro)}${f.cheque.emisor ? ` · ${f.cheque.emisor}` : ''}` : '';
+    const ch = f.cheque ? ` · ${formatoCheque(f.cheque)}${f.cheque.banco ? ` ${f.cheque.banco}` : ''} · cobro ${ddmmaa(f.cheque.fechaCobro)} · emitido el ${ddmmaa(f.cheque.fechaEmision)}${f.cheque.emisor ? ` · ${f.cheque.emisor}` : ''}` : '';
     l.push(`  ${f.forma}: ${pesos(f.importe)}${f.referencia && !f.cheque ? ` · ref. ${f.referencia}` : ''}${f.cuentaBancaria ? ` · ${f.cuentaBancaria}` : ''}${ch}`);
   }
   if (b.retenciones.length) {

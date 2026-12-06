@@ -68,3 +68,8 @@ test('períodos y comparación del mes', () => {
   assert.deepEqual(monthCompare(totals, '2026-12-02'), { ARS: { current: 40, previous: 100 }, USD: { current: 5, previous: 0 } });
   assert.deepEqual(sellerTotals([{ usd: 1, ars: 10, comprobantes: 2 }, { usd: 2.5, ars: 5, comprobantes: 1 }]), { usd: 3.5, ars: 15, comprobantes: 3 });
 });
+
+test('QA por perfil (6/12): el Jefe de depósito no ve «Tablero de gerencia» vacío en el menú', () => {
+  assert.equal(accessAllows({ role: 'deposito', overrides: {} }, 'gerencia'), false);
+  assert.equal(accessAllows({ role: 'deposito', overrides: { gerencia: true } }, 'gerencia'), true, 'Felipe se la puede tildar a mano');
+});

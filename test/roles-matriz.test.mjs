@@ -17,7 +17,7 @@ const EXPECTED = {
   jefe_ventas: ['pdf', 'academy', 'clients', 'dashboard', 'entregas', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'radar', 'sales', 'settings', 'shopify', 'tasks'],
   comercial: ['pdf', 'academy', 'clients', 'dashboard', 'entregas', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'radar', 'sales', 'settings', 'shopify', 'tasks'],
   administrativo: ['pdf', 'clients', 'compras', 'dashboard', 'entregas', 'facturacion', 'gastos', 'profile', 'recibos', 'settings', 'stock', 'tasks'],
-  deposito: ['pdf', 'academy', 'conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'gerencia', 'profile', 'settings', 'stock', 'tasks'], // deposito3d: pestaña de Stock (ver deposito3d.test)
+  deposito: ['pdf', 'academy', 'conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'profile', 'settings', 'stock', 'tasks'], // 06/12: sin gerencia (QA: quedaba vacío desde que Reclamos salió de Gerencia); deposito3d: pestaña de Stock (ver deposito3d.test)
   expedicion: ['conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'profile'],
 };
 

@@ -2,10 +2,12 @@ import { asksOps, asksTacos, opsContext } from "./assistant-ops.mjs";
 import { withoutDrafts } from "./contabilium-draft.mjs";
 import { useOpsAlerts } from "./hooks/useOpsAlerts.js";
 import { answerHasGap } from "./assistant-training.mjs";
-import { asksClient, clientCards, clientContext, clientWords } from "./assistant-client.mjs";
+import { asksClient, asksOffer, clientCards, clientContext, clientPurchaseWords, clientWords, offerContext } from "./assistant-client.mjs";
+import { whereFor, whereParts } from "./assistant-where.mjs";
+import { loadBoughtTogether, loadClientHistory } from "./quote-client.mjs";
 import { isRule, rapypFor, rulesContext } from "./assistant-rapyp.mjs";
 import { asksBusiness, businessContext, businessFacts, businessLines } from "./assistant-business.mjs";
-import { asksMetrics, metricsContext } from "./metricas.mjs";
+import { asksMetrics, metricsParts } from "./metricas.mjs";
 import { loadMetricas } from "./metricas-data.js";
 import { argentinaToday, useComprobantes } from "./CustomerBasePanel.jsx";
 import { asksPrice, currentListPrices, priceLine, priceWords, pricesContext } from "./assistant-prices.mjs";
@@ -24,7 +26,7 @@ import { AssistantLogo } from "./AssistantLogo.jsx";
 import { isHardQuestion } from "./poli.mjs";
 import { asksCoach } from "./coach.mjs";
 import { KNOWLEDGE_TYPES } from "./knowledge-search.mjs";
-import { buildAiContext, detectIntent, guideFacts, matchTaught, mlQuery, productWords, teamAnswer } from "./assistant-answer.mjs";
+import { buildAiContext, clientGroupContext, detectIntent, guideFacts, matchTaught, mlQuery, productWords, teamAnswer, withoutClientGroup } from "./assistant-answer.mjs";
 import { useKnowledge } from "./useKnowledge.js";
 import { workspaceAnswer, workspaceContext } from "./assistant-workspace.mjs";
 import { AssistantKrypton } from "./AssistantKrypton.jsx";
@@ -500,7 +502,8 @@ export function AssistantWindow({ supabase, clients = [], workspace = {}, firstN
   // "Contame todo de lavopa": ficha de la cartera + sus compras en Contabilium (aunque no diga "compró").
   const clientsFound = typed && (asksClient(typed) || !intent) ? clientCards(clients, typed) : [];
   const buyWords = purchaseNameWords(typed);
-  const purchaseState = usePurchases(supabase, buyWords.length ? buyWords : clientsFound.length ? clientWords(typed) : [], !buyWords.length && clientsFound.length === 1 ? clientsFound[0].cuit : null);
+  // 06/12: con la ficha encontrada se buscan sus comprobantes por SU nombre («qué le ofrezco a Lavopa» buscaba «ofrezco lavopa»).
+  const purchaseState = usePurchases(supabase, buyWords.length ? buyWords : clientsFound.length ? clientPurchaseWords(clientsFound) : [], !buyWords.length && clientsFound.length === 1 ? clientsFound[0].cuit : null);
   const purchases = purchaseState.rows.length ? purchaseSummary(purchaseState.rows) : [];
   const invoiceState = useInvoices(supabase, invoiceNumbersOf(typed));
   const invoices = invoiceState.rows;
@@ -640,16 +643,29 @@ export function AssistantWindow({ supabase, clients = [], workspace = {}, firstN
     const hubText = hub ? productHubContext(findInHub(hub.rows, asked)) : "";
     const suppliersText = suppliersContext((await supplierBook()) || [], asked);
     // 07/12: «cómo venimos», métricas y público objetivo (foto diaria del servidor; sin ella, nada).
-    const metricsText = asksMetrics(asked) ? metricsContext({ ...(await loadMetricas(supabase)), question: asked }) : "";
+    const metricsNow = asksMetrics(asked) ? metricsParts({ ...(await loadMetricas(supabase)), question: asked }) : [];
+    // 06/12: «qué le ofrezco a X»: lo que compra (renglones de Contabilium) y lo que se compra junto con eso.
+    let offerText = "";
+    if (asksOffer(asked) && supabase?.from) {
+      const card = clientsFound[0] || null;
+      const name = card?.name || clientWords(asked).join(" ");
+      const history = name ? await loadClientHistory(supabase, name, { cuit: card?.cuit || "" }).catch(() => null) : null;
+      const together = history?.products?.length ? await loadBoughtTogether(supabase, history.products.map((product) => product.code)).catch(() => []) : [];
+      const bought = new Set((history?.products || []).map((product) => product.code));
+      offerText = offerContext(card?.name || name, history, (together || []).filter((item) => !bought.has(item.code)));
+    }
     // Poliplast App: cada parte lleva su módulo; el servidor saca las que la persona no tiene habilitadas.
     const contextParts = [
       [null, rulesContext({ rules, competitors: competitors || [], rapyp })], [null, routesContext()],
       ["sales", wantsBusiness ? businessContext(business) : ""],
       [null, kryptonContext(kryptonFor(asked))], [null, foamContext(foamFor(asked, techDocs))], [null, sprayContext(sprayFor(asked, techDocs))],
-      ["mercadolibre", mlText], ["productos", opsText], ["productos", hubText], ["compras", suppliersText], [null, metricsText], ["quoter", pricesContext(pricesNow)],
+      ["mercadolibre", mlText], ["productos", opsText], ["productos", hubText], ["compras", suppliersText], ["quoter", pricesContext(pricesNow)],
+      ...metricsNow.map((part) => [part.module, part.text]), ...whereParts(whereFor(asked)).map((part) => [part.module, part.text]), ["clients", offerText],
       ["clients", teamNotesContext(notes)], ["prospecting", learningText], ["clients", clientContext(clientsFound)],
       ["tasks", workspaceContext([...mine, ...agenda])], ["clients", extraContext({ rivals, purchases: purchasesNow, invoices: invoicesNow })],
-      [null, buildAiContext({ intent, facts, team: teamNow, result, mlRows: mlNow, taught: withEarlier(taught) })],
+      // 06/12: los clientes que encontró el buscador son de la cartera: van aparte, con el módulo Clientes.
+      ["clients", clientGroupContext(result)],
+      [null, buildAiContext({ intent, facts, team: teamNow, result: withoutClientGroup(result), mlRows: mlNow, taught: withEarlier(taught) })],
     ].filter(([, text]) => text).map(([module, text]) => ({ module, text }));
     const context = contextParts.map((part) => part.text).join("\n");
     // Se guarda el contexto con la pregunta, para «Pensarlo con la mesa» después sin volver a buscar.

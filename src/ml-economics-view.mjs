@@ -91,7 +91,14 @@ export function retailPrice(entry) {
   return rows.find((row) => !row.wholesale && row.from <= 1) || rows.find((row) => !row.wholesale) || null;
 }
 
-export const asksMlEconomics = (query) => /\b(stock|reponer|reposicion|sin stock|se termina|se acaba|ganancia\w*|rentab\w*|margen\w*|comision\w*|nos queda|me queda|deja plata|dejan plata|cuanto ganamos|cuanto gano|gano|ganamos)\b/.test(plain(query));
+// 06/12: «cuánta comisión llevo este mes» es la comisión del vendedor (Ventas → Mis ventas), no la de Mercado Libre.
+const SELLER_COMMISSION = /\b(mi comision|mis comisiones|comision (que )?llevo|llevo de comision|comision del mes|cuanta comision (llevo|tengo|cobro|voy))\b/;
+const ML_WORDS = /\b(mercado ?libre|ml|publicaci\w*)\b/;
+export const asksMlEconomics = (query) => {
+  const text = plain(query);
+  if (SELLER_COMMISSION.test(text) && !ML_WORDS.test(text)) return false;
+  return /\b(stock|reponer|reposicion|sin stock|se termina|se acaba|ganancia\w*|rentab\w*|margen\w*|comision\w*|nos queda|me queda|deja plata|dejan plata|cuanto ganamos|cuanto gano|gano|ganamos)\b/.test(text);
+};
 
 export function economicsContext(view, nickname = {}, { max = 8 } = {}) {
   if (!view?.selling?.length) return '';

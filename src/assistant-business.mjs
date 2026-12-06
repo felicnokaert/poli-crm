@@ -6,7 +6,7 @@ import { buildCustomerBase } from './customer-base.mjs';
 import { overdueQueue, reactivationQueue } from './daily-queues.mjs';
 import { quoteConversion } from './quote-conversion.mjs';
 
-const ASK = /\b(cotizaciones|cotizamos|cerramos|cerradas|cierre|conversion|atrasad\w*|se pasaron|frecuencia|reactiv\w*|dormid\w*|dejaron de comprar|a quien llamo|a quien llamar|que clientes (llamo|llamar|contacto)|numeros|como venimos|como vamos|resumen de la semana)\b/;
+const ASK = /\b(cotizaciones|cotizamos|cerramos|cerradas|cierre|conversion|atrasad\w*|se pasaron|frecuencia|reactiv\w*|dormid\w*|dejaron de comprar|a quien llamo|a quien llamar|que clientes (llamo|llamar|contacto|tengo que llamar|tengo que contactar)|numeros|como venimos|como vamos|resumen de la semana|se (estan )?cayendo|se caen|en riesgo|compran menos|bajaron las compras|perdidos)\b/;
 export const asksBusiness = (query) => ASK.test(plain(query));
 
 const pesos = (value) => `$ ${Math.round(value || 0).toLocaleString('es-AR')}`;

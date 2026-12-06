@@ -9,8 +9,13 @@ import { plain } from './knowledge-search.mjs';
 const ASK = /\b(precio\w*|cuanto (sale|salen|cuesta|cuestan|vale|valen|esta|estan)|a cuanto (esta|lo|la|los|las|sale|vendemos)|valor|lista de precios|cotizar|cotizame|cotizo|mayorista)\b/;
 export const asksPrice = (query) => ASK.test(plain(query));
 
-const FILLER = new Set(['el', 'la', 'lo', 'le', 'de', 'un', 'en', 'al', 'es', 'me', 'nos', 'precio', 'precios', 'cuanto', 'sale', 'salen', 'cuesta', 'cuestan', 'vale', 'valen', 'esta', 'estan', 'valor', 'lista', 'listas', 'cotizar', 'cotizacion', 'mayorista', 'mayoristas', 'consumidor', 'final', 'del', 'los', 'las', 'una', 'uno', 'que', 'para', 'con', 'por', 'hoy', 'actual', 'vigente', 'tiene', 'tenemos', 'dame', 'decime', 'pasame', 'quiero', 'saber', 'vendemos', 'cliente']);
+const FILLER = new Set(['el', 'la', 'lo', 'le', 'de', 'un', 'en', 'al', 'es', 'me', 'nos', 'precio', 'precios', 'cuanto', 'sale', 'salen', 'cuesta', 'cuestan', 'vale', 'valen', 'esta', 'estan', 'valor', 'lista', 'listas', 'cotizar', 'cotizacion', 'mayorista', 'mayoristas', 'consumidor', 'final', 'del', 'los', 'las', 'una', 'uno', 'que', 'para', 'con', 'por', 'hoy', 'actual', 'vigente', 'tiene', 'tenemos', 'dame', 'decime', 'pasame', 'quiero', 'saber', 'vendemos', 'cliente', 'sku', 'codigo']);
+// 06/12: un SKU escrito («qué precio tiene el RE-608-1», en mayúscula o minúscula) se busca entero; antes se partía en
+// «re» y «608» y además buscaba la palabra «sku» en el nombre, y no encontraba nada.
+const SKU = /\b[a-z][a-z0-9]{0,6}(?:-[a-z0-9.]+)+\b/g;
 export function priceWords(query) {
+  const skus = (plain(query).match(SKU) || []).filter((sku) => /\d/.test(sku)).map((sku) => sku.replace(/\.$/, ''));
+  if (skus.length) return [skus[0]];
   return [...new Set(plain(query).split(/[^a-z0-9]+/).filter((word) => word.length > 1 && !FILLER.has(word)))].slice(0, 4);
 }
 

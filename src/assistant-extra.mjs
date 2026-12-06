@@ -32,14 +32,19 @@ export function rivalsFor(competitors = [], query) {
 }
 
 // ---- Cuándo compró un cliente ----
-const BUY_ASK = /\b(compr\w*|factur\w*|cotiz\w*|ultima compra|nos debe|saldo)\b/;
-const BUY_FILLER = new Set(['cuando', 'compro', 'compraron', 'compra', 'compras', 'comprado', 'ultima', 'ultimo', 'vez', 'cliente', 'facturas', 'factura', 'facturamos', 'facturado', 'cotizacion', 'cotizaciones', 'cotizamos', 'nos', 'que', 'les', 'del', 'los', 'las', 'por', 'fue', 'hace', 'cuanto', 'cuantas', 'veces', 'empresa', 'saldo', 'debe', 'historial', 'para', 'con', 'una', 'sus', 'este', 'esta']);
+const BUY_ASK = /\b(compr\w*|factur\w*|cotiz\w*|ultima compra|nos debe|le debe|debe|adeuda|deuda|saldo)\b/;
+const BUY_FILLER = new Set(['cuando', 'compro', 'compraron', 'compra', 'compras', 'comprado', 'ultima', 'ultimo', 'vez', 'cliente', 'facturas', 'factura', 'facturamos', 'facturado', 'cotizacion', 'cotizaciones', 'cotizamos', 'nos', 'que', 'les', 'del', 'los', 'las', 'por', 'fue', 'hace', 'cuanto', 'cuantas', 'veces', 'empresa', 'saldo', 'debe', 'historial', 'para', 'con', 'una', 'sus', 'este', 'esta',
+  // 06/12: palabras de la pregunta que no son el nombre del cliente («cuánto le debe Thorne», «qué clientes dejaron de comprar»).
+  'deben', 'adeuda', 'deuda', 'clientes', 'dejaron', 'dejo', 'mes', 'semana', 'ano', 'tiene', 'tenemos', 'pendiente', 'todavia', 'aun', 'ultimos', 'meses', 'dias', 'dame', 'decime', 'pasame', 'sabes']);
+// Preguntas de cómo usar la app («dónde cargo un comprobante de pago», «cómo cargo una orden de compra») o de toda la
+// cartera («qué clientes dejaron de comprar»): no nombran a un cliente, no se buscan comprobantes.
+const NOT_A_CLIENT = /^\s*(como|donde|en donde) (cargo|cargar|subo|subir|hago|hacer|veo|ver|registro|registrar|anoto|anotar|se carga|se hace|se ve|marco|marcar|apruebo|aprobar)\b|\b(que|cuales|cuantos) clientes\b|\bdejaron de comprar\b|\borden(es)? de compra\b/;
 
 export const asksPurchases = (query) => BUY_ASK.test(plain(query));
 
 // Palabras del nombre del cliente: lo que queda sin las palabras de "compra".
 export function purchaseNameWords(query) {
-  if (!asksPurchases(query)) return [];
+  if (!asksPurchases(query) || NOT_A_CLIENT.test(plain(query))) return [];
   return [...new Set(plain(query).split(/[^a-z0-9]+/).filter((word) => word.length > 2 && !BUY_FILLER.has(word) && !/^compr|^factur|^cotiz/.test(word)))].slice(0, 3);
 }
 

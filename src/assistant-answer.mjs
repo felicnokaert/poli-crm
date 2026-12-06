@@ -59,8 +59,14 @@ export function understand(query) {
 const PRICE_ASK = /\b(precio\w*|cuanto (sale|salen|cuesta|cuestan|vale|valen|gano|ganamos|ganancia|me queda|nos queda|cobra|cobran|cobramos|pago|pagamos)|a cuanto|comision\w*|margen\w*)\b/;
 const UNIT_WORDS = new Set(['kg', 'kilo', 'kilos', 'litro', 'litros', 'gramos']);
 
+// 06/12 (pulido de Poli): preguntas de la operación interna («stock del balde de 20 litros», «cuántas etiquetas faltan
+// preparar», «cómo viene el objetivo del mes»): no son de producto. Antes «litros» las hacía de rendimiento y buscaba
+// respuestas de Mercado Libre que no venían al caso.
+const INTERNAL = /\b(stock|etiquetas?|objetivos?|pasillos?|remitos?|despach\w*|conteo|contar|cheques?|comision\w*|deudor\w*|nos deben|cobros?|presupuestos?|vacaciones|vendedor\w*|expedicion)\b/;
+
 export function detectIntent(query) {
   const text = understand(query);
+  if (INTERNAL.test(text)) return null;
   const price = PRICE_ASK.test(text);
   const words = text.split(/[^a-z0-9]+/).filter((word) => word && !(price && UNIT_WORDS.has(word)));
   let best = null;
@@ -226,6 +232,18 @@ export function rankRows(rows = [], query = '', intent = null, { max = 8 } = {})
     return { row, score, index };
   });
   return scored.sort((a, b) => b.score - a.score || a.index - b.index).slice(0, max).map((entry) => entry.row);
+}
+
+// 06/12 (pulido de Poli): el grupo «clientes» del buscador trae teléfono, CUIT y etapa de la cartera: va en su propia parte,
+// con el módulo Clientes, para que el servidor no se lo pase a quien no tiene Clientes (Expedición, depósito).
+export function withoutClientGroup(result = null) {
+  if (!result?.groups?.clientes?.length) return result;
+  return { ...result, groups: { ...result.groups, clientes: [] }, order: (result.order || []).filter((key) => key !== 'clientes') };
+}
+export function clientGroupContext(result = null) {
+  const items = result?.groups?.clientes || [];
+  if (!items.length) return '';
+  return ['[clientes]', ...items.slice(0, 4).map((item) => `- ${item.title}${item.subtitle ? ` (${item.subtitle})` : ''}: ${String(item.snippet || item.text || '').replace(/\s+/g, ' ').slice(0, 400)}`)].join('\n');
 }
 
 export function buildAiContext({ intent = null, facts = [], team = null, result = null, mlRows = [], taught = [], listing = '', query = '' } = {}) {

@@ -94,3 +94,88 @@ test('asistente: tema de las preguntas reales del examen del 30/11', () => {
   // «necesito» solo ya no es una pregunta de rendimiento; «cuántos kilos necesito para 20 m2» sí.
   assert.equal(detectIntent('cuantos kilos necesito para 20 m2')?.key, 'rendimiento');
 });
+
+// 06/12 (Felipe: «pulí el asistente»): batería de preguntas internas del equipo (comercial, gerencia, administración,
+// depósito, ayuda de la app). Una prueba por cada cosa que caía mal.
+import { asksClientAction, asksOffer, clientCards, offerContext } from '../src/assistant-client.mjs';
+import { purchaseNameWords } from '../src/assistant-extra.mjs';
+import { asksBusiness } from '../src/assistant-business.mjs';
+import { workspaceAnswer } from '../src/assistant-workspace.mjs';
+import { priceWords } from '../src/assistant-prices.mjs';
+import { asksProductHub } from '../src/product-hub.mjs';
+import { asksMetrics, metricsParts } from '../src/metricas.mjs';
+import { clientGroupContext, withoutClientGroup, buildAiContext } from '../src/assistant-answer.mjs';
+
+const CARTERA = [{ id: 'c1', company: 'Lavopa SA', phone: '11 5555-0000', cuit: '30-11111111-1' }, { id: 'c2', company: 'Thorne SRL' }, { id: 'c3', company: 'Resinas del Sur' }];
+
+test('Poli interno: «qué le ofrezco», «pasame el teléfono», «armame un mensaje» encuentran la ficha del cliente', () => {
+  for (const query of ['qué le ofrezco a Lavopa', 'pasame el teléfono de Lavopa', 'armame un mensaje para reactivar a Lavopa', 'cuál es el CUIT de Lavopa']) {
+    assert.deepEqual(clientCards(CARTERA, query).map((card) => card.name), ['Lavopa SA'], query);
+  }
+  assert.ok(asksOffer('qué le ofrezco a Lavopa'));
+  assert.ok(asksClientAction('recordame llamar mañana a Thorne'));
+  // Una pregunta de producto no trae un cliente aunque una palabra se parezca a su nombre.
+  assert.deepEqual(clientCards(CARTERA, 'cuánto rinde la resina epoxi'), []);
+  assert.deepEqual(clientCards(CARTERA, 'precio de la resina'), []);
+});
+
+test('Poli interno: «qué le ofrezco» arma lo que compra y lo que se compra junto', () => {
+  const history = { found: true, purchases12: 3, usd12: 1200, lastPurchase: '2026-11-20', products: [{ code: 'PU-46', name: 'Espuma PU-46', times: 3, last: '2026-11-20' }] };
+  const text = offerContext('Lavopa SA', history, [{ code: 'PS-L47-1', name: 'Limpiador L-47', times: 9 }]);
+  assert.match(text, /QUÉ COMPRA Lavopa SA/);
+  assert.match(text, /Espuma PU-46 \(PU-46\)/);
+  assert.match(text, /Limpiador L-47/);
+  assert.match(offerContext('X', { found: false, products: [] }), /No hay renglones/);
+});
+
+test('Poli interno: «cuánto le debe» busca los comprobantes del cliente; las preguntas de la app y de toda la cartera no', () => {
+  assert.deepEqual(purchaseNameWords('cuánto le debe Thorne'), ['thorne']);
+  assert.deepEqual(purchaseNameWords('cuánto nos debe Thorne'), ['thorne']);
+  assert.deepEqual(purchaseNameWords('cuánto nos deben'), []);
+  assert.deepEqual(purchaseNameWords('dónde cargo un comprobante de pago de un cliente'), []);
+  assert.deepEqual(purchaseNameWords('cómo cargo una orden de compra'), []);
+  assert.deepEqual(purchaseNameWords('qué clientes dejaron de comprar'), []);
+  assert.deepEqual(purchaseNameWords('cuándo compró Thorne'), ['thorne']);
+});
+
+test('Poli interno: preguntas de la operación no se toman como preguntas de producto', () => {
+  for (const query of ['stock del balde de 20 litros', 'cuántas etiquetas de mercado libre faltan preparar', 'cómo viene el objetivo del mes', 'dónde está el pasillo del balde de 20 litros', 'cuánta comisión llevo este mes']) {
+    assert.equal(detectIntent(query), null, query);
+  }
+  assert.equal(detectIntent('cuanto rinde el easyspray')?.key, 'rendimiento');
+  assert.ok(!asksMlImprove('cuántas etiquetas de mercado libre faltan preparar'));
+  assert.ok(!asksMlEconomics('cuánta comisión llevo este mes'));
+  assert.ok(asksMlEconomics('cuánta comisión cobra mercado libre por el balde'));
+});
+
+test('Poli interno: agenda y clientes que se caen', () => {
+  const tasks = [{ title: 'Llamar a Thorne', company: 'Thorne SRL', dueDate: '2026-12-06' }];
+  assert.ok(workspaceAnswer('qué clientes tengo que llamar esta semana', { tasks, today: '2026-12-06' }).some((block) => block.key === 'tareas'));
+  assert.ok(!workspaceAnswer('cheques que vencen esta semana', { tasks, today: '2026-12-06' }).some((block) => block.key === 'tareas'));
+  for (const query of ['qué clientes se están cayendo', 'qué clientes tengo que llamar esta semana', 'qué clientes dejaron de comprar']) assert.ok(asksBusiness(query), query);
+});
+
+test('Poli interno: precio por SKU (también en minúscula)', () => {
+  assert.deepEqual(priceWords('qué precio tiene el SKU RE-608-1'), ['re-608-1']);
+  assert.deepEqual(priceWords('precio del re-608-1.5'), ['re-608-1.5']);
+  assert.ok(asksProductHub('precio del re-608-1'));
+  assert.deepEqual(priceWords('cuanto sale la resina epoxi de 1 kg'), ['resina', 'epoxi', 'kg']);
+});
+
+test('Poli interno: métricas para «cuánto nos deben», «cobros por revisar» y «objetivo», partidas por módulo', () => {
+  for (const query of ['cuánto nos deben', 'cobros por revisar', 'cómo viene el objetivo del mes', 'cuánto vendimos en mercado libre este mes', 'pedidos de shopify sin despachar']) assert.ok(asksMetrics(query), query);
+  assert.ok(!asksMetrics('cuánto rinde el easyspray'));
+  const metricas = { at: '2026-12-06T10:00', values: { ventas: { facturacion: { texto: 'US$ 10.000' } }, cobranzas: { dso: { texto: '45 días' } }, rrhh: { dotacion: { texto: '30' } } } };
+  const parts = metricsParts({ metricas });
+  assert.deepEqual(parts.map((part) => part.module[0]), ['academy', 'academy']);
+  assert.ok(parts.find((part) => /Cobranzas/.test(part.text)).module.includes('recibos'));
+  assert.ok(!parts.some((part) => /RRHH/.test(part.text)), 'RRHH no va nunca');
+});
+
+test('Poli interno: los clientes del buscador van en su propia parte (módulo Clientes)', () => {
+  const result = { groups: { clientes: [{ title: 'Lavopa SA', subtitle: '', snippet: 'Tel: 11 5555-0000' }], ayuda: [{ title: 'Tareas', snippet: 'Tus pendientes' }] }, order: ['clientes', 'ayuda'] };
+  assert.match(clientGroupContext(result), /Lavopa SA: Tel: 11 5555-0000/);
+  const rest = buildAiContext({ result: withoutClientGroup(result) });
+  assert.doesNotMatch(rest, /Lavopa/);
+  assert.match(rest, /Tareas/);
+});

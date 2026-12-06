@@ -19,7 +19,8 @@ function priceMatches(memory, terms, limit = 5) {
 }
 
 const ASK = {
-  tasks: /\b(tareas?|pendientes?|agenda|vencid\w*|que tengo|para hoy|hoy tengo|que hago|recordatorios?|seguimientos?)\b/,
+  // 06/12: «qué clientes tengo que llamar esta semana», «a quién me toca llamar» también son de la agenda.
+  tasks: /\b(tareas?|pendientes?|agenda|vencid\w*|que tengo|para hoy|hoy tengo|que hago|recordatorios?|seguimientos?|tengo que (llamar|contactar|visitar|hacer)|me toca (llamar|contactar|visitar)|a quien (llamo|llamar|contacto|visito))\b/,
   sales: /\b(vend\w*|ventas?|precios?|a cuanto|cuanto (sale|salio|cobramos|le cobramos)|facturamos|ultimo precio)\b/,
   history: /\b(hablamos|hable|historial|conversaci\w*|charla\w*|que (nos )?dijo|ultima vez|ultimo contacto|interacci\w*)\b/,
   prospects: /\b(prospect\w*|leads?|clientes? nuevos?|para captar)\b/,

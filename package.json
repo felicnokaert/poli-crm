@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "qa:perfiles": "node scripts/qa-perfiles.mjs",
     "build": "vite build && node scripts/build-demo-extras.mjs",
     "preview": "vite preview",
     "test": "node --import ./test/setup-dom.mjs --test",

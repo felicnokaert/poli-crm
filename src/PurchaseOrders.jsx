@@ -2,7 +2,7 @@
 // sale y por dónde viene. Al recibir, pregunta si se suma al conteo del depósito (app de conteo). Pago y llegada van
 // por separado: a veces se paga y no llega.
 import { useEffect, useMemo, useState } from "react";
-import { Camera, FileUp, GraduationCap, PackageCheck, Paperclip, Plus, Search, Trash2, X } from "lucide-react";
+import { Camera, GraduationCap, PackageCheck, Paperclip, Plus, Search, Trash2, X } from "lucide-react";
 import { searchVariants } from "./QuoteBuilder.jsx";
 import { Pager, usePaged } from "./Pager.jsx";
 import { DEPOTS, ORDER_STATUSES, PRACTICE_ORDER, PRACTICE_STEPS, depotLabel, invoiceFlags, isOpen, orderFlags, orderProgress, orderTotal, practiceEta, statusLabel } from "./purchase-orders.mjs";
@@ -10,8 +10,6 @@ import { addItem, createOrder, deleteTestOrder, listEvents, listOrders, loadLate
 import { IvaSelect, OrderTaxesPanel } from "./CostTaxes.jsx";
 import { normalizeLineTaxes } from "./cost-taxes.mjs";
 import { normCode } from "./quote-stock.mjs";
-import ReadSupplierDoc from "./ReadSupplierDoc.jsx";
-import CompareInvoice from "./CompareInvoice.jsx";
 import PurchaseVoucher from "./PurchaseVoucher.jsx";
 import { documentUrl, listOrderDocuments } from "./purchase-voucher-data.js";
 import { ClientMemory } from "./ClientMemory.jsx";
@@ -42,7 +40,6 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
   const [text, setText] = useState("");
   const [openId, setOpenId] = useState("");
   const [message, setMessage] = useState("");
-  const [reading, setReading] = useState(false);
   const [voucher, setVoucher] = useState(false);
   const itemsOf = (id) => state.items.filter((item) => item.order_id === id);
   const flagged = useMemo(() => state.orders.map((order) => ({ order, flags: [...orderFlags(order), ...invoiceFlags(order, (state.invoiceEvents || []).filter((row) => row.order_id === order.id))], items: state.items.filter((item) => item.order_id === order.id) })), [state]);
@@ -97,15 +94,11 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
       <div className="purchase-head">
         <h2>Órdenes de compra</h2>
         <span className="purchase-actions">
+          {/* 06/12 (Felipe): «Leer documento del proveedor» y «Comparar con la factura» salen: lo hace «Subir comprobante de compra». */}
           <button type="button" className="primary" onClick={newOrder}><Plus size={16} /> Nueva orden</button>
-          {canRead && <button type="button" className="secondary" onClick={() => setReading((value) => !value)}><FileUp size={16} /> Leer documento del proveedor</button>}
           <button type="button" className="ghost" onClick={newPractice} title="Crea una orden de PRÁCTICA: no suma al stock ni cambia costos"><GraduationCap size={16} /> Practicar</button>
         </span>
       </div>
-      {reading && <ReadSupplierDoc supabase={supabase} costsVisible={Boolean(state.costsVisible)} onClose={() => setReading(false)} onCreated={(order, items) => {
-        setState((current) => ({ ...current, orders: [order, ...current.orders], items: [...current.items, ...hideCosts(items)] }));
-        setReading(false); setView("abiertas"); setOpenId(order.id); setMessage("Orden creada en borrador con lo que leyó la IA: revisala.");
-      }} />}
       {/* 02/12 (Felipe: «los módulos que me dijiste no están»): estaban, pero «Comparar con la factura» y «Recibir
           mercadería» viven DENTRO de cada orden. Esta guía dice dónde está cada cosa. */}
       {/* 4/12 (QA): la ayuda va plegada para que la lista de órdenes quede arriba en el celular. */}
@@ -113,8 +106,6 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
         <summary>¿Qué se puede hacer acá y cómo practicar?</summary>
         <ul className="purchase-guia small" aria-label="Qué se puede hacer en Compras">
           <li><b>Subir comprobante de compra</b>: foto o PDF de una factura, ticket o remito nuestro. Si es mercadería la compara con la orden (coincide, llegó parcial, falta, sobra) y al confirmar suma stock; si es un gasto (nafta, ropa…) o un servicio, lo guarda en Gastos.</li>
-          <li><b>Leer documento del proveedor</b>: subís la factura o el pedido y arma la orden en borrador (botón de arriba).</li>
-          <li><b>Comparar con la factura</b>: abrí una orden con productos → botón «Comparar con la factura».</li>
           <li><b>Recibir mercadería</b>: abrí una orden con algo pendiente → botón «Recibir mercadería» (suma al stock).</li>
           <li><b>Practicar</b>: crea una orden de prueba que no toca stock ni costos (botón de arriba).</li>
         </ul>
@@ -169,7 +160,6 @@ function OrderDetail({ taxesReady = true, invoiceFlag = null, onInvoiceEvent = n
   const [results, setResults] = useState([]);
   const [events, setEvents] = useState(null);
   const [receiving, setReceiving] = useState(false);
-  const [comparing, setComparing] = useState(false);
   useEffect(() => { setDraft(order); }, [order]);
   useEffect(() => { listEvents(supabase, order.id).then(setEvents).catch(() => setEvents([])); }, [supabase, order.id, order.updated_at]);
   useEffect(() => {
@@ -251,7 +241,6 @@ function OrderDetail({ taxesReady = true, invoiceFlag = null, onInvoiceEvent = n
       )}
       <div className="purchase-actions purchase-actions-top">
         {items.length > 0 && pending && order.status !== "cancelada" && <button type="button" className="primary" onClick={() => setReceiving(true)}><PackageCheck size={16} /> Recibir mercadería</button>}
-        {canCompare && items.length > 0 && <button type="button" className="secondary" onClick={() => setComparing((value) => !value)}>Comparar con la factura</button>}
       </div>
       {invoiceFlag && (
         <div className="form-notice purchase-practice" role="status">
@@ -259,7 +248,6 @@ function OrderDetail({ taxesReady = true, invoiceFlag = null, onInvoiceEvent = n
           <button type="button" className="secondary" onClick={resolveDiffs}>Ya se resolvió</button>
         </div>
       )}
-      {comparing && <CompareInvoice supabase={supabase} costsVisible={costsVisible} order={order} items={items} onItems={onItems} onOrder={onOrder} onInvoiceEvent={onInvoiceEvent} onClose={() => setComparing(false)} />}
       <h4>Pedido</h4>
       <div className="purchase-form">
         <label>Proveedor<input value={draft.supplier || ""} onChange={set("supplier")} placeholder="Nombre del proveedor" /></label>

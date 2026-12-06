@@ -1,7 +1,7 @@
 -- 06/12 (Felipe): «Las cajas las puede ver quien esté habilitado, simple, y seleccionamos qué cajas y cuál tiene
 -- predeterminada: ej. Ezequiel → Mar del Plata, Diego → Villa Domínico. Administración tiene sus cajas y puede ver las
 -- cajas chicas, así como también las de gerencia; Gerencia puede ver los movimientos de todas.»
--- ESCRITA, SIN APLICAR. Se puede correr dos veces. No borra datos ni le saca acceso a nadie: las políticas nuevas se
+-- APLICADA el 06/12. Se puede correr dos veces. No borra datos ni le saca acceso a nadie: las políticas nuevas se
 -- SUMAN (permisivas) a las de hoy (auth_all_* con recibos_puede()), así que quien hoy ve Cobros completo sigue igual.
 --
 -- Modelo:

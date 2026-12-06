@@ -26,6 +26,8 @@ import { canonicalFamily, FAMILIES } from "./families.mjs";
 import { lastPurchaseForClient } from "./client-purchase-history.mjs";
 import { buildCommercialGuidance } from "./commercial-guidance.mjs";
 import { PIPELINE, commercialOutcome, commercialStage, useModalEscape } from "./app-shared";
+import { MailDeudaCliente } from "./MailDeudaCliente.jsx";
+import { keysDeFicha } from "./mail-deuda-cliente.mjs";
 
 export function ClientDetail({
   onQuote,
@@ -449,6 +451,8 @@ export function ClientDetail({
             <ClientSellers supabase={supabase} client={client} canEdit={canAssignSellers} who={signedEmail} />
             <BcraStatus cuit={client.cuit} supabase={supabase} />
             <CobranzaHistorial supabase={supabase} client={client} />
+            {/* 06/12: mail al cliente con lo que debe (desde info@, con copia al comercial; lo manda una persona). */}
+            {supabase ? <MailDeudaCliente keys={keysDeFicha(client)} onLogged={(nota) => onSave({ ...client, notes: [String(client.notes || "").trim(), nota].filter(Boolean).join("\n") })} /> : null}
             <ClientMemory supabase={supabase} cuit={client.cuit || ""} name={client.legalName || client.company || ""} otherName={client.legalName ? client.company || "" : ""} client={client} />
             <div className="client-facts">
               {facts.filled.map((fact) => <Fact key={fact.label} label={fact.label} value={fact.value} />)}

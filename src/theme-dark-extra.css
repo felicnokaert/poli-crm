@@ -434,3 +434,7 @@
   :root:not([data-theme="light"]) .xp-chip.is-on, :root:not([data-theme="light"]) .xp-chart-switch button.is-on { background: #f2f2f2; color: #111; border-color: #f2f2f2; }
   :root:not([data-theme="light"]) .xp-skel { background: linear-gradient(90deg, #26262a 25%, #2f2f34 50%, #26262a 75%); background-size: 200% 100%; }
 }
+
+/* 06/12: la vista previa del mail al cliente se ve como el mail real (fondo blanco) también en oscuro. */
+:root[data-theme="dark"] .mail-deuda-frame { background: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mail-deuda-frame { background: #fff; } }

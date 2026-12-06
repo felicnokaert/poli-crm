@@ -242,7 +242,7 @@ export const SCREEN_HELP = {
     name: 'Stock', guide: 'stock',
     que: 'El stock de cada producto con lo contado, Contabilium, ventas y precios.',
     para: 'Saber qué hay, qué se termina y corregir lo que no cierra.',
-    como: ['Buscá el producto o SKU.', 'Elegí las columnas con «Columnas ▾».', 'Tocá una fila para ver el detalle por depósito, precios y costo.'],
+    como: ['Buscá el producto o SKU.', 'Elegí las columnas con «Columnas ▾».', 'Tocá una fila para ver el detalle por depósito, precios y costo.', 'En el detalle (y en Clasificar): «📷 Foto» suma una foto del producto o su etiqueta (queda para que Felipe la revise) y «Contar con foto» cuenta piezas iguales separadas (o-rings, picos) con la IA, con un rango y el código que lea; nunca cambia el stock solo.'],
     quien: `Gerencia, Administrativo y Jefe de depósito (Expedición no). ${ADMINS}`,
     datos: 'El último conteo de cada depósito, el stock de Contabilium, los remitos despachados de Entregas y los costos de compras.',
     tabs: {
@@ -258,7 +258,7 @@ export const SCREEN_HELP = {
     name: 'Conteo', guide: 'conteo',
     que: 'El conteo físico del stock en cada depósito (pestaña «Contar» de Stock).',
     para: 'Saber lo que hay de verdad en el depósito.',
-    como: ['Elegí quién sos y el depósito.', 'Buscá el producto y cargá lo contado (bultos cerrados, tambores o tiras).', 'Guardá: queda con tu nombre y hora.'],
+    como: ['Elegí quién sos y el depósito.', 'Buscá el producto y cargá lo contado (bultos cerrados, tambores o tiras).', 'Para piezas chicas iguales tocá «Contar con foto»: la IA cuenta y «Usar este número» lo pasa al teclado (revisalo antes de guardar).', 'Guardá: queda con tu nombre y hora.'],
     quien: `Expedición y Jefe de depósito. ${ADMINS}`,
     datos: 'Lo que cargan los operarios (base de la app de conteo).',
     tabs: {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CountPhotoButton, StockPhotoButton } from "./StockPhotoTools.jsx";
 import { CONTEO_ANON, CONTEO_URL } from "./conteo-public.mjs";
 import { STOCK_TABS } from "./screen-tabs.mjs";
 import { createPortal } from "react-dom";
@@ -185,7 +186,7 @@ function SheetCell({ column, title, row, cb, salidas, mov = {} }) {
 
 // Panel de una fila (01/12, boceto): al costado en la compu, abajo en el celular. Stock por depósito y quién contó,
 // ventas, precios por tramo, costo, y editar precio / costo (con permiso).
-function StockRowPanel({ row, salidas, mov = {}, cbLoaded, canPrices, isAdmin, renderPriceEditor, saveCost, onClose, weekly = null }) {
+function StockRowPanel({ row, salidas, mov = {}, cbLoaded, canPrices, isAdmin, renderPriceEditor, saveCost, onClose, weekly = null, photo = null }) {
   const [editing, setEditing] = useState("");
   const [costText, setCostText] = useState("");
   const [msg, setMsg] = useState("");
@@ -213,6 +214,10 @@ function StockRowPanel({ row, salidas, mov = {}, cbLoaded, canPrices, isAdmin, r
           <div><strong>{row.name}</strong><br /><span className="muted small">{row.sku}{row.family ? ` · ${row.family}` : ""}</span></div>
           <button type="button" className="ghost" onClick={onClose} aria-label="Cerrar">✕</button>
         </header>
+        {photo ? <div className="stock-panel-fotos" aria-label="Foto y conteo con foto">
+          <StockPhotoButton supabase={photo.supabase} sku={row.sku} name={row.name} who={photo.who} email={photo.email} canUpload={photo.canUpload} />
+          <CountPhotoButton sku={row.sku} name={row.name} />
+        </div> : null}
         <h4>Stock por depósito</h4>
         <ul className="stock-panel-list">
           {depots.map(([dep, name, cell, cbValue]) => {
@@ -264,7 +269,7 @@ function StockRowPanel({ row, salidas, mov = {}, cbLoaded, canPrices, isAdmin, r
 }
 
 // 30/11 (Felipe): «Qué se termina» (antes en Compras) es una pestaña de Stock; solo la ve quien tiene Compras.
-export function StockView({ sectionLinks = [], supabase = null, isAdmin = false, runningOut = null, extraTabs = [], canPrices = false, userEmail = "", renderPriceEditor = null, saveCost = null, getFirma = null, persona = "", canClasificar = false, canRevision = true, onOpenCompras = null }) {
+export function StockView({ sectionLinks = [], supabase = null, isAdmin = false, runningOut = null, extraTabs = [], canPrices = false, userEmail = "", renderPriceEditor = null, saveCost = null, getFirma = null, persona = "", canClasificar = false, canRevision = true, onOpenCompras = null, photo = null }) {
   const [data, setData] = useState(null);
   const [cb, setCb] = useState({ map: new Map(), at: "", loaded: false });
   const [query, setQuery] = useState("");
@@ -554,6 +559,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
         {isAdmin ? <button type="button" className="secondary" disabled={Boolean(cbBusy) && cbBusy.startsWith("Leyendo")} onClick={refreshCb}>Traer stock de Contabilium</button> : null}
       </div>
       {cbBusy ? <p className="form-notice">{cbBusy}</p> : null}
+      {photo ? <div className="stock-vistas-extra"><CountPhotoButton label="🔢 Contar con foto" /></div> : null}
       {cb.loaded ? (cbHasDepots ? (cbAt ? <p className="muted small">Contabilium al {new Date(cbAt).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</p> : null) : <p className="form-notice small">{cbNoDepots ? `Contabilium no muestra los depósitos a la API${cbDepotNames.length ? ` (ve: ${cbDepotNames.join(", ")})` : ""}.` : "Contabilium: falta la primera sincronización por depósito."}</p>) : null}
       {(() => {
         // 01/12 (Felipe, boceto): Hoja · Condiciones · Se termina · Ajustar/Revisar · Productos y kits.
@@ -671,7 +677,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
           <p className="muted small">Contabilium, todas las empresas: FC y COT suman, NC y NCT restan; USD sin IVA al dólar del día de cada factura.</p>
         </section>
       ) : null}
-      {view === "clasificar" ? <StockClasificar rows={filtered} supabase={supabase} who={userEmail} skuConfig={skuConfig} kits={apps?.kits || new Map()} familias={facet.families} editor={extraTabs.find((tab) => tab.id === "productos")?.node || null} getFirma={getFirma} persona={persona} /> : !data ? <p className="muted">Leyendo los conteos…</p> : data.error ? <ErrorNotice error={data.error} /> : filtered.length === 0 ? <p className="muted">{sheetNeto.length === 0 ? "Todavía no hay productos cargados." : "No hay productos con ese filtro."}</p> : (
+      {view === "clasificar" ? <StockClasificar rows={filtered} supabase={supabase} who={userEmail} skuConfig={skuConfig} kits={apps?.kits || new Map()} familias={facet.families} editor={extraTabs.find((tab) => tab.id === "productos")?.node || null} getFirma={getFirma} persona={persona} photo={photo && supabase?.from ? { ...photo, supabase } : null} /> : !data ? <p className="muted">Leyendo los conteos…</p> : data.error ? <ErrorNotice error={data.error} /> : filtered.length === 0 ? <p className="muted">{sheetNeto.length === 0 ? "Todavía no hay productos cargados." : "No hay productos con ese filtro."}</p> : (
         <>
         <div className="stock-table" role="table">
           <div className="stock-row stock-row-sheet dyn stock-head" role="row" style={{ "--stock-cols": gridTemplate(shownColumns) }}>
@@ -701,7 +707,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
         </>
       )}
       </>}
-      {selectedRow && view === "hoja" ? <StockRowPanel row={selectedRow} salidas={salidas} mov={movML} cbLoaded={cb.loaded} canPrices={canPrices} isAdmin={isAdmin} renderPriceEditor={renderPriceEditor} saveCost={saveCost ? async (sku, usd) => { const result = await saveCost(sku, usd); await loadPrecios(); return result; } : null} onClose={() => setSelected("")} weekly={supabase?.from ? { items: ventasItems.status === "ready" ? ventasItems.items : null, loadSku: loadSkuItems, days: meses * 31 } : null} /> : null}
+      {selectedRow && view === "hoja" ? <StockRowPanel row={selectedRow} salidas={salidas} mov={movML} cbLoaded={cb.loaded} canPrices={canPrices} isAdmin={isAdmin} renderPriceEditor={renderPriceEditor} saveCost={saveCost ? async (sku, usd) => { const result = await saveCost(sku, usd); await loadPrecios(); return result; } : null} onClose={() => setSelected("")} photo={photo && supabase?.from ? { ...photo, supabase } : null} weekly={supabase?.from ? { items: ventasItems.status === "ready" ? ventasItems.items : null, loadSku: loadSkuItems, days: meses * 31 } : null} /> : null}
     </section>
   );
 }

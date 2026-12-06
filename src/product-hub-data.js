@@ -4,6 +4,7 @@ import { retailPrice } from "./ml-economics-view.mjs";
 import { buildProductHub, normSku } from "./product-hub.mjs";
 import { conteoDb } from "./logistica/conteo-db.js";
 import { withContabiliumPrices } from "./contabilium-precios.mjs";
+import { isUnreviewedPhoto } from "./stock-photos.mjs";
 
 // 20/11: todo lo que necesita Productos (y el asistente) en una sola lectura. Solo lee.
 const ITEM_COLUMNS = "id,seller_id,title,permalink,status,price,listing_type,category_id,sold_quantity,available_quantity,visits_7d,visits_30d,thumbnail,picture_url,sku,variation_skus";
@@ -111,8 +112,8 @@ export function buildHubData(base, extras = null) {
   const photoReview = {};
   for (const row of photos) {
     if (!photoByProduct[row.product_id]) photoByProduct[row.product_id] = row.url;
-    // Las que subió Claude para que Felipe las revise (approved_by empieza con «claude»).
-    if (String(row.approved_by || "").toLowerCase().startsWith("claude")) photoReview[row.product_id] = true;
+    // Las que subió Claude o se sacaron desde Stock (6/12), para que Felipe las revise.
+    if (isUnreviewedPhoto(row.approved_by)) photoReview[row.product_id] = true;
   }
   // Los productos con foto propia (photo_path) cuentan como «con foto» aunque acá no se muestre la imagen.
   for (const product of products) if (!photoByProduct[product.id] && String(product.photo_path || "").trim()) photoByProduct[product.id] = "propia";

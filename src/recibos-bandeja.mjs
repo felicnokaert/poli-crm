@@ -95,7 +95,9 @@ export function faltantes(borrador, cheques = []) {
   if (esCheque(borrador?.tipo)) {
     const del = borrador.tipo === 'echeq' ? 'del e-cheq' : 'del cheque';
     if (!cheques.length) falta.push(`los datos ${del}`);
-    else if (cheques.some((c) => !DATE.test(c.fecha_emision || '') || !DATE.test(c.fecha_pago || ''))) falta.push(`las fechas ${del} (emisión y pago)`);
+    // 06/12 (Felipe): la fecha principal es la de COBRO (cuándo vence); sin ella no se confirma.
+    else if (cheques.some((c) => !DATE.test(c.fecha_pago || ''))) falta.push(`la fecha de cobro ${del}`);
+    else if (cheques.some((c) => !DATE.test(c.fecha_emision || ''))) falta.push(`la fecha de emisión ${del}`);
     else if (cheques.some((c) => c.fecha_emision > c.fecha_pago)) falta.push(`revisar ${borrador.tipo === 'echeq' ? 'el e-cheq' : 'el cheque'}: la emisión es después del pago`);
   }
   return falta;
@@ -153,7 +155,7 @@ export function unirSugerencias(...listas) {
   return [...vistos.values()];
 }
 
-const PAGO_COLS = 'id,estado,tipo,importe,moneda,fecha_operacion,referencia,banco_emisor,cliente_id,cliente_texto,cuenta_destino_id,unidad_id,unidad_sugerida_id,sugerencia_motivo,extraccion_json,archivo_path,origen,subido_por,created_at,comprobantes_cb,tc_aplicado,caja_id,cliente:clientes(id,razon_social,cuit),cheques(nro,es_electronico),orden_pago:ordenes_pago(nro_op,importe_bruto,importe_neto,total_retenciones)';
+const PAGO_COLS = 'id,estado,tipo,importe,moneda,fecha_operacion,referencia,banco_emisor,cliente_id,cliente_texto,cuenta_destino_id,unidad_id,unidad_sugerida_id,sugerencia_motivo,extraccion_json,archivo_path,origen,subido_por,created_at,comprobantes_cb,tc_aplicado,caja_id,cliente:clientes(id,razon_social,cuit),cheques(nro,es_electronico,fecha_pago,fecha_emision),orden_pago:ordenes_pago(nro_op,importe_bruto,importe_neto,total_retenciones)';
 
 /** Pagos por revisar (de a página), con sus avisos de duplicado. */
 export async function listarBandeja(db, { page = 1, pageSize = 20 } = {}) {
@@ -184,7 +186,7 @@ export async function catalogos(db) {
 }
 
 export async function chequesDe(db, pagoId) {
-  const { data, error } = await db.from('cheques').select('id,nro,banco,es_electronico,importe,fecha_emision,fecha_pago,estado,librador_nombre').eq('pago_id', pagoId).order('fecha_pago');
+  const { data, error } = await db.from('cheques').select('id,nro,banco,es_electronico,importe,fecha_emision,fecha_pago,estado,librador_nombre').eq('pago_id', pagoId).order('fecha_pago', { ascending: true, nullsFirst: false });
   fail(error);
   return data || [];
 }

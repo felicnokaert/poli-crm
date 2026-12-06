@@ -7,7 +7,7 @@ import {
   DOCUMENTOS, TIPOS, borradorDe, catalogos, chequesDe, crearPagoManual, descartarPago, emisionPorDefecto, esCheque, faltantes, guardarPago, leido, listarBandeja,
   listarDescartados, marcarConRecibo, parseMonto, recuperarPago, sugerirClientes, tcDelDia, textoConfirmar, brutoDelRecibo, opcionesEmpresaYCuenta, terceroDeCuenta,
 } from "./recibos-bandeja.mjs";
-import { medioDePago } from "./cheque-format.mjs";
+import { cobroDelPago, medioDePago } from "./cheque-format.mjs";
 
 // Cobros → «Por revisar» (03/12): la bandeja de PoliRecibos dentro de la app. Se sube la foto o el PDF del comprobante
 // (desde el celular el sistema ofrece Cámara o Archivos), la app lo lee con IA en su servidor (lib/recibos-lector.mjs) y lo
@@ -82,7 +82,7 @@ export function AyudaBandeja() {
         <li><b>Subí el comprobante.</b> Tocá «Subir comprobante» y elegí la foto o el PDF (podés elegir varios a la vez). En el celular te deja sacar la foto con la cámara. La app lo lee sola en unos segundos y aparece abajo.</li>
         <li><b>Revisalo contra el archivo.</b> Tocá «Revisar y confirmar» y después «Ver archivo». Mirá que coincidan el <b>importe</b>, la <b>fecha</b>, la <b>forma de pago</b> y el <b>Nº de operación</b>. Si algo está mal, corregilo: cada corrección le enseña a la lectura y la próxima vez lee mejor.</li>
         <li><b>Elegí el cliente y la empresa.</b> La app sugiere el cliente (por CUIT, por un pago anterior con ese nombre o por nombre parecido). Si no aparece, buscalo por nombre o CUIT. La empresa es la que emite el recibo (la cuenta donde entró la plata la dice).</li>
-        <li><b>Cheques y e-cheqs:</b> completá la fecha de emisión y la de pago de cada uno. <b>Dólares:</b> revisá el tipo de cambio (viene el BNA del día). <b>Efectivo:</b> elegí la caja donde entró.</li>
+        <li><b>Cheques y e-cheqs:</b> la fecha principal es la de <b>cobro</b> (cuándo vence): sin ella no se confirma. La de emisión va aparte. <b>Dólares:</b> revisá el tipo de cambio (viene el BNA del día). <b>Efectivo:</b> elegí la caja donde entró.</li>
         <li><b>Confirmá</b> solo cuando la plata llegó al banco, tenés el cheque en mano o recibiste el efectivo. Los cheques y e-cheqs confirmados quedan <b>en cartera</b> (pestaña Cheques) hasta que los depositás o endosás. Si te falta algo, «Guardar sin confirmar» y seguís después.</li>
         <li><b>Orden de pago con retenciones:</b> la tarjeta te avisa el bruto. El recibo en Contabilium va por el bruto (lo cobrado + las retenciones, con su certificado).</li>
       </ol>
@@ -185,8 +185,10 @@ function ChequesForm({ cheques, onChange, echeq = false }) {
       {cheques.map((row, index) => (
         <div key={row.id || `nuevo-${index}`} className="recibos-cheque">
           <label>{echeq ? "N° de e-cheq" : "N° de cheque"}<input value={row.nro || ""} onChange={(event) => set(index, "nro", event.target.value)} inputMode="numeric" /></label>
-          <label>Emisión<input type="date" value={row.fecha_emision || ""} onChange={(event) => set(index, "fecha_emision", event.target.value)} /></label>
-          <label>Pago<input type="date" value={row.fecha_pago || ""} onChange={(event) => set(index, "fecha_pago", event.target.value)} /></label>
+          {/* 06/12 (Felipe): la fecha PRINCIPAL es la de cobro (cuándo vence); la emisión es secundaria. */}
+          <label>Fecha de cobro (vence)<input type="date" value={row.fecha_pago || ""} required aria-required="true" aria-invalid={!row.fecha_pago} onChange={(event) => set(index, "fecha_pago", event.target.value)} /></label>
+          <label>Emitido el<input type="date" value={row.fecha_emision || ""} onChange={(event) => set(index, "fecha_emision", event.target.value)} /></label>
+          {!row.fecha_pago && <p className="recibos-error small" role="alert">Falta la fecha de cobro: la lectura no la encontró. Cargala mirando el archivo; sin ella no se puede confirmar.</p>}
           {row.importe != null && <span className="muted small">{fmt(row.importe)}{row.librador_nombre ? ` · ${row.librador_nombre}` : ""}</span>}
         </div>
       ))}
@@ -261,7 +263,7 @@ function PagoEditor({ db, pago, cat, user, por, onClose, onSaved }) {
   return (
     <div className="recibos-editor">
       <div className="recibos-campos">
-        <label>Fecha<input type="date" value={borrador.fecha} onChange={(event) => set("fecha", event.target.value)} /></label>
+        <label>{esCheque(borrador.tipo) ? "Fecha del comprobante (no es la de cobro)" : "Fecha"}<input type="date" value={borrador.fecha} onChange={(event) => set("fecha", event.target.value)} /></label>
         <label>Importe<input value={borrador.importe} inputMode="decimal" onChange={(event) => set("importe", event.target.value)} onBlur={() => { const n = parseMonto(borrador.importe); if (n != null) set("importe", String(n)); }} /></label>
         <label>Moneda<select value={borrador.moneda} onChange={(event) => set("moneda", event.target.value)}><option value="ARS">Pesos</option><option value="USD">Dólares</option></select></label>
         <label>Forma<select value={borrador.tipo} onChange={(event) => set("tipo", event.target.value)}>{TIPOS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select></label>
@@ -310,7 +312,9 @@ function PagoCard({ db, storage, pago, cat, user, por, open, onOpen, onClose, on
       <header className="recibos-pago-head">
         <div>
           <strong className="recibos-importe">{fmt(pago.importe, pago.moneda)}</strong>
-          <span className="muted small"> · {day(pago.fecha_operacion)} · {esCheque(pago.tipo) || (pago.cheques || []).length ? medioDePago(pago) : tipoLabel(pago.tipo)}</span>
+          {esCheque(pago.tipo) || (pago.cheques || []).length
+            ? <span className="muted small"> · {medioDePago(pago)} · {cobroDelPago(pago) ? <b>cobro {day(cobroDelPago(pago))}</b> : <b className="recibos-error">falta la fecha de cobro</b>}{(pago.cheques || []).length === 1 && pago.cheques[0].fecha_emision ? ` · emitido el ${day(pago.cheques[0].fecha_emision)}` : ""}{(pago.cheques || []).length > 1 ? ` · ${pago.cheques.length} cheques` : ""}</span>
+            : <span className="muted small"> · {day(pago.fecha_operacion)} · {tipoLabel(pago.tipo)}</span>}
         </div>
         <div className="recibos-pago-chips">
           {datos.documento && datos.documento !== "comprobante_pago" && <span className="purchasing-chip">{DOCUMENTOS[datos.documento] || datos.documento}</span>}

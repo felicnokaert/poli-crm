@@ -54,6 +54,23 @@ export function resumenTipos({ cheques = 0, echeqs = 0 } = {}) {
   return partes.join(' y ') || '0 cheques';
 }
 
+// 06/12 (Felipe): de cada cheque o e-cheq se guardan dos fechas. La PRINCIPAL es la de cobro/pago (cuándo vence:
+// recibos.cheques.fecha_pago); la de emisión es secundaria y se muestra como «emitido el …». Nunca se ordena ni se
+// agrupa por la emisión.
+
+/** La fecha de cobro más cercana de los cheques de un pago ('' si ninguno la tiene). */
+export function cobroDelPago(pago = {}) {
+  const fechas = (Array.isArray(pago?.cheques) ? pago.cheques : []).map((c) => String(c?.fecha_pago || '').slice(0, 10)).filter((f) => /^\d{4}-\d{2}-\d{2}$/.test(f)).sort();
+  return fechas[0] || '';
+}
+
+/** Orden de vencimiento: por fecha de cobro, los que no la tienen al final (nunca por emisión). */
+export function porFechaDeCobro(a, b) {
+  const fa = String(a?.fecha_pago || '').slice(0, 10) || '9999-99-99';
+  const fb = String(b?.fecha_pago || '').slice(0, 10) || '9999-99-99';
+  return fa.localeCompare(fb);
+}
+
 const FORMAS = { transferencia: 'Transferencia', deposito: 'Depósito', efectivo: 'Efectivo', tarjeta: 'Tarjeta', mercadopago: 'Mercado Pago', retencion: 'Retenciones', otro: 'Otro' };
 /**
  * Cómo pagó, en palabras: «Transferencia», «E-cheq N° 123», «Cheque N° 9, Cheque N° 10».

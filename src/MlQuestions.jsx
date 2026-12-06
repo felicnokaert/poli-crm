@@ -6,7 +6,7 @@ import { Empty } from "./ui-primitives";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { useLiveTables } from "./hooks/useLiveTables.js";
 import { loadReplyKnowledge } from "./reply-knowledge.mjs";
-import { MAX_ANSWER, PENDING_TABLE, ago, answerPermissionMessage, answerProblems, filterQuestions, isLate, listingUrl, withSignature } from "./ml-question-rules.mjs";
+import { MAX_ANSWER, PENDING_TABLE, ago, answerPermissionMessage, answerProblems, filterQuestions, isLate, isVeryOld, listingUrl, readOnlyNotice, withSignature } from "./ml-question-rules.mjs";
 import { listingContext } from "./assistant-answer.mjs";
 import { answerKey, draftWarnings, editedMuch, repeatedAnswer, suggestionFeedback, suggestionPrompt, withoutBlocked } from "./ml-question-suggest.mjs";
 import { isChannelAdmin } from "./user-channels.mjs";
@@ -231,6 +231,7 @@ export function QuestionCard({ row, item, nickname, supabase, session, onAnswere
       <div className="ml-q-question">
         <p>{row.question}</p>
         <small className={late ? "ml-q-late" : "muted"}>{ago(row.asked_at) || "sin fecha"}{late ? " · más de 24 h sin respuesta" : ""}</small>
+        {isVeryOld(row.asked_at) && <small className="badge warn" title="Mercado Libre la sigue dando como sin responder. Si ya la atendieron por otro lado, se va sola en la próxima revisión.">Vieja: revisala en la publicación</small>}
       </div>
       <label className="ml-q-answer">
         <textarea aria-label={`Respuesta a: ${row.question.slice(0, 80)}`} rows={3} value={text} maxLength={MAX_ANSWER + 200} placeholder="Escribí la respuesta o tocá «Sugerir»" onChange={(event) => { setText(event.target.value); setError(""); }} disabled={busy === "responder"} />
@@ -245,6 +246,18 @@ export function QuestionCard({ row, item, nickname, supabase, session, onAnswere
         <button type="button" className="primary" disabled={Boolean(busy) || !text.trim() || problems.length > 0} onClick={send}><Send size={15} /> {busy === "responder" ? "Enviando…" : "Responder"}</button>
       </div>
     </li>
+  );
+}
+
+/** 6/12: aviso de solo lectura con los pasos para habilitar responder (no es un componente interno: va suelto). */
+export function ReadOnlyBanner({ abilities, nicknames }) {
+  const notice = readOnlyNotice(abilities || {}, nicknames || {});
+  if (!notice) return null;
+  return (
+    <details className="system-message ml-q-notice ml-q-readonly" open={notice.all}>
+      <summary><strong>{notice.title}</strong></summary>
+      <ol className="small">{notice.steps.map((step) => <li key={step}>{step}</li>)}</ol>
+    </details>
   );
 }
 
@@ -308,12 +321,13 @@ export function MlQuestions({ supabase, session, seller = "", nickname: boardNic
       <div className="panel-head">
         <div>
           <h2>Preguntas sin responder</h2>
-          <p className="muted small">{total.length ? `${total.length} ${total.length === 1 ? "pregunta" : "preguntas"}${lateCount ? ` · ${lateCount} con más de 24 h` : ""}.` : "Todas respondidas."} Responder rápido sube las ventas y cuida la reputación.</p>
+          <p className="muted small">{total.length ? `${total.length} ${total.length === 1 ? "pregunta" : "preguntas"}${lateCount ? ` · ${lateCount} con más de 24 h` : ""}.` : "Todas respondidas."} Responder rápido sube las ventas y cuida la reputación. La lista se relee de Mercado Libre al abrir (si pasaron 3 min), cada 2 h sola y al instante cuando llegan avisos de Mercado Libre.</p>
         </div>
         <div className="panel-head-actions">
           <button type="button" className="secondary" disabled={busy} onClick={() => load("refresh")}><RefreshCw size={15} /> {busy ? "Actualizando…" : "Actualizar"}</button>
         </div>
       </div>
+      <ReadOnlyBanner abilities={data.abilities} nicknames={nickname} />
       {data.needsTable && <div className="system-message ml-q-notice">Falta activar el guardado de preguntas en la base: por ahora se leen en vivo de Mercado Libre y no hay aviso en la campanita. Se puede responder igual.</div>}
       {error && <div className="system-message error">{error}</div>}
       {(data.errors || []).length > 0 && <div className="system-message error">No se pudo leer: {data.errors.slice(0, 2).join(" · ")}</div>}

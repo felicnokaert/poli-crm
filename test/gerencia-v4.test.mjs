@@ -94,24 +94,38 @@ test('histórico de renglones: rota por empresa, mide el avance y respeta el int
   assert.equal(off.body.skipped, 'apagado');
 });
 
-test('Reclamos: los chips de «De quién fue» y de causa filtran la lista (un toque prende, otro apaga)', async () => {
-  const { ReclamosPorPublicacion } = await loadJsxModule('src/logistica/ReclamosPorPublicacion.jsx');
-  const filas = [
-    { claim_id: '1', fecha: '2026-11-10', item_id: 'MLA1', titulo: 'Balde', sku: 'BL', motivo: 'PDD', raw: {} },
-    { claim_id: '2', fecha: '2026-11-11', item_id: 'MLA2', titulo: 'Espuma', sku: 'PU', motivo: 'PNR', raw: {} },
+test('Reclamos (6/12, casos y por publicación unificados): los chips de «De quién fue», causa y publicación filtran los casos', async () => {
+  const { default: Reclamos } = await loadJsxModule('src/logistica/Reclamos.jsx');
+  const linea = (item_id, titulo, sku) => [{ qty: 1, item_id, titulo, sku }];
+  const datos = [
+    { claim_id: '1', fecha: '2026-11-10', cuenta: 'POLIPLAST SRL', categoria: 'preparacion', motivo_codigo: 'PDD', lineas: linea('MLA1', 'Balde', 'BL') },
+    { claim_id: '2', fecha: '2026-11-11', cuenta: 'POLIPLAST SRL', categoria: 'envio', motivo_codigo: 'PNR', lineas: linea('MLA2', 'Espuma', 'PU') },
+    { claim_id: '3', fecha: '2026-11-12', cuenta: 'FOAMFACTORY', categoria: 'preparacion', motivo_codigo: 'PDD', lineas: linea('MLA1', 'Balde', 'BL') },
   ];
   try {
-    render(React.createElement(ReclamosPorPublicacion, { filas, mes: '' }));
-    const chips = [...document.querySelectorAll('button.rec-filtro')];
+    render(React.createElement(Reclamos, { datos }));
+    const todos = [...document.querySelectorAll('.segmented button')].find((b) => b.textContent === 'Todos');
+    fireEvent.click(todos);
+    assert.equal(document.querySelectorAll('.rec-card').length, 3);
+    const chips = [...document.querySelectorAll('button.rec-filtro[aria-pressed]')];
     assert.ok(chips.length >= 2, 'los chips son botones');
-    const before = document.querySelectorAll('.rec-pub').length;
     fireEvent.click(chips[0]);
     assert.equal(chips[0].getAttribute('aria-pressed'), 'true');
-    assert.ok(document.querySelector('.rec-filtro-activo'), 'avisa el filtro activo');
-    assert.ok(document.querySelectorAll('.rec-pub').length <= before);
+    assert.ok(document.querySelectorAll('.rec-card').length <= 3);
     fireEvent.click(chips[0]);
     assert.equal(chips[0].getAttribute('aria-pressed'), 'false');
-    assert.equal(document.querySelectorAll('.rec-pub').length, before);
+    // Publicación con más casos (Balde, 2): filtra y muestra el resumen.
+    const masCasos = document.querySelector('.rec-mas-casos button');
+    assert.ok(masCasos, 'aparecen las publicaciones con más casos');
+    fireEvent.click(masCasos);
+    assert.equal(document.querySelectorAll('.rec-card').length, 2);
+    assert.ok(document.querySelector('.rec-filtro-activo'));
+  } finally { cleanup(); }
+  // La cuenta elegida arriba en Mercado Libre filtra por apodo.
+  try {
+    render(React.createElement(Reclamos, { datos, seller: '1669508845', cuentas: { 1669508845: 'FOAMFACTORY' } }));
+    fireEvent.click([...document.querySelectorAll('.segmented button')].find((b) => b.textContent === 'Todos'));
+    assert.equal(document.querySelectorAll('.rec-card').length, 1);
   } finally { cleanup(); }
 });
 

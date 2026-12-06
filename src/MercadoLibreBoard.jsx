@@ -21,6 +21,8 @@ import { Empty } from "./ui-primitives";
 import { descriptionGaps, faqText } from "./ml-faq.mjs";
 import { MlAds } from "./MlAds.jsx";
 import { MlQuestions } from "./MlQuestions.jsx";
+import { MlAnalysis } from "./MlAnalysis.jsx";
+import Reclamos from "./logistica/Reclamos.jsx";
 import { ML_SECTIONS, ML_TABS } from "./screen-tabs.mjs";
 import { readPages } from "./read-pages.mjs";
 
@@ -48,7 +50,7 @@ function Trend({ value }) {
   );
 }
 
-const LEAF_LABELS = { resumen: "Resumen", responder: "Preguntas sin responder", publicaciones: "Todas las publicaciones", preguntas: "Lo que preguntan", full: "Full", mejorar: "Qué mejorar", sku: "SKU", competencia: "Competencia", tendencias: "Tendencias", publicidad: "Publicidad" };
+const LEAF_LABELS = { resumen: "Resumen", analisis: "Análisis", reclamos: "Reclamos", responder: "Preguntas sin responder", publicaciones: "Todas las publicaciones", preguntas: "Lo que preguntan", full: "Full", mejorar: "Qué mejorar", sku: "SKU", competencia: "Competencia", tendencias: "Tendencias", publicidad: "Publicidad" };
 
 // Lo que más preguntan y no está en la descripción (consejo del asistente de Mercado Libre). Se calcula al
 // tocar el botón: trae las preguntas y las descripciones de las activas con 3+ preguntas.
@@ -359,7 +361,7 @@ function Listings({ items, accounts, nickname, questionCounts, seller, issue, se
   </>);
 }
 
-export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, canSeeAds = false, hiddenTabs = null, allowsTab = null, email = "", ads = {}, onAdsChange = () => {} }) {
+export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, canSeeAds = false, canSeeReclamos = false, hiddenTabs = null, allowsTab = null, email = "", ads = {}, onAdsChange = () => {} }) {
   // 02/12 (velocidad): lo último leído queda en memoria; al volver a entrar se ve en el acto y se refresca por detrás.
   const [accounts, setAccounts] = useState(() => (lastBoard?.supabase === supabase ? lastBoard.accounts : null) || []);
   const [items, setItems] = useState(() => (lastBoard?.supabase === supabase ? lastBoard.items : null) || null);
@@ -382,6 +384,8 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
   const [seller, setSeller] = useState("");
   const [issue, setIssue] = useState(opened && !openTab && !toMejorar ? opened : "");
   const [reload, setReload] = useState(0);
+  const [notice, setNotice] = useState(null);
+  useEffect(() => { if (!notice) return undefined; const timer = setTimeout(() => setNotice(null), 4000); return () => clearTimeout(timer); }, [notice]);
   // 03/12: Mercado Libre avisa solo (notificaciones) y el servidor actualiza la base en el minuto: la pantalla se recarga sola.
   useLiveTables(supabase, [{ table: "ml_notifications", event: "UPDATE" }, "ml_account_metrics"], () => setReload((value) => value + 1), { delay: 5000, minInterval: 60000, name: "ml-board" });
   const hasFull = useFullAvailable(supabase);
@@ -428,7 +432,7 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
   const ML_PERMISSION_LABEL = Object.fromEntries(ML_TABS.map((item) => [item.id, item.que]));
   const tabGroups = ML_SECTIONS
     .filter((section) => section.key !== "dinero" || canSeeAds)
-    .filter((section) => canSee(email, hiddenTabs, "mercadolibre", section.permission) && (!allowsTab || allowsTab(ML_PERMISSION_LABEL[section.permission]) !== false))
+    .filter((section) => (section.gate ? canSeeReclamos : canSee(email, hiddenTabs, "mercadolibre", section.permission) && (!allowsTab || allowsTab(ML_PERMISSION_LABEL[section.permission]) !== false)))
     .map((section) => [section.key, section.label, section.leaves.filter((leaf) => (leaf !== "full" || hasFull) && (leaf !== "mejorar" || pickedTab === "mejorar"))]);
   const currentGroup = tabGroups.find(([, , leaves]) => leaves.includes(pickedTab)) || tabGroups[0] || ["", "", []];
   // Si la pestaña elegida no está permitida para esta cuenta, se muestra la primera que sí.
@@ -467,8 +471,11 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
       {tab === "publicidad" && canSeeAds && <MlAds ads={ads} onSave={onAdsChange} accounts={accounts} session={session} supabase={supabase} seller={seller} />}
       {tab === "publicidad" && !canSeeAds && null}
       {tab === "responder" && <MlQuestions supabase={supabase} session={session} seller={seller} nickname={nickname} />}
-      {tab !== "publicidad" && tab !== "responder" && items === null && <div className="ml-skeleton" role="status" aria-label="Cargando Mercado Libre"><i /><i /><i /><i /></div>}
-      {tab !== "publicidad" && tab !== "responder" && items && items.length === 0 && !error && (supabase ? <Empty text="Todavía no hay datos: conectá las cuentas en Configuración → Datos y conexiones → Mercado Libre." /> : <OfflineNotice what="Mercado Libre" />)}
+      {tab === "reclamos" && notice && <div className={`system-message${notice.isError ? " error" : ""}`} role="status">{notice.message}</div>}
+      {tab === "reclamos" && canSeeReclamos && <Reclamos avisar={(message, isError) => setNotice({ message, isError })} seller={seller} cuentas={nickname} />}
+      {items && items.length > 0 && tab === "analisis" && <MlAnalysis supabase={supabase} seller={seller} nickname={nickname} />}
+      {tab !== "publicidad" && tab !== "responder" && tab !== "reclamos" && items === null && <div className="ml-skeleton" role="status" aria-label="Cargando Mercado Libre"><i /><i /><i /><i /></div>}
+      {tab !== "publicidad" && tab !== "responder" && tab !== "reclamos" && items && items.length === 0 && !error && (supabase ? <Empty text="Todavía no hay datos: conectá las cuentas en Configuración → Datos y conexiones → Mercado Libre." /> : <OfflineNotice what="Mercado Libre" />)}
       {items && items.length > 0 && tab === "resumen" && (
         <Summary ads={ads} canSeeAds={canSeeAds} accounts={accounts} metricsBySeller={metricsBySeller} seller={seller} items={items} nickname={nickname} permalinks={permalinks} isAdmin={isAdmin} session={session} supabase={supabase} onReload={() => setReload((value) => value + 1)} />
       )}

@@ -70,14 +70,15 @@ export function entregasNews(events = [], { email = '', userId = '', scope = 'mi
 // o cargado a mano) avisa a quien ve Etiquetas → Reclamos (Brenda, Gerencia, administradores y Diego). Expedición nunca
 // (eso lo decide App.jsx con el permiso). rows = ml_reclamos sin revisar de los últimos días.
 const ORIGEN = { mensaje: 'Queja por mensaje', manual: 'Cargado a mano' };
-export function reclamosNews(rows = []) {
+// 6/12: quien ve Mercado Libre abre Mercado Libre → Reclamos; el Jefe de depósito, Etiquetas → Reclamos.
+export function reclamosNews(rows = [], { enMercadoLibre = false } = {}) {
   return rows.filter((r) => r && r.claim_id && (r.estado || 'nuevo') === 'nuevo').map((r) => {
     const linea = Array.isArray(r.lineas) ? r.lineas[0] : null;
     const producto = linea ? `${linea.qty ? `${linea.qty} × ` : ''}${linea.sku || linea.titulo || ''}` : '';
     return {
       id: `reclamo:${r.claim_id}`,
       kind: r.categoria === 'preparacion' ? 'action' : 'info',
-      group: 'Reclamos', view: 'etiquetas', etqTab: 'reclamos',
+      group: 'Reclamos', ...(enMercadoLibre ? { view: 'mercadolibre', mlTab: 'reclamos' } : { view: 'etiquetas', etqTab: 'reclamos' }),
       title: `${ORIGEN[r.tipo] || 'Reclamo'} · ${r.cuenta || ''}: ${r.motivo_cliente || 'sin motivo'}`,
       detail: [producto, r.preparo ? `preparó ${r.preparo}` : 'sin escaneo'].filter(Boolean).join(' · '),
       at: String(r.fecha || '').slice(0, 10),

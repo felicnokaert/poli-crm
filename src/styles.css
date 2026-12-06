@@ -5944,3 +5944,26 @@ main small { font-size: max(12px, 0.8em); }
   .recibos-nativo .cobros-tabs, .ml-tabs, .ml-subtabs, .ml-filter-tabs { padding-right: 32px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 34px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 34px), transparent); }
 }
 .panel-head > .panel-head-actions:only-child { margin-left: auto; }
+/* 6/12 Mercado Libre → Resumen → Análisis (src/MlAnalysis.jsx): donas de cómo se reparte lo vendido. */
+.ml-an-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+.ml-an-donut { background: var(--color-white); border: 1px solid var(--color-border, #e3e5e8); border-radius: 12px; padding: 12px 14px; min-width: 0; }
+.ml-an-donut h3 { margin: 0 0 8px; font-size: 0.95rem; }
+.ml-an-donut-body { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ml-an-donut-body svg { flex: none; }
+.ml-an-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; min-width: 0; flex: 1; font-size: 0.85rem; }
+.ml-an-legend li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; column-gap: 6px; align-items: center; }
+.ml-an-legend li i { width: 10px; height: 10px; border-radius: 3px; }
+.ml-an-legend-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ml-an-legend li small { grid-column: 2 / 4; }
+.ml-an-nodata { display: flex; flex-direction: column; }
+.ml-an-table td.num, .ml-an-table th.num { text-align: right; white-space: nowrap; }
+.ml-q-readonly summary { cursor: pointer; }
+.ml-q-readonly ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+.rec-mas-casos button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) {
+  .ml-an-donut-body svg { width: 92px; height: 92px; }
+}
+@media (max-width: 640px) {
+  .ml-an-table td.num { text-align: left; }
+  .ml-an-table td[data-label="Publicación"]::before { content: none; }
+}

@@ -81,7 +81,7 @@ function Envio({ db, storage, recibo, user, onDone }) {
         <label className="recibos-ancho">Texto<textarea rows={6} value={cuerpo} onChange={(e) => setCuerpo(e.target.value)} /></label>
       </div>
       {!recibo.recibo_pdf_path && <p className="quote-warn small">Primero subí el PDF del recibo.</p>}
-      {!(recibo.cliente?.emails || []).length && <p className="small muted">El cliente no tiene mail guardado: escribilo arriba para este envío (los clientes sin mail se ven en Vender → Clientes → «Sin mail»).</p>}
+      {!(recibo.cliente?.emails || []).length && <p className="small muted">El cliente no tiene mail guardado: escribilo arriba y queda guardado para la próxima vez.</p>}
       <div className="recibos-botones">
         <button type="button" className="primary" disabled={busy || !mails.length || !recibo.recibo_pdf_path} onClick={mandar}><Mail size={15} aria-hidden="true" /> {busy ? "Mandando…" : "Mandar por mail"}</button>
         <a className="secondary cobros-link" href={gmailWeb} target="_blank" rel="noreferrer">Abrir en Gmail (adjuntás el PDF vos)</a>

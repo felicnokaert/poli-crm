@@ -292,9 +292,9 @@ export const SCREEN_HELP = {
   },
   expresos: {
     name: 'Expresos', guide: 'expresos',
-    que: 'La ficha de cada expreso: sucursales con su dirección y horario, contacto, teléfono, mail, web y notas.',
+    que: 'La ficha de cada expreso (sucursales con dirección y horario, contacto, teléfono, mail, web y notas) en dos grupos: los expresos de la empresa (los que usamos para despachar) y los expresos de clientes (los que usan nuestros clientes, cada uno una sola vez con los clientes que lo usan).',
     para: 'Tener a mano a quién llamar y dónde queda cada sucursal al despachar, sin entrar a Entregas.',
-    como: ['Buscá por expreso, sucursal, localidad o teléfono, y filtrá por zona.', 'Tocá el teléfono para llamar, WhatsApp si es celular o la dirección para abrir el mapa.', 'Con permiso, «Editar ficha» para cargar o corregir datos.'],
+    como: ['Buscá por expreso, sucursal, localidad o teléfono, y filtrá por zona.', 'Tocá el teléfono para llamar, WhatsApp si es celular o la dirección para abrir el mapa.', 'Con permiso, «Editar ficha» para cargar o corregir datos y «+ Agregar expreso» para sumar uno al grupo que estás viendo.', 'En «Expresos de clientes» ves qué clientes usan cada expreso y lo particular de cada uno (sucursal, horario, nota); eso se carga en la ficha del cliente → Memoria.'],
     quien: `Expedición (solo mira), Jefe de depósito, Administrativo y Gerencia. Editan la ficha todos menos Expedición. ${ADMINS}`,
     datos: 'La misma ficha y lista de expresos de Entregas (lo que se edita acá se ve allá); lo despachado sale de los pedidos de Entregas. La zona se lee de las direcciones de las sucursales.',
   },

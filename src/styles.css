@@ -5850,3 +5850,8 @@ main .recibos-bandeja .billetes-btn, .billetes-btn { min-width: 48px; width: 48p
 .clasif-sug.clasif-medidas-ind.ok { color: var(--color-success); background: var(--color-success-bg); }
 .clasif-sug.clasif-medidas-ind.falta { color: var(--color-amber-text); background: var(--color-amber-bg); }
 .clasif-barra .ghost.selected { border-color: var(--brand-red); color: var(--brand-red); }
+.expresos-grupos { margin-bottom: 4px; }
+.expresos-grupos button small { opacity: .75; }
+.expresos-alta { display: grid; gap: 8px; }
+.expresos-clientes ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.expresos-clientes li { display: grid; gap: 2px; padding: 6px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg-soft); min-width: 0; overflow-wrap: anywhere; }

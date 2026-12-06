@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { MEMORY_KINDS, entriesFromClient, memoryLabel, memorySourceLabel, valueKey } from "./contact-memory.mjs";
+import { resolverExpreso, unirFichaYParticular } from "./expresos.mjs";
 import { addToMemory, loadExpresos, loadMemory, removeMemoryItem, restoreMemoryItem, updateMemoryValue } from "./contact-memory-data.js";
 
 // «Memoria» de un cliente o proveedor (4/12, Felipe): todo lo que se usó con él (direcciones, expresos con su info
@@ -143,7 +144,7 @@ function MemoryKind({ kind, group, expresos, busy, adding, editingKey, onStartAd
         <h4>{kind.label}</h4>
         {!adding ? <button type="button" className="secondary" disabled={busy} onClick={onStartAdd}>+ Sumar {kind.one}</button> : null}
       </div>
-      {adding ? <MemoryAddForm kind={kind.id} expresos={expresos.list} busy={busy} onAdd={onAdd} onCancel={onCancelAdd} /> : null}
+      {adding ? <MemoryAddForm kind={kind.id} expresos={expresos.list} fichas={expresos.fichas} busy={busy} onAdd={onAdd} onCancel={onCancelAdd} /> : null}
       {active.length ? (
         <ul className="client-memory-list">
           {active.map((item, index) => (
@@ -151,7 +152,7 @@ function MemoryKind({ kind, group, expresos, busy, adding, editingKey, onStartAd
               <div className="client-memory-item">
                 <span className="client-memory-value">{memoryLabel(item)}{index === 0 && active.length > 1 ? <em className="client-memory-last"> último usado</em> : null}</span>
                 <small className="muted">{memorySourceLabel(item)}</small>
-                {item.kind === "expreso" ? <ExpresoParticular item={item} ficha={item.value.expreso_id ? expresos.fichas.get(item.value.expreso_id) : null} /> : null}
+                {item.kind === "expreso" ? <ExpresoParticular item={item} expresos={expresos} /> : null}
               </div>
               <div className="client-memory-actions">
                 {item.kind === "expreso" && editingKey !== item.valueKey ? <button type="button" className="secondary" disabled={busy} onClick={() => onStartEdit(item.valueKey)}>Editar</button> : null}
@@ -179,18 +180,28 @@ function MemoryKind({ kind, group, expresos, busy, adding, editingKey, onStartAd
   );
 }
 
-/** Lo propio del expreso para este cliente (sucursal, horario, nota) + la ficha general del expreso. */
-function ExpresoParticular({ item, ficha }) {
-  const v = item.value || {};
-  const own = [v.horario ? `Horario: ${v.horario}` : "", v.telefono ? `Tel.: ${v.telefono}` : "", v.nota || ""].filter(Boolean);
-  const general = ficha ? [ficha.horario ? `Horario general: ${ficha.horario}` : "", ficha.telefono ? `Tel.: ${ficha.telefono}` : "", ficha.notas || ""].filter(Boolean) : [];
-  if (!own.length && !general.length) return null;
+/** Al elegir un expreso trae solo su ficha completa (se une por id o por nombre normalizado: «Expreso Brecia» = Brecia) + lo particular de ESTE cliente. */
+function ExpresoParticular({ item, expresos }) {
+  const expreso = resolverExpreso(item.value, expresos.list);
+  const ficha = expreso ? expresos.fichas.get(expreso.id) || null : null;
+  const { lineas } = unirFichaYParticular(expreso, ficha, item.value);
+  if (!lineas.length) return null;
+  const propias = lineas.filter((l) => l.de === "cliente");
+  const generales = lineas.filter((l) => l.de === "expreso");
   return (
     <div className="client-memory-expreso small">
-      {own.length ? <span>Para este cliente: {own.join(" · ")}</span> : null}
-      {general.length ? <span className="muted">Del expreso: {general.join(" · ")}</span> : null}
+      {propias.length ? <span>Para este cliente: {propias.map((l) => `${l.etiqueta}: ${l.valor}`).join(" · ")}</span> : null}
+      {generales.length ? <span className="muted">Del expreso: {generales.map((l) => `${l.etiqueta}: ${l.valor}`).join(" · ")}</span> : null}
     </div>
   );
+}
+
+/** Vista previa de la ficha del expreso elegido (se trae sola; lo particular del cliente se escribe abajo). */
+function ExpresoPreview({ expreso, ficha }) {
+  const { lineas } = unirFichaYParticular(expreso, ficha, {});
+  if (!expreso) return null;
+  if (!lineas.length) return <p className="muted small">{expreso.nombre} todavía no tiene ficha (se carga en Depósito → Stock → Expresos).</p>;
+  return <p className="muted small">Ficha de {expreso.nombre}: {lineas.map((l) => `${l.etiqueta}: ${l.valor}`).join(" · ")}</p>;
 }
 
 function ExpresoParticularForm({ item, busy, onSave, onCancel }) {
@@ -219,7 +230,7 @@ const EMPTY_FORMS = {
 };
 const FIELD_LABELS = { direccion: "Dirección", localidad: "Localidad", provincia: "Provincia", cp: "CP", telefono: "Teléfono", nombre: "Nombre", mail: "Mail", rol: "Rol (compras, pagos, recibe…)", sucursal: "Sucursal", horario: "Horario", nota: "Nota" };
 
-function MemoryAddForm({ kind, expresos, busy, onAdd, onCancel }) {
+function MemoryAddForm({ kind, expresos, fichas = new Map(), busy, onAdd, onCancel }) {
   const [draft, setDraft] = useState(EMPTY_FORMS[kind]);
   const [error, setError] = useState("");
   const fields = Object.keys(EMPTY_FORMS[kind]).filter((key) => key !== "expreso_id" && !(kind === "expreso" && key === "nombre"));
@@ -227,8 +238,9 @@ function MemoryAddForm({ kind, expresos, busy, onAdd, onCancel }) {
     event.preventDefault();
     const value = { ...draft };
     if (kind === "expreso") {
-      const picked = expresos.find((item) => item.id === draft.expreso_id);
-      if (picked) value.nombre = picked.nombre;
+      // Elegido de la lista, o escrito a mano: si el nombre es el de uno ya cargado (aunque diga «Expreso» o «S.A.») se usa ese.
+      const picked = expresos.find((item) => item.id === draft.expreso_id) || resolverExpreso({ nombre: draft.nombre }, expresos);
+      if (picked) { value.nombre = picked.nombre; value.expreso_id = picked.id; }
       else delete value.expreso_id;
     }
     if (!valueKey(kind, value)) { setError(kind === "telefono" ? "El teléfono tiene que tener al menos 8 números." : kind === "mail" ? "Ese mail no parece válido." : "Completá el dato principal."); return; }
@@ -242,9 +254,10 @@ function MemoryAddForm({ kind, expresos, busy, onAdd, onCancel }) {
           <label className="field">Expreso
             <select value={draft.expreso_id} onChange={(event) => setDraft({ ...draft, expreso_id: event.target.value })}>
               <option value="">Otro (escribilo)</option>
-              {expresos.filter((item) => item.activo !== false).map((item) => <option key={item.id} value={item.id}>{item.nombre}</option>)}
+              {expresos.filter((item) => item.activo !== false || item.es_empresa === false).map((item) => <option key={item.id} value={item.id}>{item.nombre}{item.es_empresa === false ? " (de clientes)" : ""}</option>)}
             </select>
           </label>
+          {draft.expreso_id ? <ExpresoPreview expreso={expresos.find((item) => item.id === draft.expreso_id)} ficha={fichas.get(draft.expreso_id)} /> : null}
           {!draft.expreso_id ? <label className="field">Nombre del expreso<input value={draft.nombre} onChange={(event) => setDraft({ ...draft, nombre: event.target.value })} /></label> : null}
         </>
       ) : null}

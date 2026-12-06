@@ -65,22 +65,72 @@ export async function updateMemoryValue(supabase, item, value) {
   }
 }
 
+const sinColumna = (error) => Boolean(error) && (error.code === '42703' || /es_empresa/.test(error.message || ''));
+
 export async function loadExpresos(supabase) {
-  if (!supabase) return { expresos: [], fichas: new Map(), missing: false };
+  if (!supabase) return { expresos: [], fichas: new Map(), missing: false, hasColumn: false };
   try {
-    const [expresos, fichas] = await Promise.all([
-      supabase.from('entregas_expresos').select('id,nombre,activo,orden,tracking_url,dias_esperados').order('orden'),
+    let hasColumn = true;
+    const pedirExpresos = (cols) => supabase.from('entregas_expresos').select(cols).order('orden');
+    const [primero, fichas] = await Promise.all([
+      pedirExpresos('id,nombre,activo,orden,tracking_url,dias_esperados,es_empresa'),
       supabase.from('expreso_fichas').select('*'),
     ]);
+    let expresos = primero;
+    if (sinColumna(primero.error)) { hasColumn = false; expresos = await pedirExpresos('id,nombre,activo,orden,tracking_url,dias_esperados'); }
     const missing = isMissingTable(fichas.error);
     return {
       expresos: expresos.data || [],
       fichas: new Map((fichas.data || []).map((row) => [row.expreso_id, row])),
       missing,
+      hasColumn,
       error: expresos.error?.message || (!missing && fichas.error?.message) || '',
     };
   } catch (error) {
-    return { expresos: [], fichas: new Map(), missing: false, error: error?.message || String(error) };
+    return { expresos: [], fichas: new Map(), missing: false, hasColumn: false, error: error?.message || String(error) };
+  }
+}
+
+/** Lo que los clientes tienen guardado como expreso (todas las fichas de clientes; sin lo borrado). Para armar «Expresos de clientes». */
+export async function loadMemoriaExpresos(supabase) {
+  if (!supabase) return { rows: [], missing: false, error: '' };
+  try {
+    const { data, error } = await supabase.from('contact_memory')
+      .select('entity_key,entity_name,value,uses,last_used')
+      .eq('entity_kind', 'cliente').eq('kind', 'expreso').is('removed_at', null).limit(5000);
+    if (error) return { rows: [], missing: isMissingTable(error), error: isMissingTable(error) ? '' : error.message };
+    return { rows: data || [], missing: false, error: '' };
+  } catch (error) {
+    return { rows: [], missing: false, error: error?.message || String(error) };
+  }
+}
+
+/**
+ * Da de alta un expreso. grupo 'empresa' = lo usamos nosotros (activo, lo ofrece Entregas); 'clientes' = solo lo usan
+ * clientes (inactivo en Entregas, es_empresa false). Sin la columna solo se puede dar de alta «de la empresa».
+ */
+export async function createExpreso(supabase, { nombre = '', grupo = 'empresa', hasColumn = true, orden = 50 } = {}) {
+  const name = String(nombre || '').trim();
+  if (!supabase || !name) return { ok: false, error: 'Escribí el nombre del expreso.' };
+  if (grupo === 'clientes' && !hasColumn) return { ok: false, noColumn: true, error: 'Para guardar expresos de clientes falta aplicar la migración 20261206_expresos_empresa_clientes en la base.' };
+  const row = { nombre: name, orden, ...(hasColumn ? (grupo === 'clientes' ? { es_empresa: false, activo: false, requiere_guia: false } : { es_empresa: true }) : {}) };
+  try {
+    const { data, error } = await supabase.from('entregas_expresos').insert(row).select('id,nombre,activo,orden,tracking_url,dias_esperados' + (hasColumn ? ',es_empresa' : '')).single();
+    if (error) return { ok: false, error: /row-level security|42501|permission/i.test(error.message || error.code || '') ? 'No tenés permiso para dar de alta expresos (alta y baja: administrador de Entregas).' : error.message };
+    return { ok: true, row: data };
+  } catch (error) {
+    return { ok: false, error: error?.message || String(error) };
+  }
+}
+
+/** Pasa un expreso «de clientes» a «de la empresa» (lo vamos a usar nosotros): queda activo en Entregas. */
+export async function pasarAEmpresa(supabase, id) {
+  if (!supabase || !id) return { ok: false };
+  try {
+    const { error } = await supabase.from('entregas_expresos').update({ es_empresa: true, activo: true }).eq('id', id);
+    return error ? { ok: false, error: /row-level security|42501|permission/i.test(error.message || error.code || '') ? 'No tenés permiso para cambiarlo.' : error.message } : { ok: true };
+  } catch (error) {
+    return { ok: false, error: error?.message || String(error) };
   }
 }
 

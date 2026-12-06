@@ -67,6 +67,7 @@ const FILTROS = {
   'src/Dashboard.jsx|Tipo de alerta': 'filtro',
   'src/DataSettings.jsx|Secciones de Datos': 'Datos: para quien no es administrador solo hay Respaldo y WhatsApp',
   'src/DemoModules.jsx|Submódulos': 'maqueta de prueba (usa tabSubs)',
+  'src/Expresos.jsx|Expresos': 'parte de Depósito → Stock → Expresos (de la empresa / de clientes; mismo permiso expresos)',
   'src/Controles.jsx|Controles': 'filtro (qué control mirar: tipo de cambio, importes o punto de venta) dentro de Facturación → Controles',
   'src/SaldosReporte.jsx|Reporte': 'filtro (qué reporte de Contabilium mirar) dentro de Facturación → Reporte de saldos',
   'src/SaldosReporte.jsx|Causa': 'filtro (por qué no coincide) dentro de Facturación → Reporte de saldos',

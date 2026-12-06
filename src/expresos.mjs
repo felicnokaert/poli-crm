@@ -3,6 +3,7 @@
 // las tablas de Entregas (entregas_expresos = la lista, expreso_fichas = la ficha, entregas_pedidos = lo que salió).
 // No hay columna de zona: la provincia o zona sale del texto de las direcciones y nombres de las sucursales.
 import { possibleWhatsAppLink } from './prospect-model.mjs';
+import { nameKey } from './contact-memory.mjs';
 
 const plain = (text = '') => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -161,4 +162,149 @@ export function filtrarExpresos(lista = [], { texto = '', zona = '', soloActivos
 export function puedeEditarExpresos({ role = '', email = '' } = {}) {
   if (String(email || '').trim().toLowerCase().startsWith('expedicion@')) return false;
   return role !== 'expedicion';
+}
+
+
+// ───────── Dos grupos (06/12, Felipe): expresos DE LA EMPRESA y expresos DE CLIENTES ─────────
+// Empresa = entregas_expresos con es_empresa (sin la columna, todos). Clientes = los que figuran en la memoria de los
+// clientes (contact_memory tipo expreso) más los dados de alta como «de clientes». Un expreso es UNO solo aunque lo
+// usen veinte clientes: se une por nombre normalizado (sin acentos, mayúsculas, «Expreso», «Transporte», S.A./SRL).
+
+const GENERICAS = new Set(['expreso', 'expresos', 'transporte', 'transportes', 'tte', 'trans']);
+
+/** Clave de un expreso: «Expreso Brecia S.A.» = «BRECIA» = «Transportes Brecia». Vacía si no hay nombre. */
+export function expresoNombreKey(nombre = '') {
+  const base = String(nombre || '');
+  const sinGenericas = base.split(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9]+/).filter((w) => w && !GENERICAS.has(plain(w))).join(' ');
+  return nameKey(sinGenericas) || nameKey(base);
+}
+
+/** Nombre para mostrar de un grupo de variantes: la primera sin palabras genéricas («Brecia»), si no la más corta. */
+export function nombreLindo(variantes = []) {
+  const limpios = [...new Set((variantes || []).map((v) => String(v || '').trim()).filter(Boolean))];
+  if (!limpios.length) return '';
+  return limpios.find((v) => !v.split(/\s+/).some((w) => GENERICAS.has(plain(w)))) || [...limpios].sort((a, b) => a.length - b.length)[0];
+}
+
+/** ¿Es de la empresa? Sin la columna (migración sin aplicar) todos los de entregas_expresos lo son. */
+export function esDeEmpresa(expreso = {}) {
+  return expreso.es_empresa === undefined || expreso.es_empresa === null ? true : expreso.es_empresa === true;
+}
+
+const esGenerico = (nombre) => NO_ES_EXPRESO.has(plain(nombre).trim());
+
+/** Expreso de entregas_expresos que corresponde a lo guardado en la memoria (por id; si no, por nombre normalizado). */
+export function resolverExpreso(value = {}, expresos = []) {
+  const lista = expresos || [];
+  if (value?.expreso_id) { const porId = lista.find((e) => e.id === value.expreso_id); if (porId) return porId; }
+  const key = expresoNombreKey(value?.nombre);
+  if (!key) return null;
+  const candidatos = lista.filter((e) => expresoNombreKey(e.nombre) === key);
+  return candidatos.find((e) => e.activo !== false) || candidatos[0] || null;
+}
+
+/** Lo propio de ese cliente con ese expreso (lo único que se guarda del lado del cliente). */
+export function particularDe(value = {}) {
+  return { sucursal: String(value.sucursal || '').trim(), horario: String(value.horario || '').trim(), telefono: String(value.telefono || '').trim(), nota: String(value.nota || '').trim() };
+}
+
+export function tieneParticular(p = {}) {
+  return Boolean(p.sucursal || p.horario || p.telefono || p.nota);
+}
+
+/**
+ * Expreso + ficha + lo particular de un cliente, listo para mostrar: { nombre, ficha, particular, lineas }.
+ * `lineas` = [{ etiqueta, valor, de: 'cliente'|'expreso' }]: primero lo del cliente, después lo general del expreso
+ * (el horario o teléfono propio del cliente reemplaza al general).
+ */
+export function unirFichaYParticular(expreso = null, ficha = null, value = {}) {
+  const particular = particularDe(value);
+  const f = ficha || {};
+  const lineas = [];
+  if (particular.sucursal) lineas.push({ etiqueta: 'Sucursal', valor: particular.sucursal, de: 'cliente' });
+  if (particular.horario) lineas.push({ etiqueta: 'Horario', valor: particular.horario, de: 'cliente' });
+  if (particular.telefono) lineas.push({ etiqueta: 'Teléfono', valor: particular.telefono, de: 'cliente' });
+  if (particular.nota) lineas.push({ etiqueta: 'Nota', valor: particular.nota, de: 'cliente' });
+  if (f.contacto) lineas.push({ etiqueta: 'Contacto', valor: f.contacto, de: 'expreso' });
+  if (f.telefono && !particular.telefono) lineas.push({ etiqueta: 'Teléfono', valor: f.telefono, de: 'expreso' });
+  if (f.horario && !particular.horario) lineas.push({ etiqueta: 'Horario', valor: f.horario, de: 'expreso' });
+  if (f.mail) lineas.push({ etiqueta: 'Mail', valor: f.mail, de: 'expreso' });
+  if (f.web) lineas.push({ etiqueta: 'Web', valor: f.web, de: 'expreso' });
+  const sucursales = Array.isArray(f.sucursales) ? f.sucursales : [];
+  if (sucursales.length) lineas.push({ etiqueta: 'Sucursales del expreso', valor: sucursales.map((s) => [s.nombre, s.direccion].filter(Boolean).join(' · ')).filter(Boolean).join(' | '), de: 'expreso' });
+  if (f.notas) lineas.push({ etiqueta: 'Notas del expreso', valor: f.notas, de: 'expreso' });
+  return { nombre: expreso?.nombre || value?.nombre || '', ficha: ficha || null, particular, lineas };
+}
+
+/** Lista «de la empresa»: los de entregas_expresos con es_empresa (todos si falta la columna). */
+export function armarExpresosEmpresa(expresos = [], fichas = new Map(), despachos = new Map()) {
+  return armarExpresos((expresos || []).filter(esDeEmpresa), fichas, despachos).map((e) => ({ ...e, grupo: 'empresa' }));
+}
+
+/**
+ * Lista «de clientes»: UN registro por expreso. Junta las filas de la memoria (contact_memory, tipo expreso, clientes)
+ * por expreso_id o por nombre normalizado, con su ficha (si está en entregas_expresos) y la lista de clientes con lo
+ * particular de cada uno. Suma los dados de alta como «de clientes» aunque todavía nadie los use.
+ * memoria = [{ entity_key, entity_name, value, uses, last_used }].
+ */
+export function armarExpresosClientes({ expresos = [], fichas = new Map(), memoria = [] } = {}) {
+  const grupos = new Map();
+  const grupo = (key, nombre, row) => {
+    if (!grupos.has(key)) grupos.set(key, { key, variantes: [], expreso: row || null, clientes: new Map() });
+    const g = grupos.get(key);
+    if (nombre) g.variantes.push(nombre);
+    if (row && !g.expreso) g.expreso = row;
+    return g;
+  };
+  for (const row of memoria || []) {
+    const v = row?.value || {};
+    if (esGenerico(v.nombre)) continue;
+    const match = resolverExpreso(v, expresos);
+    if (match && esGenerico(match.nombre)) continue;
+    const key = expresoNombreKey(match?.nombre || v.nombre);
+    if (!key) continue;
+    const g = grupo(key, v.nombre || match?.nombre, match);
+    const cliente = g.clientes.get(row.entity_key) || { entity_key: row.entity_key, nombre: row.entity_name || row.entity_key, usos: 0, ultimo: '', particular: particularDe({}) };
+    cliente.usos += Number(row.uses) || 0;
+    if (String(row.last_used || '') > cliente.ultimo) cliente.ultimo = String(row.last_used || '');
+    const p = particularDe(v);
+    if (tieneParticular(p)) cliente.particular = { sucursal: cliente.particular.sucursal || p.sucursal, horario: cliente.particular.horario || p.horario, telefono: cliente.particular.telefono || p.telefono, nota: cliente.particular.nota || p.nota };
+    g.clientes.set(row.entity_key, cliente);
+  }
+  for (const e of expresos || []) {
+    if (esGenerico(e.nombre) || e.es_empresa !== false) continue;
+    const key = expresoNombreKey(e.nombre);
+    if (key) grupo(key, e.nombre, e);
+  }
+  return [...grupos.values()].map((g) => {
+    const ficha = g.expreso ? fichas.get(g.expreso.id) || null : null;
+    const clientes = [...g.clientes.values()].sort((a, b) => b.usos - a.usos || b.ultimo.localeCompare(a.ultimo) || String(a.nombre).localeCompare(String(b.nombre)));
+    return {
+      id: g.expreso?.id || `mem:${g.key}`,
+      key: g.key,
+      nombre: g.expreso?.nombre || nombreLindo(g.variantes),
+      variantes: [...new Set(g.variantes)],
+      expreso: g.expreso,
+      virtual: !g.expreso,
+      activo: g.expreso ? g.expreso.activo !== false : true,
+      tracking_url: g.expreso?.tracking_url || '',
+      ficha,
+      zonas: zonasDeFicha(ficha),
+      conDatos: tieneDatos(ficha),
+      tambienEmpresa: Boolean(g.expreso && esDeEmpresa(g.expreso)),
+      grupo: 'clientes',
+      clientes,
+    };
+  }).sort((a, b) => b.clientes.length - a.clientes.length || String(a.nombre).localeCompare(String(b.nombre)));
+}
+
+/** Búsqueda y zona sobre la lista de clientes (el texto mira también a los clientes y su info particular). */
+export function filtrarExpresosClientes(lista = [], { texto = '', zona = '' } = {}) {
+  const words = plain(texto).split(/\s+/).filter(Boolean);
+  return lista.filter((e) => !zona || (e.zonas || []).includes(zona)).filter((e) => {
+    if (!words.length) return true;
+    const f = e.ficha || {};
+    const hay = plain([e.nombre, ...(e.variantes || []), f.contacto, f.telefono, f.horario, f.notas, ...(f.sucursales || []).flatMap((s) => [s.nombre, s.direccion]), ...(e.zonas || []), ...e.clientes.flatMap((c) => [c.nombre, c.particular.sucursal, c.particular.nota])].join(' '));
+    return words.every((w) => hay.includes(w));
+  });
 }

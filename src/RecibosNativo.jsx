@@ -7,6 +7,7 @@ import { accessAllows } from "./team-access.mjs";
 import { COBROS_GROUPS, RECIBOS_TABS } from "./screen-tabs.mjs";
 import { medioDePago } from "./cheque-format.mjs";
 import { desconfirmarPago } from "./recibos-bandeja.mjs";
+import { pestanasCobros } from "./cajas-acceso.mjs";
 
 const RecibosBandeja = lazy(() => import("./RecibosBandeja.jsx"));
 const CobrosCobranzas = lazy(() => import("./CobrosCobranzas.jsx"));
@@ -181,8 +182,11 @@ export function OtroLugar({ tab, onOpen }) {
 }
 
 // onOpen(destino, soloConsulta): con soloConsulta = true devuelve si la persona puede ir; sin él, navega.
-export default function RecibosNativo({ access = null, client = supabase, onOpen = null }) {
-  const tabs = RECIBOS_TABS.map((item) => [item.id, item.label]).filter(([, text]) => !access || accessAllows(access, "recibos", text));
+// 06/12: soloCajas = la persona tiene cajas asignadas (recibos.caja_accesos) sin Cobros completo: ve solo Cajas, Salidas,
+// Cierre y Planilla, y solo sus cajas (lo filtra la base).
+export default function RecibosNativo({ access = null, client = supabase, onOpen = null, soloCajas = false }) {
+  const todas = RECIBOS_TABS.map((item) => [item.id, item.label]);
+  const tabs = soloCajas ? pestanasCobros(todas, { soloCajas: true }) : todas.filter(([, text]) => !access || accessAllows(access, "recibos", text));
   const [tab, setTab] = useState(() => {
     try { const saved = sessionStorage.getItem("poliplast-cobros-tab"); if (tabs.some(([id]) => id === saved)) return saved; } catch { /* sin almacenamiento */ }
     return tabs[0]?.[0] || "resumen";
@@ -215,10 +219,10 @@ export default function RecibosNativo({ access = null, client = supabase, onOpen
         )}
         {!tabs.length && <p className="muted">Tu usuario no tiene ninguna parte de Cobros habilitada. Pedísela a Felipe.</p>}
         <OtroLugar tab={tab} onOpen={onOpen} />
-        {View && <Suspense fallback={<p className="muted">Cargando…</p>}><View client={client} irA={(id) => tabs.some(([k]) => k === id) && elegir(id)} /></Suspense>}
+        {View && <Suspense fallback={<p className="muted">Cargando…</p>}><View client={client} soloCajas={soloCajas} irA={(id) => tabs.some(([k]) => k === id) && elegir(id)} /></Suspense>}
         {tab === "resumen" && <Resumen client={client} />}
         {tab === "pagos" && <Pagos client={client} />}
-        {tabs.length > 0 && <Suspense fallback={null}><FaltaAlgo client={client} pagina={`cobros:${tab}`} /></Suspense>}
+        {tabs.length > 0 && !soloCajas && <Suspense fallback={null}><FaltaAlgo client={client} pagina={`cobros:${tab}`} /></Suspense>}
       </section>
     </div>
   );

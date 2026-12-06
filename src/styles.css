@@ -5757,3 +5757,10 @@ main .recibos-bandeja .billetes-btn, .billetes-btn { min-width: 48px; width: 48p
   .planilla-tabla tr.planilla-fila td { display: block; border: 0; padding: 2px 0; text-align: left !important; }
   .planilla-tabla td[data-label]::before { content: attr(data-label) ": "; color: var(--color-text-gray, #6b6c70); font-size: 12px; }
 }
+
+/* 06/12: Equipo y cuentas → Qué ve → Cajas (src/CajasAccesoEditor.jsx). */
+.cajas-acceso { margin-top: 12px; border-top: 1px solid var(--color-border, #e5e5e5); padding-top: 10px; }
+.cajas-acceso h4 { margin: 0 0 4px; }
+.cajas-acceso-lista { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.cajas-acceso-lista li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.cajas-acceso-lista li > label:first-child { flex: 1 1 260px; min-width: 0; }

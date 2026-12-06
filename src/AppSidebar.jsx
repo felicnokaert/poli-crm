@@ -8,11 +8,14 @@ import { Star } from "lucide-react";
 import { useDialogFocus } from "./use-dialog-focus.js";
 import { withRrhh } from "./rrhh-nav.mjs";
 import { withMostrador } from "./mostrador-nav.mjs";
+import { withCajasNav } from "./cajas-acceso.mjs";
 
 // 3/12: RRHH no está en NAV_GROUPS (no es un permiso por perfil: lo decide la base). Se suma con la prop «rrhh».
 export const RRHH_ITEM = ["rrhh", "RRHH", IdCard];
 // 4/12: Mostrador tampoco está en NAV_GROUPS (solo administradores y Ezequiel; src/mostrador-nav.mjs). Prop «mostrador».
 export const MOSTRADOR_ITEM = ["mostrador", "Mostrador", ShoppingBasket];
+// 6/12: quien tiene cajas asignadas sin Cobros completo ve «Cajas» (la parte de cajas de Cobros). Prop «cajas».
+export const CAJAS_ITEM = ["recibos", "Cajas", Wallet];
 
 // Menú lateral de Poliplast App. 1/12 (revisión de UX, Felipe autorizó): de 26 entradas en 7 grupos a ~15 en 6:
 // Inicio · Vender · Productos y canales · Depósito · Administración · Aprender. Lo de configuración (Perfil, Datos,
@@ -128,8 +131,8 @@ export function tabbarIds(quickIds = [], allowedIds = [], { pins = [], role = ""
   return [...(allowedSet.has("dashboard") ? ["dashboard"] : []), ...picked];
 }
 
-export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNavGroups, narrowScreen, overdueTaskCount, inboxSignalCount, email = "", denied = null, previewRole = "admin", previewAccess = null, previewName = "", onPreviewRole = null, mini = false, onToggleMini = null, rrhh = false, mostrador = false }) {
-  const baseGroups = withMostrador(withRrhh(navForAccess(filterNav(NAV_GROUPS, email, denied), previewAccess || { role: previewRole }), rrhh, RRHH_ITEM), mostrador, MOSTRADOR_ITEM);
+export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNavGroups, narrowScreen, overdueTaskCount, inboxSignalCount, email = "", denied = null, previewRole = "admin", previewAccess = null, previewName = "", onPreviewRole = null, mini = false, onToggleMini = null, rrhh = false, mostrador = false, cajas = false }) {
+  const baseGroups = withCajasNav(withMostrador(withRrhh(navForAccess(filterNav(NAV_GROUPS, email, denied), previewAccess || { role: previewRole }), rrhh, RRHH_ITEM), mostrador, MOSTRADOR_ITEM), cajas, CAJAS_ITEM);
   // 1/12: la pantalla marcada en el menú (Mapa marca Clientes; Conteo y Dosificado marcan Stock).
   const allowedForActive = new Set(baseGroups.flatMap(([, items]) => items.map(([id]) => id)));
   const activeId = MENU_PARENT[view] && allowedForActive.has(MENU_PARENT[view]) ? MENU_PARENT[view] : view;

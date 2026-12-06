@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CAJAS_SUGERIDAS, CONCEPTOS, CONCEPTOS_MANUALES, CONCEPTOS_SALIDA, TIPOS_CAJA, conceptoNombre, arToday, arqueo, borrable, resumenSalidas } from "./cobros-logic.mjs";
 import {
   borrarMovimiento, catalogosCobros, cerrarCaja, datosCierre, guardarCaja, listarCajas, movimientosDeCaja, pasarEntreCajas, reabrirCaja, registrarMovimiento, salidasDelMes,
@@ -9,13 +9,16 @@ import { billetesParaGuardar, coincideConContado, contarBilletes, puedeContarBil
 import CobrosPagosProveedor from "./CobrosPagosProveedor.jsx";
 import { adminFetch } from "./admin-api.mjs";
 import { esCajaMostrador } from "./cierre-mostrador.mjs";
+import { GRUPOS_CAJA, cajaInicial, grupoNombre, ordenarConPredeterminada } from "./cajas-acceso.mjs";
 
 // Cobros → Cajas, Salidas de caja y Cierre de caja (03/12), como /cajas de PoliRecibos: cajas en pesos, dólares, bancos y
 // billeteras con su saldo (saldo inicial + movimientos, lo calcula la base), movimientos a mano, pases entre cajas (con TC si
 // cambian de moneda), salidas del mes por concepto y el arqueo diario (lo contado contra el sistema, con ajuste opcional).
 // Preparado para las cajas de mostrador de Villa Domínico y Mar del Plata: se crean con saldo 0 y la persona carga el real.
 
-const VACIA = { nombre: "", tipo: "caja", moneda: "ARS", unidad_id: "", cuenta_bancaria_id: "", responsable: "", saldo_inicial: "", saldo_inicial_fecha: "", notas: "", activa: true };
+const VACIA = { nombre: "", tipo: "caja", moneda: "ARS", unidad_id: "", cuenta_bancaria_id: "", responsable: "", saldo_inicial: "", saldo_inicial_fecha: "", notas: "", activa: true, grupo: "" };
+// 06/12: con «soloCajas» la persona tiene cajas asignadas sin Cobros completo (src/cajas-acceso.mjs): ve solo sus cajas,
+// carga y cierra las que puede mover, y no crea, edita, borra ni reabre (eso queda para administración).
 
 function FormCaja({ db, cat, inicial, id, onDone, onCancel }) {
   const [f, setF] = useState(inicial);
@@ -32,6 +35,7 @@ function FormCaja({ db, cat, inicial, id, onDone, onCancel }) {
         {!id && <label>Moneda<select value={f.moneda} onChange={set("moneda")}><option value="ARS">Pesos</option><option value="USD">Dólares</option></select></label>}
         <label>Empresa<select value={f.unidad_id || ""} onChange={set("unidad_id")}><option value="">Sin empresa</option>{cat.unidades.map((u) => <option key={u.id} value={u.id}>{u.codigo}</option>)}</select></label>
         {!id && f.tipo === "banco" && <label>Cuenta del banco<select value={f.cuenta_bancaria_id || ""} onChange={set("cuenta_bancaria_id")}><option value="">Sin vincular</option>{cat.cuentas.filter((c) => !f.unidad_id || c.unidad_id === f.unidad_id).map((c) => <option key={c.id} value={c.id}>{c.banco} {c.moneda}{c.alias ? ` · ${c.alias}` : ""}</option>)}</select></label>}
+        <label>Grupo<select value={f.grupo || ""} onChange={set("grupo")}><option value="">Según el tipo</option>{GRUPOS_CAJA.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
         <label>Responsable<input value={f.responsable || ""} onChange={set("responsable")} placeholder="Quién la maneja" /></label>
         <label>Saldo inicial<input inputMode="decimal" value={f.saldo_inicial ?? ""} onChange={set("saldo_inicial")} placeholder="Lo que tiene hoy" /></label>
         {!id && <label>Desde el día<input type="date" value={f.saldo_inicial_fecha || ""} onChange={set("saldo_inicial_fecha")} /></label>}
@@ -91,7 +95,7 @@ function Pase({ db, cajas, user, onDone }) {
   );
 }
 
-function Movimientos({ db, caja, onChange }) {
+function Movimientos({ db, caja, onChange, puedeBorrar = true }) {
   const [page, setPage] = useState(1);
   const [aviso, setAviso] = useState(null);
   const lista = useLoad(() => movimientosDeCaja(db, caja.id, { page }), `${caja.id}|${page}|${caja.movimientos}`);
@@ -113,7 +117,7 @@ function Movimientos({ db, caja, onChange }) {
               <td data-label="Concepto" className="small">{conceptoNombre(m.concepto)}</td>
               <td data-label="Detalle" className="small">{[m.contraparte, m.descripcion, m.referencia].filter(Boolean).join(" · ") || "—"}</td>
               <td data-label="Importe" className={`num${Number(m.importe) < 0 ? " recibos-error" : ""}`}>{plata(m.importe, caja.moneda)}</td>
-              <td data-label="">{!borrable(m) && <button type="button" className="danger-link small" onClick={() => borrar(m)}>Borrar</button>}</td>
+              <td data-label="">{puedeBorrar && !borrable(m) && <button type="button" className="danger-link small" onClick={() => borrar(m)}>Borrar</button>}</td>
             </tr>
           ))}</tbody>
         </table></div>
@@ -123,14 +127,23 @@ function Movimientos({ db, caja, onChange }) {
   );
 }
 
-export function CobrosCajas({ client }) {
+export function CobrosCajas({ client, soloCajas = false }) {
   const { db, user } = useCobros(client);
   const lista = useLoad(() => listarCajas(db), "cajas", !!db);
-  const cat = useLoad(() => catalogosCobros(db), "cat", !!db);
+  const cat = useLoad(() => catalogosCobros(db), "cat", !!db && !soloCajas);
   const [modo, setModo] = useState({ tipo: "", id: "" });
   const [aviso, setAviso] = useState(null);
+  // 06/12: arranca con la caja predeterminada abierta (sus movimientos), una sola vez.
+  const [arranco, setArranco] = useState(false);
+  useEffect(() => {
+    if (arranco || !lista.data) return;
+    setArranco(true);
+    const id = cajaInicial(lista.data);
+    if (id) setModo({ tipo: "mov", id });
+  }, [lista.data, arranco]);
   if (!db) return <SinBase />;
-  const cajas = lista.data || [];
+  const cajas = ordenarConPredeterminada(lista.data || []);
+  const movibles = cajas.filter((c) => c.activa !== false && c.puede_mover !== false);
   const catalogo = cat.data || { unidades: [], cuentas: [] };
   const listo = (texto) => { setModo({ tipo: "", id: "" }); setAviso({ texto }); lista.reload(); };
   const faltan = CAJAS_SUGERIDAS.filter((s) => !cajas.some((c) => c.nombre.toLowerCase().includes(s.nombre.split(" ").pop().toLowerCase().slice(0, 6))));
@@ -139,15 +152,16 @@ export function CobrosCajas({ client }) {
   return (
     <div className="recibos-bandeja">
       <div className="recibos-botones">
-        <button type="button" className="primary" onClick={() => setModo({ tipo: "nueva", id: "", inicial: VACIA })}>Nueva caja</button>
-        {cajas.length > 1 && <button type="button" className="secondary" onClick={() => setModo({ tipo: "pase", id: "" })}>Pasar entre cajas</button>}
-        {faltan.map((s) => <button key={s.nombre} type="button" className="secondary" onClick={() => setModo({ tipo: "nueva", id: "", inicial: { ...VACIA, ...s } })}>+ {s.nombre}</button>)}
+        {!soloCajas && <button type="button" className="primary" onClick={() => setModo({ tipo: "nueva", id: "", inicial: VACIA })}>Nueva caja</button>}
+        {movibles.length > 1 && <button type="button" className="secondary" onClick={() => setModo({ tipo: "pase", id: "" })}>Pasar entre cajas</button>}
+        {!soloCajas && faltan.map((s) => <button key={s.nombre} type="button" className="secondary" onClick={() => setModo({ tipo: "nueva", id: "", inicial: { ...VACIA, ...s } })}>+ {s.nombre}</button>)}
       </div>
       <Aviso aviso={aviso} />
       {modo.tipo === "nueva" && <FormCaja db={db} cat={catalogo} inicial={modo.inicial} onDone={listo} onCancel={() => setModo({ tipo: "", id: "" })} />}
-      {modo.tipo === "pase" && <Pase db={db} cajas={cajas.filter((c) => c.activa !== false)} user={user} onDone={listo} />}
+      {modo.tipo === "pase" && <Pase db={db} cajas={movibles} user={user} onDone={listo} />}
       {lista.loading && !lista.data ? <p className="muted">Cargando…</p>
         : lista.error ? <p className="recibos-error">No se pudo leer: {lista.error}</p>
+          : cajas.length === 0 && soloCajas ? <p className="muted">No tenés cajas asignadas. Pedíselas a un administrador (Equipo y cuentas → Qué ve → Cajas).</p>
           : cajas.length === 0 ? <p className="muted">Todavía no hay cajas. Creá las de efectivo (mostrador de Villa Domínico y Mar del Plata), las de dólares y una por cada banco con su saldo de hoy.</p>
             : <>
               <div className="metric-grid">
@@ -160,16 +174,16 @@ export function CobrosCajas({ client }) {
                   return (
                     <article key={c.id} className={`recibos-pago${open ? " is-open" : ""}${c.activa === false ? " is-inactiva" : ""}`}>
                       <header className="recibos-pago-head">
-                        <div><strong>{c.nombre}</strong><span className="muted small"> · {TIPOS_CAJA.find(([k]) => k === c.tipo)?.[1] || c.tipo}{c.responsable ? ` · ${c.responsable}` : ""}{c.activa === false ? " · inactiva" : ""}</span></div>
+                        <div><strong>{c.nombre}</strong>{c.predeterminada && <span className="pill ok small"> Tu caja</span>}<span className="muted small"> · {TIPOS_CAJA.find(([k]) => k === c.tipo)?.[1] || c.tipo}{grupoNombre(c) ? ` · ${grupoNombre(c)}` : ""}{c.responsable ? ` · ${c.responsable}` : ""}{c.activa === false ? " · inactiva" : ""}{c.puede_mover === false ? " · solo ver" : ""}</span></div>
                         <span className={`recibos-saldo${c.saldo < 0 ? " is-negative" : ""}`}>{plata(c.saldo, c.moneda)}</span>
                       </header>
                       <p className="muted small">{c.movimientos} movimientos{c.ultimo_movimiento ? ` · último ${dia(c.ultimo_movimiento)}` : ""}</p>
                       <div className="recibos-botones">
                         <button type="button" className="secondary" onClick={() => setModo(open && modo.tipo === "mov" ? { tipo: "", id: "" } : { tipo: "mov", id: c.id })}>{open && modo.tipo === "mov" ? "Cerrar" : "Movimientos"}</button>
-                        <button type="button" className="secondary" onClick={() => setModo(open && modo.tipo === "editar" ? { tipo: "", id: "" } : { tipo: "editar", id: c.id })}>Editar</button>
+                        {!soloCajas && <button type="button" className="secondary" onClick={() => setModo(open && modo.tipo === "editar" ? { tipo: "", id: "" } : { tipo: "editar", id: c.id })}>Editar</button>}
                       </div>
-                      {open && modo.tipo === "editar" && <FormCaja db={db} cat={catalogo} id={c.id} inicial={{ ...VACIA, ...c, saldo_inicial: String(c.saldo_inicial).replace(".", ",") }} onDone={listo} onCancel={() => setModo({ tipo: "", id: "" })} />}
-                      {open && modo.tipo === "mov" && <><Movimiento db={db} caja={c} user={user} onDone={(t) => { setAviso({ texto: t }); lista.reload(); }} /><Movimientos db={db} caja={c} onChange={lista.reload} /></>}
+                      {open && modo.tipo === "editar" && <FormCaja db={db} cat={catalogo} id={c.id} inicial={{ ...VACIA, ...c, grupo: c.grupo || "", saldo_inicial: String(c.saldo_inicial).replace(".", ",") }} onDone={listo} onCancel={() => setModo({ tipo: "", id: "" })} />}
+                      {open && modo.tipo === "mov" && <>{c.puede_mover !== false && <Movimiento db={db} caja={c} user={user} onDone={(t) => { setAviso({ texto: t }); lista.reload(); }} />}<Movimientos db={db} caja={c} onChange={lista.reload} puedeBorrar={!soloCajas && c.puede_mover !== false} /></>}
                     </article>
                   );
                 })}
@@ -179,7 +193,7 @@ export function CobrosCajas({ client }) {
   );
 }
 
-export function CobrosSalidas({ client }) {
+export function CobrosSalidas({ client, soloCajas = false }) {
   const { db, user, client: base } = useCobros(client);
   const [mes, setMes] = useState(arToday().slice(0, 7));
   const salidas = useLoad(() => salidasDelMes(db, mes), mes, !!db);
@@ -187,6 +201,11 @@ export function CobrosSalidas({ client }) {
   const [f, setF] = useState({ cajaId: "", concepto: "pago_proveedor", fecha: arToday(), importe: "", contraparte: "", referencia: "", descripcion: "" });
   const [aviso, setAviso] = useState(null);
   const porId = useMemo(() => new Map((cajas.data || []).map((c) => [c.id, c])), [cajas.data]);
+  // 06/12: la caja del formulario arranca en la predeterminada de la persona (si tiene).
+  useEffect(() => {
+    const id = cajaInicial(cajas.data || []);
+    if (id) setF((x) => (x.cajaId ? x : { ...x, cajaId: id }));
+  }, [cajas.data]);
   if (!db) return <SinBase />;
   const res = resumenSalidas(salidas.data || [], porId);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
@@ -201,13 +220,13 @@ export function CobrosSalidas({ client }) {
     if (!window.confirm("¿Borrar esta salida?")) return;
     try { const r = await borrarMovimiento(db, m); if (!r.ok) setAviso({ texto: r.aviso, error: true }); else salidas.reload(); } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
   };
-  const activas = (cajas.data || []).filter((c) => c.activa !== false);
+  const activas = ordenarConPredeterminada((cajas.data || []).filter((c) => c.activa !== false && c.puede_mover !== false));
   return (
     <div className="recibos-bandeja">
-      <CobrosPagosProveedor db={db} client={base} user={user} cajas={cajas.data || []} mes={mes} onSaved={() => { salidas.reload(); cajas.reload(); }} />
+      {!soloCajas && <CobrosPagosProveedor db={db} client={base} user={user} cajas={cajas.data || []} mes={mes} onSaved={() => { salidas.reload(); cajas.reload(); }} />}
       <section className="recibos-editor">
         <h3 className="cobros-h3">Registrar una salida</h3>
-        <p className="muted small">Para pagarle a un proveedor con comprobante, cheque propio u órdenes de compra, usá «Pagos a proveedores» (arriba). Acá van sueldos, gastos y salidas sueltas.</p>
+        {!soloCajas && <p className="muted small">Para pagarle a un proveedor con comprobante, cheque propio u órdenes de compra, usá «Pagos a proveedores» (arriba). Acá van sueldos, gastos y salidas sueltas.</p>}
         <div className="recibos-campos">
           <label>De qué caja<select value={f.cajaId} onChange={set("cajaId")}><option value="">Elegí la caja</option>{activas.map((c) => <option key={c.id} value={c.id}>{c.nombre} ({c.moneda})</option>)}</select></label>
           <label>Concepto<select value={f.concepto} onChange={set("concepto")}>{CONCEPTOS_SALIDA.map((k) => <option key={k} value={k}>{CONCEPTOS[k]}</option>)}</select></label>
@@ -217,7 +236,7 @@ export function CobrosSalidas({ client }) {
           <label>Comprobante / ref.<input value={f.referencia} onChange={set("referencia")} /></label>
           <label className="recibos-ancho">Detalle<input value={f.descripcion} onChange={set("descripcion")} /></label>
         </div>
-        <div className="recibos-botones">{activas.length ? <button type="button" className="primary" onClick={registrar}>Registrar salida</button> : <span className="small muted">Primero creá una caja en «Cajas».</span>}</div>
+        <div className="recibos-botones">{activas.length ? <button type="button" className="primary" onClick={registrar}>Registrar salida</button> : <span className="small muted">{soloCajas ? "No tenés ninguna caja donde puedas cargar salidas." : "Primero creá una caja en «Cajas»."}</span>}</div>
         <Aviso aviso={aviso} />
       </section>
       <div className="billing-filters">
@@ -236,7 +255,7 @@ export function CobrosSalidas({ client }) {
               <td data-label="Concepto" className="small">{conceptoNombre(m.concepto)}</td>
               <td data-label="A quién" className="small">{[m.contraparte, m.referencia, m.descripcion].filter(Boolean).join(" · ") || "—"}</td>
               <td data-label="Importe" className="num">{plata(Math.abs(m.importe), porId.get(m.caja_id)?.moneda)}</td>
-              <td data-label="">{!borrable(m) && !m.grupo_id && <button type="button" className="danger-link small" onClick={() => borrar(m)}>Borrar</button>}</td>
+              <td data-label="">{!soloCajas && !borrable(m) && !m.grupo_id && <button type="button" className="danger-link small" onClick={() => borrar(m)}>Borrar</button>}</td>
             </tr>
           ))}</tbody>
         </table></div>
@@ -245,7 +264,7 @@ export function CobrosSalidas({ client }) {
   );
 }
 
-function FilaCierre({ db, caja, saldo, cierre, fecha, user, onDone }) {
+function FilaCierre({ db, caja, saldo, cierre, fecha, user, onDone, puedeReabrir = true }) {
   const [contado, setContado] = useState("");
   const [nota, setNota] = useState("");
   const [ajustar, setAjustar] = useState(false);
@@ -288,7 +307,7 @@ function FilaCierre({ db, caja, saldo, cierre, fecha, user, onDone }) {
   };
   return (
     <article className="recibos-pago">
-      <header className="recibos-pago-head"><strong>{caja.nombre}</strong><span className="muted small">{caja.moneda}</span></header>
+      <header className="recibos-pago-head"><strong>{caja.nombre}</strong><span className="muted small">{caja.moneda}{caja.puede_mover === false ? " · solo ver" : ""}</span></header>
       <ul className="recibos-formas small">
         <li><span>Abrió con</span><span>{plata(saldo?.apertura, caja.moneda)}</span></li>
         <li><span>Entró</span><span>{plata(saldo?.entradas, caja.moneda)}</span></li>
@@ -298,8 +317,8 @@ function FilaCierre({ db, caja, saldo, cierre, fecha, user, onDone }) {
       {cierre ? <>
         <p className={`small${Math.abs(Number(cierre.diferencia)) < 0.005 ? "" : " quote-warn"}`}>Cerrada: contaron {plata(cierre.saldo_contado, caja.moneda)}{Math.abs(Number(cierre.diferencia)) < 0.005 ? " (coincide)" : ` · diferencia ${plata(cierre.diferencia, caja.moneda)}${cierre.ajuste_id ? " (ajustada)" : ""}`}{cierre.nota ? ` · ${cierre.nota}` : ""}</p>
         <BilletesGuardados billetes={cierre.billetes} moneda={caja.moneda} />
-        <div className="recibos-botones"><button type="button" className="secondary" onClick={reabrir}>Reabrir el día</button></div>
-      </> : <>
+        {puedeReabrir && caja.puede_mover !== false && <div className="recibos-botones"><button type="button" className="secondary" onClick={reabrir}>Reabrir el día</button></div>}
+      </> : caja.puede_mover === false ? <p className="small muted">Sin cerrar ese día.</p> : <>
         {conBilletes && <div className="recibos-botones">
           <button type="button" className={contando ? "secondary" : "primary"} aria-expanded={contando} onClick={() => setContando((v) => !v)}>{contando ? "Ocultar billetes" : "Contar billetes"}</button>
         </div>}
@@ -318,7 +337,7 @@ function FilaCierre({ db, caja, saldo, cierre, fecha, user, onDone }) {
   );
 }
 
-export function CobrosCierre({ client }) {
+export function CobrosCierre({ client, soloCajas = false }) {
   const { db, user } = useCobros(client);
   const [fecha, setFecha] = useState(arToday());
   const [aviso, setAviso] = useState(null);
@@ -327,7 +346,8 @@ export function CobrosCierre({ client }) {
   if (!db) return <SinBase />;
   const saldos = new Map((datos.data?.saldos || []).map((s) => [s.caja_id, s]));
   const cierres = new Map((datos.data?.cierres || []).map((c) => [c.caja_id, c]));
-  const efectivo = (cajas.data || []).filter((c) => c.tipo === "caja");
+  // 06/12: la caja predeterminada de la persona va primero.
+  const efectivo = ordenarConPredeterminada((cajas.data || []).filter((c) => c.tipo === "caja"));
   const otras = (cajas.data || []).filter((c) => c.tipo !== "caja");
   const listo = (texto) => { setAviso({ texto }); datos.reload(); cajas.reload(); };
   return (
@@ -342,7 +362,7 @@ export function CobrosCierre({ client }) {
         : datos.error ? <p className="recibos-error">No se pudo leer: {datos.error}</p>
           : !(cajas.data || []).length ? <p className="muted">No hay cajas activas. Crealas en «Cajas».</p>
             : <div className="recibos-empresas">
-              {[...efectivo, ...otras].map((c) => <FilaCierre key={`${c.id}|${fecha}|${cierres.get(c.id)?.id || ""}`} db={db} caja={c} saldo={saldos.get(c.id)} cierre={cierres.get(c.id)} fecha={fecha} user={user} onDone={listo} />)}
+              {[...efectivo, ...otras].map((c) => <FilaCierre key={`${c.id}|${fecha}|${cierres.get(c.id)?.id || ""}`} db={db} caja={c} saldo={saldos.get(c.id)} cierre={cierres.get(c.id)} fecha={fecha} user={user} onDone={listo} puedeReabrir={!soloCajas} />)}
             </div>}
     </div>
   );

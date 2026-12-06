@@ -75,7 +75,7 @@ test('canCountWithPhoto: Stock o Conteo; comercial no', () => {
   assert.equal(canCountWithPhoto({ known: true, role: 'expedicion', denied: new Set(), granted: new Set() }), true);
   assert.equal(canCountWithPhoto({ known: true, role: 'gerencia', denied: new Set(), granted: new Set() }), true);
   assert.equal(canCountWithPhoto({ known: true, role: 'comercial', denied: new Set(), granted: new Set() }), false);
-  assert.equal(canCountWithPhoto({ known: true, role: 'deposito', denied: new Set(['stock', 'conteo']), granted: new Set() }), false);
+  assert.equal(canCountWithPhoto({ known: true, role: 'deposito', denied: new Set(['stock', 'conteo', 'dosificado']), granted: new Set() }), false);
   assert.equal(canCountWithPhoto(null), false);
 });
 

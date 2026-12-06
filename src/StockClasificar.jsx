@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { CountPhotoButton, StockPhotoButton } from "./StockPhotoTools.jsx";
+import { EyeOff } from "lucide-react";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { useUbicaciones } from "./hooks/useUbicaciones.js";
 import { useConfirm } from "./ConfirmDialog.jsx";
@@ -51,7 +51,7 @@ function Tilde({ value, onChange, label }) {
   );
 }
 
-export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", skuConfig = null, kits = new Map(), familias = [], editor = null, getFirma = null, persona = "", photo = null }) {
+export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", skuConfig = null, kits = new Map(), familias = [], subfamilias = () => [], editor = null, getFirma = null, persona = "", onOcultar = null }) {
   const propio = useSkuConfig(skuConfig ? null : supabase);
   const { config, setConfig, error } = skuConfig || propio;
   const [abierto, setAbierto] = useState("");
@@ -110,7 +110,7 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
     setGuardando(cambios.length > 1 ? `Guardando ${cambios.length}…` : "Guardando…");
     const { error: e } = await supabase.from("stock_sku_config").upsert(cambios.map(({ sku, fila }) => filaParaGuardar(sku, fila, who)), { onConflict: "sku" });
     setGuardando("");
-    if (e) { setConfig(antes); setAviso(/tipo_check/i.test(e.message || "") ? "No se guardó: «No es producto» necesita un cambio en la base que todavía no se aplicó (lo aprueba Felipe)." : /row-level|permission|policy/i.test(e.message || "") ? "No se guardó: solo un administrador puede clasificar." : /caja_|paquete_|unidades_por_caja|es_tambor|es_maquina|es_repuesto|stock_minimo|demora_dias/.test(e.message || "") ? "No se guardó: falta crear en la base las columnas nuevas (lo aprueba Felipe)." : `No se guardó: ${e.message}`); return false; }
+    if (e) { setConfig(antes); setAviso(/tipo_check/i.test(e.message || "") ? "No se guardó: «No es producto» necesita un cambio en la base que todavía no se aplicó (lo aprueba Felipe)." : /row-level|permission|policy/i.test(e.message || "") ? "No se guardó: solo un administrador puede clasificar." : /caja_|paquete_|unidades_por_caja|es_tambor|es_maquina|es_repuesto|stock_minimo|demora_dias|subfamilia|oculto/.test(e.message || "") ? "No se guardó: falta crear en la base las columnas nuevas (lo aprueba Felipe)." : `No se guardó: ${e.message}`); return false; }
     setAviso(cambios.length > 1 ? `Listo: ${cambios.length} productos clasificados.` : "");
     if (cambios.some(({ fila }) => "tipo" in (fila || {}))) forgetNonProductMarks();
     return true;
@@ -237,6 +237,7 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
             <select value={masivo.pasillo} onChange={(e) => setMasivo({ ...masivo, pasillo: e.target.value })} aria-label="Pasillo para los marcados" disabled={!masivo.zona}><option value="">Pasillo…</option>{(opcionesUbic.pasillos[masivo.zona] || []).map((p) => <option key={p} value={p}>{p}</option>)}</select>
           </> : null}
           <button type="button" className="primary" onClick={aplicarMasivo}>Aplicar</button>
+          {onOcultar ? <button type="button" className="secondary" onClick={async () => { if (await onOcultar([...marcados])) setMarcados(new Set()); }}><EyeOff size={15} aria-hidden="true" /> Ocultar los {marcados.size}</button> : null}
           <button type="button" className="ghost" onClick={() => setMarcados(new Set())}>Desmarcar</button>
         </div>
       ) : null}
@@ -248,6 +249,7 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
                 <th scope="col"><input type="checkbox" checked={todosMarcados} aria-label="Marcar todos los de esta página" onChange={(e) => setMarcados((actual) => { const n = new Set(actual); for (const sku of visibles) { if (e.target.checked) n.add(sku); else n.delete(sku); } return n; })} /></th>
                 <th scope="col">Producto</th>
                 <th scope="col">Familia</th>
+                <th scope="col" title="Vacío = la del catálogo">Subfamilia</th>
                 <th scope="col">Tipo</th>
                 <th scope="col">Unidad (UM)</th>
                 <th scope="col">Presentación</th>
@@ -276,13 +278,14 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
                   <Fragment key={sku}>
                   <tr className={clasificado(fila) ? "ok" : ""}>
                     <td><input type="checkbox" checked={marcados.has(sku)} aria-label={`Marcar ${sku}`} onChange={(e) => marcar(sku, e.target.checked)} /></td>
-                    <td className="clasif-prod"><strong>{row.sku}</strong><span>{row.name && row.name !== row.sku ? row.name : ""}</span>{photo ? <span className="stock-panel-fotos"><StockPhotoButton compact supabase={supabase} sku={row.sku} name={row.name} who={photo.who} email={photo.email} canUpload={photo.canUpload} /><CountPhotoButton sku={row.sku} name={row.name} label="🔢 Contar" /></span> : null}</td>
+                    <td className="clasif-prod"><strong>{row.sku}</strong><span>{row.name && row.name !== row.sku ? row.name : ""}</span>{onOcultar ? <button type="button" className="icon-button stock-ocultar" title="Ocultar (no lo usamos)" aria-label={`Ocultar ${row.sku}`} onClick={() => onOcultar([sku])}><EyeOff size={15} aria-hidden="true" /></button> : null}</td>
                     <td className="clasif-fam">
                       <select value={fila.familia || ""} onChange={(e) => cambiar(row, { familia: e.target.value })} aria-label={`Familia de ${sku}`}>
                         <option value="">{row.familyCatalogo || row.family ? `${row.familyCatalogo || row.family} (catálogo)` : "—"}</option>
                         {familias.map((f) => <option key={f} value={f}>{f}</option>)}
                       </select>
                     </td>
+                    <SubfamiliaCampo sku={sku} valor={fila.subfamilia || ""} catalogo={row.subfamilyCatalogo ?? row.subfamily ?? ""} opciones={subfamilias(fila.familia || row.familyCatalogo || row.family)} guardar={(v) => cambiar(row, { subfamilia: v })} />
                     <td>
                       <select value={fila.tipo || ""} onChange={(e) => cambiar(row, { tipo: e.target.value })} aria-label={`Tipo de ${sku}`}>
                         <option value="">{row.tipo === "combo" ? "Combo / kit (Dosificado)" : "Producto"}</option>
@@ -324,12 +327,12 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
                     <td><Tilde value={fila.dosificado ?? null} label={`Dosificado: ${sku}`} onChange={(v) => cambiar(row, { dosificado: v })} /></td>
                   </tr>
                   {cajaAbierta === sku ? (
-                    <tr className="clasif-desglose"><td colSpan={16}>
+                    <tr className="clasif-desglose"><td colSpan={17}>
                       <MedidasCaja fila={fila} guardar={(c) => cambiar(row, c)} ubicacion={ubicDe(sku)} />
                     </td></tr>
                   ) : null}
                   {abierto === sku ? (
-                    <tr className="clasif-desglose"><td colSpan={16}>
+                    <tr className="clasif-desglose"><td colSpan={17}>
                       {partes.length ? <span>Lleva: {partes.map((c, i) => <span key={i}>{i ? " · " : ""}{c.descripcion} <b>{c.cantidad.toLocaleString("es-AR", { maximumFractionDigits: 3 })} {c.unidad}</b></span>)}</span>
                         : <span className="muted">Todavía no tiene los componentes cargados: se cargan abajo, en «Agregar o editar productos y kits».</span>}
                     </td></tr>
@@ -424,6 +427,20 @@ function MedidasCaja({ fila, guardar, ubicacion = null }) {
         {CAMPOS_PAQUETE_UI.map(campo)}
       </div>
     </div>
+  );
+}
+
+// 6/12 (Felipe: «poder elegir SUBFAMILIA»): se elige de las del catálogo o se escribe una; vacío = la del catálogo.
+function SubfamiliaCampo({ sku, valor, catalogo, opciones = [], guardar }) {
+  const [v, setV] = useState(valor);
+  useEffect(() => { setV(valor); }, [valor]);
+  const lista = `clasif-sub-${sku}`;
+  return (
+    <td className="clasif-fam">
+      <input list={lista} value={v} placeholder={catalogo ? `${catalogo} (catálogo)` : "—"} aria-label={`Subfamilia de ${sku}`} onChange={(e) => setV(e.target.value)}
+        onBlur={() => { if (v.trim() !== valor) guardar(v.trim()); }} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+      <datalist id={lista}>{opciones.map((o) => <option key={o} value={o} />)}</datalist>
+    </td>
   );
 }
 

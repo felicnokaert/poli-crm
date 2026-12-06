@@ -1,5 +1,5 @@
 // 02/12 (Felipe): en Gerencia, «N productos bajo el mínimo» (todos los productos con mínimo cargado) con link a la
-// lista: Stock → Hoja con el filtro «Bajo el mínimo». Las tarjetas de Tambores y Máquinas siguen igual, abajo.
+// lista: Stock → Productos con el filtro «Bajo el mínimo». Las tarjetas de Tambores y Máquinas siguen igual, abajo.
 export const STOCK_FILTRO_KEY = "poliplast-stock-status";
 
 /** Deja pedido el filtro de estado de la Hoja de Stock (lo toma StockView al abrir). */

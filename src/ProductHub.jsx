@@ -4,7 +4,7 @@ import { AccountTag } from "./MlAccountTag";
 import { attachKits, filterHub, HUB_FILTERS, listingShort } from "./product-hub.mjs";
 import { loadControlPrecios } from "./precio-control-data.js";
 import { InfoTip } from "./StockView.jsx";
-import { cachedHub, loadKits, loadProductHub } from "./product-hub-data.js";
+import { cachedHub, loadConteoStock, loadKits, loadProductHub } from "./product-hub-data.js";
 import { PhotoBulkUpload } from "./PhotoBulkUpload.jsx";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { PRODUCT_TABS, visibleTabs } from "./screen-tabs.mjs";
@@ -123,6 +123,20 @@ const MAS_PRECIOS = [["dot:canal", "⚪ Más cara que ML/Shopify"], ["precio-rar
 const MAS_CANALES = [["catalogo", "Perdiendo el catálogo de ML"], ["tendencia", "En tendencia o en alza"]];
 const MAS_CATALOGO = [["no-cotizador", "Sin precio de lista"], ["combos", "Combos"], ["sin-foto", "Sin foto"], ["foto-ml", "Tiene foto en ML para usar"]];
 
+// 6/12: stock contado del producto (solo la app de conteo). «—» = ese depósito no lo contó.
+const stockQty = (cell) => (cell ? `${cell.qty.toLocaleString("es-AR", { maximumFractionDigits: 1 })}${cell.unit && cell.unit !== "unidad" && cell.unit !== "u." ? ` ${cell.unit}` : ""}` : "—");
+function ConteoStrip({ stock, sku }) {
+  if (stock == null) return <span className="ph-prices-strip ph-stock-strip muted small" aria-label="Stock contado">Leyendo el stock contado…</span>;
+  const s = stock.get(String(sku || "").trim().toUpperCase().replace(/\s+/g, ""));
+  return (
+    <span className="ph-prices-strip ph-stock-strip" aria-label="Stock contado (app de conteo)">
+      <span><small>Stock total</small>{s ? (s.total == null ? "ver depósitos" : stockQty({ qty: s.total, unit: s.unit })) : "sin conteo"}</span>
+      <span><small>Villa Domínico</small>{stockQty(s?.vd)}</span>
+      <span><small>Mar del Plata</small>{stockQty(s?.mdq)}</span>
+    </span>
+  );
+}
+
 function ProductChannels({ supabase, isAdmin = false, userEmail = "" }) {
   const [upload, setUpload] = useState(false);
   const [photoMsg, setPhotoMsg] = useState("");
@@ -147,6 +161,14 @@ function ProductChannels({ supabase, isAdmin = false, userEmail = "" }) {
       .catch(() => { if (alive && !cached) setState({ status: "error", rows: [], dollar: null }); });
     return () => { alive = false; };
   }, [supabase]);
+
+  // 6/12 (Felipe): stock CONTADO (Villa Domínico, Mar del Plata y total) para el vendedor; llega aparte y no frena la lista.
+  const [conteo, setConteo] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    loadConteoStock().then((map) => { if (alive) setConteo(map || new Map()); });
+    return () => { alive = false; };
+  }, []);
 
   // Control de precios: llega después de la lista y no la frena.
   const [control, setControl] = useState(null);
@@ -250,6 +272,7 @@ function ProductChannels({ supabase, isAdmin = false, userEmail = "" }) {
                         <span><small>Mercado Libre</small>{money(row.ml[0]?.price)}{row.ml.length > 1 ? <small> +{row.ml.length - 1}</small> : null}</span>
                         <span><small>Shopify</small>{money(row.shopify.find((variant) => variant.active)?.price ?? row.shopify[0]?.price)}</span>
                       </span>
+                      <ConteoStrip stock={conteo} sku={row.sku} />
                       <span className="ph-chips">
                         {row.alerts.filter((alert) => alert.key !== "precio-raro" && alert.level !== "baja").length > 0 && <span className="badge warn">{row.alerts.filter((alert) => alert.key !== "precio-raro" && alert.level !== "baja").length} aviso(s)</span>}
                         {row.ml.some((listing) => listing.trend || listing.rising) && <span className="badge ph-trend">En alza</span>}

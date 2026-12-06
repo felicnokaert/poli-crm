@@ -128,6 +128,10 @@ export function filaParaGuardar(sku, fila = {}, quien = '') {
     // 6/12 (Felipe): «Repuesto» junto a Tambor y Máquina. Solo si la fila lo trae (la base tiene la columna es_repuesto
     // únicamente con la migración 20261206_stock_repuesto_preparador; sin ella nunca se manda y nada se rompe).
     ...('es_repuesto' in fila ? { es_repuesto: fila.es_repuesto === true ? true : fila.es_repuesto === false ? false : null } : {}),
+    // 6/12 (Felipe): subfamilia propia y «Ocultar» (productos que no usamos). Solo si la fila los trae: sin la migración
+    // 20261206_stock_v2.sql la base no tiene esas columnas y nunca se mandan.
+    ...('subfamilia' in fila ? { subfamilia: txt(fila.subfamilia, 60) } : {}),
+    ...('oculto' in fila ? { oculto: fila.oculto === true } : {}),
     updated_at: new Date().toISOString(),
     updated_by: String(quien || '').slice(0, 120) || null,
   };
@@ -215,3 +219,29 @@ export function revisarPaquete(fila = {}, zip = null) {
   return { cambio, salteados };
 }
 export const completarPaquete = (fila = {}, zip = null) => revisarPaquete(fila, zip).cambio;
+
+// 6/12 (Felipe: «ocultar productos que no usamos»): oculto = no aparece en ninguna lista de Stock (se ve solo en el
+// filtro «Ocultos»). Distinto de «Eliminar» (productos_eliminados: desaparece de toda la app). Sin la columna oculto en la
+// base, se guarda como eliminado con motivo «Oculto» (ver productos-eliminados.mjs), que tampoco sale de Stock.
+export const sinColumnaNueva = (error, columna) => new RegExp(columna, 'i').test(String(error?.message || error || '')) && /column|schema cache|could not find/i.test(String(error?.message || error || ''));
+
+/** SKU ocultos: los de la clasificación (oculto = true) más los guardados como «Oculto» en eliminados. */
+export function skusOcultos(config = new Map(), ocultosEliminados = new Set()) {
+  const out = new Set(ocultosEliminados);
+  for (const [sku, fila] of config || new Map()) if (fila?.oculto === true) out.add(normSku(sku));
+  return out;
+}
+
+/** Saca de una lista lo oculto. */
+export const sinOcultos = (rows = [], ocultos = new Set(), campo = 'sku') => (ocultos.size ? rows.filter((row) => !ocultos.has(normSku(row?.[campo]))) : rows);
+
+/** Subfamilia elegida para el SKU (pisa la del catálogo); la familia propia sin subfamilia la deja vacía. */
+export function conFamiliaPropia(row, fila = null) {
+  if (!fila) return row;
+  const familia = fila.familia || '';
+  const sub = fila.subfamilia || '';
+  if (!familia && !sub) return row;
+  const family = familia || row.family;
+  const subfamily = sub || (familia && familia !== row.family ? '' : row.subfamily);
+  return { ...row, familyCatalogo: row.familyCatalogo ?? row.family, subfamilyCatalogo: row.subfamilyCatalogo ?? row.subfamily, family, subfamily };
+}

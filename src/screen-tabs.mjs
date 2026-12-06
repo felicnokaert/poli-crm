@@ -74,7 +74,7 @@ export const PRODUCT_TABS = [t('productos', 'Productos'), t('mejoras', 'Mejoras'
 
 // Stock: la Hoja siempre (es la pantalla); el resto son permisos. Depósito 3D, Contar, Dosificar y Tambores son
 // módulos propios (se ven como pestañas de Stock).
-export const STOCK_TABS = [t('hoja', 'Hoja', null), t('clasificar', 'Clasificar'), t('revision', 'Conciliar / Revisar', 'Conciliar / Revisar', 'ajustar-revisar'), t('deposito3d', 'Depósito 3D', null), t('full', 'FULL'), t('productos', 'Productos y kits')];
+export const STOCK_TABS = [t('hoja', 'Productos', null), t('clasificar', 'Clasificar'), t('revision', 'Conciliar / Revisar', 'Conciliar / Revisar', 'ajustar-revisar'), t('deposito3d', 'Depósito 3D', null), t('full', 'FULL'), t('productos', 'Productos y kits')];
 // 6/12 (Felipe): «Costos a mano» salió de Stock.
 
 export const RECIBOS_TABS = COBROS_TABS.map(([id, label]) => t(id, label)); // 03/12: todo PoliRecibos (src/cobros-logic.mjs)

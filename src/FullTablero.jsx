@@ -5,6 +5,7 @@
 import { useMemo, useState } from "react";
 import { Download, ExternalLink, Search } from "lucide-react";
 import { FULL_REGLAS, fullPlan, semanasTexto } from "./ml-full.mjs";
+import { Pager, usePaged } from "./Pager.jsx";
 
 const REGLAS_KEY = "poliplast-full-reglas";
 const n = (v) => (v == null ? "—" : Number(v).toLocaleString("es-AR"));
@@ -34,7 +35,6 @@ export function FullTablero({ items = [], economics = [], nickname = {}, seller 
   const [reglas, setReglas] = useState(leerReglas);
   const [filtro, setFiltro] = useState("todas");
   const [texto, setTexto] = useState("");
-  const [todos, setTodos] = useState(false);
   const plan = useMemo(() => fullPlan({ items, economics, nickname, seller, minimos, history, reglas }), [items, economics, nickname, seller, minimos, history, reglas]);
   const cambiar = (k, v) => setReglas((r) => { const next = { ...r, [k]: Math.max(1, Number(v) || FULL_REGLAS[k]) }; try { localStorage.setItem(REGLAS_KEY, JSON.stringify(next)); } catch { /* sin almacenamiento */ } return next; });
   const r = plan.resumen;
@@ -49,7 +49,9 @@ export function FullTablero({ items = [], economics = [], nickname = {}, seller 
     const p = texto.trim().toLowerCase();
     return plan.filas.filter((f) => (filtro === "todas" || (filtro === "reponer" ? f.reponer > 0 : f.alertas.includes(filtro))) && (!p || `${f.sku} ${f.title} ${f.account}`.toLowerCase().includes(p)));
   }, [plan, filtro, texto]);
-  const visibles = todos ? filas : filas.slice(0, 30);
+  // 6/12 (Felipe): de a 50 con números de página (antes «Ver todas» abría la lista entera).
+  const paged = usePaged(filas, 50, `${filtro}|${texto}`);
+  const visibles = paged.rows;
   const paraReponer = plan.filas.filter((f) => f.reponer > 0);
   return (
     <section className="panel full-tablero">
@@ -68,7 +70,7 @@ export function FullTablero({ items = [], economics = [], nickname = {}, seller 
         <div><strong>{n(r.sinVentas)}</strong><span>sin ventas hace {reglas.sinVentas}+ días</span></div>
       </div>
       <div className="tm-filtro" role="group" aria-label="Filtrar">
-        {chips.map(([id, label]) => <button key={id} type="button" className={filtro === id ? "selected" : ""} aria-pressed={filtro === id} onClick={() => { setFiltro(id); setTodos(false); }}>{label}</button>)}
+        {chips.map(([id, label]) => <button key={id} type="button" className={filtro === id ? "selected" : ""} aria-pressed={filtro === id} onClick={() => setFiltro(id)}>{label}</button>)}
       </div>
       <div className="tm-herramientas">
         <label className="tm-buscar"><Search size={16} aria-hidden="true" /><input type="search" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar SKU, producto o cuenta" aria-label="Buscar SKU, producto o cuenta" /></label>
@@ -94,7 +96,7 @@ export function FullTablero({ items = [], economics = [], nickname = {}, seller 
           </tbody>
         </table>
       )}
-      {filas.length > 30 ? <button type="button" className="ghost" onClick={() => setTodos(!todos)}>{todos ? "Ver menos" : `Ver todas (${filas.length})`}</button> : null}
+      <Pager paged={paged} label="publicaciones" />
       <details className="full-reglas">
         <summary>Cómo calcula y ajustes</summary>
         <p className="muted small">Vende por semana = vendidas en 30 días ÷ 30 × 7. Se acaba en = stock en Full ÷ venta por semana. Reponer ahora = lo que falta para cubrir {reglas.punto} + {reglas.envio} semanas (o el mínimo del SKU, si es mayor). «Vende menos» = la última semana vendió menos de la mitad de lo habitual. {plan.conHistoria ? "" : "«Vende menos» y «sin ventas hace más de 30 días» se completan con la foto diaria que se guarda desde el 03/12."} Se guarda en este navegador.</p>

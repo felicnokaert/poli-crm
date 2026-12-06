@@ -87,7 +87,7 @@ export function reclamosNews(rows = []) {
 }
 
 // 02/12 (Felipe): stock mínimo de TODOS los productos activos (Gerencia, administradores y Diego): UN aviso agrupado
-// con la lista, no uno por producto (stock-minimo.mjs). Abre Stock → Hoja con el filtro «Bajo el mínimo».
+// con la lista, no uno por producto (stock-minimo.mjs). Abre Stock → Productos con el filtro «Bajo el mínimo».
 export function stockMinimoNews(filas = [], hoy = new Date().toISOString().slice(0, 10)) {
   return avisoMinimo(filas, hoy);
 }

@@ -231,19 +231,20 @@ test('crons registrados y en la lista cerrada de pg_cron; la acción es solo de 
   assert.equal(rrhh.status, 403);
 });
 
-test('pantalla: la Mesa de agentes abre la vista «Mesa chica» sin conexión y sin RRHH', async () => {
+test('pantalla: la Mesa de agentes muestra el acta y las áreas de la mesa chica plegadas, sin conexión y sin RRHH', async () => {
   const React = (await import('react')).default;
   const { render, cleanup, fireEvent } = await import('@testing-library/react');
   const { loadJsxModule } = await import('./helpers/load-jsx.mjs');
   const { AgentDesk } = await loadJsxModule('src/AgentDesk.jsx');
   const view = render(React.createElement(AgentDesk, { supabase: null }));
   try {
-    const tab = [...view.container.querySelectorAll('[role="tab"]')].find((button) => button.textContent === 'Mesa chica');
-    fireEvent.click(tab);
+    fireEvent.click(view.container.querySelector('.mesa-more-toggle'));
+    fireEvent.click([...view.container.querySelectorAll('[role="tab"]')].find((button) => button.textContent === 'Acta del CEO'));
     assert.ok(view.container.textContent.includes('Acta del día'));
     assert.ok(view.container.textContent.includes('Sin conexión con la base'));
-    assert.equal(view.container.querySelectorAll('.agent-card').length, 10, 'RRHH no se ve sin saber quién es');
-    assert.ok(view.container.textContent.includes('Sus 10 especialistas'));
+    fireEvent.click([...view.container.querySelectorAll('[role="tab"]')].find((button) => button.textContent === 'Los agentes'));
+    const areaCards = [...view.container.querySelectorAll('.agent-card')].filter((card) => card.textContent.includes('Sus 10 especialistas'));
+    assert.equal(areaCards.length, 10, 'RRHH no se ve sin saber quién es');
   } finally { cleanup(); }
 });
 

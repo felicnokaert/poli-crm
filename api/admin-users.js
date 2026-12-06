@@ -38,6 +38,7 @@ import { pendingNoticesCron } from '../lib/pending-notices-flush.mjs';
 import { exploreAdmin } from '../lib/explore-schedule.mjs';
 import { asHolidays, companyDaysAdmin, readCompanyDays } from '../lib/company-days.mjs';
 import { stockConciliarAdmin } from '../lib/stock-conciliar.mjs';
+import { purchaseImportAdmin } from '../lib/purchase-import.mjs';
 import { roleAccessAdmin } from '../lib/role-access.mjs';
 import { gerenciaConfigAdmin } from '../lib/gerencia-config.mjs';
 import { pricingEngineAdmin } from '../lib/pricing-engine.mjs';
@@ -222,6 +223,8 @@ export default async function handler(request, response) {
     : action === 'mail-deuda-cliente' ? await mailDeudaClienteAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     // 7/12: Stock → Conciliar (decisiones, pedir reconteo a Diego y exactitud semanal; nunca escribe en Contabilium).
     : action === 'stock-conciliar' ? await stockConciliarAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
+    // 7/12: Compras → Importación (solicitudes de importación, la planilla de Juan; lib/purchase-import.mjs).
+    : action === 'compras-importacion' ? await purchaseImportAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'company-days' ? await companyDaysAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'whatsapp-auto' ? await whatsappAutoAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'automation-pause' ? await automationPauseAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })

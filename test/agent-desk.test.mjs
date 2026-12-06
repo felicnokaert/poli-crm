@@ -149,13 +149,18 @@ test('sin la migración el Tesorero avisa qué falta y no rompe', async () => {
   assert.match(result.error, /migración/);
 });
 
-test('la mesa se ve sin conexión: agentes y 3 preguntas, sin botones de guardar', async () => {
+test('la mesa se ve sin conexión: «Para vos hoy» con 1 pregunta del banco, y los agentes plegados en «Todo lo demás»', async () => {
   const { AgentDesk } = await loadJsxModule('src/AgentDesk.jsx');
   const view = render(React.createElement(AgentDesk, { supabase: null }));
   try {
     assert.ok(view.container.textContent.includes('Mesa de agentes'));
-    assert.equal(view.container.querySelectorAll('.agent-question').length, 3);
-    assert.equal(view.container.querySelectorAll('.agent-card').length, 11, 'RRHH no se ve sin saber quién es');
+    assert.ok(view.container.textContent.includes('Para vos hoy'));
+    assert.ok(view.container.textContent.includes('no pasa nada'), 'explica qué pasa si no contesta');
+    assert.equal(view.container.querySelectorAll('.mesa-hoy-item').length, 1, 'del banco, como mucho 1 por día');
+    assert.equal(view.container.querySelectorAll('.agent-card').length, 0, 'lo demás arranca plegado');
+    fireEvent.click(view.container.querySelector('.mesa-more-toggle'));
+    fireEvent.click([...view.container.querySelectorAll('[role="tab"]')].find((button) => button.textContent === 'Los agentes'));
+    assert.equal(view.container.querySelectorAll('.agent-fichas > .agent-card').length, 11, 'RRHH no se ve sin saber quién es');
     const ficha = view.container.querySelector('.agent-card .agent-link:last-of-type');
     fireEvent.click([...view.container.querySelectorAll('.agent-card button.agent-link')].find((b) => b.textContent === 'Ver ficha'));
     assert.ok(view.container.querySelector('.agent-ficha textarea'));

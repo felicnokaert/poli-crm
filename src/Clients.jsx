@@ -167,7 +167,7 @@ function ClientsBase({ health = null, clients, query, setQuery, onNewClient, onO
         </div>
       )}
       {fromContabilium === 0 && purchases !== "Todas" && (
-        <p className="muted small">Todavía no llegaron los datos de compras de Contabilium (se leen solos al abrir la app; Directorio e importar muestra el estado).</p>
+        <p className="muted small">Todavía no llegaron los datos de compras de Contabilium (se leen solos al abrir la app; «Diferencias con Contabilium» muestra el estado).</p>
       )}
       {showDuplicates && (
         <div className="duplicate-review">
@@ -328,7 +328,7 @@ function ClientsBase({ health = null, clients, query, setQuery, onNewClient, onO
           text={
             clients.length
               ? "No hay empresas que coincidan con estos filtros."
-              : "Todavía no hay empresas. Los clientes de Contabilium se suman solos al abrir la app; también podés importar un CSV en Directorio e importar."
+              : "Todavía no hay empresas. Los clientes de Contabilium se suman solos al abrir la app."
           }
         />
       )}

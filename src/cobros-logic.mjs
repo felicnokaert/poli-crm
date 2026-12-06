@@ -329,9 +329,12 @@ export function cajaDesde(form = {}) {
       saldo_inicial: r2(saldo),
       saldo_inicial_fecha: DATE.test(form.saldo_inicial_fecha || '') ? form.saldo_inicial_fecha : null,
       notas: String(form.notas || '').trim() || null,
+      // 06/12: grupo de la caja (mostrador, caja chica, administración, gerencia, banco). Vacío = por tipo.
+      ...(form.grupo !== undefined ? { grupo: GRUPOS_CAJA_IDS.has(form.grupo) ? form.grupo : null } : {}),
     },
   };
 }
+const GRUPOS_CAJA_IDS = new Set(['mostrador', 'chica', 'administracion', 'gerencia', 'banco']);
 
 /** Un movimiento a mano (entra o sale). Devuelve { row } o { error }. */
 export function movimientoManual({ cajaId, fecha, importe, sentido = 'sale', concepto = 'otro', contraparte = '', descripcion = '', referencia = '', userId = null } = {}) {

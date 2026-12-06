@@ -1,5 +1,6 @@
 // Lecturas y escrituras de Cobros (03/12) sobre el esquema «recibos» de esta misma base, con la sesión de la persona:
 // la RLS (public.recibos_puede()) decide quién puede. db = supabase.schema('recibos'). Siempre try/await (nunca .catch sobre el builder).
+import { conMisCajas } from './cajas-acceso.mjs';
 import {
   DATE, arToday, arqueo, borrable, cajaDesde, estadosDeFiltro, movimientoAcreditacion, movimientoManual, paseEntreCajas, r2, repartirEntregaSercob, sumarDias, transicionCheque,
 } from './cobros-logic.mjs';
@@ -266,13 +267,28 @@ export async function notaCheque(db, cheque, nota, user) {
 
 // ─────────────────────────── Cajas, salidas y cierre ───────────────────────────
 
+const CAMPOS_CAJA = 'id,nombre,tipo,moneda,unidad_id,cuenta_bancaria_id,responsable,saldo_inicial,saldo_inicial_fecha,activa,notas,orden';
+// 06/12: acceso por caja (recibos.mis_cajas(), migración 20261207_cajas_acceso.sql). Sin la migración queda como antes.
+async function leerMisCajas(db) {
+  try {
+    if (typeof db?.rpc !== 'function') return null;
+    const { data, error } = await db.rpc('mis_cajas');
+    return error ? null : (data || []);
+  } catch { return null; }
+}
+
 export async function listarCajas(db, { soloActivas = false } = {}) {
-  let q = db.from('cajas').select('id,nombre,tipo,moneda,unidad_id,cuenta_bancaria_id,responsable,saldo_inicial,saldo_inicial_fecha,activa,notas,orden').order('orden').order('nombre');
-  if (soloActivas) q = q.eq('activa', true);
-  const [cajas, saldos] = await Promise.all([q, db.from('saldos_cajas').select('caja_id,saldo,movimientos,ultimo_movimiento')]);
+  const pedir = (campos) => {
+    let q = db.from('cajas').select(campos).order('orden').order('nombre');
+    if (soloActivas) q = q.eq('activa', true);
+    return q;
+  };
+  const [conGrupo, saldos, mis] = await Promise.all([pedir(`${CAMPOS_CAJA},grupo`), db.from('saldos_cajas').select('caja_id,saldo,movimientos,ultimo_movimiento'), leerMisCajas(db)]);
+  let cajas = conGrupo;
+  if (faltaMigracion(cajas.error)) cajas = await pedir(CAMPOS_CAJA);
   fail(cajas.error); fail(saldos.error);
   const por = new Map((saldos.data || []).map((s) => [s.caja_id, s]));
-  return (cajas.data || []).map((c) => {
+  return conMisCajas(cajas.data || [], mis).map((c) => {
     const s = por.get(c.id);
     return { ...c, saldo_inicial: Number(c.saldo_inicial), saldo: r2(s?.saldo ?? c.saldo_inicial), movimientos: Number(s?.movimientos ?? 0), ultimo_movimiento: s?.ultimo_movimiento ?? null };
   });
@@ -282,7 +298,12 @@ export async function guardarCaja(db, form, id = null) {
   const v = cajaDesde(form);
   if (v.error) return { ok: false, aviso: v.error };
   const row = id ? { ...v.row, activa: form.activa !== false } : v.row;
-  const res = id ? await db.from('cajas').update(row).eq('id', id) : await db.from('cajas').insert(row);
+  let res = id ? await db.from('cajas').update(row).eq('id', id) : await db.from('cajas').insert(row);
+  // Sin la columna grupo (migración 20261207 sin aplicar) se guarda igual, sin el grupo.
+  if ('grupo' in row && faltaMigracion(res.error)) {
+    const { grupo, ...sin } = row; // eslint-disable-line no-unused-vars
+    res = id ? await db.from('cajas').update(sin).eq('id', id) : await db.from('cajas').insert(sin);
+  }
   fail(res.error);
   return { ok: true };
 }

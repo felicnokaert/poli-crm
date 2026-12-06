@@ -7,6 +7,7 @@ import { changesCount, overrideChanges, overridesFromRows } from "./team-access.
 import { ROLES, ROLES_PENDING_DB } from "./poliplast-app-plan.mjs";
 import { RoleProfiles } from "./RoleProfiles.jsx";
 import { useRoleAccess } from "./role-access-store.js";
+import { CajasAccesoEditor } from "./CajasAccesoEditor.jsx";
 
 const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—");
 const DAY = 86400000;
@@ -177,6 +178,7 @@ export function AdminUsers({ supabase, session, adminEmails = [] }) {
                 {expanded && (
                   <div className="admin-user-access">
                     <AccessTree person={person} groups={NAV_GROUPS} onChange={(next) => saveAccess(user, next)} />
+                    {supabase?.schema && <CajasAccesoEditor supabase={supabase} email={user.email} por={session?.user?.email || ""} />}
                     {changes > 0 && <button type="button" className="ghost" onClick={() => resetAccess(user)}>{roleLabel ? `Volver a lo del perfil (${roleLabel})` : "Restablecer: sin cambios a mano"}</button>}
                   </div>
                 )}

@@ -66,14 +66,23 @@ export async function uploadStockPhoto(supabase, { sku, file, name = "", email =
 }
 
 /** «Contar con foto»: achica, manda al servidor y devuelve { conteo, usd }. Nunca escribe el stock. */
-export async function countWithPhoto(file, { sku = "", nombre = "", fetcher = null, shrink = shrinkImage } = {}) {
+export async function countWithPhoto(file, { sku = "", nombre = "", desde = "", fetcher = null, shrink = shrinkImage } = {}) {
   const ready = await shrink(file);
   const problem = checkReadyPhoto(ready);
   if (problem) throw new Error(problem);
   // admin-api se carga recién acá (trae la sesión de la app); las pruebas pasan su propio fetcher.
   const send = fetcher || (await import("./admin-api.mjs")).adminFetch;
-  const response = await send({ action: "stock-foto", file: await toBase64(ready), mime: ready.type, sku, nombre });
+  const response = await send({ action: "stock-foto", file: await toBase64(ready), mime: ready.type, sku, nombre, ...(desde ? { desde } : {}) });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || data.error) throw new Error(data.error || `No se pudo contar (HTTP ${response.status}).`);
   return { conteo: data.conteo, usd: data.usd || 0 };
+}
+
+/** «Contó mal»: guarda cuántas eran de verdad para que la IA aprenda (va de ejemplo en las próximas lecturas). */
+export async function saveCountCorrection({ sku = "", nombre = "", objeto = "", ia = null, correcto, nota = "", desde = "", fetcher = null } = {}) {
+  const send = fetcher || (await import("./admin-api.mjs")).adminFetch;
+  const response = await send({ action: "stock-foto", op: "correccion", sku, nombre, objeto, ia, correcto, nota, ...(desde ? { desde } : {}) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data.error) throw new Error(data.error || `No se pudo guardar la corrección (HTTP ${response.status}).`);
+  return data;
 }

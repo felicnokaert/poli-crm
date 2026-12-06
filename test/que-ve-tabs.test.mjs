@@ -97,7 +97,6 @@ const FILTROS = {
   'src/ReportProblem.jsx|Filtro': 'filtro', 'src/Rrhh.jsx|Vacaciones': 'filtro', 'src/Rrhh.jsx|Ropa de trabajo': 'parte de RRHH → Indumentaria (entregas, pedido y prendas)',
   'src/MySales.jsx|Ver las ventas por': 'vista (clientes, razón social, familia o productos) dentro de Ventas → Mis ventas: mismos datos, no esconde nada',
   'src/ShopifyBoard.jsx|Estado': 'filtro', 'src/ShopifyBoard.jsx|Filtro': 'filtro', 'src/ShopifyBoard.jsx|Ordenar catálogo': 'filtro', 'src/ShopifyBoard.jsx|Período': 'filtro', 'src/ShopifyBoard.jsx|Qué mostrar': 'filtro',
-  'src/StockView.jsx|Ajustar o revisar': 'parte de Stock → Ajustar / Revisar',
   'src/Tasks.jsx|Automatizaciones': 'parte de Tareas → Automatizaciones (Mesa de agentes e Ideas)',
   'src/TechnicalDocuments.jsx|Base técnica': 'parte de Academia → Fichas técnicas',
   'src/WhatsAppInbox.jsx|Línea de WhatsApp': 'Por revisar (en pausa, solo administradores)',

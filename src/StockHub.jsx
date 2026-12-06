@@ -38,7 +38,7 @@ async function saveCost(sku, usd) {
 
 // productosKits (01/12, Felipe: «desde Stock se suman productos, se hacen kits»): alta y edición de productos de Conteo y
 // kits de Dosificado, las mismas pantallas (ya avisan si el SKU existe). Solo administradores.
-export function StockHub({ sectionLinks = [], supabase = null, isAdmin = false, canRanking = false, canPrices = false, runningOut = null, who = "", clients = [], productosKits = null, userEmail = "", getFirma = null, persona = "", deposito3d = null, canClasificar = false, allowsTab = null, onOpenCompras = null, photo = null }) {
+export function StockHub({ sectionLinks = [], supabase = null, isAdmin = false, canRanking = false, canPrices = false, runningOut = null, who = "", clients = [], productosKits = null, userEmail = "", getFirma = null, persona = "", deposito3d = null, canClasificar = false, allowsTab = null, onOpenCompras = null }) {
   const allows = (label) => !allowsTab || allowsTab(label) !== false;
   const ids = supabase ? stockExtraTabIds({ isAdmin, canPrices, productosKits: Boolean(productosKits), deposito3d: Boolean(deposito3d), full: true, canFull: allows(stockLabel("full")), canProductos: allows(stockLabel("productos")) }) : [];
   const all = {
@@ -56,7 +56,6 @@ export function StockHub({ sectionLinks = [], supabase = null, isAdmin = false, 
       canRevision={isAdmin || allows(stockLabel("revision"))}
       runningOut={runningOut}
       onOpenCompras={onOpenCompras}
-      photo={photo}
       getFirma={getFirma}
       persona={persona}
       extraTabs={ids.map((id) => all[id]())}

@@ -1,7 +1,8 @@
 import { currentListPrices } from "./assistant-prices.mjs";
 import { readPaged } from "./ml-improve-data.js";
 import { retailPrice } from "./ml-economics-view.mjs";
-import { buildProductHub, normSku } from "./product-hub.mjs";
+import { buildProductHub, conteoStockBySku, normSku } from "./product-hub.mjs";
+import { latestCounts, pivotStock, stockNow } from "./stock-model.mjs";
 import { conteoDb } from "./logistica/conteo-db.js";
 import { withContabiliumPrices } from "./contabilium-precios.mjs";
 import { isUnreviewedPhoto } from "./stock-photos.mjs";
@@ -142,4 +143,16 @@ export async function loadProductHub(supabase, { http, onBase } = {}) {
   const data = buildHubData(base, await extrasPromise);
   cache = { at: Date.now(), data };
   return data;
+}
+
+// 6/12: stock CONTADO por SKU (app de conteo: último conteo de Villa Domínico y de Mar del Plata). Solo lectura; si la
+// base de conteo no responde, Productos sigue sin las columnas de stock.
+export async function loadConteoStock() {
+  try {
+    const result = await Promise.race([conteoDb().from("kv_store").select("key,value").like("key", "log:%"), new Promise((resolve) => setTimeout(() => resolve({ data: null }), 12000))]);
+    if (!Array.isArray(result?.data)) return null;
+    return conteoStockBySku(pivotStock(stockNow(latestCounts(result.data))));
+  } catch {
+    return null;
+  }
 }

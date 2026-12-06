@@ -68,7 +68,9 @@ function ReconcileRow({ row, canDecide, busy, onDecide, onReconteo, showUsd }) {
   );
 }
 
-export function StockConciliar({ counts, cb, moves, invoiced, costs, names, companies, esQuimico, showUsd = false, today }) {
+// 6/12 (Stock → Productos → Diferencias): onlySkus = los SKU que dejan los filtros de arriba (búsqueda, empresa,
+// familia) y exclude = los ocultos; hideQuery saca el buscador propio (se usa el de arriba).
+export function StockConciliar({ counts, cb, moves, invoiced, costs, names, companies, esQuimico, showUsd = false, today, onlySkus = null, exclude = null, hideQuery = false }) {
   const [store, setStore] = useState({ decisions: {}, accuracy: {}, canDecide: false, loaded: false, error: "" });
   const [filters, setFilters] = useState({ depot: "", cause: "", state: "pendiente", query: "" });
   const [busy, setBusy] = useState(false);
@@ -81,17 +83,22 @@ export function StockConciliar({ counts, cb, moves, invoiced, costs, names, comp
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  const result = useMemo(() => buildReconcile({ counts, cb, moves, invoiced, costs, names, companies, esQuimico, decisions: store.decisions, today }), [counts, cb, moves, invoiced, costs, names, companies, esQuimico, store.decisions, today]);
+  const resultAll = useMemo(() => buildReconcile({ counts, cb, moves, invoiced, costs, names, companies, esQuimico, decisions: store.decisions, today }), [counts, cb, moves, invoiced, costs, names, companies, esQuimico, store.decisions, today]);
+  const result = useMemo(() => {
+    const norm = (sku) => String(sku || "").trim().toUpperCase().replace(/\s+/g, "");
+    if (!onlySkus && !exclude?.size) return resultAll;
+    return { ...resultAll, rows: resultAll.rows.filter((row) => (!onlySkus || onlySkus.has(norm(row.sku))) && !exclude?.has(norm(row.sku))) };
+  }, [resultAll, onlySkus, exclude]);
   const byCause = useMemo(() => causeCounts(result.rows.filter((row) => !row.state.startsWith("decidido"))), [result.rows]);
   const filtered = useMemo(() => filterReconcile(result.rows, filters), [result.rows, filters]);
-  const paged = usePaged(filtered, 25, JSON.stringify(filters));
+  const paged = usePaged(filtered, 50, `${JSON.stringify(filters)}|${onlySkus?.size ?? ""}`);
 
   // Foto semanal de la exactitud (la guarda quien puede decidir, una vez por visita y solo con datos completos).
   useEffect(() => {
-    if (!store.loaded || !store.canDecide || result.pct == null || !invoiced || savedWeek.current) return;
+    if (!store.loaded || !store.canDecide || resultAll.pct == null || !invoiced || savedWeek.current) return;
     savedWeek.current = "yes";
-    call({ op: "accuracy", snapshot: accuracySnapshot(result, today) }).then((data) => { if (data.accuracy) setStore((current) => ({ ...current, accuracy: data.accuracy })); }).catch(() => {});
-  }, [store.loaded, store.canDecide, result, invoiced, today]);
+    call({ op: "accuracy", snapshot: accuracySnapshot(resultAll, today) }).then((data) => { if (data.accuracy) setStore((current) => ({ ...current, accuracy: data.accuracy })); }).catch(() => {});
+  }, [store.loaded, store.canDecide, resultAll, invoiced, today]);
 
   const decide = async (row, choice, note) => {
     setBusy(true); setMsg("");
@@ -132,7 +139,7 @@ export function StockConciliar({ counts, cb, moves, invoiced, costs, names, comp
       {!invoiced ? <p className="muted small">Leyendo lo facturado en Contabilium desde cada conteo…</p> : null}
       {msg ? <p className="form-notice" role="status">{msg}</p> : null}
       <div className="list-toolbar stock-filters">
-        <label className="search"><Search size={16} /><input value={filters.query} onChange={(event) => setFilter("query", event.target.value)} placeholder="Buscar producto o SKU" aria-label="Buscar en la conciliación" /></label>
+        {hideQuery ? null : <label className="search"><Search size={16} /><input value={filters.query} onChange={(event) => setFilter("query", event.target.value)} placeholder="Buscar producto o SKU" aria-label="Buscar en la conciliación" /></label>}
         <select value={filters.depot} onChange={(event) => setFilter("depot", event.target.value)} aria-label="Depósito"><option value="">Los dos depósitos</option>{DEPOTS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
         <select value={filters.cause} onChange={(event) => setFilter("cause", event.target.value)} aria-label="Causa probable"><option value="">Todas las causas</option>{CAUSE_IDS.map((id) => <option key={id} value={id}>{CAUSES[id].label}{byCause[id] ? ` (${byCause[id]})` : ""}</option>)}</select>
         <select value={filters.state} onChange={(event) => setFilter("state", event.target.value)} aria-label="Estado"><option value="pendiente">Pendientes</option><option value="decidido">Decididos</option><option value="">Todos</option></select>

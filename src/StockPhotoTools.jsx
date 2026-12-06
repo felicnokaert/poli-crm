@@ -7,7 +7,7 @@
 // Cada componente está definido afuera de los demás (regla: nunca componentes dentro de componentes).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { countWithPhoto, loadSkuPhotos, uploadStockPhoto } from "./stock-photo-data.js";
+import { countWithPhoto, loadSkuPhotos, saveCountCorrection, uploadStockPhoto } from "./stock-photo-data.js";
 import { NO_ROLE_TEXT, countRangeText, photosForSku } from "./stock-photos.mjs";
 
 /** Ventana chica por encima de todo (también por encima del panel de Stock y de la hoja de Conteo). */
@@ -106,7 +106,39 @@ export function StockPhotoButton({ supabase, sku, name = "", who = "", email = "
   );
 }
 
-function CountPanel({ sku, name, onUse, onDone, counter }) {
+// 6/12 (Felipe: «si la IA contó mal, la persona corrige el número y se guarda para que aprenda»).
+function CorrectCount({ conteo, sku, name, desde, corrector, onSaved }) {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const save = async () => {
+    const correcto = Number(String(value).replace(",", "."));
+    if (!Number.isFinite(correcto) || correcto < 0) { setMsg("Escribí cuántas eran (un número)."); return; }
+    setBusy(true); setMsg("");
+    try {
+      await corrector({ sku, nombre: name, objeto: conteo.objeto || "", ia: conteo.cantidad, correcto: Math.round(correcto), desde });
+      setMsg("Gracias: la corrección quedó guardada y la IA la usa como ejemplo la próxima vez.");
+      setOpen(false);
+      onSaved(Math.round(correcto));
+    } catch (error) { setMsg(error.message || String(error)); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="stock-conteo-corregir">
+      {!open ? <button type="button" className="ghost small" onClick={() => setOpen(true)}>¿Contó mal? Corregir</button> : (
+        <div className="stock-conteo-corregir-form">
+          <label className="small">Eran de verdad <input type="number" inputMode="numeric" min={0} value={value} onChange={(event) => setValue(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") save(); }} aria-label="Cuántas eran de verdad" /></label>
+          <button type="button" className="secondary" disabled={busy || value === ""} onClick={save}>{busy ? "Guardando…" : "Guardar corrección"}</button>
+          <button type="button" className="ghost" onClick={() => setOpen(false)}>Cancelar</button>
+        </div>
+      )}
+      {msg ? <p className="muted small" role="status">{msg}</p> : null}
+    </div>
+  );
+}
+
+function CountPanel({ sku, name, onUse, onDone, counter, corrector, desde }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
@@ -117,7 +149,7 @@ function CountPanel({ sku, name, onUse, onDone, counter }) {
     if (previewRef.current) URL.revokeObjectURL(previewRef.current);
     try { previewRef.current = URL.createObjectURL(file); setPreview(previewRef.current); } catch { setPreview(""); }
     setBusy(true); setError(""); setResult(null);
-    try { setResult((await counter(file, { sku, nombre: name })).conteo); }
+    try { setResult((await counter(file, { sku, nombre: name, desde })).conteo); }
     catch (problem) { setError(problem.message || String(problem)); }
     finally { setBusy(false); }
   };
@@ -140,6 +172,8 @@ function CountPanel({ sku, name, onUse, onDone, counter }) {
           </> : <p className="form-notice small">No se pudo contar.</p>}
           {c.aviso ? <p className={`small${c.encimados ? " form-notice" : " muted"}`}>{c.aviso}</p> : null}
           {c.codigos?.length ? <p className="small">Leyó: {c.codigos.map((item) => <strong key={item.texto} className="stock-conteo-codigo">{item.texto}</strong>)}</p> : null}
+          {c.corregido ? <p className="small">Corregido a mano (la IA había dicho {c.iaDijo == null ? "que no podía contar" : c.iaDijo}).</p> : null}
+          {corrector && !c.corregido ? <CorrectCount conteo={c} sku={sku} name={name} desde={desde} corrector={corrector} onSaved={(n) => setResult({ ...c, iaDijo: c.cantidad, cantidad: n, minimo: n, maximo: n, corregido: true })} /> : null}
           {c.cantidad != null ? (onUse
             ? <button type="button" className="primary stock-foto-usar" onClick={() => { onUse(c.cantidad); onDone(); }}>Usar este número</button>
             : <p className="muted small">Es solo para ayudarte a contar: el stock no se cambia.</p>) : null}
@@ -150,12 +184,12 @@ function CountPanel({ sku, name, onUse, onDone, counter }) {
 }
 
 /** «Contar con foto»: en un producto (con sku) o suelto en Stock. onUse(número) lo copia al campo de conteo, si hay. */
-export function CountPhotoButton({ sku = "", name = "", onUse = null, label = "🔢 Contar con foto", counter = countWithPhoto, className = "secondary" }) {
+export function CountPhotoButton({ sku = "", name = "", onUse = null, label = "🔢 Contar con foto", counter = countWithPhoto, corrector = saveCountCorrection, desde = "", className = "secondary", compact = false }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className={`${className} stock-foto-btn`} onClick={(event) => { event.stopPropagation(); setOpen(true); }}>{label}</button>
-      {open ? <ToolDialog title="Contar con foto" onClose={() => setOpen(false)}><CountPanel sku={sku} name={name} onUse={onUse} onDone={() => setOpen(false)} counter={counter} /></ToolDialog> : null}
+      <button type="button" className={`${className} stock-foto-btn${compact ? " is-compact" : ""}`} onClick={(event) => { event.stopPropagation(); setOpen(true); }} aria-label={name || sku ? `Contar con foto: ${name || sku}` : undefined}>{label}</button>
+      {open ? <ToolDialog title="Contar con foto" onClose={() => setOpen(false)}><CountPanel sku={sku} name={name} onUse={onUse} onDone={() => setOpen(false)} counter={counter} corrector={corrector} desde={desde} /></ToolDialog> : null}
     </>
   );
 }

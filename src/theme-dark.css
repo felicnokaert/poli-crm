@@ -677,6 +677,9 @@
 :root[data-theme="dark"] .people-form { background: #1c1c1f; }
 :root[data-theme="dark"] .ms-kpi { background: #1c1c1f; }
 :root[data-theme="dark"] .ms-share-track { background: #26262a; }
+:root[data-theme="dark"] .stock-fila-acciones .icon-button:hover:not(:disabled) { background: #26262a; }
+:root[data-theme="dark"] .clasif-prod .icon-button:hover:not(:disabled) { background: #26262a; }
+:root[data-theme="dark"] .stock-fila-acciones .stock-tacho:hover:not(:disabled) { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1566,6 +1569,9 @@
   :root:not([data-theme="light"]) .people-form { background: #1c1c1f; }
   :root:not([data-theme="light"]) .ms-kpi { background: #1c1c1f; }
   :root:not([data-theme="light"]) .ms-share-track { background: #26262a; }
+  :root:not([data-theme="light"]) .stock-fila-acciones .icon-button:hover:not(:disabled) { background: #26262a; }
+  :root:not([data-theme="light"]) .clasif-prod .icon-button:hover:not(:disabled) { background: #26262a; }
+  :root:not([data-theme="light"]) .stock-fila-acciones .stock-tacho:hover:not(:disabled) { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
+import { CountPhotoButton, StockPhotoButton } from "./StockPhotoTools.jsx";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { useUbicaciones } from "./hooks/useUbicaciones.js";
 import { useConfirm } from "./ConfirmDialog.jsx";
@@ -50,7 +51,7 @@ function Tilde({ value, onChange, label }) {
   );
 }
 
-export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", skuConfig = null, kits = new Map(), familias = [], editor = null, getFirma = null, persona = "" }) {
+export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", skuConfig = null, kits = new Map(), familias = [], editor = null, getFirma = null, persona = "", photo = null }) {
   const propio = useSkuConfig(skuConfig ? null : supabase);
   const { config, setConfig, error } = skuConfig || propio;
   const [abierto, setAbierto] = useState("");
@@ -275,7 +276,7 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
                   <Fragment key={sku}>
                   <tr className={clasificado(fila) ? "ok" : ""}>
                     <td><input type="checkbox" checked={marcados.has(sku)} aria-label={`Marcar ${sku}`} onChange={(e) => marcar(sku, e.target.checked)} /></td>
-                    <td className="clasif-prod"><strong>{row.sku}</strong><span>{row.name && row.name !== row.sku ? row.name : ""}</span></td>
+                    <td className="clasif-prod"><strong>{row.sku}</strong><span>{row.name && row.name !== row.sku ? row.name : ""}</span>{photo ? <span className="stock-panel-fotos"><StockPhotoButton compact supabase={supabase} sku={row.sku} name={row.name} who={photo.who} email={photo.email} canUpload={photo.canUpload} /><CountPhotoButton sku={row.sku} name={row.name} label="🔢 Contar" /></span> : null}</td>
                     <td className="clasif-fam">
                       <select value={fila.familia || ""} onChange={(e) => cambiar(row, { familia: e.target.value })} aria-label={`Familia de ${sku}`}>
                         <option value="">{row.familyCatalogo || row.family ? `${row.familyCatalogo || row.family} (catálogo)` : "—"}</option>

@@ -4,6 +4,7 @@
 //    sufijos típicos ("PM490_foto", "PM490 (1)", "PM490-frente").
 // 2) Por nombre: las palabras del archivo contra las del producto, solo si hay un único candidato claro.
 // Todo lo que no es exacto queda para confirmar a mano. Puro: no lee la base.
+import { isUnreviewedPhoto } from './stock-photos.mjs';
 
 export const IMAGE_EXT = /\.(jpe?g|png|webp|gif|avif)$/i;
 
@@ -32,7 +33,8 @@ export function skuKeys(name) {
 export function photoState(product, photoRow) {
   if (String(product?.photo_path || '').trim()) return 'propia';
   if (!photoRow) return null;
-  return String(photoRow.approved_by || '').toLowerCase().startsWith('claude') ? 'sin-revisar' : 'aprobada';
+  // 6/12: también quedan «sin revisar» las sacadas desde Stock («subida desde Stock por …»).
+  return isUnreviewedPhoto(photoRow.approved_by) ? 'sin-revisar' : 'aprobada';
 }
 
 export function matchPhotos(files = [], { products = [], variants = [], photos = [] } = {}) {

@@ -5892,3 +5892,14 @@ main .recibos-bandeja .billetes-btn, .billetes-btn { min-width: 48px; width: 48p
 .pdfed-bg-done { margin: 0; color: var(--color-text-muted); }
 .pdfed-bg .pdfed-props-row .primary, .pdfed-bg .pdfed-props-row .secondary { min-height: 44px; }
 .pdfed-bg input[type="range"] { width: 100%; min-height: 44px; padding: 0; }
+
+/* Celular (6/12, pulido): lo que se toca mide 44 px (antes 36-40). */
+@media (max-width: 760px) {
+  main select, main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]) { min-height: 44px; box-sizing: border-box; }
+  main a.secondary, main a.primary, main button:not(.link-button):not(.icon-button):not(.day-mode-candidate-label):not(.task-check) { min-height: 44px; }
+  .segmented > button, .ml-tabs > button, .section-tabs > button { min-height: 44px; }
+  .quote-top { align-items: stretch; }
+  .quote-top-actions { display: grid; grid-template-columns: 1fr; gap: 8px; width: 100%; }
+  .quote-top-actions > button { width: 100%; justify-content: center; }
+}
+main small { font-size: max(12px, 0.8em); }

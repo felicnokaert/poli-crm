@@ -60,7 +60,7 @@ export function TestCleanupPanel({ data, setData, session }) {
   );
 }
 
-export function Profile({ data, setData, session }) {
+export function Profile({ data, setData, session, onCustomizeMenu = null }) {
   const [name, setName] = useState(data.profileName || "");
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
@@ -121,6 +121,20 @@ export function Profile({ data, setData, session }) {
           </div>
         </form>
       </section>
+      {onCustomizeMenu && (
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <span className="eyebrow">Tu vista</span>
+              <h2>Mi menú</h2>
+            </div>
+          </div>
+          <p className="muted">Ocultá las pantallas y pestañas que no usás para trabajar más tranquilo. Es solo para vos: no cambia permisos ni lo que ven los demás, y vale en la compu y en el celular.</p>
+          <div className="modal-actions">
+            <button type="button" className="primary" onClick={onCustomizeMenu}>Personalizar menú</button>
+          </div>
+        </section>
+      )}
       <section className="panel">
         <div className="panel-head">
           <div>

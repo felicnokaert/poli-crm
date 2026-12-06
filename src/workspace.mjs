@@ -3,6 +3,14 @@ import { mergeBlocks } from './do-not-contact.mjs';
 import { mergeOutbox } from './mail-sequence.mjs';
 import { mergeAcademiaMl } from './academia-ml.mjs';
 
+// «Mi menú» (src/menu-hidden.mjs): gana el cambio más reciente; a igual fecha, el de este navegador.
+// Va acá (sin importar menu-hidden) para no sumar los permisos a quien solo junta espacios de trabajo (servidor).
+export function mergeMenuHidden(local, remote) {
+  if (!local) return remote;
+  if (!remote) return local;
+  return String(local.updatedAt || '') >= String(remote.updatedAt || '') ? local : remote;
+}
+
 const EMPTY_STATE = { clients: [], interactions: [], tasks: [], inbox: [], opportunities: [], sales: [], boardLists: [], boardCards: [], salesGoals: [], businessUnits: [], deletedRecordIds: {}, dismissedInboxEventIds: [], ignoredWhatsAppContacts: [], planChecks: {}, commercialMasterVersion: '', historyResetVersion: '', tasksClosedThrough: '', primaryChannel: 'general', profileName: '', mergeLogs: [], duplicateReviewDecisions: [], prospects: [], prospectSearches: [], researchJobs: [] };
 const RECORD_COLLECTIONS = ['clients', 'interactions', 'tasks', 'opportunities', 'sales', 'boardLists', 'boardCards', 'salesGoals', 'businessUnits', 'prospects', 'prospectSearches', 'researchJobs'];
 const OBSOLETE_PREVIEW_TYPES = new Set(['unread_preview', 'unread_notice', 'verified_unread_preview']);
@@ -179,6 +187,8 @@ export function mergeWorkspaceState(local = EMPTY_STATE, remote = EMPTY_STATE) {
     ...(local.notificationPrefs || remote.notificationPrefs ? { notificationPrefs: local.notificationPrefs || remote.notificationPrefs } : {}),
     // Poliplast App: orden y tarjetas ocultas del Inicio de cada uno; gana el cambio más reciente.
     ...(local.homeLayout || remote.homeLayout ? { homeLayout: String(local.homeLayout?.updatedAt || '') >= String(remote.homeLayout?.updatedAt || '') ? local.homeLayout || remote.homeLayout : remote.homeLayout } : {}),
+    // 06/12: «Mi menú» (pantallas y pestañas que cada uno oculta para sí); gana el cambio más reciente (compu y celular).
+    ...(local.menuHidden || remote.menuHidden ? { menuHidden: mergeMenuHidden(local.menuHidden, remote.menuHidden) } : {}),
     mergeLogs: mergeRecords(local.mergeLogs, remote.mergeLogs),
     duplicateReviewDecisions: mergeRecords(local.duplicateReviewDecisions, remote.duplicateReviewDecisions),
     // Huellas de los archivos de prospectos ya importados (regla 7.3: avisar si se sube el mismo).

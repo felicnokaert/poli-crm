@@ -438,9 +438,9 @@ export const SCREEN_HELP = {
   },
   profile: {
     name: 'Perfil', guide: 'perfil',
-    que: 'Tus datos y tu contraseña.',
-    para: 'Tener tu cuenta en orden.',
-    como: ['Revisá tus datos.', 'Cambiá la contraseña (mínimo 8 caracteres).'],
+    que: 'Tus datos, tu contraseña y «Mi menú» (qué pantallas y pestañas ves).',
+    para: 'Tener tu cuenta en orden y un menú con solo lo que usás.',
+    como: ['Revisá tus datos.', 'Cambiá la contraseña (mínimo 8 caracteres).', 'En «Mi menú» → «Personalizar menú» ocultá lo que no usás (es solo tu vista; «Mostrar todo» lo vuelve a poner).'],
     quien: 'Todos.',
     datos: 'Tu cuenta.',
   },

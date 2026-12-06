@@ -8,7 +8,7 @@
 // perfil en app_user_roles, tablas vacías) y /api/* responde {} — NUNCA sale nada a internet.
 //
 // Uso: node scripts/qa-perfiles.mjs [--perfiles=admin,comercial] [--tamanos=pc,cel] [--temas=claro,oscuro]
-//        [--sin-pestanas] [--capturas=/ruta] [--rapido]
+//        [--sin-pestanas] [--capturas=/ruta] [--rapido] [--con-portero]
 // Sale con código 1 si hubo error de JavaScript (pageerror, console.error de la app o «Algo falló en la app»).
 import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
@@ -154,7 +154,10 @@ async function runPass(browser, key, size, theme) {
   const profile = PROFILES[key];
   const session = sessionFor(profile);
   const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, colorScheme: theme, deviceScaleFactor: 1, isMobile: size.name === 'cel', hasTouch: size.name === 'cel' });
-  await context.addInitScript(([storageKey, value, demo, owner]) => { try { localStorage.setItem(storageKey, value); localStorage.setItem('poliplast-tour-done', '1'); if (demo) { localStorage.setItem('poliplast-sales-copilot-v1', demo); localStorage.setItem('poliplast-sales-copilot-v1-owner', owner); } } catch { /* sin almacenamiento */ } }, [`sb-${REF}-auth-token`, JSON.stringify(session), demoState ? JSON.stringify(demoState) : '', session.user.id]);
+  // 06/12: la cuenta de expedición ya eligió quién es (si no, todas las pantallas quedan en «¿Quién sos?»). Para probar
+  // esa pantalla: --con-portero.
+  const who = key === 'expedicion' && !args['con-portero'] ? JSON.stringify({ who: 'Marcos', deposit: 'Villa Domínico' }) : '';
+  await context.addInitScript(([storageKey, value, demo, owner, expWho]) => { try { localStorage.setItem(storageKey, value); localStorage.setItem('poliplast-tour-done', '1'); if (expWho) localStorage.setItem('poliplast-app-expedicion', expWho); if (demo) { localStorage.setItem('poliplast-sales-copilot-v1', demo); localStorage.setItem('poliplast-sales-copilot-v1-owner', owner); } } catch { /* sin almacenamiento */ } }, [`sb-${REF}-auth-token`, JSON.stringify(session), demoState ? JSON.stringify(demoState) : '', session.user.id, who]);
   await setupRoutes(context, profile, session);
   const base = { profile: key, size: size.name, theme: theme === 'dark' ? 'oscuro' : 'claro' };
   const ctx = { problems: [], base };
@@ -201,6 +204,18 @@ async function runPass(browser, key, size, theme) {
     }
     if (size.name === 'cel') await page.keyboard.press('Escape').catch(() => {});
     return ids;
+  }
+  // --mi-menu: abre «Personalizar menú» (06/12), saca una captura y lo cierra.
+  if (args['mi-menu'] && key !== 'expedicion') {
+    try {
+      if (size.name === 'cel') { await openMenu(); await page.locator('.mobile-sheet-customize').click({ timeout: 4000 }); } else await page.locator('.nav-customize').first().click({ timeout: 4000 });
+      await page.locator('.menu-custom-name').first().click({ timeout: 3000 }).catch(() => {});
+      await page.waitForTimeout(400);
+      await inspect(page, 'Mi menú', ctx);
+      if (shots) await page.screenshot({ path: join(shots, `${key}-${size.name}-${theme === 'dark' ? 'oscuro-' : ''}mi-menu.png`) }).catch(() => {});
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(250);
+    } catch (error) { ctx.problems.push({ ...base, screen: 'Mi menú', kind: 'nav', msg: `no se pudo abrir «Personalizar menú»: ${error.message.split('\n')[0].slice(0, 100)}` }); }
   }
   const entries = await menuIds();
   // En celular los ids no están en el DOM de la lista: se recuperan por orden contra la barra de abajo + etiqueta.

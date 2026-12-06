@@ -74,6 +74,7 @@ test('Costos a mano ya no es pestaña de Stock y Tambores y máquinas no se repi
   assert.ok(!mods('gerencia').includes('tambores'), 'Gerencia ya lo ve en su tablero');
   for (const id of ['expedicion', 'deposito']) assert.ok(mods(id).includes('tambores'), id);
   const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
-  assert.match(app, /id === "tambores" && accessAllows\(previewAccess, "gerencia"\)/, 'los administradores tampoco lo ven en Stock');
+  // 06/12 (Felipe: «en modo administrador quiero ver absolutamente todo»): Gerencia no lo repite, el administrador sí lo ve.
+  assert.match(app, /id === "tambores" && previewAccess\.role !== "admin" && accessAllows\(previewAccess, "gerencia"\)/, 'Gerencia no lo repite; el administrador sí lo ve');
   assert.match(app, /<GerenciaStock supabase=\{supabase\} sinPlata/);
 });

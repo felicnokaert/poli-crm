@@ -136,7 +136,11 @@ import { useClientHealth } from "./hooks/useClientHealth.js";
 import { contabiliumView, contactRequirementError, ensureReferencedClients, materialize } from "./contabilium-clients.mjs";
 import { arToday } from "./ar-date.mjs";
 import { useClientActions } from "./hooks/useClientActions";
-import { AppSidebar, NAV_GROUPS, NAV_ITEMS, PROFILE_GROUP, SECTION_TABS, sectionOf } from "./AppSidebar.jsx";
+import { AppSidebar, MOSTRADOR_ITEM, NAV_GROUPS, NAV_ITEMS, PROFILE_GROUP, RRHH_ITEM, SECTION_TABS, sectionOf } from "./AppSidebar.jsx";
+import { hiddenSet, menuChoices, showAll, toggleHidden } from "./menu-hidden.mjs";
+import { withRrhh } from "./rrhh-nav.mjs";
+import { withMostrador } from "./mostrador-nav.mjs";
+import MenuCustomizer from "./MenuCustomizer.jsx";
 import { SectionTabs } from "./SectionTabs.jsx";
 import { ScreenHelp, currentTabKey } from "./ScreenHelp.jsx";
 import { helpModuleFor } from "./screen-help.mjs";
@@ -292,7 +296,15 @@ export default function App() {
   // Lo que se ve: el administrador puede «ver como» un rol o una persona; el resto ve lo suyo (rol + cambios).
   // 04/12 (Felipe: «Comisiones únicamente en Gerencia, en su tablero»): Gerencia → Ventas → Comisiones.
   const comisionesAllowed = useComisionesAccess(onlineConfigured && session ? supabase : null, signedEmail, myAccess.role || "");
-  const previewAccess = useMemo(() => (isAdminUser ? accessFor(previewRole) : myAccess), [isAdminUser, previewRole, team, myAccess, roleStore.changes, ownerTools]);
+  const previewAccessBase = useMemo(() => (isAdminUser ? accessFor(previewRole) : myAccess), [isAdminUser, previewRole, team, myAccess, roleStore.changes, ownerTools]);
+  // 06/12 (Felipe): «Mi menú». Lo que cada uno oculta para sí (data.menuHidden) se aplica a su propia vista; mirando
+  // «como» otro perfil no cuenta (se ve lo que ve ese perfil).
+  const ownView = !isAdminUser || previewRole === "admin";
+  const menuHiddenIds = useMemo(() => (ownView && signedEmail.toLowerCase() !== "expedicion@grupopoliplast.com.ar" ? hiddenSet(data.menuHidden) : new Set()), [ownView, data.menuHidden, signedEmail]);
+  const previewAccess = useMemo(() => (menuHiddenIds.size ? { ...previewAccessBase, menuHidden: menuHiddenIds } : previewAccessBase), [previewAccessBase, menuHiddenIds]);
+  const [menuCustomOpen, setMenuCustomOpen] = useState(false);
+  const toggleMenuHidden = useCallback((key) => setData((current) => ({ ...current, menuHidden: toggleHidden(current.menuHidden, key) })), []);
+  const showWholeMenu = useCallback(() => setData((current) => ({ ...current, menuHidden: showAll() })), []);
   // Inicio adaptable: una tarjeta aparece si la persona ve su módulo y el rol que se está mirando también.
   // 02/12: «entregas-parciales» es el submódulo de Entregas (la tarjeta de pendientes viejos de Inicio).
   // 03/12 (Felipe): «Tambores y máquinas» es una pestaña de Stock (no del Inicio). La ven Expedición, depósito, Gerencia y
@@ -333,7 +345,9 @@ export default function App() {
   // 06/12: Poli en vivo lee solo lo que la persona ve en el menú (src/assistant-live.mjs); el servidor vuelve a filtrar.
   const liveAccess = useMemo(() => ({ email: signedEmail, fullName: data.profileName || "", userId: session?.user?.id || null, role: previewAccess?.role || (isAdminUser ? "admin" : ""), allows: (module) => (module === "recibos" ? cobrosCompleto : allowsHomeModule(module)) }), [signedEmail, data.profileName, session?.user?.id, previewAccess?.role, isAdminUser, cobrosCompleto, allowsHomeModule]);
   const veSoloCajas = !cobrosCompleto && !isAdminUser && tieneSoloCajas(misCajas);
-  const viewAllowed = (id) => (id === "tambores" && accessAllows(previewAccess, "gerencia") ? false : id === "rrhh" ? veRrhh : id === "mostrador" ? veMostrador : id === "fichero" ? false : id === "recibos" ? cobrosCompleto || veSoloCajas : canSeeModule(signedEmail, deniedModules, id) && accessAllows(previewAccess, id));
+  // 06/12 (Felipe: «en modo administrador quiero ver absolutamente todo»): Tambores y máquinas se esconde a Gerencia (lo
+  // tiene en su tablero) pero no al administrador.
+  const viewAllowed = (id) => (id === "tambores" && previewAccess.role !== "admin" && accessAllows(previewAccess, "gerencia") ? false : id === "rrhh" ? veRrhh : id === "mostrador" ? veMostrador : id === "fichero" ? false : id === "recibos" ? cobrosCompleto || veSoloCajas : canSeeModule(signedEmail, deniedModules, id) && accessAllows(previewAccess, id));
   // 05/12: Cobros → Clientes / Resumen tienen un acceso a su «hermana» (Facturación → Saldos, Gerencia → Tesorería).
   // abrirDesdeCobros(destino, true) solo pregunta si la persona puede ir; sin el segundo argumento, navega.
   const abrirDesdeCobros = (destino, soloConsulta = false) => {
@@ -385,7 +399,13 @@ export default function App() {
     .map(([id, label, Icon]) => ({ id, label, Icon, onClick: () => setView(id) }));
   const viewAs = isAdminUser ? { value: previewRole, onChange: pickPreviewRole, options: [...ROLES.map((role) => [role.id, role.label]), ...(previewRole.startsWith("person:") ? [[previewRole, previewAccess.name || "Persona"]] : [])] } : null;
   const section = sectionOf(view);
-  const sectionTabs = section ? SECTION_TABS[section].filter(([id]) => viewAllowed(id)) : [];
+  // «Mi menú»: una pantalla que la persona ocultó tampoco aparece como pestaña de su sección (salvo la que está abierta).
+  const sectionTabs = section ? SECTION_TABS[section].filter(([id]) => viewAllowed(id) && (id === view || !menuHiddenIds.has(id))) : [];
+  const menuChoiceList = useMemo(() => menuChoices(withRrhh(withMostrador(NAV_GROUPS, veMostrador, MOSTRADOR_ITEM), veRrhh, RRHH_ITEM), {
+    allowsView: viewAllowed,
+    allowsTab: (module, label) => accessAllows(previewAccessBase, module, label),
+    extra: Object.entries(SECTION_TABS).flatMap(([parent, tabs]) => tabs.filter(([id]) => id !== parent).map(([id, label]) => [parent, id, label])),
+  }), [menuCustomOpen, previewAccessBase, veMostrador, veRrhh, deniedModules]); // eslint-disable-line react-hooks/exhaustive-deps
   // 30/11: Base técnica vive dentro de Academia (pestaña «Fichas técnicas») y el Centro de mejoras dentro de
   // Productos (pestaña «Mejoras»); los enlaces viejos llevan ahí.
   useEffect(() => {
@@ -441,6 +461,8 @@ export default function App() {
   // pantallas y parecía trabado. Ahora solo lo pide la cuenta real de expedición; un administrador que mira «como»
   // Expedición entra con su propio nombre (y puede elegir otro con «Cambiar»).
   const isExpeditionAccount = signedEmail.toLowerCase() === "expedicion@grupopoliplast.com.ar" || (!isAdminUser && myAccess.role === "expedicion");
+  // «Mi menú» no va en la cuenta compartida de expedición (lo que oculta uno se le ocultaría a todos) ni mirando otro perfil.
+  const canCustomizeMenu = ownView && !isExpeditionAccount;
   const [expeditionWhoSaved, setExpeditionWhoState] = useState(readExpeditionWho);
   const [choosingWho, setChoosingWho] = useState(false);
   const expeditionWho = expeditionWhoSaved || (isExpedition && !isExpeditionAccount && !choosingWho ? { who: logisticaMe || "Administrador", deposit: "Villa Domínico", preview: true } : null);
@@ -1056,7 +1078,10 @@ export default function App() {
         mostrador={veMostrador}
         cajas={veSoloCajas}
         mlQuestionCount={mlQuestionCount}
+        menuHidden={canCustomizeMenu ? data.menuHidden : null}
+        onCustomizeMenu={canCustomizeMenu ? () => setMenuCustomOpen(true) : null}
       />
+      <MenuCustomizer open={menuCustomOpen} onClose={() => setMenuCustomOpen(false)} choices={menuChoiceList} value={data.menuHidden} onToggle={toggleMenuHidden} onShowAll={showWholeMenu} isAdmin={isAdminUser} />
 
       <main id="contenido" tabIndex={-1}>
         <AppTopbar
@@ -1442,7 +1467,7 @@ export default function App() {
         )}
         {view === "profile" && (
           <Suspense fallback={<Splash text="Cargando perfil…" />}>
-            <Profile data={data} setData={setData} session={session} />
+            <Profile data={data} setData={setData} session={session} onCustomizeMenu={canCustomizeMenu ? () => setMenuCustomOpen(true) : null} />
           </Suspense>
         )}
         {view === "settings" && (

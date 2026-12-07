@@ -65,7 +65,7 @@ test('Asistente por rol: pestañas y listas de módulos en el contexto', () => {
   assert.ok(!as('comercial', { denied: new Set(['mercadolibre.preguntas']) }).includes('DÓNDE · preguntas de ML'));
   // Pestaña oculta de fábrica sumada a mano a un comercial.
   assert.ok(as('comercial', { granted: new Set(['gerencia', 'gerencia.ventas']) }).includes('DÓNDE · ventas por vendedor'));
-  // Sin perfil (ve todo el menú): las pestañas ocultas de fábrica no, el resto sí.
-  assert.deepEqual(as(null), ['MÉTRICAS · cobranzas', 'DÓNDE · cheques', 'LIBRE']);
+  // 7/12: sin perfil (cuenta que se registró sola) no recibe nada de ningún módulo hasta que le asignen uno.
+  assert.deepEqual(as(null), ['LIBRE']);
   assert.equal(scopeAllowsPart({ admin: true }, 'gerencia.ventas'), true);
 });

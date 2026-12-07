@@ -146,7 +146,7 @@ import { SectionTabs } from "./SectionTabs.jsx";
 import { ScreenHelp, currentTabKey } from "./ScreenHelp.jsx";
 import { helpModuleFor } from "./screen-help.mjs";
 import { FUTURE_MODULES, PREVIEW_ROLE_KEY, ROLES } from "./poliplast-app-plan.mjs";
-import { accessAllows, ficheroPermitido } from "./team-access.mjs";
+import { PENDING_ROLE, accessAllows, ficheroPermitido } from "./team-access.mjs";
 import { CLIENTS_TABS, MAP_TABS, RADAR_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { useMyAccess, useTeamStore } from "./team-store.js";
 import { useRrhhAccess } from "./rrhh-data.js";
@@ -283,7 +283,9 @@ export default function App() {
   const myAccessRaw = useMyAccess({ online: Boolean(onlineConfigured && session), supabase, email: signedEmail });
   // 03/12 (sin candados): Felipe (owner) ve siempre lo que antes era «solo Felipe»; al resto se le tilda (OWNER_KEYS).
   const ownerTools = ownsFelipeTools(signedEmail, onlineConfigured);
-  const myAccess = useMemo(() => ({ ...myAccessRaw, roleChanges: roleStore.changes, owner: ownerTools }), [myAccessRaw, roleStore.changes, ownerTools]);
+  // 7/12: ya leída la base, una cuenta sin perfil (se registró sola) queda «pendiente» hasta que un administrador le asigne uno.
+  const accountPending = Boolean(onlineConfigured && session && myAccessRaw.loaded && !myAccessRaw.role && !isChannelAdmin(signedEmail));
+  const myAccess = useMemo(() => ({ ...myAccessRaw, ...(accountPending ? { role: PENDING_ROLE } : {}), roleChanges: roleStore.changes, owner: ownerTools }), [myAccessRaw, accountPending, roleStore.changes, ownerTools]);
   // 30/11: el perfil «Administrador» (Equipo y cuentas) también es administrador en toda la app.
   noteMyRole(signedEmail, myAccess.role);
   const isAdminUser = !onlineConfigured || isChannelAdmin(signedEmail);
@@ -467,7 +469,7 @@ export default function App() {
   const canCustomizeMenu = ownView && !isExpeditionAccount;
   const [expeditionWhoSaved, setExpeditionWhoState] = useState(readExpeditionWho);
   const [choosingWho, setChoosingWho] = useState(false);
-  // 7/12 (Felipe): la cuenta de Mar del Plata (expedicion2@) arranca como Braian en Mar del Plata sin preguntar; «Cambiar»
+  // 7/12 (Felipe): la cuenta de Braian (Mar del Plata; antes expedicion2@) arranca como Braian en Mar del Plata sin preguntar; «Cambiar»
   // deja elegir otro. La de Villa Domínico (la usan 5) sigue preguntando «¿quién sos?».
   const expeditionDefault = isExpeditionAccount && !choosingWho ? defaultExpeditionWho(signedEmail) : null;
   const expeditionWho = expeditionWhoSaved || expeditionDefault || (isExpedition && !isExpeditionAccount && !choosingWho ? { who: logisticaMe || "Administrador", deposit: "Villa Domínico", preview: true } : null);
@@ -1470,6 +1472,9 @@ export default function App() {
               {shownMapTab === "prospectos" && <MapaCobertura key="prospectos" modo="prospectos" prospects={data.prospects || []} clients={[]} onSetClientType={setClientType} onApplyLocations={applyClientLocations} userEmail={session?.user?.email} />}
             </Suspense>
           </>
+        )}
+        {view === "profile" && accountPending && (
+          <p className="form-notice" role="status"><b>Tu cuenta está creada.</b> Falta que un administrador (Felipe) te asigne un perfil; mientras tanto solo ves tu Perfil. Avisale y volvé a entrar.</p>
         )}
         {view === "profile" && (
           <Suspense fallback={<Splash text="Cargando perfil…" />}>

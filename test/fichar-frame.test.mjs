@@ -21,10 +21,10 @@ test('Fichar: el marco pide cámara y ubicación y los encabezados dejan solo es
   assert.match(headers, /camera=\(self \\"https:\/\/poli-entregas\.vercel\.app\\" \\"https:\/\/poliplast2026\.github\.io\\"\)/);
 });
 
-test('Fichar: la cuenta de Mar del Plata (expedicion2@) no lo trae de fábrica; la de Villa Domínico sí', () => {
+test('Fichar: la cuenta de Braian (Mar del Plata) no lo trae de fábrica; la de Villa Domínico sí', () => {
   assert.equal(accessAllows({ role: 'expedicion', email: 'expedicion@grupopoliplast.com.ar' }, 'fichar'), true);
-  assert.equal(accessAllows({ role: 'expedicion', email: 'expedicion2@grupopoliplast.com.ar' }, 'fichar'), false);
-  assert.equal(accessAllows({ role: 'expedicion', email: 'expedicion2@grupopoliplast.com.ar', overrides: { fichar: true } }, 'fichar'), true);
+  assert.equal(accessAllows({ role: 'expedicion', email: 'braian@grupopoliplast.com.ar' }, 'fichar'), false);
+  assert.equal(accessAllows({ role: 'expedicion', email: 'braian@grupopoliplast.com.ar', overrides: { fichar: true } }, 'fichar'), true);
 });
 
 test('Fichar: la dirección le avisa al fichero que está adentro de la app y en qué tema', async () => {

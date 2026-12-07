@@ -118,16 +118,20 @@ function Marcar({ persona, onListo, onVolver }) {
   );
 }
 
-function Registro({ depositos, depositoInicial, onListo, onVolver }) {
+function Registro({ depositos, planilla = [], depositoInicial, onListo, onVolver }) {
   const videoRef = useRef(null);
-  const [form, setForm] = useState({ nombre: "", pin: "", pin2: "", consentimiento: false, deposito: depositoInicial || depositos[0] || "" });
+  // 7/12: quien ya fichaba en la planilla vieja elige su nombre (así queda unido a su historial); si no está, lo escribe.
+  const [form, setForm] = useState({ usuarioId: "", nombre: "", pin: "", pin2: "", consentimiento: false, deposito: depositoInicial || depositos[0] || "" });
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const guia = useGuia(videoRef, true, Boolean(busy));
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
   const enviar = async (event) => {
     event.preventDefault();
-    if (String(form.nombre).trim().split(/\s+/).length < 2) { setError("Poné nombre y apellido."); return; }
+    if (planilla.length && form.usuarioId === "") { setError("Elegí tu nombre de la lista (o «No estoy en la lista»)."); return; }
+    if (form.usuarioId === "nuevo" || !planilla.length) {
+      if (String(form.nombre).trim().split(/\s+/).length < 2) { setError("Poné nombre y apellido."); return; }
+    }
     if (!/^\d{4}$/.test(form.pin)) { setError("El PIN tiene que ser de 4 números."); return; }
     if (form.pin !== form.pin2) { setError("Los dos PIN no son iguales."); return; }
     if (!form.consentimiento) { setError("Para registrarte tenés que aceptar el uso del rostro."); return; }
@@ -136,7 +140,7 @@ function Registro({ depositos, depositoInicial, onListo, onVolver }) {
       setBusy("Mirá a la cámara…");
       const rostro = await leerCara(videoRef.current, { veces: 5, intentos: 20 });
       setBusy("Guardando…");
-      const r = await llamar({ op: "registrar", nombre: form.nombre, pin: form.pin, consentimiento: true, rostro, deposito: form.deposito });
+      const r = await llamar({ op: "registrar", usuarioId: form.usuarioId && form.usuarioId !== "nuevo" ? form.usuarioId : "", nombre: form.nombre, pin: form.pin, consentimiento: true, rostro, deposito: form.deposito });
       onListo(`Listo, ${r.persona.nombre}: ya estás registrado. Elegí tu nombre para fichar.`);
     } catch (e) { setError(e.message); setBusy(""); }
   };
@@ -145,7 +149,16 @@ function Registro({ depositos, depositoInicial, onListo, onVolver }) {
       <button type="button" className="ghost fichar-volver" onClick={onVolver}>← Volver a la lista</button>
       <h3>Registrarme</h3>
       <p className="muted small">Una sola vez. Si ya te registraste, volvé y elegí tu nombre.</p>
-      <label>Nombre y apellido<input value={form.nombre} onChange={set("nombre")} maxLength={60} autoComplete="name" /></label>
+      {planilla.length > 0 && (
+        <label>¿Quién sos?
+          <select value={form.usuarioId} onChange={set("usuarioId")}>
+            <option value="">Elegí tu nombre…</option>
+            {planilla.map((p) => <option key={p.usuarioId} value={p.usuarioId}>{p.nombre}</option>)}
+            <option value="nuevo">No estoy en la lista</option>
+          </select>
+        </label>
+      )}
+      {(!planilla.length || form.usuarioId === "nuevo") && <label>Nombre y apellido<input value={form.nombre} onChange={set("nombre")} maxLength={60} autoComplete="name" /></label>}
       <div className="fichar-dos">
         <label>PIN de 4 números<input type="password" inputMode="numeric" maxLength={4} value={form.pin} onChange={(e) => setForm((f) => ({ ...f, pin: e.target.value.replace(/\D/g, "").slice(0, 4) }))} /></label>
         <label>Repetí el PIN<input type="password" inputMode="numeric" maxLength={4} value={form.pin2} onChange={(e) => setForm((f) => ({ ...f, pin2: e.target.value.replace(/\D/g, "").slice(0, 4) }))} /></label>
@@ -224,13 +237,14 @@ function Reconocer({ onPersona }) {
 export default function FicharApp({ deposito = "" }) {
   const [personas, setPersonas] = useState(null);
   const [depositos, setDepositos] = useState([]);
+  const [planilla, setPlanilla] = useState([]);
   const [error, setError] = useState("");
   const [buscar, setBuscar] = useState("");
   const [paso, setPaso] = useState({ tipo: "lista" });
   const [aviso, setAviso] = useState("");
   const [verLista, setVerLista] = useState(false);
   const elegir = useCallback((p) => { setVerLista(false); setPaso({ tipo: "marcar", persona: p }); }, []);
-  const cargar = useCallback(() => llamar({ op: "personas" }).then((r) => { setPersonas(r.personas || []); setDepositos(r.depositos || []); setError(""); }).catch((e) => { setError(e.message); setPersonas([]); }), []);
+  const cargar = useCallback(() => llamar({ op: "personas" }).then((r) => { setPersonas(r.personas || []); setPlanilla(r.planilla || []); setDepositos(r.depositos || []); setError(""); }).catch((e) => { setError(e.message); setPersonas([]); }), []);
   useEffect(() => { cargar(); }, [cargar]);
   useEffect(() => { if (!aviso) return undefined; const t = setTimeout(() => setAviso(""), 6000); return () => clearTimeout(t); }, [aviso]);
   const lista = useMemo(() => filtrarPersonas(personas || [], buscar, deposito), [personas, buscar, deposito]);
@@ -242,7 +256,7 @@ export default function FicharApp({ deposito = "" }) {
       <Ubicacion />
       {aviso && <p className="fichar-ok" role="status">{aviso}</p>}
       {paso.tipo === "marcar" ? <Marcar persona={paso.persona} onListo={listo} onVolver={() => setPaso({ tipo: "lista" })} />
-        : paso.tipo === "registro" ? <Registro depositos={depositos} depositoInicial={deposito} onListo={listo} onVolver={() => setPaso({ tipo: "lista" })} />
+        : paso.tipo === "registro" ? <Registro depositos={depositos} planilla={planilla} depositoInicial={deposito} onListo={listo} onVolver={() => setPaso({ tipo: "lista" })} />
           : (
             <div className="fichar-card">
               {personas?.length > 0 && (

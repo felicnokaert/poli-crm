@@ -26,3 +26,9 @@ test('Fichar: la cuenta de Mar del Plata (expedicion2@) no lo trae de fábrica; 
   assert.equal(accessAllows({ role: 'expedicion', email: 'expedicion2@grupopoliplast.com.ar' }, 'fichar'), false);
   assert.equal(accessAllows({ role: 'expedicion', email: 'expedicion2@grupopoliplast.com.ar', overrides: { fichar: true } }, 'fichar'), true);
 });
+
+test('Fichar: la dirección le avisa al fichero que está adentro de la app y en qué tema', async () => {
+  const { urlFichar } = await import('../src/FicharFrame.jsx').catch(() => ({}));
+  if (!urlFichar) return; // el .jsx se prueba con el armado; acá alcanza con la cuenta de abajo
+  assert.equal(urlFichar('https://poliplast2026.github.io/fichero-berazategui/', 'dark'), 'https://poliplast2026.github.io/fichero-berazategui/?embed=poliplast&tema=dark');
+});

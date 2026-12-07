@@ -140,3 +140,15 @@ test('duplicadosFichero: la misma persona con dos usuarios (aunque cambie el ord
   assert.equal(d[0].ultima, '2026-12-07T11:00:00Z');
   assert.deepEqual(duplicadosFichero([]), []);
 });
+
+test('usuariosCompartidos: un mismo usuario con nombres de personas distintas (caso U005 de agosto)', async () => {
+  const { usuariosCompartidos } = await import('../src/fichero.mjs');
+  const filas = [
+    { usuario_id: 'U005', nombre: 'Jeremías Raris' },
+    { usuario_id: 'U005', nombre: 'Jeremias Raris' },
+    { usuario_id: 'U005', nombre: 'Marcos Giaimo' },
+    { usuario_id: 'U003', nombre: 'Neyen Lanata' },
+  ];
+  assert.deepEqual(usuariosCompartidos(filas), [{ id: 'U005', nombres: ['Jeremías Raris', 'Marcos Giaimo'] }]);
+  assert.deepEqual(usuariosCompartidos([]), []);
+});

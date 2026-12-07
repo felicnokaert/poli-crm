@@ -10,7 +10,7 @@ import { readPages } from "./read-pages.mjs";
 import { useFeriados } from "./rrhh-data.js";
 import { MESES as MESES_CAL, diasDelMes, moverMes } from "./rrhh-calendario.mjs";
 import { DATA_SECTION_KEY } from "./IntegrationsStatus.jsx";
-import { FICHERO_PLANILLA_URL, REGLAS_FICHERO, avisosTexto, contextoRrhh, duplicadosFichero, lugarTexto, reglasLimpias, reporteDia, resumenMes, tableroFichero, textoHoras } from "./fichero.mjs";
+import { FICHERO_PLANILLA_URL, REGLAS_FICHERO, avisosTexto, contextoRrhh, duplicadosFichero, usuariosCompartidos, lugarTexto, reglasLimpias, reporteDia, resumenMes, tableroFichero, textoHoras } from "./fichero.mjs";
 
 const ESTADO = { adentro: ["Adentro", "ok"], almuerzo: ["Almuerzo", "warn"], "se-fue": ["Se fue", ""], "sin-fichar": ["Sin fichar hoy", "muted"] };
 const fechaCorta = (f) => { const [, m, d] = String(f).split("-"); return `${d}/${m}`; };
@@ -124,6 +124,7 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null, esAdmi
   useEffect(() => { const t = setInterval(() => { leer(); }, 120000); return () => clearInterval(t); }, [leer]);
 
   const duplicados = useMemo(() => duplicadosFichero(filas || []), [filas]);
+  const compartidos = useMemo(() => usuariosCompartidos(filas || []), [filas]);
   const tablero = useMemo(() => tableroFichero(filas || [], { hoy: arToday(), ahora, reglas }), [filas, ahora, reglas]);
   const hoyAr = arToday();
   const reporte = useMemo(() => reporteDia(filas || [], hoyAr, reglas, { cerrado: new Date(ahora - 3 * 3600000).toISOString().slice(11, 16) >= reglas.salida, rrhh }), [filas, hoyAr, reglas, ahora, rrhh]);
@@ -161,6 +162,11 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null, esAdmi
         </div>
         {sinConfigurar || sinPermiso ? (esFelipe ? <PasosConexion motivo={sinPermiso ? "info@ todavía no puede abrir la planilla" : ""} /> : <p className="form-notice small">Todavía no está conectado a la planilla del fichero: lo configura Felipe. Mientras tanto se ve lo último copiado.</p>) : null}
         {error && !sinConfigurar && !sinPermiso ? <p className="form-notice small">{error}</p> : null}
+        {compartidos.length > 0 && (
+          <p className="form-notice small" role="alert">
+            <b>Un usuario con varias personas:</b> {compartidos.map((c) => `${c.id} (${c.nombres.join(", ")})`).join(" · ")}. Sus horas se mezclan: cada persona tiene que fichar con su propio usuario. Pedile al chat del fichero que lo corrija.
+          </p>
+        )}
         {duplicados.length > 0 && (
           <p className="form-notice small" role="alert">
             <b>Registrado dos veces:</b> {duplicados.map((d) => `${d.nombre} (${d.ids.join(" y ")})`).join(" · ")}. Sus fichadas quedan partidas y puede parecer que faltó: pedile al chat del fichero que junte los dos usuarios y que esa persona use «Ya me registré antes» en el otro equipo.

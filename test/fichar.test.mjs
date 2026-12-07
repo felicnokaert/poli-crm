@@ -70,3 +70,24 @@ test('servidor: sin el módulo no deja fichar y nunca devuelve la cara ni el PIN
   assert.equal(ok.status, 200);
   assert.deepEqual(Object.keys(ok.body.personas[0]).sort(), ['deposito', 'id', 'nombre']);
 });
+
+test('reconocer por la cara: solo si es claramente una persona', async () => {
+  const { identificarCara } = await import('../lib/fichar.mjs');
+  const a = { id: 'a', rostro: cara(0.1) };
+  const b = { id: 'b', rostro: cara(0.5) };
+  const casiA = cara(0.1).map((x, i) => (i === 0 ? x + 0.3 : x));
+  assert.equal(identificarCara([a, b], casiA).p.id, 'a');
+  assert.equal(identificarCara([a, b], cara(0.9)), null, 'nadie parecido');
+  const gemelo = { id: 'c', rostro: cara(0.1).map((x, i) => (i === 0 ? x + 0.6 : x)) };
+  assert.equal(identificarCara([a, gemelo], casiA), null, 'dos muy parecidas: no adivina');
+});
+
+test('óvalo: pide acercarse, alejarse o centrar', async () => {
+  const { guiaCara } = await import('../src/fichar.mjs');
+  const en = (x, y, w) => guiaCara({ box: { x, y, width: w, height: w * 1.2 }, ancho: 640, alto: 480 });
+  assert.equal(guiaCara(null).ok, false);
+  assert.match(en(300, 200, 60).texto, /Acercate/);
+  assert.match(en(80, 0, 560).texto, /Alejate/);
+  assert.match(en(20, 150, 200).texto, /Centrá/);
+  assert.equal(en(220, 110, 200).ok, true);
+});

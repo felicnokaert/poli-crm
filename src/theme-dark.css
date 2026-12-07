@@ -695,6 +695,9 @@
 :root[data-theme="dark"] .fichar-pasos li.hecho { background: #26262a; }
 :root[data-theme="dark"] .fichar-ok { background: #26262a; }
 :root[data-theme="dark"] .fichar-error { background: #26262a; }
+:root[data-theme="dark"] .fichar-ubicacion { background: #1c1c1f; }
+:root[data-theme="dark"] .fichar-ubicacion.ok { background: #26262a; }
+:root[data-theme="dark"] .fichar-ubicacion.mal { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -906,6 +909,9 @@
 :root[data-theme="dark"] .fichar-pasos li.hecho { color: #b4b5b9; }
 :root[data-theme="dark"] .fichar-ok { color: #b4b5b9; }
 :root[data-theme="dark"] .fichar-error { color: #b4b5b9; }
+:root[data-theme="dark"] .fichar-guia.ok { color: #b4b5b9; }
+:root[data-theme="dark"] .fichar-ubicacion.ok { color: #b4b5b9; }
+:root[data-theme="dark"] .fichar-ubicacion.mal { color: #b4b5b9; }
 :root[data-theme="dark"] body, :root[data-theme="dark"] .login-shell { background: #121214; }
 :root[data-theme="dark"] .commercial-guidance, :root[data-theme="dark"] .prospect-glass::before { background: #1c1c1f; }
 :root[data-theme="dark"] .segmented { background: #2a2a2e; }
@@ -1611,6 +1617,9 @@
   :root:not([data-theme="light"]) .fichar-pasos li.hecho { background: #26262a; }
   :root:not([data-theme="light"]) .fichar-ok { background: #26262a; }
   :root:not([data-theme="light"]) .fichar-error { background: #26262a; }
+  :root:not([data-theme="light"]) .fichar-ubicacion { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .fichar-ubicacion.ok { background: #26262a; }
+  :root:not([data-theme="light"]) .fichar-ubicacion.mal { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }
@@ -1822,6 +1831,9 @@
   :root:not([data-theme="light"]) .fichar-pasos li.hecho { color: #b4b5b9; }
   :root:not([data-theme="light"]) .fichar-ok { color: #b4b5b9; }
   :root:not([data-theme="light"]) .fichar-error { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .fichar-guia.ok { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .fichar-ubicacion.ok { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .fichar-ubicacion.mal { color: #b4b5b9; }
   :root:not([data-theme="light"]) body, :root:not([data-theme="light"]) .login-shell { background: #121214; }
   :root:not([data-theme="light"]) .commercial-guidance, :root:not([data-theme="light"]) .prospect-glass::before { background: #1c1c1f; }
   :root:not([data-theme="light"]) .segmented { background: #2a2a2e; }

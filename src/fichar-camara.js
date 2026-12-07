@@ -1,6 +1,8 @@
 // 7/12: cámara, cara y ubicación para Depósito → Fichar. La librería de caras (@vladmandic/face-api) y sus modelos
 // (public/face-models, ~7 MB) se bajan recién al abrir Fichar. Solo se manda al servidor el promedio de 3 lecturas de la
 // cara (128 números); nunca una foto.
+import { guiaCara } from "./fichar.mjs";
+
 let cargando = null;
 
 export function cargarCaras() {
@@ -31,27 +33,42 @@ export async function abrirCamara(video) {
 
 const espera = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
-/** Promedio de `veces` lecturas de la cara. Tira un error con texto claro si no ve una cara. */
-export async function leerCara(video, { veces = 3, intentos = 12 } = {}) {
+/** Una lectura: la cara MÁS GRANDE del cuadro (si hay alguien atrás, no cuenta). null si no hay cara. */
+export async function mirarCara(video, { conDescriptor = true } = {}) {
   const faceapi = await cargarCaras();
+  if (!video?.videoWidth) return null;
   const opciones = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 });
-  const lecturas = [];
-  for (let i = 0; i < intentos && lecturas.length < veces; i += 1) {
-    const r = await faceapi.detectSingleFace(video, opciones).withFaceLandmarks().withFaceDescriptor();
-    if (r?.descriptor) lecturas.push(Array.from(r.descriptor));
-    await espera(180);
-  }
-  if (lecturas.length < veces) throw new Error("No veo bien tu cara. Mirá de frente a la cámara, con buena luz y sin anteojos de sol.");
-  return lecturas[0].map((_, i) => lecturas.reduce((sum, l) => sum + l[i], 0) / lecturas.length);
+  const caras = conDescriptor
+    ? await faceapi.detectAllFaces(video, opciones).withFaceLandmarks().withFaceDescriptors()
+    : (await faceapi.detectAllFaces(video, opciones)).map((detection) => ({ detection }));
+  if (!caras.length) return null;
+  const area = (c) => c.detection.box.width * c.detection.box.height;
+  const mayor = caras.sort((a, b) => area(b) - area(a))[0];
+  const { x, y, width, height } = mayor.detection.box;
+  return { box: { x, y, width, height }, ancho: video.videoWidth, alto: video.videoHeight, descriptor: mayor.descriptor ? Array.from(mayor.descriptor) : null };
 }
 
+/** Promedio de `veces` lecturas de la cara centrada. Tira un error con texto claro si no la ve bien. */
+export async function leerCara(video, { veces = 3, intentos = 14 } = {}) {
+  const lecturas = [];
+  let ultimoAviso = "";
+  for (let i = 0; i < intentos && lecturas.length < veces; i += 1) {
+    const cara = await mirarCara(video);
+    const aviso = guiaCara(cara);
+    if (aviso.ok && cara.descriptor) lecturas.push(cara.descriptor);
+    else ultimoAviso = aviso.texto;
+    await espera(160);
+  }
+  if (lecturas.length < veces) throw new Error(ultimoAviso && ultimoAviso !== "Listo, quedate quieto" ? `${ultimoAviso} y probá de nuevo.` : "No veo bien tu cara. Mirá de frente a la cámara, con buena luz.");
+  return lecturas[0].map((_, i) => lecturas.reduce((sum, l) => sum + l[i], 0) / lecturas.length);
+}
 /** Ubicación precisa: hasta 3 lecturas, se queda con la de menor margen. */
 export async function leerUbicacion({ intentos = 3, alcanza = 30 } = {}) {
   if (!navigator.geolocation) throw new Error("Este navegador no deja leer la ubicación.");
   let mejor = null;
   for (let i = 0; i < intentos; i += 1) {
     const pos = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 })).catch((error) => {
-      if (error?.code === 1) throw new Error("La ubicación está bloqueada. Permitila en el navegador para poder fichar.");
+      if (error?.code === 1) throw new Error("La ubicación está bloqueada. Permitila en el navegador (el candado o los 3 puntitos de arriba → Permisos → Ubicación) para poder fichar.");
       return null;
     });
     if (pos && (!mejor || pos.coords.accuracy < mejor.precision)) mejor = { lat: pos.coords.latitude, lon: pos.coords.longitude, precision: pos.coords.accuracy };

@@ -18,3 +18,16 @@ export function filtrarPersonas(personas = [], texto = '', deposito = '') {
     .filter((p) => buscadas.every((w) => sinAcento(p.nombre).includes(w)))
     .sort((a, b) => (deposito ? Number(b.deposito === deposito) - Number(a.deposito === deposito) : 0) || a.nombre.localeCompare(b.nombre, 'es'));
 }
+
+/** Guía para el óvalo: la cara tiene que estar al centro y de buen tamaño. cara = { box, ancho, alto } o null. */
+export function guiaCara(cara) {
+  if (!cara?.box || !cara.ancho) return { ok: false, texto: 'Poné tu cara dentro del óvalo' };
+  const { x, y, width, height } = cara.box;
+  const cx = (x + width / 2) / cara.ancho;
+  const cy = (y + height / 2) / cara.alto;
+  const tam = width / cara.ancho;
+  if (tam < 0.22) return { ok: false, texto: 'Acercate un poco' };
+  if (tam > 0.75) return { ok: false, texto: 'Alejate un poco' };
+  if (Math.abs(cx - 0.5) > 0.16 || Math.abs(cy - 0.47) > 0.2) return { ok: false, texto: 'Centrá la cara en el óvalo' };
+  return { ok: true, texto: 'Listo, quedate quieto' };
+}

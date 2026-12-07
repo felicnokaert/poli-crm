@@ -12,7 +12,7 @@ Hola. El fichero ahora también se usa **adentro de Poliplast App** (Depósito �
 
 **Estilo de Poliplast App:**
 - Letra **DM Sans** (Google Fonts), números con `font-variant-numeric: tabular-nums`.
-- Rojo de marca `#ed1c24` (acento, no para todo). Texto `#3d3e40`, texto secundario `#6b6c70`, bordes `#d9e2dd`.
+- Rojo de marca `#ed1c24` (acento, no para todo). **El relleno de un botón con texto blanco encima va en `#d11920`** (contraste 5,4:1, AA); `#ed1c24` con blanco da 4,4:1 y no llega. El resto de los usos del rojo quedan igual. Texto `#3d3e40`, texto secundario `#6b6c70`, bordes `#d9e2dd`.
 - Tarjeta blanca (`#fff`; oscuro `#1c1c1f`), borde de 1 px, radio 10 px, sombra suave, ancho máximo 420 px centrada.
 - Botones de 48 px de alto (se usan con guantes y en el celular), radio 10 px, texto en negrita.
 - Los 4 botones de marcar **no** en verde/naranja/celeste/rojo fuertes: un botón principal grande con la acción que corresponde ahora (por ejemplo «Marcar entrada» si todavía no marcó, «Vuelta de almorzar» si salió a almorzar), en rojo de marca; los otros, secundarios (blanco con borde). Así no se toca el equivocado.
@@ -22,4 +22,4 @@ Hola. El fichero ahora también se usa **adentro de Poliplast App** (Depósito �
 
 **No cambiar:** dónde guarda (la hoja «Fichajes»), el PIN, la cara, la ubicación, los nombres de los movimientos ni el link (Poliplast App apunta a esa dirección).
 
-Cuando lo publiques, avisá: se prueba adentro de Poliplast App en claro y en oscuro.
+Cuando lo publiques, avisá: se prueba adentro de Poliplast App en claro y en oscuro, junto con la cámara y la ubicación (el marco de la app ya tiene `allow="camera; geolocation"`).

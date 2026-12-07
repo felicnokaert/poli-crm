@@ -347,3 +347,18 @@ export function duplicadosFichero(filas = []) {
   }
   return [...porNombre.values()].filter((g) => g.ids.size > 1).map((g) => ({ nombre: g.nombre, ids: [...g.ids].sort(), ultima: g.ultima }));
 }
+
+/** 7/12: al revés que duplicadosFichero: UN usuario del fichero con nombres de personas distintas (pasó en agosto con
+ *  U005: varias personas fichando con el mismo usuario). Las horas de esas personas se mezclan. [{ id, nombres }]. */
+export function usuariosCompartidos(filas = []) {
+  const porId = new Map();
+  for (const f of filas || []) {
+    const id = String(f?.usuario_id || '');
+    const clave = palabras(f?.nombre).sort().join(' ');
+    if (!id || !clave) continue;
+    const g = porId.get(id) || new Map();
+    if (!g.has(clave)) g.set(clave, String(f.nombre).trim());
+    porId.set(id, g);
+  }
+  return [...porId.entries()].filter(([, nombres]) => nombres.size > 1).map(([id, nombres]) => ({ id, nombres: [...nombres.values()] }));
+}

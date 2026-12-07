@@ -6211,3 +6211,4 @@ main small { font-size: max(12px, 0.8em); }
 .fichar-frame-loading { margin: 0; }
 .fichar-frame-iframe { width: 100%; min-height: calc(100dvh - 220px); height: 760px; border: 1px solid var(--color-border, #e3e3e3); border-radius: 12px; background: #fff; }
 @media (max-width: 760px) { .fichar-frame-iframe { min-height: calc(100dvh - 190px); height: auto; } }
+.fichar-aviso { display: block; margin: 6px 0 0; max-width: 70ch; line-height: 1.45; }

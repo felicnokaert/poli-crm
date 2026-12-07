@@ -125,3 +125,18 @@ test('Rutina para todo el equipo: propósito propio y 3 piedras grandes, sin las
   assert.ok(screen.getByText(/Mío: Que cada cliente vuelva/));
   assert.equal(setPurpose({ blocks: [] }, '  hola   mundo ', 't').purpose, 'hola mundo');
 });
+
+test('duplicadosFichero: la misma persona con dos usuarios (aunque cambie el orden o los acentos)', async () => {
+  const { duplicadosFichero } = await import('../src/fichero.mjs');
+  const filas = [
+    { usuario_id: 'U003', nombre: 'Marcos Giaimo', at: '2026-12-01T11:00:00Z' },
+    { usuario_id: 'U009', nombre: 'giaimo marcos', at: '2026-12-07T11:00:00Z' },
+    { usuario_id: 'U005', nombre: 'Jeremías Raris', at: '2026-12-07T11:00:00Z' },
+    { usuario_id: 'U005', nombre: 'Jeremias Raris', at: '2026-12-06T11:00:00Z' },
+  ];
+  const d = duplicadosFichero(filas);
+  assert.equal(d.length, 1);
+  assert.deepEqual(d[0].ids, ['U003', 'U009']);
+  assert.equal(d[0].ultima, '2026-12-07T11:00:00Z');
+  assert.deepEqual(duplicadosFichero([]), []);
+});

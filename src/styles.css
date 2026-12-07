@@ -6279,3 +6279,8 @@ main small { font-size: max(12px, 0.8em); }
 .fichar-ubicacion { margin: 0; padding: 8px 12px; border-radius: 10px; background: #f4f4f5; font-size: 0.9rem; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .fichar-ubicacion.ok { background: #e8f5ee; color: #15703d; }
 .fichar-ubicacion.mal { background: #fdecea; color: #b42318; }
+
+/* 7/12: aviso de versión nueva (src/app-version.mjs). En el celular, arriba de la barra de abajo. */
+.version-toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 80; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); padding: 10px 12px 10px 16px; border-radius: 12px; background: #1f2a2e; color: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.25); font-size: var(--fs-sm); }
+.version-toast .primary { min-height: 36px; white-space: nowrap; }
+@media (max-width: 760px) { .version-toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } }

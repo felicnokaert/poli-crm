@@ -52,6 +52,7 @@ import { mlMensajesCron, mlReclamosAdmin, mlReclamosCron } from '../lib/ml-recla
 import { mlQuestionsAdmin } from '../lib/ml-questions.mjs';
 import { entregasApiHandler } from '../lib/entregas-api.mjs';
 import { mastinAdmin, mastinPublicHandler } from '../lib/mastin-remitos.mjs';
+import { ficharAdmin } from '../lib/fichar.mjs';
 import { bnaDollarHandler } from '../lib/bna-dollar.mjs';
 import { gmailAdmin, gmailAutoSendCron, gmailCallback } from '../lib/gmail-service.mjs';
 import { realtimeCron } from '../lib/ml-notifications.mjs';
@@ -232,6 +233,8 @@ export default async function handler(request, response) {
     // 7/12: Compras → Importación (solicitudes de importación, la planilla de Juan; lib/purchase-import.mjs).
     : action === 'compras-importacion' ? await purchaseImportAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     // 7/12: link de MAS TIN para Abigail (crear, cortar, ver estado; lib/mastin-remitos.mjs).
+    // 7/12: Depósito → Fichar propio (PIN, cara y ubicación; lib/fichar.mjs).
+    : action === 'fichar' ? await ficharAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'mastin' ? await mastinAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'company-days' ? await companyDaysAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'whatsapp-auto' ? await whatsappAutoAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })

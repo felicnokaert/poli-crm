@@ -291,11 +291,11 @@ export const SCREEN_HELP = {
   },
   fichar: {
     name: 'Fichar', guide: 'stock',
-    que: 'La pantalla de fichar del equipo (PIN y cara) adentro de la app: entrada, salida a almorzar, vuelta y salida.',
-    para: 'Que Expedición fiche sin salir a otra app.',
-    como: ['Elegí tu nombre y escribí tu PIN.', 'Mirá a la cámara para la verificación.', 'Tocá Entrada, Almuerzo, Vuelta o Salida.', 'Si la cámara o la ubicación no andan, «Volver a cargar» y aceptá el permiso.'],
+    que: 'El fichero del equipo, propio de la app: entrada, salida a almorzar, vuelta y salida, con PIN, cara y ubicación.',
+    para: 'Que el depósito fiche sin salir a otra app, en una compu o tablet compartida.',
+    como: ['Elegí tu nombre de la lista (la primera vez: «Es mi primera vez: registrarme»).', 'Escribí tu PIN y mirá a la cámara.', 'Tocá el botón rojo: es el movimiento que te toca ahora.', 'Al terminar vuelve a la lista para el próximo.'],
     quien: `La cuenta de Expedición. ${ADMINS} A otra persona se le tilda en «Qué ve».`,
-    datos: 'El fichero de siempre (la planilla del fichero). Las fichadas se ven en RRHH → Fichero.',
+    datos: 'Las fichadas van a RRHH → Fichero junto con las del fichero anterior. La cara se guarda como números (nunca fotos) y nadie la puede ver.',
   },
   expresos: {
     name: 'Expresos', guide: 'expresos',

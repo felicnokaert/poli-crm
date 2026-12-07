@@ -236,6 +236,8 @@ test('asistente: modo ml-pregunta usa su prompt, sin herramientas, y separa «Pa
   const http = async (url, init = {}) => {
     if (String(url).includes('anthropic')) { payload = JSON.parse(init.body); return json({ content: [{ type: 'text', text: 'Hola! Sí, rinde 1 kg/m².\nPara revisar: confirmá el espesor.' }], usage: {} }); }
     if (String(url).includes('/auth/v1/user')) return json({ id: 'u1', email: 'brenda@grupopoliplast.com.ar', email_confirmed_at: '2026-01-01' });
+    // 7/12: sin perfil asignado no recibiría nada del contexto; Brenda es comercial.
+    if (String(url).includes('app_user_roles')) return json([{ role: 'comercial' }]);
     return json([]);
   };
   const environment = { ANTHROPIC_API_KEY: 'k', SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 's', SUPABASE_ANON_KEY: 'a' };

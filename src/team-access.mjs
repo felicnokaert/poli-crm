@@ -5,7 +5,7 @@ import { demoTeam } from './demo-data.mjs';
 import { ADMIN_ONLY, MODULES, PAUSED_MODULES } from './module-access.mjs';
 import { QUE_VE_EXTRA, STANDALONE_KEYS, queVeInfo, savedTabKey } from './screen-tabs.mjs';
 import { MOSTRADOR_EMAILS } from './mostrador-nav.mjs';
-import { FICHAR_EMAILS, isExpedicionEmail } from './expedicion-accounts.mjs';
+import { FICHAR_EMAILS } from './expedicion-accounts.mjs';
 
 export const slug = (text = '') => String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 // Los submódulos que ya existían (Mercado Libre, Shopify) usan las mismas claves que module_access hoy.
@@ -49,6 +49,7 @@ export const EXPEDITION_ONLY = new Set(['conteo', 'dosificado']);
 // 7/12 (Felipe: «solo para ellos»): Depósito → Fichar es de la cuenta de Expedición. Los administradores lo ven (si no lo
 // quieren, «Mi menú»); a otra persona se le puede tildar en «Qué ve».
 export const FICHAR_ROLES = new Set(['expedicion']);
+export const PENDING_ROLE = 'pendiente';
 
 // Clave guardada de un módulo o submódulo (Mostrador guarda «sales.mostrador», que es lo que mira la base).
 export const permissionKey = (module, child = '') => (child ? childKey(module, child) : STANDALONE_KEYS[module] || module);
@@ -65,6 +66,9 @@ const hiddenByMe = (access, module, child) => {
 };
 
 export function accessAllows(access = {}, module, child = '') {
+  // 7/12 (Felipe: «Braian se registró solo y aparecía como administrador»): una cuenta nueva sin perfil asignado queda en
+  // espera: solo ve su Perfil hasta que un administrador le asigna uno (la base tampoco la deja leer la oficina).
+  if (access.role === PENDING_ROLE) return module === 'profile' && !child;
   if (hiddenByMe(access, module, child)) return false;
   const overrides = access.overrides || {};
   // 06/12: Mostrador (Vender → Mostrador). Los administradores lo ven siempre; el resto, con el tilde de «Qué ve»
@@ -81,7 +85,7 @@ export function accessAllows(access = {}, module, child = '') {
     if (access.role === 'admin') return true;
     if (access.role && roleHasChange(access.role, module, access.roleChanges)) return roleAllows(access.role, module, access.roleChanges);
     // La cuenta de Mar del Plata no (tiene su propio fichero en el depósito); sin mail (vista de un perfil), sí.
-    return FICHAR_ROLES.has(access.role) && (!access.email || FICHAR_EMAILS.includes(String(access.email).toLowerCase()) || !isExpedicionEmail(access.email));
+    return FICHAR_ROLES.has(access.role) && (!access.email || FICHAR_EMAILS.includes(String(access.email).toLowerCase()));
   }
   if (EXPEDITION_ONLY.has(module) && !child) {
     if (module in overrides) return Boolean(overrides[module]);

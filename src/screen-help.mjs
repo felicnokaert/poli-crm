@@ -288,6 +288,14 @@ export const SCREEN_HELP = {
     quien: `Expedición (su depósito), Jefe de depósito y Gerencia. ${ADMINS}`,
     datos: 'El conteo del depósito y la clasificación de Stock → Clasificar. Sin costos ni precios.',
   },
+  fichar: {
+    name: 'Fichar', guide: 'stock',
+    que: 'La pantalla de fichar del equipo (PIN y cara) adentro de la app: entrada, salida a almorzar, vuelta y salida.',
+    para: 'Que Expedición fiche sin salir a otra app.',
+    como: ['Elegí tu nombre y escribí tu PIN.', 'Mirá a la cámara para la verificación.', 'Tocá Entrada, Almuerzo, Vuelta o Salida.', 'Si la cámara o la ubicación no andan, «Volver a cargar» y aceptá el permiso.'],
+    quien: `La cuenta de Expedición. ${ADMINS} A otra persona se le tilda en «Qué ve».`,
+    datos: 'El fichero de siempre (la planilla del fichero). Las fichadas se ven en RRHH → Fichero.',
+  },
   expresos: {
     name: 'Expresos', guide: 'expresos',
     que: 'La ficha de cada expreso (sucursales con dirección y horario, contacto, teléfono, mail, web y notas) en dos grupos: los expresos de la empresa (los que usamos para despachar) y los expresos de clientes (los que usan nuestros clientes, cada uno una sola vez con los clientes que lo usan).',

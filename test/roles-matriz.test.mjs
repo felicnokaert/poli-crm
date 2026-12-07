@@ -18,7 +18,7 @@ const EXPECTED = {
   comercial: ['pdf', 'academy', 'clients', 'dashboard', 'entregas', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'radar', 'sales', 'settings', 'shopify', 'tasks'],
   administrativo: ['pdf', 'clients', 'compras', 'dashboard', 'entregas', 'facturacion', 'gastos', 'profile', 'recibos', 'settings', 'stock', 'tasks'],
   deposito: ['pdf', 'academy', 'conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'profile', 'settings', 'stock', 'tambores', 'tasks'], // 06/12: sin gerencia (QA: quedaba vacío desde que Reclamos salió de Gerencia); deposito3d: pestaña de Stock (ver deposito3d.test)
-  expedicion: ['conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'profile', 'tambores'], // 06/12: Tambores y máquinas en el menú
+  expedicion: ['conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'fichar', 'profile', 'tambores'], // 06/12: Tambores y máquinas en el menú; 07/12: Fichar
 };
 
 test('los roles de la matriz existen, en este orden', () => {

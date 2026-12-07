@@ -6236,3 +6236,6 @@ main small { font-size: max(12px, 0.8em); }
 .mastin-chip.tone-info { background: #e8f0fd; color: #1d4ed8; }
 .mastin-chip.tone-ok { background: #e8f5ee; color: #15703d; }
 .mastin-chip.tone-new { background: #d11920; color: #fff; }
+
+/* 7/12: vendedor de cada empresa en Clientes */
+.client-seller { display: block; }

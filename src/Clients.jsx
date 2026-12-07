@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useState } from "react";
+import { SIN_VENDEDOR, matchesSeller, sellerFilterOptions } from "./client-seller-index.mjs";
 import { MERGE_UNDO_DAYS, canUndoMerge, mergeUndoDaysLeft } from "./workspace.mjs";
 import { Search } from "lucide-react";
 import { formatDate } from "./utils.mjs";
@@ -13,13 +14,18 @@ import { Pager, usePaged } from "./Pager.jsx";
 import ClientPeople from "./ClientPeople.jsx";
 import { matchingPeople, peopleOf, personLabel } from "./client-people.mjs";
 
-function ClientsBase({ health = null, clients, query, onSaveClient = null, setQuery, onNewClient, onOpenClient, onMergeClients, mergeLogs = [], onUndoMerge, duplicateReviewDecisions = [], onMarkNotDuplicate, onPostponeDuplicate, searchInputRef }) {
+function ClientsBase({ health = null, sellers = null, clients, query, onSaveClient = null, setQuery, onNewClient, onOpenClient, onMergeClients, mergeLogs = [], onUndoMerge, duplicateReviewDecisions = [], onMarkNotDuplicate, onPostponeDuplicate, searchInputRef }) {
   const [family, setFamily] = useState("Todas");
   const [portfolio, setPortfolio] = useState("Todos");
   const [contact, setContact] = useState("Todos");
   const [review, setReview] = useState("Por validar");
   const [purchases, setPurchases] = useState("Todas");
   const [healthFilter, setHealthFilter] = useState("");
+  // 7/12 (Felipe): filtrar por vendedor («míos», de Brenda…) para que cada uno complete mails y teléfonos.
+  const [seller, setSeller] = useState("");
+  const sellerIndex = sellers?.index;
+  const sellerNames = sellers?.names || {};
+  const sellerChoices = useMemo(() => sellerFilterOptions(sellerIndex || new Map(), sellerNames), [sellerIndex, sellerNames]);
   const healthIndex = health?.index;
   const [showDuplicates, setShowDuplicates] = useState(false);
   const today = arToday();
@@ -45,6 +51,7 @@ function ClientsBase({ health = null, clients, query, onSaveClient = null, setQu
   const visible = clients.filter(
     (client) =>
       (!healthFilter || matchesHealth(healthIndex?.get(client.id), healthFilter)) &&
+      (!seller || matchesSeller(sellerIndex?.get(client.id) || [], seller)) &&
       (family === "Todas" || (canonicalFamily(client.family) || "Sin definir") === family) &&
       (portfolio === "Todos" ||
         (portfolio === "Activos"
@@ -82,7 +89,7 @@ function ClientsBase({ health = null, clients, query, onSaveClient = null, setQu
   );
   // Con un filtro de salud, el peor primero.
   if (healthFilter && healthFilter !== "sin") visible.sort((a, b) => (healthIndex?.get(a.id)?.score ?? 101) - (healthIndex?.get(b.id)?.score ?? 101));
-  const pager = usePaged(visible, 40, [query, family, portfolio, contact, review, purchases, healthFilter].join("|"));
+  const pager = usePaged(visible, 40, [query, family, portfolio, contact, review, purchases, healthFilter, seller].join("|"));
   const paged = pager.rows;
   const peopleCount = useMemo(() => clients.reduce((sum, client) => sum + peopleOf(client).length, 0), [clients]);
   // 3/12 (Felipe): las empresas sin mail ni teléfono se avisan para completarlas; no se bloquea nada.
@@ -115,6 +122,12 @@ function ClientsBase({ health = null, clients, query, onSaveClient = null, setQu
       </div>
       <div className="client-filters">
         {/* 1/12: cada filtro con su rótulo visible. */}
+        <label className="filter-field"><span>Vendedor</span>
+        <select value={seller} onChange={(e) => { setSeller(e.target.value); if (e.target.value) setReview("Todos"); }} disabled={sellers?.status !== "ready"} title={sellers?.status === "loading" ? "Leyendo quién le vende a cada uno…" : "El asignado en la ficha o quien más le facturó en Contabilium (24 meses)"}>
+          <option value="">Todos</option>
+          {sellerChoices.options.map((item) => <option key={item.id} value={item.id}>{item.label} · {item.count}</option>)}
+          <option value={SIN_VENDEDOR}>Sin vendedor · {sellerChoices.none}</option>
+        </select></label>
         <label className="filter-field"><span>Revisión</span>
         <select value={review} onChange={(e) => setReview(e.target.value)}>
           <option>Por validar</option>
@@ -297,6 +310,7 @@ function ClientsBase({ health = null, clients, query, onSaveClient = null, setQu
                           : people.length ? people.slice(0, 2).map(personLabel).join(" · ") + (people.length > 2 ? ` y ${people.length - 2} más` : "")
                             : client.phone || client.email || "Datos de contacto pendientes"}
                       </span>
+                      {sellerIndex?.get(client.id)?.length ? <small className="muted client-seller">Vendedor: {sellerIndex.get(client.id).map((id) => sellerNames[id] || `Vendedor ${id}`).join(" y ")}</small> : null}
                     </div>
                     <span>
                       {client.family}

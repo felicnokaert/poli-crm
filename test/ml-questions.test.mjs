@@ -28,7 +28,9 @@ function memoryStore({ pendingMissing = false, pending = [], accounts = [] } = {
         const id = path.match(/[?&]id=eq\.(\d+)/)?.[1];
         const seller = path.match(/seller_id=eq\.(\d+)/)?.[1];
         const before = path.match(/asked_at=lt\.([^&]+)/)?.[1];
-        return tables.ml_questions_pending.filter((row) => (!id || row.id === id) && (!seller || row.seller_id === seller) && (path.includes('status=eq.pendiente') ? row.status === 'pendiente' : true) && (!before || String(row.asked_at || '') < decodeURIComponent(before)));
+        const inList = path.match(/[?&]id=in\.\(([\d,]+)\)/)?.[1]?.split(',');
+        const via = path.match(/answered_via=eq\.([^&]+)/)?.[1];
+        return tables.ml_questions_pending.filter((row) => (!id || row.id === id) && (!inList || inList.includes(row.id)) && (!via || row.answered_via === via) && (!seller || row.seller_id === seller) && (path.includes('status=eq.pendiente') ? row.status === 'pendiente' : true) && (!before || String(row.asked_at || '') < decodeURIComponent(before)));
       }
       return tables[table] || [];
     },
@@ -353,4 +355,24 @@ test('6/12 pendingRow: sacada de la publicación o retenida = cerrada; aviso de 
   assert.equal(readOnlyNotice({ 1: { answer: false }, 2: { answer: true } }, { 1: 'POLIPLAST SRL' }).accounts[0], 'POLIPLAST SRL');
   assert.ok(isVeryOld('2026-09-29T00:00:00Z', Date.parse('2026-12-06T00:00:00Z')));
   assert.ok(!isVeryOld('2026-12-01T00:00:00Z', Date.parse('2026-12-06T00:00:00Z')));
+});
+
+test('«Ya está respondida»: la saca de la lista para todos y la sincronización no la vuelve a traer', async () => {
+  const store = memoryStore({ accounts: ACCOUNTS, pending: [{ id: '13666448096', seller_id: '111', item_id: 'MLA1', question: 'Después que se lija…', asked_at: '2026-09-29T00:25:12Z', status: 'pendiente' }] });
+  const http = async () => { throw new Error('no debería llamar a Mercado Libre'); };
+  const bad = await mlQuestionsAdmin({ body: { op: 'dismiss', questionId: 'x' } }, ENV, http, { authenticate: brenda, scope: comercial, store });
+  assert.equal(bad.status, 400);
+  const done = await mlQuestionsAdmin({ body: { op: 'dismiss', questionId: '13666448096' } }, ENV, http, { authenticate: brenda, scope: comercial, store, now: () => '2026-12-07T12:00:00Z' });
+  assert.equal(done.status, 200, JSON.stringify(done.body));
+  const row = store.tables.ml_questions_pending[0];
+  assert.equal(row.status, 'cerrada');
+  assert.equal(row.answered_via, 'a-mano');
+  assert.equal(row.answered_by_email, 'brenda@grupopoliplast.com.ar');
+  // Mercado Libre la sigue dando como UNANSWERED: no vuelve a pendiente.
+  const ml = async () => json({ total: 1, questions: [{ id: 13666448096, text: 'Después que se lija…', item_id: 'MLA1', status: 'UNANSWERED' }] });
+  const result = await syncPendingQuestions({ seller_id: '111' }, 'tok', { http: ml, store, now: () => '2026-12-07T13:00:00Z', recheckMax: 0 });
+  assert.equal(result.pending, 0);
+  assert.equal(store.tables.ml_questions_pending[0].status, 'cerrada');
+  assert.equal(await saveQuestionState({ id: 13666448096, text: 'Después que se lija…', status: 'UNANSWERED' }, '111', store), 'cerrada');
+  assert.equal(store.tables.ml_questions_pending[0].status, 'cerrada');
 });

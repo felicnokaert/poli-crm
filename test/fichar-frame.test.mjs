@@ -1,0 +1,22 @@
+// 7/12: Depósito → Fichar (la pantalla de fichar del equipo adentro de la app) es de Expedición y administradores.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { accessAllows } from '../src/team-access.mjs';
+
+test('Fichar: Expedición y administradores sí; el resto no, salvo que se lo tilden', () => {
+  assert.equal(accessAllows({ role: 'expedicion' }, 'fichar'), true);
+  assert.equal(accessAllows({ role: 'admin' }, 'fichar'), true);
+  for (const role of ['deposito', 'comercial', 'gerencia', 'jefe_ventas', 'administrativo']) assert.equal(accessAllows({ role }, 'fichar'), false, role);
+  assert.equal(accessAllows({ role: 'deposito', overrides: { fichar: true } }, 'fichar'), true);
+  assert.equal(accessAllows({ role: 'expedicion', overrides: { fichar: false } }, 'fichar'), false);
+});
+
+test('Fichar: el marco pide cámara y ubicación y los encabezados dejan solo ese origen', () => {
+  const frame = readFileSync('src/FicharFrame.jsx', 'utf8');
+  assert.match(frame, /allow="camera; geolocation"/);
+  const headers = readFileSync('vercel.json', 'utf8');
+  assert.match(headers, /frame-src 'self' https:\/\/poliplast2026\.github\.io/);
+  assert.match(headers, /geolocation=\(self \\"https:\/\/poliplast2026\.github\.io\\"\)/);
+  assert.match(headers, /camera=\(self \\"https:\/\/poli-entregas\.vercel\.app\\" \\"https:\/\/poliplast2026\.github\.io\\"\)/);
+});

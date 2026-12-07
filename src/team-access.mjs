@@ -20,7 +20,7 @@ export const childKey = (module, label) => {
 // 03/12: «tambores» y «fichero» también (antes iban por una lista fija en App.jsx y no figuraban en «Qué ve»).
 // 03/12 (Felipe: «sacá los candados»): Prospección también (antes «solo Felipe» por código).
 // 03/12: RADAR también (una cuenta sin perfil no lo ve; lo traen Gerencia, Jefe de ventas y Comercial).
-export const NEW_MODULES = new Set(['gerencia', 'etiquetas', 'conteo', 'dosificado', 'recibos', 'facturacion', 'compras', 'gastos', 'deposito3d', 'tambores', 'expresos', 'prospecting', 'radar', 'pdf', 'produccion']);
+export const NEW_MODULES = new Set(['gerencia', 'etiquetas', 'conteo', 'dosificado', 'recibos', 'facturacion', 'compras', 'gastos', 'deposito3d', 'tambores', 'fichar', 'expresos', 'prospecting', 'radar', 'pdf', 'produccion']);
 
 // 03/12 (Felipe: «no me pongas el candado; habilito el módulo según lo que le sirva a cada uno»): lo que antes era
 // «solo Felipe» ya no tiene candado: arranca OCULTO para todos (también para los otros administradores) y se habilita
@@ -45,6 +45,9 @@ export function ficheroPermitido(access = {}) {
 // depósito. A nadie más le sirven: no les aparecen salvo que se los tilden a mano. 06/12: los administradores sí los ven
 // (ven todo); el que no los quiere los oculta en «Mi menú». Los reportes de conteo quedan en Stock para quien esté habilitado y el jefe de depósito.
 export const EXPEDITION_ONLY = new Set(['conteo', 'dosificado']);
+// 7/12 (Felipe: «solo para ellos»): Depósito → Fichar es de la cuenta de Expedición. Los administradores lo ven (si no lo
+// quieren, «Mi menú»); a otra persona se le puede tildar en «Qué ve».
+export const FICHAR_ROLES = new Set(['expedicion']);
 
 // Clave guardada de un módulo o submódulo (Mostrador guarda «sales.mostrador», que es lo que mira la base).
 export const permissionKey = (module, child = '') => (child ? childKey(module, child) : STANDALONE_KEYS[module] || module);
@@ -71,6 +74,12 @@ export function accessAllows(access = {}, module, child = '') {
     const key = STANDALONE_KEYS[module];
     if (key in overrides) return Boolean(overrides[key]);
     return MOSTRADOR_EMAILS.has(String(access.email || '').toLowerCase());
+  }
+  if (module === 'fichar' && !child) {
+    if (module in overrides) return Boolean(overrides[module]);
+    if (access.role === 'admin') return true;
+    if (access.role && roleHasChange(access.role, module, access.roleChanges)) return roleAllows(access.role, module, access.roleChanges);
+    return FICHAR_ROLES.has(access.role);
   }
   if (EXPEDITION_ONLY.has(module) && !child) {
     if (module in overrides) return Boolean(overrides[module]);

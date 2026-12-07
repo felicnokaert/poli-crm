@@ -11,7 +11,7 @@ import { withMostrador } from "./mostrador-nav.mjs";
 import { withCajasNav } from "./cajas-acceso.mjs";
 import { badgeText } from "./ml-question-rules.mjs";
 import { applyMenuHidden, hiddenCount } from "./menu-hidden.mjs";
-import { Cylinder, SlidersHorizontal } from "lucide-react";
+import { Cylinder, Fingerprint, SlidersHorizontal } from "lucide-react";
 
 // 3/12: RRHH no está en NAV_GROUPS (no es un permiso por perfil: lo decide la base). Se suma con la prop «rrhh».
 export const RRHH_ITEM = ["rrhh", "RRHH", IdCard];
@@ -63,6 +63,8 @@ export const NAV_GROUPS = [
     // 06/12 (Felipe: «Expedición: todo lo que necesita en su menú»): quien no ve Stock (Expedición) tiene Tambores y
     // máquinas como entrada propia; quien ve Stock lo encuentra como pestaña de Stock (MENU_PARENT), igual que Conteo.
     ["tambores", "Tambores y máquinas", Cylinder],
+    // 7/12 (Felipe): la pantalla de fichar del equipo (PIN + cara) adentro de la app, para Expedición.
+    ["fichar", "Fichar", Fingerprint],
     // 07/12 (Felipe): Producción de carrozados (Imperpur) y aplicación de espuma: tablero, plan y políticas.
     // Va en Depósito (no un grupo nuevo: unificar antes que sumar). De fábrica: administradores y Gerencia.
     ["produccion", "Producción", Factory],

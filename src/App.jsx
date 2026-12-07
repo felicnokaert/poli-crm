@@ -44,6 +44,7 @@ const EntregasNativa = lazyNamed(() => import("./EntregasNativa"), "default", { 
 const TableroDeposito = lazyNamed(() => import("./EntregasNativa"), "TableroDeposito", { preload: false });
 const Expresos = lazyNamed(() => import("./Expresos.jsx"), "Expresos", { preload: false });
 const DosificadoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "DosificadoNativo", { preload: false });
+const FicharFrame = lazyNamed(() => import("./FicharFrame.jsx"), "FicharFrame", { preload: false });
 const ConteoNativo = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "ConteoNativo", { preload: false });
 const EtiquetasNativa = lazyNamed(() => import("./logistica/LogisticaNativo.jsx"), "EtiquetasNativa", { preload: false });
 // Único de los cinco named exports de Academy.jsx que se usa acá - los
@@ -216,7 +217,7 @@ function loadState() {
 }
 
 const VIEW_KEY = "poliplast-current-view";
-const SAVED_VIEWS = new Set(["dashboard", "conversations", "inbox", "tasks", "sales", "clients", "prospecting", "mercadolibre", "shopify", "mejoras", "productos", "radar", "academy", "quoter", "entregas", "map", "techdocs", "profile", "settings", "plan", "team", "avisos", "etiquetas", "conteo", "dosificado", "recibos", "facturacion", "compras", "gastos", "stock", "deposito3d", "gerencia", "tambores", "expresos", "fichero", "rrhh", "pdf", "mostrador", "produccion"]);
+const SAVED_VIEWS = new Set(["dashboard", "conversations", "inbox", "tasks", "sales", "clients", "prospecting", "mercadolibre", "shopify", "mejoras", "productos", "radar", "academy", "quoter", "entregas", "map", "techdocs", "profile", "settings", "plan", "team", "avisos", "etiquetas", "conteo", "dosificado", "recibos", "facturacion", "compras", "gastos", "stock", "deposito3d", "gerencia", "tambores", "fichar", "expresos", "fichero", "rrhh", "pdf", "mostrador", "produccion"]);
 function readSavedView() {
   try {
     // 07/12: un link compartido de Gerencia → Explorar («#explorar=…») abre esa pestaña con la vista.
@@ -1132,6 +1133,7 @@ export default function App() {
         {view === "dosificado" && <Suspense fallback={<Splash text="Cargando dosificado…" />}><DosificadoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "deposito3d" && <StockRedirect onGo={() => { try { sessionStorage.setItem("poliplast-stock-tab", "deposito3d"); } catch { /* sin almacenamiento */ } setView("stock"); }} />}
         {view === "expresos" && <Suspense fallback={<Splash text="Cargando expresos…" />}>{onlineConfigured && session ? <Expresos supabase={supabase} canEdit={!isExpedition && puedeEditarExpresos({ role: previewAccess.role, email: signedEmail })} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
+        {view === "fichar" && <Suspense fallback={<Splash text="Cargando el fichero…" />}><FicharFrame /></Suspense>}
         {view === "tambores" && <Suspense fallback={<Splash text="Cargando tambores…" />}>{onlineConfigured && session ? <GerenciaStock supabase={supabase} sinPlata deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
         {view === "conteo" && <Suspense fallback={<Splash text="Cargando conteo…" />}><ConteoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "etiquetas" && <Suspense fallback={<Splash text="Cargando etiquetas…" />}><EtiquetasNativa access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} email={signedEmail} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}

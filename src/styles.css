@@ -6201,3 +6201,13 @@ main small { font-size: max(12px, 0.8em); }
   .stock-fila-acciones .icon-button, .clasif-prod .icon-button { width: 40px; height: 40px; }
   .product-hub .ph-stock-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* 7/12: Depósito → Fichar (la pantalla de fichar del equipo adentro de la app). */
+.fichar-frame { display: grid; gap: 10px; }
+.fichar-frame-bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.fichar-frame-bar p { margin: 0; max-width: 60ch; }
+.fichar-frame-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.fichar-frame-actions a { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.fichar-frame-loading { margin: 0; }
+.fichar-frame-iframe { width: 100%; min-height: calc(100dvh - 220px); height: 760px; border: 1px solid var(--color-border, #e3e3e3); border-radius: 12px; background: #fff; }
+@media (max-width: 760px) { .fichar-frame-iframe { min-height: calc(100dvh - 190px); height: auto; } }

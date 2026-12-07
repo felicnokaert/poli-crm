@@ -3,6 +3,7 @@
 // (General y Penosil) y puede alternar entre ellos; Juan tiene el suyo
 // propio y no debería ver ni poder elegir los de nadie más. A medida que se
 // sumen más comerciales con su propio número, se agregan acá.
+import { isExpedicionEmail } from './expedicion-accounts.mjs';
 const USER_CHANNELS = {
   // Penosil se sacó de la cuenta de Felipe a propósito (04/09/2026): va a
   // vivir en su propia cuenta (info@grupopoliplast.com.ar) para no mezclar
@@ -40,7 +41,7 @@ const roleAdmins = new Set();
 export function noteMyRole(email, role) {
   const who = String(email || '').trim().toLowerCase();
   if (!who) return;
-  if (role === 'admin' && who.endsWith('@grupopoliplast.com.ar') && who !== 'expedicion@grupopoliplast.com.ar') roleAdmins.add(who);
+  if (role === 'admin' && who.endsWith('@grupopoliplast.com.ar') && !isExpedicionEmail(who)) roleAdmins.add(who);
   else roleAdmins.delete(who);
 }
 export function isChannelAdmin(email) {

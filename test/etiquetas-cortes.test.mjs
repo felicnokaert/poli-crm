@@ -24,8 +24,10 @@ test('Cortes: cerrado al pasar su franja o cuando se escaneó todo', () => {
   assert.equal(r.tarjetas[0].estado, 'cerrado'); // todo escaneado
   assert.equal(r.tarjetas[0].completo, true);
   const r2 = cortesPorLlegada([], [8, 10, 12], ar('10:05'), [{ id: 'P', date_created: ar('07:00').toISOString(), lines: [] }], new Map());
-  assert.deepEqual([r2.tarjetas[0].estado, r2.tarjetas[0].pendientes], ['cerrado', 1]); // pasó la franja con 1 sin escanear
+  // pasó la franja con 1 sin escanear: 7/12 (Felipe) esa etiqueta pasa al corte abierto (10:00) y el de las 8 lo avisa.
+  assert.deepEqual([r2.tarjetas[0].estado, r2.tarjetas[0].pendientes, r2.tarjetas[0].pasaron], ['cerrado', 0, 1]);
   assert.equal(r2.tarjetas[1].estado, 'preparacion');
+  assert.deepEqual([r2.tarjetas[1].pendientes, r2.tarjetas[1].arrastradas], [1, 1]);
 });
 
 test('Cortes (Diego 30/11): lo que llega entre el corte de las 12 y la Flex es el «último tramo» y sale hoy; después, mañana', async () => {

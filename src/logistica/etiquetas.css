@@ -160,6 +160,9 @@
 .etq-tc-prox{opacity:.75}
 .etq-tc-pend{margin-top:8px;font-size:13px;font-weight:700;color:#1f9d55}
 .etq-tc-pend.mal{color:#b45309}
+/* 7/12: lo que pasa de un corte cerrado al siguiente abierto */
+.etq-tc-arrastre{margin-top:6px;font-size:12px;line-height:1.35;color:#6b6c70}
+.etq-tc-arrastre.mal{color:#b45309;font-weight:700}
 .etq-equipo{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
 .etq-equipo th{text-align:left;font-size:12px;color:#5c5d60;font-weight:600;padding:6px 4px;border-bottom:1px solid #e5e5e5}
 .etq-equipo td{padding:8px 4px;border-bottom:1px solid #f0f0f0;vertical-align:middle}

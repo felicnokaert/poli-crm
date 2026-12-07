@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { isExpedicionEmail } from "../expedicion-accounts.mjs";
 
 // ¿Puede ver Gerencia → Comisiones? (3/12) felipe@, juan@, david@, el perfil Gerencia y los lectores de RRHH. Nunca
 // comerciales. La base decide (rpc comisiones_acceso); sin la función (migración sin aplicar) cuentan los tres mails.
@@ -11,7 +12,7 @@ export function useComisionesAccess(supabase, email = "", role = "") {
   const [allowed, setAllowed] = useState(initial);
   useEffect(() => {
     setAllowed(initial);
-    if (!supabase || !mail || mail === "expedicion@grupopoliplast.com.ar") return undefined;
+    if (!supabase || !mail || isExpedicionEmail(mail)) return undefined;
     let alive = true;
     (async () => {
       try {

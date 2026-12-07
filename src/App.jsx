@@ -187,6 +187,7 @@ import { AppTopbar } from "./AppTopbar.jsx";
 import { AssistantButton } from "./AssistantButton.jsx";
 import { entriesFromNote } from "./contact-memory.mjs";
 import { addToMemory } from "./contact-memory-data.js";
+import { defaultExpeditionWho, isExpedicionEmail } from "./expedicion-accounts.mjs";
 
 // "Registrar conversación" solo tiene sentido donde se sigue a un cliente
 // puntual, no en todos los módulos.
@@ -301,7 +302,7 @@ export default function App() {
   // 06/12 (Felipe): «Mi menú». Lo que cada uno oculta para sí (data.menuHidden) se aplica a su propia vista; mirando
   // «como» otro perfil no cuenta (se ve lo que ve ese perfil).
   const ownView = !isAdminUser || previewRole === "admin";
-  const menuHiddenIds = useMemo(() => (ownView && signedEmail.toLowerCase() !== "expedicion@grupopoliplast.com.ar" ? hiddenSet(data.menuHidden) : new Set()), [ownView, data.menuHidden, signedEmail]);
+  const menuHiddenIds = useMemo(() => (ownView && !isExpedicionEmail(signedEmail) ? hiddenSet(data.menuHidden) : new Set()), [ownView, data.menuHidden, signedEmail]);
   const previewAccess = useMemo(() => (menuHiddenIds.size ? { ...previewAccessBase, menuHidden: menuHiddenIds } : previewAccessBase), [previewAccessBase, menuHiddenIds]);
   const [menuCustomOpen, setMenuCustomOpen] = useState(false);
   const toggleMenuHidden = useCallback((key) => setData((current) => ({ ...current, menuHidden: toggleHidden(current.menuHidden, key) })), []);
@@ -341,7 +342,7 @@ export default function App() {
   const veMostrador = accessAllows({ email: isAdminUser ? "" : signedEmail, ...previewAccess }, "mostrador");
   // 06/12 (Felipe: «las cajas las ve quien esté habilitado»): quien tiene cajas asignadas (recibos.caja_accesos) sin Cobros
   // completo ve una entrada «Cajas» = Cobros con solo Cajas, Salidas, Cierre y Planilla (src/cajas-acceso.mjs).
-  const misCajas = useMisCajas(onlineConfigured && session && signedEmail.toLowerCase() !== "expedicion@grupopoliplast.com.ar" ? supabase : null, signedEmail);
+  const misCajas = useMisCajas(onlineConfigured && session && !isExpedicionEmail(signedEmail) ? supabase : null, signedEmail);
   const cobrosCompleto = canSeeModule(signedEmail, deniedModules, "recibos") && accessAllows(previewAccess, "recibos");
   // 06/12: Poli en vivo lee solo lo que la persona ve en el menú (src/assistant-live.mjs); el servidor vuelve a filtrar.
   const liveAccess = useMemo(() => ({ email: signedEmail, fullName: data.profileName || "", userId: session?.user?.id || null, role: previewAccess?.role || (isAdminUser ? "admin" : ""), allows: (module) => (module === "recibos" ? cobrosCompleto : allowsHomeModule(module)) }), [signedEmail, data.profileName, session?.user?.id, previewAccess?.role, isAdminUser, cobrosCompleto, allowsHomeModule]);
@@ -443,7 +444,7 @@ export default function App() {
     const local = String(signedEmail || "").split("@")[0].replace(/[._-]+/g, " ").trim();
     return local ? local.replace(/\b\w/g, (c) => c.toUpperCase()) : "";
   }, [session?.user?.user_metadata?.full_name, signedEmail]);
-  const isExpedition = previewAccess.role === "expedicion" || signedEmail.toLowerCase() === "expedicion@grupopoliplast.com.ar";
+  const isExpedition = previewAccess.role === "expedicion" || isExpedicionEmail(signedEmail);
   // 3/12 (Felipe): la cartera se alimenta sola de Contabilium (clientes_compras), sin importar CSV. Nunca borra ni pisa
   // lo comercial; las diferencias fiscales se revisan en Empresas → Directorio e importar.
   // 3/12 (ajuste): NO se copian al espacio de trabajo; Empresas muestra la unión de la cartera + los de Contabilium
@@ -461,12 +462,15 @@ export default function App() {
   // 02/12 (Felipe: «al poner Ver como Expedición no nos deja cambiar a otro módulo»): el «¿Quién sos?» tapaba TODAS las
   // pantallas y parecía trabado. Ahora solo lo pide la cuenta real de expedición; un administrador que mira «como»
   // Expedición entra con su propio nombre (y puede elegir otro con «Cambiar»).
-  const isExpeditionAccount = signedEmail.toLowerCase() === "expedicion@grupopoliplast.com.ar" || (!isAdminUser && myAccess.role === "expedicion");
+  const isExpeditionAccount = isExpedicionEmail(signedEmail) || (!isAdminUser && myAccess.role === "expedicion");
   // «Mi menú» no va en la cuenta compartida de expedición (lo que oculta uno se le ocultaría a todos) ni mirando otro perfil.
   const canCustomizeMenu = ownView && !isExpeditionAccount;
   const [expeditionWhoSaved, setExpeditionWhoState] = useState(readExpeditionWho);
   const [choosingWho, setChoosingWho] = useState(false);
-  const expeditionWho = expeditionWhoSaved || (isExpedition && !isExpeditionAccount && !choosingWho ? { who: logisticaMe || "Administrador", deposit: "Villa Domínico", preview: true } : null);
+  // 7/12 (Felipe): la cuenta de Mar del Plata (expedicion2@) arranca como Braian en Mar del Plata sin preguntar; «Cambiar»
+  // deja elegir otro. La de Villa Domínico (la usan 5) sigue preguntando «¿quién sos?».
+  const expeditionDefault = isExpeditionAccount && !choosingWho ? defaultExpeditionWho(signedEmail) : null;
+  const expeditionWho = expeditionWhoSaved || expeditionDefault || (isExpedition && !isExpeditionAccount && !choosingWho ? { who: logisticaMe || "Administrador", deposit: "Villa Domínico", preview: true } : null);
   const expeditionOperators = useExpeditionOperators(onlineConfigured && session ? supabase : null);
   const setExpeditionWho = (value) => { setChoosingWho(!value); setExpeditionWhoState(value); saveExpeditionWho(value); };
   // 02/12 (Felipe: «la bienvenida le dice a todos lo mismo»): guía rápida por perfil (src/quick-tour.mjs). Se abre sola

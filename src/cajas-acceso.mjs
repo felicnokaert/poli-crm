@@ -5,6 +5,7 @@
 // recibos.cajas_visibles()/cajas_movibles()/mis_cajas()). Este archivo repite la MISMA regla para la pantalla y las pruebas.
 // Quien hoy tiene Cobros completo (recibos_puede: administradores, administrativo, gerencia, módulo «recibos») sigue viendo
 // y moviendo todo, como antes.
+import { isExpedicionEmail } from './expedicion-accounts.mjs';
 
 export const GRUPOS_CAJA = [
   ['mostrador', 'Mostrador'],
@@ -18,7 +19,6 @@ const GRUPO_IDS = new Set(GRUPOS_CAJA.map(([id]) => id));
 // Pestañas de Cobros que son «la parte de cajas» (lo único que ve quien tiene cajas asignadas sin Cobros completo).
 export const CAJA_TABS = ['cajas', 'salidas', 'cierre', 'planilla'];
 
-const EXPEDICION = 'expedicion@grupopoliplast.com.ar';
 const norm = (email = '') => String(email || '').trim().toLowerCase();
 
 /** Grupo efectivo de una caja: el elegido o, sin elegir, «banco» para bancos y «administracion» para el resto. */
@@ -40,7 +40,7 @@ const MUEVE_ADMINISTRATIVO = new Set(['administracion', 'banco']);
 export function accesoCajas({ email = '', role = '', isAdmin = false, completo = false, cajas = [], accesos = [] } = {}) {
   const yo = norm(email);
   const out = new Map();
-  if (!yo || yo === EXPEDICION || (!yo.endsWith('@grupopoliplast.com.ar') && !isAdmin)) return out;
+  if (!yo || isExpedicionEmail(yo) || (!yo.endsWith('@grupopoliplast.com.ar') && !isAdmin)) return out;
   const mias = new Map((accesos || []).filter((a) => a && norm(a.email) === yo && a.activo !== false).map((a) => [a.caja_id, a]));
   for (const caja of cajas || []) {
     const g = grupoDe(caja);
@@ -98,7 +98,7 @@ export function pestanasCobros(tabs = [], { soloCajas: solo = false } = {}) {
  */
 export function cambioAcceso(filas = [], email, cajaId, cambio = {}, por = '') {
   const yo = norm(email);
-  if (!yo || yo === EXPEDICION) return { error: 'A esta cuenta no se le asignan cajas.' };
+  if (!yo || isExpedicionEmail(yo)) return { error: 'A esta cuenta no se le asignan cajas.' };
   const ahora = new Date().toISOString();
   const actual = (filas || []).find((f) => f.caja_id === cajaId) || { email: yo, caja_id: cajaId, puede_mover: false, predeterminada: false, activo: false };
   const next = { ...actual, email: yo, caja_id: cajaId, actualizado_por: por || null, updated_at: ahora };

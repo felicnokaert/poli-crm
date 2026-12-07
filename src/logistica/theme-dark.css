@@ -237,6 +237,7 @@
 :root[data-theme="dark"] .etq-kpis .mal b { color: #b4b5b9; }
 :root[data-theme="dark"] .etq-tc-num span { color: #b4b5b9; }
 :root[data-theme="dark"] .etq-tc-pend.mal { color: #b4b5b9; }
+:root[data-theme="dark"] .etq-tc-arrastre.mal { color: #b4b5b9; }
 :root[data-theme="dark"] .etq-equipo th { color: #b4b5b9; }
 :root[data-theme="dark"] .etq-equipo small { color: #b4b5b9; }
 :root[data-theme="dark"] .logi-dosif .etq-tc-prox .etq-tc-top span { color: #b4b5b9; }
@@ -536,6 +537,7 @@
   :root:not([data-theme="light"]) .etq-kpis .mal b { color: #b4b5b9; }
   :root:not([data-theme="light"]) .etq-tc-num span { color: #b4b5b9; }
   :root:not([data-theme="light"]) .etq-tc-pend.mal { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .etq-tc-arrastre.mal { color: #b4b5b9; }
   :root:not([data-theme="light"]) .etq-equipo th { color: #b4b5b9; }
   :root:not([data-theme="light"]) .etq-equipo small { color: #b4b5b9; }
   :root:not([data-theme="light"]) .logi-dosif .etq-tc-prox .etq-tc-top span { color: #b4b5b9; }

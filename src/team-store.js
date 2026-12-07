@@ -95,7 +95,8 @@ export function useMyAccess({ online = false, supabase = null, email = "" } = {}
       supabase.from("app_user_roles").select("role").eq("email", who).maybeSingle(),
       supabase.from("module_access").select("module, allowed").eq("email", who),
     ]).then(([role, rows]) => {
-      if (alive) setAccess({ role: role.error ? "" : role.data?.role || "", overrides: rows.error ? {} : overridesFromRows(rows.data), loaded: true });
+      // 7/12: con el mail (Mostrador de fábrica por persona y Fichar solo en la cuenta de Villa Domínico lo miran).
+      if (alive) setAccess({ email: who, role: role.error ? "" : role.data?.role || "", overrides: rows.error ? {} : overridesFromRows(rows.data), loaded: true });
     }).catch(() => { if (alive) setAccess((current) => ({ ...current, loaded: true })); });
     return () => { alive = false; };
   }, [online, supabase, email]);

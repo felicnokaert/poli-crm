@@ -17,5 +17,14 @@ Necesito que me pases, en texto o como archivos:
 5. **Fichajes:** las columnas de la hoja «Fichajes» con un ejemplo de fila (sin datos de rostro), cómo se arma el ID de usuario (U001…) y los nombres exactos de los movimientos (Entrada, Salida almuerzo, Vuelta almuerzo, Salida).
 6. **Reglas:** si hay controles de orden (no dejar marcar salida sin entrada, por ejemplo), tiempos mínimos entre marcas y qué pasa si alguien marca dos veces seguidas.
 7. **Usuarios:** qué campos tiene la hoja «Usuarios» (solo los nombres de las columnas, sin los valores).
+8. **Consentimiento:** el texto exacto que se muestra antes de capturar la cara (la cara es un dato biométrico sensible, ley 25.326): la versión nueva lo tiene que mostrar igual.
 
 Gracias. Cuando la versión de la app esté lista, se prueba una semana en paralelo con la de hoy y recién ahí se apaga la vieja.
+
+---
+
+## Para quien construya la pantalla nueva en Poliplast App (no va en el pedido)
+
+- **Semana en paralelo:** unos fichan en el fichero viejo (planilla → `equipo_fichajes` cada 5 minutos) y otros en el nuevo, quizás la misma persona en días distintos. RRHH → Fichero (quién no fichó, el mail del día a Diego, el resumen del mes) tiene que **juntar los dos orígenes** por persona (mismo nombre y apellido): no marcar ausente a quien fichó por el otro lado y no contar dos veces a quien fichó en los dos. Diseñarlo desde el principio, con una columna de origen en cada fichada.
+- Cada persona se registra de nuevo en la app con el **mismo nombre y apellido** que en el fichero viejo; no se copian PIN ni rostros.
+- Reglas ya avisadas: elegir el nombre de una lista antes del PIN y la cara (equipo compartido), registrar a alguien nuevo como paso aparte, releer el GPS si viene con más de 30 m de margen y, si el fichero viejo lo tiene, prueba de vida.

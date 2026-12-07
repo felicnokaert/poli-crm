@@ -1,24 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CountPhotoButton, StockPhotoButton } from "./StockPhotoTools.jsx";
 import { CONTEO_ANON, CONTEO_URL } from "./conteo-public.mjs";
 import { STOCK_TABS } from "./screen-tabs.mjs";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, Info, Search } from "lucide-react";
+import { Eye, EyeOff, Info, Search, Trash2 } from "lucide-react";
 import { contabiliumByCode, countInfo, dosifiedSince, latestCounts, pivotStock, searchStock, stockNow } from "./stock-model.mjs";
 import { adminFetch } from "./admin-api.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
 import { StockClasificar, useSkuConfig } from "./StockClasificar.jsx";
+import { conFamiliaPropia, sinOcultos, skusOcultos } from "./stock-clasificar.mjs";
+import { PRODUCTOS_ORIGEN, cellSummary, pickStatus, remitoNumbers, stockModes } from "./stock-productos.mjs";
 import { bajoMinimoHoja, listaBajoMinimo, minimoDe } from "./stock-minimo.mjs";
 import { STOCK_FILTRO_KEY } from "./BajoMinimoResumen.jsx";
 import { runningOut as runningOut_ } from "./purchasing.mjs";
 import { normCode as normCodeT } from "./quote-stock.mjs";
-import { normCode as normSheet, buildSheet, contabiliumIndex, facets, filterSheet, paginate, reviewList, salesIndex, sortSheet, ventasEn, salidasPorRemito, salidoDesde, remitosDesde, conSalidas, salidasPorEtiqueta, entradasPorDevolucion, esPedidoDeML, contabiliumNegativo } from "./stock-sheet.mjs";
+import { normCode as normSheet, buildSheet, contabiliumIndex, facets, filterSheet, reviewList, salesIndex, sortSheet, ventasEn, salidasPorRemito, salidoDesde, remitosDesde, conSalidas, salidasPorEtiqueta, entradasPorDevolucion, esPedidoDeML, contabiliumNegativo } from "./stock-sheet.mjs";
 import { allowedGroups, gridTemplate, readColumns, saveColumns, toggleColumn, visibleColumns } from "./stock-columns.mjs";
 import { COST_SOURCE, pricesBySku } from "./stock-prices.mjs";
 import { loadDollar } from "./product-hub-data.js";
 import { monthlyTotals, weeklyTotals } from "./stock-weekly.mjs";
 import { WeeklyBars } from "./WeeklyBars.jsx";
-import { MOTIVOS, avisoSkuExistente, cargarEliminados, eliminarProducto, restaurarProducto, sinEliminados } from "./productos-eliminados.mjs";
+import { MOTIVOS, avisoSkuExistente, cargarEliminados, eliminarProducto, mostrarSkus, ocultarSkus, restaurarProducto, sinEliminados } from "./productos-eliminados.mjs";
 import { conteoSkus, dosifSkus, esQuimico, faltantes, faltantesCsv } from "./logistica/catalogoApps.mjs";
 import { ErrorNotice } from "./StateNotice.jsx";
 import { StockConciliar } from "./StockConciliar.jsx";
@@ -79,7 +80,8 @@ async function readSales(supabase) {
 const COMPANY = { POLIPLAST: "Poliplast", POLIOCHO: "Poliocho", FOAMFACTORY: "Foam Factory", COMARG: "Comarg" };
 const companyName = (key) => COMPANY[key] || key;
 const shortDate = (at) => (at ? `${at.slice(8, 10)}/${at.slice(5, 7)}` : "—");
-const PAGE = 30;
+// 6/12 (Felipe): toda lista larga de Stock de a 50, con números de página (Pager).
+const PAGE = 50;
 // 30/11 (Felipe): «Ventas» con un período arriba: 1, 3, 6 o 12 meses.
 const MESES = [1, 3, 6, 12];
 const HIDE_NEGATIVE_KEY = "poliplast-stock-ocultar-negativo";
@@ -119,15 +121,13 @@ export function InfoTip({ text, label }) {
   );
 }
 
-function CountCell({ cell, label, salio = 0, remitos = [], ml = 0, dev = 0 }) {
+function CountCell({ cell, label, salio = 0, ml = 0, dev = 0 }) {
   if (!cell) return <span className="muted" data-label={label}>—</span>;
-  const info = countInfo(cell);
-  const shown = cell.kgNow != null ? `${qty(cell.kgNow)} kg` : `${qty(cell.count)} ${String(cell.unit || "").toLowerCase()}`;
+  const sum = cellSummary(cell, { salio, ml, dev });
+  const info = `${countInfo(cell)}${sum.moves ? ` Contado: ${sum.counted}. Después: ${sum.moves} → quedan ${sum.main.replace("≈ ", "≈")}. El detalle (con los remitos) está al tocar la fila.` : ""}`;
   return (
     <span data-label={label} className="stock-cell">
-      <span>{shown}{cell.kg != null && !/kilo/i.test(cell.unit) ? <span className="muted small"> · {qty(cell.count)} {String(cell.unit || "").toLowerCase()}</span> : null}
-        {/* 30/11 noche (Felipe): lo que salió por remito después del conteo se descuenta */}
-        {salio > 0 || ml > 0 || dev > 0 ? <span className="small stock-salio"><br />{[salio > 0 ? `− ${qty(salio)} remitos` : "", ml > 0 ? `− ${qty(ml)} ML` : "", dev > 0 ? `+ ${qty(dev)} devoluciones` : ""].filter(Boolean).join(" ")}{cell.kgNow == null ? <> → <strong className={cell.count - salio - ml + dev < 0 ? "stock-negativo" : ""}>≈ {qty(cell.count - salio - ml + dev)}</strong></> : null}{remitos.some((r) => r.numero) ? <span className="muted"> · salió en remito {[...new Set(remitos.map((r) => r.numero).filter(Boolean))].slice(0, 3).map((n) => `#${n}`).join(", ")}</span> : null}</span> : null}</span>
+      <span className={sum.negative ? "stock-negativo" : ""}>{sum.main}</span>
       <InfoTip text={info} />
     </span>
   );
@@ -165,8 +165,8 @@ function PanelWeekly({ sku, items, loadSku, days }) {
 function SheetCell({ column, title, row, cb, salidas, mov = {} }) {
   const p = row.precio;
   switch (column) {
-    case "vd": return <CountCell cell={row.vd} label={title} salio={row.vd ? salidoDesde(salidas, row.sku, "vd", row.vd.at) : 0} remitos={row.vd ? remitosDesde(salidas, row.sku, "vd", row.vd.at) : []} ml={row.vd && mov.ml ? salidoDesde(mov.ml, row.sku, "vd", row.vd.at) : 0} dev={row.vd && mov.dev ? salidoDesde(mov.dev, row.sku, "vd", row.vd.at) : 0} />;
-    case "mdq": return <CountCell cell={row.mdq} label={title} salio={row.mdq ? salidoDesde(salidas, row.sku, "mdq", row.mdq.at) : 0} remitos={row.mdq ? remitosDesde(salidas, row.sku, "mdq", row.mdq.at) : []} ml={row.mdq && mov.ml ? salidoDesde(mov.ml, row.sku, "mdq", row.mdq.at) : 0} dev={row.mdq && mov.dev ? salidoDesde(mov.dev, row.sku, "mdq", row.mdq.at) : 0} />;
+    case "vd": return <CountCell cell={row.vd} label={title} salio={row.vd ? salidoDesde(salidas, row.sku, "vd", row.vd.at) : 0} ml={row.vd && mov.ml ? salidoDesde(mov.ml, row.sku, "vd", row.vd.at) : 0} dev={row.vd && mov.dev ? salidoDesde(mov.dev, row.sku, "vd", row.vd.at) : 0} />;
+    case "mdq": return <CountCell cell={row.mdq} label={title} salio={row.mdq ? salidoDesde(salidas, row.sku, "mdq", row.mdq.at) : 0} ml={row.mdq && mov.ml ? salidoDesde(mov.ml, row.sku, "mdq", row.mdq.at) : 0} dev={row.mdq && mov.dev ? salidoDesde(mov.dev, row.sku, "mdq", row.mdq.at) : 0} />;
     case "cbVd": return <CbCell value={row.cbVd} label={title} loaded={cb.loaded} />;
     case "cbMdq": return <CbCell value={row.cbMdq} label={title} loaded={cb.loaded} extra={row.cbGen} />;
     case "lastAt": return <span data-label={title} className="small">{shortDate(row.lastAt)}</span>;
@@ -184,9 +184,10 @@ function SheetCell({ column, title, row, cb, salidas, mov = {} }) {
   }
 }
 
-// Panel de una fila (01/12, boceto): al costado en la compu, abajo en el celular. Stock por depósito y quién contó,
-// ventas, precios por tramo, costo, y editar precio / costo (con permiso).
-function StockRowPanel({ row, salidas, mov = {}, cbLoaded, canPrices, isAdmin, renderPriceEditor, saveCost, onClose, weekly = null, photo = null }) {
+// Panel de una fila (01/12, boceto): al costado en la compu, abajo en el celular.
+// 6/12 (Felipe: «repite cosas»): un bloque de stock por depósito (con lo que salió por remito, compacto), una línea de
+// ventas, una de precio y una de costo. Sin fotos (las fotos y «Contar con foto» van en Conteo, Dosificado y Presupuestos).
+function StockRowPanel({ row, salidas, mov = {}, cbLoaded, canPrices, isAdmin, renderPriceEditor, saveCost, onClose, weekly = null }) {
   const [editing, setEditing] = useState("");
   const [costText, setCostText] = useState("");
   const [msg, setMsg] = useState("");
@@ -207,60 +208,58 @@ function StockRowPanel({ row, salidas, mov = {}, cbLoaded, canPrices, isAdmin, r
       if (!result?.skipped) { setEditing(""); setCostText(""); }
     } catch (error) { setMsg(`No se pudo guardar: ${error.message || error}`); }
   };
+  const ventas = row.ventas ? [1, 3, 6, 12].map((m) => `${m === 1 ? "1 m" : `${m} m`} ${row.ventas[m] == null ? "—" : qty(row.ventas[m])}`).join(" · ") : row.sales12 != null ? `12 m ${qty(row.sales12)}` : "";
+  const precioLinea = p ? [p.minorista ? `minorista ${usdTxt(p.minorista.usd)}` : "", p.mayorista ? `mayorista ${usdTxt(p.mayorista.usd)}` : "", p.contabilium ? `Contabilium ${usdTxt(p.contabilium.usd)}` : ""].filter(Boolean).join(" · ") : "";
   return createPortal(
     <div className="stock-panel-fondo" onClick={onClose}>
       <aside className="stock-panel" role="dialog" aria-modal="true" aria-label={`Detalle de ${row.name}`} onClick={(event) => event.stopPropagation()}>
         <header className="stock-panel-head">
-          <div><strong>{row.name}</strong><br /><span className="muted small">{row.sku}{row.family ? ` · ${row.family}` : ""}</span></div>
+          <div><strong>{row.name}</strong><br /><span className="muted small">{row.sku}{row.family ? ` · ${row.family}` : ""}{row.subfamily ? ` · ${row.subfamily}` : ""}</span></div>
           <button type="button" className="ghost" onClick={onClose} aria-label="Cerrar">✕</button>
         </header>
-        {photo ? <div className="stock-panel-fotos" aria-label="Foto y conteo con foto">
-          <StockPhotoButton supabase={photo.supabase} sku={row.sku} name={row.name} who={photo.who} email={photo.email} canUpload={photo.canUpload} />
-          <CountPhotoButton sku={row.sku} name={row.name} />
-        </div> : null}
         <h4>Stock por depósito</h4>
-        <ul className="stock-panel-list">
+        <ul className="stock-panel-list stock-panel-dep">
           {depots.map(([dep, name, cell, cbValue]) => {
             const fuera = cell ? remitosDesde(salidas, row.sku, dep, cell.at) : [];
-            const salio = fuera.reduce((sum, item) => sum + item.cantidad, 0);
-            const porMl = cell && mov.ml ? salidoDesde(mov.ml, row.sku, dep, cell.at) : 0;
-            const volvio = cell && mov.dev ? salidoDesde(mov.dev, row.sku, dep, cell.at) : 0;
+            const sum = cellSummary(cell, { salio: fuera.reduce((total, item) => total + item.cantidad, 0), ml: cell && mov.ml ? salidoDesde(mov.ml, row.sku, dep, cell.at) : 0, dev: cell && mov.dev ? salidoDesde(mov.dev, row.sku, dep, cell.at) : 0 });
+            const nums = remitoNumbers(fuera);
             return (
               <li key={dep}>
                 <b>{name}</b>
-                <span>{cell ? <>Contado: <strong>{cell.kgNow != null ? `${qty(cell.kgNow)} kg` : `${qty(cell.count)} ${String(cell.unit || "").toLowerCase()}`}</strong> · {cell.by || "sin nombre"} · {shortDate(cell.at)}</> : <span className="muted">Sin conteo</span>}</span>
-                {salio > 0 || porMl > 0 || volvio > 0 ? <span className="small stock-salio">Después del conteo: {[salio > 0 ? `− ${qty(salio)} por remitos` : "", porMl > 0 ? `− ${qty(porMl)} por etiquetas de ML` : "", volvio > 0 ? `+ ${qty(volvio)} por devoluciones en buen estado` : ""].filter(Boolean).join(", ")}{cell.kgNow == null ? <> → quedan <strong className={cell.count - salio - porMl + volvio < 0 ? "stock-negativo" : ""}>{qty(cell.count - salio - porMl + volvio)}</strong></> : null}{fuera.some((item) => item.numero) ? ` (salió en remito ${[...new Set(fuera.map((item) => item.numero).filter(Boolean))].map((n) => `#${n}`).join(", ")})` : ""}</span> : null}
-                <span className="muted small">Contabilium: {cbValue == null ? (cbLoaded ? "sin dato" : "—") : qty(cbValue)}</span>
+                <span>{sum ? <><strong className={sum.negative ? "stock-negativo" : ""}>{sum.main}</strong>{sum.net != null ? <span className="muted small"> (contado {sum.counted})</span> : null} <span className="muted small">· {cell.by || "sin nombre"} · {shortDate(cell.at)}</span></> : <span className="muted">Sin conteo</span>}
+                  <span className="muted small"> · Contabilium {cbValue == null ? (cbLoaded ? "sin dato" : "—") : qty(cbValue)}</span></span>
+                {sum?.moves ? <span className="small stock-salio">{sum.moves}{nums.shown.length ? ` · remito ${nums.shown.join(", ")}${nums.more ? ` y ${nums.more} más` : ""}` : ""}</span> : null}
               </li>
             );
           })}
         </ul>
-        <h4>Ventas</h4>
-        <p className="small">{row.ventas ? [1, 3, 6, 12].map((m) => `${m === 1 ? "1 mes" : `${m} meses`}: ${row.ventas[m] == null ? "—" : qty(row.ventas[m])}`).join(" · ") : row.sales12 != null ? `12 meses: ${qty(row.sales12)}` : "Sin ventas leídas."}{row.lastSale ? ` · última venta ${saleDate(row.lastSale)}` : ""}</p>
+        <p className="small stock-panel-linea"><b>Ventas</b> {ventas || <span className="muted">sin ventas leídas</span>}{row.lastSale ? <span className="muted"> · última {saleDate(row.lastSale)}</span> : null}</p>
         {weekly ? <PanelWeekly sku={row.sku} items={weekly.items} loadSku={weekly.loadSku} days={weekly.days} /> : null}
-        {canPrices || isAdmin ? <>
-          <h4>Precios</h4>
-          {!p ? <p className="muted small">Leyendo precios…</p> : !p.tiers.length && !p.contabilium ? <p className="muted small">Sin precio de lista vigente.</p> : (
-            <ul className="stock-panel-list">
-              {p.tiers.map((tier) => <li key={`${tier.list}-${tier.from}`}><b>{tier.list}</b><span>{tier.to ? `de ${tier.from} a ${tier.to} u.` : tier.from > 1 ? `desde ${tier.from} u.` : "desde 1 u."}: <strong>{usdTxt(tier.usd)}</strong>{tier.currency !== "USD" ? <span className="muted small"> ({tier.currency} {Number(tier.gross).toLocaleString("es-AR")})</span> : null}</span></li>)}
-              {p.contabilium ? <li><b>Contabilium</b><span><strong>{usdTxt(p.contabilium.usd)}</strong> <span className="muted small">($ {p.contabilium.ars.toLocaleString("es-AR")} ÷ dólar BNA)</span></span></li> : null}
-            </ul>
-          )}
-          {canPrices && renderPriceEditor && p?.variantId ? (editing === "precio"
-            ? <div className="stock-panel-edit">{renderPriceEditor({ id: p.variantId, sku: row.sku, name: row.name })}<button type="button" className="ghost" onClick={() => setEditing("")}>Cerrar edición</button></div>
-            : <button type="button" className="secondary" onClick={() => setEditing("precio")}>Editar precio</button>) : null}
-        </> : null}
-        {isAdmin ? <>
-          <h4>Costo</h4>
-          <p className="small">{p?.cost ? <><strong>{usdTxt(p.cost.usd)}</strong> sin IVA · {COST_SOURCE[p.cost.source] || p.cost.source || "sin fuente"}{p.cost.at ? ` · actualizado ${shortDate(p.cost.at)}${p.cost.by ? ` por ${p.cost.by}` : ""}` : ""}{p.margen != null ? ` · margen ${p.margen} % sobre la minorista sin IVA` : ""}</> : <span className="muted">Sin costo cargado.</span>}</p>
-          {saveCost ? (editing === "costo" ? (
-            <div className="stock-panel-edit">
-              <label className="small">Costo en USD sin IVA <input inputMode="decimal" value={costText} onChange={(event) => setCostText(event.target.value)} placeholder="9,40" /></label>
-              <button type="button" className="primary" onClick={guardarCosto}>Guardar costo</button> <button type="button" className="ghost" onClick={() => setEditing("")}>Cancelar</button>
-              <p className="muted small">Se guarda como «cargado a mano»: el costo de una orden de compra o de Contabilium manda sobre este.</p>
-            </div>
-          ) : <button type="button" className="secondary" onClick={() => setEditing("costo")}>Editar costo</button>) : null}
-        </> : null}
+        {canPrices || isAdmin ? (
+          <div className="stock-panel-linea small">
+            <b>Precio</b> {!p ? <span className="muted">leyendo…</span> : precioLinea || <span className="muted">sin precio de lista vigente</span>}
+            {p?.tiers?.length > 1 ? (
+              <details className="stock-panel-tramos"><summary>Tramos ({p.tiers.length})</summary>
+                <ul className="stock-panel-list">{p.tiers.map((tier) => <li key={`${tier.list}-${tier.from}`}><b>{tier.list}</b><span>{tier.to ? `de ${tier.from} a ${tier.to} u.` : tier.from > 1 ? `desde ${tier.from} u.` : "desde 1 u."}: <strong>{usdTxt(tier.usd)}</strong></span></li>)}</ul>
+              </details>
+            ) : null}
+            {canPrices && renderPriceEditor && p?.variantId && editing !== "precio" ? <button type="button" className="ghost small" onClick={() => setEditing("precio")}>Editar</button> : null}
+            {editing === "precio" ? <div className="stock-panel-edit">{renderPriceEditor({ id: p.variantId, sku: row.sku, name: row.name })}<button type="button" className="ghost" onClick={() => setEditing("")}>Cerrar edición</button></div> : null}
+          </div>
+        ) : null}
+        {isAdmin ? (
+          <div className="stock-panel-linea small">
+            <b>Costo</b> {p?.cost ? <><strong>{usdTxt(p.cost.usd)}</strong> sin IVA <span className="muted">· {COST_SOURCE[p.cost.source] || p.cost.source || "sin fuente"}{p.cost.at ? ` · ${shortDate(p.cost.at)}` : ""}</span>{p.margen != null ? ` · margen ${p.margen} %` : ""}</> : <span className="muted">sin costo cargado</span>}
+            {saveCost && editing !== "costo" ? <button type="button" className="ghost small" onClick={() => setEditing("costo")}>Editar</button> : null}
+            {saveCost && editing === "costo" ? (
+              <div className="stock-panel-edit">
+                <label className="small">Costo en USD sin IVA <input inputMode="decimal" value={costText} onChange={(event) => setCostText(event.target.value)} placeholder="9,40" /></label>
+                <button type="button" className="primary" onClick={guardarCosto}>Guardar costo</button> <button type="button" className="ghost" onClick={() => setEditing("")}>Cancelar</button>
+                <p className="muted small">Se guarda como «cargado a mano»: el costo de una orden de compra o de Contabilium manda sobre este.</p>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
         {msg ? <p className="form-notice small" role="status">{msg}</p> : null}
       </aside>
     </div>,
@@ -269,7 +268,7 @@ function StockRowPanel({ row, salidas, mov = {}, cbLoaded, canPrices, isAdmin, r
 }
 
 // 30/11 (Felipe): «Qué se termina» (antes en Compras) es una pestaña de Stock; solo la ve quien tiene Compras.
-export function StockView({ sectionLinks = [], supabase = null, isAdmin = false, runningOut = null, extraTabs = [], canPrices = false, userEmail = "", renderPriceEditor = null, saveCost = null, getFirma = null, persona = "", canClasificar = false, canRevision = true, onOpenCompras = null, photo = null }) {
+export function StockView({ sectionLinks = [], supabase = null, isAdmin = false, runningOut = null, extraTabs = [], canPrices = false, userEmail = "", renderPriceEditor = null, saveCost = null, getFirma = null, persona = "", canClasificar = false, canRevision = true, onOpenCompras = null }) {
   const [data, setData] = useState(null);
   const [cb, setCb] = useState({ map: new Map(), at: "", loaded: false });
   const [query, setQuery] = useState("");
@@ -294,9 +293,10 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
   const [ventasOpen, setVentasOpen] = useState(false);
   const [selected, setSelected] = useState("");
   const [subview, setSubview] = useState("conciliar");
+  // 6/12 (Felipe): Hoja, Clasificar y Conciliar / Revisar son UNA vista «Productos»; «Mostrar» elige qué columnas ver.
+  const [modo, setModo] = useState("stock");
   const [precios, setPrecios] = useState(null);
   const [ventasItems, setVentasItems] = useState({ status: "idle", items: null });
-  const [page, setPage] = useState(1);
   const [catalog, setCatalog] = useState({ rows: [], loaded: false, error: "" });
   const [salesRows, setSalesRows] = useState(null);
   // 02/12: una pestaña pedida desde afuera (p. ej. el enlace viejo al Depósito 3D)
@@ -311,14 +311,15 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
   useEffect(() => { recargarElim(); }, [recargarElim]);
   const puedeEliminar = isAdmin && elim.ok;
   const confirmarEliminar = async () => {
-    try { await eliminarProducto(supabase, eliminando); setElimMsg(`Eliminado ${eliminando.sku}: ya no aparece en las listas.`); setEliminando(null); recargarElim(); }
+    try { await eliminarProducto(supabase, eliminando); setElimMsg(`Eliminado ${eliminando.sku}: ya no aparece en ninguna lista de la app.`); setEliminando(null); recargarElim(); }
     catch (error) { setElimMsg(`No se pudo eliminar: ${error.message || error}`); }
   };
   const volverAMostrar = async (sku) => {
     try { await restaurarProducto(supabase, sku); setElimMsg(`${sku} vuelve a aparecer.`); recargarElim(); }
     catch (error) { setElimMsg(`No se pudo: ${error.message || error}`); }
   };
-  const botonEliminar = (row) => (puedeEliminar ? <button type="button" className="danger-link small" onClick={(event) => { event.stopPropagation(); setEliminando({ sku: row.sku, nombre: row.name || "", motivo: MOTIVOS[0] }); }}>Eliminar</button> : null);
+  // 6/12 (Felipe: «"Eliminar" es muy grande»): un tachito chico.
+  const botonEliminar = (row) => (puedeEliminar ? <button type="button" className="icon-button stock-tacho" title="Eliminar" aria-label={`Eliminar ${row.sku}`} onClick={(event) => { event.stopPropagation(); setEliminando({ sku: row.sku, nombre: row.name || "", motivo: MOTIVOS[0] }); }}><Trash2 size={15} aria-hidden="true" /></button> : null);
   const panelEliminar = (row) => (eliminando?.sku === row.sku ? (
     <div className="stock-eliminar" role="group" aria-label={`Eliminar ${row.sku}`} onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
       {avisoSkuExistente(row.sku, catalog.rows) ? <p className="small form-notice">{avisoSkuExistente(row.sku, catalog.rows)}</p> : null}
@@ -484,15 +485,19 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
   const COLUMNS = [["name", "Producto"], ...shownColumns, ["status", "Estado"]];
   const setColumns = (list) => { setChosen(list); saveColumns(userEmail, list); };
   // 01/12 (Felipe): lo «eliminado» (traslado, mano de obra, envío, ajuste…) no aparece en ninguna lista de Stock
-  const sheet = useMemo(() => sinEliminados(buildSheet({ catalog: catalog.rows, products, cb: cbIndex, sales, apps }), elim.set), [catalog.rows, products, cbIndex, sales, apps, elim]);
-  // 02/12 (Felipe: «elegir la familia de cada SKU»): la familia que se elige en Clasificar pisa la del catálogo en toda la Hoja
+  const sheetAll = useMemo(() => sinEliminados(buildSheet({ catalog: catalog.rows, products, cb: cbIndex, sales, apps }), elim.set), [catalog.rows, products, cbIndex, sales, apps, elim]);
+  // 02/12 (Felipe: «elegir la familia de cada SKU»): la familia (y desde el 6/12 la subfamilia) que se elige en
+  // Clasificación pisa la del catálogo en toda la hoja.
   const skuConfig = useSkuConfig(supabase);
-  const sheetFam = useMemo(() => (skuConfig.config?.size ? sheet.map((row) => { const f = skuConfig.config.get(String(row.sku).trim().toUpperCase())?.familia; return f ? { ...row, familyCatalogo: row.family, family: f, subfamily: f === row.family ? row.subfamily : "" } : row; }) : sheet), [sheet, skuConfig.config]);
+  // 6/12 (Felipe: «ocultar productos que no usamos»): lo oculto no aparece en ninguna lista de Stock (solo en «Ocultos»).
+  const ocultos = useMemo(() => skusOcultos(skuConfig.config || new Map(), elim.ocultos || new Set()), [skuConfig.config, elim]);
+  const sheet = useMemo(() => sinOcultos(sheetAll, ocultos), [sheetAll, ocultos]);
+  const sheetFam = useMemo(() => (skuConfig.config?.size ? sheet.map((row) => conFamiliaPropia(row, skuConfig.config.get(String(row.sku).trim().toUpperCase()))) : sheet), [sheet, skuConfig.config]);
   const missing = useMemo(() => faltantes(sheet), [sheet]);
   const missingConteo = missing.filter((row) => row.falta.includes("Conteo")).length;
   const missingDosif = missing.filter((row) => row.falta.includes("Dosificado")).length;
-  const review = useMemo(() => sinEliminados(reviewList(cbIndex, sheet, sales), elim.set), [cbIndex, sheet, sales, elim]);
-  const reviewPaged = usePaged(review, 25, view);
+  const review = useMemo(() => sinOcultos(sinEliminados(reviewList(cbIndex, sheet, sales), elim.set), ocultos), [cbIndex, sheet, sales, elim, ocultos]);
+  const reviewPaged = usePaged(review, PAGE, `${view}|${modo}`);
   const facet = useMemo(() => facets(sheetFam), [sheetFam]);
   // Sin doble conteo: un pedido de Entregas que es venta de ML resta por su etiqueta, no por el remito.
   const enviosML = useMemo(() => new Set(ml.escaneos.map((e) => String(e.envio))), [ml.escaneos]);
@@ -514,8 +519,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
   const hayMinimos = useMemo(() => [...(skuConfig.config?.values() || [])].some((f) => f?.stock_minimo != null && f.stock_minimo !== ""), [skuConfig.config]);
   const filtersActive = Boolean(query.trim() || filters.company || filters.family || filters.subfamily || filters.status || hideNegative);
   const selectedRow = selected ? filtered.find((row) => row.sku === selected) || sheet.find((row) => row.sku === selected) : null;
-  const paged = paginate(filtered, page, PAGE);
-  useEffect(() => { setPage(1); }, [query, filters, sort, hideNegative]);
+  const paged = usePaged(filtered, PAGE, JSON.stringify([query, filters, sort, hideNegative, meses]));
   const negativosCb = useMemo(() => sheetNeto.filter(contabiliumNegativo).length, [sheetNeto]);
   const setFilter = (key, value) => setFilters((current) => ({ ...current, [key]: value, ...(key === "family" ? { subfamily: "" } : {}) }));
   const sortBy = (key) => setSort((current) => ({ key, dir: current.key === key && current.dir === "asc" ? "desc" : "asc" }));
@@ -523,7 +527,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
   // Contabilium (renglones de 120 días) se lee recién al abrir la pestaña, para explicar «remito sin factura».
   const [invoicedRows, setInvoicedRows] = useState(null);
   useEffect(() => {
-    if (view !== "revision" || invoicedRows || !supabase?.from) return undefined;
+    if (modo !== "diferencias" || invoicedRows || !supabase?.from) return undefined;
     let alive = true;
     const since = new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10);
     (async () => {
@@ -531,7 +535,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
       catch { if (alive) setInvoicedRows([]); }
     })();
     return () => { alive = false; };
-  }, [view, invoicedRows, supabase, pageItems]);
+  }, [modo, invoicedRows, supabase, pageItems]);
   const conciliar = useMemo(() => ({
     counts: physicalCounts(data?.logs || []),
     invoiced: invoicedRows ? invoicedIndex(invoicedRows) : null,
@@ -552,6 +556,48 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
   const cbNoDepots = cbCompanies.some((company) => company.at && Array.isArray(company.depots)) && !cbCompanies.some((company) => company.depots?.length);
   const cbHasDepots = [...cb.map.values()].some((item) => item.vd != null || item.mdq != null);
 
+  // 6/12 (Felipe): ocultar / mostrar de nuevo (Diego y administradores; sin la columna nueva, solo administradores).
+  const puedeOcultar = Boolean(supabase?.from) && (isAdmin || canClasificar);
+  const ocultar = async (skus = []) => {
+    const lista = [...new Set(skus.map((sku) => normSheet(sku)).filter(Boolean))];
+    if (!lista.length) return false;
+    try {
+      const nombres = new Map(sheetAll.map((row) => [normSheet(row.sku), row.name]));
+      const result = await ocultarSkus(supabase, lista, { quien: userEmail, nombres, puedeEliminados: isAdmin });
+      if (result.modo === "columna") skuConfig.setConfig((current) => { const next = new Map(current || []); for (const sku of lista) next.set(sku, { ...(next.get(sku) || {}), oculto: true }); return next; });
+      else recargarElim();
+      setElimMsg(`${lista.length === 1 ? `${lista[0]} quedó oculto` : `${lista.length} productos quedaron ocultos`}: ya no aparece${lista.length === 1 ? "" : "n"} en las listas de Stock. Se ven en «Ocultos».`);
+      return true;
+    } catch (error) { setElimMsg(`No se pudo ocultar: ${error.message || error}`); return false; }
+  };
+  const mostrar = async (sku) => {
+    try {
+      await mostrarSkus(supabase, [sku], { quien: userEmail });
+      skuConfig.setConfig((current) => { const next = new Map(current || []); const key = normSheet(sku); if (next.has(key)) next.set(key, { ...next.get(key), oculto: false }); return next; });
+      recargarElim();
+      setElimMsg(`${sku} vuelve a aparecer.`);
+    } catch (error) { setElimMsg(`No se pudo: ${error.message || error}`); }
+  };
+  const botonOcultar = (row) => (puedeOcultar ? <button type="button" className="icon-button stock-ocultar" title="Ocultar (no lo usamos)" aria-label={`Ocultar ${row.sku}`} onClick={(event) => { event.stopPropagation(); ocultar([row.sku]); }}><EyeOff size={15} aria-hidden="true" /></button> : null);
+  // Lo oculto, con su nombre (de la hoja o de la clasificación) y lo eliminado, para la vista «Ocultos».
+  const ocultosRows = useMemo(() => {
+    const porSku = new Map(sheetAll.map((row) => [normSheet(row.sku), row]));
+    return [...ocultos].map((sku) => porSku.get(sku) || { sku, name: "" }).sort((a, b) => String(a.name || a.sku).localeCompare(String(b.name || b.sku), "es"));
+  }, [ocultos, sheetAll]);
+  const ocultosPaged = usePaged(ocultosRows, PAGE, `ocultos|${ocultos.size}`);
+  const eliminadosPaged = usePaged(elim.filas, PAGE, `elim|${elim.filas.length}`);
+  const modos = stockModes({ canClasificar: (isAdmin || canClasificar) && Boolean(supabase?.from), canRevision, cbHasDepots, ocultos: ocultos.size, eliminados: elim.filas.length, puedeEliminar });
+  const modoActual = modos.some(([id]) => id === modo) ? modo : "stock";
+  const elegirEstado = (value) => {
+    const next = pickStatus(value, { modes: modos });
+    if (next.mode) setModo(next.mode);
+    setFilter("status", next.status);
+  };
+  // En Diferencias, los filtros de arriba (búsqueda, empresa, familia) achican la lista de Conciliar.
+  const filtrosArriba = Boolean(query.trim() || filters.company || filters.family || filters.subfamily);
+  const rowsClasif = useMemo(() => (modoActual === "clasificar" ? filterSheet(sheetNeto, { query, ...filters, status: "" }) : []), [modoActual, sheetNeto, query, filters]);
+  const skusFiltrados = useMemo(() => (filtrosArriba ? new Set(filterSheet(sheetFam, { query, ...filters, status: "" }).map((row) => normSheet(row.sku))) : null), [filtrosArriba, sheetFam, query, filters]);
+
   return (
     <section className="panel stock-view">
       <div className="panel-head">
@@ -559,20 +605,16 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
         {isAdmin ? <button type="button" className="secondary" disabled={Boolean(cbBusy) && cbBusy.startsWith("Leyendo")} onClick={refreshCb}>Traer stock de Contabilium</button> : null}
       </div>
       {cbBusy ? <p className="form-notice">{cbBusy}</p> : null}
-      {photo ? <div className="stock-vistas-extra"><CountPhotoButton label="🔢 Contar con foto" /></div> : null}
       {cb.loaded ? (cbHasDepots ? (cbAt ? <p className="muted small">Contabilium al {new Date(cbAt).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}</p> : null) : <p className="form-notice small">{cbNoDepots ? `Contabilium no muestra los depósitos a la API${cbDepotNames.length ? ` (ve: ${cbDepotNames.join(", ")})` : ""}.` : "Contabilium: falta la primera sincronización por depósito."}</p>) : null}
       {(() => {
-        // 01/12 (Felipe, boceto): Hoja · Condiciones · Se termina · Ajustar/Revisar · Productos y kits.
-        // 03/12: rótulos en src/screen-tabs.mjs (STOCK_TABS); Clasificar y Conciliar / Revisar (clave stock.ajustar-revisar) son permisos de «Qué ve».
+        // 6/12 (Felipe): una sola pestaña «Productos» (antes Hoja, Clasificar y Conciliar / Revisar) + Depósito 3D, FULL y
+        // Productos y kits. Rótulos en src/screen-tabs.mjs (STOCK_TABS); Clasificar y Conciliar / Revisar siguen siendo
+        // permisos de «Qué ve» y ahora habilitan su vista dentro de «Productos».
         const rotulo = (id) => STOCK_TABS.find((tab) => tab.id === id)?.label || id;
         const vistas = [["hoja", rotulo("hoja")]];
         for (const tab of extraTabs.filter((item) => item.id === "condiciones")) vistas.push([tab.id, tab.label]);
-        // 02/12 (Diego): unidad, presentación y tildes por SKU. Administradores y Jefe de depósito (la base también lo controla).
-        if ((isAdmin || canClasificar) && supabase?.from) vistas.push(["clasificar", rotulo("clasificar")]);
-        if (canRevision && (cbHasDepots || (puedeEliminar && elim.filas.length))) vistas.push(["revision", rotulo("revision")]);
-        // 02/12: «Productos y kits» ya no es pestaña: va dentro de Clasificar (Producto o Combo/kit con su desglose y el editor abajo)
+        // «Productos y kits» va dentro de Clasificación (el editor abajo) para los administradores.
         for (const tab of extraTabs.filter((item) => item.id !== "condiciones" && !(item.id === "productos" && isAdmin && supabase?.from))) vistas.push([tab.id, tab.label]);
-        // 1/12: Contar y Dosificar (antes entradas propias del menú) van en la misma barra, al final.
         const links = Array.isArray(sectionLinks) ? sectionLinks : [];
         if (vistas.length + links.length < 2) return null;
         return (
@@ -586,51 +628,18 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
         );
       })()}
       {extraTabs.some((tab) => tab.id === view) ? <div className="stock-view-extra">{extraTabs.find((tab) => tab.id === view).node}</div> : null}
+      {view !== "hoja" ? null : <>
+      <p className="muted small stock-origen">{PRODUCTOS_ORIGEN}</p>
+      {modos.length > 1 ? (
+        <div className="stock-mostrar" role="group" aria-label="Mostrar">
+          <span className="small stock-mostrar-titulo">Mostrar</span>
+          <div className="segmented">
+            {modos.map(([id, label]) => <button key={id} type="button" aria-pressed={modoActual === id} className={modoActual === id ? "selected" : ""} onClick={() => setModo(id)}>{label}</button>)}
+          </div>
+        </div>
+      ) : null}
       {elimMsg ? <p className="form-notice" role="status">{elimMsg}</p> : null}
-      {view === "revision" ? (
-        <div className="segmented stock-subvistas" role="tablist" aria-label="Ajustar o revisar">
-          {[...(cbHasDepots ? [["conciliar", "Conciliar"], ["revisar", `Revisar (${review.length})`]] : []), ...(puedeEliminar && elim.filas.length ? [["eliminados", `Eliminados (${elim.filas.length})`]] : [])].map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={subview === id} className={subview === id ? "selected" : ""} onClick={() => setSubview(id)}>{label}</button>
-          ))}
-        </div>
-      ) : null}
-      {view === "revision" && subview === "eliminados" ? (
-        <div className="stock-adjust">
-          {elim.filas.map((f) => (
-            <div key={f.sku} className="stock-row" role="row">
-              <span><strong>{f.sku}</strong>{f.nombre ? <><br /><span className="muted small">{f.nombre}</span></> : null}</span>
-              <span data-label="Motivo" className="small">{f.motivo || "—"}</span>
-              <span data-label="Quién" className="muted small">{f.eliminado_por || "—"} · {shortDate(String(f.eliminado_at || ""))}</span>
-              <span>{puedeEliminar ? <button type="button" className="ghost" onClick={() => volverAMostrar(f.sku)}>Volver a mostrar</button> : null}</span>
-            </div>
-          ))}
-        </div>
-      ) : null}
-      {cbHasDepots && view === "revision" && subview === "conciliar" ? (
-        <StockConciliar counts={conciliar.counts} cb={cb.map} moves={conciliar.moves} invoiced={conciliar.invoiced} costs={conciliar.costs} names={conciliar.names} companies={conciliar.companies} esQuimico={esQuimico} showUsd={isAdmin && conciliar.costs.size > 0} today={new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10)} />
-      ) : null}
-      {cbHasDepots && view === "revision" && subview === "revisar" ? (
-        <div className="stock-adjust">
-          {review.length === 0 ? <p className="muted">Nada para revisar.</p> : (
-            <div className="stock-table" role="table">
-              <div className={`stock-row stock-row-review${sales ? " with-sales" : ""} stock-head`} role="row"><span>Código</span><span>Empresa</span><span>V. Domínico</span><span>MDQ</span>{sales ? <><span>Ventas 12 m</span><span>Última venta</span></> : null}</div>
-              {reviewPaged.rows.map((row) => (
-                <div className={`stock-row stock-row-review${sales ? " with-sales" : ""}`} role="row" key={row.sku}>
-                  <span><strong>{row.sku}</strong>{row.name ? <><br /><span className="muted small">{row.name}</span></> : null}{botonEliminar(row) ? <><br />{botonEliminar(row)}</> : null}{panelEliminar(row)}</span>
-                  <span data-label="Empresa" className="small">{row.companies.map(companyName).join(", ")}</span>
-                  <span data-label="V. Domínico" style={row.cbVd < 0 ? { color: "var(--color-danger-text)" } : undefined}>{row.cbVd == null ? "—" : qty(row.cbVd)}</span>
-                  <span data-label="MDQ" style={row.cbMdq < 0 ? { color: "var(--color-danger-text)" } : undefined}>{row.cbMdq == null ? "—" : qty(row.cbMdq)}{row.cbGen ? <span className="muted small"> · {qty(row.cbGen)} sin depósito</span> : null}</span>
-                  {sales ? <><span data-label="Ventas 12 m">{row.sales12 == null ? "—" : qty(row.sales12)}</span><span data-label="Última venta" className="small">{row.lastSale ? shortDate(row.lastSale) + "/" + row.lastSale.slice(2, 4) : "—"}</span></> : null}
-                </div>
-              ))}
-              <Pager paged={reviewPaged} label="códigos" />
-              {review.length > 300 ? <p className="muted small">Se muestran los 300 con más stock (de {review.length}).</p> : null}
-            </div>
-          )}
-        </div>
-      ) : null}
-      {view !== "hoja" && view !== "clasificar" ? null : <>
-      {view === "hoja" && apps && catalog.loaded && missing.length ? (
+      {modoActual === "stock" && apps && catalog.loaded && missing.length ? (
         <div className="stock-missing">
           {missingConteo ? <button type="button" className="ghost" onClick={() => setFilter("status", "falta-conteo")}>Faltan en Conteo ({missingConteo})</button> : null}
           {missingDosif ? <button type="button" className="ghost" onClick={() => setFilter("status", "falta-dosif")}>Faltan en Dosificado ({missingDosif})</button> : null}
@@ -638,21 +647,21 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
         </div>
       ) : null}
       {catalog.error ? <p className="form-notice">{catalog.error}</p> : null}
+      {modoActual === "ocultos" ? null : (
       <div className="list-toolbar stock-filters">
         <label className="search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Producto o SKU" aria-label="Buscar en el stock" /></label>
         <select value={filters.company} onChange={(event) => setFilter("company", event.target.value)} aria-label="Empresa"><option value="">Todas las empresas</option>{facet.companies.map((key) => <option key={key} value={key}>{companyName(key)}</option>)}</select>
         <select value={filters.family} onChange={(event) => setFilter("family", event.target.value)} aria-label="Familia"><option value="">Todas las familias</option>{facet.families.map((name) => <option key={name} value={name}>{name}</option>)}</select>
         {filters.family && facet.subfamilies(filters.family).length ? <select value={filters.subfamily} onChange={(event) => setFilter("subfamily", event.target.value)} aria-label="Subfamilia"><option value="">Todas las subfamilias</option>{facet.subfamilies(filters.family).map((name) => <option key={name} value={name}>{name}</option>)}</select> : null}
-        <select value={filters.status} onChange={(event) => setFilter("status", event.target.value)} aria-label="Estado"><option value="">Todos los estados</option>{hayMinimos || filters.status === "minimo" ? <option value="minimo">Bajo el mínimo</option> : null}{alcanza ? <option value="termina">Se termina (sin stock o menos de 15 días)</option> : null}<option value="falta">Sin stock o con poco</option><option value="hay">Hay</option><option value="poco">Queda poco</option><option value="sin">Sin stock</option><option value="negativo">Negativo (salió más de lo contado)</option><option value="sin-conteo">Sin conteo</option>{apps ? <><option value="falta-conteo">Falta en la app de conteo</option><option value="falta-dosif">Falta en Dosificado (químicos)</option></> : null}{sales ? <><option value="vende">Con ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option><option value="obsoleto">Sin ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option></> : null}</select>
-        {negativosCb > 0 || hideNegative ? <label className="check-row stock-hide-negative" title="Contabilium trae productos con stock por debajo de 0"><input type="checkbox" checked={hideNegative} onChange={(event) => toggleHideNegative(event.target.checked)} /> Ocultar stock negativo{negativosCb ? ` (${negativosCb})` : ""}</label> : null}
-        {sales ? <div className="stock-meses-wrap"><span className="stock-meses-title">Ventas</span><div className="segmented stock-meses" role="group" aria-label="Ventas de los últimos">{MESES.map((m) => <button key={m} type="button" className={meses === m ? "selected" : ""} aria-pressed={meses === m} onClick={() => setMeses(m)}>{m === 1 ? "1 mes" : `${m} meses`}</button>)}</div></div> : null}
-        <select className="stock-sort-select" value={`${sort.key}:${sort.dir}`} onChange={(event) => { const [key, dir] = event.target.value.split(":"); setSort({ key, dir }); }} aria-label="Ordenar por">{sales ? <option value="ventas:desc">Más vendidos arriba</option> : null}{COLUMNS.flatMap(([key, label]) => [<option key={`${key}a`} value={`${key}:asc`}>Ordenar: {label} ▲</option>, <option key={`${key}d`} value={`${key}:desc`}>Ordenar: {label} ▼</option>])}</select>
-        {/* 02/12 (Felipe): en Stock no va el gráfico de ventas (en dólares no le interesa a nadie acá); las unidades vendidas siguen en cada fila y en su detalle. */}
-        {view === "hoja" ? <div className="stock-columnas">
+        {modoActual === "stock" ? <select value={filters.status} onChange={(event) => elegirEstado(event.target.value)} aria-label="Estado"><option value="">Todos los estados</option>{hayMinimos || filters.status === "minimo" ? <option value="minimo">Bajo el mínimo</option> : null}{alcanza ? <option value="termina">Se termina (sin stock o menos de 15 días)</option> : null}<option value="falta">Sin stock o con poco</option><option value="hay">Hay</option><option value="poco">Queda poco</option><option value="sin">Sin stock</option><option value="negativo">Negativo (salió más de lo contado)</option><option value="sin-conteo">Sin conteo</option>{apps ? <><option value="falta-conteo">Falta en la app de conteo</option><option value="falta-dosif">Falta en Dosificado (químicos)</option></> : null}{sales ? <><option value="vende">Con ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option><option value="obsoleto">Sin ventas en {meses === 1 ? "el último mes" : `${meses} meses`}</option></> : null}{modos.some(([id]) => id === "clasificar") ? <option value="sin-clasificar">Sin clasificar</option> : null}{modos.some(([id]) => id === "diferencias") ? <option value="diferencia">Con diferencia contra Contabilium</option> : null}{modos.some(([id]) => id === "ocultos") ? <option value="ocultos">Ocultos ({ocultos.size})</option> : null}</select> : null}
+        {modoActual === "stock" && (negativosCb > 0 || hideNegative) ? <label className="check-row stock-hide-negative" title="Contabilium trae productos con stock por debajo de 0"><input type="checkbox" checked={hideNegative} onChange={(event) => toggleHideNegative(event.target.checked)} /> Ocultar stock negativo{negativosCb ? ` (${negativosCb})` : ""}</label> : null}
+        {modoActual === "stock" && sales ? <div className="stock-meses-wrap"><span className="stock-meses-title">Ventas</span><div className="segmented stock-meses" role="group" aria-label="Ventas de los últimos">{MESES.map((m) => <button key={m} type="button" className={meses === m ? "selected" : ""} aria-pressed={meses === m} onClick={() => setMeses(m)}>{m === 1 ? "1 mes" : `${m} meses`}</button>)}</div></div> : null}
+        {modoActual === "stock" ? <select className="stock-sort-select" value={`${sort.key}:${sort.dir}`} onChange={(event) => { const [key, dir] = event.target.value.split(":"); setSort({ key, dir }); }} aria-label="Ordenar por">{sales ? <option value="ventas:desc">Más vendidos arriba</option> : null}{COLUMNS.flatMap(([key, label]) => [<option key={`${key}a`} value={`${key}:asc`}>Ordenar: {label} ▲</option>, <option key={`${key}d`} value={`${key}:desc`}>Ordenar: {label} ▼</option>])}</select> : null}
+        {modoActual === "stock" ? <div className="stock-columnas">
           <button type="button" className="secondary" aria-expanded={columnsOpen} onClick={openColumns}>Columnas ▾</button>
           {columnsOpen ? (
             <div className={`stock-columnas-menu align-${columnsAlign}`} role="group" aria-label="Columnas de la hoja">
-              <p className="muted small">Producto y Estado van siempre. Lo que elijas queda guardado en este navegador.</p>
+              <p className="muted small">Producto y Estado van siempre. Lo que elijas queda guardado en este navegador.{modos.some(([id]) => id === "clasificar") ? " Familia, zona, preparador, tildes y mínimos se editan en «Mostrar: Clasificación»." : ""}</p>
               {allowedGroups(access).map((group) => (
                 <fieldset key={group.id}>
                   <legend>{group.label}</legend>
@@ -666,8 +675,9 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
           ) : null}
         </div> : null}
       </div>
-      {filters.status === "termina" && onOpenCompras ? <p className="form-notice stock-termina-compras">«Se termina» dice cuánto dura el stock. Para saber qué pedir, cuánto y a quién (con el plazo de cada proveedor, lo ya pedido y Producción) y armar la orden borrador: <button type="button" className="secondary" onClick={onOpenCompras}>Compras → Qué comprar</button></p> : null}
-      {supabase?.from && ventasOpen ? (
+      )}
+      {modoActual === "stock" && filters.status === "termina" && onOpenCompras ? <p className="form-notice stock-termina-compras">«Se termina» dice cuánto dura el stock. Para saber qué pedir, cuánto y a quién (con el plazo de cada proveedor, lo ya pedido y Producción) y armar la orden borrador: <button type="button" className="secondary" onClick={onOpenCompras}>Compras → Qué comprar</button></p> : null}
+      {modoActual === "stock" && supabase?.from && ventasOpen ? (
         <section className="stock-ventas-panel" aria-label="Ventas">
           <div className="stock-ventas-panel-head">
             <h3>Ventas · {meses === 1 ? "último mes" : `${meses} meses`}{filtersActive ? ` · lo filtrado (${filtered.length} productos)` : " · todos los productos"}</h3>
@@ -677,8 +687,77 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
           <p className="muted small">Contabilium, todas las empresas: FC y COT suman, NC y NCT restan; USD sin IVA al dólar del día de cada factura.</p>
         </section>
       ) : null}
-      {view === "clasificar" ? <StockClasificar rows={filtered} supabase={supabase} who={userEmail} skuConfig={skuConfig} kits={apps?.kits || new Map()} familias={facet.families} editor={extraTabs.find((tab) => tab.id === "productos")?.node || null} getFirma={getFirma} persona={persona} photo={photo && supabase?.from ? { ...photo, supabase } : null} /> : !data ? <p className="muted">Leyendo los conteos…</p> : data.error ? <ErrorNotice error={data.error} /> : filtered.length === 0 ? <p className="muted">{sheetNeto.length === 0 ? "Todavía no hay productos cargados." : "No hay productos con ese filtro."}</p> : (
-        <>
+
+      {modoActual === "clasificar" ? <StockClasificar rows={rowsClasif} supabase={supabase} who={userEmail} skuConfig={skuConfig} kits={apps?.kits || new Map()} familias={facet.families} subfamilias={facet.subfamilies} editor={extraTabs.find((tab) => tab.id === "productos")?.node || null} getFirma={getFirma} persona={persona} onOcultar={puedeOcultar ? ocultar : null} /> : null}
+
+      {modoActual === "diferencias" ? (
+        <div className="segmented stock-subvistas" role="group" aria-label="Diferencias con Contabilium">
+          {[["conciliar", "Conciliar"], ["revisar", `Revisar (${review.length})`]].map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={subview === id} className={subview === id ? "selected" : ""} onClick={() => setSubview(id)}>{label}</button>
+          ))}
+        </div>
+      ) : null}
+      {modoActual === "diferencias" && subview === "conciliar" ? (
+        <StockConciliar counts={conciliar.counts} cb={cb.map} moves={conciliar.moves} invoiced={conciliar.invoiced} costs={conciliar.costs} names={conciliar.names} companies={conciliar.companies} esQuimico={esQuimico} showUsd={isAdmin && conciliar.costs.size > 0} today={new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10)} onlySkus={skusFiltrados} exclude={ocultos} hideQuery />
+      ) : null}
+      {modoActual === "diferencias" && subview === "revisar" ? (
+        <div className="stock-adjust">
+          <p className="muted small">Códigos con stock en Contabilium que no están en la lista de productos: revisá si son productos de verdad, si hay que ocultarlos o eliminarlos.</p>
+          {review.length === 0 ? <p className="muted">Nada para revisar.</p> : (
+            <div className="stock-table" role="table">
+              <div className={`stock-row stock-row-review${sales ? " with-sales" : ""} stock-head`} role="row"><span>Código</span><span>Empresa</span><span>V. Domínico</span><span>MDQ</span>{sales ? <><span>Ventas 12 m</span><span>Última venta</span></> : null}</div>
+              {reviewPaged.rows.map((row) => (
+                <div className={`stock-row stock-row-review${sales ? " with-sales" : ""}`} role="row" key={row.sku}>
+                  <span><strong>{row.sku}</strong>{row.name ? <><br /><span className="muted small">{row.name}</span></> : null}<span className="stock-fila-acciones">{botonOcultar(row)}{botonEliminar(row)}</span>{panelEliminar(row)}</span>
+                  <span data-label="Empresa" className="small">{row.companies.map(companyName).join(", ")}</span>
+                  <span data-label="V. Domínico" style={row.cbVd < 0 ? { color: "var(--color-danger-text)" } : undefined}>{row.cbVd == null ? "—" : qty(row.cbVd)}</span>
+                  <span data-label="MDQ" style={row.cbMdq < 0 ? { color: "var(--color-danger-text)" } : undefined}>{row.cbMdq == null ? "—" : qty(row.cbMdq)}{row.cbGen ? <span className="muted small"> · {qty(row.cbGen)} sin depósito</span> : null}</span>
+                  {sales ? <><span data-label="Ventas 12 m">{row.sales12 == null ? "—" : qty(row.sales12)}</span><span data-label="Última venta" className="small">{row.lastSale ? shortDate(row.lastSale) + "/" + row.lastSale.slice(2, 4) : "—"}</span></> : null}
+                </div>
+              ))}
+              <Pager paged={reviewPaged} label="códigos" />
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {modoActual === "ocultos" ? (
+        <div className="stock-adjust stock-ocultos">
+          <p className="muted small">Productos que no usamos: no aparecen en ninguna lista de Stock. «Mostrar de nuevo» los devuelve; el tachito los elimina de toda la app (no toca Contabilium).</p>
+          {!ocultosRows.length ? <p className="muted">No hay productos ocultos.</p> : (
+            <div className="stock-table" role="table">
+              {ocultosPaged.rows.map((row) => (
+                <div key={row.sku} className="stock-row stock-row-oculto" role="row">
+                  <span><strong>{row.name || row.sku}</strong>{row.name ? <><br /><span className="muted small">{row.sku}</span></> : null}{panelEliminar(row)}</span>
+                  <span className="stock-fila-acciones">
+                    {puedeOcultar ? <button type="button" className="ghost small" onClick={() => mostrar(row.sku)}><Eye size={15} aria-hidden="true" /> Mostrar de nuevo</button> : null}
+                    {botonEliminar(row)}
+                  </span>
+                </div>
+              ))}
+              <Pager paged={ocultosPaged} label="ocultos" />
+            </div>
+          )}
+          {puedeEliminar && elim.filas.length ? (
+            <details className="stock-eliminados">
+              <summary>Eliminados de toda la app ({elim.filas.length})</summary>
+              <div className="stock-table" role="table">
+                {eliminadosPaged.rows.map((f) => (
+                  <div key={f.sku} className="stock-row" role="row">
+                    <span><strong>{f.sku}</strong>{f.nombre ? <><br /><span className="muted small">{f.nombre}</span></> : null}</span>
+                    <span data-label="Motivo" className="small">{f.motivo || "—"}</span>
+                    <span data-label="Quién" className="muted small">{f.eliminado_por || "—"} · {shortDate(String(f.eliminado_at || ""))}</span>
+                    <span><button type="button" className="ghost" onClick={() => volverAMostrar(f.sku)}>Volver a mostrar</button></span>
+                  </div>
+                ))}
+                <Pager paged={eliminadosPaged} label="eliminados" />
+              </div>
+            </details>
+          ) : null}
+        </div>
+      ) : null}
+
+      {modoActual !== "stock" ? null : !data ? <p className="muted">Leyendo los conteos…</p> : data.error ? <ErrorNotice error={data.error} /> : filtered.length === 0 ? <p className="muted">{sheetNeto.length === 0 ? "Todavía no hay productos cargados." : "No hay productos con ese filtro."}</p> : (
         <div className="stock-table" role="table">
           <div className="stock-row stock-row-sheet dyn stock-head" role="row" style={{ "--stock-cols": gridTemplate(shownColumns) }}>
             {COLUMNS.map(([key, label]) => (
@@ -692,22 +771,17 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
             const open = () => setSelected(row.sku);
             return (
               <div className={`stock-row stock-row-sheet dyn is-clickable${selected === row.sku ? " is-selected" : ""}`} role="row" key={row.sku} style={{ "--stock-cols": gridTemplate(shownColumns) }} tabIndex={0} aria-label={`Abrir ${row.name}`} onClick={open} onKeyDown={(event) => { if (event.key === "Enter") open(); }}>
-                <span><strong>{row.name}</strong><br /><span className="muted small">{row.sku}</span>{bajoMinimoHoja(row, skuConfig.config || new Map()) ? <> <span className="badge danger" title={`Mínimo: ${minimoDe(skuConfig.config, row.sku)}`}>Bajo el mínimo</span></> : null}{row.inCatalog && row.inConteo === false ? <> <span className="badge warn">Falta en Conteo</span></> : null}{row.inCatalog && row.inDosif === false ? <> <span className="badge warn">Falta en Dosificado</span></> : null}{botonEliminar(row) ? <> {botonEliminar(row)}</> : null}{panelEliminar(row)}</span>
+                <span><strong>{row.name}</strong><br /><span className="muted small">{row.sku}</span>{bajoMinimoHoja(row, skuConfig.config || new Map()) ? <> <span className="badge danger" title={`Mínimo: ${minimoDe(skuConfig.config, row.sku)}`}>Bajo el mínimo</span></> : null}{row.inCatalog && row.inConteo === false ? <> <span className="badge warn">Falta en Conteo</span></> : null}{row.inCatalog && row.inDosif === false ? <> <span className="badge warn">Falta en Dosificado</span></> : null}{botonOcultar(row) || botonEliminar(row) ? <span className="stock-fila-acciones">{botonOcultar(row)}{botonEliminar(row)}</span> : null}{panelEliminar(row)}</span>
                 {shownColumns.map(([key, title]) => <SheetCell key={key} column={key} title={key === "ventas" ? `Ventas ${meses === 1 ? "1 mes" : meses + " meses"}` : title} row={row} cb={cb} salidas={salidas} mov={movML} />)}
                 <span data-label="Estado"><span className={`badge ${tone}`}>{label}</span></span>
               </div>
             );
           })}
+          <Pager paged={paged} label="productos" />
         </div>
-        <div className="stock-pager">
-          <button type="button" className="secondary" disabled={paged.page <= 1} onClick={() => setPage(paged.page - 1)} aria-label="Página anterior"><ChevronLeft size={16} /> Anterior</button>
-          <span className="small">Página {paged.page} de {paged.pages} · {paged.total} productos</span>
-          <button type="button" className="secondary" disabled={paged.page >= paged.pages} onClick={() => setPage(paged.page + 1)} aria-label="Página siguiente">Siguiente <ChevronRight size={16} /></button>
-        </div>
-        </>
       )}
       </>}
-      {selectedRow && view === "hoja" ? <StockRowPanel row={selectedRow} salidas={salidas} mov={movML} cbLoaded={cb.loaded} canPrices={canPrices} isAdmin={isAdmin} renderPriceEditor={renderPriceEditor} saveCost={saveCost ? async (sku, usd) => { const result = await saveCost(sku, usd); await loadPrecios(); return result; } : null} onClose={() => setSelected("")} photo={photo && supabase?.from ? { ...photo, supabase } : null} weekly={supabase?.from ? { items: ventasItems.status === "ready" ? ventasItems.items : null, loadSku: loadSkuItems, days: meses * 31 } : null} /> : null}
+      {selectedRow && view === "hoja" && modoActual === "stock" ? <StockRowPanel row={selectedRow} salidas={salidas} mov={movML} cbLoaded={cb.loaded} canPrices={canPrices} isAdmin={isAdmin} renderPriceEditor={renderPriceEditor} saveCost={saveCost ? async (sku, usd) => { const result = await saveCost(sku, usd); await loadPrecios(); return result; } : null} onClose={() => setSelected("")} weekly={supabase?.from ? { items: ventasItems.status === "ready" ? ventasItems.items : null, loadSku: loadSkuItems, days: meses * 31 } : null} /> : null}
     </section>
   );
 }

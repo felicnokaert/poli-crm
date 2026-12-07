@@ -10,6 +10,11 @@ export const ETQ_TABS = { escanear: 'Escanear', pendientes: 'Pendientes', histor
 // 02/12: «Reclamos» (pedidos con problemas) es módulo nuevo: solo administradores hasta que Felipe lo habilite (OPT_IN);
 // Expedición nunca.
 export const SOLO_DEPOSITO = new Set(['historico', 'reclamos']);
+// 6/12 (Felipe: «los reclamos tienen que aparecer en Mercado Libre, no en Etiquetas»): quien ve Mercado Libre los ve en
+// Mercado Libre → Reclamos. En Etiquetas quedan SOLO para quien no ve Mercado Libre (Jefe de depósito: clasifica los
+// errores de preparación). Mismo permiso de siempre (etiquetas.reclamos, el que mira la base: puede_ver_reclamos).
+export const reclamosEnMercadoLibre = (access = null) => Boolean(access) && accessAllows(access, 'etiquetas', ETQ_TABS.reclamos) && accessAllows(access, 'mercadolibre');
 export const etiquetasTabs = (access = null) => Object.keys(ETQ_TABS)
   .filter((id) => !access || accessAllows(access, 'etiquetas', ETQ_TABS[id]))
-  .filter((id) => !SOLO_DEPOSITO.has(id) || access?.role !== 'expedicion');
+  .filter((id) => !SOLO_DEPOSITO.has(id) || access?.role !== 'expedicion')
+  .filter((id) => id !== 'reclamos' || !reclamosEnMercadoLibre(access));

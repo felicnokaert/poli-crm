@@ -211,26 +211,7 @@ test('informe completo: filtra por período, junta pendientes y arma el texto pa
   assert.match(VOICE_PROMPT, /SOLO los números/);
 });
 
-test('Gerencia → Ventas trae «Qué dicen los clientes»', () => {
+test('6/12: «Qué dicen los clientes» ya no está en Gerencia → Ventas', () => {
   const ventas = gerenciaTabsFor({ role: 'gerencia' }).find((tab) => tab.id === 'ventas');
-  assert.ok(ventas.parts.some((part) => part.id === 'clientes' && part.label === 'Qué dicen los clientes'));
-});
-
-test('Qué dicen los clientes (pantalla): muestra las 4 secciones y «Resumir con IA» no se llama solo', async () => {
-  const { GerenciaClientes } = await loadJsxModule('src/GerenciaClientes.jsx');
-  const chain = (data) => { const c = { select: () => c, gte: () => c, lt: () => c, eq: () => c, order: () => c, in: () => c, limit: async () => ({ data }), range: async () => ({ data }) }; return c; };
-  const supabase = {
-    from: (table) => chain(table === 'ml_questions' ? [{ id: 'q', seller_id: '1', item_id: 'M', question: 'tienen stock?', asked_at: new Date(Date.now() - 86400000 * 8).toISOString(), answered_at: new Date().toISOString() }] : []),
-    rpc: async () => ({ data: [{ seller_id: '1', nickname: 'POLIPLAST' }] }),
-  };
-  const originalFetch = globalThis.fetch;
-  let fetched = 0;
-  globalThis.fetch = async () => { fetched += 1; return { ok: true, status: 200, json: async () => ({ ok: true, text: 'x' }) }; };
-  try {
-    render(React.createElement(GerenciaClientes, { supabase }));
-    await waitFor(() => assert.ok(document.querySelector('.voice-grid')));
-    const titles = [...document.querySelectorAll('.voice-section h3')].map((node) => node.textContent);
-    assert.deepEqual(titles, ['Qué piden', 'Por qué no compraron', 'Cómo respondemos', 'Lo pidieron y no había']);
-    assert.equal(fetched, 0, 'la IA no se llama sola');
-  } finally { cleanup(); globalThis.fetch = originalFetch; }
+  assert.ok(!ventas.parts.some((part) => part.id === 'clientes'));
 });

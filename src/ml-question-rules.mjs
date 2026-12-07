@@ -51,6 +51,9 @@ export function ago(iso, now = Date.now()) {
   return `hace ${days} ${days === 1 ? 'día' : 'días'}`;
 }
 
+/** Más de 30 días sin respuesta: casi seguro ya se resolvió por otro lado; conviene mirarla en Mercado Libre. */
+export const isVeryOld = (iso, now = Date.now()) => Number.isFinite(Date.parse(iso || '')) && now - Date.parse(iso) > 30 * 86400000;
+
 /** Más de 24 h sin respuesta: Mercado Libre lo mira para la reputación y la conversión baja. */
 export const isLate = (iso, now = Date.now()) => Number.isFinite(Date.parse(iso || '')) && now - Date.parse(iso) > 24 * 3600000;
 
@@ -58,7 +61,11 @@ export const isLate = (iso, now = Date.now()) => Number.isFinite(Date.parse(iso 
 export function pendingRow(question, sellerId, now = new Date().toISOString()) {
   if (!question?.id || !question?.text) return null;
   const answered = Boolean(question?.answer?.text);
-  const status = answered ? 'respondida' : String(question.status || 'UNANSWERED').toUpperCase() === 'UNANSWERED' ? 'pendiente' : 'cerrada';
+  // 6/12 (Felipe: «trae preguntas viejas, una del 29/09»): Mercado Libre sigue devolviendo como UNANSWERED las preguntas
+  // que sacó de la publicación (deleted_from_listing) o que tiene retenidas (hold): en Mercado Libre y en Administrado ya
+  // no se ven ni se pueden responder, así que acá tampoco son pendientes.
+  const hidden = question?.deleted_from_listing === true || question?.hold === true;
+  const status = answered ? 'respondida' : String(question.status || 'UNANSWERED').toUpperCase() === 'UNANSWERED' && !hidden ? 'pendiente' : 'cerrada';
   return {
     id: String(question.id),
     seller_id: String(sellerId),
@@ -140,6 +147,28 @@ export function scopeAbilities(scopes = []) {
 
 export const ML_APP_NAME = 'Poliplast CRM';
 const reconnect = (nick) => `Después, en Configuración → Datos → Mercado Libre, reconectá la cuenta ${nick} (el permiso nuevo recién entra al reconectar; hay que hacerlo con cada cuenta).`;
+
+/**
+ * 6/12: aviso arriba de Preguntas cuando las cuentas tienen «Comunicación pre y post venta» solo en lectura (crm_system_status
+ * «ml-scope:<id>», abilities[seller].answer === false). Devuelve null si todas pueden responder o no se sabe.
+ */
+export function readOnlyNotice(abilities = {}, nicknames = {}) {
+  const entries = Object.entries(abilities || {}).filter(([, value]) => value && typeof value === 'object');
+  const blocked = entries.filter(([, value]) => value.answer === false).map(([seller]) => nicknames[seller] || seller);
+  if (!blocked.length) return null;
+  const all = blocked.length === entries.length;
+  return {
+    all,
+    accounts: blocked,
+    title: all ? 'Las cuentas de Mercado Libre están en solo lectura: desde acá se ven las preguntas pero todavía no se pueden responder.' : `Solo lectura en ${blocked.join(', ')}: esas cuentas todavía no pueden responder desde acá.`,
+    steps: [
+      `Entrá a developers.mercadolibre.com.ar con la cuenta dueña de la app → Mis aplicaciones → «${ML_APP_NAME}» → Editar.`,
+      'En Permisos, poné «Comunicación pre y post venta» en lectura y escritura (y, si querés corregir publicaciones, «Publicación y sincronización» también). Guardá.',
+      'En la app: Configuración → Datos → Mercado Libre → reconectá cada cuenta (el permiso nuevo recién entra al reconectar).',
+      'Mientras tanto, Brenda responde desde Mercado Libre o Administrado y acá la pregunta desaparece sola.',
+    ],
+  };
+}
 
 /** Mensaje cuando Mercado Libre no deja responder: qué cuenta, por qué y el paso concreto. */
 export function answerPermissionMessage(nickname = '', abilities = {}) {

@@ -52,7 +52,6 @@ export function itemsDeHoy(c = {}, now = Date.now()) {
     { clave: 'listos', titulo: 'Confirmados, listos para la cobranza', cantidad: c.listos ?? null, detalle: 'Falta armar la cobranza y cargarla en Contabilium.', tab: 'cobranzas', accion: 'Armar cobranzas' },
     { clave: 'enviar', titulo: 'Recibos por enviar al cliente', cantidad: porEnviar, detalle: 'Emitidos que todavía no salieron por mail (los envíos de prueba no cuentan).', tab: 'recibos', accion: 'Revisar y enviar' },
     { clave: 'banco', titulo: 'Movimientos del banco sin conciliar', cantidad: c.filasBanco ?? null, detalle: 'Filas de extractos sin pareja: ignorar (comisiones) o cargar.', tab: 'conciliacion', accion: 'Conciliar' },
-    { clave: 'mail', titulo: 'Clientes sin mail', cantidad: c.sinMail ?? null, detalle: 'Sin mail no se puede mandar el recibo ni la cuenta corriente.', tab: 'clientes', accion: 'Cargar mails' },
     { clave: 'sync', titulo: 'Empresas con la copia de Contabilium vieja', cantidad: viejos, detalle: 'Hace más de 2 días que no se actualizan las facturas de Cobros.', tab: 'diagnostico', accion: 'Revisar' },
   ];
   const pendientes = items.filter((i) => (i.cantidad ?? 0) > 0).sort((a, b) => Number(!!b.urgente) - Number(!!a.urgente));

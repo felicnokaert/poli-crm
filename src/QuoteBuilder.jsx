@@ -1,3 +1,5 @@
+import { moveActive } from "./combobox-nav.mjs";
+import { CountPhotoButton, StockPhotoButton } from "./StockPhotoTools.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { Copy, Mail, MessageCircle, Plus, Printer, Search, Trash2, X } from "lucide-react";
 import { loadDollar } from "./product-hub-data.js";
@@ -26,7 +28,7 @@ export { loadLineData, searchVariants };
 const today = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
 const plain = (value) => String(value || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function QuoteBuilder({ supabase, userId = "", clients = [], initialClient = null, sellerName = "", onQuoted = null, onFollowUp = null, onCloseFollowUp = null, isAdmin = false, who = "", onOpenClient = null, canMostrador = false, onOpenMostrador = null }) {
+export function QuoteBuilder({ supabase, userId = "", clients = [], initialClient = null, sellerName = "", onQuoted = null, onFollowUp = null, onCloseFollowUp = null, isAdmin = false, who = "", onOpenClient = null, canMostrador = false, onOpenMostrador = null, photo = null }) {
   const [screen, setScreen] = useState("historial"); // 01/12 (Felipe): la pantalla principal es el historial
   const [obraEntry, setObraEntry] = useState(null); // 7/12: presupuesto de obra abierto (null = nuevo)
   const [saved, setSaved] = useState(null); // { id, number, status, cbCompany, cbNumber }
@@ -481,6 +483,11 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
                   <span className="muted small">{line.sku || "sin SKU"}{line.brand ? ` · ${line.brand}` : ""}{line.row ? ` · ${line.row.list}` : ""}</span>
                   {!line.loading && !line.frozenRow && listGap(line.rows, line.mode) && <span className="quote-list-gap small">{listGap(line.rows, line.mode)}</span>}
                   <StockBadge stock={stock} sku={line.sku} />
+                  {/* 6/12 (Felipe): ver o sumar la foto del producto y «Contar con foto» (para que en Mar del Plata cuenten lo que tienen) */}
+                  {photo && line.sku ? <span className="quote-line-fotos">
+                    <StockPhotoButton compact supabase={supabase} sku={line.sku} name={line.name} who={photo.who} email={photo.email} canUpload={photo.canUpload} />
+                    <CountPhotoButton compact sku={line.sku} name={line.name} label="🔢 Contar" desde="presupuestos" />
+                  </span> : null}
                   {line.loading && <span className="muted small">Cargando precio…</span>}
                   {!line.loading && !line.row && <span className="quote-warn small">Sin precio vigente en las listas.</span>}
                   <span className="quote-refs small">
@@ -685,6 +692,8 @@ export function QuotePrint({ client, lines, totals, dollar, payment, validDays, 
 export function ClientPicker({ supabase, clients = [], value, onChange }) {
   const [found, setFound] = useState([]);
   const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  useEffect(() => { setActive(-1); }, [value]);
   useEffect(() => {
     const term = value.trim();
     if (!open || term.length < 2) { setFound([]); return undefined; }
@@ -705,18 +714,25 @@ export function ClientPicker({ supabase, clients = [], value, onChange }) {
           seen.add(plain(name));
           extra.push({ name, cuit: row.cuit || "", from: row.company || "Contabilium", email: row.email || "", telefono: row.telefono || "" });
         }
-        setFound([...own, ...extra].slice(0, 15));
+        setFound([...own, ...extra].slice(0, 10));
       } catch { /* queda lo de la cartera */ }
     }, 300);
     return () => { alive = false; clearTimeout(timer); };
   }, [supabase, clients, value, open]);
+  const choose = (item) => { onChange(item.name, item.cuit, { email: item.email || "", telefono: item.telefono || "" }); setOpen(false); setActive(-1); };
+  const onKeyDown = (event) => {
+    if (!found.length) return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setOpen(true); setActive((current) => moveActive(current, event.key, found.length)); }
+    else if (event.key === "Enter" && open && active >= 0) { event.preventDefault(); choose(found[active]); }
+    else if (event.key === "Escape") setOpen(false);
+  };
   return (
     <span className="client-picker">
-      <input value={value} onChange={(event) => { onChange(event.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 200)} placeholder="Empresa, nombre o CUIT" autoComplete="off" />
+      <input value={value} onChange={(event) => { onChange(event.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 200)} onKeyDown={onKeyDown} placeholder="Empresa, nombre o CUIT" autoComplete="off" role="combobox" aria-expanded={open && found.length > 0} aria-autocomplete="list" aria-activedescendant={open && active >= 0 ? `client-op-${active}` : undefined} />
       {open && found.length ? (
         <ul className="client-picker-list" role="listbox">
-          {found.map((item) => (
-            <li key={`${item.name}|${item.cuit}`}><button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => { onChange(item.name, item.cuit, { email: item.email || "", telefono: item.telefono || "" }); setOpen(false); }}>
+          {found.map((item, index) => (
+            <li key={`${item.name}|${item.cuit}`} id={`client-op-${index}`} role="option" aria-selected={index === active}><button type="button" tabIndex={-1} className={index === active ? "is-active" : ""} onMouseDown={(event) => event.preventDefault()} onMouseEnter={() => setActive(index)} onClick={() => choose(item)}>
               <strong>{item.name}</strong><span className="muted small">{item.cuit ? `CUIT ${item.cuit} · ` : ""}{item.from === "cartera" ? "tu cartera" : item.from}</span>
             </button></li>
           ))}

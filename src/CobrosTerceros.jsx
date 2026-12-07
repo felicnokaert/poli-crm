@@ -1,3 +1,4 @@
+import { PagedTable } from "./Pager.jsx";
 import { useState } from "react";
 import { arToday, comisionVigente, estadoSercob, medioDePago, ordenMastin, sumarDias, textoOrdenMastin } from "./cobros-logic.mjs";
 import { comisionesTercero, deshacerPagoSercob, entregaSercob, guardarComisionTercero, guardarLiquidacionMastin, listarCajas, marcarSercob, pagosDeTercero } from "./cobros-data.mjs";
@@ -70,10 +71,7 @@ function Mastin({ db, user }) {
       {datos.data?.sinMigracion && <p className="small muted">Todavía no se guarda qué comprobantes ya se liquidaron (falta aplicar la migración 20261203_cobros_app). Elegí bien las fechas para no repetir.</p>}
       <Aviso aviso={aviso} />
       {datos.loading && !datos.data ? <p className="muted">Cargando…</p> : datos.error ? <p className="recibos-error">No se pudo leer: {datos.error}</p> : !visibles.length ? <p className="muted">No hay comprobantes confirmados en cuentas de MASTIN en esas fechas.</p> : <>
-        <div className="table-scroll"><table className="billing-table">
-          <thead><tr><th scope="col">Fecha</th><th scope="col">Cliente</th><th scope="col">Forma</th><th scope="col">Banco</th><th scope="col">Ref.</th><th scope="col" className="num">Importe</th></tr></thead>
-          <tbody>{visibles.map((x) => <tr key={x.id} className={x.liquidado ? "is-inactiva" : ""}><td data-label="Fecha">{dia(x.fecha)}</td><td data-label="Cliente">{x.cliente}{x.liquidado ? <span className="muted small"> · liquidado</span> : null}</td><td data-label="Forma" className="small">{x.medio || "—"}</td><td data-label="Banco" className="small">{x.banco || "—"}</td><td data-label="Ref." className="small">{x.referencia || "—"}</td><td data-label="Importe" className="num">{ars(x.importe)}</td></tr>)}</tbody>
-        </table></div>
+        <PagedTable rows={visibles} label="comprobantes" head={<><tr><th scope="col">Fecha</th><th scope="col">Cliente</th><th scope="col">Forma</th><th scope="col">Banco</th><th scope="col">Ref.</th><th scope="col" className="num">Importe</th></tr></>} renderRow={(x) => <tr key={x.id} className={x.liquidado ? "is-inactiva" : ""}><td data-label="Fecha">{dia(x.fecha)}</td><td data-label="Cliente">{x.cliente}{x.liquidado ? <span className="muted small"> · liquidado</span> : null}</td><td data-label="Forma" className="small">{x.medio || "—"}</td><td data-label="Banco" className="small">{x.banco || "—"}</td><td data-label="Ref." className="small">{x.referencia || "—"}</td><td data-label="Importe" className="num">{ars(x.importe)}</td></tr>} />
         <p><b>A liquidar: {ars(aLiquidar.total)}</b> <span className="muted small">({aLiquidar.items.length} comprobantes)</span></p>
         <div className="recibos-botones">
           <input value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="Nº de orden (opcional)" aria-label="Número de orden" />
@@ -182,9 +180,7 @@ function Sercob({ db, user }) {
       </div>
       <Aviso aviso={aviso} />
       {datos.loading && !datos.data ? <p className="muted">Cargando…</p> : datos.error ? <p className="recibos-error">No se pudo leer: {datos.error}</p> : !lista.length ? <p className="muted">No hay cobros en esa lista.</p> : (
-        <div className="table-scroll"><table className="billing-table">
-          <thead><tr><th scope="col">Fecha</th><th scope="col">Cliente</th><th scope="col">Imputación</th><th scope="col" className="num">Cobrado</th><th scope="col" className="num">Neto</th><th scope="col" className="num">Falta traer</th><th scope="col"><span className="visually-hidden">Acciones</span></th></tr></thead>
-          <tbody>{lista.map((p) => (
+        <PagedTable rows={lista} label="pagos" head={<><tr><th scope="col">Fecha</th><th scope="col">Cliente</th><th scope="col">Imputación</th><th scope="col" className="num">Cobrado</th><th scope="col" className="num">Neto</th><th scope="col" className="num">Falta traer</th><th scope="col"><span className="visually-hidden">Acciones</span></th></tr></>} renderRow={(p) => (
             <tr key={p.id}>
               <td data-label="Fecha">{dia(p.fecha_operacion)}</td>
               <td data-label="Cliente">{p.cliente?.razon_social || p.cliente_texto || "—"}<span className="muted small"> · {medioDePago(p) || "—"}</span>{p.referencia ? <span className="muted small"> · ref. {p.referencia}</span> : null}</td>
@@ -194,8 +190,7 @@ function Sercob({ db, user }) {
               <td data-label="Falta traer" className="num">{p.s.estado === "pagado" ? <span className="purchasing-chip is-ok">Traído {dia(p.sercob_liquidacion_fecha)}</span> : ars(p.s.falta)}</td>
               <td data-label="">{p.s.pagado > 0 && <button type="button" className="danger-link small" onClick={() => deshacer(p)}>Deshacer</button>}</td>
             </tr>
-          ))}</tbody>
-        </table></div>
+          )} />
       )}
     </section>
   );

@@ -214,7 +214,23 @@ export async function linkPdf(storage, path) {
 export async function registrarEnvio(db, { recibo, canal, destino, ok, error = '', proveedorId = '', user }) {
   try { await db.from('envios').insert({ recibo_id: recibo.id, canal, destino: String(destino || '').slice(0, 300), estado: ok ? 'enviado' : 'error', proveedor_id: proveedorId || null, error_detalle: error ? String(error).slice(0, 300) : null }); } catch { /* el registro no frena */ }
   if (ok && recibo.pago_id) { try { await db.from('pagos').update({ estado: 'enviado' }).eq('id', recibo.pago_id).eq('estado', 'recibo_emitido'); } catch { /* informativo */ } }
+  // 6/12: Cuentas → Clientes ya no existe: el mail con el que se mandó el recibo queda en la ficha del cliente de
+  // Recibos para que la próxima vez se complete solo (antes se cargaba en esa pantalla).
+  if (ok && canal === 'email') await recordarMailCliente(db, recibo.cliente, destino);
   await auditar(db, user, 'recibos', recibo.id, 'enviar', { canal, ok });
+}
+
+/** Suma al cliente los mails nuevos de un envío (separados por coma o punto y coma); nunca borra los que tenía. */
+export function mailsNuevos(actuales = [], destino = '') {
+  const tiene = new Set((actuales || []).map((m) => String(m).trim().toLowerCase()));
+  const nuevos = String(destino || '').split(/[;,\s]+/).map((m) => m.trim().toLowerCase()).filter((m) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m) && !tiene.has(m));
+  return [...new Set(nuevos)];
+}
+async function recordarMailCliente(db, cliente, destino) {
+  if (!cliente?.id) return;
+  const nuevos = mailsNuevos(cliente.emails, destino);
+  if (!nuevos.length) return;
+  try { await db.from('clientes').update({ emails: [...(cliente.emails || []), ...nuevos] }).eq('id', cliente.id); } catch { /* recordar el mail no frena el envío */ }
 }
 
 export async function anularRecibo(db, recibo, user) {

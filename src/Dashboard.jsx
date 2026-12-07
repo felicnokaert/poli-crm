@@ -327,42 +327,37 @@ export function DayMode({
 // Primeros pasos para un espacio recién creado (ver shouldShowWelcome en
 // src/weekly-targets.mjs). Desaparece sola apenas hay datos o al cerrarla.
 function WelcomePanel({ name, onNavigate, onDismiss, allows = () => true, role = "", onOpenTour = null }) {
-  // 02/12 (Felipe: «le dice a todos lo mismo, como si fueran todos vendedores»): la frase y los accesos salen del perfil
-  // (src/quick-tour.mjs) y de los módulos que la persona ve. La guía rápida (globos) se abre con el botón.
+  // 6/12 (celular): una sola línea con la guía y cerrar; los pasos van plegados. Cerrada, no vuelve (WELCOME_CLOSED_KEY).
   const { intro, steps } = welcomeFor(role, allows);
   return (
-    <section className="panel welcome-panel">
-      <div className="panel-head">
-        <div>
-          <h2>{name ? `Bienvenido/a, ${name}` : "Bienvenido/a"}</h2>
-        </div>
+    <section className="panel welcome-panel welcome-compact" aria-label="Bienvenida">
+      <div className="welcome-line">
+        <strong>{name ? `Bienvenido/a, ${name}` : "Bienvenido/a"}</strong>
+        {onOpenTour && <button type="button" className="primary" onClick={onOpenTour}>Ver guía rápida</button>}
+        <button type="button" className="icon-button welcome-close" onClick={onDismiss} aria-label="Cerrar la bienvenida" title="Cerrar la bienvenida">×</button>
       </div>
-      <p>{intro}</p>
-      {onOpenTour && (
-        <p className="welcome-tour">
-          <button type="button" className="primary" onClick={onOpenTour}>Ver la guía rápida</button>
-          <span>Te muestra en pocos pasos dónde está cada cosa. También está en el botón «?» de arriba.</span>
-        </p>
-      )}
       {steps.length > 0 && (
-        <div className="day-mode-list">
-          {steps.map((step, index) => (
-            <div className="day-mode-item" key={step.id}>
-              <div>
-                <strong>{index + 1}. {step.title}</strong>
-                <p>{step.text}</p>
+        <details className="welcome-steps">
+          <summary>{intro}</summary>
+          <div className="day-mode-list">
+            {steps.map((step, index) => (
+              <div className="day-mode-item" key={step.id}>
+                <div>
+                  <strong>{index + 1}. {step.title}</strong>
+                  <p>{step.text}</p>
+                </div>
+                <button type="button" className="secondary" onClick={() => onNavigate(step.go)}>{step.action}</button>
               </div>
-              <button type="button" className="secondary" onClick={() => onNavigate(step.go)}>{step.action}</button>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        </details>
       )}
-      <div className="modal-actions">
-        <button type="button" className="link-button" onClick={onDismiss}>Ya entendí, ocultar esto</button>
-      </div>
     </section>
   );
 }
+
+const WELCOME_CLOSED_KEY = "poliplast-welcome-closed";
+function readWelcomeClosed() { try { return window.localStorage.getItem(WELCOME_CLOSED_KEY) === "1"; } catch { return false; } }
 
 // Número que sube de 0 al valor real al cargar. Sin animación si el usuario
 // pidió menos movimiento, si no hay requestAnimationFrame o si no es un número.
@@ -501,7 +496,7 @@ function DashboardBase({
   weeklyTargets,
   planChecks,
   showRoutine = true,
-  showWelcome,
+  showWelcome: showWelcomeProp,
   welcomeName,
   onDismissWelcome,
   tourRole = "",
@@ -517,6 +512,9 @@ function DashboardBase({
   homeLayout = null,
   onHomeLayout = null,
 }) {
+  const [welcomeClosed, setWelcomeClosed] = useState(readWelcomeClosed);
+  const showWelcome = showWelcomeProp && !welcomeClosed;
+  const dismissWelcome = () => { try { window.localStorage.setItem(WELCOME_CLOSED_KEY, "1"); } catch { /* sin almacenamiento */ } setWelcomeClosed(true); onDismissWelcome?.(); };
   // Poliplast App (prueba): tarjetas según los módulos de la persona, en el orden que ella eligió.
   const allows = allowsModule || (() => true);
   const layout = homeLayout || null;
@@ -578,7 +576,7 @@ function DashboardBase({
           name={welcomeName}
           onNavigate={onNavigate}
           onNewInteraction={onNewInteraction}
-          onDismiss={onDismissWelcome}
+          onDismiss={dismissWelcome}
           allows={allows}
           role={tourRole}
           onOpenTour={onOpenTour}

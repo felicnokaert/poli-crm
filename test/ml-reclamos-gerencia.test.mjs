@@ -85,10 +85,16 @@ test('reporte para Gerencia: por publicación, por causa y por mes', () => {
   assert.deepEqual(marcarEscaneado([{ item_id: 'X', sku: 'A' }], [{ item_id: 'X', sku: 'b' }])[0].sku_escaneado, 'B');
 });
 
-test('Reclamos lo ve Gerencia (y admin); Expedición y depósito no', () => {
-  assert.ok(etiquetasTabs({ role: 'gerencia' }).includes('reclamos'));
-  assert.ok(etiquetasTabs({ role: 'admin' }).includes('reclamos'));
+test('Reclamos (6/12): Gerencia y admin lo ven en Mercado Libre, no en Etiquetas; el Jefe de depósito sigue en Etiquetas; Expedición nunca', async () => {
+  const { reclamosEnMercadoLibre } = await import('../src/logistica/etiquetas-tabs.mjs');
+  assert.ok(!etiquetasTabs({ role: 'gerencia' }).includes('reclamos'));
+  assert.ok(reclamosEnMercadoLibre({ role: 'gerencia' }));
+  assert.ok(!etiquetasTabs({ role: 'admin' }).includes('reclamos'));
+  assert.ok(reclamosEnMercadoLibre({ role: 'admin' }));
+  assert.ok(etiquetasTabs({ role: 'deposito' }).includes('reclamos'));
+  assert.ok(!reclamosEnMercadoLibre({ role: 'deposito' }));
   assert.ok(!etiquetasTabs({ role: 'expedicion' }).includes('reclamos'));
+  assert.ok(!reclamosEnMercadoLibre({ role: 'expedicion' }));
 });
 
 test('reporte: cada caso trae la misma fila que «Etiquetas escaneadas» del archivo en vivo', async () => {

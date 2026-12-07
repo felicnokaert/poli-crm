@@ -366,3 +366,25 @@ export function productHubContext(rows, { title = 'PRODUCTO POR SKU (cotizador +
   }
   return out.join('\n');
 }
+
+// 6/12 (Felipe: «para el vendedor: stock total, Villa Domínico y Mar del Plata, solo el de CONTEO»). Entra la hoja de
+// stock por producto (pivotStock de stock-model: último conteo de cada depósito) y sale SKU → { vd, mdq, total, unit }.
+// Solo lo contado (no Contabilium, no se restan remitos). En kilos si se contó en kilos o por envase con capacidad.
+const conteoCell = (cell) => {
+  if (!cell) return null;
+  if (cell.kgNow != null) return { qty: Number(cell.kgNow) || 0, unit: 'kg', at: cell.at || '' };
+  return { qty: Number(cell.count) || 0, unit: String(cell.unit || 'u.').toLowerCase(), at: cell.at || '' };
+};
+export function conteoStockBySku(products = []) {
+  const out = new Map();
+  for (const product of products) {
+    const vd = conteoCell(product.vd);
+    const mdq = conteoCell(product.mdq);
+    if (!vd && !mdq) continue;
+    const units = [vd, mdq].filter(Boolean).map((cell) => cell.unit);
+    const same = units.every((unit) => unit === units[0]);
+    const total = same ? Math.round(((vd?.qty || 0) + (mdq?.qty || 0)) * 100) / 100 : null;
+    out.set(normSku(product.sku), { vd, mdq, total, unit: same ? units[0] : '', at: [vd?.at, mdq?.at].filter(Boolean).sort().pop() || '' });
+  }
+  return out;
+}

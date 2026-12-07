@@ -22,13 +22,15 @@ const t = (id, label, que = label, key = '') => (key ? { id, label, que, key } :
 // 5/12 (testeo de Felipe: «a los comerciales Ventas les sale vacío»): primera pestaña «Mis ventas» = ventas REALES de Contabilium
 // (src/MySales.jsx). Las cargadas a mano siguen en «Cargadas a mano» (misma clave de permiso sales.ventas).
 // 7/12: «Embudo» = presupuestos como oportunidades (src/SalesPipeline.jsx); permiso sales.embudo.
-export const SALES_TABS = [t('mias', 'Mis ventas'), t('embudo', 'Embudo'), t('resumen', 'Resumen'), t('ventas', 'Cargadas a mano', 'Cargadas a mano', 'ventas'), t('deudores', 'Deudores'), t('ajustes', 'Objetivos', 'Objetivos', 'ajustes-de-ventas')];
+// 6/12 (Felipe): sale la pestaña «Cargadas a mano»: la carga manual (PDF o formulario) y su lista están dentro de «Mis ventas».
+export const SALES_TABS = [t('mias', 'Mis ventas'), t('embudo', 'Embudo'), t('resumen', 'Resumen'), t('deudores', 'Deudores'), t('ajustes', 'Objetivos', 'Objetivos', 'ajustes-de-ventas')];
 
 // La segunda pestaña dice «Rutina» para Felipe y «Cierre del día» para el resto: mismo permiso.
 export const TASKS_TABS = [t('tareas', 'Tareas'), t('rutina', 'Rutina', 'Rutina / Cierre del día'), t('calendario', 'Calendario'), t('automatizaciones', 'Automatizaciones')];
 export const AUTOMATION_TABS = [t('mesa', 'Mesa de agentes', null), t('ideas', 'Ideas', null)];
 
-export const CLIENTS_TABS = [t('empresas', 'Empresas'), t('contactos', 'Personas de contacto'), t('sinmail', 'Sin mail'), t('directorio', 'Diferencias con Contabilium')];
+// 6/12 (Felipe): «Personas de contacto» se unificó con «Empresas»: cada empresa muestra sus personas adentro.
+export const CLIENTS_TABS = [t('empresas', 'Empresas'), t('sinmail', 'Sin mail'), t('directorio', 'Diferencias con Contabilium')];
 export const MAP_TABS = [t('aplicadores', 'Aplicadores (RAPYP)'), t('ventas', 'Ventas (sin aplicadores)', 'Ventas (sin aplicadores)', 'ventas'), t('prospectos', 'Prospectos')];
 
 // Prospección: 4 grupos y sus partes (1/12).
@@ -43,13 +45,18 @@ export const PROSPECT_TABS = PROSPECT_GROUPS.flatMap((group) => group.tabs.map((
 // Mercado Libre: 4 secciones; cada una es un permiso (las claves resumen/publicaciones/mercado/dinero ya están guardadas).
 // «SKU» usa el permiso de Publicaciones. «Dinero» hoy es solo Publicidad (Stock y ganancia pasó a Gerencia → Canales).
 export const ML_SECTIONS = [
-  { key: 'resumen', label: 'Resumen', leaves: ['resumen'], permission: 'resumen' },
+  // 6/12 (Felipe: «tipo Nubimetrics»): «Análisis» = cómo se reparte lo vendido (categoría, envío, logística, exposición,
+  // 80/20) y la tabla de publicaciones para exportar (src/MlAnalysis.jsx). Mismo permiso que Resumen.
+  { key: 'resumen', label: 'Resumen', leaves: ['resumen', 'analisis'], permission: 'resumen' },
   // 04/12: «Preguntas» = las preguntas SIN responder de las 6 cuentas, para responderlas desde la app (src/MlQuestions.jsx).
   // Permiso mercadolibre.preguntas: de fábrica administradores y Comercial (Brenda). «Lo que preguntan» (leaf preguntas)
   // es otra cosa: las respondidas que conviene sumar a la descripción.
   { key: 'responder', label: 'Preguntas', leaves: ['responder'], permission: 'preguntas' },
   { key: 'publicaciones', label: 'Publicaciones', leaves: ['publicaciones', 'preguntas', 'full', 'mejorar'], permission: 'publicaciones' },
   { key: 'sku', label: 'SKU', leaves: ['sku'], permission: 'publicaciones' },
+  // 6/12 (Felipe: «los reclamos en Mercado Libre, no en Etiquetas»): casos y «por publicación» juntos (src/logistica/Reclamos.jsx).
+  // No es un permiso propio: lo decide el de siempre, etiquetas.reclamos (el que mira la base: puede_ver_reclamos).
+  { key: 'reclamos', label: 'Reclamos', leaves: ['reclamos'], permission: 'reclamos', gate: 'etiquetas.reclamos' },
   { key: 'mercado', label: 'Mercado', leaves: ['competencia', 'tendencias'], permission: 'mercado' },
   // 6/12 (Felipe: «RADAR aparece dos veces»): la pestaña RADAR de Mercado Libre se sacó; queda el módulo RADAR del menú
   // (Productos y canales → RADAR, con su canal Mercado Libre).
@@ -59,6 +66,7 @@ export const ML_TABS = [
   t('resumen', 'Resumen'),
   t('preguntas', 'Preguntas', 'Preguntas (responder)'),
   t('publicaciones', 'Publicaciones', 'Publicaciones (todas, lo que preguntan, Full y SKU)'),
+  t('reclamos', 'Reclamos', null), // 6/12: se ve con el permiso Etiquetas → Reclamos (ver ML_SECTIONS)
   t('mercado', 'Mercado', 'Mercado (competencia y tendencias)'), // rótulo = clave guardada: no cambiar
   t('dinero', 'Publicidad'),
 ];
@@ -74,7 +82,7 @@ export const PRODUCT_TABS = [t('productos', 'Productos'), t('mejoras', 'Mejoras'
 
 // Stock: la Hoja siempre (es la pantalla); el resto son permisos. Depósito 3D, Contar, Dosificar y Tambores son
 // módulos propios (se ven como pestañas de Stock).
-export const STOCK_TABS = [t('hoja', 'Hoja', null), t('clasificar', 'Clasificar'), t('revision', 'Conciliar / Revisar', 'Conciliar / Revisar', 'ajustar-revisar'), t('deposito3d', 'Depósito 3D', null), t('full', 'FULL'), t('productos', 'Productos y kits')];
+export const STOCK_TABS = [t('hoja', 'Productos', null), t('clasificar', 'Clasificar'), t('revision', 'Conciliar / Revisar', 'Conciliar / Revisar', 'ajustar-revisar'), t('deposito3d', 'Depósito 3D', null), t('full', 'FULL'), t('productos', 'Productos y kits')];
 // 6/12 (Felipe): «Costos a mano» salió de Stock.
 
 export const RECIBOS_TABS = COBROS_TABS.map(([id, label]) => t(id, label)); // 03/12: todo PoliRecibos (src/cobros-logic.mjs)
@@ -82,7 +90,7 @@ export const RECIBOS_TABS = COBROS_TABS.map(([id, label]) => t(id, label)); // 0
 // controles y configuración. Los rótulos de permiso NO cambian (siguen saliendo de COBROS_TABS): solo se ordenan.
 export const COBROS_GROUPS = [
   { key: 'cobros', label: 'Cobros', ids: ['hoy', 'bandeja', 'pagos', 'cobranzas', 'recibos', 'cheques', 'cajas', 'salidas', 'cierre', 'planilla', 'terceros', 'cambio'] },
-  { key: 'cuentas', label: 'Cuentas', ids: ['clientes', 'resumen', 'conciliacion', 'diario', 'cuentas', 'enlaces', 'entrenamiento', 'diagnostico'] },
+  { key: 'cuentas', label: 'Cuentas', ids: ['resumen', 'conciliacion', 'diario', 'cuentas', 'enlaces', 'entrenamiento', 'diagnostico'] },
 ];
 // 4/12 (Felipe: «Compras súper inteligente»): Órdenes siempre (es la pantalla); Proveedores, Comparar y Buscar nuevos
 // son permisos (compras.proveedores, compras.comparar-proveedores, compras.buscar-proveedores-nuevos).

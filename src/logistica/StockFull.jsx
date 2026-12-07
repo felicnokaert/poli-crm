@@ -7,6 +7,7 @@ import { DIAS_ALERTA, filasFull } from "./stock-full.mjs";
 import { fullToRestock } from "../ml-full.mjs";
 import { FullTablero } from "../FullTablero.jsx";
 import { readHistory } from "../MlFull.jsx";
+import { Pager, usePaged } from "../Pager.jsx";
 
 const n = (v) => Number(v || 0).toLocaleString("es-AR");
 const ESTADO = { "sin-stock": ["Sin stock en Full", "danger"], poco: [`Menos de ${DIAS_ALERTA} días`, "warn"], ok: ["Bien", ""], "sin-ventas": ["Sin ventas 30 días", ""], "bajo-min": ["Bajo el mínimo", "warn"] };
@@ -50,6 +51,8 @@ export default function StockFull({ supabase, canEdit = false }) {
     const p = texto.trim().toLowerCase();
     return (datos?.filas || []).filter((f) => (!cuenta || f.cuenta === cuenta) && (!p || `${f.sku} ${f.titulo}`.toLowerCase().includes(p)));
   }, [datos, cuenta, texto]);
+  // 6/12 (Felipe): ninguna lista larga entera: de a 50 con números de página.
+  const paged = usePaged(filas, 50, `${cuenta}|${texto}`);
 
   // Guarda el mínimo en Full de un SKU (vacío = sin mínimo). Solo administradores (y Gerencia/depósito por la base).
   const guardarMinimo = async (sku, valor) => {
@@ -96,7 +99,7 @@ export default function StockFull({ supabase, canEdit = false }) {
         <table className="stock-full-tabla">
           <thead><tr><th>SKU</th><th>Producto</th><th>Cuenta</th><th>Stock en Full</th><th>Ventas 30 días</th><th>Días que alcanza</th><th>Mínimo en Full</th><th>Estado</th></tr></thead>
           <tbody>
-            {filas.map((f) => {
+            {paged.rows.map((f) => {
               const min = minimos[String(f.sku).toUpperCase()];
               const estado = min != null && f.stock < min && (f.estado === "ok" || f.estado === "sin-ventas") ? "bajo-min" : f.estado;
               const [label, tone] = ESTADO[estado];
@@ -118,6 +121,7 @@ export default function StockFull({ supabase, canEdit = false }) {
           </tbody>
         </table>
       )}
+      <Pager paged={paged} label="publicaciones" />
       </details>
     </section>
   );

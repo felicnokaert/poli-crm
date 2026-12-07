@@ -299,3 +299,6 @@ div.dz-lm-row:active { background: transparent; }
   .dz-x { width: 44px; height: 44px; }
   .dz-badge-btn { min-height: 36px; padding: 6px 12px; }
 }
+
+/* 6/12: «🔢 Contar» con foto en cada renglón de Cargar */
+.dz-item-desc .stock-foto-btn { margin-left: auto; flex: none; min-height: 36px; padding: 4px 10px; font-size: 13px; }

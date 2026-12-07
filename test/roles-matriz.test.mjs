@@ -17,8 +17,8 @@ const EXPECTED = {
   jefe_ventas: ['pdf', 'academy', 'clients', 'dashboard', 'entregas', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'radar', 'sales', 'settings', 'shopify', 'tasks'],
   comercial: ['pdf', 'academy', 'clients', 'dashboard', 'entregas', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'radar', 'sales', 'settings', 'shopify', 'tasks'],
   administrativo: ['pdf', 'clients', 'compras', 'dashboard', 'entregas', 'facturacion', 'gastos', 'profile', 'recibos', 'settings', 'stock', 'tasks'],
-  deposito: ['pdf', 'academy', 'conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'profile', 'settings', 'stock', 'tasks'], // 06/12: sin gerencia (QA: quedaba vacío desde que Reclamos salió de Gerencia); deposito3d: pestaña de Stock (ver deposito3d.test)
-  expedicion: ['conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'profile'],
+  deposito: ['pdf', 'academy', 'conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'profile', 'settings', 'stock', 'tambores', 'tasks'], // 06/12: sin gerencia (QA: quedaba vacío desde que Reclamos salió de Gerencia); deposito3d: pestaña de Stock (ver deposito3d.test)
+  expedicion: ['conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'profile', 'tambores'], // 06/12: Tambores y máquinas en el menú
 };
 
 test('los roles de la matriz existen, en este orden', () => {
@@ -29,12 +29,13 @@ for (const [role, modules] of Object.entries(EXPECTED)) {
   test(`${role} ve exactamente sus módulos`, () => assert.deepEqual(sees(role), [...modules].sort()));
 }
 
-test('el administrador ve todo, menos Conteo y Dosificado (herramientas de Expedición, 02/12)', () => {
-  // 03/12 (sin candados): Prospección y Fichero (antes «solo Felipe») arrancan ocultos también para los administradores;
-  // Felipe (owner) los ve siempre.
-  for (const id of ALL_MODULES) assert.equal(accessAllows({ role: 'admin' }, id), !['conteo', 'dosificado', 'prospecting', 'fichero'].includes(id), id);
-  for (const id of ['prospecting', 'fichero']) assert.equal(accessAllows({ role: 'admin', owner: true }, id), true, id);
-  assert.equal(accessAllows({ role: 'admin', overrides: { conteo: true } }, 'conteo'), true, 'se pueden habilitar a mano');
+test('el administrador ve todo, también Contar y Dosificar (06/12: «en modo administrador quiero ver absolutamente todo»)', () => {
+  // 03/12 (sin candados): Prospección (antes «solo Felipe») arranca oculta para los otros administradores;
+  // Felipe (owner) la ve siempre, y con ella absolutamente todo el menú.
+  for (const id of ALL_MODULES) assert.equal(accessAllows({ role: 'admin' }, id), id !== 'prospecting', id);
+  for (const id of ALL_MODULES) assert.equal(accessAllows({ role: 'admin', owner: true }, id), true, id);
+  assert.equal(accessAllows({ role: 'admin', owner: true }, 'fichero'), true);
+  assert.equal(accessAllows({ role: 'admin', overrides: { conteo: false } }, 'conteo'), false, 'si a un administrador se le saca a mano, manda eso');
 });
 
 test('Expedición y Comercial nunca ven compras, facturación, cobros ni configuración', () => {

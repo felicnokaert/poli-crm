@@ -10,6 +10,8 @@ import { withRrhh } from "./rrhh-nav.mjs";
 import { withMostrador } from "./mostrador-nav.mjs";
 import { withCajasNav } from "./cajas-acceso.mjs";
 import { badgeText } from "./ml-question-rules.mjs";
+import { applyMenuHidden, hiddenCount } from "./menu-hidden.mjs";
+import { Cylinder, SlidersHorizontal } from "lucide-react";
 
 // 3/12: RRHH no está en NAV_GROUPS (no es un permiso por perfil: lo decide la base). Se suma con la prop «rrhh».
 export const RRHH_ITEM = ["rrhh", "RRHH", IdCard];
@@ -58,6 +60,9 @@ export const NAV_GROUPS = [
     ["stock", "Stock", Warehouse],
     ["conteo", "Conteo", PackageSearch],
     ["dosificado", "Dosificado", FlaskConical],
+    // 06/12 (Felipe: «Expedición: todo lo que necesita en su menú»): quien no ve Stock (Expedición) tiene Tambores y
+    // máquinas como entrada propia; quien ve Stock lo encuentra como pestaña de Stock (MENU_PARENT), igual que Conteo.
+    ["tambores", "Tambores y máquinas", Cylinder],
     // 07/12 (Felipe): Producción de carrozados (Imperpur) y aplicación de espuma: tablero, plan y políticas.
     // Va en Depósito (no un grupo nuevo: unificar antes que sumar). De fábrica: administradores y Gerencia.
     ["produccion", "Producción", Factory],
@@ -132,8 +137,10 @@ export function tabbarIds(quickIds = [], allowedIds = [], { pins = [], role = ""
   return [...(allowedSet.has("dashboard") ? ["dashboard"] : []), ...picked];
 }
 
-export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNavGroups, narrowScreen, overdueTaskCount, inboxSignalCount, email = "", denied = null, previewRole = "admin", previewAccess = null, previewName = "", onPreviewRole = null, mini = false, onToggleMini = null, rrhh = false, mostrador = false, cajas = false, mlQuestionCount = 0 }) {
-  const baseGroups = withCajasNav(withMostrador(withRrhh(navForAccess(filterNav(NAV_GROUPS, email, denied), previewAccess || { role: previewRole }), rrhh, RRHH_ITEM), mostrador, MOSTRADOR_ITEM), cajas, CAJAS_ITEM);
+export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNavGroups, narrowScreen, overdueTaskCount, inboxSignalCount, email = "", denied = null, previewRole = "admin", previewAccess = null, previewName = "", onPreviewRole = null, mini = false, onToggleMini = null, rrhh = false, mostrador = false, cajas = false, mlQuestionCount = 0, menuHidden = null, onCustomizeMenu = null }) {
+  // 06/12: «Mi menú» saca lo que la persona ocultó para sí (no es un permiso). La pantalla abierta se sigue marcando.
+  const baseGroups = applyMenuHidden(withCajasNav(withMostrador(withRrhh(navForAccess(filterNav(NAV_GROUPS, email, denied), previewAccess || { role: previewRole }), rrhh, RRHH_ITEM), mostrador, MOSTRADOR_ITEM), cajas, CAJAS_ITEM), menuHidden);
+  const hiddenN = hiddenCount(menuHidden);
   // 1/12: la pantalla marcada en el menú (Mapa marca Clientes; Conteo y Dosificado marcan Stock).
   const allowedForActive = new Set(baseGroups.flatMap(([, items]) => items.map(([id]) => id)));
   const activeId = MENU_PARENT[view] && allowedForActive.has(MENU_PARENT[view]) ? MENU_PARENT[view] : view;
@@ -291,6 +298,17 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
           </div>
         );
       })}
+      {onCustomizeMenu && !mini && (
+        <button type="button" className="nav-customize" onClick={onCustomizeMenu}>
+          <SlidersHorizontal size={15} aria-hidden="true" /> <span>Personalizar menú</span>
+          {hiddenN > 0 && <span className="nav-customize-count">{hiddenN} oculto{hiddenN === 1 ? "" : "s"}</span>}
+        </button>
+      )}
+      {onCustomizeMenu && mini && (
+        <button type="button" className="nav-customize is-mini" onClick={onCustomizeMenu} aria-label="Personalizar menú" title="Personalizar menú">
+          <SlidersHorizontal size={17} aria-hidden="true" />
+        </button>
+      )}
     </nav>
     {mini && tip && createPortal(<div className="nav-tip" role="tooltip" style={{ top: tip.top, left: tip.left }}>{tip.label}</div>, document.body)}
     {/* 1/12: «Ver como», el estado y los links legales pasaron al menú del perfil (arriba a la derecha). */}
@@ -330,6 +348,12 @@ export function AppSidebar({ view, onSelect, collapsedNavGroups, setCollapsedNav
               </div>
             </section>
           ))}
+          {onCustomizeMenu && (
+            <button type="button" className="mobile-sheet-customize" onClick={() => { setSheet(false); onCustomizeMenu(); }}>
+              <SlidersHorizontal size={20} aria-hidden="true" /> <span>Personalizar menú</span>
+              {hiddenN > 0 && <small>{hiddenN} oculto{hiddenN === 1 ? "" : "s"}</small>}
+            </button>
+          )}
         </div>
       </div>
     )}

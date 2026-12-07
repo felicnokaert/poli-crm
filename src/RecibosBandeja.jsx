@@ -1,3 +1,4 @@
+import { Pager, serverPaged } from "./Pager.jsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, FileText, PencilLine, RefreshCw, Trash2, Undo2, Upload, X } from "lucide-react";
 import { supabase as defaultClient } from "./online.js";
@@ -447,7 +448,6 @@ export default function RecibosBandeja({ client = defaultClient }) {
   }, [db, verDescartados, reload]);
   const refresh = useCallback(() => setReload((n) => n + 1), []);
   const saved = (text) => { setOpen(""); setNotice(text); refresh(); };
-  const pages = Math.max(1, Math.ceil(state.total / PAGE));
   return (
     <div className="recibos-bandeja">
       <AyudaBandeja />
@@ -479,11 +479,7 @@ export default function RecibosBandeja({ client = defaultClient }) {
             : descartados.pagos.length === 0 ? <p className="muted">No hay descartados en los últimos 30 días.</p>
               : <div className="recibos-pagos">{descartados.pagos.map((pago) => <DescartadoCard key={pago.id} db={db} storage={client?.storage} pago={pago} user={who.user} por={who.por} onSaved={saved} />)}</div>}
       </section>}
-      {pages > 1 && <div className="recibos-botones recibos-paginas">
-        <button type="button" className="secondary small" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Anterior</button>
-        <span className="small">Página {page} de {pages}</span>
-        <button type="button" className="secondary small" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>Siguiente</button>
-      </div>}
+      <Pager paged={serverPaged(page, state.total, PAGE, setPage)} label="comprobantes" />
     </div>
   );
 }

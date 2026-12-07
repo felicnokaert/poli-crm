@@ -89,23 +89,43 @@ test('Ventas por vendedor (04/12): dólares por razón social, sin canal ni peso
   } finally { cleanup(); }
 });
 
-test('Resumen: números clave de la empresa, sin «Qué atender hoy»', async () => {
+test('Resumen v5 (6/12): números grandes, lo vencido y quién debe; sin stock mínimo ni notas de relleno', async () => {
   try {
     forget('gerencia:');
     const supabase = fakeSupabase({
       contabilium_comprobantes: [
         { company: 'POLIPLAST', id: 5, tipo: 'FCA', numero: '0006-00000005', fecha: '2026-09-01', cliente: 'ACME', cliente_id: 1, total: 1000, saldo: 1000, moneda: '12756' },
         { company: 'POLIPLAST', id: 6, tipo: 'FCA', numero: '0006-00000006', fecha: '2026-09-02', cliente: 'ACME', cliente_id: 1, total: 200000, saldo: 200000, moneda: '12661', tc: '1000' },
+        { company: 'POLIPLAST', id: 7, tipo: 'FCA', numero: '0006-00000007', fecha: '2026-11-28', cliente: 'BETA', cliente_id: 2, total: 500, saldo: 500, moneda: '12756' },
       ],
       ml_reclamos: [{ claim_id: '1', fecha: '2026-12-01T10:00:00Z' }],
     });
-    render(React.createElement(GerenciaResumen, { supabase, today: '2026-12-02', bajosMinimo: [{ sku: 'X', nombre: 'Poliol' }], show: { tesoreria: false } }));
-    await waitFor(() => assert.match(document.querySelector('.gerencia-resumen').textContent, /USD 1\.200/));
+    render(React.createElement(GerenciaResumen, { supabase, today: '2026-12-02', show: { tesoreria: false } }));
+    await waitFor(() => assert.match(document.querySelector('.grs-debtors')?.textContent || '', /ACME/));
     const text = document.querySelector('.gerencia-resumen').textContent;
-    assert.match(text, /Nos deben/, '04/12: lo que nos deben en dólares, cada comprobante en pesos a su dólar (200.000 ÷ 1000 = 200)');
+    assert.match(text, /Nos deben vencido/);
+    assert.match(text, /USD 1\.200/, 'vencido = lo de más de 30 días (1.000 + 200.000 ÷ 1000)');
+    assert.match(text, /de USD 1\.700(,00)? en total/, 'BETA debe pero no está vencido');
+    assert.ok(!/BETA/.test(document.querySelector('.grs-debtors').textContent), 'BETA no está vencido');
     assert.ok(!/Reclamos|A favor|\$ 200\.000/.test(text), 'sin reclamos, sin «a favor» y sin pesos');
-    assert.match(text, /1 producto/);
-    assert.ok(!/A pagar a proveedores/.test(text), '03/12: sin fuente, no se muestra');
-    assert.ok(!/Qué atender hoy|Resumen de la semana/.test(text));
+    assert.ok(!/stock mínimo|Histórico de productos|Todo en dólares|cajas de Cobros/.test(text), '6/12: sin stock mínimo ni notas de relleno');
+    assert.ok(document.querySelector('.grs-info summary'), '«USD sin IVA ⓘ» chico que explica al tocar');
+    assert.ok(!/Qué atender hoy|Resumen de la semana|Caja en 13 semanas/.test(text));
+  } finally { cleanup(); }
+});
+
+test('Resumen v5: la caja a 13 semanas avisa la semana en rojo; si el servidor dice que no, no aparece', async () => {
+  try {
+    forget('gerencia:');
+    const supabase = fakeSupabase({});
+    const ok = async () => ({ status: 200, json: async () => ({ today: '2026-12-02', saldoInicial: { ARS: -5000, USD: 100 } }) });
+    render(React.createElement(GerenciaResumen, { supabase, today: '2026-12-02', show: { ventas: false, saldos: false }, cajaFetcher: ok }));
+    await waitFor(() => assert.match(document.querySelector('.gerencia-resumen').textContent, /Semana 1 .* en rojo/));
+    cleanup();
+    const no = async () => ({ status: 403, json: async () => ({}) });
+    render(React.createElement(GerenciaResumen, { supabase, today: '2026-12-02', show: { ventas: false, saldos: false }, cajaFetcher: no }));
+    await waitFor(() => assert.ok(!document.querySelector('[aria-busy="true"]') || true));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.ok(!/Caja en 13 semanas/.test(document.querySelector('.gerencia-resumen').textContent));
   } finally { cleanup(); }
 });

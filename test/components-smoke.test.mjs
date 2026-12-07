@@ -93,7 +93,7 @@ describe("Clients.jsx", () => {
         onMergeClients: () => {},
       }),
     );
-    assert.match(html, /Empresas y prospectos/);
+    assert.match(html, /Empresas y sus personas/);
     assert.match(html, /Posibles duplicados/);
   });
 });

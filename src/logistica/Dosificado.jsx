@@ -2,6 +2,7 @@ import React, { Fragment, useCallback, useEffect, useMemo, useRef, useState } fr
 import { conteoDb } from './conteo-db.js';
 import { useConfirm } from '../ConfirmDialog.jsx';
 import { usePaged, Pager } from '../Pager.jsx';
+import { CountPhotoButton } from '../StockPhotoTools.jsx';
 import { FAMILIAS_QUIMICAS } from './catalogoApps.mjs';
 import { getPersona, getDeposito, setDeposito as setDepositoCompartido, setIdentidad } from './identidad.js';
 import './dosificado.css';
@@ -469,6 +470,8 @@ function Cargar({ identidadApp = null, catalogo, cfg, avisar, guardarEnCatalogo,
                 <div className="dz-item-desc">
                   {kit && <button type="button" className="dz-badge dz-badge-btn" aria-expanded={!!abiertas[l.key]} aria-label={(abiertas[l.key] ? 'Ocultar' : 'Ver') + ' qué lleva el kit'} onClick={() => setAbiertas((a) => ({ ...a, [l.key]: !a[l.key] }))}>KIT <span aria-hidden="true">{abiertas[l.key] ? '▴' : '▾'}</span></button>}
                   <span className="dz-item-desc-txt" title={l.descripcion}>{l.descripcion}</span>
+                  {/* 6/12 (Felipe): «Contar con foto» también al dosificar; «Usar este número» lo pasa a la cantidad */}
+                  <CountPhotoButton compact sku={l.sku} name={l.descripcion} label="🔢 Contar" className="ghost" onUse={(n) => editar(l.key, 'cant', String(n))} />
                 </div>
                 {kit && abiertas[l.key] && <div className="dz-item-receta">{(l.componentes || []).map((c, i) => <span key={i}>{c.descripcion} <b>{qTxt(c.kg, c)}</b></span>)}</div>}
               </div>

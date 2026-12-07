@@ -200,6 +200,22 @@ export function QuestionCard({ row, item, nickname, supabase, session, onAnswere
     }
   }
 
+  // 7/12 (Felipe): «esa pregunta está respondida». Mercado Libre la sigue dando como sin responder; se saca a mano.
+  async function dismiss() {
+    if (typeof window !== "undefined" && !window.confirm("¿Sacarla de la lista? No se manda nada a Mercado Libre: usalo solo si ya la respondieron por otro lado.")) return;
+    setBusy("sacar");
+    setError("");
+    try {
+      const response = await adminFetch({ action: "ml-preguntas", op: "dismiss", questionId: row.id }, session?.access_token);
+      const result = await readJson(response);
+      if (!response.ok || !result.ok) throw new Error(result.error || "No se pudo sacar de la lista.");
+      onAnswered(row.id, "Sacada de la lista (ya estaba respondida).");
+    } catch (dismissError) {
+      setError(dismissError.message || "No se pudo sacar de la lista.");
+      setBusy("");
+    }
+  }
+
   async function send() {
     const found = answerProblems(text);
     if (found.length) { setError(found[0]); return; }
@@ -231,7 +247,7 @@ export function QuestionCard({ row, item, nickname, supabase, session, onAnswere
       <div className="ml-q-question">
         <p>{row.question}</p>
         <small className={late ? "ml-q-late" : "muted"}>{ago(row.asked_at) || "sin fecha"}{late ? " · más de 24 h sin respuesta" : ""}</small>
-        {isVeryOld(row.asked_at) && <small className="badge warn" title="Mercado Libre la sigue dando como sin responder. Si ya la atendieron por otro lado, se va sola en la próxima revisión.">Vieja: revisala en la publicación</small>}
+        {isVeryOld(row.asked_at) && <small className="badge warn" title="Mercado Libre la sigue dando como sin responder. Si ya la atendieron por otro lado, tocá «Ya está respondida».">Vieja: revisala en la publicación</small>}
       </div>
       <label className="ml-q-answer">
         <textarea aria-label={`Respuesta a: ${row.question.slice(0, 80)}`} rows={3} value={text} maxLength={MAX_ANSWER + 200} placeholder="Escribí la respuesta o tocá «Sugerir»" onChange={(event) => { setText(event.target.value); setError(""); }} disabled={busy === "responder"} />
@@ -242,6 +258,7 @@ export function QuestionCard({ row, item, nickname, supabase, session, onAnswere
       {error && <p className="ml-q-error" role="alert">{error}</p>}
       <div className="ml-q-actions">
         <span className={counterClass}>{text.trim().length} / {MAX_ANSWER}</span>
+        <button type="button" className="ghost" disabled={Boolean(busy)} onClick={dismiss} title="Si ya la respondieron por otro lado (posventa, WhatsApp, Administrado)"><Check size={15} /> {busy === "sacar" ? "Sacando…" : "Ya está respondida"}</button>
         <button type="button" className="secondary" disabled={Boolean(busy)} onClick={suggest}><Sparkles size={15} /> {busy === "sugerir" ? "Buscando…" : skipRepeated ? "Pedir a Poli" : "Sugerir"}</button>
         <button type="button" className="primary" disabled={Boolean(busy) || !text.trim() || problems.length > 0} onClick={send}><Send size={15} /> {busy === "responder" ? "Enviando…" : "Responder"}</button>
       </div>

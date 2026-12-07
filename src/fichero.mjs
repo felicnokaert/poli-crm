@@ -330,3 +330,20 @@ export function resumenMes(filas = [], mes, reglas = REGLAS_FICHERO, { hoy = '99
     return t;
   }).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 }
+
+/** 7/12 (Felipe: «todo lo que sea riesgo, hacelo»): la misma persona registrada dos veces en el fichero (dos usuarios con
+ *  el mismo nombre). Pasa si alguien se vuelve a registrar en otro equipo (por ejemplo adentro de la app, que guarda el
+ *  registro aparte): las fichadas quedan partidas y parece que faltó. Devuelve [{ nombre, ids, ultima }] (lo ve RRHH). */
+export function duplicadosFichero(filas = []) {
+  const porNombre = new Map();
+  for (const f of filas || []) {
+    const clave = palabras(f?.nombre).sort().join(' ');
+    if (!clave || !f?.usuario_id) continue;
+    const g = porNombre.get(clave) || { nombre: f.nombre, ids: new Set(), ultima: '' };
+    g.ids.add(String(f.usuario_id));
+    const cuando = String(f.at || f.fecha || '');
+    if (cuando > g.ultima) g.ultima = cuando;
+    porNombre.set(clave, g);
+  }
+  return [...porNombre.values()].filter((g) => g.ids.size > 1).map((g) => ({ nombre: g.nombre, ids: [...g.ids].sort(), ultima: g.ultima }));
+}

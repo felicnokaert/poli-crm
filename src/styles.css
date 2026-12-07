@@ -6212,3 +6212,30 @@ main small { font-size: max(12px, 0.8em); }
 .fichar-frame-iframe { width: 100%; min-height: calc(100dvh - 220px); height: 760px; border: 1px solid var(--color-border, #e3e3e3); border-radius: 12px; background: #fff; }
 @media (max-width: 760px) { .fichar-frame-iframe { min-height: calc(100dvh - 190px); height: auto; } }
 .fichar-aviso { display: block; margin: 6px 0 0; max-width: 70ch; line-height: 1.45; }
+
+/* 7/12: Entregas → MAS TIN (src/MastinRemitos.jsx) */
+.mastin { display: grid; gap: 12px; }
+.mastin-link { display: grid; gap: 10px; }
+.mastin-link-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mastin-link-nuevo { display: grid; gap: 8px; }
+.mastin-link-nuevo input { width: 100%; min-width: 0; }
+.mastin-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.mastin-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.mastin-form label { display: grid; gap: 4px; font-weight: 600; font-size: 0.9rem; }
+.mastin-form input, .mastin-form textarea { min-width: 0; width: 100%; }
+.mastin-full { grid-column: 1 / -1; }
+@media (max-width: 560px) { .mastin-form { grid-template-columns: minmax(0, 1fr); } }
+.mastin-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.mastin-item { display: grid; gap: 6px; }
+.mastin-item p { margin: 0; }
+.mastin-item.is-new { border-left: 4px solid #d11920; }
+.mastin-item-head { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+.mastin-sistemas { white-space: pre-line; }
+.mastin-chip { font-size: 0.8rem; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: #eeeff1; color: #3d3e40; }
+.mastin-chip.tone-warn { background: #fdf3e2; color: #8a5300; }
+.mastin-chip.tone-info { background: #e8f0fd; color: #1d4ed8; }
+.mastin-chip.tone-ok { background: #e8f5ee; color: #15703d; }
+.mastin-chip.tone-new { background: #d11920; color: #fff; }
+
+/* 7/12: vendedor de cada empresa en Clientes */
+.client-seller { display: block; }

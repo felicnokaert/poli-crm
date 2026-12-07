@@ -25,7 +25,9 @@ export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-de
   // 03/12: RADAR → Venta directa (lee la facturación de toda la empresa). De fábrica: Gerencia y Jefe de ventas.
   'radar.directa',
   // 04/12: Dosificado → Stock de kits (lee ventas de Contabilium): oculto hasta que Felipe lo habilite.
-  'dosificado.stock-de-kits']);
+  'dosificado.stock-de-kits',
+  // 7/12: Entregas → MAS TIN (remitos por cuenta y orden de MAS-TIN; Abigail marca la salida desde su link).
+  'entregas.mas-tin']);
 // 30/11 (Felipe): el «Histórico» de cortes lo ven los administradores y el jefe de logística (rol Jefe de depósito) sin tildarlo a mano.
 // 02/12 (Felipe): «Reclamos» (pedidos con problemas y el reporte por publicación) lo ve Gerencia además de los admins.
 export const OPT_IN_ROLES = {
@@ -33,6 +35,7 @@ export const OPT_IN_ROLES = {
   // 03/12: Stock → Clasificar (antes «administradores y Jefe de depósito» en el código): ahora es un permiso.
   'stock.clasificar': ['deposito'],
   'mercadolibre.preguntas': ['comercial'],
+  'entregas.mas-tin': ['gerencia', 'administrativo'],
   // 03/12 (RADAR unificado): la venta directa la traen Gerencia y Jefe de ventas; a un comercial se le tilda.
   'radar.directa': ['gerencia', 'jefe_ventas'],
   ...Object.fromEntries(GERENCIA_KEYS.map((key) => [key, ['gerencia']])),
@@ -56,7 +59,7 @@ export const SUBMODULES = {
   radar: queLabels(RADAR_TABS),
   stock: [...queLabels(STOCK_TABS), ...PERMISSION_TABS.stock],
   // 02/12 (Felipe): «Tablero del depósito» sale de Entregas: está en el Inicio (tarjeta «Tablero del depósito»).
-  entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Entregas parciales'],
+  entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Entregas parciales', 'MAS TIN'],
   // Mismas pestañas que src/logistica/etiquetas-tabs.mjs (ETQ_TABS) + el permiso de productividad (una prueba lo controla).
   etiquetas: ['Escanear', 'Pendientes', 'Hecho', 'Devoluciones', 'Reclamos', 'Cortes', 'Histórico', 'Productividad del equipo'],
   conteo: queLabels(CONTEO_TABS),

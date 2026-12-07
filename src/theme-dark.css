@@ -687,6 +687,10 @@
 :root[data-theme="dark"] .clasif-prod .icon-button:hover:not(:disabled) { background: #26262a; }
 :root[data-theme="dark"] .stock-fila-acciones .stock-tacho:hover:not(:disabled) { background: #26262a; }
 :root[data-theme="dark"] .fichar-frame-iframe { background: #1c1c1f; }
+:root[data-theme="dark"] .mastin-chip { background: #26262a; }
+:root[data-theme="dark"] .mastin-chip.tone-warn { background: #1c1c1f; }
+:root[data-theme="dark"] .mastin-chip.tone-info { background: #26262a; }
+:root[data-theme="dark"] .mastin-chip.tone-ok { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -891,6 +895,10 @@
 :root[data-theme="dark"] .planilla-parcial { color: #b4b5b9; }
 :root[data-theme="dark"] .planilla-sin-cerrar { color: #b4b5b9; }
 :root[data-theme="dark"] .planilla-aviso { color: #b4b5b9; }
+:root[data-theme="dark"] .mastin-chip { color: #b4b5b9; }
+:root[data-theme="dark"] .mastin-chip.tone-warn { color: #b4b5b9; }
+:root[data-theme="dark"] .mastin-chip.tone-info { color: #b4b5b9; }
+:root[data-theme="dark"] .mastin-chip.tone-ok { color: #b4b5b9; }
 :root[data-theme="dark"] body, :root[data-theme="dark"] .login-shell { background: #121214; }
 :root[data-theme="dark"] .commercial-guidance, :root[data-theme="dark"] .prospect-glass::before { background: #1c1c1f; }
 :root[data-theme="dark"] .segmented { background: #2a2a2e; }
@@ -1588,6 +1596,10 @@
   :root:not([data-theme="light"]) .clasif-prod .icon-button:hover:not(:disabled) { background: #26262a; }
   :root:not([data-theme="light"]) .stock-fila-acciones .stock-tacho:hover:not(:disabled) { background: #26262a; }
   :root:not([data-theme="light"]) .fichar-frame-iframe { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .mastin-chip { background: #26262a; }
+  :root:not([data-theme="light"]) .mastin-chip.tone-warn { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .mastin-chip.tone-info { background: #26262a; }
+  :root:not([data-theme="light"]) .mastin-chip.tone-ok { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }
@@ -1792,6 +1804,10 @@
   :root:not([data-theme="light"]) .planilla-parcial { color: #b4b5b9; }
   :root:not([data-theme="light"]) .planilla-sin-cerrar { color: #b4b5b9; }
   :root:not([data-theme="light"]) .planilla-aviso { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .mastin-chip { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .mastin-chip.tone-warn { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .mastin-chip.tone-info { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .mastin-chip.tone-ok { color: #b4b5b9; }
   :root:not([data-theme="light"]) body, :root:not([data-theme="light"]) .login-shell { background: #121214; }
   :root:not([data-theme="light"]) .commercial-guidance, :root:not([data-theme="light"]) .prospect-glass::before { background: #1c1c1f; }
   :root:not([data-theme="light"]) .segmented { background: #2a2a2e; }

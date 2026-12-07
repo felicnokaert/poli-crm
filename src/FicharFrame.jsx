@@ -9,8 +9,23 @@ import { ExternalLink, RefreshCw } from "lucide-react";
 export const FICHAR_URL = "https://poliplast2026.github.io/fichero-berazategui/";
 export const FICHAR_ORIGIN = new URL(FICHAR_URL).origin;
 
+// 7/12 (Felipe: «que tenga el estilo de toda la app»): la página del fichero es de otro sitio; le pasamos por la dirección
+// que está adentro de la app (`embed=poliplast`) y el tema claro u oscuro (`tema=`), para que se pinte como la app.
+export function temaActual(doc = typeof document !== "undefined" ? document : null, win = typeof window !== "undefined" ? window : null) {
+  const forced = doc?.documentElement?.getAttribute("data-theme");
+  if (forced === "dark" || forced === "light") return forced;
+  return win?.matchMedia?.("(prefers-color-scheme: dark)")?.matches ? "dark" : "light";
+}
+export function urlFichar(base = FICHAR_URL, tema = "light") {
+  const url = new URL(base);
+  url.searchParams.set("embed", "poliplast");
+  url.searchParams.set("tema", tema === "dark" ? "dark" : "light");
+  return url.toString();
+}
+
 export function FicharFrame({ url = FICHAR_URL }) {
   const [key, setKey] = useState(0);
+  const src = urlFichar(url, temaActual());
   const [loaded, setLoaded] = useState(false);
   return (
     <section className="fichar-frame" aria-label="Fichar">
@@ -25,7 +40,7 @@ export function FicharFrame({ url = FICHAR_URL }) {
       <iframe
         key={key}
         title="Fichero: entrada, almuerzo y salida"
-        src={url}
+        src={src}
         allow="camera; geolocation"
         referrerPolicy="no-referrer"
         onLoad={() => setLoaded(true)}

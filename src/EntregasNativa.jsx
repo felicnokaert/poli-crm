@@ -3,7 +3,7 @@
 // sin iframe, sin segundo login, sin mensajes de alto. Sus estilos se encierran debajo de `.ent-nativo` (scope-css.mjs).
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { EntregasNativa as Entregas, TableroNativo, estilosEntregas, estilosTablero } from "../entregas/src/nativo.tsx";
-import { depositoActual, limpiarDeposito, setDeposito } from "../entregas/src/lib/operador";
+import { depositoActual, limpiarDeposito, operadorActual, setDeposito, setOperador } from "../entregas/src/lib/operador";
 import { scopeCss } from "./scope-css.mjs";
 import { canPrintRemitos } from "./entregas-print.mjs";
 import { accessAllows, tabSubs } from "./team-access.mjs";
@@ -41,19 +41,27 @@ function useEntregasStyles() {
   }, []);
 }
 
-export default function EntregasNativa({ supabase, access = null, readOnly = false, demoApi = null, deposito = "", email = "", esAdmin = false }) {
+export default function EntregasNativa({ supabase, access = null, readOnly = false, demoApi = null, deposito = "", persona = "", email = "", esAdmin = false }) {
   useEntregasStyles();
   // 01/12 (Felipe): el depósito de la franja (Expedición) manda en Entregas: el Tablero muestra solo ese depósito.
   const [, setDepListo] = useState(() => {
     // Antes del primer dibujo (el Tablero lee el depósito al abrir).
     const dep = limpiarDeposito(String(deposito || ""));
     if (dep && dep !== depositoActual()) setDeposito(dep);
+    // 7/12 (Felipe: «pregunta quién sos dos veces»): la persona elegida en la app (o Braian en la cuenta de Mar del Plata)
+    // vale también para Entregas, que tenía su propio «¿Quién sos?».
+    const quien = String(persona || "").trim();
+    if (quien && quien !== operadorActual()) setOperador(quien);
     return 0;
   });
   useEffect(() => {
     const dep = limpiarDeposito(String(deposito || ""));
     if (dep && dep !== depositoActual()) { setDeposito(dep); setDepListo((n) => n + 1); }
   }, [deposito]);
+  useEffect(() => {
+    const quien = String(persona || "").trim();
+    if (quien && quien !== operadorActual()) { setOperador(quien); setDepListo((n) => n + 1); }
+  }, [persona]);
   const subs = useMemo(() => tabSubs("entregas").filter((sub) => !access || accessAllows(access, "entregas", sub)), [access]);
   // Al entrar sin pantalla de Entregas en la dirección, abre la del submódulo (antes del primer dibujo: Entregas lee la dirección).
   const [sub, setSub] = useState(() => {

@@ -1002,15 +1002,18 @@ const ETQ_TC = { cerrado: ['etq-tc-ok', 'Cerrado'], preparacion: ['etq-tc-ahora'
 function TarjetaCorte({ t, titulo, sub = '', total = false }) {
   const sinSaber = t.estado === 'cerrado' && !t.sabePendientes;
   const [cls, txt] = sinSaber ? ['etq-tc-prox', 'Cerrado'] : ETQ_TC[t.estado];
-  const fin = t.estado === 'cerrado' && t.pendientes ? 'etq-tc-mal' : '';
-  const chip = total ? (t.sabePendientes ? (t.pendientes ? 'Faltan ' + t.pendientes : '✓ Todo escaneado') : 'Hoy') : t.estado === 'cerrado' && !sinSaber ? (t.pendientes ? 'Cerrado con faltantes' : '✓ Cerrado') : txt;
+  const fin = t.estado === 'cerrado' && (t.pendientes || t.pasaron) ? 'etq-tc-mal' : '';
+  const chip = total ? (t.sabePendientes ? (t.pendientes ? 'Faltan ' + t.pendientes : '✓ Todo escaneado') : 'Hoy') : t.estado === 'cerrado' && !sinSaber ? (t.pendientes ? 'Cerrado con faltantes' : t.pasaron ? 'Cerrado · pasaron ' + t.pasaron : '✓ Cerrado') : txt;
+  const horaTxt = (h) => (h === null || h === undefined ? 'el último tramo' : 'las ' + pad(h) + ':00');
   return (
     <div className={'etq-tc ' + cls + (fin ? ' ' + fin : '')}>
       <div className="etq-tc-top"><b>{titulo}</b><span>{chip}</span></div>
       {sub ? <div className="etq-tc-sub">{sub}</div> : null}
       <div className="etq-tc-num"><div><b>{t.envios}</b><span>{t.envios === 1 ? 'etiqueta' : 'etiquetas'}</span></div><div><b>{t.unidades}</b><span>{t.unidades === 1 ? 'unidad' : 'unidades'}</span></div></div>
       {t.envios > 0 && <div className="etq-barra chica"><i style={{ width: Math.round((100 * t.escaneadas) / t.envios) + '%' }} className={t.pendientes || !t.sabePendientes ? '' : 'ok'} /></div>}
-      <div className={'etq-tc-pend' + (t.pendientes ? ' mal' : '')}>{!t.envios ? 'Sin etiquetas' : !t.sabePendientes ? t.escaneadas + ' escaneadas' : t.pendientes ? 'Faltan ' + t.pendientes + ' · ' + t.escaneadas + ' escaneadas' : '✓ Todo escaneado'}</div>
+      <div className={'etq-tc-pend' + (t.pendientes ? ' mal' : '')}>{!t.envios ? (t.pasaron ? 'Nada escaneado' : 'Sin etiquetas') : !t.sabePendientes ? t.escaneadas + ' escaneadas' : t.pendientes ? 'Faltan ' + t.pendientes + ' · ' + t.escaneadas + ' escaneadas' : '✓ Todo escaneado'}</div>
+      {!total && t.pasaron > 0 && <div className="etq-tc-arrastre">{t.pasaron} sin escanear {t.pasaron === 1 ? 'pasó' : 'pasaron'} al corte de {horaTxt(t.pasaronA)}</div>}
+      {!total && t.arrastradas > 0 && <div className="etq-tc-arrastre mal">Incluye {t.arrastradas} que {t.arrastradas === 1 ? 'quedó pendiente' : 'quedaron pendientes'} de {(t.arrastradasDe || []).map(horaTxt).join(' y ')}: preparalas primero</div>}
     </div>
   );
 }

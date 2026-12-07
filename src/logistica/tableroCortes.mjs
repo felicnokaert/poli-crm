@@ -102,7 +102,7 @@ export function cortesPorLlegada(escaneos, cortes, ahora = new Date(), pendiente
   const despues = { envios: 0, unidades: 0, escaneadas: 0, pendientes: 0 };
   const ultimo = { envios: 0, unidades: 0, escaneadas: 0, pendientes: 0 };
   let atrasadas = 0;
-  const sumar = (k, u, escaneada) => { const d = k === 'despues' ? despues : k === 'ultimo' ? ultimo : tarj[k] || (horas.length ? null : ultimo); if (!d) return; d.envios++; d.unidades += u; if (escaneada) d.escaneadas++; else d.pendientes++; };
+  const sumar = (k, u, escaneada) => { const d = k === 'despues' ? despues : k === 'ultimo' ? ultimo : tarj[k] || (horas.length ? null : ultimo); if (!d) return; d.envios++; d.unidades += u; if (escaneada) d.escaneadas++; else { d.pendientes++; d.unidadesPend = (d.unidadesPend || 0) + u; } };
   (escaneos || []).filter(valido).forEach((e) => {
     const creado = new Date(e.creado).getTime();
     const lleg = llegadas.get(String(e.envio));
@@ -141,9 +141,41 @@ export function cortesPorLlegada(escaneos, cortes, ahora = new Date(), pendiente
     const estado = ahoraMs < desde ? 'pendiente' : ahoraMs >= fin || (completo && ahoraMs >= desde) ? 'cerrado' : 'preparacion';
     tramo = { ...ultimo, colecta: desp.colecta, flex: desp.flex, estado, completo, sabePendientes: sabe };
   }
+  arrastrar([...tarjetas, ...(tramo ? [tramo] : [])], sabe);
   const todas = [...tarjetas, ...(tramo ? [tramo] : [])];
   const total = ['envios', 'unidades', 'escaneadas', 'pendientes'].reduce((o, k) => ({ ...o, [k]: todas.reduce((s, t) => s + t[k], 0) }), {});
   return { tarjetas, tramo, total: { ...total, sabePendientes: sabe }, despues, sinCorte: null, proximo };
+}
+
+/* 7/12 (Felipe: «si quedó pendiente, que aparezca en la siguiente tanda, que lo sume, así lo sacan de última»): lo que no
+ * se escaneó en un corte que ya cerró pasa al primer corte (o último tramo) todavía abierto. El corte cerrado queda con lo
+ * que sí se preparó y avisa cuántas pasaron (`pasaron`, `pasaronA`); el abierto las suma y dice de dónde vienen
+ * (`arrastradas`, `arrastradasDe`). El total del día no cambia. Si ya no queda ningún corte abierto, se quedan donde están.
+ * Solo con la lista de pendientes (sin ella no se sabe qué faltó). */
+export function arrastrar(cards, sabe = true) {
+  if (!sabe) return cards;
+  let carry = null;
+  for (const card of cards) {
+    if (card.estado === 'cerrado') {
+      if (!card.pendientes) continue;
+      const destino = cards.find((other) => cards.indexOf(other) > cards.indexOf(card) && other.estado !== 'cerrado');
+      if (!destino) continue;
+      const u = card.unidadesPend || 0;
+      carry = carry || { envios: 0, unidades: 0, de: [] };
+      carry.envios += card.pendientes; carry.unidades += u; carry.de.push(card.hora);
+      card.pasaron = card.pendientes; card.pasaronA = destino.hora ?? null;
+      card.envios -= card.pendientes; card.unidades -= u; card.pendientes = 0; card.unidadesPend = 0;
+      card.completo = card.envios > 0;
+      continue;
+    }
+    if (carry) {
+      card.arrastradas = carry.envios; card.arrastradasDe = carry.de;
+      card.envios += carry.envios; card.unidades += carry.unidades; card.pendientes += carry.envios; card.unidadesPend = (card.unidadesPend || 0) + carry.unidades;
+      card.completo = false;
+      carry = null;
+    }
+  }
+  return cards;
 }
 
 /* ---------------- 30/11 (respuestas de Diego) ----------------

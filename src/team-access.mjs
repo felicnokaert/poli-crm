@@ -5,6 +5,7 @@ import { demoTeam } from './demo-data.mjs';
 import { ADMIN_ONLY, MODULES, PAUSED_MODULES } from './module-access.mjs';
 import { QUE_VE_EXTRA, STANDALONE_KEYS, queVeInfo, savedTabKey } from './screen-tabs.mjs';
 import { MOSTRADOR_EMAILS } from './mostrador-nav.mjs';
+import { FICHAR_EMAILS, isExpedicionEmail } from './expedicion-accounts.mjs';
 
 export const slug = (text = '') => String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 // Los submódulos que ya existían (Mercado Libre, Shopify) usan las mismas claves que module_access hoy.
@@ -79,7 +80,8 @@ export function accessAllows(access = {}, module, child = '') {
     if (module in overrides) return Boolean(overrides[module]);
     if (access.role === 'admin') return true;
     if (access.role && roleHasChange(access.role, module, access.roleChanges)) return roleAllows(access.role, module, access.roleChanges);
-    return FICHAR_ROLES.has(access.role);
+    // La cuenta de Mar del Plata no (tiene su propio fichero en el depósito); sin mail (vista de un perfil), sí.
+    return FICHAR_ROLES.has(access.role) && (!access.email || FICHAR_EMAILS.includes(String(access.email).toLowerCase()) || !isExpedicionEmail(access.email));
   }
   if (EXPEDITION_ONLY.has(module) && !child) {
     if (module in overrides) return Boolean(overrides[module]);

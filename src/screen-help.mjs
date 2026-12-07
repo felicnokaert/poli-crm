@@ -218,6 +218,7 @@ export const SCREEN_HELP = {
       'Expedición hoy': T('Lo que hay que preparar y despachar hoy.', 'Que el depósito sepa qué sale hoy.', ['Marcá impreso y despachado con guía y bultos.']),
       Calendario: T('Los pedidos por día, con colores por expreso y feriados.', 'Planificar la semana del depósito.', ['Tocá un día para ver el resumen.']),
       'Entregas parciales': T('Lo que el cliente pagó (factura) contra lo que se llevó (remito).', 'Saber qué mercadería sigue pendiente de retirar.', ['Revisá lo sugerido.', 'Confirmá o corregí la compensación.'], { quien: 'Oculto de fábrica: Felipe lo habilita (Expedición la ve en solo lectura).', datos: 'Renglones de facturas de Contabilium y remitos de Entregas.' }),
+      'MAS TIN': T('Los remitos «por cuenta y orden de MAS-TIN» y cuándo sale cada uno.', 'Que MAS TIN nos diga el estado y el día de salida sin entrar a la app, y avisarle nosotros al cliente.', ['«Cargar remito»: subí el PDF o la foto y completá cliente, destino, transporte y sistemas.', 'Abigail marca Pendiente / En preparación / Sale el día / Salió desde su link.', 'Lo que cambió desde la última vez que miraste aparece marcado.'], { quien: 'Oculto de fábrica: administradores, Gerencia y Administrativo (crear o cortar el link: solo administradores).', datos: 'Lo que cargamos nosotros y lo que marca Abigail en su link (sin usuario ni acceso a la app).' }),
     },
   },
   etiquetas: {

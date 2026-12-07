@@ -51,6 +51,7 @@ import { etiquetasHandler } from '../lib/etiquetas.mjs';
 import { mlMensajesCron, mlReclamosAdmin, mlReclamosCron } from '../lib/ml-reclamos.mjs';
 import { mlQuestionsAdmin } from '../lib/ml-questions.mjs';
 import { entregasApiHandler } from '../lib/entregas-api.mjs';
+import { mastinAdmin, mastinPublicHandler } from '../lib/mastin-remitos.mjs';
 import { bnaDollarHandler } from '../lib/bna-dollar.mjs';
 import { gmailAdmin, gmailAutoSendCron, gmailCallback } from '../lib/gmail-service.mjs';
 import { realtimeCron } from '../lib/ml-notifications.mjs';
@@ -172,6 +173,8 @@ export default async function handler(request, response) {
   if (request.query?.etiquetas) return etiquetasHandler(request, response);
   // Entregas para expedición sin login (20/11): /api/entregas/<ruta> → ?entregas=<ruta>. Clave ENTREGAS_API_KEY en X-Api-Key.
   if (request.query?.entregas) return entregasApiHandler(request, response);
+  // MAS TIN (7/12): link de Abigail sin usuario: /api/mastin/<ruta> → ?mastin=<ruta>. Clave en X-Mastin-Key.
+  if (request.query?.mastin) return mastinPublicHandler(request, response);
   // Cobros (03/12): carga pública de comprobantes por enlace (/subir?t=… → /api/cobros-carga → ?carga=1). Valida el token.
   if (request.query?.carga) return cargaHandler(request, response);
   if (request.query?.dolar) return bnaDollarHandler(request, response);
@@ -228,6 +231,8 @@ export default async function handler(request, response) {
     : action === 'stock-conciliar' ? await stockConciliarAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     // 7/12: Compras → Importación (solicitudes de importación, la planilla de Juan; lib/purchase-import.mjs).
     : action === 'compras-importacion' ? await purchaseImportAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
+    // 7/12: link de MAS TIN para Abigail (crear, cortar, ver estado; lib/mastin-remitos.mjs).
+    : action === 'mastin' ? await mastinAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'company-days' ? await companyDaysAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'whatsapp-auto' ? await whatsappAutoAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
     : action === 'automation-pause' ? await automationPauseAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })

@@ -60,6 +60,7 @@ const FILTROS = {
   'src/Academy.jsx|Cómo vender': 'parte de Academia → Cómo vender',
   'src/AgentDesk.jsx|Vista de la mesa': 'parte de Tareas → Automatizaciones → Mesa de agentes (solo administradores): propuestas o mesa chica',
   'src/ClientEmails.jsx|Vendedor': 'filtro',
+  'src/MastinRemitos.jsx|Qué remitos ver': 'filtro (Por salir / Salieron / Archivados) dentro de Entregas → MAS TIN',
   'src/MlQuestions.jsx|Preguntas': 'parte de Mercado Libre → Preguntas (Sin responder / Historial, mismo permiso mercadolibre.preguntas)',
   'src/Comisiones.jsx|Comisiones': 'Comisiones (4/12: salió de Ventas; hoy no la dibuja ninguna pantalla)',
   'src/DailyQueues.jsx|`Hoy: ${title.toLocaleLowerCase(\'es-AR\')}`': 'parte de Prospección → Hoy',
@@ -144,7 +145,7 @@ test('Qué ve: SUBMODULES = pestañas reales de cada pantalla (+ permisos que no
     gastos: labels(TABS.GASTOS_TABS), academy: labels(TABS.ACADEMY_TABS), rrhh: labels(TABS.RRHH_TABS), produccion: labels(TABS.PRODUCCION_TABS), dosificado: labels(TABS.DOSIF_TABS),
     conteo: labels(TABS.CONTEO_TABS), quoter: extra('quoter'), compras: [...labels(TABS.COMPRAS_TABS), ...extra('compras')],
     gerencia: GERENCIA_SUBMODULES, etiquetas: [...Object.values(ETQ_TABS), 'Productividad del equipo'],
-    entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Entregas parciales'], facturacion: ['Comprobantes (Contabilium)', 'Saldos', 'Reporte de saldos', 'Controles', 'Preguntas', 'Respuestas de comerciales'],
+    entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Entregas parciales', 'MAS TIN'], facturacion: ['Comprobantes (Contabilium)', 'Saldos', 'Reporte de saldos', 'Controles', 'Preguntas', 'Respuestas de comerciales'],
   };
   for (const [module, list] of Object.entries(expected)) assert.deepEqual(SUBMODULES[module], list, module);
   assert.deepEqual(Object.keys(SUBMODULES).sort(), Object.keys(expected).sort(), 'SUBMODULES tiene módulos sin pantalla registrada (o al revés)');

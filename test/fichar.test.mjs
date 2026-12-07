@@ -91,3 +91,15 @@ test('óvalo: pide acercarse, alejarse o centrar', async () => {
   assert.match(en(20, 150, 200).texto, /Centrá/);
   assert.equal(en(220, 110, 200).ok, true);
 });
+
+test('planillaPendiente: los de la planilla que no se registraron, con su nombre más usado', async () => {
+  const { planillaPendiente } = await import('../lib/fichar.mjs');
+  const filas = [
+    { usuario_id: 'U003', nombre: 'Marcos Giaimo' }, { usuario_id: 'U003', nombre: 'Marcos Giaimo' }, { usuario_id: 'U003', nombre: 'marcos' },
+    { usuario_id: 'U001', nombre: 'Felipe Cnokaert' }, { usuario_id: 'A-1234', nombre: 'Nuevo App' }, { usuario_id: 'U005', nombre: 'Jeremias Raris' },
+  ];
+  assert.deepEqual(planillaPendiente(filas, [{ usuario_id: 'U001' }]), [
+    { usuarioId: 'U005', nombre: 'Jeremias Raris' },
+    { usuarioId: 'U003', nombre: 'Marcos Giaimo' },
+  ]);
+});

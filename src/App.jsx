@@ -35,6 +35,7 @@ const Gastos = lazyNamed(() => import("./Gastos.jsx"), "default", { preload: fal
 const PdfEditor = lazyNamed(() => import("./PdfEditor.jsx"), "default", { preload: false }); // 04/12: Editor de PDF (reemplaza Nitro)
 // 3/12 (Felipe): RRHH (legajos, organigrama, vacaciones, indumentaria). Lo ven solo Felipe y los lectores de RRHH.
 const Rrhh = lazyNamed(() => import("./Rrhh.jsx"), "Rrhh", { preload: false });
+const Mastin = lazyNamed(() => import("./Mastin.jsx"), "default", { preload: false }); // 07/12: MAS TIN (pedidos de sistemas, facturas 0003, remitos)
 const Produccion = lazyNamed(() => import("./Produccion.jsx"), "Produccion", { preload: false }); // 07/12: Fábrica → Producción (carrozados)
 const RunningOutPanel = lazyNamed(() => import("./Compras.jsx"), "RunningOutPanel", { preload: false });
 // 01/12: Depósito 3D (Three.js) se baja recién al entrar a la pantalla: no pesa en el arranque.
@@ -219,7 +220,7 @@ function loadState() {
 }
 
 const VIEW_KEY = "poliplast-current-view";
-const SAVED_VIEWS = new Set(["dashboard", "conversations", "inbox", "tasks", "sales", "clients", "prospecting", "mercadolibre", "shopify", "mejoras", "productos", "radar", "academy", "quoter", "entregas", "map", "techdocs", "profile", "settings", "plan", "team", "avisos", "etiquetas", "conteo", "dosificado", "recibos", "facturacion", "compras", "gastos", "stock", "deposito3d", "gerencia", "tambores", "fichar", "expresos", "fichero", "rrhh", "pdf", "mostrador", "produccion"]);
+const SAVED_VIEWS = new Set(["dashboard", "conversations", "inbox", "tasks", "sales", "clients", "prospecting", "mercadolibre", "shopify", "mejoras", "productos", "radar", "academy", "quoter", "entregas", "map", "techdocs", "profile", "settings", "plan", "team", "avisos", "etiquetas", "conteo", "dosificado", "recibos", "facturacion", "compras", "gastos", "stock", "deposito3d", "gerencia", "tambores", "fichar", "expresos", "fichero", "rrhh", "pdf", "mostrador", "produccion", "mastin"]);
 function readSavedView() {
   try {
     // 07/12: un link compartido de Gerencia → Explorar («#explorar=…») abre esa pestaña con la vista.
@@ -1150,6 +1151,7 @@ export default function App() {
         {view === "facturacion" && !demo && <Suspense fallback={<Splash text="Cargando facturación…" />}><Facturacion supabase={onlineConfigured && session ? supabase : null} access={previewAccess} /></Suspense>}
         {view === "compras" && !demo && <Suspense fallback={<Splash text="Cargando compras…" />}><Compras supabase={onlineConfigured && session ? supabase : null} access={previewAccess} who={data.profileName || String(session?.user?.email || "").split("@")[0]} /></Suspense>}
         {(view === "facturacion" || view === "compras") && demo && <DemoModule key={view} id={view} access={previewAccess} />}
+        {view === "mastin" && <Suspense fallback={<Splash text="Cargando MAS TIN…" />}><Mastin supabase={onlineConfigured && session && !demo ? supabase : null} email={signedEmail} esAdmin={isAdminUser} allowsTab={allowsTabOf("mastin")} /></Suspense>}
         {view === "produccion" && <Suspense fallback={<Splash text="Cargando producción…" />}><Produccion supabase={onlineConfigured && session && !demo ? supabase : null} email={signedEmail} isAdmin={isAdminUser} canApproveUrgent={isAdminUser || myAccess.role === "gerencia"} canEditConfig={isAdminUser || myAccess.role === "gerencia"} allowsTab={allowsTabOf("produccion")} /></Suspense>}
         {view === "gastos" && <Suspense fallback={<Splash text="Cargando gastos…" />}><Gastos supabase={onlineConfigured && session && !demo ? supabase : null} who={String(session?.user?.email || "")} isAdmin={isChannelAdmin(session?.user?.email)} canCategorias={tabAllowed("gastos", "Categorías")} allowsTab={allowsTabOf("gastos")} /></Suspense>}
         {view === "recibos" && demo && <DemoModule key={view} id={view} access={previewAccess} />}

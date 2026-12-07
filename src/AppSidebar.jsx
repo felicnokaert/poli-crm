@@ -11,7 +11,7 @@ import { withMostrador } from "./mostrador-nav.mjs";
 import { withCajasNav } from "./cajas-acceso.mjs";
 import { badgeText } from "./ml-question-rules.mjs";
 import { applyMenuHidden, hiddenCount } from "./menu-hidden.mjs";
-import { Cylinder, Fingerprint, SlidersHorizontal } from "lucide-react";
+import { Container, Cylinder, Fingerprint, SlidersHorizontal } from "lucide-react";
 
 // 3/12: RRHH no está en NAV_GROUPS (no es un permiso por perfil: lo decide la base). Se suma con la prop «rrhh».
 export const RRHH_ITEM = ["rrhh", "RRHH", IdCard];
@@ -41,6 +41,8 @@ export const NAV_GROUPS = [
     ["clients", "Clientes", Building2],
     ["quoter", "Presupuestos", Calculator],
     ["sales", "Ventas", ReceiptText],
+    // 07/12 (Felipe): MAS TIN, módulo propio (pedidos de sistemas de Poliocho, facturas 0003 con su vendedor, remitos).
+    ["mastin", "MAS TIN", Container],
     ["tasks", "Tareas", ClipboardList],
     ["prospecting", "Prospección", Search],
     ["map", "Mapa", MapPin],

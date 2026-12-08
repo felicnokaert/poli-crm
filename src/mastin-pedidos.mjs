@@ -16,15 +16,17 @@ export function vendedorPorMail(email = '') {
   return VENDEDORES.find((v) => v.email === mail) || null;
 }
 
-// Productos (código de Contabilium) y kilos por tambor. Los «a confirmar» salen de las facturas 0003 de nov-dic:
-// el visco se factura 800 kg de poliol 426 + 460 kg de iso 1517 por sistema, pero no sabemos el tamaño del tambor.
+// Productos (código de Contabilium) y kilos por tambor, medidos en las facturas 0003 de dic-2025 a dic-2026 (8/12):
+// 618 y 770 = 220 kg de poliol + 250 de ISO PM (Felipe: «770 IR o IM es como el 618»); el visco es ViscoPlast 420 =
+// poliol 426 en tambores de 200 kg + iso 1517 en tambores de 230 kg, y se vende casi siempre 800 + 460 (4 + 2 tambores).
 export const PRODUCTOS = [
   { codigo: 'SP-618', nombre: 'Poliol 618 SP', tipo: 'poliol', kgUnidad: 220 },
-  { codigo: '770IR', nombre: 'Poliol 770 IR', tipo: 'poliol', kgUnidad: 220 },
+  { codigo: '770IR', nombre: 'Poliol 770 IR / IM', tipo: 'poliol', kgUnidad: 220 },
+  { codigo: '616SPB', nombre: 'Poliol 616 SPB', tipo: 'poliol', kgUnidad: 220 },
   { codigo: '773IR', nombre: 'Poliol 773 IR Panel', tipo: 'poliol', kgUnidad: 220, aConfirmar: true },
   { codigo: 'ISOPMTAM', nombre: 'Isocianato ISO PM', tipo: 'iso', kgUnidad: 250 },
-  { codigo: 'PF-426', nombre: 'Poliol 426 visco', tipo: 'poliol', kgUnidad: 200, aConfirmar: true },
-  { codigo: 'IF-1517', nombre: 'Iso 1517 visco', tipo: 'iso', kgUnidad: 230, aConfirmar: true },
+  { codigo: 'PF-426', nombre: 'Poliol ViscoPlast 426', tipo: 'poliol', kgUnidad: 200 },
+  { codigo: 'IF-1517', nombre: 'Iso ViscoPlast 1517', tipo: 'iso', kgUnidad: 230 },
 ];
 export const productoDe = (codigo) => PRODUCTOS.find((p) => p.codigo === codigo) || null;
 
@@ -33,7 +35,7 @@ export const SISTEMAS = [
   { id: '618', nombre: 'Sistema 618 SP', partes: [{ codigo: 'SP-618', kg: 220 }, { codigo: 'ISOPMTAM', kg: 250 }] },
   { id: '770', nombre: 'Sistema 770 IR', partes: [{ codigo: '770IR', kg: 220 }, { codigo: 'ISOPMTAM', kg: 250 }] },
   { id: '773', nombre: 'Sistema 773 IR Panel', partes: [{ codigo: '773IR', kg: 220 }, { codigo: 'ISOPMTAM', kg: 250 }], aConfirmar: true },
-  { id: 'visco', nombre: 'Sistema viscoelástico', partes: [{ codigo: 'PF-426', kg: 800 }, { codigo: 'IF-1517', kg: 460 }] },
+  { id: 'visco', nombre: 'Sistema ViscoPlast 420 (visco)', partes: [{ codigo: 'PF-426', kg: 800 }, { codigo: 'IF-1517', kg: 460 }] },
 ];
 export const sistemaDe = (id) => SISTEMAS.find((s) => s.id === id) || null;
 

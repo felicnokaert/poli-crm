@@ -1,4 +1,4 @@
-import { PRODUCCION_TABS, ACADEMY_TABS, CLIENTS_TABS, COMPRAS_TABS, CONTEO_TABS, DOSIF_TABS, GASTOS_TABS, MAP_TABS, ML_TABS, PERMISSION_TABS, PRODUCT_TABS, PROSPECT_TABS, RADAR_TABS, RECIBOS_TABS, RRHH_TABS, SALES_TABS, SHOPIFY_TABS, STOCK_TABS, TASKS_TABS, queLabels } from './screen-tabs.mjs';
+import { MASTIN_TABS, PRODUCCION_TABS, ACADEMY_TABS, CLIENTS_TABS, COMPRAS_TABS, CONTEO_TABS, DOSIF_TABS, GASTOS_TABS, MAP_TABS, ML_TABS, PERMISSION_TABS, PRODUCT_TABS, PROSPECT_TABS, RADAR_TABS, RECIBOS_TABS, RRHH_TABS, SALES_TABS, SHOPIFY_TABS, STOCK_TABS, TASKS_TABS, queLabels } from './screen-tabs.mjs';
 
 // Poliplast App (rama de prueba, 25/11): menú por grupos, roles como conjuntos de módulos y los módulos que todavía
 // no existen (Logística y Administración) mostrados como «próximamente» con sus submódulos.
@@ -25,9 +25,7 @@ export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-de
   // 03/12: RADAR → Venta directa (lee la facturación de toda la empresa). De fábrica: Gerencia y Jefe de ventas.
   'radar.directa',
   // 04/12: Dosificado → Stock de kits (lee ventas de Contabilium): oculto hasta que Felipe lo habilite.
-  'dosificado.stock-de-kits',
-  // 7/12: Entregas → MAS TIN (remitos por cuenta y orden de MAS-TIN; Abigail marca la salida desde su link).
-  'entregas.mas-tin']);
+  'dosificado.stock-de-kits']);
 // 30/11 (Felipe): el «Histórico» de cortes lo ven los administradores y el jefe de logística (rol Jefe de depósito) sin tildarlo a mano.
 // 02/12 (Felipe): «Reclamos» (pedidos con problemas y el reporte por publicación) lo ve Gerencia además de los admins.
 export const OPT_IN_ROLES = {
@@ -35,7 +33,6 @@ export const OPT_IN_ROLES = {
   // 03/12: Stock → Clasificar (antes «administradores y Jefe de depósito» en el código): ahora es un permiso.
   'stock.clasificar': ['deposito'],
   'mercadolibre.preguntas': ['comercial'],
-  'entregas.mas-tin': ['gerencia', 'administrativo'],
   // 03/12 (RADAR unificado): la venta directa la traen Gerencia y Jefe de ventas; a un comercial se le tilda.
   'radar.directa': ['gerencia', 'jefe_ventas'],
   ...Object.fromEntries(GERENCIA_KEYS.map((key) => [key, ['gerencia']])),
@@ -59,7 +56,7 @@ export const SUBMODULES = {
   radar: queLabels(RADAR_TABS),
   stock: [...queLabels(STOCK_TABS), ...PERMISSION_TABS.stock],
   // 02/12 (Felipe): «Tablero del depósito» sale de Entregas: está en el Inicio (tarjeta «Tablero del depósito»).
-  entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Entregas parciales', 'MAS TIN'],
+  entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Entregas parciales'],
   // Mismas pestañas que src/logistica/etiquetas-tabs.mjs (ETQ_TABS) + el permiso de productividad (una prueba lo controla).
   etiquetas: ['Escanear', 'Pendientes', 'Hecho', 'Devoluciones', 'Reclamos', 'Cortes', 'Histórico', 'Productividad del equipo'],
   conteo: queLabels(CONTEO_TABS),
@@ -76,6 +73,7 @@ export const SUBMODULES = {
   academy: queLabels(ACADEMY_TABS), // 30/11: Base técnica pasó a ser «Fichas técnicas»
   rrhh: queLabels(RRHH_TABS),
   produccion: queLabels(PRODUCCION_TABS), // 07/12: carrozados (Imperpur) y aplicación de espuma
+  mastin: queLabels(MASTIN_TABS), // 07/12: MAS TIN (pedidos de sistemas, facturas 0003, remitos y link de Abigail)
 };
 
 // Módulos que todavía no existen dentro de la app: se muestran como «próximamente».
@@ -101,7 +99,7 @@ export const ROLES = [
   { id: 'admin', label: 'Administrador', modules: ALL },
   {
     id: 'gerencia', label: 'Gerencia',
-    modules: ['dashboard', 'gerencia', 'sales', 'quoter', 'clients', 'map', 'radar', 'productos', 'mercadolibre', 'shopify', 'stock', 'expresos', 'entregas', 'etiquetas', 'recibos', 'facturacion', 'compras', 'gastos', 'tasks', 'academy', 'pdf', 'produccion'],
+    modules: ['dashboard', 'gerencia', 'sales', 'quoter', 'clients', 'map', 'radar', 'productos', 'mercadolibre', 'shopify', 'stock', 'expresos', 'entregas', 'etiquetas', 'recibos', 'facturacion', 'compras', 'gastos', 'tasks', 'academy', 'pdf', 'produccion', 'mastin'],
   },
   {
     id: 'jefe_ventas', label: 'Jefe de ventas',
@@ -113,7 +111,7 @@ export const ROLES = [
   },
   {
     id: 'administrativo', label: 'Administrativo',
-    modules: ['dashboard', 'clients', 'recibos', 'facturacion', 'compras', 'gastos', 'stock', 'expresos', 'entregas', 'tasks', 'settings', 'pdf'],
+    modules: ['dashboard', 'clients', 'recibos', 'facturacion', 'compras', 'gastos', 'stock', 'expresos', 'entregas', 'tasks', 'settings', 'pdf', 'mastin'],
   },
   {
     id: 'deposito', label: 'Jefe de depósito',

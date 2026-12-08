@@ -105,6 +105,9 @@ export const RRHH_TABS = [t('personas', 'Personas'), t('organigrama', 'Organigra
 // 04/12: «Stock de kits» (idea de Felipe) arranca oculto (OPT_IN): lo ve Felipe y él lo habilita (Diego, Gerencia).
 // 07/12: Producción (carrozados de Imperpur y aplicación de espuma; src/Produccion.jsx).
 export const PRODUCCION_TABS = [t('tablero', 'Tablero'), t('nuevo', 'Nuevo trabajo'), t('plan', 'Plan'), t('politicas', 'Políticas y ajustes', 'Políticas y ajustes', 'politicas'), t('numeros', 'Números')];
+// 7/12 (Felipe): módulo MAS TIN (sistemas de Poliocho que despacha MAS TIN): pedidos del comercial, facturas 0003 con
+// su vendedor y los remitos con el link de Abigail (antes Entregas → MAS TIN).
+export const MASTIN_TABS = [t('pedidos', 'Pedidos'), t('facturas', 'Facturas 0003'), t('remitos', 'Remitos y MAS TIN')];
 export const DOSIF_TABS = [t('cargar', 'Cargar'), t('kits', 'Kits'), t('registros', 'Registros'), t('resumen', 'Resumen'), t('stock', 'Stock de kits')];
 export const CONTEO_TABS = [t('contar', 'Contar', null), t('admin', 'Administración')];
 
@@ -193,7 +196,7 @@ export const STANDALONE_KEYS = { mostrador: 'sales.mostrador' };
 export const MODULE_TABS = {
   sales: SALES_TABS, tasks: TASKS_TABS, clients: CLIENTS_TABS, map: MAP_TABS, prospecting: PROSPECT_TABS, mercadolibre: ML_TABS,
   radar: RADAR_TABS, shopify: SHOPIFY_TABS, productos: PRODUCT_TABS, stock: STOCK_TABS, recibos: RECIBOS_TABS, compras: COMPRAS_TABS,
-  gastos: GASTOS_TABS, academy: ACADEMY_TABS, rrhh: RRHH_TABS, produccion: PRODUCCION_TABS, dosificado: DOSIF_TABS, conteo: CONTEO_TABS,
+  gastos: GASTOS_TABS, academy: ACADEMY_TABS, rrhh: RRHH_TABS, produccion: PRODUCCION_TABS, mastin: MASTIN_TABS, dosificado: DOSIF_TABS, conteo: CONTEO_TABS,
 };
 // Clave (sin el módulo) de un rótulo de «Qué ve», si no sale del rótulo: `key` de la pestaña o PERMISSION_TAB_KEYS.
 export function savedTabKey(module, label) {

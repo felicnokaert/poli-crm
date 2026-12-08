@@ -1,11 +1,10 @@
 // Entregas como módulo NATIVO de Poliplast App (28/11, Felipe: «no quiero que una app esté dentro de otra»).
 // Mismo código que Poli-Entregas (carpeta entregas/), dibujado acá adentro con el cliente de Supabase y la sesión de la app:
 // sin iframe, sin segundo login, sin mensajes de alto. Sus estilos se encierran debajo de `.ent-nativo` (scope-css.mjs).
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { EntregasNativa as Entregas, TableroNativo, estilosEntregas, estilosTablero } from "../entregas/src/nativo.tsx";
 import { depositoActual, limpiarDeposito, operadorActual, setDeposito, setOperador } from "../entregas/src/lib/operador";
 import { scopeCss } from "./scope-css.mjs";
-const MastinRemitos = lazy(() => import("./MastinRemitos.jsx"));
 import { canPrintRemitos } from "./entregas-print.mjs";
 import { accessAllows, tabSubs } from "./team-access.mjs";
 import EntregasParciales from "./EntregasParciales.jsx";
@@ -21,14 +20,13 @@ const NATIVE_EXTRA = `
 .ent-nativo.ent-capa { min-height: 0; height: 0; }
 @media (max-width: 760px) { .ent-nativo .bulk-bar { bottom: calc(76px + env(safe-area-inset-bottom)); } .ent-nativo .toasts { bottom: calc(80px + env(safe-area-inset-bottom)); } }
 `;
-const SUB_HASH = { Pedidos: "#/pedidos", "Expedición hoy": "#/expedicion", Calendario: "#/calendario", "Tablero del depósito": "#/pantalla", "Entregas parciales": "#/parciales", "MAS TIN": "#/mastin" };
+const SUB_HASH = { Pedidos: "#/pedidos", "Expedición hoy": "#/expedicion", Calendario: "#/calendario", "Tablero del depósito": "#/pantalla", "Entregas parciales": "#/parciales" };
 const subOfHash = (hash) => {
   if (/^#\/(pedidos|p\/|nuevo)/.test(hash)) return "Pedidos";
   if (hash.startsWith("#/expedicion")) return "Expedición hoy";
   if (hash.startsWith("#/calendario")) return "Calendario";
   if (hash.startsWith("#/pantalla")) return "Tablero del depósito";
   if (hash.startsWith("#/parciales")) return "Entregas parciales";
-  if (hash.startsWith("#/mastin")) return "MAS TIN";
   return "";
 };
 
@@ -98,9 +96,7 @@ export default function EntregasNativa({ supabase, access = null, readOnly = fal
         </div>
       )}
       {/* 30/11 (Felipe): Entregas parciales es de Entregas (no de Facturación). Expedición la ve para avisarle al comercial; confirma Ventas/Administración. */}
-      {sub === "MAS TIN" ? (
-        <Suspense fallback={<p className="muted">Cargando…</p>}><MastinRemitos supabase={supabase} esAdmin={esAdmin && access?.role !== "expedicion"} /></Suspense>
-      ) : sub === "Entregas parciales" && sinFacturas ? (
+      {sub === "Entregas parciales" && sinFacturas ? (
         <p className="muted">Entregas parciales cruza los remitos con las facturas de Contabilium, que la cuenta de Expedición no ve. Lo controlan Ventas y Administración.</p>
       ) : sub === "Entregas parciales" ? (
         <EntregasParciales supabase={supabase} soloLectura={readOnly || access?.role === "expedicion"} rol={access?.role || ""} email={email} esAdmin={esAdmin && access?.role !== "expedicion"} />

@@ -13,10 +13,10 @@ const ALL_MODULES = NAV_GROUPS.flatMap(([, items]) => items.map(([id]) => id));
 const sees = (role) => ALL_MODULES.filter((id) => accessAllows({ role }, id)).sort();
 
 const EXPECTED = {
-  gerencia: ['pdf', 'academy', 'clients', 'gerencia', 'compras', 'dashboard', 'entregas', 'etiquetas', 'facturacion', 'gastos', 'map', 'mercadolibre', 'produccion', 'productos', 'profile', 'quoter', 'radar', 'recibos', 'sales', 'shopify', 'stock', 'tasks'], // 07/12: + Producción
+  gerencia: ['pdf', 'academy', 'clients', 'gerencia', 'compras', 'dashboard', 'entregas', 'etiquetas', 'facturacion', 'gastos', 'map', 'mastin', 'mercadolibre', 'produccion', 'productos', 'profile', 'quoter', 'radar', 'recibos', 'sales', 'shopify', 'stock', 'tasks'], // 07/12: + Producción y MAS TIN
   jefe_ventas: ['pdf', 'academy', 'clients', 'dashboard', 'entregas', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'radar', 'sales', 'settings', 'shopify', 'tasks'],
   comercial: ['pdf', 'academy', 'clients', 'dashboard', 'entregas', 'map', 'mercadolibre', 'productos', 'profile', 'quoter', 'radar', 'sales', 'settings', 'shopify', 'tasks'],
-  administrativo: ['pdf', 'clients', 'compras', 'dashboard', 'entregas', 'facturacion', 'gastos', 'profile', 'recibos', 'settings', 'stock', 'tasks'],
+  administrativo: ['pdf', 'clients', 'compras', 'dashboard', 'entregas', 'facturacion', 'gastos', 'mastin', 'profile', 'recibos', 'settings', 'stock', 'tasks'],
   deposito: ['pdf', 'academy', 'conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'profile', 'settings', 'stock', 'tambores', 'tasks'], // 06/12: sin gerencia (QA: quedaba vacío desde que Reclamos salió de Gerencia); deposito3d: pestaña de Stock (ver deposito3d.test)
   expedicion: ['conteo', 'dashboard', 'dosificado', 'entregas', 'etiquetas', 'fichar', 'profile', 'tambores'], // 06/12: Tambores y máquinas en el menú; 07/12: Fichar
 };

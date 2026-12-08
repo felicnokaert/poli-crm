@@ -218,7 +218,6 @@ export const SCREEN_HELP = {
       'Expedición hoy': T('Lo que hay que preparar y despachar hoy.', 'Que el depósito sepa qué sale hoy.', ['Marcá impreso y despachado con guía y bultos.']),
       Calendario: T('Los pedidos por día, con colores por expreso y feriados.', 'Planificar la semana del depósito.', ['Tocá un día para ver el resumen.']),
       'Entregas parciales': T('Lo que el cliente pagó (factura) contra lo que se llevó (remito).', 'Saber qué mercadería sigue pendiente de retirar.', ['Revisá lo sugerido.', 'Confirmá o corregí la compensación.'], { quien: 'Oculto de fábrica: Felipe lo habilita (Expedición la ve en solo lectura).', datos: 'Renglones de facturas de Contabilium y remitos de Entregas.' }),
-      'MAS TIN': T('Los remitos «por cuenta y orden de MAS-TIN» y cuándo sale cada uno.', 'Que MAS TIN nos diga el estado y el día de salida sin entrar a la app, y avisarle nosotros al cliente.', ['«Cargar remito»: subí el PDF o la foto y completá cliente, destino, transporte y sistemas.', 'Abigail marca Pendiente / En preparación / Sale el día / Salió desde su link.', 'Lo que cambió desde la última vez que miraste aparece marcado.'], { quien: 'Oculto de fábrica: administradores, Gerencia y Administrativo (crear o cortar el link: solo administradores).', datos: 'Lo que cargamos nosotros y lo que marca Abigail en su link (sin usuario ni acceso a la app).' }),
     },
   },
   etiquetas: {
@@ -385,6 +384,19 @@ export const SCREEN_HELP = {
       Gastos: T('La lista de gastos; los sin comprobante en rojo.', 'Cargar y revisar gastos.', ['Filtrá por categoría, empresa o mes.']),
       Tablero: T('Gastos por categoría, empresa y depósito en USD sin IVA contra el mes anterior.', 'Ver dónde subió el gasto.', ['Elegí el mes.']),
       'Categorías': T('Las categorías de gasto.', 'Ordenar cómo se clasifica.', ['Editá o sumá una categoría.'], { quien: 'Oculto de fábrica: los administradores y a quien se lo tilde.' }),
+    },
+  },
+  mastin: {
+    name: 'MAS TIN', guide: 'mastin',
+    que: 'Los sistemas de Poliocho que despacha MAS TIN: el pedido del comercial, la factura 0003 y el remito con su día de salida.',
+    para: 'Que el pedido no vaya por el grupo, que la venta quede a nombre de quien la hizo (Juan, David o Felipe) y que MAS TIN nos diga cuándo sale.',
+    como: ['El comercial carga el pedido en «Pedidos»: sistemas (poliol + iso) o tambores sueltos, descuento, destino, expreso y mail (salen solos del cliente).', 'Nicolás factura en Contabilium con el punto de venta 0003: en unos minutos la app une la factura al pedido y avisa si algo no coincide.', 'Juan Manuel arma el remito y lo sube en «Remitos y MAS TIN»; Abigail marca desde su link cuándo sale.'],
+    quien: `Gerencia y Administrativo (al resto se lo tildan en «Qué ve»). ${ADMINS}`,
+    datos: 'Los pedidos que cargan los comerciales, las facturas 0003 de Contabilium (copia de cada pocos minutos) y lo que marca Abigail en su link.',
+    tabs: {
+      Pedidos: T('Los pedidos de sistemas: para facturar, facturados (con la factura unida sola) y cancelados.', 'Que Nicolás facture con todo armado y nadie pregunte el expreso ni el mail.', ['«Nuevo pedido»: elegí quién vendió y el cliente.', 'Sumá sistemas o tambores sueltos con + y −: los kilos salen solos.', 'Revisá expreso y mail (los de siempre del cliente) y «Mandar el pedido a facturar».', 'Si la factura no coincide con el pedido, la tarjeta lo marca en rojo.']),
+      'Facturas 0003': T('Las facturas del punto de venta 0003 de los últimos 45 días con quién hizo la venta.', 'Que Contabilium no las deje todas a nombre de administración: así cada venta cuenta en Ventas y comisiones del comercial.', ['Por defecto se ven las que no tienen vendedor.', 'Elegí «¿Quién la vendió?»: Juan, David o Felipe.', 'Las que salen de un pedido de la app se asignan solas.']),
+      'Remitos y MAS TIN': T('Los remitos «por cuenta y orden de MAS-TIN» y cuándo sale cada uno.', 'Que MAS TIN nos diga el estado y el día de salida sin entrar a la app, y avisarle nosotros al cliente.', ['«Cargar remito»: subí el PDF o la foto y completá cliente, destino, transporte y sistemas.', 'Abigail marca Pendiente / En preparación / Sale el día / Salió desde su link.', 'Lo que cambió desde la última vez que miraste aparece marcado.'], { quien: 'Los mismos del módulo (crear o cortar el link de Abigail: solo administradores).', datos: 'Lo que cargamos nosotros y lo que marca Abigail en su link (sin usuario ni acceso a la app).' }),
     },
   },
   produccion: {

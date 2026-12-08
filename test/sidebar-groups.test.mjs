@@ -40,8 +40,9 @@ test('menú nuevo: Inicio · Gerencia (02/12) · Vender · Productos y canales �
   // 02/12: Gerencia tampoco cuenta: la ven Gerencia y los administradores (el depósito, solo Reclamos), no los comerciales.
   // 02/12: Gastos tampoco: lo ven administradores, Gerencia y Administrativo.
   // 04/12: el Editor de PDF es una herramienta (no una pantalla de trabajo diario): no cuenta para el tope.
-  // 07/12: Producción tampoco (de fábrica administradores y Gerencia), ni Fichar (solo la cuenta de Expedición).
-  const forTeam = visible.filter((id) => !['prospecting', 'deposito3d', 'gerencia', 'gastos', 'pdf', 'produccion', 'fichar'].includes(id));
+  // 07/12: Producción tampoco (de fábrica administradores y Gerencia), ni Fichar (solo la cuenta de Expedición), ni MAS TIN
+  // (administradores, Gerencia y Administrativo).
+  const forTeam = visible.filter((id) => !['prospecting', 'deposito3d', 'gerencia', 'gastos', 'pdf', 'produccion', 'fichar', 'mastin'].includes(id));
   // 03/12: + RADAR (16). Junta oportunidades que estaban sueltas; la propuesta de unificación (docs/UNIFICAR_2026-12-03.md)
   // saca entradas a cambio: volver a 15 cuando se haga.
   assert.ok(forTeam.length <= 16, `entradas visibles: ${forTeam.length}`);

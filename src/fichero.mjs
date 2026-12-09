@@ -3,6 +3,7 @@
 // quién está adentro ahora, horas del día y de la semana por persona, llegadas tarde, salidas y distancia sospechosa.
 // La hoja «Usuarios» (PIN y rostro) NUNCA pasa por acá.
 
+import { esDiaLibreCumple, feriadosSet } from './rrhh-cumple.mjs';
 export const TIPOS = ['Entrada', 'Salida almuerzo', 'Vuelta almuerzo', 'Salida'];
 // 03/12 (Felipe): 500 m a la redonda del depósito = «en el depósito»; más lejos, aviso «a X m de Depósito …».
 // Planilla del fichero (la misma que lee lib/fichero.mjs, FICHERO_SHEET_ID). Solo para el enlace de los pasos de Felipe.
@@ -208,9 +209,11 @@ export function legajoDeFichero({ id = '', nombre = '' } = {}, legajos = []) {
   return activos.length === 1 ? activos[0] : null;
 }
 
-/** Contexto de RRHH para el Fichero: vacaciones y licencias APROBADAS por legajo, ingreso y baja.
+/** Contexto de RRHH para el Fichero: vacaciones y licencias APROBADAS por legajo, ingreso y baja, y (9/12) el día libre
+ *  de cumpleaños (marca «C»; hace falta fecha_nacimiento y talles en los legajos, y los feriados para saber si cae hábil).
  *  Sin datos (quien ve el Fichero pero no es lector de RRHH) devuelve un contexto vacío: el Fichero anda como antes. */
-export function contextoRrhh({ legajos = [], vacaciones = [], licencias = [] } = {}) {
+export function contextoRrhh({ legajos = [], vacaciones = [], licencias = [], feriados = [] } = {}) {
+  const fer = feriadosSet(feriados);
   const ausencias = new Map();
   const sumar = (legajoId, desde, hasta, marca, detalle) => {
     if (!legajoId || !desde) return;
@@ -236,13 +239,14 @@ export function contextoRrhh({ legajos = [], vacaciones = [], licencias = [] } =
       const baja = String(legajo.baja_fecha || '').slice(0, 10);
       const fuera = Boolean((ingreso && fecha < ingreso) || (baja && fecha > baja) || (legajo.estado === 'baja' && !baja));
       const a = (ausencias.get(legajo.id) || []).find((x) => x.desde <= fecha && fecha <= x.hasta);
+      if (!a && esDiaLibreCumple(legajo, fecha, fer)) return { marca: 'C', detalle: 'día de cumpleaños', fuera };
       return { marca: a?.marca || '', detalle: a?.detalle || '', fuera };
     },
   };
 }
 
 /** Reporte de un día (el del mail). Quién fichó, con sus marcas y avisos, y quién no fichó (los que ficharon en los 14 días anteriores).
- *  rrhh (contextoRrhh): quien está de vacaciones o licencia aprobada, o ya no trabaja, no figura como «no fichó». */
+ *  rrhh (contextoRrhh): quien está de vacaciones, licencia aprobada o en su día de cumpleaños, o ya no trabaja, no figura como «no fichó». */
 export function reporteDia(filas = [], fecha, reglas = REGLAS_FICHERO, { cerrado = true, rrhh = null } = {}) {
   const r = reglasLimpias(reglas);
   const delDia = filas.filter((f) => f.fecha === fecha);
@@ -293,7 +297,7 @@ export function mailDia(reporte) {
     }
   }
   if (reporte.noFicharon.length) { lineas.push(''); lineas.push(`No ficharon hoy (ficharon en las últimas 2 semanas): ${reporte.noFicharon.map((p) => p.nombre).join(', ')}.`); }
-  if (reporte.ausentes?.length) { lineas.push(''); lineas.push(`De vacaciones o licencia: ${reporte.ausentes.map((p) => `${p.nombre} (${p.detalle})`).join(', ')}.`); }
+  if (reporte.ausentes?.length) { lineas.push(''); lineas.push(`De vacaciones, licencia o día libre: ${reporte.ausentes.map((p) => `${p.nombre} (${p.detalle})`).join(', ')}.`); }
   lineas.push('');
   lineas.push('Detalle y resumen del mes: Poliplast App → RRHH → Fichero.');
   const sub = reporte.avisos ? ` · ${reporte.avisos} con avisos` : ' · todo en orden';

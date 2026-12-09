@@ -580,8 +580,11 @@
 :root[data-theme="dark"] .rrhh-grid th.dom { background: #26262a; }
 :root[data-theme="dark"] .rrhh-grid td.fer { background: #26262a; }
 :root[data-theme="dark"] .rrhh-grid th.fer { background: #26262a; }
+:root[data-theme="dark"] .rrhh-grid td.on.cumple { background: #26262a; }
 :root[data-theme="dark"] .rrhh-cal-legend .ley.dom { background: #26262a; }
 :root[data-theme="dark"] .rrhh-cal-legend .ley.fer { background: #26262a; }
+:root[data-theme="dark"] .rrhh-cal-legend .ley.on.cumple { background: #26262a; }
+:root[data-theme="dark"] .rrhh-cumple-libre { background: #26262a; }
 :root[data-theme="dark"] .rrhh-cal-detalle { background: #26262a; }
 :root[data-theme="dark"] .rrhh-hoja { background: #26262a; }
 :root[data-theme="dark"] .rrhh-hoja iframe { background: #1c1c1f; }
@@ -1517,8 +1520,11 @@
   :root:not([data-theme="light"]) .rrhh-grid th.dom { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-grid td.fer { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-grid th.fer { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-grid td.on.cumple { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-cal-legend .ley.dom { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-cal-legend .ley.fer { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-cal-legend .ley.on.cumple { background: #26262a; }
+  :root:not([data-theme="light"]) .rrhh-cumple-libre { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-cal-detalle { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-hoja { background: #26262a; }
   :root:not([data-theme="light"]) .rrhh-hoja iframe { background: #1c1c1f; }

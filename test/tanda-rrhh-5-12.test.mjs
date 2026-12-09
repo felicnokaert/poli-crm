@@ -60,7 +60,7 @@ test('reporte del día: quien está de vacaciones no figura como «no fichó» y
   const con = reporteDia(filas, '2026-12-02', undefined, { rrhh });
   assert.deepEqual(con.noFicharon.map((p) => p.nombre), ['Jeremias Raris']);
   assert.deepEqual(con.ausentes.map((p) => p.nombre), ['Juan Ursua']);
-  assert.match(mailDia(con).body, /De vacaciones o licencia: Juan Ursua \(vacaciones\)/);
+  assert.match(mailDia(con).body, /De vacaciones, licencia o día libre: Juan Ursua \(vacaciones\)/);
 });
 
 test('legajos: CUIL con dígito verificador y datos que faltan', () => {

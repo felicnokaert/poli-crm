@@ -448,3 +448,9 @@
   :root:not([data-theme="light"]) .login-brand-list li::before { background: #ffd2d4; }
   :root:not([data-theme="light"]) .login-app .login-logo { display: none; }
 }
+
+/* 9/12: día libre de cumpleaños en el calendario de RRHH (ámbar oscuro, distinto de domingo/feriado). */
+:root[data-theme="dark"] .rrhh-grid td.on.cumple, :root[data-theme="dark"] .rrhh-cal-legend .ley.on.cumple { background: #4a3a12; border-color: #7a5f1c; color: #fde68a; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .rrhh-grid td.on.cumple, :root:not([data-theme="light"]) .rrhh-cal-legend .ley.on.cumple { background: #4a3a12; border-color: #7a5f1c; color: #fde68a; }
+}

@@ -27,9 +27,9 @@ const started = Date.now();
 const args = Object.fromEntries(process.argv.slice(2).map((arg) => { const [key, value = '1'] = arg.replace(/^--/, '').split('='); return [key, value]; }));
 const SUPABASE = 'https://nghwmtccpovrdtzvllwe.supabase.co';
 const REF = 'nghwmtccpovrdtzvllwe';
-const WIDTH = 390;
-const HEIGHT = 844;
-const OUT = join(process.cwd(), '.audit');
+const WIDTH = Number(args.ancho) || 390; // --ancho=360 (celular chico) o 768 (tablet)
+const HEIGHT = Number(args.alto) || (WIDTH >= 700 ? 1024 : 844);
+const OUT = join(process.cwd(), args.salida || '.audit');
 const dist = join(process.cwd(), 'dist-qa');
 
 if (!existsSync(join(dist, 'index.html')) || args.armar) {
@@ -165,7 +165,7 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function runTheme(browser, theme) {
   const themeName = theme === 'dark' ? 'oscuro' : 'claro';
   const session = fakeSession();
-  const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, colorScheme: theme, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, colorScheme: theme, deviceScaleFactor: 1, isMobile: WIDTH < 700, hasTouch: true });
   await context.addInitScript(([storageKey, value, demo, owner]) => {
     try {
       localStorage.setItem(storageKey, value);

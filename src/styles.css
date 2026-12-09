@@ -423,7 +423,10 @@ main { padding: 30px 36px 56px; min-width: 0; }
 .day-mode-candidate-add { flex-shrink: 0; opacity: 0.7; }
 .day-mode-candidate-add:hover { opacity: 1; color: var(--color-amber-dark); }
 .day-mode-add { display: flex; gap: 8px; margin-top: 14px; }
-.day-mode-add input { flex: 1; }
+.day-mode-add input { flex: 1; min-width: 0; }
+.day-mode-add button { flex: 0 0 auto; }
+/* 9/12: toda tabla ancha se desliza DENTRO de su recuadro (antes solo algunas pantallas lo tenían). */
+.table-scroll { max-width: 100%; overflow-x: auto; }
 .day-mode-link { display: block; margin-top: 12px; }
 .price-memory-more { color: var(--color-text-muted); font-size: var(--fs-xs); margin-top: 10px; }
 .copilot-suggestion { margin-bottom: 18px; padding: 14px 16px; border: 1px dashed #b8c9c2; border-radius: var(--radius-xl); background: #fbfdfc; }
@@ -5120,22 +5123,22 @@ a.cobros-link { text-decoration: none; }
 .ger-debt-filters label { display: inline-flex; flex-direction: column; gap: 3px; min-width: 0; }
 .ger-debt-filters select { min-height: 40px; min-width: 150px; max-width: 100%; }
 @media (max-width: 760px) { .ger-debt-filters label { flex: 1 1 140px; } .ger-debt-filters select { min-width: 0; width: 100%; } }
-/* Stock: mismas columnas en todas las pestañas, el nombre se corta con «…» (completo al pasar el mouse). */
-@media (min-width: 761px) {
-  .gerencia-stock-table { table-layout: fixed; width: 100%; }
-  .gerencia-stock-table col.gs-col-num { width: 112px; }
-  .gerencia-stock-table col.gs-col-dep { width: 132px; }
-  .gerencia-stock-table col.gs-col-min { width: 92px; }
-  .gerencia-stock-table td.gs-prod { white-space: nowrap; overflow: hidden; }
-  .gerencia-stock-table .gs-name, .gerencia-stock-table .gs-sku { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .gerencia-stock-table th, .gerencia-stock-table td { vertical-align: top; }
-  .gerencia-stock-table td.num, .gerencia-stock-table th.num { overflow: hidden; text-overflow: ellipsis; }
-}
-.gerencia-stock-table td.num { font-variant-numeric: tabular-nums; }
+/* 9/12 Stock compacto (Felipe y Diego): producto + cuánto hay en cada depósito, un renglón chico por producto, también en el celular. */
+.gerencia-stock-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--fs-sm); }
+.gerencia-stock-table col.gs-col-dep { width: 140px; }
+.gerencia-stock-table th { text-align: left; font-size: var(--fs-xs); font-weight: 600; color: var(--color-text-gray); padding: 6px 8px; border-bottom: 1px solid var(--color-border); }
+.gerencia-stock-table td { padding: 6px 8px; border-bottom: 1px solid var(--color-border-light); vertical-align: top; line-height: 1.25; }
+.gerencia-stock-table th.num, .gerencia-stock-table td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gerencia-stock-table .gs-name, .gerencia-stock-table .gs-sku { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gerencia-stock-table .gs-name { font-weight: 600; }
+.gerencia-stock-table .gs-sku { font-size: var(--fs-xs); color: var(--color-text-gray); }
+.gerencia-stock-table .gerencia-stock-quien { font-size: 11px; }
+.gerencia-stock .gerencia-stock-busca { flex: 1 1 180px; max-width: 320px; }
 @media (max-width: 760px) {
-  .gerencia .gerencia-stock-table td.gs-prod { display: block; }
-  .gerencia-stock-table .gs-name, .gerencia-stock-table .gs-sku { display: block; }
-  .gerencia-stock-table colgroup { display: none; }
+  .gerencia-stock-table col.gs-col-dep { width: 82px; }
+  .gerencia-stock-table th, .gerencia-stock-table td { padding: 5px 4px; }
+  .gerencia-stock-table .gs-name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; font-size: var(--fs-xs); }
+  .gerencia-stock .gerencia-stock-busca { max-width: none; }
 }
 .ger-tree-units li, .gerencia .ger-tree-units li { grid-template-columns: minmax(0, 1fr) auto; }
 .ger-tree-units li > :last-child, .gerencia .ger-tree-units li > :last-child { grid-column: auto; text-align: right; }
@@ -6554,3 +6557,53 @@ select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
   .client-catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .client-catalog-head { flex-wrap: wrap; }
 }
+
+/* 9/12 Productos compacto (Felipe: «gigante, y eso que estoy en la PC»): en la compu, un renglón por producto con los
+   títulos de columna arriba; en el celular, los precios en una sola fila de 4. */
+.product-hub .ph-colhead { display: none; }
+.product-hub .ph-subline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.product-hub .ph-subline .ph-chips { margin: 0; }
+@media (min-width: 1000px) {
+  .product-hub .ph-colhead { display: grid; grid-template-columns: 26px 36px minmax(0, 1fr) 84px; gap: 10px; padding: 0 11px; margin: 10px 0 -4px; font-size: var(--fs-xs); font-weight: 600; color: var(--color-text-gray); }
+  .product-hub .ph-colhead > span:last-child { text-align: right; }
+  .product-hub .ph-colhead-cols, .product-hub .ph-main { display: grid; grid-template-columns: minmax(220px, 3fr) repeat(3, minmax(90px, 1fr)); column-gap: 10px; align-items: center; }
+  .product-hub .ph-head { grid-template-columns: 26px 36px minmax(0, 1fr) 84px; padding: 6px 10px; }
+  .product-hub .ph-main > strong { grid-column: 1; grid-row: 1; font-size: var(--fs-sm); }
+  .product-hub .ph-main > .ph-subline { grid-column: 1; grid-row: 2; }
+  .product-hub .ph-main .ph-prices-strip { display: contents; }
+  .product-hub .ph-main .ph-prices-strip > span { grid-row: 1 / span 2; font-size: var(--fs-sm); }
+  .product-hub .ph-main .ph-prices-strip small:not(.ph-mas-n) { display: none; }
+  .product-hub .ph-main .ph-prices-strip:not(.ph-stock-strip) > span:nth-child(1) { grid-column: 2; }
+  .product-hub .ph-main .ph-prices-strip:not(.ph-stock-strip) > span:nth-child(2) { grid-column: 3; }
+  .product-hub .ph-main .ph-prices-strip:not(.ph-stock-strip) > span:nth-child(3) { grid-column: 4; }
+  .product-hub .ph-main .ph-prices-strip:not(.ph-stock-strip) > span:nth-child(4) { grid-column: 5; }
+  .product-hub .ph-main .ph-stock-strip > span:nth-child(1) { grid-column: 6; }
+  .product-hub .ph-main .ph-stock-strip > span:nth-child(2) { grid-column: 7; }
+  .product-hub .ph-main .ph-stock-strip > span:nth-child(3) { grid-column: 8; }
+  .product-hub .ph-main .ph-stock-strip.muted { display: block; grid-column: 6 / 9; grid-row: 1 / span 2; }
+  .product-hub .ph-num strong { font-size: 16px; }
+  .product-hub .ph-num small { display: none; }
+  .product-hub .ph-list { gap: 4px; }
+}
+@media (max-width: 999px) {
+  /* Celular y tablet: cada dato es «etiqueta valor» en texto corrido, sin columnas apretadas. */
+  .product-hub .ph-head { grid-template-columns: 12px 32px minmax(0, 1fr) auto; gap: 8px; padding: 6px 8px; }
+  .product-hub .ph-dots { flex-direction: column; gap: 3px; }
+  .product-hub .ph-main .ph-prices-strip { display: flex; flex-wrap: wrap; gap: 1px 10px; margin: 2px 0 0; font-size: var(--fs-xs); font-weight: 700; }
+  .product-hub .ph-main .ph-prices-strip > span { flex-direction: row; gap: 3px; overflow: visible; }
+  .product-hub .ph-main .ph-prices-strip small { font-weight: 500; }
+  .product-hub .ph-main .ph-stock-strip { color: var(--color-text-dark); }
+  .product-hub .ph-num strong { font-size: 16px; }
+  .product-hub .ph-num small { font-size: 10px; }
+  .product-hub .ph-list { gap: 4px; }
+}
+.product-hub .lbl-c { display: none; }
+@media (max-width: 760px) {
+  .product-hub .lbl-l { display: none; }
+  .product-hub .lbl-c { display: inline; }
+}
+/* 9/12 (revisión en tablet): una fila de pestañas suelta nunca ensancha la página: baja de renglón. */
+.content-stack > .segmented { flex-wrap: wrap; max-width: 100%; width: fit-content; row-gap: 2px; }
+/* 9/12 (tablet): las filas de condiciones no se pasan del ancho: los campos achican antes de empujar el botón. */
+.condition-row > *, .condition-row input, .condition-row select { min-width: 0; }
+@media (max-width: 1100px) { .condition-row { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } }

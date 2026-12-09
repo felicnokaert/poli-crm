@@ -1,7 +1,7 @@
 // 9/12 (Felipe): MAS TIN → Calendario. Mes con lo que pasó y lo que viene cada día (pedidos, para cuándo lo necesitan,
 // facturas 0003, remitos, LP y despachos) y la lista del día elegido. Solo lee.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { TIPOS_EVENTO, eventosCalendario, moverMes, nombreMes, semanasDelMes } from "./mastin-calendario.mjs";
+import { DESDE_APP, TIPOS_EVENTO, eventosCalendario, moverMes, nombreMes, semanasDelMes, seguimiento } from "./mastin-calendario.mjs";
 import { loadPedidos, loadRemitosHechos } from "./mastin-pedidos-data.js";
 
 const hoyAR = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
@@ -16,18 +16,55 @@ async function facturasDelMes(supabase, mes) {
   return data || [];
 }
 
+async function facturasDesdeApp(supabase) {
+  const { data, error } = await supabase.from("contabilium_comprobantes").select("id,numero,fecha,cliente")
+    .eq("company", "POLIOCHO").like("numero", "0003-%").like("tipo", "FC%").gte("fecha", DESDE_APP).limit(400);
+  if (error) throw error;
+  return data || [];
+}
+
+const GRUPOS = [
+  { id: "atrasado", titulo: "Atrasado", vacio: "Nada atrasado." },
+  { id: "hoy", titulo: "Para hacer hoy", vacio: "Nada pendiente para hoy." },
+  { id: "viene", titulo: "Próximos 7 días", vacio: "Nada programado." },
+];
+
+/** 9/12 (Felipe): arriba del calendario, el seguimiento de toda la cadena (qué está atrasado, qué hay hoy, qué viene). */
+export function Seguimiento({ datos }) {
+  if (!datos) return null;
+  const total = datos.atrasado.length + datos.hoy.length + datos.viene.length;
+  return (
+    <div className="mtc-seg" aria-label="Seguimiento">
+      {GRUPOS.map((g) => (
+        <section key={g.id} className={`mtc-seg-col seg-${g.id}`}>
+          <h4>{g.titulo} <span className="muted small">({datos[g.id].length})</span></h4>
+          {datos[g.id].length ? (
+            <ul className="mtc-lista">
+              {datos[g.id].slice(0, 12).map((e, i) => <li key={i}><span className={`mtc-tag t-${e.tipo}`}>{TIPOS_EVENTO[e.tipo].label}</span><span><strong>{e.texto}</strong>{e.detalle && <span className="muted small"> · {e.detalle}</span>}</span></li>)}
+              {datos[g.id].length > 12 && <li className="muted small">y {datos[g.id].length - 12} más</li>}
+            </ul>
+          ) : <p className="muted small">{g.vacio}</p>}
+        </section>
+      ))}
+      {total === 0 && <p className="muted small">Todo al día.</p>}
+    </div>
+  );
+}
+
 export default function MastinCalendario({ supabase, docs = {} }) {
   const hoy = hoyAR();
   const [mes, setMes] = useState(hoy.slice(0, 7));
   const [elegido, setElegido] = useState(hoy);
   const [datos, setDatos] = useState(null);
   const [facturas, setFacturas] = useState([]);
+  const [facturasSeg, setFacturasSeg] = useState([]);
   const [error, setError] = useState("");
   const [tipos, setTipos] = useState(() => new Set(Object.keys(TIPOS_EVENTO)));
   useEffect(() => {
     let vivo = true;
     Promise.all([loadPedidos(supabase).catch(() => []), loadRemitosHechos(supabase).catch(() => [])])
       .then(([pedidos, remitos]) => { if (vivo) setDatos({ pedidos, remitos }); });
+    facturasDesdeApp(supabase).then((f) => { if (vivo) setFacturasSeg(f); }).catch(() => {});
     return () => { vivo = false; };
   }, [supabase]);
   const cargarMes = useCallback(async () => {
@@ -35,6 +72,7 @@ export default function MastinCalendario({ supabase, docs = {} }) {
   }, [supabase, mes]);
   useEffect(() => { cargarMes(); }, [cargarMes]);
   const eventos = useMemo(() => eventosCalendario({ pedidos: datos?.pedidos || [], remitos: datos?.remitos || [], facturas, lps: docs.lps || [] }), [datos, facturas, docs.lps]);
+  const seg = useMemo(() => (datos ? seguimiento({ pedidos: datos.pedidos, remitos: datos.remitos, facturas: facturasSeg, lps: docs.lps || [], hoy }) : null), [datos, facturasSeg, docs.lps, hoy]);
   const filtrar = (lista = []) => lista.filter((e) => tipos.has(e.tipo));
   const semanas = semanasDelMes(mes);
   const delDia = filtrar(eventos.get(elegido));
@@ -43,6 +81,7 @@ export default function MastinCalendario({ supabase, docs = {} }) {
 
   return (
     <div className="panel mtc">
+      <Seguimiento datos={seg} />
       <div className="mtc-head">
         <button type="button" className="secondary" aria-label="Mes anterior" onClick={() => irA(-1)}>‹</button>
         <h3>{nombreMes(mes)}</h3>

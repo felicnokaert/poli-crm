@@ -192,3 +192,29 @@ test('link de Nicolás: LP sin LP previas, control y PDF guardado (registra la L
   await mastinPublicHandler({ method: 'POST', query: { mastin: 'lp-pdf' }, headers: { 'x-mastin-key': clave }, body: { facturas: ['9'], numero: '0002-00001210', guardar: true } }, repetida, env, http, () => Date.parse('2026-11-05T12:00:00Z'));
   assert.equal(repetida.code, 409);
 });
+
+// 9/12 (noche): seguimiento arriba del calendario.
+import { seguimiento } from '../src/mastin-calendario.mjs';
+test('seguimiento: atrasado, hoy y lo que viene en la cadena de MAS TIN', () => {
+  const hoy = '2026-12-15';
+  const pedidos = [
+    { id: 'a', numero: 1, cliente_nombre: 'UNO', estado: 'para-facturar', created_at: '2026-12-09T15:00:00Z', vendedor_nombre: 'Juan' },
+    { id: 'b', numero: 2, cliente_nombre: 'DOS', estado: 'facturado', factura_numero: '0003-00001900', created_at: '2026-12-13T15:00:00Z', entrega_fecha: '2026-12-16' },
+    { id: 'c', numero: 3, cliente_nombre: 'TRES', estado: 'facturado', created_at: '2026-12-10T15:00:00Z', entrega_fecha: '2026-12-12' },
+    { id: 'v', numero: 4, cliente_nombre: 'VIEJO', estado: 'para-facturar', created_at: '2026-11-20T15:00:00Z' },
+  ];
+  const remitos = [
+    { pedido_id: 'c', numero: '0002-00001461', cliente: 'TRES', estado: 'sale', fecha_estimada: '2026-12-11', fecha: '2026-12-10' },
+  ];
+  const facturas = [{ id: 1, numero: '0003-00001880', fecha: '2026-12-07', cliente: 'X' }, { id: 2, numero: '0003-00001900', fecha: '2026-12-13', cliente: 'DOS' }];
+  const s = seguimiento({ pedidos, remitos, facturas, lps: [], hoy });
+  const textos = (l) => l.map((x) => x.texto).join(' | ');
+  assert.match(textos(s.atrasado), /Falta facturar: pedido #1/);
+  assert.match(textos(s.atrasado), /Lo necesitaba el 12\/12 y no salió: pedido #3/);
+  assert.match(textos(s.atrasado), /Tenía que salir el 11\/12/);
+  assert.match(textos(s.atrasado), /0003-00001880 sin LP/);
+  assert.doesNotMatch(textos(s.atrasado), /VIEJO/); // antes de que MAS TIN estuviera en la app
+  assert.match(textos(s.hoy), /Falta el remito: pedido #2/);
+  assert.match(textos(s.hoy), /1 factura para la LP/);
+  assert.match(textos(s.viene), /Lo necesita el 16\/12: pedido #2/);
+});

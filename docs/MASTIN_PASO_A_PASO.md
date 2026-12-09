@@ -34,8 +34,9 @@ Todo está en **Menú → Vender → MAS TIN**.
 - Mirá el **control**: OK o DIF por producto, como la planilla. Si el P.U. Liq. o el dólar no coinciden, se corrigen ahí mismo.
 - **Guardar LP y descargar PDF** (sobre el talonario de LP).
 
-**5. Calendario**
-- Pestaña **Calendario**: por día, los pedidos, para cuándo los necesitan, las facturas, los remitos, las LP y los despachos.
+**5. Calendario y seguimiento**
+- Pestaña **Calendario**. Arriba, tres columnas: **Atrasado** (pedido sin facturar hace más de 2 días, remito sin fecha de salida hace más de 3, salida que pasó sin «Salió», lo que el cliente necesitaba y no salió, factura sin LP hace más de una semana), **Para hacer hoy** y **Próximos 7 días**.
+- Abajo, el mes: por día, los pedidos, para cuándo los necesitan, las facturas, los remitos, las LP y los despachos. Con ‹ y › se ven los meses pasados y los que vienen.
 
 Si el talonario o el CAI está por terminarse o vencer, la app avisa arriba de MAS TIN: hay que pedirle el nuevo a la imprenta.
 

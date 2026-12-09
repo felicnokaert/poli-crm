@@ -6503,6 +6503,12 @@ select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 .mtc-puntos { display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; min-height: 8px; }
 .mtc-puntos i { width: 7px; height: 7px; border-radius: 50%; background: var(--mtc-color, #888); }
 .mtc-dia h4 { margin: 0 0 6px; }
+.mtc-seg { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 10px; min-width: 0; }
+.mtc-seg-col { border: 1px solid var(--color-border); border-radius: 10px; padding: 10px; min-width: 0; }
+.mtc-seg-col h4 { margin: 0 0 8px; font-size: var(--fs-sm); }
+.mtc-seg-col.seg-atrasado { border-left: 4px solid #c2410c; }
+.mtc-seg-col.seg-hoy { border-left: 4px solid var(--color-teal-strong); }
+.mtc-seg-col.seg-viene { border-left: 4px solid #7c3aed; }
 .mtc-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .mtc-lista li { display: flex; gap: 8px; align-items: baseline; overflow-wrap: anywhere; }
 .mtc-tag { flex-shrink: 0; font-size: var(--fs-xs); font-weight: 700; padding: 2px 8px; border-radius: 999px; color: #fff; background: var(--mtc-color, #888); }

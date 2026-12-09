@@ -1,30 +1,70 @@
 // Histórico MAS TIN (9/12, David y Felipe): cuánto poliuretano a granel de MAS TIN se vendió por año y por mes,
 // facturado y por la cuenta promo (COT = venta sin factura). Para la reunión de David con MAS TIN.
 // Hasta feb-2024 los tambores se facturaban en POLIPLAST; desde ahí en POLIOCHO: se suman las dos.
-// Familias (David: «poliol, isocianato, visco, 770»): por código de Contabilium, revisado con los datos el 9/12.
-export const FAMILIES = [
+// Familias (Felipe, 9/12: «isocianato aparte y los polioles como en las fichas técnicas: rígidos, flexibles, acústicos»).
+// Igual que las carpetas de FICHAS TÉCNICAS (technical_documents): POLIURETANOS RIGIDOS (spray 6xx, inyección/colada 7xx,
+// bloque 40 BL), POLIURETANOS FLEXIBLES (ViscoPlast 420-1340, FlexiPlast-1500, IntePlast 560 piel integral) y
+// POLIURETANOS ACÚSTICOS (608-SP, 610-SP). Códigos revisados con todo lo vendido en POLIPLAST y POLIOCHO desde 2020.
+// Los kits fraccionados (KT-…) no cuentan: son nuestros envases chicos, no compras a granel.
+export const GROUPS = [
   { id: 'iso', label: 'Isocianato' },
-  { id: 'spray', label: 'Poliol spray (618, 619, 660…)' },
-  { id: 'visco', label: 'Visco (poliol + iso de molde)' },
-  { id: 'rigido', label: '770 y rígidos de inyección' },
+  { id: 'rigido', label: 'Polioles rígidos' },
+  { id: 'flexible', label: 'Polioles flexibles' },
+  { id: 'acustico', label: 'Polioles acústicos' },
 ];
-const VISCO = new Set(['IF-1517', 'NOVA', 'PF-426', '423POLIOL', '423W', '423PR', 'FP420', 'FF420', 'VP420']);
-const ISO = new Set(['R3150', '18210T', '00106-ISO-BLOQUE']);
-const SPRAY = new Set(['SP-618', 'SP-618-1', '619SP', '660SP', '661MP', '608T', '608L', '610T', '616SPB', '609SPR1', '627SPTAM', 'RS2780', '6222-33', '776SP', '629FF']);
-const RIGIDO = new Set(['770IR', '740T', '746T', '748IR', '745IR', '760IR', '773IR', '775IR', '741IR', 'V.O740', 'V.O710', 'PP780']);
-// Códigos que hay que pedir a la base (los ISO* van aparte con un «like»).
-export const CODES = [...VISCO, ...ISO, ...SPRAY, ...RIGIDO];
+export const FAMILIES = [
+  { id: 'iso-pm', group: 'iso', label: 'ISO PM (rígidos, spray y piel integral)' },
+  { id: 'iso-flex', group: 'iso', label: 'Isocianato para flexibles y visco (1340, 1500, 1517)' },
+  { id: 'iso-otro', group: 'iso', label: 'Otros isocianatos' },
+  { id: 'spray', group: 'rigido', label: 'Spray (618, 619, 660, 616…)' },
+  { id: 'inyeccion', group: 'rigido', label: 'Inyección y colada (770, 740, 746, 748, 710…)' },
+  { id: 'bloque', group: 'rigido', label: 'Bloque (40 BL)' },
+  { id: 'visco', group: 'flexible', label: 'Viscoelástico (ViscoPlast 420 / 426)' },
+  { id: 'flexiplast', group: 'flexible', label: 'Flexible (FlexiPlast 628, FF-539, FF-629)' },
+  { id: 'piel', group: 'flexible', label: 'Piel integral (IntePlast 560)' },
+  { id: 'flex-otro', group: 'flexible', label: 'Otros flexibles (filtros FH 6615)' },
+  { id: 'acustico', group: 'acustico', label: 'Acústico (608-SP, 610-SP)' },
+];
+// Código → [familia, producto]. «confirmar» = no se sabe si es de MAS TIN (dice Ravago, Magicc o BASF, o no dice
+// marca): se muestra aparte y NO suma en el total hasta que David lo confirme.
+const PRODUCTS = {
+  ISOPMT: ['iso-pm', 'ISO PM tambor'], ISOPMTAM: ['iso-pm', 'ISO PM tambor'], ISOPMC: ['iso-pm', 'ISO PM tambor'], ISOMALCARGADO: ['iso-pm', 'ISO PM tambor'],
+  ISOPM: ['iso-pm', 'ISO PM lata'], ISOPML: ['iso-pm', 'ISO PM lata'], '18210T': ['iso-pm', 'ISO PM tambor'], '00106-ISO-BLOQUE': ['iso-pm', 'ISO PM para bloque'],
+  'IF-1517': ['iso-flex', 'Isocianato flexible 1517 (ViscoPlast)'], ISO1340: ['iso-flex', 'IsoPlast 1340 (visco)'], VI1340: ['iso-flex', 'IsoPlast 1340 (visco)'],
+  NOVA: ['iso-flex', 'ISO visco molde'], ISO1500: ['iso-flex', 'IsoPlast 1500 (FlexiPlast)'], ISO1501: ['iso-flex', 'ISO 1501'], FI1500: ['iso-flex', 'IsoPlast 1500 (FlexiPlast)'], ISO1394: ['iso-flex', 'ISO-PLUS 1394'],
+  ISO203: ['iso-otro', 'ISO 203'], ISO5: ['iso-otro', 'ISO 5'],
+  'SP-618': ['spray', 'isoBUNKER 618-SP'], 'SP-618-1': ['spray', 'isoBUNKER 618-SP'], '619SP': ['spray', 'isoBUNKER 619-SP'], '660SP': ['spray', 'Poli-Plus 660 SP'],
+  '661MP': ['spray', 'Poli-Plus 661 MP'], '616SPB': ['spray', 'isoBUNKER 616-SP'], 'SP-616-SP': ['spray', 'isoBUNKER 616-SP'], '609SPR1': ['spray', 'Poli-Plus 609 SP R1'],
+  '612SPTAMBOR': ['spray', 'Poli-Plus 612 SP'], '627SPTAM': ['spray', 'Poli-Plus 627 SP'], '776SP': ['spray', 'Rigid-Plus 776 SP'],
+  '770IR': ['inyeccion', 'isoBUNKER 770-IR'], '770IM': ['inyeccion', 'isoBUNKER 770-IM'], '740T': ['inyeccion', 'Poli-Plus 740'], '740L': ['inyeccion', 'Poli-Plus 740'], '740': ['inyeccion', 'Poli-Plus 740'],
+  '746T': ['inyeccion', 'Poli-Plus 746'], '746L': ['inyeccion', 'Poli-Plus 746'], '748IR': ['inyeccion', 'isoBUNKER 748-IR'], 'V.O740': ['inyeccion', 'isoBUNKER 748-IR'],
+  '745IR': ['inyeccion', 'Poli-Plus 745'], '760IR': ['inyeccion', 'isoBUNKER 760-IR'], '773IR': ['inyeccion', '773 IR panel'], '775IR': ['inyeccion', '775 IR panel'], '741IR': ['inyeccion', '741 IR'],
+  VO775: ['inyeccion', 'Rigid-Plus VO-775'], VO710: ['inyeccion', 'Poli-Plus VO-710 (boyas)'], 'V.O710': ['inyeccion', 'Poli-Plus VO-710 (boyas)'], PP780: ['inyeccion', 'Poliol 780'],
+  '840T': ['inyeccion', 'Poli-Plus 840'], 'RI-045': ['inyeccion', 'Poliol inyección slow RI-045'], RI045: ['inyeccion', 'Poliol inyección slow RI-045'],
+  '000106-POLIOL-BLOQUE': ['bloque', 'Poliol bloque (40 BL)'],
+  'PF-426': ['visco', 'ViscoPlast 426'], '423POLIOL': ['visco', 'ViscoPlast 420'], '423W': ['visco', 'ViscoPlast 423 W'], '423PR': ['visco', 'ViscoPlast 423'],
+  FP420: ['visco', 'ViscoPlast 420'], FF420: ['visco', 'ViscoPlast 420'], VP420: ['visco', 'ViscoPlast 420'],
+  FP628: ['flexiplast', 'FlexiPlast 628'], FF628: ['flexiplast', 'FlexiPlast 628'], FF539: ['flexiplast', 'Poliol FF-539'], '629FF': ['flexiplast', 'Poli-Plus FF-629'],
+  PP560: ['piel', 'IntePlast 560'], PF560: ['piel', 'IntePlast 560'], FH6615: ['flex-otro', 'Poliol para filtros FH 6615'],
+  '608T': ['acustico', 'isoBUNKER 608-SP'], '608L': ['acustico', 'isoBUNKER 608-SP'], '610T': ['acustico', 'isoBUNKER 610-SP'],
+  R3150: ['confirmar', 'Tambor ISO 250 kg (R3150)'], RS2780: ['confirmar', 'Poliol spray 220 kg (RS2780)'], '6222-33': ['confirmar', 'Poliol spray Ravago 6222-33'],
+  MC4035B: ['confirmar', 'Poliol Magicc 4035B'], '1719-00-F': ['confirmar', 'Elastopor 1719 (BASF)'], POLIURETANOEXPANDIDO: ['confirmar', 'Sistema poliuretano 450 kg'],
+};
+// Códigos que hay que pedir a la base (los ISO* sin mapa van aparte con un «like»).
+export const CODES = Object.keys(PRODUCTS);
 export const COMPANIES = ['POLIPLAST', 'POLIOCHO'];
+export const groupOf = (fam) => FAMILIES.find((f) => f.id === fam)?.group || '';
 
-export function familyOf(codigo, nombre = '') {
+export function productOf(codigo, nombre = '') {
   const code = String(codigo || '').trim().toUpperCase();
-  if (!code) return /^VISCOPLAST/i.test(String(nombre || '').trim()) ? 'visco' : '';
-  if (VISCO.has(code)) return 'visco';
-  if (code.startsWith('ISO') || ISO.has(code)) return 'iso';
-  if (SPRAY.has(code)) return 'spray';
-  if (RIGIDO.has(code)) return 'rigido';
-  return '';
+  if (!code) return /^VISCOPLAST/i.test(String(nombre || '').trim()) ? ['visco', 'ViscoPlast (sin código)'] : null;
+  if (PRODUCTS[code]) return PRODUCTS[code];
+  const exact = Object.keys(PRODUCTS).find((key) => key.toUpperCase() === code);
+  if (exact) return PRODUCTS[exact];
+  if (code.startsWith('ISO')) return ['iso-otro', String(nombre || code).trim() || code];
+  return null;
 }
+export const familyOf = (codigo, nombre = '') => productOf(codigo, nombre)?.[0] || '';
 
 // COT = venta sin factura (cuenta promo); NCT = su nota de crédito.
 export const isPromo = (tipo) => ['COT', 'NCT'].includes(String(tipo || '').toUpperCase());
@@ -39,7 +79,7 @@ function add(acc, row, fam) {
   const promo = isPromo(row.tipo);
   acc.kg += kg; acc.usd += usd;
   if (promo) { acc.kgCot += kg; acc.usdCot += usd; } else { acc.kgFc += kg; acc.usdFc += usd; }
-  if (isBonus(row)) { acc.bonusKg += kg; if (fam === 'iso') acc.bonusIso += 1; }
+  if (isBonus(row)) { acc.bonusKg += kg; if (fam === 'iso') acc.bonusIso += Math.max(1, Math.round(kg / 250)); }
   return acc;
 }
 
@@ -48,19 +88,48 @@ export function buildHistory(rows = [], { today = '' } = {}) {
   const years = new Map();
   const months = new Map();
   const total = blank();
+  const products = new Map();
+  const confirmar = new Map();
+  const famBlank = () => Object.fromEntries([...FAMILIES.map((f) => f.id), ...GROUPS.map((g) => `g:${g.id}`)].map((id) => [id, blank()]));
   for (const row of rows) {
-    const fam = familyOf(row.codigo, row.nombre);
-    if (!fam || !row.fecha) continue;
+    const hit = productOf(row.codigo, row.nombre);
+    if (!hit || !row.fecha) continue;
+    const [fam, name] = hit;
     const y = String(row.fecha).slice(0, 4);
+    const day = String(row.fecha).slice(0, 10);
+    const bucket = fam === 'confirmar' ? confirmar : products;
+    if (!bucket.has(name)) bucket.set(name, { name, fam, group: groupOf(fam), codes: new Set(), ...blank(), byYear: {}, first: day, last: day });
+    const prod = bucket.get(name);
+    prod.codes.add(String(row.codigo || '(sin código)'));
+    add(prod, row, fam);
+    prod.byYear[y] = (prod.byYear[y] || 0) + (Number(row.cantidad) || 0) * (Number(row.signo ?? 1) || 1);
+    if (day < prod.first) prod.first = day;
+    if (day > prod.last) prod.last = day;
+    if (fam === 'confirmar') continue;
     const m = String(row.fecha).slice(0, 7);
-    if (!years.has(y)) years.set(y, { year: y, ...blank(), fam: Object.fromEntries(FAMILIES.map((f) => [f.id, blank()])) });
+    if (!years.has(y)) years.set(y, { year: y, ...blank(), fam: famBlank() });
     if (!months.has(m)) months.set(m, { month: m, ...blank() });
     const yr = years.get(y);
-    add(yr, row, fam); add(yr.fam[fam], row, fam); add(months.get(m), row, fam); add(total, row, fam);
+    const isoFam = groupOf(fam) === 'iso' ? 'iso' : fam;
+    add(yr, row, isoFam); add(yr.fam[fam], row, isoFam); add(yr.fam[`g:${groupOf(fam)}`], row, isoFam); add(months.get(m), row, isoFam); add(total, row, isoFam);
   }
   const yearList = [...years.values()].sort((a, b) => a.year.localeCompare(b.year)).map((yr) => ({ ...yr, usdKg: yr.kg ? yr.usd / yr.kg : 0, promoShare: yr.kg ? yr.kgCot / yr.kg : 0 }));
   const monthList = fillMonths([...months.values()].sort((a, b) => a.month.localeCompare(b.month)));
-  return { years: yearList, months: monthList, total, dips: findDips(monthList, today), promoStop: promoStop(monthList), bonus: bonusSummary(monthList), promo: promoDiscounts(rows) };
+  const finish = (list) => [...list.values()].map((prod) => ({ ...prod, codes: [...prod.codes], status: productStatus(prod, today) })).sort((a, b) => b.kg - a.kg);
+  return { years: yearList, months: monthList, total, products: finish(products), confirmar: finish(confirmar), dips: findDips(monthList, today), promoStop: promoStop(monthList), bonus: bonusSummary(monthList), promo: promoDiscounts(rows) };
+}
+
+// Estado de cada producto contra hoy: se vende (venta en los últimos 6 meses), nuevo (primera venta hace menos de un
+// año), sin ventas hace 6 a 12 meses, o dejó de venderse (más de un año sin ventas).
+export function productStatus(prod, today = '') {
+  const ref = String(today || '').slice(0, 10);
+  if (!ref) return { id: 'vende', label: 'Se vende' };
+  const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+  const sinceLast = days(prod.last, ref);
+  if (sinceLast > 365) return { id: 'dejo', label: `Dejó de venderse (última: ${prod.last.slice(0, 7).split('-').reverse().join('/')})` };
+  if (sinceLast > 182) return { id: 'quieto', label: `Sin ventas hace ${Math.round(sinceLast / 30)} meses` };
+  if (days(prod.first, ref) <= 365) return { id: 'nuevo', label: `Nuevo (desde ${prod.first.slice(0, 7).split('-').reverse().join('/')})` };
+  return { id: 'vende', label: 'Se vende' };
 }
 
 function fillMonths(list) {
@@ -105,9 +174,11 @@ export function promoStop(months = []) {
   return { lastMonth: months[lastStrong].month, monthsSince: after.length, avgBefore, avgAfter, avgCotBefore: before.reduce((sum, row) => sum + row.kgCot, 0) / before.length };
 }
 
-// Sistemas bonificados (tambores sin cargo): se cuentan por tambor de isocianato (uno por sistema).
+// Sistemas bonificados (tambores sin cargo): se cuentan por tambor de isocianato de 250 kg (uno por sistema). La promo
+// «10 + 1» arranca en jul-2025; los 3 tambores sueltos sin cargo de 2020 a 2022 no eran esta promo y no cuentan.
+export const BONUS_DESDE = '2025-07';
 export function bonusSummary(months = []) {
-  const withBonus = months.filter((row) => row.bonusIso > 0);
+  const withBonus = months.filter((row) => row.bonusIso > 0 && row.month >= BONUS_DESDE);
   return { sistemas: withBonus.reduce((sum, row) => sum + row.bonusIso, 0), kg: withBonus.reduce((sum, row) => sum + row.bonusKg, 0), first: withBonus[0]?.month || '', last: withBonus[withBonus.length - 1]?.month || '' };
 }
 

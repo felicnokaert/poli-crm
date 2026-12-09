@@ -1,14 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildHistory, familyOf, findDips, isBonus, isPromo, promoStop } from '../src/mastin-history.mjs';
+import { buildHistory, familyOf, findDips, isBonus, isPromo, productStatus, promoStop } from '../src/mastin-history.mjs';
 import { GERENCIA_TABS } from '../src/gerencia-tabs.mjs';
 
 test('familias por código de Contabilium', () => {
-  assert.equal(familyOf('ISOPMTAM'), 'iso');
-  assert.equal(familyOf('IF-1517'), 'visco');
+  assert.equal(familyOf('ISOPMTAM'), 'iso-pm');
+  assert.equal(familyOf('IF-1517'), 'iso-flex');
+  assert.equal(familyOf('ISO1500'), 'iso-flex');
+  assert.equal(familyOf('ISO9999'), 'iso-otro');
   assert.equal(familyOf('PF-426'), 'visco');
   assert.equal(familyOf('SP-618'), 'spray');
-  assert.equal(familyOf('770IR'), 'rigido');
+  assert.equal(familyOf('770IR'), 'inyeccion');
+  assert.equal(familyOf('608T'), 'acustico');
+  assert.equal(familyOf('PP560'), 'piel');
+  assert.equal(familyOf('000106-POLIOL-BLOQUE'), 'bloque');
+  assert.equal(familyOf('RS2780'), 'confirmar');
   assert.equal(familyOf(null, 'VISCOPLAST'), 'visco');
   assert.equal(familyOf('IMPINTERNO'), '');
   assert.equal(familyOf('KT-618-47'), '');
@@ -23,19 +29,21 @@ test('COT y NCT son la cuenta promo; un tambor con importe 0 es bonificado', () 
 
 test('suma por año y familia, separa facturado y promo, resta notas de crédito', () => {
   const rows = [
-    { fecha: '2025-03-01', tipo: 'FCA', signo: 1, codigo: 'ISOPMTAM', cantidad: 1000, neto_usd: 4500 },
-    { fecha: '2025-03-02', tipo: 'COT', signo: 1, codigo: 'SP-618', cantidad: 440, neto_usd: 2200 },
-    { fecha: '2025-03-03', tipo: 'NCA', signo: -1, codigo: 'ISOPMTAM', cantidad: 250, neto_usd: 1125 },
-    { fecha: '2025-03-04', tipo: 'FCA', signo: 1, codigo: 'ISOPMTAM', cantidad: 250, neto: 0, neto_usd: 0 },
-    { fecha: '2025-03-04', tipo: 'FCA', signo: 1, codigo: 'IMPINTERNO', cantidad: 1, neto_usd: 900 },
+    { fecha: '2025-09-01', tipo: 'FCA', signo: 1, codigo: 'ISOPMTAM', cantidad: 1000, neto_usd: 4500 },
+    { fecha: '2025-09-02', tipo: 'COT', signo: 1, codigo: 'SP-618', cantidad: 440, neto_usd: 2200 },
+    { fecha: '2025-09-03', tipo: 'NCA', signo: -1, codigo: 'ISOPMTAM', cantidad: 250, neto_usd: 1125 },
+    { fecha: '2025-09-04', tipo: 'FCA', signo: 1, codigo: 'ISOPMTAM', cantidad: 250, neto: 0, neto_usd: 0 },
+    { fecha: '2025-09-04', tipo: 'FCA', signo: 1, codigo: 'IMPINTERNO', cantidad: 1, neto_usd: 900 },
   ];
   const h = buildHistory(rows);
   const y = h.years[0];
   assert.equal(y.year, '2025');
   assert.equal(y.kg, 1440);
   assert.equal(y.kgCot, 440);
-  assert.equal(y.fam.iso.kg, 1000);
+  assert.equal(y.fam['iso-pm'].kg, 1000);
+  assert.equal(y.fam['g:iso'].kg, 1000);
   assert.equal(y.fam.spray.kgCot, 440);
+  assert.equal(y.fam['g:rigido'].kg, 440);
   assert.equal(y.usd, 5575);
   assert.equal(h.bonus.sistemas, 1);
 });
@@ -86,4 +94,22 @@ test('promo por volumen: el 3 % y el 5 % salen del precio por kilo del poliol co
   assert.equal(tres.facturas, 1);
   assert.equal(cinco.sistemas, 5);
   assert.equal(cinco.facturas, 1);
+});
+
+test('lo que no se sabe si es de MAS TIN no suma y va aparte', () => {
+  const h = buildHistory([
+    { fecha: '2021-03-01', tipo: 'FCA', signo: 1, codigo: 'RS2780', cantidad: 220, neto_usd: 800 },
+    { fecha: '2021-03-01', tipo: 'FCA', signo: 1, codigo: '608T', cantidad: 220, neto_usd: 800 },
+  ], { today: '2026-12-09' });
+  assert.equal(h.total.kg, 220);
+  assert.equal(h.confirmar.length, 1);
+  assert.equal(h.products[0].name, 'isoBUNKER 608-SP');
+  assert.equal(h.products[0].status.id, 'dejo');
+});
+
+test('estado de cada producto', () => {
+  assert.equal(productStatus({ first: '2020-01-01', last: '2026-12-01' }, '2026-12-09').id, 'vende');
+  assert.equal(productStatus({ first: '2026-06-01', last: '2026-12-01' }, '2026-12-09').id, 'nuevo');
+  assert.equal(productStatus({ first: '2020-01-01', last: '2026-03-01' }, '2026-12-09').id, 'quieto');
+  assert.equal(productStatus({ first: '2020-01-01', last: '2024-08-01' }, '2026-12-09').id, 'dejo');
 });

@@ -1,12 +1,12 @@
 // Gerencia → Ventas → «Histórico MAS TIN» (9/12, David y Felipe, para la reunión de David con MAS TIN).
-// Poliuretano a granel de MAS TIN (isocianato, poliol spray, visco, 770) vendido por año y mes: facturado y por la cuenta
+// Poliuretano a granel de MAS TIN (isocianato y polioles rígidos, flexibles y acústicos, como las fichas técnicas) vendido por año y mes: facturado y por la cuenta
 // promo (COT, venta sin factura), sistemas bonificados («10 + 1»), precio promedio por kilo y meses que cayeron fuerte
 // (pista de «no hubo mercadería», a confirmar). Solo lee contabilium_items. La lógica: src/mastin-history.mjs.
 import { useMemo, useState } from "react";
 import { arToday } from "./ar-date.mjs";
 import { readPages } from "./read-pages.mjs";
 import { draftKeys, withoutDraftItems } from "./contabilium-draft.mjs";
-import { CODES, COMPANIES, FAMILIES, SISTEMA_KG, buildHistory, monthLabel, tons } from "./mastin-history.mjs";
+import { CODES, COMPANIES, FAMILIES, GROUPS, SISTEMA_KG, buildHistory, monthLabel, tons } from "./mastin-history.mjs";
 import { Kpi, useLoad } from "./Gerencia.jsx";
 
 const COLS = "company,comprobante_id,fecha,tipo,signo,codigo,nombre,cantidad,neto,neto_usd,moneda";
@@ -62,6 +62,64 @@ function Bars({ rows, labelOf, picked, onPick }) {
 
 const kgText = (kg) => `${Math.round(kg).toLocaleString("es-AR")} kg`;
 
+function KgCell({ kg, strong = false }) {
+  if (!kg) return "—";
+  const t = tons(kg);
+  return <span className="mastin-kg">{strong ? <strong>{t}</strong> : t}<small className="muted">{kgText(kg)}</small></span>;
+}
+
+const STATUS_FILTERS = [["todos", "Todos"], ["vende", "Se venden"], ["nuevo", "Nuevos"], ["quieto", "Sin ventas hace meses"], ["dejo", "Dejaron de venderse"]];
+
+// Cada producto (varios códigos de Contabilium pueden ser el mismo producto: tambor y lata) con su familia, kilos por año
+// y si se sigue vendiendo. Lo que no se sabe si es de MAS TIN va aparte y no suma.
+function Productos({ products = [], confirmar = [], years = [] }) {
+  const [filter, setFilter] = useState("todos");
+  const [group, setGroup] = useState("todos");
+  const list = products.filter((prod) => (filter === "todos" || prod.status.id === filter) && (group === "todos" || prod.group === group));
+  const famLabel = (id) => FAMILIES.find((fam) => fam.id === id)?.label.replace(/ \(.*$/, "") || id;
+  const count = (id) => products.filter((prod) => prod.status.id === id).length;
+  return (
+    <section className="panel">
+      <h3>Productos: cuáles se venden y cuáles dejaron de venderse</h3>
+      <p className="muted small">{products.length} productos de MAS TIN vendidos desde 2020: {count("vende")} se venden, {count("nuevo")} nuevos, {count("quieto")} sin ventas hace más de 6 meses y {count("dejo")} dejaron de venderse (más de un año sin ventas).</p>
+      <div className="list-toolbar">
+        <div className="segmented small" role="group" aria-label="Estado">
+          {STATUS_FILTERS.map(([id, text]) => <button key={id} type="button" aria-pressed={filter === id} className={filter === id ? "selected" : ""} onClick={() => setFilter(id)}>{text}</button>)}
+        </div>
+        <label className="small">Familia{" "}
+          <select value={group} onChange={(event) => setGroup(event.target.value)}>
+            <option value="todos">Todas</option>
+            {GROUPS.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="table-scroll">
+        <table className="sales-history-table gerencia-table">
+          <thead><tr><th scope="col">Producto</th><th scope="col">Familia</th>{years.map((y) => <th key={y} scope="col" className="num">{y}</th>)}<th scope="col" className="num">Total</th><th scope="col">Estado</th></tr></thead>
+          <tbody>
+            {list.map((prod) => (
+              <tr key={prod.name}>
+                <th scope="row">{prod.name}<small className="muted"> · {prod.codes.join(", ")}</small></th>
+                <td data-label="Familia">{famLabel(prod.fam)}</td>
+                {years.map((y) => <td key={y} className="num" data-label={y}>{prod.byYear[y] ? kgText(prod.byYear[y]) : "—"}</td>)}
+                <td className="num" data-label="Total"><strong>{kgText(prod.kg)}</strong></td>
+                <td data-label="Estado"><span className={`badge mastin-status-${prod.status.id}`}>{prod.status.label}</span></td>
+              </tr>
+            ))}
+            {!list.length ? <tr><td colSpan={years.length + 4} className="muted">No hay productos con ese filtro.</td></tr> : null}
+          </tbody>
+        </table>
+      </div>
+      {confirmar.length ? (
+        <details className="small">
+          <summary>{confirmar.length} productos a confirmar si son de MAS TIN (no suman en el total): {kgText(confirmar.reduce((sum, prod) => sum + prod.kg, 0))}</summary>
+          <ul>{confirmar.map((prod) => <li key={prod.name}><strong>{prod.name}</strong> · {kgText(prod.kg)} · {prod.first.slice(0, 7).split("-").reverse().join("/")} a {prod.last.slice(0, 7).split("-").reverse().join("/")}</li>)}</ul>
+        </details>
+      ) : null}
+    </section>
+  );
+}
+
 // Promo por volumen: 3 % cada 3 sistemas, 5 % cada 5 y uno sin cargo cada 10. Se recalcula con cada factura nueva.
 function PromoVolumen({ promo = [], bonus, today }) {
   const rows = [
@@ -105,7 +163,7 @@ export function GerenciaMastin({ supabase = null, today = arToday(), loader = lo
     <div className="content-stack">
       <section className="panel">
         <div className="panel-head"><div><span className="eyebrow">Poliuretano a granel de MAS TIN · POLIPLAST hasta feb-24 y POLIOCHO después</span><h2>Histórico de compras MAS TIN</h2></div></div>
-        <p className="muted small">Kilos vendidos de isocianato, poliol spray, visco y 770. «Promo» = cuenta promo (COT, venta sin factura). Dólares sin IVA. El año en curso va hasta hoy. Se actualiza solo con Contabilium: queda acá fijo para cualquier reunión con MAS TIN.</p>
+        <p className="muted small">Kilos vendidos de isocianato y de polioles rígidos, flexibles y acústicos (familias de las fichas técnicas). Sin los kits fraccionados. «Promo» = cuenta promo (COT, venta sin factura). Dólares sin IVA. El año en curso va hasta hoy. Se actualiza solo con Contabilium: queda acá fijo para cualquier reunión con MAS TIN.</p>
         <div className="gerencia-kpi-grid">
           <Kpi label={`Kilos ${last.year}`} value={tons(last.kg)} sub={prev ? <small className="muted">{prev.year}: {tons(prev.kg)}</small> : null} />
           <Kpi label={`Facturado ${last.year}`} value={usd(last.usd)} sub={<small className="muted">USD {last.usdKg.toFixed(2)} por kilo</small>} />
@@ -131,22 +189,38 @@ export function GerenciaMastin({ supabase = null, today = arToday(), loader = lo
 
       <section className="panel">
         <h3>Kilos por familia y año</h3>
+        <p className="muted small">Isocianato aparte; los polioles por familia como en las fichas técnicas. Arriba la tonelada, abajo el kilo exacto.</p>
         <div className="table-scroll">
-          <table className="sales-history-table gerencia-table">
-            <thead><tr><th scope="col">Familia</th>{years.map((row) => <th key={row.year} scope="col" className="num">{row.year}</th>)}</tr></thead>
+          <table className="sales-history-table gerencia-table mastin-fam-table">
+            <thead><tr><th scope="col">Familia</th>{years.map((row) => <th key={row.year} scope="col" className="num">{row.year}</th>)}<th scope="col" className="num">Total</th></tr></thead>
             <tbody>
-              {FAMILIES.map((fam) => (
-                <tr key={fam.id}>
-                  <th scope="row">{fam.label}</th>
-                  {years.map((row) => <td key={row.year} className="num" data-label={row.year}>{row.fam[fam.id].kg ? tons(row.fam[fam.id].kg) : "—"}{row.fam[fam.id].kgCot ? <small className="muted"> ({pct(row.fam[fam.id].kgCot / row.fam[fam.id].kg)} promo)</small> : null}</td>)}
-                </tr>
-              ))}
-              <tr><th scope="row">Total</th>{years.map((row) => <td key={row.year} className="num" data-label={row.year}><strong>{tons(row.kg)}</strong></td>)}</tr>
-              <tr><th scope="row">USD por kilo</th>{years.map((row) => <td key={row.year} className="num" data-label={row.year}>{row.usdKg.toFixed(2)}</td>)}</tr>
+              {GROUPS.map((group) => {
+                const subs = FAMILIES.filter((fam) => fam.group === group.id && years.some((row) => row.fam[fam.id].kg));
+                const gid = `g:${group.id}`;
+                const groupTotal = years.reduce((sum, row) => sum + row.fam[gid].kg, 0);
+                return [
+                  <tr key={gid} className="mastin-group-row">
+                    <th scope="row"><strong>{group.label}</strong></th>
+                    {years.map((row) => <td key={row.year} className="num" data-label={row.year}><KgCell kg={row.fam[gid].kg} strong /></td>)}
+                    <td className="num" data-label="Total"><KgCell kg={groupTotal} strong /></td>
+                  </tr>,
+                  ...subs.map((fam) => (
+                    <tr key={fam.id}>
+                      <th scope="row" className="mastin-sub">{fam.label}</th>
+                      {years.map((row) => <td key={row.year} className="num" data-label={row.year}><KgCell kg={row.fam[fam.id].kg} />{row.fam[fam.id].kgCot ? <small className="muted"> ({pct(row.fam[fam.id].kgCot / row.fam[fam.id].kg)} promo)</small> : null}</td>)}
+                      <td className="num" data-label="Total"><KgCell kg={years.reduce((sum, row) => sum + row.fam[fam.id].kg, 0)} /></td>
+                    </tr>
+                  )),
+                ];
+              })}
+              <tr><th scope="row">Total</th>{years.map((row) => <td key={row.year} className="num" data-label={row.year}><KgCell kg={row.kg} strong /></td>)}<td className="num" data-label="Total"><KgCell kg={history.total.kg} strong /></td></tr>
+              <tr><th scope="row">USD por kilo</th>{years.map((row) => <td key={row.year} className="num" data-label={row.year}>{row.usdKg.toFixed(2)}</td>)}<td className="num">{history.total.kg ? (history.total.usd / history.total.kg).toFixed(2) : "—"}</td></tr>
             </tbody>
           </table>
         </div>
       </section>
+
+      <Productos products={history.products} confirmar={history.confirmar} years={years.map((row) => row.year)} />
 
       <section className="panel">
         <h3>Meses que cayeron fuerte</h3>

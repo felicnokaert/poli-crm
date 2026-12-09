@@ -709,6 +709,8 @@
 :root[data-theme="dark"] .mtp-estado.e-cancelado { background: #26262a; }
 :root[data-theme="dark"] .mtp-falta { background: #1c1c1f; }
 :root[data-theme="dark"] .mtp-estado.e-devuelto { background: #26262a; }
+:root[data-theme="dark"] .mastin-group-row th { background: #26262a; }
+:root[data-theme="dark"] .mastin-group-row td { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -930,6 +932,9 @@
 :root[data-theme="dark"] .mtp-falta { color: #b4b5b9; }
 :root[data-theme="dark"] .mtp-espera { color: #b4b5b9; }
 :root[data-theme="dark"] .mtp-estado.e-devuelto { color: #b4b5b9; }
+:root[data-theme="dark"] .mastin-status-dejo { color: #e7e7e9; }
+:root[data-theme="dark"] .mastin-status-quieto { color: #b4b5b9; }
+:root[data-theme="dark"] .mastin-status-nuevo { color: #b4b5b9; }
 :root[data-theme="dark"] body, :root[data-theme="dark"] .login-shell { background: #121214; }
 :root[data-theme="dark"] .commercial-guidance, :root[data-theme="dark"] .prospect-glass::before { background: #1c1c1f; }
 :root[data-theme="dark"] .segmented { background: #2a2a2e; }
@@ -1649,6 +1654,8 @@
   :root:not([data-theme="light"]) .mtp-estado.e-cancelado { background: #26262a; }
   :root:not([data-theme="light"]) .mtp-falta { background: #1c1c1f; }
   :root:not([data-theme="light"]) .mtp-estado.e-devuelto { background: #26262a; }
+  :root:not([data-theme="light"]) .mastin-group-row th { background: #26262a; }
+  :root:not([data-theme="light"]) .mastin-group-row td { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }
@@ -1870,6 +1877,9 @@
   :root:not([data-theme="light"]) .mtp-falta { color: #b4b5b9; }
   :root:not([data-theme="light"]) .mtp-espera { color: #b4b5b9; }
   :root:not([data-theme="light"]) .mtp-estado.e-devuelto { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .mastin-status-dejo { color: #e7e7e9; }
+  :root:not([data-theme="light"]) .mastin-status-quieto { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .mastin-status-nuevo { color: #b4b5b9; }
   :root:not([data-theme="light"]) body, :root:not([data-theme="light"]) .login-shell { background: #121214; }
   :root:not([data-theme="light"]) .commercial-guidance, :root:not([data-theme="light"]) .prospect-glass::before { background: #1c1c1f; }
   :root:not([data-theme="light"]) .segmented { background: #2a2a2e; }

@@ -6401,3 +6401,15 @@ select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 .app-usage-body p { margin: 0; }
 .app-usage-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .app-usage-list li { display: grid; gap: 2px; padding-top: 8px; border-top: 1px solid var(--color-border); overflow-wrap: anywhere; }
+
+/* 09/12 Cobros: medios de la tarjeta de Cobranzas, ajuste por TC opcional, apertura de caja y caja del Mostrador. */
+.cobros-medios { list-style: none; margin: 2px 0 6px; padding: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.cobros-ajuste { display: grid; gap: 4px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--color-bg-soft, #f6f6f7); }
+.cobros-ajuste p { margin: 0; }
+.cobros-apertura { display: grid; gap: 8px; padding: 10px 12px; margin: 6px 0; border-radius: 10px; background: var(--color-bg-soft, #f6f6f7); }
+.cobros-apertura p { margin: 0; }
+.mostrador-head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.mostrador-caja-saldos { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px; }
+.mostrador-caja-saldos li { display: grid; gap: 2px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--color-border); overflow-wrap: anywhere; }
+.mostrador-caja-saldos li span { font-size: var(--fs-sm); color: var(--color-text-gray); }
+.mostrador-caja-dia { margin-bottom: 12px; }

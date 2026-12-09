@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { OfflineNotice } from './StateNotice.jsx';
-import { Banknote, CheckCircle2, ClipboardCopy, Pencil, MessageCircle, Minus, PackageCheck, Plus, RefreshCw, Send, Trash2, X } from 'lucide-react';
+import { Banknote, CheckCircle2, Wallet, ClipboardCopy, Pencil, MessageCircle, Minus, PackageCheck, Plus, RefreshCw, Send, Trash2, X } from 'lucide-react';
 import { ClientPicker } from './QuoteBuilder.jsx';
 import QtyInput from './QtyInput.jsx';
 import { FrenoAviso } from './CobranzaReclamos.jsx';
@@ -17,6 +17,7 @@ import {
 import { RESINPLAST_CATEGORIES, categoryTitle, packHint, resinplastCategory, suggestComplements } from './resinplast-rules.mjs';
 import { loadMemory } from './contact-memory-data.js';
 import ProductCombobox from './ProductCombobox.jsx';
+import MostradorCaja from './MostradorCaja.jsx';
 import { topOptions } from './combobox-nav.mjs';
 import { createOrder, filterItems, insertCajaMovement, listOrders, loadCajas, loadFamily, loadLists, loadPaymentPolicies, loadPrices, updateOrder } from './mostrador-store.js';
 
@@ -119,7 +120,10 @@ export default function Mostrador({ supabase = null, clients = [], sellerName = 
             return <button key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? 'selected' : ''} onClick={() => setView(id)}>{label}{badge ? <span className="mostrador-badge">{badge}</span> : null}</button>;
           })}
         </div>
-        <button type="button" className="secondary" onClick={refresh}><RefreshCw size={15}/> Actualizar</button>
+        <div className="mostrador-head-actions">
+          <button type="button" className={view === 'caja' ? 'primary' : 'secondary'} onClick={() => { setView('caja'); setTimeout(() => document.getElementById('mostrador-caja-dia')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 60); }}><Wallet size={15}/> Abrir / cerrar caja</button>
+          <button type="button" className="secondary" onClick={refresh}><RefreshCw size={15}/> Actualizar</button>
+        </div>
       </div>
       {tableMissing && <p className="form-notice">Falta activar Mostrador en la base: ya podés armar presupuestos, pero «Mandar al depósito» se habilita cuando Felipe apruebe la tabla de pedidos.</p>}
       {notice && <p className="form-warning" role="alert">{notice}</p>}
@@ -130,7 +134,7 @@ export default function Mostrador({ supabase = null, clients = [], sellerName = 
         onResent={() => { setEditing(null); setView('pedidos'); }} onError={setNotice}/>}
       {view === 'pedidos' && <MyOrders orders={orders} email={email} rate={rate} cajas={cajas} who={who} condiciones={condiciones} onSave={save} onCobro={saveCobro}
         onEdit={(order) => { setEditing(order); setView('vender'); setNotice(''); window.scrollTo?.({ top: 0, behavior: 'smooth' }); }}/>}
-      {view === 'caja' && <CajaView orders={orders} cajas={cajas}/>}
+      {view === 'caja' && <><MostradorCaja supabase={supabase}/><CajaView orders={orders} cajas={cajas}/></>}
     </div>
   );
 }

@@ -12,6 +12,7 @@
 //         repiten); opcional: gastos al ritmo de las últimas 12 semanas (tabla gastos).
 // Nada se escribe en bancos ni en Contabilium.
 import { kindOf, currencyOf } from './billing-view.mjs';
+import { quienDelCheque } from './cheque-format.mjs';
 import { isDraftComprobante } from './contabilium-draft.mjs';
 import { cleanCompromisos, proximaFecha, tipoLabel } from './tesoreria-inversiones.mjs';
 import { CATEGORIAS_BASE, slugCategoria } from './gastos.mjs';
@@ -156,7 +157,7 @@ export function entradasDeClientes(clients = [], dias = { porCliente: new Map() 
 export function eventosCheques(cheques = [], today = '') {
   return cheques
     .filter((c) => (!c.estado || c.estado === 'en_cartera') && Number(c.importe) > MIN)
-    .map((c) => ({ origen: 'cheques', fecha: c.fecha_pago && c.fecha_pago > today ? c.fecha_pago : today, monto: r2(c.importe), moneda: 'ARS', texto: ['Cheque', c.banco, c.nro ? `Nº ${c.nro}` : '', c.librador_nombre ? `de ${c.librador_nombre}` : ''].filter(Boolean).join(' '), vencido: Boolean(c.fecha_pago && c.fecha_pago < today) }));
+    .map((c) => ({ origen: 'cheques', fecha: c.fecha_pago && c.fecha_pago > today ? c.fecha_pago : today, monto: r2(c.importe), moneda: 'ARS', texto: ['Cheque', c.banco, c.nro ? `Nº ${c.nro}` : '', (() => { const q = quienDelCheque(c.pago || {}, c.librador_nombre); return q.cliente ? `de ${q.cliente}` : q.librador ? `de ${q.librador}` : ''; })()].filter(Boolean).join(' '), vencido: Boolean(c.fecha_pago && c.fecha_pago < today) }));
 }
 
 /** Cheques propios y pagos diferidos: salidas de caja fechadas después de hoy (cajas propias). monedaDe = caja → moneda. */

@@ -86,6 +86,7 @@ function semilla(): Estado_ {
     [10, '0006-00012250', 'DISTRIBUIDORA OESTE', 'San Luis', 'San Luis', 'x-via', 'entregado', 400, { vendedor_id: 'u-brenda', fecha_despacho: haceDias(16), fecha_entrega: haceDias(12), n_guia: '000123400001', impreso_at: haceHoras(410) }],
     [11, '0006-00012210', 'CORRALON SAN MARTIN', 'Bahía Blanca', 'Buenos Aires', 'x-full', 'incidencia', 200, { vendedor_id: 'u-juan', fecha_despacho: haceDias(6), incidencia_motivo: 'direccion', incidencia_detalle: 'El expreso dice que la dirección no existe', impreso_at: haceHoras(205) }],
     [12, '0006-00012405', 'CLIENTE MOSTRADOR', 'CABA', 'CABA', 'x-retira', 'impreso', 3, { vendedor_id: 'u-brenda', impreso_at: haceHoras(1) }],
+    [13, '0006-00012410', 'AISLACIONES MAR Y SIERRA', 'Mar del Plata', 'Buenos Aires', 'x-full', 'cargado', 1, { vendedor_id: 'u-juan', cp: '7600', contacto: 'Raúl', fecha_remito: haceDias(0).slice(0, 10), items: [{ cantidad: 3, codigo: '740T', descripcion: 'POLI-PLUS 740 IR' }] }],
   ]
   const pedidos = filas.map(([codigo, n_remito, cliente, localidad, provincia, expreso_id, estado, horas, extra]) => ({
     ...base,
@@ -337,6 +338,7 @@ export function crearDemoApi(): Api {
       p.respuesta = { kind, lines, nota, by: operador() ?? exigir().nombre, deposito: deposito() ?? p.deposito, at: ahora }
       await demora(null)
     },
+    async pesosPorCodigo() { return demora({ '740T': 27000 }) }, // maqueta: «ISO PM» sin peso, para ver el rojo
     async pedidosShopify() { return demora(shopify.filter((p) => !p.remito_at && !p.cancelado).map((p) => ({ ...p }))) },
     async marcarPasoShopify(id: string, paso: PasoShopify, hecho: boolean) {
       const p = shopify.find((x) => x.id === id)

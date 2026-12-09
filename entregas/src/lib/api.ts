@@ -53,6 +53,9 @@ export interface Api {
   /** Eventos recientes (para "Novedades"). */
   eventosRecientes(desde: string): Promise<Evento[]>
 
+  /** Peso en gramos por código de producto (de Shopify), para la planilla de LightData (9/12). Opcional: expedición por la API no lo tiene. */
+  pesosPorCodigo?(codigos: string[]): Promise<Record<string, number>>
+
   /** Pedidos de Shopify sin remito todavía (28/11). Opcional: expedición no los ve. */
   pedidosShopify?(): Promise<PedidoShopify[]>
   /** Marca o desmarca un paso (factura, remito, producción). Con el remito queda cerrado. */

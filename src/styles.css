@@ -6326,6 +6326,23 @@ main small { font-size: max(12px, 0.8em); }
 .mtp-agregar select { flex: 1 1 220px; min-width: 0; min-height: 44px; }
 .mtp-linea-acc { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .mtp-ficha-expreso { margin: -4px 0 0; }
+/* 9/12: armar remito y LP desde las facturas 0003. */
+.mtd { display: grid; gap: 10px; min-width: 0; }
+.mtd-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mtd-head h3, .mtd-armado h4 { margin: 0; }
+.mtd-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 360px; overflow-y: auto; }
+.mtd-fila { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--color-border); border-radius: 10px; cursor: pointer; }
+.mtd-fila input { margin-top: 3px; flex-shrink: 0; width: 20px; height: 20px; }
+.mtd-fila > span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.mtd-armado { display: grid; gap: 10px; padding-top: 10px; border-top: 1px solid var(--color-border); min-width: 0; }
+.mtd-armado label { display: grid; gap: 4px; }
+.mtd-armado label > input { width: 100%; min-width: 0; box-sizing: border-box; }
+.mtd-cais { display: grid; gap: 10px; }
+.mtd-cai { padding: 10px; border: 1px dashed var(--color-border); border-radius: 10px; display: grid; gap: 6px; min-width: 0; }
+.mtd-cai p { margin: 0; }
+.mtd-cai-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.mtd-cai-form label { display: grid; gap: 4px; flex: 1 1 180px; min-width: 0; }
+.mtd-cai-form input { width: 100%; min-width: 0; box-sizing: border-box; }
 /* 9/12: pedido por tambores; nada se sale de la pantalla en el celular (Felipe lo vio a 390 px). */
 .mtp-form { min-width: 0; }
 .mtp-form label > select, .mtp-form label > input:not([type="radio"]):not([type="checkbox"]) { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }

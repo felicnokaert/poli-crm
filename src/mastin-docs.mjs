@@ -16,9 +16,11 @@ export const EMISOR = {
 export const MASTIN = { razon: 'MAS-TIN S.A.', domicilio: 'Calle 24 n° 2890', localidad: 'Berazategui, CP 1884', provincia: 'Buenos Aires', cuit: '30549216109', iva: 'R. Inscripto' };
 export const LEYENDA = 'FACTURA POR CUENTA Y ORDEN DE MAS-TIN CUIT 30-54921610-9.-';
 
-// Precio de rendición a MAS TIN por kilo (USD, sin IVA). Tomado de la LP 1208 (04/12/26): 618 SP y 770 IR a 3,80; ISO PM
-// a 3,40. A CONFIRMAR con Felipe si es por producto o general; lo que no está acá queda «sin precio» y se avisa.
-export const RENDICION = { 'SP-618': 3.8, '770IR': 3.8, ISOPMTAM: 3.4 };
+// Precio de rendición a MAS TIN por kilo (USD, sin IVA): pestaña «Precios» de la planilla «LP 1101-1350» de Juan Manuel
+// (Drive, 9/12). Se puede cambiar por producto desde la pantalla (opciones.precios).
+export const RENDICION = { 'IF-1517': 3.8, 'PF-426': 3, 'SP-618': 3.8, ISOPMTAM: 3.4, '770IR': 3.8, '616SPB': 4, IMPRIMANTEW: 7.2, '773IR': 3.45, '500PABL': 7.2, '500PAGR': 7.2 };
+export const LP_MAX_CLIENTES = 5; // Felipe: una LP lleva de 1 a 5 pedidos
+export const REMITO_MAX_FACTURAS = 3; // la planilla de remitos tiene 3 bloques (FC/COT) por remito
 
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 export const cuitTexto = (c) => { const d = String(c || '').replace(/\D/g, ''); return d.length === 11 ? `${d.slice(0, 2)}-${d.slice(2, 10)}-${d.slice(10)}` : String(c || ''); };
@@ -41,27 +43,35 @@ export function renglonesFactura(items = []) {
 }
 
 /**
- * Remito «por cuenta y orden de MAS-TIN» desde la factura 0003. factura: { numero, fecha, cliente, total, tc };
- * cliente: ficha de contabilium_clientes ({ cuit, ciudad, provincia, telefono, raw }); opciones: { numero, fecha,
- * transporte, condicionVenta }. Devuelve { doc, avisos }.
+ * Remito «por cuenta y orden de MAS-TIN» desde 1 a 3 comprobantes 0003 (FC o COT) del mismo cliente, como los 3 bloques
+ * de la planilla «Remitos 1101-1600». facturas: [{ numero, fecha, cliente, neto, tc, items }]; cliente: ficha de
+ * contabilium_clientes ({ cuit, ciudad, provincia, telefono, raw }); opciones: { numero, fecha, transporte,
+ * condicionVenta }. VPS = neto (sin IVA) × dólar de cada comprobante, como la planilla. Devuelve { doc, avisos }.
  */
-export function remitoDesdeFactura(factura = {}, items = [], cliente = {}, opciones = {}) {
+export function remitoDesdeFacturas(facturas = [], cliente = {}, opciones = {}) {
+  const lista = (Array.isArray(facturas) ? facturas : [facturas]).filter(Boolean);
   const raw = cliente?.raw || {};
-  const renglones = renglonesFactura(items);
   const avisos = [];
-  if (!renglones.length) avisos.push('La factura no tiene productos.');
+  if (!lista.length) avisos.push('Elegí al menos una factura.');
+  if (lista.length > REMITO_MAX_FACTURAS) avisos.push(`Un remito lleva hasta ${REMITO_MAX_FACTURAS} comprobantes.`);
+  const nombres = new Set(lista.map((f) => String(f.cliente || '').trim().toUpperCase()).filter(Boolean));
+  if (nombres.size > 1) avisos.push('Las facturas son de clientes distintos: un remito es para un solo cliente.');
+  const renglones = renglonesFactura(lista.flatMap((f) => f.items || []));
+  if (lista.length && !renglones.length) avisos.push('Las facturas no tienen productos.');
   if (!opciones.numero) avisos.push('Falta el número de remito (talonario 0002).');
   if (!opciones.transporte) avisos.push('Falta el transporte.');
+  const sinTc = lista.filter((f) => !(Number(f.tc) > 0));
+  if (sinTc.length) avisos.push(`Sin dólar en ${sinTc.map((f) => f.numero).join(', ')}: el VPS queda incompleto.`);
   const ciudad = String(cliente?.ciudad || '').toUpperCase() === 'SIN IDENTIFICAR' ? '' : (cliente?.ciudad || '');
-  const tc = Number(factura.tc) || 0;
+  const primera = lista[0] || {};
   return {
     avisos,
     doc: {
       tipo: 'remito',
       numero: opciones.numero || '',
-      fecha: fechaCorta(opciones.fecha || factura.fecha),
-      factura: factura.numero || '',
-      razon: factura.cliente || cliente?.razon_social || '',
+      fecha: fechaCorta(opciones.fecha || primera.fecha),
+      factura: lista.map((f) => f.numero).filter(Boolean).join(' / '),
+      razon: primera.cliente || cliente?.razon_social || '',
       domicilio: raw.Domicilio || '',
       cp: raw.Cp || raw.CodigoPostal || '',
       telefono: cliente?.telefono || raw.Telefono || '',
@@ -71,12 +81,25 @@ export function remitoDesdeFactura(factura = {}, items = [], cliente = {}, opcio
       condicionIva: CONDICION_IVA[raw.CondicionIva] || raw.CondicionIva || '',
       renglones: renglones.map((r) => ({ cantidad: r.cantidad, codigo: r.codigo, descripcion: r.descripcion })),
       cantidadTotal: r2(renglones.reduce((s, r) => s + r.cantidad, 0)),
-      // VPS: valor del total de la factura en pesos (con IVA) al dólar de la factura.
-      vps: tc ? r2((Number(factura.total) || 0) * tc) : null,
+      vps: lista.length && !sinTc.length ? r2(lista.reduce((s, f) => s + (Number(f.neto) || 0) * Number(f.tc), 0)) : null,
       transporte: opciones.transporte || '',
       leyenda: LEYENDA,
     },
   };
+}
+
+/** Compatibilidad: una sola factura (sus renglones aparte). */
+export function remitoDesdeFactura(factura = {}, items = [], cliente = {}, opciones = {}) {
+  return remitoDesdeFacturas([{ ...factura, items, neto: factura.neto ?? (Number(factura.total) || 0) / 1.21 }], cliente, opciones);
+}
+
+/** Próximo número del talonario (0002-00001461 → 0002-00001462). */
+export function siguienteNumero(ultimo = '', punto = '0002') {
+  const m = String(ultimo || '').match(/(\d{1,5})-(\d{1,8})$/) || String(ultimo || '').match(/(\d{1,8})$/);
+  if (!m) return '';
+  const n = Number(m[2] ?? m[1]) + 1;
+  const pv = m[2] ? m[1].padStart(4, '0') : punto;
+  return `${pv}-${String(n).padStart(8, '0')}`;
 }
 
 /**
@@ -86,6 +109,8 @@ export function remitoDesdeFactura(factura = {}, items = [], cliente = {}, opcio
 export function lpDesdeFacturas(facturas = [], opciones = {}) {
   const precios = { ...RENDICION, ...(opciones.precios || {}) };
   const avisos = [];
+  const clientes = new Set((facturas || []).map((f) => String(f.cuit || f.cliente || '').trim()).filter(Boolean));
+  if (clientes.size > LP_MAX_CLIENTES) avisos.push(`Una LP lleva hasta ${LP_MAX_CLIENTES} clientes.`);
   const bloques = [];
   const tot = { ventaUsd: 0, comisionUsd: 0, netoUsd: 0, ventaArs: 0, comisionArs: 0, netoArs: 0 };
   for (const f of facturas || []) {

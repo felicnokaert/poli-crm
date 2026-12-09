@@ -11,7 +11,7 @@ const COLUMNAS = "id,numero,fecha,cliente,localidad,transporte,sistemas,pdf_path
 // 9/12: mismo componente para el link de Abigail (remitos) y el de Nicolás (pedidos para facturar, solo lectura).
 const LINK_TEXTOS = {
   abigail: { titulo: "Link de Abigail (MAS TIN)", activo: "Abigail ve solo esta lista y marca el estado y el día de salida; no entra a la app.", nombre: "Abigail", armar: linkMastin, mensaje: mensajeLink, copiar: "Copiar mensaje para Abigail", copiado: "Mensaje copiado: pegalo en el WhatsApp de Abigail." },
-  nicolas: { titulo: "Link de Nicolás (facturación 0003)", activo: "Nicolás ve los pedidos para facturar con cliente, CUIT, kilos, descuento, expreso y mail. Solo mira: no cambia nada ni entra a la app.", nombre: "Nicolás", armar: linkNicolas, mensaje: mensajeLinkNicolas, copiar: "Copiar mensaje para Nicolás", copiado: "Mensaje copiado: pegalo en el WhatsApp de Nicolás." },
+  nicolas: { titulo: "Link de Nicolás (facturación 0003)", activo: "Nicolás ve los pedidos para facturar con cliente, CUIT, kilos, descuento, expreso y mail. Antes de facturar puede devolver el pedido o editarlo (expreso, mail, descuento, nota, tambores); no entra a la app.", nombre: "Nicolás", armar: linkNicolas, mensaje: mensajeLinkNicolas, copiar: "Copiar mensaje para Nicolás", copiado: "Mensaje copiado: pegalo en el WhatsApp de Nicolás." },
 };
 
 export function LinkMastin({ esAdmin, quien = "abigail" }) {

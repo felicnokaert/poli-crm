@@ -4,8 +4,8 @@
 // pedido sola (cada 3 minutos), con la venta a nombre del comercial. Juan Manuel arma el remito (pestaña Remitos).
 // Facturas 0003: todas las facturas del punto de venta 0003 con su vendedor; si no salió de un pedido, se asigna a mano.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CATALOGO, DESTINOS, ESTADOS, VENDEDORES, armarRenglones, catalogoDeVentas, contactoSugerido, diferencias, filaPedido, textoPedido, totalKg, validarPedido, vendedorDe, vendedorPorMail } from "./mastin-pedidos.mjs";
-import { asignarVendedor, buscarClientes, cancelarPedido, guardarPedido, loadFacturas0003, loadPedidos, loadRenglones, loadVendedoresCliente, loadVentas0003 } from "./mastin-pedidos-data.js";
+import { CATALOGO, DESTINOS, ESTADOS, VENDEDORES, agregarSistema, armarRenglones, catalogoDeVentas, contactoSugerido, diferencias, equivalencias, faltantes, filaPedido, formDesdePedido, mensajeDevolucion, ponerTambores, sugeridos, textoPedido, totalKg, validarPedido, vendedorDe, vendedorPorMail } from "./mastin-pedidos.mjs";
+import { asignarVendedor, buscarClientes, cancelarPedido, guardarPedido, loadFacturas0003, loadPedidos, loadRenglones, loadVendedoresCliente, loadVentas0003, pedirDevolucion, reenviarPedido } from "./mastin-pedidos-data.js";
 import { addToMemory, loadExpresos, loadMemory } from "./contact-memory-data.js";
 
 const fmtKg = (n) => `${Number(n || 0).toLocaleString("es-AR")} kg`;
@@ -37,38 +37,26 @@ export function mailDeCartera(clients = [], { cuit = "", nombre = "" } = {}) {
   return mails[0] || "";
 }
 
-/** Una línea elegida (sistema o tambor) con su cantidad y botón para sacarla. */
-function LineaElegida({ nombre, detalle, value, onChange }) {
+/** Un producto del pedido: tambores con − / + y los kilos al lado. */
+function LineaTambor({ producto, unidades, onChange }) {
   return (
     <div className="mtp-item">
-      <span><strong>{nombre}</strong><span className="muted small">{detalle}</span></span>
-      <span className="mtp-linea-acc">
-        <Contador label={nombre} value={value} onChange={onChange} />
-        <button type="button" className="ghost" aria-label={`Sacar ${nombre}`} onClick={() => onChange(0)}>Sacar</button>
-      </span>
+      <span className="mtp-item-txt"><strong>{producto.nombre}</strong><span className="muted small">{fmtKg(producto.kgUnidad * unidades)} · {producto.kgUnidad} kg por tambor</span></span>
+      <Contador label={`tambores de ${producto.nombre}`} value={unidades} onChange={onChange} />
     </div>
   );
 }
 
-function NuevoPedido({ supabase, email, catalogo, expresos, clients, onListo, onCerrar }) {
-  const [form, setForm] = useState(() => VACIO(vendedorPorMail(email)?.id || ""));
-  const [buscar, setBuscar] = useState("");
+function NuevoPedido({ supabase, email, catalogo, expresos, clients, editar = null, onListo, onCerrar }) {
+  const [form, setForm] = useState(() => (editar ? formDesdePedido(editar, catalogo) : VACIO(vendedorPorMail(email)?.id || "")));
+  const [buscar, setBuscar] = useState(() => editar?.cliente_nombre || "");
   const [resultados, setResultados] = useState([]);
   const [sugerido, setSugerido] = useState(null);
-  const [elegirSistema, setElegirSistema] = useState("");
-  const [elegirTambor, setElegirTambor] = useState("");
+  const [otroProducto, setOtroProducto] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const pedidoBusqueda = useRef(0);
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
-  const cant = (lista, key, id) => (form[lista].find((x) => x[key] === id)?.[lista === "sistemas" ? "cantidad" : "unidades"] || 0);
-  const setCant = (lista, key, id, n) => setForm((f) => {
-    const campo = lista === "sistemas" ? "cantidad" : "unidades";
-    const lista2 = f[lista].map((x) => (x[key] === id ? { ...x, [campo]: n } : x));
-    if (!lista2.some((x) => x[key] === id) && n > 0) lista2.push({ [key]: id, [campo]: n });
-    return { ...f, [lista]: lista2.filter((x) => (Number(x[campo]) || 0) > 0) };
-  });
-  const sumarUno = (lista, key, id) => { if (id) setCant(lista, key, id, (Number(cant(lista, key, id)) || 0) + 1); };
 
   useEffect(() => {
     const q = buscar.trim();
@@ -92,6 +80,8 @@ function NuevoPedido({ supabase, email, catalogo, expresos, clients, onListo, on
   };
 
   const renglones = useMemo(() => armarRenglones(form, catalogo), [form, catalogo]);
+  const equivale = useMemo(() => equivalencias(form, catalogo), [form, catalogo]);
+  const falta = faltantes({ ...form, clienteNombre: form.clienteNombre || buscar.trim() }, catalogo);
   const fichaExpreso = useMemo(() => {
     const e = expresos.lista.find((x) => sinAcento(x.nombre) === sinAcento(form.expreso));
     return e ? { ...e, ficha: expresos.fichas.get(e.id) || null } : null;
@@ -104,7 +94,8 @@ function NuevoPedido({ supabase, email, catalogo, expresos, clients, onListo, on
     if (msg) { setError(msg); return; }
     setBusy(true); setError("");
     try {
-      const fila = await guardarPedido(supabase, filaPedido(listo, email, catalogo));
+      const row = filaPedido(listo, email, catalogo);
+      const fila = editar ? await reenviarPedido(supabase, editar.id, row, email) : await guardarPedido(supabase, row);
       const entries = [];
       if (fila.expreso) entries.push({ kind: "expreso", value: fichaExpreso ? { nombre: fichaExpreso.nombre, expreso_id: fichaExpreso.id } : { nombre: fila.expreso } });
       if (fila.mail) entries.push({ kind: "mail", value: { mail: fila.mail } });
@@ -112,14 +103,13 @@ function NuevoPedido({ supabase, email, catalogo, expresos, clients, onListo, on
       onListo(fila);
     } catch (failure) { setError(faltaTabla(failure) ? "Falta actualizar la base (tabla de pedidos)." : failure.message || "No se pudo guardar."); setBusy(false); }
   };
-  const sistemasElegidos = form.sistemas.map((x) => ({ ...x, s: catalogo.sistemas.find((s) => s.id === x.id) })).filter((x) => x.s);
-  const tamboresElegidos = form.sueltos.map((x) => ({ ...x, p: catalogo.productos.find((p) => p.codigo === x.codigo) })).filter((x) => x.p);
-  const nombreDe = (codigo) => catalogo.productos.find((p) => p.codigo === codigo)?.nombre || codigo;
-  const ventasTxt = (n) => (n ? ` · ${n} venta${n === 1 ? "" : "s"} en 2026` : "");
+  const elegidos = (form.sueltos || []).map((x) => ({ ...x, p: catalogo.productos.find((p) => p.codigo === x.codigo) })).filter((x) => x.p);
+  const yaElegidos = new Set(elegidos.map((x) => x.codigo));
+  const sug = sugeridos(catalogo);
 
   return (
     <form className="panel mtp-form" onSubmit={guardar}>
-      <div className="mtp-form-head"><h3>Nuevo pedido</h3><button type="button" className="ghost" onClick={onCerrar}>Cerrar</button></div>
+      <div className="mtp-form-head"><h3>{editar ? `Editar pedido #${editar.numero}` : "Nuevo pedido"}</h3><button type="button" className="ghost" onClick={onCerrar}>Cerrar</button></div>
       <label className="mtp-cliente">Cliente (nombre o CUIT)
         <input value={buscar} onChange={(e) => { setBuscar(e.target.value); if (form.clienteNombre && e.target.value !== form.clienteNombre) setForm((f) => ({ ...f, clienteNombre: "", clienteCuit: "", clienteFicha: "", fichaMail: "" })); }} placeholder="Ej.: Araujo o 30-12345678-9" autoComplete="off" />
       </label>
@@ -137,33 +127,29 @@ function NuevoPedido({ supabase, email, catalogo, expresos, clients, onListo, on
       </label>
 
       <fieldset className="mtp-items">
-        <legend>Sistemas (poliol + iso)</legend>
-        <div className="mtp-agregar">
-          <select aria-label="Elegí un sistema" value={elegirSistema} onChange={(e) => setElegirSistema(e.target.value)}>
-            <option value="">Elegí un sistema…</option>
-            {catalogo.sistemas.map((s) => <option key={s.id} value={s.id}>{s.nombre} ({s.partes.map((p) => `${p.kg}`).join(" + ")} kg){ventasTxt(s.ventas)}{s.aConfirmar ? " · a confirmar" : ""}</option>)}
-          </select>
-          <button type="button" className="secondary" disabled={!elegirSistema} onClick={() => { sumarUno("sistemas", "id", elegirSistema); setElegirSistema(""); }}>Agregar</button>
+        <legend>¿Qué lleva?</legend>
+        <p className="muted small mtp-ayuda">Tocá un sistema para sumarlo. Después ajustá los tambores de cada producto con − y + (por ejemplo, un poliol más).</p>
+        <div className="mtp-sugeridos" role="group" aria-label="Sistemas sugeridos">
+          {sug.map((s) => (
+            <button key={s.id} type="button" className="secondary mtp-sug" onClick={() => setForm((f) => agregarSistema(f, s.id, catalogo))}>
+              <span>+ {s.nombre.replace(/^Sistema /, "")}</span>
+              <small>{s.partes.map((p) => `${p.kg}`).join(" + ")} kg</small>
+            </button>
+          ))}
         </div>
-        {sistemasElegidos.map(({ id, cantidad, s }) => (
-          <LineaElegida key={id} nombre={s.nombre} detalle={s.partes.map((p) => `${p.kg} kg ${nombreDe(p.codigo)}`).join(" + ")} value={cantidad} onChange={(n) => setCant("sistemas", "id", id, n)} />
+        {elegidos.map(({ codigo, unidades, p }) => (
+          <LineaTambor key={codigo} producto={p} unidades={unidades} onChange={(n) => setForm((f) => ponerTambores(f, codigo, n))} />
         ))}
-      </fieldset>
-      <fieldset className="mtp-items">
-        <legend>Tambores sueltos</legend>
-        <div className="mtp-agregar">
-          <select aria-label="Elegí un producto" value={elegirTambor} onChange={(e) => setElegirTambor(e.target.value)}>
+        <label className="mtp-otro">Sumar otro producto (tambor suelto)
+          <select value={otroProducto} onChange={(e) => { const c = e.target.value; setOtroProducto(""); if (c) setForm((f) => ponerTambores(f, c, (f.sueltos.find((x) => x.codigo === c)?.unidades || 0) + 1)); }}>
             <option value="">Elegí un producto…</option>
-            {catalogo.productos.filter((p) => p.kgUnidad > 0).map((p) => <option key={p.codigo} value={p.codigo}>{p.nombre} · {p.kgUnidad} kg{ventasTxt(p.ventas)}</option>)}
+            {catalogo.productos.filter((p) => p.kgUnidad > 0 && !yaElegidos.has(p.codigo)).map((p) => <option key={p.codigo} value={p.codigo}>{p.nombre} ({p.kgUnidad} kg)</option>)}
           </select>
-          <button type="button" className="secondary" disabled={!elegirTambor} onClick={() => { sumarUno("sueltos", "codigo", elegirTambor); setElegirTambor(""); }}>Agregar</button>
-        </div>
-        {tamboresElegidos.map(({ codigo, unidades, p }) => (
-          <LineaElegida key={codigo} nombre={p.nombre} detalle={`${p.kgUnidad} kg por tambor${p.nuevo ? " (kilos tomados de las facturas)" : ""}`} value={unidades} onChange={(n) => setCant("sueltos", "codigo", codigo, n)} />
-        ))}
+        </label>
       </fieldset>
       {renglones.length > 0 && (
         <div className="mtp-total">
+          {equivale.sistemas.length > 0 && <p className="small mtp-equivale">Son {[...equivale.sistemas.map((s) => `${s.cantidad} × ${s.nombre}`), ...equivale.sueltos.map((x) => `${x.unidades} tambor${x.unidades === 1 ? "" : "es"} de ${x.nombre}`)].join(" + ")}</p>}
           {renglones.map((r) => <div key={r.codigo}><span>{r.nombre}{r.tambores ? ` (${r.tambores} tambor${r.tambores === 1 ? "" : "es"})` : ""}</span><strong>{fmtKg(r.kg)}</strong></div>)}
           <div className="mtp-total-fila"><span>Total</span><strong>{fmtKg(totalKg(renglones))}</strong></div>
         </div>
@@ -197,30 +183,35 @@ function NuevoPedido({ supabase, email, catalogo, expresos, clients, onListo, on
       <label>Mail del cliente<input type="email" value={form.mail} onChange={(e) => set("mail", e.target.value)} placeholder="El de Clientes" /></label>
       {sugerido?.otrosMails?.length > 0 && <p className="mtp-chips">Otros: {sugerido.otrosMails.map((x) => <button key={x} type="button" className="secondary" onClick={() => set("mail", x)}>{x}</button>)}</p>}
       <label>Nota (opcional)<input value={form.nota} onChange={(e) => set("nota", e.target.value)} maxLength={200} /></label>
-      <button type="submit" className="primary" disabled={busy}>{busy ? "Guardando…" : "Mandar el pedido a facturar"}</button>
+      {falta.length > 0 && <p className="mtp-falta" role="status">Para mandarlo falta: {falta.join(", ")}.</p>}
+      <button type="submit" className="primary" disabled={busy}>{busy ? "Guardando…" : editar ? "Guardar y mandar de nuevo a facturar" : "Mandar el pedido a facturar"}</button>
       {error && <p className="error" role="alert">{error}</p>}
     </form>
   );
 }
 
-function TarjetaPedido({ pedido, items, catalogo, onCancelar, onCopiar }) {
+function TarjetaPedido({ pedido, items, catalogo, onCancelar, onCopiar, onPedirDevolucion, onEditar }) {
   const difs = pedido.estado === "facturado" && items ? diferencias(pedido.renglones, items, catalogo) : [];
   return (
     <li className={`mtp-card estado-${pedido.estado}`}>
       <div className="mtp-card-head">
         <strong>#{pedido.numero} · {pedido.cliente_nombre}</strong>
-        <span className={`mtp-estado e-${pedido.estado}`}>{ESTADOS[pedido.estado]}</span>
+        <span className={`mtp-estado e-${pedido.estado}`}>{pedido.estado === "devuelto" ? "Devuelto" : ESTADOS[pedido.estado]}</span>
       </div>
       <p className="small">{(pedido.renglones || []).map((r) => `${r.nombre} ${fmtKg(r.kg)}`).join(" · ")}</p>
       <p className="muted small">
         {[`Vendió ${pedido.vendedor_nombre}`, fechaCorta(pedido.created_at), pedido.descuento ? `${pedido.descuento} % desc.` : "", pedido.destino === "otro" ? pedido.destino_texto : DESTINOS[pedido.destino], pedido.entrega === "retira" ? "Retira el cliente" : pedido.expreso ? `Expreso ${pedido.expreso}` : "Sin expreso", pedido.mail].filter(Boolean).join(" · ")}
       </p>
+      {pedido.estado === "para-facturar" && pedido.devolucion_pedida_at && <p className="mtp-espera small">Le pediste a Nicolás que lo devuelva{pedido.devolucion_motivo ? ` (${pedido.devolucion_motivo})` : ""}. Hasta que lo devuelva no se puede editar.</p>}
+      {pedido.estado === "devuelto" && <p className="mtp-espera small">Nicolás lo devolvió: editalo y mandalo de nuevo a facturar.</p>}
       {pedido.estado === "facturado" && <p className="small">Factura {pedido.factura_numero} del {fechaCorta(pedido.factura_fecha)}{pedido.vinculado_por === "automático" ? " (unida sola)" : ""}</p>}
       {difs.length > 0 && <p className="mtp-dif" role="alert">No coincide con la factura: {difs.map((d) => `${d.nombre}: pedido ${fmtKg(d.pedido)}, facturado ${fmtKg(d.facturado)}`).join(" · ")}</p>}
       {pedido.estado === "cancelado" && pedido.cancelado_motivo && <p className="muted small">Motivo: {pedido.cancelado_motivo}</p>}
       <div className="mtp-acciones">
         <button type="button" className="secondary" onClick={() => onCopiar(pedido)}>Copiar</button>
-        {pedido.estado === "para-facturar" && <button type="button" className="ghost" onClick={() => onCancelar(pedido)}>Cancelar</button>}
+        {pedido.estado === "para-facturar" && <button type="button" className="secondary" onClick={() => onPedirDevolucion(pedido)}>{pedido.devolucion_pedida_at ? "Volver a pedírselo a Nicolás" : "Pedirle a Nicolás que lo devuelva"}</button>}
+        {pedido.estado === "devuelto" && <button type="button" className="primary" onClick={() => onEditar(pedido)}>Editar y reenviar</button>}
+        {["para-facturar", "devuelto"].includes(pedido.estado) && <button type="button" className="ghost" onClick={() => onCancelar(pedido)}>Cancelar</button>}
       </div>
     </li>
   );
@@ -239,7 +230,10 @@ export function MastinPedidos({ supabase, email = "", clients = [] }) {
   }, [supabase]);
   const [items, setItems] = useState(new Map());
   const [filtro, setFiltro] = useState("para-facturar");
+  const yo = vendedorPorMail(email);
+  const [soloMios, setSoloMios] = useState(Boolean(yo));
   const [nuevo, setNuevo] = useState(false);
+  const [editar, setEditar] = useState(null);
   const [msg, setMsg] = useState("");
   const cargar = useCallback(async () => {
     try {
@@ -250,26 +244,45 @@ export function MastinPedidos({ supabase, email = "", clients = [] }) {
     } catch (failure) { setPedidos([]); setMsg(faltaTabla(failure) ? "Falta actualizar la base para usar los pedidos." : failure.message); }
   }, [supabase]);
   useEffect(() => { cargar(); const t = setInterval(cargar, 60000); return () => clearInterval(t); }, [cargar]);
-  const lista = (pedidos || []).filter((p) => p.estado === filtro);
-  const cuenta = (estado) => (pedidos || []).filter((p) => p.estado === estado).length;
+  const mios = (p) => p.created_by === email || (yo && p.vendedor_id === yo.id);
+  const base = (pedidos || []).filter((p) => !soloMios || mios(p));
+  const lista = base.filter((p) => p.estado === filtro);
+  const cuenta = (estado) => base.filter((p) => p.estado === estado).length;
+  const pesos = catalogo.productos.filter((p) => p.pesoReciente);
   const copiar = async (p) => { try { await navigator.clipboard.writeText(textoPedido(p)); setMsg("Pedido copiado."); } catch { setMsg("No se pudo copiar."); } };
   const cancelar = async (p) => {
     const motivo = window.prompt(`¿Cancelar el pedido #${p.numero} de ${p.cliente_nombre}? Escribí el motivo:`);
     if (motivo === null) return;
     try { await cancelarPedido(supabase, p.id, motivo.trim()); cargar(); } catch (failure) { setMsg(failure.message); }
   };
+  const pedirDev = async (p) => {
+    const motivo = window.prompt("¿Qué tenés que cambiar? (por ejemplo: cambiar el expreso, sumar un sistema)", p.devolucion_motivo || "");
+    if (motivo === null) return;
+    try {
+      await pedirDevolucion(supabase, p.id, motivo.trim(), email);
+      let copiado = false;
+      try { await navigator.clipboard.writeText(mensajeDevolucion(p, motivo.trim())); copiado = true; } catch { /* sin portapapeles */ }
+      setMsg(copiado ? "Listo. Copié el mensaje para Nicolás: pegalo en su WhatsApp. Él lo ve también en su link." : "Listo. Nicolás lo ve en su link.");
+      cargar();
+    } catch (failure) { setMsg(failure.message); }
+  };
+  const abierto = nuevo || editar;
   return (
     <div className="mtp">
       <p className="muted small">El comercial carga el pedido acá. Nicolás lo factura en Contabilium (punto de venta 0003) y la app une la factura al pedido sola, con la venta a nombre del comercial. Después Juan Manuel arma el remito.</p>
-      {nuevo ? <NuevoPedido supabase={supabase} email={email} catalogo={catalogo} expresos={expresos} clients={clients} onCerrar={() => setNuevo(false)} onListo={(fila) => { setNuevo(false); setFiltro("para-facturar"); setMsg(`Pedido #${fila.numero} mandado a facturar.`); cargar(); }} />
+      {pesos.length > 0 && <p className="mtp-falta" role="status">Ojo: en las últimas facturas {pesos.map((p) => `${p.nombre} sale de a ${p.pesoReciente.kg} kg (acá figura ${p.kgUnidad} kg por tambor)`).join("; ")}. Si cambió el tambor, avisale a Felipe para actualizarlo.</p>}
+      {abierto ? <NuevoPedido key={editar?.id || "nuevo"} supabase={supabase} email={email} catalogo={catalogo} expresos={expresos} clients={clients} editar={editar} onCerrar={() => { setNuevo(false); setEditar(null); }} onListo={(fila) => { setNuevo(false); setEditar(null); setFiltro("para-facturar"); setMsg(`Pedido #${fila.numero} mandado a facturar.`); cargar(); }} />
         : <button type="button" className="primary" onClick={() => setNuevo(true)}>Nuevo pedido</button>}
-      <div className="segmented mtp-filtro" role="tablist" aria-label="Qué pedidos ver">
-        {Object.entries(ESTADOS).map(([k, v]) => <button key={k} type="button" role="tab" aria-selected={filtro === k} className={filtro === k ? "selected" : ""} onClick={() => setFiltro(k)}>{v} ({cuenta(k)})</button>)}
+      <div className="mtp-filtros">
+        <div className="segmented mtp-filtro" role="tablist" aria-label="Qué pedidos ver">
+          {Object.entries(ESTADOS).map(([k, v]) => <button key={k} type="button" role="tab" aria-selected={filtro === k} className={filtro === k ? "selected" : ""} onClick={() => setFiltro(k)}>{v} ({cuenta(k)})</button>)}
+        </div>
+        <label className="mtp-check"><input type="checkbox" checked={soloMios} onChange={(e) => setSoloMios(e.target.checked)} /> Solo mis pedidos</label>
       </div>
       {msg && <p className="muted" role="status">{msg}</p>}
       {pedidos === null ? <p className="muted">Cargando…</p> : lista.length ? (
-        <ul className="mtp-lista">{lista.map((p) => <TarjetaPedido key={p.id} pedido={p} catalogo={catalogo} items={items.get(p.factura_id)} onCancelar={cancelar} onCopiar={copiar} />)}</ul>
-      ) : <p className="muted">No hay pedidos {ESTADOS[filtro].toLowerCase()}.</p>}
+        <ul className="mtp-lista">{lista.map((p) => <TarjetaPedido key={p.id} pedido={p} catalogo={catalogo} items={items.get(p.factura_id)} onCancelar={cancelar} onCopiar={copiar} onPedirDevolucion={pedirDev} onEditar={(x) => { setNuevo(false); setEditar(x); window.scrollTo?.({ top: 0, behavior: "smooth" }); }} />)}</ul>
+      ) : <p className="muted">No hay pedidos {ESTADOS[filtro].toLowerCase()}{soloMios ? " tuyos" : ""}.</p>}
     </div>
   );
 }

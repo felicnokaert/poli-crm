@@ -45,7 +45,7 @@ const PROFILES = {
   expedicion: { email: 'expedicion@grupopoliplast.com.ar', role: 'expedicion' },
 };
 const wanted = (args.perfiles || Object.keys(PROFILES).join(',')).split(',').filter((id) => PROFILES[id]);
-const sizes = (args.tamanos || 'pc,cel').split(',').map((id) => ({ pc: { name: 'pc', width: 1280, height: 800 }, cel: { name: 'cel', width: 390, height: 780 } })[id]).filter(Boolean);
+const sizes = (args.tamanos || 'pc,cel').split(',').map((id) => ({ pc: { name: 'pc', width: 1280, height: 800 }, cel: { name: 'cel', width: 390, height: 780 }, chico: { name: 'chico', width: 360, height: 740 }, tablet: { name: 'tablet', width: 768, height: 1024 } })[id]).filter(Boolean);
 const themes = (args.temas || 'claro,oscuro').split(',').map((id) => ({ claro: 'light', oscuro: 'dark' })[id]).filter(Boolean);
 const shots = args.capturas && args.capturas !== '1' ? args.capturas : '';
 if (shots) await mkdir(shots, { recursive: true });

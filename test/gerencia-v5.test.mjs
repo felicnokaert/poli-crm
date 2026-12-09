@@ -30,5 +30,5 @@ test('companyGoal: suma los objetivos TOTALES de cada vendedor de los meses del 
 
 test('6/12: Ventas en Gerencia sin «Qué dicen los clientes»', () => {
   const ventas = gerenciaTabsFor({ role: 'gerencia' }).find((tab) => tab.id === 'ventas');
-  assert.deepEqual(ventas.parts.map((part) => part.id), ['vendedores', 'ranking']);
+  assert.deepEqual(ventas.parts.map((part) => part.id), ['vendedores', 'ranking', 'mastin-historico']);
 });

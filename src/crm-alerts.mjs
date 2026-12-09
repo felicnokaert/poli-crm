@@ -13,6 +13,7 @@ import { recentShippingChanges } from './ml-shipping-change.mjs';
 import { catalogView } from './ml-catalog-view.mjs';
 import { entregasTrabadosAlerts } from './entregas-trabados.mjs';
 import { vercelUsageAlerts } from './vercel-usage.mjs';
+import { estadoTalonario, talonarioDe } from './mastin-docs.mjs';
 
 export const SEVERITY = { alta: 0, media: 1, baja: 2 };
 export const SEVERITY_LABEL = { alta: 'Urgente', media: 'Importante', baja: 'Para mejorar' };
@@ -161,6 +162,25 @@ export function tokenAlerts(accounts = [], now = Date.now()) {
   });
 }
 
+// 9/12 (Felipe): talonarios impresos de MAS TIN (remito y LP). Menos de 60 días para vencer el CAI o menos de 30 números
+// → media; 15 días o 10 números (o vencido) → alta. Lee crm_system_status 'mastin-docs' (sin nada guardado usa los datos
+// de fábrica de los talonarios, sin último número: no avisa por números hasta que se cargue el primero).
+export function mastinTalonarioAlerts(statusRows = [], now = Date.now()) {
+  const docs = (statusRows || []).find((row) => row.key === 'mastin-docs')?.detail || {};
+  const hoy = argentinaDay(now);
+  return ['remito', 'lp'].flatMap((tipo) => {
+    const est = estadoTalonario(talonarioDe(docs, tipo), hoy);
+    if (est.nivel === 'ok') return [];
+    return [{
+      type: 'mastin-talonario', entity_id: tipo, source: 'mastin',
+      severity: est.nivel === 'media' ? 'media' : 'alta',
+      title: `MAS TIN: talonario de ${tipo === 'lp' ? 'LP (cuenta de venta y líquido producto)' : 'remitos'}`,
+      detail: est.texto,
+      link: { view: 'mastin', tab: tipo === 'lp' ? 'lp' : 'remitos' },
+    }];
+  });
+}
+
 // Todas las alertas de hoy, ordenadas por gravedad. `data` trae lo leído de la base (ver lib/crm-alerts.mjs).
 export function buildCrmAlerts(data = {}, now = Date.now()) {
   const list = [
@@ -168,6 +188,7 @@ export function buildCrmAlerts(data = {}, now = Date.now()) {
     ...staleAlerts(data.latest || {}, now),
     // 9/12: consumo del CPU gratis de Vercel (al 70 % avisa; al 85 % frena lo no urgente).
     ...vercelUsageAlerts(data.statusRows || [], now),
+    ...mastinTalonarioAlerts(data.statusRows || [], now),
     ...tokenAlerts(data.accounts || [], now),
     ...mlAlerts({ mlItems: data.mlItems || [], mlMetrics: data.mlMetrics || [], mlNames: data.mlNames }),
     ...competitorShippingAlerts(data.competitors || [], now),

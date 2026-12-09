@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CATALOGO, DESTINOS, ESTADOS, VENDEDORES, agregarSistema, armarRenglones, catalogoDeVentas, contactoSugerido, diferencias, equivalencias, faltantes, filaPedido, formDesdePedido, mensajeDevolucion, ponerTambores, sugeridos, textoPedido, totalKg, validarPedido, vendedorDe, vendedorPorMail } from "./mastin-pedidos.mjs";
 import { asignarVendedor, buscarClientes, cancelarPedido, guardarPedido, loadFacturas0003, loadPedidos, loadRenglones, loadVendedoresCliente, loadVentas0003, pedirDevolucion, reenviarPedido } from "./mastin-pedidos-data.js";
 import { addToMemory, loadExpresos, loadMemory } from "./contact-memory-data.js";
+import MastinProductos from "./MastinProductos.jsx";
 
 const fmtKg = (n) => `${Number(n || 0).toLocaleString("es-AR")} kg`;
 const fechaCorta = (iso) => { const d = String(iso || "").slice(0, 10); return d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : ""; };
@@ -23,7 +24,7 @@ function Contador({ value, onChange, label }) {
   );
 }
 
-const VACIO = (vendedorId) => ({ vendedorId, clienteNombre: "", clienteCuit: "", clienteFicha: "", fichaMail: "", sistemas: [], sueltos: [], descuento: 0, destino: "cliente", destinoTexto: "", entrega: "expreso", expreso: "", mail: "", nota: "" });
+const VACIO = (vendedorId) => ({ vendedorId, clienteNombre: "", clienteCuit: "", clienteFicha: "", fichaMail: "", sistemas: [], sueltos: [], descuento: 0, destino: "cliente", destinoTexto: "", entrega: "expreso", expreso: "", mail: "", nota: "", entregaFecha: "" });
 const sinAcento = (t = "") => String(t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 const digitos = (t = "") => String(t || "").replace(/\D/g, "");
 
@@ -43,6 +44,43 @@ function LineaTambor({ producto, unidades, onChange }) {
     <div className="mtp-item">
       <span className="mtp-item-txt"><strong>{producto.nombre}</strong><span className="muted small">{fmtKg(producto.kgUnidad * unidades)} · {producto.kgUnidad} kg por tambor</span></span>
       <Contador label={`tambores de ${producto.nombre}`} value={unidades} onChange={onChange} />
+    </div>
+  );
+}
+
+const urlWeb = (web) => (/^https?:/.test(web) ? web : `https://${web}`);
+
+/**
+ * Expreso del pedido (9/12, Felipe: «a mejorar, que se cargue bien la info»): los que usó este cliente arriba (con
+ * cuántas veces), el buscador con la lista de expresos de Entregas y la ficha completa del elegido (teléfono, contacto,
+ * horario, sucursales, web) más lo particular de este cliente (sucursal, horario o nota guardados en su memoria).
+ */
+function ExpresoElegir({ value, onChange, expresos, sugerido, ficha }) {
+  const usados = sugerido?.expresosMemoria || [];
+  const f = ficha?.ficha || null;
+  const p = ficha?.particular || null;
+  const conocido = Boolean(ficha?.id);
+  return (
+    <div className="mtp-expreso">
+      {usados.length > 0 && (
+        <div className="mtp-chips" role="group" aria-label="Expresos que usó este cliente">
+          <span>Usó:</span>
+          {usados.map((x) => <button key={x.nombre} type="button" className={`secondary${x.nombre === value ? " on" : ""}`} aria-pressed={x.nombre === value} onClick={() => onChange(x.nombre)}>{x.nombre}{x.usos > 1 ? ` · ${x.usos} veces` : ""}</button>)}
+        </div>
+      )}
+      <label>Expreso del cliente
+        <input list="mtp-expresos" value={value} onChange={(e) => onChange(e.target.value)} placeholder={usados.length ? "Elegí uno de arriba o buscá" : "Buscá el expreso"} />
+        <datalist id="mtp-expresos">{expresos.lista.filter((e) => e.activo !== false).map((e) => <option key={e.id} value={e.nombre}>{e.es_empresa === false ? "de clientes" : "de la empresa"}</option>)}</datalist>
+      </label>
+      {value && (f || p) && (
+        <div className="mtp-ficha-expreso small">
+          {f && <p>{[f.telefono && `Tel. ${f.telefono}`, f.contacto, f.mail, f.horario].filter(Boolean).join(" · ")}{f.web && <> · <a href={urlWeb(f.web)} target="_blank" rel="noreferrer">web</a></>}</p>}
+          {Array.isArray(f?.sucursales) && f.sucursales.length > 0 && <p className="muted">Sucursales: {f.sucursales.map((x) => (typeof x === "string" ? x : [x?.nombre, x?.direccion, x?.horario, x?.telefono].filter(Boolean).join(", "))).filter(Boolean).join(" · ")}</p>}
+          {f?.notas && <p className="muted">{f.notas}</p>}
+          {p && [p.sucursal, p.horario, p.telefono, p.nota].some(Boolean) && <p><strong>Para este cliente:</strong> {[p.sucursal && `sucursal ${p.sucursal}`, p.horario, p.telefono && `tel. ${p.telefono}`, p.nota].filter(Boolean).join(" · ")}</p>}
+        </div>
+      )}
+      {value && !conocido && <p className="muted small">«{value}» no está en la lista de expresos de Entregas: se guarda igual en la memoria del cliente. Si es un expreso nuevo, cargale la ficha en Entregas → Ajustes → Expresos.</p>}
     </div>
   );
 }
@@ -74,7 +112,7 @@ function NuevoPedido({ supabase, email, catalogo, expresos, clients, editar = nu
     // Mail: el de Clientes (la cartera) primero; si no, lo último usado y la ficha de Contabilium.
     const mailCartera = mailDeCartera(clients, { cuit: c.cuit, nombre: c.razon_social });
     const s = contactoSugerido(mem.groups, c.email);
-    setSugerido({ ...s, otrosMails: [...new Set([s.mail, ...s.otrosMails].filter((m) => m && m !== (mailCartera || s.mail)))] });
+    setSugerido({ ...s, otrosMails: [...new Set([s.mail, ...s.otrosMails].filter((m) => m && m !== (mailCartera || s.mail)))], expresosMemoria: (mem.groups?.expreso?.active || []).slice(0, 6).map((i) => ({ ...i.value, usos: i.uses, ultimo: i.lastUsed })).filter((x) => x.nombre) });
     const vendedor = vendedores.find((v) => vendedorDe(v));
     setForm((f) => ({ ...f, expreso: f.expreso || s.expreso, mail: f.mail || mailCartera || s.mail, vendedorId: f.vendedorId || vendedor || "" }));
   };
@@ -84,8 +122,9 @@ function NuevoPedido({ supabase, email, catalogo, expresos, clients, editar = nu
   const falta = faltantes({ ...form, clienteNombre: form.clienteNombre || buscar.trim() }, catalogo);
   const fichaExpreso = useMemo(() => {
     const e = expresos.lista.find((x) => sinAcento(x.nombre) === sinAcento(form.expreso));
-    return e ? { ...e, ficha: expresos.fichas.get(e.id) || null } : null;
-  }, [expresos, form.expreso]);
+    const particular = (sugerido?.expresosMemoria || []).find((x) => sinAcento(x.nombre) === sinAcento(form.expreso)) || null;
+    return e ? { ...e, ficha: expresos.fichas.get(e.id) || null, particular } : particular ? { nombre: particular.nombre, ficha: null, particular } : null;
+  }, [expresos, form.expreso, sugerido]);
   const guardar = async (event) => {
     event.preventDefault();
     const clienteNombre = form.clienteNombre || buscar.trim();
@@ -97,7 +136,7 @@ function NuevoPedido({ supabase, email, catalogo, expresos, clients, editar = nu
       const row = filaPedido(listo, email, catalogo);
       const fila = editar ? await reenviarPedido(supabase, editar.id, row, email) : await guardarPedido(supabase, row);
       const entries = [];
-      if (fila.expreso) entries.push({ kind: "expreso", value: fichaExpreso ? { nombre: fichaExpreso.nombre, expreso_id: fichaExpreso.id } : { nombre: fila.expreso } });
+      if (fila.expreso) entries.push({ kind: "expreso", value: fichaExpreso?.id ? { nombre: fichaExpreso.nombre, expreso_id: fichaExpreso.id } : { nombre: fila.expreso } });
       if (fila.mail) entries.push({ kind: "mail", value: { mail: fila.mail } });
       if (entries.length) addToMemory(supabase, { cuit: fila.cliente_cuit, name: fila.cliente_nombre }, entries, "mastin").catch(() => {});
       onListo(fila);
@@ -166,22 +205,11 @@ function NuevoPedido({ supabase, email, catalogo, expresos, clients, editar = nu
         <label><input type="radio" name="mtp-entrega" checked={form.entrega === "retira"} onChange={() => set("entrega", "retira")} /> Lo retira el cliente</label>
       </div>
       {form.entrega === "expreso" && (
-        <>
-          <label>Expreso del cliente
-            <input list="mtp-expresos" value={form.expreso} onChange={(e) => set("expreso", e.target.value)} placeholder="El de siempre del cliente" />
-            <datalist id="mtp-expresos">{expresos.lista.map((e) => <option key={e.id} value={e.nombre}>{e.es_empresa === false ? "de clientes" : "de la empresa"}</option>)}</datalist>
-          </label>
-          {sugerido?.otrosExpresos?.length > 0 && <p className="mtp-chips">Otros que usó: {sugerido.otrosExpresos.map((x) => <button key={x} type="button" className="secondary" onClick={() => set("expreso", x)}>{x}</button>)}</p>}
-          {fichaExpreso?.ficha && (
-            <p className="muted small mtp-ficha-expreso">
-              {[fichaExpreso.ficha.telefono && `Tel. ${fichaExpreso.ficha.telefono}`, fichaExpreso.ficha.contacto, fichaExpreso.ficha.mail, fichaExpreso.ficha.horario].filter(Boolean).join(" · ")}
-              {fichaExpreso.ficha.web && <> · <a href={/^https?:/.test(fichaExpreso.ficha.web) ? fichaExpreso.ficha.web : `https://${fichaExpreso.ficha.web}`} target="_blank" rel="noreferrer">web</a></>}
-            </p>
-          )}
-        </>
+        <ExpresoElegir value={form.expreso} onChange={(v) => set("expreso", v)} expresos={expresos} sugerido={sugerido} ficha={fichaExpreso} />
       )}
       <label>Mail del cliente<input type="email" value={form.mail} onChange={(e) => set("mail", e.target.value)} placeholder="El de Clientes" /></label>
       {sugerido?.otrosMails?.length > 0 && <p className="mtp-chips">Otros: {sugerido.otrosMails.map((x) => <button key={x} type="button" className="secondary" onClick={() => set("mail", x)}>{x}</button>)}</p>}
+      <label>¿Para cuándo lo necesita? (opcional)<input type="date" value={form.entregaFecha || ""} onChange={(e) => set("entregaFecha", e.target.value)} /></label>
       <label>Nota (opcional)<input value={form.nota} onChange={(e) => set("nota", e.target.value)} maxLength={200} /></label>
       {falta.length > 0 && <p className="mtp-falta" role="status">Para mandarlo falta: {falta.join(", ")}.</p>}
       <button type="submit" className="primary" disabled={busy}>{busy ? "Guardando…" : editar ? "Guardar y mandar de nuevo a facturar" : "Mandar el pedido a facturar"}</button>
@@ -204,7 +232,8 @@ function TarjetaPedido({ pedido, items, catalogo, onCancelar, onCopiar, onPedirD
       </p>
       {pedido.estado === "para-facturar" && pedido.devolucion_pedida_at && <p className="mtp-espera small">Le pediste a Nicolás que lo devuelva{pedido.devolucion_motivo ? ` (${pedido.devolucion_motivo})` : ""}. Hasta que lo devuelva no se puede editar.</p>}
       {pedido.estado === "devuelto" && <p className="mtp-espera small">Nicolás lo devolvió: editalo y mandalo de nuevo a facturar.</p>}
-      {pedido.estado === "facturado" && <p className="small">Factura {pedido.factura_numero} del {fechaCorta(pedido.factura_fecha)}{pedido.vinculado_por === "automático" ? " (unida sola)" : ""}</p>}
+      {pedido.estado === "facturado" && <p className="mtp-facturado small">{pedido.vinculado_por === "automático" ? "Facturado automáticamente" : "Facturado"} con {String(pedido.factura_numero || "").startsWith("FC") ? "" : "FC "}{pedido.factura_numero} del {fechaCorta(pedido.factura_fecha)}{pedido.vinculado_por === "automático" ? ": la app la encontró sola, nadie tuvo que marcar nada." : "."}</p>}
+      {pedido.entrega_fecha && pedido.estado !== "cancelado" && <p className="muted small">Lo necesita para el {fechaCorta(pedido.entrega_fecha)}.</p>}
       {difs.length > 0 && <p className="mtp-dif" role="alert">No coincide con la factura: {difs.map((d) => `${d.nombre}: pedido ${fmtKg(d.pedido)}, facturado ${fmtKg(d.facturado)}`).join(" · ")}</p>}
       {pedido.estado === "cancelado" && pedido.cancelado_motivo && <p className="muted small">Motivo: {pedido.cancelado_motivo}</p>}
       <div className="mtp-acciones">
@@ -217,14 +246,15 @@ function TarjetaPedido({ pedido, items, catalogo, onCancelar, onCopiar, onPedirD
   );
 }
 
-export function MastinPedidos({ supabase, email = "", clients = [] }) {
+export function MastinPedidos({ supabase, email = "", clients = [], esAdmin = false, productosConfig = null, onProductos }) {
   const [pedidos, setPedidos] = useState(null);
-  const [catalogo, setCatalogo] = useState(CATALOGO);
+  const [ventas, setVentas] = useState([]);
+  const catalogo = useMemo(() => (ventas.length || productosConfig ? catalogoDeVentas(ventas, productosConfig) : CATALOGO), [ventas, productosConfig]);
   const [expresos, setExpresos] = useState({ lista: [], fichas: new Map() });
   // Lista de sistemas y tambores = lo que se facturó en 0003 desde el 1/1 (lo más comprado primero) + lo conocido.
   useEffect(() => {
     let vivo = true;
-    loadVentas0003(supabase).then((items) => { if (vivo) setCatalogo(catalogoDeVentas(items)); }).catch(() => {});
+    loadVentas0003(supabase).then((items) => { if (vivo) setVentas(items); }).catch(() => {});
     loadExpresos(supabase).then((r) => { if (vivo) setExpresos({ lista: r.expresos || [], fichas: r.fichas || new Map() }); }).catch(() => {});
     return () => { vivo = false; };
   }, [supabase]);
@@ -280,6 +310,7 @@ export function MastinPedidos({ supabase, email = "", clients = [] }) {
         <label className="mtp-check"><input type="checkbox" checked={soloMios} onChange={(e) => setSoloMios(e.target.checked)} /> Solo mis pedidos</label>
       </div>
       {msg && <p className="muted" role="status">{msg}</p>}
+      {esAdmin && <MastinProductos key={JSON.stringify(productosConfig?.at || "")} config={productosConfig} esAdmin={esAdmin} onGuardado={onProductos} />}
       {pedidos === null ? <p className="muted">Cargando…</p> : lista.length ? (
         <ul className="mtp-lista">{lista.map((p) => <TarjetaPedido key={p.id} pedido={p} catalogo={catalogo} items={items.get(p.factura_id)} onCancelar={cancelar} onCopiar={copiar} onPedirDevolucion={pedirDev} onEditar={(x) => { setNuevo(false); setEditar(x); window.scrollTo?.({ top: 0, behavior: "smooth" }); }} />)}</ul>
       ) : <p className="muted">No hay pedidos {ESTADOS[filtro].toLowerCase()}{soloMios ? " tuyos" : ""}.</p>}

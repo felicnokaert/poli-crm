@@ -8,6 +8,7 @@ import { ROLES, ROLES_PENDING_DB } from "./poliplast-app-plan.mjs";
 import { RoleProfiles } from "./RoleProfiles.jsx";
 import { useRoleAccess } from "./role-access-store.js";
 import { CajasAccesoEditor } from "./CajasAccesoEditor.jsx";
+import AppUsage from "./AppUsage.jsx";
 
 const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—");
 const DAY = 86400000;
@@ -131,6 +132,7 @@ export function AdminUsers({ supabase, session, adminEmails = [] }) {
           <p>Quién se registró en la app y qué ve cada persona. En "Qué ve" tildás o destildás módulos y submódulos, ordenados por familia como en el menú . Cada persona tiene un perfil y arranca viendo lo de ese perfil (lo que ve cada perfil se cambia en «Perfiles»); encima se le puede sumar o sacar algo a mano. Ojo: el perfil «Administrador» ve todos los módulos, pero las funciones de administrador de verdad (Precios y condiciones, borrar usuarios, conexiones, Por revisar) siguen siendo solo de los administradores fijos. Esto oculta pantallas y pestañas; los datos delicados además los protege la base.</p>
         </div>
       </div>
+      {supabase?.from && <AppUsage supabase={supabase} users={users || []} />}
       <button type="button" className="secondary" aria-expanded={showProfiles} onClick={() => setShowProfiles(!showProfiles)}>
         {showProfiles ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Perfiles: qué ve cada uno
       </button>

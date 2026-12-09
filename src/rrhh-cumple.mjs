@@ -1,8 +1,8 @@
-// 9/12 (Felipe): el cumpleaños es un beneficio: cada persona tiene el día libre.
-// - Si el cumpleaños cae en día HÁBIL, ese día queda solo como «Día de cumpleaños» (libre). Hábil = el mismo criterio que
-//   las vacaciones de RRHH (CCT 797/22): lunes a sábado que no sea feriado obligatorio. Los «puente» y los días que
-//   cierra la empresa cuentan como hábiles (igual que en vacaciones).
-// - Si cae domingo o feriado obligatorio, ese año no hay día libre.
+// 9/12 (Felipe): el cumpleaños es un beneficio: cada persona tiene el día libre. Reglas (Felipe, 9/12 mañana):
+// - Cae de LUNES A VIERNES que se trabaja → ese día queda solo como «Día de cumpleaños» (libre).
+// - Cae SÁBADO, DOMINGO o FERIADO → ese año no hay día libre (el sábado es hábil para vacaciones, pero no se trabaja).
+// - Cae en un día que la empresa no trabaja (puente o día cerrado, opciones.cerrados) → pasa al próximo día que se trabaja.
+// - Está de VACACIONES ese día → se le suma: pasa al primer día que se trabaja después de las vacaciones.
 // - RRHH puede cambiar el día de ese año (trabajó el día y se lo toma otro): se guarda por legajo y año en
 //   talles.cumpleLibre = { "2026": "2026-03-12" }. La fecha de nacimiento no se toca.
 // - Año 1900 en la fecha de nacimiento = año desconocido: solo se usan día y mes.
@@ -37,23 +37,40 @@ export function diaManual(legajo = {}, anio) {
  * Devuelve { anio, cumple, habil, dia, manual, motivo }: dia = '' si ese año no le toca (cumpleaños en domingo o feriado)
  * o si no hay fecha de nacimiento. manual = RRHH lo cambió.
  */
-export function diaLibreCumple(legajo = {}, anio, feriados = new Set()) {
+export function diaLibreCumple(legajo = {}, anio, feriados = new Set(), opciones = {}) {
   const fer = feriadosSet(feriados);
+  const cerrados = opciones.cerrados instanceof Set ? opciones.cerrados : new Set(opciones.cerrados || []);
+  const vacaciones = (opciones.vacaciones || []).filter((v) => ISO.test(String(v?.desde || '')) && ISO.test(String(v?.hasta || '')));
   const cumple = cumpleDelAnio(legajo?.fecha_nacimiento, anio);
   const manual = diaManual(legajo, anio);
   if (!cumple) return { anio: Number(anio), cumple: '', habil: false, dia: manual, manual: Boolean(manual), motivo: manual ? 'Día elegido por RRHH' : 'Falta la fecha de nacimiento' };
-  const esHabil = habil(cumple, fer);
-  const motivoNo = weekday(cumple) === 0 ? 'cae domingo' : 'cae feriado';
+  const wd = weekday(cumple);
+  const esHabil = wd >= 1 && wd <= 5 && habil(cumple, fer);
   if (manual) return { anio: Number(anio), cumple, habil: esHabil, dia: manual, manual: true, motivo: manual === cumple ? 'El día del cumpleaños' : 'Día cambiado por RRHH' };
-  if (!esHabil) return { anio: Number(anio), cumple, habil: false, dia: '', manual: false, motivo: `Sin día libre: el cumpleaños ${motivoNo}` };
+  if (!esHabil) {
+    const motivoNo = wd === 0 ? 'cae domingo' : wd === 6 ? 'cae sábado' : 'cae feriado';
+    return { anio: Number(anio), cumple, habil: false, dia: '', manual: false, motivo: `Sin día libre: el cumpleaños ${motivoNo}` };
+  }
+  // Se mueve si ese día no se trabaja (puente o cierre) o si está de vacaciones.
+  const deVacaciones = (d) => vacaciones.some((v) => v.desde <= d && d <= v.hasta);
+  const seTrabaja = (d) => { const w = weekday(d); return w >= 1 && w <= 5 && habil(d, fer) && !cerrados.has(d); };
+  let dia = cumple;
+  let porque = '';
+  for (let i = 0; i < 90 && (!seTrabaja(dia) || deVacaciones(dia)); i += 1) {
+    if (!porque) porque = deVacaciones(dia) ? 'está de vacaciones' : 'ese día no se trabaja';
+    dia = sumarDia(dia);
+  }
+  if (dia !== cumple) return { anio: Number(anio), cumple, habil: true, dia, manual: false, movido: true, motivo: `Pasa al día siguiente que se trabaja: el día del cumpleaños ${porque}` };
   return { anio: Number(anio), cumple, habil: true, dia: cumple, manual: false, motivo: 'El día del cumpleaños' };
 }
 
+const sumarDia = (iso) => new Date(Date.parse(`${iso}T12:00:00Z`) + 86400000).toISOString().slice(0, 10);
+
 /** Si una fecha es el día libre de cumpleaños de la persona (para el Fichero y el calendario). */
-export function esDiaLibreCumple(legajo = {}, fecha = '', feriados = new Set()) {
+export function esDiaLibreCumple(legajo = {}, fecha = '', feriados = new Set(), opciones = {}) {
   const iso = isoDate(fecha);
   if (!ISO.test(iso) || !legajo || legajo.estado === 'baja') return false;
-  return diaLibreCumple(legajo, Number(iso.slice(0, 4)), feriados).dia === iso;
+  return diaLibreCumple(legajo, Number(iso.slice(0, 4)), feriados, opciones).dia === iso;
 }
 
 /** talles con el día elegido para ese año ('' = volver al automático). No toca el resto de talles. */
@@ -67,14 +84,15 @@ export function conDiaManual(talles = {}, anio, dia = '') {
 }
 
 /** Días libres de cumpleaños de las personas activas en un mes «AAAA-MM»: Map legajoId → { dia, info }. */
-export function cumplesDelMes(legajos = [], mes = '', feriados = new Set()) {
+export function cumplesDelMes(legajos = [], mes = '', feriados = new Set(), opciones = {}) {
   const fer = feriadosSet(feriados);
   const out = new Map();
   const anio = Number(String(mes).slice(0, 4));
   if (!/^\d{4}-\d{2}$/.test(String(mes))) return out;
   for (const l of legajos || []) {
     if (!l || l.estado === 'baja') continue;
-    const info = diaLibreCumple(l, anio, fer);
+    const vac = typeof opciones.vacacionesDe === 'function' ? opciones.vacacionesDe(l.id) : [];
+    const info = diaLibreCumple(l, anio, fer, { cerrados: opciones.cerrados, vacaciones: vac });
     if (info.dia && info.dia.slice(0, 7) === mes) out.set(l.id, { dia: info.dia, info });
   }
   return out;
@@ -85,5 +103,5 @@ export function textoDiaLibre(info) {
   if (!info) return '';
   if (!info.dia) return info.motivo || '';
   const [, m, d] = info.dia.split('-');
-  return `${DIAS[weekday(info.dia)].replace(/^./, (c) => c.toUpperCase())} ${d}/${m}${info.manual && info.dia !== info.cumple ? ' (cambiado por RRHH)' : ''}`;
+  return `${DIAS[weekday(info.dia)].replace(/^./, (c) => c.toUpperCase())} ${d}/${m}${info.manual && info.dia !== info.cumple ? ' (cambiado por RRHH)' : info.movido ? ` (${info.motivo.replace(/^Pasa al día siguiente que se trabaja: /, '')})` : ''}`;
 }

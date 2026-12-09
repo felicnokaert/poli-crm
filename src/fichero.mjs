@@ -239,7 +239,8 @@ export function contextoRrhh({ legajos = [], vacaciones = [], licencias = [], fe
       const baja = String(legajo.baja_fecha || '').slice(0, 10);
       const fuera = Boolean((ingreso && fecha < ingreso) || (baja && fecha > baja) || (legajo.estado === 'baja' && !baja));
       const a = (ausencias.get(legajo.id) || []).find((x) => x.desde <= fecha && fecha <= x.hasta);
-      if (!a && esDiaLibreCumple(legajo, fecha, fer)) return { marca: 'C', detalle: 'día de cumpleaños', fuera };
+      const vacs = (ausencias.get(legajo.id) || []).filter((x) => x.marca === 'V');
+      if (!a && esDiaLibreCumple(legajo, fecha, fer, { vacaciones: vacs })) return { marca: 'C', detalle: 'día de cumpleaños', fuera };
       return { marca: a?.marca || '', detalle: a?.detalle || '', fuera };
     },
   };

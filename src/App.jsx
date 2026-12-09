@@ -440,6 +440,13 @@ export default function App() {
     }
   }, [pickedView]);
   useEffect(() => { try { sessionStorage.setItem(VIEW_KEY, view); } catch { /* sin almacenamiento */ } }, [view]);
+  // 9/12 (Felipe): uso de la app por módulo. Una vez por pantalla, por día y por pestaña del navegador (directo a la base).
+  useEffect(() => {
+    if (!onlineConfigured || !session?.user?.email || demo || !view) return;
+    const key = `poliplast-uso:${new Date().toISOString().slice(0, 10)}:${view}`;
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, "1"); } catch { /* sin almacenamiento: registra igual */ }
+    Promise.resolve(supabase.rpc("registrar_uso", { p_modulo: String(view) })).catch(() => {});
+  }, [view, session?.user?.email, demo]);
   // Cuenta de expedición (compartida): antes de usar la app se elige quién es y el depósito.
   // 30/11 (Felipe): «¿Quién sos?» SOLO para la cuenta compartida de expedición; el resto firma con su nombre (o el de su mail).
   const logisticaMe = useMemo(() => {

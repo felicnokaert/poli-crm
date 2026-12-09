@@ -710,6 +710,7 @@
 :root[data-theme="dark"] .mtp-estado.e-cancelado { background: #26262a; }
 :root[data-theme="dark"] .mtp-falta { background: #1c1c1f; }
 :root[data-theme="dark"] .mtp-estado.e-devuelto { background: #26262a; }
+:root[data-theme="dark"] .mastin-dolar { background: #26262a; }
 :root[data-theme="dark"] .mtp-ficha-expreso { background: #26262a; }
 :root[data-theme="dark"] .mtc-chip { background: #1c1c1f; }
 :root[data-theme="dark"] .mtc-mes td button { background: #1c1c1f; }
@@ -1659,6 +1660,7 @@
   :root:not([data-theme="light"]) .mtp-estado.e-cancelado { background: #26262a; }
   :root:not([data-theme="light"]) .mtp-falta { background: #1c1c1f; }
   :root:not([data-theme="light"]) .mtp-estado.e-devuelto { background: #26262a; }
+  :root:not([data-theme="light"]) .mastin-dolar { background: #26262a; }
   :root:not([data-theme="light"]) .mtp-ficha-expreso { background: #26262a; }
   :root:not([data-theme="light"]) .mtc-chip { background: #1c1c1f; }
   :root:not([data-theme="light"]) .mtc-mes td button { background: #1c1c1f; }

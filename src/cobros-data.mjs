@@ -32,7 +32,7 @@ export async function catalogosCobros(db) {
 
 /** TC BNA guardados (recibos.tipo_cambio) en un rango, para buscar el del día o el último anterior. */
 export async function tiposDeCambio(db, desde, hasta) {
-  const { data, error } = await db.from('tipo_cambio').select('fecha,venta').gte('fecha', sumarDias(desde, -10)).lte('fecha', hasta).order('fecha');
+  const { data, error } = await db.from('tipo_cambio').select('fecha,venta').eq('fuente', 'BNA_BILLETE').gte('fecha', sumarDias(desde, -10)).lte('fecha', hasta).order('fecha');
   fail(error);
   return (data || []).map((x) => ({ fecha: x.fecha, venta: Number(x.venta) }));
 }
@@ -85,7 +85,7 @@ export async function datosCobranza(db, pagos) {
   const ultima = fechas[fechas.length - 1] || arToday();
   let tc = null;
   try {
-    const { data } = await db.from('tipo_cambio').select('fecha,venta').lte('fecha', ultima).order('fecha', { ascending: false }).limit(1);
+    const { data } = await db.from('tipo_cambio').select('fecha,venta').eq('fuente', 'BNA_BILLETE').lte('fecha', ultima).order('fecha', { ascending: false }).limit(1);
     if (data?.[0]) tc = { fecha: data[0].fecha, venta: Number(data[0].venta) };
   } catch { /* sin TC guardado: se usa el de hoy */ }
   return {

@@ -46,6 +46,15 @@ test('BNA: billete y divisa de la misma página, cada uno de su tabla', () => {
   assert.equal(parseBnaHtml(HTML, 'divisa'), null); // sin tabla de divisas no inventa
 });
 
+test('BNA divisa real (9/12): punto decimal con 4 decimales «1625.0000», no miles', async () => {
+  const { parseNumber } = await import('../lib/bna-dollar.mjs');
+  const real = HTML_DOS.replace('1.600,0000', '1616.0000').replace('1.617,0000', '1625.0000');
+  assert.deepEqual(parseBnaHtml(real, 'divisa'), { rate: 1625, buy: 1616, quotationDate: '9/12/2026' });
+  assert.equal(parseNumber('1.650,00'), 1650);
+  assert.equal(parseNumber('1.650'), 1650);
+  assert.equal(parseNumber('16160000.0000'), null); // un dólar absurdo no se guarda
+});
+
 test('saveBnaDay: guarda billete y divisa (BNA_DIVISA) en el mismo upsert', async () => {
   const calls = [];
   const http = async (url, opts = {}) => { calls.push({ url, opts }); return String(url).includes('bna.com.ar') ? { ok: true, text: async () => HTML_DOS } : { ok: true, status: 201 }; };

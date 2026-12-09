@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "node --import ./test/setup-dom.mjs --test",
     "smoke:supabase": "node scripts/smoke-supabase.mjs",
-    "smoke:app": "node scripts/smoke-app.mjs"
+    "smoke:app": "node scripts/smoke-app.mjs",
+    "audit:mobile": "node scripts/audit-mobile.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.4",

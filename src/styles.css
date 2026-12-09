@@ -5356,7 +5356,7 @@ main:focus { outline: none; }
 /* 05/12 · «Qué es esto»: «?» al lado del título de cada pantalla y su ventana (src/ScreenHelp.jsx). */
 .topbar-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .topbar-title h1 { min-width: 0; overflow-wrap: anywhere; }
-.screen-help-btn { flex: none; width: 26px; height: 26px; min-width: 26px; padding: 0; border-radius: 50%; border: 1px solid var(--color-border); background: var(--color-panel-bg); color: var(--color-text-mid); font-weight: 800; font-size: var(--fs-sm); line-height: 1; cursor: pointer; display: inline-grid; place-items: center; margin-top: 3px; }
+.screen-help-btn { flex: none; width: 32px; height: 32px; min-width: 32px; padding: 0; border-radius: 50%; border: 1px solid var(--color-border); background: var(--color-panel-bg); color: var(--color-text-mid); font-weight: 800; font-size: var(--fs-sm); line-height: 1; cursor: pointer; display: inline-grid; place-items: center; margin-top: 0; }
 .screen-help-btn:hover { color: var(--color-forest); border-color: var(--color-forest); }
 .screen-help-btn:focus-visible { outline: 2px solid var(--color-forest); outline-offset: 2px; }
 .screen-help { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow-y: auto; }
@@ -6346,6 +6346,12 @@ main small { font-size: max(12px, 0.8em); }
 .mtp-agregar select { flex: 1 1 220px; min-width: 0; min-height: 44px; }
 .mtp-linea-acc { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .mtp-ficha-expreso { margin: -4px 0 0; }
+
+/* 9/12 revisión de celular (scripts/audit-mobile.mjs): un desplegable con opciones largas no puede empujar el ancho
+   de la pantalla. Se achica a su contenedor (el texto elegido se corta; la lista abierta muestra todo). */
+select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
+.mtp-items { grid-template-columns: minmax(0, 1fr); }
+.matrix-controls label { min-width: 0; max-width: 100%; }
 /* 9/12: armar remito y LP desde las facturas 0003. */
 .mtd { display: grid; gap: 10px; min-width: 0; }
 .mtd-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }

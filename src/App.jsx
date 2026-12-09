@@ -73,6 +73,7 @@ const GerenciaEquipo = lazyNamed(() => import("./GerenciaEquipo.jsx"), "Gerencia
 const GerenciaExplorar = lazyNamed(() => import("./GerenciaExplorar.jsx"), "GerenciaExplorar", { preload: false });
 const PriceAdmin = lazyNamed(() => import("./PriceAdmin.jsx"), "PriceAdmin", { preload: false });
 const ProductRanking = lazyNamed(() => import("./ProductRanking.jsx"), "ProductRanking", { preload: false });
+const GerenciaMastin = lazyNamed(() => import("./GerenciaMastin.jsx"), "GerenciaMastin", { preload: false });
 const ShopifyBoard = lazyNamed(() => import("./ShopifyBoard"), "ShopifyBoard", { preload: false });
 const MercadoLibreBoard = lazyNamed(() => import("./MercadoLibreBoard"), "MercadoLibreBoard", { preload: false });
 const Academy = lazyNamed(() => import("./Academy"), "Academy", { preload: false });
@@ -1388,6 +1389,7 @@ export default function App() {
             resumen: () => wait("Cargando…", <GerenciaResumen supabase={live} show={{ ventas: sees("sales"), saldos: sees("facturacion"), tesoreria: sees("recibos") }} />),
             vendedores: () => wait("Cargando ventas…", <GerenciaVendedores supabase={live} />),
             ranking: () => wait("Cargando ranking…", <ProductRanking supabase={live} isAdmin={stockAdmin} />),
+            "mastin-historico": () => wait("Cargando histórico…", <GerenciaMastin supabase={live} />),
             comisiones: () => (live ? <Suspense fallback={<Splash text="Cargando comisiones…" />}><Comisiones supabase={live} email={String(session?.user?.email || "")} /></Suspense> : offline),
             saldos: () => (demo ? <DemoModule id="facturacion" access={previewAccess} /> : wait("Cargando saldos…", <GerenciaSaldos supabase={live} />)),
             tesoreria: () => (demo ? <DemoModule id="recibos" access={previewAccess} /> : wait("Cargando tesorería…", <GerenciaTesoreria supabase={live} onOpenCobros={viewAllowed("recibos") ? (tab) => { try { sessionStorage.setItem("poliplast-cobros-tab", tab); } catch { /* abre igual */ } setView("recibos"); } : null} />)),

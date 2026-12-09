@@ -17,6 +17,8 @@ export const GERENCIA_TABS = [
   { id: 'ventas', label: 'Ventas', hint: 'Cuánto vendió cada vendedor en cada razón social (dólares sin IVA) y cuánto cumplió del objetivo.', parts: [
     { id: 'vendedores', label: 'Por vendedor', needs: 'sales' },
     { id: 'ranking', label: 'Ranking de productos', needs: 'sales' },
+    // 9/12 (David y Felipe): poliuretano a granel de MAS TIN por año y mes, facturado y por la cuenta promo.
+    { id: 'mastin-historico', label: 'Histórico MAS TIN', needs: 'sales' },
     // 6/12 (Felipe): «Qué dicen los clientes» salió de Gerencia («no lo van a leer»).
     // 04/12 (Felipe: «Comisiones únicamente en Gerencia, en su tablero; sacalo YA de Ventas»). Solo quien puede verlas.
     { id: 'comisiones', label: 'Comisiones', needs: 'sales', comisiones: true },

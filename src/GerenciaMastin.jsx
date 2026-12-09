@@ -1,0 +1,136 @@
+// Gerencia → Ventas → «Histórico MAS TIN» (9/12, David y Felipe, para la reunión de David con MAS TIN).
+// Poliuretano a granel de MAS TIN (isocianato, poliol spray, visco, 770) vendido por año y mes: facturado y por la cuenta
+// promo (COT, venta sin factura), sistemas bonificados («10 + 1»), precio promedio por kilo y meses que cayeron fuerte
+// (pista de «no hubo mercadería», a confirmar). Solo lee contabilium_items. La lógica: src/mastin-history.mjs.
+import { useMemo, useState } from "react";
+import { arToday } from "./ar-date.mjs";
+import { readPages } from "./read-pages.mjs";
+import { draftKeys, withoutDraftItems } from "./contabilium-draft.mjs";
+import { CODES, COMPANIES, FAMILIES, buildHistory, monthLabel, tons } from "./mastin-history.mjs";
+import { Kpi, useLoad } from "./Gerencia.jsx";
+
+const COLS = "company,comprobante_id,fecha,tipo,signo,codigo,nombre,cantidad,neto,neto_usd";
+const FC = "var(--canal-directo, #2563eb)";
+const COT = "var(--canal-ml, #f59e0b)";
+const usd = (value) => `USD ${Math.round(value).toLocaleString("es-AR")}`;
+const pct = (value) => `${Math.round(value * 100)} %`;
+
+export async function loadMastinRows(supabase, since = "2020-01-01") {
+  const [coded, isos, viscoplast, drafts] = await Promise.all([
+    readPages(() => supabase.from("contabilium_items").select(COLS).in("company", COMPANIES).in("codigo", CODES).gte("fecha", since).order("fecha").order("comprobante_id").order("linea")),
+    readPages(() => supabase.from("contabilium_items").select(COLS).in("company", COMPANIES).like("codigo", "ISO%").gte("fecha", since).order("fecha").order("comprobante_id").order("linea")),
+    readPages(() => supabase.from("contabilium_items").select(COLS).in("company", COMPANIES).is("codigo", null).ilike("nombre", "VISCOPLAST%").gte("fecha", since).order("fecha").order("comprobante_id").order("linea")),
+    draftKeys(supabase),
+  ]);
+  return withoutDraftItems([...coded, ...isos, ...viscoplast], drafts);
+}
+
+function Bars({ rows, labelOf, picked, onPick }) {
+  const max = Math.max(...rows.map((row) => row.kg), 1);
+  const index = picked >= 0 && picked < rows.length ? picked : rows.length - 1;
+  const point = rows[index];
+  return (
+    <figure className="grs-chart">
+      <figcaption className="grs-readout" aria-live="polite">
+        <strong>{labelOf(point)}</strong>
+        <span className="grs-readout-value">{tons(point.kg)}</span>
+        <span className="grs-readout-part"><i className="ger-canal-dot" style={{ background: FC }} />Facturado {tons(point.kgFc)}</span>
+        <span className="grs-readout-part"><i className="ger-canal-dot" style={{ background: COT }} />Promo (COT) {tons(point.kgCot)}</span>
+        {point.bonusIso ? <span className="grs-readout-part">· {point.bonusIso} sistemas bonificados</span> : null}
+        {point.kg ? <span className="grs-readout-part muted">· USD {point.usdKg.toFixed(2)}/kg</span> : null}
+      </figcaption>
+      <div className="grs-bars" role="group" aria-label="Kilos vendidos, facturado y promo">
+        {rows.map((row, i) => {
+          const h = Math.max(2, (Math.max(0, row.kg) / max) * 100);
+          const sum = Math.max(1, row.kg);
+          return (
+            <button key={labelOf(row)} type="button" className={`grs-col${i === index ? " is-picked" : ""}`} aria-pressed={i === index} aria-label={`${labelOf(row)}: ${tons(row.kg)}`} onClick={() => onPick(i)}>
+              <span className="grs-area">
+                <span className="grs-stack" style={{ height: `${h}%` }}>
+                  {row.kgFc > 0 ? <i style={{ height: `${(row.kgFc / sum) * 100}%`, background: FC }} /> : null}
+                  {row.kgCot > 0 ? <i style={{ height: `${(row.kgCot / sum) * 100}%`, background: COT }} /> : null}
+                </span>
+              </span>
+              <small>{labelOf(row).replace(/^20/, "")}</small>
+            </button>
+          );
+        })}
+      </div>
+    </figure>
+  );
+}
+
+export function GerenciaMastin({ supabase = null, today = arToday(), loader = loadMastinRows }) {
+  const state = useLoad(supabase ? () => loader(supabase) : null, [supabase]);
+  const history = useMemo(() => (state.data ? buildHistory(state.data, { today }) : null), [state.data, today]);
+  const [view, setView] = useState("anual");
+  const [pickedYear, setPickedYear] = useState(-1);
+  const [pickedMonth, setPickedMonth] = useState(-1);
+  if (!supabase) return <section className="panel"><p className="muted">Sin conexión: el histórico se lee de la base.</p></section>;
+  if (state.error) return <section className="panel"><p className="muted">No se pudo leer el histórico: {state.error}</p></section>;
+  if (state.loading || !history) return <section className="panel"><p className="muted">Leyendo 6 años de tambores…</p></section>;
+  if (!history.years.length) return <section className="panel"><p className="muted">Todavía no hay ventas de poliuretano a granel en la copia de Contabilium.</p></section>;
+  const years = history.years;
+  const last = years[years.length - 1];
+  const prev = years[years.length - 2];
+  const months = history.months.slice(-36);
+  const stop = history.promoStop;
+  return (
+    <div className="content-stack">
+      <section className="panel">
+        <div className="panel-head"><div><span className="eyebrow">Poliuretano a granel de MAS TIN · POLIPLAST hasta feb-24 y POLIOCHO después</span><h2>Histórico de compras MAS TIN</h2></div></div>
+        <p className="muted small">Kilos vendidos de isocianato, poliol spray, visco y 770. «Promo» = cuenta promo (COT, venta sin factura). Dólares sin IVA. El año en curso va hasta hoy. Se actualiza solo con Contabilium: queda acá fijo para cualquier reunión con MAS TIN.</p>
+        <div className="gerencia-kpi-grid">
+          <Kpi label={`Kilos ${last.year}`} value={tons(last.kg)} sub={prev ? <small className="muted">{prev.year}: {tons(prev.kg)}</small> : null} />
+          <Kpi label={`Facturado ${last.year}`} value={usd(last.usd)} sub={<small className="muted">USD {last.usdKg.toFixed(2)} por kilo</small>} />
+          <Kpi label={`Por la promo ${last.year}`} value={pct(last.promoShare)} sub={<small className="muted">{tons(last.kgCot)} sin factura</small>} />
+          <Kpi label="Sistemas bonificados" value={String(history.bonus.sistemas)} sub={history.bonus.sistemas ? <small className="muted">desde {monthLabel(history.bonus.first)} · {tons(history.bonus.kg)} sin cargo</small> : <small className="muted">no hay tambores sin cargo</small>} />
+        </div>
+        {stop ? (
+          <p className="automation-note is-warning">Desde {monthLabel(stop.lastMonth)} casi no hay ventas por la promo ({stop.monthsSince} {stop.monthsSince === 1 ? "mes" : "meses"}). Antes: {tons(stop.avgBefore)} por mes ({tons(stop.avgCotBefore)} por promo); después: {tons(stop.avgAfter)} por mes.</p>
+        ) : null}
+      </section>
+
+      <section className="panel">
+        <div className="segmented small" role="tablist" aria-label="Ver por">
+          {[["anual", "Por año"], ["mensual", "Por mes (36 meses)"]].map(([id, text]) => <button key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? "selected" : ""} onClick={() => setView(id)}>{text}</button>)}
+        </div>
+        <span className="grs-legend"><span><i className="ger-canal-dot" style={{ background: FC }} />Facturado</span><span><i className="ger-canal-dot" style={{ background: COT }} />Promo (COT)</span><span className="muted">Tocá una barra para ver el detalle</span></span>
+        {view === "anual"
+          ? <Bars rows={years} labelOf={(row) => row.year} picked={pickedYear} onPick={setPickedYear} />
+          : <Bars rows={months} labelOf={(row) => monthLabel(row.month)} picked={pickedMonth} onPick={setPickedMonth} />}
+      </section>
+
+      <section className="panel">
+        <h3>Kilos por familia y año</h3>
+        <div className="table-scroll">
+          <table className="sales-history-table gerencia-table">
+            <thead><tr><th scope="col">Familia</th>{years.map((row) => <th key={row.year} scope="col" className="num">{row.year}</th>)}</tr></thead>
+            <tbody>
+              {FAMILIES.map((fam) => (
+                <tr key={fam.id}>
+                  <th scope="row">{fam.label}</th>
+                  {years.map((row) => <td key={row.year} className="num" data-label={row.year}>{row.fam[fam.id].kg ? tons(row.fam[fam.id].kg) : "—"}{row.fam[fam.id].kgCot ? <small className="muted"> ({pct(row.fam[fam.id].kgCot / row.fam[fam.id].kg)} promo)</small> : null}</td>)}
+                </tr>
+              ))}
+              <tr><th scope="row">Total</th>{years.map((row) => <td key={row.year} className="num" data-label={row.year}><strong>{tons(row.kg)}</strong></td>)}</tr>
+              <tr><th scope="row">USD por kilo</th>{years.map((row) => <td key={row.year} className="num" data-label={row.year}>{row.usdKg.toFixed(2)}</td>)}</tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="panel">
+        <h3>Meses que cayeron fuerte</h3>
+        <p className="muted small">Menos de la mitad del promedio de los 6 meses anteriores. Puede ser falta de mercadería o un mes flojo: confirmarlo con David.</p>
+        {history.dips.length ? (
+          <ul className="small">
+            {history.dips.slice().reverse().map((dip) => <li key={dip.month}><strong>{monthLabel(dip.month)}</strong> · {tons(dip.kg)} (promedio {tons(dip.avg)}, −{pct(dip.drop)})</li>)}
+          </ul>
+        ) : <p className="muted small">No hubo caídas fuertes.</p>}
+      </section>
+    </div>
+  );
+}
+
+export default GerenciaMastin;

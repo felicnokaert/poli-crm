@@ -7,6 +7,7 @@ import { ESTADOS, contarDias, corresponden, fechaCorta, hastaPara, obligatorios,
 import { RRHH_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { useFeriados, useRrhhData } from "./rrhh-data.js";
 import { printHtml } from "./print-inline.mjs";
+import { conDiaManual, diaLibreCumple, textoDiaLibre } from "./rrhh-cumple.mjs";
 import { MESES as MESES_CAL, PALETA, afueraPorDia, colorDe, diasDelMes, filasAusencias, moverMes, sectoresDe } from "./rrhh-calendario.mjs";
 import { BORDADOS, CATEGORIAS, FRECUENCIAS, FRECUENCIA_DEFAULT, RAZONES_SOCIALES, catalogoActivo, constanciaHtml, csvPedido, equipoDe, proximosCumples, pedidoProveedor, prendaDe, proximaEntrega, tallesConEquipo, textoPedido, tiposDe } from "./rrhh-ropa.mjs";
 import { Fichero } from "./Fichero.jsx";
@@ -124,7 +125,7 @@ function RrhhCompleto({ supabase, email = "", demo = null, allowsTab = null, fic
       {tab === "indumentaria" && <Indumentaria store={store} hoy={hoy} />}
       {tab === "sueldos" && <RrhhSueldos supabase={demo ? null : supabase} legajos={legajos} hoy={hoy} feriadosLista={feriadosLista} />}
       {tab === "fichero" && <FicheroPane supabase={supabase} online={ficheroOnline} owner={ficheroOwner} demo={demo?.fichero} esAdmin={esAdmin} onNavigate={onNavigate} />}
-      {editando ? <LegajoEditor legajo={editando} legajos={legajos} catalogo={store.prendas} licencias={licencias} hoy={hoy} onClose={() => setEditando(null)} onSave={async (row) => { const r = await store.saveLegajo(row); if (r.ok) setEditando(null); return r; }} /> : null}
+      {editando ? <LegajoEditor legajo={editando} legajos={legajos} catalogo={store.prendas} licencias={licencias} hoy={hoy} feriados={feriados} onClose={() => setEditando(null)} onSave={async (row) => { const r = await store.saveLegajo(row); if (r.ok) setEditando(null); return r; }} /> : null}
     </div>
   );
 }
@@ -218,7 +219,7 @@ function Personas({ legajos, licencias = [], hoy, onEdit }) {
 const BLANK = { nombre: "", nombre_completo: "", cuil: "", sector: "", puesto: "", puestos_extra: [], deposito: "", unidades: [], ingreso_real: "", ingreso_recibo: "", convenio: "CCT 797/22", reporta_a: "", email: "", estado: "activo", baja_fecha: "", baja_motivo: "", talles: {}, notas: "", razon_social: "", domicilio: "", localidad: "", fecha_nacimiento: "" };
 const COLUMNS = Object.keys(BLANK).concat(["id", "orden"]);
 
-function LegajoEditor({ legajo, legajos, catalogo = [], licencias = [], hoy = "", onClose, onSave }) {
+function LegajoEditor({ legajo, legajos, catalogo = [], licencias = [], hoy = "", feriados = new Set(), onClose, onSave }) {
   const [form, setForm] = useState(() => ({ ...BLANK, ...legajo, puestos_extra: legajo.puestos_extra || [], unidades: legajo.unidades || [], talles: legajo.talles || {} }));
   const [equipo, setEquipo] = useState(() => equipoDe(legajo, catalogo));
   const [bajaAbierta, setBajaAbierta] = useState(false);
@@ -317,6 +318,7 @@ function LegajoEditor({ legajo, legajos, catalogo = [], licencias = [], hoy = ""
           <label className="span-2">Razón social (empleador)<select value={form.razon_social || ""} onChange={(e) => set("razon_social", e.target.value)}><option value="">Sin elegir</option>{RAZONES_SOCIALES.map((item) => <option key={item}>{item}</option>)}</select></label>
           <label>Fecha de nacimiento<input type="date" value={form.fecha_nacimiento || ""} onChange={(e) => set("fecha_nacimiento", e.target.value)} /></label>
           <span />
+          <CumpleLibre form={form} hoy={hoy} feriados={feriados} onTalles={(talles) => set("talles", talles)} />
           <label className="span-2">Domicilio real<input value={form.domicilio || ""} onChange={(e) => set("domicilio", e.target.value)} placeholder="Calle y número" /></label>
           <label className="span-2">Localidad<input value={form.localidad || ""} onChange={(e) => set("localidad", e.target.value)} /></label>
           <label className="span-2">Mail de la app (si tiene)<input type="email" value={form.email || ""} onChange={(e) => set("email", e.target.value)} placeholder="nombre@grupopoliplast.com.ar" /></label>
@@ -870,6 +872,45 @@ function AjusteEditor({ ajuste, periodo, actual, onClose, onSave }) {
   );
 }
 
+// 9/12 (Felipe): el cumpleaños es día libre. Si cae hábil (lunes a sábado sin feriado, como las vacaciones) queda solo;
+// si cae domingo o feriado, ese año no hay. RRHH puede cambiar el día de un año (se guarda con «Guardar» del legajo).
+function CumpleLibre({ form, hoy = "", feriados, onTalles }) {
+  const anioHoy = Number(String(hoy).slice(0, 4)) || new Date().getFullYear();
+  const [anio, setAnio] = useState(anioHoy);
+  const [editando, setEditando] = useState(false);
+  const info = diaLibreCumple(form, anio, feriados);
+  const [dia, setDia] = useState("");
+  if (!form.fecha_nacimiento && !info.manual) return <p className="span-2 muted small">Día libre de cumpleaños: cargá la fecha de nacimiento y la app lo marca sola.</p>;
+  const abrir = () => { setDia(info.dia || info.cumple || ""); setEditando(true); };
+  const usar = () => { if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || Number(dia.slice(0, 4)) !== anio) return; onTalles(conDiaManual(form.talles || {}, anio, dia)); setEditando(false); };
+  const automatico = () => { onTalles(conDiaManual(form.talles || {}, anio, "")); setEditando(false); };
+  return (
+    <div className="span-2 rrhh-cumple-libre">
+      <div className="rrhh-cumple-libre-top">
+        <span className="rrhh-label">🎂 Día libre de cumpleaños</span>
+        <select aria-label="Año del día libre" value={anio} onChange={(e) => { setAnio(Number(e.target.value)); setEditando(false); }}>
+          {[anioHoy, anioHoy + 1].map((y) => <option key={y} value={y}>{y}</option>)}
+        </select>
+      </div>
+      <p className={info.dia ? "" : "muted"}><b>{textoDiaLibre(info)}</b>{info.dia && !info.manual ? <span className="muted small"> · lo marca la app sola</span> : null}</p>
+      {info.manual && info.cumple && info.dia !== info.cumple ? <p className="muted small">El cumpleaños es el {fechaCorta(info.cumple)}{info.habil ? "" : " (no era día hábil)"}.</p> : null}
+      {editando ? (
+        <div className="rrhh-cumple-libre-edit">
+          <label>Se lo toma el<input type="date" min={`${anio}-01-01`} max={`${anio}-12-31`} value={dia} onChange={(e) => setDia(e.target.value)} /></label>
+          <button type="button" className="primary" onClick={usar} disabled={!dia || Number(dia.slice(0, 4)) !== anio}>Usar este día</button>
+          <button type="button" className="secondary" onClick={() => setEditando(false)}>Cancelar</button>
+        </div>
+      ) : (
+        <div className="rrhh-cumple-libre-edit">
+          <button type="button" className="secondary" onClick={abrir}>Cambiar el día</button>
+          {info.manual ? <button type="button" className="ghost" onClick={automatico}>Volver al día del cumpleaños</button> : null}
+        </div>
+      )}
+      <p className="muted small">Si cae de lunes a sábado (sin feriado) es ese día; si cae domingo o feriado, ese año no hay. El cambio se guarda con «Guardar».</p>
+    </div>
+  );
+}
+
 // 5/12 (Felipe): calendario claro: una fila por persona, un casillero por día; domingos y feriados marcados; vacaciones
 // y licencias pintadas con el color que elija RRHH (por sector o por persona).
 function Calendario({ items, licencias = [], legajos, hoy, feriadosLista, colores = [], onColor = null }) {
@@ -881,11 +922,11 @@ function Calendario({ items, licencias = [], legajos, hoy, feriadosLista, colore
   const [elegido, setElegido] = useState(null);
   const [y, m] = mes.split("-").map(Number);
   const dias = useMemo(() => diasDelMes(mes, { feriadosLista, hoy }), [mes, feriadosLista, hoy]);
-  const filas = useMemo(() => filasAusencias({ mes, legajos, vacaciones: items, licencias, soloConAusencias: !todos }), [mes, legajos, items, licencias, todos]);
-  const afuera = afueraPorDia(filasAusencias({ mes, legajos, vacaciones: items, licencias }));
+  const filas = useMemo(() => filasAusencias({ mes, legajos, vacaciones: items, licencias, soloConAusencias: !todos, feriados: feriadosLista }), [mes, legajos, items, licencias, todos, feriadosLista]);
+  const afuera = afueraPorDia(filasAusencias({ mes, legajos, vacaciones: items, licencias, feriados: feriadosLista }));
   const choques = new Set(superposiciones(items.filter((item) => item.estado === "aprobada" || item.estado === "pedida"), legajos).flatMap((c) => [c.a.id, c.b.id]));
   const feriadosMes = dias.filter((d) => d.feriado);
-  const total = filasAusencias({ mes, legajos, vacaciones: items, licencias, soloConAusencias: true }).length;
+  const total = filasAusencias({ mes, legajos, vacaciones: items, licencias, soloConAusencias: true, feriados: feriadosLista }).length;
   return (
     <div className="rrhh-cal2">
       <div className="rrhh-cal-nav">
@@ -900,7 +941,7 @@ function Calendario({ items, licencias = [], legajos, hoy, feriadosLista, colore
         </span>
       </div>
       {editarColores && onColor ? <ColoresEditor legajos={legajos} colores={colores} modo={modo} onColor={onColor} /> : null}
-      {!filas.length ? <p className="muted">Nadie de vacaciones ni de licencia en {MESES_CAL[m - 1]}.{todos ? "" : " Tildá «Ver a todos» para ver el mes completo del equipo."}</p> : (
+      {!filas.length ? <p className="muted">Nadie de vacaciones, de licencia ni con día de cumpleaños en {MESES_CAL[m - 1]}.{todos ? "" : " Tildá «Ver a todos» para ver el mes completo del equipo."}</p> : (
         <div className="rrhh-grid-wrap">
           <table className="rrhh-grid">
             <thead>
@@ -918,8 +959,8 @@ function Calendario({ items, licencias = [], legajos, hoy, feriadosLista, colore
                     {celdas.map((c, i) => {
                       const d = dias[i];
                       const cls = `${d.domingo ? "dom" : ""}${d.feriado ? " fer" : ""}${d.hoy ? " hoy" : ""}${c ? ` on ${c.tipo} ${c.estado}` : ""}${c && choques.has(c.item.id) ? " choque" : ""}`;
-                      const titulo = c ? `${persona.nombre} · ${c.tipo === "lic" ? (TIPOS[c.item.tipo]?.label || "Licencia") : "Vacaciones"} ${fechaCorta(c.item.desde)} al ${c.item.hasta ? fechaCorta(c.item.hasta) : "sin fecha"} · ${c.tipo === "lic" ? ESTADOS_LICENCIA[c.item.estado] : ESTADOS[c.item.estado]}` : d.feriado || undefined;
-                      return <td key={d.iso} className={cls} style={c ? { "--c": color } : undefined} title={titulo} onClick={c ? () => setElegido({ persona, c }) : undefined}>{c?.tipo === "lic" ? "L" : ""}</td>;
+                      const titulo = c?.tipo === "cumple" ? `${persona.nombre} · Día de cumpleaños ${fechaCorta(c.item.desde)}${c.item.manual && c.item.cumple !== c.item.desde ? " (cambiado por RRHH)" : ""}` : c ? `${persona.nombre} · ${c.tipo === "lic" ? (TIPOS[c.item.tipo]?.label || "Licencia") : "Vacaciones"} ${fechaCorta(c.item.desde)} al ${c.item.hasta ? fechaCorta(c.item.hasta) : "sin fecha"} · ${c.tipo === "lic" ? ESTADOS_LICENCIA[c.item.estado] : ESTADOS[c.item.estado]}` : d.feriado || undefined;
+                      return <td key={d.iso} className={cls} style={c ? { "--c": color } : undefined} title={titulo} onClick={c ? () => setElegido({ persona, c }) : undefined}>{c?.tipo === "lic" ? "L" : c?.tipo === "cumple" ? "🎂" : ""}</td>;
                     })}
                   </tr>
                 );
@@ -935,12 +976,13 @@ function Calendario({ items, licencias = [], legajos, hoy, feriadosLista, colore
         </div>
       )}
       {elegido ? (
-        <p className="rrhh-cal-detalle small" role="status"><i style={{ background: colorDe(elegido.persona, colores, modo) }} aria-hidden="true" /><b>{elegido.persona.nombre}</b> · {elegido.c.tipo === "lic" ? (TIPOS[elegido.c.item.tipo]?.label || "Licencia") : "Vacaciones"} del {fechaCorta(elegido.c.item.desde)} al {elegido.c.item.hasta ? fechaCorta(elegido.c.item.hasta) : "sin fecha"} · {elegido.c.tipo === "lic" ? ESTADOS_LICENCIA[elegido.c.item.estado] : ESTADOS[elegido.c.item.estado]}{choques.has(elegido.c.item.id) ? " · se pisa con otro del sector" : ""} <button type="button" className="ghost small" onClick={() => setElegido(null)}>Cerrar</button></p>
+        <p className="rrhh-cal-detalle small" role="status"><i style={{ background: colorDe(elegido.persona, colores, modo) }} aria-hidden="true" /><b>{elegido.persona.nombre}</b> · {elegido.c.tipo === "cumple" ? <>Día libre de cumpleaños: {fechaCorta(elegido.c.item.desde)}{elegido.c.item.manual && elegido.c.item.cumple !== elegido.c.item.desde ? ` (cambiado por RRHH; el cumpleaños es el ${fechaCorta(elegido.c.item.cumple)})` : ""}. Se cambia desde su legajo.</> : <>{elegido.c.tipo === "lic" ? (TIPOS[elegido.c.item.tipo]?.label || "Licencia") : "Vacaciones"} del {fechaCorta(elegido.c.item.desde)} al {elegido.c.item.hasta ? fechaCorta(elegido.c.item.hasta) : "sin fecha"} · {elegido.c.tipo === "lic" ? ESTADOS_LICENCIA[elegido.c.item.estado] : ESTADOS[elegido.c.item.estado]}{choques.has(elegido.c.item.id) ? " · se pisa con otro del sector" : ""}</>} <button type="button" className="ghost small" onClick={() => setElegido(null)}>Cerrar</button></p>
       ) : null}
       <p className="rrhh-cal-legend muted small">
         <span className="ley on vac aprobada" style={{ "--c": "#6b7280" }} /> vacaciones aprobadas (color del sector o la persona)
         <span className="ley on vac pedida" style={{ "--c": "#6b7280" }} /> pedidas (sin aprobar)
         <span className="ley on lic aprobada" style={{ "--c": "#6b7280" }}>L</span> licencia
+        <span className="ley on cumple aprobada" style={{ "--c": "#6b7280" }}>🎂</span> día libre de cumpleaños
         <span className="ley choque" /> se pisa en el sector
         <span className="ley dom" /> domingo
         <span className="ley fer" /> feriado

@@ -35,7 +35,7 @@ function PasosConexion({ motivo = "" }) {
 // 05/12 (testeo, OK de Felipe): vacaciones y licencias aprobadas, ingreso y baja de cada legajo. Lo deja leer la base
 // solo a los lectores de RRHH: si quien mira no lo es (Diego con el tilde del Fichero), vuelve vacío y el Fichero
 // funciona igual, sin cruzar. Nunca frena la pantalla.
-function useRrhhCruce(supabase, demo) {
+function useRrhhCruce(supabase, demo, feriadosLista = []) {
   const [datos, setDatos] = useState(demo?.rrhh || { legajos: [], vacaciones: [], licencias: [] });
   useEffect(() => {
     if (demo || !supabase?.from) return undefined;
@@ -50,7 +50,7 @@ function useRrhhCruce(supabase, demo) {
     };
     (async () => {
       const [legajos, vacaciones, licencias] = await Promise.all([
-        leerTabla("rrhh_legajos", "id,nombre,nombre_completo,estado,ingreso_real,ingreso_recibo,baja_fecha"),
+        leerTabla("rrhh_legajos", "id,nombre,nombre_completo,estado,ingreso_real,ingreso_recibo,baja_fecha,fecha_nacimiento,talles"),
         leerTabla("rrhh_vacaciones", "legajo_id,desde,hasta,estado", true),
         leerTabla("rrhh_licencias", "legajo_id,desde,hasta,estado,tipo", true),
       ]);
@@ -58,7 +58,7 @@ function useRrhhCruce(supabase, demo) {
     })();
     return () => { vivo = false; };
   }, [supabase, demo]);
-  return useMemo(() => contextoRrhh(datos), [datos]);
+  return useMemo(() => contextoRrhh({ ...datos, feriados: feriadosLista }), [datos, feriadosLista]);
 }
 
 // Resumen del mail del día: a quién va (lo manda «Avisos por mail») y el enlace para cambiarlo (solo administradores).
@@ -88,8 +88,8 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null, esAdmi
   const [ahora, setAhora] = useState(Date.now());
   const [pestaña, setPestaña] = useState("hoy");
   const [celda, setCelda] = useState(null);
-  const rrhh = useRrhhCruce(supabase, demo);
   const feriadosLista = useFeriados([Number(arToday().slice(0, 4)) - 1, Number(arToday().slice(0, 4))]);
+  const rrhh = useRrhhCruce(supabase, demo, feriadosLista);
 
   const leer = useCallback(async () => {
     if (demo || !supabase?.from) return;
@@ -205,7 +205,7 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null, esAdmi
             </div>
           )}
           {reporte.noFicharon.length ? <p className="muted small">No ficharon hoy: {reporte.noFicharon.map((p) => p.nombre).join(", ")}.</p> : null}
-          {reporte.ausentes?.length ? <p className="muted small">De vacaciones o licencia: {reporte.ausentes.map((p) => `${p.nombre} (${p.detalle})`).join(", ")}.</p> : null}
+          {reporte.ausentes?.length ? <p className="muted small">De vacaciones, licencia o día libre: {reporte.ausentes.map((p) => `${p.nombre} (${p.detalle})`).join(", ")}.</p> : null}
           {tablero.lejos.length ? <p className="form-warning small">Fichajes lejos del depósito esta semana: {tablero.lejos.slice(0, 6).map((l) => `${l.nombre} ${fechaCorta(l.fecha)} ${l.hora} (a ${Math.round(l.distancia).toLocaleString("es-AR")} m)`).join(" · ")}{tablero.lejos.length > 6 ? "…" : ""}</p> : null}
         </section>
       ) : null}
@@ -248,7 +248,7 @@ function CalendarioFichero({ resumen, mes, setMes, meses, reglas, hoy, feriadosL
         <button type="button" className="secondary" disabled={!puede(-1)} onClick={() => setMes(moverMes(mes, -1))} aria-label="Mes anterior">‹</button>
         <strong>{MESES_CAL[m - 1]} {y}</strong>
         <button type="button" className="secondary" disabled={!puede(1)} onClick={() => setMes(moverMes(mes, 1))} aria-label="Mes siguiente">›</button>
-        <span className="fichero-leyenda small"><i className="fl-rojo" /> tarde o marcó mal <i className="fl-naranja" /> almuerzo largo o se fue antes <i className="fl-azul" /> hora extra <i className="fl-verde" /> en orden <i className="fl-ausente" /> V vacaciones · L licencia</span>
+        <span className="fichero-leyenda small"><i className="fl-rojo" /> tarde o marcó mal <i className="fl-naranja" /> almuerzo largo o se fue antes <i className="fl-azul" /> hora extra <i className="fl-verde" /> en orden <i className="fl-ausente" /> V vacaciones · L licencia · 🎂 día de cumpleaños</span>
       </div>
       {!resumen.length ? <p className="muted">Sin fichajes en {MESES_CAL[m - 1]} {y}.</p> : (
         <div className="rrhh-grid-wrap">
@@ -272,7 +272,7 @@ function CalendarioFichero({ resumen, mes, setMes, meses, reglas, hoy, feriadosL
                       if (dia) return <td key={d.iso} className={`${base} fl ${colorDia(dia)}${sel}`} title={`${fechaCorta(d.iso)}: ${dia.entrada || "—"} a ${dia.salida || "—"}`} onClick={() => setCelda({ id: p.id, fecha: d.iso })}>{(dia.entrada || "··").slice(0, 5)}</td>;
                       // 05/12: vacaciones («V») o licencia («L») aprobadas en gris; antes del ingreso o después de la baja, vacío.
                       const rh = rrhh ? rrhh.dia(p, d.iso) : { marca: "", fuera: false };
-                      if (rh.marca && !rh.fuera) return <td key={d.iso} className={`${base} fl-ausente`} title={`${fechaCorta(d.iso)}: ${rh.detalle}`}>{rh.marca}</td>;
+                      if (rh.marca && !rh.fuera) return <td key={d.iso} className={`${base} fl-ausente`} title={`${fechaCorta(d.iso)}: ${rh.detalle}`}>{rh.marca === "C" ? "🎂" : rh.marca}</td>;
                       const falta = !rh.fuera && !d.domingo && !d.sabado && !d.feriado && d.iso < hoy; // sábado: se trabaja poco, no se marca falta
                       return <td key={d.iso} className={`${base}${falta ? " fl-falta" : ""}`} title={falta ? "No fichó" : rh.fuera ? "Fuera de su período en la empresa" : d.feriado || undefined}>{falta ? "—" : ""}</td>;
                     })}

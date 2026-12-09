@@ -6322,3 +6322,7 @@ main small { font-size: max(12px, 0.8em); }
 .mtp-acciones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 .mtp-asignar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .mtp-asignar select { min-height: 40px; }
+.mtp-agregar { display: flex; gap: 8px; flex-wrap: wrap; }
+.mtp-agregar select { flex: 1 1 220px; min-width: 0; min-height: 44px; }
+.mtp-linea-acc { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.mtp-ficha-expreso { margin: -4px 0 0; }

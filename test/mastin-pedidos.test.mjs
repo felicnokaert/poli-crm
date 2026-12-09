@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { armarRenglones, totalKg, validarPedido, filaPedido, diferencias, contactoSugerido, vendedorPorMail, textoPedido } from '../src/mastin-pedidos.mjs';
+import { catalogoDeVentas, armarRenglones, totalKg, validarPedido, filaPedido, diferencias, contactoSugerido, vendedorPorMail, textoPedido } from '../src/mastin-pedidos.mjs';
 
 test('un sistema 618 = 220 kg de poliol + 250 de ISO PM; los sueltos se suman al mismo producto', () => {
   const r = armarRenglones({ sistemas: [{ id: '618', cantidad: 2 }], sueltos: [{ codigo: 'ISOPMTAM', unidades: 1 }] });
@@ -8,9 +8,27 @@ test('un sistema 618 = 220 kg de poliol + 250 de ISO PM; los sueltos se suman al
   assert.equal(totalKg(r), 1190);
 });
 
-test('visco: 800 kg de poliol 426 + 460 de iso 1517 por sistema', () => {
-  const r = armarRenglones({ sistemas: [{ id: 'visco', cantidad: 3 }] });
-  assert.deepEqual(r.map((x) => [x.codigo, x.kg]), [['PF-426', 2400], ['IF-1517', 1380]]);
+test('visco: un sistema = 400 kg de poliol 426 (2 tambores) + 230 de iso 1517 (1 tambor)', () => {
+  const r = armarRenglones({ sistemas: [{ id: 'visco', cantidad: 2 }] });
+  assert.deepEqual(r.map((x) => [x.codigo, x.kg, x.tambores]), [['PF-426', 800, 4], ['IF-1517', 460, 2]]);
+});
+
+test('catálogo desde las facturas: ordena por ventas, suma lo nuevo con su cantidad típica y saltea impuestos', () => {
+  const items = [
+    { codigo: 'SP-618', cantidad: 220, comprobante_id: 'a' }, { codigo: 'ISOPMTAM', cantidad: 250, comprobante_id: 'a' },
+    { codigo: 'SP-618', cantidad: 440, comprobante_id: 'b' }, { codigo: 'ISOPM', cantidad: 250, comprobante_id: 'b' },
+    { codigo: 'PF-426', cantidad: 400, comprobante_id: 'c' },
+    { codigo: 'ISO1500', nombre: 'ISO 1500', cantidad: 250, comprobante_id: 'd' },
+    { codigo: 'IMPINTERNO', cantidad: 1, comprobante_id: 'a' }, { codigo: null, cantidad: 1, comprobante_id: 'e' },
+  ];
+  const cat = catalogoDeVentas(items);
+  assert.equal(cat.productos[0].codigo, 'ISOPMTAM');
+  assert.equal(cat.productos[0].ventas, 2);
+  const nuevo = cat.productos.find((p) => p.codigo === 'ISO1500');
+  assert.deepEqual([nuevo.nombre, nuevo.kgUnidad, nuevo.tipo, nuevo.nuevo], ['Iso 1500', 250, 'iso', true]);
+  assert.ok(!cat.productos.some((p) => p.codigo === 'IMPINTERNO'));
+  assert.equal(cat.sistemas[0].id, '618');
+  assert.deepEqual(armarRenglones({ sueltos: [{ codigo: 'ISO1500', unidades: 2 }] }, cat).map((x) => [x.codigo, x.kg]), [['ISO1500', 500]]);
 });
 
 test('un solo tambor de poliol suelto vale', () => {

@@ -5,6 +5,7 @@
 // 'produccion-config'). Lógica pura: src/produccion.mjs · datos: src/produccion-data.js · base: 20261207_produccion.sql.
 // Sin la base (sin sesión o sin la migración) funciona en modo prueba en este navegador con trabajos «ejemplo».
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Plus } from "lucide-react";
 import { arToday } from "./ar-date.mjs";
 import { PRODUCCION_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { demoStore, loadCosts, onlineStore } from "./produccion-data.js";
@@ -316,7 +317,7 @@ function RecipePanel({ recipe, overrides = {}, onChange = null }) {
 
 const blankForm = () => ({ tipo: "carrozado", cliente: "", cliente_cuit: "", preset: "kangoo", vehiculo: "Renault Kangoo", tamano: "chico", frio: "fresco", equipo_frio: false, largo: "1,8", ancho: "1,2", alto: "1,2", medidasConfirmadas: false, carasPrfv: 1, puertaLateral: false, espesorMm: "", m2: "", fecha_ingreso: "", fecha_prometida: "", motivoPromesa: "", monto: "", notas: "", kit: {}, receta: { cantidades: {}, costos: {} } });
 
-function NewJob({ config, ordenes, today, who, costs, rate, onSave }) {
+function NewJob({ config, ordenes, today, who, costs, rate, onSave, onCancel = null }) {
   const [form, setForm] = useState(blankForm);
   const [state, setState] = useState({ busy: false, error: "", ok: "" });
   const set = (key) => (event) => { const value = event.target.type === "checkbox" ? event.target.checked : event.target.value; setForm((current) => ({ ...current, [key]: value })); };
@@ -345,7 +346,10 @@ function NewJob({ config, ordenes, today, who, costs, rate, onSave }) {
   const early = form.fecha_prometida && promise?.fecha && form.fecha_prometida < promise.fecha;
   return (
     <section className="panel prod-form" aria-label="Nuevo trabajo">
-      <h3>Nuevo trabajo</h3>
+      <div className="prod-form-head">
+        <h3>Nuevo trabajo</h3>
+        {onCancel ? <button type="button" className="secondary" onClick={onCancel}>← Volver al tablero</button> : null}
+      </div>
       <div className="prod-grid">
         <label className="prod-field">Tipo
           <select value={form.tipo} onChange={set("tipo")}>{TIPOS.map((tipo) => <option key={tipo.id} value={tipo.id}>{tipo.label}</option>)}</select>
@@ -586,6 +590,60 @@ function RecipeSettings({ draft, setDraft }) {
   );
 }
 
+// 9/12 (Felipe): precios de los presupuestos de obra (Ventas → Presupuestos → Presupuesto de obra). Carrozados: precios
+// FINALES con IVA en USD; espuma como servicio: USD sin IVA por m² o m³. Se guardan con «Guardar cambios».
+function ObraPriceSettings({ draft, setDraft }) {
+  const obra = draft.obra || {};
+  const setObra = (key) => (event) => setDraft((current) => ({ ...current, obra: { ...current.obra, [key]: event.target.value } }));
+  const setItem = (index, key) => (event) => setDraft((current) => ({ ...current, obra: { ...current.obra, carrozadoLista: current.obra.carrozadoLista.map((item, at) => (at === index ? { ...item, [key]: event.target.value } : item)) } }));
+  const setTier = (index, key) => (event) => setDraft((current) => ({ ...current, obra: { ...current.obra, carrozadoLargos: current.obra.carrozadoLargos.map((item, at) => (at === index ? { ...item, [key]: event.target.value } : item)) } }));
+  return (
+    <section className="panel" aria-label="Precios de los presupuestos de obra">
+      <h3>Precios de los presupuestos de obra</h3>
+      <p className="muted small">Los usa Ventas → Presupuestos → «Presupuesto de obra». Carrozados: precios <b>finales con IVA</b> en USD (al dólar oficial billete BNA). Espuma: USD <b>sin IVA</b> por m² o por m³. Un valor en 0 queda «a cargar» en cada presupuesto.</p>
+      <div className="prod-table-wrap">
+        <table className="prod-table">
+          <thead><tr><th scope="col">Vehículo (lista)</th><th scope="col">Precio final USD</th><th scope="col">Tamaño (para la fecha)</th></tr></thead>
+          <tbody>
+            {(obra.carrozadoLista || []).map((item, index) => (
+              <tr key={item.id}>
+                <td><input aria-label={`Nombre de ${item.label}`} value={item.label} onChange={setItem(index, "label")} /></td>
+                <td><input className="prod-num" aria-label={`Precio de ${item.label}`} value={item.precio} onChange={setItem(index, "precio")} inputMode="decimal" /></td>
+                <td><select aria-label={`Tamaño de ${item.label}`} value={item.tamano} onChange={setItem(index, "tamano")}>{TAMANOS.map((size) => <option key={size.id} value={size.id}>{size.label}</option>)}</select></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <button type="button" className="secondary" onClick={() => setDraft((current) => ({ ...current, obra: { ...current.obra, carrozadoLista: [...(current.obra.carrozadoLista || []), { id: `veh-${Date.now()}`, label: "Vehículo nuevo", precio: 0, tamano: "mediano" }] } }))}>+ Sumar vehículo a la lista</button>
+      <div className="prod-table-wrap">
+        <table className="prod-table">
+          <thead><tr><th scope="col">Sprinter / Transit / Daily / Boxer: largo hasta (m)</th><th scope="col">Precio final USD</th></tr></thead>
+          <tbody>
+            {(obra.carrozadoLargos || []).map((item, index) => (
+              <tr key={index}>
+                <td><input className="prod-num" aria-label={`Largo hasta, tramo ${index + 1}`} value={item.hasta} onChange={setTier(index, "hasta")} inputMode="decimal" /></td>
+                <td><input className="prod-num" aria-label={`Precio, tramo ${index + 1}`} value={item.precio} onChange={setTier(index, "precio")} inputMode="decimal" /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted small">El largo se mide del chapón de atrás hasta el final del carrozado. Más largo que el último tramo, u otra caja: regla de tres por largo con esta escala (sale «estimado»).</p>
+      <div className="prod-grid">
+        <label className="prod-field">Puerta con herraje galvanizado (USD final)<input value={obra.puertaGalvanizado ?? ""} onChange={setObra("puertaGalvanizado")} inputMode="decimal" /></label>
+        <label className="prod-field">Puerta con herraje inoxidable (USD final)<input value={obra.puertaInoxidable ?? ""} onChange={setObra("puertaInoxidable")} inputMode="decimal" /></label>
+        <label className="prod-field">Adicional congelado (USD final; 0 = a confirmar)<input value={obra.congeladoAdicional ?? ""} onChange={setObra("congeladoAdicional")} inputMode="decimal" /></label>
+        <label className="prod-field">Caja fuera de lista: USD final por m² (0 = regla de tres)<input value={obra.cajaPrecioM2 ?? ""} onChange={setObra("cajaPrecioM2")} inputMode="decimal" /></label>
+        <label className="prod-field">Espuma: USD por m² sin IVA<input value={obra.espumaPrecioM2 ?? ""} onChange={setObra("espumaPrecioM2")} inputMode="decimal" /></label>
+        <label className="prod-field">Espuma: USD por m³ sin IVA (0 = a cargar)<input value={obra.espumaPrecioM3 ?? ""} onChange={setObra("espumaPrecioM3")} inputMode="decimal" /></label>
+        <label className="prod-field">Grupo electrógeno por obra (0 = a cargar)<input value={obra.grupoElectrogeno ?? ""} onChange={setObra("grupoElectrogeno")} inputMode="decimal" /></label>
+        <label className="prod-field">Moneda del grupo electrógeno<select value={obra.grupoMoneda || "USD"} onChange={setObra("grupoMoneda")}><option value="USD">USD</option><option value="ARS">Pesos</option></select></label>
+      </div>
+    </section>
+  );
+}
+
 function PoliciesView({ config, canEdit, onSave }) {
   const [draft, setDraft] = useState(config);
   const [state, setState] = useState("");
@@ -651,6 +709,7 @@ function PoliciesView({ config, canEdit, onSave }) {
         </div>
       </section>
       <RecipeSettings draft={draft} setDraft={setDraft} />
+      <ObraPriceSettings draft={draft} setDraft={setDraft} />
       <div className="prod-actions prod-sticky">
         {canEdit ? <button type="button" className="primary" disabled={!dirty} onClick={save}>Guardar cambios</button> : <span className="small muted">Solo un administrador o Gerencia guarda cambios.</span>}
         {dirty ? <button type="button" className="secondary" onClick={() => setDraft(config)}>Descartar</button> : null}
@@ -720,6 +779,9 @@ export function Produccion({ supabase = null, email = "", isAdmin = false, canAp
   const [tab, setTab] = useState(() => tabs[0]?.id || "tablero");
   const [tipo, setTipo] = useState("carrozado");
   const [selectedId, setSelectedId] = useState("");
+  // 9/12 (Felipe): «Nuevo trabajo» ya no es pestaña: es un botón del Tablero que abre el formulario (como «Nuevo presupuesto»).
+  const [creating, setCreating] = useState(false);
+  const [flash, setFlash] = useState("");
   const [data, setData] = useState({ loading: true, ordenes: [], eventos: [], config: mergeConfig(null), error: "", missing: false });
   const storeRef = useRef(null);
   const [mode, setMode] = useState(supabase ? "online" : "demo");
@@ -786,17 +848,24 @@ export function Produccion({ supabase = null, email = "", isAdmin = false, canAp
           <p className="muted small">Carrozados y aplicación de espuma: qué hay en cada etapa, qué fecha se puede prometer y por qué se atrasa.</p>
         </div>
         <div className="segmented prod-tabs" role="tablist" aria-label="Producción">
-          {tabs.map((item) => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} className={tab === item.id ? "selected" : ""} onClick={() => setTab(item.id)}>{item.label}</button>)}
+          {tabs.map((item) => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} className={tab === item.id ? "selected" : ""} onClick={() => { setTab(item.id); setCreating(false); }}>{item.label}</button>)}
         </div>
       </div>
       <ModeNotice mode={mode} missing={data.missing} onReset={resetDemo} />
       {data.loading ? <p className="muted" role="status">Cargando…</p> : null}
-      {!data.loading && tab === "tablero" ? (
+      {!data.loading && tab === "tablero" && creating ? (
+        <NewJob config={data.config} ordenes={data.ordenes} today={today} who={who} costs={costs} rate={rateUsed}
+          onSave={async (row) => { await addOrden(row); setCreating(false); setFlash("Trabajo cargado: quedó «En espera» hasta tener el kit completo."); }}
+          onCancel={() => setCreating(false)} />
+      ) : null}
+      {!data.loading && tab === "tablero" && !creating ? (
         <>
           <Alerts alerts={alerts} />
           <div className="prod-filter">
             {TIPOS.map((item) => <button key={item.id} type="button" className={tipo === item.id ? "secondary is-on" : "secondary"} aria-pressed={tipo === item.id} onClick={() => { setTipo(item.id); setSelectedId(""); }}>{item.label}</button>)}
+            <button type="button" className="primary prod-new" onClick={() => { setCreating(true); setFlash(""); setSelectedId(""); }}><Plus size={16} /> Nuevo trabajo</button>
           </div>
+          {flash ? <p className="small" role="status">{flash}</p> : null}
           <Board ordenes={data.ordenes} config={data.config} today={today} plan={plan} tipo={tipo} selectedId={selectedId} onOpen={(id) => setSelectedId((current) => (current === id ? "" : id))} />
           {selected ? (
             <JobDetail key={selected.id} orden={selected} config={data.config} today={today} planRow={plan.find((row) => row.id === selected.id)} eventos={eventosDe(selected.id)} ordenes={data.ordenes}
@@ -804,7 +873,6 @@ export function Produccion({ supabase = null, email = "", isAdmin = false, canAp
           ) : <p className="muted small">Tocá una tarjeta para ver el kit, pasarla de etapa o armar el mensaje para el cliente.</p>}
         </>
       ) : null}
-      {!data.loading && tab === "nuevo" ? <NewJob config={data.config} ordenes={data.ordenes} today={today} who={who} costs={costs} rate={rateUsed} onSave={addOrden} /> : null}
       {!data.loading && tab === "plan" ? <PlanView ordenes={data.ordenes} config={data.config} today={today} plan={plan} /> : null}
       {!data.loading && tab === "politicas" ? <PoliciesView config={data.config} canEdit={canEditConfig || mode === "demo"} onSave={saveConfig} /> : null}
       {!data.loading && tab === "numeros" ? <NumbersView ordenes={data.ordenes} eventos={data.eventos} config={data.config} /> : null}

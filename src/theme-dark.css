@@ -510,6 +510,7 @@
 :root[data-theme="dark"] .mostrador-status { background: #26262a; }
 :root[data-theme="dark"] .mostrador-invoice-text { background: #26262a; }
 :root[data-theme="dark"] .mostrador-tip { background: #26262a; }
+:root[data-theme="dark"] .reco { background: #26262a; }
 :root[data-theme="dark"] .mostrador-caja-totals > div { background: #26262a; }
 :root[data-theme="dark"] .poli-mesa-btn { background: #1c1c1f; }
 :root[data-theme="dark"] .poli-arena-agent { background: #1c1c1f; }
@@ -1450,6 +1451,7 @@
   :root:not([data-theme="light"]) .mostrador-status { background: #26262a; }
   :root:not([data-theme="light"]) .mostrador-invoice-text { background: #26262a; }
   :root:not([data-theme="light"]) .mostrador-tip { background: #26262a; }
+  :root:not([data-theme="light"]) .reco { background: #26262a; }
   :root:not([data-theme="light"]) .mostrador-caja-totals > div { background: #26262a; }
   :root:not([data-theme="light"]) .poli-mesa-btn { background: #1c1c1f; }
   :root:not([data-theme="light"]) .poli-arena-agent { background: #1c1c1f; }

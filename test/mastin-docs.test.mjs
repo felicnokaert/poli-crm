@@ -12,17 +12,34 @@ test('renglones: sin impuesto interno, ISO PM unificado y precio por kilo', () =
 });
 
 test('LP como la 1208 (04/12): 618 SP a 4,68 rinde 3,80 → comisión 1.936; ISO a 4,23 rinde 3,40 → 2.075', () => {
-  const { doc, avisos } = lpDesdeFacturas([{ numero: '0003-1', fecha: '2026-12-02', cliente: 'INDUSTRIA ALIMENTICIA FR', cuit: '30717167496', tc: 1615, items }]);
+  // 9/12: la factura de Contabilium dice 1.630 (billete); la LP va al dólar DIVISA BNA del 02/12 (1.615), como la planilla.
+  const divisas = [{ fecha: '2026-12-01', venta: 1612 }, { fecha: '2026-12-02', venta: 1615 }];
+  const { doc, avisos } = lpDesdeFacturas([{ numero: '0003-1', fecha: '2026-12-02', cliente: 'INDUSTRIA ALIMENTICIA FR', cuit: '30717167496', tc: 1630, items }], { divisas });
   assert.deepEqual(avisos, []);
   const [a, b] = doc.bloques[0].filas;
   assert.equal(a.comision, 1936); assert.equal(a.neto, 8360);
   assert.equal(b.comision, 2075); assert.equal(b.neto, 8500);
-  assert.equal(doc.bloques[0].ventaArs, 33706665); // igual que la planilla LP 1208
+  assert.equal(doc.bloques[0].tc, 1615); assert.equal(doc.bloques[0].tcFuente, 'divisa'); assert.equal(doc.bloques[0].tcFactura, 1630);
+  assert.equal(doc.bloques[0].tcDivisaTexto, 'Divisa BNA del 02/12');
+  assert.equal(doc.bloques[0].ventaArs, 33706665); // igual que la planilla LP 1208 (20.871 USD × 1.615)
+  assert.equal(doc.bloques[0].comisionArs, 6477765); assert.equal(doc.bloques[0].netoArs, 27228900);
+});
+
+test('LP: día sin divisa guardada usa el anterior y lo dice; sin ninguno pide escribirlo (no usa el billete de la factura)', () => {
+  const f = { numero: '0003-9', fecha: '2026-12-03', cliente: 'X', tc: 1645, items };
+  const anterior = lpDesdeFacturas([f], { divisas: [{ fecha: '2026-12-02', venta: 1615 }] });
+  assert.equal(anterior.doc.bloques[0].tc, 1615);
+  assert.match(anterior.avisos.join(), /Divisa BNA del 02\/12 \(no hay dato del 03\/12/);
+  const nada = lpDesdeFacturas([f]);
+  assert.equal(nada.doc.bloques[0].tc, 0); assert.equal(nada.doc.bloques[0].ventaArs, null);
+  assert.match(nada.avisos.join(), /Falta el dólar divisa BNA del 03\/12\/26/);
+  const mano = lpDesdeFacturas([f], { tcs: { '0003-9': 1617 } });
+  assert.equal(mano.doc.bloques[0].tc, 1617); assert.equal(mano.doc.bloques[0].tcFuente, 'manual');
 });
 
 test('producto sin precio de rendición avisa y no inventa', () => {
   const { avisos, doc } = lpDesdeFacturas([{ numero: '0003-2', tc: 1600, items: [{ codigo: 'POLIOL-NUEVO', nombre: 'Poliol nuevo', cantidad: 400, neto: 2000 }] }]);
-  assert.match(avisos[0], /Sin precio de rendición/);
+  assert.match(avisos.join(' '), /Sin precio de rendición/);
   assert.equal(doc.bloques[0].filas[0].neto, null);
 });
 
@@ -65,7 +82,7 @@ test('remito de 2 comprobantes del mismo cliente suma kilos y VPS = neto × dól
 test('LP: precios de rendición de la planilla (PF-426 a 3,00; 616 SPB a 4,00) y máximo 5 clientes', async () => {
   const { lpDesdeFacturas } = await import('../src/mastin-docs.mjs');
   const f = (n) => ({ numero: `0003-${n}`, cuit: `2000000000${n}`, tc: 1600, items: [{ codigo: 'PF-426', cantidad: 400, neto: 2000 }] });
-  const { doc, avisos } = lpDesdeFacturas([f(1)]);
+  const { doc, avisos } = lpDesdeFacturas([f(1)], { tcs: { '0003-1': 1600 } });
   assert.equal(doc.bloques[0].filas[0].neto, 1200);
   assert.deepEqual(avisos, []);
   assert.match(lpDesdeFacturas([1, 2, 3, 4, 5, 6].map(f)).avisos.join(), /hasta 5/);

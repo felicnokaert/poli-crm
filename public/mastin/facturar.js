@@ -200,13 +200,19 @@
         lp.armado = b; msg.textContent = ''; dibujarLp();
       }).catch(function () { boton.disabled = false; msg.className = 'msg error'; msg.textContent = 'Sin conexión.'; });
   }
+  // 9/12: el T.C. de la LP es el dólar DIVISA BNA del día de la factura (el de Contabilium es billete y no se usa).
+  function fuenteTc(blq) {
+    var fuente = blq.tcFuente === 'manual' ? 'Escrito a mano' + (blq.tcDivisa ? ' · ' + blq.tcDivisaTexto + ': ' + pesos(blq.tcDivisa) : '')
+      : blq.tcFuente === 'divisa' ? blq.tcDivisaTexto : 'Sin dólar divisa guardado del ' + blq.fecha + ': escribilo a mano';
+    return fuente + ' · Billete en Contabilium ' + (blq.tcFactura ? pesos(blq.tcFactura) : 'sin dato') + ' (no se usa)';
+  }
   var COLS = [['descrip', 'Descrip'], ['cant', 'Cant.'], ['precio', 'Precio vta'], ['importe', 'Importe vta'], ['pu', 'P.U. Liq.'], ['neto', 'Imp. neto'], ['tc', 'T.C.']];
   function vistaLp(b) {
     var d = b.doc;
     var caja = el('div', { class: 'lp' });
     d.bloques.forEach(function (blq, i) {
       var ctrl = (b.control.bloques[i] || { filas: [] }).filas;
-      var tc = el('input', { type: 'number', step: '0.01', inputmode: 'decimal', 'aria-label': 'Dólar de ' + blq.factura }); tc.value = String(blq.tc || '');
+      var tc = el('input', { type: 'number', step: '0.01', inputmode: 'decimal', 'aria-label': 'Dólar de ' + blq.factura }); tc.value = lp.tcs[blq.factura] != null ? String(lp.tcs[blq.factura]) : String(blq.tc || ''); tc.placeholder = 'Escribilo a mano';
       tc.addEventListener('change', function () { lp.tcs[blq.factura] = tc.value; });
       var filas = blq.filas.map(function (f) {
         var pu = el('input', { type: 'number', step: '0.01', inputmode: 'decimal', 'aria-label': 'P.U. Liq. ' + f.codigo }); pu.value = f.rendicion == null ? '' : String(f.rendicion);
@@ -219,7 +225,7 @@
       ]);
       caja.appendChild(el('div', { class: 'bloque' }, [
         el('b', { text: blq.cliente + ' · CUIT ' + (blq.cuit || '—') + ' · ' + blq.factura }),
-        el('label', {}, ['Dólar (t.c.) · en Contabilium ' + pesos(blq.tcFactura), tc]),
+        el('label', {}, ['Dólar divisa (t.c.)', tc, el('small', { class: 'muted', text: fuenteTc(blq) })]),
       ].concat(filas).concat([el('div', { class: 'scroll' }, [tabla])])));
     });
     var T = d.totales;

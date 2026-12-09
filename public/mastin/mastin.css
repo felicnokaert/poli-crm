@@ -67,3 +67,4 @@ table.control td.dif { color: #fff; background: var(--err); font-weight: 700; }
 .radios { display: flex; flex-wrap: wrap; gap: 12px; }
 .radios label { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
 .radios input { min-height: 0; width: 20px; height: 20px; }
+.bloque label small { font-weight: 400; }

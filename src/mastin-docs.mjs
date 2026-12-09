@@ -172,8 +172,34 @@ export function siguienteNumero(ultimo = '', punto = '0002') {
 }
 
 /**
+ * 9/12 (Felipe): las LP de MAS TIN van al dólar DIVISA vendedor del Banco Nación (al que le pagamos), no al billete
+ * (al que vendemos, que es el de la factura de Contabilium). divisas: filas del historial [{ fecha, venta }] (fuente
+ * BNA_DIVISA). Devuelve el del día de la factura o, si ese día no está guardado, el anterior guardado (hasta 10 días
+ * antes) avisándolo; null si no hay ninguno: nunca se inventa.
+ */
+export function divisaDelDia(fecha = '', divisas = []) {
+  const dia = String(fecha || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return null;
+  const limite = new Date(Date.parse(`${dia}T12:00:00Z`) - 10 * 86400000).toISOString().slice(0, 10);
+  const fila = (divisas || [])
+    .map((x) => ({ fecha: String(x?.fecha || '').slice(0, 10), rate: Number(x?.venta ?? x?.rate) }))
+    .filter((x) => x.rate > 0 && x.fecha <= dia && x.fecha >= limite)
+    .sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
+  return fila ? { rate: fila.rate, fecha: fila.fecha, exacto: fila.fecha === dia } : null;
+}
+
+/** «Divisa BNA del 03/12» (o «… del 02/12, el día anterior guardado»). */
+export function textoDivisa(d = null, diaFactura = '') {
+  if (!d) return '';
+  const corta = (iso) => { const m = String(iso).match(/^\d{4}-(\d{2})-(\d{2})/); return m ? `${m[2]}/${m[1]}` : ''; };
+  return d.exacto ? `Divisa BNA del ${corta(d.fecha)}` : `Divisa BNA del ${corta(d.fecha)} (no hay dato del ${corta(diaFactura)}: se usa el anterior guardado)`;
+}
+
+/**
  * LP: una o varias facturas 0003 rendidas a MAS TIN. Por renglón: venta (precio de la factura) − rendición = comisión.
- * facturas: [{ numero, fecha, cliente, cuit, tc, items }]. Totales en USD y en pesos (cada factura a su dólar).
+ * facturas: [{ numero, fecha, cliente, cuit, tc, items }]. Totales en USD y en pesos. T.C. de cada factura: el que se
+ * escribió a mano (opciones.tcs) o el dólar divisa BNA del día de la factura (opciones.divisas). El tc de la factura de
+ * Contabilium es billete: queda solo como referencia (tcFactura), no se usa.
  */
 export function lpDesdeFacturas(facturas = [], opciones = {}) {
   const precios = { ...RENDICION, ...(opciones.precios || {}) };
@@ -185,8 +211,12 @@ export function lpDesdeFacturas(facturas = [], opciones = {}) {
   const tcs = opciones.tcs || {};
   const pu = opciones.pu || {};
   for (const f of facturas || []) {
-    const tc = Number(tcs[f.numero]) > 0 ? Number(tcs[f.numero]) : Number(f.tc) || 0;
-    if (!tc) avisos.push(`La factura ${f.numero} no tiene dólar: no se pasa a pesos.`);
+    const divisa = divisaDelDia(f.fecha, opciones.divisas);
+    const manual = Number(tcs[f.numero]) > 0 ? Number(tcs[f.numero]) : 0;
+    const tc = manual || divisa?.rate || 0;
+    const tcFuente = manual ? 'manual' : divisa ? 'divisa' : '';
+    if (!tc) avisos.push(`Falta el dólar divisa BNA del ${fechaCorta(f.fecha) || 'día'} para la factura ${f.numero}: escribilo a mano (no se pasa a pesos).`);
+    else if (tcFuente === 'divisa' && !divisa.exacto) avisos.push(`Factura ${f.numero}: ${textoDivisa(divisa, f.fecha)}.`);
     const filas = renglonesFactura(f.items).map((r) => {
       const propio = Number(pu[`${f.numero}|${r.codigo}`]);
       const rend = propio > 0 ? propio : precios[r.codigo];
@@ -199,7 +229,7 @@ export function lpDesdeFacturas(facturas = [], opciones = {}) {
     const comision = r2(venta - neto);
     tot.ventaUsd += venta; tot.netoUsd += neto; tot.comisionUsd += comision;
     if (tc) { tot.ventaArs += venta * tc; tot.netoArs += neto * tc; tot.comisionArs += comision * tc; }
-    bloques.push({ factura: f.numero, fecha: fechaCorta(f.fecha), cliente: f.cliente, cuit: cuitTexto(f.cuit), tc, tcFactura: Number(f.tc) || 0, filas, venta, neto, comision, ventaArs: tc ? r2(venta * tc) : null, netoArs: tc ? r2(neto * tc) : null, comisionArs: tc ? r2(comision * tc) : null });
+    bloques.push({ factura: f.numero, fecha: fechaCorta(f.fecha), cliente: f.cliente, cuit: cuitTexto(f.cuit), tc, tcFuente, tcDivisa: divisa?.rate ?? null, tcDivisaFecha: divisa?.fecha || '', tcDivisaTexto: textoDivisa(divisa, f.fecha), tcFactura: Number(f.tc) || 0, filas, venta, neto, comision, ventaArs: tc ? r2(venta * tc) : null, netoArs: tc ? r2(neto * tc) : null, comisionArs: tc ? r2(comision * tc) : null });
   }
   const conIva = (n) => ({ sub: r2(n), iva: r2(n * 0.21), total: r2(n * 1.21) });
   return {
@@ -223,7 +253,8 @@ export function lpDesdeFacturas(facturas = [], opciones = {}) {
  * Control de la LP contra la factura y la lista de precios de rendición, como el bloque «CONTROL LP» (columnas N–V) de
  * la planilla de Juan Manuel: por producto Descrip · Cant. · Precio venta · Importe venta · P.U. Liq. · Importe neto ·
  * T.C., cada uno OK o DIF. Las cuentas de la factura salen de sus renglones (sin impuesto interno). P.U. Liq. se compara
- * con la lista (pestaña «Precios»); T.C., con el dólar de la factura en Contabilium.
+ * con la lista (pestaña «Precios»); T.C., con el dólar DIVISA BNA del día de la factura (9/12: antes contra el de la
+ * factura de Contabilium, que es billete y siempre daba DIF).
  */
 export function controlLp(doc = {}, facturas = [], lista = {}) {
   const porFactura = new Map((facturas || []).map((f) => [f.numero, f]));
@@ -241,11 +272,11 @@ export function controlLp(doc = {}, facturas = [], lista = {}) {
         importe: r && igual(r.neto, x.venta) ? 'OK' : 'DIF',
         pu: precioLista != null && igual(precioLista, x.rendicion) ? 'OK' : 'DIF',
         neto: x.neto != null && x.comision != null && igual(x.venta - x.comision - x.neto, 0) ? 'OK' : 'DIF',
-        tc: igual(b.tc, f.tc) ? 'OK' : 'DIF',
+        tc: b.tcDivisa != null && igual(b.tc, b.tcDivisa) ? 'OK' : 'DIF',
       };
       const notas = [];
       if (chk.pu === 'DIF') notas.push(precioLista == null ? `${x.codigo} no tiene precio de rendición en la lista` : `${x.codigo}: P.U. Liq. ${x.rendicion ?? '—'} y la lista dice ${precioLista}`);
-      if (chk.tc === 'DIF') notas.push(`T.C. ${b.tc} y la factura dice ${f.tc || '—'}`);
+      if (chk.tc === 'DIF') notas.push(b.tcDivisa == null ? `no hay dólar divisa BNA guardado del ${b.fecha || 'día'} para controlar el T.C. ${b.tc || '—'}` : `T.C. ${b.tc || '—'} y el dólar divisa BNA del ${fechaCorta(b.tcDivisaFecha)} es ${b.tcDivisa}`);
       return { codigo: x.codigo, descripcion: x.descripcion, ...chk, ok: Object.values(chk).every((v) => v === 'OK'), notas };
     });
     // Productos de la factura que no están en la LP (no debería pasar, pero la planilla lo controla).
@@ -261,7 +292,7 @@ export function listaRendicion(docs = {}, productosCfg = null) {
   return { ...RENDICION, ...rendicionDe(productosCfg), ...(docs?.lp?.precios || {}) };
 }
 
-/** LP lista para mostrar: documento + control OK/DIF. opciones: { numero, fecha, tcs, pu, lista }. */
+/** LP lista para mostrar: documento + control OK/DIF. opciones: { numero, fecha, tcs, pu, lista, divisas }. */
 export function armarLp(facturas = [], opciones = {}) {
   const lista = opciones.lista || RENDICION;
   const { doc, avisos } = lpDesdeFacturas(facturas, { ...opciones, precios: lista });

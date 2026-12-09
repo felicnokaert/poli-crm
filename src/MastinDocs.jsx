@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { adminFetch } from "./admin-api.mjs";
 import { MASTIN_BUCKET } from "./mastin-remitos.mjs";
+import { loadDivisas } from "./mastin-dolar.js";
 import { LP_MAX_CLIENTES, armarLp, estadoTalonario, facturasSinLp, listaRendicion, numeroFueraDeRango, pendientesDeRemito, remitoDesdeFacturas, remitoDesdePedido, renglonesFactura, siguienteNumero, talonarioDe, textoSistemas } from "./mastin-docs.mjs";
 import { fichaContabilium, insertarRemito, loadFacturasConItems, loadPedidos, loadRemitosHechos } from "./mastin-pedidos-data.js";
 
@@ -275,9 +276,11 @@ export function MastinLp({ supabase, docs = {}, productos = null, onCambio }) {
   const armar = async () => {
     setMsg("");
     const fichas = await Promise.all(sel.map((f) => fichaContabilium(supabase, { clienteId: f.cliente_id })));
-    setArmado({ numero: siguienteNumero(talonario.ultimo) || talonario.desde, fecha: hoyAR(), facturas: sel.map((f, i) => ({ ...f, cuit: fichas[i]?.cuit || "" })), tcs: {}, pu: {} });
+    // 9/12: el T.C. de la LP es el dólar DIVISA BNA del día de cada factura (historial guardado), no el billete de Contabilium.
+    const divisas = await loadDivisas(sel.map((f) => f.fecha));
+    setArmado({ numero: siguienteNumero(talonario.ultimo) || talonario.desde, fecha: hoyAR(), facturas: sel.map((f, i) => ({ ...f, cuit: fichas[i]?.cuit || "" })), tcs: {}, pu: {}, divisas });
   };
-  const resultado = useMemo(() => (armado ? armarLp(armado.facturas, { numero: armado.numero, fecha: armado.fecha, tcs: armado.tcs, pu: armado.pu, lista }) : null), [armado, lista]);
+  const resultado = useMemo(() => (armado ? armarLp(armado.facturas, { numero: armado.numero, fecha: armado.fecha, tcs: armado.tcs, pu: armado.pu, lista, divisas: armado.divisas }) : null), [armado, lista]);
   const avisoRango = armado ? numeroFueraDeRango(armado.numero, talonario) : "";
 
   const pdf = async () => {
@@ -344,9 +347,12 @@ export function MastinLp({ supabase, docs = {}, productos = null, onCambio }) {
           {resultado.doc.bloques.map((b) => (
             <div key={b.factura} className="mtd-lp-bloque">
               <p className="small"><strong>{b.cliente}</strong> · CUIT {b.cuit || "—"} · {b.factura} del {b.fecha}</p>
-              <label className="mtd-tc">Dólar (t.c.) de esta factura
-                <input type="number" inputMode="decimal" step="0.01" value={armado.tcs[b.factura] ?? b.tc ?? ""} onChange={(e) => setArmado((a) => ({ ...a, tcs: { ...a.tcs, [b.factura]: e.target.value } }))} />
-                <span className="muted small">En Contabilium: {b.tcFactura ? pesos(b.tcFactura) : "sin dato"}</span>
+              <label className="mtd-tc">Dólar divisa (t.c.) de esta factura
+                <input type="number" inputMode="decimal" step="0.01" value={armado.tcs[b.factura] ?? (b.tc || "")} placeholder="Escribilo a mano" onChange={(e) => setArmado((a) => ({ ...a, tcs: { ...a.tcs, [b.factura]: e.target.value } }))} />
+                <span className="muted small mtd-tc-fuente">
+                  {b.tcFuente === "manual" ? `Escrito a mano${b.tcDivisa != null ? ` · ${b.tcDivisaTexto}: ${pesos(b.tcDivisa)}` : ""}` : b.tcFuente === "divisa" ? b.tcDivisaTexto : `Sin dólar divisa guardado del ${b.fecha}: escribilo a mano`}
+                  {" · "}Billete en Contabilium: {b.tcFactura ? pesos(b.tcFactura) : "sin dato"} (no se usa)
+                </span>
               </label>
               {b.filas.map((x) => (
                 <div key={x.codigo} className="mtd-lp-fila">

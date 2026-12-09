@@ -50,7 +50,7 @@ test('docs-guardar: el talonario y la lista de precios los cambia solo un admini
 const fc1782 = { id: '9', numero: '0003-00001782', fecha: '2026-11-02', cliente: 'PABLO ANDRES VIVES', cuit: '20292247444', tc: 1560, items: [{ codigo: 'ISOPMTAM', nombre: 'ISO PM', cantidad: 250, neto: 1175 }, { codigo: 'SP-618', nombre: '618 SP', cantidad: 220, neto: 1210 }] };
 
 test('LP como la 1186: con P.U. 3,95 y t.c. 1.545,50 da los mismos números; el control marca DIF contra la lista (3,80)', () => {
-  const { doc, control } = armarLp([fc1782], { numero: '0002-00001186', tcs: { '0003-00001782': 1545.5 }, pu: { '0003-00001782|SP-618': 3.95 } });
+  const { doc, control } = armarLp([fc1782], { numero: '0002-00001186', tcs: { '0003-00001782': 1545.5 }, pu: { '0003-00001782|SP-618': 3.95 }, divisas: [{ fecha: '2026-11-02', venta: 1545.5 }] });
   const b = doc.bloques[0];
   const f618 = b.filas.find((x) => x.codigo === 'SP-618');
   assert.equal(f618.comision, 341); assert.equal(f618.neto, 869);
@@ -58,15 +58,21 @@ test('LP como la 1186: con P.U. 3,95 y t.c. 1.545,50 da los mismos números; el 
   const c618 = control.bloques[0].filas.find((x) => x.codigo === 'SP-618');
   assert.equal(c618.pu, 'DIF'); // como la planilla: 3,95 contra 3,80 de «Precios»
   assert.equal(c618.cant, 'OK'); assert.equal(c618.precio, 'OK'); assert.equal(c618.importe, 'OK'); assert.equal(c618.neto, 'OK');
-  assert.equal(c618.tc, 'DIF'); // la planilla usa el dólar divisa (1.545,50); Contabilium dice 1.560
+  assert.equal(c618.tc, 'OK'); // 9/12: se controla contra el dólar divisa BNA del día (1.545,50), no contra Contabilium (1.560, billete)
   const iso = control.bloques[0].filas.find((x) => x.codigo === 'ISOPMTAM');
   assert.equal(iso.pu, 'OK');
   assert.equal(control.ok, false);
 });
 
-test('LP con los valores de la lista y el dólar de la factura: todo OK', () => {
-  const { control } = armarLp([fc1782]);
+test('LP con los valores de la lista y el dólar divisa del día: todo OK', () => {
+  const { control, doc } = armarLp([fc1782], { divisas: [{ fecha: '2026-11-02', venta: 1545.5 }] });
+  assert.equal(doc.bloques[0].tc, 1545.5);
   assert.equal(control.ok, true);
+  const sinDivisa = armarLp([fc1782]).control; // sin divisa guardada el T.C. no se puede controlar: DIF y lo dice
+  assert.equal(sinDivisa.bloques[0].filas[0].tc, 'DIF');
+  assert.match(sinDivisa.difs.join(), /no hay dólar divisa BNA guardado/);
+  const tcDistinto = armarLp([fc1782], { divisas: [{ fecha: '2026-11-02', venta: 1545.5 }], tcs: { '0003-00001782': 1560 } }).control;
+  assert.match(tcDistinto.difs.join(), /T\.C\. 1560 y el dólar divisa BNA del 02\/11\/26 es 1545\.5/);
   assert.equal(controlLp({ bloques: [] }, []).ok, true);
 });
 
@@ -160,6 +166,7 @@ test('link de Nicolás: LP sin LP previas, control y PDF guardado (registra la L
     if (u.includes('contabilium_comprobantes')) return { ok: true, json: async () => [{ id: 9, numero: '0003-00001782', fecha: '2026-11-02', cliente: 'PABLO ANDRES VIVES', cliente_id: 5, tc: 1560 }, { id: 8, numero: '0003-00001780', fecha: '2026-11-01', cliente: 'YA EN LP', cliente_id: 6, tc: 1560 }] };
     if (u.includes('contabilium_items')) return { ok: true, json: async () => fc1782.items.map((it) => ({ ...it, comprobante_id: 9 })) };
     if (u.includes('contabilium_clientes')) return { ok: true, json: async () => [{ id: 5, cuit: '20292247444' }] };
+    if (u.includes('tipo_cambio') && u.includes('fuente=eq.BNA_DIVISA')) return { ok: true, json: async () => [{ fecha: '2026-11-02', compra: '1530', venta: '1545.5' }] };
     return { ok: true, json: async () => [] };
   };
   const env = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k' };
@@ -173,6 +180,9 @@ test('link de Nicolás: LP sin LP previas, control y PDF guardado (registra la L
   await mastinPublicHandler({ method: 'POST', query: { mastin: 'lp-armar' }, headers: { 'x-mastin-key': clave }, body: { facturas: ['9'], numero: '0002-00001211', pu: { '0003-00001782|SP-618': 3.95 } } }, armar, env, http, () => Date.parse('2026-11-05T12:00:00Z'));
   assert.equal(armar.code, 200);
   assert.equal(armar.body.control.bloques[0].filas.find((x) => x.codigo === 'SP-618').pu, 'DIF');
+  assert.equal(armar.body.doc.bloques[0].tc, 1545.5); // 9/12: dólar divisa BNA del 02/11, no el 1.560 de Contabilium
+  assert.equal(armar.body.doc.bloques[0].tcDivisaTexto, 'Divisa BNA del 02/11');
+  assert.equal(armar.body.control.bloques[0].filas.find((x) => x.codigo === 'SP-618').tc, 'OK');
   const pdf = respuesta();
   await mastinPublicHandler({ method: 'POST', query: { mastin: 'lp-pdf' }, headers: { 'x-mastin-key': clave }, body: { facturas: ['9'], numero: '0002-00001211', guardar: true } }, pdf, env, http, () => Date.parse('2026-11-05T12:00:00Z'));
   assert.equal(pdf.code, 200);

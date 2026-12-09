@@ -7,6 +7,32 @@ import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { MASTIN_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { MastinFacturas, MastinPedidos } from "./MastinPedidos.jsx";
 import { loadMastinConfig } from "./mastin-pedidos-data.js";
+import { loadDolaresHoy } from "./mastin-dolar.js";
+
+const pesosTc = (n) => `$ ${Number(n).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const diaCorto = (f) => { const iso = String(f || "").match(/^\d{4}-(\d{2})-(\d{2})/); if (iso) return `${iso[2]}/${iso[1]}`; const ar = String(f || "").match(/^(\d{1,2})\/(\d{1,2})/); return ar ? `${ar[1].padStart(2, "0")}/${ar[2].padStart(2, "0")}` : ""; };
+
+// 9/12 (Felipe): arriba del módulo, el dólar DIVISA BNA de hoy (el de las LP: es al que pagamos a MAS TIN) y, chico, el
+// billete (al que vendemos). Se renueva cada 15 minutos; si el BNA no responde, el último guardado y lo dice.
+export function DolarMastin() {
+  const [dolar, setDolar] = useState(null);
+  useEffect(() => {
+    let vivo = true;
+    const leer = () => loadDolaresHoy().then((d) => { if (vivo) setDolar(d); }).catch(() => {});
+    leer();
+    const id = setInterval(leer, 15 * 60 * 1000);
+    return () => { vivo = false; clearInterval(id); };
+  }, []);
+  if (!dolar) return null;
+  const { divisa, billete } = dolar;
+  const nota = (d) => (d?.guardado ? ` (guardado el ${diaCorto(d.fecha)})` : d?.fecha ? ` · ${diaCorto(d.fecha)}` : "");
+  return (
+    <div className="mastin-dolar" role="status" title="Banco Nación, vendedor. Las LP y cuentas de venta de MAS TIN van al dólar divisa; vendemos al billete.">
+      <span className="mastin-dolar-divisa">Dólar divisa BNA hoy <strong>{divisa ? pesosTc(divisa.rate) : "sin dato"}</strong><span className="muted small">{nota(divisa)}</span></span>
+      <span className="muted small mastin-dolar-billete">Billete {billete ? pesosTc(billete.rate) : "sin dato"}{nota(billete)}</span>
+    </div>
+  );
+}
 
 const MastinRemitos = lazy(() => import("./MastinRemitos.jsx"));
 const LinkMastin = lazy(() => import("./MastinRemitos.jsx").then((m) => ({ default: m.LinkMastin })));
@@ -27,6 +53,7 @@ export default function Mastin({ supabase = null, email = "", esAdmin = false, a
   const cargando = <p className="muted">Cargando…</p>;
   return (
     <section className="mastin-mod" aria-label="MAS TIN">
+      <DolarMastin />
       <Suspense fallback={null}><TalonarioAviso docs={config.docs} /></Suspense>
       {tabs.length > 1 && (
         <div className="segmented mastin-tabs" role="tablist" aria-label="MAS TIN">

@@ -50,7 +50,12 @@ test("remito: uno por pedido (con su factura) y la factura sin pedido aparte", a
   assert.match(armado.textContent, /Para imprimir sobre el talonario/);
 });
 
-test("LP: control OK/DIF contra la factura y 770 IM sin precio de rendición avisa", async () => {
+test("LP: control OK/DIF contra la factura y 770 IM sin precio de rendición avisa", async (t) => {
+  // 9/12: el T.C. sale del dólar divisa BNA guardado (/api/dolar?tipo=divisa&desde&hasta), no del de Contabilium.
+  const pedidos = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (url) => { pedidos.push(String(url)); return { ok: true, json: async () => ({ rates: [{ fecha: "2026-12-03", venta: 1615 }] }) }; };
+  t.after(() => { globalThis.fetch = original; });
   const { MastinLp } = await loadJsxModule("src/MastinDocs.jsx");
   const view = render(React.createElement(MastinLp, { supabase: fake(), docs: { lp: { ultimo: "0002-00001210" }, lps: [] } }));
   await waitFor(() => assert.ok(view.container.querySelector(".mtd-fila")));
@@ -65,4 +70,9 @@ test("LP: control OK/DIF contra la factura y 770 IM sin precio de rendición avi
   // 618 a 3,80 de la lista: OK en P.U. Liq.
   const fila618 = [...view.container.querySelectorAll(".mtd-control-tabla tbody tr")].find((tr) => /SP-618/.test(tr.textContent));
   assert.ok(!/DIF/.test(fila618.textContent));
+  assert.ok(pedidos.some((u) => /tipo=divisa&desde=2026-11-24&hasta=2026-12-05/.test(u)));
+  const tc = view.container.querySelector(".mtd-tc input");
+  assert.equal(tc.value, "1615"); // divisa del 03/12 (el 04/12 no está guardado): nunca el 1.645 de la factura
+  assert.match(view.container.querySelector(".mtd-tc-fuente").textContent, /Divisa BNA del 03\/12 \(no hay dato del 04\/12/);
+  assert.match(view.container.querySelector(".mtd-tc-fuente").textContent, /Billete en Contabilium: \$ 1\.645,00 \(no se usa\)/);
 });

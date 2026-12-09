@@ -6419,6 +6419,12 @@ select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 /* 9/12 (tarde): MAS TIN → remito por pedido, LP con control, talonarios, productos, expreso y calendario. */
 .mastin-mod { display: grid; gap: 12px; min-width: 0; }
 .mastin-tabs { flex-wrap: wrap; }
+/* 9/12: dólar divisa BNA (LP de MAS TIN) arriba del módulo, el billete chico al lado. */
+.mastin-dolar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-bg-soft); min-width: 0; }
+.mastin-dolar-divisa { font-size: var(--fs-sm); color: var(--color-text-dark); }
+.mastin-dolar-divisa strong { font-size: var(--fs-base); font-variant-numeric: tabular-nums; }
+.mastin-dolar-billete { font-variant-numeric: tabular-nums; }
+.mtd-tc-fuente { display: block; }
 .mtd-aviso { margin: 0; }
 .mtd-talonarios { border: 1px solid var(--color-border); border-radius: 12px; padding: 10px 12px; display: grid; gap: 10px; min-width: 0; }
 .mtd-talonarios > summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }

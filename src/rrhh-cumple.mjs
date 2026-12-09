@@ -1,7 +1,8 @@
 // 9/12 (Felipe): el cumpleaños es un beneficio: cada persona tiene el día libre. Reglas (Felipe, 9/12 mañana):
 // - Cae de LUNES A VIERNES que se trabaja → ese día queda solo como «Día de cumpleaños» (libre).
 // - Cae SÁBADO, DOMINGO o FERIADO → ese año no hay día libre (el sábado es hábil para vacaciones, pero no se trabaja).
-// - Cae en un día que la empresa no trabaja (puente o día cerrado, opciones.cerrados) → pasa al próximo día que se trabaja.
+// - Cae en DÍA PUENTE o en un día que la empresa no trabaja (opciones.cerrados) → igual que sábado o feriado: ese año
+//   no hay día libre (Felipe 9/12 tarde: «si cae puente es lo mismo que sábado, domingo o feriado»).
 // - Está de VACACIONES ese día → se le suma: pasa al primer día que se trabaja después de las vacaciones.
 // - RRHH puede cambiar el día de ese año (trabajó el día y se lo toma otro): se guarda por legajo y año en
 //   talles.cumpleLibre = { "2026": "2026-03-12" }. La fecha de nacimiento no se toca.
@@ -39,6 +40,7 @@ export function diaManual(legajo = {}, anio) {
  */
 export function diaLibreCumple(legajo = {}, anio, feriados = new Set(), opciones = {}) {
   const fer = feriadosSet(feriados);
+  const puentes = new Set(Array.isArray(feriados) ? feriados.filter((f) => /puente|empresa/i.test(String(f?.tipo || ''))).map((f) => isoDate(f.fecha)) : []);
   const cerrados = opciones.cerrados instanceof Set ? opciones.cerrados : new Set(opciones.cerrados || []);
   const vacaciones = (opciones.vacaciones || []).filter((v) => ISO.test(String(v?.desde || '')) && ISO.test(String(v?.hasta || '')));
   const cumple = cumpleDelAnio(legajo?.fecha_nacimiento, anio);
@@ -47,17 +49,18 @@ export function diaLibreCumple(legajo = {}, anio, feriados = new Set(), opciones
   const wd = weekday(cumple);
   const esHabil = wd >= 1 && wd <= 5 && habil(cumple, fer);
   if (manual) return { anio: Number(anio), cumple, habil: esHabil, dia: manual, manual: true, motivo: manual === cumple ? 'El día del cumpleaños' : 'Día cambiado por RRHH' };
-  if (!esHabil) {
-    const motivoNo = wd === 0 ? 'cae domingo' : wd === 6 ? 'cae sábado' : 'cae feriado';
+  const noSeTrabaja = puentes.has(cumple) || cerrados.has(cumple);
+  if (!esHabil || noSeTrabaja) {
+    const motivoNo = wd === 0 ? 'cae domingo' : wd === 6 ? 'cae sábado' : !esHabil ? 'cae feriado' : puentes.has(cumple) ? 'cae día puente' : 'cae un día que la empresa no trabaja';
     return { anio: Number(anio), cumple, habil: false, dia: '', manual: false, motivo: `Sin día libre: el cumpleaños ${motivoNo}` };
   }
-  // Se mueve si ese día no se trabaja (puente o cierre) o si está de vacaciones.
+  // Se mueve solo si está de vacaciones (al primer día que se trabaja después).
   const deVacaciones = (d) => vacaciones.some((v) => v.desde <= d && d <= v.hasta);
   const seTrabaja = (d) => { const w = weekday(d); return w >= 1 && w <= 5 && habil(d, fer) && !cerrados.has(d); };
   let dia = cumple;
   let porque = '';
   for (let i = 0; i < 90 && (!seTrabaja(dia) || deVacaciones(dia)); i += 1) {
-    if (!porque) porque = deVacaciones(dia) ? 'está de vacaciones' : 'ese día no se trabaja';
+    if (!porque) porque = 'está de vacaciones';
     dia = sumarDia(dia);
   }
   if (dia !== cumple) return { anio: Number(anio), cumple, habil: true, dia, manual: false, movido: true, motivo: `Pasa al día siguiente que se trabaja: el día del cumpleaños ${porque}` };

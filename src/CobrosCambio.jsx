@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { CRITERIOS_CAMBIO, TOLERANCIA_USD, arToday, diferenciaCambio, parseMonto, sumarDias, tcEnFecha, textoDiferenciaCambio } from "./cobros-logic.mjs";
 import { chequesParaCambio, facturasUsdDe, guardarCriterio, tiposDeCambio } from "./cobros-data.mjs";
 import { Aviso, Copiar, SinBase, ars, dia, usd, useCobros, useLoad } from "./CobrosParts.jsx";
-import { FILTRO_TIPO_CHEQUE, filtrarPorTipoCheque, formatoCheque } from "./cheque-format.mjs";
+import { FILTRO_TIPO_CHEQUE, filtrarPorTipoCheque, formatoCheque, quienDelCheque } from "./cheque-format.mjs";
 
 // Cobros → Diferencia de cambio (03/12, administración): los cheques y e-cheqs largos se acreditan 24-48 h (o semanas)
 // después del pago; si el dólar se movió, se propone una nota de débito (el cliente quedó debiendo) o de crédito (pagó de más)
@@ -88,7 +88,7 @@ export default function CobrosCambio({ client }) {
                   <div><span className="recibos-importe">{ars(c.importe)}</span><span className="muted small"> · {formatoCheque(c, c.pago?.tipo)} · pagó {dia(c.pago?.fecha_operacion)} · cobro {dia(c.fecha_pago)}{dias != null ? ` (${dias} días)` : ""}</span></div>
                   <div className="recibos-pago-chips">{c.pago?.unidad?.codigo && <span className="purchasing-chip">{c.pago.unidad.codigo}</span>}{c.pago?.cliente?.criterio_cambio && <span className="purchasing-chip">{CRITERIOS_CAMBIO.find(([k]) => k === c.pago.cliente.criterio_cambio)?.[1].split(" (")[0]}</span>}</div>
                 </header>
-                <p className="recibos-pago-quien"><b>{c.pago?.cliente?.razon_social || c.pago?.cliente_texto || "—"}</b></p>
+                <p className="recibos-pago-quien">{(() => { const q = quienDelCheque(c.pago, c.librador_nombre); return <><b className={q.sinCliente ? "muted" : ""}>{q.texto}</b>{q.librador ? <span className="muted small"> · librador {q.librador}</span> : null}</>; })()}</p>
                 <div className="recibos-botones"><button type="button" className={open ? "secondary" : "primary"} onClick={() => setAbierto(open ? "" : c.id)}>{open ? "Cerrar" : "Calcular diferencia"}</button></div>
                 {open && <Calculo key={`${c.id}|${(tcs.data || []).length}`} db={db} cheque={c} tcs={tcs.data || []} sinMigracion={datos.data?.sinMigracion} user={user} onSaved={datos.reload} />}
               </article>

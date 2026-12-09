@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { OfflineNotice } from './StateNotice.jsx';
-import { Banknote, CheckCircle2, ClipboardCopy, Pencil, MessageCircle, Minus, PackageCheck, Plus, RefreshCw, Send, Trash2, X } from 'lucide-react';
+import { Banknote, CheckCircle2, Wallet, ClipboardCopy, Pencil, MessageCircle, Minus, PackageCheck, Plus, RefreshCw, Send, Trash2, X } from 'lucide-react';
 import { ClientPicker } from './QuoteBuilder.jsx';
 import QtyInput from './QtyInput.jsx';
 import { FrenoAviso } from './CobranzaReclamos.jsx';
@@ -14,9 +14,15 @@ import {
   presupuestoText, removeFromCart, resolveCart, setQuantity, suggestedCobro,
   DEFAULT_CONDICION, canEdit, cartFromOrder, cobroRegistrado, condicionLabel, condicionesPago, orderCondicion, resendNote, resendPatch, withCondicion,
 } from './mostrador.mjs';
-import { RESINPLAST_CATEGORIES, categoryTitle, packHint, resinplastCategory, suggestComplements } from './resinplast-rules.mjs';
+import { RESINPLAST_CATEGORIES, categoryTitle, packHint, resinplastCategory } from './resinplast-rules.mjs';
+import { recommendFor } from './quote-recommend.mjs';
+import { loadBoughtTogether } from './quote-client.mjs';
+import { searchVariants } from './quote-catalog.js';
+import { normCode } from './quote-stock.mjs';
+import Recommended from './Recommended.jsx';
 import { loadMemory } from './contact-memory-data.js';
 import ProductCombobox from './ProductCombobox.jsx';
+import MostradorCaja from './MostradorCaja.jsx';
 import { topOptions } from './combobox-nav.mjs';
 import { createOrder, filterItems, insertCajaMovement, listOrders, loadCajas, loadFamily, loadLists, loadPaymentPolicies, loadPrices, updateOrder } from './mostrador-store.js';
 
@@ -119,7 +125,10 @@ export default function Mostrador({ supabase = null, clients = [], sellerName = 
             return <button key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? 'selected' : ''} onClick={() => setView(id)}>{label}{badge ? <span className="mostrador-badge">{badge}</span> : null}</button>;
           })}
         </div>
-        <button type="button" className="secondary" onClick={refresh}><RefreshCw size={15}/> Actualizar</button>
+        <div className="mostrador-head-actions">
+          <button type="button" className={view === 'caja' ? 'primary' : 'secondary'} onClick={() => { setView('caja'); setTimeout(() => document.getElementById('mostrador-caja-dia')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }), 60); }}><Wallet size={15}/> Abrir / cerrar caja</button>
+          <button type="button" className="secondary" onClick={refresh}><RefreshCw size={15}/> Actualizar</button>
+        </div>
       </div>
       {tableMissing && <p className="form-notice">Falta activar Mostrador en la base: ya podés armar presupuestos, pero «Mandar al depósito» se habilita cuando Felipe apruebe la tabla de pedidos.</p>}
       {notice && <p className="form-warning" role="alert">{notice}</p>}
@@ -130,7 +139,7 @@ export default function Mostrador({ supabase = null, clients = [], sellerName = 
         onResent={() => { setEditing(null); setView('pedidos'); }} onError={setNotice}/>}
       {view === 'pedidos' && <MyOrders orders={orders} email={email} rate={rate} cajas={cajas} who={who} condiciones={condiciones} onSave={save} onCobro={saveCobro}
         onEdit={(order) => { setEditing(order); setView('vender'); setNotice(''); window.scrollTo?.({ top: 0, behavior: 'smooth' }); }}/>}
-      {view === 'caja' && <CajaView orders={orders} cajas={cajas}/>}
+      {view === 'caja' && <><MostradorCaja supabase={supabase}/><CajaView orders={orders} cajas={cajas}/></>}
     </div>
   );
 }
@@ -220,19 +229,40 @@ function SellView({ supabase, clients, lists, rate, stock, who, tableMissing, co
   const totals = useMemo(() => cartTotals(priced, rate), [priced, rate]);
   const lines = useMemo(() => orderLines(priced), [priced]);
   const quoteText = presupuestoText({ client, lines, rate, seller: who, deposito: MOSTRADOR_DEPOSITO, linea, mode: resolved.mode, falta: resolved.falta, ahorro: resolved.ahorro, nota });
-  const complements = useMemo(() => suggestComplements(cart), [cart]);
+  // 9/12: «Recomendado» (lo mismo que Presupuestos): la ficha técnica (catalizador, acelerador, resina para la fibra…)
+  // y lo que se suele llevar con estos productos, con la cantidad calculada.
+  const [together, setTogether] = useState([]);
+  const cartCodes = cart.map((line) => line.sku).filter(Boolean).join('|');
+  useEffect(() => {
+    if (!supabase || !cartCodes) { setTogether([]); return undefined; }
+    let alive = true;
+    const timer = setTimeout(async () => {
+      try { const rows = await loadBoughtTogether(supabase, cartCodes.split('|')); if (alive) setTogether(rows); } catch { if (alive) setTogether([]); }
+    }, 600);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [supabase, cartCodes]);
+  const recommended = useMemo(() => recommendFor(cart.map((line) => ({ sku: line.sku, quantity: line.quantity })), together), [cart, together]);
 
   const add = (item, quantity = 1) => setCart((current) => addToCart(current, { ...item, rows: prices.get(item.variant_id) || [] }, quantity));
-  const addComplement = async (suggestion) => {
-    const item = catalog.items.find((entry) => String(entry.sku).toUpperCase() === suggestion.sku);
-    if (!item) { onError(`No encontré ${suggestion.name} (${suggestion.sku}) en el catálogo: buscalo a mano.`); return; }
+  const addRecommended = async (suggestion, quantity) => {
+    let item = catalog.items.find((entry) => normCode(entry.sku) === normCode(suggestion.sku));
+    if (!item) {
+      // Puede ser de otra familia: se busca en todo el catálogo.
+      try {
+        const found = await searchVariants(supabase, suggestion.sku);
+        const exact = found.find((row) => normCode(row.sku) === normCode(suggestion.sku));
+        if (exact) item = { key: exact.id, variant_id: exact.id, sku: exact.sku || '', name: exact.name || suggestion.name, unit: exact.unit || '', family: exact.family || '' };
+      } catch { /* sigue abajo */ }
+    }
+    if (!item) { onError(`No encontré ${suggestion.name} (${suggestion.sku}) en el catálogo: buscalo a mano.`); return false; }
     let rows = prices.get(item.variant_id);
     if (!rows) {
       const found = await loadPrices(supabase, [item], lists);
       setPrices((current) => new Map([...current, ...found]));
       rows = found.get(item.variant_id) || [];
     }
-    setCart((current) => addToCart(current, { ...item, rows }, suggestion.quantity));
+    setCart((current) => addToCart(current, { ...item, rows }, quantity));
+    return true;
   };
   const onCopy = async () => { const ok = await copyText(quoteText); setCopied(ok); if (!ok) onError('No se pudo copiar: seleccioná el texto a mano.'); setTimeout(() => setCopied(false), 1800); };
   const condicionPick = { condicion, label: condicionLabel(condicion, condiciones), efectivo };
@@ -324,17 +354,7 @@ function SellView({ supabase, clients, lists, rate, stock, who, tableMissing, co
             })}
           </ul>
         )}
-        {complements.length ? (
-          <div className="mostrador-complements">
-            <strong className="small">Para la resina (cotizador Resinplast)</strong>
-            {complements.map((item) => (
-              <div key={item.sku} className="mostrador-complement">
-                <span className="small">{item.name}: aprox. {String(item.quantity).replace('.', ',')} {item.unit} <span className="muted">({item.why})</span></span>
-                <button type="button" className="secondary" onClick={() => addComplement(item)}><Plus size={14}/> Sumar</button>
-              </div>
-            ))}
-          </div>
-        ) : null}
+        <Recommended items={recommended} onAdd={addRecommended}/>
         <div className="mostrador-total">
           <span>Neto {usd(totals.net)} + IVA {usd(totals.vat)}</span>
           <strong>{usd(totals.gross)}</strong>

@@ -88,15 +88,21 @@ export const STOCK_TABS = [t('hoja', 'Productos', null), t('clasificar', 'Clasif
 export const RECIBOS_TABS = COBROS_TABS.map(([id, label]) => t(id, label)); // 03/12: todo PoliRecibos (src/cobros-logic.mjs)
 // 05/12 (testeo, Felipe): de 19 pestañas sueltas a 2 grupos. «Cobros» = lo del día; «Cuentas» = clientes, números,
 // controles y configuración. Los rótulos de permiso NO cambian (siguen saliendo de COBROS_TABS): solo se ordenan.
+// 9/12 (Felipe: «8 o 10 pestañas, ¿cómo vas a tener ganas de trabajar?»): tres grupos chicos. «Del día» = lo que se usa
+// todos los días (5); «Cajas» = la plata en cada caja; «Control y ajustes» = lo que casi nadie toca.
 export const COBROS_GROUPS = [
-  { key: 'cobros', label: 'Cobros', ids: ['hoy', 'bandeja', 'pagos', 'cobranzas', 'recibos', 'cheques', 'cajas', 'salidas', 'cierre', 'planilla', 'terceros', 'cambio'] },
-  { key: 'cuentas', label: 'Cuentas', ids: ['resumen', 'conciliacion', 'diario', 'cuentas', 'enlaces', 'entrenamiento', 'diagnostico'] },
+  { key: 'cobros', label: 'Del día', ids: ['hoy', 'bandeja', 'cobranzas', 'recibos', 'cheques'] },
+  { key: 'cajas', label: 'Cajas', ids: ['cajas', 'salidas', 'cierre', 'planilla', 'terceros', 'cambio'] },
+  { key: 'cuentas', label: 'Control y ajustes', ids: ['pagos', 'resumen', 'conciliacion', 'diario', 'cuentas', 'enlaces', 'entrenamiento', 'diagnostico'] },
 ];
 // 4/12 (Felipe: «Compras súper inteligente»): Órdenes siempre (es la pantalla); Proveedores, Comparar y Buscar nuevos
 // son permisos (compras.proveedores, compras.comparar-proveedores, compras.buscar-proveedores-nuevos).
 // 7/12: «Qué comprar» (MRP: pronóstico, Producción, stock, lo pedido y el plazo real de cada proveedor; src/PurchaseNeeds.jsx).
 // 7/12: «Importación» (la planilla de solicitudes de importación de Juan, que se completa sola; src/PurchaseImport.jsx).
 export const COMPRAS_TABS = [t('ordenes', 'Órdenes', null), t('necesidades', 'Qué comprar'), t('importacion', 'Importación'), t('proveedores', 'Proveedores'), t('comparar', 'Comparar', 'Comparar', 'comparar-proveedores'), t('buscar', 'Buscar nuevos', 'Buscar nuevos', 'buscar-proveedores-nuevos')];
+// 9/12 (Felipe: «Catálogo era la lista para imprimir y pasar a los clientes, no lo veo más»): Presupuestos suma la
+// pestaña «Catálogo para clientes» (src/ClientCatalog.jsx). «Mis presupuestos» no es permiso (siempre se ve).
+export const QUOTER_TABS = [t('presupuestos', 'Mis presupuestos', null), t('catalogo', 'Catálogo para clientes')];
 export const GASTOS_TABS = [t('lista', 'Gastos'), t('tablero', 'Tablero'), t('categorias', 'Categorías')];
 export const ACADEMY_TABS = [t('products', 'Productos'), t('sell', 'Cómo vender'), t('competition', 'Competencia'), t('team', 'Equipo'), t('practice', 'Práctica'), t('mercadolibre', 'Mercado Libre'), t('metricas', 'Métricas del negocio'), t('technical', 'Fichas técnicas')];
 export const RRHH_TABS = [t('personas', 'Personas'), t('organigrama', 'Organigrama'), t('vacaciones', 'Vacaciones'), t('licencias', 'Licencias'), t('indumentaria', 'Indumentaria'), t('sueldos', 'Sueldos y horas'), t('fichero', 'Fichero')];
@@ -104,10 +110,10 @@ export const RRHH_TABS = [t('personas', 'Personas'), t('organigrama', 'Organigra
 // (permiso rrhh.fichero, oculto de fábrica: ni los lectores de RRHH lo ven solos).
 // 04/12: «Stock de kits» (idea de Felipe) arranca oculto (OPT_IN): lo ve Felipe y él lo habilita (Diego, Gerencia).
 // 07/12: Producción (carrozados de Imperpur y aplicación de espuma; src/Produccion.jsx).
-export const PRODUCCION_TABS = [t('tablero', 'Tablero'), t('nuevo', 'Nuevo trabajo'), t('plan', 'Plan'), t('politicas', 'Políticas y ajustes', 'Políticas y ajustes', 'politicas'), t('numeros', 'Números')];
+export const PRODUCCION_TABS = [t('tablero', 'Tablero'), t('plan', 'Plan'), t('politicas', 'Políticas y ajustes', 'Políticas y ajustes', 'politicas'), t('numeros', 'Números')];
 // 7/12 (Felipe): módulo MAS TIN (sistemas de Poliocho que despacha MAS TIN): pedidos del comercial, facturas 0003 con
 // su vendedor y los remitos con el link de Abigail (antes Entregas → MAS TIN).
-export const MASTIN_TABS = [t('pedidos', 'Pedidos'), t('facturas', 'Facturas 0003'), t('remitos', 'Remitos y MAS TIN')];
+export const MASTIN_TABS = [t('pedidos', 'Pedidos'), t('facturas', 'Facturas 0003'), t('remitos', 'Remitos y MAS TIN'), t('lp', 'Liquidación (LP)'), t('calendario', 'Calendario')];
 export const DOSIF_TABS = [t('cargar', 'Cargar'), t('kits', 'Kits'), t('registros', 'Registros'), t('resumen', 'Resumen'), t('stock', 'Stock de kits')];
 export const CONTEO_TABS = [t('contar', 'Contar', null), t('admin', 'Administración')];
 

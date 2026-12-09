@@ -219,8 +219,7 @@ test('Productos (canales): stock contado total, Villa Domínico y Mar del Plata,
   assert.equal(map.get('MIX').total, null, 'unidades distintas no se suman');
   assert.ok(!map.has('NADA'));
   const hub = code('src/ProductHub.jsx');
-  assert.match(hub, /Stock total/);
-  assert.match(hub, /Villa Domínico/);
-  assert.match(hub, /Mar del Plata/);
+  // 9/12 (Felipe): Productos ya no muestra stock (lo ve Diego en Stock); la lectura del conteo queda para otras pantallas.
+  assert.doesNotMatch(hub, /Stock total|ConteoStrip/);
   assert.match(code('src/product-hub-data.js'), /kv_store/, 'lee la app de conteo, no Contabilium');
 });

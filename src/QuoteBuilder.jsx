@@ -1,4 +1,6 @@
 import { moveActive } from "./combobox-nav.mjs";
+import { ClientCatalog } from "./ClientCatalog.jsx";
+import { QUOTER_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { CountPhotoButton, StockPhotoButton } from "./StockPhotoTools.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { Copy, Mail, MessageCircle, Plus, Printer, Search, Trash2, X } from "lucide-react";
@@ -19,6 +21,8 @@ import { createOrder, findOrderFromQuote } from "./mostrador-store.js";
 import { loadLineData, searchVariants } from "./quote-catalog.js";
 import { ObraQuote } from "./ObraQuote.jsx";
 import { isObraQuote } from "./obra-quote.mjs";
+import Recommended from "./Recommended.jsx";
+import { recommendFor } from "./quote-recommend.mjs";
 
 export { loadLineData, searchVariants };
 
@@ -28,8 +32,11 @@ export { loadLineData, searchVariants };
 const today = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
 const plain = (value) => String(value || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function QuoteBuilder({ supabase, userId = "", clients = [], initialClient = null, sellerName = "", onQuoted = null, onFollowUp = null, onCloseFollowUp = null, isAdmin = false, who = "", onOpenClient = null, canMostrador = false, onOpenMostrador = null, photo = null }) {
-  const [screen, setScreen] = useState("historial"); // 01/12 (Felipe): la pantalla principal es el historial
+export function QuoteBuilder({ supabase, userId = "", clients = [], initialClient = null, sellerName = "", onQuoted = null, onFollowUp = null, onCloseFollowUp = null, isAdmin = false, who = "", onOpenClient = null, canMostrador = false, onOpenMostrador = null, photo = null, allowsTab = null }) {
+  const [screen, setScreen] = useState("historial");
+  // 9/12: pestañas de Presupuestos (Mis presupuestos · Catálogo para clientes), desde src/screen-tabs.mjs.
+  const quoterTabs = visibleTabs(QUOTER_TABS, allowsTab);
+  const [quoterTab, setQuoterTab] = useState("presupuestos"); // 01/12 (Felipe): la pantalla principal es el historial
   const [obraEntry, setObraEntry] = useState(null); // 7/12: presupuesto de obra abierto (null = nuevo)
   const [saved, setSaved] = useState(null); // { id, number, status, cbCompany, cbNumber }
   const [cbInput, setCbInput] = useState("");
@@ -119,6 +126,8 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
   const frozen = lines.some((line) => line.frozenRow);
   const payment = payments.find((item) => item.id === paymentId) || null;
   const totals = quoteTotals(priced, { payment });
+  // 9/12: «Recomendado» = lo que lleva lo que está en el presupuesto (ficha técnica) + lo que se suele llevar, con cantidad.
+  const recommended = recommendFor(lines.map((line) => ({ sku: line.sku, quantity: line.quantity })), together);
   const warnings = wholesaleWarnings(priced, policies);
 
   // 02/12 (Felipe): desde una factura se copia la CANTIDAD de esa factura (se puede cambiar después). El precio es
@@ -131,7 +140,7 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
     const data = await loadLineData(supabase, variant, lists);
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...data, loading: false } : line)));
   };
-  // Sumar un producto por su código (desde lo que compró el cliente o lo que se suele comprar junto).
+  // Sumar un producto por su código (desde lo que compró el cliente o lo recomendado).
   const addByCode = async (code, quantity = 1) => {
     const rows = await searchVariants(supabase, code);
     const exact = rows.find((row) => normCode(row.sku) === normCode(code));
@@ -337,8 +346,20 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
     <ObraQuote key={obraEntry?.quote?.id || (obraEntry ? "copia" : "nuevo")} supabase={supabase} userId={userId} clients={clients} sellerName={sellerName} who={who}
       entry={obraEntry} Picker={ClientPicker} onBack={backToHistory} onFollowUp={onFollowUp} />
   );
+  const tabBar = quoterTabs.length > 1 && (
+    <div className="segmented quote-tabs" role="tablist" aria-label="Presupuestos">
+      {quoterTabs.map((item) => <button key={item.id} type="button" role="tab" aria-selected={quoterTab === item.id} className={quoterTab === item.id ? "selected" : ""} onClick={() => setQuoterTab(item.id)}>{item.label}</button>)}
+    </div>
+  );
+  if (screen === "historial" && quoterTab === "catalogo" && quoterTabs.some((item) => item.id === "catalogo")) return (
+    <div className="quote-builder content-stack">
+      {tabBar}
+      <ClientCatalog supabase={supabase} />
+    </div>
+  );
   if (screen === "historial") return (
     <div className="quote-builder content-stack">
+      {tabBar}
       <div className="quote-top">
         <h2 className="quote-top-title">Mis presupuestos</h2>
         <span className="quote-top-actions">
@@ -511,13 +532,7 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
         </section>
       )}
 
-      {together.length > 0 && (
-        <section className="panel quote-together">
-          <h3>Se suele comprar junto</h3>
-          <p className="muted small">En las facturas del último año donde salió alguno de estos productos.</p>
-          <div className="quote-chips">{together.map((item) => <button key={item.code} type="button" className="secondary" onClick={() => addByCode(item.code)}><Plus size={14} /> {item.name || item.code} <span className="muted small">· {item.times} veces</span></button>)}</div>
-        </section>
-      )}
+      <Recommended items={recommended} onAdd={(item, qty) => addByCode(item.sku, qty)} />
 
       {warnings.map((warning) => (
         <p key={warning.brand} className="demo-msg quote-warn" role="status">Mayorista {warning.brand}: el mínimo es {usd(warning.min)} neto y vas {usd(warning.net)} (faltan {usd(warning.missing)}). Si no se llega, va a precio minorista.</p>

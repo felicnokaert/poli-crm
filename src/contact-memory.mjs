@@ -15,7 +15,7 @@ export const MEMORY_KINDS = [
   { id: 'contacto', label: 'Contactos', one: 'contacto' },
 ];
 
-export const SOURCE_LABELS = { entregas: 'Entregas', mostrador: 'Mostrador', compra: 'Compras', nota: 'Nota', ficha: 'Ficha', manual: 'Cargado a mano', cotizador: 'Cotizador' };
+export const SOURCE_LABELS = { entregas: 'Entregas', mostrador: 'Mostrador', compra: 'Compras', nota: 'Nota', ficha: 'Ficha', manual: 'Cargado a mano', cotizador: 'Cotizador', mastin: 'MAS TIN' };
 
 const ACCENTS = 'ÁÀÄÂÉÈËÊÍÌÏÎÓÒÖÔÚÙÜÛÑÇáàäâéèëêíìïîóòöôúùüûñç';
 const PLAIN = 'aaaaeeeeiiiioooouuuuncaaaaeeeeiiiioooouuuunc';

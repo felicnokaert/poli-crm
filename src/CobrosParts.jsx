@@ -6,7 +6,8 @@ import { supabase as defaultClient } from "./online.js";
 
 export const ars = (n) => `$ ${(Number(n) || 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const arsCorto = (n) => `$ ${Math.round(Number(n) || 0).toLocaleString("es-AR")}`;
-export const usd = (n) => `USD ${(Number(n) || 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+// 09/12 (Felipe): los dólares se escriben «U$S», como en Contabilium (nunca «$», que es pesos).
+export const usd = (n) => `U$S ${(Number(n) || 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const plata = (n, moneda) => (moneda === "USD" ? usd(n) : ars(n));
 export const dia = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 7)}/${String(iso).slice(2, 4)}` : "—");
 export const TIPO_PAGO = { transferencia: "Transferencia", deposito: "Depósito", cheque: "Cheque", echeq: "E-cheq", efectivo: "Efectivo", otro: "Otro" };

@@ -971,3 +971,24 @@ html.marco-poliplast .main { max-width: none; width: 100%; margin: 0; padding: 0
   .link-viejo-card p { color: #c4c4c8; }
   .link-viejo-btn:focus-visible { outline-color: #f2f2f2; }
 }
+
+/* Planilla para LightData (9/12): cuadro ancho con la lista de pedidos y una ficha editable por envío. */
+.modal.modal-ancho { width: min(980px, 100%); }
+.modal-ancho .modal-foot { position: sticky; bottom: 0; background: var(--panel); border-top: 1px solid var(--line-soft); align-items: center; }
+.ld-sec { display: grid; gap: 8px; }
+.ld-sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.ld-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ld-item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: var(--radius-sm); cursor: pointer; min-height: 44px; }
+.ld-item input { width: 20px; height: 20px; flex: none; margin-top: 1px; accent-color: var(--ink); }
+.ld-fila { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px; display: grid; gap: 10px; }
+.ld-fila-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.ld-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.ld-grid .control { min-height: 40px; }
+.ld-grid .field { align-content: start; }
+.ld-falta > span:first-child { color: var(--t-peligro); }
+.ld-falta .control { border-color: var(--t-peligro); background: var(--t-peligro-bg); }
+@media (max-width: 560px) {
+  .ld-grid { grid-template-columns: 1fr 1fr; }
+  .ld-grid .ld-ancho { grid-column: span 2; }
+  .modal-ancho .modal-foot .btn { flex: 1 1 45%; justify-content: center; }
+}

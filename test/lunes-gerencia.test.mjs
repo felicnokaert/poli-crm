@@ -117,7 +117,7 @@ test('Estilos: colores de canal en variables (sin azul/amarillo puros) y tabla d
   const block = css.slice(css.indexOf('7/12 lunes-gerencia'));
   assert.match(block, /\.ger-canal-seg\.is-directo[^{]*\{ background: var\(--canal-directo\)/);
   assert.doesNotMatch(block, /#2563eb|#facc15/);
-  assert.match(block, /\.gerencia-stock-table \{ table-layout: fixed/);
+  assert.match(block, /\.gerencia-stock-table \{ width: 100%; table-layout: fixed/);
   const dark = readFileSync(new URL('../src/theme-dark-extra.css', import.meta.url), 'utf8');
   assert.match(dark, /:root\[data-theme="dark"\] \{ --canal-directo/);
 });

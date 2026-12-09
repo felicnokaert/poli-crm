@@ -30,7 +30,7 @@ export const GERENCIA_TABS = [
   ] },
   // 4/12 (Felipe): se llama «Stock». El rótulo de permisos sigue «Compras y stock» (gerencia.compras-y-stock) para no
   // perder lo que ya está tildado en Equipo y cuentas; en pantalla se muestra `titulo`.
-  { id: 'compras-y-stock', label: 'Compras y stock', titulo: 'Stock', hint: 'Tambores, máquinas y repuestos que habilita Diego: stock contado, costo, precio y mínimo.', parts: [
+  { id: 'compras-y-stock', label: 'Compras y stock', titulo: 'Stock', hint: 'Cuánto hay de tambores, máquinas y repuestos en Villa Domínico y en Mar del Plata.', parts: [
     { id: 'tambores', label: 'Stock', needs: 'stock' },
   ] },
   // 04/12 (Felipe): Ganancia se fusionó con Canales: una sola vista (USD sin IVA) con filtro «Ver por» canal, empresa o

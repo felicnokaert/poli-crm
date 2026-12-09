@@ -98,6 +98,8 @@ const FILTROS = {
   'src/PurchaseOrders.jsx|Órdenes': 'filtro de órdenes (abiertas, atrasadas…)',
   'src/QuoteBuilder.jsx|Lista de precios': 'filtro',
   'src/ObraQuote.jsx|Lista de precios': 'filtro (lista para los materiales del presupuesto de obra)',
+  'src/ObraQuote.jsx|Tipo de presupuesto de espuma': 'filtro (servicio para el cliente o cálculo de material, 9/12)',
+  'src/ObraQuote.jsx|Tipo de presupuesto de carrozado': 'filtro (lista de precios o cálculo de material, 9/12)',
   'src/ReportProblem.jsx|Filtro': 'filtro', 'src/Rrhh.jsx|Vacaciones': 'filtro', 'src/Rrhh.jsx|Ropa de trabajo': 'parte de RRHH → Indumentaria (entregas, pedido y prendas)',
   'src/MySales.jsx|Ver las ventas por': 'vista (clientes, razón social, familia o productos) dentro de Ventas → Mis ventas: mismos datos, no esconde nada',
   'src/ShopifyBoard.jsx|Estado': 'filtro', 'src/ShopifyBoard.jsx|Filtro': 'filtro', 'src/ShopifyBoard.jsx|Ordenar catálogo': 'filtro', 'src/ShopifyBoard.jsx|Período': 'filtro', 'src/ShopifyBoard.jsx|Qué mostrar': 'filtro',

@@ -1,5 +1,4 @@
-// 9/12: MAS TIN → Armar remito y LP: elegir la factura 0003, «Armar remito» trae el próximo número, el transporte del
-// pedido y el VPS como la planilla.
+// 9/12: MAS TIN → Armar remito (uno por pedido o por factura sin pedido) y Liquidación (LP) con el control OK/DIF.
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
@@ -8,35 +7,62 @@ import { loadJsxModule } from "./helpers/load-jsx.mjs";
 
 afterEach(cleanup);
 
-const tablas = {
-  contabilium_comprobantes: [{ company: "POLIOCHO", id: 1, tipo: "FCA", numero: "0003-00001873", fecha: "2026-12-04", cliente: "ELIO OSVALDO ARAUJO", cliente_id: 10, neto: 2319, total: 2805.99, tc: 1645 }],
-  contabilium_items: [{ comprobante_id: 1, codigo: "SP-618", nombre: "618 SP", cantidad: 220, neto: 1144 }, { comprobante_id: 1, codigo: "ISOPM", nombre: "ISO PM", cantidad: 250, neto: 1175 }],
-  mastin_pedidos: [{ factura_id: 1, expreso: "Conte", entrega: "expreso" }],
+const base = () => ({
+  contabilium_comprobantes: [
+    { company: "POLIOCHO", id: 1, tipo: "FCA", numero: "0003-00001873", fecha: "2026-12-04", cliente: "ELIO OSVALDO ARAUJO", cliente_id: 10, neto: 2319, total: 2805.99, tc: 1645 },
+    { company: "POLIOCHO", id: 2, tipo: "FCA", numero: "0003-00001874", fecha: "2026-12-05", cliente: "OTRO CLIENTE", cliente_id: 11, neto: 1210, total: 1464, tc: 1600 },
+  ],
+  contabilium_items: [
+    { comprobante_id: 1, codigo: "SP-618", nombre: "618 SP", cantidad: 220, neto: 1144 }, { comprobante_id: 1, codigo: "ISOPM", nombre: "ISO PM", cantidad: 250, neto: 1175 },
+    { comprobante_id: 2, codigo: "770IR", nombre: "770 IM", cantidad: 220, neto: 1210 },
+  ],
+  mastin_pedidos: [{ id: "p1", numero: 7, estado: "facturado", factura_id: 1, factura_numero: "0003-00001873", cliente_nombre: "ELIO OSVALDO ARAUJO", cliente_ficha: "POLIOCHO:10", expreso: "Conte", entrega: "expreso", renglones: [{ codigo: "SP-618", nombre: "Poliol 618 SP", kg: 220 }, { codigo: "ISOPMTAM", nombre: "Isocianato ISO PM", kg: 250 }], created_at: "2026-12-03T12:00:00Z" }],
   mastin_remitos: [],
   contabilium_clientes: [{ cuit: "20177185737", provincia: "San Juan", raw: {} }],
-};
-function fake() {
+});
+
+function fake(tablas = base()) {
   const builder = (table) => {
     const data = tablas[table] || [];
-    const q = { select: () => q, eq: () => q, like: () => q, gte: () => q, in: () => q, not: () => q, order: () => q, limit: () => q,
-      maybeSingle: () => Promise.resolve({ data: table === "crm_system_status" ? { detail: { remito: { ultimo: "0002-00001460" } } } : data[0] || null, error: null }),
+    const q = { select: () => q, eq: () => q, like: () => q, gte: () => q, lte: () => q, in: () => q, not: () => q, order: () => q, limit: () => q,
+      maybeSingle: () => Promise.resolve({ data: data[0] || null, error: null }),
       then: (ok) => Promise.resolve({ data, error: null }).then(ok) };
     return q;
   };
   return { from: builder, storage: { from: () => ({ download: () => Promise.resolve({ data: null, error: {} }) }) } };
 }
 
-test("armar remito desde la factura 0003", async () => {
-  const { default: MastinDocs } = await loadJsxModule("src/MastinDocs.jsx");
-  const view = render(React.createElement(MastinDocs, { supabase: fake() }));
+test("remito: uno por pedido (con su factura) y la factura sin pedido aparte", async () => {
+  const { default: Armar } = await loadJsxModule("src/MastinDocs.jsx");
+  const view = render(React.createElement(Armar, { supabase: fake(), docs: { remito: { ultimo: "0002-00001460" } } }));
   await waitFor(() => assert.ok(view.container.querySelector(".mtd-fila")));
-  fireEvent.click(view.container.querySelector(".mtd-fila input"));
-  const boton = [...view.container.querySelectorAll("button")].find((b) => /Armar remito/.test(b.textContent));
-  fireEvent.click(boton);
+  const filas = [...view.container.querySelectorAll(".mtd-fila")];
+  assert.equal(filas.length, 2);
+  assert.match(filas.map((f) => f.textContent).join("|"), /Pedido #7/);
+  assert.match(filas.map((f) => f.textContent).join("|"), /Sin pedido en la app/);
+  const fila = filas.find((f) => /Pedido #7/.test(f.textContent));
+  fireEvent.click(fila.querySelector("button"));
   await waitFor(() => assert.ok(view.container.querySelector(".mtd-armado")));
-  const numero = view.container.querySelector(".mtd-armado input");
-  assert.equal(numero.value, "0002-00001461");
-  assert.match(view.container.querySelector(".mtd-armado").textContent, /3\.814\.755/);
-  assert.match(view.container.querySelector(".mtd-armado").textContent, /Falta cargar el CAI/);
-  assert.equal([...view.container.querySelectorAll(".mtd-armado input")].find((i) => i.value === "Conte")?.value, "Conte");
+  const armado = view.container.querySelector(".mtd-armado");
+  assert.equal(armado.querySelector("input").value, "0002-00001461");
+  assert.match(armado.textContent, /3\.814\.755/); // VPS = neto × dólar de la factura
+  assert.ok([...armado.querySelectorAll("input")].some((i) => i.value === "Conte"));
+  assert.match(armado.textContent, /Para imprimir sobre el talonario/);
+});
+
+test("LP: control OK/DIF contra la factura y 770 IM sin precio de rendición avisa", async () => {
+  const { MastinLp } = await loadJsxModule("src/MastinDocs.jsx");
+  const view = render(React.createElement(MastinLp, { supabase: fake(), docs: { lp: { ultimo: "0002-00001210" }, lps: [] } }));
+  await waitFor(() => assert.ok(view.container.querySelector(".mtd-fila")));
+  for (const box of view.container.querySelectorAll(".mtd-fila input")) fireEvent.click(box);
+  const boton = [...view.container.querySelectorAll("button")].find((b) => /Armar LP/.test(b.textContent));
+  fireEvent.click(boton);
+  await waitFor(() => assert.ok(view.container.querySelector(".mtd-control")));
+  assert.equal(view.container.querySelector(".mtd-armado input").value, "0002-00001211");
+  const tabla = view.container.querySelector(".mtd-control").textContent;
+  assert.match(tabla, /770IM/);
+  assert.match(view.container.querySelector(".mtd-control").textContent, /770IM no tiene precio de rendición/);
+  // 618 a 3,80 de la lista: OK en P.U. Liq.
+  const fila618 = [...view.container.querySelectorAll(".mtd-control-tabla tbody tr")].find((tr) => /SP-618/.test(tr.textContent));
+  assert.ok(!/DIF/.test(fila618.textContent));
 });

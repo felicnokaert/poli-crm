@@ -4380,6 +4380,16 @@ a.cobros-link { text-decoration: none; }
 .mostrador-complements { display: grid; gap: 6px; margin-top: 10px; padding: 8px 10px; border: 1px dashed var(--color-border); border-radius: var(--radius-md); }
 .mostrador-complement { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .mostrador-complement .secondary { padding: 5px 9px; font-size: var(--fs-sm); }
+/* 9/12: «Recomendado» en Presupuestos y Mostrador (src/Recommended.jsx). */
+.reco { display: grid; gap: 8px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-panel-bg); }
+.reco-head { display: grid; gap: 2px; }
+.reco-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.reco-row { display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--color-border); }
+.reco-row:first-child { border-top: 0; }
+.reco-text { display: grid; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.reco-actions { display: flex; align-items: center; gap: 6px; }
+.reco-actions input { width: 76px; min-height: 40px; text-align: right; }
+.reco-actions .secondary { min-height: 40px; }
 .mostrador-cobro { border-top: 1px dashed var(--color-border); padding-top: 8px; display: grid; gap: 6px; }
 .mostrador-cobro-ok { display: flex; align-items: center; gap: 6px; color: var(--color-success); font-weight: 700; }
 .mostrador-caja-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
@@ -5432,6 +5442,10 @@ main:focus { outline: none; }
 .prod-alert.tone-red { border-left-color: #c0463a; background: #fdeeeb; }
 .prod-filter { display: flex; gap: 8px; flex-wrap: wrap; }
 .prod-filter .is-on { border-color: var(--brand-red); color: var(--brand-red); }
+.prod-filter .prod-new { margin-left: auto; }
+.obra-modes { flex-wrap: wrap; max-width: 100%; }
+.prod-form-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.prod-form-head h3 { margin: 0; }
 .prod-board-wrap { overflow-x: auto; padding-bottom: 6px; }
 .prod-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(210px, 230px); gap: 10px; align-items: start; }
 .prod-column { background: #f3f4f3; border-radius: var(--radius-lg); padding: 8px; display: grid; gap: 8px; min-height: 80px; }
@@ -6402,6 +6416,95 @@ select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 .app-usage-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .app-usage-list li { display: grid; gap: 2px; padding-top: 8px; border-top: 1px solid var(--color-border); overflow-wrap: anywhere; }
 
+/* 9/12 (tarde): MAS TIN → remito por pedido, LP con control, talonarios, productos, expreso y calendario. */
+.mastin-mod { display: grid; gap: 12px; min-width: 0; }
+.mastin-tabs { flex-wrap: wrap; }
+.mtd-aviso { margin: 0; }
+.mtd-talonarios { border: 1px solid var(--color-border); border-radius: 12px; padding: 10px 12px; display: grid; gap: 10px; min-width: 0; }
+.mtd-talonarios > summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+.mtd-talonarios[open] > summary { margin-bottom: 8px; }
+.mtd-talonarios h4 { margin: 8px 0 0; }
+.mtd-fila-boton { justify-content: space-between; align-items: center; cursor: default; flex-wrap: wrap; }
+.mtd-fila-boton > span { flex: 1 1 200px; }
+.mtd-fila-boton > button { min-height: 44px; }
+.mtd-lista { max-height: 420px; }
+.mtd-modo { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; min-width: 0; }
+.mtd-modo legend { font-weight: 600; padding: 0; margin-bottom: 4px; }
+.mtd-armado .mtd-modo label { display: inline-flex !important; align-items: center; gap: 8px; min-height: 44px; }
+.mtd-armado .mtd-modo label > input { width: 20px; height: 20px; flex: 0 0 auto; }
+.mtc-lista li > span:last-child { min-width: 0; flex: 1 1 auto; }
+.mtd-lp-bloque { border: 1px solid var(--color-border); border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; min-width: 0; }
+.mtd-lp-bloque p { margin: 0; overflow-wrap: anywhere; }
+.mtd-tc, .mtd-lp-fila label { display: grid; gap: 4px; }
+.mtd-lp-fila { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 8px; align-items: end; border-top: 1px solid var(--color-border); padding-top: 8px; }
+.mtd-lp-fila > span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.mtd-lp-fila input, .mtd-tc input { width: 100%; min-width: 0; box-sizing: border-box; min-height: 44px; }
+.mtd-control { display: grid; gap: 8px; min-width: 0; }
+.mtd-control p { margin: 0; }
+.mtd-control-bloque { display: grid; gap: 4px; min-width: 0; }
+.mtd-control-scroll { overflow-x: auto; max-width: 100%; }
+.mtd-control-tabla { border-collapse: collapse; font-size: var(--fs-sm); width: 100%; min-width: 460px; }
+.mtd-control-tabla th, .mtd-control-tabla td { border: 1px solid var(--color-border); padding: 4px 6px; text-align: center; }
+.mtd-control-tabla td.ok { color: var(--color-success); font-weight: 700; }
+.mtd-control-tabla td.dif { color: #fff; background: #b42318; font-weight: 700; }
+.mtd-difs { margin: 0; padding-left: 18px; color: #b42318; }
+.mtd-hechas > summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+.mtp-expreso { display: grid; gap: 8px; min-width: 0; }
+.mtp-expreso label { display: grid; gap: 4px; }
+.mtp-chips button.on { border-color: var(--color-teal-strong); font-weight: 700; }
+.mtp-ficha-expreso { display: grid; gap: 2px; padding: 8px 12px; border-radius: 10px; background: var(--color-panel-bg); overflow-wrap: anywhere; }
+.mtp-ficha-expreso p { margin: 0; }
+.mtp-facturado { color: var(--color-success); font-weight: 600; }
+.mtpr-lista { display: grid; gap: 8px; }
+.mtpr-fila { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; align-items: end; padding-top: 8px; border-top: 1px solid var(--color-border); }
+.mtpr-fila label { display: grid; gap: 4px; min-width: 0; }
+.mtpr-fila input, .mtpr-fila select { width: 100%; min-width: 0; box-sizing: border-box; min-height: 40px; }
+.mtpr-fila .mtpr-nombre { grid-column: span 2; }
+.mtpr-fila .danger-link { min-height: 40px; }
+.mtc { display: grid; gap: 10px; min-width: 0; }
+.mtc-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mtc-head h3 { margin: 0; min-width: 140px; text-align: center; text-transform: capitalize; }
+.mtc-head button { min-width: 44px; min-height: 44px; }
+.mtc-filtros { display: flex; flex-wrap: wrap; gap: 6px; }
+.mtc-chip { min-height: 36px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--color-border); background: var(--color-white); color: var(--color-text-gray); font-size: var(--fs-sm); opacity: .6; }
+.mtc-chip.on { opacity: 1; color: var(--color-teal-strong); font-weight: 600; }
+.mtc-chip::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--mtc-color, #888); }
+.mtc-mes { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.mtc-mes th { font-size: var(--fs-sm); color: var(--color-text-gray); font-weight: 600; padding: 4px 0; }
+.mtc-mes td { padding: 2px; }
+.mtc-mes td button { width: 100%; min-height: 48px; display: grid; justify-items: center; align-content: start; gap: 4px; padding: 4px 2px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-white); color: inherit; }
+.mtc-mes td.fuera button { opacity: .45; }
+.mtc-mes td.hoy button { border-color: var(--color-teal-strong); }
+.mtc-mes td.elegido button { outline: 2px solid var(--brand-red, #ed1c24); outline-offset: -2px; }
+.mtc-num { font-size: var(--fs-sm); font-weight: 600; }
+.mtc-puntos { display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; min-height: 8px; }
+.mtc-puntos i { width: 7px; height: 7px; border-radius: 50%; background: var(--mtc-color, #888); }
+.mtc-dia h4 { margin: 0 0 6px; }
+.mtc-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.mtc-lista li { display: flex; gap: 8px; align-items: baseline; overflow-wrap: anywhere; }
+.mtc-tag { flex-shrink: 0; font-size: var(--fs-xs); font-weight: 700; padding: 2px 8px; border-radius: 999px; color: #fff; background: var(--mtc-color, #888); }
+.t-pedido { --mtc-color: #3b6fd4; }
+.t-entrega { --mtc-color: #7c3aed; }
+.t-factura { --mtc-color: #0f766e; }
+.t-remito { --mtc-color: #d97706; }
+.t-lp { --mtc-color: #be185d; }
+.t-despacho { --mtc-color: #15803d; }
+@media (max-width: 520px) {
+  .mtd-lp-fila { grid-template-columns: minmax(0, 1fr); }
+  .mtpr-fila .mtpr-nombre { grid-column: auto; }
+  .mtc-mes td button { min-height: 44px; }
+}
+/* 09/12 Cobros: medios de la tarjeta de Cobranzas, ajuste por TC opcional, apertura de caja y caja del Mostrador. */
+.cobros-medios { list-style: none; margin: 2px 0 6px; padding: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.cobros-ajuste { display: grid; gap: 4px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--color-bg-soft, #f6f6f7); }
+.cobros-ajuste p { margin: 0; }
+.cobros-apertura { display: grid; gap: 8px; padding: 10px 12px; margin: 6px 0; border-radius: 10px; background: var(--color-bg-soft, #f6f6f7); }
+.cobros-apertura p { margin: 0; }
+.mostrador-head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.mostrador-caja-saldos { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 8px; }
+.mostrador-caja-saldos li { display: grid; gap: 2px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--color-border); overflow-wrap: anywhere; }
+.mostrador-caja-saldos li span { font-size: var(--fs-sm); color: var(--color-text-gray); }
+.mostrador-caja-dia { margin-bottom: 12px; }
 /* 9/12: Vender → Presupuestos → Catálogo para clientes (src/ClientCatalog.jsx). */
 .client-catalog { --cc-accent: #b4231d; }
 .client-catalog-controls { display: grid; gap: 10px; }

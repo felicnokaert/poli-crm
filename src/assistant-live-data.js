@@ -28,7 +28,7 @@ export function liveReaders(supabase, access = {}, deps = {}) {
     async cheques() {
       const db = supabase.schema("recibos");
       const data = await rows(db.from("cheques")
-        .select("importe,fecha_pago,es_electronico,banco,librador_nombre,pago:pagos!inner(estado,moneda)")
+        .select("importe,fecha_pago,es_electronico,banco,librador_nombre,pago:pagos!inner(estado,moneda,cliente_texto,cliente:clientes(razon_social))")
         .eq("estado", "en_cartera").neq("pago.estado", "descartado").lte("fecha_pago", weekEnd(today()))
         .order("fecha_pago", { ascending: true }).limit(300));
       const list = data.map((row) => ({ ...row, moneda: row.pago?.moneda === "USD" ? "USD" : "ARS" }));

@@ -102,7 +102,10 @@ export function splitNumber(numero = '') {
 
 /**
  * Se suele comprar junto: items de las facturas que tienen alguno de los códigos de la cotización.
- * rows: [{comprobante_id, codigo, nombre}]. Devuelve los 5 códigos que más aparecen en esas facturas (sin los que ya están).
+ * rows: [{comprobante_id, codigo, nombre, cantidad?}]. Devuelve los 5 códigos que más aparecen en esas facturas (sin los
+ * que ya están). 9/12: con la cantidad de cada renglón suma `ratio` (mediana de «cantidad de este ÷ cantidad de los
+ * productos del presupuesto en esa factura»), `integer` (si siempre se llevó en unidades enteras) y `bases` (con qué
+ * códigos del presupuesto apareció), para que «Recomendado» proponga una cantidad proporcional.
  */
 export function boughtTogether(rows = [], currentCodes = [], { max = 5, minTimes = 2 } = {}) {
   const current = new Set(currentCodes.map(normCode).filter(Boolean));
@@ -112,23 +115,44 @@ export function boughtTogether(rows = [], currentCodes = [], { max = 5, minTimes
     const code = normCode(row.codigo);
     if (!code || isNotProduct(row.nombre)) continue;
     const list = byInvoice.get(String(row.comprobante_id)) || [];
-    list.push({ code, name: row.nombre || '' });
+    list.push({ code, name: row.nombre || '', qty: Math.abs(Number(row.cantidad) || 0) });
     byInvoice.set(String(row.comprobante_id), list);
   }
   const counts = new Map();
   for (const list of byInvoice.values()) {
-    if (!list.some((entry) => current.has(entry.code))) continue;
-    const seen = new Set();
+    const baseEntries = list.filter((entry) => current.has(entry.code));
+    if (!baseEntries.length) continue;
+    const baseQty = baseEntries.reduce((sum, entry) => sum + entry.qty, 0);
+    const baseCodes = [...new Set(baseEntries.map((entry) => entry.code))];
+    const perCode = new Map();
     for (const entry of list) {
-      if (current.has(entry.code) || seen.has(entry.code)) continue;
-      seen.add(entry.code);
-      const item = counts.get(entry.code) || { code: entry.code, name: entry.name, times: 0 };
+      if (current.has(entry.code)) continue;
+      const seen = perCode.get(entry.code) || { name: entry.name, qty: 0 };
+      seen.qty += entry.qty;
+      if (!seen.name && entry.name) seen.name = entry.name;
+      perCode.set(entry.code, seen);
+    }
+    for (const [code, seen] of perCode) {
+      const item = counts.get(code) || { code, name: seen.name, times: 0, ratios: [], integer: true, bases: new Set() };
       item.times += 1;
-      if (!item.name && entry.name) item.name = entry.name;
-      counts.set(entry.code, item);
+      if (!item.name && seen.name) item.name = seen.name;
+      if (baseQty > 0 && seen.qty > 0) item.ratios.push(seen.qty / baseQty);
+      if (seen.qty > 0 && !Number.isInteger(seen.qty)) item.integer = false;
+      baseCodes.forEach((base) => item.bases.add(base));
+      counts.set(code, item);
     }
   }
-  return [...counts.values()].filter((item) => item.times >= minTimes).sort((a, b) => b.times - a.times).slice(0, max);
+  const median = (list) => {
+    if (!list.length) return 0;
+    const sorted = [...list].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  };
+  return [...counts.values()]
+    .filter((item) => item.times >= minTimes)
+    .sort((a, b) => b.times - a.times)
+    .slice(0, max)
+    .map(({ ratios, bases, ...item }) => ({ ...item, ratio: median(ratios), bases: [...bases] }));
 }
 
 // Primero por CUIT (ficha del cliente en la cartera → contabilium_clientes → sus comprobantes); si no hay CUIT o no
@@ -169,6 +193,6 @@ export async function loadBoughtTogether(supabase, codes = []) {
   const { data: hits } = await supabase.from('contabilium_items').select('comprobante_id').in('codigo', list).gte('fecha', since).limit(400);
   const ids = [...new Set((hits || []).map((row) => String(row.comprobante_id)))].slice(0, 200);
   if (!ids.length) return [];
-  const { data: rows } = await supabase.from('contabilium_items').select('comprobante_id,codigo,nombre').in('comprobante_id', ids).limit(2000);
+  const { data: rows } = await supabase.from('contabilium_items').select('comprobante_id,codigo,nombre,cantidad').in('comprobante_id', ids).limit(2000);
   return boughtTogether(rows || [], list);
 }

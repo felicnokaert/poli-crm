@@ -17,9 +17,11 @@
   <div id="filtros" class="filtros" hidden role="tablist" aria-label="Qué pedidos ver">
     <button type="button" role="tab" data-f="para-facturar" aria-selected="true">Para facturar</button>
     <button type="button" role="tab" data-f="facturado" aria-selected="false">Facturados</button>
+    <button type="button" role="tab" data-f="lp" aria-selected="false">Armar LP</button>
   </div>
   <ul id="lista" class="lista"></ul>
-  <p class="muted chico">Facturá en Contabilium: Poliocho, punto de venta 0003. Cuando la factura entra, el pedido pasa solo a «Facturados» (puede tardar unos minutos). Antes de facturar podés devolverle el pedido al comercial o editarlo (expreso, mail, descuento, nota y tambores).</p>
+  <section id="lp" class="lp" hidden aria-label="Cuenta de venta y líquido producto"></section>
+  <p class="muted chico">Facturá en Contabilium: Poliocho, punto de venta 0003. Cuando la factura entra, el pedido pasa solo a «Facturados» (puede tardar unos minutos). Antes de facturar podés devolverle el pedido al comercial o editarlo (expreso, mail, descuento, nota y tambores). En «Armar LP» armás la cuenta de venta y líquido producto de la semana con el control contra la factura.</p>
 </main>
 <script src="facturar.js"></script>
 </body>

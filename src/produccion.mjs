@@ -5,7 +5,8 @@
 // todo sale de la configuración (crm_system_status key 'produccion-config'), con valores de fábrica para arrancar.
 // Dos tipos de trabajo en el mismo tablero: «Carrozado» (caja isotérmica sobre un utilitario) y «Aplicación de espuma»
 // (servicio de poliuretano proyectado con máquina: m² × espesor).
-// Sin imports a propósito: lo leen la pantalla, la capa de datos y las pruebas.
+// Sin imports de red: lo leen la pantalla, la capa de datos y las pruebas (obra-precios.mjs también es puro).
+import { OBRA_PRECIOS, mergeObraPrecios } from './obra-precios.mjs';
 
 export const CONFIG_KEY = 'produccion-config';
 
@@ -70,6 +71,7 @@ export const reasonLabel = (id) => DELAY_REASONS.find((reason) => reason.id === 
 export const DEFAULT_CONFIG = {
   version: 1,
   vehiculos: null, // se completa con VEHICLE_PRESETS (editable en Configuración)
+  obra: OBRA_PRECIOS, // 9/12: precios de los presupuestos de obra (lista de carrozados, espuma como servicio)
   limiteParalelo: 3, // tope de trabajos en curso (investigación 05/12: 3 para un taller de 5 a 10 personas)
   colchonPct: 0.3, // colchón sobre el tiempo de trabajo al sugerir la fecha a prometer (30 %)
   diasLaborables: [1, 2, 3, 4, 5], // 0 = domingo … 6 = sábado
@@ -187,6 +189,7 @@ export function mergeConfig(saved) {
   }
   if (isObject(saved.kit)) out.kit = { ...base.kit, ...Object.fromEntries(Object.entries(saved.kit).filter(([, list]) => Array.isArray(list))) };
   if (Array.isArray(saved.politicas)) out.politicas = saved.politicas.filter((policy) => policy && policy.id && policy.si);
+  out.obra = mergeObraPrecios(saved.obra);
   return out;
 }
 

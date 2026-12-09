@@ -32,7 +32,7 @@ test('poliurea chica (10 m² sin desperdicio) usa el kit armado', () => {
 });
 
 test('espuma: 1.845 m² de chapa a 1,5 kg/m² → 7 sistemas 618-SP (3.290 kg) como el asistente', () => {
-  const calc = obraMaterials('espuma', { m2: 1845, sustrato: 'chapa', kgM2: 1.5, desperdicioPct: 0, personas: 2 });
+  const calc = obraMaterials('espuma', { modoEspuma: 'material', m2: 1845, sustrato: 'chapa', kgM2: 1.5, desperdicioPct: 0, personas: 2 });
   const line = calc.materials.find((item) => item.sku === OBRA_SKUS.espuma);
   assert.equal(line.quantity, 3290);
   assert.equal(line.unit, 'kg');
@@ -41,14 +41,14 @@ test('espuma: 1.845 m² de chapa a 1,5 kg/m² → 7 sistemas 618-SP (3.290 kg) c
 });
 
 test('espuma sin consumo ni espesor avisa y no inventa materiales', () => {
-  const calc = obraMaterials('espuma', { m2: 100 });
+  const calc = obraMaterials('espuma', { modoEspuma: 'material', m2: 100 });
   assert.equal(calc.materials.length, 0);
   assert.ok(calc.warnings.some((text) => /rinde|espesor/.test(text)));
 });
 
 test('carrozado: receta de Producción, costo por SKU con margen y plazo desde la fila', () => {
   const config = { ...DEFAULT_CONFIG, materialSkus: { ...DEFAULT_CONFIG.materialSkus, planchas: 'PL-50' } };
-  const calc = obraMaterials('carrozado', { preset: 'kangoo', frio: 'fresco', personas: 2 }, { config, costs: { 'PL-50': { cost: 40, currency: 'USD' } } });
+  const calc = obraMaterials('carrozado', { modoCarrozado: 'calculo', preset: 'kangoo', frio: 'fresco', personas: 2 }, { config, costs: { 'PL-50': { cost: 40, currency: 'USD' } } });
   const planchas = calc.materials.find((line) => line.sku === 'PL-50');
   assert.ok(planchas.quantity > 0);
   assert.equal(planchas.base, 40);

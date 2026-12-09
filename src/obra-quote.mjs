@@ -8,16 +8,18 @@ import { kryptonQuote } from './assistant-krypton.mjs';
 import { sprayQuote, SUBSTRATES } from './assistant-spray.mjs';
 import { pickRow, usd, ars } from './quote-model.mjs';
 import { DEFAULT_CONFIG, computeRecipe, estimatedHours, presetById, promiseDate, dmy, FRIO } from './produccion.mjs';
+import { carrozadoPrecio, espumaVolumen, mergeObraPrecios } from './obra-precios.mjs';
 
 export const OBRA_TYPES = [
   ['poliurea', 'Obra de poliurea (Krypton)'],
-  ['espuma', 'Espuma proyectada (618-SP)'],
+  ['espuma', 'Espuma de poliuretano proyectada'],
   ['carrozado', 'Carrozado'],
   ['frigorifico', 'Frigorífico o cámara (paneles)'],
 ];
 export const obraTypeLabel = (id) => OBRA_TYPES.find(([key]) => key === id)?.[1] || 'Obra';
 
 export const LINE_KINDS = [
+  ['servicio', 'Trabajo'],
   ['material', 'Materiales'],
   ['mano_obra', 'Mano de obra'],
   ['traslado', 'Traslado y viáticos'],
@@ -104,24 +106,81 @@ export function obraMaterials(tipo, input = {}, { config = DEFAULT_CONFIG, costs
   }
 
   if (tipo === 'espuma') {
+    const precios = mergeObraPrecios(config.obra);
+    const porVolumen = input.medida === 'volumen';
+    // 9/12 (Felipe): SERVICIO para el vendedor (precio por m² o por m³ cobrado + desarrollo + grupo electrógeno +
+    // traslado; el total sale directo, sin consumos) o CÁLCULO DE MATERIAL (interno). Nunca se nombra el código del
+    // sistema en lo que ve el cliente: «Trabajo de espuma de poliuretano proyectada».
+    if ((input.modoEspuma || 'servicio') === 'servicio') {
+      const desarrollo = Math.max(0, num(input.desarrolloPct)) / 100;
+      const cantidad = porVolumen ? espumaVolumen(input) : num(input.m2);
+      if (!(cantidad > 0)) return { materials, horas: 0, resumen, warnings: [porVolumen ? 'Cargá los m³, o los m² y el espesor en mm.' : 'Cargá los m² de la obra.'], plan: null, servicio: true };
+      const unidad = porVolumen ? 'm³' : 'm²';
+      const precio = num(input.precioServicio) > 0 ? num(input.precioServicio) : (porVolumen ? precios.espumaPrecioM3 : precios.espumaPrecioM2);
+      const lines = [];
+      const line = (kind, patch) => lines.push(newLine(kind, { margen: false, iva: 0.21, currency: 'USD', ...patch }));
+      line('servicio', { name: 'Trabajo de espuma de poliuretano proyectada', unit: unidad, quantity: round(cantidad, 3), base: precio, baseSource: precio > 0 ? 'tarifa' : 'sin precio' });
+      if (desarrollo > 0) line('servicio', { name: `Desarrollo por superficie irregular (${fmt(desarrollo * 100, 0)} %)`, unit: unidad, quantity: round(cantidad * desarrollo, 3), base: precio, baseSource: precio > 0 ? 'tarifa' : 'sin precio' });
+      if (input.trifasica === 'no') {
+        const grupo = num(input.grupoMonto) > 0 ? num(input.grupoMonto) : precios.grupoElectrogeno;
+        line('otros', { name: 'Grupo electrógeno (el lugar no tiene trifásica)', unit: 'obra', quantity: 1, base: grupo, currency: (input.grupoMoneda || precios.grupoMoneda) === 'ARS' ? 'ARS' : 'USD', baseSource: grupo > 0 ? 'tarifa' : 'sin precio' });
+        if (!(grupo > 0)) warnings.push('Cargá el monto del grupo electrógeno.');
+      }
+      line('traslado', { name: 'Traslado y viáticos', unit: 'viaje', quantity: 1, base: num(input.trasladoMonto), currency: input.trasladoMoneda === 'USD' ? 'USD' : 'ARS', baseSource: num(input.trasladoMonto) > 0 ? 'a mano' : 'sin precio' });
+      if (!(precio > 0)) warnings.push(`Cargá el precio por ${unidad}.`);
+      resumen.push(`${fmt(cantidad, 3)} ${unidad} × USD ${fmt(precio, 2)} sin IVA${desarrollo > 0 ? ` + ${fmt(desarrollo * 100, 0)} % de desarrollo` : ''}. No muestra consumos de material.`);
+      if (input.trifasica !== 'no' && input.trifasica !== 'si') warnings.push('¿El lugar tiene trifásica? Si no tiene, va el grupo electrógeno.');
+      return { materials: lines, horas: 0, resumen, warnings, plan: null, servicio: true };
+    }
+    const volumen = porVolumen ? espumaVolumen(input) : 0;
     const m2 = num(input.m2);
-    if (!(m2 > 0)) return { materials, horas: 0, resumen, warnings: ['Cargá los m² de la obra.'], plan: null };
+    if (porVolumen ? !(volumen > 0) : !(m2 > 0)) return { materials, horas: 0, resumen, warnings: [porVolumen ? 'Cargá los m³, o los m² y el espesor en mm.' : 'Cargá los m² de la obra.'], plan: null };
     const substrate = SUBSTRATES.find((item) => item.key === input.sustrato) || null;
     const density = num(input.densidad) || num(config.aplicacion?.densidadKgM3) || DEFAULT_CONFIG.aplicacion.densidadKgM3;
-    const kgPerM2 = num(input.kgM2) > 0 ? num(input.kgM2) : null;
+    const kgPerM2 = !porVolumen && num(input.kgM2) > 0 ? num(input.kgM2) : null;
     const espesorMm = num(input.espesorMm) > 0 ? num(input.espesorMm) : null;
-    const q = sprayQuote({ m2, substrate, extraPct: input.extraPct === '' || input.extraPct == null ? null : num(input.extraPct), kgPerM2, thicknessMm: kgPerM2 ? null : espesorMm, density, drums: null, lossPct: desperdicio * 100 }, FICHA_618);
-    warnings.push(...q.notes);
-    if (q.kgPerM2) resumen.push(`${fmt(m2)} m²${q.extraPct ? ` + ${fmt(q.extraPct, 0)} % de ${substrate?.label || 'desarrollo'} = ${fmt(q.effM2)} m²` : ''} × ${fmt(q.kgPerM2, 2)} kg/m² (${q.rateSource}) = ${fmt(q.totalKg)} kg; con ${fmt(desperdicio * 100, 0)} % de pérdidas ${fmt(q.withLossKg)} kg.`);
+    // Por volumen: kg = m³ × densidad (misma cuenta de sistemas cerrados: «m²» de 1.000 mm de espesor).
+    const ask = porVolumen
+      ? { m2: volumen, substrate: null, extraPct: input.extraPct === '' || input.extraPct == null ? 0 : num(input.extraPct), kgPerM2: null, thicknessMm: 1000, density, drums: null, lossPct: desperdicio * 100 }
+      : { m2, substrate, extraPct: input.extraPct === '' || input.extraPct == null ? null : num(input.extraPct), kgPerM2, thicknessMm: kgPerM2 ? null : espesorMm, density, drums: null, lossPct: desperdicio * 100 };
+    const q = sprayQuote(ask, FICHA_618);
+    if (!porVolumen) warnings.push(...q.notes);
+    if (porVolumen && q.totalKg) resumen.push(`${fmt(volumen, 3)} m³${q.extraPct ? ` + ${fmt(q.extraPct, 0)} % de desarrollo` : ''} × ${fmt(density, 0)} kg/m³ = ${fmt(q.totalKg)} kg; con ${fmt(desperdicio * 100, 0)} % de pérdidas ${fmt(q.withLossKg)} kg.`);
+    else if (q.kgPerM2) resumen.push(`${fmt(m2)} m²${q.extraPct ? ` + ${fmt(q.extraPct, 0)} % de ${substrate?.label || 'desarrollo'} = ${fmt(q.effM2)} m²` : ''} × ${fmt(q.kgPerM2, 2)} kg/m² (${q.rateSource}) = ${fmt(q.totalKg)} kg; con ${fmt(desperdicio * 100, 0)} % de pérdidas ${fmt(q.withLossKg)} kg.`);
     if (q.systems) {
-      resumen.push(`Sistemas 618-SP cerrados (220 kg poliol + 250 kg iso): ${q.systems.count} = ${fmt(q.systems.closedKg, 0)} kg; cubren hasta ${fmt(q.systems.coversM2, 0)} m² reales.`);
-      mat({ name: `Sistema 618-SP (${q.systems.count} × 470 kg: poliol + isocianato)`, sku: OBRA_SKUS.espuma, unit: 'kg', quantity: q.systems.closedKg });
+      resumen.push(`Uso interno: sistemas 618-SP cerrados (220 kg poliol + 250 kg iso): ${q.systems.count} = ${fmt(q.systems.closedKg, 0)} kg${porVolumen ? '' : `; cubren hasta ${fmt(q.systems.coversM2, 0)} m² reales`}.`);
+      mat({ name: 'Espuma de poliuretano proyectada (poliol + isocianato)', sku: OBRA_SKUS.espuma, unit: 'kg', quantity: q.systems.closedKg });
     }
-    const esp = espesorMm || (kgPerM2 ? round((kgPerM2 / density) * 1000, 0) : 0);
+    const esp = porVolumen ? (m2 > 0 ? round((volumen / m2) * 1000, 0) : 0) : (espesorMm || (kgPerM2 ? round((kgPerM2 / density) * 1000, 0) : 0));
     const orden = { tipo: 'aplicacion', m2, espesor_mm: esp };
-    const horas = esp > 0 ? estimatedHours({ ...config, personasPorTrabajo: personas }, orden) : 0;
+    const horas = esp > 0 && m2 > 0 ? estimatedHours({ ...config, personasPorTrabajo: personas }, orden) : 0;
     if (horas) resumen.push(`Mano de obra según Producción (coordinación, preparación, aplicación y control): ${fmt(horas)} h con ${personas} personas.`);
-    return { materials, horas, resumen, warnings, plan: esp > 0 ? orden : null };
+    else if (porVolumen) warnings.push('Para calcular las horas y la fecha, cargá también los m² (con los m³ solos no se sabe el espesor).');
+    return { materials, horas, resumen, warnings, plan: esp > 0 && m2 > 0 ? orden : null };
+  }
+
+  if (tipo === 'carrozado' && (input.modoCarrozado || 'lista') === 'lista') {
+    // 9/12 (Felipe): lista de precios FINALES con IVA en USD (al dólar oficial billete BNA). La base del renglón es
+    // sin IVA (precio ÷ 1,21) para que el total con IVA dé exactamente el de la lista.
+    const precios = mergeObraPrecios(config.obra);
+    const frio = FRIO.some((item) => item.id === input.frio) ? input.frio : 'fresco';
+    const lista = carrozadoPrecio({ vehiculo: input.vehiculoLista || 'kangoo', largo: input.largo, ancho: input.ancho, alto: input.alto }, precios);
+    if (lista.error) return { materials, horas: 0, resumen, warnings: [lista.error], plan: null, servicio: true };
+    const lines = [];
+    const sinIva = (final) => round(num(final) / 1.21, 4);
+    lines.push(newLine('servicio', { name: `Carrozado isotérmico ${lista.label} (${frio === 'congelado' ? 'congelado' : 'fresco'})`, unit: 'u', quantity: 1, base: sinIva(lista.precio), currency: 'USD', margen: false, iva: 0.21, baseSource: lista.estimado ? 'estimado' : 'lista', note: lista.detalle }));
+    const galv = Math.max(0, Math.round(num(input.puertasGalvanizado)));
+    const inox = Math.max(0, Math.round(num(input.puertasInoxidable)));
+    if (galv > 0) lines.push(newLine('otros', { name: 'Puerta adicional con herraje galvanizado', unit: 'u', quantity: galv, base: sinIva(precios.puertaGalvanizado), currency: 'USD', margen: false, iva: 0.21, baseSource: 'lista' }));
+    if (inox > 0) lines.push(newLine('otros', { name: 'Puerta adicional con herraje de acero inoxidable', unit: 'u', quantity: inox, base: sinIva(precios.puertaInoxidable), currency: 'USD', margen: false, iva: 0.21, baseSource: 'lista' }));
+    if (frio === 'congelado') {
+      lines.push(newLine('otros', { name: 'Adicional por congelado', unit: 'u', quantity: 1, base: sinIva(precios.congeladoAdicional), currency: 'USD', margen: false, iva: 0.21, baseSource: precios.congeladoAdicional > 0 ? 'lista' : 'sin precio' }));
+      if (!(precios.congeladoAdicional > 0)) warnings.push('Adicional por congelado: a confirmar con Ezequiel (cargalo en el renglón o en Producción → Políticas y ajustes).');
+      if (!galv && !inox) warnings.push('Congelado: sumá los herrajes según las puertas que lleva.');
+    }
+    if (lista.warning) warnings.push(lista.warning);
+    resumen.push(`${lista.label}: USD ${fmt(lista.precio, 0)} final con IVA (${lista.detalle}).`);
+    return { materials: lines, horas: 0, resumen, warnings, plan: { tipo: 'carrozado', tamano: lista.tamano || 'mediano', frio, equipo_frio: Boolean(input.equipoFrio) }, servicio: true };
   }
 
   if (tipo === 'carrozado') {
@@ -176,6 +235,8 @@ export function obraMaterials(tipo, input = {}, { config = DEFAULT_CONFIG, costs
 
 // Renglones completos del presupuesto: materiales + mano de obra + traslado + otros (vacío para completar).
 export function obraLines(calc, { tarifaHora = OBRA_DEFAULTS.tarifaHora, tarifaMoneda = OBRA_DEFAULTS.tarifaMoneda, personas = OBRA_DEFAULTS.personas, ivaManoObra = 0.21 } = {}) {
+  // Servicio o lista de precios (espuma por m², carrozado de lista): los renglones ya vienen completos.
+  if (calc?.servicio) return [...(calc.materials || [])];
   const out = [...(calc?.materials || [])];
   if (calc?.horas > 0) out.push(newLine('mano_obra', { name: `Mano de obra (${personas} persona${Number(personas) === 1 ? '' : 's'})`, unit: 'h', quantity: calc.horas, base: num(tarifaHora), currency: tarifaMoneda === 'USD' ? 'USD' : 'ARS', baseSource: num(tarifaHora) > 0 ? 'tarifa' : 'sin precio', iva: ivaManoObra }));
   out.push(newLine('traslado', { name: 'Traslado y viáticos', unit: 'viaje', quantity: 1, base: 0, currency: 'ARS', margen: false, baseSource: 'sin precio' }));
@@ -232,7 +293,7 @@ export function obraPlazo(plan, { ordenes = [], config = DEFAULT_CONFIG, today }
 
 const SCOPE = {
   poliurea: 'Preparación de la superficie, imprimación, poliurea en frío y, si corresponde, top de protección UV, con materiales Krypton.',
-  espuma: 'Aislación con espuma rígida de poliuretano proyectada (sistema 618-SP) en la superficie indicada.',
+  espuma: 'Trabajo de espuma rígida de poliuretano proyectada (aislación térmica) en la superficie indicada.',
   carrozado: 'Caja isotérmica sobre el vehículo: estructura, paneles de poliuretano con PRFV, piso con fenólico, fibra, resina y gelcoat, y puertas.',
   frigorifico: 'Paneles de poliuretano para la cámara o frigorífico, con revestimiento de PRFV según lo indicado.',
 };
@@ -240,8 +301,10 @@ const SCOPE = {
 export function obraScope({ tipo, input = {}, plazo = null, validezDias = OBRA_DEFAULTS.validezDias, formaPago = OBRA_DEFAULTS.formaPago, alcance = '', dollar = null } = {}) {
   const lines = [];
   lines.push(`Alcance: ${String(alcance || '').trim() || SCOPE[tipo] || 'Según lo conversado.'}`);
-  if (tipo === 'poliurea' || tipo === 'espuma' || tipo === 'frigorifico') if (num(input.m2) > 0) lines.push(`Superficie: ${fmt(input.m2)} m² (se confirma en la visita a obra).`);
-  if (tipo === 'carrozado') lines.push('Medidas internas a confirmar con el vehículo en el taller.');
+  if (tipo === 'espuma' && input.medida === 'volumen' && espumaVolumen(input) > 0) lines.push(`Volumen: ${fmt(espumaVolumen(input), 2)} m³ (se confirma en la visita a obra).`);
+  else if (tipo === 'poliurea' || tipo === 'espuma' || tipo === 'frigorifico') { if (num(input.m2) > 0) lines.push(`Superficie: ${fmt(input.m2)} m² (se confirma en la visita a obra).`); }
+  if (tipo === 'carrozado' && (input.modoCarrozado || 'lista') === 'lista') lines.push('Precios finales con IVA en dólares; en pesos, al dólar oficial billete del Banco Nación del día de pago. El largo se mide del chapón de atrás hasta el final del carrozado.');
+  else if (tipo === 'carrozado') lines.push('Medidas internas a confirmar con el vehículo en el taller.');
   lines.push(plazo?.texto ? `Plazo: ${plazo.texto.replace(/^Entrega estimada/, 'entrega estimada')} Se confirma al recibir la seña${tipo === 'carrozado' ? ' y el vehículo' : ''}.` : 'Plazo: a coordinar según la agenda de trabajo; se confirma al recibir la seña.');
   lines.push(`Validez: ${validezDias} días${dollar?.rate ? `; los importes en pesos van al dólar BNA del día de pago (hoy ${ars(dollar.rate)})` : ''}.`);
   lines.push(`Forma de pago: ${String(formaPago || '').trim() || OBRA_DEFAULTS.formaPago}`);

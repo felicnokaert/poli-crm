@@ -9,6 +9,7 @@ import { quoteContact, quoteWhatsappLink } from "./quote-send.mjs";
 import { COMPANIES, POINTS_OF_SALE } from "./billing-view.mjs";
 import { onlineStore, loadCosts } from "./produccion-data.js";
 import { DEFAULT_CONFIG, FRIO, VEHICLE_PRESETS, mergeConfig, recipeSkus } from "./produccion.mjs";
+import { CARROZADO_LARGO_VEHICULOS, carrozadoPrecio, espumaVolumen, mergeObraPrecios } from "./obra-precios.mjs";
 import { arToday } from "./ar-date.mjs";
 import {
   IVA_OPTIONS, LINE_KINDS, OBRA_DEFAULTS, OBRA_TYPES, kindLabel, newLine, obraLineTotals, obraLines, obraMaterials, obraNotes,
@@ -20,9 +21,12 @@ import {
 // sales_quotes como cualquier presupuesto (así entra al Embudo). Nada se manda solo: copiar, WhatsApp o imprimir.
 const plain = (value) => String(value || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const SYSTEMS = [["con_top", "Con top (imprimación + poliurea + top)"], ["sin_top", "Sin top (imprimación + poliurea)"], ["poliurea", "Solo poliurea"], ["imprimacion", "Solo imprimación"], ["top", "Solo top"]];
-const SOURCE_LABEL = { lista: "lista", costo: "costo", tarifa: "tarifa", "a mano": "a mano", "sin precio": "sin precio" };
+const SOURCE_LABEL = { lista: "lista", costo: "costo", tarifa: "tarifa", "a mano": "a mano", "sin precio": "sin precio", estimado: "estimado" };
 
-const INITIAL_INPUT = { m2: "", system: "con_top", sustrato: "", espesorMm: "", kgM2: "", extraPct: "", densidad: "", preset: "kangoo", largo: "", ancho: "", alto: "", frio: "fresco", carasPrfv: "", puertaLateral: false, equipoFrio: false, personas: OBRA_DEFAULTS.personas, desperdicioPct: OBRA_DEFAULTS.desperdicioPct, m2Hora: "" };
+const INITIAL_INPUT = { m2: "", system: "con_top", sustrato: "", espesorMm: "", kgM2: "", extraPct: "", densidad: "", preset: "kangoo", largo: "", ancho: "", alto: "", frio: "fresco", carasPrfv: "", puertaLateral: false, equipoFrio: false, personas: OBRA_DEFAULTS.personas, desperdicioPct: OBRA_DEFAULTS.desperdicioPct, m2Hora: "",
+  // 9/12: espuma como servicio o cálculo de material, por m² o por volumen; carrozado por lista de precios o por cálculo.
+  modoEspuma: "servicio", medida: "m2", m3: "", precioServicio: "", desarrolloPct: "", trifasica: "", grupoMonto: "", grupoMoneda: "", trasladoMonto: "", trasladoMoneda: "ARS",
+  modoCarrozado: "lista", vehiculoLista: "kangoo", puertasGalvanizado: "", puertasInoxidable: "" };
 
 export function ObraQuote({ supabase, userId = "", clients = [], sellerName = "", who = "", entry = null, Picker = null, onBack = null, onFollowUp = null }) {
   const stored = useMemo(() => parseObraNotes(entry?.quote?.notes || ""), [entry]);
@@ -133,6 +137,12 @@ export function ObraQuote({ supabase, userId = "", clients = [], sellerName = ""
 
   const config = prod.config || DEFAULT_CONFIG;
   const presets = config.vehiculos || VEHICLE_PRESETS;
+  const precios = mergeObraPrecios(config.obra);
+  const espumaServicio = tipo === "espuma" && (input.modoEspuma || "servicio") === "servicio";
+  const carrozadoLista = tipo === "carrozado" && (input.modoCarrozado || "lista") === "lista";
+  const servicio = espumaServicio || carrozadoLista; // precio cerrado: sin tarifa por hora ni consumos
+  const porVolumen = tipo === "espuma" && input.medida === "volumen";
+  const vistaLista = carrozadoLista ? carrozadoPrecio({ vehiculo: input.vehiculoLista, largo: input.largo, ancho: input.ancho, alto: input.alto }, precios) : null;
   return (
     <div className="quote-builder content-stack obra-quote">
       <div className="quote-top">
@@ -161,11 +171,11 @@ export function ObraQuote({ supabase, userId = "", clients = [], sellerName = ""
               {OBRA_TYPES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select>
           </label>
-          <label>Lista para los materiales
+          {!servicio && <label>Lista para los materiales
             <div className="segmented" role="tablist" aria-label="Lista de precios">
               {MODES.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={mode === id} className={mode === id ? "selected" : ""} onClick={() => setMode(id)}>{label}</button>)}
             </div>
-          </label>
+          </label>}
           <label>Unidad de negocio
             <select value={unit} onChange={(event) => { setUnit(event.target.value); setPv(""); }}>
               <option value="">Elegir…</option>
@@ -184,26 +194,104 @@ export function ObraQuote({ supabase, userId = "", clients = [], sellerName = ""
       <section className="panel obra-inputs">
         <h3>Datos de la obra</h3>
         <div className="quote-fields">
-          {(tipo === "poliurea" || tipo === "espuma" || tipo === "frigorifico") && <label>m²<QtyInput aria-label="Metros cuadrados" value={input.m2 || ""} onChange={(value) => set("m2", value)} /></label>}
+          {tipo === "espuma" && (
+            <label>Presupuesto
+              <div className="segmented obra-modes" role="tablist" aria-label="Tipo de presupuesto de espuma">
+                {[["servicio", "Para el cliente"], ["material", "Material (interno)"]].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={(input.modoEspuma || "servicio") === id} className={(input.modoEspuma || "servicio") === id ? "selected" : ""} onClick={() => set("modoEspuma", id)}>{label}</button>)}
+              </div>
+            </label>
+          )}
+          {tipo === "espuma" && (
+            <label>Medir por
+              <select value={input.medida || "m2"} onChange={(event) => set("medida", event.target.value)}><option value="m2">Superficie (m²)</option><option value="volumen">Volumen (m³ o m² × espesor)</option></select>
+            </label>
+          )}
+          {(tipo === "poliurea" || tipo === "espuma" || tipo === "frigorifico") && <label>m²{porVolumen ? " (opcional)" : ""}<QtyInput aria-label="Metros cuadrados" value={input.m2 || ""} onChange={(value) => set("m2", value)} /></label>}
+          {porVolumen && (
+            <>
+              <label>Espesor (mm)<input inputMode="decimal" value={input.espesorMm} onChange={(event) => set("espesorMm", event.target.value)} placeholder="ej. 50" /></label>
+              <label>o m³ directo<input inputMode="decimal" value={input.m3} onChange={(event) => set("m3", event.target.value)} placeholder="ej. 12" /></label>
+              <p className="muted small obra-wide">Volumen: <b>{espumaVolumen(input) > 0 ? `${String(espumaVolumen(input)).replace(".", ",")} m³` : "—"}</b> (si cargás m³ directo, manda ese).</p>
+            </>
+          )}
           {tipo === "poliurea" && (
             <label>Sistema
               <select value={input.system} onChange={(event) => set("system", event.target.value)}>{SYSTEMS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
             </label>
           )}
-          {tipo === "espuma" && (
+          {espumaServicio && (
             <>
-              <label>Espesor (mm)<input inputMode="decimal" value={input.espesorMm} onChange={(event) => set("espesorMm", event.target.value)} placeholder="ej. 30" /></label>
-              <label>o consumo (kg/m²)<input inputMode="decimal" value={input.kgM2} onChange={(event) => set("kgM2", event.target.value)} placeholder="ej. 1,5" /></label>
-              <label>Superficie
-                <select value={input.sustrato} onChange={(event) => set("sustrato", event.target.value)}>
-                  <option value="">Sin aclarar</option><option value="chapa">Chapa (+10 %)</option><option value="losa">Losa, madera u hormigón</option>
-                </select>
+              <label>Precio por {porVolumen ? "m³" : "m²"} (USD sin IVA)<input inputMode="decimal" value={input.precioServicio} onChange={(event) => set("precioServicio", event.target.value)} placeholder={String((porVolumen ? precios.espumaPrecioM3 : precios.espumaPrecioM2) || "a cargar").replace(".", ",")} /></label>
+              <label>Desarrollo por superficie irregular %<input inputMode="decimal" value={input.desarrolloPct} onChange={(event) => set("desarrolloPct", event.target.value)} placeholder="ej. 10" /></label>
+              <label>¿El lugar tiene trifásica?
+                <select value={input.trifasica || ""} onChange={(event) => set("trifasica", event.target.value)}><option value="">Sin aclarar</option><option value="si">Sí</option><option value="no">No: lleva grupo electrógeno</option></select>
               </label>
-              <label>Extra por curvatura %<input inputMode="decimal" value={input.extraPct} onChange={(event) => set("extraPct", event.target.value)} placeholder="ej. 20" /></label>
+              {input.trifasica === "no" && (
+                <label>Grupo electrógeno
+                  <span className="obra-money">
+                    <input inputMode="decimal" value={input.grupoMonto} onChange={(event) => set("grupoMonto", event.target.value)} placeholder={precios.grupoElectrogeno ? String(precios.grupoElectrogeno) : "a cargar"} />
+                    <select aria-label="Moneda del grupo electrógeno" value={input.grupoMoneda || precios.grupoMoneda} onChange={(event) => set("grupoMoneda", event.target.value)}><option value="USD">USD</option><option value="ARS">$</option></select>
+                  </span>
+                </label>
+              )}
+              <label>Traslado y viáticos
+                <span className="obra-money">
+                  <input inputMode="decimal" value={input.trasladoMonto} onChange={(event) => set("trasladoMonto", event.target.value)} placeholder="a cargar" />
+                  <select aria-label="Moneda del traslado" value={input.trasladoMoneda || "ARS"} onChange={(event) => set("trasladoMoneda", event.target.value)}><option value="ARS">$</option><option value="USD">USD</option></select>
+                </span>
+              </label>
+            </>
+          )}
+          {tipo === "espuma" && !espumaServicio && (
+            <>
+              {!porVolumen && <label>Espesor (mm)<input inputMode="decimal" value={input.espesorMm} onChange={(event) => set("espesorMm", event.target.value)} placeholder="ej. 30" /></label>}
+              {!porVolumen && <label>o consumo (kg/m²)<input inputMode="decimal" value={input.kgM2} onChange={(event) => set("kgM2", event.target.value)} placeholder="ej. 1,5" /></label>}
+              {!porVolumen && (
+                <label>Superficie
+                  <select value={input.sustrato} onChange={(event) => set("sustrato", event.target.value)}>
+                    <option value="">Sin aclarar</option><option value="chapa">Chapa (+10 %)</option><option value="losa">Losa, madera u hormigón</option>
+                  </select>
+                </label>
+              )}
+              <label>{porVolumen ? "Extra por desarrollo %" : "Extra por curvatura %"}<input inputMode="decimal" value={input.extraPct} onChange={(event) => set("extraPct", event.target.value)} placeholder="ej. 20" /></label>
               <label>Densidad (kg/m³)<input inputMode="decimal" value={input.densidad} onChange={(event) => set("densidad", event.target.value)} placeholder={String(config.aplicacion?.densidadKgM3 || 40)} /></label>
             </>
           )}
           {tipo === "carrozado" && (
+            <label>Presupuesto
+              <div className="segmented obra-modes" role="tablist" aria-label="Tipo de presupuesto de carrozado">
+                {[["lista", "Lista de precios"], ["calculo", "Material (interno)"]].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={(input.modoCarrozado || "lista") === id} className={(input.modoCarrozado || "lista") === id ? "selected" : ""} onClick={() => set("modoCarrozado", id)}>{label}</button>)}
+              </div>
+            </label>
+          )}
+          {carrozadoLista && (
+            <>
+              <label>Vehículo
+                <select value={input.vehiculoLista || "kangoo"} onChange={(event) => set("vehiculoLista", event.target.value)}>
+                  {precios.carrozadoLista.map((item) => <option key={item.id} value={item.id}>{item.label} · USD {item.precio.toLocaleString("es-AR")}</option>)}
+                  <option value="largo">{CARROZADO_LARGO_VEHICULOS} (por largo)</option>
+                  <option value="otro">Otra caja (fuera de la lista: estimado)</option>
+                </select>
+              </label>
+              <label>Frío
+                <select value={input.frio} onChange={(event) => set("frio", event.target.value)}>{FRIO.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select>
+              </label>
+              {(input.vehiculoLista === "largo" || input.vehiculoLista === "otro") && <label>Largo (m)<input inputMode="decimal" value={input.largo} onChange={(event) => set("largo", event.target.value)} placeholder="del chapón al final" /></label>}
+              {input.vehiculoLista === "otro" && precios.cajaPrecioM2 > 0 && (
+                <>
+                  <label>Ancho (m)<input inputMode="decimal" value={input.ancho} onChange={(event) => set("ancho", event.target.value)} /></label>
+                  <label>Alto (m)<input inputMode="decimal" value={input.alto} onChange={(event) => set("alto", event.target.value)} /></label>
+                </>
+              )}
+              <label>Puertas adicionales (herraje galvanizado)<input inputMode="numeric" value={input.puertasGalvanizado} onChange={(event) => set("puertasGalvanizado", event.target.value)} placeholder="0" /></label>
+              <label>Puertas adicionales (acero inoxidable)<input inputMode="numeric" value={input.puertasInoxidable} onChange={(event) => set("puertasInoxidable", event.target.value)} placeholder="0" /></label>
+              <label className="check-inline"><input type="checkbox" checked={Boolean(input.equipoFrio)} onChange={(event) => set("equipoFrio", event.target.checked)} /> Lleva equipo de frío</label>
+              <p className={`small obra-wide ${vistaLista?.error || vistaLista?.estimado ? "quote-warn" : "muted"}`}>
+                {vistaLista?.error ? vistaLista.error : vistaLista ? `${vistaLista.label}: USD ${vistaLista.precio.toLocaleString("es-AR")} final con IVA${vistaLista.estimado ? " · ESTIMADO" : ""} (${vistaLista.detalle}).` : null}
+              </p>
+            </>
+          )}
+          {tipo === "carrozado" && !carrozadoLista && (
             <>
               <label>Vehículo
                 <select value={input.preset} onChange={(event) => set("preset", event.target.value)}>{presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.label}</option>)}</select>
@@ -227,21 +315,21 @@ export function ObraQuote({ supabase, userId = "", clients = [], sellerName = ""
             </>
           )}
           {(tipo === "poliurea" || tipo === "frigorifico") && <label>m² por hora (cuadrilla)<input inputMode="decimal" value={input.m2Hora} onChange={(event) => set("m2Hora", event.target.value)} placeholder={String(tipo === "poliurea" ? OBRA_DEFAULTS.poliureaM2Hora : OBRA_DEFAULTS.frigorificoM2Hora)} /></label>}
-          {tipo !== "carrozado" && <label>Desperdicio %<input inputMode="decimal" value={input.desperdicioPct} onChange={(event) => set("desperdicioPct", event.target.value)} /></label>}
-          <label>Personas<input inputMode="numeric" value={input.personas} onChange={(event) => set("personas", event.target.value)} /></label>
-          <label>Tarifa por hora
+          {tipo !== "carrozado" && !espumaServicio && <label>Desperdicio %<input inputMode="decimal" value={input.desperdicioPct} onChange={(event) => set("desperdicioPct", event.target.value)} /></label>}
+          {!servicio && <label>Personas<input inputMode="numeric" value={input.personas} onChange={(event) => set("personas", event.target.value)} /></label>}
+          {!servicio && <label>Tarifa por hora
             <span className="obra-money">
               <input inputMode="decimal" value={tarifa.valor || ""} onChange={(event) => setTarifa((current) => ({ ...current, valor: event.target.value }))} placeholder="a cargar" />
               <select value={tarifa.moneda} onChange={(event) => setTarifa((current) => ({ ...current, moneda: event.target.value }))}><option value="ARS">$</option><option value="USD">USD</option></select>
             </span>
-          </label>
+          </label>}
         </div>
         <div className="quote-actions">
-          <button type="button" className="primary" disabled={busy} onClick={calcular}><Calculator size={16} /> {lines.length ? "Volver a calcular (reemplaza los renglones)" : "Calcular materiales y mano de obra"}</button>
+          <button type="button" className="primary" disabled={busy} onClick={calcular}><Calculator size={16} /> {lines.length ? "Volver a calcular (reemplaza los renglones)" : servicio ? "Armar el presupuesto" : "Calcular materiales y mano de obra"}</button>
         </div>
         {calc?.resumen?.length > 0 && <ul className="obra-resumen small">{calc.resumen.map((line) => <li key={line}>{line}</li>)}</ul>}
         {calc?.warnings?.map((line) => <p key={line} className="quote-warn small">{line}</p>)}
-        <p className="muted small">Consumos, rendimientos y tiempos son de fábrica y están a confirmar con Ezequiel. Todo se puede corregir en cada renglón.</p>
+        <p className="muted small">{servicio ? "Precios de la lista de Producción → Políticas y ajustes (los edita un administrador o Gerencia). Todo se puede corregir en cada renglón." : "Consumos, rendimientos y tiempos son de fábrica y están a confirmar con Ezequiel. Todo se puede corregir en cada renglón."}</p>
       </section>
 
       {lines.length > 0 && (
@@ -352,7 +440,7 @@ export function ObraPrint({ client, tipo, rows, totals, scope, rate, seller, num
                 <tr key={`${kind}-h`} className="obra-print-group"><td colSpan={5}><b>{label}</b></td></tr>,
                 ...mine.map((row) => (
                   <tr key={row.key}>
-                    <td>{row.name || kindLabel(kind)}{row.sku ? <small> {row.sku}</small> : null}</td>
+                    <td>{row.name || kindLabel(kind)}</td>
                     <td>{String(row.quantity).replace(".", ",")} {row.unit}</td>
                     <td>{usd(row.unitNet)}</td>
                     <td>{row.ivaRate === 0.105 ? "10,5 %" : "21 %"}</td>

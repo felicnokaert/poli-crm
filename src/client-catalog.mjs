@@ -72,11 +72,15 @@ export function buildClientCatalog({ products = [], variants = [], prices = [], 
   return { products: out, families: uniq(out.map((p) => p.family)), brands: uniq(out.map((p) => p.brand)) };
 }
 
-/** Fila de precio de la lista elegida (cantidad 1). En mayorista, sin precio mayorista = null (no entra en esa lista). */
+/**
+ * Fila de precio de la lista elegida (cantidad 1). En mayorista, sin precio mayorista = null (no entra en esa lista).
+ * En minorista, sin precio minorista = null («Consultar»): nunca se muestra el mayorista al cliente (Felipe 9/12).
+ */
 export function listRow(variant, mode = "minorista") {
   const rows = variant?.rows || [];
   if (!rows.length) return null;
-  if (mode === "mayorista" && !rows.some((row) => row.wholesale)) return null;
+  const wholesale = mode === "mayorista";
+  if (!rows.some((row) => Boolean(row.wholesale) === wholesale)) return null;
   return pickRow(rows, mode, 1);
 }
 

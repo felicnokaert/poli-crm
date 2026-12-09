@@ -86,6 +86,29 @@ test('formato con fotos: colores juntos, medidas desglosadas y PURMAC con la ori
   assert.equal(pairPurmac([{ id: 'a' }], () => '').mains.length, 1);
 });
 
+test('minorista: sin precio minorista dice Consultar (no toma el mayorista); mayorista igual', () => {
+  const only = buildClientCatalog({
+    products: [{ id: 'm1', name: 'Solo mayorista', brand: 'Penosil', family: 'Penosil', subfamily: 'Espumas', status: 'activo' }],
+    variants: [{ id: 'm1v', product_id: 'm1', sku: 'SM-1', name: 'Solo mayorista', attributes: {}, active: true }],
+    prices: [price('m1v', 'L2', 50)], lists, today: '2026-12-09', photoUrl: (p) => p,
+  }).products;
+  const variant = only[0].variants[0];
+  assert.equal(amountOf(variant, { mode: 'minorista' }), null);
+  assert.equal(amountOf(variant, { mode: 'mayorista' }), 50);
+  assert.equal(tableRows(only, { mode: 'minorista' })[0].amount, null);
+  assert.equal(tableRows(only, { mode: 'mayorista' })[0].amount, 50);
+  const card = photoSections(only, { mode: 'minorista' })[0].cards[0];
+  assert.equal(card.amount ?? null, null);
+  assert.ok(!(card.options || []).some((o) => o.amount != null));
+  const tabla = catalogPrintHtml(only, { mode: 'minorista' });
+  assert.match(tabla, /class="consultar">Consultar/);
+  assert.doesNotMatch(tabla, /USD 50/);
+  const fotos = catalogPrintHtml(only, { mode: 'minorista', layout: 'fotos' });
+  assert.match(fotos, /Consultar/);
+  assert.doesNotMatch(fotos, /USD 50/);
+  assert.match(catalogPrintHtml(only, { mode: 'mayorista' }), /USD 50,00/);
+});
+
 test('impresión: HTML completo, logo de la marca única, sin costos', () => {
   assert.equal(printBrand(cat.products.filter((p) => p.brand === 'Penosil')).logo, '/brands/penosil.png');
   assert.equal(printBrand(cat.products).brand, 'Grupo Poliplast');

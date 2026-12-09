@@ -31,6 +31,7 @@ import {
 import { CHANNEL_ADMINS, channelsForEmail, isChannelAdmin } from "./user-channels.mjs";
 import { ChannelsAdmin } from "./ChannelsAdmin";
 import { DATA_SECTION_KEY, IntegrationsStatus } from "./IntegrationsStatus.jsx";
+import { VercelUsage } from "./VercelUsage.jsx";
 import { CHANNELS, initialState, today } from "./app-shared";
 
 // `data` y `session` llegan como la misma referencia mientras nadie edita
@@ -398,6 +399,7 @@ function DataSettingsBase({ data, setData, session, syncStatus, myChannels: myCh
         <WorkspaceCleanup session={session} />
       </>)}
       {shown === "conexiones" && onlineConfigured && isAdmin && (<>
+        <VercelUsage supabase={supabase} />
         <IntegrationsStatus supabase={supabase} />
         <MailAlerts supabase={supabase} />
         <DataHealth supabase={supabase} />

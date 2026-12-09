@@ -21,7 +21,7 @@ function useIntegrations(supabase) {
 
 const when = (iso) => (iso ? new Date(iso).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
 const ICON = { ok: CircleCheck, partial: CircleAlert, running: Clock };
-const TONE = { ok: "ok", partial: "warn", running: "", never: "", failed: "bad", cut: "bad", stale: "bad", skipped: "warn" };
+const TONE = { ok: "ok", partial: "warn", running: "", never: "", failed: "bad", cut: "bad", stale: "bad", skipped: "warn", braked: "warn" };
 
 export function IntegrationsStatus({ supabase }) {
   const { status, list } = useIntegrations(supabase);

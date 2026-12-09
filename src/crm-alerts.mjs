@@ -12,6 +12,7 @@ import { fullAlerts } from './ml-full.mjs';
 import { recentShippingChanges } from './ml-shipping-change.mjs';
 import { catalogView } from './ml-catalog-view.mjs';
 import { entregasTrabadosAlerts } from './entregas-trabados.mjs';
+import { vercelUsageAlerts } from './vercel-usage.mjs';
 
 export const SEVERITY = { alta: 0, media: 1, baja: 2 };
 export const SEVERITY_LABEL = { alta: 'Urgente', media: 'Importante', baja: 'Para mejorar' };
@@ -163,6 +164,8 @@ export function buildCrmAlerts(data = {}, now = Date.now()) {
   const list = [
     ...integrationAlerts(data.statusRows || [], now),
     ...staleAlerts(data.latest || {}, now),
+    // 9/12: consumo del CPU gratis de Vercel (al 70 % avisa; al 85 % frena lo no urgente).
+    ...vercelUsageAlerts(data.statusRows || [], now),
     ...tokenAlerts(data.accounts || [], now),
     ...mlAlerts({ mlItems: data.mlItems || [], mlMetrics: data.mlMetrics || [], mlNames: data.mlNames }),
     ...competitorShippingAlerts(data.competitors || [], now),

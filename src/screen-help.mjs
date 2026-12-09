@@ -76,6 +76,10 @@ export const SCREEN_HELP = {
     como: ['Elegí cliente, lista (minorista o mayorista), unidad y punto de venta.', 'Sumá productos (también desde las últimas facturas del cliente); en cada producto «📷 Foto» lo muestra o suma una foto y «🔢 Contar» cuenta lo que hay con una foto.', 'Copiá para WhatsApp, abrí Gmail o imprimilo.', 'Para Imperpur, «Presupuesto de obra»: elegí poliurea, espuma, carrozado o frigorífico, cargá m² o vehículo y tocá «Calcular» (materiales, mano de obra, traslado, margen e IVA por renglón).'],
     quien: VENTAS_PERFILES,
     datos: 'Catálogo y listas de precios del cotizador (precios en Stock → Productos; reglas en Gerencia → Condiciones) y clientes de la cartera y de Contabilium.',
+    tabs: {
+      'Mis presupuestos': T('El historial de tus presupuestos y los botones «Nuevo presupuesto» y «Presupuesto de obra».', 'Retomar, duplicar o seguir un presupuesto y armar uno nuevo.', ['Tocá «Abrir» o «Duplicar» en un presupuesto.', '«Nuevo presupuesto» para cotizar productos; «Presupuesto de obra» para obras de Imperpur.']),
+      'Catálogo para clientes': T('La lista de precios para imprimir o guardar en PDF y pasarle a un cliente: en tabla (SKU, producto, presentación y precio por unidad) o en catálogo con fotos, con el logo de Grupo Poliplast y el de la marca si es una sola.', 'Mandarle a un cliente o revendedor la lista de una familia o marca sin armarla a mano.', ['Filtrá por texto, familia, subfamilia, marca o precio.', 'Elegí lista minorista o mayorista, formato tabla o con fotos, y dólares o pesos (dólar BNA de hoy).', 'Tocá «Imprimir / guardar PDF» y elegí «Guardar como PDF» para mandarlo.'], { datos: 'Las mismas listas vigentes y precios confirmados de Presupuestos (finales con IVA) y las fotos del catálogo. Sin precio dice «Consultar». Nunca muestra costos.' }),
+    },
   },
   sales: {
     name: 'Ventas', guide: 'ventas',

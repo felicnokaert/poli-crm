@@ -709,6 +709,10 @@
 :root[data-theme="dark"] .mtp-estado.e-cancelado { background: #26262a; }
 :root[data-theme="dark"] .mtp-falta { background: #1c1c1f; }
 :root[data-theme="dark"] .mtp-estado.e-devuelto { background: #26262a; }
+:root[data-theme="dark"] .client-catalog-logos { background: #1c1c1f; }
+:root[data-theme="dark"] .client-catalog-card { background: #26262a; }
+:root[data-theme="dark"] .client-catalog-card img { background: #1c1c1f; }
+:root[data-theme="dark"] .client-catalog-card .cc-nophoto { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1649,6 +1653,10 @@
   :root:not([data-theme="light"]) .mtp-estado.e-cancelado { background: #26262a; }
   :root:not([data-theme="light"]) .mtp-falta { background: #1c1c1f; }
   :root:not([data-theme="light"]) .mtp-estado.e-devuelto { background: #26262a; }
+  :root:not([data-theme="light"]) .client-catalog-logos { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .client-catalog-card { background: #26262a; }
+  :root:not([data-theme="light"]) .client-catalog-card img { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .client-catalog-card .cc-nophoto { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

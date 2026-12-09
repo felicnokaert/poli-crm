@@ -1,4 +1,6 @@
 import { moveActive } from "./combobox-nav.mjs";
+import { ClientCatalog } from "./ClientCatalog.jsx";
+import { QUOTER_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { CountPhotoButton, StockPhotoButton } from "./StockPhotoTools.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { Copy, Mail, MessageCircle, Plus, Printer, Search, Trash2, X } from "lucide-react";
@@ -28,8 +30,11 @@ export { loadLineData, searchVariants };
 const today = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
 const plain = (value) => String(value || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function QuoteBuilder({ supabase, userId = "", clients = [], initialClient = null, sellerName = "", onQuoted = null, onFollowUp = null, onCloseFollowUp = null, isAdmin = false, who = "", onOpenClient = null, canMostrador = false, onOpenMostrador = null, photo = null }) {
-  const [screen, setScreen] = useState("historial"); // 01/12 (Felipe): la pantalla principal es el historial
+export function QuoteBuilder({ supabase, userId = "", clients = [], initialClient = null, sellerName = "", onQuoted = null, onFollowUp = null, onCloseFollowUp = null, isAdmin = false, who = "", onOpenClient = null, canMostrador = false, onOpenMostrador = null, photo = null, allowsTab = null }) {
+  const [screen, setScreen] = useState("historial");
+  // 9/12: pestañas de Presupuestos (Mis presupuestos · Catálogo para clientes), desde src/screen-tabs.mjs.
+  const quoterTabs = visibleTabs(QUOTER_TABS, allowsTab);
+  const [quoterTab, setQuoterTab] = useState("presupuestos"); // 01/12 (Felipe): la pantalla principal es el historial
   const [obraEntry, setObraEntry] = useState(null); // 7/12: presupuesto de obra abierto (null = nuevo)
   const [saved, setSaved] = useState(null); // { id, number, status, cbCompany, cbNumber }
   const [cbInput, setCbInput] = useState("");
@@ -337,8 +342,20 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
     <ObraQuote key={obraEntry?.quote?.id || (obraEntry ? "copia" : "nuevo")} supabase={supabase} userId={userId} clients={clients} sellerName={sellerName} who={who}
       entry={obraEntry} Picker={ClientPicker} onBack={backToHistory} onFollowUp={onFollowUp} />
   );
+  const tabBar = quoterTabs.length > 1 && (
+    <div className="segmented quote-tabs" role="tablist" aria-label="Presupuestos">
+      {quoterTabs.map((item) => <button key={item.id} type="button" role="tab" aria-selected={quoterTab === item.id} className={quoterTab === item.id ? "selected" : ""} onClick={() => setQuoterTab(item.id)}>{item.label}</button>)}
+    </div>
+  );
+  if (screen === "historial" && quoterTab === "catalogo" && quoterTabs.some((item) => item.id === "catalogo")) return (
+    <div className="quote-builder content-stack">
+      {tabBar}
+      <ClientCatalog supabase={supabase} />
+    </div>
+  );
   if (screen === "historial") return (
     <div className="quote-builder content-stack">
+      {tabBar}
       <div className="quote-top">
         <h2 className="quote-top-title">Mis presupuestos</h2>
         <span className="quote-top-actions">

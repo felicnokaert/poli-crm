@@ -6,6 +6,7 @@ import { MASTIN_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { MastinFacturas, MastinPedidos } from "./MastinPedidos.jsx";
 
 const MastinRemitos = lazy(() => import("./MastinRemitos.jsx"));
+const LinkMastin = lazy(() => import("./MastinRemitos.jsx").then((m) => ({ default: m.LinkMastin })));
 
 export default function Mastin({ supabase = null, email = "", esAdmin = false, allowsTab = null, clients = [] }) {
   const tabs = visibleTabs(MASTIN_TABS, allowsTab);
@@ -20,7 +21,12 @@ export default function Mastin({ supabase = null, email = "", esAdmin = false, a
         </div>
       )}
       {tab === "pedidos" && <MastinPedidos supabase={supabase} email={email} clients={clients} />}
-      {tab === "facturas" && <MastinFacturas supabase={supabase} />}
+      {tab === "facturas" && (
+        <>
+          <Suspense fallback={null}><LinkMastin esAdmin={esAdmin} quien="nicolas" /></Suspense>
+          <MastinFacturas supabase={supabase} />
+        </>
+      )}
       {tab === "remitos" && <Suspense fallback={<p className="muted">Cargando…</p>}><MastinRemitos supabase={supabase} esAdmin={esAdmin} /></Suspense>}
     </section>
   );

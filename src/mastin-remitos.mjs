@@ -36,6 +36,14 @@ export function linkMastin(origin, clave) {
   return `${String(origin || '').replace(/\/+$/, '')}/mastin/#k=${encodeURIComponent(clave)}`;
 }
 
+export function linkNicolas(origin, clave) {
+  return `${String(origin || '').replace(/\/+$/, '')}/mastin/facturar.html#k=${encodeURIComponent(clave)}`;
+}
+
+export function mensajeLinkNicolas(link) {
+  return `Hola Nicolás, te paso el link de Poliplast con los pedidos de MAS TIN para facturar (Poliocho, punto de venta 0003): ${link}\n\nAhí ves cada pedido con cliente, CUIT, kilos, descuento, expreso y mail. Cuando lo facturás en Contabilium pasa solo a «Facturado» (la app une la factura al pedido). No hace falta usuario.`;
+}
+
 export function mensajeLink(link) {
   return `Hola Abigail, te paso el link de Poliplast para los remitos por cuenta y orden de MAS-TIN: ${link}\n\nAhí ves cada remito y marcás cómo está (Pendiente, En preparación, Sale el día o Salió) y el día estimado de salida. No hace falta usuario. Al cliente le avisamos nosotros. ¡Gracias!`;
 }

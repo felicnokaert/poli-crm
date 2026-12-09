@@ -73,3 +73,16 @@ test('vendedor por mail y texto para copiar', () => {
   const t = textoPedido({ numero: 7, vendedor_nombre: 'David', cliente_nombre: 'Araujo', renglones: [{ nombre: 'Poliol 618 SP', kg: 220, tambores: 1 }], descuento: 3, destino: 'cliente', entrega: 'expreso', expreso: 'Via Cargo' });
   assert.match(t, /#7 · David/); assert.match(t, /220 kg \(1 tambor\)/); assert.match(t, /Descuento: 3 %/);
 });
+
+test('Poli-Plus 650 SP sin código en Contabilium se reconoce por el nombre', async () => {
+  const { codigoDe, catalogoDeVentas, diferencias } = await import('../src/mastin-pedidos.mjs');
+  assert.equal(codigoDe({ codigo: null, nombre: 'POLI-PLUS 650 SP' }), '650SP');
+  assert.equal(codigoDe({ codigo: 'ISOPM', nombre: 'ISO PM' }), 'ISOPMTAM');
+  assert.equal(codigoDe({ codigo: null, nombre: 'algo raro' }), '');
+  const items = [{ comprobante_id: 1, codigo: null, nombre: 'POLI-PLUS 650 SP', cantidad: 1100 }, { comprobante_id: 1, codigo: 'ISOPM', nombre: 'ISO PM', cantidad: 1250 }];
+  const cat = catalogoDeVentas(items);
+  assert.ok(cat.productos.find((p) => p.codigo === '650SP' && p.ventas === 1));
+  assert.ok(cat.sistemas.find((s) => s.id === '650'));
+  const renglones = [{ codigo: '650SP', kg: 1100 }, { codigo: 'ISOPMTAM', kg: 1250 }];
+  assert.deepEqual(diferencias(renglones, items.map((i) => ({ ...i, signo: 1 })), cat), []);
+});

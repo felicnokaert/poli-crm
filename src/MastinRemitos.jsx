@@ -3,22 +3,29 @@
 // (public/mastin/, lib/mastin-remitos.mjs). Nicolás no ve nada. Al cliente le avisamos nosotros.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { adminFetch } from "./admin-api.mjs";
-import { MASTIN_BUCKET, cambioNuevo, estadoDe, estadoTexto, fechaAR, linkMastin, mensajeLink, ordenar, rutaArchivo, validarCarga } from "./mastin-remitos.mjs";
+import { MASTIN_BUCKET, cambioNuevo, estadoDe, estadoTexto, fechaAR, linkMastin, linkNicolas, mensajeLink, mensajeLinkNicolas, ordenar, rutaArchivo, validarCarga } from "./mastin-remitos.mjs";
 
 const VACIO = { numero: "", fecha: "", cliente: "", localidad: "", transporte: "", sistemas: "" };
 const COLUMNAS = "id,numero,fecha,cliente,localidad,transporte,sistemas,pdf_path,estado,fecha_estimada,nota_mastin,mastin_at,visto_at,archivado,created_at";
 
-function LinkAbigail({ esAdmin }) {
+// 9/12: mismo componente para el link de Abigail (remitos) y el de Nicolás (pedidos para facturar, solo lectura).
+const LINK_TEXTOS = {
+  abigail: { titulo: "Link de Abigail (MAS TIN)", activo: "Abigail ve solo esta lista y marca el estado y el día de salida; no entra a la app.", nombre: "Abigail", armar: linkMastin, mensaje: mensajeLink, copiar: "Copiar mensaje para Abigail", copiado: "Mensaje copiado: pegalo en el WhatsApp de Abigail." },
+  nicolas: { titulo: "Link de Nicolás (facturación 0003)", activo: "Nicolás ve los pedidos para facturar con cliente, CUIT, kilos, descuento, expreso y mail. Solo mira: no cambia nada ni entra a la app.", nombre: "Nicolás", armar: linkNicolas, mensaje: mensajeLinkNicolas, copiar: "Copiar mensaje para Nicolás", copiado: "Mensaje copiado: pegalo en el WhatsApp de Nicolás." },
+};
+
+export function LinkMastin({ esAdmin, quien = "abigail" }) {
+  const t = LINK_TEXTOS[quien] || LINK_TEXTOS.abigail;
   const [link, setLink] = useState(null);
   const [nuevo, setNuevo] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const llamar = useCallback(async (op) => {
-    const response = await adminFetch({ action: "mastin", op });
+    const response = await adminFetch({ action: "mastin", op, quien });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(body.error || "No se pudo.");
     return body;
-  }, []);
+  }, [quien]);
   useEffect(() => { llamar("link-estado").then((body) => setLink(body.link)).catch(() => setLink(null)); }, [llamar]);
   const crear = async () => {
     if (link?.activo && !window.confirm("Ya hay un link. Si creás uno nuevo, el anterior deja de andar. ¿Seguimos?")) return;
@@ -26,11 +33,11 @@ function LinkAbigail({ esAdmin }) {
     try {
       const body = await llamar("link-nuevo");
       setLink(body.link);
-      setNuevo(linkMastin(window.location.origin, body.clave));
+      setNuevo(t.armar(window.location.origin, body.clave));
     } catch (error) { setMsg(error.message); } finally { setBusy(false); }
   };
   const cortar = async () => {
-    if (!window.confirm("¿Cortar el link de Abigail? Deja de andar al instante.")) return;
+    if (!window.confirm(`¿Cortar el link de ${t.nombre}? Deja de andar al instante.`)) return;
     setBusy(true); setMsg("");
     try { const body = await llamar("link-cortar"); setLink(body.link); setNuevo(""); setMsg("Link cortado."); } catch (error) { setMsg(error.message); } finally { setBusy(false); }
   };
@@ -40,9 +47,9 @@ function LinkAbigail({ esAdmin }) {
   return (
     <div className="panel mastin-link">
       <div>
-        <b>Link de Abigail (MAS TIN)</b>
+        <b>{t.titulo}</b>
         <p className="muted small">
-          {link?.activo ? `Activo desde el ${fechaAR(link.creado_at)}. Abigail ve solo esta lista y marca el estado y el día de salida; no entra a la app.` : "Todavía no hay link activo."}
+          {link?.activo ? `Activo desde el ${fechaAR(link.creado_at)}. ${t.activo}` : "Todavía no hay link activo."}
         </p>
       </div>
       {esAdmin ? (
@@ -54,9 +61,9 @@ function LinkAbigail({ esAdmin }) {
       {nuevo && (
         <div className="mastin-link-nuevo">
           <p className="form-notice small"><b>Copialo ahora:</b> por seguridad no se vuelve a mostrar. Si se pierde, se crea otro.</p>
-          <input readOnly value={nuevo} aria-label="Link para Abigail" onFocus={(event) => event.target.select()} />
+          <input readOnly value={nuevo} aria-label={`Link para ${t.nombre}`} onFocus={(event) => event.target.select()} />
           <div className="mastin-link-actions">
-            <button type="button" className="primary" onClick={() => copiar(mensajeLink(nuevo), "Mensaje copiado: pegalo en el WhatsApp de Abigail.")}>Copiar mensaje para Abigail</button>
+            <button type="button" className="primary" onClick={() => copiar(t.mensaje(nuevo), t.copiado)}>{t.copiar}</button>
             <button type="button" className="secondary" onClick={() => copiar(nuevo, "Link copiado.")}>Copiar solo el link</button>
           </div>
         </div>
@@ -147,7 +154,7 @@ export default function MastinRemitos({ supabase, esAdmin = false }) {
   return (
     <section className="mastin" aria-label="Remitos MAS TIN">
       <p className="muted small">Remitos «por cuenta y orden de MAS-TIN». Abigail marca desde su link cómo está cada uno y el día de salida; al cliente le avisamos nosotros.</p>
-      <LinkAbigail esAdmin={esAdmin} />
+      <LinkMastin esAdmin={esAdmin} quien="abigail" />
       <div className="mastin-toolbar">
         <div className="segmented" role="tablist" aria-label="Qué remitos ver">
           {[["abiertos", "Por salir"], ["salieron", "Salieron"], ["archivados", "Archivados"]].map(([id, label]) => (

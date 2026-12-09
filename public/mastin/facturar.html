@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Pedidos MAS TIN para facturar · Grupo Poliplast</title>
+<link rel="icon" href="/icon-192.png">
+<link rel="stylesheet" href="mastin.css">
+</head>
+<body>
+<main class="caja">
+  <img class="logo" src="/poliplast-logo.png" alt="Grupo Poliplast" width="160" height="40">
+  <h1>Pedidos de MAS TIN para facturar</h1>
+  <p id="para" class="muted">Cargando…</p>
+  <div id="filtros" class="filtros" hidden role="tablist" aria-label="Qué pedidos ver">
+    <button type="button" role="tab" data-f="para-facturar" aria-selected="true">Para facturar</button>
+    <button type="button" role="tab" data-f="facturado" aria-selected="false">Facturados</button>
+  </div>
+  <ul id="lista" class="lista"></ul>
+  <p class="muted chico">Facturá en Contabilium: Poliocho, punto de venta 0003. Cuando la factura entra, el pedido pasa solo a «Facturados» (puede tardar unos minutos). Esta página solo muestra; no cambia nada.</p>
+</main>
+<script src="facturar.js"></script>
+</body>
+</html>

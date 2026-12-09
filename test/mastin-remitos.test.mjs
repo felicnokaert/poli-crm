@@ -61,3 +61,36 @@ test('sin clave válida el link no devuelve nada', async () => {
   assert.equal(bien.code, 200);
   assert.equal(bien.body.remitos[0].cliente, 'GAGLIO');
 });
+
+test('link de Nicolás: usa SU clave, solo lee pedidos y no deja entrar con la de Abigail', async () => {
+  const { paraNicolas } = await import('../lib/mastin-remitos.mjs');
+  const { linkNicolas } = await import('../src/mastin-remitos.mjs');
+  assert.equal(linkNicolas('https://poli-crm.vercel.app', 'abc_DEF-1234'), 'https://poli-crm.vercel.app/mastin/facturar.html#k=abc_DEF-1234');
+  const p = paraNicolas({ id: 'x', numero: 7, vendedor_id: '20594', vendedor_nombre: 'Juan', cliente_nombre: 'GAGLIO', cliente_cuit: '20123456789', renglones: [{ codigo: 'SP-618', nombre: 'Poliol 618 SP', kg: 440, tambores: 2 }], descuento: 3, destino: 'cliente', entrega: 'expreso', expreso: 'TNG', estado: 'para-facturar' });
+  assert.equal(p.cliente, 'GAGLIO');
+  assert.equal(p.entrega, 'Expreso TNG');
+  assert.equal(p.renglones[0].kg, 440);
+  assert.equal(p.id, undefined);
+  const abigail = 'a'.repeat(40);
+  const nicolas = 'n'.repeat(40);
+  const leidos = [];
+  const http = async (url) => {
+    const u = String(url);
+    leidos.push(u);
+    if (u.includes('crm_system_status')) return { ok: true, json: async () => [{ detail: { hash: hashClave(u.includes('mastin-link-nicolas') ? nicolas : abigail), activo: true } }] };
+    return { ok: true, json: async () => [{ id: '1', numero: 1, cliente_nombre: 'GAGLIO', estado: 'para-facturar', renglones: [] }] };
+  };
+  const env = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k' };
+  const respuesta = () => { const r = { headers: {}, setHeader(k, v) { r.headers[k] = v; }, status(c) { r.code = c; return r; }, json(b) { r.body = b; return r; } }; return r; };
+  const mal = respuesta();
+  await mastinPublicHandler({ method: 'GET', query: { mastin: 'pedidos' }, headers: { 'x-mastin-key': abigail } }, mal, env, http, () => 10);
+  assert.equal(mal.code, 401);
+  const bien = respuesta();
+  await mastinPublicHandler({ method: 'GET', query: { mastin: 'pedidos' }, headers: { 'x-mastin-key': nicolas } }, bien, env, http, () => 20);
+  assert.equal(bien.code, 200);
+  assert.equal(bien.body.pedidos[0].cliente, 'GAGLIO');
+  assert.ok(leidos.every((u) => !/PATCH/.test(u)));
+  const cruzado = respuesta();
+  await mastinPublicHandler({ method: 'GET', query: { mastin: 'lista' }, headers: { 'x-mastin-key': nicolas } }, cruzado, env, http, () => 30);
+  assert.equal(cruzado.code, 401);
+});

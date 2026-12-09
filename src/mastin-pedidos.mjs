@@ -30,6 +30,9 @@ export const PRODUCTOS = [
   { codigo: 'ISOPMTAM', nombre: 'Isocianato ISO PM', tipo: 'iso', kgUnidad: 250 },
   { codigo: 'PF-426', nombre: 'Poliol ViscoPlast 426', tipo: 'poliol', kgUnidad: 200 },
   { codigo: 'IF-1517', nombre: 'Iso ViscoPlast 1517', tipo: 'iso', kgUnidad: 230 },
+  // 9/12: hecho para CHINA GEZHOUBA (FCA 0003-00001874, 04/12: 1.100 kg + 1.250 de ISO PM = 5 sistemas). En Contabilium
+  // va SIN código: se reconoce por el nombre (codigoDe).
+  { codigo: '650SP', nombre: 'Poliol Poli-Plus 650 SP', tipo: 'poliol', kgUnidad: 220 },
 ];
 
 // Un sistema = poliol + iso con sus kilos.
@@ -37,6 +40,7 @@ export const SISTEMAS = [
   { id: '618', nombre: 'Sistema 618 SP', partes: [{ codigo: 'SP-618', kg: 220 }, { codigo: 'ISOPMTAM', kg: 250 }] },
   { id: '770', nombre: 'Sistema 770 IR / IM', partes: [{ codigo: '770IR', kg: 220 }, { codigo: 'ISOPMTAM', kg: 250 }] },
   { id: 'visco', nombre: 'Sistema ViscoPlast 420 (visco)', partes: [{ codigo: 'PF-426', kg: 400 }, { codigo: 'IF-1517', kg: 230 }] },
+  { id: '650', nombre: 'Sistema Poli-Plus 650 SP', partes: [{ codigo: '650SP', kg: 220 }, { codigo: 'ISOPMTAM', kg: 250 }] },
   { id: '616', nombre: 'Sistema 616 SPB', partes: [{ codigo: '616SPB', kg: 220 }, { codigo: 'ISOPMTAM', kg: 250 }], aConfirmar: true },
   { id: '773', nombre: 'Sistema 773 IR Panel', partes: [{ codigo: '773IR', kg: 220 }, { codigo: 'ISOPMTAM', kg: 250 }], aConfirmar: true },
   { id: '775', nombre: 'Sistema 775 IR Panel', partes: [{ codigo: '775IR', kg: 220 }, { codigo: 'ISOPMTAM', kg: 250 }], aConfirmar: true },
@@ -45,6 +49,16 @@ export const SISTEMAS = [
 // En Contabilium el ISO PM a veces sale como ISOPM y a veces como ISOPMTAM: es el mismo producto.
 const MISMO = { ISOPM: 'ISOPMTAM' };
 export const codigoBase = (codigo = '') => MISMO[String(codigo).trim().toUpperCase()] || String(codigo).trim().toUpperCase();
+// Renglones de Contabilium sin código: se reconocen por el nombre.
+const POR_NOMBRE = [[/POLI-?\s*PLUS\s*650|\b650\s*SP\b/i, '650SP']];
+/** Código de un renglón de factura: el suyo o, si no tiene, el que sale del nombre. */
+export function codigoDe(item = {}) {
+  const propio = codigoBase(item?.codigo || '');
+  if (propio) return propio;
+  const nombre = String(item?.nombre || '');
+  for (const [re, codigo] of POR_NOMBRE) if (re.test(nombre)) return codigo;
+  return '';
+}
 
 // Renglones de factura que no son producto (no van al pedido).
 const NO_PRODUCTO = /^(IMP|FLETE|AJUSTE|CHEQUE|CHQ|GASTO|INTERES|RECARGO|DESCUENTO|PERCEP|ENVIO|SEGURO)/;
@@ -58,7 +72,7 @@ const titulo = (t = '') => String(t).toLowerCase().replace(/\s+/g, ' ').trim().r
 export function catalogoDeVentas(items = []) {
   const por = new Map();
   for (const it of items || []) {
-    const codigo = codigoBase(it?.codigo);
+    const codigo = codigoDe(it);
     if (!codigo || NO_PRODUCTO.test(codigo)) continue;
     const cant = Number(it?.cantidad) || 0;
     if (!(cant > 0)) continue;
@@ -173,7 +187,7 @@ export function diferencias(renglones = [], items = [], catalogo = CATALOGO) {
   for (const r of renglones) pedido.set(codigoBase(r.codigo), (pedido.get(codigoBase(r.codigo)) || 0) + (Number(r.kg) || 0));
   const facturado = new Map();
   for (const it of items) {
-    const codigo = codigoBase(it.codigo);
+    const codigo = codigoDe(it);
     if (!codigo) continue;
     facturado.set(codigo, (facturado.get(codigo) || 0) + (Number(it.cantidad) || 0) * (Number(it.signo) || 1));
   }

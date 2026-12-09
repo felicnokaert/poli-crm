@@ -454,3 +454,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .rrhh-grid td.on.cumple, :root:not([data-theme="light"]) .rrhh-cal-legend .ley.on.cumple { background: #4a3a12; border-color: #7a5f1c; color: #fde68a; }
 }
+
+/* 9/12: Catálogo para clientes: los logos van sobre blanco también en oscuro (son logos para fondo claro). */
+:root[data-theme="dark"] .client-catalog-logos { background: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .client-catalog-logos { background: #fff; } }

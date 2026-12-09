@@ -1,4 +1,4 @@
-import { MASTIN_TABS, PRODUCCION_TABS, ACADEMY_TABS, CLIENTS_TABS, COMPRAS_TABS, CONTEO_TABS, DOSIF_TABS, GASTOS_TABS, MAP_TABS, ML_TABS, PERMISSION_TABS, PRODUCT_TABS, PROSPECT_TABS, RADAR_TABS, RECIBOS_TABS, RRHH_TABS, SALES_TABS, SHOPIFY_TABS, STOCK_TABS, TASKS_TABS, queLabels } from './screen-tabs.mjs';
+import { MASTIN_TABS, PRODUCCION_TABS, ACADEMY_TABS, CLIENTS_TABS, COMPRAS_TABS, CONTEO_TABS, DOSIF_TABS, GASTOS_TABS, MAP_TABS, ML_TABS, PERMISSION_TABS, PRODUCT_TABS, PROSPECT_TABS, QUOTER_TABS, RADAR_TABS, RECIBOS_TABS, RRHH_TABS, SALES_TABS, SHOPIFY_TABS, STOCK_TABS, TASKS_TABS, queLabels } from './screen-tabs.mjs';
 
 // Poliplast App (rama de prueba, 25/11): menú por grupos, roles como conjuntos de módulos y los módulos que todavía
 // no existen (Logística y Administración) mostrados como «próximamente» con sus submódulos.
@@ -46,7 +46,7 @@ export const SUBMODULES = {
   // 02/12: mismas pestañas que src/gerencia-tabs.mjs (una prueba lo controla).
   gerencia: ['Resumen', 'Ventas', 'Administración', 'Compras y stock', 'Canales', 'Explorar', 'Equipo', 'Condiciones'],
   sales: queLabels(SALES_TABS),
-  quoter: PERMISSION_TABS.quoter,
+  quoter: [...queLabels(QUOTER_TABS), ...PERMISSION_TABS.quoter], // 9/12: + Catálogo para clientes
   prospecting: queLabels(PROSPECT_TABS),
   clients: queLabels(CLIENTS_TABS),
   map: queLabels(MAP_TABS),

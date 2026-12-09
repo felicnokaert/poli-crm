@@ -1451,6 +1451,7 @@ export default function App() {
             userId={session?.user?.id || ""}
             isAdmin={isAdminUser}
             canPrices={isAdminUser || accessAllows(myAccess, "quoter", "Precios y condiciones")}
+            allowsTab={allowsTabOf("quoter")}
             who={String(session?.user?.email || "")}
             onOpenClient={setSelectedClientId}
             canMostrador={veMostrador}

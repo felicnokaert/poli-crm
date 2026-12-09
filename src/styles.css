@@ -6505,3 +6505,46 @@ select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 .mostrador-caja-saldos li { display: grid; gap: 2px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--color-border); overflow-wrap: anywhere; }
 .mostrador-caja-saldos li span { font-size: var(--fs-sm); color: var(--color-text-gray); }
 .mostrador-caja-dia { margin-bottom: 12px; }
+/* 9/12: Vender → Presupuestos → Catálogo para clientes (src/ClientCatalog.jsx). */
+.client-catalog { --cc-accent: #b4231d; }
+.client-catalog-controls { display: grid; gap: 10px; }
+.client-catalog-controls p { margin: 0; }
+.client-catalog-filters, .client-catalog-print { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.client-catalog-filters input { flex: 2 1 220px; min-width: 0; }
+.client-catalog-filters select, .client-catalog-print select { flex: 1 1 160px; min-width: 0; }
+.client-catalog-print .primary { flex: 0 0 auto; }
+.client-catalog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 3px solid var(--cc-accent, #b4231d); }
+.client-catalog-head > span:last-child { display: grid; text-align: right; }
+.client-catalog-logos { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 4px 8px; border-radius: 6px; background: #fff; }
+.client-catalog-logos img { height: 34px; width: auto; max-width: 140px; object-fit: contain; }
+.client-catalog-logos strong { color: var(--cc-accent); font-size: var(--fs-lg); }
+.client-catalog-title { color: var(--cc-accent, #b4231d); font-size: var(--fs-lg); }
+.client-catalog-rows { list-style: none; margin: 0; padding: 0; display: grid; }
+.client-catalog-rows li { display: grid; grid-template-columns: minmax(90px, 160px) minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 7px 4px; border-bottom: 1px solid var(--color-border-light); }
+.client-catalog-rows .cc-sku { font-size: 13px; color: var(--color-text-gray); overflow-wrap: anywhere; }
+.client-catalog-rows .cc-name { min-width: 0; overflow-wrap: anywhere; }
+.client-catalog-rows b, .client-catalog-card b { white-space: nowrap; color: var(--color-text-dark); }
+.client-catalog .cc-ask { color: var(--color-text-gray); font-weight: 400; }
+.client-catalog-section h3 { margin: 14px 0 8px; font-size: 15px; }
+.client-catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.client-catalog-card { display: grid; align-content: start; gap: 3px; padding: 8px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-panel-bg); min-width: 0; }
+.client-catalog-card img, .client-catalog-card .cc-nophoto { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 6px; background: #fff; }
+.client-catalog-card .cc-nophoto { display: flex; align-items: center; justify-content: center; color: var(--color-text-gray); background: var(--color-bg-soft); font-size: 12px; }
+.client-catalog-card strong { font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; }
+.client-catalog-card small { font-size: 12px; overflow-wrap: anywhere; }
+.client-catalog-card ul { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 2px; }
+.client-catalog-card li { display: flex; gap: 6px; justify-content: space-between; font-size: 12px; }
+.client-catalog-card li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.client-catalog-card .cc-pair { display: grid; gap: 1px; }
+.client-catalog-card .cc-pair + .cc-pair { padding-top: 4px; border-top: 1px dashed var(--color-border); }
+.quote-tabs { align-self: flex-start; max-width: 100%; overflow-x: auto; }
+@media (max-width: 760px) {
+  .client-catalog-filters, .client-catalog-print { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .client-catalog-filters > *, .client-catalog-print > * { width: 100%; min-width: 0; }
+  .client-catalog-filters input, .client-catalog-print .primary, .client-catalog-print select[aria-label="Moneda"] { grid-column: 1 / -1; }
+  .client-catalog-print .primary { justify-content: center; }
+  .client-catalog-rows li { grid-template-columns: minmax(0, 1fr) auto; }
+  .client-catalog-rows .cc-sku { grid-column: 1 / -1; }
+  .client-catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .client-catalog-head { flex-wrap: wrap; }
+}

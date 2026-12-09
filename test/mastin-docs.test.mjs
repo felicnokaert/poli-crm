@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { remitoDesdeFactura, lpDesdeFacturas, caiVigente, renglonesFactura } from '../src/mastin-docs.mjs';
+import { remitoPdf, lpPdf } from '../src/mastin-docs-pdf.mjs';
+
+const items = [{ codigo: 'SP-618', nombre: '618 SP', cantidad: 2200, neto: 10296 }, { codigo: 'ISOPM', nombre: 'ISO PM', cantidad: 2500, neto: 10575 }, { codigo: 'IMPINTERNO', nombre: 'IMPUESTO INTERNO', cantidad: 1, neto: 5 }];
+
+test('renglones: sin impuesto interno, ISO PM unificado y precio por kilo', () => {
+  const r = renglonesFactura(items);
+  assert.equal(r.length, 2);
+  assert.deepEqual(r.map((x) => [x.codigo, x.cantidad, x.precio]), [['SP-618', 2200, 4.68], ['ISOPMTAM', 2500, 4.23]]);
+});
+
+test('LP como la 1208 (04/12): 618 SP a 4,68 rinde 3,80 → comisión 1.936; ISO a 4,23 rinde 3,40 → 2.075', () => {
+  const { doc, avisos } = lpDesdeFacturas([{ numero: '0003-1', fecha: '2026-12-02', cliente: 'INDUSTRIA ALIMENTICIA FR', cuit: '30717167496', tc: 1615, items }]);
+  assert.deepEqual(avisos, []);
+  const [a, b] = doc.bloques[0].filas;
+  assert.equal(a.comision, 1936); assert.equal(a.neto, 8360);
+  assert.equal(b.comision, 2075); assert.equal(b.neto, 8500);
+  assert.equal(doc.bloques[0].ventaArs, 33706665); // la LP de papel dice 33.705.665: error de tipeo a mano
+});
+
+test('producto sin precio de rendición avisa y no inventa', () => {
+  const { avisos, doc } = lpDesdeFacturas([{ numero: '0003-2', tc: 1600, items: [{ codigo: 'PF-426', nombre: '426', cantidad: 400, neto: 2000 }] }]);
+  assert.match(avisos[0], /Sin precio de rendición/);
+  assert.equal(doc.bloques[0].filas[0].neto, null);
+});
+
+test('remito: datos del cliente, VPS en pesos y avisos de lo que falta', () => {
+  const { doc, avisos } = remitoDesdeFactura({ numero: '0003-00001873', fecha: '2026-12-04', cliente: 'ARAUJO', total: 100, tc: 1645 }, items, { cuit: '20177185737', ciudad: 'SIN IDENTIFICAR', provincia: 'San Juan', raw: { Domicilio: 'SANTA FE 772', CondicionIva: 'RI' } });
+  assert.equal(doc.cuit, '20-17718573-7');
+  assert.equal(doc.ubicacion, 'San Juan');
+  assert.equal(doc.vps, 164500);
+  assert.equal(doc.cantidadTotal, 4700);
+  assert.ok(avisos.some((a) => /número/.test(a)) && avisos.some((a) => /transporte/.test(a)));
+});
+
+test('CAI: vencido o por vencer', () => {
+  assert.equal(caiVigente(null).ok, false);
+  assert.equal(caiVigente({ vence: '2026-01-01' }, '2026-12-09').ok, false);
+  assert.match(caiVigente({ vence: '2026-12-20' }, '2026-12-09').motivo, /11 días/);
+});
+
+test('los PDF se arman', async () => {
+  const { doc } = remitoDesdeFactura({ numero: 'x', total: 1, tc: 1 }, items, {}, { numero: '0002-1', transporte: 'TNG' });
+  const a = await remitoPdf(doc);
+  const b = await lpPdf(lpDesdeFacturas([{ numero: 'x', tc: 1, items }]).doc);
+  assert.equal(String.fromCharCode(...a.slice(0, 4)), '%PDF');
+  assert.equal(String.fromCharCode(...b.slice(0, 4)), '%PDF');
+});

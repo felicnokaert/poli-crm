@@ -10,6 +10,7 @@
 // deudas de P8) se carga a mano en la misma pantalla (crm_system_status key 'tesoreria-informes'): si falta, dice
 // «sin cargar», nunca un número inventado. Puro: sin React ni base (lo usan la pantalla, el servidor y el mail).
 import { GRUPOS, grupoDe } from './tesoreria.mjs';
+import { quienDelCheque } from './cheque-format.mjs';
 
 export const INFORMES_KEY = 'tesoreria-informes';
 export const INFORMES_ENVIO_KEY = 'tenencias-semanal-envio';
@@ -67,7 +68,7 @@ export function chequeDe(row = {}) {
   const pago = uno(row.pago) || {};
   const unidad = uno(pago.unidad) || {};
   return {
-    id: row.id, nro: row.nro || '', banco: row.banco || '', librador: row.librador_nombre || uno(pago.cliente)?.razon_social || pago.cliente_texto || '',
+    id: row.id, nro: row.nro || '', banco: row.banco || '', cliente: quienDelCheque(pago, row.librador_nombre).cliente, librador: row.librador_nombre || '',
     electronico: Boolean(row.es_electronico), importe: r2(row.importe), moneda: cur(pago.moneda), fechaPago: row.fecha_pago ? String(row.fecha_pago).slice(0, 10) : '',
     empresa: String(unidad.codigo || '').toUpperCase(), estado: row.estado || 'en_cartera', pagoEstado: pago.estado || '',
   };

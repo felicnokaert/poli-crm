@@ -85,3 +85,21 @@ export function medioDePago(pago = {}) {
   }
   return FORMAS[tipo] || (tipo ? tipo.replace(/_/g, ' ') : '');
 }
+
+// 09/12 (Felipe): en cheques y e-cheqs se muestra el CLIENTE al que se le hizo el recibo (como en la planilla «Diario»),
+// no el nombre que figura en el cheque. El librador queda como dato chico. Una sola regla para toda la app.
+const unoDe = (v) => (Array.isArray(v) ? v[0] ?? null : v ?? null);
+const normNombre = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\b(s a|sa|s r l|srl)\b/g, ' ').replace(/\s+/g, ' ').trim();
+
+/**
+ * Quién es el cliente de un cobro con cheque. `pago` = { cliente: { razon_social }, cliente_texto }; `librador` = nombre del
+ * cheque. Devuelve { cliente, texto, librador, sinCliente }: `texto` va en grande («Sin cliente asignado» si el pago todavía
+ * no tiene cliente: nunca el librador como si fuera el cliente) y `librador` solo si es otro nombre que el cliente.
+ */
+export function quienDelCheque(pago = {}, librador = '') {
+  const cliente = String(unoDe(pago?.cliente)?.razon_social || '').trim();
+  const lib = String(librador || '').trim();
+  const leido = String(pago?.cliente_texto || '').trim();
+  if (cliente) return { cliente, texto: cliente, librador: lib && normNombre(lib) !== normNombre(cliente) ? lib : '', sinCliente: false };
+  return { cliente: '', texto: 'Sin cliente asignado', librador: lib || leido, sinCliente: true };
+}

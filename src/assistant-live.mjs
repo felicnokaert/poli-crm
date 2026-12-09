@@ -10,6 +10,7 @@
 // que su sesión puede leer. Si una lectura falla o tarda más de 3 s, no se agrega nada y queda la derivación de siempre.
 // Montos: cada cosa en su moneda; pesos y dólares nunca se suman.
 import { whereFor } from './assistant-where.mjs';
+import { quienDelCheque } from './cheque-format.mjs';
 import { plain } from './knowledge-search.mjs';
 
 export const LIVE_TIMEOUT_MS = 3000;
@@ -121,7 +122,7 @@ export function chequesText(rows = [], today) {
   lines.push(`- Del resto de esta semana (hasta el domingo ${dmy(end)}): ${week.length}${week.length ? ` · ${sum(week)}` : ''}.`);
   if (late.length) lines.push(`- Ya pasó su fecha de cobro y siguen en cartera (depositarlos o revisar): ${late.length} · ${sum(late)}.`);
   const next = [...hoy, ...week].sort((a, b) => String(a.fecha_pago).localeCompare(String(b.fecha_pago))).slice(0, 3);
-  if (next.length) lines.push(`- Próximos: ${next.map((row) => `${dmy(row.fecha_pago)} ${row.es_electronico ? 'e-cheq' : 'cheque'} ${fmtMoney(row.importe, row.moneda)}${row.librador_nombre ? ` de ${cut(row.librador_nombre, 30)}` : ''}`).join('; ')}.`);
+  if (next.length) lines.push(`- Próximos: ${next.map((row) => `${dmy(row.fecha_pago)} ${row.es_electronico ? 'e-cheq' : 'cheque'} ${fmtMoney(row.importe, row.moneda)}${(() => { const q = quienDelCheque(row.pago || {}, row.librador_nombre); const n = q.cliente || q.librador; return n ? ` de ${cut(n, 30)}` : ''; })()}`).join('; ')}.`);
   lines.push('(La fecha es la de COBRO del cheque. Pesos y dólares van por separado.)');
   return lines.join('\n');
 }

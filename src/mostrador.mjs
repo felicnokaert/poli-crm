@@ -264,8 +264,8 @@ export const monedaLabel = (id) => MONEDAS_CAJA.find(([key]) => key === id)?.[1]
 // Los cobros anteriores al 3/12 podían ser transferencia, tarjeta o Mercado Pago: se siguen mostrando con su medio.
 const MEDIOS_VIEJOS = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', mercadopago: 'Mercado Pago' };
 export const medioLabel = (id) => MEDIOS_VIEJOS[id] || id || '—';
-/** Importe con su moneda: $ 1.234 o USD 12,50. */
-export const montoLabel = (monto, moneda = 'ARS') => (moneda === 'USD' ? usd(monto) : ars(monto));
+/** Importe con su moneda: $ 1.234 o U$S 12,50 (09/12, Felipe: los dólares de caja se escriben «U$S», como en Contabilium). */
+export const montoLabel = (monto, moneda = 'ARS') => (moneda === 'USD' ? usd(monto).replace(/^USD /, 'U$S ') : ars(monto));
 const plainName = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 /** La caja de Cobros que corresponde a la moneda (por nombre y moneda), o null si todavía no existe. */
 export function cajaFor(cajas = [], moneda = 'ARS') {

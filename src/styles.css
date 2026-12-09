@@ -6602,3 +6602,8 @@ select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
   .product-hub .lbl-l { display: none; }
   .product-hub .lbl-c { display: inline; }
 }
+/* 9/12 (revisión en tablet): una fila de pestañas suelta nunca ensancha la página: baja de renglón. */
+.content-stack > .segmented { flex-wrap: wrap; max-width: 100%; width: fit-content; row-gap: 2px; }
+/* 9/12 (tablet): las filas de condiciones no se pasan del ancho: los campos achican antes de empujar el botón. */
+.condition-row > *, .condition-row input, .condition-row select { min-width: 0; }
+@media (max-width: 1100px) { .condition-row { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } }

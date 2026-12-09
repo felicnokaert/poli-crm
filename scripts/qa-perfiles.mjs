@@ -121,6 +121,8 @@ async function inspect(page, label, ctx) {
       crashed: /Algo falló en la app/.test(document.body.innerText || ''),
       overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       loading: /Cargando…|Cargando\.\.\./.test(text),
+      // 9/12: qué elemento ensancha la página (el más ancho que pasa el borde derecho), para saber qué arreglar.
+      culprit: (() => { const w = document.documentElement.clientWidth; let worst = null; for (const node of document.querySelectorAll('#contenido *')) { const r = node.getBoundingClientRect(); if (r.width && r.right > w + 1 && (!worst || r.right > worst.right)) { let p = node.parentElement, scroll = false; while (p) { const ox = getComputedStyle(p).overflowX; if (ox === 'auto' || ox === 'scroll' || ox === 'hidden') { scroll = true; break; } p = p.parentElement; } if (!scroll) worst = { right: r.right, sel: `${node.tagName.toLowerCase()}.${String(node.className || '').trim().split(/\s+/).slice(0, 3).join('.')}` }; } } return worst ? worst.sel : ''; })(),
     };
   });
   if (args.medir) {
@@ -140,7 +142,7 @@ async function inspect(page, label, ctx) {
   if (info.crashed) found.push({ kind: 'js', msg: '«Algo falló en la app»' });
   if (info.text.trim().length < 15) found.push({ kind: 'blanco', msg: 'pantalla en blanco' });
   if (info.loading) found.push({ kind: 'cargando', msg: '«Cargando…» sigue después de la espera' });
-  if (info.overflowX > 1) found.push({ kind: 'desborde', msg: `desborde horizontal (${info.overflowX}px)` });
+  if (info.overflowX > 1) found.push({ kind: 'desborde', msg: `desborde horizontal (${info.overflowX}px)${info.culprit ? ` · ${info.culprit}` : ""}` });
   const bad = info.text.split('\n').find((line) => BAD_TEXT.test(line));
   if (bad) found.push({ kind: 'texto', msg: `texto roto: «${bad.trim().slice(0, 90)}»` });
   for (const item of found) ctx.problems.push({ ...ctx.base, screen: label, ...item });
@@ -153,7 +155,7 @@ const results = []; // { profile, size, theme, menu: [ids], problems: [], screen
 async function runPass(browser, key, size, theme) {
   const profile = PROFILES[key];
   const session = sessionFor(profile);
-  const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, colorScheme: theme, deviceScaleFactor: 1, isMobile: size.name === 'cel', hasTouch: size.name === 'cel' });
+  const context = await browser.newContext({ viewport: { width: size.width, height: size.height }, colorScheme: theme, deviceScaleFactor: 1, isMobile: size.width <= 760, hasTouch: size.width <= 760 });
   // 06/12: la cuenta de expedición ya eligió quién es (si no, todas las pantallas quedan en «¿Quién sos?»). Para probar
   // esa pantalla: --con-portero.
   const who = key === 'expedicion' && !args['con-portero'] ? JSON.stringify({ who: 'Marcos', deposit: 'Villa Domínico' }) : '';
@@ -178,7 +180,7 @@ async function runPass(browser, key, size, theme) {
 
   // Entradas del menú (compu: barra lateral; celular: botón «Menú» → lista a pantalla completa).
   async function openMenu() {
-    if (size.name === 'cel') {
+    if (size.width <= 760) {
       await page.locator('.mobile-tabbar button[data-tour="menu"]').click({ timeout: 4000 }).catch(() => {});
       await page.waitForTimeout(250);
     }
@@ -186,7 +188,7 @@ async function runPass(browser, key, size, theme) {
   async function menuIds() {
     await openMenu();
     let ids;
-    if (size.name === 'cel') {
+    if (size.width <= 760) {
       ids = await page.$$eval('.mobile-sheet .mobile-sheet-row > button:first-child', (nodes) => nodes.map((node) => ({ label: node.innerText.trim().split('\n')[0], id: '' })));
     } else {
       ids = [];
@@ -202,13 +204,13 @@ async function runPass(browser, key, size, theme) {
       const solo = await page.$$eval('aside.sidebar .nav-solo [data-tour^="nav:"]', (nodes) => nodes.map((node) => ({ label: node.innerText.trim().split('\n')[0], id: node.getAttribute('data-tour').slice(4), group: '' })));
       ids.unshift(...solo);
     }
-    if (size.name === 'cel') await page.keyboard.press('Escape').catch(() => {});
+    if (size.width <= 760) await page.keyboard.press('Escape').catch(() => {});
     return ids;
   }
   // --mi-menu: abre «Personalizar menú» (06/12), saca una captura y lo cierra.
   if (args['mi-menu'] && key !== 'expedicion') {
     try {
-      if (size.name === 'cel') { await openMenu(); await page.locator('.mobile-sheet-customize').click({ timeout: 4000 }); } else await page.locator('.nav-customize').first().click({ timeout: 4000 });
+      if (size.width <= 760) { await openMenu(); await page.locator('.mobile-sheet-customize').click({ timeout: 4000 }); } else await page.locator('.nav-customize').first().click({ timeout: 4000 });
       await page.locator('.menu-custom-name').first().click({ timeout: 3000 }).catch(() => {});
       await page.waitForTimeout(400);
       await inspect(page, 'Mi menú', ctx);
@@ -228,7 +230,7 @@ async function runPass(browser, key, size, theme) {
   for (const entry of menu) {
     ctx.current = entry.label;
     try {
-      if (size.name === 'cel') {
+      if (size.width <= 760) {
         await openMenu();
         await page.locator('.mobile-sheet .mobile-sheet-row > button:first-child', { hasText: entry.label }).first().click({ timeout: 4000 });
       } else {

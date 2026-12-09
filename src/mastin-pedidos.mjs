@@ -82,9 +82,29 @@ export function catalogoDeVentas(items = []) {
     por.set(codigo, prev);
   }
   const ventas = new Map([...por.values()].map((p) => [p.codigo, p.facturas.size]));
+  // 9/12 (Felipe): si el tambor cambia de peso se nota en lo que factura Nicolás: la cantidad más repetida de los
+  // últimos 120 días distinta de la que tenemos cargada (con 3+ renglones) se avisa en la pantalla.
+  const recientes = new Map();
+  const corte = new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10);
+  for (const it of items || []) {
+    const codigo = codigoDe(it);
+    const cant = Number(it?.cantidad) || 0;
+    if (!codigo || !(cant > 0) || !it?.fecha || String(it.fecha) < corte) continue;
+    const m = recientes.get(codigo) || new Map();
+    m.set(cant, (m.get(cant) || 0) + 1);
+    recientes.set(codigo, m);
+  }
+  const pesoReciente = (codigo, kgUnidad) => {
+    const m = recientes.get(codigo);
+    if (!m || !kgUnidad) return null;
+    const [cant, veces] = [...m.entries()].sort((a, b) => b[1] - a[1])[0];
+    // Múltiplos del tambor (2 tambores = 440) no son cambio de peso.
+    if (veces < 3 || cant % kgUnidad === 0) return null;
+    return { kg: cant, veces };
+  };
   const conocidos = new Map(PRODUCTOS.map((p) => [p.codigo, p]));
   const productos = [];
-  for (const p of PRODUCTOS) productos.push({ ...p, ventas: ventas.get(p.codigo) || 0 });
+  for (const p of PRODUCTOS) productos.push({ ...p, ventas: ventas.get(p.codigo) || 0, pesoReciente: pesoReciente(p.codigo, p.kgUnidad) });
   for (const p of por.values()) {
     if (conocidos.has(p.codigo)) continue;
     const kgUnidad = [...p.cantidades.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] || 0;
@@ -124,7 +144,7 @@ export function armarRenglones({ sistemas = [], sueltos = [] } = {}, catalogo = 
     const prod = productoDe(item?.codigo, catalogo);
     const uni = entero(item?.unidades);
     if (!prod || !uni || !prod.kgUnidad) continue;
-    sumar(prod.codigo, prod.kgUnidad * uni, `${uni} tambor${uni === 1 ? '' : 'es'} suelto${uni === 1 ? '' : 's'}`);
+    sumar(prod.codigo, prod.kgUnidad * uni, `${uni} tambor${uni === 1 ? '' : 'es'}`);
   }
   return [...por.values()].map((r) => {
     const prod = productoDe(r.codigo, catalogo);
@@ -139,6 +159,13 @@ export const totalKg = (renglones = []) => kgs(renglones.reduce((s, r) => s + (N
 export function resumenPedido({ sistemas = [], sueltos = [] } = {}, catalogo = CATALOGO) {
   const partes = [];
   for (const item of sistemas) { const s = sistemaDe(item?.id, catalogo); const c = entero(item?.cantidad); if (s && c) partes.push(`${c} × ${s.nombre}`); }
+  if (!sistemas.length && sueltos.length) {
+    // Pedido por tambores (9/12): se describe con los sistemas que arma y los tambores que sobran.
+    const eq = equivalencias({ sueltos }, catalogo);
+    for (const s of eq.sistemas) partes.push(`${s.cantidad} × ${s.nombre}`);
+    for (const x of eq.sueltos) partes.push(`${x.unidades} tambor${x.unidades === 1 ? '' : 'es'} ${x.nombre}`);
+    return partes.join(' + ');
+  }
   for (const item of sueltos) { const p = productoDe(item?.codigo, catalogo); const u = entero(item?.unidades); if (p && u) partes.push(`${u} tambor${u === 1 ? '' : 'es'} ${p.nombre}`); }
   return partes.join(' + ');
 }
@@ -179,7 +206,7 @@ export function filaPedido(form = {}, creadoPor = '', catalogo = CATALOGO) {
 }
 
 export const DESTINOS = { cliente: 'Al cliente', 'villa-dominico': 'A Villa Domínico', otro: 'Otro lugar' };
-export const ESTADOS = { 'para-facturar': 'Para facturar', facturado: 'Facturado', cancelado: 'Cancelado' };
+export const ESTADOS = { 'para-facturar': 'Para facturar', devuelto: 'Devueltos para editar', facturado: 'Facturado', cancelado: 'Cancelado' };
 
 /** Lo que pidió el comercial contra lo que se facturó (renglones de contabilium_items), por producto, en kilos. */
 export function diferencias(renglones = [], items = [], catalogo = CATALOGO) {
@@ -220,4 +247,87 @@ export function contactoSugerido(groups = {}, fichaMail = '') {
   const expreso = groups.expreso?.active?.[0]?.value?.nombre || '';
   const mail = groups.mail?.active?.[0]?.value?.mail || String(fichaMail || '').trim().toLowerCase();
   return { expreso, mail, otrosExpresos: (groups.expreso?.active || []).slice(1, 4).map((i) => i.value?.nombre).filter(Boolean), otrosMails: (groups.mail?.active || []).slice(1, 4).map((i) => i.value?.mail).filter(Boolean) };
+}
+
+// ── 9/12 (Felipe): pedido por tambores. Los sistemas son atajos («sugeridos») que suman sus tambores; después cada
+// producto se ajusta con − / + por tambor y los kilos se recalculan solos. Todo queda en form.sueltos.
+
+/** Sistemas para los botones «Sugeridos»: los que más se facturan (sin los que nunca se vendieron), hasta `max`. */
+export function sugeridos(catalogo = CATALOGO, max = 6) {
+  const vendidos = catalogo.sistemas.filter((s) => s.ventas > 0);
+  return (vendidos.length ? vendidos : catalogo.sistemas.filter((s) => !s.aConfirmar)).slice(0, max);
+}
+
+/** Suma un sistema como tambores de cada parte (visco: 400 kg de PF-426 = 2 tambores de 200). */
+export function agregarSistema(form = {}, id, catalogo = CATALOGO, veces = 1) {
+  const sis = sistemaDe(id, catalogo);
+  if (!sis) return form;
+  const sueltos = [...(form.sueltos || [])].map((x) => ({ ...x }));
+  for (const parte of sis.partes) {
+    const prod = productoDe(parte.codigo, catalogo);
+    if (!prod?.kgUnidad) continue;
+    const tambores = Math.max(1, Math.round(parte.kg / prod.kgUnidad)) * veces;
+    const fila = sueltos.find((x) => x.codigo === prod.codigo);
+    if (fila) fila.unidades = entero(fila.unidades) + tambores;
+    else sueltos.push({ codigo: prod.codigo, unidades: tambores });
+  }
+  return { ...form, sueltos: sueltos.filter((x) => entero(x.unidades) > 0) };
+}
+
+/** Cambia los tambores de un producto (0 lo saca). */
+export function ponerTambores(form = {}, codigo, unidades) {
+  const n = entero(unidades);
+  const sueltos = (form.sueltos || []).map((x) => (x.codigo === codigo ? { ...x, unidades: n } : x));
+  if (!sueltos.some((x) => x.codigo === codigo) && n > 0) sueltos.push({ codigo, unidades: n });
+  return { ...form, sueltos: sueltos.filter((x) => entero(x.unidades) > 0) };
+}
+
+/** Cuántos sistemas completos arman los tambores elegidos (para mostrar «= 2 × Sistema 618 SP + 1 tambor suelto»). */
+export function equivalencias(form = {}, catalogo = CATALOGO) {
+  const quedan = new Map((form.sueltos || []).map((x) => [codigoBase(x.codigo), entero(x.unidades)]));
+  const sistemas = [];
+  for (const s of catalogo.sistemas) {
+    const pide = s.partes.map((p) => { const prod = productoDe(p.codigo, catalogo); return [prod?.codigo, prod?.kgUnidad ? Math.max(1, Math.round(p.kg / prod.kgUnidad)) : 0]; });
+    if (pide.some(([c, n]) => !c || !n)) continue;
+    const veces = Math.min(...pide.map(([c, n]) => Math.floor((quedan.get(c) || 0) / n)));
+    if (veces > 0) {
+      sistemas.push({ id: s.id, nombre: s.nombre, cantidad: veces });
+      for (const [c, n] of pide) quedan.set(c, quedan.get(c) - n * veces);
+    }
+  }
+  const sueltos = [...quedan.entries()].filter(([, n]) => n > 0).map(([codigo, unidades]) => ({ codigo, nombre: productoDe(codigo, catalogo)?.nombre || codigo, unidades }));
+  return { sistemas, sueltos };
+}
+
+/** Todo lo que falta para mandar el pedido (para mostrarlo arriba del botón, no recién al tocarlo). */
+export function faltantes(form = {}, catalogo = CATALOGO) {
+  const out = [];
+  if (!String(form.clienteNombre || '').trim()) out.push('el cliente');
+  if (!vendedorDe(form.vendedorId)) out.push('quién hizo la venta');
+  if (!armarRenglones(form, catalogo).length) out.push('al menos un tambor (tocá un sugerido o sumá un producto)');
+  if (form.destino === 'otro' && !String(form.destinoTexto || '').trim()) out.push('a dónde va');
+  if (form.entrega === 'expreso' && form.destino === 'cliente' && !String(form.expreso || '').trim()) out.push('el expreso (o marcá que lo retira)');
+  return out;
+}
+
+/** Para editar un pedido devuelto: el formulario desde la fila guardada. */
+export function formDesdePedido(p = {}, catalogo = CATALOGO) {
+  const sueltos = [];
+  for (const r of p.renglones || []) {
+    const prod = productoDe(r.codigo, catalogo);
+    const unidades = prod?.kgUnidad ? Math.round((Number(r.kg) || 0) / prod.kgUnidad) : 0;
+    if (prod && unidades > 0) sueltos.push({ codigo: prod.codigo, unidades });
+  }
+  return {
+    vendedorId: p.vendedor_id || '', clienteNombre: p.cliente_nombre || '', clienteCuit: p.cliente_cuit || '', clienteFicha: p.cliente_ficha || '', fichaMail: '',
+    sistemas: [], sueltos, descuento: Number(p.descuento) || 0, destino: p.destino || 'cliente', destinoTexto: p.destino_texto || '',
+    entrega: p.entrega || 'expreso', expreso: p.expreso || '', mail: p.mail || '', nota: notaLibre(p.nota),
+  };
+}
+// La nota guardada empieza con el resumen automático («3 tambores … · nota»): al editar queda solo lo escrito a mano.
+const notaLibre = (nota = '') => { const partes = String(nota || '').split(' · '); return partes.length > 1 ? partes.slice(1).join(' · ') : (/tambor|Sistema/i.test(partes[0]) ? '' : partes[0]); };
+
+/** Mensaje para pedirle a Nicolás que devuelva el pedido. */
+export function mensajeDevolucion(p = {}, motivo = '') {
+  return `Nico, ¿me devolvés el pedido MAS TIN #${p.numero} de ${p.cliente_nombre}? ${motivo ? `Tengo que ${motivo}.` : 'Tengo que editarlo.'} Si ya lo facturaste avisame. Gracias.`;
 }

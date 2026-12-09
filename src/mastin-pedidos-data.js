@@ -14,8 +14,23 @@ export async function guardarPedido(supabase, row) {
 }
 
 export async function cancelarPedido(supabase, id, motivo = "") {
-  const { error } = await supabase.from("mastin_pedidos").update({ estado: "cancelado", cancelado_motivo: motivo, updated_at: new Date().toISOString() }).eq("id", id).eq("estado", "para-facturar");
+  const { error } = await supabase.from("mastin_pedidos").update({ estado: "cancelado", cancelado_motivo: motivo, updated_at: new Date().toISOString() }).eq("id", id).in("estado", ["para-facturar", "devuelto"]);
   if (error) throw error;
+}
+
+/** 9/12: el comercial le pide a Nicolás que le devuelva el pedido (no cambia el contenido: lo frena la base). */
+export async function pedirDevolucion(supabase, id, motivo = "", por = "") {
+  const { error } = await supabase.from("mastin_pedidos").update({ devolucion_pedida_at: new Date().toISOString(), devolucion_pedida_por: por, devolucion_motivo: String(motivo || "").slice(0, 200), updated_at: new Date().toISOString() }).eq("id", id).eq("estado", "para-facturar");
+  if (error) throw error;
+}
+
+/** Pedido devuelto por Nicolás: se edita y vuelve a «para facturar». */
+export async function reenviarPedido(supabase, id, row, por = "") {
+  const { created_by: _c, ...resto } = row;
+  const { data, error } = await supabase.from("mastin_pedidos").update({ ...resto, estado: "para-facturar", devolucion_pedida_at: null, devolucion_motivo: null, devuelto_at: null, editado_at: new Date().toISOString(), editado_por: por, updated_at: new Date().toISOString() })
+    .eq("id", id).eq("estado", "devuelto").select("*").single();
+  if (error) throw error;
+  return data;
 }
 
 const limpio = (t) => String(t || "").replace(/[,()%*]/g, " ").trim();
@@ -73,13 +88,13 @@ export async function asignarVendedor(supabase, { company = "POLIOCHO", comproba
 
 /** Renglones de las facturas 0003 (POLIOCHO) desde el 1/1/2026: base de la lista de sistemas y tambores (lo más vendido). */
 export async function loadVentas0003(supabase, desde = "2026-01-01") {
-  const { data: comps, error } = await supabase.from("contabilium_comprobantes").select("id")
+  const { data: comps, error } = await supabase.from("contabilium_comprobantes").select("id,fecha")
     .eq("company", "POLIOCHO").like("numero", "0003-%").like("tipo", "FC%").gte("fecha", desde).limit(3000);
   if (error) throw error;
   const ids = (comps || []).map((c) => c.id);
   const out = [];
   for (let i = 0; i < ids.length; i += 200) {
-    const { data, error: e2 } = await supabase.from("contabilium_items").select("comprobante_id,codigo,nombre,cantidad")
+    const { data, error: e2 } = await supabase.from("contabilium_items").select("comprobante_id,codigo,nombre,cantidad,fecha")
       .eq("company", "POLIOCHO").in("comprobante_id", ids.slice(i, i + 200));
     if (e2) throw e2;
     out.push(...(data || []));

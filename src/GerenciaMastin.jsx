@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { arToday } from "./ar-date.mjs";
 import { readPages } from "./read-pages.mjs";
 import { draftKeys, withoutDraftItems } from "./contabilium-draft.mjs";
-import { CODES, COMPANIES, FAMILIES, GROUPS, SISTEMA_KG, buildHistory, monthLabel, tons } from "./mastin-history.mjs";
+import { CODES, COMPANIES, FAMILIES, GROUPS, SISTEMA_KG, buildHistory, monthCompare, monthLabel, tons } from "./mastin-history.mjs";
 import { Kpi, useLoad } from "./Gerencia.jsx";
 
 const COLS = "company,comprobante_id,fecha,tipo,signo,codigo,nombre,cantidad,neto,neto_usd,moneda";
@@ -115,6 +115,59 @@ function Productos({ products = [], years = [] }) {
 }
 
 // Promo por volumen: 3 % cada 3 sistemas, 5 % cada 5 y uno sin cargo cada 10. Se recalcula con cada factura nueva.
+const MEASURES = [["kg", "Todo"], ["kgFc", "Facturado"], ["kgCot", "Cuenta promo"]];
+
+function Delta({ change, partial = false }) {
+  if (!change) return <span className="muted">—</span>;
+  const tone = partial || Math.abs(change.kg) < 1 ? "is-flat" : change.kg > 0 ? "is-good" : "is-bad";
+  const sign = change.kg > 0 ? "+" : change.kg < 0 ? "−" : "";
+  return (
+    <span className={`ger-delta ${tone}`}>
+      {change.pct === null ? "nuevo" : `${sign}${Math.round(Math.abs(change.pct) * 100)} %`}
+      <small>{sign}{tons(Math.abs(change.kg))}</small>
+    </span>
+  );
+}
+
+// Comparación mes a mes en kilos (Felipe, 9/12): cuánto cambió cada mes contra el anterior y contra el mismo mes del
+// año pasado, por familia y por facturado o cuenta promo.
+function MonthCompare({ months = [], today }) {
+  const [group, setGroup] = useState("");
+  const [measure, setMeasure] = useState("kg");
+  const [all, setAll] = useState(false);
+  const rows = monthCompare(months, { group, measure, today });
+  const shown = all ? rows : rows.slice(0, 24);
+  const groupLabel = GROUPS.find((item) => item.id === group)?.label || "todo";
+  return (
+    <section className="panel">
+      <h3>Comparación mes a mes</h3>
+      <p className="muted small">Kilos de cada mes contra el mes anterior y contra el mismo mes del año anterior. En verde sube, en rojo baja. El mes en curso va en gris: todavía no terminó y lo compara contra meses completos.</p>
+      <div className="mastin-compare-filters">
+        <label className="small">Familia <select value={group} onChange={(event) => setGroup(event.target.value)}><option value="">Todas</option>{GROUPS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
+        <div className="segmented small" role="tablist" aria-label="Qué kilos">
+          {MEASURES.map(([id, text]) => <button key={id} type="button" role="tab" aria-selected={measure === id} className={measure === id ? "selected" : ""} onClick={() => setMeasure(id)}>{text}</button>)}
+        </div>
+      </div>
+      <div className="table-scroll">
+        <table className="sales-history-table gerencia-table mastin-compare-table" aria-label={`Kilos por mes, ${groupLabel}`}>
+          <thead><tr><th scope="col">Mes</th><th scope="col" className="num">Kilos</th><th scope="col" className="num">Contra el mes anterior</th><th scope="col" className="num">Contra el mismo mes del año anterior</th></tr></thead>
+          <tbody>
+            {shown.map((row) => (
+              <tr key={row.month}>
+                <th scope="row">{monthLabel(row.month)}{row.partial ? <small className="muted"> (en curso)</small> : null}</th>
+                <td className="num" data-label="Kilos"><KgCell kg={row.kg} strong /></td>
+                <td className="num" data-label="Contra el mes anterior"><Delta change={row.vsPrev} partial={row.partial} /></td>
+                <td className="num" data-label="Contra el año anterior"><Delta change={row.vsLastYear} partial={row.partial} />{row.lastYear !== null ? <small className="muted mastin-was"> antes {tons(row.lastYear)}</small> : null}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {rows.length > 24 ? <button type="button" className="secondary small" onClick={() => setAll(!all)}>{all ? "Ver los últimos 24 meses" : `Ver los ${rows.length} meses`}</button> : null}
+    </section>
+  );
+}
+
 function PromoVolumen({ promo = [], bonus, today }) {
   const rows = [
     ...promo.map((tier) => ({ label: `${tier.pct} % de descuento`, sistemas: tier.sistemas, facturas: tier.facturas, kg: tier.kg, desde: tier.first })),
@@ -180,6 +233,8 @@ export function GerenciaMastin({ supabase = null, today = arToday(), loader = lo
           ? <Bars rows={years} labelOf={(row) => row.year} picked={pickedYear} onPick={setPickedYear} />
           : <Bars rows={months} labelOf={(row) => monthLabel(row.month)} picked={pickedMonth} onPick={setPickedMonth} />}
       </section>
+
+      <MonthCompare months={history.months} today={today} />
 
       <section className="panel">
         <h3>Kilos por familia y año</h3>

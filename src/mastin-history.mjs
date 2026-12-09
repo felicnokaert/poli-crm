@@ -127,6 +127,7 @@ export function buildHistory(rows = [], { today = '' } = {}) {
   const months = new Map();
   const total = blank();
   const products = new Map();
+  const groupBlank = () => Object.fromEntries(GROUPS.map((g) => [`g:${g.id}`, blank()]));
   const famBlank = () => Object.fromEntries([...FAMILIES.map((f) => f.id), ...GROUPS.map((g) => `g:${g.id}`)].map((id) => [id, blank()]));
   for (const row of rows) {
     const hit = productOf(row.codigo, row.nombre);
@@ -144,10 +145,10 @@ export function buildHistory(rows = [], { today = '' } = {}) {
     if (day > prod.last) prod.last = day;
     const m = String(row.fecha).slice(0, 7);
     if (!years.has(y)) years.set(y, { year: y, ...blank(), fam: famBlank() });
-    if (!months.has(m)) months.set(m, { month: m, ...blank() });
+    if (!months.has(m)) months.set(m, { month: m, ...blank(), fam: groupBlank() });
     const yr = years.get(y);
     const isoFam = groupOf(fam) === 'iso' ? 'iso' : fam;
-    add(yr, row, isoFam); add(yr.fam[fam], row, isoFam); add(yr.fam[`g:${groupOf(fam)}`], row, isoFam); add(months.get(m), row, isoFam); add(total, row, isoFam);
+    add(yr, row, isoFam); add(yr.fam[fam], row, isoFam); add(yr.fam[`g:${groupOf(fam)}`], row, isoFam); add(months.get(m), row, isoFam); add(months.get(m).fam[`g:${groupOf(fam)}`], row, isoFam); add(total, row, isoFam);
   }
   const yearList = [...years.values()].sort((a, b) => a.year.localeCompare(b.year)).map((yr) => ({ ...yr, usdKg: yr.kg ? yr.usd / yr.kg : 0, promoShare: yr.kg ? yr.kgCot / yr.kg : 0 }));
   const monthList = fillMonths([...months.values()].sort((a, b) => a.month.localeCompare(b.month)));
@@ -176,11 +177,33 @@ function fillMonths(list) {
   const last = list[list.length - 1].month;
   for (;;) {
     const key = `${y}-${String(m).padStart(2, '0')}`;
-    out.push(byMonth.get(key) || { month: key, ...blank() });
+    out.push(byMonth.get(key) || { month: key, ...blank(), fam: Object.fromEntries(GROUPS.map((g) => [`g:${g.id}`, blank()])) });
     if (key === last) break;
     m += 1; if (m > 12) { m = 1; y += 1; }
   }
   return out.map((row) => ({ ...row, usdKg: row.kg ? row.usd / row.kg : 0 }));
+}
+
+// Comparación mes a mes (Felipe, 9/12: «este mes hubo este cambio, este porcentaje, esta bajada», en kilos). Para cada
+// mes: kilos, contra el mes anterior y contra el mismo mes del año anterior (kilos y %). group: '' = todo o el id de una
+// familia de GROUPS; measure: 'kg' (todo), 'kgFc' (facturado) o 'kgCot' (cuenta promo). El mes en curso va marcado:
+// todavía no terminó, así que su baja contra un mes completo no es real.
+export function monthCompare(months = [], { group = '', measure = 'kg', today = '' } = {}) {
+  const valueOf = (row) => {
+    if (!row) return null;
+    const src = group ? row.fam?.[`g:${group}`] : row;
+    return Number(src?.[measure]) || 0;
+  };
+  const byMonth = new Map(months.map((row) => [row.month, row]));
+  const current = String(today || '').slice(0, 7);
+  const diff = (now, before) => (before === null ? null : { kg: now - before, pct: before ? (now - before) / before : null });
+  return months.map((row, index) => {
+    const kg = valueOf(row);
+    const prev = index > 0 ? valueOf(months[index - 1]) : null;
+    const [y, m] = row.month.split('-');
+    const lastYear = byMonth.has(`${Number(y) - 1}-${m}`) ? valueOf(byMonth.get(`${Number(y) - 1}-${m}`)) : null;
+    return { month: row.month, kg, prev, lastYear, vsPrev: diff(kg, prev), vsLastYear: diff(kg, lastYear), partial: row.month === current };
+  }).reverse();
 }
 
 // Meses que cayeron fuerte contra el promedio de los 6 anteriores (menos de la mitad): posible falta de mercadería

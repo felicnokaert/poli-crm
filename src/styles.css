@@ -6410,3 +6410,9 @@ select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 .mastin-status-dejo { background: rgba(227, 30, 37, 0.12); color: #b4161c; }
 .mastin-status-quieto { background: rgba(217, 119, 6, 0.14); color: #92400e; }
 .mastin-status-nuevo { background: rgba(22, 163, 74, 0.14); color: #166534; }
+
+/* Histórico MAS TIN: comparación mes a mes */
+.mastin-compare-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 8px 0 12px; }
+.mastin-compare-filters select { margin-left: 6px; }
+.mastin-compare-table .ger-delta { justify-content: flex-end; }
+.mastin-was { display: block; }

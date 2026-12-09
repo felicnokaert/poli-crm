@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildHistory, familyOf, findDips, isBonus, isPromo, productStatus, promoStop } from '../src/mastin-history.mjs';
+import { buildHistory, familyOf, findDips, isBonus, isPromo, productStatus, promoStop, monthCompare } from '../src/mastin-history.mjs';
 import { GERENCIA_TABS } from '../src/gerencia-tabs.mjs';
 
 test('familias por código de Contabilium', () => {
@@ -116,4 +116,23 @@ test('estado de cada producto', () => {
   assert.equal(productStatus({ first: '2026-06-01', last: '2026-12-01' }, '2026-12-09').id, 'nuevo');
   assert.equal(productStatus({ first: '2020-01-01', last: '2026-03-01' }, '2026-12-09').id, 'quieto');
   assert.equal(productStatus({ first: '2020-01-01', last: '2024-08-01' }, '2026-12-09').id, 'dejo');
+});
+
+test('comparación mes a mes: contra el mes anterior y el mismo mes del año anterior', () => {
+  const rows = [
+    { fecha: '2025-10-05', tipo: 'FC', codigo: 'SP-618', cantidad: 1000 },
+    { fecha: '2026-09-05', tipo: 'COT', codigo: 'SP-618', cantidad: 2000 },
+    { fecha: '2026-10-05', tipo: 'FC', codigo: 'ISOPM', cantidad: 500 },
+  ];
+  const h = buildHistory(rows);
+  const [oct] = monthCompare(h.months, { today: '2026-10-20' });
+  assert.equal(oct.month, '2026-10');
+  assert.equal(oct.partial, true);
+  assert.deepEqual(oct.vsPrev, { kg: -1500, pct: -0.75 });
+  assert.deepEqual(oct.vsLastYear, { kg: -500, pct: -0.5 });
+  const [octRigido] = monthCompare(h.months, { group: 'rigido' });
+  assert.equal(octRigido.kg, 0);
+  assert.equal(octRigido.lastYear, 1000);
+  const [octPromo] = monthCompare(h.months, { measure: 'kgCot' });
+  assert.equal(octPromo.prev, 2000);
 });

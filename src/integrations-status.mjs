@@ -63,6 +63,8 @@ export function integrationsStatus(rows = [], { now = Date.now() } = {}) {
         ? { ...base, state: 'cut', label: 'Se cortó a mitad (pasó el minuto que da Vercel)' }
         : { ...base, state: 'running', label: 'Corriendo ahora' };
     }
+    // 9/12: frenada a propósito por el consumo de Vercel (no es una falla; vuelve el día 1).
+    if (detail.braked) return { ...base, state: 'braked', label: 'Frenada por consumo de Vercel (vuelve el día 1)' };
     if (hours > (integration.staleHours || STALE_HOURS)) return { ...base, state: 'stale', label: `No corre hace ${Math.round(hours / 24) || 1} día(s)` };
     if (row.ok === false) return { ...base, state: 'failed', label: 'Falló' };
     if (base.skipped) return { ...base, state: 'skipped', label: `No corrió: ${base.skipped}` };

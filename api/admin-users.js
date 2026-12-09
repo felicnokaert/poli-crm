@@ -57,6 +57,7 @@ import { bnaDollarHandler } from '../lib/bna-dollar.mjs';
 import { gmailAdmin, gmailAutoSendCron, gmailCallback } from '../lib/gmail-service.mjs';
 import { realtimeCron } from '../lib/ml-notifications.mjs';
 import { asCronRequest, pgCronAuthorized } from '../lib/pg-cron-auth.mjs';
+import { brakeFor, FLUSH_EVERY, flushUsage, pendingCalls, trackResponse, usageElapsed, usageStart, vercelUsageAdmin } from '../lib/vercel-usage.mjs';
 
 // Una sola función para las tareas de administrador (el plan de Vercel limita la cantidad de funciones):
 // borrar un usuario, revisar/limpiar espacios con datos de Felipe copiados (action: 'cleanup') o
@@ -168,6 +169,14 @@ const CRONS = {
 };
 
 export default async function handler(request, response) {
+  // 9/12: consumo de Vercel (lib/vercel-usage.mjs). Los crons escriben su medición una vez por corrida; los pedidos de
+  // la pantalla se suman en memoria y se escriben de a 50.
+  const usage = usageStart();
+  const isCron = request.method === 'GET' && (request.query?.cron === RECENT_CRON || Boolean(CRONS[request.query?.cron]));
+  if (!isCron) {
+    if (pendingCalls() >= FLUSH_EVERY) await flushUsage(storeFor(process.env, fetch));
+    trackResponse(request, response, usage);
+  }
   // Vuelta de Google al conectar Gmail: /api/gmail-callback se reescribe a /api/admin-users?gmail=callback (vercel.json).
   if (request.method === 'GET' && request.query?.gmail === 'callback') return gmailCallback(request, response);
   // Control de etiquetas (19/11): /api/etiquetas/<ruta> se reescribe a ?etiquetas=<ruta> (vercel.json). Solo consulta, con clave X-Api-Key.
@@ -190,6 +199,7 @@ export default async function handler(request, response) {
       const problems = (result.body?.results || []).filter((row) => row.error).map((row) => `${row.company}: ${row.error}`);
       await recordCronRun(process.env, { key: `integration:${RECENT_CRON}`, ok: result.body.ok !== false, detail: { started, finished: new Date().toISOString(), problems, results: result.body.results } }, new Date().toISOString(), fetch).catch(() => null);
     }
+    if (result?.status !== 401) await flushUsage(storeFor(process.env, fetch), { [`cron:${RECENT_CRON}`]: usageElapsed(usage) });
     return response.status(result?.status || 500).json(result?.body ?? { error: 'La acción no devolvió respuesta.' });
   }
   const cron = request.method === 'GET' ? CRONS[request.query?.cron] : null;
@@ -197,7 +207,14 @@ export default async function handler(request, response) {
     // 02/12: pg_cron de la base (cada pocos minutos) entra con x-cron-token; los crons de Vercel, con CRON_SECRET.
     const viaPg = request.headers?.['x-cron-token'] ? await pgCronAuthorized(request, storeFor(process.env, fetch)) : false;
     const authorized = viaPg ? asCronRequest(request) : request;
-    const result = await runIntegrationCron(request.query.cron, (req) => cron(req), authorized);
+    const name = request.query.cron;
+    const store = storeFor(process.env, fetch);
+    // 9/12: pasado el 85 % del CPU gratis del mes, lo que no es urgente no corre hasta el día 1 (contesta 200).
+    const brake = await brakeFor(store, name);
+    const result = brake
+      ? await runIntegrationCron(name, async () => ({ status: 200, body: { ok: true, skipped: brake.text, braked: true } }), authorized)
+      : await runIntegrationCron(name, (req) => cron(req), authorized);
+    if (result?.status !== 401) await flushUsage(store, { [`cron:${name}`]: usageElapsed(usage) });
     return response.status(result?.status || 500).json(result?.body ?? { error: 'La acción no devolvió respuesta.' });
   }
   if (request.method !== 'POST') return response.status(405).json({ error: 'Método no permitido.' });
@@ -259,6 +276,8 @@ export default async function handler(request, response) {
     : action === 'bcra' ? await bcraAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser })
     // 07/12: Gerencia → Explorar: vistas que cada uno pide recibir por mail los lunes (lib/explore-schedule.mjs).
     : action === 'explorar' ? await exploreAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail })
+    // 9/12: Conexiones → «Consumo de Vercel este mes» (calibrar con el % que dice vercel.com → Usage).
+    : action === 'vercel-uso' ? await vercelUsageAdmin(request, process.env, fetch, { authenticate: authenticatedCorporateUser, isAdmin: isAdminEmail, store: storeFor(process.env, fetch) })
     : action === 'assistant' ? await assistantAi(request)
     : await deleteUser(request);
   return response.status(result?.status || 500).json(result?.body ?? { error: 'La acción no devolvió respuesta.' });

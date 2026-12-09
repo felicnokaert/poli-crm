@@ -1393,6 +1393,18 @@ button.local-dollar:focus-visible{outline:2px solid var(--color-focus-border);ou
 .integration-state.ok { color: #1d7a3a; }
 .integration-state.warn { color: #b26a00; }
 .integration-state.bad { color: #c81e1e; }
+.vercel-usage-figure { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 4px 0 8px; }
+.vercel-usage-figure .integration-state { font-size: var(--fs-lg, 1.1rem); }
+.vercel-usage-bar { position: relative; height: 10px; border-radius: 999px; background: #29292914; overflow: hidden; margin-bottom: 10px; }
+.vercel-usage-bar > span { display: block; height: 100%; border-radius: 999px; background: #1d7a3a; }
+.vercel-usage-bar > span.warn { background: #b26a00; }
+.vercel-usage-bar > span.bad { background: #c81e1e; }
+.vercel-usage-bar > i { position: absolute; top: 0; bottom: 0; width: 2px; background: #29292959; }
+.vercel-usage-calibrate { margin-top: 8px; }
+.vercel-usage-calibrate summary { cursor: pointer; font-weight: 700; font-size: var(--fs-sm); }
+.vercel-usage-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.vercel-usage-form label { display: grid; gap: 4px; font-size: var(--fs-sm); }
+.vercel-usage-form input { width: 110px; }
 .integration-problems { margin: 4px 0 0; padding-left: 16px; }
 
 /* Celular (24/10): lo nuevo de Canales online no se sale del ancho; las pestañas y los filtros se deslizan o se apilan. */

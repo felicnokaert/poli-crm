@@ -11,6 +11,8 @@ export const GROUPS = [
   { id: 'rigido', label: 'Polioles rígidos' },
   { id: 'flexible', label: 'Polioles flexibles' },
   { id: 'acustico', label: 'Polioles acústicos' },
+  { id: 'poliurea', label: 'Poliurea' },
+  { id: 'aditivo', label: 'Aditivos' },
 ];
 export const FAMILIES = [
   { id: 'iso-pm', group: 'iso', label: 'ISO PM (rígidos, spray y piel integral)' },
@@ -19,14 +21,20 @@ export const FAMILIES = [
   { id: 'spray', group: 'rigido', label: 'Spray (618, 619, 660, 616…)' },
   { id: 'inyeccion', group: 'rigido', label: 'Inyección y colada (770, 740, 746, 748, 710…)' },
   { id: 'bloque', group: 'rigido', label: 'Bloque (40 BL)' },
+  { id: 'rigido-otro', group: 'rigido', label: 'Otros rígidos (sistema 450 kg)' },
   { id: 'visco', group: 'flexible', label: 'Viscoelástico (ViscoPlast 420 / 426)' },
   { id: 'flexiplast', group: 'flexible', label: 'Flexible (FlexiPlast 628, FF-539, FF-629)' },
   { id: 'piel', group: 'flexible', label: 'Piel integral (IntePlast 560)' },
   { id: 'flex-otro', group: 'flexible', label: 'Otros flexibles (filtros FH 6615)' },
-  { id: 'acustico', group: 'acustico', label: 'Acústico (608-SP, 610-SP)' },
+  { id: 'acustico', group: 'acustico', label: 'Acústico termoacústico (608-SP, 610-SP)' },
+  { id: 'poliurea', group: 'poliurea', label: 'Poliurea (Magic Coat 4035, A y B)' },
+  { id: 'poliurea-top', group: 'poliurea', label: 'Top 500 PA (lata 20 kg)' },
+  { id: 'poliurea-imp', group: 'poliurea', label: 'Imprimantes (Magic Coat W)' },
+  { id: 'aditivo', group: 'aditivo', label: 'Pigmentos y aditivos (ADI-PLUS)' },
 ];
-// Código → [familia, producto]. «confirmar» = no se sabe si es de MAS TIN (dice Ravago, Magicc o BASF, o no dice
-// marca): se muestra aparte y NO suma en el total hasta que David lo confirme.
+// Código → [familia, producto]. Felipe (9/12): todo suma; todo lo vendido por POLIOCHO punto de venta 0003 (cuenta y
+// orden de MAS TIN) y lo mismo cuando se vendía por POLIPLAST, con poliurea, top, imprimantes y aditivos. Magicc 4035 = Magic Coat 4035-HSR, poliurea de MAS TIN
+// (carpeta «Poliurea 4035» de las fichas). El 608-SP es termoacústico (su ficha está en POLIURETANOS ACÚSTICOS).
 const PRODUCTS = {
   ISOPMT: ['iso-pm', 'ISO PM tambor'], ISOPMTAM: ['iso-pm', 'ISO PM tambor'], ISOPMC: ['iso-pm', 'ISO PM tambor'], ISOMALCARGADO: ['iso-pm', 'ISO PM tambor'],
   ISOPM: ['iso-pm', 'ISO PM lata'], ISOPML: ['iso-pm', 'ISO PM lata'], '18210T': ['iso-pm', 'ISO PM tambor'], '00106-ISO-BLOQUE': ['iso-pm', 'ISO PM para bloque'],
@@ -47,17 +55,47 @@ const PRODUCTS = {
   FP628: ['flexiplast', 'FlexiPlast 628'], FF628: ['flexiplast', 'FlexiPlast 628'], FF539: ['flexiplast', 'Poliol FF-539'], '629FF': ['flexiplast', 'Poli-Plus FF-629'],
   PP560: ['piel', 'IntePlast 560'], PF560: ['piel', 'IntePlast 560'], FH6615: ['flex-otro', 'Poliol para filtros FH 6615'],
   '608T': ['acustico', 'isoBUNKER 608-SP'], '608L': ['acustico', 'isoBUNKER 608-SP'], '610T': ['acustico', 'isoBUNKER 610-SP'],
-  R3150: ['confirmar', 'Tambor ISO 250 kg (R3150)'], RS2780: ['confirmar', 'Poliol spray 220 kg (RS2780)'], '6222-33': ['confirmar', 'Poliol spray Ravago 6222-33'],
-  MC4035B: ['confirmar', 'Poliol Magicc 4035B'], '1719-00-F': ['confirmar', 'Elastopor 1719 (BASF)'], POLIURETANOEXPANDIDO: ['confirmar', 'Sistema poliuretano 450 kg'],
+  R3150: ['iso-pm', 'Tambor ISO 250 kg (R3150)'], RS2780: ['spray', 'Poliol spray 220 kg (RS2780)'], '6222-33': ['spray', 'Poliol spray 6222-33'],
+  MC4035A: ['poliurea', 'Magic Coat 4035 A (iso)'], MC4035B: ['poliurea', 'Magic Coat 4035 B (poliol)'], '11140T': ['poliurea', 'Magic Coat 4035 A (iso)'],
+  '1190004035A': ['poliurea', 'Poliurea pura Puplast'], '1190004035B': ['poliurea', 'Poliurea pura Puplast'],
+  '500PAG': ['poliurea-top', '500 PA gris'], '500PAGR': ['poliurea-top', '500 PA gris'], '500PABL': ['poliurea-top', '500 PA blanco'],
+  '0187315-IMPA-1': ['poliurea-imp', 'Imprimante W'], '0187415-IMPB-1': ['poliurea-imp', 'Imprimante W'], IMPRIMANTEW: ['poliurea-imp', 'Imprimante W'], IMP: ['poliurea-imp', 'Imprimante W'],
+  '40BLBLOQUE': ['bloque', 'Poliol bloque (40 BL)'], RF710: ['inyeccion', 'RF 710'], PIGMEN: ['aditivo', 'Pigmento ADI-PLUS'],
+  '1719-00-F': ['inyeccion', 'Elastopor 1719 (colada)'], POLIURETANOEXPANDIDO: ['rigido-otro', 'Sistema poliuretano 450 kg'],
 };
 // Códigos que hay que pedir a la base (los ISO* sin mapa van aparte con un «like»).
 export const CODES = Object.keys(PRODUCTS);
 export const COMPANIES = ['POLIPLAST', 'POLIOCHO'];
 export const groupOf = (fam) => FAMILIES.find((f) => f.id === fam)?.group || '';
 
+// Renglones cargados sin código: se reconocen por el nombre (Felipe, 9/12: «todo suma»). Los kits fraccionados,
+// fletes, traslados, mano de obra y «kilos aplicados» (servicio de aplicación) no son compras a MAS TIN y no cuentan.
+const NAMED = [
+  [/^VISCOPLAST/i, ['visco', 'ViscoPlast (sin código)']],
+  [/^423 VISCO/i, ['visco', 'ViscoPlast 423']],
+  [/^ISO-PLUS 1500/i, ['iso-flex', 'IsoPlast 1500 (FlexiPlast)']],
+  [/^1517 ISO/i, ['iso-flex', 'Isocianato flexible 1517 (ViscoPlast)']],
+  [/^ISO-PLUS 1394/i, ['iso-flex', 'ISO-PLUS 1394']],
+  [/^ISO PM$/i, ['iso-pm', 'ISO PM lata']],
+  [/^ISO EN LATA/i, ['iso-pm', 'ISO PM lata']],
+  [/^LUPRANAT/i, ['iso-otro', 'Lupranat M20 S (MDI)']],
+  [/^POLI-?PLUS 608/i, ['acustico', 'isoBUNKER 608-SP']],
+  [/^POLI-?PLUS 610/i, ['acustico', 'isoBUNKER 610-SP']],
+  [/^POLI-?PLUS 650/i, ['spray', 'Poli-Plus 650 SP']],
+  [/^POLI-?PLUS 746/i, ['inyeccion', 'Poli-Plus 746']],
+  [/^POLIOL 740$/i, ['inyeccion', 'Poli-Plus 740']],
+  [/^POLIOL 710$/i, ['inyeccion', 'Poli-Plus VO-710 (boyas)']],
+  [/^ELASTOPOR/i, ['inyeccion', 'Elastopor 1719 (colada)']],
+  [/^POLIUREA 40\d\d/i, ['poliurea', 'Poliurea 4038 (lata)']],
+];
+
 export function productOf(codigo, nombre = '') {
   const code = String(codigo || '').trim().toUpperCase();
-  if (!code) return /^VISCOPLAST/i.test(String(nombre || '').trim()) ? ['visco', 'ViscoPlast (sin código)'] : null;
+  if (!code) {
+    const name = String(nombre || '').trim();
+    const hit = NAMED.find(([re]) => re.test(name));
+    return hit ? hit[1] : null;
+  }
   if (PRODUCTS[code]) return PRODUCTS[code];
   const exact = Object.keys(PRODUCTS).find((key) => key.toUpperCase() === code);
   if (exact) return PRODUCTS[exact];
@@ -89,7 +127,6 @@ export function buildHistory(rows = [], { today = '' } = {}) {
   const months = new Map();
   const total = blank();
   const products = new Map();
-  const confirmar = new Map();
   const famBlank = () => Object.fromEntries([...FAMILIES.map((f) => f.id), ...GROUPS.map((g) => `g:${g.id}`)].map((id) => [id, blank()]));
   for (const row of rows) {
     const hit = productOf(row.codigo, row.nombre);
@@ -97,7 +134,7 @@ export function buildHistory(rows = [], { today = '' } = {}) {
     const [fam, name] = hit;
     const y = String(row.fecha).slice(0, 4);
     const day = String(row.fecha).slice(0, 10);
-    const bucket = fam === 'confirmar' ? confirmar : products;
+    const bucket = products;
     if (!bucket.has(name)) bucket.set(name, { name, fam, group: groupOf(fam), codes: new Set(), ...blank(), byYear: {}, first: day, last: day });
     const prod = bucket.get(name);
     prod.codes.add(String(row.codigo || '(sin código)'));
@@ -105,7 +142,6 @@ export function buildHistory(rows = [], { today = '' } = {}) {
     prod.byYear[y] = (prod.byYear[y] || 0) + (Number(row.cantidad) || 0) * (Number(row.signo ?? 1) || 1);
     if (day < prod.first) prod.first = day;
     if (day > prod.last) prod.last = day;
-    if (fam === 'confirmar') continue;
     const m = String(row.fecha).slice(0, 7);
     if (!years.has(y)) years.set(y, { year: y, ...blank(), fam: famBlank() });
     if (!months.has(m)) months.set(m, { month: m, ...blank() });
@@ -116,7 +152,7 @@ export function buildHistory(rows = [], { today = '' } = {}) {
   const yearList = [...years.values()].sort((a, b) => a.year.localeCompare(b.year)).map((yr) => ({ ...yr, usdKg: yr.kg ? yr.usd / yr.kg : 0, promoShare: yr.kg ? yr.kgCot / yr.kg : 0 }));
   const monthList = fillMonths([...months.values()].sort((a, b) => a.month.localeCompare(b.month)));
   const finish = (list) => [...list.values()].map((prod) => ({ ...prod, codes: [...prod.codes], status: productStatus(prod, today) })).sort((a, b) => b.kg - a.kg);
-  return { years: yearList, months: monthList, total, products: finish(products), confirmar: finish(confirmar), dips: findDips(monthList, today), promoStop: promoStop(monthList), bonus: bonusSummary(monthList), promo: promoDiscounts(rows) };
+  return { years: yearList, months: monthList, total, products: finish(products), dips: findDips(monthList, today), promoStop: promoStop(monthList), bonus: bonusSummary(monthList), promo: promoDiscounts(rows) };
 }
 
 // Estado de cada producto contra hoy: se vende (venta en los últimos 6 meses), nuevo (primera venta hace menos de un

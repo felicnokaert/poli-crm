@@ -14,7 +14,12 @@ test('familias por código de Contabilium', () => {
   assert.equal(familyOf('608T'), 'acustico');
   assert.equal(familyOf('PP560'), 'piel');
   assert.equal(familyOf('000106-POLIOL-BLOQUE'), 'bloque');
-  assert.equal(familyOf('RS2780'), 'confirmar');
+  assert.equal(familyOf('RS2780'), 'spray');
+  assert.equal(familyOf('MC4035B'), 'poliurea');
+  assert.equal(familyOf('MC4035A'), 'poliurea');
+  assert.equal(familyOf(null, 'POLI-PLUS 650 SP'), 'spray');
+  assert.equal(familyOf(null, 'KILOS APLICADOS DE POLIURETANO'), '');
+  assert.equal(familyOf(null, 'KIT 47 KG VO710'), '');
   assert.equal(familyOf(null, 'VISCOPLAST'), 'visco');
   assert.equal(familyOf('IMPINTERNO'), '');
   assert.equal(familyOf('KT-618-47'), '');
@@ -96,15 +101,14 @@ test('promo por volumen: el 3 % y el 5 % salen del precio por kilo del poliol co
   assert.equal(cinco.facturas, 1);
 });
 
-test('lo que no se sabe si es de MAS TIN no suma y va aparte', () => {
+test('todo suma: también los productos de otras marcas del mismo sistema', () => {
   const h = buildHistory([
     { fecha: '2021-03-01', tipo: 'FCA', signo: 1, codigo: 'RS2780', cantidad: 220, neto_usd: 800 },
     { fecha: '2021-03-01', tipo: 'FCA', signo: 1, codigo: '608T', cantidad: 220, neto_usd: 800 },
   ], { today: '2026-12-09' });
-  assert.equal(h.total.kg, 220);
-  assert.equal(h.confirmar.length, 1);
-  assert.equal(h.products[0].name, 'isoBUNKER 608-SP');
-  assert.equal(h.products[0].status.id, 'dejo');
+  assert.equal(h.total.kg, 440);
+  assert.equal(h.products.length, 2);
+  assert.ok(h.products.every((prod) => prod.status.id === 'dejo'));
 });
 
 test('estado de cada producto', () => {

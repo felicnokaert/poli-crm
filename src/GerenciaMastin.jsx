@@ -19,7 +19,7 @@ export async function loadMastinRows(supabase, since = "2020-01-01") {
   const [coded, isos, viscoplast, drafts] = await Promise.all([
     readPages(() => supabase.from("contabilium_items").select(COLS).in("company", COMPANIES).in("codigo", CODES).gte("fecha", since).order("fecha").order("comprobante_id").order("linea")),
     readPages(() => supabase.from("contabilium_items").select(COLS).in("company", COMPANIES).like("codigo", "ISO%").gte("fecha", since).order("fecha").order("comprobante_id").order("linea")),
-    readPages(() => supabase.from("contabilium_items").select(COLS).in("company", COMPANIES).is("codigo", null).ilike("nombre", "VISCOPLAST%").gte("fecha", since).order("fecha").order("comprobante_id").order("linea")),
+    readPages(() => supabase.from("contabilium_items").select(COLS).in("company", COMPANIES).is("codigo", null).gte("fecha", since).order("fecha").order("comprobante_id").order("linea")),
     draftKeys(supabase),
   ]);
   return withoutDraftItems([...coded, ...isos, ...viscoplast], drafts);
@@ -71,8 +71,8 @@ function KgCell({ kg, strong = false }) {
 const STATUS_FILTERS = [["todos", "Todos"], ["vende", "Se venden"], ["nuevo", "Nuevos"], ["quieto", "Sin ventas hace meses"], ["dejo", "Dejaron de venderse"]];
 
 // Cada producto (varios códigos de Contabilium pueden ser el mismo producto: tambor y lata) con su familia, kilos por año
-// y si se sigue vendiendo. Lo que no se sabe si es de MAS TIN va aparte y no suma.
-function Productos({ products = [], confirmar = [], years = [] }) {
+// y si se sigue vendiendo.
+function Productos({ products = [], years = [] }) {
   const [filter, setFilter] = useState("todos");
   const [group, setGroup] = useState("todos");
   const list = products.filter((prod) => (filter === "todos" || prod.status.id === filter) && (group === "todos" || prod.group === group));
@@ -110,12 +110,6 @@ function Productos({ products = [], confirmar = [], years = [] }) {
           </tbody>
         </table>
       </div>
-      {confirmar.length ? (
-        <details className="small">
-          <summary>{confirmar.length} productos a confirmar si son de MAS TIN (no suman en el total): {kgText(confirmar.reduce((sum, prod) => sum + prod.kg, 0))}</summary>
-          <ul>{confirmar.map((prod) => <li key={prod.name}><strong>{prod.name}</strong> · {kgText(prod.kg)} · {prod.first.slice(0, 7).split("-").reverse().join("/")} a {prod.last.slice(0, 7).split("-").reverse().join("/")}</li>)}</ul>
-        </details>
-      ) : null}
     </section>
   );
 }
@@ -163,7 +157,7 @@ export function GerenciaMastin({ supabase = null, today = arToday(), loader = lo
     <div className="content-stack">
       <section className="panel">
         <div className="panel-head"><div><span className="eyebrow">Poliuretano a granel de MAS TIN · POLIPLAST hasta feb-24 y POLIOCHO después</span><h2>Histórico de compras MAS TIN</h2></div></div>
-        <p className="muted small">Kilos vendidos de isocianato y de polioles rígidos, flexibles y acústicos (familias de las fichas técnicas). Sin los kits fraccionados. «Promo» = cuenta promo (COT, venta sin factura). Dólares sin IVA. El año en curso va hasta hoy. Se actualiza solo con Contabilium: queda acá fijo para cualquier reunión con MAS TIN.</p>
+        <p className="muted small">Kilos vendidos de isocianato, polioles rígidos, flexibles y acústicos y poliurea (familias de las fichas técnicas). Sin los kits fraccionados. «Promo» = cuenta promo (COT, venta sin factura). Dólares sin IVA. El año en curso va hasta hoy. Se actualiza solo con Contabilium: queda acá fijo para cualquier reunión con MAS TIN.</p>
         <div className="gerencia-kpi-grid">
           <Kpi label={`Kilos ${last.year}`} value={tons(last.kg)} sub={prev ? <small className="muted">{prev.year}: {tons(prev.kg)}</small> : null} />
           <Kpi label={`Facturado ${last.year}`} value={usd(last.usd)} sub={<small className="muted">USD {last.usdKg.toFixed(2)} por kilo</small>} />
@@ -220,7 +214,7 @@ export function GerenciaMastin({ supabase = null, today = arToday(), loader = lo
         </div>
       </section>
 
-      <Productos products={history.products} confirmar={history.confirmar} years={years.map((row) => row.year)} />
+      <Productos products={history.products} years={years.map((row) => row.year)} />
 
       <section className="panel">
         <h3>Meses que cayeron fuerte</h3>

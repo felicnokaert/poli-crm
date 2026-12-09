@@ -70,3 +70,29 @@ export async function asignarVendedor(supabase, { company = "POLIOCHO", comproba
   const { error } = await supabase.rpc("mastin_asignar_vendedor", { p_company: company, p_comprobante: comprobanteId, p_vendedor: vendedor, p_pedido: pedidoId });
   if (error) throw error;
 }
+
+/** Renglones de las facturas 0003 (POLIOCHO) desde el 1/1/2026: base de la lista de sistemas y tambores (lo más vendido). */
+export async function loadVentas0003(supabase, desde = "2026-01-01") {
+  const { data: comps, error } = await supabase.from("contabilium_comprobantes").select("id")
+    .eq("company", "POLIOCHO").like("numero", "0003-%").like("tipo", "FC%").gte("fecha", desde).limit(3000);
+  if (error) throw error;
+  const ids = (comps || []).map((c) => c.id);
+  const out = [];
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error: e2 } = await supabase.from("contabilium_items").select("comprobante_id,codigo,nombre,cantidad")
+      .eq("company", "POLIOCHO").in("comprobante_id", ids.slice(i, i + 200));
+    if (e2) throw e2;
+    out.push(...(data || []));
+  }
+  return out;
+}
+
+/** Vendedor/es cargados en la ficha del cliente (cliente_vendedores), por CUIT. */
+export async function loadVendedoresCliente(supabase, cuit = "") {
+  const digits = String(cuit || "").replace(/\D/g, "");
+  if (digits.length !== 11) return [];
+  try {
+    const { data } = await supabase.from("cliente_vendedores").select("vendedor,pct").eq("cliente_key", `cuit:${digits}`);
+    return (data || []).sort((a, b) => (Number(b.pct) || 0) - (Number(a.pct) || 0)).map((r) => String(r.vendedor));
+  } catch { return []; }
+}

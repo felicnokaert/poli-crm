@@ -16,61 +16,104 @@ export function vendedorPorMail(email = '') {
   return VENDEDORES.find((v) => v.email === mail) || null;
 }
 
-// Productos (código de Contabilium) y kilos por tambor, medidos en las facturas 0003 de dic-2025 a dic-2026 (8/12):
+// Productos (código de Contabilium) y kilos por tambor, medidos en las facturas 0003 de 2026 (9/12):
 // 618 y 770 = 220 kg de poliol + 250 de ISO PM (Felipe: «770 IR o IM es como el 618»); el visco es ViscoPlast 420 =
-// poliol 426 en tambores de 200 kg + iso 1517 en tambores de 230 kg, y se vende casi siempre 800 + 460 (4 + 2 tambores).
+// poliol 426 en tambores de 200 kg + iso 1517 en tambores de 230 kg, y UN sistema = 400 + 230 (2 + 1 tambores): las
+// facturas son 400+230, 800+460, 1200+690… siempre esa proporción. Lo que se vende y no está acá entra solo desde las
+// facturas (catalogoDeVentas): la lista de la pantalla es lo más comprado, no solo lo que está escrito.
 export const PRODUCTOS = [
   { codigo: 'SP-618', nombre: 'Poliol 618 SP', tipo: 'poliol', kgUnidad: 220 },
   { codigo: '770IR', nombre: 'Poliol 770 IR / IM', tipo: 'poliol', kgUnidad: 220 },
   { codigo: '616SPB', nombre: 'Poliol 616 SPB', tipo: 'poliol', kgUnidad: 220 },
-  { codigo: '773IR', nombre: 'Poliol 773 IR Panel', tipo: 'poliol', kgUnidad: 220, aConfirmar: true },
+  { codigo: '773IR', nombre: 'Poliol 773 IR Panel', tipo: 'poliol', kgUnidad: 220 },
+  { codigo: '775IR', nombre: 'Poliol 775 IR Panel', tipo: 'poliol', kgUnidad: 220 },
   { codigo: 'ISOPMTAM', nombre: 'Isocianato ISO PM', tipo: 'iso', kgUnidad: 250 },
   { codigo: 'PF-426', nombre: 'Poliol ViscoPlast 426', tipo: 'poliol', kgUnidad: 200 },
   { codigo: 'IF-1517', nombre: 'Iso ViscoPlast 1517', tipo: 'iso', kgUnidad: 230 },
 ];
-export const productoDe = (codigo) => PRODUCTOS.find((p) => p.codigo === codigo) || null;
 
 // Un sistema = poliol + iso con sus kilos.
 export const SISTEMAS = [
   { id: '618', nombre: 'Sistema 618 SP', partes: [{ codigo: 'SP-618', kg: 220 }, { codigo: 'ISOPMTAM', kg: 250 }] },
-  { id: '770', nombre: 'Sistema 770 IR', partes: [{ codigo: '770IR', kg: 220 }, { codigo: 'ISOPMTAM', kg: 250 }] },
+  { id: '770', nombre: 'Sistema 770 IR / IM', partes: [{ codigo: '770IR', kg: 220 }, { codigo: 'ISOPMTAM', kg: 250 }] },
+  { id: 'visco', nombre: 'Sistema ViscoPlast 420 (visco)', partes: [{ codigo: 'PF-426', kg: 400 }, { codigo: 'IF-1517', kg: 230 }] },
+  { id: '616', nombre: 'Sistema 616 SPB', partes: [{ codigo: '616SPB', kg: 220 }, { codigo: 'ISOPMTAM', kg: 250 }], aConfirmar: true },
   { id: '773', nombre: 'Sistema 773 IR Panel', partes: [{ codigo: '773IR', kg: 220 }, { codigo: 'ISOPMTAM', kg: 250 }], aConfirmar: true },
-  { id: 'visco', nombre: 'Sistema ViscoPlast 420 (visco)', partes: [{ codigo: 'PF-426', kg: 800 }, { codigo: 'IF-1517', kg: 460 }] },
+  { id: '775', nombre: 'Sistema 775 IR Panel', partes: [{ codigo: '775IR', kg: 220 }, { codigo: 'ISOPMTAM', kg: 250 }], aConfirmar: true },
 ];
-export const sistemaDe = (id) => SISTEMAS.find((s) => s.id === id) || null;
 
 // En Contabilium el ISO PM a veces sale como ISOPM y a veces como ISOPMTAM: es el mismo producto.
 const MISMO = { ISOPM: 'ISOPMTAM' };
 export const codigoBase = (codigo = '') => MISMO[String(codigo).trim().toUpperCase()] || String(codigo).trim().toUpperCase();
 
+// Renglones de factura que no son producto (no van al pedido).
+const NO_PRODUCTO = /^(IMP|FLETE|AJUSTE|CHEQUE|CHQ|GASTO|INTERES|RECARGO|DESCUENTO|PERCEP|ENVIO|SEGURO)/;
+const titulo = (t = '') => String(t).toLowerCase().replace(/\s+/g, ' ').trim().replace(/(^|\s)\p{L}/gu, (m) => m.toUpperCase());
+
+/**
+ * Lista de productos y sistemas para la pantalla, desde los renglones de las facturas 0003 (codigo, nombre, cantidad,
+ * comprobante_id). Lo conocido usa sus kilos; lo nuevo, la cantidad que más se repite por renglón. Ordenado por
+ * cuántas facturas lo llevan. Sin renglones devuelve lo de fábrica.
+ */
+export function catalogoDeVentas(items = []) {
+  const por = new Map();
+  for (const it of items || []) {
+    const codigo = codigoBase(it?.codigo);
+    if (!codigo || NO_PRODUCTO.test(codigo)) continue;
+    const cant = Number(it?.cantidad) || 0;
+    if (!(cant > 0)) continue;
+    const prev = por.get(codigo) || { codigo, nombreCtb: it?.nombre || codigo, facturas: new Set(), cantidades: new Map() };
+    prev.facturas.add(String(it?.comprobante_id ?? ''));
+    prev.cantidades.set(cant, (prev.cantidades.get(cant) || 0) + 1);
+    por.set(codigo, prev);
+  }
+  const ventas = new Map([...por.values()].map((p) => [p.codigo, p.facturas.size]));
+  const conocidos = new Map(PRODUCTOS.map((p) => [p.codigo, p]));
+  const productos = [];
+  for (const p of PRODUCTOS) productos.push({ ...p, ventas: ventas.get(p.codigo) || 0 });
+  for (const p of por.values()) {
+    if (conocidos.has(p.codigo)) continue;
+    const kgUnidad = [...p.cantidades.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] || 0;
+    productos.push({ codigo: p.codigo, nombre: titulo(p.nombreCtb), tipo: /ISO|^IF-/.test(p.codigo) ? 'iso' : 'otro', kgUnidad, ventas: p.facturas.size, nuevo: true });
+  }
+  productos.sort((a, b) => b.ventas - a.ventas || a.nombre.localeCompare(b.nombre, 'es'));
+  const sistemas = SISTEMAS.map((s) => ({ ...s, ventas: ventas.get(s.partes[0].codigo) || 0 }))
+    .sort((a, b) => b.ventas - a.ventas || a.nombre.localeCompare(b.nombre, 'es'));
+  return { productos, sistemas };
+}
+
+export const CATALOGO = catalogoDeVentas([]);
+export const productoDe = (codigo, catalogo = CATALOGO) => catalogo.productos.find((p) => p.codigo === codigoBase(codigo)) || null;
+export const sistemaDe = (id, catalogo = CATALOGO) => catalogo.sistemas.find((s) => s.id === id) || null;
+
 const entero = (n) => Math.max(0, Math.floor(Number(n) || 0));
 const kgs = (n) => Math.max(0, Math.round((Number(n) || 0) * 100) / 100);
 
 /** Sistemas + sueltos → renglones por producto con los kilos totales. sueltos: [{ codigo, unidades }] (tambores). */
-export function armarRenglones({ sistemas = [], sueltos = [] } = {}) {
+export function armarRenglones({ sistemas = [], sueltos = [] } = {}, catalogo = CATALOGO) {
   const por = new Map();
   const sumar = (codigo, kg, origen) => {
-    const prod = productoDe(codigo);
+    const prod = productoDe(codigo, catalogo);
     if (!prod || !(kg > 0)) return;
-    const prev = por.get(codigo) || { codigo, nombre: prod.nombre, tipo: prod.tipo, kg: 0, origen: [] };
+    const prev = por.get(prod.codigo) || { codigo: prod.codigo, nombre: prod.nombre, tipo: prod.tipo, kg: 0, origen: [] };
     prev.kg = kgs(prev.kg + kg);
     if (!prev.origen.includes(origen)) prev.origen.push(origen);
-    por.set(codigo, prev);
+    por.set(prod.codigo, prev);
   };
   for (const item of sistemas) {
-    const sis = sistemaDe(item?.id);
+    const sis = sistemaDe(item?.id, catalogo);
     const cant = entero(item?.cantidad);
     if (!sis || !cant) continue;
     for (const parte of sis.partes) sumar(parte.codigo, parte.kg * cant, `${cant} × ${sis.nombre}`);
   }
   for (const item of sueltos) {
-    const prod = productoDe(item?.codigo);
+    const prod = productoDe(item?.codigo, catalogo);
     const uni = entero(item?.unidades);
-    if (!prod || !uni) continue;
+    if (!prod || !uni || !prod.kgUnidad) continue;
     sumar(prod.codigo, prod.kgUnidad * uni, `${uni} tambor${uni === 1 ? '' : 'es'} suelto${uni === 1 ? '' : 's'}`);
   }
   return [...por.values()].map((r) => {
-    const prod = productoDe(r.codigo);
+    const prod = productoDe(r.codigo, catalogo);
     const tambores = prod?.kgUnidad ? r.kg / prod.kgUnidad : 0;
     return { ...r, tambores: Number.isInteger(tambores) ? tambores : Math.round(tambores * 100) / 100, origen: r.origen.join(' + ') };
   });
@@ -79,18 +122,18 @@ export function armarRenglones({ sistemas = [], sueltos = [] } = {}) {
 export const totalKg = (renglones = []) => kgs(renglones.reduce((s, r) => s + (Number(r.kg) || 0), 0));
 
 /** Texto corto del pedido para listas y para copiar: «2 × Sistema 618 SP + 1 tambor suelto ISO PM». */
-export function resumenPedido({ sistemas = [], sueltos = [] } = {}) {
+export function resumenPedido({ sistemas = [], sueltos = [] } = {}, catalogo = CATALOGO) {
   const partes = [];
-  for (const item of sistemas) { const s = sistemaDe(item?.id); const c = entero(item?.cantidad); if (s && c) partes.push(`${c} × ${s.nombre}`); }
-  for (const item of sueltos) { const p = productoDe(item?.codigo); const u = entero(item?.unidades); if (p && u) partes.push(`${u} tambor${u === 1 ? '' : 'es'} ${p.nombre}`); }
+  for (const item of sistemas) { const s = sistemaDe(item?.id, catalogo); const c = entero(item?.cantidad); if (s && c) partes.push(`${c} × ${s.nombre}`); }
+  for (const item of sueltos) { const p = productoDe(item?.codigo, catalogo); const u = entero(item?.unidades); if (p && u) partes.push(`${u} tambor${u === 1 ? '' : 'es'} ${p.nombre}`); }
   return partes.join(' + ');
 }
 
 /** Qué falta para poder guardar el pedido. Devuelve el texto del error o ''. */
-export function validarPedido(form = {}) {
+export function validarPedido(form = {}, catalogo = CATALOGO) {
   if (!vendedorDe(form.vendedorId)) return 'Elegí quién hizo la venta (Juan, David o Felipe).';
   if (!String(form.clienteNombre || '').trim()) return 'Elegí o escribí el cliente.';
-  if (!armarRenglones(form).length) return 'Sumá al menos un sistema o un tambor.';
+  if (!armarRenglones(form, catalogo).length) return 'Sumá al menos un sistema o un tambor.';
   const desc = Number(form.descuento);
   if (!Number.isFinite(desc) || desc < 0 || desc > 50) return 'El descuento tiene que ser de 0 a 50 %.';
   if (form.destino === 'otro' && !String(form.destinoTexto || '').trim()) return 'Escribí a dónde va.';
@@ -101,7 +144,7 @@ export function validarPedido(form = {}) {
 }
 
 /** Fila para guardar en mastin_pedidos. */
-export function filaPedido(form = {}, creadoPor = '') {
+export function filaPedido(form = {}, creadoPor = '', catalogo = CATALOGO) {
   const v = vendedorDe(form.vendedorId);
   return {
     created_by: creadoPor,
@@ -110,14 +153,14 @@ export function filaPedido(form = {}, creadoPor = '') {
     cliente_nombre: String(form.clienteNombre || '').trim(),
     cliente_cuit: String(form.clienteCuit || '').replace(/\D/g, ''),
     cliente_ficha: String(form.clienteFicha || ''),
-    renglones: armarRenglones(form),
+    renglones: armarRenglones(form, catalogo),
     descuento: Number(form.descuento) || 0,
     destino: ['cliente', 'villa-dominico', 'otro'].includes(form.destino) ? form.destino : 'cliente',
     destino_texto: String(form.destinoTexto || '').trim(),
     entrega: form.entrega === 'retira' ? 'retira' : 'expreso',
     expreso: form.entrega === 'retira' ? '' : String(form.expreso || '').trim(),
     mail: String(form.mail || '').trim().toLowerCase(),
-    nota: [resumenPedido(form), String(form.nota || '').trim()].filter(Boolean).join(' · '),
+    nota: [resumenPedido(form, catalogo), String(form.nota || '').trim()].filter(Boolean).join(' · '),
   };
 }
 
@@ -125,7 +168,7 @@ export const DESTINOS = { cliente: 'Al cliente', 'villa-dominico': 'A Villa Dom�
 export const ESTADOS = { 'para-facturar': 'Para facturar', facturado: 'Facturado', cancelado: 'Cancelado' };
 
 /** Lo que pidió el comercial contra lo que se facturó (renglones de contabilium_items), por producto, en kilos. */
-export function diferencias(renglones = [], items = []) {
+export function diferencias(renglones = [], items = [], catalogo = CATALOGO) {
   const pedido = new Map();
   for (const r of renglones) pedido.set(codigoBase(r.codigo), (pedido.get(codigoBase(r.codigo)) || 0) + (Number(r.kg) || 0));
   const facturado = new Map();
@@ -136,10 +179,10 @@ export function diferencias(renglones = [], items = []) {
   }
   const out = [];
   for (const codigo of new Set([...pedido.keys(), ...facturado.keys()])) {
-    if (!productoDe(codigo) && !pedido.has(codigo)) continue; // impuestos internos, fletes, etc.
+    if (NO_PRODUCTO.test(codigo) && !pedido.has(codigo)) continue; // impuestos internos, fletes, etc.
     const p = kgs(pedido.get(codigo) || 0);
     const f = kgs(facturado.get(codigo) || 0);
-    if (Math.abs(p - f) > 0.01) out.push({ codigo, nombre: productoDe(codigo)?.nombre || codigo, pedido: p, facturado: f });
+    if (Math.abs(p - f) > 0.01) out.push({ codigo, nombre: productoDe(codigo, catalogo)?.nombre || codigo, pedido: p, facturado: f });
   }
   return out;
 }

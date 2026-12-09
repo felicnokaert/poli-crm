@@ -46,3 +46,24 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .tambor { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; font-size: .92rem; }
 .cuenta { display: inline-flex; align-items: center; gap: 6px; }
 .mas-menos { font: inherit; font-size: 1.2rem; min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); cursor: pointer; }
+.filtros { flex-wrap: wrap; }
+.lp { margin-top: 12px; display: grid; gap: 12px; }
+.lp[hidden], .lista[hidden] { display: none; }
+.lp .elegir { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); font-weight: 500; cursor: pointer; }
+.lp .elegir input { width: 22px; height: 22px; min-height: 0; margin-top: 2px; flex-shrink: 0; }
+.lp .elegir span { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.lp .dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.lp .dos input, .lp .bloque input { width: 100%; }
+.lp .bloque { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: var(--soft); display: grid; gap: 8px; min-width: 0; }
+.lp .fila-lp { display: grid; grid-template-columns: minmax(0, 1fr) 130px; gap: 8px; align-items: end; font-size: .9rem; }
+@media (max-width: 420px) { .lp .fila-lp { grid-template-columns: minmax(0, 1fr); } }
+.scroll { overflow-x: auto; max-width: 100%; }
+table.control { border-collapse: collapse; font-size: .82rem; width: 100%; }
+table.control th, table.control td { border: 1px solid var(--line); padding: 4px 6px; text-align: center; }
+table.control td.ok { color: var(--ok); font-weight: 700; }
+table.control td.dif { color: #fff; background: var(--err); font-weight: 700; }
+.totales { display: grid; gap: 4px; font-size: .92rem; }
+.totales div { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.radios { display: flex; flex-wrap: wrap; gap: 12px; }
+.radios label { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+.radios input { min-height: 0; width: 20px; height: 20px; }

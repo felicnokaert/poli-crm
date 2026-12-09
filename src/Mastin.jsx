@@ -1,33 +1,53 @@
 // 7/12 (Felipe: «MAS TIN es un apartado diferente de Entregas»): módulo propio para los sistemas de Poliocho que
 // despacha MAS TIN. Pedidos (el comercial) → Facturas 0003 (Nicolás factura; vendedor de cada factura) → Remitos y MAS
-// TIN (Juan Manuel arma el remito; Abigail marca la salida desde su link). Antes los remitos estaban en Entregas.
-import { Suspense, lazy, useState } from "react";
+// TIN (un remito por pedido; Abigail marca la salida desde su link) → LP (cuenta de venta y líquido producto, semanal)
+// → Calendario. Antes los remitos estaban en Entregas.
+// 9/12: arriba, aviso si el talonario de remitos o de LP (o su CAI) está por terminarse o vencer.
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { MASTIN_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { MastinFacturas, MastinPedidos } from "./MastinPedidos.jsx";
+import { loadMastinConfig } from "./mastin-pedidos-data.js";
 
 const MastinRemitos = lazy(() => import("./MastinRemitos.jsx"));
 const LinkMastin = lazy(() => import("./MastinRemitos.jsx").then((m) => ({ default: m.LinkMastin })));
+const MastinLp = lazy(() => import("./MastinDocs.jsx").then((m) => ({ default: m.MastinLp })));
+const Talonarios = lazy(() => import("./MastinDocs.jsx").then((m) => ({ default: m.Talonarios })));
+const TalonarioAviso = lazy(() => import("./MastinDocs.jsx").then((m) => ({ default: m.TalonarioAviso })));
+const MastinCalendario = lazy(() => import("./MastinCalendario.jsx"));
 
 export default function Mastin({ supabase = null, email = "", esAdmin = false, allowsTab = null, clients = [] }) {
   const tabs = visibleTabs(MASTIN_TABS, allowsTab);
   const [tab, setTab] = useState(() => tabs[0]?.id || "pedidos");
+  const [config, setConfig] = useState({ docs: {}, productos: null });
+  const recargar = useCallback(() => { if (supabase) loadMastinConfig(supabase).then(setConfig).catch(() => {}); }, [supabase]);
+  useEffect(() => { recargar(); }, [recargar]);
+  const setDocs = (docs) => { if (docs) setConfig((c) => ({ ...c, docs })); };
   if (!supabase) return <p className="muted">MAS TIN necesita conexión con la base.</p>;
   if (!tabs.length) return <p className="muted">No tenés habilitada ninguna pestaña de MAS TIN.</p>;
+  const cargando = <p className="muted">Cargando…</p>;
   return (
     <section className="mastin-mod" aria-label="MAS TIN">
+      <Suspense fallback={null}><TalonarioAviso docs={config.docs} /></Suspense>
       {tabs.length > 1 && (
-        <div className="segmented" role="tablist" aria-label="MAS TIN">
+        <div className="segmented mastin-tabs" role="tablist" aria-label="MAS TIN">
           {tabs.map((item) => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} className={tab === item.id ? "selected" : ""} onClick={() => setTab(item.id)}>{item.label}</button>)}
         </div>
       )}
-      {tab === "pedidos" && <MastinPedidos supabase={supabase} email={email} clients={clients} />}
+      {tab === "pedidos" && <MastinPedidos supabase={supabase} email={email} clients={clients} esAdmin={esAdmin} productosConfig={config.productos} onProductos={(productos) => setConfig((c) => ({ ...c, productos }))} />}
       {tab === "facturas" && (
         <>
           <Suspense fallback={null}><LinkMastin esAdmin={esAdmin} quien="nicolas" /></Suspense>
           <MastinFacturas supabase={supabase} />
         </>
       )}
-      {tab === "remitos" && <Suspense fallback={<p className="muted">Cargando…</p>}><MastinRemitos supabase={supabase} esAdmin={esAdmin} /></Suspense>}
+      {tab === "remitos" && <Suspense fallback={cargando}><MastinRemitos supabase={supabase} esAdmin={esAdmin} docs={config.docs} onDocs={setDocs} /></Suspense>}
+      {tab === "lp" && (
+        <Suspense fallback={cargando}>
+          <MastinLp supabase={supabase} docs={config.docs} productos={config.productos} onCambio={setDocs} />
+          <Talonarios docs={config.docs} esAdmin={esAdmin} onCambio={setDocs} />
+        </Suspense>
+      )}
+      {tab === "calendario" && <Suspense fallback={cargando}><MastinCalendario supabase={supabase} docs={config.docs} /></Suspense>}
     </section>
   );
 }

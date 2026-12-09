@@ -25,6 +25,7 @@ import { FirmaRemito } from './FirmaRemito'
 import { FiltroDeposito, useFiltroDeposito } from './FiltroDeposito'
 import { ACEPTA_ARCHIVOS, DepositoChip, Empty, EstadoChip, soltable, useToast } from './ui'
 import { MostradorDeposito } from './MostradorDeposito'
+import { BotonLightData } from './PlanillaLightData'
 
 type Tab = 'preparar' | 'frenados' | 'guia' | 'sinasignar'
 
@@ -139,6 +140,7 @@ export function Expedicion() {
         <div className="head-actions">
           <button className="btn" onClick={() => setSubirGuias(true)}><FileUp size={15} /> Subir guías</button>
           <BotonResumen />
+          {(yo.rol === 'expedicion' || yo.rol === 'admin') && <BotonLightData />} {/* 9/12: subida masiva de Full Pack */}
           {MODO_CONTEO && <a className="btn" href={`/entregas/?embed=app&modo=expedicion&persona=${encodeURIComponent(operadorActual() ?? '')}&deposito=${encodeURIComponent(depositoActual() ?? '')}#/pantalla`} target="_blank" rel="noreferrer"><Monitor size={15} /> Tablero del depósito</a>}
         </div>
       </div>

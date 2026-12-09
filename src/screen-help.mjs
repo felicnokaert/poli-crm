@@ -219,7 +219,7 @@ export const SCREEN_HELP = {
     datos: 'Los remitos que sube cada comercial, lo que marca expedición y los pedidos de Shopify.',
     tabs: {
       Pedidos: T('Todos los pedidos con su estado y chips «Guía lista» y «Firmado».', 'Encontrar un pedido y ver cómo va.', ['Buscá por cliente o remito.', 'Tocá el pedido para ver el detalle y los archivos.']),
-      'Expedición hoy': T('Lo que hay que preparar y despachar hoy.', 'Que el depósito sepa qué sale hoy.', ['Marcá impreso y despachado con guía y bultos.']),
+      'Expedición hoy': T('Lo que hay que preparar y despachar hoy.', 'Que el depósito sepa qué sale hoy.', ['Marcá impreso y despachado con guía y bultos.', '«Planilla para LightData (no Flex)»: elegí los pedidos de Full Pack, completá lo que está en rojo (peso, código postal, teléfono) y descargá el .xls para subirlo en la web de LightData.']),
       Calendario: T('Los pedidos por día, con colores por expreso y feriados.', 'Planificar la semana del depósito.', ['Tocá un día para ver el resumen.']),
       'Entregas parciales': T('Lo que el cliente pagó (factura) contra lo que se llevó (remito).', 'Saber qué mercadería sigue pendiente de retirar.', ['Revisá lo sugerido.', 'Confirmá o corregí la compensación.'], { quien: 'Oculto de fábrica: Felipe lo habilita (Expedición la ve en solo lectura).', datos: 'Renglones de facturas de Contabilium y remitos de Entregas.' }),
     },

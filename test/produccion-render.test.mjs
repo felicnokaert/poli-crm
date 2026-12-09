@@ -38,12 +38,21 @@ test('Producción sin base: modo prueba con trabajos «ejemplo», detalle y rece
   fireEvent.click(button(container, 'Nuevo trabajo'));
   await waitFor(() => assert.ok(container.querySelector('.prod-recipe')));
   assert.match(container.querySelector('.prod-recipe').textContent, /planchas/);
+  // 9/12: «Nuevo trabajo» es un botón del Tablero (no una pestaña) y «Volver al tablero» vuelve a la lista.
+  assert.ok(![...container.querySelectorAll('[role="tab"]')].some((tab) => /Nuevo trabajo/.test(tab.textContent)));
+  assert.ok(!container.querySelector('.prod-card'));
+  fireEvent.click(button(container, 'Volver al tablero'));
+  await waitFor(() => assert.ok(container.querySelector('.prod-card')));
   fireEvent.click(button(container, 'Plan'));
   await waitFor(() => assert.ok(container.querySelector('.prod-sim')));
   fireEvent.click(button(container, 'Números'));
   await waitFor(() => assert.ok(container.querySelector('.prod-pareto')));
   fireEvent.click(button(container, 'Políticas'));
   await waitFor(() => assert.ok(container.querySelector('.prod-policy')));
+  const precios = container.querySelector('[aria-label="Precios de los presupuestos de obra"]');
+  assert.ok(precios);
+  assert.match(precios.textContent, /Sprinter/);
+  assert.equal(container.querySelector('input[aria-label="Precio de Renault Kangoo"]').value, '2989');
 });
 
 test('Producción con la base sin la migración: avisa y deja probar', async () => {

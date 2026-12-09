@@ -6,6 +6,7 @@ import { adminFetch } from "./admin-api.mjs";
 import { MASTIN_BUCKET, cambioNuevo, estadoDe, estadoTexto, fechaAR, linkMastin, linkNicolas, mensajeLink, mensajeLinkNicolas, ordenar, rutaArchivo, validarCarga } from "./mastin-remitos.mjs";
 
 const MastinDocs = lazy(() => import("./MastinDocs.jsx"));
+const Talonarios = lazy(() => import("./MastinDocs.jsx").then((m) => ({ default: m.Talonarios })));
 
 const VACIO = { numero: "", fecha: "", cliente: "", localidad: "", transporte: "", sistemas: "" };
 const COLUMNAS = "id,numero,fecha,cliente,localidad,transporte,sistemas,pdf_path,estado,fecha_estimada,nota_mastin,mastin_at,visto_at,archivado,created_at";
@@ -100,7 +101,7 @@ function CargarRemito({ supabase, onSaved }) {
       onSaved?.();
     } catch (err) { setMsg(err.message || "No se pudo guardar."); } finally { setBusy(false); }
   };
-  if (!abierto) return <button type="button" className="primary" onClick={() => setAbierto(true)}>Cargar remito</button>;
+  if (!abierto) return <button type="button" className="secondary" onClick={() => setAbierto(true)}>Subir un remito hecho a mano</button>;
   return (
     <form className="panel mastin-form" onSubmit={guardar}>
       <label className="mastin-full">Remito (PDF o foto)
@@ -123,7 +124,7 @@ function CargarRemito({ supabase, onSaved }) {
   );
 }
 
-export default function MastinRemitos({ supabase, esAdmin = false }) {
+export default function MastinRemitos({ supabase, esAdmin = false, docs = {}, onDocs }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
   const [filtro, setFiltro] = useState("abiertos");
@@ -156,7 +157,7 @@ export default function MastinRemitos({ supabase, esAdmin = false }) {
   return (
     <section className="mastin" aria-label="Remitos MAS TIN">
       <p className="muted small">Remitos «por cuenta y orden de MAS-TIN». Abigail marca desde su link cómo está cada uno y el día de salida; al cliente le avisamos nosotros.</p>
-      <Suspense fallback={null}><MastinDocs supabase={supabase} onRemitoGuardado={cargar} /></Suspense>
+      <Suspense fallback={null}><MastinDocs supabase={supabase} docs={docs} onCambio={onDocs} onRemitoGuardado={cargar} /><Talonarios docs={docs} esAdmin={esAdmin} onCambio={onDocs} /></Suspense>
       <LinkMastin esAdmin={esAdmin} quien="abigail" />
       <div className="mastin-toolbar">
         <div className="segmented" role="tablist" aria-label="Qué remitos ver">
@@ -169,7 +170,7 @@ export default function MastinRemitos({ supabase, esAdmin = false }) {
       {nuevos > 0 && <p className="form-notice small" role="status">Abigail actualizó {nuevos === 1 ? "1 remito" : `${nuevos} remitos`}: están arriba, marcados «Nuevo».</p>}
       {error && <p className="form-notice small" role="alert">{error}</p>}
       {rows === null ? <p className="muted">Cargando…</p> : !ver.length ? (
-        <p className="muted">{filtro === "archivados" ? "No hay archivados." : filtro === "salieron" ? "Todavía no salió ninguno." : "No hay remitos por salir. Cargá uno con «Cargar remito»."}</p>
+        <p className="muted">{filtro === "archivados" ? "No hay archivados." : filtro === "salieron" ? "Todavía no salió ninguno." : "No hay remitos por salir. Armalo arriba con «Armar remito»."}</p>
       ) : (
         <ul className="mastin-lista">
           {ver.map((row) => {

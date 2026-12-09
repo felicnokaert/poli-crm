@@ -23,7 +23,10 @@ export function vendedorPorMail(email = '') {
 // facturas (catalogoDeVentas): la lista de la pantalla es lo más comprado, no solo lo que está escrito.
 export const PRODUCTOS = [
   { codigo: 'SP-618', nombre: 'Poliol 618 SP', tipo: 'poliol', kgUnidad: 220 },
-  { codigo: '770IR', nombre: 'Poliol 770 IR / IM', tipo: 'poliol', kgUnidad: 220 },
+  // 9/12 (Felipe): 770 IR (inyección rápida) y 770 IM (inyección media) son DOS productos. En Contabilium el IM sale
+  // con el código 770IR y el nombre «770 IM»: codigoDe lo separa por el nombre para que nunca se mezclen.
+  { codigo: '770IR', nombre: 'Poliol 770 IR (inyección rápida)', tipo: 'poliol', kgUnidad: 220 },
+  { codigo: '770IM', nombre: 'Poliol 770 IM (inyección media)', tipo: 'poliol', kgUnidad: 220 },
   { codigo: '616SPB', nombre: 'Poliol 616 SPB', tipo: 'poliol', kgUnidad: 220 },
   { codigo: '773IR', nombre: 'Poliol 773 IR Panel', tipo: 'poliol', kgUnidad: 220 },
   { codigo: '775IR', nombre: 'Poliol 775 IR Panel', tipo: 'poliol', kgUnidad: 220 },
@@ -38,7 +41,8 @@ export const PRODUCTOS = [
 // Un sistema = poliol + iso con sus kilos.
 export const SISTEMAS = [
   { id: '618', nombre: 'Sistema 618 SP', partes: [{ codigo: 'SP-618', kg: 220 }, { codigo: 'ISOPMTAM', kg: 250 }] },
-  { id: '770', nombre: 'Sistema 770 IR / IM', partes: [{ codigo: '770IR', kg: 220 }, { codigo: 'ISOPMTAM', kg: 250 }] },
+  { id: '770', nombre: 'Sistema 770 IR (rápida)', partes: [{ codigo: '770IR', kg: 220 }, { codigo: 'ISOPMTAM', kg: 250 }] },
+  { id: '770im', nombre: 'Sistema 770 IM (media)', partes: [{ codigo: '770IM', kg: 220 }, { codigo: 'ISOPMTAM', kg: 250 }] },
   { id: 'visco', nombre: 'Sistema ViscoPlast 420 (visco)', partes: [{ codigo: 'PF-426', kg: 400 }, { codigo: 'IF-1517', kg: 230 }] },
   { id: '650', nombre: 'Sistema Poli-Plus 650 SP', partes: [{ codigo: '650SP', kg: 220 }, { codigo: 'ISOPMTAM', kg: 250 }] },
   { id: '616', nombre: 'Sistema 616 SPB', partes: [{ codigo: '616SPB', kg: 220 }, { codigo: 'ISOPMTAM', kg: 250 }], aConfirmar: true },
@@ -51,11 +55,16 @@ const MISMO = { ISOPM: 'ISOPMTAM' };
 export const codigoBase = (codigo = '') => MISMO[String(codigo).trim().toUpperCase()] || String(codigo).trim().toUpperCase();
 // Renglones de Contabilium sin código: se reconocen por el nombre.
 const POR_NOMBRE = [[/POLI-?\s*PLUS\s*650|\b650\s*SP\b/i, '650SP']];
+// Mismo código en Contabilium, producto distinto según el nombre (9/12: «770 IM» y «POLIPLUS 771 IR» salen como 770IR).
+const POR_NOMBRE_DENTRO = { '770IR': [[/\b770\s*-?\s*IM\b/i, '770IM'], [/\b771\b/, '771IR']] };
 /** Código de un renglón de factura: el suyo o, si no tiene, el que sale del nombre. */
 export function codigoDe(item = {}) {
   const propio = codigoBase(item?.codigo || '');
-  if (propio) return propio;
   const nombre = String(item?.nombre || '');
+  if (propio) {
+    for (const [re, codigo] of POR_NOMBRE_DENTRO[propio] || []) if (re.test(nombre)) return codigo;
+    return propio;
+  }
   for (const [re, codigo] of POR_NOMBRE) if (re.test(nombre)) return codigo;
   return '';
 }
@@ -69,7 +78,8 @@ const titulo = (t = '') => String(t).toLowerCase().replace(/\s+/g, ' ').trim().r
  * comprobante_id). Lo conocido usa sus kilos; lo nuevo, la cantidad que más se repite por renglón. Ordenado por
  * cuántas facturas lo llevan. Sin renglones devuelve lo de fábrica.
  */
-export function catalogoDeVentas(items = []) {
+export function catalogoDeVentas(items = [], config = null) {
+  const cfg = productosConfig(config);
   const por = new Map();
   for (const it of items || []) {
     const codigo = codigoDe(it);
@@ -102,18 +112,55 @@ export function catalogoDeVentas(items = []) {
     if (veces < 3 || cant % kgUnidad === 0) return null;
     return { kg: cant, veces };
   };
-  const conocidos = new Map(PRODUCTOS.map((p) => [p.codigo, p]));
+  const conocidos = new Map(cfg.productos.map((p) => [p.codigo, p]));
   const productos = [];
-  for (const p of PRODUCTOS) productos.push({ ...p, ventas: ventas.get(p.codigo) || 0, pesoReciente: pesoReciente(p.codigo, p.kgUnidad) });
+  for (const p of cfg.productos) productos.push({ ...p, ventas: ventas.get(p.codigo) || 0, pesoReciente: pesoReciente(p.codigo, p.kgUnidad) });
   for (const p of por.values()) {
     if (conocidos.has(p.codigo)) continue;
     const kgUnidad = [...p.cantidades.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] || 0;
     productos.push({ codigo: p.codigo, nombre: titulo(p.nombreCtb), tipo: /ISO|^IF-/.test(p.codigo) ? 'iso' : 'otro', kgUnidad, ventas: p.facturas.size, nuevo: true });
   }
   productos.sort((a, b) => b.ventas - a.ventas || a.nombre.localeCompare(b.nombre, 'es'));
-  const sistemas = SISTEMAS.map((s) => ({ ...s, ventas: ventas.get(s.partes[0].codigo) || 0 }))
+  const sistemas = cfg.sistemas.map((s) => ({ ...s, ventas: ventas.get(s.partes[0].codigo) || 0 }))
     .sort((a, b) => b.ventas - a.ventas || a.nombre.localeCompare(b.nombre, 'es'));
   return { productos, sistemas };
+}
+
+// 9/12 (Felipe): los productos y sistemas los editan los administradores (crm_system_status 'mastin-productos').
+// Sin nada guardado se usan los de arriba (valores de fábrica). La rendición a MAS TIN por kilo también va acá.
+export const PRODUCTOS_KEY = 'mastin-productos';
+const CODIGO_OK = /^[A-Z0-9-]{2,20}$/;
+const TIPOS = ['poliol', 'iso', 'otro'];
+
+/** Valida y completa lo guardado. Devuelve { productos, sistemas } listos (si algo no sirve, se usan los de fábrica). */
+export function productosConfig(config = null) {
+  const prods = Array.isArray(config?.productos) ? config.productos : null;
+  const sis = Array.isArray(config?.sistemas) ? config.sistemas : null;
+  const productos = [];
+  const vistos = new Set();
+  for (const p of prods || PRODUCTOS) {
+    const codigo = String(p?.codigo || '').trim().toUpperCase();
+    const kgUnidad = Number(p?.kgUnidad);
+    if (!CODIGO_OK.test(codigo) || vistos.has(codigo) || !(kgUnidad > 0 && kgUnidad <= 2000)) continue;
+    vistos.add(codigo);
+    const rend = Number(p?.rendicion);
+    productos.push({ codigo, nombre: String(p?.nombre || codigo).trim().slice(0, 80) || codigo, tipo: TIPOS.includes(p?.tipo) ? p.tipo : 'otro', kgUnidad, ...(rend > 0 && rend < 100 ? { rendicion: rend } : {}) });
+  }
+  const sistemas = [];
+  for (const s of sis || SISTEMAS) {
+    const partes = (Array.isArray(s?.partes) ? s.partes : []).map((x) => ({ codigo: String(x?.codigo || '').trim().toUpperCase(), kg: Number(x?.kg) }))
+      .filter((x) => vistos.has(x.codigo) && x.kg > 0 && x.kg <= 5000);
+    const id = String(s?.id || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 20);
+    if (!id || partes.length < 1 || sistemas.some((x) => x.id === id)) continue;
+    sistemas.push({ id, nombre: String(s?.nombre || id).trim().slice(0, 80), partes, ...(s?.aConfirmar ? { aConfirmar: true } : {}) });
+  }
+  if (!productos.length) return { productos: PRODUCTOS.map((p) => ({ ...p })), sistemas: SISTEMAS.map((s) => ({ ...s })) };
+  return { productos, sistemas };
+}
+
+/** Rendición por kilo de lo cargado en los productos (código → USD). */
+export function rendicionDe(config = null) {
+  return Object.fromEntries(productosConfig(config).productos.filter((p) => p.rendicion > 0).map((p) => [p.codigo, p.rendicion]));
 }
 
 export const CATALOGO = catalogoDeVentas([]);
@@ -202,6 +249,8 @@ export function filaPedido(form = {}, creadoPor = '', catalogo = CATALOGO) {
     expreso: form.entrega === 'retira' ? '' : String(form.expreso || '').trim(),
     mail: String(form.mail || '').trim().toLowerCase(),
     nota: [resumenPedido(form, catalogo), String(form.nota || '').trim()].filter(Boolean).join(' · '),
+    // 9/12: para cuándo lo necesita el cliente (columna nueva; si la base todavía no la tiene, se guarda sin ella).
+    ...(/^\d{4}-\d{2}-\d{2}$/.test(String(form.entregaFecha || '')) ? { entrega_fecha: form.entregaFecha } : {}),
   };
 }
 
@@ -321,7 +370,7 @@ export function formDesdePedido(p = {}, catalogo = CATALOGO) {
   return {
     vendedorId: p.vendedor_id || '', clienteNombre: p.cliente_nombre || '', clienteCuit: p.cliente_cuit || '', clienteFicha: p.cliente_ficha || '', fichaMail: '',
     sistemas: [], sueltos, descuento: Number(p.descuento) || 0, destino: p.destino || 'cliente', destinoTexto: p.destino_texto || '',
-    entrega: p.entrega || 'expreso', expreso: p.expreso || '', mail: p.mail || '', nota: notaLibre(p.nota),
+    entrega: p.entrega || 'expreso', expreso: p.expreso || '', mail: p.mail || '', nota: notaLibre(p.nota), entregaFecha: p.entrega_fecha || '',
   };
 }
 // La nota guardada empieza con el resumen automático («3 tambores … · nota»): al editar queda solo lo escrito a mano.

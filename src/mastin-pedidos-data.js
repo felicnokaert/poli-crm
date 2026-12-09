@@ -7,8 +7,12 @@ export async function loadPedidos(supabase) {
   return data || [];
 }
 
+// 9/12: entrega_fecha es columna nueva (migración 20261209_mastin_entrega.sql); sin ella, se guarda igual sin la fecha.
+const sinColumnaEntrega = (error) => /entrega_fecha/.test(String(error?.message || ""));
+
 export async function guardarPedido(supabase, row) {
-  const { data, error } = await supabase.from("mastin_pedidos").insert(row).select("*").single();
+  let { data, error } = await supabase.from("mastin_pedidos").insert(row).select("*").single();
+  if (error && sinColumnaEntrega(error)) { const { entrega_fecha: _e, ...sin } = row; ({ data, error } = await supabase.from("mastin_pedidos").insert(sin).select("*").single()); }
   if (error) throw error;
   return data;
 }
@@ -27,8 +31,10 @@ export async function pedirDevolucion(supabase, id, motivo = "", por = "") {
 /** Pedido devuelto por Nicolás: se edita y vuelve a «para facturar». */
 export async function reenviarPedido(supabase, id, row, por = "") {
   const { created_by: _c, ...resto } = row;
-  const { data, error } = await supabase.from("mastin_pedidos").update({ ...resto, estado: "para-facturar", devolucion_pedida_at: null, devolucion_motivo: null, devuelto_at: null, editado_at: new Date().toISOString(), editado_por: por, updated_at: new Date().toISOString() })
+  const pedir = (cambios) => supabase.from("mastin_pedidos").update({ ...cambios, estado: "para-facturar", devolucion_pedida_at: null, devolucion_motivo: null, devuelto_at: null, editado_at: new Date().toISOString(), editado_por: por, updated_at: new Date().toISOString() })
     .eq("id", id).eq("estado", "devuelto").select("*").single();
+  let { data, error } = await pedir(resto);
+  if (error && sinColumnaEntrega(error)) { const { entrega_fecha: _e, ...sin } = resto; ({ data, error } = await pedir(sin)); }
   if (error) throw error;
   return data;
 }
@@ -110,4 +116,60 @@ export async function loadVendedoresCliente(supabase, cuit = "") {
     const { data } = await supabase.from("cliente_vendedores").select("vendedor,pct").eq("cliente_key", `cuit:${digits}`);
     return (data || []).sort((a, b) => (Number(b.pct) || 0) - (Number(a.pct) || 0)).map((r) => String(r.vendedor));
   } catch { return []; }
+}
+
+// ── 9/12 (tarde): configuración de MAS TIN (talonarios, LP armadas y productos editables) y datos de remitos/LP.
+
+/** crm_system_status 'mastin-docs' (talonarios, últimos números, LP armadas) y 'mastin-productos'. */
+export async function loadMastinConfig(supabase) {
+  try {
+    const { data } = await supabase.from("crm_system_status").select("key,detail").in("key", ["mastin-docs", "mastin-productos"]);
+    const por = new Map((data || []).map((r) => [r.key, r.detail || {}]));
+    return { docs: por.get("mastin-docs") || {}, productos: por.get("mastin-productos") || null };
+  } catch { return { docs: {}, productos: null }; }
+}
+
+/** Facturas 0003 (POLIOCHO) de los últimos `dias` con sus renglones. */
+export async function loadFacturasConItems(supabase, dias = 45) {
+  const desde = new Date(Date.now() - dias * 86400000).toISOString().slice(0, 10);
+  const { data: comps, error } = await supabase.from("contabilium_comprobantes").select("company,id,tipo,numero,fecha,cliente,cliente_id,neto,total,tc")
+    .eq("company", "POLIOCHO").like("numero", "0003-%").like("tipo", "FC%").gte("fecha", desde).order("fecha", { ascending: false }).limit(200);
+  if (error) throw error;
+  const facturas = comps || [];
+  const ids = facturas.map((f) => f.id);
+  const items = new Map();
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data } = await supabase.from("contabilium_items").select("comprobante_id,codigo,nombre,cantidad,neto,signo").eq("company", "POLIOCHO").in("comprobante_id", ids.slice(i, i + 100));
+    for (const it of data || []) { const k = String(it.comprobante_id); if (!items.has(k)) items.set(k, []); items.get(k).push(it); }
+  }
+  return facturas.map((f) => ({ ...f, items: items.get(String(f.id)) || [] }));
+}
+
+/** Remitos ya armados (para saber qué pedido o factura ya tiene). Con pedido_id si la base ya tiene la columna. */
+export async function loadRemitosHechos(supabase) {
+  const cols = "numero,fecha,cliente,sistemas,created_at,estado,fecha_estimada,transporte";
+  let res = await supabase.from("mastin_remitos").select(`${cols},pedido_id`).order("created_at", { ascending: false }).limit(500);
+  if (res.error && /pedido_id/.test(res.error.message || "")) res = await supabase.from("mastin_remitos").select(cols).order("created_at", { ascending: false }).limit(500);
+  if (res.error) throw res.error;
+  return res.data || [];
+}
+
+/** Guarda el remito armado; si la base todavía no tiene pedido_id, lo guarda sin él (el texto lleva «Pedido #N»). */
+export async function insertarRemito(supabase, row) {
+  let res = await supabase.from("mastin_remitos").insert(row);
+  if (res.error && /pedido_id/.test(res.error.message || "") && row.pedido_id !== undefined) {
+    const { pedido_id: _p, ...sin } = row;
+    res = await supabase.from("mastin_remitos").insert(sin);
+  }
+  if (res.error) throw res.error;
+}
+
+/** Ficha de Contabilium del cliente: por «EMPRESA:id» del pedido o por el cliente_id de la factura. */
+export async function fichaContabilium(supabase, { ficha = "", clienteId = null } = {}) {
+  const [company, id] = ficha ? String(ficha).split(":") : ["POLIOCHO", clienteId];
+  if (!company || id == null || id === "") return {};
+  try {
+    const { data } = await supabase.from("contabilium_clientes").select("cuit,ciudad,provincia,telefono,raw,razon_social").eq("company", company).eq("id", id).maybeSingle();
+    return data || {};
+  } catch { return {}; }
 }

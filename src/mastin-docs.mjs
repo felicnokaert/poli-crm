@@ -1,8 +1,77 @@
 // 9/12 (Felipe): remito y «cuenta de venta y líquido producto» (LP) de MAS TIN armados solos desde la factura 0003 de
 // Nicolás, en vez de copiarlos a mano de la factura a la planilla «Remitos 1101-1600». Lógica pura (datos → documento);
-// el PDF lo dibuja src/mastin-docs-pdf.mjs. El CAI de la imprenta se agrega como imagen (con su vencimiento), igual que
-// una firma en el editor de PDF.
-import { codigoDe, productoDe } from './mastin-pedidos.mjs';
+// el PDF lo dibuja src/mastin-docs-pdf.mjs.
+// 9/12 (tarde): los dos formularios vienen IMPRESOS por la imprenta (encabezado y CAI al pie), así que por defecto el PDF
+// lleva solo los datos para imprimir encima. Ya no se sube una imagen del CAI: cada talonario guarda su CAI, vencimiento,
+// rango y último número (TALONARIOS, editables por administradores en crm_system_status 'mastin-docs').
+import { codigoDe, productoDe, rendicionDe } from './mastin-pedidos.mjs';
+
+// Datos de los talonarios impresos (fotos de Felipe, 9/12).
+export const TALONARIOS = {
+  remito: { cai: '52275219380753', vence: '2027-07-08', desde: '0002-00001101', hasta: '0002-00001600', impreso: '07/2026' },
+  lp: { cai: '52295219506755', vence: '2027-07-16', desde: '0002-00001101', hasta: '0002-00001350', impreso: '' },
+};
+// Aviso: menos de 60 días para vencer o menos de 30 números → media; 15 días o 10 números → alta.
+export const AVISO_DIAS = 60;
+export const AVISO_NUMEROS = 30;
+export const ALTA_DIAS = 15;
+export const ALTA_NUMEROS = 10;
+const numeroDe = (t) => { const m = String(t || '').match(/(\d{1,8})$/); return m ? Number(m[1]) : null; };
+
+/** Talonario del tipo: lo de fábrica + lo que cargó un administrador + el último número usado. */
+export function talonarioDe(docs = {}, tipo = 'remito') {
+  const guardado = docs?.[tipo] || {};
+  return { tipo, ...TALONARIOS[tipo], ...(guardado.talonario || {}), ultimo: guardado.ultimo || '', ajuste: { x: 0, y: 0, ...(guardado.talonario?.ajuste || {}) } };
+}
+
+/** ¿Cómo está el talonario? { nivel: 'ok'|'media'|'alta'|'vencido', dias, quedan, texto }. */
+export function estadoTalonario(t = {}, hoy = new Date().toISOString().slice(0, 10)) {
+  const tipoTxt = t.tipo === 'lp' ? 'las LP' : 'los remitos';
+  const hasta = numeroDe(t.hasta);
+  const ultimo = numeroDe(t.ultimo) ?? ((numeroDe(t.desde) ?? 1) - 1);
+  const quedan = hasta == null ? null : Math.max(0, hasta - ultimo);
+  const dias = t.vence ? Math.round((Date.parse(t.vence) - Date.parse(hoy)) / 86400000) : null;
+  let nivel = 'ok';
+  const partes = [];
+  if (dias == null) { nivel = 'media'; partes.push(`falta cargar el vencimiento del CAI de ${tipoTxt}`); }
+  else if (dias < 0) { nivel = 'vencido'; partes.push(`el CAI de ${tipoTxt} venció el ${fechaLarga(t.vence)}`); }
+  else if (dias <= ALTA_DIAS) { nivel = 'alta'; partes.push(`el CAI de ${tipoTxt} vence en ${dias} día${dias === 1 ? '' : 's'} (${fechaLarga(t.vence)})`); }
+  else if (dias < AVISO_DIAS) { nivel = 'media'; partes.push(`el CAI de ${tipoTxt} vence en ${dias} días (${fechaLarga(t.vence)})`); }
+  if (quedan != null) {
+    if (quedan === 0) { nivel = nivel === 'vencido' ? nivel : 'vencido'; partes.push(`no quedan números del talonario de ${tipoTxt}`); }
+    else if (quedan <= ALTA_NUMEROS) { if (nivel !== 'vencido') nivel = 'alta'; partes.push(`quedan ${quedan} números del talonario de ${tipoTxt}`); }
+    else if (quedan < AVISO_NUMEROS) { if (nivel === 'ok') nivel = 'media'; partes.push(`quedan ${quedan} números del talonario de ${tipoTxt}`); }
+  }
+  const texto = partes.length ? `${partes.join(' y ')}: pedile el talonario nuevo a la imprenta.` : '';
+  return { nivel, dias, quedan, texto: texto ? texto[0].toUpperCase() + texto.slice(1) : '' };
+}
+
+/** ¿El número entra en el rango impreso del talonario? Devuelve '' o el aviso. */
+export function numeroFueraDeRango(numero = '', t = {}) {
+  const n = numeroDe(numero);
+  const desde = numeroDe(t.desde);
+  const hasta = numeroDe(t.hasta);
+  if (n == null || desde == null || hasta == null) return '';
+  if (n < desde || n > hasta) return `El número ${numero} no está en el talonario impreso (del ${t.desde} al ${t.hasta}).`;
+  return '';
+}
+
+/** Valida lo que carga un administrador del talonario. Devuelve { talonario } o { error }. */
+export function limpiarTalonario(body = {}) {
+  const cai = String(body.cai ?? '').replace(/\D/g, '');
+  if (cai && cai.length !== 14) return { error: 'El CAI tiene 14 números.' };
+  const vence = String(body.vence ?? '');
+  if (vence && !/^\d{4}-\d{2}-\d{2}$/.test(vence)) return { error: 'La fecha de vencimiento no es válida.' };
+  const num = (v) => String(v ?? '').trim();
+  const desde = num(body.desde); const hasta = num(body.hasta);
+  for (const x of [desde, hasta]) if (x && !/^\d{4}-\d{8}$/.test(x)) return { error: 'Los números van como 0002-00001101.' };
+  if (desde && hasta && numeroDe(desde) > numeroDe(hasta)) return { error: '«Desde» no puede ser mayor que «hasta».' };
+  const ax = Number(body.ajuste?.x) || 0; const ay = Number(body.ajuste?.y) || 0;
+  if (Math.abs(ax) > 30 || Math.abs(ay) > 30) return { error: 'El ajuste de impresión va de −30 a 30 mm.' };
+  return { talonario: { cai, vence, desde, hasta, impreso: num(body.impreso).slice(0, 20), ajuste: { x: ax, y: ay } } };
+}
+const fechaLarga = (iso) => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : ''; };
+export const caiTexto = (t = {}) => [t.cai && `C.A.I. N° ${t.cai}`, t.vence && `Fecha de vto.: ${fechaLarga(t.vence)}`, t.desde && t.hasta && `Numeración del ${t.desde} al ${t.hasta}`, t.impreso && `Fecha de impresión: ${t.impreso}`].filter(Boolean).join(' · ');
 
 export const EMISOR = {
   razon: 'POLIOCHO ARG S.A.',
@@ -113,11 +182,14 @@ export function lpDesdeFacturas(facturas = [], opciones = {}) {
   if (clientes.size > LP_MAX_CLIENTES) avisos.push(`Una LP lleva hasta ${LP_MAX_CLIENTES} clientes.`);
   const bloques = [];
   const tot = { ventaUsd: 0, comisionUsd: 0, netoUsd: 0, ventaArs: 0, comisionArs: 0, netoArs: 0 };
+  const tcs = opciones.tcs || {};
+  const pu = opciones.pu || {};
   for (const f of facturas || []) {
-    const tc = Number(f.tc) || 0;
+    const tc = Number(tcs[f.numero]) > 0 ? Number(tcs[f.numero]) : Number(f.tc) || 0;
     if (!tc) avisos.push(`La factura ${f.numero} no tiene dólar: no se pasa a pesos.`);
     const filas = renglonesFactura(f.items).map((r) => {
-      const rend = precios[r.codigo];
+      const propio = Number(pu[`${f.numero}|${r.codigo}`]);
+      const rend = propio > 0 ? propio : precios[r.codigo];
       if (rend == null) avisos.push(`Sin precio de rendición para ${r.descripcion} (${r.codigo}).`);
       const neto = rend == null ? null : r2(r.cantidad * rend);
       return { fecha: fechaCorta(f.fecha), codigo: r.codigo, descripcion: r.descripcion, cantidad: r.cantidad, precio: r.precio, venta: r.neto, rendicion: rend ?? null, neto, comision: neto == null ? null : r2(r.neto - neto) };
@@ -127,7 +199,7 @@ export function lpDesdeFacturas(facturas = [], opciones = {}) {
     const comision = r2(venta - neto);
     tot.ventaUsd += venta; tot.netoUsd += neto; tot.comisionUsd += comision;
     if (tc) { tot.ventaArs += venta * tc; tot.netoArs += neto * tc; tot.comisionArs += comision * tc; }
-    bloques.push({ factura: f.numero, cliente: f.cliente, cuit: cuitTexto(f.cuit), tc, filas, venta, neto, comision, ventaArs: tc ? r2(venta * tc) : null, netoArs: tc ? r2(neto * tc) : null, comisionArs: tc ? r2(comision * tc) : null });
+    bloques.push({ factura: f.numero, fecha: fechaCorta(f.fecha), cliente: f.cliente, cuit: cuitTexto(f.cuit), tc, tcFactura: Number(f.tc) || 0, filas, venta, neto, comision, ventaArs: tc ? r2(venta * tc) : null, netoArs: tc ? r2(neto * tc) : null, comisionArs: tc ? r2(comision * tc) : null });
   }
   const conIva = (n) => ({ sub: r2(n), iva: r2(n * 0.21), total: r2(n * 1.21) });
   return {
@@ -147,10 +219,144 @@ export function lpDesdeFacturas(facturas = [], opciones = {}) {
   };
 }
 
+/**
+ * Control de la LP contra la factura y la lista de precios de rendición, como el bloque «CONTROL LP» (columnas N–V) de
+ * la planilla de Juan Manuel: por producto Descrip · Cant. · Precio venta · Importe venta · P.U. Liq. · Importe neto ·
+ * T.C., cada uno OK o DIF. Las cuentas de la factura salen de sus renglones (sin impuesto interno). P.U. Liq. se compara
+ * con la lista (pestaña «Precios»); T.C., con el dólar de la factura en Contabilium.
+ */
+export function controlLp(doc = {}, facturas = [], lista = {}) {
+  const porFactura = new Map((facturas || []).map((f) => [f.numero, f]));
+  const igual = (a, b) => a != null && b != null && Math.abs(Number(a) - Number(b)) < 0.005;
+  const bloques = (doc.bloques || []).map((b) => {
+    const f = porFactura.get(b.factura) || {};
+    const fac = new Map(renglonesFactura(f.items || []).map((r) => [r.codigo, r]));
+    const filas = b.filas.map((x) => {
+      const r = fac.get(x.codigo);
+      const precioLista = lista[x.codigo];
+      const chk = {
+        descrip: r ? 'OK' : 'DIF',
+        cant: r && igual(r.cantidad, x.cantidad) ? 'OK' : 'DIF',
+        precio: r && igual(r.precio, x.precio) ? 'OK' : 'DIF',
+        importe: r && igual(r.neto, x.venta) ? 'OK' : 'DIF',
+        pu: precioLista != null && igual(precioLista, x.rendicion) ? 'OK' : 'DIF',
+        neto: x.neto != null && x.comision != null && igual(x.venta - x.comision - x.neto, 0) ? 'OK' : 'DIF',
+        tc: igual(b.tc, f.tc) ? 'OK' : 'DIF',
+      };
+      const notas = [];
+      if (chk.pu === 'DIF') notas.push(precioLista == null ? `${x.codigo} no tiene precio de rendición en la lista` : `${x.codigo}: P.U. Liq. ${x.rendicion ?? '—'} y la lista dice ${precioLista}`);
+      if (chk.tc === 'DIF') notas.push(`T.C. ${b.tc} y la factura dice ${f.tc || '—'}`);
+      return { codigo: x.codigo, descripcion: x.descripcion, ...chk, ok: Object.values(chk).every((v) => v === 'OK'), notas };
+    });
+    // Productos de la factura que no están en la LP (no debería pasar, pero la planilla lo controla).
+    for (const [codigo, r] of fac) if (!b.filas.some((x) => x.codigo === codigo)) filas.push({ codigo, descripcion: r.descripcion, descrip: 'DIF', cant: 'DIF', precio: 'DIF', importe: 'DIF', pu: 'DIF', neto: 'DIF', tc: 'DIF', ok: false, notas: [`${codigo} está en la factura y no en la LP`] });
+    return { factura: b.factura, cliente: b.cliente, filas, ok: filas.every((x) => x.ok) };
+  });
+  const difs = bloques.flatMap((b) => b.filas.flatMap((x) => x.notas.map((n) => `${b.cliente}: ${n}`)));
+  return { bloques, ok: bloques.every((b) => b.ok), difs: [...new Set(difs)] };
+}
+
+/** Lista de precios de rendición (pestaña «Precios» de la planilla): fábrica + productos de MAS TIN + lo cambiado. */
+export function listaRendicion(docs = {}, productosCfg = null) {
+  return { ...RENDICION, ...rendicionDe(productosCfg), ...(docs?.lp?.precios || {}) };
+}
+
+/** LP lista para mostrar: documento + control OK/DIF. opciones: { numero, fecha, tcs, pu, lista }. */
+export function armarLp(facturas = [], opciones = {}) {
+  const lista = opciones.lista || RENDICION;
+  const { doc, avisos } = lpDesdeFacturas(facturas, { ...opciones, precios: lista });
+  return { doc, avisos, control: controlLp(doc, facturas, lista), lista };
+}
+
+/** Facturas 0003 que todavía no están en ninguna LP (docs.lps: [{ numero, facturas: [{ id, numero }] }]). */
+export function facturasSinLp(facturas = [], lps = []) {
+  const usadas = new Set((lps || []).flatMap((l) => (l.facturas || []).map((f) => String(f.id ?? f.numero))));
+  return (facturas || []).filter((f) => !usadas.has(String(f.id)) && !usadas.has(String(f.numero)));
+}
+
+/**
+ * Remito de UN pedido de MAS TIN (Felipe 9/12: «un remito por cada pedido, es para el despacho»). Si el pedido ya tiene
+ * su factura 0003, los kilos y el VPS salen de la factura (remitoDesdeFacturas); si no, de lo pedido (sin VPS).
+ * pedido: fila de mastin_pedidos; factura: { numero, fecha, cliente, neto, tc, items } o null.
+ */
+export function remitoDesdePedido(pedido = {}, factura = null, cliente = {}, opciones = {}) {
+  const transporte = opciones.transporte ?? (pedido.entrega === 'retira' ? 'Retira el cliente' : pedido.expreso || '');
+  if (factura?.items?.length) {
+    const r = remitoDesdeFacturas([{ ...factura, cliente: factura.cliente || pedido.cliente_nombre }], cliente, { ...opciones, transporte });
+    return { ...r, doc: { ...r.doc, pedido: pedido.numero ?? null } };
+  }
+  const renglones = (pedido.renglones || []).map((x) => ({ cantidad: Number(x.kg) || 0, codigo: x.codigo, descripcion: x.nombre || x.codigo })).filter((x) => x.cantidad > 0);
+  const avisos = [];
+  if (!renglones.length) avisos.push('El pedido no tiene productos.');
+  if (!opciones.numero) avisos.push('Falta el número de remito (talonario 0002).');
+  if (!transporte) avisos.push('Falta el transporte.');
+  avisos.push('Todavía no está la factura 0003: los kilos salen del pedido y el VPS queda vacío.');
+  const raw = cliente?.raw || {};
+  const ciudad = String(cliente?.ciudad || '').toUpperCase() === 'SIN IDENTIFICAR' ? '' : (cliente?.ciudad || '');
+  return {
+    avisos,
+    doc: {
+      tipo: 'remito', pedido: pedido.numero ?? null,
+      numero: opciones.numero || '', fecha: fechaCorta(opciones.fecha), factura: '',
+      razon: pedido.cliente_nombre || cliente?.razon_social || '',
+      domicilio: raw.Domicilio || '', cp: raw.Cp || raw.CodigoPostal || '', telefono: cliente?.telefono || raw.Telefono || '',
+      ubicacion: pedido.destino === 'otro' ? (pedido.destino_texto || '') : [ciudad, cliente?.provincia].filter(Boolean).join(', '),
+      condicionVenta: opciones.condicionVenta || 'Cuenta corriente',
+      cuit: cuitTexto(pedido.cliente_cuit || cliente?.cuit), condicionIva: CONDICION_IVA[raw.CondicionIva] || raw.CondicionIva || '',
+      renglones, cantidadTotal: r2(renglones.reduce((s, r) => s + r.cantidad, 0)), vps: null, transporte, leyenda: LEYENDA,
+    },
+  };
+}
+
 /** ¿El CAI cargado sirve para esta fecha? cai: { numero, vence (AAAA-MM-DD), desde, hasta }. */
 export function caiVigente(cai, fecha = new Date().toISOString().slice(0, 10)) {
   if (!cai?.vence) return { ok: false, motivo: 'Falta cargar el CAI de la imprenta.' };
   if (cai.vence < fecha) return { ok: false, motivo: `El CAI venció el ${fechaCorta(cai.vence)}: pedile el nuevo a la imprenta.` };
   const dias = Math.round((Date.parse(cai.vence) - Date.parse(fecha)) / 86400000);
   return { ok: true, motivo: dias <= 30 ? `El CAI vence en ${dias} días.` : '' };
+}
+
+/** Pedido y facturas que figuran en un remito ya armado (por pedido_id o por el texto «Pedido #N» / «0003-…»). */
+export function marcasDeRemitos(remitos = []) {
+  const pedidos = new Set();
+  const numerosPedido = new Set();
+  const facturas = new Set();
+  for (const r of remitos || []) {
+    if (r.pedido_id) pedidos.add(String(r.pedido_id));
+    for (const m of String(r.sistemas || '').matchAll(/Pedido #(\d+)/g)) numerosPedido.add(Number(m[1]));
+    for (const m of String(r.sistemas || '').matchAll(/0003-\d{8}/g)) facturas.add(m[0]);
+  }
+  return { pedidos, numerosPedido, facturas };
+}
+
+/**
+ * Lo que falta remitir: cada pedido de MAS TIN (para facturar o facturado) sin remito, con su factura si ya está; y las
+ * facturas 0003 que no salieron de un pedido de la app y no tienen remito (una factura = un remito).
+ */
+export function pendientesDeRemito(pedidos = [], facturas = [], remitos = []) {
+  const { pedidos: conPid, numerosPedido, facturas: facConRemito } = marcasDeRemitos(remitos);
+  const porId = new Map((facturas || []).map((f) => [String(f.id), f]));
+  const deUnPedido = new Set((pedidos || []).filter((p) => p.factura_id && p.estado !== 'cancelado').map((p) => String(p.factura_id)));
+  const out = [];
+  for (const p of pedidos || []) {
+    if (!['para-facturar', 'facturado'].includes(p.estado)) continue;
+    if (conPid.has(String(p.id)) || numerosPedido.has(Number(p.numero))) continue;
+    const factura = p.factura_id ? porId.get(String(p.factura_id)) || null : null;
+    if (factura && facConRemito.has(factura.numero)) continue;
+    out.push({ clave: `p:${p.id}`, tipo: 'pedido', pedido: p, factura, cliente: p.cliente_nombre, fecha: String(p.factura_fecha || p.created_at || '').slice(0, 10) });
+  }
+  for (const f of facturas || []) {
+    if (deUnPedido.has(String(f.id)) || facConRemito.has(f.numero)) continue;
+    out.push({ clave: `f:${f.id}`, tipo: 'factura', pedido: null, factura: f, cliente: f.cliente, fecha: String(f.fecha || '').slice(0, 10) });
+  }
+  return out.sort((a, b) => b.fecha.localeCompare(a.fecha));
+}
+
+/** Texto «sistemas» del remito guardado (lo que ve Abigail): kilos por producto + pedido y factura. */
+export function textoSistemas(doc = {}) {
+  return [
+    ...(doc.renglones || []).map((r) => `${r.cantidad} ${r.codigo}`),
+    doc.pedido ? `Pedido #${doc.pedido}` : '',
+    doc.factura ? `Factura ${doc.factura}` : '',
+  ].filter(Boolean).join('\n').slice(0, 600);
 }

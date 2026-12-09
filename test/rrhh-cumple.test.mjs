@@ -15,14 +15,16 @@ test('cumpleaños en día hábil: ese día queda libre solo', () => {
   assert.equal(textoDiaLibre(info), 'Martes 10/03');
 });
 
-test('Felipe 9/12: el sábado NO es día libre (no se trabaja); el puente que se trabaja queda; si se cierra pasa al siguiente', () => {
+test('Felipe 9/12: sábado, puente o día cerrado = sin día libre (igual que domingo o feriado)', () => {
   const sab = diaLibreCumple({ fecha_nacimiento: '1990-03-14' }, 2026, FERIADOS);
   assert.equal(sab.dia, '');
   assert.match(sab.motivo, /sábado/);
-  assert.equal(diaLibreCumple({ fecha_nacimiento: '1990-03-23' }, 2026, FERIADOS).dia, '2026-03-23');
-  const cerrado = diaLibreCumple({ fecha_nacimiento: '1990-03-23' }, 2026, FERIADOS, { cerrados: new Set(['2026-03-23']) });
-  assert.equal(cerrado.dia, '2026-03-25'); // 24/3 es feriado, el 25 se trabaja
-  assert.match(cerrado.motivo, /no se trabaja/);
+  const puente = diaLibreCumple({ fecha_nacimiento: '1990-03-23' }, 2026, FERIADOS);
+  assert.equal(puente.dia, '');
+  assert.match(puente.motivo, /puente/);
+  const cerrado = diaLibreCumple({ fecha_nacimiento: '1990-03-25' }, 2026, FERIADOS, { cerrados: new Set(['2026-03-25']) });
+  assert.equal(cerrado.dia, '');
+  assert.match(cerrado.motivo, /no trabaja/);
 });
 
 test('de vacaciones el día del cumpleaños: se le suma, pasa al primer día que se trabaja después', () => {

@@ -872,8 +872,8 @@ function AjusteEditor({ ajuste, periodo, actual, onClose, onSave }) {
   );
 }
 
-// 9/12 (Felipe): el cumpleaños es día libre. Si cae hábil (lunes a sábado sin feriado, como las vacaciones) queda solo;
-// si cae domingo o feriado, ese año no hay. RRHH puede cambiar el día de un año (se guarda con «Guardar» del legajo).
+// 9/12 (Felipe): el cumpleaños es día libre. Si cae de lunes a viernes que se trabaja queda solo (vacaciones o puente: pasa al siguiente);
+// si cae sábado, domingo o feriado, ese año no hay. RRHH puede cambiar el día de un año (se guarda con «Guardar» del legajo).
 function CumpleLibre({ form, hoy = "", feriados, onTalles }) {
   const anioHoy = Number(String(hoy).slice(0, 4)) || new Date().getFullYear();
   const [anio, setAnio] = useState(anioHoy);

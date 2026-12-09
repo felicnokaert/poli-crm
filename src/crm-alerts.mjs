@@ -122,8 +122,10 @@ function shopifyAlerts({ products, variants, orders, checkouts, days, now, mlIte
   return out;
 }
 
+// 9/12: «no corrió: día no hábil» o «frenado por consumo» son a propósito (no se avisan como falla).
+const A_PROPOSITO = /d[ií]a no h[aá]bil|frenad[oa] por consumo|no h[aá]bil/i;
 function integrationAlerts(statusRows, now) {
-  return needsAttention(integrationsStatus(statusRows, { now })).map((entry) => ({
+  return needsAttention(integrationsStatus(statusRows, { now })).filter((entry) => !A_PROPOSITO.test(`${entry.label} ${(entry.problems || []).join(' ')}`)).map((entry) => ({
     type: 'integracion', entity_id: entry.key, source: 'sistema', severity: 'alta',
     title: `${entry.name}: ${entry.label}`, detail: entry.problems?.[0] || 'Los datos de ese canal pueden estar viejos.', link: { view: 'settings', section: 'conexiones' },
   }));
@@ -194,8 +196,16 @@ export function reconcile(previous = [], next = [], nowISO = new Date().toISOStr
 }
 
 // Para el panel: agrupa por gravedad y calcula hace cuántos días está cada una.
+// 9/12 (Felipe: «¿por qué sigue habiendo más de 30?»): los avisos de CALIDAD DE DATOS (precios que no coinciden, publicaciones
+// sin descripción o SKU, catálogo, tipo de cambio) no son tareas del día: van aparte en «Para ordenar cuando haya tiempo».
+// Arriba quedan solo los que piden actuar (pedidos, entregas, reponer, conexiones caídas).
+export const DATOS_TYPES = /^(precio-|tc-distinto|ml-desc|ml-visitas|ml-sin-sku|ml-clip|ml-catalogo-|shopify-precio-ml|shopify-sin_|shopify-sku_repetido|sobreventa-shopify|reposicion-shopify|comprobante-inconsistente)/;
+export const esDeDatos = (row = {}) => DATOS_TYPES.test(String(row.type || ''));
 export function groupAlerts(rows = [], now = Date.now()) {
   const open = rows.filter((row) => !row.resolved_at).map((row) => ({ ...row, days: Math.max(0, Math.floor((now - Date.parse(row.first_seen)) / 86400000)) }));
-  const by = (severity) => open.filter((row) => row.severity === severity).sort((a, b) => b.days - a.days || a.title.localeCompare(b.title, 'es'));
-  return { alta: by('alta'), media: by('media'), baja: by('baja'), total: open.length };
+  const ordenar = (list) => list.sort((a, b) => b.days - a.days || a.title.localeCompare(b.title, 'es'));
+  const accion = open.filter((row) => !esDeDatos(row));
+  const by = (severity) => ordenar(accion.filter((row) => row.severity === severity));
+  const datos = ordenar(open.filter(esDeDatos));
+  return { alta: by('alta'), media: by('media'), baja: by('baja'), datos, total: open.length, accion: accion.length };
 }

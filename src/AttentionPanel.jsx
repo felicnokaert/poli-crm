@@ -83,7 +83,7 @@ export function AttentionPanel({ supabase, session, isAdmin, onNavigate, compact
         </div>
       </div>
       {message && <p className="muted small">{message}</p>}
-      {!groups.total && <p className="muted small"><CircleCheck size={14} /> Nada urgente por ahora.{isAdmin ? " Si recién se publicó, tocá Actualizar." : ""}</p>}
+      {!groups.accion && <p className="muted small"><CircleCheck size={14} /> Nada urgente por ahora.{isAdmin ? " Si recién se publicó, tocá Actualizar." : ""}</p>}
       {shown.map((severity) => groups[severity].length > 0 && (
         <div key={severity} className={`attention-group attention-${severity}`}>
           <h3>{SEVERITY_LABEL[severity]} ({groups[severity].length})</h3>
@@ -98,7 +98,22 @@ export function AttentionPanel({ supabase, session, isAdmin, onNavigate, compact
           </ul>
         </div>
       ))}
-      {short && (groups.baja.length > 0 || groups.alta.length > 5 || groups.media.length > 5) && <button type="button" className="link-button small" onClick={() => setAll(true)}>Ver todas ({groups.total})</button>}
+      {!short && groups.datos.length > 0 && (
+        <details className="attention-group attention-datos">
+          <summary><h3>Para ordenar cuando haya tiempo ({groups.datos.length})</h3></summary>
+          <p className="muted small">Datos que no coinciden o están incompletos (precios, publicaciones, tipo de cambio). No son tareas del día.</p>
+          <ul className="ml-alerts">
+            {groups.datos.slice(0, 40).map((alert) => (
+              <li key={`${alert.type}|${alert.entity_id}`}>
+                <TriangleAlert size={16} aria-hidden="true" />
+                <span><strong>{alert.title}</strong>{alert.detail ? <small className="muted"> · {alert.detail}</small> : null}</span>
+                {alert.link?.view && <button type="button" className="secondary" onClick={() => openAlert(alert.link, onNavigate)}>Ver</button>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {short && (groups.baja.length > 0 || groups.datos.length > 0 || groups.alta.length > 5 || groups.media.length > 5) && <button type="button" className="link-button small" onClick={() => setAll(true)}>Ver todas ({groups.total}{groups.datos.length ? `, ${groups.datos.length} de datos` : ""})</button>}
     </section>
   );
 }

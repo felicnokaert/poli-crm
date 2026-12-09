@@ -56,7 +56,9 @@ export function filasAusencias({ mes, legajos = [], vacaciones = [], licencias =
   const desdeMes = `${mes}-01`;
   const hastaMes = `${mes}-${String(total).padStart(2, '0')}`;
   const activos = legajos.filter((l) => l && l.estado !== 'baja');
-  const cumples = feriados ? cumplesDelMes(activos, mes, feriados) : null;
+  // Vacaciones aprobadas de cada uno: si el cumpleaños cae en ellas, el día libre pasa al primer día que se trabaja después.
+  const vacacionesDe = (id) => vacaciones.filter((v) => v.legajo_id === id && v.estado === 'aprobada' && v.desde && v.hasta);
+  const cumples = feriados ? cumplesDelMes(activos, mes, feriados, { vacacionesDe }) : null;
   const filas = activos.map((persona) => {
     const celdas = Array(total).fill(null);
     const pintar = (item, tipo, hasta) => {

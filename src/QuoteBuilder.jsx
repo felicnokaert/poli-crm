@@ -14,7 +14,7 @@ import { STATUSES, contabiliumNumber, deleteQuote, existsInContabilium, linesFro
 import { OfflineNotice } from "./StateNotice.jsx";
 import QtyInput from "./QtyInput.jsx";
 import { FrenoAviso } from "./CobranzaReclamos.jsx";
-import { quoteContact, quoteMailLink, quoteMessage, quoteWhatsappLink } from "./quote-send.mjs";
+import { quoteContact, quoteGaps, quoteGapsQuestion, quoteMailLink, quoteMessage, quoteWhatsappLink } from "./quote-send.mjs";
 import { COMPANIES, POINTS_OF_SALE, companyLabel } from "./billing-view.mjs";
 import { mostradorFromQuote, quoteMarker } from "./quote-to-mostrador.mjs";
 import { createOrder, findOrderFromQuote } from "./mostrador-store.js";
@@ -213,7 +213,10 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
   const sendStatus = () => (saved?.status === "aceptada" || saved?.status === "rechazada" || saved?.status === "facturada" ? saved.status : "enviada");
   const messageFor = (number = "") => quoteMessage({ greet: contact.name || client, client, number, lines: priced, totals, dollar, payment, validDays, seller: sellerName });
   // Se abre la pestaña en el mismo toque (si no, el navegador la bloquea) y se completa al guardar.
+  // 09/12: antes de mandar o copiar, si está incompleto se pregunta (window.confirm es sincrónico: la pestaña se sigue abriendo en el mismo toque).
+  const readyToSend = () => { const gaps = quoteGaps({ client, lines: priced, warnings, validDays, dollar, rare: (line) => rarePrice(line, dollar?.rate) }); return !gaps.length || window.confirm(quoteGapsQuestion(gaps)); };
   const openOut = async (kind) => {
+    if (!readyToSend()) return;
     const win = window.open("", "_blank");
     const result = await persist(sendStatus());
     const textOut = messageFor(result?.number || saved?.number || "");
@@ -222,6 +225,7 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
     if (kind === "mail") setMessage("Se abrió Gmail con el texto. Para mandar el PDF: «Imprimir o PDF», guardalo y adjuntalo.");
   };
   const copy = async () => {
+    if (!readyToSend()) return;
     const result = await persist(sendStatus());
     const textOut = messageFor(result?.number || "");
     try { await navigator.clipboard.writeText(textOut); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { setMessage("No se pudo copiar: seleccioná el texto a mano."); }

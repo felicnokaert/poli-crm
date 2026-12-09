@@ -1393,6 +1393,18 @@ button.local-dollar:focus-visible{outline:2px solid var(--color-focus-border);ou
 .integration-state.ok { color: #1d7a3a; }
 .integration-state.warn { color: #b26a00; }
 .integration-state.bad { color: #c81e1e; }
+.vercel-usage-figure { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 4px 0 8px; }
+.vercel-usage-figure .integration-state { font-size: var(--fs-lg, 1.1rem); }
+.vercel-usage-bar { position: relative; height: 10px; border-radius: 999px; background: #29292914; overflow: hidden; margin-bottom: 10px; }
+.vercel-usage-bar > span { display: block; height: 100%; border-radius: 999px; background: #1d7a3a; }
+.vercel-usage-bar > span.warn { background: #b26a00; }
+.vercel-usage-bar > span.bad { background: #c81e1e; }
+.vercel-usage-bar > i { position: absolute; top: 0; bottom: 0; width: 2px; background: #29292959; }
+.vercel-usage-calibrate { margin-top: 8px; }
+.vercel-usage-calibrate summary { cursor: pointer; font-weight: 700; font-size: var(--fs-sm); }
+.vercel-usage-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.vercel-usage-form label { display: grid; gap: 4px; font-size: var(--fs-sm); }
+.vercel-usage-form input { width: 110px; }
 .integration-problems { margin: 4px 0 0; padding-left: 16px; }
 
 /* Celular (24/10): lo nuevo de Canales online no se sale del ancho; las pestañas y los filtros se deslizan o se apilan. */
@@ -4986,6 +4998,7 @@ a.cobros-link { text-decoration: none; }
 .rrhh-grid td.on.pedida { background: repeating-linear-gradient(135deg, var(--c, #0f766e) 0 5px, transparent 5px 9px); color: var(--color-text-dark); }
 .rrhh-grid td.on.lic { background-image: repeating-linear-gradient(45deg, rgb(255 255 255 / 0.28) 0 3px, transparent 3px 7px); }
 .rrhh-grid td.choque { box-shadow: inset 0 0 0 2px #c81e25; }
+.rrhh-grid td.on.cumple { background: #fef3c7; color: var(--color-text-dark); font-size: 13px; line-height: 1; }
 .rrhh-grid tfoot th, .rrhh-grid tfoot td { color: var(--color-text-gray); font-weight: 600; height: 28px; border-bottom: 0; }
 .rrhh-grid tfoot td.mucho { color: #c81e25; }
 .rrhh-cal-legend .ley { display: inline-grid; place-items: center; width: 18px; height: 14px; border-radius: 3px; border: 1px solid var(--color-border-light); font-size: 9px; font-weight: 700; color: #fff; vertical-align: middle; margin-left: 8px; }
@@ -4994,6 +5007,13 @@ a.cobros-link { text-decoration: none; }
 .rrhh-cal-legend .ley.choque { box-shadow: inset 0 0 0 2px #c81e25; }
 .rrhh-cal-legend .ley.dom { background: #f1f1f3; }
 .rrhh-cal-legend .ley.fer { background: #fde8e8; }
+.rrhh-cal-legend .ley.on.cumple { background: #fef3c7; border-color: #f2d27a; font-size: 10px; }
+.rrhh-cumple-libre { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--color-border-light); border-radius: var(--radius-md); background: var(--color-bg-soft); }
+.rrhh-cumple-libre p { margin: 0; }
+.rrhh-cumple-libre-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.rrhh-cumple-libre-top select { width: auto; min-width: 90px; }
+.rrhh-cumple-libre-edit { display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap; }
+.rrhh-cumple-libre-edit label { flex: 1 1 160px; min-width: 0; }
 .rrhh-cal-detalle { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--color-bg-soft); }
 .rrhh-cal-detalle i { width: 10px; height: 10px; border-radius: 3px; }
 .rrhh-colores { margin: 4px 0 12px; padding: 10px 12px; border: 1px solid var(--color-border-light); border-radius: var(--radius-md); }
@@ -6286,8 +6306,8 @@ main small { font-size: max(12px, 0.8em); }
 @media (max-width: 760px) { .version-toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } }
 
 /* 07/12: MAS TIN → Pedidos y Facturas 0003 (src/MastinPedidos.jsx). */
-.mastin-mod { display: grid; gap: 14px; }
-.mtp { display: grid; gap: 12px; }
+.mastin-mod { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.mtp { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .mtp-form { display: grid; gap: 12px; max-width: 720px; }
 .mtp-form label { display: grid; gap: 4px; }
 .mtp-form-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -6332,3 +6352,44 @@ main small { font-size: max(12px, 0.8em); }
 select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 .mtp-items { grid-template-columns: minmax(0, 1fr); }
 .matrix-controls label { min-width: 0; max-width: 100%; }
+/* 9/12: armar remito y LP desde las facturas 0003. */
+.mtd { display: grid; gap: 10px; min-width: 0; }
+.mtd-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mtd-head h3, .mtd-armado h4 { margin: 0; }
+.mtd-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 360px; overflow-y: auto; }
+.mtd-fila { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--color-border); border-radius: 10px; cursor: pointer; }
+.mtd-fila input { margin-top: 3px; flex-shrink: 0; width: 20px; height: 20px; }
+.mtd-fila > span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.mtd-armado { display: grid; gap: 10px; padding-top: 10px; border-top: 1px solid var(--color-border); min-width: 0; }
+.mtd-armado label { display: grid; gap: 4px; }
+.mtd-armado label > input { width: 100%; min-width: 0; box-sizing: border-box; }
+.mtd-cais { display: grid; gap: 10px; }
+.mtd-cai { padding: 10px; border: 1px dashed var(--color-border); border-radius: 10px; display: grid; gap: 6px; min-width: 0; }
+.mtd-cai p { margin: 0; }
+.mtd-cai-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.mtd-cai-form label { display: grid; gap: 4px; flex: 1 1 180px; min-width: 0; }
+.mtd-cai-form input { width: 100%; min-width: 0; box-sizing: border-box; }
+/* 9/12: pedido por tambores; nada se sale de la pantalla en el celular (Felipe lo vio a 390 px). */
+.mtp-form { min-width: 0; }
+.mtp-form label > select, .mtp-form label > input:not([type="radio"]):not([type="checkbox"]) { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.mtp-ayuda { margin: 0; }
+.mtp-sugeridos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.mtp-sug { display: grid; gap: 2px; justify-items: start; text-align: left; min-height: 52px; padding: 8px 12px; min-width: 0; }
+.mtp-sug span { font-weight: 600; overflow-wrap: anywhere; }
+.mtp-sug small { color: var(--color-text-gray); font-size: var(--fs-sm); }
+.mtp-item > .mtp-contador { display: inline-flex; }
+.mtp-contador button { display: inline-flex; align-items: center; justify-content: center; }
+.mtp-item-txt { flex: 1 1 150px; }
+.mtp-item-txt { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.mtp-item { flex-wrap: wrap; border-top: 1px solid var(--color-border); padding-top: 8px; }
+.mtp-otro { margin-top: 4px; }
+.mtp-equivale { margin: 0 0 4px; font-weight: 600; }
+.mtp-falta { margin: 0; padding: 8px 12px; border-radius: 10px; background: #fff4e0; color: #8a5300; font-size: var(--fs-sm); }
+.mtp-espera { margin: 0; color: #8a5300; }
+.mtp-estado.e-devuelto { background: #e8effc; color: #1d4ed8; }
+.mtp-filtros { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.mtp-filtros .segmented button { white-space: nowrap; flex: 0 0 auto; }
+@media (max-width: 520px) {
+  .mtp-sugeridos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mtp-item { justify-content: space-between; }
+}

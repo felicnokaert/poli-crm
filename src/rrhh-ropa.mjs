@@ -194,7 +194,8 @@ small { color: #555; }
 </body></html>`;
 }
 
-/** Cumpleaños de los próximos `dias` días (incluye hoy), ordenados. legajos con fecha_nacimiento AAAA-MM-DD. */
+/** Cumpleaños de los próximos `dias` días (incluye hoy), ordenados. legajos con fecha_nacimiento AAAA-MM-DD.
+ * 9/12: la lista de cumpleaños trae solo día y mes; se guardan con año 1900 = «año desconocido» (cumple null). */
 export function proximosCumples(legajos = [], hoy = '', dias = 30) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(hoy)) return [];
   const base = Date.parse(`${hoy}T12:00:00Z`);
@@ -203,6 +204,6 @@ export function proximosCumples(legajos = [], hoy = '', dias = 30) {
     let y = Number(hoy.slice(0, 4));
     let t = Date.parse(`${y}-${m}-${d}T12:00:00Z`);
     if (t < base) { y += 1; t = Date.parse(`${y}-${m}-${d}T12:00:00Z`); }
-    return { id: l.id, nombre: l.nombre, fecha: `${d}/${m}`, faltan: Math.round((t - base) / 86400000), cumple: y - Number(l.fecha_nacimiento.slice(0, 4)) };
+    return { id: l.id, nombre: l.nombre, fecha: `${d}/${m}`, faltan: Math.round((t - base) / 86400000), cumple: l.fecha_nacimiento.startsWith('1900-') ? null : y - Number(l.fecha_nacimiento.slice(0, 4)) };
   }).filter((c) => c.faltan <= dias).sort((a, b) => a.faltan - b.faltan);
 }

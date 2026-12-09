@@ -2,9 +2,10 @@
 // la RLS (public.recibos_puede()) decide quién puede. db = supabase.schema('recibos'). Siempre try/await (nunca .catch sobre el builder).
 import { conMisCajas } from './cajas-acceso.mjs';
 import {
-  DATE, arToday, arqueo, borrable, cajaDesde, estadosDeFiltro, movimientoAcreditacion, movimientoManual, paseEntreCajas, r2, repartirEntregaSercob, sumarDias, transicionCheque,
+  DATE, aperturaDeCaja, arToday, arqueo, borrable, ultimosCierres, cajaDesde, estadosDeFiltro, movimientoAcreditacion, movimientoManual, paseEntreCajas, r2, repartirEntregaSercob, sumarDias, transicionCheque,
 } from './cobros-logic.mjs';
-import { medioDePago } from './cheque-format.mjs';
+import { medioDePago, quienDelCheque } from './cheque-format.mjs';
+import { descartarPago, desconfirmarPago } from './recibos-bandeja.mjs';
 import { esCajaMostrador } from './cierre-mostrador.mjs';
 import { diasDelRango } from './planilla-cajas.mjs';
 
@@ -31,14 +32,14 @@ export async function catalogosCobros(db) {
 
 /** TC BNA guardados (recibos.tipo_cambio) en un rango, para buscar el del día o el último anterior. */
 export async function tiposDeCambio(db, desde, hasta) {
-  const { data, error } = await db.from('tipo_cambio').select('fecha,venta').gte('fecha', sumarDias(desde, -10)).lte('fecha', hasta).order('fecha');
+  const { data, error } = await db.from('tipo_cambio').select('fecha,venta').eq('fuente', 'BNA_BILLETE').gte('fecha', sumarDias(desde, -10)).lte('fecha', hasta).order('fecha');
   fail(error);
   return (data || []).map((x) => ({ fecha: x.fecha, venta: Number(x.venta) }));
 }
 
 // ─────────────────────────── Cobranzas ───────────────────────────
 
-const PAGO_COBRANZA = 'id,estado,tipo,fecha_operacion,importe,moneda,importe_ars,tc_aplicado,referencia,cliente_id,cliente_texto,unidad_id,punto_venta_id,orden_pago_id,cobranza_id,cuenta_destino_id,extraccion_json,comprobantes_cb,cliente:clientes(id,razon_social,cuit,emails,telefonos),unidad:unidades_negocio!pagos_unidad_id_fkey(id,codigo,nombre,tipo),cuenta:cuentas_bancarias(banco,alias,dueno:unidades_negocio!cuentas_bancarias_unidad_id_fkey(codigo,tipo)),cheques(nro,es_electronico)';
+const PAGO_COBRANZA = 'id,estado,tipo,fecha_operacion,importe,moneda,importe_ars,tc_aplicado,referencia,cliente_id,cliente_texto,unidad_id,punto_venta_id,orden_pago_id,cobranza_id,cuenta_destino_id,extraccion_json,comprobantes_cb,cliente:clientes(id,razon_social,cuit,emails,telefonos),unidad:unidades_negocio!pagos_unidad_id_fkey(id,codigo,nombre,tipo),cuenta:cuentas_bancarias(banco,alias,dueno:unidades_negocio!cuentas_bancarias_unidad_id_fkey(codigo,tipo)),cheques(nro,es_electronico,fecha_pago,librador_nombre)';
 
 /** Pagos confirmados sin recibo (los que hay que pasar a Contabilium), de empresas que emiten recibo. */
 export async function pagosParaCobranza(db) {
@@ -60,6 +61,12 @@ export async function datosCobranza(db, pagos) {
     primero.punto_venta_id ? db.from('puntos_venta').select('numero,nombre').eq('id', primero.punto_venta_id).limit(1) : Promise.resolve({ data: [] }),
   ]);
   fail(ret.error); fail(ch.error);
+  // 09/12: si el cliente tiene el arreglo «no se ajusta» (Diferencia de cambio → criterio 'pago'), el ajuste por TC
+  // arranca destildado. Sin la columna (migración sin aplicar) no pasa nada.
+  let criterio = '';
+  if (primero.cliente_id) {
+    try { const c = await db.from('clientes').select('criterio_cambio').eq('id', primero.cliente_id).maybeSingle(); if (!c.error) criterio = c.data?.criterio_cambio || ''; } catch { /* sin criterio */ }
+  }
   const retenciones = [...new Map((ret.data || []).map((x) => [x.id, x])).values()];
   const idCb = vinc.data?.[0]?.contabilium_id ? Number(vinc.data[0].contabilium_id) : null;
   let facturas = [];
@@ -78,7 +85,7 @@ export async function datosCobranza(db, pagos) {
   const ultima = fechas[fechas.length - 1] || arToday();
   let tc = null;
   try {
-    const { data } = await db.from('tipo_cambio').select('fecha,venta').lte('fecha', ultima).order('fecha', { ascending: false }).limit(1);
+    const { data } = await db.from('tipo_cambio').select('fecha,venta').eq('fuente', 'BNA_BILLETE').lte('fecha', ultima).order('fecha', { ascending: false }).limit(1);
     if (data?.[0]) tc = { fecha: data[0].fecha, venta: Number(data[0].venta) };
   } catch { /* sin TC guardado: se usa el de hoy */ }
   return {
@@ -86,7 +93,7 @@ export async function datosCobranza(db, pagos) {
     puntoVenta: pv.data?.[0] || null,
     facturas: facturas.filter((f) => !/^NC/i.test(f.tipo || '')),
     notasCredito: facturas.filter((f) => /^NC/i.test(f.tipo || '')),
-    saldadas, tc,
+    saldadas, tc, criterio,
   };
 }
 
@@ -114,12 +121,61 @@ export async function deshacerCobranza(db, cobranzaId, user) {
 }
 
 /**
+ * 09/12 (Felipe: «las cobranzas armadas no se pueden borrar, volver atrás ni editar»). Una cobranza que todavía NO tiene
+ * recibo vuelve a «Por revisar» (para editar cliente, empresa, importe o cheques): si estaba unificada, primero se separan
+ * los pagos. Lo que ya tiene recibo no pasa por acá: se anula en «Recibos emitidos» (el número queda guardado como
+ * anulado y no se vuelve a usar). Devuelve { ok, hechos, avisos }.
+ */
+export async function volverARevisar(db, pagos = [], user, por = '') {
+  const ids = pagos.map((p) => p.id).filter(Boolean);
+  if (!ids.length) return { ok: false, hechos: 0, avisos: ['No hay pagos para volver atrás.'] };
+  const conRecibo = await db.from('recibos').select('id,nro_recibo').in('pago_id', ids).neq('estado', 'anulado').limit(1);
+  fail(conRecibo.error);
+  if (conRecibo.data?.length) return { ok: false, hechos: 0, avisos: [`Ya tiene el recibo ${conRecibo.data[0].nro_recibo || '(sin número)'}: anulalo primero en «Recibos emitidos».`] };
+  const cobranzas = [...new Set(pagos.map((p) => p.cobranza_id).filter(Boolean))];
+  for (const id of cobranzas) await deshacerCobranza(db, id, user);
+  const avisos = [];
+  let hechos = 0;
+  for (const p of pagos) {
+    const r = await desconfirmarPago(db, { pago: { ...p, cobranza_id: null }, user, por });
+    if (r.ok) hechos += 1; else avisos.push(r.aviso);
+  }
+  return { ok: hechos === pagos.length, hechos, avisos };
+}
+
+/** Borra la cobranza: vuelve a «Por revisar» y se descarta (queda en «Ver descartados» para recuperarla), con el motivo. */
+export async function borrarCobros(db, pagos = [], user, { por = '', motivo = '' } = {}) {
+  const atras = await volverARevisar(db, pagos, user, por);
+  if (!atras.hechos) return atras;
+  const texto = `Borrado desde Cobranzas${String(motivo).trim() ? `: ${String(motivo).trim()}` : ''}`.slice(0, 300);
+  const avisos = [...atras.avisos];
+  let hechos = 0;
+  for (const p of pagos) {
+    const r = await descartarPago(db, { pago: p, user, por, motivo: texto });
+    if (r.ok) { hechos += 1; await auditar(db, user, 'pagos', p.id, 'borrar_desde_cobranzas', { por: por || null, motivo: String(motivo).trim() || null }); } else avisos.push(r.aviso);
+  }
+  return { ok: hechos === pagos.length, hechos, avisos };
+}
+
+/** Corrige el número de un recibo ya registrado (se tipeó mal). Queda en auditoría el número anterior. */
+export async function corregirNumeroRecibo(db, recibo, nro, user) {
+  const numero = String(nro || '').trim().slice(0, 40);
+  if (!numero) return { ok: false, aviso: 'Escribí el número.' };
+  if (numero === recibo.nro_recibo) return { ok: true };
+  const otro = await db.from('recibos').select('id').eq('nro_recibo', numero).eq('unidad_id', recibo.unidad_id || recibo.unidad?.id || null).neq('estado', 'anulado').neq('id', recibo.id).limit(1);
+  if (!otro.error && otro.data?.length) return { ok: false, aviso: `Ya hay otro recibo con el número ${numero}.` };
+  fail((await db.from('recibos').update({ nro_recibo: numero }).eq('id', recibo.id)).error);
+  await auditar(db, user, 'recibos', recibo.id, 'corregir_numero', { antes: recibo.nro_recibo || '', ahora: numero });
+  return { ok: true };
+}
+
+/**
  * Se cargó a mano en Contabilium: queda el recibo con su número y los pagos pasan a «recibo emitido».
  * Freno anti doble recibo: si alguno de esos pagos ya tiene un recibo, no se crea otro.
  * 05/12 (testeo): si el recibo se guardó pero falló el paso siguiente (los pagos siguen «confirmado»), el reintento
  * COMPLETA lo que faltó con el recibo que ya existe, en vez de quedar trabado en «ya tiene recibo».
  */
-export async function marcarReciboEmitido(db, { pagos, cobranzaId = null, nro, importe, tipoCambio = null, user }) {
+export async function marcarReciboEmitido(db, { pagos, cobranzaId = null, nro, importe, tipoCambio = null, ajusteTc = null, user }) {
   const numero = String(nro || '').trim();
   if (!numero) return { ok: false, aviso: 'Escribí el número de recibo que dio Contabilium.' };
   const ids = pagos.map((p) => p.id);
@@ -141,7 +197,7 @@ export async function marcarReciboEmitido(db, { pagos, cobranzaId = null, nro, i
   }
   fail(error);
   await pasarAReciboEmitido(db, ids, cobranzaId);
-  await auditar(db, user, 'recibos', data.id, 'recibo_emitido_a_mano', { nro: numero, pagos: ids });
+  await auditar(db, user, 'recibos', data.id, 'recibo_emitido_a_mano', { nro: numero, pagos: ids, ...(ajusteTc ? { ajuste_tc: ajusteTc } : {}) });
   return { ok: true, reciboId: data.id };
 }
 
@@ -183,7 +239,7 @@ export async function chequesDeRecibo(db, recibo) {
 }
 
 export async function listarRecibos(db, { page = 1, pageSize = 20, q = '' } = {}) {
-  let query = db.from('recibos').select('id,pago_id,cobranza_id,estado,importe,moneda,tipo_cambio,nro_recibo,recibo_pdf_path,cuenta_corriente_pdf_path,emitido_at,created_at,cliente:clientes(id,razon_social,cuit,emails,telefonos),unidad:unidades_negocio(codigo,nombre),envios(id,canal,destino,estado,created_at,error_detalle)', { count: 'exact' })
+  let query = db.from('recibos').select('id,pago_id,cobranza_id,unidad_id,estado,importe,moneda,tipo_cambio,nro_recibo,recibo_pdf_path,cuenta_corriente_pdf_path,emitido_at,created_at,cliente:clientes(id,razon_social,cuit,emails,telefonos),unidad:unidades_negocio(codigo,nombre),envios(id,canal,destino,estado,created_at,error_detalle)', { count: 'exact' })
     .order('created_at', { ascending: false }).range((page - 1) * pageSize, page * pageSize - 1);
   const texto = String(q || '').trim();
   if (texto) query = query.ilike('nro_recibo', `%${texto.replace(/[%_\\]/g, (m) => `\\${m}`)}%`);
@@ -265,7 +321,8 @@ export async function moverCheque(db, { cheque, accion, fecha, cajaId = '', endo
   let aviso = '';
   if (accion === 'acreditar') {
     const caja = cajas.find((c) => c.id === (t.cambios.caja_deposito_id || cheque.caja_deposito_id));
-    const cliente = cheque.pago?.cliente?.razon_social || cheque.pago?.cliente_texto || 'cliente';
+    const quien = quienDelCheque(cheque.pago, cheque.librador_nombre);
+    const cliente = quien.cliente || quien.librador || 'cliente';
     const m = movimientoAcreditacion({ cheque, caja, cliente, fecha, userId: user?.id || null });
     if (m.mov) fail((await db.from('movimientos_caja').insert(m.mov)).error);
     aviso = m.aviso || '';
@@ -376,7 +433,43 @@ export async function datosCierre(db, fecha) {
   // 07/12: sin la migración 20261207_cierre_billetes la columna no existe: se lee como antes (sin el detalle de billetes).
   if (faltaMigracion(cierres.error)) cierres = await db.from('cierres_caja').select(CAMPOS).eq('fecha', fecha);
   fail(cierres.error);
-  return { saldos: (saldos.data || []).map((s) => ({ ...s, apertura: Number(s.apertura), entradas: Number(s.entradas), salidas: Number(s.salidas), cierre: Number(s.cierre) })), cierres: cierres.data || [] };
+  // 09/12: el último cierre ANTES de ese día (la caja abre con lo que se contó ahí) y la apertura registrada ese día.
+  const [antes, aperturas] = await Promise.all([
+    db.from('cierres_caja').select('caja_id,fecha,saldo_contado').lt('fecha', fecha).gte('fecha', sumarDias(fecha, -60)).order('fecha', { ascending: false }).limit(500),
+    leerAperturas(db, fecha),
+  ]);
+  return {
+    saldos: (saldos.data || []).map((s) => ({ ...s, apertura: Number(s.apertura), entradas: Number(s.entradas), salidas: Number(s.salidas), cierre: Number(s.cierre) })),
+    cierres: cierres.data || [],
+    anteriores: antes.error ? new Map() : ultimosCierres(antes.data || []),
+    aperturas: aperturas.filas, sinAperturas: aperturas.sinTabla,
+  };
+}
+
+// 09/12: aperturas de caja (recibos.aperturas_caja, migración 20261209_aperturas_caja.sql). Sin la tabla se calcula igual
+// y se avisa que no quedó guardada.
+async function leerAperturas(db, fecha) {
+  try {
+    const { data, error } = await db.from('aperturas_caja').select('id,caja_id,fecha,contado,cierre_anterior,diferencia,billetes,nota,abierta_por,created_at').eq('fecha', fecha);
+    if (error) return { filas: new Map(), sinTabla: faltaMigracion(error) };
+    return { filas: new Map((data || []).map((a) => [a.caja_id, a])), sinTabla: false };
+  } catch { return { filas: new Map(), sinTabla: false }; }
+}
+
+/** Registra la apertura del día (lo contado al abrir contra el cierre anterior). Una por caja y día (la segunda la reemplaza). */
+export async function abrirCaja(db, { caja, fecha, contado, cierreAnterior = null, aperturaSistema = null, billetes = null, nota = '' }, user) {
+  if (!DATE.test(fecha || '')) return { ok: false, aviso: 'La fecha no es válida.' };
+  const a = aperturaDeCaja({ cierreAnterior, aperturaSistema, contado });
+  if (a.contado === null) return { ok: false, aviso: 'Escribí cuánto hay en la caja al abrir.' };
+  const fila = {
+    caja_id: caja.id, fecha, contado: a.contado, cierre_anterior: a.base, cierre_anterior_fecha: a.desde || null,
+    diferencia: a.diferenciaConteo ?? 0, billetes: billetes || null, nota: String(nota || '').trim().slice(0, 300) || null,
+    abierta_por: user?.id || null, abierta_por_nombre: String(user?.user_metadata?.full_name || user?.email || '').slice(0, 120) || null,
+  };
+  const res = await db.from('aperturas_caja').upsert(fila, { onConflict: 'caja_id,fecha' });
+  if (res.error && faltaMigracion(res.error)) return { ok: true, sinTabla: true, ...a };
+  fail(res.error);
+  return { ok: true, ...a };
 }
 
 /** Cierra el día de una caja (el saldo del sistema se vuelve a calcular acá) y, si se pide, ajusta la diferencia. */
@@ -508,7 +601,7 @@ export async function deshacerPagoSercob(db, pago, user) {
 
 /** Cheques y e-cheqs de los últimos días con su cliente (para calcular la diferencia). Lee el criterio si la migración está. */
 export async function chequesParaCambio(db, { desde, hasta }) {
-  const sel = (extra) => db.from('cheques').select(`id,nro,banco,es_electronico,importe,fecha_emision,fecha_pago,estado,estado_fecha,pago:pagos!inner(id,tipo,estado,fecha_operacion,tc_aplicado,unidad_id,cliente_id,cliente_texto,cliente:clientes(id,razon_social,cuit${extra}),unidad:unidades_negocio!pagos_unidad_id_fkey(codigo))`)
+  const sel = (extra) => db.from('cheques').select(`id,nro,banco,es_electronico,importe,fecha_emision,fecha_pago,estado,estado_fecha,librador_nombre,pago:pagos!inner(id,tipo,estado,fecha_operacion,tc_aplicado,unidad_id,cliente_id,cliente_texto,cliente:clientes(id,razon_social,cuit${extra}),unidad:unidades_negocio!pagos_unidad_id_fkey(codigo))`)
     .neq('pago.estado', 'descartado').gte('fecha_pago', desde).lte('fecha_pago', hasta).order('fecha_pago', { ascending: false }).limit(300);
   let res = await sel(',criterio_cambio,tolerancia_usd');
   let sinMigracion = false;

@@ -1,52 +1,24 @@
-// 9/12 (Felipe): MAS TIN → «Remitos y MAS TIN» → «Armar remito y LP». Se eligen las facturas 0003 de Nicolás y la app
-// arma el remito (1 a 3 comprobantes del mismo cliente) o la cuenta de venta y líquido producto (1 a 5 clientes) con el
-// próximo número del talonario y el CAI de la imprenta abajo (archivo + vencimiento, se sube una vez). Reemplaza copiar
-// la factura a mano a las planillas «Remitos 1101-1600» y «LP 1101-1350». Nunca escribe en Contabilium.
+// 9/12 (Felipe): remito y «cuenta de venta y líquido producto» (LP) de MAS TIN armados en la app.
+// - Remito: UNO por pedido de MAS TIN (es para el despacho), con la factura 0003 si ya está; las facturas 0003 que no
+//   salieron de un pedido de la app también tienen su remito (una factura = un remito).
+// - LP: Nicolás (o un comercial/administrador) elige de 1 a 5 clientes con facturas 0003 sin LP y la ve con el control
+//   OK/DIF contra la factura, igual que la planilla de Juan Manuel.
+// Los dos formularios vienen IMPRESOS por la imprenta: el PDF por defecto lleva solo los datos para imprimir encima
+// («Hoja completa» para mandar por mail). El CAI ya no se sube como imagen: es un dato del talonario (Talonarios).
+// Nunca escribe en Contabilium.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { adminFetch } from "./admin-api.mjs";
 import { MASTIN_BUCKET } from "./mastin-remitos.mjs";
-import { LP_MAX_CLIENTES, REMITO_MAX_FACTURAS, RENDICION, caiVigente, lpDesdeFacturas, remitoDesdeFacturas, renglonesFactura, siguienteNumero } from "./mastin-docs.mjs";
+import { loadDivisas } from "./mastin-dolar.js";
+import { LP_MAX_CLIENTES, armarLp, estadoTalonario, facturasSinLp, listaRendicion, numeroFueraDeRango, pendientesDeRemito, remitoDesdeFacturas, remitoDesdePedido, renglonesFactura, siguienteNumero, talonarioDe, textoSistemas } from "./mastin-docs.mjs";
+import { fichaContabilium, insertarRemito, loadFacturasConItems, loadPedidos, loadRemitosHechos } from "./mastin-pedidos-data.js";
 
 const fechaCorta = (iso) => { const d = String(iso || "").slice(0, 10); return d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : ""; };
 const hoyAR = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
 const kg = (n) => `${Number(n || 0).toLocaleString("es-AR")} kg`;
-
-async function cargarDatos(supabase) {
-  const desde = new Date(Date.now() - 45 * 86400000).toISOString().slice(0, 10);
-  const { data: comps, error } = await supabase.from("contabilium_comprobantes").select("company,id,tipo,numero,fecha,cliente,cliente_id,neto,total,tc")
-    .eq("company", "POLIOCHO").like("numero", "0003-%").like("tipo", "FC%").gte("fecha", desde).order("fecha", { ascending: false }).limit(200);
-  if (error) throw error;
-  const facturas = comps || [];
-  const ids = facturas.map((f) => f.id);
-  const items = new Map();
-  for (let i = 0; i < ids.length; i += 100) {
-    const { data } = await supabase.from("contabilium_items").select("comprobante_id,codigo,nombre,cantidad,neto,signo").eq("company", "POLIOCHO").in("comprobante_id", ids.slice(i, i + 100));
-    for (const it of data || []) { if (!items.has(it.comprobante_id)) items.set(it.comprobante_id, []); items.get(it.comprobante_id).push(it); }
-  }
-  const [{ data: pedidos }, { data: hechos }, { data: estado }] = await Promise.all([
-    supabase.from("mastin_pedidos").select("factura_id,expreso,entrega").not("factura_id", "is", null).limit(500),
-    supabase.from("mastin_remitos").select("numero,sistemas").limit(500),
-    supabase.from("crm_system_status").select("detail").eq("key", "mastin-docs").maybeSingle(),
-  ]);
-  const transporte = new Map((pedidos || []).map((p) => [p.factura_id, p.entrega === "retira" ? "Retira el cliente" : p.expreso || ""]));
-  // Facturas que ya tienen remito armado acá (el texto del remito guarda la factura).
-  const conRemito = new Set();
-  for (const r of hechos || []) for (const m of String(r.sistemas || "").matchAll(/0003-\d{8}/g)) conRemito.add(m[0]);
-  return { facturas: facturas.map((f) => ({ ...f, items: items.get(f.id) || [], transporte: transporte.get(f.id) || "", conRemito: conRemito.has(f.numero) })), docs: estado?.detail || {} };
-}
-
-async function fichaCliente(supabase, f) {
-  if (!f?.cliente_id) return {};
-  const { data } = await supabase.from("contabilium_clientes").select("cuit,ciudad,provincia,telefono,raw,razon_social").eq("company", "POLIOCHO").eq("id", f.cliente_id).maybeSingle();
-  return data || {};
-}
-
-async function bytesDe(supabase, path) {
-  if (!path) return null;
-  const { data, error } = await supabase.storage.from(MASTIN_BUCKET).download(path);
-  if (error || !data) return null;
-  return new Uint8Array(await data.arrayBuffer());
-}
+const usd = (n) => (n == null ? "—" : `US$ ${Number(n).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+const pesos = (n) => (n == null ? "—" : `$ ${Number(n).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
+const MODOS = [["preimpreso", "Para imprimir sobre el talonario"], ["completo", "Hoja completa (para mandar por mail)"]];
 
 async function guardarDocs(body) {
   const response = await adminFetch({ action: "mastin", op: "docs-guardar", ...body });
@@ -55,185 +27,374 @@ async function guardarDocs(body) {
   return data.docs;
 }
 
-function CaiCarga({ supabase, tipo, cai, onListo }) {
-  const [file, setFile] = useState(null);
-  const [vence, setVence] = useState("");
+function descargarBytes(bytes, nombre) {
+  const blob = new Blob([bytes], { type: "application/pdf" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = nombre.replace(/[\\/:*?"<>|]+/g, " "); a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+async function logoBytes() {
+  try { const r = await fetch("/poliplast-logo.png"); return r.ok ? { bytes: new Uint8Array(await r.arrayBuffer()), type: "png" } : null; } catch { return null; }
+}
+
+/** Aviso arriba de MAS TIN cuando el talonario o el CAI de remitos o LP está por terminarse o vencer. */
+export function TalonarioAviso({ docs = {} }) {
+  const hoy = hoyAR();
+  const avisos = ["remito", "lp"].map((tipo) => estadoTalonario(talonarioDe(docs, tipo), hoy)).filter((e) => e.nivel !== "ok");
+  if (!avisos.length) return null;
+  const grave = avisos.some((e) => e.nivel === "alta" || e.nivel === "vencido");
+  return <p className={grave ? "mtp-dif mtd-aviso" : "mtp-falta mtd-aviso"} role="status">{avisos.map((e) => e.texto).join(" ")}</p>;
+}
+
+/** Datos del talonario impreso (CAI, vencimiento, rango, último número y ajuste de impresión). Editan administradores. */
+export function Talonarios({ docs = {}, esAdmin = false, onCambio }) {
+  const [abierto, setAbierto] = useState(false);
+  return (
+    <details className="mtd-talonarios" open={abierto} onToggle={(e) => setAbierto(e.currentTarget.open)}>
+      <summary>Talonarios y CAI</summary>
+      <div className="mtd-cais">
+        {["remito", "lp"].map((tipo) => <TalonarioForm key={tipo} tipo={tipo} docs={docs} esAdmin={esAdmin} onCambio={onCambio} />)}
+      </div>
+    </details>
+  );
+}
+
+function TalonarioForm({ tipo, docs, esAdmin, onCambio }) {
+  const t = talonarioDe(docs, tipo);
+  const [form, setForm] = useState(() => ({ cai: t.cai, vence: t.vence, desde: t.desde, hasta: t.hasta, impreso: t.impreso || "", ultimo: t.ultimo || "", x: t.ajuste.x, y: t.ajuste.y }));
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
-  const estado = caiVigente(cai, hoyAR());
-  const subir = async () => {
-    if (!file) { setMsg("Elegí el archivo del CAI (foto o PDF del pie)."); return; }
-    if (!/^(image\/(png|jpeg)|application\/pdf)$/.test(file.type)) { setMsg("Tiene que ser PNG, JPG o PDF."); return; }
-    if (!vence) { setMsg("Poné la fecha de vencimiento del CAI."); return; }
+  const estado = estadoTalonario(t, hoyAR());
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const guardar = async () => {
     setBusy(true); setMsg("");
     try {
-      const ext = file.type === "application/pdf" ? "pdf" : file.type === "image/png" ? "png" : "jpg";
-      const path = `cai/${tipo}-${Date.now()}.${ext}`;
-      const { error } = await supabase.storage.from(MASTIN_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
-      if (error) throw new Error(`No se pudo subir: ${error.message}`);
-      onListo(await guardarDocs({ tipo, cai: { path, vence, nombre: file.name } }));
-      setFile(null); setMsg("CAI guardado.");
+      onCambio?.(await guardarDocs({ tipo, talonario: { cai: form.cai, vence: form.vence, desde: form.desde, hasta: form.hasta, impreso: form.impreso, ultimo: form.ultimo, ajuste: { x: Number(form.x) || 0, y: Number(form.y) || 0 } } }));
+      setMsg("Guardado.");
     } catch (failure) { setMsg(failure.message); } finally { setBusy(false); }
   };
+  const titulo = tipo === "lp" ? "Cuenta de venta y líquido producto (LP · A cód. 60)" : "Remitos (R cód. 91)";
   return (
     <div className="mtd-cai">
-      <p className="small"><strong>CAI de {tipo === "lp" ? "la LP" : "los remitos"}:</strong> {cai?.vence ? `${cai.nombre || "cargado"} · vence el ${fechaCorta(cai.vence)}/${cai.vence.slice(0, 4)}` : "sin cargar"}{estado.motivo ? ` · ${estado.motivo}` : ""}</p>
-      <div className="mtd-cai-form">
-        <label>Archivo (foto o PDF del pie)<input type="file" accept="image/png,image/jpeg,application/pdf" onChange={(e) => setFile(e.target.files?.[0] || null)} /></label>
-        <label>Vence<input type="date" value={vence} onChange={(e) => setVence(e.target.value)} /></label>
-        <button type="button" className="secondary" onClick={subir} disabled={busy}>{busy ? "Subiendo…" : cai?.vence ? "Reemplazar CAI" : "Guardar CAI"}</button>
-      </div>
+      <p className="small"><strong>{titulo}</strong></p>
+      <p className="muted small">CAI {t.cai || "—"} · vence {t.vence ? `${t.vence.slice(8, 10)}/${t.vence.slice(5, 7)}/${t.vence.slice(0, 4)}` : "—"} · del {t.desde} al {t.hasta} · último usado {t.ultimo || "sin cargar"}{estado.quedan != null ? ` · quedan ${estado.quedan}` : ""}</p>
+      {estado.texto && <p className={estado.nivel === "media" ? "mtp-falta small" : "mtp-dif small"}>{estado.texto}</p>}
+      {esAdmin ? (
+        <div className="mtd-cai-form">
+          <label>CAI<input inputMode="numeric" value={form.cai} onChange={set("cai")} maxLength={14} /></label>
+          <label>Vence<input type="date" value={form.vence} onChange={set("vence")} /></label>
+          <label>Desde<input value={form.desde} onChange={set("desde")} placeholder="0002-00001101" /></label>
+          <label>Hasta<input value={form.hasta} onChange={set("hasta")} placeholder="0002-00001600" /></label>
+          <label>Último número usado<input value={form.ultimo} onChange={set("ultimo")} placeholder="0002-00001460" /></label>
+          <label>Fecha de impresión<input value={form.impreso} onChange={set("impreso")} placeholder="07/2026" /></label>
+          <label>Correr a la derecha (mm)<input type="number" step="0.5" value={form.x} onChange={set("x")} /></label>
+          <label>Correr hacia abajo (mm)<input type="number" step="0.5" value={form.y} onChange={set("y")} /></label>
+          <button type="button" className="secondary" onClick={guardar} disabled={busy}>{busy ? "Guardando…" : "Guardar talonario"}</button>
+        </div>
+      ) : <p className="muted small">Los datos del talonario los cambia un administrador.</p>}
       {msg && <p className="muted small" role="status">{msg}</p>}
     </div>
   );
 }
 
-export default function MastinDocs({ supabase, onRemitoGuardado }) {
+function ModoPdf({ value, onChange, name }) {
+  return (
+    <fieldset className="mtd-modo">
+      <legend>PDF</legend>
+      {MODOS.map(([id, label]) => <label key={id} className="mtp-check"><input type="radio" name={name} checked={value === id} onChange={() => onChange(id)} /> {label}</label>)}
+    </fieldset>
+  );
+}
+
+// ── Remitos: uno por pedido ─────────────────────────────────────────────────────────────────────────────────────────
+
+export default function MastinRemitosArmar({ supabase, docs = {}, onCambio, onRemitoGuardado }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
-  const [elegidas, setElegidas] = useState([]);
-  const [armado, setArmado] = useState(null); // { tipo, numero, fecha, transporte, facturas, cliente }
+  const [armado, setArmado] = useState(null); // { item, cliente, numero, fecha, transporte }
+  const [modo, setModo] = useState("preimpreso");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
-  const [verCai, setVerCai] = useState(false);
-  const [soloSinRemito, setSoloSinRemito] = useState(true);
   const cargar = useCallback(async () => {
-    try { setData(await cargarDatos(supabase)); setError(""); } catch (failure) { setError(failure.message || "No se pudo leer."); setData({ facturas: [], docs: {} }); }
+    try {
+      const [pedidos, facturas, remitos] = await Promise.all([loadPedidos(supabase).catch(() => []), loadFacturasConItems(supabase), loadRemitosHechos(supabase)]);
+      setData({ pendientes: pendientesDeRemito(pedidos, facturas, remitos) }); setError("");
+    } catch (failure) { setError(failure.message || "No se pudo leer."); setData({ pendientes: [] }); }
   }, [supabase]);
   useEffect(() => { cargar(); }, [cargar]);
-  const docs = data?.docs || {};
-  const facturas = data?.facturas || [];
-  const lista = soloSinRemito ? facturas.filter((f) => !f.conRemito || elegidas.includes(f.id)) : facturas;
-  const sel = facturas.filter((f) => elegidas.includes(f.id));
-  const clientesSel = new Set(sel.map((f) => f.cliente));
-  const toggle = (id) => setElegidas((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
-  const precios = { ...RENDICION, ...(docs.lp?.precios || {}) };
+  const talonario = talonarioDe(docs, "remito");
 
-  const armar = async (tipo) => {
+  const armar = async (item) => {
     setMsg("");
-    const fichas = await Promise.all(sel.map((f) => fichaCliente(supabase, f)));
-    const facturasConCuit = sel.map((f, i) => ({ ...f, cuit: fichas[i]?.cuit || "" }));
-    setArmado({ tipo, numero: siguienteNumero(docs[tipo]?.ultimo || ""), fecha: hoyAR(), transporte: sel.find((f) => f.transporte)?.transporte || "", facturas: facturasConCuit, cliente: fichas[0] || {} });
+    const cliente = await fichaContabilium(supabase, { ficha: item.pedido?.cliente_ficha || "", clienteId: item.factura?.cliente_id });
+    const p = item.pedido;
+    setArmado({ item, cliente, numero: siguienteNumero(talonario.ultimo) || talonario.desde, fecha: hoyAR(), transporte: p ? (p.entrega === "retira" ? "Retira el cliente" : p.expreso || "") : "" });
   };
   const resultado = useMemo(() => {
     if (!armado) return null;
-    return armado.tipo === "remito"
-      ? remitoDesdeFacturas(armado.facturas, armado.cliente, { numero: armado.numero, fecha: armado.fecha, transporte: armado.transporte })
-      : lpDesdeFacturas(armado.facturas, { numero: armado.numero, fecha: armado.fecha, precios });
-  }, [armado, precios]);
+    const { item } = armado;
+    const op = { numero: armado.numero, fecha: armado.fecha, transporte: armado.transporte };
+    return item.pedido ? remitoDesdePedido(item.pedido, item.factura, armado.cliente, op) : remitoDesdeFacturas([item.factura], armado.cliente, op);
+  }, [armado]);
+  const avisoRango = armado ? numeroFueraDeRango(armado.numero, talonario) : "";
 
-  const pdfBytes = async () => {
-    const { remitoPdf, lpPdf } = await import("./mastin-docs-pdf.mjs");
-    const caiInfo = docs[armado.tipo]?.cai;
-    const [logoRes, caiBytes] = await Promise.all([fetch("/poliplast-logo.png").then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null), bytesDe(supabase, caiInfo?.path)]);
-    const opts = { logo: logoRes ? { bytes: new Uint8Array(logoRes), type: "png" } : null, cai: caiBytes ? { bytes: caiBytes, type: caiInfo.tipo } : null };
-    return armado.tipo === "remito" ? remitoPdf(resultado.doc, opts) : lpPdf(resultado.doc, opts);
+  const pdf = async () => {
+    const { remitoPdf } = await import("./mastin-docs-pdf.mjs");
+    return remitoPdf(resultado.doc, { talonario, modo, logo: modo === "completo" ? await logoBytes() : null });
   };
-  const nombreArchivo = () => `${armado.tipo === "remito" ? "Remito" : "LP"} ${armado.numero || "sin-numero"} ${(armado.facturas[0]?.cliente || "").slice(0, 40)}.pdf`.replace(/[\\/:*?"<>|]+/g, " ");
-  const descargar = async () => {
+  const nombre = () => `Remito ${armado.numero || "sin-numero"} ${(resultado.doc.razon || "").slice(0, 40)}.pdf`;
+  const verPdf = async () => {
     setBusy(true);
-    try {
-      const blob = new Blob([await pdfBytes()], { type: "application/pdf" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url; a.download = nombreArchivo(); a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
-    } catch (failure) { setMsg(failure.message || "No se pudo armar el PDF."); } finally { setBusy(false); }
+    try { descargarBytes(await pdf(), nombre()); } catch (failure) { setMsg(failure.message || "No se pudo armar el PDF."); } finally { setBusy(false); }
   };
   const guardar = async () => {
     if (!/^\d{4}-\d{8}$/.test(armado.numero)) { setMsg("Poné el número como 0002-00001461."); return; }
-    const caiOk = caiVigente(docs[armado.tipo]?.cai, armado.fecha);
-    if (!caiOk.ok && !window.confirm(`${caiOk.motivo} ¿Guardar igual?`)) return;
+    if (avisoRango && !window.confirm(`${avisoRango} ¿Guardar igual?`)) return;
+    const est = estadoTalonario(talonario, armado.fecha);
+    if (est.nivel === "vencido" && !window.confirm(`${est.texto} ¿Guardar igual?`)) return;
     setBusy(true); setMsg("");
     try {
-      const bytes = await pdfBytes();
-      const path = `generados/${armado.tipo}-${armado.numero}-${Date.now()}.pdf`;
+      const bytes = await pdf();
+      const path = `generados/remito-${armado.numero}-${Date.now()}.pdf`;
       const { error: upError } = await supabase.storage.from(MASTIN_BUCKET).upload(path, new Blob([bytes], { type: "application/pdf" }), { contentType: "application/pdf", upsert: false });
       if (upError) throw new Error(`No se pudo guardar el PDF: ${upError.message}`);
-      if (armado.tipo === "remito") {
-        const d = resultado.doc;
-        const sistemas = `${d.renglones.map((r) => `${r.cantidad} ${r.codigo}`).join("\n")}\nFactura ${d.factura}`;
-        const { error: dbError } = await supabase.from("mastin_remitos").insert({ numero: d.numero, fecha: armado.fecha, cliente: d.razon, localidad: d.ubicacion, transporte: d.transporte, sistemas: sistemas.slice(0, 600), pdf_path: path });
-        if (dbError) throw new Error(dbError.message);
-      }
-      const nuevos = await guardarDocs({ tipo: armado.tipo, numero: armado.numero });
-      setData((cur) => ({ ...cur, docs: nuevos }));
-      setMsg(armado.tipo === "remito" ? `Remito ${armado.numero} guardado: ya le aparece a Abigail.` : `LP ${armado.numero} guardada.`);
-      await descargar();
-      setArmado(null); setElegidas([]);
+      const d = resultado.doc;
+      await insertarRemito(supabase, { numero: d.numero, fecha: armado.fecha, cliente: d.razon, localidad: d.ubicacion, transporte: d.transporte, sistemas: textoSistemas(d), pdf_path: path, ...(armado.item.pedido ? { pedido_id: armado.item.pedido.id } : {}) });
+      onCambio?.(await guardarDocs({ tipo: "remito", numero: armado.numero }));
+      setMsg(`Remito ${armado.numero} guardado: ya le aparece a Abigail.`);
+      descargarBytes(bytes, nombre());
+      setArmado(null);
       onRemitoGuardado?.();
       cargar();
     } catch (failure) { setMsg(failure.message); } finally { setBusy(false); }
   };
 
-  if (!data) return <p className="muted">Cargando facturas 0003…</p>;
+  if (!data) return <p className="muted">Cargando pedidos y facturas 0003…</p>;
   return (
     <div className="panel mtd">
-      <div className="mtd-head">
-        <h3>Armar remito y LP</h3>
-        <button type="button" className="ghost" onClick={() => setVerCai((v) => !v)}>{verCai ? "Ocultar CAI" : "CAI de la imprenta"}</button>
-      </div>
-      <p className="muted small">Elegí las facturas 0003 de Nicolás. Remito: de 1 a {REMITO_MAX_FACTURAS} comprobantes del mismo cliente. LP: de 1 a {LP_MAX_CLIENTES} clientes. El número sigue solo y el CAI va abajo.</p>
-      {verCai && (
-        <div className="mtd-cais">
-          <CaiCarga supabase={supabase} tipo="remito" cai={docs.remito?.cai} onListo={(d) => setData((cur) => ({ ...cur, docs: d }))} />
-          <CaiCarga supabase={supabase} tipo="lp" cai={docs.lp?.cai} onListo={(d) => setData((cur) => ({ ...cur, docs: d }))} />
-        </div>
-      )}
+      <div className="mtd-head"><h3>Armar remito</h3></div>
+      <p className="muted small">Un remito por cada pedido de MAS TIN (es el que acompaña el despacho). Si el pedido ya tiene su factura 0003, los kilos y el VPS salen de la factura. Las facturas 0003 que no salieron de un pedido de la app también aparecen acá.</p>
       {error && <p className="form-notice small" role="alert">{error}</p>}
-      <label className="mtp-check"><input type="checkbox" checked={soloSinRemito} onChange={(e) => setSoloSinRemito(e.target.checked)} /> Ocultar las que ya tienen remito armado acá</label>
-      {lista.length ? (
+      {data.pendientes.length ? (
         <ul className="mtd-lista">
-          {lista.map((f) => {
-            const kgs = renglonesFactura(f.items).reduce((s, r) => s + r.cantidad, 0);
+          {data.pendientes.map((item) => {
+            const kgs = item.factura ? renglonesFactura(item.factura.items).reduce((s, r) => s + r.cantidad, 0) : (item.pedido?.renglones || []).reduce((s, r) => s + (Number(r.kg) || 0), 0);
             return (
-              <li key={f.id}>
-                <label className="mtd-fila">
-                  <input type="checkbox" checked={elegidas.includes(f.id)} onChange={() => toggle(f.id)} />
-                  <span><strong>{f.cliente}</strong><span className="muted small">{f.numero} · {fechaCorta(f.fecha)} · {kg(kgs)}{f.transporte ? ` · ${f.transporte}` : ""}{f.conRemito ? " · ya tiene remito" : ""}</span></span>
-                </label>
+              <li key={item.clave} className="mtd-fila mtd-fila-boton">
+                <span>
+                  <strong>{item.cliente}</strong>
+                  <span className="muted small">{[item.pedido ? `Pedido #${item.pedido.numero}` : "Sin pedido en la app", item.factura ? `${item.factura.numero}` : "todavía sin factura", fechaCorta(item.fecha), kg(kgs)].join(" · ")}</span>
+                </span>
+                <button type="button" className="secondary" onClick={() => armar(item)}>Armar remito</button>
               </li>
             );
           })}
         </ul>
-      ) : <p className="muted">No hay facturas 0003 de los últimos 45 días{soloSinRemito ? " sin remito" : ""}.</p>}
-      <div className="mtp-acciones">
-        <button type="button" className="primary" disabled={!sel.length || sel.length > REMITO_MAX_FACTURAS || clientesSel.size > 1} onClick={() => armar("remito")}>Armar remito{sel.length ? ` (${sel.length})` : ""}</button>
-        <button type="button" className="secondary" disabled={!sel.length || clientesSel.size > LP_MAX_CLIENTES} onClick={() => armar("lp")}>Armar LP{clientesSel.size ? ` (${clientesSel.size} cliente${clientesSel.size === 1 ? "" : "s"})` : ""}</button>
-      </div>
-      {sel.length > 0 && clientesSel.size > 1 && <p className="muted small">Para el remito elegí facturas de un solo cliente.</p>}
+      ) : <p className="muted">No hay pedidos ni facturas 0003 sin remito.</p>}
 
       {armado && resultado && (
         <div className="mtd-armado">
-          <h4>{armado.tipo === "remito" ? "Remito" : "Cuenta de venta y líquido producto"}</h4>
+          <h4>Remito {armado.item.pedido ? `del pedido #${armado.item.pedido.numero}` : `de la ${armado.item.factura.numero}`}</h4>
           <div className="mtp-dos">
             <label>Número<input value={armado.numero} onChange={(e) => setArmado((a) => ({ ...a, numero: e.target.value }))} placeholder="0002-00001461" /></label>
             <label>Fecha<input type="date" value={armado.fecha} onChange={(e) => setArmado((a) => ({ ...a, fecha: e.target.value }))} /></label>
           </div>
-          {armado.tipo === "remito" && <label>Transporte<input value={armado.transporte} onChange={(e) => setArmado((a) => ({ ...a, transporte: e.target.value }))} placeholder="Ej.: Conte / Andina" /></label>}
-          {armado.tipo === "remito" ? (
-            <div className="mtp-total">
-              <p className="small"><strong>{resultado.doc.razon}</strong> · CUIT {resultado.doc.cuit || "—"} · {resultado.doc.ubicacion || "sin localidad"}</p>
-              {resultado.doc.renglones.map((r) => <div key={r.codigo}><span>{r.descripcion} ({r.codigo})</span><strong>{kg(r.cantidad)}</strong></div>)}
-              <div className="mtp-total-fila"><span>VPS</span><strong>{resultado.doc.vps == null ? "—" : `$ ${resultado.doc.vps.toLocaleString("es-AR", { minimumFractionDigits: 2 })}`}</strong></div>
-            </div>
-          ) : (
-            <div className="mtp-total">
-              {resultado.doc.bloques.map((b) => <div key={b.factura}><span>{b.cliente} · {b.factura}</span><strong>Neto US$ {b.neto.toLocaleString("es-AR", { minimumFractionDigits: 2 })}</strong></div>)}
-              <div className="mtp-total-fila"><span>Comisión</span><strong>US$ {resultado.doc.totales.comision.usd.sub.toLocaleString("es-AR", { minimumFractionDigits: 2 })}</strong></div>
-              <div className="mtp-total-fila"><span>Ventas netas a MAS-TIN (con IVA)</span><strong>US$ {resultado.doc.totales.neto.usd.total.toLocaleString("es-AR", { minimumFractionDigits: 2 })}</strong></div>
-            </div>
-          )}
-          {resultado.avisos.length > 0 && <p className="mtp-falta" role="status">{resultado.avisos.join(" ")}</p>}
-          {!caiVigente(docs[armado.tipo]?.cai, armado.fecha).ok && <p className="mtp-falta">{caiVigente(docs[armado.tipo]?.cai, armado.fecha).motivo} Cargalo en «CAI de la imprenta».</p>}
+          <label>Transporte<input value={armado.transporte} onChange={(e) => setArmado((a) => ({ ...a, transporte: e.target.value }))} placeholder="Ej.: Conte / Andina" /></label>
+          <div className="mtp-total">
+            <p className="small"><strong>{resultado.doc.razon}</strong> · CUIT {resultado.doc.cuit || "—"} · {resultado.doc.ubicacion || "sin localidad"}</p>
+            {resultado.doc.renglones.map((r) => <div key={r.codigo}><span>{r.descripcion} ({r.codigo})</span><strong>{kg(r.cantidad)}</strong></div>)}
+            <div className="mtp-total-fila"><span>VPS</span><strong>{pesos(resultado.doc.vps)}</strong></div>
+          </div>
+          <ModoPdf value={modo} onChange={setModo} name="mtd-modo-remito" />
+          {[...resultado.avisos, avisoRango].filter(Boolean).length > 0 && <p className="mtp-falta" role="status">{[...resultado.avisos, avisoRango].filter(Boolean).join(" ")}</p>}
           <div className="mtp-acciones">
-            <button type="button" className="primary" onClick={guardar} disabled={busy}>{busy ? "Armando…" : armado.tipo === "remito" ? "Guardar remito y descargar PDF" : "Guardar LP y descargar PDF"}</button>
-            <button type="button" className="secondary" onClick={descargar} disabled={busy}>Solo ver el PDF</button>
+            <button type="button" className="primary" onClick={guardar} disabled={busy}>{busy ? "Armando…" : "Guardar remito y descargar PDF"}</button>
+            <button type="button" className="secondary" onClick={verPdf} disabled={busy}>Solo ver el PDF</button>
             <button type="button" className="ghost" onClick={() => setArmado(null)} disabled={busy}>Cerrar</button>
           </div>
         </div>
       )}
       {msg && <p className="muted small" role="status">{msg}</p>}
+    </div>
+  );
+}
+
+// ── LP: cuenta de venta y líquido producto ──────────────────────────────────────────────────────────────────────────
+
+const CONTROL_COLS = [["descrip", "Descrip"], ["cant", "Cant."], ["precio", "Precio venta"], ["importe", "Importe venta"], ["pu", "P.U. Liq."], ["neto", "Importe neto"], ["tc", "T.C."]];
+
+/** Tabla OK/DIF por producto, como el bloque «CONTROL LP» de la planilla. */
+export function ControlLp({ control }) {
+  if (!control) return null;
+  return (
+    <div className="mtd-control">
+      <p className="small"><strong>Control contra la factura:</strong> {control.ok ? "todo OK." : "hay diferencias (en rojo)."}</p>
+      {control.bloques.map((b) => (
+        <div key={b.factura} className="mtd-control-bloque">
+          <p className="small"><strong>{b.cliente}</strong> · {b.factura}</p>
+          <div className="mtd-control-scroll">
+            <table className="mtd-control-tabla">
+              <thead><tr><th scope="col">Producto</th>{CONTROL_COLS.map(([, l]) => <th key={l} scope="col">{l}</th>)}</tr></thead>
+              <tbody>
+                {b.filas.map((x) => (
+                  <tr key={x.codigo}>
+                    <th scope="row">{x.codigo}</th>
+                    {CONTROL_COLS.map(([k]) => <td key={k} className={x[k] === "OK" ? "ok" : "dif"}>{x[k]}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ))}
+      {control.difs.length > 0 && <ul className="mtd-difs small">{control.difs.map((d) => <li key={d}>{d}</li>)}</ul>}
+    </div>
+  );
+}
+
+export function MastinLp({ supabase, docs = {}, productos = null, onCambio }) {
+  const [facturas, setFacturas] = useState(null);
+  const [error, setError] = useState("");
+  const [elegidas, setElegidas] = useState([]);
+  const [armado, setArmado] = useState(null); // { numero, fecha, facturas, tcs, pu }
+  const [modo, setModo] = useState("preimpreso");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const cargar = useCallback(async () => {
+    try { setFacturas(await loadFacturasConItems(supabase)); setError(""); } catch (failure) { setError(failure.message || "No se pudo leer."); setFacturas([]); }
+  }, [supabase]);
+  useEffect(() => { cargar(); }, [cargar]);
+  const talonario = talonarioDe(docs, "lp");
+  const lista = useMemo(() => listaRendicion(docs, productos), [docs, productos]);
+  const sinLp = facturasSinLp(facturas || [], docs.lps);
+  const sel = sinLp.filter((f) => elegidas.includes(f.id));
+  const clientesSel = new Set(sel.map((f) => f.cliente));
+  const toggle = (id) => setElegidas((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+
+  const armar = async () => {
+    setMsg("");
+    const fichas = await Promise.all(sel.map((f) => fichaContabilium(supabase, { clienteId: f.cliente_id })));
+    // 9/12: el T.C. de la LP es el dólar DIVISA BNA del día de cada factura (historial guardado), no el billete de Contabilium.
+    const divisas = await loadDivisas(sel.map((f) => f.fecha));
+    setArmado({ numero: siguienteNumero(talonario.ultimo) || talonario.desde, fecha: hoyAR(), facturas: sel.map((f, i) => ({ ...f, cuit: fichas[i]?.cuit || "" })), tcs: {}, pu: {}, divisas });
+  };
+  const resultado = useMemo(() => (armado ? armarLp(armado.facturas, { numero: armado.numero, fecha: armado.fecha, tcs: armado.tcs, pu: armado.pu, lista, divisas: armado.divisas }) : null), [armado, lista]);
+  const avisoRango = armado ? numeroFueraDeRango(armado.numero, talonario) : "";
+
+  const pdf = async () => {
+    const { lpPdf } = await import("./mastin-docs-pdf.mjs");
+    return lpPdf(resultado.doc, { talonario, modo, logo: modo === "completo" ? await logoBytes() : null });
+  };
+  const nombre = () => `LP ${armado.numero || "sin-numero"}.pdf`;
+  const verPdf = async () => {
+    setBusy(true);
+    try { descargarBytes(await pdf(), nombre()); } catch (failure) { setMsg(failure.message || "No se pudo armar el PDF."); } finally { setBusy(false); }
+  };
+  const guardar = async () => {
+    if (!/^\d{4}-\d{8}$/.test(armado.numero)) { setMsg("Poné el número como 0002-00001211."); return; }
+    if ((docs.lps || []).some((l) => l.numero === armado.numero)) { setMsg(`La LP ${armado.numero} ya está guardada. Usá el número que sigue.`); return; }
+    if (avisoRango && !window.confirm(`${avisoRango} ¿Guardar igual?`)) return;
+    if (!resultado.control.ok && !window.confirm("El control tiene diferencias (DIF). ¿Guardar igual?")) return;
+    setBusy(true); setMsg("");
+    try {
+      const bytes = await pdf();
+      const path = `generados/lp-${armado.numero}-${Date.now()}.pdf`;
+      const { error: upError } = await supabase.storage.from(MASTIN_BUCKET).upload(path, new Blob([bytes], { type: "application/pdf" }), { contentType: "application/pdf", upsert: false });
+      onCambio?.(await guardarDocs({ tipo: "lp", lp: { numero: armado.numero, fecha: armado.fecha, facturas: armado.facturas.map((f) => ({ id: f.id, numero: f.numero, cliente: f.cliente })), pdf_path: upError ? null : path } }));
+      setMsg(`LP ${armado.numero} guardada.`);
+      descargarBytes(bytes, nombre());
+      setArmado(null); setElegidas([]);
+    } catch (failure) { setMsg(failure.message); } finally { setBusy(false); }
+  };
+  const abrirPdf = async (path) => {
+    const { data, error: e } = await supabase.storage.from(MASTIN_BUCKET).createSignedUrl(path, 600);
+    if (e || !data?.signedUrl) { setMsg("No se pudo abrir el PDF."); return; }
+    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+  };
+
+  if (!facturas) return <p className="muted">Cargando facturas 0003…</p>;
+  return (
+    <div className="panel mtd">
+      <div className="mtd-head"><h3>Cuenta de venta y líquido producto (LP)</h3></div>
+      <p className="muted small">Una vez por semana: elegí las facturas 0003 que todavía no están en una LP (de 1 a {LP_MAX_CLIENTES} clientes). La app arma la LP y la controla contra la factura como la planilla: OK o DIF por producto.</p>
+      {error && <p className="form-notice small" role="alert">{error}</p>}
+      {sinLp.length ? (
+        <ul className="mtd-lista">
+          {sinLp.map((f) => (
+            <li key={f.id}>
+              <label className="mtd-fila">
+                <input type="checkbox" checked={elegidas.includes(f.id)} onChange={() => toggle(f.id)} />
+                <span><strong>{f.cliente}</strong><span className="muted small">{f.numero} · {fechaCorta(f.fecha)} · {renglonesFactura(f.items).map((r) => `${kg(r.cantidad)} ${r.codigo}`).join(" + ")}</span></span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="muted">Todas las facturas 0003 de los últimos 45 días ya están en una LP.</p>}
+      <div className="mtp-acciones">
+        <button type="button" className="primary" disabled={!sel.length || clientesSel.size > LP_MAX_CLIENTES} onClick={armar}>Armar LP{clientesSel.size ? ` (${clientesSel.size} cliente${clientesSel.size === 1 ? "" : "s"})` : ""}</button>
+      </div>
+      {clientesSel.size > LP_MAX_CLIENTES && <p className="mtp-falta small">Una LP lleva hasta {LP_MAX_CLIENTES} clientes.</p>}
+
+      {armado && resultado && (
+        <div className="mtd-armado">
+          <h4>LP {armado.numero}</h4>
+          <div className="mtp-dos">
+            <label>Número<input value={armado.numero} onChange={(e) => setArmado((a) => ({ ...a, numero: e.target.value }))} placeholder="0002-00001211" /></label>
+            <label>Fecha<input type="date" value={armado.fecha} onChange={(e) => setArmado((a) => ({ ...a, fecha: e.target.value }))} /></label>
+          </div>
+          {resultado.doc.bloques.map((b) => (
+            <div key={b.factura} className="mtd-lp-bloque">
+              <p className="small"><strong>{b.cliente}</strong> · CUIT {b.cuit || "—"} · {b.factura} del {b.fecha}</p>
+              <label className="mtd-tc">Dólar divisa (t.c.) de esta factura
+                <input type="number" inputMode="decimal" step="0.01" value={armado.tcs[b.factura] ?? (b.tc || "")} placeholder="Escribilo a mano" onChange={(e) => setArmado((a) => ({ ...a, tcs: { ...a.tcs, [b.factura]: e.target.value } }))} />
+                <span className="muted small mtd-tc-fuente">
+                  {b.tcFuente === "manual" ? `Escrito a mano${b.tcDivisa != null ? ` · ${b.tcDivisaTexto}: ${pesos(b.tcDivisa)}` : ""}` : b.tcFuente === "divisa" ? b.tcDivisaTexto : `Sin dólar divisa guardado del ${b.fecha}: escribilo a mano`}
+                  {" · "}Billete en Contabilium: {b.tcFactura ? pesos(b.tcFactura) : "sin dato"} (no se usa)
+                </span>
+              </label>
+              {b.filas.map((x) => (
+                <div key={x.codigo} className="mtd-lp-fila">
+                  <span><strong>{x.descripcion}</strong><span className="muted small">{kg(x.cantidad)} · venta {usd(x.precio)}/kg = {usd(x.venta)} · comisión {usd(x.comision)} · neto {usd(x.neto)}</span></span>
+                  <label>P.U. Liq. (USD/kg)
+                    <input type="number" inputMode="decimal" step="0.01" value={armado.pu[`${b.factura}|${x.codigo}`] ?? x.rendicion ?? ""} onChange={(e) => setArmado((a) => ({ ...a, pu: { ...a.pu, [`${b.factura}|${x.codigo}`]: e.target.value } }))} />
+                    <span className="muted small">Lista: {lista[x.codigo] != null ? usd(lista[x.codigo]) : "sin precio"}</span>
+                  </label>
+                </div>
+              ))}
+            </div>
+          ))}
+          <div className="mtp-total">
+            <div><span>Total de ventas (sin IVA)</span><strong>{usd(resultado.doc.totales.venta.usd.sub)}</strong></div>
+            <div><span>Comisión (sin IVA)</span><strong>{usd(resultado.doc.totales.comision.usd.sub)}</strong></div>
+            <div className="mtp-total-fila"><span>Ventas netas a MAS-TIN (con IVA)</span><strong>{usd(resultado.doc.totales.neto.usd.total)} · {pesos(resultado.doc.totales.neto.ars.total)}</strong></div>
+          </div>
+          <ControlLp control={resultado.control} />
+          <ModoPdf value={modo} onChange={setModo} name="mtd-modo-lp" />
+          {[...resultado.avisos, avisoRango].filter(Boolean).length > 0 && <p className="mtp-falta" role="status">{[...resultado.avisos, avisoRango].filter(Boolean).join(" ")}</p>}
+          <div className="mtp-acciones">
+            <button type="button" className="primary" onClick={guardar} disabled={busy}>{busy ? "Armando…" : "Guardar LP y descargar PDF"}</button>
+            <button type="button" className="secondary" onClick={verPdf} disabled={busy}>Solo ver el PDF</button>
+            <button type="button" className="ghost" onClick={() => setArmado(null)} disabled={busy}>Cerrar</button>
+          </div>
+        </div>
+      )}
+      {msg && <p className="muted small" role="status">{msg}</p>}
+      {(docs.lps || []).length > 0 && (
+        <details className="mtd-hechas">
+          <summary>LP armadas ({docs.lps.length})</summary>
+          <ul className="mtp-lista">
+            {docs.lps.slice(0, 20).map((l) => (
+              <li key={l.numero} className="mtp-card">
+                <div className="mtp-card-head"><strong>LP {l.numero}</strong><span className="muted small">{fechaCorta(l.fecha)}{l.por ? ` · ${String(l.por).split("@")[0]}` : ""}</span></div>
+                <p className="small">{(l.facturas || []).map((f) => `${f.cliente} (${f.numero})`).join(" · ")}</p>
+                {l.pdf_path && <div className="mtp-acciones"><button type="button" className="secondary" onClick={() => abrirPdf(l.pdf_path)}>Ver PDF</button></div>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }

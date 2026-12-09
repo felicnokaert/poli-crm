@@ -73,6 +73,7 @@ const GerenciaEquipo = lazyNamed(() => import("./GerenciaEquipo.jsx"), "Gerencia
 const GerenciaExplorar = lazyNamed(() => import("./GerenciaExplorar.jsx"), "GerenciaExplorar", { preload: false });
 const PriceAdmin = lazyNamed(() => import("./PriceAdmin.jsx"), "PriceAdmin", { preload: false });
 const ProductRanking = lazyNamed(() => import("./ProductRanking.jsx"), "ProductRanking", { preload: false });
+const GerenciaMastin = lazyNamed(() => import("./GerenciaMastin.jsx"), "GerenciaMastin", { preload: false });
 const ShopifyBoard = lazyNamed(() => import("./ShopifyBoard"), "ShopifyBoard", { preload: false });
 const MercadoLibreBoard = lazyNamed(() => import("./MercadoLibreBoard"), "MercadoLibreBoard", { preload: false });
 const Academy = lazyNamed(() => import("./Academy"), "Academy", { preload: false });
@@ -1151,7 +1152,7 @@ export default function App() {
         {view === "deposito3d" && <StockRedirect onGo={() => { try { sessionStorage.setItem("poliplast-stock-tab", "deposito3d"); } catch { /* sin almacenamiento */ } setView("stock"); }} />}
         {view === "expresos" && <Suspense fallback={<Splash text="Cargando expresos…" />}>{onlineConfigured && session ? <Expresos supabase={supabase} canEdit={!isExpedition && puedeEditarExpresos({ role: previewAccess.role, email: signedEmail })} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
         {view === "fichar" && <Suspense fallback={<Splash text="Cargando el fichero…" />}>{onlineConfigured && session ? <FicharApp deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /> : <p className="muted">Fichar necesita conexión con la base.</p>}</Suspense>}
-        {view === "tambores" && <Suspense fallback={<Splash text="Cargando tambores…" />}>{onlineConfigured && session ? <GerenciaStock supabase={supabase} sinPlata deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
+        {view === "tambores" && <Suspense fallback={<Splash text="Cargando tambores…" />}>{onlineConfigured && session ? <GerenciaStock supabase={supabase} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
         {view === "conteo" && <Suspense fallback={<Splash text="Cargando conteo…" />}><ConteoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "etiquetas" && <Suspense fallback={<Splash text="Cargando etiquetas…" />}><EtiquetasNativa access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} email={signedEmail} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "recibos" && !demo && <Suspense fallback={<Splash text="Cargando recibos…" />}><RecibosNativo access={previewAccess} onOpen={abrirDesdeCobros} soloCajas={veSoloCajas} esAdmin={isAdminUser} /></Suspense>}
@@ -1388,11 +1389,12 @@ export default function App() {
             resumen: () => wait("Cargando…", <GerenciaResumen supabase={live} show={{ ventas: sees("sales"), saldos: sees("facturacion"), tesoreria: sees("recibos") }} />),
             vendedores: () => wait("Cargando ventas…", <GerenciaVendedores supabase={live} />),
             ranking: () => wait("Cargando ranking…", <ProductRanking supabase={live} isAdmin={stockAdmin} />),
+            "mastin-historico": () => wait("Cargando histórico…", <GerenciaMastin supabase={live} />),
             comisiones: () => (live ? <Suspense fallback={<Splash text="Cargando comisiones…" />}><Comisiones supabase={live} email={String(session?.user?.email || "")} /></Suspense> : offline),
             saldos: () => (demo ? <DemoModule id="facturacion" access={previewAccess} /> : wait("Cargando saldos…", <GerenciaSaldos supabase={live} />)),
             tesoreria: () => (demo ? <DemoModule id="recibos" access={previewAccess} /> : wait("Cargando tesorería…", <GerenciaTesoreria supabase={live} onOpenCobros={viewAllowed("recibos") ? (tab) => { try { sessionStorage.setItem("poliplast-cobros-tab", tab); } catch { /* abre igual */ } setView("recibos"); } : null} />)),
             terceros: () => (demo ? <DemoModule id="recibos" access={previewAccess} /> : wait("Cargando…", <GerenciaTerceros supabase={live} />)),
-            tambores: () => (live ? wait("Cargando tambores…", <GerenciaStock supabase={live} who={String(session?.user?.email || "")} />) : offline),
+            tambores: () => (live ? wait("Cargando tambores…", <GerenciaStock supabase={live} titulo="Stock" />) : offline),
             canales: () => (live ? (
               <>
                 {wait("Cargando canales…", <GerenciaCanales supabase={live} conGastos={sees("gastos")} />)}
@@ -1451,6 +1453,7 @@ export default function App() {
             userId={session?.user?.id || ""}
             isAdmin={isAdminUser}
             canPrices={isAdminUser || accessAllows(myAccess, "quoter", "Precios y condiciones")}
+            allowsTab={allowsTabOf("quoter")}
             who={String(session?.user?.email || "")}
             onOpenClient={setSelectedClientId}
             canMostrador={veMostrador}

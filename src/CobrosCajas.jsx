@@ -1,8 +1,8 @@
 import { Pager, serverPaged, usePaged } from "./Pager.jsx";
 import { useEffect, useMemo, useState } from "react";
-import { CAJAS_SUGERIDAS, CONCEPTOS, CONCEPTOS_MANUALES, CONCEPTOS_SALIDA, TIPOS_CAJA, conceptoNombre, arToday, arqueo, borrable, resumenSalidas } from "./cobros-logic.mjs";
+import { CAJAS_SUGERIDAS, CONCEPTOS, CONCEPTOS_MANUALES, CONCEPTOS_SALIDA, TIPOS_CAJA, aperturaDeCaja, conceptoNombre, arToday, arqueo, borrable, resumenSalidas } from "./cobros-logic.mjs";
 import {
-  borrarMovimiento, catalogosCobros, cerrarCaja, datosCierre, guardarCaja, listarCajas, movimientosDeCaja, pasarEntreCajas, reabrirCaja, registrarMovimiento, salidasDelMes,
+  abrirCaja, borrarMovimiento, catalogosCobros, cerrarCaja, datosCierre, guardarCaja, listarCajas, movimientosDeCaja, pasarEntreCajas, reabrirCaja, registrarMovimiento, salidasDelMes,
 } from "./cobros-data.mjs";
 import { Aviso, SinBase, bajarCsv, dia, plata, useCobros, useLoad } from "./CobrosParts.jsx";
 import { BilletesGuardados, ContarBilletes } from "./CashCount.jsx";
@@ -268,7 +268,56 @@ export function CobrosSalidas({ client, soloCajas = false }) {
   );
 }
 
-function FilaCierre({ db, caja, saldo, cierre, fecha, user, onDone, puedeReabrir = true }) {
+// 09/12 (Felipe): «Abrir caja». La caja abre con lo que se contó al cerrar el día anterior; se cuenta al empezar y si no
+// coincide se avisa (posible error de caja o de conteo). Queda registrada en recibos.aperturas_caja.
+function AbrirCaja({ db, caja, saldo, anterior, apertura, sinTabla, fecha, user, onDone }) {
+  const [abierto, setAbierto] = useState(false);
+  const [contado, setContado] = useState("");
+  const [conteo, setConteo] = useState({});
+  const [contando, setContando] = useState(false);
+  const [nota, setNota] = useState("");
+  const [aviso, setAviso] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const conBilletes = puedeContarBilletes(caja);
+  const cuenta = contarBilletes(caja.moneda, conteo);
+  const a = aperturaDeCaja({ cierreAnterior: anterior, aperturaSistema: saldo?.apertura ?? null, contado });
+  const cambiarConteo = (nuevo) => { setConteo(nuevo); const c = contarBilletes(caja.moneda, nuevo); setContado(c.vacio ? "" : totalComoTexto(c.total)); };
+  if (apertura) {
+    const dif = Number(apertura.diferencia) || 0;
+    return <p className={`small${Math.abs(dif) < 0.005 ? "" : " quote-warn"}`}>Abierta{apertura.abierta_por_nombre ? ` por ${apertura.abierta_por_nombre}` : ""}{apertura.created_at ? ` a las ${new Date(apertura.created_at).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" })}` : ""}: contaron {plata(apertura.contado, caja.moneda)}{Math.abs(dif) < 0.005 ? " (coincide con el cierre anterior)" : ` · diferencia con el cierre anterior: ${dif < 0 ? "faltan" : "sobran"} ${plata(Math.abs(dif), caja.moneda)}. Posible error de caja o de conteo.`}</p>;
+  }
+  if (caja.puede_mover === false) return null;
+  const registrar = async () => {
+    setBusy(true); setAviso(null);
+    try {
+      const billetes = contando && !cuenta.vacio && Math.abs(cuenta.total - (a.contado ?? -1)) < 0.005 ? billetesParaGuardar(caja.moneda, conteo) : null;
+      const r = await abrirCaja(db, { caja, fecha, contado, cierreAnterior: anterior, aperturaSistema: saldo?.apertura ?? null, billetes, nota }, user);
+      if (!r.ok) { setAviso({ texto: r.aviso, error: true }); return; }
+      const base = Math.abs(r.diferenciaConteo || 0) < 0.005 ? `${caja.nombre}: abierta con ${plata(r.contado, caja.moneda)}, coincide con el cierre anterior.` : `${caja.nombre}: abierta con ${plata(r.contado, caja.moneda)}. Diferencia con el cierre anterior: ${r.diferenciaConteo < 0 ? "faltan" : "sobran"} ${plata(Math.abs(r.diferenciaConteo), caja.moneda)}. Posible error de caja o de conteo.`;
+      onDone(base + (r.sinTabla ? " (No quedó guardada: falta actualizar la base.)" : ""));
+    } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); } finally { setBusy(false); }
+  };
+  if (!abierto) return <div className="recibos-botones"><button type="button" className="secondary" onClick={() => setAbierto(true)}>Abrir caja</button>{sinTabla ? <span className="small muted">La apertura se compara pero todavía no se guarda (falta actualizar la base).</span> : null}</div>;
+  return (
+    <div className="cobros-apertura">
+      <p className="small"><b>Abrir caja</b> · {a.base === null ? "No hay un cierre anterior: contá lo que hay." : <>tiene que haber {plata(a.base, caja.moneda)} ({a.desde ? `lo que se contó al cerrar el ${dia(a.desde)}` : "según el sistema"}).</>}</p>
+      {conBilletes && <div className="recibos-botones"><button type="button" className={contando ? "secondary" : "primary"} aria-expanded={contando} onClick={() => setContando((v) => !v)}>{contando ? "Ocultar billetes" : "Contar billetes"}</button></div>}
+      {contando && <ContarBilletes moneda={caja.moneda} conteo={conteo} onChange={cambiarConteo} />}
+      <div className="recibos-campos">
+        <label>Lo que hay al abrir<input inputMode="decimal" value={contado} onChange={(e) => setContado(e.target.value)} /></label>
+        <label>Nota<input value={nota} onChange={(e) => setNota(e.target.value)} /></label>
+      </div>
+      {a.diferenciaConteo !== null && <p className={`small${Math.abs(a.diferenciaConteo) < 0.005 ? "" : " quote-warn"}`} role="status">{Math.abs(a.diferenciaConteo) < 0.005 ? "Coincide con el cierre anterior." : `Diferencia con el cierre anterior: ${a.diferenciaConteo < 0 ? "faltan" : "sobran"} ${plata(Math.abs(a.diferenciaConteo), caja.moneda)}. Posible error de caja o de conteo.`}</p>}
+      <div className="recibos-botones">
+        <button type="button" className="primary" disabled={busy || a.contado === null} onClick={registrar}>{busy ? "Guardando…" : "Registrar apertura"}</button>
+        <button type="button" className="secondary" onClick={() => setAbierto(false)}>Cancelar</button>
+      </div>
+      <Aviso aviso={aviso} />
+    </div>
+  );
+}
+
+export function FilaCierre({ db, caja, saldo, cierre, fecha, user, onDone, puedeReabrir = true, anterior = null, apertura = null, sinAperturas = false }) {
   const [contado, setContado] = useState("");
   const [nota, setNota] = useState("");
   const [ajustar, setAjustar] = useState(false);
@@ -278,6 +327,7 @@ function FilaCierre({ db, caja, saldo, cierre, fecha, user, onDone, puedeReabrir
   const previa = contado ? arqueo(saldo?.cierre || 0, contado) : null;
   const conBilletes = puedeContarBilletes(caja);
   const cuenta = contarBilletes(caja.moneda, conteo);
+  const difApertura = anterior ? aperturaDeCaja({ cierreAnterior: anterior, aperturaSistema: saldo?.apertura ?? null }).diferenciaSistema : 0;
   // Si cambiaron «Lo que contaste» a mano después de contar, el detalle no se guarda (no coincidiría con lo cerrado).
   const coincide = !cuenta.vacio && previa && !previa.error && coincideConContado(cuenta.total, previa.contado);
   const billetes = contando && coincide ? billetesParaGuardar(caja.moneda, conteo) : null;
@@ -318,6 +368,9 @@ function FilaCierre({ db, caja, saldo, cierre, fecha, user, onDone, puedeReabrir
         <li><span>Salió</span><span>{plata(saldo?.salidas, caja.moneda)}</span></li>
         <li><b>Según el sistema</b><b>{plata(saldo?.cierre, caja.moneda)}</b></li>
       </ul>
+      {anterior && <p className="small muted">Cierre anterior ({dia(anterior.fecha)}): contaron {plata(anterior.saldo_contado, caja.moneda)}.</p>}
+      {difApertura !== 0 && <p className="small quote-warn">El día arranca en {plata(saldo?.apertura, caja.moneda)} y el cierre anterior contó {plata(anterior.saldo_contado, caja.moneda)} ({plata(difApertura, caja.moneda)}). Diferencia con el cierre anterior: posible error de caja o de conteo (¿un movimiento cargado con fecha vieja o una diferencia sin ajustar?).</p>}
+      {caja.tipo === "caja" && !cierre && <AbrirCaja db={db} caja={caja} saldo={saldo} anterior={anterior} apertura={apertura} sinTabla={sinAperturas} fecha={fecha} user={user} onDone={onDone} />}
       {cierre ? <>
         <p className={`small${Math.abs(Number(cierre.diferencia)) < 0.005 ? "" : " quote-warn"}`}>Cerrada: contaron {plata(cierre.saldo_contado, caja.moneda)}{Math.abs(Number(cierre.diferencia)) < 0.005 ? " (coincide)" : ` · diferencia ${plata(cierre.diferencia, caja.moneda)}${cierre.ajuste_id ? " (ajustada)" : ""}`}{cierre.nota ? ` · ${cierre.nota}` : ""}</p>
         <BilletesGuardados billetes={cierre.billetes} moneda={caja.moneda} />
@@ -360,13 +413,14 @@ export function CobrosCierre({ client, soloCajas = false }) {
         <label className="small">Día <input type="date" value={fecha} onChange={(e) => e.target.value && setFecha(e.target.value)} /></label>
         <span className="small muted">{cierres.size} de {(cajas.data || []).length} cajas cerradas ese día</span>
       </div>
-      <p className="small muted">Contá la plata de cada caja y escribí lo que hay (en las cajas de efectivo podés «Contar billetes» y el total se completa solo): la app lo compara con lo que dice el sistema. Si no coincide, podés dejar la diferencia anotada o corregir el saldo con un ajuste.</p>
+      <p className="small muted">Al empezar el día tocá «Abrir caja» y contá: tiene que dar lo mismo que se contó al cerrar el día anterior. Al terminar, contá la plata de cada caja y escribí lo que hay (en las cajas de efectivo podés «Contar billetes» y el total se completa solo): la app lo compara con lo que dice el sistema. Si no coincide, podés dejar la diferencia anotada o corregir el saldo con un ajuste.</p>
       <Aviso aviso={aviso} />
       {(cajas.loading || datos.loading) && !datos.data ? <p className="muted">Cargando…</p>
         : datos.error ? <p className="recibos-error">No se pudo leer: {datos.error}</p>
           : !(cajas.data || []).length ? <p className="muted">No hay cajas activas. Crealas en «Cajas».</p>
             : <div className="recibos-empresas">
-              {[...efectivo, ...otras].map((c) => <FilaCierre key={`${c.id}|${fecha}|${cierres.get(c.id)?.id || ""}`} db={db} caja={c} saldo={saldos.get(c.id)} cierre={cierres.get(c.id)} fecha={fecha} user={user} onDone={listo} puedeReabrir={!soloCajas} />)}
+              {[...efectivo, ...otras].map((c) => <FilaCierre key={`${c.id}|${fecha}|${cierres.get(c.id)?.id || ""}`} db={db} caja={c} saldo={saldos.get(c.id)} cierre={cierres.get(c.id)} fecha={fecha} user={user} onDone={listo} puedeReabrir={!soloCajas}
+                anterior={datos.data?.anteriores?.get?.(c.id) || null} apertura={datos.data?.aperturas?.get?.(c.id) || null} sinAperturas={!!datos.data?.sinAperturas} />)}
             </div>}
     </div>
   );

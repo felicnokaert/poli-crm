@@ -76,7 +76,7 @@ export function emisionPorDefecto(recibido, pago) {
 /** Tipo de cambio BNA billete (venta) del día o el último anterior (recibos.tipo_cambio). */
 export async function tcDelDia(db, fecha) {
   if (!DATE.test(fecha || '')) return null;
-  const { data, error } = await db.from('tipo_cambio').select('fecha,venta').lte('fecha', fecha).order('fecha', { ascending: false }).limit(1);
+  const { data, error } = await db.from('tipo_cambio').select('fecha,venta').eq('fuente', 'BNA_BILLETE').lte('fecha', fecha).order('fecha', { ascending: false }).limit(1);
   if (error || !data?.length) return null;
   return { fecha: data[0].fecha, venta: Number(data[0].venta) || null };
 }

@@ -8,7 +8,7 @@ import { loadJsxModule } from './helpers/load-jsx.mjs';
 import { PERMISSION_ONLY, SUBMODULES } from '../src/poliplast-app-plan.mjs';
 import { PAUSED_MODULES } from '../src/module-access.mjs';
 import { childKey } from '../src/team-access.mjs';
-import { AUTOMATION_TABS, COMPRAS_TABS, CONTEO_TABS, ML_TABS, QUE_VE_EXTRA, RADAR_TABS, STOCK_TABS } from '../src/screen-tabs.mjs';
+import { AUTOMATION_TABS, COMPRAS_TABS, CONTEO_TABS, ML_TABS, QUE_VE_EXTRA, QUOTER_TABS, RADAR_TABS, STOCK_TABS } from '../src/screen-tabs.mjs';
 import { MOSTRADOR_VIEW } from '../src/mostrador-nav.mjs';
 import { CRM_GUIDE, guideItems } from '../src/crm-guide.mjs';
 import { SCREEN_HELP, screenHelp, systemGuideForArea, tabKeyFor } from '../src/screen-help.mjs';
@@ -26,7 +26,7 @@ const MODULES = [...new Set([
 const notPermission = (tabs) => tabs.filter((tab) => !tab.que).map((tab) => tab.label);
 const SCREEN_ONLY = {
   stock: notPermission(STOCK_TABS), compras: notPermission(COMPRAS_TABS), radar: notPermission(RADAR_TABS),
-  conteo: notPermission(CONTEO_TABS), mercadolibre: notPermission(ML_TABS), tasks: AUTOMATION_TABS.map((tab) => tab.label),
+  conteo: notPermission(CONTEO_TABS), quoter: notPermission(QUOTER_TABS), mercadolibre: notPermission(ML_TABS), tasks: AUTOMATION_TABS.map((tab) => tab.label),
 };
 const tabsOf = (module) => [...new Set([
   ...(SUBMODULES[module] || []).filter((label) => !PERMISSION_ONLY.has(childKey(module, label))),

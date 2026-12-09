@@ -2,9 +2,9 @@ import { useRef, useState } from "react";
 import { FileText, Mail, Upload } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
 import { mailRecibo, validarMails, whatsappRecibo } from "./cobros-logic.mjs";
-import { anularRecibo, chequesDeRecibo, linkPdf, listarRecibos, registrarEnvio, subirPdfRecibo } from "./cobros-data.mjs";
+import { anularRecibo, chequesDeRecibo, corregirNumeroRecibo, linkPdf, listarRecibos, registrarEnvio, subirPdfRecibo } from "./cobros-data.mjs";
 import { Pager, serverPaged } from "./Pager.jsx";
-import { Aviso, Copiar, SinBase, ars, dia, useCobros, useLoad } from "./CobrosParts.jsx";
+import { Aviso, Copiar, SinBase, dia, plata, useCobros, useLoad } from "./CobrosParts.jsx";
 
 // Cobros → Recibos (03/12): los recibos emitidos (se registran al marcar «recibo emitido» en Cobranzas), con su PDF
 // (se sube el que baja de Contabilium) y el envío: por mail desde el Gmail conectado de quien lo manda, con el mail a la
@@ -120,8 +120,14 @@ export default function CobrosRecibos({ client }) {
     try { const url = await linkPdf(storage, path); if (url) window.open(url, "_blank", "noopener"); } catch (error) { setAviso({ texto: `No se pudo abrir: ${error?.message || error}`, error: true }); }
   };
   const anular = async (recibo) => {
-    if (!window.confirm(`¿Anular el recibo ${recibo.nro_recibo || ""} en la app? Los pagos vuelven a «Cobranzas». (En Contabilium se anula aparte.)`)) return;
-    try { await anularRecibo(db, recibo, user); setAviso({ texto: "Recibo anulado en la app." }); lista.reload(); } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
+    if (!window.confirm(`¿Anular el recibo ${recibo.nro_recibo || ""} en la app?\n\nLos pagos vuelven a «Cobranzas» para editarlos, armar la cobranza de nuevo o borrarlos. El número ${recibo.nro_recibo || ""} queda guardado como ANULADO (no se borra ni se vuelve a usar: la numeración la lleva Contabilium). En Contabilium el recibo se anula aparte.`)) return;
+    try { await anularRecibo(db, recibo, user); setAviso({ texto: "Recibo anulado en la app: los pagos volvieron a «Cobranzas». Acordate de anularlo también en Contabilium." }); lista.reload(); } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
+  };
+  // 09/12: si se tipeó mal el número que dio Contabilium, se corrige (queda el anterior en auditoría).
+  const corregir = async (recibo) => {
+    const nuevo = window.prompt(`Número correcto del recibo (como figura en Contabilium). Ahora dice: ${recibo.nro_recibo || "sin número"}`, recibo.nro_recibo || "");
+    if (nuevo == null) return;
+    try { const r = await corregirNumeroRecibo(db, recibo, nuevo, user); setAviso(r.ok ? { texto: "Número corregido." } : { texto: r.aviso, error: true }); if (r.ok) lista.reload(); } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
   };
   return (
     <div className="recibos-bandeja">
@@ -142,7 +148,7 @@ export default function CobrosRecibos({ client }) {
                 return (
                   <article key={r.id} className={`recibos-pago${open ? " is-open" : ""}`}>
                     <header className="recibos-pago-head">
-                      <div><span className="recibos-importe">{ars(r.importe)}</span><span className="muted small"> · Recibo {r.nro_recibo || "sin número"} · {dia(r.emitido_at || r.created_at)}</span></div>
+                      <div><span className="recibos-importe">{plata(r.importe, r.moneda)}</span><span className="muted small"> · Recibo {r.nro_recibo || "sin número"} · {dia(r.emitido_at || r.created_at)}</span></div>
                       <div className="recibos-pago-chips">
                         {r.unidad?.codigo && <span className="purchasing-chip">{r.unidad.codigo}</span>}
                         <span className={`purchasing-chip${r.estado === "anulado" ? " is-sin-stock" : ""}`}>{ESTADOS[r.estado] || r.estado}</span>
@@ -157,7 +163,8 @@ export default function CobrosRecibos({ client }) {
                         : <button type="button" className="secondary" onClick={() => elegir(r, "cuenta")}>Subir cuenta corriente (opcional)</button>}
                       {r.recibo_pdf_path && <button type="button" className="secondary" onClick={() => elegir(r, "recibo")}>Reemplazar PDF</button>}
                       <button type="button" className={open ? "secondary" : "primary"} onClick={() => setAbierto(open ? "" : r.id)}>{open ? "Cerrar envío" : "Enviar al cliente"}</button>
-                      <button type="button" className="danger-link" onClick={() => anular(r)}>Anular</button>
+                      <button type="button" className="secondary" onClick={() => corregir(r)}>Corregir número</button>
+                      <button type="button" className="danger-link" onClick={() => anular(r)}>Anular (volver atrás)</button>
                     </div>}
                     {r.envios.length > 0 && <ul className="small muted cobros-envios">{r.envios.map((e) => <li key={e.id}>{dia(e.created_at)} · {e.canal === "email" ? "Mail" : "WhatsApp"} a {e.destino} · {e.estado === "enviado" ? "enviado" : `error: ${e.error_detalle || ""}`}</li>)}</ul>}
                     {open && <Envio db={db} storage={storage} recibo={r} user={user} onDone={(texto) => { setAbierto(""); setAviso({ texto }); lista.reload(); }} />}

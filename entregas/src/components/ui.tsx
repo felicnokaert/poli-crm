@@ -86,8 +86,10 @@ export function Empty({ icono: Icono, titulo, children }: { icono: LucideIcon; t
   )
 }
 
-export function Modal({ titulo, subtitulo, onClose, children, pie, enfocarCampo = true }: {
+export function Modal({ titulo, subtitulo, onClose, children, pie, enfocarCampo = true, clase }: {
   titulo: string
+  /** Clase extra del cuadro (p. ej. «modal-ancho» para tablas). */
+  clase?: string
   subtitulo?: ReactNode
   onClose: () => void
   children: ReactNode
@@ -107,7 +109,7 @@ export function Modal({ titulo, subtitulo, onClose, children, pie, enfocarCampo 
   // Se dibuja directo en <body>: dentro de la página, una animación con transform la dejaba fuera de la pantalla en el celular.
   return createPortal(
     <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={titulo} ref={ref} tabIndex={-1}>
+      <div className={clase ? `modal ${clase}` : 'modal'} role="dialog" aria-modal="true" aria-label={titulo} ref={ref} tabIndex={-1}>
         <div className="modal-head">
           <div style={{ flex: 1 }}>
             <h2>{titulo}</h2>

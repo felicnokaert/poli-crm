@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { CHEQUE_ESTADOS, CHEQUE_FILTROS, alertaCheque, arToday } from "./cobros-logic.mjs";
-import { FILTRO_TIPO_CHEQUE, contarPorTipo, filtrarPorTipoCheque, formatoCheque, numeroCheque, porFechaDeCobro, resumenTipos, tipoCheque } from "./cheque-format.mjs";
+import { FILTRO_TIPO_CHEQUE, contarPorTipo, filtrarPorTipoCheque, formatoCheque, numeroCheque, porFechaDeCobro, quienDelCheque, resumenTipos, tipoCheque } from "./cheque-format.mjs";
 import { listarCajas, listarCheques, moverCheque, notaCheque } from "./cobros-data.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
 import { Aviso, SinBase, ars, bajarCsv, dia, useCobros, useLoad } from "./CobrosParts.jsx";
@@ -67,7 +67,7 @@ export default function CobrosCheques({ client }) {
     if (texto == null) return;
     try { await notaCheque(db, c, texto, user); lista.reload(); } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
   };
-  const csv = () => bajarCsv(`cheques-${hoy}.csv`, [["Tipo", "Número", "Banco", "Librador", "Cliente", "Empresa", "Cobro (vence)", "Emitido el", "Estado", "Endosado a", "Importe"], ...cheques.map((c) => [tipoCheque(c, c.pago?.tipo), numeroCheque(c.nro), c.banco, c.librador_nombre, c.pago?.cliente?.razon_social || c.pago?.cliente_texto, c.pago?.unidad?.codigo, c.fecha_pago, c.fecha_emision, label(c.estado), c.endosado_a, String(c.importe).replace(".", ",")])]);
+  const csv = () => bajarCsv(`cheques-${hoy}.csv`, [["Tipo", "Número", "Banco", "Cliente", "Librador", "Empresa", "Cobro (vence)", "Emitido el", "Estado", "Endosado a", "Importe"], ...cheques.map((c) => [tipoCheque(c, c.pago?.tipo), numeroCheque(c.nro), c.banco, quienDelCheque(c.pago, c.librador_nombre).cliente, c.librador_nombre, c.pago?.unidad?.codigo, c.fecha_pago, c.fecha_emision, label(c.estado), c.endosado_a, String(c.importe).replace(".", ",")])]);
   return (
     <div className="recibos-bandeja">
       <div className="billing-filters">
@@ -85,6 +85,7 @@ export default function CobrosCheques({ client }) {
             : <div className="recibos-pagos">
               {paged.rows.map((c) => {
                 const alerta = alertaCheque(c, hoy);
+                const quien = quienDelCheque(c.pago, c.librador_nombre);
                 const open = abierto.id === c.id;
                 return (
                   <article key={c.id} className={`recibos-pago${open ? " is-open" : ""}`}>
@@ -96,7 +97,7 @@ export default function CobrosCheques({ client }) {
                         {alerta && <span className={`purchasing-chip ${alerta.tipo === "vencido" ? "is-sin-stock" : "is-bajo"}`}>{alerta.tipo === "vencido" ? `Venció hace ${Math.abs(alerta.dias)} d` : alerta.dias === 0 ? "Vence hoy" : `Vence en ${alerta.dias} d`}</span>}
                       </div>
                     </header>
-                    <p className="recibos-pago-quien"><b>{c.pago?.cliente?.razon_social || c.pago?.cliente_texto || "Sin cliente"}</b><span className="muted small"> · {c.fecha_pago ? <b>cobro {dia(c.fecha_pago)}</b> : <b className="recibos-error">falta la fecha de cobro</b>}{c.fecha_emision ? ` · emitido el ${dia(c.fecha_emision)}` : ""}{c.librador_nombre ? ` · librador ${c.librador_nombre}` : ""}</span></p>
+                    <p className="recibos-pago-quien"><b className={quien.sinCliente ? "muted" : ""}>{quien.texto}</b><span className="muted small"> · {c.fecha_pago ? <b>cobro {dia(c.fecha_pago)}</b> : <b className="recibos-error">falta la fecha de cobro</b>}{c.fecha_emision ? ` · emitido el ${dia(c.fecha_emision)}` : ""}{quien.librador ? ` · librador ${quien.librador}` : ""}</span></p>
                     {c.endosado_a && <p className="small">Endosado a <b>{c.endosado_a}</b></p>}
                     {c.rechazo_motivo && <p className="small recibos-error">Rechazado: {c.rechazo_motivo}</p>}
                     {c.notas && <p className="small muted">Nota: {c.notas}</p>}

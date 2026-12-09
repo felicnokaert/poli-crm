@@ -99,8 +99,7 @@ export function GerenciaCanales({ supabase = null, today = arToday(), conGastos 
         {state.error && <p className="form-notice">No se pudo leer: {state.error}</p>}
         <div className="gerencia-kpi-grid">
           <Kpi loading={state.loading} label="Venta sin IVA" value={usd(data?.total.venta)} />
-          <Kpi loading={state.loading} label="Costo de lo vendido" value={usd(data?.total.costo)} sub={data ? <small className="muted">de {usd(data.total.ventaMedida)} con costo</small> : null} />
-          <Kpi loading={state.loading} label="Comisión y envío ML" value={usd(data ? data.total.comision + data.total.envio : null)} />
+          {/* 9/12 (Felipe: «Gerencia simple; el costo le interesa a Compras»): solo venta y ganancia; el costo queda en la tabla. */}
           <Kpi loading={state.loading} label="Ganancia bruta" value={usd(data?.total.ganancia)} tone={data && data.total.ganancia < 0 ? "bad" : ""} sub={data ? <small className="muted">margen {pct(data.total.margen)}</small> : null} />
           {neta ? <Kpi label="Gastos del mes" value={usd(neta.total.gastos)} /> : null}
           {neta ? <Kpi label="Ganancia neta" value={usd(neta.total.neta)} tone={neta.total.neta < 0 ? "bad" : ""} /> : null}

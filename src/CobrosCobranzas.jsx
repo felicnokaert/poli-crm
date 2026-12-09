@@ -3,10 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Sparkles } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
 import { leido } from "./recibos-bandeja.mjs";
-import { agruparCobranzas, armarBorrador, arToday, parseMonto, primeroElegidas, puedeUnificar, sugerirFacturas, textoContabilium } from "./cobros-logic.mjs";
-import { datosCobranza, deshacerCobranza, marcarReciboEmitido, pagosParaCobranza, unificarPagos } from "./cobros-data.mjs";
-import { Aviso, Copiar, SinBase, TIPO_PAGO, ars, dia, plata, useCobros, useLoad, usd } from "./CobrosParts.jsx";
-import { medioDePago } from "./cheque-format.mjs";
+import { agruparCobranzas, ajustePorDefecto, resumenCobro, armarBorrador, arToday, parseMonto, primeroElegidas, puedeUnificar, sugerirFacturas, textoContabilium } from "./cobros-logic.mjs";
+import { borrarCobros, datosCobranza, deshacerCobranza, guardarCriterio, marcarReciboEmitido, pagosParaCobranza, unificarPagos, volverARevisar } from "./cobros-data.mjs";
+import { Aviso, Copiar, SinBase, ars, dia, plata, useCobros, useLoad, usd } from "./CobrosParts.jsx";
 
 // Cobros → Cobranzas (03/12): de los pagos ya confirmados (llegaron al banco) se arma la cobranza para Contabilium.
 // Igual que «Preparar cobranza» de PoliRecibos: facturas abiertas del cliente (copia comprobantes_cache), imputación con el
@@ -39,7 +38,11 @@ function Armar({ db, grupo, user, onDone }) {
   const [nro, setNro] = useState("");
   const [aviso, setAviso] = useState(null);
   const [busy, setBusy] = useState(false);
+  // 09/12: «Ajuste por tipo de cambio (3 %)» se tilda o no por recibo. null = todavía no lo tocaron (vale el por defecto).
+  const [ajusteOn, setAjusteOn] = useState(null);
+  const [criterioGuardado, setCriterioGuardado] = useState("");
   const d = datos.data;
+  const criterio = criterioGuardado || d?.criterio || "";
 
   useEffect(() => {
     if (!d) return;
@@ -79,8 +82,20 @@ function Armar({ db, grupo, user, onDone }) {
       cheques: d.cheques, retenciones: d.retenciones,
       facturas: facturasOrden.filter((f) => (elegidas || []).includes(f.id)),
       tipoCambio: tcNum || null, hoy: arToday(),
+      aplicarAjuste: ajusteOn ?? ajustePorDefecto({ corresponde: true }, criterio),
     });
-  }, [d, elegidas, facturasOrden, tcNum, pagos, primero]);
+  }, [d, elegidas, facturasOrden, tcNum, pagos, primero, ajusteOn, criterio]);
+
+  const noAjustarNunca = async () => {
+    if (!primero.cliente_id) return;
+    if (!window.confirm(`¿Anotar que a ${primero.cliente?.razon_social || "este cliente"} no se le ajusta por tipo de cambio? Las próximas cobranzas arrancan sin el ajuste (se cambia en «Diferencia de cambio»).`)) return;
+    try {
+      const r = await guardarCriterio(db, primero.cliente_id, { criterio: "pago", toleranciaUsd: "" }, user);
+      if (!r.ok) { setAviso({ texto: r.aviso, error: true }); return; }
+      setCriterioGuardado("pago"); setAjusteOn(false);
+      setAviso({ texto: "Anotado: a este cliente no se le ajusta por tipo de cambio." });
+    } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
+  };
 
   const toggle = (id) => setElegidas((cur) => ((cur || []).includes(id) ? cur.filter((x) => x !== id) : [...(cur || []), id]));
 
@@ -100,7 +115,8 @@ function Armar({ db, grupo, user, onDone }) {
   const emitido = async () => {
     setBusy(true); setAviso(null);
     try {
-      const r = await marcarReciboEmitido(db, { pagos, cobranzaId: grupo.cobranzaId, nro, importe: borrador?.totales.totalCobranza || bruto, tipoCambio: borrador?.tipoCambio || null, user });
+      const aj = borrador?.ajuste?.corresponde ? { aplicado: !!borrador.ajuste.aplicar, tipo: borrador.ajuste.tipo, importe: Math.abs(borrador.ajuste.ajuste), pct: Math.round(borrador.ajuste.pct * 100) / 100 } : null;
+      const r = await marcarReciboEmitido(db, { pagos, cobranzaId: grupo.cobranzaId, nro, importe: borrador?.totales.totalCobranza || bruto, tipoCambio: borrador?.tipoCambio || null, ajusteTc: aj, user });
       if (!r.ok) setAviso({ texto: r.aviso, error: true });
       else onDone(r.completado ? `${r.aviso} Lo ves en «Recibos emitidos».` : `Recibo ${nro} registrado. Lo ves en «Recibos emitidos» para subir el PDF y mandarlo.`);
     } catch (error) {
@@ -147,7 +163,22 @@ function Armar({ db, grupo, user, onDone }) {
           <article className="metric-card"><span>A cuenta</span><strong>{ars(borrador.totales.aCuenta)}</strong><small>lo que sobra</small></article>
         </div>
         {borrador.comprobantes.some((c) => c.moneda === "USD") && <p className="small">Dólares imputados: {usd(borrador.comprobantes.filter((c) => c.moneda === "USD").reduce((s, c) => s + c.importe, 0))} a TC {tc}.</p>}
-        {borrador.ajuste?.corresponde && <p className="quote-warn small">Ajuste por TC (regla del DIARIO, más de 3 %): correspondería una {borrador.ajuste.tipo === "ND" ? "nota de débito" : "nota de crédito"} de {ars(Math.abs(borrador.ajuste.ajuste))} (neto {ars(borrador.ajuste.neto)} + IVA {ars(borrador.ajuste.iva)}). Para cheques largos usá «Diferencia de cambio».</p>}
+        {borrador.ajuste && <div className="cobros-ajuste">
+          <label className="cobros-inline">
+            <input type="checkbox" checked={!!borrador.ajuste.aplicar} disabled={!borrador.ajuste.corresponde} onChange={(e) => setAjusteOn(e.target.checked)} />
+            <span><b>Ajuste por tipo de cambio (3 %)</b></span>
+          </label>
+          <p className="small muted">
+            {!borrador.ajuste.corresponde
+              ? `El dólar de las facturas y el de hoy difieren ${Math.abs(borrador.ajuste.pct).toFixed(1).replace(".", ",")} %: no llega al 3 %, no corresponde ajuste.`
+              : borrador.ajuste.aplicar
+                ? `Difieren ${Math.abs(borrador.ajuste.pct).toFixed(1).replace(".", ",")} %: se anota una ${borrador.ajuste.tipo === "ND" ? "nota de débito" : "nota de crédito"} de ${ars(Math.abs(borrador.ajuste.ajuste))} (neto ${ars(borrador.ajuste.neto)} + IVA ${ars(borrador.ajuste.iva)}). Si con este cliente hay un arreglo, destildalo.`
+                : `Sin ajuste: el borrador dice «acordado con el cliente». (Difieren ${Math.abs(borrador.ajuste.pct).toFixed(1).replace(".", ",")} %; el ajuste sería ${ars(Math.abs(borrador.ajuste.ajuste))}.)`}
+            {criterio === "pago" ? " Este cliente está anotado como «no se ajusta»." : ""}
+          </p>
+          {borrador.ajuste.corresponde && !borrador.ajuste.aplicar && criterio !== "pago" && primero.cliente_id && <button type="button" className="link-button small" onClick={noAjustarNunca}>No ajustarle nunca a este cliente</button>}
+          <p className="small muted">Para cheques largos usá «Diferencia de cambio».</p>
+        </div>}
         {borrador.avisos.map((a) => <p key={a} className="quote-warn small">{a}</p>)}
         <details className="cobros-borrador">
           <summary>Ver el borrador para Contabilium</summary>
@@ -174,7 +205,7 @@ function Armar({ db, grupo, user, onDone }) {
 export const sinRecibo = (p) => p?.unidad?.tipo === "tercero" || (Array.isArray(p?.cuenta) ? p.cuenta[0] : p?.cuenta)?.dueno?.codigo === "SERCOB";
 
 export default function CobrosCobranzas({ client, irA }) {
-  const { db, user } = useCobros(client);
+  const { db, user, por } = useCobros(client);
   const lista = useLoad(() => pagosParaCobranza(db), "lista", !!db);
   const [abierta, setAbierta] = useState("");
   const [marcados, setMarcados] = useState([]);
@@ -196,9 +227,31 @@ export default function CobrosCobranzas({ client, irA }) {
     try { await deshacerCobranza(db, g.cobranzaId, user); setAviso({ texto: "Cobranza separada: los pagos vuelven a estar sueltos." }); lista.reload(); } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
   };
   const listo = (texto) => { setAbierta(""); setAviso({ texto }); lista.reload(); };
+  // 09/12 (Felipe): editar, volver atrás y borrar una cobranza armada que todavía no tiene recibo.
+  const editar = async (g) => {
+    if (!window.confirm("Para editarla, el cobro vuelve a «Por revisar» (ahí cambiás cliente, empresa, importe o cheques) y lo confirmás de nuevo. ¿Seguimos?")) return;
+    try {
+      const r = await volverARevisar(db, g.pagos, user, por);
+      if (!r.hechos) { setAviso({ texto: r.avisos.join(" ") || "No se pudo.", error: true }); return; }
+      setAviso({ texto: `Volvió a «Por revisar»${r.avisos.length ? ` (${r.avisos.join(" ")})` : ""}.`, error: !r.ok });
+      lista.reload();
+      if (irA) irA("bandeja");
+    } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
+  };
+  const borrar = async (g) => {
+    const quien = g.pagos[0]?.cliente?.razon_social || g.pagos[0]?.cliente_texto || "este cliente";
+    const motivo = window.prompt(`¿Borrar el cobro de ${quien} por ${resumenCobro(g).importe}? No se pierde: queda en «Por revisar» → «Ver descartados» para recuperarlo, y queda anotado quién lo borró.\n\nMotivo (opcional):`, "");
+    if (motivo == null) return;
+    try {
+      const r = await borrarCobros(db, g.pagos, user, { por, motivo });
+      if (!r.hechos) { setAviso({ texto: r.avisos.join(" ") || "No se pudo.", error: true }); return; }
+      setAviso({ texto: `Cobro borrado.${r.avisos.length ? ` Ojo: ${r.avisos.join(" ")}` : ""} Se recupera desde «Por revisar» → «Ver descartados».`, error: !r.ok });
+      lista.reload();
+    } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
+  };
   return (
     <div className="recibos-bandeja">
-      <p className="muted small">Pagos ya confirmados que falta pasar a Contabilium. Elegí las facturas, copiá el borrador, cargalo en Contabilium y marcá el recibo con su número. {terceros ? `${terceros === 1 ? "1 pago entró" : `${terceros} pagos entraron`} por SERCOB o quedó con empresa MASTIN/SERCOB: está${terceros === 1 ? "" : "n"} en «MASTIN y SERCOB» (no lleva${terceros === 1 ? "" : "n"} recibo nuestro).` : ""}</p>
+      <p className="muted small">Pagos ya confirmados que falta pasar a Contabilium. Elegí las facturas, copiá el borrador, cargalo en Contabilium y marcá el recibo con su número. Si algo está mal, «Editar» lo devuelve a «Por revisar» y «Borrar» lo descarta (se puede recuperar). Lo que ya tiene recibo se anula en «Recibos emitidos». {terceros ? `${terceros === 1 ? "1 pago entró" : `${terceros} pagos entraron`} por SERCOB o quedó con empresa MASTIN/SERCOB: está${terceros === 1 ? "" : "n"} en «MASTIN y SERCOB» (no lleva${terceros === 1 ? "" : "n"} recibo nuestro).` : ""}</p>
       <Aviso aviso={aviso} />
       {marcados.length > 0 && <div className="recibos-botones cobros-barra">
         <span className="small">{marcados.length} elegidos</span>
@@ -213,20 +266,27 @@ export default function CobrosCobranzas({ client, irA }) {
               {gruposPaged.rows.map((g) => {
                 const p = g.pagos[0];
                 const open = abierta === g.key;
+                const res = resumenCobro(g);
                 return (
                   <article key={g.key} className={`recibos-pago${open ? " is-open" : ""}`}>
                     <header className="recibos-pago-head">
                       <div>
                         {!g.cobranzaId && <label className="cobros-check-hit"><input type="checkbox" className="cobros-check" aria-label="Elegir para unificar" checked={marcados.includes(p.id)} onChange={() => setMarcados((cur) => (cur.includes(p.id) ? cur.filter((x) => x !== p.id) : [...cur, p.id]))} /></label>}
-                        <span className="recibos-importe">{ars(g.totalArs)}</span>
-                        <span className="muted small"> · {dia(g.fecha)} · {g.pagos.length > 1 ? `${g.pagos.length} pagos unificados` : medioDePago(p) || TIPO_PAGO[p.tipo] || p.tipo}</span>
+                        <span className="recibos-importe">{res.importe}</span>
+                        {res.equivalente && <span className="muted small"> {res.equivalente}</span>}
+                        <span className="muted small"> · recibido {dia(g.fecha)}{g.pagos.length > 1 ? ` · ${g.pagos.length} pagos unificados` : ""}</span>
                       </div>
                       <div className="recibos-pago-chips">{p.unidad?.codigo && <span className="purchasing-chip">{p.unidad.codigo}</span>}{g.mezcla && <span className="purchasing-chip is-sin-stock">Clientes o empresas distintas</span>}</div>
                     </header>
-                    <p className="recibos-pago-quien"><b>{p.cliente?.razon_social || p.cliente_texto || "Sin cliente"}</b>{p.cliente?.cuit && <span className="muted small"> · CUIT {p.cliente.cuit}</span>}</p>
+                    <p className="recibos-pago-quien"><b className={p.cliente ? "" : "muted"}>{p.cliente?.razon_social || "Sin cliente asignado"}</b>{p.cliente?.cuit && <span className="muted small"> · CUIT {p.cliente.cuit}</span>}{!p.cliente && p.cliente_texto && <span className="muted small"> · figura «{p.cliente_texto}»</span>}</p>
+                    <ul className="cobros-medios small">
+                      {res.medios.map((m, i) => <li key={i}><b>{m.texto}</b>{m.cobro && <span className={m.sinFecha ? " recibos-error" : ""}> · {m.cobro}</span>}{m.librador && m.librador !== p.cliente?.razon_social && <span className="muted"> · librador {m.librador}</span>}</li>)}
+                    </ul>
                     {!open && <div className="recibos-botones">
                       {!(g.sinDatos || g.mezcla) && <button type="button" className="primary" onClick={() => { setAbierta(g.key); setAviso(null); }}>Armar cobranza</button>}
-                      {g.cobranzaId && <button type="button" className="secondary" onClick={() => deshacer(g)}>Separar los pagos</button>}
+                      {g.cobranzaId && <button type="button" className="secondary" onClick={() => deshacer(g)}>Volver atrás: separar los pagos</button>}
+                      <button type="button" className="secondary" onClick={() => editar(g)}>Editar</button>
+                      <button type="button" className="danger-link" onClick={() => borrar(g)}>Borrar</button>
                       {g.sinDatos && <span className="small muted cobros-falta">Para armar la cobranza falta el cliente o la empresa.{irA && <> <button type="button" className="link-button" onClick={() => irA("bandeja")}>Completar</button></>}</span>}
                       {!g.sinDatos && g.mezcla && <span className="small muted cobros-falta">Son de clientes o empresas distintas: separá los pagos para armar cada cobranza.</span>}
                     </div>}

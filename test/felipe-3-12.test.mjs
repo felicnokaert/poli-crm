@@ -70,9 +70,9 @@ test('Tambores (6/12): Expedición ve la tabla de Gerencia sin leer costos, prec
   const datos = quitarComentarios(readFileSync(new URL('../src/tambores-datos.js', import.meta.url), 'utf8'));
   assert.doesNotMatch(datos, /variant_prices|price_lists|\bcost/i);
   const pantalla = quitarComentarios(readFileSync(new URL('../src/GerenciaStock.jsx', import.meta.url), 'utf8'));
-  assert.ok(pantalla.includes('{!sinPlata ? <th scope="col" className="num">Costo</th> : null}'), 'sin columna Costo');
-  assert.ok(pantalla.includes('{!sinPlata ? <><th scope="col" className="num">Precio</th><th scope="col" className="num">Mínimo</th></> : null}'), 'sin columnas Precio y Mínimo');
-  assert.match(pantalla, /sinPlata \? null : <label/, 'sin el filtro «bajo el mínimo»');
+  // 9/12 (Felipe y Diego): ni costo, ni precio, ni mínimo en ningún lado de esta tabla; solo lee sin plata.
+  assert.doesNotMatch(pantalla, />Costo<|>Precio<|>Mínimo<|bajo el mínimo/);
+  assert.ok(pantalla.includes('loadTablaStock(supabase, { sinPlata: true })'), 'nunca lee costos ni precios');
 });
 
 const hoja = [

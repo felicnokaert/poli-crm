@@ -4,7 +4,7 @@
 (function () {
   var clave = (new URLSearchParams(location.hash.replace(/^#/, '')).get('k')) || '';
   var $ = function (id) { return document.getElementById(id); };
-  var para = $('para'), lista = $('lista'), filtros = $('filtros');
+  var para = $('para'), lista = $('lista'), filtros = $('filtros'), lpCaja = $('lp');
   var pedidos = [], filtro = 'para-facturar';
 
   function el(tag, attrs, children) {
@@ -42,7 +42,7 @@
     extra.push(el('p', { class: 'datos' }, ['Entrega: ', el('b', { text: p.entrega }), ' · Destino: ', el('b', { text: p.destino })]));
     if (p.mail) extra.push(el('p', { class: 'datos' }, ['Mail del cliente: ', el('b', { text: p.mail })]));
     if (p.nota) extra.push(el('p', { class: 'datos' }, ['Nota: ', el('b', { text: p.nota })]));
-    if (p.estado === 'facturado') extra.push(el('p', { class: 'msg ok', text: 'Facturado' + (p.factura ? ': ' + p.factura : '') }));
+    if (p.estado === 'facturado') extra.push(el('p', { class: 'msg ok', text: (p.automatico ? 'Facturado automáticamente con ' : 'Facturado con ') + (p.factura || 'la factura 0003') + (p.factura_fecha ? ' del ' + fechaAR(p.factura_fecha + 'T12:00:00Z') : '') + (p.automatico ? '. No tenés que marcar nada.' : '.') }));
     if (p.estado === 'para-facturar') {
       if (p.devolver) extra.push(el('p', { class: 'aviso', text: p.vendedor + ' te pide que se lo devuelvas' + (p.devolver.motivo ? ': ' + p.devolver.motivo : '') + '. Si todavía no lo facturaste, tocá «Devolver».' }));
       extra.push(acciones(p));
@@ -117,7 +117,9 @@
     if (!b) return;
     filtro = b.getAttribute('data-f');
     Array.prototype.forEach.call(filtros.querySelectorAll('button'), function (x) { x.setAttribute('aria-selected', String(x === b)); });
-    dibujar();
+    var esLp = filtro === 'lp';
+    lista.hidden = esLp; lpCaja.hidden = !esLp;
+    if (esLp) cargarLp(); else dibujar();
   });
 
   function cargar() {
@@ -131,6 +133,141 @@
         filtros.hidden = false;
         dibujar();
       }).catch(function () { para.textContent = 'No hay conexión. Probá de nuevo en un rato.'; });
+  }
+
+  // ── LP: cuenta de venta y líquido producto (9/12). El servidor arma la LP, el control OK/DIF y el PDF.
+  var lp = { facturas: [], elegidas: {}, tcs: {}, pu: {}, numero: '', fecha: '', modo: 'preimpreso', armado: null, lps: [], talonario: null };
+  function usd(n) { return n == null ? '—' : 'US$ ' + Number(n).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function pesos(n) { return n == null ? '—' : '$ ' + Number(n).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function hoy() { return new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10); }
+  function post(ruta, body) {
+    return fetch('/api/mastin/' + ruta, { method: 'POST', headers: { 'X-Mastin-Key': clave, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  }
+  function cuerpoLp(extra) {
+    var ids = Object.keys(lp.elegidas).filter(function (k) { return lp.elegidas[k]; });
+    var b = { facturas: ids, numero: lp.numero, fecha: lp.fecha, tcs: lp.tcs, pu: lp.pu, modo: lp.modo };
+    Object.keys(extra || {}).forEach(function (k) { b[k] = extra[k]; });
+    return b;
+  }
+  function cargarLp() {
+    lpCaja.textContent = 'Cargando facturas…';
+    return fetch('/api/mastin/lp-facturas', { headers: { 'X-Mastin-Key': clave } })
+      .then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+      .then(function (b) {
+        if (!b || !b.ok) { lpCaja.textContent = (b && b.error) || 'No se pudo leer.'; return; }
+        lp.facturas = b.facturas || []; lp.elegidas = {}; lp.armado = null; lp.tcs = {}; lp.pu = {};
+        lp.numero = b.siguiente || ''; lp.fecha = hoy(); lp.lps = b.lps || []; lp.talonario = b.talonario || null;
+        dibujarLp();
+      }).catch(function () { lpCaja.textContent = 'No hay conexión. Probá de nuevo.'; });
+  }
+  function clientesElegidos() {
+    var set = {};
+    lp.facturas.forEach(function (f) { if (lp.elegidas[f.id]) set[f.cliente] = 1; });
+    return Object.keys(set).length;
+  }
+  function dibujarLp() {
+    lpCaja.textContent = '';
+    if (lp.talonario && lp.talonario.texto) lpCaja.appendChild(el('p', { class: 'aviso', text: lp.talonario.texto }));
+    lpCaja.appendChild(el('p', { class: 'muted', text: 'Elegí las facturas 0003 que todavía no están en una LP (de 1 a 5 clientes) y tocá «Armar LP».' }));
+    if (!lp.facturas.length) lpCaja.appendChild(el('p', { class: 'muted', text: 'Todas las facturas 0003 de los últimos 45 días ya están en una LP.' }));
+    lp.facturas.forEach(function (f) {
+      var box = el('input', { type: 'checkbox' }); box.checked = !!lp.elegidas[f.id];
+      box.addEventListener('change', function () { lp.elegidas[f.id] = box.checked; lp.armado = null; dibujarLp(); });
+      lpCaja.appendChild(el('label', { class: 'elegir' }, [box, el('span', {}, [el('b', { text: f.cliente }), el('small', { class: 'muted', text: f.numero + ' · ' + fechaAR(f.fecha + 'T12:00:00Z') + ' · ' + f.productos })])]));
+    });
+    var n = clientesElegidos();
+    var numero = el('input', { type: 'text', 'aria-label': 'Número de LP' }); numero.value = lp.numero;
+    numero.addEventListener('change', function () { lp.numero = numero.value.trim(); });
+    var fecha = el('input', { type: 'date', 'aria-label': 'Fecha' }); fecha.value = lp.fecha;
+    fecha.addEventListener('change', function () { lp.fecha = fecha.value; });
+    lpCaja.appendChild(el('div', { class: 'dos' }, [el('label', {}, ['Número de LP', numero]), el('label', {}, ['Fecha', fecha])]));
+    var armar = el('button', { type: 'button', class: 'guardar', text: n ? 'Armar LP (' + n + ' cliente' + (n === 1 ? '' : 's') + ')' : 'Armar LP' });
+    armar.disabled = !n || n > 5;
+    var msg = el('p', { class: 'msg', role: 'status' });
+    armar.addEventListener('click', function () { armarLp(msg, armar); });
+    lpCaja.appendChild(el('div', { class: 'acciones' }, [armar]));
+    if (n > 5) lpCaja.appendChild(el('p', { class: 'aviso', text: 'Una LP lleva hasta 5 clientes.' }));
+    lpCaja.appendChild(msg);
+    if (lp.armado) lpCaja.appendChild(vistaLp(lp.armado));
+    if (lp.lps.length) lpCaja.appendChild(el('p', { class: 'muted chico', text: 'Últimas LP: ' + lp.lps.slice(0, 5).map(function (l) { return l.numero + ' (' + l.clientes.join(', ') + ')'; }).join(' · ') }));
+  }
+  function armarLp(msg, boton) {
+    boton.disabled = true; msg.className = 'msg'; msg.textContent = 'Armando…';
+    return post('lp-armar', cuerpoLp()).then(function (r) { return r.json().catch(function () { return { ok: false }; }); })
+      .then(function (b) {
+        boton.disabled = false;
+        if (!b || !b.ok) { msg.className = 'msg error'; msg.textContent = (b && b.error) || 'No se pudo armar.'; return; }
+        lp.armado = b; msg.textContent = ''; dibujarLp();
+      }).catch(function () { boton.disabled = false; msg.className = 'msg error'; msg.textContent = 'Sin conexión.'; });
+  }
+  // 9/12: el T.C. de la LP es el dólar DIVISA BNA del día de la factura (el de Contabilium es billete y no se usa).
+  function fuenteTc(blq) {
+    var fuente = blq.tcFuente === 'manual' ? 'Escrito a mano' + (blq.tcDivisa ? ' · ' + blq.tcDivisaTexto + ': ' + pesos(blq.tcDivisa) : '')
+      : blq.tcFuente === 'divisa' ? blq.tcDivisaTexto : 'Sin dólar divisa guardado del ' + blq.fecha + ': escribilo a mano';
+    return fuente + ' · Billete en Contabilium ' + (blq.tcFactura ? pesos(blq.tcFactura) : 'sin dato') + ' (no se usa)';
+  }
+  var COLS = [['descrip', 'Descrip'], ['cant', 'Cant.'], ['precio', 'Precio vta'], ['importe', 'Importe vta'], ['pu', 'P.U. Liq.'], ['neto', 'Imp. neto'], ['tc', 'T.C.']];
+  function vistaLp(b) {
+    var d = b.doc;
+    var caja = el('div', { class: 'lp' });
+    d.bloques.forEach(function (blq, i) {
+      var ctrl = (b.control.bloques[i] || { filas: [] }).filas;
+      var tc = el('input', { type: 'number', step: '0.01', inputmode: 'decimal', 'aria-label': 'Dólar de ' + blq.factura }); tc.value = lp.tcs[blq.factura] != null ? String(lp.tcs[blq.factura]) : String(blq.tc || ''); tc.placeholder = 'Escribilo a mano';
+      tc.addEventListener('change', function () { lp.tcs[blq.factura] = tc.value; });
+      var filas = blq.filas.map(function (f) {
+        var pu = el('input', { type: 'number', step: '0.01', inputmode: 'decimal', 'aria-label': 'P.U. Liq. ' + f.codigo }); pu.value = f.rendicion == null ? '' : String(f.rendicion);
+        pu.addEventListener('change', function () { lp.pu[blq.factura + '|' + f.codigo] = pu.value; });
+        return el('div', { class: 'fila-lp' }, [el('span', {}, [el('b', { text: f.descripcion }), ' · ' + kg(f.cantidad) + ' · venta ' + usd(f.precio) + '/kg · comisión ' + usd(f.comision) + ' · neto ' + usd(f.neto)]), el('label', {}, ['P.U. Liq. (lista ' + (b.lista[f.codigo] != null ? usd(b.lista[f.codigo]) : 'sin precio') + ')', pu])]);
+      });
+      var tabla = el('table', { class: 'control' }, [
+        el('thead', {}, [el('tr', {}, [el('th', { text: 'Producto' })].concat(COLS.map(function (c) { return el('th', { text: c[1] }); })))]),
+        el('tbody', {}, ctrl.map(function (x) { return el('tr', {}, [el('th', { text: x.codigo })].concat(COLS.map(function (c) { return el('td', { class: x[c[0]] === 'OK' ? 'ok' : 'dif', text: x[c[0]] }); }))); })),
+      ]);
+      caja.appendChild(el('div', { class: 'bloque' }, [
+        el('b', { text: blq.cliente + ' · CUIT ' + (blq.cuit || '—') + ' · ' + blq.factura }),
+        el('label', {}, ['Dólar divisa (t.c.)', tc, el('small', { class: 'muted', text: fuenteTc(blq) })]),
+      ].concat(filas).concat([el('div', { class: 'scroll' }, [tabla])])));
+    });
+    var T = d.totales;
+    caja.appendChild(el('div', { class: 'totales' }, [
+      el('div', {}, [el('span', { text: 'Total de ventas (sin IVA)' }), el('b', { text: usd(T.venta.usd.sub) })]),
+      el('div', {}, [el('span', { text: 'Comisión (sin IVA)' }), el('b', { text: usd(T.comision.usd.sub) })]),
+      el('div', {}, [el('span', { text: 'Ventas netas a MAS-TIN con IVA' }), el('b', { text: usd(T.neto.usd.total) + ' · ' + pesos(T.neto.ars.total) })]),
+    ]));
+    var avisos = (b.avisos || []).concat(b.control.difs || []);
+    if (avisos.length) caja.appendChild(el('p', { class: 'aviso', text: (b.control.ok ? '' : 'Hay diferencias (DIF): ') + avisos.join(' · ') }));
+    caja.appendChild(el('div', { class: 'radios', role: 'radiogroup', 'aria-label': 'Tipo de PDF' }, [['preimpreso', 'Para imprimir sobre el talonario'], ['completo', 'Hoja completa (para mail)']].map(function (o) {
+      var r = el('input', { type: 'radio', name: 'lp-modo' }); r.checked = lp.modo === o[0];
+      r.addEventListener('change', function () { lp.modo = o[0]; });
+      return el('label', {}, [r, o[1]]);
+    })));
+    var msg = el('p', { class: 'msg', role: 'status' });
+    var recalcular = el('button', { type: 'button', class: 'guardar secundario', text: 'Recalcular con los cambios' });
+    recalcular.addEventListener('click', function () { armarLp(msg, recalcular); });
+    var ver = el('button', { type: 'button', class: 'guardar secundario', text: 'Solo ver el PDF' });
+    ver.addEventListener('click', function () { bajarPdf(false, msg, ver); });
+    var guardar = el('button', { type: 'button', class: 'guardar', text: 'Guardar LP y descargar PDF' });
+    guardar.addEventListener('click', function () {
+      if (!b.control.ok && !confirm('El control tiene diferencias (DIF). ¿Guardar igual?')) return;
+      bajarPdf(true, msg, guardar);
+    });
+    caja.appendChild(el('div', { class: 'acciones' }, [guardar, ver, recalcular]));
+    caja.appendChild(msg);
+    return caja;
+  }
+  function bajarPdf(guardar, msg, boton) {
+    boton.disabled = true; msg.className = 'msg'; msg.textContent = guardar ? 'Guardando…' : 'Armando el PDF…';
+    return post('lp-pdf', cuerpoLp({ guardar: guardar })).then(function (r) {
+      if (!r.ok) return r.json().catch(function () { return {}; }).then(function (b) { throw new Error((b && b.error) || 'No se pudo.'); });
+      return r.blob();
+    }).then(function (blob) {
+      boton.disabled = false;
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a'); a.href = url; a.download = 'LP ' + (lp.numero || 'sin-numero') + '.pdf'; a.click();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      msg.className = 'msg ok'; msg.textContent = guardar ? 'LP ' + lp.numero + ' guardada.' : 'PDF descargado (no se guardó).';
+      if (guardar) setTimeout(cargarLp, 1200);
+    }).catch(function (e) { boton.disabled = false; msg.className = 'msg error'; msg.textContent = e.message || 'Sin conexión.'; });
   }
 
   if (!/^[A-Za-z0-9_-]{32,80}$/.test(clave)) { para.textContent = 'Este link no es válido. Pedile uno nuevo a Poliplast.'; return; }

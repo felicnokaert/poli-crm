@@ -74,6 +74,15 @@ export function ajusteCambiario(items = [], tcRecibo, umbralPct = UMBRAL_AJUSTE_
   return { pct, ajuste, neto: r2(Math.abs(ajuste) / IVA), iva: r2(Math.abs(ajuste) - Math.abs(ajuste) / IVA), tipo: ajuste < 0 ? 'ND' : 'NC', corresponde: Math.abs(pct) > umbralPct };
 }
 
+/**
+ * 09/12 (Felipe): el ajuste por TC es una OPCIÓN por recibo, no algo automático (con algunos clientes hay un arreglo y no
+ * se ajusta). Por defecto se tilda solo si corresponde (más de 3 %) y el cliente NO está marcado «no se ajusta»
+ * (criterio 'pago' de Diferencia de cambio). Así lo seguro es no perder la diferencia, salvo el arreglo ya anotado.
+ */
+export function ajustePorDefecto(ajuste, criterioCliente = '') {
+  return !!ajuste?.corresponde && criterioCliente !== 'pago';
+}
+
 const TIPO_RET = { ganancias: 'Ganancias', iibb: 'IIBB', iva: 'IVA', suss: 'SUSS', sellos: 'Sellos', seg_hig: 'Seg. e Hig', percepcion: 'Percepción' };
 function formaDe(tipo) {
   if (tipo === 'echeq' || tipo === 'cheque') return 'Cheque';
@@ -86,7 +95,7 @@ function formaDe(tipo) {
  * Borrador con la estructura del formulario «Nueva cobranza» de Contabilium (copia de PoliRecibos, borrador-cobranza.ts).
  * Es una SIMULACIÓN: nada se manda a Contabilium. El recibo va por el BRUTO (neto cobrado + retenciones).
  */
-export function armarBorrador({ empresa, cliente, puntoVenta = null, pagos = [], cheques = [], retenciones = [], facturas = [], tipoCambio = null, hoy }) {
+export function armarBorrador({ empresa, cliente, puntoVenta = null, pagos = [], cheques = [], retenciones = [], facturas = [], tipoCambio = null, hoy, aplicarAjuste = null }) {
   const avisos = [];
   const formas = [];
   for (const p of pagos) {
@@ -132,8 +141,14 @@ export function armarBorrador({ empresa, cliente, puntoVenta = null, pagos = [],
     observaciones: `Cobro del ${fechas[0] ? ddmmaa(fechas[0]) : '—'}${refs.length ? ` · ref. ${refs.join(', ')}` : ''}`,
     totales: { cobrado, retenciones: totalRet, totalCobranza, imputado, aCuenta: aCuentaArs },
     avisos,
-    ajuste: ajusteCambiario(items, tc),
+    ajuste: conDecision(ajusteCambiario(items, tc), aplicarAjuste),
   };
+}
+
+// aplicar = la persona tildó «Ajuste por tipo de cambio (3 %)». Sin decisión (null) vale lo de siempre: si corresponde.
+function conDecision(ajuste, aplicarAjuste) {
+  if (!ajuste) return null;
+  return { ...ajuste, aplicar: !!ajuste.corresponde && (aplicarAjuste == null ? true : !!aplicarAjuste) };
 }
 
 /** Texto para pegar/seguir al cargar la cobranza a mano en Contabilium (la carga automática sigue apagada). */
@@ -156,6 +171,11 @@ export function textoContabilium(b) {
     for (const x of b.retenciones) l.push(`  ${x.tipo}${x.nroCertificado ? ` cert. ${x.nroCertificado}` : ''}: ${pesos(x.importe)}`);
   }
   l.push(`TOTAL RECIBO (bruto): ${pesos(b.totales.totalCobranza)}`);
+  if (b.ajuste?.corresponde) {
+    l.push(b.ajuste.aplicar
+      ? `Ajuste por tipo de cambio: ${b.ajuste.tipo === 'ND' ? 'NOTA DE DÉBITO' : 'NOTA DE CRÉDITO'} ${pesos(Math.abs(b.ajuste.ajuste))} (neto ${pesos(b.ajuste.neto)} + IVA ${pesos(b.ajuste.iva)})`
+      : 'Sin ajuste por tipo de cambio (acordado con el cliente).');
+  }
   l.push(`Observaciones: ${b.observaciones}`);
   return l.join('\n');
 }
@@ -215,6 +235,41 @@ export function agruparCobranzas(pagos = []) {
     const fechas = g.pagos.map((p) => p.fecha_operacion).filter(Boolean).sort();
     return { ...g, totalArs, fecha: fechas[0] || null, mezcla: clientes.size > 1 || unidades.size > 1, sinDatos: !clientes.size || !unidades.size };
   }).sort((a, b) => String(a.fecha || '').localeCompare(String(b.fecha || '')));
+}
+
+const usdTxt = (n) => `U$S ${r2(n).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/**
+ * 09/12 (Felipe, tarjeta de Cobranzas): qué se muestra de un cobro antes de armar la cobranza.
+ * - importe en la moneda en que pagó: «U$S 1.000,00» (con su equivalente en pesos aparte), nunca «$» para dólares;
+ * - cada cheque dice si es físico o e-cheq, su número y la fecha de COBRO (la que importa), y el librador como dato chico.
+ * Devuelve { importe, equivalente, medios: [{ texto, cobro, librador }], recibido }.
+ */
+export function resumenCobro(grupo = {}) {
+  const pagos = grupo.pagos || [];
+  const usdPagos = pagos.filter((p) => p.moneda === 'USD');
+  const enUsd = usdPagos.length > 0 && usdPagos.length === pagos.length;
+  const totUsd = r2(usdPagos.reduce((s, p) => s + Number(p.importe || 0), 0));
+  const totArs = r2(pagos.reduce((s, p) => s + Number(p.moneda === 'USD' ? (p.importe_ars ?? 0) : (p.importe ?? 0)), 0));
+  const importe = enUsd ? usdTxt(totUsd) : pesos(totArs);
+  const equivalente = enUsd ? (totArs > 0 ? `= ${pesos(totArs)}` : 'falta el tipo de cambio') : usdPagos.length ? `incluye ${usdTxt(totUsd)}` : '';
+  const medios = [];
+  for (const p of pagos) {
+    const cheques = Array.isArray(p.cheques) ? p.cheques : [];
+    if (cheques.length) {
+      for (const c of cheques) {
+        const e = esEcheq(c, p.tipo);
+        const nro = numeroCheque(c.nro);
+        medios.push({ texto: `${e ? 'E-cheq' : 'Cheque físico'}${nro ? ` N° ${nro}` : ' sin número'}`, cobro: c.fecha_pago ? `cobro ${ddmmaa(c.fecha_pago)}` : 'falta la fecha de cobro', sinFecha: !c.fecha_pago, librador: String(c.librador_nombre || '').trim() });
+      }
+    } else if (p.tipo === 'cheque' || p.tipo === 'echeq') {
+      medios.push({ texto: `${p.tipo === 'echeq' ? 'E-cheq' : 'Cheque físico'} sin detalle`, cobro: 'falta la fecha de cobro', sinFecha: true, librador: '' });
+    } else {
+      medios.push({ texto: medioDePago(p) || p.tipo || '', cobro: '', sinFecha: false, librador: '' });
+    }
+  }
+  const fechas = pagos.map((p) => p.fecha_operacion).filter(Boolean).sort();
+  return { importe, equivalente, medios, recibido: fechas[0] ? ddmmaa(fechas[0]) : '—' };
 }
 
 /** ¿Se pueden unificar estos pagos? (mismo cliente y misma empresa, ninguno con recibo). */
@@ -408,6 +463,37 @@ export function arqueo(sistema, contadoRaw) {
   if (contado == null) return { error: 'Escribí cuánto contaste en la caja.' };
   const diferencia = r2(contado - Number(sistema || 0));
   return { contado: r2(contado), sistema: r2(sistema), diferencia, coincide: Math.abs(diferencia) < 0.005 };
+}
+
+// 09/12 (Felipe): la caja ABRE con lo que se contó al cerrar el día anterior (último cierre de recibos.cierres_caja).
+export const AVISO_DIFERENCIA_APERTURA = 'Diferencia con el cierre anterior: posible error de caja o de conteo.';
+
+/**
+ * Apertura del día de una caja. cierreAnterior = { fecha, saldo_contado } (el último cierre ANTES del día) o null;
+ * aperturaSistema = saldo con el que el sistema arranca el día (saldos_cajas_al.apertura); contado = lo que contaron al
+ * abrir (opcional). Devuelve { base, desde, diferenciaSistema, diferenciaConteo, aviso }:
+ * - base: con cuánto abre (lo contado al cierre anterior; sin cierre anterior, lo del sistema);
+ * - diferenciaSistema: el sistema no arranca donde se cerró (movimientos cargados con fecha vieja después del cierre, o un
+ *   cierre con diferencia sin ajustar);
+ * - diferenciaConteo: lo contado hoy al abrir contra la base.
+ */
+export function aperturaDeCaja({ cierreAnterior = null, aperturaSistema = null, contado = null } = {}) {
+  const tieneCierre = cierreAnterior && Number.isFinite(Number(cierreAnterior.saldo_contado));
+  const sistema = Number.isFinite(Number(aperturaSistema)) && aperturaSistema !== null ? r2(aperturaSistema) : null;
+  const base = tieneCierre ? r2(cierreAnterior.saldo_contado) : sistema;
+  const desde = tieneCierre ? String(cierreAnterior.fecha || '').slice(0, 10) : '';
+  const difSis = tieneCierre && sistema !== null ? r2(sistema - base) : 0;
+  const c = contado === null || contado === undefined || contado === '' ? null : parseMonto(contado);
+  const difConteo = c !== null && base !== null ? r2(c - base) : null;
+  const hay = Math.abs(difSis) >= 0.005 || (difConteo !== null && Math.abs(difConteo) >= 0.005);
+  return { base, desde, diferenciaSistema: Math.abs(difSis) >= 0.005 ? difSis : 0, diferenciaConteo: difConteo, contado: c, aviso: hay ? AVISO_DIFERENCIA_APERTURA : '' };
+}
+
+/** El último cierre de cada caja (lista ordenada por fecha descendente) → Map caja_id → cierre. */
+export function ultimosCierres(cierres = []) {
+  const out = new Map();
+  for (const c of [...cierres].sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')))) if (!out.has(c.caja_id)) out.set(c.caja_id, c);
+  return out;
 }
 
 // ─────────────────────────── Terceros: MASTIN y SERCOB ───────────────────────────

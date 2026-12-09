@@ -17,6 +17,8 @@ export const GERENCIA_TABS = [
   { id: 'ventas', label: 'Ventas', hint: 'Cuánto vendió cada vendedor en cada razón social (dólares sin IVA) y cuánto cumplió del objetivo.', parts: [
     { id: 'vendedores', label: 'Por vendedor', needs: 'sales' },
     { id: 'ranking', label: 'Ranking de productos', needs: 'sales' },
+    // 9/12 (David y Felipe): poliuretano a granel de MAS TIN por año y mes, facturado y por la cuenta promo.
+    { id: 'mastin-historico', label: 'Histórico MAS TIN', needs: 'sales' },
     // 6/12 (Felipe): «Qué dicen los clientes» salió de Gerencia («no lo van a leer»).
     // 04/12 (Felipe: «Comisiones únicamente en Gerencia, en su tablero; sacalo YA de Ventas»). Solo quien puede verlas.
     { id: 'comisiones', label: 'Comisiones', needs: 'sales', comisiones: true },
@@ -28,7 +30,7 @@ export const GERENCIA_TABS = [
   ] },
   // 4/12 (Felipe): se llama «Stock». El rótulo de permisos sigue «Compras y stock» (gerencia.compras-y-stock) para no
   // perder lo que ya está tildado en Equipo y cuentas; en pantalla se muestra `titulo`.
-  { id: 'compras-y-stock', label: 'Compras y stock', titulo: 'Stock', hint: 'Tambores, máquinas y repuestos que habilita Diego: stock contado, costo, precio y mínimo.', parts: [
+  { id: 'compras-y-stock', label: 'Compras y stock', titulo: 'Stock', hint: 'Cuánto hay de tambores, máquinas y repuestos en Villa Domínico y en Mar del Plata.', parts: [
     { id: 'tambores', label: 'Stock', needs: 'stock' },
   ] },
   // 04/12 (Felipe): Ganancia se fusionó con Canales: una sola vista (USD sin IVA) con filtro «Ver por» canal, empresa o

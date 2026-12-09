@@ -334,6 +334,21 @@ async function usuarioActualLento(): Promise<Usuario | null> {
       return (data ?? []) as Evento[]
     },
 
+    async pesosPorCodigo(codigos) {
+      // Peso de Shopify (gramos por variante, cruzado por SKU). Si un SKU tiene varios pesos, el mayor (más seguro para el envío).
+      const lista = [...new Set(codigos.map((c) => c.trim()).filter(Boolean))]
+      if (!lista.length) return {}
+      const variantes = [...new Set(lista.flatMap((c) => [c, c.toUpperCase(), c.toLowerCase()]))]
+      const { data, error } = await sb.from('shopify_variants').select('sku,weight_grams').in('sku', variantes).gt('weight_grams', 0).limit(1000)
+      if (error) lanzar(error)
+      const out: Record<string, number> = {}
+      for (const r of (data ?? []) as { sku: string; weight_grams: number }[]) {
+        const k = r.sku.trim().toUpperCase()
+        out[k] = Math.max(out[k] ?? 0, Number(r.weight_grams) || 0)
+      }
+      return out
+    },
+
     async pedidosShopify() {
       const desde = new Date(Date.now() - 60 * 86_400_000).toISOString()
       const { data, error } = await sb.from('shopify_pedidos').select('id,name,created_at,total,currency,delivery,shipping_title,items,cliente,cancelado,factura_at,remito_at,produccion_at,pasos_por')

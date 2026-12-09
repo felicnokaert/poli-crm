@@ -43,6 +43,7 @@ const MODULE_TABLISTS = {
   'src/RecibosNativo.jsx|Grupos de Cobros': ['recibos', 'COBROS_GROUPS'], // 05/12: Cobros · Cuentas
   'src/RecibosNativo.jsx|`Partes de ${grupo.label}`': ['recibos', 'RECIBOS_TABS'],
   'src/Gastos.jsx|Gastos': ['gastos', 'GASTOS_TABS'],
+  'src/QuoteBuilder.jsx|Presupuestos': ['quoter', 'QUOTER_TABS'], // 9/12: Mis presupuestos · Catálogo para clientes
   'src/Compras.jsx|Compras': ['compras', 'COMPRAS_TABS'],
   'src/Academy.jsx|Academia': ['academy', 'ACADEMY_TABS'],
   'src/Rrhh.jsx|RRHH': ['rrhh', 'RRHH_TABS'],
@@ -62,6 +63,8 @@ const FILTROS = {
   'src/AgentDesk.jsx|Vista de la mesa': 'parte de Tareas → Automatizaciones → Mesa de agentes (solo administradores): propuestas o mesa chica',
   'src/ClientEmails.jsx|Vendedor': 'filtro',
   'src/MastinRemitos.jsx|Qué remitos ver': 'filtro (Por salir / Salieron / Archivados) dentro de MAS TIN → Remitos y MAS TIN',
+  'src/GerenciaMastin.jsx|Ver por': 'filtro (Por año / Por mes) dentro de Gerencia → Ventas → Histórico MAS TIN',
+  'src/GerenciaMastin.jsx|Qué kilos': 'filtro (Todo / Facturado / Cuenta promo) de la comparación mes a mes en Gerencia → Ventas → Histórico MAS TIN',
   'src/MastinPedidos.jsx|Qué pedidos ver': 'filtro (Para facturar / Facturados / Cancelados) dentro de MAS TIN → Pedidos',
   'src/MlQuestions.jsx|Preguntas': 'parte de Mercado Libre → Preguntas (Sin responder / Historial, mismo permiso mercadolibre.preguntas)',
   'src/Comisiones.jsx|Comisiones': 'Comisiones (4/12: salió de Ventas; hoy no la dibuja ninguna pantalla)',
@@ -147,7 +150,7 @@ test('Qué ve: SUBMODULES = pestañas reales de cada pantalla (+ permisos que no
     prospecting: labels(TABS.PROSPECT_TABS), mercadolibre: labels(TABS.ML_TABS), shopify: labels(TABS.SHOPIFY_TABS),
     productos: labels(TABS.PRODUCT_TABS), radar: labels(TABS.RADAR_TABS), stock: [...labels(TABS.STOCK_TABS), ...extra('stock')], recibos: [...labels(TABS.RECIBOS_TABS), ...extra('recibos')],
     gastos: labels(TABS.GASTOS_TABS), academy: labels(TABS.ACADEMY_TABS), rrhh: labels(TABS.RRHH_TABS), produccion: labels(TABS.PRODUCCION_TABS), mastin: labels(TABS.MASTIN_TABS), dosificado: labels(TABS.DOSIF_TABS),
-    conteo: labels(TABS.CONTEO_TABS), quoter: extra('quoter'), compras: [...labels(TABS.COMPRAS_TABS), ...extra('compras')],
+    conteo: labels(TABS.CONTEO_TABS), quoter: [...labels(TABS.QUOTER_TABS), ...extra('quoter')], compras: [...labels(TABS.COMPRAS_TABS), ...extra('compras')],
     gerencia: GERENCIA_SUBMODULES, etiquetas: [...Object.values(ETQ_TABS), 'Productividad del equipo'],
     entregas: ['Pedidos', 'Expedición hoy', 'Calendario', 'Entregas parciales'], facturacion: ['Comprobantes (Contabilium)', 'Saldos', 'Reporte de saldos', 'Controles', 'Preguntas', 'Respuestas de comerciales'],
   };
@@ -167,7 +170,7 @@ test('Qué ve: toda pantalla del menú y toda pestaña de sección figura (salvo
   for (const id of ['tambores', 'deposito3d', 'rrhh', 'conteo', 'dosificado', 'gerencia', 'gastos', 'compras']) assert.ok(inTree.has(id), id);
   // Los submódulos se ven aunque haya uno solo (Presupuestos → Precios y condiciones, Conteo → Administración).
   const byId = Object.fromEntries(tree.flatMap(([, items]) => items).map((item) => [item.id, item]));
-  assert.deepEqual(byId.quoter.children, ['Precios y condiciones']);
+  assert.deepEqual(byId.quoter.children, ['Catálogo para clientes', 'Precios y condiciones']);
   assert.deepEqual(byId.conteo.children, ['Administración']);
   // 03/12 (Felipe: «sacá los candados»): ninguna casilla bloqueada; las notas quedan como ayuda.
   for (const item of tree.flatMap(([, items]) => items)) assert.ok(!('locked' in item), `${item.id} sin candado`);

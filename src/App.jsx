@@ -1466,7 +1466,7 @@ export default function App() {
           <>
             {/* 4/12 (QA por rol): con un solo mapa no se muestra la barra de pestañas. */}
             {mapTabs.length > 1 && (
-              <div className="segmented" role="tablist" aria-label="Tipo de mapa" style={{ marginBottom: 12, width: "fit-content" }}>
+              <div className="segmented" role="tablist" aria-label="Tipo de mapa" style={{ marginBottom: 12, width: "fit-content", maxWidth: "100%", overflowX: "auto" }}>
                 {mapTabs.map(([key, label]) => (
                   <button key={key} type="button" role="tab" aria-selected={shownMapTab === key} className={shownMapTab === key ? "selected" : ""} onClick={() => setMapTab(key)}>{label}</button>
                 ))}

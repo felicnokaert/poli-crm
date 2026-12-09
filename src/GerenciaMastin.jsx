@@ -6,10 +6,10 @@ import { useMemo, useState } from "react";
 import { arToday } from "./ar-date.mjs";
 import { readPages } from "./read-pages.mjs";
 import { draftKeys, withoutDraftItems } from "./contabilium-draft.mjs";
-import { CODES, COMPANIES, FAMILIES, buildHistory, monthLabel, tons } from "./mastin-history.mjs";
+import { CODES, COMPANIES, FAMILIES, SISTEMA_KG, buildHistory, monthLabel, tons } from "./mastin-history.mjs";
 import { Kpi, useLoad } from "./Gerencia.jsx";
 
-const COLS = "company,comprobante_id,fecha,tipo,signo,codigo,nombre,cantidad,neto,neto_usd";
+const COLS = "company,comprobante_id,fecha,tipo,signo,codigo,nombre,cantidad,neto,neto_usd,moneda";
 const FC = "var(--canal-directo, #2563eb)";
 const COT = "var(--canal-ml, #f59e0b)";
 const usd = (value) => `USD ${Math.round(value).toLocaleString("es-AR")}`;
@@ -60,6 +60,32 @@ function Bars({ rows, labelOf, picked, onPick }) {
   );
 }
 
+const kgText = (kg) => `${Math.round(kg).toLocaleString("es-AR")} kg`;
+
+// Promo por volumen: 3 % cada 3 sistemas, 5 % cada 5 y uno sin cargo cada 10. Se recalcula con cada factura nueva.
+function PromoVolumen({ promo = [], bonus, today }) {
+  const rows = [
+    ...promo.map((tier) => ({ label: `${tier.pct} % de descuento`, sistemas: tier.sistemas, facturas: tier.facturas, kg: tier.kg, desde: tier.first })),
+    { label: "10 + 1 sin cargo", sistemas: bonus?.sistemas || 0, facturas: null, kg: (bonus?.sistemas || 0) * SISTEMA_KG, desde: bonus?.first ? `${bonus.first}-01` : "" },
+  ];
+  const total = rows.reduce((acc, row) => ({ sistemas: acc.sistemas + row.sistemas, kg: acc.kg + row.kg }), { sistemas: 0, kg: 0 });
+  return (
+    <section className="panel">
+      <div className="panel-head"><div><span className="eyebrow">Promo por volumen · al {today.split("-").reverse().join("/")}</span><h3>{total.sistemas} sistemas facturados con promo</h3></div></div>
+      <p className="muted small">3 % cada 3 sistemas, 5 % cada 5 y uno sin cargo cada 10. El descuento se ve en el precio por kilo de cada factura (97 % o 95 % del precio de lista del mes), así que es una estimación. Sistema = poliol 220 kg + isocianato 250 kg.</p>
+      <div className="table-scroll">
+        <table className="sales-history-table gerencia-table">
+          <thead><tr><th>Promo</th><th>Sistemas</th><th>Facturas</th><th>Toneladas</th><th>Kilos</th><th>Desde</th></tr></thead>
+          <tbody>
+            {rows.map((row) => <tr key={row.label}><td>{row.label}</td><td>{row.sistemas}</td><td>{row.facturas ?? "—"}</td><td>{tons(row.kg)}</td><td>{kgText(row.kg)}</td><td>{row.desde ? row.desde.slice(0, 7).split("-").reverse().join("/") : "—"}</td></tr>)}
+            <tr><td><b>Total</b></td><td><b>{total.sistemas}</b></td><td></td><td><b>{tons(total.kg)}</b></td><td><b>{kgText(total.kg)}</b></td><td></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 export function GerenciaMastin({ supabase = null, today = arToday(), loader = loadMastinRows }) {
   const state = useLoad(supabase ? () => loader(supabase) : null, [supabase]);
   const history = useMemo(() => (state.data ? buildHistory(state.data, { today }) : null), [state.data, today]);
@@ -90,6 +116,8 @@ export function GerenciaMastin({ supabase = null, today = arToday(), loader = lo
           <p className="automation-note is-warning">Desde {monthLabel(stop.lastMonth)} casi no hay ventas por la promo ({stop.monthsSince} {stop.monthsSince === 1 ? "mes" : "meses"}). Antes: {tons(stop.avgBefore)} por mes ({tons(stop.avgCotBefore)} por promo); después: {tons(stop.avgAfter)} por mes.</p>
         ) : null}
       </section>
+
+      <PromoVolumen promo={history.promo} bonus={history.bonus} today={today} />
 
       <section className="panel">
         <div className="segmented small" role="tablist" aria-label="Ver por">

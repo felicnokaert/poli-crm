@@ -60,7 +60,7 @@ export function buildHistory(rows = [], { today = '' } = {}) {
   }
   const yearList = [...years.values()].sort((a, b) => a.year.localeCompare(b.year)).map((yr) => ({ ...yr, usdKg: yr.kg ? yr.usd / yr.kg : 0, promoShare: yr.kg ? yr.kgCot / yr.kg : 0 }));
   const monthList = fillMonths([...months.values()].sort((a, b) => a.month.localeCompare(b.month)));
-  return { years: yearList, months: monthList, total, dips: findDips(monthList, today), promoStop: promoStop(monthList), bonus: bonusSummary(monthList) };
+  return { years: yearList, months: monthList, total, dips: findDips(monthList, today), promoStop: promoStop(monthList), bonus: bonusSummary(monthList), promo: promoDiscounts(rows) };
 }
 
 function fillMonths(list) {
@@ -109,6 +109,41 @@ export function promoStop(months = []) {
 export function bonusSummary(months = []) {
   const withBonus = months.filter((row) => row.bonusIso > 0);
   return { sistemas: withBonus.reduce((sum, row) => sum + row.bonusIso, 0), kg: withBonus.reduce((sum, row) => sum + row.bonusKg, 0), first: withBonus[0]?.month || '', last: withBonus[withBonus.length - 1]?.month || '' };
+}
+
+// Promo por volumen (Felipe, 9/12: «3 % cada 3 sistemas, 5 % cada 5, uno sin cargo cada 10»). En POLIOCHO el descuento
+// va en la «Bonificación» de cada renglón, que la copia de Contabilium no guarda: se ve en el precio por kilo.
+// Por mes y moneda, el precio que más se repite en el poliol SP-618 es el de lista; un renglón al 97 % es el 3 % y al
+// 95 % el 5 %. Un sistema = 220 kg de poliol + 250 kg de isocianato. Es una estimación (lo dice la pantalla).
+export const SISTEMA_KG = 470;
+const POLIOL_TAMBOR = 220;
+const TIERS = [{ pct: 3, min: 0.965, max: 0.975 }, { pct: 5, min: 0.945, max: 0.955 }];
+export function promoDiscounts(rows = []) {
+  const lines = rows.filter((row) => row.codigo === 'SP-618' && /^FC/i.test(String(row.tipo || '')) && Number(row.cantidad) >= 200 && Number(row.neto) > 0)
+    .map((row) => ({ ...row, price: Math.round((Number(row.neto) / Number(row.cantidad)) * 100) / 100, key: `${String(row.fecha).slice(0, 7)}|${row.moneda || ''}` }));
+  const counts = new Map();
+  for (const row of lines) {
+    const byPrice = counts.get(row.key) || new Map();
+    byPrice.set(row.price, (byPrice.get(row.price) || 0) + 1);
+    counts.set(row.key, byPrice);
+  }
+  const listPrice = new Map([...counts].map(([key, byPrice]) => [key, [...byPrice].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0]]));
+  const tiers = TIERS.map((tier) => ({ pct: tier.pct, kgPoliol: 0, facturas: new Set(), first: '', last: '' }));
+  for (const row of lines) {
+    const ratio = row.price / listPrice.get(row.key);
+    const index = TIERS.findIndex((tier) => ratio >= tier.min && ratio <= tier.max);
+    if (index < 0) continue;
+    const acc = tiers[index];
+    acc.kgPoliol += Number(row.cantidad);
+    acc.facturas.add(`${row.company}|${row.comprobante_id}`);
+    const day = String(row.fecha).slice(0, 10);
+    if (!acc.first || day < acc.first) acc.first = day;
+    if (!acc.last || day > acc.last) acc.last = day;
+  }
+  return tiers.map((acc) => {
+    const sistemas = Math.round(acc.kgPoliol / POLIOL_TAMBOR);
+    return { pct: acc.pct, sistemas, kg: sistemas * SISTEMA_KG, facturas: acc.facturas.size, first: acc.first, last: acc.last };
+  });
 }
 
 export const tons = (kg) => `${(Math.round(kg / 100) / 10).toLocaleString('es-AR')} t`;

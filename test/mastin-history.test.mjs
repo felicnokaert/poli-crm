@@ -74,3 +74,16 @@ test('Gerencia → Ventas tiene la parte Histórico MAS TIN', () => {
   const ventas = GERENCIA_TABS.find((tab) => tab.id === 'ventas');
   assert.ok(ventas.parts.some((part) => part.id === 'mastin-historico' && part.needs === 'sales'));
 });
+
+test('promo por volumen: el 3 % y el 5 % salen del precio por kilo del poliol contra el de lista del mes', async () => {
+  const { promoDiscounts } = await import('../src/mastin-history.mjs');
+  const line = (id, price, cantidad = 220, moneda = 'USD') => ({ company: 'POLIOCHO', comprobante_id: id, fecha: '2026-10-10', tipo: 'FCA', codigo: 'SP-618', cantidad, neto: price * cantidad, moneda });
+  const rows = [line('a', 4), line('b', 4), line('c', 4), line('d', 3.88, 660), line('e', 3.8, 1100), line('f', 0)];
+  const [tres, cinco] = promoDiscounts(rows);
+  assert.equal(tres.pct, 3);
+  assert.equal(tres.sistemas, 3);
+  assert.equal(tres.kg, 3 * 470);
+  assert.equal(tres.facturas, 1);
+  assert.equal(cinco.sistemas, 5);
+  assert.equal(cinco.facturas, 1);
+});

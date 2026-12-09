@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { EyeOff } from "lucide-react";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { useUbicaciones } from "./hooks/useUbicaciones.js";
+import { StockFamiliasZona } from "./StockFamiliasZona.jsx";
 import { useConfirm } from "./ConfirmDialog.jsx";
 import { cargarZipnova } from "./zipnova.mjs";
 import { ubicacionSku } from "./logistica/ubicaciones-sku.mjs";
@@ -169,6 +170,11 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
       <details className="clasif-zonas-dep">
         <summary>🗺️ Zonas del depósito <span className="muted small">({opcionesUbic.zonas.filter((z) => z.activa).map((z) => z.codigo).join(", ") || "sin zonas"})</span></summary>
         {zonasDep.config ? <ZonasDeposito zonas={zonasDep} ubic={ubic} puedeEditar quien={who} depInicial={depUbic} onDep={(d) => { setDepUbic(d); setFiltros((f) => ({ ...f, zona: "", pasillo: "" })); }} /> : <p className="muted small">Leyendo las zonas…</p>}
+      </details>
+      {/* 9/12 (Felipe): zona → familias → pasillo y preparador, en el mismo lugar que las zonas. */}
+      <details className="clasif-zonas-dep">
+        <summary>📦 Familias por zona <span className="muted small">(qué familias van en cada zona, su pasillo y quién las prepara · {depUbic === "mdq" ? "Mar del Plata" : "Villa Domínico"})</span></summary>
+        <StockFamiliasZona ubic={ubic} dep={depUbic} opciones={opcionesUbic} preparadores={preparadores} rows={rowsIn} />
       </details>
       <div className="clasif-dep-ubic" role="group" aria-label="Zona y pasillo de qué depósito">
         <span className="small">Zona y pasillo de:</span>

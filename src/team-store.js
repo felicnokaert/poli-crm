@@ -23,7 +23,7 @@ export function useTeamStore({ online = false, supabase = null, isAdmin = false,
       if (!alive) return;
       setRolesTable(!roles.error);
       const byEmail = new Map();
-      for (const user of users.data || []) byEmail.set(String(user.email).toLowerCase(), { id: user.id, email: String(user.email).toLowerCase(), name: user.name || user.email, role: "", registered: true });
+      for (const user of users.data || []) byEmail.set(String(user.email).toLowerCase(), { id: user.id, email: String(user.email).toLowerCase(), name: user.name || user.email, role: "", registered: true, confirmed: user.confirmed !== false, lastSignIn: user.last_sign_in_at || "" });
       for (const row of roles.data || []) {
         const email = String(row.email).toLowerCase();
         byEmail.set(email, { ...(byEmail.get(email) || { email, name: row.full_name || email, registered: false }), role: row.role });
@@ -81,7 +81,21 @@ export function useTeamStore({ online = false, supabase = null, isAdmin = false,
     }
   }, [online, team, accessToken]);
 
-  return { team, save, remove, status, rolesTable };
+  // 9/12 (Felipe): confirmar el mail de quien se registró sin casilla (Marcos) sin que toque el link.
+  const confirmMail = useCallback(async (person) => {
+    if (!online || !person?.id) return { ok: false, error: "Todavía no se registró." };
+    try {
+      const response = await fetch("/api/admin-users", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` }, body: JSON.stringify({ op: "confirm", userId: person.id }) });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) return { ok: false, error: body.error || "No se pudo confirmar." };
+      setTeam((current) => current.map((item) => (item.email === person.email ? { ...item, confirmed: true } : item)));
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: friendlyError(error?.message || "No se pudo confirmar.") };
+    }
+  }, [online, accessToken]);
+
+  return { team, save, remove, confirmMail, status, rolesTable };
 }
 
 // Lo que ve la persona que entró (app real): su rol y lo que se le sumó o sacó.

@@ -831,6 +831,7 @@
 :root[data-theme="dark"] .product-hub .ph-up { color: #b4b5b9; }
 :root[data-theme="dark"] .product-hub .ph-alert.ph-alta { color: #e7e7e9; }
 :root[data-theme="dark"] .product-hub .ph-alert.ph-media { color: #b4b5b9; }
+:root[data-theme="dark"] .team-unconfirmed { color: #b4b5b9; }
 :root[data-theme="dark"] .access-mark { color: #b4b5b9; }
 :root[data-theme="dark"] .access-mark.is-off { color: #b4b5b9; }
 :root[data-theme="dark"] .quote-status.st-enviada { color: #b4b5b9; }
@@ -1786,6 +1787,7 @@
   :root:not([data-theme="light"]) .product-hub .ph-up { color: #b4b5b9; }
   :root:not([data-theme="light"]) .product-hub .ph-alert.ph-alta { color: #e7e7e9; }
   :root:not([data-theme="light"]) .product-hub .ph-alert.ph-media { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .team-unconfirmed { color: #b4b5b9; }
   :root:not([data-theme="light"]) .access-mark { color: #b4b5b9; }
   :root:not([data-theme="light"]) .access-mark.is-off { color: #b4b5b9; }
   :root:not([data-theme="light"]) .quote-status.st-enviada { color: #b4b5b9; }

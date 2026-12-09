@@ -2,7 +2,7 @@
 // lugar: etq_config.ubicaciones de la base de conteo ({ skus: {SKU: {prep, zona, pasillo}}, familias: [{prefijo, …}] }),
 // la misma que leen Etiquetas (Qué falta preparar y la planilla impresa) y el Depósito 3D. Lo del SKU «pisa» a la familia;
 // si se borra, vuelve a valer la familia. Lógica pura.
-import { conUbicDeposito, nombrePrep, ubicDeposito, ubicacionDe, ubicacionesDe } from './preparar.mjs';
+import { conFamilias, conUbicDeposito, nombrePrep, ubicDeposito, ubicacionDe, ubicacionesDe } from './preparar.mjs';
 
 const normSku = (s) => String(s || '').trim().toUpperCase();
 const limpio = (v) => String(v ?? '').trim().slice(0, 20);
@@ -45,4 +45,35 @@ export function zonasYPasillos(valor = {}) {
   const pasillos = {};
   for (const f of filas) if (f.zona && f.pasillo) (pasillos[f.zona] ||= new Set()).add(f.pasillo);
   return { zonas, pasillos: Object.fromEntries(Object.entries(pasillos).map(([z, s]) => [z, [...s].sort((a, b) => a.localeCompare(b, 'es', { numeric: true }))])) };
+}
+
+// 9/12 (Felipe: «elegís la zona, después qué familias van en esa zona y después su pasillo»). Familias = prefijo del SKU
+// (lo que va antes del primer guion: «PG-30GR-NE» → «PG-»). Mismo lugar que «Ubicación por familia» de Etiquetas.
+const prefijoDe = (sku) => { const k = normSku(sku); const i = k.indexOf('-'); return i > 0 ? k.slice(0, i + 1) : ''; };
+
+/** Familias de la lista de productos (prefijo, cuántos productos y un ejemplo de nombre), las de más productos primero. */
+export function familiasDeProductos(rows = []) {
+  const m = new Map();
+  for (const r of rows) {
+    const p = prefijoDe(r?.sku);
+    if (!p) continue;
+    const f = m.get(p) || { prefijo: p, productos: 0, ejemplo: '' };
+    f.productos += 1;
+    if (!f.ejemplo) f.ejemplo = String(r?.nombre || r?.name || r?.producto || '').slice(0, 50);
+    m.set(p, f);
+  }
+  return [...m.values()].sort((a, b) => b.productos - a.productos || a.prefijo.localeCompare(b.prefijo));
+}
+
+/** Familias guardadas de un depósito (forma pareja). */
+export const familiasGuardadas = (valor = {}, dep = 'vd') => ubicacionesDe(ubicDeposito(valor, dep)).familias;
+
+/** Guarda (o borra, si queda sin zona, pasillo ni preparador) la ubicación de UNA familia, sin tocar las otras. */
+export function conFamilia(valor = {}, familia = {}, dep = 'vd') {
+  const prefijo = normSku(familia.prefijo);
+  if (!prefijo) return valor;
+  const otras = familiasGuardadas(valor, dep).filter((f) => f.prefijo !== prefijo);
+  const fila = { prefijo, prep: nombrePrep(familia.prep), zona: limpio(familia.zona).toUpperCase(), pasillo: limpio(familia.pasillo) };
+  const lista = fila.prep || fila.zona || fila.pasillo ? [...otras, fila] : otras;
+  return conFamilias(valor, lista, dep);
 }

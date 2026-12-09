@@ -7,10 +7,10 @@ import { resumenUso } from "./app-usage.mjs";
 const MODULOS = NAV_GROUPS.flatMap(([, items]) => items.map(([id, label]) => ({ id, label })));
 const fecha = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : "");
 
-export default function AppUsage({ supabase, users = [] }) {
+export default function AppUsage({ supabase, users = [], abiertoDeEntrada = false }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
-  const [abierto, setAbierto] = useState(false);
+  const [abierto, setAbierto] = useState(abiertoDeEntrada);
   useEffect(() => {
     if (!abierto || rows || !supabase?.from) return;
     const desde = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
@@ -20,12 +20,13 @@ export default function AppUsage({ supabase, users = [] }) {
   const nombres = useMemo(() => Object.fromEntries((users || []).map((u) => [String(u.email || "").toLowerCase(), u.name || ""]).filter(([, n]) => n)), [users]);
   const r = useMemo(() => (rows ? resumenUso(rows, MODULOS, { nombres }) : null), [rows, nombres]);
   return (
-    <details className="app-usage" onToggle={(e) => setAbierto(e.currentTarget.open)}>
+    <details className="app-usage" open={abiertoDeEntrada || undefined} onToggle={(e) => setAbierto(e.currentTarget.open)}>
       <summary><strong>Uso de la app (últimos 30 días)</strong> <span className="muted small">qué abre cada persona y qué nadie usa</span></summary>
       {error && <p className="form-notice small">{error}</p>}
       {!r ? <p className="muted small">Cargando…</p> : (
         <div className="app-usage-body">
           <p className="muted small">Se registra desde el 9/12: una marca por persona, pantalla y día. Hasta que pasen unas semanas los números son chicos.</p>
+          <p className="muted small">Para qué sirve: ver quién usa la app de verdad (para acompañar a quien no entra), qué pantallas nadie abre (para sacarlas del menú y simplificar) y a qué pantalla apuntar la capacitación de cada uno.</p>
           {r.masUsados.length > 0 && <p className="small"><strong>Lo más usado:</strong> {r.masUsados.map((m) => `${m.label} (${m.personas})`).join(" · ")}</p>}
           {r.sinUso.length > 0 && <p className="small"><strong>Nadie lo abrió:</strong> {r.sinUso.join(", ")}.</p>}
           {r.personas.length ? (

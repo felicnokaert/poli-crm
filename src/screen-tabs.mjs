@@ -104,7 +104,7 @@ export const RRHH_TABS = [t('personas', 'Personas'), t('organigrama', 'Organigra
 // (permiso rrhh.fichero, oculto de fábrica: ni los lectores de RRHH lo ven solos).
 // 04/12: «Stock de kits» (idea de Felipe) arranca oculto (OPT_IN): lo ve Felipe y él lo habilita (Diego, Gerencia).
 // 07/12: Producción (carrozados de Imperpur y aplicación de espuma; src/Produccion.jsx).
-export const PRODUCCION_TABS = [t('tablero', 'Tablero'), t('nuevo', 'Nuevo trabajo'), t('plan', 'Plan'), t('politicas', 'Políticas y ajustes', 'Políticas y ajustes', 'politicas'), t('numeros', 'Números')];
+export const PRODUCCION_TABS = [t('tablero', 'Tablero'), t('plan', 'Plan'), t('politicas', 'Políticas y ajustes', 'Políticas y ajustes', 'politicas'), t('numeros', 'Números')];
 // 7/12 (Felipe): módulo MAS TIN (sistemas de Poliocho que despacha MAS TIN): pedidos del comercial, facturas 0003 con
 // su vendedor y los remitos con el link de Abigail (antes Entregas → MAS TIN).
 export const MASTIN_TABS = [t('pedidos', 'Pedidos'), t('facturas', 'Facturas 0003'), t('remitos', 'Remitos y MAS TIN')];

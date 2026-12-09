@@ -4380,6 +4380,16 @@ a.cobros-link { text-decoration: none; }
 .mostrador-complements { display: grid; gap: 6px; margin-top: 10px; padding: 8px 10px; border: 1px dashed var(--color-border); border-radius: var(--radius-md); }
 .mostrador-complement { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .mostrador-complement .secondary { padding: 5px 9px; font-size: var(--fs-sm); }
+/* 9/12: «Recomendado» en Presupuestos y Mostrador (src/Recommended.jsx). */
+.reco { display: grid; gap: 8px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-panel-bg); }
+.reco-head { display: grid; gap: 2px; }
+.reco-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.reco-row { display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--color-border); }
+.reco-row:first-child { border-top: 0; }
+.reco-text { display: grid; gap: 2px; min-width: 0; flex: 1 1 220px; }
+.reco-actions { display: flex; align-items: center; gap: 6px; }
+.reco-actions input { width: 76px; min-height: 40px; text-align: right; }
+.reco-actions .secondary { min-height: 40px; }
 .mostrador-cobro { border-top: 1px dashed var(--color-border); padding-top: 8px; display: grid; gap: 6px; }
 .mostrador-cobro-ok { display: flex; align-items: center; gap: 6px; color: var(--color-success); font-weight: 700; }
 .mostrador-caja-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
@@ -5432,6 +5442,10 @@ main:focus { outline: none; }
 .prod-alert.tone-red { border-left-color: #c0463a; background: #fdeeeb; }
 .prod-filter { display: flex; gap: 8px; flex-wrap: wrap; }
 .prod-filter .is-on { border-color: var(--brand-red); color: var(--brand-red); }
+.prod-filter .prod-new { margin-left: auto; }
+.obra-modes { flex-wrap: wrap; max-width: 100%; }
+.prod-form-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.prod-form-head h3 { margin: 0; }
 .prod-board-wrap { overflow-x: auto; padding-bottom: 6px; }
 .prod-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(210px, 230px); gap: 10px; align-items: start; }
 .prod-column { background: #f3f4f3; border-radius: var(--radius-lg); padding: 8px; display: grid; gap: 8px; min-height: 80px; }

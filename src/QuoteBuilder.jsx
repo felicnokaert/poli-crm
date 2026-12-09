@@ -19,6 +19,8 @@ import { createOrder, findOrderFromQuote } from "./mostrador-store.js";
 import { loadLineData, searchVariants } from "./quote-catalog.js";
 import { ObraQuote } from "./ObraQuote.jsx";
 import { isObraQuote } from "./obra-quote.mjs";
+import Recommended from "./Recommended.jsx";
+import { recommendFor } from "./quote-recommend.mjs";
 
 export { loadLineData, searchVariants };
 
@@ -119,6 +121,8 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
   const frozen = lines.some((line) => line.frozenRow);
   const payment = payments.find((item) => item.id === paymentId) || null;
   const totals = quoteTotals(priced, { payment });
+  // 9/12: «Recomendado» = lo que lleva lo que está en el presupuesto (ficha técnica) + lo que se suele llevar, con cantidad.
+  const recommended = recommendFor(lines.map((line) => ({ sku: line.sku, quantity: line.quantity })), together);
   const warnings = wholesaleWarnings(priced, policies);
 
   // 02/12 (Felipe): desde una factura se copia la CANTIDAD de esa factura (se puede cambiar después). El precio es
@@ -131,7 +135,7 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
     const data = await loadLineData(supabase, variant, lists);
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...data, loading: false } : line)));
   };
-  // Sumar un producto por su código (desde lo que compró el cliente o lo que se suele comprar junto).
+  // Sumar un producto por su código (desde lo que compró el cliente o lo recomendado).
   const addByCode = async (code, quantity = 1) => {
     const rows = await searchVariants(supabase, code);
     const exact = rows.find((row) => normCode(row.sku) === normCode(code));
@@ -511,13 +515,7 @@ export function QuoteBuilder({ supabase, userId = "", clients = [], initialClien
         </section>
       )}
 
-      {together.length > 0 && (
-        <section className="panel quote-together">
-          <h3>Se suele comprar junto</h3>
-          <p className="muted small">En las facturas del último año donde salió alguno de estos productos.</p>
-          <div className="quote-chips">{together.map((item) => <button key={item.code} type="button" className="secondary" onClick={() => addByCode(item.code)}><Plus size={14} /> {item.name || item.code} <span className="muted small">· {item.times} veces</span></button>)}</div>
-        </section>
-      )}
+      <Recommended items={recommended} onAdd={(item, qty) => addByCode(item.sku, qty)} />
 
       {warnings.map((warning) => (
         <p key={warning.brand} className="demo-msg quote-warn" role="status">Mayorista {warning.brand}: el mínimo es {usd(warning.min)} neto y vas {usd(warning.net)} (faltan {usd(warning.missing)}). Si no se llega, va a precio minorista.</p>

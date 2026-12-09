@@ -4,7 +4,7 @@ import { AccountTag } from "./MlAccountTag";
 import { attachKits, filterHub, HUB_FILTERS, listingShort } from "./product-hub.mjs";
 import { loadControlPrecios } from "./precio-control-data.js";
 import { InfoTip } from "./StockView.jsx";
-import { cachedHub, loadConteoStock, loadKits, loadProductHub } from "./product-hub-data.js";
+import { cachedHub, loadKits, loadProductHub } from "./product-hub-data.js";
 import { PhotoBulkUpload } from "./PhotoBulkUpload.jsx";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { PRODUCT_TABS, visibleTabs } from "./screen-tabs.mjs";
@@ -123,20 +123,8 @@ const MAS_PRECIOS = [["dot:canal", "⚪ Más cara que ML/Shopify"], ["precio-rar
 const MAS_CANALES = [["catalogo", "Perdiendo el catálogo de ML"], ["tendencia", "En tendencia o en alza"]];
 const MAS_CATALOGO = [["no-cotizador", "Sin precio de lista"], ["combos", "Combos"], ["sin-foto", "Sin foto"], ["foto-ml", "Tiene foto en ML para usar"]];
 
-// 6/12: stock contado del producto (solo la app de conteo). «—» = ese depósito no lo contó.
-const stockQty = (cell) => (cell ? `${cell.qty.toLocaleString("es-AR", { maximumFractionDigits: 1 })}${cell.unit && cell.unit !== "unidad" && cell.unit !== "u." ? ` ${cell.unit}` : ""}` : "—");
-function ConteoStrip({ stock, sku }) {
-  if (stock == null) return <span className="ph-prices-strip ph-stock-strip muted small" aria-label="Stock contado">Leyendo el stock contado…</span>;
-  const s = stock.get(String(sku || "").trim().toUpperCase().replace(/\s+/g, ""));
-  return (
-    <span className="ph-prices-strip ph-stock-strip" aria-label="Stock contado (app de conteo)">
-      <span><small>Stock total</small>{s ? (s.total == null ? "ver depósitos" : stockQty({ qty: s.total, unit: s.unit })) : "sin conteo"}</span>
-      <span><small>Villa Domínico</small>{stockQty(s?.vd)}</span>
-      <span><small>Mar del Plata</small>{stockQty(s?.mdq)}</span>
-    </span>
-  );
-}
-
+// 9/12: rótulo largo en la compu y corto en el celular (ML, VD, MdP) para que entren dos datos por renglón.
+const L = ({ l, c }) => <><span className="lbl-l">{l}</span><span className="lbl-c">{c}</span></>;
 function ProductChannels({ supabase, isAdmin = false, userEmail = "" }) {
   const [upload, setUpload] = useState(false);
   const [photoMsg, setPhotoMsg] = useState("");
@@ -161,14 +149,6 @@ function ProductChannels({ supabase, isAdmin = false, userEmail = "" }) {
       .catch(() => { if (alive && !cached) setState({ status: "error", rows: [], dollar: null }); });
     return () => { alive = false; };
   }, [supabase]);
-
-  // 6/12 (Felipe): stock CONTADO (Villa Domínico, Mar del Plata y total) para el vendedor; llega aparte y no frena la lista.
-  const [conteo, setConteo] = useState(null);
-  useEffect(() => {
-    let alive = true;
-    loadConteoStock().then((map) => { if (alive) setConteo(map || new Map()); });
-    return () => { alive = false; };
-  }, []);
 
   // Control de precios: llega después de la lista y no la frena.
   const [control, setControl] = useState(null);
@@ -253,6 +233,9 @@ function ProductChannels({ supabase, isAdmin = false, userEmail = "" }) {
           </select>
         </div>
         {list.length === 0 ? <p className="muted">No hay productos con ese filtro.</p> : (
+          <>
+          {/* 9/12 (Felipe: «en la PC cada producto es gigante»): en la compu, un renglón por producto con los títulos arriba. */}
+          <div className="ph-colhead" aria-hidden="true"><span /><span /><span className="ph-colhead-cols"><span>Producto</span><span>Lista</span><span>Mercado Libre</span><span>Shopify</span></span><span>Vendidas 30 d</span></div>
           <ul className="ph-list">
             {paged.rows.map((row) => {
               const marca = puntos.get(row.sku);
@@ -265,26 +248,21 @@ function ProductChannels({ supabase, isAdmin = false, userEmail = "" }) {
                     <Photo url={row.photo} name={row.name} />
                     <span className="ph-main">
                       <strong>{row.name}</strong>
-                      <span className="muted small">{row.sku}{row.kind === "combo" ? " · Combo" : ""}{row.weight ? ` · ${row.weight >= 1000 ? `${(row.weight / 1000).toLocaleString("es-AR")} kg` : `${row.weight} g`}` : ""}{row.inQuoter ? "" : " · no está en el cotizador"}</span>
+                      <span className="ph-subline"><span className="muted small">{row.sku}{row.kind === "combo" ? " · Combo" : ""}{row.weight ? ` · ${row.weight >= 1000 ? `${(row.weight / 1000).toLocaleString("es-AR")} kg` : `${row.weight} g`}` : ""}{row.inQuoter ? "" : " · no está en el cotizador"}</span></span>
                       <span className="ph-prices-strip">
-                        <span><small>Contabilium</small>{usd(row.contabilium?.usd)}</span>
                         <span><small>Lista</small>{row.list?.currency === "USD" ? usd(row.list.gross) : money(row.list?.ars)}</span>
-                        <span><small>Mercado Libre</small>{money(row.ml[0]?.price)}{row.ml.length > 1 ? <small> +{row.ml.length - 1}</small> : null}</span>
-                        <span><small>Shopify</small>{money(row.shopify.find((variant) => variant.active)?.price ?? row.shopify[0]?.price)}</span>
-                      </span>
-                      <ConteoStrip stock={conteo} sku={row.sku} />
-                      <span className="ph-chips">
-                        {row.alerts.filter((alert) => alert.key !== "precio-raro" && alert.level !== "baja").length > 0 && <span className="badge warn">{row.alerts.filter((alert) => alert.key !== "precio-raro" && alert.level !== "baja").length} aviso(s)</span>}
-                        {row.ml.some((listing) => listing.trend || listing.rising) && <span className="badge ph-trend">En alza</span>}
+                        <span><small><L l="Mercado Libre" c="ML" /></small>{money(row.ml[0]?.price)}{row.ml.length > 1 ? <small className="ph-mas-n"> +{row.ml.length - 1}</small> : null}</span>
+                        <span><small><L l="Shopify" c="Shop." /></small>{money(row.shopify.find((variant) => variant.active)?.price ?? row.shopify[0]?.price)}</span>
                       </span>
                     </span>
-                    <span className="ph-num"><strong>{row.units30}</strong><small className="muted">vendidas 30 d</small></span>
+                    <span className="ph-num"><strong>{row.units30}</strong><small className="muted"><L l="vendidas 30 d" c="30 d" /></small></span>
                   </button>
                   {isOpen && <Detail row={row} dollar={state.dollar?.rate || null} onPhoto={isAdmin ? onPhoto : null} motivos={(marca?.textos || []).filter((texto) => !row.alerts.some((alert) => alert.text === texto))} />}
                 </li>
               );
             })}
           </ul>
+          </>
         )}
         <Pager paged={paged} label="productos" />
       </section>

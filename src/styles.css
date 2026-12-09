@@ -6557,3 +6557,48 @@ select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
   .client-catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .client-catalog-head { flex-wrap: wrap; }
 }
+
+/* 9/12 Productos compacto (Felipe: «gigante, y eso que estoy en la PC»): en la compu, un renglón por producto con los
+   títulos de columna arriba; en el celular, los precios en una sola fila de 4. */
+.product-hub .ph-colhead { display: none; }
+.product-hub .ph-subline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.product-hub .ph-subline .ph-chips { margin: 0; }
+@media (min-width: 1000px) {
+  .product-hub .ph-colhead { display: grid; grid-template-columns: 26px 36px minmax(0, 1fr) 84px; gap: 10px; padding: 0 11px; margin: 10px 0 -4px; font-size: var(--fs-xs); font-weight: 600; color: var(--color-text-gray); }
+  .product-hub .ph-colhead > span:last-child { text-align: right; }
+  .product-hub .ph-colhead-cols, .product-hub .ph-main { display: grid; grid-template-columns: minmax(220px, 3fr) repeat(3, minmax(90px, 1fr)); column-gap: 10px; align-items: center; }
+  .product-hub .ph-head { grid-template-columns: 26px 36px minmax(0, 1fr) 84px; padding: 6px 10px; }
+  .product-hub .ph-main > strong { grid-column: 1; grid-row: 1; font-size: var(--fs-sm); }
+  .product-hub .ph-main > .ph-subline { grid-column: 1; grid-row: 2; }
+  .product-hub .ph-main .ph-prices-strip { display: contents; }
+  .product-hub .ph-main .ph-prices-strip > span { grid-row: 1 / span 2; font-size: var(--fs-sm); }
+  .product-hub .ph-main .ph-prices-strip small:not(.ph-mas-n) { display: none; }
+  .product-hub .ph-main .ph-prices-strip:not(.ph-stock-strip) > span:nth-child(1) { grid-column: 2; }
+  .product-hub .ph-main .ph-prices-strip:not(.ph-stock-strip) > span:nth-child(2) { grid-column: 3; }
+  .product-hub .ph-main .ph-prices-strip:not(.ph-stock-strip) > span:nth-child(3) { grid-column: 4; }
+  .product-hub .ph-main .ph-prices-strip:not(.ph-stock-strip) > span:nth-child(4) { grid-column: 5; }
+  .product-hub .ph-main .ph-stock-strip > span:nth-child(1) { grid-column: 6; }
+  .product-hub .ph-main .ph-stock-strip > span:nth-child(2) { grid-column: 7; }
+  .product-hub .ph-main .ph-stock-strip > span:nth-child(3) { grid-column: 8; }
+  .product-hub .ph-main .ph-stock-strip.muted { display: block; grid-column: 6 / 9; grid-row: 1 / span 2; }
+  .product-hub .ph-num strong { font-size: 16px; }
+  .product-hub .ph-num small { display: none; }
+  .product-hub .ph-list { gap: 4px; }
+}
+@media (max-width: 999px) {
+  /* Celular y tablet: cada dato es «etiqueta valor» en texto corrido, sin columnas apretadas. */
+  .product-hub .ph-head { grid-template-columns: 12px 32px minmax(0, 1fr) auto; gap: 8px; padding: 6px 8px; }
+  .product-hub .ph-dots { flex-direction: column; gap: 3px; }
+  .product-hub .ph-main .ph-prices-strip { display: flex; flex-wrap: wrap; gap: 1px 10px; margin: 2px 0 0; font-size: var(--fs-xs); font-weight: 700; }
+  .product-hub .ph-main .ph-prices-strip > span { flex-direction: row; gap: 3px; overflow: visible; }
+  .product-hub .ph-main .ph-prices-strip small { font-weight: 500; }
+  .product-hub .ph-main .ph-stock-strip { color: var(--color-text-dark); }
+  .product-hub .ph-num strong { font-size: 16px; }
+  .product-hub .ph-num small { font-size: 10px; }
+  .product-hub .ph-list { gap: 4px; }
+}
+.product-hub .lbl-c { display: none; }
+@media (max-width: 760px) {
+  .product-hub .lbl-l { display: none; }
+  .product-hub .lbl-c { display: inline; }
+}

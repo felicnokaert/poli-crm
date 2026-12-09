@@ -6286,8 +6286,8 @@ main small { font-size: max(12px, 0.8em); }
 @media (max-width: 760px) { .version-toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } }
 
 /* 07/12: MAS TIN → Pedidos y Facturas 0003 (src/MastinPedidos.jsx). */
-.mastin-mod { display: grid; gap: 14px; }
-.mtp { display: grid; gap: 12px; }
+.mastin-mod { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.mtp { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .mtp-form { display: grid; gap: 12px; max-width: 720px; }
 .mtp-form label { display: grid; gap: 4px; }
 .mtp-form-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -6326,3 +6326,44 @@ main small { font-size: max(12px, 0.8em); }
 .mtp-agregar select { flex: 1 1 220px; min-width: 0; min-height: 44px; }
 .mtp-linea-acc { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .mtp-ficha-expreso { margin: -4px 0 0; }
+/* 9/12: armar remito y LP desde las facturas 0003. */
+.mtd { display: grid; gap: 10px; min-width: 0; }
+.mtd-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mtd-head h3, .mtd-armado h4 { margin: 0; }
+.mtd-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 360px; overflow-y: auto; }
+.mtd-fila { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--color-border); border-radius: 10px; cursor: pointer; }
+.mtd-fila input { margin-top: 3px; flex-shrink: 0; width: 20px; height: 20px; }
+.mtd-fila > span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.mtd-armado { display: grid; gap: 10px; padding-top: 10px; border-top: 1px solid var(--color-border); min-width: 0; }
+.mtd-armado label { display: grid; gap: 4px; }
+.mtd-armado label > input { width: 100%; min-width: 0; box-sizing: border-box; }
+.mtd-cais { display: grid; gap: 10px; }
+.mtd-cai { padding: 10px; border: 1px dashed var(--color-border); border-radius: 10px; display: grid; gap: 6px; min-width: 0; }
+.mtd-cai p { margin: 0; }
+.mtd-cai-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.mtd-cai-form label { display: grid; gap: 4px; flex: 1 1 180px; min-width: 0; }
+.mtd-cai-form input { width: 100%; min-width: 0; box-sizing: border-box; }
+/* 9/12: pedido por tambores; nada se sale de la pantalla en el celular (Felipe lo vio a 390 px). */
+.mtp-form { min-width: 0; }
+.mtp-form label > select, .mtp-form label > input:not([type="radio"]):not([type="checkbox"]) { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.mtp-ayuda { margin: 0; }
+.mtp-sugeridos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.mtp-sug { display: grid; gap: 2px; justify-items: start; text-align: left; min-height: 52px; padding: 8px 12px; min-width: 0; }
+.mtp-sug span { font-weight: 600; overflow-wrap: anywhere; }
+.mtp-sug small { color: var(--color-text-gray); font-size: var(--fs-sm); }
+.mtp-item > .mtp-contador { display: inline-flex; }
+.mtp-contador button { display: inline-flex; align-items: center; justify-content: center; }
+.mtp-item-txt { flex: 1 1 150px; }
+.mtp-item-txt { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.mtp-item { flex-wrap: wrap; border-top: 1px solid var(--color-border); padding-top: 8px; }
+.mtp-otro { margin-top: 4px; }
+.mtp-equivale { margin: 0 0 4px; font-weight: 600; }
+.mtp-falta { margin: 0; padding: 8px 12px; border-radius: 10px; background: #fff4e0; color: #8a5300; font-size: var(--fs-sm); }
+.mtp-espera { margin: 0; color: #8a5300; }
+.mtp-estado.e-devuelto { background: #e8effc; color: #1d4ed8; }
+.mtp-filtros { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.mtp-filtros .segmented button { white-space: nowrap; flex: 0 0 auto; }
+@media (max-width: 520px) {
+  .mtp-sugeridos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mtp-item { justify-content: space-between; }
+}

@@ -77,3 +77,10 @@ test('próximos cumpleaños (30 días, pasa de año, sin bajas)', async () => {
   const r = proximosCumples([{ id: 'a', nombre: 'Ana', fecha_nacimiento: '1990-12-10' }, { id: 'b', nombre: 'Beto', fecha_nacimiento: '1985-01-02' }, { id: 'c', nombre: 'Caro', fecha_nacimiento: '1999-06-01' }, { id: 'd', nombre: 'Dani', fecha_nacimiento: '1990-12-06', estado: 'baja' }], '2026-12-05');
   assert.deepEqual(r.map((x) => [x.nombre, x.faltan, x.cumple]), [['Ana', 5, 36], ['Beto', 28, 42]]);
 });
+
+test('cumpleaños sin año (1900) no inventan la edad', async () => {
+  const { proximosCumples } = await import('../src/rrhh-ropa.mjs');
+  const [c] = proximosCumples([{ id: 'f', nombre: 'Felipe', fecha_nacimiento: '1900-12-10' }], '2026-12-09');
+  assert.equal(c.fecha, '10/12');
+  assert.equal(c.cumple, null);
+});

@@ -41,7 +41,7 @@ export function linkNicolas(origin, clave) {
 }
 
 export function mensajeLinkNicolas(link) {
-  return `Hola Nicolás, te paso el link de Poliplast con los pedidos de MAS TIN para facturar (Poliocho, punto de venta 0003): ${link}\n\nAhí ves cada pedido con cliente, CUIT, kilos, descuento, expreso y mail. Cuando lo facturás en Contabilium pasa solo a «Facturado» (la app une la factura al pedido). No hace falta usuario.`;
+  return `Hola Nicolás, te paso el link de Poliplast con los pedidos de MAS TIN para facturar (Poliocho, punto de venta 0003): ${link}\n\nAhí ves cada pedido con cliente, CUIT, kilos, descuento, expreso y mail. Cuando lo facturás en Contabilium pasa solo a «Facturado». Si un comercial te pide que se lo devuelvas, tocá «Devolver»; también podés editarlo vos antes de facturar. No hace falta usuario.`;
 }
 
 export function mensajeLink(link) {

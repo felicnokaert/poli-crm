@@ -1,9 +1,11 @@
 // 7/12 (Felipe): Entregas → MAS TIN. Subimos los remitos «por cuenta y orden de MAS-TIN» (POLIOCHO 0002…) y Abigail
 // (MAS TIN, otra empresa) marca desde su link, sin usuario ni acceso a la app, el estado y el día estimado de salida
 // (public/mastin/, lib/mastin-remitos.mjs). Nicolás no ve nada. Al cliente le avisamos nosotros.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { adminFetch } from "./admin-api.mjs";
 import { MASTIN_BUCKET, cambioNuevo, estadoDe, estadoTexto, fechaAR, linkMastin, linkNicolas, mensajeLink, mensajeLinkNicolas, ordenar, rutaArchivo, validarCarga } from "./mastin-remitos.mjs";
+
+const MastinDocs = lazy(() => import("./MastinDocs.jsx"));
 
 const VACIO = { numero: "", fecha: "", cliente: "", localidad: "", transporte: "", sistemas: "" };
 const COLUMNAS = "id,numero,fecha,cliente,localidad,transporte,sistemas,pdf_path,estado,fecha_estimada,nota_mastin,mastin_at,visto_at,archivado,created_at";
@@ -11,7 +13,7 @@ const COLUMNAS = "id,numero,fecha,cliente,localidad,transporte,sistemas,pdf_path
 // 9/12: mismo componente para el link de Abigail (remitos) y el de Nicolás (pedidos para facturar, solo lectura).
 const LINK_TEXTOS = {
   abigail: { titulo: "Link de Abigail (MAS TIN)", activo: "Abigail ve solo esta lista y marca el estado y el día de salida; no entra a la app.", nombre: "Abigail", armar: linkMastin, mensaje: mensajeLink, copiar: "Copiar mensaje para Abigail", copiado: "Mensaje copiado: pegalo en el WhatsApp de Abigail." },
-  nicolas: { titulo: "Link de Nicolás (facturación 0003)", activo: "Nicolás ve los pedidos para facturar con cliente, CUIT, kilos, descuento, expreso y mail. Solo mira: no cambia nada ni entra a la app.", nombre: "Nicolás", armar: linkNicolas, mensaje: mensajeLinkNicolas, copiar: "Copiar mensaje para Nicolás", copiado: "Mensaje copiado: pegalo en el WhatsApp de Nicolás." },
+  nicolas: { titulo: "Link de Nicolás (facturación 0003)", activo: "Nicolás ve los pedidos para facturar con cliente, CUIT, kilos, descuento, expreso y mail. Antes de facturar puede devolver el pedido o editarlo (expreso, mail, descuento, nota, tambores); no entra a la app.", nombre: "Nicolás", armar: linkNicolas, mensaje: mensajeLinkNicolas, copiar: "Copiar mensaje para Nicolás", copiado: "Mensaje copiado: pegalo en el WhatsApp de Nicolás." },
 };
 
 export function LinkMastin({ esAdmin, quien = "abigail" }) {
@@ -154,6 +156,7 @@ export default function MastinRemitos({ supabase, esAdmin = false }) {
   return (
     <section className="mastin" aria-label="Remitos MAS TIN">
       <p className="muted small">Remitos «por cuenta y orden de MAS-TIN». Abigail marca desde su link cómo está cada uno y el día de salida; al cliente le avisamos nosotros.</p>
+      <Suspense fallback={null}><MastinDocs supabase={supabase} onRemitoGuardado={cargar} /></Suspense>
       <LinkMastin esAdmin={esAdmin} quien="abigail" />
       <div className="mastin-toolbar">
         <div className="segmented" role="tablist" aria-label="Qué remitos ver">

@@ -86,3 +86,32 @@ test('Poli-Plus 650 SP sin código en Contabilium se reconoce por el nombre', as
   const renglones = [{ codigo: '650SP', kg: 1100 }, { codigo: 'ISOPMTAM', kg: 1250 }];
   assert.deepEqual(diferencias(renglones, items.map((i) => ({ ...i, signo: 1 })), cat), []);
 });
+
+test('pedido por tambores: sistemas sugeridos, − / +, equivalencias, faltantes y editar un devuelto', async () => {
+  const m = await import('../src/mastin-pedidos.mjs');
+  let f = m.agregarSistema({ sueltos: [] }, 'visco');
+  assert.deepEqual(f.sueltos, [{ codigo: 'PF-426', unidades: 2 }, { codigo: 'IF-1517', unidades: 1 }]);
+  f = m.agregarSistema(f, '618');
+  f = m.ponerTambores(f, 'SP-618', 2);
+  const eq = m.equivalencias(f);
+  assert.deepEqual(eq.sistemas.map((s) => [s.id, s.cantidad]).sort(), [['618', 1], ['visco', 1]]);
+  assert.deepEqual(eq.sueltos.map((x) => [x.codigo, x.unidades]), [['SP-618', 1]]);
+  f = m.ponerTambores(f, 'IF-1517', 0);
+  assert.ok(!f.sueltos.some((x) => x.codigo === 'IF-1517'));
+  assert.deepEqual(m.faltantes({ sueltos: [] }).length >= 3, true);
+  assert.deepEqual(m.faltantes({ clienteNombre: 'X', vendedorId: '20594', sueltos: [{ codigo: 'SP-618', unidades: 1 }], entrega: 'retira' }), []);
+  const back = m.formDesdePedido({ vendedor_id: '20594', cliente_nombre: 'X', renglones: [{ codigo: 'PF-426', kg: 400 }], nota: '1 × Sistema · llamar antes' });
+  assert.deepEqual(back.sueltos, [{ codigo: 'PF-426', unidades: 2 }]);
+  assert.equal(back.nota, 'llamar antes');
+  assert.match(m.mensajeDevolucion({ numero: 7, cliente_nombre: 'GAGLIO' }, 'cambiar el expreso'), /#7 de GAGLIO.*cambiar el expreso/);
+});
+
+test('si el tambor cambia de peso en las facturas recientes se avisa (múltiplos no)', async () => {
+  const { catalogoDeVentas } = await import('../src/mastin-pedidos.mjs');
+  const hoy = new Date().toISOString().slice(0, 10);
+  const items = [1, 2, 3].map((i) => ({ comprobante_id: i, codigo: 'PF-426', nombre: '426', cantidad: 210, fecha: hoy }))
+    .concat([4, 5, 6].map((i) => ({ comprobante_id: i, codigo: 'SP-618', nombre: '618', cantidad: 440, fecha: hoy })));
+  const cat = catalogoDeVentas(items);
+  assert.equal(cat.productos.find((p) => p.codigo === 'PF-426').pesoReciente.kg, 210);
+  assert.equal(cat.productos.find((p) => p.codigo === 'SP-618').pesoReciente, null);
+});

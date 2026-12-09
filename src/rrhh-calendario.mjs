@@ -2,6 +2,7 @@
 // feriados marcados, vacaciones y licencias pintadas con el color que elija RRHH (por sector o por persona). Lo usa también
 // el Fichero (quién fichó cada día y cómo). Funciones puras: se prueban con node:test.
 import { AREAS, TONE_HEX, areaTone } from './rrhh-org.mjs';
+import { cumplesDelMes } from './rrhh-cumple.mjs';
 
 export const PALETA = ['#0f766e', '#2563eb', '#7c3aed', '#c81e25', '#d97706', '#16a34a', '#db2777', '#0891b2', '#4b5563', '#a16207'];
 const DIAS_CORTOS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
@@ -44,15 +45,18 @@ const vivo = (item) => item && (item.estado === 'aprobada' || item.estado === 'p
 
 /**
  * Filas del calendario de ausencias: cada persona activa con sus días de vacaciones o licencia en el mes.
- * celdas[i] = null | { tipo: 'vac' | 'lic', estado, item }. Ordenado por sector (como el organigrama) y nombre.
+ * celdas[i] = null | { tipo: 'vac' | 'lic' | 'cumple', estado, item }. Ordenado por sector (como el organigrama) y nombre.
  * soloConAusencias: muestra solo quien tiene algo en el mes.
+ * feriados (lista de useFeriados o Set): para saber si el cumpleaños cae hábil (9/12: el día de cumpleaños es libre).
+ * Sin `feriados` no se marca el cumpleaños (como antes).
  */
-export function filasAusencias({ mes, legajos = [], vacaciones = [], licencias = [], soloConAusencias = false } = {}) {
+export function filasAusencias({ mes, legajos = [], vacaciones = [], licencias = [], soloConAusencias = false, feriados = null } = {}) {
   const [y, m] = String(mes).split('-').map(Number);
   const total = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const desdeMes = `${mes}-01`;
   const hastaMes = `${mes}-${String(total).padStart(2, '0')}`;
   const activos = legajos.filter((l) => l && l.estado !== 'baja');
+  const cumples = feriados ? cumplesDelMes(activos, mes, feriados) : null;
   const filas = activos.map((persona) => {
     const celdas = Array(total).fill(null);
     const pintar = (item, tipo, hasta) => {
@@ -67,6 +71,9 @@ export function filasAusencias({ mes, legajos = [], vacaciones = [], licencias =
     };
     for (const v of vacaciones) if (v.legajo_id === persona.id && vivo(v) && v.hasta) pintar(v, 'vac', v.hasta);
     for (const l of licencias) if (l.legajo_id === persona.id && vivo(l)) pintar(l, 'lic', l.hasta || hastaMes);
+    // Día libre de cumpleaños: solo si ese día no tiene ya vacaciones o licencia.
+    const c = cumples?.get(persona.id);
+    if (c && !celdas[Number(c.dia.slice(8, 10)) - 1]) celdas[Number(c.dia.slice(8, 10)) - 1] = { tipo: 'cumple', estado: 'aprobada', item: { id: `cumple:${persona.id}:${c.dia}`, legajo_id: persona.id, desde: c.dia, hasta: c.dia, manual: c.info.manual, cumple: c.info.cumple } };
     return { persona, celdas, dias: celdas.filter(Boolean).length };
   });
   return filas

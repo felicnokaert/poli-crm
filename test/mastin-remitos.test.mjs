@@ -94,3 +94,16 @@ test('link de Nicolás: usa SU clave, solo lee pedidos y no deja entrar con la d
   await mastinPublicHandler({ method: 'GET', query: { mastin: 'lista' }, headers: { 'x-mastin-key': nicolas } }, cruzado, env, http, () => 30);
   assert.equal(cruzado.code, 401);
 });
+
+test('Nicolás devuelve o edita: solo tambores de lo que ya tiene, mail válido y descuento 0-50', async () => {
+  const { limpiarCambioPedido } = await import('../lib/mastin-remitos.mjs');
+  const actual = { renglones: [{ codigo: 'SP-618', nombre: 'Poliol 618 SP', kg: 440, tambores: 2 }, { codigo: 'ISOPMTAM', kg: 250, tambores: 1 }] };
+  assert.equal(limpiarCambioPedido({ numero: 5, accion: 'devolver' }).cambios.estado, 'devuelto');
+  const { cambios } = limpiarCambioPedido({ numero: 5, accion: 'editar', tambores: [{ codigo: 'SP-618', tambores: 3 }, { codigo: 'ISOPMTAM', tambores: 0 }], expreso: 'TNG' }, actual);
+  assert.deepEqual(cambios.renglones.map((r) => [r.codigo, r.kg, r.tambores]), [['SP-618', 660, 3]]);
+  assert.equal(cambios.expreso, 'TNG');
+  assert.ok(limpiarCambioPedido({ numero: 5, accion: 'editar', mail: 'no-es-mail' }, actual).error);
+  assert.ok(limpiarCambioPedido({ numero: 5, accion: 'editar', descuento: 80 }, actual).error);
+  assert.ok(limpiarCambioPedido({ numero: 5, accion: 'editar', tambores: [{ codigo: 'SP-618', tambores: 0 }, { codigo: 'ISOPMTAM', tambores: 0 }] }, actual).error);
+  assert.ok(limpiarCambioPedido({ numero: 0, accion: 'devolver' }).error);
+});

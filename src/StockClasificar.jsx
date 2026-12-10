@@ -2,8 +2,8 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { EyeOff } from "lucide-react";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { useUbicaciones } from "./hooks/useUbicaciones.js";
-import { StockFamiliasZona } from "./StockFamiliasZona.jsx";
 import { useConfirm } from "./ConfirmDialog.jsx";
+import { compararPlanilla, excelPlanilla, filasPlanilla, gruposUbicacion, leerCsv, leerExcel } from "./clasificar-planilla.mjs";
 import { cargarZipnova } from "./zipnova.mjs";
 import { ubicacionSku } from "./logistica/ubicaciones-sku.mjs";
 import { PREPARADORES } from "./logistica/preparar.mjs";
@@ -171,11 +171,6 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
         <summary>🗺️ Zonas del depósito <span className="muted small">({opcionesUbic.zonas.filter((z) => z.activa).map((z) => z.codigo).join(", ") || "sin zonas"})</span></summary>
         {zonasDep.config ? <ZonasDeposito zonas={zonasDep} ubic={ubic} puedeEditar quien={who} depInicial={depUbic} onDep={(d) => { setDepUbic(d); setFiltros((f) => ({ ...f, zona: "", pasillo: "" })); }} /> : <p className="muted small">Leyendo las zonas…</p>}
       </details>
-      {/* 9/12 (Felipe): zona → familias → pasillo y preparador, en el mismo lugar que las zonas. */}
-      <details className="clasif-zonas-dep">
-        <summary>📦 Familias por zona <span className="muted small">(qué familias van en cada zona, su pasillo y quién las prepara · {depUbic === "mdq" ? "Mar del Plata" : "Villa Domínico"})</span></summary>
-        <StockFamiliasZona ubic={ubic} dep={depUbic} opciones={opcionesUbic} preparadores={preparadores} rows={rowsIn} />
-      </details>
       <div className="clasif-dep-ubic" role="group" aria-label="Zona y pasillo de qué depósito">
         <span className="small">Zona y pasillo de:</span>
         <div className="segmented">
@@ -220,6 +215,17 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
         ))}
         {Object.values(filtros).some(Boolean) ? <button type="button" className="ghost" onClick={() => setFiltros(FILTROS_VACIOS)}>Limpiar filtros</button> : null}
       </div>
+      <ClasifPlanilla lista={lista} rows={rows} config={config} ubicDe={ubicDe} depNombre={depUbic === "mdq" ? "Mar del Plata" : "Villa Domínico"} onGuardar={async (cambios) => {
+        const porSku = new Map(rows.map((row) => [normSku(row.sku), row]));
+        const conFila = cambios.filter((c) => Object.keys(c.cambio).length);
+        for (let i = 0; i < conFila.length; i += 200) {
+          const tanda = conFila.slice(i, i + 200).map((c) => ({ sku: c.sku, fila: aplicarCambio(config.get(c.sku) || {}, c.cambio, porSku.get(c.sku)?.name || "") }));
+          if (!(await guardar(tanda))) return false;
+        }
+        for (const g of gruposUbicacion(cambios)) if (!(await guardarUbic(g.skus, g.cambio))) return false;
+        setAviso(`Listo: planilla guardada (${cambios.length} ${cambios.length === 1 ? "producto" : "productos"}).`);
+        return true;
+      }} />
       {sinZona ? <p className="small clasif-sin-zona">⚠️ {sinZona} {sinZona === 1 ? "producto" : "productos"} de esta lista sin zona. <button type="button" className="ghost" onClick={() => setFiltros({ ...filtros, zona: "-", pasillo: "" })}>Ver cuáles</button></p> : null}
       {aviso ? <p className="form-notice small" role="status">{aviso}</p> : null}
       {marcados.size ? (
@@ -489,6 +495,61 @@ function NoProductoPanel({ config, onAdd, onRemove }) {
         ))}
       </ul>
       <p className="muted small">Además se reconocen por el nombre: «mano de obra», «flete», «envío», «viáticos», «seña de trabajo», «aplicación … x m²» e «impuesto interno».</p>
+    </details>
+  );
+}
+
+// 10/12 (Diego): clasificar en masa con una planilla. Se baja con lo que se ve (filtros de arriba), se completa y se sube.
+function ClasifPlanilla({ lista, rows, config, ubicDe, depNombre, onGuardar }) {
+  const [revision, setRevision] = useState(null);
+  const [estado, setEstado] = useState("");
+  const bajar = async () => {
+    setEstado("Armando la planilla…");
+    try {
+      const ExcelJS = (await import("exceljs")).default;
+      const buf = await excelPlanilla(filasPlanilla(lista, config, ubicDe), ExcelJS);
+      const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = `clasificar-${new Date().toISOString().slice(0, 10)}.xlsx`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setEstado("");
+    } catch (e) { setEstado(`No se pudo armar la planilla: ${e?.message || e}`); }
+  };
+  const subir = async (file) => {
+    if (!file) return;
+    setEstado("Leyendo la planilla…");
+    try {
+      const matriz = /\.csv$|\.txt$/i.test(file.name) ? leerCsv(await file.text()) : await leerExcel(await file.arrayBuffer(), (await import("exceljs")).default);
+      setRevision(compararPlanilla(matriz, rows, config, ubicDe));
+      setEstado("");
+    } catch (e) { setEstado(`No se pudo leer el archivo (subí el Excel que bajó la app, o un .csv): ${e?.message || e}`); }
+  };
+  const guardarTodo = async () => {
+    setEstado("Guardando…");
+    const ok = await onGuardar(revision.cambios);
+    setEstado(ok ? "" : "No se guardó todo: mirá el aviso de arriba.");
+    if (ok) setRevision(null);
+  };
+  return (
+    <details className="clasif-planilla">
+      <summary>📄 Clasificar con planilla <span className="muted small">(bajar, completar en Excel y subir)</span></summary>
+      <p className="small muted">Baja los {lista.length} productos que se ven ahora (usá los filtros de arriba para achicar la lista) con lo que ya tienen cargado. Completalo en Excel: una celda vacía no borra nada. Preparador, zona y pasillo son de <b>{depNombre}</b>. Al subirla, la app muestra qué cambia antes de guardar.</p>
+      <div className="clasif-planilla-botones">
+        <button type="button" className="secondary" onClick={bajar} disabled={!lista.length}>Bajar planilla ({lista.length})</button>
+        <label className="secondary clasif-planilla-subir">Subir planilla<input type="file" accept=".xlsx,.csv,.txt" onChange={(e) => { subir(e.target.files?.[0]); e.target.value = ""; }} /></label>
+        {estado ? <span className="small muted" role="status">{estado}</span> : null}
+      </div>
+      {revision ? (
+        <div className="clasif-planilla-revision" role="region" aria-label="Qué cambia con la planilla">
+          <p className="small"><b>{revision.cambios.length} {revision.cambios.length === 1 ? "producto cambia" : "productos cambian"}</b> · {revision.sinCambios} sin cambios{revision.noEstan.length ? ` · ${revision.noEstan.length} SKU que no están en la lista (no se tocan)` : ""}{revision.errores.length ? ` · ${revision.errores.length} con algo para corregir` : ""}</p>
+          {revision.errores.length ? <ul className="small clasif-planilla-errores">{revision.errores.slice(0, 30).map((e, i) => <li key={i}>Fila {e.fila}{e.sku ? ` (${e.sku})` : ""}: {e.motivo}</li>)}{revision.errores.length > 30 ? <li>… y {revision.errores.length - 30} más</li> : null}</ul> : null}
+          {revision.cambios.length ? <ul className="small clasif-planilla-cambios">{revision.cambios.slice(0, 200).map((c) => <li key={c.sku}><b>{c.sku}</b> {c.nombre ? <span className="muted">{c.nombre}</span> : null}<br />{c.detalle.join(" · ")}</li>)}{revision.cambios.length > 200 ? <li>… y {revision.cambios.length - 200} más</li> : null}</ul> : null}
+          <div className="clasif-planilla-botones">
+            {revision.cambios.length ? <button type="button" className="primary" onClick={guardarTodo}>Guardar {revision.cambios.length} {revision.cambios.length === 1 ? "cambio" : "cambios"}</button> : null}
+            <button type="button" className="ghost" onClick={() => setRevision(null)}>Cancelar</button>
+          </div>
+        </div>
+      ) : null}
     </details>
   );
 }

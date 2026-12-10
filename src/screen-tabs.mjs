@@ -114,7 +114,8 @@ export const PRODUCCION_TABS = [t('tablero', 'Tablero'), t('plan', 'Plan'), t('p
 // 7/12 (Felipe): módulo MAS TIN (sistemas de Poliocho que despacha MAS TIN): pedidos del comercial, facturas 0003 con
 // su vendedor y los remitos con el link de Abigail (antes Entregas → MAS TIN).
 export const MASTIN_TABS = [t('pedidos', 'Pedidos'), t('facturas', 'Facturas 0003'), t('remitos', 'Remitos y MAS TIN'), t('lp', 'Liquidación (LP)'), t('calendario', 'Calendario')];
-export const DOSIF_TABS = [t('cargar', 'Cargar'), t('kits', 'Kits'), t('registros', 'Registros'), t('resumen', 'Resumen'), t('stock', 'Stock de kits')];
+// 10/12 (Diego): «Qué se dosifica»: cantidades en que se dosifica cada producto (solo consulta).
+export const DOSIF_TABS = [t('cargar', 'Cargar'), t('kits', 'Kits'), t('registros', 'Registros'), t('resumen', 'Resumen'), t('cantidades', 'Qué se dosifica'), t('stock', 'Stock de kits')];
 export const CONTEO_TABS = [t('contar', 'Contar', null), t('admin', 'Administración')];
 
 // Permisos que no son pestañas (botones o columnas dentro de una pantalla).

@@ -1791,7 +1791,6 @@ button.local-dollar:focus-visible{outline:2px solid var(--color-focus-border);ou
 .team-access-list > li { border: 1px solid var(--color-border); border-radius: 12px; padding: 10px 14px; }
 .team-access-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; }
 .team-access-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.team-unconfirmed { color: #b45309; font-weight: 600; }
 .team-access-modules { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); margin-top: 10px; }
 .team-access-modules fieldset { border: 1px solid var(--color-border-light); border-radius: 10px; padding: 8px 12px; margin: 0; }
 .team-access-modules legend { font-weight: 700; font-size: var(--fs-base); padding: 0 4px; }
@@ -4227,6 +4226,14 @@ a.cobros-link { text-decoration: none; }
 /* 03/12 (Diego): Zonas del depósito (Stock → Clasificar) y zona/pasillo con desplegable */
 .clasif-zonas-dep { margin: 8px 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 8px 12px; background: var(--color-panel-bg); }
 .clasif-zonas-dep > summary { cursor: pointer; font-weight: 600; min-height: 36px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.clasif-planilla { margin: 8px 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 8px 12px; background: var(--color-panel-bg); }
+.clasif-planilla > summary { cursor: pointer; font-weight: 600; min-height: 36px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.clasif-planilla-botones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.clasif-planilla-subir { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+.clasif-planilla-subir input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.clasif-planilla-subir:focus-within { outline: 2px solid var(--brand-red); outline-offset: 2px; }
+.clasif-planilla-cambios, .clasif-planilla-errores { max-height: 320px; overflow: auto; margin: 6px 0; padding-left: 18px; display: grid; gap: 4px; }
+.clasif-planilla-errores { color: var(--brand-red-dark); }
 .zonas-dep { --zona-color: #6f7175; display: grid; gap: 10px; padding-top: 8px; }
 .zonas-lista { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .zona-card { border: 1px solid var(--color-border); border-left: 6px solid var(--zona-color, var(--brand-gray)); border-radius: var(--radius-md); padding: 8px 10px; background: var(--color-white); display: grid; gap: 6px; min-width: 0; }
@@ -6622,14 +6629,3 @@ select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 /* 9/12 (tablet): las filas de condiciones no se pasan del ancho: los campos achican antes de empujar el botón. */
 .condition-row > *, .condition-row input, .condition-row select { min-width: 0; }
 @media (max-width: 1100px) { .condition-row { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } }
-
-/* 9/12: Stock → Clasificar → Familias por zona */
-.fam-zona { display: grid; gap: 10px; padding-top: 8px; }
-.fam-zona-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
-.fam-zona-tabs button { border: 1px solid var(--color-border, #e5e7eb); border-bottom-width: 3px; background: transparent; border-radius: 8px; padding: 6px 10px; cursor: pointer; font: inherit; color: inherit; }
-.fam-zona-tabs button.selected { background: rgba(37, 99, 235, 0.08); font-weight: 600; }
-.fam-zona-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.fam-zona-list li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--color-border, #e5e7eb); }
-.fam-zona-nombre { flex: 1 1 220px; min-width: 0; }
-.fam-zona-sumar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.fam-zona-sumar select { flex: 1 1 260px; min-width: 0; }

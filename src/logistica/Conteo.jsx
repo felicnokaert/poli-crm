@@ -1,6 +1,6 @@
 import { ocultosPorClasificar, textoOcultos } from './conteo-ocultos.mjs';
 import React, { useState, useEffect, useRef, useCallback, createContext, useContext } from 'react';
-import { agendaHoy, agendaDe, alternar, DIAS, DIAS_CORTO } from './agendaConteo.mjs';
+import { agendaHoy, agendaDe, alternar, alternarDePersona, DIAS, DIAS_CORTO } from './agendaConteo.mjs';
 import { conteoDb } from './conteo-db.js';
 import { usePaged, Pager } from '../Pager.jsx';
 import { getPersona, getDeposito, setDeposito, adminDeApp, setIdentidad } from './identidad.js';
@@ -237,6 +237,7 @@ function ConteoInterno({ admin = null, pantalla = '' }) {
   const [informeEntries, setInformeEntries] = useState(null); // null=no cargado, []=vacio
   const [informeLoading, setInformeLoading] = useState(false);
   const [copiado, setCopiado] = useState(false);
+  const [agPara, setAgPara] = useState({});
   const [adminUnlocked, setAdminUnlocked] = useState(() => { if (admin) ADMIN_PIN_SESION = admin.pin; return !!admin; });
   useEffect(() => { if (admin) { ADMIN_PIN_SESION = admin.pin; setAdminUnlocked(true); if (pantalla === 'productos') setScreen('admin-presentaciones'); } else { ADMIN_PIN_SESION = null; setAdminUnlocked(false); setScreen((x) => (x.startsWith('admin') ? 'setup' : x)); } }, [admin]);
   // 01/12 (Felipe: en Stock aparecía «Nuevo conteo / ¿Quién cuenta?»): en modo productos SIEMPRE la lista de productos.
@@ -671,9 +672,9 @@ function ConteoInterno({ admin = null, pantalla = '' }) {
       📅 <b>{hoyAg.dia}:</b> {hoyAg.meToca ? <><b>hoy te toca contar</b>{hoyAg.familias.length ? <>: {hoyAg.familias.map(nombreCat).join(', ')}.</> : OPERARIO ? <span className="agenda-gris">. Las familias de hoy todavía no están elegidas.</span> : '. Diego todavía no eligió las familias.'}</> : <>hoy cuenta{hoyAg.personas.length > 1 ? 'n' : ''} {hoyAg.personas.join(' y ') || '—'}{hoyAg.familias.length ? <> · {hoyAg.familias.map(nombreCat).join(', ')}</> : ''}.</>}
     </div>
   );
-  async function alternarAgenda(dia, campo, valor) {
+  async function alternarAgenda(dia, campo, valor, persona) {
     await conBusy(async () => {
-      const cfg = { ...config, agenda: alternar(config.agenda, Number(dia), campo, valor) };
+      const cfg = { ...config, agenda: persona ? alternarDePersona(config.agenda, Number(dia), persona, valor) : alternar(config.agenda, Number(dia), campo, valor) };
       await setShared(CONFIG_KEY, cfg);
       setConfig(cfg);
     });
@@ -725,10 +726,11 @@ function ConteoInterno({ admin = null, pantalla = '' }) {
           {catsDe(dep(sesion.depId), extra).map((c) => {
             const p = progresoCat(c.id, null);
             const deHoy = !!hoyAg && hoyAg.familias.includes(c.id);
+            const otroCuenta = !deHoy && hoyAg && hoyAg.asignadas && hoyAg.asignadas[c.id] ? hoyAg.asignadas[c.id] : '';
             return (
               <div key={c.id} className="itemcard" onClick={() => abrirCat(c.id)}>
                 <div className="itemmain">
-                  <div className="itemnombre">{c.nombre}{deHoy && <span className="hoytag">Hoy</span>}</div>
+                  <div className="itemnombre">{c.nombre}{deHoy && <span className="hoytag">Hoy</span>}{otroCuenta && <span className="agenda-gris"> · la cuenta {otroCuenta}</span>}</div>
                   <div className="itemsub">{p.sub}</div>
                   <div className="barra"><div className="barrafill" style={{ width: p.pct + '%', background: p.completo ? 'var(--verde)' : 'var(--rojo)' }} /></div>
                 </div>
@@ -905,14 +907,30 @@ function ConteoInterno({ admin = null, pantalla = '' }) {
           </div>
           <div className="block">
             <div className="label">Qué familias se cuentan cada día</div>
-            {dias.map((d) => { const x = ag[d]; return (
+            {dias.map((d) => { const x = ag[d];
+              // 10/12 (Diego): las familias se pueden asignar a cada contador para que no elijan las mismas.
+              const para = x.personas.includes(agPara[d]) ? agPara[d] : '';
+              const deQuien = {}; Object.entries(x.porPersona).forEach(([p, l]) => l.forEach((id) => { deQuien[id] = p; }));
+              const total = new Set([...x.familias, ...Object.keys(deQuien)]).size;
+              return (
               <details key={d} className="agdia">
-                <summary><b>{DIAS[d]}</b><span className="agdia-res">{x.personas.length ? x.personas.join(', ') : 'nadie'} · {x.familias.length ? x.familias.length + (x.familias.length === 1 ? ' familia' : ' familias') : 'sin familias'} ▾</span></summary>
-                {x.familias.length > 0 && <div className="agdia-elegidas">{x.familias.map(nombreCat).join(' · ')}</div>}
+                <summary><b>{DIAS[d]}</b><span className="agdia-res">{x.personas.length ? x.personas.join(', ') : 'nadie'} · {total ? total + (total === 1 ? ' familia' : ' familias') : 'sin familias'} ▾</span></summary>
+                {x.familias.length > 0 && <div className="agdia-elegidas">Todos: {x.familias.map(nombreCat).join(' · ')}</div>}
+                {Object.entries(x.porPersona).map(([p, l]) => <div key={p} className="agdia-elegidas"><b>{p}:</b> {l.map(nombreCat).join(' · ')}</div>)}
+                {x.personas.length > 1 && (
+                  <div className="wrap" role="group" aria-label={'Para quién son las familias del ' + DIAS[d]}>
+                    <span className="agdia-para">Familias para:</span>
+                    {['', ...x.personas].map((p) => <div key={p || 'todos'} className={'chip' + (para === p ? ' chipon' : '')} style={{ fontSize: 12.5, height: 34 }} onClick={() => setAgPara((v) => ({ ...v, [d]: p }))}>{p || 'Todos'}</div>)}
+                  </div>
+                )}
                 <div className="wrap">
-                  {CATALOGO_BASE.CATS.map((c) => (
-                    <div key={c.id} className={'chip' + (x.familias.includes(c.id) ? ' chipon' : '')} style={{ fontSize: 12.5, height: 38 }} onClick={() => alternarAgenda(d, 'familias', c.id)}>{c.nombre}</div>
-                  ))}
+                  {CATALOGO_BASE.CATS.map((c) => {
+                    const on = para ? deQuien[c.id] === para : x.familias.includes(c.id);
+                    const otro = deQuien[c.id] && deQuien[c.id] !== para ? deQuien[c.id] : '';
+                    return (
+                      <div key={c.id} className={'chip' + (on ? ' chipon' : '')} style={{ fontSize: 12.5, height: 38 }} onClick={() => alternarAgenda(d, 'familias', c.id, para)}>{c.nombre}{otro && <span className="agdia-otro"> · {otro}</span>}</div>
+                    );
+                  })}
                 </div>
               </details>
             ); })}

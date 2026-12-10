@@ -9,6 +9,7 @@ import './dosificado.css';
 const StockKits = React.lazy(() => import('./StockKits.jsx'));
 import { withTimeout } from '../friendly-error.mjs';
 import { avisoSkuRepetido, skuRepetido } from '../sku-repetido.mjs';
+import { CLAVE_CANTIDADES, SUGERIDAS, cantidadesDe, conCantidad, sinCantidad } from './dosif-cantidades.mjs';
 
 // Dosificado NATIVO de Poliplast App (28/11, Felipe: «una sola app, como Contabilium»). Es la misma pantalla de la app de
 // conteo (poliplast-app src/Dosificado.jsx), con la misma base y la misma lógica: guardado en vivo, kits, registros y resumen.
@@ -96,8 +97,8 @@ async function cargarConfig() {
 }
 
 /* ---------------- módulo ---------------- */
-const TABS = [['cargar', 'Cargar'], ['registros', 'Registros'], ['resumen', 'Resumen'], ['kits', 'Kits'], ['stock', 'Stock de kits']];
-const TITULOS = { cargar: 'Dosificado en curso', registros: 'Registros de dosificado', resumen: 'Resumen de logística', kits: 'Kits y recetas', stock: 'Stock de kits' };
+const TABS = [['cargar', 'Cargar'], ['registros', 'Registros'], ['resumen', 'Resumen'], ['cantidades', 'Qué se dosifica'], ['kits', 'Kits'], ['stock', 'Stock de kits']];
+const TITULOS = { cargar: 'Dosificado en curso', registros: 'Registros de dosificado', resumen: 'Resumen de logística', kits: 'Kits y recetas', stock: 'Stock de kits', cantidades: 'Qué cantidades se dosifican' };
 
 /** Props: tab/onTab (si la app maneja las pestañas desde su menú), persona y deposito (quién sos de la app), admin ({nombre, pin} de la sesión de la app o null). */
 export default function Dosificado({ tab: tabApp = '', onTab = null, persona = '', deposito = '', admin = null, tabs = null, skuFiltro = null }) {
@@ -145,12 +146,86 @@ export default function Dosificado({ tab: tabApp = '', onTab = null, persona = '
           {tab === 'cargar' && <Cargar identidadApp={persona && deposito ? { persona, deposito } : null} catalogo={typeof skuFiltro === 'function' ? catalogo.filter((c) => skuFiltro(c.sku)) : catalogo} cfg={cfg} avisar={avisar} guardarEnCatalogo={guardarEnCatalogo} irKits={(sku) => { setKitEditor({ sku: sku || '' }); setTab('kits'); }} irRegistros={() => setTab('registros')} />}
           {tab === 'registros' && <Registros avisar={avisar} cfg={cfg} admin={!!adminSes} adminSes={adminSes} />}
           {tab === 'resumen' && <Resumen avisar={avisar} cfg={cfg} catalogo={catalogo} admin={!!adminSes} />}
+          {tab === 'cantidades' && <Cantidades catalogo={catalogo} avisar={avisar} admin={!!adminSes} />}
           {tab === 'stock' && <React.Suspense fallback={<Splash texto="Cargando stock de kits" />}><StockKits /></React.Suspense>}
           {tab === 'kits' && <Kits catalogo={catalogo} avisar={avisar} guardarEnCatalogo={guardarEnCatalogo} guardarVarios={guardarVarios} admin={!!adminSes} editor={kitEditor} setEditor={setKitEditor} />}
         </div>
       )}
       {toast && <div className={'dz-toast' + (toast.err ? ' err' : '')} role="status">{toast.msg}</div>}
     </section>
+  );
+}
+
+/* ---------------- qué se dosifica (10/12, Diego) ---------------- */
+// Por producto, las cantidades en que se dosifica (R29: 500 cm3, 1 kg, 2 kg). Solo para consultar: no toca kits, stock
+// ni costos. Lo edita quien es administrador de Logística (Diego); el resto lo ve.
+function Cantidades({ catalogo, avisar, admin }) {
+  const [valor, setValor] = useState(null);
+  const [error, setError] = useState('');
+  const [filtro, setFiltro] = useState('');
+  const [nueva, setNueva] = useState({});
+  const [q, setQ, resultados] = useBusqueda(catalogo, true);
+  useEffect(() => {
+    let vivo = true;
+    supabase.from('kv_store').select('value').eq('key', CLAVE_CANTIDADES).maybeSingle()
+      .then(({ data, error: e }) => { if (!vivo) return; if (e) setError('No se pudo leer: ' + e.message); setValor(cantidadesDe(data && data.value)); });
+    return () => { vivo = false; };
+  }, []);
+  const guardar = async (siguiente) => {
+    const antes = valor;
+    setValor(siguiente);
+    const { error: e } = await supabase.from('kv_store').upsert({ key: CLAVE_CANTIDADES, value: siguiente, updated_at: new Date().toISOString() });
+    if (e) { setValor(antes); avisar('No se guardó: ' + e.message, true); }
+  };
+  const agregar = (sku, cant) => { if (!String(cant || '').trim()) return; guardar(conCantidad(valor, sku, cant)); setNueva((n) => ({ ...n, [sku]: '' })); };
+  const desc = useMemo(() => new Map(catalogo.map((c) => [String(c.sku).toUpperCase(), c.descripcion])), [catalogo]);
+  if (valor === null) return error ? <div className="form-notice logi-error" role="alert">{error}</div> : <Splash texto="Cargando" />;
+  const t = norm(filtro);
+  const cargados = Object.keys(valor).filter((sku) => !t || norm(sku + ' ' + (desc.get(sku) || '')).includes(t)).sort();
+  const fila = (sku) => (
+    <div key={sku} className="dz-card dz-cant">
+      <div className="dz-cant-head"><b>{sku}</b> <span className="dz-muted">{desc.get(sku) || ''}</span></div>
+      <div className="dz-cant-lista">
+        {(valor[sku] || []).map((c) => (
+          <span key={c} className="dz-cant-chip">{c}{admin && <button type="button" aria-label={'Sacar ' + c + ' de ' + sku} onClick={() => guardar(sinCantidad(valor, sku, c))}>×</button>}</span>
+        ))}
+        {!(valor[sku] || []).length && <span className="dz-muted">Sin cantidades todavía.</span>}
+      </div>
+      {admin && (
+        <form className="dz-cant-sumar" onSubmit={(e) => { e.preventDefault(); agregar(sku, nueva[sku]); }}>
+          <input className="dz-inp" list="dz-cant-sugeridas" value={nueva[sku] || ''} onChange={(e) => setNueva((n) => ({ ...n, [sku]: e.target.value }))} placeholder="Ej.: 500 cm3, 1 kg" aria-label={'Cantidad que se dosifica de ' + sku} />
+          <button type="submit" className="dz-btn dz-secondary dz-sm">Sumar</button>
+        </form>
+      )}
+    </div>
+  );
+  return (
+    <div className="dz-cantidades">
+      <p className="dz-muted">De cada producto, en qué cantidades se dosifica (por ejemplo R29: 500 cm3, 1 kg y 2 kg). Es solo para consultar: no cambia kits, stock ni costos.{admin ? '' : ' Lo carga Diego.'}</p>
+      <datalist id="dz-cant-sugeridas">{SUGERIDAS.map((c) => <option key={c} value={c} />)}</datalist>
+      {admin && (
+        <div className="dz-panel dz-cant-buscar">
+          <div className="dz-label">Sumar un producto</div>
+          <input className="dz-inp" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscá por SKU o nombre (R29, resina…)" aria-label="Buscar producto para sumar" />
+          {resultados.length > 0 && (
+            <div className="dz-results">
+              {resultados.slice(0, 12).map((it) => (
+                <button key={it.sku} type="button" className="dz-cant-res" onClick={() => { setQ(''); setFiltro(it.sku); if (!valor[String(it.sku).toUpperCase()]) setNueva((n) => ({ ...n, [String(it.sku).toUpperCase()]: '' })); }}>
+                  <b>{it.sku}</b> <span className="dz-muted">{it.descripcion}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      <input className="dz-inp" value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Filtrar los cargados" aria-label="Filtrar productos cargados" />
+      {(() => {
+        const elegido = String(filtro || '').trim().toUpperCase();
+        const nuevo = admin && elegido && desc.has(elegido) && !valor[elegido];
+        if (!cargados.length && !nuevo) return <div className="dz-vacio">{Object.keys(valor).length ? 'Ningún producto coincide.' : 'Todavía no hay cantidades cargadas.'}</div>;
+        return <div className="dz-cant-grid">{nuevo && fila(elegido)}{cargados.map(fila)}</div>;
+      })()}
+    </div>
   );
 }
 

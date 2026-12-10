@@ -302,3 +302,15 @@ div.dz-lm-row:active { background: transparent; }
 
 /* 6/12: «🔢 Contar» con foto en cada renglón de Cargar */
 .dz-item-desc .stock-foto-btn { margin-left: auto; flex: none; min-height: 36px; padding: 4px 10px; font-size: 13px; }
+/* 10/12 (Diego): Qué se dosifica */
+.dz-cantidades { display: grid; gap: 12px; }
+.dz-cant-buscar { padding: 12px 14px; display: grid; gap: 8px; }
+.dz-cant-res { display: block; width: 100%; text-align: left; background: transparent; border: 0; border-bottom: 1px solid #29292910; padding: 10px 12px; cursor: pointer; font: inherit; color: inherit; }
+.dz-cant-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.dz-cant { display: grid; gap: 8px; }
+.dz-cant-head { overflow-wrap: anywhere; }
+.dz-cant-lista { display: flex; flex-wrap: wrap; gap: 6px; }
+.dz-cant-chip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 999px; background: #ed1c2414; font-weight: 600; font-size: 14px; }
+.dz-cant-chip button { border: 0; background: transparent; cursor: pointer; font-size: 17px; line-height: 1; padding: 0 2px; color: inherit; min-width: 24px; min-height: 24px; }
+.dz-cant-sumar { display: flex; gap: 8px; align-items: center; }
+.dz-cant-sumar .dz-inp { flex: 1 1 auto; min-width: 0; }

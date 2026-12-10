@@ -281,6 +281,7 @@ export const SCREEN_HELP = {
       Kits: T('Los kits y sus recetas.', 'Tener cada kit con lo que lleva.', ['Tocá un kit para ver o editar su receta.']),
       Registros: T('Las planillas de cada día con su operario.', 'Ver qué se dosificó y quién.', ['Elegí la fecha.']),
       Resumen: T('Resumen de logística por producto y período, con ajustes.', 'Ver cuánto se dosificó por producto.', ['Elegí depósito y período.']),
+      'Qué se dosifica': T('De cada producto, en qué cantidades se dosifica (por ejemplo R29: 500 cm3, 1 kg y 2 kg).', 'Que Diego tenga a mano qué presentaciones se arman de cada producto.', ['Buscá el producto y sumá cada cantidad.', 'La × saca una cantidad.'], { quien: 'Lo carga Diego (administrador de Logística); Expedición no lo ve.' }),
       'Stock de kits': T('Lo dosificado menos lo vendido: qué preparar y qué sobra.', 'No quedarse sin kits armados.', ['Filtrá por estado.'], { quien: 'Oculto de fábrica: Felipe lo habilita.' }),
     },
   },

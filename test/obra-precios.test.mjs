@@ -30,13 +30,17 @@ test('carrozado de lista: total con IVA = lista; puertas y congelado aparte', ()
   const config = mergeConfig(null);
   const calc = obraMaterials('carrozado', { modoCarrozado: 'lista', vehiculoLista: 'kangoo', frio: 'congelado', puertasGalvanizado: 1 }, { config });
   const lines = obraLines(calc);
-  assert.equal(lines.length, 3); // carrozado + puerta + adicional congelado (sin precio)
+  assert.equal(lines.length, 2); // 10/12: congelado = carrozado + puerta hermética, sin adicional aparte
+  assert.match(lines[1].name, /herraje galvanizado y módulo de cierre hermético/);
   const totals = obraTotals(lines, { margenPct: 30 });
   assert.equal(Math.round(totals.gross), 2989 + 770);
-  assert.equal(totals.sinPrecio, 1);
-  assert.ok(calc.warnings.some((text) => /congelado: a confirmar/i.test(text)));
+  assert.equal(totals.sinPrecio, 0);
+  // Sin puertas avisa que en congelado se cobra la puerta.
+  const sinPuerta = obraMaterials('carrozado', { modoCarrozado: 'lista', vehiculoLista: 'kangoo', frio: 'congelado' }, { config });
+  assert.equal(obraLines(sinPuerta).length, 1);
+  assert.ok(sinPuerta.warnings.some((text) => /cierre hermético/.test(text)));
   assert.equal(calc.plan.tamano, 'chico');
-  // Con el adicional configurado deja de faltar.
+  // Si se carga otro adicional en Producción, se suma.
   const withExtra = mergeConfig({ obra: { congeladoAdicional: 500 } });
   const calc2 = obraMaterials('carrozado', { modoCarrozado: 'lista', vehiculoLista: 'hiace', frio: 'congelado', puertasInoxidable: 2 }, { config: withExtra });
   assert.equal(Math.round(obraTotals(obraLines(calc2)).gross), 5840 + 2400 + 500);

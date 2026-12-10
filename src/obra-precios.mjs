@@ -5,7 +5,7 @@
 // - Carrozados: LISTA de precios FINALES con IVA, en USD al dólar oficial billete BNA (lista de Felipe del 9/12). Los
 //   furgones grandes (Sprinter, Transit, Daily, Boxer) van por LARGO, medido del chapón de atrás hasta el final del
 //   carrozado. Fuera de la lista: valor por m² de caja (si está cargado) o regla de tres por largo con la escala (estimado).
-//   Puertas: adicional por puerta según el herraje. Congelado: adicional configurable (vacío = a confirmar con Ezequiel).
+//   Puertas: adicional por puerta según el herraje. Congelado (10/12, Felipe): se cobra aparte la puerta con herraje y módulo de cierre hermético; el resto es casi igual que fresco.
 // - Espuma proyectada como SERVICIO: precio por m² cobrado (de fábrica USD 13) o por m³, desarrollo por superficie
 //   irregular, grupo electrógeno si el cliente no tiene trifásica y traslado.
 
@@ -38,7 +38,7 @@ export const OBRA_PRECIOS = {
   carrozadoLargos: CARROZADO_LARGOS,
   puertaGalvanizado: 770, // por puerta, final con IVA
   puertaInoxidable: 1200,
-  congeladoAdicional: 0, // 0 / vacío = a confirmar con Ezequiel
+  congeladoAdicional: 0, // otro adicional opcional; 0 = no va (lo que se cobra es la puerta hermética)
   cajaPrecioM2: 0, // para cajas fuera de la lista: USD por m² de caja (final con IVA). 0 = usar la regla de tres por largo
   espumaPrecioM2: 13, // USD por m² cobrado (sin IVA)
   espumaPrecioM3: 0, // USD por m³ (sin IVA). 0 = a cargar

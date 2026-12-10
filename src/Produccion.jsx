@@ -633,7 +633,7 @@ function ObraPriceSettings({ draft, setDraft }) {
       <div className="prod-grid">
         <label className="prod-field">Puerta con herraje galvanizado (USD final)<input value={obra.puertaGalvanizado ?? ""} onChange={setObra("puertaGalvanizado")} inputMode="decimal" /></label>
         <label className="prod-field">Puerta con herraje inoxidable (USD final)<input value={obra.puertaInoxidable ?? ""} onChange={setObra("puertaInoxidable")} inputMode="decimal" /></label>
-        <label className="prod-field">Adicional congelado (USD final; 0 = a confirmar)<input value={obra.congeladoAdicional ?? ""} onChange={setObra("congeladoAdicional")} inputMode="decimal" /></label>
+        <label className="prod-field">Otro adicional por congelado (USD final; 0 = no va: se cobra la puerta hermética)<input value={obra.congeladoAdicional ?? ""} onChange={setObra("congeladoAdicional")} inputMode="decimal" /></label>
         <label className="prod-field">Caja fuera de lista: USD final por m² (0 = regla de tres)<input value={obra.cajaPrecioM2 ?? ""} onChange={setObra("cajaPrecioM2")} inputMode="decimal" /></label>
         <label className="prod-field">Espuma: USD por m² sin IVA<input value={obra.espumaPrecioM2 ?? ""} onChange={setObra("espumaPrecioM2")} inputMode="decimal" /></label>
         <label className="prod-field">Espuma: USD por m³ sin IVA (0 = a cargar)<input value={obra.espumaPrecioM3 ?? ""} onChange={setObra("espumaPrecioM3")} inputMode="decimal" /></label>

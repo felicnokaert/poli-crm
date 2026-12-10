@@ -62,3 +62,40 @@ test('3/12 Felipe: una etiqueta de envío Full sin reclamo se avisa como devoluc
   assert.equal(r.reason, 'envio_full');
   assert.equal(r.account, 'COMARG');
 });
+
+test('9/12 Felipe: un Flex que vuelve sin entregar (misma etiqueta, sin reclamo) se encuentra con x-format-new y trae los productos', async () => {
+  const pedidos = [];
+  const http = async (url, { headers }) => {
+    const path = url.replace('https://api.mercadolibre.com', '');
+    pedidos.push(`${headers.Authorization} ${headers['x-format-new'] || ''} ${path}`);
+    if (headers.Authorization !== 'Bearer t2') return json(403, {});
+    if (path === '/shipments/48703405011' && headers['x-format-new'] === 'true') return json(200, { id: 48703405011, status: 'not_delivered', substatus: 'returning_to_sender', logistic_type: 'self_service' });
+    if (path === '/shipments/48703405011/items') return json(200, [{ item_id: 'MLA1', quantity: 3, order_id: 2000 }]);
+    if (path.startsWith('/post-purchase/v1/claims/search')) return json(200, { data: [] });
+    return json(404, {});
+  };
+  const r = await returnLookup('48703405011', { http, store, tokenFor: async (a) => `t${a.seller_id}`, accounts });
+  assert.equal(r.found, true);
+  assert.equal(r.matched_as, 'flex');
+  assert.equal(r.return.account, 'POLIPLAST SRL');
+  assert.equal(r.return.carrier, 'Flex');
+  assert.equal(r.return.order_id, '2000');
+  assert.equal(r.return.claim_id, null);
+  assert.deepEqual(r.return.lines, [{ sku: 'BL-10-1', description: 'Balde 10 L', qty: 3, item_id: 'MLA1' }]);
+  assert.ok(pedidos.some((p) => p.includes('resource_id=2000')), 'busca reclamos con el pedido que sale de los productos del envío');
+});
+
+test('9/12: si el envío ya está en Reclamos, va directo a ese reclamo y esa cuenta', async () => {
+  const conReclamo = { select: async (q) => (q.startsWith('ml_reclamos') ? [{ claim_id: '777', cuenta: 'POLIPLAST SRL', order_id: '2000', shipment_id: '5550001' }] : [{ id: 'MLA1', sku: 'BL-10-1', title: 'Balde 10 L', variation_skus: [] }]) };
+  const http = async (url, { headers }) => {
+    const path = url.replace('https://api.mercadolibre.com', '');
+    if (headers.Authorization !== 'Bearer t2') return json(403, {});
+    if (path === '/post-purchase/v1/claims/777') return json(200, { id: 777, reason_id: 'PDD1', status: 'opened' });
+    if (path === '/post-purchase/v2/claims/777/returns') return json(200, { id: 88, resource_id: 2000, shipments: [], orders: [{ item_id: 'MLA1', quantity: 1 }] });
+    return json(404, {});
+  };
+  const r = await returnLookup('5550001', { http, store: conReclamo, tokenFor: async (a) => `t${a.seller_id}`, accounts });
+  assert.equal(r.found, true);
+  assert.equal(r.matched_as, 'reclamo guardado');
+  assert.equal(r.return.claim_id, '777');
+});

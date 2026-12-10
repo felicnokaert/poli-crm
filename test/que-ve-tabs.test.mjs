@@ -66,6 +66,7 @@ const FILTROS = {
   'src/MastinRemitos.jsx|Qué remitos ver': 'filtro (Por salir / Salieron / Archivados) dentro de MAS TIN → Remitos y MAS TIN',
   'src/GerenciaMastin.jsx|Ver por': 'filtro (Por año / Por mes) dentro de Gerencia → Ventas → Histórico MAS TIN',
   'src/GerenciaMastin.jsx|Qué kilos': 'filtro (Todo / Facturado / Cuenta promo) de la comparación mes a mes en Gerencia → Ventas → Histórico MAS TIN',
+  'src/GerenciaMastin.jsx|Qué ver': 'secciones (Resumen / Promo / Mes a mes / Por familia / Productos) del mismo Histórico MAS TIN; todo lo ve quien ve esa subpestaña',
   'src/MastinPedidos.jsx|Qué pedidos ver': 'filtro (Para facturar / Facturados / Cancelados) dentro de MAS TIN → Pedidos',
   'src/MlQuestions.jsx|Preguntas': 'parte de Mercado Libre → Preguntas (Sin responder / Historial, mismo permiso mercadolibre.preguntas)',
   'src/Comisiones.jsx|Comisiones': 'Comisiones (4/12: salió de Ventas; hoy no la dibuja ninguna pantalla)',

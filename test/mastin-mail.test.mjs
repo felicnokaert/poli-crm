@@ -91,3 +91,11 @@ test('LP guardada con DIF avisa a administración (T.C. = alta)', async () => {
   const a = mastinLpDifAlerts(rows, now);
   assert.deepEqual(a.map((x) => [x.entity_id, x.severity]), [['0002-00001211', 'alta'], ['0002-00001212', 'media']]);
 });
+
+test('la prueba puede ir a otro mail de la empresa, nunca afuera', async () => {
+  const { destinoPrueba } = await import('../lib/mastin-mail.mjs');
+  assert.deepEqual(destinoPrueba('', 'felipe@grupopoliplast.com.ar'), { a: ['felipe@grupopoliplast.com.ar'] });
+  assert.deepEqual(destinoPrueba(' Nahuel@GrupoPoliplast.com.ar ', 'felipe@grupopoliplast.com.ar'), { a: ['nahuel@grupopoliplast.com.ar'] });
+  assert.match(destinoPrueba('alguien@gmail.com', 'felipe@grupopoliplast.com.ar').error, /solo se manda/);
+  assert.match(destinoPrueba('a@b@c', 'x').error, /no válido/);
+});

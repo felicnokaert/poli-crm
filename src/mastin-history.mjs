@@ -1,4 +1,5 @@
-// Histórico MAS TIN (9/12, David y Felipe): cuánto poliuretano a granel de MAS TIN se vendió por año y por mes,
+// Histórico MAS TIN (9/12, David y Felipe): cuánto poliuretano a granel se le compró a MAS TIN por año y por mes (lo vendido
+// por cuenta y orden más lo que usamos nosotros: bloques de Imperpur y dosificado),
 // facturado y por la cuenta promo (COT = venta sin factura). Para la reunión de David con MAS TIN.
 // Hasta feb-2024 los tambores se facturaban en POLIPLAST; desde ahí en POLIOCHO: se suman las dos.
 // Familias (Felipe, 9/12: «isocianato aparte y los polioles como en las fichas técnicas: rígidos, flexibles, acústicos»).
@@ -109,13 +110,20 @@ export const isPromo = (tipo) => ['COT', 'NCT'].includes(String(tipo || '').toUp
 // Bonificado: tambor entregado sin cargo (promo «10 sistemas + 1»): renglón de 200 kg o más con importe 0.
 export const isBonus = (row) => Number(row?.cantidad) >= 200 && !Number(row?.neto_usd) && !Number(row?.neto) && Number(row?.signo ?? 1) > 0;
 
-const blank = () => ({ kg: 0, usd: 0, kgFc: 0, kgCot: 0, usdFc: 0, usdCot: 0, bonusKg: 0, bonusIso: 0 });
+// 10/12 (Felipe: «tendría que ser compras: nosotros mismos hemos comprado para hacer bloques o dosificado»): lo que
+// POLIOCHO/POLIPLAST le facturó a una empresa del grupo (Imperpur, Poliplast, Benosilio, Foam Factory) es compra propia.
+// Ya suma en el total (todo lo que sale de la cuenta y orden es compra a MAS TIN); acá además se separa como «uso propio».
+export const INTERNOS = ['imperpur', 'poliuretano y pl', 'benosilio', 'foam factory', 'comarg'];
+export const esInterno = (cliente) => INTERNOS.some((k) => String(cliente || '').toLowerCase().includes(k));
+
+const blank = () => ({ kg: 0, usd: 0, kgFc: 0, kgCot: 0, usdFc: 0, usdCot: 0, bonusKg: 0, bonusIso: 0, kgPropio: 0 });
 function add(acc, row, fam) {
   const sign = Number(row.signo ?? 1) || 1;
   const kg = (Number(row.cantidad) || 0) * sign;
   const usd = (Number(row.neto_usd) || 0) * sign;
   const promo = isPromo(row.tipo);
   acc.kg += kg; acc.usd += usd;
+  if (row.propio) acc.kgPropio += kg;
   if (promo) { acc.kgCot += kg; acc.usdCot += usd; } else { acc.kgFc += kg; acc.usdFc += usd; }
   if (isBonus(row)) { acc.bonusKg += kg; if (fam === 'iso') acc.bonusIso += Math.max(1, Math.round(kg / 250)); }
   return acc;

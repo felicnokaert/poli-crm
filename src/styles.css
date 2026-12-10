@@ -6675,3 +6675,7 @@ select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 .panel .badge.warn, .tus-cajas .badge.warn { background: #fff1d6; color: #7a5200; }
 .panel .badge.info, .tus-cajas .badge.info { background: #e6effc; color: #1f4e8c; }
 .panel .badge.danger { background: #fde4e2; color: #a1261e; }
+
+/* 10/12: probar una etiqueta (Datos → Mercado Libre) */
+.ml-label-probe { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ml-label-probe input { flex: 1 1 180px; min-width: 0; }

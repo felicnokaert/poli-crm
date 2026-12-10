@@ -6621,3 +6621,15 @@ select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 /* 9/12 (tablet): las filas de condiciones no se pasan del ancho: los campos achican antes de empujar el botón. */
 .condition-row > *, .condition-row input, .condition-row select { min-width: 0; }
 @media (max-width: 1100px) { .condition-row { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } }
+
+/* 10/12 Inicio → Tus cajas */
+.tus-cajas { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.tus-cajas li { border: 1px solid var(--color-border, #e5e7eb); border-radius: 10px; padding: 10px 12px; }
+.tus-cajas li.tus-cajas-aviso { border-color: #f2b8b5; background: #fff6f5; }
+.tus-cajas-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; flex-wrap: wrap; }
+.tus-cajas-num { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; font-size: 0.92rem; }
+.tus-cajas-alerta { margin: 6px 0 0; color: #a1261e; font-size: 0.9rem; }
+.panel .badge.ok, .tus-cajas .badge.ok { background: var(--color-success-bg); color: var(--color-success); }
+.panel .badge.warn, .tus-cajas .badge.warn { background: #fff1d6; color: #7a5200; }
+.panel .badge.info, .tus-cajas .badge.info { background: #e6effc; color: #1f4e8c; }
+.panel .badge.danger { background: #fde4e2; color: #a1261e; }

@@ -3,6 +3,7 @@
 // lib/cuentas.ts) pero escribiendo el esquema «recibos» con la sesión de la persona: la RLS (public.recibos_puede())
 // decide quién puede. La LECTURA del comprobante la sigue haciendo el motor de PoliRecibos (lib/recibos-api.mjs, op 'leer').
 // db = supabase.schema('recibos').
+import { duplicadosReales } from './pagos-duplicados.mjs';
 
 export const PENDIENTES = ['recibido', 'extraido', 'sugerido'];
 export const CONFIRMADOS = ['confirmado', 'recibo_emitido', 'enviado'];
@@ -79,6 +80,19 @@ export async function tcDelDia(db, fecha) {
   const { data, error } = await db.from('tipo_cambio').select('fecha,venta').eq('fuente', 'BNA_BILLETE').lte('fecha', fecha).order('fecha', { ascending: false }).limit(1);
   if (error || !data?.length) return null;
   return { fecha: data[0].fecha, venta: Number(data[0].venta) || null };
+}
+
+// 10/12 (Felipe: «lo cargado a mano como USD, ¿qué te parece?»): al cargar en dólares se ve a cuánto da en pesos con el
+// BNA billete del día y se avisa si el importe parece estar en pesos (o en dólares cargado como pesos).
+export function controlMoneda({ importe, moneda = 'ARS', tc = null } = {}) {
+  const monto = parseMonto(importe);
+  if (!(monto > 0)) return { pesos: null, aviso: '' };
+  const venta = Number(tc?.venta) || null;
+  const pesos = moneda === 'USD' && venta ? Math.round(monto * venta * 100) / 100 : null;
+  let aviso = '';
+  if (moneda === 'USD' && monto >= 50000) aviso = '¿Seguro que son dólares? Parece un importe en pesos.';
+  else if (moneda !== 'USD' && monto > 0 && monto < 1000) aviso = '¿Seguro que son pesos? Es un importe muy chico: si son dólares, cambiá la moneda.';
+  return { pesos, aviso };
 }
 
 export const esCheque = (tipo) => tipo === 'cheque' || tipo === 'echeq';
@@ -166,12 +180,12 @@ export async function listarBandeja(db, { page = 1, pageSize = 20 } = {}) {
   const ids = pagos.map((p) => p.id);
   let duplicados = [];
   if (ids.length) {
-    const dup = await db.from('pagos_duplicados').select('pago_id,otro_id,otro_estado,otro_fecha,otro_importe,otro_cliente,motivo').in('pago_id', ids);
+    const dup = await db.from('pagos_duplicados').select('pago_id,otro_id,otro_estado,otro_fecha,otro_importe,otro_cliente,otro_referencia,motivo').in('pago_id', ids);
     if (!dup.error) duplicados = dup.data || [];
   }
   const porPago = new Map();
   for (const d of duplicados) { if (!porPago.has(d.pago_id)) porPago.set(d.pago_id, []); porPago.get(d.pago_id).push(d); }
-  return { total: count ?? pagos.length, pagos: pagos.map((p) => ({ ...p, duplicados: porPago.get(p.id) || [] })) };
+  return { total: count ?? pagos.length, pagos: pagos.map((p) => ({ ...p, duplicados: duplicadosReales(p, porPago.get(p.id) || []) })) };
 }
 
 export async function catalogos(db) {

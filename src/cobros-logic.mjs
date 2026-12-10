@@ -611,3 +611,21 @@ export function textoDiferenciaCambio(d, { cliente = '', empresa = '', cheque = 
     `Neto: ${pesos(d.neto)} · IVA 21 %: ${pesos(d.iva)} · Total: ${pesos(d.total)}`,
   ].filter(Boolean).join('\n');
 }
+
+// 10/12 (Felipe: «a cada uno que tenga cajas que le muestre sus cajas y el saldo con el que cerró; si cerré con 63.000,
+// al día siguiente me tiene que decir abrió con tanto, si no, hay un error de caja»). Estado de HOY de una caja para la
+// tarjeta «Tus cajas» del Inicio. saldo = fila de saldos_cajas_al(hoy) (apertura/entradas/salidas/cierre), cierreHoy =
+// cierre de hoy (si ya cerró), anterior = último cierre antes de hoy, apertura = apertura registrada hoy.
+export function estadoCajaHoy({ saldo = null, cierreHoy = null, anterior = null, apertura = null } = {}) {
+  const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : r2(v));
+  const saldoHoy = num(saldo?.cierre);
+  const cerroCon = anterior && num(anterior.saldo_contado) !== null ? { fecha: String(anterior.fecha || '').slice(0, 10), monto: r2(anterior.saldo_contado) } : null;
+  const ap = aperturaDeCaja({ cierreAnterior: anterior, aperturaSistema: num(saldo?.apertura), contado: apertura ? apertura.contado : null });
+  const estado = cierreHoy ? 'cerrada' : apertura ? 'abierta' : 'sin_abrir';
+  const avisos = [];
+  if (ap.diferenciaConteo !== null && Math.abs(ap.diferenciaConteo) >= 0.005) avisos.push({ tipo: 'conteo', monto: ap.diferenciaConteo, texto: 'Al abrir se contó distinto de lo que se cerró ayer.' });
+  else if (ap.diferenciaSistema) avisos.push({ tipo: 'sistema', monto: ap.diferenciaSistema, texto: 'El sistema no arranca donde se cerró: hay movimientos con fecha vieja cargados después del cierre.' });
+  const difCierre = cierreHoy ? num(cierreHoy.diferencia) : null;
+  if (difCierre) avisos.push({ tipo: 'cierre', monto: difCierre, texto: 'Hoy cerró con diferencia entre lo contado y el sistema.' });
+  return { estado, saldoHoy, cerroCon, abrioCon: ap.contado, cerroHoy: cierreHoy ? num(cierreHoy.saldo_contado) : null, avisos };
+}

@@ -320,7 +320,7 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
                     </td>
                     <td><Tilde value={fila.conteo ?? null} label={`Se cuenta: ${sku}`} onChange={(v) => cambiar(row, { conteo: v })} /></td>
                     <td><Tilde value={fila.dosificado ?? null} label={`Se dosifica: ${sku}`} onChange={(v) => cambiar(row, { dosificado: v })} /></td>
-                    <UbicacionSku sku={sku} u={ubicDe(sku)} puede={ubic.puedeEditar} cargando={!ubic.valor} opciones={opcionesUbic} borrador={ubicBorrador[sku]} setBorrador={(v) => setUbicBorrador((b) => ({ ...b, [sku]: v }))} guardar={(cambio) => guardarUbic([sku], cambio)} preparadores={preparadores} />
+                    <UbicacionSku sku={sku} u={ubicDe(sku)} puede={ubic.puedeEditar} cargando={!ubic.valor || ubic.verificando} opciones={opcionesUbic} borrador={ubicBorrador[sku]} setBorrador={(v) => setUbicBorrador((b) => ({ ...b, [sku]: v }))} guardar={(cambio) => guardarUbic([sku], cambio)} preparadores={preparadores} />
                     </> : <>
                     <td className="clasif-fam">
                       <select value={fila.familia || ""} onChange={(e) => cambiar(row, { familia: e.target.value })} aria-label={`Familia de ${sku}`}>
@@ -360,7 +360,7 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
                         <div className="clasif-chips">{opciones.slice(0, 6).map((p) => <button key={p} type="button" className="clasif-chip" onClick={() => cambiar(row, { presentacion: p })}>{p}</button>)}</div>
                       ) : null}
                     </td>
-                    <UbicacionSku sku={sku} u={ubicDe(sku)} puede={ubic.puedeEditar} cargando={!ubic.valor} opciones={opcionesUbic} borrador={ubicBorrador[sku]} setBorrador={(v) => setUbicBorrador((b) => ({ ...b, [sku]: v }))} guardar={(cambio) => guardarUbic([sku], cambio)} preparadores={preparadores} />
+                    <UbicacionSku sku={sku} u={ubicDe(sku)} puede={ubic.puedeEditar} cargando={!ubic.valor || ubic.verificando} opciones={opcionesUbic} borrador={ubicBorrador[sku]} setBorrador={(v) => setUbicBorrador((b) => ({ ...b, [sku]: v }))} guardar={(cambio) => guardarUbic([sku], cambio)} preparadores={preparadores} />
                     <td><Tilde value={fila.es_tambor ?? (fila.tambor_maquina && fila.um === "Tambor" ? true : null)} label={`Tambor: ${sku}`} onChange={(v) => cambiar(row, { es_tambor: v })} /></td>
                     <td><Tilde value={fila.es_maquina ?? (fila.tambor_maquina && fila.um !== "Tambor" ? true : null)} label={`Máquina: ${sku}`} onChange={(v) => cambiar(row, { es_maquina: v })} /></td>
                     <td><Tilde value={fila.es_repuesto ?? null} label={`Repuesto: ${sku}`} onChange={(v) => cambiar(row, { es_repuesto: v })} /></td>

@@ -19,6 +19,7 @@ const CobrosSalidas = lazy(() => import("./CobrosCajas.jsx").then((m) => ({ defa
 const CobrosCierre = lazy(() => import("./CobrosCajas.jsx").then((m) => ({ default: m.CobrosCierre })));
 const CobrosPlanilla = lazy(() => import("./PlanillaCajas.jsx"));
 const CobrosConciliacion = lazy(() => import("./CobrosConciliacion.jsx").then((m) => ({ default: m.CobrosConciliacion })));
+const CobrosHistorial = lazy(() => import("./CobrosHistorial.jsx").then((m) => ({ default: m.CobrosHistorial })));
 const CobrosDiario = lazy(() => import("./CobrosConciliacion.jsx").then((m) => ({ default: m.CobrosDiario })));
 const CobrosCuentas = lazy(() => import("./CobrosDatos.jsx").then((m) => ({ default: m.CobrosCuentas })));
 const extra = (name) => lazy(() => import("./CobrosExtras.jsx").then((m) => ({ default: m[name] })));
@@ -41,7 +42,7 @@ const FaltaAlgo = extra("FaltaAlgo");
 
 const TAB_VIEWS = {
   bandeja: RecibosBandeja, cobranzas: CobrosCobranzas, recibos: CobrosRecibos, cheques: CobrosCheques, cajas: CobrosCajas, salidas: CobrosSalidas,
-  cierre: CobrosCierre, planilla: CobrosPlanilla, terceros: CobrosTerceros, cambio: CobrosCambio, conciliacion: CobrosConciliacion, diario: CobrosDiario, cuentas: CobrosCuentas,
+  cierre: CobrosCierre, planilla: CobrosPlanilla, terceros: CobrosTerceros, cambio: CobrosCambio, conciliacion: CobrosConciliacion, diario: CobrosDiario, cuentas: CobrosCuentas, historial: CobrosHistorial,
   hoy: CobrosHoy, entrenamiento: CobrosEntrenamiento, enlaces: CobrosEnlaces, diagnostico: CobrosDiagnostico,
 };
 const SOLO_ADMIN = ["entrenamiento"];

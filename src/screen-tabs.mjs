@@ -91,7 +91,7 @@ export const RECIBOS_TABS = COBROS_TABS.map(([id, label]) => t(id, label)); // 0
 // 9/12 (Felipe: «8 o 10 pestañas, ¿cómo vas a tener ganas de trabajar?»): tres grupos chicos. «Del día» = lo que se usa
 // todos los días (5); «Cajas» = la plata en cada caja; «Control y ajustes» = lo que casi nadie toca.
 export const COBROS_GROUPS = [
-  { key: 'cobros', label: 'Del día', ids: ['hoy', 'bandeja', 'cobranzas', 'recibos', 'cheques'] },
+  { key: 'cobros', label: 'Del día', ids: ['hoy', 'bandeja', 'cobranzas', 'recibos', 'cheques', 'historial'] },
   { key: 'cajas', label: 'Cajas', ids: ['cajas', 'salidas', 'cierre', 'planilla', 'terceros', 'cambio'] },
   { key: 'cuentas', label: 'Control y ajustes', ids: ['pagos', 'resumen', 'conciliacion', 'diario', 'cuentas', 'enlaces', 'entrenamiento', 'diagnostico'] },
 ];

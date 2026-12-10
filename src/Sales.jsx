@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { monthLabel } from "./human-format.mjs";
 import { AlertTriangle, CalendarCheck, CheckCircle2, Download, FileUp, Pencil, Plus, ReceiptText, Target, Trash2, X } from 'lucide-react';
 import CommissionFloorPanel from './CommissionFloorPanel.jsx';
+import { COMISIONES_VISIBLES } from './comisiones-flag.mjs';
 import { blankSale, computeGoalProgress, duplicateSale, GOAL_METRICS, netAmountInArs, normalizedSale, pointOfSaleMapFrom, quarterKey, saleCommission, salesToCsv, unitByCuitFrom, unitsMapFrom, commissionFloorMonths, saleCommissionWithFloor, freezeClosedMonths, netAmountInUsd, normalizeCommissionFloor } from './sales-model.mjs';
 import { FAMILIES } from './families.mjs';
 import { useConfirm } from './ConfirmDialog';
@@ -416,13 +417,13 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
     <section className="metric-grid sales-metric-grid">
       <article className="metric-card"><ReceiptText size={20}/><span>Ventas registradas{month ? ' (período elegido)' : ''}</span><strong>{filtered.length}</strong></article>
       <article className="metric-card"><Target size={20}/><span>Neto en pesos</span><strong>{money(net)}</strong></article>
-      <article className="metric-card"><CheckCircle2 size={20}/><span>Comisión estimada</span><strong>{money(commission)}</strong></article>
+      {COMISIONES_VISIBLES ? <article className="metric-card"><CheckCircle2 size={20}/><span>Comisión estimada</span><strong>{money(commission)}</strong></article> : null}
       <article className="metric-card" title={arsSinConvertir ? arsSinConvertir + ' venta(s) en pesos sin tipo de cambio de referencia: no se suman' : undefined}><Target size={20}/><span>Neto en dólares{arsSinConvertir ? ' (solo ventas en USD)' : ''}</span><strong>{moneyUsd(netUsd)}</strong></article>
       <article className="metric-card"><CalendarCheck size={20}/><span>Período</span><strong>{month ? monthLabel(month) : 'Todos'}</strong></article>
     </section>
     <section className="panel" id="ventas-realizadas">
       <div className="panel-head">
-        <div><span className="eyebrow">Resultado comercial</span><h2>Ventas realizadas a mano</h2><p>Las facturas y COT que cargaste vos (con PDF o con el formulario). La comisión se calcula sobre el importe neto sin IVA (sin impuesto interno) convertido a pesos si la factura vino en dólares.</p></div>
+        <div><span className="eyebrow">Resultado comercial</span><h2>Ventas realizadas a mano</h2><p>Las facturas y COT que cargaste vos (con PDF o con el formulario).{COMISIONES_VISIBLES ? ' La comisión se calcula sobre el importe neto sin IVA (sin impuesto interno) convertido a pesos si la factura vino en dólares.' : ''}</p></div>
         <div className="panel-head-actions">
           <label className="secondary upload-button">
             <FileUp size={16}/> Importar histórico
@@ -460,7 +461,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
           <button type="button" className="sale-row-main" onClick={() => setEditing(item)}>
             <div><strong>{item.customer}</strong><span>{item.unit} · {item.documentType}{item.pointOfSale ? ` ${item.pointOfSale}-${item.documentNumber}` : ` ${item.documentNumber}`}</span></div>
             <span className="opportunity-stage">{item.date}</span>
-            <div><strong>{item.currency === 'USD' ? `USD ${item.netAmount}` : money(item.netAmount)}</strong><span>Comisión {money(commissionOf(item))}{item.collected ? ' · Cobrada' : ''}</span></div>
+            <div><strong>{item.currency === 'USD' ? `USD ${item.netAmount}` : money(item.netAmount)}</strong>{COMISIONES_VISIBLES ? <span>Comisión {money(commissionOf(item))}{item.collected ? ' · Cobrada' : ''}</span> : null}</div>
           </button>
         </div>
       ))}{!filtered.length && <div className="empty-opportunities"><ReceiptText/><p>No hay ventas registradas en este período.</p></div>}</div>
@@ -474,7 +475,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
     {salesTab === 'ajustes' && <>
     <GoalsPanel goals={goalsList} sales={items} businessUnits={businessUnits} currentMonth={currentMonth} currentQuarter={currentQuarter} onSaveGoal={onSaveGoal} onDeleteGoal={onDeleteGoal}/>
     <BusinessUnitsPanel businessUnits={businessUnits} onSave={(unit) => { const frozen = freezeClosedMonths(commissionFloor, units, { firstMonth: firstSaleMonth }); if (frozen !== commissionFloor) onChangeCommissionFloor?.(frozen); return onSaveBusinessUnit(unit); }} onDelete={onDeleteBusinessUnit}/>
-    <CommissionFloorPanel floor={commissionFloor} units={units} months={floorMonths} month={month} firstMonth={firstSaleMonth} onChange={(next) => onChangeCommissionFloor?.(next)}/>
+    {COMISIONES_VISIBLES ? <CommissionFloorPanel floor={commissionFloor} units={units} months={floorMonths} month={month} firstMonth={firstSaleMonth} onChange={(next) => onChangeCommissionFloor?.(next)}/> : null}
     {settingsExtra}
     </>}
     {editing && (
@@ -516,7 +517,7 @@ function BulkReviewTable({ rows, selected, existingSales, units, unitNames, onTo
               <th>Neto</th>
               <th>Moneda</th>
               <th>T. cambio</th>
-              <th>Comisión</th>
+              {COMISIONES_VISIBLES ? <th>Comisión</th> : null}
               <th></th>
             </tr>
           </thead>
@@ -552,7 +553,7 @@ function BulkReviewTable({ rows, selected, existingSales, units, unitNames, onTo
                     </select>
                   </td>
                   <td>{row.currency === 'USD' ? <input className={missingRate ? 'bulk-missing' : ''} type="number" min="0" step="0.01" value={row.exchangeRate || ''} placeholder="falta" onChange={(e) => onChange(row.rowId, 'exchangeRate', Number(e.target.value) || 0)}/> : '—'}</td>
-                  <td>{missingRate ? <span className="bulk-missing-label" title="La factura no traía el tipo de cambio. Completalo o la comisión va a salir mal.">falta t. cambio</span> : money(saleCommission(row, units))}</td>
+                  {COMISIONES_VISIBLES ? <td>{missingRate ? <span className="bulk-missing-label" title="La factura no traía el tipo de cambio. Completalo o la comisión va a salir mal.">falta t. cambio</span> : money(saleCommission(row, units))}</td> : null}
                   <td><button type="button" className="icon-button" onClick={() => onDiscard(row.rowId)} aria-label="Descartar"><X size={14}/></button></td>
                 </tr>
               );
@@ -601,8 +602,10 @@ function SaleModal({ value, sales, units, unitNames, clients, onClose, onSave, o
       <label>Importe neto sin IVA{form.currency === 'USD' ? ' (USD)' : ''}<input required type="number" min="0" step="0.01" value={form.netAmount} onChange={(e) => update('netAmount', e.target.value)}/></label>
       {form.currency === 'USD' && <label>Tipo de cambio de la factura<input required type="number" min="0" step="0.01" value={form.exchangeRate || ''} onChange={(e) => update('exchangeRate', e.target.value)} placeholder="Ej: 1530"/></label>}
       {form.currency === 'USD' && <label>Equivalente en pesos<input readOnly value={money(netAmountInArs(form))}/></label>}
+      {COMISIONES_VISIBLES ? <>
       <label>Comisión calculada (en pesos)<input readOnly value={money(saleCommission(form, units))}/></label>
       <label className="checkbox-field"><input type="checkbox" checked={!!form.collected} onChange={(e) => update('collected', e.target.checked)}/> ¿Se cobró la comisión?</label>
+      </> : null}
       <label className="span-2">Notas<textarea value={form.notes || ''} onChange={(e) => update('notes', e.target.value)}/></label>
     </div>
     <div className="modal-actions">{onDelete && <button type="button" className="danger-link" onClick={onDelete}><Trash2 size={15}/> Eliminar venta</button>}<button type="button" className="secondary" onClick={onClose}>Cancelar</button><button className="primary">Guardar venta</button></div>

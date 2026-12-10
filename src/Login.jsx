@@ -30,7 +30,10 @@ export function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
-  const [message, setMessage] = useState("");
+  const [message, setMessageText] = useState("");
+  const [messageIsError, setMessageIsError] = useState(false);
+  // Los errores se ven en rojo (antes todo salía en verde y parecía que había andado).
+  const setMessage = (text, isError = false) => { setMessageText(text); setMessageIsError(isError); };
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -39,11 +42,11 @@ export function LoginScreen() {
   async function submitPassword(event) {
     event.preventDefault();
     if (mode === "signup" && !email.trim().toLocaleLowerCase().endsWith(SIGNUP_DOMAIN)) {
-      setMessage(`Las cuentas nuevas se crean con un correo ${SIGNUP_DOMAIN}.`);
+      setMessage(`Las cuentas nuevas se crean con un correo ${SIGNUP_DOMAIN}.`, true);
       return;
     }
     if (mode === "signup" && passwordProblem(password)) {
-      setMessage(passwordProblem(password));
+      setMessage(passwordProblem(password), true);
       return;
     }
     setBusy(true);
@@ -61,7 +64,7 @@ export function LoginScreen() {
           });
     setBusy(false);
     if (error) {
-      setMessage(authErrorEs(error));
+      setMessage(authErrorEs(error), true);
       return;
     }
     setMessage(
@@ -79,11 +82,8 @@ export function LoginScreen() {
       redirectTo: window.location.origin,
     });
     setBusy(false);
-    setMessage(
-      error
-        ? authErrorEs(error)
-        : "Si ese correo tiene una cuenta, te llegó un enlace para elegir una contraseña nueva.",
-    );
+    if (error) setMessage(authErrorEs(error), true);
+    else setMessage("Si ese correo tiene una cuenta, te llegó un enlace para elegir una contraseña nueva.");
   }
 
   async function submitMagicLink(event) {
@@ -95,11 +95,8 @@ export function LoginScreen() {
       options: { emailRedirectTo: window.location.origin, shouldCreateUser: false },
     });
     setBusy(false);
-    setMessage(
-      error
-        ? "No se pudo enviar el acceso. Verificá que el usuario esté habilitado."
-        : "Revisá tu correo y abrí el enlace de acceso.",
-    );
+    if (error) setMessage(authErrorEs(error), true);
+    else setMessage("Revisá tu correo y abrí el enlace de acceso.");
   }
 
   const copy = COPY[mode] || COPY.signin;
@@ -153,7 +150,7 @@ export function LoginScreen() {
           )}
           <button className="primary login-submit" type="submit" disabled={busy}>{submitLabel}</button>
         </form>
-        {message && <div className="system-message login-message" role="status">{message}</div>}
+        {message && <div className={`system-message login-message${messageIsError ? " error" : ""}`} role={messageIsError ? "alert" : "status"}>{message}</div>}
         <div className="login-alt">
           {mode === "signin" && (
             <>

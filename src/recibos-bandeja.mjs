@@ -175,7 +175,7 @@ export function unirSugerencias(...listas) {
   return [...vistos.values()];
 }
 
-const PAGO_COLS = 'id,estado,tipo,importe,moneda,fecha_operacion,referencia,banco_emisor,cliente_id,cliente_texto,cuenta_destino_id,unidad_id,unidad_sugerida_id,sugerencia_motivo,extraccion_json,archivo_path,origen,subido_por,created_at,comprobantes_cb,tc_aplicado,caja_id,cliente:clientes(id,razon_social,cuit),cheques(nro,es_electronico,fecha_pago,fecha_emision),orden_pago:ordenes_pago(nro_op,importe_bruto,importe_neto,total_retenciones)';
+const PAGO_COLS = 'id,estado,tipo,importe,moneda,fecha_operacion,referencia,banco_emisor,cliente_id,cliente_texto,cuenta_destino_id,unidad_id,unidad_sugerida_id,sugerencia_motivo,extraccion_json,archivo_path,origen,subido_por,created_at,comprobantes_cb,tc_aplicado,caja_id,cliente:clientes(id,razon_social,cuit),cheques(nro,importe,es_electronico,fecha_pago,fecha_emision),orden_pago:ordenes_pago(nro_op,importe_bruto,importe_neto,total_retenciones)';
 
 /** Pagos por revisar (de a página), con sus avisos de duplicado. */
 export async function listarBandeja(db, { page = 1, pageSize = 20 } = {}) {
@@ -195,6 +195,24 @@ export async function listarBandeja(db, { page = 1, pageSize = 20 } = {}) {
       if (!otros.error) {
         const ya = new Set(duplicados.map((d) => `${d.pago_id}:${d.otro_id}`));
         for (const p of pagos) for (const d of duplicadosParciales(p, otros.data || [])) if (!ya.has(`${d.pago_id}:${d.otro_id}`)) duplicados.push(d);
+      }
+    }
+    // 10/12 (Felipe): el mismo cheque (mismo Nº) ya cargado en otro pago o cobranza de la app.
+    const nros = [...new Set(pagos.flatMap((p) => (p.cheques || []).map((c) => String(c.nro || '').trim()).filter((n) => n.replace(/\D/g, '').length >= 4)))];
+    if (nros.length) {
+      const ch = await db.from('cheques').select('nro,importe,pago_id,pago:pagos(id,estado,fecha_operacion,importe,cliente_texto,referencia,cobranza_id)').in('nro', nros).limit(500);
+      if (!ch.error) {
+        const ya = new Set(duplicados.map((d) => `${d.pago_id}:${d.otro_id}`));
+        for (const p of pagos) {
+          const mios = new Set((p.cheques || []).map((c) => String(c.nro || '').trim()));
+          for (const c of ch.data || []) {
+            if (!mios.has(String(c.nro || '').trim()) || c.pago_id === p.id || !c.pago || c.pago.estado === 'descartado') continue;
+            const k = `${p.id}:${c.pago_id}`;
+            if (ya.has(k)) continue;
+            ya.add(k);
+            duplicados.push({ pago_id: p.id, otro_id: c.pago_id, otro_estado: c.pago.estado, otro_fecha: c.pago.fecha_operacion, otro_importe: c.importe ?? c.pago.importe, otro_cliente: c.pago.cliente_texto, otro_referencia: c.nro, otro_cobranza: c.pago.cobranza_id || null, motivo: 'cheque_nro' });
+          }
+        }
       }
     }
   }

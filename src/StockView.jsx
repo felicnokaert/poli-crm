@@ -661,7 +661,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
           <button type="button" className="secondary" aria-expanded={columnsOpen} onClick={openColumns}>Columnas ▾</button>
           {columnsOpen ? (
             <div className={`stock-columnas-menu align-${columnsAlign}`} role="group" aria-label="Columnas de la hoja">
-              <p className="muted small">Producto y Estado van siempre. Lo que elijas queda guardado en este navegador.{modos.some(([id]) => id === "clasificar") ? " Familia, zona, preparador, tildes y mínimos se editan en «Mostrar: Clasificación»." : ""}</p>
+              <p className="muted small">Producto y Estado van siempre. Lo que elijas queda guardado en este navegador.{modos.some(([id]) => id === "clasificar") ? (isAdmin ? " Familia, zona, preparador, tildes y mínimos se editan en «Mostrar: Clasificación»." : " Unidad, si se cuenta, si se dosifica, preparador, zona y pasillo se editan en «Mostrar: Clasificación».") : ""}</p>
               {allowedGroups(access).map((group) => (
                 <fieldset key={group.id}>
                   <legend>{group.label}</legend>

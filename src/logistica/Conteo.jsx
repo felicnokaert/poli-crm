@@ -146,8 +146,13 @@ function n(v) { return Number(v || 0).toLocaleString('es-AR'); }
 function medida(it) {
   if (!it || !it.cap) return '';
   const u = String(it.unidad || '').toLowerCase();
-  if (u === 'tambor' || u === 'kilo' || u === 'caja') return n(it.cap) + ' kg';
-  if (u === 'tira' || u === 'rollo') return n(it.cap) + ' m';
+  // 10/12 (Diego: «¿baldes en kg?»): la caja es de unidades (12 espumas, 10 cajas de guantes), no de kilos; la tira de
+  // baldes es de baldes, no de metros; el rollo de PRFV «X M2» es de m².
+  const nombre = String(it.nombre || it.name || '').toLowerCase();
+  if (u === 'tambor' || u === 'kilo' || u === 'bidón' || u === 'bidon') return n(it.cap) + ' kg';
+  if (u === 'caja') return n(it.cap) + ' u.';
+  if (u === 'tira') return n(it.cap) + (/balde/.test(nombre) ? ' baldes' : ' m');
+  if (u === 'rollo') return n(it.cap) + (/m2|m²/.test(nombre) ? ' m²' : ' m');
   return n(it.cap) + ' c/u';
 }
 function presentacionTxt(it) {

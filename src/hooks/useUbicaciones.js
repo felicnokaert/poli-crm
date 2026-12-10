@@ -5,6 +5,11 @@ import { conUbicacion } from "../logistica/ubicaciones-sku.mjs";
 // 02/12: la ubicación (zona/pasillo) por SKU desde Stock → Clasificar. Lee etq_config.ubicaciones (base de conteo, la misma
 // de Etiquetas y del 3D) y guarda con el permiso de administrador de Logística (firma de la app → app-sesion), como
 // «Ubicación por familia» en Etiquetas. Antes de guardar vuelve a leer lo último, así no pisa lo que cambió otro.
+// 10/12: el servidor firma solo con un depósito válido (lib/app-firma.mjs DEPOSITOS). Antes se mandaba "" y respondía
+// «Elegí el depósito»: nadie podía editar preparador, zona ni pasillo desde Clasificar. La ubicación es de los dos
+// depósitos; el depósito de la firma no cambia qué se puede editar.
+export const FIRMA_DEPOSITO = "Villa Domínico";
+
 export function useUbicaciones(getFirma, persona = "") {
   const [valor, setValor] = useState(null);
   const [admin, setAdmin] = useState(null);
@@ -19,15 +24,15 @@ export function useUbicaciones(getFirma, persona = "") {
     return () => { vivo = false; };
   }, [leer]);
   useEffect(() => {
-    if (!getFirma) return undefined;
+    if (!getFirma) { setAdmin(false); return undefined; }
     let vivo = true;
     (async () => {
       try {
-        const firma = await getFirma({ persona, deposito: "" });
-        if (!firma) return;
+        const firma = await getFirma({ persona, deposito: FIRMA_DEPOSITO });
+        if (!firma) { if (vivo) setAdmin(false); return; }
         const { data } = await conteoDb().functions.invoke("app-sesion", { body: { firma } });
-        if (vivo && data?.ok && data.admin && data.token) setAdmin({ nombre: data.persona || persona, pin: data.token });
-      } catch { /* sin permiso: se ve pero no se edita */ }
+        if (vivo) setAdmin(data?.ok && data.admin && data.token ? { nombre: data.persona || persona, pin: data.token } : false);
+      } catch { if (vivo) setAdmin(false); /* sin permiso: se ve pero no se edita */ }
     })();
     return () => { vivo = false; };
   }, [getFirma, persona]);
@@ -53,5 +58,5 @@ export function useUbicaciones(getFirma, persona = "") {
     setValor(nuevo);
     return "";
   }, [admin, leer]);
-  return { valor, puedeEditar: Boolean(admin), guardar, reemplazar };
+  return { valor, puedeEditar: Boolean(admin), sinPermiso: admin === false, guardar, reemplazar };
 }

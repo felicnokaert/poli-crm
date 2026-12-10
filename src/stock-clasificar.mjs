@@ -40,7 +40,8 @@ export function sugerirUnidad(nombre = '', sku = '') {
   if (/\bbolsa\b|\bsaco\b/.test(t)) return 'Bolsa';
   if (/\bmaquina|\bproporcionadora|\bpm-?\d{3}/.test(t)) return 'Máquina';
   if (/\bkit\b/.test(t)) return 'Kit';
-  if (/\bpomo|\baerosol|\bspray\b|\bcartucho/.test(t)) return 'Pomo';
+  // 10/12: los cartuchos 3M (filtros de máscara) no son pomos; los de sellador sí.
+  if (/\bpomo|\baerosol|\bspray\b/.test(t) || (/\bcartucho/.test(t) && !/\b3m\b|filtro|mascar|respirad/.test(t))) return 'Pomo';
   if (/\blata\b/.test(t)) return 'Lata';
   return '';
 }

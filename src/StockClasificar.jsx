@@ -203,7 +203,7 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
       {dep ? null : <NoProductoPanel config={config} onAdd={(sku) => guardar([{ sku, fila: { ...(config.get(normSku(sku)) || {}), tipo: "no_producto" } }])} onRemove={(sku) => guardar([{ sku, fila: { ...(config.get(normSku(sku)) || {}), tipo: null } }])} />}
       {/* 02/12: «solo lo tildado» se prende cuando Diego termina de tildar (apagado, un tilde no esconde el resto) */}
       <div className="clasif-interruptores" role="group" aria-label="Usar solo lo tildado">
-        {[["conteo", "Conteo"], ["dosificado", "Dosificado"]].map(([campo, label]) => {
+        {[["conteo", "Se cuenta"], ["dosificado", "Se dosifica"]].map(([campo, label]) => {
           const actual = config.get(SKU_INTERRUPTOR) || {};
           return (
             <label key={campo} className="clasif-interruptor">
@@ -238,6 +238,7 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
       }} />
       {sinZona ? <p className="small clasif-sin-zona">⚠️ {sinZona} {sinZona === 1 ? "producto" : "productos"} de esta lista sin zona. <button type="button" className="ghost" onClick={() => setFiltros({ ...filtros, zona: "-", pasillo: "" })}>Ver cuáles</button></p> : null}
       {aviso ? <p className="form-notice small" role="status">{aviso}</p> : null}
+      {ubic.valor && ubic.sinPermiso ? <p className="muted small">Preparador, zona y pasillo los cambia un administrador de Logística (Felipe, Diego, Juan o David).</p> : null}
       {marcados.size ? (
         <div className="clasif-masivo" role="group" aria-label="Aplicar a los marcados">
           <strong>{marcados.size} marcados:</strong>

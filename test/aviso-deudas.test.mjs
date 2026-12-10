@@ -51,7 +51,7 @@ test('el mail va por empresa y comprobante, con días y link a la app, sin produ
   assert.match(html, /33 días · vencida hace 3/);
   assert.match(html, /3 días · en plazo/);
   assert.match(html, /Ventas → Deudores/);
-  assert.match(html, /poli-crm\.vercel\.app/);
+  assert.match(html, /app\.grupopoliplast\.com\.ar/);
   assert.match(html, /Tu último motivo: <b>Promesa de pago<\/b> \(10\/12\/2026\)/);
   assert.match(html, /no se manda a clientes/);
   assert.match(avisoMail(brenda, { today: TODAY, prueba: true }).subject, /^\[PRUEBA\] \(para Brenda\)/);

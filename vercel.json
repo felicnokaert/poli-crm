@@ -67,6 +67,9 @@
     "api/admin-users.js": { "maxDuration": 60 },
     "api/whatsapp-webhook.js": { "maxDuration": 60 }
   },
+  "redirects": [
+    { "source": "/:path((?!api/|api$).*)", "has": [{ "type": "host", "value": "poli-crm.vercel.app" }], "destination": "https://app.grupopoliplast.com.ar/:path", "permanent": false }
+  ],
   "rewrites": [
     { "source": "/api/readiness", "destination": "/api/health" },
     { "source": "/api/entregas/:route", "destination": "/api/admin-users?entregas=:route" },

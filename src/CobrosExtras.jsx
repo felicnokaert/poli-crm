@@ -170,7 +170,7 @@ export function CobrosEnlaces({ client }) {
   const [nuevo, setNuevo] = useState("");
   const [busy, setBusy] = useState(false);
   if (!db) return <SinBase />;
-  const origin = typeof window !== "undefined" ? window.location.origin : "https://poli-crm.vercel.app";
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://app.grupopoliplast.com.ar";
   const crear = async (event) => {
     event.preventDefault();
     setBusy(true); setAviso(null); setNuevo("");

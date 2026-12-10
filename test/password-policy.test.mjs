@@ -16,3 +16,8 @@ test('errores de Supabase en castellano', () => {
   assert.match(authErrorEs({ code: 'same_password', message: 'New password should be different from the old password.' }), /distinta/);
   assert.equal(authErrorEs({ message: 'Otra cosa' }), 'Otra cosa');
 });
+
+test('authErrorEs: enlace sin contraseña a un correo sin cuenta pide crear la cuenta', () => {
+  assert.match(authErrorEs({ code: 'otp_disabled', message: 'Signups not allowed for otp' }), /Crear cuenta/);
+  assert.match(authErrorEs({ status: 429, message: 'email rate limit exceeded' }), /Esperá un minuto/);
+});

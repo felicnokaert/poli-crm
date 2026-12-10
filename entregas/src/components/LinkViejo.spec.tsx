@@ -10,9 +10,9 @@ describe('cartel del link viejo', () => {
     const irA = vi.fn()
     render(<LinkViejo irA={irA} />)
     expect(screen.getByRole('heading', { name: /Entregas ahora está en Poliplast App/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Ir a Poliplast App' })).toHaveAttribute('href', 'https://poli-crm.vercel.app/')
+    expect(screen.getByRole('link', { name: 'Ir a Poliplast App' })).toHaveAttribute('href', 'https://app.grupopoliplast.com.ar/')
     for (let i = 0; i < 5; i++) act(() => { vi.advanceTimersByTime(1000) })
-    expect(irA).toHaveBeenCalledWith('https://poli-crm.vercel.app/')
+    expect(irA).toHaveBeenCalledWith('https://app.grupopoliplast.com.ar/')
   })
   it('«Esperar» frena la redirección', () => {
     vi.useFakeTimers()

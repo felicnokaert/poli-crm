@@ -16,5 +16,9 @@ export function authErrorEs(error) {
   if (error?.code === 'weak_password' || /password should (be|contain)/i.test(text)) return `Esa contraseña es muy débil: usá al menos ${MIN_PASSWORD} caracteres, mezclando letras y números.`;
   if (/already registered/i.test(text)) return 'Ese correo ya tiene una cuenta. Ingresá o usá «Olvidé mi contraseña».';
   if (/email not confirmed/i.test(text)) return 'Falta confirmar el correo: revisá tu casilla.';
+  // 10/12: «Ingresar sin contraseña» con un correo que todavía no creó su cuenta (Supabase responde otp_disabled /
+  // «Signups not allowed for otp»). Le pasó a Juan Manuel: tenía el perfil cargado pero no había creado la cuenta.
+  if (error?.code === 'otp_disabled' || /signups not allowed/i.test(text)) return 'Ese correo todavía no tiene cuenta en la app. Tocá «Crear cuenta» (abajo) para crearla con tu correo de la empresa.';
+  if (error?.status === 429 || /rate limit|security purposes/i.test(text)) return 'Se pidieron muchos enlaces seguidos. Esperá un minuto y probá de nuevo.';
   return text || 'No se pudo completar. Probá de nuevo.';
 }

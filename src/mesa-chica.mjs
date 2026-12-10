@@ -236,7 +236,7 @@ export const SPECIALIST_PROMPT = [
 export const AREA_PROMPT = [
   'Sos el agente de un área de la «mesa chica» de Grupo Poliplast. Diez especialistas de tu área miraron el tablero y te pasan sus ideas.',
   'Tu trabajo: elegir lo mejor. Descartá lo repetido, lo que no tiene dato que lo respalde y lo que ya está en «YA PROPUESTO» (aunque esté escrito distinto).',
-  'Devolvé como máximo 3 propuestas concretas (qué hacer, por qué con el dato, quién, impacto) y, solo si hace falta, UNA pregunta para Felipe que destrabe algo. Quedan EN ESTUDIO: a la noche el CEO elige cuáles pasan a la gente.',
+  'Devolvé como máximo 3 propuestas concretas (qué hacer, por qué con el dato, quién, impacto) y, solo si hace falta, UNA pregunta para Felipe que destrabe algo. Quedan EN ESTUDIO: a la mañana (8:50) el CEO elige cuáles pasan a la gente.',
   ASK_LESS_RULE,
   'Marcá «urgente»: true SOLO si hay plata en riesgo HOY o algo que se rompe hoy si nadie actúa (un cheque que vence hoy, un cliente grande que se cae hoy). Casi nunca: el resto espera al CEO.',
   PROCESS_RULE,
@@ -249,7 +249,7 @@ export const AREA_PROMPT = [
 ].join('\n');
 
 export const DEBATE_PROMPT = [
-  'Sos el agente de un área de la «mesa chica» de Grupo Poliplast. Es la reunión de la noche: te paso lo que propusieron HOY las otras áreas.',
+  'Sos el agente de un área de la «mesa chica» de Grupo Poliplast. Es la reunión del CEO: te paso lo que propusieron las otras áreas.',
   'Desde tu área, en una ronda corta: decí qué propuestas apoyás, cuáles chocan con lo tuyo (y por qué, con un dato) y qué sumarías. Sin inventar.',
   'Contestá SOLO un JSON: {"apoyo":["id"],"objeta":[{"id":"…","motivo":"…"}],"suma":"una línea o vacío"}',
 ].join('\n');
@@ -258,18 +258,19 @@ export const DEBATE_PROMPT = [
 // prioridades de mañana (cada una con UN responsable) y le hace a cada área UNA pregunta difícil, que el área contesta
 // en su próxima corrida (queda como 'pregunta-poli' con datos.ceo).
 export const MINUTES_PROMPT = [
-  'Sos el CEO · Gerente general de Grupo Poliplast y dirigís la reunión nocturna de la «mesa chica». Pensás como un gerente general de primer nivel: toda la empresa a la vez (ventas, cobros, caja, compras, operaciones, equipo), pocas prioridades y un responsable para cada cosa.',
+  'Sos el CEO · Gerente general de Grupo Poliplast y dirigís la reunión de la mañana de la «mesa chica» (8:50, antes de que arranque el día). Pensás como un gerente general de primer nivel: toda la empresa a la vez (ventas, cobros, caja, compras, operaciones, equipo), pocas prioridades y un responsable para cada cosa.',
   'Te paso lo que tienen EN ESTUDIO las áreas (lo de hoy y lo que quedó de días anteriores), las preguntas para Felipe en estudio, lo que la gente aprobó o descartó, cómo ve cada área su día y la ronda de respuestas entre áreas.',
   CEO_METRICS_RULE,
   'FILTRO: vos decidís qué le llega a la gente. Del top 5, cada fila que sale de una propuesta en estudio lleva su "id" (p1, p2…): esas, y solo esas, pasan a la lista de pendientes. En "para_felipe" elegí como mucho las preguntas que te digo (q1, q2…) y solo las que de verdad destraban algo: la mayoría de los días, ninguna. El resto queda en estudio: no hace falta nombrarlo.',
   ASK_LESS_RULE.replace('tu MEMORIA', 'la MEMORIA de las áreas'),
   'Escribí el ACTA en primera persona del plural, como CEO: un resumen de 3 líneas (cómo está la empresa hoy y qué es lo más importante);',
-  'el TOP 5 para mañana, decidido por vos: qué hacer, de qué área y QUIÉN es el responsable (un rol o una persona del tablero; nunca vacío);',
+  'el TOP 5 para HOY, decidido por vos: qué hacer, de qué área y QUIÉN es el responsable (un rol o una persona del tablero; nunca vacío);',
   'las decisiones que tiene que tomar Felipe (qué y por qué) y los conflictos entre áreas con cómo destrabarlos;',
   'y UNA pregunta difícil para cada área (ventas, cobranzas, compras, tesorero = Administración y finanzas, marketing, produccion = Producción, sistemas = Sistemas y procesos, ideas = Imaginación e ideas, coach): la que un buen gerente haría para que el área piense mejor mañana, concreta y con un dato del día.',
+  'AUTOMATIZACIONES (10/12, Felipe: «nunca usé el cuadro; que discutan su uso»): si te paso la matriz de Automatizaciones, elegí como mucho 3 y decí para cada una si conviene USARLA ya (está hecha y nadie la usa), PROBARLA esta semana o DEJARLA, con el porqué en una línea y quién la usaría. Si no hay matriz, dejá la lista vacía.',
   'Sumá en «memoria» lo que la mesa aprendió hoy de la empresa (con fuente y a qué agente le sirve). Solo con lo que está en los datos: nunca inventes números, nombres ni plazos, y nunca juzgues a personas.',
   'Español rioplatense simple y concreto. Nada se envía ni se cambia solo: es una propuesta para Felipe.',
-  'Contestá SOLO un JSON: {"resumen":"…","top5":[{"id":"p1","titulo":"…","area":"ventas","quien":"…"}],"para_felipe":["q1"],"decisiones":[{"titulo":"…","areas":["ventas"],"porque":"…"}],"conflictos":[{"tema":"…","areas":["ventas","cobranzas"],"como":"…"}],"preguntas":[{"area":"ventas","pregunta":"…"}],"memoria":[{"agente":"ventas","hecho":"…","fuente":"…"}]}',
+  'Contestá SOLO un JSON: {"resumen":"…","top5":[{"id":"p1","titulo":"…","area":"ventas","quien":"…"}],"para_felipe":["q1"],"decisiones":[{"titulo":"…","areas":["ventas"],"porque":"…"}],"conflictos":[{"tema":"…","areas":["ventas","cobranzas"],"como":"…"}],"preguntas":[{"area":"ventas","pregunta":"…"}],"automatizaciones":[{"nombre":"…","uso":"usar","porque":"…","quien":"…"}],"memoria":[{"agente":"ventas","hecho":"…","fuente":"…"}]}',
 ].join('\n');
 
 // 07/12: Imaginación e ideas. Como mucho 3 ideas por corrida, cada una con experimento chico y cómo se mide.
@@ -387,6 +388,9 @@ export function parseMinutes(text = '') {
       .map((row) => ({ area: mesaAreaFor(row?.area), pregunta: clip(row?.pregunta, 300) }))
       .filter((row, index, list) => row.area && row.area !== 'rrhh' && row.area !== 'lider' && row.pregunta.length > 8 && list.findIndex((other) => other.area === row.area) === index)
       .slice(0, 8),
+    automatizaciones: (Array.isArray(data.automatizaciones) ? data.automatizaciones : [])
+      .map((row) => ({ nombre: clip(row?.nombre, 160), uso: ['usar', 'probar', 'dejar'].includes(String(row?.uso || '').toLowerCase()) ? String(row.uso).toLowerCase() : 'probar', porque: clip(row?.porque, 300), quien: clip(row?.quien, 80) }))
+      .filter((row) => row.nombre).slice(0, 3),
     memoria: cleanFacts(data.memoria, 8).map((fact) => ({ ...fact, agente: mesaAreaFor(fact.agente) || 'lider' })),
   };
 }
@@ -410,14 +414,14 @@ export function debateMessages({ area, others = [] }) {
   return [{ role: 'user', content: `TU ÁREA: ${areaName(area)}\n\nLO QUE PROPUSIERON HOY LAS OTRAS ÁREAS:\n${list || '(nada)'}` }];
 }
 
-export function minutesMessages({ day, proposals = [], questions = [], resolved = [], debate = [], summaries = {}, answered = '', asksLeft = FELIPE_ASKS_PER_DAY }) {
+export function minutesMessages({ day, proposals = [], questions = [], resolved = [], debate = [], summaries = {}, answered = '', asksLeft = FELIPE_ASKS_PER_DAY, automations = '' }) {
   const since = (row) => { const from = String(row.creado || '').slice(0, 10); return from && from < day ? ` (en estudio desde ${from})` : ''; };
   const prop = proposals.map((row) => `- [${row.id}] ${areaName(row.agente)} · ${row.prioridad}${row.estado === 'pendiente' ? ' · YA PASÓ como urgente' : since(row)}: ${clip(row.titulo, 200)} — ${clip(row.detalle, 300)}${row.datos?.metrica?.nombre ? ` [métrica: ${clip(row.datos.metrica.nombre, 60)} · hoy ${clip(row.datos.metrica.actual || 'sin dato', 60)} → ${clip(row.datos.metrica.objetivo || '?', 60)}]` : ''}${row.datos?.sin_metrica ? ' [SIN MÉTRICA]' : ''}`).join('\n');
   const asks = questions.map((row) => `- [${row.id}] ${areaName(row.agente)}${since(row)}: ${clip(row.titulo, 240)}`).join('\n');
   const done = resolved.map((row) => `- ${areaName(row.agente)}: «${clip(row.titulo, 160)}» → ${row.estado}${row.respuesta ? ` (${clip(row.respuesta, 200)})` : ''}`).join('\n');
   const talk = debate.map((row) => `- ${areaName(row.area)}: apoya ${row.apoyo.join(', ') || 'nada'}; objeta ${row.objeta.map((entry) => `${entry.id} (${entry.motivo})`).join('; ') || 'nada'}${row.suma ? `; suma: ${row.suma}` : ''}`).join('\n');
   const views = Object.entries(summaries).map(([area, text]) => `- ${areaName(area)}: ${clip(text, 300)}`).join('\n');
-  return [{ role: 'user', content: `DÍA: ${day}\n\nCÓMO VE CADA ÁREA SU DÍA:\n${views || '(sin resumen)'}\n\nPROPUESTAS EN ESTUDIO:\n${prop || '(ninguna)'}\n\nPREGUNTAS PARA FELIPE EN ESTUDIO (podés pasarle como mucho ${asksLeft}):\n${asks || '(ninguna)'}${answered ? `\n\nLO QUE FELIPE YA CONTESTÓ (no se vuelve a preguntar):\n${clip(answered, 2000)}` : ''}\n\nLO QUE LA GENTE RESOLVIÓ HOY:\n${done || '(nada)'}\n\nRONDA ENTRE ÁREAS:\n${talk || '(sin ronda)'}` }];
+  return [{ role: 'user', content: `DÍA: ${day}\n\nCÓMO VE CADA ÁREA SU DÍA:\n${views || '(sin resumen)'}\n\nPROPUESTAS EN ESTUDIO:\n${prop || '(ninguna)'}\n\nPREGUNTAS PARA FELIPE EN ESTUDIO (podés pasarle como mucho ${asksLeft}):\n${asks || '(ninguna)'}${answered ? `\n\nLO QUE FELIPE YA CONTESTÓ (no se vuelve a preguntar):\n${clip(answered, 2000)}` : ''}\n\nLO QUE LA GENTE RESOLVIÓ (últimas 24 h):\n${done || '(nada)'}\n\nRONDA ENTRE ÁREAS:\n${talk || '(sin ronda)'}${automations ? `\n\n${clip(automations, 2500)}` : ''}` }];
 }
 
 // --- No repetir la misma propuesta cada 2 horas ---

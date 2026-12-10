@@ -98,7 +98,7 @@ export function MesaChica({ supabase, visible, part = "acta" }) {
           <div>
             <span className="eyebrow">Siempre activa · cada área con 10 especialistas · solo propone</span>
             <h2>Mesa chica</h2>
-            <p>Cada área mira sus números cada 2 horas (lunes a sábado de 8 a 20), consulta a sus 10 especialistas y deja hasta 3 propuestas en la mesa. A la noche el CEO · Gerente general dirige la reunión: elige las 5 prioridades de mañana, cada una con un responsable, y le hace una pregunta difícil a cada área. Nada se manda ni se cambia solo.</p>
+            <p>Cada área mira sus números 2 veces por día (9 y 15 h), consulta a sus especialistas y deja hasta 3 propuestas en la mesa. A las 8:50 el CEO · Gerente general dirige la reunión y te manda el acta por mail: elige las 5 prioridades del día, cada una con un responsable, y le hace una pregunta difícil a cada área. Nada se manda ni se cambia solo.</p>
           </div>
           <label className="agent-switch" title={enabled ? "Prendida: trabaja sola" : "Apagada: no gasta nada"}>
             <input type="checkbox" checked={enabled} disabled={!status || busy === "config"} onChange={(event) => save({ enabled: event.target.checked })} />
@@ -142,7 +142,7 @@ export function MesaChica({ supabase, visible, part = "acta" }) {
           <summary className="agent-link">Cómo se comunican</summary>
           <ul className="agent-sublist mesa-comms-help">
             <li><strong>Con Poli:</strong> lo que Poli (el asistente) no sabe contestar queda como pregunta para el área que sabe del tema; el área la contesta en su próxima vuelta y Poli usa esa respuesta y la memoria del área (marcadas «sin revisar»).</li>
-            <li><strong>Con el CEO:</strong> cada área deja hasta 3 propuestas «en estudio»; a la noche el CEO elige 5 propuestas y 3 preguntas para la gente y le hace una pregunta difícil a cada área, que la contesta al día siguiente.</li>
+            <li><strong>Con el CEO:</strong> cada área deja hasta 3 propuestas «en estudio»; a las 8:50 el CEO elige 5 propuestas y 3 preguntas para la gente y le hace una pregunta difícil a cada área, que la contesta al día siguiente.</li>
             <li><strong>Entre áreas:</strong> en la reunión cada área apoya u objeta lo que propusieron las otras (el debate queda en el acta).</li>
             <li><strong>Con Felipe:</strong> las preguntas de Felipe van primero y su respuesta le llega arriba, en «Para vos hoy». Antes de preguntarle algo, cada área busca la respuesta en su memoria, en lo que Felipe ya contestó y en las actas; entre todas, como mucho 3 preguntas por día. Lo que nadie contesta en 7 días se archiva solo.</li>
           </ul>
@@ -187,12 +187,12 @@ export function MesaChica({ supabase, visible, part = "acta" }) {
       {tables === "offline" && <div className="system-message">Sin conexión con la base.</div>}
       {message && <div className="system-message" role="status">{message}</div>}
       <section className="panel" aria-label="Resumen de la mañana del CEO">
-        <div className="panel-head"><div><span className="eyebrow">Resumen de la mañana · CEO · Gerente general</span><h3>Prioridades de hoy</h3><p>Las 5 cosas que el CEO eligió anoche, cada una con su responsable. Son para el equipo: lo que necesita tu OK ya está arriba, en «Para vos hoy».</p></div></div>
+        <div className="panel-head"><div><span className="eyebrow">Resumen de la mañana · CEO · Gerente general</span><h3>Prioridades de hoy</h3><p>Las 5 cosas que el CEO eligió esta mañana, cada una con su responsable. Son para el equipo: lo que necesita tu OK ya está arriba, en «Para vos hoy».</p></div></div>
         <MesaMorningBrief brief={brief} />
       </section>
       <section className="panel">
         <div className="panel-head">
-          <div><span className="eyebrow">Reunión de la noche · la dirige el CEO · Gerente general</span><h3>Acta del día</h3></div>
+          <div><span className="eyebrow">Reunión de las 8:50 · la dirige el CEO · Gerente general</span><h3>Acta del día</h3></div>
           <span className="agent-actions">
             {actas.length > 1 && (
               <select value={actaDay} onChange={(event) => setActaDay(event.target.value)} aria-label="Día del acta">
@@ -202,7 +202,7 @@ export function MesaChica({ supabase, visible, part = "acta" }) {
             <button type="button" className="secondary" disabled={Boolean(busy) || !status} onClick={() => run("reunion")}><Play size={15} /> {busy === "reunion" ? "Reunidos…" : "Reunir ahora"}</button>
           </span>
         </div>
-        {!acta && <p className="agent-empty">{tables === "ready" ? "Todavía no hay acta. Se escribe sola a las 20:50 (lunes a sábado) o con «Reunir ahora»." : "Cuando la mesa esté activa, acá queda el acta de cada día."}</p>}
+        {!acta && <p className="agent-empty">{tables === "ready" ? "Todavía no hay acta. Se escribe sola a las 8:50 (y llega por mail) o con «Reunir ahora»." : "Cuando la mesa esté activa, acá queda el acta de cada día."}</p>}
         {acta && <ActaView acta={acta} visible={visible} />}
       </section>
 
@@ -259,7 +259,7 @@ function MesaOrg({ visible }) {
     <div className="mesa-org">
       <div className="mesa-org-ceo" style={{ borderTopColor: colorOf(MESA_ORG.ceo) }}>
         <strong>{areaName(MESA_ORG.ceo)}</strong>
-        <small className="muted">Dirige la reunión de cada noche</small>
+        <small className="muted">Dirige la reunión de cada mañana</small>
         {people(MESA_ORG.ceo)}
       </div>
       <div className="mesa-org-areas">

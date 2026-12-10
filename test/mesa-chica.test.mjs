@@ -180,7 +180,7 @@ test('reunión de la noche: ronda entre áreas (sin RRHH) y acta guardada', asyn
   const seen = [];
   const call = async ({ model, system, messages }) => {
     seen.push({ model, content: messages[0].content });
-    if (system.includes('reunión de la noche')) return { ok: true, model, text: '{"apoyo":["p1"],"objeta":[],"suma":""}', usage: {} };
+    if (system.includes('reunión del CEO')) return { ok: true, model, text: '{"apoyo":["p1"],"objeta":[],"suma":""}', usage: {} };
     return { ok: true, model, text: JSON.stringify({ resumen: 'Día movido.', top5: [{ titulo: 'Llamar dormidos', area: 'ventas', quien: 'Yuliani' }], decisiones: [], conflictos: [{ tema: 'Vender a quien debe', areas: ['ventas', 'cobranzas'], como: 'pedir pago antes' }], memoria: [{ agente: 'rrhh', hecho: 'no debería guardarse en el acta', fuente: 'x' }] }), usage: { input_tokens: 10000, output_tokens: 2000 } };
   };
   const store = fakeStore();
@@ -282,7 +282,7 @@ test('el acta del CEO: top 5 con responsable y una pregunta por área (sin RRHH 
 
 test('reunión: el CEO deja una pregunta por área que el área contesta después', async () => {
   const call = async ({ model, system }) => {
-    if (system.includes('reunión de la noche')) return { ok: true, model, text: '{"apoyo":[],"objeta":[],"suma":""}', usage: {} };
+    if (system.includes('reunión del CEO')) return { ok: true, model, text: '{"apoyo":[],"objeta":[],"suma":""}', usage: {} };
     return { ok: true, model, text: JSON.stringify({ resumen: 'Día.', top5: [{ titulo: 'Llamar dormidos', area: 'ventas', quien: 'Yuliani' }], preguntas: [{ area: 'cobranzas', pregunta: '¿Qué cliente grande paga hoy?' }] }), usage: {} };
   };
   const store = fakeStore();
@@ -363,7 +363,7 @@ test('reunión: el CEO pasa a pendientes como mucho 5 propuestas y 3 preguntas, 
   const select = store.select.bind(store);
   store.select = async (path) => (path.includes('tipo=in.(propuesta,pregunta)&clave=like.mesa') ? study : select(path));
   const call = async ({ model, system, messages }) => {
-    if (system.includes('reunión de la noche')) return { ok: true, model, text: '{"apoyo":[],"objeta":[],"suma":""}', usage: {} };
+    if (system.includes('reunión del CEO')) return { ok: true, model, text: '{"apoyo":[],"objeta":[],"suma":""}', usage: {} };
     assert.match(messages[0].content, /PREGUNTAS PARA FELIPE EN ESTUDIO/);
     return { ok: true, model, text: JSON.stringify({ resumen: 'r', top5: ['p1', 'p2', 'p3', 'p4', 'p5'].map((id) => ({ id, titulo: id, area: 'ventas', quien: 'Yuliani' })).concat([{ id: 'p6', titulo: 'sobra', area: 'ventas', quien: 'x' }]), para_felipe: ['q1', 'q2', 'q3', 'q4'] }), usage: {} };
   };

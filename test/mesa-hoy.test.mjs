@@ -179,7 +179,7 @@ test('servidor: la reunión archiva lo de más de 7 días, cierra lo ya contesta
     answered: [{ agente: 'tesorero', titulo: '¿Qué cuentas bancarias tiene cada empresa y para qué?', respuesta: 'Galicia y Santander.' }],
   });
   const call = async ({ model, system, messages }) => {
-    if (system.includes('reunión de la noche')) return { ok: true, model, text: '{"apoyo":[],"objeta":[]}', usage: {} };
+    if (system.includes('reunión del CEO')) return { ok: true, model, text: '{"apoyo":[],"objeta":[]}', usage: {} };
     assert.doesNotMatch(messages[0].content, /cuentas bancarias usa/, 'lo ya contestado no le llega al CEO');
     return { ok: true, model, text: JSON.stringify({ resumen: 'ok', top5: [], para_felipe: ['q1', 'q2'], decisiones: [], conflictos: [], preguntas: [] }), usage: {} };
   };

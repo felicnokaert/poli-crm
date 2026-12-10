@@ -1,5 +1,5 @@
 // 10/12: mandar el remito o la LP de MAS TIN por mail desde info@, con la hoja completa en PDF (lib/mastin-mail.mjs).
-// «Mandarme una prueba» va solo a la casilla de quien toca. A quién se le manda lo cambia un administrador.
+// «Mandarme una prueba» abre un campo con el mail (el de quien toca, editable, solo @grupopoliplast.com.ar) y «Enviar». A quién se le manda lo cambia un administrador.
 import { useCallback, useEffect, useState } from "react";
 import { adminFetch } from "./admin-api.mjs";
 
@@ -17,8 +17,8 @@ export function bytesABase64(bytes) {
   return btoa(bin);
 }
 
-export async function mandarDoc({ tipo, numero, bytes, prueba = false }) {
-  return llamar({ op: "mandar", tipo, numero, prueba, pdf: bytesABase64(bytes) });
+export async function mandarDoc({ tipo, numero, bytes, prueba = false, para = "" }) {
+  return llamar({ op: "mandar", tipo, numero, prueba, para, pdf: bytesABase64(bytes) });
 }
 
 /** Lee a quién se le manda (remito y LP). */
@@ -43,11 +43,14 @@ const fechaHora = (iso) => {
 export function MandarMastinOpcion({ tipo, numero, mails, value, onChange, armarPdf, disabled = false }) {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [abierta, setAbierta] = useState(false);
+  const [paraPrueba, setParaPrueba] = useState("");
   const para = mails?.[tipo] || [];
+  const abrir = () => { setParaPrueba((v) => v || mails?.yo || ""); setAbierta(true); setMsg(""); };
   const prueba = async () => {
     setBusy(true); setMsg("");
     try {
-      const r = await mandarDoc({ tipo, numero, bytes: await armarPdf(), prueba: true });
+      const r = await mandarDoc({ tipo, numero, bytes: await armarPdf(), prueba: true, para: paraPrueba.trim() });
       setMsg(`Prueba mandada a ${r.a.join(", ")}. A MAS TIN no se mandó nada.`);
     } catch (failure) { setMsg(failure.message); } finally { setBusy(false); }
   };
@@ -61,7 +64,14 @@ export function MandarMastinOpcion({ tipo, numero, mails, value, onChange, armar
         </span>
       </label>
       <div className="mtp-acciones">
-        <button type="button" className="ghost" onClick={prueba} disabled={busy || disabled}>{busy ? "Mandando…" : "Mandarme una prueba"}</button>
+        {!abierta && <button type="button" className="ghost" onClick={abrir} disabled={busy || disabled}>Mandarme una prueba</button>}
+        {abierta && (
+          <span className="mtd-prueba">
+            <input aria-label="Mail para la prueba" type="email" value={paraPrueba} onChange={(e) => setParaPrueba(e.target.value)} placeholder="tu.mail@grupopoliplast.com.ar" disabled={busy} />
+            <button type="button" className="primary" onClick={prueba} disabled={busy || disabled || !paraPrueba.trim()}>{busy ? "Mandando…" : "Enviar"}</button>
+            <button type="button" className="ghost" onClick={() => setAbierta(false)} disabled={busy}>Cancelar</button>
+          </span>
+        )}
       </div>
       {msg && <p className="muted small" role="status">{msg}</p>}
     </div>

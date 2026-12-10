@@ -1,12 +1,12 @@
 // Gerencia → Ventas → «Histórico MAS TIN» (9/12, David y Felipe, para la reunión de David con MAS TIN).
-// Poliuretano a granel de MAS TIN (isocianato y polioles rígidos, flexibles y acústicos, como las fichas técnicas) vendido por año y mes: facturado y por la cuenta
+// Poliuretano a granel comprado a MAS TIN (isocianato y polioles rígidos, flexibles y acústicos, como las fichas técnicas) por año y mes, con el uso propio (10/12): facturado y por la cuenta
 // promo (COT, venta sin factura), sistemas bonificados («10 + 1»), precio promedio por kilo y meses que cayeron fuerte
 // (pista de «no hubo mercadería», a confirmar). Solo lee contabilium_items. La lógica: src/mastin-history.mjs.
 import { useMemo, useState } from "react";
 import { arToday } from "./ar-date.mjs";
 import { readPages } from "./read-pages.mjs";
 import { draftKeys, withoutDraftItems } from "./contabilium-draft.mjs";
-import { CODES, COMPANIES, FAMILIES, GROUPS, SISTEMA_KG, buildHistory, monthCompare, monthLabel, tons } from "./mastin-history.mjs";
+import { CODES, COMPANIES, INTERNOS, FAMILIES, GROUPS, SISTEMA_KG, buildHistory, monthCompare, monthLabel, tons } from "./mastin-history.mjs";
 import { Kpi, useLoad } from "./Gerencia.jsx";
 
 const COLS = "company,comprobante_id,fecha,tipo,signo,codigo,nombre,cantidad,neto,neto_usd,moneda";
@@ -16,13 +16,16 @@ const usd = (value) => `USD ${Math.round(value).toLocaleString("es-AR")}`;
 const pct = (value) => `${Math.round(value * 100)} %`;
 
 export async function loadMastinRows(supabase, since = "2020-01-01") {
-  const [coded, isos, viscoplast, drafts] = await Promise.all([
+  const [coded, isos, viscoplast, drafts, internos] = await Promise.all([
     readPages(() => supabase.from("contabilium_items").select(COLS).in("company", COMPANIES).in("codigo", CODES).gte("fecha", since).order("fecha").order("comprobante_id").order("linea")),
     readPages(() => supabase.from("contabilium_items").select(COLS).in("company", COMPANIES).like("codigo", "ISO%").gte("fecha", since).order("fecha").order("comprobante_id").order("linea")),
     readPages(() => supabase.from("contabilium_items").select(COLS).in("company", COMPANIES).is("codigo", null).gte("fecha", since).order("fecha").order("comprobante_id").order("linea")),
     draftKeys(supabase),
+    readPages(() => supabase.from("contabilium_comprobantes").select("company,id").in("company", COMPANIES).gte("fecha", since)
+      .or(INTERNOS.map((k) => `cliente.ilike.%${k}%`).join(",")).order("id")).catch(() => []),
   ]);
-  return withoutDraftItems([...coded, ...isos, ...viscoplast], drafts);
+  const propios = new Set((internos || []).map((c) => `${c.company}:${c.id}`));
+  return withoutDraftItems([...coded, ...isos, ...viscoplast], drafts).map((row) => (propios.has(`${row.company}:${row.comprobante_id}`) ? { ...row, propio: true } : row));
 }
 
 function Bars({ rows, labelOf, picked, onPick }) {
@@ -200,7 +203,7 @@ export function GerenciaMastin({ supabase = null, today = arToday(), loader = lo
   if (!supabase) return <section className="panel"><p className="muted">Sin conexión: el histórico se lee de la base.</p></section>;
   if (state.error) return <section className="panel"><p className="muted">No se pudo leer el histórico: {state.error}</p></section>;
   if (state.loading || !history) return <section className="panel"><p className="muted">Leyendo 6 años de tambores…</p></section>;
-  if (!history.years.length) return <section className="panel"><p className="muted">Todavía no hay ventas de poliuretano a granel en la copia de Contabilium.</p></section>;
+  if (!history.years.length) return <section className="panel"><p className="muted">Todavía no hay compras de poliuretano a granel en la copia de Contabilium.</p></section>;
   const years = history.years;
   const last = years[years.length - 1];
   const prev = years[years.length - 2];
@@ -210,11 +213,12 @@ export function GerenciaMastin({ supabase = null, today = arToday(), loader = lo
     <div className="content-stack">
       <section className="panel">
         <div className="panel-head"><div><span className="eyebrow">Poliuretano a granel de MAS TIN · POLIPLAST hasta feb-24 y POLIOCHO después</span><h2>Histórico de compras MAS TIN</h2></div></div>
-        <p className="muted small">Kilos vendidos de isocianato, polioles rígidos, flexibles y acústicos y poliurea (familias de las fichas técnicas). Sin los kits fraccionados. «Promo» = cuenta promo (COT, venta sin factura). Dólares sin IVA. El año en curso va hasta hoy. Se actualiza solo con Contabilium: queda acá fijo para cualquier reunión con MAS TIN.</p>
+        <p className="muted small">Kilos que le compramos a MAS TIN: lo que se vendió por cuenta y orden más lo que compramos nosotros (Imperpur para bloques, Poliplast para dosificado). Isocianato, polioles rígidos, flexibles y acústicos y poliurea (familias de las fichas técnicas). Sin los kits fraccionados. «Promo» = cuenta promo (COT, venta sin factura). Dólares sin IVA. El año en curso va hasta hoy. Se actualiza solo con Contabilium: queda acá fijo para cualquier reunión con MAS TIN.</p>
         <div className="gerencia-kpi-grid">
           <Kpi label={`Kilos ${last.year}`} value={tons(last.kg)} sub={prev ? <small className="muted">{prev.year}: {tons(prev.kg)}</small> : null} />
           <Kpi label={`Facturado ${last.year}`} value={usd(last.usd)} sub={<small className="muted">USD {last.usdKg.toFixed(2)} por kilo</small>} />
           <Kpi label={`Por la promo ${last.year}`} value={pct(last.promoShare)} sub={<small className="muted">{tons(last.kgCot)} sin factura</small>} />
+          <Kpi label={`Uso propio ${last.year}`} value={tons(last.kgPropio)} sub={<small className="muted">bloques y dosificado · ya incluido arriba</small>} />
           <Kpi label="Sistemas bonificados" value={String(history.bonus.sistemas)} sub={history.bonus.sistemas ? <small className="muted">desde {monthLabel(history.bonus.first)} · {tons(history.bonus.kg)} sin cargo</small> : <small className="muted">no hay tambores sin cargo</small>} />
         </div>
         {stop ? (

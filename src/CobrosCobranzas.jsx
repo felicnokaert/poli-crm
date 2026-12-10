@@ -123,6 +123,25 @@ function Armar({ db, grupo, user, onDone }) {
       setSim({ loading: false, res: body });
     } catch (error) { setSim({ loading: false, res: { ok: false, motivo: String(error?.message || error) } }); }
   };
+  // Emitir DE VERDAD (Felipe 10/12): sale con la numeración de Contabilium y no tiene borrador; se pide confirmar.
+  const emitirReal = async (aunqueHayaOtro = false) => {
+    const total = (sim.res?.cuerpo?.FormasDePago || []).reduce((s, f) => s + Number(f.Importe || 0), 0);
+    if (!aunqueHayaOtro && !window.confirm(`¿Emitir el recibo en Contabilium (${sim.res?.empresa}) a ${sim.res?.cliente} por ${ars(total)}? Sale emitido con su número; si está mal hay que anularlo en Contabilium.`)) return;
+    setSim((cur) => ({ ...cur, loading: true }));
+    try {
+      const response = await adminFetch({ action: "recibos", op: "cargar-contabilium", emitir: true, aunqueHayaOtro, pagoIds: pagos.map((p) => p.id), facturaIds: facturasOrden.filter((f) => (elegidas || []).includes(f.id)).map((f) => f.id), tc: tcNum || null });
+      const body = await response.json().catch(() => ({}));
+      if (body.emitido) { onDone(`Recibo ${body.numero} emitido en Contabilium. Lo ves en «Recibos emitidos» para bajar el PDF y mandarlo.`); return; }
+      if (body.mismoDia && window.confirm(`${body.motivo} Tocá Aceptar para emitir igual.`)) { setSim((cur) => ({ ...cur, loading: false })); await emitirReal(true); return; }
+      setSim((cur) => ({ loading: false, res: { ...cur.res, error: body.motivo || body.error || `el servidor respondió ${response.status}`, enDuda: body.enDuda || null } }));
+    } catch (error) { setSim((cur) => ({ loading: false, res: { ...cur.res, error: String(error?.message || error) } })); }
+  };
+  const liberar = async () => {
+    if (!window.confirm("¿Ya revisaste en Contabilium que ese recibo NO se creó? Si se creó, no lo liberes: anotá su número abajo.")) return;
+    const response = await adminFetch({ action: "recibos", op: "liberar-intento", reciboId: sim.res?.enDuda });
+    const body = await response.json().catch(() => ({}));
+    setSim((cur) => ({ ...cur, res: { ...cur.res, error: body.ok ? "Liberado: ya podés volver a intentar." : body.motivo || "No se pudo liberar.", enDuda: null } }));
+  };
 
   const emitido = async () => {
     setBusy(true); setAviso(null);
@@ -198,13 +217,18 @@ function Armar({ db, grupo, user, onDone }) {
         </details>
         <div className="recibos-botones">
           <Copiar texto={textoContabilium(borrador)} label="Copiar para Contabilium" className="primary" />
-          <button type="button" className="secondary" disabled={sim.loading} onClick={probarCarga}>{sim.loading ? "Armando…" : "Cargar en Contabilium (modo prueba)"}</button>
+          <button type="button" className="secondary" disabled={sim.loading} onClick={probarCarga}>{sim.loading ? "Armando…" : "Cargar en Contabilium: ver lo que se manda"}</button>
         </div>
         {sim.res && <div className="cobros-borrador" role="status">
           {sim.res.ok ? <>
-            <p className="small"><b>Modo prueba: no se emitió nada.</b> Esto es lo que se mandaría a Contabilium ({sim.res.empresa} · {sim.res.cliente}); el número lo pondría Contabilium.</p>
+            <p className="small"><b>Todavía no se emitió nada.</b> Esto es lo que se mandaría a Contabilium ({sim.res.empresa} · {sim.res.cliente}); el número lo pondría Contabilium.</p>
             <ul className="small">{sim.res.renglones.map((r, i) => <li key={i}>{r.comprobante}: {ars(r.importe)}</li>)}</ul>
             <details><summary className="small">Ver el pedido completo</summary><pre>{JSON.stringify(sim.res.cuerpo, null, 2)}</pre></details>
+            {sim.res.emision?.ok
+              ? <div className="recibos-botones"><button type="button" className="primary" disabled={sim.loading} onClick={() => emitirReal(false)}>{sim.loading ? "Emitiendo…" : "Emitir el recibo en Contabilium"}</button></div>
+              : sim.res.emision?.motivo && <p className="small muted">{sim.res.emision.motivo}</p>}
+            {sim.res.error && <p className="quote-warn small">{sim.res.error}</p>}
+            {sim.res.enDuda && <button type="button" className="link-button small" onClick={liberar}>Ya revisé en Contabilium: no se creó, liberar para reintentar</button>}
           </> : <p className="quote-warn small">No se puede cargar sola: {sim.res.motivo}</p>}
         </div>}
         <div className="cobros-emitido">

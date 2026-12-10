@@ -51,3 +51,69 @@ test('Contabilium: el servidor solo simula y nunca llama a Contabilium', async (
   assert.equal(emitir.status, 409);
   assert.ok(llamadas.every((u) => !u.includes('contabilium.com')));
 });
+
+function fakeHttp({ cobranza = { status: 200, text: '9001' }, delDia = [] } = {}) {
+  const llamadas = [];
+  const http = async (url, init = {}) => {
+    const u = String(url); const m = init.method || 'GET';
+    llamadas.push(`${m} ${u}`);
+    const j = (x, status = 200) => new Response(JSON.stringify(x), { status });
+    if (u.endsWith('/token')) return j({ access_token: 't' });
+    if (u.includes('/api/comprobantes/cobranza')) return new Response(cobranza.text, { status: cobranza.status });
+    if (u.includes('/api/cobranzas/search')) return j({ Items: delDia });
+    if (u.includes('/api/cobranzas/9001')) return j({ Numero: '0006-00000123' });
+    if (u.includes('/pagos?select')) return j([pago()]);
+    if (u.includes('clientes_contabilium')) return j([{ contabilium_id: 77 }]);
+    if (u.endsWith('/recibos') && m === 'POST') return j([{ id: '22222222-2222-2222-2222-222222222222' }]);
+    if (m === 'PATCH') return j([{ id: 'x' }]);
+    return j([]);
+  };
+  return { http, llamadas };
+}
+const envOn = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k', CONTABILIUM_EMITIR: '1', CONTABILIUM_POLIPLAST_CLIENT_ID: 'i', CONTABILIUM_POLIPLAST_CLIENT_SECRET: 's' };
+const pedir = { body: { pagoIds: ['11111111-1111-1111-1111-111111111111'], facturaIds: [], emitir: true } };
+
+test('Contabilium: emite de verdad con la numeración de Contabilium y marca el pago', async () => {
+  const { http, llamadas } = fakeHttp();
+  const r = await cargarEnContabilium(pedir, envOn, http);
+  assert.equal(r.body.emitido, true);
+  assert.equal(r.body.numero, '0006-00000123');
+  assert.ok(llamadas.some((l) => l.startsWith('POST https://rest.contabilium.com/api/comprobantes/cobranza')));
+  assert.ok(llamadas.some((l) => l.startsWith('PATCH') && l.includes('/pagos?id=in.')));
+});
+
+test('Contabilium: sin la llave o en otra empresa no emite', async () => {
+  const { http, llamadas } = fakeHttp();
+  assert.equal((await cargarEnContabilium(pedir, { ...envOn, CONTABILIUM_EMITIR: '' }, http)).status, 409);
+  assert.equal((await cargarEnContabilium(pedir, { ...envOn, CONTABILIUM_EMITIR_EMPRESAS: 'POLIOCHO' }, http)).status, 409);
+  assert.ok(llamadas.every((l) => !l.includes('contabilium.com')));
+});
+
+test('Contabilium: avisa si el cliente ya tiene recibo hoy y si Contabilium rechaza', async () => {
+  const conOtro = fakeHttp({ delDia: [{ RazonSocial: 'X', NroDocumento: '', Numero: '0006-9', ImporteTotal: '10' }] });
+  const p = await cargarEnContabilium(pedir, envOn, async (u, i) => (String(u).includes('/pagos?select') ? new Response(JSON.stringify([pago({ cliente: { razon_social: 'X' } })])) : conOtro.http(u, i)));
+  assert.match(p.body.mismoDia, /0006-9/);
+  const rechazo = fakeHttp({ cobranza: { status: 500, text: '{"Message":"error"}' } });
+  const r = await cargarEnContabilium(pedir, envOn, rechazo.http);
+  assert.equal(r.body.ok, false);
+  assert.match(r.body.motivo, /no creó/);
+  assert.ok(rechazo.llamadas.some((l) => l.startsWith('PATCH') && l.includes('/recibos?id=eq.')));
+});
+
+test('Duplicados: Nº de operación escrito a medias + mismo importe', async () => {
+  const { mismoNroParcial, duplicadosParciales, esDuplicadoReal } = await import('../src/pagos-duplicados.mjs');
+  assert.equal(mismoNroParcial('8694', '101008694'), true);
+  assert.equal(mismoNroParcial('OP 008694', '101008694'), true);
+  assert.equal(mismoNroParcial('694', '101008694'), false);
+  assert.equal(mismoNroParcial('8695', '101008694'), false);
+  const d = duplicadosParciales({ id: 'a', importe: 100, referencia: '8694' }, [{ id: 'b', estado: 'recibo_emitido', importe: 100, referencia: '101008694' }, { id: 'c', estado: 'confirmado', importe: 99, referencia: '101008694' }]);
+  assert.deepEqual(d.map((x) => [x.otro_id, x.motivo]), [['b', 'nro_parcial_e_importe']]);
+  assert.equal(esDuplicadoReal({ referencia: '8694' }, { motivo: 'importe_fecha_cliente', otro_referencia: '101008694' }), true);
+});
+
+test('Archivo repetido: dice quién lo subió y en qué quedó', async () => {
+  const { yaCargadoTexto } = await import('../src/recibos-bandeja.mjs');
+  const t = yaCargadoTexto({ subido_por: 'Nahuel', subido_at: '2026-12-10T15:00:00Z', estado: 'descartado' });
+  assert.match(t, /por Nahuel el 10\/12/);
+  assert.match(t, /Ver descartados/);
+});

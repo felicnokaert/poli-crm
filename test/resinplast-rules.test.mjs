@@ -59,8 +59,9 @@ test('presupuesto con el formato del cotizador de Resinplast', () => {
 
 test('línea → empresa y punto de venta; cobro y caja', () => {
   assert.deepEqual(invoiceDefaults('resinplast'), { unidad: 'POLIPLAST', punto_venta: '0011', aConfirmar: false });
-  assert.deepEqual(invoiceDefaults('imperpur'), { unidad: 'FOAMFACTORY', punto_venta: '0008', aConfirmar: true });
-  assert.equal(pointLabel('FOAMFACTORY', '0008'), '0008 · a confirmar');
+  assert.deepEqual(invoiceDefaults('imperpur'), { unidad: 'FOAMFACTORY', punto_venta: '0010', aConfirmar: false });
+  assert.equal(pointLabel('FOAMFACTORY', '0010'), '0010 · IMPERPUR');
+  assert.equal(pointLabel('FOAMFACTORY', '0008'), '0008');
   assert.equal(pointLabel('POLIPLAST', '0011'), '0011 · FE Resinplast');
   // 3/12 (Felipe): solo efectivo, caja en pesos o en dólares.
   assert.ok(buildCobro({ moneda: 'EUR', monto: 10 }).error);

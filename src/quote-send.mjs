@@ -43,3 +43,28 @@ export function quoteMailLink({ to = '', number = '', text = '', account = '' })
   const subject = `Presupuesto${number ? ` ${number}` : ''} · Grupo Poliplast`;
   return gmailLink({ to, subject, body: String(text).replace(/\*/g, '') }, account);
 }
+
+/**
+ * 09/12 (Felipe, idea del cotizador): antes de mandar, avisar si el presupuesto está incompleto. Devuelve la lista de lo
+ * que falta, en palabras (vacía = está completo). `lines` = renglones con su `row` de precio ya elegido (priced).
+ */
+export function quoteGaps({ client = '', lines = [], warnings = [], validDays = null, dollar = null, rare = () => null } = {}) {
+  const out = [];
+  if (!String(client || '').trim()) out.push('falta el cliente');
+  const real = (lines || []).filter((line) => line && (line.id || line.sku || line.name));
+  if (!real.length) out.push('no tiene productos');
+  const sinPrecio = real.filter((line) => !line.row || !(Number(line.row.gross) > 0));
+  if (sinPrecio.length) out.push(`${sinPrecio.length === 1 ? '1 producto va' : `${sinPrecio.length} productos van`} sin precio`);
+  const sinCantidad = real.filter((line) => !(Number(line.quantity) > 0));
+  if (sinCantidad.length) out.push(`${sinCantidad.length === 1 ? '1 producto no tiene' : `${sinCantidad.length} productos no tienen`} cantidad`);
+  const raros = real.filter((line) => rare(line));
+  if (raros.length) out.push(`${raros.length === 1 ? '1 precio parece raro' : `${raros.length} precios parecen raros`} (⚠ Precio raro)`);
+  for (const warning of warnings || []) out.push(`no llega al mínimo mayorista de ${warning.brand}`);
+  if (!(Number(validDays) > 0)) out.push('no dice hasta cuándo vale');
+  const enPesos = real.some((line) => String(line.row?.currency || '').toUpperCase() === 'USD');
+  if (enPesos && !(Number(dollar?.rate) > 0)) out.push('falta el dólar del día para pasar a pesos');
+  return out;
+}
+
+/** Texto de la pregunta antes de mandar un presupuesto incompleto. */
+export const quoteGapsQuestion = (gaps = []) => `Ojo, el presupuesto está incompleto: ${gaps.join(', ')}.\n\n¿Lo mandás igual?`;

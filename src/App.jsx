@@ -1198,7 +1198,7 @@ export default function App() {
             showWeekly={canSeeWeeklySummary(session?.user?.email)}
             isAdmin={isChannelAdmin(session?.user?.email)}
             entregasTodos={["admin", "gerencia", "jefe_ventas"].includes(previewAccess?.role || "")}
-            allowsModule={allowsHomeModule}
+            allowsModule={(module) => (module === "cajas" ? cobrosCompleto || veSoloCajas : allowsHomeModule(module))}
             renderTablero={onlineConfigured && session ? () => <Suspense fallback={<Splash text="Cargando el tablero…" />}><TableroDeposito supabase={supabase} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /></Suspense> : null}
             homeLayout={data.homeLayout}
             onHomeLayout={isExpedition ? null : setHomeLayout}

@@ -2,7 +2,7 @@ import { BookOpen, CalendarDays, ClipboardList, Home, LogOut, Plus, Settings, Us
 import { MODO_CONTEO, SOLO_LECTURA } from '../lib/cliente'
 
 /** Guía de uso (21/11): la del CRM para comerciales; en la app de conteo, la de expedición. */
-export const GUIA_URL = MODO_CONTEO ? 'https://poliplast-conteo-stock.netlify.app/guia/' : 'https://poli-crm.vercel.app/guia/#entregas'
+export const GUIA_URL = MODO_CONTEO ? 'https://poliplast-conteo-stock.netlify.app/guia/' : 'https://app.grupopoliplast.com.ar/guia/#entregas'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api, MAQUETA } from '../lib/cliente'
 import { useDatos } from '../lib/datos'

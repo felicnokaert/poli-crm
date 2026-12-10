@@ -2,7 +2,7 @@
 // dentro del CRM no se guarda ni se renueva la sesión acá; la manda el CRM (y la reenvía cada vez que la
 // renueva). Si los dos renovaran el mismo token, uno invalidaría al otro y el CRM se desloguearía.
 // Por fuera del CRM (link directo) la app funciona igual que siempre, con su propio login.
-export const CRM_ORIGINS = ['https://poli-crm.vercel.app', 'http://localhost:5173']
+export const CRM_ORIGINS = ['https://app.grupopoliplast.com.ar', 'https://poli-crm.vercel.app', 'http://localhost:5173']
 
 export function isEmbeddedInCrm(win: Window = window): boolean {
   try {

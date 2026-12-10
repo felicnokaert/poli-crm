@@ -112,12 +112,9 @@ export function LoginScreen() {
       <aside className="login-brand">
         <p className="login-brand-name"><img src="/poliplast-logo-blanco.png" alt="Grupo Poliplast" /><span>App</span></p>
         <div className="login-brand-copy">
-          <p className="login-brand-line">Todo el trabajo de Poliplast, en un solo lugar.</p>
-          <ul className="login-brand-list" aria-label="Qué hay en la app">
-            <li>Clientes, presupuestos y ventas</li>
-            <li>Entregas, etiquetas y depósito</li>
-            <li>Cobros, compras y canales online</li>
-          </ul>
+          {/* 10/12 (Felipe): la portada no es solo lo que hacemos: «Brindamos soluciones (hasta para nosotros)». */}
+          <p className="login-brand-line">Brindamos soluciones. Empezando por casa.</p>
+          <p className="login-brand-list login-brand-lead">Toda Poliplast trabaja acá: ventas, depósito, cobros y canales online, con los mismos datos y al día.</p>
         </div>
       </aside>
       <main className="login-card" aria-labelledby="login-title">

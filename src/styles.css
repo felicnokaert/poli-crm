@@ -2108,6 +2108,7 @@ button.local-dollar:focus-visible{outline:2px solid var(--color-focus-border);ou
 .login-brand-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: var(--fs-md); line-height: 1.35; }
 .login-brand-list li { display: flex; align-items: center; gap: 12px; color: #fff; opacity: .94; }
 .login-brand-list li::before { content: ""; flex: 0 0 8px; height: 8px; border-radius: 50%; background: #ffd2d4; }
+.login-brand-lead { color: #fff; opacity: .94; max-width: 28rem; }
 .login-app .login-card { align-self: center; justify-self: center; width: min(440px, 100%); margin: 40px 24px; padding: 0; box-shadow: none; border: 0; background: transparent; }
 .login-app .login-logo { width: 150px; margin: 0 0 28px; }
 .login-app .login-card h1 { margin: 0; font: 800 32px/1.1 'Manrope', 'DM Sans', system-ui, sans-serif; letter-spacing: -.015em; color: var(--color-text-dark); }

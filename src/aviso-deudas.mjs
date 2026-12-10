@@ -16,7 +16,7 @@ import { PLAZO_DIAS } from './cobranza-reclamos.mjs';
 import { SALDOS_DESDE_TEXTO } from './saldos-corte.mjs';
 
 export const AVISO_KEY = 'aviso-deudas';
-export const AVISO_APP_URL = 'https://poli-crm.vercel.app/';
+export const AVISO_APP_URL = 'https://app.grupopoliplast.com.ar/';
 /** Días de los meses en que sale solo (cron «30 12 1,16 * *», 09:30 hora argentina). */
 export const AVISO_DIAS = [1, 16];
 

@@ -1,13 +1,13 @@
 // Link viejo (5/12, Felipe: «desde el lunes 7/12 nadie usa los links viejos; todo adentro de Poliplast App»).
 // Poli-Entregas SUELTA (https://poli-entregas.vercel.app abierta directo, sin iframe ni parámetro de embed) muestra un
-// cartel «Entregas ahora está en Poliplast App» y a los 5 s pasa sola a https://poli-crm.vercel.app/.
+// cartel «Entregas ahora está en Poliplast App» y a los 5 s pasa sola a https://app.grupopoliplast.com.ar/.
 // NO cambia nada de lo incrustado: el CRM (?embed=1), la app de conteo (?embed=app, también el tablero en pestaña
 // aparte), Poliplast App (?marco=poliplast), la pantalla nativa (nativo.tsx no pasa por acá), la versión de conteo
 // (`vite build --mode conteo`) ni la maqueta.
 // Salidas de emergencia: `?vieja=1` en la dirección deja usar la app vieja (p. ej. una compu que imprime sola).
 
-export const DESTINO_POLIPLAST_APP = 'https://poli-crm.vercel.app/'
-export const GUIA_POLIPLAST_APP = 'https://poli-crm.vercel.app/guia/#entregas'
+export const DESTINO_POLIPLAST_APP = 'https://app.grupopoliplast.com.ar/'
+export const GUIA_POLIPLAST_APP = 'https://app.grupopoliplast.com.ar/guia/#entregas'
 export const SEGUNDOS_REDIRECCION = 5
 
 const PARAMS_INCRUSTADA = ['embed', 'marco']

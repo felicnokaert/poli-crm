@@ -222,7 +222,7 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null, esAdmi
           <label>Cada cuánto sale el mail <select value={editar.mailFrecuencia || "semanal"} onChange={(e) => cambiarRegla("mailFrecuencia", e.target.value)}>{FRECUENCIAS_MAIL.map(([id, texto]) => <option key={id} value={id}>{texto}</option>)}</select></label>
           {(editar.mailFrecuencia || "semanal") === "diaria"
             ? <label>Hora del mail <input type="time" value={editar.mailHora} onChange={(e) => cambiarRegla("mailHora", e.target.value)} /></label>
-            : <p className="muted small">Sale el primer día hábil de cada semana desde las {HORA_MAIL_SEMANAL}, con la semana anterior: días fichados, faltas, llegadas tarde, almuerzos largos y horas extra de cada uno.</p>}
+            : <p className="muted small">Sale el viernes a las {HORA_MAIL_SEMANAL} (si el viernes es feriado, el último día hábil de la semana), con esa semana de lunes a viernes: días fichados, faltas, llegadas tarde, almuerzos largos y horas extra de cada uno.</p>}
           {/* 05/12 (testeo): a quién va y si sale se elige en UN solo lugar: «Avisos por mail». Acá queda solo la hora. */}
           <MailDestino estado={estado} reglas={reglas} esAdmin={esAdmin} onNavigate={onNavigate} />
           <div className="fichero-botones">

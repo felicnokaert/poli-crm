@@ -98,7 +98,7 @@ export const MENU_HIDDEN = new Set(Object.keys(MENU_PARENT));
 export const SECTION_TABS = {
   clients: [["clients", "Empresas y contactos"], ["map", "Mapa"]],
   // 03/12 (Felipe): «Tambores y máquinas» va acá (Expedición la ve junto a Contar y Dosificar), no en el Inicio.
-  stock: [["stock", "Stock hoy"], ["conteo", "Contar"], ["dosificado", "Dosificar"], ["tambores", "Tambores y máquinas"], ["expresos", "Expresos"]],
+  stock: [["stock", "Productos"], ["conteo", "Contar"], ["dosificado", "Dosificar"], ["tambores", "Tambores y máquinas"], ["expresos", "Expresos"]],
   // 06/12 (Felipe): «Expresos» = la ficha de cada expreso de Entregas (sucursales, horarios, contacto) a mano en Depósito.
 };
 export const sectionOf = (view) => SECTION_TABS[MENU_PARENT[view] || view] ? (MENU_PARENT[view] || view) : null;

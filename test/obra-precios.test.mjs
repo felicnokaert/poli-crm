@@ -47,12 +47,12 @@ test('carrozado de lista: total con IVA = lista; puertas y congelado aparte', ()
 });
 
 test('espuma como servicio: m² × USD 13 + desarrollo + grupo electrógeno + traslado, sin códigos', () => {
-  const calc = obraMaterials('espuma', { m2: 200, desarrolloPct: 10, trifasica: 'no', grupoMonto: 150, trasladoMonto: 80, trasladoMoneda: 'USD' }, { config: DEFAULT_CONFIG });
+  const calc = obraMaterials('espuma', { m2: 80, desarrolloPct: 10, trifasica: 'no', grupoMonto: 150, trasladoMonto: 80, trasladoMoneda: 'USD' }, { config: DEFAULT_CONFIG });
   const lines = obraLines(calc);
-  assert.deepEqual(lines.map((line) => [line.kind, line.quantity, line.base]), [['servicio', 200, 13], ['servicio', 20, 13], ['otros', 1, 150], ['traslado', 1, 80]]);
+  assert.deepEqual(lines.map((line) => [line.kind, line.quantity, line.base]), [['servicio', 80, 13], ['servicio', 8, 13], ['otros', 1, 150], ['traslado', 1, 80]]);
   const totals = obraTotals(lines);
-  assert.equal(totals.net, 2600 + 260 + 150 + 80);
-  const text = obraWhatsapp({ client: 'X', tipo: 'espuma', lines, totals, scope: obraScope({ tipo: 'espuma', input: { m2: 200 } }) });
+  assert.equal(totals.net, 1040 + 104 + 150 + 80);
+  const text = obraWhatsapp({ client: 'X', tipo: 'espuma', lines, totals, scope: obraScope({ tipo: 'espuma', input: { m2: 80 } }) });
   assert.ok(!/618|SP-618|poliol|isocianato/i.test(text));
   assert.match(text, /Espuma de poliuretano proyectada/);
 });
@@ -81,13 +81,16 @@ test('espuma por m²: USD 13 en 25 mm; con umbral cargado, más m² = USD 12', a
   const { espumaPrecioM2, mergeObraPrecios } = await import('../src/obra-precios.mjs');
   const base = mergeObraPrecios(null);
   assert.equal(base.espumaEspesorBaseMm, 25);
-  assert.equal(espumaPrecioM2(500, base).precio, 13); // sin umbral no baja
+  assert.equal(base.espumaUmbralM2, 100); // Felipe 10/12: más de 100 m²
+  assert.equal(espumaPrecioM2(100, base).precio, 13);
+  assert.equal(espumaPrecioM2(101, base).precio, 12);
+  assert.equal(espumaPrecioM2(500, mergeObraPrecios({ espumaUmbralM2: 0 })).precio, 13); // 0 = no baja
   const conUmbral = mergeObraPrecios({ espumaUmbralM2: 300 });
   assert.equal(espumaPrecioM2(300, conUmbral).precio, 13);
   assert.equal(espumaPrecioM2(301, conUmbral).precio, 12);
   const config = mergeConfig({ obra: { espumaUmbralM2: 300 } });
   const calc = obraMaterials('espuma', { m2: 400, trifasica: 'si' }, { config });
   assert.equal(obraLines(calc)[0].base, 12);
-  const sinUmbral = obraMaterials('espuma', { m2: 400, trifasica: 'si' }, { config: DEFAULT_CONFIG });
+  const sinUmbral = obraMaterials('espuma', { m2: 400, trifasica: 'si' }, { config: mergeConfig({ obra: { espumaUmbralM2: 0 } }) });
   assert.ok(sinUmbral.warnings.some((text) => /a confirmar/.test(text)));
 });

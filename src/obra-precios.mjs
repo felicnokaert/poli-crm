@@ -42,7 +42,7 @@ export const OBRA_PRECIOS = {
   cajaPrecioM2: 0, // para cajas fuera de la lista: USD por m² de caja (final con IVA). 0 = usar la regla de tres por largo
   espumaPrecioM2: 13, // USD por m² cobrado (sin IVA), en 25 mm de espesor (Felipe 10/12)
   espumaPrecioM2Mayor: 12, // USD por m² (sin IVA) cuando la obra pasa los m² de espumaUmbralM2
-  espumaUmbralM2: 0, // desde cuántos m² baja al precio mayor. 0 = a confirmar con Felipe (no baja)
+  espumaUmbralM2: 100, // Felipe 10/12: más de 100 m² (en 25 mm) baja a USD 12. 0 = no baja
   espumaEspesorBaseMm: 25, // el precio por m² es para este espesor
   espumaPrecioM3: 0, // USD por m³ (sin IVA). 0 = a cargar
   grupoElectrogeno: 0, // monto por obra (sin IVA). 0 = a cargar

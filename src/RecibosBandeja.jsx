@@ -6,7 +6,7 @@ import { adminFetch } from "./admin-api.mjs";
 import { shrinkImage, toBase64 } from "./ReadSupplierDoc.jsx";
 import {
   DOCUMENTOS, TIPOS, borradorDe, catalogos, chequesDe, crearPagoManual, descartarPago, emisionPorDefecto, esCheque, faltantes, guardarPago, leido, listarBandeja,
-  listarDescartados, marcarConRecibo, parseMonto, recuperarPago, sugerirClientes, tcDelDia, textoConfirmar, brutoDelRecibo, opcionesEmpresaYCuenta, terceroDeCuenta,
+  listarDescartados, marcarConRecibo, parseMonto, recuperarPago, sugerirClientes, tcDelDia, textoConfirmar, brutoDelRecibo, opcionesEmpresaYCuenta, terceroDeCuenta, controlMoneda,
 } from "./recibos-bandeja.mjs";
 import { cobroDelPago, medioDePago } from "./cheque-format.mjs";
 
@@ -106,6 +106,15 @@ function CargaManual({ db, user, por, onDone, onClose }) {
   const [form, setForm] = useState(() => ({ ...MANUAL_VACIO, fecha: new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10) }));
   const [state, setState] = useState({ busy: false, error: "" });
   const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+  const [tc, setTc] = useState(null);
+  useEffect(() => {
+    if (form.moneda !== "USD" || !db) { setTc(null); return undefined; }
+    let alive = true;
+    tcDelDia(db, form.fecha).then((row) => { if (alive) setTc(row); }).catch(() => { if (alive) setTc(null); });
+    return () => { alive = false; };
+  }, [db, form.moneda, form.fecha]);
+  const control = controlMoneda({ importe: form.importe, moneda: form.moneda, tc });
+  const pesosTxt = (n) => `$ ${Number(n).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const guardar = async (event) => {
     event.preventDefault();
     setState({ busy: true, error: "" });
@@ -127,6 +136,10 @@ function CargaManual({ db, user, por, onDone, onClose }) {
         <label className="recibos-ancho">Nº de operación<input value={form.referencia} onChange={(event) => set("referencia", event.target.value)} /></label>
         <label className="recibos-ancho">Nota<input value={form.nota} onChange={(event) => set("nota", event.target.value)} placeholder="Opcional" /></label>
       </div>
+      {form.moneda === "USD" && (control.pesos !== null
+        ? <p className="small muted">Dólar BNA billete del {String(tc.fecha).split("-").reverse().join("/")}: {pesosTxt(tc.venta)} → equivale a <b>{pesosTxt(control.pesos)}</b>.</p>
+        : <p className="small muted">Al confirmar se usa el dólar BNA billete del día del cobro.</p>)}
+      {control.aviso && <p className="recibos-error small" role="alert">{control.aviso}</p>}
       {state.error && <p className="recibos-error small" role="alert">{state.error}</p>}
       <div className="recibos-botones">
         <button type="submit" className="primary" disabled={state.busy}>{state.busy ? "Guardando…" : "Guardar en la bandeja"}</button>

@@ -194,7 +194,7 @@
   }
 
   // ── LP: cuenta de venta y líquido producto (9/12). El servidor arma la LP, el control OK/DIF y el PDF.
-  var lp = { facturas: [], elegidas: {}, tcs: {}, pu: {}, numero: '', fecha: '', modo: 'preimpreso', armado: null, lps: [], talonario: null };
+  var lp = { facturas: [], elegidas: {}, tcs: {}, pu: {}, numero: '', fecha: '', modo: 'completo', armado: null, lps: [], talonario: null };
   function usd(n) { return n == null ? '—' : 'US$ ' + Number(n).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function pesos(n) { return n == null ? '—' : '$ ' + Number(n).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function hoy() { return new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10); }
@@ -294,7 +294,7 @@
     ]));
     var avisos = (b.avisos || []).concat(b.control.difs || []);
     if (avisos.length) caja.appendChild(el('p', { class: 'aviso', text: (b.control.ok ? '' : 'Hay diferencias (DIF): ') + avisos.join(' · ') }));
-    caja.appendChild(el('div', { class: 'radios', role: 'radiogroup', 'aria-label': 'Tipo de PDF' }, [['preimpreso', 'Para imprimir sobre el talonario'], ['completo', 'Hoja completa (para mail)']].map(function (o) {
+    caja.appendChild(el('div', { class: 'radios', role: 'radiogroup', 'aria-label': 'Tipo de PDF' }, [['completo', 'Igual a la LP real (original y duplicado)'], ['preimpreso', 'Solo los datos, para un talonario ya impreso']].map(function (o) {
       var r = el('input', { type: 'radio', name: 'lp-modo' }); r.checked = lp.modo === o[0];
       r.addEventListener('change', function () { lp.modo = o[0]; });
       return el('label', {}, [r, o[1]]);

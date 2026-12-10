@@ -4,7 +4,7 @@
 // - LP: Nicolás (o un comercial/administrador) elige de 1 a 5 clientes con facturas 0003 sin LP y la ve con el control
 //   OK/DIF contra la factura, igual que la planilla de Juan Manuel.
 // Los dos formularios vienen IMPRESOS por la imprenta: el PDF por defecto lleva solo los datos para imprimir encima
-// («Hoja completa» para mandar por mail). El CAI ya no se sube como imagen: es un dato del talonario (Talonarios).
+// (10/12: por defecto la copia fiel del documento real, con original y duplicado). El CAI ya no se sube como imagen: es un dato del talonario (Talonarios).
 // Nunca escribe en Contabilium.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { adminFetch } from "./admin-api.mjs";
@@ -19,7 +19,7 @@ const hoyAR = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10
 const kg = (n) => `${Number(n || 0).toLocaleString("es-AR")} kg`;
 const usd = (n) => (n == null ? "—" : `US$ ${Number(n).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const pesos = (n) => (n == null ? "—" : `$ ${Number(n).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
-const MODOS = [["preimpreso", "Para imprimir sobre el talonario"], ["completo", "Hoja completa (para mandar por mail)"]];
+const MODOS = [["completo", "Igual al documento real (hoja entera, original y duplicado)"], ["preimpreso", "Solo los datos, para un talonario ya impreso"]];
 
 async function guardarDocs(body) {
   const response = await adminFetch({ action: "mastin", op: "docs-guardar", ...body });
@@ -123,7 +123,7 @@ export default function MastinRemitosArmar({ supabase, docs = {}, onCambio, onRe
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [armado, setArmado] = useState(null); // { item, cliente, numero, fecha, transporte }
-  const [modo, setModo] = useState("preimpreso");
+  const [modo, setModo] = useState("completo");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [mandar, setMandar] = useState(false);
@@ -294,7 +294,7 @@ export function MastinLp({ supabase, docs = {}, productos = null, onCambio }) {
   const [error, setError] = useState("");
   const [elegidas, setElegidas] = useState([]);
   const [armado, setArmado] = useState(null); // { numero, fecha, facturas, tcs, pu }
-  const [modo, setModo] = useState("preimpreso");
+  const [modo, setModo] = useState("completo");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [mandar, setMandar] = useState(false);

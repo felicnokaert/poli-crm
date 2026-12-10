@@ -9,7 +9,7 @@ import { codigoDe, productoDe, rendicionDe } from './mastin-pedidos.mjs';
 // Datos de los talonarios impresos (fotos de Felipe, 9/12).
 export const TALONARIOS = {
   remito: { cai: '52275219380753', vence: '2027-07-08', desde: '0002-00001101', hasta: '0002-00001600', impreso: '07/2026' },
-  lp: { cai: '52295219506755', vence: '2027-07-16', desde: '0002-00001101', hasta: '0002-00001350', impreso: '' },
+  lp: { cai: '52295219506755', vence: '2027-07-16', desde: '0002-00001101', hasta: '0002-00001350', impreso: '07/2026' },
 };
 // Aviso: menos de 60 días para vencer o menos de 30 números → media; 15 días o 10 números → alta.
 export const AVISO_DIAS = 60;

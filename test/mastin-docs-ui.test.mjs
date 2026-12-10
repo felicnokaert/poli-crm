@@ -47,7 +47,7 @@ test("remito: uno por pedido (con su factura) y la factura sin pedido aparte", a
   assert.equal(armado.querySelector("input").value, "0002-00001461");
   assert.match(armado.textContent, /3\.814\.755/); // VPS = neto × dólar de la factura
   assert.ok([...armado.querySelectorAll("input")].some((i) => i.value === "Conte"));
-  assert.match(armado.textContent, /Para imprimir sobre el talonario/);
+  assert.match(armado.textContent, /Igual al documento real/);
 });
 
 test("LP: control OK/DIF contra la factura y 770 IM sin precio de rendición avisa", async (t) => {

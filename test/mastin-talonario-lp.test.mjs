@@ -123,7 +123,7 @@ test('alerta del talonario en Qué atender hoy', () => {
 test('PDF para imprimir sobre el talonario: sin encabezado, todo en el blanco del medio', async () => {
   const pedido = { numero: 7, cliente_nombre: 'ARAUJO', entrega: 'retira', renglones: [{ codigo: 'SP-618', nombre: 'Poliol', kg: 220 }] };
   const { doc } = remitoDesdePedido(pedido, null, {}, { numero: '0002-00001461', fecha: '2026-12-09' });
-  const bytes = await remitoPdf(doc, { talonario: talonarioDe({}, 'remito') });
+  const bytes = await remitoPdf(doc, { talonario: talonarioDe({}, 'remito'), modo: 'preimpreso' });
   const pdf = await PDFDocument.load(bytes);
   assert.equal(pdf.getPageCount(), 1);
   assert.ok(TOPE_PREIMPRESO < 841.89 * 0.78);
@@ -131,7 +131,7 @@ test('PDF para imprimir sobre el talonario: sin encabezado, todo en el blanco de
   assert.ok(!/POLIOCHO ARG/.test(texto)); // el encabezado ya está impreso
   const completo = Buffer.from(await remitoPdf(doc, { talonario: talonarioDe({}, 'remito'), modo: 'completo' })).toString('latin1');
   assert.ok(completo.length > texto.length);
-  const lp = await lpPdf(armarLp([fc1782]).doc, { talonario: talonarioDe({}, 'lp') });
+  const lp = await lpPdf(armarLp([fc1782]).doc, { talonario: talonarioDe({}, 'lp'), modo: 'preimpreso' });
   assert.equal(String.fromCharCode(...lp.slice(0, 4)), '%PDF');
 });
 

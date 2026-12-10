@@ -280,6 +280,7 @@ export function GerenciaResumen({ supabase = null, today = arToday(), show = {},
   const caja13 = useCajaProyeccion(cajaFetcher, Boolean(supabase) && plataOn);
   const vencidos = useMemo(() => (saldos.data ? vencidosResumen(saldos.data.deudores, { minDays: VENCIDO_DIAS, top: 5 }) : null), [saldos.data]);
   if (!supabase) return <OfflineNotice what="El resumen de Gerencia" />;
+  if (!ventasOn && !saldosOn && !plataOn) return <section className="panel"><p className="muted">Tu perfil no incluye ventas, saldos ni cajas, así que el Resumen no tiene números para mostrarte.</p></section>;
 
   const a = now.data; const b = before.data;
   const gaps = [...periodGaps(coverage.data, period), ...periodGaps(coverage.data, prev)];

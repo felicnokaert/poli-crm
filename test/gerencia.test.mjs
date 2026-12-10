@@ -73,3 +73,9 @@ test('QA por perfil (6/12): el Jefe de depósito no ve «Tablero de gerencia» v
   assert.equal(accessAllows({ role: 'deposito', overrides: {} }, 'gerencia'), false);
   assert.equal(accessAllows({ role: 'deposito', overrides: { gerencia: true } }, 'gerencia'), true, 'Felipe se la puede tildar a mano');
 });
+
+test('10/12: un perfil Depósito con Resumen tildado no ve un Resumen vacío (no ve ventas, saldos ni cajas)', () => {
+  const overrides = { gerencia: true, 'gerencia.resumen': true, 'gerencia.ventas': true, 'gerencia.compras-y-stock': true, 'gerencia.equipo': true };
+  assert.deepEqual(tabIds({ role: 'deposito', overrides }), ['compras-y-stock', 'equipo']);
+  assert.ok(tabIds({ role: 'gerencia' }).includes('resumen'));
+});

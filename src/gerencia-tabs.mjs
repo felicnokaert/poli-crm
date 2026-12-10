@@ -10,7 +10,9 @@ import { accessAllows } from './team-access.mjs';
 // Los rótulos de las pestañas son los permisos («gerencia.<rótulo>»): no cambiarlos sin migrar los permisos guardados.
 export const GERENCIA_TABS = [
   { id: 'resumen', label: 'Resumen', hint: 'Los números clave de la empresa, de un vistazo (dólares sin IVA).', parts: [
-    { id: 'resumen', label: 'Resumen', needs: '' },
+    // 10/12 (Diego, perfil Depósito con Resumen tildado): el Resumen muestra ventas, saldos y plata. Si el perfil no ve
+    // ninguna de esas tres cosas, el Resumen quedaba vacío (parecía que nunca terminaba de cargar): ahora no aparece.
+    { id: 'resumen', label: 'Resumen', needs: '', needsAny: ['sales', 'facturacion', 'recibos'] },
   ] },
   // 04/12 (Felipe: «la respuesta clara y acotada»): sin «Comparación» por ahora; Por vendedor en dólares netos, por razón
   // social, con el % de cumplimiento del objetivo.
@@ -73,7 +75,7 @@ export function gerenciaTabsFor(access, _moduleAllowed = null, { canPrices = fal
   if (!accessAllows(access, 'gerencia')) return [];
   return GERENCIA_TABS
     .filter((tab) => accessAllows(access, 'gerencia', tab.label))
-    .map((tab) => ({ ...tab, parts: tab.parts.filter((part) => (!part.prices || canPrices) && (!part.comisiones || canComisiones) && (!part.needs || roleSees(access, part.needs))) }))
+    .map((tab) => ({ ...tab, parts: tab.parts.filter((part) => (!part.prices || canPrices) && (!part.comisiones || canComisiones) && (!part.needs || roleSees(access, part.needs)) && (!part.needsAny || part.needsAny.some((module) => roleSees(access, module)))) }))
     .filter((tab) => tab.parts.length > 0);
 }
 

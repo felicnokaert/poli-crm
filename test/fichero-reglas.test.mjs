@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filasFichajes, reporteDia, mailDia, resumenMes, reglasLimpias, avisosTexto } from '../src/fichero.mjs';
+import { filasFichajes, reporteDia, mailDia, resumenMes, reglasLimpias, avisosTexto, reporteSemana, mailSemana, semanaAnterior } from '../src/fichero.mjs';
+import { fixedCalendar } from '../lib/working-day.mjs';
 import { reporteSiToca } from '../lib/fichero.mjs';
 
 // Lo real del 4/12 (planilla del fichero) más Jeremías el 3/12.
@@ -73,7 +74,7 @@ test('reglas limpias: valores raros vuelven a los de fábrica y los mails se fil
 });
 
 test('el mail sale una sola vez por día, después de la hora y desde info@', async () => {
-  const enviados = []; const status = {};
+  const enviados = []; const status = { 'fichero-reglas': { key: 'fichero-reglas', detail: { mailFrecuencia: 'diaria' } } };
   const store = {
     select: async (q) => {
       if (q.startsWith('crm_system_status')) { const key = decodeURIComponent(q.match(/key=eq\.([^&]+)/)[1]); return status[key] ? [status[key]] : []; }
@@ -113,4 +114,44 @@ test('entrada marcada al salir a almorzar = se olvidó a la mañana (no cuenta c
   assert.equal(p.tarde, 0);
   assert.equal(p.olvidos, 1);
   assert.match(avisosTexto(p.detalle[0]).join(), /recién a las 14:07/);
+});
+
+test('9/12 (Diego): de fábrica el mail es semanal, sale el lunes 08:30 con la semana cerrada y una sola vez', async () => {
+  assert.equal(reglasLimpias({}).mailFrecuencia, 'semanal');
+  assert.deepEqual(semanaAnterior('2026-12-07'), { desde: '2026-11-30', hasta: '2026-12-06' });
+  const enviados = []; const status = {};
+  const store = {
+    select: async (q) => {
+      if (q.startsWith('crm_system_status')) { const key = decodeURIComponent(q.match(/key=eq\.([^&]+)/)[1]); return status[key] ? [status[key]] : []; }
+      if (q.startsWith('gmail_accounts')) return q.includes('info%40') ? [{ email: 'info@grupopoliplast.com.ar', refresh_token: 'rt' }] : [];
+      if (q.startsWith('equipo_fichajes')) return filas;
+      return [];
+    },
+    upsert: async (_t, rows) => { for (const row of rows) status[row.key] = row; },
+  };
+  const http = async (url, opts = {}) => {
+    if (String(url).includes('oauth2')) return new Response(JSON.stringify({ access_token: 'a' }), { status: 200 });
+    enviados.push(JSON.parse(opts.body));
+    return new Response(JSON.stringify({ id: '1' }), { status: 200 });
+  };
+  const calendar = fixedCalendar({ '2026-11-29': 'domingo', '2026-12-05': 'sábado', '2026-12-06': 'domingo' });
+  const env = { GOOGLE_CLIENT_ID: 'c', GOOGLE_CLIENT_SECRET: 's' };
+  assert.equal((await reporteSiToca(env, http, store, Date.parse('2026-12-07T11:00:00Z'), { calendar })).skipped, 'todavía no');
+  const r = await reporteSiToca(env, http, store, Date.parse('2026-12-07T11:31:00Z'), { calendar });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.match(r.subject, /semana 30\/11 al 06\/12/);
+  assert.equal((await reporteSiToca(env, http, store, Date.parse('2026-12-08T11:31:00Z'), { calendar })).skipped, 'ya salió la de esta semana');
+  assert.equal(enviados.length, 1);
+});
+
+test('reporte de la semana: faltas solo en días hábiles y sin contar vacaciones', () => {
+  const rrhh = { dia: (p, fecha) => (p.nombre === 'Juan Ursua' && fecha === '2026-12-03' ? { marca: 'V', detalle: 'vacaciones', fuera: false } : { marca: '', fuera: false }) };
+  const rep = reporteSemana(filas, '2026-11-30', '2026-12-06', {}, { habiles: ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'], rrhh });
+  assert.ok(rep.personas.length > 0);
+  for (const p of rep.personas) for (const f of p.faltas) assert.ok(f <= '2026-12-04');
+  const juan = rep.personas.find((p) => p.nombre === 'Juan Ursua');
+  if (juan) assert.ok(!juan.faltas.includes('2026-12-03'));
+  const { subject, body } = mailSemana(rep);
+  assert.match(subject, /^Fichero semana 30\/11 al 06\/12/);
+  assert.match(body, /Días hábiles: 5/);
 });

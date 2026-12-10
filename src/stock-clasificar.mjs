@@ -40,7 +40,8 @@ export function sugerirUnidad(nombre = '', sku = '') {
   if (/\bbolsa\b|\bsaco\b/.test(t)) return 'Bolsa';
   if (/\bmaquina|\bproporcionadora|\bpm-?\d{3}/.test(t)) return 'Máquina';
   if (/\bkit\b/.test(t)) return 'Kit';
-  if (/\bpomo|\baerosol|\bspray\b|\bcartucho/.test(t)) return 'Pomo';
+  // 10/12: los cartuchos 3M (filtros de máscara) no son pomos; los de sellador sí.
+  if (/\bpomo|\baerosol|\bspray\b/.test(t) || (/\bcartucho/.test(t) && !/\b3m\b|filtro|mascar|respirad/.test(t))) return 'Pomo';
   if (/\blata\b/.test(t)) return 'Lata';
   return '';
 }
@@ -72,7 +73,8 @@ export function opcionesPresentacion(unidad = '', config = new Map()) {
 }
 
 /** ¿Está clasificado? Con unidad y presentación alcanza (los tildes pueden quedar sin decidir). */
-export const clasificado = (fila) => Boolean(fila?.um && fila?.presentacion);
+// 10/12: en la vista «Depósito» (Diego) alcanza con la unidad.
+export const clasificado = (fila, { soloUnidad = false } = {}) => Boolean(fila?.um && (soloUnidad || fila?.presentacion));
 
 /** Cambio de una fila: al elegir Tambor o Máquina por primera vez se tilda «Tambores y máquinas»; si la presentación
  *  estaba vacía y el nombre la dice, se completa. Devuelve la fila nueva (no la guarda). */
@@ -138,12 +140,12 @@ export function filaParaGuardar(sku, fila = {}, quien = '') {
 }
 
 /** Filtro de la pestaña: 'sin' (sin clasificar), 'con' (clasificados), 'tambores', '' (todos). */
-export function filtrarClasificar(rows = [], config = new Map(), estado = '') {
+export function filtrarClasificar(rows = [], config = new Map(), estado = '', opciones = {}) {
   if (!estado) return rows;
   return rows.filter((row) => {
     const fila = config.get(normSku(row.sku));
-    if (estado === 'sin') return !clasificado(fila);
-    if (estado === 'con') return clasificado(fila);
+    if (estado === 'sin') return !clasificado(fila, opciones);
+    if (estado === 'con') return clasificado(fila, opciones);
     if (estado === 'tambores') return fila?.tambor_maquina === true;
     if (estado === 'combos') return row.tipo === 'combo';
     return true;

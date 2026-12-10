@@ -4226,6 +4226,14 @@ a.cobros-link { text-decoration: none; }
 /* 03/12 (Diego): Zonas del depósito (Stock → Clasificar) y zona/pasillo con desplegable */
 .clasif-zonas-dep { margin: 8px 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 8px 12px; background: var(--color-panel-bg); }
 .clasif-zonas-dep > summary { cursor: pointer; font-weight: 600; min-height: 36px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.clasif-planilla { margin: 8px 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 8px 12px; background: var(--color-panel-bg); }
+.clasif-planilla > summary { cursor: pointer; font-weight: 600; min-height: 36px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.clasif-planilla-botones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.clasif-planilla-subir { position: relative; display: inline-flex; align-items: center; cursor: pointer; }
+.clasif-planilla-subir input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.clasif-planilla-subir:focus-within { outline: 2px solid var(--brand-red); outline-offset: 2px; }
+.clasif-planilla-cambios, .clasif-planilla-errores { max-height: 320px; overflow: auto; margin: 6px 0; padding-left: 18px; display: grid; gap: 4px; }
+.clasif-planilla-errores { color: var(--brand-red-dark); }
 .zonas-dep { --zona-color: #6f7175; display: grid; gap: 10px; padding-top: 8px; }
 .zonas-lista { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .zona-card { border: 1px solid var(--color-border); border-left: 6px solid var(--zona-color, var(--brand-gray)); border-radius: var(--radius-md); padding: 8px 10px; background: var(--color-white); display: grid; gap: 6px; min-width: 0; }

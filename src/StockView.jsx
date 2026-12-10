@@ -124,7 +124,7 @@ export function InfoTip({ text, label }) {
 function CountCell({ cell, label, salio = 0, ml = 0, dev = 0 }) {
   if (!cell) return <span className="muted" data-label={label}>—</span>;
   const sum = cellSummary(cell, { salio, ml, dev });
-  const info = `${countInfo(cell)}${sum.moves ? ` Contado: ${sum.counted}. Después: ${sum.moves} → quedan ${sum.main.replace("≈ ", "≈")}. El detalle (con los remitos) está al tocar la fila.` : ""}`;
+  const info = `${countInfo(cell)}${sum.detail ? ` Se contaron ${sum.detail}.` : ""}${sum.moves ? ` Contado: ${sum.counted}. Después: ${sum.moves} → quedan ${sum.main.replace("≈ ", "≈")}. El detalle (con los remitos) está al tocar la fila.` : ""}`;
   return (
     <span data-label={label} className="stock-cell">
       <span className={sum.negative ? "stock-negativo" : ""}>{sum.main}</span>
@@ -299,6 +299,11 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
   const [ventasItems, setVentasItems] = useState({ status: "idle", items: null });
   const [catalog, setCatalog] = useState({ rows: [], loaded: false, error: "" });
   const [salesRows, setSalesRows] = useState(null);
+  // 10/12 (Felipe: «mini bug al iniciar Stock, se nota y mucho»): la hoja se mostraba antes de tener ventas, catálogo y
+  // Contabilium, y después saltaba (otro orden, otra barra, otras columnas). Ahora espera todo junto (como mucho 12 s).
+  const [salesListo, setSalesListo] = useState(false);
+  const [esperaVencida, setEsperaVencida] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setEsperaVencida(true), 12000); return () => clearTimeout(t); }, []);
   // 02/12: una pestaña pedida desde afuera (p. ej. el enlace viejo al Depósito 3D)
   const [view, setView] = useState(() => { let t = ""; try { t = sessionStorage.getItem("poliplast-stock-tab") || ""; sessionStorage.removeItem("poliplast-stock-tab"); } catch { /* sin almacenamiento */ } return t && extraTabs.some((tab) => tab.id === t) ? t : "hoja"; });
   const [cbBusy, setCbBusy] = useState("");
@@ -379,7 +384,8 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
   useEffect(() => {
     if (!supabase?.from) return undefined;
     let alive = true;
-    readSales(supabase).then((rows) => { if (alive) setSalesRows(rows); }).catch(() => {});
+    setSalesListo(false);
+    readSales(supabase).then((rows) => { if (alive) setSalesRows(rows); }).catch(() => {}).finally(() => { if (alive) setSalesListo(true); });
     readCatalog(supabase).then((rows) => { if (alive) setCatalog({ rows, loaded: true, error: "" }); })
       .catch((error) => { if (alive) setCatalog({ rows: [], loaded: true, error: `No se pudo leer el catálogo (${error.message || error}).` }); });
     return () => { alive = false; };
@@ -598,6 +604,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
   const rowsClasif = useMemo(() => (modoActual === "clasificar" ? filterSheet(sheetNeto, { query, ...filters, status: "" }) : []), [modoActual, sheetNeto, query, filters]);
   const skusFiltrados = useMemo(() => (filtrosArriba ? new Set(filterSheet(sheetFam, { query, ...filters, status: "" }).map((row) => normSheet(row.sku))) : null), [filtrosArriba, sheetFam, query, filters]);
 
+  const hojaLista = Boolean(data) && (!supabase?.from || esperaVencida || (salesListo && catalog.loaded && cb.loaded));
   return (
     <section className="panel stock-view">
       <div className="panel-head">
@@ -639,7 +646,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
         </div>
       ) : null}
       {elimMsg ? <p className="form-notice" role="status">{elimMsg}</p> : null}
-      {modoActual === "stock" && apps && catalog.loaded && missing.length ? (
+      {modoActual === "stock" && hojaLista && apps && catalog.loaded && missing.length ? (
         <div className="stock-missing">
           {missingConteo ? <button type="button" className="ghost" onClick={() => setFilter("status", "falta-conteo")}>Faltan en Conteo ({missingConteo})</button> : null}
           {missingDosif ? <button type="button" className="ghost" onClick={() => setFilter("status", "falta-dosif")}>Faltan en Dosificado ({missingDosif})</button> : null}
@@ -647,7 +654,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
         </div>
       ) : null}
       {catalog.error ? <p className="form-notice">{catalog.error}</p> : null}
-      {modoActual === "ocultos" ? null : (
+      {modoActual === "ocultos" || (modoActual === "stock" && !hojaLista) ? null : (
       <div className="list-toolbar stock-filters">
         <label className="search"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Producto o SKU" aria-label="Buscar en el stock" /></label>
         <select value={filters.company} onChange={(event) => setFilter("company", event.target.value)} aria-label="Empresa"><option value="">Todas las empresas</option>{facet.companies.map((key) => <option key={key} value={key}>{companyName(key)}</option>)}</select>
@@ -661,7 +668,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
           <button type="button" className="secondary" aria-expanded={columnsOpen} onClick={openColumns}>Columnas ▾</button>
           {columnsOpen ? (
             <div className={`stock-columnas-menu align-${columnsAlign}`} role="group" aria-label="Columnas de la hoja">
-              <p className="muted small">Producto y Estado van siempre. Lo que elijas queda guardado en este navegador.{modos.some(([id]) => id === "clasificar") ? " Familia, zona, preparador, tildes y mínimos se editan en «Mostrar: Clasificación»." : ""}</p>
+              <p className="muted small">Producto y Estado van siempre. Lo que elijas queda guardado en este navegador.{modos.some(([id]) => id === "clasificar") ? (isAdmin ? " Familia, zona, preparador, tildes y mínimos se editan en «Mostrar: Clasificación»." : " Unidad, si se cuenta, si se dosifica, preparador, zona y pasillo se editan en «Mostrar: Clasificación».") : ""}</p>
               {allowedGroups(access).map((group) => (
                 <fieldset key={group.id}>
                   <legend>{group.label}</legend>
@@ -688,7 +695,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
         </section>
       ) : null}
 
-      {modoActual === "clasificar" ? <StockClasificar rows={rowsClasif} supabase={supabase} who={userEmail} skuConfig={skuConfig} kits={apps?.kits || new Map()} familias={facet.families} subfamilias={facet.subfamilies} editor={extraTabs.find((tab) => tab.id === "productos")?.node || null} getFirma={getFirma} persona={persona} onOcultar={puedeOcultar ? ocultar : null} /> : null}
+      {modoActual === "clasificar" ? <StockClasificar rows={rowsClasif} supabase={supabase} who={userEmail} skuConfig={skuConfig} kits={apps?.kits || new Map()} familias={facet.families} subfamilias={facet.subfamilies} editor={extraTabs.find((tab) => tab.id === "productos")?.node || null} getFirma={getFirma} persona={persona} onOcultar={puedeOcultar ? ocultar : null} vistaCompleta={isAdmin} /> : null}
 
       {modoActual === "diferencias" ? (
         <div className="segmented stock-subvistas" role="group" aria-label="Diferencias con Contabilium">
@@ -757,7 +764,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
         </div>
       ) : null}
 
-      {modoActual !== "stock" ? null : !data ? <p className="muted">Leyendo los conteos…</p> : data.error ? <ErrorNotice error={data.error} /> : filtered.length === 0 ? <p className="muted">{sheetNeto.length === 0 ? "Todavía no hay productos cargados." : "No hay productos con ese filtro."}</p> : (
+      {modoActual !== "stock" ? null : !hojaLista ? <p className="muted stock-cargando" role="status">Leyendo el stock (conteos, Contabilium y ventas)…</p> : data.error ? <ErrorNotice error={data.error} /> : filtered.length === 0 ? <p className="muted">{sheetNeto.length === 0 ? "Todavía no hay productos cargados." : "No hay productos con ese filtro."}</p> : (
         <div className="stock-table" role="table">
           <div className="stock-row stock-row-sheet dyn stock-head" role="row" style={{ "--stock-cols": gridTemplate(shownColumns) }}>
             {COLUMNS.map(([key, label]) => (

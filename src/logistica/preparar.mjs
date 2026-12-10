@@ -12,6 +12,18 @@ export const ZONAS = ['A', 'B', 'C', 'D', 'E', 'P']; // 03/12: orden de fábrica
 // 02/12: un solo nombre por persona, el de la lista de operarios de Entregas (operarios.mjs).
 export const PREPARADORES = ['Juan', 'Jeremías', 'Facundo', 'Neyen'];
 export const nombrePrep = (v) => nombreOperario(limpio(v));
+/** 10/12 (Felipe: «se duplican preparadores»): la lista para elegir = los fijos + los guardados, con UN nombre por persona
+ * (JERE, JEREMÍAS → Jeremías; FACU → Facundo; JUAN MANUEL → Juan; NEYEN → Neyen). */
+export function listaPreparadores(guardados = [], fijos = PREPARADORES) {
+  const vistos = new Map();
+  for (const v of [...fijos, ...guardados]) {
+    const n = nombrePrep(v);
+    if (!n) continue;
+    const k = n.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase();
+    if (!vistos.has(k)) vistos.set(k, n);
+  }
+  return [...vistos.values()];
+}
 
 // 03/12 (Felipe: «que cada depósito tenga sus zonas»): la ubicación es POR DEPÓSITO. En etq_config.ubicaciones lo de
 // arriba ({skus, familias}) es Villa Domínico (como siempre: lo siguen leyendo el archivo en vivo y el link piloto) y

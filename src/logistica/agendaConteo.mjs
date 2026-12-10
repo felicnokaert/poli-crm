@@ -16,7 +16,10 @@ export function agendaDe(config) {
   const out = {};
   Object.keys(DIAS).forEach((d) => {
     const x = a[d] || {};
-    out[d] = { personas: Array.isArray(x.personas) ? x.personas.filter(Boolean) : [], familias: Array.isArray(x.familias) ? x.familias.filter(Boolean) : [] };
+    // 10/12 (Diego): familias por contador ese día (porPersona), para que Marcos y Braian no elijan las mismas.
+    const pp = {};
+    if (x.porPersona && typeof x.porPersona === 'object') Object.entries(x.porPersona).forEach(([p, l]) => { if (p && Array.isArray(l) && l.filter(Boolean).length) pp[p] = l.filter(Boolean); });
+    out[d] = { personas: Array.isArray(x.personas) ? x.personas.filter(Boolean) : [], familias: Array.isArray(x.familias) ? x.familias.filter(Boolean) : [], porPersona: pp };
   });
   return out;
 }
@@ -24,12 +27,40 @@ export function agendaDe(config) {
 const sinAcento = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const mismo = (a, b) => sinAcento(a) === sinAcento(b) || sinAcento(a).split(' ')[0] === sinAcento(b).split(' ')[0];
 
-/** Lo de hoy: { dia, personas, familias (ids), meToca } o null si hoy no hay conteo agendado. */
+/** Familias de una persona ese día: las suyas si Diego le asignó, si no las del día (compartidas). */
+export function familiasDe(x, persona) {
+  const propia = persona ? Object.keys(x.porPersona || {}).find((p) => mismo(p, persona)) : null;
+  return propia ? x.porPersona[propia] : x.familias;
+}
+
+/** Quién cuenta cada familia ese día ({ id: persona }), solo las asignadas por persona. */
+export function quienCuenta(x) {
+  const out = {};
+  Object.entries(x.porPersona || {}).forEach(([p, l]) => l.forEach((id) => { out[id] = p; }));
+  return out;
+}
+
+/** Lo de hoy: { dia, personas, familias (ids, las de esa persona), meToca, asignadas } o null si hoy no hay conteo agendado. */
 export function agendaHoy(config, persona, fecha = new Date()) {
   const d = diaAR(fecha);
   const x = agendaDe(config)[d];
-  if (!x || (!x.personas.length && !x.familias.length)) return null;
-  return { dia: DIAS[d], personas: x.personas, familias: x.familias, meToca: !!persona && x.personas.some((p) => mismo(p, persona)) };
+  if (!x || (!x.personas.length && !x.familias.length && !Object.keys(x.porPersona).length)) return null;
+  const meToca = !!persona && x.personas.some((p) => mismo(p, persona));
+  const todas = [...new Set([...x.familias, ...Object.values(x.porPersona).flat()])];
+  return { dia: DIAS[d], personas: x.personas, familias: meToca ? familiasDe(x, persona) : todas, meToca, asignadas: quienCuenta(x) };
+}
+
+/** Asigna o saca una familia a una persona ese día. Una familia asignada a alguien sale de los otros (no cuentan lo mismo). */
+export function alternarDePersona(agenda, dia, persona, valor) {
+  const a = agendaDe({ agenda });
+  const x = a[dia];
+  const pp = { ...x.porPersona };
+  const tenia = (pp[persona] || []).includes(valor);
+  Object.keys(pp).forEach((p) => { pp[p] = pp[p].filter((v) => v !== valor); });
+  if (!tenia) pp[persona] = [...(pp[persona] || []), valor];
+  Object.keys(pp).forEach((p) => { if (!pp[p].length) delete pp[p]; });
+  a[dia] = { ...x, porPersona: pp };
+  return a;
 }
 
 /** Cambia una persona o familia de un día (agrega si no estaba, saca si estaba). Devuelve una agenda nueva. */
@@ -37,5 +68,7 @@ export function alternar(agenda, dia, campo, valor) {
   const a = agendaDe({ agenda });
   const lista = a[dia][campo];
   a[dia] = { ...a[dia], [campo]: lista.includes(valor) ? lista.filter((v) => v !== valor) : [...lista, valor] };
+  // Si alguien deja de contar ese día, sus familias asignadas se liberan.
+  if (campo === 'personas' && lista.includes(valor)) { const pp = { ...a[dia].porPersona }; delete pp[valor]; a[dia].porPersona = pp; }
   return a;
 }

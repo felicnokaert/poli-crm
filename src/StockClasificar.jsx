@@ -3,9 +3,10 @@ import { EyeOff } from "lucide-react";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { useUbicaciones } from "./hooks/useUbicaciones.js";
 import { useConfirm } from "./ConfirmDialog.jsx";
+import { compararPlanilla, excelPlanilla, filasPlanilla, gruposUbicacion, leerCsv, leerExcel } from "./clasificar-planilla.mjs";
 import { cargarZipnova } from "./zipnova.mjs";
 import { ubicacionSku } from "./logistica/ubicaciones-sku.mjs";
-import { PREPARADORES } from "./logistica/preparar.mjs";
+import { listaPreparadores } from "./logistica/preparar.mjs";
 import { useZonasDeposito } from "./hooks/useZonasDeposito.js";
 import { ZonasDeposito } from "./logistica/ZonasDeposito.jsx";
 import { DEPOSITOS_ZONAS, opcionesZonas, zonasEnUso } from "./logistica/zonas-deposito.mjs";
@@ -51,7 +52,12 @@ function Tilde({ value, onChange, label }) {
   );
 }
 
-export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", skuConfig = null, kits = new Map(), familias = [], subfamilias = () => [], editor = null, getFirma = null, persona = "", onOcultar = null }) {
+export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", skuConfig = null, kits = new Map(), familias = [], subfamilias = () => [], editor = null, getFirma = null, persona = "", onOcultar = null, vistaCompleta = false }) {
+  // 10/12 (Diego: «es un módulo para depósito; si otros piden más cosas, otra vista, pero yo no la quiero ver»): la vista
+  // «Depósito» (de fábrica) muestra solo unidad, si se cuenta, si se dosifica, preparador, zona y pasillo. La «Completa»
+  // (familia, tipo, presentación, medidas, tambores, mínimo…) solo la pueden abrir los administradores.
+  const [vista, setVista] = useState("deposito");
+  const dep = vista === "deposito" || !vistaCompleta;
   const propio = useSkuConfig(skuConfig ? null : supabase);
   const { config, setConfig, error } = skuConfig || propio;
   const [abierto, setAbierto] = useState("");
@@ -79,10 +85,8 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
   }, [ubic.valor, zonasDep.config, depUbic]);
   // 6/12: preparadores para elegir = los de la lista fija + los que ya figuran en la ubicación de este depósito
   const preparadores = useMemo(() => {
-    const uso = new Set(PREPARADORES);
     const v = depUbic === "mdq" ? (ubic.valor?.depositos?.mdq || {}) : (ubic.valor || {});
-    for (const u of [...Object.values(v.skus || {}), ...(Array.isArray(v.familias) ? v.familias : [])]) if (u?.prep) uso.add(u.prep);
-    return [...uso];
+    return listaPreparadores([...Object.values(v.skus || {}), ...(Array.isArray(v.familias) ? v.familias : [])].map((u) => u?.prep));
   }, [ubic.valor, depUbic]);
   const ubicDe = useMemo(() => { const cache = new Map(); return (sku) => { const k = normSku(sku); if (!cache.has(k)) cache.set(k, ubicacionSku(k, ubic.valor || {}, depUbic)); return cache.get(k); }; }, [ubic.valor, depUbic]);
   const guardarUbic = async (skus, cambio) => {
@@ -95,11 +99,11 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
 
   const rows = useMemo(() => rowsIn.map((row) => ({ ...row, tipo: tipoDe(config?.get(normSku(row.sku)), kits.has(normSku(row.sku))) })), [rowsIn, config, kits]);
 
-  const lista = useMemo(() => filtrarMas(filtrarClasificar(rows, config || new Map(), estado), config || new Map(), filtros, ubicDe), [rows, config, estado, filtros, ubicDe]);
+  const lista = useMemo(() => filtrarMas(filtrarClasificar(rows, config || new Map(), estado, { soloUnidad: dep }), config || new Map(), filtros, ubicDe), [rows, config, estado, filtros, ubicDe, dep]);
   const sinZona = useMemo(() => (ubic.valor && filtros.zona !== "-" ? lista.filter((row) => !ubicDe(row.sku).zona).length : 0), [lista, ubicDe, ubic.valor, filtros.zona]);
   const paged = usePaged(lista, 50, `${estado}|${rows.length}|${JSON.stringify(filtros)}`);
   const total = rows.length;
-  const hechos = useMemo(() => (config ? rows.filter((row) => clasificado(config.get(normSku(row.sku)))).length : 0), [rows, config]);
+  const hechos = useMemo(() => (config ? rows.filter((row) => clasificado(config.get(normSku(row.sku)), { soloUnidad: dep })).length : 0), [rows, config, dep]);
 
   async function guardar(cambios) {
     // cambios: [{ sku, fila }] — se aplica al instante y vuelve atrás si la base lo rechaza
@@ -164,7 +168,12 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
   if (!config) return <p className="muted">Leyendo la clasificación…</p>;
   return (
     <div className="clasif">
-      <p className="muted small">Unidad de medida, cuánto trae cada una y dónde aparece. Lo que se carga acá lo ven: Tambores y máquinas → Gerencia y Expedición; Conteo y Dosificado → Expedición y Diego. Sin tildar = sin decidir (todo sigue como hoy).</p>
+      {vistaCompleta ? (
+        <div className="segmented clasif-vista" role="group" aria-label="Vista">
+          {[["deposito", "Depósito"], ["completa", "Completa (ventas y compras)"]].map(([id, label]) => <button key={id} type="button" aria-pressed={vista === id} className={vista === id ? "selected" : ""} onClick={() => setVista(id)}>{label}</button>)}
+        </div>
+      ) : null}
+      <p className="muted small">{dep ? "Por producto: en qué unidad se cuenta, si se cuenta, si se dosifica, quién lo prepara y dónde está." : "Unidad de medida, cuánto trae cada una y dónde aparece. Lo que se carga acá lo ven: Tambores y máquinas → Gerencia y Expedición; Conteo y Dosificado → Expedición y Diego. Sin tildar = sin decidir (todo sigue como hoy)."}</p>
       {/* 03/12 (Diego): las zonas de cada depósito, editables (administradores y Jefe de depósito) */}
       <details className="clasif-zonas-dep">
         <summary>🗺️ Zonas del depósito <span className="muted small">({opcionesUbic.zonas.filter((z) => z.activa).map((z) => z.codigo).join(", ") || "sin zonas"})</span></summary>
@@ -180,19 +189,19 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
       {error ? <p className="form-notice">{error.includes("stock_sku_config") ? "Falta la tabla de clasificación en la base." : error}</p> : null}
       <div className="clasif-barra">
         <div className="segmented" role="group" aria-label="Qué mostrar">
-          {[["sin", `Sin clasificar (${total - hechos})`], ["con", `Clasificados (${hechos})`], ["tambores", "Tambores y máquinas"], ["combos", "Combos / kits"], ["", `Todos (${total})`]].map(([id, label]) => (
+          {[["sin", `Sin clasificar (${total - hechos})`], ["con", `Clasificados (${hechos})`], ...(dep ? [] : [["tambores", "Tambores y máquinas"], ["combos", "Combos / kits"]]), ["", `Todos (${total})`]].map(([id, label]) => (
             <button key={id || "todos"} type="button" aria-pressed={estado === id} className={estado === id ? "selected" : ""} onClick={() => { setEstado(id); setMarcados(new Set()); }}>{label}</button>
           ))}
         </div>
         {guardando ? <span className="muted small" role="status">{guardando}</span> : null}
         {/* 6/12 (Felipe): UN solo lugar para las medidas del paquete: este botón filtra los que faltan; en cada fila queda solo un indicador */}
-        <button type="button" className={`ghost${filtros.medidas === "faltan" ? " selected" : ""}`} aria-pressed={filtros.medidas === "faltan"} onClick={() => setFiltros({ ...filtros, medidas: filtros.medidas === "faltan" ? "" : "faltan" })} title="Alto, ancho, largo y peso del paquete de envío: muestra los productos a los que les faltan">📦 Medidas del paquete ({faltanMedidas === 0 ? "completas" : `faltan ${faltanMedidas}`})</button>
-        {filtros.medidas === "faltan" && faltanMedidas ? <button type="button" className="secondary" onClick={completarPaqueteAuto} title="Carga solas las medidas que ya tenemos de cada producto, solo donde están vacías">Completar las que se puedan solas</button> : null}
+        {dep ? null : <button type="button" className={`ghost${filtros.medidas === "faltan" ? " selected" : ""}`} aria-pressed={filtros.medidas === "faltan"} onClick={() => setFiltros({ ...filtros, medidas: filtros.medidas === "faltan" ? "" : "faltan" })} title="Alto, ancho, largo y peso del paquete de envío: muestra los productos a los que les faltan">📦 Medidas del paquete ({faltanMedidas === 0 ? "completas" : `faltan ${faltanMedidas}`})</button>}
+        {!dep && filtros.medidas === "faltan" && faltanMedidas ? <button type="button" className="secondary" onClick={completarPaqueteAuto} title="Carga solas las medidas que ya tenemos de cada producto, solo donde están vacías">Completar las que se puedan solas</button> : null}
       </div>
-      <NoProductoPanel config={config} onAdd={(sku) => guardar([{ sku, fila: { ...(config.get(normSku(sku)) || {}), tipo: "no_producto" } }])} onRemove={(sku) => guardar([{ sku, fila: { ...(config.get(normSku(sku)) || {}), tipo: null } }])} />
+      {dep ? null : <NoProductoPanel config={config} onAdd={(sku) => guardar([{ sku, fila: { ...(config.get(normSku(sku)) || {}), tipo: "no_producto" } }])} onRemove={(sku) => guardar([{ sku, fila: { ...(config.get(normSku(sku)) || {}), tipo: null } }])} />}
       {/* 02/12: «solo lo tildado» se prende cuando Diego termina de tildar (apagado, un tilde no esconde el resto) */}
       <div className="clasif-interruptores" role="group" aria-label="Usar solo lo tildado">
-        {[["conteo", "Conteo"], ["dosificado", "Dosificado"]].map(([campo, label]) => {
+        {[["conteo", "Se cuenta"], ["dosificado", "Se dosifica"]].map(([campo, label]) => {
           const actual = config.get(SKU_INTERRUPTOR) || {};
           return (
             <label key={campo} className="clasif-interruptor">
@@ -204,33 +213,45 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
         <span className="muted small">Apagado: lo destildado no aparece y el resto sigue igual. Prendelo cuando termines de tildar.</span>
       </div>
       <div className="clasif-filtros" role="group" aria-label="Filtrar">
-        <select value={filtros.tipo} onChange={(e) => setFiltros({ ...filtros, tipo: e.target.value })} aria-label="Tipo"><option value="">Tipo: todos</option><option value="producto">Producto</option><option value="combo">Combo / kit</option><option value="no_producto">No es producto</option></select>
+        {dep ? null : <select value={filtros.tipo} onChange={(e) => setFiltros({ ...filtros, tipo: e.target.value })} aria-label="Tipo"><option value="">Tipo: todos</option><option value="producto">Producto</option><option value="combo">Combo / kit</option><option value="no_producto">No es producto</option></select>}
         <select value={filtros.prep} onChange={(e) => setFiltros({ ...filtros, prep: e.target.value })} aria-label="Preparador"><option value="">Preparador: todos</option><option value="-">Sin preparador</option>{preparadores.map((p) => <option key={p} value={p}>{p}</option>)}</select>
         <select value={filtros.zona} onChange={(e) => setFiltros({ ...filtros, zona: e.target.value, pasillo: "" })} aria-label="Zona"><option value="">Zona: todas</option><option value="-">Sin zona</option>{opcionesUbic.zonas.map((z) => <option key={z.codigo} value={z.codigo}>{z.nombre && z.nombre !== `Zona ${z.codigo}` ? `${z.codigo} · ${z.nombre}` : `Zona ${z.codigo}`}</option>)}</select>
         {filtros.zona && filtros.zona !== "-" ? <select value={filtros.pasillo} onChange={(e) => setFiltros({ ...filtros, pasillo: e.target.value })} aria-label="Pasillo"><option value="">Pasillo: todos</option>{(opcionesUbic.pasillos[filtros.zona] || []).map((p) => <option key={p} value={p}>Pasillo {p}</option>)}</select> : null}
         <select value={filtros.um} onChange={(e) => setFiltros({ ...filtros, um: e.target.value })} aria-label="Unidad"><option value="">Unidad: todas</option><option value="-">Sin unidad</option>{UNIDADES.map((u) => <option key={u} value={u}>{u}</option>)}</select>
-        {[["es_tambor", "Tambor"], ["es_maquina", "Máquina"], ["es_repuesto", "Repuesto"], ["conteo", "Conteo"], ["dosificado", "Dosificado"]].map(([k, t]) => (
+        {[...(dep ? [] : [["es_tambor", "Tambor"], ["es_maquina", "Máquina"], ["es_repuesto", "Repuesto"]]), ["conteo", "Se cuenta"], ["dosificado", "Se dosifica"]].map(([k, t]) => (
           <select key={k} value={filtros[k]} onChange={(e) => setFiltros({ ...filtros, [k]: e.target.value })} aria-label={t}><option value="">{t}: todos</option><option value="si">{t}: sí</option><option value="no">{t}: no</option><option value="sin">{t}: sin decidir</option></select>
         ))}
         {Object.values(filtros).some(Boolean) ? <button type="button" className="ghost" onClick={() => setFiltros(FILTROS_VACIOS)}>Limpiar filtros</button> : null}
       </div>
+      <ClasifPlanilla deposito={dep} lista={lista} rows={rows} config={config} ubicDe={ubicDe} depNombre={depUbic === "mdq" ? "Mar del Plata" : "Villa Domínico"} onGuardar={async (cambios) => {
+        const porSku = new Map(rows.map((row) => [normSku(row.sku), row]));
+        const conFila = cambios.filter((c) => Object.keys(c.cambio).length);
+        for (let i = 0; i < conFila.length; i += 200) {
+          const tanda = conFila.slice(i, i + 200).map((c) => ({ sku: c.sku, fila: aplicarCambio(config.get(c.sku) || {}, c.cambio, porSku.get(c.sku)?.name || "") }));
+          if (!(await guardar(tanda))) return false;
+        }
+        for (const g of gruposUbicacion(cambios)) if (!(await guardarUbic(g.skus, g.cambio))) return false;
+        setAviso(`Listo: planilla guardada (${cambios.length} ${cambios.length === 1 ? "producto" : "productos"}).`);
+        return true;
+      }} />
       {sinZona ? <p className="small clasif-sin-zona">⚠️ {sinZona} {sinZona === 1 ? "producto" : "productos"} de esta lista sin zona. <button type="button" className="ghost" onClick={() => setFiltros({ ...filtros, zona: "-", pasillo: "" })}>Ver cuáles</button></p> : null}
       {aviso ? <p className="form-notice small" role="status">{aviso}</p> : null}
+      {ubic.valor && ubic.sinPermiso ? <p className="muted small">Preparador, zona y pasillo los cambia un administrador de Logística (Felipe, Diego, Juan o David).</p> : null}
       {marcados.size ? (
         <div className="clasif-masivo" role="group" aria-label="Aplicar a los marcados">
           <strong>{marcados.size} marcados:</strong>
           <select value={masivo.um} onChange={(e) => setMasivo({ ...masivo, um: e.target.value, presentacion: "" })} aria-label="Unidad para los marcados"><option value="">Unidad…</option>{UNIDADES.map((u) => <option key={u} value={u}>{u}</option>)}</select>
-          <input list="clasif-pres-masivo" value={masivo.presentacion} onChange={(e) => setMasivo({ ...masivo, presentacion: e.target.value })} placeholder="Presentación" aria-label="Presentación para los marcados" />
-          <datalist id="clasif-pres-masivo">{opcionesPresentacion(masivo.um, config).map((p) => <option key={p} value={p} />)}</datalist>
-          {[["es_tambor", "Tambores"], ["es_maquina", "Máquinas"], ["es_repuesto", "Repuestos"], ["conteo", "Conteo"], ["dosificado", "Dosificado"]].map(([k, label]) => (
+          {dep ? null : <><input list="clasif-pres-masivo" value={masivo.presentacion} onChange={(e) => setMasivo({ ...masivo, presentacion: e.target.value })} placeholder="Presentación" aria-label="Presentación para los marcados" />
+          <datalist id="clasif-pres-masivo">{opcionesPresentacion(masivo.um, config).map((p) => <option key={p} value={p} />)}</datalist></>}
+          {[...(dep ? [] : [["es_tambor", "Tambores"], ["es_maquina", "Máquinas"], ["es_repuesto", "Repuestos"]]), ["conteo", "Se cuenta"], ["dosificado", "Se dosifica"]].map(([k, label]) => (
             <select key={k} value={masivo[k]} onChange={(e) => setMasivo({ ...masivo, [k]: e.target.value })} aria-label={label}><option value="">{label}: igual</option><option value="si">{label}: sí</option><option value="no">{label}: no</option></select>
           ))}
-          <input type="number" inputMode="decimal" min={0} value={masivo.stock_minimo} onChange={(e) => setMasivo({ ...masivo, stock_minimo: e.target.value })} placeholder="Mínimo" aria-label="Stock mínimo para los marcados" className="clasif-ubic-inp" />
+          {dep ? null : <><input type="number" inputMode="decimal" min={0} value={masivo.stock_minimo} onChange={(e) => setMasivo({ ...masivo, stock_minimo: e.target.value })} placeholder="Mínimo" aria-label="Stock mínimo para los marcados" className="clasif-ubic-inp" />
           <input type="number" inputMode="numeric" min={0} value={masivo.demora_dias} onChange={(e) => setMasivo({ ...masivo, demora_dias: e.target.value })} placeholder="Demora (días)" aria-label="Demora de entrega para los marcados" className="clasif-ubic-inp" />
           <span className="clasif-caja-masivo" title="Medidas de la caja para el Depósito 3D (todas las de una marca suelen ser iguales)">
             Caja (cm):
             {[["caja_alto_cm", "alto"], ["caja_ancho_cm", "ancho"], ["caja_largo_cm", "prof."], ["unidades_por_caja", "u./caja"]].map(([k, t]) => <input key={k} type="number" inputMode="decimal" min={1} value={masivo[k]} onChange={(e) => setMasivo({ ...masivo, [k]: e.target.value })} placeholder={t} aria-label={`${t} para los marcados`} className="clasif-ubic-inp" />)}
-          </span>
+          </span></>}
           {ubic.puedeEditar ? <>
             <select value={masivo.prep} onChange={(e) => setMasivo({ ...masivo, prep: e.target.value })} aria-label="Preparador para los marcados"><option value="">Preparador…</option>{preparadores.map((p) => <option key={p} value={p}>{p}</option>)}</select>
             <ZonaSelect zonas={opcionesUbic.zonas} value={masivo.zona} onChange={(zona) => setMasivo({ ...masivo, zona, pasillo: "" })} vacio="Zona…" label="Zona para los marcados" />
@@ -247,6 +268,15 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
             <thead>
               <tr>
                 <th scope="col"><input type="checkbox" checked={todosMarcados} aria-label="Marcar todos los de esta página" onChange={(e) => setMarcados((actual) => { const n = new Set(actual); for (const sku of visibles) { if (e.target.checked) n.add(sku); else n.delete(sku); } return n; })} /></th>
+{dep ? <>
+                <th scope="col">Producto</th>
+                <th scope="col">Unidad</th>
+                <th scope="col">Se cuenta</th>
+                <th scope="col">Se dosifica</th>
+                <th scope="col" title="Quién prepara este producto (el mismo que ve Etiquetas). Vacío = el de su familia.">Preparador</th>
+                <th scope="col">Zona <small className="muted">({depUbic === "mdq" ? "Mar del Plata" : "Villa Domínico"})</small></th>
+                <th scope="col">Pasillo</th>
+                </> : <>
                 <th scope="col">Producto</th>
                 <th scope="col">Familia</th>
                 <th scope="col" title="Vacío = la del catálogo">Subfamilia</th>
@@ -263,6 +293,7 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
                 <th scope="col" title="Demora de entrega en días (para Compras, a futuro)">Demora (días)</th>
                 <th scope="col">Conteo</th>
                 <th scope="col">Dosificado</th>
+                </>}
               </tr>
             </thead>
             <tbody>
@@ -276,9 +307,21 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
                 const partes = row.tipo === "combo" ? desglose(kit) : [];
                 return (
                   <Fragment key={sku}>
-                  <tr className={clasificado(fila) ? "ok" : ""}>
+                  <tr className={clasificado(fila, { soloUnidad: dep }) ? "ok" : ""}>
                     <td><input type="checkbox" checked={marcados.has(sku)} aria-label={`Marcar ${sku}`} onChange={(e) => marcar(sku, e.target.checked)} /></td>
                     <td className="clasif-prod"><strong>{row.sku}</strong><span>{row.name && row.name !== row.sku ? row.name : ""}</span>{onOcultar ? <button type="button" className="icon-button stock-ocultar" title="Ocultar (no lo usamos)" aria-label={`Ocultar ${row.sku}`} onClick={() => onOcultar([sku])}><EyeOff size={15} aria-hidden="true" /></button> : null}</td>
+                    {dep ? <>
+                    <td>
+                      <select value={fila.um || ""} onChange={(e) => cambiar(row, { um: e.target.value })} aria-label={`Unidad de ${sku}`}>
+                        <option value="">—</option>
+                        {UNIDADES.map((u) => <option key={u} value={u}>{u}</option>)}
+                      </select>
+                      {sugerida ? <button type="button" className="clasif-sug" onClick={() => cambiar(row, { um: sugerida })} title="Sugerida por el nombre">¿{sugerida}?</button> : null}
+                    </td>
+                    <td><Tilde value={fila.conteo ?? null} label={`Se cuenta: ${sku}`} onChange={(v) => cambiar(row, { conteo: v })} /></td>
+                    <td><Tilde value={fila.dosificado ?? null} label={`Se dosifica: ${sku}`} onChange={(v) => cambiar(row, { dosificado: v })} /></td>
+                    <UbicacionSku sku={sku} u={ubicDe(sku)} puede={ubic.puedeEditar} cargando={!ubic.valor} opciones={opcionesUbic} borrador={ubicBorrador[sku]} setBorrador={(v) => setUbicBorrador((b) => ({ ...b, [sku]: v }))} guardar={(cambio) => guardarUbic([sku], cambio)} preparadores={preparadores} />
+                    </> : <>
                     <td className="clasif-fam">
                       <select value={fila.familia || ""} onChange={(e) => cambiar(row, { familia: e.target.value })} aria-label={`Familia de ${sku}`}>
                         <option value="">{row.familyCatalogo || row.family ? `${row.familyCatalogo || row.family} (catálogo)` : "—"}</option>
@@ -325,13 +368,14 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
                     <td><NumeroCampo valor={fila.demora_dias} etiqueta={`Demora de entrega de ${sku}`} guardar={(v) => cambiar(row, { demora_dias: v })} /></td>
                     <td><Tilde value={fila.conteo ?? null} label={`Conteo: ${sku}`} onChange={(v) => cambiar(row, { conteo: v })} /></td>
                     <td><Tilde value={fila.dosificado ?? null} label={`Dosificado: ${sku}`} onChange={(v) => cambiar(row, { dosificado: v })} /></td>
+                    </>}
                   </tr>
-                  {cajaAbierta === sku ? (
+                  {!dep && cajaAbierta === sku ? (
                     <tr className="clasif-desglose"><td colSpan={17}>
                       <MedidasCaja fila={fila} guardar={(c) => cambiar(row, c)} ubicacion={ubicDe(sku)} />
                     </td></tr>
                   ) : null}
-                  {abierto === sku ? (
+                  {!dep && abierto === sku ? (
                     <tr className="clasif-desglose"><td colSpan={17}>
                       {partes.length ? <span>Lleva: {partes.map((c, i) => <span key={i}>{i ? " · " : ""}{c.descripcion} <b>{c.cantidad.toLocaleString("es-AR", { maximumFractionDigits: 3 })} {c.unidad}</b></span>)}</span>
                         : <span className="muted">Todavía no tiene los componentes cargados: se cargan abajo, en «Agregar o editar productos y kits».</span>}
@@ -346,7 +390,7 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
       )}
       <Pager paged={paged} label="productos" />
       {/* 02/12 (Felipe: «Productos y kits también dentro de Hoja»): el alta y edición de productos de Conteo y kits de Dosificado, acá abajo */}
-      {editor ? <details className="clasif-editor"><summary>Agregar o editar productos y kits</summary>{editor}</details> : null}
+      {editor && !dep ? <details className="clasif-editor"><summary>Agregar o editar productos y kits</summary>{editor}</details> : null}
     </div>
   );
 }
@@ -381,7 +425,7 @@ function UbicacionSku({ sku, u, puede, cargando, opciones, borrador, setBorrador
     setBorrador(nuevo);
     guardar({ zona: nuevo.zona, pasillo: nuevo.pasillo, prep: nuevo.prep }).then(() => setBorrador(undefined));
   };
-  const lista = [...new Set([...preparadores, ...(valor.prep ? [valor.prep] : [])])];
+  const lista = listaPreparadores(valor.prep ? [valor.prep] : [], preparadores);
   return (
     <>
       <td className="clasif-ubic">
@@ -483,6 +527,61 @@ function NoProductoPanel({ config, onAdd, onRemove }) {
         ))}
       </ul>
       <p className="muted small">Además se reconocen por el nombre: «mano de obra», «flete», «envío», «viáticos», «seña de trabajo», «aplicación … x m²» e «impuesto interno».</p>
+    </details>
+  );
+}
+
+// 10/12 (Diego): clasificar en masa con una planilla. Se baja con lo que se ve (filtros de arriba), se completa y se sube.
+function ClasifPlanilla({ deposito = false, lista, rows, config, ubicDe, depNombre, onGuardar }) {
+  const [revision, setRevision] = useState(null);
+  const [estado, setEstado] = useState("");
+  const bajar = async () => {
+    setEstado("Armando la planilla…");
+    try {
+      const ExcelJS = (await import("exceljs")).default;
+      const buf = await excelPlanilla(filasPlanilla(lista, config, ubicDe, { deposito }), ExcelJS, { deposito });
+      const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = `clasificar-${new Date().toISOString().slice(0, 10)}.xlsx`; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setEstado("");
+    } catch (e) { setEstado(`No se pudo armar la planilla: ${e?.message || e}`); }
+  };
+  const subir = async (file) => {
+    if (!file) return;
+    setEstado("Leyendo la planilla…");
+    try {
+      const matriz = /\.csv$|\.txt$/i.test(file.name) ? leerCsv(await file.text()) : await leerExcel(await file.arrayBuffer(), (await import("exceljs")).default);
+      setRevision(compararPlanilla(matriz, rows, config, ubicDe));
+      setEstado("");
+    } catch (e) { setEstado(`No se pudo leer el archivo (subí el Excel que bajó la app, o un .csv): ${e?.message || e}`); }
+  };
+  const guardarTodo = async () => {
+    setEstado("Guardando…");
+    const ok = await onGuardar(revision.cambios);
+    setEstado(ok ? "" : "No se guardó todo: mirá el aviso de arriba.");
+    if (ok) setRevision(null);
+  };
+  return (
+    <details className="clasif-planilla">
+      <summary>📄 Clasificar con planilla <span className="muted small">(bajar, completar en Excel y subir)</span></summary>
+      <p className="small muted">Baja los {lista.length} productos que se ven ahora (usá los filtros de arriba para achicar la lista) con lo que ya tienen cargado. Completalo en Excel: una celda vacía no borra nada. Preparador, zona y pasillo son de <b>{depNombre}</b>. Al subirla, la app muestra qué cambia antes de guardar.</p>
+      <div className="clasif-planilla-botones">
+        <button type="button" className="secondary" onClick={bajar} disabled={!lista.length}>Bajar planilla ({lista.length})</button>
+        <label className="secondary clasif-planilla-subir">Subir planilla<input type="file" accept=".xlsx,.csv,.txt" onChange={(e) => { subir(e.target.files?.[0]); e.target.value = ""; }} /></label>
+        {estado ? <span className="small muted" role="status">{estado}</span> : null}
+      </div>
+      {revision ? (
+        <div className="clasif-planilla-revision" role="region" aria-label="Qué cambia con la planilla">
+          <p className="small"><b>{revision.cambios.length} {revision.cambios.length === 1 ? "producto cambia" : "productos cambian"}</b> · {revision.sinCambios} sin cambios{revision.noEstan.length ? ` · ${revision.noEstan.length} SKU que no están en la lista (no se tocan)` : ""}{revision.errores.length ? ` · ${revision.errores.length} con algo para corregir` : ""}</p>
+          {revision.errores.length ? <ul className="small clasif-planilla-errores">{revision.errores.slice(0, 30).map((e, i) => <li key={i}>Fila {e.fila}{e.sku ? ` (${e.sku})` : ""}: {e.motivo}</li>)}{revision.errores.length > 30 ? <li>… y {revision.errores.length - 30} más</li> : null}</ul> : null}
+          {revision.cambios.length ? <ul className="small clasif-planilla-cambios">{revision.cambios.slice(0, 200).map((c) => <li key={c.sku}><b>{c.sku}</b> {c.nombre ? <span className="muted">{c.nombre}</span> : null}<br />{c.detalle.join(" · ")}</li>)}{revision.cambios.length > 200 ? <li>… y {revision.cambios.length - 200} más</li> : null}</ul> : null}
+          <div className="clasif-planilla-botones">
+            {revision.cambios.length ? <button type="button" className="primary" onClick={guardarTodo}>Guardar {revision.cambios.length} {revision.cambios.length === 1 ? "cambio" : "cambios"}</button> : null}
+            <button type="button" className="ghost" onClick={() => setRevision(null)}>Cancelar</button>
+          </div>
+        </div>
+      ) : null}
     </details>
   );
 }

@@ -10,7 +10,11 @@ export const TIPOS = ['Entrada', 'Salida almuerzo', 'Vuelta almuerzo', 'Salida']
 export const FICHERO_PLANILLA_URL = 'https://docs.google.com/spreadsheets/d/1zZxRP_M42EivMfPWHJnQBXtvuwMymzA61CKKc5DOtC0/edit';
 // 04/12 (Felipe): entrada 8, salida 16, 10 min de tolerancia, 30 min de almuerzo (sin hora fija: cada uno sale cuando le toca)
 // y un mail con el resumen del día a Diego a las 16:30. Lo edita quien ve el Fichero (Felipe y Diego) y se guarda en la base.
-export const REGLAS_FICHERO = { entrada: '08:00', tolerancia: 10, salida: '16:00', almuerzo: 30, distancia: 500, mailActivo: true, mailHora: '16:30', mailPara: 'diegoraul@grupopoliplast.com.ar' };
+export const REGLAS_FICHERO = { entrada: '08:00', tolerancia: 10, salida: '16:00', almuerzo: 30, distancia: 500, mailActivo: true, mailHora: '16:30', mailPara: 'diegoraul@grupopoliplast.com.ar', mailFrecuencia: 'semanal' };
+// 9/12 (Diego: «que me lo mande a semana cerrada, todos los días es una locura»): de fábrica el mail es SEMANAL: sale el
+// primer día hábil de la semana desde esta hora con la semana anterior (lunes a domingo). «diaria» vuelve al de cada día.
+export const HORA_MAIL_SEMANAL = '08:30';
+export const FRECUENCIAS_MAIL = [['semanal', 'Una vez por semana (semana cerrada)'], ['diaria', 'Todos los días hábiles']];
 
 const sinAcento = (s = '') => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 const num = (v) => { if (v == null || v === '') return null; const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
@@ -148,6 +152,7 @@ export function reglasLimpias(raw = {}) {
   r.almuerzo = entero(x.almuerzo, 0, 180, r.almuerzo);
   r.distancia = entero(x.distancia, 50, 20000, r.distancia);
   if (typeof x.mailActivo === 'boolean') r.mailActivo = x.mailActivo;
+  if (x.mailFrecuencia === 'diaria' || x.mailFrecuencia === 'semanal') r.mailFrecuencia = x.mailFrecuencia;
   if (x.mailPara != null) {
     const lista = String(x.mailPara).split(/[,;\s]+/).map((m) => m.trim().toLowerCase()).filter((m) => MAIL.test(m));
     r.mailPara = [...new Set(lista)].slice(0, 10).join(', ');
@@ -309,10 +314,16 @@ function fechaCorta(fecha) { const [, m, d] = String(fecha).split('-'); return `
 /** Resumen de un mes (AAAA-MM) por persona: días, llegadas tarde, almuerzos largos, sin salida, salidas antes, horas extra y trabajadas.
  *  hoy: los días posteriores no cuentan y el de hoy no cuenta «sin salida» hasta cerrado. */
 export function resumenMes(filas = [], mes, reglas = REGLAS_FICHERO, { hoy = '9999-12-31', cerradoHoy = false } = {}) {
+  return resumenRango(filas, `${mes}-01`, `${mes}-31`, reglas, { hoy, cerradoHoy });
+}
+
+/** Lo mismo que resumenMes para cualquier rango de fechas (AAAA-MM-DD, inclusive). */
+export function resumenRango(filas = [], desde, hasta, reglas = REGLAS_FICHERO, { hoy = '9999-12-31', cerradoHoy = false } = {}) {
   const r = reglasLimpias(reglas);
   const personas = new Map();
   for (const f of filas) {
-    if (!String(f.fecha).startsWith(mes) || f.fecha > hoy) continue;
+    const fecha = String(f.fecha || '');
+    if (fecha < desde || fecha > hasta || fecha > hoy) continue;
     const p = personas.get(f.usuario_id) || { id: f.usuario_id, nombre: f.nombre || f.usuario_id, dias: new Map() };
     if (f.nombre) p.nombre = f.nombre;
     if (!p.dias.has(f.fecha)) p.dias.set(f.fecha, []);
@@ -334,6 +345,67 @@ export function resumenMes(filas = [], mes, reglas = REGLAS_FICHERO, { hoy = '99
     }
     return t;
   }).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+}
+
+const sumarDias = (fecha, n) => new Date(Date.parse(`${fecha}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
+/** 9/12: la semana anterior a `hoy` (lunes a domingo). */
+export function semanaAnterior(hoy) {
+  const lunes = sumarDias(lunesDe(hoy), -7);
+  return { desde: lunes, hasta: sumarDias(lunes, 6) };
+}
+
+/** 9/12 (Diego): reporte de una semana cerrada. habiles = días hábiles del rango (sin sábados, domingos, feriados ni días
+ *  cerrados). Por persona: días fichados, faltas (día hábil sin fichar y sin vacaciones/licencia/cumpleaños), llegadas
+ *  tarde, almuerzos largos, sin salida, salidas antes, horas extra y trabajadas. */
+export function reporteSemana(filas = [], desde, hasta, reglas = REGLAS_FICHERO, { habiles = [], rrhh = null } = {}) {
+  const r = reglasLimpias(reglas);
+  const resumen = resumenRango(filas, desde, hasta, r);
+  // Conocidos: quien fichó en la semana o en las 2 semanas anteriores.
+  const conocidos = personasDe(filas.filter((f) => f.fecha >= sumarDias(desde, -14) && f.fecha <= hasta));
+  const porId = new Map(resumen.map((p) => [p.id, p]));
+  const personas = [...conocidos.entries()].map(([id, nombre]) => {
+    const t = porId.get(id) || { id, nombre, dias: 0, tarde: 0, tardeMin: 0, olvidos: 0, almuerzoLargo: 0, sinSalida: 0, antes: 0, extraMin: 0, trabajado: 0, detalle: [] };
+    const fichados = new Set(t.detalle.map((d) => d.fecha));
+    const faltas = [];
+    const ausencias = [];
+    for (const dia of habiles) {
+      if (fichados.has(dia)) continue;
+      const a = rrhh ? rrhh.dia({ id, nombre: t.nombre || nombre }, dia) : { marca: '', fuera: false };
+      if (a.fuera) continue;
+      if (a.marca) ausencias.push({ fecha: dia, detalle: a.detalle }); else faltas.push(dia);
+    }
+    return { ...t, nombre: t.nombre || nombre, faltas, ausencias };
+  }).filter((p) => p.dias || p.faltas.length || p.ausencias.length)
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+  const conAvisos = personas.filter((p) => p.faltas.length || p.tarde || p.olvidos || p.almuerzoLargo || p.sinSalida || p.antes).length;
+  return { desde, hasta, reglas: r, habiles, personas, avisos: conAvisos };
+}
+
+/** Mail de la semana para Diego (texto plano). */
+export function mailSemana(reporte) {
+  const r = reporte.reglas;
+  const lineas = [];
+  lineas.push(`Fichero de la semana del ${fechaCorta(reporte.desde)} al ${fechaCorta(reporte.hasta)}`);
+  lineas.push(`Días hábiles: ${reporte.habiles.length}. Horario: ${r.entrada} a ${r.salida}, ${r.almuerzo} min de almuerzo, ${r.tolerancia} min de tolerancia.`);
+  lineas.push('');
+  if (!reporte.personas.length) lineas.push('Nadie fichó esta semana.');
+  for (const p of reporte.personas) {
+    const av = [];
+    if (p.faltas.length) av.push(`no fichó ${p.faltas.length} día${p.faltas.length === 1 ? '' : 's'} (${p.faltas.map(fechaCorta).join(', ')})`);
+    if (p.tarde) av.push(`llegó tarde ${p.tarde} ${p.tarde === 1 ? 'vez' : 'veces'} (${p.tardeMin} min en total)`);
+    if (p.olvidos) av.push(`se olvidó de marcar la entrada ${p.olvidos} ${p.olvidos === 1 ? 'vez' : 'veces'}`);
+    if (p.almuerzoLargo) av.push(`almuerzo largo ${p.almuerzoLargo} ${p.almuerzoLargo === 1 ? 'vez' : 'veces'}`);
+    if (p.antes) av.push(`se fue antes ${p.antes} ${p.antes === 1 ? 'vez' : 'veces'}`);
+    if (p.sinSalida) av.push(`no marcó la salida ${p.sinSalida} ${p.sinSalida === 1 ? 'vez' : 'veces'}`);
+    if (p.extraMin) av.push(`hora extra: ${textoHoras(p.extraMin)}`);
+    const aus = p.ausencias.length ? ` · ${p.ausencias.length} día${p.ausencias.length === 1 ? '' : 's'} de vacaciones/licencia/día libre` : '';
+    lineas.push(`- ${p.nombre}: ${p.dias} día${p.dias === 1 ? '' : 's'} fichados, ${textoHoras(p.trabajado)} trabajadas${aus}.${av.length ? ` OJO: ${av.join('; ')}.` : ' Todo en orden.'}`);
+  }
+  lineas.push('');
+  lineas.push('Detalle día por día: Poliplast App → RRHH → Fichero → Calendario del mes.');
+  const sub = reporte.avisos ? ` · ${reporte.avisos} con avisos` : ' · todo en orden';
+  return { subject: `Fichero semana ${fechaCorta(reporte.desde)} al ${fechaCorta(reporte.hasta)}${sub}`, body: lineas.join('\n') };
 }
 
 /** 7/12 (Felipe: «todo lo que sea riesgo, hacelo»): la misma persona registrada dos veces en el fichero (dos usuarios con

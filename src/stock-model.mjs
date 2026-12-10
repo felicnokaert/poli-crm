@@ -15,6 +15,9 @@ export function stamp(fecha = '', hora = '') {
 
 const num = (value) => (value === '' || value == null || !Number.isFinite(Number(value)) ? null : Number(value));
 const KG_UNITS = /^(kilo|kg|kilos)$/i;
+// 10/12 (Felipe: «¿está en kg? ¿baldes? cae de maduro que no»): solo se pasa a kilos lo que se vende a granel (tambor,
+// bidón, IBC). Un balde, una caja o una tira con capacidad (balde 20 L) se muestra en unidades, no «120 kg».
+const GRANEL_UNITS = /tambor|bid[oó]n|\bibc\b/i;
 
 // logs: [{ key, value: [renglones] }] → último conteo por depósito y SKU.
 export function latestCounts(logs = []) {
@@ -29,7 +32,7 @@ export function latestCounts(logs = []) {
       const cap = num(row.cap);
       const cant = Number(row.cant) || 0;
       // Kilos: si la unidad ya es kilo, la cantidad; si es un envase con capacidad (tambor 220), cantidad × capacidad.
-      const kg = KG_UNITS.test(String(row.unidad || '')) ? cant : cap ? cant * cap : null;
+      const kg = KG_UNITS.test(String(row.unidad || '')) ? cant : cap && GRANEL_UNITS.test(String(row.unidad || '')) ? cant * cap : null;
       latest.set(key, { sku: row.sku, name: row.nombre || row.sku, depId: row.depId, depot: row.depNombre || row.depId, category: row.catNombre || '', unit: row.unidad || '', cap, count: cant, kg, at, by: row.contador || '' });
     }
   }
@@ -143,6 +146,20 @@ export function countInfo(cell, now = Date.now()) {
 // «Para ajustar» (Diego 27/11): diferencias entre lo contado y Contabilium en cada depósito, en la unidad de Contabilium
 // (lo contado × lo que trae cada bulto/tambor/tira; si se contó en kilos, los kilos), más los negativos de Contabilium.
 // Tolerancia: 1 unidad o el 2 %. Devuelve la lista y cuánto coincide, para que Diego cargue el ajuste en Contabilium.
+/** 10/12 (Felipe: «baldes en kg, cae de maduro que no»): lo contado en la unidad de Contabilium. Kilos y granel en kg;
+ * una tira de 20 baldes o una caja de 12 se pasa a unidades (8 tiras = 160 baldes), así se compara directo. */
+export function shownCount(cell) {
+  if (!cell) return null;
+  const cap = Number(cell.cap) || 0;
+  const unit = String(cell.unit || '').toLowerCase();
+  const name = String(cell.name || '').toLowerCase();
+  if (cap > 1 && !KG_UNITS.test(unit)) {
+    const label = /rollo/.test(unit) ? (/m2|m²/.test(name) ? 'm²' : 'm') : 'u.';
+    return { value: (Number(cell.count) || 0) * cap, label, detail: `${(Number(cell.count) || 0).toLocaleString('es-AR')} ${unit} de ${cap.toLocaleString('es-AR')}` };
+  }
+  return { value: Number(cell.count) || 0, label: unit === 'unidad' ? 'u.' : unit, detail: '' };
+}
+
 export function countedUnits(cell) {
   if (!cell) return null;
   if (KG_UNITS.test(String(cell.unit || ''))) return Number(cell.count) || 0;

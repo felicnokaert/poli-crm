@@ -10,7 +10,7 @@ import { readPages } from "./read-pages.mjs";
 import { useFeriados } from "./rrhh-data.js";
 import { MESES as MESES_CAL, diasDelMes, moverMes } from "./rrhh-calendario.mjs";
 import { DATA_SECTION_KEY } from "./IntegrationsStatus.jsx";
-import { FICHERO_PLANILLA_URL, REGLAS_FICHERO, avisosTexto, contextoRrhh, duplicadosFichero, usuariosCompartidos, lugarTexto, reglasLimpias, reporteDia, resumenMes, tableroFichero, textoHoras } from "./fichero.mjs";
+import { FICHERO_PLANILLA_URL, FRECUENCIAS_MAIL, HORA_MAIL_SEMANAL, REGLAS_FICHERO, avisosTexto, contextoRrhh, duplicadosFichero, usuariosCompartidos, lugarTexto, reglasLimpias, reporteDia, resumenMes, tableroFichero, textoHoras } from "./fichero.mjs";
 
 const ESTADO = { adentro: ["Adentro", "ok"], almuerzo: ["Almuerzo", "warn"], "se-fue": ["Se fue", ""], "sin-fichar": ["Sin fichar hoy", "muted"] };
 const fechaCorta = (f) => { const [, m, d] = String(f).split("-"); return `${d}/${m}`; };
@@ -218,12 +218,16 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null, esAdmi
           <label>Almuerzo (min) <input type="number" min="0" max="180" value={editar.almuerzo} onChange={(e) => cambiarRegla("almuerzo", Number(e.target.value) || 0)} /></label>
           <label>Tolerancia (min) <input type="number" min="0" max="60" value={editar.tolerancia} onChange={(e) => cambiarRegla("tolerancia", Number(e.target.value) || 0)} /></label>
           <label>«En el depósito» hasta (m) <input type="number" min="50" step="50" value={editar.distancia} onChange={(e) => cambiarRegla("distancia", Number(e.target.value) || 500)} /></label>
-          <label>Hora del mail <input type="time" value={editar.mailHora} onChange={(e) => cambiarRegla("mailHora", e.target.value)} /></label>
+          {/* 9/12 (Diego): de fábrica, una vez por semana con la semana cerrada. */}
+          <label>Cada cuánto sale el mail <select value={editar.mailFrecuencia || "semanal"} onChange={(e) => cambiarRegla("mailFrecuencia", e.target.value)}>{FRECUENCIAS_MAIL.map(([id, texto]) => <option key={id} value={id}>{texto}</option>)}</select></label>
+          {(editar.mailFrecuencia || "semanal") === "diaria"
+            ? <label>Hora del mail <input type="time" value={editar.mailHora} onChange={(e) => cambiarRegla("mailHora", e.target.value)} /></label>
+            : <p className="muted small">Sale el primer día hábil de cada semana desde las {HORA_MAIL_SEMANAL}, con la semana anterior: días fichados, faltas, llegadas tarde, almuerzos largos y horas extra de cada uno.</p>}
           {/* 05/12 (testeo): a quién va y si sale se elige en UN solo lugar: «Avisos por mail». Acá queda solo la hora. */}
           <MailDestino estado={estado} reglas={reglas} esAdmin={esAdmin} onNavigate={onNavigate} />
           <div className="fichero-botones">
             <button type="button" className="primary" onClick={guardarReglas} disabled={!borrador || guardando === "guardando"}>{guardando === "guardando" ? "Guardando…" : "Guardar"}</button>
-            <button type="button" className="secondary" onClick={mailPrueba} disabled={guardando === "mandando" || demo}>{guardando === "mandando" ? "Mandando…" : "Mandarme el mail de hoy (prueba)"}</button>
+            <button type="button" className="secondary" onClick={mailPrueba} disabled={guardando === "mandando" || demo}>{guardando === "mandando" ? "Mandando…" : (editar.mailFrecuencia || "semanal") === "diaria" ? "Mandarme el mail de hoy (prueba)" : "Mandarme el mail de la semana pasada (prueba)"}</button>
           </div>
           {guardando && guardando !== "guardando" && guardando !== "mandando" ? <p className="muted small" role="status">{guardando}</p> : null}
           {estado?.mail?.dia ? <p className="muted small">Último mail: {fechaCorta(estado.mail.dia)}{estado.mail.ok ? ` a ${estado.mail.para}` : ` · no salió: ${estado.mail.error}`}.</p> : null}

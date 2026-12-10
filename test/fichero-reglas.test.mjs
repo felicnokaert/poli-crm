@@ -116,7 +116,7 @@ test('entrada marcada al salir a almorzar = se olvidó a la mañana (no cuenta c
   assert.match(avisosTexto(p.detalle[0]).join(), /recién a las 14:07/);
 });
 
-test('9/12 (Diego): de fábrica el mail es semanal, sale el lunes 08:30 con la semana cerrada y una sola vez', async () => {
+test('10/12 (Felipe): de fábrica el mail es semanal, sale el viernes 16:30 con esa semana (lunes a viernes) y una sola vez', async () => {
   assert.equal(reglasLimpias({}).mailFrecuencia, 'semanal');
   assert.deepEqual(semanaAnterior('2026-12-07'), { desde: '2026-11-30', hasta: '2026-12-06' });
   const enviados = []; const status = {};
@@ -136,12 +136,18 @@ test('9/12 (Diego): de fábrica el mail es semanal, sale el lunes 08:30 con la s
   };
   const calendar = fixedCalendar({ '2026-11-29': 'domingo', '2026-12-05': 'sábado', '2026-12-06': 'domingo' });
   const env = { GOOGLE_CLIENT_ID: 'c', GOOGLE_CLIENT_SECRET: 's' };
-  assert.equal((await reporteSiToca(env, http, store, Date.parse('2026-12-07T11:00:00Z'), { calendar })).skipped, 'todavía no');
-  const r = await reporteSiToca(env, http, store, Date.parse('2026-12-07T11:31:00Z'), { calendar });
+  assert.equal((await reporteSiToca(env, http, store, Date.parse('2026-12-03T19:40:00Z'), { calendar })).skipped, 'sale el último día hábil de la semana', 'jueves no');
+  assert.equal((await reporteSiToca(env, http, store, Date.parse('2026-12-04T19:00:00Z'), { calendar })).skipped, 'todavía no', 'viernes 16:00 todavía no');
+  const r = await reporteSiToca(env, http, store, Date.parse('2026-12-04T19:31:00Z'), { calendar });
   assert.equal(r.ok, true, JSON.stringify(r));
-  assert.match(r.subject, /semana 30\/11 al 06\/12/);
-  assert.equal((await reporteSiToca(env, http, store, Date.parse('2026-12-08T11:31:00Z'), { calendar })).skipped, 'ya salió la de esta semana');
+  assert.match(r.subject, /semana 30\/11 al 04\/12/);
+  assert.equal((await reporteSiToca(env, http, store, Date.parse('2026-12-04T20:31:00Z'), { calendar })).skipped, 'ya salió la de esta semana');
   assert.equal(enviados.length, 1);
+  // viernes feriado: sale el jueves
+  const conFeriado = fixedCalendar({ '2026-12-11': 'feriado', '2026-12-12': 'sábado', '2026-12-13': 'domingo' });
+  const r2 = await reporteSiToca(env, http, store, Date.parse('2026-12-10T19:31:00Z'), { calendar: conFeriado });
+  assert.equal(r2.ok, true, JSON.stringify(r2));
+  assert.match(r2.subject, /semana 07\/12 al 11\/12/);
 });
 
 test('reporte de la semana: faltas solo en días hábiles y sin contar vacaciones', () => {

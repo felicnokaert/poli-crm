@@ -12,8 +12,10 @@ export const FICHERO_PLANILLA_URL = 'https://docs.google.com/spreadsheets/d/1zZx
 // y un mail con el resumen del día a Diego a las 16:30. Lo edita quien ve el Fichero (Felipe y Diego) y se guarda en la base.
 export const REGLAS_FICHERO = { entrada: '08:00', tolerancia: 10, salida: '16:00', almuerzo: 30, distancia: 500, mailActivo: true, mailHora: '16:30', mailPara: 'diegoraul@grupopoliplast.com.ar', mailFrecuencia: 'semanal' };
 // 9/12 (Diego: «que me lo mande a semana cerrada, todos los días es una locura»): de fábrica el mail es SEMANAL: sale el
-// primer día hábil de la semana desde esta hora con la semana anterior (lunes a domingo). «diaria» vuelve al de cada día.
-export const HORA_MAIL_SEMANAL = '08:30';
+// (antes: primer día hábil, semana anterior) — ver abajo. «diaria» vuelve al de cada día.
+// 10/12 (Felipe): el semanal sale el VIERNES al terminar el día (16:30) con la semana que termina (lunes a viernes);
+// si el viernes no es hábil, el último día hábil de esa semana.
+export const HORA_MAIL_SEMANAL = '16:30';
 export const FRECUENCIAS_MAIL = [['semanal', 'Una vez por semana (semana cerrada)'], ['diaria', 'Todos los días hábiles']];
 
 const sinAcento = (s = '') => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
@@ -348,6 +350,19 @@ export function resumenRango(filas = [], desde, hasta, reglas = REGLAS_FICHERO, 
 }
 
 const sumarDias = (fecha, n) => new Date(Date.parse(`${fecha}T12:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+
+/** 10/12: la semana de `hoy`, lunes a viernes (el semanal del viernes). */
+export function semanaActual(hoy) {
+  const lunes = lunesDe(hoy);
+  return { desde: lunes, hasta: sumarDias(lunes, 4) };
+}
+/** 10/12: ¿`hoy` es el último día hábil de su semana (hasta el viernes)? motivo(dia) = '' si es hábil. */
+export async function ultimoHabilDeLaSemana(hoy, motivo) {
+  const viernes = sumarDias(lunesDe(hoy), 4);
+  if (hoy > viernes) return false;
+  for (let d = sumarDias(hoy, 1); d <= viernes; d = sumarDias(d, 1)) if (!(await motivo(d))) return false;
+  return true;
+}
 
 /** 9/12: la semana anterior a `hoy` (lunes a domingo). */
 export function semanaAnterior(hoy) {

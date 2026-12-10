@@ -137,7 +137,7 @@ test('la tarjeta de un aviso muestra interruptor, chips con nombre y para sumar 
   const alert = alertsView({ fichero: { activo: true, para: ['diegoraul@grupopoliplast.com.ar'], por: 'felipe@grupopoliplast.com.ar', at: '2026-12-05T12:00:00Z' } }).find((item) => item.id === 'fichero');
   const team = [{ email: 'diegoraul@grupopoliplast.com.ar', name: 'Diego' }, { email: 'juan@grupopoliplast.com.ar', name: 'Juan' }];
   const html = renderToStaticMarkup(createElement(AlertRow, { alert, team, busy: false, onSave() {}, onReset() {} }));
-  for (const text of ['Reporte diario del Fichero', 'Prendido', 'Diego · diegoraul@', 'Juan (juan@grupopoliplast.com.ar)', 'Volver a lo de siempre', 'Cambiado por felipe']) assert.ok(html.includes(text), text);
+  for (const text of ['Reporte semanal del Fichero', 'Prendido', 'Diego · diegoraul@', 'Juan (juan@grupopoliplast.com.ar)', 'Volver a lo de siempre', 'Cambiado por felipe']) assert.ok(html.includes(text), text);
   assert.ok(!html.includes('Diego (diegoraul@'), 'quien ya está no se ofrece de nuevo');
   assert.match(renderToStaticMarkup(createElement(MailAlerts, { supabase: null })), /Avisos por mail/);
 });

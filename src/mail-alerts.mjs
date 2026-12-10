@@ -12,7 +12,7 @@ export const REGLA_DIAS_HABILES = 'No sale nada sábados, domingos ni feriados; 
 
 // para = destinatarios de siempre (los que se usan si nadie cambió nada); env = variable de Vercel que los reemplazaba.
 export const MAIL_ALERTS = [
-  { id: 'fichero', name: 'Reporte diario del Fichero', description: 'Quién llegó tarde, almuerzos largos y lo que falta marcar. Lunes a viernes hábiles a la hora del reporte (RRHH → Fichero).', para: ['diegoraul@grupopoliplast.com.ar'], activo: true },
+  { id: 'fichero', name: 'Reporte semanal del Fichero', description: 'Quién llegó tarde, faltas, almuerzos largos, lo que falta marcar y horas extra de la semana. El viernes a las 16:30 (o el último día hábil de la semana), con esa semana de lunes a viernes (RRHH → Fichero).', para: ['diegoraul@grupopoliplast.com.ar'], activo: true },
   { id: 'logistica', name: 'Logística (cortes, reportes y alertas)', description: 'Cortes de 8/10/12, reporte diario, resúmenes y avisos de cambios que manda la app de conteo.', para: ['diegoraul@grupopoliplast.com.ar'], env: 'LOGISTICA_MAIL_PARA', activo: true },
   { id: 'devoluciones', name: 'Devoluciones para revisar', description: 'Devoluciones de Mercado Libre que Logística marcó «revisar».', para: ['yuliani@grupopoliplast.com.ar', 'brenda@grupopoliplast.com.ar'], env: 'DEVOLUCIONES_AVISO_TO', activo: true },
   { id: 'shopify-pedidos', name: 'Pedido nuevo de Shopify', description: 'Un mail por cada pedido que entra a la tienda (si entra un sábado, domingo o feriado, sale el próximo día hábil a las 8).', para: ['brenda@grupopoliplast.com.ar', 'info@grupopoliplast.com.ar'], env: 'SHOPIFY_AVISO_TO', activo: true },

@@ -17,6 +17,9 @@ async function callApi(session, body) {
 }
 
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString("es-AR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "nunca");
+// 10/12 (Felipe vio «1/12» en las 6 cuentas): last_sync_at es solo el «Actualizar todo» a mano; la actualización diaria
+// sola guarda last_refresh_at. Se muestra la más nueva de las dos.
+const lastUpdate = (account = {}) => [account.last_sync_at, account.last_refresh_at].filter(Boolean).sort((a, b) => Date.parse(b) - Date.parse(a))[0] || null;
 
 export function MercadoLibreSync({ supabase, session }) {
   const [accounts, setAccounts] = useState(null);
@@ -198,12 +201,12 @@ export function MercadoLibreSync({ supabase, session }) {
       {accounts && accounts.length === 0 && !error && <p className="muted">Todavía no hay cuentas conectadas.</p>}
       {accounts && accounts.length > 0 && (
         <div className="table-scroll"><table className="sales-history-table">
-          <thead><tr><th>Cuenta</th><th>Última actualización</th><th /></tr></thead>
+          <thead><tr><th>Cuenta</th><th>Última actualización (sola o a mano)</th><th /></tr></thead>
           <tbody>
             {accounts.map((account) => (
               <tr key={account.seller_id}>
                 <td><strong>{account.nickname || account.seller_id}</strong></td>
-                <td>{fmt(account.last_sync_at)}</td>
+                <td>{fmt(lastUpdate(account))}</td>
                 <td className="ml-sync-actions">
                   <button type="button" className="secondary" disabled={Boolean(busy)} onClick={() => sync(account)}><RefreshCw size={14} /> {busy === account.seller_id ? "Actualizando…" : "Actualizar todo"}</button>
                 </td>

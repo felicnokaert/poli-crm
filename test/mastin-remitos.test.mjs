@@ -41,11 +41,30 @@ test('Abigail solo cambia estado, fecha y nota', () => {
   const id = '11111111-2222-4333-8444-555555555555';
   assert.ok(limpiarCambio({ id, estado: 'borrado' }).error);
   assert.ok(limpiarCambio({ id, estado: 'sale' }).error, 'sale pide el día');
-  const ok = limpiarCambio({ id, estado: 'sale', fecha_estimada: '2026-12-09', nota: 'con TNG', cliente: 'otro', archivado: true });
+  const ok = limpiarCambio({ id, estado: 'sale', fecha_estimada: '2026-12-09', nota: 'con TNG', cliente: 'otro', archivado: true }, '2026-12-09');
+  assert.ok(limpiarCambio({ id, estado: 'sale', fecha_estimada: '2026-12-08' }, '2026-12-09').error, 'no antes de hoy');
   assert.deepEqual(Object.keys(ok.cambios).sort(), ['estado', 'fecha_estimada', 'mastin_at', 'nota_mastin', 'updated_at']);
   const visto = paraMastin({ id, cliente: 'X', estado: 'salio', created_by: 'secreto', pdf_path: 'a/b.pdf' });
   assert.equal('created_by' in visto, false);
   assert.equal('pdf_path' in visto, false);
+});
+
+test('«No sale» se guarda como pendiente con la nota marcada y vuelve como no-sale', () => {
+  const id = '11111111-2222-4333-8444-555555555555';
+  const { cambios } = limpiarCambio({ id, estado: 'no-sale', fecha_estimada: '2026-12-20', nota: 'falta iso' }, '2026-12-10');
+  assert.equal(cambios.estado, 'pendiente');
+  assert.equal(cambios.fecha_estimada, null);
+  assert.equal(cambios.nota_mastin, 'NO SALE · falta iso');
+  const visto = paraMastin({ id, estado: 'pendiente', nota_mastin: cambios.nota_mastin });
+  assert.equal(visto.estado, 'no-sale');
+  assert.equal(visto.nota, 'falta iso');
+});
+
+test('entrega del remito: retira, expreso o a confirmar', () => {
+  assert.equal(paraMastin({ transporte: 'Retira el cliente' }).entrega.tipo, 'retira');
+  assert.equal(paraMastin({ transporte: 'TNG' }).entrega.texto, 'Expreso TNG');
+  assert.equal(paraMastin({ transporte: '' }, null, { entrega: 'expreso', expreso: 'Cruz del Sur' }).entrega.texto, 'Expreso Cruz del Sur');
+  assert.equal(paraMastin({}).entrega.tipo, 'confirmar');
 });
 
 test('sin clave válida el link no devuelve nada', async () => {

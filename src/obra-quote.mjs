@@ -8,7 +8,7 @@ import { kryptonQuote } from './assistant-krypton.mjs';
 import { sprayQuote, SUBSTRATES } from './assistant-spray.mjs';
 import { pickRow, usd, ars } from './quote-model.mjs';
 import { DEFAULT_CONFIG, computeRecipe, estimatedHours, presetById, promiseDate, dmy, FRIO } from './produccion.mjs';
-import { carrozadoPrecio, espumaVolumen, mergeObraPrecios } from './obra-precios.mjs';
+import { carrozadoPrecio, espumaPrecioM2, espumaVolumen, mergeObraPrecios } from './obra-precios.mjs';
 
 export const OBRA_TYPES = [
   ['poliurea', 'Obra de poliurea (Krypton)'],
@@ -116,7 +116,8 @@ export function obraMaterials(tipo, input = {}, { config = DEFAULT_CONFIG, costs
       const cantidad = porVolumen ? espumaVolumen(input) : num(input.m2);
       if (!(cantidad > 0)) return { materials, horas: 0, resumen, warnings: [porVolumen ? 'Cargá los m³, o los m² y el espesor en mm.' : 'Cargá los m² de la obra.'], plan: null, servicio: true };
       const unidad = porVolumen ? 'm³' : 'm²';
-      const precio = num(input.precioServicio) > 0 ? num(input.precioServicio) : (porVolumen ? precios.espumaPrecioM3 : precios.espumaPrecioM2);
+      const tramo = porVolumen ? null : espumaPrecioM2(cantidad, precios);
+      const precio = num(input.precioServicio) > 0 ? num(input.precioServicio) : (porVolumen ? precios.espumaPrecioM3 : tramo.precio);
       const lines = [];
       const line = (kind, patch) => lines.push(newLine(kind, { margen: false, iva: 0.21, currency: 'USD', ...patch }));
       line('servicio', { name: 'Trabajo de espuma de poliuretano proyectada', unit: unidad, quantity: round(cantidad, 3), base: precio, baseSource: precio > 0 ? 'tarifa' : 'sin precio' });
@@ -129,6 +130,10 @@ export function obraMaterials(tipo, input = {}, { config = DEFAULT_CONFIG, costs
       line('traslado', { name: 'Traslado y viáticos', unit: 'viaje', quantity: 1, base: num(input.trasladoMonto), currency: input.trasladoMoneda === 'USD' ? 'USD' : 'ARS', baseSource: num(input.trasladoMonto) > 0 ? 'a mano' : 'sin precio' });
       if (!(precio > 0)) warnings.push(`Cargá el precio por ${unidad}.`);
       resumen.push(`${fmt(cantidad, 3)} ${unidad} × USD ${fmt(precio, 2)} sin IVA${desarrollo > 0 ? ` + ${fmt(desarrollo * 100, 0)} % de desarrollo` : ''}. No muestra consumos de material.`);
+      if (!porVolumen && !(num(input.precioServicio) > 0)) {
+        resumen.push(`Precio por m² para ${fmt(precios.espumaEspesorBaseMm, 0)} mm de espesor${tramo.mayor ? ` (más de ${fmt(tramo.umbral, 0)} m²: USD ${fmt(tramo.precio, 2)})` : ''}.`);
+        if (!(tramo.umbral > 0)) warnings.push(`Desde cuántos m² baja a USD ${fmt(precios.espumaPrecioM2Mayor, 2)} + IVA: a confirmar (se carga en Producción → Políticas y ajustes).`);
+      }
       if (input.trifasica !== 'no' && input.trifasica !== 'si') warnings.push('¿El lugar tiene trifásica? Si no tiene, va el grupo electrógeno.');
       return { materials: lines, horas: 0, resumen, warnings, plan: null, servicio: true };
     }

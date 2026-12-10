@@ -76,3 +76,18 @@ test('precios de obra: lo guardado se mezcla con los de fábrica', () => {
   assert.equal(merged.puertaGalvanizado, 770);
   assert.equal(mergeConfig(null).obra.espumaPrecioM2, 13);
 });
+
+test('espuma por m²: USD 13 en 25 mm; con umbral cargado, más m² = USD 12', async () => {
+  const { espumaPrecioM2, mergeObraPrecios } = await import('../src/obra-precios.mjs');
+  const base = mergeObraPrecios(null);
+  assert.equal(base.espumaEspesorBaseMm, 25);
+  assert.equal(espumaPrecioM2(500, base).precio, 13); // sin umbral no baja
+  const conUmbral = mergeObraPrecios({ espumaUmbralM2: 300 });
+  assert.equal(espumaPrecioM2(300, conUmbral).precio, 13);
+  assert.equal(espumaPrecioM2(301, conUmbral).precio, 12);
+  const config = mergeConfig({ obra: { espumaUmbralM2: 300 } });
+  const calc = obraMaterials('espuma', { m2: 400, trifasica: 'si' }, { config });
+  assert.equal(obraLines(calc)[0].base, 12);
+  const sinUmbral = obraMaterials('espuma', { m2: 400, trifasica: 'si' }, { config: DEFAULT_CONFIG });
+  assert.ok(sinUmbral.warnings.some((text) => /a confirmar/.test(text)));
+});

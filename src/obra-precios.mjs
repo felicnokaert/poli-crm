@@ -40,7 +40,10 @@ export const OBRA_PRECIOS = {
   puertaInoxidable: 1200,
   congeladoAdicional: 0, // otro adicional opcional; 0 = no va (lo que se cobra es la puerta hermética)
   cajaPrecioM2: 0, // para cajas fuera de la lista: USD por m² de caja (final con IVA). 0 = usar la regla de tres por largo
-  espumaPrecioM2: 13, // USD por m² cobrado (sin IVA)
+  espumaPrecioM2: 13, // USD por m² cobrado (sin IVA), en 25 mm de espesor (Felipe 10/12)
+  espumaPrecioM2Mayor: 12, // USD por m² (sin IVA) cuando la obra pasa los m² de espumaUmbralM2
+  espumaUmbralM2: 0, // desde cuántos m² baja al precio mayor. 0 = a confirmar con Felipe (no baja)
+  espumaEspesorBaseMm: 25, // el precio por m² es para este espesor
   espumaPrecioM3: 0, // USD por m³ (sin IVA). 0 = a cargar
   grupoElectrogeno: 0, // monto por obra (sin IVA). 0 = a cargar
   grupoMoneda: 'USD',
@@ -58,7 +61,7 @@ export function mergeObraPrecios(saved) {
   const base = structuredClone(OBRA_PRECIOS);
   if (!isObject(saved)) return base;
   const out = { ...base };
-  for (const key of ['puertaGalvanizado', 'puertaInoxidable', 'congeladoAdicional', 'cajaPrecioM2', 'espumaPrecioM2', 'espumaPrecioM3', 'grupoElectrogeno']) {
+  for (const key of ['puertaGalvanizado', 'puertaInoxidable', 'congeladoAdicional', 'cajaPrecioM2', 'espumaPrecioM2', 'espumaPrecioM2Mayor', 'espumaUmbralM2', 'espumaEspesorBaseMm', 'espumaPrecioM3', 'grupoElectrogeno']) {
     if (saved[key] !== undefined && saved[key] !== '' && num(saved[key]) >= 0) out[key] = num(saved[key]);
   }
   if (saved.grupoMoneda === 'ARS' || saved.grupoMoneda === 'USD') out.grupoMoneda = saved.grupoMoneda;
@@ -118,4 +121,13 @@ export function espumaVolumen(input = {}) {
   const m2 = num(input.m2);
   const mm = num(input.espesorMm);
   return m2 > 0 && mm > 0 ? round(m2 * mm / 1000, 3) : 0;
+}
+
+/** Precio por m² de la aplicación de espuma (10/12, Felipe): USD 13 + IVA en 25 mm; si la obra supera el umbral de m²,
+ * USD 12 + IVA. Sin umbral cargado (0) no baja. */
+export function espumaPrecioM2(m2, precios = OBRA_PRECIOS) {
+  const umbral = num(precios.espumaUmbralM2);
+  const mayor = num(precios.espumaPrecioM2Mayor);
+  if (umbral > 0 && mayor > 0 && num(m2) > umbral) return { precio: mayor, mayor: true, umbral };
+  return { precio: num(precios.espumaPrecioM2), mayor: false, umbral };
 }

@@ -86,7 +86,7 @@ export function Empty({ icono: Icono, titulo, children }: { icono: LucideIcon; t
   )
 }
 
-export function Modal({ titulo, subtitulo, onClose, children, pie, enfocarCampo = true, clase }: {
+export function Modal({ titulo, subtitulo, onClose, children, pie, enfocarCampo = true, clase, cerrarAfuera = true }: {
   titulo: string
   /** Clase extra del cuadro (p. ej. «modal-ancho» para tablas). */
   clase?: string
@@ -96,19 +96,28 @@ export function Modal({ titulo, subtitulo, onClose, children, pie, enfocarCampo 
   pie?: ReactNode
   /** false: no pone el cursor en el primer campo (en el celular abría el teclado o el calendario sin pedirlo). */
   enfocarCampo?: boolean
+  /** false: tocar fuera del cuadro no lo cierra (la firma: en el celular un roce del dedo en el borde la cerraba). */
+  cerrarAfuera?: boolean
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  // onClose suele venir como función nueva en cada dibujo: se guarda aparte para que el foco se ponga UNA vez, al abrir.
+  // (10/12, Braian en Android: cada refresco de datos volvía a poner el foco y le cerraba el teclado mientras escribía el DNI.)
+  const cerrar = useRef(onClose)
+  cerrar.current = onClose
   useEffect(() => {
-    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') cerrar.current() }
     window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [])
+  useEffect(() => {
     const previo = document.activeElement as HTMLElement | null
     if (enfocarCampo) ref.current?.querySelector<HTMLElement>('input, select, textarea, button.opcion')?.focus()
     else ref.current?.focus()
-    return () => { window.removeEventListener('keydown', tecla); previo?.focus?.() }
-  }, [onClose, enfocarCampo])
+    return () => { previo?.focus?.() }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   // Se dibuja directo en <body>: dentro de la página, una animación con transform la dejaba fuera de la pantalla en el celular.
   return createPortal(
-    <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+    <div className="overlay" onMouseDown={(e) => { if (cerrarAfuera && e.target === e.currentTarget) onClose() }}>
       <div className={clase ? `modal ${clase}` : 'modal'} role="dialog" aria-modal="true" aria-label={titulo} ref={ref} tabIndex={-1}>
         <div className="modal-head">
           <div style={{ flex: 1 }}>

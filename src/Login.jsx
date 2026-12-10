@@ -29,6 +29,8 @@ export function LoginScreen() {
   const [mode, setMode] = useState("signin"); // 'signin' | 'signup' | 'magic' | 'reset'
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  // 10/12 (Felipe): al crear la cuenta se escribe dos veces, así un error de tipeo se ve antes y no después.
+  const [passwordConfirm, setPasswordConfirm] = useState("");
   const [fullName, setFullName] = useState("");
   const [message, setMessageText] = useState("");
   const [messageIsError, setMessageIsError] = useState(false);
@@ -37,7 +39,7 @@ export function LoginScreen() {
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  const go = (next) => { setMode(next); setMessage(""); setShowPassword(false); };
+  const go = (next) => { setMode(next); setMessage(""); setShowPassword(false); setPasswordConfirm(""); };
 
   async function submitPassword(event) {
     event.preventDefault();
@@ -45,8 +47,8 @@ export function LoginScreen() {
       setMessage(`Las cuentas nuevas se crean con un correo ${SIGNUP_DOMAIN}.`, true);
       return;
     }
-    if (mode === "signup" && passwordProblem(password)) {
-      setMessage(passwordProblem(password), true);
+    if (mode === "signup" && passwordProblem(password, passwordConfirm)) {
+      setMessage(passwordProblem(password, passwordConfirm), true);
       return;
     }
     setBusy(true);
@@ -146,6 +148,23 @@ export function LoginScreen() {
                   {showPassword ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
                 </button>
               </div>
+            </div>
+          )}
+          {mode === "signup" && (
+            <div className="login-field">
+              <label htmlFor="login-password-confirm">Repetí la contraseña</label>
+              <input
+                id="login-password-confirm"
+                type={showPassword ? "text" : "password"}
+                required
+                minLength={MIN_PASSWORD}
+                autoComplete="new-password"
+                value={passwordConfirm}
+                onChange={(event) => setPasswordConfirm(event.target.value)}
+                placeholder="La misma de arriba"
+                aria-invalid={Boolean(passwordConfirm) && passwordConfirm !== password}
+              />
+              {Boolean(passwordConfirm) && passwordConfirm !== password && <p className="form-error" role="alert">No coinciden: revisá las dos.</p>}
             </div>
           )}
           <button className="primary login-submit" type="submit" disabled={busy}>{submitLabel}</button>

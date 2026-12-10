@@ -16,7 +16,7 @@ export function MesaMorningBrief({ brief, compact = false, onOpen }) {
   const empty = !prioridades.length && !sinResolver.length;
   return (
     <div className="content-stack mesa-morning">
-      {empty && <p className="agent-empty">Todavía no hay acta del CEO. Se arma sola a las 20:50 (lunes a sábado).</p>}
+      {empty && <p className="agent-empty">Todavía no hay acta del CEO. Se arma sola a las 8:50 y te llega por mail.</p>}
       {prioridades.length > 0 && (
         <div>
           <h4>Las {prioridades.length} prioridades de hoy{dia ? ` (acta del ${shortDay(dia)})` : ""}</h4>

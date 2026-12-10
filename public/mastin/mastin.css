@@ -68,3 +68,12 @@ table.control td.dif { color: #fff; background: var(--err); font-weight: 700; }
 .radios label { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
 .radios input { min-height: 0; width: 20px; height: 20px; }
 .bloque label small { font-weight: 400; }
+/* 10/12 Pedidos por salir (Abigail) */
+.entrega { margin: 6px 0; font-weight: 700; font-size: 1.02rem; }
+.entrega-retira { color: var(--ok); }
+.entrega-confirmar { color: #b45309; }
+@media (prefers-color-scheme: dark) { .entrega-confirmar { color: #fcd34d; } }
+.chip { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .85rem; font-weight: 600; background: var(--soft); border: 1px solid var(--line); }
+.chip-sale, .chip-salio { color: var(--ok); }
+.chip-no-sale { color: var(--err); }
+.fila label[hidden] { display: none; }

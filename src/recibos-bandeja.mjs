@@ -82,6 +82,19 @@ export async function tcDelDia(db, fecha) {
   return { fecha: data[0].fecha, venta: Number(data[0].venta) || null };
 }
 
+// 10/12 (Felipe: «lo cargado a mano como USD, ¿qué te parece?»): al cargar en dólares se ve a cuánto da en pesos con el
+// BNA billete del día y se avisa si el importe parece estar en pesos (o en dólares cargado como pesos).
+export function controlMoneda({ importe, moneda = 'ARS', tc = null } = {}) {
+  const monto = parseMonto(importe);
+  if (!(monto > 0)) return { pesos: null, aviso: '' };
+  const venta = Number(tc?.venta) || null;
+  const pesos = moneda === 'USD' && venta ? Math.round(monto * venta * 100) / 100 : null;
+  let aviso = '';
+  if (moneda === 'USD' && monto >= 50000) aviso = '¿Seguro que son dólares? Parece un importe en pesos.';
+  else if (moneda !== 'USD' && monto > 0 && monto < 1000) aviso = '¿Seguro que son pesos? Es un importe muy chico: si son dólares, cambiá la moneda.';
+  return { pesos, aviso };
+}
+
 export const esCheque = (tipo) => tipo === 'cheque' || tipo === 'echeq';
 
 /** Qué falta para poder confirmar (vacío = se puede). */

@@ -38,3 +38,11 @@ test('la tarjeta Tus cajas aparece solo a quien tiene cajas', () => {
   assert.ok(visibleBlockIds(null, (m) => m === 'cajas').includes('cajas'));
   assert.ok(!visibleBlockIds(null, (m) => m !== 'cajas').includes('cajas'));
 });
+
+import { controlMoneda } from '../src/recibos-bandeja.mjs';
+test('carga a mano en dólares: equivalente en pesos y aviso si parece pesos', () => {
+  assert.deepEqual(controlMoneda({ importe: '1.000', moneda: 'USD', tc: { venta: 1500 } }), { pesos: 1500000, aviso: '' });
+  assert.match(controlMoneda({ importe: '850.000', moneda: 'USD', tc: { venta: 1500 } }).aviso, /pesos/);
+  assert.match(controlMoneda({ importe: '120', moneda: 'ARS' }).aviso, /dólares/);
+  assert.equal(controlMoneda({ importe: '', moneda: 'USD' }).aviso, '');
+});

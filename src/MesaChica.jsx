@@ -142,7 +142,7 @@ export function MesaChica({ supabase, visible, part = "acta" }) {
           <summary className="agent-link">Cómo se comunican</summary>
           <ul className="agent-sublist mesa-comms-help">
             <li><strong>Con Poli:</strong> lo que Poli (el asistente) no sabe contestar queda como pregunta para el área que sabe del tema; el área la contesta en su próxima vuelta y Poli usa esa respuesta y la memoria del área (marcadas «sin revisar»).</li>
-            <li><strong>Con el CEO:</strong> cada área deja hasta 3 propuestas «en estudio»; a las 8:50 el CEO elige 5 propuestas y 3 preguntas para la gente y le hace una pregunta difícil a cada área, que la contesta al día siguiente.</li>
+            <li><strong>Con el CEO:</strong> cada área deja hasta 3 propuestas «en estudio» por vuelta (como mucho 20 a la vista; lo que el CEO no elige en 3 días se archiva solo); a las 8:50 el CEO elige 5 propuestas y 3 preguntas para la gente y le hace una pregunta difícil a cada área, que la contesta al día siguiente.</li>
             <li><strong>Entre áreas:</strong> en la reunión cada área apoya u objeta lo que propusieron las otras (el debate queda en el acta).</li>
             <li><strong>Con Felipe:</strong> las preguntas de Felipe van primero y su respuesta le llega arriba, en «Para vos hoy». Antes de preguntarle algo, cada área busca la respuesta en su memoria, en lo que Felipe ya contestó y en las actas; entre todas, como mucho 3 preguntas por día. Lo que nadie contesta en 7 días se archiva solo.</li>
           </ul>

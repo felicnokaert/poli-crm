@@ -29,6 +29,25 @@ export const URGENT_PER_DAY = 2;
 export const CEO_PICKS = { propuestas: 5, preguntas: 3 };
 // Lo en estudio más viejo que esto ya no se le muestra al CEO (sigue visible en la Mesa).
 export const STUDY_DAYS = 7;
+// 10/12 (Felipe: «optimizar la Mesa, que sea agradable de leer: con ~130 mensajes no la leo»; no sacar información): cada área deja hasta 3
+// propuestas por vuelta y lo «en estudio» tiene tope ESTUDIO_MAX (se queda lo de más impacto y lo más nuevo); lo que
+// sobra o lleva más de ESTUDIO_DIAS días sin que el CEO lo elija se archiva solo (no se ejecuta nada).
+export const PROPUESTAS_POR_VUELTA = 3;
+export const ESTUDIO_MAX = 20;
+export const ESTUDIO_DIAS = 3;
+export const ARCHIVED_ESTUDIO = 'archivada sola (la Mesa la dejó afuera para no acumular)';
+const ORDEN_IMPACTO = { alto: 0, medio: 1, bajo: 2 };
+const ORDEN_PRIO = { alta: 0, media: 1, baja: 2 };
+/** Lo en estudio que sobra: más de ESTUDIO_DIAS días sin elegir o fuera del tope (queda lo de más impacto y lo más nuevo). */
+export function sobranEnEstudio(rows = [], today = '', { max = ESTUDIO_MAX, dias = ESTUDIO_DIAS } = {}) {
+  const limit = Date.parse(`${today}T12:00:00Z`) - dias * 86400000;
+  const viejo = (row) => { const from = Date.parse(`${String(row.creado || '').slice(0, 10)}T12:00:00Z`); return Number.isFinite(from) && from < limit; };
+  const mesa = rows.filter((row) => row.estado === EN_ESTUDIO && ['propuesta', 'pregunta'].includes(row.tipo) && (String(row.clave || '').startsWith('mesa:') || row.datos?.mesa));
+  const old = mesa.filter(viejo);
+  const rest = mesa.filter((row) => !viejo(row)).sort((a, b) => (ORDEN_IMPACTO[a.datos?.impacto] ?? 1) - (ORDEN_IMPACTO[b.datos?.impacto] ?? 1)
+    || (ORDEN_PRIO[a.prioridad] ?? 1) - (ORDEN_PRIO[b.prioridad] ?? 1) || String(b.creado || '').localeCompare(String(a.creado || '')));
+  return [...old, ...rest.slice(max)];
+}
 // 6/12 (Felipe: «¿por qué me pide respuestas? que me pregunten solo lo necesario»): como mucho 3 preguntas por día para
 // Felipe entre TODAS las áreas (las que van directo y las que elige el CEO), y lo que nadie contestó en 7 días se archiva
 // solo (estado 'resuelto', datos.archivada): no se ejecuta nada.
@@ -236,7 +255,7 @@ export const SPECIALIST_PROMPT = [
 export const AREA_PROMPT = [
   'Sos el agente de un área de la «mesa chica» de Grupo Poliplast. Diez especialistas de tu área miraron el tablero y te pasan sus ideas.',
   'Tu trabajo: elegir lo mejor. Descartá lo repetido, lo que no tiene dato que lo respalde y lo que ya está en «YA PROPUESTO» (aunque esté escrito distinto).',
-  'Devolvé como máximo 3 propuestas concretas (qué hacer, por qué con el dato, quién, impacto) y, solo si hace falta, UNA pregunta para Felipe que destrabe algo. Quedan EN ESTUDIO: a la mañana (8:50) el CEO elige cuáles pasan a la gente.',
+  'Devolvé como máximo 3 propuestas concretas, cada una apoyada en un dato de la app (facturación, cobros, stock, Mercado Libre, Entregas…): para qué sirve ese dato y qué proceso mejora o automatiza (qué hacer, por qué con el dato, quién, impacto) y, solo si hace falta, UNA pregunta para Felipe que destrabe algo. Quedan EN ESTUDIO: a la mañana (8:50) el CEO elige cuáles pasan a la gente.',
   ASK_LESS_RULE,
   'Marcá «urgente»: true SOLO si hay plata en riesgo HOY o algo que se rompe hoy si nadie actúa (un cheque que vence hoy, un cliente grande que se cae hoy). Casi nunca: el resto espera al CEO.',
   PROCESS_RULE,
@@ -335,7 +354,7 @@ export function parseArea(text = '') {
     propuestas: (Array.isArray(data.propuestas) ? data.propuestas : [])
       .map((item) => ({ titulo: clip(item?.titulo, 200), detalle: clip(item?.detalle, 900), quien: clip(item?.quien, 80), impacto: pick(item?.impacto, IMPACT, 'medio'), prioridad: pick(item?.prioridad, PRIORITY, 'media'), urgente: item?.urgente === true, metrica: parseMetric(item?.metrica), ...(item?.tema === INVERSIONES_TEMA ? { tema: INVERSIONES_TEMA } : {}), ...ideaFields(item), ...contentFields(item) }))
       .filter((item) => item.titulo.length > 4)
-      .slice(0, 3),
+      .slice(0, PROPUESTAS_POR_VUELTA),
     pregunta: clip(typeof data.pregunta === 'string' ? data.pregunta : '', 300),
     preguntaTema: data.pregunta_tema === INVERSIONES_TEMA ? INVERSIONES_TEMA : '',
     respuestasPoli: (Array.isArray(data.respuestas_poli) ? data.respuestas_poli : []).map((row) => ({ id: String(row?.id || ''), respuesta: clip(row?.respuesta, 1500) })).filter((row) => row.id && row.respuesta),

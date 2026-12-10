@@ -2,6 +2,7 @@
 // Poliuretano a granel comprado a MAS TIN (isocianato y polioles rígidos, flexibles y acústicos, como las fichas técnicas) por año y mes, con el uso propio (10/12): facturado y por la cuenta
 // promo (COT, venta sin factura), sistemas bonificados («10 + 1»), precio promedio por kilo y meses que cayeron fuerte
 // (pista de «no hubo mercadería», a confirmar). Solo lee contabilium_items. La lógica: src/mastin-history.mjs.
+// 10/12 (Felipe: «nadie de ventas va a leer esa partitura»): arriba solo 4 números, el gráfico y la tabla corta por familia; el resto va plegado en «Ver el detalle».
 import { useMemo, useState } from "react";
 import { arToday } from "./ar-date.mjs";
 import { readPages } from "./read-pages.mjs";
@@ -80,11 +81,9 @@ function Productos({ products = [], years = [] }) {
   const [group, setGroup] = useState("todos");
   const list = products.filter((prod) => (filter === "todos" || prod.status.id === filter) && (group === "todos" || prod.group === group));
   const famLabel = (id) => FAMILIES.find((fam) => fam.id === id)?.label.replace(/ \(.*$/, "") || id;
-  const count = (id) => products.filter((prod) => prod.status.id === id).length;
   return (
     <section className="panel">
-      <h3>Productos: cuáles se venden y cuáles dejaron de venderse</h3>
-      <p className="muted small">{products.length} productos de MAS TIN vendidos desde 2020: {count("vende")} se venden, {count("nuevo")} nuevos, {count("quieto")} sin ventas hace más de 6 meses y {count("dejo")} dejaron de venderse (más de un año sin ventas).</p>
+      <h3>Productos</h3>
       <div className="list-toolbar">
         <div className="segmented small" role="group" aria-label="Estado">
           {STATUS_FILTERS.map(([id, text]) => <button key={id} type="button" aria-pressed={filter === id} className={filter === id ? "selected" : ""} onClick={() => setFilter(id)}>{text}</button>)}
@@ -144,7 +143,6 @@ function MonthCompare({ months = [], today }) {
   return (
     <section className="panel">
       <h3>Comparación mes a mes</h3>
-      <p className="muted small">Kilos de cada mes contra el mes anterior y contra el mismo mes del año anterior. En verde sube, en rojo baja. El mes en curso va en gris: todavía no terminó y lo compara contra meses completos.</p>
       <div className="mastin-compare-filters">
         <label className="small">Familia <select value={group} onChange={(event) => setGroup(event.target.value)}><option value="">Todas</option>{GROUPS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
         <div className="segmented small" role="tablist" aria-label="Qué kilos">
@@ -180,7 +178,7 @@ function PromoVolumen({ promo = [], bonus, today }) {
   return (
     <section className="panel">
       <div className="panel-head"><div><span className="eyebrow">Promo por volumen · al {today.split("-").reverse().join("/")}</span><h3>{total.sistemas} sistemas facturados con promo</h3></div></div>
-      <p className="muted small">3 % cada 3 sistemas, 5 % cada 5 y uno sin cargo cada 10. El descuento se ve en el precio por kilo de cada factura (97 % o 95 % del precio de lista del mes), así que es una estimación. Sistema = poliol 220 kg + isocianato 250 kg.</p>
+      <p className="muted small">3 % cada 3 sistemas, 5 % cada 5, uno sin cargo cada 10 (estimado por el precio de cada factura).</p>
       <div className="table-scroll">
         <table className="sales-history-table gerencia-table">
           <thead><tr><th>Promo</th><th>Sistemas</th><th>Facturas</th><th>Toneladas</th><th>Kilos</th><th>Desde</th></tr></thead>
@@ -200,6 +198,7 @@ export function GerenciaMastin({ supabase = null, today = arToday(), loader = lo
   const [view, setView] = useState("anual");
   const [pickedYear, setPickedYear] = useState(-1);
   const [pickedMonth, setPickedMonth] = useState(-1);
+  const [detail, setDetail] = useState(false);
   if (!supabase) return <section className="panel"><p className="muted">Sin conexión: el histórico se lee de la base.</p></section>;
   if (state.error) return <section className="panel"><p className="muted">No se pudo leer el histórico: {state.error}</p></section>;
   if (state.loading || !history) return <section className="panel"><p className="muted">Leyendo 6 años de tambores…</p></section>;
@@ -209,81 +208,72 @@ export function GerenciaMastin({ supabase = null, today = arToday(), loader = lo
   const prev = years[years.length - 2];
   const months = history.months.slice(-36);
   const stop = history.promoStop;
+  const promoSistemas = history.promo.reduce((sum, tier) => sum + tier.sistemas, 0) + (history.bonus?.sistemas || 0);
+  const change = prev && prev.kg ? (last.kg - prev.kg) / prev.kg : null;
   return (
     <div className="content-stack">
       <section className="panel">
-        <div className="panel-head"><div><span className="eyebrow">Poliuretano a granel de MAS TIN · POLIPLAST hasta feb-24 y POLIOCHO después</span><h2>Histórico de compras MAS TIN</h2></div></div>
-        <p className="muted small">Kilos que le compramos a MAS TIN: lo que se vendió por cuenta y orden más lo que compramos nosotros (Imperpur para bloques, Poliplast para dosificado). Isocianato, polioles rígidos, flexibles y acústicos y poliurea (familias de las fichas técnicas). Sin los kits fraccionados. «Promo» = cuenta promo (COT, venta sin factura). Dólares sin IVA. El año en curso va hasta hoy. Se actualiza solo con Contabilium: queda acá fijo para cualquier reunión con MAS TIN.</p>
+        <div className="panel-head"><div><h2>Histórico MAS TIN</h2><p className="muted small">Poliuretano a granel que le compramos a MAS TIN. Dólares sin IVA. {last.year} hasta hoy.</p></div></div>
         <div className="gerencia-kpi-grid">
-          <Kpi label={`Kilos ${last.year}`} value={tons(last.kg)} sub={prev ? <small className="muted">{prev.year}: {tons(prev.kg)}</small> : null} />
-          <Kpi label={`Facturado ${last.year}`} value={usd(last.usd)} sub={<small className="muted">USD {last.usdKg.toFixed(2)} por kilo</small>} />
-          <Kpi label={`Por la promo ${last.year}`} value={pct(last.promoShare)} sub={<small className="muted">{tons(last.kgCot)} sin factura</small>} />
-          <Kpi label={`Uso propio ${last.year}`} value={tons(last.kgPropio)} sub={<small className="muted">bloques y dosificado · ya incluido arriba</small>} />
-          <Kpi label="Sistemas bonificados" value={String(history.bonus.sistemas)} sub={history.bonus.sistemas ? <small className="muted">desde {monthLabel(history.bonus.first)} · {tons(history.bonus.kg)} sin cargo</small> : <small className="muted">no hay tambores sin cargo</small>} />
+          <Kpi label={`Kilos ${last.year}`} value={tons(last.kg)} sub={prev ? <small className="muted">{prev.year}: {tons(prev.kg)}{change !== null ? ` (${change >= 0 ? "+" : "−"}${pct(Math.abs(change))})` : ""}</small> : null} />
+          <Kpi label="Precio promedio" value={`USD ${last.usdKg.toFixed(2)}/kg`} sub={<small className="muted">{usd(last.usd)} en {last.year}</small>} />
+          <Kpi label="Por la promo (sin factura)" value={pct(last.promoShare)} sub={<small className="muted">{tons(last.kgCot)} en {last.year}</small>} />
+          <Kpi label="Sistemas con promo" value={String(promoSistemas)} sub={<small className="muted">{history.bonus?.sistemas || 0} sin cargo (10 + 1)</small>} />
         </div>
-        {stop ? (
-          <p className="automation-note is-warning">Desde {monthLabel(stop.lastMonth)} casi no hay ventas por la promo ({stop.monthsSince} {stop.monthsSince === 1 ? "mes" : "meses"}). Antes: {tons(stop.avgBefore)} por mes ({tons(stop.avgCotBefore)} por promo); después: {tons(stop.avgAfter)} por mes.</p>
-        ) : null}
+        {stop ? <p className="automation-note is-warning">Desde {monthLabel(stop.lastMonth)} casi no hay ventas por la promo.</p> : null}
       </section>
-
-      <PromoVolumen promo={history.promo} bonus={history.bonus} today={today} />
 
       <section className="panel">
         <div className="segmented small" role="tablist" aria-label="Ver por">
-          {[["anual", "Por año"], ["mensual", "Por mes (36 meses)"]].map(([id, text]) => <button key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? "selected" : ""} onClick={() => setView(id)}>{text}</button>)}
+          {[["anual", "Por año"], ["mensual", "Por mes"]].map(([id, text]) => <button key={id} type="button" role="tab" aria-selected={view === id} className={view === id ? "selected" : ""} onClick={() => setView(id)}>{text}</button>)}
         </div>
-        <span className="grs-legend"><span><i className="ger-canal-dot" style={{ background: FC }} />Facturado</span><span><i className="ger-canal-dot" style={{ background: COT }} />Promo (COT)</span><span className="muted">Tocá una barra para ver el detalle</span></span>
+        <span className="grs-legend"><span><i className="ger-canal-dot" style={{ background: FC }} />Facturado</span><span><i className="ger-canal-dot" style={{ background: COT }} />Promo</span></span>
         {view === "anual"
           ? <Bars rows={years} labelOf={(row) => row.year} picked={pickedYear} onPick={setPickedYear} />
           : <Bars rows={months} labelOf={(row) => monthLabel(row.month)} picked={pickedMonth} onPick={setPickedMonth} />}
       </section>
 
-      <MonthCompare months={history.months} today={today} />
-
       <section className="panel">
-        <h3>Kilos por familia y año</h3>
-        <p className="muted small">Isocianato aparte; los polioles por familia como en las fichas técnicas. Arriba la tonelada, abajo el kilo exacto.</p>
+        <h3>Por familia</h3>
         <div className="table-scroll">
-          <table className="sales-history-table gerencia-table mastin-fam-table">
-            <thead><tr><th scope="col">Familia</th>{years.map((row) => <th key={row.year} scope="col" className="num">{row.year}</th>)}<th scope="col" className="num">Total</th></tr></thead>
+          <table className="sales-history-table gerencia-table">
+            <thead><tr><th scope="col">Familia</th>{prev ? <th scope="col" className="num">{prev.year}</th> : null}<th scope="col" className="num">{last.year}</th>{prev ? <th scope="col" className="num">Cambio</th> : null}</tr></thead>
             <tbody>
-              {GROUPS.map((group) => {
-                const subs = FAMILIES.filter((fam) => fam.group === group.id && years.some((row) => row.fam[fam.id].kg));
-                const gid = `g:${group.id}`;
-                const groupTotal = years.reduce((sum, row) => sum + row.fam[gid].kg, 0);
-                return [
-                  <tr key={gid} className="mastin-group-row">
-                    <th scope="row"><strong>{group.label}</strong></th>
-                    {years.map((row) => <td key={row.year} className="num" data-label={row.year}><KgCell kg={row.fam[gid].kg} strong /></td>)}
-                    <td className="num" data-label="Total"><KgCell kg={groupTotal} strong /></td>
-                  </tr>,
-                  ...subs.map((fam) => (
-                    <tr key={fam.id}>
-                      <th scope="row" className="mastin-sub">{fam.label}</th>
-                      {years.map((row) => <td key={row.year} className="num" data-label={row.year}><KgCell kg={row.fam[fam.id].kg} />{row.fam[fam.id].kgCot ? <small className="muted"> ({pct(row.fam[fam.id].kgCot / row.fam[fam.id].kg)} promo)</small> : null}</td>)}
-                      <td className="num" data-label="Total"><KgCell kg={years.reduce((sum, row) => sum + row.fam[fam.id].kg, 0)} /></td>
-                    </tr>
-                  )),
-                ];
+              {GROUPS.filter((group) => last.fam[`g:${group.id}`].kg || prev?.fam[`g:${group.id}`].kg).map((group) => {
+                const now = last.fam[`g:${group.id}`].kg;
+                const before = prev ? prev.fam[`g:${group.id}`].kg : 0;
+                return (
+                  <tr key={group.id}>
+                    <th scope="row">{group.label}</th>
+                    {prev ? <td className="num" data-label={prev.year}>{before ? tons(before) : "—"}</td> : null}
+                    <td className="num" data-label={last.year}><strong>{now ? tons(now) : "—"}</strong></td>
+                    {prev ? <td className="num" data-label="Cambio"><Delta change={before ? { kg: now - before, pct: (now - before) / before } : now ? { kg: now, pct: null } : null} /></td> : null}
+                  </tr>
+                );
               })}
-              <tr><th scope="row">Total</th>{years.map((row) => <td key={row.year} className="num" data-label={row.year}><KgCell kg={row.kg} strong /></td>)}<td className="num" data-label="Total"><KgCell kg={history.total.kg} strong /></td></tr>
-              <tr><th scope="row">USD por kilo</th>{years.map((row) => <td key={row.year} className="num" data-label={row.year}>{row.usdKg.toFixed(2)}</td>)}<td className="num">{history.total.kg ? (history.total.usd / history.total.kg).toFixed(2) : "—"}</td></tr>
             </tbody>
           </table>
         </div>
       </section>
 
-      <Productos products={history.products} years={years.map((row) => row.year)} />
-
-      <section className="panel">
-        <h3>Meses que cayeron fuerte</h3>
-        <p className="muted small">Menos de la mitad del promedio de los 6 meses anteriores. Puede ser falta de mercadería o un mes flojo: confirmarlo con David.</p>
-        {history.dips.length ? (
-          <ul className="small">
-            {history.dips.slice().reverse().map((dip) => <li key={dip.month}><strong>{monthLabel(dip.month)}</strong> · {tons(dip.kg)} (promedio {tons(dip.avg)}, −{pct(dip.drop)})</li>)}
-          </ul>
-        ) : <p className="muted small">No hubo caídas fuertes.</p>}
-      </section>
+      <div>
+        <button type="button" className="secondary" aria-expanded={detail} onClick={() => setDetail(!detail)}>{detail ? "Ocultar el detalle" : "Ver el detalle (promo, mes a mes, productos)"}</button>
+      </div>
+      {detail ? (
+        <>
+          <PromoVolumen promo={history.promo} bonus={history.bonus} today={today} />
+          <MonthCompare months={history.months} today={today} />
+          <Productos products={history.products} years={years.map((row) => row.year)} />
+          {history.dips.length ? (
+            <section className="panel">
+              <h3>Meses que cayeron fuerte</h3>
+              <ul className="small">
+                {history.dips.slice().reverse().map((dip) => <li key={dip.month}><strong>{monthLabel(dip.month)}</strong> · {tons(dip.kg)} (promedio {tons(dip.avg)}, −{pct(dip.drop)})</li>)}
+              </ul>
+            </section>
+          ) : null}
+        </>
+      ) : null}
     </div>
   );
 }

@@ -99,3 +99,36 @@ test('9/12: si el envío ya está en Reclamos, va directo a ese reclamo y esa cu
   assert.equal(r.matched_as, 'reclamo guardado');
   assert.equal(r.return.claim_id, '777');
 });
+
+test('10/12 Felipe: un envío de Full que no es venta nuestra (timbres 48756535170) se encuentra en las operaciones de stock de Full', async () => {
+  const fullStore = { select: async (q) => q.includes('logistic_type=eq.fulfillment')
+    ? [{ id: 'MLA3636840580', seller_id: 1, inventory_id: 'INV1', sku: 'tim-w-mini-ng', title: 'Timbre Inalambrico Con Camara', variation_skus: [] }]
+    : [] };
+  const seen = [];
+  const http = async (url) => {
+    seen.push(url);
+    if (url.includes('/stock/fulfillment/operations/search')) {
+      assert.ok(url.includes('seller_id=1') && url.includes('inventory_id=INV1'));
+      return json(200, { results: [
+        { id: 1, type: 'WITHDRAWAL_DELIVERY', inventory_id: 'INV1', detail: { available_quantity: -2 }, external_references: [{ type: 'shipment_id', value: '48756535170' }] },
+        { id: 2, type: 'SALE_CONFIRMATION', inventory_id: 'INV1', detail: { available_quantity: -1 }, external_references: [{ type: 'shipment_id', value: '48700000000' }] },
+      ] });
+    }
+    return json(403, {});
+  };
+  const r = await returnLookup('{"id":"48756535170","t":"lm"}', { http, store: fullStore, tokenFor: async () => 't', accounts, withDebug: true });
+  assert.equal(r.found, false);
+  assert.equal(r.reason, 'envio_full');
+  assert.equal(r.account, 'COMARG');
+  assert.equal(r.operacion_full, 'WITHDRAWAL_DELIVERY');
+  assert.deepEqual(r.lines, [{ sku: 'TIM-W-MINI-NG', description: 'Timbre Inalambrico Con Camara', qty: 2, item_id: 'MLA3636840580' }]);
+  assert.ok(!seen.some((u) => u.includes('seller_id=2&inventory')), 'la cuenta sin Full no se consulta');
+});
+
+test('10/12: si ninguna operación de Full lo menciona, sigue sin encontrarse', async () => {
+  const fullStore = { select: async (q) => q.includes('logistic_type') ? [{ id: 'MLA1', seller_id: 1, inventory_id: 'INV1', sku: 'X' }] : [] };
+  const http = async (url) => url.includes('/stock/fulfillment') ? json(200, { results: [{ id: 9, inventory_id: 'INV1', external_references: [{ value: '1' }] }] }) : json(404, {});
+  const r = await returnLookup('48756535170', { http, store: fullStore, tokenFor: async () => 't', accounts });
+  assert.equal(r.found, false);
+  assert.equal(r.reason, undefined);
+});

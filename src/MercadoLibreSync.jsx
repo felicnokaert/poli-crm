@@ -193,6 +193,7 @@ export function MercadoLibreSync({ supabase, session }) {
         {writeProbe?.error && <div className="system-message error">{writeProbe.error}</div>}
         {writeProbe?.results && <ul className="assistant-rivals">{writeProbe.results.map((row) => <li key={row.name} className="small"><strong>{row.ok ? "✔ puede escribir" : "✖ solo lectura"} · {row.name}</strong> · {row.detail}</li>)}</ul>}
       </div>
+      <LabelProbe session={session} />
       <p className="muted small">Los clips se leen solos de la calidad de cada publicación y la competencia sale del catálogo (Ventas → Mercado Libre → Mercado). Ya no hace falta pegar nada a mano.</p>
       {message && <div className="system-message">{message}</div>}
       {error && <div className="system-message error">{error}</div>}
@@ -217,5 +218,43 @@ export function MercadoLibreSync({ supabase, session }) {
       )}
       {(counts.items !== null || counts.questions !== null) && <p className="muted small">Guardado en la app: {counts.items ?? 0} publicaciones y {counts.questions ?? 0} preguntas respondidas.</p>}
     </section>
+  );
+}
+
+/* 10/12 (Felipe: «no lee la etiqueta»): escribí el número de una etiqueta (devolución, Full o venta) y ves qué encontró
+   Mercado Libre en las cuentas y qué contestó en cada paso. Solo lee. */
+const REASON_TEXT = { envio_full: "Es un envío de Full (Mercado Libre nos manda mercadería de su depósito)", envio_sin_reclamo: "Es un envío nuestro, sin reclamo abierto" };
+function LabelProbe({ session }) {
+  const [id, setId] = useState("");
+  const [state, setState] = useState(null);
+  const run = async (event) => {
+    event.preventDefault();
+    if (!id.trim()) return;
+    setState({ busy: true });
+    try {
+      const response = await adminFetch({ action: "mercadolibre", op: "label-probe", id: id.trim() }, session?.access_token);
+      const body = await response.json().catch(() => ({}));
+      setState(response.ok ? { result: body.result || {} } : { error: body.error || `HTTP ${response.status}` });
+    } catch (caught) { setState({ error: caught.message }); }
+  };
+  const r = state?.result;
+  const lines = r ? (r.return?.lines || r.lines || []) : [];
+  return (
+    <form className="ml-clips" onSubmit={run}>
+      <label className="small" htmlFor="ml-label-probe">Probar una etiqueta (número del código de barras)</label>
+      <div className="ml-label-probe">
+        <input id="ml-label-probe" inputMode="numeric" autoComplete="off" value={id} onChange={(event) => setId(event.target.value)} placeholder="Ej.: 48756535170" />
+        <button type="submit" className="secondary" disabled={state?.busy || !id.trim()}>{state?.busy ? "Buscando…" : "Probar"}</button>
+      </div>
+      <p className="muted small">Solo lee: busca el número en las cuentas como devolución, como envío y en las operaciones de Full, y muestra qué contestó Mercado Libre.</p>
+      {state?.error && <div className="system-message error">{state.error}</div>}
+      {r && <div className="system-message">
+        <strong>{r.found ? `✔ Encontrada en ${r.return?.account || "una cuenta"} (${r.matched_as || ""})` : r.reason ? `${REASON_TEXT[r.reason] || r.reason}${r.account ? ` · ${r.account}` : ""}` : r.error || "No está en ninguna de las cuentas conectadas."}</strong>
+        {lines.length > 0 && <ul>{lines.map((line, index) => <li key={index}>{line.qty} × {line.sku || "sin SKU"} · {line.description}</li>)}</ul>}
+      </div>}
+      {r?.debug?.length > 0 && <details><summary className="small">Qué contestó Mercado Libre ({r.debug.length} pasos)</summary>
+        <ul className="assistant-rivals">{r.debug.map((step, index) => <li key={index} className="small">{Object.entries(step).map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(", ") : value}`).join(" · ")}</li>)}</ul>
+      </details>}
+    </form>
   );
 }

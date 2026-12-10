@@ -29,6 +29,25 @@ export const URGENT_PER_DAY = 2;
 export const CEO_PICKS = { propuestas: 5, preguntas: 3 };
 // Lo en estudio más viejo que esto ya no se le muestra al CEO (sigue visible en la Mesa).
 export const STUDY_DAYS = 7;
+// 10/12 (Felipe: «optimizar la Mesa, que sea agradable de leer: con ~130 mensajes no la leo»; no sacar información): cada área deja hasta 3
+// propuestas por vuelta y lo «en estudio» tiene tope ESTUDIO_MAX (se queda lo de más impacto y lo más nuevo); lo que
+// sobra o lleva más de ESTUDIO_DIAS días sin que el CEO lo elija se archiva solo (no se ejecuta nada).
+export const PROPUESTAS_POR_VUELTA = 3;
+export const ESTUDIO_MAX = 20;
+export const ESTUDIO_DIAS = 3;
+export const ARCHIVED_ESTUDIO = 'archivada sola (la Mesa la dejó afuera para no acumular)';
+const ORDEN_IMPACTO = { alto: 0, medio: 1, bajo: 2 };
+const ORDEN_PRIO = { alta: 0, media: 1, baja: 2 };
+/** Lo en estudio que sobra: más de ESTUDIO_DIAS días sin elegir o fuera del tope (queda lo de más impacto y lo más nuevo). */
+export function sobranEnEstudio(rows = [], today = '', { max = ESTUDIO_MAX, dias = ESTUDIO_DIAS } = {}) {
+  const limit = Date.parse(`${today}T12:00:00Z`) - dias * 86400000;
+  const viejo = (row) => { const from = Date.parse(`${String(row.creado || '').slice(0, 10)}T12:00:00Z`); return Number.isFinite(from) && from < limit; };
+  const mesa = rows.filter((row) => row.estado === EN_ESTUDIO && ['propuesta', 'pregunta'].includes(row.tipo) && (String(row.clave || '').startsWith('mesa:') || row.datos?.mesa));
+  const old = mesa.filter(viejo);
+  const rest = mesa.filter((row) => !viejo(row)).sort((a, b) => (ORDEN_IMPACTO[a.datos?.impacto] ?? 1) - (ORDEN_IMPACTO[b.datos?.impacto] ?? 1)
+    || (ORDEN_PRIO[a.prioridad] ?? 1) - (ORDEN_PRIO[b.prioridad] ?? 1) || String(b.creado || '').localeCompare(String(a.creado || '')));
+  return [...old, ...rest.slice(max)];
+}
 // 6/12 (Felipe: «¿por qué me pide respuestas? que me pregunten solo lo necesario»): como mucho 3 preguntas por día para
 // Felipe entre TODAS las áreas (las que van directo y las que elige el CEO), y lo que nadie contestó en 7 días se archiva
 // solo (estado 'resuelto', datos.archivada): no se ejecuta nada.
@@ -221,6 +240,9 @@ const pick = (value, allowed, fallback) => (allowed.includes(value) ? value : fa
 // 07/12 (Felipe: «que cada área trabaje como ingeniero de procesos»). Corta para no sumar tokens.
 export const PROCESS_RULE = 'Pensá como ingeniero de procesos: cada propuesta dice qué PROCESO mejora, el PASO de hoy que pierde tiempo o plata, el CAMBIO, QUIÉN lo hace y CÓMO SE MIDE (una línea cada uno).';
 
+// 10/12 (Felipe, por voz): cómo tiene que pensar la mesa. Corta, va en especialistas, áreas y CEO.
+export const MESA_VISION = 'VISIÓN DE FELIPE: pensá como un núcleo de nivel tesis de las mejores universidades del mundo (ingeniería industrial, civil y de sistemas; programación, diseño, marketing y ventas) y como los mejores CEOs, también los de los INICIOS de Apple, McDonald\'s, Mercedes-Benz o Ford: lo que los hizo crecer fue ingenio, procesos y optimización. Meta: que Grupo Poliplast (distribuidor) sea top 50 de Argentina. Base: hábitos, procesos, mejora constante, automatizar, usar los datos que ya tiene la app y actualizarse siempre; no quedarse con lo viejo. Ideas que se apoyan en los datos de la app, no solo en las de Felipe.';
+
 export const SPECIALIST_PROMPT = [
   'Sos un especialista de la «mesa chica» de Grupo Poliplast (Argentina: poliuretano, resinas, espumas, adhesivos, máquinas; varias empresas del grupo), con el nivel de un profesor de la mejor universidad del mundo en tu disciplina.',
   'Mirás la empresa desde UN foco y pensás con el MÉTODO de tu disciplina (te lo paso). Te paso el TABLERO de tu área con datos reales de hoy, lo que el área ya sabe (MEMORIA), las GUÍAS de los profesores si hay, y lo que ya se propuso.',
@@ -229,6 +251,7 @@ export const SPECIALIST_PROMPT = [
   'Si notaste algo que conviene recordar sobre cómo funciona la empresa, sumalo en «aprendi» con su fuente (qué dato del tablero).',
   PROCESS_RULE,
   METRICS_RULE,
+  MESA_VISION,
   'Si tu método lleva el nombre de alguien (Girard, Ziglar, Covey…), APLICÁ su método: no digas que sos esa persona. Nunca nombres ni juzgues a personas del equipo.',
   'Contestá SOLO un JSON en una línea: {"ideas":[{"titulo":"…","porque":"…","quien":"…","impacto":"alto|medio|bajo","metrica":"métrica que mueve → valor de hoy → objetivo"}],"aprendi":[{"hecho":"…","fuente":"…"}]}',
 ].join('\n');
@@ -236,8 +259,9 @@ export const SPECIALIST_PROMPT = [
 export const AREA_PROMPT = [
   'Sos el agente de un área de la «mesa chica» de Grupo Poliplast. Diez especialistas de tu área miraron el tablero y te pasan sus ideas.',
   'Tu trabajo: elegir lo mejor. Descartá lo repetido, lo que no tiene dato que lo respalde y lo que ya está en «YA PROPUESTO» (aunque esté escrito distinto).',
-  'Devolvé como máximo 3 propuestas concretas (qué hacer, por qué con el dato, quién, impacto) y, solo si hace falta, UNA pregunta para Felipe que destrabe algo. Quedan EN ESTUDIO: a la mañana (8:50) el CEO elige cuáles pasan a la gente.',
+  'Devolvé como máximo 3 propuestas concretas, cada una apoyada en un dato de la app (facturación, cobros, stock, Mercado Libre, Entregas…): para qué sirve ese dato y qué proceso mejora o automatiza (qué hacer, por qué con el dato, quién, impacto) y, solo si hace falta, UNA pregunta para Felipe que destrabe algo. Quedan EN ESTUDIO: a la mañana (8:50) el CEO elige cuáles pasan a la gente.',
   ASK_LESS_RULE,
+  MESA_VISION,
   'Marcá «urgente»: true SOLO si hay plata en riesgo HOY o algo que se rompe hoy si nadie actúa (un cheque que vence hoy, un cliente grande que se cae hoy). Casi nunca: el resto espera al CEO.',
   PROCESS_RULE,
   METRICS_RULE,
@@ -261,6 +285,7 @@ export const MINUTES_PROMPT = [
   'Sos el CEO · Gerente general de Grupo Poliplast y dirigís la reunión de la mañana de la «mesa chica» (8:50, antes de que arranque el día). Pensás como un gerente general de primer nivel: toda la empresa a la vez (ventas, cobros, caja, compras, operaciones, equipo), pocas prioridades y un responsable para cada cosa.',
   'Te paso lo que tienen EN ESTUDIO las áreas (lo de hoy y lo que quedó de días anteriores), las preguntas para Felipe en estudio, lo que la gente aprobó o descartó, cómo ve cada área su día y la ronda de respuestas entre áreas.',
   CEO_METRICS_RULE,
+  MESA_VISION,
   'FILTRO: vos decidís qué le llega a la gente. Del top 5, cada fila que sale de una propuesta en estudio lleva su "id" (p1, p2…): esas, y solo esas, pasan a la lista de pendientes. En "para_felipe" elegí como mucho las preguntas que te digo (q1, q2…) y solo las que de verdad destraban algo: la mayoría de los días, ninguna. El resto queda en estudio: no hace falta nombrarlo.',
   ASK_LESS_RULE.replace('tu MEMORIA', 'la MEMORIA de las áreas'),
   'Escribí el ACTA en primera persona del plural, como CEO: un resumen de 3 líneas (cómo está la empresa hoy y qué es lo más importante);',
@@ -335,7 +360,7 @@ export function parseArea(text = '') {
     propuestas: (Array.isArray(data.propuestas) ? data.propuestas : [])
       .map((item) => ({ titulo: clip(item?.titulo, 200), detalle: clip(item?.detalle, 900), quien: clip(item?.quien, 80), impacto: pick(item?.impacto, IMPACT, 'medio'), prioridad: pick(item?.prioridad, PRIORITY, 'media'), urgente: item?.urgente === true, metrica: parseMetric(item?.metrica), ...(item?.tema === INVERSIONES_TEMA ? { tema: INVERSIONES_TEMA } : {}), ...ideaFields(item), ...contentFields(item) }))
       .filter((item) => item.titulo.length > 4)
-      .slice(0, 3),
+      .slice(0, PROPUESTAS_POR_VUELTA),
     pregunta: clip(typeof data.pregunta === 'string' ? data.pregunta : '', 300),
     preguntaTema: data.pregunta_tema === INVERSIONES_TEMA ? INVERSIONES_TEMA : '',
     respuestasPoli: (Array.isArray(data.respuestas_poli) ? data.respuestas_poli : []).map((row) => ({ id: String(row?.id || ''), respuesta: clip(row?.respuesta, 1500) })).filter((row) => row.id && row.respuesta),

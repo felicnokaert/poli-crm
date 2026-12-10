@@ -21,3 +21,9 @@ test('cada área deja como mucho 3 propuestas por vuelta', () => {
   assert.equal(parseArea(json).propuestas.length, PROPUESTAS_POR_VUELTA);
   assert.equal(PROPUESTAS_POR_VUELTA, 3);
 });
+
+test('la visión de Felipe va en especialistas, áreas y CEO', async () => {
+  const { MESA_VISION, SPECIALIST_PROMPT, AREA_PROMPT, MINUTES_PROMPT } = await import('../src/mesa-chica.mjs');
+  assert.match(MESA_VISION, /top 50 de Argentina/);
+  for (const prompt of [SPECIALIST_PROMPT, AREA_PROMPT, MINUTES_PROMPT]) assert.ok(prompt.includes(MESA_VISION));
+});

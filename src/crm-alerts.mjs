@@ -181,6 +181,20 @@ export function mastinTalonarioAlerts(statusRows = [], now = Date.now()) {
   });
 }
 
+// 10/12 (Felipe 4/12, caso LP 1209/1210 con T.C. 1615 en vez de 1618): una LP de MAS TIN guardada con el control en
+// DIF avisa a administración (los últimos 30 días). El T.C. en DIF es alta; el resto, media. La nota dice qué y cuánto.
+export function mastinLpDifAlerts(statusRows = [], now = Date.now()) {
+  const docs = (statusRows || []).find((row) => row.key === 'mastin-docs')?.detail || {};
+  const desde = argentinaDay(now - 30 * 86400000);
+  return (docs.lps || []).filter((l) => Array.isArray(l.dif) && l.dif.length && String(l.fecha || '') >= desde).map((l) => ({
+    type: 'mastin-lp-dif', entity_id: l.numero, source: 'mastin',
+    severity: l.dif.some((n) => /T\.C\./.test(String(n)) || /dólar divisa/.test(String(n))) ? 'alta' : 'media',
+    title: `MAS TIN: la LP ${l.numero} se guardó con diferencias`,
+    detail: l.dif.slice(0, 4).join(' · '),
+    link: { view: 'mastin', tab: 'lp' },
+  }));
+}
+
 // Todas las alertas de hoy, ordenadas por gravedad. `data` trae lo leído de la base (ver lib/crm-alerts.mjs).
 export function buildCrmAlerts(data = {}, now = Date.now()) {
   const list = [
@@ -189,6 +203,7 @@ export function buildCrmAlerts(data = {}, now = Date.now()) {
     // 9/12: consumo del CPU gratis de Vercel (al 70 % avisa; al 85 % frena lo no urgente).
     ...vercelUsageAlerts(data.statusRows || [], now),
     ...mastinTalonarioAlerts(data.statusRows || [], now),
+    ...mastinLpDifAlerts(data.statusRows || [], now),
     ...tokenAlerts(data.accounts || [], now),
     ...mlAlerts({ mlItems: data.mlItems || [], mlMetrics: data.mlMetrics || [], mlNames: data.mlNames }),
     ...competitorShippingAlerts(data.competitors || [], now),

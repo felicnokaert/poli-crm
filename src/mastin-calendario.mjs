@@ -61,3 +61,78 @@ export function moverMes(mes, delta) {
 
 export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 export const nombreMes = (mes) => { const [y, m] = mes.split('-').map(Number); return `${MESES[m - 1]} ${y}`; };
+
+// ── 9/12 (noche, Felipe: «calendario pasado/futuro, muy importante el seguimiento»): arriba del calendario, qué está
+// atrasado, qué hay que hacer hoy y qué viene en los próximos 7 días, en toda la cadena pedido → factura → remito →
+// salida → LP. Solo cuenta desde que MAS TIN está en la app (DESDE_APP): lo anterior se hizo en las planillas.
+export const DESDE_APP = '2026-12-07';
+const DIAS_FACTURAR = 2; // un pedido sin facturar más de 2 días, atrasado
+const DIAS_SIN_FECHA = 3; // un remito sin fecha de salida más de 3 días, atrasado
+const DIAS_LP = 7; // LP semanal: una factura sin LP más de 7 días, atrasada
+const diasEntre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+const ddmm = (f) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}` : '');
+const masDias = (f, n) => new Date(Date.parse(f) + n * 86400000).toISOString().slice(0, 10);
+
+/**
+ * { atrasado, hoy, viene }: listas de { tipo, texto, detalle, fecha }. pedidos (mastin_pedidos), facturas 0003
+ * ({ id, numero, fecha, cliente }), remitos (mastin_remitos con pedido_id si está), lps (docs.lps).
+ */
+export function seguimiento({ pedidos = [], facturas = [], remitos = [], lps = [], hoy = '', desde = DESDE_APP } = {}) {
+  const atrasado = [];
+  const paraHoy = [];
+  const viene = [];
+  const remitoDe = new Map();
+  for (const r of remitos || []) {
+    if (r.pedido_id) remitoDe.set(String(r.pedido_id), r);
+    for (const m of String(r.sistemas || '').matchAll(/Pedido #(\d+)/g)) remitoDe.set(`n:${m[1]}`, r);
+  }
+  const remitoDelPedido = (p) => remitoDe.get(String(p.id)) || remitoDe.get(`n:${p.numero}`) || null;
+  const facturasDesde = (facturas || []).filter((f) => String(f.fecha || '').slice(0, 10) >= desde);
+
+  for (const p of pedidos || []) {
+    if (p.estado === 'cancelado') continue;
+    const cargado = diaAR(p.created_at);
+    if (cargado < desde) continue;
+    const quien = `#${p.numero} · ${p.cliente_nombre}`;
+    if (p.estado === 'para-facturar' || p.estado === 'devuelto') {
+      const d = diasEntre(cargado, hoy);
+      const item = { tipo: 'pedido', fecha: cargado, texto: `${p.estado === 'devuelto' ? 'Devuelto para editar' : 'Falta facturar'}: pedido ${quien}`, detalle: p.estado === 'devuelto' ? `lo tiene que corregir ${p.vendedor_nombre || 'el comercial'}` : `lo factura Nicolás · cargado hace ${d} día${d === 1 ? '' : 's'}` };
+      (d > DIAS_FACTURAR ? atrasado : paraHoy).push(item);
+    }
+    const remito = remitoDelPedido(p);
+    if (!remito && ['para-facturar', 'facturado'].includes(p.estado)) {
+      paraHoy.push({ tipo: 'remito', fecha: cargado, texto: `Falta el remito: pedido ${quien}`, detalle: p.estado === 'facturado' ? `facturado ${p.factura_numero || ''}`.trim() : 'se puede armar con lo pedido' });
+    }
+    const salio = remito?.estado === 'salio';
+    const lo = dia(p.entrega_fecha);
+    if (lo && !salio) {
+      if (lo < hoy) atrasado.push({ tipo: 'entrega', fecha: lo, texto: `Lo necesitaba el ${ddmm(lo)} y no salió: pedido ${quien}`, detalle: remito ? `remito ${remito.numero || 's/n'}` : 'sin remito' });
+      else if (lo === hoy) paraHoy.push({ tipo: 'entrega', fecha: lo, texto: `Lo necesita hoy: pedido ${quien}`, detalle: remito ? `remito ${remito.numero || 's/n'}` : 'sin remito' });
+      else if (lo <= masDias(hoy, 7)) viene.push({ tipo: 'entrega', fecha: lo, texto: `Lo necesita el ${ddmm(lo)}: pedido ${quien}`, detalle: remito ? `remito ${remito.numero || 's/n'}` : 'todavía sin remito' });
+    }
+  }
+
+  for (const r of remitos || []) {
+    const hecho = dia(r.fecha) || diaAR(r.created_at);
+    if (!hecho || hecho < desde || r.estado === 'salio') continue;
+    const quien = `remito ${r.numero || 's/n'} · ${r.cliente || ''}`;
+    const sale = dia(r.fecha_estimada);
+    if (r.estado === 'sale' && sale) {
+      if (sale < hoy) atrasado.push({ tipo: 'despacho', fecha: sale, texto: `Tenía que salir el ${ddmm(sale)}: ${quien}`, detalle: 'Abigail no marcó «Salió»: preguntarle' });
+      else if (sale === hoy) paraHoy.push({ tipo: 'despacho', fecha: sale, texto: `Sale hoy: ${quien}`, detalle: r.transporte || '' });
+      else if (sale <= masDias(hoy, 7)) viene.push({ tipo: 'despacho', fecha: sale, texto: `Sale el ${ddmm(sale)}: ${quien}`, detalle: r.transporte || '' });
+    } else if (diasEntre(hecho, hoy) > DIAS_SIN_FECHA) {
+      atrasado.push({ tipo: 'despacho', fecha: hecho, texto: `Sin fecha de salida: ${quien}`, detalle: `armado el ${ddmm(hecho)} · MAS TIN todavía no dijo cuándo sale` });
+    }
+  }
+
+  const usadas = new Set((lps || []).flatMap((l) => (l.facturas || []).map((f) => String(f.id ?? f.numero))));
+  const sinLp = facturasDesde.filter((f) => !usadas.has(String(f.id)) && !usadas.has(String(f.numero)));
+  const viejas = sinLp.filter((f) => diasEntre(String(f.fecha).slice(0, 10), hoy) > DIAS_LP);
+  for (const f of viejas) atrasado.push({ tipo: 'lp', fecha: String(f.fecha).slice(0, 10), texto: `Factura ${f.numero} sin LP hace más de una semana`, detalle: f.cliente || '' });
+  const nuevas = sinLp.length - viejas.length;
+  if (nuevas > 0) paraHoy.push({ tipo: 'lp', fecha: hoy, texto: `${nuevas} factura${nuevas === 1 ? '' : 's'} para la LP de esta semana`, detalle: 'la arma Nicolás (jueves o viernes) en Liquidación (LP)' });
+
+  const orden = (a, b) => a.fecha.localeCompare(b.fecha) || TIPOS_EVENTO[a.tipo].orden - TIPOS_EVENTO[b.tipo].orden;
+  return { atrasado: atrasado.sort(orden), hoy: paraHoy.sort(orden), viene: viene.sort(orden) };
+}

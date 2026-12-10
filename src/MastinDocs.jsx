@@ -12,6 +12,7 @@ import { MASTIN_BUCKET } from "./mastin-remitos.mjs";
 import { loadDivisas } from "./mastin-dolar.js";
 import { LP_MAX_CLIENTES, armarLp, estadoTalonario, facturasSinLp, listaRendicion, numeroFueraDeRango, pendientesDeRemito, remitoDesdeFacturas, remitoDesdePedido, renglonesFactura, siguienteNumero, talonarioDe, textoSistemas } from "./mastin-docs.mjs";
 import { fichaContabilium, insertarRemito, loadFacturasConItems, loadPedidos, loadRemitosHechos } from "./mastin-pedidos-data.js";
+import { EnvioMastin, MailsMastin, MandarMastinOpcion, mandarDoc, useMailsMastin } from "./MastinMail.jsx";
 
 const fechaCorta = (iso) => { const d = String(iso || "").slice(0, 10); return d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : ""; };
 const hoyAR = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
@@ -56,6 +57,7 @@ export function Talonarios({ docs = {}, esAdmin = false, onCambio }) {
       <summary>Talonarios y CAI</summary>
       <div className="mtd-cais">
         {["remito", "lp"].map((tipo) => <TalonarioForm key={tipo} tipo={tipo} docs={docs} esAdmin={esAdmin} onCambio={onCambio} />)}
+        {abierto && <MailsMastin esAdmin={esAdmin} />}
       </div>
     </details>
   );
@@ -117,6 +119,8 @@ export default function MastinRemitosArmar({ supabase, docs = {}, onCambio, onRe
   const [modo, setModo] = useState("preimpreso");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [mandar, setMandar] = useState(false);
+  const [mails] = useMailsMastin();
   const cargar = useCallback(async () => {
     try {
       const [pedidos, facturas, remitos] = await Promise.all([loadPedidos(supabase).catch(() => []), loadFacturasConItems(supabase), loadRemitosHechos(supabase)]);
@@ -144,6 +148,10 @@ export default function MastinRemitosArmar({ supabase, docs = {}, onCambio, onRe
     const { remitoPdf } = await import("./mastin-docs-pdf.mjs");
     return remitoPdf(resultado.doc, { talonario, modo, logo: modo === "completo" ? await logoBytes() : null });
   };
+  const pdfCompleto = async () => {
+    const { remitoPdf } = await import("./mastin-docs-pdf.mjs");
+    return remitoPdf(resultado.doc, { talonario, modo: "completo", logo: await logoBytes() });
+  };
   const nombre = () => `Remito ${armado.numero || "sin-numero"} ${(resultado.doc.razon || "").slice(0, 40)}.pdf`;
   const verPdf = async () => {
     setBusy(true);
@@ -163,7 +171,11 @@ export default function MastinRemitosArmar({ supabase, docs = {}, onCambio, onRe
       const d = resultado.doc;
       await insertarRemito(supabase, { numero: d.numero, fecha: armado.fecha, cliente: d.razon, localidad: d.ubicacion, transporte: d.transporte, sistemas: textoSistemas(d), pdf_path: path, ...(armado.item.pedido ? { pedido_id: armado.item.pedido.id } : {}) });
       onCambio?.(await guardarDocs({ tipo: "remito", numero: armado.numero }));
-      setMsg(`Remito ${armado.numero} guardado: ya le aparece a Abigail.`);
+      let enviado = "";
+      if (mandar) {
+        try { const r = await mandarDoc({ tipo: "remito", numero: armado.numero, bytes: await pdfCompleto() }); enviado = ` Mandado por mail a ${r.a.join(", ")}.`; } catch (failure) { enviado = ` No se pudo mandar por mail: ${failure.message}`; }
+      }
+      setMsg(`Remito ${armado.numero} guardado: ya le aparece a Abigail.${enviado}`);
       descargarBytes(bytes, nombre());
       setArmado(null);
       onRemitoGuardado?.();
@@ -208,6 +220,7 @@ export default function MastinRemitosArmar({ supabase, docs = {}, onCambio, onRe
             <div className="mtp-total-fila"><span>VPS</span><strong>{pesos(resultado.doc.vps)}</strong></div>
           </div>
           <ModoPdf value={modo} onChange={setModo} name="mtd-modo-remito" />
+          <MandarMastinOpcion tipo="remito" numero={armado.numero} mails={mails} value={mandar} onChange={setMandar} armarPdf={pdfCompleto} disabled={busy} />
           {[...resultado.avisos, avisoRango].filter(Boolean).length > 0 && <p className="mtp-falta" role="status">{[...resultado.avisos, avisoRango].filter(Boolean).join(" ")}</p>}
           <div className="mtp-acciones">
             <button type="button" className="primary" onClick={guardar} disabled={busy}>{busy ? "Armando…" : "Guardar remito y descargar PDF"}</button>
@@ -262,6 +275,8 @@ export function MastinLp({ supabase, docs = {}, productos = null, onCambio }) {
   const [modo, setModo] = useState("preimpreso");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [mandar, setMandar] = useState(false);
+  const [mails, , recargarMails] = useMailsMastin();
   const cargar = useCallback(async () => {
     try { setFacturas(await loadFacturasConItems(supabase)); setError(""); } catch (failure) { setError(failure.message || "No se pudo leer."); setFacturas([]); }
   }, [supabase]);
@@ -287,6 +302,10 @@ export function MastinLp({ supabase, docs = {}, productos = null, onCambio }) {
     const { lpPdf } = await import("./mastin-docs-pdf.mjs");
     return lpPdf(resultado.doc, { talonario, modo, logo: modo === "completo" ? await logoBytes() : null });
   };
+  const pdfCompleto = async () => {
+    const { lpPdf } = await import("./mastin-docs-pdf.mjs");
+    return lpPdf(resultado.doc, { talonario, modo: "completo", logo: await logoBytes() });
+  };
   const nombre = () => `LP ${armado.numero || "sin-numero"}.pdf`;
   const verPdf = async () => {
     setBusy(true);
@@ -302,8 +321,12 @@ export function MastinLp({ supabase, docs = {}, productos = null, onCambio }) {
       const bytes = await pdf();
       const path = `generados/lp-${armado.numero}-${Date.now()}.pdf`;
       const { error: upError } = await supabase.storage.from(MASTIN_BUCKET).upload(path, new Blob([bytes], { type: "application/pdf" }), { contentType: "application/pdf", upsert: false });
-      onCambio?.(await guardarDocs({ tipo: "lp", lp: { numero: armado.numero, fecha: armado.fecha, facturas: armado.facturas.map((f) => ({ id: f.id, numero: f.numero, cliente: f.cliente })), pdf_path: upError ? null : path } }));
-      setMsg(`LP ${armado.numero} guardada.`);
+      onCambio?.(await guardarDocs({ tipo: "lp", lp: { numero: armado.numero, fecha: armado.fecha, facturas: armado.facturas.map((f) => ({ id: f.id, numero: f.numero, cliente: f.cliente })), pdf_path: upError ? null : path, ...(resultado.control.ok ? {} : { dif: resultado.control.difs }) } }));
+      let enviado = "";
+      if (mandar) {
+        try { const r = await mandarDoc({ tipo: "lp", numero: armado.numero, bytes: await pdfCompleto() }); enviado = ` Mandada por mail a ${r.a.join(", ")}.`; recargarMails(); } catch (failure) { enviado = ` No se pudo mandar por mail: ${failure.message}`; }
+      }
+      setMsg(`LP ${armado.numero} guardada.${enviado}`);
       descargarBytes(bytes, nombre());
       setArmado(null); setElegidas([]);
     } catch (failure) { setMsg(failure.message); } finally { setBusy(false); }
@@ -372,6 +395,7 @@ export function MastinLp({ supabase, docs = {}, productos = null, onCambio }) {
           </div>
           <ControlLp control={resultado.control} />
           <ModoPdf value={modo} onChange={setModo} name="mtd-modo-lp" />
+          <MandarMastinOpcion tipo="lp" numero={armado.numero} mails={mails} value={mandar} onChange={setMandar} armarPdf={pdfCompleto} disabled={busy} />
           {[...resultado.avisos, avisoRango].filter(Boolean).length > 0 && <p className="mtp-falta" role="status">{[...resultado.avisos, avisoRango].filter(Boolean).join(" ")}</p>}
           <div className="mtp-acciones">
             <button type="button" className="primary" onClick={guardar} disabled={busy}>{busy ? "Armando…" : "Guardar LP y descargar PDF"}</button>
@@ -389,6 +413,8 @@ export function MastinLp({ supabase, docs = {}, productos = null, onCambio }) {
               <li key={l.numero} className="mtp-card">
                 <div className="mtp-card-head"><strong>LP {l.numero}</strong><span className="muted small">{fechaCorta(l.fecha)}{l.por ? ` · ${String(l.por).split("@")[0]}` : ""}</span></div>
                 <p className="small">{(l.facturas || []).map((f) => `${f.cliente} (${f.numero})`).join(" · ")}</p>
+                {Array.isArray(l.dif) && l.dif.length > 0 && <p className="mtp-dif small">Guardada con diferencias: {l.dif.slice(0, 3).join(" · ")}</p>}
+                <EnvioMastin mails={mails} tipo="lp" numero={l.numero} />
                 {l.pdf_path && <div className="mtp-acciones"><button type="button" className="secondary" onClick={() => abrirPdf(l.pdf_path)}>Ver PDF</button></div>}
               </li>
             ))}

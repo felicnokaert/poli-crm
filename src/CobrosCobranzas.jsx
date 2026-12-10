@@ -9,8 +9,8 @@ import { Aviso, Copiar, SinBase, ars, dia, plata, useCobros, useLoad, usd } from
 
 // Cobros → Cobranzas (03/12): de los pagos ya confirmados (llegaron al banco) se arma la cobranza para Contabilium.
 // Igual que «Preparar cobranza» de PoliRecibos: facturas abiertas del cliente (copia comprobantes_cache), imputación con el
-// TC BNA, recibo por el BRUTO (neto + retenciones) y cheques uno por uno. «Cargar en Contabilium» sigue APAGADO (la API de
-// cobranza no está confirmada): se copia el borrador, se carga a mano y se marca «recibo emitido» con su número.
+// TC BNA, recibo por el BRUTO (neto + retenciones) y cheques uno por uno. «Cargar en Contabilium» está en MODO PRUEBA (10/12:
+// muestra el pedido que se mandaría, lib/cobros-contabilium.mjs); se copia el borrador, se carga a mano y se marca «recibo emitido».
 
 async function dolarHoy() {
   try {
@@ -112,6 +112,18 @@ function Armar({ db, grupo, user, onDone }) {
     }
   };
 
+  // 10/12: «Cargar en Contabilium» en modo prueba: el servidor arma el pedido con las mismas reglas que PoliRecibos y lo muestra.
+  const [sim, setSim] = useState({ loading: false, res: null });
+  const probarCarga = async () => {
+    setSim({ loading: true, res: null });
+    try {
+      const response = await adminFetch({ action: "recibos", op: "cargar-contabilium", pagoIds: pagos.map((p) => p.id), facturaIds: facturasOrden.filter((f) => (elegidas || []).includes(f.id)).map((f) => f.id), tc: tcNum || null });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok && !body.motivo) throw new Error(body.error || `el servidor respondió ${response.status}`);
+      setSim({ loading: false, res: body });
+    } catch (error) { setSim({ loading: false, res: { ok: false, motivo: String(error?.message || error) } }); }
+  };
+
   const emitido = async () => {
     setBusy(true); setAviso(null);
     try {
@@ -186,8 +198,15 @@ function Armar({ db, grupo, user, onDone }) {
         </details>
         <div className="recibos-botones">
           <Copiar texto={textoContabilium(borrador)} label="Copiar para Contabilium" className="primary" />
-          <button type="button" className="secondary" disabled title="La API de cobranzas de Contabilium todavía no está confirmada">Cargar en Contabilium (apagado)</button>
+          <button type="button" className="secondary" disabled={sim.loading} onClick={probarCarga}>{sim.loading ? "Armando…" : "Cargar en Contabilium (modo prueba)"}</button>
         </div>
+        {sim.res && <div className="cobros-borrador" role="status">
+          {sim.res.ok ? <>
+            <p className="small"><b>Modo prueba: no se emitió nada.</b> Esto es lo que se mandaría a Contabilium ({sim.res.empresa} · {sim.res.cliente}); el número lo pondría Contabilium.</p>
+            <ul className="small">{sim.res.renglones.map((r, i) => <li key={i}>{r.comprobante}: {ars(r.importe)}</li>)}</ul>
+            <details><summary className="small">Ver el pedido completo</summary><pre>{JSON.stringify(sim.res.cuerpo, null, 2)}</pre></details>
+          </> : <p className="quote-warn small">No se puede cargar sola: {sim.res.motivo}</p>}
+        </div>}
         <div className="cobros-emitido">
           <label className="recibos-label" htmlFor={`nro-${grupo.key}`}>Ya lo cargué en Contabilium: número de recibo</label>
           <div className="recibos-botones">

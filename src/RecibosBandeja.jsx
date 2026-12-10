@@ -10,6 +10,7 @@ import {
   yaCargadoTexto,
 } from "./recibos-bandeja.mjs";
 import { cobroDelPago, medioDePago } from "./cheque-format.mjs";
+import { textoDiario } from "./recibos-diario.mjs";
 
 // Cobros → «Por revisar» (03/12): la bandeja de PoliRecibos dentro de la app. Se sube la foto o el PDF del comprobante
 // (desde el celular el sistema ofrece Cámara o Archivos), la app lo lee con IA en su servidor (lib/recibos-lector.mjs) y lo
@@ -161,6 +162,14 @@ function CargaManual({ db, user, por, onDone, onClose }) {
 }
 
 /** «Volver a leer» con la IA (servidor). */
+/** Busca los pagos en el diario (servidor, con info@). Devuelve { hits: { id: [filas] }, fuentes }. */
+export async function buscarEnDiario(pagos, fetcher = adminFetch) {
+  const response = await fetcher({ action: "recibos", op: "diario", modo: "buscar", pagos });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error || `el servidor respondió ${response.status}`);
+  return body;
+}
+
 export async function volverALeer(pagoId, fetcher = adminFetch) {
   const response = await fetcher({ action: "recibos", op: "releer", pago_id: pagoId });
   const body = await response.json().catch(() => ({}));
@@ -325,7 +334,8 @@ function PagoCard({ db, storage, pago, cat, user, por, open, onOpen, onClose, on
   const datos = leido(pago);
   const unidad = cat.unidades.find((u) => u.id === (pago.unidad_id || pago.unidad_sugerida_id));
   const bruto = brutoDelRecibo(pago);
-  const repetido = pago.duplicados.find((d) => d.motivo === "referencia_e_importe") || pago.duplicados.find((d) => d.motivo === "nro_parcial_e_importe") || pago.duplicados[0];
+  const repetido = pago.duplicados.find((d) => d.motivo === "referencia_e_importe") || pago.duplicados.find((d) => d.motivo === "cheque_nro") || pago.duplicados.find((d) => d.motivo === "nro_parcial_e_importe") || pago.duplicados[0];
+  const diario = pago.enDiario || [];
   const verArchivo = async () => {
     if (!pago.archivo_path || !storage) return;
     const win = typeof window !== "undefined" ? window.open("", "_blank") : null;
@@ -349,7 +359,8 @@ function PagoCard({ db, storage, pago, cat, user, por, open, onOpen, onClose, on
           {pago.estado === "recibido" && <span className="purchasing-chip is-sin-stock">Sin leer</span>}
           {pago.origen === "manual" && <span className="purchasing-chip">Cargado a mano</span>}
           {datos.confianza != null && datos.confianza > 0 && datos.confianza < 0.6 && <span className="purchasing-chip is-sin-stock">Lectura dudosa</span>}
-          {repetido && <span className="purchasing-chip is-sin-stock"><AlertTriangle size={12} aria-hidden="true" /> {repetido.motivo === "referencia_e_importe" ? "Mismo Nº e importe que otro" : repetido.motivo === "nro_parcial_e_importe" ? "Mismo importe y Nº parecido" : "Parecido a otro"}</span>}
+          {repetido && <span className="purchasing-chip is-sin-stock"><AlertTriangle size={12} aria-hidden="true" /> {repetido.motivo === "referencia_e_importe" ? "Mismo Nº e importe que otro" : repetido.motivo === "cheque_nro" ? "Ese cheque ya está cargado" : repetido.motivo === "nro_parcial_e_importe" ? "Mismo importe y Nº parecido" : "Parecido a otro"}</span>}
+          {diario.length > 0 && <span className="purchasing-chip is-sin-stock"><AlertTriangle size={12} aria-hidden="true" /> Ya está en el diario</span>}
         </div>
       </header>
       <p className="recibos-pago-quien">
@@ -359,7 +370,8 @@ function PagoCard({ db, storage, pago, cat, user, por, open, onOpen, onClose, on
       </p>
       {pago.sugerencia_motivo && <p className="muted small recibos-motivo">{pago.sugerencia_motivo}</p>}
       {bruto && <p className="small recibos-bruto">Orden de pago{bruto.nroOp ? ` Nº ${bruto.nroOp}` : ""} con retenciones por <b>{fmt(bruto.retenciones)}</b>: el recibo va por el bruto{bruto.bruto ? <> (<b>{fmt(bruto.bruto)}</b> = lo cobrado + retenciones)</> : null}.</p>}
-      {repetido && <p className="quote-warn small">Otro pago {repetido.otro_estado ? `(${estadoPago(repetido.otro_estado)})` : ""} del {day(repetido.otro_fecha)} por {fmt(repetido.otro_importe)}{repetido.otro_cliente ? ` de ${repetido.otro_cliente}` : ""}{repetido.otro_referencia ? ` · Nº ${repetido.otro_referencia}` : ""}. Si es el mismo, descartalo.</p>}
+      {repetido && <p className="quote-warn small">Otro pago {repetido.otro_estado ? `(${estadoPago(repetido.otro_estado)})` : ""} del {day(repetido.otro_fecha)} por {fmt(repetido.otro_importe)}{repetido.otro_cliente ? ` de ${repetido.otro_cliente}` : ""}{repetido.otro_referencia ? ` · Nº ${repetido.otro_referencia}` : ""}{repetido.otro_cobranza ? " · ya está en una cobranza" : ""}. Si es el mismo, descartalo.</p>}
+      {diario.map((hit) => <p key={`${hit.fuente}:${hit.fila}:${hit.nro}`} className="quote-warn small">{textoDiario(hit)} Si es el mismo, descartalo.</p>)}
       {!open && <div className="recibos-botones">
         <button type="button" className="secondary" onClick={onOpen}>Revisar y confirmar</button>
         {pago.archivo_path && <button type="button" className="secondary" onClick={verArchivo}><FileText size={15} aria-hidden="true" /> Ver archivo</button>}
@@ -491,6 +503,15 @@ export default function RecibosBandeja({ client = defaultClient }) {
       .catch((error) => { if (alive) setDescartados({ loading: false, error: `No se pudieron leer: ${error?.message || error}`, pagos: [] }); });
     return () => { alive = false; };
   }, [db, verDescartados, reload]);
+  // 10/12: busca cada pago en el diario (el de prueba y el real, que solo se lee) por Nº de operación o de cheque.
+  const [diario, setDiario] = useState({ hits: {}, fuentes: [] });
+  useEffect(() => {
+    const pagos = state.pagos.map((p) => ({ id: p.id, referencia: p.referencia, importe: p.importe, cheques: (p.cheques || []).map((c) => ({ nro: c.nro, importe: c.importe })) }));
+    if (!pagos.length) return undefined;
+    let alive = true;
+    buscarEnDiario(pagos).then((body) => { if (alive) setDiario({ hits: body.hits || {}, fuentes: body.fuentes || [] }); }).catch(() => {});
+    return () => { alive = false; };
+  }, [state.pagos]);
   const refresh = useCallback(() => setReload((n) => n + 1), []);
   const saved = (text) => { setOpen(""); setNotice(text); refresh(); };
   return (
@@ -507,12 +528,13 @@ export default function RecibosBandeja({ client = defaultClient }) {
         <h3>Por revisar {state.total ? <span className="muted">({state.total})</span> : null}</h3>
         <button type="button" className="secondary small" onClick={refresh} disabled={state.loading}>Actualizar</button>
       </div>
+      {diario.fuentes.some((f) => f.error) && <p className="muted small">No se pudo mirar el diario: {diario.fuentes.filter((f) => f.error).map((f) => `${f.nombre}: ${f.error}`).join(" · ")}</p>}
       {state.loading && !state.pagos.length ? <p className="muted">Cargando…</p>
         : state.error ? <p className="recibos-error">{state.error}</p>
           : state.pagos.length === 0 ? <p className="muted">No hay pagos por revisar. Subí un comprobante y aparece acá.</p>
             : <div className="recibos-pagos">
               {state.pagos.map((pago) => (
-                <PagoCard key={pago.id} db={db} storage={client?.storage} pago={pago} cat={cat} user={who.user} por={who.por}
+                <PagoCard key={pago.id} db={db} storage={client?.storage} pago={diario.hits[pago.id] ? { ...pago, enDiario: diario.hits[pago.id] } : pago} cat={cat} user={who.user} por={who.por}
                   open={open === pago.id} onOpen={() => { setOpen(pago.id); setNotice(""); }} onClose={() => setOpen("")} onSaved={saved} />
               ))}
             </div>}

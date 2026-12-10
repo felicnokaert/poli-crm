@@ -4,6 +4,7 @@ import { Upload } from "lucide-react";
 import { conciliar, cruzarDiario, filasATexto, leerDiario, leerExtracto } from "./cobros-conciliacion.mjs";
 import { arToday, sumarDias } from "./cobros-logic.mjs";
 import { catalogosCobros, pagosParaDiario, sistemaDeCuenta } from "./cobros-data.mjs";
+import { adminFetch } from "./admin-api.mjs";
 import { Aviso, SinBase, ars, bajarCsv, dia, leerArchivoPlanilla, useCobros, useLoad } from "./CobrosParts.jsx";
 
 // Cobros → Conciliación y Cruce con el diario (03/12), como /conciliacion y /diario de PoliRecibos.
@@ -139,14 +140,32 @@ export function CobrosDiario({ client }) {
       await cruzarAhora(l);
     } catch (error) { setAviso({ texto: `No se pudo leer: ${error?.message || error}`, error: true }); }
   };
+  // 10/12 (Felipe): traer el diario directo de Google (lo lee info@): el de prueba, o el real SOLO para leer.
+  const traer = async (fuente) => {
+    setBusy(true); setAviso(null);
+    try {
+      const response = await adminFetch({ action: "recibos", op: "diario", modo: "filas", fuentes: [fuente], desde: rango.desde, hasta: rango.hasta, refrescar: true });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error || `el servidor respondió ${response.status}`);
+      const f = (body.fuentes || [])[0] || {};
+      if (f.error) { setAviso({ texto: f.error, error: true }); return; }
+      const l = { filas: body.filas || [], avisos: [] };
+      setDiario(l);
+      setAviso({ texto: `${f.nombre}: ${l.filas.length} filas entre ${dia(rango.desde)} y ${dia(rango.hasta)} (de ${f.total} en total).` });
+      setBusy(false);
+      await cruzarAhora(l);
+    } catch (error) { setAviso({ texto: `No se pudo traer el diario: ${error?.message || error}`, error: true }); } finally { setBusy(false); }
+  };
   return (
     <div className="recibos-bandeja">
       <input ref={ref} type="file" accept=".xlsx,.xls,.csv,.txt" hidden onChange={subir} />
-      <p className="small muted">Bajá una COPIA de la hoja «Recibos» del DIARIO (Archivo → Descargar → Excel) y subila. El diario real no se toca. Se cruza por importe y fecha (±3 días) con los pagos confirmados de la app.</p>
+      <p className="small muted">Traé el diario directo de Google (el de prueba, o el real solo para mirar: nunca se escribe) o subí una copia de la hoja «Recibos». Se cruza por importe y fecha (±3 días) con los pagos confirmados de la app. En «Por revisar» cada comprobante ya avisa si su Nº está en el diario.</p>
       <div className="billing-filters">
         <label className="small">Desde <input type="date" value={rango.desde} onChange={(e) => e.target.value && setRango((r) => ({ ...r, desde: e.target.value }))} /></label>
         <label className="small">Hasta <input type="date" value={rango.hasta} onChange={(e) => e.target.value && setRango((r) => ({ ...r, hasta: e.target.value }))} /></label>
-        <button type="button" className="primary" onClick={() => ref.current?.click()}><Upload size={15} aria-hidden="true" /> Subir copia del diario</button>
+        <button type="button" className="primary" disabled={busy} onClick={() => traer("prueba")}>Traer el diario de prueba</button>
+        <button type="button" className="secondary" disabled={busy} onClick={() => traer("real")}>Traer el DIARIO real (solo lectura)</button>
+        <button type="button" className="secondary" onClick={() => ref.current?.click()}><Upload size={15} aria-hidden="true" /> Subir copia</button>
         {diario?.filas?.length > 0 && <button type="button" className="secondary" disabled={busy} onClick={() => cruzarAhora()}>{busy ? "Cruzando…" : "Volver a cruzar"}</button>}
       </div>
       <Aviso aviso={aviso} />

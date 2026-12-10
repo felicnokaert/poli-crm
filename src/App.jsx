@@ -526,7 +526,10 @@ export default function App() {
   const veReclamos = !isExpedition && accessAllows(previewAccess, "etiquetas", "Reclamos");
   const reclamosRows = useReclamosRecientes(onlineConfigured && session ? supabase : null, veReclamos && !notifyPrefs.off.includes("Reclamos"));
   // 04/12: preguntas de Mercado Libre sin responder → campanita (grupo «Mercado Libre»), a quien ve ML → Preguntas.
-  const vePreguntasMl = !isExpedition && tabAllowed("mercadolibre", "Preguntas (responder)") && canSeeModule(signedEmail, deniedModules, "mercadolibre", "preguntas");
+  // 9/12 (Felipe, caso Marcos): una cuenta PROPIA con perfil Expedición y Mercado Libre tildado a mano recibe las preguntas
+  // (campanita con sonido y vibración). Las cuentas compartidas de expedición nunca.
+  const mlTildadoAMano = Boolean(previewAccess.overrides?.["mercadolibre.preguntas"] || previewAccess.overrides?.mercadolibre);
+  const vePreguntasMl = (!isExpedition || (!isExpedicionEmail(signedEmail) && mlTildadoAMano)) && tabAllowed("mercadolibre", "Preguntas (responder)") && canSeeModule(signedEmail, deniedModules, "mercadolibre", "preguntas");
   // 6/12 (Felipe): el número del menú se ve aunque la campanita de Mercado Libre esté apagada.
   const mlPending = useMlPendingQuestions(onlineConfigured && session ? supabase : null, vePreguntasMl);
   const mlQuestionCount = vePreguntasMl ? questionBadgeCount(mlPending.rows) : 0;

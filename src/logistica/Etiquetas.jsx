@@ -810,7 +810,7 @@ export function QueFaltaPreparar({ envios, hechos, lineasPor, admin, avisar, vac
       </div>
       {admin ? (
         <details className="prep-fam" onToggle={(e) => { if (e.currentTarget.open && !familias) setFamilias(ubic.familias.length ? ubic.familias : [{ prefijo: '', prep: '', zona: '', pasillo: '' }]); }}>
-          <summary className="dz-link">Ubicación por familia (prefijo del SKU)</summary>
+          <summary className="dz-link">Ubicación por familia (prefijo del SKU) · es la misma que Stock → Clasificar → Familias por zona</summary>
           {(familias || []).map((f, i) => (
             <div key={i} className="prep-edit">
               <input className="dz-inp" aria-label="Prefijo" placeholder="Ej. PG-" value={f.prefijo} onChange={(e) => setFamilias(familias.map((x, j) => (j === i ? { ...x, prefijo: e.target.value } : x)))} />

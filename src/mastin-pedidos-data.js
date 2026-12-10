@@ -1,5 +1,6 @@
 // 7/12: lecturas y escrituras de MAS TIN → Pedidos y Facturas 0003 (tablas mastin_pedidos y comprobante_vendedor,
 // migración 20261207_mastin_pedidos.sql). Nunca escribe en Contabilium: el vendedor asignado queda en la copia.
+import { sinAnuladas } from "./mastin-docs.mjs";
 
 export async function loadPedidos(supabase) {
   const { data, error } = await supabase.from("mastin_pedidos").select("*").order("created_at", { ascending: false }).limit(300);
@@ -135,7 +136,10 @@ export async function loadFacturasConItems(supabase, dias = 45) {
   const { data: comps, error } = await supabase.from("contabilium_comprobantes").select("company,id,tipo,numero,fecha,cliente,cliente_id,neto,total,tc")
     .eq("company", "POLIOCHO").like("numero", "0003-%").like("tipo", "FC%").gte("fecha", desde).order("fecha", { ascending: false }).limit(200);
   if (error) throw error;
-  const facturas = comps || [];
+  // 10/12: sin las facturas anuladas por una NC (refacturaciones: remito 1453 de Inger).
+  const { data: ncs } = await supabase.from("contabilium_comprobantes").select("id,neto,asoc:raw->>IdComprobanteAsociado")
+    .eq("company", "POLIOCHO").like("numero", "0003-%").like("tipo", "NC%").gte("fecha", desde);
+  const facturas = sinAnuladas(comps || [], ncs || []);
   const ids = facturas.map((f) => f.id);
   const items = new Map();
   for (let i = 0; i < ids.length; i += 100) {

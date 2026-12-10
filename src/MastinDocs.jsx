@@ -65,7 +65,7 @@ export function Talonarios({ docs = {}, esAdmin = false, onCambio }) {
 
 function TalonarioForm({ tipo, docs, esAdmin, onCambio }) {
   const t = talonarioDe(docs, tipo);
-  const [form, setForm] = useState(() => ({ cai: t.cai, vence: t.vence, desde: t.desde, hasta: t.hasta, impreso: t.impreso || "", ultimo: t.ultimo || "", x: t.ajuste.x, y: t.ajuste.y }));
+  const [form, setForm] = useState(() => ({ cai: t.cai, vence: t.vence, desde: t.desde, hasta: t.hasta, impreso: t.impreso || "", ultimo: t.ultimo || "", x: t.ajuste.x, y: t.ajuste.y, papelHasta: docs?.[tipo]?.papelHasta || "" }));
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const estado = estadoTalonario(t, hoyAR());
@@ -76,6 +76,10 @@ function TalonarioForm({ tipo, docs, esAdmin, onCambio }) {
       onCambio?.(await guardarDocs({ tipo, talonario: { cai: form.cai, vence: form.vence, desde: form.desde, hasta: form.hasta, impreso: form.impreso, ultimo: form.ultimo, ajuste: { x: Number(form.x) || 0, y: Number(form.y) || 0 } } }));
       setMsg("Guardado.");
     } catch (failure) { setMsg(failure.message); } finally { setBusy(false); }
+  };
+  const guardarCorte = async () => {
+    setBusy(true); setMsg("");
+    try { onCambio?.(await guardarDocs({ tipo, papelHasta: form.papelHasta.trim() })); setMsg("Corte guardado."); } catch (failure) { setMsg(failure.message); } finally { setBusy(false); }
   };
   const titulo = tipo === "lp" ? "Cuenta de venta y líquido producto (LP · A cód. 60)" : "Remitos (R cód. 91)";
   return (
@@ -94,8 +98,11 @@ function TalonarioForm({ tipo, docs, esAdmin, onCambio }) {
           <label>Correr a la derecha (mm)<input type="number" step="0.5" value={form.x} onChange={set("x")} /></label>
           <label>Correr hacia abajo (mm)<input type="number" step="0.5" value={form.y} onChange={set("y")} /></label>
           <button type="button" className="secondary" onClick={guardar} disabled={busy}>{busy ? "Guardando…" : "Guardar talonario"}</button>
+          <label>Hecho en papel hasta la factura<input value={form.papelHasta} onChange={set("papelHasta")} placeholder="0003-00001877" /></label>
+          <button type="button" className="secondary" onClick={guardarCorte} disabled={busy}>Guardar corte</button>
         </div>
       ) : <p className="muted small">Los datos del talonario los cambia un administrador.</p>}
+      {t.papelHasta && <p className="muted small">Las facturas hasta la {t.papelHasta} ya tienen {tipo === "lp" ? "LP" : "remito"} hecho a mano: no aparecen para armar.</p>}
       {msg && <p className="muted small" role="status">{msg}</p>}
     </div>
   );
@@ -124,9 +131,14 @@ export default function MastinRemitosArmar({ supabase, docs = {}, onCambio, onRe
   const cargar = useCallback(async () => {
     try {
       const [pedidos, facturas, remitos] = await Promise.all([loadPedidos(supabase).catch(() => []), loadFacturasConItems(supabase), loadRemitosHechos(supabase)]);
-      setData({ pendientes: pendientesDeRemito(pedidos, facturas, remitos) }); setError("");
-    } catch (failure) { setError(failure.message || "No se pudo leer."); setData({ pendientes: [] }); }
+      setData({ pedidos, facturas, remitos }); setError("");
+    } catch (failure) { setError(failure.message || "No se pudo leer."); setData({ pedidos: [], facturas: [], remitos: [] }); }
   }, [supabase]);
+  const pendientes = useMemo(() => (data ? pendientesDeRemito(data.pedidos, data.facturas, data.remitos, { docs }) : []), [data, docs]);
+  const aMano = async (item) => {
+    if (!window.confirm(`¿El remito de la ${item.factura.numero} (${item.cliente}) ya se hizo a mano? Deja de aparecer acá.`)) return;
+    try { onCambio?.(await guardarDocs({ tipo: "remito", papel: { numero: item.factura.numero, hecho: true } })); setMsg(`Listo: la ${item.factura.numero} queda como hecha a mano.`); } catch (failure) { setMsg(failure.message); }
+  };
   useEffect(() => { cargar(); }, [cargar]);
   const talonario = talonarioDe(docs, "remito");
 
@@ -134,12 +146,12 @@ export default function MastinRemitosArmar({ supabase, docs = {}, onCambio, onRe
     setMsg("");
     const cliente = await fichaContabilium(supabase, { ficha: item.pedido?.cliente_ficha || "", clienteId: item.factura?.cliente_id });
     const p = item.pedido;
-    setArmado({ item, cliente, numero: siguienteNumero(talonario.ultimo) || talonario.desde, fecha: hoyAR(), transporte: p ? (p.entrega === "retira" ? "Retira el cliente" : p.expreso || "") : "" });
+    setArmado({ item, cliente, numero: siguienteNumero(talonario.ultimo) || talonario.desde, fecha: hoyAR(), transporte: p ? (p.entrega === "retira" ? "Retira el cliente" : p.expreso || "") : "", kilos: item.restante ? { ...item.restante } : null });
   };
   const resultado = useMemo(() => {
     if (!armado) return null;
     const { item } = armado;
-    const op = { numero: armado.numero, fecha: armado.fecha, transporte: armado.transporte };
+    const op = { numero: armado.numero, fecha: armado.fecha, transporte: armado.transporte, kilos: armado.kilos, restante: item.restante || null };
     return item.pedido ? remitoDesdePedido(item.pedido, item.factura, armado.cliente, op) : remitoDesdeFacturas([item.factura], armado.cliente, op);
   }, [armado]);
   const avisoRango = armado ? numeroFueraDeRango(armado.numero, talonario) : "";
@@ -189,17 +201,20 @@ export default function MastinRemitosArmar({ supabase, docs = {}, onCambio, onRe
       <div className="mtd-head"><h3>Armar remito</h3></div>
       <p className="muted small">Un remito por cada pedido de MAS TIN (es el que acompaña el despacho). Si el pedido ya tiene su factura 0003, los kilos y el VPS salen de la factura. Las facturas 0003 que no salieron de un pedido de la app también aparecen acá.</p>
       {error && <p className="form-notice small" role="alert">{error}</p>}
-      {data.pendientes.length ? (
+      {pendientes.length ? (
         <ul className="mtd-lista">
-          {data.pendientes.map((item) => {
-            const kgs = item.factura ? renglonesFactura(item.factura.items).reduce((s, r) => s + r.cantidad, 0) : (item.pedido?.renglones || []).reduce((s, r) => s + (Number(r.kg) || 0), 0);
+          {pendientes.map((item) => {
+            const kgs = item.restante ? Object.values(item.restante).reduce((s, n) => s + n, 0) : item.factura ? renglonesFactura(item.factura.items).reduce((s, r) => s + r.cantidad, 0) : (item.pedido?.renglones || []).reduce((s, r) => s + (Number(r.kg) || 0), 0);
             return (
               <li key={item.clave} className="mtd-fila mtd-fila-boton">
                 <span>
                   <strong>{item.cliente}</strong>
-                  <span className="muted small">{[item.pedido ? `Pedido #${item.pedido.numero}` : "Sin pedido en la app", item.factura ? `${item.factura.numero}` : "todavía sin factura", fechaCorta(item.fecha), kg(kgs)].join(" · ")}</span>
+                  <span className="muted small">{[item.pedido ? `Pedido #${item.pedido.numero}` : "Sin pedido en la app", item.factura ? `${item.factura.numero}` : "todavía sin factura", fechaCorta(item.fecha), item.restante ? `faltan ${kg(kgs)} (entrega parcial)` : kg(kgs)].join(" · ")}</span>
                 </span>
-                <button type="button" className="secondary" onClick={() => armar(item)}>Armar remito</button>
+                <span className="mtp-acciones">
+                  <button type="button" className="secondary" onClick={() => armar(item)}>Armar remito</button>
+                  {item.factura && !item.restante && <button type="button" className="ghost" onClick={() => aMano(item)}>Ya lo hice a mano</button>}
+                </span>
               </li>
             );
           })}
@@ -216,9 +231,16 @@ export default function MastinRemitosArmar({ supabase, docs = {}, onCambio, onRe
           <label>Transporte<input value={armado.transporte} onChange={(e) => setArmado((a) => ({ ...a, transporte: e.target.value }))} placeholder="Ej.: Conte / Andina" /></label>
           <div className="mtp-total">
             <p className="small"><strong>{resultado.doc.razon}</strong> · CUIT {resultado.doc.cuit || "—"} · {resultado.doc.ubicacion || "sin localidad"}</p>
-            {resultado.doc.renglones.map((r) => <div key={r.codigo}><span>{r.descripcion} ({r.codigo})</span><strong>{kg(r.cantidad)}</strong></div>)}
+            {armado.kilos ? renglonesFactura(armado.item.factura.items).filter((r) => !armado.item.restante || armado.item.restante[r.codigo] != null).map((r) => (
+              <label key={r.codigo} className="mtd-tc">{r.descripcion} ({r.codigo}) · {armado.item.restante ? `quedan ${kg(armado.item.restante[r.codigo])}` : `factura ${kg(r.cantidad)}`}
+                <input type="number" inputMode="decimal" min="0" step="1" value={armado.kilos[r.codigo] ?? ""} onChange={(e) => setArmado((a) => ({ ...a, kilos: { ...a.kilos, [r.codigo]: e.target.value } }))} />
+              </label>
+            )) : resultado.doc.renglones.map((r) => <div key={r.codigo}><span>{r.descripcion} ({r.codigo})</span><strong>{kg(r.cantidad)}</strong></div>)}
             <div className="mtp-total-fila"><span>VPS</span><strong>{pesos(resultado.doc.vps)}</strong></div>
           </div>
+          {armado.item.factura?.items?.length > 0 && !armado.item.restante && (
+            <label className="mtp-check"><input type="checkbox" checked={Boolean(armado.kilos)} onChange={(e) => setArmado((a) => ({ ...a, kilos: e.target.checked ? Object.fromEntries(renglonesFactura(a.item.factura.items).map((r) => [r.codigo, r.cantidad])) : null }))} /> Entrega parcial (sale solo una parte de los kilos; el resto queda para otro remito)</label>
+          )}
           <ModoPdf value={modo} onChange={setModo} name="mtd-modo-remito" />
           <MandarMastinOpcion tipo="remito" numero={armado.numero} mails={mails} value={mandar} onChange={setMandar} armarPdf={pdfCompleto} disabled={busy} />
           {[...resultado.avisos, avisoRango].filter(Boolean).length > 0 && <p className="mtp-falta" role="status">{[...resultado.avisos, avisoRango].filter(Boolean).join(" ")}</p>}
@@ -283,7 +305,11 @@ export function MastinLp({ supabase, docs = {}, productos = null, onCambio }) {
   useEffect(() => { cargar(); }, [cargar]);
   const talonario = talonarioDe(docs, "lp");
   const lista = useMemo(() => listaRendicion(docs, productos), [docs, productos]);
-  const sinLp = facturasSinLp(facturas || [], docs.lps);
+  const sinLp = facturasSinLp(facturas || [], docs.lps, docs);
+  const lpAMano = async (f) => {
+    if (!window.confirm(`¿La ${f.numero} (${f.cliente}) ya está en una LP hecha a mano? Deja de aparecer acá.`)) return;
+    try { onCambio?.(await guardarDocs({ tipo: "lp", papel: { numero: f.numero, hecho: true } })); setElegidas((cur) => cur.filter((x) => x !== f.id)); setMsg(`Listo: la ${f.numero} queda como hecha a mano.`); } catch (failure) { setMsg(failure.message); }
+  };
   const sel = sinLp.filter((f) => elegidas.includes(f.id));
   const clientesSel = new Set(sel.map((f) => f.cliente));
   const toggle = (id) => setElegidas((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
@@ -351,6 +377,7 @@ export function MastinLp({ supabase, docs = {}, productos = null, onCambio }) {
                 <input type="checkbox" checked={elegidas.includes(f.id)} onChange={() => toggle(f.id)} />
                 <span><strong>{f.cliente}</strong><span className="muted small">{f.numero} · {fechaCorta(f.fecha)} · {renglonesFactura(f.items).map((r) => `${kg(r.cantidad)} ${r.codigo}`).join(" + ")}</span></span>
               </label>
+              <button type="button" className="ghost" onClick={() => lpAMano(f)}>Ya está en una LP a mano</button>
             </li>
           ))}
         </ul>

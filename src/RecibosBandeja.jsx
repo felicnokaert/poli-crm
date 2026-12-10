@@ -7,6 +7,7 @@ import { shrinkImage, toBase64 } from "./ReadSupplierDoc.jsx";
 import {
   DOCUMENTOS, TIPOS, borradorDe, catalogos, chequesDe, crearPagoManual, descartarPago, emisionPorDefecto, esCheque, faltantes, guardarPago, leido, listarBandeja,
   listarDescartados, marcarConRecibo, parseMonto, recuperarPago, sugerirClientes, tcDelDia, textoConfirmar, brutoDelRecibo, opcionesEmpresaYCuenta, terceroDeCuenta, controlMoneda,
+  yaCargadoTexto,
 } from "./recibos-bandeja.mjs";
 import { cobroDelPago, medioDePago } from "./cheque-format.mjs";
 
@@ -54,7 +55,7 @@ function Subida({ db, por, onDone }) {
         if (result.pago_id && !result.archivo_repetido && por) {
           try { await db.from("pagos").update({ subido_por: por }).eq("id", result.pago_id); } catch { /* el nombre es un extra */ }
         }
-        const text = result.archivo_repetido ? "Ese archivo ya estaba cargado." : result.aviso || (result.posible_duplicado ? "Leído. Ojo: puede estar repetido." : "Leído: quedó en la bandeja.");
+        const text = result.archivo_repetido ? yaCargadoTexto(result, estadoPago) : result.aviso || (result.posible_duplicado ? "Leído. Ojo: puede estar repetido." : "Leído: quedó en la bandeja.");
         setItems((current) => current.map((item) => (item.key === key ? { ...item, state: result.archivo_repetido || result.posible_duplicado || result.manual ? "aviso" : "ok", text } : item)));
       } catch (error) {
         setItems((current) => current.map((item) => (item.key === key ? { ...item, state: "error", text: `No se pudo: ${error?.message || error}.` } : item)));
@@ -311,7 +312,7 @@ function PagoCard({ db, storage, pago, cat, user, por, open, onOpen, onClose, on
   const datos = leido(pago);
   const unidad = cat.unidades.find((u) => u.id === (pago.unidad_id || pago.unidad_sugerida_id));
   const bruto = brutoDelRecibo(pago);
-  const repetido = pago.duplicados.find((d) => d.motivo === "referencia_e_importe") || pago.duplicados[0];
+  const repetido = pago.duplicados.find((d) => d.motivo === "referencia_e_importe") || pago.duplicados.find((d) => d.motivo === "nro_parcial_e_importe") || pago.duplicados[0];
   const verArchivo = async () => {
     if (!pago.archivo_path || !storage) return;
     const win = typeof window !== "undefined" ? window.open("", "_blank") : null;
@@ -335,7 +336,7 @@ function PagoCard({ db, storage, pago, cat, user, por, open, onOpen, onClose, on
           {pago.estado === "recibido" && <span className="purchasing-chip is-sin-stock">Sin leer</span>}
           {pago.origen === "manual" && <span className="purchasing-chip">Cargado a mano</span>}
           {datos.confianza != null && datos.confianza > 0 && datos.confianza < 0.6 && <span className="purchasing-chip is-sin-stock">Lectura dudosa</span>}
-          {repetido && <span className="purchasing-chip is-sin-stock"><AlertTriangle size={12} aria-hidden="true" /> {repetido.motivo === "referencia_e_importe" ? "Mismo Nº e importe que otro" : "Parecido a otro"}</span>}
+          {repetido && <span className="purchasing-chip is-sin-stock"><AlertTriangle size={12} aria-hidden="true" /> {repetido.motivo === "referencia_e_importe" ? "Mismo Nº e importe que otro" : repetido.motivo === "nro_parcial_e_importe" ? "Mismo importe y Nº parecido" : "Parecido a otro"}</span>}
         </div>
       </header>
       <p className="recibos-pago-quien">
@@ -345,7 +346,7 @@ function PagoCard({ db, storage, pago, cat, user, por, open, onOpen, onClose, on
       </p>
       {pago.sugerencia_motivo && <p className="muted small recibos-motivo">{pago.sugerencia_motivo}</p>}
       {bruto && <p className="small recibos-bruto">Orden de pago{bruto.nroOp ? ` Nº ${bruto.nroOp}` : ""} con retenciones por <b>{fmt(bruto.retenciones)}</b>: el recibo va por el bruto{bruto.bruto ? <> (<b>{fmt(bruto.bruto)}</b> = lo cobrado + retenciones)</> : null}.</p>}
-      {repetido && <p className="quote-warn small">Otro pago {repetido.otro_estado ? `(${estadoPago(repetido.otro_estado)})` : ""} del {day(repetido.otro_fecha)} por {fmt(repetido.otro_importe)}{repetido.otro_cliente ? ` de ${repetido.otro_cliente}` : ""}. Si es el mismo, descartalo.</p>}
+      {repetido && <p className="quote-warn small">Otro pago {repetido.otro_estado ? `(${estadoPago(repetido.otro_estado)})` : ""} del {day(repetido.otro_fecha)} por {fmt(repetido.otro_importe)}{repetido.otro_cliente ? ` de ${repetido.otro_cliente}` : ""}{repetido.otro_referencia ? ` · Nº ${repetido.otro_referencia}` : ""}. Si es el mismo, descartalo.</p>}
       {!open && <div className="recibos-botones">
         <button type="button" className="secondary" onClick={onOpen}>Revisar y confirmar</button>
         {pago.archivo_path && <button type="button" className="secondary" onClick={verArchivo}><FileText size={15} aria-hidden="true" /> Ver archivo</button>}

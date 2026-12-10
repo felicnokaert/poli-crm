@@ -309,3 +309,16 @@ test('lector: «Volver a leer» un listado limpia los cobros hermanos y sus cheq
   const r2 = await recibosReleer({ body: { pago_id: id } }, ENV, conHermano.http, { now: NOW });
   assert.equal(r2.status, 400);
 });
+
+test('lector: los certificados subidos ANTES que su orden de pago se vinculan cuando llega la orden (carpeta Comprobantes, 10/12)', async () => {
+  const { http, calls } = mundo({
+    tablas: {
+      retenciones: (u) => (u.includes('orden_pago_id=is.null') ? [{ id: 'r1', orden_pago_ref: 'X0002-00002777' }, { id: 'r2', orden_pago_ref: '0002-2777' }, { id: 'r3', orden_pago_ref: 'X0002-00009999' }] : []),
+    },
+    ia: { documento: 'orden_pago', fecha_operacion: '2026-11-30', importe: 4473772.75, importe_neto: 4473772.75, importe_bruto: 4559733.75, moneda: 'ARS', nro_orden_pago: 'X0002-00002777', pagador_nombre: 'El Arbolito' },
+  });
+  await recibosLeerDirecto({ body: { file: FILE, mime: 'application/pdf', name: 'OP.pdf' } }, ENV, http, { now: NOW });
+  const vinculadas = calls.filter((c) => c.method === 'PATCH' && c.url.includes('/retenciones?id=') && c.body.orden_pago_id === '22222222-2222-2222-2222-222222222222').map((c) => c.url);
+  assert.equal(vinculadas.length, 2);
+  assert.ok(vinculadas.some((u) => u.includes('r1')) && vinculadas.some((u) => u.includes('r2')));
+});

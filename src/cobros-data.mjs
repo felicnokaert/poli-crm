@@ -665,6 +665,21 @@ export async function pagosParaDiario(db, desde, hasta) {
   return (data || []).filter((p) => p.fecha_operacion).map((p) => ({ id: p.id, fecha: p.fecha_operacion, importe: r2(p.moneda === 'USD' ? p.importe_ars : p.importe), cliente: uno(p.cliente)?.razon_social || p.cliente_texto || '—', tipo: p.tipo, medio: medioDePago(p), estado: p.estado }));
 }
 
+/** 10/12 Historial de cobranzas: pagos de la app (todos menos descartados) del rango, con su Nº y la cuenta, para sumarlos
+ *  al historial del diario (src/historial-cobros.mjs unirConApp). Hasta 3000. */
+export async function pagosParaHistorial(db, desde, hasta) {
+  let query = db.from('pagos').select('id,fecha_operacion,importe,importe_ars,moneda,tipo,estado,referencia,cliente_texto,cliente:clientes(razon_social),cuenta:cuentas_bancarias(banco),cheques(nro,es_electronico)')
+    .neq('estado', 'descartado').order('fecha_operacion', { ascending: false }).limit(3000);
+  if (desde) query = query.gte('fecha_operacion', desde);
+  if (hasta) query = query.lte('fecha_operacion', hasta);
+  const { data, error } = await query;
+  fail(error);
+  return (data || []).filter((p) => p.fecha_operacion).map((p) => {
+    const cheque = (p.cheques || [])[0];
+    return { id: p.id, fecha: p.fecha_operacion, importe: r2(p.moneda === 'USD' ? (p.importe_ars || p.importe) : p.importe), moneda: p.moneda, cliente: uno(p.cliente)?.razon_social || p.cliente_texto || '', referencia: p.referencia || cheque?.nro || '', tipo: medioDePago(p), cuenta: uno(p.cuenta)?.banco || '', estado: p.estado };
+  });
+}
+
 // ─────────────────────────── Cuentas y clientes ───────────────────────────
 
 export async function guardarCuenta(db, form, id = null) {

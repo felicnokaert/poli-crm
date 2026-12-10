@@ -9,7 +9,7 @@ export { parseMonto };
 export { esEcheq, formatoCheque, medioDePago, numeroCheque, tipoCheque } from './cheque-format.mjs';
 // Los nombres son los submódulos de «Qué ve cada persona» (SUBMODULES.recibos en src/poliplast-app-plan.mjs).
 export const COBROS_TABS = [
-  ["hoy", "Hoy"], ["bandeja", "Por revisar"], ["cobranzas", "Cobranzas"], ["recibos", "Recibos emitidos"], ["cheques", "Cheques"], ["cajas", "Cajas"],
+  ["hoy", "Hoy"], ["bandeja", "Por revisar"], ["cobranzas", "Cobranzas"], ["recibos", "Recibos emitidos"], ["cheques", "Cheques"], ["historial", "Historial de cobranzas"], ["cajas", "Cajas"],
   ["salidas", "Salidas de caja"], ["cierre", "Cierre de caja"], ["planilla", "Planilla de cajas"], ["terceros", "MAS TIN (incluye promo) y SERCOB"], ["cambio", "Diferencia de cambio"],
   ["resumen", "Resumen"], ["conciliacion", "Conciliación"], ["diario", "Cruce con el diario"], ["cuentas", "Cuentas"], ["pagos", "Pagos"],
   ["enlaces", "Enlaces de carga"], ["entrenamiento", "Entrenamiento"], ["diagnostico", "Diagnóstico"],

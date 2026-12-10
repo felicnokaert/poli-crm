@@ -23,3 +23,9 @@ test("Los cartuchos 3M (filtros) no se sugieren como Pomo; el sellador sí", asy
   assert.equal(sugerirUnidad("CARTUCHO 3M 6001", "3M-6001-1"), "");
   assert.equal(sugerirUnidad("SELLADOR CARTUCHO 300 ML"), "Pomo");
 });
+
+test('Preparadores: un nombre por persona aunque la planilla diga JERE, FACU o JUAN MANUEL', async () => {
+  const { listaPreparadores } = await import('../src/logistica/preparar.mjs');
+  const l = listaPreparadores(['JERE', 'JEREMÍAS', 'FACU', 'FACUNDO', 'JUAN', 'JUAN MANUEL', 'NEYEN', '', null]);
+  assert.deepEqual(l, ['Juan', 'Jeremías', 'Facundo', 'Neyen']);
+});

@@ -1,3 +1,4 @@
+import { shownCount } from './stock-model.mjs';
 // Hoja de stock completa (28/11, Felipe: «sumame las columnas, páginas, ordenarlo y filtrarlo»; «tienen que estar todos los
 // productos»; «que sean productos activos, no impuestos, no fletes, no envíos…»). La base es el CATÁLOGO MAESTRO (la limpieza
 // que se hizo con Diego: catalog_variants activas), más lo que se contó en la app de conteo aunque no esté en el catálogo.
@@ -102,7 +103,7 @@ export function reviewList(cb = new Map(), sheet = [], sales = null) {
 }
 
 const STATUS_ORDER = { negativo: -1, sin: 0, poco: 1, hay: 2, 'sin-conteo': 3 };
-const countValue = (cell) => (cell ? (cell.kgNow ?? cell.count ?? 0) : null);
+const countValue = (cell) => (cell ? (cell.kgNow ?? shownCount(cell).value) : null);
 const SORTERS = {
   name: (row) => plain(row.name),
   family: (row) => plain(`${row.family} ${row.subfamily}`),
@@ -238,7 +239,7 @@ export function conSalidas(row, salidas, { ml = null, dev = null } = {}) {
     const salio = salidoDesde(salidas, row.sku, dep, cell.at);
     const porMl = ml ? salidoDesde(ml, row.sku, dep, cell.at) : 0;
     const volvio = dev ? salidoDesde(dev, row.sku, dep, cell.at) : 0;
-    return salio || porMl || volvio ? (Number(cell.count) || 0) - salio - porMl + volvio : null;
+    return salio || porMl || volvio ? shownCount(cell).value - salio - porMl + volvio : null;
   };
   const vdNeto = neto(row.vd, 'vd');
   const mdqNeto = neto(row.mdq, 'mdq');

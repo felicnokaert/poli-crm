@@ -6,7 +6,7 @@ import { useConfirm } from "./ConfirmDialog.jsx";
 import { compararPlanilla, excelPlanilla, filasPlanilla, gruposUbicacion, leerCsv, leerExcel } from "./clasificar-planilla.mjs";
 import { cargarZipnova } from "./zipnova.mjs";
 import { ubicacionSku } from "./logistica/ubicaciones-sku.mjs";
-import { PREPARADORES } from "./logistica/preparar.mjs";
+import { listaPreparadores } from "./logistica/preparar.mjs";
 import { useZonasDeposito } from "./hooks/useZonasDeposito.js";
 import { ZonasDeposito } from "./logistica/ZonasDeposito.jsx";
 import { DEPOSITOS_ZONAS, opcionesZonas, zonasEnUso } from "./logistica/zonas-deposito.mjs";
@@ -85,10 +85,8 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
   }, [ubic.valor, zonasDep.config, depUbic]);
   // 6/12: preparadores para elegir = los de la lista fija + los que ya figuran en la ubicación de este depósito
   const preparadores = useMemo(() => {
-    const uso = new Set(PREPARADORES);
     const v = depUbic === "mdq" ? (ubic.valor?.depositos?.mdq || {}) : (ubic.valor || {});
-    for (const u of [...Object.values(v.skus || {}), ...(Array.isArray(v.familias) ? v.familias : [])]) if (u?.prep) uso.add(u.prep);
-    return [...uso];
+    return listaPreparadores([...Object.values(v.skus || {}), ...(Array.isArray(v.familias) ? v.familias : [])].map((u) => u?.prep));
   }, [ubic.valor, depUbic]);
   const ubicDe = useMemo(() => { const cache = new Map(); return (sku) => { const k = normSku(sku); if (!cache.has(k)) cache.set(k, ubicacionSku(k, ubic.valor || {}, depUbic)); return cache.get(k); }; }, [ubic.valor, depUbic]);
   const guardarUbic = async (skus, cambio) => {
@@ -427,7 +425,7 @@ function UbicacionSku({ sku, u, puede, cargando, opciones, borrador, setBorrador
     setBorrador(nuevo);
     guardar({ zona: nuevo.zona, pasillo: nuevo.pasillo, prep: nuevo.prep }).then(() => setBorrador(undefined));
   };
-  const lista = [...new Set([...preparadores, ...(valor.prep ? [valor.prep] : [])])];
+  const lista = listaPreparadores(valor.prep ? [valor.prep] : [], preparadores);
   return (
     <>
       <td className="clasif-ubic">

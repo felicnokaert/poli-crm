@@ -146,6 +146,20 @@ export function countInfo(cell, now = Date.now()) {
 // «Para ajustar» (Diego 27/11): diferencias entre lo contado y Contabilium en cada depósito, en la unidad de Contabilium
 // (lo contado × lo que trae cada bulto/tambor/tira; si se contó en kilos, los kilos), más los negativos de Contabilium.
 // Tolerancia: 1 unidad o el 2 %. Devuelve la lista y cuánto coincide, para que Diego cargue el ajuste en Contabilium.
+/** 10/12 (Felipe: «baldes en kg, cae de maduro que no»): lo contado en la unidad de Contabilium. Kilos y granel en kg;
+ * una tira de 20 baldes o una caja de 12 se pasa a unidades (8 tiras = 160 baldes), así se compara directo. */
+export function shownCount(cell) {
+  if (!cell) return null;
+  const cap = Number(cell.cap) || 0;
+  const unit = String(cell.unit || '').toLowerCase();
+  const name = String(cell.name || '').toLowerCase();
+  if (cap > 1 && !KG_UNITS.test(unit)) {
+    const label = /rollo/.test(unit) ? (/m2|m²/.test(name) ? 'm²' : 'm') : 'u.';
+    return { value: (Number(cell.count) || 0) * cap, label, detail: `${(Number(cell.count) || 0).toLocaleString('es-AR')} ${unit} de ${cap.toLocaleString('es-AR')}` };
+  }
+  return { value: Number(cell.count) || 0, label: unit === 'unidad' ? 'u.' : unit, detail: '' };
+}
+
 export function countedUnits(cell) {
   if (!cell) return null;
   if (KG_UNITS.test(String(cell.unit || ''))) return Number(cell.count) || 0;

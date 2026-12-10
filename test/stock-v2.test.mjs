@@ -46,10 +46,13 @@ test('Fila compacta: un solo número (≈ lo que queda) y el detalle de remitos 
   const cell = { count: 400, unit: 'Unidad', at: '2026-12-01T10:00' };
   const sum = cellSummary(cell, { salio: 350, ml: 10, dev: 2 });
   assert.equal(sum.main, '≈ 42');
-  assert.equal(sum.counted, '400 unidad');
+  assert.equal(sum.counted, '400 u.');
   assert.match(sum.moves, /− 350 por remitos/);
   assert.match(sum.moves, /\+ 2 por devoluciones/);
-  assert.equal(cellSummary(cell).main, '400 unidad', 'sin movimientos, lo contado');
+  assert.equal(cellSummary(cell).main, '400 u.', 'sin movimientos, lo contado');
+  // 10/12: 8 tiras de 20 baldes = 160 u. (como Contabilium), no «160 kg» ni «8 tira»
+  assert.equal(cellSummary({ count: 8, unit: 'Tira', cap: 20, name: 'BALDE 20 L' }).main, '160 u.');
+  assert.equal(cellSummary({ count: 3, unit: 'Caja', cap: 12 }).main, '36 u.');
   assert.equal(cellSummary({ count: 2, unit: 'Tambor', kg: 440, kgNow: 440 }, { salio: 1 }).main, '440 kg', 'en kilos no resta remitos');
   assert.equal(cellSummary({ count: 1, unit: 'u' }, { salio: 3 }).negative, true);
   assert.deepEqual(remitoNumbers([{ numero: 'A' }, { numero: 'A' }, { numero: 'B' }, { numero: '' }, { numero: 'C' }, { numero: 'D' }, { numero: 'E' }]), { shown: ['#A', '#B', '#C', '#D'], more: 1 });

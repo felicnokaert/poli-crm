@@ -1,3 +1,5 @@
+import { shownCount } from './stock-model.mjs';
+
 // 6/12 (Felipe: «no tener 3 pestañas Hoja / Clasificar / Conciliar-Revisar para lo mismo»): Stock → «Productos», una
 // sola vista con los mismos filtros arriba (empresa, familia, estado, búsqueda) y «Mostrar» qué columnas ver:
 //  - Stock: lo contado, Contabilium, ventas y precios (las columnas elegibles de siempre);
@@ -44,12 +46,12 @@ const qty = (value) => Number(value).toLocaleString('es-AR', { maximumFractionDi
  * del conteo salió o volvió mercadería, se muestra lo que queda (≈) y el detalle va en el globito y en el panel. */
 export function cellSummary(cell, { salio = 0, ml = 0, dev = 0 } = {}) {
   if (!cell) return null;
-  const unit = String(cell.unit || '').toLowerCase();
   const moved = salio > 0 || ml > 0 || dev > 0;
-  const counted = cell.kgNow != null ? `${qty(cell.kgNow)} kg` : `${qty(cell.count)} ${unit}`.trim();
-  const net = moved && cell.kgNow == null ? cell.count - salio - ml + dev : null;
+  const shown = shownCount(cell);
+  const counted = cell.kgNow != null ? `${qty(cell.kgNow)} kg` : `${qty(shown.value)} ${shown.label}`.trim();
+  const net = moved && cell.kgNow == null ? shown.value - salio - ml + dev : null;
   const moves = [salio > 0 ? `− ${qty(salio)} por remitos` : '', ml > 0 ? `− ${qty(ml)} por etiquetas de ML` : '', dev > 0 ? `+ ${qty(dev)} por devoluciones` : ''].filter(Boolean).join(', ');
-  return { counted, net, negative: net != null && net < 0, moves, main: net != null ? `≈ ${qty(net)}` : counted };
+  return { counted, net, negative: net != null && net < 0, moves, main: net != null ? `≈ ${qty(net)}` : counted, detail: shown.detail };
 }
 
 /** Números de remito (sin repetir, los primeros n) para la línea compacta del panel. */

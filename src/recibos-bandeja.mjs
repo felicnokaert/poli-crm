@@ -113,12 +113,15 @@ export function faltantes(borrador, cheques = []) {
     else if (cheques.some((c) => !DATE.test(c.fecha_pago || ''))) falta.push(`la fecha de cobro ${del}`);
     else if (cheques.some((c) => !DATE.test(c.fecha_emision || ''))) falta.push(`la fecha de emisión ${del}`);
     else if (cheques.some((c) => c.fecha_emision > c.fecha_pago)) falta.push(`revisar ${borrador.tipo === 'echeq' ? 'el e-cheq' : 'el cheque'}: la emisión es después del pago`);
+    // 10/12 (Felipe): en cheques el número es el de cada cheque (no hay «Nº de operación»).
+    if (cheques.length && cheques.some((c) => !String(c.nro || '').trim())) falta.push(`el número ${del}`);
+    if (cheques.length > 1 && cheques.some((c) => !(parseMonto(c.importe) > 0))) falta.push(`el importe de cada ${borrador.tipo === 'echeq' ? 'e-cheq' : 'cheque'}`);
   }
   return falta;
 }
 
 /** Lo que se guarda en recibos.pagos (mismas reglas que guardarPago de PoliRecibos). */
-export function cambiosDe(actual, borrador) {
+export function cambiosDe(actual, borrador, cheques = []) {
   const unidad = borrador.unidad_id || null;
   const cambios = {
     fecha_operacion: DATE.test(borrador.fecha || '') ? borrador.fecha : null,
@@ -130,6 +133,9 @@ export function cambiosDe(actual, borrador) {
     referencia: String(borrador.referencia || '').trim() || null,
     moneda: borrador.moneda === 'USD' ? 'USD' : 'ARS',
   };
+  // 10/12: en cheques y e-cheqs la referencia del pago son los números de los cheques (así funcionan los avisos de repetido).
+  const nros = esCheque(cambios.tipo) ? cheques.map((c) => String(c.nro || '').trim()).filter(Boolean) : [];
+  if (nros.length) cambios.referencia = nros.join(', ').slice(0, 200);
   // Dólares: TC aplicado (BNA billete venta, editable) e importe en pesos; pesos: el mismo importe.
   const tc = cambios.moneda === 'USD' ? parseMonto(borrador.tc) : null;
   if (cambios.moneda === 'USD') {
@@ -256,7 +262,7 @@ export async function guardarPago(db, { pago, borrador, cheques = [], confirmar 
   fail(error);
   if (!actual) return { ok: false, aviso: 'Ese pago ya no está.' };
   if (!PENDIENTES.includes(actual.estado)) return { ok: false, aviso: 'Ese pago ya no está por revisar (alguien lo confirmó o descartó).' };
-  const cambios = cambiosDe(actual, borrador);
+  const cambios = cambiosDe(actual, borrador, cheques);
 
   // Cheques: se guardan las fechas y el número de cada uno; si no hay, se crea con lo cargado.
   if (esCheque(cambios.tipo)) {

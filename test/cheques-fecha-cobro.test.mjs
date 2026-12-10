@@ -30,10 +30,10 @@ const op = (q, name) => q.ops.find(([n]) => n === name);
 
 test('cheques: sin fecha de cobro no se confirma; el aviso lo dice con esas palabras', () => {
   const ok = { fecha: '2026-12-02', importe: '1000', cliente_id: 'c', unidad_id: 'u', tipo: 'echeq' };
-  assert.deepEqual(faltantes(ok, [{ fecha_emision: '2026-12-01', fecha_pago: '' }]), ['la fecha de cobro del e-cheq']);
-  assert.deepEqual(faltantes({ ...ok, tipo: 'cheque' }, [{ fecha_emision: '', fecha_pago: '' }]), ['la fecha de cobro del cheque']);
-  assert.deepEqual(faltantes({ ...ok, tipo: 'cheque' }, [{ fecha_emision: '', fecha_pago: '2026-12-30' }]), ['la fecha de emisión del cheque']);
-  assert.deepEqual(faltantes(ok, [{ fecha_emision: '2026-12-01', fecha_pago: '2027-01-15' }]), []);
+  assert.deepEqual(faltantes(ok, [{ nro: '1', fecha_emision: '2026-12-01', fecha_pago: '' }]), ['la fecha de cobro del e-cheq']);
+  assert.deepEqual(faltantes({ ...ok, tipo: 'cheque' }, [{ nro: '1', fecha_emision: '', fecha_pago: '' }]), ['la fecha de cobro del cheque']);
+  assert.deepEqual(faltantes({ ...ok, tipo: 'cheque' }, [{ nro: '1', fecha_emision: '', fecha_pago: '2026-12-30' }]), ['la fecha de emisión del cheque']);
+  assert.deepEqual(faltantes(ok, [{ nro: '1', fecha_emision: '2026-12-01', fecha_pago: '2027-01-15' }]), []);
 });
 
 test('cheques: el orden de vencimientos es por fecha de cobro, nunca por emisión (sin cobro al final)', () => {

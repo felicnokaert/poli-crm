@@ -15,8 +15,8 @@ export const COLUMNAS = [
   ['es_tambor', 'Tambor', 'sino'],
   ['es_maquina', 'Máquina', 'sino'],
   ['es_repuesto', 'Repuesto', 'sino'],
-  ['conteo', 'Conteo', 'sino'],
-  ['dosificado', 'Dosificado', 'sino'],
+  ['conteo', 'Se cuenta', 'sino'],
+  ['dosificado', 'Se dosifica', 'sino'],
   ['stock_minimo', 'Stock mínimo', 'num'],
   ['demora_dias', 'Demora (días)', 'num'],
   ['prep', 'Preparador', 'ubic'],
@@ -24,11 +24,17 @@ export const COLUMNAS = [
   ['pasillo', 'Pasillo', 'ubic'],
 ];
 
+// Vista «Depósito» (Diego, 10/12): solo lo del depósito. Títulos viejos que también se aceptan al subir.
+const DEPOSITO = new Set(['sku', 'nombre', 'um', 'conteo', 'dosificado', 'prep', 'zona', 'pasillo']);
+const ALIAS = { conteo: 'Conteo', dosificado: 'Dosificado' };
+export const columnasDe = (deposito = false) => (deposito ? COLUMNAS.filter(([k]) => DEPOSITO.has(k)) : COLUMNAS);
+
 const siNo = (v) => (v === true ? 'Sí' : v === false ? 'No' : '');
 
 /** Filas de la planilla (matriz de textos, con encabezado) para los productos que se ven. */
-export function filasPlanilla(rows = [], config = new Map(), ubicDe = () => ({})) {
-  const out = [COLUMNAS.map(([, t]) => t)];
+export function filasPlanilla(rows = [], config = new Map(), ubicDe = () => ({}), { deposito = false } = {}) {
+  const COLS = columnasDe(deposito);
+  const out = [COLS.map(([, t]) => t)];
   const vistos = new Set();
   for (const row of rows) {
     const sku = normSku(row.sku);
@@ -36,7 +42,7 @@ export function filasPlanilla(rows = [], config = new Map(), ubicDe = () => ({})
     vistos.add(sku);
     const f = config.get(sku) || {};
     const u = ubicDe(sku) || {};
-    out.push(COLUMNAS.map(([k, , tipo]) => {
+    out.push(COLS.map(([k, , tipo]) => {
       if (k === 'sku') return sku;
       if (k === 'nombre') return String(row.name || '');
       if (tipo === 'sino') return siNo(f[k]);
@@ -90,7 +96,7 @@ export function compararPlanilla(matriz = [], rows = [], config = new Map(), ubi
   if (!matriz.length) { res.errores.push({ fila: 0, sku: '', motivo: 'La planilla está vacía.' }); return res; }
   const titulos = matriz[0].map(sinTilde);
   const col = {};
-  for (const [k, t] of COLUMNAS) { const i = titulos.indexOf(sinTilde(t)); if (i >= 0) col[k] = i; }
+  for (const [k, t] of COLUMNAS) { let i = titulos.indexOf(sinTilde(t)); if (i < 0 && ALIAS[k]) i = titulos.indexOf(sinTilde(ALIAS[k])); if (i >= 0) col[k] = i; }
   if (col.sku == null) { res.errores.push({ fila: 1, sku: '', motivo: 'Falta la columna «SKU» (usá la planilla que baja la app).' }); return res; }
   const porSku = new Map(rows.map((r) => [normSku(r.sku), r]));
   const unidades = new Map(UNIDADES.map((u) => [sinTilde(u), u]));
@@ -141,15 +147,16 @@ export function gruposUbicacion(cambios = []) {
 }
 
 /** Excel de la planilla (con listas desplegables en Unidad y Sí/No). ExcelJS se pasa desde afuera (import dinámico). */
-export async function excelPlanilla(matriz, ExcelJS) {
+export async function excelPlanilla(matriz, ExcelJS, { deposito = false } = {}) {
+  const COLS = columnasDe(deposito);
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet('Clasificar');
   matriz.forEach((f) => ws.addRow(f));
   ws.getRow(1).font = { bold: true };
   ws.views = [{ state: 'frozen', ySplit: 1, xSplit: 2 }];
-  COLUMNAS.forEach(([k, t], i) => { ws.getColumn(i + 1).width = k === 'nombre' ? 46 : k === 'sku' ? 20 : Math.max(10, t.length + 3); });
+  COLS.forEach(([k, t], i) => { ws.getColumn(i + 1).width = k === 'nombre' ? 46 : k === 'sku' ? 20 : Math.max(10, t.length + 3); });
   const ultima = Math.max(2, matriz.length);
-  COLUMNAS.forEach(([, , tipo], i) => {
+  COLS.forEach(([, , tipo], i) => {
     const lista = tipo === 'sino' ? '"Sí,No"' : tipo === 'um' ? `"${UNIDADES.join(',')}"` : '';
     if (!lista) return;
     for (let r = 2; r <= ultima; r += 1) ws.getCell(r, i + 1).dataValidation = { type: 'list', allowBlank: true, formulae: [lista] };
@@ -159,7 +166,7 @@ export async function excelPlanilla(matriz, ExcelJS) {
     ['Cómo completar la planilla'],
     ['1. Cambiá solo lo que quieras. Una celda vacía NO borra nada: queda como está en la app.'],
     ['2. No cambies la columna SKU. «Producto» es solo para guiarte (no se guarda).'],
-    ['3. Tambor, Máquina, Repuesto, Conteo y Dosificado: Sí o No.'],
+    [deposito ? '3. Se cuenta y Se dosifica: Sí o No.' : '3. Tambor, Máquina, Repuesto, Se cuenta y Se dosifica: Sí o No.'],
     [`4. Unidad: ${UNIDADES.join(', ')}.`],
     ['5. Preparador, Zona y Pasillo son los de este depósito (el que estaba elegido al bajar la planilla).'],
     ['6. Guardala como Excel y subila en Stock → Clasificar → «Subir planilla». Antes de guardar, la app muestra qué cambia.'],

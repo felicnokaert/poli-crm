@@ -688,7 +688,7 @@ export function StockView({ sectionLinks = [], supabase = null, isAdmin = false,
         </section>
       ) : null}
 
-      {modoActual === "clasificar" ? <StockClasificar rows={rowsClasif} supabase={supabase} who={userEmail} skuConfig={skuConfig} kits={apps?.kits || new Map()} familias={facet.families} subfamilias={facet.subfamilies} editor={extraTabs.find((tab) => tab.id === "productos")?.node || null} getFirma={getFirma} persona={persona} onOcultar={puedeOcultar ? ocultar : null} /> : null}
+      {modoActual === "clasificar" ? <StockClasificar rows={rowsClasif} supabase={supabase} who={userEmail} skuConfig={skuConfig} kits={apps?.kits || new Map()} familias={facet.families} subfamilias={facet.subfamilies} editor={extraTabs.find((tab) => tab.id === "productos")?.node || null} getFirma={getFirma} persona={persona} onOcultar={puedeOcultar ? ocultar : null} vistaCompleta={isAdmin} /> : null}
 
       {modoActual === "diferencias" ? (
         <div className="segmented stock-subvistas" role="group" aria-label="Diferencias con Contabilium">

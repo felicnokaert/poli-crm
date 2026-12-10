@@ -108,3 +108,9 @@ test('para ajustar: pasa lo contado a la unidad de Contabilium y separa diferenc
   assert.deepEqual(rows.map((row) => [row.sku, row.depot, row.diff]), [['IF-1517', 'Mar del Plata', -20], ['BL-10', 'Villa Domínico', 20], ['PM1', 'Mar del Plata', null]]);
   assert.match(adjustCsv(rows), /IF-1517/);
 });
+
+test('Stock: un balde con capacidad se muestra en unidades, no en kilos (Felipe 10/12)', () => {
+  const c = latestCounts([{ key: 'log:x', value: [{ sku: 'BLBL-20-1', cant: 6, cap: 20, unidad: 'Unidad', depId: 'mardel', fecha: '20/11/2026', hora: '09:30' }, { sku: 'R-29', cant: 2, cap: 25, unidad: 'Bidón', depId: 'mardel', fecha: '20/11/2026', hora: '09:30' }] }]);
+  assert.equal(c.find((r) => r.sku === 'BLBL-20-1').kg, null);
+  assert.equal(c.find((r) => r.sku === 'R-29').kg, 50);
+});

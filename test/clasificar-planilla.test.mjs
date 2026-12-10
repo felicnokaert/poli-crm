@@ -18,7 +18,7 @@ test('planilla: baja lo cargado y al subirla solo cambia lo distinto (vacío no 
   // Diego completa: R-29 en Bidón 1 kg, dosificado sí, zona B; BL-20L queda igual salvo el mínimo.
   const t = leida[0];
   const fila = (sku, cambios) => t.map((titulo, i) => (titulo in cambios ? cambios[titulo] : (sku === 'BL-20L' ? leida[1][i] : i === 0 ? sku : '')));
-  const subida = [t, fila('BL-20L', { 'Stock mínimo': '8' }), fila('R-29', { Unidad: 'bidon', Presentación: '1 kg', Dosificado: 'si', Zona: 'B' })];
+  const subida = [t, fila('BL-20L', { 'Stock mínimo': '8' }), fila('R-29', { Unidad: 'bidon', Presentación: '1 kg', 'Se dosifica': 'si', Zona: 'B' })];
   const r = compararPlanilla(subida, rows, config, ubicDe);
   assert.equal(r.errores.length, 0);
   assert.equal(r.cambios.length, 2);
@@ -35,4 +35,10 @@ test('planilla: avisa lo que no entiende y no toca SKU que no están', () => {
   assert.equal(r.errores.length, 3);
   assert.deepEqual(r.noEstan, ['OTRO']);
   assert.equal(compararPlanilla([['Producto'], ['x']], rows, config, ubicDe).errores.length, 1);
+});
+
+test('planilla de depósito: solo unidad, se cuenta, se dosifica, preparador, zona y pasillo', () => {
+  const m = filasPlanilla(rows, config, ubicDe, { deposito: true });
+  assert.deepEqual(m[0], ['SKU', 'Producto', 'Unidad', 'Se cuenta', 'Se dosifica', 'Preparador', 'Zona', 'Pasillo']);
+  assert.deepEqual(m[1], ['BL-20L', 'Balde 20 L', 'Balde', 'Sí', '', '', 'A', '1']);
 });

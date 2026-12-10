@@ -15,6 +15,9 @@ export function stamp(fecha = '', hora = '') {
 
 const num = (value) => (value === '' || value == null || !Number.isFinite(Number(value)) ? null : Number(value));
 const KG_UNITS = /^(kilo|kg|kilos)$/i;
+// 10/12 (Felipe: «¿está en kg? ¿baldes? cae de maduro que no»): solo se pasa a kilos lo que se vende a granel (tambor,
+// bidón, IBC). Un balde, una caja o una tira con capacidad (balde 20 L) se muestra en unidades, no «120 kg».
+const GRANEL_UNITS = /tambor|bid[oó]n|\bibc\b/i;
 
 // logs: [{ key, value: [renglones] }] → último conteo por depósito y SKU.
 export function latestCounts(logs = []) {
@@ -29,7 +32,7 @@ export function latestCounts(logs = []) {
       const cap = num(row.cap);
       const cant = Number(row.cant) || 0;
       // Kilos: si la unidad ya es kilo, la cantidad; si es un envase con capacidad (tambor 220), cantidad × capacidad.
-      const kg = KG_UNITS.test(String(row.unidad || '')) ? cant : cap ? cant * cap : null;
+      const kg = KG_UNITS.test(String(row.unidad || '')) ? cant : cap && GRANEL_UNITS.test(String(row.unidad || '')) ? cant * cap : null;
       latest.set(key, { sku: row.sku, name: row.nombre || row.sku, depId: row.depId, depot: row.depNombre || row.depId, category: row.catNombre || '', unit: row.unidad || '', cap, count: cant, kg, at, by: row.contador || '' });
     }
   }

@@ -669,7 +669,6 @@
 :root[data-theme="dark"] .import-photo img { background: #1c1c1f; }
 :root[data-theme="dark"] .import-nophoto { background: #1c1c1f; }
 :root[data-theme="dark"] .import-edit { background: #1c1c1f; }
-:root[data-theme="dark"] .expresos-clientes li { background: #26262a; }
 :root[data-theme="dark"] .pdfed-checker { background: #1c1c1f; }
 :root[data-theme="dark"] .stock-foto-dialog { background: #26262a; }
 :root[data-theme="dark"] .stock-foto-miniaturas img { background: #26262a; }
@@ -1637,7 +1636,6 @@
   :root:not([data-theme="light"]) .import-photo img { background: #1c1c1f; }
   :root:not([data-theme="light"]) .import-nophoto { background: #1c1c1f; }
   :root:not([data-theme="light"]) .import-edit { background: #1c1c1f; }
-  :root:not([data-theme="light"]) .expresos-clientes li { background: #26262a; }
   :root:not([data-theme="light"]) .pdfed-checker { background: #1c1c1f; }
   :root:not([data-theme="light"]) .stock-foto-dialog { background: #26262a; }
   :root:not([data-theme="light"]) .stock-foto-miniaturas img { background: #26262a; }

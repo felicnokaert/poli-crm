@@ -27,5 +27,5 @@ test("Clasificar: la vista completa solo con vistaCompleta (administradores)", a
   const boton = [...container.querySelectorAll("button")].find((b) => b.textContent.startsWith("Completa"));
   assert.ok(boton);
   fireEvent.click(boton);
-  assert.ok([...container.querySelectorAll("thead th")].some((th) => th.textContent.trim() === "Presentación"));
+  assert.ok([...container.querySelectorAll("thead th")].some((th) => th.getAttribute("title") === "Presentación"));
 });

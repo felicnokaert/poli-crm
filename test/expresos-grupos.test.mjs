@@ -126,3 +126,32 @@ test('filtrarExpresosClientes busca por expreso, cliente y zona', () => {
   assert.equal(filtrarExpresosClientes(lista, { zona: 'Santa Fe' })[0].nombre, 'Brecia');
   assert.equal(filtrarExpresosClientes(lista, { texto: 'nada' }).length, 0);
 });
+
+test('10/12: a qué zona suele ir cada expreso y la localidad de cada cliente', async () => {
+  const { zonaDestino, destinosPorExpreso, conDestinos } = await import('../src/expresos.mjs');
+  assert.equal(zonaDestino('MATADEROS', 'Ciudad de Buenos Aires'), 'CABA');
+  assert.equal(zonaDestino('CASTELAR', 'Buenos Aires'), 'GBA');
+  assert.equal(zonaDestino('Buenos Aires', 'Ramos Mejia'), 'GBA');
+  assert.equal(zonaDestino('SAN MARTIN', 'Mendoza'), 'Mendoza');
+  assert.equal(zonaDestino('MARCOS JUAREZ', 'Cordoba'), 'Córdoba');
+  assert.equal(zonaDestino('', ''), '');
+  const P = (expreso_id, cliente, localidad, provincia, fecha = '2026-12-01', estado = 'despachado') => ({ expreso_id, cliente, localidad, provincia, fecha_despacho: fecha, estado });
+  const pedidos = [
+    P('fp', 'Fulano SA', 'CABA', 'CABA'), P('fp', 'Fulano S.A.', 'CABA', 'CABA', '2026-12-05'), P('fp', 'Mengano', 'LOMAS DE ZAMORA', 'Buenos Aires'),
+    P('fp', 'Zutano', 'LA FALDA', 'Cordoba', '2026-12-02', 'cargado'),
+    P('cr', 'Perengano', 'SAN MIGUEL DE TUCUMAN', 'Tucuman'),
+  ];
+  const d = destinosPorExpreso(pedidos).get('fp');
+  assert.deepEqual(d.destinos, [{ zona: 'CABA', n: 2 }, { zona: 'GBA', n: 1 }]);
+  assert.equal(d.clientes[0].nombre, 'Fulano SA');
+  assert.equal(d.clientes[0].localidad, 'Caba');
+  assert.equal(d.clientes[0].n, 2);
+  assert.equal(d.clientes[1].localidad, 'Lomas De Zamora');
+  const lista = conDestinos([
+    { id: 'fp', nombre: 'Full Pack', grupo: 'empresa', zonas: [] },
+    { id: 'mem:x', nombre: 'Brecia', grupo: 'clientes', zonas: [], clientes: [{ entity_key: 'nombre:perengano', nombre: 'PERENGANO', particular: {} }] },
+  ], pedidos);
+  assert.equal(lista[0].clientesDespacho.length, 2);
+  assert.equal(lista[1].clientes[0].localidad, 'San Miguel De Tucuman');
+  assert.deepEqual(lista[1].destinos, []);
+});

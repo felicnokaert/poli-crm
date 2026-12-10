@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Globe, Mail, MapPin, MessageCircle, Phone, Search } from "lucide-react";
 import { createExpreso, loadDespachosExpresos, loadExpresos, loadMemoriaExpresos, pasarAEmpresa, saveExpresoFicha } from "./contact-memory-data.js";
-import { armarExpresosClientes, armarExpresosEmpresa, fechaCorta, filtrarExpresos, filtrarExpresosClientes, mapaLink, resumenDespachos, telLink, webLink, whatsappDe, zonasDisponibles } from "./expresos.mjs";
+import { armarExpresosClientes, armarExpresosEmpresa, conDestinos, fechaCorta, filtrarExpresos, filtrarExpresosClientes, mapaLink, resumenDespachos, telLink, webLink, whatsappDe, zonasDisponibles } from "./expresos.mjs";
 
 // 06/12 (Felipe): la ficha de cada expreso a mano en Depósito → Stock → pestaña «Expresos». Misma fuente que Entregas
 // (entregas_expresos + expreso_fichas): lo que se edita acá se ve en Entregas y al revés. La lista de expresos (alta,
@@ -35,8 +35,8 @@ export function Expresos({ supabase = null, canEdit = false }) {
     return () => { vivo = false; };
   }, [supabase]);
   const fichas = useMemo(() => new Map((base?.fichas || []).map((f) => [f.expreso_id, f])), [base]);
-  const empresa = useMemo(() => (base ? armarExpresosEmpresa(base.expresos, fichas, resumenDespachos(base.pedidos)) : []), [base, fichas]);
-  const clientes = useMemo(() => (base ? armarExpresosClientes({ expresos: base.expresos, fichas, memoria: base.memoria }) : []), [base, fichas]);
+  const empresa = useMemo(() => (base ? conDestinos(armarExpresosEmpresa(base.expresos, fichas, resumenDespachos(base.pedidos)), base.pedidos) : []), [base, fichas]);
+  const clientes = useMemo(() => (base ? conDestinos(armarExpresosClientes({ expresos: base.expresos, fichas, memoria: base.memoria }), base.pedidos) : []), [base, fichas]);
   const lista = grupo === "empresa" ? empresa : clientes;
   const zonas = useMemo(() => zonasDisponibles(lista), [lista]);
   const visibles = useMemo(() => (grupo === "empresa" ? filtrarExpresos(empresa, { texto, zona, soloActivos }) : filtrarExpresosClientes(clientes, { texto, zona })), [grupo, empresa, clientes, texto, zona, soloActivos]);
@@ -167,6 +167,9 @@ function Tarjeta({ expreso, grupo = "empresa", canEdit, onEdit, onPasar = null }
         </div>
       </div>
       {expreso.zonas.length ? <div className="expresos-zonas">{expreso.zonas.map((z) => <span key={z} className="expresos-zona">{z}</span>)}</div> : null}
+      {expreso.destinos?.length ? (
+        <p className="expresos-destinos small"><b>Suele ir a:</b> {expreso.destinos.slice(0, 4).map((d) => `${d.zona} (${d.n})`).join(" · ")}{expreso.destinos.length > 4 ? ` · y ${expreso.destinos.length - 4} más` : ""}</p>
+      ) : null}
       {!expreso.conDatos ? <p className="muted small">Sin ficha todavía{canEdit ? ": tocá «Editar ficha» para cargar teléfono, horario y sucursales." : "."}</p> : (
         <div className="expresos-datos">
           {f.contacto ? <p><b>Contacto:</b> {f.contacto}</p> : null}
@@ -200,19 +203,32 @@ function Tarjeta({ expreso, grupo = "empresa", canEdit, onEdit, onPasar = null }
           {f.notas ? <p className="expresos-notas">{f.notas}</p> : null}
         </div>
       )}
-      {grupo === "clientes" && expreso.clientes.length ? (
-        <div className="expresos-clientes">
-          <b>Clientes que lo usan ({expreso.clientes.length})</b>
-          <ul>
-            {expreso.clientes.map((c) => {
-              const lo = [c.particular.sucursal ? `Sucursal: ${c.particular.sucursal}` : "", c.particular.horario ? `Horario: ${c.particular.horario}` : "", c.particular.telefono ? `Tel.: ${c.particular.telefono}` : "", c.particular.nota].filter(Boolean);
-              return <li key={c.entity_key}><strong>{c.nombre}</strong>{lo.length ? <span className="muted">{lo.join(" · ")}</span> : null}</li>;
-            })}
-          </ul>
-        </div>
-      ) : null}
+      <ClientesDesplegable
+        titulo={grupo === "clientes" ? "Clientes que lo usan" : "Clientes a los que salió"}
+        filas={grupo === "clientes"
+          ? expreso.clientes.map((c) => ({ key: c.entity_key, nombre: c.nombre, localidad: c.localidad, extra: [c.particular.sucursal ? `Sucursal: ${c.particular.sucursal}` : "", c.particular.horario ? `Horario: ${c.particular.horario}` : "", c.particular.telefono ? `Tel.: ${c.particular.telefono}` : "", c.particular.nota].filter(Boolean).join(" · ") }))
+          : (expreso.clientesDespacho || []).map((c) => ({ key: c.nombre, nombre: c.nombre, localidad: c.localidad, extra: c.n > 1 ? `${c.n} envíos` : "" }))}
+      />
       {f.updated_at ? <p className="muted small">Actualizada {fechaCorta(String(f.updated_at))}{f.updated_by ? ` por ${String(f.updated_by).split("@")[0]}` : ""}</p> : null}
     </section>
+  );
+}
+
+// 10/12 (Felipe): «no quiero que me llenes de la lista de clientes: que sea un desplegable; cliente, localidad».
+function ClientesDesplegable({ titulo, filas = [] }) {
+  if (!filas.length) return null;
+  return (
+    <details className="expresos-clientes">
+      <summary>{titulo} ({filas.length})</summary>
+      <ul>
+        {filas.map((c) => (
+          <li key={c.key}>
+            <span><strong>{c.nombre}</strong>{c.localidad ? <span className="muted"> · {c.localidad}</span> : null}</span>
+            {c.extra ? <span className="muted small">{c.extra}</span> : null}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 

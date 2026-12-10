@@ -264,7 +264,7 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
       ) : null}
       {!lista.length ? <p className="muted">{estado === "sin" ? "✅ Todo lo de este filtro ya está clasificado." : "No hay productos con ese filtro."}</p> : (
         <div className="clasif-scroll">
-          <table className="clasif-tabla">
+          <table className={`clasif-tabla${dep ? "" : " clasif-completa"}`}>
             <thead>
               <tr>
                 <th scope="col"><input type="checkbox" checked={todosMarcados} aria-label="Marcar todos los de esta página" onChange={(e) => setMarcados((actual) => { const n = new Set(actual); for (const sku of visibles) { if (e.target.checked) n.add(sku); else n.delete(sku); } return n; })} /></th>
@@ -281,18 +281,18 @@ export function StockClasificar({ rows: rowsIn = [], supabase = null, who = "", 
                 <th scope="col">Familia</th>
                 <th scope="col" title="Vacío = la del catálogo">Subfamilia</th>
                 <th scope="col">Tipo</th>
-                <th scope="col">Unidad (UM)</th>
-                <th scope="col">Presentación</th>
+                <th scope="col" title="Unidad de medida">Unidad</th>
+                <th scope="col" title="Presentación">Present.</th>
                 <th scope="col" title="Quién prepara este producto (el mismo que ve Etiquetas → Qué falta preparar). Vacío = el de su familia.">Preparador</th>
                 <th scope="col" title="La misma ubicación que Etiquetas (Qué falta preparar) y el Depósito 3D. Vacío = la de su familia.">Zona <small className="muted">({depUbic === "mdq" ? "Mar del Plata" : "Villa Domínico"})</small></th>
                 <th scope="col" title="Pasillo dentro de la zona. Vacío = el de su familia.">Pasillo</th>
-                <th scope="col" title="Tambores (Gerencia ve su stock)">Tambor</th>
-                <th scope="col" title="Máquinas (sin tildar ninguna: la familia PURMAC)">Máquina</th>
-                <th scope="col" title="Repuestos de máquinas (se ven junto a las máquinas en Tambores y máquinas)">Repuesto</th>
+                <th scope="col" title="Tambores (Gerencia ve su stock)">Tamb.</th>
+                <th scope="col" title="Máquinas (sin tildar ninguna: la familia PURMAC)">Máq.</th>
+                <th scope="col" title="Repuestos de máquinas (se ven junto a las máquinas en Tambores y máquinas)">Rep.</th>
                 <th scope="col" title="Stock mínimo: si queda por debajo, avisa a Gerencia, administradores y Diego">Mín.</th>
-                <th scope="col" title="Demora de entrega en días (para Compras, a futuro)">Demora (días)</th>
-                <th scope="col">Conteo</th>
-                <th scope="col">Dosificado</th>
+                <th scope="col" title="Demora de entrega en días (para Compras, a futuro)">Demora</th>
+                <th scope="col" title="Se cuenta en Conteo">Cont.</th>
+                <th scope="col" title="Se dosifica">Dosif.</th>
                 </>}
               </tr>
             </thead>

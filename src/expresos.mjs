@@ -9,8 +9,8 @@ const plain = (text = '') => String(text || '').normalize('NFD').replace(/[̀-ͯ
 
 // Zonas que se reconocen en el texto (el orden importa: CABA antes que «Buenos Aires»).
 const ZONAS = [
-  ['CABA', /\b(caba|capital federal|ciudad autonoma|c\.a\.b\.a)\b/],
-  ['GBA', /\b(gba|gran buenos aires|conurbano|avellaneda|quilmes|lanus|lomas de zamora|la matanza|moron|san martin|tigre|pilar|berazategui|florencio varela|villa dominico|wilde|bernal|san isidro|vicente lopez|tres de febrero|merlo|moreno|ezeiza|esteban echeverria|almirante brown|escobar)\b/],
+  ['CABA', /\b(caba|capital federal|ciudad autonoma|ciudad de buenos aires|c\.a\.b\.a)\b/],
+  ['GBA', /\b(gba|gran buenos aires|conurbano|avellaneda|quilmes|lanus|lomas de zamora|la matanza|moron|san martin|tigre|pilar|berazategui|florencio varela|villa dominico|wilde|bernal|san isidro|vicente lopez|tres de febrero|merlo|moreno|ezeiza|esteban echeverria|almirante brown|escobar|castelar|haedo|ramos mejia|burzaco|gerli|sarandi|banfield|temperley|adrogue|ituzaingo|hurlingham|san justo|caseros|olivos|martinez|san fernando|virreyes|san miguel|jose c paz|malvinas argentinas|longchamps|glew)\b/],
   ['Buenos Aires', /\b(buenos aires|pba|mar del plata|bahia blanca|la plata|tandil|necochea|olavarria|azul|junin|pergamino|tres arroyos|zarate|campana|lujan|chivilcoy)\b/],
   ['Córdoba', /\bcordoba\b|\brio cuarto\b|\bvilla maria\b/],
   ['Santa Fe', /\bsanta fe\b|\brosario\b|\brafaela\b|\bvenado tuerto\b/],
@@ -134,9 +134,87 @@ export function tieneDatos(ficha = null) {
   return Boolean(ficha.telefono || ficha.contacto || ficha.mail || ficha.web || ficha.horario || ficha.notas || (ficha.sucursales || []).length);
 }
 
-/** Zonas que aparecen en la lista (para el filtro), en el orden de ZONAS. */
+/**
+ * Zona de destino de un pedido (10/12, Felipe: «saber qué expreso se suele manejar a esa zona»). Manda la provincia
+ * cuando es otra provincia o CABA; si no, la localidad («San Martín, Mendoza» es Mendoza, no GBA). Vacío si no se sabe.
+ */
+export function zonaDestino(localidad = '', provincia = '') {
+  const zp = zonasDeTexto(provincia);
+  const fuera = zp.find((z) => z !== 'Buenos Aires');
+  if (fuera) return fuera;
+  return zonasDeTexto(localidad)[0] || zp[0] || '';
+}
+
+const lindo = (t = '') => String(t || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/(^|[\s(.-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+
+/**
+ * Por expreso, lo que salió: a qué zonas va (de más a menos) y a qué clientes, con su localidad.
+ * pedidos = [{ expreso_id, estado, fecha_despacho, cliente, localidad, provincia }].
+ * Devuelve Map expreso_id → { destinos: [{ zona, n }], clientes: [{ nombre, localidad, n, ultimo }] }.
+ */
+export function destinosPorExpreso(pedidos = []) {
+  const out = new Map();
+  for (const p of pedidos || []) {
+    if (!p?.expreso_id || !SALIO.has(String(p.estado || ''))) continue;
+    const row = out.get(p.expreso_id) || { zonas: new Map(), clientes: new Map() };
+    const zona = zonaDestino(p.localidad, p.provincia);
+    if (zona) row.zonas.set(zona, (row.zonas.get(zona) || 0) + 1);
+    const nombre = String(p.cliente || '').trim();
+    const key = nameKey(nombre);
+    if (key) {
+      const c = row.clientes.get(key) || { nombre, localidad: '', n: 0, ultimo: '' };
+      c.n += 1;
+      const fecha = String(p.fecha_despacho || '').slice(0, 10);
+      if (fecha >= c.ultimo && p.localidad) c.localidad = lindo(p.localidad);
+      if (fecha > c.ultimo) c.ultimo = fecha;
+      row.clientes.set(key, c);
+    }
+    out.set(p.expreso_id, row);
+  }
+  const res = new Map();
+  for (const [id, row] of out) {
+    res.set(id, {
+      destinos: [...row.zonas].map(([zona, n]) => ({ zona, n })).sort((a, b) => b.n - a.n || a.zona.localeCompare(b.zona)),
+      clientes: [...row.clientes.values()].sort((a, b) => b.n - a.n || b.ultimo.localeCompare(a.ultimo) || a.nombre.localeCompare(b.nombre)),
+    });
+  }
+  return res;
+}
+
+/** Localidad de cada cliente según lo último que se le mandó (con cualquier expreso): Map nameKey → localidad. */
+export function localidadPorCliente(pedidos = []) {
+  const out = new Map();
+  const fechas = new Map();
+  for (const p of pedidos || []) {
+    const key = nameKey(p?.cliente || '');
+    if (!key || !p.localidad) continue;
+    const fecha = String(p.fecha_despacho || '').slice(0, 10);
+    if (out.has(key) && fecha < fechas.get(key)) continue;
+    out.set(key, lindo(p.localidad));
+    fechas.set(key, fecha);
+  }
+  return out;
+}
+
+/** Suma a cada expreso sus destinos; a los de clientes, la localidad de cada cliente; a los de la empresa, a quién salió. */
+export function conDestinos(lista = [], pedidos = []) {
+  const porExpreso = destinosPorExpreso(pedidos);
+  const locs = localidadPorCliente(pedidos);
+  return lista.map((e) => {
+    const id = e.expreso?.id || e.id;
+    const d = id ? porExpreso.get(id) : null;
+    const base = { ...e, destinos: d?.destinos || [] };
+    if (e.grupo === 'clientes') base.clientes = (e.clientes || []).map((c) => ({ ...c, localidad: c.localidad || locs.get(nameKey(c.nombre)) || '' }));
+    else base.clientesDespacho = d?.clientes || [];
+    return base;
+  });
+}
+
+const zonasDe = (e) => [...new Set([...(e.zonas || []), ...(e.destinos || []).map((d) => d.zona)])];
+
+/** Zonas que aparecen en la lista (para el filtro), en el orden de ZONAS. Cuenta también a dónde salieron los pedidos. */
 export function zonasDisponibles(lista = []) {
-  const set = new Set(lista.flatMap((e) => e.zonas || []));
+  const set = new Set(lista.flatMap(zonasDe));
   return ZONAS.map(([name]) => name).filter((name) => set.has(name));
 }
 
@@ -148,11 +226,11 @@ export function filtrarExpresos(lista = [], { texto = '', zona = '', soloActivos
   const words = plain(texto).split(/\s+/).filter(Boolean);
   return lista
     .filter((e) => !soloActivos || e.activo !== false)
-    .filter((e) => !zona || (e.zonas || []).includes(zona))
+    .filter((e) => !zona || zonasDe(e).includes(zona))
     .filter((e) => {
       if (!words.length) return true;
       const f = e.ficha || {};
-      const hay = plain([e.nombre, f.contacto, f.telefono, f.mail, f.web, f.horario, f.notas, ...(f.sucursales || []).flatMap((s) => [s.nombre, s.direccion, s.horario, s.telefono]), ...(e.zonas || [])].join(' '));
+      const hay = plain([e.nombre, f.contacto, f.telefono, f.mail, f.web, f.horario, f.notas, ...(f.sucursales || []).flatMap((s) => [s.nombre, s.direccion, s.horario, s.telefono]), ...zonasDe(e), ...(e.clientesDespacho || []).flatMap((c) => [c.nombre, c.localidad])].join(' '));
       return words.every((w) => hay.includes(w));
     })
     .sort((a, b) => (a.activo === false) - (b.activo === false) || b.ultimos30 - a.ultimos30 || (a.orden ?? 0) - (b.orden ?? 0) || String(a.nombre).localeCompare(String(b.nombre)));
@@ -302,10 +380,10 @@ export function armarExpresosClientes({ expresos = [], fichas = new Map(), memor
 /** Búsqueda y zona sobre la lista de clientes (el texto mira también a los clientes y su info particular). */
 export function filtrarExpresosClientes(lista = [], { texto = '', zona = '' } = {}) {
   const words = plain(texto).split(/\s+/).filter(Boolean);
-  return lista.filter((e) => !zona || (e.zonas || []).includes(zona)).filter((e) => {
+  return lista.filter((e) => !zona || zonasDe(e).includes(zona)).filter((e) => {
     if (!words.length) return true;
     const f = e.ficha || {};
-    const hay = plain([e.nombre, ...(e.variantes || []), f.contacto, f.telefono, f.horario, f.notas, ...(f.sucursales || []).flatMap((s) => [s.nombre, s.direccion]), ...(e.zonas || []), ...e.clientes.flatMap((c) => [c.nombre, c.particular.sucursal, c.particular.nota])].join(' '));
+    const hay = plain([e.nombre, ...(e.variantes || []), f.contacto, f.telefono, f.horario, f.notas, ...(f.sucursales || []).flatMap((s) => [s.nombre, s.direccion]), ...zonasDe(e), ...e.clientes.flatMap((c) => [c.nombre, c.localidad, c.particular.sucursal, c.particular.nota])].join(' '));
     return words.every((w) => hay.includes(w));
   });
 }

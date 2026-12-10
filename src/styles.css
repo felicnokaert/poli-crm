@@ -3296,6 +3296,29 @@ button.profile-pill:hover { border-color: var(--brand-red); }
 .clasif-prod span { display: block; color: var(--color-text-gray); font-size: var(--fs-xs); }
 .clasif-tabla select, .clasif-pres input { min-height: 36px; max-width: 160px; }
 .clasif-pres { min-width: 170px; }
+/* 10/12 (Felipe: «Completa tiene una lista que hay que usar scrollbar; todo tiene que entrar en pantalla»): en compu la
+   vista Completa reparte el ancho entre las 17 columnas (anchos fijos, títulos en dos renglones, desplegables al ancho de
+   su columna) en vez de ensanchar la tabla. */
+@media (min-width: 761px) {
+  .clasif-completa { table-layout: fixed; font-size: var(--fs-xs); }
+  .clasif-completa th, .clasif-completa td { padding: 5px 3px; }
+  .clasif-completa td { overflow-wrap: anywhere; }
+  .clasif-completa thead th { white-space: normal; line-height: 1.2; font-size: 10px; letter-spacing: 0; overflow-wrap: normal; overflow: hidden; text-overflow: ellipsis; }
+  .clasif-completa select, .clasif-completa input:not([type="checkbox"]), .clasif-completa .clasif-pres input { width: 100%; max-width: none; min-width: 0; min-height: 34px; font-size: var(--fs-xs); padding-left: 4px; padding-right: 0; }
+  .clasif-completa .clasif-prod, .clasif-completa .clasif-pres, .clasif-completa .clasif-fam select { min-width: 0; max-width: none; }
+  .clasif-completa .clasif-tilde { min-width: 0; }
+  .clasif-completa th:nth-child(1) { width: 26px; }
+  /* anchos que suman menos de 100 % (con la casilla de 26 px) */
+  .clasif-completa th:nth-child(2) { width: 11%; }
+  .clasif-completa th:nth-child(3), .clasif-completa th:nth-child(4), .clasif-completa th:nth-child(5) { width: 8%; }
+  .clasif-completa th:nth-child(6) { width: 6.5%; }
+  .clasif-completa th:nth-child(7) { width: 9%; }
+  .clasif-completa th:nth-child(8) { width: 7.5%; }
+  .clasif-completa th:nth-child(9), .clasif-completa th:nth-child(10) { width: 6%; }
+  .clasif-completa th:nth-child(n+11):nth-child(-n+13), .clasif-completa th:nth-child(16), .clasif-completa th:nth-child(17) { width: 3.4%; }
+  .clasif-completa th:nth-child(14), .clasif-completa th:nth-child(15) { width: 4.5%; }
+  .clasif-completa td:nth-child(n+11) { text-align: center; }
+}
 .clasif-sug { display: block; margin-top: 4px; border: 0; background: none; color: var(--brand-red); font-size: var(--fs-xs); cursor: pointer; padding: 2px 0; text-decoration: underline; }
 .clasif-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .clasif-chip { border: 1px solid var(--color-border); background: var(--color-panel-bg); color: inherit; border-radius: 999px; padding: 4px 9px; font-size: var(--fs-xs); cursor: pointer; min-height: 30px; }
@@ -6027,8 +6050,11 @@ main .recibos-bandeja .billetes-btn, .billetes-btn { min-width: 48px; width: 48p
 .expresos-grupos { margin-bottom: 4px; }
 .expresos-grupos button small { opacity: .75; }
 .expresos-alta { display: grid; gap: 8px; }
-.expresos-clientes ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
-.expresos-clientes li { display: grid; gap: 2px; padding: 6px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-bg-soft); min-width: 0; overflow-wrap: anywhere; }
+.expresos-clientes summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+.expresos-clientes ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 0; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.expresos-clientes li { display: grid; gap: 1px; padding: 5px 10px; border-bottom: 1px solid var(--color-border); min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-sm); }
+.expresos-clientes li:last-child { border-bottom: 0; }
+.expresos-destinos { margin: 0; }
 /* Quitar fondo de una imagen (6/12): antes/después sobre cuadritos */
 .pdfed-bg { display: grid; gap: 8px; }
 .pdfed-bg-panel { display: grid; gap: 10px; }

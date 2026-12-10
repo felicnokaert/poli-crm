@@ -6682,3 +6682,27 @@ select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 /* 10/12: probar una etiqueta (Datos → Mercado Libre) */
 .ml-label-probe { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .ml-label-probe input { flex: 1 1 180px; min-width: 0; }
+
+/* 10/12: Prospección → Campañas (prospección masiva por segmento) */
+.campaigns .campaign-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.campaign-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 10px; }
+.campaign-card { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-white); cursor: pointer; }
+.campaign-card:hover { border-color: var(--color-focus-border); }
+.campaign-mini { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: var(--fs-sm); color: var(--color-text-muted); margin-top: 4px; }
+.campaign-mini b { color: var(--color-text-dark); }
+.campaign-new { border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); padding: 12px; margin: 10px 0; background: var(--color-panel-bg); }
+.campaign-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.campaign-grid label, .campaign-variant label { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-sm); min-width: 0; }
+.campaign-grid .wide { grid-column: 1 / -1; }
+.campaign-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.campaign-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; font-size: var(--fs-sm); }
+.campaign-progress progress { flex: 1 1 160px; min-width: 0; }
+.campaign-funnel { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 10px 0; }
+.funnel-step { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--color-border-light); border-radius: var(--radius-md); background: var(--color-panel-bg); }
+.funnel-step strong { font-size: 1.25rem; }
+.campaign-views { margin: 6px 0 10px; }
+.campaign-row .call-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.campaign-ab { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.campaign-variant { border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.campaign-variant textarea { width: 100%; box-sizing: border-box; }
+.campaign-results h3 { margin: 14px 0 6px; font-size: 1rem; }

@@ -16,6 +16,7 @@ export const PROSPECT_OUTCOMES = [
   'Dólar',
   'No vende ni usa espuma',
   'Pidió cotización',
+  'Reunión agendada',
   'No le interesa',
 ];
 

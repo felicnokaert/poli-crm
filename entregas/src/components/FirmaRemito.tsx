@@ -73,16 +73,36 @@ export function FirmaRemito({ pedido, onClose, onHecho, alFirmar }: {
   // remito con la firma estampada, para mirarlo antes de guardar
   const [previa, setPrevia] = useState<{ archivo: File; vista: string; pagina: number; hojaNueva: boolean } | null>(null)
 
-  // El lienzo toma el ancho de la pantalla (el celular de costado firma mejor).
+  // El lienzo toma el ancho de la pantalla (el celular de costado firma mejor). Si cambia el ancho (girar el celular),
+  // se vuelve a medir y lo ya firmado se copia a la nueva medida, así no queda estirado ni se corre el trazo del dedo.
   useEffect(() => {
     const c = lienzo.current
     if (!c) return
-    const escala = window.devicePixelRatio || 1
-    const ancho = c.clientWidth || 600
-    c.width = ancho * escala
-    c.height = 220 * escala
-    const x = c.getContext('2d')
-    if (x) { x.scale(escala, escala); x.lineWidth = 2.6; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#111' }
+    let anchoActual = 0
+    const medir = () => {
+      const ancho = Math.round(c.clientWidth || 600)
+      if (!ancho || ancho === anchoActual) return
+      const escala = window.devicePixelRatio || 1
+      let copia: HTMLCanvasElement | null = null
+      if (anchoActual && c.width && c.height) {
+        copia = document.createElement('canvas')
+        copia.width = c.width; copia.height = c.height
+        copia.getContext('2d')?.drawImage(c, 0, 0)
+      }
+      anchoActual = ancho
+      c.width = ancho * escala
+      c.height = 220 * escala
+      const x = c.getContext('2d')
+      if (!x) return
+      if (copia) x.drawImage(copia, 0, 0, c.width, c.height)
+      x.setTransform(escala, 0, 0, escala, 0, 0)
+      x.lineWidth = 2.6; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#111'
+    }
+    medir()
+    const obs = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(medir) : null
+    obs?.observe(c)
+    window.addEventListener('orientationchange', medir)
+    return () => { obs?.disconnect(); window.removeEventListener('orientationchange', medir) }
   }, [])
 
   const punto = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -174,7 +194,7 @@ export function FirmaRemito({ pedido, onClose, onHecho, alFirmar }: {
 
 
   return (
-    <Modal titulo="Firma del remito" subtitulo={`Remito ${pedido.n_remito} · ${pedido.cliente}. Pasale el celular al cliente para que firme.`} onClose={onClose}
+    <Modal titulo="Firma del remito" enfocarCampo={false} subtitulo={`Remito ${pedido.n_remito} · ${pedido.cliente}. Pasale el celular al cliente para que firme.`} onClose={onClose}
       pie={(
         <>
           {previa
@@ -197,7 +217,7 @@ export function FirmaRemito({ pedido, onClose, onHecho, alFirmar }: {
         <button type="button" className={`btn btn-sm${modo === 'entrega' ? ' btn-dark' : ''}`} onClick={() => setModo('entrega')}>Lo recibe en destino</button>
       </div>
       <div className="label">Firma</div>
-      <canvas ref={lienzo} className="firma-lienzo" aria-label="Espacio para firmar con el dedo"
+      <canvas ref={lienzo} className="firma-lienzo" style={{ background: '#fff', colorScheme: 'light' }} aria-label="Espacio para firmar con el dedo"
         onPointerDown={empezar} onPointerMove={mover} onPointerUp={terminar} onPointerLeave={terminar} onPointerCancel={terminar} />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <span className="muted small">{firmaSuficiente(puntos) ? 'Firma lista.' : 'Firmá con el dedo dentro del recuadro.'}</span>

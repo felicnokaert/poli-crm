@@ -47,7 +47,7 @@ test("remito: uno por pedido (con su factura) y la factura sin pedido aparte", a
   assert.equal(armado.querySelector("input").value, "0002-00001461");
   assert.match(armado.textContent, /3\.814\.755/); // VPS = neto × dólar de la factura
   assert.ok([...armado.querySelectorAll("input")].some((i) => i.value === "Conte"));
-  assert.match(armado.textContent, /Para imprimir sobre el talonario/);
+  assert.match(armado.textContent, /Igual al documento real/);
 });
 
 test("LP: control OK/DIF contra la factura y 770 IM sin precio de rendición avisa", async (t) => {
@@ -75,4 +75,24 @@ test("LP: control OK/DIF contra la factura y 770 IM sin precio de rendición avi
   assert.equal(tc.value, "1615"); // divisa del 03/12 (el 04/12 no está guardado): nunca el 1.645 de la factura
   assert.match(view.container.querySelector(".mtd-tc-fuente").textContent, /Divisa BNA del 03\/12 \(no hay dato del 04\/12/);
   assert.match(view.container.querySelector(".mtd-tc-fuente").textContent, /Billete en Contabilium: \$ 1\.645,00 \(no se usa\)/);
+});
+
+test("remito: entrega parcial con kilos a mano y «Ya lo hice a mano» en la factura sin pedido", async () => {
+  const { default: Armar } = await loadJsxModule("src/MastinDocs.jsx");
+  const view = render(React.createElement(Armar, { supabase: fake(), docs: { remito: { ultimo: "0002-00001460" } } }));
+  await waitFor(() => assert.ok(view.container.querySelector(".mtd-fila")));
+  const filas = [...view.container.querySelectorAll(".mtd-fila")];
+  const sinPedido = filas.find((f) => /Sin pedido en la app/.test(f.textContent));
+  assert.ok([...sinPedido.querySelectorAll("button")].some((b) => /a mano/.test(b.textContent)));
+  fireEvent.click(filas.find((f) => /Pedido #7/.test(f.textContent)).querySelector("button"));
+  await waitFor(() => assert.ok(view.container.querySelector(".mtd-armado")));
+  const armado = view.container.querySelector(".mtd-armado");
+  const check = [...armado.querySelectorAll("input[type=checkbox]")].find((i) => /Entrega parcial/.test(i.parentElement.textContent));
+  fireEvent.click(check);
+  const kilos = [...armado.querySelectorAll("input[type=number]")];
+  assert.equal(kilos.length, 2);
+  fireEvent.change(kilos[0], { target: { value: "110" } });
+  fireEvent.change(kilos[1], { target: { value: "125" } });
+  await waitFor(() => assert.match(armado.textContent, /1\.907\.377,5/)); // mitad del VPS
+  assert.match(armado.textContent, /Entrega parcial: el VPS es la parte proporcional/);
 });

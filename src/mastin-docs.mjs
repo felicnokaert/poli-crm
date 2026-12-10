@@ -9,7 +9,7 @@ import { codigoDe, productoDe, rendicionDe } from './mastin-pedidos.mjs';
 // Datos de los talonarios impresos (fotos de Felipe, 9/12).
 export const TALONARIOS = {
   remito: { cai: '52275219380753', vence: '2027-07-08', desde: '0002-00001101', hasta: '0002-00001600', impreso: '07/2026' },
-  lp: { cai: '52295219506755', vence: '2027-07-16', desde: '0002-00001101', hasta: '0002-00001350', impreso: '' },
+  lp: { cai: '52295219506755', vence: '2027-07-16', desde: '0002-00001101', hasta: '0002-00001350', impreso: '07/2026' },
 };
 // Aviso: menos de 60 días para vencer o menos de 30 números → media; 15 días o 10 números → alta.
 export const AVISO_DIAS = 60;
@@ -125,12 +125,29 @@ export function remitoDesdeFacturas(facturas = [], cliente = {}, opciones = {}) 
   if (lista.length > REMITO_MAX_FACTURAS) avisos.push(`Un remito lleva hasta ${REMITO_MAX_FACTURAS} comprobantes.`);
   const nombres = new Set(lista.map((f) => String(f.cliente || '').trim().toUpperCase()).filter(Boolean));
   if (nombres.size > 1) avisos.push('Las facturas son de clientes distintos: un remito es para un solo cliente.');
-  const renglones = renglonesFactura(lista.flatMap((f) => f.items || []));
-  if (lista.length && !renglones.length) avisos.push('Las facturas no tienen productos.');
+  const completos = renglonesFactura(lista.flatMap((f) => f.items || []));
+  // 10/12: entrega parcial (remitos 1446 y 1447 reales: una factura despachada en dos veces). opciones.kilos = { código: kg }
+  // (tope: lo que queda de la factura, opciones.restante). El VPS es la parte proporcional a los kilos de cada producto.
+  const tope = (r) => Math.max(0, Number(opciones.restante ? (opciones.restante[r.codigo] ?? 0) : r.cantidad));
+  const usar = (r) => {
+    if (!opciones.kilos) return opciones.restante ? tope(r) : r.cantidad;
+    const pedido = Number(opciones.kilos[r.codigo]);
+    return r2(Math.min(tope(r), Math.max(0, Number.isFinite(pedido) ? pedido : tope(r))));
+  };
+  const proporcion = new Map(completos.map((r) => [r.codigo, r.cantidad ? usar(r) / r.cantidad : 0]));
+  const renglones = completos.map((r) => ({ ...r, cantidad: usar(r) })).filter((r) => r.cantidad > 0);
+  const parcial = completos.some((r) => usar(r) < r.cantidad - 0.001);
+  if (lista.length && !completos.length) avisos.push('Las facturas no tienen productos.');
+  else if (lista.length && !renglones.length) avisos.push('No quedan kilos para remitir.');
+  if (parcial) avisos.push('Entrega parcial: el VPS es la parte proporcional a los kilos que salen en este remito.');
   if (!opciones.numero) avisos.push('Falta el número de remito (talonario 0002).');
   if (!opciones.transporte) avisos.push('Falta el transporte.');
   const sinTc = lista.filter((f) => !(Number(f.tc) > 0));
   if (sinTc.length) avisos.push(`Sin dólar en ${sinTc.map((f) => f.numero).join(', ')}: el VPS queda incompleto.`);
+  const vpsDe = (f) => {
+    if (!parcial) return (Number(f.neto) || 0) * Number(f.tc);
+    return renglonesFactura(f.items || []).reduce((s, r) => s + r.neto * (proporcion.get(r.codigo) ?? 1), 0) * Number(f.tc);
+  };
   const ciudad = String(cliente?.ciudad || '').toUpperCase() === 'SIN IDENTIFICAR' ? '' : (cliente?.ciudad || '');
   const primera = lista[0] || {};
   return {
@@ -150,9 +167,10 @@ export function remitoDesdeFacturas(facturas = [], cliente = {}, opciones = {}) 
       condicionIva: CONDICION_IVA[raw.CondicionIva] || raw.CondicionIva || '',
       renglones: renglones.map((r) => ({ cantidad: r.cantidad, codigo: r.codigo, descripcion: r.descripcion })),
       cantidadTotal: r2(renglones.reduce((s, r) => s + r.cantidad, 0)),
-      vps: lista.length && !sinTc.length ? r2(lista.reduce((s, f) => s + (Number(f.neto) || 0) * Number(f.tc), 0)) : null,
+      vps: lista.length && !sinTc.length ? r2(lista.reduce((s, f) => s + vpsDe(f), 0)) : null,
       transporte: opciones.transporte || '',
       leyenda: LEYENDA,
+      ...(parcial ? { parcial: true } : {}),
     },
   };
 }
@@ -300,9 +318,42 @@ export function armarLp(facturas = [], opciones = {}) {
 }
 
 /** Facturas 0003 que todavía no están en ninguna LP (docs.lps: [{ numero, facturas: [{ id, numero }] }]). */
-export function facturasSinLp(facturas = [], lps = []) {
+export function facturasSinLp(facturas = [], lps = [], docs = {}) {
   const usadas = new Set((lps || []).flatMap((l) => (l.facturas || []).map((f) => String(f.id ?? f.numero))));
-  return (facturas || []).filter((f) => !usadas.has(String(f.id)) && !usadas.has(String(f.numero)));
+  return (facturas || []).filter((f) => !usadas.has(String(f.id)) && !usadas.has(String(f.numero)) && !hechoEnPapel(docs, 'lp', f.numero));
+}
+
+/**
+ * 10/12: facturas 0003 anuladas por completo con una nota de crédito (raw.IdComprobanteAsociado, que la carga trae como
+ * «asoc»). Caso real: el remito 1453 de Inger junta FC 1864 + NC 206 (anula la 1864) + NC 207 + FC 1866 (refacturación).
+ * Una factura anulada no se remite ni va a una LP. Si las NC no llegan al 99 % del neto (ajuste de precio), no cuenta.
+ */
+export function facturasAnuladas(facturas = [], ncs = []) {
+  const suma = new Map();
+  for (const n of ncs || []) {
+    const asoc = String(n.asoc ?? '').trim();
+    if (!asoc || asoc === '0') continue;
+    suma.set(asoc, (suma.get(asoc) || 0) + Math.abs(Number(n.neto) || 0));
+  }
+  return new Set((facturas || []).filter((f) => {
+    const neto = Math.abs(Number(f.neto) || 0);
+    return neto > 0 && (suma.get(String(f.id)) || 0) >= neto * 0.99;
+  }).map((f) => String(f.id)));
+}
+
+export const sinAnuladas = (facturas = [], ncs = []) => { const fuera = facturasAnuladas(facturas, ncs); return (facturas || []).filter((f) => !fuera.has(String(f.id))); };
+
+/**
+ * 10/12: remitos y LP que se hicieron a mano en la planilla (antes de usar la app o por fuera). docs[tipo].papel = lista
+ * de números de factura marcados «Ya lo hice a mano»; docs[tipo].papelHasta = corte (todas las facturas hasta ese
+ * número ya están hechas en papel). Los números 0003-######## se comparan como texto (tienen ceros adelante).
+ */
+export function hechoEnPapel(docs = {}, tipo = 'remito', numero = '') {
+  const n = String(numero || '');
+  if (!n) return false;
+  const t = docs?.[tipo] || {};
+  if (Array.isArray(t.papel) && t.papel.includes(n)) return true;
+  return Boolean(t.papelHasta) && /^\d{4}-\d{8}$/.test(n) && n.slice(0, 4) === String(t.papelHasta).slice(0, 4) && n <= t.papelHasta;
 }
 
 /**
@@ -347,38 +398,73 @@ export function caiVigente(cai, fecha = new Date().toISOString().slice(0, 10)) {
   return { ok: true, motivo: dias <= 30 ? `El CAI vence en ${dias} días.` : '' };
 }
 
-/** Pedido y facturas que figuran en un remito ya armado (por pedido_id o por el texto «Pedido #N» / «0003-…»). */
+/**
+ * Pedido y facturas que figuran en un remito ya armado (por pedido_id o por el texto «Pedido #N» / «0003-…»). Un remito
+ * de «Entrega parcial» de UNA factura no la cierra: sus kilos van a parciales (número → { código: kg }).
+ */
 export function marcasDeRemitos(remitos = []) {
   const pedidos = new Set();
   const numerosPedido = new Set();
   const facturas = new Set();
+  const parciales = new Map();
   for (const r of remitos || []) {
+    const texto = String(r.sistemas || '');
+    const nums = [...new Set([...texto.matchAll(/0003-\d{8}/g)].map((m) => m[0]))];
+    if (/Entrega parcial/i.test(texto) && nums.length === 1) {
+      const kilos = parciales.get(nums[0]) || {};
+      for (const m of texto.matchAll(/^(\d+(?:[.,]\d+)?) (\S+)$/gm)) kilos[m[2]] = r2((kilos[m[2]] || 0) + Number(m[1].replace(',', '.')));
+      parciales.set(nums[0], kilos);
+      continue;
+    }
     if (r.pedido_id) pedidos.add(String(r.pedido_id));
-    for (const m of String(r.sistemas || '').matchAll(/Pedido #(\d+)/g)) numerosPedido.add(Number(m[1]));
-    for (const m of String(r.sistemas || '').matchAll(/0003-\d{8}/g)) facturas.add(m[0]);
+    for (const m of texto.matchAll(/Pedido #(\d+)/g)) numerosPedido.add(Number(m[1]));
+    for (const n of nums) facturas.add(n);
   }
-  return { pedidos, numerosPedido, facturas };
+  return { pedidos, numerosPedido, facturas, parciales };
+}
+
+/** Kilos que faltan remitir de una factura con entregas parciales ({ código: kg } o null si ya salió todo). */
+export function restanteDe(factura = {}, remitidos = null) {
+  if (!remitidos) return null;
+  const out = {};
+  for (const r of renglonesFactura(factura.items || [])) {
+    const queda = r2(r.cantidad - (Number(remitidos[r.codigo]) || 0));
+    if (queda > 0.001) out[r.codigo] = queda;
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 /**
  * Lo que falta remitir: cada pedido de MAS TIN (para facturar o facturado) sin remito, con su factura si ya está; y las
- * facturas 0003 que no salieron de un pedido de la app y no tienen remito (una factura = un remito).
+ * facturas 0003 que no salieron de un pedido de la app y no tienen remito (una factura = un remito). opciones.docs: lo
+ * marcado «hecho en papel» no aparece. Con entregas parciales la factura sigue con lo que queda (item.restante).
  */
-export function pendientesDeRemito(pedidos = [], facturas = [], remitos = []) {
-  const { pedidos: conPid, numerosPedido, facturas: facConRemito } = marcasDeRemitos(remitos);
+export function pendientesDeRemito(pedidos = [], facturas = [], remitos = [], opciones = {}) {
+  const { pedidos: conPid, numerosPedido, facturas: facConRemito, parciales } = marcasDeRemitos(remitos);
+  const docs = opciones.docs || {};
   const porId = new Map((facturas || []).map((f) => [String(f.id), f]));
   const deUnPedido = new Set((pedidos || []).filter((p) => p.factura_id && p.estado !== 'cancelado').map((p) => String(p.factura_id)));
+  const estadoFactura = (f) => {
+    if (!f) return { listo: false, restante: null };
+    if (facConRemito.has(f.numero) || hechoEnPapel(docs, 'remito', f.numero)) return { listo: true, restante: null };
+    if (!parciales.has(f.numero)) return { listo: false, restante: null };
+    const restante = restanteDe(f, parciales.get(f.numero));
+    return { listo: !restante, restante };
+  };
   const out = [];
   for (const p of pedidos || []) {
     if (!['para-facturar', 'facturado'].includes(p.estado)) continue;
     if (conPid.has(String(p.id)) || numerosPedido.has(Number(p.numero))) continue;
     const factura = p.factura_id ? porId.get(String(p.factura_id)) || null : null;
-    if (factura && facConRemito.has(factura.numero)) continue;
-    out.push({ clave: `p:${p.id}`, tipo: 'pedido', pedido: p, factura, cliente: p.cliente_nombre, fecha: String(p.factura_fecha || p.created_at || '').slice(0, 10) });
+    const e = estadoFactura(factura);
+    if (e.listo) continue;
+    out.push({ clave: `p:${p.id}`, tipo: 'pedido', pedido: p, factura, cliente: p.cliente_nombre, fecha: String(p.factura_fecha || p.created_at || '').slice(0, 10), ...(e.restante ? { restante: e.restante } : {}) });
   }
   for (const f of facturas || []) {
-    if (deUnPedido.has(String(f.id)) || facConRemito.has(f.numero)) continue;
-    out.push({ clave: `f:${f.id}`, tipo: 'factura', pedido: null, factura: f, cliente: f.cliente, fecha: String(f.fecha || '').slice(0, 10) });
+    if (deUnPedido.has(String(f.id))) continue;
+    const e = estadoFactura(f);
+    if (e.listo) continue;
+    out.push({ clave: `f:${f.id}`, tipo: 'factura', pedido: null, factura: f, cliente: f.cliente, fecha: String(f.fecha || '').slice(0, 10), ...(e.restante ? { restante: e.restante } : {}) });
   }
   return out.sort((a, b) => b.fecha.localeCompare(a.fecha));
 }
@@ -387,6 +473,7 @@ export function pendientesDeRemito(pedidos = [], facturas = [], remitos = []) {
 export function textoSistemas(doc = {}) {
   return [
     ...(doc.renglones || []).map((r) => `${r.cantidad} ${r.codigo}`),
+    doc.parcial ? 'Entrega parcial' : '',
     doc.pedido ? `Pedido #${doc.pedido}` : '',
     doc.factura ? `Factura ${doc.factura}` : '',
   ].filter(Boolean).join('\n').slice(0, 600);

@@ -8,7 +8,7 @@ import { kryptonQuote } from './assistant-krypton.mjs';
 import { sprayQuote, SUBSTRATES } from './assistant-spray.mjs';
 import { pickRow, usd, ars } from './quote-model.mjs';
 import { DEFAULT_CONFIG, computeRecipe, estimatedHours, presetById, promiseDate, dmy, FRIO } from './produccion.mjs';
-import { carrozadoPrecio, espumaVolumen, mergeObraPrecios } from './obra-precios.mjs';
+import { carrozadoPrecio, espumaPrecioM2, espumaVolumen, mergeObraPrecios } from './obra-precios.mjs';
 
 export const OBRA_TYPES = [
   ['poliurea', 'Obra de poliurea (Krypton)'],
@@ -116,7 +116,8 @@ export function obraMaterials(tipo, input = {}, { config = DEFAULT_CONFIG, costs
       const cantidad = porVolumen ? espumaVolumen(input) : num(input.m2);
       if (!(cantidad > 0)) return { materials, horas: 0, resumen, warnings: [porVolumen ? 'Cargá los m³, o los m² y el espesor en mm.' : 'Cargá los m² de la obra.'], plan: null, servicio: true };
       const unidad = porVolumen ? 'm³' : 'm²';
-      const precio = num(input.precioServicio) > 0 ? num(input.precioServicio) : (porVolumen ? precios.espumaPrecioM3 : precios.espumaPrecioM2);
+      const tramo = porVolumen ? null : espumaPrecioM2(cantidad, precios);
+      const precio = num(input.precioServicio) > 0 ? num(input.precioServicio) : (porVolumen ? precios.espumaPrecioM3 : tramo.precio);
       const lines = [];
       const line = (kind, patch) => lines.push(newLine(kind, { margen: false, iva: 0.21, currency: 'USD', ...patch }));
       line('servicio', { name: 'Trabajo de espuma de poliuretano proyectada', unit: unidad, quantity: round(cantidad, 3), base: precio, baseSource: precio > 0 ? 'tarifa' : 'sin precio' });
@@ -129,6 +130,10 @@ export function obraMaterials(tipo, input = {}, { config = DEFAULT_CONFIG, costs
       line('traslado', { name: 'Traslado y viáticos', unit: 'viaje', quantity: 1, base: num(input.trasladoMonto), currency: input.trasladoMoneda === 'USD' ? 'USD' : 'ARS', baseSource: num(input.trasladoMonto) > 0 ? 'a mano' : 'sin precio' });
       if (!(precio > 0)) warnings.push(`Cargá el precio por ${unidad}.`);
       resumen.push(`${fmt(cantidad, 3)} ${unidad} × USD ${fmt(precio, 2)} sin IVA${desarrollo > 0 ? ` + ${fmt(desarrollo * 100, 0)} % de desarrollo` : ''}. No muestra consumos de material.`);
+      if (!porVolumen && !(num(input.precioServicio) > 0)) {
+        resumen.push(`Precio por m² para ${fmt(precios.espumaEspesorBaseMm, 0)} mm de espesor${tramo.mayor ? ` (más de ${fmt(tramo.umbral, 0)} m²: USD ${fmt(tramo.precio, 2)})` : ''}.`);
+        if (!(tramo.umbral > 0)) warnings.push(`Desde cuántos m² baja a USD ${fmt(precios.espumaPrecioM2Mayor, 2)} + IVA: a confirmar (se carga en Producción → Políticas y ajustes).`);
+      }
       if (input.trifasica !== 'no' && input.trifasica !== 'si') warnings.push('¿El lugar tiene trifásica? Si no tiene, va el grupo electrógeno.');
       return { materials: lines, horas: 0, resumen, warnings, plan: null, servicio: true };
     }
@@ -171,12 +176,16 @@ export function obraMaterials(tipo, input = {}, { config = DEFAULT_CONFIG, costs
     lines.push(newLine('servicio', { name: `Carrozado isotérmico ${lista.label} (${frio === 'congelado' ? 'congelado' : 'fresco'})`, unit: 'u', quantity: 1, base: sinIva(lista.precio), currency: 'USD', margen: false, iva: 0.21, baseSource: lista.estimado ? 'estimado' : 'lista', note: lista.detalle }));
     const galv = Math.max(0, Math.round(num(input.puertasGalvanizado)));
     const inox = Math.max(0, Math.round(num(input.puertasInoxidable)));
-    if (galv > 0) lines.push(newLine('otros', { name: 'Puerta adicional con herraje galvanizado', unit: 'u', quantity: galv, base: sinIva(precios.puertaGalvanizado), currency: 'USD', margen: false, iva: 0.21, baseSource: 'lista' }));
-    if (inox > 0) lines.push(newLine('otros', { name: 'Puerta adicional con herraje de acero inoxidable', unit: 'u', quantity: inox, base: sinIva(precios.puertaInoxidable), currency: 'USD', margen: false, iva: 0.21, baseSource: 'lista' }));
+    // 10/12 (Felipe): en congelado lo que se cobra aparte es la PUERTA (herraje galvanizado o inoxidable, con el módulo
+    // para que cierre hermético); el resto de la caja es casi igual que en fresco.
+    const hermetica = frio === 'congelado' ? ' y módulo de cierre hermético' : '';
+    if (galv > 0) lines.push(newLine('otros', { name: `Puerta${frio === 'congelado' ? '' : ' adicional'} con herraje galvanizado${hermetica}`, unit: 'u', quantity: galv, base: sinIva(precios.puertaGalvanizado), currency: 'USD', margen: false, iva: 0.21, baseSource: 'lista' }));
+    if (inox > 0) lines.push(newLine('otros', { name: `Puerta${frio === 'congelado' ? '' : ' adicional'} con herraje de acero inoxidable${hermetica}`, unit: 'u', quantity: inox, base: sinIva(precios.puertaInoxidable), currency: 'USD', margen: false, iva: 0.21, baseSource: 'lista' }));
     if (frio === 'congelado') {
-      lines.push(newLine('otros', { name: 'Adicional por congelado', unit: 'u', quantity: 1, base: sinIva(precios.congeladoAdicional), currency: 'USD', margen: false, iva: 0.21, baseSource: precios.congeladoAdicional > 0 ? 'lista' : 'sin precio' }));
-      if (!(precios.congeladoAdicional > 0)) warnings.push('Adicional por congelado: a confirmar con Ezequiel (cargalo en el renglón o en Producción → Políticas y ajustes).');
-      if (!galv && !inox) warnings.push('Congelado: sumá los herrajes según las puertas que lleva.');
+      // Otro adicional solo si se cargó en Producción → Políticas y ajustes (de fábrica 0 = no va).
+      if (precios.congeladoAdicional > 0) lines.push(newLine('otros', { name: 'Adicional por congelado', unit: 'u', quantity: 1, base: sinIva(precios.congeladoAdicional), currency: 'USD', margen: false, iva: 0.21, baseSource: 'lista' }));
+      if (!galv && !inox) warnings.push('Congelado: lo que se cobra aparte es la puerta con herraje (galvanizado o inoxidable) y módulo de cierre hermético. Elegí cuántas puertas lleva.');
+      else warnings.push('Precio de la puerta hermética: se usa el de la puerta de la lista hasta que Felipe confirme el del congelado.');
     }
     if (lista.warning) warnings.push(lista.warning);
     resumen.push(`${lista.label}: USD ${fmt(lista.precio, 0)} final con IVA (${lista.detalle}).`);

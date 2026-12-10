@@ -9,7 +9,7 @@ import { quoteContact, quoteWhatsappLink } from "./quote-send.mjs";
 import { COMPANIES, POINTS_OF_SALE } from "./billing-view.mjs";
 import { onlineStore, loadCosts } from "./produccion-data.js";
 import { DEFAULT_CONFIG, FRIO, VEHICLE_PRESETS, mergeConfig, recipeSkus } from "./produccion.mjs";
-import { CARROZADO_LARGO_VEHICULOS, carrozadoPrecio, espumaVolumen, mergeObraPrecios } from "./obra-precios.mjs";
+import { CARROZADO_LARGO_VEHICULOS, carrozadoPrecio, espumaPrecioM2, espumaVolumen, mergeObraPrecios } from "./obra-precios.mjs";
 import { arToday } from "./ar-date.mjs";
 import {
   IVA_OPTIONS, LINE_KINDS, OBRA_DEFAULTS, OBRA_TYPES, kindLabel, newLine, obraLineTotals, obraLines, obraMaterials, obraNotes,
@@ -221,7 +221,7 @@ export function ObraQuote({ supabase, userId = "", clients = [], sellerName = ""
           )}
           {espumaServicio && (
             <>
-              <label>Precio por {porVolumen ? "m³" : "m²"} (USD sin IVA)<input inputMode="decimal" value={input.precioServicio} onChange={(event) => set("precioServicio", event.target.value)} placeholder={String((porVolumen ? precios.espumaPrecioM3 : precios.espumaPrecioM2) || "a cargar").replace(".", ",")} /></label>
+              <label>Precio por {porVolumen ? "m³" : "m²"} (USD sin IVA)<input inputMode="decimal" value={input.precioServicio} onChange={(event) => set("precioServicio", event.target.value)} placeholder={String((porVolumen ? precios.espumaPrecioM3 : espumaPrecioM2(input.m2, precios).precio) || "a cargar").replace(".", ",")} /></label>
               <label>Desarrollo por superficie irregular %<input inputMode="decimal" value={input.desarrolloPct} onChange={(event) => set("desarrolloPct", event.target.value)} placeholder="ej. 10" /></label>
               <label>¿El lugar tiene trifásica?
                 <select value={input.trifasica || ""} onChange={(event) => set("trifasica", event.target.value)}><option value="">Sin aclarar</option><option value="si">Sí</option><option value="no">No: lleva grupo electrógeno</option></select>

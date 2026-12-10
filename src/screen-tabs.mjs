@@ -36,7 +36,7 @@ export const MAP_TABS = [t('aplicadores', 'Aplicadores (RAPYP)'), t('ventas', 'V
 // Prospección: 4 grupos y sus partes (1/12).
 export const PROSPECT_GROUPS = [
   { key: 'hoy', label: 'Hoy', tabs: [['hoy', 'Hoy']] },
-  { key: 'prospectos', label: 'Prospectos', tabs: [['prospectos', 'Lista'], ['buscar', 'Buscar con IA'], ['limpieza', 'Limpieza']] },
+  { key: 'prospectos', label: 'Prospectos', tabs: [['prospectos', 'Lista'], ['campanas', 'Campañas'], ['buscar', 'Buscar con IA'], ['limpieza', 'Limpieza']] },
   { key: 'mensajes', label: 'Mensajes', tabs: [['respuestas', 'Respuestas rápidas'], ['salida', 'Bandeja de salida']] },
   { key: 'ajustes', label: 'Ajustes', tabs: [['reglas', 'Reglas'], ['nocontactar', 'No contactar']] },
 ];

@@ -20,7 +20,7 @@ export function signalLine(prospect = {}) {
   return '';
 }
 
-export function buildMailSequence(prospect = {}, { sender = '' } = {}) {
+export function buildMailSequence(prospect = {}, { sender = '', first: custom = null } = {}) {
   const base = buildOutreachDraft(prospect, { sender });
   const who = String(sender || '').trim() || '[tu nombre]';
   const company = String(prospect.company || '').trim() || 'su empresa';
@@ -28,9 +28,11 @@ export function buildMailSequence(prospect = {}, { sender = '' } = {}) {
   const first = specific ? base.email.body.replace(/^(Hola, buenos días\.\n\n)/, `$1${specific} `) : base.email.body;
   const step2Body = `Hola, buenos días.\n\n${who} de Grupo Poliplast otra vez. Les escribí hace unos días por ${company}.\n${base.playbook ? `Les dejo algo concreto: ${lower(base.playbook.nextStep).replace(/\.$/, '')}. ¿Lo vemos?` : '¿Les sirve que lo veamos?'}\nSi ahora no es momento, avísenme cuándo les conviene que retome.`;
   const step3Body = `Hola, buenos días.\n\nNo quiero molestar: esta es mi última nota por ahora. Si en algún momento necesitan ${base.playbook ? 'cotizar o comparar proveedores' : 'una opción de proveedor'}, pueden escribirme directo a este mail.\nGracias por su tiempo.`;
-  const subject = base.email.subject;
+  // Campañas: el primer mail sale del texto del segmento (ya completado) y los recordatorios siguen el mismo hilo.
+  const subject = custom?.subject || base.email.subject;
+  const firstBody = custom?.body ? String(custom.body).replace(/\n+Quedo atento\.[\s\S]*$/, '\n\nQuedo atento.') : first.replace(/\n+Quedo atento\.[\s\S]*$/, '\n\nQuedo atento.');
   return [
-    { step: 1, day: 0, name: 'Primer contacto', subject, body: `${first.replace(/\n+Quedo atento\.[\s\S]*$/, '\n\nQuedo atento.')}${FOOTER(who)}` },
+    { step: 1, day: 0, name: 'Primer contacto', subject, body: `${firstBody}${FOOTER(who)}` },
     { step: 2, day: 3, name: 'Recordatorio', subject: `Re: ${subject}`, body: `${step2Body}\n\nSaludos,${FOOTER(who)}` },
     { step: 3, day: 7, name: 'Cierre', subject: `Re: ${subject}`, body: `${step3Body}\n\nSaludos,${FOOTER(who)}` },
   ];
@@ -39,12 +41,12 @@ export function buildMailSequence(prospect = {}, { sender = '' } = {}) {
 const addDays = (iso, days) => { const d = new Date(`${String(iso).slice(0, 10)}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 
 // Arma los 3 borradores y los suma a la bandeja. No duplica (un prospecto con borradores vigentes no se vuelve a armar) y respeta No contactar.
-export function queueSequence(outbox = [], prospect = {}, { sender = '', blocked = [], now = new Date().toISOString(), by = '' } = {}) {
+export function queueSequence(outbox = [], prospect = {}, { sender = '', blocked = [], now = new Date().toISOString(), by = '', first = null } = {}) {
   const list = Array.isArray(outbox) ? outbox : [];
   if (!String(prospect.email || '').includes('@')) return { outbox: list, added: 0, reason: 'sin mail' };
   if (blockedBy(prospect, blocked)) return { outbox: list, added: 0, reason: 'en la lista de No contactar' };
   if (list.some((item) => item.prospectId === prospect.id && item.state !== 'descartado')) return { outbox: list, added: 0, reason: 'ya tiene mails armados' };
-  const entries = buildMailSequence(prospect, { sender }).map((mail) => ({
+  const entries = buildMailSequence(prospect, { sender, first }).map((mail) => ({
     id: `${prospect.id}:${mail.step}`, prospectId: prospect.id, company: prospect.company || '', to: String(prospect.email).trim(),
     step: mail.step, stepName: mail.name, subject: mail.subject, body: mail.body, dueOn: addDays(now, mail.day), state: 'borrador', createdAt: now, updatedAt: now, by,
   }));

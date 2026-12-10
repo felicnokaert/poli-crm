@@ -25,14 +25,16 @@ Todo está en **Menú → Vender → MAS TIN**.
 **3. Remito (uno por cada pedido)**
 - Pestaña **Remitos y MAS TIN** → **Armar remito**: aparece cada pedido sin remito.
 - Tocá **Armar remito**: el número sigue solo y, si ya está la factura, los kilos y el VPS salen de ahí.
-- Elegí **«Para imprimir sobre el talonario»** y poné la hoja del talonario de remitos en la impresora (el encabezado y el CAI ya vienen impresos). Si hay que mandarlo por mail, elegí **«Hoja completa»**.
+- Elegí **«Para imprimir sobre el talonario»** y poné la hoja del talonario de remitos en la impresora (el encabezado y el CAI ya vienen impresos). Si hay que mandarlo por mail, tildá **«Mandarlo también por mail a MAS TIN»**: al guardar sale desde info@ con la hoja completa en PDF. **«Mandarme una prueba»** te llega solo a vos.
 - **Guardar remito y descargar PDF.** El remito le aparece solo a Abigail.
 
 **4. LP (cuenta de venta y líquido producto), una vez por semana**
 - Pestaña **Liquidación (LP)** (Nicolás también desde su link, en «Armar LP»).
 - Tildá las facturas 0003 de la semana que todavía no están en una LP (de 1 a 5 clientes) → **Armar LP**.
 - Mirá el **control**: OK o DIF por producto, como la planilla. Si el P.U. Liq. o el dólar no coinciden, se corrigen ahí mismo.
-- **Guardar LP y descargar PDF** (sobre el talonario de LP).
+- Para mandarla, tildá **«Mandarla también por mail a MAS TIN»** (sale desde info@ con la hoja completa).
+- **Guardar LP y descargar PDF** (sobre el talonario de LP). Si se guarda con DIF, administración lo ve en «Qué atender hoy».
+- A quién se le manda (mails de MAS TIN para remito y LP): **Talonarios y CAI → A quién se le manda** (solo administradores).
 
 **5. Calendario y seguimiento**
 - Pestaña **Calendario**. Arriba, tres columnas: **Atrasado** (pedido sin facturar hace más de 2 días, remito sin fecha de salida hace más de 3, salida que pasó sin «Salió», lo que el cliente necesitaba y no salió, factura sin LP hace más de una semana), **Para hacer hoy** y **Próximos 7 días**.

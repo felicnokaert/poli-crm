@@ -6627,3 +6627,5 @@ select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 /* 9/12 (tablet): las filas de condiciones no se pasan del ancho: los campos achican antes de empujar el botón. */
 .condition-row > *, .condition-row input, .condition-row select { min-width: 0; }
 @media (max-width: 1100px) { .condition-row { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); } }
+.mtd-mail { display: grid; gap: 6px; padding: 10px 12px; border: 1px dashed var(--color-border); border-radius: 12px; min-width: 0; }
+.mtd-mail .mtp-acciones { justify-content: flex-start; }

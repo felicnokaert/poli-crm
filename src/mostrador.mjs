@@ -17,10 +17,11 @@ export const DEFAULT_FAMILY = 'RESINPLAST';
 export const MOSTRADOR_DEPOSITO = 'Mar del Plata';
 export const DEPOSITOS = [MOSTRADOR_DEPOSITO];
 
-// Línea de venta → empresa y punto de venta por defecto (3/12, Felipe). Imperpur 0008 «a confirmar»: editable.
+// Línea de venta → empresa y punto de venta por defecto (3/12, Felipe). Imperpur = 0010 «IMPERPUR» de Benosilio
+// (FOAMFACTORY), confirmado por Felipe con captura de Contabilium el 9/12 (id interno 128299). Editable igual.
 export const LINEAS = [
   { id: 'resinplast', label: 'Resinplast', unidad: 'POLIPLAST', punto_venta: '0011', aConfirmar: false, nota: 'FE Resinplast' },
-  { id: 'imperpur', label: 'Imperpur', unidad: 'FOAMFACTORY', punto_venta: '0008', aConfirmar: true, nota: 'a confirmar' },
+  { id: 'imperpur', label: 'Imperpur', unidad: 'FOAMFACTORY', punto_venta: '0010', aConfirmar: false, nota: 'IMPERPUR' },
   { id: 'otra', label: 'Otra', unidad: '', punto_venta: '', aConfirmar: false, nota: '' },
 ];
 export const DEFAULT_LINEA = 'resinplast';
@@ -33,7 +34,7 @@ export function invoiceDefaults(linea = DEFAULT_LINEA) {
 // En Contabilium FOAMFACTORY es la cuenta de David Alejandro Benosilio (la de Imperpur).
 export const MOSTRADOR_COMPANIES = COMPANIES.map(([id, label]) => [id, id === 'FOAMFACTORY' ? 'Benosilio (FOAMFACTORY)' : label]);
 export const mostradorCompanyLabel = (key) => MOSTRADOR_COMPANIES.find(([id]) => id === key)?.[1] || key || '—';
-/** Rótulo del punto de venta en la lista (0011 · FE Resinplast, 0008 · a confirmar). */
+/** Rótulo del punto de venta en la lista (0011 · FE Resinplast, 0010 · IMPERPUR). */
 export function pointLabel(unidad, pv) {
   const hit = LINEAS.find((linea) => linea.unidad === unidad && linea.punto_venta === pv && linea.nota);
   return hit ? `${pv} · ${hit.nota}` : pv;

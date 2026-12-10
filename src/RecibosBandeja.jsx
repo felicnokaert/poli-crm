@@ -7,6 +7,7 @@ import { shrinkImage, toBase64 } from "./ReadSupplierDoc.jsx";
 import {
   DOCUMENTOS, TIPOS, borradorDe, catalogos, chequesDe, crearPagoManual, descartarPago, emisionPorDefecto, esCheque, faltantes, guardarPago, leido, listarBandeja,
   listarDescartados, marcarConRecibo, parseMonto, recuperarPago, sugerirClientes, tcDelDia, textoConfirmar, brutoDelRecibo, opcionesEmpresaYCuenta, terceroDeCuenta, controlMoneda,
+  yaCargadoTexto,
 } from "./recibos-bandeja.mjs";
 import { cobroDelPago, medioDePago } from "./cheque-format.mjs";
 
@@ -46,7 +47,15 @@ function Subida({ db, por, onDone }) {
     if (!files.length) return;
     const start = files.map((file, index) => ({ key: `${Date.now()}-${index}`, name: file.name, state: "esperando", text: "" }));
     setItems((current) => [...start, ...current].slice(0, 12));
-    for (let index = 0; index < files.length; index += 1) {
+    // 10/12 (Felipe: «que tarde lo menos posible»): se leen de a 3 a la vez en lugar de uno por uno.
+    let siguiente = 0;
+    const uno = async () => {
+      while (siguiente < files.length) {
+        const index = siguiente; siguiente += 1;
+        await leerUno(index);
+      }
+    };
+    const leerUno = async (index) => {
       const key = start[index].key;
       setItems((current) => current.map((item) => (item.key === key ? { ...item, state: "leyendo" } : item)));
       try {
@@ -54,12 +63,14 @@ function Subida({ db, por, onDone }) {
         if (result.pago_id && !result.archivo_repetido && por) {
           try { await db.from("pagos").update({ subido_por: por }).eq("id", result.pago_id); } catch { /* el nombre es un extra */ }
         }
-        const text = result.archivo_repetido ? "Ese archivo ya estaba cargado." : result.aviso || (result.posible_duplicado ? "Leído. Ojo: puede estar repetido." : "Leído: quedó en la bandeja.");
+        const text = result.archivo_repetido ? yaCargadoTexto(result, estadoPago) : result.aviso || (result.posible_duplicado ? "Leído. Ojo: puede estar repetido." : "Leído: quedó en la bandeja.");
         setItems((current) => current.map((item) => (item.key === key ? { ...item, state: result.archivo_repetido || result.posible_duplicado || result.manual ? "aviso" : "ok", text } : item)));
+        if (!result.archivo_repetido && files.length > 1) onDone?.(); // aparece en la bandeja sin esperar a los demás
       } catch (error) {
         setItems((current) => current.map((item) => (item.key === key ? { ...item, state: "error", text: `No se pudo: ${error?.message || error}.` } : item)));
       }
-    }
+    };
+    await Promise.all(Array.from({ length: Math.min(3, files.length) }, uno));
     onDone?.();
   };
   return (
@@ -202,11 +213,12 @@ function ChequesForm({ cheques, onChange, echeq = false }) {
           {/* 06/12 (Felipe): la fecha PRINCIPAL es la de cobro (cuándo vence); la emisión es secundaria. */}
           <label>Fecha de cobro (vence)<input type="date" value={row.fecha_pago || ""} required aria-required="true" aria-invalid={!row.fecha_pago} onChange={(event) => set(index, "fecha_pago", event.target.value)} /></label>
           <label>Emitido el<input type="date" value={row.fecha_emision || ""} onChange={(event) => set(index, "fecha_emision", event.target.value)} /></label>
+          <label>Importe<input value={row.importe ?? ""} inputMode="decimal" onChange={(event) => set(index, "importe", event.target.value)} /></label>
           {!row.fecha_pago && <p className="recibos-error small" role="alert">Falta la fecha de cobro: la lectura no la encontró. Cargala mirando el archivo; sin ella no se puede confirmar.</p>}
-          {row.importe != null && <span className="muted small">{fmt(row.importe)}{row.librador_nombre ? ` · ${row.librador_nombre}` : ""}</span>}
+          {row.librador_nombre && <span className="muted small">{row.librador_nombre}</span>}
         </div>
       ))}
-      {cheques.length === 0 && <button type="button" className="secondary small" onClick={() => onChange([{ nro: "", fecha_emision: "", fecha_pago: "" }])}>{echeq ? "Cargar el e-cheq" : "Cargar el cheque"}</button>}
+      <button type="button" className="secondary small" onClick={() => onChange([...cheques, { nro: "", fecha_emision: "", fecha_pago: "" }])}>{cheques.length === 0 ? (echeq ? "Cargar el e-cheq" : "Cargar el cheque") : (echeq ? "+ Sumar otro e-cheq" : "+ Sumar otro cheque")}</button>
     </fieldset>
   );
 }
@@ -283,7 +295,9 @@ function PagoEditor({ db, pago, cat, user, por, onClose, onSaved }) {
         <label>Forma<select value={borrador.tipo} onChange={(event) => set("tipo", event.target.value)}>{TIPOS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select></label>
         <label>Empresa que emite el recibo<select value={borrador.unidad_id} onChange={(event) => set("unidad_id", event.target.value)}><option value="">Elegir…</option>{emisoras.map((u) => <option key={u.id} value={u.id}>{u.nombre || u.codigo}</option>)}{borrador.unidad_id && !emisoras.some((u) => u.id === borrador.unidad_id) && <option value={borrador.unidad_id}>{cat.unidades.find((u) => u.id === borrador.unidad_id)?.codigo || "Otra"} (no emite recibos: elegí otra)</option>}</select></label>
         <label>Cuenta donde entró<select value={borrador.cuenta_id} onChange={(event) => set("cuenta_id", event.target.value)}><option value="">Sin cuenta</option>{cuentas.map((c) => <option key={c.id} value={c.id}>{c.etiqueta}</option>)}</select></label>
-        <label className="recibos-ancho">Nº de operación<input value={borrador.referencia} onChange={(event) => set("referencia", event.target.value)} /></label>
+        {esCheque(borrador.tipo)
+          ? <p className="recibos-ancho small muted">El número es el de cada {borrador.tipo === "echeq" ? "e-cheq" : "cheque"} (se carga abajo); no hace falta Nº de operación.</p>
+          : <label className="recibos-ancho">Nº de operación<input value={borrador.referencia} onChange={(event) => set("referencia", event.target.value)} /></label>}
         {borrador.moneda === "USD" && <label>Tipo de cambio<input value={borrador.tc} inputMode="decimal" onChange={(event) => set("tc", event.target.value)} placeholder="BNA del día" /></label>}
         {borrador.tipo === "efectivo" && <label>Caja donde entró<select value={borrador.caja_id} onChange={(event) => set("caja_id", event.target.value)} disabled={!!pago.caja_id}><option value="">{cajas.length ? "Sin caja" : "No hay cajas en esa moneda"}</option>{cajas.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}</select></label>}
       </div>
@@ -311,7 +325,7 @@ function PagoCard({ db, storage, pago, cat, user, por, open, onOpen, onClose, on
   const datos = leido(pago);
   const unidad = cat.unidades.find((u) => u.id === (pago.unidad_id || pago.unidad_sugerida_id));
   const bruto = brutoDelRecibo(pago);
-  const repetido = pago.duplicados.find((d) => d.motivo === "referencia_e_importe") || pago.duplicados[0];
+  const repetido = pago.duplicados.find((d) => d.motivo === "referencia_e_importe") || pago.duplicados.find((d) => d.motivo === "nro_parcial_e_importe") || pago.duplicados[0];
   const verArchivo = async () => {
     if (!pago.archivo_path || !storage) return;
     const win = typeof window !== "undefined" ? window.open("", "_blank") : null;
@@ -335,7 +349,7 @@ function PagoCard({ db, storage, pago, cat, user, por, open, onOpen, onClose, on
           {pago.estado === "recibido" && <span className="purchasing-chip is-sin-stock">Sin leer</span>}
           {pago.origen === "manual" && <span className="purchasing-chip">Cargado a mano</span>}
           {datos.confianza != null && datos.confianza > 0 && datos.confianza < 0.6 && <span className="purchasing-chip is-sin-stock">Lectura dudosa</span>}
-          {repetido && <span className="purchasing-chip is-sin-stock"><AlertTriangle size={12} aria-hidden="true" /> {repetido.motivo === "referencia_e_importe" ? "Mismo Nº e importe que otro" : "Parecido a otro"}</span>}
+          {repetido && <span className="purchasing-chip is-sin-stock"><AlertTriangle size={12} aria-hidden="true" /> {repetido.motivo === "referencia_e_importe" ? "Mismo Nº e importe que otro" : repetido.motivo === "nro_parcial_e_importe" ? "Mismo importe y Nº parecido" : "Parecido a otro"}</span>}
         </div>
       </header>
       <p className="recibos-pago-quien">
@@ -345,7 +359,7 @@ function PagoCard({ db, storage, pago, cat, user, por, open, onOpen, onClose, on
       </p>
       {pago.sugerencia_motivo && <p className="muted small recibos-motivo">{pago.sugerencia_motivo}</p>}
       {bruto && <p className="small recibos-bruto">Orden de pago{bruto.nroOp ? ` Nº ${bruto.nroOp}` : ""} con retenciones por <b>{fmt(bruto.retenciones)}</b>: el recibo va por el bruto{bruto.bruto ? <> (<b>{fmt(bruto.bruto)}</b> = lo cobrado + retenciones)</> : null}.</p>}
-      {repetido && <p className="quote-warn small">Otro pago {repetido.otro_estado ? `(${estadoPago(repetido.otro_estado)})` : ""} del {day(repetido.otro_fecha)} por {fmt(repetido.otro_importe)}{repetido.otro_cliente ? ` de ${repetido.otro_cliente}` : ""}. Si es el mismo, descartalo.</p>}
+      {repetido && <p className="quote-warn small">Otro pago {repetido.otro_estado ? `(${estadoPago(repetido.otro_estado)})` : ""} del {day(repetido.otro_fecha)} por {fmt(repetido.otro_importe)}{repetido.otro_cliente ? ` de ${repetido.otro_cliente}` : ""}{repetido.otro_referencia ? ` · Nº ${repetido.otro_referencia}` : ""}. Si es el mismo, descartalo.</p>}
       {!open && <div className="recibos-botones">
         <button type="button" className="secondary" onClick={onOpen}>Revisar y confirmar</button>
         {pago.archivo_path && <button type="button" className="secondary" onClick={verArchivo}><FileText size={15} aria-hidden="true" /> Ver archivo</button>}
@@ -377,6 +391,15 @@ function DescartadoCard({ db, storage, pago, user, por, onSaved }) {
       onSaved?.(`Leído de nuevo. ${result.aviso || ""}`.trim());
     } catch (error) { setState({ busy: "", error: `No se pudo volver a leer: ${error?.message || error}` }); }
   };
+  const borrar = async () => {
+    if (!window.confirm("¿Borrar este descartado para siempre? Se borra también el archivo y no se puede recuperar.")) return;
+    setState({ busy: "Borrando…", error: "" });
+    try {
+      const body = await borrarDescartadosApi({ ids: [pago.id] });
+      if (!body.borrados) return setState({ busy: "", error: "No se borró (tiene recibo o movimiento de caja)." });
+      onSaved?.("Borrado.");
+    } catch (error) { setState({ busy: "", error: `No se pudo borrar: ${error?.message || error}` }); }
+  };
   return (
     <article className="recibos-pago is-descartado">
       <header className="recibos-pago-head">
@@ -393,9 +416,18 @@ function DescartadoCard({ db, storage, pago, user, por, onSaved }) {
         <button type="button" className="secondary" disabled={!!state.busy} onClick={recuperar}><Undo2 size={15} aria-hidden="true" /> {state.busy === "Recuperando…" ? state.busy : "Recuperar"}</button>
         {pago.archivo_path && <button type="button" className="secondary" disabled={!!state.busy} onClick={releer}><RefreshCw size={15} aria-hidden="true" /> {state.busy === "Leyendo…" ? state.busy : "Volver a leer"}</button>}
         {pago.archivo_path && <ArchivoBoton storage={storage} path={pago.archivo_path} />}
+        <button type="button" className="danger-link" disabled={!!state.busy} onClick={borrar}>{state.busy === "Borrando…" ? state.busy : "Borrar"}</button>
       </div>
     </article>
   );
+}
+
+// 10/12 (Felipe): borrar definitivamente descartados (por el servidor: el usuario no puede borrar pagos).
+async function borrarDescartadosApi(payload) {
+  const response = await adminFetch({ action: "recibos", op: "borrar-descartados", ...payload });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok || !body.ok) throw new Error(body.error || `el servidor respondió ${response.status}`);
+  return body;
 }
 
 function ArchivoBoton({ storage, path }) {
@@ -486,7 +518,11 @@ export default function RecibosBandeja({ client = defaultClient }) {
             </div>}
       {verDescartados && <section className="recibos-descartados" aria-label="Descartados">
         <h3>Descartados (últimos 30 días)</h3>
-        <p className="small muted">Lo que se descartó a mano o porque la app vio que no era un pago. Si alguno sí lo era, «Recuperar».</p>
+        <p className="small muted">Lo que se descartó a mano o porque la app vio que no era un pago. Si alguno sí lo era, «Recuperar». Lo que no sirve, «Borrar».</p>
+        {descartados.pagos.length > 0 && <button type="button" className="danger-link" onClick={async () => {
+          if (!window.confirm(`¿Borrar TODOS los descartados (${descartados.pagos.length}${descartados.pagos.length >= 60 ? " o más" : ""}) para siempre, con sus archivos? No se pueden recuperar.`)) return;
+          try { const r = await borrarDescartadosApi({ todos: true }); saved(`Borrados ${r.borrados} descartados.`); } catch (error) { setNotice(`No se pudo borrar: ${error?.message || error}`); }
+        }}>Borrar todos los descartados</button>}
         {descartados.loading && !descartados.pagos.length ? <p className="muted">Cargando…</p>
           : descartados.error ? <p className="recibos-error">{descartados.error}</p>
             : descartados.pagos.length === 0 ? <p className="muted">No hay descartados en los últimos 30 días.</p>

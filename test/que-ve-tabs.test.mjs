@@ -62,6 +62,7 @@ const FILTROS = {
   'src/Academy.jsx|Cómo vender': 'parte de Academia → Cómo vender',
   'src/AgentDesk.jsx|Vista de la mesa': 'parte de Tareas → Automatizaciones → Mesa de agentes (solo administradores): propuestas o mesa chica',
   'src/ClientEmails.jsx|Vendedor': 'filtro',
+  'src/ProspectCampaigns.jsx|Vista de la campaña': 'parte de Prospección → Campañas (Para hoy / Prospectos / Mensajes / Resultados de una campaña)',
   'src/MastinRemitos.jsx|Qué remitos ver': 'filtro (Por salir / Salieron / Archivados) dentro de MAS TIN → Remitos y MAS TIN',
   'src/GerenciaMastin.jsx|Ver por': 'filtro (Por año / Por mes) dentro de Gerencia → Ventas → Histórico MAS TIN',
   'src/GerenciaMastin.jsx|Qué kilos': 'filtro (Todo / Facturado / Cuenta promo) de la comparación mes a mes en Gerencia → Ventas → Histórico MAS TIN',

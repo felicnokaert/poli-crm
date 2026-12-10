@@ -3,7 +3,7 @@
 // lib/cuentas.ts) pero escribiendo el esquema «recibos» con la sesión de la persona: la RLS (public.recibos_puede())
 // decide quién puede. La LECTURA del comprobante la sigue haciendo el motor de PoliRecibos (lib/recibos-api.mjs, op 'leer').
 // db = supabase.schema('recibos').
-import { duplicadosReales } from './pagos-duplicados.mjs';
+import { duplicadosParciales, duplicadosReales } from './pagos-duplicados.mjs';
 
 export const PENDIENTES = ['recibido', 'extraido', 'sugerido'];
 export const CONFIRMADOS = ['confirmado', 'recibo_emitido', 'enviado'];
@@ -113,12 +113,15 @@ export function faltantes(borrador, cheques = []) {
     else if (cheques.some((c) => !DATE.test(c.fecha_pago || ''))) falta.push(`la fecha de cobro ${del}`);
     else if (cheques.some((c) => !DATE.test(c.fecha_emision || ''))) falta.push(`la fecha de emisión ${del}`);
     else if (cheques.some((c) => c.fecha_emision > c.fecha_pago)) falta.push(`revisar ${borrador.tipo === 'echeq' ? 'el e-cheq' : 'el cheque'}: la emisión es después del pago`);
+    // 10/12 (Felipe): en cheques el número es el de cada cheque (no hay «Nº de operación»).
+    if (cheques.length && cheques.some((c) => !String(c.nro || '').trim())) falta.push(`el número ${del}`);
+    if (cheques.length > 1 && cheques.some((c) => !(parseMonto(c.importe) > 0))) falta.push(`el importe de cada ${borrador.tipo === 'echeq' ? 'e-cheq' : 'cheque'}`);
   }
   return falta;
 }
 
 /** Lo que se guarda en recibos.pagos (mismas reglas que guardarPago de PoliRecibos). */
-export function cambiosDe(actual, borrador) {
+export function cambiosDe(actual, borrador, cheques = []) {
   const unidad = borrador.unidad_id || null;
   const cambios = {
     fecha_operacion: DATE.test(borrador.fecha || '') ? borrador.fecha : null,
@@ -130,6 +133,9 @@ export function cambiosDe(actual, borrador) {
     referencia: String(borrador.referencia || '').trim() || null,
     moneda: borrador.moneda === 'USD' ? 'USD' : 'ARS',
   };
+  // 10/12: en cheques y e-cheqs la referencia del pago son los números de los cheques (así funcionan los avisos de repetido).
+  const nros = esCheque(cambios.tipo) ? cheques.map((c) => String(c.nro || '').trim()).filter(Boolean) : [];
+  if (nros.length) cambios.referencia = nros.join(', ').slice(0, 200);
   // Dólares: TC aplicado (BNA billete venta, editable) e importe en pesos; pesos: el mismo importe.
   const tc = cambios.moneda === 'USD' ? parseMonto(borrador.tc) : null;
   if (cambios.moneda === 'USD') {
@@ -182,6 +188,15 @@ export async function listarBandeja(db, { page = 1, pageSize = 20 } = {}) {
   if (ids.length) {
     const dup = await db.from('pagos_duplicados').select('pago_id,otro_id,otro_estado,otro_fecha,otro_importe,otro_cliente,otro_referencia,motivo').in('pago_id', ids);
     if (!dup.error) duplicados = dup.data || [];
+    // 10/12: mismo importe y Nº de operación escrito a medias (los últimos 4-6 números), contra todos los pagos y recibos.
+    const importes = [...new Set(pagos.filter((p) => Number(p.importe) > 0 && String(p.referencia || '').replace(/\D/g, '').length >= 4).map((p) => p.importe))];
+    if (importes.length) {
+      const otros = await db.from('pagos').select('id,estado,importe,referencia,fecha_operacion,cliente_texto').in('importe', importes).neq('estado', 'descartado').limit(500);
+      if (!otros.error) {
+        const ya = new Set(duplicados.map((d) => `${d.pago_id}:${d.otro_id}`));
+        for (const p of pagos) for (const d of duplicadosParciales(p, otros.data || [])) if (!ya.has(`${d.pago_id}:${d.otro_id}`)) duplicados.push(d);
+      }
+    }
   }
   const porPago = new Map();
   for (const d of duplicados) { if (!porPago.has(d.pago_id)) porPago.set(d.pago_id, []); porPago.get(d.pago_id).push(d); }
@@ -247,7 +262,7 @@ export async function guardarPago(db, { pago, borrador, cheques = [], confirmar 
   fail(error);
   if (!actual) return { ok: false, aviso: 'Ese pago ya no está.' };
   if (!PENDIENTES.includes(actual.estado)) return { ok: false, aviso: 'Ese pago ya no está por revisar (alguien lo confirmó o descartó).' };
-  const cambios = cambiosDe(actual, borrador);
+  const cambios = cambiosDe(actual, borrador, cheques);
 
   // Cheques: se guardan las fechas y el número de cada uno; si no hay, se crea con lo cargado.
   if (esCheque(cambios.tipo)) {
@@ -487,4 +502,12 @@ export async function aprenderCuenta(db, cuentaId, d) {
   const nro = String(d.destino_cuenta || '').trim();
   if (nro && !/x/i.test(nro) && !c.nro_cuenta) cambios.nro_cuenta = nro;
   if (Object.keys(cambios).length) await db.from('cuentas_bancarias').update(cambios).eq('id', cuentaId);
+}
+
+/** 10/12 (Felipe): si el archivo ya estaba, decir quién lo subió, cuándo y en qué quedó. */
+export function yaCargadoTexto(r = {}, nombreEstado = (e) => String(e || '').replace(/_/g, ' ')) {
+  const quien = r.subido_por ? ` por ${r.subido_por}` : '';
+  const cuando = r.subido_at ? ` el ${new Date(r.subido_at).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : '';
+  const estado = r.estado ? ` Está en «${nombreEstado(r.estado)}»${r.estado === 'descartado' ? ' (lo encontrás en «Ver descartados»)' : ''}.` : '';
+  return `Ese archivo ya estaba cargado${quien}${cuando}.${estado}`;
 }

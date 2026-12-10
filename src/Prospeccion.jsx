@@ -38,6 +38,8 @@ import { OutboxPanel } from './OutboxPanel.jsx';
 import { queueSequence, guardOutbox, applyReplies } from './mail-sequence.mjs';
 import { ProspectRow, downloadCsv, ProspectSheet, addToScope, ProspectDetail, ProspectQueue, SearchHistory, searchSummary } from './ProspectParts.jsx';
 import { arToday } from './ar-date.mjs';
+import { ProspectCampaigns } from './ProspectCampaigns.jsx';
+import { campaignMessage } from './prospect-campaigns.mjs';
 
 // 1/12: Hoy (clientes y prospectos para contactar), Prospectos (la lista, buscar y limpiar),
 // Mensajes (respuestas rápidas y mails) y Ajustes (reglas y no contactar).
@@ -82,6 +84,25 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
     const known = [base.email, ...(base.extraEmails || [])].map((x) => String(x || '').toLowerCase());
     if (!known.includes(address)) setData((current) => ({ ...current, prospects: (current.prospects || []).map((prospect) => (prospect.id === base.id ? { ...prospect, extraEmails: [...(prospect.extraEmails || []), address] } : prospect)) }));
     return armMails([{ ...base, id: `${base.id}:c:${address}`, email: address }]);
+  };
+  // Campañas (10/12): segmentos de prospección masiva. Se guardan en el espacio de cada persona (data.prospectCampaigns).
+  const campaigns = Array.isArray(data.prospectCampaigns) ? data.prospectCampaigns : EMPTY;
+  const saveCampaign = (campaign) => setData((current) => {
+    const list = Array.isArray(current.prospectCampaigns) ? current.prospectCampaigns : [];
+    const next = { ...campaign, updatedAt: new Date().toISOString() };
+    return { ...current, prospectCampaigns: list.some((item) => item.id === next.id) ? list.map((item) => (item.id === next.id ? next : item)) : [...list, next] };
+  });
+  const deleteCampaign = (id) => setData((current) => recordDeletions({ ...current, prospectCampaigns: (current.prospectCampaigns || []).filter((item) => item.id !== id) }, { prospectCampaigns: [id] }));
+  const armCampaignMails = (campaign, records) => {
+    let list = outbox; let added = 0; const reasons = [];
+    for (const record of records) {
+      const message = campaignMessage(campaign, record, senderName);
+      const result = queueSequence(list, record, { sender: senderName, blocked: blockList, by: userEmail, first: { subject: message.subject, body: message.body } });
+      list = result.outbox; added += result.added;
+      if (!result.added && result.reason) reasons.push(`${record.company || 'prospecto'}: ${result.reason}`);
+    }
+    if (added) setData((current) => ({ ...current, outbox: list }));
+    return added ? `Se armaron ${added / 3} secuencia(s) de 3 mails en borrador (Mensajes → Bandeja de salida).${reasons.length ? ` No se armaron: ${reasons.slice(0, 3).join('; ')}.` : ''}` : `No se armó ninguna: ${reasons.slice(0, 3).join('; ') || 'nada para armar'}.`;
   };
   const blockRecord = (record, reason = 'Marcado desde Prospección') => setData((current) => ({ ...current, doNotContact: addBlock(current.doNotContact, record, { reason, by: userEmail }).list }));
   const billingCustomers = useBillingCustomers(supabase);
@@ -307,33 +328,33 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
     setMessage('Listo, se deshizo.');
   }
 
-  async function runSearch() {
-    if (!zone || !session?.access_token) return;
-    const rubros = rubrosText.split(',').map((item) => item.trim()).filter(Boolean);
-    if (!rubros.length) { setMessage('Elegí al menos un rubro para buscar.'); return; }
-    setSearching(true);
-    setMessage('');
+  // Una búsqueda en el mapa para una zona. La usan la búsqueda de a una ciudad y las campañas (muchas zonas seguidas).
+  // Devuelve { ok, found, error, text } y deja todo guardado (prospectos nuevos y el registro de la búsqueda).
+  const knownRef = useRef(new Set());
+  knownRef.current = new Set([...knownRef.current, ...prospects.flatMap((item) => [item.osmId, item.googleId]).filter(Boolean)]);
+  async function searchZone({ zone: place, family, rubros, source: from = source, campaignId = '' }) {
+    if (!place || !session?.access_token) return { ok: false, found: 0, error: 'Sin sesión.' };
     const startedAt = Date.now();
-    const base = { id: crypto.randomUUID(), family: planFamily, zoneId: zone.id, zoneName: zone.nombre, province: provinces[zone.prov] || '', date: arToday(), source, rubros };
+    const base = { id: crypto.randomUUID(), family, zoneId: place.id, zoneName: place.nombre, province: provinces[place.prov] || '', date: arToday(), source: from, rubros, ...(campaignId ? { campaignId } : {}) };
     const logSearch = (entry) => setData((current) => ({ ...current, prospectSearches: [...(Array.isArray(current.prospectSearches) ? current.prospectSearches : []), { ...base, createdAt: new Date().toISOString(), ...entry }] }));
     try {
       const response = await fetch('/api/prospeccion', {
         method: 'POST',
         headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lat: zone.lat, lon: zone.lon, population: zone.pob, radiusKm: radiusForPopulation(zone.pob, normalizeRules(data.prospectRules)), source, zoneName: zone.nombre, province: provinces[zone.prov] || '', family: planFamily, rubros }),
+        body: JSON.stringify({ lat: place.lat, lon: place.lon, population: place.pob, radiusKm: radiusForPopulation(place.pob, normalizeRules(data.prospectRules)), source: from, zoneName: place.nombre, province: provinces[place.prov] || '', family, rubros }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
         const reason = payload.error || 'No se pudo hacer la búsqueda.';
         logSearch({ status: 'error', failed: true, found: 0, error: reason, ms: payload.ms ?? Date.now() - startedAt });
-        setMessage(`${zone.nombre}: ${reason}`);
-        return;
+        return { ok: false, found: 0, error: reason, text: `${place.nombre}: ${reason}` };
       }
-      const known = new Set(prospects.flatMap((item) => [item.osmId, item.googleId]).filter(Boolean));
+      const known = knownRef.current;
       const results = payload.results || [];
       const fresh = results.filter((item) => !known.has(item.osmId || item.googleId));
       const now = new Date().toISOString();
-      const made = fresh.map((row) => blankProspect({ ...row, searchId: base.id, competitor: isCompetitor(row.company) }, { id: crypto.randomUUID(), now }));
+      const made = fresh.map((row) => blankProspect({ ...row, searchId: base.id, ...(campaignId ? { campaignId } : {}), competitor: isCompetitor(row.company) }, { id: crypto.randomUUID(), now }));
+      for (const item of made) { if (item.osmId) known.add(item.osmId); if (item.googleId) known.add(item.googleId); }
       const inCrm = made.filter((item) => matchProspect(item, clients).status === 'Ya en el CRM').length;
       const stats = payload.stats || { returned: results.length, withPhone: results.filter((item) => item.phone).length, withWebsite: results.filter((item) => item.website).length };
       const ms = payload.ms ?? Date.now() - startedAt;
@@ -346,11 +367,24 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
         }],
       }));
       readMailsFromSites(made);
-      setMessage(searchSummary({ source, zoneName: zone.nombre, returned: stats.returned, withPhone: stats.withPhone, withWebsite: stats.withWebsite, fresh: made.length, repeated: results.length - made.length, inCrm, ms, truncated: payload.truncated }) + (payload.warning ? ` ${payload.warning}` : ''));
+      const text = searchSummary({ source: from, zoneName: place.nombre, returned: stats.returned, withPhone: stats.withPhone, withWebsite: stats.withWebsite, fresh: made.length, repeated: results.length - made.length, inCrm, ms, truncated: payload.truncated }) + (payload.warning ? ` ${payload.warning}` : '');
+      return { ok: true, found: made.length, error: '', text };
     } catch (error) {
       const reason = 'No se pudo hacer la búsqueda. Revisá tu conexión y probá de nuevo.';
       logSearch({ status: 'error', failed: true, found: 0, error: reason, ms: Date.now() - startedAt });
-      setMessage(`${zone.nombre}: ${error?.message && !/fetch|network/i.test(error.message) ? error.message : reason}`);
+      return { ok: false, found: 0, error: reason, text: `${place.nombre}: ${error?.message && !/fetch|network/i.test(error.message) ? error.message : reason}` };
+    }
+  }
+
+  async function runSearch() {
+    if (!zone || !session?.access_token) return;
+    const rubros = rubrosText.split(',').map((item) => item.trim()).filter(Boolean);
+    if (!rubros.length) { setMessage('Elegí al menos un rubro para buscar.'); return; }
+    setSearching(true);
+    setMessage('');
+    try {
+      const result = await searchZone({ zone, family: planFamily, rubros, source });
+      setMessage(result.text || '');
     } finally {
       setSearching(false);
     }
@@ -742,6 +776,7 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
       {tab === 'respuestas' && <QuickReplies defaultSender={senderName} supabase={supabase} />}
       {tab === 'reglas' && <ProspectRulesPanel rules={data.prospectRules} onChange={(prospectRules) => setData((current) => ({ ...current, prospectRules }))} />}
 
+      {tab === 'campanas' && <ProspectCampaigns campaigns={campaigns} prospects={prospects} cities={cities} provinces={provinces} blockList={blockList} senderName={senderName} sources={sources} online={Boolean(session?.access_token)} onSave={saveCampaign} onDelete={deleteCampaign} searchZone={searchZone} onMark={mark} onBlock={(record) => blockRecord(record, 'Marcado desde una campaña')} onArmMails={armCampaignMails} />}
       {tab === 'limpieza' && <ProspectCleanup prospects={prospects} onDiscard={discardProspects} onKeep={keepProspects} />}
       {tab === 'buscar' && (<>
       <details className="panel research-panel" open>

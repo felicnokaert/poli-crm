@@ -136,3 +136,16 @@ test('comparación mes a mes: contra el mes anterior y el mismo mes del año ant
   const [octPromo] = monthCompare(h.months, { measure: 'kgCot' });
   assert.equal(octPromo.prev, 2000);
 });
+
+test('uso propio: lo facturado a una empresa del grupo suma y se separa', async () => {
+  const { esInterno } = await import('../src/mastin-history.mjs');
+  assert.equal(esInterno('IMPERPUR'), true);
+  assert.equal(esInterno('POLIURETANO Y PLASTICO PROYECTADO S.R.L.'), true);
+  assert.equal(esInterno('CARROCERIAS 02 SRL'), false);
+  const h = buildHistory([
+    { fecha: '2026-03-01', tipo: 'FCA', codigo: 'SP-618', cantidad: 220, neto_usd: 1000 },
+    { fecha: '2026-03-02', tipo: 'FCA', codigo: 'SP-618', cantidad: 440, neto_usd: 2000, propio: true },
+  ]);
+  assert.equal(h.years[0].kg, 660);
+  assert.equal(h.years[0].kgPropio, 440);
+});

@@ -18,7 +18,8 @@ Todo está en **Menú → Vender → MAS TIN**.
 
 **2. Nicolás: facturar**
 - Mirá los pedidos en tu link (o en la pestaña Pedidos).
-- Facturá en Contabilium con **Poliocho, punto de venta 0003**, como siempre.
+- Facturá en Contabilium con **Poliocho, punto de venta 0003**, como siempre. Atajo: en tu link, **Generar borrador en Contabilium** arma la factura sin emitir (Poliocho 0003, cuenta corriente, en dólares al BNA de hoy, con el vendedor, el descuento como bonificación y el precio de lista, que podés corregir). Después la buscás en Contabilium, la revisás y la **emitís vos**: la app nunca emite.
+
 - **No tenés que marcar nada**: en unos minutos la app encuentra la factura sola y el pedido pasa a «Facturado automáticamente con FC 0003-…».
 - Si un comercial te pide que le devuelvas un pedido (todavía sin facturar), tocá **Devolver**.
 

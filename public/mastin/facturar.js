@@ -102,7 +102,65 @@
       caja.appendChild(guardar);
       caja.removeAttribute('hidden');
     });
-    return el('div', {}, [el('div', { class: 'acciones' }, [devolver, editar]), caja, msg]);
+    var borrador = el('button', { type: 'button', class: 'guardar', text: 'Generar borrador en Contabilium' });
+    var cajaB = el('div', { class: 'editar', hidden: '' });
+    borrador.addEventListener('click', function () {
+      if (!cajaB.hasAttribute('hidden')) { cajaB.setAttribute('hidden', ''); return; }
+      vistaBorrador(p, cajaB, {});
+    });
+    return el('div', {}, [el('div', { class: 'acciones' }, [borrador, devolver, editar]), cajaB, caja, msg]);
+  }
+
+  // Borrador de factura POLIOCHO 0003 (cuenta corriente, en dólares). La app NUNCA emite: Nicolás revisa y emite.
+  function pedirBorrador(body) {
+    return fetch('/api/mastin/pedido-borrador', { method: 'POST', headers: { 'X-Mastin-Key': clave, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'No se pudo leer la respuesta.' }; }); });
+  }
+  function usd2(n) { return n == null ? '—' : 'US$ ' + Number(n).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function vistaBorrador(p, caja, precios) {
+    caja.textContent = 'Armando el borrador…';
+    caja.removeAttribute('hidden');
+    pedirBorrador({ numero: p.numero, precios: precios }).then(function (b) {
+      caja.textContent = '';
+      var v = b.vista;
+      if (!v) { caja.appendChild(el('p', { class: 'msg error', text: b.error || 'No se pudo armar.' })); return; }
+      if (v.previo) {
+        caja.appendChild(el('p', { class: 'msg ok', text: 'Ya se creó el borrador de este pedido' + (v.previo.id ? ' (id ' + v.previo.id + ')' : '') + (v.previo.at ? ' el ' + fechaAR(v.previo.at) : '') + '. Buscalo en Contabilium entre los borradores, revisalo y emitilo.' }));
+        return;
+      }
+      caja.appendChild(el('p', { class: 'datos' }, ['Poliocho 0003 · ', el('b', { text: v.tipoFc }), ' · Cliente: ', el('b', { text: v.cliente ? v.cliente.nombre : '—' }), ' · Cuenta corriente · Dólar BNA ', el('b', { text: v.tc ? '$ ' + Number(v.tc).toLocaleString('es-AR') : '—' })]));
+      var inputs = {};
+      (v.renglones || []).forEach(function (r) {
+        var inp = el('input', { type: 'text', inputmode: 'decimal', value: r.precio == null ? '' : String(r.precio).replace('.', ','), 'aria-label': 'Precio por kilo de ' + r.codigo });
+        inputs[r.codigo] = inp;
+        caja.appendChild(el('label', {}, [r.kg.toLocaleString('es-AR') + ' kg ' + r.codigo + ' · US$/kg sin IVA (' + (r.origen === 'lista' ? 'precio de lista' : r.origen === 'corregido' ? 'corregido' : 'falta') + ')', inp]));
+      });
+      if (v.descuento) caja.appendChild(el('p', { class: 'datos' }, ['Bonificación: ', el('b', { text: v.descuento + ' %' })]));
+      caja.appendChild(el('p', { class: 'datos' }, ['Neto ', el('b', { text: usd2(v.neto) }), ' · Con IVA 21 % ', el('b', { text: usd2(v.total) })]));
+      (v.avisos || []).forEach(function (a) { caja.appendChild(el('p', { class: 'aviso', text: a })); });
+      (v.errores || []).forEach(function (a) { caja.appendChild(el('p', { class: 'msg error', text: a })); });
+      var leerPrecios = function () { var out = {}; Object.keys(inputs).forEach(function (k) { if (inputs[k].value.trim()) out[k] = inputs[k].value.trim(); }); return out; };
+      var recalcular = el('button', { type: 'button', class: 'guardar secundario', text: 'Recalcular con estos precios' });
+      recalcular.addEventListener('click', function () { vistaBorrador(p, caja, leerPrecios()); });
+      var crear = el('button', { type: 'button', class: 'guardar', text: 'Crear el borrador' });
+      var msg = el('p', { class: 'msg', role: 'status' });
+      crear.addEventListener('click', function () {
+        if (!confirm('¿Crear el borrador del pedido #' + p.numero + ' en Contabilium? Queda sin emitir: lo emitís vos.')) return;
+        crear.disabled = true; msg.className = 'msg'; msg.textContent = 'Creando…';
+        pedirBorrador({ numero: p.numero, precios: leerPrecios(), confirmar: true }).then(function (r) {
+          crear.disabled = false;
+          if (!r.ok) { msg.className = 'msg error'; msg.textContent = r.error || 'No se pudo crear.'; return; }
+          var c = r.creado || {};
+          if (c.aviso) { msg.className = 'msg error'; msg.textContent = c.aviso; return; }
+          msg.className = 'msg ok';
+          msg.textContent = (c.yaCreado ? 'Ya estaba creado' : 'Listo: borrador creado') + (c.id ? ' (id ' + c.id + ')' : '') + '. Revisalo en Contabilium y emitilo. Cuando sale la factura, el pedido pasa solo a «facturado».';
+          crear.disabled = true;
+        }).catch(function () { crear.disabled = false; msg.className = 'msg error'; msg.textContent = 'Sin conexión. Probá de nuevo.'; });
+      });
+      if ((v.errores || []).length) crear.disabled = true;
+      caja.appendChild(el('div', { class: 'acciones' }, [recalcular, crear]));
+      caja.appendChild(msg);
+    }).catch(function () { caja.textContent = 'Sin conexión. Probá de nuevo.'; });
   }
 
   function dibujar() {

@@ -53,6 +53,9 @@ function armarConstancia(firma: HTMLCanvasElement, datos: Parameters<typeof line
   return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('No se pudo armar la imagen.'))), 'image/jpeg', 0.85))
 }
 
+/** Lo firmado y escrito, por pedido, en memoria: si la pantalla se vuelve a armar mientras firman, no se pierde. */
+const enCurso = new Map<string, { imagen: string; puntos: number; nombre: string; dni: string }>()
+
 export function FirmaRemito({ pedido, onClose, onHecho, alFirmar }: {
   pedido: Pedido
   onClose: () => void
@@ -64,9 +67,14 @@ export function FirmaRemito({ pedido, onClose, onHecho, alFirmar }: {
   const avisar = useToast()
   const lienzo = useRef<HTMLCanvasElement>(null)
   const dibujando = useRef(false)
-  const [puntos, setPuntos] = useState(0)
-  const [nombre, setNombre] = useState(pedido.contacto ?? '')
-  const [dni, setDni] = useState('')
+  const guardado = enCurso.get(pedido.id)
+  const [puntos, setPuntos] = useState(guardado?.puntos ?? 0)
+  const [nombre, setNombre] = useState(guardado?.nombre ?? pedido.contacto ?? '')
+  const [dni, setDni] = useState(guardado?.dni ?? '')
+  const recordar = (cambios: Partial<{ imagen: string; puntos: number; nombre: string; dni: string }>) => {
+    const antes = enCurso.get(pedido.id) ?? { imagen: '', puntos: 0, nombre: pedido.contacto ?? '', dni: '' }
+    enCurso.set(pedido.id, { ...antes, ...cambios })
+  }
   const [modo, setModo] = useState<'retiro' | 'entrega'>(alFirmar?.retiro ? 'retiro' : 'entrega')
   const [cerrar, setCerrar] = useState(Boolean(alFirmar))
   const [guardando, setGuardando] = useState(false)
@@ -99,11 +107,18 @@ export function FirmaRemito({ pedido, onClose, onHecho, alFirmar }: {
       x.lineWidth = 2.6; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#111'
     }
     medir()
+    // si la pantalla se volvió a armar con una firma a medio hacer, se vuelve a dibujar
+    const previa = enCurso.get(pedido.id)?.imagen
+    if (previa) {
+      const img = new Image()
+      img.onload = () => { const x = c.getContext('2d'); if (x) { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(img, 0, 0, c.width, c.height); x.restore() } }
+      img.src = previa
+    }
     const obs = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(medir) : null
     obs?.observe(c)
     window.addEventListener('orientationchange', medir)
     return () => { obs?.disconnect(); window.removeEventListener('orientationchange', medir) }
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const punto = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
@@ -126,12 +141,21 @@ export function FirmaRemito({ pedido, onClose, onHecho, alFirmar }: {
     x?.stroke()
     setPuntos((n) => n + 1)
   }
-  function terminar() { dibujando.current = false }
+  function terminar() {
+    if (!dibujando.current) return
+    dibujando.current = false
+    const c = lienzo.current
+    if (c) { const imagen = c.toDataURL('image/png'); setPuntos((n) => { recordar({ imagen, puntos: n }); return n }) }
+  }
   function borrar() {
     const c = lienzo.current
     c?.getContext('2d')?.clearRect(0, 0, c.width, c.height)
     setPuntos(0)
+    enCurso.delete(pedido.id)
   }
+
+  /** «Cancelar» olvida lo firmado (la cruz cierra pero lo guarda, por si fue sin querer). */
+  const cerrarVentana = () => { enCurso.delete(pedido.id); onClose() }
 
   const nombreOk = nombreValido(nombre)
   const dniOk = dniValido(dni)
@@ -183,6 +207,7 @@ export function FirmaRemito({ pedido, onClose, onHecho, alFirmar }: {
       else { await api.subirArchivo(pedido.id, 'remito_firmado', previa.archivo); await api.comentar(pedido.id, nota) }
       if (cerrar && alFirmar) await alFirmar.hacer()
       avisar('Remito firmado guardado')
+      enCurso.delete(pedido.id)
       await onHecho()
       onClose()
     } catch (e) {
@@ -194,12 +219,12 @@ export function FirmaRemito({ pedido, onClose, onHecho, alFirmar }: {
 
 
   return (
-    <Modal titulo="Firma del remito" enfocarCampo={false} subtitulo={`Remito ${pedido.n_remito} · ${pedido.cliente}. Pasale el celular al cliente para que firme.`} onClose={onClose}
+    <Modal titulo="Firma del remito" enfocarCampo={false} subtitulo={`Remito ${pedido.n_remito} · ${pedido.cliente}. Pasale el celular al cliente para que firme.`} onClose={onClose} cerrarAfuera={false}
       pie={(
         <>
           {previa
             ? <button className="btn" onClick={() => setPrevia(null)} disabled={guardando}>Volver a firmar</button>
-            : <button className="btn" onClick={onClose} disabled={guardando}>Cancelar</button>}
+            : <button className="btn" onClick={cerrarVentana} disabled={guardando}>Cancelar</button>}
           {previa
             ? <button className="btn btn-primary" onClick={() => void guardar()} disabled={guardando}><PenLine size={16} /> {guardando ? 'Guardando…' : 'Guardar remito firmado'}</button>
             : <button className="btn btn-primary" onClick={() => void preparar()} disabled={!listo || guardando}><PenLine size={16} /> {guardando ? 'Preparando…' : 'Ver cómo queda'}</button>}
@@ -224,9 +249,9 @@ export function FirmaRemito({ pedido, onClose, onHecho, alFirmar }: {
         <button type="button" className="btn btn-ghost btn-sm" onClick={borrar}><Eraser size={14} /> Borrar firma</button>
       </div>
       <label className="label" htmlFor="firma-nombre">Nombre y apellido de quien firma</label>
-      <input id="firma-nombre" className="control" value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="off" />
+      <input id="firma-nombre" className="control" value={nombre} onChange={(e) => { setNombre(e.target.value); recordar({ nombre: e.target.value }) }} autoComplete="off" />
       <label className="label" htmlFor="firma-dni">DNI</label>
-      <input id="firma-dni" className="control" inputMode="numeric" value={dni} onChange={(e) => setDni(e.target.value)} autoComplete="off" />
+      <input id="firma-dni" className="control" inputMode="numeric" value={dni} onChange={(e) => { setDni(e.target.value); recordar({ dni: e.target.value }) }} autoComplete="off" />
       {dni && !dniOk && <div className="aviso warn">El DNI tiene que tener 7 u 8 números.</div>}
       {alFirmar && (
         <label className="check-row" style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8 }}>

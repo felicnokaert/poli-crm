@@ -89,6 +89,7 @@ import { gerenciaTabsFor as tabsFor0412 } from '../src/gerencia-tabs.mjs';
 test('Comisiones vive solo en Gerencia → Ventas y solo para quien puede verlas', () => {
   const access = { role: 'admin' };
   const partsOf = (opts) => (tabsFor0412(access, null, opts).find((t) => t.id === 'ventas')?.parts || []).map((p) => p.id);
-  assert.ok(partsOf({ canComisiones: true }).includes('comisiones'));
+  // 10/12 (Felipe): Comisiones escondida para todos (src/comisiones-flag.mjs).
+  assert.ok(!partsOf({ canComisiones: true }).includes('comisiones'));
   assert.ok(!partsOf({ canComisiones: false }).includes('comisiones'));
 });

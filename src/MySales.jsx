@@ -17,6 +17,7 @@ import { CompanyUnitTree, ComplianceCell, usdShort } from "./GerenciaParts.jsx";
 import { loadSellerNames } from "./gerencia-data.js";
 import { Pager, usePaged } from "./Pager.jsx";
 import MyCommission from "./MyCommission.jsx";
+import { COMISIONES_VISIBLES } from "./comisiones-flag.mjs";
 
 const PICKS = [["mes", 0, "Este mes"], ["mes", 1, "Mes anterior"], ["trimestre", 0, "Este trimestre"], ["anio", 0, "Este año"]];
 const PREV_LABEL = { mes: "el mes anterior", trimestre: "el trimestre anterior", anio: "el año anterior" };
@@ -316,7 +317,7 @@ export default function MySales({ supabase = null, email = "", fullName = "", se
           </section>
         </>
       )}
-      {notLinked ? null : <MyCommission supabase={supabase} persona={sellerKey} name={picked?.name || ""} today={today} />}
+      {notLinked || !COMISIONES_VISIBLES ? null : <MyCommission supabase={supabase} persona={sellerKey} name={picked?.name || ""} today={today} />}
     </div>
   );
 }

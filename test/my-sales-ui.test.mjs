@@ -37,7 +37,7 @@ test('Mis ventas: el comercial ve sus clientes y no los de otro; sin vendedor un
   render(React.createElement(mod.default, { supabase: fakeSupabase(answer), email: 'felipe@grupopoliplast.com.ar', fullName: 'Felipe', today: '2026-12-05' }));
   await waitFor(() => assert.ok(document.body.textContent.includes('Cliente de Felipe')));
   assert.ok(!document.body.textContent.includes('Cliente de Juan'));
-  assert.ok(document.body.textContent.includes('Mi comisión'));
+  assert.ok(!document.body.textContent.includes('Mi comisión'), '10/12: comisiones escondidas (src/comisiones-flag.mjs)');
   cleanup();
   render(React.createElement(mod.default, { supabase: fakeSupabase(answer), email: 'nadie@grupopoliplast.com.ar', fullName: 'Zzz', today: '2026-12-05' }));
   await waitFor(() => assert.ok(document.body.textContent.includes('todavía no está unida a un vendedor')));

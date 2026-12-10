@@ -1,3 +1,4 @@
+import { COMISIONES_VISIBLES } from './comisiones-flag.mjs';
 // Gerencia (02/12, Felipe: «Gerencia va a tener su sección en el menú, nada de que tengan que andar buscando»).
 // Una sola pantalla que JUNTA lo que ya existe en otros lugares (nada se mudó: los originales siguen donde estaban).
 // Cada pestaña es un submódulo «gerencia.<id>» que Felipe tilda por perfil en Equipo y cuentas → Perfiles.
@@ -71,7 +72,8 @@ export const GERENCIA_SUBMODULES = GERENCIA_TABS.map((tab) => tab.label);
 // tildes «gerencia.<pestaña>». Para que alguien no vea una pestaña de Gerencia, se le saca esa pestaña.
 // canPrices: administrador o «Cotizador → Precios y condiciones» (para Condiciones).
 export const roleSees = (access = {}, module, child = '') => accessAllows({ role: access.role, overrides: {}, roleChanges: access.roleChanges }, module, child);
-export function gerenciaTabsFor(access, _moduleAllowed = null, { canPrices = false, canComisiones = false } = {}) {
+export function gerenciaTabsFor(access, _moduleAllowed = null, { canPrices = false, canComisiones: canComisionesRaw = false } = {}) {
+  const canComisiones = COMISIONES_VISIBLES && canComisionesRaw;
   if (!accessAllows(access, 'gerencia')) return [];
   return GERENCIA_TABS
     .filter((tab) => accessAllows(access, 'gerencia', tab.label))

@@ -45,6 +45,8 @@ export const PROSPECT_TABS = PROSPECT_GROUPS.flatMap((group) => group.tabs.map((
 // Mercado Libre: 4 secciones; cada una es un permiso (las claves resumen/publicaciones/mercado/dinero ya están guardadas).
 // «SKU» usa el permiso de Publicaciones. «Dinero» hoy es solo Publicidad (Stock y ganancia pasó a Gerencia → Canales).
 export const ML_SECTIONS = [
+  // 10/12 (Felipe: «simple, como Administrado»): «Hoy» = 4 cosas y nada más (src/MlToday.jsx). Mismo permiso que Resumen.
+  { key: 'hoy', label: 'Hoy', leaves: ['hoy'], permission: 'resumen' },
   // 6/12 (Felipe: «tipo Nubimetrics»): «Análisis» = cómo se reparte lo vendido (categoría, envío, logística, exposición,
   // 80/20) y la tabla de publicaciones para exportar (src/MlAnalysis.jsx). Mismo permiso que Resumen.
   { key: 'resumen', label: 'Resumen', leaves: ['resumen', 'analisis'], permission: 'resumen' },

@@ -24,6 +24,7 @@ import { MlQuestions } from "./MlQuestions.jsx";
 import { MlAnalysis } from "./MlAnalysis.jsx";
 import Reclamos from "./logistica/Reclamos.jsx";
 import { ML_SECTIONS, ML_TABS } from "./screen-tabs.mjs";
+import MlToday from "./MlToday.jsx";
 import { readPages } from "./read-pages.mjs";
 
 // Ventas → Mercado Libre (21/10): Resumen (como el de Mercado Libre: ventas, visitas, conversión, preguntas,
@@ -50,7 +51,7 @@ function Trend({ value }) {
   );
 }
 
-const LEAF_LABELS = { resumen: "Resumen", analisis: "Análisis", reclamos: "Reclamos", responder: "Preguntas sin responder", publicaciones: "Todas las publicaciones", preguntas: "Lo que preguntan", full: "Full", mejorar: "Qué mejorar", sku: "SKU", competencia: "Competencia", tendencias: "Tendencias", publicidad: "Publicidad" };
+const LEAF_LABELS = { hoy: "Hoy", resumen: "Resumen", analisis: "Análisis", reclamos: "Reclamos", responder: "Preguntas sin responder", publicaciones: "Todas las publicaciones", preguntas: "Lo que preguntan", full: "Full", mejorar: "Qué mejorar", sku: "SKU", competencia: "Competencia", tendencias: "Tendencias", publicidad: "Publicidad" };
 
 // Lo que más preguntan y no está en la descripción (consejo del asistente de Mercado Libre). Se calcula al
 // tocar el botón: trae las preguntas y las descripciones de las activas con 3+ preguntas.
@@ -374,7 +375,7 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
   const toMejorar = opened === "calidad-ml" || opened === "experiencia-compra" || opened === "experiencia-categoria";
   // «tab:competencia» (alertas del chequeo diario) abre esa pestaña sin filtro.
   const openTab = opened.startsWith("tab:") ? opened.slice(4) : "";
-  const [pickedTab, setTab] = useState(openTab || (opened ? (toMejorar ? "mejorar" : "publicaciones") : "resumen"));
+  const [pickedTab, setTab] = useState(openTab || (opened ? (toMejorar ? "mejorar" : "publicaciones") : "hoy"));
   // 04/12: la campanita («Pregunta nueva en ML») abre Preguntas aunque la pantalla ya esté abierta.
   useEffect(() => {
     const onOpen = (event) => { if (event?.detail) { setTab(String(event.detail)); try { sessionStorage.removeItem("poliplast-open-ml"); } catch { /* sin almacenamiento */ } } };
@@ -468,14 +469,15 @@ export function MercadoLibreBoard({ supabase, session = null, isAdmin = false, c
       </section>
       {error && <div className="system-message error">{error}</div>}
       <div key={tab} className="ml-pane">
+      {tab === "hoy" && <MlToday supabase={supabase} items={items || []} seller={seller} nickname={nickname} canSeeReclamos={canSeeReclamos} onOpen={setTab} />}
       {tab === "publicidad" && canSeeAds && <MlAds ads={ads} onSave={onAdsChange} accounts={accounts} session={session} supabase={supabase} seller={seller} />}
       {tab === "publicidad" && !canSeeAds && null}
       {tab === "responder" && <MlQuestions supabase={supabase} session={session} seller={seller} nickname={nickname} />}
       {tab === "reclamos" && notice && <div className={`system-message${notice.isError ? " error" : ""}`} role="status">{notice.message}</div>}
       {tab === "reclamos" && canSeeReclamos && <Reclamos avisar={(message, isError) => setNotice({ message, isError })} seller={seller} cuentas={nickname} />}
       {items && items.length > 0 && tab === "analisis" && <MlAnalysis supabase={supabase} seller={seller} nickname={nickname} />}
-      {tab !== "publicidad" && tab !== "responder" && tab !== "reclamos" && items === null && <div className="ml-skeleton" role="status" aria-label="Cargando Mercado Libre"><i /><i /><i /><i /></div>}
-      {tab !== "publicidad" && tab !== "responder" && tab !== "reclamos" && items && items.length === 0 && !error && (supabase ? <Empty text="Todavía no hay datos: conectá las cuentas en Configuración → Datos y conexiones → Mercado Libre." /> : <OfflineNotice what="Mercado Libre" />)}
+      {tab !== "hoy" && tab !== "publicidad" && tab !== "responder" && tab !== "reclamos" && items === null && <div className="ml-skeleton" role="status" aria-label="Cargando Mercado Libre"><i /><i /><i /><i /></div>}
+      {tab !== "hoy" && tab !== "publicidad" && tab !== "responder" && tab !== "reclamos" && items && items.length === 0 && !error && (supabase ? <Empty text="Todavía no hay datos: conectá las cuentas en Configuración → Datos y conexiones → Mercado Libre." /> : <OfflineNotice what="Mercado Libre" />)}
       {items && items.length > 0 && tab === "resumen" && (
         <Summary ads={ads} canSeeAds={canSeeAds} accounts={accounts} metricsBySeller={metricsBySeller} seller={seller} items={items} nickname={nickname} permalinks={permalinks} isAdmin={isAdmin} session={session} supabase={supabase} onReload={() => setReload((value) => value + 1)} />
       )}

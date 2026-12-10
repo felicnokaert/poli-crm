@@ -960,6 +960,7 @@
 :root[data-theme="dark"] .panel .badge.info { color: #b4b5b9; }
 :root[data-theme="dark"] .tus-cajas .badge.info { color: #b4b5b9; }
 :root[data-theme="dark"] .panel .badge.danger { color: #b4b5b9; }
+:root[data-theme="dark"] .ml-today-card.has-items .ml-today-count { color: #b4b5b9; }
 :root[data-theme="dark"] body, :root[data-theme="dark"] .login-shell { background: #121214; }
 :root[data-theme="dark"] .commercial-guidance, :root[data-theme="dark"] .prospect-glass::before { background: #1c1c1f; }
 :root[data-theme="dark"] .segmented { background: #2a2a2e; }
@@ -1930,6 +1931,7 @@
   :root:not([data-theme="light"]) .panel .badge.info { color: #b4b5b9; }
   :root:not([data-theme="light"]) .tus-cajas .badge.info { color: #b4b5b9; }
   :root:not([data-theme="light"]) .panel .badge.danger { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .ml-today-card.has-items .ml-today-count { color: #b4b5b9; }
   :root:not([data-theme="light"]) body, :root:not([data-theme="light"]) .login-shell { background: #121214; }
   :root:not([data-theme="light"]) .commercial-guidance, :root:not([data-theme="light"]) .prospect-glass::before { background: #1c1c1f; }
   :root:not([data-theme="light"]) .segmented { background: #2a2a2e; }

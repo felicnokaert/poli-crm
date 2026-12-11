@@ -7193,3 +7193,19 @@ button.mtf-chip { cursor: pointer; }
   .supplier-filter-label select { flex: 1; min-height: 40px; }
   .supplier-payterms .purchase-actions button { flex: 1 1 140px; min-height: 40px; }
 }
+
+/* 11/12: Productos → Comparativa de SKU (src/SkuComparison.jsx) y bloque Contabilium de la ficha. */
+.skc-table td { vertical-align: top; }
+.skc-main { min-width: 240px; max-width: 420px; }
+.skc-sku { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.skc-sub, .skc-note { display: block; margin-top: 2px; }
+.skc-note { color: var(--color-danger-text); }
+.skc-yes { color: var(--color-success); font-weight: 700; }
+.skc-no { color: var(--color-text-gray); }
+.ph-cb { margin: 8px 0; }
+.ph-cb p { margin: 2px 0; }
+@media (max-width: 640px) {
+  .skc-main { min-width: 0; max-width: none; }
+  .skc-table td[data-label="Cotizador"], .skc-table td[data-label="ML"], .skc-table td[data-label="Shopify"], .skc-table td[data-label="Contabilium"] { flex: 0 0 auto; }
+  .skc-table td[data-label="Empresas"], .skc-table td[data-label="Stock"], .skc-table td[data-label="Vendidas 30 / 90 d"] { flex: 1 1 100%; }
+}

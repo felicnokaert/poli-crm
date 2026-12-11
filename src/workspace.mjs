@@ -11,8 +11,8 @@ export function mergeMenuHidden(local, remote) {
   return String(local.updatedAt || '') >= String(remote.updatedAt || '') ? local : remote;
 }
 
-const EMPTY_STATE = { clients: [], interactions: [], tasks: [], inbox: [], opportunities: [], sales: [], boardLists: [], boardCards: [], salesGoals: [], businessUnits: [], deletedRecordIds: {}, dismissedInboxEventIds: [], ignoredWhatsAppContacts: [], planChecks: {}, commercialMasterVersion: '', historyResetVersion: '', tasksClosedThrough: '', primaryChannel: 'general', profileName: '', mergeLogs: [], duplicateReviewDecisions: [], prospects: [], prospectSearches: [], researchJobs: [], prospectCampaigns: [] };
-const RECORD_COLLECTIONS = ['clients', 'interactions', 'tasks', 'opportunities', 'sales', 'boardLists', 'boardCards', 'salesGoals', 'businessUnits', 'prospects', 'prospectSearches', 'researchJobs', 'prospectCampaigns'];
+const EMPTY_STATE = { clients: [], interactions: [], tasks: [], inbox: [], opportunities: [], sales: [], boardLists: [], boardCards: [], salesGoals: [], businessUnits: [], deletedRecordIds: {}, dismissedInboxEventIds: [], ignoredWhatsAppContacts: [], planChecks: {}, commercialMasterVersion: '', historyResetVersion: '', tasksClosedThrough: '', primaryChannel: 'general', profileName: '', mergeLogs: [], duplicateReviewDecisions: [], prospects: [], prospectSearches: [], researchJobs: [], prospectCampaigns: [], boards: [], boardColumns: [] };
+const RECORD_COLLECTIONS = ['clients', 'interactions', 'tasks', 'opportunities', 'sales', 'boardLists', 'boardCards', 'salesGoals', 'businessUnits', 'prospects', 'prospectSearches', 'researchJobs', 'prospectCampaigns', 'boards', 'boardColumns'];
 const OBSOLETE_PREVIEW_TYPES = new Set(['unread_preview', 'unread_notice', 'verified_unread_preview']);
 
 function normalizedCompany(value = '') {
@@ -101,10 +101,14 @@ export function completeTasksThrough(state = EMPTY_STATE, cutoff = '') {
   if (!cutoff || (state.tasksClosedThrough || '') >= cutoff) return state;
   const stamp = new Date().toISOString();
   const cutoffDate = cutoff.slice(0, 10);
+  const boardMode = Array.isArray(state.boards) && state.boards.length > 0;
   return {
     ...state,
     tasks: (state.tasks || []).map((task) => {
       const taskDate = task.dueDate || String(task.createdAt || '').slice(0, 10);
+      // 11/12: con el tablero (data.boards) nada se cierra solo: lo vencido queda en rojo, como en un tablero de verdad.
+      // Antes el cierre nocturno hacía desaparecer cada tarea al día siguiente de su vencimiento.
+      if (boardMode && task.kind !== 'evento') return task;
       return !task.done && taskDate && taskDate <= cutoffDate
         // autoClosed: la cerró el sistema por vencida, no la persona (el Cierre del día no la cuenta).
         ? { ...task, done: true, completedAt: stamp, updatedAt: stamp, autoClosed: true }
@@ -150,6 +154,9 @@ export function mergeWorkspaceState(local = EMPTY_STATE, remote = EMPTY_STATE) {
     prospectSearches: liveRecords('prospectSearches'),
     researchJobs: liveRecords('researchJobs'),
     prospectCampaigns: liveRecords('prospectCampaigns'),
+    // 11/12: tableros de Tareas (como Trello) y sus listas. Las tarjetas son las tareas (data.tasks).
+    boards: liveRecords('boards'),
+    boardColumns: liveRecords('boardColumns'),
     ...(local.prospectFocus || remote.prospectFocus ? { prospectFocus: local.prospectFocus || remote.prospectFocus } : {}),
     ...(local.prospectSwitches || remote.prospectSwitches ? { prospectSwitches: { ...(remote.prospectSwitches || {}), ...(local.prospectSwitches || {}) } } : {}),
     deletedRecordIds,
@@ -385,7 +392,7 @@ export function workspaceStatesEqual(left = EMPTY_STATE, right = EMPTY_STATE) {
 // más adelante, típicamente en producción). No son todos los campos de
 // EMPTY_STATE: los que son objetos a propósito (deletedRecordIds,
 // planChecks) o strings (primaryChannel, profileName, etc.) no aplican acá.
-const ARRAY_FIELDS = ['clients', 'interactions', 'tasks', 'inbox', 'opportunities', 'sales', 'dismissedInboxEventIds', 'ignoredWhatsAppContacts', 'boardLists', 'boardCards', 'salesGoals', 'businessUnits', 'mergeLogs', 'duplicateReviewDecisions', 'prospects', 'prospectSearches', 'researchJobs', 'prospectCampaigns'];
+const ARRAY_FIELDS = ['clients', 'interactions', 'tasks', 'inbox', 'opportunities', 'sales', 'dismissedInboxEventIds', 'ignoredWhatsAppContacts', 'boardLists', 'boardCards', 'salesGoals', 'businessUnits', 'mergeLogs', 'duplicateReviewDecisions', 'prospects', 'prospectSearches', 'researchJobs', 'prospectCampaigns', 'boards', 'boardColumns'];
 
 // Red de seguridad, no un modelo de datos nuevo: solo confirma la forma
 // mínima esperada antes de persistir, sin tocar el contenido de cada campo

@@ -172,7 +172,8 @@ test('corrida: el tablero lleva la matriz, tendencias y preguntas; como mucho 3 
       { titulo: 'Cuarta idea que sobra', detalle: 'y' },
     ] }), usage: {} };
   };
-  const result = await runArea('ideas', ENV, okHttp, { store, call, now: NOW });
+  const usersHttp = async (url) => ({ ok: true, status: 200, json: async () => (String(url).includes('/auth/v1/admin/users') ? { users: [{ id: 'u-felipe', email: 'felipe@grupopoliplast.com.ar' }, { id: 'u-otro', email: 'brenda@grupopoliplast.com.ar' }] } : []) });
+  const result = await runArea('ideas', ENV, usersHttp, { store, call, now: NOW });
   assert.ok(result.ok);
   assert.match(board, /Imaginación e ideas/);
   assert.match(board, /Matriz de Automatizaciones/);
@@ -180,6 +181,8 @@ test('corrida: el tablero lleva la matriz, tendencias y preguntas; como mucho 3 
   assert.match(board, /Preguntas de Mercado Libre/);
   assert.match(board, /EXPERIMENTO/);
   assert.ok(store.paths.some((path) => path.startsWith('workspace_states?select=automations:data->automations')), 'de los espacios solo lee la matriz');
+  // 11/12: solo la del dueño (Felipe); la matriz de otra persona es privada.
+  assert.ok(store.paths.filter((path) => path.startsWith('workspace_states')).every((path) => path.includes('workspace_key=in.(u-felipe)')), 'solo el espacio de Felipe');
   const saved = store.writes.filter((row) => row.table.startsWith('agent_items')).flatMap((row) => row.rows).filter((row) => row.tipo === 'propuesta');
   assert.equal(saved.length, 3, 'como mucho 3 ideas');
   assert.ok(saved.every((row) => row.titulo.startsWith('Idea: ') && row.estado === 'en_estudio' && row.agente === 'ideas'));

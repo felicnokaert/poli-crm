@@ -60,7 +60,8 @@
     { "path": "/api/admin-users?cron=examen-2", "schedule": "45 12 * * *" },
     { "path": "/api/admin-users?cron=mercadolibre-clips-1", "schedule": "5 3 * * *" },
     { "path": "/api/admin-users?cron=mercadolibre-clips-2", "schedule": "35 3 * * *" },
-    { "path": "/api/admin-users?cron=mercadolibre-clips-3", "schedule": "5 4 * * *" }
+    { "path": "/api/admin-users?cron=mercadolibre-clips-3", "schedule": "5 4 * * *" },
+    { "path": "/api/admin-users?cron=mercadolibre-arreglos", "schedule": "40 5 * * *" }
   ],
   "functions": {
     "api/prospeccion.js": { "maxDuration": 60 },

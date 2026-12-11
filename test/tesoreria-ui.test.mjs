@@ -23,20 +23,25 @@ function fakeSupabase(recibos = {}, publicTables = {}) {
 
 const UNIDADES = [{ id: 'u1', codigo: 'POLIPLAST' }, { id: 'u2', codigo: 'MASTIN' }];
 
+// 11/12: Tesorería en secciones; MAS TIN y SERCOB van en su pestaña.
+const verTerceros = () => fireEvent.click([...document.querySelectorAll('.tes-secciones button')].find((b) => /MAS TIN y SERCOB/.test(b.textContent)));
+
 test('Tesorería sin cajas: muestra las fijas por crear, bancos próximamente y nada de PoliRecibos', async () => {
   try {
     render(React.createElement(GerenciaTesoreria, { supabase: fakeSupabase({ unidades_negocio: UNIDADES }), today: '2026-12-05', onOpenCobros: () => {} }));
     await waitFor(() => assert.ok(document.querySelector('.tes-hoy')));
     const text = document.body.textContent;
     assert.match(text, /Disponible hoy/);
-    assert.match(text, /Cuenta promo/);
-    assert.match(text, /MAS TIN/);
-    assert.match(text, /SERCOB/);
-    assert.match(text, /Cuentas de terceros/);
     assert.match(text, /Caja Resinplast MdP \(dólares\)/);
     assert.match(text, /todavía no está creada/);
     assert.match(text, /Bancos: próximamente en modo lectura \(extracto\)/);
     assert.ok(!/PoliRecibos/.test(text));
+    verTerceros();
+    const terceros = document.body.textContent;
+    assert.match(terceros, /Cuenta promo/);
+    assert.match(terceros, /MAS TIN/);
+    assert.match(terceros, /SERCOB/);
+    assert.match(terceros, /Cuentas de terceros/);
     await waitFor(() => assert.match(document.querySelector('.tes-revisar').textContent, /Falta crear 3 cajas/));
   } finally { cleanup(); }
 });
@@ -76,6 +81,8 @@ test('07/12 SERCOB es cuenta de tercero: cobrado − comisión − efectivo tra�
   };
   try {
     render(React.createElement(GerenciaTesoreria, { supabase: fakeSupabase(recibos), today: '2026-12-07' }));
+    await waitFor(() => assert.ok(document.querySelector('.tes-secciones')));
+    verTerceros();
     await waitFor(() => assert.match(document.querySelector('.tes-terceros').textContent, /SERCOB nos debe/));
     const cuenta = document.querySelector('.tes-tercero-cuenta').textContent;
     assert.match(cuenta, /Cobrado por SERCOB\$\s?1\.000\.000/);
@@ -97,11 +104,14 @@ test('05/12 Tesorería: MAS TIN (incluye promo) es una sola cuenta y la promo se
   };
   try {
     render(React.createElement(GerenciaTesoreria, { supabase: fakeSupabase(recibos), today: '2026-12-05' }));
+    await waitFor(() => assert.ok(document.querySelector('.tes-secciones')));
+    await waitFor(() => assert.ok(document.querySelector('.tes-grupo')));
+    assert.ok(![...document.querySelectorAll('.tes-grupo h3')].some((h) => /Cuenta promo/.test(h.textContent)), 'ya no hay un grupo «Cuenta promo» aparte');
+    verTerceros();
     await waitFor(() => assert.ok(document.querySelector('.tes-terceros .tes-promo')));
     const terceros = document.querySelector('.tes-terceros').textContent;
     assert.match(terceros, /MAS TIN \(incluye promo\)/);
     assert.match(document.querySelector('.tes-promo summary').textContent, /cuenta promo.*4\.321/);
     assert.ok(!/4\.321/.test(document.querySelector('.tes-hoy').textContent), 'la promo no suma en lo disponible');
-    assert.ok(![...document.querySelectorAll('.tes-grupo h3')].some((h) => /Cuenta promo/.test(h.textContent)), 'ya no hay un grupo «Cuenta promo» aparte');
   } finally { cleanup(); }
 });

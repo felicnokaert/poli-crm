@@ -437,6 +437,7 @@ export function GerenciaVendedores({ supabase = null, today = arToday() }) {
   const config = useGerenciaConfig(Boolean(supabase));
   const raw = useLoad(supabase && period ? () => Promise.all([loadVendedoresBoard(supabase, period), loadTeamUsers(supabase)]) : null, [supabase, period?.from, period?.to]);
   const [open, setOpen] = useState(() => new Set());
+  const [seccion, setSeccion] = useState("vendedores");
   const toggle = (id) => setOpen((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const board = useMemo(() => {
     if (!raw.data || config.loading) return null;
@@ -458,8 +459,13 @@ export function GerenciaVendedores({ supabase = null, today = arToday() }) {
       </div>
       {raw.error ? <p className="form-notice">No se pudieron leer las ventas: {raw.error}</p> : raw.loading || !board ? <div className="ml-skeleton" role="status" aria-label="Cargando"><i /><i /><i /></div> : !board.list.length ? <p className="muted small">Sin ventas en el período.</p> : (
         <>
-          <CanalesPorRazon rows={board.canales} />
           <p className="small"><strong>Total venta directa:</strong> {money(board.totals.usd, "USD")}{board.mlUsd ? <span className="muted"> · Mercado Libre aparte: {money(board.mlUsd, "USD")}</span> : null}</p>
+          <div className="segmented small ven-secciones" role="tablist" aria-label="Secciones de ventas por vendedor">
+            {[["vendedores", "Por vendedor"], ["razon", "Por razón social y canal"], ...(config.data?.canGoals ? [["objetivos", "Objetivos"]] : [])].map(([id, text]) => <button key={id} type="button" role="tab" aria-selected={seccion === id} className={seccion === id ? "selected" : ""} onClick={() => setSeccion(id)}>{text}</button>)}
+          </div>
+          {seccion === "razon" ? <CanalesPorRazon rows={board.canales} /> : null}
+          {seccion === "objetivos" && config.data?.canGoals ? <GoalsSetup config={config} board={board.list} today={today} open /> : null}
+          {seccion === "vendedores" ? (<>
           <div className="table-scroll"><table className="sales-history-table gerencia-table gerencia-sellers">
             <thead><tr><th scope="col">Vendedor</th><th scope="col" className="num">Total</th>{companies.map(([id, label]) => <th key={id} scope="col" className="num">{label}</th>)}<th scope="col">Cumplimiento del objetivo</th><th scope="col" className="num">Clientes</th></tr></thead>
             <tbody>
@@ -504,9 +510,9 @@ export function GerenciaVendedores({ supabase = null, today = arToday() }) {
           </table></div>
           {board.list.some((row) => row.id === "otros") ? <p className="muted small">«Otros» junta lo facturado sin vendedor o por quien no es vendedor (POLIOCHO 0003 lo factura Francisco). Para repartirlo, cargá el vendedor en la ficha del cliente (Clientes → la empresa → «Vendedor»).{board.assignmentsMissing ? " Falta aplicar la tabla de vendedores por cliente en la base (lo aprueba Felipe)." : ""}</p> : null}
           <p className="muted small">Dólares sin IVA: cada factura en pesos al dólar de esa factura; no suman impuesto interno, envíos, fletes ni intereses. Mercado Libre va aparte (no es de un vendedor). Tocá un vendedor para verlo por razón social → unidad, y por familia.{board.source === "app" ? " Unidad y familia aparecen cuando se aplique la función nueva de la base." : ""}</p>
+          </>) : null}
         </>
       )}
-      {config.data?.canGoals && board ? <GoalsSetup config={config} board={board.list} today={today} /> : null}
       {config.error ? <p className="muted small">No se pudo leer quién es vendedor ({config.error}): se muestran todos los usuarios de la app.</p> : null}
     </section>
   );
@@ -514,7 +520,7 @@ export function GerenciaVendedores({ supabase = null, today = arToday() }) {
 
 // Objetivos del mes (administrador o gerencia). «Medir por»: total del vendedor, razón social, unidad o familia. Al ver
 // un trimestre o un año, los objetivos de cada mes se suman.
-function GoalsSetup({ config, board, today }) {
+function GoalsSetup({ config, board, today, open = false }) {
   const data = config.data;
   const sellers = board.filter((row) => row.id !== "otros");
   const [month, setMonth] = useState(today.slice(0, 7));
@@ -538,7 +544,7 @@ function GoalsSetup({ config, board, today }) {
   }
   return (
     <div className="gerencia-setup">
-      <details className="gerencia-setup-block">
+      <details className="gerencia-setup-block" open={open || undefined}>
         <summary>Objetivos (USD sin IVA)</summary>
         <div className="gerencia-goal-pick">
           <label className="small">Mes <select value={month} onChange={(event) => { setMonth(event.target.value); setDraft(null); }}>{months.map((value) => <option key={value} value={value}>{value.slice(5, 7)}/{value.slice(0, 4)}</option>)}</select></label>

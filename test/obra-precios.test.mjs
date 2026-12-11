@@ -39,6 +39,7 @@ test('carrozado de lista: total con IVA = lista; puertas y congelado aparte', ()
   const sinPuerta = obraMaterials('carrozado', { modoCarrozado: 'lista', vehiculoLista: 'kangoo', frio: 'congelado' }, { config });
   assert.equal(obraLines(sinPuerta).length, 1);
   assert.ok(sinPuerta.warnings.some((text) => /cierre hermético/.test(text)));
+  assert.ok(!calc.warnings.some((text) => /hasta que Felipe confirme/.test(text))); // 11/12: la hermética = herraje de la hoja
   assert.equal(calc.plan.tamano, 'chico');
   // Si se carga otro adicional en Producción, se suma.
   const withExtra = mergeConfig({ obra: { congeladoAdicional: 500 } });
@@ -93,4 +94,14 @@ test('espuma por m²: USD 13 en 25 mm; con umbral cargado, más m² = USD 12', a
   assert.equal(obraLines(calc)[0].base, 12);
   const sinUmbral = obraMaterials('espuma', { m2: 400, trifasica: 'si' }, { config: mergeConfig({ obra: { espumaUmbralM2: 0 } }) });
   assert.ok(sinUmbral.warnings.some((text) => /a confirmar/.test(text)));
+});
+
+test('grupo electrógeno: USD 200 por obra de fábrica y el combustible va aparte (Felipe 11/12)', () => {
+  const calc = obraMaterials('espuma', { m2: 50, trifasica: 'no' }, { config: DEFAULT_CONFIG });
+  const grupo = obraLines(calc).find((line) => /Grupo electrógeno/.test(line.name));
+  assert.equal(grupo.base, 200);
+  assert.equal(grupo.currency, 'USD');
+  assert.match(grupo.name, /combustible aparte/);
+  assert.ok(calc.warnings.some((text) => /combustible/.test(text)));
+  assert.ok(obraScope({ tipo: 'espuma', input: { m2: 50, trifasica: 'no' } }).some((text) => /combustible se cobra aparte/.test(text)));
 });

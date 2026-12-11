@@ -6,6 +6,7 @@
 //   furgones grandes (Sprinter, Transit, Daily, Boxer) van por LARGO, medido del chapón de atrás hasta el final del
 //   carrozado. Fuera de la lista: valor por m² de caja (si está cargado) o regla de tres por largo con la escala (estimado).
 //   Puertas: adicional por puerta según el herraje. Congelado (10/12, Felipe): se cobra aparte la puerta con herraje y módulo de cierre hermético; el resto es casi igual que fresco.
+//   11/12 (Felipe): la puerta hermética vale lo del herraje de la hoja de carrozados, por puerta (galvanizado / inoxidable).
 // - Espuma proyectada como SERVICIO: precio por m² cobrado (de fábrica USD 13) o por m³, desarrollo por superficie
 //   irregular, grupo electrógeno si el cliente no tiene trifásica y traslado.
 
@@ -45,7 +46,7 @@ export const OBRA_PRECIOS = {
   espumaUmbralM2: 100, // Felipe 10/12: más de 100 m² (en 25 mm) baja a USD 12. 0 = no baja
   espumaEspesorBaseMm: 25, // el precio por m² es para este espesor
   espumaPrecioM3: 0, // USD por m³ (sin IVA). 0 = a cargar
-  grupoElectrogeno: 0, // monto por obra (sin IVA). 0 = a cargar
+  grupoElectrogeno: 200, // Felipe 11/12: USD 200 por obra (sin IVA) + combustible aparte (variable)
   grupoMoneda: 'USD',
 };
 

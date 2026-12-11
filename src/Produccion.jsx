@@ -641,7 +641,7 @@ function ObraPriceSettings({ draft, setDraft }) {
         <label className="prod-field">Espuma: obras de más de (m²; 0 = a confirmar)<input value={obra.espumaUmbralM2 ?? ""} onChange={setObra("espumaUmbralM2")} inputMode="decimal" /></label>
         <label className="prod-field">Espuma: USD por m² sin IVA en esas obras<input value={obra.espumaPrecioM2Mayor ?? ""} onChange={setObra("espumaPrecioM2Mayor")} inputMode="decimal" /></label>
         <label className="prod-field">Espuma: USD por m³ sin IVA (0 = a cargar)<input value={obra.espumaPrecioM3 ?? ""} onChange={setObra("espumaPrecioM3")} inputMode="decimal" /></label>
-        <label className="prod-field">Grupo electrógeno por obra (0 = a cargar)<input value={obra.grupoElectrogeno ?? ""} onChange={setObra("grupoElectrogeno")} inputMode="decimal" /></label>
+        <label className="prod-field">Grupo electrógeno por obra (sin IVA; combustible aparte)<input value={obra.grupoElectrogeno ?? ""} onChange={setObra("grupoElectrogeno")} inputMode="decimal" /></label>
         <label className="prod-field">Moneda del grupo electrógeno<select value={obra.grupoMoneda || "USD"} onChange={setObra("grupoMoneda")}><option value="USD">USD</option><option value="ARS">Pesos</option></select></label>
       </div>
     </section>

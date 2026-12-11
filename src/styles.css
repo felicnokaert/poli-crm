@@ -7062,7 +7062,6 @@ button.mtf-chip { cursor: pointer; }
   .mtf-fechas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mtf-mes-filtro { grid-column: 1 / -1; }
 }
-<<<<<<< HEAD
 /* 11/12: ventas cargadas a mano ↔ Contabilium (estado del vínculo y ficha de la venta) */
 .sale-link-chip { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: var(--radius-pill); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; background: var(--color-bg-soft); color: var(--color-text-mid); }
 .sale-link-chip.is-ok { background: var(--color-success-bg); color: var(--color-success); }
@@ -7132,7 +7131,6 @@ button.mtf-chip { cursor: pointer; }
   .account-row .modal-actions { width: 100%; }
   .post-link { margin-left: 8px; }
 }
-=======
 
 /* 11/12 Compras (Felipe y Diego): estados como Contabilium, partes de pestaña, recepción provisoria y vínculos. */
 .compras-parts { max-width: 100%; overflow-x: auto; align-self: flex-start; margin: 0 0 10px; }
@@ -7170,4 +7168,3 @@ button.mtf-chip { cursor: pointer; }
 .purchase-files-pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; }
 .purchase-files-button { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 7px 12px; border-radius: var(--radius-sm); }
 .purchase-pay-note { margin: 4px 0 0; }
->>>>>>> origin/compras-diego-11-12

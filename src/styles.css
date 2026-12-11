@@ -6724,3 +6724,11 @@ select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 .stock-info, .hook-dot { position: relative; }
 .stock-info::before { content: ""; position: absolute; inset: -5px; }
 .hook-dot.off::before { content: ""; position: absolute; inset: -10px; }
+
+/* 11/12: Conexiones → Tareas automáticas */
+.tareas-evento .check-row { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 6px 0; font-size: var(--fs-sm); }
+.tareas-evento .check-row input { width: 20px; height: 20px; margin-top: 2px; flex: none; }
+.tareas-evento .plain-list { list-style: none; margin: 4px 0 10px; padding: 0; }
+.tareas-evento .field { display: grid; gap: 4px; margin: 8px 0; font-size: var(--fs-sm); font-weight: 700; }
+.tareas-evento .field input { min-height: 44px; max-width: 420px; }
+.tareas-evento .row-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 8px; }

@@ -47,6 +47,8 @@ export interface Api {
   frenosCobranza(): Promise<FrenoCobranza[]>
   /** Memoria del cliente (4/12): últimas direcciones, expresos y teléfonos que usó. Opcional: expedición no la tiene. */
   memoriaCliente?(cuit: string | null, cliente: string): Promise<MemoriaCliente | null>
+  /** 11/12: link público para que el cliente vea el estado de su pedido. Opcional: expedición y maqueta no lo tienen. */
+  linkSeguimientoCliente?(pedidoId: string): Promise<string>
   /** Fichas de los expresos (sucursales, horarios, contacto). `faltaActivar` = la tabla todavía no existe. */
   fichasExpresos?(): Promise<{ fichas: FichaExpreso[]; faltaActivar: boolean }>
   guardarFichaExpreso?(ficha: FichaExpreso): Promise<void>

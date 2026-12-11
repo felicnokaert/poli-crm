@@ -643,7 +643,23 @@ function MensajeCliente({ pedido, archivos, onClose }: { pedido: Pedido; archivo
   const avisar = useToast()
   const [texto, setTexto] = useState(() => mensajeCliente(pedido, pedido.expreso_id ? expresosPorId.get(pedido.expreso_id) : undefined))
   const [compartiendo, setCompartiendo] = useState(false)
+  const [armandoLink, setArmandoLink] = useState(false)
   const guia = [...archivos].reverse().find((a) => a.tipo === 'guia')
+  // 11/12: link público para que el cliente vea solo en qué está su pedido (sin teléfono, dirección ni montos).
+  const puedeLink = Boolean(api.linkSeguimientoCliente) && pedido.estado !== 'cancelado'
+  async function sumarLink() {
+    if (!api.linkSeguimientoCliente) return
+    setArmandoLink(true)
+    try {
+      const url = await api.linkSeguimientoCliente(pedido.id)
+      setTexto((t) => t.includes(url) ? t : `${t.trimEnd()}\n\nSeguí tu pedido acá: ${url}`)
+      avisar('Link de seguimiento agregado al mensaje')
+    } catch (e) {
+      avisar(mensajeError(e), true)
+    } finally {
+      setArmandoLink(false)
+    }
+  }
   const asunto = asuntoCliente(pedido)
   // En el celular, «Compartir» abre WhatsApp, Gmail, etc. con la guía ya adjunta. En la compu se descarga y se adjunta a mano.
   async function compartirGuia() {
@@ -674,6 +690,7 @@ function MensajeCliente({ pedido, archivos, onClose }: { pedido: Pedido; archivo
       pie={(
         <>
           <button className="btn" onClick={() => void copiar(texto, 'Mensaje copiado')}><Copy size={16} /> Copiar</button>
+          {puedeLink && <button className="btn" disabled={armandoLink} onClick={() => void sumarLink()}><Link2 size={16} /> {armandoLink ? 'Armando…' : 'Sumar link de seguimiento'}</button>}
           <a className="btn" href={linkMail(null, asunto, texto)}><Mail size={16} /> Mail</a>
           {guia && <button className="btn" disabled={compartiendo} onClick={() => void compartirGuia()}><Share2 size={16} /> {compartiendo ? 'Preparando…' : 'Compartir con la guía'}</button>}
           <a className="btn btn-primary" href={linkWhatsApp(pedido.telefono, texto)} target="_blank" rel="noreferrer"><MessageCircle size={16} /> {pedido.telefono ? 'Enviar por WhatsApp' : 'Abrir WhatsApp'}</a>

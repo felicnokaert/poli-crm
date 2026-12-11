@@ -6741,3 +6741,17 @@ select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 .ml-q-rules-list label { display: grid; gap: 4px; font-size: var(--fs-xs); font-weight: 700; }
 .ml-q-rules-list input, .ml-q-rules-list textarea { min-height: 40px; width: 100%; }
 .ml-q-rules-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+/* 11/12: Facturación → Controles → Cierre del mes */
+.cierre-barra { height: 8px; border-radius: 999px; background: var(--color-bg-soft); overflow: hidden; margin: 4px 0 12px; }
+.cierre-barra i { display: block; height: 100%; background: var(--color-forest); transition: width .3s ease; }
+.cierre-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cierre-item { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 8px 10px; border: 1px solid var(--color-border); border-radius: 10px; font-size: var(--fs-sm); }
+.cierre-item input { width: 20px; height: 20px; flex: none; margin-top: 1px; }
+.cierre-item.ok { background: var(--color-bg-soft); }
+.cierre-auto { flex: none; min-width: 22px; height: 22px; border-radius: 999px; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: var(--color-border); }
+.cierre-item.ok .cierre-auto { background: var(--color-forest); color: #fff; }
+.cierre-item.falta .cierre-auto { background: #b42318; color: #fff; }
+.pago-aprobado, .pago-por-aprobar { display: inline-block; margin: 4px 6px 0 0; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.pago-aprobado { background: #e6f4ea; color: #1e6b3a; }
+.pago-por-aprobar { background: #fff4e0; color: #8a5300; }

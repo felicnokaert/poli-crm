@@ -1,7 +1,9 @@
 // Cobros → Salidas de caja → «Pago a proveedor» (5/12). Carga el pago con su comprobante adjunto, la caja de donde sale,
 // el cheque o e-cheq propio (la caja se descuenta el día que se cobra) y las órdenes de compra que cancela (quedan
 // «Pagada» en Compras con fecha y referencia). Lógica en src/supplier-payments.mjs; base en src/supplier-payments-data.js.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { adminFetch } from "./admin-api.mjs";
+import { pideAprobacion } from "./cierre-mes.mjs";
 import { Paperclip } from "lucide-react";
 import { arToday } from "./cobros-logic.mjs";
 import { Aviso, dia, plata, useLoad } from "./CobrosParts.jsx";
@@ -18,6 +20,27 @@ export default function CobrosPagosProveedor({ db, client, user, cajas = [], mes
   const [aviso, setAviso] = useState(null);
   const [busy, setBusy] = useState(false);
   const [abierto, setAbierto] = useState(false);
+  // 11/12: pagos grandes con la firma de un administrador (control posterior: no frena el pago). null = no lo ve.
+  const [aprob, setAprob] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const response = await adminFetch({ action: "control-admin", op: "read" });
+        const data = await response.json().catch(() => null);
+        if (alive && response.ok && data?.ok) setAprob({ umbral: data.umbral, aprobados: data.aprobados || {}, admin: data.admin });
+      } catch { /* sin conexión: no se muestra */ }
+    })();
+    return () => { alive = false; };
+  }, []);
+  async function aprobar(pago, quitar = false) {
+    try {
+      const response = await adminFetch({ action: "control-admin", op: "pago-aprobar", id: pago.id, quitar });
+      const data = await response.json().catch(() => null);
+      if (response.ok && data?.ok) setAprob((current) => ({ ...current, aprobados: data.aprobados }));
+      else setAviso({ texto: data?.error || "No se pudo aprobar.", error: true });
+    } catch { setAviso({ texto: "Sin conexión con el servidor.", error: true }); }
+  }
   const datos = useLoad(async () => {
     const [lista, ordenes] = await Promise.all([listarPagosProveedor(db, mes, hoy), listarOrdenesSinPagar(client)]);
     const ids = [...new Set([...lista.pagos, ...lista.pendientes].flatMap((pago) => pago.ordenes || []))];
@@ -111,6 +134,7 @@ export default function CobrosPagosProveedor({ db, client, user, cajas = [], mes
         </>
       )}
       <Aviso aviso={aviso} />
+      {aprob && <UmbralAprobacion aprob={aprob} onSaved={(umbral) => setAprob((current) => ({ ...current, umbral }))} />}
       {datos.error ? <p className="recibos-error">No se pudo leer: {datos.error}</p> : (datos.data?.pagos || []).length > 0 && (
         <div className="table-scroll"><table className="billing-table">
           <thead><tr><th scope="col">N°</th><th scope="col">Fecha</th><th scope="col">Proveedor</th><th scope="col">Forma</th><th scope="col">Órdenes</th><th scope="col" className="num">Neto</th><th scope="col"><span className="visually-hidden">Acciones</span></th></tr></thead>
@@ -121,7 +145,11 @@ export default function CobrosPagosProveedor({ db, client, user, cajas = [], mes
               <td data-label="Proveedor" className="small">{pago.proveedor}{pago.referencia ? <><br /><span className="muted">{pago.referencia}</span></> : null}</td>
               <td data-label="Forma" className="small">{formaNombre(pago.forma)}{pago.cheque_nro ? ` N° ${pago.cheque_nro}` : ""}{pago.anulada ? " · anulado" : ""}</td>
               <td data-label="Órdenes" className="small">{ordenesTexto(pago) || "—"}</td>
-              <td data-label="Neto" className="num">{plata(pago.neto, pago.moneda)}{Number(pago.retenciones) > 0 ? <><br /><span className="muted small">ret. {plata(pago.retenciones, pago.moneda)}</span></> : null}</td>
+              <td data-label="Neto" className="num">{plata(pago.neto, pago.moneda)}{Number(pago.retenciones) > 0 ? <><br /><span className="muted small">ret. {plata(pago.retenciones, pago.moneda)}</span></> : null}
+                {aprob && pideAprobacion(pago, aprob.umbral) && (aprob.aprobados[pago.id]
+                  ? <><br /><span className="pago-aprobado">Aprobado · {aprob.aprobados[pago.id].by.split("@")[0]}</span>{aprob.admin && <button type="button" className="danger-link small" onClick={() => aprobar(pago, true)}>Quitar</button>}</>
+                  : <><br /><span className="pago-por-aprobar">Falta aprobar</span>{aprob.admin && <button type="button" className="secondary small" onClick={() => aprobar(pago)}>Aprobar</button>}</>)}
+              </td>
               <td data-label="" className="pago-prov-acciones">
                 {pago.comprobante_path ? <button type="button" className="secondary small" onClick={() => ver(pago)}><Paperclip size={13} aria-hidden="true" /> Comprobante</button>
                   : !pago.anulada && datos.data.ready && <label className="secondary small pago-prov-adjuntar"><Paperclip size={13} aria-hidden="true" /> Adjuntar<input type="file" accept="application/pdf,image/*" onChange={(e) => adjuntar(pago, e.target.files?.[0])} /></label>}
@@ -132,5 +160,31 @@ export default function CobrosPagosProveedor({ db, client, user, cajas = [], mes
         </table></div>
       )}
     </section>
+  );
+}
+
+// 11/12: desde qué monto un pago a proveedor pide la firma de un administrador (lo cambia solo un administrador).
+function UmbralAprobacion({ aprob, onSaved }) {
+  const [editar, setEditar] = useState(false);
+  const [v, setV] = useState(aprob.umbral);
+  const [error, setError] = useState("");
+  async function guardar() {
+    setError("");
+    try {
+      const response = await adminFetch({ action: "control-admin", op: "umbral-save", umbral: v });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.ok) { setError(data?.error || "No se pudo guardar."); return; }
+      onSaved(data.umbral); setEditar(false);
+    } catch { setError("Sin conexión con el servidor."); }
+  }
+  if (!editar) return <p className="muted small">Los pagos desde {plata(aprob.umbral.ARS, "ARS")} o {plata(aprob.umbral.USD, "USD")} piden la aprobación de un administrador (control posterior: el pago se registra igual).{aprob.admin && <> <button type="button" className="danger-link small" onClick={() => setEditar(true)}>Cambiar</button></>}</p>;
+  return (
+    <div className="cobros-inline">
+      <label className="small">Pesos desde <input type="number" min="1" value={v.ARS} onChange={(e) => setV({ ...v, ARS: e.target.value })} /></label>
+      <label className="small">Dólares desde <input type="number" min="1" value={v.USD} onChange={(e) => setV({ ...v, USD: e.target.value })} /></label>
+      <button type="button" className="primary small" onClick={guardar}>Guardar</button>
+      <button type="button" className="secondary small" onClick={() => setEditar(false)}>Cancelar</button>
+      {error && <span className="recibos-error">{error}</span>}
+    </div>
   );
 }

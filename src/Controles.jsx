@@ -8,6 +8,7 @@ import { checkAmounts, checkPointsOfSale, copyControles } from "./control-compro
 import { loadControlComprobantes } from "./control-tc-data.js";
 
 const ControlTc = lazy(() => import("./ControlTc.jsx"));
+const CierreMes = lazy(() => import("./CierreMes.jsx"));
 const shortDate = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}` : "—");
 
 function useComprobantes(supabase) {
@@ -32,6 +33,7 @@ export default function Controles({ supabase }) {
     ["tc", "Tipo de cambio"],
     ["importes", `Importes${state.data ? ` (${graves} graves)` : ""}`],
     ["pv", `Punto de venta${state.data ? ` (${pvCount})` : ""}`],
+    ["cierre", "Cierre del mes"],
   ];
   return (
     <div className="content-stack controles">
@@ -43,6 +45,7 @@ export default function Controles({ supabase }) {
         : state.loading ? <p className="muted">Revisando los comprobantes…</p>
         : state.error ? <p className="form-notice">{state.error}</p>
         : view === "importes" ? <Importes rows={amounts} data={state.data} />
+        : view === "cierre" ? <Suspense fallback={<p className="muted">Cargando…</p>}><CierreMes rows={state.data.rows} /></Suspense>
         : <PuntosDeVenta groups={pvs} data={state.data} />}
     </div>
   );

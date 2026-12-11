@@ -54,3 +54,12 @@ test('diario: el servidor busca con info@ y si no puede lo dice sin romper', asy
   assert.equal(r.body.hits.a[0].recibo, '5880');
   assert.match(r.body.fuentes.find((f) => f.fuente === 'prueba').error, /compartila con info@/);
 });
+
+test('diario: si el número ya está en el DIARIO real, no se avisa además por el de prueba', () => {
+  const real = leerDiario(tabla).filas.map((f) => ({ ...f, fuente: 'real' }));
+  const prueba = leerDiario(tabla).filas.map((f) => ({ ...f, fila: f.fila + 500, fuente: 'prueba' }));
+  const hits = enDiario({ referencia: 'E40983222', importe: 867637.81 }, [...prueba, ...real]);
+  assert.deepEqual(hits.map((h) => h.fuente), ['real']);
+  // solo en el de prueba: se sigue avisando
+  assert.deepEqual(enDiario({ referencia: 'E40983222', importe: 867637.81 }, prueba).map((h) => h.fuente), ['prueba']);
+});

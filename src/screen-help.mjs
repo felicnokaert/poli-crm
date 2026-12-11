@@ -99,11 +99,11 @@ export const SCREEN_HELP = {
   },
   mostrador: {
     name: 'Mostrador', guide: 'mostrador',
-    que: 'Pedidos de mostrador de Resinplast en Mar del Plata, del presupuesto al cobro.',
-    para: 'Armar el pedido, que el depósito lo confirme y cobrarlo en caja, sin papeles.',
-    como: ['Armá el pedido con el catálogo (Resinplast primero) y elegí la condición de pago.', 'Mandalo al depósito: Braian responde «Todo ok» o «Faltantes».', 'Aceptá y queda «Listo para facturar»; la factura o COT se carga a mano en Contabilium.', 'Si pagó en efectivo, registrá el cobro en la caja de pesos o dólares.'],
+    que: 'Mostrador de Mar del Plata: pedidos de Resinplast del presupuesto al cobro, y presupuestos y turnos de Imperpur (obras y carrozados).',
+    para: 'Armar el pedido, que el depósito lo confirme y cobrarlo en caja; cotizar carrozados y obras y darles turno sin papeles.',
+    como: ['Resinplast: buscá el producto, sumalo, mandalo al depósito (Braian responde) y cobralo; con el lápiz cambiás el precio de un renglón (queda marcado).', 'Imperpur: elegí el cliente (aparecen sus trabajos anteriores), el tipo y «Armar el presupuesto»; «Dar turno» lo pasa a Turnos.', 'En «Turnos» ves cada trabajo desde que recibe la camioneta hasta que termina y si va en fecha; Producción marca cómo avanza.', 'Aceptado el pedido queda «Listo para facturar»: la factura o COT se carga a mano en Contabilium.'],
     quien: 'Administradores y a quien se le tilde Mostrador en Equipo y cuentas → Qué ve (de fábrica, Ezequiel); la base mira ese mismo tilde.',
-    datos: 'Catálogo y precios del cotizador, reglas de Resinplast y las cajas de Cobros. No escribe en Contabilium.',
+    datos: 'Catálogo y precios del cotizador, reglas de Resinplast, las cajas de Cobros, la lista de precios de obra y los trabajos de Producción (mismos datos). Los trabajos anteriores salen de la facturación de Contabilium. No escribe en Contabilium.',
   },
   tasks: {
     name: 'Tareas', guide: 'tareas',
@@ -414,6 +414,7 @@ export const SCREEN_HELP = {
     quien: `Gerencia (al resto se lo tildan en «Qué ve»). ${ADMINS}`,
     datos: 'Los trabajos y movimientos que carga el taller; costos por SKU de Stock/Compras y el dólar BNA. Sin la tabla funciona en modo prueba con trabajos de ejemplo.',
     tabs: {
+      Calendario: T('Los mismos trabajos en un calendario (mes, semana o lista): desde que recibe la camioneta o arranca la aplicación hasta que termina, en verde, ámbar o rojo según la fecha. Ezequiel los carga desde Mostrador → Turnos.', 'Ver qué entra y qué sale cada día y qué se atrasa, con los turnos que da el vendedor.', ['Tocá un día para ver sus trabajos.', '«Cambiar fechas» corre el turno (queda en el historial).', '«Ver en el tablero» abre el trabajo para arrancarlo o pasarlo de etapa.']),
       Tablero: T('Los trabajos en curso por etapa (Recepción → Medición → Corte → … → Entrega), con la fecha prometida en verde, ámbar o rojo y los días en la etapa. Arriba, «Nuevo trabajo» abre el alta de un carrozado o una aplicación de espuma (m², planchas, receta, costo por m², horas, margen y fecha realista).', 'Ver de un vistazo qué está trabado y qué se atrasa, y cargar trabajos nuevos desde el mismo lugar.', ['«Nuevo trabajo»: elegí el tipo y el vehículo o las medidas, revisá la receta y la fecha realista y tocá «Cargar trabajo» (vuelve al tablero).', 'Tocá una tarjeta para ver el detalle.', 'Tildá el kit completo y «Arrancar producción» (respeta el tope).', '«Pasar a…» la siguiente etapa; si se pasó del tiempo, elegí el motivo.']),
       Plan: T('La fecha realista de cada trabajo con la carga de hoy, la sugerida con colchón y a quién atrasa un urgente.', 'Prometer fechas que se cumplen y decidir urgentes con datos.', ['Mirá la fila del trabajo.', 'Simulá un urgente para ver a quién atrasa; lo aprueba Gerencia.']),
       'Políticas y ajustes': T('«Si pasa X, hacemos Y», tiempos por etapa y tamaño, tope de trabajos en curso, receta, vehículos y los precios de los presupuestos de obra (lista de carrozados por vehículo y largo, puertas (en congelado, la puerta hermética), espuma por m² o m³ y grupo electrógeno).', 'Que las reglas del taller estén escritas y la app calcule con ellas.', ['Editá la política o el tiempo.', '«Guardar cambios» (solo administradores o Gerencia).']),

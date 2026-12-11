@@ -73,7 +73,30 @@ export const removeFromCart = (cart = [], key) => cart.filter((line) => line.key
 // de Resinplast, una cantidad que no llega al primer tramo paga el primer tramo con precio).
 export function pricedCart(cart = [], mode = 'minorista') {
   if (mode === 'auto') return resolveCart(cart, 'auto').priced;
-  return cart.map((line) => ({ ...line, mode, row: line.row && !line.rows?.length ? line.row : pickTier(line.rows || [], mode, line.quantity) }));
+  return cart.map((line) => ({ ...line, mode, row: withManual(line, line.row && !line.rows?.length ? line.row : pickTier(line.rows || [], mode, line.quantity)) }));
+}
+
+// ---------- «Lapicito» (11/12, Felipe: «si Ezequiel quiere editar un valor, ¿puede?») ----------
+// El vendedor puede cambiar el precio unitario de un renglón (USD final con IVA, como la lista). Queda marcado «precio
+// cambiado» con el de lista al lado, en el pedido y en Mis pedidos. No existe hoy una regla de descuento máximo por
+// persona (el permiso «Precios y condiciones» es para cambiar las LISTAS, no un renglón): por eso no se frena, se avisa.
+const cleanPrice = (value) => {
+  const n = Number(String(value ?? '').replace(/\s/g, '').replace(',', '.'));
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+};
+export const setManualPrice = (cart = [], key, gross) => cart.map((line) => (line.key === key ? { ...line, manualGross: cleanPrice(gross) } : line));
+/** Renglón con el precio a mano aplicado (mismo IVA que el de lista; sin lista, 21 %). Sin precio a mano, el de lista. */
+export function withManual(line = {}, row = null) {
+  const manual = cleanPrice(line.manualGross);
+  if (!manual) return row;
+  const ratio = row && Number(row.gross) > 0 ? Number(row.net) / Number(row.gross) : 1 / 1.21;
+  const net = manual * ratio;
+  return { ...(row || { currency: 'USD', list: '' }), gross: manual, net, vat: manual - net, manual: true, listGross: row && Number(row.gross) > 0 ? Number(row.gross) : null };
+}
+/** Cuánto se apartó del precio de lista (+ más caro, − más barato), en %; null sin lista. */
+export function manualDiff(row = null) {
+  if (!row?.manual || !(Number(row.listGross) > 0)) return null;
+  return Math.round(((Number(row.gross) - Number(row.listGross)) / Number(row.listGross)) * 1000) / 10;
 }
 
 // Con lista automática: arma el carrito a minorista y, si llega a USD 1.815, pasa TODO a mayorista.
@@ -106,10 +129,11 @@ export function orderLines(priced = []) {
     key: line.key, variant_id: line.variant_id || null, sku: line.sku || '', name: line.name || '', unit: line.unit || line.row?.unit || '',
     quantity: num(line.quantity), gross: line.row ? num(line.row.gross) : null, net: line.row ? num(line.row.net) : null,
     vat: line.row ? num(line.row.vat) : null, currency: line.row?.currency || 'USD', list: line.row?.list || '',
+    ...(line.row?.manual ? { manual: true, list_gross: line.row.listGross ?? null } : {}),
   }));
 }
 // Renglones guardados → forma que entiende quoteTotals ({ quantity, row }).
-export const asPriced = (lines = []) => lines.map((line) => ({ ...line, row: line.gross == null ? null : { gross: num(line.gross), net: num(line.net), vat: num(line.vat), currency: line.currency } }));
+export const asPriced = (lines = []) => lines.map((line) => ({ ...line, row: line.gross == null ? null : { gross: num(line.gross), net: num(line.net), vat: num(line.vat), currency: line.currency, ...(line.manual ? { manual: true, listGross: line.list_gross ?? null } : {}) } }));
 
 // ---------- Presupuesto (texto para WhatsApp) ----------
 // Resinplast usa el formato de su cotizador público (resinplastQuoteText); el resto, el formato general.
@@ -180,6 +204,11 @@ export function cartFromOrder(order = {}, pricesByVariant = new Map()) {
   return (order.lineas || []).filter((line) => num(line.quantity) > 0).map((line) => {
     const rows = (line.variant_id && pricesByVariant.get(line.variant_id)) || [];
     const row = line.gross == null ? null : { gross: num(line.gross), net: num(line.net), vat: num(line.vat), currency: line.currency || 'USD', list: line.list || '' };
+    if (line.manual) {
+      // Precio cambiado a mano: se conserva y el de lista vuelve a ser la base (el guardado o el vigente).
+      const listRow = line.list_gross > 0 && row ? { ...row, gross: num(line.list_gross), net: num(line.list_gross) * (row.gross ? row.net / row.gross : 1 / 1.21), vat: 0 } : null;
+      return { key: line.key, variant_id: line.variant_id || null, sku: line.sku || '', name: line.name || '', unit: line.unit || '', family: '', quantity: num(line.quantity), rows, row: listRow, manualGross: num(line.gross) };
+    }
     return { key: line.key, variant_id: line.variant_id || null, sku: line.sku || '', name: line.name || '', unit: line.unit || '', family: '', quantity: num(line.quantity), rows, row };
   });
 }

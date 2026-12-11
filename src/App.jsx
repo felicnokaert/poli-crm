@@ -95,6 +95,7 @@ import {
 } from "./online";
 import { makeRequestsApi } from "./prospect-requests.mjs";
 import { planTasks } from "./trello-plan-import.mjs";
+import { toggleCardDone } from "./boards.mjs";
 import { applyTrelloUpdates } from "./trello-json-import.mjs";
 import { mlCallbackParams } from "./ml-callback.mjs";
 import { isChannelAdmin, noteMyRole } from "./user-channels.mjs";
@@ -639,7 +640,8 @@ export default function App() {
 
   // Lo que el asistente puede leer de tu espacio de trabajo (21/10): tareas, ventas, historial y prospectos.
   const assistantWorkspace = useMemo(() => ({
-    tasks: data.tasks || EMPTY_ARRAY,
+    // 11/12 (Felipe: «lo personal lo veo solo yo»): las tarjetas de tableros personales y las archivadas nunca van al asistente.
+    tasks: (data.tasks || EMPTY_ARRAY).filter((task) => !task.private && !task.archived),
     sales: data.sales || EMPTY_ARRAY,
     interactions: data.interactions || EMPTY_ARRAY,
     prospects: data.prospects || EMPTY_ARRAY,
@@ -903,15 +905,11 @@ export default function App() {
     setData((current) => ({ ...current, planChecks: { ...(current.planChecks || {}), [key]: value } }));
   }, []);
 
+  // 11/12: completar una tarjeta que se repite crea la próxima (boards.mjs toggleCardDone), desde cualquier pantalla.
   const toggleTask = useCallback((id) => {
-    const stamp = new Date().toISOString();
     setData((current) => ({
       ...current,
-      tasks: current.tasks.map((task) =>
-        task.id === id
-          ? { ...task, done: !task.done, completedAt: !task.done ? stamp : null, updatedAt: stamp }
-          : task,
-      ),
+      tasks: toggleCardDone(current.tasks || [], id, { columns: current.boardColumns || [] }),
     }));
   }, []);
 
@@ -1291,6 +1289,18 @@ export default function App() {
             onAutomationsChange={(next) => setData((current) => ({ ...current, automations: next }))}
             myRoutine={data.myRoutine}
             onMyRoutineChange={(next) => setData((current) => ({ ...current, myRoutine: next }))}
+            board={{
+              boards: data.boards || EMPTY_ARRAY,
+              columns: data.boardColumns || EMPTY_ARRAY,
+              clients: data.clients || EMPTY_ARRAY,
+              prospects: data.prospects || EMPTY_ARRAY,
+              setData,
+              onDeleteTask: deleteTask,
+              onOpenClient: (id) => { setView("clients"); setSelectedClientId(id); },
+              onOpenProspect: () => setView("prospecting"),
+              email: signedEmail,
+              name: data.profileName || String(session?.user?.user_metadata?.full_name || ""),
+            }}
           />
         )}
         {view === "sales" && (

@@ -458,3 +458,22 @@
 /* 9/12: Catálogo para clientes: los logos van sobre blanco también en oscuro (son logos para fondo claro). */
 :root[data-theme="dark"] .client-catalog-logos { background: #fff; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .client-catalog-logos { background: #fff; } }
+
+/* 11/12: Tablero de Tareas en oscuro. */
+[data-theme="dark"] .kb-board { background: linear-gradient(160deg, color-mix(in srgb, var(--kb-board) 30%, #16171a), color-mix(in srgb, var(--kb-board) 10%, #16171a)); }
+[data-theme="dark"] .kb-list { background: #1f2024; box-shadow: none; }
+[data-theme="dark"] .kb-list-new { background: rgba(255, 255, 255, .06); }
+[data-theme="dark"] .kb-card, [data-theme="dark"] .kb-comments li, [data-theme="dark"] .kb-menu, [data-theme="dark"] .kb-picker ul, [data-theme="dark"] .kb-add-form textarea { background: #2a2b30; color: #e7e7e9; box-shadow: none; }
+[data-theme="dark"] .kb-comments li.kb-created { background: none; }
+[data-theme="dark"] .kb-detail { background: #1c1c1f; }
+[data-theme="dark"] .kb-side-btn, [data-theme="dark"] .kb-due-done { background: #2f3036; color: #e7e7e9; }
+[data-theme="dark"] .kb-menu > button:hover, [data-theme="dark"] .kb-picker li button:hover, [data-theme="dark"] .kb-checklist li:hover { background: #34353b; }
+[data-theme="dark"] .kb-badge { color: #b4b5b9; }
+[data-theme="dark"] .kb-add { color: #b4b5b9; }
+[data-theme="dark"] .kb-nudge { background: #2b2414; border-color: #5c4a1f; }
+[data-theme="dark"] .kb-nudge.calm { background: #13261c; border-color: #245c3c; }
+[data-theme="dark"] .kb-nudge li button { color: #85b8ff; }
+[data-theme="dark"] .kb-check { background: transparent; }
+[data-theme="dark"] .kb-desc, [data-theme="dark"] .kb-inline-form input, [data-theme="dark"] .kb-picker input, [data-theme="dark"] .kb-side-field select, [data-theme="dark"] .kb-due input[type="date"], [data-theme="dark"] .kb-detail-where select, [data-theme="dark"] .kb-due-quick button, [data-theme="dark"] .kb-label-edit input { background: #26262a; color: #e7e7e9; border-color: #3a3b41; }
+[data-theme="dark"] .kb-board-tabs button { background: #26262a; color: #e7e7e9; border-color: #3a3b41; }
+[data-theme="dark"] .kb-board-tabs button.selected { background: #e7e7e9; color: #1c1c1f; }

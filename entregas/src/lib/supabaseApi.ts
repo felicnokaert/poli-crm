@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { SinAcceso, type Api } from './api'
+import { ApiError, SinAcceso, type Api } from './api'
 import { sha256Hex } from './hash'
 import { comprimirFoto } from './comprimirFoto'
 import { cuitDigitos, filtroMemoria, memoriaDesdeFilas, memoriaDesdePedidos, type FichaExpreso, type FilaMemoria, type PedidoPrevio } from './memoria'
@@ -263,6 +263,18 @@ async function usuarioActualLento(): Promise<Usuario | null> {
       const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(archivo.storage_path, 60 * 30)
       if (error) lanzar(error)
       return data.signedUrl
+    },
+
+    async linkSeguimientoCliente(pedidoId) {
+      const { data } = await sb.auth.getSession()
+      const token = data.session?.access_token
+      if (!token) throw new ApiError('Iniciá sesión de nuevo para armar el link.')
+      // Dentro del CRM se llama a la misma dirección; en la Entregas suelta, al CRM oficial.
+      const base = /poli-entregas\.vercel\.app$/.test(location.hostname) ? 'https://app.grupopoliplast.com.ar' : ''
+      const res = await fetch(`${base}/api/seguimiento/link?pedido=${encodeURIComponent(pedidoId)}`, { headers: { Authorization: `Bearer ${token}` } })
+      const body = await res.json().catch(() => null) as { ok?: boolean; url?: string; error?: string } | null
+      if (!res.ok || !body?.url) throw new ApiError(body?.error || 'No se pudo armar el link de seguimiento.')
+      return body.url
     },
 
     async borrarArchivo(archivo) {

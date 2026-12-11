@@ -110,6 +110,8 @@ export const initialState = {
   ignoredWhatsAppContacts: [],
   boardLists: [],
   boardCards: [],
+  boards: [],
+  boardColumns: [],
   salesGoals: [],
   deletedRecordIds: {},
   planChecks: {},

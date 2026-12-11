@@ -64,6 +64,10 @@ export function parseInvoiceText(text = '', pointOfSaleUnit = {}, unitByCuit = {
   // se reconoce por el CUIT del que emite la factura: es el primero que aparece en el encabezado.
   const issuerCuitMatch = clean.match(/CUIT:\s*([\d-]{11,13})/i);
   const issuerCuit = issuerCuitMatch ? issuerCuitMatch[1].replace(/\D/g, '') : '';
+  // 11/12: el CUIT del cliente (el primero distinto del que emite) y el número completo, para vincular la venta con
+  // Contabilium (contabilium_comprobantes.numero = «0006-00011725»; documentNumber guarda solo los últimos 5).
+  const customerCuit = [...clean.matchAll(/CUIT(?:\s*\/\s*DNI)?:?\s*([\d-]{11,13})/gi)].map((m) => m[1].replace(/\D/g, '')).find((cuit) => cuit.length === 11 && cuit !== issuerCuit) || '';
+  const documentKey = numberMatch ? `${numberMatch[1]}-${numberMatch[2].slice(-8).padStart(8, '0')}` : '';
   const unitFromPoint = pointOfSaleUnit[pointOfSale] || POINT_OF_SALE_UNIT[pointOfSale] || '';
   const unit = unitFromPoint || (issuerCuit && unitByCuit[issuerCuit]) || '';
 
@@ -104,6 +108,8 @@ export function parseInvoiceText(text = '', pointOfSaleUnit = {}, unitByCuit = {
     unit,
     pointOfSale,
     documentNumber,
+    documentKey,
+    customerCuit,
     date: dateMatch ? isoFromArgDate(dateMatch[1]) : '',
     customer: customerMatch ? customerMatch[1].trim() : '',
     netAmount: Math.round(netAmount * 100) / 100,

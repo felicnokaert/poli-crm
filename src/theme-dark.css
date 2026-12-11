@@ -783,6 +783,11 @@
 :root[data-theme="dark"] .mtf-chip.ok { background: #26262a; }
 :root[data-theme="dark"] .mtf-chip.falta { background: #1c1c1f; }
 :root[data-theme="dark"] .mtf-chip.parcial { background: #26262a; }
+:root[data-theme="dark"] .sale-link-chip { background: #26262a; }
+:root[data-theme="dark"] .sale-link-chip.is-ctb { background: #26262a; }
+:root[data-theme="dark"] .ms-doc-row:hover td { background: #26262a; }
+:root[data-theme="dark"] .ms-doc-row:focus-visible td { background: #26262a; }
+:root[data-theme="dark"] .sale-detail-totals > div { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1834,6 +1839,11 @@
   :root:not([data-theme="light"]) .mtf-chip.ok { background: #26262a; }
   :root:not([data-theme="light"]) .mtf-chip.falta { background: #1c1c1f; }
   :root:not([data-theme="light"]) .mtf-chip.parcial { background: #26262a; }
+  :root:not([data-theme="light"]) .sale-link-chip { background: #26262a; }
+  :root:not([data-theme="light"]) .sale-link-chip.is-ctb { background: #26262a; }
+  :root:not([data-theme="light"]) .ms-doc-row:hover td { background: #26262a; }
+  :root:not([data-theme="light"]) .ms-doc-row:focus-visible td { background: #26262a; }
+  :root:not([data-theme="light"]) .sale-detail-totals > div { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

@@ -769,6 +769,7 @@
 :root[data-theme="dark"] .kb-picker input { background: #1c1c1f; }
 :root[data-theme="dark"] .kb-picker ul { background: #1c1c1f; }
 :root[data-theme="dark"] .kb-picker li button:hover { background: #26262a; }
+:root[data-theme="dark"] .expert-section { background: #1c1c1f; }
 :root[data-theme="dark"] .mostrador-entrada { background: #1c1c1f; }
 :root[data-theme="dark"] .mostrador-entrada.is-on { background: #26262a; }
 :root[data-theme="dark"] .mostrador-pencil { background: #1c1c1f; }
@@ -1845,6 +1846,7 @@
   :root:not([data-theme="light"]) .kb-picker input { background: #1c1c1f; }
   :root:not([data-theme="light"]) .kb-picker ul { background: #1c1c1f; }
   :root:not([data-theme="light"]) .kb-picker li button:hover { background: #26262a; }
+  :root:not([data-theme="light"]) .expert-section { background: #1c1c1f; }
   :root:not([data-theme="light"]) .mostrador-entrada { background: #1c1c1f; }
   :root:not([data-theme="light"]) .mostrador-entrada.is-on { background: #26262a; }
   :root:not([data-theme="light"]) .mostrador-pencil { background: #1c1c1f; }

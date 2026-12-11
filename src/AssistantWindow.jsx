@@ -10,6 +10,7 @@ import { loadBoughtTogether, loadClientHistory } from "./quote-client.mjs";
 import { isRule, rapypFor, rulesContext } from "./assistant-rapyp.mjs";
 import { asksBusiness, businessContext, businessFacts, businessLines } from "./assistant-business.mjs";
 import { asksMetrics, metricsParts } from "./metricas.mjs";
+import { expertiseParts } from "./area-expertise.mjs";
 import { loadMetricas } from "./metricas-data.js";
 import { argentinaToday, useComprobantes } from "./CustomerBasePanel.jsx";
 import { asksPrice, currentListPrices, priceLine, priceWords, pricesContext } from "./assistant-prices.mjs";
@@ -667,7 +668,7 @@ export function AssistantWindow({ supabase, clients = [], workspace = {}, firstN
       ["sales", wantsBusiness ? businessContext(business) : ""],
       [null, kryptonContext(kryptonFor(asked))], [null, foamContext(foamFor(asked, techDocs))], [null, sprayContext(sprayFor(asked, techDocs))],
       ["mercadolibre", mlText], ["productos", opsText], ["productos", hubText], ["compras", suppliersText], ["quoter", pricesContext(pricesNow)],
-      ...metricsNow.map((part) => [part.module, part.text]), ...(live?.parts || []).map((part) => [part.module, part.text]), ...whereParts(whereFor(asked)).map((part) => [part.module, part.text]), ["clients", offerText],
+      ...metricsNow.map((part) => [part.module, part.text]), ...expertiseParts(asked).map((part) => [part.module, part.text]), ...(live?.parts || []).map((part) => [part.module, part.text]), ...whereParts(whereFor(asked)).map((part) => [part.module, part.text]), ["clients", offerText],
       ["clients", teamNotesContext(notes)], ["prospecting", learningText], ["clients", clientContext(clientsFound)],
       ["tasks", workspaceContext([...mine, ...agenda])], ["clients", extraContext({ rivals, purchases: purchasesNow, invoices: invoicesNow })],
       // 06/12: los clientes que encontró el buscador son de la cartera: van aparte, con el módulo Clientes.

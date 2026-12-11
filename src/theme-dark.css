@@ -763,6 +763,7 @@
 :root[data-theme="dark"] .kb-picker input { background: #1c1c1f; }
 :root[data-theme="dark"] .kb-picker ul { background: #1c1c1f; }
 :root[data-theme="dark"] .kb-picker li button:hover { background: #26262a; }
+:root[data-theme="dark"] .expert-section { background: #1c1c1f; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1782,6 +1783,7 @@
   :root:not([data-theme="light"]) .kb-picker input { background: #1c1c1f; }
   :root:not([data-theme="light"]) .kb-picker ul { background: #1c1c1f; }
   :root:not([data-theme="light"]) .kb-picker li button:hover { background: #26262a; }
+  :root:not([data-theme="light"]) .expert-section { background: #1c1c1f; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

@@ -26,6 +26,7 @@ import { Empty, Goal } from "./ui-primitives";
 import { ACADEMY_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { AcademiaMl } from "./AcademiaMl.jsx";
 import { AcademyMetrics } from "./AcademyMetrics.jsx";
+import { AcademyExpert } from "./AcademyExpert.jsx";
 
 export function QuickReplies({ myChannels }) {
   const replyChannels = myChannels.filter((key) => QUICK_REPLIES[key]);
@@ -201,6 +202,7 @@ function AcademyBase({ myChannels, interactions, data, setData, supabase, userEm
       )}
       {section === "mercadolibre" && <AcademiaMl data={data} setData={setData} onOpen={onOpenScreen} canOpen={canOpenScreen} />}
       {section === "metricas" && <AcademyMetrics supabase={supabase} isAdmin={admin} />}
+      {section === "experto" && <AcademyExpert />}
       {section === "products" && <ProductGuides supabase={supabase} isAdmin={admin} userEmail={userEmail} />}
       {section === "practice" && (
         <>

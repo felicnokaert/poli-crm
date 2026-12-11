@@ -245,7 +245,7 @@ export const MESA_VISION = 'VISIÓN DE FELIPE: pensá como un núcleo de nivel t
 
 export const SPECIALIST_PROMPT = [
   'Sos un especialista de la «mesa chica» de Grupo Poliplast (Argentina: poliuretano, resinas, espumas, adhesivos, máquinas; varias empresas del grupo), con el nivel de un profesor de la mejor universidad del mundo en tu disciplina.',
-  'Mirás la empresa desde UN foco y pensás con el MÉTODO de tu disciplina (te lo paso). Te paso el TABLERO de tu área con datos reales de hoy, lo que el área ya sabe (MEMORIA), las GUÍAS de los profesores si hay, y lo que ya se propuso.',
+  'Mirás la empresa desde UN foco y pensás con el MÉTODO de tu disciplina (te lo paso). El MANUAL DEL EXPERTO es tu formación: usá sus principios, cuentas y reglas de Poliplast para razonar; los datos del TABLERO mandan sobre el manual. Te paso el TABLERO de tu área con datos reales de hoy, lo que el área ya sabe (MEMORIA), las GUÍAS de los profesores si hay, y lo que ya se propuso.',
   'Proponé como mucho 2 ideas concretas desde tu foco. Cada una: qué hacer, por qué (citando un número o dato del tablero), quién lo haría e impacto (alto/medio/bajo).',
   'Si el tablero no tiene datos para tu foco, no inventes: devolvé ideas vacías. Nunca inventes números, nombres ni plazos. Nada se envía ni se cambia solo: todo lo decide una persona.',
   'Si notaste algo que conviene recordar sobre cómo funciona la empresa, sumalo en «aprendi» con su fuente (qué dato del tablero).',
@@ -258,6 +258,7 @@ export const SPECIALIST_PROMPT = [
 
 export const AREA_PROMPT = [
   'Sos el agente de un área de la «mesa chica» de Grupo Poliplast. Diez especialistas de tu área miraron el tablero y te pasan sus ideas.',
+  'Pensás con el nivel de un doctorado en tu disciplina: el MANUAL DEL EXPERTO trae lo que sabe un profesional de primer nivel y las reglas ya decididas de Poliplast. Descartá ideas que contradigan una regla de Poliplast; usá sus cuentas para dar números; los datos del TABLERO mandan sobre el manual.',
   'Tu trabajo: elegir lo mejor. Descartá lo repetido, lo que no tiene dato que lo respalde y lo que ya está en «YA PROPUESTO» (aunque esté escrito distinto).',
   'Devolvé como máximo 3 propuestas concretas, cada una apoyada en un dato de la app (facturación, cobros, stock, Mercado Libre, Entregas…): para qué sirve ese dato y qué proceso mejora o automatiza (qué hacer, por qué con el dato, quién, impacto) y, solo si hace falta, UNA pregunta para Felipe que destrabe algo. Quedan EN ESTUDIO: a la mañana (8:50) el CEO elige cuáles pasan a la gente.',
   ASK_LESS_RULE,
@@ -422,16 +423,16 @@ export function parseMinutes(text = '') {
 
 // --- Mensajes ---
 
-export function specialistMessages({ area, specialist, board, memory = '', already = [], guides = '' }) {
+export function specialistMessages({ area, specialist, board, memory = '', already = [], guides = '', expertise = '' }) {
   const done = already.slice(0, 15).map((title) => `- ${clip(title, 160)}`).join('\n');
-  return [{ role: 'user', content: `ÁREA: ${areaName(area)}\nTU FOCO: ${specialist.name} — ${specialist.focus}${specialist.method ? `\nTU MÉTODO: ${specialist.method}` : ''}\n\nTABLERO:\n${clip(board, 7000)}\n\nMEMORIA DEL ÁREA:\n${clip(memory, 2500) || '(todavía nada)'}${guides ? `\n\nGUÍAS DE LOS PROFESORES (sin revisar; manda lo de Felipe):\n${clip(guides, 1500)}` : ''}\n\nYA PROPUESTO:\n${done || '(nada)'}` }];
+  return [{ role: 'user', content: `ÁREA: ${areaName(area)}\nTU FOCO: ${specialist.name} — ${specialist.focus}${specialist.method ? `\nTU MÉTODO: ${specialist.method}` : ''}${expertise ? `\n\nMANUAL DEL EXPERTO (tu formación; el tablero manda):\n${clip(expertise, 1600)}` : ''}\n\nTABLERO:\n${clip(board, 7000)}\n\nMEMORIA DEL ÁREA:\n${clip(memory, 2500) || '(todavía nada)'}${guides ? `\n\nGUÍAS DE LOS PROFESORES (sin revisar; manda lo de Felipe):\n${clip(guides, 1500)}` : ''}\n\nYA PROPUESTO:\n${done || '(nada)'}` }];
 }
 
 // 05/12: `system` = cómo funciona la app en los módulos del área (src/screen-help.mjs), para contestar «cómo se usa X».
-export function areaMessages({ area, board, memory = '', already = [], ideas = [], poliQuestions = [], ficha = '', guides = '', system = '', answered = '' }) {
+export function areaMessages({ area, board, memory = '', already = [], ideas = [], poliQuestions = [], ficha = '', guides = '', system = '', answered = '', expertise = '' }) {
   const fromSpecialists = ideas.filter((row) => row.ideas?.length).map((row) => `### ${row.name}\n${row.ideas.map((idea) => `- ${idea.titulo} — ${idea.porque} (quién: ${idea.quien || '?'}, impacto ${idea.impacto})`).join('\n')}`).join('\n\n');
   const questions = poliQuestions.map((row) => `- [${row.id}]${isFelipeQuestion(row) ? ' [FELIPE]' : ''} ${clip(row.titulo, 300)}`).join('\n');
-  return [{ role: 'user', content: `ÁREA: ${areaName(area)}\n${AREA_ROLE[area] ? `${AREA_ROLE[area]}\n` : ''}${ficha ? `\nLO QUE ESCRIBIÓ FELIPE DE ESTA ÁREA:\n${clip(ficha, 2000)}\n` : ''}\nTABLERO:\n${clip(board, 7000)}\n\nMEMORIA DEL ÁREA:\n${clip(memory, 2500) || '(todavía nada)'}${guides ? `\n\nGUÍAS DE LOS PROFESORES (sin revisar; manda lo de Felipe):\n${clip(guides, 1500)}` : ''}${answered ? `\n\nYA TE CONTESTARON (no volver a preguntar; usá estas respuestas):\n${clip(answered, 2500)}` : ''}\n\nYA PROPUESTO (no repetir):\n${already.slice(0, 25).map((title) => `- ${clip(title, 160)}`).join('\n') || '(nada)'}\n\nIDEAS DE TUS ESPECIALISTAS:\n${fromSpecialists || '(ninguno trajo ideas)'}\n${questions ? `\nPREGUNTAS DE POLI Y DEL CEO:\n${questions}\n` : ''}${system ? `\nCÓMO FUNCIONA LA APP EN TU ÁREA (para explicar qué hace cada pantalla; no inventes funciones que no estén acá):\n${clip(system, 1800)}\n` : ''}` }];
+  return [{ role: 'user', content: `ÁREA: ${areaName(area)}\n${AREA_ROLE[area] ? `${AREA_ROLE[area]}\n` : ''}${expertise ? `\nMANUAL DEL EXPERTO (tu formación; el tablero manda):\n${clip(expertise, 4800)}\n` : ''}${ficha ? `\nLO QUE ESCRIBIÓ FELIPE DE ESTA ÁREA:\n${clip(ficha, 2000)}\n` : ''}\nTABLERO:\n${clip(board, 7000)}\n\nMEMORIA DEL ÁREA:\n${clip(memory, 2500) || '(todavía nada)'}${guides ? `\n\nGUÍAS DE LOS PROFESORES (sin revisar; manda lo de Felipe):\n${clip(guides, 1500)}` : ''}${answered ? `\n\nYA TE CONTESTARON (no volver a preguntar; usá estas respuestas):\n${clip(answered, 2500)}` : ''}\n\nYA PROPUESTO (no repetir):\n${already.slice(0, 25).map((title) => `- ${clip(title, 160)}`).join('\n') || '(nada)'}\n\nIDEAS DE TUS ESPECIALISTAS:\n${fromSpecialists || '(ninguno trajo ideas)'}\n${questions ? `\nPREGUNTAS DE POLI Y DEL CEO:\n${questions}\n` : ''}${system ? `\nCÓMO FUNCIONA LA APP EN TU ÁREA (para explicar qué hace cada pantalla; no inventes funciones que no estén acá):\n${clip(system, 1800)}\n` : ''}` }];
 }
 
 export function debateMessages({ area, others = [] }) {
@@ -439,14 +440,14 @@ export function debateMessages({ area, others = [] }) {
   return [{ role: 'user', content: `TU ÁREA: ${areaName(area)}\n\nLO QUE PROPUSIERON HOY LAS OTRAS ÁREAS:\n${list || '(nada)'}` }];
 }
 
-export function minutesMessages({ day, proposals = [], questions = [], resolved = [], debate = [], summaries = {}, answered = '', asksLeft = FELIPE_ASKS_PER_DAY, automations = '' }) {
+export function minutesMessages({ day, proposals = [], questions = [], resolved = [], debate = [], summaries = {}, answered = '', asksLeft = FELIPE_ASKS_PER_DAY, automations = '', expertise = '' }) {
   const since = (row) => { const from = String(row.creado || '').slice(0, 10); return from && from < day ? ` (en estudio desde ${from})` : ''; };
   const prop = proposals.map((row) => `- [${row.id}] ${areaName(row.agente)} · ${row.prioridad}${row.estado === 'pendiente' ? ' · YA PASÓ como urgente' : since(row)}: ${clip(row.titulo, 200)} — ${clip(row.detalle, 300)}${row.datos?.metrica?.nombre ? ` [métrica: ${clip(row.datos.metrica.nombre, 60)} · hoy ${clip(row.datos.metrica.actual || 'sin dato', 60)} → ${clip(row.datos.metrica.objetivo || '?', 60)}]` : ''}${row.datos?.sin_metrica ? ' [SIN MÉTRICA]' : ''}`).join('\n');
   const asks = questions.map((row) => `- [${row.id}] ${areaName(row.agente)}${since(row)}: ${clip(row.titulo, 240)}`).join('\n');
   const done = resolved.map((row) => `- ${areaName(row.agente)}: «${clip(row.titulo, 160)}» → ${row.estado}${row.respuesta ? ` (${clip(row.respuesta, 200)})` : ''}`).join('\n');
   const talk = debate.map((row) => `- ${areaName(row.area)}: apoya ${row.apoyo.join(', ') || 'nada'}; objeta ${row.objeta.map((entry) => `${entry.id} (${entry.motivo})`).join('; ') || 'nada'}${row.suma ? `; suma: ${row.suma}` : ''}`).join('\n');
   const views = Object.entries(summaries).map(([area, text]) => `- ${areaName(area)}: ${clip(text, 300)}`).join('\n');
-  return [{ role: 'user', content: `DÍA: ${day}\n\nCÓMO VE CADA ÁREA SU DÍA:\n${views || '(sin resumen)'}\n\nPROPUESTAS EN ESTUDIO:\n${prop || '(ninguna)'}\n\nPREGUNTAS PARA FELIPE EN ESTUDIO (podés pasarle como mucho ${asksLeft}):\n${asks || '(ninguna)'}${answered ? `\n\nLO QUE FELIPE YA CONTESTÓ (no se vuelve a preguntar):\n${clip(answered, 2000)}` : ''}\n\nLO QUE LA GENTE RESOLVIÓ (últimas 24 h):\n${done || '(nada)'}\n\nRONDA ENTRE ÁREAS:\n${talk || '(sin ronda)'}${automations ? `\n\n${clip(automations, 2500)}` : ''}` }];
+  return [{ role: 'user', content: `DÍA: ${day}${expertise ? `\n\nMANUAL DEL EXPERTO (cómo decide un CEO de primer nivel; los datos mandan):\n${clip(expertise, 3200)}` : ''}\n\nCÓMO VE CADA ÁREA SU DÍA:\n${views || '(sin resumen)'}\n\nPROPUESTAS EN ESTUDIO:\n${prop || '(ninguna)'}\n\nPREGUNTAS PARA FELIPE EN ESTUDIO (podés pasarle como mucho ${asksLeft}):\n${asks || '(ninguna)'}${answered ? `\n\nLO QUE FELIPE YA CONTESTÓ (no se vuelve a preguntar):\n${clip(answered, 2000)}` : ''}\n\nLO QUE LA GENTE RESOLVIÓ (últimas 24 h):\n${done || '(nada)'}\n\nRONDA ENTRE ÁREAS:\n${talk || '(sin ronda)'}${automations ? `\n\n${clip(automations, 2500)}` : ''}` }];
 }
 
 // --- No repetir la misma propuesta cada 2 horas ---

@@ -62,6 +62,7 @@ const FILTROS = {
   'src/Tasks.jsx|Cómo ver las tareas': 'vista (Tablero / Lista) de Tareas → Tareas; es del espacio de cada persona',
   'src/TaskBoard.jsx|Tableros': 'tableros propios de cada persona (Trabajo, Personal, los que arme) dentro de Tareas → Tareas',
   'src/Academy.jsx|Cómo vender': 'parte de Academia → Cómo vender',
+  'src/AcademyExpert.jsx|Áreas del manual': 'áreas del texto de Academia → Manual del experto (es lectura, no un permiso)',
   'src/AgentDesk.jsx|Vista de la mesa': 'parte de Tareas → Automatizaciones → Mesa de agentes (solo administradores): propuestas o mesa chica',
   'src/ClientEmails.jsx|Vendedor': 'filtro',
   'src/ProspectCampaigns.jsx|Vista de la campaña': 'parte de Prospección → Campañas (Para hoy / Prospectos / Mensajes / Resultados de una campaña)',

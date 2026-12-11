@@ -106,7 +106,7 @@ export const COMPRAS_TABS = [t('ordenes', 'Órdenes', null), t('necesidades', 'Q
 // pestaña «Catálogo para clientes» (src/ClientCatalog.jsx). «Mis presupuestos» no es permiso (siempre se ve).
 export const QUOTER_TABS = [t('presupuestos', 'Mis presupuestos', null), t('catalogo', 'Catálogo para clientes')];
 export const GASTOS_TABS = [t('lista', 'Gastos'), t('tablero', 'Tablero'), t('categorias', 'Categorías')];
-export const ACADEMY_TABS = [t('products', 'Productos'), t('sell', 'Cómo vender'), t('competition', 'Competencia'), t('team', 'Equipo'), t('practice', 'Práctica'), t('mercadolibre', 'Mercado Libre'), t('metricas', 'Métricas del negocio'), t('technical', 'Fichas técnicas')];
+export const ACADEMY_TABS = [t('products', 'Productos'), t('sell', 'Cómo vender'), t('competition', 'Competencia'), t('team', 'Equipo'), t('practice', 'Práctica'), t('mercadolibre', 'Mercado Libre'), t('metricas', 'Métricas del negocio'), t('experto', 'Manual del experto'), t('technical', 'Fichas técnicas')];
 export const RRHH_TABS = [t('personas', 'Personas'), t('organigrama', 'Organigrama'), t('vacaciones', 'Vacaciones'), t('licencias', 'Licencias'), t('indumentaria', 'Indumentaria'), t('sueldos', 'Sueldos y horas'), t('fichero', 'Fichero')];
 // 03/12 (Felipe: «el Fichero que lo tengan Felipe y Diego nomás; que esté en RRHH»): «Fichero» es pestaña de RRHH
 // (permiso rrhh.fichero, oculto de fábrica: ni los lectores de RRHH lo ven solos).

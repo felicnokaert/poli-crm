@@ -21,7 +21,7 @@ function Estado({ load, children, vacio }) {
 
 // ─────────────────────────── Hoy ───────────────────────────
 
-export function CobrosHoy({ client, irA }) {
+export function CobrosHoy({ client, irA, tiene = null }) {
   const { db } = useCobros(client);
   const datos = useLoad(() => cuentasDeHoy(db), "hoy", !!db);
   if (!db) return <SinBase />;
@@ -42,7 +42,7 @@ export function CobrosHoy({ client, irA }) {
                   <span className={`purchasing-chip ${i.urgente ? "is-sin-stock" : "is-bajo"}`}>{i.urgente ? <AlertTriangle size={12} aria-hidden="true" /> : null} {i.cantidad}</span>
                 </div>
                 <p className="small muted">{i.detalle}</p>
-                {irA && <button type="button" className="secondary small" onClick={() => irA(i.tab)}>{i.accion} →</button>}
+                {irA && (!tiene || tiene(i.tab)) && <button type="button" className="secondary small" onClick={() => irA(i.tab)}>{i.accion} →</button>}
               </li>
             ))}
           </ul>
@@ -161,6 +161,8 @@ export function CobrosEntrenamiento({ client }) {
 }
 
 // ─────────────────────────── Enlaces de carga ───────────────────────────
+// 11/12 (Felipe: «el cliente no lo va a usar nunca, sacalo»): ya no es una pestaña y la carga pública está apagada
+// (lib/cobros-carga.mjs, COBROS_CARGA_PUBLICA). El componente queda por si se vuelve a usar; la tabla no se borró.
 
 export function CobrosEnlaces({ client }) {
   const { db, user } = useCobros(client);

@@ -114,6 +114,10 @@ export function CobrosConciliacion({ client }) {
   );
 }
 
+// 11/12: el tipo de comprobante (transferencia, cheque, e-cheq…) con su Nº, de los dos lados.
+export const comprobanteApp = (p) => [p.medio || p.tipo || "", p.nro && !String(p.medio || "").includes(p.nro) ? `Nº ${p.nro}` : ""].filter(Boolean).join(" ") || "—";
+export const comprobanteDiario = (f) => [f.tipo || "", f.ref ? `Nº ${f.ref}` : ""].filter(Boolean).join(" ") || "—";
+
 export function CobrosDiario({ client }) {
   const { db } = useCobros(client);
   const [diario, setDiario] = useState(null);
@@ -176,12 +180,15 @@ export function CobrosDiario({ client }) {
           <article className="metric-card"><span>En el diario y no en la app</span><strong>{cruce.faltaEnApp.length}</strong><small>no llegó el comprobante</small></article>
         </div>
         {cruce.faltaEnDiario.length > 0 && <details className="cobros-borrador" open><summary>En la app y no en el diario ({cruce.faltaEnDiario.length})</summary>
-          <PagedTable rows={cruce.faltaEnDiario} label="pagos" head={<><tr><th scope="col">Fecha</th><th scope="col">Cliente</th><th scope="col">Forma</th><th scope="col" className="num">Importe</th></tr></>} renderRow={(p) => <tr key={p.id}><td data-label="Fecha">{dia(p.fecha)}</td><td data-label="Cliente">{p.cliente}</td><td data-label="Forma" className="small">{p.medio || p.tipo}</td><td data-label="Importe" className="num">{ars(p.importe)}</td></tr>} />
+          <PagedTable rows={cruce.faltaEnDiario} label="pagos" head={<><tr><th scope="col">Fecha</th><th scope="col">Cliente</th><th scope="col">Comprobante y Nº</th><th scope="col" className="num">Importe</th></tr></>} renderRow={(p) => <tr key={p.id}><td data-label="Fecha">{dia(p.fecha)}</td><td data-label="Cliente">{p.cliente}</td><td data-label="Comprobante" className="small">{comprobanteApp(p)}</td><td data-label="Importe" className="num">{ars(p.importe)}</td></tr>} />
         </details>}
         {cruce.faltaEnApp.length > 0 && <details className="cobros-borrador" open><summary>En el diario y no en la app ({cruce.faltaEnApp.length})</summary>
-          <PagedTable rows={cruce.faltaEnApp} label="filas" head={<><tr><th scope="col">Fila</th><th scope="col">Fecha</th><th scope="col">Cliente</th><th scope="col">Cuenta</th><th scope="col" className="num">Importe</th></tr></>} renderRow={(f) => <tr key={f.fila}><td data-label="Fila">{f.fila}</td><td data-label="Fecha">{dia(f.fecha)}</td><td data-label="Cliente">{f.cliente}</td><td data-label="Cuenta" className="small">{f.cuenta}</td><td data-label="Importe" className="num">{ars(f.importe)}</td></tr>} />
+          <PagedTable rows={cruce.faltaEnApp} label="filas" head={<><tr><th scope="col">Fila</th><th scope="col">Fecha</th><th scope="col">Cliente</th><th scope="col">Comprobante y Nº</th><th scope="col">Recibo</th><th scope="col">Cuenta</th><th scope="col" className="num">Importe</th></tr></>} renderRow={(f) => <tr key={f.fila}><td data-label="Fila">{f.fila}</td><td data-label="Fecha">{dia(f.fecha)}</td><td data-label="Cliente">{f.cliente}</td><td data-label="Comprobante" className="small">{comprobanteDiario(f)}</td><td data-label="Recibo" className="small">{f.recibo || "—"}</td><td data-label="Cuenta" className="small">{f.cuenta}</td><td data-label="Importe" className="num">{ars(f.importe)}</td></tr>} />
         </details>}
-        <div className="recibos-botones"><button type="button" className="secondary" onClick={() => bajarCsv(`cruce-diario-${rango.desde}-${rango.hasta}.csv`, [["Resultado", "Fecha", "Cliente", "Importe", "Fila del diario"], ...cruce.coinciden.map((x) => ["Coincide", x.diario.fecha, x.diario.cliente, String(x.diario.importe).replace(".", ","), x.diario.fila]), ...cruce.faltaEnDiario.map((p) => ["Falta en el diario", p.fecha, p.cliente, String(p.importe).replace(".", ","), ""]), ...cruce.faltaEnApp.map((f) => ["Falta en la app", f.fecha, f.cliente, String(f.importe).replace(".", ","), f.fila])])}>Descargar CSV</button></div>
+        {cruce.coinciden.length > 0 && <details className="cobros-borrador"><summary>Coinciden ({cruce.coinciden.length})</summary>
+          <PagedTable rows={cruce.coinciden} label="pagos" head={<><tr><th scope="col">Fecha</th><th scope="col">Cliente</th><th scope="col">En la app</th><th scope="col">En el diario</th><th scope="col">Recibo</th><th scope="col" className="num">Importe</th></tr></>} renderRow={(x) => <tr key={`${x.diario?.fila}-${x.app?.id}`}><td data-label="Fecha">{dia(x.app?.fecha || x.diario?.fecha)}</td><td data-label="Cliente">{x.app?.cliente || x.diario?.cliente}</td><td data-label="En la app" className="small">{comprobanteApp(x.app || {})}</td><td data-label="En el diario" className="small">{comprobanteDiario(x.diario || {})} · fila {x.diario?.fila}</td><td data-label="Recibo" className="small">{x.diario?.recibo || "—"}</td><td data-label="Importe" className="num">{ars(x.app?.importe ?? x.diario?.importe)}</td></tr>} />
+        </details>}
+        <div className="recibos-botones"><button type="button" className="secondary" onClick={() => bajarCsv(`cruce-diario-${rango.desde}-${rango.hasta}.csv`, [["Resultado", "Fecha", "Cliente", "Comprobante y Nº", "Recibo", "Importe", "Fila del diario"], ...cruce.coinciden.map((x) => ["Coincide", x.diario.fecha, x.diario.cliente, comprobanteDiario(x.diario), x.diario.recibo || "", String(x.diario.importe).replace(".", ","), x.diario.fila]), ...cruce.faltaEnDiario.map((p) => ["Falta en el diario", p.fecha, p.cliente, comprobanteApp(p), "", String(p.importe).replace(".", ","), ""]), ...cruce.faltaEnApp.map((f) => ["Falta en la app", f.fecha, f.cliente, comprobanteDiario(f), f.recibo || "", String(f.importe).replace(".", ","), f.fila])])}>Descargar CSV</button></div>
       </>}
     </div>
   );

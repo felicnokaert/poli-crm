@@ -2,8 +2,8 @@ import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { supabase } from "./online.js";
 import { loadRecibosView } from "./recibos-direct.mjs";
 import { Pager, serverPaged } from "./Pager.jsx";
-import { accessAllows } from "./team-access.mjs";
-import { COBROS_GROUPS, RECIBOS_TABS } from "./screen-tabs.mjs";
+import { COBROS_DUENO_TABS, COBROS_GROUPS, RECIBOS_TABS } from "./screen-tabs.mjs";
+import { cobrosTabGuardada, cobrosTabPermitida } from "./cobros-tabs.mjs";
 import { medioDePago } from "./cheque-format.mjs";
 import { desconfirmarPago } from "./recibos-bandeja.mjs";
 import { pestanasCobros } from "./cajas-acceso.mjs";
@@ -19,13 +19,10 @@ const CobrosSalidas = lazy(() => import("./CobrosCajas.jsx").then((m) => ({ defa
 const CobrosCierre = lazy(() => import("./CobrosCajas.jsx").then((m) => ({ default: m.CobrosCierre })));
 const CobrosPlanilla = lazy(() => import("./PlanillaCajas.jsx"));
 const CobrosConciliacion = lazy(() => import("./CobrosConciliacion.jsx").then((m) => ({ default: m.CobrosConciliacion })));
-const CobrosHistorial = lazy(() => import("./CobrosHistorial.jsx").then((m) => ({ default: m.CobrosHistorial })));
-const CobrosDiario = lazy(() => import("./CobrosConciliacion.jsx").then((m) => ({ default: m.CobrosDiario })));
 const CobrosCuentas = lazy(() => import("./CobrosDatos.jsx").then((m) => ({ default: m.CobrosCuentas })));
 const extra = (name) => lazy(() => import("./CobrosExtras.jsx").then((m) => ({ default: m[name] })));
 const CobrosHoy = extra("CobrosHoy");
 const CobrosEntrenamiento = extra("CobrosEntrenamiento");
-const CobrosEnlaces = extra("CobrosEnlaces");
 const CobrosDiagnostico = extra("CobrosDiagnostico");
 const FaltaAlgo = extra("FaltaAlgo");
 
@@ -42,10 +39,9 @@ const FaltaAlgo = extra("FaltaAlgo");
 
 const TAB_VIEWS = {
   bandeja: RecibosBandeja, cobranzas: CobrosCobranzas, recibos: CobrosRecibos, cheques: CobrosCheques, cajas: CobrosCajas, salidas: CobrosSalidas,
-  cierre: CobrosCierre, planilla: CobrosPlanilla, terceros: CobrosTerceros, cambio: CobrosCambio, conciliacion: CobrosConciliacion, diario: CobrosDiario, cuentas: CobrosCuentas, historial: CobrosHistorial,
-  hoy: CobrosHoy, entrenamiento: CobrosEntrenamiento, enlaces: CobrosEnlaces, diagnostico: CobrosDiagnostico,
+  cierre: CobrosCierre, planilla: CobrosPlanilla, terceros: CobrosTerceros, cambio: CobrosCambio, conciliacion: CobrosConciliacion, cuentas: CobrosCuentas,
+  hoy: CobrosHoy, entrenamiento: CobrosEntrenamiento, diagnostico: CobrosDiagnostico,
 };
-const SOLO_ADMIN = ["entrenamiento"];
 const FORMS = { transferencia: "Transferencia", efectivo: "Efectivo", cheque: "Cheque", echeq: "E-cheq", deposito: "Depósito", retencion: "Retenciones", tarjeta: "Tarjeta", mercadopago: "Mercado Pago" };
 const PAGO_STATES = [["pendiente", "Pendiente"], ["confirmado", "Confirmado"], ["recibo_emitido", "Recibo emitido"]];
 const ars = (value) => `$ ${Math.round(Number(value) || 0).toLocaleString("es-AR")}`;
@@ -183,12 +179,12 @@ export function OtroLugar({ tab, onOpen }) {
 // onOpen(destino, soloConsulta): con soloConsulta = true devuelve si la persona puede ir; sin él, navega.
 // 06/12: soloCajas = la persona tiene cajas asignadas (recibos.caja_accesos) sin Cobros completo: ve solo Cajas, Salidas,
 // Cierre y Planilla, y solo sus cajas (lo filtra la base).
-// esAdmin: «Entrenamiento» (lo que aprende el lector) es solo de administradores; a administración no le sirve (6/12, Felipe).
-export default function RecibosNativo({ access = null, client = supabase, onOpen = null, soloCajas = false, esAdmin = false }) {
-  const todas = RECIBOS_TABS.filter((item) => esAdmin || !SOLO_ADMIN.includes(item.id)).map((item) => [item.id, item.label]);
-  const tabs = soloCajas ? pestanasCobros(todas, { soloCajas: true }) : todas.filter(([, text]) => !access || accessAllows(access, "recibos", text));
+// 11/12 (Felipe): Entrenamiento y Diagnóstico solo los ve él (esDueno = administrador fijo); no se dan en «Qué ve».
+export default function RecibosNativo({ access = null, client = supabase, onOpen = null, soloCajas = false, esDueno = false }) {
+  const todas = [...RECIBOS_TABS, ...(esDueno ? COBROS_DUENO_TABS : [])].map((item) => [item.id, item.label]);
+  const tabs = soloCajas ? pestanasCobros(todas, { soloCajas: true }) : todas.filter(([id, text]) => COBROS_DUENO_TABS.some((d) => d.id === id) || cobrosTabPermitida(access, id, text));
   const [tab, setTab] = useState(() => {
-    try { const saved = sessionStorage.getItem("poliplast-cobros-tab"); if (tabs.some(([id]) => id === saved)) return saved; } catch { /* sin almacenamiento */ }
+    try { const saved = cobrosTabGuardada(sessionStorage.getItem("poliplast-cobros-tab")); if (tabs.some(([id]) => id === saved)) return saved; } catch { /* sin almacenamiento */ }
     return tabs[0]?.[0] || "resumen";
   });
   const elegir = (id) => { setTab(id); try { sessionStorage.setItem("poliplast-cobros-tab", id); } catch { /* sin almacenamiento */ } };
@@ -218,7 +214,7 @@ export default function RecibosNativo({ access = null, client = supabase, onOpen
         )}
         {!tabs.length && <p className="muted">Tu usuario no tiene ninguna parte de Cobros habilitada. Pedísela a Felipe.</p>}
         <OtroLugar tab={tab} onOpen={onOpen} />
-        {View && <Suspense fallback={<p className="muted">Cargando…</p>}><View client={client} soloCajas={soloCajas} irA={(id) => tabs.some(([k]) => k === id) && elegir(id)} /></Suspense>}
+        {View && <Suspense fallback={<p className="muted">Cargando…</p>}><View client={client} soloCajas={soloCajas} irA={(id) => tabs.some(([k]) => k === id) && elegir(id)} tiene={(id) => tabs.some(([k]) => k === id)} /></Suspense>}
         {tab === "resumen" && <Resumen client={client} />}
         {tab === "pagos" && <Pagos client={client} />}
         {tabs.length > 0 && !soloCajas && <Suspense fallback={null}><FaltaAlgo client={client} pagina={`cobros:${tab}`} /></Suspense>}

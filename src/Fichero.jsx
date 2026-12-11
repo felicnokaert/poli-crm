@@ -24,7 +24,7 @@ function PasosConexion({ motivo = "" }) {
       <strong>Falta conectar la planilla del fichero{motivo ? ` (${motivo})` : ""}. Pasos (una sola vez):</strong>
       <ol>
         <li>Abrí la <a href={FICHERO_PLANILLA_URL} target="_blank" rel="noreferrer">planilla del fichero</a> → <b>Compartir</b> → agregá <code>info@grupopoliplast.com.ar</code> como <b>Lector</b>.</li>
-        <li>En <b>Administración → Cobros → Recibos emitidos</b>, volvé a conectar el Gmail de info@ (así Google le suma el permiso de leer hojas de cálculo).</li>
+        <li>En <b>Administración → Cobros → Recibos y diario</b>, volvé a conectar el Gmail de info@ (así Google le suma el permiso de leer hojas de cálculo).</li>
         <li>Volvé acá y tocá <b>Actualizar</b>.</li>
       </ol>
       <span className="muted">Solo se lee la hoja «Fichajes». La hoja «Usuarios» (PIN y rostro) nunca se lee ni se copia.</span>

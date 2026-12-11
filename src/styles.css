@@ -2550,6 +2550,26 @@ details.quote-client[open] > .quote-client-summary { margin-bottom: 8px; }
 .recibos-subidas li.is-error { color: var(--color-danger-text, #a33a2f); }
 .recibos-subidas li.is-aviso { color: #8a5a00; }
 .recibos-subida-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+/* 11/12: soltar comprobantes encima de «Subir comprobante» (arrastrar desde WhatsApp Web o una carpeta). */
+.recibos-soltar { position: relative; transition: background-color .15s ease, border-color .15s ease; }
+.recibos-soltar.is-over { border-color: var(--color-success); border-style: solid; background: var(--color-success-bg); }
+.recibos-soltar-cartel { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 12px; font-weight: 700; color: var(--color-success); background: var(--color-success-bg); pointer-events: none; }
+@media (hover: none) { .recibos-soltar-tip { display: none; } }
+/* 11/12: Cobros → Recibos: lo que cancela cada recibo y su relación con el diario. */
+.cobros-recibo-adentro { display: grid; gap: 4px; margin: 2px 0 8px; }
+.cobros-recibo-adentro p { margin: 0; overflow-wrap: anywhere; }
+.cobros-recibo-pagos { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.cobros-recibo-pagos li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; padding: 6px 10px; border-radius: 8px; background: var(--color-bg-soft, #f6f6f7); overflow-wrap: anywhere; }
+.cobros-diario-chip { font-size: var(--fs-xs); font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--color-border-light); color: var(--color-text-gray); }
+.cobros-diario-chip.is-esta { background: var(--color-success-bg); color: var(--color-success); }
+.cobros-diario-chip.is-otro-recibo, .cobros-diario-chip.is-no-esta { background: var(--color-amber-bg); color: var(--color-amber-text); }
+/* 11/12: una tarjeta por caja con sus dos monedas (pesos y dólares por separado, nunca sumados). */
+.cobros-caja-grupo { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 12px; min-width: 0; }
+.cobros-caja-grupo > h4 { margin: 0; font-size: var(--fs-md, 1rem); }
+.cobros-caja-monedas { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.cobros-caja-monedas > .recibos-pago { margin: 0; }
+.cobros-totales-cajas { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; padding: 8px 12px; border-radius: 10px; background: var(--color-bg-soft, #f6f6f7); }
+.cobros-totales-cajas strong { font-variant-numeric: tabular-nums; }
 .recibos-bandeja-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .recibos-bandeja-head h3 { margin: 0; font-size: var(--fs-base); }
 .recibos-pagos { display: grid; gap: 10px; }

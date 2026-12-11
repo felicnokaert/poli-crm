@@ -444,7 +444,6 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
     {manualOpen && <>
     <section className="metric-grid sales-metric-grid">
       <article className="metric-card"><ReceiptText size={20}/><span>Ventas registradas{month ? ' (período elegido)' : ''}</span><strong>{filtered.length}</strong></article>
-      {links ? <article className="metric-card" title="Las que Contabilium todavía no tiene: son las únicas que cuentan aparte en Mis ventas"><CalendarCheck size={20}/><span>Todavía sin Contabilium</span><strong>{filtered.length - linkCount.vinculada}</strong></article> : null}
       <article className="metric-card"><Target size={20}/><span>Neto en pesos</span><strong>{money(net)}</strong></article>
       {COMISIONES_VISIBLES || COMISION_ESTIMADA_VISIBLE ? <article className="metric-card"><CheckCircle2 size={20}/><span>Comisión estimada</span><strong>{money(commission)}</strong></article> : null}
       <article className="metric-card" title={arsSinConvertir ? arsSinConvertir + ' venta(s) en pesos sin tipo de cambio de referencia: no se suman' : undefined}><Target size={20}/><span>Neto en dólares{arsSinConvertir ? ' (solo ventas en USD)' : ''}</span><strong>{moneyUsd(netUsd)}</strong></article>

@@ -12,16 +12,7 @@ export { esEcheq, formatoCheque, medioDePago, numeroCheque, tipoCheque } from '.
 // pestaña «Recibos» (cada recibo con su empresa, los comprobantes que cancela y su relación con el diario). «Enlaces de
 // carga» sale («el cliente no lo va a usar nunca»). Entrenamiento y Diagnóstico son solo de Felipe (COBROS_SOLO_DUENO):
 // no son permisos que se puedan dar en «Qué ve».
-export const COBROS_TABS = [
-  ["hoy", "Hoy"], ["bandeja", "Por revisar"], ["cobranzas", "Cobranzas"], ["recibos", "Recibos y diario"], ["cheques", "Cheques"], ["cajas", "Cajas"],
-  ["salidas", "Salidas de caja"], ["cierre", "Cierre de caja"], ["planilla", "Planilla de cajas"], ["terceros", "MAS TIN (incluye promo) y SERCOB"], ["cambio", "Diferencia de cambio"],
-  ["resumen", "Resumen"], ["conciliacion", "Conciliación"], ["cuentas", "Cuentas"], ["pagos", "Pagos"],
-];
-export const COBROS_SOLO_DUENO = [["entrenamiento", "Entrenamiento"], ["diagnostico", "Diagnóstico"]];
-/** Pestañas viejas que se juntaron en una nueva: quien veía cualquiera de ellas ve la nueva (salvo que se le saque a mano). */
-export const COBROS_LEGADO = { recibos: ["Recibos emitidos", "Historial de cobranzas", "Cruce con el diario"] };
-/** Pestañas viejas → la nueva (para lo guardado en el navegador: «poliplast-cobros-tab»). */
-export const COBROS_TAB_NUEVA = { historial: "recibos", diario: "recibos", enlaces: "hoy" };
+export { COBROS_TABS, COBROS_SOLO_DUENO, COBROS_LEGADO, COBROS_TAB_NUEVA } from './cobros-tab-list.mjs';
 
 export const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 export const DATE = /^\d{4}-\d{2}-\d{2}$/;

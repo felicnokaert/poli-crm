@@ -1,4 +1,4 @@
-import { COBROS_SOLO_DUENO, COBROS_TABS } from './cobros-logic.mjs';
+import { COBROS_SOLO_DUENO, COBROS_TABS } from './cobros-tab-list.mjs';
 // Pestañas REALES de cada pantalla (03/12, Felipe: «fijate que los módulos que sumás aparezcan en "Qué ve", porque a
 // veces no los veo»). Esta es la única lista: las pantallas dibujan sus pestañas desde acá y «Qué ve» (Equipo y cuentas
 // y Perfiles) arma sus casillas desde acá (SUBMODULES en poliplast-app-plan.mjs). test/que-ve-tabs.test.mjs falla si

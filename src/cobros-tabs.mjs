@@ -3,7 +3,7 @@
 // la nueva, salvo que un administrador le saque la nueva a mano. Entrenamiento y Diagnóstico solo los ve Felipe.
 import { accessAllows, childKey } from './team-access.mjs';
 import { getRoleChanges } from './poliplast-app-plan.mjs';
-import { COBROS_LEGADO, COBROS_TAB_NUEVA } from './cobros-logic.mjs';
+import { COBROS_LEGADO, COBROS_TAB_NUEVA } from './cobros-tab-list.mjs';
 
 export function cobrosTabPermitida(access, id, label) {
   if (!access) return true;

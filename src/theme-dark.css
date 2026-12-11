@@ -807,6 +807,8 @@
 :root[data-theme="dark"] .pago-aprobado { background: #26262a; }
 :root[data-theme="dark"] .pago-por-aprobar { background: #1c1c1f; }
 :root[data-theme="dark"] .recibos-lista li { background: #26262a; }
+:root[data-theme="dark"] .apply-changes { background: #26262a; }
+:root[data-theme="dark"] .apply-row { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1895,6 +1897,8 @@
   :root:not([data-theme="light"]) .pago-aprobado { background: #26262a; }
   :root:not([data-theme="light"]) .pago-por-aprobar { background: #1c1c1f; }
   :root:not([data-theme="light"]) .recibos-lista li { background: #26262a; }
+  :root:not([data-theme="light"]) .apply-changes { background: #26262a; }
+  :root:not([data-theme="light"]) .apply-row { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

@@ -7232,3 +7232,51 @@ button.mtf-chip { cursor: pointer; }
 .recibos-config label { display: grid; gap: 0.25rem; }
 .recibos-casillas { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
 .recibos-casillas li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+
+/* 11/12: «Aplicar cambios» con selección + confirmación (ApplyChanges.jsx; primero, precios de Shopify en Productos). */
+.apply-changes { margin: 12px 0 16px; padding: 14px 16px; border: 1px solid var(--color-border-soft); border-radius: var(--radius-md); background: var(--color-panel-bg); }
+.apply-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px 16px; }
+.apply-head h3 { margin: 0 0 4px; font-size: var(--fs-md, 16px); }
+.apply-head p { margin: 0; }
+.apply-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.apply-all { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; }
+.apply-all input, .apply-check input { width: 20px; height: 20px; accent-color: var(--brand-red); }
+.apply-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
+.apply-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--color-border-soft); border-radius: var(--radius-md); background: var(--color-input-bg); min-width: 0; }
+.apply-row.is-locked { opacity: .78; }
+.apply-check { display: grid; place-items: center; min-width: 44px; min-height: 44px; margin: -8px -4px -8px -10px; cursor: pointer; }
+.apply-body { min-width: 0; flex: 1; }
+.apply-body p { margin: 0; overflow-wrap: anywhere; }
+.apply-meta { margin-top: 2px !important; }
+.apply-prices { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px !important; }
+.apply-reason { margin-top: 4px !important; color: var(--brand-red); }
+.apply-result { align-items: flex-start; margin-top: 10px; }
+.apply-result.has-errors { background: var(--color-amber-bg); color: var(--color-amber-text); }
+.apply-failed { margin: 6px 0 0; padding-left: 18px; }
+.apply-log { margin-top: 12px; }
+.apply-log summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: var(--fs-sm); font-weight: 700; }
+.apply-log-list { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.apply-confirm-list { max-height: 50vh; overflow: auto; }
+@media (max-width: 760px) {
+  .apply-changes { padding: 12px; }
+  .apply-actions { width: 100%; }
+  .apply-actions .primary { flex: 1; min-height: 44px; }
+  .apply-confirm .modal-actions { flex-wrap: wrap; }
+  .apply-confirm .modal-actions button { flex: 1; min-height: 44px; }
+}
+
+/* 11/12: Productos → Comparativa de SKU (src/SkuComparison.jsx) y bloque Contabilium de la ficha. */
+.skc-table td { vertical-align: top; }
+.skc-main { min-width: 240px; max-width: 420px; }
+.skc-sku { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.skc-sub, .skc-note { display: block; margin-top: 2px; }
+.skc-note { color: var(--color-danger-text); }
+.skc-yes { color: var(--color-success); font-weight: 700; }
+.skc-no { color: var(--color-text-gray); }
+.ph-cb { margin: 8px 0; }
+.ph-cb p { margin: 2px 0; }
+@media (max-width: 640px) {
+  .skc-main { min-width: 0; max-width: none; }
+  .skc-table td[data-label="Cotizador"], .skc-table td[data-label="ML"], .skc-table td[data-label="Shopify"], .skc-table td[data-label="Contabilium"] { flex: 0 0 auto; }
+  .skc-table td[data-label="Empresas"], .skc-table td[data-label="Stock"], .skc-table td[data-label="Vendidas 30 / 90 d"] { flex: 1 1 100%; }
+}

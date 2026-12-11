@@ -5,9 +5,10 @@
 // Facturas 0003: todas las facturas del punto de venta 0003 con su vendedor; si no salió de un pedido, se asigna a mano.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CATALOGO, DESTINOS, ESTADOS, VENDEDORES, agregarSistema, armarRenglones, catalogoDeVentas, contactoSugerido, diferencias, equivalencias, faltantes, filaPedido, formDesdePedido, mensajeDevolucion, ponerTambores, sugeridos, textoPedido, totalKg, validarPedido, vendedorDe, vendedorPorMail } from "./mastin-pedidos.mjs";
-import { asignarVendedor, buscarClientes, cancelarPedido, guardarPedido, loadFacturas0003, loadPedidos, loadRenglones, loadVendedoresCliente, loadVentas0003, pedirDevolucion, reenviarPedido } from "./mastin-pedidos-data.js";
+import { asignarVendedor, buscarClientes, cancelarPedido, guardarPedido, loadFacturasTablero, loadPedidos, loadRenglones, loadVendedoresCliente, loadVentas0003, pedirDevolucion, reenviarPedido } from "./mastin-pedidos-data.js";
 import { addToMemory, loadExpresos, loadMemory } from "./contact-memory-data.js";
 import MastinProductos from "./MastinProductos.jsx";
+import { FILTROS, filasFacturas, filtrarFacturas, porMes, resumenFacturas } from "./mastin-facturas-view.mjs";
 
 const fmtKg = (n) => `${Number(n || 0).toLocaleString("es-AR")} kg`;
 const fechaCorta = (iso) => { const d = String(iso || "").slice(0, 10); return d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : ""; };
@@ -321,44 +322,89 @@ export function MastinPedidos({ supabase, email = "", clients = [], esAdmin = fa
 const NOMBRE_CONTABILIUM = { 18003: "Nicolás (administración)", 27102: "Nahuel" };
 const quienFacturo = (id) => vendedorDe(id)?.nombre || NOMBRE_CONTABILIUM[id] || (id && id !== "0" ? `Vendedor ${id}` : "Sin vendedor");
 
-export function MastinFacturas({ supabase }) {
+const kgCorto = (n) => (n == null ? "" : fmtKg(n));
+const POR_PAGINA = 25;
+
+function ChipEstado({ ok, parcial = false, children }) {
+  return <span className={`mtf-chip ${ok ? "ok" : parcial ? "parcial" : "falta"}`}>{ok ? "✓ " : ""}{children}</span>;
+}
+
+function FilaFactura({ f, onAsignar }) {
+  const [cambiar, setCambiar] = useState(false);
+  const mostrarSelect = !f.anulada && (!f.vendedorId || cambiar);
+  return (
+    <li className={`mtf-fila${f.completa ? " completa" : ""}${f.anulada ? " anulada" : ""}`}>
+      <div className="mtf-fila-head">
+        <strong>{f.cliente}</strong>
+        <span className="muted small">{[f.numero, fechaCorta(f.fecha), kgCorto(f.kg)].filter(Boolean).join(" · ")}</span>
+      </div>
+      {f.anulada ? <p className="muted small">Anulada con una nota de crédito: no lleva remito ni LP.</p> : (
+        <div className="mtf-chips">
+          {f.vendedorId
+            ? <button type="button" className="mtf-chip ok" onClick={() => setCambiar((x) => !x)} aria-expanded={cambiar} title="Cambiar quién la vendió">✓ {quienFacturo(f.vendedorId)}</button>
+            : <ChipEstado ok={false}>Falta vendedor</ChipEstado>}
+          <ChipEstado ok={f.remito === "hecho"} parcial={f.remito === "parcial"}>{f.remito === "hecho" ? (f.remitoNumeros.length ? `Remito ${f.remitoNumeros.map((n) => n.slice(-4)).join(", ")}` : "Remito a mano") : f.remito === "parcial" ? "Remito parcial" : "Falta remito"}</ChipEstado>
+          <ChipEstado ok={f.lp === "hecha"}>{f.lp === "hecha" ? (f.lpNumero ? `LP ${f.lpNumero.slice(-4)}` : "LP a mano") : "Falta LP"}</ChipEstado>
+        </div>
+      )}
+      {mostrarSelect && (
+        <select aria-label={`Vendedor de ${f.numero}`} value={f.vendedorId} onChange={(e) => { onAsignar(f, e.target.value); setCambiar(false); }}>
+          <option value="">¿Quién la vendió?</option>
+          {VENDEDORES.map((v) => <option key={v.id} value={v.id}>{v.nombre}</option>)}
+        </select>
+      )}
+    </li>
+  );
+}
+
+// 11/12 (Felipe: «una vista mejor, sin esa lista eterna»): arriba cuántas faltan de cada cosa; abajo, por mes, lo que
+// falta hacer (lo más viejo primero) y lo completo aparte. Toca una tarjeta para filtrar.
+export function MastinFacturas({ supabase, docs = {} }) {
   const [data, setData] = useState(null);
-  const [soloSin, setSoloSin] = useState(true);
+  const [filtro, setFiltro] = useState("pendientes");
+  const [texto, setTexto] = useState("");
+  const [cuantas, setCuantas] = useState(POR_PAGINA);
   const [msg, setMsg] = useState("");
   const cargar = useCallback(async () => {
-    try { setData(await loadFacturas0003(supabase)); } catch (failure) { setData({ facturas: [], asignados: new Map() }); setMsg(failure.message); }
+    try { setData(await loadFacturasTablero(supabase)); } catch (failure) { setData({ facturas: [], asignados: new Map(), pedidos: [], remitos: [], anuladas: new Set() }); setMsg(failure.message); }
   }, [supabase]);
   useEffect(() => { cargar(); }, [cargar]);
+  useEffect(() => { setCuantas(POR_PAGINA); }, [filtro, texto]);
   const asignar = async (f, vendedor) => {
     if (!vendedor) return;
     try { await asignarVendedor(supabase, { comprobanteId: f.id, vendedor }); setMsg(`${f.numero}: venta de ${vendedorDe(vendedor)?.nombre}.`); cargar(); } catch (failure) { setMsg(faltaTabla(failure) ? "Falta actualizar la base." : failure.message); }
   };
+  const filas = useMemo(() => (data ? filasFacturas({ ...data, docs }) : []), [data, docs]);
+  const resumen = useMemo(() => resumenFacturas(filas), [filas]);
+  const ver = useMemo(() => filtrarFacturas(filas, { filtro, texto }), [filas, filtro, texto]);
   if (!data) return <p className="muted">Cargando…</p>;
-  const filas = data.facturas.map((f) => ({ ...f, asignado: data.asignados.get(f.id) || null, esVendedor: Boolean(vendedorDe(f.vendedor)) }));
-  const sin = filas.filter((f) => !f.esVendedor);
-  const ver = soloSin ? sin : filas;
+  const visibles = ver.slice(0, cuantas);
+  const tarjetas = [["pendientes", "Para hacer", resumen.pendientes], ["vendedor", "Sin vendedor", resumen.vendedor], ["remito", "Sin remito", resumen.remito], ["lp", "Sin LP", resumen.lp]];
   return (
-    <div className="mtp">
-      <p className="muted small">Facturas del punto de venta 0003 (Poliocho) de los últimos 45 días. Contabilium las deja a nombre de quien factura (Nicolás): acá se dice quién hizo la venta, y así figura en Ventas y comisiones. Las que salen de un pedido de la app se asignan solas.</p>
-      <label className="mtp-check"><input type="checkbox" checked={soloSin} onChange={(e) => setSoloSin(e.target.checked)} /> Solo las que no tienen vendedor ({sin.length} de {filas.length})</label>
+    <div className="mtp mtf">
+      <p className="muted small">Facturas del punto de venta 0003 de los últimos 45 días: a quién se le asigna la venta y si ya tienen remito y LP. Lo que falta hacer, del más viejo al más nuevo.</p>
+      <div className="mtf-resumen" role="group" aria-label="Resumen de facturas 0003">
+        {tarjetas.map(([id, label, n]) => (
+          <button key={id} type="button" className={`mtf-tarjeta${filtro === id ? " selected" : ""}${n ? "" : " cero"}`} aria-pressed={filtro === id} onClick={() => setFiltro(id)}>
+            <strong>{n}</strong><span>{label}</span>
+          </button>
+        ))}
+      </div>
+      <div className="mtf-barra">
+        <input type="search" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar cliente o número" aria-label="Buscar cliente o número de factura" />
+        <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Qué facturas ver">
+          {FILTROS.map(([id, label]) => <option key={id} value={id}>{label}{id === "completas" ? ` (${resumen.completas})` : id === "todas" ? ` (${filas.length})` : ""}</option>)}
+        </select>
+      </div>
       {msg && <p className="muted" role="status">{msg}</p>}
-      {ver.length ? (
-        <ul className="mtp-lista">
-          {ver.map((f) => (
-            <li key={f.id} className="mtp-card">
-              <div className="mtp-card-head"><strong>{f.numero} · {f.cliente}</strong><span className="muted small">{fechaCorta(f.fecha)}</span></div>
-              <div className="mtp-asignar">
-                <span className="small">{f.esVendedor ? `Venta de ${quienFacturo(f.vendedor)}${f.asignado?.origen === "mastin-pedido" ? " (del pedido)" : f.asignado ? " (asignada)" : ""}` : `En Contabilium: ${quienFacturo(f.vendedor)}`}</span>
-                <select aria-label={`Vendedor de ${f.numero}`} value={f.esVendedor ? f.vendedor : ""} onChange={(e) => asignar(f, e.target.value)}>
-                  <option value="">¿Quién la vendió?</option>
-                  {VENDEDORES.map((v) => <option key={v.id} value={v.id}>{v.nombre}</option>)}
-                </select>
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="muted">{soloSin ? "Todas las facturas 0003 tienen vendedor." : "No hay facturas 0003 en estos días."}</p>}
+      {visibles.length ? porMes(visibles).map((g) => (
+        <section key={g.clave} className="mtf-mes" aria-label={g.titulo}>
+          <h4>{g.titulo} <span className="muted small">· {g.filas.length}</span></h4>
+          <ul className="mtf-lista">{g.filas.map((f) => <FilaFactura key={f.id} f={f} onAsignar={asignar} />)}</ul>
+        </section>
+      )) : <p className="muted">{texto ? "No hay facturas con esa búsqueda." : filtro === "pendientes" ? "No falta nada: todas las facturas 0003 tienen vendedor, remito y LP." : "No hay facturas en esta vista."}</p>}
+      {ver.length > cuantas && <button type="button" className="secondary" onClick={() => setCuantas((n) => n + POR_PAGINA)}>Ver {Math.min(POR_PAGINA, ver.length - cuantas)} más (de {ver.length - cuantas})</button>}
+      {filtro === "pendientes" && resumen.completas > 0 && <p className="muted small">{resumen.completas} completas (vendedor, remito y LP). <button type="button" className="danger-link" onClick={() => setFiltro("completas")}>Verlas</button></p>}
     </div>
   );
 }
-

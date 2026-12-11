@@ -64,7 +64,7 @@ export default function Mastin({ supabase = null, email = "", esAdmin = false, a
       {tab === "facturas" && (
         <>
           <Suspense fallback={null}><LinkMastin esAdmin={esAdmin} quien="nicolas" /></Suspense>
-          <MastinFacturas supabase={supabase} />
+          <MastinFacturas supabase={supabase} docs={config.docs} />
         </>
       )}
       {tab === "remitos" && <Suspense fallback={cargando}><MastinRemitos supabase={supabase} esAdmin={esAdmin} docs={config.docs} onDocs={setDocs} /></Suspense>}

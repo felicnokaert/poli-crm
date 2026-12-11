@@ -2,10 +2,12 @@
 // proveedores por la CANTIDAD de compras (fidelización), sus condiciones y si nos conviene; comparar; buscar nuevos»).
 // La lógica está en src/suppliers.mjs; la lectura y el guardado en src/supplier-store.js. Nada contacta a un proveedor.
 import { useEffect, useMemo, useState } from "react";
-import { Copy, Download, ExternalLink, MapPin, Plus, Search, Sparkles, Star, X } from "lucide-react";
+import { Copy, ExternalLink, MapPin, Plus, Search, Sparkles, Star, X } from "lucide-react";
 import { Pager, usePaged } from "./Pager.jsx";
 import { ESTADOS, PERIODS, supplierScore, currencyLabel, compareSuppliers, conditionsText, filterSuppliers, hasConditions, poliSearchPrompt, prospectFromResult, rankSuppliers, supplierSearchLinks, supplierSearchTerms, supplierVerdict } from "./suppliers.mjs";
-import { cachedDirectory, fetchDirectory, loadSupplierBook, saveSupplierProfile } from "./supplier-store.js";
+import { payTermsFields } from "./supplier-pay-terms.mjs";
+import { cachedDirectory, fetchDirectory, loadSupplierBook, mirroredDirectory, rememberDirectory, saveSupplierProfile } from "./supplier-store.js";
+import ContabiliumTraerTodo from "./ContabiliumTraerTodo.jsx";
 import { supplierKey } from "./purchase-match.mjs";
 import { listSupplierCodes } from "./purchase-store.js";
 import { ClientMemory } from "./ClientMemory.jsx";
@@ -17,6 +19,8 @@ const day = (iso) => (iso ? `${String(iso).slice(8, 10)}/${String(iso).slice(5, 
 const money = (value, currency) => (currency === "ARS" ? `$ ${Math.round(Number(value) || 0).toLocaleString("es-AR")}` : `USD ${(Number(value) || 0).toLocaleString("es-AR", { maximumFractionDigits: 2 })}`);
 const totalsText = (totals = {}) => ["USD", "ARS"].filter((currency) => totals[currency] > 0).map((currency) => money(totals[currency], currency)).join(" + ") || "—";
 const estadoLabel = (id) => ESTADOS.find(([key]) => key === id)?.[1] || id;
+// 11/12 (Felipe: «el desplegable decía Proveedores y parecía el título»): rótulo visible y opciones claras.
+export const SHOW_OPTIONS = [["", "Todos"], ["activo", "Solo proveedores"], ["prospecto", "Solo prospectos"], ["descartado", "Descartados"]];
 const LOYALTY_TONE = { clave: "is-ok", frecuente: "is-ok", ocasional: "", esporadico: "is-bajo", nuevo: "is-bajo" };
 
 /** Libreta de proveedores (se recarga cuando cambian las órdenes). */
@@ -39,8 +43,10 @@ export function useSupplierBook(supabase, orders) {
     return () => { alive = false; };
   }, []);
   const loadDirectory = async () => { const saved = await fetchDirectory(supabase); setDirectory(saved); await reload(saved); return saved; };
+  // 11/12: después de «Traer todo de Contabilium», la lista guardada en la base (sin volver a llamar a Contabilium).
+  const refreshFromBase = async () => { const saved = await mirroredDirectory(supabase); if (saved) { rememberDirectory(saved); setDirectory(saved); } await reload(saved || directory); };
   const save = async (fields) => { const row = await saveSupplierProfile(supabase, fields); await reload(); return row; };
-  return { ...state, directory, dollar, reload, loadDirectory, save };
+  return { ...state, directory, dollar, reload, loadDirectory, refreshFromBase, save };
 }
 
 // --- Proveedores ---
@@ -53,8 +59,6 @@ export function SupplierList({ data, supabase = null, who = "" }) {
   const [empresa, setEmpresa] = useState("");
   const [openKey, setOpenKey] = useState("");
   const [adding, setAdding] = useState(false);
-  const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
   const ranked = useMemo(() => rankSuppliers(data.book, { dollar: data.dollar, months }), [data.book, data.dollar, months]);
   const list = useMemo(() => filterSuppliers(ranked, { text, estado, withConditions: conditions, empresa }), [ranked, text, estado, conditions, empresa]);
   const paged = usePaged(list, 20, `${text}|${estado}|${conditions}|${months}|${empresa}`);
@@ -68,15 +72,6 @@ export function SupplierList({ data, supabase = null, who = "" }) {
   const directory = data.directoryUsed || data.directory;
   const periodName = PERIODS.find(([value]) => value === months)?.[1].toLowerCase() || "12 meses";
   const position = new Map(ranked.filter((supplier) => supplier.period.orders).map((supplier, index) => [supplier.key, index + 1]));
-  const getDirectory = async () => {
-    setBusy(true); setMessage("");
-    try {
-      const saved = await data.loadDirectory();
-      setEstado("activo"); setConditions("");
-      setMessage(`Se trajeron ${saved.rows.length} proveedores de Contabilium (CUIT, contacto y empresa): ya están en la lista${saved.errors.length ? `. No respondió: ${saved.errors.join("; ")}` : ""}.`);
-    } catch (failure) { setMessage(`No se pudo traer la lista de Contabilium: ${failure.message || failure}`); }
-    setBusy(false);
-  };
 
   return (
     <section className="panel suppliers">
@@ -84,9 +79,9 @@ export function SupplierList({ data, supabase = null, who = "" }) {
         <div><h2>Proveedores</h2><p className="muted small">Ordenados por <b>cantidad de compras</b> del período que elijas (fidelización) y después por monto. Pesos y dólares se muestran por separado. Las compras salen de las órdenes de compra (sin borradores ni prácticas); las condiciones (forma y plazo de pago, mínimo, flete) las carga Compras en cada ficha. También están todos los proveedores de Contabilium de las 4 empresas{directory?.rows?.length ? ` (${directory.rows.length}, traídos el ${new Date(directory.at).toLocaleDateString("es-AR")})` : ""}: filtrá por empresa.</p></div>
         <span className="purchase-actions">
           <button type="button" className="primary" onClick={() => setAdding((value) => !value)}><Plus size={16} /> Agregar proveedor</button>
-          <button type="button" className="secondary" disabled={busy} onClick={getDirectory}><Download size={16} /> {busy ? "Trayendo…" : "Traer CUIT y contacto de Contabilium"}</button>
         </span>
       </div>
+      <ContabiliumTraerTodo compact onDone={() => data.refreshFromBase?.()} />
       {!data.profilesReady && <p className="form-notice">Falta aplicar la migración de proveedores: la lista se arma con las órdenes de compra, pero todavía no se pueden guardar condiciones ni prospectos.</p>}
       {adding && <SupplierForm initial={{ estado: "activo", origen: "manual" }} isNew existingKeys={new Set(data.book.map((supplier) => supplier.key))} disabled={!data.profilesReady} onCancel={() => setAdding(false)} onSave={async (fields) => { await data.save(fields); setAdding(false); setOpenKey(supplierKey(fields.name)); setEstado(fields.estado || ""); }} />}
       <div className="metric-grid suppliers-counts">
@@ -97,13 +92,13 @@ export function SupplierList({ data, supabase = null, who = "" }) {
       </div>
       <div className="billing-filters">
         <label className="search"><Search size={15} /><input value={text} onChange={(event) => setText(event.target.value)} placeholder="Proveedor, CUIT, producto o rubro" aria-label="Buscar proveedor" /></label>
-        <select value={estado} onChange={(event) => setEstado(event.target.value)} aria-label="Estado"><option value="">Todos</option>{ESTADOS.map(([id, label]) => <option key={id} value={id}>{label}s</option>)}</select>
+        <label className="supplier-filter-label">Mostrar<select value={estado} onChange={(event) => setEstado(event.target.value)}>{SHOW_OPTIONS.map(([id, label]) => <option key={id || "todos"} value={id}>{label}</option>)}</select></label>
         <select value={months} onChange={(event) => setMonths(Number(event.target.value))} aria-label="Período">{PERIODS.map(([value, label]) => <option key={value} value={value}>{value ? `Últimos ${label}` : "Todo el historial"}</option>)}</select>
         <select value={empresa} onChange={(event) => setEmpresa(event.target.value)} aria-label="Empresa"><option value="">Todas las empresas</option>{COMPANIES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}<option value="sin">Sin empresa (solo en la app)</option></select>
         <select value={conditions} onChange={(event) => setConditions(event.target.value)} aria-label="Condiciones"><option value="">Con y sin condiciones</option><option value="con">Con condiciones</option><option value="sin">Sin condiciones</option></select>
       </div>
       {data.error ? <p className="form-notice">No se pudo leer: {data.error}</p> : data.loading ? <p className="muted">Armando la lista…</p> : list.length === 0 ? (
-        <p className="muted">{data.book.length ? "Nadie con ese filtro." : "Todavía no hay proveedores: tocá «Traer CUIT y contacto de Contabilium» (trae todos los de las 4 empresas), cargá órdenes de compra o «Agregar proveedor»."}</p>
+        <p className="muted">{data.book.length ? "Nadie con ese filtro." : "Todavía no hay proveedores: tocá «Traer todo de Contabilium» (trae los proveedores de las 4 empresas), cargá órdenes de compra o «Agregar proveedor»."}</p>
       ) : (
         <ul className="purchase-list">
           {paged.rows.map((supplier) => {
@@ -131,7 +126,6 @@ export function SupplierList({ data, supabase = null, who = "" }) {
         </ul>
       )}
       {list.length > 20 && <Pager paged={paged} label="proveedores" />}
-      {message && <p className="form-notice">{message}</p>}
     </section>
   );
 }
@@ -184,6 +178,7 @@ function SupplierCard({ supplier, data, supabase = null, who = "" }) {
           {(supplier.telefono || supplier.email || profile.contacto || profile.web) && <p className="small"><b>Contacto:</b> {[profile.contacto, supplier.telefono, supplier.email, profile.web].filter(Boolean).join(" · ")}</p>}
           {profile.notas && <p className="small supplier-notes">{profile.notas}</p>}
           <span className="purchase-actions"><button type="button" className="secondary" onClick={() => setEditing(true)} disabled={!data.profilesReady} title={data.profilesReady ? "" : "Falta aplicar la migración de proveedores"}>Editar ficha y condiciones</button></span>
+          <PayTermsBox supplier={supplier} data={data} onCorrect={() => setEditing(true)} />
         </>
       )}
       <h4>Productos que le compramos</h4>
@@ -214,6 +209,45 @@ function SupplierCard({ supplier, data, supabase = null, who = "" }) {
           <ClientMemory supabase={supabase} cuit={supplier.cuit || ""} name={supplier.name} entityKind="proveedor" who={who} />
         </details>
       )}
+    </div>
+  );
+}
+
+/**
+ * 11/12: «Cómo le pagamos», detectado con lo que hay (Contabilium, pagos de la app y facturas leídas). Solo propone:
+ * «Confirmar» guarda forma y plazo en la ficha; «Corregir» abre la ficha. Si la ficha ya dice otra cosa, no se pisa.
+ */
+export function PayTermsBox({ supplier, data, onCorrect }) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const guess = supplier.payTerms;
+  const status = supplier.payTermsStatus;
+  if (!guess) return <p className="muted small supplier-payterms-empty">Cómo le pagamos: todavía no hay datos para detectarlo (aparece cuando haya pagos cargados en la app, facturas leídas con sus condiciones o comprobantes de Contabilium).</p>;
+  const loaded = conditionsText({ pago_forma: supplier.profile?.pago_forma, pago_dias: supplier.profile?.pago_dias }).replace(/^Pago: /, "");
+  const confirm = async () => {
+    setSaving(true); setError("");
+    try { await data.save({ supplier_key: supplier.key, name: supplier.name, ...payTermsFields(guess) }); }
+    catch (failure) { setError(failure.message || String(failure)); }
+    setSaving(false);
+  };
+  return (
+    <div className={`supplier-payterms is-${status}`}>
+      <strong>Cómo le pagamos (detectado): {guess.text || "sin forma clara"}</strong>
+      <p className="small">
+        {guess.formaLabel ? <>Lo más frecuente: <b>{guess.formaLabel}</b> ({guess.formCount} de {guess.formsWithData}){guess.others.length ? <span className="muted"> · también {guess.others.join(", ")}</span> : null}. </> : null}
+        {guess.dias != null ? <>Plazo promedio: <b>{guess.dias === 0 ? "contado" : `${guess.dias} días`}</b> ({guess.daysSamples} dato{guess.daysSamples === 1 ? "" : "s"}). </> : "Sin datos de plazo. "}
+        <span className="muted">Sale de: {guess.origin.join(", ")}.</span>
+      </p>
+      {guess.texts.length > 0 && <p className="small muted">Leído: {guess.texts.map((text) => `«${text}»`).join(" · ")}</p>}
+      {status === "coincide" && <p className="small">Coincide con lo cargado en la ficha ({loaded}).</p>}
+      {status === "difiere" && <p className="small"><b>Ojo:</b> En la ficha dice «{loaded}» y los datos muestran otra cosa. No se cambió nada: elegí cuál vale.</p>}
+      {status !== "coincide" && (
+        <span className="purchase-actions">
+          <button type="button" className="primary" disabled={saving || !data.profilesReady} onClick={confirm}>{saving ? "Guardando…" : status === "difiere" ? "Usar lo detectado" : "Confirmar"}</button>
+          <button type="button" className="secondary" disabled={!data.profilesReady} onClick={onCorrect}>{status === "difiere" ? "Corregir a mano" : "Corregir"}</button>
+        </span>
+      )}
+      {error && <p className="form-notice small">{error}</p>}
     </div>
   );
 }

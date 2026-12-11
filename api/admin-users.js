@@ -16,7 +16,7 @@ import { examAdmin, examCron } from '../lib/ai-exam.mjs';
 import { cleanupWorkspaces } from '../lib/workspace-cleanup-admin.mjs';
 import { technicalAdmin } from '../lib/technical-admin.mjs';
 import { listClientErrors, logClientError } from '../lib/error-log.mjs';
-import { mercadoLibreAccountCron, mercadoLibreAdmin, mercadoLibreAdsCron, mercadoLibreCron, mercadoLibreMarketCron, mercadoLibreClipsCron, mercadoLibreSalesCron } from '../lib/mercadolibre.mjs';
+import { mercadoLibreAccountCron, mercadoLibreAdmin, mercadoLibreAdsCron, mercadoLibreCron, mercadoLibreMarketCron, mercadoLibreClipsCron, mercadoLibreFixCron, mercadoLibreSalesCron } from '../lib/mercadolibre.mjs';
 import { agentsAdmin, tesoreroCron } from '../lib/agents.mjs';
 import { MESA_CRONS, mesaChicaAdmin } from '../lib/mesa-chica.mjs';
 import { runIntegrationCron } from '../lib/integration-crons.mjs';
@@ -88,6 +88,8 @@ const CRONS = {
   'ml-reclamos': mlReclamosCron,
   // 02/12: quejas que llegan por mensajes de post-venta (sin reclamo de ML)
   'ml-reclamos-mensajes': mlMensajesCron,
+  // 10/12: arreglos nocturnos de publicaciones (descripciones y fotos desde el mismo SKU), apagados hasta que un administrador los prenda.
+  'mercadolibre-arreglos': mercadoLibreFixCron,
   'mercadolibre-clips-1': mercadoLibreClipsCron,
   'mercadolibre-clips-2': mercadoLibreClipsCron,
   'mercadolibre-clips-3': mercadoLibreClipsCron,

@@ -37,6 +37,7 @@ export const INTEGRATIONS = [
   // 6/12: es una PRUEBA de rutas que se corre a mano (Datos → Contabilium), no tiene reloj: no avisa por días sin correr.
   { key: 'integration:contabilium-cuentas', name: 'Contabilium: prueba de cuentas corrientes (a mano)', when: 'a mano', staleHours: 24 * 365 },
   { key: 'integration:contabilium-costos-1', name: 'Contabilium: costos de productos', when: '04:30', staleHours: 30 },
+  { key: 'integration:mercadolibre-arreglos', name: 'Mercado Libre: arreglos nocturnos (descripciones y fotos, si están prendidos)', when: '02:40', staleHours: 30 },
   { key: 'integration:mercadolibre-clips-1', name: 'Mercado Libre: clips (revisión de madrugada)', when: '00:05', staleHours: 30 },
   { key: 'integration:gmail-envios', name: 'Gmail: envíos automáticos aprobados (lun a vie)', when: '09:40', staleHours: 80 },
   { key: 'integration:trello-plan', name: 'Trello: plan del día (días hábiles)', when: '08:55', staleHours: 100 },

@@ -1,6 +1,6 @@
 // Arreglar en tanda (28/11): descripciones y fotos que faltan, copiadas de otra publicación nuestra con el mismo SKU.
 // Solo administradores. Nada se aplica solo: se elige y se confirma. Ver lib/ml-fix.mjs.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Wand2 } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
@@ -13,12 +13,22 @@ export function MlFixPanel({ session, nickname = {} }) {
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
   const [kind, setKind] = useState("descriptions");
+  const [auto, setAuto] = useState(null);
 
   async function call(body) {
     const response = await adminFetch({ action: "mercadolibre", ...body }, session?.access_token);
     const json = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(json.error || `HTTP ${response.status}`);
     return json;
+  }
+
+  useEffect(() => {
+    call({ op: "fix-auto-status" }).then((json) => setAuto(json.config)).catch(() => setAuto(null));
+  }, []);
+
+  async function toggleAuto(enabled) {
+    if (enabled && !window.confirm(`Cada noche (02:40) se van a copiar hasta ${auto?.perNight || 10} descripciones y ${auto?.perNight || 10} fotos en Mercado Libre, solo desde otra publicación nuestra con el mismo SKU. ¿Lo prendemos?`)) return;
+    try { setAuto((await call({ op: "fix-auto-set", enabled, perNight: auto?.perNight })).config); } catch (error) { setMessage(error.message); }
   }
 
   async function load() {
@@ -50,6 +60,14 @@ export function MlFixPanel({ session, nickname = {} }) {
         <div><span className="eyebrow">Solo administradores</span><h2><Wand2 size={16} /> Arreglar en tanda</h2></div>
         <button type="button" className="secondary" disabled={Boolean(busy)} onClick={load}>{busy || (plan ? "Volver a buscar" : "Buscar qué se puede arreglar")}</button>
       </div>
+      {auto && (
+        <div className="ml-toolbar">
+          <label className="small"><input type="checkbox" checked={auto.enabled} onChange={(event) => toggleAuto(event.target.checked)} /> Arreglar solo cada noche (hasta {auto.perNight} descripciones y {auto.perNight} fotos)</label>
+          <span className="muted small">{auto.lastRun
+            ? `Última noche: ${new Date(auto.lastRun.at).toLocaleDateString("es-AR")} · ${auto.lastRun.descriptions} descripciones y ${auto.lastRun.photos} fotos${auto.lastRun.denied ? " · Mercado Libre no dejó escribir" : ""}${auto.lastRun.failed?.length ? ` · ${auto.lastRun.failed.length} con problema` : ""}`
+            : auto.enabled ? "Todavía no corrió." : "Apagado."}</span>
+        </div>
+      )}
       <p className="muted small">Copia la descripción o las fotos de OTRA publicación nuestra con el mismo SKU (la que más vendió). No inventa textos; saca links, mails y teléfonos. Las publicaciones con variantes no se tocan en fotos.</p>
       {plan && (
         <>

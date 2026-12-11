@@ -160,11 +160,17 @@ test('tableros de Producción y Sistemas: dosificado, kits, carrozados pendiente
   assert.match(CARROZADOS_PENDIENTE, /NO está descripto/);
   const integ = integrationsSection([
     { key: 'integration:shopify', ok: true, last_run_at: '2026-12-07T10:00:00Z', detail: {} },
-    { key: 'integration:mercadolibre', ok: false, last_run_at: '2026-12-07T10:00:00Z', detail: { problems: ['token vencido'] } },
+    { key: 'integration:mercadolibre-1', ok: false, last_run_at: '2026-12-07T10:00:00Z', detail: { problems: ['token vencido'] } },
     { key: 'integration:contabilium', ok: true, last_run_at: '2026-12-01T10:00:00Z', detail: {} },
+    // 11/12: dadas de baja o manuales no cuentan.
+    { key: 'integration:entrenamiento-7', ok: true, last_run_at: '2026-11-01T10:00:00Z', detail: {} },
+    { key: 'integration:mercadolibre-clips-9', ok: true, last_run_at: '2026-11-01T10:00:00Z', detail: {} },
+    { key: 'integration:mesa-chica-administracion', ok: true, last_run_at: '2026-11-01T10:00:00Z', detail: {} },
+    { key: 'integration:mercadolibre', ok: false, last_run_at: '2026-10-29T10:00:00Z', detail: {} },
   ], { now: NOW });
-  assert.match(integ, /Con problema: 2/);
-  assert.match(integ, /mercadolibre: falló \(token vencido\)/);
+  assert.match(integ, /Revisadas: 3\. Con problema: 2/);
+  assert.match(integ, /mercadolibre-1: falló \(token vencido\)/);
+  assert.ok(!integ.includes('entrenamiento-7'));
 });
 
 // --- Preguntas de Felipe y cómo se comunican ---

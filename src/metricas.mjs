@@ -11,6 +11,7 @@ import { presupuestoConversion, quotesFromStore } from './quote-conversion.mjs';
 import { contabiliumByCode } from './stock-model.mjs';
 import { detectIntent } from './assistant-answer.mjs';
 import { PROSPECT_FAMILIES } from './prospect-model.mjs';
+import { integrationRowProblem, liveIntegrationRows } from './integrations-status.mjs';
 
 export const METRICAS_KEY = 'metricas-negocio';
 export const PUBLICOS_KEY = 'publicos-objetivo';
@@ -380,9 +381,10 @@ function coachValues(d, today) {
 
 function sistemasValues(d, now) {
   if (!d.integraciones) return { crons_ok: missing('no se pudieron leer las conexiones'), crons_viejos: missing('no se pudieron leer las conexiones') };
-  const rows = d.integraciones;
-  const ok = rows.filter((row) => row.ok).length;
-  const old = rows.filter((row) => !row.last_run_at || now - Date.parse(row.last_run_at) > 26 * 3600000).length;
+  // 11/12: sin las tareas dadas de baja ni las que se corren a mano (src/integrations-status.mjs).
+  const rows = liveIntegrationRows(d.integraciones);
+  const ok = rows.filter((row) => !integrationRowProblem(row, now)).length;
+  const old = rows.filter((row) => /26 h|nunca/.test(integrationRowProblem(row, now))).length;
   return { crons_ok: v(pctOf(ok, rows.length), `${ok} de ${rows.length} terminaron bien`, 'Conexiones', 'última corrida'), crons_viejos: v(old, `${old} sin correr hace 26 h`, 'Conexiones', 'hoy') };
 }
 

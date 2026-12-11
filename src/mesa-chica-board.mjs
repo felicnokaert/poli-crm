@@ -5,6 +5,7 @@ import { compNetUsd } from './gerencia-vendedores.mjs';
 import { NO_COMERCIALES } from './commissions.mjs';
 import { clientBalances } from './client-balances.mjs';
 import { AGENT_BY_ID } from './agent-desk.mjs';
+import { integrationRowProblem, liveIntegrationRows } from './integrations-status.mjs';
 
 const DAY = 86400000;
 const day = (value) => String(value || '').slice(0, 10);
@@ -215,11 +216,12 @@ export const carrozadosSection = () => section('Carrozados (Imperpur)', [CARROZA
 
 /** Actualizaciones automáticas (crm_system_status integration:*): las que fallaron, se cortaron o no corren hace 26 h. */
 export function integrationsSection(rows = [], { now = Date.now() } = {}) {
-  const parsed = rows.map((row) => ({ name: String(row.key || '').replace(/^integration:/, ''), ok: row.ok !== false, running: Boolean(row.detail?.running), at: Date.parse(row.last_run_at || '') || 0, problems: row.detail?.problems }));
-  const bad = parsed.filter((row) => !row.ok || row.running || !row.at || now - row.at > 26 * 3600000);
+  // 11/12: sin las tareas dadas de baja ni las manuales; «corriendo» recién arrancada no es problema.
+  const live = liveIntegrationRows(rows);
+  const bad = live.map((row) => ({ name: String(row.key || '').replace(/^integration:/, ''), why: integrationRowProblem(row, now), problems: row.detail?.problems })).filter((row) => row.why);
   return section('Actualizaciones automáticas (Conexiones)', [
-    `Revisadas: ${parsed.length}. Con problema: ${bad.length}.`,
-    ...bad.slice(0, 10).map((row) => `- ${row.name}: ${!row.ok ? 'falló' : row.running ? 'quedó corriendo (se cortó)' : 'no corre hace más de 26 h'}${Array.isArray(row.problems) && row.problems.length ? ` (${clip(row.problems.join('; '), 100)})` : ''}`),
+    `Revisadas: ${live.length}. Con problema: ${bad.length}.`,
+    ...bad.slice(0, 10).map((row) => `- ${row.name}: ${row.why}${Array.isArray(row.problems) && row.problems.length ? ` (${clip(row.problems.join('; '), 100)})` : ''}`),
   ]);
 }
 

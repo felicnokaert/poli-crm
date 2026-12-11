@@ -73,6 +73,31 @@ export function integrationsStatus(rows = [], { now = Date.now() } = {}) {
   });
 }
 
+// 11/12 (Felipe: «subieron de 19 a 26 las conexiones con problema»): eran tareas DADAS DE BAJA cuyo último registro
+// sigue en crm_system_status (entrenamiento-3…16 → hoy entrenamiento-a/-b; clips-4…10 → hoy clips-1…3; la Mesa de
+// Administración, fusionada el 5/12) y tareas que solo se corren A MANO. No son problemas: no se cuentan.
+const RETIRED = [/^integration:entrenamiento-(?:[3-9]|1[0-6])$/, /^integration:mercadolibre-clips-(?:[4-9]|10)$/, /^integration:mesa-chica-administracion$/];
+const MANUAL = new Set(['integration:mercadolibre', 'integration:contabilium-cuentas', 'integration:contabilium-api-probe']);
+export const isRetiredIntegration = (key = '') => RETIRED.some((re) => re.test(key));
+export const isManualIntegration = (key = '') => MANUAL.has(key);
+
+/** Las filas que cuentan para «conexiones con problema» (Mesa y métricas): sin las dadas de baja ni las manuales. */
+export function liveIntegrationRows(rows = []) {
+  return (rows || []).filter((row) => row && !isRetiredIntegration(row.key) && !isManualIntegration(row.key));
+}
+
+/** ¿Esta fila tiene un problema de verdad? Corriendo hace menos de 5 min no es problema; usa el plazo propio si lo tiene. */
+export function integrationRowProblem(row, now = Date.now()) {
+  const at = Date.parse(row?.last_run_at || '') || 0;
+  if (!at) return 'nunca corrió';
+  const known = INTEGRATIONS.find((entry) => entry.key === row.key);
+  if (row.detail?.running) return (now - at) / 60000 > CUT_MINUTES ? 'quedó corriendo (se cortó)' : '';
+  if (row.detail?.braked) return '';
+  if ((now - at) / 3600000 > (known?.staleHours || STALE_HOURS)) return 'no corre hace más de 26 h';
+  if (row.ok === false) return 'falló';
+  return '';
+}
+
 // Lo que hay que mirar (para el aviso de Inicio): falló, se cortó o no corre. "Nunca corrió" se ve solo en Datos
 // (recién publicada, la constancia aparece después de la primera mañana).
 export const needsAttention = (list = []) => list.filter((entry) => ['failed', 'cut', 'stale', 'skipped'].includes(entry.state));

@@ -3,7 +3,7 @@
 // cierre anterior): mismas tablas (recibos.cierres_caja, recibos.aperturas_caja) y la misma rendición por mail.
 // Muestra solo las cajas del Mostrador que la persona puede ver (recibos.mis_cajas), con su saldo.
 import { useState } from "react";
-import { FilaCierre } from "./CobrosCajas.jsx";
+import { CierrePorCaja, FilaCierre, TotalesCajas } from "./CobrosCajas.jsx";
 import { arToday } from "./cobros-logic.mjs";
 import { datosCierre, listarCajas } from "./cobros-data.mjs";
 import { Aviso, plata, useCobros, useLoad } from "./CobrosParts.jsx";
@@ -41,9 +41,11 @@ export default function MostradorCaja({ supabase }) {
               <ul className="mostrador-caja-saldos">
                 {mias.map((c) => <li key={c.id}><span>{c.nombre}</span><strong>{plata(c.saldo, c.moneda)}</strong></li>)}
               </ul>
+              {/* 11/12 (Felipe): la suma de todas sus cajas (Imperpur y Resinplast), pesos y dólares por separado. */}
+              <TotalesCajas cajas={mias} titulo="Suma de todas tus cajas" />
               <div className="recibos-empresas">
-                {mias.map((c) => <FilaCierre key={`${c.id}|${fecha}|${cierres.get(c.id)?.id || ""}|${datos.data?.aperturas?.get?.(c.id)?.id || ""}`} db={db} caja={c} saldo={saldos.get(c.id)} cierre={cierres.get(c.id)} fecha={fecha} user={user} onDone={listo} puedeReabrir={false}
-                  anterior={datos.data?.anteriores?.get?.(c.id) || null} apertura={datos.data?.aperturas?.get?.(c.id) || null} sinAperturas={!!datos.data?.sinAperturas} />)}
+                <CierrePorCaja cajas={mias} fila={(c, titulo) => <FilaCierre key={`${c.id}|${fecha}|${cierres.get(c.id)?.id || ""}|${datos.data?.aperturas?.get?.(c.id)?.id || ""}`} db={db} caja={c} saldo={saldos.get(c.id)} cierre={cierres.get(c.id)} fecha={fecha} user={user} onDone={listo} puedeReabrir={false} titulo={titulo}
+                  anterior={datos.data?.anteriores?.get?.(c.id) || null} apertura={datos.data?.aperturas?.get?.(c.id) || null} sinAperturas={!!datos.data?.sinAperturas} />} />
               </div>
             </>}
     </section>

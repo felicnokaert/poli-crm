@@ -51,3 +51,15 @@ Administración → Cobros.
    (si es «prueba», todo queda marcado como prueba), permiso **leer**. La clave se muestra una sola vez.
 2. Vercel → proyecto **poli-crm** → Settings → Environment Variables → `RECIBOS_API_KEY` (Production) = la clave → volver a
    publicar. Nunca pegarla en el chat.
+
+## Para más adelante (Felipe, 11/12): mandar recibo + cuenta corriente solo
+
+Hoy Nahuel manda a mano, por mail, el recibo y el estado de cuenta corriente:
+
+- Asunto: «Recibo y Cuenta Corriente»
+- Texto: «Buenos días estimados. Adjunto recibo y estado de cuenta corriente. Saludos.» + su firma.
+
+Idea: cuando el recibo ya está vinculado (Cobros → Recibos: empresa, facturas que cancela y su lugar en el diario) y tiene
+los dos PDF, que la app lo mande sola con ese asunto y ese texto, desde la casilla de la empresa (info@) o la de quien lo
+emitió con su firma, y deje el envío anotado. NO está hecho: falta decidir con Felipe desde qué casilla sale, si pide OK
+antes de cada envío y de dónde sale el PDF de la cuenta corriente (Contabilium no lo da por API).

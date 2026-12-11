@@ -10,7 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { adminFetch } from "./admin-api.mjs";
 import { MASTIN_BUCKET } from "./mastin-remitos.mjs";
 import { loadDivisas } from "./mastin-dolar.js";
-import { LP_MAX_CLIENTES, armarLp, estadoTalonario, facturasSinLp, listaRendicion, numeroFueraDeRango, pendientesDeRemito, remitoDesdeFacturas, remitoDesdePedido, renglonesFactura, siguienteNumero, talonarioDe, textoSistemas } from "./mastin-docs.mjs";
+import { LP_MAX_CLIENTES, armarLp, avisoNumero, estadoTalonario, facturasSinLp, listaRendicion, numerosUsados, pendientesDeRemito, proximoNumero, remitoDesdeFacturas, remitoDesdePedido, renglonesFactura, talonarioDe, textoSistemas } from "./mastin-docs.mjs";
 import { fichaContabilium, insertarRemito, loadFacturasConItems, loadPedidos, loadRemitosHechos } from "./mastin-pedidos-data.js";
 import { EnvioMastin, MailsMastin, MandarMastinOpcion, mandarDoc, useMailsMastin } from "./MastinMail.jsx";
 
@@ -108,6 +108,50 @@ function TalonarioForm({ tipo, docs, esAdmin, onCambio }) {
   );
 }
 
+/**
+ * 11/12 (Felipe): número del remito o LP editable por quien usa el módulo. Sugiere el mayor usado + 1 y avisa si ya se
+ * usó, si está fuera del talonario o si saltea números. «¿Hicieron uno a mano?» guarda el último usado para que la app
+ * siga correlativa desde ahí.
+ */
+function NumeroTalonario({ tipo, numero, onNumero, talonario, usados, onCambio }) {
+  const [aMano, setAMano] = useState(false);
+  const [ultimo, setUltimo] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const sugerido = proximoNumero(talonario, usados);
+  const aviso = avisoNumero(numero, { usados, talonario, tipo });
+  const que = tipo === "lp" ? "LP" : "remito";
+  const guardarUltimo = async () => {
+    const n = ultimo.trim();
+    if (!/^\d{4}-\d{8}$/.test(n)) { setMsg("Poné el número como 0002-00001472."); return; }
+    setBusy(true); setMsg("");
+    try {
+      const docs = await guardarDocs({ tipo, ultimoManual: n });
+      onCambio?.(docs);
+      const siguiente = proximoNumero(talonarioDe(docs, tipo), [...usados, n]);
+      onNumero(siguiente);
+      setMsg(`Listo: el último ${que} usado es el ${n}. Sigue el ${siguiente}.`); setAMano(false); setUltimo("");
+    } catch (failure) { setMsg(failure.message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="mtd-numero">
+      <label>Número<input value={numero} onChange={(e) => onNumero(e.target.value)} placeholder={sugerido} inputMode="numeric" aria-describedby={`mtd-num-${tipo}`} /></label>
+      <p id={`mtd-num-${tipo}`} className={aviso ? (/ya se usó|no está en el talonario|Poné/.test(aviso) ? "mtp-dif small" : "mtp-falta small") : "muted small"}>
+        {aviso || `Sigue del último usado${talonario.ultimo ? ` (${talonario.ultimo})` : ""}. Se puede cambiar.`}
+        {numero !== sugerido && <> <button type="button" className="danger-link" onClick={() => onNumero(sugerido)}>Usar el {sugerido}</button></>}
+      </p>
+      {aMano ? (
+        <div className="mtd-numero-mano">
+          <label>Último {que} hecho a mano<input value={ultimo} onChange={(e) => setUltimo(e.target.value)} placeholder={talonario.ultimo || "0002-00001472"} inputMode="numeric" /></label>
+          <button type="button" className="secondary" onClick={guardarUltimo} disabled={busy}>{busy ? "Guardando…" : "Guardar"}</button>
+          <button type="button" className="ghost" onClick={() => setAMano(false)} disabled={busy}>Cancelar</button>
+        </div>
+      ) : <button type="button" className="ghost mtd-numero-boton" onClick={() => setAMano(true)}>¿Hicieron uno a mano?</button>}
+      {msg && <p className="muted small" role="status">{msg}</p>}
+    </div>
+  );
+}
+
 function ModoPdf({ value, onChange, name }) {
   return (
     <fieldset className="mtd-modo">
@@ -141,20 +185,21 @@ export default function MastinRemitosArmar({ supabase, docs = {}, onCambio, onRe
   };
   useEffect(() => { cargar(); }, [cargar]);
   const talonario = talonarioDe(docs, "remito");
+  const usados = useMemo(() => numerosUsados("remito", { docs, remitos: data?.remitos || [] }), [docs, data]);
 
   const armar = async (item) => {
     setMsg("");
     const cliente = await fichaContabilium(supabase, { ficha: item.pedido?.cliente_ficha || "", clienteId: item.factura?.cliente_id });
     const p = item.pedido;
-    setArmado({ item, cliente, numero: siguienteNumero(talonario.ultimo) || talonario.desde, fecha: hoyAR(), transporte: p ? (p.entrega === "retira" ? "Retira el cliente" : p.expreso || "") : "", kilos: item.restante ? { ...item.restante } : null });
+    setArmado({ item, cliente, numero: proximoNumero(talonario, usados), fecha: hoyAR(), transporte: p ? (p.entrega === "retira" ? "Retira el cliente" : p.expreso || "") : "", kilos: item.restante ? { ...item.restante } : null, tcs: {} });
   };
   const resultado = useMemo(() => {
     if (!armado) return null;
     const { item } = armado;
-    const op = { numero: armado.numero, fecha: armado.fecha, transporte: armado.transporte, kilos: armado.kilos, restante: item.restante || null };
+    const op = { numero: armado.numero, fecha: armado.fecha, transporte: armado.transporte, kilos: armado.kilos, restante: item.restante || null, tcs: armado.tcs || {} };
     return item.pedido ? remitoDesdePedido(item.pedido, item.factura, armado.cliente, op) : remitoDesdeFacturas([item.factura], armado.cliente, op);
   }, [armado]);
-  const avisoRango = armado ? numeroFueraDeRango(armado.numero, talonario) : "";
+  const avisoNum = armado ? avisoNumero(armado.numero, { usados, talonario, tipo: "remito" }) : "";
 
   const pdf = async () => {
     const { remitoPdf } = await import("./mastin-docs-pdf.mjs");
@@ -171,7 +216,8 @@ export default function MastinRemitosArmar({ supabase, docs = {}, onCambio, onRe
   };
   const guardar = async () => {
     if (!/^\d{4}-\d{8}$/.test(armado.numero)) { setMsg("Poné el número como 0002-00001461."); return; }
-    if (avisoRango && !window.confirm(`${avisoRango} ¿Guardar igual?`)) return;
+    if (usados.includes(armado.numero)) { setMsg(`El remito ${armado.numero} ya se usó: elegí otro número.`); return; }
+    if (avisoNum && !window.confirm(`${avisoNum} ¿Guardar igual?`)) return;
     const est = estadoTalonario(talonario, armado.fecha);
     if (est.nivel === "vencido" && !window.confirm(`${est.texto} ¿Guardar igual?`)) return;
     setBusy(true); setMsg("");
@@ -225,7 +271,7 @@ export default function MastinRemitosArmar({ supabase, docs = {}, onCambio, onRe
         <div className="mtd-armado">
           <h4>Remito {armado.item.pedido ? `del pedido #${armado.item.pedido.numero}` : `de la ${armado.item.factura.numero}`}</h4>
           <div className="mtp-dos">
-            <label>Número<input value={armado.numero} onChange={(e) => setArmado((a) => ({ ...a, numero: e.target.value }))} placeholder="0002-00001461" /></label>
+            <NumeroTalonario tipo="remito" numero={armado.numero} onNumero={(numero) => setArmado((a) => ({ ...a, numero }))} talonario={talonario} usados={usados} onCambio={onCambio} />
             <label>Fecha<input type="date" value={armado.fecha} onChange={(e) => setArmado((a) => ({ ...a, fecha: e.target.value }))} /></label>
           </div>
           <label>Transporte<input value={armado.transporte} onChange={(e) => setArmado((a) => ({ ...a, transporte: e.target.value }))} placeholder="Ej.: Conte / Andina" /></label>
@@ -237,13 +283,19 @@ export default function MastinRemitosArmar({ supabase, docs = {}, onCambio, onRe
               </label>
             )) : resultado.doc.renglones.map((r) => <div key={r.codigo}><span>{r.descripcion} ({r.codigo})</span><strong>{kg(r.cantidad)}</strong></div>)}
             <div className="mtp-total-fila"><span>VPS</span><strong>{pesos(resultado.doc.vps)}</strong></div>
+            {(resultado.doc.vpsDetalle || []).map((v) => (
+              <label key={v.factura} className="mtd-tc">VPS de la {v.factura}: {usd(v.neto)} sin IVA × T.C.
+                <input type="number" inputMode="decimal" step="0.01" value={armado.tcs?.[v.factura] ?? (v.tcFactura || "")} placeholder="Escribilo a mano" onChange={(e) => setArmado((a) => ({ ...a, tcs: { ...(a.tcs || {}), [v.factura]: e.target.value } }))} />
+                <span className="muted small mtd-tc-fuente">{v.manual ? `Escrito a mano · en Contabilium la factura dice ${v.tcFactura ? pesos(v.tcFactura) : "sin dato"}` : "Dólar de la factura en Contabilium (como dice la planilla)"}</span>
+              </label>
+            ))}
           </div>
           {armado.item.factura?.items?.length > 0 && !armado.item.restante && (
             <label className="mtp-check"><input type="checkbox" checked={Boolean(armado.kilos)} onChange={(e) => setArmado((a) => ({ ...a, kilos: e.target.checked ? Object.fromEntries(renglonesFactura(a.item.factura.items).map((r) => [r.codigo, r.cantidad])) : null }))} /> Entrega parcial (sale solo una parte de los kilos; el resto queda para otro remito)</label>
           )}
           <ModoPdf value={modo} onChange={setModo} name="mtd-modo-remito" />
           <MandarMastinOpcion tipo="remito" numero={armado.numero} mails={mails} value={mandar} onChange={setMandar} armarPdf={pdfCompleto} disabled={busy} />
-          {[...resultado.avisos, avisoRango].filter(Boolean).length > 0 && <p className="mtp-falta" role="status">{[...resultado.avisos, avisoRango].filter(Boolean).join(" ")}</p>}
+          {resultado.avisos.filter((x) => !/Falta el número/.test(x)).length > 0 && <p className="mtp-falta" role="status">{resultado.avisos.filter((x) => !/Falta el número/.test(x)).join(" ")}</p>}
           <div className="mtp-acciones">
             <button type="button" className="primary" onClick={guardar} disabled={busy}>{busy ? "Armando…" : "Guardar remito y descargar PDF"}</button>
             <button type="button" className="secondary" onClick={verPdf} disabled={busy}>Solo ver el PDF</button>
@@ -304,6 +356,7 @@ export function MastinLp({ supabase, docs = {}, productos = null, onCambio }) {
   }, [supabase]);
   useEffect(() => { cargar(); }, [cargar]);
   const talonario = talonarioDe(docs, "lp");
+  const usados = useMemo(() => numerosUsados("lp", { docs }), [docs]);
   const lista = useMemo(() => listaRendicion(docs, productos), [docs, productos]);
   const sinLp = facturasSinLp(facturas || [], docs.lps, docs);
   const lpAMano = async (f) => {
@@ -319,10 +372,10 @@ export function MastinLp({ supabase, docs = {}, productos = null, onCambio }) {
     const fichas = await Promise.all(sel.map((f) => fichaContabilium(supabase, { clienteId: f.cliente_id })));
     // 9/12: el T.C. de la LP es el dólar DIVISA BNA del día de cada factura (historial guardado), no el billete de Contabilium.
     const divisas = await loadDivisas(sel.map((f) => f.fecha));
-    setArmado({ numero: siguienteNumero(talonario.ultimo) || talonario.desde, fecha: hoyAR(), facturas: sel.map((f, i) => ({ ...f, cuit: fichas[i]?.cuit || "" })), tcs: {}, pu: {}, divisas });
+    setArmado({ numero: proximoNumero(talonario, usados), fecha: hoyAR(), facturas: sel.map((f, i) => ({ ...f, cuit: fichas[i]?.cuit || "" })), tcs: {}, pu: {}, divisas });
   };
   const resultado = useMemo(() => (armado ? armarLp(armado.facturas, { numero: armado.numero, fecha: armado.fecha, tcs: armado.tcs, pu: armado.pu, lista, divisas: armado.divisas }) : null), [armado, lista]);
-  const avisoRango = armado ? numeroFueraDeRango(armado.numero, talonario) : "";
+  const avisoNum = armado ? avisoNumero(armado.numero, { usados, talonario, tipo: "lp" }) : "";
 
   const pdf = async () => {
     const { lpPdf } = await import("./mastin-docs-pdf.mjs");
@@ -339,8 +392,8 @@ export function MastinLp({ supabase, docs = {}, productos = null, onCambio }) {
   };
   const guardar = async () => {
     if (!/^\d{4}-\d{8}$/.test(armado.numero)) { setMsg("Poné el número como 0002-00001211."); return; }
-    if ((docs.lps || []).some((l) => l.numero === armado.numero)) { setMsg(`La LP ${armado.numero} ya está guardada. Usá el número que sigue.`); return; }
-    if (avisoRango && !window.confirm(`${avisoRango} ¿Guardar igual?`)) return;
+    if (usados.includes(armado.numero)) { setMsg(`La LP ${armado.numero} ya se usó. Usá el número que sigue.`); return; }
+    if (avisoNum && !window.confirm(`${avisoNum} ¿Guardar igual?`)) return;
     if (!resultado.control.ok && !window.confirm("El control tiene diferencias (DIF). ¿Guardar igual?")) return;
     setBusy(true); setMsg("");
     try {
@@ -391,7 +444,7 @@ export function MastinLp({ supabase, docs = {}, productos = null, onCambio }) {
         <div className="mtd-armado">
           <h4>LP {armado.numero}</h4>
           <div className="mtp-dos">
-            <label>Número<input value={armado.numero} onChange={(e) => setArmado((a) => ({ ...a, numero: e.target.value }))} placeholder="0002-00001211" /></label>
+            <NumeroTalonario tipo="lp" numero={armado.numero} onNumero={(numero) => setArmado((a) => ({ ...a, numero }))} talonario={talonario} usados={usados} onCambio={onCambio} />
             <label>Fecha<input type="date" value={armado.fecha} onChange={(e) => setArmado((a) => ({ ...a, fecha: e.target.value }))} /></label>
           </div>
           {resultado.doc.bloques.map((b) => (
@@ -423,7 +476,7 @@ export function MastinLp({ supabase, docs = {}, productos = null, onCambio }) {
           <ControlLp control={resultado.control} />
           <ModoPdf value={modo} onChange={setModo} name="mtd-modo-lp" />
           <MandarMastinOpcion tipo="lp" numero={armado.numero} mails={mails} value={mandar} onChange={setMandar} armarPdf={pdfCompleto} disabled={busy} />
-          {[...resultado.avisos, avisoRango].filter(Boolean).length > 0 && <p className="mtp-falta" role="status">{[...resultado.avisos, avisoRango].filter(Boolean).join(" ")}</p>}
+          {resultado.avisos.length > 0 && <p className="mtp-falta" role="status">{resultado.avisos.join(" ")}</p>}
           <div className="mtp-acciones">
             <button type="button" className="primary" onClick={guardar} disabled={busy}>{busy ? "Armando…" : "Guardar LP y descargar PDF"}</button>
             <button type="button" className="secondary" onClick={verPdf} disabled={busy}>Solo ver el PDF</button>

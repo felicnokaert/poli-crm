@@ -9,6 +9,8 @@
 // POLIOCHO (punto de venta 0003) lo factura una persona que no es vendedora (Francisco, IDVendedor 18003) o sale sin
 // vendedor: esas ventas se reparten entre el/los vendedor/es del cliente según el % de la ficha (tabla
 // cliente_vendedores). Sin la tabla o sin vendedor cargado en la ficha, quedan en «Otros» como hasta ahora.
+// 11/12: si a una venta 0003 se le asignó el vendedor real (Ventas → Ventas 0003, tabla comprobante_vendedor), la base ya
+// la trae con ese vendedor (contabilium_comprobantes.vendedor) y NO entra en este reparto: manda la asignación por venta.
 import { isNotSale } from './non-product.mjs';
 import { isNotSaleLine } from './commissions.mjs';
 import { isDraftComprobante } from './contabilium-draft.mjs';

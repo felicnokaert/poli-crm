@@ -295,7 +295,7 @@ export default function MySales({ supabase = null, email = "", fullName = "", se
                 <ComplianceCell lines={goals} />
               </Kpi>
             </div>
-            <p className="muted small">Facturas y COT menos notas de crédito; cada factura en pesos al dólar de esa factura, sin impuesto interno, envíos, fletes ni intereses. Mercado Libre no cuenta. Lo que facturó POLIOCHO a un cliente tuyo se reparte según el vendedor de la ficha del cliente.{prevShort ? ` Comparado con ${prevShort}${previous?.partial ? " hasta el mismo día" : ""}.` : ""}</p>
+            <p className="muted small">Facturas y COT menos notas de crédito; cada factura en pesos al dólar de esa factura, sin impuesto interno, envíos, fletes ni intereses. Mercado Libre no cuenta. Lo que facturó POLIOCHO (0003) cuenta para el comercial que se le asignó a esa venta en Ventas → Ventas 0003; si no se asignó, se reparte según el vendedor de la ficha del cliente.{prevShort ? ` Comparado con ${prevShort}${previous?.partial ? " hasta el mismo día" : ""}.` : ""}</p>
           </>
         )}
       </section>

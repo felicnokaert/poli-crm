@@ -75,6 +75,24 @@ export async function loadFacturas0003(supabase, dias = 45) {
   return { facturas, asignados: new Map((asig || []).map((a) => [a.comprobante_id, a])) };
 }
 
+/**
+ * 11/12: todo lo que necesita la pestaña Facturas 0003 para decir qué le falta a cada factura: vendedor (loadFacturas0003),
+ * kilos y anuladas por NC (loadFacturasConItems), pedidos y remitos hechos. Si una parte falla, la vista sigue sin ella.
+ */
+export async function loadFacturasTablero(supabase, dias = 45) {
+  const [base, conItems, pedidos, remitos] = await Promise.all([
+    loadFacturas0003(supabase, dias),
+    loadFacturasConItems(supabase, dias).catch(() => null),
+    loadPedidos(supabase).catch(() => []),
+    loadRemitosHechos(supabase).catch(() => []),
+  ]);
+  const items = new Map((conItems || []).map((f) => [String(f.id), f.items]));
+  // Anulada = no vino en loadFacturasConItems (que saca las anuladas por NC), dentro de las fechas que esa lista cubre.
+  const desde = conItems?.length ? conItems.reduce((m, f) => (String(f.fecha) < m ? String(f.fecha) : m), String(conItems[0].fecha)) : null;
+  const anuladas = new Set(desde ? base.facturas.filter((f) => String(f.fecha) >= desde && !items.has(String(f.id))).map((f) => String(f.id)) : []);
+  return { facturas: base.facturas.map((f) => ({ ...f, items: items.get(String(f.id)) || [] })), asignados: base.asignados, pedidos, remitos, anuladas };
+}
+
 /** Renglones de las facturas (para comparar con el pedido). */
 export async function loadRenglones(supabase, ids = []) {
   if (!ids.length) return new Map();

@@ -2,6 +2,8 @@ import { Pager, serverPaged } from "./Pager.jsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, FileText, PencilLine, RefreshCw, Trash2, Undo2, Upload, X } from "lucide-react";
 import { supabase as defaultClient } from "./online.js";
+export { buscarEnDiario } from "./cobros-diario-link.mjs";
+import { buscarEnDiario } from "./cobros-diario-link.mjs";
 import { adminFetch } from "./admin-api.mjs";
 import { shrinkImage, toBase64 } from "./ReadSupplierDoc.jsx";
 import {
@@ -38,13 +40,42 @@ export async function subirComprobante(file, fetcher = adminFetch) {
   return body;
 }
 
+/** Lo que sirve para soltar o pegar como comprobante: fotos y PDF. */
+export const sirveComoComprobante = (file) => /^image\//i.test(file?.type || "") || /pdf$/i.test(file?.type || "") || /\.(pdf|jpe?g|png|webp|heic)$/i.test(file?.name || "");
+
 function Subida({ db, por, onDone }) {
   const [items, setItems] = useState([]);
   const inputRef = useRef(null);
   const busy = items.some((item) => item.state === "leyendo");
+  const [encima, setEncima] = useState(false);
+  const [avisoSoltar, setAvisoSoltar] = useState("");
   const pick = async (event) => {
     const files = [...(event.target.files || [])];
     event.target.value = "";
+    await procesar(files);
+  };
+  // 11/12 (Felipe: «poder arrastrar, lo arrastraría desde WhatsApp»): también se sueltan archivos encima (o se pegan con
+  // Ctrl+V una captura). Solo fotos y PDF.
+  const soltar = async (event) => {
+    event.preventDefault();
+    setEncima(false);
+    const archivos = [...(event.dataTransfer?.files || [])];
+    const sirven = archivos.filter(sirveComoComprobante);
+    if (!sirven.length) {
+      setAvisoSoltar(archivos.length ? "Solo se pueden soltar fotos o PDF." : "No llegó ningún archivo. Desde WhatsApp Web: descargá la foto o el PDF y arrastrá el archivo descargado (o copiá la imagen y pegala acá con Ctrl+V).");
+      return;
+    }
+    setAvisoSoltar(sirven.length < archivos.length ? `${archivos.length - sirven.length} archivo(s) no eran foto ni PDF y no se subieron.` : "");
+    await procesar(sirven);
+  };
+  const pegar = async (event) => {
+    const archivos = [...(event.clipboardData?.files || [])].filter(sirveComoComprobante);
+    if (!archivos.length) return;
+    event.preventDefault();
+    setAvisoSoltar("");
+    await procesar(archivos.map((f, i) => (f.name && f.name !== "image.png" ? f : new File([f], `captura-${Date.now()}-${i + 1}.${(f.type.split("/")[1] || "png").replace("jpeg", "jpg")}`, { type: f.type }))));
+  };
+  const procesar = async (files) => {
     if (!files.length) return;
     const start = files.map((file, index) => ({ key: `${Date.now()}-${index}`, name: file.name, state: "esperando", text: "" }));
     setItems((current) => [...start, ...current].slice(0, 12));
@@ -75,10 +106,12 @@ function Subida({ db, por, onDone }) {
     onDone?.();
   };
   return (
-    <div className="recibos-subida">
+    <div className={`recibos-subida recibos-soltar${encima ? " is-over" : ""}`} onDragOver={(e) => { if ([...(e.dataTransfer?.types || [])].includes("Files")) { e.preventDefault(); setEncima(true); } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setEncima(false); }} onDrop={soltar} onPaste={pegar}>
       <input ref={inputRef} type="file" accept="image/*,application/pdf" multiple hidden onChange={pick} />
       <button type="button" className="primary" disabled={busy} onClick={() => inputRef.current?.click()}><Upload size={16} aria-hidden="true" /> {busy ? "Leyendo…" : "Subir comprobante"}</button>
-      <span className="muted small">Foto o PDF de la transferencia, cheque, e-cheq, depósito u orden de pago. La app lo lee sola con IA (tarda unos segundos por archivo).</span>
+      <span className="muted small">Foto o PDF de la transferencia, cheque, e-cheq, depósito u orden de pago. <span className="recibos-soltar-tip">También podés <b>arrastrarlo y soltarlo acá</b> (por ejemplo desde WhatsApp Web o una carpeta) o pegar una captura con Ctrl+V. </span>La app lo lee sola con IA (tarda unos segundos por archivo).</span>
+      {encima && <span className="recibos-soltar-cartel" aria-hidden="true">Soltalo acá para subirlo</span>}
+      {avisoSoltar && <p className="small quote-warn" role="status">{avisoSoltar}</p>}
       {items.length > 0 && <ul className="recibos-subidas small">
         {items.map((item) => <li key={item.key} className={`is-${item.state}`}><span className="recibos-subida-nombre">{item.name}</span><span>{item.state === "leyendo" ? "Leyendo…" : item.state === "esperando" ? "En espera" : item.text}</span></li>)}
       </ul>}
@@ -92,7 +125,7 @@ export function AyudaBandeja() {
     <details className="cobros-borrador recibos-ayuda">
       <summary>¿Cómo se usa «Por revisar»? (leelo la primera vez)</summary>
       <ol className="small">
-        <li><b>Subí el comprobante.</b> Tocá «Subir comprobante» y elegí la foto o el PDF (podés elegir varios a la vez). En el celular te deja sacar la foto con la cámara. La app lo lee sola en unos segundos y aparece abajo.</li>
+        <li><b>Subí el comprobante.</b> Tocá «Subir comprobante» y elegí la foto o el PDF (podés elegir varios a la vez), o arrastralo y soltalo encima (desde WhatsApp Web o una carpeta). En el celular te deja sacar la foto con la cámara. La app lo lee sola en unos segundos y aparece abajo.</li>
         <li><b>Revisalo contra el archivo.</b> Tocá «Revisar y confirmar» y después «Ver archivo». Mirá que coincidan el <b>importe</b>, la <b>fecha</b>, la <b>forma de pago</b> y el <b>Nº de operación</b>. Si algo está mal, corregilo: cada corrección le enseña a la lectura y la próxima vez lee mejor.</li>
         <li><b>Elegí el cliente y la empresa.</b> La app sugiere el cliente (por CUIT, por un pago anterior con ese nombre o por nombre parecido). Si no aparece, buscalo por nombre o CUIT. La empresa es la que emite el recibo (la cuenta donde entró la plata la dice).</li>
         <li><b>Cheques y e-cheqs:</b> la fecha principal es la de <b>cobro</b> (cuándo vence): sin ella no se confirma. La de emisión va aparte. <b>Dólares:</b> revisá el tipo de cambio (viene el BNA del día). <b>Efectivo:</b> elegí la caja donde entró.</li>
@@ -162,14 +195,6 @@ function CargaManual({ db, user, por, onDone, onClose }) {
 }
 
 /** «Volver a leer» con la IA (servidor). */
-/** Busca los pagos en el diario (servidor, con info@). Devuelve { hits: { id: [filas] }, fuentes }. */
-export async function buscarEnDiario(pagos, fetcher = adminFetch) {
-  const response = await fetcher({ action: "recibos", op: "diario", modo: "buscar", pagos });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error || `el servidor respondió ${response.status}`);
-  return body;
-}
-
 export async function volverALeer(pagoId, fetcher = adminFetch) {
   const response = await fetcher({ action: "recibos", op: "releer", pago_id: pagoId });
   const body = await response.json().catch(() => ({}));

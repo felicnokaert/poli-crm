@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { claveNueva, crearClave, crearEnlace, enviarComentario, itemsDeHoy, porCampo, tokenNuevo, urlCarga } from '../src/cobros-extra.mjs';
 import { cargaPublica, enlaceSirve } from '../lib/cobros-carga.mjs';
 import { EMPRESA_CLAVES, diagnosticoContabilium } from '../lib/cobros-diagnostico.mjs';
-import { COBROS_TABS } from '../src/cobros-logic.mjs';
+import { COBROS_SOLO_DUENO, COBROS_TABS } from '../src/cobros-logic.mjs';
 import { SUBMODULES, OPT_IN } from '../src/poliplast-app-plan.mjs';
 import { accessAllows } from '../src/team-access.mjs';
 
@@ -23,7 +23,7 @@ test('cobros hoy: urgentes primero, ceros aparte, lo no leído aparte', () => {
   assert.equal(r.pendientes.find((i) => i.clave === 'sync').cantidad, 1);
   assert.ok(r.alDia.some((i) => i.clave === 'sercob'));
   assert.ok(r.sinDato.some((i) => i.clave === 'banco'));
-  for (const i of r.pendientes) assert.ok(COBROS_TABS.some(([id]) => id === i.tab), i.tab);
+  for (const i of r.pendientes) assert.ok([...COBROS_TABS, ...COBROS_SOLO_DUENO].some(([id]) => id === i.tab), i.tab);
 });
 
 test('cobros entrenamiento: dónde corrige la gente', () => {
@@ -68,7 +68,10 @@ test('cobros claves: igual que PoliRecibos (pr_ + 43, hash sha256), solo admins'
 });
 
 test('cobros carga pública: valida el enlace, lee con el motor y anota quién subió', async () => {
-  const env = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'srv', RECIBOS_API_KEY: 'k', RECIBOS_LECTOR: 'motor' };
+  const env = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'srv', RECIBOS_API_KEY: 'k', RECIBOS_LECTOR: 'motor', COBROS_CARGA_PUBLICA: '1' };
+  // 11/12: sin COBROS_CARGA_PUBLICA=1 la carga por enlace está apagada (no lee nada).
+  const apagada = await cargaPublica({ method: 'GET', query: { t: 'A'.repeat(32) } }, { ...env, COBROS_CARGA_PUBLICA: '' }, async () => { throw new Error('no debería llamar'); });
+  assert.equal(apagada.status, 410);
   const token = 'A'.repeat(32);
   const calls = [];
   const http = async (url, init = {}) => {

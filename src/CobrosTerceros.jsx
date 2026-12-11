@@ -1,11 +1,12 @@
 import { PagedTable } from "./Pager.jsx";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { arToday, comisionVigente, estadoSercob, medioDePago, ordenMastin, sumarDias, textoOrdenMastin } from "./cobros-logic.mjs";
 import { comisionesTercero, deshacerPagoSercob, entregaSercob, guardarComisionTercero, guardarLiquidacionMastin, listarCajas, marcarSercob, pagosDeTercero } from "./cobros-data.mjs";
 import { AGING_SERCOB, cuentaSercob, promoDentroDeMastin } from "./tesoreria.mjs";
-import { Aviso, Copiar, SinBase, ars, bajarCsv, dia, useCobros, useLoad } from "./CobrosParts.jsx";
+import { Aviso, Copiar, DiarioChip, SinBase, ars, bajarCsv, dia, useCobros, useDiarioDePagos, useLoad } from "./CobrosParts.jsx";
 
 // Cobros → MASTIN y SERCOB (03/12, administración): son cuentas de terceros, no emiten recibo nuestro.
+// 11/12 (Felipe): cada cobro dice si está en el diario (fila y recibo anotado) o no, igual que en «Recibos».
 //  * MASTIN: se arma la orden de pago con los comprobantes de clientes que entraron a sus cuentas (se copia, se baja y,
 //    con la migración 20261203_cobros_app aplicada, se guarda y esos comprobantes quedan «liquidados»).
 //  * SERCOB (07/12): cuenta de tercero. El cliente le paga a SERCOB el bruto; SERCOB trae el efectivo menos su comisión de
@@ -52,6 +53,9 @@ function Mastin({ db, user }) {
   const aLiquidar = { items: visibles.filter((x) => !x.liquidado), total: 0 };
   aLiquidar.total = Math.round(aLiquidar.items.reduce((s, x) => s + x.importe, 0) * 100) / 100;
   const texto = textoOrdenMastin(aLiquidar, { numero, fecha: arToday() });
+  // 11/12: cada comprobante con su lugar en el diario (por Nº de operación o cheque e importe).
+  const crudos = useMemo(() => new Map((datos.data?.pagos || []).map((p) => [p.id, p])), [datos.data]);
+  const diario = useDiarioDePagos(visibles.map((x) => crudos.get(x.id)).filter(Boolean));
   const guardar = async () => {
     setAviso(null);
     try {
@@ -71,7 +75,8 @@ function Mastin({ db, user }) {
       {datos.data?.sinMigracion && <p className="small muted">Todavía no se guarda qué comprobantes ya se liquidaron (falta aplicar la migración 20261203_cobros_app). Elegí bien las fechas para no repetir.</p>}
       <Aviso aviso={aviso} />
       {datos.loading && !datos.data ? <p className="muted">Cargando…</p> : datos.error ? <p className="recibos-error">No se pudo leer: {datos.error}</p> : !visibles.length ? <p className="muted">No hay comprobantes confirmados en cuentas de MASTIN en esas fechas.</p> : <>
-        <PagedTable rows={visibles} label="comprobantes" head={<><tr><th scope="col">Fecha</th><th scope="col">Cliente</th><th scope="col">Forma</th><th scope="col">Banco</th><th scope="col">Ref.</th><th scope="col" className="num">Importe</th></tr></>} renderRow={(x) => <tr key={x.id} className={x.liquidado ? "is-inactiva" : ""}><td data-label="Fecha">{dia(x.fecha)}</td><td data-label="Cliente">{x.cliente}{x.liquidado ? <span className="muted small"> · liquidado</span> : null}</td><td data-label="Forma" className="small">{x.medio || "—"}</td><td data-label="Banco" className="small">{x.banco || "—"}</td><td data-label="Ref." className="small">{x.referencia || "—"}</td><td data-label="Importe" className="num">{ars(x.importe)}</td></tr>} />
+        <PagedTable rows={visibles} label="comprobantes" head={<><tr><th scope="col">Fecha</th><th scope="col">Cliente</th><th scope="col">Forma</th><th scope="col">Banco</th><th scope="col">Ref.</th><th scope="col">Diario</th><th scope="col" className="num">Importe</th></tr></>} renderRow={(x) => <tr key={x.id} className={x.liquidado ? "is-inactiva" : ""}><td data-label="Fecha">{dia(x.fecha)}</td><td data-label="Cliente">{x.cliente}{x.liquidado ? <span className="muted small"> · liquidado</span> : null}</td><td data-label="Forma" className="small">{x.medio || "—"}</td><td data-label="Banco" className="small">{x.banco || "—"}</td><td data-label="Ref." className="small">{x.referencia || "—"}</td><td data-label="Diario">{crudos.get(x.id) ? <DiarioChip pago={crudos.get(x.id)} diario={diario} /> : null}</td><td data-label="Importe" className="num">{ars(x.importe)}</td></tr>} />
+        {diario.error && <p className="small muted">El diario no se pudo leer: {diario.error}</p>}
         <p><b>A liquidar: {ars(aLiquidar.total)}</b> <span className="muted small">({aLiquidar.items.length} comprobantes)</span></p>
         <div className="recibos-botones">
           <input value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="Nº de orden (opcional)" aria-label="Número de orden" />
@@ -141,6 +146,7 @@ function Sercob({ db, user }) {
   const cuenta = cuentaSercob(datos.data?.pagos || [], historial, arToday());
   const pendientes = pagos.filter((p) => p.s.estado !== "pagado");
   const lista = ver === "pendientes" ? pendientes : ver === "pagados" ? pagos.filter((p) => p.s.estado === "pagado") : pagos;
+  const diario = useDiarioDePagos(lista);
   const entrega = async () => {
     setAviso(null);
     try {
@@ -183,7 +189,7 @@ function Sercob({ db, user }) {
         <PagedTable rows={lista} label="pagos" head={<><tr><th scope="col">Fecha</th><th scope="col">Cliente</th><th scope="col">Imputación</th><th scope="col" className="num">Cobrado</th><th scope="col" className="num">Neto</th><th scope="col" className="num">Falta traer</th><th scope="col"><span className="visually-hidden">Acciones</span></th></tr></>} renderRow={(p) => (
             <tr key={p.id}>
               <td data-label="Fecha">{dia(p.fecha_operacion)}</td>
-              <td data-label="Cliente">{p.cliente?.razon_social || p.cliente_texto || "—"}<span className="muted small"> · {medioDePago(p) || "—"}</span>{p.referencia ? <span className="muted small"> · ref. {p.referencia}</span> : null}</td>
+              <td data-label="Cliente">{p.cliente?.razon_social || p.cliente_texto || "—"}<span className="muted small"> · {medioDePago(p) || "—"}</span>{p.referencia ? <span className="muted small"> · ref. {p.referencia}</span> : null}<br /><DiarioChip pago={p} diario={diario} /></td>
               <td data-label="Imputación"><select value={p.sercob_estado || "esperando"} onChange={(e) => avisoSercob(p, e.target.value)} aria-label="Aviso de SERCOB">{SERCOB_AVISO.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></td>
               <td data-label="Cobrado" className="num">{ars(p.s.importe)}</td>
               <td data-label="Neto" className="num">{ars(p.s.neto)}</td>

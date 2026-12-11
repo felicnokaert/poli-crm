@@ -1,4 +1,4 @@
-import { COBROS_TABS } from './cobros-logic.mjs';
+import { COBROS_SOLO_DUENO, COBROS_TABS } from './cobros-logic.mjs';
 // Pestañas REALES de cada pantalla (03/12, Felipe: «fijate que los módulos que sumás aparezcan en "Qué ve", porque a
 // veces no los veo»). Esta es la única lista: las pantallas dibujan sus pestañas desde acá y «Qué ve» (Equipo y cuentas
 // y Perfiles) arma sus casillas desde acá (SUBMODULES en poliplast-app-plan.mjs). test/que-ve-tabs.test.mjs falla si
@@ -23,7 +23,9 @@ const t = (id, label, que = label, key = '') => (key ? { id, label, que, key } :
 // (src/MySales.jsx). Las cargadas a mano siguen en «Cargadas a mano» (misma clave de permiso sales.ventas).
 // 7/12: «Embudo» = presupuestos como oportunidades (src/SalesPipeline.jsx); permiso sales.embudo.
 // 6/12 (Felipe): sale la pestaña «Cargadas a mano»: la carga manual (PDF o formulario) y su lista están dentro de «Mis ventas».
-export const SALES_TABS = [t('mias', 'Mis ventas'), t('embudo', 'Embudo'), t('resumen', 'Resumen'), t('deudores', 'Deudores'), t('ajustes', 'Objetivos', 'Objetivos', 'ajustes-de-ventas')];
+// 11/12 (Felipe): «Ventas 0003» = asignar el vendedor real a lo que factura POLIOCHO 0003 (src/Ventas0003.jsx); permiso
+// sales.ventas-0003, de fábrica para Gerencia, Jefe de ventas y Administrativo (nunca para un comercial).
+export const SALES_TABS = [t('mias', 'Mis ventas'), t('embudo', 'Embudo'), t('resumen', 'Resumen'), t('deudores', 'Deudores'), t('ajustes', 'Objetivos', 'Objetivos', 'ajustes-de-ventas'), t('ventas0003', 'Ventas 0003')];
 
 // La segunda pestaña dice «Rutina» para Felipe y «Cierre del día» para el resto: mismo permiso.
 export const TASKS_TABS = [t('tareas', 'Tareas'), t('rutina', 'Rutina', 'Rutina / Cierre del día'), t('calendario', 'Calendario'), t('automatizaciones', 'Automatizaciones')];
@@ -92,11 +94,15 @@ export const RECIBOS_TABS = COBROS_TABS.map(([id, label]) => t(id, label)); // 0
 // controles y configuración. Los rótulos de permiso NO cambian (siguen saliendo de COBROS_TABS): solo se ordenan.
 // 9/12 (Felipe: «8 o 10 pestañas, ¿cómo vas a tener ganas de trabajar?»): tres grupos chicos. «Del día» = lo que se usa
 // todos los días (5); «Cajas» = la plata en cada caja; «Control y ajustes» = lo que casi nadie toca.
+// 11/12 (Felipe: «hay que navegar mucho»): Recibos junta Recibos emitidos + Historial + Cruce con el diario; sin Enlaces;
+// Entrenamiento y Diagnóstico solo para Felipe (COBROS_SOLO_DUENO, no son permisos). De 20 pestañas a 15 (17 para Felipe).
 export const COBROS_GROUPS = [
-  { key: 'cobros', label: 'Del día', ids: ['hoy', 'bandeja', 'cobranzas', 'recibos', 'cheques', 'historial'] },
+  { key: 'cobros', label: 'Del día', ids: ['hoy', 'bandeja', 'cobranzas', 'recibos', 'cheques'] },
   { key: 'cajas', label: 'Cajas', ids: ['cajas', 'salidas', 'cierre', 'planilla', 'terceros', 'cambio'] },
-  { key: 'cuentas', label: 'Control y ajustes', ids: ['pagos', 'resumen', 'conciliacion', 'diario', 'cuentas', 'enlaces', 'entrenamiento', 'diagnostico'] },
+  { key: 'cuentas', label: 'Control y ajustes', ids: ['pagos', 'resumen', 'conciliacion', 'cuentas', 'entrenamiento', 'diagnostico'] },
 ];
+/** Pestañas de Cobros que ve solo Felipe (administradores fijos): no aparecen en «Qué ve». */
+export const COBROS_DUENO_TABS = COBROS_SOLO_DUENO.map(([id, label]) => t(id, label, null));
 // 4/12 (Felipe: «Compras súper inteligente»): Órdenes siempre (es la pantalla); Proveedores, Comparar y Buscar nuevos
 // son permisos (compras.proveedores, compras.comparar-proveedores, compras.buscar-proveedores-nuevos).
 // 7/12: «Qué comprar» (MRP: pronóstico, Producción, stock, lo pedido y el plazo real de cada proveedor; src/PurchaseNeeds.jsx).
@@ -112,7 +118,7 @@ export const RRHH_TABS = [t('personas', 'Personas'), t('organigrama', 'Organigra
 // (permiso rrhh.fichero, oculto de fábrica: ni los lectores de RRHH lo ven solos).
 // 04/12: «Stock de kits» (idea de Felipe) arranca oculto (OPT_IN): lo ve Felipe y él lo habilita (Diego, Gerencia).
 // 07/12: Producción (carrozados de Imperpur y aplicación de espuma; src/Produccion.jsx).
-export const PRODUCCION_TABS = [t('tablero', 'Tablero'), t('plan', 'Plan'), t('politicas', 'Políticas y ajustes', 'Políticas y ajustes', 'politicas'), t('numeros', 'Números')];
+export const PRODUCCION_TABS = [t('tablero', 'Tablero'), t('calendario', 'Calendario'), t('plan', 'Plan'), t('politicas', 'Políticas y ajustes', 'Políticas y ajustes', 'politicas'), t('numeros', 'Números')];
 // 7/12 (Felipe): módulo MAS TIN (sistemas de Poliocho que despacha MAS TIN): pedidos del comercial, facturas 0003 con
 // su vendedor y los remitos con el link de Abigail (antes Entregas → MAS TIN).
 export const MASTIN_TABS = [t('pedidos', 'Pedidos'), t('facturas', 'Facturas 0003'), t('remitos', 'Remitos y MAS TIN'), t('lp', 'Liquidación (LP)'), t('calendario', 'Calendario')];

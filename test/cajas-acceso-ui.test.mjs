@@ -37,7 +37,9 @@ test('con solo cajas: sin «Nueva caja» ni «Editar», la predeterminada primer
     render(React.createElement(CobrosCajas, { client, soloCajas: true }));
     await waitFor(() => assert.match(document.body.textContent, /Tu caja/));
     const text = document.body.textContent;
-    assert.ok(text.indexOf('Caja Imperpur MdP') < text.indexOf('Caja Resinplast MdP (pesos)'), 'la predeterminada va primero');
+    assert.ok(text.indexOf('Caja Imperpur MdP') < text.indexOf('Caja Resinplast MdP'), 'la predeterminada va primero');
+    // 11/12: cada caja de efectivo en una tarjeta con su moneda adentro (el nombre va sin «(pesos)»).
+    assert.ok(document.querySelectorAll('.cobros-caja-grupo').length >= 2);
     assert.match(text, /solo ver/);
     assert.doesNotMatch(text, /Nueva caja/);
     assert.ok(![...document.querySelectorAll('button')].some((b) => b.textContent === 'Editar'));

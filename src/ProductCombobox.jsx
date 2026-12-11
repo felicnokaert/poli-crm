@@ -9,7 +9,7 @@ import { ars, usd } from './quote-model.mjs';
 // Mostrador → buscador de productos con desplegable (6/12, Felipe: «sin lista larga»). Escribís 2 o 3 letras, aparecen
 // hasta 10 coincidencias, flechas + Enter (o un toque en el celular) y el producto va al carrito. Componente de módulo:
 // nunca se define adentro de otro (se perdería lo escrito en cada refresco).
-export default function ProductCombobox({ matching = [], text, onText, prices, mode, rate, stock, quantityOf, onPick }) {
+export default function ProductCombobox({ matching = [], text, onText, prices, mode, rate, stock, quantityOf, onPick, hint = '' }) {
   const id = useId();
   const box = useRef(null);
   const [open, setOpen] = useState(false);
@@ -84,7 +84,7 @@ export default function ProductCombobox({ matching = [], text, onText, prices, m
         </ul>
       ) : null}
       {open && wantsOptions(text) && !options.length ? <p className="muted small product-combo-empty" role="status">Sin coincidencias para «{text.trim()}».</p> : null}
-      {!wantsOptions(text) ? <p className="muted small product-combo-hint">{matching.length} productos en esta familia. Escribí para ver coincidencias; con Enter se agrega la resaltada.</p> : null}
+      {!wantsOptions(text) ? <p className="muted small product-combo-hint">{hint || `${matching.length} productos en esta familia.`} Escribí para ver coincidencias; con Enter se agrega la resaltada.</p> : null}
     </div>
   );
 }

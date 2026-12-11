@@ -6706,3 +6706,15 @@ select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 .campaign-variant { border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .campaign-variant textarea { width: 100%; box-sizing: border-box; }
 .campaign-results h3 { margin: 14px 0 6px; font-size: 1rem; }
+
+/* 10/12 Mercado Libre → Hoy (src/MlToday.jsx): 4 bloques, 2 por fila en compu, 1 en celular. */
+.ml-today-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.ml-today-card { display: grid; gap: 8px; align-content: start; }
+.ml-today-card header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ml-today-card h3 { margin: 0; font-size: 16px; }
+.ml-today-count { font-size: 26px; line-height: 1; color: var(--color-text-gray, #6b6c70); }
+.ml-today-card.has-items .ml-today-count { color: #ed1c24; }
+.ml-today-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ml-today-card li { display: grid; gap: 1px; font-size: 14px; }
+.ml-today-card li > a, .ml-today-card li > span { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ml-today-card button { justify-self: start; }

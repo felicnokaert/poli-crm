@@ -17,8 +17,8 @@ export function bytesABase64(bytes) {
   return btoa(bin);
 }
 
-export async function mandarDoc({ tipo, numero, bytes, prueba = false, para = "" }) {
-  return llamar({ op: "mandar", tipo, numero, prueba, para, pdf: bytesABase64(bytes) });
+export async function mandarDoc({ tipo, numero, bytes, prueba = false, para = "", anulado = null }) {
+  return llamar({ op: "mandar", tipo, numero, prueba, para, pdf: bytesABase64(bytes), ...(anulado ? { anulado } : {}) });
 }
 
 /** Lee a quién se le manda (remito y LP). */
@@ -80,9 +80,16 @@ export function MandarMastinOpcion({ tipo, numero, mails, value, onChange, armar
 
 /** «Mandada a … el dd/mm hh:mm» de un número ya guardado. */
 export function EnvioMastin({ mails, tipo, numero }) {
-  const e = (mails?.envios || []).find((x) => x.tipo === tipo && x.numero === numero);
-  if (!e) return null;
-  return <p className="muted small">Mandad{tipo === "lp" ? "a" : "o"} por mail a {e.a.join(", ")} el {fechaHora(e.at)}.</p>;
+  const lista = (mails?.envios || []).filter((x) => x.tipo === tipo && x.numero === numero);
+  const e = lista.find((x) => !x.anulado);
+  const aviso = lista.find((x) => x.anulado);
+  if (!e && !aviso) return null;
+  return (
+    <>
+      {e && <p className="muted small">Mandad{tipo === "lp" ? "a" : "o"} por mail a {e.a.join(", ")} el {fechaHora(e.at)}.</p>}
+      {aviso && <p className="muted small">Aviso de anulación mandado a {aviso.a.join(", ")} el {fechaHora(aviso.at)}.</p>}
+    </>
+  );
 }
 
 /** A quién se le manda el remito y la LP. Solo administradores cambian. */

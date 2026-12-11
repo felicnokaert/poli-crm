@@ -4,6 +4,7 @@
 // (también los meses), con filtro de mes y desde/hasta que se combinan con el estado y el buscador; el resumen de arriba
 // cuenta solo el período elegido. La pantalla es MastinFacturas (src/MastinPedidos.jsx).
 import { hechoEnPapel, renglonesFactura } from './mastin-docs.mjs';
+import { esRemitoAnulado } from './mastin-anular.mjs';
 import { vendedorDe } from './mastin-pedidos.mjs';
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -34,19 +35,22 @@ export function remitosPorFactura(remitos = [], pedidos = [], facturas = []) {
     if (p.numero != null) facturaDePedido.set(`n:${p.numero}`, num);
   }
   const out = new Map();
-  const sumar = (factura, remito, parcial) => {
-    const prev = out.get(factura) || { numeros: [], parcial: false, completo: false };
+  const sumar = (factura, remito, parcial, anulado = false) => {
+    const prev = out.get(factura) || { numeros: [], anulados: [], parcial: false, completo: false };
+    if (anulado) { if (remito && !prev.anulados.includes(remito)) prev.anulados.push(remito); out.set(factura, prev); return; }
     if (remito && !prev.numeros.includes(remito)) prev.numeros.push(remito);
     if (parcial) prev.parcial = true; else prev.completo = true;
     out.set(factura, prev);
   };
   for (const r of remitos || []) {
+    // 11/12: un remito ANULADO no cuenta como el remito de la factura (queda «Falta remito»), pero se informa.
+    const anulado = esRemitoAnulado(r);
     const texto = String(r.sistemas || '');
     const parcial = /Entrega parcial/i.test(texto);
     const nums = new Set([...texto.matchAll(/0003-\d{8}/g)].map((m) => m[0]));
     if (r.pedido_id && facturaDePedido.has(`id:${r.pedido_id}`)) nums.add(facturaDePedido.get(`id:${r.pedido_id}`));
     for (const m of texto.matchAll(/Pedido #(\d+)/g)) if (facturaDePedido.has(`n:${m[1]}`)) nums.add(facturaDePedido.get(`n:${m[1]}`));
-    for (const n of nums) sumar(n, r.numero, parcial && nums.size === 1);
+    for (const n of nums) sumar(n, r.numero, parcial && nums.size === 1, anulado);
   }
   return out;
 }
@@ -84,7 +88,7 @@ export function filasFacturas({ facturas = [], asignados = new Map(), remitos = 
       anulada,
       vendedorId: vendedor,
       asignado: asignados.get?.(f.id) || null,
-      remito, remitoNumeros: r?.numeros || [], remitoPapel: remitoPapel && !r,
+      remito, remitoNumeros: r?.numeros || [], remitoAnulados: r?.anulados || [], remitoPapel: remitoPapel && !r?.numeros?.length,
       lp, lpNumero, lpPapel: lpPapel && !lpNumero,
       kg,
       falta,

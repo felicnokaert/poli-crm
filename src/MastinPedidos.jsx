@@ -343,7 +343,7 @@ function FilaFactura({ f, onAsignar }) {
           {f.vendedorId
             ? <button type="button" className="mtf-chip ok" onClick={() => setCambiar((x) => !x)} aria-expanded={cambiar} title="Cambiar quién la vendió">✓ {quienFacturo(f.vendedorId)}</button>
             : <ChipEstado ok={false}>Falta vendedor</ChipEstado>}
-          <ChipEstado ok={f.remito === "hecho"} parcial={f.remito === "parcial"}>{f.remito === "hecho" ? (f.remitoNumeros.length ? `Remito ${f.remitoNumeros.map((n) => n.slice(-4)).join(", ")}` : "Remito a mano") : f.remito === "parcial" ? "Remito parcial" : "Falta remito"}</ChipEstado>
+          <ChipEstado ok={f.remito === "hecho"} parcial={f.remito === "parcial"}>{f.remito === "hecho" ? (f.remitoNumeros.length ? `Remito ${f.remitoNumeros.map((n) => n.slice(-4)).join(", ")}` : "Remito a mano") : f.remito === "parcial" ? "Remito parcial" : "Falta remito"}{f.remito !== "hecho" && f.remitoAnulados?.length ? ` (el ${f.remitoAnulados.map((n) => n.slice(-4)).join(", ")} se anuló)` : ""}</ChipEstado>
           <ChipEstado ok={f.lp === "hecha"}>{f.lp === "hecha" ? (f.lpNumero ? `LP ${f.lpNumero.slice(-4)}` : "LP a mano") : "Falta LP"}</ChipEstado>
         </div>
       )}

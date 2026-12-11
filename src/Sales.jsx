@@ -216,7 +216,7 @@ function GoalsPanel({ goals, sales, businessUnits, currentMonth, currentQuarter,
   );
 }
 
-function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onChangeCommissionFloor, onSaveGoal, onDeleteGoal, onSaveBusinessUnit, onDeleteBusinessUnit, onSave, onSaveMany, onDelete, onDeleteMany , settingsExtra = null, allowsTab = null, deudores = null, misVentas = null, embudo = null}) {
+function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onChangeCommissionFloor, onSaveGoal, onDeleteGoal, onSaveBusinessUnit, onDeleteBusinessUnit, onSave, onSaveMany, onDelete, onDeleteMany , settingsExtra = null, allowsTab = null, deudores = null, misVentas = null, embudo = null, ventas0003 = null}) {
   const currentMonth = new Date().toISOString().slice(0, 7);
   const units = unitsMapFrom(businessUnits);
   const unitNames = Object.keys(units);
@@ -343,7 +343,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
   // con el botón «Subir PDF y registrar venta» y la lista plegada «Ventas cargadas a mano». Siguen contando igual
   // (Resumen, Objetivos, piso de comisión). «Mis ventas» se ve siempre (sin conexión queda solo la carga manual).
   const [manualOpen, setManualOpen] = useState(false);
-  const salesTabs = visibleTabs(SALES_TABS, allowsTab).filter((tab) => tab.id !== 'embudo' || embudo);
+  const salesTabs = visibleTabs(SALES_TABS, allowsTab).filter((tab) => (tab.id !== 'embudo' || embudo) && (tab.id !== 'ventas0003' || ventas0003));
   const salesTab = salesTabs.some((tab) => tab.id === pickedSalesTab) ? pickedSalesTab : salesTabs[0]?.id || '';
   function saveBulkSelected() {
     const toSave = bulkDrafts.filter((row) => bulkSelected.includes(row.rowId)).map((row) => normalizedSale(row, units));
@@ -472,6 +472,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
     </>}
     {salesTab === 'embudo' && embudo}
     {salesTab === 'deudores' && deudores}
+    {salesTab === 'ventas0003' && ventas0003}
     {salesTab === 'ajustes' && <>
     <GoalsPanel goals={goalsList} sales={items} businessUnits={businessUnits} currentMonth={currentMonth} currentQuarter={currentQuarter} onSaveGoal={onSaveGoal} onDeleteGoal={onDeleteGoal}/>
     <BusinessUnitsPanel businessUnits={businessUnits} onSave={(unit) => { const frozen = freezeClosedMonths(commissionFloor, units, { firstMonth: firstSaleMonth }); if (frozen !== commissionFloor) onChangeCommissionFloor?.(frozen); return onSaveBusinessUnit(unit); }} onDelete={onDeleteBusinessUnit}/>

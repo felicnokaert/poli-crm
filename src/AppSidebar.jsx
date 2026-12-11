@@ -75,7 +75,7 @@ export const NAV_GROUPS = [
     ["recibos", "Cobros", Receipt],
     ["facturacion", "Facturación", FileText],
     ["compras", "Compras", ShoppingCart],
-    ["gastos", "Gastos", Wallet],
+    ["gastos", "Pagos", Wallet], // 11/12 (Felipe): «Gastos» pasa a llamarse «Pagos» (gastos + pagos a proveedores)
     // 04/12 (Felipe: «reemplazar Nitro PDF»): editor de PDF que corre en el navegador (src/PdfEditor.jsx).
     ["pdf", "Editor de PDF", FilePen],
   ]],

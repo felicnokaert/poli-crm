@@ -6,7 +6,7 @@
 // También compara proveedores para un producto y arma el texto que usa Poli (agente Compras).
 import { supplierKey, nameScore } from './purchase-match.mjs';
 import { normCode } from './quote-stock.mjs';
-import { invoiceFlags } from './purchase-orders.mjs';
+import { invoiceFlags, companyOf, COMPANIES } from './purchase-orders.mjs';
 
 const plain = (value) => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const DAY = 86400000;
@@ -46,7 +46,7 @@ function blankSupplier(key, name = '') {
     products: new Map(), leads: [], onTime: 0, late: 0, open: 0, payments: 0, paymentsTotal: { USD: 0, ARS: 0 }, lastPayment: '',
     invoices: 0, invoiceDiffs: 0, invoiceOpenDiffs: 0, unpaid: 0, noInvoice: 0,
     purchases: [], overdue: [], currencies: { USD: 0, ARS: 0 },
-    profile: null, directory: null,
+    profile: null, directory: null, companies: new Set(), confirmDays: [], partial: 0,
   };
 }
 
@@ -68,6 +68,9 @@ export function buildSupplierBook({ orders = [], items = [], events = [], invoic
   const itemsBy = new Map();
   for (const item of items) { if (!itemsBy.has(item.order_id)) itemsBy.set(item.order_id, []); itemsBy.get(item.order_id).push(item); }
   const received = firstReceptions(events);
+  // 11/12: cuándo confirmó el proveedor (estado «Aceptado», evento 'aceptada').
+  const accepted = new Map();
+  for (const event of [...events, ...invoiceEvents]) if (event?.kind === 'aceptada' && event.order_id && event.at && (!accepted.has(event.order_id) || dayOf(event.at) < accepted.get(event.order_id))) accepted.set(event.order_id, dayOf(event.at));
   // 05/12: facturas del proveedor comparadas contra la orden (eventos 'factura' / 'factura-resuelta').
   const invoicesBy = new Map();
   for (const row of [...events, ...invoiceEvents]) {
@@ -88,6 +91,10 @@ export function buildSupplierBook({ orders = [], items = [], events = [], invoic
     if (order.status !== 'recibida') supplier.open += 1;
     const currency = order.currency === 'ARS' ? 'ARS' : 'USD';
     supplier.currencies[currency] += 1;
+    const company = companyOf(order.company);
+    if (company) supplier.companies.add(company);
+    if (order.status === 'recibida_parcial') supplier.partial += 1;
+    if (accepted.has(order.id) && order.ordered_at) { const wait = daysBetween(order.ordered_at, accepted.get(order.id)); if (wait >= 0) supplier.confirmDays.push(wait); }
     // 06/12: órdenes pedidas cuya fecha estimada ya pasó sin recibirse del todo (cómo viene el proveedor).
     if (order.status !== 'recibida' && order.eta && dayOf(order.eta) < now) supplier.overdue.push({ id: order.id, number: order.number || order.code || '', eta: dayOf(order.eta), days: daysBetween(order.eta, now) });
     // 06/12: cada compra por separado, para el ranking por período (3/6/12 meses).
@@ -150,12 +157,25 @@ export function buildSupplierBook({ orders = [], items = [], events = [], invoic
     if (profile.name && !supplier.orders) supplier.name = profile.name;
   }
 
-  // Contabilium: solo completa CUIT/contacto de los que ya están (no suma los ~900 de la lista a la libreta).
-  const directoryBy = new Map();
+  // 11/12 (bug que vio Felipe: «se trajeron 847 proveedores» y la lista decía 0): los proveedores de Contabilium SON
+  // proveedores. Si ya están (por nombre, nombre de fantasía o CUIT de la ficha) se completa su CUIT y contacto; si no,
+  // entran a la lista con la empresa del grupo donde están cargados (para filtrar por empresa).
+  const byCuit = new Map();
+  for (const supplier of byKey.values()) { const cuit = String(supplier.profile?.cuit || '').replace(/\D/g, ''); if (cuit) byCuit.set(cuit, supplier); }
   for (const row of directory) {
-    for (const name of [row?.name, row?.fantasia]) { const key = supplierKey(name); if (key && !directoryBy.has(key)) directoryBy.set(key, row); }
+    if (!row?.name) continue;
+    const keys = [supplierKey(row.name), supplierKey(row.fantasia)].filter(Boolean);
+    const cuit = String(row.cuit || '').replace(/\D/g, '');
+    let supplier = keys.map((key) => byKey.get(key)).find(Boolean) || (cuit ? byCuit.get(cuit) : null);
+    if (!supplier) {
+      if (!keys[0]) continue;
+      supplier = blankSupplier(keys[0], row.name);
+      byKey.set(keys[0], supplier);
+      if (cuit) byCuit.set(cuit, supplier);
+    }
+    supplier.directory = supplier.directory ? { ...row, ...supplier.directory, telefono: supplier.directory.telefono || row.telefono, email: supplier.directory.email || row.email } : row;
+    for (const company of [...(row.companies || []), row.company]) { const id = companyOf(company); if (id) supplier.companies.add(id); }
   }
-  for (const supplier of byKey.values()) supplier.directory = directoryBy.get(supplier.key) || null;
 
   return [...byKey.values()].map((supplier) => finish(supplier, now));
 }
@@ -170,8 +190,12 @@ function finish(supplier, today) {
   return {
     key: supplier.key,
     name: supplier.name || profile.name || supplier.key,
-    estado: profile.estado || (supplier.orders ? 'activo' : 'prospecto'),
-    origen: profile.origen || (supplier.orders ? 'compras' : 'manual'),
+    estado: profile.estado || (supplier.orders || supplier.directory ? 'activo' : 'prospecto'),
+    origen: profile.origen || (supplier.orders ? 'compras' : supplier.directory ? 'contabilium' : 'manual'),
+    companies: COMPANIES.map(([id]) => id).filter((id) => supplier.companies.has(id)),
+    confirmDays: median(supplier.confirmDays),
+    confirmSamples: supplier.confirmDays.length,
+    partial: supplier.partial,
     cuit: profile.cuit || directory.cuit || '',
     telefono: profile.telefono || directory.telefono || '',
     email: profile.email || directory.email || '',
@@ -284,6 +308,46 @@ export function supplierVerdict(supplier = {}) {
     : { id: 'conviene', label: serious ? 'Conviene, con ojo' : 'Conviene', reasons: [...good, ...bad] };
 }
 
+/**
+ * 11/12 (Felipe y Diego: «un puntaje del proveedor como el de los clientes»): 0 a 100, arranca en 100 y resta por lo que
+ * falla (tarda en confirmar, tarda o no llega a tiempo, entrega incompleta, factura con diferencias de precio o
+ * cantidad). Sin nada medido devuelve score null («sin datos»). tone: verde 70+, amarillo 40-69, rojo menos de 40.
+ */
+export function supplierScore(supplier = {}) {
+  const reasons = [];
+  let score = 100;
+  let measured = false;
+  const take = (points, reason) => { score -= points; reasons.push(reason); };
+  if (supplier.confirmSamples) {
+    measured = true;
+    if (supplier.confirmDays > 15) take(20, `Tarda ${supplier.confirmDays} días en confirmar la orden.`);
+    else if (supplier.confirmDays > 7) take(10, `Tarda ${supplier.confirmDays} días en confirmar la orden.`);
+  }
+  if (supplier.measured) {
+    measured = true;
+    if (supplier.onTimePct != null && supplier.onTimePct < 60) take(25, `Entregó a tiempo solo el ${supplier.onTimePct} %.`);
+    else if (supplier.onTimePct != null && supplier.onTimePct < 80) take(10, `Entregó a tiempo el ${supplier.onTimePct} %.`);
+  }
+  if (supplier.leadDays != null) {
+    measured = true;
+    if (supplier.leadDays >= 30) take(15, `Tarda ${supplier.leadDays} días en entregar.`);
+    else if (supplier.leadDays >= 15) take(5, `Tarda ${supplier.leadDays} días en entregar.`);
+  }
+  const overdue = (supplier.overdue || []).length;
+  if (overdue) { measured = true; take(Math.min(30, overdue * 10), `${overdue} orden${overdue === 1 ? '' : 'es'} atrasada${overdue === 1 ? '' : 's'}${supplier.overdue[0]?.days >= 30 ? ` (una, ${supplier.overdue[0].days} días)` : ''}.`); }
+  if (supplier.partial) { measured = true; take(Math.min(20, supplier.partial * 8), `${supplier.partial} entrega${supplier.partial === 1 ? '' : 's'} incompleta${supplier.partial === 1 ? '' : 's'}.`); }
+  if (supplier.invoices) {
+    measured = true;
+    if (supplier.invoiceDiffs) take(Math.min(20, supplier.invoiceDiffs * 8), `${supplier.invoiceDiffs} de ${supplier.invoices} facturas con diferencias de precio o cantidad.`);
+    if (supplier.invoiceOpenDiffs) take(10, `${supplier.invoiceOpenDiffs} con diferencias sin resolver.`);
+  }
+  if (!measured) return { score: null, tone: '', label: 'Sin datos', reasons: ['Aparece cuando haya órdenes confirmadas, recibidas o facturas comparadas.'] };
+  score = Math.max(0, Math.min(100, score));
+  if (!reasons.length) reasons.push('Cumple: confirma, entrega a tiempo y factura lo pedido.');
+  const tone = score >= 70 ? 'verde' : score >= 40 ? 'amarillo' : 'rojo';
+  return { score, tone, label: tone === 'verde' ? 'Cumple' : tone === 'amarillo' ? 'A mejorar' : 'Problemas', reasons };
+}
+
 /** Fidelización por CANTIDAD de compras de los últimos 12 meses (Felipe: cantidad antes que monto). */
 export function loyaltyOf(orders12 = 0, orders = 0) {
   if (orders12 >= 12) return { id: 'clave', label: 'Proveedor clave', note: 'le compramos casi todos los meses' };
@@ -308,9 +372,10 @@ export function rankSuppliers(list = [], { dollar = 0, months = 12, today = '' }
 }
 
 /** Filtros de la lista. */
-export function filterSuppliers(list = [], { text = '', estado = '', withConditions = '' } = {}) {
+export function filterSuppliers(list = [], { text = '', estado = '', withConditions = '', empresa = '' } = {}) {
   const words = plain(text).trim().split(/\s+/).filter(Boolean);
   return list.filter((supplier) => (!estado || supplier.estado === estado)
+    && (!empresa || (empresa === 'sin' ? !(supplier.companies || []).length : (supplier.companies || []).includes(empresa)))
     && (!withConditions || (withConditions === 'sin' ? !hasConditions(supplier.profile) : hasConditions(supplier.profile)))
     && (!words.length || words.every((word) => plain(`${supplier.name} ${supplier.cuit} ${supplier.ciudad} ${supplier.profile?.rubro || ''} ${supplier.profile?.productos || ''} ${supplier.products.map((product) => `${product.sku} ${product.name}`).join(' ')}`).includes(word))));
 }

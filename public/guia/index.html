@@ -98,7 +98,7 @@
     <li><a href="#cobros">Cobros</a></li>
     <li><a href="#facturacion">Facturación</a></li>
     <li><a href="#compras">Compras</a></li>
-    <li><a href="#gastos">Gastos</a></li>
+    <li><a href="#gastos">Pagos</a></li>
     <li><a href="#pdf">Editor de PDF</a></li>
     <li><a href="#rrhh">RRHH</a></li>
     <li><a href="#academia">Academia</a></li>
@@ -430,18 +430,19 @@
   <div class="cuerpo">
     <span class="donde">Menú → Administración → Compras</span>
     <ul>
-      <li><b>Órdenes:</b> lo que estamos por recibir; «Subir comprobante de compra» (factura, ticket o remito, foto o archivo: lo lee la IA) y «Recibir mercadería». «Practicar» crea una orden de prueba.</li>
-      <li><b>Proveedores:</b> ranking y ficha con «¿Nos conviene?», plazos reales y condiciones.</li>
-      <li><b>Comparar:</b> los proveedores de un producto lado a lado. <b>Buscar nuevos:</b> fabricantes y distribuidores en el mapa.</li>
+      <li><b>Órdenes de compra:</b> lo que pedimos, con los estados de Contabilium (Pendiente, Aceptado, Pagado, Conciliado), filtros por empresa y local o importación, y sus archivos (OC, factura, remito: se suben o se arrastran). Adentro, <b>Recepción (provisoria)</b>: lo que llegó, producto por producto, desde el celular. «Practicar» crea una orden de prueba.</li>
+      <li><b>Compras (comprobantes):</b> lo que factura el proveedor, de las 4 empresas, con stock o sin stock. «Subir comprobante de compra» (foto, PDF o arrastrado): la IA lo compara con la orden, pasa los precios de pesos a dólares con el tipo de cambio y aprende los códigos del proveedor.</li>
+      <li><b>Proveedores:</b> todos (también los de Contabilium, por empresa), con puntaje, ranking y ficha. Adentro, <b>Comparar precios</b> y <b>Buscar nuevos</b>.</li>
+      <li><b>Qué comprar:</b> qué pedir y cuánto; adentro, <b>Importación</b>.</li>
     </ul>
   </div>
 </details>
 
 <details class="card" id="gastos">
-  <summary><span class="ico">🧾</span><span>Gastos<span class="que">Cada gasto con su ticket o factura</span></span><span class="flecha">›</span></summary>
+  <summary><span class="ico">🧾</span><span>Pagos<span class="que">Gastos y pagos a proveedores</span></span><span class="flecha">›</span></summary>
   <div class="cuerpo">
-    <span class="donde">Menú → Administración → Gastos</span>
-    <p>Para administración, gerencia y los administradores. Sirve para pasar de la ganancia bruta a la neta.</p>
+    <span class="donde">Menú → Administración → Pagos</span>
+    <p>Antes se llamaba «Gastos». Además de los gastos, en <b>Pagos a proveedores</b> se carga cada pago (orden de pago) con su caja, cheque y comprobante, y las órdenes de compra que cancela quedan «Pagado». Para administración, gerencia y los administradores. Sirve para pasar de la ganancia bruta a la neta.</p>
     <ul>
       <li><b>Cargar gasto:</b> subí la foto o el PDF del ticket o factura; la IA completa fecha, proveedor, CUIT, total e IVA. Revisalos, elegí categoría, empresa, depósito y medio de pago, y guardá.</li>
       <li>Sin ticket se puede cargar igual, pero queda marcado en rojo «Sin comprobante».</li>

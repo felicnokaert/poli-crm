@@ -6977,6 +6977,7 @@ select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
   .turnos-chip { font-size: 0; height: 6px; padding: 0; border-radius: 3px; }
   .turnos-chips { grid-template-columns: repeat(auto-fill, minmax(8px, 1fr)); }
   .turnos-cards { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* 11/12 MAS TIN → Facturas 0003: resumen arriba, filtros simples y lista por mes (src/MastinPedidos.jsx MastinFacturas). */
 .mtf { display: grid; gap: 12px; min-width: 0; }

@@ -89,10 +89,31 @@ test("remito: entrega parcial con kilos a mano y «Ya lo hice a mano» en la fac
   const armado = view.container.querySelector(".mtd-armado");
   const check = [...armado.querySelectorAll("input[type=checkbox]")].find((i) => /Entrega parcial/.test(i.parentElement.textContent));
   fireEvent.click(check);
-  const kilos = [...armado.querySelectorAll("input[type=number]")];
+  const kilos = [...armado.querySelectorAll("input[type=number]")].filter((i) => /factura \d/.test(i.parentElement.textContent));
   assert.equal(kilos.length, 2);
   fireEvent.change(kilos[0], { target: { value: "110" } });
   fireEvent.change(kilos[1], { target: { value: "125" } });
   await waitFor(() => assert.match(armado.textContent, /1\.907\.377,5/)); // mitad del VPS
   assert.match(armado.textContent, /Entrega parcial: el VPS es la parte proporcional/);
+});
+
+test("remito: número sugerido = mayor usado + 1 (editable) y T.C. del VPS a mano", async () => {
+  const { default: Armar } = await loadJsxModule("src/MastinDocs.jsx");
+  const tablas = { ...base(), mastin_remitos: [{ numero: "0002-00001472", sistemas: "220 SP-618\nFactura 0003-00009999" }] };
+  const view = render(React.createElement(Armar, { supabase: fake(tablas), docs: { remito: { ultimo: "0002-00001463" } } }));
+  await waitFor(() => assert.ok(view.container.querySelector(".mtd-fila")));
+  fireEvent.click([...view.container.querySelectorAll(".mtd-fila")].find((f) => /Pedido #7/.test(f.textContent)).querySelector("button"));
+  await waitFor(() => assert.ok(view.container.querySelector(".mtd-armado")));
+  const armado = view.container.querySelector(".mtd-armado");
+  const numero = armado.querySelector(".mtd-numero input");
+  assert.equal(numero.value, "0002-00001473");
+  fireEvent.change(numero, { target: { value: "0002-00001472" } });
+  assert.match(armado.textContent, /ya se usó/);
+  assert.ok([...armado.querySelectorAll("button")].some((b) => /Hicieron uno a mano/.test(b.textContent)));
+  assert.match(armado.textContent, /3\.814\.755/);
+  const tc = [...armado.querySelectorAll("input[type=number]")].find((i) => /T\.C\./.test(i.parentElement.textContent));
+  assert.equal(tc.value, "1645");
+  fireEvent.change(tc, { target: { value: "1655" } });
+  await waitFor(() => assert.match(armado.textContent, /3\.837\.945/));
+  assert.match(armado.textContent, /Escrito a mano/);
 });

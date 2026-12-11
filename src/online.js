@@ -42,7 +42,7 @@ export async function loadMyChannels(email) {
   if (!normalized) return [];
   const { data, error } = await supabase
     .from('whatsapp_channels')
-    .select('channel_key,label,display_number,color')
+    .select('*') // 11/12: también company y platform cuando existan
     .contains('member_emails', [normalized])
     .order('channel_key');
   if (error) throw error;

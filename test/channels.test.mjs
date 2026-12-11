@@ -104,7 +104,9 @@ test('el panel ChannelsAdmin renderiza su formulario y la ayuda sin explotar', a
   const { loadJsxModule } = await import('./helpers/load-jsx.mjs');
   const mod = await loadJsxModule('test/fixtures/channels-admin-with-confirm.jsx');
   const html = renderToStaticMarkup(React.createElement(mod.ChannelsAdminWithConfirm));
-  assert.match(html, /Canales de WhatsApp/);
-  assert.match(html, /Crear canal/);
-  assert.match(html, /Quién lo usa/);
+  assert.match(html, /Cuentas conectadas/);
+  assert.match(html, /Crear cuenta/);
+  assert.match(html, /Quién la ve/);
+  assert.match(html, /Instagram/);
+  assert.match(html, /Facebook/);
 });

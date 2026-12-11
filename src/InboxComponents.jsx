@@ -11,6 +11,50 @@ import { FAMILIES } from "./families.mjs";
 import { TRIAGE_VARIABLES, scoreTriage } from "./commercial-triage.mjs";
 import { shouldCreateFollowup } from "./followup-policy.mjs";
 import { CHANNELS, INTENTS, PIPELINE, commercialStage, useModalEscape } from "./app-shared";
+import { colorOf, companyOf, contactName, postOf, sourceLabel, sourceOf } from "./inbox-sources.mjs";
+import { PlatformIcon } from "./PlatformIcon.jsx";
+export { PlatformIcon };
+
+// Chip de la empresa (color de la línea) y chip de la plataforma («Instagram · comentario»).
+export function SourceChips({ item }) {
+  const keys = item.channels?.length ? item.channels : [item.channel];
+  const source = sourceOf(item);
+  return (
+    <span className="source-chips">
+      {keys.map((key) => {
+        const channel = CHANNELS[key] || {};
+        const color = colorOf(key, channel);
+        return (
+          <span key={key} className="source-chip company-chip" style={{ "--chip-color": color }} title={channel.name || key}>
+            <span className="company-chip-dot" aria-hidden="true" />
+            {companyOf(key, channel)}
+          </span>
+        );
+      })}
+      <span className={`source-chip platform-chip platform-${source.platform}${source.kind === "comment" ? " is-comment" : ""}`}>
+        <PlatformIcon platform={source.platform} />
+        {sourceLabel(item)}
+      </span>
+    </span>
+  );
+}
+
+// «En la publicación …» con «Ver publicación» si hay link. Va fuera del botón de la fila (no se anidan links en botones).
+export function PostLink({ item }) {
+  const post = postOf(item);
+  if (!post) return null;
+  return (
+    <p className="post-link">
+      Comentó en una publicación{post.id && !post.url ? ` (id ${post.id})` : ""}
+      {post.url && (
+        <>
+          {" · "}
+          <a href={post.url} target="_blank" rel="noopener noreferrer">Ver publicación</a>
+        </>
+      )}
+    </p>
+  );
+}
 
 export function LegacyInboxRow({ item, onDelete }) {
   const name =
@@ -61,13 +105,9 @@ export function InboxRow({
     archived: "Archivada",
     excluded: `No comercial${item.excludedCategory ? ` · ${item.excludedCategory}` : ""}`,
   };
-  const name =
-    item.customer_name || item.customer_wa_id || "Contacto sin identificar";
+  const name = contactName(item);
   const insights = Array.isArray(item.events) ? analyzeConversation(item.events) : null;
   const intent = inferIntent(item.text_body);
-  const channelNames = (item.channels || [item.channel])
-    .map((key) => CHANNELS[key]?.name || "WhatsApp")
-    .join(" + ");
   const occurred = new Date(item.occurred_at);
   const dateTime = `${occurred.toLocaleDateString("es-AR")} · ${occurred.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false })} hs`;
   const excludeSelect = (
@@ -106,7 +146,7 @@ export function InboxRow({
       >
         <span
           className="channel-dot"
-          style={{ background: CHANNELS[item.channel]?.color || "#7d8790" }}
+          style={{ background: colorOf(item.channel, CHANNELS[item.channel] || {}) }}
         />
         <div>
           <div className="inbox-name">
@@ -120,9 +160,12 @@ export function InboxRow({
               <span className="channel-warning">Canal duplicado corregido</span>
             )}
           </div>
+          <SourceChips item={item} />
           <span>
-            {channelNames} · {dateTime} · {item.messageCount || 1}{" "}
-            {(item.messageCount || 1) === 1 ? "mensaje" : "mensajes"}
+            {dateTime} · {item.messageCount || 1}{" "}
+            {sourceOf(item).kind === "comment"
+              ? (item.messageCount || 1) === 1 ? "comentario" : "comentarios"
+              : (item.messageCount || 1) === 1 ? "mensaje" : "mensajes"}
           </span>
           <p>
             {item.text_body || `[${item.message_type || "mensaje sin texto"}]`}
@@ -144,6 +187,7 @@ export function InboxRow({
         </div>
         <ChevronRight size={18} />
       </button>
+      <PostLink item={item} />
       {pending && (
         <button
           type="button"
@@ -388,6 +432,8 @@ export function InboxDraftModal({ draft, setDraft, onClose, onConfirm }) {
         </div>
         <div className="source-message">
           <strong>Conversación detectada</strong>
+          <SourceChips item={draft.event} />
+          <PostLink item={draft.event} />
           <p>
             {draft.event.text_body ||
               `[${draft.event.message_type || "mensaje sin texto"}]`}

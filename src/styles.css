@@ -7131,3 +7131,40 @@ button.mtf-chip { cursor: pointer; }
   .account-row .modal-actions { width: 100%; }
   .post-link { margin-left: 8px; }
 }
+
+/* 11/12 Compras (Felipe y Diego): estados como Contabilium, partes de pestaña, recepción provisoria y vínculos. */
+.compras-parts { max-width: 100%; overflow-x: auto; align-self: flex-start; margin: 0 0 10px; }
+.compras-parts button { white-space: nowrap; }
+.purchase-status.ctb-pendiente { background: #fff4dc; color: #8a5a12; }
+.purchase-status.ctb-aceptado { background: #e6effb; color: #1f4f8f; }
+.purchase-status.ctb-pagado { background: #efe8fb; color: #5b3b99; }
+.purchase-status.ctb-conciliado { background: #e7f3ec; color: #22684a; }
+.purchase-status.ctb-anulada { background: #f2f2f3; color: #8a8b8f; text-decoration: line-through; }
+.purchase-ctb-steps { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; padding: 0; margin: 0 0 10px; counter-reset: ctb; }
+.purchase-ctb-steps li { flex: 1 1 0; min-width: 72px; text-align: center; padding: 6px 4px; border-radius: var(--radius-sm); background: #efeff0; color: var(--color-text-mid); font-size: var(--fs-xs); font-weight: 700; }
+.purchase-ctb-steps li.is-done { background: #e7f3ec; color: #22684a; }
+.purchase-ctb-steps li[aria-current="step"] { outline: 2px solid #22684a; }
+.purchase-suggest button, .purchase-picker-list button { margin: 2px 4px 0 0; }
+.purchase-picker { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-left: 6px; }
+.purchase-picker input { min-width: 0; width: 220px; max-width: 100%; }
+.purchase-picker-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.purchase-tc input { width: 110px; margin-left: 6px; }
+.purchase-reception-lines { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
+.purchase-reception-lines li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.purchase-reception-lines li > span:first-child { min-width: 0; flex: 1 1 200px; }
+.purchase-stepper { display: flex; align-items: center; gap: 6px; }
+.purchase-stepper button.secondary { min-width: 44px; min-height: 44px; font-size: 1.2rem; padding: 0; }
+.purchase-stepper .purchase-num { width: 80px; min-height: 44px; text-align: center; }
+.purchase-ctb { margin-top: 14px; }
+.purchase-ctb code { font-size: var(--fs-xs); word-break: break-all; }
+@media (max-width: 420px) {
+  .purchase-stepper { width: 100%; }
+  .purchase-stepper .purchase-num { flex: 1 1 auto; }
+  .purchase-ctb-steps li { min-width: 60px; }
+}
+.file-drop { border-radius: 12px; }
+.file-drop.is-over { outline: 2px dashed var(--color-success); outline-offset: 2px; }
+.purchase-files { padding: 8px; border: 1px dashed var(--color-border); }
+.purchase-files-pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; }
+.purchase-files-button { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 7px 12px; border-radius: var(--radius-sm); }
+.purchase-pay-note { margin: 4px 0 0; }

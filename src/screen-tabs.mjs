@@ -109,11 +109,15 @@ export const COBROS_DUENO_TABS = COBROS_SOLO_DUENO.map(([id, label]) => t(id, la
 // son permisos (compras.proveedores, compras.comparar-proveedores, compras.buscar-proveedores-nuevos).
 // 7/12: «Qué comprar» (MRP: pronóstico, Producción, stock, lo pedido y el plazo real de cada proveedor; src/PurchaseNeeds.jsx).
 // 7/12: «Importación» (la planilla de solicitudes de importación de Juan, que se completa sola; src/PurchaseImport.jsx).
-export const COMPRAS_TABS = [t('ordenes', 'Órdenes', null), t('necesidades', 'Qué comprar'), t('importacion', 'Importación'), t('proveedores', 'Proveedores'), t('comparar', 'Comparar', 'Comparar', 'comparar-proveedores'), t('buscar', 'Buscar nuevos', 'Buscar nuevos', 'buscar-proveedores-nuevos')];
+// 11/12 (Felipe y Diego: «son muchos módulos»): 4 pestañas. Comparar y Buscar nuevos van dentro de Proveedores e
+// Importación dentro de Qué comprar: siguen siendo permisos con la MISMA clave (PERMISSION_TABS / PERMISSION_TAB_KEYS),
+// así lo que Felipe tildó sigue valiendo. «Compras (comprobantes)» = las facturas que emite el proveedor.
+export const COMPRAS_TABS = [t('ordenes', 'Órdenes de compra', null), t('comprobantes', 'Compras (comprobantes)'), t('proveedores', 'Proveedores'), t('necesidades', 'Qué comprar')];
 // 9/12 (Felipe: «Catálogo era la lista para imprimir y pasar a los clientes, no lo veo más»): Presupuestos suma la
 // pestaña «Catálogo para clientes» (src/ClientCatalog.jsx). «Mis presupuestos» no es permiso (siempre se ve).
 export const QUOTER_TABS = [t('presupuestos', 'Mis presupuestos', null), t('catalogo', 'Catálogo para clientes')];
-export const GASTOS_TABS = [t('lista', 'Gastos'), t('tablero', 'Tablero'), t('categorias', 'Categorías')];
+// 11/12 (Felipe): el módulo se llama «Pagos» (la clave sigue siendo gastos): gastos y pagos a proveedores / órdenes de pago.
+export const GASTOS_TABS = [t('lista', 'Gastos'), t('proveedores', 'Pagos a proveedores'), t('tablero', 'Tablero'), t('categorias', 'Categorías')];
 export const ACADEMY_TABS = [t('products', 'Productos'), t('sell', 'Cómo vender'), t('competition', 'Competencia'), t('team', 'Equipo'), t('practice', 'Práctica'), t('mercadolibre', 'Mercado Libre'), t('metricas', 'Métricas del negocio'), t('technical', 'Fichas técnicas')];
 export const RRHH_TABS = [t('personas', 'Personas'), t('organigrama', 'Organigrama'), t('vacaciones', 'Vacaciones'), t('licencias', 'Licencias'), t('indumentaria', 'Indumentaria'), t('sueldos', 'Sueldos y horas'), t('fichero', 'Fichero')];
 // 03/12 (Felipe: «el Fichero que lo tengan Felipe y Diego nomás; que esté en RRHH»): «Fichero» es pestaña de RRHH
@@ -134,10 +138,10 @@ export const PERMISSION_TABS = {
   stock: ['Se termina (columna y filtro)'],
   // 06/12: «Leer documento del proveedor» y «Comparar con la factura» salieron (#589); el permiso que quedó habilita
   // «Subir comprobante de compra» (lee con IA). Misma clave de antes (compras.leer-documento-del-proveedor-ia).
-  compras: ['Subir comprobante de compra (IA)'],
+  compras: ['Subir comprobante de compra (IA)', 'Comparar', 'Buscar nuevos', 'Importación'],
 };
 // Clave guardada de los permisos que no son pestaña y cambiaron de rótulo.
-export const PERMISSION_TAB_KEYS = { compras: { 'Subir comprobante de compra (IA)': 'leer-documento-del-proveedor-ia' } };
+export const PERMISSION_TAB_KEYS = { compras: { 'Subir comprobante de compra (IA)': 'leer-documento-del-proveedor-ia', Comparar: 'comparar-proveedores', 'Buscar nuevos': 'buscar-proveedores-nuevos' } };
 
 // Rótulos de «Qué ve» de una lista de pestañas (sin las que no son permiso).
 export const queLabels = (tabs = []) => tabs.filter((tab) => tab.que).map((tab) => tab.que);

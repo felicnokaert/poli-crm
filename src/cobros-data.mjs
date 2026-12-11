@@ -23,7 +23,7 @@ const newId = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUI
 export async function catalogosCobros(db) {
   const [u, c, pv] = await Promise.all([
     db.from('unidades_negocio').select('id,codigo,nombre,tipo,activa').order('codigo'),
-    db.from('cuentas_bancarias').select('id,unidad_id,banco,moneda,alias,aliases,cbu,nro_cuenta,titular,activa,tipo_identificador,notas,punto_venta_id').order('banco'),
+    db.from('cuentas_bancarias').select('id,unidad_id,banco,moneda,alias,aliases,cbu,nro_cuenta,titular,activa,tipo_identificador,notas,punto_venta_id,contabilium_banco_id').order('banco'),
     db.from('puntos_venta').select('id,unidad_id,numero,nombre,es_general,activo').order('numero'),
   ]);
   fail(u.error); fail(c.error);
@@ -694,10 +694,35 @@ export async function guardarCuenta(db, form, id = null) {
     titular: String(form.titular || '').trim() || null, notas: String(form.notas || '').trim() || null,
     tipo_identificador: form.tipo_identificador === 'CVU' ? 'CVU' : 'CBU', activa: form.activa !== false,
   };
+  const idCb = String(form.contabilium_banco_id ?? '').replace(/\D/g, '');
+  if ('contabilium_banco_id' in form) row.contabilium_banco_id = idCb ? Number(idCb) : null;
   const res = id ? await db.from('cuentas_bancarias').update(row).eq('id', id) : await db.from('cuentas_bancarias').insert({ ...row, origen: 'app' });
   if (res.error?.code === '23505') return { ok: false, aviso: 'Ya hay una cuenta con ese CBU.' };
   fail(res.error);
   return { ok: true };
+}
+
+/** Nº de banco de Contabilium de los terceros (MASTIN/SERCOB) en cada empresa que emite. */
+export async function bancosTercero(db) {
+  const { data, error } = await db.from('bancos_tercero_cb').select('unidad_tercero_id,unidad_emisora_id,contabilium_banco_id');
+  fail(error);
+  return data || [];
+}
+
+/** «Usar este número»: lo pone en la cuenta (cuenta:<id>) o en el tercero de esa empresa (tercero:MASTIN@POLIOCHO). */
+export async function usarBancoCb(db, { key, idBanco, unidades = [] }) {
+  const n = Number(idBanco);
+  if (!Number.isInteger(n) || n <= 0) return { ok: false, aviso: 'Número inválido.' };
+  const [tipo, resto] = String(key).split(':');
+  if (tipo === 'cuenta') { const { error } = await db.from('cuentas_bancarias').update({ contabilium_banco_id: n }).eq('id', resto); fail(error); return { ok: true }; }
+  if (tipo === 'tercero') {
+    const [tercero, emisora] = String(resto || '').split('@');
+    const t = unidades.find((u) => u.codigo === tercero); const e = unidades.find((u) => u.codigo === emisora);
+    if (!t || !e) return { ok: false, aviso: 'No encontré el tercero o la empresa.' };
+    const { error } = await db.from('bancos_tercero_cb').upsert({ unidad_tercero_id: t.id, unidad_emisora_id: e.id, contabilium_banco_id: n }, { onConflict: 'unidad_tercero_id,unidad_emisora_id' });
+    fail(error); return { ok: true };
+  }
+  return { ok: false, aviso: 'Hay más de una cuenta con ese banco: cargá el número a mano en «Editar».' };
 }
 
 /** Clientes de Recibos (paginado), con filtro de búsqueda y «sin mail». */

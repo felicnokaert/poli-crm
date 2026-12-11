@@ -341,7 +341,7 @@ export const SCREEN_HELP = {
       Resumen: T('Cobros del mes por empresa y forma de pago.', 'Ver el mes de un vistazo.', ['Elegí el mes.']),
       'Conciliación': T('Cruce del extracto del banco con los cobros.', 'Encontrar lo que falta cargar.', ['Subí el extracto (Excel o CSV).', 'Revisá las filas sin pareja.']),
       'Cruce con el diario': T('Cruce de una copia del diario de recibos con los pagos de la app.', 'Ver qué está en un lado y no en el otro.', ['Subí la copia del diario.']),
-      Cuentas: T('Las cuentas bancarias de cada empresa.', 'Saber a qué empresa va cada transferencia.', ['Editá o sumá una cuenta.']),
+      Cuentas: T('Las cuentas bancarias de cada empresa, con su Nº de banco en Contabilium.', 'Saber a qué empresa va cada transferencia y poder emitir el recibo (sin el Nº de banco no se emite).', ['Editá o sumá una cuenta.', '«Número de banco en Contabilium» → «Buscar los números»: la app lo averigua con el DIARIO y los recibos ya hechos; revisá y tocá «Usar este número».']),
       Pagos: T('Todos los pagos confirmados.', 'Buscar un pago y, si hace falta, volverlo a revisar.', ['Buscá por cliente o importe.']),
       'Enlaces de carga': T('Links para que un cliente o vendedor suba comprobantes sin usuario.', 'Recibir comprobantes sin pasarlos a mano.', ['Creá el enlace y mandalo.', 'Desactivalo cuando no sirva más.']),
       Entrenamiento: T('Correcciones de lectura y reglas que aprende el lector.', 'Que el lector se equivoque menos.', ['Revisá las correcciones y lo que escribe el equipo.']),

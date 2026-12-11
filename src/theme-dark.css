@@ -697,6 +697,10 @@
 :root[data-theme="dark"] .mastin-chip.tone-warn { background: #1c1c1f; }
 :root[data-theme="dark"] .mastin-chip.tone-info { background: #26262a; }
 :root[data-theme="dark"] .mastin-chip.tone-ok { background: #26262a; }
+:root[data-theme="dark"] .mastin-chip.tone-anulado { background: #26262a; }
+:root[data-theme="dark"] .mastin-item.is-anulado { background: #1c1c1f; }
+:root[data-theme="dark"] .mastin-anular { background: #1c1c1f; }
+:root[data-theme="dark"] .mastin-motivo { background: #1c1c1f; }
 :root[data-theme="dark"] .fichar-card { background: #1c1c1f; }
 :root[data-theme="dark"] .fichar-pasos li.hecho { background: #26262a; }
 :root[data-theme="dark"] .fichar-ok { background: #26262a; }
@@ -987,6 +991,10 @@
 :root[data-theme="dark"] .mastin-chip.tone-warn { color: #b4b5b9; }
 :root[data-theme="dark"] .mastin-chip.tone-info { color: #b4b5b9; }
 :root[data-theme="dark"] .mastin-chip.tone-ok { color: #b4b5b9; }
+:root[data-theme="dark"] .mastin-chip.tone-anulado { color: #e7e7e9; }
+:root[data-theme="dark"] .mastin-sello { color: #b4b5b9; }
+:root[data-theme="dark"] .mastin-anulado-texto { color: #e7e7e9; }
+:root[data-theme="dark"] .mastin-motivo { color: #b4b5b9; }
 :root[data-theme="dark"] .fichar-pasos li.hecho { color: #b4b5b9; }
 :root[data-theme="dark"] .fichar-ok { color: #b4b5b9; }
 :root[data-theme="dark"] .fichar-error { color: #b4b5b9; }
@@ -1740,6 +1748,10 @@
   :root:not([data-theme="light"]) .mastin-chip.tone-warn { background: #1c1c1f; }
   :root:not([data-theme="light"]) .mastin-chip.tone-info { background: #26262a; }
   :root:not([data-theme="light"]) .mastin-chip.tone-ok { background: #26262a; }
+  :root:not([data-theme="light"]) .mastin-chip.tone-anulado { background: #26262a; }
+  :root:not([data-theme="light"]) .mastin-item.is-anulado { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .mastin-anular { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .mastin-motivo { background: #1c1c1f; }
   :root:not([data-theme="light"]) .fichar-card { background: #1c1c1f; }
   :root:not([data-theme="light"]) .fichar-pasos li.hecho { background: #26262a; }
   :root:not([data-theme="light"]) .fichar-ok { background: #26262a; }
@@ -2030,6 +2042,10 @@
   :root:not([data-theme="light"]) .mastin-chip.tone-warn { color: #b4b5b9; }
   :root:not([data-theme="light"]) .mastin-chip.tone-info { color: #b4b5b9; }
   :root:not([data-theme="light"]) .mastin-chip.tone-ok { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .mastin-chip.tone-anulado { color: #e7e7e9; }
+  :root:not([data-theme="light"]) .mastin-sello { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .mastin-anulado-texto { color: #e7e7e9; }
+  :root:not([data-theme="light"]) .mastin-motivo { color: #b4b5b9; }
   :root:not([data-theme="light"]) .fichar-pasos li.hecho { color: #b4b5b9; }
   :root:not([data-theme="light"]) .fichar-ok { color: #b4b5b9; }
   :root:not([data-theme="light"]) .fichar-error { color: #b4b5b9; }

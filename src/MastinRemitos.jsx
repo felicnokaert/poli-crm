@@ -4,12 +4,22 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { adminFetch } from "./admin-api.mjs";
 import { MASTIN_BUCKET, cambioNuevo, estadoDe, estadoTexto, fechaAR, linkMastin, linkNicolas, mensajeLink, mensajeLinkNicolas, ordenar, rutaArchivo, validarCarga } from "./mastin-remitos.mjs";
+import { FILTROS_REMITOS, MOTIVOS_ANULACION, anuladoInfo, contarRemitos, esRemitoAnulado, filtrarRemitos, mesesRemitos, sistemasVisibles, textoAnulado, validarAnuladoAMano, validarMotivo } from "./mastin-anular.mjs";
+import { anotarNumeroUsado, anularRemito, registrarAnuladoAMano } from "./mastin-anular-data.js";
+import { numeroFueraDeRango, talonarioDe } from "./mastin-docs.mjs";
+import { mandarDoc, useMailsMastin } from "./MastinMail.jsx";
 
 const MastinDocs = lazy(() => import("./MastinDocs.jsx"));
 const Talonarios = lazy(() => import("./MastinDocs.jsx").then((m) => ({ default: m.Talonarios })));
 
 const VACIO = { numero: "", fecha: "", cliente: "", localidad: "", transporte: "", sistemas: "" };
 const COLUMNAS = "id,numero,fecha,cliente,localidad,transporte,sistemas,pdf_path,estado,fecha_estimada,nota_mastin,mastin_at,visto_at,archivado,created_at";
+// 11/12: columnas de la anulación (migración 20261211_mastin_remitos_anular.sql). Sin ellas la lista se lee igual.
+const COLUMNAS_ANULADO = "anulado_at,anulado_por,anulado_motivo,pdf_original_path";
+
+async function miMail(supabase) {
+  try { const { data } = await supabase.auth.getSession(); return data?.session?.user?.email || ""; } catch { return ""; }
+}
 
 // 9/12: mismo componente para el link de Abigail (remitos) y el de Nicolás (pedidos para facturar, solo lectura).
 const LINK_TEXTOS = {
@@ -124,21 +134,131 @@ function CargarRemito({ supabase, onSaved }) {
   );
 }
 
+/**
+ * 11/12 (Felipe): «Anular remito» con motivo obligatorio y confirmación. Sella el PDF con «ANULADO» en grande, el número
+ * queda usado y el pedido / factura vuelve a «sin remito». Si el remito se mandó por mail, ofrece mandar el aviso.
+ */
+function AnularRemito({ supabase, row, mails, onListo, onCancelar }) {
+  const [motivo, setMotivo] = useState("");
+  const [avisar, setAvisar] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const envio = (mails?.envios || []).find((e) => e.tipo === "remito" && e.numero === row.numero && !e.anulado);
+  const anular = async (event) => {
+    event.preventDefault();
+    const v = validarMotivo(motivo);
+    if (v.error) { setMsg(v.error); return; }
+    const aviso = avisar && envio ? `\n\nTambién se manda el aviso de anulación por mail a ${envio.a.join(", ")}.` : "";
+    if (!window.confirm(`¿Anular el remito ${row.numero || "s/n"} de ${row.cliente || "sin cliente"}?\n\nMotivo: ${v.motivo}\n\nEl número queda usado (no se vuelve a usar), el PDF queda con la leyenda ANULADO y el pedido / factura vuelve a quedar sin remito para hacer uno nuevo.${aviso}`)) return;
+    setBusy(true); setMsg("");
+    try {
+      const por = await miMail(supabase);
+      const r = await anularRemito(supabase, row, { motivo: v.motivo, por });
+      let extra = r.modo === "respaldo" ? " (la base todavía no tiene la actualización de anulados: quedó marcado en el texto del remito)." : ".";
+      if (r.hoja) extra += " El archivo original no se pudo sellar: se guardó una hoja «ANULADO» aparte y el original sigue guardado.";
+      if (avisar && envio) {
+        try {
+          const bytes = r.bytes || await (await import("./mastin-docs-pdf.mjs")).hojaAnulado({ numero: row.numero, cliente: row.cliente, leyenda: textoAnulado({ motivo: v.motivo, por, at: new Date().toISOString() }) });
+          const m = await mandarDoc({ tipo: "remito", numero: row.numero, bytes, anulado: { motivo: v.motivo } });
+          extra += ` Aviso mandado a ${m.a.join(", ")}.`;
+        } catch (failure) { extra += ` No se pudo mandar el aviso por mail: ${failure.message}`; }
+      }
+      onListo?.(`Remito ${row.numero || "s/n"} anulado${extra}`);
+    } catch (failure) { setMsg(failure.message || "No se pudo anular."); } finally { setBusy(false); }
+  };
+  return (
+    <form className="mastin-anular" onSubmit={anular}>
+      <p className="small"><b>Anular el remito {row.numero || "s/n"}</b> · el número queda usado y el pedido / factura vuelve a «sin remito».</p>
+      <div className="mastin-anular-motivos" role="group" aria-label="Motivos frecuentes">
+        {MOTIVOS_ANULACION.map((m) => <button key={m} type="button" className={motivo === m ? "mastin-motivo selected" : "mastin-motivo"} aria-pressed={motivo === m} onClick={() => setMotivo(m)}>{m}</button>)}
+      </div>
+      <label>¿Por qué se anula? (obligatorio)<input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={160} placeholder="Ej.: se cargó mal la cantidad" required /></label>
+      {envio && (
+        <label className="mtp-check"><input type="checkbox" checked={avisar} onChange={(e) => setAvisar(e.target.checked)} /> Mandar el aviso de anulación por mail a {envio.a.join(", ")} (a quien se le mandó el remito)</label>
+      )}
+      {msg && <p className="form-notice small" role="alert">{msg}</p>}
+      <div className="mastin-link-actions">
+        <button type="submit" className="primary" disabled={busy}>{busy ? "Anulando…" : "Anular remito"}</button>
+        <button type="button" className="secondary" onClick={onCancelar} disabled={busy}>Cancelar</button>
+      </div>
+    </form>
+  );
+}
+
+/** «Anular un remito hecho a mano»: un número que se hizo en papel (como el 1450) queda registrado como gastado. */
+function AnuladoAMano({ supabase, usados, docs, onListo }) {
+  const [abierto, setAbierto] = useState(false);
+  const [form, setForm] = useState({ numero: "", fecha: "", cliente: "", motivo: "Hecho a mano y anulado" });
+  const [file, setFile] = useState(null);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const guardar = async (event) => {
+    event.preventDefault();
+    const { fila, motivo, error } = validarAnuladoAMano(form, { usados });
+    if (error) { setMsg(error); return; }
+    if (file && !["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(String(file.type).toLowerCase())) { setMsg("El archivo tiene que ser PDF o foto (JPG, PNG o WEBP)."); return; }
+    if (file && file.size > 15 * 1024 * 1024) { setMsg("El archivo pasa los 15 MB."); return; }
+    const rango = numeroFueraDeRango(fila.numero, talonarioDe(docs, "remito"));
+    if (!window.confirm(`¿Registrar el remito ${fila.numero} como ANULADO?${rango ? `\n\nOjo: ${rango}` : ""}\n\nQueda en la lista como anulado y el talonario lo cuenta como usado.`)) return;
+    setBusy(true); setMsg("");
+    try {
+      const por = await miMail(supabase);
+      const r = await registrarAnuladoAMano(supabase, { fila, motivo, file, por });
+      let docsNuevos = null;
+      try { docsNuevos = await anotarNumeroUsado(fila.numero); } catch { /* la lista ya lo cuenta como usado */ }
+      setForm({ numero: "", fecha: "", cliente: "", motivo: "Hecho a mano y anulado" }); setFile(null); setAbierto(false);
+      onListo?.(`Remito ${fila.numero} registrado como anulado${r.modo === "respaldo" ? " (la base todavía no tiene la actualización de anulados: quedó marcado en el texto)" : ""}.`, docsNuevos);
+    } catch (failure) { setMsg(failure.message || "No se pudo registrar."); } finally { setBusy(false); }
+  };
+  if (!abierto) return <button type="button" className="secondary" onClick={() => setAbierto(true)}>Anular un remito hecho a mano</button>;
+  return (
+    <form className="panel mastin-form" onSubmit={guardar}>
+      <p className="small mastin-full"><b>Anular un remito hecho a mano</b> · para un número del talonario que se hizo en papel y se anuló (así la app no lo vuelve a usar).</p>
+      <label>Número<input value={form.numero} onChange={set("numero")} placeholder="0002-00001450" inputMode="numeric" maxLength={13} required /></label>
+      <label>Fecha<input type="date" value={form.fecha} onChange={set("fecha")} /></label>
+      <label className="mastin-full">Cliente (opcional)<input value={form.cliente} onChange={set("cliente")} placeholder="Razón social" maxLength={120} /></label>
+      <label className="mastin-full">Motivo<input value={form.motivo} onChange={set("motivo")} maxLength={160} required /></label>
+      <label className="mastin-full">Foto o PDF del remito anulado (opcional)
+        <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+      </label>
+      {msg && <p className="form-notice small mastin-full" role="alert">{msg}</p>}
+      <div className="mastin-link-actions mastin-full">
+        <button type="submit" className="primary" disabled={busy}>{busy ? "Guardando…" : "Registrar como anulado"}</button>
+        <button type="button" className="secondary" onClick={() => { setAbierto(false); setMsg(""); }} disabled={busy}>Cancelar</button>
+      </div>
+    </form>
+  );
+}
+
 export default function MastinRemitos({ supabase, esAdmin = false, docs = {}, onDocs }) {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
+  const [aviso, setAviso] = useState("");
   const [filtro, setFiltro] = useState("abiertos");
+  const [mes, setMes] = useState("");
+  const [texto, setTexto] = useState("");
+  const [anulando, setAnulando] = useState(null);
+  const [recarga, setRecarga] = useState(0);
+  const [mails, , recargarMails] = useMailsMastin();
   const cargar = useCallback(async () => {
     if (!supabase) return;
-    const { data, error: dbError } = await supabase.from("mastin_remitos").select(COLUMNAS).order("created_at", { ascending: false }).limit(300);
-    if (dbError) { setError(dbError.message); setRows([]); return; }
-    setError(""); setRows(data || []);
+    const leer = (cols) => supabase.from("mastin_remitos").select(cols).order("created_at", { ascending: false }).limit(500);
+    let res = await leer(`${COLUMNAS},${COLUMNAS_ANULADO}`);
+    if (res.error) res = await leer(COLUMNAS);
+    if (res.error) { setError(res.error.message); setRows([]); return; }
+    setError(""); setRows(res.data || []);
   }, [supabase]);
   useEffect(() => { cargar(); }, [cargar]);
-  const ver = useMemo(() => ordenar((rows || []).filter((row) => (
-    filtro === "archivados" ? row.archivado : !row.archivado && (filtro === "salieron" ? row.estado === "salio" : row.estado !== "salio")
-  ))), [rows, filtro]);
-  const nuevos = (rows || []).filter((row) => !row.archivado && cambioNuevo(row)).length;
+  const cuenta = useMemo(() => contarRemitos(rows || []), [rows]);
+  const meses = useMemo(() => mesesRemitos(rows || []), [rows]);
+  const usados = useMemo(() => [...new Set((rows || []).map((r) => r.numero).filter(Boolean))], [rows]);
+  const ver = useMemo(() => {
+    const lista = filtrarRemitos(rows || [], { filtro, mes, texto });
+    // Por salir: los que Abigail cambió arriba y por fecha estimada; el resto, del más reciente al más viejo.
+    return filtro === "abiertos" ? ordenar(lista) : [...lista].sort((a, b) => String(b.fecha || b.created_at || "").localeCompare(String(a.fecha || a.created_at || "")) || String(b.numero).localeCompare(String(a.numero)));
+  }, [rows, filtro, mes, texto]);
+  const nuevos = (rows || []).filter((row) => !row.archivado && !esRemitoAnulado(row) && cambioNuevo(row)).length;
   const marcarVisto = async (row) => {
     const visto_at = new Date().toISOString();
     setRows((current) => current.map((item) => (item.id === row.id ? { ...item, visto_at } : item)));
@@ -149,48 +269,78 @@ export default function MastinRemitos({ supabase, esAdmin = false, docs = {}, on
     if (dbError) { setError(dbError.message); return; }
     setRows((current) => current.map((item) => (item.id === row.id ? { ...item, archivado } : item)));
   };
-  const abrirPdf = async (row) => {
-    const { data, error: signError } = await supabase.storage.from(MASTIN_BUCKET).createSignedUrl(row.pdf_path, 600);
+  const abrirPdf = async (path) => {
+    const { data, error: signError } = await supabase.storage.from(MASTIN_BUCKET).createSignedUrl(path, 600);
     if (signError || !data?.signedUrl) { setError("No se pudo abrir el archivo."); return; }
     window.open(data.signedUrl, "_blank", "noopener,noreferrer");
   };
+  const listo = (texto, docsNuevos = null) => {
+    setAviso(texto); setAnulando(null); setRecarga((n) => n + 1);
+    if (docsNuevos) onDocs?.(docsNuevos);
+    recargarMails(); cargar();
+  };
+  const vacio = texto || mes ? "No hay remitos con ese filtro." : filtro === "archivados" ? "No hay archivados." : filtro === "salieron" ? "Todavía no salió ninguno." : filtro === "anulados" ? "No hay remitos anulados." : filtro === "todos" ? "Todavía no hay remitos." : "No hay remitos por salir. Armalo arriba con «Armar remito».";
   return (
     <section className="mastin" aria-label="Remitos MAS TIN">
       <p className="muted small">Remitos «por cuenta y orden de MAS-TIN». Abigail marca desde su link cómo está cada uno y el día de salida; al cliente le avisamos nosotros.</p>
-      <Suspense fallback={null}><MastinDocs supabase={supabase} docs={docs} onCambio={onDocs} onRemitoGuardado={cargar} /><Talonarios docs={docs} esAdmin={esAdmin} onCambio={onDocs} /></Suspense>
+      <Suspense fallback={null}><MastinDocs supabase={supabase} docs={docs} onCambio={onDocs} onRemitoGuardado={cargar} recarga={recarga} /><Talonarios docs={docs} esAdmin={esAdmin} onCambio={onDocs} /></Suspense>
       <LinkMastin esAdmin={esAdmin} quien="abigail" />
+      <h3 className="mastin-titulo">Remitos hechos</h3>
       <div className="mastin-toolbar">
-        <div className="segmented" role="tablist" aria-label="Qué remitos ver">
-          {[["abiertos", "Por salir"], ["salieron", "Salieron"], ["archivados", "Archivados"]].map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={filtro === id} className={filtro === id ? "selected" : ""} onClick={() => setFiltro(id)}>{label}</button>
+        <div className="segmented mastin-filtros" role="tablist" aria-label="Qué remitos ver">
+          {FILTROS_REMITOS.map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={filtro === id} className={filtro === id ? "selected" : ""} onClick={() => setFiltro(id)}>{label}{cuenta[id] ? ` (${cuenta[id]})` : ""}</button>
           ))}
         </div>
+      </div>
+      <div className="mastin-busqueda">
+        <label>Mes
+          <select value={mes} onChange={(e) => setMes(e.target.value)}>
+            <option value="">Todos los meses</option>
+            {meses.map((m) => <option key={m.clave} value={m.clave}>{m.titulo} ({m.cantidad})</option>)}
+          </select>
+        </label>
+        <label>Cliente o número<input type="search" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ej.: Match Point o 1450" /></label>
+      </div>
+      <div className="mastin-link-actions">
         <CargarRemito supabase={supabase} onSaved={cargar} />
+        <AnuladoAMano supabase={supabase} usados={usados} docs={docs} onListo={listo} />
       </div>
       {nuevos > 0 && <p className="form-notice small" role="status">Abigail actualizó {nuevos === 1 ? "1 remito" : `${nuevos} remitos`}: están arriba, marcados «Nuevo».</p>}
+      {aviso && <p className="muted small" role="status">{aviso}</p>}
       {error && <p className="form-notice small" role="alert">{error}</p>}
       {rows === null ? <p className="muted">Cargando…</p> : !ver.length ? (
-        <p className="muted">{filtro === "archivados" ? "No hay archivados." : filtro === "salieron" ? "Todavía no salió ninguno." : "No hay remitos por salir. Armalo arriba con «Armar remito»."}</p>
+        <p className="muted">{vacio}</p>
       ) : (
         <ul className="mastin-lista">
           {ver.map((row) => {
-            const nuevo = cambioNuevo(row);
+            const anulado = anuladoInfo(row);
+            const nuevo = !anulado && cambioNuevo(row);
+            const sistemas = sistemasVisibles(row);
             return (
-              <li key={row.id} className={`panel mastin-item${nuevo ? " is-new" : ""}`}>
+              <li key={row.id} className={`panel mastin-item${nuevo ? " is-new" : ""}${anulado ? " is-anulado" : ""}`}>
                 <div className="mastin-item-head">
-                  <b>{row.cliente || "Sin cliente"}</b>
+                  <b className="mastin-cliente">{row.cliente || "Sin cliente"}</b>
                   <span className="muted small">Remito {row.numero || "s/n"}{row.fecha ? ` · ${fechaAR(row.fecha)}` : ""}</span>
-                  <span className={`mastin-chip tone-${estadoDe(row.estado).tono}`}>{estadoTexto(row)}</span>
+                  {anulado ? <span className="mastin-chip tone-anulado">Anulado</span> : <span className={`mastin-chip tone-${estadoDe(row.estado).tono}`}>{estadoTexto(row)}</span>}
                   {nuevo && <span className="mastin-chip tone-new">Nuevo</span>}
                 </div>
+                {anulado && <p className="mastin-sello" aria-hidden="true">ANULADO</p>}
+                {anulado && <p className="small mastin-anulado-texto">{textoAnulado(anulado)}. El número queda usado.</p>}
                 <p className="muted small">{[row.localidad && `Destino: ${row.localidad}`, row.transporte && `Transporte: ${row.transporte}`].filter(Boolean).join(" · ")}</p>
-                {row.sistemas && <p className="mastin-sistemas small">{row.sistemas}</p>}
-                {row.nota_mastin && <p className="small"><b>Nota de MAS TIN:</b> {row.nota_mastin}</p>}
-                <div className="mastin-link-actions">
-                  {row.pdf_path && <button type="button" className="secondary" onClick={() => abrirPdf(row)}>Ver remito</button>}
-                  {nuevo && <button type="button" className="secondary" onClick={() => marcarVisto(row)}>Visto</button>}
-                  <button type="button" className="ghost" onClick={() => archivar(row, !row.archivado)}>{row.archivado ? "Volver a la lista" : "Archivar"}</button>
-                </div>
+                {sistemas && <p className="mastin-sistemas small">{sistemas}</p>}
+                {!anulado && row.nota_mastin && <p className="small"><b>Nota de MAS TIN:</b> {row.nota_mastin}</p>}
+                {anulando === row.id ? (
+                  <AnularRemito supabase={supabase} row={row} mails={mails} onListo={listo} onCancelar={() => setAnulando(null)} />
+                ) : (
+                  <div className="mastin-link-actions">
+                    {row.pdf_path && <button type="button" className="secondary" onClick={() => abrirPdf(row.pdf_path)}>{anulado ? "Ver remito anulado" : "Ver remito"}</button>}
+                    {anulado?.original && <button type="button" className="ghost" onClick={() => abrirPdf(anulado.original)}>Ver el original</button>}
+                    {nuevo && <button type="button" className="secondary" onClick={() => marcarVisto(row)}>Visto</button>}
+                    {!anulado && <button type="button" className="ghost" onClick={() => archivar(row, !row.archivado)}>{row.archivado ? "Volver a la lista" : "Archivar"}</button>}
+                    {!anulado && <button type="button" className="danger-link" onClick={() => { setAnulando(row.id); setAviso(""); }}>Anular remito</button>}
+                  </div>
+                )}
               </li>
             );
           })}

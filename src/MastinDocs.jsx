@@ -163,7 +163,7 @@ function ModoPdf({ value, onChange, name }) {
 
 // ── Remitos: uno por pedido ─────────────────────────────────────────────────────────────────────────────────────────
 
-export default function MastinRemitosArmar({ supabase, docs = {}, onCambio, onRemitoGuardado }) {
+export default function MastinRemitosArmar({ supabase, docs = {}, onCambio, onRemitoGuardado, recarga = 0 }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [armado, setArmado] = useState(null); // { item, cliente, numero, fecha, transporte }
@@ -177,7 +177,7 @@ export default function MastinRemitosArmar({ supabase, docs = {}, onCambio, onRe
       const [pedidos, facturas, remitos] = await Promise.all([loadPedidos(supabase).catch(() => []), loadFacturasConItems(supabase), loadRemitosHechos(supabase)]);
       setData({ pedidos, facturas, remitos }); setError("");
     } catch (failure) { setError(failure.message || "No se pudo leer."); setData({ pedidos: [], facturas: [], remitos: [] }); }
-  }, [supabase]);
+  }, [supabase, recarga]); // eslint-disable-line react-hooks/exhaustive-deps -- recarga: se anuló un remito (11/12)
   const pendientes = useMemo(() => (data ? pendientesDeRemito(data.pedidos, data.facturas, data.remitos, { docs }) : []), [data, docs]);
   const aMano = async (item) => {
     if (!window.confirm(`¿El remito de la ${item.factura.numero} (${item.cliente}) ya se hizo a mano? Deja de aparecer acá.`)) return;

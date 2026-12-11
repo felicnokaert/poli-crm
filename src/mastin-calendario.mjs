@@ -1,6 +1,7 @@
 // 9/12 (Felipe): MAS TIN → Calendario. Lógica pura: qué pasó (y qué va a pasar) cada día con los sistemas de MAS TIN.
 // Pedidos (el día que se cargó y, si lo dice, para cuándo lo necesita), facturas 0003, remitos armados, LP armadas y
 // despachos (el día de salida que marca Abigail).
+import { anuladoInfo, esRemitoAnulado } from './mastin-anular.mjs';
 
 export const TIPOS_EVENTO = {
   pedido: { label: 'Pedido', orden: 1 },
@@ -26,6 +27,7 @@ export function eventosCalendario({ pedidos = [], facturas = [], remitos = [], l
   }
   for (const f of facturas) add(dia(f.fecha), { tipo: 'factura', texto: `${f.numero} · ${f.cliente}`, detalle: '' });
   for (const r of remitos) {
+    if (esRemitoAnulado(r)) { add(dia(r.fecha) || diaAR(r.created_at), { tipo: 'remito', texto: `Remito ${r.numero || 's/n'} ANULADO · ${r.cliente || ''}`, detalle: anuladoInfo(r)?.motivo || '' }); continue; }
     add(dia(r.fecha) || diaAR(r.created_at), { tipo: 'remito', texto: `Remito ${r.numero || 's/n'} · ${r.cliente || ''}`, detalle: r.transporte ? `Transporte ${r.transporte}` : '' });
     if (r.fecha_estimada && ['sale', 'salio'].includes(r.estado)) add(dia(r.fecha_estimada), { tipo: 'despacho', texto: `${r.estado === 'salio' ? 'Salió' : 'Sale'} · ${r.cliente || ''}`, detalle: `Remito ${r.numero || 's/n'}${r.transporte ? ` · ${r.transporte}` : ''}` });
   }
@@ -82,7 +84,8 @@ export function seguimiento({ pedidos = [], facturas = [], remitos = [], lps = [
   const paraHoy = [];
   const viene = [];
   const remitoDe = new Map();
-  for (const r of remitos || []) {
+  const vivos = (remitos || []).filter((r) => !esRemitoAnulado(r)); // 11/12: los anulados no cuentan
+  for (const r of vivos) {
     if (r.pedido_id) remitoDe.set(String(r.pedido_id), r);
     for (const m of String(r.sistemas || '').matchAll(/Pedido #(\d+)/g)) remitoDe.set(`n:${m[1]}`, r);
   }
@@ -112,7 +115,7 @@ export function seguimiento({ pedidos = [], facturas = [], remitos = [], lps = [
     }
   }
 
-  for (const r of remitos || []) {
+  for (const r of vivos) {
     const hecho = dia(r.fecha) || diaAR(r.created_at);
     if (!hecho || hecho < desde || r.estado === 'salio') continue;
     const quien = `remito ${r.numero || 's/n'} · ${r.cliente || ''}`;

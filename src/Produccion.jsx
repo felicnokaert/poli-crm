@@ -9,6 +9,7 @@ import { Plus } from "lucide-react";
 import { arToday } from "./ar-date.mjs";
 import { PRODUCCION_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { demoStore, loadCosts, onlineStore } from "./produccion-data.js";
+import TurnosCalendar from "./TurnosCalendar.jsx";
 import { loadDollarRate } from "./profit-data.js";
 import {
   DELAY_REASONS, ESTADOS, FRIO, TAMANOS, TIPOS, VEHICLE_PRESETS,
@@ -875,6 +876,11 @@ export function Produccion({ supabase = null, email = "", isAdmin = false, canAp
               isAdmin={isAdmin} canApproveUrgent={canApproveUrgent} who={who} costs={costs} rate={rateUsed} actions={actions} onClose={() => setSelectedId("")} />
           ) : <p className="muted small">Tocá una tarjeta para ver el kit, pasarla de etapa o armar el mensaje para el cliente.</p>}
         </>
+      ) : null}
+      {!data.loading && tab === "calendario" ? (
+        <TurnosCalendar ordenes={data.ordenes} plan={plan} config={data.config} today={today} canEdit email={email}
+          onUpdate={(orden, patch) => actions.apply(orden, patch, { orden_id: orden.id, tipo: "turno", etapa: orden.etapa || null, quien: who, nota: `Fechas del turno: ${dmy(patch.fecha_ingreso)} → ${patch.fecha_prometida ? dmy(patch.fecha_prometida) : "sin fecha"}` })}
+          onOpenJob={(orden) => { setTab("tablero"); setTipo(orden.tipo === "aplicacion" ? "aplicacion" : "carrozado"); setSelectedId(orden.id); setCreating(false); }} />
       ) : null}
       {!data.loading && tab === "plan" ? <PlanView ordenes={data.ordenes} config={data.config} today={today} plan={plan} /> : null}
       {!data.loading && tab === "politicas" ? <PoliciesView config={data.config} canEdit={canEditConfig || mode === "demo"} onSave={saveConfig} /> : null}

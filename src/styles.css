@@ -6863,3 +6863,85 @@ select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
   .kb-nudge ul { padding-left: 18px; font-size: var(--fs-sm); }
 }
 @media (prefers-reduced-motion: reduce) { .kb-ghost { transform: none; } .kb-progress i { transition: none; } }
+
+/* 11/12 Mostrador: dos entradas (Resinplast / Imperpur), catálogo simple, «lapicito» y turnos de Imperpur. */
+.mostrador-entradas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.mostrador-entrada { display: grid; gap: 2px; text-align: left; min-height: 56px; padding: 10px 14px; border: 1px solid var(--color-border); border-left-width: 5px; border-radius: var(--radius-md); background: white; color: var(--color-text-mid); cursor: pointer; }
+.mostrador-entrada strong { font-size: var(--fs-base); }
+.mostrador-entrada span { font-size: var(--fs-sm); color: var(--color-text-gray); }
+.mostrador-entrada.is-resinplast { border-left-color: #c2410c; }
+.mostrador-entrada.is-imperpur { border-left-color: #1d4ed8; }
+.mostrador-entrada.is-on { background: var(--color-bg-soft); border-color: var(--brand-charcoal); color: var(--color-text-dark); box-shadow: 0 0 0 1px var(--brand-charcoal) inset; }
+.mostrador-entrada.is-resinplast.is-on { border-left-color: #c2410c; }
+.mostrador-entrada.is-imperpur.is-on { border-left-color: #1d4ed8; }
+.mostrador-catalog-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.mostrador-price { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.mostrador-pencil { display: inline-grid; place-items: center; min-width: 32px; min-height: 32px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: white; color: var(--color-text-mid); cursor: pointer; padding: 0; }
+.mostrador-manual { display: inline-block; color: #82570e; background: var(--color-amber-bg); border-radius: var(--radius-pill); padding: 2px 8px; font-weight: 700; }
+.mostrador-price-edit { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; margin-top: 6px; }
+.mostrador-price-edit .field { flex: 1 1 140px; margin: 0; }
+.client-jobs h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: var(--fs-base); }
+.client-jobs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.client-jobs-list > li { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 8px 10px; }
+.client-jobs-list ul { margin: 4px 0; padding-left: 18px; }
+.client-jobs-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.client-jobs-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.turnos-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.turnos-summary { margin: 0; }
+.turnos-late { color: var(--color-danger-text); }
+.turnos-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.turnos-filters .field { margin: 0; }
+.turnos-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.turnos-nav strong { min-width: 120px; text-align: center; text-transform: capitalize; }
+.turnos-month { display: grid; gap: 4px; }
+.turnos-weekdays, .turnos-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.turnos-weekdays span { text-align: center; font-size: var(--fs-xs); font-weight: 700; color: var(--color-text-gray); }
+.turnos-day { display: grid; align-content: start; gap: 3px; min-height: 78px; min-width: 0; padding: 4px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: white; color: inherit; text-align: left; cursor: pointer; overflow: hidden; }
+.turnos-day.is-outside { opacity: .5; }
+.turnos-day.is-today { border-color: var(--brand-charcoal); }
+.turnos-day.is-selected { box-shadow: 0 0 0 2px var(--brand-charcoal) inset; }
+.turnos-daynum { font-size: var(--fs-xs); font-weight: 800; }
+.turnos-chips { display: grid; gap: 2px; min-width: 0; }
+.turnos-chip { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 1.3; padding: 1px 4px; border-radius: 4px; background: #eef1ef; color: var(--color-text-dark); }
+.turnos-chip.is-start { font-weight: 800; }
+.turnos-more { font-size: 12px; color: var(--color-text-gray); }
+.tone-green.turnos-chip, .turnos-line.tone-green { background: var(--color-success-bg); color: var(--color-success); }
+.tone-amber.turnos-chip, .turnos-line.tone-amber { background: var(--color-amber-bg); color: #82570e; }
+.tone-red.turnos-chip, .turnos-line.tone-red { background: var(--color-danger-bg); color: var(--color-danger-text); }
+.tone-done.turnos-chip, .turnos-line.tone-done { background: var(--color-blue-cold); color: var(--color-blue-mid); }
+.turnos-dayhead { margin: 6px 0 0; font-size: var(--fs-base); text-transform: capitalize; }
+.turnos-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.turno-card { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--color-border); border-left-width: 5px; border-radius: var(--radius-md); background: white; }
+.turno-card p { margin: 0; }
+.turno-card header { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+.turno-card.tone-green { border-left-color: var(--color-success); }
+.turno-card.tone-amber { border-left-color: #d97706; }
+.turno-card.tone-red { border-left-color: var(--color-danger-strong); }
+.turno-card.tone-done { border-left-color: var(--color-blue-mid); }
+.turno-state { flex: 0 0 auto; border-radius: var(--radius-pill); padding: 2px 8px; font-size: 12px; font-weight: 800; background: #eef1ef; color: var(--color-text-body); }
+.turno-state.is-green { background: var(--color-success-bg); color: var(--color-success); }
+.turno-state.is-amber { background: var(--color-amber-bg); color: #82570e; }
+.turno-state.is-red { background: var(--color-danger-bg); color: var(--color-danger-text); }
+.turno-state.is-done { background: var(--color-blue-cold); color: var(--color-blue-mid); }
+.turno-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.turno-edit { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.turno-edit .turno-actions { grid-column: 1 / -1; }
+.turno-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.turno-form-grid .turno-wide { grid-column: 1 / -1; }
+.turnos-weeklist { display: grid; gap: 6px; }
+.turnos-weekday { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 6px 10px; background: white; }
+.turnos-weekday.is-today { border-color: var(--brand-charcoal); }
+.turnos-weekday h4 { margin: 0 0 4px; font-size: var(--fs-sm); text-transform: capitalize; }
+.turnos-weekday p { margin: 0; }
+.turnos-line { display: grid; width: 100%; gap: 1px; text-align: left; margin-top: 4px; padding: 6px 8px; border: 0; border-radius: 6px; background: #eef1ef; color: var(--color-text-dark); cursor: pointer; min-height: 44px; }
+.turnos-legend { margin: 0; }
+.turno-form-grid .field, .turnos-filters .field, .turno-edit .field, .mostrador-catalog-filters .field, .mostrador-price-edit .field { display: grid; gap: 4px; min-width: 0; font-size: var(--fs-sm); font-weight: 700; }
+.turno-form-grid .field :is(input, select), .turnos-filters .field :is(input, select), .turno-edit .field input, .mostrador-catalog-filters .field select, .mostrador-price-edit .field input { width: 100%; min-width: 0; min-height: 44px; }
+.turno-card .purchasing-chip { justify-self: start; }
+@media (max-width: 640px) {
+  .mostrador-catalog-filters, .turnos-filters, .turno-form-grid, .turno-edit { grid-template-columns: minmax(0, 1fr); }
+  .turnos-day { min-height: 52px; padding: 3px; }
+  .turnos-chip { font-size: 0; height: 6px; padding: 0; border-radius: 3px; }
+  .turnos-chips { grid-template-columns: repeat(auto-fill, minmax(8px, 1fr)); }
+  .turnos-cards { grid-template-columns: minmax(0, 1fr); }
+}

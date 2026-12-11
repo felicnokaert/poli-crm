@@ -93,6 +93,8 @@ const FILTROS = {
   'src/MaquetaFrame.jsx|label': 'maqueta de prueba (usa tabSubs)',
   'src/MercadoLibreBoard.jsx|Cuenta': 'filtro', 'src/MercadoLibreBoard.jsx|Período': 'filtro', 'src/MercadoLibreBoard.jsx|Qué graficar': 'filtro',
   'src/Mostrador.jsx|Mostrador': 'partes de Vender → Mostrador (módulo propio, solo administradores y Ezequiel)',
+  'src/Mostrador.jsx|Qué vendés': 'entradas de Mostrador → Vender (Resinplast / Imperpur): mismo módulo propio',
+  'src/TurnosCalendar.jsx|Vista del calendario': 'filtro (mes / semana / lista) del calendario de turnos',
   'src/MlAds.jsx|Cuenta de publicidad': 'filtro', 'src/MlFixPanel.jsx|Qué arreglar': 'filtro',
   'src/ModulePreview.jsx|`Submódulos de ${module.label}`': 'Cómo queda la app (solo administradores)',
   'src/OutboxPanel.jsx|Estado de los mails': 'filtro', 'src/PhotoBulkUpload.jsx|Cómo subir las fotos': 'filtro',

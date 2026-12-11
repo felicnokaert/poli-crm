@@ -32,7 +32,7 @@ const isQuote = () => false;
  * comprobantes: [{id, company, tipo, numero, fecha, cliente, saldo}] ya filtrados al cliente.
  * items: [{comprobante_id, codigo, nombre, cantidad, neto_usd, fecha}] de esos comprobantes.
  */
-export function clientHistory(comprobantes = [], items = [], now = Date.now()) {
+export function clientHistory(comprobantes = [], items = [], now = Date.now(), { maxInvoices = 10 } = {}) {
   const invoices = comprobantes.filter((row) => isInvoice(row.tipo)).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
   const quotes = comprobantes.filter((row) => isQuote(row.tipo)).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
   const since12 = new Date(now - 365 * DAY).toISOString().slice(0, 10);
@@ -65,7 +65,7 @@ export function clientHistory(comprobantes = [], items = [], now = Date.now()) {
     saldo: Math.round(saldo),
     lastQuote: quotes[0]?.fecha || '',
     products: [...products.values()].sort((a, b) => b.times - a.times || String(b.last).localeCompare(String(a.last))).slice(0, 8),
-    lastInvoices: lastInvoices(invoices, items),
+    lastInvoices: lastInvoices(invoices, items, maxInvoices),
   };
 }
 
@@ -157,7 +157,7 @@ export function boughtTogether(rows = [], currentCodes = [], { max = 5, minTimes
 
 // Primero por CUIT (ficha del cliente en la cartera → contabilium_clientes → sus comprobantes); si no hay CUIT o no
 // aparece, por el nombre (la palabra más larga, y todas las palabras tienen que estar en el nombre facturado).
-export async function loadClientHistory(supabase, name, { cuit = '' } = {}) {
+export async function loadClientHistory(supabase, name, { cuit = '', maxInvoices = 10 } = {}) {
   const since = new Date(Date.now() - 730 * DAY).toISOString().slice(0, 10);
   const columns = 'id,company,tipo,numero,fecha,cliente,cliente_id,saldo';
   let mine = [];
@@ -183,7 +183,7 @@ export async function loadClientHistory(supabase, name, { cuit = '' } = {}) {
     const result = await supabase.from('contabilium_items').select('comprobante_id,codigo,nombre,cantidad,neto_usd,fecha').in('comprobante_id', ids).limit(1500);
     items = result.data || [];
   }
-  return clientHistory(mine, items);
+  return clientHistory(mine, items, Date.now(), { maxInvoices });
 }
 
 export async function loadBoughtTogether(supabase, codes = []) {

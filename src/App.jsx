@@ -513,7 +513,8 @@ export default function App() {
     let alive = true;
     const load = () => adminFetch({ action: "app-report", op: "list" }).then((response) => response.json()).then((body) => { if (alive) setTeamReports(body.items || []); }).catch(() => {});
     load();
-    const timer = setInterval(load, 5 * 60000);
+    // 11/12 (consumo de Vercel): con la pestaña escondida no pregunta cada 5 min.
+    const timer = setInterval(() => { if (document.visibilityState !== "hidden") load(); }, 5 * 60000);
     return () => { alive = false; clearInterval(timer); };
   }, [session, isAdminUser]);
   // Clientes de la cartera sin mail (27/11): el conteo va en la pestaña y en la campanita.

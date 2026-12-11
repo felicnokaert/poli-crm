@@ -203,8 +203,12 @@ function Reconocer({ onPersona }) {
   const montado = useRef(true);
   useEffect(() => () => { montado.current = false; }, []);
   const guia = useGuia(videoRef, true, leyendo);
+  // 11/12 (consumo de Vercel): si la misma cara no se reconoce 3 veces seguidas, deja de preguntarle al servidor hasta
+  // que la persona salga del óvalo (antes preguntaba cada 3,5 s mientras alguien quedara frente a la cámara).
+  const fallos = useRef(0);
+  useEffect(() => { if (!guia.ok) fallos.current = 0; }, [guia.ok]);
   useEffect(() => {
-    if (!guia.ok || enCurso.current) return;
+    if (!guia.ok || enCurso.current || fallos.current >= 3 || document.hidden) return;
     enCurso.current = true;
     setLeyendo(true);
     setMsg("Reconociendo…");
@@ -214,6 +218,7 @@ function Reconocer({ onPersona }) {
         const rostro = await leerCara(videoRef.current);
         const r = await llamar({ op: "identificar", rostro });
         reconocida = r.persona || null;
+        if (!reconocida) fallos.current += 1;
         if (!reconocida && montado.current) setMsg("No te reconocí. Elegí tu nombre de la lista o registrate.");
       } catch (e) {
         if (montado.current) setMsg(e.message);
@@ -228,7 +233,7 @@ function Reconocer({ onPersona }) {
   return (
     <>
       <p className="muted small">Mirá a la cámara: te reconoce solo y después ponés tu PIN.</p>
-      <Camara videoRef={videoRef} activa onError={setError} guia={leyendo ? { ok: true, texto: msg || "Reconociendo…" } : (msg && !guia.ok ? { ok: false, texto: msg } : guia)} />
+      <Camara videoRef={videoRef} activa onError={setError} guia={leyendo ? { ok: true, texto: msg || "Reconociendo…" } : (msg && (!guia.ok || fallos.current >= 3) ? { ok: false, texto: fallos.current >= 3 && guia.ok ? `${msg} (Salí del óvalo y volvé a entrar para probar de nuevo.)` : msg } : guia)} />
       {error && <p className="fichar-error" role="alert">{error}</p>}
     </>
   );

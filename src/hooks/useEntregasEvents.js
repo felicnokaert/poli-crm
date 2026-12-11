@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { everyVisible } from "../visible-interval.mjs";
 
 // Movimientos de Entregas de los últimos 3 días para la campanita (30/11). Si la persona no tiene rol de Entregas,
 // la base no devuelve nada (RLS) y no pasa nada.
@@ -17,8 +18,8 @@ export function useEntregasEvents(supabase, enabled) {
       } catch { /* sin Entregas: sin novedades */ }
     };
     const timer = setTimeout(load, 3000);
-    const every = setInterval(load, 5 * 60000);
-    return () => { alive = false; clearTimeout(timer); clearInterval(every); };
+    const stop = everyVisible(load, 5 * 60000);
+    return () => { alive = false; clearTimeout(timer); stop(); };
   }, [supabase, enabled]);
   return events;
 }

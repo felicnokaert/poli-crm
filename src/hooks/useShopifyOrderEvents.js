@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { everyVisible } from "../visible-interval.mjs";
 
 // Cambios de estado de pedidos de Shopify para la campanita (02/12): los deja el servidor en crm_system_status
 // key «shopify-order-events» (aviso de Shopify orders/updated o la actualización diaria). Sin datos del comprador.
@@ -14,8 +15,8 @@ export function useShopifyOrderEvents(supabase, enabled) {
       } catch { /* sin lectura: sin novedades */ }
     };
     const timer = setTimeout(load, 3500);
-    const every = setInterval(load, 5 * 60000);
-    return () => { alive = false; clearTimeout(timer); clearInterval(every); };
+    const stop = everyVisible(load, 5 * 60000);
+    return () => { alive = false; clearTimeout(timer); stop(); };
   }, [supabase, enabled]);
   return events;
 }

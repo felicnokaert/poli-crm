@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { PENDING_TABLE } from "../ml-question-rules.mjs";
 import { useLiveTables } from "./useLiveTables.js";
+import { everyVisible } from "../visible-interval.mjs";
 
 // 04/12: preguntas de Mercado Libre sin responder para la campanita (solo a quien ve Mercado Libre → Preguntas).
 // Cada 2 minutos y al instante cuando la tabla cambia (Realtime). Al responder una, deja de estar «pendiente» y su aviso
@@ -23,8 +24,8 @@ export function useMlPendingQuestions(supabase, enabled) {
       } catch { /* sin tabla o sin conexión: sin avisos */ }
     };
     const timer = setTimeout(load, tick ? 0 : 3000);
-    const every = setInterval(load, 2 * 60000);
-    return () => { alive = false; clearTimeout(timer); clearInterval(every); };
+    const stop = everyVisible(load, 2 * 60000);
+    return () => { alive = false; clearTimeout(timer); stop(); };
   }, [supabase, enabled, tick]);
   return state;
 }

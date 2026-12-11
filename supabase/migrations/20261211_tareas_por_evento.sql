@@ -16,7 +16,7 @@ begin
            '{tasks}',
            (select coalesce(jsonb_agg(case
                      when t ->> 'externalId' = p_external_id and coalesce((t ->> 'done')::boolean, false) = false
-                       then t || jsonb_build_object('done', true, 'autoClosed', true, 'doneAt', to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'updatedAt', to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+                       then t || jsonb_build_object('done', true, 'autoClosed', true, 'completedAt', to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'updatedAt', to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
                      else t end), '[]'::jsonb)
               from jsonb_array_elements(coalesce(data -> 'tasks', '[]'::jsonb)) t),
            true

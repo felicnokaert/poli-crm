@@ -318,6 +318,7 @@
 :root[data-theme="dark"] .automation-pause.paused { background: #26262a; }
 :root[data-theme="dark"] .cleanup-card { background: #26262a; }
 :root[data-theme="dark"] .cleanup-row { background: #26262a; }
+:root[data-theme="dark"] .tidy-detail { background: #26262a; }
 :root[data-theme="dark"] .call-zone { background: #26262a; }
 :root[data-theme="dark"] .floor-fields input { background: #26262a; }
 :root[data-theme="dark"] .floor-fields select { background: #26262a; }
@@ -1360,6 +1361,7 @@
   :root:not([data-theme="light"]) .automation-pause.paused { background: #26262a; }
   :root:not([data-theme="light"]) .cleanup-card { background: #26262a; }
   :root:not([data-theme="light"]) .cleanup-row { background: #26262a; }
+  :root:not([data-theme="light"]) .tidy-detail { background: #26262a; }
   :root:not([data-theme="light"]) .call-zone { background: #26262a; }
   :root:not([data-theme="light"]) .floor-fields input { background: #26262a; }
   :root:not([data-theme="light"]) .floor-fields select { background: #26262a; }

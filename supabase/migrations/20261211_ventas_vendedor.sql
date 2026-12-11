@@ -235,3 +235,28 @@ create policy crm_system_status_select on public.crm_system_status for select to
        'cobranza-vencidos', 'poli-usage', 'assistant-usage', 'whatsapp-autoreply', 'ai-training', 'aviso-deudas', 'objetivos-vendedores']))
   or ((select public.is_poliplast_crm_user()) and key = any (array['role-access', 'daily-maintenance', 'whatsapp-health', 'company-days']))
 );
+
+-- 6) MAS TIN: asignar el vendedor de una factura 0003 desde un pedido (20261207_mastin_pedidos) lo podía hacer CUALQUIER
+--    cuenta de la oficina, comerciales incluidos (cambiar a quién cuenta una venta). Ahora pide la misma regla que
+--    «Ventas 0003» (administradores, Gerencia, Jefe de ventas y Administrativo: quienes usan MAS TIN). El resto, igual.
+create or replace function public.mastin_asignar_vendedor(p_company text, p_comprobante text, p_vendedor text, p_pedido uuid default null)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not (select public.is_poliplast_oficina()) or not public.puede_asignar_venta() then raise exception 'Sin permiso'; end if;
+  if p_vendedor not in ('19719', '20224', '20594') then raise exception 'Vendedor inválido'; end if;
+  if not exists (select 1 from public.contabilium_comprobantes c where c.company = p_company and c.id = p_comprobante and c.numero like '0003-%') then
+    raise exception 'No es una factura del punto de venta 0003';
+  end if;
+  insert into public.comprobante_vendedor (company, comprobante_id, vendedor, origen, pedido_id, asignado_por)
+  values (p_company, p_comprobante, p_vendedor, case when p_pedido is null then 'manual' else 'mastin-pedido' end, p_pedido, coalesce(auth.jwt() ->> 'email', ''))
+  on conflict (company, comprobante_id) do update set vendedor = excluded.vendedor, origen = excluded.origen,
+    pedido_id = coalesce(excluded.pedido_id, public.comprobante_vendedor.pedido_id), asignado_por = excluded.asignado_por, created_at = now(), updated_at = now();
+  update public.contabilium_comprobantes set vendedor = p_vendedor where company = p_company and id = p_comprobante;
+  if p_pedido is not null then
+    update public.mastin_pedidos p set estado = 'facturado', factura_company = c.company, factura_id = c.id, factura_numero = c.numero,
+      factura_fecha = c.fecha, factura_at = now(), vinculado_por = coalesce(auth.jwt() ->> 'email', ''), updated_at = now()
+    from public.contabilium_comprobantes c where p.id = p_pedido and c.company = p_company and c.id = p_comprobante;
+  end if;
+end $$;
+revoke all on function public.mastin_asignar_vendedor(text, text, text, uuid) from public, anon;
+grant execute on function public.mastin_asignar_vendedor(text, text, text, uuid) to authenticated;

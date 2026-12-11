@@ -17,11 +17,11 @@ test('asignan administradores, Gerencia, Jefe de ventas y Administrativo; nunca 
 });
 
 test('la pestaña «Ventas 0003» existe y un comercial no la trae de fábrica', () => {
-  assert.ok(SALES_TABS.some((tab) => tab.id === 'ventas0003' && tab.que === 'Ventas 0003 sin vendedor'));
-  assert.ok(OPT_IN.has('sales.ventas-0003-sin-vendedor'));
-  assert.equal(factoryChildAllows('comercial', 'sales.ventas-0003-sin-vendedor'), false);
-  assert.equal(factoryChildAllows('jefe_ventas', 'sales.ventas-0003-sin-vendedor'), true);
-  assert.equal(factoryChildAllows('administrativo', 'sales.ventas-0003-sin-vendedor'), true);
+  assert.ok(SALES_TABS.some((tab) => tab.id === 'ventas0003' && tab.que === 'Ventas 0003'));
+  assert.ok(OPT_IN.has('sales.ventas-0003'));
+  assert.equal(factoryChildAllows('comercial', 'sales.ventas-0003'), false);
+  assert.equal(factoryChildAllows('jefe_ventas', 'sales.ventas-0003'), true);
+  assert.equal(factoryChildAllows('administrativo', 'sales.ventas-0003'), true);
 });
 
 test('App decide «ver todos» con una sola regla (sin listas de perfiles sueltas)', () => {

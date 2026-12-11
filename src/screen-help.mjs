@@ -173,7 +173,7 @@ export const SCREEN_HELP = {
     quien: VENTAS_PERFILES,
     datos: 'Catálogo del cotizador (con el dólar BNA del día), publicaciones activas de las 6 cuentas de Mercado Libre y la tienda Shopify. Solo mira.',
     tabs: {
-      Productos: T('La lista por SKU con precios lado a lado, foto, combos y avisos.', 'Comparar precios y detectar errores de carga.', ['Filtrá y tocá un producto.', 'Los administradores pueden «Usar la foto de Mercado Libre».']),
+      Productos: T('La lista por SKU con precios lado a lado, foto, combos y avisos.', 'Comparar precios y detectar errores de carga.', ['Filtrá y tocá un producto.', 'Los administradores pueden «Usar la foto de Mercado Libre».', 'Con el filtro «Shopify fuera de ML −10 %» un administrador tilda las variantes y toca «Aplicar cambios»: precio = ML − 10 % y el de ML tachado, con confirmación y registro («Últimos cambios aplicados»). Las de diferencia enorme no se pueden tildar: se revisan a mano.']),
       Mejoras: T('El Centro de mejoras: qué arreglar en Mercado Libre y Shopify (sin clip, pocas fotos, sin descripción…) con el avance de 7 días.', 'Dejar limpias las publicaciones, de a un problema por vez.', ['Elegí el canal.', 'Tocá «Ver cuáles» para ir a esas publicaciones o productos.']),
     },
   },

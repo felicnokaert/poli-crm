@@ -800,6 +800,8 @@
 :root[data-theme="dark"] .supplier-payterms { background: #1c1c1f; }
 :root[data-theme="dark"] .supplier-payterms.is-coincide { background: #26262a; }
 :root[data-theme="dark"] .supplier-payterms.is-difiere { background: #1c1c1f; }
+:root[data-theme="dark"] .apply-changes { background: #26262a; }
+:root[data-theme="dark"] .apply-row { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1877,6 +1879,8 @@
   :root:not([data-theme="light"]) .supplier-payterms { background: #1c1c1f; }
   :root:not([data-theme="light"]) .supplier-payterms.is-coincide { background: #26262a; }
   :root:not([data-theme="light"]) .supplier-payterms.is-difiere { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .apply-changes { background: #26262a; }
+  :root:not([data-theme="light"]) .apply-row { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

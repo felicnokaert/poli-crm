@@ -14,6 +14,7 @@ import { OfflineNotice } from "./StateNotice.jsx";
 import { CompareSuppliers, SupplierList, SupplierSearch, useSupplierBook } from "./Suppliers.jsx";
 import PurchaseNeeds from "./PurchaseNeeds.jsx";
 import PurchaseImport from "./PurchaseImport.jsx";
+import PurchaseDocs from "./PurchaseDocs.jsx";
 
 // 7/12: otra pantalla (Stock → «Se termina») puede abrir Compras en una pestaña.
 export const COMPRAS_OPEN_KEY = "poliplast-open-compras";
@@ -112,20 +113,32 @@ export function RunningOutPanel({ supabase = null }) {
 }
 
 // Compras (30/11): órdenes de compra. «Qué se termina» pasó a Stock → Se termina.
-// 03/12: los botones con IA son permisos de «Qué ve». 06/12: queda uno, «Subir comprobante de compra (IA)» (#589 sacó
-// «Leer documento del proveedor» y «Comparar con la factura»; la clave sigue siendo compras.leer-documento-del-proveedor-ia).
-// 04/12 (Felipe: «Compras súper inteligente»): pestañas Proveedores (ranking por cantidad de compras + ficha con
-// condiciones), Comparar proveedores y Buscar nuevos (src/Suppliers.jsx). Pestañas y permisos en COMPRAS_TABS.
-// 7/12: «Qué comprar» (src/PurchaseNeeds.jsx): qué pedir, cuánto y a quién; arma órdenes BORRADOR.
-// 7/12: «Importación» (src/PurchaseImport.jsx): la planilla de solicitudes de importación de Juan, que se completa sola.
+// 03/12: los botones con IA son permisos de «Qué ve». 06/12: queda uno, «Subir comprobante de compra (IA)».
+// 04/12: Proveedores (ranking + ficha con condiciones), Comparar y Buscar nuevos (src/Suppliers.jsx).
+// 7/12: «Qué comprar» (src/PurchaseNeeds.jsx) e «Importación» (src/PurchaseImport.jsx).
+// 11/12 (Felipe y Diego: «son muchos módulos»): 4 pestañas. «Órdenes de compra» (lo que pedimos nosotros, con la
+// Recepción adentro) · «Compras (comprobantes)» (lo que factura el proveedor, de las 4 empresas, con stock o sin stock)
+// · «Proveedores» (lista, comparar precios y buscar nuevos adentro) · «Qué comprar» (lo local y la importación).
+// Comparar, Buscar nuevos e Importación siguen siendo permisos (mismas claves): se ven adentro de su pestaña.
 export default function Compras({ supabase = null, who = "", access = null }) {
   const orders = useOrders(supabase);
   const allowsTab = access ? (label) => accessAllows(access, "compras", label) : null;
+  const allows = (label) => !access || accessAllows(access, "compras", label);
   const tabs = visibleTabs(COMPRAS_TABS, allowsTab);
-  const [tab, setTab] = useState(() => openedTab() || "ordenes");
+  const [tab, setTab] = useState(() => { const opened = openedTab(); return LEGACY_TABS[opened] || opened || "ordenes"; });
+  const [part, setPart] = useState(() => ({ proveedores: "lista", necesidades: "pedir" }));
   const current = tabs.some((item) => item.id === tab) ? tab : "ordenes";
-  const book = useSupplierBook(current === "ordenes" ? null : supabase, orders[0]);
+  const book = useSupplierBook(current === "ordenes" || current === "comprobantes" ? null : supabase, orders[0]);
   if (!supabase) return <OfflineNotice what="Compras" />;
+  const canRead = allows(PERMISSION_TABS.compras[0]);
+  const supplierParts = [["lista", "Lista"], allows("Comparar") && ["comparar", "Comparar precios"], allows("Buscar nuevos") && ["buscar", "Buscar nuevos"]].filter(Boolean);
+  const needParts = [["pedir", "Qué pedir"], allows("Importación") && ["importacion", "Importación"]].filter(Boolean);
+  const partOf = (id, list) => (list.some(([key]) => key === part[id]) ? part[id] : list[0][0]);
+  const partsBar = (id, list, label) => list.length > 1 && (
+    <div className="segmented compras-parts" role="tablist" aria-label={label}>
+      {list.map(([key, text]) => <button key={key} type="button" role="tab" aria-selected={partOf(id, list) === key} className={partOf(id, list) === key ? "selected" : ""} onClick={() => setPart((value) => ({ ...value, [id]: key }))}>{text}</button>)}
+    </div>
+  );
   return (
     <div className="content-stack">
       {tabs.length > 1 && (
@@ -133,12 +146,22 @@ export default function Compras({ supabase = null, who = "", access = null }) {
           {tabs.map((item) => <button key={item.id} type="button" role="tab" aria-selected={current === item.id} className={current === item.id ? "selected" : ""} onClick={() => setTab(item.id)}>{item.label}</button>)}
         </div>
       )}
-      {current === "ordenes" && <PurchaseOrders supabase={supabase} who={who} data={orders} canRead={!access || accessAllows(access, "compras", PERMISSION_TABS.compras[0])} />}
-      {current === "necesidades" && <PurchaseNeeds supabase={supabase} ordersData={orders} book={book.book || []} onOpenOrders={() => setTab("ordenes")} />}
-      {current === "importacion" && <PurchaseImport supabase={supabase} ordersData={orders} book={book.book || []} />}
-      {current === "proveedores" && <SupplierList data={book} supabase={supabase} who={who} />}
-      {current === "comparar" && <CompareSuppliers data={book} />}
-      {current === "buscar" && <SupplierSearch supabase={supabase} data={book} />}
+      {current === "ordenes" && <PurchaseOrders supabase={supabase} who={who} data={orders} canRead={canRead} onOpenVouchers={tabs.some((item) => item.id === "comprobantes") ? () => setTab("comprobantes") : null} />}
+      {current === "comprobantes" && <PurchaseDocs supabase={supabase} who={who} data={orders} canRead={canRead} />}
+      {current === "proveedores" && <>
+        {partsBar("proveedores", supplierParts, "Partes de Proveedores")}
+        {partOf("proveedores", supplierParts) === "lista" && <SupplierList data={book} supabase={supabase} who={who} />}
+        {partOf("proveedores", supplierParts) === "comparar" && <CompareSuppliers data={book} />}
+        {partOf("proveedores", supplierParts) === "buscar" && <SupplierSearch supabase={supabase} data={book} />}
+      </>}
+      {current === "necesidades" && <>
+        {partsBar("necesidades", needParts, "Partes de Qué comprar")}
+        {partOf("necesidades", needParts) === "pedir" && <PurchaseNeeds supabase={supabase} ordersData={orders} book={book.book || []} onOpenOrders={() => setTab("ordenes")} />}
+        {partOf("necesidades", needParts) === "importacion" && <PurchaseImport supabase={supabase} ordersData={orders} book={book.book || []} />}
+      </>}
     </div>
   );
 }
+
+// Pestañas viejas que otra pantalla puede pedir abrir (sessionStorage): van a la pestaña nueva que las contiene.
+const LEGACY_TABS = { importacion: "necesidades", comparar: "proveedores", buscar: "proveedores" };

@@ -20,6 +20,8 @@ import { insertGasto, listCajas, listCategorias, uploadComprobante } from "./gas
 import { listSupplierProfiles, saveSupplierProfile } from "./supplier-store.js";
 import { loadDollarRate } from "./profit-data.js";
 import { normCode } from "./quote-stock.mjs";
+import { searchVariants } from "./quote-catalog.js";
+import FileDrop from "./FileDrop.jsx";
 import { CLASES, RUBROS, categoriaFor, classifyVoucher, findDuplicate, gastoFormFromReading, knownSupplier, openOrdersFor, receiptComparison, receptionsFrom, rubroLabel } from "./purchase-voucher.mjs";
 import { duplicateSources, saveDocument, sha256File, uploadPurchaseFile } from "./purchase-voucher-data.js";
 
@@ -30,13 +32,13 @@ const plain = (value) => String(value || "").normalize("NFD").replace(/[̀-ͯ]/g
 const STATE = { coincide: ["Coincide", "is-ok"], parcial: ["Llegó parcial", "is-bajo"], falta: ["Falta", "is-bajo"], sobra: ["Sobra", "is-sin-stock"] };
 
 /** Lectura completa de un archivo: IA + catálogo + órdenes abiertas + duplicados + clasificación. */
-async function analyze(supabase, file, { orders, items, profiles }) {
+async function analyze(supabase, file, { orders, items, profiles, rate = 0 }) {
   const sha = await sha256File(file);
   const { reading } = await readSupplierFile(file);
   const codes = await listSupplierCodes(supabase, supplierKey(reading.supplier || ""));
   const codeMap = codeMapFor(codes, reading.supplier);
   const lines = matchItems(reading.items || [], await catalogFor(supabase, reading.items || [], codeMap), codeMap);
-  const candidates = openOrdersFor(reading, orders, items, codes);
+  const candidates = openOrdersFor(reading, orders, items, codes, { fallbackRate: rate });
   const known = knownSupplier(reading, { orders, profiles });
   const sources = await duplicateSources(supabase, { sha, number: reading.number });
   const duplicate = findDuplicate({ sha, reading }, { docs: sources.docs, orders, gastos: sources.gastos });
@@ -69,7 +71,7 @@ export default function PurchaseVoucher({ supabase, who = "", data, onClose }) {
     // De a uno: cada lectura es una llamada a la IA (medio minuto) y así no se pisan.
     for (const card of fresh) {
       patch(card.id, { status: "leyendo" });
-      try { patch(card.id, { status: "listo", ...(await analyze(supabase, card.file, { orders: state.orders, items: state.items, profiles })) }); }
+      try { patch(card.id, { status: "listo", ...(await analyze(supabase, card.file, { orders: state.orders, items: state.items, profiles, rate: extras.rate })) }); }
       catch (failure) { patch(card.id, { status: "error", error: failure.message || String(failure) }); }
     }
   };
@@ -83,10 +85,13 @@ export default function PurchaseVoucher({ supabase, who = "", data, onClose }) {
         </div>
         <button type="button" className="secondary" onClick={onClose} aria-label="Cerrar"><X size={16} /></button>
       </div>
-      <label className={`primary purchase-read-file purchase-voucher-pick${busy ? " is-busy" : ""}`}>
-        <Camera size={18} /> {busy ? "Leyendo…" : "Sacar foto o elegir archivo"}
-        <input type="file" accept="application/pdf,image/*" multiple hidden disabled={busy} onChange={(event) => { pick(event.target.files); event.target.value = ""; }} />
-      </label>
+      <FileDrop onFiles={pick} disabled={busy} className="purchase-voucher-drop">
+        <label className={`primary purchase-read-file purchase-voucher-pick${busy ? " is-busy" : ""}`}>
+          <Camera size={18} /> {busy ? "Leyendo…" : "Sacar foto o elegir archivo"}
+          <input type="file" accept="application/pdf,image/*" multiple hidden disabled={busy} onChange={(event) => { pick(event.target.files); event.target.value = ""; }} />
+        </label>
+        <span className="muted small recibos-soltar-tip">También podés arrastrar y soltar acá el PDF o la foto (o pegarla con Ctrl+V).</span>
+      </FileDrop>
       {cards.map((card) => (
         <VoucherCard key={card.id} card={card} supabase={supabase} who={who} extras={extras} costsVisible={Boolean(state.costsVisible)}
           onPatch={(change) => patch(card.id, change)} onDismiss={() => setCards((current) => current.filter((row) => row.id !== card.id))}
@@ -143,7 +148,7 @@ function VoucherCard({ card, supabase, who, extras, costsVisible, onPatch, onDis
         <p className="small">Proveedor nuevo: <b>{reading.supplier}</b>{reading.cuit ? ` (CUIT ${reading.cuit})` : ""}. <button type="button" className="ghost small" disabled={working} onClick={addSupplier}>Darlo de alta en Proveedores</button></p>
       )}
       {clase === "mercaderia"
-        ? <Merchandise card={card} supabase={supabase} who={who} costsVisible={costsVisible} orderId={orderId} setOrderId={setOrderId} blocked={blocked} working={working} run={run} onPatch={onPatch} onOrders={onOrders} onReload={onReload} />
+        ? <Merchandise rate={extras.rate} card={card} supabase={supabase} who={who} costsVisible={costsVisible} orderId={orderId} setOrderId={setOrderId} blocked={blocked} working={working} run={run} onPatch={onPatch} onOrders={onOrders} onReload={onReload} />
         : <Expense card={card} supabase={supabase} extras={extras} clase={clase} rubro={rubro} setRubro={setRubro} blocked={blocked} working={working} run={run} onPatch={onPatch} />}
       {note && <p className="muted small" role="status">{note}</p>}
     </div>
@@ -160,10 +165,16 @@ async function attach(supabase, card, { clase, rubro, orderId = null, gastoId = 
   } catch (failure) { return ` Ojo: el archivo no quedó adjunto (${failure.message || failure}).`; }
 }
 
-function Merchandise({ card, supabase, who, costsVisible, orderId, setOrderId, blocked, working, run, onPatch, onOrders, onReload }) {
+function Merchandise({ rate = 0, card, supabase, who, costsVisible, orderId, setOrderId, blocked, working, run, onPatch, onOrders, onReload }) {
   const { reading } = card;
   const candidate = card.candidates.find((row) => row.order.id === orderId) || null;
-  const comparison = candidate?.comparison || null;
+  // 11/12: «Es este» (la persona vincula un renglón de la factura con uno de la orden) y tipo de cambio a mano.
+  const [links, setLinks] = useState(() => new Map());
+  const [tcText, setTcText] = useState("");
+  const tc = Number(String(tcText).replace(/\./g, "").replace(",", ".")) || 0;
+  const comparison = useMemo(() => (candidate ? (links.size || tc ? receiptComparison(candidate.order, candidate.items, reading, card.codes || [], { fallbackRate: rate, links, tc }) : candidate.comparison) : null), [candidate, links, tc, reading, card.codes, rate]);
+  const exchange = comparison?.base?.exchange || null;
+  const linkLine = (index, itemId) => setLinks((current) => { const next = new Map(current); next.set(index, itemId); return next; });
   const [toCount, setToCount] = useState(true);
   const canCount = Boolean(candidate && COUNT_DEPOTS[candidate.order.depot]);
   const receiveOrder = () => run(async () => {
@@ -201,9 +212,14 @@ function Merchandise({ card, supabase, who, costsVisible, orderId, setOrderId, b
   // Sin orden: la misma orden en borrador que arma «Leer documento del proveedor»; con «ya llegó» además se recibe.
   const createFromInvoice = (arrived) => run(async () => {
     const { order: fields, rows, docTaxes } = draftFromReading(reading, card.lines, { file: card.name });
-    let order = await createOrder(supabase, { ...fields, ...(arrived ? { status: "confirmada" } : {}) });
+    let order = await createOrder(supabase, { ...fields, ...(arrived ? { status: "pedida" } : {}) });
     const items = [];
     for (const row of rows) items.push({ ...(await addItem(supabase, order.id, row)), taxes: row.taxes || {} });
+    // 11/12: lo que la persona eligió a mano queda en la memoria del proveedor (su código → nuestro SKU).
+    for (const line of card.lines) {
+      if (line.match?.by !== "manual" || !line.sku || !line.match.sku || normCode(line.sku) === normCode(line.match.sku)) continue;
+      try { await linkSupplierCode(supabase, { supplierKey: supplierKey(order.supplier), supplier: order.supplier, code: line.sku, sku: line.match.sku, name: line.match.name || "" }); } catch { /* vincular es un extra */ }
+    }
     if (costsVisible && hasTaxInfo(items, docTaxes)) {
       try { const saved = await saveCostTaxes(supabase, order, items, docTaxes, who); if (!saved.missing) order = { ...order, taxes: docTaxes }; } catch { /* extra */ }
     }
@@ -238,12 +254,17 @@ function Merchandise({ card, supabase, who, costsVisible, orderId, setOrderId, b
             {["coincide", "parcial", "falta", "sobra"].filter((key) => comparison.counts[key]).map((key) => <span key={key} className={`purchasing-chip ${STATE[key][1]}`}>{STATE[key][0]}: {comparison.counts[key]}</span>)}
           </p>
           {comparison.warnings.map((text) => <p key={text} className="form-notice">{text}</p>)}
+          {(comparison.notes || []).map((text) => <p key={text} className="muted small">{text}</p>)}
+          {exchange && (exchange.convert || comparison.warnings.some((text) => /tipo de cambio/.test(text))) && (
+            <label className="small purchase-tc">Tipo de cambio para comparar <input inputMode="decimal" value={tcText} onChange={(event) => setTcText(event.target.value)} placeholder={exchange.rate ? String(exchange.rate) : "ej. 1650"} aria-label="Tipo de cambio" /> <span className="muted">(vacío = {exchange.rate ? `${exchange.rate} ${exchange.source}` : "sin tipo de cambio"})</span></label>
+          )}
           <div className="table-scroll"><table className="billing-table">
             <thead><tr><th scope="col">Estado</th><th scope="col">Producto</th><th scope="col" className="num">Faltaba</th><th scope="col" className="num">Vino</th><th scope="col" className="num">Se recibe</th></tr></thead>
             <tbody>{comparison.rows.map((row, index) => (
               <tr key={index}>
-                <td data-label="Estado"><span className={`purchasing-chip ${STATE[row.state][1]}`}>{STATE[row.state][0]}</span>{row.confirm ? <><br /><span className="muted small">por el nombre: confirmá que es el mismo</span></> : null}{costsVisible && row.priceDiff ? <><br /><span className="quote-warn small">costo distinto al de la orden</span></> : null}</td>
-                <td data-label="Producto">{row.item ? <>{row.item.name}{row.item.sku ? <><br /><span className="muted small">{row.item.sku}</span></> : null}</> : <>{row.line?.name}<br /><span className="muted small">no estaba en la orden{row.line?.sku ? ` · ${row.line.sku}` : ""}</span></>}</td>
+                <td data-label="Estado"><span className={`purchasing-chip ${STATE[row.state][1]}`}>{row.free ? "Sin cargo" : STATE[row.state][0]}</span>{row.confirm ? <><br /><span className="muted small">{row.by === "parecido" ? "parecido (código, precio o cantidad): confirmá que es el mismo" : "por el nombre: confirmá que es el mismo"}</span></> : null}{row.by === "manual" ? <><br /><span className="muted small">vinculado a mano</span></> : null}{costsVisible && row.priceDiff ? <><br /><span className="quote-warn small">costo distinto al de la orden</span></> : null}</td>
+                <td data-label="Producto">{row.item ? <>{row.item.name}{row.item.sku ? <><br /><span className="muted small">{row.item.sku}</span></> : null}{row.line?.sku && normCode(row.line.sku) !== normCode(row.item.sku) ? <><br /><span className="muted small">en la factura: {[row.line.sku, ...(row.line.variants || []).map((variant) => `${variant.sku} (${qty(variant.quantity)})`)].join(" + ")}</span></> : null}</> : <>{row.line?.name}<br /><span className="muted small">no estaba en la orden{row.line?.sku ? ` · ${row.line.sku}` : ""}</span>
+                  {row.suggestions?.length > 0 && <span className="purchase-suggest small"><br />¿Es…? {row.suggestions.map((option) => <button key={option.id} type="button" className="ghost small" onClick={() => linkLine(row.line.index, option.id)}>{option.sku || option.name}</button>)}</span>}</>}</td>
                 <td data-label="Faltaba" className="num">{row.item ? qty(row.pending) : "—"}</td>
                 <td data-label="Vino" className="num">{row.noQty ? <span className="muted small">no se lee</span> : qty(row.billed)}</td>
                 <td data-label="Se recibe" className="num">{qty(row.receive)}{row.extra > 0 ? <><br /><span className="quote-warn small">+{qty(row.extra)} de más: no se suma</span></> : null}</td>
@@ -258,7 +279,7 @@ function Merchandise({ card, supabase, who, costsVisible, orderId, setOrderId, b
       ) : (
         <>
           {card.lines.length === 0 ? <p className="muted small">No se leyeron productos: si es un gasto, elegí «Gasto» arriba.</p> : (
-            <ul className="small purchase-guia">{card.lines.slice(0, 12).map((line, index) => <li key={index}>{qty(line.quantity)} {line.unit} · {line.name}{line.match ? <> <span className="purchasing-chip is-ok">{line.match.sku}</span></> : <span className="muted"> (sin SKU del catálogo)</span>}</li>)}</ul>
+            <ul className="small purchase-guia">{card.lines.slice(0, 40).map((line, index) => <li key={index}>{qty(line.quantity)} {line.unit} · {line.name}{line.sku ? <span className="muted"> ({line.sku})</span> : null}{line.match ? <> <span className="purchasing-chip is-ok">{line.match.sku}</span></> : <LinePicker supabase={supabase} line={line} onPick={(variant) => onPatch((current) => ({ lines: current.lines.map((row, at) => (at === index ? { ...row, match: { sku: variant.sku, name: variant.name, unit: variant.unit || "", by: "manual" } } : row)) }))} />}</li>)}</ul>
           )}
           {unmatched > 0 && <p className="muted small">{unmatched} renglón(es) sin SKU del catálogo: entran a la orden sin SKU y no suman stock hasta que elijas el producto.</p>}
           <p className="purchase-actions">
@@ -268,6 +289,33 @@ function Merchandise({ card, supabase, who, costsVisible, orderId, setOrderId, b
         </>
       )}
     </>
+  );
+}
+
+/**
+ * 11/12 (Felipe y Diego): el código del proveedor no es nuestro SKU. Si no se reconoce, propone los 3 productos del
+ * catálogo más parecidos por el nombre y deja buscar a mano; lo elegido queda en la memoria del proveedor al confirmar.
+ */
+function LinePicker({ supabase, line, onPick }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [rows, setRows] = useState(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const query = (text || String(line.name || "").split(/\s+/).filter((word) => word.length >= 3).slice(0, 2).join(" ")).trim();
+    if (query.length < 2) { setRows([]); return undefined; }
+    let alive = true;
+    const timer = setTimeout(() => searchVariants(supabase, query).then((found) => { if (alive) setRows(found.filter((row) => row.sku)); }).catch(() => { if (alive) setRows([]); }), 300);
+    return () => { alive = false; clearTimeout(timer); };
+  }, [open, text, supabase, line.name]);
+  if (!open) return <> <button type="button" className="ghost small" onClick={() => setOpen(true)}>Elegir producto</button></>;
+  return (
+    <span className="purchase-picker">
+      <input value={text} onChange={(event) => setText(event.target.value)} placeholder="Buscar nuestro producto o SKU" aria-label={`Buscar el producto de ${line.name}`} />
+      {rows === null ? <span className="muted"> Buscando…</span> : rows.length === 0 ? <span className="muted"> Sin resultados: escribí otra palabra.</span> : (
+        <span className="purchase-picker-list">{(text ? rows.slice(0, 8) : rows.slice(0, 3)).map((variant) => <button key={variant.id || variant.sku} type="button" className="secondary small" onClick={() => onPick(variant)}>{variant.sku} · {variant.name}</button>)}</span>
+      )}
+    </span>
   );
 }
 

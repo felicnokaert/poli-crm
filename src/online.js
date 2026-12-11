@@ -49,10 +49,14 @@ export async function loadMyChannels(email) {
   return data || [];
 }
 
-export async function loadOnlineState(userId, allowedChannels = ['general']) {
+// 11/12 (velocidad): el espacio de trabajo (varios MB) se puede empezar a bajar antes de saber los canales; el
+// resultado es el mismo (readWorkspaceRow + loadOnlineState(..., { stateRead })).
+export const readWorkspaceRow = (userId) => supabase.from('workspace_states').select('data,updated_at,updated_by_email').eq('workspace_key', userId).maybeSingle();
+
+export async function loadOnlineState(userId, allowedChannels = ['general'], { stateRead = null } = {}) {
   const hasChannels = allowedChannels.length > 0;
   const [{ data: stateRow, error: stateError }, { data: events, error: eventsError }, { data: statusEvents, error: statusError }] = await Promise.all([
-    supabase.from('workspace_states').select('data,updated_at,updated_by_email').eq('workspace_key', userId).maybeSingle(),
+    stateRead || readWorkspaceRow(userId),
     // La bandeja comercial nace de consultas entrantes. Los mensajes enviados
     // por el equipo no crean alertas ni conversaciones por sí solos. Los
     // "preview" del puente de WhatsApp Web (canales sin API oficial, como

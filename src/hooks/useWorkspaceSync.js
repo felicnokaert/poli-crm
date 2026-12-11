@@ -5,6 +5,7 @@ import {
   loadKnownInboundEventIds,
   loadMyChannels,
   loadOnlineState,
+  readWorkspaceRow,
   mergeWorkspaceState,
   onlineConfigured,
   saveOnlineState,
@@ -217,6 +218,10 @@ export function useWorkspaceSync(data, setData) {
     let shown = null;
     let pruneTimer = null;
     setSyncStatus("Sincronizando…");
+    // 11/12 (velocidad): el espacio de trabajo (el pedido más pesado) arranca YA, en paralelo con los canales.
+    // Promise.resolve: el pedido de Supabase se dispara una sola vez (llamar .then dos veces lo repetiría).
+    const stateRead = Promise.resolve(readWorkspaceRow(session.user.id));
+    stateRead.catch(() => {}); // si falla, el error lo toma loadOnlineState (no queda «sin atender»)
     // Primero los canales (si falla o la tabla no existe, queda el mapa fijo
     // de siempre) y recien despues el estado, que filtra eventos por canal.
     loadMyChannels(session.user.email)
@@ -226,7 +231,7 @@ export function useWorkspaceSync(data, setData) {
         registerChannels(rows);
         setChannelRows(rows);
         channelsRef.current = resolveChannels(session.user.email, rows);
-        return loadOnlineState(session.user.id, channelsRef.current);
+        return loadOnlineState(session.user.id, channelsRef.current, { stateRead });
       })
       .then((loaded) => {
         if (!loaded || !active) return;

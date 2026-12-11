@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useComisionesAccess } from "./hooks/useComisionesAccess";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { puedeEditarPlano3D } from "./logistica/plano3d-editores.mjs";
@@ -148,8 +148,9 @@ import { withRrhh } from "./rrhh-nav.mjs";
 import { withMostrador } from "./mostrador-nav.mjs";
 import MenuCustomizer from "./MenuCustomizer.jsx";
 import { SectionTabs } from "./SectionTabs.jsx";
-import { ScreenHelp, currentTabKey } from "./ScreenHelp.jsx";
-import { helpModuleFor } from "./screen-help.mjs";
+// 11/12 (velocidad): la ayuda «?» (con todos sus textos) se baja recién al tocarla.
+const ScreenHelp = lazyNamed(() => import("./ScreenHelp.jsx"), "ScreenHelp", { preload: false });
+import { selectedTabTexts } from "./screen-help-alias.mjs";
 import { FUTURE_MODULES, PREVIEW_ROLE_KEY, ROLES } from "./poliplast-app-plan.mjs";
 import { PENDING_ROLE, accessAllows, ficheroPermitido } from "./team-access.mjs";
 import { CLIENTS_TABS, MAP_TABS, RADAR_TABS, visibleTabs } from "./screen-tabs.mjs";
@@ -713,10 +714,15 @@ export default function App() {
   // React.memo - sin esto se calculaba un array nuevo en cada render de
   // App() (ej. al tipear en el buscador de otra pantalla, o al tick de
   // syncStatus) y el memo nunca evitaba nada.
+  // 11/12 (velocidad, celular): el texto de búsqueda de cada empresa se arma UNA vez (antes en cada tecla, para miles
+  // de empresas) y el filtro va «diferido»: lo que se escribe aparece al instante y la lista se acomoda apenas puede.
+  const deferredQuery = useDeferredValue(query);
+  const searchingClients = Boolean(deferredQuery);
+  const clientSearchIndex = useMemo(() => (searchingClients ? ctbView.list.map((client) => [client, clientSearchText(client).toLowerCase()]) : null), [ctbView, searchingClients]);
   const filteredClients = useMemo(() => {
-    const needle = query.toLowerCase();
-    return needle ? ctbView.list.filter((client) => clientSearchText(client).toLowerCase().includes(needle)) : ctbView.list;
-  }, [ctbView, query]);
+    const needle = deferredQuery.toLowerCase();
+    return needle && clientSearchIndex ? clientSearchIndex.filter(([, text]) => text.includes(needle)).map(([client]) => client) : ctbView.list;
+  }, [ctbView, clientSearchIndex, deferredQuery]);
 
   function saveInteraction(event) {
     event.preventDefault();
@@ -1120,7 +1126,7 @@ export default function App() {
           onThemeChange={setTheme}
           onOpenPalette={() => setShowPalette(true)}
           onOpenShortcuts={() => setShowShortcutsHelp(true)}
-          onExplain={() => setScreenHelpTab(currentTabKey(helpModuleFor(view)))}
+          onExplain={() => setScreenHelpTab(selectedTabTexts())}
           onReport={() => setShowReport(true)}
           notifications={<NotificationBell items={notificationItems} prefs={notifyPrefs} onPrefs={(next) => setData((current) => ({ ...current, notificationPrefs: cleanPrefs(next) }))} read={data.notificationsRead || EMPTY_ARRAY} onRead={markNotificationsRead} onNavigate={(item) => { if (item.taskId) setSelectedTaskId(item.taskId); else { if (item.entregasHash) { try { if (view === "entregas") window.location.hash = item.entregasHash; else window.history.replaceState(null, "", item.entregasHash); } catch { /* sin historial */ } } if (item.clientsTab) setClientsTab(item.clientsTab); if (item.etqTab) { try { sessionStorage.setItem("poliplast-etq-tab", item.etqTab); } catch { /* sin almacenamiento */ } } if (item.stockStatus) abrirStockFiltro(item.stockStatus); if (item.shopifyTab) { try { sessionStorage.setItem("poliplast-open-shopify", `tab:${item.shopifyTab}`); } catch { /* sin almacenamiento */ } } if (item.mlTab) { try { sessionStorage.setItem("poliplast-open-ml", `tab:${item.mlTab}`); window.dispatchEvent(new CustomEvent("poliplast:ml-tab", { detail: item.mlTab })); } catch { /* sin almacenamiento */ } } setView(item.view); } }} />}
           profileLabel={data.profileName || session?.user?.email || ""}
@@ -1652,7 +1658,7 @@ export default function App() {
           }}
         />
       )}
-      {screenHelpTab !== undefined && <ScreenHelp view={view} tabKey={screenHelpTab} onClose={() => setScreenHelpTab(undefined)} />}
+      {screenHelpTab !== undefined && <Suspense fallback={null}><ScreenHelp view={view} tabTexts={screenHelpTab} onClose={() => setScreenHelpTab(undefined)} /></Suspense>}
       {showShortcutsHelp && (
         <ShortcutsHelp onClose={() => setShowShortcutsHelp(false)} onTour={() => { setShowShortcutsHelp(false); openTour(); }} />
       )}

@@ -17,7 +17,9 @@
     <title>Poliplast App</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- 11/12 (velocidad): la misma pantalla de carga de la app, escrita acá para que se vea apenas abre la página
+         (antes quedaba en blanco mientras bajaba el programa). React la reemplaza al arrancar. -->
+    <div id="root"><div class="login-shell" role="status" aria-live="polite"><section class="splash-screen"><div class="splash-logo"><span class="splash-glow" aria-hidden="true"></span><span class="splash-ring" aria-hidden="true"></span><span class="splash-ring splash-ring-slow" aria-hidden="true"></span><span class="splash-mark"><img src="/poliplast-isotipo-color.png" alt="Grupo Poliplast" width="96" height="96" /><i class="splash-shine" aria-hidden="true"></i></span></div><p class="splash-text">Abriendo<span class="splash-dots" aria-hidden="true"><b>.</b><b>.</b><b>.</b></span></p><span class="splash-bar" aria-hidden="true"><i></i></span></section></div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

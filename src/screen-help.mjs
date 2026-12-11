@@ -510,9 +510,8 @@ export const SCREEN_HELP = {
   },
 };
 
-// Pantallas que se abren con otro nombre o redirigen: a qué módulo pertenecen.
-const VIEW_ALIAS = { mejoras: 'productos', techdocs: 'academy', techdocs2: 'academy' };
-export const helpModuleFor = (view = '') => VIEW_ALIAS[view] || view;
+import { helpModuleFor } from './screen-help-alias.mjs';
+export { helpModuleFor };
 
 const norm = (text = '') => String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 

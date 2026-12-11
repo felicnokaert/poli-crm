@@ -8,6 +8,7 @@ import { MASTIN_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { MastinFacturas, MastinPedidos } from "./MastinPedidos.jsx";
 import { loadMastinConfig } from "./mastin-pedidos-data.js";
 import { loadDolaresHoy } from "./mastin-dolar.js";
+import { everyVisible } from "./visible-interval.mjs";
 
 const pesosTc = (n) => `$ ${Number(n).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const diaCorto = (f) => { const iso = String(f || "").match(/^\d{4}-(\d{2})-(\d{2})/); if (iso) return `${iso[2]}/${iso[1]}`; const ar = String(f || "").match(/^(\d{1,2})\/(\d{1,2})/); return ar ? `${ar[1].padStart(2, "0")}/${ar[2].padStart(2, "0")}` : ""; };
@@ -20,8 +21,8 @@ export function DolarMastin() {
     let vivo = true;
     const leer = () => loadDolaresHoy().then((d) => { if (vivo) setDolar(d); }).catch(() => {});
     leer();
-    const id = setInterval(leer, 15 * 60 * 1000);
-    return () => { vivo = false; clearInterval(id); };
+    const stop = everyVisible(leer, 15 * 60 * 1000);
+    return () => { vivo = false; stop(); };
   }, []);
   if (!dolar) return null;
   const { divisa, billete } = dolar;

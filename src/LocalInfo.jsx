@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { MapPin } from "lucide-react";
 import { DollarDay } from "./DollarDay.jsx";
 import { DEFAULT_PLACES, DOLLAR_URL, HOME_TZ, formatPesos, geocodeUrl, parseDollar, parseGeocodeList, parseWeather, timeIn, weatherUrl } from "./local-info.mjs";
+import { everyVisible } from "./visible-interval.mjs";
 
 const STORE_KEY = "poliplast-custom-place";
 const REFRESH_MS = 15 * 60 * 1000;
@@ -47,8 +48,8 @@ export function LocalInfo({ fetcher = (...args) => fetch(...args) }) {
       if (missing && !cancelled && attempt < waits.length) retry = setTimeout(() => load(attempt + 1), waits[attempt]);
     }
     load();
-    const id = setInterval(() => load(), REFRESH_MS);
-    return () => { cancelled = true; clearInterval(id); clearTimeout(retry); };
+    const stop = everyVisible(() => load(), REFRESH_MS);
+    return () => { cancelled = true; stop(); clearTimeout(retry); };
   }, [placesKey]);
 
   // Dólar BNA: se pide al servidor de la app (que guarda la respuesta 15 minutos) y se renueva cada 15 minutos.
@@ -63,8 +64,8 @@ export function LocalInfo({ fetcher = (...args) => fetch(...args) }) {
       } catch { /* sin dólar: la píldora no se muestra */ }
     }
     loadDollar();
-    const id = setInterval(loadDollar, REFRESH_MS);
-    return () => { cancelled = true; clearInterval(id); };
+    const stop = everyVisible(loadDollar, REFRESH_MS);
+    return () => { cancelled = true; stop(); };
   }, []);
 
   useEffect(() => {

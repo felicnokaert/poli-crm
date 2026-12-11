@@ -25,20 +25,29 @@ export function useLiveTables(supabase, tables, onChange, { delay = 1500, minInt
     if (!enabled || !specs.length || typeof supabase?.channel !== "function") return undefined;
     let timer = null;
     let lastFiredAt = 0;
+    // 11/12 (consumo de Vercel): con la pestaña escondida no se recarga; queda anotado y recarga UNA vez al volver.
+    let missed = false;
+    const doc = globalThis.document;
+    const isHidden = () => Boolean(doc) && doc.visibilityState === "hidden";
+    const onVisible = () => { if (missed && !isHidden()) { missed = false; fire(); } };
+    doc?.addEventListener?.("visibilitychange", onVisible);
     // Si ya hay una recarga en espera, no se corre (con avisos seguidos igual se recarga a los `delay` ms, no nunca).
-    const fire = () => {
+    function fire() {
+      if (isHidden()) { missed = true; return; }
       if (timer) return;
       timer = setTimeout(() => {
         timer = null;
+        if (isHidden()) { missed = true; return; }
         lastFiredAt = Date.now();
         try { callback.current?.(); } catch { /* la pantalla decide */ }
       }, waitFor(lastFiredAt, Date.now(), { delay, minInterval }));
-    };
+    }
     let channel = supabase.channel(`live-${name || specs.map((spec) => spec.table).join("-")}-${Math.random().toString(36).slice(2, 8)}`);
     for (const spec of specs) channel = channel.on("postgres_changes", spec, fire);
     channel.subscribe();
     return () => {
       clearTimeout(timer);
+      doc?.removeEventListener?.("visibilitychange", onVisible);
       try { supabase.removeChannel(channel); } catch { /* ya cerrado */ }
     };
   }, [supabase, key, delay, minInterval, enabled, name]);

@@ -9,6 +9,7 @@ import { asignarVendedor, buscarClientes, cancelarPedido, guardarPedido, loadFac
 import { addToMemory, loadExpresos, loadMemory } from "./contact-memory-data.js";
 import MastinProductos from "./MastinProductos.jsx";
 import { FILTROS, enPeriodo, filasFacturas, filtrarFacturas, mesesDisponibles, porMes, resumenFacturas } from "./mastin-facturas-view.mjs";
+import { everyVisible } from "./visible-interval.mjs";
 
 const fmtKg = (n) => `${Number(n || 0).toLocaleString("es-AR")} kg`;
 const fechaCorta = (iso) => { const d = String(iso || "").slice(0, 10); return d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : ""; };
@@ -274,7 +275,7 @@ export function MastinPedidos({ supabase, email = "", clients = [], esAdmin = fa
       setItems(await loadRenglones(supabase, ids).catch(() => new Map()));
     } catch (failure) { setPedidos([]); setMsg(faltaTabla(failure) ? "Falta actualizar la base para usar los pedidos." : failure.message); }
   }, [supabase]);
-  useEffect(() => { cargar(); const t = setInterval(cargar, 60000); return () => clearInterval(t); }, [cargar]);
+  useEffect(() => { cargar(); return everyVisible(cargar, 60000); }, [cargar]);
   const mios = (p) => p.created_by === email || (yo && p.vendedor_id === yo.id);
   const base = (pedidos || []).filter((p) => !soloMios || mios(p));
   const lista = base.filter((p) => p.estado === filtro);

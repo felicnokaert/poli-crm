@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { cargarBajoMinimo } from "../tambores-datos.js";
+import { everyVisible } from "../visible-interval.mjs";
 
 // 02/12 (Felipe): TODOS los productos con stock mínimo cargado que quedaron por debajo (campanita de Gerencia,
 // administradores y Diego, y el número de Gerencia). Solo lee lo que tiene mínimo; cada 30 minutos.
@@ -15,8 +16,8 @@ export function useStockMinimo(supabase, enabled) {
       } catch { /* sin datos: sin avisos */ }
     };
     const timer = setTimeout(load, 6000);
-    const every = setInterval(load, 30 * 60000);
-    return () => { vivo = false; clearTimeout(timer); clearInterval(every); };
+    const stop = everyVisible(load, 30 * 60000);
+    return () => { vivo = false; clearTimeout(timer); stop(); };
   }, [supabase, enabled]);
   return bajos;
 }

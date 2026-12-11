@@ -27,6 +27,7 @@ import ProductCombobox from './ProductCombobox.jsx';
 import MostradorCaja from './MostradorCaja.jsx';
 import { topOptions } from './combobox-nav.mjs';
 import { createOrder, filterItems, insertCajaMovement, listOrders, loadCajas, loadFamily, loadLists, loadPaymentPolicies, loadPrices, updateOrder } from './mostrador-store.js';
+import { everyVisible } from "./visible-interval.mjs";
 
 // Ventas → Mostrador (3/12, Felipe): el comercial de mostrador (Ezequiel, Resinplast, Mar del Plata) arma el pedido
 // con el catálogo (Resinplast primero, con las subfamilias y reglas del cotizador de Resinplast), saca el presupuesto
@@ -87,8 +88,8 @@ export default function Mostrador({ supabase = null, clients = [], sellerName = 
       setLists(listRows); setDollar(rate); setStock(stockData); setCajas(cajaRows); setPolicies(policyRows);
     })();
     refresh();
-    const timer = setInterval(refresh, 60000);
-    return () => { alive = false; clearInterval(timer); };
+    const stop = everyVisible(refresh, 60000);
+    return () => { alive = false; stop(); };
   }, [supabase, refresh]);
 
   const counts = useMemo(() => inbox(orders, email), [orders, email]);

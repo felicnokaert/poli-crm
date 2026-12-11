@@ -136,3 +136,30 @@ test('checkWho acepta el depósito y el operario sin tilde y devuelve el nombre 
   assert.ok(checkWho(config, 'Inventado', 'Villa Domínico').error);
   assert.ok(checkWho(config, 'Marcos', 'Berazategui').error);
 });
+
+test('hoy: 20 s de copia para todos los equipos, la config 1 min, y un cambio de estado la borra (consumo de Vercel, 11/12)', async () => {
+  const { http, calls } = fakeHttp();
+  let t = NOW();
+  const clock = () => t;
+  const ask = async (operador) => { const r = res(); await entregasApiHandler({ method: 'GET', headers: { 'x-api-key': KEY }, query: { entregas: 'hoy', operador, deposito: 'Villa Domínico' } }, r, env, http, clock); return r; };
+  const count = (part) => calls.filter((call) => call.url.includes(part)).length;
+  await ask('Marcos');
+  t += 10000;
+  const second = await ask('Neyen');
+  assert.equal(second.code, 200);
+  assert.equal(second.body.pedidos.length, 1);
+  assert.equal(count('entregas_pedidos'), 1, 'la segunda consulta usa la copia');
+  assert.equal(count('entregas_config'), 1);
+  assert.equal(count('entregas_api_log'), 2, 'cada consulta queda registrada igual');
+  assert.equal((await ask('Pepe')).code, 400, 'un operario desconocido sigue rechazado con la copia');
+  t += 15000;
+  await ask('Marcos');
+  assert.equal(count('entregas_pedidos'), 2, 'pasados 20 s vuelve a leer la base');
+  const r = res();
+  await entregasApiHandler({ method: 'POST', headers: { 'x-api-key': KEY }, query: { entregas: 'estado' }, body: { pedido: '11111111-1111-1111-1111-111111111111', estado: 'despachado', datos: { n_guia: '1', bultos: 1 }, operador: 'Marcos', deposito: 'Villa Domínico' } }, r, env, http, clock);
+  await ask('Marcos');
+  assert.equal(count('entregas_pedidos'), 3, 'después de un cambio de estado no muestra la copia vieja');
+  t += 61000;
+  await ask('Marcos');
+  assert.equal(count('entregas_config'), 2, 'la lista de operarios se relee al minuto');
+});

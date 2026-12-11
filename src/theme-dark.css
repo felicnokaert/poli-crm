@@ -729,6 +729,8 @@
 :root[data-theme="dark"] .campaign-card { background: #1c1c1f; }
 :root[data-theme="dark"] .campaign-new { background: #26262a; }
 :root[data-theme="dark"] .funnel-step { background: #26262a; }
+:root[data-theme="dark"] .ml-q-rules { background: #26262a; }
+:root[data-theme="dark"] .ml-q-rules-list li { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1700,6 +1702,8 @@
   :root:not([data-theme="light"]) .campaign-card { background: #1c1c1f; }
   :root:not([data-theme="light"]) .campaign-new { background: #26262a; }
   :root:not([data-theme="light"]) .funnel-step { background: #26262a; }
+  :root:not([data-theme="light"]) .ml-q-rules { background: #26262a; }
+  :root:not([data-theme="light"]) .ml-q-rules-list li { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }

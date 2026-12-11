@@ -6,6 +6,8 @@ import { Empty } from "./ui-primitives";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { useLiveTables } from "./hooks/useLiveTables.js";
 import { loadReplyKnowledge } from "./reply-knowledge.mjs";
+import { matchRule } from "./ml-keyword-replies.mjs";
+import { KeywordRulesEditor } from "./MlKeywordRules.jsx";
 import { MAX_ANSWER, PENDING_TABLE, ago, answerPermissionMessage, answerProblems, filterQuestions, isLate, isVeryOld, listingUrl, readOnlyNotice, withSignature } from "./ml-question-rules.mjs";
 import { listingContext } from "./assistant-answer.mjs";
 import { answerKey, draftWarnings, editedMuch, repeatedAnswer, suggestionFeedback, suggestionPrompt, withoutBlocked } from "./ml-question-suggest.mjs";
@@ -30,7 +32,13 @@ async function readJson(response) {
  * publicación o en el mismo SKU), al instante y sin IA. Si no hay (o la descartaron), Poli redacta con lo ya respondido,
  * la ficha técnica, la publicación y el envío (src/ml-question-suggest.mjs).
  */
-async function buildSuggestion({ supabase, session, row, item, skipRepeated, rejected = [], nickname = "", blocked = [] }) {
+async function buildSuggestion({ supabase, session, row, item, skipRepeated, rejected = [], nickname = "", blocked = [], rules = [] }) {
+  // 11/12: primero la respuesta por palabra clave que armó un administrador (igual se aprueba con «Usar»).
+  const rule = skipRepeated ? null : matchRule(row.question, rules);
+  if (rule) {
+    const signed = withSignature(rule.respuesta, nickname).slice(0, MAX_ANSWER);
+    return { source: "regla", text: signed, original: rule.respuesta, rule: rule.palabras.join(", "), review: "", warnings: draftWarnings(rule.respuesta, row.question, item), taught: [] };
+  }
   const data = await loadSuggestionData(supabase, row, item);
   // 6/12: las marcadas «Esta respuesta está mal» no se proponen ni van de ejemplo a Poli.
   const keys = new Set(blocked);
@@ -72,8 +80,8 @@ export function SuggestionBox({ suggestion, onUse, onDiscard, onWrong, canDelete
     <div className={`ml-q-suggestion${repeated ? " repeated" : ""}`} role="region" aria-label="Respuesta sugerida">
       <p className="ml-q-suggestion-head">
         {repeated ? <Repeat size={14} /> : <Sparkles size={14} />}
-        <strong>{repeated ? `Respuesta que ya usamos ${suggestion.count} veces` : "Sugerencia de Poli"}</strong>
-        <span className="muted small">{repeated ? (suggestion.scope === "publicacion" ? "en esta publicación" : "en el mismo producto") : suggestion.ficha ? `con la ficha «${suggestion.ficha}»` : "revisala antes de mandar"}</span>
+        <strong>{suggestion.source === "regla" ? "Respuesta por palabra clave" : repeated ? `Respuesta que ya usamos ${suggestion.count} veces` : "Sugerencia de Poli"}</strong>
+        <span className="muted small">{suggestion.source === "regla" ? `coincide con «${suggestion.rule}» · revisala antes de mandar` : repeated ? (suggestion.scope === "publicacion" ? "en esta publicación" : "en el mismo producto") : suggestion.ficha ? `con la ficha «${suggestion.ficha}»` : "revisala antes de mandar"}</span>
       </p>
       <p className="ml-q-suggestion-text">{suggestion.text}</p>
       {suggestion.review && <p className="ml-q-review"><strong>Para revisar:</strong> {suggestion.review}</p>}
@@ -131,7 +139,7 @@ export function ListingButton({ item, row, link }) {
     : <div className="ml-q-item">{body}</div>;
 }
 
-export function QuestionCard({ row, item, nickname, supabase, session, onAnswered, blocked = [], onBlocked, permission = null }) {
+export function QuestionCard({ row, item, nickname, supabase, session, onAnswered, blocked = [], onBlocked, permission = null, rules = [] }) {
   const [text, setText] = useState("");
   const [suggestion, setSuggestion] = useState(null);
   const [skipRepeated, setSkipRepeated] = useState(false);
@@ -147,7 +155,7 @@ export function QuestionCard({ row, item, nickname, supabase, session, onAnswere
     setBusy("sugerir");
     setError("");
     try {
-      setSuggestion(await buildSuggestion({ supabase, session, row, item, skipRepeated, rejected, nickname: nickname[row.seller_id] || "", blocked }));
+      setSuggestion(await buildSuggestion({ supabase, session, row, item, skipRepeated, rejected, nickname: nickname[row.seller_id] || "", blocked, rules }));
     } catch (suggestError) {
       setError(suggestError.message || "No se pudo sugerir una respuesta.");
     }
@@ -345,6 +353,7 @@ export function MlQuestions({ supabase, session, seller = "", nickname: boardNic
         </div>
       </div>
       <ReadOnlyBanner abilities={data.abilities} nicknames={nickname} />
+      {data.canEditRules && <KeywordRulesEditor session={session} rules={data.keywordRules || []} onSaved={(keywordRules) => setData((current) => (current ? { ...current, keywordRules } : current))} />}
       {data.needsTable && <div className="system-message ml-q-notice">Falta activar el guardado de preguntas en la base: por ahora se leen en vivo de Mercado Libre y no hay aviso en la campanita. Se puede responder igual.</div>}
       {error && <div className="system-message error">{error}</div>}
       {(data.errors || []).length > 0 && <div className="system-message error">No se pudo leer: {data.errors.slice(0, 2).join(" · ")}</div>}
@@ -363,7 +372,7 @@ export function MlQuestions({ supabase, session, seller = "", nickname: boardNic
       </div>
       {rows.length === 0 ? <Empty text={total.length ? "Ninguna pregunta coincide con el filtro." : "No hay preguntas sin responder. 👌"} /> : (
         <ul className="ml-q-list">
-          {rows.map((row) => <QuestionCard key={row.id} row={row} item={data.items?.[row.item_id]} nickname={nickname} supabase={supabase} session={session} onAnswered={answered} blocked={data.blocked || []} onBlocked={(keys) => setData((current) => (current ? { ...current, blocked: keys } : current))} permission={data.abilities?.[row.seller_id] || null} />)}
+          {rows.map((row) => <QuestionCard key={row.id} row={row} item={data.items?.[row.item_id]} nickname={nickname} supabase={supabase} session={session} onAnswered={answered} blocked={data.blocked || []} onBlocked={(keys) => setData((current) => (current ? { ...current, blocked: keys } : current))} permission={data.abilities?.[row.seller_id] || null} rules={data.keywordRules || []} />)}
         </ul>
       )}
     </section>

@@ -6732,3 +6732,12 @@ select { max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 .tareas-evento .field { display: grid; gap: 4px; margin: 8px 0; font-size: var(--fs-sm); font-weight: 700; }
 .tareas-evento .field input { min-height: 44px; max-width: 420px; }
 .tareas-evento .row-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 8px; }
+
+/* 11/12: Mercado Libre → Preguntas → Respuestas por palabra clave */
+.ml-q-rules { margin: 8px 0 12px; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-bg-soft); }
+.ml-q-rules summary { cursor: pointer; font-weight: 800; min-height: 32px; display: flex; align-items: center; }
+.ml-q-rules-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 10px; }
+.ml-q-rules-list li { display: grid; gap: 6px; padding: 10px; border-radius: 10px; background: var(--color-panel-bg); border: 1px solid var(--color-border); }
+.ml-q-rules-list label { display: grid; gap: 4px; font-size: var(--fs-xs); font-weight: 700; }
+.ml-q-rules-list input, .ml-q-rules-list textarea { min-height: 40px; width: 100%; }
+.ml-q-rules-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }

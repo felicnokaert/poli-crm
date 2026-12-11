@@ -31,6 +31,7 @@ const Mostrador = lazyNamed(() => import("./Mostrador.jsx"), "default", { preloa
 const SellerDebtors = lazyNamed(() => import("./SellerDebtors.jsx"), "default", { preload: false }); // 3/12: Ventas → Deudores
 const MySales = lazyNamed(() => import("./MySales.jsx"), "default", { preload: false }); // 5/12: Ventas → Mis ventas (Contabilium)
 const SalesPipeline = lazyNamed(() => import("./SalesPipeline.jsx"), "default", { preload: false }); // 7/12: Ventas → Embudo
+const Ventas0003 = lazyNamed(() => import("./Ventas0003.jsx"), "default", { preload: false }); // 11/12: Ventas → Ventas 0003 (asignar vendedor)
 const Gastos = lazyNamed(() => import("./Gastos.jsx"), "default", { preload: false });
 const PdfEditor = lazyNamed(() => import("./PdfEditor.jsx"), "default", { preload: false }); // 04/12: Editor de PDF (reemplaza Nitro)
 // 3/12 (Felipe): RRHH (legajos, organigrama, vacaciones, indumentaria). Lo ven solo Felipe y los lectores de RRHH.
@@ -185,6 +186,7 @@ import { ExpeditionChip, ExpeditionGate, readExpeditionWho, saveExpeditionWho, u
 import { AppPlanOverview, ModulePreview } from "./ModulePreview.jsx";
 import { isDemoMode, isPreviewSite, withDemoData } from "./demo-mode.mjs";
 import { canSee as canSeeModule, firstAllowedView } from "./module-access.mjs";
+import { canAssignSales, canSeeAllSales } from "./ventas-0003.mjs";
 import { canUploadStockPhoto } from "./stock-photos.mjs";
 import { useModuleAccess } from "./hooks/useModuleAccess.js";
 import { AppTopbar } from "./AppTopbar.jsx";
@@ -1322,9 +1324,10 @@ export default function App() {
               onDeleteMany={deleteSales}
               settingsExtra={<WeeklyTargets data={data} setData={setData} />}
               allowsTab={allowsTabOf("sales")}
-              misVentas={<Suspense fallback={<Splash text="Cargando tus ventas…" />}><MySales supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} seeAll={["admin", "gerencia", "jefe_ventas"].includes(previewAccess?.role || "")} /></Suspense>}
-              embudo={<Suspense fallback={<Splash text="Cargando el embudo…" />}><SalesPipeline supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} userId={session?.user?.id || ""} seeAll={["admin", "gerencia", "jefe_ventas"].includes(previewAccess?.role || "")} canEditProbabilities={["admin", "jefe_ventas"].includes(previewAccess?.role || "")} clients={data.clients || EMPTY_ARRAY} /></Suspense>}
-              deudores={<Suspense fallback={<Splash text="Cargando deudores…" />}><SellerDebtors supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} seeAll={["admin", "gerencia", "jefe_ventas"].includes(previewAccess?.role || "")} appClients={ctbView.list} onOpenClient={(id) => { setView("clients"); setSelectedClientId(id); }} onClientNote={(id, line) => { const client = ctbView.list.find((item) => item.id === id); if (client) updateClient({ ...client, notes: [String(client.notes || "").trim(), line].filter(Boolean).join("\n") }); }} /></Suspense>}
+              misVentas={<Suspense fallback={<Splash text="Cargando tus ventas…" />}><MySales supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} seeAll={canSeeAllSales(previewAccess?.role)} /></Suspense>}
+              embudo={<Suspense fallback={<Splash text="Cargando el embudo…" />}><SalesPipeline supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} userId={session?.user?.id || ""} seeAll={canSeeAllSales(previewAccess?.role)} canEditProbabilities={["admin", "jefe_ventas"].includes(previewAccess?.role || "")} clients={data.clients || EMPTY_ARRAY} /></Suspense>}
+              ventas0003={canAssignSales(previewAccess?.role) ? <Suspense fallback={<Splash text="Cargando ventas 0003…" />}><Ventas0003 supabase={onlineConfigured && session ? supabase : null} /></Suspense> : null}
+              deudores={<Suspense fallback={<Splash text="Cargando deudores…" />}><SellerDebtors supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} seeAll={canSeeAllSales(previewAccess?.role)} appClients={ctbView.list} onOpenClient={(id) => { setView("clients"); setSelectedClientId(id); }} onClientNote={(id, line) => { const client = ctbView.list.find((item) => item.id === id); if (client) updateClient({ ...client, notes: [String(client.notes || "").trim(), line].filter(Boolean).join("\n") }); }} /></Suspense>}
             />
           </Suspense>
         )}

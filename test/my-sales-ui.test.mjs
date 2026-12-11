@@ -43,3 +43,14 @@ test('Mis ventas: el comercial ve sus clientes y no los de otro; sin vendedor un
   await waitFor(() => assert.ok(document.body.textContent.includes('todavía no está unida a un vendedor')));
   cleanup();
 });
+
+test('11/12: un comercial no tiene el desplegable de comerciales; con seeAll sí', async () => {
+  const mod = await loadJsxModule('src/MySales.jsx');
+  render(React.createElement(mod.default, { supabase: fakeSupabase(answer), email: 'felipe@grupopoliplast.com.ar', fullName: 'Felipe', today: '2026-12-05' }));
+  await waitFor(() => assert.ok(document.body.textContent.includes('Cliente de Felipe')));
+  assert.equal(document.querySelector('select[aria-label="Comercial"]'), null);
+  cleanup();
+  render(React.createElement(mod.default, { supabase: fakeSupabase(answer), email: 'felipe@grupopoliplast.com.ar', fullName: 'Felipe', today: '2026-12-05', seeAll: true }));
+  await waitFor(() => assert.ok(document.querySelector('select[aria-label="Comercial"]')));
+  cleanup();
+});

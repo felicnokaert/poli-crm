@@ -16,6 +16,7 @@ import { batchStamps, closedBySystem } from "./day-review.mjs";
 import { addDaysToToday, googleCalendarUrl, today, TRELLO_BOARD_URL, useModalEscape } from "./app-shared";
 import { TASKS_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
+import { TaskBoard } from "./TaskBoard.jsx";
 
 const NO_TASKS = [];
 
@@ -132,7 +133,7 @@ function TrelloImport({ items, onImportTasks }) {
   );
 }
 
-function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, onNavigate, onImportPlan, onImportTasks, onAddEvent, onPostpone, onUpdateTask, personal = true, plan = [], automations, onAutomationsChange, myRoutine = null, onMyRoutineChange = null, supabase = null, allows, demo = false, isAdmin = false, canAutomations = false, allowsTab = null }) {
+function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, onNavigate, onImportPlan, onImportTasks, onAddEvent, onPostpone, onUpdateTask, personal = true, plan = [], automations, onAutomationsChange, myRoutine = null, onMyRoutineChange = null, supabase = null, allows, demo = false, isAdmin = false, canAutomations = false, allowsTab = null, board = null }) {
   // 5/12: la tarjeta «Prioridades del CEO» del Inicio abre directo la Mesa (sessionStorage poliplast-open-mesa).
   const openMesa = (() => { try { return window.sessionStorage.getItem("poliplast-open-mesa") === "1"; } catch { return false; } })();
   const [pickedTab, setTab] = useState(openMesa ? "automatizaciones" : "tareas");
@@ -143,6 +144,9 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
   // 03/12: cada pestaña es un permiso de «Qué ve» (src/screen-tabs.mjs).
   const taskTabs = visibleTabs(TASKS_TABS, allowsTab).filter((item) => item.id !== "automatizaciones" || showAutomations);
   const tab = taskTabs.some((item) => item.id === pickedTab) ? pickedTab : taskTabs[0]?.id || "";
+  // 11/12: Tareas arranca en el Tablero (como Trello); la Lista de siempre sigue al lado.
+  const [mode, setMode] = useState(() => { try { return window.localStorage.getItem("poliplast-tasks-mode") || "tablero"; } catch { return "tablero"; } });
+  const pickMode = (next) => { setMode(next); try { window.localStorage.setItem("poliplast-tasks-mode", next); } catch { /* sin almacenamiento */ } };
   const [filter, setFilter] = useState("pending");
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("all");
@@ -222,9 +226,25 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
       </div>
     );
   }
+  const modeSwitch = board ? (
+    <div className="segmented kb-mode" role="tablist" aria-label="Cómo ver las tareas">
+      <button type="button" role="tab" aria-selected={mode === "tablero"} className={mode === "tablero" ? "selected" : ""} onClick={() => pickMode("tablero")}>Tablero</button>
+      <button type="button" role="tab" aria-selected={mode === "lista"} className={mode === "lista" ? "selected" : ""} onClick={() => pickMode("lista")}>Lista</button>
+    </div>
+  ) : null;
+  if (board && mode === "tablero") {
+    return (
+      <div className="content-stack">
+        {tabs}
+        {modeSwitch}
+        <TaskBoard tasks={items} planChecks={planChecks || {}} onTogglePlan={onTogglePlan} supabase={supabase} {...board} />
+      </div>
+    );
+  }
   return (
     <div className="content-stack">
     {tabs}
+    {modeSwitch}
     <section className="panel">
       <div className="panel-head">
         <h2 className="visually-hidden">Tareas comerciales</h2>

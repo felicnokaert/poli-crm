@@ -783,6 +783,13 @@
 :root[data-theme="dark"] .mtf-chip.ok { background: #26262a; }
 :root[data-theme="dark"] .mtf-chip.falta { background: #1c1c1f; }
 :root[data-theme="dark"] .mtf-chip.parcial { background: #26262a; }
+:root[data-theme="dark"] .purchase-status.ctb-pendiente { background: #1c1c1f; }
+:root[data-theme="dark"] .purchase-status.ctb-aceptado { background: #26262a; }
+:root[data-theme="dark"] .purchase-status.ctb-pagado { background: #26262a; }
+:root[data-theme="dark"] .purchase-status.ctb-conciliado { background: #26262a; }
+:root[data-theme="dark"] .purchase-status.ctb-anulada { background: #26262a; }
+:root[data-theme="dark"] .purchase-ctb-steps li { background: #26262a; }
+:root[data-theme="dark"] .purchase-ctb-steps li.is-done { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1041,6 +1048,11 @@
 :root[data-theme="dark"] .mtf-chip.ok { color: #b4b5b9; }
 :root[data-theme="dark"] .mtf-chip.falta { color: #b4b5b9; }
 :root[data-theme="dark"] .mtf-chip.parcial { color: #b4b5b9; }
+:root[data-theme="dark"] .purchase-status.ctb-pendiente { color: #b4b5b9; }
+:root[data-theme="dark"] .purchase-status.ctb-aceptado { color: #b4b5b9; }
+:root[data-theme="dark"] .purchase-status.ctb-pagado { color: #b4b5b9; }
+:root[data-theme="dark"] .purchase-status.ctb-conciliado { color: #b4b5b9; }
+:root[data-theme="dark"] .purchase-ctb-steps li.is-done { color: #b4b5b9; }
 :root[data-theme="dark"] body, :root[data-theme="dark"] .login-shell { background: #121214; }
 :root[data-theme="dark"] .commercial-guidance, :root[data-theme="dark"] .prospect-glass::before { background: #1c1c1f; }
 :root[data-theme="dark"] .segmented { background: #2a2a2e; }
@@ -1834,6 +1846,13 @@
   :root:not([data-theme="light"]) .mtf-chip.ok { background: #26262a; }
   :root:not([data-theme="light"]) .mtf-chip.falta { background: #1c1c1f; }
   :root:not([data-theme="light"]) .mtf-chip.parcial { background: #26262a; }
+  :root:not([data-theme="light"]) .purchase-status.ctb-pendiente { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .purchase-status.ctb-aceptado { background: #26262a; }
+  :root:not([data-theme="light"]) .purchase-status.ctb-pagado { background: #26262a; }
+  :root:not([data-theme="light"]) .purchase-status.ctb-conciliado { background: #26262a; }
+  :root:not([data-theme="light"]) .purchase-status.ctb-anulada { background: #26262a; }
+  :root:not([data-theme="light"]) .purchase-ctb-steps li { background: #26262a; }
+  :root:not([data-theme="light"]) .purchase-ctb-steps li.is-done { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }
@@ -2092,6 +2111,11 @@
   :root:not([data-theme="light"]) .mtf-chip.ok { color: #b4b5b9; }
   :root:not([data-theme="light"]) .mtf-chip.falta { color: #b4b5b9; }
   :root:not([data-theme="light"]) .mtf-chip.parcial { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .purchase-status.ctb-pendiente { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .purchase-status.ctb-aceptado { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .purchase-status.ctb-pagado { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .purchase-status.ctb-conciliado { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .purchase-ctb-steps li.is-done { color: #b4b5b9; }
   :root:not([data-theme="light"]) body, :root:not([data-theme="light"]) .login-shell { background: #121214; }
   :root:not([data-theme="light"]) .commercial-guidance, :root:not([data-theme="light"]) .prospect-glass::before { background: #1c1c1f; }
   :root:not([data-theme="light"]) .segmented { background: #2a2a2e; }

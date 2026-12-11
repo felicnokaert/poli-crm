@@ -68,14 +68,31 @@ export async function saveDocument(supabase, fields) {
 export async function listOrderDocuments(supabase, orderId) {
   if (!orderId) return [];
   try {
-    const { data, error } = await supabase.from(DOCS).select("id,doc_type,number,supplier,doc_date,bucket,storage_path,file_name,created_at,created_by").eq("order_id", orderId).order("created_at", { ascending: false }).limit(20);
+    const { data, error } = await supabase.from(DOCS).select("id,doc_type,number,supplier,doc_date,bucket,storage_path,file_name,created_at,created_by,outcome").eq("order_id", orderId).order("created_at", { ascending: false }).limit(20);
     return error ? [] : data || [];
   } catch { return []; }
 }
 
 /** Link firmado de 10 minutos para ver el archivo. */
-export async function documentUrl(supabase, doc) {
-  const { data, error } = await supabase.storage.from(doc.bucket || BUCKET).createSignedUrl(doc.storage_path, 600);
+export async function documentUrl(supabase, doc, { download = false } = {}) {
+  const { data, error } = await supabase.storage.from(doc.bucket || BUCKET).createSignedUrl(doc.storage_path, 600, download ? { download: doc.file_name || true } : undefined);
   if (error) throw new Error(/not found|object/i.test(error.message) ? "No tenés permiso para ver este archivo (lo ven quien lo subió y quien ve costos)." : error.message);
   return data?.signedUrl || "";
+}
+
+// 11/12 (Felipe: «que cada orden y cada compra GUARDE sus archivos: la OC, la factura, el remito»).
+export const ATTACH_KINDS = [["orden_compra", "Orden de compra"], ["factura", "Factura del proveedor"], ["remito", "Remito"], ["presupuesto", "Presupuesto"], ["pago", "Comprobante de pago"], ["otro", "Otro"]];
+export const attachLabel = (kind) => ATTACH_KINDS.find(([id]) => id === kind)?.[1] || "Archivo";
+
+/**
+ * Adjunta un archivo a una orden de compra (o a la misma orden de una compra). Sube al bucket privado «compras» y lo
+ * registra en purchase_documents con su tipo. Devuelve { row, warning }: sin la tabla o el bucket avisa y no rompe.
+ */
+export async function attachToOrder(supabase, { file, kind = "otro", orderId = null, supplier = "", number = "", today = "" }) {
+  if (!file) throw new Error("Elegí un archivo.");
+  if (file.size > 10 * 1024 * 1024) throw new Error("El archivo pesa más de 10 MB.");
+  const path = await uploadPurchaseFile(supabase, file, today || new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10));
+  if (!path) return { row: null, warning: "Todavía no está el lugar para guardar archivos de Compras (bucket «compras»)." };
+  const row = await saveDocument(supabase, { reading: { kind, supplier, number }, bucket: BUCKET, path, orderId, outcome: "adjunto", fileName: file.name });
+  return row ? { row, warning: "" } : { row: null, warning: "El archivo se subió pero no quedó en la lista: falta aplicar la migración 20261207_compras_comprobantes.sql." };
 }

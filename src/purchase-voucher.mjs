@@ -88,10 +88,10 @@ const pendingOf = (item) => Math.max(0, (Number(item.quantity) || 0) - (Number(i
  * falta (no vino en este comprobante), sobra (vino más de lo pendiente, o algo que no estaba en la orden).
  * receive = cuánto se recibe de ese renglón (nunca más que lo pendiente: lo de más no se suma solo).
  */
-export function receiptComparison(order = {}, items = [], reading = {}, codes = []) {
+export function receiptComparison(order = {}, items = [], reading = {}, codes = [], options = {}) {
   const byId = new Map(items.map((item) => [item.id, item]));
   const pendingItems = items.filter((item) => pendingOf(item) > 0).map((item) => ({ ...item, quantity: pendingOf(item) }));
-  const base = compareInvoice(order, pendingItems, reading, codes);
+  const base = compareInvoice(order, pendingItems, reading, codes, options);
   const rows = base.rows.map((row) => {
     if (row.kind === 'falta') return { ...row, state: 'falta', pending: row.item.quantity, billed: 0, receive: 0, extra: 0, original: byId.get(row.item.id) };
     if (row.kind === 'no-pedido') return { ...row, state: 'sobra', pending: 0, billed: Number(row.line.quantity) || 0, receive: 0, extra: Number(row.line.quantity) || 0, original: null };
@@ -100,13 +100,13 @@ export function receiptComparison(order = {}, items = [], reading = {}, codes = 
     const billed = Number.isFinite(read) && read > 0 ? read : null;
     const receive = billed == null ? pending : Math.min(billed, pending);
     const state = billed == null || billed === pending ? 'coincide' : billed < pending ? 'parcial' : 'sobra';
-    return { ...row, state, pending, billed, receive, extra: billed != null && billed > pending ? billed - pending : 0, noQty: billed == null, confirm: row.by === 'nombre', priceDiff: row.issues.includes('precio'), original: byId.get(row.item.id) };
+    return { ...row, state, pending, billed, receive, extra: billed != null && billed > pending ? billed - pending : 0, noQty: billed == null, confirm: row.by === 'nombre' || row.by === 'parecido', priceDiff: row.issues.includes('precio'), original: byId.get(row.item.id) };
   });
   const rank = { sobra: 0, falta: 1, parcial: 2, coincide: 3 };
   rows.sort((a, b) => rank[a.state] - rank[b.state]);
   const counts = rows.reduce((acc, row) => { acc[row.state] = (acc[row.state] || 0) + 1; return acc; }, {});
   const leftAfter = items.reduce((sum, item) => sum + pendingOf(item), 0) - rows.reduce((sum, row) => sum + row.receive, 0);
-  return { rows, counts, warnings: base.warnings, base, complete: leftAfter <= 0.0001 && !counts.sobra, leavesOpen: leftAfter > 0.0001, allMatch: rows.every((row) => row.state === 'coincide' && !row.confirm && !row.priceDiff) && !base.warnings.length };
+  return { rows, counts, warnings: base.warnings, notes: base.notes || [], base, complete: leftAfter <= 0.0001 && !counts.sobra, leavesOpen: leftAfter > 0.0001, allMatch: rows.every((row) => row.state === 'coincide' && !row.confirm && !row.priceDiff) && !base.warnings.length };
 }
 
 /** Lo que se recibe (mismo formato que «Recibir mercadería»: [{ item, qty }]). */
@@ -115,17 +115,22 @@ export function receptionsFrom(comparison = {}, skip = new Set()) {
 }
 
 /** Órdenes abiertas de este proveedor con algo pendiente, las que más renglones explican primero. */
-export function openOrdersFor(reading = {}, orders = [], items = [], codes = []) {
+/** «O/C 870», «OC N° 00000870», «870» → «870» (para reconocer la orden que nombra la factura). */
+export const orderRefKey = (text = '') => { const groups = String(text || '').match(/\d+/g) || []; return groups.length ? groups[groups.length - 1].replace(/^0+(?=\d)/, '') : ''; };
+
+export function openOrdersFor(reading = {}, orders = [], items = [], codes = [], options = {}) {
+  const named = orderRefKey(reading.orderRef);
+  const isNamed = (order) => Boolean(named && orderRefKey(order.number) === named);
   return orders
-    .filter((order) => isOpen(order) && sameSupplier(reading, order.supplier))
+    .filter((order) => isOpen(order) && (sameSupplier(reading, order.supplier) || isNamed(order)))
     .map((order) => {
       const own = items.filter((item) => item.order_id === order.id);
       if (!own.some((item) => pendingOf(item) > 0)) return null;
-      const comparison = receiptComparison(order, own, reading, codes);
-      return { order, items: own, matched: comparison.rows.filter((row) => row.state !== 'falta' && row.original).length, comparison };
+      const comparison = receiptComparison(order, own, reading, codes, options);
+      return { order, items: own, named: isNamed(order), matched: comparison.rows.filter((row) => row.state !== 'falta' && row.original).length, comparison };
     })
     .filter(Boolean)
-    .sort((a, b) => b.matched - a.matched || String(a.order.eta || '9999').localeCompare(String(b.order.eta || '9999')));
+    .sort((a, b) => Number(b.named) - Number(a.named) || b.matched - a.matched || String(a.order.eta || '9999').localeCompare(String(b.order.eta || '9999')));
 }
 
 /** Número de comprobante comparable: «A 0001-00001234», «0001-1234» y «000100001234» dan «1-1234». */

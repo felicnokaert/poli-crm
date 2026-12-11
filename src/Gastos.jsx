@@ -15,6 +15,10 @@ import { comprobanteUrl, insertGasto, listCajas, listCategorias, listGastos, sav
 import { loadDollarRate } from "./profit-data.js";
 import { IVA_RATES, gastoImpuestos, gastoTaxes, ivaFromTotal } from "./cost-taxes.mjs";
 import { GASTOS_TABS, visibleTabs } from "./screen-tabs.mjs";
+import CobrosPagosProveedor from "./CobrosPagosProveedor.jsx";
+import FileDrop from "./FileDrop.jsx";
+import { useCobros, useLoad } from "./CobrosParts.jsx";
+import { listarCajas } from "./cobros-data.mjs";
 
 const MAX_READ_BYTES = 3 * 1024 * 1024;
 const usd = (value) => `USD ${Math.round(Number(value) || 0).toLocaleString("es-AR")}`;
@@ -92,7 +96,7 @@ function GastoForm({ supabase, who, categorias, cajas, rate, onSaved, onClose })
         <div><h3>Cargar gasto</h3><p className="muted small">Subí la foto o el PDF del ticket o factura: la IA completa los datos y vos los revisás.</p></div>
         <button type="button" className="secondary" onClick={onClose} aria-label="Cerrar"><X size={16} /></button>
       </div>
-      <label className="secondary purchase-read-file"><FileUp size={16} /> {file ? "Cambiar ticket o factura" : "Subir ticket o factura (foto o PDF)"}<input type="file" accept="application/pdf,image/*" hidden disabled={Boolean(state.busy)} onChange={(event) => { pick(event.target.files?.[0]); event.target.value = ""; }} /></label>
+      <FileDrop onFiles={(files) => pick(files[0])} disabled={Boolean(state.busy)}><label className="secondary purchase-read-file"><FileUp size={16} /> {file ? "Cambiar ticket o factura" : "Subir ticket o factura (foto o PDF)"}<input type="file" accept="application/pdf,image/*" hidden disabled={Boolean(state.busy)} onChange={(event) => { pick(event.target.files?.[0]); event.target.value = ""; }} /></label> <span className="muted small recibos-soltar-tip">o arrastralo acá</span></FileDrop>
       {file ? <p className="small">{file.name} <button type="button" className="danger-link" onClick={() => setFile(null)}>Quitar</button></p> : <p className="small"><span className="purchasing-chip is-sin-stock">Sin comprobante</span> <span className="muted">Se puede guardar igual, pero queda marcado en rojo.</span></p>}
       {state.busy && <p className="muted" role="status">{state.busy}</p>}
       {state.note && <p className="muted small">{state.note}</p>}
@@ -225,6 +229,20 @@ function Categorias({ supabase, categorias, onChange }) {
 
 const lastMonths = (today, count = 12) => { const out = []; let cursor = today.slice(0, 7); for (let i = 0; i < count; i += 1) { out.push(cursor); cursor = previousMonth(cursor); } return out; };
 
+// 11/12 (Felipe: «lo de pago debería ir en orden de pago»): los pagos a proveedores (antes solo en Cobros → Salidas)
+// también se cargan acá, con el mismo formulario y la misma base (esquema recibos): caja, cheque propio, comprobante y las
+// órdenes de compra que cancela (quedan «Pagado» en Compras).
+function PagosProveedores({ supabase, mes }) {
+  const { db, user, client } = useCobros(supabase);
+  const cajas = useLoad(() => listarCajas(db), "cajas-pagos", !!db);
+  if (!db) return <section className="panel"><p className="muted">Los pagos a proveedores necesitan la base de Cobros.</p></section>;
+  return (
+    <section className="panel">
+      <CobrosPagosProveedor db={db} client={client} user={user} cajas={cajas.data || []} mes={mes} onSaved={() => cajas.reload()} startOpen />
+    </section>
+  );
+}
+
 export default function Gastos({ supabase = null, who = "", isAdmin = false, canCategorias = false, allowsTab = null }) {
   const today = arToday();
   const [mes, setMes] = useState(today.slice(0, 7));
@@ -247,7 +265,7 @@ export default function Gastos({ supabase = null, who = "", isAdmin = false, can
   }, [supabase, from, reload]);
   const tablero = useMemo(() => gastosTablero(state.rows, mes, { rate: state.rate, categorias: state.categorias }), [state.rows, mes, state.rate, state.categorias]);
   const delMes = useMemo(() => state.rows.filter((row) => String(row.fecha).slice(0, 7) === mes), [state.rows, mes]);
-  if (!supabase) return <OfflineNotice what="Gastos" />;
+  if (!supabase) return <OfflineNotice what="Pagos" />;
   if (state.loading) return <section className="panel"><div className="ml-skeleton" role="status" aria-label="Cargando gastos"><i /><i /><i /></div></section>;
   if (state.missing) return <section className="panel"><h2>Gastos</h2><p className="muted">Falta crear las tablas de gastos en la base (migración 20261202_gastos.sql). Cuando se aplique, esta pantalla anda sola.</p></section>;
   if (state.error) return <section className="panel"><p className="form-notice">No se pudo leer: {state.error}</p></section>;
@@ -262,12 +280,12 @@ export default function Gastos({ supabase = null, who = "", isAdmin = false, can
     <div className="content-stack gerencia gastos">
       <section className="panel gerencia-head">
         <div className="purchase-head">
-          <div><span className="eyebrow">Administración</span><h2>Gastos</h2><p className="muted small">Cada gasto con su ticket o factura. Ganancia neta = ganancia bruta − gastos (Gerencia → Ganancia).</p></div>
-          {!adding && <button type="button" className="primary" onClick={() => setAdding(true)}>+ Cargar gasto</button>}
+          <div><span className="eyebrow">Administración</span><h2>Pagos</h2><p className="muted small">Lo que sale: cada gasto con su ticket o factura y los pagos a proveedores (órdenes de pago). Ganancia neta = ganancia bruta − gastos (Gerencia → Canales).</p></div>
+          {!adding && tab !== "proveedores" && <button type="button" className="primary" onClick={() => setAdding(true)}>+ Cargar gasto</button>}
         </div>
         <div className="gastos-toolbar">
           <div className="segmented" role="tablist" aria-label="Gastos">{tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "selected" : ""} onClick={() => setTab(id)}>{label}</button>)}</div>
-          {tab !== "categorias" && <label className="gastos-mes-pick">Mes<select value={mes} onChange={(event) => setMes(event.target.value)}>{lastMonths(today).map((value) => <option key={value} value={value}>{monthLabel(value)}</option>)}</select></label>}
+          {tab !== "categorias" && tab !== "proveedores" && <label className="gastos-mes-pick">Mes<select value={mes} onChange={(event) => setMes(event.target.value)}>{lastMonths(today).map((value) => <option key={value} value={value}>{monthLabel(value)}</option>)}</select></label>}
         </div>
       </section>
       {notice && <p className="form-notice" role="status">{notice}</p>}
@@ -278,6 +296,7 @@ export default function Gastos({ supabase = null, who = "", isAdmin = false, can
           <GastosLista supabase={supabase} rows={delMes} categorias={state.categorias} rate={state.rate} onChange={onChange} />
         </section>
       )}
+      {tab === "proveedores" && <PagosProveedores supabase={supabase} mes={mes} />}
       {tab === "tablero" && <GastosTablero tablero={tablero} />}
       {tab === "categorias" && seesCategorias && <Categorias supabase={supabase} categorias={state.categorias} onChange={() => setReload((n) => n + 1)} />}
     </div>

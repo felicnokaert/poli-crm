@@ -5,13 +5,14 @@ import { useEffect, useMemo, useState } from "react";
 import { Camera, GraduationCap, PackageCheck, Paperclip, Plus, Search, Trash2, X } from "lucide-react";
 import { searchVariants } from "./QuoteBuilder.jsx";
 import { Pager, usePaged } from "./Pager.jsx";
-import { DEPOTS, ORDER_STATUSES, PRACTICE_ORDER, PRACTICE_STEPS, depotLabel, invoiceFlags, isOpen, orderFlags, orderProgress, orderTotal, practiceEta, statusLabel } from "./purchase-orders.mjs";
-import { addItem, createOrder, deleteTestOrder, listEvents, listOrders, loadLatestCounts, receive, removeItem, resolveInvoiceDifferences, saveCostTaxes, updateItem, updateOrder } from "./purchase-store.js";
+import { COMPANIES, CTB_STATES, DEPOTS, ORDER_STATUSES, PRACTICE_ORDER, PRACTICE_STEPS, companyLabel, companyOf, contabiliumState, depotLabel, invoiceFlags, isImportOrder, isOpen, orderFlags, orderProgress, orderTotal, practiceEta, statusLabel } from "./purchase-orders.mjs";
+import { acceptOrder, addItem, createOrder, deleteTestOrder, listEvents, listOrders, loadLatestCounts, receive, removeItem, resolveInvoiceDifferences, saveCostTaxes, updateItem, updateOrder } from "./purchase-store.js";
 import { IvaSelect, OrderTaxesPanel } from "./CostTaxes.jsx";
 import { normalizeLineTaxes } from "./cost-taxes.mjs";
 import { normCode } from "./quote-stock.mjs";
 import PurchaseVoucher from "./PurchaseVoucher.jsx";
-import { documentUrl, listOrderDocuments } from "./purchase-voucher-data.js";
+import { ATTACH_KINDS, attachLabel, attachToOrder, documentUrl, listOrderDocuments } from "./purchase-voucher-data.js";
+import FileDrop from "./FileDrop.jsx";
 import { ClientMemory } from "./ClientMemory.jsx";
 import { useDialogFocus } from "./use-dialog-focus.js";
 
@@ -22,7 +23,7 @@ const plain = (value) => String(value || "").normalize("NFD").replace(/[̀-ͯ]/g
 // 05/12: «Revisar factura» = factura confirmada con diferencias sin resolver, o pagada/recibida sin factura del proveedor.
 const VIEWS = [["abiertas", "Abiertas"], ["atrasadas", "Atrasadas"], ["pagadas", "Pagadas sin recibir"], ["factura", "Revisar factura"], ["todas", "Todas"]];
 const INVOICE_FLAGS = new Set(["factura-diferencias", "sin-factura"]);
-const EVENT_TEXT = { creada: "Creó la orden", editada: "Editó", recibida: "Recibió mercadería", factura: "Comparó la factura del proveedor", "factura-resuelta": "Dio por resueltas las diferencias de la factura" };
+const EVENT_TEXT = { aceptada: "El proveedor confirmó la orden (Aceptado)", creada: "Creó la orden", editada: "Editó", recibida: "Recibió mercadería", factura: "Comparó la factura del proveedor", "factura-resuelta": "Dio por resueltas las diferencias de la factura" };
 
 export function useOrders(supabase) {
   const [state, setState] = useState({ orders: [], items: [], costsVisible: false, loading: true, error: "" });
@@ -34,15 +35,22 @@ export function useOrders(supabase) {
   return [state, setState, reload];
 }
 
-export default function PurchaseOrders({ supabase, who = "", data, canRead = true }) {
+export default function PurchaseOrders({ supabase, who = "", data, canRead = true, onOpenVouchers = null }) {
   const [state, setState, reload] = data;
   const [view, setView] = useState("abiertas");
   const [text, setText] = useState("");
+  const [empresa, setEmpresa] = useState("");
+  const [origen, setOrigen] = useState("");
+  const [ctb, setCtb] = useState("");
+  const [mode, setMode] = useState("ordenes");
   const [openId, setOpenId] = useState("");
   const [message, setMessage] = useState("");
   const [voucher, setVoucher] = useState(false);
   const itemsOf = (id) => state.items.filter((item) => item.order_id === id);
-  const flagged = useMemo(() => state.orders.map((order) => ({ order, flags: [...orderFlags(order), ...invoiceFlags(order, (state.invoiceEvents || []).filter((row) => row.order_id === order.id))], items: state.items.filter((item) => item.order_id === order.id) })), [state]);
+  const flagged = useMemo(() => state.orders.map((order) => {
+    const events = (state.invoiceEvents || []).filter((row) => row.order_id === order.id);
+    return { order, flags: [...orderFlags(order), ...invoiceFlags(order, events)], items: state.items.filter((item) => item.order_id === order.id), ctb: contabiliumState(order, events), imported: isImportOrder(order) };
+  }), [state]);
   const counts = useMemo(() => ({
     abiertas: flagged.filter(({ order }) => isOpen(order)).length,
     atrasadas: flagged.filter(({ flags }) => flags.some((flag) => flag.id === "atrasada")).length,
@@ -52,11 +60,13 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
   }), [flagged]);
   const list = useMemo(() => {
     const words = plain(text.trim());
-    return flagged.filter(({ order, flags, items }) => (view === "todas" || (view === "abiertas" && isOpen(order)) || (view === "atrasadas" && flags.some((flag) => flag.id === "atrasada")) || (view === "pagadas" && flags.some((flag) => flag.id === "pagada-sin-recibir")) || (view === "factura" && flags.some((flag) => INVOICE_FLAGS.has(flag.id))))
+    return flagged.filter(({ order, flags, items, ctb: state2, imported }) => (!empresa || (empresa === "sin" ? !companyOf(order.company) : companyOf(order.company) === empresa))
+      && (!origen || (origen === "importacion" ? imported : !imported)) && (!ctb || state2.id === ctb)
+      && (view === "todas" || (view === "abiertas" && isOpen(order)) || (view === "atrasadas" && flags.some((flag) => flag.id === "atrasada")) || (view === "pagadas" && flags.some((flag) => flag.id === "pagada-sin-recibir")) || (view === "factura" && flags.some((flag) => INVOICE_FLAGS.has(flag.id))))
       && (!words || plain(`${order.number} ${order.supplier} ${order.origin} ${order.carrier} ${items.map((item) => `${item.sku} ${item.name}`).join(" ")}`).includes(words)))
       .sort((a, b) => String(a.order.eta || "9999").localeCompare(String(b.order.eta || "9999")));
-  }, [flagged, view, text]);
-  const paged = usePaged(list, 20, `${view}|${text}`);
+  }, [flagged, view, text, empresa, origen, ctb]);
+  const paged = usePaged(list, 20, `${view}|${text}|${empresa}|${origen}|${ctb}`);
   const newOrder = async () => {
     try {
       const order = await createOrder(supabase, { status: "borrador", depot: "vd" });
@@ -87,13 +97,12 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
 
   return (
     <section className="panel purchase-orders">
-      {/* 06/12 (Felipe): un solo botón grande para NUESTROS comprobantes de compra (factura, ticket, remito): la IA dice
-          si es mercadería (compara con la orden y suma stock), gasto o servicio (va a Gastos). */}
-      {canRead && <button type="button" className="primary purchase-voucher-cta" onClick={() => setVoucher((value) => !value)} aria-expanded={voucher}><Camera size={20} /> Subir comprobante de compra<span className="small">Factura, ticket o remito: foto o archivo</span></button>}
+      {/* 11/12: el comprobante del proveedor se sube en la pestaña «Compras (comprobantes)»; acá queda un acceso. */}
       {voucher && <PurchaseVoucher supabase={supabase} who={who} data={data} onClose={() => setVoucher(false)} />}
       <div className="purchase-head">
         <h2>Órdenes de compra</h2>
         <span className="purchase-actions">
+          {canRead && <button type="button" className="secondary" onClick={() => (onOpenVouchers ? onOpenVouchers() : setVoucher((value) => !value))}><Camera size={16} /> Llegó la factura</button>}
           {/* 06/12 (Felipe): «Leer documento del proveedor» y «Comparar con la factura» salen: lo hace «Subir comprobante de compra». */}
           <button type="button" className="primary" onClick={newOrder}><Plus size={16} /> Nueva orden</button>
           <button type="button" className="ghost" onClick={newPractice} title="Crea una orden de PRÁCTICA: no suma al stock ni cambia costos"><GraduationCap size={16} /> Practicar</button>
@@ -112,6 +121,11 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
         <p className="small"><b>Cómo practicar</b></p>
         <ol className="small">{PRACTICE_STEPS.map((step) => <li key={step}>{step}</li>)}</ol>
       </details>
+      <div className="segmented compras-parts" role="tablist" aria-label="Órdenes o recepción">
+        <button type="button" role="tab" aria-selected={mode === "ordenes"} className={mode === "ordenes" ? "selected" : ""} onClick={() => setMode("ordenes")}>Órdenes</button>
+        <button type="button" role="tab" aria-selected={mode === "recepcion"} className={mode === "recepcion" ? "selected" : ""} onClick={() => setMode("recepcion")}>Recepción (provisoria)</button>
+      </div>
+      {mode === "recepcion" ? <Reception supabase={supabase} who={who} flagged={flagged} onDone={(order, items) => { replaceOrder(order); replaceItems(order.id, items); reload(); }} /> : <>
       <div className="purchase-views" role="tablist" aria-label="Órdenes">
         {VIEWS.map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={view === id} className={`purchase-view${view === id ? " selected" : ""}${(id === "atrasadas" || id === "factura") && counts[id] ? " is-alerta" : ""}`} onClick={() => setView(id)}>
@@ -119,12 +133,17 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
           </button>
         ))}
       </div>
-      <label className="search purchase-buscar"><Search size={15} /><input value={text} onChange={(event) => setText(event.target.value)} placeholder="Buscar orden" aria-label="Buscar por proveedor, número de orden o producto" /></label>
+      <div className="billing-filters">
+        <label className="search purchase-buscar"><Search size={15} /><input value={text} onChange={(event) => setText(event.target.value)} placeholder="Buscar orden" aria-label="Buscar por proveedor, número de orden o producto" /></label>
+        <select value={empresa} onChange={(event) => setEmpresa(event.target.value)} aria-label="Empresa"><option value="">Todas las empresas</option>{COMPANIES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}<option value="sin">Sin empresa</option></select>
+        <select value={origen} onChange={(event) => setOrigen(event.target.value)} aria-label="Local o importación"><option value="">Locales e importación</option><option value="local">Locales</option><option value="importacion">Importación</option></select>
+        <select value={ctb} onChange={(event) => setCtb(event.target.value)} aria-label="Estado (como Contabilium)"><option value="">Todos los estados</option>{CTB_STATES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}<option value="borrador">Borrador</option><option value="anulada">Anulada</option></select>
+      </div>
       {state.error ? <p className="form-notice">No se pudo leer: {state.error}</p> : state.loading ? <p className="muted">Cargando…</p> : list.length === 0 ? (
         <p className="muted">{state.orders.length ? "No hay órdenes con ese filtro." : "Todavía no hay órdenes. Tocá «Nueva orden»."}</p>
       ) : (
         <ul className="purchase-list">
-          {paged.rows.map(({ order, flags, items }) => {
+          {paged.rows.map(({ order, flags, items, ctb: ctbState, imported }) => {
             const progress = orderProgress(items);
             const open = openId === order.id;
             return (
@@ -132,19 +151,22 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
                 <button type="button" className="purchase-row" onClick={() => setOpenId(open ? "" : order.id)} aria-expanded={open}>
                   <span className="purchase-main"><strong>{order.is_test ? <span className="purchasing-chip is-bajo">PRUEBA</span> : null} {order.supplier || "Sin proveedor"}</strong><span className="muted small">{[order.number, depotLabel(order.depot)].filter(Boolean).join(" · ") || "Sin número"}</span></span>
                   <span className="purchase-meta">
-                    <span className={`purchase-status st-${order.status}`}>{statusLabel(order.status)}</span>
-                    {order.paid ? <span className="purchasing-chip is-ok">Pagada</span> : <span className="purchasing-chip">Sin pagar</span>}
+                    <span className={`purchase-status ctb-${ctbState.id}`} title="Estado como en Contabilium">{ctbState.label}</span>
+                    {!["borrador", "pedida", "cancelada"].includes(order.status) && <span className={`purchase-status st-${order.status}`}>{statusLabel(order.status)}</span>}
+                    {imported && <span className="purchasing-chip">Importación</span>}
+                    {companyOf(order.company) && <span className="purchasing-chip">{companyLabel(companyOf(order.company)).split(" ")[0]}</span>}
                     {flags.filter((flag) => flag.id !== "pagada-sin-recibir").map((flag) => <span key={flag.id} className={`purchasing-chip ${flag.tone === "danger" ? "is-sin-stock" : "is-bajo"}`}>{flag.text}</span>)}
                   </span>
                   <span className="purchase-eta small">{order.eta ? `Llega ${day(order.eta)}` : "Sin fecha"}<br /><span className="muted">{items.length} producto{items.length === 1 ? "" : "s"}{progress.ordered ? ` · ${progress.pct} % recibido` : ""}</span></span>
                 </button>
-                {open && <OrderDetail taxesReady={state.taxesReady !== false} invoiceFlag={flags.find((flag) => flag.id === "factura-diferencias") || null} onInvoiceEvent={addInvoiceEvent} supabase={supabase} who={who} costsVisible={Boolean(state.costsVisible)} order={order} items={itemsOf(order.id)} onOrder={replaceOrder} onItems={(rows) => replaceItems(order.id, rows)} onReload={reload} onDeleted={() => { dropOrder(order.id); setOpenId(""); setMessage("Orden de práctica borrada."); }} />}
+                {open && <OrderDetail ctb={ctbState} onAccepted={addInvoiceEvent} taxesReady={state.taxesReady !== false} invoiceFlag={flags.find((flag) => flag.id === "factura-diferencias") || null} onInvoiceEvent={addInvoiceEvent} supabase={supabase} who={who} costsVisible={Boolean(state.costsVisible)} order={order} items={itemsOf(order.id)} onOrder={replaceOrder} onItems={(rows) => replaceItems(order.id, rows)} onReload={reload} onDeleted={() => { dropOrder(order.id); setOpenId(""); setMessage("Orden de práctica borrada."); }} />}
               </li>
             );
           })}
         </ul>
       )}
       {list.length > 20 && <Pager paged={paged} label="órdenes" />}
+      </>}
       {message && <p className="form-notice">{message}</p>}
     </section>
   );
@@ -152,7 +174,7 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
 
 // costsVisible (03/12): solo administradores, Gerencia, Jefe de depósito o permiso «costos». El resto de Compras arma y
 // recibe la orden (proveedor, cantidades, estado) sin ver costos; la base tampoco se los devuelve.
-function OrderDetail({ taxesReady = true, invoiceFlag = null, onInvoiceEvent = null, supabase, who, costsVisible = false, order, items, onOrder, onItems, onReload, onDeleted }) {
+function OrderDetail({ ctb = null, onAccepted = null, taxesReady = true, invoiceFlag = null, onInvoiceEvent = null, supabase, who, costsVisible = false, order, items, onOrder, onItems, onReload, onDeleted }) {
   const [draft, setDraft] = useState(order);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -169,12 +191,12 @@ function OrderDetail({ taxesReady = true, invoiceFlag = null, onInvoiceEvent = n
     return () => { alive = false; clearTimeout(timer); };
   }, [supabase, search]);
   const set = (key) => (event) => setDraft((current) => ({ ...current, [key]: event.target.type === "checkbox" ? event.target.checked : event.target.value }));
-  const dirty = ["supplier", "company", "depot", "status", "paid", "paid_at", "payment_ref", "invoice_ref", "ordered_at", "eta", "origin", "carrier", "tracking", "currency", "notes"].some((key) => String(draft[key] ?? "") !== String(order[key] ?? ""));
+  const dirty = ["supplier", "company", "depot", "status", "invoice_ref", "ordered_at", "eta", "origin", "carrier", "tracking", "currency", "notes"].some((key) => String(draft[key] ?? "") !== String(order[key] ?? ""));
   const save = async () => {
     setSaving(true); setMessage("");
     try {
-      const next = { ...draft };
-      if (next.paid && !next.paid_at) next.paid_at = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+      const { paid, paid_at: paidAt, payment_ref: paymentRef, ...next } = draft; // el pago se carga en Pagos
+      void paid; void paidAt; void paymentRef;
       onOrder(await updateOrder(supabase, order.id, next, order));
       setMessage("Guardado.");
     } catch (failure) { setMessage(`No se pudo guardar: ${failure.message || failure}`); }
@@ -226,6 +248,11 @@ function OrderDetail({ taxesReady = true, invoiceFlag = null, onInvoiceEvent = n
     try { onInvoiceEvent?.(await resolveInvoiceDifferences(supabase, order, note)); setMessage("Listo: las diferencias de la factura quedaron resueltas."); setEvents(null); listEvents(supabase, order.id).then(setEvents).catch(() => setEvents([])); }
     catch (failure) { setMessage(`No se pudo guardar: ${failure.message || failure}`); }
   };
+  // 11/12: el proveedor confirmó la orden → «Aceptado» (como en Contabilium). Mide cuánto tarda en confirmar.
+  const accept = async () => {
+    try { onAccepted?.(await acceptOrder(supabase, order)); setMessage("Listo: la orden quedó «Aceptado». Cuando llegue la factura, subila en «Compras (comprobantes)» y se vincula a esta orden."); setEvents(null); listEvents(supabase, order.id).then(setEvents).catch(() => setEvents([])); }
+    catch (failure) { setMessage(`No se pudo guardar: ${failure.message || failure}`); }
+  };
   const removePractice = async () => {
     if (!window.confirm("¿Borrar esta orden de práctica con sus productos y su historial?")) return;
     try { await deleteTestOrder(supabase, order); onDeleted?.(); }
@@ -239,7 +266,13 @@ function OrderDetail({ taxesReady = true, invoiceFlag = null, onInvoiceEvent = n
           <button type="button" className="secondary" onClick={removePractice}><Trash2 size={15} /> Borrar orden de práctica</button>
         </div>
       )}
+      {ctb && ctb.step >= 0 && (
+        <ol className="purchase-ctb-steps" aria-label="Estado como en Contabilium">
+          {CTB_STATES.map(([id, label], index) => <li key={id} className={index <= ctb.step ? "is-done" : ""} aria-current={index === ctb.step ? "step" : undefined}>{label}</li>)}
+        </ol>
+      )}
       <div className="purchase-actions purchase-actions-top">
+        {ctb?.id === "pendiente" && !order.is_test && <button type="button" className="secondary" onClick={accept}>El proveedor confirmó (Aceptado)</button>}
         {items.length > 0 && pending && order.status !== "cancelada" && <button type="button" className="primary" onClick={() => setReceiving(true)}><PackageCheck size={16} /> Recibir mercadería</button>}
       </div>
       {invoiceFlag && (
@@ -251,19 +284,18 @@ function OrderDetail({ taxesReady = true, invoiceFlag = null, onInvoiceEvent = n
       <h4>Pedido</h4>
       <div className="purchase-form">
         <label>Proveedor<input value={draft.supplier || ""} onChange={set("supplier")} placeholder="Nombre del proveedor" /></label>
-        <label>Empresa que compra<input value={draft.company || ""} onChange={set("company")} placeholder="POLIPLAST, POLIOCHO…" /></label>
+        <label>Empresa que compra<select value={companyOf(draft.company) || draft.company || ""} onChange={set("company")}><option value="">Elegí…</option>{COMPANIES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}{draft.company && !companyOf(draft.company) ? <option value={draft.company}>{draft.company}</option> : null}</select></label>
         <label>Depósito destino<select value={draft.depot} onChange={set("depot")}>{DEPOTS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
-        <label>Estado<select value={draft.status} onChange={set("status")}>{ORDER_STATUSES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+        <label>Llegada<select value={draft.status} onChange={set("status")}>{ORDER_STATUSES.map(([id, label]) => <option key={id} value={id}>{id === "pedida" ? "Pedida (enviada al proveedor)" : label}</option>)}</select></label>
         <label>Fecha del pedido<input type="date" value={draft.ordered_at || ""} onChange={set("ordered_at")} /></label>
         <label>Llega aprox.<input type="date" value={draft.eta || ""} onChange={set("eta")} /></label>
         <label>Moneda<select value={draft.currency} onChange={set("currency")}><option value="USD">USD</option><option value="ARS">Pesos</option></select></label>
       </div>
-      <h4>Pago</h4>
+      {/* 11/12 (Felipe: «lo de pago debería ir en orden de pago»): la orden ya no tiene campos de pago. El pago se carga
+          en Administración → Pagos → «Pagos a proveedores» y desde ahí la orden queda «Pagado» (estado de Contabilium). */}
       <div className="purchase-form">
-        <label className="purchase-paid"><input type="checkbox" checked={Boolean(draft.paid)} onChange={set("paid")} /> Pagada</label>
-        {draft.paid && <label>Fecha de pago<input type="date" value={draft.paid_at || ""} onChange={set("paid_at")} /></label>}
-        {draft.paid && <label>Referencia del pago<input value={draft.payment_ref || ""} onChange={set("payment_ref")} placeholder="Transferencia, cheque…" /></label>}
         <label>Factura del proveedor<input value={draft.invoice_ref || ""} onChange={set("invoice_ref")} placeholder="Número de comprobante" /></label>
+        <p className="small purchase-pay-note span-all">{order.paid ? <>Pagada{order.paid_at ? ` el ${day(order.paid_at)}` : ""}{order.payment_ref ? ` · ${order.payment_ref}` : ""}. </> : "Sin pagar. "}<span className="muted">El pago se registra en <b>Administración → Pagos → Pagos a proveedores</b> (con la caja, el cheque y el comprobante); ahí se elige esta orden y queda «Pagado».</span></p>
       </div>
       <details className="purchase-envio" open={Boolean(draft.origin || draft.carrier || draft.tracking || draft.notes)}>
         <summary>Envío y notas</summary>
@@ -310,7 +342,7 @@ function OrderDetail({ taxesReady = true, invoiceFlag = null, onInvoiceEvent = n
       </div>
       {results.length > 0 && <ul className="quote-results">{results.map((variant) => <li key={variant.id}><button type="button" onClick={() => add(variant)}><strong>{variant.name}</strong><span className="muted small">{variant.sku || "sin SKU"}</span></button></li>)}</ul>}
 
-      <OrderDocuments supabase={supabase} orderId={order.id} updatedAt={order.updated_at} />
+      <OrderDocuments supabase={supabase} orderId={order.id} updatedAt={order.updated_at} supplier={order.supplier || ""} />
       <h4>Historial</h4>
       {events === null ? <p className="muted small">Cargando…</p> : events.length === 0 ? <p className="muted small">Sin movimientos.</p> : (
         <ul className="purchase-events small">{events.map((row) => (
@@ -327,22 +359,45 @@ function OrderDetail({ taxesReady = true, invoiceFlag = null, onInvoiceEvent = n
   );
 }
 
-// 06/12: comprobantes de compra adjuntos a la orden (los que se subieron con «Subir comprobante de compra»).
-function OrderDocuments({ supabase, orderId, updatedAt }) {
+// 06/12: comprobantes de compra adjuntos a la orden. 11/12 (Felipe): cada orden GUARDA sus archivos (la OC, la factura,
+// el remito, el presupuesto…) con su tipo, como Entregas guarda remito y guía: subir (botón o arrastrar), ver y descargar.
+export function OrderDocuments({ supabase, orderId, updatedAt, supplier = "", title = "Archivos de la orden" }) {
   const [docs, setDocs] = useState([]);
   const [error, setError] = useState("");
-  useEffect(() => { let alive = true; listOrderDocuments(supabase, orderId).then((rows) => { if (alive) setDocs(rows); }); return () => { alive = false; }; }, [supabase, orderId, updatedAt]);
-  if (!docs.length) return null;
-  const open = async (doc) => {
+  const [kind, setKind] = useState("factura");
+  const [busy, setBusy] = useState(false);
+  const [tick, setTick] = useState(0);
+  useEffect(() => { let alive = true; listOrderDocuments(supabase, orderId).then((rows) => { if (alive) setDocs(rows); }); return () => { alive = false; }; }, [supabase, orderId, updatedAt, tick]);
+  const open = async (doc, download = false) => {
     setError("");
-    try { const url = await documentUrl(supabase, doc); if (url) window.open(url, "_blank", "noopener"); } catch (failure) { setError(failure.message || String(failure)); }
+    try { const url = await documentUrl(supabase, doc, { download }); if (url) window.open(url, "_blank", "noopener"); } catch (failure) { setError(failure.message || String(failure)); }
+  };
+  const upload = async (files) => {
+    setBusy(true); setError("");
+    try {
+      for (const file of [...files].slice(0, 10)) {
+        const result = await attachToOrder(supabase, { file, kind, orderId, supplier });
+        if (result.warning) { setError(result.warning); break; }
+      }
+      setTick((value) => value + 1);
+    } catch (failure) { setError(failure.message || String(failure)); }
+    setBusy(false);
   };
   return (
     <>
-      <h4>Comprobantes adjuntos</h4>
-      <ul className="purchase-events small">{docs.map((doc) => (
-        <li key={doc.id}><Paperclip size={13} /> {doc.doc_type === "ticket" ? "Ticket" : doc.doc_type === "remito" ? "Remito" : "Factura"} {doc.number || ""} · {doc.created_by?.split("@")[0] || "—"} {day(doc.created_at)} {doc.storage_path ? <button type="button" className="ghost small" onClick={() => open(doc)}>Ver</button> : <span className="muted">(sin archivo)</span>}</li>
-      ))}</ul>
+      <h4>{title}</h4>
+      <FileDrop onFiles={upload} disabled={busy} className="purchase-files">
+        <div className="purchase-files-pick">
+          <select value={kind} onChange={(event) => setKind(event.target.value)} aria-label="Tipo de archivo">{ATTACH_KINDS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
+          <label className={`secondary purchase-files-button${busy ? " is-busy" : ""}`}><Paperclip size={15} /> {busy ? "Subiendo…" : "Adjuntar archivo"}<input type="file" accept="application/pdf,image/*" multiple hidden disabled={busy} onChange={(event) => { upload(event.target.files); event.target.value = ""; }} /></label>
+          <span className="muted small recibos-soltar-tip">o arrastralo acá</span>
+        </div>
+        {docs.length === 0 ? <p className="muted small">Sin archivos todavía (PDF o foto, hasta 10 MB).</p> : (
+          <ul className="purchase-events small">{docs.map((doc) => (
+            <li key={doc.id}><Paperclip size={13} /> <b>{attachLabel(doc.doc_type)}</b> {doc.number || ""} {doc.file_name ? <span className="muted">· {doc.file_name}</span> : null} · {doc.created_by?.split("@")[0] || "—"} {day(doc.created_at)} {doc.storage_path ? <><button type="button" className="ghost small" onClick={() => open(doc)}>Ver</button><button type="button" className="ghost small" onClick={() => open(doc, true)}>Descargar</button></> : <span className="muted">(sin archivo)</span>}</li>
+          ))}</ul>
+        )}
+      </FileDrop>
       {error && <p className="form-notice">{error}</p>}
     </>
   );
@@ -404,6 +459,68 @@ function ReceiveDialog({ supabase, who, order, items, onClose, onDone }) {
           <button type="button" className="secondary" onClick={onClose}>Cancelar</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * 11/12 (Felipe y Diego): «Recepción» PROVISORIA, para ver cómo sería el control de ingreso de mercadería (y decidir si
+ * pasa a Expedición). Las órdenes pedidas con algo por llegar; se abre una y se carga, renglón por renglón, lo que
+ * llegó, con botones grandes para el celular. Confirma por el MISMO camino que «Recibir mercadería» (no se suma al
+ * conteo desde acá: eso sigue en la orden).
+ */
+function Reception({ supabase, who, flagged, onDone }) {
+  const [openId, setOpenId] = useState("");
+  const [amounts, setAmounts] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const waiting = flagged.filter(({ order, items }) => !["borrador", "cancelada"].includes(order.status) && items.some((item) => (Number(item.quantity) || 0) > (Number(item.received_qty) || 0)))
+    .sort((a, b) => String(a.order.eta || "9999").localeCompare(String(b.order.eta || "9999")));
+  const current = waiting.find(({ order }) => order.id === openId) || null;
+  const pendingOf = (item) => Math.max(0, (Number(item.quantity) || 0) - (Number(item.received_qty) || 0));
+  const value = (item) => (amounts[item.id] ?? "");
+  const bump = (item, delta) => setAmounts((now) => ({ ...now, [item.id]: String(Math.max(0, (Number(now[item.id]) || 0) + delta)) }));
+  const confirm = async () => {
+    if (!current) return;
+    const receptions = current.items.filter((item) => pendingOf(item) > 0).map((item) => ({ item, qty: Number(String(value(item)).replace(",", ".")) || 0 })).filter((row) => row.qty > 0);
+    if (!receptions.length) { setNote("Cargá cuánto llegó de al menos un producto."); return; }
+    setBusy(true); setNote("");
+    try {
+      const result = await receive(supabase, current.order, current.items, receptions, [], who);
+      onDone(result.order, result.items);
+      setAmounts({}); setOpenId("");
+      setNote(`Recibido en la orden ${current.order.number || ""} de ${current.order.supplier}. ${result.order.status === "recibida_parcial" ? "Faltan cosas: la orden sigue abierta." : ""} Para sumar al conteo del depósito, abrí la orden.`);
+    } catch (failure) { setNote(`No se pudo guardar: ${failure.message || failure}`); }
+    setBusy(false);
+  };
+  return (
+    <div className="purchase-reception">
+      <p className="muted small">Vista de prueba para el ingreso de mercadería: elegí la orden y cargá lo que llegó, producto por producto. Si llegó de más o algo que no estaba pedido, anotalo en la orden. Es provisoria: sirve para decidir si este control pasa a Expedición.</p>
+      {!current ? (waiting.length === 0 ? <p className="muted">No hay órdenes pedidas con mercadería por llegar.</p> : (
+        <ul className="purchase-list">{waiting.map(({ order, items, ctb }) => (
+          <li key={order.id}><button type="button" className="purchase-row" onClick={() => { setOpenId(order.id); setAmounts({}); setNote(""); }}>
+            <span className="purchase-main"><strong>{order.supplier || "Sin proveedor"}</strong><span className="muted small">{[order.number, depotLabel(order.depot), ctb.label].filter(Boolean).join(" · ")}</span></span>
+            <span className="purchase-eta small">{order.eta ? `Llega ${day(order.eta)}` : "Sin fecha"}<br /><span className="muted">{items.filter((item) => pendingOf(item) > 0).length} por llegar</span></span>
+          </button></li>
+        ))}</ul>
+      )) : (
+        <div className="purchase-reception-order">
+          <div className="purchase-head"><h3>{current.order.supplier} {current.order.number ? `· ${current.order.number}` : ""}</h3><button type="button" className="ghost" onClick={() => setOpenId("")}>Volver</button></div>
+          <ul className="purchase-reception-lines">{current.items.filter((item) => pendingOf(item) > 0).map((item) => (
+            <li key={item.id}>
+              <span><strong>{item.name || item.sku}</strong><br /><span className="muted small">{item.sku ? `${item.sku} · ` : ""}falta {qty(pendingOf(item))} {item.unit || ""}</span></span>
+              <span className="purchase-stepper">
+                <button type="button" className="secondary" aria-label={`Uno menos de ${item.name}`} onClick={() => bump(item, -1)}>−</button>
+                <input className="purchase-num" inputMode="decimal" value={value(item)} onChange={(event) => setAmounts((now) => ({ ...now, [item.id]: event.target.value }))} placeholder="0" aria-label={`Llegó de ${item.name}`} />
+                <button type="button" className="secondary" aria-label={`Uno más de ${item.name}`} onClick={() => bump(item, 1)}>+</button>
+                <button type="button" className="ghost small" onClick={() => setAmounts((now) => ({ ...now, [item.id]: String(pendingOf(item)) }))}>Llegó todo</button>
+              </span>
+            </li>
+          ))}</ul>
+          <p><button type="button" className="primary" disabled={busy} onClick={confirm}>{busy ? "Guardando…" : "Confirmar lo que llegó"}</button></p>
+        </div>
+      )}
+      {note && <p className="form-notice small" role="status">{note}</p>}
     </div>
   );
 }

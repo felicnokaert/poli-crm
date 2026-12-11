@@ -122,7 +122,7 @@ export async function listOrders(supabase, limit = 200) {
   // 05/12: eventos de factura (para avisar facturas con diferencias sin resolver). Si falla, la lista sale igual.
   let invoiceEvents = [];
   try {
-    const { data: rows, error: eventsError } = await supabase.from("purchase_order_events").select("order_id,kind,detail,at").in("kind", ["factura", "factura-resuelta"]).in("order_id", orders.map((order) => order.id)).order("at", { ascending: false }).limit(1000);
+    const { data: rows, error: eventsError } = await supabase.from("purchase_order_events").select("order_id,kind,detail,at").in("kind", ["factura", "factura-resuelta", "aceptada"]).in("order_id", orders.map((order) => order.id)).order("at", { ascending: false }).limit(1000);
     if (!eventsError) invoiceEvents = rows || [];
   } catch { invoiceEvents = []; }
   return { orders: withTaxes, items: withCosts(items || [], { visible: costsVisible, ...costs }), costsVisible, invoiceEvents, taxesReady: Boolean(costs?.taxesReady && orderTaxes.ready) };
@@ -134,6 +134,14 @@ export async function listEvents(supabase, orderId) {
 }
 
 const event = (supabase, orderId, kind, detail = {}) => supabase.from("purchase_order_events").insert({ order_id: orderId, kind, detail });
+
+/** 11/12: el proveedor confirmó la orden (estado «Aceptado», como en Contabilium). Devuelve el evento. */
+export async function acceptOrder(supabase, order, note = "") {
+  const row = { order_id: order.id, kind: "aceptada", detail: note ? { nota: String(note).slice(0, 300) } : {} };
+  const { data, error } = await supabase.from("purchase_order_events").insert(row).select("order_id,kind,detail,at").single();
+  if (error) throw error;
+  return data || { ...row, at: new Date().toISOString() };
+}
 
 export async function createOrder(supabase, fields = {}) {
   const row = Object.fromEntries(ORDER_FIELDS.filter((key) => key in fields).map((key) => [key, fields[key]]));

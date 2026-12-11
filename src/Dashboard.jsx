@@ -1,7 +1,5 @@
-import { AttentionPanel } from "./AttentionPanel.jsx";
-import { MesaMorningCard } from "./MesaMorningCard.jsx";
-import { TusCajasCard } from "./TusCajasCard.jsx";
-import { Fragment, memo, useEffect, useMemo, useState } from "react";
+import { Fragment, Suspense, memo, useEffect, useMemo, useState } from "react";
+import { lazyNamed } from "./lazy-screens.jsx";
 import { welcomeFor } from "./quick-tour.mjs";
 import { resolveWeeklyTargets } from "./weekly-targets.mjs";
 import {
@@ -44,6 +42,12 @@ import { today } from "./app-shared";
 import { todayPlan } from "./today-plan.mjs";
 import { TaskList } from "./Tasks";
 import { IntegrationsAlert } from "./IntegrationsStatus.jsx";
+
+// 11/12 (velocidad): estas tarjetas de Inicio traen sus datos de la base y arrastran mucho cálculo (alertas, cajas,
+// Mesa chica): se bajan aparte, en paralelo con sus datos, para que la app abra antes.
+const AttentionPanel = lazyNamed(() => import("./AttentionPanel.jsx"), "AttentionPanel");
+const MesaMorningCard = lazyNamed(() => import("./MesaMorningCard.jsx"), "MesaMorningCard");
+const TusCajasCard = lazyNamed(() => import("./TusCajasCard.jsx"), "TusCajasCard");
 
 const AUTO_TASK_SOURCES = new Set([
   AUTO_HOT_LEAD_TASK_SOURCE,
@@ -661,9 +665,9 @@ function DashboardBase({
           </section>
         );
         if (id === "semana") return supabase && showWeekly ? <WeeklySummaryCard key={id} supabase={supabase} clients={clients} prospects={prospects} tasks={tasks} isAdmin={isAdmin} /> : null;
-        if (id === "atender") return supabase && isAdmin ? <AttentionPanel key={id} supabase={supabase} session={session} isAdmin={isAdmin} onNavigate={onNavigate} compact /> : null;
-        if (id === "cajas") return supabase ? <TusCajasCard key={id} supabase={supabase} onNavigate={onNavigate} /> : null;
-        if (id === "mesaManana") return supabase && isAdmin ? <MesaMorningCard key={id} supabase={supabase} onNavigate={onNavigate} /> : null;
+        if (id === "atender") return supabase && isAdmin ? <Suspense key={id} fallback={null}><AttentionPanel supabase={supabase} session={session} isAdmin={isAdmin} onNavigate={onNavigate} compact /></Suspense> : null;
+        if (id === "cajas") return supabase ? <Suspense key={id} fallback={null}><TusCajasCard supabase={supabase} onNavigate={onNavigate} /></Suspense> : null;
+        if (id === "mesaManana") return supabase && isAdmin ? <Suspense key={id} fallback={null}><MesaMorningCard supabase={supabase} onNavigate={onNavigate} /></Suspense> : null;
         if (id === "atrasados") return supabase ? <OverdueCard key={id} supabase={supabase} clients={clients} onNavigate={onNavigate} /> : null;
         if (id === "alertas") return <AlertsPanel key={id} showInbox={false /* 02/12: Por revisar en pausa */} hotLeads={hotLeads} coldQuotes={coldQuotes} expiredQuotes={expiredQuotes} staleClients={staleClients} repurchaseRadar={repurchaseRadar} onNavigate={onNavigate} />;
         if (id === "automatico") return <AutomationSummary key={id} tasks={tasks} cronStatus={cronStatus} />;

@@ -11,6 +11,7 @@ import { useFeriados } from "./rrhh-data.js";
 import { MESES as MESES_CAL, diasDelMes, moverMes } from "./rrhh-calendario.mjs";
 import { DATA_SECTION_KEY } from "./IntegrationsStatus.jsx";
 import { FICHERO_PLANILLA_URL, FRECUENCIAS_MAIL, HORA_MAIL_SEMANAL, REGLAS_FICHERO, avisosTexto, contextoRrhh, duplicadosFichero, usuariosCompartidos, lugarTexto, reglasLimpias, reporteDia, resumenMes, tableroFichero, textoHoras } from "./fichero.mjs";
+import { everyVisible } from "./visible-interval.mjs";
 
 const ESTADO = { adentro: ["Adentro", "ok"], almuerzo: ["Almuerzo", "warn"], "se-fue": ["Se fue", ""], "sin-fichar": ["Sin fichar hoy", "muted"] };
 const fechaCorta = (f) => { const [, m, d] = String(f).split("-"); return `${d}/${m}`; };
@@ -24,7 +25,7 @@ function PasosConexion({ motivo = "" }) {
       <strong>Falta conectar la planilla del fichero{motivo ? ` (${motivo})` : ""}. Pasos (una sola vez):</strong>
       <ol>
         <li>Abrí la <a href={FICHERO_PLANILLA_URL} target="_blank" rel="noreferrer">planilla del fichero</a> → <b>Compartir</b> → agregá <code>info@grupopoliplast.com.ar</code> como <b>Lector</b>.</li>
-        <li>En <b>Administración → Cobros → Recibos emitidos</b>, volvé a conectar el Gmail de info@ (así Google le suma el permiso de leer hojas de cálculo).</li>
+        <li>En <b>Administración → Cobros → Recibos y diario</b>, volvé a conectar el Gmail de info@ (así Google le suma el permiso de leer hojas de cálculo).</li>
         <li>Volvé acá y tocá <b>Actualizar</b>.</li>
       </ol>
       <span className="muted">Solo se lee la hoja «Fichajes». La hoja «Usuarios» (PIN y rostro) nunca se lee ni se copia.</span>
@@ -121,7 +122,7 @@ export function Fichero({ supabase = null, esFelipe = false, demo = null, esAdmi
   }, [demo]);
   useEffect(() => { leer(); copiar(false).then(leerEstado); }, [leer, copiar, leerEstado]);
   // Se refresca solo cada 2 minutos mientras la pantalla está abierta (lo copia el servidor cada 5).
-  useEffect(() => { const t = setInterval(() => { leer(); }, 120000); return () => clearInterval(t); }, [leer]);
+  useEffect(() => everyVisible(() => { leer(); }, 120000), [leer]);
 
   const duplicados = useMemo(() => duplicadosFichero(filas || []), [filas]);
   const compartidos = useMemo(() => usuariosCompartidos(filas || []), [filas]);

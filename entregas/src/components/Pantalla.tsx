@@ -40,8 +40,11 @@ export function Pantalla({ incrustado = false }: { incrustado?: boolean } = {}) 
   useEffect(() => {
     let vivo = true
     const traer = () => cargarEtq(todos ? null : dep).then((d) => { if (vivo) { setEtq(d); setEtqError('') } }).catch((e) => { if (vivo) setEtqError(String((e as Error).message || e)) })
-    traer(); const t = setInterval(traer, 45000)
-    return () => { vivo = false; clearInterval(t) }
+    // 11/12 (consumo de Vercel): con la pantalla escondida no consulta; al volver, consulta enseguida.
+    const alVolver = () => { if (!document.hidden) traer() }
+    document.addEventListener('visibilitychange', alVolver)
+    traer(); const t = setInterval(() => { if (!document.hidden) traer() }, 45000)
+    return () => { vivo = false; clearInterval(t); document.removeEventListener('visibilitychange', alVolver) }
   }, [dep, todos])
   useEffect(() => { const f = () => setFull(!!document.fullscreenElement); document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f) }, [])
 

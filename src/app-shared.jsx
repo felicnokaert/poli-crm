@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { focusableIn, nextFocus } from "./use-dialog-focus.js";
 import { COMMERCIAL_STAGES } from "./commercial-knowledge.mjs";
 import { arToday, arAddDays } from "./ar-date.mjs";
+import { accountPlatform, colorOf } from "./inbox-sources.mjs";
 
 // Tablero maestro de Trello (ver ProjectBoardGateway en Dashboard.jsx): unica
 // fuente de proyectos/prioridades del equipo, compartida acá tambien para el
@@ -42,14 +43,25 @@ export const CHANNELS = {
 // agregan los que no existen todavia.
 export function registerChannels(rows = []) {
   for (const row of Array.isArray(rows) ? rows : []) {
-    if (!row?.channel_key || CHANNELS[row.channel_key]) continue;
+    if (!row?.channel_key) continue;
+    // 11/12: empresa y plataforma (columnas company/platform; sin ellas se deducen en src/inbox-sources.mjs).
+    const extra = {
+      ...(row.company ? { company: row.company } : {}),
+      platform: accountPlatform(row),
+      ...(CHANNELS[row.channel_key] && row.color ? { color: row.color } : {}),
+    };
+    if (CHANNELS[row.channel_key]) {
+      Object.assign(CHANNELS[row.channel_key], extra);
+      continue;
+    }
     CHANNELS[row.channel_key] = {
       name: row.label || row.channel_key,
       number: row.display_number || "",
       profile: "",
-      color: row.color || "#475569",
+      color: colorOf(row.channel_key, row),
       status: "Configurado",
       statusTone: "waiting",
+      ...extra,
     };
   }
 }

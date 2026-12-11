@@ -6,8 +6,15 @@ import { readPages, remember } from "./read-pages.mjs";
 
 export { loadVendedoresBoard } from "./gerencia-data.js";
 
-/** { overrides: { IDVendedor: true|false }, meses: { 'AAAA-MM': { clave: USD } } }. Vacío si no se puede leer. */
+/** { overrides: { IDVendedor: true|false }, meses: { 'AAAA-MM': { clave: USD } } }. Vacío si no se puede leer.
+ *  11/12 (Felipe: «que no se puedan ver las de los otros comerciales»): primero la función mis_objetivos_vendedores()
+ *  (a un comercial le devuelve solo SUS objetivos; a administradores, Gerencia y Jefe de ventas, todos). Sin la
+ *  migración 20261211_ventas_vendedor aplicada, como antes: la fila de crm_system_status. */
 export const loadSellerConfig = (supabase) => remember("mis-ventas:config", async () => {
+  try {
+    const { data, error } = await supabase.rpc("mis_objetivos_vendedores");
+    if (!error && data && typeof data === "object" && !Array.isArray(data)) return { overrides: data.overrides || {}, meses: data.meses || {} };
+  } catch { /* sin la función: sigue abajo */ }
   try {
     const { data, error } = await supabase.from("crm_system_status").select("key,detail").in("key", ["vendedores-app", "objetivos-vendedores"]);
     if (error) return { overrides: {}, meses: {} };

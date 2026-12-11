@@ -1,4 +1,4 @@
-import { COBROS_TABS } from './cobros-logic.mjs';
+import { COBROS_SOLO_DUENO, COBROS_TABS } from './cobros-tab-list.mjs';
 // Pestañas REALES de cada pantalla (03/12, Felipe: «fijate que los módulos que sumás aparezcan en "Qué ve", porque a
 // veces no los veo»). Esta es la única lista: las pantallas dibujan sus pestañas desde acá y «Qué ve» (Equipo y cuentas
 // y Perfiles) arma sus casillas desde acá (SUBMODULES en poliplast-app-plan.mjs). test/que-ve-tabs.test.mjs falla si
@@ -23,7 +23,9 @@ const t = (id, label, que = label, key = '') => (key ? { id, label, que, key } :
 // (src/MySales.jsx). Las cargadas a mano siguen en «Cargadas a mano» (misma clave de permiso sales.ventas).
 // 7/12: «Embudo» = presupuestos como oportunidades (src/SalesPipeline.jsx); permiso sales.embudo.
 // 6/12 (Felipe): sale la pestaña «Cargadas a mano»: la carga manual (PDF o formulario) y su lista están dentro de «Mis ventas».
-export const SALES_TABS = [t('mias', 'Mis ventas'), t('embudo', 'Embudo'), t('resumen', 'Resumen'), t('deudores', 'Deudores'), t('ajustes', 'Objetivos', 'Objetivos', 'ajustes-de-ventas')];
+// 11/12 (Felipe): «Ventas 0003» = asignar el vendedor real a lo que factura POLIOCHO 0003 (src/Ventas0003.jsx); permiso
+// sales.ventas-0003, de fábrica para Gerencia, Jefe de ventas y Administrativo (nunca para un comercial).
+export const SALES_TABS = [t('mias', 'Mis ventas'), t('embudo', 'Embudo'), t('resumen', 'Resumen'), t('deudores', 'Deudores'), t('ajustes', 'Objetivos', 'Objetivos', 'ajustes-de-ventas'), t('ventas0003', 'Ventas 0003')];
 
 // La segunda pestaña dice «Rutina» para Felipe y «Cierre del día» para el resto: mismo permiso.
 export const TASKS_TABS = [t('tareas', 'Tareas'), t('rutina', 'Rutina', 'Rutina / Cierre del día'), t('calendario', 'Calendario'), t('automatizaciones', 'Automatizaciones')];
@@ -33,12 +35,14 @@ export const AUTOMATION_TABS = [t('mesa', 'Mesa de agentes', null), t('ideas', '
 export const CLIENTS_TABS = [t('empresas', 'Empresas'), t('sinmail', 'Sin mail'), t('directorio', 'Diferencias con Contabilium')];
 export const MAP_TABS = [t('aplicadores', 'Aplicadores (RAPYP)'), t('ventas', 'Ventas (sin aplicadores)', 'Ventas (sin aplicadores)', 'ventas'), t('prospectos', 'Prospectos')];
 
-// Prospección: 4 grupos y sus partes (1/12).
+// Prospección: 2 grupos y sus partes (11/12; antes 4 desde el 1/12).
+// 11/12 (Felipe: «Ajustes no lo entiendo, lo sacaría; Prospectos son 4 botones, simplificá; unificá Hoy y Prospectos y filtrar»):
+// dos botones. «Para trabajar» junta Hoy y la Lista (con un filtro «Qué ver»); «Buscar empresas» = las campañas (y, plegado,
+// pedirle la lista a otra IA); Limpieza pasó al botón «Limpiar y actualizar todo»;
+// No contactar es una acción de cada prospecto + una lista plegada; Reglas quedó plegada solo para administradores.
 export const PROSPECT_GROUPS = [
-  { key: 'hoy', label: 'Hoy', tabs: [['hoy', 'Hoy']] },
-  { key: 'prospectos', label: 'Prospectos', tabs: [['prospectos', 'Lista'], ['campanas', 'Campañas'], ['buscar', 'Buscar con IA'], ['limpieza', 'Limpieza']] },
+  { key: 'prospectos', label: 'Prospectos', tabs: [['trabajo', 'Para trabajar'], ['campanas', 'Buscar empresas']] },
   { key: 'mensajes', label: 'Mensajes', tabs: [['respuestas', 'Respuestas rápidas'], ['salida', 'Bandeja de salida']] },
-  { key: 'ajustes', label: 'Ajustes', tabs: [['reglas', 'Reglas'], ['nocontactar', 'No contactar']] },
 ];
 export const PROSPECT_TABS = PROSPECT_GROUPS.flatMap((group) => group.tabs.map(([id, label]) => t(id, label)));
 
@@ -92,27 +96,35 @@ export const RECIBOS_TABS = COBROS_TABS.map(([id, label]) => t(id, label)); // 0
 // controles y configuración. Los rótulos de permiso NO cambian (siguen saliendo de COBROS_TABS): solo se ordenan.
 // 9/12 (Felipe: «8 o 10 pestañas, ¿cómo vas a tener ganas de trabajar?»): tres grupos chicos. «Del día» = lo que se usa
 // todos los días (5); «Cajas» = la plata en cada caja; «Control y ajustes» = lo que casi nadie toca.
+// 11/12 (Felipe: «hay que navegar mucho»): Recibos junta Recibos emitidos + Historial + Cruce con el diario; sin Enlaces;
+// Entrenamiento y Diagnóstico solo para Felipe (COBROS_SOLO_DUENO, no son permisos). De 20 pestañas a 15 (17 para Felipe).
 export const COBROS_GROUPS = [
-  { key: 'cobros', label: 'Del día', ids: ['hoy', 'bandeja', 'cobranzas', 'recibos', 'cheques', 'historial'] },
+  { key: 'cobros', label: 'Del día', ids: ['hoy', 'bandeja', 'cobranzas', 'recibos', 'cheques'] },
   { key: 'cajas', label: 'Cajas', ids: ['cajas', 'salidas', 'cierre', 'planilla', 'terceros', 'cambio'] },
-  { key: 'cuentas', label: 'Control y ajustes', ids: ['pagos', 'resumen', 'conciliacion', 'diario', 'cuentas', 'enlaces', 'entrenamiento', 'diagnostico'] },
+  { key: 'cuentas', label: 'Control y ajustes', ids: ['pagos', 'resumen', 'conciliacion', 'cuentas', 'entrenamiento', 'diagnostico'] },
 ];
+/** Pestañas de Cobros que ve solo Felipe (administradores fijos): no aparecen en «Qué ve». */
+export const COBROS_DUENO_TABS = COBROS_SOLO_DUENO.map(([id, label]) => t(id, label, null));
 // 4/12 (Felipe: «Compras súper inteligente»): Órdenes siempre (es la pantalla); Proveedores, Comparar y Buscar nuevos
 // son permisos (compras.proveedores, compras.comparar-proveedores, compras.buscar-proveedores-nuevos).
 // 7/12: «Qué comprar» (MRP: pronóstico, Producción, stock, lo pedido y el plazo real de cada proveedor; src/PurchaseNeeds.jsx).
 // 7/12: «Importación» (la planilla de solicitudes de importación de Juan, que se completa sola; src/PurchaseImport.jsx).
-export const COMPRAS_TABS = [t('ordenes', 'Órdenes', null), t('necesidades', 'Qué comprar'), t('importacion', 'Importación'), t('proveedores', 'Proveedores'), t('comparar', 'Comparar', 'Comparar', 'comparar-proveedores'), t('buscar', 'Buscar nuevos', 'Buscar nuevos', 'buscar-proveedores-nuevos')];
+// 11/12 (Felipe y Diego: «son muchos módulos»): 4 pestañas. Comparar y Buscar nuevos van dentro de Proveedores e
+// Importación dentro de Qué comprar: siguen siendo permisos con la MISMA clave (PERMISSION_TABS / PERMISSION_TAB_KEYS),
+// así lo que Felipe tildó sigue valiendo. «Compras (comprobantes)» = las facturas que emite el proveedor.
+export const COMPRAS_TABS = [t('ordenes', 'Órdenes de compra', null), t('comprobantes', 'Compras (comprobantes)'), t('proveedores', 'Proveedores'), t('necesidades', 'Qué comprar')];
 // 9/12 (Felipe: «Catálogo era la lista para imprimir y pasar a los clientes, no lo veo más»): Presupuestos suma la
 // pestaña «Catálogo para clientes» (src/ClientCatalog.jsx). «Mis presupuestos» no es permiso (siempre se ve).
 export const QUOTER_TABS = [t('presupuestos', 'Mis presupuestos', null), t('catalogo', 'Catálogo para clientes')];
-export const GASTOS_TABS = [t('lista', 'Gastos'), t('tablero', 'Tablero'), t('categorias', 'Categorías')];
+// 11/12 (Felipe): el módulo se llama «Pagos» (la clave sigue siendo gastos): gastos y pagos a proveedores / órdenes de pago.
+export const GASTOS_TABS = [t('lista', 'Gastos'), t('proveedores', 'Pagos a proveedores'), t('tablero', 'Tablero'), t('categorias', 'Categorías')];
 export const ACADEMY_TABS = [t('products', 'Productos'), t('sell', 'Cómo vender'), t('competition', 'Competencia'), t('team', 'Equipo'), t('practice', 'Práctica'), t('mercadolibre', 'Mercado Libre'), t('metricas', 'Métricas del negocio'), t('experto', 'Manual del experto'), t('technical', 'Fichas técnicas')];
 export const RRHH_TABS = [t('personas', 'Personas'), t('organigrama', 'Organigrama'), t('vacaciones', 'Vacaciones'), t('licencias', 'Licencias'), t('indumentaria', 'Indumentaria'), t('sueldos', 'Sueldos y horas'), t('fichero', 'Fichero')];
 // 03/12 (Felipe: «el Fichero que lo tengan Felipe y Diego nomás; que esté en RRHH»): «Fichero» es pestaña de RRHH
 // (permiso rrhh.fichero, oculto de fábrica: ni los lectores de RRHH lo ven solos).
 // 04/12: «Stock de kits» (idea de Felipe) arranca oculto (OPT_IN): lo ve Felipe y él lo habilita (Diego, Gerencia).
 // 07/12: Producción (carrozados de Imperpur y aplicación de espuma; src/Produccion.jsx).
-export const PRODUCCION_TABS = [t('tablero', 'Tablero'), t('plan', 'Plan'), t('politicas', 'Políticas y ajustes', 'Políticas y ajustes', 'politicas'), t('numeros', 'Números')];
+export const PRODUCCION_TABS = [t('tablero', 'Tablero'), t('calendario', 'Calendario'), t('plan', 'Plan'), t('politicas', 'Políticas y ajustes', 'Políticas y ajustes', 'politicas'), t('numeros', 'Números')];
 // 7/12 (Felipe): módulo MAS TIN (sistemas de Poliocho que despacha MAS TIN): pedidos del comercial, facturas 0003 con
 // su vendedor y los remitos con el link de Abigail (antes Entregas → MAS TIN).
 export const MASTIN_TABS = [t('pedidos', 'Pedidos'), t('facturas', 'Facturas 0003'), t('remitos', 'Remitos y MAS TIN'), t('lp', 'Liquidación (LP)'), t('calendario', 'Calendario')];
@@ -126,10 +138,10 @@ export const PERMISSION_TABS = {
   stock: ['Se termina (columna y filtro)'],
   // 06/12: «Leer documento del proveedor» y «Comparar con la factura» salieron (#589); el permiso que quedó habilita
   // «Subir comprobante de compra» (lee con IA). Misma clave de antes (compras.leer-documento-del-proveedor-ia).
-  compras: ['Subir comprobante de compra (IA)'],
+  compras: ['Subir comprobante de compra (IA)', 'Comparar', 'Buscar nuevos', 'Importación'],
 };
 // Clave guardada de los permisos que no son pestaña y cambiaron de rótulo.
-export const PERMISSION_TAB_KEYS = { compras: { 'Subir comprobante de compra (IA)': 'leer-documento-del-proveedor-ia' } };
+export const PERMISSION_TAB_KEYS = { compras: { 'Subir comprobante de compra (IA)': 'leer-documento-del-proveedor-ia', Comparar: 'comparar-proveedores', 'Buscar nuevos': 'buscar-proveedores-nuevos' } };
 
 // Rótulos de «Qué ve» de una lista de pestañas (sin las que no son permiso).
 export const queLabels = (tabs = []) => tabs.filter((tab) => tab.que).map((tab) => tab.que);

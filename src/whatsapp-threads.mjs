@@ -6,7 +6,10 @@ export function whatsappContactKey(event = {}) {
   const contact = normalized(event.customer_wa_id || event.customer_name || event.event_id || 'unknown');
   // General y Penosil son bandejas diferentes. Un nombre coincidente no
   // demuestra que sea la misma conversación (ni siquiera el mismo teléfono).
-  return `${normalized(event.channel || 'unknown')}:${contact}`;
+  // 11/12: los comentarios en publicaciones (Instagram/Facebook) van en su propio hilo, aparte de los mensajes directos
+  // de la misma persona: se responden en otro lugar.
+  const comment = /_comment$/.test(String(event.message_type || '')) || /^(ig|fb):comment:/.test(String(event.event_id || ''));
+  return `${normalized(event.channel || 'unknown')}:${contact}${comment ? '#comentario' : ''}`;
 }
 
 export function whatsappContactIdentity(event = {}) {

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { OfflineNotice } from './StateNotice.jsx';
-import { Banknote, CheckCircle2, Wallet, ClipboardCopy, Pencil, MessageCircle, Minus, PackageCheck, Plus, RefreshCw, Send, Trash2, X } from 'lucide-react';
+import { Banknote, Check, CheckCircle2, Wallet, ClipboardCopy, Pencil, MessageCircle, Minus, PackageCheck, Plus, RefreshCw, Send, Trash2, Undo2, X } from 'lucide-react';
+import { ObraQuote } from './ObraQuote.jsx';
+import MostradorTurnos from './MostradorTurnos.jsx';
 import { ClientPicker } from './QuoteBuilder.jsx';
 import QtyInput from './QtyInput.jsx';
 import { FrenoAviso } from './CobranzaReclamos.jsx';
@@ -11,7 +13,7 @@ import {
   CAJAS_MOSTRADOR, DEFAULT_FAMILY, DEFAULT_LINEA, ESTADOS, LINEAS, LIST_MODES, MONEDAS_CAJA, MOSTRADOR_COMPANIES, MOSTRADOR_DEPOSITO,
   MOSTRADOR_FAMILIES, TIPOS_COMPROBANTE, addToCart, adjustedLines, arDay, asPriced, buildCobro, cajaFor, cajaMovimiento, cajaReport, canMove,
   cartTotals, depotSummary, inbox, invoiceDefaults, invoiceMissing, invoiceText, lineaInfo, medioLabel, montoLabel, orderLines, pointLabel, pointsFor,
-  presupuestoText, removeFromCart, resolveCart, setQuantity, suggestedCobro,
+  presupuestoText, removeFromCart, resolveCart, setManualPrice, manualDiff, setQuantity, suggestedCobro,
   DEFAULT_CONDICION, canEdit, cartFromOrder, cobroRegistrado, condicionLabel, condicionesPago, orderCondicion, resendNote, resendPatch, withCondicion,
 } from './mostrador.mjs';
 import { RESINPLAST_CATEGORIES, categoryTitle, packHint, resinplastCategory } from './resinplast-rules.mjs';
@@ -25,6 +27,7 @@ import ProductCombobox from './ProductCombobox.jsx';
 import MostradorCaja from './MostradorCaja.jsx';
 import { topOptions } from './combobox-nav.mjs';
 import { createOrder, filterItems, insertCajaMovement, listOrders, loadCajas, loadFamily, loadLists, loadPaymentPolicies, loadPrices, updateOrder } from './mostrador-store.js';
+import { everyVisible } from "./visible-interval.mjs";
 
 // Ventas → Mostrador (3/12, Felipe): el comercial de mostrador (Ezequiel, Resinplast, Mar del Plata) arma el pedido
 // con el catálogo (Resinplast primero, con las subfamilias y reglas del cotizador de Resinplast), saca el presupuesto
@@ -33,7 +36,13 @@ import { createOrder, filterItems, insertCajaMovement, listOrders, loadCajas, lo
 // se carga A MANO en Contabilium con el detalle que arma acá (la app no escribe en Contabilium). El cobro es solo en
 // efectivo, en pesos o en dólares, y va a la caja de esa moneda (Cobros → Cajas si existe; si no, queda en el pedido).
 // Solo administradores y quien tenga tildado Ventas → Mostrador. Plan: docs/MOSTRADOR_PLAN_2026-12-03.md.
-const VIEWS = [['vender', 'Vender'], ['pedidos', 'Mis pedidos'], ['caja', 'Caja']];
+const VIEWS = [['vender', 'Vender'], ['turnos', 'Turnos'], ['pedidos', 'Mis pedidos'], ['caja', 'Caja']];
+// 11/12 (Felipe): dos entradas claras en «Vender»: Resinplast (venta de mostrador de siempre) e Imperpur (obras y
+// carrozados con el presupuesto de obra en vista de vendedor). Se recuerda la última en este navegador.
+const ENTRADAS = [['resinplast', 'Resinplast', 'Venta de mostrador'], ['imperpur', 'Imperpur', 'Obras y carrozados']];
+const ENTRADA_KEY = 'poliplast-mostrador-entrada';
+const readEntrada = () => { try { return localStorage.getItem(ENTRADA_KEY) === 'imperpur' ? 'imperpur' : 'resinplast'; } catch { return 'resinplast'; } };
+const saveEntrada = (value) => { try { localStorage.setItem(ENTRADA_KEY, value); } catch { /* sin almacenamiento */ } };
 
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
@@ -57,6 +66,10 @@ export default function Mostrador({ supabase = null, clients = [], sellerName = 
   const [policies, setPolicies] = useState([]);
   // Pedido que se está editando para reenviar al depósito (5/12): se carga en «Vender».
   const [editing, setEditing] = useState(null);
+  const [entrada, setEntrada] = useState(readEntrada);
+  // Turno que viene de un presupuesto de obra («Dar turno»): abre el formulario en Turnos ya completo.
+  const [turnoDraft, setTurnoDraft] = useState(null);
+  const pickEntrada = (value) => { setEntrada(value); saveEntrada(value); };
 
   const refresh = useCallback(async () => {
     if (!supabase) return;
@@ -75,8 +88,8 @@ export default function Mostrador({ supabase = null, clients = [], sellerName = 
       setLists(listRows); setDollar(rate); setStock(stockData); setCajas(cajaRows); setPolicies(policyRows);
     })();
     refresh();
-    const timer = setInterval(refresh, 60000);
-    return () => { alive = false; clearInterval(timer); };
+    const stop = everyVisible(refresh, 60000);
+    return () => { alive = false; stop(); };
   }, [supabase, refresh]);
 
   const counts = useMemo(() => inbox(orders, email), [orders, email]);
@@ -132,7 +145,17 @@ export default function Mostrador({ supabase = null, clients = [], sellerName = 
       </div>
       {tableMissing && <p className="form-notice">Falta activar Mostrador en la base: ya podés armar presupuestos, pero «Mandar al depósito» se habilita cuando Felipe apruebe la tabla de pedidos.</p>}
       {notice && <p className="form-warning" role="alert">{notice}</p>}
-      {view === 'vender' && <SellView key={editing?.id || 'nuevo'} supabase={supabase} clients={clients} lists={lists} rate={rate} stock={stock} who={who} tableMissing={tableMissing}
+      {view === 'vender' && !editing ? (
+        <div className="mostrador-entradas" role="tablist" aria-label="Qué vendés">
+          {ENTRADAS.map(([id, label, sub]) => <button key={id} type="button" role="tab" aria-selected={entrada === id} className={`mostrador-entrada is-${id}${entrada === id ? ' is-on' : ''}`} onClick={() => pickEntrada(id)}><strong>{label}</strong><span>{sub}</span></button>)}
+        </div>
+      ) : null}
+      {view === 'vender' && entrada === 'imperpur' && !editing ? (
+        <ObraQuote key="mostrador-obra" supabase={supabase} userId={userId || ''} clients={clients} sellerName={sellerName} who={who} Picker={ClientPicker} vendedor
+          onTurno={(draft) => { setTurnoDraft(draft); setView('turnos'); window.scrollTo?.({ top: 0, behavior: 'smooth' }); }}/>
+      ) : null}
+      {view === 'turnos' && <MostradorTurnos supabase={supabase} email={email} who={who} draft={turnoDraft} onDraftUsed={() => setTurnoDraft(null)}/>}
+      {view === 'vender' && (entrada === 'resinplast' || editing) && <SellView key={editing?.id || 'nuevo'} supabase={supabase} clients={clients} lists={lists} rate={rate} stock={stock} who={who} tableMissing={tableMissing}
         condiciones={condiciones} editing={editing} onSaveEdit={save}
         onCancelEdit={() => { setEditing(null); setView('pedidos'); }}
         onCreated={(order) => { setOrders((current) => [order, ...current]); setView('pedidos'); setNotice(''); }}
@@ -163,6 +186,9 @@ function SellView({ supabase, clients, lists, rate, stock, who, tableMissing, co
   const [efectivo, setEfectivo] = useState(startCond.efectivo);
   const [copied, setCopied] = useState(false);
   const [sending, setSending] = useState(false);
+  // «Lapicito»: renglón cuyo precio se está cambiando y lo escrito.
+  const [priceKey, setPriceKey] = useState('');
+  const [priceText, setPriceText] = useState('');
   // 4/12: teléfonos que ya usó este cliente (memoria): el último se completa solo si el campo está vacío.
   const [memPhones, setMemPhones] = useState([]);
   useEffect(() => {
@@ -292,19 +318,17 @@ function SellView({ supabase, clients, lists, rate, stock, who, tableMissing, co
   return (
     <div className="mostrador-grid">
       <section className="panel mostrador-catalog">
-        <div className="panel-head"><div><span className="eyebrow">Catálogo</span><h2>Productos</h2><p>Precios de lista vigentes en USD, IVA incluido. Elegí otra familia si el cliente pide algo de otra línea.</p></div></div>
-        <div className="mostrador-chips" role="group" aria-label="Familia">
-          {MOSTRADOR_FAMILIES.map(([id, label]) => <button key={id} type="button" className={`mostrador-chip${family === id ? ' is-on' : ''}`} aria-pressed={family === id} onClick={() => { setFamily(id); setSub(''); setText(''); }}>{label}</button>)}
-        </div>
-        {subs.length > 1 && (
-          <div className="mostrador-chips mostrador-subchips" role="group" aria-label="Subfamilia de Resinplast">
-            <button type="button" className={`mostrador-chip${!sub ? ' is-on' : ''}`} aria-pressed={!sub} onClick={() => setSub('')}>Todas</button>
-            {subs.map((id) => <button key={id} type="button" className={`mostrador-chip${sub === id ? ' is-on' : ''}`} aria-pressed={sub === id} onClick={() => setSub(id)}>{categoryTitle(id)}</button>)}
-          </div>
-        )}
+        <div className="panel-head"><div><span className="eyebrow">Catálogo</span><h2>Buscar producto</h2><p>Escribí el nombre o el SKU. Precios de lista en USD con IVA.</p></div></div>
+        {/* 11/12 (Felipe: «el catálogo lo mejoraría»): primero el buscador; familia y subfamilia quedan en dos desplegables
+            (antes eran 25 botones). La familia arranca en Resinplast. */}
         {catalog.loading ? <p className="muted">Cargando catálogo…</p> : catalog.error ? <p className="form-warning">No pude leer el catálogo: {catalog.error}</p> : (
-          <ProductCombobox matching={matching} text={text} onText={setText} prices={prices} mode={resolved.mode} rate={rate} stock={stock} quantityOf={(key) => cart.find((line) => line.key === key)?.quantity || 0} onPick={(item) => add(item)}/>
+          <ProductCombobox matching={matching} text={text} onText={setText} prices={prices} mode={resolved.mode} rate={rate} stock={stock} quantityOf={(key) => cart.find((line) => line.key === key)?.quantity || 0} onPick={(item) => add(item)}
+            hint={`${matching.length} productos${sub ? ` de ${categoryTitle(sub)}` : family === DEFAULT_FAMILY ? ' de Resinplast' : ''}.`}/>
         )}
+        <div className="mostrador-catalog-filters">
+          <label className="field">Familia<select value={family} onChange={(event) => { setFamily(event.target.value); setSub(''); setText(''); }}>{MOSTRADOR_FAMILIES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></label>
+          {subs.length > 1 ? <label className="field">Subfamilia<select value={sub} onChange={(event) => setSub(event.target.value)}><option value="">Todas</option>{subs.map((id) => <option key={id} value={id}>{categoryTitle(id)}</option>)}</select></label> : null}
+        </div>
         {priced.length ? <a className="mostrador-jump primary" href="#mostrador-carrito">Ver carrito ({priced.length}) · {usd(totals.gross)}</a> : null}
       </section>
       <section className="panel mostrador-cart" id="mostrador-carrito">
@@ -340,7 +364,19 @@ function SellView({ supabase, clients, lists, rate, stock, who, tableMissing, co
                 <li key={line.key}>
                   <div>
                     <strong>{line.name}</strong>
-                    <span className="muted small">{line.sku || 's/SKU'} · {line.row ? `${usd(line.row.gross)} c/u` : 'precio a confirmar'}{line.row?.belowMin ? ' · mínimo del primer tramo' : ''}</span>
+                    <span className="muted small mostrador-price">
+                      {line.sku || 's/SKU'} · {line.row ? `${usd(line.row.gross)} c/u` : 'precio a confirmar'}{line.row?.belowMin && !line.row?.manual ? ' · mínimo del primer tramo' : ''}
+                      <button type="button" className="mostrador-pencil" aria-label={`Cambiar el precio de ${line.name}`} title="Cambiar el precio" onClick={() => { setPriceKey(line.key); setPriceText(line.row ? String(line.row.gross).replace('.', ',') : ''); }}><Pencil size={13}/></button>
+                    </span>
+                    {line.row?.manual ? <span className="mostrador-manual small">Precio cambiado{line.row.listGross ? ` · lista ${usd(line.row.listGross)} (${manualDiff(line.row) > 0 ? '+' : ''}${String(manualDiff(line.row)).replace('.', ',')} %)` : ' · sin precio de lista'}</span> : null}
+                    {priceKey === line.key ? (
+                      <div className="mostrador-price-edit">
+                        <label className="field">Precio c/u (USD con IVA)<input inputMode="decimal" autoFocus value={priceText} onChange={(event) => setPriceText(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { setCart((current) => setManualPrice(current, line.key, priceText)); setPriceKey(''); } if (event.key === 'Escape') setPriceKey(''); }}/></label>
+                        <button type="button" className="primary" onClick={() => { setCart((current) => setManualPrice(current, line.key, priceText)); setPriceKey(''); }}><Check size={14}/> Usar</button>
+                        {line.row?.manual ? <button type="button" className="secondary" onClick={() => { setCart((current) => setManualPrice(current, line.key, '')); setPriceKey(''); }}><Undo2 size={14}/> Volver al de lista</button> : null}
+                        <button type="button" className="secondary" aria-label="Cancelar" onClick={() => setPriceKey('')}><X size={14}/></button>
+                      </div>
+                    ) : null}
                     {pack ? <span className="muted small">{pack.pack}{pack.reached ? ' · precio de tambor/rollo' : ''}</span> : null}
                   </div>
                   <div className="mostrador-qty">
@@ -389,7 +425,7 @@ function OrderLines({ lines, summary = null }) {
     <ul className="mostrador-order-lines">
       {lines.map((line) => {
         const row = summary?.rows.find((item) => item.key === line.key);
-        return <li key={line.key}><span>{line.quantity} × {line.name} <span className="muted small">{line.sku}</span></span>{row?.falta ? <span className="mostrador-falta">hay {row.hay} · faltan {row.falta}</span> : summary ? <span className="mostrador-ok">ok</span> : null}</li>;
+        return <li key={line.key}><span>{line.quantity} × {line.name} <span className="muted small">{line.sku}</span>{line.manual ? <span className="mostrador-manual small"> precio cambiado{line.list_gross ? ` (lista ${usd(line.list_gross)})` : ''}</span> : null}</span>{row?.falta ? <span className="mostrador-falta">hay {row.hay} · faltan {row.falta}</span> : summary ? <span className="mostrador-ok">ok</span> : null}</li>;
       })}
     </ul>
   );

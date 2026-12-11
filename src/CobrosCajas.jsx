@@ -1,6 +1,6 @@
 import { Pager, serverPaged, usePaged } from "./Pager.jsx";
 import { useEffect, useMemo, useState } from "react";
-import { CAJAS_SUGERIDAS, CONCEPTOS, CONCEPTOS_MANUALES, CONCEPTOS_SALIDA, TIPOS_CAJA, aperturaDeCaja, conceptoNombre, arToday, arqueo, borrable, resumenSalidas } from "./cobros-logic.mjs";
+import { CAJAS_SUGERIDAS, CONCEPTOS, CONCEPTOS_MANUALES, CONCEPTOS_SALIDA, TIPOS_CAJA, agruparCajasPorMoneda, aperturaDeCaja, conceptoNombre, arToday, arqueo, borrable, resumenSalidas, totalesPorMoneda } from "./cobros-logic.mjs";
 import {
   abrirCaja, borrarMovimiento, catalogosCobros, cerrarCaja, datosCierre, guardarCaja, listarCajas, movimientosDeCaja, pasarEntreCajas, reabrirCaja, registrarMovimiento, salidasDelMes,
 } from "./cobros-data.mjs";
@@ -78,7 +78,7 @@ function Pase({ db, cajas, user, onDone }) {
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const o = cajas.find((c) => c.id === f.origen); const d = cajas.find((c) => c.id === f.destino);
   const ok = async () => {
-    try { const r = await pasarEntreCajas(db, { ...f, origen: o, destino: d }, user); if (!r.ok) setAviso({ texto: r.aviso, error: true }); else onDone(`Pasaron ${o.nombre} → ${d.nombre}.`); } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
+    try { const r = await pasarEntreCajas(db, { ...f, origen: o, destino: d }, user); if (!r.ok) setAviso({ texto: r.aviso, error: true }); else onDone(`Movimiento interno registrado: ${o.nombre} → ${d.nombre}.`); } catch (error) { setAviso({ texto: `No se pudo: ${error?.message || error}`, error: true }); }
   };
   return (
     <div className="recibos-editor">
@@ -89,8 +89,9 @@ function Pase({ db, cajas, user, onDone }) {
         <label>Importe que sale<input inputMode="decimal" value={f.importe} onChange={set("importe")} /></label>
         {o && d && o.moneda !== d.moneda && <><label>Tipo de cambio<input inputMode="decimal" value={f.tc} onChange={set("tc")} /></label><label>Entra (opcional)<input inputMode="decimal" value={f.importeDestino} onChange={set("importeDestino")} /></label></>}
         <label className="recibos-ancho">Detalle<input value={f.descripcion} onChange={set("descripcion")} placeholder="Ej. caja → Diego para compras" /></label>
+        <p className="recibos-ancho small muted">Plata que pasa de una caja nuestra a otra (por ejemplo, del mostrador al banco). No es un gasto ni un cobro.</p>
       </div>
-      <div className="recibos-botones"><button type="button" className="primary" onClick={ok}>Pasar</button></div>
+      <div className="recibos-botones"><button type="button" className="primary" onClick={ok}>Registrar movimiento interno</button></div>
       <Aviso aviso={aviso} />
     </div>
   );
@@ -153,7 +154,7 @@ export function CobrosCajas({ client, soloCajas = false }) {
     <div className="recibos-bandeja">
       <div className="recibos-botones">
         {!soloCajas && <button type="button" className="primary" onClick={() => setModo({ tipo: "nueva", id: "", inicial: VACIA })}>Nueva caja</button>}
-        {movibles.length > 1 && <button type="button" className="secondary" onClick={() => setModo({ tipo: "pase", id: "" })}>Pasar entre cajas</button>}
+        {movibles.length > 1 && <button type="button" className="secondary" onClick={() => setModo({ tipo: "pase", id: "" })}>Movimientos internos</button>}
         {!soloCajas && faltan.map((s) => <button key={s.nombre} type="button" className="secondary" onClick={() => setModo({ tipo: "nueva", id: "", inicial: { ...VACIA, ...s } })}>+ {s.nombre}</button>)}
       </div>
       <Aviso aviso={aviso} />
@@ -165,16 +166,17 @@ export function CobrosCajas({ client, soloCajas = false }) {
           : cajas.length === 0 ? <p className="muted">Todavía no hay cajas. Creá las de efectivo (mostrador de Villa Domínico y Mar del Plata), las de dólares y una por cada banco con su saldo de hoy.</p>
             : <>
               <div className="metric-grid">
-                <article className="metric-card"><span>En pesos</span><strong>{plata(totArs, "ARS")}</strong><small>suma de las cajas activas</small></article>
-                {totUsd !== 0 && <article className="metric-card"><span>En dólares</span><strong>{plata(totUsd, "USD")}</strong><small>suma de las cajas activas</small></article>}
+                <article className="metric-card"><span>En pesos</span><strong>{plata(totArs, "ARS")}</strong><small>suma de tus cajas activas</small></article>
+                {(totUsd !== 0 || cajas.some((c) => c.activa !== false && c.moneda === "USD")) && <article className="metric-card"><span>En dólares</span><strong>{plata(totUsd, "USD")}</strong><small>suma de tus cajas activas (aparte de los pesos)</small></article>}
               </div>
               <div className="recibos-pagos">
-                {cajas.map((c) => {
-                  const open = modo.id === c.id;
-                  return (
+                {agruparCajasPorMoneda(cajas).map((g) => {
+                  const tarjeta = (c, etiqueta = "") => {
+                    const open = modo.id === c.id;
+                    return (
                     <article key={c.id} className={`recibos-pago${open ? " is-open" : ""}${c.activa === false ? " is-inactiva" : ""}`}>
                       <header className="recibos-pago-head">
-                        <div><strong>{c.nombre}</strong>{c.predeterminada && <span className="pill ok small"> Tu caja</span>}<span className="muted small"> · {TIPOS_CAJA.find(([k]) => k === c.tipo)?.[1] || c.tipo}{grupoNombre(c) ? ` · ${grupoNombre(c)}` : ""}{c.responsable ? ` · ${c.responsable}` : ""}{c.activa === false ? " · inactiva" : ""}{c.puede_mover === false ? " · solo ver" : ""}</span></div>
+                        <div><strong>{etiqueta || c.nombre}</strong>{c.predeterminada && <span className="pill ok small"> Tu caja</span>}<span className="muted small"> · {TIPOS_CAJA.find(([k]) => k === c.tipo)?.[1] || c.tipo}{grupoNombre(c) ? ` · ${grupoNombre(c)}` : ""}{c.responsable ? ` · ${c.responsable}` : ""}{c.activa === false ? " · inactiva" : ""}{c.puede_mover === false ? " · solo ver" : ""}</span></div>
                         <span className={`recibos-saldo${c.saldo < 0 ? " is-negative" : ""}`}>{plata(c.saldo, c.moneda)}</span>
                       </header>
                       <p className="muted small">{c.movimientos} movimientos{c.ultimo_movimiento ? ` · último ${dia(c.ultimo_movimiento)}` : ""}</p>
@@ -185,6 +187,19 @@ export function CobrosCajas({ client, soloCajas = false }) {
                       {open && modo.tipo === "editar" && <FormCaja db={db} cat={catalogo} id={c.id} inicial={{ ...VACIA, ...c, grupo: c.grupo || "", saldo_inicial: String(c.saldo_inicial).replace(".", ",") }} onDone={listo} onCancel={() => setModo({ tipo: "", id: "" })} />}
                       {open && modo.tipo === "mov" && <>{c.puede_mover !== false && <Movimiento db={db} caja={c} user={user} onDone={(t) => { setAviso({ texto: t }); lista.reload(); }} />}<Movimientos db={db} caja={c} onChange={lista.reload} puedeBorrar={!soloCajas && c.puede_mover !== false} /></>}
                     </article>
+                    );
+                  };
+                  // 11/12 (Felipe): las cajas de efectivo van en una tarjeta con sus dos monedas. Si falta la de dólares,
+                  // administración la puede sumar (queda como otra caja en la base, con la misma empresa y grupo).
+                  const efectivo = g.cajas[0].tipo === "caja";
+                  if (!efectivo) return tarjeta(g.cajas[0]);
+                  const sinDolares = !soloCajas && g.cajas.length === 1 && g.cajas[0].moneda !== "USD" && g.cajas[0].activa !== false && (g.cajas[0].grupo === "mostrador" || /mostrador|mdp/i.test(g.cajas[0].nombre));
+                  return (
+                    <section key={g.key} className="cobros-caja-grupo" aria-label={g.nombre}>
+                      <h4>{g.nombre}</h4>
+                      <div className="cobros-caja-monedas">{g.cajas.map((c) => tarjeta(c, c.moneda === "USD" ? "Dólares" : "Pesos"))}</div>
+                      {sinDolares && <div className="recibos-botones"><button type="button" className="secondary" onClick={() => { setModo({ tipo: "nueva", id: "", inicial: { ...VACIA, nombre: `${g.nombre} (dólares)`, tipo: "caja", moneda: "USD", unidad_id: g.cajas[0].unidad_id || "", grupo: g.cajas[0].grupo || "", responsable: g.cajas[0].responsable || "" } }); try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch { /* sin scroll */ } }}>+ Sumar dólares a esta caja</button></div>}
+                    </section>
                   );
                 })}
               </div>
@@ -317,7 +332,7 @@ function AbrirCaja({ db, caja, saldo, anterior, apertura, sinTabla, fecha, user,
   );
 }
 
-export function FilaCierre({ db, caja, saldo, cierre, fecha, user, onDone, puedeReabrir = true, anterior = null, apertura = null, sinAperturas = false }) {
+export function FilaCierre({ db, caja, saldo, cierre, fecha, user, onDone, puedeReabrir = true, anterior = null, apertura = null, sinAperturas = false, titulo = "" }) {
   const [contado, setContado] = useState("");
   const [nota, setNota] = useState("");
   const [ajustar, setAjustar] = useState(false);
@@ -361,7 +376,7 @@ export function FilaCierre({ db, caja, saldo, cierre, fecha, user, onDone, puede
   };
   return (
     <article className="recibos-pago">
-      <header className="recibos-pago-head"><strong>{caja.nombre}</strong><span className="muted small">{caja.moneda}{caja.puede_mover === false ? " · solo ver" : ""}</span></header>
+      <header className="recibos-pago-head"><strong>{titulo || caja.nombre}</strong><span className="muted small">{caja.moneda === "USD" ? "Dólares" : "Pesos"}{caja.puede_mover === false ? " · solo ver" : ""}</span></header>
       <ul className="recibos-formas small">
         <li><span>Abrió con</span><span>{plata(saldo?.apertura, caja.moneda)}</span></li>
         <li><span>Entró</span><span>{plata(saldo?.entradas, caja.moneda)}</span></li>
@@ -394,6 +409,30 @@ export function FilaCierre({ db, caja, saldo, cierre, fecha, user, onDone, puede
   );
 }
 
+/**
+ * 11/12 (Felipe: «Ezequiel tiene 2 cajas, que vea la suma de todo»): el total de las cajas que ve la persona, en pesos y
+ * en dólares por separado (nunca se suman entre sí). saldoDe elige el saldo (el del día en el cierre).
+ */
+export function TotalesCajas({ cajas = [], saldoDe = (c) => c.saldo, titulo = "Todas tus cajas" }) {
+  if ((cajas || []).length < 2) return null;
+  const t = totalesPorMoneda(cajas, saldoDe);
+  return (
+    <p className="cobros-totales-cajas small" role="status">
+      <span>{titulo}:</span>
+      <strong>{plata(t.ARS, "ARS")}</strong>
+      {t.hayUsd && <><span className="muted">y</span><strong>{plata(t.USD, "USD")}</strong></>}
+      <span className="muted">(pesos y dólares van por separado)</span>
+    </p>
+  );
+}
+
+/** Cierre agrupado: una tarjeta por caja de efectivo con sus dos monedas adentro; los bancos, solos. */
+export function CierrePorCaja({ cajas, fila }) {
+  return agruparCajasPorMoneda(cajas).map((g) => (g.cajas.length > 1
+    ? <section key={g.key} className="cobros-caja-grupo" aria-label={g.nombre}><h4>{g.nombre}</h4><div className="cobros-caja-monedas">{g.cajas.map((c) => fila(c, c.moneda === "USD" ? "Dólares" : "Pesos"))}</div></section>
+    : fila(g.cajas[0], "")));
+}
+
 export function CobrosCierre({ client, soloCajas = false }) {
   const { db, user } = useCobros(client);
   const [fecha, setFecha] = useState(arToday());
@@ -419,8 +458,9 @@ export function CobrosCierre({ client, soloCajas = false }) {
         : datos.error ? <p className="recibos-error">No se pudo leer: {datos.error}</p>
           : !(cajas.data || []).length ? <p className="muted">No hay cajas activas. Crealas en «Cajas».</p>
             : <div className="recibos-empresas">
-              {[...efectivo, ...otras].map((c) => <FilaCierre key={`${c.id}|${fecha}|${cierres.get(c.id)?.id || ""}`} db={db} caja={c} saldo={saldos.get(c.id)} cierre={cierres.get(c.id)} fecha={fecha} user={user} onDone={listo} puedeReabrir={!soloCajas}
-                anterior={datos.data?.anteriores?.get?.(c.id) || null} apertura={datos.data?.aperturas?.get?.(c.id) || null} sinAperturas={!!datos.data?.sinAperturas} />)}
+              <TotalesCajas cajas={[...efectivo, ...otras]} saldoDe={(c) => saldos.get(c.id)?.cierre ?? c.saldo} titulo="Suma de tus cajas según el sistema" />
+              <CierrePorCaja cajas={[...efectivo, ...otras]} fila={(c, titulo) => <FilaCierre key={`${c.id}|${fecha}|${cierres.get(c.id)?.id || ""}`} db={db} caja={c} saldo={saldos.get(c.id)} cierre={cierres.get(c.id)} fecha={fecha} user={user} onDone={listo} puedeReabrir={!soloCajas} titulo={titulo}
+                anterior={datos.data?.anteriores?.get?.(c.id) || null} apertura={datos.data?.aperturas?.get?.(c.id) || null} sinAperturas={!!datos.data?.sinAperturas} />} />
             </div>}
     </div>
   );

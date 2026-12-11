@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useComisionesAccess } from "./hooks/useComisionesAccess";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { puedeEditarPlano3D } from "./logistica/plano3d-editores.mjs";
@@ -31,6 +31,7 @@ const Mostrador = lazyNamed(() => import("./Mostrador.jsx"), "default", { preloa
 const SellerDebtors = lazyNamed(() => import("./SellerDebtors.jsx"), "default", { preload: false }); // 3/12: Ventas → Deudores
 const MySales = lazyNamed(() => import("./MySales.jsx"), "default", { preload: false }); // 5/12: Ventas → Mis ventas (Contabilium)
 const SalesPipeline = lazyNamed(() => import("./SalesPipeline.jsx"), "default", { preload: false }); // 7/12: Ventas → Embudo
+const Ventas0003 = lazyNamed(() => import("./Ventas0003.jsx"), "default", { preload: false }); // 11/12: Ventas → Ventas 0003 (asignar vendedor)
 const Gastos = lazyNamed(() => import("./Gastos.jsx"), "default", { preload: false });
 const PdfEditor = lazyNamed(() => import("./PdfEditor.jsx"), "default", { preload: false }); // 04/12: Editor de PDF (reemplaza Nitro)
 // 3/12 (Felipe): RRHH (legajos, organigrama, vacaciones, indumentaria). Lo ven solo Felipe y los lectores de RRHH.
@@ -98,7 +99,7 @@ import { planTasks } from "./trello-plan-import.mjs";
 import { toggleCardDone } from "./boards.mjs";
 import { applyTrelloUpdates } from "./trello-json-import.mjs";
 import { mlCallbackParams } from "./ml-callback.mjs";
-import { isChannelAdmin, noteMyRole } from "./user-channels.mjs";
+import { CHANNEL_ADMINS, isChannelAdmin, noteMyRole } from "./user-channels.mjs";
 import { readTheme } from "./theme.mjs";
 import { canSeeRapypMap, ownsFelipeTools } from "./personal-tools.mjs";
 const Sales = lazyNamed(() => import("./Sales"), "default");
@@ -147,8 +148,9 @@ import { withRrhh } from "./rrhh-nav.mjs";
 import { withMostrador } from "./mostrador-nav.mjs";
 import MenuCustomizer from "./MenuCustomizer.jsx";
 import { SectionTabs } from "./SectionTabs.jsx";
-import { ScreenHelp, currentTabKey } from "./ScreenHelp.jsx";
-import { helpModuleFor } from "./screen-help.mjs";
+// 11/12 (velocidad): la ayuda «?» (con todos sus textos) se baja recién al tocarla.
+const ScreenHelp = lazyNamed(() => import("./ScreenHelp.jsx"), "ScreenHelp", { preload: false });
+import { selectedTabTexts } from "./screen-help-alias.mjs";
 import { FUTURE_MODULES, PREVIEW_ROLE_KEY, ROLES } from "./poliplast-app-plan.mjs";
 import { PENDING_ROLE, accessAllows, ficheroPermitido } from "./team-access.mjs";
 import { CLIENTS_TABS, MAP_TABS, RADAR_TABS, visibleTabs } from "./screen-tabs.mjs";
@@ -185,6 +187,7 @@ import { ExpeditionChip, ExpeditionGate, readExpeditionWho, saveExpeditionWho, u
 import { AppPlanOverview, ModulePreview } from "./ModulePreview.jsx";
 import { isDemoMode, isPreviewSite, withDemoData } from "./demo-mode.mjs";
 import { canSee as canSeeModule, firstAllowedView } from "./module-access.mjs";
+import { canAssignSales, canSeeAllSales } from "./ventas-0003.mjs";
 import { canUploadStockPhoto } from "./stock-photos.mjs";
 import { useModuleAccess } from "./hooks/useModuleAccess.js";
 import { AppTopbar } from "./AppTopbar.jsx";
@@ -511,7 +514,8 @@ export default function App() {
     let alive = true;
     const load = () => adminFetch({ action: "app-report", op: "list" }).then((response) => response.json()).then((body) => { if (alive) setTeamReports(body.items || []); }).catch(() => {});
     load();
-    const timer = setInterval(load, 5 * 60000);
+    // 11/12 (consumo de Vercel): con la pestaña escondida no pregunta cada 5 min.
+    const timer = setInterval(() => { if (document.visibilityState !== "hidden") load(); }, 5 * 60000);
     return () => { alive = false; clearInterval(timer); };
   }, [session, isAdminUser]);
   // Clientes de la cartera sin mail (27/11): el conteo va en la pestaña y en la campanita.
@@ -710,10 +714,15 @@ export default function App() {
   // React.memo - sin esto se calculaba un array nuevo en cada render de
   // App() (ej. al tipear en el buscador de otra pantalla, o al tick de
   // syncStatus) y el memo nunca evitaba nada.
+  // 11/12 (velocidad, celular): el texto de búsqueda de cada empresa se arma UNA vez (antes en cada tecla, para miles
+  // de empresas) y el filtro va «diferido»: lo que se escribe aparece al instante y la lista se acomoda apenas puede.
+  const deferredQuery = useDeferredValue(query);
+  const searchingClients = Boolean(deferredQuery);
+  const clientSearchIndex = useMemo(() => (searchingClients ? ctbView.list.map((client) => [client, clientSearchText(client).toLowerCase()]) : null), [ctbView, searchingClients]);
   const filteredClients = useMemo(() => {
-    const needle = query.toLowerCase();
-    return needle ? ctbView.list.filter((client) => clientSearchText(client).toLowerCase().includes(needle)) : ctbView.list;
-  }, [ctbView, query]);
+    const needle = deferredQuery.toLowerCase();
+    return needle && clientSearchIndex ? clientSearchIndex.filter(([, text]) => text.includes(needle)).map(([client]) => client) : ctbView.list;
+  }, [ctbView, clientSearchIndex, deferredQuery]);
 
   function saveInteraction(event) {
     event.preventDefault();
@@ -1117,7 +1126,7 @@ export default function App() {
           onThemeChange={setTheme}
           onOpenPalette={() => setShowPalette(true)}
           onOpenShortcuts={() => setShowShortcutsHelp(true)}
-          onExplain={() => setScreenHelpTab(currentTabKey(helpModuleFor(view)))}
+          onExplain={() => setScreenHelpTab(selectedTabTexts())}
           onReport={() => setShowReport(true)}
           notifications={<NotificationBell items={notificationItems} prefs={notifyPrefs} onPrefs={(next) => setData((current) => ({ ...current, notificationPrefs: cleanPrefs(next) }))} read={data.notificationsRead || EMPTY_ARRAY} onRead={markNotificationsRead} onNavigate={(item) => { if (item.taskId) setSelectedTaskId(item.taskId); else { if (item.entregasHash) { try { if (view === "entregas") window.location.hash = item.entregasHash; else window.history.replaceState(null, "", item.entregasHash); } catch { /* sin historial */ } } if (item.clientsTab) setClientsTab(item.clientsTab); if (item.etqTab) { try { sessionStorage.setItem("poliplast-etq-tab", item.etqTab); } catch { /* sin almacenamiento */ } } if (item.stockStatus) abrirStockFiltro(item.stockStatus); if (item.shopifyTab) { try { sessionStorage.setItem("poliplast-open-shopify", `tab:${item.shopifyTab}`); } catch { /* sin almacenamiento */ } } if (item.mlTab) { try { sessionStorage.setItem("poliplast-open-ml", `tab:${item.mlTab}`); window.dispatchEvent(new CustomEvent("poliplast:ml-tab", { detail: item.mlTab })); } catch { /* sin almacenamiento */ } } setView(item.view); } }} />}
           profileLabel={data.profileName || session?.user?.email || ""}
@@ -1156,7 +1165,7 @@ export default function App() {
         {view === "tambores" && <Suspense fallback={<Splash text="Cargando tambores…" />}>{onlineConfigured && session ? <GerenciaStock supabase={supabase} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
         {view === "conteo" && <Suspense fallback={<Splash text="Cargando conteo…" />}><ConteoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "etiquetas" && <Suspense fallback={<Splash text="Cargando etiquetas…" />}><EtiquetasNativa access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} email={signedEmail} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
-        {view === "recibos" && !demo && <Suspense fallback={<Splash text="Cargando recibos…" />}><RecibosNativo access={previewAccess} onOpen={abrirDesdeCobros} soloCajas={veSoloCajas} esAdmin={isAdminUser} /></Suspense>}
+        {view === "recibos" && !demo && <Suspense fallback={<Splash text="Cargando recibos…" />}><RecibosNativo access={previewAccess} onOpen={abrirDesdeCobros} soloCajas={veSoloCajas} esDueno={(!onlineConfigured || CHANNEL_ADMINS.includes(String(signedEmail || "").trim().toLowerCase())) && (previewAccess?.role || "admin") === "admin"} /></Suspense>}
         {view === "facturacion" && !demo && <Suspense fallback={<Splash text="Cargando facturación…" />}><Facturacion supabase={onlineConfigured && session ? supabase : null} access={previewAccess} /></Suspense>}
         {view === "compras" && !demo && <Suspense fallback={<Splash text="Cargando compras…" />}><Compras supabase={onlineConfigured && session ? supabase : null} access={previewAccess} who={data.profileName || String(session?.user?.email || "").split("@")[0]} /></Suspense>}
         {(view === "facturacion" || view === "compras") && demo && <DemoModule key={view} id={view} access={previewAccess} />}
@@ -1321,10 +1330,14 @@ export default function App() {
               onDelete={deleteSale}
               onDeleteMany={deleteSales}
               settingsExtra={<WeeklyTargets data={data} setData={setData} />}
+              supabase={onlineConfigured && session ? supabase : null}
+              appClients={ctbView.list}
+              onOpenClient={(id) => { setView("clients"); setSelectedClientId(id); }}
               allowsTab={allowsTabOf("sales")}
-              misVentas={<Suspense fallback={<Splash text="Cargando tus ventas…" />}><MySales supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} seeAll={["admin", "gerencia", "jefe_ventas"].includes(previewAccess?.role || "")} /></Suspense>}
-              embudo={<Suspense fallback={<Splash text="Cargando el embudo…" />}><SalesPipeline supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} userId={session?.user?.id || ""} seeAll={["admin", "gerencia", "jefe_ventas"].includes(previewAccess?.role || "")} canEditProbabilities={["admin", "jefe_ventas"].includes(previewAccess?.role || "")} clients={data.clients || EMPTY_ARRAY} /></Suspense>}
-              deudores={<Suspense fallback={<Splash text="Cargando deudores…" />}><SellerDebtors supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} seeAll={["admin", "gerencia", "jefe_ventas"].includes(previewAccess?.role || "")} appClients={ctbView.list} onOpenClient={(id) => { setView("clients"); setSelectedClientId(id); }} onClientNote={(id, line) => { const client = ctbView.list.find((item) => item.id === id); if (client) updateClient({ ...client, notes: [String(client.notes || "").trim(), line].filter(Boolean).join("\n") }); }} /></Suspense>}
+              misVentas={<Suspense fallback={<Splash text="Cargando tus ventas…" />}><MySales supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} seeAll={canSeeAllSales(previewAccess?.role)} manualSales={data.sales || EMPTY_ARRAY} usdRate={Number(data.commissionFloor?.fallbackRate) || 0} appClients={ctbView.list} onOpenClient={(id) => { setView("clients"); setSelectedClientId(id); }} onSaveSale={saveSale} /></Suspense>}
+              embudo={<Suspense fallback={<Splash text="Cargando el embudo…" />}><SalesPipeline supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} userId={session?.user?.id || ""} seeAll={canSeeAllSales(previewAccess?.role)} canEditProbabilities={["admin", "jefe_ventas"].includes(previewAccess?.role || "")} clients={data.clients || EMPTY_ARRAY} /></Suspense>}
+              ventas0003={canAssignSales(previewAccess?.role) ? <Suspense fallback={<Splash text="Cargando ventas 0003…" />}><Ventas0003 supabase={onlineConfigured && session ? supabase : null} /></Suspense> : null}
+              deudores={<Suspense fallback={<Splash text="Cargando deudores…" />}><SellerDebtors supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} seeAll={canSeeAllSales(previewAccess?.role)} appClients={ctbView.list} onOpenClient={(id) => { setView("clients"); setSelectedClientId(id); }} onClientNote={(id, line) => { const client = ctbView.list.find((item) => item.id === id); if (client) updateClient({ ...client, notes: [String(client.notes || "").trim(), line].filter(Boolean).join("\n") }); }} /></Suspense>}
             />
           </Suspense>
         )}
@@ -1645,7 +1658,7 @@ export default function App() {
           }}
         />
       )}
-      {screenHelpTab !== undefined && <ScreenHelp view={view} tabKey={screenHelpTab} onClose={() => setScreenHelpTab(undefined)} />}
+      {screenHelpTab !== undefined && <Suspense fallback={null}><ScreenHelp view={view} tabTexts={screenHelpTab} onClose={() => setScreenHelpTab(undefined)} /></Suspense>}
       {showShortcutsHelp && (
         <ShortcutsHelp onClose={() => setShowShortcutsHelp(false)} onTour={() => { setShowShortcutsHelp(false); openTour(); }} />
       )}

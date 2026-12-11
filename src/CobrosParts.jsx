@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { supabase as defaultClient } from "./online.js";
+import { buscarEnDiario, pagosParaBuscar, relacionDiario } from "./cobros-diario-link.mjs";
 
 export const ars = (n) => `$ ${(Number(n) || 0).toLocaleString("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const arsCorto = (n) => `$ ${Math.round(Number(n) || 0).toLocaleString("es-AR")}`;
@@ -110,4 +111,32 @@ export async function leerArchivoPlanilla(file, { hoja: preferida = "" } = {}) {
   const nombre = libro.SheetNames.find((n) => preferida && n.trim().toLowerCase() === preferida.toLowerCase()) || libro.SheetNames[0];
   const hoja = libro.Sheets[nombre];
   return { filas: XLSX.utils.sheet_to_json(hoja, { header: 1, raw: true, defval: "" }) };
+}
+
+/**
+ * 11/12 (Felipe: «MASTIN y SERCOB deberían relacionarse con el diario»): busca los pagos en el diario (servidor, con info@)
+ * y devuelve { hits, leido, error }. Se vuelve a buscar cuando cambia la lista.
+ */
+export function useDiarioDePagos(pagos = []) {
+  const clave = (pagos || []).map((p) => p.id).join(",");
+  const [estado, setEstado] = useState({ hits: {}, leido: false, error: "" });
+  useEffect(() => {
+    if (!clave) return undefined;
+    let alive = true;
+    (async () => {
+      try {
+        const body = await buscarEnDiario(pagosParaBuscar(pagos));
+        if (alive) setEstado({ hits: body.hits || {}, leido: true, error: (body.fuentes || []).filter((f) => f.error).map((f) => `${f.nombre}: ${f.error}`).join(" ") });
+      } catch (error) { if (alive) setEstado({ hits: {}, leido: false, error: String(error?.message || error) }); }
+    })();
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clave]);
+  return estado;
+}
+
+/** Chip corto: «En el DIARIO: fila 5501 del 16/10, recibo 6069» / «No está en el diario». */
+export function DiarioChip({ pago, diario }) {
+  const rel = relacionDiario(pago, diario?.hits?.[pago?.id], { leido: diario?.leido });
+  return <span className={`cobros-diario-chip is-${rel.estado}`}>{rel.texto}</span>;
 }

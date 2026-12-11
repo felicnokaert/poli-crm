@@ -204,12 +204,17 @@ function CajaFila({ caja, abierta, onToggle }) {
   );
 }
 
+// 11/12 (molde del Histórico MAS TIN, Felipe 10/12: «optimizar no es sacar»): arriba lo de hoy (disponible y para revisar)
+// y abajo una pestaña por tema; no se escondió nada.
+const TES_SECCIONES = [["cajas", "Cajas y bancos"], ["proyeccion", "Proyección 13 semanas"], ["plata", "Qué hacer con la plata"], ["informes", "Informes de los lunes"], ["terceros", "MAS TIN y SERCOB"]];
+
 export function GerenciaTesoreria({ supabase = null, today = arToday(), onOpenCobros = null, inversionesFetcher = undefined, proyeccionFetcher = undefined, informesFetcher = undefined }) {
   const cajas = useRecibos("cajas", {}, Boolean(supabase), supabase || undefined);
   const extras = useLoad(supabase ? () => loadTesoreriaExtras(supabase, today) : null, [supabase, today]);
   const [enDolares, setEnDolares] = useState(false);
   const [abierta, setAbierta] = useState("");
   const [bajando, setBajando] = useState(false);
+  const [seccion, setSeccion] = useState("cajas");
   const t = useMemo(() => tesoreriaHoy({ cajas: cajas.data?.cajas || [], ...(extras.data || {}), today }), [cajas.data, extras.data, today]);
   if (!supabase) return <OfflineNotice what="La tesorería" />;
   const all = cajas.data?.cajas || [];
@@ -260,15 +265,12 @@ export function GerenciaTesoreria({ supabase = null, today = arToday(), onOpenCo
             {extras.data?.errores?.length ? <p className="muted small">No se pudo leer: {extras.data.errores.map((e) => e.split(":")[0]).join(", ")}.</p> : null}
           </div>
 
-          {/* 07/12: los tres informes de los lunes (tenencias y cheques, saldos P8, MAS TIN); administradores y Gerencia. */}
-          <TesoreriaInformes fetcher={informesFetcher} />
+          <div className="segmented tes-secciones" role="tablist" aria-label="Secciones de tesorería">
+            {TES_SECCIONES.map(([id, text]) => <button key={id} type="button" role="tab" aria-selected={seccion === id} className={seccion === id ? "selected" : ""} onClick={() => setSeccion(id)}>{text}</button>)}
+          </div>
 
-          {/* 07/12: proyección de caja a 13 semanas (solo administradores y Gerencia; el servidor decide). */}
-          <CajaProyeccion fetcher={proyeccionFetcher} />
-
-          {/* 07/12: qué hacer con la plata sin usar (solo administradores y Gerencia; el servidor decide). */}
-          <TesoreriaInversiones fetcher={inversionesFetcher} />
-
+          {seccion === "cajas" ? (
+            <>
           {grupos.map((grupo) => (
             <div key={grupo.id} className="tes-grupo">
               <h3>{grupo.label}<TotalesGrupo total={grupo.total} /></h3>
@@ -285,6 +287,19 @@ export function GerenciaTesoreria({ supabase = null, today = arToday(), onOpenCo
             </div>
           ))}
 
+            </>
+          ) : null}
+
+          {/* 07/12: proyección de caja a 13 semanas (solo administradores y Gerencia; el servidor decide). */}
+          {seccion === "proyeccion" ? <CajaProyeccion fetcher={proyeccionFetcher} /> : null}
+
+          {/* 07/12: qué hacer con la plata sin usar (solo administradores y Gerencia; el servidor decide). */}
+          {seccion === "plata" ? <TesoreriaInversiones fetcher={inversionesFetcher} /> : null}
+
+          {/* 07/12: los tres informes de los lunes (tenencias y cheques, saldos P8, MAS TIN); administradores y Gerencia. */}
+          {seccion === "informes" ? <TesoreriaInformes fetcher={informesFetcher} /> : null}
+
+          {seccion === "terceros" ? (
           <div className="tes-terceros">
             <h3>Cuentas de terceros</h3>
             <p className="muted small tes-hint">No son cajas nuestras: los clientes les pagan a ellos. Se ven los últimos 12 meses (SERCOB) y 4 meses (MAS TIN).</p>
@@ -303,6 +318,7 @@ export function GerenciaTesoreria({ supabase = null, today = arToday(), onOpenCo
               </div>
             ))}
           </div>
+          ) : null}
         </>
       )}
     </section>

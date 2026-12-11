@@ -531,3 +531,80 @@ export async function remitoPdf(doc, opciones = {}) {
 export async function lpPdf(doc, opciones = {}) {
   return (opciones.modo || 'completo') === 'preimpreso' ? lpViejo(doc, opciones) : lpReal(doc, opciones);
 }
+
+// ── 11/12 (Felipe): remito ANULADO ───────────────────────────────────────────────────────────────────────────────────
+// «Que aparezca en grande la leyenda ANULADO» (como el 0002-00001450 de MATCH POINT, anulado a mano). Se estampa sobre
+// el PDF guardado: «ANULADO» rojo, semitransparente, en diagonal y en TODAS las hojas, más una línea chica abajo con la
+// fecha y el motivo. Una foto (JPG o PNG) se pasa a una hoja de PDF y se estampa igual. El original no se toca.
+
+const ROJO_ANULADO = rgb(0.84, 0.07, 0.11);
+const winAnsi = (t) => String(t ?? '').replace(/[^\x20-\x7e\u00a0-\u00ff\u2026\u2013\u2014]/g, '');
+
+function sellarHoja(page, bold, regular, leyenda = '') {
+  const { width, height } = page.getSize();
+  const angulo = Math.atan2(height, width);
+  const diagonal = Math.hypot(width, height);
+  const texto = 'ANULADO';
+  const size = Math.min((diagonal * 0.72) / bold.widthOfTextAtSize(texto, 1), height * 0.5);
+  const w = bold.widthOfTextAtSize(texto, size);
+  const capa = size * 0.72; // alto de las mayúsculas
+  const cx = width / 2;
+  const cy = height / 2;
+  const cos = Math.cos(angulo);
+  const sin = Math.sin(angulo);
+  page.drawText(texto, {
+    x: cx - (w / 2) * cos + (capa / 2) * sin,
+    y: cy - (w / 2) * sin - (capa / 2) * cos,
+    size, font: bold, color: ROJO_ANULADO, opacity: 0.32, rotate: degrees((angulo * 180) / Math.PI),
+  });
+  if (leyenda) {
+    const s = Math.max(7, Math.min(10, width / 70));
+    let linea = winAnsi(leyenda);
+    while (linea.length > 4 && regular.widthOfTextAtSize(linea, s) > width - 40) linea = `${linea.slice(0, -2)}…`;
+    page.drawRectangle({ x: 14, y: 10, width: width - 28, height: s + 8, color: rgb(1, 1, 1), opacity: 0.85 });
+    page.drawText(linea, { x: 20, y: 14, size: s, font: regular, color: ROJO_ANULADO });
+  }
+}
+
+/**
+ * PDF con el sello ANULADO. bytes: el archivo guardado (PDF, JPG o PNG; un WEBP se pasa antes a PNG en el navegador).
+ * leyenda: «Anulado el 11/12/2026 por felipe: datos mal cargados». Devuelve los bytes del PDF nuevo.
+ */
+export async function estamparAnulado(bytes, { mime = 'application/pdf', leyenda = '' } = {}) {
+  const tipo = String(mime || '').toLowerCase();
+  let pdf;
+  if (tipo === 'application/pdf') {
+    pdf = await PDFDocument.load(bytes, { ignoreEncryption: true });
+  } else if (tipo === 'image/jpeg' || tipo === 'image/jpg' || tipo === 'image/png') {
+    pdf = await PDFDocument.create();
+    const img = tipo === 'image/png' ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes);
+    const apaisada = img.width > img.height;
+    const [pw, ph] = apaisada ? [ALTO, ANCHO] : [ANCHO, ALTO];
+    const page = pdf.addPage([pw, ph]);
+    const escala = Math.min((pw - 36) / img.width, (ph - 56) / img.height);
+    const w = img.width * escala;
+    const h = img.height * escala;
+    page.drawImage(img, { x: (pw - w) / 2, y: (ph - h) / 2 + 10, width: w, height: h });
+  } else {
+    throw new Error('Solo se puede sellar un PDF o una foto JPG/PNG.');
+  }
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  const paginas = pdf.getPages();
+  if (!paginas.length) throw new Error('El PDF no tiene hojas.');
+  for (const page of paginas) sellarHoja(page, bold, regular, leyenda);
+  return pdf.save();
+}
+
+/** Hoja sola «ANULADO» (cuando el archivo no se puede sellar): número, cliente y motivo. */
+export async function hojaAnulado({ numero = '', cliente = '', leyenda = '' } = {}) {
+  const pdf = await PDFDocument.create();
+  const page = pdf.addPage([ANCHO, ALTO]);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  page.drawText(winAnsi(`Remito ${numero || 's/n'}`), { x: 48, y: ALTO - 80, size: 22, font: bold, color: NEGRO });
+  if (cliente) page.drawText(winAnsi(cliente).slice(0, 70), { x: 48, y: ALTO - 108, size: 13, font: regular, color: GRIS });
+  page.drawText('Por cuenta y orden de MAS-TIN S.A.', { x: 48, y: ALTO - 130, size: 10, font: regular, color: GRIS });
+  sellarHoja(page, bold, regular, leyenda);
+  return pdf.save();
+}

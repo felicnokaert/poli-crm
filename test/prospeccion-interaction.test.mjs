@@ -6,7 +6,8 @@ import { loadJsxModule } from "./helpers/load-jsx.mjs";
 
 afterEach(cleanup);
 
-const openSearchTab = () => { fireEvent.click(screen.getByRole("tab", { name: "Prospectos" })); fireEvent.click(screen.getByRole("tab", { name: "Buscar con IA" })); };
+// 11/12: buscar empresas es un solo lugar (las campañas); pedirle la lista a otra IA quedó plegado ahí abajo.
+const openSearchTab = () => { fireEvent.click(screen.getByRole("tab", { name: "Prospectos" })); fireEvent.click(screen.getByRole("tab", { name: "Buscar empresas" })); const fold = screen.getByText("Otra forma: pedirle la lista a otra IA y pegar la tabla").closest("details"); fold.open = true; };
 
 describe("Prospeccion.jsx - interacción real", () => {
   const PROVINCES = { "14": "Córdoba", "30": "Entre Ríos" };
@@ -88,114 +89,6 @@ describe("Prospeccion.jsx - interacción real", () => {
     { id: "1", nombre: "Córdoba", prov: "14", pob: 1505250, lat: -31.41, lon: -64.18 },
     { id: "2", nombre: "Paraná", prov: "30", pob: 250000, lat: -31.73, lon: -60.52 },
   ];
-
-  test("descubre sitios, lee cada uno, carga los que encajan y explica los descartados", async () => {
-    const original = globalThis.fetch;
-    globalThis.fetch = async (url, options) => {
-      const body = JSON.parse(options.body);
-      const reply = (json, ok = true) => ({ ok, json: async () => json });
-      if (body.action === "sources") return reply({ ok: true, sources: ["OpenStreetMap"] });
-      if (body.action === "discover") return reply({ ok: true, answered: 1, candidates: [{ title: "Poliurex - Aplicación de poliuretano", website: "https://poliurex.com", host: "poliurex.com" }, { title: "Clínica Sur", website: "https://clinica.com", host: "clinica.com" }] });
-      if (body.website === "https://poliurex.com") return reply({ ok: true, website: "https://poliurex.com", score: 80, label: "Encaja bien", reasoning: ["El sitio menciona “poliuretano”."], evidence: [{ keyword: "poliuretano", snippet: "…aplicamos poliuretano…", url: "https://poliurex.com" }], contacts: { emails: ["ventas@poliurex.com"], facebook: "", instagram: "", whatsapp: null }, pages: ["https://poliurex.com/"], competitors: [] });
-      return reply({ ok: true, website: "https://clinica.com", score: 0, label: "Poca evidencia", reasoning: ["No se encontró ninguna señal."], evidence: [], contacts: { emails: [] }, pages: [], competitors: [] });
-    };
-    try {
-      const snapshots = await mount({ clients: [], prospects: [], prospectSearches: [], prospectSwitches: {} }, { cities: CITIES, session: { access_token: "t" } });
-    openSearchTab();
-      fireEvent.change(screen.getByLabelText("Familia de hoy"), { target: { value: "Poliuretano" } });
-      pickZone("14", "1");
-      fireEvent.click(screen.getByText("Investigar en la web (en la app)"));
-      await waitFor(() => screen.getByText(/leí 2 sitios y cargué 1/));
-      const last = snapshots.at(-1);
-      assert.equal(last.prospects.length, 1);
-      assert.equal(last.prospects[0].company, "Poliurex");
-      assert.equal(last.prospects[0].research.score, 80);
-      assert.equal(last.prospects[0].email, "ventas@poliurex.com");
-      assert.ok(screen.getByText(/Descartada · Poca evidencia/));
-    } finally { globalThis.fetch = original; }
-  });
-
-  test("la lupa busca en la zona elegida, carga lo nuevo, anota la búsqueda y no repite lo ya cargado", async () => {
-    const original = globalThis.fetch;
-    const calls = [];
-    const results = [
-      { company: "Ferretería El Clavo", family: "Penosil", rubro: "ferretería", city: "Córdoba", province: "Córdoba", phone: "+54 351 4000000", osmId: "node/1", source: "OpenStreetMap" },
-      { company: "Corralón Norte", family: "Penosil", rubro: "corralón", city: "Córdoba", province: "Córdoba", osmId: "way/2", source: "OpenStreetMap" },
-    ];
-    globalThis.fetch = async (url, options) => {
-      const body = JSON.parse(options.body);
-      if (body.action === "sources") return { ok: true, json: async () => ({ ok: true, sources: ["OpenStreetMap"] }) };
-      calls.push({ url, body });
-      return { ok: true, json: async () => ({ ok: true, count: results.length, truncated: false, stats: { returned: 2, withPhone: 1, withWebsite: 0 }, ms: 3400, attempts: 1, endpoint: "overpass-api.de", results }) };
-    };
-    try {
-      const snapshots = await mount({ clients: [], prospects: [], prospectSearches: [], prospectSwitches: {} }, { cities: CITIES, session: { access_token: "t" } });
-    openSearchTab();
-      fireEvent.change(screen.getByLabelText("Familia de hoy"), { target: { value: "Penosil" } });
-      pickZone("14", "1");
-      fireEvent.click(screen.getByText("Buscar en Córdoba"));
-      await waitFor(() => assert.equal(snapshots.at(-1).prospects.length, 2));
-      assert.equal(calls[0].url, "/api/prospeccion");
-      assert.deepEqual(calls[0].body.rubros.slice(0, 2), ["ferretería", "corralón"]);
-      assert.equal(calls[0].body.family, "Penosil");
-      assert.equal(snapshots.at(-1).prospectSearches.length, 1);
-      assert.equal(snapshots.at(-1).prospectSearches[0].zoneId, "1");
-      assert.equal(snapshots.at(-1).prospectSearches[0].found, 2);
-      assert.ok(screen.getByText("Córdoba · OpenStreetMap devolvió 2 (1 con teléfono, 0 con sitio web) · 2 nuevos, 0 repetidos · 3,4 s."));
-      assert.equal(snapshots.at(-1).prospectSearches[0].ms, 3400);
-      assert.equal(snapshots.at(-1).prospectSearches[0].endpoint, "overpass-api.de");
-      fireEvent.click(screen.getByRole("tab", { name: "Prospectos" }));
-      fireEvent.click(screen.getByText(/Historial de búsquedas \(1\)/));
-      assert.ok(screen.getByText(/Devolvió 2 · 1 con teléfono/));
-
-      // misma zona otra vez: lo ya cargado no se duplica
-      openSearchTab();
-      fireEvent.click(screen.getByText("Buscar en Córdoba"));
-      await waitFor(() => assert.equal(snapshots.at(-1).prospectSearches.length, 2));
-      assert.equal(snapshots.at(-1).prospects.length, 2);
-      assert.ok(screen.getByText(/OpenStreetMap devolvió 2 \(1 con teléfono, 0 con sitio web\) · 0 nuevos, 2 repetidos/));
-      const second = snapshots.at(-1).prospectSearches.at(-1);
-      assert.deepEqual([second.returned, second.withPhone, second.withWebsite, second.fresh, second.repeated], [2, 1, 0, 0, 2]);
-    } finally {
-      globalThis.fetch = original;
-    }
-  });
-
-  test("si la búsqueda falla se muestra el motivo, queda en el historial y la zona sigue pendiente", async () => {
-    const original = globalThis.fetch;
-    const reason = "OpenStreetMap tardó demasiado en responder. Probá con una zona más chica, con menos rubros o un poco más tarde. (se probaron 2 servidores)";
-    globalThis.fetch = async () => ({ ok: false, json: async () => ({ error: reason, kind: "timeout", attempts: 2, ms: 26000 }) });
-    try {
-      const snapshots = await mount({ clients: [], prospects: [], prospectSearches: [] }, { cities: CITIES, session: { access_token: "t" } });
-    openSearchTab();
-      fireEvent.change(screen.getByLabelText("Familia de hoy"), { target: { value: "Penosil" } });
-      pickZone("14", "1");
-      fireEvent.click(screen.getByText(/^Buscar en /));
-      await waitFor(() => assert.ok(screen.getAllByText((text) => text.includes(reason)).length >= 1));
-      const logged = snapshots.at(-1).prospectSearches[0];
-      assert.deepEqual([logged.status, logged.failed, logged.ms], ["error", true, 26000]);
-      assert.equal(snapshots.at(-1).prospects.length, 0);
-      assert.ok(screen.getAllByText(/Pendiente/).length > 0, "la zona sigue pendiente");
-      fireEvent.click(screen.getByRole("tab", { name: "Prospectos" }));
-      fireEvent.click(screen.getByText(/Historial de búsquedas \(1\)/));
-      assert.ok(screen.getAllByText((text) => text.includes("OpenStreetMap tardó demasiado")).length >= 2);
-    } finally {
-      globalThis.fetch = original;
-    }
-  });
-
-  test("'Terminé esta zona' la deja agotada y deja de sugerirse", async () => {
-    const snapshots = await mount({ clients: [], prospects: [], prospectSearches: [] }, { cities: CITIES, session: { access_token: "t" } });
-    openSearchTab();
-    fireEvent.change(screen.getByLabelText("Familia de hoy"), { target: { value: "Penosil" } });
-    pickZone("14", "1");
-    fireEvent.click(screen.getByText("Terminé esta zona (por ahora)"));
-    await waitFor(() => assert.equal(snapshots.at(-1).prospectSearches[0].exhausted, true));
-    assert.equal(screen.getByLabelText("Ciudad").value, "", "la zona cerrada se deselecciona");
-  });
-
-
-
 
   const RELEVAMIENTO = [
     "Nombre empresa;Familia;Subfamilia;provincia;ciudad;Maquina;Proveedor;telefono;email;Estado;Comercial;Contacto;observaciones;Fecha de seguimiento;Tipo entidad;Producto / propuesta;Estado comercial;Valor potencial;Próxima acción;Fecha próxima acción",
@@ -292,7 +185,7 @@ describe("Prospeccion.jsx - investigación profunda", () => {
     openSearchTab();
     fireEvent.change(screen.getByLabelText("Familia a investigar"), { target: { value: "Química" } });
     fireEvent.change(screen.getByLabelText("Alcance de la investigación"), { target: { value: "Santa Fe y Córdoba" } });
-    fireEvent.click(screen.getByText("Preparar investigación"));
+    fireEvent.click(screen.getByText("Preparar pedido para otra IA"));
     await waitFor(() => assert.equal(snapshots.at(-1).researchJobs.length, 1));
     const job = snapshots.at(-1).researchJobs[0];
     assert.equal(job.family, "Química");
@@ -391,27 +284,21 @@ describe("Prospeccion.jsx - cola de trabajo y ficha", () => {
   });
 });
 
-describe("Prospeccion.jsx - pedido a Claude", () => {
-  test("el pedido se guarda, y cuando Claude termina el resultado queda listo para revisar", async () => {
+describe("Prospeccion.jsx - pedidos viejos a Claude", () => {
+  test("ya no se ofrece «Pedir a Claude», pero un pedido viejo que estaba esperando igual trae su resultado", async () => {
     const mod = await loadJsxModule("src/Prospeccion.jsx");
-    let remote = { id: "", status: "pendiente", result_markdown: "" };
-    const requests = {
-      // Claude termina enseguida: la primera consulta de la app ya encuentra el resultado.
-      create: async (job) => { remote = { id: job.id, status: "lista", result_markdown: "| Empresa | Rubro |\\n|---|---|\\n| Corralón Uno | corralón |" }; },
-      fetch: async () => [remote],
-    };
+    const old = { id: "r1", family: "Penosil", scope: "todo el país", count: 20, status: "Pedida: esperando a Claude", remote: true, createdAt: "2026-11-01T00:00:00.000Z", prompt: "pedido" };
+    const requests = { create: async () => {}, fetch: async () => [{ id: "r1", status: "lista", result_markdown: "| Empresa | Rubro |\\n|---|---|\\n| Corralón Uno | corralón |" }] };
     const snapshots = [];
     function Wrapper() {
-      const [state, setState] = React.useState({ clients: [], prospects: [], prospectSearches: [], researchJobs: [] });
+      const [state, setState] = React.useState({ clients: [], prospects: [], prospectSearches: [], researchJobs: [old] });
       const setData = (next) => setState((previous) => { const value = typeof next === "function" ? next(previous) : next; snapshots.push(value); return value; });
       return React.createElement(mod.Prospeccion, { data: state, setData, userEmail: "a@b.com", onOpenClient: () => {}, cities: [], provinces: {}, requests });
     }
     render(React.createElement(Wrapper));
     openSearchTab();
-    fireEvent.click(screen.getByText("Pedir a Claude (sin costo, tarda más)"));
-    await waitFor(() => assert.equal(snapshots.at(-1).researchJobs.length, 1));
-    assert.equal(snapshots.at(-1).researchJobs[0].remote, true);
-    await waitFor(() => assert.equal(snapshots.at(-1).researchJobs[0].status, "Resultado listo"), { timeout: 3000 });
+    assert.equal(screen.queryByText(/Pedir a Claude/), null);
+    await waitFor(() => assert.equal(snapshots.at(-1)?.researchJobs[0].status, "Resultado listo"), { timeout: 3000 });
   });
 });
 

@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
+  "regions": ["gru1"],
   "git": { "deploymentEnabled": { "@(!(main|poliplast-app))": false, "*/**": false } },
   "cleanUrls": true,
   "crons": [
@@ -76,6 +77,7 @@
     { "source": "/api/entregas/:route", "destination": "/api/admin-users?entregas=:route" },
     { "source": "/api/etiquetas/:route", "destination": "/api/admin-users?etiquetas=:route" },
     { "source": "/api/mastin/:route", "destination": "/api/admin-users?mastin=:route" },
+    { "source": "/api/seguimiento/:route", "destination": "/api/admin-users?seguimiento=:route" },
     { "source": "/api/dolar", "destination": "/api/admin-users?dolar=1" },
     { "source": "/api/cobros-carga", "destination": "/api/admin-users?carga=1" },
     { "source": "/api/feriados/:year", "destination": "/api/admin-users?feriados=:year" },

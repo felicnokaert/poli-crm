@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Calculator, Copy, MessageCircle, Plus, Printer, Trash2, X } from "lucide-react";
+import { CalendarPlus, Calculator, Copy, MessageCircle, Plus, Printer, Trash2, X } from "lucide-react";
+import ClientJobs from "./ClientJobs.jsx";
+import { jobLines, turnoFromObra } from "./mostrador-turnos.mjs";
 import QtyInput from "./QtyInput.jsx";
 import { loadDollar } from "./product-hub-data.js";
 import { loadSkuRows } from "./quote-catalog.js";
@@ -28,10 +30,15 @@ const INITIAL_INPUT = { m2: "", system: "con_top", sustrato: "", espesorMm: "", 
   modoEspuma: "servicio", medida: "m2", m3: "", precioServicio: "", desarrolloPct: "", trifasica: "", grupoMonto: "", grupoMoneda: "", trasladoMonto: "", trasladoMoneda: "ARS",
   modoCarrozado: "lista", vehiculoLista: "kangoo", puertasGalvanizado: "", puertasInoxidable: "" };
 
-export function ObraQuote({ supabase, userId = "", clients = [], sellerName = "", who = "", entry = null, Picker = null, onBack = null, onFollowUp = null }) {
+// 11/12 (Felipe): `vendedor` = la vista de Ezequiel en Mostrador → «Imperpur · obras y carrozados»: solo precios de venta
+// (lista de carrozados por vehículo, espuma por m² o m³ con desarrollo, poliurea por m²), sin consumos internos, costo,
+// margen, tarifa por hora ni unidad/punto de venta (va Imperpur, FOAMFACTORY 0010). Muestra los trabajos viejos del
+// cliente y, con `onTurno`, «Dar turno» pasa el trabajo al calendario (el mismo que ve Producción).
+const VENDEDOR_TYPES = ["carrozado", "espuma", "poliurea"];
+export function ObraQuote({ supabase, userId = "", clients = [], sellerName = "", who = "", entry = null, Picker = null, onBack = null, onFollowUp = null, vendedor = false, onTurno = null }) {
   const stored = useMemo(() => parseObraNotes(entry?.quote?.notes || ""), [entry]);
-  const [tipo, setTipo] = useState(stored?.tipo || "poliurea");
-  const [input, setInput] = useState({ ...INITIAL_INPUT, ...(stored?.input || {}) });
+  const [tipo, setTipo] = useState(stored?.tipo || (vendedor ? "carrozado" : "poliurea"));
+  const [input, setInput] = useState({ ...INITIAL_INPUT, ...(stored?.input || {}), ...(vendedor ? { modoEspuma: "servicio", modoCarrozado: "lista" } : {}) });
   const [client, setClient] = useState(entry?.quote?.client_name || "");
   const [pickedCuit, setPickedCuit] = useState(entry?.quote?.client_cuit || "");
   const [pickedExtra, setPickedExtra] = useState({});
@@ -44,7 +51,7 @@ export function ObraQuote({ supabase, userId = "", clients = [], sellerName = ""
   const [formaPago, setFormaPago] = useState(stored?.formaPago || OBRA_DEFAULTS.formaPago);
   const [alcance, setAlcance] = useState(stored?.alcance || "");
   const [unit, setUnit] = useState(entry?.quote?.business_unit || "FOAMFACTORY");
-  const [pv, setPv] = useState(entry?.quote?.point_of_sale || "");
+  const [pv, setPv] = useState(entry?.quote?.point_of_sale || (vendedor ? "0010" : ""));
   const [saved, setSaved] = useState(entry?.quote?.id ? { id: entry.quote.id, number: entry.quote.quote_number, status: entry.quote.status } : null);
   const [dollar, setDollar] = useState(null);
   const [lists, setLists] = useState([]);
@@ -142,12 +149,13 @@ export function ObraQuote({ supabase, userId = "", clients = [], sellerName = ""
   const carrozadoLista = tipo === "carrozado" && (input.modoCarrozado || "lista") === "lista";
   const servicio = espumaServicio || carrozadoLista; // precio cerrado: sin tarifa por hora ni consumos
   const porVolumen = tipo === "espuma" && input.medida === "volumen";
+  const presetLabel = presets.find((preset) => preset.id === input.preset)?.label || "";
   const vistaLista = carrozadoLista ? carrozadoPrecio({ vehiculo: input.vehiculoLista, largo: input.largo, ancho: input.ancho, alto: input.alto }, precios) : null;
   return (
     <div className="quote-builder content-stack obra-quote">
       <div className="quote-top">
-        <button type="button" className="secondary" onClick={onBack}>← Historial</button>
-        <h2>{saved ? `Presupuesto de obra ${saved.number}` : "Nuevo presupuesto de obra"}</h2>
+        {onBack ? <button type="button" className="secondary" onClick={onBack}>{vendedor ? "← Volver" : "← Historial"}</button> : null}
+        <h2>{saved ? `Presupuesto de obra ${saved.number}` : vendedor ? "Cotizar obra o carrozado" : "Nuevo presupuesto de obra"}</h2>
       </div>
       {saved && (
         <section className="panel quote-saved-panel">
@@ -168,7 +176,7 @@ export function ObraQuote({ supabase, userId = "", clients = [], sellerName = ""
         <div className="quote-setup">
           <label>Tipo de obra
             <select value={tipo} onChange={(event) => { setTipo(event.target.value); setCalc(null); }}>
-              {OBRA_TYPES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+              {OBRA_TYPES.filter(([id]) => !vendedor || VENDEDOR_TYPES.includes(id) || id === tipo).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
             </select>
           </label>
           {!servicio && <label>Lista para los materiales
@@ -176,6 +184,7 @@ export function ObraQuote({ supabase, userId = "", clients = [], sellerName = ""
               {MODES.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={mode === id} className={mode === id ? "selected" : ""} onClick={() => setMode(id)}>{label}</button>)}
             </div>
           </label>}
+          {vendedor ? <p className="muted small obra-wide">Se factura por Imperpur (FOAMFACTORY · punto de venta {pv || "0010"}).</p> : <>
           <label>Unidad de negocio
             <select value={unit} onChange={(event) => { setUnit(event.target.value); setPv(""); }}>
               <option value="">Elegir…</option>
@@ -188,13 +197,15 @@ export function ObraQuote({ supabase, userId = "", clients = [], sellerName = ""
               {(POINTS_OF_SALE[unit] || []).map((code) => <option key={code} value={code}>{code}</option>)}
             </select>
           </label>
+          </>}
         </div>
       </section>
+      {vendedor ? <ClientJobs supabase={supabase} client={client} cuit={cuit} onRepeat={(job) => { setLines((current) => [...current, ...jobLines(job, newLine)]); setMessage("Sumé los renglones del trabajo anterior con el precio de entonces: revisalos."); }} /> : null}
 
       <section className="panel obra-inputs">
         <h3>Datos de la obra</h3>
         <div className="quote-fields">
-          {tipo === "espuma" && (
+          {tipo === "espuma" && !vendedor && (
             <label>Presupuesto
               <div className="segmented obra-modes" role="tablist" aria-label="Tipo de presupuesto de espuma">
                 {[["servicio", "Para el cliente"], ["material", "Material (interno)"]].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={(input.modoEspuma || "servicio") === id} className={(input.modoEspuma || "servicio") === id ? "selected" : ""} onClick={() => set("modoEspuma", id)}>{label}</button>)}
@@ -257,7 +268,7 @@ export function ObraQuote({ supabase, userId = "", clients = [], sellerName = ""
               <label>Densidad (kg/m³)<input inputMode="decimal" value={input.densidad} onChange={(event) => set("densidad", event.target.value)} placeholder={String(config.aplicacion?.densidadKgM3 || 40)} /></label>
             </>
           )}
-          {tipo === "carrozado" && (
+          {tipo === "carrozado" && !vendedor && (
             <label>Presupuesto
               <div className="segmented obra-modes" role="tablist" aria-label="Tipo de presupuesto de carrozado">
                 {[["lista", "Lista de precios"], ["calculo", "Material (interno)"]].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={(input.modoCarrozado || "lista") === id} className={(input.modoCarrozado || "lista") === id ? "selected" : ""} onClick={() => set("modoCarrozado", id)}>{label}</button>)}
@@ -314,10 +325,10 @@ export function ObraQuote({ supabase, userId = "", clients = [], sellerName = ""
               </label>
             </>
           )}
-          {(tipo === "poliurea" || tipo === "frigorifico") && <label>m² por hora (cuadrilla)<input inputMode="decimal" value={input.m2Hora} onChange={(event) => set("m2Hora", event.target.value)} placeholder={String(tipo === "poliurea" ? OBRA_DEFAULTS.poliureaM2Hora : OBRA_DEFAULTS.frigorificoM2Hora)} /></label>}
+          {(tipo === "poliurea" || tipo === "frigorifico") && !vendedor && <label>m² por hora (cuadrilla)<input inputMode="decimal" value={input.m2Hora} onChange={(event) => set("m2Hora", event.target.value)} placeholder={String(tipo === "poliurea" ? OBRA_DEFAULTS.poliureaM2Hora : OBRA_DEFAULTS.frigorificoM2Hora)} /></label>}
           {tipo !== "carrozado" && !espumaServicio && <label>Desperdicio %<input inputMode="decimal" value={input.desperdicioPct} onChange={(event) => set("desperdicioPct", event.target.value)} /></label>}
-          {!servicio && <label>Personas<input inputMode="numeric" value={input.personas} onChange={(event) => set("personas", event.target.value)} /></label>}
-          {!servicio && <label>Tarifa por hora
+          {!servicio && !vendedor && <label>Personas<input inputMode="numeric" value={input.personas} onChange={(event) => set("personas", event.target.value)} /></label>}
+          {!servicio && !vendedor && <label>Tarifa por hora
             <span className="obra-money">
               <input inputMode="decimal" value={tarifa.valor || ""} onChange={(event) => setTarifa((current) => ({ ...current, valor: event.target.value }))} placeholder="a cargar" />
               <select value={tarifa.moneda} onChange={(event) => setTarifa((current) => ({ ...current, moneda: event.target.value }))}><option value="ARS">$</option><option value="USD">USD</option></select>
@@ -329,22 +340,22 @@ export function ObraQuote({ supabase, userId = "", clients = [], sellerName = ""
         </div>
         {calc?.resumen?.length > 0 && <ul className="obra-resumen small">{calc.resumen.map((line) => <li key={line}>{line}</li>)}</ul>}
         {calc?.warnings?.map((line) => <p key={line} className="quote-warn small">{line}</p>)}
-        <p className="muted small">{servicio ? "Precios de la lista de Producción → Políticas y ajustes (los edita un administrador o Gerencia). Todo se puede corregir en cada renglón." : "Consumos, rendimientos y tiempos son de fábrica y están a confirmar con Ezequiel. Todo se puede corregir en cada renglón."}</p>
+        <p className="muted small">{vendedor ? "Precios de venta de la lista de Producción (los cambia un administrador o Gerencia). Cada renglón se puede corregir con su precio." : servicio ? "Precios de la lista de Producción → Políticas y ajustes (los edita un administrador o Gerencia). Todo se puede corregir en cada renglón." : "Consumos, rendimientos y tiempos son de fábrica y están a confirmar con Ezequiel. Todo se puede corregir en cada renglón."}</p>
       </section>
 
       {lines.length > 0 && (
         <section className="panel obra-lines">
           <div className="obra-lines-head">
             <h3>Renglones</h3>
-            <label className="obra-margin">Margen %<input inputMode="decimal" value={margenPct} onChange={(event) => setMargenPct(event.target.value)} /></label>
+            {!vendedor ? <label className="obra-margin">Margen %<input inputMode="decimal" value={margenPct} onChange={(event) => setMargenPct(event.target.value)} /></label> : null}
           </div>
-          <p className="muted small">El margen se aplica solo a los renglones tildados «+ margen» (los que van a costo). Los materiales con precio de lista ya son precio de venta.</p>
+          {vendedor ? <p className="muted small">Para cambiar un precio, escribilo en «Precio c/u sin IVA» del renglón: queda marcado «a mano».</p> : <p className="muted small">El margen se aplica solo a los renglones tildados «+ margen» (los que van a costo). Los materiales con precio de lista ya son precio de venta.</p>}
           {LINE_KINDS.map(([kind, label]) => {
             const mine = lines.filter((line) => line.kind === kind);
             return (
               <div key={kind} className="obra-group">
                 <div className="obra-group-head"><b>{label}</b><button type="button" className="ghost small" onClick={() => addLine(kind)}><Plus size={14} /> Sumar</button></div>
-                {mine.map((line) => <ObraLineRow key={line.key} line={line} totals={obraLineTotals(line, { margenPct, rate })} onChange={(change) => update(line.key, change)} onRemove={() => setLines((current) => current.filter((item) => item.key !== line.key))} />)}
+                {mine.map((line) => <ObraLineRow key={line.key} line={line} totals={obraLineTotals(line, { margenPct, rate })} onChange={(change) => update(line.key, change)} onRemove={() => setLines((current) => current.filter((item) => item.key !== line.key))} simple={vendedor} />)}
               </div>
             );
           })}
@@ -368,7 +379,7 @@ export function ObraQuote({ supabase, userId = "", clients = [], sellerName = ""
           <article className="metric-card"><span>Neto (+ IVA)</span><strong>{usd(totals.net)}</strong><small>{totals.iva21 ? `IVA 21 % ${usd(totals.iva21)}` : ""}{totals.iva21 && totals.iva105 ? " · " : ""}{totals.iva105 ? `IVA 10,5 % ${usd(totals.iva105)}` : ""}</small></article>
           <article className="metric-card is-strong"><span>Total final</span><strong>{usd(totals.gross)}</strong><small>IVA incluido</small></article>
           <article className="metric-card"><span>En pesos</span><strong>{totals.ars != null ? ars(totals.ars) : "—"}</strong><small>{rate ? `Dólar BNA ${ars(rate)}` : "Sin cotización del dólar"}</small></article>
-          <article className="metric-card"><span>Margen</span><strong>{usd(totals.margin)}</strong><small>sobre costo {usd(totals.cost)} (no va al cliente)</small></article>
+          {!vendedor ? <article className="metric-card"><span>Margen</span><strong>{usd(totals.margin)}</strong><small>sobre costo {usd(totals.cost)} (no va al cliente)</small></article> : null}
         </section>
       )}
       {totals.sinPrecio > 0 && <p className="quote-warn small" role="status">{totals.sinPrecio} renglón(es) sin precio: completalos antes de mandarlo.</p>}
@@ -380,6 +391,7 @@ export function ObraQuote({ supabase, userId = "", clients = [], sellerName = ""
           {contact.mobile && <button type="button" className="secondary" disabled={busy} onClick={openWhatsapp}><MessageCircle size={16} /> Abrir WhatsApp</button>}
           <button type="button" className="secondary" disabled={busy} onClick={() => persist(saved?.status || "borrador")}>{busy ? "Guardando…" : "Guardar"}</button>
           <button type="button" className="secondary" onClick={() => setPreview(true)}><Printer size={16} /> Imprimir o PDF</button>
+          {onTurno && (tipo === "carrozado" || tipo === "espuma") ? <button type="button" className="secondary" onClick={() => onTurno(turnoFromObra({ tipo, client, cuit, input, vehiculoLabel: vistaLista?.label || presetLabel, net: totals.net, number: saved?.number || "" }))}><CalendarPlus size={16} /> Dar turno</button> : null}
         </div>
       )}
       {message && <p className="muted small" role="status">{message}</p>}
@@ -388,7 +400,7 @@ export function ObraQuote({ supabase, userId = "", clients = [], sellerName = ""
   );
 }
 
-export function ObraLineRow({ line, totals, onChange, onRemove }) {
+export function ObraLineRow({ line, totals, onChange, onRemove, simple = false }) {
   return (
     <article className="obra-line">
       <input className="obra-line-name" aria-label="Detalle" value={line.name} onChange={(event) => onChange({ name: event.target.value })} placeholder={kindLabel(line.kind)} />
@@ -401,7 +413,7 @@ export function ObraLineRow({ line, totals, onChange, onRemove }) {
           <select aria-label="Moneda" value={line.currency} onChange={(event) => onChange({ currency: event.target.value })}><option value="USD">USD</option><option value="ARS">$</option></select>
         </span>
       </label>
-      <label className="check-inline"><input type="checkbox" checked={Boolean(line.margen)} onChange={(event) => onChange({ margen: event.target.checked })} /> + margen</label>
+      {!simple ? <label className="check-inline"><input type="checkbox" checked={Boolean(line.margen)} onChange={(event) => onChange({ margen: event.target.checked })} /> + margen</label> : null}
       <label>IVA
         <select value={String(line.iva)} onChange={(event) => onChange({ iva: Number(event.target.value) })}>{IVA_OPTIONS.map(([value, label]) => <option key={value} value={String(value)}>{label}</option>)}</select>
       </label>

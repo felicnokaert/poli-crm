@@ -5,6 +5,7 @@
 // lleva solo los datos para imprimir encima. Ya no se sube una imagen del CAI: cada talonario guarda su CAI, vencimiento,
 // rango y último número (TALONARIOS, editables por administradores en crm_system_status 'mastin-docs').
 import { codigoDe, productoDe, rendicionDe } from './mastin-pedidos.mjs';
+import { esRemitoAnulado } from './mastin-anular.mjs';
 
 // Datos de los talonarios impresos (fotos de Felipe, 9/12).
 export const TALONARIOS = {
@@ -115,7 +116,8 @@ export function renglonesFactura(items = []) {
  * Remito «por cuenta y orden de MAS-TIN» desde 1 a 3 comprobantes 0003 (FC o COT) del mismo cliente, como los 3 bloques
  * de la planilla «Remitos 1101-1600». facturas: [{ numero, fecha, cliente, neto, tc, items }]; cliente: ficha de
  * contabilium_clientes ({ cuit, ciudad, provincia, telefono, raw }); opciones: { numero, fecha, transporte,
- * condicionVenta }. VPS = neto (sin IVA) × dólar de cada comprobante, como la planilla. Devuelve { doc, avisos }.
+ * condicionVenta, tcs }. VPS = neto (sin IVA) × dólar de cada comprobante en Contabilium, como la planilla (o el T.C.
+ * escrito a mano en opciones.tcs). Devuelve { doc, avisos }.
  */
 export function remitoDesdeFacturas(facturas = [], cliente = {}, opciones = {}) {
   const lista = (Array.isArray(facturas) ? facturas : [facturas]).filter(Boolean);
@@ -142,12 +144,22 @@ export function remitoDesdeFacturas(facturas = [], cliente = {}, opciones = {}) 
   if (parcial) avisos.push('Entrega parcial: el VPS es la parte proporcional a los kilos que salen en este remito.');
   if (!opciones.numero) avisos.push('Falta el número de remito (talonario 0002).');
   if (!opciones.transporte) avisos.push('Falta el transporte.');
-  const sinTc = lista.filter((f) => !(Number(f.tc) > 0));
+  // 11/12 (remito 1472 de Bruno Gentili): el T.C. del VPS es el dólar de la factura en Contabilium, como dice el instructivo
+  // de la planilla («Poner TC … de Contabilium»). Se puede escribir otro a mano por factura (opciones.tcs[número]).
+  const tcs = opciones.tcs || {};
+  const tcDe = (f) => (Number(tcs[f.numero]) > 0 ? Number(tcs[f.numero]) : Number(f.tc) || 0);
+  const sinTc = lista.filter((f) => !(tcDe(f) > 0));
   if (sinTc.length) avisos.push(`Sin dólar en ${sinTc.map((f) => f.numero).join(', ')}: el VPS queda incompleto.`);
-  const vpsDe = (f) => {
-    if (!parcial) return (Number(f.neto) || 0) * Number(f.tc);
-    return renglonesFactura(f.items || []).reduce((s, r) => s + r.neto * (proporcion.get(r.codigo) ?? 1), 0) * Number(f.tc);
+  for (const f of lista) {
+    const manual = Number(tcs[f.numero]);
+    if (manual > 0 && Number(f.tc) > 0 && Math.abs(manual - Number(f.tc)) >= 0.005) avisos.push(`VPS de la ${f.numero} con T.C. ${manual} escrito a mano (la factura en Contabilium dice ${Number(f.tc)}).`);
+  }
+  const netoDe = (f) => {
+    if (!parcial) return Number(f.neto) || 0;
+    return renglonesFactura(f.items || []).reduce((s, r) => s + r.neto * (proporcion.get(r.codigo) ?? 1), 0);
   };
+  const vpsDe = (f) => netoDe(f) * tcDe(f);
+  const vpsDetalle = lista.map((f) => ({ factura: f.numero, neto: r2(netoDe(f)), tc: tcDe(f), tcFactura: Number(f.tc) || 0, manual: Number(tcs[f.numero]) > 0, vps: tcDe(f) ? r2(vpsDe(f)) : null }));
   const ciudad = String(cliente?.ciudad || '').toUpperCase() === 'SIN IDENTIFICAR' ? '' : (cliente?.ciudad || '');
   const primera = lista[0] || {};
   return {
@@ -168,6 +180,7 @@ export function remitoDesdeFacturas(facturas = [], cliente = {}, opciones = {}) 
       renglones: renglones.map((r) => ({ cantidad: r.cantidad, codigo: r.codigo, descripcion: r.descripcion })),
       cantidadTotal: r2(renglones.reduce((s, r) => s + r.cantidad, 0)),
       vps: lista.length && !sinTc.length ? r2(lista.reduce((s, f) => s + vpsDe(f), 0)) : null,
+      vpsDetalle,
       transporte: opciones.transporte || '',
       leyenda: LEYENDA,
       ...(parcial ? { parcial: true } : {}),
@@ -187,6 +200,42 @@ export function siguienteNumero(ultimo = '', punto = '0002') {
   const n = Number(m[2] ?? m[1]) + 1;
   const pv = m[2] ? m[1].padStart(4, '0') : punto;
   return `${pv}-${String(n).padStart(8, '0')}`;
+}
+
+/**
+ * 11/12 (Felipe: «que Nahuel y Juan Manuel puedan editar el número, por si hicieron uno a mano, y que después siga
+ * correlativa»). Números ya usados del talonario: el último guardado y los remitos/LP que figuran en la app.
+ * tipo 'remito': remitos [{ numero }] (mastin_remitos, también los ANULADOS: un número anulado no se vuelve a usar);
+ * tipo 'lp': docs.lps.
+ */
+export function numerosUsados(tipo = 'remito', { docs = {}, remitos = [] } = {}) {
+  const lista = tipo === 'lp' ? (docs?.lps || []).map((l) => l.numero) : (remitos || []).map((r) => r.numero);
+  return [...new Set([docs?.[tipo]?.ultimo, ...lista].map((n) => String(n || '').trim()).filter((n) => /^\d{4}-\d{8}$/.test(n)))];
+}
+
+/** Próximo número sugerido: el MAYOR usado + 1 (no solo el último guardado), nunca antes del «desde» del talonario. */
+export function proximoNumero(talonario = {}, usados = []) {
+  const desde = numeroDe(talonario.desde);
+  const pv = String(talonario.desde || talonario.ultimo || '0002').match(/^(\d{4})-/)?.[1] || '0002';
+  const propios = [talonario.ultimo, ...(usados || [])].filter((n) => String(n || '').startsWith(`${pv}-`));
+  const mayor = Math.max(0, ...propios.map(numeroDe).filter((n) => n != null));
+  const n = Math.max(mayor + 1, desde ?? 1);
+  return `${pv}-${String(n).padStart(8, '0')}`;
+}
+
+/** Aviso del número escrito: ya usado, fuera del talonario o salteado hacia atrás. '' si está bien. */
+export function avisoNumero(numero = '', { usados = [], talonario = {}, tipo = 'remito' } = {}) {
+  const n = String(numero || '').trim();
+  if (!n) return '';
+  if (!/^\d{4}-\d{8}$/.test(n)) return 'Poné el número como 0002-00001461.';
+  const que = tipo === 'lp' ? 'LP' : 'remito';
+  if ((usados || []).includes(n)) return `El ${que} ${n} ya se usó: elegí otro número.`;
+  const rango = numeroFueraDeRango(n, talonario);
+  if (rango) return rango;
+  const sugerido = proximoNumero(talonario, usados);
+  if (numeroDe(n) < numeroDe(sugerido)) return `Es anterior al último usado (sigue el ${sugerido}): usalo solo si ese número quedó sin usar.`;
+  if (numeroDe(n) > numeroDe(sugerido)) return `Saltea números (seguía el ${sugerido}). Si hicieron remitos a mano, está bien: la app sigue desde el más alto.`.replace('remitos', tipo === 'lp' ? 'LP' : 'remitos');
+  return '';
 }
 
 /**
@@ -408,6 +457,8 @@ export function marcasDeRemitos(remitos = []) {
   const facturas = new Set();
   const parciales = new Map();
   for (const r of remitos || []) {
+    // 11/12: un remito ANULADO no cuenta: su pedido / factura vuelve a quedar sin remito (el número sigue usado).
+    if (esRemitoAnulado(r)) continue;
     const texto = String(r.sistemas || '');
     const nums = [...new Set([...texto.matchAll(/0003-\d{8}/g)].map((m) => m[0]))];
     if (/Entrega parcial/i.test(texto) && nums.length === 1) {

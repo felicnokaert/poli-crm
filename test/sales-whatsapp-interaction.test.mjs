@@ -91,7 +91,7 @@ describe("Sales.jsx - interacción real", () => {
     );
     // 4/12: Ventas arranca en «Resumen»; la lista está en la pestaña «Ventas».
     fireEvent.click(screen.getByRole("tab", { name: "Mis ventas" })); fireEvent.click(screen.getByRole("button", { name: /Ventas cargadas a mano/ })); // 6/12: la lista vive plegada dentro de «Mis ventas»
-    const searchInput = screen.getByPlaceholderText("Buscar cliente…");
+    const searchInput = screen.getByPlaceholderText("Buscar cliente, CUIT o número…");
     fireEvent.change(searchInput, { target: { value: "Foam" } });
 
     assert.ok(screen.getByText("Foam Norte SRL"));

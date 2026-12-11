@@ -12,7 +12,7 @@ import { MASTIN_TABS, PRODUCCION_TABS, ACADEMY_TABS, CLIENTS_TABS, COMPRAS_TABS,
 // las trae prendidas el perfil Gerencia (todas) y el Jefe de depósito (solo Reclamos). Se ajustan en Equipo y cuentas → Perfiles.
 // 04/12 (Felipe): Ganancia se fusionó con Canales; Reclamos y Comisiones salieron de Gerencia (Comisiones → Ventas).
 export const GERENCIA_KEYS = ['gerencia.resumen', 'gerencia.ventas', 'gerencia.administracion', 'gerencia.compras-y-stock', 'gerencia.canales', 'gerencia.explorar', 'gerencia.equipo', 'gerencia.condiciones'];
-export const OPT_IN = new Set(['etiquetas.reclamos', 'etiquetas.productividad-del-equipo', 'entregas.entregas-parciales', 'etiquetas.historico', 'quoter.precios-y-condiciones', 'stock.full', 'stock.clasificar', ...GERENCIA_KEYS,
+export const OPT_IN = new Set(['etiquetas.reclamos', 'sales.ventas-0003', 'etiquetas.productividad-del-equipo', 'entregas.entregas-parciales', 'etiquetas.historico', 'quoter.precios-y-condiciones', 'stock.full', 'stock.clasificar', ...GERENCIA_KEYS,
   // 03/12 (sin candados): antes «solo Felipe» (Mapa → Prospectos, ML → Publicidad) o «solo administradores»
   // (Automatizaciones, Productos y kits, Categorías de gastos). Ocultos de fábrica: se tildan a quien le sirva.
   'map.prospectos', 'mercadolibre.dinero', 'tasks.automatizaciones', 'stock.productos-y-kits', 'gastos.categorias',
@@ -35,10 +35,12 @@ export const OPT_IN_ROLES = {
   'mercadolibre.preguntas': ['comercial'],
   // 03/12 (RADAR unificado): la venta directa la traen Gerencia y Jefe de ventas; a un comercial se le tilda.
   'radar.directa': ['gerencia', 'jefe_ventas'],
+  // 11/12: asignar el vendedor real de lo facturado por POLIOCHO 0003 (la base: puede_asignar_venta).
+  'sales.ventas-0003': ['gerencia', 'jefe_ventas', 'administrativo'],
   ...Object.fromEntries(GERENCIA_KEYS.map((key) => [key, ['gerencia']])),
 };
 // No son pestañas propias: solo permisos (se ven dentro de otra pestaña).
-export const PERMISSION_ONLY = new Set(['etiquetas.productividad-del-equipo', 'quoter.precios-y-condiciones', 'stock.se-termina-columna-y-filtro', 'compras.leer-documento-del-proveedor-ia']);
+export const PERMISSION_ONLY = new Set(['etiquetas.productividad-del-equipo', 'quoter.precios-y-condiciones', 'stock.se-termina-columna-y-filtro', 'compras.leer-documento-del-proveedor-ia', 'compras.comparar-proveedores', 'compras.buscar-proveedores-nuevos', 'compras.importacion']);
 
 // 03/12 (Felipe: «que los módulos que sumás aparezcan en Qué ve»): las pestañas salen de src/screen-tabs.mjs (la misma
 // lista que dibuja cada pantalla); test/que-ve-tabs.test.mjs controla que no quede nada afuera.

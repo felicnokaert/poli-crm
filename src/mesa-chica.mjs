@@ -5,6 +5,7 @@
 // repetir la misma propuesta cada 2 horas, la memoria por agente y lo que se le pasa a Poli.
 // REGLA DURA: los agentes SOLO proponen y escriben en sus propias tablas (agent_items, agent_memory, agent_minutes).
 // Nunca mandan mails ni WhatsApp, nunca escriben en Contabilium, Mercado Libre, Shopify ni en datos de negocio.
+import { benchmarkFields } from './mesa-benchmark.mjs';
 import { AGENT_BY_ID } from './agent-desk.mjs';
 import { INVERSIONES_REGLAS, INVERSIONES_TEMA } from './tesoreria-inversiones.mjs';
 import { CM_TEMA, MARKETING_ROLE, contentPieces, piecesText } from './mesa-contenido.mjs';
@@ -359,7 +360,7 @@ export function parseArea(text = '') {
   return {
     resumen: clip(data.resumen, 500),
     propuestas: (Array.isArray(data.propuestas) ? data.propuestas : [])
-      .map((item) => ({ titulo: clip(item?.titulo, 200), detalle: clip(item?.detalle, 900), quien: clip(item?.quien, 80), impacto: pick(item?.impacto, IMPACT, 'medio'), prioridad: pick(item?.prioridad, PRIORITY, 'media'), urgente: item?.urgente === true, metrica: parseMetric(item?.metrica), ...(item?.tema === INVERSIONES_TEMA ? { tema: INVERSIONES_TEMA } : {}), ...ideaFields(item), ...contentFields(item) }))
+      .map((item) => ({ titulo: clip(item?.titulo, 200), detalle: clip(item?.detalle, 900), quien: clip(item?.quien, 80), impacto: pick(item?.impacto, IMPACT, 'medio'), prioridad: pick(item?.prioridad, PRIORITY, 'media'), urgente: item?.urgente === true, metrica: parseMetric(item?.metrica), ...(item?.tema === INVERSIONES_TEMA ? { tema: INVERSIONES_TEMA } : {}), ...ideaFields(item), ...contentFields(item), ...benchmarkFields(item) }))
       .filter((item) => item.titulo.length > 4)
       .slice(0, PROPUESTAS_POR_VUELTA),
     pregunta: clip(typeof data.pregunta === 'string' ? data.pregunta : '', 300),
@@ -429,10 +430,10 @@ export function specialistMessages({ area, specialist, board, memory = '', alrea
 }
 
 // 05/12: `system` = cómo funciona la app en los módulos del área (src/screen-help.mjs), para contestar «cómo se usa X».
-export function areaMessages({ area, board, memory = '', already = [], ideas = [], poliQuestions = [], ficha = '', guides = '', system = '', answered = '', expertise = '' }) {
+export function areaMessages({ area, board, memory = '', already = [], ideas = [], poliQuestions = [], ficha = '', guides = '', system = '', answered = '', benchmark = '', expertise = '' }) {
   const fromSpecialists = ideas.filter((row) => row.ideas?.length).map((row) => `### ${row.name}\n${row.ideas.map((idea) => `- ${idea.titulo} — ${idea.porque} (quién: ${idea.quien || '?'}, impacto ${idea.impacto})`).join('\n')}`).join('\n\n');
   const questions = poliQuestions.map((row) => `- [${row.id}]${isFelipeQuestion(row) ? ' [FELIPE]' : ''} ${clip(row.titulo, 300)}`).join('\n');
-  return [{ role: 'user', content: `ÁREA: ${areaName(area)}\n${AREA_ROLE[area] ? `${AREA_ROLE[area]}\n` : ''}${expertise ? `\nMANUAL DEL EXPERTO (tu formación; el tablero manda):\n${clip(expertise, 4800)}\n` : ''}${ficha ? `\nLO QUE ESCRIBIÓ FELIPE DE ESTA ÁREA:\n${clip(ficha, 2000)}\n` : ''}\nTABLERO:\n${clip(board, 7000)}\n\nMEMORIA DEL ÁREA:\n${clip(memory, 2500) || '(todavía nada)'}${guides ? `\n\nGUÍAS DE LOS PROFESORES (sin revisar; manda lo de Felipe):\n${clip(guides, 1500)}` : ''}${answered ? `\n\nYA TE CONTESTARON (no volver a preguntar; usá estas respuestas):\n${clip(answered, 2500)}` : ''}\n\nYA PROPUESTO (no repetir):\n${already.slice(0, 25).map((title) => `- ${clip(title, 160)}`).join('\n') || '(nada)'}\n\nIDEAS DE TUS ESPECIALISTAS:\n${fromSpecialists || '(ninguno trajo ideas)'}\n${questions ? `\nPREGUNTAS DE POLI Y DEL CEO:\n${questions}\n` : ''}${system ? `\nCÓMO FUNCIONA LA APP EN TU ÁREA (para explicar qué hace cada pantalla; no inventes funciones que no estén acá):\n${clip(system, 1800)}\n` : ''}` }];
+  return [{ role: 'user', content: `ÁREA: ${areaName(area)}\n${AREA_ROLE[area] ? `${AREA_ROLE[area]}\n` : ''}${expertise ? `\nMANUAL DEL EXPERTO (tu formación; el tablero manda):\n${clip(expertise, 4800)}\n` : ''}${ficha ? `\nLO QUE ESCRIBIÓ FELIPE DE ESTA ÁREA:\n${clip(ficha, 2000)}\n` : ''}\nTABLERO:\n${clip(board, 7000)}\n\nMEMORIA DEL ÁREA:\n${clip(memory, 2500) || '(todavía nada)'}${guides ? `\n\nGUÍAS DE LOS PROFESORES (sin revisar; manda lo de Felipe):\n${clip(guides, 1500)}` : ''}${answered ? `\n\nYA TE CONTESTARON (no volver a preguntar; usá estas respuestas):\n${clip(answered, 2500)}` : ''}\n\nYA PROPUESTO (no repetir):\n${already.slice(0, 25).map((title) => `- ${clip(title, 160)}`).join('\n') || '(nada)'}\n\nIDEAS DE TUS ESPECIALISTAS:\n${fromSpecialists || '(ninguno trajo ideas)'}\n${questions ? `\nPREGUNTAS DE POLI Y DEL CEO:\n${questions}\n` : ''}${system ? `\nCÓMO FUNCIONA LA APP EN TU ÁREA (para explicar qué hace cada pantalla; no inventes funciones que no estén acá):\n${clip(system, 1800)}\n` : ''}${benchmark ? `\n${benchmark}\n` : ''}` }];
 }
 
 export function debateMessages({ area, others = [] }) {

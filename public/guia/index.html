@@ -98,7 +98,7 @@
     <li><a href="#cobros">Cobros</a></li>
     <li><a href="#facturacion">Facturación</a></li>
     <li><a href="#compras">Compras</a></li>
-    <li><a href="#gastos">Gastos</a></li>
+    <li><a href="#gastos">Pagos</a></li>
     <li><a href="#pdf">Editor de PDF</a></li>
     <li><a href="#rrhh">RRHH</a></li>
     <li><a href="#academia">Academia</a></li>
@@ -202,7 +202,7 @@
 </details>
 
 <details class="card" id="mostrador">
-  <summary><span class="ico">🏪</span><span>Mostrador<span class="que">Pedidos de mostrador de Resinplast (Mar del Plata)</span></span><span class="flecha">›</span></summary>
+  <summary><span class="ico">🏪</span><span>Mostrador<span class="que">Resinplast, y obras, carrozados y turnos de Imperpur (Mar del Plata)</span></span><span class="flecha">›</span></summary>
   <div class="cuerpo">
     <span class="donde">Menú → Vender → Mostrador (administradores y Ezequiel)</span>
     <ul>
@@ -210,6 +210,9 @@
       <li>Lo mandás al depósito de Mar del Plata: responden «Todo ok» o «Faltantes» desde Entregas. Si faltó algo, «Editar y reenviar».</li>
       <li>Aceptado, queda «Listo para facturar»: la factura o COT se carga a mano en Contabilium.</li>
       <li>Si pagó en efectivo, el cobro va a la caja de pesos o de dólares.</li>
+      <li>Para cambiar el precio de un producto del pedido tocá el lápiz: queda marcado «precio cambiado» con el de lista al lado.</li>
+      <li><b>Imperpur · obras y carrozados</b>: elegís el cliente (aparecen sus trabajos anteriores), el tipo y armás el presupuesto con la lista de precios. «Dar turno» lo pasa al calendario.</li>
+      <li><b>Turnos</b>: cada carrozado u obra desde que recibe la camioneta hasta que termina, en verde (en fecha), ámbar (justo) o rojo (atrasado). Producción marca cómo avanza.</li>
     </ul>
   </div>
 </details>
@@ -235,12 +238,13 @@
   <summary><span class="ico">🔎</span><span>Prospección<span class="que">Clientes nuevos y clientes para reactivar</span></span><span class="flecha">›</span></summary>
   <div class="cuerpo">
     <span class="donde">Menú → Vender → Prospección (la habilita Felipe)</span>
-    <p>Para salir a buscar ventas todos los días. Cuatro pestañas:</p>
+    <p>Para salir a buscar ventas todos los días. Dos botones:</p>
     <ul>
-      <li><b>Hoy:</b> a quién contactar, con el mensaje listo. Clientes (Momentos de sorpresa, Se pasaron de su frecuencia, Reactivar, Cotizaron y no compraron) y Prospectos (nuevos, Orden de llamada y Qué aprendimos). Anotás el resultado en un toque y lo trabajado no vuelve por 14 días.</li>
-      <li><b>Prospectos:</b> <b>Lista</b> (con WhatsApp y el primer mensaje armado), <b>Buscar con IA</b> (arma el pedido para otra IA y cargás lo que devuelve) y <b>Limpieza</b> (qué conviene descartar o priorizar).</li>
+      <li><b>Prospectos → Para trabajar:</b> elegís <b>Lo de hoy</b> (a quién contactar con el mensaje listo: momentos de sorpresa, clientes en riesgo, se pasaron de su frecuencia, reactivar, prospectos nuevos, orden de llamada y qué aprendimos) o <b>Todos los prospectos</b> con filtros (familia, estado, zona, celular o fijo, sugerencia). Anotás el resultado en un toque y lo trabajado no vuelve por 14 días.</li>
+      <li><b>Limpiar y actualizar todo:</b> primero muestra qué haría (repetidos que se juntan, los que ya son clientes, los de No contactar, celulares y fijos, la sugerencia de cada uno) y recién con <b>Aplicar</b> lo hace. Se puede deshacer. Los «para bajar» los confirmás vos.</li>
+      <li><b>No contactar:</b> en cada prospecto («No contactar nunca») o la lista de arriba. A quien pidió que no lo contacten no le vuelve a aparecer.</li>
+      <li><b>Prospectos → Buscar empresas:</b> campañas que buscan en el mapa ciudad por ciudad, con mensajes A y B y los resultados.</li>
       <li><b>Mensajes:</b> <b>Respuestas rápidas</b> (textos para WhatsApp y respuestas técnicas por producto) y <b>Bandeja de salida</b> (mails en 3 pasos para aprobar y mandar desde tu Gmail).</li>
-      <li><b>Ajustes:</b> <b>Reglas</b> (cómo se ordena la cola) y <b>No contactar</b> (a quien pidió que no lo contacten no le vuelve a aparecer).</li>
     </ul>
     <p class="muted">Nada se manda solo: la app arma el mensaje y vos lo mandás desde tu WhatsApp o tu mail.</p>
   </div>
@@ -390,18 +394,17 @@
     <p>Para administración, gerencia y quien Felipe habilite. Todo se hace dentro de la app, en tres grupos: <b>Del día</b> (subir comprobantes, cobranzas, recibos y cheques), <b>Cajas</b> y <b>Control y ajustes</b>. El <b>?</b> al lado del título explica la pestaña que tenés abierta.</p>
     <ol>
       <li><b>Hoy:</b> lo que hay que hacer, de lo más urgente a lo menos (cheques y e-cheqs que vencen, SERCOB sin aviso, comprobantes por confirmar, recibos por enviar, clientes sin mail…). Cada tarjeta lleva a su pestaña.</li>
-      <li><b>Por revisar:</b> el vendedor manda el comprobante (foto o PDF) y lo subís con «Subir comprobante»: se lee solo. Revisá fecha, cliente, banco, referencia (últimos 6 números; en cheques el número; en e-cheq «E» + número), importe, tipo y cuenta destino. Verificalo en el banco y tocá «Confirmar» (el botón dice qué confirmás: «llegó al banco», «tengo el cheque», «recibí el e-cheq» o «recibí el efectivo»). La <b>empresa</b> es la que emite el recibo y la <b>cuenta</b> es donde entró la plata (si entró por MASTIN o SERCOB, la cuenta es esa y la empresa es la del cliente). Si es una orden de pago con retenciones, la tarjeta avisa el bruto: el recibo va por lo cobrado + las retenciones.</li>
+      <li><b>Por revisar:</b> el vendedor manda el comprobante (foto o PDF) y lo subís con «Subir comprobante» (o lo arrastrás y lo soltás encima, por ejemplo desde WhatsApp Web): se lee solo. Revisá fecha, cliente, banco, referencia (últimos 6 números; en cheques el número; en e-cheq «E» + número), importe, tipo y cuenta destino. Verificalo en el banco y tocá «Confirmar» (el botón dice qué confirmás: «llegó al banco», «tengo el cheque», «recibí el e-cheq» o «recibí el efectivo»). La <b>empresa</b> es la que emite el recibo y la <b>cuenta</b> es donde entró la plata (si entró por MASTIN o SERCOB, la cuenta es esa y la empresa es la del cliente). Si es una orden de pago con retenciones, la tarjeta avisa el bruto: el recibo va por lo cobrado + las retenciones.</li>
       <li><b>Cobranzas:</b> los pagos confirmados esperando recibo. «Armar cobranza» trae las facturas abiertas del cliente en Contabilium y elige a cuáles va (las que cita el comprobante, la del mismo saldo o las que suman el importe; también podés «Preguntarle a la IA»). El recibo va por el <b>bruto</b> (lo cobrado + retenciones) y las facturas en dólares se pasan con el dólar BNA. Varios pagos del mismo cliente se pueden «Unificar en una cobranza» (un solo recibo).</li>
-      <li>Tocá <b>Copiar para Contabilium</b>, cargá la cobranza en Contabilium (la carga automática sigue apagada) y volvé a escribir el <b>número de recibo</b>: «Marcar recibo emitido».</li>
-      <li><b>Recibos emitidos:</b> subí el PDF que baja de Contabilium (y la cuenta corriente si querés) y tocá «Enviar al cliente»: ves el mail antes de mandarlo y sale desde <b>info@grupopoliplast.com.ar</b> con el PDF adjunto. Para WhatsApp, «Copiar para WhatsApp» y le pasás el texto al comercial.</li>
+      <li>Tocá <b>Copiar para Contabilium</b>, cargá la cobranza en Contabilium (la carga automática sigue apagada) y volvé a escribir el <b>número de recibo</b>: «Marcar recibo emitido». «Usar el que sigue» propone el mayor número usado en esa empresa + 1; si hiciste un recibo a mano, escribí su número y la numeración sigue desde ahí.</li>
+      <li><b>Recibos y diario:</b> todos los recibos en un lugar (antes eran tres pestañas). Cada recibo dice la <b>empresa</b> que lo hizo, el cliente, las <b>facturas que cancela</b> (tipo y número, por ejemplo FCA 0006-00011425) y cada pago con su forma, su Nº y si está en el <b>diario</b> (fila y recibo anotado). Filtrás por cliente o CUIT, número, empresa, estado y fechas. Subí el PDF que baja de Contabilium (y la cuenta corriente si querés) y tocá «Enviar al cliente»: ves el mail antes de mandarlo y sale desde <b>info@grupopoliplast.com.ar</b> con el PDF adjunto. Para WhatsApp, «Copiar para WhatsApp». «Editar número» corrige el número y avisa si choca con otro. Abajo, plegados, el <b>historial de cobros</b> con el puntaje de cada cliente y el <b>diario contra la app</b> por fechas.</li>
       <li><b>Cheques:</b> en toda la app el cheque electrónico dice <b>«E-cheq N° …»</b> y el de papel <b>«Cheque N° …»</b> (también en el texto para Contabilium, el de WhatsApp y el CSV); el filtro «Solo cheques / Solo e-cheqs» los separa. Al confirmar un cheque o e-cheq en «Por revisar» queda <b>en cartera</b>. Están los que están en cartera, depositados, endosados (a quién), acreditados o rechazados. Avisa los vencidos y los que vencen en 3 días. Al acreditar en un banco, la plata entra a esa caja. Si un cheque se rechaza, el cobro sigue confirmado: avisá al cliente y consultá con el contador si va una nota de débito.</li>
-      <li><b>Cajas, Salidas y Cierre:</b> cajas de efectivo (mostrador de Villa Domínico y de Resinplast Mar del Plata), dólares y bancos con su saldo; movimientos, pases entre cajas, pagos a proveedores, sueldos y gastos, y el cierre del día: contás la plata y la app la compara con el sistema.</li>
-      <li><b>MASTIN y SERCOB:</b> MASTIN arma la orden de pago con los comprobantes que entraron a sus cuentas. SERCOB muestra las COT que tiene y cuánto trajo de efectivo: «Anotar pago de SERCOB» lo reparte entre los pendientes.</li>
+      <li><b>Cajas, Salidas y Cierre:</b> cajas de efectivo (mostrador de Villa Domínico y de Resinplast Mar del Plata), dólares y bancos con su saldo (las de efectivo en una tarjeta con pesos y dólares adentro, nunca sumados, y arriba la suma de todas tus cajas); movimientos, <b>movimientos internos</b> (de una caja a otra), pagos a proveedores, sueldos y gastos, y el cierre del día: contás la plata y la app la compara con el sistema.</li>
+      <li><b>MASTIN y SERCOB:</b> MASTIN arma la orden de pago con los comprobantes que entraron a sus cuentas; cada cobro dice si está en el diario. SERCOB muestra las COT que tiene y cuánto trajo de efectivo: «Anotar pago de SERCOB» lo reparte entre los pendientes.</li>
       <li><b>Diferencia de cambio:</b> para cheques y e-cheqs que se cobran días después. Según el criterio del cliente (dólar del día que se acredita, el de la factura o no ajustar) dice si va nota de débito, de crédito o nada; las diferencias chicas (hasta USD 3) se perdonan. La nota se hace en Contabilium.</li>
-      <li><b>Resumen, Conciliación y Cruce con el diario:</b> totales por empresa y forma de pago; subir el extracto del banco (Excel o CSV) y ver qué falta de cada lado; subir una copia del DIARIO y ver qué no está en la app (el diario real no se toca).</li>
-      <li><b>Enlaces de carga:</b> creás un enlace para un cliente o vendedor y se lo mandás: abre una página de la app (sin usuario) para subir la foto o el PDF del pago, que entra a «Por revisar». Desactivarlo corta el acceso al instante.</li>
-      <li><b>Entrenamiento y «¿Falta algo?»:</b> al pie de cada pestaña está «¿Falta algo?» para escribir qué falta o qué mejorar; «Entrenamiento» (solo administradores) muestra eso y qué datos corrige la gente sobre lo que la app leyó.</li>
-      <li><b>Diagnóstico:</b> consulta Contabilium en vivo por un cliente y marca qué comprobantes faltan en la copia de Cobros (sirve cuando «no aparece una factura»).</li>
+      <li><b>Resumen y Conciliación:</b> totales por empresa y forma de pago; subir el extracto del banco (Excel o CSV) y ver qué falta de cada lado.</li>
+      <li><b>Entrenamiento y «¿Falta algo?»:</b> al pie de cada pestaña está «¿Falta algo?» para escribir qué falta o qué mejorar; «Entrenamiento» (solo Felipe) muestra eso y qué datos corrige la gente sobre lo que la app leyó.</li>
+      <li><b>Diagnóstico</b> (solo Felipe)<b>:</b> consulta Contabilium en vivo por un cliente y marca qué comprobantes faltan en la copia de Cobros (sirve cuando «no aparece una factura»).</li>
       <li><b>Cuentas:</b> las cuentas bancarias de cada empresa, con filtro por empresa y por banco (cada banco tiene su color). Los clientes y los que no tienen mail o teléfono se ven en Vender → Clientes.</li>
     </ol>
     <p class="muted">Las reglas de diferencia de cambio y de notas de débito o crédito son un borrador para validar con el contador.</p>
@@ -427,18 +430,19 @@
   <div class="cuerpo">
     <span class="donde">Menú → Administración → Compras</span>
     <ul>
-      <li><b>Órdenes:</b> lo que estamos por recibir; «Subir comprobante de compra» (factura, ticket o remito, foto o archivo: lo lee la IA) y «Recibir mercadería». «Practicar» crea una orden de prueba.</li>
-      <li><b>Proveedores:</b> ranking y ficha con «¿Nos conviene?», plazos reales y condiciones.</li>
-      <li><b>Comparar:</b> los proveedores de un producto lado a lado. <b>Buscar nuevos:</b> fabricantes y distribuidores en el mapa.</li>
+      <li><b>Órdenes de compra:</b> lo que pedimos, con los estados de Contabilium (Pendiente, Aceptado, Pagado, Conciliado), filtros por empresa y local o importación, y sus archivos (OC, factura, remito: se suben o se arrastran). Adentro, <b>Recepción (provisoria)</b>: lo que llegó, producto por producto, desde el celular. «Practicar» crea una orden de prueba.</li>
+      <li><b>Compras (comprobantes):</b> lo que factura el proveedor, de las 4 empresas, con stock o sin stock. «Subir comprobante de compra» (foto, PDF o arrastrado): la IA lo compara con la orden, pasa los precios de pesos a dólares con el tipo de cambio y aprende los códigos del proveedor.</li>
+      <li><b>Proveedores:</b> todos (también los de Contabilium, por empresa), con puntaje, ranking y ficha. Adentro, <b>Comparar precios</b> y <b>Buscar nuevos</b>.</li>
+      <li><b>Qué comprar:</b> qué pedir y cuánto; adentro, <b>Importación</b>.</li>
     </ul>
   </div>
 </details>
 
 <details class="card" id="gastos">
-  <summary><span class="ico">🧾</span><span>Gastos<span class="que">Cada gasto con su ticket o factura</span></span><span class="flecha">›</span></summary>
+  <summary><span class="ico">🧾</span><span>Pagos<span class="que">Gastos y pagos a proveedores</span></span><span class="flecha">›</span></summary>
   <div class="cuerpo">
-    <span class="donde">Menú → Administración → Gastos</span>
-    <p>Para administración, gerencia y los administradores. Sirve para pasar de la ganancia bruta a la neta.</p>
+    <span class="donde">Menú → Administración → Pagos</span>
+    <p>Antes se llamaba «Gastos». Además de los gastos, en <b>Pagos a proveedores</b> se carga cada pago (orden de pago) con su caja, cheque y comprobante, y las órdenes de compra que cancela quedan «Pagado». Para administración, gerencia y los administradores. Sirve para pasar de la ganancia bruta a la neta.</p>
     <ul>
       <li><b>Cargar gasto:</b> subí la foto o el PDF del ticket o factura; la IA completa fecha, proveedor, CUIT, total e IVA. Revisalos, elegí categoría, empresa, depósito y medio de pago, y guardá.</li>
       <li>Sin ticket se puede cargar igual, pero queda marcado en rojo «Sin comprobante».</li>

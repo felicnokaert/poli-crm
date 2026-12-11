@@ -35,7 +35,23 @@
       .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'No se pudo leer la respuesta.' }; }); });
   }
 
+  // 11/12: remito ANULADO por Poliplast: se muestra con la leyenda grande y sin botones (no se despacha).
+  function tarjetaAnulada(p) {
+    var datos = [];
+    if (p.localidad) datos.push(el('span', {}, ['Iba a: ', el('b', { text: p.localidad })]));
+    if (p.pdf) datos.push(el('span', {}, [datos.length ? ' · ' : '', el('a', { class: 'pdf', href: p.pdf, target: '_blank', rel: 'noopener noreferrer', text: 'Ver remito anulado' })]));
+    var a = p.anulado || {};
+    return el('li', { class: 'remito remito-anulado' }, [
+      el('h2', {}, [el('span', { text: p.cliente || 'Sin cliente' }), el('small', { text: 'Remito ' + (p.numero || 's/n') + (p.fecha ? ' · ' + fechaAR(p.fecha) : '') })]),
+      el('p', { class: 'sello-anulado', text: 'ANULADO' }),
+      el('p', { class: 'datos', text: 'Poliplast anuló este remito' + (a.at ? ' el ' + fechaAR(a.at) : '') + (a.motivo ? ': ' + a.motivo : '') + '. No lo despachen con este número.' }),
+      datos.length ? el('p', { class: 'datos' }, datos) : null,
+      p.sistemas ? el('p', { class: 'sistemas', text: p.sistemas }) : null,
+    ]);
+  }
+
   function tarjeta(p) {
+    if (p.estado === 'anulado') return tarjetaAnulada(p);
     var elegido = p.estado === 'pendiente' ? '' : p.estado;
     var fecha = el('input', { type: 'date', min: hoy(), 'aria-label': 'Día en que sale' });
     fecha.value = p.estado === 'sale' ? (p.fecha_estimada || '') : '';

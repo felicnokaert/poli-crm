@@ -1,8 +1,9 @@
 import { X } from "lucide-react";
 import { useDialogFocus } from "./use-dialog-focus.js";
 import { isPreviewSite } from "./demo-mode.mjs";
-import { guiaAnchorFor, screenHelp, tabKeyFor } from "./screen-help.mjs";
+import { guiaAnchorFor, helpModuleFor, screenHelp, tabKeyFor } from "./screen-help.mjs";
 import { guideHref } from "./quick-tour.mjs";
+import { selectedTabTexts } from "./screen-help-alias.mjs";
 
 // «Qué es esto» (05/12, Felipe: «que los que lo usen sepan explicar qué hace cada cosa»). Se abre con el «?» al lado del
 // título de cada pantalla (AppTopbar). Muestra la pestaña que está abierta (si se reconoce) y la pantalla: qué es, para
@@ -10,11 +11,14 @@ import { guideHref } from "./quick-tour.mjs";
 
 /** La pestaña abierta: el último botón de pestaña seleccionado dentro de la pantalla que coincide con una explicación. */
 export function currentTabKey(module, root = typeof document !== "undefined" ? document.getElementById("contenido") : null) {
-  if (!root) return null;
-  const selected = [...root.querySelectorAll('[role="tab"][aria-selected="true"]')];
+  return tabKeyFromTexts(module, selectedTabTexts(root));
+}
+
+/** Igual que currentTabKey, con los textos ya leídos (la barra los lee al tocar el «?» y la ayuda se baja después). */
+export function tabKeyFromTexts(module, texts = []) {
   let found = null;
-  for (const element of selected) {
-    const key = tabKeyFor(module, element.textContent || "");
+  for (const text of texts) {
+    const key = tabKeyFor(module, text || "");
     if (key) found = key;
   }
   return found;
@@ -35,9 +39,9 @@ function HelpBlock({ entry, headingId, title }) {
   );
 }
 
-export function ScreenHelp({ view, tabKey = null, onClose }) {
+export function ScreenHelp({ view, tabKey = null, tabTexts = null, onClose }) {
   const ref = useDialogFocus(true, onClose);
-  const help = screenHelp(view, tabKey);
+  const help = screenHelp(view, tabKey ?? (tabTexts ? tabKeyFromTexts(helpModuleFor(view), tabTexts) : null));
   const guia = guideHref(help ? guiaAnchorFor(help.module) : "", { preview: isPreviewSite() });
   const askPoli = () => {
     const what = help ? `${help.name}${help.tab ? ` → ${help.tab.name}` : ""}` : "esta pantalla";

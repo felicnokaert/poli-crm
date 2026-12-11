@@ -3,6 +3,7 @@
 // «Pagada» en Compras con fecha y referencia). Lógica en src/supplier-payments.mjs; base en src/supplier-payments-data.js.
 import { useMemo, useState } from "react";
 import { Paperclip } from "lucide-react";
+import FileDrop from "./FileDrop.jsx";
 import { arToday } from "./cobros-logic.mjs";
 import { Aviso, dia, plata, useLoad } from "./CobrosParts.jsx";
 import { FORMAS_PAGO_PROVEEDOR, chequesPorCobrar, esChequePropio, fechaDeCaja, formaNombre, ordenesParaPagar, proveedoresConDeuda, totalPorCobrar } from "./supplier-payments.mjs";
@@ -10,14 +11,14 @@ import { MIGRACION, adjuntarComprobante, anularPagoProveedor, linkComprobante, l
 
 const VACIO = { proveedor: "", fecha: "", cajaId: "", forma: "transferencia", importe: "", retenciones: "", cheque_nro: "", cheque_banco: "", cheque_fecha_cobro: "", referencia: "", detalle: "", ordenes: [] };
 
-export default function CobrosPagosProveedor({ db, client, user, cajas = [], mes, onSaved }) {
+export default function CobrosPagosProveedor({ db, client, user, cajas = [], mes, onSaved, startOpen = false }) {
   const hoy = arToday();
   const [f, setF] = useState(() => ({ ...VACIO, fecha: hoy }));
   const [file, setFile] = useState(null);
   const [fileKey, setFileKey] = useState(0);
   const [aviso, setAviso] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [abierto, setAbierto] = useState(false);
+  const [abierto, setAbierto] = useState(startOpen);
   const datos = useLoad(async () => {
     const [lista, ordenes] = await Promise.all([listarPagosProveedor(db, mes, hoy), listarOrdenesSinPagar(client)]);
     const ids = [...new Set([...lista.pagos, ...lista.pendientes].flatMap((pago) => pago.ordenes || []))];
@@ -96,7 +97,10 @@ export default function CobrosPagosProveedor({ db, client, user, cajas = [], mes
             {cheque && <label>Fecha de cobro<input type="date" value={f.cheque_fecha_cobro} min={f.fecha} onChange={set("cheque_fecha_cobro")} /></label>}
             <label>Factura o referencia<input value={f.referencia} onChange={set("referencia")} placeholder="Ej.: FA 0003-00001234" /></label>
             <label className="recibos-ancho">Detalle<input value={f.detalle} onChange={set("detalle")} /></label>
-            <label className="recibos-ancho">Comprobante (transferencia o foto del cheque)<input key={fileKey} type="file" accept="application/pdf,image/*" onChange={(e) => setFile(e.target.files?.[0] || null)} /></label>
+            <FileDrop className="recibos-ancho" onFiles={(files) => { setFile(files[0]); setFileKey((n) => n + 1); }}>
+              <label>Comprobante (transferencia o foto del cheque) <span className="muted small recibos-soltar-tip">— también podés arrastrarlo</span><input key={fileKey} type="file" accept="application/pdf,image/*" onChange={(e) => setFile(e.target.files?.[0] || null)} /></label>
+              {file && <span className="small">Adjunto: <b>{file.name}</b></span>}
+            </FileDrop>
           </div>
           <fieldset className="pago-prov-ordenes">
             <legend className="small">Órdenes de compra que cancela</legend>

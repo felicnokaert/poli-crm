@@ -4,7 +4,7 @@ import { AlertTriangle, Sparkles } from "lucide-react";
 import { adminFetch } from "./admin-api.mjs";
 import { leido } from "./recibos-bandeja.mjs";
 import { agruparCobranzas, ajustePorDefecto, resumenCobro, armarBorrador, arToday, parseMonto, primeroElegidas, puedeUnificar, sugerirFacturas, textoContabilium } from "./cobros-logic.mjs";
-import { borrarCobros, datosCobranza, deshacerCobranza, guardarCriterio, marcarReciboEmitido, pagosParaCobranza, unificarPagos, volverARevisar } from "./cobros-data.mjs";
+import { borrarCobros, datosCobranza, deshacerCobranza, guardarCriterio, marcarReciboEmitido, pagosParaCobranza, siguienteNumeroRecibo, unificarPagos, volverARevisar } from "./cobros-data.mjs";
 import { Aviso, Copiar, SinBase, ars, dia, plata, useCobros, useLoad, usd } from "./CobrosParts.jsx";
 
 // Cobros → Cobranzas (03/12): de los pagos ya confirmados (llegaron al banco) se arma la cobranza para Contabilium.
@@ -36,6 +36,13 @@ function Armar({ db, grupo, user, onDone }) {
   const [motivo, setMotivo] = useState("");
   const [ia, setIa] = useState({ loading: false, texto: "" });
   const [nro, setNro] = useState("");
+  // 11/12: el número que sigue en esa empresa (el mayor usado + 1) como sugerencia; se puede cambiar (recibo hecho a mano).
+  const [sugerido, setSugerido] = useState("");
+  useEffect(() => {
+    let alive = true;
+    if (primero.unidad_id) siguienteNumeroRecibo(db, primero.unidad_id).then((n) => { if (alive && n) setSugerido(n); }).catch(() => {});
+    return () => { alive = false; };
+  }, [db, primero.unidad_id]);
   const [aviso, setAviso] = useState(null);
   const [busy, setBusy] = useState(false);
   // 09/12: «Ajuste por tipo de cambio (3 %)» se tilda o no por recibo. null = todavía no lo tocaron (vale el por defecto).
@@ -131,7 +138,7 @@ function Armar({ db, grupo, user, onDone }) {
     try {
       const response = await adminFetch({ action: "recibos", op: "cargar-contabilium", emitir: true, aunqueHayaOtro, pagoIds: pagos.map((p) => p.id), facturaIds: facturasOrden.filter((f) => (elegidas || []).includes(f.id)).map((f) => f.id), tc: tcNum || null });
       const body = await response.json().catch(() => ({}));
-      if (body.emitido) { onDone(`Recibo ${body.numero} emitido en Contabilium. Lo ves en «Recibos emitidos» para bajar el PDF y mandarlo.`); return; }
+      if (body.emitido) { onDone(`Recibo ${body.numero} emitido en Contabilium. Lo ves en «Recibos y diario» para bajar el PDF y mandarlo.`); return; }
       if (body.mismoDia && window.confirm(`${body.motivo} Tocá Aceptar para emitir igual.`)) { setSim((cur) => ({ ...cur, loading: false })); await emitirReal(true); return; }
       setSim((cur) => ({ loading: false, res: { ...cur.res, error: body.motivo || body.error || `el servidor respondió ${response.status}`, enDuda: body.enDuda || null } }));
     } catch (error) { setSim((cur) => ({ loading: false, res: { ...cur.res, error: String(error?.message || error) } })); }
@@ -147,9 +154,10 @@ function Armar({ db, grupo, user, onDone }) {
     setBusy(true); setAviso(null);
     try {
       const aj = borrador?.ajuste?.corresponde ? { aplicado: !!borrador.ajuste.aplicar, tipo: borrador.ajuste.tipo, importe: Math.abs(borrador.ajuste.ajuste), pct: Math.round(borrador.ajuste.pct * 100) / 100 } : null;
-      const r = await marcarReciboEmitido(db, { pagos, cobranzaId: grupo.cobranzaId, nro, importe: borrador?.totales.totalCobranza || bruto, tipoCambio: borrador?.tipoCambio || null, ajusteTc: aj, user });
+      const facturasElegidas = facturasOrden.filter((f) => (elegidas || []).includes(f.id));
+      const r = await marcarReciboEmitido(db, { pagos, cobranzaId: grupo.cobranzaId, nro, importe: borrador?.totales.totalCobranza || bruto, tipoCambio: borrador?.tipoCambio || null, ajusteTc: aj, facturas: facturasElegidas, user });
       if (!r.ok) setAviso({ texto: r.aviso, error: true });
-      else onDone(r.completado ? `${r.aviso} Lo ves en «Recibos emitidos».` : `Recibo ${nro} registrado. Lo ves en «Recibos emitidos» para subir el PDF y mandarlo.`);
+      else onDone(r.completado ? `${r.aviso} Lo ves en «Recibos y diario».` : `Recibo ${nro} registrado. Lo ves en «Recibos y diario» para subir el PDF y mandarlo.`);
     } catch (error) {
       setAviso({ texto: `No se pudo guardar: ${error?.message || error}`, error: true });
     } finally { setBusy(false); }
@@ -234,9 +242,11 @@ function Armar({ db, grupo, user, onDone }) {
         <div className="cobros-emitido">
           <label className="recibos-label" htmlFor={`nro-${grupo.key}`}>Ya lo cargué en Contabilium: número de recibo</label>
           <div className="recibos-botones">
-            <input id={`nro-${grupo.key}`} value={nro} onChange={(e) => setNro(e.target.value)} placeholder="Ej. 0006-00001234" />
+            <input id={`nro-${grupo.key}`} value={nro} onChange={(e) => setNro(e.target.value)} placeholder={sugerido ? `Ej. ${sugerido}` : "Ej. 0006-00001234"} />
+            {sugerido && !nro && <button type="button" className="secondary" onClick={() => setNro(sugerido)}>Usar el que sigue: {sugerido}</button>}
             <button type="button" className="primary" disabled={busy || !nro.trim()} onClick={emitido}>{busy ? "Guardando…" : "Marcar recibo emitido"}</button>
           </div>
+          <p className="small muted">Si hiciste un recibo a mano, escribí su número: el próximo sigue desde el mayor usado en esta empresa.</p>
         </div>
       </>}
       <Aviso aviso={aviso} />
@@ -294,7 +304,7 @@ export default function CobrosCobranzas({ client, irA }) {
   };
   return (
     <div className="recibos-bandeja">
-      <p className="muted small">Pagos ya confirmados que falta pasar a Contabilium. Elegí las facturas, copiá el borrador, cargalo en Contabilium y marcá el recibo con su número. Si algo está mal, «Editar» lo devuelve a «Por revisar» y «Borrar» lo descarta (se puede recuperar). Lo que ya tiene recibo se anula en «Recibos emitidos». {terceros ? `${terceros === 1 ? "1 pago entró" : `${terceros} pagos entraron`} por SERCOB o quedó con empresa MASTIN/SERCOB: está${terceros === 1 ? "" : "n"} en «MASTIN y SERCOB» (no lleva${terceros === 1 ? "" : "n"} recibo nuestro).` : ""}</p>
+      <p className="muted small">Pagos ya confirmados que falta pasar a Contabilium. Elegí las facturas, copiá el borrador, cargalo en Contabilium y marcá el recibo con su número. Si algo está mal, «Editar» lo devuelve a «Por revisar» y «Borrar» lo descarta (se puede recuperar). Lo que ya tiene recibo se anula en «Recibos y diario». {terceros ? `${terceros === 1 ? "1 pago entró" : `${terceros} pagos entraron`} por SERCOB o quedó con empresa MASTIN/SERCOB: está${terceros === 1 ? "" : "n"} en «MASTIN y SERCOB» (no lleva${terceros === 1 ? "" : "n"} recibo nuestro).` : ""}</p>
       <Aviso aviso={aviso} />
       {marcados.length > 0 && <div className="recibos-botones cobros-barra">
         <span className="small">{marcados.length} elegidos</span>

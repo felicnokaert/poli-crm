@@ -54,6 +54,51 @@ export function invoiceFlags(order = {}, events = []) {
   return flags;
 }
 
+// 11/12 (Felipe y Diego): las 4 empresas del grupo que compran. `company` de la orden es texto libre: companyOf lo pasa
+// a la clave de Contabilium (POLIPLAST = Poliuretano y Plástico Proyectado SRL; COMARG = Foam Factory Latam;
+// FOAMFACTORY = David Alejandro Benosilio; POLIOCHO).
+export const COMPANIES = [['POLIPLAST', 'Poliplast'], ['POLIOCHO', 'Poliocho'], ['FOAMFACTORY', 'Foam Factory (Benosilio)'], ['COMARG', 'Comarg (Foam Factory Latam)']];
+export const companyLabel = (id) => COMPANIES.find(([key]) => key === id)?.[1] || id || '';
+export function companyOf(text = '') {
+  const value = String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+  if (!value) return '';
+  if (/\bPOLIOCHO\b|\bP8\b|POLI OCHO/.test(value)) return 'POLIOCHO';
+  if (/COMARG|FOAM FACTORY LATAM|FOAMFACTORY LATAM/.test(value)) return 'COMARG';
+  if (/FOAM ?FACTORY|BENOSILIO/.test(value)) return 'FOAMFACTORY';
+  if (/POLIPLAST|POLIURETANO Y PLASTICO/.test(value)) return 'POLIPLAST';
+  return '';
+}
+
+// 11/12 (Felipe y Diego: «los estados de la orden iguales a Contabilium, para que coincida todo y más adelante se pueda
+// emitir y aceptar por API»): Pendiente → Aceptado → Pagado → Conciliado. Sale de lo que ya se guarda (sin migración):
+// Aceptado = el proveedor confirmó (evento 'aceptada') o ya está en camino/recibida; Pagado = marcada pagada;
+// Conciliado = la factura del proveedor se comparó y coincidió (o sus diferencias se resolvieron).
+// La llegada de la mercadería (en camino, recibida en parte, recibida) sigue aparte: no es un estado de Contabilium.
+export const CTB_STATES = [['pendiente', 'Pendiente'], ['aceptado', 'Aceptado'], ['pagado', 'Pagado'], ['conciliado', 'Conciliado']];
+export function contabiliumState(order = {}, events = []) {
+  if (order.status === 'cancelada') return { id: 'anulada', label: 'Anulada', step: -1 };
+  if (order.status === 'borrador') return { id: 'borrador', label: 'Borrador (sin enviar)', step: -1 };
+  const mine = events.filter((row) => row.order_id === order.id || row.order_id == null).sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+  const lastInvoice = mine.find((row) => row.kind === 'factura');
+  const resolved = lastInvoice && mine.some((row) => row.kind === 'factura-resuelta' && String(row.at || '') >= String(lastInvoice.at || ''));
+  const reconciled = Boolean(lastInvoice && (lastInvoice.detail?.coincide || resolved));
+  const accepted = mine.some((row) => row.kind === 'aceptada') || ['en_camino', 'recibida_parcial', 'recibida'].includes(order.status);
+  const id = reconciled ? 'conciliado' : order.paid ? 'pagado' : accepted ? 'aceptado' : 'pendiente';
+  const step = CTB_STATES.findIndex(([key]) => key === id);
+  return { id, label: CTB_STATES[step][1], step, accepted, paid: Boolean(order.paid), reconciled };
+}
+
+/**
+ * 11/12 (Felipe y Diego: «importadas y locales van en el mismo circuito; solo se detecta o filtra cuál es cuál»):
+ * es importación si tiene gastos de importación cargados o si el origen, el transporte o las notas lo dicen.
+ */
+export function isImportOrder(order = {}) {
+  const imp = order.taxes?.importacion;
+  if (imp && (imp.activo || (imp.conceptos || []).length)) return true;
+  const text = `${order.origin || ''} ${order.carrier || ''} ${order.tracking || ''} ${order.notes || ''}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return /\b(importacion|importado|import|china|exterior|fob|cif|contenedor|container|despachante|aduana|maritimo|shanghai|ningbo|shenzhen|guangzhou|usa|brasil|alibaba)\b/.test(text);
+}
+
 export function orderProgress(items = []) {
   const ordered = items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
   const received = items.reduce((sum, item) => sum + Math.min(Number(item.received_qty) || 0, Number(item.quantity) || 0), 0);
@@ -134,7 +179,7 @@ export function practiceEta(now = Date.now()) {
 export const PRACTICE_STEPS = [
   'Tocá «Practicar» y abrí la orden PRUEBA.',
   'Cambiá cantidades, poné «Llega aprox.» y guardá.',
-  'Marcala «Pagada».',
+  'Si querés probar el pago, cargalo en Administración → Pagos → Pagos a proveedores (la orden queda «Pagado»).',
   'Probá «Subir comprobante de compra» con una factura que tengas a mano.',
   '«Recibir mercadería»: poné lo que llegó (probá una parte).',
   'Al terminar, «Borrar orden de práctica».',

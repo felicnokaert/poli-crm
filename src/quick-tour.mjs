@@ -59,7 +59,7 @@ export const TOURS = {
     { id: 'hola', module: '', target: nav('dashboard'), icon: 'hola', title: 'Tu app de administración', text: 'En Inicio ves lo pendiente; a la izquierda, Administración.', guide: 'inicio' },
     { id: 'saldos', module: 'facturacion', target: nav('facturacion'), icon: 'facturacion', title: 'Facturación y Saldos', text: 'En Saldos, tocá un cliente para ver el desglose de lo que debe.', guide: '', go: 'facturacion', action: 'Ir a Facturación' },
     { id: 'cobros', module: 'recibos', target: nav('recibos'), icon: 'cobros', title: 'Cobros', text: 'Pagos que llegaron, cheques, cajas y recibos.', guide: '', go: 'recibos', action: 'Ir a Cobros' },
-    { id: 'gastos', module: 'gastos', target: nav('gastos'), icon: 'gastos', title: 'Gastos', text: 'Cargá cada gasto con la foto del ticket o la factura.', guide: 'gastos', go: 'gastos', action: 'Ir a Gastos' },
+    { id: 'gastos', module: 'gastos', target: nav('gastos'), icon: 'gastos', title: 'Pagos', text: 'Cargá cada gasto con la foto del ticket o la factura, y los pagos a proveedores.', guide: 'gastos', go: 'gastos', action: 'Ir a Pagos' },
     { id: 'parciales', module: 'entregas', child: 'Entregas parciales', target: nav('entregas'), icon: 'entregas', title: 'Entregas parciales', text: 'En Entregas → Entregas parciales, lo que salió en partes y lo que falta.', guide: 'entregas', go: 'entregas', action: 'Ir a Entregas' },
     { id: 'compras', module: 'compras', target: nav('compras'), icon: 'compras', title: 'Compras', text: 'Órdenes de compra y comparar contra la factura del proveedor.', guide: '', go: 'compras', action: 'Ir a Compras' },
     HELP,

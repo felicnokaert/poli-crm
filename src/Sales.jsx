@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { monthLabel } from "./human-format.mjs";
 import { AlertTriangle, CalendarCheck, CheckCircle2, Download, FileUp, Pencil, Plus, ReceiptText, Target, Trash2, X } from 'lucide-react';
 import CommissionFloorPanel from './CommissionFloorPanel.jsx';
-import { COMISIONES_VISIBLES } from './comisiones-flag.mjs';
+import { COMISIONES_VISIBLES, COMISION_ESTIMADA_VISIBLE } from './comisiones-flag.mjs';
 import { blankSale, computeGoalProgress, duplicateSale, GOAL_METRICS, netAmountInArs, normalizedSale, pointOfSaleMapFrom, quarterKey, saleCommission, salesToCsv, unitByCuitFrom, unitsMapFrom, commissionFloorMonths, saleCommissionWithFloor, freezeClosedMonths, netAmountInUsd, normalizeCommissionFloor } from './sales-model.mjs';
 import { FAMILIES } from './families.mjs';
 import { useConfirm } from './ConfirmDialog';
@@ -10,6 +10,10 @@ import { SalesSummary } from './SalesSummary.jsx';
 import PriceMemory from './PriceMemory';
 import { SALES_TABS, visibleTabs } from './screen-tabs.mjs';
 import { Pager, usePaged } from './Pager.jsx';
+import SaleDetail, { LinkChip } from './SaleDetail.jsx';
+import { useSaleLinks } from './sale-link-data.js';
+import { LINK_STATES, linkCounts, saleDocKey, saleDocLabel } from './sale-link.mjs';
+import { loadSellerNames } from './gerencia-data.js';
 
 const money = (value) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 2 }).format(value || 0);
 const moneyUsd = (value) => 'US' + new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 2 }).format(value || 0);
@@ -38,7 +42,9 @@ function draftFromParsedInvoice(parsed, fileName, units) {
       date: parsed.date || blankSale().date,
       pointOfSale: parsed.pointOfSale,
       documentNumber: parsed.documentNumber,
+      documentKey: parsed.documentKey || '',
       customer: parsed.customer,
+      customerCuit: parsed.customerCuit || '',
       netAmount: parsed.netAmount,
       currency: parsed.currency,
       exchangeRate: parsed.currency === 'USD' ? (parsed.exchangeRate || '') : '',
@@ -216,7 +222,7 @@ function GoalsPanel({ goals, sales, businessUnits, currentMonth, currentQuarter,
   );
 }
 
-function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onChangeCommissionFloor, onSaveGoal, onDeleteGoal, onSaveBusinessUnit, onDeleteBusinessUnit, onSave, onSaveMany, onDelete, onDeleteMany , settingsExtra = null, allowsTab = null, deudores = null, misVentas = null, embudo = null}) {
+function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onChangeCommissionFloor, onSaveGoal, onDeleteGoal, onSaveBusinessUnit, onDeleteBusinessUnit, onSave, onSaveMany, onDelete, onDeleteMany , settingsExtra = null, allowsTab = null, deudores = null, misVentas = null, embudo = null, ventas0003 = null, supabase = null, appClients = null, onOpenClient = null}) {
   const currentMonth = new Date().toISOString().slice(0, 7);
   const units = unitsMapFrom(businessUnits);
   const unitNames = Object.keys(units);
@@ -226,6 +232,18 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
   const currentQuarter = quarterKey(currentMonth + '-01');
   const [quarter, setQuarter] = useState(currentQuarter);
   const [search, setSearch] = useState('');
+  // 11/12 (Felipe): cada venta cargada a mano se vincula sola con su comprobante de Contabilium (número + fecha, o se
+  // sugiere por cliente, fecha e importe). Filtro por estado del vínculo y ficha de la venta al tocarla.
+  const [linkFilter, setLinkFilter] = useState('todas');
+  const [detail, setDetail] = useState(null);
+  const [sellerNames, setSellerNames] = useState({});
+  const { links, loading: linksLoading } = useSaleLinks(supabase, items);
+  useEffect(() => {
+    if (!supabase) return undefined;
+    let alive = true;
+    (async () => { const info = await loadSellerNames(supabase); if (alive) setSellerNames(info?.names || {}); })();
+    return () => { alive = false; };
+  }, [supabase]);
   const [selectedIds, setSelectedIds] = useState([]);
   const [editing, setEditing] = useState(null);
   const [bulkDrafts, setBulkDrafts] = useState([]);
@@ -245,10 +263,20 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
     return items.filter((item) =>
       (periodMode === 'all' || (periodMode === 'month' ? (!month || monthKey(item.date) === month) : quarterKey(item.date) === quarter)) &&
       (unit === 'Todas' || item.unit === unit) &&
-      (!normalizedSearch || (item.customer || '').toLocaleLowerCase('es-AR').includes(normalizedSearch))
+      (!normalizedSearch || `${item.customer || ''} ${saleDocKey(item)} ${item.documentNumber || ''} ${item.customerCuit || ''}`.toLocaleLowerCase('es-AR').includes(normalizedSearch))
     ).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
   }, [items, month, unit, periodMode, quarter, search]);
-  const manualPaged = usePaged(filtered, 25, [periodMode, month, quarter, unit, search].join('|'));
+  const linkCount = useMemo(() => linkCounts(filtered, links), [filtered, links]);
+  const listed = useMemo(() => (linkFilter === 'todas' || !links ? filtered : filtered.filter((item) => links.get(item.id)?.state === linkFilter)), [filtered, links, linkFilter]);
+  const manualPaged = usePaged(listed, 25, [periodMode, month, quarter, unit, search, linkFilter].join('|'));
+  const openDetail = (item) => { const link = links?.get(item.id); setDetail({ kind: 'manual', sale: item, comp: link?.comp || null, state: link?.state || '', candidates: link?.candidates || [] }); };
+  // Al guardar desde la ficha (confirmar / desvincular) se vuelve a abrir con el vínculo nuevo cuando llegue.
+  useEffect(() => {
+    if (!detail?.sale || !links) return;
+    const fresh = items.find((item) => item.id === detail.sale.id);
+    const link = links.get(detail.sale.id);
+    if (fresh && link && (fresh !== detail.sale || link.state !== detail.state || link.comp !== detail.comp)) setDetail({ kind: 'manual', sale: fresh, comp: link.comp || null, state: link.state, candidates: link.candidates || [] });
+  }, [items, links]); // eslint-disable-line react-hooks/exhaustive-deps
   const net = filtered.reduce((sum, item) => sum + netAmountInArs(item), 0);
   const floorMonths = useMemo(() => commissionFloorMonths(items, commissionFloor), [items, commissionFloor]);
   const firstSaleMonth = useMemo(() => items.reduce((first, item) => { const key = monthKey(item.date); return key && (!first || key < first) ? key : first; }, ''), [items]);
@@ -343,7 +371,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
   // con el botón «Subir PDF y registrar venta» y la lista plegada «Ventas cargadas a mano». Siguen contando igual
   // (Resumen, Objetivos, piso de comisión). «Mis ventas» se ve siempre (sin conexión queda solo la carga manual).
   const [manualOpen, setManualOpen] = useState(false);
-  const salesTabs = visibleTabs(SALES_TABS, allowsTab).filter((tab) => tab.id !== 'embudo' || embudo);
+  const salesTabs = visibleTabs(SALES_TABS, allowsTab).filter((tab) => (tab.id !== 'embudo' || embudo) && (tab.id !== 'ventas0003' || ventas0003));
   const salesTab = salesTabs.some((tab) => tab.id === pickedSalesTab) ? pickedSalesTab : salesTabs[0]?.id || '';
   function saveBulkSelected() {
     const toSave = bulkDrafts.filter((row) => bulkSelected.includes(row.rowId)).map((row) => normalizedSale(row, units));
@@ -417,7 +445,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
     <section className="metric-grid sales-metric-grid">
       <article className="metric-card"><ReceiptText size={20}/><span>Ventas registradas{month ? ' (período elegido)' : ''}</span><strong>{filtered.length}</strong></article>
       <article className="metric-card"><Target size={20}/><span>Neto en pesos</span><strong>{money(net)}</strong></article>
-      {COMISIONES_VISIBLES ? <article className="metric-card"><CheckCircle2 size={20}/><span>Comisión estimada</span><strong>{money(commission)}</strong></article> : null}
+      {COMISIONES_VISIBLES || COMISION_ESTIMADA_VISIBLE ? <article className="metric-card"><CheckCircle2 size={20}/><span>Comisión estimada</span><strong>{money(commission)}</strong></article> : null}
       <article className="metric-card" title={arsSinConvertir ? arsSinConvertir + ' venta(s) en pesos sin tipo de cambio de referencia: no se suman' : undefined}><Target size={20}/><span>Neto en dólares{arsSinConvertir ? ' (solo ventas en USD)' : ''}</span><strong>{moneyUsd(netUsd)}</strong></article>
       <article className="metric-card"><CalendarCheck size={20}/><span>Período</span><strong>{month ? monthLabel(month) : 'Todos'}</strong></article>
     </section>
@@ -444,7 +472,7 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
           </select>
         )}
         <select aria-label="Unidad de negocio" value={unit} onChange={(event) => setUnit(event.target.value)}><option>Todas</option>{unitNames.map((name) => <option key={name}>{name}</option>)}</select>
-        <input type="search" placeholder="Buscar cliente…" value={search} onChange={(event) => setSearch(event.target.value)}/>
+        <input type="search" placeholder="Buscar cliente, CUIT o número…" aria-label="Buscar cliente, CUIT o número" value={search} onChange={(event) => setSearch(event.target.value)}/>
         <button type="button" className="secondary" onClick={() => exportSalesCsv(filtered, month, unit)} disabled={!filtered.length}><Download size={15}/> Exportar CSV</button>
       </div>
       {selectedIds.length > 0 && (
@@ -453,18 +481,26 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
           <button type="button" className="danger-link" onClick={() => { onDeleteMany(selectedIds); setSelectedIds([]); }}><Trash2 size={15}/> Eliminar seleccionadas</button>
         </div>
       )}
+      {supabase ? (
+        <div className="segmented ms-chips sale-link-filter" role="group" aria-label="Estado del vínculo con Contabilium">
+          {[['todas', 'Todas'], ...Object.entries(LINK_STATES).map(([id, info]) => [id, info.label])].map(([id, label]) => (
+            <button key={id} type="button" className={linkFilter === id ? 'selected' : ''} aria-pressed={linkFilter === id} onClick={() => setLinkFilter(id)} disabled={!links && id !== 'todas'}>{label}{links ? ` · ${linkCount[id]}` : ''}</button>
+          ))}
+        </div>
+      ) : null}
+      {supabase && links && linkCount.todas ? <p className="muted small">{linkCount.vinculada} de {linkCount.todas} ya están en Contabilium: cuentan por Contabilium en Mis ventas, no aparte.{linkCount.sugerida ? ` ${linkCount.sugerida} para confirmar.` : ''}{linkCount.revisar ? ` ${linkCount.revisar} para revisar (Contabilium no tiene ese número).` : ''}</p> : supabase && linksLoading ? <p className="muted small">Buscando cada venta en Contabilium…</p> : null}
       <div className="opportunity-list">{manualPaged.rows.map((item) => (
         <div className={`opportunity-row sale-row${selectedIds.includes(item.id) ? ' is-selected' : ''}`} key={item.id}>
           <label className="sale-row-check" onClick={(e) => e.stopPropagation()}>
             <input type="checkbox" checked={selectedIds.includes(item.id)} onChange={() => toggleSelectedId(item.id)}/>
           </label>
-          <button type="button" className="sale-row-main" onClick={() => setEditing(item)}>
-            <div><strong>{item.customer}</strong><span>{item.unit} · {item.documentType}{item.pointOfSale ? ` ${item.pointOfSale}-${item.documentNumber}` : ` ${item.documentNumber}`}</span></div>
+          <button type="button" className="sale-row-main" onClick={() => openDetail(item)}>
+            <div><strong>{item.customer}</strong><span>{item.unit} · {saleDocLabel(item)}</span>{links?.get(item.id) ? <span><LinkChip state={links.get(item.id).state}/></span> : null}</div>
             <span className="opportunity-stage">{item.date}</span>
             <div><strong>{item.currency === 'USD' ? `USD ${item.netAmount}` : money(item.netAmount)}</strong>{COMISIONES_VISIBLES ? <span>Comisión {money(commissionOf(item))}{item.collected ? ' · Cobrada' : ''}</span> : null}</div>
           </button>
         </div>
-      ))}{!filtered.length && <div className="empty-opportunities"><ReceiptText/><p>No hay ventas registradas en este período.</p></div>}</div>
+      ))}{!listed.length && <div className="empty-opportunities"><ReceiptText/><p>{filtered.length ? 'Ninguna venta con este estado.' : 'No hay ventas registradas en este período.'}</p></div>}</div>
       <Pager paged={manualPaged} label="ventas" />
     </section>
     <PriceMemory sales={items} />
@@ -472,12 +508,25 @@ function SalesBase({ items, goals, businessUnits, clients, commissionFloor, onCh
     </>}
     {salesTab === 'embudo' && embudo}
     {salesTab === 'deudores' && deudores}
+    {salesTab === 'ventas0003' && ventas0003}
     {salesTab === 'ajustes' && <>
     <GoalsPanel goals={goalsList} sales={items} businessUnits={businessUnits} currentMonth={currentMonth} currentQuarter={currentQuarter} onSaveGoal={onSaveGoal} onDeleteGoal={onDeleteGoal}/>
     <BusinessUnitsPanel businessUnits={businessUnits} onSave={(unit) => { const frozen = freezeClosedMonths(commissionFloor, units, { firstMonth: firstSaleMonth }); if (frozen !== commissionFloor) onChangeCommissionFloor?.(frozen); return onSaveBusinessUnit(unit); }} onDelete={onDeleteBusinessUnit}/>
     {COMISIONES_VISIBLES ? <CommissionFloorPanel floor={commissionFloor} units={units} months={floorMonths} month={month} firstMonth={firstSaleMonth} onChange={(next) => onChangeCommissionFloor?.(next)}/> : null}
     {settingsExtra}
     </>}
+    {detail && (
+      <SaleDetail
+        row={detail}
+        supabase={supabase}
+        clients={appClients || clients}
+        sellerNames={sellerNames}
+        onOpenClient={onOpenClient}
+        onEdit={(sale) => { setDetail(null); setEditing(sale); }}
+        onSaveSale={(sale) => onSave(normalizedSale(sale, units))}
+        onClose={() => setDetail(null)}
+      />
+    )}
     {editing && (
       <SaleModal
         key={editing.id || 'new'}
@@ -571,7 +620,8 @@ function SaleModal({ value, sales, units, unitNames, clients, onClose, onSave, o
   useEffect(() => { const onKey = (event) => { if (event.key === 'Escape') onClose?.(); }; window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey); }, [onClose]);
   const [form, setForm] = useState(value);
   const update = (name, value) => setForm((current) => ({ ...current, [name]: value }));
-  const changeUnit = (unit) => setForm((current) => ({ ...current, unit, pointOfSale: current.documentType === 'Factura' ? (units[unit]?.invoicePoints[0] || '') : '' }));
+  // 11/12: la COT también tiene punto de venta en Contabilium («0006-00001802»): se pide para poder vincularla.
+  const changeUnit = (unit) => setForm((current) => ({ ...current, unit, pointOfSale: units[unit]?.invoicePoints[0] || '' }));
   const duplicate = duplicateSale(sales, form);
   const clientNames = useMemo(() => [...new Set((clients || []).flatMap((client) => [client.company, client.legalName]).filter(Boolean))], [clients]);
   const customerTyped = (form.customer || '').trim();
@@ -580,7 +630,10 @@ function SaleModal({ value, sales, units, unitNames, clients, onClose, onSave, o
   async function submit(event) {
     event.preventDefault();
     if (duplicate && !(await confirm(`Ya existe una venta con este mismo comprobante para ${duplicate.customer} (${money(duplicate.netAmount)}). ¿Guardar de todas formas?`))) return;
-    onSave(form);
+    // CUIT del cliente: el escrito o, si no, el de su ficha (para vincular la venta con Contabilium por cliente).
+    const typed = customerTyped.toLocaleLowerCase('es-AR');
+    const ficha = !form.customerCuit && typed ? (clients || []).find((client) => [client.company, client.legalName, client.name].some((name) => String(name || '').trim().toLocaleLowerCase('es-AR') === typed)) : null;
+    onSave(ficha?.cuit ? { ...form, customerCuit: ficha.cuit } : form);
   }
   return <div className="modal-backdrop" role="dialog" aria-modal="true"><form className="modal" onSubmit={submit}>
     <div className="modal-head"><div><span className="eyebrow">Venta concretada</span><h2>{form.id ? 'Editar venta' : 'Registrar venta'}</h2><p>Ingresá el importe neto, sin IVA.</p></div><button type="button" className="icon-button" onClick={onClose} aria-label="Cerrar"><X/></button></div>
@@ -588,8 +641,8 @@ function SaleModal({ value, sales, units, unitNames, clients, onClose, onSave, o
     <div className="form-grid">
       <label>Fecha<input required type="date" value={form.date} onChange={(e) => update('date', e.target.value)}/></label>
       <label>Unidad<select value={form.unit} onChange={(e) => changeUnit(e.target.value)}>{unitNames.map((name) => <option key={name}>{name}</option>)}</select></label>
-      <label>Comprobante<select value={form.documentType} onChange={(e) => setForm((current) => ({ ...current, documentType: e.target.value, pointOfSale: e.target.value === 'Factura' ? (units[current.unit]?.invoicePoints[0] || '') : '' }))}><option>Factura</option><option>COT</option></select></label>
-      {form.documentType === 'Factura' && <label>Punto de venta<select value={form.pointOfSale} onChange={(e) => update('pointOfSale', e.target.value)}>{(units[form.unit]?.invoicePoints || []).map((item) => <option key={item}>{item}</option>)}</select></label>}
+      <label>Comprobante<select value={form.documentType} onChange={(e) => setForm((current) => ({ ...current, documentType: e.target.value, pointOfSale: current.pointOfSale || units[current.unit]?.invoicePoints[0] || '' }))}><option>Factura</option><option>COT</option></select></label>
+      {(form.documentType === 'Factura' || form.documentType === 'COT') && <label>Punto de venta<select value={form.pointOfSale || ''} onChange={(e) => update('pointOfSale', e.target.value)}>{form.documentType === 'COT' && !form.pointOfSale ? <option value="">Sin punto de venta</option> : null}{(units[form.unit]?.invoicePoints || []).map((item) => <option key={item}>{item}</option>)}</select></label>}
       <label>Número (últimos 5)<input required inputMode="numeric" pattern="[0-9]{1,5}" maxLength="5" value={form.documentNumber} onChange={(e) => update('documentNumber', e.target.value.replace(/\D/g, '').slice(0, 5))}/></label>
       <label>Cliente<input required list="sale-customer-options" value={form.customer} onChange={(e) => update('customer', e.target.value)} placeholder="Razón social o nombre"/>
         <datalist id="sale-customer-options">{clientNames.map((name) => <option key={name} value={name}/>)}</datalist>
@@ -597,6 +650,7 @@ function SaleModal({ value, sales, units, unitNames, clients, onClose, onSave, o
           <small className="field-hint">No coincide con ningún cliente de tu cartera — revisá el nombre para que la venta se vincule a su ficha.</small>
         )}
       </label>
+      <label>CUIT del cliente (opcional)<input inputMode="numeric" value={form.customerCuit || ''} onChange={(e) => update('customerCuit', e.target.value.replace(/[^\d-]/g, '').slice(0, 13))} placeholder="Si lo sabés: así se vincula seguro"/></label>
       <label>Familia<select value={form.family || ''} onChange={(e) => update('family', e.target.value)}><option value="">Sin definir</option>{FAMILIES.filter((item) => item !== 'Sin definir').map((item) => <option key={item}>{item}</option>)}</select></label>
       <label>Moneda de la factura<select value={form.currency || 'ARS'} onChange={(e) => update('currency', e.target.value)}><option value="ARS">Pesos</option><option value="USD">Dólares</option></select></label>
       <label>Importe neto sin IVA{form.currency === 'USD' ? ' (USD)' : ''}<input required type="number" min="0" step="0.01" value={form.netAmount} onChange={(e) => update('netAmount', e.target.value)}/></label>

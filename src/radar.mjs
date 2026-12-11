@@ -138,7 +138,7 @@ export function directRadar({ clients = [], base = new Map(), today, max = 25, h
       score: 50 + (item.info.big ? 20 : 0) + Math.min(25, item.late / 4),
       what: company(item.client),
       why: `Compra cada ~${item.info.frequencyDays} días y la última fue hace ${item.info.daysSince} (${item.late} días más de lo habitual). Es plata que se escapa antes de que quede dormido.`,
-      todo: 'Escribirle con el mensaje listo de Prospección → Hoy («Se pasaron de su frecuencia») o llamarlo.',
+      todo: 'Escribirle con el mensaje listo de Prospección → Para trabajar → Lo de hoy («Se pasaron de su frecuencia») o llamarlo.',
       impactText: `${item.info.purchases24} compras en 24 meses${item.info.big ? ' · cliente grande' : ''}.`,
       go: goClient(item.client, 'atrasados'),
     }));
@@ -149,7 +149,7 @@ export function directRadar({ clients = [], base = new Map(), today, max = 25, h
       score: 70 - item.days / 2 + (item.info?.big ? 10 : 0),
       what: company(item.client),
       why: `Le cotizamos hace ${item.days} días y no compró después.`,
-      todo: 'Preguntarle si le quedó alguna duda (el mensaje está en Prospección → Hoy → «Cotizaron y no compraron»).',
+      todo: 'Preguntarle si le quedó alguna duda (el mensaje está en Prospección → Para trabajar → Lo de hoy → «Cotizaron y no compraron»).',
       impactText: item.quote.amount ? `Cotización por ${pesos(item.quote.amount)}.` : 'Marcado «Coticé hoy» en la ficha.',
       go: goClient(item.client, 'cotizaron'),
     }));
@@ -160,7 +160,7 @@ export function directRadar({ clients = [], base = new Map(), today, max = 25, h
       score: 35 + (item.info.big ? 20 : 0) + (item.info.recurrent ? 10 : 0) - Math.min(20, item.info.daysSince / 40),
       what: company(item.client),
       why: `Dejó de comprar: ${item.reason}.`,
-      todo: 'Escribirle para saber qué pasó (el mensaje está en Prospección → Hoy → «Reactivar»).',
+      todo: 'Escribirle para saber qué pasó (el mensaje está en Prospección → Para trabajar → Lo de hoy → «Reactivar»).',
       impactText: item.info.status === 'inactivo' ? 'Inactivo (más de un año).' : 'Dormido (entre 3 meses y un año).',
       go: goClient(item.client, 'reactivar'),
     }));
@@ -171,7 +171,7 @@ export function directRadar({ clients = [], base = new Map(), today, max = 25, h
       score: 30 + (item.moment.kind === 'grande' ? 25 : item.moment.kind === 'aniversario' ? 15 : 10),
       what: company(item.client),
       why: item.reason,
-      todo: 'Un saludo corto, sin vender: el mensaje está en Prospección → Hoy → «Momentos de sorpresa».',
+      todo: 'Un saludo corto, sin vender: el mensaje está en Prospección → Para trabajar → Lo de hoy → «Momentos de sorpresa».',
       impactText: 'Fideliza: no es una venta.',
       go: goClient(item.client, 'sorpresa'),
     }));

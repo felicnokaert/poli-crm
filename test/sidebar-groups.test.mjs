@@ -66,7 +66,8 @@ test('Mapa, Conteo y Dosificado marcan a Clientes y Stock, y se abren como pesta
   assert.equal(MENU_PARENT.map, 'clients');
   assert.equal(sectionOf('conteo'), 'stock');
   assert.equal(sectionOf('stock'), 'stock');
-  assert.equal(sectionOf('sales'), null);
+  assert.equal(sectionOf('sales'), 'sales');
+  assert.equal(sectionOf('prospecting'), 'sales');
   assert.deepEqual(SECTION_TABS.stock.map(([id]) => id), ['stock', 'conteo', 'dosificado', 'tambores', 'expresos']);
 });
 

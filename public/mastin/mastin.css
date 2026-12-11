@@ -77,3 +77,9 @@ table.control td.dif { color: #fff; background: var(--err); font-weight: 700; }
 .chip-sale, .chip-salio { color: var(--ok); }
 .chip-no-sale { color: var(--err); }
 .fila label[hidden] { display: none; }
+
+/* 11/12: remito ANULADO (sin botones, leyenda grande) */
+.remito-anulado { border-color: #f1b5b8; background: #fff7f7; }
+.remito-anulado h2 span { text-decoration: line-through; text-decoration-color: #c81e25; }
+.sello-anulado { margin: 4px 0; font-size: 2rem; font-weight: 800; letter-spacing: .12em; color: #c81e25; transform: rotate(-6deg); transform-origin: left center; }
+@media (prefers-color-scheme: dark) { .remito-anulado { background: #2a1416; border-color: #6b2a2e; } .sello-anulado { color: #ff6b70; } }

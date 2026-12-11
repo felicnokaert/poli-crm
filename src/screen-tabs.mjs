@@ -84,7 +84,8 @@ export const ML_TABS = [
 export const RADAR_TABS = [t('todos', 'Todos', null), t('ml', 'Mercado Libre', 'Canal Mercado Libre'), t('shopify', 'Shopify', 'Canal Shopify'), t('directa', 'Venta directa', 'Canal venta directa')];
 
 export const SHOPIFY_TABS = [t('resumen', 'Resumen'), t('faltan', 'Faltan en Shopify'), t('operacion', 'Operación'), t('ordenar', 'Ordenar catálogo')];
-export const PRODUCT_TABS = [t('productos', 'Productos'), t('mejoras', 'Mejoras')];
+// 11/12 (Felipe: «que Diego tenga una comparativa de los SKU de ML, Shopify y Contabilium»): pestaña Comparativa de SKU.
+export const PRODUCT_TABS = [t('productos', 'Productos'), t('comparativa', 'Comparativa de SKU'), t('mejoras', 'Mejoras')];
 
 // Stock: la Hoja siempre (es la pantalla); el resto son permisos. Depósito 3D, Contar, Dosificar y Tambores son
 // módulos propios (se ven como pestañas de Stock).

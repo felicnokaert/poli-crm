@@ -9,6 +9,8 @@ import { PhotoBulkUpload } from "./PhotoBulkUpload.jsx";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { PRODUCT_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { ShopifyApplyPrices } from "./ShopifyApplyPrices.jsx";
+import { SkuComparison } from "./SkuComparison.jsx";
+import { companyLabel } from "./sku-compare.mjs";
 
 // 20/11: Productos = una ficha por SKU que junta cotizador, Mercado Libre y Shopify, con dónde conviene venderlo
 // y avisos (⚠ precio raro, catálogo perdido, calidad, tendencia). Solo mira: no cambia nada en ningún canal.
@@ -48,6 +50,25 @@ function PhotoActions({ row, onPhoto }) {
   );
 }
 
+// 11/12 (Felipe: «sumale lo de Contabilium a todo»): nombre en cada empresa, stock por depósito y vendidas 30/90 días.
+const qty = (value) => Number(value).toLocaleString("es-AR", { maximumFractionDigits: 1 });
+function ContabiliumBlock({ cb, loaded }) {
+  if (!loaded) return null;
+  if (!cb) return <p className="small"><strong>Contabilium:</strong> <span className="badge warn">no está con este SKU</span></p>;
+  const names = Object.entries(cb.names || {});
+  const sameName = new Set(names.map(([, name]) => name)).size <= 1;
+  const stock = cb.stock;
+  return (
+    <div className="ph-cb small">
+      <h4>Contabilium</h4>
+      <p><strong>Nombre:</strong> {sameName ? (cb.name || "—") : names.map(([company, name]) => `${companyLabel(company)}: ${name}`).join(" · ")}</p>
+      <p><strong>Empresas:</strong> {cb.companies.length ? cb.companies.map(companyLabel).join(", ") : "—"}</p>
+      <p><strong>Stock:</strong> {stock ? <>{qty(stock.total)}{Object.keys(stock.byCompany || {}).length ? <span className="muted"> ({Object.entries(stock.byCompany).map(([company, part]) => `${companyLabel(company)}: ${[part.vd != null ? `VD ${qty(part.vd)}` : "", part.mdq != null ? `MdP ${qty(part.mdq)}` : "", part.gen != null ? `sin depósito ${qty(part.gen)}` : ""].filter(Boolean).join(" · ")}`).join(" | ")})</span> : null}</> : <span className="muted">sin dato</span>}</p>
+      <p><strong>Vendidas:</strong> {qty(cb.u30)} el último mes · {qty(cb.u90)} en 3 meses</p>
+    </div>
+  );
+}
+
 function Detail({ row, dollar, motivos = [], onPhoto = null }) {
   const prices = priceRows(row, dollar);
   return (
@@ -73,6 +94,7 @@ function Detail({ row, dollar, motivos = [], onPhoto = null }) {
         {row.components?.length ? <ul className="ph-components">{row.components.map((part) => <li key={`${part.sku}-${part.name}`}>{part.qty ? `${part.qty.toLocaleString("es-AR")} ${part.unit} · ` : ""}{part.name}{part.sku ? <span className="muted"> ({part.sku})</span> : null}</li>)}</ul>
           : <p className="muted small">Todavía no está cargado qué trae (se carga como kit en Dosificado).</p>}
       </>}
+      <ContabiliumBlock cb={row.cb} loaded={row.cb !== undefined} />
       <p className="small"><strong>Peso:</strong> {row.weight ? `${row.weight >= 1000 ? `${(row.weight / 1000).toLocaleString("es-AR")} kg` : `${row.weight} g`} (Shopify)` : <span className="muted">sin dato</span>}</p>
       {row.advice.length > 0 && <ul className="ph-advice">{row.advice.map((line) => <li key={line}>{line}</li>)}</ul>}
       {row.ml.length > 0 && <details className="ph-more">
@@ -101,7 +123,7 @@ function Detail({ row, dollar, motivos = [], onPhoto = null }) {
 // 03/12: pestañas y permisos en src/screen-tabs.mjs (PRODUCT_TABS). «Mejoras» además necesita su pantalla.
 export function ProductHub({ supabase, isAdmin = false, userEmail = "", improvements = null, allowsTab = null }) {
   const tabs = visibleTabs(PRODUCT_TABS, allowsTab).filter((item) => item.id !== "mejoras" || improvements);
-  const [pickedTab, setTab] = useState(() => { try { const key = sessionStorage.getItem("poliplast-productos-tab"); sessionStorage.removeItem("poliplast-productos-tab"); return key === "mejoras" ? "mejoras" : "productos"; } catch { return "productos"; } });
+  const [pickedTab, setTab] = useState(() => { try { const key = sessionStorage.getItem("poliplast-productos-tab"); sessionStorage.removeItem("poliplast-productos-tab"); return key === "mejoras" || key === "comparativa" ? key : "productos"; } catch { return "productos"; } });
   const tab = tabs.some((item) => item.id === pickedTab) ? pickedTab : tabs[0]?.id || "";
   return (
     <div className="content-stack">
@@ -109,7 +131,7 @@ export function ProductHub({ supabase, isAdmin = false, userEmail = "", improvem
         {tabs.map(({ id: key, label }) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? "selected" : ""} onClick={() => setTab(key)}>{label}</button>)}
       </div>}
       {/* 02/12 (Felipe): los SKU de ML pasaron a Mercado Libre → SKU y «Lo que preguntan» a Mercado Libre → Publicaciones. */}
-      {tab === "productos" ? <ProductChannels supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} /> : tab === "mejoras" ? improvements : <p className="muted">No tenés pestañas de Productos habilitadas.</p>}
+      {tab === "productos" ? <ProductChannels supabase={supabase} isAdmin={isAdmin} userEmail={userEmail} /> : tab === "comparativa" ? <SkuComparison supabase={supabase} /> : tab === "mejoras" ? improvements : <p className="muted">No tenés pestañas de Productos habilitadas.</p>}
     </div>
   );
 }
@@ -251,7 +273,7 @@ function ProductChannels({ supabase, isAdmin = false, userEmail = "" }) {
                     <Photo url={row.photo} name={row.name} />
                     <span className="ph-main">
                       <strong>{row.name}</strong>
-                      <span className="ph-subline"><span className="muted small">{row.sku}{row.kind === "combo" ? " · Combo" : ""}{row.weight ? ` · ${row.weight >= 1000 ? `${(row.weight / 1000).toLocaleString("es-AR")} kg` : `${row.weight} g`}` : ""}{row.inQuoter ? "" : " · no está en el cotizador"}</span></span>
+                      <span className="ph-subline"><span className="muted small">{row.sku}{row.kind === "combo" ? " · Combo" : ""}{row.weight ? ` · ${row.weight >= 1000 ? `${(row.weight / 1000).toLocaleString("es-AR")} kg` : `${row.weight} g`}` : ""}{row.inQuoter ? "" : " · no está en el cotizador"}{row.cb === null ? " · no está en Contabilium" : ""}</span></span>
                       <span className="ph-prices-strip">
                         <span><small>Lista</small>{row.list?.currency === "USD" ? usd(row.list.gross) : money(row.list?.ars)}</span>
                         <span><small><L l="Mercado Libre" c="ML" /></small>{money(row.ml[0]?.price)}{row.ml.length > 1 ? <small className="ph-mas-n"> +{row.ml.length - 1}</small> : null}</span>

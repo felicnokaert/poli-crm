@@ -7,6 +7,7 @@
 import { supplierKey, nameScore } from './purchase-match.mjs';
 import { normCode } from './quote-stock.mjs';
 import { invoiceFlags, companyOf, COMPANIES } from './purchase-orders.mjs';
+import { evidenceFromMirror, evidenceFromOrder, evidenceFromPayment, payTermsGuess, payTermsStatus } from './supplier-pay-terms.mjs';
 
 const plain = (value) => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const DAY = 86400000;
@@ -46,7 +47,7 @@ function blankSupplier(key, name = '') {
     products: new Map(), leads: [], onTime: 0, late: 0, open: 0, payments: 0, paymentsTotal: { USD: 0, ARS: 0 }, lastPayment: '',
     invoices: 0, invoiceDiffs: 0, invoiceOpenDiffs: 0, unpaid: 0, noInvoice: 0,
     purchases: [], overdue: [], currencies: { USD: 0, ARS: 0 },
-    profile: null, directory: null, companies: new Set(), confirmDays: [], partial: 0,
+    profile: null, directory: null, companies: new Set(), confirmDays: [], partial: 0, payEvidence: [],
   };
 }
 
@@ -55,7 +56,7 @@ function blankSupplier(key, name = '') {
  * orders/items/events: tablas de Compras (los costos ya vienen vacíos para quien no puede verlos).
  * payments: recibos.pagos_proveedor (opcional). profiles: supplier_profiles. directory: proveedores de Contabilium.
  */
-export function buildSupplierBook({ orders = [], items = [], events = [], invoiceEvents = [], payments = [], profiles = [], directory = [], today = '' } = {}) {
+export function buildSupplierBook({ orders = [], items = [], events = [], invoiceEvents = [], payments = [], profiles = [], directory = [], mirror = [], today = '' } = {}) {
   const now = today || new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
   const yearAgo = new Date(Date.parse(`${now}T12:00:00Z`) - 365 * DAY).toISOString().slice(0, 10);
   const byKey = new Map();
@@ -136,7 +137,11 @@ export function buildSupplierBook({ orders = [], items = [], events = [], invoic
     if (flags.some((flag) => flag.id === 'factura-diferencias')) supplier.invoiceOpenDiffs += 1;
     if (flags.some((flag) => flag.id === 'sin-factura')) supplier.noInvoice += 1;
     if (!order.paid && (order.status === 'recibida' || order.status === 'recibida_parcial')) supplier.unpaid += 1;
+    // 11/12: «Condiciones: …» leídas de su factura o presupuesto (para «Cómo le pagamos»).
+    const termsSeen = evidenceFromOrder(order);
+    if (termsSeen) supplier.payEvidence.push(termsSeen);
   }
+  const ordersById = new Map(orders.filter((order) => !order.is_test).map((order) => [order.id, order]));
 
   for (const payment of payments) {
     if (payment?.anulada) continue;
@@ -146,6 +151,8 @@ export function buildSupplierBook({ orders = [], items = [], events = [], invoic
     const currency = String(payment.moneda || '').toUpperCase().startsWith('USD') || payment.moneda === 'U$S' ? 'USD' : 'ARS';
     supplier.paymentsTotal[currency] += Number(payment.neto ?? payment.importe_bruto) || 0;
     if (dayOf(payment.fecha) > supplier.lastPayment) supplier.lastPayment = dayOf(payment.fecha);
+    const paySeen = evidenceFromPayment(payment, { orders: ordersById, received });
+    if (paySeen) supplier.payEvidence.push(paySeen);
   }
 
   for (const profile of profiles) {
@@ -177,12 +184,25 @@ export function buildSupplierBook({ orders = [], items = [], events = [], invoic
     for (const company of [...(row.companies || []), row.company]) { const id = companyOf(company); if (id) supplier.companies.add(id); }
   }
 
+  // 11/12: comprobantes de compra de Contabilium (si la API los da): condición de venta y vencimiento.
+  const cuitIndex = new Map();
+  for (const supplier of byKey.values()) { const cuit = String(supplier.profile?.cuit || supplier.directory?.cuit || '').replace(/\D/g, ''); if (cuit && !cuitIndex.has(cuit)) cuitIndex.set(cuit, supplier); }
+  for (const row of mirror) {
+    if (row?.kind && row.kind !== 'compra') continue;
+    const seen = evidenceFromMirror(row);
+    if (!seen) continue;
+    const cuit = String(row.cuit || '').replace(/\D/g, '');
+    const supplier = byKey.get(supplierKey(row.proveedor)) || (cuit ? cuitIndex.get(cuit) : null);
+    if (supplier) supplier.payEvidence.push(seen);
+  }
+
   return [...byKey.values()].map((supplier) => finish(supplier, now));
 }
 
 function finish(supplier, today) {
   const profile = supplier.profile || {};
   const directory = supplier.directory || {};
+  const payTerms = payTermsGuess(supplier.payEvidence);
   const products = [...supplier.products.values()].sort((a, b) => b.times - a.times || b.lastDay.localeCompare(a.lastDay));
   const measured = supplier.onTime + supplier.late;
   const sinceLast = supplier.lastDay ? daysBetween(supplier.lastDay, today) : null;
@@ -196,6 +216,9 @@ function finish(supplier, today) {
     confirmDays: median(supplier.confirmDays),
     confirmSamples: supplier.confirmDays.length,
     partial: supplier.partial,
+    // 11/12: «Cómo le pagamos» detectado (solo propone; la ficha manda).
+    payTerms,
+    payTermsStatus: payTermsStatus(profile, payTerms),
     cuit: profile.cuit || directory.cuit || '',
     telefono: profile.telefono || directory.telefono || '',
     email: profile.email || directory.email || '',

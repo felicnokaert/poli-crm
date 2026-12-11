@@ -92,11 +92,13 @@ export const NAV_GROUPS = [
 ];
 
 // Pantallas que no tienen entrada propia en el menú: se abren como pestaña de otra (y su entrada queda marcada).
-export const MENU_PARENT = { map: "clients", conteo: "stock", dosificado: "stock", tambores: "stock", expresos: "stock" };
+export const MENU_PARENT = { map: "clients", prospecting: "sales", conteo: "stock", dosificado: "stock", tambores: "stock", expresos: "stock" };
 export const MENU_HIDDEN = new Set(Object.keys(MENU_PARENT));
 // Pestañas de sección (arriba de la pantalla): [id, rótulo]. Se muestran las que la persona puede ver, si son 2 o más.
 export const SECTION_TABS = {
   clients: [["clients", "Empresas y contactos"], ["map", "Mapa"]],
+  // 11/12 (Felipe: «prospección es parte de ventas, más organizado»): Prospección va como pestaña de Ventas.
+  sales: [["sales", "Ventas"], ["prospecting", "Prospección"]],
   // 03/12 (Felipe): «Tambores y máquinas» va acá (Expedición la ve junto a Contar y Dosificar), no en el Inicio.
   stock: [["stock", "Productos"], ["conteo", "Contar"], ["dosificado", "Dosificar"], ["tambores", "Tambores y máquinas"], ["expresos", "Expresos"]],
   // 06/12 (Felipe): «Expresos» = la ficha de cada expreso de Entregas (sucursales, horarios, contacto) a mano en Depósito.

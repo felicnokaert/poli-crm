@@ -2,13 +2,14 @@
 // las 4 empresas, separado de las órdenes de compra (lo que pedimos nosotros). Con stock = mercadería vinculada a su
 // orden; sin stock = gasto o servicio (nafta, comida…), que va a Administración → Gastos. Arriba, «Subir comprobante de
 // compra» (la IA lo lee y dice qué es). Abajo, lo que Contabilium da por API (solo lectura): «Probar Contabilium» y,
-// si alguna ruta anda, «Traer de Contabilium» al espejo contabilium_compras. Nunca escribe en Contabilium.
+// «Traer todo de Contabilium» (src/ContabiliumTraerTodo.jsx) al espejo contabilium_compras. Nunca escribe en Contabilium.
 import { useEffect, useMemo, useState } from "react";
-import { Camera, Download, Paperclip, Search } from "lucide-react";
+import { Camera, Paperclip, Search } from "lucide-react";
 import PurchaseVoucher from "./PurchaseVoucher.jsx";
 import { OrderDocuments } from "./PurchaseOrders.jsx";
 import { DOCS, documentUrl } from "./purchase-voucher-data.js";
 import { adminFetch } from "./admin-api.mjs";
+import ContabiliumTraerTodo from "./ContabiliumTraerTodo.jsx";
 import { COMPANIES, companyLabel } from "./purchase-orders.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
 import { docRows, filterDocs } from "./purchase-docs.mjs";
@@ -115,8 +116,7 @@ function ContabiliumCompras({ mirrorReady, mirrorCount, onSynced }) {
       const response = await adminFetch({ action: "purchase-read", op, company });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error || `Error ${response.status}`);
-      if (op === "compras-probe") setResult(body);
-      else { setNote(body.ok ? `Listo: ${body.saved} comprobantes de Contabilium copiados.` : body.reason || "No se copió nada."); if (body.ok) onSynced?.(); }
+      setResult(body);
     } catch (failure) { setNote(failure.message || String(failure)); }
     setBusy("");
   };
@@ -124,11 +124,12 @@ function ContabiliumCompras({ mirrorReady, mirrorCount, onSynced }) {
   return (
     <details className="purchase-envio purchase-ctb">
       <summary>Órdenes y compras de Contabilium (solo lectura)</summary>
-      <p className="muted small">Contabilium no confirmó rutas de compras por API (en noviembre daban 404). «Probar Contabilium» prueba, sin cambiar nada, las rutas posibles de órdenes de compra y comprobantes de compra en la empresa que elijas y dice qué contestó cada una. Si alguna anda, «Traer de Contabilium» copia las 4 empresas a la app{mirrorReady === false ? " (falta aplicar la migración 20261211_contabilium_compras.sql)" : mirrorCount ? ` (hoy hay ${mirrorCount})` : ""}.</p>
+      <p className="muted small">Contabilium no confirmó rutas de compras por API (en noviembre daban 404). «Probar Contabilium» prueba, sin cambiar nada, las rutas posibles de órdenes de compra y comprobantes de compra en la empresa que elijas y dice qué contestó cada una. «Traer todo de Contabilium» trae, de las 4 empresas, los proveedores y lo que ande (órdenes y compras), por tandas y siguiendo donde quedó{mirrorReady === false ? " (falta aplicar la migración 20261211_contabilium_compras.sql)" : mirrorCount ? ` (hoy hay ${mirrorCount})` : ""}.</p>
+      <ContabiliumTraerTodo onDone={onSynced} />
+      <p className="muted small">Para ver qué contestó cada ruta en una empresa (diagnóstico):</p>
       <div className="billing-filters">
         <select value={company} onChange={(event) => setCompany(event.target.value)} aria-label="Empresa a probar">{COMPANIES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
         <button type="button" className="secondary" disabled={Boolean(busy)} onClick={() => call("compras-probe")}>{busy === "compras-probe" ? "Probando… (hasta 10 s)" : "Probar Contabilium"}</button>
-        <button type="button" className="secondary" disabled={Boolean(busy) || mirrorReady === false} onClick={() => call("compras-sync")}><Download size={15} /> {busy === "compras-sync" ? "Trayendo…" : "Traer de Contabilium"}</button>
       </div>
       {result && (
         <>

@@ -4,6 +4,7 @@ import { readPages, remember } from "./read-pages.mjs";
 import { withoutDrafts } from "./contabilium-draft.mjs";
 import { loadSaldos } from "./balances-data.js";
 import { arAddDays } from "./ar-date.mjs";
+import { loadFichasBasicas } from "./contabilium-fichas-data.js";
 
 const TTL = 10 * 60 * 1000;
 
@@ -15,7 +16,7 @@ export const loadPagadas = (supabase) => remember("salud:pagadas", () => readPag
 
 /** CUIT de las fichas de Contabilium: Map «EMPRESA|id» → CUIT. */
 export const loadFichaCuits = (supabase) => remember("salud:cuits", async () => {
-  const rows = await readPages(() => supabase.from("contabilium_clientes").select("company,id,cuit").order("company").order("id"));
+  const rows = await loadFichasBasicas(supabase);
   return new Map(rows.filter((row) => row.cuit).map((row) => [`${row.company}|${row.id}`, row.cuit]));
 }, { ttlMs: TTL });
 

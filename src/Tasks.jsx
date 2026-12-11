@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, Suspense, useEffect, useMemo, useState } from "react";
 import { arToday } from "./ar-date.mjs";
 import { GROUPS, groupCounts, taskGroup } from "./task-groups.mjs";
 import { Bot, CheckCircle2, Download, Plus, Search, Upload, X } from "lucide-react";
@@ -7,16 +7,21 @@ import { Empty, Fact } from "./ui-primitives";
 import { BigRocks, Purpose, Routine } from "./Routine.jsx";
 import { MyRoutine } from "./MyRoutine.jsx";
 import { setPurpose } from "./my-routine.mjs";
-import { Calendar } from "./Calendar.jsx";
-import { AutomationMatrix } from "./AutomationMatrix.jsx";
-import { AgentDesk } from "./AgentDesk.jsx";
 import { DayReview } from "./DayReview.jsx";
 import { staleDailyPlanUpdates, trelloJsonSync } from "./trello-json-import.mjs";
 import { batchStamps, closedBySystem } from "./day-review.mjs";
 import { addDaysToToday, googleCalendarUrl, today, TRELLO_BOARD_URL, useModalEscape } from "./app-shared";
 import { TASKS_TABS, visibleTabs } from "./screen-tabs.mjs";
 import { Pager, usePaged } from "./Pager.jsx";
-import { TaskBoard } from "./TaskBoard.jsx";
+import { lazyNamed } from "./lazy-screens.jsx";
+// 11/12 (velocidad): el tablero, el calendario y la Mesa de agentes se bajan aparte (antes iban en el arranque de la app
+// aunque se abriera Inicio: ~250 kB). Se precargan en segundo plano igual que las pantallas, así que al tocar la
+// pestaña ya están.
+const TaskBoard = lazyNamed(() => import("./TaskBoard.jsx"), "TaskBoard");
+const Calendar = lazyNamed(() => import("./Calendar.jsx"), "Calendar");
+const AutomationMatrix = lazyNamed(() => import("./AutomationMatrix.jsx"), "AutomationMatrix", { preload: false });
+const AgentDesk = lazyNamed(() => import("./AgentDesk.jsx"), "AgentDesk", { preload: false });
+const loadingPart = <p className="muted">Cargando…</p>;
 
 const NO_TASKS = [];
 
@@ -211,7 +216,7 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
             <button type="button" role="tab" aria-selected={current === "ideas"} className={current === "ideas" ? "selected" : ""} onClick={() => setAutoTab("ideas")}>Ideas</button>
           </div>
         )}
-        {current === "mesa" ? <AgentDesk supabase={supabase} automations={automations || {}} onAutomationsChange={onAutomationsChange} /> : <AutomationMatrix automations={automations || {}} onChange={onAutomationsChange} />}
+        <Suspense fallback={loadingPart}>{current === "mesa" ? <AgentDesk supabase={supabase} automations={automations || {}} onAutomationsChange={onAutomationsChange} /> : <AutomationMatrix automations={automations || {}} onChange={onAutomationsChange} />}</Suspense>
       </div>
     );
   }
@@ -222,7 +227,7 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
     return (
       <div className="content-stack">
         {tabs}
-        <Calendar tasks={items} date={today()} onToggleTask={onToggle} onOpenTask={onOpen} onAddEvent={onAddEvent} supabase={supabase} allows={allows} demo={demo} isAdmin={isAdmin} />
+        <Suspense fallback={loadingPart}><Calendar tasks={items} date={today()} onToggleTask={onToggle} onOpenTask={onOpen} onAddEvent={onAddEvent} supabase={supabase} allows={allows} demo={demo} isAdmin={isAdmin} /></Suspense>
       </div>
     );
   }
@@ -237,7 +242,7 @@ function TasksBase({ items, onToggle, onOpen, onNew, planChecks, onTogglePlan, o
       <div className="content-stack">
         {tabs}
         {modeSwitch}
-        <TaskBoard tasks={items} planChecks={planChecks || {}} onTogglePlan={onTogglePlan} supabase={supabase} {...board} />
+        <Suspense fallback={loadingPart}><TaskBoard tasks={items} planChecks={planChecks || {}} onTogglePlan={onTogglePlan} supabase={supabase} {...board} /></Suspense>
       </div>
     );
   }

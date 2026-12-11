@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { clientesComprasStamp, loadClientesCompras } from "../contabilium-clients-data.js";
+import { everyVisible } from "../visible-interval.mjs";
 
 // 3/12: clientes de Contabilium leídos EN VIVO de clientes_compras (tabla compartida, la rearma la base cada hora).
 // No se copian al espacio de trabajo: Empresas muestra la unión (src/contabilium-clients.mjs contabiliumView).
@@ -34,8 +35,8 @@ export function useClientesCompras(supabase, enabled) {
   useEffect(() => {
     if (!enabled) return undefined;
     const first = setTimeout(() => refresh(), 3000);
-    const timer = setInterval(() => refresh(), EVERY);
-    return () => { clearTimeout(first); clearInterval(timer); };
+    const stop = everyVisible(() => refresh(), EVERY);
+    return () => { clearTimeout(first); stop(); };
   }, [enabled, refresh]);
 
   return { ...state, refresh };

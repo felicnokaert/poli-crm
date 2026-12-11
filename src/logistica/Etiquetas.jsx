@@ -7,6 +7,7 @@ import { getPersona, getDeposito, adminDeApp, setIdentidad, personaDeLaApp, eleg
 import './dosificado.css';
 import './etiquetas.css';
 import { withTimeout } from '../friendly-error.mjs';
+import { everyVisible } from '../visible-interval.mjs';
 import Devoluciones from './Devoluciones.jsx';
 import Reclamos from './Reclamos.jsx';
 import { cortesDeHoy, cortesPorLlegada, equipo, despachoDe, historicoCortes, sumaHistorico, textoProximoCorte, DIAS_NOMBRE } from './tableroCortes.mjs';
@@ -296,8 +297,9 @@ export default function Etiquetas({ persona = '', deposito = '', admin: adminApp
       setCanceladas(r.shipments.filter((s) => s.found && s.cancelled).map((s) => s.id));
     };
     const primero = setTimeout(revisar, 4000);
-    const t = setInterval(revisar, 120000);
-    return () => { vivo = false; clearTimeout(primero); clearInterval(t); };
+    // 11/12 (consumo de Vercel): con la pantalla apagada no consulta; al volver, si pasaron 2 minutos, consulta enseguida.
+    const stop = everyVisible(revisar, 120000);
+    return () => { vivo = false; clearTimeout(primero); stop(); };
   }, []);
 
   const sinDatos = async (esFull) => {

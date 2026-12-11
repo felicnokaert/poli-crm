@@ -112,6 +112,7 @@ export function SupplierList({ data, supabase = null, who = "" }) {
                     <span className={`purchasing-chip ${LOYALTY_TONE[supplier.loyalty.id] || ""}`}>{supplier.loyalty.label}</span>
                     {supplier.companies?.length > 0 && <span className="purchasing-chip">{supplier.companies.map(companyLabel).map((label) => label.split(" ")[0]).join(" · ")}</span>}
                     {supplier.onTimePct != null && <span className={`purchasing-chip ${supplier.onTimePct >= 80 ? "is-ok" : supplier.onTimePct < 60 ? "is-sin-stock" : "is-bajo"}`}>A tiempo {supplier.onTimePct} %</span>}
+                    {supplier.completePct != null && <span className={`purchasing-chip ${supplier.completePct >= 90 ? "is-ok" : supplier.completePct < 70 ? "is-sin-stock" : "is-bajo"}`}>Completo {supplier.completePct} %</span>}
                     {supplier.invoiceOpenDiffs > 0 && <span className="purchasing-chip is-sin-stock">Factura con diferencias</span>}
                     {!hasConditions(supplier.profile) && supplier.estado === "activo" && <span className="purchasing-chip is-bajo">Sin condiciones</span>}
                     {supplier.overdue?.length > 0 && <span className="purchasing-chip is-sin-stock">{supplier.overdue.length} atrasada{supplier.overdue.length === 1 ? "" : "s"}</span>}
@@ -160,6 +161,7 @@ function SupplierCard({ supplier, data, supabase = null, who = "" }) {
         <div className="metric-card"><span>Plazo real de entrega</span><strong>{supplier.leadDays != null ? `${supplier.leadDays} días` : "—"}</strong></div>
         <div className="metric-card"><span>Tarda en confirmar</span><strong>{supplier.confirmDays != null ? `${supplier.confirmDays} días` : "—"}</strong></div>
         <div className="metric-card"><span>Entregas a tiempo</span><strong>{supplier.onTimePct != null ? `${supplier.onTimePct} %` : "—"}</strong></div>
+        <div className="metric-card"><span>Pedidos completos</span><strong>{supplier.completePct != null ? `${supplier.completePct} %` : "—"}</strong></div>
         <div className="metric-card"><span>Facturas con diferencias</span><strong>{supplier.invoices ? `${supplier.invoiceDiffs} de ${supplier.invoices}` : "—"}</strong></div>
         <div className="metric-card"><span>Recibido sin pagar</span><strong>{supplier.unpaid ? `${supplier.unpaid} orden${supplier.unpaid === 1 ? "" : "es"}` : "—"}</strong></div>
       </div>

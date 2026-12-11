@@ -46,6 +46,7 @@ function blankSupplier(key, name = '') {
     key, name, orders: 0, orders12: 0, firstDay: '', lastDay: '', totals: { USD: 0, ARS: 0 }, costKnown: false,
     products: new Map(), leads: [], onTime: 0, late: 0, open: 0, payments: 0, paymentsTotal: { USD: 0, ARS: 0 }, lastPayment: '',
     invoices: 0, invoiceDiffs: 0, invoiceOpenDiffs: 0, unpaid: 0, noInvoice: 0,
+    fillOrders: 0, fillComplete: 0,
     purchases: [], overdue: [], currencies: { USD: 0, ARS: 0 },
     profile: null, directory: null, companies: new Set(), confirmDays: [], partial: 0, payEvidence: [],
   };
@@ -126,6 +127,13 @@ export function buildSupplierBook({ orders = [], items = [], events = [], invoic
       if (lead >= 0) supplier.leads.push(lead);
     }
     if (arrival && order.eta) { if (arrival <= dayOf(order.eta)) supplier.onTime += 1; else supplier.late += 1; }
+    // 11/12: COMPLETA = mandó todo lo pedido. Se mide en las recibidas y en las parciales cuya fecha estimada ya pasó.
+    const lines = (itemsBy.get(order.id) || []).filter((item) => Number(item.quantity) > 0);
+    const closed = order.status === 'recibida' || (order.status === 'recibida_parcial' && order.eta && dayOf(order.eta) < now);
+    if (closed && lines.length) {
+      supplier.fillOrders += 1;
+      if (lines.every((item) => (Number(item.received_qty) || 0) >= Number(item.quantity))) supplier.fillComplete += 1;
+    }
     // Cómo factura: cuántas facturas comparamos, cuántas vinieron con diferencias y cuántas siguen sin resolver.
     const orderInvoices = invoicesBy.get(order.id) || [];
     const lastInvoice = orderInvoices.filter((row) => row.kind === 'factura').sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')))[0];
@@ -238,6 +246,8 @@ function finish(supplier, today) {
     leadDays: median(supplier.leads),
     leadSamples: supplier.leads.length,
     onTimePct: measured ? Math.round((supplier.onTime / measured) * 100) : null,
+    completePct: supplier.fillOrders ? Math.round((supplier.fillComplete / supplier.fillOrders) * 100) : null,
+    fillOrders: supplier.fillOrders,
     measured,
     payments: supplier.payments,
     paymentsTotal: supplier.paymentsTotal,
@@ -311,6 +321,10 @@ export function supplierVerdict(supplier = {}) {
   if (supplier.measured >= 2 && supplier.onTimePct != null) {
     if (supplier.onTimePct >= 80) good.push(`Entrega a tiempo el ${supplier.onTimePct} % de las veces.`);
     else if (supplier.onTimePct < 60) bad.push(`Entregó a tiempo solo el ${supplier.onTimePct} % de las veces.`);
+  }
+  if (supplier.fillOrders >= 2 && supplier.completePct != null) {
+    if (supplier.completePct >= 90) good.push(`Manda el pedido completo el ${supplier.completePct} % de las veces.`);
+    else if (supplier.completePct < 70) bad.push(`Mandó el pedido completo solo el ${supplier.completePct} % de las veces.`);
   }
   if (supplier.invoices >= 1) {
     const share = supplier.invoiceDiffs / supplier.invoices;

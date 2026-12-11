@@ -193,7 +193,7 @@ export function importeDiario(v) {
   return numeroBanco(s);
 }
 
-const COLUMNAS = [['fecha', 'fecha'], ['cliente', 'cliente'], ['ref', 'ref.'], ['importe', 'importe'], ['tipo', 'tipo'], ['cuenta', 'cuenta'], ['recibo', 'recibo cliente'], ['op', 'orden de pago'], ['banco', 'banco emisor']];
+const COLUMNAS = [['fecha', 'fecha'], ['cliente', 'cliente'], ['ref', 'ref.'], ['importe', 'importe'], ['tipo', 'tipo'], ['cuenta', 'cuenta'], ['recibo', 'recibo cliente'], ['op', 'orden de pago'], ['banco', 'banco emisor'], ['propio', 'bco propio']];
 
 /** Lee la hoja «Recibos» del DIARIO ya pasada a filas (Excel) o un texto pegado (CSV/TSV). */
 export function leerDiario(origen) {
@@ -217,7 +217,7 @@ export function leerDiario(origen) {
     const importe = importeDiario(f[idx.importe]);
     if (!fecha || importe == null || importe === 0) { if (f.some((c) => c != null && String(c).trim() !== '')) ignoradas += 1; continue; }
     const t = (k) => (idx[k] >= 0 ? String(f[idx[k]] ?? '').replace(/\s+/g, ' ').trim() : '');
-    filas.push({ fila: r + 1, fecha, cliente: t('cliente'), ref: t('ref'), importe, tipo: t('tipo'), cuenta: t('cuenta'), recibo: t('recibo'), op: t('op'), banco: t('banco') });
+    filas.push({ fila: r + 1, fecha, cliente: t('cliente'), ref: t('ref'), importe, tipo: t('tipo'), cuenta: t('cuenta'), recibo: t('recibo'), op: t('op'), banco: t('banco'), propio: t('propio') });
   }
   const avisos = [];
   if (!filas.length) avisos.push('No pude leer ninguna fila con fecha e importe.');

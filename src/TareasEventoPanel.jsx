@@ -23,7 +23,8 @@ export function TareasEventoPanel() {
       const response = await adminFetch({ action: "tareas-evento", ...body });
       const data = await response.json().catch(() => null);
       if (!response.ok || data?.error) { setMessage(data?.error || "No se pudo."); return null; }
-      if (data.config) { setConfig(data.config); setMastinPara(data.config.mastinPara || ""); }
+      if (data?.config) { setConfig(data.config); setMastinPara(data.config.mastinPara || ""); }
+      else if (body.op === "status") setMessage("No se pudo leer la configuración. Probá de nuevo más tarde.");
       return data;
     } catch { setMessage("Sin conexión con el servidor."); return null; } finally { setBusy(false); }
   }

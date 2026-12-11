@@ -1,3 +1,4 @@
+import { TareasEventoPanel } from "./TareasEventoPanel.jsx";
 import { memo, useState } from "react";
 import MetaRegisterNumber from "./MetaRegisterNumber.jsx";
 import {
@@ -402,6 +403,7 @@ function DataSettingsBase({ data, setData, session, syncStatus, myChannels: myCh
         <VercelUsage supabase={supabase} />
         <IntegrationsStatus supabase={supabase} />
         <MailAlerts supabase={supabase} />
+        <TareasEventoPanel />
         <DataHealth supabase={supabase} />
       </>)}
       {shown === "mercadolibre" && onlineConfigured && isAdmin && <MercadoLibreSync supabase={supabase} session={session} />}

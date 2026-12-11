@@ -27,7 +27,9 @@ export function enDiario(pago = {}, filas = []) {
       if (!out.some((o) => o.fuente === f.fuente && o.fila === f.fila)) out.push({ ...f, nro: n.nro, cheque: n.cheque });
     }
   }
-  return out;
+  // 11/12 (Felipe): si el mismo número ya está en el DIARIO real, no se avisa además por el diario de prueba (salía dos veces).
+  const enReal = new Set(out.filter((o) => o.fuente === 'real').map((o) => digitos(o.nro)));
+  return out.filter((o) => o.fuente === 'real' || !enReal.has(digitos(o.nro)));
 }
 
 /** Texto corto para la tarjeta: «En el DIARIO (fila 5501, 16/10, recibo 6069): E40983222 por $ 867.637,81». */

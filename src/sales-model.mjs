@@ -191,6 +191,19 @@ export function salesToCsv(sales = []) {
   return `﻿${lines.join('\r\n')}`;
 }
 
+// 11/12 (vínculo con Contabilium): «0006-00011725», con el número completo como en contabilium_comprobantes.numero.
+// Se calcula ANTES de borrar el punto de venta de las COT (que en Contabilium sí lo tienen). Si la clave guardada
+// (la del PDF, con el número completo) ya no coincide con el punto de venta y el número editados, se recalcula.
+export function saleDocumentKey(sale = {}) {
+  const pv = String(sale.pointOfSale || '').replace(/\D/g, '');
+  const nro = String(sale.documentNumber || '').replace(/\D/g, '');
+  const stored = String(sale.documentKey || '');
+  const match = stored.match(/^(\d{4})-(\d{8})$/);
+  if (match && (!pv || match[1] === pv.padStart(4, '0')) && nro && match[2].endsWith(nro.slice(-5).padStart(5, '0'))) return stored;
+  if (!pv || !nro || Number(nro) === 0) return '';
+  return `${pv.slice(-4).padStart(4, '0')}-${nro.slice(-8).padStart(8, '0')}`;
+}
+
 export function normalizedSale(sale, units = SALES_UNITS) {
   const pointOfSale = sale.documentType === 'Factura'
     ? String(sale.pointOfSale || '').padStart(4, '0')
@@ -199,6 +212,8 @@ export function normalizedSale(sale, units = SALES_UNITS) {
     ...sale,
     pointOfSale,
     documentNumber: String(sale.documentNumber || '').padStart(5, '0'),
+    documentKey: saleDocumentKey(sale),
+    customerCuit: String(sale.customerCuit || '').replace(/\D/g, '').length === 11 ? String(sale.customerCuit).replace(/\D/g, '') : '',
     netAmount: Number(sale.netAmount || 0),
     currency: sale.currency === 'USD' ? 'USD' : 'ARS',
     exchangeRate: sale.currency === 'USD' ? Number(sale.exchangeRate || 0) : 0,

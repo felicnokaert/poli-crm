@@ -115,7 +115,7 @@ const FILTROS = {
   'src/ShopifyBoard.jsx|Estado': 'filtro', 'src/ShopifyBoard.jsx|Filtro': 'filtro', 'src/ShopifyBoard.jsx|Ordenar catálogo': 'filtro', 'src/ShopifyBoard.jsx|Período': 'filtro', 'src/ShopifyBoard.jsx|Qué mostrar': 'filtro',
   'src/Tasks.jsx|Automatizaciones': 'parte de Tareas → Automatizaciones (Mesa de agentes e Ideas)',
   'src/TechnicalDocuments.jsx|Base técnica': 'parte de Academia → Fichas técnicas',
-  'src/WhatsAppInbox.jsx|Línea de WhatsApp': 'Por revisar (en pausa, solo administradores)',
+  'src/WhatsAppInbox.jsx|Empresa': 'filtro por empresa de Por revisar (en pausa, solo administradores); plataforma y tipo son botones de filtro',
   'src/logistica/Deposito3D.jsx|Depósito': 'filtro (Villa Domínico / Mar del Plata)',
   'src/logistica/Devoluciones.jsx|': 'filtro', 'src/logistica/StockKits.jsx|Filtrar stock de kits': 'filtro por estado', 'src/NotificationBell.jsx|': 'filtro de la campanita',
 };

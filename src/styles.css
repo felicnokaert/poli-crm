@@ -7062,3 +7062,72 @@ button.mtf-chip { cursor: pointer; }
   .mtf-fechas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mtf-mes-filtro { grid-column: 1 / -1; }
 }
+/* 11/12: ventas cargadas a mano ↔ Contabilium (estado del vínculo y ficha de la venta) */
+.sale-link-chip { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: var(--radius-pill); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; background: var(--color-bg-soft); color: var(--color-text-mid); }
+.sale-link-chip.is-ok { background: var(--color-success-bg); color: var(--color-success); }
+.sale-link-chip.is-warn { background: var(--color-amber-bg); color: var(--color-amber-text); }
+.sale-link-chip.is-bad { background: var(--color-danger-bg); color: var(--color-danger-text); }
+.sale-link-chip.is-ctb { background: var(--color-bg-soft); color: var(--color-text-dark); }
+.sale-link-filter { flex-wrap: wrap; margin: 4px 0 8px; }
+.sale-row-main > div > span + span { margin-top: 2px; }
+.ms-pending { display: block; margin-top: 2px; }
+.ms-doc-row { cursor: pointer; }
+.ms-doc-row:hover td, .ms-doc-row:focus-visible td { background: var(--color-bg-soft); }
+.ms-doc-row:focus-visible { outline: 3px solid var(--brand-red); outline-offset: -3px; }
+.sale-detail { width: min(860px, 100%); }
+.sale-detail-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; margin: 0 0 14px; }
+.sale-detail-grid dt { font-size: var(--fs-xs); color: var(--color-text-gray); font-weight: 600; }
+.sale-detail-grid dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.sale-detail-h { margin: 16px 0 8px; font-size: var(--fs-md, 16px); }
+.sale-detail-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.sale-detail-totals > div { display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: var(--radius-md); background: var(--color-bg-soft); }
+.sale-detail-totals span { font-size: var(--fs-xs); color: var(--color-text-gray); }
+.sale-detail-pdf { margin-top: 12px; }
+.sale-detail-suggest ul { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.sale-detail-suggest li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--color-border-light); border-radius: var(--radius-md); }
+.sale-detail-suggest li > span { min-width: 0; flex: 1 1 220px; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .sale-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sale-detail .modal-actions { flex-wrap: wrap; }
+}
+@media (max-width: 400px) {
+  .sale-detail-grid { grid-template-columns: 1fr; }
+  .sale-detail { padding: 16px; }
+}
+
+/* 11/12 Por revisar con todas las cuentas: chips de empresa y plataforma, filtros y «Cuentas conectadas». */
+.source-filters { display: grid; gap: 8px; min-width: 0; }
+.source-filter-row { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.source-tabs { width: fit-content; max-width: 100%; overflow-x: auto; }
+.source-tabs button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.source-tabs .channel-dot { display: inline-block; }
+.source-count { font-size: var(--fs-xs); font-weight: 700; opacity: 0.75; }
+.inbox-message .source-chips, .source-message .source-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; }
+.inbox-message .source-chip, .source-chip { display: inline-flex; align-items: center; gap: 5px; margin: 0; padding: 3px 9px; border-radius: var(--radius-pill); font-size: var(--fs-xs); font-weight: 700; line-height: 1.35; color: var(--color-text-body); }
+.source-chips { --chip-color: #475569; }
+.company-chip { background: color-mix(in srgb, var(--chip-color) 13%, transparent); border: 1px solid color-mix(in srgb, var(--chip-color) 45%, transparent); }
+.inbox-message .company-chip-dot, .company-chip-dot { display: inline-block; width: 8px; height: 8px; margin: 0; border-radius: 50%; background: var(--chip-color); flex: 0 0 auto; }
+.platform-chip { background: var(--color-bg-soft); border: 1px solid var(--color-border); }
+.platform-chip.is-comment { border-style: dashed; }
+.platform-whatsapp svg { color: #128c4a; }
+.platform-instagram svg { color: #c13584; }
+.platform-facebook svg { color: #1877f2; }
+.post-link { margin: 2px 0 0 37px; color: var(--color-text-gray); font-size: var(--fs-xs); }
+.post-link a { font-weight: 700; }
+.connected-accounts .account-list { display: grid; gap: 10px; margin: 12px 0; }
+.account-row { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-xl); min-width: 0; }
+.account-color { flex: 0 0 6px; align-self: stretch; border-radius: 4px; }
+.account-main { flex: 1; min-width: 0; }
+.account-main strong { margin-right: 8px; }
+.account-main small { display: block; margin-top: 4px; color: var(--color-text-gray); }
+.account-main p { margin: 4px 0 0; font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.account-add { flex-wrap: wrap; justify-content: flex-start; align-items: center; margin-bottom: 12px; }
+.account-add button { display: inline-flex; align-items: center; gap: 6px; }
+.color-field { display: flex; gap: 8px; }
+.color-field input[type="color"] { flex: 0 0 44px; width: 44px; height: 40px; padding: 2px; }
+.color-field input:not([type]) { flex: 1; min-width: 0; }
+@media (max-width: 560px) {
+  .account-row { flex-wrap: wrap; }
+  .account-row .modal-actions { width: 100%; }
+  .post-link { margin-left: 8px; }
+}

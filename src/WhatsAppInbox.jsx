@@ -9,6 +9,20 @@ import { FAMILIES } from "./families.mjs";
 import { Empty } from "./ui-primitives";
 import { InboxRow, LegacyInboxRow } from "./InboxComponents";
 import { CHANNELS } from "./app-shared";
+import { PlatformIcon } from "./PlatformIcon.jsx";
+import { companiesFor, matchesSource, sourceCounts } from "./inbox-sources.mjs";
+
+const PLATFORM_OPTIONS = [
+  ["all", "Todas"],
+  ["whatsapp", "WhatsApp"],
+  ["instagram", "Instagram"],
+  ["facebook", "Facebook"],
+];
+const KIND_OPTIONS = [
+  ["all", "Todo"],
+  ["message", "Mensajes"],
+  ["comment", "Comentarios"],
+];
 
 function WhatsAppInboxBase({
   items,
@@ -37,7 +51,10 @@ function WhatsAppInboxBase({
   const [showStale, setShowStale] = useState(false);
   const [showAnswered, setShowAnswered] = useState(false);
   const [query, setQuery] = useState("");
-  const [channel, setChannel] = useState("all");
+  // 11/12: filtros combinables por empresa (agrupa las líneas de cada empresa), plataforma y tipo.
+  const [company, setCompany] = useState("all");
+  const [platform, setPlatform] = useState("all");
+  const [kind, setKind] = useState("all");
   const [family, setFamily] = useState("all");
   const [priority, setPriority] = useState("all");
   const [selected, setSelected] = useState([]);
@@ -62,9 +79,11 @@ function WhatsAppInboxBase({
   const legacyThreads = groupWhatsAppThreads(
     items.filter((item) => item.legacyCapture),
   );
+  const companies = companiesFor(myChannels, CHANNELS);
+  const companyKeys = company === "all" ? null : companies.find((entry) => entry.company === company)?.keys || null;
+  const sourceFilters = { keys: companyKeys, platform, kind };
   const visible = threads.filter((item) => {
-    const matchesChannel =
-      channel === "all" || (item.channels || [item.channel]).includes(channel);
+    const matchesChannel = matchesSource(item, sourceFilters);
     const matchesFamily = family === "all" || item.commercialFamily === family;
     const matchesPriority =
       priority === "all" || item.commercialPriority === priority;
@@ -108,6 +127,18 @@ function WhatsAppInboxBase({
   // Meta manda igual una confirmación de status para ese contacto después
   // del mensaje entrante. Esa es la única señal disponible de "ya atendido"
   // sin inventar nada ni tocar la configuración de WhatsApp.
+  // Conteos de cada filtro sobre lo pendiente (con los otros filtros, la búsqueda, la familia y la prioridad aplicados).
+  const countBase = threads.filter((item) => {
+    if (item.channelConflict || item.classification_status !== "pending") return false;
+    if (new Date(item.occurred_at || 0).getTime() < staleCutoff) return false;
+    if (family !== "all" && item.commercialFamily !== family) return false;
+    if (priority !== "all" && item.commercialPriority !== priority) return false;
+    if (wasAnsweredOutside(item.occurred_at, item.customer_wa_id, statusEvents || [])) return false;
+    return `${item.customer_name || ""} ${item.customer_wa_id || ""} ${item.text_body || ""}`.toLowerCase().includes(query.trim().toLowerCase());
+  });
+  const counts = sourceCounts(countBase, sourceFilters, companies);
+  const hasSocial = myChannels.some((key) => CHANNELS[key]?.platform && CHANNELS[key].platform !== "whatsapp") ||
+    threads.some((item) => /^(ig|fb):/.test(String(item.customer_wa_id || "")));
   const answeredOutside = pending.filter((item) =>
     wasAnsweredOutside(item.occurred_at, item.customer_wa_id, statusEvents || []),
   );
@@ -154,17 +185,40 @@ function WhatsAppInboxBase({
   };
   return (
     <div className="content-stack">
-      {myChannels.length > 1 && (
-        <div className="segmented routine-tabs" role="tablist" aria-label="Línea de WhatsApp" style={{ width: "fit-content", maxWidth: "100%", overflowX: "auto" }}>
-          <button type="button" role="tab" aria-selected={channel === "all"} className={channel === "all" ? "selected" : ""} onClick={() => setChannel("all")}>Todas</button>
-          {myChannels.filter((key) => CHANNELS[key]).map((key) => (
-            <button key={key} type="button" role="tab" aria-selected={channel === key} className={channel === key ? "selected" : ""} onClick={() => setChannel(key)}>
-              <span className="channel-dot" style={{ background: CHANNELS[key].color, display: "inline-block", width: 9, height: 9, borderRadius: "50%", marginRight: 6 }} />
-              {String(CHANNELS[key].name).replace(/^WhatsApp\s+/, "")}
+      <div className="source-filters" aria-label="Filtrar por empresa, plataforma y tipo">
+        {companies.length > 1 && (
+          <div className="segmented routine-tabs source-tabs" role="tablist" aria-label="Empresa">
+            <button type="button" role="tab" aria-selected={company === "all"} className={company === "all" ? "selected" : ""} onClick={() => setCompany("all")}>
+              Todas <span className="source-count">{counts.company.all}</span>
             </button>
-          ))}
-        </div>
-      )}
+            {companies.map((entry) => (
+              <button key={entry.company} type="button" role="tab" aria-selected={company === entry.company} className={company === entry.company ? "selected" : ""} onClick={() => setCompany(entry.company)}>
+                <span className="channel-dot" style={{ background: entry.color }} aria-hidden="true" />
+                {entry.company} <span className="source-count">{counts.company[entry.company] || 0}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {hasSocial && (
+          <div className="source-filter-row">
+            <div className="segmented source-tabs" role="group" aria-label="Plataforma">
+              {PLATFORM_OPTIONS.map(([value, label]) => (
+                <button key={value} type="button" aria-pressed={platform === value} className={platform === value ? "selected" : ""} onClick={() => setPlatform(value)}>
+                  {value !== "all" && <PlatformIcon platform={value} />}
+                  {label} <span className="source-count">{counts.platform[value] || 0}</span>
+                </button>
+              ))}
+            </div>
+            <div className="segmented source-tabs" role="group" aria-label="Tipo">
+              {KIND_OPTIONS.map(([value, label]) => (
+                <button key={value} type="button" aria-pressed={kind === value} className={kind === value ? "selected" : ""} onClick={() => setKind(value)}>
+                  {label} <span className="source-count">{counts.kind[value] || 0}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
       <section className="panel">
         <div className="panel-head">
           <div>

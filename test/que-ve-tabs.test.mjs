@@ -72,7 +72,7 @@ const FILTROS = {
   'src/MastinPedidos.jsx|Qué pedidos ver': 'filtro (Para facturar / Facturados / Cancelados) dentro de MAS TIN → Pedidos',
   'src/MlQuestions.jsx|Preguntas': 'parte de Mercado Libre → Preguntas (Sin responder / Historial, mismo permiso mercadolibre.preguntas)',
   'src/Comisiones.jsx|Comisiones': 'Comisiones (4/12: salió de Ventas; hoy no la dibuja ninguna pantalla)',
-  'src/DailyQueues.jsx|`Hoy: ${title.toLocaleLowerCase(\'es-AR\')}`': 'parte de Prospección → Hoy',
+  'src/DailyQueues.jsx|`Hoy: ${title.toLocaleLowerCase(\'es-AR\')}`': 'parte de Prospección → Para trabajar → Lo de hoy',
   'src/Dashboard.jsx|Tipo de alerta': 'filtro',
   'src/DataSettings.jsx|Secciones de Datos': 'Datos: para quien no es administrador solo hay Respaldo y WhatsApp',
   'src/DemoModules.jsx|Submódulos': 'maqueta de prueba (usa tabSubs)',

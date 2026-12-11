@@ -5,6 +5,7 @@
 // lleva solo los datos para imprimir encima. Ya no se sube una imagen del CAI: cada talonario guarda su CAI, vencimiento,
 // rango y último número (TALONARIOS, editables por administradores en crm_system_status 'mastin-docs').
 import { codigoDe, productoDe, rendicionDe } from './mastin-pedidos.mjs';
+import { esRemitoAnulado } from './mastin-anular.mjs';
 
 // Datos de los talonarios impresos (fotos de Felipe, 9/12).
 export const TALONARIOS = {
@@ -204,7 +205,8 @@ export function siguienteNumero(ultimo = '', punto = '0002') {
 /**
  * 11/12 (Felipe: «que Nahuel y Juan Manuel puedan editar el número, por si hicieron uno a mano, y que después siga
  * correlativa»). Números ya usados del talonario: el último guardado y los remitos/LP que figuran en la app.
- * tipo 'remito': remitos [{ numero }] (mastin_remitos); tipo 'lp': docs.lps.
+ * tipo 'remito': remitos [{ numero }] (mastin_remitos, también los ANULADOS: un número anulado no se vuelve a usar);
+ * tipo 'lp': docs.lps.
  */
 export function numerosUsados(tipo = 'remito', { docs = {}, remitos = [] } = {}) {
   const lista = tipo === 'lp' ? (docs?.lps || []).map((l) => l.numero) : (remitos || []).map((r) => r.numero);
@@ -455,6 +457,8 @@ export function marcasDeRemitos(remitos = []) {
   const facturas = new Set();
   const parciales = new Map();
   for (const r of remitos || []) {
+    // 11/12: un remito ANULADO no cuenta: su pedido / factura vuelve a quedar sin remito (el número sigue usado).
+    if (esRemitoAnulado(r)) continue;
     const texto = String(r.sistemas || '');
     const nums = [...new Set([...texto.matchAll(/0003-\d{8}/g)].map((m) => m[0]))];
     if (/Entrega parcial/i.test(texto) && nums.length === 1) {

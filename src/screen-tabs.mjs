@@ -35,12 +35,14 @@ export const AUTOMATION_TABS = [t('mesa', 'Mesa de agentes', null), t('ideas', '
 export const CLIENTS_TABS = [t('empresas', 'Empresas'), t('sinmail', 'Sin mail'), t('directorio', 'Diferencias con Contabilium')];
 export const MAP_TABS = [t('aplicadores', 'Aplicadores (RAPYP)'), t('ventas', 'Ventas (sin aplicadores)', 'Ventas (sin aplicadores)', 'ventas'), t('prospectos', 'Prospectos')];
 
-// Prospección: 4 grupos y sus partes (1/12).
+// Prospección: 2 grupos y sus partes (11/12; antes 4 desde el 1/12).
+// 11/12 (Felipe: «Ajustes no lo entiendo, lo sacaría; Prospectos son 4 botones, simplificá; unificá Hoy y Prospectos y filtrar»):
+// dos botones. «Para trabajar» junta Hoy y la Lista (con un filtro «Qué ver»); «Buscar empresas» = las campañas (y, plegado,
+// pedirle la lista a otra IA); Limpieza pasó al botón «Limpiar y actualizar todo»;
+// No contactar es una acción de cada prospecto + una lista plegada; Reglas quedó plegada solo para administradores.
 export const PROSPECT_GROUPS = [
-  { key: 'hoy', label: 'Hoy', tabs: [['hoy', 'Hoy']] },
-  { key: 'prospectos', label: 'Prospectos', tabs: [['prospectos', 'Lista'], ['campanas', 'Campañas'], ['buscar', 'Buscar con IA'], ['limpieza', 'Limpieza']] },
+  { key: 'prospectos', label: 'Prospectos', tabs: [['trabajo', 'Para trabajar'], ['campanas', 'Buscar empresas']] },
   { key: 'mensajes', label: 'Mensajes', tabs: [['respuestas', 'Respuestas rápidas'], ['salida', 'Bandeja de salida']] },
-  { key: 'ajustes', label: 'Ajustes', tabs: [['reglas', 'Reglas'], ['nocontactar', 'No contactar']] },
 ];
 export const PROSPECT_TABS = PROSPECT_GROUPS.flatMap((group) => group.tabs.map(([id, label]) => t(id, label)));
 

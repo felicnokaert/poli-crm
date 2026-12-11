@@ -18,17 +18,21 @@ import { createMatcher, matchProspect, matchSignature } from './prospect-dedupe.
 import { recordDeletions, restoreRecordId } from './workspace.mjs';
 import { buildQueue } from './prospect-queue.mjs';
 import { DailyQueues } from './DailyQueues.jsx';
-import { applyResearch, companyFromTitle } from './prospect-research-apply.mjs';
+import { applyResearch } from './prospect-research-apply.mjs';
 import { markProspect } from './prospect-convert.mjs';
 import { remoteLabel } from './prospect-requests.mjs';
 import { buildImportPlan, parseProspectsText, applyImportPlan, importFingerprint } from './prospect-import.mjs';
 import { AI_TOOLS, RESEARCH_COOLDOWN_DAYS, RESEARCH_MINUTES, buildResearchPrompt, exclusionNames } from './prospect-playbook.mjs';
 import { readFileSmart } from './text-decode.mjs';
 import { applyEnrichment } from './prospect-enrich-apply.mjs';
-import { DAILY_TARGET, currentFocus, scopeDescription, zoneStatus } from './prospect-plan.mjs';
+import { currentFocus } from './prospect-plan.mjs';
 
 import { DoNotContactPanel } from './DoNotContactPanel.jsx';
-import { ProspectCleanup } from './ProspectCleanup.jsx';
+import { ProspectTidy } from './ProspectTidy.jsx';
+import { applyTidy } from './prospect-tidy.mjs';
+import { classifyProspect, CONTACT_LABEL, FIT_LABEL } from './prospect-cleanup.mjs';
+import { ZONES, zoneOf } from './prospect-calls.mjs';
+import { isChannelAdmin } from './user-channels.mjs';
 import { ProspectCalls } from './ProspectCalls.jsx';
 import { noteCall } from './prospect-calls.mjs';
 import { discardMany, keepMany } from './prospect-cleanup.mjs';
@@ -41,8 +45,8 @@ import { arToday } from './ar-date.mjs';
 import { ProspectCampaigns } from './ProspectCampaigns.jsx';
 import { campaignMessage } from './prospect-campaigns.mjs';
 
-// 1/12: Hoy (clientes y prospectos para contactar), Prospectos (la lista, buscar y limpiar),
-// Mensajes (respuestas rápidas y mails) y Ajustes (reglas y no contactar).
+// 11/12: dos botones. Prospectos (Para trabajar = lo de hoy + todos con filtros; Buscar empresas = campañas) y Mensajes
+// (respuestas rápidas y mails). Limpieza vive en «Limpiar y actualizar todo», No contactar se pliega y Reglas solo administradores.
 // 03/12: pestañas en src/screen-tabs.mjs (también las usa «Qué ve»).
 export { PROSPECT_GROUPS };
 export function groupOfTab(tab) {
@@ -108,7 +112,15 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
   const billingCustomers = useBillingCustomers(supabase);
   const clients = Array.isArray(data.clients) ? data.clients : EMPTY;
   const switches = data.prospectSwitches || {};
-  const [tab, setTab] = useState(supabase ? 'hoy' : 'prospectos'); // sin cuenta en línea no hay facturación: entra directo a la lista
+  const [tab, setTab] = useState('trabajo');
+  // «Qué ver» dentro de Para trabajar: lo de hoy (las colas con el mensaje listo) o todos los prospectos con filtros.
+  // Sin cuenta en línea no hay facturación: entra directo a todos.
+  const [workView, setWorkView] = useState(supabase ? 'hoy' : 'todos');
+  const [zoneFilter, setZoneFilter] = useState('');
+  const [phoneFilter, setPhoneFilter] = useState('');
+  const [fitFilter, setFitFilter] = useState('');
+  const [panel, setPanel] = useState(''); // '' | 'limpiar' | 'nocontactar'
+  const openList = () => { setTab('trabajo'); setWorkView('todos'); };
   const [familyFilter, setFamilyFilter] = useState('Todas');
   const [stateFilter, setStateFilter] = useState('Todos');
   const [dailyList, setDailyList] = useState(null);
@@ -132,15 +144,10 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
   const [cities, setCities] = useState(citiesProp || []);
   const [provinces, setProvinces] = useState(provincesProp || {});
   const focus = useMemo(() => currentFocus(new Date(), switches, data.prospectFocus), [switches, data.prospectFocus]);
-  const [planFamily, setPlanFamily] = useState(focus.family);
-  const [zone, setZone] = useState(null);
-  const [provSel, setProvSel] = useState('');
-  const [rubrosText, setRubrosText] = useState('');
-  const [searching, setSearching] = useState(false);
-  const [web, setWeb] = useState({ running: false, log: [], summary: '' });
+  const planFamily = focus.family;
   // Google Maps solo aparece si el servidor lo tiene activado (apagado por defecto).
   const [sources, setSources] = useState(['OpenStreetMap']);
-  const [source, setSource] = useState('OpenStreetMap');
+  const source = 'OpenStreetMap';
   useEffect(() => {
     if (!session?.access_token || typeof fetch !== 'function') return;
     fetch('/api/prospeccion', { method: 'POST', headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'sources' }) })
@@ -164,16 +171,9 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
     return () => { cancelled = true; };
   }, [citiesProp]);
 
-  useEffect(() => {
-    setRubrosText((familyConfig(planFamily)?.rubros || []).join(', '));
-    setZone(null);
-  }, [planFamily]);
 
-  const today = arToday();
   // Zonas sugeridas por déficit de cobertura (habitantes por cliente/prospecto de la
   // familia); si la familia todavía no tiene datos, por población.
-  const provinceCities = useMemo(() => (provSel ? cities.filter((item) => item.prov === provSel).sort((a, b) => b.pob - a.pob) : []), [provSel, cities]);
-  const loadedToday = prospects.filter((item) => String(item.createdAt || '').slice(0, 10) === today && item.family === planFamily).length;
 
   // Comparar contra toda la cartera es pesado (cientos de prospectos x miles de empresas): solo se
   // rehace cuando cambia un dato que se compara, no al clasificar (19/10: tardaba al tocar un botón).
@@ -184,7 +184,12 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
     [matchKey],
   );
 
-  const visible = prospects.filter((item) => (familyFilter === 'Todas' || item.family === familyFilter) && (stateFilter === 'Todos' || item.state === stateFilter));
+  // Sugerencia de Limpieza y tipo de teléfono de cada uno (para los filtros de la lista).
+  const classified = useMemo(() => new Map(prospects.map((item) => [item.id, classifyProspect(item)])), [prospects]);
+  const visible = prospects.filter((item) => (familyFilter === 'Todas' || item.family === familyFilter) && (stateFilter === 'Todos' || item.state === stateFilter)
+    && (!zoneFilter || zoneOf(item) === zoneFilter)
+    && (!phoneFilter || classified.get(item.id)?.contact === phoneFilter)
+    && (!fitFilter || (fitFilter === 'bloqueado' ? Boolean(blockedBy(item, blockList)) : classified.get(item.id)?.fit === fitFilter)));
   // 3/11 (Felipe: «tengo como 500 prospectos, no me aparece la opción de mandarles mail»): cuántos tienen mail y armar sus 3 mails de a tandas de 100.
   const validMail = (item) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(item.email || '').trim());
   const inOutbox = new Set(outbox.filter((item) => item.state !== 'borrado').map((item) => item.prospectId));
@@ -279,6 +284,23 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
     setData((current) => noteCall(current, id, result, { user: userEmail, email: extra.email }));
     if (result === 'hablamos') mark(id, 'Contactado', 'Llamada');
     else if (result === 'sin-interes') mark(id, 'Sin interés', extra.outcome || 'No le interesa');
+  }
+  // «Limpiar y actualizar todo» (11/12): aplica la vista previa y deja un Deshacer que devuelve cada prospecto tocado como estaba.
+  function applyTidyPlan(plan) {
+    const before = new Map(prospects.map((item) => [item.id, item]));
+    const beforeOutbox = outbox;
+    const dropped = (plan.groups || []).flatMap((group) => group.dropIds);
+    setData((current) => applyTidy(current, plan, { user: userEmail }));
+    setUndo({
+      id: crypto.randomUUID(),
+      text: `Prospectos actualizados${dropped.length ? ` (${dropped.length} duplicados juntados)` : ''}.`,
+      apply: (current) => {
+        const present = new Set((current.prospects || []).map((item) => item.id));
+        let next = { ...current, outbox: beforeOutbox, prospects: [...(current.prospects || []).map((item) => before.get(item.id) || item), ...dropped.filter((id) => !present.has(id) && before.has(id)).map((id) => before.get(id))] };
+        for (const id of dropped) next = restoreRecordId(next, 'prospects', id);
+        return next;
+      },
+    });
   }
   function keepProspects(ids) {
     setData((current) => keepMany(current, ids));
@@ -376,20 +398,6 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
     }
   }
 
-  async function runSearch() {
-    if (!zone || !session?.access_token) return;
-    const rubros = rubrosText.split(',').map((item) => item.trim()).filter(Boolean);
-    if (!rubros.length) { setMessage('Elegí al menos un rubro para buscar.'); return; }
-    setSearching(true);
-    setMessage('');
-    try {
-      const result = await searchZone({ zone, family: planFamily, rubros, source });
-      setMessage(result.text || '');
-    } finally {
-      setSearching(false);
-    }
-  }
-
   async function api(body) {
     const response = await fetch('/api/prospeccion', {
       method: 'POST',
@@ -414,66 +422,6 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
     }
   }
 
-  // Investigación en la app: busca páginas del rubro y la zona, lee cada sitio y
-  // carga solo las que encajan, mostrando el razonamiento de cada una.
-  async function runWebResearch() {
-    if (!zone || !session?.access_token) return;
-    const rubros = rubrosText.split(',').map((item) => item.trim()).filter(Boolean);
-    if (!rubros.length) { setMessage('Elegí al menos un rubro para investigar.'); return; }
-    const provinceName = provinces[zone.prov] || '';
-    const searchId = crypto.randomUUID();
-    setWeb({ running: true, log: [], summary: 'Buscando páginas de empresas en la web…' });
-    try {
-      const found = await api({ action: 'discover', rubros, city: zone.nombre, province: provinceName, family: planFamily });
-      if (!found.ok) { setWeb({ running: false, log: [], summary: found.payload.error || 'No se pudo buscar en la web.' }); return; }
-      const knownHosts = new Set([...prospects, ...clients].map((item) => String(item.website || '').toLowerCase().replace(/^https?:\/\/(www\.)?/, '').split('/')[0]).filter(Boolean));
-      const candidates = (found.payload.candidates || []).filter((item) => !knownHosts.has(item.host)).slice(0, 10);
-      if (!candidates.length) {
-        const detail = (found.payload.engines || []).length ? ` Detalle: ${found.payload.engines.join(' · ')}.` : '';
-        setWeb({ running: false, log: [], summary: (found.payload.rawResults ? `Los buscadores devolvieron ${found.payload.rawResults} resultados, pero ninguna empresa nueva con sitio propio (el resto eran redes, directorios o empresas que ya tenés). Probá con otros rubros.` : 'Los buscadores web no devolvieron resultados (pueden estar bloqueando consultas automáticas). Probá más tarde o usá la búsqueda en OpenStreetMap.') + detail });
-        return;
-      }
-      const log = [];
-      let added = 0;
-      for (let index = 0; index < candidates.length; index += 1) {
-        const candidate = candidates[index];
-        setWeb({ running: true, log: [...log], summary: `Leyendo sitio ${index + 1} de ${candidates.length}: ${candidate.host}` });
-        const { ok, payload } = await api({ action: 'research', website: candidate.website, family: planFamily, rubros });
-        if (!ok) { log.push({ host: candidate.host, title: candidate.title, status: 'No se pudo leer', reasoning: [payload.error || 'El sitio no respondió.'] }); continue; }
-        const company = companyFromTitle(candidate.title, candidate.host);
-        if (payload.score >= 30 && !payload.blockedByRobots) {
-          const now = new Date().toISOString();
-          const base = blankProspect({ company, family: planFamily, rubro: rubros[0], city: zone.nombre, province: provinceName, website: payload.website || candidate.website, source: 'Investigación en la app', searchId, competitor: isCompetitor(company) }, { id: crypto.randomUUID(), now });
-          const made = applyResearch(base, payload, now).prospect;
-          setData((current) => ({ ...current, prospects: [...(Array.isArray(current.prospects) ? current.prospects : []), made] }));
-          added += 1;
-          log.push({ host: candidate.host, title: company, status: `Cargada · ${payload.label} ${payload.score}/100`, reasoning: payload.reasoning });
-        } else {
-          log.push({ host: candidate.host, title: companyFromTitle(candidate.title, candidate.host), status: `Descartada · ${payload.label} ${payload.score}/100`, reasoning: payload.reasoning });
-        }
-      }
-      const now = new Date().toISOString();
-      setData((current) => ({ ...current, prospectSearches: [...(Array.isArray(current.prospectSearches) ? current.prospectSearches : []), { id: searchId, family: planFamily, zoneId: zone.id, zoneName: zone.nombre, province: provinceName, date: now.slice(0, 10), source: 'Investigación en la app', rubros, status: 'ok', found: added, returned: candidates.length, fresh: added, createdAt: now }] }));
-      setWeb({ running: false, log, summary: `Investigación terminada en ${zone.nombre}: leí ${candidates.length} sitios y cargué ${added} que encajan.` });
-    } catch {
-      setWeb({ running: false, log: [], summary: 'Se cortó la investigación. Revisá tu conexión y probá de nuevo.' });
-    }
-  }
-
-  function closeZone() {
-    if (!zone) return;
-    const now = new Date().toISOString();
-    setData((current) => ({
-      ...current,
-      prospectSearches: [...(Array.isArray(current.prospectSearches) ? current.prospectSearches : []), {
-        id: crypto.randomUUID(), family: planFamily, zoneId: zone.id, zoneName: zone.nombre, province: provinces[zone.prov] || '',
-        date: now.slice(0, 10), found: 0, exhausted: true, source: 'Manual', createdAt: now,
-      }],
-    }));
-    setMessage(`${zone.nombre} quedó como "agotada por ahora" para ${planFamily}: se vuelve a ofrecer en 60 días.`);
-    setZone(null);
-  }
-
   function prepareResearch() {
     const family = research.family || planFamily;
     if (!family) return;
@@ -485,59 +433,6 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
     };
     setData((current) => ({ ...current, researchJobs: [...(Array.isArray(current.researchJobs) ? current.researchJobs : []), job] }));
     setMessage(`Pedido de investigación listo para ${family}. Copialo y lanzalo en la IA que prefieras (abajo).`);
-  }
-
-  // Deja el pedido para que Claude lo investigue en la web (sin costo de API) y devuelva la tabla.
-  async function requestFromClaude() {
-    const family = research.family || planFamily;
-    if (!family || !requests) return;
-    const now = new Date().toISOString();
-    const scope = research.scope.trim() || 'todo el país';
-    const count = Number(research.count) || 20;
-    const job = {
-      id: crypto.randomUUID(), family, scope, count, notes: research.notes, status: 'Pedida: esperando a Claude', remote: true, createdAt: now, updatedAt: now,
-      prompt: buildResearchPrompt({ family, scope, count, exclusions: exclusionNames(clients, prospects), notes: research.notes }),
-    };
-    try {
-      await requests.create(job, userEmail);
-      setData((current) => ({ ...current, researchJobs: [...(Array.isArray(current.researchJobs) ? current.researchJobs : []), job] }));
-      setMessage(`Pedido enviado para ${family}. Para que Claude lo investigue, abrí tu sesión de Claude y decile: "procesá los pedidos de Prospección". El resultado aparece acá.`);
-    } catch {
-      setMessage('No se pudo enviar el pedido. Probá de nuevo o usá "Preparar investigación" para hacerlo a mano.');
-    }
-  }
-
-  // 26/11 (Felipe: «que busque y devuelva la lista, no un prompt»): la IA busca en la web desde el servidor y la tabla
-  // se revisa con el importador de siempre (vista previa antes de cargar). Cuesta ~US$ 0,15-0,30 por búsqueda (Sonnet 5.5); hay tope diario.
-  // 26/11 (Felipe): la búsqueda con IA queda en pausa; cada uno usa el pedido en la IA que prefiera. Para prenderla: true.
-  const PROSPECT_AI_UI = false;
-  const [aiSearching, setAiSearching] = useState(false);
-  async function searchWithAi() {
-    const family = research.family || planFamily;
-    if (!family || !session?.access_token || aiSearching) return;
-    const now = new Date().toISOString();
-    const scope = research.scope.trim() || 'todo el país';
-    const count = Math.min(Number(research.count) || 10, 10);
-    const job = {
-      id: crypto.randomUUID(), family, scope, count, notes: research.notes, status: 'Buscando con IA…', ai: true, createdAt: now, updatedAt: now,
-      prompt: buildResearchPrompt({ family, scope, count, exclusions: exclusionNames(clients, prospects), notes: research.notes }),
-    };
-    setData((current) => ({ ...current, researchJobs: [...(Array.isArray(current.researchJobs) ? current.researchJobs : []), job] }));
-    setAiSearching(true);
-    setMessage(`La IA está buscando ${family} en ${scope}… tarda entre 20 y 50 segundos.`);
-    try {
-      const { ok, payload } = await api({ action: 'ai-search', prompt: job.prompt });
-      if (!ok) { setJobStatus(job.id, 'Falló la investigación'); setMessage(payload.error || 'La búsqueda con IA no anduvo. Probá de nuevo.'); return; }
-      setJobText((current) => ({ ...current, [job.id]: payload.text }));
-      setJobStatus(job.id, 'Resultado listo');
-      analyzeImport(payload.text, job.id);
-      setMessage(`Listo: la IA hizo ${payload.cost?.searches ?? '?'} búsquedas (costo aprox. US$ ${Number(payload.cost?.usd || 0).toFixed(2)}; ${payload.usedToday} de ${payload.cap} hoy). Revisá la vista previa y cargá las que te sirvan.`);
-    } catch {
-      setJobStatus(job.id, 'Falló la investigación');
-      setMessage('Se cortó la búsqueda con IA. Revisá tu conexión y probá de nuevo.');
-    } finally {
-      setAiSearching(false);
-    }
   }
 
   // Mientras haya pedidos esperando a Claude, consulta cada 20 s si ya hay resultado.
@@ -682,7 +577,7 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
   const prospectsById = useMemo(() => new Map(prospects.map((item) => [item.id, item])), [prospects]);
   const shown = dailyList ? bySearch.filter((item) => dailyList.includes(item.id)) : bySearch;
   // Planilla y Tarjetas van por páginas de 25 (28/11, Felipe: nada de «ver más»).
-  const paged = usePaged(shown, 25, [familyFilter, stateFilter, searchFilter, Boolean(dailyList), listView].join("|"));
+  const paged = usePaged(shown, 25, [familyFilter, stateFilter, zoneFilter, phoneFilter, fitFilter, searchFilter, Boolean(dailyList), listView].join("|"));
   const page = paged.rows;
 
   const togglePossible = (id) => setIncludePossible((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
@@ -743,7 +638,7 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
           <p>Empresas que todavía no son clientes. Al marcar un prospecto como Contactado o Con interés pasa a Empresas y desde ahí rige toda la lógica de la app. Nunca se envían mensajes desde acá: el contacto es siempre manual.</p>
         </div>
         <div className="panel-head-actions">
-          <button type="button" className="primary" onClick={() => { setTab('prospectos'); setForm(blankProspect({ family: familyFilter !== 'Todas' ? familyFilter : '' })); }}><Plus size={16} /> Cargar prospecto</button>
+          <button type="button" className="primary" onClick={() => { openList(); setForm(blankProspect({ family: familyFilter !== 'Todas' ? familyFilter : '' })); }}><Plus size={16} /> Cargar prospecto</button>
         </div>
       </div>
 
@@ -761,26 +656,44 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
         </div>
       )}
 
-      {tab === 'hoy' && (
+      {tab === 'trabajo' && (
+        <div className="prospect-workbar">
+          <div className="segmented prospect-view" role="group" aria-label="Qué ver">
+            <button type="button" aria-pressed={workView === 'hoy'} className={workView === 'hoy' ? 'selected' : ''} onClick={() => setWorkView('hoy')}>Lo de hoy</button>
+            <button type="button" aria-pressed={workView === 'todos'} className={workView === 'todos' ? 'selected' : ''} onClick={() => setWorkView('todos')}>Todos los prospectos ({prospects.length})</button>
+          </div>
+          <div className="prospect-workbar-actions">
+            <button type="button" className={panel === 'limpiar' ? 'primary' : 'secondary'} aria-expanded={panel === 'limpiar'} onClick={() => setPanel(panel === 'limpiar' ? '' : 'limpiar')}>Limpiar y actualizar todo</button>
+            <button type="button" className="secondary" aria-expanded={panel === 'nocontactar'} onClick={() => setPanel(panel === 'nocontactar' ? '' : 'nocontactar')}>No contactar ({blockList.filter((entry) => entry && !entry.removedAt).length})</button>
+          </div>
+        </div>
+      )}
+      {tab === 'trabajo' && panel === 'limpiar' && (
+        <ProspectTidy prospects={prospects} checks={checks} customers={billingCustomers} blockList={blockList} onApply={applyTidyPlan} onDiscard={discardProspects} onKeep={keepProspects} onClose={() => setPanel('')} />
+      )}
+      {tab === 'trabajo' && panel === 'nocontactar' && <DoNotContactPanel list={blockList} userEmail={userEmail} onChange={(doNotContact) => setData((current) => ({ ...current, doNotContact }))} />}
+
+      {tab === 'trabajo' && workView === 'hoy' && (
         <DailyQueues
           rules={data.prospectRules} supabase={supabase} clients={filterAllowed(clients, blockList)} prospects={filterAllowed(prospects, blockList)} checks={checks} userEmail={userEmail} setData={setData}
           defaultSender={String(userEmail || '').split('@')[0].split(/[._-]/)[0].replace(/^./, (c) => c.toLocaleUpperCase('es-AR'))}
-          onOpenClient={onOpenClient} onMarkProspect={mark} onOpenProspect={(id) => { setTab('prospectos'); setDetailId(id); }}
+          onOpenClient={onOpenClient} onMarkProspect={mark} onOpenProspect={(id) => { openList(); setDetailId(id); }}
           skipped={skipped} onSkip={(id) => setSkipped((list) => [...list, id])}
           callsPanel={<ProspectCalls prospects={prospects} blockList={blockList} onResult={recordCallResult} />}
         />
       )}
 
       {tab === 'salida' && <OutboxPanel account={userEmail} session={session} onReplies={applyGmailReplies} onOtherContact={addOtherContact} outbox={outbox} onChange={(next) => setData((current) => ({ ...current, outbox: next }))} queueCount={Math.min(10, queue.map((id) => prospectsById.get(id)).filter((item) => String(item?.email || '').includes('@')).length)} onArmQueue={() => armMails(queue.map((id) => prospectsById.get(id)).filter((item) => String(item?.email || '').includes('@')).slice(0, 10))} />}
-      {tab === 'nocontactar' && <DoNotContactPanel list={blockList} userEmail={userEmail} onChange={(doNotContact) => setData((current) => ({ ...current, doNotContact }))} />}
       {tab === 'respuestas' && <QuickReplies defaultSender={senderName} supabase={supabase} />}
-      {tab === 'reglas' && <ProspectRulesPanel rules={data.prospectRules} onChange={(prospectRules) => setData((current) => ({ ...current, prospectRules }))} />}
 
       {tab === 'campanas' && <ProspectCampaigns campaigns={campaigns} prospects={prospects} cities={cities} provinces={provinces} blockList={blockList} senderName={senderName} sources={sources} online={Boolean(session?.access_token)} onSave={saveCampaign} onDelete={deleteCampaign} searchZone={searchZone} onMark={mark} onBlock={(record) => blockRecord(record, 'Marcado desde una campaña')} onArmMails={armCampaignMails} />}
-      {tab === 'limpieza' && <ProspectCleanup prospects={prospects} onDiscard={discardProspects} onKeep={keepProspects} />}
-      {tab === 'buscar' && (<>
-      <details className="panel research-panel" open>
-        <summary><strong>Buscar empresas con IA</strong></summary>
+      {/* 11/12 (Felipe: «¿no habíamos dejado de generar así la búsqueda?»): buscar empresas nuevas es UN lugar, las campañas
+          (buscan en el mapa zona por zona, sin pasos manuales). Se sacó «Pedir a Claude» (pedido manual en prospect_requests; los
+          viejos siguen en el historial) y la búsqueda rápida de una zona (ya está en las campañas). Pedirle la lista a otra IA y
+          pegar la tabla queda como opción plegada. */}
+      {tab === 'campanas' && (<>
+      <details className="panel research-panel" open={researchJobs.some((job) => job.status !== 'Importada' && job.status !== 'Preparada')}>
+        <summary><strong>Otra forma: pedirle la lista a otra IA y pegar la tabla</strong> <span className="muted small">para un rubro o zona que el mapa no encuentra</span></summary>
         <div className="prospect-search-head">
           <div>
             <ol className="muted small">
@@ -822,9 +735,7 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
           </label>
         </div>
         <div className="prospect-search-actions">
-          {PROSPECT_AI_UI && session?.access_token && <button type="button" className="primary big" disabled={aiSearching} onClick={searchWithAi}><Search size={18} /> {aiSearching ? 'Buscando con IA…' : 'Buscar con IA ahora'}</button>}
-          {requests && <button type="button" className={PROSPECT_AI_UI ? "secondary" : "primary big"} onClick={requestFromClaude}>Pedir a Claude (sin costo, tarda más)</button>}
-          <button type="button" className="secondary" onClick={prepareResearch}>{requests ? 'Preparar pedido para otra IA' : <><Search size={18} /> Preparar investigación</>}</button>
+          <button type="button" className="secondary" onClick={prepareResearch}><Search size={18} /> Preparar pedido para otra IA</button>
           <span className="muted small">Se excluyen {exclusionNames(clients, prospects).length} empresas que ya tenés.</span>
         </div>
 
@@ -872,92 +783,9 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
       </>)}
 
 
-      {tab === 'buscar' && <details className="panel prospect-experimental">
-        <summary><strong>Otras formas de buscar (experimental)</strong> <span className="muted small">búsqueda rápida en OpenStreetMap y en la web desde la app; los resultados pueden ser pocos o incompletos</span></summary>
-      <div className="panel prospect-search">
-        <div className="prospect-search-head">
-          <div>
-            <h3>Plan de hoy · búsqueda rápida en OpenStreetMap</h3>
-            <p className="muted">Una familia por día, zona por zona sin repetir. Meta: {DAILY_TARGET.min} a {DAILY_TARGET.max} contactos nuevos por día (hoy cargaste {loadedToday} de {planFamily || 'esta familia'}).</p>
-          </div>
-        </div>
-
-        <ol className="prospect-steps">
-          <li>
-            <span className="step-title">1 · Familia</span>
-            <label className="sr-only-label">Familia de hoy
-              <select aria-label="Familia de hoy" value={planFamily} onChange={(event) => setPlanFamily(event.target.value)}>
-                {PROSPECT_FAMILIES.map((item) => <option key={item.key}>{item.key}</option>)}
-              </select>
-            </label>
-            <span className="muted small">Alcance: {scopeDescription(planFamily)}</span>
-          </li>
-          <li>
-            <span className="step-title">2 · Zona</span>
-            <div className="zone-pickers">
-              <label>Provincia
-                <select aria-label="Provincia" value={provSel} onChange={(event) => { setProvSel(event.target.value); setZone(null); }}>
-                  <option value="">Elegí una provincia</option>
-                  {Object.entries(provinces).sort((x, y) => x[1].localeCompare(y[1], 'es')).map(([cod, name]) => <option key={cod} value={cod}>{name}</option>)}
-                </select>
-              </label>
-              <label>Ciudad
-                <select aria-label="Ciudad" value={zone && zone.prov === provSel ? zone.id : ''} disabled={!provSel} onChange={(event) => setZone(provinceCities.find((item) => item.id === event.target.value) || null)}>
-                  <option value="">{provSel ? 'Elegí una ciudad' : 'Primero la provincia'}</option>
-                  {provinceCities.map((item) => <option key={item.id} value={item.id}>{item.nombre}</option>)}
-                </select>
-              </label>
-            </div>
-            {cities.length === 0 && <span className="muted">Cargando zonas…</span>}
-            {zone && <p className="zone-picked"><strong>{zone.nombre}</strong>{provinces[zone.prov] ? `, ${provinces[zone.prov]}` : ''} · {zoneStatus(planFamily, zone.id, searches, today).status}</p>}
-          </li>
-          <li>
-            <span className="step-title">3 · Qué buscar</span>
-            <label>Rubros a buscar (separados por coma)
-              <input value={rubrosText} onChange={(event) => setRubrosText(event.target.value)} />
-            </label>
-            {sources.length > 1 && (
-              <label>Fuente
-                <select aria-label="Fuente de la búsqueda" value={source} onChange={(event) => setSource(event.target.value)}>
-                  {sources.map((item) => <option key={item}>{item}</option>)}
-                </select>
-              </label>
-            )}
-          </li>
-        </ol>
-
-        <div className="prospect-search-actions">
-          <button type="button" className="primary big" disabled={!zone || searching || !session?.access_token} onClick={runSearch}>
-            <Search size={18} /> {searching ? 'Buscando… puede tardar hasta 1 minuto' : zone ? `Buscar en ${zone.nombre}` : 'Elegí una zona'}
-          </button>
-          <button type="button" className="primary big" disabled={!zone || web.running || !session?.access_token} onClick={runWebResearch}>
-            <Search size={18} /> {web.running ? 'Investigando…' : 'Investigar en la web (en la app)'}
-          </button>
-          <button type="button" className="secondary" disabled={!zone} onClick={closeZone}>Terminé esta zona (por ahora)</button>
-        </div>
-        {(web.running || web.summary) && (
-          <div className="web-research" role="status" aria-live="polite">
-            <p><strong>{web.summary}</strong></p>
-            {web.log.map((entry) => (
-              <details key={entry.host}>
-                <summary>{entry.title} <span className="muted small">({entry.host})</span> · {entry.status}</summary>
-                <ul>{(entry.reasoning || []).map((line, index) => <li key={index}>{line}</li>)}</ul>
-              </details>
-            ))}
-          </div>
-        )}
-        {searching && (
-          <div className="search-progress" role="status" aria-live="polite">
-            <span className="bar" />
-            <p>Buscando en OpenStreetMap{zone ? ` (${zone.nombre})` : ''}… puede tardar hasta 1 minuto. Podés seguir usando la app; el resultado aparece acá y en el historial. Esta zona vuelve a estar disponible en {60} días.</p>
-          </div>
-        )}
-
-      </div>
-      </details>}
       {message && <div className="system-message">{message}</div>}
 
-      {tab === 'prospectos' && (<>
+      {tab === 'trabajo' && workView === 'todos' && (<>
       {form && (
         <form className="form-grid" onSubmit={submitForm}>
           <label>Empresa<input required value={form.company} onChange={(event) => setForm({ ...form, company: event.target.value })} /></label>
@@ -1001,6 +829,20 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
         <select aria-label="Estado" value={stateFilter} onChange={(event) => { setStateFilter(event.target.value); setDailyList(null); }}>
           <option value="Todos">Todos los estados</option>
           {PROSPECT_STATES.map((item) => <option key={item}>{item}</option>)}
+        </select>
+        <select aria-label="Zona del país" value={zoneFilter} onChange={(event) => { setZoneFilter(event.target.value); setDailyList(null); }}>
+          <option value="">Todas las zonas</option>
+          {ZONES.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+        <select aria-label="Tipo de teléfono" value={phoneFilter} onChange={(event) => { setPhoneFilter(event.target.value); setDailyList(null); }}>
+          <option value="">Cualquier teléfono</option>
+          {Object.entries(CONTACT_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+        <select aria-label="Sugerencia" value={fitFilter} onChange={(event) => { setFitFilter(event.target.value); setDailyList(null); }}>
+          <option value="">Cualquier sugerencia</option>
+          {['alta', 'revisar', 'bajar', 'conservado'].map((key) => <option key={key} value={key}>{FIT_LABEL[key]}</option>)}
+          <option value="normal">Sin sugerencia</option>
+          <option value="bloqueado">En No contactar</option>
         </select>
         <button type="button" className="secondary" onClick={buildDailyList}>Generar mi lista del día</button>
         {dailyList && <button type="button" className="link-button" onClick={() => setDailyList(null)}>Ver todos</button>}
@@ -1064,6 +906,14 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
         </details>
       )}
       </>)}
+      {/* 11/12 (Felipe: «Ajustes no lo entiendo»): las reglas que ordenan la cola siguen funcionando con sus valores de fábrica;
+          cambiarlas queda plegado y solo para administradores. */}
+      {tab === 'trabajo' && isChannelAdmin(userEmail) && (
+        <details className="panel prospect-rules-fold">
+          <summary><strong>Reglas de la cola</strong> <span className="muted small">avanzado · solo administradores · si no las tocás, valen las de fábrica</span></summary>
+          <ProspectRulesPanel rules={data.prospectRules} onChange={(prospectRules) => setData((current) => ({ ...current, prospectRules }))} />
+        </details>
+      )}
       {detail && (
         <ProspectDetail
           key={detail.id} defaultSender={String(userEmail || '').split('@')[0].split(/[._-]/)[0].replace(/^./, (c) => c.toLocaleUpperCase('es-AR'))} prospect={detail} check={checks.get(detail.id) || { status: 'Nuevo', matches: [] }}

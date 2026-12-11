@@ -477,3 +477,15 @@
 [data-theme="dark"] .kb-desc, [data-theme="dark"] .kb-inline-form input, [data-theme="dark"] .kb-picker input, [data-theme="dark"] .kb-side-field select, [data-theme="dark"] .kb-due input[type="date"], [data-theme="dark"] .kb-detail-where select, [data-theme="dark"] .kb-due-quick button, [data-theme="dark"] .kb-label-edit input { background: #26262a; color: #e7e7e9; border-color: #3a3b41; }
 [data-theme="dark"] .kb-board-tabs button { background: #26262a; color: #e7e7e9; border-color: #3a3b41; }
 [data-theme="dark"] .kb-board-tabs button.selected { background: #e7e7e9; color: #1c1c1f; }
+
+/* 11/12: MAS TIN → remitos anulados */
+:root[data-theme="dark"] .mastin-motivo.selected { background: #c81e25; border-color: #c81e25; color: #fff; }
+:root[data-theme="dark"] .mastin-chip.tone-anulado { background: #3a1416; color: #ff9a9e; }
+:root[data-theme="dark"] .mastin-anulado-texto, :root[data-theme="dark"] .mastin-sello { color: #ff7b80; }
+:root[data-theme="dark"] .mastin-anular, :root[data-theme="dark"] .mastin-motivo { border-color: #4a2a2c; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .mastin-motivo.selected { background: #c81e25; border-color: #c81e25; color: #fff; }
+  :root:not([data-theme="light"]) .mastin-chip.tone-anulado { background: #3a1416; color: #ff9a9e; }
+  :root:not([data-theme="light"]) .mastin-anulado-texto, :root:not([data-theme="light"]) .mastin-sello { color: #ff7b80; }
+  :root:not([data-theme="light"]) .mastin-anular, :root:not([data-theme="light"]) .mastin-motivo { border-color: #4a2a2c; }
+}

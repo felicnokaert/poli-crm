@@ -8,7 +8,7 @@ import { CATALOGO, DESTINOS, ESTADOS, VENDEDORES, agregarSistema, armarRenglones
 import { asignarVendedor, buscarClientes, cancelarPedido, guardarPedido, loadFacturasTablero, loadPedidos, loadRenglones, loadVendedoresCliente, loadVentas0003, pedirDevolucion, reenviarPedido } from "./mastin-pedidos-data.js";
 import { addToMemory, loadExpresos, loadMemory } from "./contact-memory-data.js";
 import MastinProductos from "./MastinProductos.jsx";
-import { FILTROS, filasFacturas, filtrarFacturas, porMes, resumenFacturas } from "./mastin-facturas-view.mjs";
+import { FILTROS, enPeriodo, filasFacturas, filtrarFacturas, mesesDisponibles, porMes, resumenFacturas } from "./mastin-facturas-view.mjs";
 
 const fmtKg = (n) => `${Number(n || 0).toLocaleString("es-AR")} kg`;
 const fechaCorta = (iso) => { const d = String(iso || "").slice(0, 10); return d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : ""; };
@@ -343,7 +343,7 @@ function FilaFactura({ f, onAsignar }) {
           {f.vendedorId
             ? <button type="button" className="mtf-chip ok" onClick={() => setCambiar((x) => !x)} aria-expanded={cambiar} title="Cambiar quién la vendió">✓ {quienFacturo(f.vendedorId)}</button>
             : <ChipEstado ok={false}>Falta vendedor</ChipEstado>}
-          <ChipEstado ok={f.remito === "hecho"} parcial={f.remito === "parcial"}>{f.remito === "hecho" ? (f.remitoNumeros.length ? `Remito ${f.remitoNumeros.map((n) => n.slice(-4)).join(", ")}` : "Remito a mano") : f.remito === "parcial" ? "Remito parcial" : "Falta remito"}</ChipEstado>
+          <ChipEstado ok={f.remito === "hecho"} parcial={f.remito === "parcial"}>{f.remito === "hecho" ? (f.remitoNumeros.length ? `Remito ${f.remitoNumeros.map((n) => n.slice(-4)).join(", ")}` : "Remito a mano") : f.remito === "parcial" ? "Remito parcial" : "Falta remito"}{f.remito !== "hecho" && f.remitoAnulados?.length ? ` (el ${f.remitoAnulados.map((n) => n.slice(-4)).join(", ")} se anuló)` : ""}</ChipEstado>
           <ChipEstado ok={f.lp === "hecha"}>{f.lp === "hecha" ? (f.lpNumero ? `LP ${f.lpNumero.slice(-4)}` : "LP a mano") : "Falta LP"}</ChipEstado>
         </div>
       )}
@@ -357,33 +357,44 @@ function FilaFactura({ f, onAsignar }) {
   );
 }
 
-// 11/12 (Felipe: «una vista mejor, sin esa lista eterna»): arriba cuántas faltan de cada cosa; abajo, por mes, lo que
-// falta hacer (lo más viejo primero) y lo completo aparte. Toca una tarjeta para filtrar.
+// 11/12 (Felipe: «una vista mejor, sin esa lista eterna»): arriba cuántas faltan de cada cosa; abajo, por mes, la lista.
+// 11/12 (Felipe: «de lo más reciente a lo más viejo y con filtros: fecha, mes»): siempre la más nueva arriba, filtro de
+// mes y desde/hasta que se combinan con el estado y el buscador; el resumen cuenta solo el período elegido.
 export function MastinFacturas({ supabase, docs = {} }) {
   const [data, setData] = useState(null);
   const [filtro, setFiltro] = useState("pendientes");
   const [texto, setTexto] = useState("");
+  const [mes, setMes] = useState("");
+  const [desde, setDesde] = useState("");
+  const [hasta, setHasta] = useState("");
   const [cuantas, setCuantas] = useState(POR_PAGINA);
   const [msg, setMsg] = useState("");
   const cargar = useCallback(async () => {
     try { setData(await loadFacturasTablero(supabase)); } catch (failure) { setData({ facturas: [], asignados: new Map(), pedidos: [], remitos: [], anuladas: new Set() }); setMsg(failure.message); }
   }, [supabase]);
   useEffect(() => { cargar(); }, [cargar]);
-  useEffect(() => { setCuantas(POR_PAGINA); }, [filtro, texto]);
+  useEffect(() => { setCuantas(POR_PAGINA); }, [filtro, texto, mes, desde, hasta]);
   const asignar = async (f, vendedor) => {
     if (!vendedor) return;
     try { await asignarVendedor(supabase, { comprobanteId: f.id, vendedor }); setMsg(`${f.numero}: venta de ${vendedorDe(vendedor)?.nombre}.`); cargar(); } catch (failure) { setMsg(faltaTabla(failure) ? "Falta actualizar la base." : failure.message); }
   };
   const filas = useMemo(() => (data ? filasFacturas({ ...data, docs }) : []), [data, docs]);
-  const resumen = useMemo(() => resumenFacturas(filas), [filas]);
-  const ver = useMemo(() => filtrarFacturas(filas, { filtro, texto }), [filas, filtro, texto]);
+  const meses = useMemo(() => mesesDisponibles(filas), [filas]);
+  const [d1, d2] = desde && hasta && desde > hasta ? [hasta, desde] : [desde, hasta];
+  const delPeriodo = useMemo(() => enPeriodo(filas, { mes, desde: d1, hasta: d2 }), [filas, mes, d1, d2]);
+  const resumen = useMemo(() => resumenFacturas(delPeriodo), [delPeriodo]);
+  const ver = useMemo(() => filtrarFacturas(filas, { filtro, texto, mes, desde, hasta }), [filas, filtro, texto, mes, desde, hasta]);
   if (!data) return <p className="muted">Cargando…</p>;
   const visibles = ver.slice(0, cuantas);
+  const conPeriodo = Boolean(mes || desde || hasta);
+  const hayFiltros = conPeriodo || texto || filtro !== "pendientes";
+  const limpiar = () => { setMes(""); setDesde(""); setHasta(""); setTexto(""); setFiltro("pendientes"); };
+  const periodoTexto = conPeriodo ? [mes && meses.find((m) => m.clave === mes)?.titulo, d1 && `desde ${fechaCorta(d1)}`, d2 && `hasta ${fechaCorta(d2)}`].filter(Boolean).join(" · ") : "últimos 45 días";
   const tarjetas = [["pendientes", "Para hacer", resumen.pendientes], ["vendedor", "Sin vendedor", resumen.vendedor], ["remito", "Sin remito", resumen.remito], ["lp", "Sin LP", resumen.lp]];
   return (
     <div className="mtp mtf">
-      <p className="muted small">Facturas del punto de venta 0003 de los últimos 45 días: a quién se le asigna la venta y si ya tienen remito y LP. Lo que falta hacer, del más viejo al más nuevo.</p>
-      <div className="mtf-resumen" role="group" aria-label="Resumen de facturas 0003">
+      <p className="muted small">Facturas del punto de venta 0003 de los últimos 45 días: a quién se le asigna la venta y si ya tienen remito y LP. De la más reciente a la más vieja.</p>
+      <div className="mtf-resumen" role="group" aria-label={`Resumen de facturas 0003 (${periodoTexto})`}>
         {tarjetas.map(([id, label, n]) => (
           <button key={id} type="button" className={`mtf-tarjeta${filtro === id ? " selected" : ""}${n ? "" : " cero"}`} aria-pressed={filtro === id} onClick={() => setFiltro(id)}>
             <strong>{n}</strong><span>{label}</span>
@@ -393,16 +404,27 @@ export function MastinFacturas({ supabase, docs = {} }) {
       <div className="mtf-barra">
         <input type="search" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar cliente o número" aria-label="Buscar cliente o número de factura" />
         <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Qué facturas ver">
-          {FILTROS.map(([id, label]) => <option key={id} value={id}>{label}{id === "completas" ? ` (${resumen.completas})` : id === "todas" ? ` (${filas.length})` : ""}</option>)}
+          {FILTROS.map(([id, label]) => <option key={id} value={id}>{label}{id === "completas" ? ` (${resumen.completas})` : id === "todas" ? ` (${delPeriodo.length})` : ""}</option>)}
         </select>
       </div>
+      <div className="mtf-fechas" role="group" aria-label="Filtrar por fecha">
+        <label className="mtf-mes-filtro"><span>Mes</span>
+          <select value={mes} onChange={(e) => setMes(e.target.value)} aria-label="Mes de la factura">
+            <option value="">Todos los meses</option>
+            {meses.map((m) => <option key={m.clave} value={m.clave}>{m.titulo} ({m.cantidad})</option>)}
+          </select>
+        </label>
+        <label><span>Desde</span><input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} aria-label="Desde la fecha" /></label>
+        <label><span>Hasta</span><input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} aria-label="Hasta la fecha" /></label>
+      </div>
+      {hayFiltros && <p className="muted small mtf-activos">{ver.length} {ver.length === 1 ? "factura" : "facturas"} · {periodoTexto}{texto ? ` · «${texto}»` : ""} <button type="button" className="danger-link" onClick={limpiar}>Limpiar filtros</button></p>}
       {msg && <p className="muted" role="status">{msg}</p>}
       {visibles.length ? porMes(visibles).map((g) => (
         <section key={g.clave} className="mtf-mes" aria-label={g.titulo}>
           <h4>{g.titulo} <span className="muted small">· {g.filas.length}</span></h4>
           <ul className="mtf-lista">{g.filas.map((f) => <FilaFactura key={f.id} f={f} onAsignar={asignar} />)}</ul>
         </section>
-      )) : <p className="muted">{texto ? "No hay facturas con esa búsqueda." : filtro === "pendientes" ? "No falta nada: todas las facturas 0003 tienen vendedor, remito y LP." : "No hay facturas en esta vista."}</p>}
+      )) : <p className="muted">{texto ? "No hay facturas con esa búsqueda." : conPeriodo ? "No hay facturas en ese período con este filtro." : filtro === "pendientes" ? "No falta nada: todas las facturas 0003 tienen vendedor, remito y LP." : "No hay facturas en esta vista."}</p>}
       {ver.length > cuantas && <button type="button" className="secondary" onClick={() => setCuantas((n) => n + POR_PAGINA)}>Ver {Math.min(POR_PAGINA, ver.length - cuantas)} más (de {ver.length - cuantas})</button>}
       {filtro === "pendientes" && resumen.completas > 0 && <p className="muted small">{resumen.completas} completas (vendedor, remito y LP). <button type="button" className="danger-link" onClick={() => setFiltro("completas")}>Verlas</button></p>}
     </div>

@@ -98,7 +98,7 @@ import { planTasks } from "./trello-plan-import.mjs";
 import { toggleCardDone } from "./boards.mjs";
 import { applyTrelloUpdates } from "./trello-json-import.mjs";
 import { mlCallbackParams } from "./ml-callback.mjs";
-import { isChannelAdmin, noteMyRole } from "./user-channels.mjs";
+import { CHANNEL_ADMINS, isChannelAdmin, noteMyRole } from "./user-channels.mjs";
 import { readTheme } from "./theme.mjs";
 import { canSeeRapypMap, ownsFelipeTools } from "./personal-tools.mjs";
 const Sales = lazyNamed(() => import("./Sales"), "default");
@@ -1156,7 +1156,7 @@ export default function App() {
         {view === "tambores" && <Suspense fallback={<Splash text="Cargando tambores…" />}>{onlineConfigured && session ? <GerenciaStock supabase={supabase} deposito={isExpedition ? expeditionWho?.deposit || "" : ""} /> : <p className="muted">Necesita conexión con la base.</p>}</Suspense>}
         {view === "conteo" && <Suspense fallback={<Splash text="Cargando conteo…" />}><ConteoNativo access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
         {view === "etiquetas" && <Suspense fallback={<Splash text="Cargando etiquetas…" />}><EtiquetasNativa access={previewAccess} who={isExpedition ? expeditionWho : null} me={logisticaMe} email={signedEmail} getFirma={onlineConfigured && session ? conteoFirma : null} /></Suspense>}
-        {view === "recibos" && !demo && <Suspense fallback={<Splash text="Cargando recibos…" />}><RecibosNativo access={previewAccess} onOpen={abrirDesdeCobros} soloCajas={veSoloCajas} esAdmin={isAdminUser} /></Suspense>}
+        {view === "recibos" && !demo && <Suspense fallback={<Splash text="Cargando recibos…" />}><RecibosNativo access={previewAccess} onOpen={abrirDesdeCobros} soloCajas={veSoloCajas} esDueno={(!onlineConfigured || CHANNEL_ADMINS.includes(String(signedEmail || "").trim().toLowerCase())) && (previewAccess?.role || "admin") === "admin"} /></Suspense>}
         {view === "facturacion" && !demo && <Suspense fallback={<Splash text="Cargando facturación…" />}><Facturacion supabase={onlineConfigured && session ? supabase : null} access={previewAccess} /></Suspense>}
         {view === "compras" && !demo && <Suspense fallback={<Splash text="Cargando compras…" />}><Compras supabase={onlineConfigured && session ? supabase : null} access={previewAccess} who={data.profileName || String(session?.user?.email || "").split("@")[0]} /></Suspense>}
         {(view === "facturacion" || view === "compras") && demo && <DemoModule key={view} id={view} access={previewAccess} />}

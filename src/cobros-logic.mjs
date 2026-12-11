@@ -8,12 +8,20 @@ import { esEcheq, formatoCheque, medioDePago, numeroCheque } from './cheque-form
 export { parseMonto };
 export { esEcheq, formatoCheque, medioDePago, numeroCheque, tipoCheque } from './cheque-format.mjs';
 // Los nombres son los submódulos de «Qué ve cada persona» (SUBMODULES.recibos en src/poliplast-app-plan.mjs).
+// 11/12 (Felipe): «Recibos emitidos», «Historial de cobranzas» y «Cruce con el diario» servían para lo mismo: quedan en UNA
+// pestaña «Recibos» (cada recibo con su empresa, los comprobantes que cancela y su relación con el diario). «Enlaces de
+// carga» sale («el cliente no lo va a usar nunca»). Entrenamiento y Diagnóstico son solo de Felipe (COBROS_SOLO_DUENO):
+// no son permisos que se puedan dar en «Qué ve».
 export const COBROS_TABS = [
-  ["hoy", "Hoy"], ["bandeja", "Por revisar"], ["cobranzas", "Cobranzas"], ["recibos", "Recibos emitidos"], ["cheques", "Cheques"], ["historial", "Historial de cobranzas"], ["cajas", "Cajas"],
+  ["hoy", "Hoy"], ["bandeja", "Por revisar"], ["cobranzas", "Cobranzas"], ["recibos", "Recibos y diario"], ["cheques", "Cheques"], ["cajas", "Cajas"],
   ["salidas", "Salidas de caja"], ["cierre", "Cierre de caja"], ["planilla", "Planilla de cajas"], ["terceros", "MAS TIN (incluye promo) y SERCOB"], ["cambio", "Diferencia de cambio"],
-  ["resumen", "Resumen"], ["conciliacion", "Conciliación"], ["diario", "Cruce con el diario"], ["cuentas", "Cuentas"], ["pagos", "Pagos"],
-  ["enlaces", "Enlaces de carga"], ["entrenamiento", "Entrenamiento"], ["diagnostico", "Diagnóstico"],
+  ["resumen", "Resumen"], ["conciliacion", "Conciliación"], ["cuentas", "Cuentas"], ["pagos", "Pagos"],
 ];
+export const COBROS_SOLO_DUENO = [["entrenamiento", "Entrenamiento"], ["diagnostico", "Diagnóstico"]];
+/** Pestañas viejas que se juntaron en una nueva: quien veía cualquiera de ellas ve la nueva (salvo que se le saque a mano). */
+export const COBROS_LEGADO = { recibos: ["Recibos emitidos", "Historial de cobranzas", "Cruce con el diario"] };
+/** Pestañas viejas → la nueva (para lo guardado en el navegador: «poliplast-cobros-tab»). */
+export const COBROS_TAB_NUEVA = { historial: "recibos", diario: "recibos", enlaces: "hoy" };
 
 export const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 export const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -628,4 +636,60 @@ export function estadoCajaHoy({ saldo = null, cierreHoy = null, anterior = null,
   const difCierre = cierreHoy ? num(cierreHoy.diferencia) : null;
   if (difCierre) avisos.push({ tipo: 'cierre', monto: difCierre, texto: 'Hoy cerró con diferencia entre lo contado y el sistema.' });
   return { estado, saldoHoy, cerroCon, abrioCon: ap.contado, cerroHoy: cierreHoy ? num(cierreHoy.saldo_contado) : null, avisos };
+}
+
+// ─────────────────────────── Numeración de recibos (11/12) ───────────────────────────
+
+/**
+ * 11/12 (Felipe: «que Nahuel y Juan Manuel puedan editar el número, por si hicieron uno manual, y que después siga
+ * correlativa»): el número que sigue = el MAYOR usado + 1, en el punto de venta del último recibo (los números van
+ * «0006-00001234»; también acepta números sueltos). La lista llega del más nuevo al más viejo.
+ */
+export function proximoNumeroRecibo(nros = []) {
+  const leidos = (nros || []).map((n) => String(n || '').trim()).map((n) => {
+    const m = n.match(/^(\d{1,5})\s*-\s*(\d{1,10})$/);
+    if (m) return { pv: m[1], num: Number(m[2]), largo: m[2].length };
+    return /^\d{1,10}$/.test(n) ? { pv: null, num: Number(n), largo: n.length } : null;
+  }).filter(Boolean);
+  if (!leidos.length) return '';
+  const pv = leidos[0].pv;
+  const mismos = leidos.filter((x) => x.pv === pv);
+  const max = mismos.reduce((a, x) => (x.num > a.num ? x : a), mismos[0]);
+  const sigue = String(max.num + 1).padStart(max.largo, '0');
+  return pv == null ? sigue : `${pv}-${sigue}`;
+}
+
+// ─────────────────────────── Cajas: una tarjeta por caja con sus dos monedas (11/12) ───────────────────────────
+
+const SIN_MONEDA = /\s*[(-]?\s*(pesos|ars|\$|d[oó]lares|usd|u\$s)\s*\)?\s*$/i;
+/** Nombre de la caja sin la moneda: «Caja Resinplast MdP (dólares)» → «Caja Resinplast MdP». */
+export const nombreSinMoneda = (nombre = '') => String(nombre || '').replace(SIN_MONEDA, '').trim() || String(nombre || '').trim();
+
+/**
+ * 11/12 (Felipe: «unificaría: caja Imperpur en pesos y dólares, y la de Resinplast también»): en pantalla, las cajas de
+ * efectivo con el mismo nombre (sin la moneda) y la misma empresa van juntas en una tarjeta con sus dos monedas. En la
+ * base siguen siendo filas separadas (pesos y dólares nunca se suman). Respeta el orden de entrada.
+ * Devuelve [{ key, nombre, cajas: [pesos, dólares…] }].
+ */
+export function agruparCajasPorMoneda(cajas = []) {
+  const grupos = [];
+  const porClave = new Map();
+  for (const c of cajas || []) {
+    const juntable = c.tipo === 'caja';
+    const key = juntable ? `${String(c.unidad_id || '')}|${nombreSinMoneda(c.nombre).toLowerCase()}` : `solo|${c.id}`;
+    if (!porClave.has(key)) { const g = { key, nombre: juntable ? nombreSinMoneda(c.nombre) : c.nombre, cajas: [] }; porClave.set(key, g); grupos.push(g); }
+    porClave.get(key).cajas.push(c);
+  }
+  for (const g of grupos) g.cajas.sort((a, b) => (a.moneda === 'USD') - (b.moneda === 'USD'));
+  return grupos;
+}
+
+/** Total por moneda (pesos y dólares por separado, nunca sumados entre sí). saldoDe(c) elige qué saldo usar. */
+export function totalesPorMoneda(cajas = [], saldoDe = (c) => c.saldo) {
+  const t = { ARS: 0, USD: 0, hayUsd: false };
+  for (const c of cajas || []) {
+    const v = Number(saldoDe(c)) || 0;
+    if (c.moneda === 'USD') { t.USD = r2(t.USD + v); t.hayUsd = true; } else t.ARS = r2(t.ARS + v);
+  }
+  return t;
 }

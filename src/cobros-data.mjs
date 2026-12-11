@@ -2,7 +2,7 @@
 // la RLS (public.recibos_puede()) decide quién puede. db = supabase.schema('recibos'). Siempre try/await (nunca .catch sobre el builder).
 import { conMisCajas } from './cajas-acceso.mjs';
 import {
-  DATE, aperturaDeCaja, arToday, arqueo, borrable, ultimosCierres, cajaDesde, estadosDeFiltro, movimientoAcreditacion, movimientoManual, paseEntreCajas, r2, repartirEntregaSercob, sumarDias, transicionCheque,
+  DATE, aperturaDeCaja, arToday, arqueo, proximoNumeroRecibo, borrable, ultimosCierres, cajaDesde, estadosDeFiltro, movimientoAcreditacion, movimientoManual, paseEntreCajas, r2, repartirEntregaSercob, sumarDias, transicionCheque,
 } from './cobros-logic.mjs';
 import { medioDePago, quienDelCheque } from './cheque-format.mjs';
 import { descartarPago, desconfirmarPago } from './recibos-bandeja.mjs';
@@ -123,7 +123,7 @@ export async function deshacerCobranza(db, cobranzaId, user) {
 /**
  * 09/12 (Felipe: «las cobranzas armadas no se pueden borrar, volver atrás ni editar»). Una cobranza que todavía NO tiene
  * recibo vuelve a «Por revisar» (para editar cliente, empresa, importe o cheques): si estaba unificada, primero se separan
- * los pagos. Lo que ya tiene recibo no pasa por acá: se anula en «Recibos emitidos» (el número queda guardado como
+ * los pagos. Lo que ya tiene recibo no pasa por acá: se anula en «Recibos y diario» (el número queda guardado como
  * anulado y no se vuelve a usar). Devuelve { ok, hechos, avisos }.
  */
 export async function volverARevisar(db, pagos = [], user, por = '') {
@@ -131,7 +131,7 @@ export async function volverARevisar(db, pagos = [], user, por = '') {
   if (!ids.length) return { ok: false, hechos: 0, avisos: ['No hay pagos para volver atrás.'] };
   const conRecibo = await db.from('recibos').select('id,nro_recibo').in('pago_id', ids).neq('estado', 'anulado').limit(1);
   fail(conRecibo.error);
-  if (conRecibo.data?.length) return { ok: false, hechos: 0, avisos: [`Ya tiene el recibo ${conRecibo.data[0].nro_recibo || '(sin número)'}: anulalo primero en «Recibos emitidos».`] };
+  if (conRecibo.data?.length) return { ok: false, hechos: 0, avisos: [`Ya tiene el recibo ${conRecibo.data[0].nro_recibo || '(sin número)'}: anulalo primero en «Recibos y diario».`] };
   const cobranzas = [...new Set(pagos.map((p) => p.cobranza_id).filter(Boolean))];
   for (const id of cobranzas) await deshacerCobranza(db, id, user);
   const avisos = [];
@@ -163,7 +163,7 @@ export async function corregirNumeroRecibo(db, recibo, nro, user) {
   if (!numero) return { ok: false, aviso: 'Escribí el número.' };
   if (numero === recibo.nro_recibo) return { ok: true };
   const otro = await db.from('recibos').select('id').eq('nro_recibo', numero).eq('unidad_id', recibo.unidad_id || recibo.unidad?.id || null).neq('estado', 'anulado').neq('id', recibo.id).limit(1);
-  if (!otro.error && otro.data?.length) return { ok: false, aviso: `Ya hay otro recibo con el número ${numero}.` };
+  if (!otro.error && otro.data?.length) return { ok: false, aviso: `Ya hay otro recibo con el número ${numero} en esta empresa.` };
   fail((await db.from('recibos').update({ nro_recibo: numero }).eq('id', recibo.id)).error);
   await auditar(db, user, 'recibos', recibo.id, 'corregir_numero', { antes: recibo.nro_recibo || '', ahora: numero });
   return { ok: true };
@@ -175,7 +175,7 @@ export async function corregirNumeroRecibo(db, recibo, nro, user) {
  * 05/12 (testeo): si el recibo se guardó pero falló el paso siguiente (los pagos siguen «confirmado»), el reintento
  * COMPLETA lo que faltó con el recibo que ya existe, en vez de quedar trabado en «ya tiene recibo».
  */
-export async function marcarReciboEmitido(db, { pagos, cobranzaId = null, nro, importe, tipoCambio = null, ajusteTc = null, user }) {
+export async function marcarReciboEmitido(db, { pagos, cobranzaId = null, nro, importe, tipoCambio = null, ajusteTc = null, facturas = [], user }) {
   const numero = String(nro || '').trim();
   if (!numero) return { ok: false, aviso: 'Escribí el número de recibo que dio Contabilium.' };
   const ids = pagos.map((p) => p.id);
@@ -183,6 +183,9 @@ export async function marcarReciboEmitido(db, { pagos, cobranzaId = null, nro, i
   fail(previo.error);
   if (previo.data?.length) return completarSiQuedoAMedias(db, { recibo: previo.data[0], ids, cobranzaId, numero, user });
   const primero = pagos[0];
+  // 11/12: el número lo puede escribir la persona (un recibo hecho a mano): si ya lo tiene otro recibo de la empresa, frena.
+  const choque = await db.from('recibos').select('id').eq('nro_recibo', numero.slice(0, 40)).eq('unidad_id', primero.unidad_id || null).neq('estado', 'anulado').limit(1);
+  if (!choque.error && choque.data?.length) return { ok: false, aviso: `Ya hay otro recibo con el número ${numero} en esta empresa. Revisalo o corregí el número.` };
   const ahora = new Date().toISOString();
   const clave = `app:${[...ids].sort().join(',')}`;
   const { data, error } = await db.from('recibos').insert({
@@ -196,9 +199,21 @@ export async function marcarReciboEmitido(db, { pagos, cobranzaId = null, nro, i
     return { ok: false, aviso: 'Ese recibo ya estaba registrado.' };
   }
   fail(error);
+  await anotarComprobantes(db, ids, facturas);
   await pasarAReciboEmitido(db, ids, cobranzaId);
-  await auditar(db, user, 'recibos', data.id, 'recibo_emitido_a_mano', { nro: numero, pagos: ids, ...(ajusteTc ? { ajuste_tc: ajusteTc } : {}) });
+  await auditar(db, user, 'recibos', data.id, 'recibo_emitido_a_mano', { nro: numero, pagos: ids, ...(ajusteTc ? { ajuste_tc: ajusteTc } : {}), ...(facturas.length ? { facturas: facturas.map((f) => `${f.tipo || ''} ${f.numero || ''}`.trim()) } : {}) });
   return { ok: true, reciboId: data.id };
+}
+
+/**
+ * 11/12 (Felipe: «relacionar el recibo con sus comprobantes»): las facturas que cancela el recibo quedan en los pagos
+ * (comprobantes_cb = Id de Contabilium, la misma columna donde el equipo las indica en «Por revisar»). Así «Recibos y diario» muestra
+ * «cancela FCA 0006-00011425». No frena el recibo si falla.
+ */
+async function anotarComprobantes(db, ids, facturas = []) {
+  const cb = [...new Set((facturas || []).map((f) => Number(f?.contabilium_id ?? f)).filter((n) => Number.isFinite(n) && n > 0))];
+  if (!cb.length || !ids.length) return;
+  try { await db.from('pagos').update({ comprobantes_cb: cb }).in('id', ids); } catch { /* informativo */ }
 }
 
 async function pasarAReciboEmitido(db, ids, cobranzaId) {
@@ -220,7 +235,7 @@ async function completarSiQuedoAMedias(db, { recibo, ids, cobranzaId, numero, us
   return {
     ok: true, reciboId: recibo.id, completado: true,
     aviso: distinto
-      ? `El recibo ${nroPrevio} ya estaba guardado pero el pago había quedado sin marcar: se completó con ese número (no con ${numero}). Si el número correcto es otro, corregilo en Recibos emitidos.`
+      ? `El recibo ${nroPrevio} ya estaba guardado pero el pago había quedado sin marcar: se completó con ese número (no con ${numero}). Si el número correcto es otro, corregilo en Recibos.`
       : `El recibo ${nroPrevio} ya estaba guardado pero el pago había quedado sin marcar: se completó.`,
   };
 }
@@ -238,14 +253,74 @@ export async function chequesDeRecibo(db, recibo) {
   return (data || []).flatMap((p) => (p.cheques || []).map((c) => ({ ...c, tipo: p.tipo })));
 }
 
-export async function listarRecibos(db, { page = 1, pageSize = 20, q = '' } = {}) {
-  let query = db.from('recibos').select('id,pago_id,cobranza_id,unidad_id,estado,importe,moneda,tipo_cambio,nro_recibo,recibo_pdf_path,cuenta_corriente_pdf_path,emitido_at,created_at,cliente:clientes(id,razon_social,cuit,emails,telefonos),unidad:unidades_negocio(codigo,nombre),envios(id,canal,destino,estado,created_at,error_detalle)', { count: 'exact' })
+const RECIBO_COLS = 'id,pago_id,cobranza_id,unidad_id,estado,importe,moneda,tipo_cambio,nro_recibo,recibo_pdf_path,cuenta_corriente_pdf_path,emitido_at,created_at,unidad:unidades_negocio(codigo,nombre),envios(id,canal,destino,estado,created_at,error_detalle)';
+
+/**
+ * Recibos con filtros (11/12: una sola pestaña «Recibos y diario»): empresa, número, cliente (nombre o CUIT), fechas y estado
+ * (emitido, anulado, sin PDF). Paginado en la base.
+ */
+export async function listarRecibos(db, { page = 1, pageSize = 20, q = '', cliente = '', unidadId = '', desde = '', hasta = '', estado = '' } = {}) {
+  const quien = String(cliente || '').trim();
+  const cols = `${RECIBO_COLS},cliente:clientes${quien ? '!inner' : ''}(id,razon_social,cuit,emails,telefonos)`;
+  let query = db.from('recibos').select(cols, { count: 'exact' })
     .order('created_at', { ascending: false }).range((page - 1) * pageSize, page * pageSize - 1);
+  const escapar = (v) => v.replace(/[%_\\,()]/g, (m) => `\\${m}`);
   const texto = String(q || '').trim();
-  if (texto) query = query.ilike('nro_recibo', `%${texto.replace(/[%_\\]/g, (m) => `\\${m}`)}%`);
+  if (texto) query = query.ilike('nro_recibo', `%${escapar(texto)}%`);
+  if (quien) {
+    const cuit = quien.replace(/\D/g, '');
+    query = cuit.length >= 6 && cuit.length === quien.replace(/[\s-]/g, '').length ? query.ilike('cliente.cuit', `%${cuit}%`) : query.ilike('cliente.razon_social', `%${escapar(quien)}%`);
+  }
+  if (unidadId) query = query.eq('unidad_id', unidadId);
+  if (DATE.test(desde || '')) query = query.gte('created_at', `${desde}T00:00:00-03:00`);
+  if (DATE.test(hasta || '')) query = query.lte('created_at', `${hasta}T23:59:59-03:00`);
+  if (estado === 'anulado') query = query.eq('estado', 'anulado');
+  else if (estado === 'emitido') query = query.neq('estado', 'anulado');
+  else if (estado === 'sin-pdf') query = query.neq('estado', 'anulado').is('recibo_pdf_path', null);
   const { data, error, count } = await query;
   fail(error);
   return { total: count ?? 0, recibos: (data || []).map((r) => ({ ...r, cliente: uno(r.cliente), unidad: uno(r.unidad), envios: r.envios || [] })) };
+}
+
+/**
+ * Lo que hay adentro de cada recibo (11/12): sus pagos (forma y Nº de la transferencia, cheque o e-cheq) y las facturas que
+ * cancela (tipo y número, de comprobantes_cache por el Id de Contabilium anotado en el pago). { [reciboId]: { pagos, comprobantes } }.
+ */
+export async function detalleDeRecibos(db, recibos = []) {
+  const out = {};
+  const pagoIds = [...new Set(recibos.map((r) => r.pago_id).filter(Boolean))];
+  const cobIds = [...new Set(recibos.map((r) => r.cobranza_id).filter(Boolean))];
+  if (!pagoIds.length && !cobIds.length) return out;
+  const filtro = [pagoIds.length ? `id.in.(${pagoIds.join(',')})` : '', cobIds.length ? `cobranza_id.in.(${cobIds.join(',')})` : ''].filter(Boolean).join(',');
+  const { data, error } = await db.from('pagos').select('id,tipo,referencia,importe,moneda,importe_ars,fecha_operacion,cobranza_id,unidad_id,comprobantes_cb,cheques(nro,importe,es_electronico,fecha_pago),cuenta:cuentas_bancarias(banco)').or(filtro).limit(500);
+  fail(error);
+  const pagos = (data || []).map((p) => ({ ...p, cuenta: uno(p.cuenta), medio: medioDePago(p) }));
+  const cbIds = [...new Set(pagos.flatMap((p) => p.comprobantes_cb || []).map(Number).filter(Boolean))];
+  const unidades = [...new Set(pagos.map((p) => p.unidad_id).filter(Boolean))];
+  let comprobantes = [];
+  if (cbIds.length && unidades.length) {
+    try {
+      const r = await db.from('comprobantes_cache').select('contabilium_id,unidad_id,tipo,numero,fecha,total,moneda').in('contabilium_id', cbIds).in('unidad_id', unidades).limit(500);
+      if (!r.error) comprobantes = r.data || [];
+    } catch { /* sin el detalle de las facturas: se muestra el Id */ }
+  }
+  for (const r of recibos) {
+    const mios = pagos.filter((p) => (r.cobranza_id && p.cobranza_id === r.cobranza_id) || p.id === r.pago_id);
+    const ids = [...new Set(mios.flatMap((p) => p.comprobantes_cb || []).map(Number))];
+    out[r.id] = {
+      pagos: mios,
+      comprobantes: ids.map((id) => comprobantes.find((c) => Number(c.contabilium_id) === id && (!r.unidad_id || c.unidad_id === r.unidad_id)) || { contabilium_id: id }),
+    };
+  }
+  return out;
+}
+
+/** El número que sigue para un recibo de esa empresa: el mayor usado (anulados incluidos, no se reusan) + 1. */
+export async function siguienteNumeroRecibo(db, unidadId) {
+  if (!unidadId) return '';
+  const { data, error } = await db.from('recibos').select('nro_recibo').eq('unidad_id', unidadId).not('nro_recibo', 'is', null).order('created_at', { ascending: false }).limit(400);
+  if (error) return '';
+  return proximoNumeroRecibo((data || []).map((r) => r.nro_recibo));
 }
 
 /** Sube el PDF del recibo (o de la cuenta corriente) al bucket privado y lo deja anotado. */
@@ -514,7 +589,7 @@ export async function reabrirCaja(db, cierre) {
 
 // ─────────────────────────── Terceros: MASTIN y SERCOB ───────────────────────────
 
-const PAGO_TERCERO = 'id,estado,tipo,fecha_operacion,importe,moneda,importe_ars,referencia,cliente_texto,sercob_estado,sercob_pagado,sercob_liquidacion_fecha,cliente:clientes(razon_social),unidad:unidades_negocio!pagos_unidad_id_fkey(codigo),cheques(nro,es_electronico)';
+const PAGO_TERCERO = 'id,estado,tipo,fecha_operacion,importe,moneda,importe_ars,referencia,cliente_texto,sercob_estado,sercob_pagado,sercob_liquidacion_fecha,cliente:clientes(razon_social),unidad:unidades_negocio!pagos_unidad_id_fkey(codigo),cheques(nro,es_electronico,importe)';
 const POR_CUENTA = 'cuenta:cuentas_bancarias!inner(banco,dueno:unidades_negocio!cuentas_bancarias_unidad_id_fkey!inner(codigo))';
 const POR_UNIDAD = 'cuenta:cuentas_bancarias(banco),tercero:unidades_negocio!pagos_unidad_id_fkey!inner(codigo)';
 
@@ -659,10 +734,14 @@ export async function sistemaDeCuenta(db, cuenta, desde, hasta) {
 
 /** Pagos de la app en un rango, para cruzar con el DIARIO (importe en pesos). */
 export async function pagosParaDiario(db, desde, hasta) {
-  const { data, error } = await db.from('pagos').select('id,fecha_operacion,importe,importe_ars,moneda,tipo,estado,cliente_texto,cliente:clientes(razon_social),cheques(nro,es_electronico)')
+  const { data, error } = await db.from('pagos').select('id,fecha_operacion,importe,importe_ars,moneda,tipo,estado,referencia,cliente_texto,cliente:clientes(razon_social),cheques(nro,es_electronico)')
     .in('estado', ['confirmado', 'recibo_emitido', 'enviado']).gte('fecha_operacion', sumarDias(desde, -3)).lte('fecha_operacion', sumarDias(hasta, 3)).limit(3000);
   fail(error);
-  return (data || []).filter((p) => p.fecha_operacion).map((p) => ({ id: p.id, fecha: p.fecha_operacion, importe: r2(p.moneda === 'USD' ? p.importe_ars : p.importe), cliente: uno(p.cliente)?.razon_social || p.cliente_texto || '—', tipo: p.tipo, medio: medioDePago(p), estado: p.estado }));
+  // 11/12 (Felipe: «falta el detalle de qué tipo de comprobante es y nro»): forma de pago y su Nº (operación o cheque).
+  return (data || []).filter((p) => p.fecha_operacion).map((p) => {
+    const cheque = (p.cheques || [])[0];
+    return { id: p.id, fecha: p.fecha_operacion, importe: r2(p.moneda === 'USD' ? p.importe_ars : p.importe), cliente: uno(p.cliente)?.razon_social || p.cliente_texto || '—', tipo: p.tipo, medio: medioDePago(p), nro: cheque?.nro || p.referencia || '', estado: p.estado };
+  });
 }
 
 /** 10/12 Historial de cobranzas: pagos de la app (todos menos descartados) del rango, con su Nº y la cuenta, para sumarlos

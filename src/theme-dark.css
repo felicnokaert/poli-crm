@@ -387,6 +387,7 @@
 :root[data-theme="dark"] .quote-print { background: #1c1c1f; }
 :root[data-theme="dark"] .quote-print-layer { background: #1c1c1f; }
 :root[data-theme="dark"] .purchasing-chip.is-negativo { background: #26262a; }
+:root[data-theme="dark"] .cobros-diario-chip { background: #26262a; }
 :root[data-theme="dark"] .purchase-status { background: #26262a; }
 :root[data-theme="dark"] .purchase-status.st-en_camino { background: #26262a; }
 :root[data-theme="dark"] .purchase-status.st-pedida { background: #1c1c1f; }
@@ -1406,6 +1407,7 @@
   :root:not([data-theme="light"]) .quote-print { background: #1c1c1f; }
   :root:not([data-theme="light"]) .quote-print-layer { background: #1c1c1f; }
   :root:not([data-theme="light"]) .purchasing-chip.is-negativo { background: #26262a; }
+  :root:not([data-theme="light"]) .cobros-diario-chip { background: #26262a; }
   :root:not([data-theme="light"]) .purchase-status { background: #26262a; }
   :root:not([data-theme="light"]) .purchase-status.st-en_camino { background: #26262a; }
   :root:not([data-theme="light"]) .purchase-status.st-pedida { background: #1c1c1f; }

@@ -7168,3 +7168,21 @@ button.mtf-chip { cursor: pointer; }
 .purchase-files-pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; }
 .purchase-files-button { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 7px 12px; border-radius: var(--radius-sm); }
 .purchase-pay-note { margin: 4px 0 0; }
+/* 11/12 Compras: filtro «Mostrar» con rótulo visible, «Cómo le pagamos» detectado y «Traer todo de Contabilium». */
+.supplier-filter-label { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm, 0.875rem); font-weight: 600; color: var(--color-text-gray); }
+.supplier-filter-label select { font-weight: 400; color: inherit; }
+.supplier-payterms { border: 1px solid var(--color-border); border-radius: 12px; padding: 10px 12px; margin: 10px 0; background: #f6f6f7; color: #292929; display: grid; gap: 6px; }
+.supplier-payterms p { margin: 0; }
+.supplier-payterms.is-coincide { border-color: #22684a55; background: #e7f3ec; color: #1d4d38; }
+.supplier-payterms.is-difiere { border-color: #b4780055; background: #fdf4e3; color: #6b4a00; }
+.supplier-payterms-empty { margin: 8px 0; }
+.ctb-traer { display: grid; gap: 8px; }
+.ctb-traer-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ctb-traer-steps li { display: block; }
+.ctb-traer-steps .is-done { color: var(--color-success, #1d7a4a); }
+.ctb-traer-steps .is-missing { color: var(--color-text-gray); }
+@media (max-width: 600px) {
+  .supplier-filter-label { width: 100%; justify-content: space-between; }
+  .supplier-filter-label select { flex: 1; min-height: 40px; }
+  .supplier-payterms .purchase-actions button { flex: 1 1 140px; min-height: 40px; }
+}

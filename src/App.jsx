@@ -1323,8 +1323,11 @@ export default function App() {
               onDelete={deleteSale}
               onDeleteMany={deleteSales}
               settingsExtra={<WeeklyTargets data={data} setData={setData} />}
+              supabase={onlineConfigured && session ? supabase : null}
+              appClients={ctbView.list}
+              onOpenClient={(id) => { setView("clients"); setSelectedClientId(id); }}
               allowsTab={allowsTabOf("sales")}
-              misVentas={<Suspense fallback={<Splash text="Cargando tus ventas…" />}><MySales supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} seeAll={canSeeAllSales(previewAccess?.role)} /></Suspense>}
+              misVentas={<Suspense fallback={<Splash text="Cargando tus ventas…" />}><MySales supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} seeAll={canSeeAllSales(previewAccess?.role)} manualSales={data.sales || EMPTY_ARRAY} usdRate={Number(data.commissionFloor?.fallbackRate) || 0} appClients={ctbView.list} onOpenClient={(id) => { setView("clients"); setSelectedClientId(id); }} onSaveSale={saveSale} /></Suspense>}
               embudo={<Suspense fallback={<Splash text="Cargando el embudo…" />}><SalesPipeline supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} userId={session?.user?.id || ""} seeAll={canSeeAllSales(previewAccess?.role)} canEditProbabilities={["admin", "jefe_ventas"].includes(previewAccess?.role || "")} clients={data.clients || EMPTY_ARRAY} /></Suspense>}
               ventas0003={canAssignSales(previewAccess?.role) ? <Suspense fallback={<Splash text="Cargando ventas 0003…" />}><Ventas0003 supabase={onlineConfigured && session ? supabase : null} /></Suspense> : null}
               deudores={<Suspense fallback={<Splash text="Cargando deudores…" />}><SellerDebtors supabase={onlineConfigured && session ? supabase : null} email={signedEmail} fullName={data.profileName || ""} seeAll={canSeeAllSales(previewAccess?.role)} appClients={ctbView.list} onOpenClient={(id) => { setView("clients"); setSelectedClientId(id); }} onClientNote={(id, line) => { const client = ctbView.list.find((item) => item.id === id); if (client) updateClient({ ...client, notes: [String(client.notes || "").trim(), line].filter(Boolean).join("\n") }); }} /></Suspense>}

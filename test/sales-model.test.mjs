@@ -36,7 +36,7 @@ test('pointOfSaleMapFrom ignores empty point-of-sale placeholders', () => {
 
 test('normaliza los números de factura', () => {
   assert.deepEqual(normalizedSale({ unit: 'Poliocho', documentType: 'Factura', pointOfSale: '3', documentNumber: '42', netAmount: '100' }), {
-    unit: 'Poliocho', documentType: 'Factura', pointOfSale: '0003', documentNumber: '00042', netAmount: 100, currency: 'ARS', exchangeRate: 0, commission: 1, collected: false,
+    unit: 'Poliocho', documentType: 'Factura', pointOfSale: '0003', documentNumber: '00042', netAmount: 100, currency: 'ARS', exchangeRate: 0, commission: 1, collected: false, documentKey: '0003-00000042', customerCuit: '',
   });
 });
 

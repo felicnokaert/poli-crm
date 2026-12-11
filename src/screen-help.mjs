@@ -137,11 +137,11 @@ export const SCREEN_HELP = {
   },
   inbox: {
     name: 'Por revisar', guide: 'revisar',
-    que: 'Los mensajes de WhatsApp que entran para clasificar y atender.',
-    para: 'Atender consultas que llegan por WhatsApp (con respuesta sugerida por Poli).',
-    como: ['Hoy está EN PAUSA: no se ve hasta que WhatsApp vuelva a funcionar.'],
+    que: 'Los mensajes que entran por WhatsApp, Instagram y Facebook (mensajes y comentarios) de todas las empresas, juntos para clasificar y atender.',
+    para: 'Atender consultas de todas las cuentas en un solo lugar (con respuesta sugerida por Poli). Cada fila dice la empresa (con su color) y de dónde viene: «WhatsApp», «Instagram · comentario», «Facebook · mensaje»…',
+    como: ['Hoy está EN PAUSA: no se ve hasta que WhatsApp vuelva a funcionar.', 'Arriba se filtra por empresa, plataforma y tipo (mensajes o comentarios); se combinan y cada opción dice cuántas hay.', 'Las cuentas (números, páginas y cuentas de Instagram) y sus colores se cargan en Configuración → Datos → Cuentas conectadas.'],
     quien: 'En pausa para todos (cuando vuelva: solo administradores).',
-    datos: 'Los mensajes que Meta manda a la app (whatsapp_events).',
+    datos: 'Los mensajes y comentarios que Meta manda a la app (whatsapp_events) y las cuentas de whatsapp_channels.',
   },
   conversations: {
     name: 'Historial', guide: 'historial',

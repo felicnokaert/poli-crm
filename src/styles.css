@@ -7062,3 +7062,40 @@ button.mtf-chip { cursor: pointer; }
   .mtf-fechas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mtf-mes-filtro { grid-column: 1 / -1; }
 }
+
+/* 11/12 Por revisar con todas las cuentas: chips de empresa y plataforma, filtros y «Cuentas conectadas». */
+.source-filters { display: grid; gap: 8px; min-width: 0; }
+.source-filter-row { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.source-tabs { width: fit-content; max-width: 100%; overflow-x: auto; }
+.source-tabs button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.source-tabs .channel-dot { display: inline-block; }
+.source-count { font-size: var(--fs-xs); font-weight: 700; opacity: 0.75; }
+.inbox-message .source-chips, .source-message .source-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; }
+.inbox-message .source-chip, .source-chip { display: inline-flex; align-items: center; gap: 5px; margin: 0; padding: 3px 9px; border-radius: var(--radius-pill); font-size: var(--fs-xs); font-weight: 700; line-height: 1.35; color: var(--color-text-body); }
+.source-chips { --chip-color: #475569; }
+.company-chip { background: color-mix(in srgb, var(--chip-color) 13%, transparent); border: 1px solid color-mix(in srgb, var(--chip-color) 45%, transparent); }
+.inbox-message .company-chip-dot, .company-chip-dot { display: inline-block; width: 8px; height: 8px; margin: 0; border-radius: 50%; background: var(--chip-color); flex: 0 0 auto; }
+.platform-chip { background: var(--color-bg-soft); border: 1px solid var(--color-border); }
+.platform-chip.is-comment { border-style: dashed; }
+.platform-whatsapp svg { color: #128c4a; }
+.platform-instagram svg { color: #c13584; }
+.platform-facebook svg { color: #1877f2; }
+.post-link { margin: 2px 0 0 37px; color: var(--color-text-gray); font-size: var(--fs-xs); }
+.post-link a { font-weight: 700; }
+.connected-accounts .account-list { display: grid; gap: 10px; margin: 12px 0; }
+.account-row { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-xl); min-width: 0; }
+.account-color { flex: 0 0 6px; align-self: stretch; border-radius: 4px; }
+.account-main { flex: 1; min-width: 0; }
+.account-main strong { margin-right: 8px; }
+.account-main small { display: block; margin-top: 4px; color: var(--color-text-gray); }
+.account-main p { margin: 4px 0 0; font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.account-add { flex-wrap: wrap; justify-content: flex-start; align-items: center; margin-bottom: 12px; }
+.account-add button { display: inline-flex; align-items: center; gap: 6px; }
+.color-field { display: flex; gap: 8px; }
+.color-field input[type="color"] { flex: 0 0 44px; width: 44px; height: 40px; padding: 2px; }
+.color-field input:not([type]) { flex: 1; min-width: 0; }
+@media (max-width: 560px) {
+  .account-row { flex-wrap: wrap; }
+  .account-row .modal-actions { width: 100%; }
+  .post-link { margin-left: 8px; }
+}

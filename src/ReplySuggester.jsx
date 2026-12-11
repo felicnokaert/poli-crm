@@ -3,8 +3,9 @@ import { adminFetch } from "./admin-api.mjs";
 import { supabase } from "./online.js";
 import { loadReplyKnowledge } from "./reply-knowledge.mjs";
 import { arToday } from './ar-date.mjs';
+import { copyReplyLabel } from "./inbox-sources.mjs";
 
-// Respuesta sugerida de WhatsApp (29/10, etapa 1): borrador bajo demanda con IA. El CRM no envía nada: la persona lo
+// Respuesta sugerida (WhatsApp, Instagram o Facebook; 29/10, etapa 1): borrador bajo demanda con IA. El CRM no envía nada: la persona lo
 // edita, lo copia y lo manda ella. Cada pedido gasta un poco del crédito de la IA, por eso solo corre al tocar el botón.
 export function ReplySuggester({ event, context }) {
   const [state, setState] = useState({ status: "idle", draft: "", review: "", error: "" });
@@ -72,7 +73,7 @@ export function ReplySuggester({ event, context }) {
           {state.derive && <p className="copilot-suggestion-pending">Derivaría a: {state.derive}</p>}
           {state.attach?.length > 0 && <p className="copilot-suggestion-pending">Adjuntaría: {state.attach.join(", ")}</p>}
           {state.review && <p className="copilot-suggestion-pending">Para revisar: {state.review}</p>}
-          <button type="button" className="primary" onClick={copy}>{copied ? "Copiado" : "Copiar para WhatsApp"}</button>
+          <button type="button" className="primary" onClick={copy}>{copied ? "Copiado" : copyReplyLabel(event)}</button>
         </div>
       )}
     </div>

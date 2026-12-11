@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { avisoNumero, numerosUsados, proximoNumero, remitoDesdeFacturas, talonarioDe } from '../src/mastin-docs.mjs';
-import { filasFacturas, filtrarFacturas, porMes, remitosPorFactura, resumenFacturas } from '../src/mastin-facturas-view.mjs';
+import { enPeriodo, filasFacturas, filtrarFacturas, mesesDisponibles, porMes, remitosPorFactura, resumenFacturas } from '../src/mastin-facturas-view.mjs';
 import { mezclarDocs } from '../lib/mastin-remitos.mjs';
 
 // Factura real FCA 0003-00001880 de BRUNO GENTILI S. R. L. (10/12): neto USD 2.319 (220 SP-618 + 250 ISO PM), dólar
@@ -76,10 +76,33 @@ test('Facturas 0003: qué le falta a cada una, resumen, filtros y por mes', () =
   assert.deepEqual(por['0003-00001879'].falta, ['vendedor', 'remito', 'lp']);
   assert.equal(por['0003-00001864'].anulada, true);
   assert.deepEqual(resumenFacturas(filas), { total: 4, pendientes: 3, vendedor: 1, remito: 2, lp: 3, completas: 1, anuladas: 1 });
-  // Lo pendiente, del más viejo al más nuevo y sin las anuladas.
-  assert.deepEqual(filtrarFacturas(filas, { filtro: 'pendientes' }).map((f) => f.numero), ['0003-00001858', '0003-00001879', '0003-00001880']);
+  // 11/12: siempre de la más reciente a la más vieja (también lo pendiente), sin las anuladas.
+  assert.deepEqual(filtrarFacturas(filas, { filtro: 'pendientes' }).map((f) => f.numero), ['0003-00001880', '0003-00001879', '0003-00001858']);
   assert.deepEqual(filtrarFacturas(filas, { filtro: 'vendedor' }).map((f) => f.numero), ['0003-00001879']);
   assert.deepEqual(filtrarFacturas(filas, { filtro: 'completas' }).map((f) => f.numero), ['0003-00001870']);
   assert.deepEqual(filtrarFacturas(filas, { filtro: 'todas', texto: 'gentili' }).map((f) => f.numero), ['0003-00001880']);
   assert.deepEqual(porMes(filtrarFacturas(filas, { filtro: 'todas' })).map((g) => [g.titulo, g.filas.length]), [['Diciembre 2026', 4], ['Noviembre 2026', 1]]);
+});
+
+test('Facturas 0003: filtros de mes y desde/hasta que se combinan, de la más nueva a la más vieja', () => {
+  const f = (numero, fecha, completa = false) => ({ id: numero, numero, fecha, cliente: `Cliente ${numero}`, anulada: false, completa, falta: completa ? [] : ['remito'] });
+  const filas = [f('A', '2026-10-20'), f('B', '2026-12-02', true), f('C', '2026-11-15'), f('D', '2026-12-09'), f('E', '2026-11-30'), f('F', '2026-12-09')];
+  assert.deepEqual(mesesDisponibles(filas), [
+    { clave: '2026-12', titulo: 'Diciembre 2026', cantidad: 3 },
+    { clave: '2026-11', titulo: 'Noviembre 2026', cantidad: 2 },
+    { clave: '2026-10', titulo: 'Octubre 2026', cantidad: 1 },
+  ]);
+  const nums = (o) => filtrarFacturas(filas, o).map((x) => x.numero);
+  assert.deepEqual(nums({ filtro: 'todas' }), ['F', 'D', 'B', 'E', 'C', 'A']); // mismo día: el número más alto arriba
+  assert.deepEqual(nums({ filtro: 'pendientes', mes: '2026-12' }), ['F', 'D']);
+  assert.deepEqual(nums({ filtro: 'todas', desde: '2026-11-15', hasta: '2026-12-02' }), ['B', 'E', 'C']);
+  assert.deepEqual(nums({ filtro: 'todas', desde: '2026-12-02', hasta: '2026-11-15' }), ['B', 'E', 'C']); // al revés también
+  assert.deepEqual(nums({ filtro: 'pendientes', mes: '2026-11', desde: '2026-11-20' }), ['E']); // mes + desde
+  assert.deepEqual(nums({ filtro: 'pendientes', mes: '2026-12', texto: 'cliente d' }), ['D']);
+  assert.deepEqual(nums({ filtro: 'completas', mes: '2026-11' }), []);
+  // El resumen se arma con el período.
+  assert.deepEqual(resumenFacturas(enPeriodo(filas, { mes: '2026-12' })).pendientes, 2);
+  assert.equal(enPeriodo(filas, {}).length, 6);
+  assert.deepEqual(porMes(filtrarFacturas(filas, { filtro: 'todas' })).map((g) => g.titulo), ['Diciembre 2026', 'Noviembre 2026', 'Octubre 2026']);
+  assert.deepEqual(porMes([{ numero: 'X', fecha: '' }]).map((g) => g.titulo), ['Sin fecha']);
 });

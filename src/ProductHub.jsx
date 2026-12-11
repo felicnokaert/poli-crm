@@ -8,6 +8,7 @@ import { cachedHub, loadKits, loadProductHub } from "./product-hub-data.js";
 import { PhotoBulkUpload } from "./PhotoBulkUpload.jsx";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { PRODUCT_TABS, visibleTabs } from "./screen-tabs.mjs";
+import { ShopifyApplyPrices } from "./ShopifyApplyPrices.jsx";
 
 // 20/11: Productos = una ficha por SKU que junta cotizador, Mercado Libre y Shopify, con dónde conviene venderlo
 // y avisos (⚠ precio raro, catálogo perdido, calidad, tendencia). Solo mira: no cambia nada en ningún canal.
@@ -133,6 +134,7 @@ function ProductChannels({ supabase, isAdmin = false, userEmail = "" }) {
   const [filter, setFilter] = useState(() => { try { const key = sessionStorage.getItem("poliplast-open-productos"); sessionStorage.removeItem("poliplast-open-productos"); return key || "todos"; } catch { return "todos"; } });
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState("");
+  const [reloadKey, setReloadKey] = useState(0); // 11/12: después de aplicar precios en Shopify se vuelve a leer
 
   // 01/12 (Felipe: «tarda mucho»): lo último leído se muestra al instante; la lista aparece con la primera tanda y los
   // detalles (calidad, catálogo, preguntas, tendencias) y los combos se suman después sin frenar la pantalla.
@@ -148,7 +150,7 @@ function ProductChannels({ supabase, isAdmin = false, userEmail = "" }) {
       .then(show)
       .catch(() => { if (alive && !cached) setState({ status: "error", rows: [], dollar: null }); });
     return () => { alive = false; };
-  }, [supabase]);
+  }, [supabase, reloadKey]);
 
   // Control de precios: llega después de la lista y no la frena.
   const [control, setControl] = useState(null);
@@ -232,6 +234,7 @@ function ProductChannels({ supabase, isAdmin = false, userEmail = "" }) {
             <optgroup label="Catálogo y fotos">{masCatalogo.map(([key, label]) => <option key={key} value={key}>{label} ({counts[key] || 0})</option>)}</optgroup>
           </select>
         </div>
+        {isAdmin && filter === "shopify-regla" && <ShopifyApplyPrices supabase={supabase} hubRows={list} onApplied={() => setReloadKey((key) => key + 1)} />}
         {list.length === 0 ? <p className="muted">No hay productos con ese filtro.</p> : (
           <>
           {/* 9/12 (Felipe: «en la PC cada producto es gigante»): en la compu, un renglón por producto con los títulos arriba. */}

@@ -80,6 +80,8 @@ const FILTROS = {
   'src/SaldosReporte.jsx|Causa': 'filtro (por qué no coincide) dentro de Facturación → Reporte de saldos',
   'src/TesoreriaInformes.jsx|Informe': 'parte de Gerencia → Administración → Tesorería (qué informe de los lunes mirar: tenencias, saldos P8 o MAS TIN)',
   'src/CajaProyeccion.jsx|Moneda': 'filtro: pesos o dólares en la proyección de caja de Tesorería',
+  'src/GerenciaAdmin.jsx|Secciones de tesorería': 'secciones (Cajas y bancos / Proyección / Qué hacer con la plata / Informes / MAS TIN y SERCOB) de la misma Tesorería; las ve quien ve Tesorería',
+  'src/Gerencia.jsx|Secciones de ventas por vendedor': 'secciones (Por vendedor / Por razón social y canal / Objetivos) del mismo Gerencia → Ventas → Por vendedor; Objetivos solo si puede cargarlos',
   'src/Facturacion.jsx|Moneda': 'filtro', 'src/Facturacion.jsx|Período': 'filtro', 'src/Facturacion.jsx|Qué ver': 'filtro',
   'src/Fichero.jsx|Fichero': 'parte del Fichero (solo Felipe y RRHH)',
   'src/logistica/ZonasDeposito.jsx|Depósito de las zonas': 'filtro (Villa Domínico / Mar del Plata) dentro de Stock → Clasificar → Zonas del depósito',

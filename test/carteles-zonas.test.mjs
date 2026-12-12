@@ -20,7 +20,8 @@ test('carteles: niveles no multiplican carteles y el HTML escapa texto', () => {
   assert.match(html, /Ubicación <b>A-3<\/b>/);
   assert.match(html, /Niveles 1 a 3/);
   assert.ok(!html.includes('<b>tambores</b>'));
-  assert.match(html, /size:A4 landscape/);
+  assert.match(html, /size:A4 portrait/);
+  assert.match(html, /class="letra" style="font-size:175mm">A</);
 });
 
 test('carteles: texto legible sobre el color de la zona', () => {

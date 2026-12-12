@@ -1,5 +1,5 @@
 // 03/12 (Felipe): carteles para pegar en los racks, uno por zona (cabecera) y uno por pasillo, con la marca Poliplast
-// (logo, rojo #ed1c24, gris carbón #292929, Manrope). A4 apaisado, grande y simple para leer de lejos. Lógica pura:
+// (logo, rojo #ed1c24, gris carbón #292929, Manrope). A4 (desde el 11/12 vertical), grande y simple para leer de lejos. Lógica pura:
 // arma la lista y el HTML; la pantalla solo abre la ventana e imprime.
 import { pasillosDeZona } from './zonas-deposito.mjs';
 
@@ -29,50 +29,56 @@ export function textoSobre(hex = '#000000') {
   return l > 0.4 ? '#292929' : '#ffffff';
 }
 
+// 11/12 (Felipe): hoja VERTICAL; arriba solo la zona, enorme y en color, para distinguirla de lejos; abajo los detalles.
+/** Tamaño de la letra de la zona según cuántos caracteres tenga el código (que siempre entre en el ancho). */
+export function tamanoLetra(codigo = '') {
+  const n = String(codigo).length;
+  return n <= 1 ? 175 : n === 2 ? 118 : n === 3 ? 80 : 58;
+}
+
 function hoja(c, deposito, logo) {
   const z = c.zona;
   const color = z.color || '#ed1c24';
   const tinta = textoSobre(color);
   const codigo = c.tipo === 'pasillo' ? `${z.codigo}-${c.pasillo}` : z.codigo;
   const niveles = z.niveles ? `Niveles 1 a ${z.niveles} · de abajo hacia arriba` : '';
-  const derecha = c.tipo === 'pasillo'
-    ? `<div class="etq">PASILLO</div><div class="pas">${esc(c.pasillo)}</div>${niveles ? `<div class="niv">${esc(niveles)}</div>` : ''}`
-    : `<div class="etq">ZONA</div><div class="nom">${esc(z.nombre || `Zona ${z.codigo}`)}</div>${(z.pasillos || []).length ? `<div class="niv">Pasillos ${esc([...z.pasillos].sort(porNumero).join(' · '))}</div>` : ''}`;
+  const pasillos = (z.pasillos || []).length ? `Pasillos ${[...z.pasillos].sort(porNumero).join(' · ')}` : '';
+  const detalle = c.tipo === 'pasillo'
+    ? `<div class="fila"><div class="etq">PASILLO</div><div class="pas">${esc(c.pasillo)}</div></div>${niveles ? `<div class="niv">${esc(niveles)}</div>` : ''}`
+    : `<div class="nom">${esc(z.nombre || `Zona ${z.codigo}`)}</div>${pasillos ? `<div class="niv">${esc(pasillos)}</div>` : ''}${niveles ? `<div class="niv">${esc(niveles)}</div>` : ''}`;
   return `<section class="hoja">
   <header><img src="${esc(logo)}" alt="Poliplast"><span>DEPÓSITO ${esc(String(deposito).toUpperCase())}</span></header>
-  <main>
-    <div class="bloque" style="background:${esc(color)};color:${tinta}"><div class="etq">ZONA</div><div class="letra">${esc(z.codigo)}</div></div>
-    <div class="info">${derecha}${z.descripcion ? `<div class="que">${esc(z.descripcion)}</div>` : ''}</div>
-  </main>
+  <div class="bloque" style="background:${esc(color)};color:${tinta}"><div class="etq">ZONA</div><div class="letra" style="font-size:${tamanoLetra(z.codigo)}mm">${esc(z.codigo)}</div></div>
+  <main>${detalle}${z.descripcion ? `<div class="que">${esc(z.descripcion)}</div>` : ''}</main>
   <footer><span>Ubicación <b>${esc(codigo)}</b></span><span>Grupo Poliplast</span></footer>
 </section>`;
 }
 
-/** HTML completo para imprimir (una hoja A4 apaisada por cartel). */
+/** HTML completo para imprimir (una hoja A4 vertical por cartel). */
 export function htmlCarteles({ deposito = '', carteles = [], logo = '/poliplast-logo.png' } = {}) {
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Carteles · ${esc(deposito)}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&display=swap">
 <style>
-@page{size:A4 landscape;margin:0}
+@page{size:A4 portrait;margin:0}
 *{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 html,body{margin:0;background:#e9e9ea;font-family:Manrope,'DM Sans',system-ui,sans-serif;color:#292929}
-.hoja{width:297mm;height:210mm;background:#fff;display:flex;flex-direction:column;page-break-after:always;break-after:page;overflow:hidden;margin:0 auto 8mm}
+.hoja{width:210mm;height:297mm;background:#fff;display:flex;flex-direction:column;page-break-after:always;break-after:page;overflow:hidden;margin:0 auto 8mm}
 .hoja:last-child{page-break-after:auto;break-after:auto}
-header{display:flex;justify-content:space-between;align-items:center;padding:9mm 14mm 0;height:30mm}
-header img{height:15mm;width:auto}
-header span{font-weight:800;letter-spacing:.12em;font-size:13pt;color:#6f7175}
-main{flex:1;display:flex;gap:12mm;align-items:center;padding:6mm 14mm 8mm;min-height:0}
-.bloque{width:110mm;height:118mm;border-radius:8mm;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none}
-.bloque .etq{opacity:.85}
-.letra{font-size:260px;font-weight:800;line-height:.85}
-.etq{font-weight:800;letter-spacing:.2em;font-size:18pt;color:inherit}
-.info{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:3mm}
-.info .etq{color:#6f7175}
-.pas{font-size:250px;font-weight:800;line-height:.85;color:#292929}
-.nom{font-size:58pt;font-weight:800;line-height:1.02;color:#292929;overflow-wrap:anywhere}
-.niv{font-size:18pt;font-weight:700;color:#6f7175}
-.que{font-size:22pt;font-weight:700;line-height:1.2;border-left:3mm solid #ed1c24;padding-left:5mm;margin-top:3mm;overflow-wrap:anywhere}
-footer{height:16mm;background:#ed1c24;color:#fff;display:flex;justify-content:space-between;align-items:center;padding:0 14mm;font-size:16pt;font-weight:700}
+header{display:flex;justify-content:space-between;align-items:center;padding:8mm 12mm 0;height:24mm;flex:none}
+header img{height:12mm;width:auto}
+header span{font-weight:800;letter-spacing:.12em;font-size:12pt;color:#6f7175}
+.bloque{margin:5mm 12mm 0;height:168mm;border-radius:8mm;display:flex;flex-direction:column;align-items:center;justify-content:center;flex:none;overflow:hidden}
+.bloque .etq{opacity:.85;font-size:22pt}
+.letra{font-weight:800;line-height:.82;white-space:nowrap}
+.etq{font-weight:800;letter-spacing:.2em;font-size:16pt;color:inherit}
+main{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:2.5mm;padding:4mm 12mm}
+main .etq{color:#6f7175}
+.fila{display:flex;align-items:baseline;gap:6mm}
+.pas{font-size:30mm;font-weight:800;line-height:.9;color:#292929}
+.nom{font-size:30pt;font-weight:800;line-height:1.05;color:#292929;overflow-wrap:anywhere}
+.niv{font-size:15pt;font-weight:700;color:#6f7175}
+.que{font-size:16pt;font-weight:700;line-height:1.2;border-left:2.5mm solid #ed1c24;padding-left:4mm;margin-top:1mm;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+footer{height:14mm;flex:none;background:#ed1c24;color:#fff;display:flex;justify-content:space-between;align-items:center;padding:0 12mm;font-size:14pt;font-weight:700}
 footer b{font-weight:800;letter-spacing:.04em}
 @media print{html,body{background:#fff}.hoja{margin:0}}
 </style></head><body>

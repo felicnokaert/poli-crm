@@ -24,7 +24,7 @@ const base = () => ({
 function fake(tablas = base()) {
   const builder = (table) => {
     const data = tablas[table] || [];
-    const q = { select: () => q, eq: () => q, like: () => q, gte: () => q, lte: () => q, in: () => q, not: () => q, order: () => q, limit: () => q,
+    const q = { select: () => q, eq: () => q, like: () => q, or: () => q, gte: () => q, lte: () => q, in: () => q, not: () => q, order: () => q, limit: () => q,
       maybeSingle: () => Promise.resolve({ data: data[0] || null, error: null }),
       then: (ok) => Promise.resolve({ data, error: null }).then(ok) };
     return q;

@@ -1,6 +1,6 @@
 // 7/12: lecturas y escrituras de MAS TIN → Pedidos y Facturas 0003 (tablas mastin_pedidos y comprobante_vendedor,
 // migración 20261207_mastin_pedidos.sql). Nunca escribe en Contabilium: el vendedor asignado queda en la copia.
-import { sinAnuladas } from "./mastin-docs.mjs";
+import { cotSinProductos, numeroComprobante, sinAnuladas } from "./mastin-docs.mjs";
 
 export async function loadPedidos(supabase) {
   const { data, error } = await supabase.from("mastin_pedidos").select("*").order("created_at", { ascending: false }).limit(300);
@@ -148,11 +148,16 @@ export async function loadMastinConfig(supabase) {
   } catch { return { docs: {}, productos: null }; }
 }
 
-/** Facturas 0003 (POLIOCHO) de los últimos `dias` con sus renglones. */
-export async function loadFacturasConItems(supabase, dias = 45) {
+/**
+ * Facturas 0003 (POLIOCHO) de los últimos `dias` con sus renglones. 12/12: con { conCot: true } suma las COT 0003 de
+ * productos (para remitos: se mueve stock), con número «COT 0003-…»; la LP sigue solo con facturas.
+ */
+export async function loadFacturasConItems(supabase, dias = 45, { conCot = false } = {}) {
   const desde = new Date(Date.now() - dias * 86400000).toISOString().slice(0, 10);
-  const { data: comps, error } = await supabase.from("contabilium_comprobantes").select("company,id,tipo,numero,fecha,cliente,cliente_id,neto,total,tc")
-    .eq("company", "POLIOCHO").like("numero", "0003-%").like("tipo", "FC%").gte("fecha", desde).order("fecha", { ascending: false }).limit(200);
+  let q = supabase.from("contabilium_comprobantes").select("company,id,tipo,numero,fecha,cliente,cliente_id,neto,total,tc")
+    .eq("company", "POLIOCHO").like("numero", "0003-%");
+  q = conCot ? q.or("tipo.like.FC%,tipo.eq.COT") : q.like("tipo", "FC%");
+  const { data: comps, error } = await q.gte("fecha", desde).order("fecha", { ascending: false }).limit(250);
   if (error) throw error;
   // 10/12: sin las facturas anuladas por una NC (refacturaciones: remito 1453 de Inger).
   const { data: ncs } = await supabase.from("contabilium_comprobantes").select("id,neto,asoc:raw->>IdComprobanteAsociado")
@@ -164,7 +169,8 @@ export async function loadFacturasConItems(supabase, dias = 45) {
     const { data } = await supabase.from("contabilium_items").select("comprobante_id,codigo,nombre,cantidad,neto,signo").eq("company", "POLIOCHO").in("comprobante_id", ids.slice(i, i + 100));
     for (const it of data || []) { const k = String(it.comprobante_id); if (!items.has(k)) items.set(k, []); items.get(k).push(it); }
   }
-  return facturas.map((f) => ({ ...f, items: items.get(String(f.id)) || [] }));
+  const out = facturas.map((f) => ({ ...f, items: items.get(String(f.id)) || [] }));
+  return conCot ? out.filter((f) => !cotSinProductos(f)).map((f) => ({ ...f, numero: numeroComprobante(f) })) : out;
 }
 
 /** Remitos ya armados (para saber qué pedido o factura ya tiene). Con pedido_id si la base ya tiene la columna. */

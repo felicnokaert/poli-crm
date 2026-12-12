@@ -397,11 +397,29 @@ export const sinAnuladas = (facturas = [], ncs = []) => { const fuera = facturas
  * de números de factura marcados «Ya lo hice a mano»; docs[tipo].papelHasta = corte (todas las facturas hasta ese
  * número ya están hechas en papel). Los números 0003-######## se comparan como texto (tienen ceros adelante).
  */
+/**
+ * 12/12 (Felipe: «las COT llevan remito porque se mueve stock»): las COT 0003 de productos también se remiten, pero NO van
+ * a la LP. En la planilla «Remitos 1101-1600» la última COT remitida en papel es la 948 (remito 1470).
+ */
+export const COT_REMITO_PAPEL_HASTA = '0003-00000948';
+
+/** Número con que una COT aparece en remitos: «COT 0003-00000945» (no se confunde con la FC del mismo número). */
+export const numeroComprobante = (c = {}) => (/^COT/i.test(String(c.tipo || '')) && !/^COT /.test(String(c.numero || '')) ? `COT ${c.numero}` : String(c.numero || ''));
+
+/** COT que no es venta de productos (ajuste, flete, cheque rechazado): no lleva remito. */
+export const cotSinProductos = (c = {}) => /^COT/i.test(String(c.tipo || '')) && !renglonesFactura(c.items || []).length;
+
 export function hechoEnPapel(docs = {}, tipo = 'remito', numero = '') {
   const n = String(numero || '');
   if (!n) return false;
   const t = docs?.[tipo] || {};
   if (Array.isArray(t.papel) && t.papel.includes(n)) return true;
+  // 12/12: las COT van como «COT 0003-…»; su corte es aparte (las COT llevan otra numeración que las facturas).
+  const cot = n.match(/^COT (\d{4}-\d{8})$/);
+  if (cot) {
+    const hasta = String(t.papelHastaCot || (tipo === 'remito' ? COT_REMITO_PAPEL_HASTA : '')).replace(/^COT /, '');
+    return /^\d{4}-\d{8}$/.test(hasta) && cot[1].slice(0, 4) === hasta.slice(0, 4) && cot[1] <= hasta;
+  }
   return Boolean(t.papelHasta) && /^\d{4}-\d{8}$/.test(n) && n.slice(0, 4) === String(t.papelHasta).slice(0, 4) && n <= t.papelHasta;
 }
 
@@ -460,7 +478,7 @@ export function marcasDeRemitos(remitos = []) {
     // 11/12: un remito ANULADO no cuenta: su pedido / factura vuelve a quedar sin remito (el número sigue usado).
     if (esRemitoAnulado(r)) continue;
     const texto = String(r.sistemas || '');
-    const nums = [...new Set([...texto.matchAll(/0003-\d{8}/g)].map((m) => m[0]))];
+    const nums = [...new Set([...texto.matchAll(/(?:COT )?0003-\d{8}/g)].map((m) => m[0]))];
     if (/Entrega parcial/i.test(texto) && nums.length === 1) {
       const kilos = parciales.get(nums[0]) || {};
       for (const m of texto.matchAll(/^(\d+(?:[.,]\d+)?) (\S+)$/gm)) kilos[m[2]] = r2((kilos[m[2]] || 0) + Number(m[1].replace(',', '.')));
@@ -526,6 +544,6 @@ export function textoSistemas(doc = {}) {
     ...(doc.renglones || []).map((r) => `${r.cantidad} ${r.codigo}`),
     doc.parcial ? 'Entrega parcial' : '',
     doc.pedido ? `Pedido #${doc.pedido}` : '',
-    doc.factura ? `Factura ${doc.factura}` : '',
+    doc.factura ? (/^COT /.test(doc.factura) ? doc.factura : `Factura ${doc.factura}`) : '',
   ].filter(Boolean).join('\n').slice(0, 600);
 }

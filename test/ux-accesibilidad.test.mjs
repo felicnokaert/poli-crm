@@ -1,4 +1,5 @@
 // 1/12 · Revisión de UX: ventanas accesibles, errores en castellano, fechas para personas y menú sin botones anidados.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

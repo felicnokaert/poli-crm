@@ -1,5 +1,6 @@
 // 9/12: MAS TIN → Nuevo pedido como lo usa una persona: lista desplegable de sistemas (lo más vendido), Agregar,
 // kilos totales y mail de Clientes.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";

@@ -1,3 +1,4 @@
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addUsage, calibrationFactor, isNonUrgentCron, MONTHLY_CPU_MS, monthOf, normalizeUsage, routeOf, shouldBrake, usageSummary, vercelUsageAlerts, VERCEL_USAGE_KEY } from '../src/vercel-usage.mjs';

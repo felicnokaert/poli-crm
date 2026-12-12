@@ -1,4 +1,5 @@
 // 02/12 · Gerencia (pantalla): pestañas y partes; cada parte se dibuja recién al abrirla.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

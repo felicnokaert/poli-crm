@@ -1,4 +1,5 @@
 // 11/12: Ventas → Ventas 0003 muestra las ventas sin comercial, sugiere y asigna (base de mentira).
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

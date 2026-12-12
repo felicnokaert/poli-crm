@@ -1,4 +1,5 @@
 // 11/12: Mostrador con dos entradas (Resinplast / Imperpur), catálogo en desplegables y Turnos sin permiso en la base.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

@@ -2,6 +2,7 @@
 // Falla si un módulo o una pestaña de la app no tiene su explicación en src/screen-help.mjs (la que abre el «?» de la
 // barra de arriba, usa Poli y lee la mesa chica), o si un módulo no tiene su entrada larga en src/crm-guide.mjs.
 // Cómo arreglarla: escribí la explicación (qué es, para qué sirve, cómo se usa, quién lo ve y de dónde salen los datos).
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadJsxModule } from './helpers/load-jsx.mjs';

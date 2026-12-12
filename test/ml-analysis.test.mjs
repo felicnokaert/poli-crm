@@ -1,8 +1,9 @@
 // 6/12: Mercado Libre → Resumen → Análisis (src/ml-analysis.mjs, src/MlAnalysis.jsx).
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
-import { render, cleanup } from '@testing-library/react';
+import { render, cleanup, waitFor } from '@testing-library/react';
 import { loadJsxModule } from './helpers/load-jsx.mjs';
 import { mlAnalysis, analysisCsv, pareto } from '../src/ml-analysis.mjs';
 
@@ -47,8 +48,7 @@ test('pantalla: donas, tarjeta «Con descuento» sin dato y tabla paginada', asy
   const supabase = { from: (table) => query(table === 'ml_items' ? items : table === 'ml_item_economics' ? economics : [{ category_id: 'MLA9', category_name: 'Baldes' }]) };
   try {
     render(React.createElement(MlAnalysis, { supabase, seller: '1', nickname: { 1: 'POLIPLAST SRL' } }));
-    await new Promise((resolve) => setTimeout(resolve, 30));
-    assert.equal(document.querySelectorAll('.ml-an-donut svg').length, 4);
+    await waitFor(() => assert.equal(document.querySelectorAll('.ml-an-donut svg').length, 4));
     assert.match(document.querySelector('.ml-an-nodata').textContent, /Sin dato/);
     assert.equal(document.querySelectorAll('.ml-an-table tbody tr').length, 2, 'solo las que vendieron');
   } finally { cleanup(); }

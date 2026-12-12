@@ -1,5 +1,6 @@
 // 11/12 (Felipe): corregir precios de Shopify desde Productos (ML − 10 % con ML tachado). Todo con respuestas simuladas:
 // ninguna prueba escribe en la tienda real.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

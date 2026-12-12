@@ -1,4 +1,5 @@
 // 07/12 · Tesorería → «Proyección de caja a 13 semanas»: lógica pura, lectura del servidor (fetch simulado) y pantalla.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

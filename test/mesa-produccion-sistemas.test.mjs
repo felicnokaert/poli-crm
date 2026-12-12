@@ -1,5 +1,6 @@
 // Mesa chica (07/12): Producción, Sistemas y procesos, calidad de datos, preguntas de Felipe y cómo se comunican.
 // Anthropic y la base SIEMPRE simulados.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {

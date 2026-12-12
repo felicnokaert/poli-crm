@@ -1,4 +1,5 @@
 // 11/12: MAS TIN → Facturas 0003 con resumen arriba, filtros y lista por mes (antes una lista larga).
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";

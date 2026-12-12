@@ -1,7 +1,8 @@
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { loadJsxModule } from './helpers/load-jsx.mjs';
 
 afterEach(cleanup);
@@ -172,16 +173,13 @@ test('Equipo y cuentas: "Qué ve" destilda un módulo al instante y lo guarda; r
   fireEvent.click(shopify);
   assert.equal(screen.getByLabelText('Shopify').checked, false, 'se ve al instante, sin esperar al servidor');
   assert.ok(screen.getByRole('button', { name: /Qué ve \(1 cambio a mano\)/ }));
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.deepEqual(saved, [['upsert', 'module_access', 'shopify']]);
+  await waitFor(() => assert.deepEqual(saved, [['upsert', 'module_access', 'shopify']]));
   fireEvent.click(screen.getByRole('button', { name: /Restablecer/ }));
   assert.ok(screen.getByRole('button', { name: /Qué ve \(lo del perfil\)/ }));
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.deepEqual(saved.at(-1), ['delete', 'shopify']);
+  await waitFor(() => assert.deepEqual(saved.at(-1), ['delete', 'shopify']));
   // Perfil: se elige en la misma tarjeta y se guarda en app_user_roles.
   fireEvent.change(screen.getByLabelText('Perfil de Brenda'), { target: { value: 'expedicion' } });
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.deepEqual(saved.at(-1), ['upsert', 'app_user_roles', 'expedicion']);
+  await waitFor(() => assert.deepEqual(saved.at(-1), ['upsert', 'app_user_roles', 'expedicion']));
   assert.ok(screen.getByText(/Brenda ahora es Expedición/));
   assert.equal(screen.getByLabelText('Compras').checked, false, 'Expedición no trae Compras');
 });

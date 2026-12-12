@@ -1,6 +1,7 @@
 // Mesa de agentes unificada (6/12, Felipe: «¿por qué me pide respuestas u otras aprobar? Lo unificaría todo; que me
 // pregunten solo lo necesario»): «Para vos hoy» (máx. 5, máx. 3 preguntas, por impacto), no repetir preguntas ya
 // contestadas, tope de 3 preguntas por día entre todas las áreas y archivo solo a los 7 días. Anthropic siempre simulado.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

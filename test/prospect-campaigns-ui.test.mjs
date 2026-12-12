@@ -1,4 +1,5 @@
 // Prospección → Campañas (pantalla): crear una campaña, buscar zona por zona y anotar resultados.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
@@ -33,7 +34,7 @@ test('crear campaña, buscar en las zonas y anotar un contacto', async () => {
   fireEvent.click(view.getByText('Crear campaña'));
   await waitFor(() => assert.ok(view.container.querySelector('.campaign-funnel')));
   fireEvent.click(view.container.querySelector('.campaign-actions .primary'));
-  await waitFor(() => assert.equal(calls.length, 2), { timeout: 6000 });
+  await waitFor(() => assert.equal(calls.length, 2));
   await waitFor(() => assert.ok(view.container.querySelector('a[href^="https://wa.me/5493415551234?text="]')));
   const contacted = [...view.container.querySelectorAll('button')].find((b) => b.textContent === 'Ya lo contacté');
   fireEvent.click(contacted);

@@ -1,4 +1,5 @@
 // 6/12 (Felipe): Empresas y Personas de contacto unificadas; Mis ventas más claro; «Cargadas a mano» dentro de Mis ventas.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

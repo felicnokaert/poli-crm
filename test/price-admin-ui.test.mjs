@@ -1,3 +1,4 @@
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
@@ -49,7 +50,7 @@ test('Precios y condiciones: editar un tramo manda un update con el precio anter
     assert.equal(amount.value, '10');
     fireEvent.change(amount, { target: { value: '12,5' } });
     fireEvent.click(screen.getByRole('button', { name: /Guardar/ }));
-    await waitFor(() => assert.equal(writes.length, 1), { timeout: 5000 });
+    await waitFor(() => assert.equal(writes.length, 1));
     assert.equal(writes[0].op, 'update');
     assert.equal(writes[0].payload.amount, 12.5);
     assert.match(writes[0].payload.override_reason, /antes 10/);
@@ -68,9 +69,9 @@ test('Precios y condiciones: el filtro «Solo precios raros» lista los que no c
       shopify_variants: [],
     };
     render(React.createElement(PriceAdmin, { supabase: fakeSupabase(tables, []), who: 'felipe@grupopoliplast.com.ar', initialSection: 'precios' }));
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await waitFor(() => assert.ok(screen.queryByRole('button', { name: /Solo precios raros/ })));
     fireEvent.click(screen.getByRole('button', { name: /Solo precios raros/ }));
-    await screen.findByText(/1 productos con la lista minorista/);
+    await waitFor(() => assert.match(document.body.textContent, /1 productos con la lista minorista/));
     assert.ok(screen.getByText('PU-46'));
     assert.ok(!screen.queryByText('OK-1'));
   } finally { globalThis.fetch = realFetch; cleanup(); }

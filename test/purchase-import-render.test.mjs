@@ -1,5 +1,6 @@
 // Compras → Importación (7/12): la pantalla con datos de prueba (completa sola la foto, la publicación y la fecha de
 // ingreso por la orden recibida) y sumar un link de un competidor.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
@@ -55,7 +56,7 @@ test('Importación: completa sola foto, publicación y fecha de ingreso; suma un
   fireEvent.change(input, { target: { value: 'https://articulo.mercadolibre.com.ar/MLA-1428753921-rodillo-puntas-5-cm-_JM' } });
   assert.match(container.querySelector('.import-add-hint').textContent, /Rodillo puntas 5 cm/);
   fireEvent.submit(container.querySelector('.import-add'));
-  await waitFor(() => assert.ok(calls.some((call) => call.op === 'save')), { timeout: 5000 });
+  await waitFor(() => assert.ok(calls.some((call) => call.op === 'save')));
   assert.match(calls.find((call) => call.op === 'save').item.mlUrl, /MLA-1428753921/);
-  await waitFor(() => assert.ok(container.textContent.includes('Publicación de otro vendedor')), { timeout: 5000 });
+  await waitFor(() => assert.ok(container.textContent.includes('Publicación de otro vendedor')));
 });

@@ -76,3 +76,12 @@ if (!window.matchMedia) {
 // "about:blank" (por eso se pasó `url` arriba). Se expone también en
 // globalThis por si algún módulo lo usa sin pasar por window.
 globalThis.localStorage = window.localStorage;
+
+// 12/12: waitFor / findBy* esperan hasta 1 s por defecto. Con la máquina cargada (otros agentes
+// compilando, la suite en paralelo) una pantalla que carga una parte perezosa o datos simulados
+// puede tardar más que eso y la prueba fallaba sin que nada estuviera roto (visto: «el botón del
+// asistente abre la ventana…», 1,4 s). waitFor sigue mirando cada 50 ms y termina apenas se cumple
+// la condición: subir el techo no hace más lentas las pruebas que pasan ni deja pasar una falla
+// real (solo tarda más en avisarla).
+const { configure } = await import("@testing-library/dom");
+configure({ asyncUtilTimeout: 10000 });

@@ -12,6 +12,7 @@
 // Igual que components-smoke.test.mjs, los componentes se cargan
 // compilados a través de test/helpers/load-jsx.mjs (rolldown), no importados
 // directo - ver ese archivo para el porqué.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, describe, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";

@@ -1,3 +1,4 @@
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
@@ -25,7 +26,7 @@ test('muestra la respuesta del equipo arriba y se puede copiar', async () => {
   try {
     render(React.createElement(AssistantWindow, { supabase: fakeSupabase(), onClose: () => {} }));
     fireEvent.change(screen.getByLabelText('Preguntale a Poli'), { target: { value: 'cuanto rinde la epoxi' } });
-    await waitFor(() => screen.getByText(/Así lo respondemos en Mercado Libre · 3 de 3/), { timeout: 3000 });
+    await waitFor(() => screen.getByText(/Así lo respondemos en Mercado Libre · 3 de 3/));
     assert.ok(screen.getByText(/se calcula 1 kilo x M2/));
     assert.ok(screen.getAllByText('Copiar').length >= 1);
   } finally { cleanup(); }
@@ -43,7 +44,7 @@ test('Felipe le enseña una respuesta y queda primera; el equipo vota', async ()
     };
     render(React.createElement(AssistantWindow, { supabase, isAdmin: true, onClose: () => {} }));
     fireEvent.change(screen.getByLabelText('Preguntale a Poli'), { target: { value: 'cuanto rinde el easy spray' } });
-    await waitFor(() => screen.getByText('Cada envase rinde 2 m² en 2 cm de espesor.'), { timeout: 3000 });
+    await waitFor(() => screen.getByText('Cada envase rinde 2 m² en 2 cm de espesor.'));
     assert.ok(screen.getByText(/Validada por Felipe/));
     fireEvent.click(screen.getByLabelText('No me sirvió'));
     await waitFor(() => screen.getByLabelText('Enseñarle al asistente'));

@@ -1,4 +1,5 @@
 // 11/12 Por revisar con todas las cuentas: empresa (color) + plataforma + tipo, filtros con conteo y «Copiar respuesta».
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

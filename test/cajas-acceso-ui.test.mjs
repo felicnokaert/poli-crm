@@ -1,4 +1,5 @@
 // 06/12: Cobros → Cajas con acceso por caja (solo sus cajas, arranca en la predeterminada, sin crear/editar).
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

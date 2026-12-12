@@ -1,6 +1,7 @@
 // 6/12 (pedidos de Felipe): número de preguntas en el menú, firma «Saludos, <empresa>», mensaje claro cuando ML no deja
 // responder (qué cuenta y qué paso), «Esta respuesta está mal: no usarla» y el % limpio de ML sin la experiencia de
 // compra que Mercado Libre calcula por la categoría.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

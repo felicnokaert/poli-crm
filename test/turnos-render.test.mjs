@@ -1,4 +1,5 @@
 // 11/12: calendario de turnos (Mostrador y Producción) y la pestaña Calendario de Producción en modo prueba.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

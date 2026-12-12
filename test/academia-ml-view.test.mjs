@@ -1,4 +1,5 @@
 // 06/12 Academia → Mercado Libre: lección abierta, botón a la pantalla real, corrección al instante y progreso guardado.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import React, { useState } from "react";

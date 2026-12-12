@@ -1,4 +1,5 @@
 // «Recomendado» (9/12): la tarjeta con la cantidad calculada, editable, y «Sumar» que no agrega nada solo.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

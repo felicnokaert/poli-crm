@@ -1,5 +1,6 @@
 // 07/12 · Tesorería → «Informes de la semana»: tenencias y cheques por rango, saldos P8 y MAS TIN, el mail de los lunes
 // (primer día hábil de la semana, una vez, respetando la pausa) y el bloque de la pantalla. Sin red ni base reales.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

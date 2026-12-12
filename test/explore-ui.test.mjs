@@ -1,5 +1,6 @@
 // Gerencia → Explorar (pantalla): dibuja el gráfico con lo que devuelve la base, cambia a tabla y «Preguntá en palabras»
 // cae en el respaldo sin IA si Poli no responde.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

@@ -1,5 +1,6 @@
 // 05/12 · Hoja de ruta de Felipe: preguntas de ML (botón a la publicación, Usar / No usar que enseña), sonido y vibración
 // de los avisos, y Gerencia → Ventas → «Qué dicen los clientes».
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

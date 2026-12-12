@@ -6,6 +6,7 @@
 // Cómo arreglarla: la pantalla nueva va en NAV_GROUPS (src/AppSidebar.jsx) o en QUE_VE_EXTRA (src/screen-tabs.mjs) con su
 // lugar; las pestañas, en src/screen-tabs.mjs con el mismo rótulo (si cambia el rótulo de una que ya existía, poné `key`
 // con la clave vieja para no perder lo tildado).
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

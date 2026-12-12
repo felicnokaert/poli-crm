@@ -800,6 +800,15 @@
 :root[data-theme="dark"] .supplier-payterms { background: #1c1c1f; }
 :root[data-theme="dark"] .supplier-payterms.is-coincide { background: #26262a; }
 :root[data-theme="dark"] .supplier-payterms.is-difiere { background: #1c1c1f; }
+:root[data-theme="dark"] .ml-q-rules { background: #26262a; }
+:root[data-theme="dark"] .ml-q-rules-list li { background: #26262a; }
+:root[data-theme="dark"] .cierre-barra { background: #26262a; }
+:root[data-theme="dark"] .cierre-item.ok { background: #26262a; }
+:root[data-theme="dark"] .pago-aprobado { background: #26262a; }
+:root[data-theme="dark"] .pago-por-aprobar { background: #1c1c1f; }
+:root[data-theme="dark"] .recibos-lista li { background: #26262a; }
+:root[data-theme="dark"] .apply-changes { background: #26262a; }
+:root[data-theme="dark"] .apply-row { background: #26262a; }
 :root[data-theme="dark"] :root { color: #e7e7e9; }
 :root[data-theme="dark"] .link-button { color: #b4b5b9; }
 :root[data-theme="dark"] .link-button:hover { color: #b4b5b9; }
@@ -1067,6 +1076,10 @@
 :root[data-theme="dark"] .supplier-payterms { color: #e7e7e9; }
 :root[data-theme="dark"] .supplier-payterms.is-coincide { color: #b4b5b9; }
 :root[data-theme="dark"] .supplier-payterms.is-difiere { color: #b4b5b9; }
+:root[data-theme="dark"] .pago-aprobado { color: #b4b5b9; }
+:root[data-theme="dark"] .pago-por-aprobar { color: #b4b5b9; }
+:root[data-theme="dark"] .recibo-ok { color: #b4b5b9; }
+:root[data-theme="dark"] .recibo-falta { color: #b4b5b9; }
 :root[data-theme="dark"] body, :root[data-theme="dark"] .login-shell { background: #121214; }
 :root[data-theme="dark"] .commercial-guidance, :root[data-theme="dark"] .prospect-glass::before { background: #1c1c1f; }
 :root[data-theme="dark"] .segmented { background: #2a2a2e; }
@@ -1877,6 +1890,15 @@
   :root:not([data-theme="light"]) .supplier-payterms { background: #1c1c1f; }
   :root:not([data-theme="light"]) .supplier-payterms.is-coincide { background: #26262a; }
   :root:not([data-theme="light"]) .supplier-payterms.is-difiere { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .ml-q-rules { background: #26262a; }
+  :root:not([data-theme="light"]) .ml-q-rules-list li { background: #26262a; }
+  :root:not([data-theme="light"]) .cierre-barra { background: #26262a; }
+  :root:not([data-theme="light"]) .cierre-item.ok { background: #26262a; }
+  :root:not([data-theme="light"]) .pago-aprobado { background: #26262a; }
+  :root:not([data-theme="light"]) .pago-por-aprobar { background: #1c1c1f; }
+  :root:not([data-theme="light"]) .recibos-lista li { background: #26262a; }
+  :root:not([data-theme="light"]) .apply-changes { background: #26262a; }
+  :root:not([data-theme="light"]) .apply-row { background: #26262a; }
   :root:not([data-theme="light"]) :root { color: #e7e7e9; }
   :root:not([data-theme="light"]) .link-button { color: #b4b5b9; }
   :root:not([data-theme="light"]) .link-button:hover { color: #b4b5b9; }
@@ -2144,6 +2166,10 @@
   :root:not([data-theme="light"]) .supplier-payterms { color: #e7e7e9; }
   :root:not([data-theme="light"]) .supplier-payterms.is-coincide { color: #b4b5b9; }
   :root:not([data-theme="light"]) .supplier-payterms.is-difiere { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .pago-aprobado { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .pago-por-aprobar { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .recibo-ok { color: #b4b5b9; }
+  :root:not([data-theme="light"]) .recibo-falta { color: #b4b5b9; }
   :root:not([data-theme="light"]) body, :root:not([data-theme="light"]) .login-shell { background: #121214; }
   :root:not([data-theme="light"]) .commercial-guidance, :root:not([data-theme="light"]) .prospect-glass::before { background: #1c1c1f; }
   :root:not([data-theme="light"]) .segmented { background: #2a2a2e; }

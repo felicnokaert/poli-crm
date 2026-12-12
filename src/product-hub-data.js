@@ -6,6 +6,7 @@ import { latestCounts, pivotStock, stockNow } from "./stock-model.mjs";
 import { conteoDb } from "./logistica/conteo-db.js";
 import { withContabiliumPrices } from "./contabilium-precios.mjs";
 import { isUnreviewedPhoto } from "./stock-photos.mjs";
+import { contabiliumBySku, contabiliumInfo } from "./sku-compare.mjs";
 
 // 20/11: todo lo que necesita Productos (y el asistente) en una sola lectura. Solo lee.
 const ITEM_COLUMNS = "id,seller_id,title,permalink,status,price,listing_type,category_id,sold_quantity,available_quantity,visits_7d,visits_30d,thumbnail,picture_url,sku,variation_skus";
@@ -90,6 +91,20 @@ export async function fetchHubExtras(supabase) {
   return { health, catalog, questions, trendRows, names };
 }
 
+// 11/12 (Felipe: «sumale lo de Contabilium a todo»): catálogo (nombre por empresa), stock por empresa y depósito y ventas
+// de 30/90 días por código, en UNA lectura compartida en paralelo con lo demás. Las ventas salen de la vista agregada
+// contabilium_ventas_por_codigo (≈1 s, 1.700 filas): nunca se bajan los renglones. Si algo falla, sigue sin eso.
+export async function loadContabiliumSku(supabase) {
+  const [precios, stock, sales] = await Promise.all([
+    safe(readPaged(() => supabase.from("contabilium_precios").select("sku,company,nombre").order("sku").order("company")), []),
+    safe(Promise.resolve(supabase.from("crm_system_status").select("detail").eq("key", "contabilium-stock").maybeSingle()).then(({ data }) => data?.detail || null), null),
+    safe(readPaged(() => supabase.from("contabilium_ventas_por_codigo").select("codigo,nombre,unidades_1m,unidades_3m,ultima_venta,empresas").order("codigo")), []),
+  ]);
+  const stockAt = Object.values(stock?.companies || {}).map((company) => company?.at || "").sort().pop() || "";
+  const map = contabiliumBySku({ precios, stockDetail: stock, sales });
+  return { map, stockAt, ok: map.size > 0 };
+}
+
 export function buildHubData(base, extras = null) {
   const { rawCosts, skuCosts, items, economics, shopVariants, shopProducts, variants, photos, products, prices, lists, dollar } = base;
   const { health = [], catalog = [], questions = [], trendRows = [], names = { data: [] } } = extras || {};
@@ -128,8 +143,10 @@ export function buildHubData(base, extras = null) {
     questions: questionCounts, shopify, trends, nickname, dollar: dollar?.rate || null,
     costs,
   });
+  const cb = extras?.cb || null;
+  if (cb?.map) for (const row of rows) row.cb = contabiliumInfo(cb.map.get(row.sku));
   // `raw`: lo ya bajado que otras partes de la pantalla reutilizan (control de precios) en vez de pedirlo de nuevo.
-  return { rows, dollar, accounts: names?.data || [], complete: Boolean(extras), raw: { ml: items, shopify: shopVariants } };
+  return { rows, dollar, accounts: names?.data || [], complete: Boolean(extras), contabilium: cb, raw: { ml: items, shopify: shopVariants } };
 }
 
 // Lo último que se leyó queda en memoria mientras la app está abierta: volver a Productos es instantáneo.
@@ -138,9 +155,11 @@ export const cachedHub = (maxAgeMs = 10 * 60000) => (cache && Date.now() - cache
 
 export async function loadProductHub(supabase, { http, onBase } = {}) {
   const extrasPromise = fetchHubExtras(supabase);
+  const cbPromise = loadContabiliumSku(supabase).catch(() => null);
   const base = await fetchHubBase(supabase, { http });
   if (onBase) onBase(buildHubData(base));
-  const data = buildHubData(base, await extrasPromise);
+  const [extras, cb] = await Promise.all([extrasPromise, cbPromise]);
+  const data = buildHubData(base, { ...extras, cb });
   cache = { at: Date.now(), data };
   return data;
 }

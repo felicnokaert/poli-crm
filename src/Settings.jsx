@@ -4,6 +4,7 @@ import { onlineConfigured, saveOnlineState, supabase } from "./online";
 import { removeExplicitTestData, testDataCandidates } from "./data-hygiene.mjs";
 import { MIN_PASSWORD, authErrorEs, passwordProblem } from "./password-policy.mjs";
 import { MfaPanel } from "./MfaPanel.jsx";
+import { MisRecibos } from "./MisRecibos.jsx";
 
 export function TestCleanupPanel({ data, setData, session }) {
   const [message, setMessage] = useState("");
@@ -171,6 +172,7 @@ export function Profile({ data, setData, session, onCustomizeMenu = null }) {
         </form>
         {message && <div className="system-message">{message}</div>}
       </section>
+      {onlineConfigured && <MisRecibos />}
       {onlineConfigured && <MfaPanel supabase={supabase} />}
     </div>
   );

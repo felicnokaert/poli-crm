@@ -12,6 +12,8 @@ import { MESES as MESES_CAL, PALETA, afueraPorDia, colorDe, diasDelMes, filasAus
 import { BORDADOS, CATEGORIAS, FRECUENCIAS, FRECUENCIA_DEFAULT, RAZONES_SOCIALES, catalogoActivo, constanciaHtml, csvPedido, equipoDe, proximosCumples, pedidoProveedor, prendaDe, proximaEntrega, tallesConEquipo, textoPedido, tiposDe } from "./rrhh-ropa.mjs";
 import { Fichero } from "./Fichero.jsx";
 import { RrhhSueldos } from "./RrhhSueldos.jsx";
+import { FirmaPad as Firma } from "./FirmaPad.jsx";
+import { RecibosSueldoPanel } from "./RecibosSueldoPanel.jsx";
 import { ESTADOS_LICENCIA, TIPOS, TIPO_IDS, licenciaActual, revisarLicencia, sugerir, textoEstadoLicencia } from "./rrhh-licencias.mjs";
 
 // RRHH (3/12, Felipe: «quiero ORDEN en RRHH»). Legajos, organigrama editable, vacaciones (CCT 797/22 + LCT), indumentaria
@@ -123,6 +125,7 @@ function RrhhCompleto({ supabase, email = "", demo = null, allowsTab = null, fic
       {tab === "vacaciones" && <Vacaciones store={store} hoy={hoy} feriados={feriados} feriadosLista={feriadosLista} />}
       {tab === "licencias" && <Licencias store={store} hoy={hoy} feriados={feriados} />}
       {tab === "indumentaria" && <Indumentaria store={store} hoy={hoy} />}
+      {tab === "sueldos" && !demo && <RecibosSueldoPanel legajos={legajos} esAdmin={esAdmin} />}
       {tab === "sueldos" && <RrhhSueldos supabase={demo ? null : supabase} legajos={legajos} hoy={hoy} feriadosLista={feriadosLista} />}
       {tab === "fichero" && <FicheroPane supabase={supabase} online={ficheroOnline} owner={ficheroOwner} demo={demo?.fichero} esAdmin={esAdmin} onNavigate={onNavigate} />}
       {editando ? <LegajoEditor legajo={editando} legajos={legajos} catalogo={store.prendas} licencias={licencias} hoy={hoy} feriados={feriados} onClose={() => setEditando(null)} onSave={async (row) => { const r = await store.saveLegajo(row); if (r.ok) setEditando(null); return r; }} /> : null}
@@ -1457,28 +1460,4 @@ function EntregaEditor({ inicial, legajos, catalogo = [], hoy, onClose, onSave, 
   );
 }
 
-// Firma con el dedo: se guarda como PNG chico (data URL) en la misma fila.
-function Firma({ value, onChange }) {
-  const canvas = useRef(null);
-  const drawing = useRef(false);
-  const [vacia, setVacia] = useState(!value);
-  useEffect(() => {
-    const c = canvas.current;
-    if (!c) return;
-    const ctx = c.getContext("2d");
-    if (!ctx) return;
-    ctx.lineWidth = 2.2; ctx.lineCap = "round"; ctx.strokeStyle = "#111";
-  }, []);
-  const pos = (e) => { const r = canvas.current.getBoundingClientRect(); return [(e.clientX - r.left) * (canvas.current.width / r.width), (e.clientY - r.top) * (canvas.current.height / r.height)]; };
-  const start = (e) => { const ctx = canvas.current?.getContext("2d"); if (!ctx) return; drawing.current = true; canvas.current.setPointerCapture?.(e.pointerId); const [x, y] = pos(e); ctx.beginPath(); ctx.moveTo(x, y); };
-  const move = (e) => { if (!drawing.current) return; const ctx = canvas.current.getContext("2d"); const [x, y] = pos(e); ctx.lineTo(x, y); ctx.stroke(); setVacia(false); };
-  const end = () => { if (!drawing.current) return; drawing.current = false; try { onChange(canvas.current.toDataURL("image/png")); } catch { /* sin canvas */ } };
-  const limpiar = () => { const ctx = canvas.current?.getContext("2d"); if (ctx) ctx.clearRect(0, 0, canvas.current.width, canvas.current.height); setVacia(true); onChange(""); };
-  return (
-    <div className="rrhh-firma">
-      <canvas ref={canvas} width="480" height="160" onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerLeave={end} aria-label="Espacio para firmar" role="img" />
-      <button type="button" className="ghost" onClick={limpiar} disabled={vacia}>Borrar firma</button>
-    </div>
-  );
-}
 

@@ -124,8 +124,9 @@ export function obraMaterials(tipo, input = {}, { config = DEFAULT_CONFIG, costs
       if (desarrollo > 0) line('servicio', { name: `Desarrollo por superficie irregular (${fmt(desarrollo * 100, 0)} %)`, unit: unidad, quantity: round(cantidad * desarrollo, 3), base: precio, baseSource: precio > 0 ? 'tarifa' : 'sin precio' });
       if (input.trifasica === 'no') {
         const grupo = num(input.grupoMonto) > 0 ? num(input.grupoMonto) : precios.grupoElectrogeno;
-        line('otros', { name: 'Grupo electrógeno (el lugar no tiene trifásica)', unit: 'obra', quantity: 1, base: grupo, currency: (input.grupoMoneda || precios.grupoMoneda) === 'ARS' ? 'ARS' : 'USD', baseSource: grupo > 0 ? 'tarifa' : 'sin precio' });
+        line('otros', { name: 'Grupo electrógeno (el lugar no tiene trifásica; combustible aparte)', unit: 'obra', quantity: 1, base: grupo, currency: (input.grupoMoneda || precios.grupoMoneda) === 'ARS' ? 'ARS' : 'USD', baseSource: grupo > 0 ? 'tarifa' : 'sin precio' });
         if (!(grupo > 0)) warnings.push('Cargá el monto del grupo electrógeno.');
+        warnings.push('El combustible del grupo electrógeno va aparte: depende de lo que consuma la obra (sumalo en «Otros» si ya lo sabés).');
       }
       line('traslado', { name: 'Traslado y viáticos', unit: 'viaje', quantity: 1, base: num(input.trasladoMonto), currency: input.trasladoMoneda === 'USD' ? 'USD' : 'ARS', baseSource: num(input.trasladoMonto) > 0 ? 'a mano' : 'sin precio' });
       if (!(precio > 0)) warnings.push(`Cargá el precio por ${unidad}.`);
@@ -185,7 +186,6 @@ export function obraMaterials(tipo, input = {}, { config = DEFAULT_CONFIG, costs
       // Otro adicional solo si se cargó en Producción → Políticas y ajustes (de fábrica 0 = no va).
       if (precios.congeladoAdicional > 0) lines.push(newLine('otros', { name: 'Adicional por congelado', unit: 'u', quantity: 1, base: sinIva(precios.congeladoAdicional), currency: 'USD', margen: false, iva: 0.21, baseSource: 'lista' }));
       if (!galv && !inox) warnings.push('Congelado: lo que se cobra aparte es la puerta con herraje (galvanizado o inoxidable) y módulo de cierre hermético. Elegí cuántas puertas lleva.');
-      else warnings.push('Precio de la puerta hermética: se usa el de la puerta de la lista hasta que Felipe confirme el del congelado.');
     }
     if (lista.warning) warnings.push(lista.warning);
     resumen.push(`${lista.label}: USD ${fmt(lista.precio, 0)} final con IVA (${lista.detalle}).`);
@@ -317,6 +317,7 @@ export function obraScope({ tipo, input = {}, plazo = null, validezDias = OBRA_D
   lines.push(plazo?.texto ? `Plazo: ${plazo.texto.replace(/^Entrega estimada/, 'entrega estimada')} Se confirma al recibir la seña${tipo === 'carrozado' ? ' y el vehículo' : ''}.` : 'Plazo: a coordinar según la agenda de trabajo; se confirma al recibir la seña.');
   lines.push(`Validez: ${validezDias} días${dollar?.rate ? `; los importes en pesos van al dólar BNA del día de pago (hoy ${ars(dollar.rate)})` : ''}.`);
   lines.push(`Forma de pago: ${String(formaPago || '').trim() || OBRA_DEFAULTS.formaPago}`);
+  if (tipo === 'espuma' && input.trifasica === 'no') lines.push('Grupo electrógeno incluido; el combustible se cobra aparte según el consumo de la obra.');
   lines.push('No incluye trabajos no detallados (albañilería, electricidad, andamios o permisos) salvo que figuren en el presupuesto.');
   return lines;
 }

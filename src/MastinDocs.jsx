@@ -174,7 +174,7 @@ export default function MastinRemitosArmar({ supabase, docs = {}, onCambio, onRe
   const [mails] = useMailsMastin();
   const cargar = useCallback(async () => {
     try {
-      const [pedidos, facturas, remitos] = await Promise.all([loadPedidos(supabase).catch(() => []), loadFacturasConItems(supabase), loadRemitosHechos(supabase)]);
+      const [pedidos, facturas, remitos] = await Promise.all([loadPedidos(supabase).catch(() => []), loadFacturasConItems(supabase, 45, { conCot: true }), loadRemitosHechos(supabase)]);
       setData({ pedidos, facturas, remitos }); setError("");
     } catch (failure) { setError(failure.message || "No se pudo leer."); setData({ pedidos: [], facturas: [], remitos: [] }); }
   }, [supabase, recarga]); // eslint-disable-line react-hooks/exhaustive-deps -- recarga: se anuló un remito (11/12)

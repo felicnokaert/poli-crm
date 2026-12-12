@@ -100,7 +100,7 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
   const armCampaignMails = (campaign, records) => {
     let list = outbox; let added = 0; const reasons = [];
     for (const record of records) {
-      const message = campaignMessage(campaign, record, senderName);
+      const message = campaignMessage(campaign, record, senderName, Array.isArray(data.clients) ? data.clients : EMPTY);
       const result = queueSequence(list, record, { sender: senderName, blocked: blockList, by: userEmail, first: { subject: message.subject, body: message.body } });
       list = result.outbox; added += result.added;
       if (!result.added && result.reason) reasons.push(`${record.company || 'prospecto'}: ${result.reason}`);
@@ -686,7 +686,7 @@ function ProspeccionBase({ data, setData, userEmail, onOpenClient, session, citi
       {tab === 'salida' && <OutboxPanel account={userEmail} session={session} onReplies={applyGmailReplies} onOtherContact={addOtherContact} outbox={outbox} onChange={(next) => setData((current) => ({ ...current, outbox: next }))} queueCount={Math.min(10, queue.map((id) => prospectsById.get(id)).filter((item) => String(item?.email || '').includes('@')).length)} onArmQueue={() => armMails(queue.map((id) => prospectsById.get(id)).filter((item) => String(item?.email || '').includes('@')).slice(0, 10))} />}
       {tab === 'respuestas' && <QuickReplies defaultSender={senderName} supabase={supabase} />}
 
-      {tab === 'campanas' && <ProspectCampaigns campaigns={campaigns} prospects={prospects} cities={cities} provinces={provinces} blockList={blockList} senderName={senderName} sources={sources} online={Boolean(session?.access_token)} onSave={saveCampaign} onDelete={deleteCampaign} searchZone={searchZone} onMark={mark} onBlock={(record) => blockRecord(record, 'Marcado desde una campaña')} onArmMails={armCampaignMails} />}
+      {tab === 'campanas' && <ProspectCampaigns campaigns={campaigns} prospects={prospects} clients={clients} cities={cities} provinces={provinces} blockList={blockList} senderName={senderName} sources={sources} online={Boolean(session?.access_token)} onSave={saveCampaign} onDelete={deleteCampaign} searchZone={searchZone} onMark={mark} onBlock={(record) => blockRecord(record, 'Marcado desde una campaña')} onArmMails={armCampaignMails} />}
       {/* 11/12 (Felipe: «¿no habíamos dejado de generar así la búsqueda?»): buscar empresas nuevas es UN lugar, las campañas
           (buscan en el mapa zona por zona, sin pasos manuales). Se sacó «Pedir a Claude» (pedido manual en prospect_requests; los
           viejos siguen en el historial) y la búsqueda rápida de una zona (ya está en las campañas). Pedirle la lista a otra IA y

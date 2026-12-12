@@ -7,13 +7,15 @@ import { buildOutreachDraft } from './prospect-outreach.mjs';
 import { familyConfig, outreachVariant } from './prospect-model.mjs';
 import { normalizePhoneAR } from './prospect-contact.mjs';
 import { blockedBy } from './do-not-contact.mjs';
+import { TOUCHES, answeredAtTouch, authorityDefaults, fillAuthority, nextTouch, touchTemplates } from './prospect-pacs.mjs';
 
 export const MAX_ZONES = 30;
-export const FOLLOW_UP_DAYS = 3; // sin respuesta a los 3 días: insistir una vez
-export const CLOSE_DAYS = 7; // a los 7 días del primer contacto sin respuesta: cerrar como «No respondió»
+// Seguimiento (12/12, método PACS): 5 toques en 3 semanas (días 0, 3, 7, 12 y 18) y cierre 4 días después del último.
+// Ver TOUCHES en src/prospect-pacs.mjs.
+export const FOLLOW_UP_DAYS = TOUCHES[1].day;
 export const MEETING_OUTCOMES = ['Reunión agendada', 'Pidió cotización'];
 export const FOLLOW_UP_OUTCOME = 'Seguimiento';
-export const PLACEHOLDERS = ['{empresa}', '{ciudad}', '{rubro}', '{nombre}'];
+export const PLACEHOLDERS = ['{empresa}', '{ciudad}', '{rubro}', '{nombre}', '{problema}'];
 
 const plain = (text = '') => String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const dayOf = (iso = '') => String(iso || '').slice(0, 10);
@@ -49,6 +51,8 @@ export function blankCampaign(fields = {}, { id, now = new Date().toISOString() 
     zones: [],
     source: 'OpenStreetMap',
     messages: defaultMessages(family),
+    authority: authorityDefaults(family), // A de PACS: problema, caso, ficha, prueba, a quién hablarle
+    touches: {}, // textos propios de los toques 2 a 5 (vacío = los de fábrica)
     searched: {}, // zoneId -> { at, found, error }
     archived: false,
     createdAt: now,
@@ -84,23 +88,31 @@ const hasPhone = (item = {}) => normalizePhoneAR(item.phone).valid;
 
 export function campaignVariant(prospect = {}) { return outreachVariant(prospect); }
 
-// El mensaje que le toca a un prospecto de la campaña (su versión A o B).
-export function campaignMessage(campaign = {}, prospect = {}, sender = '') {
+// El mensaje que le toca a un prospecto de la campaña (su versión A o B) y los textos de los toques 2 a 5.
+export function campaignMessage(campaign = {}, prospect = {}, sender = '', clients = []) {
   const variant = campaignVariant(prospect);
   const base = defaultMessages(campaign.family || prospect.family);
   const tpl = { ...base[variant], ...(campaign.messages?.[variant] || {}) };
+  const fill = (text) => fillTemplate(fillAuthority(text, campaign, clients), prospect, sender);
+  const touches = touchTemplates(campaign, clients);
   return {
     variant,
-    whatsapp: fillTemplate(tpl.whatsapp, prospect, sender),
-    subject: fillTemplate(tpl.subject, prospect, sender).slice(0, 120),
-    body: fillTemplate(tpl.body, prospect, sender),
-    followUp: fillTemplate(tpl.followUp, prospect, sender),
+    whatsapp: fill(tpl.whatsapp),
+    subject: fill(tpl.subject).slice(0, 120),
+    body: fill(tpl.body),
+    followUp: fill(tpl.followUp),
+    touches: Object.fromEntries(Object.entries(touches).map(([key, text]) => [key, fill(text)])),
   };
+}
+
+// El texto de un toque concreto (1 = el mensaje A/B de la campaña).
+export function touchMessage(message = {}, touch = null) {
+  if (!touch || touch.n === 1) return message.whatsapp || '';
+  return message.touches?.[touch.key] || message.followUp || '';
 }
 
 const contacts = (prospect = {}) => (prospect.history || []).filter((entry) => entry.state === 'Contactado');
 const firstContactAt = (prospect = {}) => contacts(prospect)[0]?.at || (prospect.state !== 'No contactado' ? prospect.markedAt || '' : '');
-const lastContactAt = (prospect = {}) => contacts(prospect).at(-1)?.at || firstContactAt(prospect);
 
 export function isMeeting(prospect = {}) {
   return MEETING_OUTCOMES.includes(prospect.outcome) || (prospect.history || []).some((entry) => MEETING_OUTCOMES.includes(entry.outcome));
@@ -121,7 +133,8 @@ export function campaignProspects(campaign = {}, prospects = []) {
   return (prospects || []).filter((item) => item && item.campaignId === campaign.id);
 }
 
-// Qué hacer hoy con la campaña: primer contacto, insistir (3 días sin respuesta, una vez) y cerrar (7 días).
+// Qué hacer hoy con la campaña: primer contacto, el toque que le toca a cada uno (2 a 5) y cerrar.
+// «insist» = los que tienen un toque pendiente (cada uno con su `touch`).
 export function dueToday(campaign = {}, prospects = [], { today, blocked = [], limit = 15 } = {}) {
   const list = campaignProspects(campaign, prospects).filter((item) => !item.competitor && !blockedBy(item, blocked));
   const reachable = (item) => hasPhone(item) || String(item.email || '').includes('@');
@@ -129,8 +142,14 @@ export function dueToday(campaign = {}, prospects = [], { today, blocked = [], l
   const first = list.filter((item) => item.state === 'No contactado' && reachable(item) && !contacts(item).length)
     .sort((a, b) => score(b) - score(a) || String(a.company).localeCompare(String(b.company), 'es'));
   const waiting = list.filter((item) => item.state === 'Contactado' && !hasAnswered(item));
-  const insist = waiting.filter((item) => contacts(item).length === 1 && daysBetween(lastContactAt(item), today) >= FOLLOW_UP_DAYS && daysBetween(firstContactAt(item), today) < CLOSE_DAYS);
-  const close = waiting.filter((item) => daysBetween(firstContactAt(item), today) >= CLOSE_DAYS);
+  const insist = [];
+  const close = [];
+  for (const item of waiting) {
+    const next = nextTouch(item, today);
+    if (next?.kind === 'close') close.push(item);
+    else if (next?.touch) insist.push({ ...item, touch: next.touch });
+  }
+  insist.sort((a, b) => b.touch.n - a.touch.n || daysBetween(firstContactAt(b), today) - daysBetween(firstContactAt(a), today));
   return { first: first.slice(0, limit), insist: insist.slice(0, limit), close: close.slice(0, limit), totals: { first: first.length, insist: insist.length, close: close.length } };
 }
 
@@ -144,7 +163,9 @@ export function campaignFunnel(campaign = {}, prospects = []) {
     const answered = rows.filter(hasAnswered);
     const interested = rows.filter((item) => item.state === 'Con interés' || isMeeting(item));
     const meetings = rows.filter(isMeeting);
+    const byTouch = TOUCHES.map((touch) => answered.filter((item) => answeredAtTouch(item, true) === touch.n).length);
     return {
+      byTouch,
       found: rows.length,
       withPhone: rows.filter(hasPhone).length,
       withWhatsapp: rows.filter((item) => whatsappFor(item.phone)).length,

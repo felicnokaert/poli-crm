@@ -6,6 +6,7 @@ import { RoleProfiles } from "./RoleProfiles.jsx";
 import { useConfirm } from "./ConfirmDialog";
 import { isChannelAdmin } from "./user-channels.mjs";
 import AppUsage from "./AppUsage.jsx";
+import AppSpeed from "./AppSpeed.jsx";
 
 // Poliplast App (prueba, 25/11): Equipo y cuentas. Felipe (administrador) crea cuentas con mail y rol, y a cada
 // persona le suma o le saca módulos y submódulos. En la prueba se guarda en este navegador.
@@ -66,7 +67,7 @@ export function TeamAccess({ team, onChange, onRemove = null, me = "", groups, o
           {supabase?.from && <button type="button" className="secondary" aria-pressed={tab === "uso"} onClick={() => setTab("uso")}>Uso de la app</button>}
         </div>
       )}
-      {tab === "uso" && supabase?.from ? <AppUsage supabase={supabase} users={team} abiertoDeEntrada /> : onSaveRoles && tab === "perfiles" ? <RoleProfiles groups={groups} changes={roleChanges || {}} onSave={onSaveRoles} people={team} /> : (<>
+      {tab === "uso" && supabase?.from ? <><AppUsage supabase={supabase} users={team} abiertoDeEntrada /><AppSpeed supabase={supabase} users={team} abiertoDeEntrada /></> : onSaveRoles && tab === "perfiles" ? <RoleProfiles groups={groups} changes={roleChanges || {}} onSave={onSaveRoles} people={team} /> : (<>
       {status === "local" && <p className="muted small">Versión de prueba: lo que cambies queda guardado en este navegador.</p>}
       {status === "cargando" && <p className="muted small">Cargando el equipo…</p>}
       {!rolesTable && <p className="demo-msg" role="status">Falta crear la tabla de roles en la base (pendiente de tu OK). Mientras tanto se guarda lo que sumás o sacás a cada uno, pero no el rol ni las cuentas nuevas.</p>}

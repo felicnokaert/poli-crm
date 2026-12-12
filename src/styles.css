@@ -7280,3 +7280,9 @@ button.mtf-chip { cursor: pointer; }
   .skc-table td[data-label="Cotizador"], .skc-table td[data-label="ML"], .skc-table td[data-label="Shopify"], .skc-table td[data-label="Contabilium"] { flex: 0 0 auto; }
   .skc-table td[data-label="Empresas"], .skc-table td[data-label="Stock"], .skc-table td[data-label="Vendidas 30 / 90 d"] { flex: 1 1 100%; }
 }
+/* 12/12: Velocidad de la app (Equipo y cuentas → Uso de la app). */
+.app-speed-dias { width: fit-content; }
+.app-speed-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.app-speed-table th, .app-speed-table td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--color-border); white-space: nowrap; }
+.app-speed-table tr.is-slow td:first-child { box-shadow: inset 3px 0 0 var(--color-danger-text); }
+.app-speed-table tr.is-slow strong { color: var(--color-danger-text); }

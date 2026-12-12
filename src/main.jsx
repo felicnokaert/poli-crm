@@ -13,12 +13,15 @@ import './theme-dark-extra.css';
 import { applyTheme, readTheme } from './theme.mjs';
 import { installTabOverflowHints } from './tab-overflow.js';
 import { installVersionCheck } from './app-version.mjs';
+import { installSpeedMonitor } from './speed-monitor.mjs';
 
 applyTheme(readTheme());
 // 1/12: pestañas que no entran avisan con un degradé que hay más para deslizar.
 installTabOverflowHints();
 // 7/12: si se publicó una versión nueva con la app abierta, se actualiza sola al volver o avisa «Actualizar».
 installVersionCheck();
+// 12/12: medidor de velocidad por pantalla (arranca antes del primer pedido a la base).
+installSpeedMonitor();
 
 // Si se publicó una versión nueva con la app abierta, las partes que se cargan después (Más, Academia,
 // Mapa…) ya no existen con su nombre viejo: "Failed to fetch dynamically imported module". En vez de

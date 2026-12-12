@@ -161,6 +161,8 @@ function knownBaseFor(userId, version) {
 }
 // Si la función workspace_patch no está en la base (migración sin aplicar), no se vuelve a probar en esta pestaña.
 let patchAvailable = true;
+// 12/12: lo mismo para workspace_patch_records (guardar solo los registros que cambiaron de las listas grandes).
+let recordsAvailable = true;
 
 // PostgREST devuelve el error sin el status HTTP adentro; lo sumamos para que
 // withRetry pueda decidir si un fallo es reintentable.
@@ -180,9 +182,19 @@ export async function saveOnlineState(userId, email, data) {
         data,
         version: knownVersions.get(userId),
         base: knownBaseFor(userId, knownVersions.get(userId)),
-        tryPatch: patchAvailable ? async ({ changes, removed }, version) => {
+        tryPatch: patchAvailable ? async ({ changes, removed, records }, version, current) => {
+          const hasRecords = records && Object.keys(records).length > 0;
+          if (hasRecords && recordsAvailable) {
+            const res = await supabase.rpc('workspace_patch_records', {
+              p_key: userId, p_changes: changes, p_removed: removed, p_records: records, p_expected: version,
+            });
+            if (!res.error) return res.data ? { ok: true, version: res.data } : { ok: false };
+            if (!isMissingFunctionError(res.error, res.status)) throw Object.assign(res.error, { httpStatus: res.status });
+            recordsAvailable = false; // sin la función nueva: esas listas van enteras, como antes
+          }
+          const allChanges = hasRecords ? { ...changes, ...Object.fromEntries(Object.keys(records).map((key) => [key, current?.[key]])) } : changes;
           const { data: newVersion, error, status } = await supabase.rpc('workspace_patch', {
-            p_key: userId, p_changes: changes, p_removed: removed, p_expected: version,
+            p_key: userId, p_changes: allChanges, p_removed: removed, p_expected: version,
           });
           if (error) {
             if (isMissingFunctionError(error, status)) {

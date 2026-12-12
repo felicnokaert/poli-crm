@@ -59,6 +59,7 @@ const MODULE_TABLISTS = {
 
 // Barras que NO son permisos (filtros o partes internas de algo que ya tiene su permiso), con el motivo.
 const FILTROS = {
+  'src/AppSpeed.jsx|Período': 'período (hoy, 7 o 30 días) de la Velocidad de la app en Equipo y cuentas; es un filtro',
   'src/Tasks.jsx|Cómo ver las tareas': 'vista (Tablero / Lista) de Tareas → Tareas; es del espacio de cada persona',
   'src/TaskBoard.jsx|Tableros': 'tableros propios de cada persona (Trabajo, Personal, los que arme) dentro de Tareas → Tareas',
   'src/Academy.jsx|Cómo vender': 'parte de Academia → Cómo vender',

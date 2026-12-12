@@ -9,6 +9,7 @@ import { RoleProfiles } from "./RoleProfiles.jsx";
 import { useRoleAccess } from "./role-access-store.js";
 import { CajasAccesoEditor } from "./CajasAccesoEditor.jsx";
 import AppUsage from "./AppUsage.jsx";
+import AppSpeed from "./AppSpeed.jsx";
 
 const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—");
 const DAY = 86400000;
@@ -133,6 +134,7 @@ export function AdminUsers({ supabase, session, adminEmails = [] }) {
         </div>
       </div>
       {supabase?.from && <AppUsage supabase={supabase} users={users || []} />}
+      {supabase?.from && <AppSpeed supabase={supabase} users={users || []} />}
       <button type="button" className="secondary" aria-expanded={showProfiles} onClick={() => setShowProfiles(!showProfiles)}>
         {showProfiles ? <ChevronDown size={14} /> : <ChevronRight size={14} />} Perfiles: qué ve cada uno
       </button>

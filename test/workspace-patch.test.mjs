@@ -171,3 +171,78 @@ test('isMissingFunctionError reconoce cuando la función no existe y no confunde
   assert.equal(isMissingFunctionError({ code: '57014', message: 'canceling statement due to statement timeout' }, 500), false);
   assert.equal(isMissingFunctionError({ code: '42501' }, 403), false);
 });
+
+// 12/12 (velocidad): las listas grandes viajan por registro.
+import { applyRecords, recordsDiff, RECORDS_MIN_JSON } from '../src/workspace-save.mjs';
+
+const bigList = (n) => Array.from({ length: n }, (_, i) => ({ id: `c${i}`, name: `Cliente ${i}`, notes: 'x'.repeat(80) }));
+
+test('lista grande: cambiar UN cliente manda ese cliente, no la lista', () => {
+  const clients = bigList(400);
+  assert.ok(JSON.stringify(clients).length > RECORDS_MIN_JSON);
+  const base = { clients, profileName: 'F' };
+  const next = { ...base, clients: clients.map((c) => (c.id === 'c7' ? { ...c, name: 'Editado' } : c)) };
+  const diff = workspaceDiff(base, next);
+  assert.deepEqual(diff.changes, {});
+  assert.deepEqual(diff.records.clients, { set: [next.clients[7]], del: [] });
+  assert.deepEqual(applyWorkspacePatch(base, diff), next);
+});
+
+test('lista grande: alta al principio manda el orden; baja y alta al final no', () => {
+  const clients = bigList(400);
+  const base = { clients };
+  const pre = { clients: [{ id: 'nuevo', name: 'N' }, ...clients] };
+  const d1 = workspaceDiff(base, pre);
+  assert.equal(d1.records.clients.order.length, 401);
+  assert.deepEqual(applyWorkspacePatch(base, d1), pre);
+  const mix = { clients: [...clients.filter((c) => c.id !== 'c3'), { id: 'z', name: 'Z' }] };
+  const d2 = workspaceDiff(base, mix);
+  assert.equal(d2.records.clients.order, undefined);
+  assert.deepEqual(d2.records.clients.del, ['c3']);
+  assert.deepEqual(applyWorkspacePatch(base, d2), mix);
+});
+
+test('lista grande con ids repetidos o sin id: va entera, como antes', () => {
+  const clients = bigList(400);
+  const dup = [...clients, { ...clients[0] }];
+  const d = workspaceDiff({ clients }, { clients: dup });
+  assert.equal(d.records, undefined);
+  assert.ok(d.changes.clients);
+  const noId = bigList(400).map(({ id, ...rest }) => rest);
+  const d2 = workspaceDiff({ clients: noId }, { clients: [...noId, { name: 'x' }] });
+  assert.equal(d2.records, undefined);
+});
+
+test('si cambió casi toda la lista, conviene mandarla entera', () => {
+  const clients = bigList(400);
+  const next = clients.map((c) => ({ ...c, name: `${c.name}!` }));
+  const d = workspaceDiff({ clients }, { clients: next });
+  assert.equal(d.records, undefined);
+  assert.equal(d.changes.clients, next);
+});
+
+test('applyRecords: ids numéricos, borrar todo y mover', () => {
+  assert.deepEqual(applyRecords([{ id: 1, a: 1 }, { id: 2, a: 2 }], { set: [{ id: 2, a: 3 }, { id: 3 }], del: [] }), [{ id: 1, a: 1 }, { id: 2, a: 3 }, { id: 3 }]);
+  assert.deepEqual(applyRecords([{ id: 'a' }, { id: 'b' }], { set: [], del: ['a', 'b'] }), []);
+  assert.deepEqual(applyRecords([{ id: 'a' }, { id: 'b' }], { set: [], del: [], order: ['b', 'a'] }), [{ id: 'b' }, { id: 'a' }]);
+  const rec = (arr) => ({ ids: arr.map((x) => String(x.id)), jsons: arr.map((x) => JSON.stringify(x)) });
+  const before = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  const after = [{ id: 'c' }, { id: 'a' }, { id: 'b' }];
+  assert.deepEqual(recordsDiff(rec(before), rec(after), after, 1e9), { set: [], del: [], order: ['c', 'a', 'b'] });
+});
+
+test('guardar: si la función por registros no está, la lista va entera por workspace_patch', async () => {
+  const clients = bigList(400);
+  const base = { clients };
+  const next = { clients: clients.map((c) => (c.id === 'c1' ? { ...c, name: 'otro' } : c)) };
+  const calls = [];
+  const saved = await saveWithConcurrency({
+    data: next, version: 'v1', base,
+    tryPatch: async (diff, version, current) => { calls.push({ diff, current }); return { ok: true, version: 'v2' }; },
+    tryUpdate: async () => { throw new Error('no debería'); },
+    fetchRemote: async () => null, forceWrite: async () => ({ version: 'x' }), merge: (a) => a,
+  });
+  assert.equal(saved.patched, true);
+  assert.ok(calls[0].diff.records.clients);
+  assert.equal(calls[0].current, next); // online.js usa `current` para mandar la lista entera si hace falta
+});

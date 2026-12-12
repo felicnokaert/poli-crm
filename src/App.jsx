@@ -1,4 +1,5 @@
 import { Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { installSpeedMonitor, screenOpened } from "./speed-monitor.mjs";
 import { useComisionesAccess } from "./hooks/useComisionesAccess";
 import { OfflineNotice } from "./StateNotice.jsx";
 import { puedeEditarPlano3D } from "./logistica/plano3d-editores.mjs";
@@ -452,6 +453,12 @@ export default function App() {
     try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, "1"); } catch { /* sin almacenamiento: registra igual */ }
     Promise.resolve(supabase.rpc("registrar_uso", { p_modulo: String(view) })).catch(() => {});
   }, [view, session?.user?.email, demo]);
+  // 12/12 (Felipe: «cada pantalla en 1 o 2 segundos»): cuánto tarda de verdad cada pantalla en traer sus datos.
+  useEffect(() => {
+    if (!onlineConfigured || !session?.user?.email || demo) return;
+    installSpeedMonitor((params) => supabase.rpc("registrar_velocidad", params));
+  }, [session?.user?.email, demo]);
+  useEffect(() => { if (view) screenOpened(String(view)); }, [view]);
   // Cuenta de expedición (compartida): antes de usar la app se elige quién es y el depósito.
   // 30/11 (Felipe): «¿Quién sos?» SOLO para la cuenta compartida de expedición; el resto firma con su nombre (o el de su mail).
   const logisticaMe = useMemo(() => {

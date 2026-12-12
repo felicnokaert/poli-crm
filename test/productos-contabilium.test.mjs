@@ -1,4 +1,5 @@
 // 11/12: Contabilium como cuarta fuente de Productos y la Comparativa de SKU (src/sku-compare.mjs).
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

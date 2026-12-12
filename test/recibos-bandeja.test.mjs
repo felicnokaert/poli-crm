@@ -1,3 +1,4 @@
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cambiosDe, correccionesDe, crearPagoManual, desconfirmarPago, emisionPorDefecto, faltantes, guardarPago, descartarPago, leido, marcarConRecibo, pagoManual, parseMonto, recuperarPago, sugerirClientes, variantesCuit } from '../src/recibos-bandeja.mjs';

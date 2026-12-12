@@ -1,4 +1,5 @@
 // 06/12: Depósito → Stock → Expresos (src/Expresos.jsx, src/expresos.mjs). Misma fuente que Entregas.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { armarExpresos, fechaCorta, filtrarExpresos, mapaLink, puedeEditarExpresos, resumenDespachos, telLink, webLink, whatsappDe, zonasDeFicha, zonasDeTexto, zonasDisponibles } from '../src/expresos.mjs';

@@ -1,4 +1,5 @@
 // Presupuesto de obra (7/12): lógica pura de src/obra-quote.mjs y la pantalla con una base de mentira.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

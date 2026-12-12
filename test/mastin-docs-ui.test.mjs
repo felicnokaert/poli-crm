@@ -1,4 +1,5 @@
 // 9/12: MAS TIN → Armar remito (uno por pedido o por factura sin pedido) y Liquidación (LP) con el control OK/DIF.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";

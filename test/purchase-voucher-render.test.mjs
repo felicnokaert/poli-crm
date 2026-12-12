@@ -1,5 +1,6 @@
 // Compras → «Subir comprobante de compra»: se dibuja, lee un ticket de nafta (IA simulada) y propone guardarlo como
 // gasto de combustible, sin guardar nada hasta «Confirmar».
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
@@ -42,7 +43,7 @@ test('un ticket de nafta se propone como gasto de combustible y no guarda nada s
   const DomFile = container.ownerDocument.defaultView.File;
   const file = new DomFile(['%PDF-1.4 ticket'], 'ticket.pdf', { type: 'application/pdf' });
   fireEvent.change(input, { target: { files: [file] } });
-  await waitFor(() => assert.ok(container.querySelector('.purchase-voucher-card [aria-checked="true"]') && container.querySelector('.purchase-voucher-card select')), { timeout: 3000 });
+  await waitFor(() => assert.ok(container.querySelector('.purchase-voucher-card [aria-checked="true"]') && container.querySelector('.purchase-voucher-card select')));
   const selected = [...container.querySelectorAll('[role="radio"]')].find((button) => button.getAttribute('aria-checked') === 'true');
   assert.equal(selected.textContent, 'Gasto');
   assert.equal(container.querySelector('.purchase-voucher-card select').value, 'combustible');

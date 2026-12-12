@@ -1,4 +1,5 @@
 // 03/12 (seguridad, Felipe): los costos de las órdenes de compra solo los ve quien tiene permiso de costos.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

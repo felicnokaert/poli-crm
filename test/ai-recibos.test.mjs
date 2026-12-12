@@ -1,5 +1,6 @@
 // Entrenamiento de recibos (5/12): reglas de lectura con revisor y prueba del lector contra pagos confirmados.
 // Anthropic, la base y el storage SIEMPRE simulados. Lo más importante: la prueba nunca escribe en el esquema recibos.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RECIBOS_TOPICS, accuracyByField, bankOf, formatRules, perfectShare, rulesForPrompt } from '../src/recibos-reglas.mjs';

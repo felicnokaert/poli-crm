@@ -1,6 +1,7 @@
 // Tests de interacción real para Sales.jsx y WhatsAppInbox.jsx: render con @testing-library/react
 // sobre jsdom real y fireEvent para disparar eventos de usuario de verdad.
 // (Pipeline.jsx se borró el 16/10: «Cuentas activas» ya no está en el menú.)
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, describe, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";

@@ -1,3 +1,4 @@
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, describe, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
@@ -298,7 +299,7 @@ describe("Prospeccion.jsx - pedidos viejos a Claude", () => {
     render(React.createElement(Wrapper));
     openSearchTab();
     assert.equal(screen.queryByText(/Pedir a Claude/), null);
-    await waitFor(() => assert.equal(snapshots.at(-1)?.researchJobs[0].status, "Resultado listo"), { timeout: 3000 });
+    await waitFor(() => assert.equal(snapshots.at(-1)?.researchJobs[0].status, "Resultado listo"));
   });
 });
 

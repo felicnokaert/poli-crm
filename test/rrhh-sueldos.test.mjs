@@ -1,5 +1,6 @@
 // 07/12 · RRHH → Sueldos: estimado por persona (escala del CCT 797/22, paritarias, antigüedad, último recibo, cargas),
 // totales por empresa sin exponer a nadie, primer día hábil y aguinaldo para la proyección de caja, y la pantalla.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

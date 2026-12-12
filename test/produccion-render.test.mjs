@@ -1,4 +1,5 @@
 // Producción (7/12): la pantalla en modo prueba (sin base) y con la base sin la migración.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

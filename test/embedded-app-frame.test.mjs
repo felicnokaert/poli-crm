@@ -1,3 +1,4 @@
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
@@ -75,7 +76,8 @@ test('con loadingText muestra la P del CRM hasta pasarle la sesión', async () =
     const frame = container.querySelector('iframe');
     frame.contentWindow.postMessage = () => {};
     await act(async () => { window.dispatchEvent(message({ tipo: 'app:listo' }, origin, frame.contentWindow)); });
-    await waitFor(() => assert.ok(!container.querySelector('.embedded-splash')), { timeout: 2000 });
+    // Menos de 6 s: tiene que destaparse por la sesión (700 ms), no por el respaldo de 6 s. 5 s de techo por la máquina cargada.
+    await waitFor(() => assert.ok(!container.querySelector('.embedded-splash')), { timeout: 5000 });
   } finally { cleanup(); }
 });
 
@@ -91,7 +93,7 @@ test('le pasa el tema del CRM en la dirección y por mensaje', async () => {
     frame.contentWindow.postMessage = (data) => { sent.push(data); };
     await act(async () => { window.dispatchEvent(message({ tipo: 'app:listo' }, origin, frame.contentWindow)); });
     assert.ok(sent.some((data) => data.tipo === 'crm:tema' && data.tema === 'dark'));
-    await act(async () => { document.documentElement.dataset.theme = 'light'; await new Promise((resolve) => setTimeout(resolve, 20)); });
-    assert.ok(sent.some((data) => data.tipo === 'crm:tema' && data.tema === 'light'), 'al cambiar el tema lo vuelve a mandar');
+    await act(async () => { document.documentElement.dataset.theme = 'light'; });
+    await waitFor(() => assert.ok(sent.some((data) => data.tipo === 'crm:tema' && data.tema === 'light'), 'al cambiar el tema lo vuelve a mandar'));
   } finally { cleanup(); delete document.documentElement.dataset.theme; }
 });

@@ -1,5 +1,6 @@
 // 11/12 (velocidad, Felipe: «quiero que toda la app sea veloz»): lo que se sacó del arranque no vuelve a entrar sin
 // querer, y las fichas de Contabilium se leen una sola vez aunque las pidan varias pantallas.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';

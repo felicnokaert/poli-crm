@@ -15,6 +15,7 @@
 // componente completo montado igual que en App.jsx, que el toggle
 // "Agrupar por carpeta" es una interacción real que no rompe nada incluso
 // con la carga fallida (fetch sin Supabase configurado).
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, describe, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";

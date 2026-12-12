@@ -1,4 +1,5 @@
 // 11/12: Cobros → «Recibos y diario»: cada recibo con su empresa, las facturas que cancela y sus pagos.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

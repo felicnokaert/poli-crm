@@ -1,5 +1,6 @@
 // 05/12 (testeo, OK de Felipe): Fichero cruzado con vacaciones y licencias, datos que faltan en los legajos, avisos por
 // mail sin perder lo no guardado, mail del Fichero en un solo lugar y Rutina para todo el equipo.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

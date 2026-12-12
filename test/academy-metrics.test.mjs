@@ -1,4 +1,5 @@
 // 07/12 Academia → «Métricas del negocio»: tablero de tarjetas (número grande, estado, explicación plegada).
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";

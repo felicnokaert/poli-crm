@@ -1,5 +1,6 @@
 // 10/12 (Diego): Stock → Clasificar es de depósito: de fábrica solo unidad, se cuenta, se dosifica, preparador, zona y
 // pasillo. Nada de medidas de caja, presentación, tambores ni lo de ventas. La vista completa solo para administradores.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";

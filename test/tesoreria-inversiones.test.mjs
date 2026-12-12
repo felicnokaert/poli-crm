@@ -1,5 +1,6 @@
 // 07/12 · Tesorería → «Qué hacer con la plata»: lectores del mercado (CAFCI, BCRA, dólar), plata sin usar, compromisos,
 // la acción del servidor y el bloque de la pantalla. Todo con fetch simulado (la sesión no llega a las APIs reales).
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

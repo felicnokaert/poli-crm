@@ -2,6 +2,7 @@
 // como texto (sin desplegables). El permiso se volvía a pedir al rearmarse la pantalla y, si ese pedido fallaba, quedaba
 // «sin permiso» para siempre. El permiso ahora se guarda unos minutos, un fallo pasajero no lo pierde y, si la base
 // rechaza el token al guardar, se pide uno nuevo y se reintenta.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { renderHook, act, waitFor, cleanup } from "@testing-library/react";

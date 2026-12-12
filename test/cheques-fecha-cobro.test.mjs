@@ -1,5 +1,6 @@
 // 06/12 (Felipe): de cada cheque o e-cheq se guardan dos fechas; la PRINCIPAL es la de cobro (cuándo vence) y la de
 // emisión es secundaria («emitido el …»). Nunca se ordena ni se agrupa un vencimiento por la emisión.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cobroDelPago, porFechaDeCobro } from '../src/cheque-format.mjs';

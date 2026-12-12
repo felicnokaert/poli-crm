@@ -1,5 +1,6 @@
 // 03/12 · Gerencia v4: velocidad (filas agrupadas de la base), vendedores (Francisco a «Otros»), «No es producto»,
 // histórico de renglones y los chips de Reclamos.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

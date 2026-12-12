@@ -1,4 +1,5 @@
 // 11/12: MAS TIN → Remitos hechos: filtros, «Anular remito» con motivo obligatorio y el anulado a la vista.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";

@@ -1,5 +1,6 @@
 // Mercado Libre → Preguntas, mejoras del 04/12: historial con filtros, «Sugerir» ilimitado (repetida sin IA, Usar /
 // Descartar), envío sin prometer gratis y lo respondido desde la app en el conocimiento de Poli. Sin llamar a ML ni a la IA.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

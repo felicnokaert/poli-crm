@@ -1,4 +1,5 @@
 // 9/12: Vender → Presupuestos → «Catálogo para clientes» (lista imprimible del cotizador viejo).
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { amountOf, buildClientCatalog, catalogPrintHtml, filterClientCatalog, groupByColor, pairPurmac, photoSections, printBrand, tableRows, unitsPerPack } from '../src/client-catalog.mjs';

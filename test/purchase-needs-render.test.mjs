@@ -1,4 +1,5 @@
 // Compras → «Qué comprar» (7/12): la pantalla con datos de prueba, el porqué de una fila y la orden borrador.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
@@ -50,7 +51,7 @@ test('Qué comprar: muestra lo urgente, explica el número y arma la orden borra
   assert.match(container.querySelector('.needs-why').textContent, /plazo 15 días/);
   const make = [...container.querySelectorAll('button')].find((node) => node.textContent.includes('Armar orden de compra borrador'));
   fireEvent.click(make);
-  await waitFor(() => assert.match(container.textContent, /creada como BORRADOR/), { timeout: 5000 });
+  await waitFor(() => assert.match(container.textContent, /creada como BORRADOR/));
   const order = writes.find(([table]) => table === 'purchase_orders')[1];
   assert.equal(order.status, 'borrador');
   const item = writes.find(([table]) => table === 'purchase_order_items')[1];

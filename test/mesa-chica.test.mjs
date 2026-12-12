@@ -1,4 +1,5 @@
 // Mesa chica (5/12): especialistas, síntesis, memoria, reunión y lo que se le pasa a Poli. Anthropic SIEMPRE simulado.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {

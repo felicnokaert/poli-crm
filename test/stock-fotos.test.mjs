@@ -1,5 +1,6 @@
 // 6/12 (Felipe, repuestos Graco/Purmac): «📷 Foto» desde Stock y «Contar con foto». Sin la base real ni la IA real:
 // la IA y Supabase son respuestas simuladas.
+import "./setup-dom.mjs"; // arma el DOM (jsdom) también si se corre este archivo solo: node --test <archivo>
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';

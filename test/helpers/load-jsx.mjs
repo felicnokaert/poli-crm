@@ -14,7 +14,7 @@
 // en un módulo ESM necesita poder caminar hacia arriba por el filesystem
 // buscando node_modules, y eso requiere que el módulo tenga una URL de
 // archivo real dentro del proyecto.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
@@ -34,8 +34,15 @@ const viteDir = path.dirname(require.resolve("vite/package.json"));
 const rolldownEntry = require.resolve("rolldown", { paths: [viteDir] });
 const { rolldown } = await import(pathToFileURL(rolldownEntry).href);
 
-const CACHE_DIR = path.resolve(import.meta.dirname, "..", ".jsx-cache");
+// 12/12: una carpeta por proceso (test/.jsx-cache/<pid>). Antes era una sola carpeta para todos:
+// si dos corridas de pruebas iban a la vez en la misma carpeta (otro agente, o el hook de subida
+// que borraba .jsx-cache al empezar), una podía pisar o borrar los archivos que la otra estaba
+// por importar. Cada proceso borra la suya al terminar.
+const CACHE_DIR = path.resolve(import.meta.dirname, "..", ".jsx-cache", String(process.pid));
 mkdirSync(CACHE_DIR, { recursive: true });
+process.on("exit", () => {
+  try { rmSync(CACHE_DIR, { recursive: true, force: true }); } catch { /* no importa */ }
+});
 
 const EXTERNAL = new Set([
   "react",

@@ -7280,3 +7280,13 @@ button.mtf-chip { cursor: pointer; }
   .skc-table td[data-label="Cotizador"], .skc-table td[data-label="ML"], .skc-table td[data-label="Shopify"], .skc-table td[data-label="Contabilium"] { flex: 0 0 auto; }
   .skc-table td[data-label="Empresas"], .skc-table td[data-label="Stock"], .skc-table td[data-label="Vendidas 30 / 90 d"] { flex: 1 1 100%; }
 }
+
+/* 12/12 Compras → «Subir Excel de Contabilium» (src/ContabiliumOrdersImport.jsx). */
+.ctb-import { display: grid; gap: 10px; margin-bottom: 12px; }
+.ctb-import h3 { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.ctb-import-file { display: inline-flex; width: fit-content; cursor: pointer; }
+.ctb-import-options { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.ctb-import-summary { display: grid; gap: 8px; }
+.ctb-import-numbers { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.ctb-import-numbers span { padding: 6px 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.04); }
+.ctb-import-summary details ul { max-height: 260px; overflow: auto; margin: 6px 0; }

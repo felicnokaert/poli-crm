@@ -1,12 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
-import { Copy, Mail, MessageCircle, Phone, Plus, Square, Target } from 'lucide-react';
+import { Award, Copy, Mail, MessageCircle, Phone, Plus, Square, Target } from 'lucide-react';
 import { PROSPECT_FAMILIES, REJECTION_REASONS, familyConfig } from './prospect-model.mjs';
 import { normalizePhoneAR } from './prospect-contact.mjs';
 import { arToday } from './ar-date.mjs';
 import {
   FOLLOW_UP_OUTCOME, MAX_ZONES, PLACEHOLDERS, blankCampaign, campaignFunnel, campaignMatches, campaignMessage, campaignProspects,
-  defaultMessages, dueToday, markZoneSearched, pickZones, whatsappFor, zonesLeft,
+  defaultMessages, dueToday, markZoneSearched, pickZones, touchMessage, whatsappFor, zonesLeft,
 } from './prospect-campaigns.mjs';
+import { DECISORS, MIN_PROOF, TOUCHES, authorityDefaults, authorityOf, defaultTouchTexts, proofCount, proofFor, touchTemplates, warmUpLinks } from './prospect-pacs.mjs';
 
 // Prospección → Campañas (10/12): prospección masiva por segmento (familia + rubros + zonas), mensaje A/B por segmento,
 // «Para hoy» (primer contacto, insistir, cerrar) y embudo. Nada se envía solo. Lógica en src/prospect-campaigns.mjs.
@@ -18,19 +19,19 @@ async function copy(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
 
-export function ProspectCampaigns({ campaigns = [], prospects = [], cities = [], provinces = {}, blockList = [], senderName = '', sources = ['OpenStreetMap'], online = true, onSave, onDelete, searchZone, onMark, onBlock, onArmMails }) {
+export function ProspectCampaigns({ campaigns = [], prospects = [], clients = [], cities = [], provinces = {}, blockList = [], senderName = '', sources = ['OpenStreetMap'], online = true, onSave, onDelete, searchZone, onMark, onBlock, onArmMails }) {
   const [openId, setOpenId] = useState(null);
   const [creating, setCreating] = useState(false);
   const active = campaigns.filter((item) => !item.archived);
   const open = campaigns.find((item) => item.id === openId) || null;
-  if (open) return <CampaignDetail campaign={open} prospects={prospects} blockList={blockList} senderName={senderName} online={online} onBack={() => setOpenId(null)} onSave={onSave} onDelete={(id) => { onDelete(id); setOpenId(null); }} searchZone={searchZone} onMark={onMark} onBlock={onBlock} onArmMails={onArmMails} provinces={provinces} />;
+  if (open) return <CampaignDetail campaign={open} prospects={prospects} clients={clients} blockList={blockList} senderName={senderName} online={online} onBack={() => setOpenId(null)} onSave={onSave} onDelete={(id) => { onDelete(id); setOpenId(null); }} searchZone={searchZone} onMark={onMark} onBlock={onBlock} onArmMails={onArmMails} provinces={provinces} />;
   return (
     <section className="panel campaigns" aria-label="Campañas de prospección">
       <div className="panel-head">
         <div>
           <span className="eyebrow">Prospección masiva por segmento</span>
           <h2><Target size={18} aria-hidden="true" /> Campañas</h2>
-          <p className="muted small">Una campaña es un segmento: una familia, sus rubros y las zonas. La app busca ciudad por ciudad, arma un mensaje para ese segmento en dos versiones (A y B) y mide cuál responde más. Nada se manda solo.</p>
+          <p className="muted small">Método PACS: <b>P</b>rospección en un nicho (familia, rubros y zonas), <b>A</b>utoridad (caso real, ficha técnica y prueba con números propios), <b>C</b>omunicación (mensajes que arrancan por el problema del cliente, versión A y B) y <b>S</b>eguimiento en 5 toques. Nada se manda solo.</p>
         </div>
         {!creating && <button type="button" className="primary" onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" /> Nueva campaña</button>}
       </div>
@@ -101,9 +102,9 @@ function NewCampaign({ cities, provinces, sources, onCancel, onCreate }) {
   );
 }
 
-const VIEWS = [['hoy', 'Para hoy'], ['lista', 'Prospectos'], ['mensajes', 'Mensajes'], ['resultados', 'Resultados']];
+const VIEWS = [['hoy', 'Para hoy'], ['lista', 'Prospectos'], ['autoridad', 'Autoridad'], ['mensajes', 'Mensajes'], ['resultados', 'Resultados']];
 
-function CampaignDetail({ campaign, prospects, blockList, senderName, online, onBack, onSave, onDelete, searchZone, onMark, onBlock, onArmMails, provinces }) {
+function CampaignDetail({ campaign, prospects, clients, blockList, senderName, online, onBack, onSave, onDelete, searchZone, onMark, onBlock, onArmMails, provinces }) {
   const [view, setView] = useState('hoy');
   const [run, setRun] = useState(null); // { done, total, found, current, log }
   const [note, setNote] = useState('');
@@ -171,36 +172,42 @@ function CampaignDetail({ campaign, prospects, blockList, senderName, online, on
         {VIEWS.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={view === key} className={view === key ? 'selected' : ''} onClick={() => setView(key)}>{label}</button>)}
       </div>
 
-      {view === 'hoy' && <TodayView campaign={campaign} prospects={prospects} blockList={blockList} senderName={senderName} today={today} onMark={onMark} onBlock={onBlock} onArmMails={onArmMails} setNote={setNote} />}
+      {view === 'hoy' && <TodayView campaign={campaign} prospects={prospects} clients={clients} blockList={blockList} senderName={senderName} today={today} onMark={onMark} onBlock={onBlock} onArmMails={onArmMails} setNote={setNote} />}
       {view === 'lista' && <ListView campaign={campaign} prospects={prospects} senderName={senderName} />}
-      {view === 'mensajes' && <MessagesView campaign={campaign} onSave={onSave} senderName={senderName} />}
+      {view === 'autoridad' && <AuthorityView campaign={campaign} clients={clients} onSave={onSave} />}
+      {view === 'mensajes' && <MessagesView campaign={campaign} clients={clients} onSave={onSave} senderName={senderName} />}
       {view === 'resultados' && <ResultsView funnel={funnel} campaign={campaign} provinces={provinces} onDelete={onDelete} onArchive={() => onSave({ ...campaign, archived: true, updatedAt: new Date().toISOString() })} />}
     </section>
   );
 }
 
-function ContactRow({ prospect, message, kind, onMark, onBlock }) {
+function ContactRow({ prospect, message, kind, decisor, onMark, onBlock }) {
   const [reason, setReason] = useState('');
   const [copied, setCopied] = useState(false);
   const phone = normalizePhoneAR(prospect.phone);
-  const text = kind === 'insist' ? message.followUp : message.whatsapp;
-  const wa = whatsappFor(prospect.phone, text);
+  const touch = kind === 'insist' ? prospect.touch || TOUCHES[1] : TOUCHES[0];
+  const isCall = touch.key === 'llamada';
+  const text = touchMessage(message, touch);
+  const wa = isCall ? '' : whatsappFor(prospect.phone, text);
   const contactOutcome = kind === 'insist' ? FOLLOW_UP_OUTCOME : '';
+  const warm = kind === 'first' ? warmUpLinks(prospect) : [];
   return (
     <article className="call-row campaign-row">
       <div className="call-main">
         <strong>{prospect.company}</strong>
-        <span className="muted small">{[prospect.rubro, prospect.city].filter(Boolean).join(' · ')} · versión {message.variant}</span>
+        <span className="muted small">{[prospect.rubro, prospect.city].filter(Boolean).join(' · ')} · versión {message.variant}{kind !== 'close' && <> · <b>toque {touch.n} de {TOUCHES.length}: {touch.label}</b></>}</span>
         <span className="small">
           {phone.valid ? <a href={`tel:${phone.e164}`}><Phone size={12} aria-hidden="true" /> {prospect.phone}</a> : prospect.phone || 'Sin teléfono'}
           {prospect.email && <> · {prospect.email}</>}
         </span>
+        {warm.length > 0 && <span className="small muted">Antes de escribir, mirá: {warm.map((link, index) => <span key={link.url}>{index ? ' · ' : ''}<a href={link.url} target="_blank" rel="noreferrer">{link.label}</a></span>)} · hablale a: {decisor}</span>}
       </div>
       <div className="call-actions">
+        {kind !== 'close' && isCall && phone.valid && <a className="primary" href={`tel:${phone.e164}`}><Phone size={14} aria-hidden="true" /> Llamar</a>}
         {kind !== 'close' && (wa
           ? <a className="primary" href={wa} target="_blank" rel="noreferrer"><MessageCircle size={14} aria-hidden="true" /> WhatsApp con mensaje</a>
-          : <button type="button" className="secondary" onClick={async () => setCopied(await copy(text))}><Copy size={14} aria-hidden="true" /> {copied ? 'Copiado' : 'Copiar mensaje'}</button>)}
-        {kind !== 'close' && <button type="button" className="secondary" onClick={() => onMark(prospect.id, 'Contactado', contactOutcome)}>{kind === 'insist' ? 'Insistí' : 'Ya lo contacté'}</button>}
+          : <button type="button" className="secondary" onClick={async () => setCopied(await copy(text))}><Copy size={14} aria-hidden="true" /> {copied ? 'Copiado' : isCall ? 'Copiar guion' : 'Copiar mensaje'}</button>)}
+        {kind !== 'close' && <button type="button" className="secondary" onClick={() => onMark(prospect.id, 'Contactado', contactOutcome)}>{kind === 'first' ? 'Ya lo contacté' : isCall ? 'Llamé' : `Mandé el toque ${touch.n}`}</button>}
         <button type="button" className="secondary" onClick={() => onMark(prospect.id, 'Con interés', '')}>Respondió con interés</button>
         <button type="button" className="secondary" onClick={() => onMark(prospect.id, 'Con interés', 'Reunión agendada')}>Reunión agendada</button>
         {kind === 'close'
@@ -213,17 +220,19 @@ function ContactRow({ prospect, message, kind, onMark, onBlock }) {
           )}
         <button type="button" className="ghost small" onClick={() => onBlock(prospect)}>No contactar nunca</button>
       </div>
+      {kind !== 'close' && <details className="small campaign-text"><summary>{isCall ? 'Guion de la llamada' : 'Ver el mensaje'}</summary><p>{text}</p></details>}
     </article>
   );
 }
 
-function TodayView({ campaign, prospects, blockList, senderName, today, onMark, onBlock, onArmMails, setNote }) {
+function TodayView({ campaign, prospects, clients, blockList, senderName, today, onMark, onBlock, onArmMails, setNote }) {
   const due = useMemo(() => dueToday(campaign, prospects, { today, blocked: blockList }), [campaign, prospects, today, blockList]);
   const withMail = due.first.filter((item) => String(item.email || '').includes('@'));
+  const decisor = String(authorityOf(campaign).decisor || 'Dueño').toLocaleLowerCase('es-AR');
   const groups = [
     ['first', 'Primer contacto', 'Los que tienen celular primero (WhatsApp con el mensaje ya escrito); los fijos, a llamar.', due.first, due.totals.first],
-    ['insist', `Insistir (sin respuesta hace 3 días o más)`, 'Un solo recordatorio, corto. Si tampoco responde, a los 7 días pasa a «Cerrar».', due.insist, due.totals.insist],
-    ['close', 'Cerrar (7 días sin respuesta)', 'Marcalos «No respondió» para que cuenten en los resultados y no vuelvan a aparecer.', due.close, due.totals.close],
+    ['insist', 'Siguiente toque', `Cada toque lleva algo nuevo: caso o prueba (día 3), ficha técnica y a quién hablarle (día 7), llamada (día 12) y cierre amable (día 18). Si responde, marcalo y sale de la secuencia.`, due.insist, due.totals.insist],
+    ['close', 'Cerrar (5 toques sin respuesta)', 'Marcalos «No respondió» para que cuenten en los resultados y no vuelvan a aparecer.', due.close, due.totals.close],
   ];
   if (!campaignProspects(campaign, prospects).length) return <p className="muted">Todavía no hay prospectos en esta campaña: tocá «Buscar en las zonas».</p>;
   return (
@@ -239,7 +248,7 @@ function TodayView({ campaign, prospects, blockList, senderName, today, onMark, 
           <summary><strong>{title}</strong> <span className="muted small">· {total}{total > items.length ? ` (se muestran ${items.length})` : ''}</span></summary>
           <p className="muted small">{help}</p>
           {!items.length && <p className="muted small">Nada para hoy.</p>}
-          {items.map((prospect) => <ContactRow key={prospect.id} prospect={prospect} kind={kind} message={campaignMessage(campaign, prospect, senderName)} onMark={onMark} onBlock={onBlock} />)}
+          {items.map((prospect) => <ContactRow key={prospect.id} prospect={prospect} kind={kind} decisor={decisor} message={campaignMessage(campaign, prospect, senderName, clients)} onMark={onMark} onBlock={onBlock} />)}
         </details>
       ))}
     </div>
@@ -284,13 +293,15 @@ function ListView({ campaign, prospects }) {
   );
 }
 
-function MessagesView({ campaign, onSave, senderName }) {
+function MessagesView({ campaign, clients, onSave, senderName }) {
   const base = defaultMessages(campaign.family);
   const [draft, setDraft] = useState(() => ({ A: { ...base.A, ...(campaign.messages?.A || {}) }, B: { ...base.B, ...(campaign.messages?.B || {}) } }));
+  const [touches, setTouches] = useState(() => touchTemplates(campaign, clients));
   const [saved, setSaved] = useState(false);
   const sample = { id: 'ejemplo', company: 'Colchones del Sur', city: campaign.zones[0]?.nombre || 'Rosario', rubro: campaign.rubros[0] || '' };
   const set = (variant, key, value) => { setDraft({ ...draft, [variant]: { ...draft[variant], [key]: value } }); setSaved(false); };
-  const preview = (variant) => campaignMessage({ ...campaign, messages: draft }, { ...sample, variant }, senderName);
+  const preview = (variant) => campaignMessage({ ...campaign, messages: draft, touches }, { ...sample, variant }, senderName, clients);
+  const defaultsNow = () => { const auth = authorityOf(campaign); return defaultTouchTexts({ caso: auth.caso.trim(), ficha: auth.ficha.trim(), proof: proofFor(campaign, clients).count }); };
   return (
     <div className="campaign-messages">
       <p className="small muted">Huecos que se completan solos: {PLACEHOLDERS.join(', ')}. La mitad de los prospectos recibe la A y la otra mitad la B; en Resultados se ve cuál responde más. Conviene que la A y la B cambien UNA cosa (el gancho o la pregunta), no todo.</p>
@@ -299,16 +310,26 @@ function MessagesView({ campaign, onSave, senderName }) {
           <fieldset key={variant} className="campaign-variant">
             <legend>Versión {variant}</legend>
             <label>WhatsApp (primer mensaje)<textarea rows={5} value={draft[variant].whatsapp} onChange={(event) => set(variant, 'whatsapp', event.target.value)} /></label>
-            <label>Recordatorio (a los 3 días)<textarea rows={3} value={draft[variant].followUp} onChange={(event) => set(variant, 'followUp', event.target.value)} /></label>
+            <label>Recordatorio corto (si no hay caso ni prueba)<textarea rows={3} value={draft[variant].followUp} onChange={(event) => set(variant, 'followUp', event.target.value)} /></label>
             <label>Asunto del mail<input value={draft[variant].subject} onChange={(event) => set(variant, 'subject', event.target.value)} /></label>
             <label>Mail (primer contacto)<textarea rows={7} value={draft[variant].body} onChange={(event) => set(variant, 'body', event.target.value)} /></label>
             <p className="small muted">Así queda: «{preview(variant).whatsapp}»</p>
           </fieldset>
         ))}
       </div>
+      <h3>Seguimiento: toques 2 a 5 (iguales para A y B)</h3>
+      <p className="small muted">Huecos extra: {'{caso}'}, {'{ficha}'}, {'{fichaUrl}'}, {'{prueba}'}, {'{linea}'}, {'{decisor}'}. Salen de la pestaña Autoridad.</p>
+      <div className="campaign-ab">
+        {TOUCHES.slice(1).map((touch) => (
+          <label key={touch.key}>Toque {touch.n} · día {touch.day} · {touch.label} ({touch.channel})
+            <textarea rows={4} value={touches[touch.key]} onChange={(event) => { setTouches({ ...touches, [touch.key]: event.target.value }); setSaved(false); }} />
+            <span className="small muted">Así queda: «{preview('A').touches[touch.key]}»</span>
+          </label>
+        ))}
+      </div>
       <div className="campaign-actions">
-        <button type="button" className="primary" onClick={() => { onSave({ ...campaign, messages: draft, updatedAt: new Date().toISOString() }); setSaved(true); }}>Guardar mensajes</button>
-        <button type="button" className="secondary" onClick={() => { setDraft(base); setSaved(false); }}>Volver a los de fábrica</button>
+        <button type="button" className="primary" onClick={() => { const defaults = defaultsNow(); const own = Object.fromEntries(Object.entries(touches).filter(([key, text]) => text.trim() && text !== defaults[key])); onSave({ ...campaign, messages: draft, touches: own, updatedAt: new Date().toISOString() }); setSaved(true); }}>Guardar mensajes</button>
+        <button type="button" className="secondary" onClick={() => { setDraft(base); setTouches(defaultsNow()); setSaved(false); }}>Volver a los de fábrica</button>
         {saved && <span className="small" role="status">Guardado.</span>}
       </div>
     </div>
@@ -337,6 +358,9 @@ function ResultsView({ funnel, campaign, onDelete, onArchive }) {
         </table>
       </div>
       <p className="small muted">{winner ? `La versión ${winner} responde más. Probá dejar esa y cambiar la otra.` : 'Hacen falta al menos 10 contactados de cada versión para decir cuál funciona mejor.'}</p>
+      <h3>En qué toque respondieron</h3>
+      <p className="small">{TOUCHES.map((touch, index) => `Toque ${touch.n} (${touch.label.toLocaleLowerCase('es-AR')}): ${fmt(funnel.total.byTouch?.[index] || 0)}`).join(' · ')}</p>
+      <p className="small muted">Si casi todos responden en el toque 1, la secuencia sobra; si responden en el 2 o el 3, el caso y la ficha están funcionando.</p>
       <h3>Por ciudad</h3>
       <div className="table-scroll">
         <table className="sales-history-table">
@@ -360,6 +384,42 @@ function ResultsView({ funnel, campaign, onDelete, onArchive }) {
       <div className="campaign-actions">
         <button type="button" className="secondary" onClick={onArchive}>Archivar campaña</button>
         <button type="button" className="ghost small" onClick={() => { if (window.confirm(`¿Borrar la campaña «${campaign.name}»? Los prospectos quedan en la Lista.`)) onDelete(campaign.id); }}>Borrar campaña</button>
+      </div>
+    </div>
+  );
+}
+
+// A de PACS: lo que hace que el cliente nos vea como expertos antes de hablar. Todo real: el caso lo escribe una persona,
+// la prueba sale de Empresas o se carga a mano. Se usa en los toques 2 y 3 y en el guion de la llamada.
+function AuthorityView({ campaign, clients, onSave }) {
+  const [form, setForm] = useState(() => authorityOf(campaign));
+  const [saved, setSaved] = useState(false);
+  const auto = proofCount(campaign, clients);
+  const proof = proofFor({ ...campaign, authority: form }, clients);
+  const set = (key, value) => { setForm({ ...form, [key]: value }); setSaved(false); };
+  return (
+    <div className="campaign-authority">
+      <p className="small muted"><Award size={14} aria-hidden="true" /> Autoridad = que te vean como alguien que conoce su rubro antes de que les vendas. Escribí solo cosas reales: un caso que pasó, una ficha que existe. Si un campo queda vacío, el mensaje no lo usa.</p>
+      <div className="campaign-grid">
+        <label className="wide">Problema del rubro (una pregunta, la del primer toque y la llamada)<input value={form.problema} onChange={(event) => set('problema', event.target.value)} /></label>
+        <label className="wide">Caso real (qué le pasaba a un cliente parecido y qué cambió; sin nombrarlo si no dio permiso)<textarea rows={3} value={form.caso} placeholder="Ej.: una fábrica de paneles de Rosario tenía demoras con el isocianato y pasó a recibirlo dosificado cada 15 días" onChange={(event) => set('caso', event.target.value)} /></label>
+        <label>Ficha técnica (nombre)<input value={form.ficha} placeholder="Ej.: Sistema 770-IR" onChange={(event) => set('ficha', event.target.value)} /></label>
+        <label>Link de la ficha<input value={form.fichaUrl} placeholder="https://…" onChange={(event) => set('fichaUrl', event.target.value)} /></label>
+        <label>Contenido para mostrar (video, Instagram)<input value={form.contenidoUrl} placeholder="https://…" onChange={(event) => set('contenidoUrl', event.target.value)} /></label>
+        <label>A quién hablarle<select value={form.decisor} onChange={(event) => set('decisor', event.target.value)}>{[...new Set([form.decisor, ...DECISORS])].filter(Boolean).map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+        <label>Qué les ofrecemos (para el cierre)<input value={form.linea} onChange={(event) => set('linea', event.target.value)} /></label>
+        <label>Prueba a mano (cuántos clientes de este rubro tenemos)<input inputMode="numeric" value={form.pruebaManual} placeholder={auto ? String(auto) : ''} onChange={(event) => set('pruebaManual', event.target.value.replace(/\D/g, ''))} /></label>
+      </div>
+      <p className="small">
+        {proof.count
+          ? <>Prueba en los mensajes: «trabajamos con <b>{proof.count}</b> empresas de {campaign.rubros[0] || 'su rubro'}» ({proof.source === 'manual' ? 'número cargado a mano' : 'contado en Empresas: clientes de estos rubros que ya compraron'}).</>
+          : <>Sin prueba en los mensajes: en Empresas hay {auto} cliente{auto === 1 ? '' : 's'} de estos rubros con compras (hacen falta {MIN_PROOF}). Podés cargar el número a mano si sabés que son más.</>}
+      </p>
+      {form.contenidoUrl && <p className="small muted">El contenido no se manda solo: copialo en el toque que quieras (por ejemplo, junto al caso).</p>}
+      <div className="campaign-actions">
+        <button type="button" className="primary" onClick={() => { onSave({ ...campaign, authority: form, updatedAt: new Date().toISOString() }); setSaved(true); }}>Guardar autoridad</button>
+        <button type="button" className="secondary" onClick={() => { setForm(authorityDefaults(campaign.family)); setSaved(false); }}>Volver a lo de fábrica</button>
+        {saved && <span className="small" role="status">Guardado.</span>}
       </div>
     </div>
   );

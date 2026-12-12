@@ -7290,3 +7290,10 @@ button.mtf-chip { cursor: pointer; }
 .ctb-import-numbers { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 .ctb-import-numbers span { padding: 6px 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.04); }
 .ctb-import-summary details ul { max-height: 260px; overflow: auto; margin: 6px 0; }
+
+/* Campañas con método PACS (12/12): texto del toque y pestaña Autoridad */
+.campaign-text summary { cursor: pointer; color: var(--color-text-gray); }
+.campaign-text p { white-space: pre-line; margin: 4px 0 0; }
+.campaign-authority .campaign-grid textarea { width: 100%; }
+.campaign-row { flex-wrap: wrap; }
+.campaign-row .campaign-text { flex: 1 1 100%; }

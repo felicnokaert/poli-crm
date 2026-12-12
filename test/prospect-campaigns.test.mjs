@@ -46,18 +46,20 @@ test('WhatsApp solo con celular', () => {
 
 const P = (fields) => blankProspect({ campaignId: 'c1', family: 'Poliuretano', ...fields });
 
-test('para hoy: primer contacto (celular primero), insistir a los 3 días y cerrar a los 7', () => {
+test('para hoy: primer contacto (celular primero), siguiente toque y cerrar tras los 5 toques', () => {
   const campaign = { id: 'c1' };
   const fijo = P({ id: 'f', company: 'Fijo', phone: '0341 455-1234' });
   const cel = P({ id: 'c', company: 'Cel', phone: '0341 15 555-1234' });
   const sinDatos = P({ id: 's', company: 'Sin datos' });
   const otro = blankProspect({ id: 'o', company: 'Otra campaña', phone: '0341 15 555-9999', campaignId: 'c2' });
   const insistir = setProspectState(P({ id: 'i', company: 'Insistir', phone: '0341 15 555-0000' }), 'Contactado', '', '2026-12-05T12:00:00Z');
-  const cerrar = setProspectState(setProspectState(P({ id: 'z', company: 'Cerrar' }), 'Contactado', '', '2026-12-01T12:00:00Z'), 'Contactado', 'Seguimiento', '2026-12-05T12:00:00Z');
+  let cerrar = P({ id: 'z', company: 'Cerrar' });
+  for (const at of ['2026-11-10', '2026-11-13', '2026-11-17', '2026-11-22', '2026-11-28']) cerrar = setProspectState(cerrar, 'Contactado', 'Seguimiento', `${at}T12:00:00Z`);
   const reciente = setProspectState(P({ id: 'r', company: 'Reciente' }), 'Contactado', '', '2026-12-09T12:00:00Z');
   const due = dueToday(campaign, [fijo, cel, sinDatos, otro, insistir, cerrar, reciente], { today: '2026-12-10' });
   assert.deepEqual(due.first.map((p) => p.id), ['c', 'f']);
   assert.deepEqual(due.insist.map((p) => p.id), ['i']);
+  assert.equal(due.insist[0].touch.n, 2, 'al tercer día le toca el toque 2 (caso o prueba)');
   assert.deepEqual(due.close.map((p) => p.id), ['z']);
 });
 

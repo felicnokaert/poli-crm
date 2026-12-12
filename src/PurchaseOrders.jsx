@@ -2,7 +2,7 @@
 // sale y por dónde viene. Al recibir, pregunta si se suma al conteo del depósito (app de conteo). Pago y llegada van
 // por separado: a veces se paga y no llega.
 import { useEffect, useMemo, useState } from "react";
-import { Camera, GraduationCap, PackageCheck, Paperclip, Plus, Search, Trash2, X } from "lucide-react";
+import { Camera, FileSpreadsheet, GraduationCap, PackageCheck, Paperclip, Plus, Search, Trash2, X } from "lucide-react";
 import { searchVariants } from "./QuoteBuilder.jsx";
 import { Pager, usePaged } from "./Pager.jsx";
 import { COMPANIES, CTB_STATES, DEPOTS, ORDER_STATUSES, PRACTICE_ORDER, PRACTICE_STEPS, companyLabel, companyOf, contabiliumState, depotLabel, invoiceFlags, isImportOrder, isOpen, orderFlags, orderProgress, orderTotal, practiceEta, statusLabel } from "./purchase-orders.mjs";
@@ -11,6 +11,7 @@ import { IvaSelect, OrderTaxesPanel } from "./CostTaxes.jsx";
 import { normalizeLineTaxes } from "./cost-taxes.mjs";
 import { normCode } from "./quote-stock.mjs";
 import PurchaseVoucher from "./PurchaseVoucher.jsx";
+import ContabiliumOrdersImport from "./ContabiliumOrdersImport.jsx";
 import { ATTACH_KINDS, attachLabel, attachToOrder, documentUrl, listOrderDocuments } from "./purchase-voucher-data.js";
 import FileDrop from "./FileDrop.jsx";
 import { ClientMemory } from "./ClientMemory.jsx";
@@ -46,6 +47,7 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
   const [openId, setOpenId] = useState("");
   const [message, setMessage] = useState("");
   const [voucher, setVoucher] = useState(false);
+  const [ctbImport, setCtbImport] = useState(false); // 12/12: subir el Excel de órdenes de Contabilium
   const itemsOf = (id) => state.items.filter((item) => item.order_id === id);
   const flagged = useMemo(() => state.orders.map((order) => {
     const events = (state.invoiceEvents || []).filter((row) => row.order_id === order.id);
@@ -106,8 +108,10 @@ export default function PurchaseOrders({ supabase, who = "", data, canRead = tru
           {/* 06/12 (Felipe): «Leer documento del proveedor» y «Comparar con la factura» salen: lo hace «Subir comprobante de compra». */}
           <button type="button" className="primary" onClick={newOrder}><Plus size={16} /> Nueva orden</button>
           <button type="button" className="ghost" onClick={newPractice} title="Crea una orden de PRÁCTICA: no suma al stock ni cambia costos"><GraduationCap size={16} /> Practicar</button>
+          {canRead && <button type="button" className="ghost" onClick={() => setCtbImport((value) => !value)} aria-expanded={ctbImport}><FileSpreadsheet size={16} /> Subir Excel de Contabilium</button>}
         </span>
       </div>
+      {ctbImport && <ContabiliumOrdersImport supabase={supabase} onDone={reload} onClose={() => setCtbImport(false)} />}
       {/* 02/12 (Felipe: «los módulos que me dijiste no están»): estaban, pero «Comparar con la factura» y «Recibir
           mercadería» viven DENTRO de cada orden. Esta guía dice dónde está cada cosa. */}
       {/* 4/12 (QA): la ayuda va plegada para que la lista de órdenes quede arriba en el celular. */}
